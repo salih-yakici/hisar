@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from modules.platform.contract import UsageKind
+
 
 class EvalScoreOut(BaseModel):
     run_id: UUID
@@ -44,7 +46,7 @@ class UsageDayOut(BaseModel):
 
 class NamedUsageOut(BaseModel):
     name: str
-    kind: str
+    kind: UsageKind
     metrics: MetricsOut
     ref: str | None = None            # asistanlarda slug (Analitik'te asistan görünümü)
 
@@ -54,7 +56,6 @@ GuardrailAction = Literal["MASK", "BLOCK"]
 
 # --- REST API bağlantısı (ADR-051) ---
 ApiAuth = Literal["none", "bearer", "api_key_header", "api_key_query", "basic"]
-ApiKind = Literal["read", "write", "destructive"]
 
 
 # --- operatör konsolu (ADR-029) ------------------------------------------------------------------------

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.connections.contract import TOOL_OUTPUT_LIMIT
+from modules.connections.contract import TOOL_OUTPUT_LIMIT, OperationKind
 from modules.connections.domain import api_tools
 from modules.connections.ports import ApiCaller, ApiStore
 from modules.platform.contract import TenantLimits
@@ -33,7 +33,7 @@ class BridgeService:
         op = next((o for o in await self._store.operations(tenant_id, connection_id) if o.name == name), None)
         if target is None or op is None:
             raise AppError("not_found", 404, "Bağlantıda böyle bir işlem yok")
-        if op.kind == "destructive":                     # ADR-040: yıkıcı işlem hiçbir yoldan çalışmaz
+        if op.kind == OperationKind.DESTRUCTIVE:                     # ADR-040: yıkıcı işlem hiçbir yoldan çalışmaz
             raise AppError("mcp_destructive_tool_blocked", 422, "Yıkıcı işlem çalıştırılamaz")
         try:
             request = api_tools.build_request(op, arguments, target.base_url)

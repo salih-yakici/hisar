@@ -9,7 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level, use_groups
-from modules.studio.contract import Assistant, AssistantIssues, Issue, Skill, require_level
+from modules.studio.contract import Assistant, AssistantIssues, Issue, IssueTarget, Skill, require_level
 from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
 from modules.studio.ports import StudioScope
 from modules.studio.services.skills import available_skills
@@ -36,9 +36,9 @@ class DependenciesService:
 
     async def _issues(self, uow, a: Assistant, state: TenantState, with_evals: bool) -> list[Issue]:  # noqa: FBT001 DZ2 taban (ADR-094)
         audience = use_groups(a.grants)
-        issues = definition_issues(a.slug, a.definition, state, "draft", own_groups=audience)
+        issues = definition_issues(a.slug, a.definition, state, IssueTarget.DRAFT, own_groups=audience)
         seen: set[int] = set()
-        for target, version in (("production", a.published_version), ("test", a.test_version)):
+        for target, version in ((IssueTarget.PRODUCTION, a.published_version), (IssueTarget.TEST, a.test_version)):
             if version is None or version in seen:
                 continue
             seen.add(version)

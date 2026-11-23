@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hisar_core.limits import Limit
+from modules.harness.contract import Channel
 from modules.harness.domain.agent import Step
 from modules.harness.domain.context import current_question
 
@@ -235,10 +236,10 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
                       member: Any = None) -> LongMemory | None:
     """Bu koşunun belleği ya da None (ayar kapalı, kanal uygun değil, kişisel olarak kapalı, depo açılamadı)."""
     caller, tenant = ctx.caller, ctx.caller.tenant_id
-    if ctx.channel == "task" and caller.task_id:
+    if ctx.channel == Channel.TASK and caller.task_id:
         return await _task_memory(ctx, assistant, limits, stores)
     if stores is None or not (assistant.user_memory or assistant.assistant_memory) or assistant.sealed \
-            or ctx.channel != "portal" or not caller.is_portal_chat or not caller.user \
+            or ctx.channel != Channel.PORTAL or not caller.is_portal_chat or not caller.user \
             or not await limits.get(tenant, Limit.MEMORY_ENABLED):
         return None
     try:

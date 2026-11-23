@@ -13,6 +13,7 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.harness.contract import AgentRunStatus
 
 NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
@@ -59,7 +60,7 @@ class TaskDraft:
 class TaskRun:
     """Görevin bir koşusu (görev geçmişi): durum, cevap metni (sahibinin ve kurum yöneticisinin gördüğü)."""
     id: UUID
-    status: str                # queued | running | completed | failed | requires_action | cancelled
+    status: AgentRunStatus
     created_at: datetime
     duration_ms: int | None
     answer: str | None
@@ -72,7 +73,7 @@ class TaskRun:
 @dataclass(frozen=True)
 class TaskRunRecord:
     """Koşu satırı (GK dökümü): `thread_id` canlı adımlar için."""
-    status: str
+    status: AgentRunStatus
     thread_id: UUID | None
     output: dict | None
     error_code: str | None
@@ -81,7 +82,7 @@ class TaskRunRecord:
 @dataclass(frozen=True)
 class TaskTranscript:
     """Koşunun dökümü (GK): adımlar (iç içe), cevap, dosyalar; yalnızca görevin sahibine."""
-    status: str
+    status: AgentRunStatus
     steps: tuple[dict, ...] = ()
     answer: str | None = None
     files: tuple[dict, ...] = ()

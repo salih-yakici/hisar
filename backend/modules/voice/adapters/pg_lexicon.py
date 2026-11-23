@@ -12,14 +12,15 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.platform.contract import AuditLogFor
-from modules.voice.contract import LexiconEntry, LexiconInput
+from modules.voice.contract import LexiconEntry, LexiconInput, LexiconKind
 
 _COLS = "id, kind, term, reading, case_sensitive, note, created_by, updated_at"
 _EXISTS = ("lexicon_entry_exists", 409, "Bu yazılış sözlükte zaten var")
 
 
 def _row(r) -> LexiconEntry:
-    return LexiconEntry(r.id, r.kind, r.term, r.reading, r.case_sensitive, r.note, r.created_by, r.updated_at)
+    return LexiconEntry(r.id, LexiconKind(r.kind), r.term, r.reading, r.case_sensitive, r.note, r.created_by,
+                        r.updated_at)
 
 
 class PgLexiconStore:

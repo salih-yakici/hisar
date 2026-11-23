@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from modules.conversations.contract import ActionOutcome, TargetKind
+
 
 class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
@@ -110,7 +112,7 @@ class ChatPendingActionOut(BaseModel):
 
 class ChatActionOut(BaseModel):
     id: UUID
-    status: Literal["approved", "rejected", "failed"]
+    status: ActionOutcome
 
 
 class ChatNotFoundOut(BaseModel):
@@ -139,7 +141,7 @@ class ChatOut(BaseModel):
 
 class ConversationOut(BaseModel):
     id: UUID
-    target_kind: str                  # assistant | collection | general
+    target_kind: TargetKind
     target_id: UUID | None            # general'de yok
     target_name: str | None = None    # yalnızca listede: asistan / koleksiyon adı, "Genel asistan"
     title: str

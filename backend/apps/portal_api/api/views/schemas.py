@@ -10,6 +10,8 @@ from apps.portal_api.api.conversations.schemas import (
     ChatPendingActionOut,
 )
 from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, UsageDayOut
+from modules.harness.contract import Channel, RunOutcome
+from modules.studio.contract import Environment
 
 
 class UsageOut(BaseModel):
@@ -30,7 +32,7 @@ class EmbedSessionIn(BaseModel):
     user_groups: list[str] | None = Field(default=None, max_length=20,
                                           description="Verilirse yalnızca bu grupların gördüğü bağlı koleksiyonlar")
     ttl_s: int | None = Field(default=None, ge=60, le=3600)
-    environment: Literal["test", "production"] | None = Field(default=None, description=(
+    environment: Environment | None = Field(default=None, description=(
         "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam"))
     user: "EmbedVisitorIn | None" = Field(default=None, description=(
         "Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde "
@@ -188,10 +190,10 @@ class RunSummaryOut(BaseModel):
     id: UUID
     assistant_slug: str
     assistant_name: str
-    channel: str
+    channel: Channel
     started_at: datetime
     duration_ms: int
-    outcome: str
+    outcome: RunOutcome
     finish: str | None
     error_code: str | None
     error_category: str | None
@@ -237,7 +239,7 @@ class ActivityCellOut(BaseModel):
 
 class ChannelDayOut(BaseModel):
     day: date
-    channel: str                    # portal | api | task | voice | embed | …
+    channel: Channel
     runs: int
 
 

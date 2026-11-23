@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.harness.contract import ResolvedAgent
+from modules.harness.contract import Channel, ResolvedAgent
 from modules.harness.domain.agent import requested_collections
 from modules.harness.domain.assistant import (
     AGENT_PREFIX,
@@ -22,7 +22,7 @@ from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, TenantLimits
 from modules.harness.services.agent_sources import AgentSources
-from modules.studio.contract import DRAFT_SLUG, Definition, Skill
+from modules.studio.contract import DRAFT_SLUG, Definition, Environment, Skill
 
 MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıtı `delegate_depth_max` bunu aşamaz
 
@@ -34,7 +34,7 @@ class AssistantResolver:
         self._sources, self._assistant_models = sources, assistant_models
 
     async def resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",  # noqa: C901 DZ2 taban (ADR-094)
-                      delegate: bool = False, environment: str = "production"  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                      delegate: bool = False, environment: Environment = Environment.PRODUCTION  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
         - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
@@ -76,7 +76,7 @@ class AssistantResolver:
         if slug.startswith(AGENT_PREFIX):
             # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
             # değerlendirme ve gömme bu adımda kapalı (D4)
-            stored = None if "@" in slug or channel in ("preview", "eval") or caller.is_embed else \
+            stored = None if "@" in slug or channel in (Channel.PREVIEW, Channel.EVAL) or caller.is_embed else \
                 await self._sources.resolve(tenant, slug, None)
         else:
             stored = await self._studio(tenant, slug, channel, delegate, environment)
@@ -99,7 +99,7 @@ class AssistantResolver:
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
     async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, delegate: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
-                      environment: str) -> ResolvedAgent | None:
+                      environment: Environment) -> ResolvedAgent | None:
         # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
         # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
         slug, pinned = split_version(slug)
@@ -108,12 +108,12 @@ class AssistantResolver:
             # dahil); test ortamında test etiketi yoksa üretim sürümü
             agent_id = f"{ASSISTANT_PREFIX}{slug}"
             return (await self._sources.resolve(tenant, agent_id, "test")
-                    if environment == "test" else None) \
+                    if environment == Environment.TEST else None) \
                 or await self._sources.resolve(tenant, agent_id, None)
         # Değerlendirme test / üretim hedefinde sürümü sabitler (ADR-047); sürümsüz değerlendirme taslak
         return await self._sources.resolve(tenant, f"{ASSISTANT_PREFIX}{slug}",
-                                           pinned if channel == "eval" and pinned is not None else
-                                           "draft" if channel in ("preview", "eval") else pinned)
+                                           pinned if channel == Channel.EVAL and pinned is not None else
+                                           "draft" if channel in (Channel.PREVIEW, Channel.EVAL) else pinned)
 
     async def delegates(self, tenant: uuid.UUID, assistant: AssistantDefinition, depth: int,
                          chain: tuple[str, ...] = ()) -> dict[str, str]:

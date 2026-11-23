@@ -13,6 +13,7 @@ from modules.inference.contract import (
     Model,
     ModelCatalog,
     ModelCatalogError,
+    ModelKind,
 )
 from modules.inference.domain.providers import PROVIDERS, reject_external
 
@@ -58,9 +59,10 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
             raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
         for field, slot in (("rerank_query", "{query}"), ("rerank_document", "{document}")):
             value = spec.get(field)
-            if value is not None and (spec["kind"] != "rerank" or not isinstance(value, str) or slot not in value):
+            if value is not None and (spec["kind"] != ModelKind.RERANK or not isinstance(value, str)
+                                      or slot not in value):
                 raise ModelCatalogError(f"{key}: {field} yalnızca rerank modelinde, {slot} yer tutucusuyla")
-        models[key] = Model(key, f"{prefix}-{key}", spec["kind"], customer, dict(spec),
+        models[key] = Model(key, f"{prefix}-{key}", ModelKind(spec["kind"]), customer, dict(spec),
                             float(prices[0] or 0), float(prices[1] or 0), context)
     roles: dict[str, Model] = {}
     for role, key in (section.get("roles") or {}).items():
@@ -83,7 +85,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
     for role, other in (section.get("fallbacks") or {}).items():
         if role not in roles or other not in roles:
             raise ModelCatalogError(f"{backend}.fallbacks.{role} → '{other}': iki rol de tanımlı olmalı")
-        if role == other or roles[role].kind != "chat" or roles[other].kind != "chat":
+        if role == other or roles[role].kind != ModelKind.CHAT or roles[other].kind != ModelKind.CHAT:
             raise ModelCatalogError(f"{backend}.fallbacks.{role}: yedek başka bir sohbet rolü olmalı")
         if roles[role].customer and not roles[other].customer:
             raise ModelCatalogError(f"{backend}.fallbacks.{role}: kurum rolünün yedeği de kurum modeli olmalı")
@@ -91,8 +93,9 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
     missing = [r for r in REQUIRED_ROLES if r not in roles]
     if missing:
         raise ModelCatalogError(f"{backend}: zorunlu roller eksik: {', '.join(missing)}")
-    expected = {"strong": "chat", "medium": "chat", "judge": "chat", "embedding": "embedding",
-                "reranker": "rerank", "guard": "chat", "stt": "transcription", "tts": "speech"}
+    expected = {"strong": ModelKind.CHAT, "medium": ModelKind.CHAT, "judge": ModelKind.CHAT,
+                "embedding": ModelKind.EMBEDDING, "reranker": ModelKind.RERANK, "guard": ModelKind.CHAT,
+                "stt": ModelKind.TRANSCRIPTION, "tts": ModelKind.SPEECH}
     for role, model in roles.items():
         if role in TENANT_ROLES and not model.customer:
             raise ModelCatalogError(f"{role} rolü kurum anahtarıyla çağrılır; {model.key} customer = true olmalı")

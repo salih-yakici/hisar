@@ -27,7 +27,7 @@ from modules.voice.api.batch_schemas import (
     item_out,
 )
 from modules.voice.api.public import read_upload
-from modules.voice.contract import Batch, Batches
+from modules.voice.contract import Batch, BatchChannel, Batches, BatchStatus
 from modules.voice.domain.batches import results_csv
 
 router = APIRouter(prefix="/voice/batches")
@@ -44,7 +44,8 @@ class PortalBatchDetailOut(BatchDetailOut):
 
 
 def _named(out, batch: Batch, principal: Principal, names: dict[str, str]):
-    out.created_by = names.get(batch.created_by, batch.created_by) if batch.channel == "portal" else batch.created_by
+    portal = batch.channel == BatchChannel.PORTAL
+    out.created_by = names.get(batch.created_by, batch.created_by) if portal else batch.created_by
     return out
 
 
@@ -95,7 +96,7 @@ async def start(batch_id: UUID, principal: Principal = Depends(current_principal
                 service: Batches = Depends(get_batches), scope: PgTenantScope = Depends(get_scope),
                 keys: CallKeys = Depends(get_call_keys)):
     batch = await _manage(service, principal, batch_id)
-    if batch.status != "draft" or batch.files == 0:
+    if batch.status != BatchStatus.DRAFT or batch.files == 0:
         raise AppError("invalid_batch_state", 409, "Toplu iş kayıt eklenmiş taslak olmalı")
     b = await service.start(principal.tenant_id, batch_id, await batch_key(principal, scope, keys), principal.subject)
     return PortalBatchOut(**batch_out(b).model_dump(), mine=b.created_by == principal.subject)

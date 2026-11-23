@@ -22,7 +22,17 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import Speech, SpeechRequest, VoiceDraft, VoiceLibrary, VoiceProfile, may_use_voice
+from modules.voice.contract import (
+    ConsentStatus,
+    Speech,
+    SpeechRequest,
+    VoiceDraft,
+    VoiceLibrary,
+    VoiceProfile,
+    VoiceProfileKind,
+    VoiceStatus,
+    may_use_voice,
+)
 
 router = APIRouter(prefix="/voice/library")
 
@@ -35,7 +45,7 @@ class VoiceIn(BaseModel):
 
 
 class ConsentOut(BaseModel):
-    status: str
+    status: ConsentStatus
     expires_at: datetime
     score: float | None
     decided_at: datetime | None
@@ -46,7 +56,7 @@ class VoiceProfileOut(BaseModel):
     name: str
     description: str
     owner_name: str
-    status: str
+    status: VoiceStatus
     allowed_keys: list[str]
     requested_by: str
     approved_by: str | None
@@ -57,7 +67,7 @@ class VoiceProfileOut(BaseModel):
     revoked_at: datetime | None
     consent: ConsentOut | None
     requested_by_me: bool       # dört göz: oluşturan onaylayamaz (ekranda düğme yerine açıklama)
-    kind: str = "clone"         # clone (rızalı kişi sesi) · designed (tasarlanmış yapay ses)
+    kind: VoiceProfileKind = VoiceProfileKind.CLONE
     gender: str | None = None   # tasarlanmış seste kadin · erkek
     allowed_groups: list[str] = Field(default_factory=list)   # portalda kullanabilen gruplar (YT3 K9); boş = herkes
 

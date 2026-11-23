@@ -10,7 +10,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.conversations.contract import PORTAL_ASSISTANT, Candidate, Feedback, FeedbackInput, Satisfaction, Target
+from modules.conversations.contract import (
+    PORTAL_ASSISTANT,
+    Candidate,
+    Feedback,
+    FeedbackInput,
+    Satisfaction,
+    Target,
+    TargetKind,
+)
 from modules.studio.contract import GENERAL_SLUG
 
 
@@ -63,8 +71,8 @@ class PgFeedbackRepository:
                                       THEN message_feedback.candidate_status ELSE 'pending' END,
               updated_at = now()"""), {
             "t": self._t, "c": conversation_id, "seq": seq, "u": user_id,
-            "a": target.id if target.kind == "assistant" else None,
-            "col": target.id if target.kind == "collection" else None,
+            "a": target.id if target.kind == TargetKind.ASSISTANT else None,
+            "col": target.id if target.kind == TargetKind.COLLECTION else None,
             "rating": fb.rating, "reason": fb.reason, "note": fb.note, "shared": fb.share,
             "q": question, "ans": answer, "src": json.dumps(sources if fb.share else [], ensure_ascii=False)})
 

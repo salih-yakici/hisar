@@ -5,20 +5,22 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from modules.sandbox.contract import DomainKind
+
 
 class SandboxDomainIn(BaseModel):
     """Sandbox ağ izin listesi (ADR-053): alan adı (`api.firma.com.tr`) ya da alt alan jokeri (`*.firma.com.tr`).
     `kind` (IE): `allow` izin listesi, `block` açık kipteki engel listesi."""
     domain: str = Field(min_length=3, max_length=260)
     note: str | None = Field(default=None, max_length=200)
-    kind: Literal["allow", "block"] = "allow"
+    kind: DomainKind = DomainKind.ALLOW
 
 
 class SandboxDomainsBulkIn(BaseModel):
     """Toplu ekleme (IE): satır satır yapıştırılan ya da dosyadan okunan alan adları; biçim tek tek denetlenir."""
     domains: list[str] = Field(min_length=1, max_length=500)
     note: str | None = Field(default=None, max_length=200)
-    kind: Literal["allow", "block"] = "allow"
+    kind: DomainKind = DomainKind.ALLOW
 
 
 class SandboxDomainOut(BaseModel):
@@ -27,7 +29,7 @@ class SandboxDomainOut(BaseModel):
     note: str | None
     created_by: str | None
     created_at: datetime
-    kind: Literal["allow", "block"]
+    kind: DomainKind
 
 
 class SkippedDomainOut(BaseModel):

@@ -517,11 +517,21 @@
         "title": "MetricsOut",
         "type": "object"
       },
+      "ModelKind": {
+        "enum": [
+          "chat",
+          "embedding",
+          "rerank",
+          "transcription",
+          "speech"
+        ],
+        "title": "ModelKind",
+        "type": "string"
+      },
       "NamedUsageOut": {
         "properties": {
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/UsageKind"
           },
           "metrics": {
             "$ref": "#/components/schemas/MetricsOut"
@@ -1130,8 +1140,7 @@
             "type": "number"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ModelKind"
           },
           "last_change": {
             "anyOf": [
@@ -1313,8 +1322,7 @@
             "title": "Dns Value"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/SsoLabel"
           }
         },
         "required": [
@@ -1367,8 +1375,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/SsoStatus"
           },
           "submitted_at": {
             "anyOf": [
@@ -1937,8 +1944,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/TenantStatus"
           },
           "tenant_id": {
             "format": "uuid",
@@ -2034,21 +2040,7 @@
       "OpsWaitPhraseOut": {
         "properties": {
           "kind": {
-            "enum": [
-              "documents",
-              "system",
-              "calculation",
-              "code",
-              "web",
-              "delegate",
-              "memory",
-              "general",
-              "waiting",
-              "silence",
-              "farewell"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/WaitKind"
           },
           "phrases": {
             "items": {
@@ -2297,6 +2289,32 @@
         "title": "SsoConfigOut",
         "type": "object"
       },
+      "SsoLabel": {
+        "description": "Kurumun ve operatörün gördüğü özet durum (`status_label`).",
+        "enum": [
+          "none",
+          "draft",
+          "submitted",
+          "approved",
+          "rejected",
+          "live",
+          "live_pending",
+          "live_draft",
+          "disabled"
+        ],
+        "title": "SsoLabel",
+        "type": "string"
+      },
+      "SsoStatus": {
+        "enum": [
+          "draft",
+          "submitted",
+          "approved",
+          "rejected"
+        ],
+        "title": "SsoStatus",
+        "type": "string"
+      },
       "TemplateOut": {
         "properties": {
           "category": {
@@ -2383,6 +2401,17 @@
         "title": "TemplateOut",
         "type": "object"
       },
+      "TenantStatus": {
+        "enum": [
+          "pending_approval",
+          "provisioning",
+          "active",
+          "suspended",
+          "rejected"
+        ],
+        "title": "TenantStatus",
+        "type": "string"
+      },
       "UsageDayOut": {
         "properties": {
           "by_key": {
@@ -2416,6 +2445,17 @@
         ],
         "title": "UsageDayOut",
         "type": "object"
+      },
+      "UsageKind": {
+        "description": "Kullanım satırının türü: anahtar satırlarında müşteri anahtarı | portal sohbeti | gömme; model ve asistan\nsatırlarında boş.",
+        "enum": [
+          "",
+          "customer",
+          "portal",
+          "embed"
+        ],
+        "title": "UsageKind",
+        "type": "string"
       },
       "ValidationError": {
         "properties": {
@@ -2528,6 +2568,23 @@
         },
         "title": "VoiceChannelIO",
         "type": "object"
+      },
+      "WaitKind": {
+        "enum": [
+          "documents",
+          "system",
+          "calculation",
+          "code",
+          "web",
+          "delegate",
+          "memory",
+          "general",
+          "waiting",
+          "silence",
+          "farewell"
+        ],
+        "title": "WaitKind",
+        "type": "string"
       }
     }
   },
@@ -4101,21 +4158,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "enum": [
-                "documents",
-                "system",
-                "calculation",
-                "code",
-                "web",
-                "delegate",
-                "memory",
-                "general",
-                "waiting",
-                "silence",
-                "farewell"
-              ],
-              "title": "Kind",
-              "type": "string"
+              "$ref": "#/components/schemas/WaitKind"
             }
           }
         ],

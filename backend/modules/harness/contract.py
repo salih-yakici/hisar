@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from enum import StrEnum
 from typing import Any, Protocol, TypedDict
 from uuid import UUID
 
@@ -23,6 +24,30 @@ from langgraph_sdk.schema import Command, StreamPart
 from hisar_core.jobs import Job
 from hisar_core.processes import PORTAL_APP, WEBHOOK_APP
 from modules.studio.contract import Definition
+
+
+# --- Değer kümeleri (DZ4 adım 5): kanal (kurum kuralı, yazma politikası, koşu kaydı, analitik), çalıştırmanın dış
+# durumu (ADR-046; görev geçmişi de), koşu sonucu (ADR-031; cancelled: kullanıcı durdurdu), webhook ve teslim
+class Channel(StrEnum):
+    PORTAL, API, EMBED, EVAL, PREVIEW, TASK, VOICE = "portal", "api", "embed", "eval", "preview", "task", "voice"
+
+
+class AgentRunStatus(StrEnum):
+    QUEUED, RUNNING, REQUIRES_ACTION = "queued", "running", "requires_action"
+    COMPLETED, FAILED, CANCELLED = "completed", "failed", "cancelled"
+
+
+class RunOutcome(StrEnum):
+    ANSWERED, NOT_FOUND, ERROR, CANCELLED = "answered", "not_found", "error", "cancelled"
+
+
+class WebhookStatus(StrEnum):
+    ACTIVE, SUSPENDED = "active", "suspended"       # suspended: art arda başarısız teslimden sonra
+
+
+class DeliveryStatus(StrEnum):
+    PENDING, DELIVERED, FAILED = "pending", "delivered", "failed"
+
 
 # --- Yapılandırma şeması (kurumun ajanı kendi bilgileriyle ayarlaması) ------------------------------------------
 # Alan türleri: düz değerler ve kiracının kayıtlarıyla doğrulananlar (koleksiyon kimliği, onaylı bağlantı adı).
@@ -216,7 +241,7 @@ class Webhook:
     id: UUID
     url: str
     events: tuple[str, ...]
-    status: str                    # active | suspended
+    status: WebhookStatus
     failures: int
     last_status: str | None
     last_error: str | None
@@ -228,7 +253,7 @@ class Webhook:
 class Delivery:
     id: UUID
     event: str
-    status: str                    # pending | delivered | failed
+    status: DeliveryStatus
     attempts: int
     last_error: str | None
     created_at: datetime

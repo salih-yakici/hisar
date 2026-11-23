@@ -9,7 +9,7 @@ class FakeLoginStateStore:
         self.data: dict[str, LoginState] = {}
 
     async def put(self, login: LoginState) -> None:
-        self.data[login.state] = login
+        self.data[login.oidc_state] = login
 
     async def pop(self, state: str) -> LoginState | None:
         return self.data.pop(state, None)

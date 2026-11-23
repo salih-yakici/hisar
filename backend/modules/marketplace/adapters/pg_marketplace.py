@@ -15,7 +15,14 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.jobs import Events
 from modules.harness.contract import ConfigSchema
-from modules.marketplace.contract import Installation, InstallationRemoved, InstalledAgent, PackageCard
+from modules.marketplace.contract import (
+    Installation,
+    InstallationRemoved,
+    InstalledAgent,
+    InstallStatus,
+    PackageCard,
+    PackageKind,
+)
 from modules.marketplace.domain.package import schema_from
 from modules.marketplace.ports import CatalogRow
 from modules.platform.contract import AuditLogFor
@@ -52,20 +59,21 @@ def _json(v):
 
 
 def _row(r) -> CatalogRow:
-    card = PackageCard(r.slug, r.publisher, r.kind, r.version, r.name, r.description, r.category, r.release_note,
-                       schema_from(_json(r.config_schema)), r.published_at)
+    card = PackageCard(r.slug, r.publisher, PackageKind(r.kind), r.version, r.name, r.description, r.category,
+                       r.release_note, schema_from(_json(r.config_schema)), r.published_at)
     return CatalogRow(r.id, r.visibility, bool(r.in_audience), card)
 
 
 def _installation(r) -> Installation:
-    return Installation(r.id, r.slug, r.package, r.version, _json(r.config), r.status, r.installed_by, r.created_at,
-                        r.updated_at, tuple(r.allowed_groups))
+    return Installation(r.id, r.slug, r.package, r.version, _json(r.config), InstallStatus(r.status), r.installed_by,
+                        r.created_at, r.updated_at, tuple(r.allowed_groups))
 
 
 def _agent(r) -> InstalledAgent:
-    return InstalledAgent(r.id, r.slug, r.name, r.description, r.package, r.version, r.kind, bool(r.hide_tools),
-                          _json(r.config), r.status, schema_from(_json(r.config_schema)), r.sealed_content,
-                          r.created_at, r.updated_at, tuple(r.allowed_groups))
+    return InstalledAgent(r.id, r.slug, r.name, r.description, r.package, r.version, PackageKind(r.kind),
+                          bool(r.hide_tools), _json(r.config), InstallStatus(r.status),
+                          schema_from(_json(r.config_schema)), r.sealed_content, r.created_at, r.updated_at,
+                          tuple(r.allowed_groups))
 
 
 class PgMarketplaceStore:

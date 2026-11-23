@@ -79,7 +79,7 @@ class LoginService:
         await self._login_states.put(login)
         url = self._idps.for_realm(realm).authorization_url(login, register=register, lang=lang,
                                                              login_hint=email or None, idp_hint=idp_hint)
-        return LoginStart(url, login.state)
+        return LoginStart(url, login.oidc_state)
 
     async def complete_login(self, code: str, state: str, browser_binding: str | None, client_ip: str,
                              previous_session: str | None = None) -> tuple[str, str]:

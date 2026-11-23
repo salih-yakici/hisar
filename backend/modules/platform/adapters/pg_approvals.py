@@ -20,7 +20,9 @@ from modules.platform.contract import (
     TTL_DAYS,
     ApprovalRules,
     AuditLog,
+    ChangeKind,
     ChangeRequest,
+    ChangeStatus,
     Notice,
     PendingApproval,
     Proposal,
@@ -38,8 +40,9 @@ def _json(v):
 
 
 def _row(r) -> ChangeRequest:
-    return ChangeRequest(r.id, r.kind, r.target, r.target_label, _json(r.payload), r.fingerprint,
-                         _json(r.summary) or [], r.note, r.requested_by, r.requester_email, r.status, r.decided_by,
+    return ChangeRequest(r.id, ChangeKind(r.kind), r.target, r.target_label, _json(r.payload), r.fingerprint,
+                         _json(r.summary) or [], r.note, r.requested_by, r.requester_email, ChangeStatus(r.status),
+                         r.decided_by,
                          r.decision_note, r.created_at, r.decided_at, r.expires_at)
 
 
@@ -80,7 +83,7 @@ class PgApprovals:
                                                  note, requested_by, requester_email, expires_at)
                     VALUES (:t, :k, :tg, :tl, CAST(:p AS jsonb), :f, CAST(:s AS jsonb), :n, :by, :em, :ex)
                     RETURNING {_COLS}"""),
-                    {"t": self._t, "k": proposal.kind, "tg": proposal.target[:120],
+                    {"t": self._t, "k": proposal.kind, "tg": proposal.target_ref[:120],
                      "tl": proposal.target_label[:200],
                      "p": json.dumps(proposal.payload, ensure_ascii=False, default=str), "f": proposal.fingerprint,
                      "s": json.dumps(proposal.summary, ensure_ascii=False), "n": proposal.note, "by": actor,
@@ -93,7 +96,7 @@ class PgApprovals:
                            "Bu hedef için bekleyen bir onay isteği zaten var; önce o sonuçlansın") from None
         request = _row(row)
         await self._audit.append("change.requested", str(request.id), actor_type="user",
-                                 detail={"by": actor, "kind": proposal.kind, "target": proposal.target})
+                                 detail={"by": actor, "kind": proposal.kind, "target": proposal.target_ref})
         for user_id, subject, _email in admins:           # diğer yöneticilere içeriksiz e-posta
             if subject != actor:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
@@ -113,7 +116,7 @@ class PgApprovals:
             {"t": self._t, "p": pending, "n": limit})
         return [_row(r) for r in rows]
 
-    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> ChangeRequest:
+    async def decide(self, request_id: UUID, status: ChangeStatus, decided_by: str, note: str | None) -> ChangeRequest:
         request = await self.get(request_id)
         if request is None:
             raise AppError("not_found", 404, "İstek bulunamadı")
@@ -123,7 +126,7 @@ class PgApprovals:
             {"t": self._t, "i": request_id, "s": status, "by": decided_by, "n": note})
         await self._audit.append(f"change.{status}", str(request_id), actor_type="user",
                                  detail={"by": decided_by, "kind": request.kind, "requested_by": request.requested_by})
-        if status in ("approved", "rejected") and request.requester_email:
+        if status in (ChangeStatus.APPROVED, ChangeStatus.REJECTED) and request.requester_email:
             # İsteyene karar e-postası kararla aynı transaction'da kuyrukta (H17); gitmedi diye karar geri alınmaz
             await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_DECIDED, str(request_id)))
         decided = await self.get(request_id)

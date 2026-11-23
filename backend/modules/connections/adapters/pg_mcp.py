@@ -9,7 +9,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
-from modules.connections.contract import McpConnection, McpTool, ProvisionStatus
+from modules.connections.contract import (
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    McpConnection,
+    McpTool,
+    ProvisionStatus,
+)
 from modules.connections.domain.oauth import OAuthClient
 
 _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, server_id, server_name, enabled_tools, "
@@ -18,10 +25,12 @@ _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, serve
 
 
 def _row(r) -> McpConnection:
-    return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, r.status, r.review_note,
+    return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, ConnectionStatus(r.status),
+                         r.review_note,
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,
-                         tuple(r.write_tools), r.context, r.kind, r.identity_mode, r.user_server_id,
-                         r.user_server_name, r.catalog_subject, tuple(r.allowed_groups), r.provision_status)
+                         tuple(r.write_tools), r.context, ConnectionKind(r.kind), IdentityMode(r.identity_mode),
+                         r.user_server_id, r.user_server_name, r.catalog_subject, tuple(r.allowed_groups),
+                         ProvisionStatus(r.provision_status))
 
 
 class PgMcpRepository:
@@ -42,7 +51,8 @@ class PgMcpRepository:
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
                      server_name: str, created_by: UUID | None, context: str | None = None,
-                     kind: str = "mcp", identity_mode: str = "tenant", user_server_name: str | None = None,
+                     kind: ConnectionKind = ConnectionKind.MCP, identity_mode: IdentityMode = IdentityMode.TENANT,
+                     user_server_name: str | None = None,
                      auth: str | None = None) -> UUID:
         """Açılış durumunda satır (DZ3 A3); `user_server_name`: karma kipte kullanıcı kimlikli ikinci sunucunun adı."""
         try:
@@ -82,7 +92,7 @@ class PgMcpRepository:
             UPDATE mcp_connections SET provision_status = :s, secret_enc = NULL, updated_at = now()
              WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": connection_id, "s": status})
 
-    async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None:
+    async def set_status(self, connection_id: UUID, status: ConnectionStatus, note: str | None) -> None:
         await self._s.execute(text("""
             UPDATE mcp_connections SET status = :s, review_note = :n, reviewed_at = now(), updated_at = now()
              WHERE tenant_id = :t AND id = :i"""), {"t": self._t, "i": connection_id, "s": status, "n": note})

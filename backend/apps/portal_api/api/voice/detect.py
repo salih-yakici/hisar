@@ -15,7 +15,7 @@ from apps.portal_api.wiring.voice import get_speech, get_voice_caller
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import Speech, Synthesis
+from modules.voice.contract import Speech, Synthesis, SynthesisChannel
 
 router = APIRouter(prefix="/voice")
 
@@ -52,7 +52,7 @@ async def people(scope: PgTenantScope, principal: Principal) -> dict[str, str]:
 
 
 def synthesis_out(s: Synthesis, names: dict[str, str]) -> SynthesisOut:
-    actor = names.get(s.actor, s.actor) if s.channel != "api" else s.actor
+    actor = names.get(s.actor, s.actor) if s.channel != SynthesisChannel.API else s.actor
     return SynthesisOut(id=str(s.id), voice=s.voice, voice_name=s.voice_name, channel=s.channel, actor=actor,
                         chars=s.chars, duration_ms=s.duration_ms, created_at=s.created_at)
 

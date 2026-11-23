@@ -18,7 +18,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.conversations import get_chat_service, get_conversation_service
 from apps.portal_api.wiring.knowledge import get_collection_archive, get_collections_service, get_search_service
 from hisar_core.identity import Principal
-from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
+from modules.conversations.contract import Chat, ChatMessage, Conversations, Target, TargetKind
 from modules.knowledge.contract import (
     Collection,
     CollectionArchiving,
@@ -121,8 +121,8 @@ async def chat(collection_id: UUID, body: PortalChatIn, principal: Principal = D
                conversations: Conversations = Depends(get_conversation_service)):
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
-        return chat_out(await conversations.ask(principal, Target("collection", collection_id), body.conversation_id,
-                                                body.message, body.attachment_ids))
+        return chat_out(await conversations.ask(principal, Target(TargetKind.COLLECTION, collection_id),
+                                                body.conversation_id, body.message, body.attachment_ids))
     return chat_out(await svc.ask(principal, collection_id, [ChatMessage(m.role, m.content) for m in body.messages]))
 
 
@@ -134,6 +134,7 @@ async def chat_stream(collection_id: UUID, body: PortalChatIn, principal: Princi
     """Akışlı "Asistana sor" (SSE)."""
     if body.message is not None:
         return await sse_response(await conversations.stream(
-            principal, Target("collection", collection_id), body.conversation_id, body.message, body.attachment_ids))
+            principal, Target(TargetKind.COLLECTION, collection_id), body.conversation_id, body.message,
+            body.attachment_ids))
     return await sse_response(await svc.stream(principal, collection_id,
                                                [ChatMessage(m.role, m.content) for m in body.messages]))

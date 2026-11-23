@@ -13,6 +13,14 @@ from uuid import UUID
 
 from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity
+from modules.voice.contract.values import (
+    ConsentStatus,
+    LexiconKind,
+    SynthesisChannel,
+    VoiceKind,
+    VoiceProfileKind,
+    VoiceStatus,
+)
 
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
@@ -30,7 +38,7 @@ class Voice:
     description: str
     tags: tuple[str, ...]
     language: str
-    kind: str = "preset"
+    kind: VoiceKind = VoiceKind.PRESET
     gender: str | None = None                # hazır seste kadin · erkek (VOICE_GENDERS); kurum sesinde yok
 
 
@@ -79,7 +87,7 @@ class Normalized:
     changes: tuple[Change, ...]
 
 
-SYNTHESIS_CHANNELS = ("api", "studio", "preview")     # S4b: seslendirme kaydının kanalı
+SYNTHESIS_CHANNELS = tuple(SynthesisChannel)
 DETECT_ORIGINS = ("tenant", "other", "unknown", "none")   # iz bu kurumun · başka Hisar kurumunun · kodu okunamadı · yok
 
 
@@ -90,7 +98,7 @@ class Synthesis:
     id: UUID
     voice: str
     voice_name: str
-    channel: str
+    channel: SynthesisChannel
     actor: str
     chars: int
     duration_ms: int
@@ -109,14 +117,14 @@ class Detection:
     matches: tuple[Synthesis, ...] = ()
 
 
-LEXICON_KINDS = ("tts", "stt")     # tts: yazılış → okunuş; stt: tanınacak kelime (Whisper ipucu)
+LEXICON_KINDS = tuple(LexiconKind)
 
 
 @dataclass(frozen=True)
 class LexiconEntry:
     """Kurum sözlüğü kaydı (S3): seslendirmede ve yazıya dökmede API, stüdyo ve ses ajanında aynı yoldan."""
     id: UUID
-    kind: str
+    kind: LexiconKind
     term: str
     reading: str | None                      # yalnızca tts
     case_sensitive: bool = False
@@ -127,7 +135,7 @@ class LexiconEntry:
 
 @dataclass(frozen=True)
 class LexiconInput:
-    kind: str
+    kind: LexiconKind
     term: str
     reading: str | None = None
     case_sensitive: bool = False
@@ -192,14 +200,14 @@ class Availability:
 
 
 # Kurum sesi (S4a, ADR-088 eki): durum makinesi; onaylayan isteyenden farklı (dört göz)
-VOICE_STATUSES = ("draft", "consent_pending", "approval_pending", "approved", "suspended", "revoked")
-CONSENT_STATUSES = ("pending", "verified", "accepted", "declined", "expired")
+VOICE_STATUSES = tuple(VoiceStatus)
+CONSENT_STATUSES = tuple(ConsentStatus)
 
 
 @dataclass(frozen=True)
 class ConsentState:
     """Son rıza bağlantısının durumu (portal; sır ve cümle burada yok)."""
-    status: str
+    status: ConsentStatus
     expires_at: datetime
     score: float | None = None
     decided_at: datetime | None = None
@@ -211,7 +219,7 @@ class VoiceProfile:
     name: str
     description: str
     owner_name: str                          # ses sahibi (kişisel veri)
-    status: str
+    status: VoiceStatus
     allowed_keys: tuple[str, ...]            # boş: kurumun bütün anahtarları
     requested_by: str
     approved_by: str | None
@@ -221,7 +229,7 @@ class VoiceProfile:
     approved_at: datetime | None = None
     revoked_at: datetime | None = None
     consent: ConsentState | None = None
-    kind: str = "clone"                      # clone (rızalı kişi sesi) · designed (modelin ürettiği yapay ses)
+    kind: VoiceProfileKind = VoiceProfileKind.CLONE
     gender: str | None = None                # tasarlanmış seste kadin · erkek
     allowed_groups: tuple[str, ...] = ()     # portalda kullanabilen gruplar (YT3 K9); boş = voice.use taşıyan herkes
 
@@ -250,7 +258,7 @@ class ConsentView:
     consent_text: str
     consent_version: str
     phrase: str                              # sesli okunacak doğrulama cümlesi
-    status: str                              # pending · verified (cümle doğrulandı, örnek bekleniyor)
+    status: ConsentStatus                    # pending · verified
     expires_at: datetime
     sample_min_seconds: int
     sample_max_seconds: int

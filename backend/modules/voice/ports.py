@@ -20,6 +20,7 @@ from modules.voice.contract import (
     BatchItem,
     CentralEntry,
     CentralInput,
+    ConsentStatus,
     LexiconEntry,
     LexiconInput,
     SpeechRequest,
@@ -28,6 +29,7 @@ from modules.voice.contract import (
     TranscriptionRequest,
     VoiceDraft,
     VoiceProfile,
+    VoiceStatus,
 )
 from modules.voice.domain.call_analysis import CallAnalysis
 from modules.voice.domain.calls import CallSummary, Turn
@@ -102,14 +104,14 @@ class ConsentRecord:
     id: UUID
     voice_id: UUID
     secret_hash: bytes
-    status: str
+    status: ConsentStatus
     phrase: str
     consent_version: str
     attempts: int
     expires_at: datetime
     voice_name: str
     owner_name: str
-    voice_status: str
+    voice_status: VoiceStatus
     evidence_key: str | None
 
 

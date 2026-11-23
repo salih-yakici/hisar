@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from modules.knowledge.contract import DocumentStatus
+
 Access = Literal["use", "view", "edit", "delete"]
 _GROUPS = Field(default=None, max_length=200)          # kademe başına; sınır resource_groups_max (serviste)
 
@@ -84,7 +86,7 @@ class DocumentOut(BaseModel):
     mime_type: str
     size_bytes: int
     version: int
-    status: str            # pending | processing | ready | failed
+    status: DocumentStatus
     error: str | None      # failed iken doküman hata kodu (docs/03)
     page_count: int | None
     chunk_count: int

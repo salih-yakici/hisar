@@ -12,6 +12,7 @@ from typing import Literal
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.harness.contract import Channel
 from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
@@ -20,6 +21,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import current_question, estimate_tokens
 from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.tool_result import ToolStatus
 from modules.harness.ports import (
     BrowserMcp,
     CatalogTool,
@@ -137,7 +139,8 @@ class ToolSetup:
         """Çıktı teslimi: sahibi bilinen çağrıya (portal kullanıcısı, API anahtarı, gömme ziyaretçisi / oturumu);
         değerlendirmede teslim yok."""
         owner = ctx.owner or ctx.caller.user
-        if self._files is None or owner is None or ctx.channel not in ("portal", "preview", "api", "embed"):
+        if (self._files is None or owner is None
+                or ctx.channel not in (Channel.PORTAL, Channel.PREVIEW, Channel.API, Channel.EMBED)):
             return None
         files, tenant, run_id = self._files, ctx.caller.tenant_id, ctx.run_id
 
@@ -231,7 +234,7 @@ class ToolSetup:
 
     def hint(self, binding: McpBinding | None, name: str, status: str) -> str | None:
         """Boş sonuç / hata ipucu: bağlı sistemde katalog kartından, yerleşik araçta sabit."""
-        if status not in ("empty", "error"):
+        if status not in (ToolStatus.EMPTY, ToolStatus.ERROR):
             return None
         if binding is not None:
             return self._mcp_hints.get(binding.catalog_slug or "", {}).get(status)
@@ -250,7 +253,7 @@ class ToolSetup:
             error = "timeout" if isinstance(exc, TimeoutError) else "failed"
         outcome = tool_result.classify(output, failed=not ok)
         output = tool_result.render(outcome, output, BUILTIN_HINTS["search_documents"].get(outcome.status))
-        step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == "empty")
+        step = Step("search_documents", public_args(args), ok, error, empty=outcome.status == ToolStatus.EMPTY)
         result.steps.append(step)
         log.info("agent.tool", extra={"tool": "search_documents", "ok": ok, "prefetch": True})
         call_id = f"prefetch-{uuid.uuid4().hex[:12]}"           # thread'de her koşunun kendi çağrısı

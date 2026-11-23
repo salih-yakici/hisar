@@ -995,10 +995,14 @@ export interface components {
             /** Tokens */
             tokens: number;
         };
+        /**
+         * ModelKind
+         * @enum {string}
+         */
+        ModelKind: "chat" | "embedding" | "rerank" | "transcription" | "speech";
         /** NamedUsageOut */
         NamedUsageOut: {
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["UsageKind"];
             metrics: components["schemas"]["MetricsOut"];
             /** Name */
             name: string;
@@ -1235,8 +1239,7 @@ export interface components {
             initial_in: number;
             /** Initial Out */
             initial_out: number;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["ModelKind"];
             last_change: components["schemas"]["OpsPriceChangeOut"] | null;
             /** Model */
             model: string;
@@ -1293,8 +1296,7 @@ export interface components {
             dns_name: string | null;
             /** Dns Value */
             dns_value: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["SsoLabel"];
         };
         /** OpsSsoNoteIn */
         OpsSsoNoteIn: {
@@ -1313,8 +1315,7 @@ export interface components {
             protocol: string;
             /** Provider */
             provider: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["SsoStatus"];
             /** Submitted At */
             submitted_at: string | null;
             /** Submitted By */
@@ -1511,8 +1512,7 @@ export interface components {
             requester_domain: string | null;
             /** Slug */
             slug: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["TenantStatus"];
             /**
              * Tenant Id
              * Format: uuid
@@ -1542,11 +1542,7 @@ export interface components {
         };
         /** OpsWaitPhraseOut */
         OpsWaitPhraseOut: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            kind: components["schemas"]["WaitKind"];
             /** Phrases */
             phrases: string[];
             /** Status */
@@ -1623,6 +1619,17 @@ export interface components {
             /** Submitted By */
             submitted_by: string | null;
         };
+        /**
+         * SsoLabel
+         * @description Kurumun ve operatörün gördüğü özet durum (`status_label`).
+         * @enum {string}
+         */
+        SsoLabel: "none" | "draft" | "submitted" | "approved" | "rejected" | "live" | "live_pending" | "live_draft" | "disabled";
+        /**
+         * SsoStatus
+         * @enum {string}
+         */
+        SsoStatus: "draft" | "submitted" | "approved" | "rejected";
         /** TemplateOut */
         TemplateOut: {
             /**
@@ -1654,6 +1661,11 @@ export interface components {
             /** Version */
             version: number;
         };
+        /**
+         * TenantStatus
+         * @enum {string}
+         */
+        TenantStatus: "pending_approval" | "provisioning" | "active" | "suspended" | "rejected";
         /** UsageDayOut */
         UsageDayOut: {
             /**
@@ -1674,6 +1686,13 @@ export interface components {
             day: string;
             metrics: components["schemas"]["MetricsOut"];
         };
+        /**
+         * UsageKind
+         * @description Kullanım satırının türü: anahtar satırlarında müşteri anahtarı | portal sohbeti | gömme; model ve asistan
+         *     satırlarında boş.
+         * @enum {string}
+         */
+        UsageKind: "" | "customer" | "portal" | "embed";
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1740,6 +1759,11 @@ export interface components {
              */
             voice: string;
         };
+        /**
+         * WaitKind
+         * @enum {string}
+         */
+        WaitKind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
     };
     responses: never;
     parameters: never;
@@ -2944,7 +2968,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+                kind: components["schemas"]["WaitKind"];
             };
             cookie?: never;
         };

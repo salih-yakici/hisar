@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
@@ -12,9 +13,33 @@ from hisar_core.processes import VOICE_APP
 BATCH_APP = VOICE_APP                          # DBOS uygulaması (voice-worker)
 BATCH_QUEUE = "voice-batch"
 BATCH_WORKFLOW = "voice.batch"
-BATCH_STATUSES = ("draft", "waiting_window", "queued", "running", "done", "failed", "canceled")
-BATCH_OPEN = ("draft", "waiting_window", "queued", "running")
-ITEM_STATUSES = ("pending", "done", "failed", "canceled")
+
+
+class BatchStatus(StrEnum):
+    DRAFT = "draft"
+    WAITING_WINDOW = "waiting_window"
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELED = "canceled"
+
+
+class ItemStatus(StrEnum):
+    PENDING = "pending"
+    DONE = "done"
+    FAILED = "failed"
+    CANCELED = "canceled"
+
+
+class BatchChannel(StrEnum):
+    API = "api"
+    PORTAL = "portal"
+
+
+BATCH_STATUSES = tuple(BatchStatus)
+BATCH_OPEN = (BatchStatus.DRAFT, BatchStatus.WAITING_WINDOW, BatchStatus.QUEUED, BatchStatus.RUNNING)
+ITEM_STATUSES = tuple(ItemStatus)
 SENTIMENTS = ("olumlu", "notr", "olumsuz")
 BATCH_QUESTIONS_MAX = 5
 
@@ -32,7 +57,7 @@ class BatchItem:
     id: UUID
     filename: str
     size: int
-    status: str                              # ITEM_STATUSES
+    status: ItemStatus
     error_code: str | None
     duration_s: float | None
     summary: str | None
@@ -47,8 +72,8 @@ class BatchItem:
 class Batch:
     id: UUID
     name: str
-    channel: str                             # api · portal
-    status: str                              # BATCH_STATUSES
+    channel: BatchChannel
+    status: BatchStatus
     language: str | None
     questions: tuple[str, ...]
     night: bool

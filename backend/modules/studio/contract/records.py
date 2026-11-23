@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
@@ -207,13 +208,35 @@ class PublishCheck:
 WARNING, INFO = "warning", "info"
 
 
+class IssueKind(StrEnum):
+    CONNECTION_MISSING = "connection_missing"
+    CONNECTION_UNAPPROVED = "connection_unapproved"
+    CONNECTION_NARROWER_ACCESS = "connection_narrower_access"
+    VOICE_NARROWER_ACCESS = "voice_narrower_access"
+    WRITE_TOOLS_GONE = "write_tools_gone"
+    AUTO_TOOL_STALE = "auto_tool_stale"
+    SKILL_MISSING = "skill_missing"
+    DELEGATE_MISSING = "delegate_missing"
+    DELEGATE_UNPUBLISHED = "delegate_unpublished"
+    DELEGATE_CYCLE = "delegate_cycle"
+    DELEGATE_NARROWER_ACCESS = "delegate_narrower_access"
+    EVAL_TOOL_MISSING = "eval_tool_missing"
+    EVAL_SCHEMA_CHANGED = "eval_schema_changed"
+
+
+class IssueTarget(StrEnum):
+    """Sorunun görüldüğü yer: taslak, yayındaki ya da test sürümü, değerlendirme soruları."""
+    DRAFT = "draft"
+    PRODUCTION = "production"
+    TEST = "test"
+    EVAL = "eval"
+
+
 @dataclass(frozen=True)
 class Issue:
-    kind: str          # connection_missing | connection_unapproved | write_tools_gone | auto_tool_stale |
-                       # skill_missing | delegate_missing | delegate_unpublished | delegate_cycle |
-                       # eval_tool_missing | eval_schema_changed
+    kind: IssueKind
     severity: str      # warning | info
-    target: str        # "draft" | "production" | "test" | "eval"
+    target: IssueTarget
     subject: str       # bağlantı / skill / asistan kısa adı, araç adı
     message: str
     version: int | None = None

@@ -16,7 +16,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
-from modules.conversations.contract import Candidate, Feedback, StorageMasker
+from modules.conversations.contract import Candidate, CandidateStatus, Feedback, StorageMasker, TargetKind
 from modules.conversations.domain.feedback import (
     CANDIDATE_TAG,
     CANDIDATES_LIMIT,
@@ -55,7 +55,7 @@ class FeedbackService:
                 raise AppError("validation_error", 422, "Geri bildirim yalnızca asistan cevabına verilir")
             # Aday yalnızca asistan için anlamlı (değerlendirme seti). Maskeleme paketi yoksa içerik maskesiz
             # saklanmaz: paylaşım kapanır, yalnızca puan kalır.
-            if conversation.target.kind != "assistant" or self._masker is None:
+            if conversation.target.kind != TargetKind.ASSISTANT or self._masker is None:
                 fb = replace(fb, share=False)
             mask = await self._masker.for_tenant(uow) if self._masker is not None else None
             question = answer = None
@@ -116,7 +116,7 @@ class FeedbackService:
         found = await uow.feedback.candidate(candidate_id, lock=True)
         if found is None or found[0] != assistant_id:
             raise AppError.shared(Shared.NOT_FOUND, _CANDIDATE_NOT_FOUND)
-        if found[1].status != "pending":
+        if found[1].status != CandidateStatus.PENDING:
             raise AppError("eval_candidate_closed", 409, "Bu aday zaten değerlendirildi")
 
 

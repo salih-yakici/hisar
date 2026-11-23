@@ -14,10 +14,11 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import AGENT_ID_PREFIXES
 
-STATUSES = ("queued", "running", "requires_action", "completed", "failed", "cancelled")
-ACTIVE = frozenset({"queued", "running"})
+STATUSES = tuple(AgentRunStatus)
+ACTIVE = frozenset({AgentRunStatus.QUEUED, AgentRunStatus.RUNNING})
 MESSAGES_MAX = 50
 CONTENT_MAX = 100_000
 
@@ -53,7 +54,7 @@ class Run:
     key_ref: str
     key_alias: str | None
     model: str
-    status: str
+    status: AgentRunStatus
     input: dict
     output: dict | None
     required_action: dict | None

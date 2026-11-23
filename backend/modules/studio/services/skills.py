@@ -12,7 +12,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit
 from modules.studio.contract import (
     NAME_PATTERN,
     ScanWarning,
@@ -119,7 +119,7 @@ class SkillsService:
             elif (await uow.approvals.rules()).skills:
                 before = await uow.skills.version(slug, skill.published_version) if skill.published_version else None
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "skill_publish", slug, skill.content.title, {"slug": slug, "note": note}, draft_hash,
+                    ChangeKind.SKILL_PUBLISH, slug, skill.content.title, {"slug": slug, "note": note}, draft_hash,
                     _skill_changes(before.content if before else None, skill.content, warnings), note))
             if pending is None:
                 version = await uow.skills.add_version(slug, skill.content, note, warnings, actor.subject)

@@ -35,7 +35,7 @@ def auth(world, idp, sessions):
 async def _login(auth, idp, who, next_path="/x"):
     await auth.begin_login(next_path, register=False, client_ip="1.1.1.1")
     login, _ = idp.authorized[-1]
-    return await auth.complete_login(idp.issue(who, login.nonce), login.state, login.state, "1.1.1.1")
+    return await auth.complete_login(idp.issue(who, login.nonce), login.oidc_state, login.oidc_state, "1.1.1.1")
 
 
 async def test_login_binds_tenant_from_membership(auth, idp, sessions, world):
@@ -97,9 +97,9 @@ async def test_suspended_tenant_still_bound_for_status_display(auth, idp, sessio
 async def test_state_is_single_use(auth, idp):
     await auth.begin_login("/", register=False, client_ip="ip")
     login, _ = idp.authorized[-1]
-    await auth.complete_login(idp.issue(claims("u"), login.nonce), login.state, login.state, "ip")
+    await auth.complete_login(idp.issue(claims("u"), login.nonce), login.oidc_state, login.oidc_state, "ip")
     with pytest.raises(AppError) as exc:
-        await auth.complete_login(idp.issue(claims("u"), login.nonce), login.state, login.state, "ip")
+        await auth.complete_login(idp.issue(claims("u"), login.nonce), login.oidc_state, login.oidc_state, "ip")
     assert exc.value.code == "invalid_login_state"
 
 
@@ -172,7 +172,7 @@ async def test_backchannel_logout_invalid_token(auth):
 
 async def test_begin_login_returns_browser_binding(auth, idp):
     start = await auth.begin_login("/", register=False, client_ip="ip")
-    assert start.browser_binding == idp.authorized[-1][0].state and start.authorize_url.startswith("https://idp")
+    assert start.browser_binding == idp.authorized[-1][0].oidc_state and start.authorize_url.startswith("https://idp")
 
 
 @pytest.mark.parametrize("binding", [None, "", "baska-tarayicinin-state'i"])
@@ -181,7 +181,7 @@ async def test_callback_not_bound_to_this_browser_rejected(auth, idp, sessions, 
     await auth.begin_login("/", register=False, client_ip="ip")
     login, _ = idp.authorized[-1]
     with pytest.raises(AppError) as exc:
-        await auth.complete_login(idp.issue(claims("saldirgan"), login.nonce), login.state, binding, "ip")
+        await auth.complete_login(idp.issue(claims("saldirgan"), login.nonce), login.oidc_state, binding, "ip")
     assert exc.value.code == "invalid_login_state" and sessions.data == {}
 
 
@@ -189,7 +189,7 @@ async def test_relogin_drops_previous_session(auth, idp, sessions):
     old, _ = await _login(auth, idp, claims("u1"))
     await auth.begin_login("/", register=False, client_ip="ip")
     login, _ = idp.authorized[-1]
-    new, _ = await auth.complete_login(idp.issue(claims("u1"), login.nonce), login.state, login.state, "ip",
+    new, _ = await auth.complete_login(idp.issue(claims("u1"), login.nonce), login.oidc_state, login.oidc_state, "ip",
                                        previous_session=old)
     assert old not in sessions.data and new in sessions.data
 

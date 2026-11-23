@@ -7,7 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from apps.portal_api.api.schemas import GuardrailAction, SsoConfigOut
 from hisar_core.identity import Role
-from modules.platform.contract import GROUP_PATH_MAX, GROUP_PATTERN, GROUP_SEGMENT, TenantStatus
+from modules.platform.contract import (
+    GROUP_PATH_MAX,
+    GROUP_PATTERN,
+    GROUP_SEGMENT,
+    TenantStatus,
+)
+from modules.platform.domain.api_key import KeyStatus
+from modules.platform.domain.sso import SsoLabel
 from modules.platform.domain.tenant import SLUG_PATTERN
 
 
@@ -100,7 +107,7 @@ class ApiKeyOut(BaseModel):
     max_budget: float | None
     rpm_limit: int | None
     spend: float
-    status: str
+    status: KeyStatus
     created_at: datetime | None
 
 
@@ -113,48 +120,6 @@ class ApiKeyCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$")
     max_budget: float | None = Field(default=None, ge=0, le=1_000_000)
     rpm_limit: int | None = Field(default=None, ge=1, le=100_000)
-
-
-class ChangeItemOut(BaseModel):
-    field: str
-    before: str
-    after: str
-
-
-class ChangeActionOut(BaseModel):
-    """`agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu)."""
-    assistant: str
-    connection: str
-    connection_name: str
-    catalog: str | None = None
-    tool: str
-    arguments: dict
-
-
-class ChangeRequestOut(BaseModel):
-    """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner — asistan işleminde (KK-B)
-    onaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli)."""
-    id: UUID
-    kind: Literal["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules",
-                  "publish_rules", "task_autonomy", "agent_action", "resource_delete"]
-    target: str
-    target_label: str
-    summary: list[ChangeItemOut]
-    note: str | None
-    requested_by: str
-    requester_email: str | None
-    status: Literal["pending", "approved", "rejected", "stale", "withdrawn", "expired"]
-    decided_by: str | None
-    decision_note: str | None
-    created_at: datetime
-    decided_at: datetime | None
-    expires_at: datetime
-    mine: bool = False
-    action: ChangeActionOut | None = None
-
-
-class ChangeDecisionIn(BaseModel):
-    note: str | None = Field(default=None, max_length=500)
 
 
 class GuardrailEntityRuleIn(BaseModel):
@@ -228,8 +193,7 @@ class SsoServiceProviderOut(BaseModel):
 
 
 class SsoOut(BaseModel):
-    # none | draft | submitted | rejected | live | live_pending | live_draft | disabled
-    status: str
+    status: SsoLabel
     config: SsoConfigOut | None
     service_provider: SsoServiceProviderOut
     dns_name: str | None

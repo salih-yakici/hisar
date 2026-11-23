@@ -7,7 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
-from modules.voice.contract import CENTRAL_DOMAINS, LEXICON_KINDS, CentralInput, LexiconEntry, LexiconInput
+from modules.voice.contract import CENTRAL_DOMAINS, LEXICON_KINDS, CentralInput, LexiconEntry, LexiconInput, LexiconKind
 
 TERM_MAX, READING_MAX, NOTE_MAX = 80, 200, 200
 CENTRAL_TERM_EXISTS = ("central_term_exists", 409, "Bu yazılış merkezi sözlükte zaten var")
@@ -24,13 +24,14 @@ def clean_entry(entry: LexiconInput) -> LexiconInput:
     if not 1 <= len(term) <= TERM_MAX or not _TERM.fullmatch(term):
         raise AppError("validation_error", 422, f"Yazılış 1–{TERM_MAX} karakter; harf ya da rakamla başlamalı",
                        details=[{"field": "term", "issue": "invalid"}])
-    if entry.kind == "tts" and not (reading and len(reading) <= READING_MAX):
+    if entry.kind == LexiconKind.TTS and not (reading and len(reading) <= READING_MAX):
         raise AppError("validation_error", 422, f"Telaffuz kaydında okunuş gerekli (en çok {READING_MAX} karakter)",
                        details=[{"field": "reading", "issue": "required"}])
     if note and len(note) > NOTE_MAX:
         raise AppError("validation_error", 422, f"Not en çok {NOTE_MAX} karakter")
-    return LexiconInput(entry.kind, term, reading if entry.kind == "tts" else None,
-                        entry.case_sensitive if entry.kind == "tts" else False, note)
+    tts = entry.kind == LexiconKind.TTS
+    return LexiconInput(LexiconKind(entry.kind), term, reading if tts else None, entry.case_sensitive if tts else False,
+                        note)
 
 
 def whisper_prompt(entries: Sequence[LexiconEntry], user_prompt: str | None, limit: int) -> str | None:
@@ -39,7 +40,7 @@ def whisper_prompt(entries: Sequence[LexiconEntry], user_prompt: str | None, lim
     terms: list[str] = []
     size = 0
     for e in entries:
-        if e.kind != "stt":
+        if e.kind != LexiconKind.STT:
             continue
         size += len(e.term) + 2
         if size > min(PROMPT_TERMS_MAX, limit):

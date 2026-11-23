@@ -12,20 +12,21 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from hisar_core.errors import AppError
+from modules.harness.contract import Channel
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.run import end_user_if_valid
-from modules.harness.domain.run_record import CHANNELS
+from modules.studio.contract import Environment
 
 
 @dataclass(frozen=True)
 class RunContext:
     """Bir isteğin (ve alt asistan zincirinin) değişmez bağlamı. Alt asistan kendi çağıranıyla (`replace`) koşar."""
     caller: CallerKey
-    channel: str = "api"
-    environment: str = "production"             # test | production (ADR-047)
+    channel: Channel = Channel.API
+    environment: Environment = Environment.PRODUCTION   # ADR-047
     run_id: uuid.UUID | None = None             # çalıştırma API'si (ADR-046) ve Langfuse oturumu
     owner: str | None = None                    # üretilen dosyanın sahibi
     workspace_id: uuid.UUID | None = None       # kalıcı çalışma alanı (ADR-053), yalnızca portal
@@ -51,26 +52,26 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
     """İstek gövdesinden bağlam. Çağıranın onaylayan öznesi (ADR-046) bağlamdaki `caller.user`'a yazılır."""
     slug = str(body.get("model", "")).partition(":")[2]
     channel = channel_of(caller, body)
-    if caller.background and channel != "eval":
+    if caller.background and channel != Channel.EVAL:
         # SG F2 §10.1: kullanıcısız portal işi (belirteçsiz, kimlik iş kaydından) yalnızca değerlendirme kanalında —
         # yazma kuru çalışır; sohbet / ses / araçla gerçek yazma kurum belirteci ister
         raise AppError("forbidden", 403, "Bu anahtar yalnızca değerlendirme koşusu içindir")
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
     # Değerlendirme (ADR-047): bağlı sisteme gidilmez, kayıtlı yanıtlar; kayıt kipinde okumalar canlı, çıktı döner
-    record_mode = channel == "eval" and meta.get("hisar_record") is True
-    recorded = None if channel != "eval" or record_mode else (
+    record_mode = channel == Channel.EVAL and meta.get("hisar_record") is True
+    recorded = None if channel != Channel.EVAL or record_mode else (
         recorded_mod.parse(meta.get("hisar_eval")) or recorded_mod.Recorded((), ()))
     caller = replace(caller, user=caller.user or approver(caller, body, channel))
     return RunContext(
-        caller, channel, "test" if split_version(slug)[1] == "test" else "production", run_id,
+        caller, channel, Environment.TEST if split_version(slug)[1] == "test" else Environment.PRODUCTION, run_id,
         caller.user or embed_session(caller, body),
-        workspace(caller, body) if channel == "portal" else None,
+        workspace(caller, body) if channel == Channel.PORTAL else None,
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
         dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
         recovering and durable and run_id is not None, thread,
-        end_user_if_valid(body.get("user")) if channel == "api" else None,
-        conversation_summary(caller, body) if channel == "portal" else None,
-        channel == "portal" and caller.is_portal_chat and caller.manager)     # yönetici: belirteçten (SG F2)
+        end_user_if_valid(body.get("user")) if channel == Channel.API else None,
+        conversation_summary(caller, body) if channel == Channel.PORTAL else None,
+        channel == Channel.PORTAL and caller.is_portal_chat and caller.manager)     # yönetici: belirteçten (SG F2)
 
 
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)
@@ -100,7 +101,7 @@ def split_version(slug: str) -> tuple[str, int | str | None]:
     return name, int(tag[1:])
 
 
-def approver(caller: CallerKey, body: dict, channel: str) -> str | None:
+def approver(caller: CallerKey, body: dict, channel: Channel) -> str | None:
     """Onay verecek özne (ADR-046). Portal: kullanıcının kendisi (anahtar metadata'sı). API: anahtarın izi — aynı
     anahtar karar verir. Gömme: müşterinin sunucusunun oturuma verdiği ziyaretçi kimliği (yalnızca portal-api'nin
     gömme anahtarından okunur; ziyaretçi değiştiremez)."""
@@ -110,7 +111,7 @@ def approver(caller: CallerKey, body: dict, channel: str) -> str | None:
         meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
         visitor = meta.get("hisar_embed_user")
         return f"embed:{visitor}"[:200] if isinstance(visitor, str) and visitor.strip() else None
-    if channel == "api":
+    if channel == Channel.API:
         return "api:" + hashlib.sha256(caller.key.encode()).hexdigest()[:24]
     return None
 
@@ -146,20 +147,18 @@ def action(body: dict) -> Decision | None:
     return parse_decision(raw) if isinstance(raw, dict) else None
 
 
-def channel_of(caller: CallerKey, body: dict) -> str:
+def channel_of(caller: CallerKey, body: dict) -> Channel:
     """Koşu kanalı (ADR-031). Değerlendirme koşusu portal anahtarıyla gelir ve kendini işaretler: sağlık
     ölçülerine girmez. İşareti başka anahtar koysa yalnızca kendi kurumunun ölçüsünü etkiler."""
     meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    if caller.is_portal_chat and meta.get("hisar_channel") == "eval":
-        channel = "eval"
-    elif caller.is_portal_chat and meta.get("hisar_channel") == "voice":
+    if caller.is_portal_chat and meta.get("hisar_channel") == Channel.EVAL:
+        return Channel.EVAL
+    if caller.is_portal_chat and meta.get("hisar_channel") == Channel.VOICE:
         # Sesli görüşme (SES S6): voice-agent kişinin portal anahtarıyla çağırır; yazma araçları bu kanalda yok
-        channel = "voice"
-    elif caller.is_embed and meta.get("hisar_channel") == "preview":
+        return Channel.VOICE
+    if caller.is_embed and meta.get("hisar_channel") == Channel.PREVIEW:
         # Asistan önizlemesi (gövdeyi portal-api kurar, son kullanıcı değiştiremez); işaret yalnızca daraltır:
         # yazma kuru çalışır, sağlık ölçülerine girmez
-        channel = "preview"
-    else:
-        channel = "portal" if caller.is_portal_chat else "embed" if caller.is_embed else \
-            "task" if caller.is_task else "api"
-    return channel if channel in CHANNELS else "api"
+        return Channel.PREVIEW
+    return (Channel.PORTAL if caller.is_portal_chat else Channel.EMBED if caller.is_embed
+            else Channel.TASK if caller.is_task else Channel.API)

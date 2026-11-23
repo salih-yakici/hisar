@@ -2,6 +2,11 @@
 
 Tüm servisler FastAPI. OpenAPI şeması `/docs` altında otomatik üretilir.
 
+**Değer kümeleri (DZ4 adım 5):** durum / tür alanları sahip modülün sözleşmesindeki `StrEnum`'dur; OpenAPI'de
+`components.schemas.<Enum>` bileşenine `$ref` olarak görünür (ör. `IdentityMode`, `ProvisionStatus`,
+`AgentRunStatus`, `Channel`, `Environment`). Aşağıda değerlerin yanında enum adı yazılıdır. İstekte küme dışı değer
+`422 validation_error` döner; `details[].issue` `enum` olur (önce `literal_error`).
+
 ## Kimlik doğrulama
 
 | İstemci | Yöntem |
@@ -331,7 +336,7 @@ POST   /collections/{id}/chat {messages}          (1.5) → {answer, sources, st
   (docs/02 › Sürüm davranışı). İçerik aynıysa (sha256) yeni sürüm açılmaz: `unchanged: true`, 200.
 - **Idempotency:** `Idempotency-Key` desteklenir (aynı anahtar + aynı içerik özeti → ilk
   yanıt; farklı içerik → `idempotency_key_reused`).
-- **Durum:** `pending` → `processing` → `ready` | `failed`. `failed` olunca `error`
+- **Durum** (`DocumentStatus`): `pending` → `processing` → `ready` | `failed`. `failed` olunca `error`
   aşağıdaki doküman hata kodlarından biridir; portal Türkçesini gösterir ("işlenemedi" yetmez,
   docs/10). `queue_position`: `pending` iken küresel sıradaki yeri (1 = sıradaki), aksi halde null
   — yalnızca sayı; başka kiracının dokümanına dair bilgi taşımaz.
@@ -716,7 +721,7 @@ POST   /assistants/{id}/eval/suggestions      {existing?: [soru]} → aday sorul
 GET    /assistants/{id}/eval/runs             → son 20 koşu [{id, status, draft, total, done, passed, partial,
                                                  failed, error, created_at, started_at, finished_at, repeats,
                                                  unstable}]
-POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: draft|test|production,
+POST   /assistants/{id}/eval/runs             {draft?: {definition, collection_ids}, target?: EvalTarget (draft|test|production),
                                                 repeats?: 1–10 (≤ eval_repeats_max)}
                                                → 202 koşu (kuyrukta); test / üretim o ortamın sürümünü koşar;
                                                DG: `repeats` set kaç kez (total = soru × repeats; `unstable` hem
@@ -819,7 +824,7 @@ GET  /embed/v1/widget.js  SDK: Hisar.mount({target, token | getToken, height?, t
   asistanın `stream: false` ayarında aynı uç tek `delta` + `done` döner. `done` iç kimlik, adım argümanı ve
   kullanım taşımaz (pencere üçüncü taraf sayfada çalışır).
 - Gömme anahtarı agent-service'te yalnızca kendi asistanını çağırır (`model_not_allowed`, 403).
-- Ortam (ADR-047): `PUT …/embed {environment: test|production}` (test seçilirse test sürümü olmalı,
+- Ortam (ADR-047): `PUT …/embed {environment: Environment (test|production)}` (test seçilirse test sürümü olmalı,
   `environment_empty`); oturum gövdesinde `environment` ayarı geçersiz kılar. Test penceresi `assistant:<ad>@test`.
 - Pencerede yazma (ADR-046): `write_enabled` açık **ve** oturum `user` ile açıldıysa yazma aracı onaylıdır —
   `pending_action` pencerede onay kartı olur, karar aynı uca `action` ile gelir (onaylayan `embed:<user.id>`).
@@ -856,10 +861,10 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 GET    /mcp/catalog                       → [{slug, name, vendor, category, hosting, data_leaves, connectable, auth, description, url, skills}]
 GET    /mcp/tool-labels                   → {fields, technical, cards: {<katalog kartı | browser>: {tools: {<araç>: {done, act, arg?}}, fields}}}
                                              metinler {tr, en?} (ADR-023 eki); sohbet adımı ve onay kartındaki `catalog` anahtarı
-GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status, review_note, enabled_tools,
-                                              provision_status, ...}]
+GET    /mcp/connections                   → [{id, slug, name, catalog_slug, url, hosting, status (ConnectionStatus),
+                                              review_note, enabled_tools, provision_status (ProvisionStatus), ...}]
 POST   /mcp/connections {name, catalog_slug?, url?, auth: none|bearer|api_key|basic, secret?, context?,
-                         identity_mode?: tenant|user|mixed, oauth_client?: {client_id, client_secret?,
+                         identity_mode?: IdentityMode (tenant|user|mixed), oauth_client?: {client_id, client_secret?,
                          authorization_endpoint?, token_endpoint?, scopes[]}}  [Idempotency-Key]
                                           → 201 McpConnection | 202 McpConnection {provision_status: provisioning}
 GET    /mcp/connections/{id}/tools        → {connection, tools: [{name, title, description, read_only, enabled}]}
@@ -1098,7 +1103,7 @@ GET    /tenants/me/sandbox-internet              (owner/admin) → {mode: allowl
 PUT    /tenants/me/sandbox-internet {mode}       → {mode}
 ```
 
-- Kip (IE, ADR-081): `allowlist` (varsayılan) yalnızca `kind: allow` alan adlarına; `open` `kind: block` olanlar
+- Kip (IE, ADR-081): `allowlist` (varsayılan) yalnızca `kind: allow` (`DomainKind`) alan adlarına; `open` `kind: block` olanlar
   dışında her genel siteye. Her kipte yalnızca HTTPS, iç / özel adrese çözülen ad reddedilir. `kind` varsayılan
   `allow`; aynı ad iki listede olabilir, tekillik ve sınır tür başına. Kip değişikliği denetime yazılır, bir sonraki
   çalıştırmadan geçerli; geçersiz kip ya da tür `validation_error` (422).
@@ -1713,10 +1718,10 @@ GET    /v1/audio/batches/{id}/items/{item}/transcript                           
 GET    /v1/audio/batches/{id}/results.csv                                         → CSV (UTF-8 BOM)
 POST   /v1/audio/batches/{id}/cancel                                              → Batch (canceled)
 DELETE /v1/audio/batches/{id}                                                     → 204 (ses, transkript, analiz silinir)
-Batch = {id, name, channel (api | portal), status (draft | waiting_window | queued | running | done | failed |
-         canceled), language, questions, night, created_by, files, done, failed, error_code, created_at, started_at,
-         finished_at, not_before}
-BatchItem = {id, filename, size, status (pending | done | failed | canceled), error_code, duration_s, summary,
+Batch = {id, name, channel (BatchChannel: api | portal), status (BatchStatus: draft | waiting_window | queued |
+         running | done | failed | canceled), language, questions, night, created_by, files, done, failed, error_code,
+         created_at, started_at, finished_at, not_before}
+BatchItem = {id, filename, size, status (ItemStatus: pending | done | failed | canceled), error_code, duration_s, summary,
              sentiment (olumlu | notr | olumsuz), topics[], answers: [{question, answer}], truncated, processed_at}
 ```
 
@@ -2050,8 +2055,8 @@ POST /v1/runs/{id}/actions/{action_id}  {decision: approve|reject|edit|respond, 
 POST /v1/runs/{id}/cancel                       → Run {status: cancelled}
 GET  /v1/runs/{id}/files/{file_id}              → üretilen dosya (Content-Disposition: attachment)
 
-Run = {id, object: "run", model, status: queued|running|requires_action|completed|failed|cancelled, created_at,
-       output: {text, sources, steps, files: [{id, name, size, content_type}], action?} | null,
+Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires_action|completed|failed|cancelled),
+       created_at, output: {text, sources, steps, files: [{id, name, size, content_type}], action?} | null,
        required_action: {type: "approve_tool_call", action: {id, tool, arguments, expires_at, ...}} | null,
        error: {code} | null}
 ```

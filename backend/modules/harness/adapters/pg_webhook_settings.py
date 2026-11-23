@@ -7,14 +7,14 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.harness.contract import Delivery, Webhook
+from modules.harness.contract import Delivery, DeliveryStatus, Webhook, WebhookStatus
 
 _COLS = "id, url, events, status, failures, last_status, last_error, last_at, created_at"
 
 
 def _row(r) -> Webhook:
-    return Webhook(r.id, r.url, tuple(r.events), r.status, r.failures, r.last_status, r.last_error, r.last_at,
-                   r.created_at)
+    return Webhook(r.id, r.url, tuple(r.events), WebhookStatus(r.status), r.failures, r.last_status, r.last_error,
+                   r.last_at, r.created_at)
 
 
 class PgWebhookRepository:
@@ -61,4 +61,5 @@ class PgWebhookRepository:
             SELECT id, event, status, attempts, last_error, created_at, delivered_at FROM webhook_deliveries
              WHERE tenant_id = :t AND webhook_id = :w ORDER BY created_at DESC LIMIT :n"""),
             {"t": self._t, "w": webhook_id, "n": limit})
-        return [Delivery(r.id, r.event, r.status, r.attempts, r.last_error, r.created_at, r.delivered_at) for r in rows]
+        return [Delivery(r.id, r.event, DeliveryStatus(r.status), r.attempts, r.last_error, r.created_at,
+                         r.delivered_at) for r in rows]

@@ -11,7 +11,7 @@ from uuid import UUID
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import Notice
+from modules.platform.contract import ChangeStatus, Notice
 from modules.platform.ports import Notifier, PlatformScope, TextMasker
 from modules.platform.services.change_requests import KIND_LABELS
 
@@ -114,5 +114,5 @@ class NotificationService:
         if not request.requester_email:
             return None
         return lambda: self._notifier.change_decided(request.requester_email, tenant_name, label,
-                                                     request.target_label, request.status == "approved",
+                                                     request.target_label, request.status == ChangeStatus.APPROVED,
                                                      request.decision_note)

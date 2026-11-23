@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from modules.studio.contract import ScanWarning, SkillContent, check_fields, check_files, check_tool_scope
+from modules.studio.contract import ScanWarning, SkillContent, SkillKind, check_fields, check_files, check_tool_scope
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ def clean_content(title: str, description: str, kind: str, category: str, body: 
     title, description, category, body = norm(title), " ".join(norm(description).split()), norm(category), norm(body)
     check_fields(slug, title, kind, category, description, body, limits.body_max)
     check_tool_scope(tool_scope)
-    return SkillContent(title, description, kind, category, body,
+    return SkillContent(title, description, SkillKind(kind), category, body,
                         check_files(files or {}, limits.files_max, limits.total_max_bytes, kind),
                         tuple(dict.fromkeys(tool_scope)))
 

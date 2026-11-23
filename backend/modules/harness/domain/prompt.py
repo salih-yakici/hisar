@@ -17,6 +17,8 @@ from datetime import date, datetime, timedelta
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from modules.harness.contract import Channel
+
 PLATFORM = "Platform kuralları"
 TENANT = "Kurum talimatı"
 ASSISTANT = "Asistanın görevi"
@@ -61,9 +63,10 @@ class Connection:
 
 
 @dataclass(frozen=True)
-class Environment:
+class PromptEnvironment:
+    """Talimatın "Ortam" bölümünün girdisi (studio'nun yayın ortamı `Environment` ayrı kavram)."""
     today: date
-    channel: str                                   # portal | api | embed | eval
+    channel: Channel
     connections: tuple[Connection, ...] = ()
     write_tools: tuple[str, ...] = ()              # bu çalıştırmada modele verilen onaylı yazma araçları
     write_blocked: bool = False                    # asistanda onaylı yazma açık ama bu kanalda kapalı
@@ -101,7 +104,7 @@ def time_note(now: datetime) -> str:
             f"{now.year} {_DAYS[now.weekday()]}, {now:%H:%M}.")
 
 
-def environment_text(env: Environment) -> str:
+def environment_text(env: PromptEnvironment) -> str:
     zone = f" Saat dilimi: {env.timezone}." if env.timezone else ""
     lines = [f"- Bugün: {env.today.day} {_MONTHS[env.today.month - 1]} {env.today.year}, {_DAYS[env.today.weekday()]} "
              f"({env.today.isoformat()}).{zone}",
@@ -156,7 +159,7 @@ VOICE_HINT = ("Bu görüşme sesli: cevabın seslendirilecek. Kısa yaz (bir iki
 
 
 def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_prompt: str,
-            env: Environment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+            env: PromptEnvironment, skills: tuple[tuple[str, str, str], ...] = (), sealed: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     sections: list[tuple[str, str]] = []
     if harness is not None:
         platform = f"{harness.text}\n\n{harness.sealed}" if sealed and harness.sealed else harness.text

@@ -16,9 +16,17 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.harness.domain.four_eyes import KIND, REOPENABLE, FourEyesAction, SecondApproval, eligible
+from modules.harness.domain.four_eyes import (
+    KIND,
+    REOPENABLE,
+    ActionStatus,
+    FourEyesAction,
+    SecondApproval,
+    SecondApprovalState,
+    eligible,
+)
 from modules.harness.ports import TaskScope
-from modules.platform.contract import ChangeRequest, Proposal, change, digest
+from modules.platform.contract import ChangeRequest, ChangeStatus, Proposal, change, digest
 
 SUMMARY_FIELDS = 12
 # Görev koşusu (kanal task) onaylanınca kendiliğinden sürer: (kiracı, sahibi, işlem) → sürdü mü
@@ -65,8 +73,8 @@ class ActionApprovalsService:
         """Onaylanan istek (ADR-052 applier): işlem hâlâ bekliyor, argümanlar aynı ve onaylayan uygun olmalı."""
         actor.require(Perm.ACTION_RULES_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
-            action = await uow.actions.get(UUID(request.target), lock=True)
-            if action is None or action.status != "pending" or not action.four_eyes \
+            action = await uow.actions.get(UUID(request.target_ref), lock=True)
+            if action is None or action.status != ActionStatus.PENDING or not action.four_eyes \
                     or action.expires_at <= datetime.now(UTC) or digest(action.arguments) != request.fingerprint:
                 raise AppError("change_request_stale", 409,
                                "İşlem istekten sonra sonuçlandı ya da süresi doldu; asistandan yeniden istenmeli")
@@ -88,7 +96,7 @@ def _mine(actor: Principal, action: FourEyesAction | None) -> FourEyesAction:
 
 
 def _open(action: FourEyesAction) -> None:
-    if action.status != "pending":
+    if action.status != ActionStatus.PENDING:
         raise AppError("mcp_action_decided", 409, "Bu işlem için zaten karar verildi")
     if action.expires_at <= datetime.now(UTC):
         raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
@@ -99,15 +107,16 @@ async def _state(uow, action: FourEyesAction) -> SecondApproval:
     emails = {a[1]: a[2] for a in admins}
     who = tuple(a[2] for a in eligible(admins, action.user_subject, action.approvers))
     if action.second_by is not None:
-        return SecondApproval("approved", who, action.second_request, emails.get(action.second_by, action.second_by),
-                              decided_at=action.second_at)
-    if action.status != "pending":
-        return SecondApproval("closed", who, action.second_request)
+        return SecondApproval(SecondApprovalState.APPROVED, who, action.second_request,
+                              emails.get(action.second_by, action.second_by), decided_at=action.second_at)
+    if action.status != ActionStatus.PENDING:
+        return SecondApproval(SecondApprovalState.CLOSED, who, action.second_request)
     request = await uow.approvals.get(action.second_request) if action.second_request else None
     if request is None:
-        return SecondApproval("none", who)
+        return SecondApproval(SecondApprovalState.NONE, who)
     by = emails.get(request.decided_by, request.decided_by) if request.decided_by else None
-    state = request.status if request.status in REOPENABLE or request.status == "pending" else "none"
+    shown = request.status in REOPENABLE or request.status == ChangeStatus.PENDING
+    state = SecondApprovalState(request.status) if shown else SecondApprovalState.NONE
     return SecondApproval(state, who, request.id, by, request.decision_note, request.decided_at)
 
 

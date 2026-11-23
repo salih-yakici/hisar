@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
+from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.ports import run_job
@@ -36,10 +37,10 @@ _TO_DB = {"queued": "pending", "running": "running", "requires_action": "interru
 _FROM_DB = {"pending": "queued", "running": "running", "success": "completed", "error": "failed"}
 
 
-def api_status(status: str, required_action: object) -> str:
+def api_status(status: str, required_action: object) -> AgentRunStatus:
     if status == "interrupted":
-        return "requires_action" if required_action else "cancelled"
-    return _FROM_DB[status]
+        return AgentRunStatus.REQUIRES_ACTION if required_action else AgentRunStatus.CANCELLED
+    return AgentRunStatus(_FROM_DB[status])
 
 
 def _json(v):

@@ -46,7 +46,7 @@ async def test_tenant_service_saves_resets_and_requires_admin():
     store = FakeTenantWaitPhraseStore(CENTRAL)
     svc = TenantWaitPhrasesService(store)
     p = await svc.save(_principal(Role.ADMIN), "documents", "", [" Dosyalara bakıyorum. "])
-    assert (p.status, p.phrases, p.default_status) == (None, ("Dosyalara bakıyorum.",), "documents durum")
+    assert (p.status_line, p.phrases, p.default_status) == (None, ("Dosyalara bakıyorum.",), "documents durum")
     p = await svc.save(_principal(Role.ADMIN), "documents", None, None)          # ikisi de boş: sıfırlanır
     assert p.phrases is None and "documents" not in store.rows.get(T, {})
     await svc.save(_principal(Role.ADMIN), "farewell", "yok sayılır", ["Hoşça kalın."])

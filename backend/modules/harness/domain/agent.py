@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+from modules.harness.domain.four_eyes import ActionStatus
+
 MAX_COLLECTIONS = 20
 
 
@@ -66,7 +68,7 @@ class ActionDecision:
     """Bu turda uygulanan karar: approved (çalıştı) | rejected | failed (onaylandı ama araç hata verdi)."""
 
     id: UUID
-    status: str
+    status: ActionStatus
 
 
 @dataclass

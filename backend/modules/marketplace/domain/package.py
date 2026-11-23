@@ -18,7 +18,7 @@ from langchain_core.utils.mustache import ChevronError, tokenize
 
 from hisar_core.errors import AppError
 from modules.harness.contract import ConfigField, ConfigSchema
-from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES
+from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES, PackageKind, PublisherKind
 from modules.studio.contract import Definition, skill_from_md
 
 SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
@@ -30,7 +30,7 @@ FILE_MAX = 200_000                 # skill dosyası başına karakter
 class Publisher:
     slug: str
     name: str
-    kind: str
+    kind: PublisherKind
 
 
 @dataclass(frozen=True)
@@ -46,7 +46,7 @@ class PackageSource:
     slug: str
     publisher: Publisher
     visibility: str
-    kind: str
+    kind: PackageKind
     hide_tools: bool
     version: int
     card: Card
@@ -95,9 +95,10 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     if slug != folder_name or not 2 <= len(slug) <= 63 or set(slug) - SLUG_CHARS or slug[0] == "-":  # noqa: PLR2004 DZ2 taban (ADR-094)
         raise _bad("slug klasör adıyla aynı olmalı: küçük harf, rakam, tire")
     pub = meta.get("publisher") or {}
-    publisher = Publisher(str(pub.get("slug") or ""), str(pub.get("name") or ""), str(pub.get("kind") or ""))
-    if not publisher.slug or not publisher.name or publisher.kind not in PUBLISHER_KINDS:
+    pub_slug, pub_name, pub_kind = str(pub.get("slug") or ""), str(pub.get("name") or ""), str(pub.get("kind") or "")
+    if not pub_slug or not pub_name or pub_kind not in PUBLISHER_KINDS:
         raise _bad("publisher: {slug, name, kind: hisar | partner}")
+    publisher = Publisher(pub_slug, pub_name, PublisherKind(pub_kind))
     visibility, kind = meta.get("visibility", "internal"), meta.get("kind", "sealed")
     if visibility not in VISIBILITIES or kind not in PACKAGE_KINDS:
         raise _bad("visibility: public | private | internal; kind: open | sealed")
@@ -121,8 +122,8 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
         except ValueError as exc:
             raise _bad(f"skills/{name}: {exc}") from None
     definition = _definition(meta.get("definition") or {}, instructions, schema, platform_skills | frozenset(skills))
-    return PackageSource(slug, publisher, visibility, kind, bool(meta.get("hide_tools", False)), version, card,
-                         schema, audience, {"definition": definition.to_dict(), "skills": skills})
+    return PackageSource(slug, publisher, visibility, PackageKind(kind), bool(meta.get("hide_tools", False)), version,
+                         card, schema, audience, {"definition": definition.to_dict(), "skills": skills})
 
 
 def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str]) -> Definition:

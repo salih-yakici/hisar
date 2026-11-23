@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api-keys")
 
 def _out(k: ApiKey) -> dict:
     return {"id": k.id, "name": k.name, "masked": k.masked, "max_budget": k.max_budget, "rpm_limit": k.rpm_limit,
-            "spend": k.spend, "status": "blocked" if k.blocked else "active", "created_at": k.created_at}
+            "spend": k.spend, "status": k.status, "created_at": k.created_at}
 
 
 @router.get("", response_model=list[ApiKeyOut])

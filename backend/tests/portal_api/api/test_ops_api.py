@@ -157,7 +157,7 @@ async def _login(client, idp, who: IdentityClaims) -> httpx.Response:
     r = await client.get("/auth/login")
     assert r.status_code == 302
     login, _ = idp.authorized[-1]
-    return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": login.state})
+    return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": login.oidc_state})
 
 
 async def test_login_requires_operator_role_and_second_factor(client, parts):

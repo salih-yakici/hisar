@@ -22,14 +22,22 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.conversations import get_conversation_service, get_feedback_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.conversations.contract import GENERAL, Conversation, Conversations, Feedback, FeedbackLoop, Target
+from modules.conversations.contract import (
+    GENERAL,
+    Conversation,
+    Conversations,
+    Feedback,
+    FeedbackLoop,
+    Target,
+    TargetKind,
+)
 from modules.studio.contract import GENERAL_NAME
 
 router = APIRouter(prefix="/conversations")
 
 
 def _out(c: Conversation) -> ConversationOut:
-    name = GENERAL_NAME if c.target.kind == "general" else c.target_name
+    name = GENERAL_NAME if c.target.kind == TargetKind.GENERAL else c.target_name
     return ConversationOut(id=c.id, target_kind=c.target.kind, target_id=c.target.id, target_name=name,
                            title=c.title, message_count=c.message_count, created_at=c.created_at,
                            updated_at=c.updated_at)
@@ -44,7 +52,8 @@ async def list_conversations(assistant_id: UUID | None = None, collection_id: UU
     `kind=general`; süzgeçsiz bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
     if sum(x is not None for x in (assistant_id, collection_id, kind)) > 1:
         raise AppError("validation_error", 422, "assistant_id, collection_id ya da kind (en çok biri)")
-    target = (Target("assistant", assistant_id) if assistant_id else Target("collection", collection_id)
+    target = (Target(TargetKind.ASSISTANT, assistant_id) if assistant_id
+              else Target(TargetKind.COLLECTION, collection_id)
               if collection_id else GENERAL if kind else None)
     return [_out(c) for c in await svc.list(principal, target)]
 

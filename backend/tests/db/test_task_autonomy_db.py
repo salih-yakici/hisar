@@ -67,7 +67,7 @@ async def test_task_autonomy_change_request_is_stored(app_engine, tenants):
         pending = await PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme)).propose(
             "kc-1", Proposal("task_autonomy", str(uuid.uuid4()), "Görev", {"task_id": "x"}, "f" * 32))
     assert pending.request.kind == "task_autonomy" and pending.request.status == "pending"
-    target = pending.request.target
+    target = pending.request.target_ref
     async with tenant_session(sessions, acme) as s:                       # aynı hedefte bekleyen: tekil dizin
         approvals = PgApprovals(s, acme, Jobs(), PgAuditLog(s, acme))
         with pytest.raises(AppError) as exc:

@@ -10,9 +10,8 @@ from pydantic import BaseModel, Field
 
 from apps.ops_api.api.ops import _actor, catalog_operator
 from apps.ops_api.dependencies import get_central_wait_phrases
-from apps.portal_api.api.studio.tenant_settings import WaitKind
 from modules.platform.domain.session import SessionData
-from modules.studio.contract import CentralWaitPhrase, CentralWaitPhrasesAdmin
+from modules.studio.contract import CentralWaitPhrase, CentralWaitPhrasesAdmin, WaitKind
 
 router = APIRouter(prefix="/ops/wait-phrases")
 
@@ -31,7 +30,7 @@ class OpsWaitPhraseOut(BaseModel):
 
 
 def _out(p: CentralWaitPhrase) -> OpsWaitPhraseOut:
-    return OpsWaitPhraseOut(kind=p.kind, status=p.status, phrases=list(p.phrases), updated_by=p.updated_by,
+    return OpsWaitPhraseOut(kind=p.kind, status=p.status_line, phrases=list(p.phrases), updated_by=p.updated_by,
                             updated_at=p.updated_at)
 
 

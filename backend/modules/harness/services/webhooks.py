@@ -16,7 +16,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import clean_url
-from modules.harness.contract import Delivery, Webhook, webhook_job
+from modules.harness.contract import Delivery, Webhook, WebhookStatus, webhook_job
 from modules.harness.domain.webhook import URL_POLICY, clean_events, new_secret, secret_context
 from modules.harness.ports import HarnessScope
 
@@ -85,7 +85,7 @@ class WebhooksService:
                    "data": {"run_id": "test", "status": "completed", "model": "assistant:deneme", "test": True}}
         async with self._scope(actor.tenant_id) as uow:
             webhook = _found(await uow.webhooks.get(webhook_id))
-            if webhook.status != "active":
+            if webhook.status != WebhookStatus.ACTIVE:
                 raise AppError("webhook_suspended", 409, "Adres askıda; önce etkinleştir")
             delivery_id = await uow.webhooks.add_delivery(webhook_id, "run.completed", payload)
             await uow.jobs.enqueue(webhook_job(actor.tenant_id, delivery_id))   # kayıtla aynı transaction (H17)

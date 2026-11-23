@@ -12,7 +12,16 @@ from hisar_core.jobs import JobResults
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
-from modules.connections.contract import CatalogServer, McpConnection, McpTool, provision_job, team_sync_job
+from modules.connections.contract import (
+    CatalogServer,
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    McpConnection,
+    McpTool,
+    provision_job,
+    team_sync_job,
+)
 from modules.connections.domain.mcp import (
     auto_approvable,
     check_tools,
@@ -31,7 +40,7 @@ from modules.connections.services.provisioning import (
     reserve,
     secret_context,
 )
-from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
 
 log = logging.getLogger("hisar.mcp")
 
@@ -69,7 +78,7 @@ class McpService:
 
     async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,  # noqa: C901 DZ2 taban (ADR-094)
                       auth: str, secret: str | None, user_id: UUID | None,
-                      context: str | None = None, identity_mode: str = "tenant",
+                      context: str | None = None, identity_mode: IdentityMode = IdentityMode.TENANT,
                       oauth_client: dict | None = None, idempotency_key: str | None = None) -> McpConnection:
         """`identity_mode` (ADR-072): tenant (kurumun tek kimliği) | user (her kullanıcı kendi hesabı, OAuth) |
         mixed (okuma kurum, yazma kullanıcı). Kullanıcı / karma kipte OAuth istemcisi keşif + DCR ile ya da
@@ -84,7 +93,7 @@ class McpService:
             if not card.connectable:
                 raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
             url, auth = card.url or url, card.auth
-        if mode == "user":                      # kurum kimliği yok: her çağrı kullanıcının kendi belirteciyle
+        if not mode.tenant_credentials:         # kurum kimliği yok: her çağrı kullanıcının kendi belirteciyle
             auth, secret = "none", None
         context = clean_context(context)
         secret = _clean_secret(auth, secret)
@@ -124,12 +133,12 @@ class McpService:
 
     async def _request(self, actor: Principal, *, slug: str, name: str, card: CatalogServer | None, url: str,
                        host: str, hosting: str, auth: str, secret: str | None, user_id: UUID | None,
-                       context: str | None, mode: str, oauth_client: dict) -> UUID:
+                       context: str | None, mode: IdentityMode, oauth_client: dict) -> UUID:
         """Saga'nın ilk adımı (DZ3 A3): satır (tekillik ve sınır aynı işlemde), şifreli sır ve açılış işi tek
         transaction'da. LiteLLM'e burada gidilmez."""
         client, client_secret = (await resolve_client(self._oauth, self._box is not None, self._redirect_uri,
                                                       self._resolver, self._dev_hosts, url, name, oauth_client)
-                                 if mode != "tenant" else (None, None))
+                                 if mode.links_users else (None, None))
         sname = server_name(actor.tenant_id, slug)
         async with self._scope(actor.tenant_id) as uow:
             existing = await uow.mcp.list()
@@ -140,8 +149,8 @@ class McpService:
                 raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
             connection_id = await uow.mcp.create(
                 slug, name, card.slug if card else None, url, hosting, sname, user_id, context, identity_mode=mode,
-                user_server_name=user_server_name(sname) if mode == "mixed" else None,
-                auth=auth if mode != "user" else None)
+                user_server_name=user_server_name(sname) if mode.second_server else None,
+                auth=auth if mode.tenant_credentials else None)
             if secret and self._box is not None:
                 await uow.mcp.set_provision_secret(connection_id,
                                                    await self._box.seal(secret, secret_context(connection_id)))
@@ -165,7 +174,7 @@ class McpService:
         actor.require(Perm.CONNECTIONS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
-        if connection.status != "approved":
+        if connection.status != ConnectionStatus.APPROVED:
             return connection, []
         listed = await self._list(connection)
         async with self._scope(actor.tenant_id) as uow:          # açılış = katalog yenileme (ADR-048)
@@ -179,7 +188,7 @@ class McpService:
         pending = None
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
-            if connection.status != "approved":
+            if connection.status != ConnectionStatus.APPROVED:
                 raise AppError("mcp_not_approved", 409, "Bağlantı henüz onaylanmadı")
             listed = await self._list(connection)
             chosen, writes = check_tools(tools, listed,
@@ -190,7 +199,7 @@ class McpService:
                     raise AppError("change_request_stale", 409, "Araçlar istekten sonra değişti; yeniden iste")
             elif set(writes) - set(connection.write_tools) and (await uow.approvals.rules()).write:
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "mcp_write_tools", str(connection_id), connection.name,
+                    ChangeKind.MCP_WRITE_TOOLS, str(connection_id), connection.name,
                     {"connection_id": str(connection_id), "tools": list(chosen), "write_tools": list(writes)}, state,
                     [change("write_tools", list(connection.write_tools), list(writes)),
                      *([change("tools", list(connection.enabled_tools), list(chosen))]
@@ -237,10 +246,10 @@ class McpService:
         actor.require(Perm.CONNECTIONS_MANAGE)
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
-        if connection.kind == "api":
+        if connection.kind == ConnectionKind.API:
             raise AppError("mcp_identity_mode_mismatch", 409,
                            "REST API bağlantısının kimliği API bağlantısı ekranından değişir")
-        if connection.identity_mode == "user":
+        if not connection.tenant_credentials():
             raise AppError("mcp_identity_mode_mismatch", 409,
                            "Bu bağlantıda kurum kimliği yok: her kullanıcı kendi hesabını bağlar")
         card = self._catalog.get(connection.catalog_slug or "")
@@ -268,8 +277,8 @@ class McpService:
             every_h = (await uow.effective_limits())[Limit.MCP_CATALOG_REFRESH_H]
             connections = []
             for c in await uow.mcp.list():
-                age = await uow.mcp.catalog_age_h(c.id) if c.status == "approved" else 0
-                if c.status == "approved" and (age is None or age >= every_h):
+                age = await uow.mcp.catalog_age_h(c.id) if c.status == ConnectionStatus.APPROVED else 0
+                if c.status == ConnectionStatus.APPROVED and (age is None or age >= every_h):
                     connections.append(c)
         ok = failed = 0
         for c in connections:
@@ -299,11 +308,12 @@ class McpService:
         """Operatör (CLI). Onay tek başına araç açmaz: kurum salt okunur araçları ayrıca seçer."""
         async with self._scope(tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
-            if connection.status != "pending":
+            if connection.status != ConnectionStatus.PENDING:
                 raise AppError("mcp_already_reviewed", 409, f"Bağlantı zaten {connection.status}")
             if approve:                                                  # ulaşılabilir mi (vekil üzerinden)
                 await uow.mcp.save_catalog(connection_id, await self._list(connection))
-            await uow.mcp.set_status(connection_id, "approved" if approve else "rejected", note)
+            await uow.mcp.set_status(connection_id, ConnectionStatus.APPROVED if approve else ConnectionStatus.REJECTED,
+                                      note)
             if not approve:
                 for server_id in _servers(connection):
                     await self._gateway.delete_server(server_id)
@@ -316,7 +326,7 @@ class McpService:
     async def _list(self, connection: McpConnection) -> list[McpTool]:
         """Bağlantının araçları: kurum / karma kipte kurum kimliğiyle; kullanıcı kipinde kurum kimliği olmadığından
         bağlayan yöneticinin kendi belirteciyle (`catalog_subject`)."""
-        if connection.identity_mode != "user":
+        if connection.tenant_credentials():
             return await self._gateway.list_tools(connection.server_name)
         if not connection.catalog_subject or not connection.server_id:
             raise AppError("mcp_user_auth_required", 409, "Araçları okumak için önce bağlantıda kendi hesabını bağla")
@@ -326,16 +336,17 @@ class McpService:
     async def after_link(self, actor: Principal, connection: McpConnection) -> None:
         """Kullanıcı kipinde yönetici hesabını bağladı (OAuth geri dönüşü): araç kataloğu onun kimliğiyle okunur;
         katalogdaki kurum içi kartsa bağlantı hemen onaylı (`_probe` ile aynı kural), değilse operatör onayı."""
-        if connection.identity_mode != "user" or not actor.can(Perm.CONNECTIONS_MANAGE) or not connection.server_id:
+        if connection.tenant_credentials() or not actor.can(Perm.CONNECTIONS_MANAGE) or not connection.server_id:
             return
         listed = await self._gateway.list_tools_as(connection.server_name, connection.server_id, actor.subject)
-        auto = connection.status == "pending" and auto_approvable(self._catalog.get(connection.catalog_slug or ""))
+        auto = (connection.status == ConnectionStatus.PENDING
+                and auto_approvable(self._catalog.get(connection.catalog_slug or "")))
         async with self._scope(actor.tenant_id) as uow:
             await uow.mcp.set_catalog_subject(connection.id, actor.subject)
             await uow.mcp.save_catalog(connection.id, listed)
             await uow.mcp.set_note(connection.id, None)
             if auto:
-                await uow.mcp.set_status(connection.id, "approved", "otomatik: katalog, kurum içi")
+                await uow.mcp.set_status(connection.id, ConnectionStatus.APPROVED, "otomatik: katalog, kurum içi")
                 await uow.audit.append("mcp.auto_approved", resource=str(connection.id), actor_type="system",
                                        detail={"by": "otomatik", "catalog": connection.catalog_slug})
 
@@ -343,9 +354,9 @@ class McpService:
         """Kullanıcı kurumdan çıktı (olay tüketicisi): geçitte sakladığı bütün belirteçler silinir. Kimliğiyle
         katalog okunan bağlantıda bu bağ kalkar (sonraki yenileme başka bir yöneticinin bağlamasını bekler)."""
         async with self._scope(tenant_id) as uow:
-            connections = [c for c in await uow.mcp.list() if c.identity_mode != "tenant"]
+            connections = [c for c in await uow.mcp.list() if c.links_users()]
         for c in connections:                     # kayıt dışı kalmış belirteç de gitsin: bütün kullanıcı kipleri
-            server_id = c.user_server_id if c.identity_mode == "mixed" else c.server_id
+            server_id = c.user_server()
             if server_id:
                 await self._gateway.delete_user_token(server_id, subject)
         async with self._scope(tenant_id) as uow:

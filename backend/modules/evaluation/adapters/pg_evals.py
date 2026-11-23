@@ -14,6 +14,7 @@ from modules.evaluation.contract import (
     CaseResult,
     EvalCase,
     EvalRun,
+    EvalTarget,
     LastEval,
     MockSpec,
     RunActor,
@@ -58,8 +59,8 @@ def _run(r) -> EvalRun:
     actor = RunActor(a["subject"], a["role"], tuple(a.get("groups", ())),
                      UUID(a["user_id"]) if a.get("user_id") else None)
     return EvalRun(r.id, r.assistant_id, RunStatus(r.status), r.draft, actor, r.total, r.done, r.passed, r.partial,
-                   r.failed, r.error, r.created_at, r.started_at, r.finished_at, r.target, r.version, r.repeats,
-                   getattr(r, "unstable", 0) or 0)
+                   r.failed, r.error, r.created_at, r.started_at, r.finished_at, EvalTarget(r.target), r.version,
+                   r.repeats, getattr(r, "unstable", 0) or 0)
 
 
 class PgEvalStore:
@@ -122,7 +123,8 @@ class PgEvalStore:
 
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None, fingerprint: str | None = None, target: str = "draft",
+                         draft: dict | None, fingerprint: str | None = None,
+                         target: EvalTarget = EvalTarget.DRAFT,
                          version: int | None = None, repeats: int = 1) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
                       "user_id": str(actor.user_id) if actor.user_id else None}

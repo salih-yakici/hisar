@@ -11,13 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.platform.contract import AuditLogFor
-from modules.sandbox.contract import SandboxDomain
+from modules.sandbox.contract import DomainKind, SandboxDomain
 
 _COLS = "id, domain, note, created_by, created_at, kind"
 
 
 def _row(r) -> SandboxDomain:
-    return SandboxDomain(r.id, r.domain, r.note, r.created_by, r.created_at, r.kind)
+    return SandboxDomain(r.id, r.domain, r.note, r.created_by, r.created_at, DomainKind(r.kind))
 
 
 class PgDomainStore:

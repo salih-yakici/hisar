@@ -9,9 +9,6 @@
     "blok 16659c6ba649": 1,
     "blok 1f4ff0f48891": 1
   },
-  "apps/portal_api/api/voice/detect.py": {
-    "blok efc31299221f": 1
-  },
   "modules/conversations/contract/chat.py": {
     "blok 38b4617a302a": 1,
     "blok 8cedcf39770d": 1,
@@ -40,11 +37,5 @@
   },
   "modules/sandbox/services/agent_sessions.py": {
     "blok 8f517dab052c": 1
-  },
-  "modules/voice/api/public.py": {
-    "blok efc31299221f": 1
-  },
-  "modules/voice/contract/core.py": {
-    "blok efc31299221f": 1
   }
 }

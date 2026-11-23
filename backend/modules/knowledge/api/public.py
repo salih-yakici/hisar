@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
-from modules.knowledge.contract import Collection, Document
+from modules.knowledge.contract import Collection, Document, DocumentStatus
 from modules.knowledge.domain.search import MAX_COLLECTIONS, QUERY_MAX_CHARS
 from modules.knowledge.services.public_api import RagApi
 from modules.platform.contract import ApiKeyIdentity
@@ -57,7 +57,7 @@ class DocumentPublic(BaseModel):
     mime_type: str
     size_bytes: int
     version: int
-    status: str            # pending | processing | ready | failed
+    status: DocumentStatus
     error: str | None
     page_count: int | None
     chunk_count: int
@@ -100,7 +100,7 @@ def _collection(c: Collection) -> CollectionPublic:
 
 def _document(d: Document, position: int | None = None) -> DocumentPublic:
     return DocumentPublic(id=d.id, collection_id=d.collection_id, filename=d.filename, mime_type=d.mime_type,
-                          size_bytes=d.size_bytes, version=d.version, status=d.status.value, error=d.error,
+                          size_bytes=d.size_bytes, version=d.version, status=d.status, error=d.error,
                           page_count=d.page_count, chunk_count=d.chunk_count, queue_position=position,
                           created_at=d.created_at, updated_at=d.updated_at)
 

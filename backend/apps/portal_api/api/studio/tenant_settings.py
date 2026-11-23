@@ -1,7 +1,6 @@
 """Kurum ayarları (`/tenants/me/...`; studio): genel asistan (ADR-037), kurum talimatı (docs/19 §3.1), yayın
 kuralları (ADR-043), bekleme ifadeleri (göç 0096)."""
 from datetime import datetime
-from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -28,6 +27,7 @@ from modules.studio.contract import (
     GeneralAssistant,
     TenantWaitPhrase,
     TenantWaitPhrases,
+    WaitKind,
 )
 
 router = APIRouter(prefix="/tenants")
@@ -80,8 +80,6 @@ def _rules_out(rules, four_eyes) -> PublishRulesOut:
     return PublishRulesOut(**rules.__dict__, **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()})
 
 
-WaitKind = Literal["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting",
-                   "silence", "farewell"]
 
 
 class WaitPhraseIn(BaseModel):
@@ -100,7 +98,7 @@ class WaitPhraseOut(BaseModel):
 
 def _phrase_out(p: TenantWaitPhrase) -> WaitPhraseOut:
     return WaitPhraseOut(kind=p.kind, default_status=p.default_status, default_phrases=list(p.default_phrases),
-                         status=p.status, phrases=list(p.phrases) if p.phrases else None, updated_at=p.updated_at)
+                         status=p.status_line, phrases=list(p.phrases) if p.phrases else None, updated_at=p.updated_at)
 
 
 @router.get("/me/wait-phrases", response_model=list[WaitPhraseOut])

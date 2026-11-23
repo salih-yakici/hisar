@@ -31,6 +31,8 @@ from modules.voice.contract import (
     Batch,
     BatchDraft,
     BatchItem,
+    BatchStatus,
+    ItemStatus,
     Speech,
     TranscriptionRequest,
 )
@@ -85,7 +87,7 @@ class BatchService:
         batch = await self._store.get(tenant_id, batch_id)
         if batch is None:
             raise AppError("not_found", 404, "Toplu iş bulunamadı")
-        if batch.status != "draft":
+        if batch.status != BatchStatus.DRAFT:
             raise AppError("invalid_batch_state", 409, "Başlamış işe kayıt eklenmez")
         await self._objects.put(key, audio, content_type or "application/octet-stream")
         files_max = await self._limits.get(tenant_id, Limit.VOICE_BATCH_FILES_MAX)
@@ -104,7 +106,7 @@ class BatchService:
         if self._box is None:
             raise AppError(*_NO_BOX)
         batch = await self._get(tenant_id, batch_id)
-        if batch.status != "draft" or batch.files == 0:
+        if batch.status != BatchStatus.DRAFT or batch.files == 0:
             raise AppError("invalid_batch_state", 409, "Toplu iş kayıt eklenmiş taslak olmalı")
         status, not_before, delay = "queued", None, None
         if batch.night:
@@ -161,15 +163,16 @@ class BatchRunner:
         """İş running olur; işlenecek (bekleyen) kayıtların kimlikleri. İş yoksa ya da iptal edildiyse boş."""
         if not await self._store.claim(tenant_id, batch_id):
             return []
-        return [str(f.item.id) for f in await self._store.files(tenant_id, batch_id) if f.item.status == "pending"]
+        files = await self._store.files(tenant_id, batch_id)
+        return [str(f.item.id) for f in files if f.item.status == ItemStatus.PENDING]
 
     async def process(self, tenant_id: UUID, batch_id: UUID, item_id: UUID) -> str:
         """Sonuç: done · failed · canceled · abort:<kod>. Geçici hata TransientBatchError (adım yeniden dener)."""
         batch = await self._store.get(tenant_id, batch_id)
-        if batch is None or batch.status != "running":
+        if batch is None or batch.status != BatchStatus.RUNNING:
             return "canceled"
         file = next((f for f in await self._store.files(tenant_id, batch_id) if f.item.id == item_id), None)
-        if file is None or file.item.status != "pending":
+        if file is None or file.item.status != ItemStatus.PENDING:
             return "done"                                    # kurtarmada daha önce işlenmiş
         try:
             caller = await self._caller(tenant_id, batch_id)

@@ -328,9 +328,9 @@ def test_sealed_rules_join_platform_section_only_for_sealed():
     from pathlib import Path
 
     from modules.harness.adapters.catalog_files import load_harness
-    from modules.harness.domain.prompt import Environment, compose
+    from modules.harness.domain.prompt import PromptEnvironment, compose
     harness = load_harness(Path(__file__).resolve().parents[4] / "catalog" / "harness" / "system.md")
-    env = Environment(date(2026, 10, 14), "api")
+    env = PromptEnvironment(date(2026, 10, 14), "api")
     assert "Gizli içerik" in compose(harness, "", "Görev.", env, sealed=True)
     assert "Gizli içerik" not in compose(harness, "", "Görev.", env)
 

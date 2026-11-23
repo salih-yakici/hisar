@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -208,11 +209,33 @@ class ApprovalRules:
         return {"publish": self.publish, "write": self.write, "skills": self.skills, "rules": self.rules}
 
 
+class ChangeKind(StrEnum):
+    """Dört göz isteğinin türü (ADR-052; `change_requests.kind`): uygulayan, türün sahibi modülün applier'ı."""
+    ASSISTANT_PUBLISH = "assistant_publish"
+    ASSISTANT_PROMOTE = "assistant_promote"
+    MCP_WRITE_TOOLS = "mcp_write_tools"
+    SKILL_PUBLISH = "skill_publish"
+    TOOL_RULES = "tool_rules"
+    PUBLISH_RULES = "publish_rules"
+    TASK_AUTONOMY = "task_autonomy"
+    AGENT_ACTION = "agent_action"
+    RESOURCE_DELETE = "resource_delete"
+
+
+class ChangeStatus(StrEnum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    STALE = "stale"             # hedef istekten sonra değişti
+    WITHDRAWN = "withdrawn"
+    EXPIRED = "expired"
+
+
 @dataclass(frozen=True)
 class ChangeRequest:
     id: UUID
-    kind: str
-    target: str
+    kind: ChangeKind
+    target_ref: str             # hedefin kimliği (asistan, bağlantı, skill kısa adı…); değer kümesi değil
     target_label: str
     payload: dict
     fingerprint: str
@@ -220,7 +243,7 @@ class ChangeRequest:
     note: str | None
     requested_by: str
     requester_email: str | None
-    status: str
+    status: ChangeStatus
     decided_by: str | None
     decision_note: str | None
     created_at: datetime
@@ -231,8 +254,8 @@ class ChangeRequest:
 @dataclass(frozen=True)
 class Proposal:
     """İşlemin sahibi modülün hazırladığı istek: hedef, dondurulmuş içerik, parmak izi, özet."""
-    kind: str
-    target: str
+    kind: ChangeKind
+    target_ref: str
     target_label: str
     payload: dict
     fingerprint: str
@@ -289,7 +312,7 @@ class Approvals(Protocol):
         """Kurumun owner/admin'leri: (kullanıcı kimliği, subject, e-posta) — onaylayıcı seçimi ve denetimi."""
         ...
 
-    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> ChangeRequest:
+    async def decide(self, request_id: UUID, status: ChangeStatus, decided_by: str, note: str | None) -> ChangeRequest:
         """Bekleyen isteği sonuçlandırır + denetim; onay / retse isteyene e-posta işi."""
         ...
 

@@ -21,9 +21,9 @@ from modules.harness.domain.tasks import AUTONOMOUS, FULL
 from modules.harness.ports import TaskScope
 from modules.harness.services.task_gate import gate_checks
 from modules.harness.services.tasks import visible
-from modules.platform.contract import ChangeRequest, Proposal, change, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, digest
 
-KIND = "task_autonomy"
+KIND = ChangeKind.TASK_AUTONOMY
 _LABELS = {2: "Sahibinin onayıyla yazar", 3: "Kurallara uyanları kendisi yapar", 4: "Bütün yazmaları kendisi yapar"}
 
 
@@ -39,7 +39,7 @@ class TaskAutonomyService:
             target = FULL if task.level >= AUTONOMOUS else AUTONOMOUS
             checks = (await gate_checks(uow, task, target))[0]
             pending = next((r.id for r in await uow.approvals.list(True)
-                            if r.kind == KIND and r.target == str(task.id)), None)
+                            if r.kind == KIND and r.target_ref == str(task.id)), None)
         return target, checks, pending
 
     async def request(self, actor: Principal, task_id: UUID, note: str | None, level: int = AUTONOMOUS) -> None:
@@ -77,7 +77,7 @@ class TaskAutonomyService:
         level = int(request.payload.get("level") or AUTONOMOUS)
         actor.require(Perm.TASK_FULL_AUTONOMY if level == FULL else Perm.TASK_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:
-            task = await uow.tasks.get(UUID(request.target))
+            task = await uow.tasks.get(UUID(request.target_ref))
             if task is None:
                 raise AppError("not_found", 404, "Görev bulunamadı")
             checks, frozen = await gate_checks(uow, task, level)

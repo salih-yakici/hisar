@@ -11,7 +11,7 @@ DEFAULT_NEXT = "/"
 class LoginState:
     """Tarayıcı Keycloak'tayken sunucuda bekleyen giriş bağlamı (tek kullanımlık)."""
 
-    state: str
+    oidc_state: str          # OIDC `state` parametresi (tek kullanımlık, tahmin edilemez)
     nonce: str
     code_verifier: str
     next_path: str
@@ -20,7 +20,7 @@ class LoginState:
     @classmethod
     def new(cls, next_path: str | None, realm: str = "") -> "LoginState":
         return cls(
-            state=secrets.token_urlsafe(32),
+            oidc_state=secrets.token_urlsafe(32),
             nonce=secrets.token_urlsafe(32),
             code_verifier=secrets.token_urlsafe(64),
             next_path=safe_next(next_path),

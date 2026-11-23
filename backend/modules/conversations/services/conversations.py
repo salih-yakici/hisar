@@ -24,6 +24,7 @@ from modules.conversations.contract import (
     StorageMasker,
     StoredMessage,
     Target,
+    TargetKind,
 )
 from modules.conversations.domain.attachment import check_budget, check_count
 from modules.conversations.domain.conversation import (
@@ -84,9 +85,9 @@ class ConversationService:
         messages = history_for_model(history, question)
         # Kalıcı sandbox çalışma alanı (ADR-053) konuşma kimliğine bağlı: yeni konuşmanın kimliği şimdi seçilir
         planned = conversation_id or uuid4()
-        if target.kind == "general":
+        if target.kind == TargetKind.GENERAL:
             answer = await self._chat.ask_general(actor, messages, attachments, summary=summary)
-        elif target.kind == "assistant":
+        elif target.kind == TargetKind.ASSISTANT:
             answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments, action=action,
                                                     workspace=planned, summary=summary)
         else:
@@ -103,9 +104,9 @@ class ConversationService:
                                                                            attachment_ids or [])
         messages = history_for_model(history, question)
         planned = conversation_id or uuid4()
-        if target.kind == "general":
+        if target.kind == TargetKind.GENERAL:
             events = await self._chat.stream_general(actor, messages, attachments, summary=summary)
-        elif target.kind == "assistant":
+        elif target.kind == TargetKind.ASSISTANT:
             events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments,
                                                        action=action, workspace=planned, summary=summary)
         else:
@@ -216,13 +217,13 @@ class ConversationService:
     async def _capture_question(self, uow, actor: Principal, target: Target, question: str,
                                 answer: ChatAnswer) -> None:
         """Soru konuları (ADR-033): yalnızca kurum açtıysa; maskeli soru + kurum tuzlu kişi anahtarı."""
-        if target.kind == "general":       # genel asistanın soru konuları yok (ADR-037; asistan istatistiği yok)
+        if target.kind == TargetKind.GENERAL:    # genel asistanın soru konuları yok (ADR-037; asistan istatistiği yok)
             return
         enabled, salt, _, _ = await uow.questions.setting()
         if not enabled or not salt or self._masker is None:
             return
         mask = await self._masker.for_tenant(uow)
-        if target.kind == "assistant":
+        if target.kind == TargetKind.ASSISTANT:
             assistant = await uow.assistants.get(target.id)
             slug = assistant.slug if assistant else None
         else:
@@ -233,7 +234,7 @@ class ConversationService:
 
 
 def _check_action(target: Target, action: dict | None) -> None:
-    if action is not None and target.kind != "assistant":
+    if action is not None and target.kind != TargetKind.ASSISTANT:
         raise AppError("validation_error", 422, "Onay kararı yalnızca asistan sohbetinde")
 
 
@@ -246,20 +247,22 @@ async def _user_id(uow, actor: Principal) -> UUID:
 
 async def _target_name(uow, target: Target) -> str | None:
     """Liste için hedefin adı (asistan: studio, koleksiyon: knowledge; aynı işlemde). Silinmişse yok."""
-    if target.kind not in ("assistant", "collection"):
+    if target.kind not in (TargetKind.ASSISTANT, TargetKind.COLLECTION):
         return None
-    found = await (uow.assistants.get(target.id) if target.kind == "assistant" else uow.collections.get(target.id))
+    assistant = target.kind == TargetKind.ASSISTANT
+    found = await (uow.assistants.get(target.id) if assistant else uow.collections.get(target.id))
     return found.name if found else None
 
 
 async def _require_target(uow, target) -> None:
     """Konuşmanın hedefi (asistan / koleksiyon) bu işlemde hâlâ var (FK yerine yazarken denetim, HS): sahibin
     silmesiyle yarışta yetim konuşma açılmaz."""
-    if target.kind not in ("assistant", "collection"):
+    if target.kind not in (TargetKind.ASSISTANT, TargetKind.COLLECTION):
         return                                         # genel sohbet: başka modülde kaydı yok
-    found = await (uow.assistants.get(target.id) if target.kind == "assistant" else uow.collections.get(target.id))
+    assistant = target.kind == TargetKind.ASSISTANT
+    found = await (uow.assistants.get(target.id) if assistant else uow.collections.get(target.id))
     if found is None:
-        what = "Asistan" if target.kind == "assistant" else "Koleksiyon"
+        what = "Asistan" if target.kind == TargetKind.ASSISTANT else "Koleksiyon"
         raise AppError("not_found", 404, f"{what} bulunamadı")
 
 

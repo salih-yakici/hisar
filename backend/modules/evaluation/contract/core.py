@@ -13,7 +13,6 @@ from hisar_core.identity import Principal
 from hisar_core.resource_access import Grants
 from modules.studio.contract import Definition
 
-TARGETS = ("draft", "test", "production")
 BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
 
 # İş akışı (H17): portal-api süreç içi işçisinde; ad korunur (kuyruktaki işler aynı adla kurtarılır)
@@ -29,6 +28,16 @@ class RunStatus(StrEnum):
 
 
 ACTIVE = (RunStatus.QUEUED, RunStatus.RUNNING)
+
+
+class EvalTarget(StrEnum):
+    """Değerlendirilen (ADR-047): formdaki taslak | test sürümü | yayındaki sürüm."""
+    DRAFT = "draft"
+    TEST = "test"
+    PRODUCTION = "production"
+
+
+TARGETS = tuple(EvalTarget)
 
 
 class Verdict(StrEnum):
@@ -107,7 +116,7 @@ class EvalRun:
     created_at: datetime | None = None
     started_at: datetime | None = None
     finished_at: datetime | None = None
-    target: str = "draft"             # taslak | test | production (ADR-047)
+    target: EvalTarget = EvalTarget.DRAFT
     version: int | None = None        # test / üretimde çalışan sürüm
     repeats: int = 1                  # DG: set kaç kez koştu (soru başına oran ve kararsızlık)
     unstable: int = 0                 # denemelerinde hem geçen hem kalan soru sayısı
@@ -263,7 +272,7 @@ class Evaluations(Protocol):
         ...
 
     async def start(self, actor: Principal, assistant_id: UUID,
-                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft",
+                    draft: tuple[Definition, list[UUID]] | None = None, target: EvalTarget = EvalTarget.DRAFT,
                     repeats: int = 1) -> EvalRun: ...
 
     async def record(self, actor: Principal, assistant_id: UUID, question: str) -> Recording: ...

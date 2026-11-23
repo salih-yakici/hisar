@@ -147,14 +147,14 @@ class RedisLoginStateStore:
     async def put(self, login: LoginState) -> None:
         payload = {"nonce": login.nonce, "code_verifier": login.code_verifier, "next_path": login.next_path,
                    "realm": login.realm}
-        await self._redis.set(f"{self._p}login:{_digest(login.state)}", json.dumps(payload), ex=self._ttl)
+        await self._redis.set(f"{self._p}login:{_digest(login.oidc_state)}", json.dumps(payload), ex=self._ttl)
 
     async def pop(self, state: str) -> LoginState | None:
         raw = await self._redis.getdel(f"{self._p}login:{_digest(state)}")
         if raw is None:
             return None
         d = json.loads(raw)
-        return LoginState(state=state, nonce=d["nonce"], code_verifier=d["code_verifier"], next_path=d["next_path"],
-                          realm=d.get("realm") or "")
+        return LoginState(oidc_state=state, nonce=d["nonce"], code_verifier=d["code_verifier"],
+                          next_path=d["next_path"], realm=d.get("realm") or "")
 
 

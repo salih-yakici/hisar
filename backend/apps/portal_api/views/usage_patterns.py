@@ -10,6 +10,7 @@ from apps.portal_api.views.assistant_health import name_of
 from apps.portal_api.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
+from modules.harness.contract import Channel
 from modules.platform.contract import clean_range
 
 TOPICS_MAX = 30
@@ -38,7 +39,7 @@ class UsagePatterns:
     start: date
     end: date
     activity: list[tuple[int, int, int]] = field(default_factory=list)     # (dow 1–7, hour 0–23, runs)
-    channels: list[tuple[date, str, int]] = field(default_factory=list)    # (gün, kanal, koşu)
+    channels: list[tuple[date, Channel, int]] = field(default_factory=list)    # (gün, kanal, koşu)
     topics_enabled: bool = False
     topics: list[TopicRow] = field(default_factory=list)
     events: list[PatternEvent] = field(default_factory=list)
@@ -69,7 +70,7 @@ class UsagePatternsService:
         return UsagePatterns(
             start, end,
             [(int(r["dow"]), int(r["hour"]), int(r["runs"])) for r in activity],
-            [(r["day"], str(r["channel"]), int(r["runs"])) for r in channels],
+            [(r["day"], Channel(r["channel"]), int(r["runs"])) for r in channels],
             enabled,
             [TopicRow(t["assistant_slug"], name_of(t["assistant_slug"], names), t["label"], int(t["questions"]),
                       int(t["people"]), int(t["not_found"]))

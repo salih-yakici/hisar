@@ -5,7 +5,6 @@
   "apps/portal_api/api/connections/mcp.py": {
     "_rule_out [type]": 3,
     "api_detail [type]": 2,
-    "my_links [type]": 1,
     "test_rules [type]": 1
   },
   "apps/portal_api/api/evaluation/evaluations.py": {
@@ -13,9 +12,6 @@
   },
   "apps/portal_api/api/knowledge/collections.py": {
     "collection_out [type]": 1
-  },
-  "apps/portal_api/api/platform/change_requests.py": {
-    "change_out [type]": 2
   },
   "apps/portal_api/api/platform/users.py": {
     "access [type]": 1
@@ -37,9 +33,6 @@
     "_tenant_out [type]": 1,
     "scan [type]": 1,
     "version [type]": 1
-  },
-  "apps/portal_api/api/views/embed.py": {
-    "chat [type]": 1
   },
   "modules/conversations/adapters/agent_client.py": {
     "_context [type]": 1

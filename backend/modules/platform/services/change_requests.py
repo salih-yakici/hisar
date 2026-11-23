@@ -14,15 +14,17 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.platform.contract import ChangeRequest
+from modules.platform.contract import ChangeKind, ChangeRequest, ChangeStatus
 from modules.platform.ports import PlatformScope
 
 log = logging.getLogger("hisar.change_requests")
 KIND_LABELS = {
-    "assistant_publish": "Asistan yayını", "assistant_promote": "Üretime alma",
-    "mcp_write_tools": "Onaylı yazma aracı", "skill_publish": "Skill yayını", "tool_rules": "Kurum kuralı",
-    "publish_rules": "Yayın kuralları", "task_autonomy": "Görev kendisi yapsın (kademe 3–4)",
-    "agent_action": "Asistan işlemi (ikinci onay)", "resource_delete": "Kalıcı silme (kaynak yetkisiyle)",
+    ChangeKind.ASSISTANT_PUBLISH: "Asistan yayını", ChangeKind.ASSISTANT_PROMOTE: "Üretime alma",
+    ChangeKind.MCP_WRITE_TOOLS: "Onaylı yazma aracı", ChangeKind.SKILL_PUBLISH: "Skill yayını",
+    ChangeKind.TOOL_RULES: "Kurum kuralı", ChangeKind.PUBLISH_RULES: "Yayın kuralları",
+    ChangeKind.TASK_AUTONOMY: "Görev kendisi yapsın (kademe 3–4)",
+    ChangeKind.AGENT_ACTION: "Asistan işlemi (ikinci onay)",
+    ChangeKind.RESOURCE_DELETE: "Kalıcı silme (kaynak yetkisiyle)",
 }
 Applier = Callable[[Principal, ChangeRequest], Awaitable[object]]
 
@@ -49,15 +51,15 @@ class ChangeRequestsService:
             await self._appliers[request.kind](actor, request)
         except AppError as exc:
             if exc.code in ("change_request_stale", "nothing_to_publish", "not_found", "assistant_not_found"):
-                await self._decide(actor, request, "stale", exc.message)
+                await self._decide(actor, request, ChangeStatus.STALE, exc.message)
             raise
-        return await self._decide(actor, request, "approved", None)
+        return await self._decide(actor, request, ChangeStatus.APPROVED, None)
 
     async def reject(self, actor: Principal, request_id: UUID, note: str | None) -> ChangeRequest:
         request = await self._pending(actor, request_id)
         if request.requested_by == actor.subject:
             raise AppError("four_eyes_self", 403, "Kendi isteğini reddetmek yerine geri çek")
-        return await self._decide(actor, request, "rejected", clean_decision_note(note, required=True))
+        return await self._decide(actor, request, ChangeStatus.REJECTED, clean_decision_note(note, required=True))
 
     async def withdraw(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         """İsteyen geri çeker — rolü ne olursa olsun (üye de istek açabilir: görev kademe 3, OT O3). Üye başkasının
@@ -67,7 +69,7 @@ class ChangeRequestsService:
             if not actor.can(Perm.APPROVALS_REVIEW):
                 raise AppError("not_found", 404, "İstek bulunamadı")
             raise AppError("forbidden", 403, "Yalnızca isteyen geri çekebilir")
-        return await self._decide(actor, request, "withdrawn", None)
+        return await self._decide(actor, request, ChangeStatus.WITHDRAWN, None)
 
     async def _pending(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         actor.require(Perm.APPROVALS_REVIEW)
@@ -76,11 +78,12 @@ class ChangeRequestsService:
     async def _open(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         async with self._scope(actor.tenant_id) as uow:
             request = _found(await uow.approvals.get(request_id))
-        if request.status != "pending":
+        if request.status != ChangeStatus.PENDING:
             raise AppError("change_request_closed", 409, f"İstek zaten sonuçlanmış ({request.status})")
         return request
 
-    async def _decide(self, actor: Principal, request: ChangeRequest, status: str, note: str | None) -> ChangeRequest:
+    async def _decide(self, actor: Principal, request: ChangeRequest, status: ChangeStatus,
+                      note: str | None) -> ChangeRequest:
         async with self._scope(actor.tenant_id) as uow:
             # Denetim kaydı ve isteyene karar e-postası sözleşmenin içinde, kararla aynı transaction'da
             return await uow.approvals.decide(request.id, status, actor.subject, note)

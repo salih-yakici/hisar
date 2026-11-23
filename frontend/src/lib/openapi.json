@@ -169,6 +169,16 @@
         "title": "AccessPersonOut",
         "type": "object"
       },
+      "ActionOutcome": {
+        "description": "Bu cevapta uygulanan onay kararı; failed: onaylandı ama araç hata verdi.",
+        "enum": [
+          "approved",
+          "rejected",
+          "failed"
+        ],
+        "title": "ActionOutcome",
+        "type": "string"
+      },
       "ActivityCellOut": {
         "properties": {
           "dow": {
@@ -234,6 +244,18 @@
         ],
         "title": "AffectedAssistantOut",
         "type": "object"
+      },
+      "AgentRunStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "requires_action",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "AgentRunStatus",
+        "type": "string"
       },
       "AgentSettingsIn": {
         "properties": {
@@ -349,12 +371,7 @@
           },
           "kinds": {
             "additionalProperties": {
-              "enum": [
-                "read",
-                "write",
-                "destructive"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/OperationKind"
             },
             "title": "Kinds",
             "type": "object"
@@ -483,12 +500,7 @@
             "type": "array"
           },
           "source": {
-            "enum": [
-              "openapi",
-              "manual"
-            ],
-            "title": "Source",
-            "type": "string"
+            "$ref": "#/components/schemas/ApiSourceKind"
           },
           "spec_title": {
             "anyOf": [
@@ -635,8 +647,7 @@
             "type": "number"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/KeyStatus"
           }
         },
         "required": [
@@ -707,8 +718,7 @@
             "type": "number"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/KeyStatus"
           }
         },
         "required": [
@@ -753,18 +763,12 @@
           "kind": {
             "anyOf": [
               {
-                "enum": [
-                  "read",
-                  "write",
-                  "destructive"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/OperationKind"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Kind"
+            ]
           },
           "method": {
             "enum": [
@@ -824,13 +828,7 @@
             "type": "boolean"
           },
           "kind": {
-            "enum": [
-              "read",
-              "write",
-              "destructive"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/OperationKind"
           },
           "method": {
             "title": "Method",
@@ -969,12 +967,7 @@
       "ApiSourceIn": {
         "properties": {
           "kind": {
-            "enum": [
-              "openapi",
-              "manual"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ApiSourceKind"
           },
           "operations": {
             "items": {
@@ -1014,6 +1007,14 @@
         ],
         "title": "ApiSourceIn",
         "type": "object"
+      },
+      "ApiSourceKind": {
+        "enum": [
+          "openapi",
+          "manual"
+        ],
+        "title": "ApiSourceKind",
+        "type": "string"
       },
       "ApiTryIn": {
         "properties": {
@@ -2429,6 +2430,14 @@
         "title": "AvatarPresetIn",
         "type": "object"
       },
+      "BatchChannel": {
+        "enum": [
+          "api",
+          "portal"
+        ],
+        "title": "BatchChannel",
+        "type": "string"
+      },
       "BatchIn": {
         "properties": {
           "language": {
@@ -2538,8 +2547,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ItemStatus"
           },
           "summary": {
             "anyOf": [
@@ -2580,6 +2588,19 @@
         ],
         "title": "BatchItemOut",
         "type": "object"
+      },
+      "BatchStatus": {
+        "enum": [
+          "draft",
+          "waiting_window",
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "canceled"
+        ],
+        "title": "BatchStatus",
+        "type": "string"
       },
       "CallDetailOut": {
         "properties": {
@@ -3357,6 +3378,22 @@
         "title": "ChangeItemOut",
         "type": "object"
       },
+      "ChangeKind": {
+        "description": "Dört göz isteğinin türü (ADR-052; `change_requests.kind`): uygulayan, türün sahibi modülün applier'ı.",
+        "enum": [
+          "assistant_publish",
+          "assistant_promote",
+          "mcp_write_tools",
+          "skill_publish",
+          "tool_rules",
+          "publish_rules",
+          "task_autonomy",
+          "agent_action",
+          "resource_delete"
+        ],
+        "title": "ChangeKind",
+        "type": "string"
+      },
       "ChangeOut": {
         "properties": {
           "end": {
@@ -3453,19 +3490,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "assistant_publish",
-              "assistant_promote",
-              "mcp_write_tools",
-              "skill_publish",
-              "tool_rules",
-              "publish_rules",
-              "task_autonomy",
-              "agent_action",
-              "resource_delete"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ChangeKind"
           },
           "mine": {
             "default": false,
@@ -3499,16 +3524,7 @@
             "title": "Requester Email"
           },
           "status": {
-            "enum": [
-              "pending",
-              "approved",
-              "rejected",
-              "stale",
-              "withdrawn",
-              "expired"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ChangeStatus"
           },
           "summary": {
             "items": {
@@ -3545,11 +3561,35 @@
         "title": "ChangeRequestOut",
         "type": "object"
       },
+      "ChangeStatus": {
+        "enum": [
+          "pending",
+          "approved",
+          "rejected",
+          "stale",
+          "withdrawn",
+          "expired"
+        ],
+        "title": "ChangeStatus",
+        "type": "string"
+      },
+      "Channel": {
+        "enum": [
+          "portal",
+          "api",
+          "embed",
+          "eval",
+          "preview",
+          "task",
+          "voice"
+        ],
+        "title": "Channel",
+        "type": "string"
+      },
       "ChannelDayOut": {
         "properties": {
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/Channel"
           },
           "day": {
             "format": "date",
@@ -3626,13 +3666,7 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "approved",
-              "rejected",
-              "failed"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ActionOutcome"
           }
         },
         "required": [
@@ -4606,6 +4640,24 @@
         "title": "ConnectionHealthOut",
         "type": "object"
       },
+      "ConnectionKind": {
+        "enum": [
+          "mcp",
+          "api"
+        ],
+        "title": "ConnectionKind",
+        "type": "string"
+      },
+      "ConnectionStatus": {
+        "description": "Bağlantının onay durumu (operatör / otomatik onay, ADR-021).",
+        "enum": [
+          "pending",
+          "approved",
+          "rejected"
+        ],
+        "title": "ConnectionStatus",
+        "type": "string"
+      },
       "ConsentOut": {
         "properties": {
           "decided_at": {
@@ -4637,8 +4689,7 @@
             "title": "Score"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ConsentStatus"
           }
         },
         "required": [
@@ -4649,6 +4700,17 @@
         ],
         "title": "ConsentOut",
         "type": "object"
+      },
+      "ConsentStatus": {
+        "enum": [
+          "pending",
+          "verified",
+          "accepted",
+          "declined",
+          "expired"
+        ],
+        "title": "ConsentStatus",
+        "type": "string"
       },
       "ConsentViewOut": {
         "properties": {
@@ -4686,8 +4748,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ConsentStatus"
           },
           "tenant_name": {
             "title": "Tenant Name",
@@ -4851,8 +4912,7 @@
             "title": "Target Id"
           },
           "target_kind": {
-            "title": "Target Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/TargetKind"
           },
           "target_name": {
             "anyOf": [
@@ -5116,6 +5176,15 @@
         "title": "DelegateIO",
         "type": "object"
       },
+      "DeliveryStatus": {
+        "enum": [
+          "pending",
+          "delivered",
+          "failed"
+        ],
+        "title": "DeliveryStatus",
+        "type": "string"
+      },
       "DependencyIssueOut": {
         "description": "Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar.",
         "properties": {
@@ -5131,8 +5200,7 @@
             "title": "Case"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/IssueKind"
           },
           "message": {
             "title": "Message",
@@ -5151,14 +5219,7 @@
             "type": "string"
           },
           "target": {
-            "enum": [
-              "draft",
-              "production",
-              "test",
-              "eval"
-            ],
-            "title": "Target",
-            "type": "string"
+            "$ref": "#/components/schemas/IssueTarget"
           },
           "version": {
             "anyOf": [
@@ -5363,8 +5424,7 @@
             "type": "integer"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/DocumentStatus"
           },
           "updated_at": {
             "format": "date-time",
@@ -5439,6 +5499,16 @@
         "title": "DocumentSectionOut",
         "type": "object"
       },
+      "DocumentStatus": {
+        "enum": [
+          "pending",
+          "processing",
+          "ready",
+          "failed"
+        ],
+        "title": "DocumentStatus",
+        "type": "string"
+      },
       "DocumentUploadOut": {
         "properties": {
           "document": {
@@ -5460,6 +5530,15 @@
         ],
         "title": "DocumentUploadOut",
         "type": "object"
+      },
+      "DomainKind": {
+        "description": "Alan adı listesinin türü (IE): izin listesi | açık kipteki engel listesi.",
+        "enum": [
+          "allow",
+          "block"
+        ],
+        "title": "DomainKind",
+        "type": "string"
       },
       "EmbedChatOut": {
         "properties": {
@@ -5566,18 +5645,13 @@
           "environment": {
             "anyOf": [
               {
-                "enum": [
-                  "test",
-                  "production"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/Environment"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam",
-            "title": "Environment"
+            "description": "Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam"
           },
           "ttl_s": {
             "anyOf": [
@@ -5708,13 +5782,8 @@
             "type": "boolean"
           },
           "environment": {
-            "default": "production",
-            "enum": [
-              "test",
-              "production"
-            ],
-            "title": "Environment",
-            "type": "string"
+            "$ref": "#/components/schemas/Environment",
+            "default": "production"
           },
           "write_enabled": {
             "default": false,
@@ -5742,9 +5811,8 @@
             "type": "boolean"
           },
           "environment": {
-            "default": "production",
-            "title": "Environment",
-            "type": "string"
+            "$ref": "#/components/schemas/Environment",
+            "default": "production"
           },
           "max_ttl_s": {
             "title": "Max Ttl S",
@@ -5883,6 +5951,15 @@
         ],
         "title": "EndUserUsageOut",
         "type": "object"
+      },
+      "Environment": {
+        "description": "Yayın ortamı (ADR-047): asistanın test sürümü | yayındaki sürüm.",
+        "enum": [
+          "test",
+          "production"
+        ],
+        "title": "Environment",
+        "type": "string"
       },
       "EvalCandidateOut": {
         "properties": {
@@ -6453,14 +6530,8 @@
             "type": "integer"
           },
           "target": {
-            "default": "draft",
-            "enum": [
-              "draft",
-              "test",
-              "production"
-            ],
-            "title": "Target",
-            "type": "string"
+            "$ref": "#/components/schemas/EvalTarget",
+            "default": "draft"
           }
         },
         "title": "EvalRunIn",
@@ -6539,13 +6610,11 @@
             "title": "Started At"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/RunStatus"
           },
           "target": {
-            "default": "draft",
-            "title": "Target",
-            "type": "string"
+            "$ref": "#/components/schemas/EvalTarget",
+            "default": "draft"
           },
           "total": {
             "title": "Total",
@@ -6688,6 +6757,16 @@
         },
         "title": "EvalSuggestIn",
         "type": "object"
+      },
+      "EvalTarget": {
+        "description": "Değerlendirilen (ADR-047): formdaki taslak | test sürümü | yayındaki sürüm.",
+        "enum": [
+          "draft",
+          "test",
+          "production"
+        ],
+        "title": "EvalTarget",
+        "type": "string"
       },
       "EvalToolIO": {
         "description": "Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`).",
@@ -7604,6 +7683,16 @@
         "title": "HealthDayOut",
         "type": "object"
       },
+      "IdentityMode": {
+        "description": "Bağlantının kimlik kipi (ADR-072): kurumun tek kimliği | her kullanıcı kendi hesabı (OAuth) | okuma kurum,\nyazma kullanıcı kimliğiyle. Kipe bağlı kararlar aşağıdaki özelliklerde; çağıranlar kipi karşılaştırmaz.",
+        "enum": [
+          "tenant",
+          "user",
+          "mixed"
+        ],
+        "title": "IdentityMode",
+        "type": "string"
+      },
       "InstallIn": {
         "properties": {
           "config": {
@@ -7629,6 +7718,14 @@
         ],
         "title": "InstallIn",
         "type": "object"
+      },
+      "InstallStatus": {
+        "enum": [
+          "active",
+          "needs_config"
+        ],
+        "title": "InstallStatus",
+        "type": "string"
       },
       "InstallationOut": {
         "properties": {
@@ -7680,8 +7777,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/InstallStatus"
           },
           "updated_at": {
             "anyOf": [
@@ -7714,6 +7810,54 @@
         ],
         "title": "InstallationOut",
         "type": "object"
+      },
+      "IssueKind": {
+        "enum": [
+          "connection_missing",
+          "connection_unapproved",
+          "connection_narrower_access",
+          "voice_narrower_access",
+          "write_tools_gone",
+          "auto_tool_stale",
+          "skill_missing",
+          "delegate_missing",
+          "delegate_unpublished",
+          "delegate_cycle",
+          "delegate_narrower_access",
+          "eval_tool_missing",
+          "eval_schema_changed"
+        ],
+        "title": "IssueKind",
+        "type": "string"
+      },
+      "IssueTarget": {
+        "description": "Sorunun görüldüğü yer: taslak, yayındaki ya da test sürümü, değerlendirme soruları.",
+        "enum": [
+          "draft",
+          "production",
+          "test",
+          "eval"
+        ],
+        "title": "IssueTarget",
+        "type": "string"
+      },
+      "ItemStatus": {
+        "enum": [
+          "pending",
+          "done",
+          "failed",
+          "canceled"
+        ],
+        "title": "ItemStatus",
+        "type": "string"
+      },
+      "KeyStatus": {
+        "enum": [
+          "active",
+          "blocked"
+        ],
+        "title": "KeyStatus",
+        "type": "string"
       },
       "LabelTextOut": {
         "properties": {
@@ -7778,12 +7922,7 @@
             "type": "boolean"
           },
           "kind": {
-            "enum": [
-              "tts",
-              "stt"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/LexiconKind"
           },
           "note": {
             "anyOf": [
@@ -7823,6 +7962,14 @@
         "title": "LexiconIn",
         "type": "object"
       },
+      "LexiconKind": {
+        "enum": [
+          "tts",
+          "stt"
+        ],
+        "title": "LexiconKind",
+        "type": "string"
+      },
       "LexiconOut": {
         "properties": {
           "case_sensitive": {
@@ -7846,8 +7993,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/LexiconKind"
           },
           "note": {
             "anyOf": [
@@ -8092,14 +8238,8 @@
             "title": "Context"
           },
           "identity_mode": {
-            "default": "tenant",
-            "enum": [
-              "tenant",
-              "user",
-              "mixed"
-            ],
-            "title": "Identity Mode",
-            "type": "string"
+            "$ref": "#/components/schemas/IdentityMode",
+            "default": "tenant"
           },
           "name": {
             "maxLength": 60,
@@ -8205,23 +8345,12 @@
             "type": "string"
           },
           "identity_mode": {
-            "default": "tenant",
-            "enum": [
-              "tenant",
-              "user",
-              "mixed"
-            ],
-            "title": "Identity Mode",
-            "type": "string"
+            "$ref": "#/components/schemas/IdentityMode",
+            "default": "tenant"
           },
           "kind": {
-            "default": "mcp",
-            "enum": [
-              "mcp",
-              "api"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/ConnectionKind",
+            "default": "mcp"
           },
           "linked_users": {
             "anyOf": [
@@ -8239,14 +8368,8 @@
             "type": "string"
           },
           "provision_status": {
-            "default": "ready",
-            "enum": [
-              "provisioning",
-              "ready",
-              "failed"
-            ],
-            "title": "Provision Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ProvisionStatus",
+            "default": "ready"
           },
           "review_note": {
             "anyOf": [
@@ -8276,13 +8399,7 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "pending",
-              "approved",
-              "rejected"
-            ],
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/ConnectionStatus"
           },
           "url": {
             "title": "Url",
@@ -8374,12 +8491,7 @@
             "type": "string"
           },
           "identity_mode": {
-            "enum": [
-              "user",
-              "mixed"
-            ],
-            "title": "Identity Mode",
-            "type": "string"
+            "$ref": "#/components/schemas/IdentityMode"
           },
           "linked_at": {
             "anyOf": [
@@ -8904,8 +9016,7 @@
       "NamedUsageOut": {
         "properties": {
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/UsageKind"
           },
           "metrics": {
             "$ref": "#/components/schemas/MetricsOut"
@@ -8970,6 +9081,24 @@
         "title": "NormalizeOut",
         "type": "object"
       },
+      "OperationKind": {
+        "description": "REST işleminin sınıfı (ADR-051): tanım sırası daraltma sırasıdır (okuma → yazma → yıkıcı).",
+        "enum": [
+          "read",
+          "write",
+          "destructive"
+        ],
+        "title": "OperationKind",
+        "type": "string"
+      },
+      "PackageKind": {
+        "enum": [
+          "open",
+          "sealed"
+        ],
+        "title": "PackageKind",
+        "type": "string"
+      },
       "PackageOut": {
         "properties": {
           "category": {
@@ -8993,8 +9122,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/PackageKind"
           },
           "name": {
             "title": "Name",
@@ -9345,13 +9473,8 @@
             "type": "array"
           },
           "kind": {
-            "default": "format",
-            "enum": [
-              "format",
-              "task"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/SkillKind",
+            "default": "format"
           },
           "name": {
             "title": "Name",
@@ -9413,8 +9536,7 @@
       "PortalBatchDetailOut": {
         "properties": {
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/BatchChannel"
           },
           "created_at": {
             "format": "date-time",
@@ -9527,8 +9649,7 @@
             "title": "Started At"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/BatchStatus"
           }
         },
         "required": [
@@ -9557,8 +9678,7 @@
       "PortalBatchOut": {
         "properties": {
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/BatchChannel"
           },
           "created_at": {
             "format": "date-time",
@@ -9664,8 +9784,7 @@
             "title": "Started At"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/BatchStatus"
           }
         },
         "required": [
@@ -9771,6 +9890,16 @@
         ],
         "title": "PreviewIn",
         "type": "object"
+      },
+      "ProvisionStatus": {
+        "description": "Açılış saga'sı (DZ3 A3): LiteLLM sunucusu kuruluyor | hazır | kurulamadı; onay durumundan ayrı.",
+        "enum": [
+          "provisioning",
+          "ready",
+          "failed"
+        ],
+        "title": "ProvisionStatus",
+        "type": "string"
       },
       "PublishCheckOut": {
         "properties": {
@@ -10454,8 +10583,7 @@
             "type": "string"
           },
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/Channel"
           },
           "completion_tokens": {
             "title": "Completion Tokens",
@@ -10538,8 +10666,7 @@
             "title": "Model Role"
           },
           "outcome": {
-            "title": "Outcome",
-            "type": "string"
+            "$ref": "#/components/schemas/RunOutcome"
           },
           "prompt_tokens": {
             "title": "Prompt Tokens",
@@ -10753,6 +10880,27 @@
         "title": "RunEventOut",
         "type": "object"
       },
+      "RunOutcome": {
+        "enum": [
+          "answered",
+          "not_found",
+          "error",
+          "cancelled"
+        ],
+        "title": "RunOutcome",
+        "type": "string"
+      },
+      "RunStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "done",
+          "failed",
+          "cancelled"
+        ],
+        "title": "RunStatus",
+        "type": "string"
+      },
       "RunSummaryOut": {
         "description": "Koşu izi (ADR-050): içeriksiz koşu satırı.",
         "properties": {
@@ -10765,8 +10913,7 @@
             "type": "string"
           },
           "channel": {
-            "title": "Channel",
-            "type": "string"
+            "$ref": "#/components/schemas/Channel"
           },
           "completion_tokens": {
             "title": "Completion Tokens",
@@ -10841,8 +10988,7 @@
             "title": "Model Role"
           },
           "outcome": {
-            "title": "Outcome",
-            "type": "string"
+            "$ref": "#/components/schemas/RunOutcome"
           },
           "prompt_tokens": {
             "title": "Prompt Tokens",
@@ -10943,13 +11089,8 @@
             "type": "string"
           },
           "kind": {
-            "default": "allow",
-            "enum": [
-              "allow",
-              "block"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/DomainKind",
+            "default": "allow"
           },
           "note": {
             "anyOf": [
@@ -10998,12 +11139,7 @@
             "type": "string"
           },
           "kind": {
-            "enum": [
-              "allow",
-              "block"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/DomainKind"
           },
           "note": {
             "anyOf": [
@@ -11041,13 +11177,8 @@
             "type": "array"
           },
           "kind": {
-            "default": "allow",
-            "enum": [
-              "allow",
-              "block"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/DomainKind",
+            "default": "allow"
           },
           "note": {
             "anyOf": [
@@ -11518,12 +11649,7 @@
             "type": "object"
           },
           "kind": {
-            "enum": [
-              "format",
-              "task"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/SkillKind"
           },
           "slug": {
             "maxLength": 64,
@@ -11593,12 +11719,7 @@
             "type": "object"
           },
           "kind": {
-            "enum": [
-              "format",
-              "task"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/SkillKind"
           },
           "title": {
             "maxLength": 80,
@@ -11632,6 +11753,14 @@
         "title": "SkillIn",
         "type": "object"
       },
+      "SkillKind": {
+        "enum": [
+          "format",
+          "task"
+        ],
+        "title": "SkillKind",
+        "type": "string"
+      },
       "SkillOut": {
         "description": "Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045).",
         "properties": {
@@ -11660,13 +11789,8 @@
             "type": "array"
           },
           "kind": {
-            "default": "format",
-            "enum": [
-              "format",
-              "task"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/SkillKind",
+            "default": "format"
           },
           "name": {
             "title": "Name",
@@ -12241,6 +12365,22 @@
         "title": "SsoIn",
         "type": "object"
       },
+      "SsoLabel": {
+        "description": "Kurumun ve operatörün gördüğü özet durum (`status_label`).",
+        "enum": [
+          "none",
+          "draft",
+          "submitted",
+          "approved",
+          "rejected",
+          "live",
+          "live_pending",
+          "live_draft",
+          "disabled"
+        ],
+        "title": "SsoLabel",
+        "type": "string"
+      },
       "SsoOut": {
         "properties": {
           "claim_defaults": {
@@ -12289,8 +12429,7 @@
             "$ref": "#/components/schemas/SsoServiceProviderOut"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/SsoLabel"
           }
         },
         "required": [
@@ -12394,6 +12533,15 @@
         ],
         "title": "SynthesisOut",
         "type": "object"
+      },
+      "TargetKind": {
+        "enum": [
+          "assistant",
+          "collection",
+          "general"
+        ],
+        "title": "TargetKind",
+        "type": "string"
       },
       "TaskApprovalOut": {
         "description": "Onay kutusu (OT O2): görevin onay bekleyen işlemi; argümanlar sahibinin kendi verisi.",
@@ -13108,8 +13256,7 @@
             "type": "array"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/AgentRunStatus"
           },
           "steps": {
             "title": "Steps",
@@ -13208,8 +13355,7 @@
             "type": "array"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/AgentRunStatus"
           },
           "steps": {
             "default": [],
@@ -14306,6 +14452,17 @@
         "title": "UsageDayOut",
         "type": "object"
       },
+      "UsageKind": {
+        "description": "Kullanım satırının türü: anahtar satırlarında müşteri anahtarı | portal sohbeti | gömme; model ve asistan\nsatırlarında boş.",
+        "enum": [
+          "",
+          "customer",
+          "portal",
+          "embed"
+        ],
+        "title": "UsageKind",
+        "type": "string"
+      },
       "UsageLimitOut": {
         "properties": {
           "default": {
@@ -15098,6 +15255,15 @@
         "title": "VoiceIn",
         "type": "object"
       },
+      "VoiceKind": {
+        "description": "Seçilebilen sesin kaynağı: katalog | kurum sesi (S4; kimlik sesin UUID'si).",
+        "enum": [
+          "preset",
+          "clone"
+        ],
+        "title": "VoiceKind",
+        "type": "string"
+      },
       "VoiceOut": {
         "properties": {
           "description": {
@@ -15120,8 +15286,7 @@
             "type": "string"
           },
           "kind": {
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/VoiceKind"
           },
           "language": {
             "title": "Language",
@@ -15149,6 +15314,14 @@
         ],
         "title": "VoiceOut",
         "type": "object"
+      },
+      "VoiceProfileKind": {
+        "enum": [
+          "clone",
+          "designed"
+        ],
+        "title": "VoiceProfileKind",
+        "type": "string"
       },
       "VoiceProfileOut": {
         "properties": {
@@ -15225,9 +15398,8 @@
             "type": "string"
           },
           "kind": {
-            "default": "clone",
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/VoiceProfileKind",
+            "default": "clone"
           },
           "name": {
             "title": "Name",
@@ -15269,8 +15441,7 @@
             "title": "Sample Seconds"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/VoiceStatus"
           },
           "updated_at": {
             "format": "date-time",
@@ -15297,6 +15468,35 @@
         ],
         "title": "VoiceProfileOut",
         "type": "object"
+      },
+      "VoiceStatus": {
+        "enum": [
+          "draft",
+          "consent_pending",
+          "approval_pending",
+          "approved",
+          "suspended",
+          "revoked"
+        ],
+        "title": "VoiceStatus",
+        "type": "string"
+      },
+      "WaitKind": {
+        "enum": [
+          "documents",
+          "system",
+          "calculation",
+          "code",
+          "web",
+          "delegate",
+          "memory",
+          "general",
+          "waiting",
+          "silence",
+          "farewell"
+        ],
+        "title": "WaitKind",
+        "type": "string"
       },
       "WaitPhraseIn": {
         "properties": {
@@ -15352,21 +15552,7 @@
             "title": "Default Status"
           },
           "kind": {
-            "enum": [
-              "documents",
-              "system",
-              "calculation",
-              "code",
-              "web",
-              "delegate",
-              "memory",
-              "general",
-              "waiting",
-              "silence",
-              "farewell"
-            ],
-            "title": "Kind",
-            "type": "string"
+            "$ref": "#/components/schemas/WaitKind"
           },
           "phrases": {
             "anyOf": [
@@ -15479,8 +15665,7 @@
             "type": "string"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/WebhookStatus"
           },
           "url": {
             "title": "Url",
@@ -15546,8 +15731,7 @@
             "title": "Last Error"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/DeliveryStatus"
           }
         },
         "required": [
@@ -15650,8 +15834,7 @@
             "title": "Last Status"
           },
           "status": {
-            "title": "Status",
-            "type": "string"
+            "$ref": "#/components/schemas/WebhookStatus"
           },
           "url": {
             "title": "Url",
@@ -15684,6 +15867,14 @@
         ],
         "title": "WebhookSecretOut",
         "type": "object"
+      },
+      "WebhookStatus": {
+        "enum": [
+          "active",
+          "suspended"
+        ],
+        "title": "WebhookStatus",
+        "type": "string"
       },
       "WeekOut": {
         "properties": {
@@ -24867,21 +25058,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "enum": [
-                "documents",
-                "system",
-                "calculation",
-                "code",
-                "web",
-                "delegate",
-                "memory",
-                "general",
-                "waiting",
-                "silence",
-                "farewell"
-              ],
-              "title": "Kind",
-              "type": "string"
+              "$ref": "#/components/schemas/WaitKind"
             }
           }
         ],
@@ -24918,21 +25095,7 @@
             "name": "kind",
             "required": true,
             "schema": {
-              "enum": [
-                "documents",
-                "system",
-                "calculation",
-                "code",
-                "web",
-                "delegate",
-                "memory",
-                "general",
-                "waiting",
-                "silence",
-                "farewell"
-              ],
-              "title": "Kind",
-              "type": "string"
+              "$ref": "#/components/schemas/WaitKind"
             }
           }
         ],
@@ -27567,11 +27730,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "enum": [
-                    "tts",
-                    "stt"
-                  ],
-                  "type": "string"
+                  "$ref": "#/components/schemas/LexiconKind"
                 },
                 {
                   "type": "null"

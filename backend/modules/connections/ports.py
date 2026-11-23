@@ -11,7 +11,14 @@ from uuid import UUID
 
 from hisar_core.jobs import Jobs
 from hisar_core.limits import Limit
-from modules.connections.contract import McpConnection, McpTool, ProvisionStatus
+from modules.connections.contract import (
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    McpConnection,
+    McpTool,
+    ProvisionStatus,
+)
 from modules.connections.domain.api_tools import Operation, Request
 from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
 from modules.platform.contract import Approvals, AuditLog, Idempotency, TenantAccount
@@ -24,7 +31,8 @@ class McpRepository(Protocol):
 
     async def create(self, slug: str, name: str, catalog_slug: str | None, url: str, hosting: str,
                      server_name: str, created_by: UUID | None, context: str | None = None,
-                     kind: str = "mcp", identity_mode: str = "tenant", user_server_name: str | None = None,
+                     kind: ConnectionKind = ConnectionKind.MCP, identity_mode: IdentityMode = IdentityMode.TENANT,
+                     user_server_name: str | None = None,
                      auth: str | None = None) -> UUID:
         """Açılış durumunda (`provisioning`) satır; LiteLLM kimlikleri açılış iş akışında yazılır (DZ3 A3). Aynı kısa
         ad → AppError(mcp_connection_exists)."""
@@ -51,7 +59,7 @@ class McpRepository(Protocol):
     async def links_of(self, subject: str) -> dict[UUID, datetime]: ...
     async def unlink_everywhere(self, subject: str) -> None: ...
 
-    async def set_status(self, connection_id: UUID, status: str, note: str | None) -> None: ...
+    async def set_status(self, connection_id: UUID, status: ConnectionStatus, note: str | None) -> None: ...
     async def set_tools(self, connection_id: UUID, tools: tuple[str, ...],
                         write_tools: tuple[str, ...] = ()) -> None: ...
     async def set_context(self, connection_id: UUID, context: str | None) -> None: ...

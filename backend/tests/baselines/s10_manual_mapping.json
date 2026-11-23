@@ -15,7 +15,7 @@
     "x=v.x": 1
   },
   "apps/portal_api/api/evaluation/evaluations.py": {
-    "x=v.x": 58
+    "x=v.x": 44
   },
   "apps/portal_api/api/harness/memory.py": {
     "x=v.x": 1
@@ -33,7 +33,7 @@
     "x=v.x": 22
   },
   "apps/portal_api/api/knowledge/documents.py": {
-    "x=v.x": 19
+    "x=v.x": 6
   },
   "apps/portal_api/api/marketplace/marketplace.py": {
     "x=v.x": 17
@@ -42,7 +42,7 @@
     "x=v.x": 7
   },
   "apps/portal_api/api/platform/change_requests.py": {
-    "x=v.x": 13
+    "x=v.x": 12
   },
   "apps/portal_api/api/platform/groups.py": {
     "x=v.x": 9
@@ -60,7 +60,7 @@
     "x=v.x": 13
   },
   "apps/portal_api/api/platform/users.py": {
-    "x=v.x": 15
+    "x=v.x": 14
   },
   "apps/portal_api/api/sandbox/sandbox_domains.py": {
     "x=v.x": 7
@@ -81,7 +81,7 @@
     "x=v.x": 4
   },
   "apps/portal_api/api/studio/tenant_settings.py": {
-    "x=v.x": 4
+    "x=v.x": 3
   },
   "apps/portal_api/api/views/embed.py": {
     "x=v.x": 17

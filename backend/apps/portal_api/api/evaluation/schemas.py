@@ -10,6 +10,7 @@ from apps.portal_api.api.conversations.schemas import (
     ChatStepOut,
 )
 from apps.portal_api.api.studio.schemas import AssistantDraftIn
+from modules.evaluation.contract import EvalTarget, RunStatus
 
 
 # --- asistan değerlendirmesi (ADR-024) ---
@@ -56,7 +57,7 @@ class EvalSuggestIn(BaseModel):
 
 class EvalRunIn(BaseModel):
     draft: AssistantDraftIn | None = None   # kaydedilmemiş form ayarlarıyla değerlendir
-    target: Literal["draft", "test", "production"] = "draft"   # ADR-047: test / üretim sürümü
+    target: EvalTarget = EvalTarget.DRAFT   # ADR-047: test / üretim sürümü
     repeats: int = Field(default=1, ge=1, le=10)        # DG: set kaç kez koşsun (kurumun üst sınırı eval_repeats_max)
 
 
@@ -80,9 +81,9 @@ class EvalRecordOut(BaseModel):
 
 class EvalRunOut(BaseModel):
     id: UUID
-    status: str            # queued | running | done | failed | cancelled
+    status: RunStatus
     draft: bool
-    target: str = "draft"  # draft | test | production (ADR-047)
+    target: EvalTarget = EvalTarget.DRAFT
     version: int | None = None
     total: int
     done: int

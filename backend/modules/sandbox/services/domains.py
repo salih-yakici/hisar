@@ -16,6 +16,7 @@ from modules.sandbox.contract import (
     MODES,
     BulkAdded,
     DomainError,
+    DomainKind,
     SandboxDomain,
     SkippedDomain,
     clean_domain,
@@ -106,7 +107,7 @@ def _kind(kind: str) -> None:
 def _fits(domains: list[str], kind: str) -> None:
     """Liste oturum belirtecine sığmalı (IE): sayı sınırının yanında toplam uzunluk (uzun adlar yerine joker). Engel
     listesi belirtece `*` ve `!` önekiyle gider."""
-    patterns = domains if kind == "allow" else ["*", *("!" + d for d in domains)]
+    patterns = domains if kind == DomainKind.ALLOW else ["*", *("!" + d for d in domains)]
     if header_size(patterns) > HEADER_BUDGET:
         raise AppError("sandbox_domain_limit_reached", 409, "İzin listesi belirtece sığmıyor (toplam uzunluk)",
                        details=[{"field": "reason", "issue": "size"}])

@@ -2,6 +2,12 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
+
+
+class KeyStatus(StrEnum):
+    ACTIVE = "active"
+    BLOCKED = "blocked"
 
 
 @dataclass(frozen=True)
@@ -19,6 +25,10 @@ class ApiKey:
     created_at: datetime | None
     # metadata.purpose: "portal-chat" = portalın kısa ömürlü sohbet anahtarı (docs/03); listede görünmez
     purpose: str | None = None
+
+    @property
+    def status(self) -> KeyStatus:
+        return KeyStatus.BLOCKED if self.blocked else KeyStatus.ACTIVE
 
 
 @dataclass(frozen=True)

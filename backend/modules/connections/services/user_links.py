@@ -8,7 +8,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.connections.contract import McpConnection
+from modules.connections.contract import ConnectionStatus, McpConnection
 from modules.connections.ports import ConnectionsScope, McpGateway
 from modules.connections.services.oauth_flow import may_link, user_server
 
@@ -22,7 +22,7 @@ class McpLinks:
         zamanı (bağlı değilse None). Belirteç ve süresi görünmez (geçit yeniler). Kullanamadığı (grubu dışındaki,
         YT3 K9; `may_link`) bağlantı listede yok: aracı ona hiç verilmez, hesap bağlamak anlamsız."""
         async with self._scope(actor.tenant_id) as uow:
-            connections = [c for c in await uow.mcp.list() if c.identity_mode != "tenant" and c.status == "approved"
+            connections = [c for c in await uow.mcp.list() if c.links_users() and c.status == ConnectionStatus.APPROVED
                            and may_link(actor, c)]
             links = await uow.mcp.links_of(actor.subject)
         return [(c, links.get(c.id)) for c in connections]
@@ -40,7 +40,7 @@ class McpLinks:
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)
             subjects = await uow.mcp.linked_users(connection_id) if connection else []
-        if connection is None or connection.identity_mode == "tenant":
+        if connection is None or not connection.links_users():
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
         server = user_server(connection)
         for subject in subjects:

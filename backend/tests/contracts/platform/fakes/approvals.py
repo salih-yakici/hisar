@@ -11,6 +11,7 @@ from modules.platform.contract import (
     TTL_DAYS,
     ApprovalRules,
     ChangeRequest,
+    ChangeStatus,
     Notice,
     PendingApproval,
     Proposal,
@@ -44,17 +45,17 @@ class FakeApprovals:
 
     async def propose(self, actor: str, proposal: Proposal) -> PendingApproval:
         admins = self._admins()
-        if any(r.status == "pending" and (r.kind, r.target) == (proposal.kind, proposal.target)
+        if any(r.status == ChangeStatus.PENDING and (r.kind, r.target_ref) == (proposal.kind, proposal.target_ref)
                for r in self._mine().values()):
             raise AppError("change_request_exists", 409, "Bu hedef için bekleyen bir onay isteği zaten var")
         email = next((e for _, s, e in admins if s == actor), None)
         now = datetime.now(UTC)
-        request = ChangeRequest(uuid4(), proposal.kind, proposal.target, proposal.target_label, proposal.payload,
-                                proposal.fingerprint, proposal.summary, proposal.note, actor, email, "pending", None,
+        request = ChangeRequest(uuid4(), proposal.kind, proposal.target_ref, proposal.target_label, proposal.payload,
+                                proposal.fingerprint, proposal.summary, proposal.note, actor, email, ChangeStatus.PENDING, None,
                                 None, now, None, now + timedelta(days=TTL_DAYS))
         self._state["requests"][request.id] = (self._t, request)
         await self._audit.append("change.requested", str(request.id), actor_type="user",
-                                 detail={"by": actor, "kind": proposal.kind, "target": proposal.target})
+                                 detail={"by": actor, "kind": proposal.kind, "target": proposal.target_ref})
         for user_id, subject, _email in admins:
             if subject != actor:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
@@ -64,19 +65,19 @@ class FakeApprovals:
         return self._mine().get(request_id)
 
     async def list(self, pending: bool) -> list[ChangeRequest]:
-        rows = [r for r in self._mine().values() if (r.status == "pending") == pending]
+        rows = [r for r in self._mine().values() if (r.status == ChangeStatus.PENDING) == pending]
         return sorted(rows, key=lambda r: r.created_at, reverse=True)
 
-    async def decide(self, request_id: UUID, status: str, decided_by: str, note: str | None) -> ChangeRequest:
+    async def decide(self, request_id: UUID, status: ChangeStatus, decided_by: str, note: str | None) -> ChangeRequest:
         request = self._mine().get(request_id)
         if request is None:
             raise AppError("not_found", 404, "İstek bulunamadı")
-        if request.status == "pending":
+        if request.status == ChangeStatus.PENDING:
             self._state["requests"][request_id] = (self._t, replace(
-                request, status=status, decided_by=decided_by, decision_note=note, decided_at=datetime.now(UTC)))
+                request, status=ChangeStatus(status), decided_by=decided_by, decision_note=note, decided_at=datetime.now(UTC)))
         await self._audit.append(f"change.{status}", str(request_id), actor_type="user",
                                  detail={"by": decided_by, "kind": request.kind, "requested_by": request.requested_by})
-        if status in ("approved", "rejected") and request.requester_email:
+        if status in (ChangeStatus.APPROVED, ChangeStatus.REJECTED) and request.requester_email:
             await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_DECIDED, str(request_id)))
         return self._mine()[request_id]
 

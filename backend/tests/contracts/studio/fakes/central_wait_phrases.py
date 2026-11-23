@@ -13,7 +13,7 @@ class FakeCentralWaitPhrases:
     """`CentralWaitPhraseStore` (operatör): satırlar sabit, yalnızca güncellenir; bilinmeyen tür 404."""
 
     def __init__(self) -> None:
-        self.rows = {k: (p.status, p.phrases, "göç", now()) for k, p in CENTRAL_WAIT_PHRASES.items()}
+        self.rows = {k: (p.status_line, p.phrases, "göç", now()) for k, p in CENTRAL_WAIT_PHRASES.items()}
 
     def _row(self, kind: str) -> CentralWaitPhrase:
         return CentralWaitPhrase(kind, *self.rows[kind])

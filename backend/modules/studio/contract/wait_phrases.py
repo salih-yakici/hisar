@@ -5,30 +5,47 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
 from hisar_core.identity import Principal
 
 # Araç türleri (yazı modunda durum satırı + seste ara cümle) ve yalnızca seste olanlar
-TOOL_KINDS = ("documents", "system", "calculation", "code", "web", "delegate", "memory", "general")
-VOICE_KINDS = ("waiting", "silence", "farewell")
-WAIT_KINDS = TOOL_KINDS + VOICE_KINDS
+
+
+class WaitKind(StrEnum):
+    DOCUMENTS = "documents"
+    SYSTEM = "system"
+    CALCULATION = "calculation"
+    CODE = "code"
+    WEB = "web"
+    DELEGATE = "delegate"
+    MEMORY = "memory"
+    GENERAL = "general"
+    WAITING = "waiting"         # bundan sonrakiler yalnızca seste
+    SILENCE = "silence"
+    FAREWELL = "farewell"
+
+
+VOICE_KINDS = (WaitKind.WAITING, WaitKind.SILENCE, WaitKind.FAREWELL)
+TOOL_KINDS = tuple(k for k in WaitKind if k not in VOICE_KINDS)
+WAIT_KINDS = tuple(WaitKind)
 STATUS_MAX, PHRASE_MAX, PHRASES_MAX = 80, 120, 10
 
 
 @dataclass(frozen=True)
 class WaitPhrase:
     """Geçerli ifade: yazı modu durum satırı (ses türlerinde None) ve sesli cümleler (en az bir)."""
-    kind: str
-    status: str | None
+    kind: WaitKind
+    status_line: str | None
     phrases: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class CentralWaitPhrase:
-    kind: str
-    status: str | None
+    kind: WaitKind
+    status_line: str | None
     phrases: tuple[str, ...]
     updated_by: str
     updated_at: datetime
@@ -37,10 +54,10 @@ class CentralWaitPhrase:
 @dataclass(frozen=True)
 class TenantWaitPhrase:
     """Kurum ekranı: merkezi varsayılan ve kurumun kendi ifadesi (yoksa None)."""
-    kind: str
+    kind: WaitKind
     default_status: str | None
     default_phrases: tuple[str, ...]
-    status: str | None = None
+    status_line: str | None = None
     phrases: tuple[str, ...] | None = None
     updated_at: datetime | None = None
 

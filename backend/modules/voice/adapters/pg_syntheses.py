@@ -8,14 +8,15 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from modules.voice.contract import Synthesis
+from modules.voice.contract import Synthesis, SynthesisChannel
 from modules.voice.ports import SynthesisEntry
 
 _COLS = "id, voice, voice_name, channel, actor, chars, duration_ms, created_at"
 
 
 def _row(r) -> Synthesis:
-    return Synthesis(r.id, r.voice, r.voice_name, r.channel, r.actor, r.chars, r.duration_ms, r.created_at)
+    return Synthesis(r.id, r.voice, r.voice_name, SynthesisChannel(r.channel), r.actor, r.chars, r.duration_ms,
+                     r.created_at)
 
 
 class PgSynthesisLog:

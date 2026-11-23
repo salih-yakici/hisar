@@ -22,6 +22,7 @@ from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.log import request_id_var
+from modules.harness.contract import RunOutcome
 from modules.harness.domain.agent import AgentResult, conversation
 from modules.harness.domain.assistant import ASSISTANT_PREFIX, AssistantDefinition, agent_id
 from modules.harness.domain.attachments import Attachment, read_attachments
@@ -277,8 +278,8 @@ class AgentRunner:
             code, category, rule = classify(exc)
         elif result is not None and result.guarded:      # cevap koruma kuralıyla değişti (kanarya, MP adım 5)
             code, category, rule = "content_blocked", "guard", result.guarded
-        outcome = "cancelled" if cancelled else "error" if exc is not None or code is not None else \
-            ("not_found" if result and result.not_found else "answered")
+        outcome = (RunOutcome.CANCELLED if cancelled else RunOutcome.ERROR if exc is not None or code is not None
+                   else RunOutcome.NOT_FOUND if result and result.not_found else RunOutcome.ANSWERED)
         usage = result.usage if result is not None else {}
         rid = request_id_var.get()
         record = RunRecord(

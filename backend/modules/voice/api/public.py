@@ -14,7 +14,13 @@ from hisar_core.errors import AppError, bind_tenant
 from hisar_core.headers import MODEL_HEADER
 from hisar_core.org_token import ORG_TOKEN_HEADER
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import DEFAULT_VOICE, Detection, Speech, SpeechRequest, TranscriptionRequest
+from modules.voice.contract import (
+    DEFAULT_VOICE,
+    Detection,
+    Speech,
+    SpeechRequest,
+    TranscriptionRequest,
+)
 
 router = APIRouter(prefix="/v1/audio")
 MULTIPART_OVERHEAD = 64 * 1024

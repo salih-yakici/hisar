@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from modules.studio.contract.skills import Skill
+from modules.studio.contract.skills import Skill, SkillKind
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class SkillContent:
 
     title: str
     description: str
-    kind: str
+    kind: SkillKind
     category: str
     body: str
     files: tuple[tuple[str, str], ...] = ()
@@ -60,7 +60,7 @@ class SkillDraft:
     """Formdan gelen taslak (temizlenmemiş)."""
     title: str
     description: str
-    kind: str
+    kind: SkillKind
     category: str
     body: str
     files: dict[str, str]

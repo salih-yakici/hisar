@@ -17,6 +17,14 @@ from uuid import UUID
 
 from hisar_core.jobs import Job
 from hisar_core.processes import PORTAL_APP
+from modules.connections.contract.values import (
+    ApiSourceKind,
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    ProvisionStatus,
+)
+from modules.connections.contract.values import OperationKind as OperationKind
 
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
 # (api-bridge) aynı sınırı uygular.
@@ -24,6 +32,8 @@ TOOL_OUTPUT_LIMIT = 8000
 # MCP aracı hata kodları (araç okuma ve çağırma; harness da kullanır): tek tanım
 MCP_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 MCP_USER_AUTH_REQUIRED = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
+
+
 
 
 # --- Okuma sözleşmesi: harness'in araç kataloğu ve kurum kuralları (HS adım 4a) ----------------------------------
@@ -38,7 +48,7 @@ class McpServer:
     write_tools: tuple[str, ...] = ()     # kurumun onaylı yazma için açtığı araçlar (ADR-040)
     context: str | None = None            # kurumun bağlantı bilgisi (site, varsayılan proje…), talimata eklenir
     catalog_slug: str | None = None       # katalog kartı: araç sonucu ipuçları
-    identity_mode: str = "tenant"         # tenant | user | mixed (ADR-072)
+    identity_mode: IdentityMode = IdentityMode.TENANT
     user_server_name: str | None = None   # karma kipte yazma araçlarının sunucusu (kullanıcı kimliği)
     allowed_groups: tuple[str, ...] = ()  # kullanabilen gruplar (YT3 K9): boş = herkes; dışındakine araç verilmez
 
@@ -48,7 +58,8 @@ class McpServer:
 
     def per_user(self, write: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
         """Çağrı kullanıcının kendi belirteciyle mi (bağlı değilse "hesabını bağla")."""
-        return self.identity_mode == "user" or (self.identity_mode == "mixed" and write)
+        return not IdentityMode(self.identity_mode).tenant_credentials or (
+            IdentityMode(self.identity_mode).second_server and write)
 
 
 @dataclass(frozen=True)
@@ -120,8 +131,6 @@ from modules.connections.contract.rules import (  # noqa: E402, F401
 Hosting = Literal["on-prem", "cloud"]
 # api_key: X-API-Key başlığı; basic: sır "kullanıcı:anahtar", LiteLLM base64'ler (Atlassian Cloud, ADR-040)
 Auth = Literal["none", "bearer", "api_key", "basic", "oauth"]
-Status = Literal["pending", "approved", "rejected"]
-ProvisionStatus = Literal["provisioning", "ready", "failed"]   # açılış saga'sı (DZ3 A3); onay durumundan ayrı
 
 
 @dataclass(frozen=True)
@@ -153,7 +162,7 @@ class McpConnection:
     catalog_slug: str | None
     url: str
     hosting: Hosting
-    status: Status
+    status: ConnectionStatus
     review_note: str | None
     server_id: str | None
     server_name: str
@@ -162,13 +171,30 @@ class McpConnection:
     reviewed_at: datetime | None
     write_tools: tuple[str, ...] = ()      # onaylı yazma (ADR-040)
     context: str | None = None             # asistanlara verilen bağlantı bilgisi (site, proje…)
-    kind: str = "mcp"                      # mcp | api (REST API, köprü üzerinden; ADR-051)
-    identity_mode: str = "tenant"          # tenant | user | mixed (ADR-072)
+    kind: ConnectionKind = ConnectionKind.MCP
+    identity_mode: IdentityMode = IdentityMode.TENANT
     user_server_id: str | None = None      # karma kipte kullanıcı kimlikli ikinci sunucu
     user_server_name: str | None = None
     catalog_subject: str | None = None     # araç listesini kendi hesabıyla okuyan yönetici (kullanıcı / karma kip)
     allowed_groups: tuple[str, ...] = ()   # kullanabilen gruplar (YT3 K9); yönetim connections.manage'de
-    provision_status: ProvisionStatus = "ready"   # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3)
+    provision_status: ProvisionStatus = ProvisionStatus.READY
+
+    # Kimlik kipi kararları (ADR-072): çağıranlar `identity_mode`'u karşılaştırmaz.
+    def links_users(self) -> bool:
+        """Kullanıcılar kendi hesabını bağlar (kullanıcı / karma kip)."""
+        return IdentityMode(self.identity_mode).links_users
+
+    def tenant_credentials(self) -> bool:
+        """Kurum kimliği var; kullanıcı kipinde yok (araç listesi yöneticinin hesabıyla okunur)."""
+        return IdentityMode(self.identity_mode).tenant_credentials
+
+    def second_server(self) -> bool:
+        """Kullanıcı kimlikli ikinci LiteLLM sunucusu (karma kip)."""
+        return IdentityMode(self.identity_mode).second_server
+
+    def user_server(self) -> str | None:
+        """Kullanıcı belirtecinin saklandığı LiteLLM sunucusu: karma kipte ikinci sunucu, değilse bağlantınınki."""
+        return self.user_server_id if self.second_server() else self.server_id
 
 
 @dataclass(frozen=True)
@@ -190,7 +216,7 @@ class McpTool:
 
 @dataclass(frozen=True)
 class ApiSource:
-    kind: str                            # openapi | manual
+    kind: ApiSourceKind
     spec_text: str | None = None
     spec_url: str | None = None
     manual: tuple[dict, ...] = ()
@@ -251,7 +277,7 @@ class McpConnections(Protocol):
 
     async def connect(self, actor: Any, *, name: str, catalog_slug: str | None, url: str | None, auth: str,
                       secret: str | None, user_id: UUID | None, context: str | None = None,
-                      identity_mode: str = "tenant", oauth_client: dict | None = None,
+                      identity_mode: IdentityMode = IdentityMode.TENANT, oauth_client: dict | None = None,
                       idempotency_key: str | None = None) -> McpConnection:
         """Açılış iş akışını başlatır ve sonucunu bekler; süre dolarsa `provision_status="provisioning"` döner
         (DZ3 A3). `idempotency_key`: aynı anahtar ve istek → aynı bağlantı."""

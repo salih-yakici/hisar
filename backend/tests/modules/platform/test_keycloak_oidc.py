@@ -96,7 +96,7 @@ def test_authorization_url_uses_pkce_s256_and_public_host(oidc, login):
     q = {k: v[0] for k, v in parse_qs(url.query).items()}
     assert url.netloc == "kc.test"     # tarayıcı genel adrese gider, iç adrese değil
     assert q["code_challenge"] == login.code_challenge and q["code_challenge_method"] == "S256"
-    assert q["state"] == login.state and q["nonce"] == login.nonce
+    assert q["state"] == login.oidc_state and q["nonce"] == login.nonce
     assert q["scope"] == "openid email profile" and q["prompt"] == "create"
     assert q["ui_locales"] == "tr"
     q = parse_qs(urlparse(oidc.authorization_url(login, register=False, lang="en")).query)

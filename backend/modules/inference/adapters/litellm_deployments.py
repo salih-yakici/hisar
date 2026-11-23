@@ -3,23 +3,24 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from modules.inference.contract import ModelCatalog
+from modules.inference.contract import ModelCatalog, ModelKind
 from modules.inference.domain.providers import PROVIDERS
 
 DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: hisar-<ad>; eşitleme yalnızca bunlara dokunur
 # LiteLLM model modu (model_info.mode): sohbet varsayılan
-MODES = {"embedding": "embedding", "rerank": "rerank", "transcription": "audio_transcription", "speech": "audio_speech"}
+MODES = {ModelKind.EMBEDDING: "embedding", ModelKind.RERANK: "rerank", ModelKind.TRANSCRIPTION: "audio_transcription",
+         ModelKind.SPEECH: "audio_speech"}
 # Ses modelinin sağlık sınaması (model_info.health_check_voice): verilmezse LiteLLM "alloy" ister, modelde yok.
 # Aile → modelin kayıt gerektirmeyen kendi sesi (catalog/voices/varsayilan.yaml ile aynı)
 HEALTH_CHECK_VOICES = {"voxcpm": "default"}
 
 
-def _cost(kind: str, price_in: float, price_out: float) -> dict:
+def _cost(kind: ModelKind, price_in: float, price_out: float) -> dict:
     """Liste fiyatı → LiteLLM birim maliyeti: token 1M başına; transkripsiyon 1 dakika → saniye (dosya süresi),
     TTS 1M karakter → karakter (ADR-088)."""
-    if kind == "transcription":
+    if kind == ModelKind.TRANSCRIPTION:
         return {"input_cost_per_second": price_in / 60}
-    if kind == "speech":
+    if kind == ModelKind.SPEECH:
         return {"input_cost_per_character": price_in / 1_000_000}
     return {"input_cost_per_token": price_in / 1_000_000, "output_cost_per_token": price_out / 1_000_000}
 
@@ -38,9 +39,9 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
         names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
         for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
             info: dict = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
-            if m.kind != "chat":
+            if m.kind != ModelKind.CHAT:
                 info["mode"] = MODES[m.kind]
-            if m.kind == "speech" and (voice := HEALTH_CHECK_VOICES.get(m.spec.get("family", ""))):
+            if m.kind == ModelKind.SPEECH and (voice := HEALTH_CHECK_VOICES.get(m.spec.get("family", ""))):
                 info["health_check_voice"] = voice
             out.append({"model_name": name, "litellm_params": dict(params), "model_info": info})
     return out

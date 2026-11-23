@@ -22,6 +22,8 @@ from modules.voice.contract import (
     Transcript,
     TranscriptionRequest,
     Voice,
+    VoiceKind,
+    VoiceStatus,
     may_use_voice,
 )
 from modules.voice.domain.lexicon import whisper_prompt
@@ -177,7 +179,8 @@ class SpeechService:
         except ValueError:
             raise unknown from None
         record = await self._library.record(caller.tenant_id, voice_id) if self._library else None
-        if record is None or not _allowed(record, caller) or record.profile.status in ("draft", "consent_pending"):
+        if (record is None or not _allowed(record, caller)
+                or record.profile.status in (VoiceStatus.DRAFT, VoiceStatus.CONSENT_PENDING)):
             raise unknown
         usable = ("approved", "approval_pending") if preview else ("approved",)
         if record.profile.status not in usable or not record.engine_voice or self._speakers is None:
@@ -200,7 +203,7 @@ def _allowed(record: VoiceRecord, caller: ApiKeyIdentity) -> bool:
 
 def _clone(record: VoiceRecord) -> Voice:
     p = record.profile
-    return Voice(str(p.id), p.name, p.description, (), "tr", kind="clone", gender=p.gender)
+    return Voice(str(p.id), p.name, p.description, (), "tr", kind=VoiceKind.CLONE, gender=p.gender)
 
 
 async def _collect(stream: AudioStream) -> bytes:

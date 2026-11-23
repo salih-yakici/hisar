@@ -7,6 +7,9 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut
 from apps.portal_api.api.studio.schemas import TemplateOut
+from modules.inference.contract import ModelKind
+from modules.platform.contract import TenantStatus
+from modules.platform.domain.sso import SsoLabel, SsoStatus
 
 
 class OpsMeOut(BaseModel):
@@ -19,7 +22,7 @@ class OpsTenantOut(BaseModel):
     tenant_id: UUID
     slug: str
     name: str
-    status: str
+    status: TenantStatus
     requester_domain: str | None
     created_at: datetime
     users: int
@@ -148,7 +151,7 @@ class OpsPriceChangeOut(BaseModel):
 
 class OpsModelPriceOut(BaseModel):
     model: str
-    kind: str
+    kind: ModelKind
     aliases: list[str]                # aynı fiyatı taşıyan adlar (ör. hisar-judge)
     price_in: float                   # LİSTE fiyatı, 1M girdi tokeni (kurum fiyatı = liste × çarpan)
     price_out: float                  # LİSTE fiyatı, 1M çıktı tokeni
@@ -174,7 +177,7 @@ class OpsSsoRowOut(BaseModel):
     protocol: str
     provider: str
     domain: str
-    status: str
+    status: SsoStatus
     live: bool
     enabled: bool
     submitted_by: str | None
@@ -183,7 +186,7 @@ class OpsSsoRowOut(BaseModel):
 
 
 class OpsSsoDetailOut(BaseModel):
-    status: str
+    status: SsoLabel
     config: SsoConfigOut | None
     dns_name: str | None
     dns_value: str | None

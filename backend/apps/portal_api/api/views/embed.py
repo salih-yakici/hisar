@@ -140,7 +140,7 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
     return EmbedChatOut(answer=result.answer, sources=[
         EmbedSourceOut(n=s.n, filename=s.filename, heading_path=list(s.heading_path), page_from=s.page_from)
         for s in result.sources], pending_action=pending_out(result.pending_action),
-        action=ChatActionOut(id=a.id, status=a.status) if (a := result.action) else None,  # type: ignore[arg-type]
+        action=ChatActionOut(id=a.id, status=a.status) if (a := result.action) else None,
         files=[EmbedFileOut(id=f.id, name=f.name, size=f.size) for f in result.files])
 
 

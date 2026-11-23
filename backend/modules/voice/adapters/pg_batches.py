@@ -14,7 +14,7 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import Job, Jobs
 from modules.platform.contract import AuditLogFor
-from modules.voice.contract import BATCH_OPEN, Batch, BatchDraft, BatchItem
+from modules.voice.contract import BATCH_OPEN, Batch, BatchChannel, BatchDraft, BatchItem, BatchStatus, ItemStatus
 from modules.voice.ports import BatchFile, ItemResult
 
 _BATCH = """SELECT b.id, b.name, b.channel, b.status, b.language, b.questions, b.night, b.created_by, b.error_code,
@@ -32,13 +32,14 @@ _NOT_FOUND = "Toplu iş bulunamadı"
 
 
 def _batch(r) -> Batch:
-    return Batch(r.id, r.name, r.channel, r.status, r.language, tuple(r.questions), r.night, r.created_by, r.files,
-                 r.done, r.failed, r.error_code, r.created_at, r.started_at, r.finished_at, r.not_before)
+    return Batch(r.id, r.name, BatchChannel(r.channel), BatchStatus(r.status), r.language, tuple(r.questions), r.night,
+                 r.created_by, r.files, r.done, r.failed, r.error_code, r.created_at, r.started_at, r.finished_at,
+                 r.not_before)
 
 
 def _file(r) -> BatchFile:
     answers = r.answers if isinstance(r.answers, list) else json.loads(r.answers or "[]")
-    item = BatchItem(r.id, r.filename, r.size, r.status, r.error_code, r.duration_s, r.summary, r.sentiment,
+    item = BatchItem(r.id, r.filename, r.size, ItemStatus(r.status), r.error_code, r.duration_s, r.summary, r.sentiment,
                      tuple(r.topics), tuple((a["question"], a["answer"]) for a in answers), r.truncated,
                      r.processed_at)
     return BatchFile(item, r.content_type, r.audio_key, r.transcript_key)
@@ -200,7 +201,7 @@ class PgBatchStore:
     async def delete(self, tenant_id: UUID, batch_id: UUID, actor: str) -> list[str]:
         async with tenant_session(self._sessions, tenant_id) as s:
             batch = await self._one(s, tenant_id, batch_id)
-            if batch.status in ("waiting_window", "queued", "running"):
+            if batch.status in (BatchStatus.WAITING_WINDOW, BatchStatus.QUEUED, BatchStatus.RUNNING):
                 raise AppError(*_STATE)
             keys = await self._keys(s, tenant_id, batch_id)
             await s.execute(text("DELETE FROM voice_batches WHERE tenant_id = :t AND id = :b"),

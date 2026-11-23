@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from modules.studio.contract import SkillKind
+
 ToolScope = Literal["documents", "code", "browser", "browser_write", "connections", "connections_write"]
 
 
@@ -14,7 +16,7 @@ class SkillOut(BaseModel):
     name: str
     category: str
     description: str
-    kind: Literal["format", "task"] = "format"
+    kind: SkillKind = SkillKind.FORMAT
     source: Literal["platform", "org"] = "platform"
     version: int = 1
     allowed_tools: list[str] = []
@@ -31,7 +33,7 @@ class PlatformSkillOut(SkillOut):
 class SkillIn(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     description: str = Field(min_length=1, max_length=1024)
-    kind: Literal["format", "task"]
+    kind: SkillKind
     category: str = Field(default="", max_length=40)
     body: str = Field(min_length=1, max_length=200_000)
     files: dict[str, str] = {}

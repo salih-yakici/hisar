@@ -5,7 +5,15 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from apps.portal_api.api.schemas import ApiAuth, ApiKind
+from apps.portal_api.api.schemas import ApiAuth
+from modules.connections.contract import (
+    ApiSourceKind,
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    OperationKind,
+    ProvisionStatus,
+)
 
 
 class ToolRuleConditionIO(BaseModel):
@@ -92,7 +100,7 @@ class McpConnectIn(BaseModel):
     auth: Literal["none", "bearer", "api_key", "basic"] = "bearer"
     secret: str | None = Field(default=None, max_length=4000)   # basic: "kullanıcı:anahtar"
     context: str | None = Field(default=None, max_length=1000)  # asistanlara verilen bağlantı bilgisi
-    identity_mode: Literal["tenant", "user", "mixed"] = "tenant"  # ADR-072
+    identity_mode: IdentityMode = IdentityMode.TENANT  # ADR-072
     oauth_client: McpOAuthClientIn | None = None                # DCR desteklemeyen sistem (K4)
 
 
@@ -111,7 +119,7 @@ class McpMyLinkOut(BaseModel):
     connection_id: UUID
     slug: str
     name: str
-    identity_mode: Literal["user", "mixed"]
+    identity_mode: IdentityMode
     linked_at: datetime | None
 
 
@@ -126,19 +134,19 @@ class McpConnectionOut(BaseModel):
     catalog_slug: str | None
     url: str
     hosting: Literal["on-prem", "cloud"]
-    status: Literal["pending", "approved", "rejected"]
+    status: ConnectionStatus
     review_note: str | None
     enabled_tools: list[str]
     write_tools: list[str] = Field(default_factory=list)   # onaylı yazma (ADR-040)
     context: str | None = None                             # asistanlara verilen bağlantı bilgisi
     created_at: datetime
     reviewed_at: datetime | None
-    kind: Literal["mcp", "api"] = "mcp"                    # api: REST API, köprü üzerinden (ADR-051)
-    identity_mode: Literal["tenant", "user", "mixed"] = "tenant"   # ADR-072
+    kind: ConnectionKind = ConnectionKind.MCP
+    identity_mode: IdentityMode = IdentityMode.TENANT   # ADR-072
     linked_users: int | None = None                                # kullanıcı / karma kipte bağlı kişi sayısı
     allowed_groups: list[str] = Field(default_factory=list)        # kullanabilen gruplar (YT3 K9); boş = herkes
     # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3); `provisioning`te ön yüz listeyi yoklar
-    provision_status: Literal["provisioning", "ready", "failed"] = "ready"
+    provision_status: ProvisionStatus = ProvisionStatus.READY
 
 
 class ApiParamIn(BaseModel):
@@ -160,11 +168,11 @@ class ApiManualOperationIn(BaseModel):
     params: list[ApiParamIn] = Field(default_factory=list, max_length=30)
     body: dict | None = None
     body_required: bool = False
-    kind: ApiKind | None = None
+    kind: OperationKind | None = None
 
 
 class ApiSourceIn(BaseModel):
-    kind: Literal["openapi", "manual"]
+    kind: ApiSourceKind
     spec_text: str | None = Field(default=None, max_length=2_000_000)
     spec_url: str | None = Field(default=None, max_length=500)
     operations: list[ApiManualOperationIn] = Field(default_factory=list, max_length=200)
@@ -175,7 +183,7 @@ class ApiOperationOut(BaseModel):
     method: str
     path: str
     description: str
-    kind: ApiKind
+    kind: OperationKind
     params: list[str]
     has_body: bool
 
@@ -196,7 +204,7 @@ class ApiConnectIn(BaseModel):
     secret: str | None = Field(default=None, max_length=4000)
     source: ApiSourceIn
     selected: list[str] | None = Field(default=None, max_length=500)
-    kinds: dict[str, ApiKind] = Field(default_factory=dict)       # yalnızca daraltma
+    kinds: dict[str, OperationKind] = Field(default_factory=dict)       # yalnızca daraltma
     context: str | None = Field(default=None, max_length=1000)
 
 
@@ -204,7 +212,7 @@ class ApiDetailOut(BaseModel):
     connection: McpConnectionOut
     auth: ApiAuth
     auth_name: str | None
-    source: Literal["openapi", "manual"]
+    source: ApiSourceKind
     spec_title: str | None
     spec_version: str | None
     operations: list[ApiOperationOut]

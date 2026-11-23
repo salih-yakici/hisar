@@ -11,6 +11,7 @@ from apps.portal_api.api.conversations.schemas import (
     ChatIn,
     PortalChatIn,
 )
+from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 
 class GeneralAssistantIn(BaseModel):
@@ -261,9 +262,9 @@ class AssistantDraftIn(BaseModel):
 
 class DependencyIssueOut(BaseModel):
     """Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar."""
-    kind: str
+    kind: IssueKind
     severity: Literal["warning", "info"]
-    target: Literal["draft", "production", "test", "eval"]
+    target: IssueTarget
     subject: str
     message: str
     version: int | None = None
@@ -288,14 +289,14 @@ class EmbedSettingsIn(BaseModel):
     enabled: bool
     allowed_origins: list[str] = Field(default_factory=list, max_length=20)
     write_enabled: bool = False                # ADR-046: pencerede onaylı yazma (ziyaretçi kimliğiyle)
-    environment: Literal["test", "production"] = "production"   # ADR-047: pencerenin varsayılan ortamı
+    environment: Environment = Environment.PRODUCTION   # ADR-047: pencerenin varsayılan ortamı
 
 
 class EmbedSettingsOut(BaseModel):
     enabled: bool
     allowed_origins: list[str]
     write_enabled: bool = False
-    environment: str = "production"
+    environment: Environment = Environment.PRODUCTION
     widget_url: str           # <script src>: müşteri sayfası
     sessions_url: str         # müşteri arka ucu: POST, API anahtarıyla
     max_ttl_s: int

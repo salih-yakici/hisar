@@ -14,7 +14,16 @@ from sqlalchemy import text
 from hisar_core.crypto import LocalCrypto
 from hisar_core.db import tenant_session
 from hisar_core.secretbox import SecretBox
-from modules.connections.contract import PROVISION_WORKFLOW, McpConnection, McpTool, provision_job_id
+from modules.connections.contract import (
+    PROVISION_WORKFLOW,
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    McpConnection,
+    McpTool,
+    ProvisionStatus,
+    provision_job_id,
+)
 from modules.connections.domain.mcp import server_name, user_server_id
 from modules.connections.domain.oauth import user_server_name
 from tests.contracts.connections.fakes import run_provision
@@ -38,24 +47,24 @@ class Made:
     def track(self, tenant: UUID, connection_id: UUID) -> None:
         self.ids.append((tenant, connection_id))
 
-    async def new(self, tenant: UUID | None = None, *, name: str | None = None, kind: str = "mcp",
-                  identity_mode: str = "tenant", approved: bool = True, provisioned: bool = True,
+    async def new(self, tenant: UUID | None = None, *, name: str | None = None, kind: ConnectionKind = ConnectionKind.MCP,
+                  identity_mode: IdentityMode = IdentityMode.TENANT, approved: bool = True, provisioned: bool = True,
                   groups: tuple[str, ...] = (), tools: list[McpTool] | None = None,
                   enabled: tuple[str, ...] = (), write: tuple[str, ...] = ()) -> McpConnection:
-        tenant = tenant or self._side.acme
+        tenant, identity_mode = tenant or self._side.acme, IdentityMode(identity_mode)
         slug = f"soz-{uuid4().hex[:10]}"
         sname = server_name(tenant, slug)
         async with self._side.scope(tenant) as uow:
             cid = await uow.mcp.create(slug, name or f"Sözleşme {slug}", None, f"https://mcp.{slug}.example.com/mcp",
                                        "on-prem", sname, None, kind=kind, identity_mode=identity_mode,
-                                       user_server_name=user_server_name(sname) if identity_mode == "mixed" else None,
+                                       user_server_name=user_server_name(sname) if identity_mode.second_server else None,
                                        auth="none")
             self.track(tenant, cid)
             if provisioned:
-                await uow.mcp.set_servers(cid, str(cid), user_server_id(cid) if identity_mode == "mixed" else None)
-                await uow.mcp.set_provision_status(cid, "ready")
+                await uow.mcp.set_servers(cid, str(cid), user_server_id(cid) if identity_mode.second_server else None)
+                await uow.mcp.set_provision_status(cid, ProvisionStatus.READY)
             if approved:
-                await uow.mcp.set_status(cid, "approved", None)
+                await uow.mcp.set_status(cid, ConnectionStatus.APPROVED, None)
             if groups:
                 await uow.mcp.set_allowed_groups(cid, groups)
             if tools is not None:

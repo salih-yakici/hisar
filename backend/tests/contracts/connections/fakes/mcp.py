@@ -6,6 +6,13 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
+from modules.connections.contract import (
+    ConnectionKind,
+    ConnectionStatus,
+    IdentityMode,
+    McpConnection,
+    ProvisionStatus,
+)
 from tests.contracts.core.fakes import now
 
 if TYPE_CHECKING:
@@ -44,13 +51,12 @@ class FakeMcp:
         return self._mine().get(connection_id)
 
     async def create(self, slug, name, catalog_slug, url, hosting, server_name, created_by, context=None,
-                     kind="mcp", identity_mode="tenant", user_server_name=None, auth=None):
-        from modules.connections.contract import McpConnection
+                     kind=ConnectionKind.MCP, identity_mode=IdentityMode.TENANT, user_server_name=None, auth=None):
         if any(c.slug == slug for c in self._mine().values()):
             raise AppError("mcp_connection_exists", 409, "x")
-        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, None, server_name,
-                          (), now(), None, (), context, kind, identity_mode, None, user_server_name,
-                          provision_status="provisioning")
+        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, ConnectionStatus.PENDING, None, None,
+                          server_name, (), now(), None, (), context, ConnectionKind(kind), IdentityMode(identity_mode),
+                          None, user_server_name, provision_status=ProvisionStatus.PROVISIONING)
         self._w.mcp[c.id] = (self._t, c)
         self._provision()[c.id] = (auth, None)
         return c.id
@@ -68,7 +74,7 @@ class FakeMcp:
         self._change(connection_id, server_id=server_id, user_server_id=user_server_id)
 
     async def set_provision_status(self, connection_id, status):
-        if self._change(connection_id, provision_status=status):
+        if self._change(connection_id, provision_status=ProvisionStatus(status)):
             auth, _ = self._provision().get(connection_id, (None, None))
             self._provision()[connection_id] = (auth, None)
 
@@ -112,7 +118,7 @@ class FakeMcp:
             del self._links()[key]
 
     async def set_status(self, connection_id, status, note):
-        self._change(connection_id, status=status, review_note=note, reviewed_at=now())
+        self._change(connection_id, status=ConnectionStatus(status), review_note=note, reviewed_at=now())
 
     async def set_allowed_groups(self, connection_id, groups):
         self._change(connection_id, allowed_groups=tuple(groups))

@@ -21,7 +21,15 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
 from modules.connections.adapters.openapi_reader import parse_spec_text
-from modules.connections.contract import ApiDetail, ApiSource, McpConnection, provision_job
+from modules.connections.contract import (
+    ApiDetail,
+    ApiSource,
+    ApiSourceKind,
+    ConnectionKind,
+    McpConnection,
+    OperationKind,
+    provision_job,
+)
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation, ParseResult
 from modules.connections.domain.mcp import clean_context, connection_slug, server_name
@@ -42,14 +50,14 @@ class ApiConnectionsService:
         self._box, self._results, self._dev = box, results, dev_hosts
 
     async def _parse(self, source: ApiSource) -> ParseResult:
-        if source.kind == "manual":
+        if source.kind == ApiSourceKind.MANUAL:
             if not source.manual or len(source.manual) > MANUAL_MAX:
                 raise AppError("api_spec_invalid", 422, f"1–{MANUAL_MAX} uç tanımla")
             ops = [api_tools.manual_operation(dict(m)) for m in source.manual]
             if len({o.name for o in ops}) != len(ops):
                 raise AppError("api_spec_invalid", 422, "İki uç aynı adı taşıyor; adları değiştir")
             return ParseResult(operations=ops)
-        if source.kind != "openapi":
+        if source.kind != ApiSourceKind.OPENAPI:
             raise AppError("validation_error", 422, "Kaynak: openapi ya da manual")
         text = source.spec_text
         if not text:
@@ -111,7 +119,8 @@ class ApiConnectionsService:
                 if any(c.slug == slug for c in existing):
                     raise AppError("mcp_connection_exists", 409, "Bu adla bir bağlantı zaten var")
                 connection_id = await uow.mcp.create(slug, name, None, clean, "on-prem",
-                                                     server_name(actor.tenant_id, slug), user_id, context, kind="api")
+                                                     server_name(actor.tenant_id, slug), user_id, context,
+                                                     kind=ConnectionKind.API)
                 sealed = await self._box.seal(secret, str(connection_id)) if secret else None
                 await uow.api_connections.create(connection_id, auth, auth_name, sealed, source.kind, parsed.title,
                                                  parsed.version, ops)
@@ -155,12 +164,12 @@ class ApiConnectionsService:
         op = next((o for o in detail.operations if o.name == name), None)
         if op is None:
             raise AppError("not_found", 404, "İşlem bulunamadı")
-        if op.kind != "read":
+        if op.kind != OperationKind.READ:
             raise AppError("api_call_invalid", 422, "Yalnızca okuma işlemleri denenebilir")
         return await self._bridge.try_operation(actor.tenant_id, connection_id, name, arguments)
 
 
-def _narrow(op: Operation, chosen: str | None) -> str:
+def _narrow(op: Operation, chosen: str | None) -> OperationKind:
     """Yöneticinin sınıf seçimi yalnızca daraltır; genişletme denemesi hata (sessizce yok sayılmaz)."""
     if not chosen:
         return op.kind

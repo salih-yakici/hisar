@@ -16,11 +16,20 @@ import ipaddress
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
 MODES = ("allowlist", "open")
-KINDS = ("allow", "block")
+
+
+class DomainKind(StrEnum):
+    """Alan adı listesinin türü (IE): izin listesi | açık kipteki engel listesi."""
+    ALLOW = "allow"
+    BLOCK = "block"
+
+
+KINDS = tuple(DomainKind)
 
 
 class SandboxPolicy(Protocol):
@@ -38,7 +47,7 @@ class SandboxDomain:
     note: str | None
     created_by: str | None
     created_at: datetime
-    kind: str = "allow"                    # IE: `allow` (izin listesi) | `block` (açık kipte engel listesi)
+    kind: DomainKind = DomainKind.ALLOW
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ def test_pkce_s256_matches_rfc7636_vector():
 
 def test_new_login_state_is_random():
     a, b = LoginState.new(None), LoginState.new(None)
-    assert len({a.state, b.state, a.nonce, b.nonce, a.code_verifier, b.code_verifier}) == 6
+    assert len({a.oidc_state, b.oidc_state, a.nonce, b.nonce, a.code_verifier, b.code_verifier}) == 6
     assert len(a.code_verifier) >= 43   # RFC 7636 alt sınır
 
 

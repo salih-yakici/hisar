@@ -17,7 +17,7 @@ from langchain_core.utils.mustache import render
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBoxError
 from modules.harness.contract import AgentInfo, AgentSource, ConfigSchema, ResolvedAgent
-from modules.marketplace.contract import InstalledAgent, InstalledAgents
+from modules.marketplace.contract import InstalledAgent, InstalledAgents, InstallStatus, PackageKind
 from modules.studio.contract import AssistantCatalog, AssistantSummary, Definition, Skill, skill_from_md
 
 log = logging.getLogger(__name__)
@@ -121,7 +121,7 @@ class MarketplaceAgentSource:
         got = await self._agents.get(tenant_id, ident) if version is None else None
         if got is None:
             return None
-        if got.status != "active":
+        if got.status != InstallStatus.ACTIVE:
             raise AppError("installation_needs_config", 409, "Kurulu ajanın yapılandırması yeniden yapılmalı")
         values = _with_defaults(got.config_schema, got.config)
         try:
@@ -131,7 +131,7 @@ class MarketplaceAgentSource:
         except (SealedBoxError, ValueError, KeyError, TypeError):   # içerik ve anahtar loga yazılmaz
             log.error("marketplace.unseal_failed", extra={"package": got.package, "version": got.version})
             raise AppError("internal_error", 500, "Kurulu ajan açılamadı") from None
-        sealed = got.kind == "sealed"
+        sealed = got.kind == PackageKind.SEALED
         canary = self._mark(str(got.id)) if sealed else None
         if canary:                                  # cevapta görülürse talimat sızmış demektir (çıktı denetimi)
             definition = replace(definition, system_prompt=f"{definition.system_prompt}\n\n[iç işaret: {canary}]")

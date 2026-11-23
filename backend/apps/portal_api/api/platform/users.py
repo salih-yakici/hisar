@@ -64,5 +64,5 @@ async def access(user_id: UUID, principal: Principal = Depends(current_principal
         permissions=[PermissionAccessOut(name=name, sources=[
             PermissionSourceOut(role=s.grant.role, group=s.grant.group, default=s.grant.default,
                                 implied_by=s.implied_by) for s in sources]) for name, sources in found.permissions],
-        resources=[ResourceAccessOut(kind=r.kind, id=r.id, name=r.name, level=r.level, via=list(r.via))  # type: ignore[arg-type]
+        resources=[ResourceAccessOut(kind=r.kind, id=r.id, name=r.name, level=r.level.name.lower(), via=list(r.via))  # type: ignore[arg-type]
                    for r in found.resources])

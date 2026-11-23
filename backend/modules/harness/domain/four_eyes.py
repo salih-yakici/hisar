@@ -5,9 +5,31 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from uuid import UUID
 
-KIND = "agent_action"            # change_requests.kind
+from modules.platform.contract import ChangeKind
+
+KIND = ChangeKind.AGENT_ACTION
+
+
+class ActionStatus(StrEnum):
+    """Onay bekleyen yazma işleminin durumu (`mcp_pending_actions`); failed: onaylandı ama araç hata verdi."""
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
+class SecondApprovalState(StrEnum):
+    NONE = "none"
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+    EXPIRED = "expired"
+    STALE = "stale"
+    CLOSED = "closed"
 
 
 @dataclass(frozen=True)
@@ -18,7 +40,7 @@ class FourEyesAction:
     connection_slug: str
     tool: str
     arguments: dict
-    status: str                   # pending | approved | rejected | failed
+    status: ActionStatus
     expires_at: datetime
     thread_id: str | None
     four_eyes: bool
@@ -31,7 +53,7 @@ class FourEyesAction:
 @dataclass(frozen=True)
 class SecondApproval:
     """Kartın gördüğü ikinci onay durumu."""
-    state: str                    # none | pending | approved | rejected | withdrawn | expired | stale | closed
+    state: SecondApprovalState
     approvers: tuple[str, ...]    # onaylayabilecek kişilerin e-postası (isteyen hariç)
     request_id: UUID | None = None
     decided_by: str | None = None     # e-posta
@@ -40,7 +62,8 @@ class SecondApproval:
 
 
 # İstek kapandıysa (ret, geri çekme, süre, geçersiz) isteyen yeniden gönderebilir
-REOPENABLE = frozenset({"rejected", "withdrawn", "expired", "stale"})
+REOPENABLE = frozenset({SecondApprovalState.REJECTED, SecondApprovalState.WITHDRAWN, SecondApprovalState.EXPIRED,
+                        SecondApprovalState.STALE})
 
 
 def eligible(admins: list[tuple[UUID, str, str]], requester: str,

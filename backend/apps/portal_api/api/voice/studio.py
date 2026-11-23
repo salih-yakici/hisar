@@ -11,7 +11,7 @@ from starlette.datastructures import UploadFile
 from apps.portal_api.wiring.voice import get_speech, get_voice_caller
 from hisar_core.errors import AppError
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import DEFAULT_VOICE, Speech, SpeechRequest, TranscriptionRequest
+from modules.voice.contract import DEFAULT_VOICE, Speech, SpeechRequest, TranscriptionRequest, VoiceKind
 
 router = APIRouter(prefix="/voice")
 
@@ -27,7 +27,7 @@ class VoiceOut(BaseModel):
     description: str
     tags: list[str]
     language: str
-    kind: str                   # preset · clone (kurum sesi, S4)
+    kind: VoiceKind
     gender: str | None = None   # hazır seste kadin · erkek
 
 

@@ -6,6 +6,7 @@ from modules.conversations.contract.chat import (  # noqa: F401
     MAX_CONTENT,
     MAX_MESSAGES,
     PORTAL_ASSISTANT,
+    ActionOutcome,
     ActionResult,
     AssistantGateway,
     ChatAnswer,
@@ -32,6 +33,7 @@ from modules.conversations.contract.records import (  # noqa: F401
     TARGETS,
     Attachment,
     Candidate,
+    CandidateStatus,
     Conversation,
     Feedback,
     FeedbackInput,
@@ -40,6 +42,7 @@ from modules.conversations.contract.records import (  # noqa: F401
     Satisfaction,
     StoredMessage,
     Target,
+    TargetKind,
 )
 from modules.conversations.contract.services import (  # noqa: F401
     Attachments,

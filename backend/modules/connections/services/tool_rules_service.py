@@ -17,7 +17,7 @@ from modules.connections.contract import Condition, SavedRule, ToolRule, Verdict
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.connections.domain.tool_rules import clean_rule, schema_warnings
 from modules.connections.ports import ConnectionsScope
-from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
 
 
 class ToolRulesService:
@@ -61,7 +61,7 @@ class ToolRulesService:
             return None
         if not (await uow.approvals.rules()).rules:
             return None
-        return await uow.approvals.propose(actor.subject, Proposal("tool_rules", target, label,
+        return await uow.approvals.propose(actor.subject, Proposal(ChangeKind.TOOL_RULES, target, label,
                                                                    {"op": op, **payload}, state, summary))
 
     def _by(self, actor: Principal, approved: ChangeRequest | None) -> dict:

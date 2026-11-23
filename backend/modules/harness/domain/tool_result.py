@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from enum import StrEnum
 
 # Yerleşik araçların boş sonuç metinleri (toolbox.py)
 BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",
@@ -16,39 +17,45 @@ _LIST_KEYS = ("issues", "results", "items", "values", "records", "rows", "nodes"
               "data", "resources")
 
 
+class ToolStatus(StrEnum):
+    OK = "ok"
+    EMPTY = "empty"
+    ERROR = "error"
+
+
 @dataclass(frozen=True)
 class ToolOutcome:
-    status: str                 # ok | empty | error
+    status: ToolStatus
     count: int | None = None    # tanınan liste uzunluğu (ör. Jira kayıt sayısı)
 
 
 def classify(text: str, failed: bool = False) -> ToolOutcome:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     if failed:
-        return ToolOutcome("error")
+        return ToolOutcome(ToolStatus.ERROR)
     stripped = (text or "").strip()
     if not stripped or stripped in BUILTIN_EMPTY:
-        return ToolOutcome("empty", 0)
+        return ToolOutcome(ToolStatus.EMPTY, 0)
     try:
         value = json.loads(stripped)
     except (json.JSONDecodeError, ValueError):
-        return ToolOutcome("ok")
+        return ToolOutcome(ToolStatus.OK)
     count = _list_length(value, depth=0)
     if count is None:
-        return ToolOutcome("ok")
-    return ToolOutcome("empty", 0) if count == 0 else ToolOutcome("ok", count)
+        return ToolOutcome(ToolStatus.OK)
+    return ToolOutcome(ToolStatus.EMPTY, 0) if count == 0 else ToolOutcome(ToolStatus.OK, count)
 
 
 def render(outcome: ToolOutcome, text: str, hint: str | None = None) -> str:
-    if outcome.status == "error":
+    if outcome.status == ToolStatus.ERROR:
         label = "[hata]"
-    elif outcome.status == "empty":
+    elif outcome.status == ToolStatus.EMPTY:
         label = "[sonuç: boş]"
     elif outcome.count is not None:
         label = f"[sonuç: {outcome.count} kayıt]"
     else:
         label = "[sonuç]"
     out = f"{label}\n{text}" if text else label
-    if hint and outcome.status in ("empty", "error"):
+    if hint and outcome.status in (ToolStatus.EMPTY, ToolStatus.ERROR):
         out += f"\nİpucu: {hint}"
     return out
 

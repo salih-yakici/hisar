@@ -26,6 +26,7 @@ from uuid import UUID, uuid5
 from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
@@ -125,7 +126,7 @@ class RunService:
         decision = parse_decision(b, action_id=action_id)          # approve | reject | edit | respond (OT O4)
         run = await self._get(caller, run_id)
         waiting = (run.required_action or {}).get("action") or {}
-        if run.status != "requires_action" or str(waiting.get("id")) != str(action_id):
+        if run.status != AgentRunStatus.REQUIRES_ACTION or str(waiting.get("id")) != str(action_id):
             raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
         command = {"action": wire(decision)}
         if b.get("background") is True:
@@ -198,11 +199,12 @@ class RunService:
 
     async def settle(self, run: Run) -> Run:
         """Durum değişikliğinin bildirimi (webhook, ADR-048); bildirim hatası sonucu etkilemez."""
-        if self._notify is not None and run.status in ("requires_action", "completed", "failed"):
+        if self._notify is not None and run.status in (AgentRunStatus.REQUIRES_ACTION, AgentRunStatus.COMPLETED,
+                                                            AgentRunStatus.FAILED):
             hook = run.input.get("webhook_id") if isinstance(run.input, dict) else None
             await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
         if self._task_finished is not None and run.task_id is not None and \
-                run.status in ("completed", "failed", "requires_action"):
+                run.status in (AgentRunStatus.COMPLETED, AgentRunStatus.FAILED, AgentRunStatus.REQUIRES_ACTION):
             await self._task_finished(run)
         return run
 
@@ -269,7 +271,8 @@ class RunService:
             return
         status, output, required = outcome_of(meta, str(meta.get("answer") or "".join(text)))
         done = await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
-        yield _event("run.requires_action" if status == "requires_action" else "run.completed", public(done))
+        waiting = status == AgentRunStatus.REQUIRES_ACTION
+        yield _event("run.requires_action" if waiting else "run.completed", public(done))
 
     # --- oku / iptal / dosya ---------------------------------------------------------------------------------
     async def get(self, caller: CallerKey, run_id: UUID) -> dict:
@@ -277,7 +280,7 @@ class RunService:
 
     async def cancel(self, caller: CallerKey, run_id: UUID) -> dict:
         run = await self._get(caller, run_id)
-        if run.status in (*ACTIVE, "requires_action"):
+        if run.status in (*ACTIVE, AgentRunStatus.REQUIRES_ACTION):
             run = await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
         return public(run)
 

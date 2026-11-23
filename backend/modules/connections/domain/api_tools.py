@@ -19,9 +19,10 @@ from http import HTTPStatus
 from urllib.parse import quote
 
 from hisar_core.errors import AppError
+from modules.connections.contract import OperationKind
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
-KINDS = ("read", "write", "destructive")
+KINDS = tuple(OperationKind)          # daraltma sırası
 SPEC_MAX_BYTES = 2_000_000
 OPERATIONS_MAX = 500                 # ayrıştırmada; kayıtta kısıt (api_operations_per_connection)
 DESCRIPTION_MIN = 40                 # docs/07: uç yolu modele bir şey söylemez
@@ -52,7 +53,7 @@ class Operation:
     params: tuple[Param, ...] = ()
     body: dict | None = None         # istek gövdesinin şeması
     body_required: bool = False
-    kind: str = "read"
+    kind: OperationKind = OperationKind.READ
 
     @property
     def body_key(self) -> str:
@@ -82,12 +83,13 @@ class ParseResult:
     servers: list[str] = field(default_factory=list)       # öneri: kurum temel adresi girer
 
 
-def default_kind(method: str) -> str:
+def default_kind(method: str) -> OperationKind:
     m = method.lower()
-    return "read" if m in ("get", "head") else "destructive" if m == "delete" else "write"
+    return (OperationKind.READ if m in ("get", "head") else OperationKind.DESTRUCTIVE if m == "delete"
+            else OperationKind.WRITE)
 
 
-def narrowed(method: str, chosen: str | None) -> str:
+def narrowed(method: str, chosen: str | None) -> OperationKind:
     """Yöneticinin seçtiği sınıf: yalnızca daraltma (okuma → yazma → yıkıcı)."""
     base = default_kind(method)
     if chosen is None:
@@ -96,7 +98,7 @@ def narrowed(method: str, chosen: str | None) -> str:
         raise AppError("api_spec_invalid", 422, f"Sınıf: {', '.join(KINDS)}")
     if KINDS.index(chosen) < KINDS.index(base):
         raise AppError("api_spec_invalid", 422, f"{method.upper()} işlemi {chosen} sayılamaz (yalnızca daraltılabilir)")
-    return chosen
+    return OperationKind(chosen)
 
 
 def tool_name(raw: str) -> str:
@@ -349,14 +351,15 @@ def from_row(row: dict) -> Operation:
     return Operation(row["name"], row["method"], row["path"], row["description"],
                      tuple(Param(p["name"], p["in"], bool(p.get("required")), p.get("schema") or {"type": "string"},
                                  p.get("description") or "") for p in row.get("params") or []),
-                     row.get("body"), bool(row.get("body_required")), row["kind"])
+                     row.get("body"), bool(row.get("body_required")), OperationKind(row["kind"]))
 
 
 def mcp_tool(op: Operation) -> dict:
     """MCP `tools/list` biçimi; ipuçları sınıftan (okuma → readOnlyHint, yıkıcı → destructiveHint)."""
     return {"name": op.name, "description": op.description, "inputSchema": op.input_schema(),
-            "annotations": {"title": f"{op.method.upper()} {op.path}"[:120], "readOnlyHint": op.kind == "read",
-                            "destructiveHint": op.kind == "destructive"}}
+            "annotations": {"title": f"{op.method.upper()} {op.path}"[:120],
+                            "readOnlyHint": op.kind == OperationKind.READ,
+                            "destructiveHint": op.kind == OperationKind.DESTRUCTIVE}}
 
 
 def bridge_token(secret: str, tenant_id: object, connection_id: object) -> str:

@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
-from modules.platform.contract import ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
 from modules.studio.contract import Assistant, AssistantDeleted, AssistantSlugRetired, require_level
 from modules.studio.domain.assistant import found
 from modules.studio.domain.publish import require_fresh
@@ -92,8 +92,9 @@ class AssistantArchive:
                                [{"field": f, "issue": v} for f, v in blockers])
             if approved is None and not module and (await uow.approvals.rules()).any:
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "resource_delete", str(assistant_id), a.name, {"resource": "assistant", "id": str(assistant_id)},
-                    _fingerprint(a), [change("assistant", a.slug, None)]))
+                    ChangeKind.RESOURCE_DELETE, str(assistant_id), a.name,
+                    {"resource": "assistant", "id": str(assistant_id)}, _fingerprint(a),
+                    [change("assistant", a.slug, None)]))
             else:
                 await uow.assistants.delete(assistant_id)
                 # Konuşmalar ve geri bildirimler (conversations) olayla, aynı transaction'da (FK yerine, HS)

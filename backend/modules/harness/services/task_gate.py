@@ -47,7 +47,7 @@ async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[li
              and (not r.channels or set(r.channels) & set(AUTO_CHANNELS))]
     pairs = ({(c.slug, tool) for c in connections.values() for tool in c.write_tools} if full
              else {(r.connection, r.tool) for r in rules})
-    tools = sorted({AutoTool(slug, connections[slug].name, tool, connections[slug].identity_mode in ("user", "mixed"))
+    tools = sorted({AutoTool(slug, connections[slug].name, tool, connections[slug].links_users())
                     for slug, tool in pairs}, key=lambda t: (t.connection, t.tool))
     run = await uow.evals.latest_done_matching(assistant.id, assistant.published_fingerprint)
     facts = None

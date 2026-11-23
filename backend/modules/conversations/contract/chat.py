@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
@@ -72,11 +73,17 @@ class PendingActionInfo:
     four_eyes: bool = False        # kurum kuralı ikinci onay istedi (KK-B)
 
 
+class ActionOutcome(StrEnum):
+    """Bu cevapta uygulanan onay kararı; failed: onaylandı ama araç hata verdi."""
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    FAILED = "failed"
+
+
 @dataclass(frozen=True)
 class ActionResult:
-    """Bu cevapta uygulanan karar: approved | rejected | failed."""
     id: UUID
-    status: str
+    status: ActionOutcome
 
 
 @dataclass(frozen=True)

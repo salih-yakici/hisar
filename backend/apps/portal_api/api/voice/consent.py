@@ -12,7 +12,7 @@ from starlette.datastructures import UploadFile
 
 from apps.portal_api.wiring.voice import get_consent
 from hisar_core.errors import AppError
-from modules.voice.contract import Consent
+from modules.voice.contract import Consent, ConsentStatus
 
 router = APIRouter(prefix="/voice/consent")
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024        # 60 sn 16 kHz tek kanal WAV ≈ 1,9 MB
@@ -27,7 +27,7 @@ class ConsentViewOut(BaseModel):
     consent_text: str
     consent_version: str
     phrase: str
-    status: str                 # pending · verified
+    status: ConsentStatus       # pending · verified
     expires_at: datetime
     sample_min_seconds: int
     sample_max_seconds: int

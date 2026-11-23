@@ -24,6 +24,7 @@ from modules.evaluation.contract.core import (  # noqa: F401
     EvalRecords,
     EvalRecordsFor,
     EvalRun,
+    EvalTarget,
     Evaluations,
     LastEval,
     MockSpec,

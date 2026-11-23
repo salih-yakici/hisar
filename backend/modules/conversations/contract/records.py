@@ -4,20 +4,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
 # --- konuşma (ADR-032, ADR-037) ---------------------------------------------------------------------------
-TARGETS = ("assistant", "collection", "general")
+
+
+class TargetKind(StrEnum):
+    ASSISTANT = "assistant"
+    COLLECTION = "collection"
+    GENERAL = "general"
+
+
+TARGETS = tuple(TargetKind)
 
 
 @dataclass(frozen=True)
 class Target:
-    kind: str                         # assistant | collection | general
+    kind: TargetKind
     id: UUID | None                   # general'de yok
 
 
-GENERAL = Target("general", None)
+GENERAL = Target(TargetKind.GENERAL, None)
 
 
 @dataclass(frozen=True)
@@ -80,6 +89,13 @@ class Feedback:
     created_at: datetime | None = None
 
 
+class CandidateStatus(StrEnum):
+    """Değerlendirme adayının durumu (paylaşılmış geri bildirim; paylaşılmamışta aday yok)."""
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DISMISSED = "dismissed"
+
+
 @dataclass(frozen=True)
 class Candidate:
     """Yöneticiye görünen, paylaşılmış geri bildirim (maskeli içerik)."""
@@ -91,7 +107,7 @@ class Candidate:
     question: str
     answer: str
     sources: list[dict] = field(default_factory=list)
-    status: str = "pending"
+    status: CandidateStatus = CandidateStatus.PENDING
     created_at: datetime | None = None
 
 

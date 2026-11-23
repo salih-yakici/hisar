@@ -22,7 +22,7 @@ function Counted({ children }: { children: (b: Record<string, number>) => ReactN
       {children({
         "/ops/applications": applications.data?.length ?? 0,
         "/ops/mcp": mcp.data?.length ?? 0,
-        "/ops/sso": sso.data?.filter((r) => r.status === "pending").length ?? 0,
+        "/ops/sso": sso.data?.filter((r) => r.status === "submitted").length ?? 0,
       })}
     </>
   )

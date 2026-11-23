@@ -19,7 +19,7 @@ from modules.voice.api.batch_schemas import (
     item_out,
 )
 from modules.voice.api.public import api_key, read_upload
-from modules.voice.contract import Batch, Batches
+from modules.voice.contract import Batch, BatchChannel, Batches
 from modules.voice.domain.batches import results_csv
 from modules.voice.domain.watermark import actor
 
@@ -38,7 +38,7 @@ def batches(request: Request) -> Batches:
 async def _own(service: Batches, identity: ApiKeyIdentity, batch_id: UUID) -> tuple[Batch, list]:
     """Yalnızca bu anahtarın API'den açtığı iş (başkasınınki not_found — varlığı sızmaz)."""
     batch, items = await service.get(identity.tenant_id, batch_id)
-    if batch.channel != "api" or batch.created_by != actor(identity):
+    if batch.channel != BatchChannel.API or batch.created_by != actor(identity):
         raise AppError("not_found", 404, "Toplu iş bulunamadı")
     return batch, items
 
@@ -50,7 +50,8 @@ async def create(body: BatchIn, identity: ApiKeyIdentity = Depends(api_key), ser
 
 @router.get("", response_model=list[BatchOut])
 async def list_batches(identity: ApiKeyIdentity = Depends(api_key), service: Batches = Depends(batches)):
-    return [batch_out(b) for b in await service.list(identity.tenant_id, actor(identity)) if b.channel == "api"]
+    listed = await service.list(identity.tenant_id, actor(identity))
+    return [batch_out(b) for b in listed if b.channel == BatchChannel.API]
 
 
 @router.get("/{batch_id}", response_model=BatchDetailOut)

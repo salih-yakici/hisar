@@ -14,10 +14,10 @@ from modules.studio.contract import WAIT_KINDS
 async def test_central_rows_are_fixed_ops_updates_app_reads_debug_blind(ops_engine, app_engine, ro_engine):
     central = PgCentralWaitPhrases(ops_engine)
     before = {p.kind: p for p in await central.list()}
-    assert set(before) == set(WAIT_KINDS) and before["silence"].status is None
+    assert set(before) == set(WAIT_KINDS) and before["silence"].status_line is None
     try:
         updated = await central.update("documents", "Dokümanlarda arıyor", ("Bakıyorum.",), "ops:ali")
-        assert (updated.status, updated.phrases, updated.updated_by) == ("Dokümanlarda arıyor", ("Bakıyorum.",),
+        assert (updated.status_line, updated.phrases, updated.updated_by) == ("Dokümanlarda arıyor", ("Bakıyorum.",),
                                                                          "ops:ali")
         for sql in ("INSERT INTO wait_phrases (kind, phrases, updated_by) VALUES ('general', '{x}', 'x')",
                     "DELETE FROM wait_phrases WHERE kind = 'general'"):
@@ -32,7 +32,7 @@ async def test_central_rows_are_fixed_ops_updates_app_reads_debug_blind(ops_engi
                 await conn.execute(text("SELECT 1 FROM wait_phrases"))
     finally:
         old = before["documents"]
-        await central.update("documents", old.status, old.phrases, old.updated_by)
+        await central.update("documents", old.status_line, old.phrases, old.updated_by)
 
 
 async def test_tenant_phrases_are_isolated_audited_and_merged(app_engine, tenants):

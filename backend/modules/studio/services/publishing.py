@@ -14,6 +14,7 @@ from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level
 from modules.platform.contract import (
     ApprovalRules,
+    ChangeKind,
     ChangeRequest,
     Notice,
     Proposal,
@@ -101,7 +102,7 @@ class AssistantPublishingService:
                 require_fresh(approved, assistant.draft_fingerprint)
             elif four_eyes.publish or (four_eyes.write and widens_write(before, assistant.definition)):
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "assistant_publish", str(assistant_id), assistant.name,
+                    ChangeKind.ASSISTANT_PUBLISH, str(assistant_id), assistant.name,
                     {"assistant_id": str(assistant_id), "note": note, "target": target}, assistant.draft_fingerprint,
                     definition_changes(before, assistant.definition, current.collection_ids if current else (),
                                        assistant.collection_ids), note))
@@ -160,7 +161,7 @@ class AssistantPublishingService:
                 require_fresh(approved, pointer)
             elif four_eyes.publish or (four_eyes.write and widens_write(before, tested.definition)):
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "assistant_promote", str(assistant_id), assistant.name,
+                    ChangeKind.ASSISTANT_PROMOTE, str(assistant_id), assistant.name,
                     {"assistant_id": str(assistant_id), "version": assistant.test_version}, pointer,
                     [change("version", assistant.published_version, assistant.test_version),
                      *definition_changes(before, tested.definition, production.collection_ids if production else (),
@@ -265,7 +266,7 @@ class AssistantPublishingService:
                 require_fresh(approved, digest(state))
             elif four_eyes.any and wanted != state:
                 pending = await uow.approvals.propose(actor.subject, Proposal(
-                    "publish_rules", "publish_rules", "Yayın kuralları", wanted, digest(state),
+                    ChangeKind.PUBLISH_RULES, "publish_rules", "Yayın kuralları", wanted, digest(state),
                     [change(k, state[k], wanted[k]) for k in wanted if state[k] != wanted[k]]))
             if pending is None:
                 await uow.publish_rules.save(score, required, actor.subject)

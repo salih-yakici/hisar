@@ -36,7 +36,7 @@ from modules.harness.domain.context import (
 )
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision
-from modules.harness.domain.prompt import VOICE_HINT, Connection, Environment, HarnessPrompt, TenantClock, compose
+from modules.harness.domain.prompt import VOICE_HINT, Connection, HarnessPrompt, PromptEnvironment, TenantClock, compose
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY, seal_step
 from modules.harness.domain.subtask import SUB_TASK_STEP, SUB_TASK_TOOL, SharedSessions
@@ -170,7 +170,7 @@ class AgentEngine:
             caller, self._model_name("embedding"), text), self._members) if depth == 0 else None
         plan_on = assistant.planning and depth == 0
         # Katmanlı talimat (docs/19 §3.1): platform kuralları > kurum talimatı > asistanın görevi > ortam
-        env = Environment(
+        env = PromptEnvironment(
             today=now().date(), channel=channel, timezone=timezone,
             connections=tuple(dict.fromkeys(Connection(b.connection, b.context) for b in mcp.values())),
             write_tools=tuple(b.tool for b in mcp.values() if b.write and write == "approve"),

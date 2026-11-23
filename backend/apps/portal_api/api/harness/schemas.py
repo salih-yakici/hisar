@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStatus
+
 
 class WebhookIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
@@ -15,7 +17,7 @@ class WebhookOut(BaseModel):
     id: UUID
     url: str
     events: list[str]
-    status: str                     # active | suspended (art arda başarısız teslimden sonra)
+    status: WebhookStatus
     failures: int
     last_status: str | None
     last_error: str | None
@@ -34,7 +36,7 @@ class WebhookSecretOut(BaseModel):
 class WebhookDeliveryOut(BaseModel):
     id: UUID
     event: str
-    status: str                     # pending | delivered | failed
+    status: DeliveryStatus
     attempts: int
     last_error: str | None
     created_at: datetime
@@ -80,7 +82,7 @@ class TaskOut(BaseModel):
 
 class TaskRunOut(BaseModel):
     id: UUID
-    status: str
+    status: AgentRunStatus
     created_at: datetime
     duration_ms: int | None
     answer: str | None
@@ -91,7 +93,7 @@ class TaskRunOut(BaseModel):
 
 
 class TaskTranscriptOut(BaseModel):
-    status: str
+    status: AgentRunStatus
     steps: list[dict] = []           # araç adımları (`arguments`, iç içe `steps`, sürende `running`)
     answer: str | None = None
     files: list[dict] = []

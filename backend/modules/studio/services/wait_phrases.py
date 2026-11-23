@@ -37,7 +37,7 @@ class TenantWaitPhrasesService:
             if base is None:
                 continue
             status, phrases, at = own.get(kind, (None, None, None))
-            out.append(TenantWaitPhrase(kind, base.status, base.phrases, status, phrases, at))
+            out.append(TenantWaitPhrase(kind, base.status_line, base.phrases, status, phrases, at))
         return out
 
     async def save(self, actor: Principal, kind: str, status: str | None,

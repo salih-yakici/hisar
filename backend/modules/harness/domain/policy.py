@@ -10,6 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from modules.harness.contract import Channel
+
 Decision = Literal["allow", "approve", "dry_run", "deny"]
 ToolKind = Literal["read", "write"]
 
@@ -27,7 +29,7 @@ _WRITE_BY_CHANNEL: dict[str, Decision] = {
 @dataclass(frozen=True)
 class PolicyInput:
     kind: ToolKind
-    channel: str
+    channel: Channel
     assistant_write: bool        # asistanda "Onaylı yazma" açık mı (ADR-040)
     has_user: bool               # onay verecek özne var mı (portal kullanıcısı, API anahtarı, gömme ziyaretçisi)
     approvals_available: bool    # onay deposu ve checkpointer bağlı mı
@@ -41,39 +43,39 @@ def decide(request: PolicyInput) -> Decision:
         return "allow"
     if not request.assistant_write:
         return "deny"
-    if request.channel == "task":            # OT: 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
+    if request.channel == Channel.TASK:      # OT: 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
         decision = {1: "dry_run", 2: "approve", 3: "approve", 4: "approve"}.get(request.task_level, "deny")
     else:
         decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
-    if request.channel == "api" and request.api_write not in ("approve", "auto"):
+    if request.channel == Channel.API and request.api_write not in ("approve", "auto"):
         return "deny"
-    if request.channel == "embed" and not request.embed_write:
+    if request.channel == Channel.EMBED and not request.embed_write:
         return "deny"
     if decision == "approve" and not (request.has_user and request.approvals_available):
         return "deny"                       # onaylayacak kimse yoksa yazma yok (eski anahtar, depo yok)
     return decision
 
 
-def write_mode(channel: str, assistant_write: bool, has_user: bool, approvals_available: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+def write_mode(channel: Channel, assistant_write: bool, has_user: bool, approvals_available: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Bu çalıştırmada yazma araçlarının kaderi: `deny` ise modele hiç verilmez."""
     return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write,
                               task_level))
 
 
-def task_auto(channel: str, task_level: int, rule_auto: bool, per_user: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def task_auto(channel: Channel, task_level: int, rule_auto: bool, per_user: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
     """OT O3–O4 (ADR-075/076): görevde onaysız yazma — kademe 3'te `auto` kuralına uyan, kademe 4'te onaylı yazma
     listesindeki her araç; ikisinde de yalnızca kullanıcı kimlikli bağlantıda (sahibinin belirteci; ADR-072 K1).
     `deny` / `approve` kuralı eşleştiyse buraya gelinmez (çağıran). Bütçe ve tekrar koruması çağıranda."""
-    if channel != "task" or not per_user:
+    if channel != Channel.TASK or not per_user:
         return False
     return task_level == 4 or (task_level == 3 and rule_auto)  # noqa: PLR2004 DZ2 taban (ADR-094)
 
 
-def auto_approved(channel: str, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:
+def auto_approved(channel: Channel, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:
     """API'de `auto` kipinde yöneticinin açıkça seçtiği araç onaysız çalışır (her çağrı denetime yazılır, ADR-046).
     Başka kanalda ya da listede olmayan araçta hiçbir zaman."""
-    return channel == "api" and api_write == "auto" and tool in auto_tools
+    return channel == Channel.API and api_write == "auto" and tool in auto_tools
 
 
 # Tarayıcı (TA): görevde de (yazmalar kademe kurallarıyla onaylı); gömülü pencerede yok — sitenin anonim ziyaretçisi

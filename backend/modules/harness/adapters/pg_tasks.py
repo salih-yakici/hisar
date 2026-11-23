@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
@@ -126,8 +127,8 @@ class PgTaskRepository:
                    COALESCE(jsonb_path_query_array(output -> 'steps', '$[*] ? (@.auto == true).tool'), '[]') AS auto
               FROM runs WHERE tenant_id = :t AND task_id = :i ORDER BY created_at DESC LIMIT :n"""),
             {"t": self._t, "i": task_id, "n": limit})
-        return [TaskRun(r.id, _PUBLIC.get(r.status, r.status), r.created_at, r.duration_ms, r.answer, r.error_code,
-                        r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
+        return [TaskRun(r.id, AgentRunStatus(_PUBLIC.get(r.status, r.status)), r.created_at, r.duration_ms, r.answer,
+                        r.error_code, r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
                                        for p in (r.proposed or []) if isinstance(p, dict)),
                         tuple(str(a) for a in (r.auto or []))) for r in rows]
 
@@ -139,7 +140,7 @@ class PgTaskRepository:
         if row is None:
             return None
         output = row.output if isinstance(row.output, dict) or row.output is None else json.loads(row.output)
-        return TaskRunRecord(_PUBLIC.get(row.status, row.status), row.thread_id, output, row.error_code)
+        return TaskRunRecord(AgentRunStatus(_PUBLIC.get(row.status, row.status)), row.thread_id, output, row.error_code)
 
     async def run_answer(self, task_id: UUID, run_id: UUID) -> str | None:
         """TB3: görevin tamamlanmış koşusunun cevap metni (e-posta gönderiminde, maskelenmeden önce)."""

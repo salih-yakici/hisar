@@ -3,7 +3,6 @@ voice modülünde (`Lexicon` sözleşmesi). Seslendirmede ve yazıya dökmede AP
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -13,13 +12,13 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.voice import get_lexicon
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
-from modules.voice.contract import Lexicon, LexiconEntry, LexiconInput
+from modules.voice.contract import Lexicon, LexiconEntry, LexiconInput, LexiconKind
 
 router = APIRouter(prefix="/voice/lexicon")
 
 
 class LexiconIn(BaseModel):
-    kind: Literal["tts", "stt"]
+    kind: LexiconKind
     term: str = Field(min_length=1, max_length=200)
     reading: str | None = Field(default=None, max_length=400)
     case_sensitive: bool = False
@@ -28,7 +27,7 @@ class LexiconIn(BaseModel):
 
 class LexiconOut(BaseModel):
     id: UUID
-    kind: str
+    kind: LexiconKind
     term: str
     reading: str | None
     case_sensitive: bool
@@ -52,7 +51,7 @@ def _admin(principal: Principal) -> Principal:
 
 
 @router.get("", response_model=list[LexiconOut])
-async def list_entries(kind: Literal["tts", "stt"] | None = None, principal: Principal = Depends(current_principal),
+async def list_entries(kind: LexiconKind | None = None, principal: Principal = Depends(current_principal),
                        lexicon: Lexicon = Depends(get_lexicon)):
     return [_out(e) for e in await lexicon.list(principal.tenant_id, kind)]
 

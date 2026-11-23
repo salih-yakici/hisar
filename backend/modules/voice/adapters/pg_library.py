@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError, Shared
 from modules.platform.contract import AuditLogFor
-from modules.voice.contract import ConsentState, VoiceDraft, VoiceProfile
+from modules.voice.contract import ConsentState, ConsentStatus, VoiceDraft, VoiceProfile, VoiceProfileKind, VoiceStatus
 from modules.voice.domain.library import ACTIVE, MAX_ATTEMPTS
 from modules.voice.ports import ConsentRecord, VoiceRecord
 
@@ -30,10 +30,11 @@ _NOT_FOUND = "Ses bulunamadı"
 
 
 def _record(r) -> VoiceRecord:
-    consent = ConsentState(r.c_status, r.c_expires, r.c_score, r.c_decided) if r.c_status else None
-    profile = VoiceProfile(r.id, r.name, r.description, r.owner_name, r.status, tuple(r.allowed_keys),
+    consent = ConsentState(ConsentStatus(r.c_status), r.c_expires, r.c_score, r.c_decided) if r.c_status else None
+    profile = VoiceProfile(r.id, r.name, r.description, r.owner_name, VoiceStatus(r.status), tuple(r.allowed_keys),
                            r.requested_by, r.approved_by, r.sample_seconds, r.created_at, r.updated_at,
-                           r.approved_at, r.revoked_at, consent, r.kind, r.gender, tuple(r.allowed_groups))
+                           r.approved_at, r.revoked_at, consent, VoiceProfileKind(r.kind), r.gender,
+                           tuple(r.allowed_groups))
     return VoiceRecord(profile, r.engine_voice, r.sample_key)
 
 
@@ -194,8 +195,9 @@ class PgVoiceStore:
                 WHERE c.tenant_id = :t AND c.id = :c"""), {"t": tenant_id, "c": consent_id})).one_or_none()
             if r is None:
                 return None
-            return ConsentRecord(r.id, r.voice_id, bytes(r.secret_hash), r.status, r.phrase, r.consent_version,
-                                 r.attempts, r.expires_at, r.name, r.owner_name, r.voice_status, r.evidence_key)
+            return ConsentRecord(r.id, r.voice_id, bytes(r.secret_hash), ConsentStatus(r.status), r.phrase,
+                                 r.consent_version, r.attempts, r.expires_at, r.name, r.owner_name,
+                                 VoiceStatus(r.voice_status), r.evidence_key)
 
     async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                              evidence_key: str | None) -> int:

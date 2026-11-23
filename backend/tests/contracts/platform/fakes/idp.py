@@ -29,7 +29,7 @@ class FakeIdP:
                           idp_hint: str | None = None) -> str:
         self.authorized.append((login, register))
         self.lang, self.idp_hint = lang, idp_hint
-        return f"https://idp.test/auth?state={login.state}&register={register}"
+        return f"https://idp.test/auth?state={login.oidc_state}&register={register}"
 
     def issue(self, claims: IdentityClaims, nonce: str) -> str:
         code = secrets.token_hex(8)

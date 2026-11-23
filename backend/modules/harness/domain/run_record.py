@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from hisar_core.errors import AppError
+from modules.harness.contract import Channel, RunOutcome
 
 # Müşterinin bir şey yapabileceği kategoriler; gerisi "internal" (bizim hatamız → referans koduyla destek)
 _CATEGORIES = {
@@ -20,7 +21,6 @@ _CATEGORIES = {
     "gateway_unavailable": "model", "gateway_rejected": "model", "empty_answer": "model",
     "search_unavailable": "search",
 }
-CHANNELS = ("portal", "api", "embed", "eval", "preview", "task", "voice")
 
 
 @dataclass(frozen=True)
@@ -33,10 +33,10 @@ class ToolCall:
 @dataclass(frozen=True)
 class RunRecord:
     assistant_slug: str
-    channel: str
+    channel: Channel
     started_at: datetime
     duration_ms: int
-    outcome: str                         # answered | not_found | error | cancelled (kullanıcı durdurdu)
+    outcome: RunOutcome
     error_code: str | None = None
     error_category: str | None = None
     guard_rule: str | None = None
@@ -61,7 +61,9 @@ class RunRecord:
     @property
     def status(self) -> str:
         """Agent Protocol durumu (göç 0055): onayda duran `interrupted`, hata `error`, gerisi `success`."""
-        return "interrupted" if self.finish == "approval" else "error" if self.outcome == "error" else "success"
+        if self.finish == "approval":
+            return "interrupted"
+        return "error" if self.outcome == RunOutcome.ERROR else "success"
 
 
 def classify(exc: BaseException) -> tuple[str, str, str | None]:

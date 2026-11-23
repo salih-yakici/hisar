@@ -60,7 +60,7 @@ class KeycloakOIDC:
             "response_type": "code",
             "scope": self._scope,
             "redirect_uri": self._redirect_uri,
-            "state": login.state,
+            "state": login.oidc_state,
             "nonce": login.nonce,
             "code_challenge": login.code_challenge,
             "code_challenge_method": "S256",

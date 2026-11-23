@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from modules.voice.contract import Batch, BatchDraft, BatchItem
+from modules.voice.contract import Batch, BatchChannel, BatchDraft, BatchItem, BatchStatus, ItemStatus
 
 
 class BatchIn(BaseModel):
@@ -29,7 +29,7 @@ class BatchItemOut(BaseModel):
     id: UUID
     filename: str
     size: int
-    status: str                 # pending · done · failed · canceled
+    status: ItemStatus
     error_code: str | None
     duration_s: float | None
     summary: str | None
@@ -43,8 +43,8 @@ class BatchItemOut(BaseModel):
 class BatchOut(BaseModel):
     id: UUID
     name: str
-    channel: str                # api · portal
-    status: str                 # draft · waiting_window · queued · running · done · failed · canceled
+    channel: BatchChannel
+    status: BatchStatus
     language: str | None
     questions: list[str]
     night: bool

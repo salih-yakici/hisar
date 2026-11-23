@@ -248,7 +248,7 @@ async def _login(world, who):
                         TenantMembership(world, world))
     await auth.begin_login("/", register=False, client_ip="1.1.1.1")
     login, _ = idp.authorized[-1]
-    sid, _ = await auth.complete_login(idp.issue(who, login.nonce), login.state, login.state, "1.1.1.1")
+    sid, _ = await auth.complete_login(idp.issue(who, login.nonce), login.oidc_state, login.oidc_state, "1.1.1.1")
     return sessions.data[sid].tenant_id
 
 

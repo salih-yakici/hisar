@@ -17,6 +17,7 @@ from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.conversations.contract import (
+    ActionOutcome,
     ActionResult,
     ChatAnswer,
     ChatDelta,
@@ -316,7 +317,7 @@ def _action(meta: dict) -> ActionResult | None:
     if not isinstance(raw, dict) or raw.get("status") not in ("approved", "rejected", "failed"):
         return None
     try:
-        return ActionResult(UUID(str(raw["id"])), raw["status"])
+        return ActionResult(UUID(str(raw["id"])), ActionOutcome(raw["status"]))
     except (KeyError, ValueError):
         return None
 

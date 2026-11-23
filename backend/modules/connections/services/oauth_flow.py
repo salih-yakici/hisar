@@ -19,7 +19,7 @@ from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
-from modules.connections.contract import McpConnection
+from modules.connections.contract import ConnectionStatus, McpConnection
 from modules.connections.domain.oauth import FLOW_TTL_S, FlowState, authorize_url, new_state, pkce, safe_return
 from modules.connections.ports import ConnectionsScope, McpGateway, OAuthFlows, OAuthServer
 
@@ -46,11 +46,12 @@ class McpOAuthFlow:
                 connection = next((c for c in await uow.mcp.list() if c.slug == slug), None)
             client = await uow.mcp.oauth_client(connection.id) if connection else None
         manager = actor.can(Perm.CONNECTIONS_MANAGE)
-        if connection is None or (connection.status != "approved" and not manager) or not may_link(actor, connection):
+        if (connection is None or (connection.status != ConnectionStatus.APPROVED and not manager)
+                or not may_link(actor, connection)):
             raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
-        if connection.status == "rejected":
+        if connection.status == ConnectionStatus.REJECTED:
             raise AppError("mcp_not_approved", 409, "Bağlantı reddedilmiş; yeniden bağla")
-        if connection.identity_mode == "tenant" or client is None:
+        if not connection.links_users() or client is None:
             raise AppError("mcp_identity_mode_mismatch", 409,
                            "Bu bağlantı kurum hesabıyla çalışır; kişisel bağlantı gerekmez")
         verifier, challenge = pkce()
@@ -104,7 +105,7 @@ class McpOAuthFlow:
         """Kullanıcı kendi bağlantısını kaldırır (geçitteki belirteci silinir)."""
         async with self._scope(actor.tenant_id) as uow:
             connection = await uow.mcp.get(connection_id)
-        if connection is None or connection.identity_mode == "tenant":
+        if connection is None or not connection.links_users():
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
         await self._gateway.delete_user_token(user_server(connection), actor.subject)
         async with self._scope(actor.tenant_id) as uow:
@@ -122,7 +123,7 @@ def may_link(actor: Principal, connection: McpConnection) -> bool:
 
 
 def user_server(connection: McpConnection) -> str:
-    server = connection.user_server_id if connection.identity_mode == "mixed" else connection.server_id
+    server = connection.user_server()
     if not server:
         raise AppError("mcp_not_approved", 409, "Bağlantı reddedilmiş; yeniden bağla")
     return server

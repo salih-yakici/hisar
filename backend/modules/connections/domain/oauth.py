@@ -14,8 +14,8 @@ from dataclasses import dataclass
 from urllib.parse import urlencode, urlsplit
 
 from hisar_core.errors import AppError
+from modules.connections.contract import IdentityMode
 
-IDENTITY_MODES = ("tenant", "user", "mixed")
 FLOW_TTL_S = 600                 # başlat → geri dönüş arası en çok 10 dk
 SCOPES_MAX = 30
 
@@ -65,10 +65,10 @@ class FlowState:
     return_to: str
 
 
-def check_mode(mode: str) -> str:
-    if mode not in IDENTITY_MODES:
+def check_mode(mode: str) -> IdentityMode:
+    if mode not in tuple(IdentityMode):
         raise AppError("validation_error", 422, "Kimlik kipi: tenant, user ya da mixed")
-    return mode
+    return IdentityMode(mode)
 
 
 def user_server_name(server_name: str) -> str:

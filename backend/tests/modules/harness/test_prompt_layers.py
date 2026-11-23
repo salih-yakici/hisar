@@ -7,13 +7,20 @@ import pytest
 
 from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
 from modules.harness.domain import tool_result
-from modules.harness.domain.prompt import Connection, Environment, HarnessPrompt, compose, parse_harness, time_note
+from modules.harness.domain.prompt import (
+    Connection,
+    HarnessPrompt,
+    PromptEnvironment,
+    compose,
+    parse_harness,
+    time_note,
+)
 
 CATALOG = Path(__file__).resolve().parents[4] / "catalog"
 
 
 def test_sections_in_fixed_order_with_precedence():
-    env = Environment(date(2026, 10, 10), "portal", (Connection("Atlassian Cloud", "Site: x.atlassian.net"),),
+    env = PromptEnvironment(date(2026, 10, 10), "portal", (Connection("Atlassian Cloud", "Site: x.atlassian.net"),),
                       write_tools=("createJiraIssue",), timezone="Europe/Berlin")
     text = compose(HarnessPrompt(1, "KURALLAR"), "Resmi dil.", "Sen Jira asistanısın.", env)
     order = [text.index(h) for h in ("# Platform kuralları", "# Kurum talimatı", "# Asistanın görevi", "# Ortam")]
@@ -21,12 +28,12 @@ def test_sections_in_fixed_order_with_precedence():
     assert "- Bugün: 10 Ekim 2026, Cumartesi (2026-10-10). Saat dilimi: Europe/Berlin." in text   # kurumun (DZ3 A5) and "- Kanal: kurum portalı sohbeti." in text
     assert "- Atlassian Cloud bağlantı bilgisi: Site: x.atlassian.net" in text
     assert "- Onaylı yazma araçları: createJiraIssue" in text
-    bare = compose(None, "  ", "Görev.", Environment(date(2026, 1, 1), "api"))
+    bare = compose(None, "  ", "Görev.", PromptEnvironment(date(2026, 1, 1), "api"))
     assert bare.startswith("# Asistanın görevi\nGörev.") and "# Kurum talimatı" not in bare   # boş katman yok
 
 
 def test_upcoming_days_cross_year_with_correct_weekdays():
-    text = compose(None, "", "x", Environment(date(2026, 12, 30), "portal"))
+    text = compose(None, "", "x", PromptEnvironment(date(2026, 12, 30), "portal"))
     assert "- Bugün: 30 Aralık 2026, Çarşamba" in text
     assert "Önümüzdeki günler: 31 Aralık Perşembe (yarın), 1 Ocak Cuma, 2 Ocak Cumartesi," in text
     assert "6 Ocak Çarşamba." in text
@@ -37,11 +44,11 @@ def test_time_note_names_day_and_minute():
 
 
 def test_channel_limits_and_unreachable_are_environment_facts():
-    text = compose(None, "", "x", Environment(date(2026, 1, 1), "embed", write_blocked=True, unreachable=True))
+    text = compose(None, "", "x", PromptEnvironment(date(2026, 1, 1), "embed", write_blocked=True, unreachable=True))
     assert "Kanal: gömülü pencere" in text
     assert "yalnızca kurum portalının Sohbet ekranında" in text and "şu an ulaşılamıyor" in text
     assert "erişim izinleri" not in text
-    blocked = compose(None, "", "x", Environment(date(2026, 1, 1), "portal", access_blocked=True))
+    blocked = compose(None, "", "x", PromptEnvironment(date(2026, 1, 1), "portal", access_blocked=True))
     assert "erişim izinleri nedeniyle bu kullanıcıya açık değil" in blocked and "ulaşılamıyor" not in blocked
 
 

@@ -17,6 +17,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of
@@ -99,7 +100,7 @@ class ThreadRunService:
         thread = await self._threads.owned(caller, thread_id)
         req = parse_thread_run(payload)
         last = await self._store.last_thread_run(caller.tenant_id, thread.id)
-        waiting = last is not None and last.status == "requires_action"
+        waiting = last is not None and last.status == AgentRunStatus.REQUIRES_ACTION
         command = None
         if req.decision is not None:
             if not waiting:
@@ -210,7 +211,7 @@ class ThreadRunService:
         values = dict(state["values"])
         if state["interrupts"]:
             values["__interrupt__"] = state["interrupts"]
-        if run.status == "failed":
+        if run.status == AgentRunStatus.FAILED:
             values["__error__"] = {"error": run.error_code}
         return values
 

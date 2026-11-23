@@ -13,9 +13,6 @@
   "apps/ops_api/api/templates.py": {
     "<module> → apps.portal_api.api.studio.assistants": 1
   },
-  "apps/ops_api/api/wait_phrases.py": {
-    "<module> → apps.portal_api.api.studio.tenant_settings": 1
-  },
   "apps/ops_api/cli.py": {
     "<module> → apps.portal_api.adapters.collection_usage": 1,
     "<module> → apps.portal_api.api.studio.template_export": 1,

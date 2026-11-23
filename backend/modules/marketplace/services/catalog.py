@@ -13,7 +13,7 @@ from uuid import UUID
 from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.harness.contract import ContextValidator
-from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
+from modules.marketplace.contract import Installation, InstalledAgent, InstallStatus, PackageCard
 from modules.marketplace.ports import CatalogRow, MarketplaceStore
 from modules.platform.contract import TenantLimits, normalize_groups
 
@@ -61,7 +61,7 @@ class MarketplaceService:
         if schema is None:
             raise AppError.shared(Shared.NOT_FOUND, _MISSING)
         clean = await self._contexts.validate(tenant_id, schema, config)
-        return await self._store.update_installation(tenant_id, slug, config=clean, status="active")
+        return await self._store.update_installation(tenant_id, slug, config=clean, status=InstallStatus.ACTIVE)
 
     async def upgrade(self, tenant_id: UUID, slug: str, config: Mapping[str, object] | None = None) -> Installation:
         await self._require_enabled(tenant_id)
@@ -72,7 +72,7 @@ class MarketplaceService:
         clean = await self._contexts.validate(tenant_id, row.card.config_schema,
                                               current.config if config is None else config)
         return await self._store.update_installation(tenant_id, slug, version=row.card.version, config=clean,
-                                                     status="active")
+                                                     status=InstallStatus.ACTIVE)
 
     async def remove(self, tenant_id: UUID, slug: str) -> None:
         await self._require_enabled(tenant_id)

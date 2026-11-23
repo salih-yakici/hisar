@@ -37,6 +37,7 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.tool_result import ToolStatus
 from modules.harness.domain.wait import wait_kind
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
@@ -103,7 +104,7 @@ class ToolRun:
             return None
         say = phrase.phrases[self._said[0] % len(phrase.phrases)] if phrase.phrases else None
         self._said[0] += 1
-        return {"type": "step_started", "kind": kind, "status": phrase.status, "say": say}
+        return {"type": "step_started", "kind": kind, "status": phrase.status_line, "say": say}
 
     async def started(self, tool: str) -> None:
         """Araç başlıyor: olay akışa (grafiğin içinde, akış yazıcısıyla)."""
@@ -328,7 +329,7 @@ class ToolSteps(AgentMiddleware):
         shown = step_args(step, args, caller)
         detail = step_detail(caller, output, started, CODE_STEP_OUTPUT if step == "run_code" else STEP_RESULT_PREVIEW)
         await run.add_step(Step(step, shown, ok, error, message=message, count=outcome.count,
-                                empty=outcome.status == "empty", link=link,
+                                empty=outcome.status == ToolStatus.EMPTY, link=link,
                                 auto=str(request.tool_call.get("id") or "") in run.auto_calls, **detail))
         kind = "mcp" if step.startswith("mcp:") else "skill" if step.startswith("skill:") else step
         log.info("agent.tool", extra={"tool": kind, "ok": ok, "outcome": outcome.status,

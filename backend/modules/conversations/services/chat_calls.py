@@ -17,6 +17,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from modules.connections.contract import ConnectionStatus
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     AssistantGateway,
@@ -261,4 +262,4 @@ def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[
 
 async def _approved_mcp(uow) -> frozenset[str]:
     """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
-    return frozenset(c.slug for c in await uow.mcp.list() if c.status == "approved")
+    return frozenset(c.slug for c in await uow.mcp.list() if c.status == ConnectionStatus.APPROVED)

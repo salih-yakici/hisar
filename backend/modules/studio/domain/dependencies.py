@@ -10,8 +10,9 @@ import json
 from dataclasses import dataclass, field
 
 from hisar_core.resource_access import effective_groups
+from modules.connections.contract import ConnectionStatus
 from modules.evaluation.contract import tool_matches
-from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue
+from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue, IssueKind, IssueTarget
 
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
 AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "read_skill", "ask_assistant", "sub_task", "search_tools", "run_code",
@@ -20,7 +21,7 @@ AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "read_skill", "ask_assistant", "sub_tas
 
 @dataclass(frozen=True)
 class Connection:
-    status: str
+    status: ConnectionStatus
     write_tools: tuple[str, ...]
     tools: dict[str, str] = field(default_factory=dict)    # katalog: araç → şema özeti
     allowed_groups: tuple[str, ...] = ()                   # kullanabilen gruplar (YT3 K9): boş = herkes
@@ -47,57 +48,61 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
-def definition_issues(own_slug: str, d: Definition, state: TenantState, target: str,  # noqa: C901 DZ2 taban (ADR-094)
+def definition_issues(own_slug: str, d: Definition, state: TenantState, target: IssueTarget,  # noqa: C901 DZ2 taban (ADR-094)
                       version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
     """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan, bağlantı ya da ses
     daha dar gruba açıksa uyarı (K3, K9; engel değil: çalışmada kural son kullanıcıya uygulanır)."""
     out: list[Issue] = []
 
-    def add(kind: str, subject: str, message: str, severity: str = WARNING) -> None:
+    def add(kind: IssueKind, subject: str, message: str, severity: str = WARNING) -> None:
         out.append(Issue(kind, severity, target, subject, message, version))
 
     for slug in d.mcp:
         conn = state.connections.get(slug)
         if conn is None:
-            add("connection_missing", slug, f"“{slug}” bağlantısı silinmiş; asistan bu sistemi kullanamıyor")
-        elif conn.status != "approved":
-            add("connection_unapproved", slug, f"“{slug}” bağlantısı onaylı değil ({conn.status})")
+            add(IssueKind.CONNECTION_MISSING, slug, f"“{slug}” bağlantısı silinmiş; asistan bu sistemi kullanamıyor")
+        elif conn.status != ConnectionStatus.APPROVED:
+            add(IssueKind.CONNECTION_UNAPPROVED, slug, f"“{slug}” bağlantısı onaylı değil ({conn.status})")
         elif narrower(own_groups, conn.allowed_groups):
-            add("connection_narrower_access", slug,
+            add(IssueKind.CONNECTION_NARROWER_ACCESS, slug,
                 f"“{slug}” bağlantısı yalnızca {', '.join(conn.allowed_groups)} grubuna açık; bu asistanı kullanan "
                 "diğer kişilerin sohbetinde bu sistemin araçları olmaz")
     voice = d.voice.voice if d.voice is not None else None
     if voice is not None and narrower(own_groups, state.voices.get(voice, ())):
-        add("voice_narrower_access", voice,
+        add(IssueKind.VOICE_NARROWER_ACCESS, voice,
             f"Asistanın sesi yalnızca {', '.join(state.voices[voice])} grubuna açık; diğer kişiler sesli görüşme "
             "başlatamaz")
     live = [state.connections[s] for s in d.mcp if s in state.connections and
-            state.connections[s].status == "approved"]
+            state.connections[s].status == ConnectionStatus.APPROVED]
     writable = {t for c in live for t in c.write_tools}
     if d.mcp_write and d.mcp and not writable:
-        add("write_tools_gone", ",".join(d.mcp), "Onaylı yazma açık ama seçili bağlantılarda açık yazma aracı kalmadı")
+        add(IssueKind.WRITE_TOOLS_GONE, ",".join(d.mcp),
+            "Onaylı yazma açık ama seçili bağlantılarda açık yazma aracı kalmadı")
     if d.api_write == "auto":
         for tool in d.api_auto_tools:
             if tool not in writable:
-                add("auto_tool_stale", tool, f"API otomatik yazma listesindeki “{tool}” artık açık yazma aracı değil")
+                add(IssueKind.AUTO_TOOL_STALE, tool,
+                    f"API otomatik yazma listesindeki “{tool}” artık açık yazma aracı değil")
     for skill in d.skills:
         if skill not in state.skills:
-            if target == "draft":
-                add("skill_missing", skill, f"“{skill}” skill'i kaldırılmış ya da yayından çekilmiş")
+            if target == IssueTarget.DRAFT:
+                add(IssueKind.SKILL_MISSING, skill, f"“{skill}” skill'i kaldırılmış ya da yayından çekilmiş")
             else:
-                add("skill_missing", skill, f"“{skill}” skill'i kaldırılmış; bu sürüm yayın anındaki kopyasıyla "
+                add(IssueKind.SKILL_MISSING, skill,
+                    f"“{skill}” skill'i kaldırılmış; bu sürüm yayın anındaki kopyasıyla "
                     "çalışıyor", INFO)
     for delegate in d.delegates:
         peer = state.assistants.get(delegate.assistant)
         if peer is None:
-            add("delegate_missing", delegate.assistant, f"Alt asistan “{delegate.assistant}” silinmiş")
+            add(IssueKind.DELEGATE_MISSING, delegate.assistant, f"Alt asistan “{delegate.assistant}” silinmiş")
         elif not peer.published:
-            add("delegate_unpublished", delegate.assistant, f"Alt asistan “{delegate.assistant}” yayında değil")
+            add(IssueKind.DELEGATE_UNPUBLISHED, delegate.assistant, f"Alt asistan “{delegate.assistant}” yayında değil")
         elif own_slug in peer.delegates:
-            add("delegate_cycle", delegate.assistant, f"“{delegate.assistant}” de bu asistana soruyor (iki yönlü bağ)")
+            add(IssueKind.DELEGATE_CYCLE, delegate.assistant,
+                f"“{delegate.assistant}” de bu asistana soruyor (iki yönlü bağ)")
         elif narrower(own_groups, peer.allowed_groups):
             # AY K3: engel değil; çalışmada kural son kullanıcıya uygulanır, grubu dışındaki kişi alt asistana soramaz
-            add("delegate_narrower_access", delegate.assistant,
+            add(IssueKind.DELEGATE_NARROWER_ACCESS, delegate.assistant,
                 f"Alt asistan “{delegate.assistant}” yalnızca {', '.join(peer.allowed_groups)} grubuna açık; bu "
                 "asistanı kullanan diğer kişiler ona soramaz")
     return out
@@ -118,7 +123,7 @@ def _known(expected: str, d: Definition, state: TenantState) -> bool:
             x.assistant for x in d.delegates}:
         return True
     return any(tool_matches(expected, f"mcp:{slug}/{tool}")
-               for slug in d.mcp for tool in state.connections.get(slug, Connection("", ())).tools)
+               for slug in d.mcp if slug in state.connections for tool in state.connections[slug].tools)
 
 
 def eval_issues(d: Definition, cases: list, mock_tools: list[dict], state: TenantState) -> list[Issue]:
@@ -129,12 +134,13 @@ def eval_issues(d: Definition, cases: list, mock_tools: list[dict], state: Tenan
         names = ([e.tool for e in case.expect_tools] + list(case.forbid_tools) + [m.tool for m in case.mocks])
         for name in dict.fromkeys(names):
             if not _known(name, d, state):
-                out.append(Issue("eval_tool_missing", WARNING, "eval", name,
+                out.append(Issue(IssueKind.EVAL_TOOL_MISSING, WARNING, IssueTarget.EVAL, name,
                                  f"{n}. soru “{name}” aracını bekliyor; asistanın bağlantılarında yok", case=n))
     for m in mock_tools:
-        current = state.connections.get(m["connection"], Connection("", ())).tools.get(m["tool"])
+        conn = state.connections.get(m["connection"])
+        current = conn.tools.get(m["tool"]) if conn is not None else None
         if current is not None and current != mock_hash(m.get("description"), m.get("input_schema")):
-            out.append(Issue("eval_schema_changed", WARNING, "eval", f"{m['connection']}/{m['tool']}",
+            out.append(Issue(IssueKind.EVAL_SCHEMA_CHANGED, WARNING, IssueTarget.EVAL, f"{m['connection']}/{m['tool']}",
                              f"“{m['tool']}” aracının tanımı kayıttan sonra değişti; yanıtları yeniden kaydet"))
     return out
 

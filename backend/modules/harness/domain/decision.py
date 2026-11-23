@@ -7,10 +7,19 @@ from __future__ import annotations
 import json
 import uuid
 from dataclasses import dataclass
+from enum import StrEnum
 
 from hisar_core.errors import AppError
 
-DECISIONS = ("approve", "reject", "edit", "respond")
+
+class DecisionKind(StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    EDIT = "edit"           # argümanı değiştirip onayla
+    RESPOND = "respond"     # işlem yok, not modele döner
+
+
+DECISIONS = tuple(DecisionKind)
 ARGS_MAX_BYTES = 16_000
 NOTE_MAX = 500
 
@@ -18,13 +27,13 @@ NOTE_MAX = 500
 @dataclass(frozen=True)
 class Decision:
     id: uuid.UUID
-    kind: str                     # approve | reject | edit | respond
+    kind: DecisionKind
     args: dict | None = None      # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
     message: str | None = None    # respond: modele dönen not
 
     @property
     def approved(self) -> bool:
-        return self.kind in ("approve", "edit")
+        return self.kind in (DecisionKind.APPROVE, DecisionKind.EDIT)
 
     def resume(self) -> dict:
         """LangGraph devam değeri (`Command(resume=…)`)."""
@@ -43,12 +52,13 @@ def parse(raw: object, action_id: object | None = None) -> Decision:
         ident = uuid.UUID(str(action_id if action_id is not None else raw.get("id")))
     except ValueError:
         raise AppError("validation_error", 422, "İşlem kimliği geçersiz") from None
+    kind = DecisionKind(kind)
     args, message = raw.get("args"), raw.get("message")
-    if kind == "edit":
+    if kind == DecisionKind.EDIT:
         if not isinstance(args, dict) or len(json.dumps(args, ensure_ascii=False)) > ARGS_MAX_BYTES:
             raise AppError("validation_error", 422, "Düzenle: argümanlar nesne olmalı (en çok 16 KB)")
         return Decision(ident, kind, args)
-    if kind == "respond":
+    if kind == DecisionKind.RESPOND:
         note = " ".join(str(message or "").split())[:NOTE_MAX]
         if not note:
             raise AppError("validation_error", 422, "Not düş: not boş olamaz")

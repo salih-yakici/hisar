@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Protocol
 
 ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard", "stt", "tts")
@@ -20,10 +21,20 @@ TENANT_ROLES = (*REQUIRED_ROLES, "reranker", "stt", "tts")
 ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
 BACKENDS = ("vllm", "ollama")
 CURRENCIES = ("TRY", "USD", "EUR")
-KINDS = ("chat", "embedding", "rerank", "transcription", "speech")
+
+
+class ModelKind(StrEnum):
+    CHAT = "chat"
+    EMBEDDING = "embedding"
+    RERANK = "rerank"
+    TRANSCRIPTION = "transcription"
+    SPEECH = "speech"
+
+
+KINDS = tuple(ModelKind)
 # Ses modelleri (ADR-088): bağlam yok; fiyat price_in tek birim (transcription: 1 dakika, speech: 1M karakter);
 # `family` modele özgü bağdaştırıcıyı seçer (voice modülü)
-AUDIO_KINDS = ("transcription", "speech")
+AUDIO_KINDS = (ModelKind.TRANSCRIPTION, ModelKind.SPEECH)
 
 
 @dataclass(frozen=True)
@@ -42,7 +53,7 @@ class ModelCatalogError(ValueError):
 class Model:
     key: str                    # models.toml anahtarı, ör. "qwen3.8-27b"
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
-    kind: str
+    kind: ModelKind
     customer: bool
     spec: dict = field(default_factory=dict, compare=False, hash=False)
     price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency); ses: AUDIO_KINDS
@@ -210,7 +221,7 @@ class PriceChange:
 @dataclass(frozen=True)
 class ModelPrice:
     model: str
-    kind: str
+    kind: ModelKind
     aliases: tuple[str, ...]           # aynı fiyatı taşıyan diğer adlar (ör. hisar-judge)
     price_in: float
     price_out: float

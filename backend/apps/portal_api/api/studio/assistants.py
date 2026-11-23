@@ -39,7 +39,7 @@ from apps.portal_api.wiring.views import get_assistant_insights_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Level
-from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
+from modules.conversations.contract import Chat, ChatMessage, Conversations, Target, TargetKind
 from modules.studio.contract import (
     MAX_UPLOAD_BYTES,
     Assistant,
@@ -297,8 +297,9 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
                conversations: Conversations = Depends(get_conversation_service)):
     """`message` (+ `conversation_id`): konuşma geçmişiyle, sunucuda saklanır (ADR-032); `messages`: durumsuz."""
     if body.message is not None:
-        return chat_out(await conversations.ask(principal, Target("assistant", assistant_id), body.conversation_id,
-                                                body.message, body.attachment_ids, _action(body)))
+        return chat_out(await conversations.ask(principal, Target(TargetKind.ASSISTANT, assistant_id),
+                                                body.conversation_id, body.message, body.attachment_ids,
+                                                _action(body)))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     result = await svc.ask_assistant(principal, assistant_id,
@@ -315,8 +316,8 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
     """Akışlı asistan sohbeti (SSE). Asistanın `stream` ayarı ya da platform kapalıysa tek parça."""
     if body.message is not None:
         return await sse_response(await conversations.stream(
-            principal, Target("assistant", assistant_id), body.conversation_id, body.message, body.attachment_ids,
-            _action(body)))
+            principal, Target(TargetKind.ASSISTANT, assistant_id), body.conversation_id, body.message,
+            body.attachment_ids, _action(body)))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.messages]
     # Taslak denemesinde ekler (SB): gönderilmemiş ekler modele gider, konuşmaya bağlanmaz

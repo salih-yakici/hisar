@@ -1,5 +1,6 @@
 """Doküman uçları. Yükleme gövdeyi elle okur: FastAPI File() parametresi gövdeyi bağımlılıklardan
 ÖNCE ayrıştırırdı — boyut denetimi ancak tamamı diske yazıldıktan sonra yapılabilirdi."""
+from dataclasses import asdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Request, Response
@@ -23,11 +24,8 @@ router = APIRouter()
 
 
 def document_out(item: ListedDocument) -> DocumentOut:
-    d = item.document
-    return DocumentOut(id=d.id, collection_id=d.collection_id, filename=d.filename, mime_type=d.mime_type,
-                       size_bytes=d.size_bytes, version=d.version, status=d.status.value, error=d.error,
-                       page_count=d.page_count, chunk_count=d.chunk_count, queue_position=item.queue_position,
-                       created_at=d.created_at, updated_at=d.updated_at, deleted_at=d.deleted_at)
+    """Sözleşmenin alanları adlarıyla (S10); sıra konumu listeden."""
+    return DocumentOut.model_validate({**asdict(item.document), "queue_position": item.queue_position})
 
 
 @router.get("/collections/{collection_id}/documents", response_model=list[DocumentOut])

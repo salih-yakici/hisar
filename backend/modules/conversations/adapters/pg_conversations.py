@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from modules.conversations.contract import Conversation, StoredMessage, Target
+from modules.conversations.contract import Conversation, StoredMessage, Target, TargetKind
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
 _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
@@ -16,7 +16,7 @@ SUMMARY_MAX_CHARS = 20000          # göç 0075 CHECK ile aynı
 
 def _conversation(r) -> Conversation:
     target_id = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
-    return Conversation(r.id, Target(r.target_kind, target_id), r.title, r.message_count, r.created_at,
+    return Conversation(r.id, Target(TargetKind(r.target_kind), target_id), r.title, r.message_count, r.created_at,
                         r.updated_at)
 
 
@@ -74,8 +74,8 @@ class PgConversationRepository:
             VALUES (:t, COALESCE(CAST(:id AS uuid), gen_random_uuid()), :u, :k, :a, :c, :title)
             RETURNING {_COLUMNS}"""), {
             "t": self._t, "id": conversation_id, "u": user_id, "k": target.kind, "title": title,
-            "a": target.id if target.kind == "assistant" else None,
-            "c": target.id if target.kind == "collection" else None})).one()
+            "a": target.id if target.kind == TargetKind.ASSISTANT else None,
+            "c": target.id if target.kind == TargetKind.COLLECTION else None})).one()
         return _conversation(row)
 
     async def append(self, conversation: Conversation, messages: list[StoredMessage]) -> None:

@@ -27,10 +27,10 @@ from modules.knowledge.contract import (
 )
 from modules.knowledge.domain.documents.keys import collection_prefix
 from modules.knowledge.ports import ArchiveScope, CollectionUsage, RawDocuments
-from modules.platform.contract import PendingApproval, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, PendingApproval, Proposal, change, decided_audit, digest
 
 log = logging.getLogger("hisar.collections")
-RESOURCE_DELETE = "resource_delete"
+RESOURCE_DELETE = ChangeKind.RESOURCE_DELETE
 
 
 class CollectionArchive:

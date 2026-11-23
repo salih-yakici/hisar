@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from enum import StrEnum
 
 from hisar_core.errors import AppError
 
@@ -42,11 +43,20 @@ class DayUsage:
     by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict)   # anahtar özeti → (takma ad, ölçü)
 
 
+class UsageKind(StrEnum):
+    """Kullanım satırının türü: anahtar satırlarında müşteri anahtarı | portal sohbeti | gömme; model ve asistan
+    satırlarında boş."""
+    NONE = ""
+    CUSTOMER = "customer"
+    PORTAL = "portal"
+    EMBED = "embed"
+
+
 @dataclass(frozen=True)
 class NamedUsage:
     name: str
     metrics: Metrics
-    kind: str = ""          # anahtarlar: customer | portal
+    kind: UsageKind = UsageKind.NONE
     ref: str | None = None  # asistanlarda slug (Analitik'te asistan görünümüne geçiş)
 
 
@@ -155,20 +165,20 @@ def chat_token_price(days: list[DayUsage]) -> float:
 
 
 def key_identity(key_hash: str, alias: str, names: dict[str, str], portal_keys: set[str],
-                 embed_keys: frozenset[str] = frozenset()) -> tuple[str, str]:
+                 embed_keys: frozenset[str] = frozenset()) -> tuple[str, UsageKind]:
     """(gösterilen ad, tür). Portal sohbet ve gömme anahtarları birer satırda toplanır. Silinmiş anahtarın adı
     listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
     if key_hash in portal_keys or "/portal-sohbet-" in alias:
-        return PORTAL_CHAT_LABEL, "portal"
+        return PORTAL_CHAT_LABEL, UsageKind.PORTAL
     if key_hash in embed_keys or "/gomme-" in alias:
-        return EMBED_LABEL, "embed"
+        return EMBED_LABEL, UsageKind.EMBED
     short = alias.split("/", 1)[1] if "/" in alias else alias
-    return names.get(key_hash) or short or "Silinmiş anahtar", "customer"
+    return names.get(key_hash) or short or "Silinmiş anahtar", UsageKind.CUSTOMER
 
 
 def by_key(days: list[DayUsage], names: dict[str, str], portal_keys: set[str],
            embed_keys: frozenset[str] = frozenset()) -> list[NamedUsage]:
-    acc: dict[tuple[str, str], Metrics] = {}
+    acc: dict[tuple[str, UsageKind], Metrics] = {}
     for d in days:
         for key_hash, (alias, m) in d.by_key.items():
             ident = key_identity(key_hash, alias, names, portal_keys, embed_keys)

@@ -6,7 +6,7 @@ from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from modules.platform.contract import DayUsage, Metrics, NamedUsage
+from modules.platform.contract import DayUsage, Metrics, NamedUsage, TenantStatus
 from modules.platform.domain.login import IdentityClaims
 
 OPERATOR_ROLE = "platform-operator"
@@ -46,7 +46,7 @@ class TenantSummary:
     tenant_id: UUID
     slug: str
     name: str
-    status: str
+    status: TenantStatus
     requester_domain: str | None
     created_at: datetime
     users: int = 0

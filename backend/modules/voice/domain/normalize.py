@@ -17,7 +17,7 @@ import re
 from collections.abc import Sequence
 from functools import lru_cache
 
-from modules.voice.contract import Change, LexiconEntry, Normalized
+from modules.voice.contract import Change, LexiconEntry, LexiconKind, Normalized
 from modules.voice.domain.lexicon import CentralTerm
 from modules.voice.domain.numbers_tr import cardinal, digits, number_text, ordinal
 
@@ -68,7 +68,7 @@ def normalize(text: str, lexicon: Sequence[LexiconEntry] = (), central: Sequence
     """`lexicon`: kurumun telaffuz kayıtları (yalnızca tts türü), `central`: merkezi sözlük. İki aşama: önce sözlük
     terimleri yerine konur, genel kurallar yalnızca aradaki metinde çalışır — "15 TL" ve sözlükte "TL → Türk lirası"
     → "on beş Türk lirası". Kurumun kaydı aynı yazılıştaki merkezi kaydı ezer (harf duyarlılığından bağımsız)."""
-    own = [CentralTerm(e.term, e.reading, e.case_sensitive) for e in lexicon if e.kind == "tts" and e.reading]
+    own = [CentralTerm(e.term, e.reading, e.case_sensitive) for e in lexicon if e.kind == LexiconKind.TTS and e.reading]
     mine = {t.term.casefold() for t in own}
     shared = [t for t in central if t.term.casefold() not in mine]
     terms = [(t, "lexicon") for t in own] + [(t, "rule") for t in shared]

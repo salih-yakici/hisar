@@ -38,7 +38,7 @@ from modules.harness.adapters.redis_gate import RedisGateProbe
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import Pricing
+from modules.inference.contract import ModelKind, Pricing
 from modules.inference.services.pricing_service import PricingService
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
@@ -258,7 +258,7 @@ def get_ops_limits(request: Request) -> OpsLimitsService:
     s, state = get_ops_settings(), request.app.state
     scope = _scope(state)
     models = catalog(s.models_file, s.model_backend)
-    context = max(m.context for m in models.models.values() if m.customer and m.kind == "chat")
+    context = max(m.context for m in models.models.values() if m.customer and m.kind == ModelKind.CHAT)
     return OpsLimitsService(PgOpsDirectory(state.ops_engine), scope, state.limit_defaults,
                             build_provisioning(state.http, state.app_engine), context,
                             getattr(state, "limit_hints", None))

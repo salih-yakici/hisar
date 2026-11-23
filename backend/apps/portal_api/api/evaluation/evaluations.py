@@ -1,5 +1,6 @@
 """Asistan değerlendirmesi uçları (ADR-024, docs/03 › Değerlendirme). Hepsi /assistants/{id}/eval altında:
 ters vekilde yeni yol açılmaz (/api/assistants/ öneki zaten izinli)."""
+from dataclasses import replace
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -56,10 +57,8 @@ def case_in(c: EvalCaseIO, with_id: bool = True) -> EvalCase:  # noqa: FBT001, F
 
 
 def run_out(r: EvalRun) -> EvalRunOut:
-    return EvalRunOut(id=r.id, status=r.status.value, draft=r.draft is not None, target=r.target, version=r.version,
-                      total=r.total, done=r.done,
-                      passed=r.passed, partial=r.partial, failed=r.failed, error=r.error, created_at=r.created_at,
-                      started_at=r.started_at, finished_at=r.finished_at, repeats=r.repeats, unstable=r.unstable)
+    """Sözleşmenin alanları adlarıyla (S10); `draft` yalnızca taslağın varlığı."""
+    return EvalRunOut.model_validate(replace(r, draft=r.draft is not None), from_attributes=True)
 
 
 def result_out(r: CaseResult) -> EvalResultOut:

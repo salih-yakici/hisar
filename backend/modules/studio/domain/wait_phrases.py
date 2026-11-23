@@ -45,5 +45,5 @@ def merge(central: dict[str, WaitPhrase], own: dict[str, tuple[str | None, tuple
     for kind, (status, phrases) in own.items():
         base = central.get(kind)
         if base is not None:
-            out[kind] = WaitPhrase(kind, status or base.status, phrases or base.phrases)
+            out[kind] = WaitPhrase(base.kind, status or base.status_line, phrases or base.phrases)
     return out

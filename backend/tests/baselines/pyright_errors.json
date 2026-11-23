@@ -11,9 +11,6 @@
   "apps/agent_service/runs_worker.py": {
     "main [reportArgumentType]": 1
   },
-  "apps/ops_api/api/wait_phrases.py": {
-    "_out [reportArgumentType]": 1
-  },
   "apps/ops_api/cli.py": {
     "_eval_setup [reportArgumentType]": 7,
     "_mcp [reportArgumentType]": 1,
@@ -59,9 +56,6 @@
   "apps/portal_api/api/conversations/playground.py": {
     "models [reportArgumentType]": 1
   },
-  "apps/portal_api/api/evaluation/evaluations.py": {
-    "run_out [reportArgumentType]": 1
-  },
   "apps/portal_api/api/harness/tasks.py": {
     "autonomy_gate [reportArgumentType]": 2,
     "task_limits [reportArgumentType]": 1,
@@ -81,7 +75,6 @@
     "me [reportArgumentType]": 1
   },
   "apps/portal_api/api/sandbox/sandbox_domains.py": {
-    "_out [reportArgumentType]": 1,
     "add_many [reportArgumentType]": 1,
     "get_mode [reportArgumentType]": 1,
     "set_mode [reportArgumentType]": 1
@@ -89,9 +82,6 @@
   "apps/portal_api/api/studio/assistants.py": {
     "chat [reportOptionalIterable]": 1,
     "chat_stream [reportOptionalIterable]": 1
-  },
-  "apps/portal_api/api/studio/tenant_settings.py": {
-    "_phrase_out [reportArgumentType]": 1
   },
   "apps/portal_api/api/views/overview.py": {
     "activity [reportAttributeAccessIssue]": 1
@@ -313,9 +303,7 @@
     "PgMemoryRepository.forget_under [reportAttributeAccessIssue]": 1
   },
   "modules/harness/adapters/pg_tasks.py": {
-    "PgTaskRepository.forget [reportAttributeAccessIssue]": 1,
-    "PgTaskRepository.history [reportArgumentType]": 1,
-    "PgTaskRepository.run_record [reportArgumentType]": 1
+    "PgTaskRepository.forget [reportAttributeAccessIssue]": 1
   },
   "modules/harness/adapters/run_log_db.py": {
     "DbRunLog.record [reportAttributeAccessIssue]": 1

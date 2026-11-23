@@ -54,6 +54,7 @@ from modules.connections.contract import (
     McpConnections,
     McpOAuthLinks,
     McpUserLinks,
+    ProvisionStatus,
     ToolRule,
     ToolRules,
 )
@@ -64,12 +65,12 @@ router = APIRouter(prefix="/mcp")
 def _out(c: McpConnection, linked: int | None = None) -> McpConnectionOut:
     """Sözleşmenin alanları adlarıyla (S10); bağlı kişi sayısı yalnızca kullanıcı / karma kipte."""
     out = McpConnectionOut.model_validate(c, from_attributes=True)
-    return out.model_copy(update={"linked_users": linked if c.identity_mode != "tenant" else None})
+    return out.model_copy(update={"linked_users": linked if c.links_users() else None})
 
 
 def _created(response: Response, c: McpConnection) -> McpConnectionOut:
     """Açılış süre içinde bittiyse 201; sürüyorsa 202 + `provision_status=provisioning` (ön yüz yoklar, DZ3 A3)."""
-    if c.provision_status == "provisioning":
+    if c.provision_status == ProvisionStatus.PROVISIONING:
         response.status_code = HTTPStatus.ACCEPTED
     return _out(c)
 
@@ -136,7 +137,7 @@ async def oauth_callback(state: str = "", code: str | None = None, error: str | 
 @router.get("/my-links", response_model=list[McpMyLinkOut])
 async def my_links(principal: Principal = Depends(current_principal), links: McpUserLinks = Depends(get_mcp_links)):
     """Bağlı hesaplarım (KK3, her rol): belirteç ve süresi görünmez."""
-    return [McpMyLinkOut(connection_id=c.id, slug=c.slug, name=c.name, identity_mode=c.identity_mode,  # type: ignore[arg-type]
+    return [McpMyLinkOut(connection_id=c.id, slug=c.slug, name=c.name, identity_mode=c.identity_mode,
                          linked_at=at) for c, at in await links.mine(principal)]
 
 

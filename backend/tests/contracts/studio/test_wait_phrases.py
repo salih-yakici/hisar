@@ -78,23 +78,23 @@ async def test_tenant_wait_phrases_save_reset_and_isolation(tenants_side):
     owner = side.actor()
     rows = await svc.list(owner)
     assert [r.kind for r in rows] == list(WAIT_KINDS)
-    assert all(r.status is None and r.phrases is None and r.updated_at is None for r in rows)
+    assert all(r.status_line is None and r.phrases is None and r.updated_at is None for r in rows)
     assert all(r.default_phrases for r in rows)
     assert all((r.default_status is None) == (r.kind in ("waiting", "silence", "farewell")) for r in rows)
     audited_before = len(await side.audited(side.acme))
 
     p = await svc.save(owner, "documents", "  Dosyalarda   arıyor ", [" Dosyalara bakıyorum. ", ""])
-    assert (p.kind, p.status, p.phrases) == ("documents", "Dosyalarda arıyor", ("Dosyalara bakıyorum.",))
+    assert (p.kind, p.status_line, p.phrases) == ("documents", "Dosyalarda arıyor", ("Dosyalara bakıyorum.",))
     assert p.updated_at is not None and p.default_status == rows[0].default_status
     p = await svc.save(owner, "silence", "yok sayılır", ["Hâlâ orada mısınız?"])          # ses türü: durum yok
-    assert (p.status, p.phrases) == (None, ("Hâlâ orada mısınız?",))
+    assert (p.status_line, p.phrases) == (None, ("Hâlâ orada mısınız?",))
     p = await svc.save(owner, "system", "Sistemi yokluyor", None)                        # yalnızca durum satırı
-    assert (p.status, p.phrases) == ("Sistemi yokluyor", None)
+    assert (p.status_line, p.phrases) == ("Sistemi yokluyor", None)
     assert [r.phrases for r in await svc.list(side.actor(side.globex))
             if r.kind in ("documents", "silence")] == [None, None]                       # başka kurum etkilenmez
 
     p = await svc.save(owner, "documents", None, None)                                   # ikisi de boş: sıfırla
-    assert (p.status, p.phrases, p.updated_at) == (None, None, None)
+    assert (p.status_line, p.phrases, p.updated_at) == (None, None, None)
     assert (await svc.reset(owner, "silence")).phrases is None
     assert (await svc.reset(owner, "silence")).phrases is None                           # satırsız: sessizce
     audited = (await side.audited(side.acme))[audited_before:]
@@ -124,12 +124,12 @@ async def test_wait_phrase_source_merges_field_by_field_and_caches(tenants_side)
     central = await side.store.central()
     before = await source.effective(side.acme)
     assert set(before) == set(WAIT_KINDS)
-    assert before["documents"] == WaitPhrase("documents", central["documents"].status, central["documents"].phrases)
+    assert before["documents"] == WaitPhrase("documents", central["documents"].status_line, central["documents"].phrases)
     await side.store.save(side.acme, "documents", None, ("Dosyalara bakıyorum efendim.",), "kc-acme")
     assert (await source.effective(side.acme))["documents"] == before["documents"]        # önbellek süresi içinde
     clock[0] = 61
     got = await source.effective(side.acme)
-    assert got["documents"] == WaitPhrase("documents", central["documents"].status,    # durum merkezi, cümle kurumun
+    assert got["documents"] == WaitPhrase("documents", central["documents"].status_line,    # durum merkezi, cümle kurumun
                                           ("Dosyalara bakıyorum efendim.",))
     assert got["system"] == before["system"]
     assert (await source.effective(side.globex))["documents"] == before["documents"]     # kurum başına
@@ -144,7 +144,7 @@ async def central_store(request, ops_engine):
     before = await store.list()
     yield store
     for p in before:                                                     # paylaşılan veritabanı: göç değerleri
-        await store.update(p.kind, p.status, p.phrases, p.updated_by)
+        await store.update(p.kind, p.status_line, p.phrases, p.updated_by)
 
 
 async def test_central_wait_phrases_admin(central_store):
@@ -152,11 +152,11 @@ async def test_central_wait_phrases_admin(central_store):
     rows = await svc.list()
     assert [r.kind for r in rows] == list(WAIT_KINDS)
     p = await svc.update("documents", "  Belgelerde arıyor… ", [" Belgelere bakıyorum. "], "ops:ali@hisar.test")
-    assert (p.kind, p.status, p.phrases, p.updated_by) == ("documents", "Belgelerde arıyor", ("Belgelere bakıyorum.",),
+    assert (p.kind, p.status_line, p.phrases, p.updated_by) == ("documents", "Belgelerde arıyor", ("Belgelere bakıyorum.",),
                                                            "ops:ali@hisar.test")
     assert next(r for r in await svc.list() if r.kind == "documents") == p
     p = await svc.update("silence", "yok sayılır", ["Orada mısınız?"], "ops:ali@hisar.test")
-    assert p.status is None
+    assert p.status_line is None
     for kind, status, phrases in (("documents", "", ["x"]), ("silence", None, []), ("spor", None, ["x"])):
         with pytest.raises(AppError) as e:
             await svc.update(kind, status, phrases, "ops:ali@hisar.test")

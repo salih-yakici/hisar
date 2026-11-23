@@ -14,7 +14,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import UseAccessIn
 from apps.portal_api.dependencies import get_marketplace
 from hisar_core.identity import Principal
-from modules.marketplace.contract import Installation, Marketplace, PackageCard
+from modules.marketplace.contract import Installation, InstallStatus, Marketplace, PackageCard, PackageKind
 
 router = APIRouter(prefix="/marketplace")
 
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/marketplace")
 class PackageOut(BaseModel):
     slug: str
     publisher: str
-    kind: str
+    kind: PackageKind
     version: int
     name: str
     description: str
@@ -39,7 +39,7 @@ class InstallationOut(BaseModel):
     package: str
     version: int
     config: dict
-    status: str
+    status: InstallStatus
     installed_by: str
     created_at: datetime | None
     updated_at: datetime | None

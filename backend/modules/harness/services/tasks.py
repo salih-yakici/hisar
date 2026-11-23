@@ -16,7 +16,7 @@ from hisar_core.identity import Principal
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.harness.contract import TASK_APP, TASK_ONCE_WORKFLOW, TASK_QUEUE
+from modules.harness.contract import TASK_APP, TASK_ONCE_WORKFLOW, TASK_QUEUE, AgentRunStatus
 from modules.harness.domain.tasks import AUTONOMOUS, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskTranscript, clean
 from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
 from modules.harness.services.task_fire import TaskFire, TaskKey, owner_key, require_found
@@ -190,7 +190,8 @@ class TaskService:
             raise AppError("not_found", 404, "Koşu bulunamadı")
         output = record.output or {}
         steps = list(output.get("steps") or [])
-        if record.status in ("queued", "running") and record.thread_id and self._live_steps is not None:
+        if (record.status in (AgentRunStatus.QUEUED, AgentRunStatus.RUNNING) and record.thread_id
+                and self._live_steps is not None):
             steps = await self._live_steps(actor.tenant_id, str(record.thread_id))
         return TaskTranscript(record.status, tuple(steps), output.get("text"), tuple(output.get("files") or ()),
                               record.error_code, tuple(output.get("sources") or ()))

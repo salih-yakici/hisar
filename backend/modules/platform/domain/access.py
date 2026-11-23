@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from hisar_core.permissions import ALL, IMPLIES, Perm
-from hisar_core.resource_access import GrantedRecord, effective_groups, granted_level
+from hisar_core.resource_access import GrantedRecord, Level, effective_groups, granted_level
 from modules.platform.domain.roles import AccessSources, is_role
 
 
@@ -33,14 +34,23 @@ class UserAccess:
     resources: tuple[ResourceAccess, ...] = field(default=())          # YT3: grup üzerinden kaynak kademeleri
 
 
+class ResourceKind(StrEnum):
+    """Grup kademeli kaynaklar (YT3; `GrantedRecord.kind`, sahip modüllerin `GroupReferences`'ı)."""
+    ASSISTANT = "assistant"
+    COLLECTION = "collection"
+    INSTALLATION = "installation"
+    CONNECTION = "connection"
+    VOICE = "voice"
+
+
 @dataclass(frozen=True)
 class ResourceAccess:
     """Kişinin bir kaynaktaki grup bağlı kademesi (Erişim sekmesi › Kaynaklar, YT3 adım 8)."""
 
-    kind: str                       # RESOURCES anahtarı (assistant, collection, installation, connection, voice)
+    kind: ResourceKind
     id: str
     name: str
-    level: str                      # use | view | edit | delete
+    level: Level
     via: tuple[str, ...]            # kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)
 
 
@@ -52,7 +62,7 @@ def resource_access(groups: Iterable[str], records: Iterable[GrantedRecord]) -> 
     for r in records:
         found = granted_level(have, r.grants)
         if found is not None:
-            out.append(ResourceAccess(r.kind, r.id, r.name, found[0].name.lower(), found[1]))
+            out.append(ResourceAccess(ResourceKind(r.kind), r.id, r.name, found[0], found[1]))
     return tuple(out)
 
 

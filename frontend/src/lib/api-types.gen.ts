@@ -4677,6 +4677,12 @@ export interface components {
              */
             id: string;
         };
+        /**
+         * ActionOutcome
+         * @description Bu cevapta uygulanan onay kararı; failed: onaylandı ama araç hata verdi.
+         * @enum {string}
+         */
+        ActionOutcome: "approved" | "rejected" | "failed";
         /** ActivityCellOut */
         ActivityCellOut: {
             /** Dow */
@@ -4708,6 +4714,11 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * AgentRunStatus
+         * @enum {string}
+         */
+        AgentRunStatus: "queued" | "running" | "requires_action" | "completed" | "failed" | "cancelled";
         /** AgentSettingsIn */
         AgentSettingsIn: {
             /**
@@ -4748,7 +4759,7 @@ export interface components {
             context?: string | null;
             /** Kinds */
             kinds?: {
-                [key: string]: "read" | "write" | "destructive";
+                [key: string]: components["schemas"]["OperationKind"];
             };
             /** Name */
             name: string;
@@ -4782,11 +4793,7 @@ export interface components {
             connection: components["schemas"]["McpConnectionOut"];
             /** Operations */
             operations: components["schemas"]["ApiOperationOut"][];
-            /**
-             * Source
-             * @enum {string}
-             */
-            source: "openapi" | "manual";
+            source: components["schemas"]["ApiSourceKind"];
             /** Spec Title */
             spec_title: string | null;
             /** Spec Version */
@@ -4821,8 +4828,7 @@ export interface components {
             rpm_limit: number | null;
             /** Spend */
             spend: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["KeyStatus"];
         };
         /** ApiKeyOut */
         ApiKeyOut: {
@@ -4840,8 +4846,7 @@ export interface components {
             rpm_limit: number | null;
             /** Spend */
             spend: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["KeyStatus"];
         };
         /**
          * ApiManualOperationIn
@@ -4859,8 +4864,7 @@ export interface components {
             body_required: boolean;
             /** Description */
             description: string;
-            /** Kind */
-            kind?: ("read" | "write" | "destructive") | null;
+            kind?: components["schemas"]["OperationKind"] | null;
             /**
              * Method
              * @enum {string}
@@ -4879,11 +4883,7 @@ export interface components {
             description: string;
             /** Has Body */
             has_body: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "read" | "write" | "destructive";
+            kind: components["schemas"]["OperationKind"];
             /** Method */
             method: string;
             /** Name */
@@ -4934,11 +4934,7 @@ export interface components {
         };
         /** ApiSourceIn */
         ApiSourceIn: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "openapi" | "manual";
+            kind: components["schemas"]["ApiSourceKind"];
             /** Operations */
             operations?: components["schemas"]["ApiManualOperationIn"][];
             /** Spec Text */
@@ -4946,6 +4942,11 @@ export interface components {
             /** Spec Url */
             spec_url?: string | null;
         };
+        /**
+         * ApiSourceKind
+         * @enum {string}
+         */
+        ApiSourceKind: "openapi" | "manual";
         /** ApiTryIn */
         ApiTryIn: {
             /** Arguments */
@@ -5465,6 +5466,11 @@ export interface components {
             /** Preset */
             preset: string;
         };
+        /**
+         * BatchChannel
+         * @enum {string}
+         */
+        BatchChannel: "api" | "portal";
         /** BatchIn */
         BatchIn: {
             /**
@@ -5503,8 +5509,7 @@ export interface components {
             sentiment: string | null;
             /** Size */
             size: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["ItemStatus"];
             /** Summary */
             summary: string | null;
             /** Topics */
@@ -5512,6 +5517,11 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /**
+         * BatchStatus
+         * @enum {string}
+         */
+        BatchStatus: "draft" | "waiting_window" | "queued" | "running" | "done" | "failed" | "canceled";
         /** CallDetailOut */
         CallDetailOut: {
             /** Actor */
@@ -5752,6 +5762,12 @@ export interface components {
             /** Field */
             field: string;
         };
+        /**
+         * ChangeKind
+         * @description Dört göz isteğinin türü (ADR-052; `change_requests.kind`): uygulayan, türün sahibi modülün applier'ı.
+         * @enum {string}
+         */
+        ChangeKind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy" | "agent_action" | "resource_delete";
         /** ChangeOut */
         ChangeOut: {
             /** End */
@@ -5793,11 +5809,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "assistant_publish" | "assistant_promote" | "mcp_write_tools" | "skill_publish" | "tool_rules" | "publish_rules" | "task_autonomy" | "agent_action" | "resource_delete";
+            kind: components["schemas"]["ChangeKind"];
             /**
              * Mine
              * @default false
@@ -5809,11 +5821,7 @@ export interface components {
             requested_by: string;
             /** Requester Email */
             requester_email: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "approved" | "rejected" | "stale" | "withdrawn" | "expired";
+            status: components["schemas"]["ChangeStatus"];
             /** Summary */
             summary: components["schemas"]["ChangeItemOut"][];
             /** Target */
@@ -5821,10 +5829,19 @@ export interface components {
             /** Target Label */
             target_label: string;
         };
+        /**
+         * ChangeStatus
+         * @enum {string}
+         */
+        ChangeStatus: "pending" | "approved" | "rejected" | "stale" | "withdrawn" | "expired";
+        /**
+         * Channel
+         * @enum {string}
+         */
+        Channel: "portal" | "api" | "embed" | "eval" | "preview" | "task" | "voice";
         /** ChannelDayOut */
         ChannelDayOut: {
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["Channel"];
             /**
              * Day
              * Format: date
@@ -5859,11 +5876,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "approved" | "rejected" | "failed";
+            status: components["schemas"]["ActionOutcome"];
         };
         /**
          * ChatFileOut
@@ -6176,6 +6189,17 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /**
+         * ConnectionKind
+         * @enum {string}
+         */
+        ConnectionKind: "mcp" | "api";
+        /**
+         * ConnectionStatus
+         * @description Bağlantının onay durumu (operatör / otomatik onay, ADR-021).
+         * @enum {string}
+         */
+        ConnectionStatus: "pending" | "approved" | "rejected";
         /** ConsentOut */
         ConsentOut: {
             /** Decided At */
@@ -6187,9 +6211,13 @@ export interface components {
             expires_at: string;
             /** Score */
             score: number | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["ConsentStatus"];
         };
+        /**
+         * ConsentStatus
+         * @enum {string}
+         */
+        ConsentStatus: "pending" | "verified" | "accepted" | "declined" | "expired";
         /** ConsentViewOut */
         ConsentViewOut: {
             /** Attempts Left */
@@ -6211,8 +6239,7 @@ export interface components {
             sample_max_seconds: number;
             /** Sample Min Seconds */
             sample_min_seconds: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["ConsentStatus"];
             /** Tenant Name */
             tenant_name: string;
             /** Voice Name */
@@ -6260,8 +6287,7 @@ export interface components {
             message_count: number;
             /** Target Id */
             target_id: string | null;
-            /** Target Kind */
-            target_kind: string;
+            target_kind: components["schemas"]["TargetKind"];
             /** Target Name */
             target_name?: string | null;
             /** Title */
@@ -6405,14 +6431,18 @@ export interface components {
             when: string;
         };
         /**
+         * DeliveryStatus
+         * @enum {string}
+         */
+        DeliveryStatus: "pending" | "delivered" | "failed";
+        /**
          * DependencyIssueOut
          * @description Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar.
          */
         DependencyIssueOut: {
             /** Case */
             case?: number | null;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["IssueKind"];
             /** Message */
             message: string;
             /**
@@ -6422,11 +6452,7 @@ export interface components {
             severity: "warning" | "info";
             /** Subject */
             subject: string;
-            /**
-             * Target
-             * @enum {string}
-             */
-            target: "draft" | "production" | "test" | "eval";
+            target: components["schemas"]["IssueTarget"];
             /** Version */
             version?: number | null;
         };
@@ -6503,8 +6529,7 @@ export interface components {
             queue_position: number | null;
             /** Size Bytes */
             size_bytes: number;
-            /** Status */
-            status: string;
+            status: components["schemas"]["DocumentStatus"];
             /**
              * Updated At
              * Format: date-time
@@ -6524,6 +6549,11 @@ export interface components {
             /** Page To */
             page_to: number | null;
         };
+        /**
+         * DocumentStatus
+         * @enum {string}
+         */
+        DocumentStatus: "pending" | "processing" | "ready" | "failed";
         /** DocumentUploadOut */
         DocumentUploadOut: {
             document: components["schemas"]["DocumentOut"];
@@ -6532,6 +6562,12 @@ export interface components {
             /** Unchanged */
             unchanged: boolean;
         };
+        /**
+         * DomainKind
+         * @description Alan adı listesinin türü (IE): izin listesi | açık kipteki engel listesi.
+         * @enum {string}
+         */
+        DomainKind: "allow" | "block";
         /** EmbedChatOut */
         EmbedChatOut: {
             action?: components["schemas"]["ChatActionOut"] | null;
@@ -6578,11 +6614,8 @@ export interface components {
              * @description Asistan kısa adı ya da assistant:<kısa ad>
              */
             assistant: string;
-            /**
-             * Environment
-             * @description Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam
-             */
-            environment?: ("test" | "production") | null;
+            /** @description Ortam (ADR-047): test → asistanın test sürümü; verilmezse gömme ayarındaki ortam */
+            environment?: components["schemas"]["Environment"] | null;
             /** Ttl S */
             ttl_s?: number | null;
             /** @description Ziyaretçinin kurum içi kimliği (ADR-046): pencerede onaylı yazma yalnızca bu verilirse, onay ve denetimde bu kimlik görünür */
@@ -6627,12 +6660,8 @@ export interface components {
             allowed_origins?: string[];
             /** Enabled */
             enabled: boolean;
-            /**
-             * Environment
-             * @default production
-             * @enum {string}
-             */
-            environment: "test" | "production";
+            /** @default production */
+            environment: components["schemas"]["Environment"];
             /**
              * Write Enabled
              * @default false
@@ -6645,11 +6674,8 @@ export interface components {
             allowed_origins: string[];
             /** Enabled */
             enabled: boolean;
-            /**
-             * Environment
-             * @default production
-             */
-            environment: string;
+            /** @default production */
+            environment: components["schemas"]["Environment"];
             /** Max Ttl S */
             max_ttl_s: number;
             /** Sessions Url */
@@ -6695,6 +6721,12 @@ export interface components {
             /** Runs */
             runs: number;
         };
+        /**
+         * Environment
+         * @description Yayın ortamı (ADR-047): asistanın test sürümü | yayındaki sürüm.
+         * @enum {string}
+         */
+        Environment: "test" | "production";
         /** EvalCandidateOut */
         EvalCandidateOut: {
             /** Answer */
@@ -6875,12 +6907,8 @@ export interface components {
              * @default 1
              */
             repeats: number;
-            /**
-             * Target
-             * @default draft
-             * @enum {string}
-             */
-            target: "draft" | "test" | "production";
+            /** @default draft */
+            target: components["schemas"]["EvalTarget"];
         };
         /** EvalRunOut */
         EvalRunOut: {
@@ -6915,13 +6943,9 @@ export interface components {
             repeats: number;
             /** Started At */
             started_at: string | null;
-            /** Status */
-            status: string;
-            /**
-             * Target
-             * @default draft
-             */
-            target: string;
+            status: components["schemas"]["RunStatus"];
+            /** @default draft */
+            target: components["schemas"]["EvalTarget"];
             /** Total */
             total: number;
             /**
@@ -6968,6 +6992,12 @@ export interface components {
             /** Existing */
             existing?: string[];
         };
+        /**
+         * EvalTarget
+         * @description Değerlendirilen (ADR-047): formdaki taslak | test sürümü | yayındaki sürüm.
+         * @enum {string}
+         */
+        EvalTarget: "draft" | "test" | "production";
         /**
          * EvalToolIO
          * @description Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`).
@@ -7351,6 +7381,13 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /**
+         * IdentityMode
+         * @description Bağlantının kimlik kipi (ADR-072): kurumun tek kimliği | her kullanıcı kendi hesabı (OAuth) | okuma kurum,
+         *     yazma kullanıcı kimliğiyle. Kipe bağlı kararlar aşağıdaki özelliklerde; çağıranlar kipi karşılaştırmaz.
+         * @enum {string}
+         */
+        IdentityMode: "tenant" | "user" | "mixed";
         /** InstallIn */
         InstallIn: {
             /** Config */
@@ -7365,6 +7402,11 @@ export interface components {
              */
             slug: string;
         };
+        /**
+         * InstallStatus
+         * @enum {string}
+         */
+        InstallStatus: "active" | "needs_config";
         /** InstallationOut */
         InstallationOut: {
             /**
@@ -7394,13 +7436,33 @@ export interface components {
             package: string;
             /** Slug */
             slug: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["InstallStatus"];
             /** Updated At */
             updated_at: string | null;
             /** Version */
             version: number;
         };
+        /**
+         * IssueKind
+         * @enum {string}
+         */
+        IssueKind: "connection_missing" | "connection_unapproved" | "connection_narrower_access" | "voice_narrower_access" | "write_tools_gone" | "auto_tool_stale" | "skill_missing" | "delegate_missing" | "delegate_unpublished" | "delegate_cycle" | "delegate_narrower_access" | "eval_tool_missing" | "eval_schema_changed";
+        /**
+         * IssueTarget
+         * @description Sorunun görüldüğü yer: taslak, yayındaki ya da test sürümü, değerlendirme soruları.
+         * @enum {string}
+         */
+        IssueTarget: "draft" | "production" | "test" | "eval";
+        /**
+         * ItemStatus
+         * @enum {string}
+         */
+        ItemStatus: "pending" | "done" | "failed" | "canceled";
+        /**
+         * KeyStatus
+         * @enum {string}
+         */
+        KeyStatus: "active" | "blocked";
         /** LabelTextOut */
         LabelTextOut: {
             /** En */
@@ -7424,11 +7486,7 @@ export interface components {
              * @default false
              */
             case_sensitive: boolean;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "tts" | "stt";
+            kind: components["schemas"]["LexiconKind"];
             /** Note */
             note?: string | null;
             /** Reading */
@@ -7436,6 +7494,11 @@ export interface components {
             /** Term */
             term: string;
         };
+        /**
+         * LexiconKind
+         * @enum {string}
+         */
+        LexiconKind: "tts" | "stt";
         /** LexiconOut */
         LexiconOut: {
             /** Case Sensitive */
@@ -7447,8 +7510,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["LexiconKind"];
             /** Note */
             note: string | null;
             /** Reading */
@@ -7527,12 +7589,8 @@ export interface components {
             catalog_slug?: string | null;
             /** Context */
             context?: string | null;
-            /**
-             * Identity Mode
-             * @default tenant
-             * @enum {string}
-             */
-            identity_mode: "tenant" | "user" | "mixed";
+            /** @default tenant */
+            identity_mode: components["schemas"]["IdentityMode"];
             /** Name */
             name: string;
             oauth_client?: components["schemas"]["McpOAuthClientIn"] | null;
@@ -7566,39 +7624,23 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Identity Mode
-             * @default tenant
-             * @enum {string}
-             */
-            identity_mode: "tenant" | "user" | "mixed";
-            /**
-             * Kind
-             * @default mcp
-             * @enum {string}
-             */
-            kind: "mcp" | "api";
+            /** @default tenant */
+            identity_mode: components["schemas"]["IdentityMode"];
+            /** @default mcp */
+            kind: components["schemas"]["ConnectionKind"];
             /** Linked Users */
             linked_users?: number | null;
             /** Name */
             name: string;
-            /**
-             * Provision Status
-             * @default ready
-             * @enum {string}
-             */
-            provision_status: "provisioning" | "ready" | "failed";
+            /** @default ready */
+            provision_status: components["schemas"]["ProvisionStatus"];
             /** Review Note */
             review_note: string | null;
             /** Reviewed At */
             reviewed_at: string | null;
             /** Slug */
             slug: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "pending" | "approved" | "rejected";
+            status: components["schemas"]["ConnectionStatus"];
             /** Url */
             url: string;
             /** Write Tools */
@@ -7626,11 +7668,7 @@ export interface components {
              * Format: uuid
              */
             connection_id: string;
-            /**
-             * Identity Mode
-             * @enum {string}
-             */
-            identity_mode: "user" | "mixed";
+            identity_mode: components["schemas"]["IdentityMode"];
             /** Linked At */
             linked_at: string | null;
             /** Name */
@@ -7826,8 +7864,7 @@ export interface components {
         };
         /** NamedUsageOut */
         NamedUsageOut: {
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["UsageKind"];
             metrics: components["schemas"]["MetricsOut"];
             /** Name */
             name: string;
@@ -7846,6 +7883,17 @@ export interface components {
             /** Spoken */
             spoken: string;
         };
+        /**
+         * OperationKind
+         * @description REST işleminin sınıfı (ADR-051): tanım sırası daraltma sırasıdır (okuma → yazma → yıkıcı).
+         * @enum {string}
+         */
+        OperationKind: "read" | "write" | "destructive";
+        /**
+         * PackageKind
+         * @enum {string}
+         */
+        PackageKind: "open" | "sealed";
         /** PackageOut */
         PackageOut: {
             /** Category */
@@ -7856,8 +7904,7 @@ export interface components {
             };
             /** Description */
             description: string;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["PackageKind"];
             /** Name */
             name: string;
             /**
@@ -7995,12 +8042,8 @@ export interface components {
              * @default []
              */
             files: string[];
-            /**
-             * Kind
-             * @default format
-             * @enum {string}
-             */
-            kind: "format" | "task";
+            /** @default format */
+            kind: components["schemas"]["SkillKind"];
             /** Name */
             name: string;
             /**
@@ -8034,8 +8077,7 @@ export interface components {
         };
         /** PortalBatchDetailOut */
         PortalBatchDetailOut: {
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["BatchChannel"];
             /**
              * Created At
              * Format: date-time
@@ -8074,13 +8116,11 @@ export interface components {
             questions: string[];
             /** Started At */
             started_at: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["BatchStatus"];
         };
         /** PortalBatchOut */
         PortalBatchOut: {
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["BatchChannel"];
             /**
              * Created At
              * Format: date-time
@@ -8117,8 +8157,7 @@ export interface components {
             questions: string[];
             /** Started At */
             started_at: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["BatchStatus"];
         };
         /**
          * PortalChatIn
@@ -8141,6 +8180,12 @@ export interface components {
             /** Input */
             input: string;
         };
+        /**
+         * ProvisionStatus
+         * @description Açılış saga'sı (DZ3 A3): LiteLLM sunucusu kuruluyor | hazır | kurulamadı; onay durumundan ayrı.
+         * @enum {string}
+         */
+        ProvisionStatus: "provisioning" | "ready" | "failed";
         /** PublishCheckOut */
         PublishCheckOut: {
             /** Can Publish */
@@ -8431,8 +8476,7 @@ export interface components {
             assistant_name: string;
             /** Assistant Slug */
             assistant_slug: string;
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["Channel"];
             /** Completion Tokens */
             completion_tokens: number;
             /** Context Tokens */
@@ -8458,8 +8502,7 @@ export interface components {
             id: string;
             /** Model Role */
             model_role: string | null;
-            /** Outcome */
-            outcome: string;
+            outcome: components["schemas"]["RunOutcome"];
             /** Prompt Tokens */
             prompt_tokens: number;
             /** Request Id */
@@ -8512,6 +8555,16 @@ export interface components {
             tools?: number | null;
         };
         /**
+         * RunOutcome
+         * @enum {string}
+         */
+        RunOutcome: "answered" | "not_found" | "error" | "cancelled";
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "queued" | "running" | "done" | "failed" | "cancelled";
+        /**
          * RunSummaryOut
          * @description Koşu izi (ADR-050): içeriksiz koşu satırı.
          */
@@ -8520,8 +8573,7 @@ export interface components {
             assistant_name: string;
             /** Assistant Slug */
             assistant_slug: string;
-            /** Channel */
-            channel: string;
+            channel: components["schemas"]["Channel"];
             /** Completion Tokens */
             completion_tokens: number;
             /** Duration Ms */
@@ -8543,8 +8595,7 @@ export interface components {
             id: string;
             /** Model Role */
             model_role: string | null;
-            /** Outcome */
-            outcome: string;
+            outcome: components["schemas"]["RunOutcome"];
             /** Prompt Tokens */
             prompt_tokens: number;
             /** Request Id */
@@ -8578,12 +8629,8 @@ export interface components {
         SandboxDomainIn: {
             /** Domain */
             domain: string;
-            /**
-             * Kind
-             * @default allow
-             * @enum {string}
-             */
-            kind: "allow" | "block";
+            /** @default allow */
+            kind: components["schemas"]["DomainKind"];
             /** Note */
             note?: string | null;
         };
@@ -8603,11 +8650,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "allow" | "block";
+            kind: components["schemas"]["DomainKind"];
             /** Note */
             note: string | null;
         };
@@ -8618,12 +8661,8 @@ export interface components {
         SandboxDomainsBulkIn: {
             /** Domains */
             domains: string[];
-            /**
-             * Kind
-             * @default allow
-             * @enum {string}
-             */
-            kind: "allow" | "block";
+            /** @default allow */
+            kind: components["schemas"]["DomainKind"];
             /** Note */
             note?: string | null;
         };
@@ -8796,11 +8835,7 @@ export interface components {
             files: {
                 [key: string]: string;
             };
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "format" | "task";
+            kind: components["schemas"]["SkillKind"];
             /** Slug */
             slug: string;
             /** Title */
@@ -8829,11 +8864,7 @@ export interface components {
             files: {
                 [key: string]: string;
             };
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "format" | "task";
+            kind: components["schemas"]["SkillKind"];
             /** Title */
             title: string;
             /**
@@ -8842,6 +8873,11 @@ export interface components {
              */
             tool_scope: ("documents" | "code" | "browser" | "browser_write" | "connections" | "connections_write")[];
         };
+        /**
+         * SkillKind
+         * @enum {string}
+         */
+        SkillKind: "format" | "task";
         /**
          * SkillOut
          * @description Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045).
@@ -8861,12 +8897,8 @@ export interface components {
              * @default []
              */
             files: string[];
-            /**
-             * Kind
-             * @default format
-             * @enum {string}
-             */
-            kind: "format" | "task";
+            /** @default format */
+            kind: components["schemas"]["SkillKind"];
             /** Name */
             name: string;
             /** Slug */
@@ -9088,6 +9120,12 @@ export interface components {
              */
             provider: "entra" | "adfs" | "google" | "okta" | "other";
         };
+        /**
+         * SsoLabel
+         * @description Kurumun ve operatörün gördüğü özet durum (`status_label`).
+         * @enum {string}
+         */
+        SsoLabel: "none" | "draft" | "submitted" | "approved" | "rejected" | "live" | "live_pending" | "live_draft" | "disabled";
         /** SsoOut */
         SsoOut: {
             /** Claim Defaults */
@@ -9102,8 +9140,7 @@ export interface components {
             /** Dns Value */
             dns_value: string | null;
             service_provider: components["schemas"]["SsoServiceProviderOut"];
-            /** Status */
-            status: string;
+            status: components["schemas"]["SsoLabel"];
         };
         /** SsoRuleIO */
         SsoRuleIO: {
@@ -9144,6 +9181,11 @@ export interface components {
             /** Voice Name */
             voice_name: string;
         };
+        /**
+         * TargetKind
+         * @enum {string}
+         */
+        TargetKind: "assistant" | "collection" | "general";
         /**
          * TaskApprovalOut
          * @description Onay kutusu (OT O2): görevin onay bekleyen işlemi; argümanlar sahibinin kendi verisi.
@@ -9455,8 +9497,7 @@ export interface components {
             proposed: {
                 [key: string]: unknown;
             }[];
-            /** Status */
-            status: string;
+            status: components["schemas"]["AgentRunStatus"];
             /** Steps */
             steps: number;
         };
@@ -9500,8 +9541,7 @@ export interface components {
             sources: {
                 [key: string]: unknown;
             }[];
-            /** Status */
-            status: string;
+            status: components["schemas"]["AgentRunStatus"];
             /**
              * Steps
              * @default []
@@ -9935,6 +9975,13 @@ export interface components {
             day: string;
             metrics: components["schemas"]["MetricsOut"];
         };
+        /**
+         * UsageKind
+         * @description Kullanım satırının türü: anahtar satırlarında müşteri anahtarı | portal sohbeti | gömme; model ve asistan
+         *     satırlarında boş.
+         * @enum {string}
+         */
+        UsageKind: "" | "customer" | "portal" | "embed";
         /** UsageLimitOut */
         UsageLimitOut: {
             /** Default */
@@ -10263,6 +10310,12 @@ export interface components {
             /** Owner Name */
             owner_name: string;
         };
+        /**
+         * VoiceKind
+         * @description Seçilebilen sesin kaynağı: katalog | kurum sesi (S4; kimlik sesin UUID'si).
+         * @enum {string}
+         */
+        VoiceKind: "preset" | "clone";
         /** VoiceOut */
         VoiceOut: {
             /** Description */
@@ -10271,8 +10324,7 @@ export interface components {
             gender?: string | null;
             /** Id */
             id: string;
-            /** Kind */
-            kind: string;
+            kind: components["schemas"]["VoiceKind"];
             /** Language */
             language: string;
             /** Name */
@@ -10280,6 +10332,11 @@ export interface components {
             /** Tags */
             tags: string[];
         };
+        /**
+         * VoiceProfileKind
+         * @enum {string}
+         */
+        VoiceProfileKind: "clone" | "designed";
         /** VoiceProfileOut */
         VoiceProfileOut: {
             /** Allowed Groups */
@@ -10305,11 +10362,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Kind
-             * @default clone
-             */
-            kind: string;
+            /** @default clone */
+            kind: components["schemas"]["VoiceProfileKind"];
             /** Name */
             name: string;
             /** Owner Name */
@@ -10322,14 +10376,23 @@ export interface components {
             revoked_at: string | null;
             /** Sample Seconds */
             sample_seconds: number | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["VoiceStatus"];
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
         };
+        /**
+         * VoiceStatus
+         * @enum {string}
+         */
+        VoiceStatus: "draft" | "consent_pending" | "approval_pending" | "approved" | "suspended" | "revoked";
+        /**
+         * WaitKind
+         * @enum {string}
+         */
+        WaitKind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
         /** WaitPhraseIn */
         WaitPhraseIn: {
             /** Phrases */
@@ -10343,11 +10406,7 @@ export interface components {
             default_phrases: string[];
             /** Default Status */
             default_status: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+            kind: components["schemas"]["WaitKind"];
             /** Phrases */
             phrases: string[] | null;
             /** Status */
@@ -10379,8 +10438,7 @@ export interface components {
             last_status: string | null;
             /** Secret */
             secret: string;
-            /** Status */
-            status: string;
+            status: components["schemas"]["WebhookStatus"];
             /** Url */
             url: string;
         };
@@ -10404,8 +10462,7 @@ export interface components {
             id: string;
             /** Last Error */
             last_error: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["DeliveryStatus"];
         };
         /** WebhookIn */
         WebhookIn: {
@@ -10436,8 +10493,7 @@ export interface components {
             last_error: string | null;
             /** Last Status */
             last_status: string | null;
-            /** Status */
-            status: string;
+            status: components["schemas"]["WebhookStatus"];
             /** Url */
             url: string;
         };
@@ -10446,6 +10502,11 @@ export interface components {
             /** Secret */
             secret: string;
         };
+        /**
+         * WebhookStatus
+         * @enum {string}
+         */
+        WebhookStatus: "active" | "suspended";
         /** WeekOut */
         WeekOut: {
             /** Notr */
@@ -17299,7 +17360,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+                kind: components["schemas"]["WaitKind"];
             };
             cookie?: never;
         };
@@ -17334,7 +17395,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "documents" | "system" | "calculation" | "code" | "web" | "delegate" | "memory" | "general" | "waiting" | "silence" | "farewell";
+                kind: components["schemas"]["WaitKind"];
             };
             cookie?: never;
         };
@@ -18978,7 +19039,7 @@ export interface operations {
     list_entries_voice_lexicon_get: {
         parameters: {
             query?: {
-                kind?: ("tts" | "stt") | null;
+                kind?: components["schemas"]["LexiconKind"] | null;
             };
             header?: never;
             path?: never;

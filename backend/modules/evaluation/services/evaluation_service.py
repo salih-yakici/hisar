@@ -23,6 +23,7 @@ from modules.evaluation.contract import (
     EvalAssistant,
     EvalCase,
     EvalRun,
+    EvalTarget,
     Recording,
     RunActor,
     RunDetail,
@@ -111,7 +112,8 @@ class EvaluationService:
         raise AppError("eval_suggestion_failed", 502, "Öneri üretilemedi; tekrar dene")
 
     async def start(self, actor: Principal, assistant_id: UUID,
-                    draft: tuple[Definition, list[UUID]] | None = None, target: str = "draft",
+                    draft: tuple[Definition, list[UUID]] | None = None,
+                    target: EvalTarget = EvalTarget.DRAFT,
                     repeats: int = 1) -> EvalRun:
         """Kaydedilmiş asistanı ya da formdaki kaydedilmemiş ayarları (taslak) değerlendirir; `target` test /
         production o ortamın sürümünü (ADR-047)."""
@@ -121,12 +123,12 @@ class EvaluationService:
         async with self._scope(actor.tenant_id) as unit:
             assistant = await _assistant(unit, actor, assistant_id)
             version = None
-            if target != "draft":
+            if target != EvalTarget.DRAFT:
                 draft = None
-                version = assistant.test_version if target == "test" else assistant.published_version
+                version = assistant.test_version if target == EvalTarget.TEST else assistant.published_version
                 if version is None:
-                    raise AppError("environment_empty", 409,
-                                   "Bu ortamda sürüm yok; önce " + ("teste yayınla" if target == "test" else "yayınla"))
+                    where = "teste yayınla" if target == EvalTarget.TEST else "yayınla"
+                    raise AppError("environment_empty", 409, f"Bu ortamda sürüm yok; önce {where}")
             cases = await unit.evals.cases(assistant_id)
             if not cases:
                 raise AppError("eval_set_empty", 422, "Önce değerlendirme setine soru ekle")

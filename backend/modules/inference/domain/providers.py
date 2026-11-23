@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError
+from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError, ModelKind
 
 VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
 GPU_SHARE_MAX = 0.92                # tek kart: payların toplamı (ADR-026)
@@ -33,9 +33,10 @@ class Ollama:
             raise ModelCatalogError(f"ollama: model adı (ollama = …) eksik: {', '.join(missing)}")
 
     def litellm_params(self, model: Model) -> dict:
-        params: dict = {"model": f"{'ollama_chat' if model.kind == 'chat' else 'ollama'}/{model.spec['ollama']}",
+        prefix = "ollama_chat" if model.kind == ModelKind.CHAT else "ollama"
+        params: dict = {"model": f"{prefix}/{model.spec['ollama']}",
                         "api_base": "os.environ/OLLAMA_BASE"}
-        if model.kind == "chat":
+        if model.kind == ModelKind.CHAT:
             params["num_ctx"] = model.context
         params["keep_alive"] = "30m"
         return params
@@ -58,7 +59,7 @@ class Vllm:
     def litellm_params(self, model: Model) -> dict:
         # LiteLLM sağlayıcısı: sohbet ve TTS OpenAI uyumlu yol (speech yalnızca openai uyumlu sağlayıcılarda), diğerleri
         # hosted_vllm (gömme, sıralama, transkripsiyon)
-        provider = "openai" if model.kind in ("chat", "speech") else "hosted_vllm"
+        provider = "openai" if model.kind in (ModelKind.CHAT, ModelKind.SPEECH) else "hosted_vllm"
         return {"model": f"{provider}/{model.name}", "api_base": f"http://{VLLM_HOST}:{model.spec['port']}/v1",
                 "api_key": "os.environ/VLLM_API_KEY"}   # SG F0.4: vLLM anahtarlı (+ güvenlik duvarı, docs/08)
 

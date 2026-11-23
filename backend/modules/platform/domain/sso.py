@@ -49,6 +49,19 @@ class SsoStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class SsoLabel(StrEnum):
+    """Kurumun ve operatörün gördüğü özet durum (`status_label`)."""
+    NONE = "none"
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    LIVE = "live"
+    LIVE_PENDING = "live_pending"       # etkin bağlantı eski ayarla; yeni ayar operatör onayında
+    LIVE_DRAFT = "live_draft"           # etkin bağlantı eski ayarla; kaydedilen değişiklik gönderilmedi / reddedildi
+    DISABLED = "disabled"
+
+
 _MS_EMAIL = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
 _MS_GROUPS = "http://schemas.microsoft.com/ws/2008/06/identity/claims/groups"
 
@@ -212,18 +225,16 @@ def check_submittable(cfg: SsoConfig) -> None:
         raise AppError("validation_error", 422, "OIDC için istemci kimliği ve sırrı gerekli")
 
 
-def status_label(cfg: SsoConfig | None) -> str:
-    """Özet durum: none | draft | submitted | rejected | live | live_pending | live_draft | disabled.
-    live_draft: etkin bağlantı eski (onaylı) ayarla çalışıyor, kaydedilen değişiklik henüz gönderilmedi/reddedildi."""
+def status_label(cfg: SsoConfig | None) -> SsoLabel:
     if cfg is None:
-        return "none"
+        return SsoLabel.NONE
     if cfg.live:
         if not cfg.enabled:
-            return "disabled"
+            return SsoLabel.DISABLED
         if cfg.status is SsoStatus.SUBMITTED:
-            return "live_pending"
-        return "live_draft" if cfg.status in (SsoStatus.DRAFT, SsoStatus.REJECTED) else "live"
-    return cfg.status.value
+            return SsoLabel.LIVE_PENDING
+        return SsoLabel.LIVE_DRAFT if cfg.status in (SsoStatus.DRAFT, SsoStatus.REJECTED) else SsoLabel.LIVE
+    return SsoLabel(cfg.status)
 
 
 # --- Keycloak ayarı (ops-api uygular) -----------------------------------------------------------------------

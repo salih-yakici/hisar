@@ -11,7 +11,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
-from modules.voice.contract import ConsentView, PhraseCheck, Speech, TranscriptionRequest
+from modules.voice.contract import ConsentStatus, ConsentView, PhraseCheck, Speech, TranscriptionRequest, VoiceStatus
 from modules.voice.domain.library import (
     CONSENT_TEXT,
     MAX_ATTEMPTS,
@@ -62,7 +62,7 @@ class ConsentService:
 
     async def complete(self, token: str, sample: bytes) -> None:
         tenant_id, consent = await self._open(token)
-        if consent.status != "verified":
+        if consent.status != ConsentStatus.VERIFIED:
             raise AppError("phrase_not_verified", 409, "Önce doğrulama cümlesini sesli oku")
         seconds = wav_seconds(sample)
         check_sample(seconds, await self._limits.get(tenant_id, Limit.VOICE_SAMPLE_MIN_SECONDS),
@@ -81,8 +81,9 @@ class ConsentService:
         tenant_id, consent_id, secret_hash = parse_token(token)
         consent = await self._store.consent(tenant_id, consent_id)
         if (consent is None or not hmac.compare_digest(consent.secret_hash, secret_hash)
-                or consent.status not in ("pending", "verified") or consent.expires_at <= self._clock()
-                or consent.attempts >= MAX_ATTEMPTS and consent.status != "verified"
-                or consent.voice_status != "consent_pending"):
+                or consent.status not in (ConsentStatus.PENDING, ConsentStatus.VERIFIED)
+                or consent.expires_at <= self._clock()
+                or consent.attempts >= MAX_ATTEMPTS and consent.status != ConsentStatus.VERIFIED
+                or consent.voice_status != VoiceStatus.CONSENT_PENDING):
             raise invalid_link()
         return tenant_id, consent

@@ -15,16 +15,34 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import StrEnum
 from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 from modules.harness.contract import ConfigSchema
 
 VISIBILITIES = ("public", "private", "internal")   # internal: yalnızca platform (şablon paket, testler)
-PACKAGE_KINDS = ("open", "sealed")                  # open: kurum kendi asistanına çatallayabilir (açılışta, §15)
-PUBLISHER_KINDS = ("hisar", "partner")
 
-INSTALL_STATUSES = ("active", "needs_config")        # needs_config: değerler artık geçersiz (ör. koleksiyon silindi)
+
+class PackageKind(StrEnum):
+    OPEN = "open"            # kurum kendi asistanına çatallayabilir (açılışta, §15)
+    SEALED = "sealed"
+
+
+class PublisherKind(StrEnum):
+    HISAR = "hisar"
+    PARTNER = "partner"
+
+
+class InstallStatus(StrEnum):
+    ACTIVE = "active"
+    NEEDS_CONFIG = "needs_config"      # değerler artık geçersiz (ör. koleksiyon silindi)
+
+
+PACKAGE_KINDS = tuple(PackageKind)
+PUBLISHER_KINDS = tuple(PublisherKind)
+
+INSTALL_STATUSES = tuple(InstallStatus)
 
 
 @dataclass(frozen=True)
@@ -32,7 +50,7 @@ class PackageCard:
     """Kuruma görünen paket (içeriksiz): kart, yayıncı, son görünür sürüm ve yapılandırma şeması."""
     slug: str
     publisher: str
-    kind: str                         # open | sealed
+    kind: PackageKind
     version: int
     name: str
     description: str
@@ -50,7 +68,7 @@ class Installation:
     package: str
     version: int
     config: Mapping[str, object] = field(default_factory=dict)
-    status: str = "active"
+    status: InstallStatus = InstallStatus.ACTIVE
     installed_by: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
@@ -135,10 +153,10 @@ class InstalledAgent:
     description: str
     package: str
     version: int
-    kind: str                          # open | sealed
+    kind: PackageKind
     hide_tools: bool                   # koşu izinde araç adları da gizli (MK4)
     config: Mapping[str, object]
-    status: str                        # INSTALL_STATUSES
+    status: InstallStatus
     config_schema: ConfigSchema
     sealed_content: str                # SealedBox metni; bağlamı `seal_context`
     created_at: datetime

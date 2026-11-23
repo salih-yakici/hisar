@@ -10,7 +10,7 @@ from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
 from hisar_core.text import slugify
-from modules.connections.contract import CatalogServer, McpConnection, McpTool
+from modules.connections.contract import CatalogServer, ConnectionStatus, McpConnection, McpTool
 
 MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
 
@@ -76,9 +76,9 @@ def team_permissions(connections: list[McpConnection]) -> dict[str, list[str]]:
     ucu dışarı açık değil, düz model geçişi MCP araç türünü reddeder."""
     out: dict[str, list[str]] = {}
     for c in connections:
-        if c.status != "approved" or not c.server_id:
+        if c.status != ConnectionStatus.APPROVED or not c.server_id:
             continue
-        if c.identity_mode == "mixed" and c.user_server_id:      # ADR-072: okuma kurum, yazma kullanıcı kimliği
+        if c.second_server() and c.user_server_id:      # ADR-072: okuma kurum, yazma kullanıcı kimliği
             grants = [(c.server_id, list(c.enabled_tools)), (c.user_server_id, list(c.write_tools))]
         else:
             grants = [(c.server_id, [*c.enabled_tools, *c.write_tools])]
