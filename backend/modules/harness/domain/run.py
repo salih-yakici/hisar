@@ -15,9 +15,9 @@ from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import AGENT_ID_MAX, AGENT_ID_PREFIXES
-from modules.harness.domain.json_shapes import is_array, is_object
 
 STATUSES = tuple(AgentRunStatus)
 ACTIVE = frozenset({AgentRunStatus.QUEUED, AgentRunStatus.RUNNING})
@@ -116,12 +116,12 @@ def _messages(raw: object) -> list[dict[str, Any]]:
         raise AppError("validation_error", 422, f"input: dize ya da 1–{MESSAGES_MAX} ileti")
     messages: list[dict[str, Any]] = []
     for m in raw:
-        valid = is_object(m) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
-        if not valid:
+        role, content = (m.get("role"), m.get("content")) if is_object(m) else (None, None)
+        if role not in ("user", "assistant") or not isinstance(content, str):
             raise AppError("validation_error", 422, "input iletisi: {role: user|assistant, content: dize}")
-        if len(m["content"]) > CONTENT_MAX:
+        if len(content) > CONTENT_MAX:
             raise AppError("validation_error", 422, f"İleti en çok {CONTENT_MAX} karakter")
-        messages.append({"role": m["role"], "content": m["content"]})
+        messages.append({"role": role, "content": content})
     if messages[-1]["role"] != "user":
         raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
     return messages
@@ -132,15 +132,16 @@ def _files(attachments: object, files_max: int, file_max_bytes: int) -> dict[str
     if not is_array(attachments) or len(attachments) > files_max:
         raise AppError("validation_error", 422, f"En çok {files_max} dosya")
     for a in attachments:
-        if not is_object(a) or not isinstance(a.get("name"), str) or not isinstance(a.get("content_b64"), str):
+        name, content = (a.get("name"), a.get("content_b64")) if is_object(a) else (None, None)
+        if not isinstance(name, str) or not isinstance(content, str):
             raise AppError("validation_error", 422, "Dosya: {name, content_b64}")
         try:
-            data = base64.b64decode(a["content_b64"], validate=True)
+            data = base64.b64decode(content, validate=True)
         except (binascii.Error, ValueError):
             raise AppError("validation_error", 422, "content_b64 geçerli base64 olmalı") from None
         if len(data) > file_max_bytes:
             raise AppError("payload_too_large", 413, f"Dosya en çok {file_max_bytes} bayt")
-        files[a["name"][:120]] = data
+        files[name[:120]] = data
     return files
 
 

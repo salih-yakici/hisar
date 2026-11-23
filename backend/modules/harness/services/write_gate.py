@@ -16,6 +16,7 @@ from langchain_core.tools import BaseTool
 from langgraph.types import interrupt
 
 from hisar_core import metrics
+from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.contract import Channel
@@ -23,7 +24,6 @@ from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.decision import DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest

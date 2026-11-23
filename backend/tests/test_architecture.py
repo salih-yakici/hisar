@@ -294,3 +294,44 @@ def test_views_use_only_contracts_and_ports():
     bad = _violations(files, lambda n: not allowed(n))
     bad += [f"{f.relative_to(BACKEND)}: SQL" for f in files if "text(" in f.read_text() or "SELECT " in f.read_text()]
     assert files and bad == []
+
+
+# --- ADR-094 ek 7 geri dönüş koşulu: adla ve açık listeyle verilen izinlerin dayanağı ölçülür ----------------------
+
+def test_rate_limit_types_load_without_redis():
+    """`SERVICES_CORE_NAMES` (`hisar_core.ratelimit`'ten `RateBucket`, `PER_*`) modül çalışma anında IO içe aktarmadıkça
+    geçerli: temiz bir süreçte modül yüklenince `redis` yüklenmemiş olmalı (bugün yalnızca `TYPE_CHECKING` altında)."""
+    import subprocess
+
+    code = ("import sys, hisar_core.ratelimit; "
+            "print(sorted(m for m in sys.modules if m == 'redis' or m.startswith('redis.')))")
+    out = subprocess.run([sys.executable, "-c", code], cwd=BACKEND, capture_output=True, text=True, check=True)
+    assert out.stdout.strip() == "[]"
+
+
+# ADR-094 ek 7'nin `DOMAIN_CORE`'a koyduğu saf yardımcılar; listenin eski üyeleri bu ekin koşuluna bağlı değil
+EK7_DOMAIN_CORE = ("hisar_core.digest", "hisar_core.json_values")
+
+
+def _ek7_violations(root: Path) -> list[str]:
+    return [f"{module} → {imp.module}" for module in EK7_DOMAIN_CORE
+            for imp in arch_rules.imports(root, root / (module.replace(".", "/") + ".py"))
+            if imp.module.split(".")[0] not in arch_rules.STDLIB
+            and not any(imp.module == m or imp.module.startswith(m + ".") for m in arch_rules.DOMAIN_CORE)]
+
+
+def test_ek7_domain_core_imports_only_stdlib_and_domain_core():
+    """`digest` ve `json_values` stdlib dışı ya da IO taşıyan bir şey içe aktarırsa `DOMAIN_CORE`'dan çıkar: yalnızca
+    stdlib ve öbür `DOMAIN_CORE` modülleri (`TYPE_CHECKING` altındakiler dahil)."""
+    assert set(EK7_DOMAIN_CORE) <= arch_rules.DOMAIN_CORE
+    assert _ek7_violations(BACKEND) == []
+
+
+def test_ek7_domain_core_rule_catches_an_example(tmp_path):
+    """Kırmızı ölçülür: stdlib ve `DOMAIN_CORE` dışı içe aktarma yakalanır, izinli olanlar yakalanmaz."""
+    core = tmp_path / "hisar_core"
+    core.mkdir()
+    (core / "digest.py").write_text("import hashlib\nfrom hisar_core.json_values import is_object\n")
+    (core / "json_values.py").write_text("from typing import TypeGuard\nimport httpx\nfrom hisar_core import db\n")
+    (core / "db.py").write_text("")
+    assert _ek7_violations(tmp_path) == ["hisar_core.json_values → httpx", "hisar_core.json_values → hisar_core.db"]

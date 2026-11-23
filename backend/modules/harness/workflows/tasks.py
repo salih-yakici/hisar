@@ -19,9 +19,9 @@ from dbos import DBOS, DBOSConfiguredInstance
 
 from hisar_core.durable import INSTANCE_NAME, RETRY_TASK
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from hisar_core.log import tenant_id_var
 from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED, TASK_ONCE_WORKFLOW, TASK_WORKFLOW, TASKS_CLASS
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.services.task_fire import TaskFire
 
 log = logging.getLogger("hisar.tasks")

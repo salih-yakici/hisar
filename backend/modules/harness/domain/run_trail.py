@@ -11,8 +11,8 @@ from dataclasses import asdict, fields, replace
 from typing import Any
 from uuid import UUID
 
+from hisar_core.json_values import is_object
 from modules.harness.domain.agent import Source, Step
-from modules.harness.domain.json_shapes import is_object
 
 KEY = "hisar"
 RUN_KEY = "hisar_run"         # pay hangi koşunun (thread'de önceki koşuların payı kurtarmaya karışmaz); checkpoint
@@ -33,9 +33,10 @@ def pack(steps: list[Step], sources: list[Source], trace: list[dict[str, Any]],
 def unpack(artifact: Any, run: str | None = None) -> tuple[list[Step], list[Source], list[dict[str, Any]]]:
     """Hisar'ın yazmadığı, başka koşunun (`run` verildiyse) ya da bozuk artifact boş döner (koşu yine sürer,
     yalnızca o payı eksik kalır)."""
-    data = artifact.get(KEY) if is_object(artifact) else None
-    if not is_object(data) or (run is not None and data.get(RUN_KEY) != run):
+    found = artifact.get(KEY) if is_object(artifact) else None
+    if not is_object(found) or (run is not None and found.get(RUN_KEY) != run):
         return [], [], []
+    data: dict[str, Any] = found        # kayıtlı iz dış veri: bozuk alan aşağıda istisnayla boş döner
     try:
         steps = [_step_in(s) for s in data.get("steps") or ()]
         sources = [Source(int(s["n"]), UUID(s["document_id"]), str(s["filename"]), tuple(s["heading_path"]),

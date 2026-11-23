@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from modules.harness.contract import Channel, ResolvedAgent
 from modules.harness.domain.agent import requested_collections
@@ -19,7 +20,6 @@ from modules.harness.domain.assistant import (
     general_assistant,
 )
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, TenantLimits
@@ -94,10 +94,11 @@ class AssistantResolver:
         if not caller.is_portal_chat:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         draft = meta.get("draft") if is_object(meta := body.get("metadata")) else None
-        if not is_object(draft) or not is_object(draft.get("definition")):
+        spec = draft.get("definition") if is_object(draft) else None
+        if not is_object(draft) or not is_object(spec):
             raise AppError("validation_error", 422, "Taslak tanımı eksik")
         try:
-            raw = Definition.from_dict(draft["definition"])
+            raw = Definition.from_dict(spec)
             available = await self.available_skills(tenant, raw.skills)
             definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
                                        frozenset(available), models=self._assistant_models,

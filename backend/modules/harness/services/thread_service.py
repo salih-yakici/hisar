@@ -13,11 +13,11 @@ from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import as_object, is_array, is_object
 from hisar_core.limits import Limit
 from modules.conversations.contract import THREAD_SORTS, Thread, Threads, clean_metadata
 from modules.harness.domain import run_trail
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.run import key_ref
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import RunStore, TenantLimits
@@ -58,7 +58,8 @@ def _interrupts(tup: Any, required: dict[str, Any] | None) -> list[dict[str, Any
     action: dict[str, Any] = (required or {}).get("action") or {}
     for _task, channel, value in tup.pending_writes or ():
         if channel == "__interrupt__":
-            for i in value if is_array(value) else [value]:
+            pending: list[Any] = value if is_array(value) else [value]      # LangGraph `Interrupt` nesneleri
+            for i in pending:
                 v = i.value if is_object(i.value) else {"value": i.value}
                 out.append({"value": v | action, "id": i.id})
     return out
@@ -74,7 +75,7 @@ def _conversation_only(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         elif m.get("type") == "ai":
             content = m.get("content")
             text = content if isinstance(content, str) else "".join(
-                b.get("text", "") for b in content or () if is_object(b) and b.get("type") == "text")
+                str(b.get("text", "")) for b in content or () if is_object(b) and b.get("type") == "text")
             if text.strip():
                 out.append({**m, "content": text, "tool_calls": [], "invalid_tool_calls": [],
                             "additional_kwargs": {}})
@@ -179,7 +180,7 @@ class ThreadService:
             raise AppError("validation_error", 422, f"limit 1–{page_max} olmalı")
         before = body.get("before")
         if before is not None:
-            raw = before.get("configurable", before).get("checkpoint_id") if is_object(before) else before
+            raw = as_object(before.get("configurable", before)).get("checkpoint_id") if is_object(before) else before
             if not isinstance(raw, str) or not raw:
                 raise AppError("validation_error", 422, "before: checkpoint_id")
             before = {"configurable": {"thread_id": str(t.id), "checkpoint_ns": "", "checkpoint_id": raw}}

@@ -3,8 +3,8 @@ iddia ettiği kiracının takımı, Z9 + kiracı etkin); burada yalnızca meta v
 import uuid
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.tasks import FULL
 from modules.platform.contract import ApiKeys
 

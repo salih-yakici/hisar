@@ -20,8 +20,8 @@ from typing import Any
 from urllib.parse import quote
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import as_array, is_array, is_object
 from modules.connections.contract import OperationKind
-from modules.connections.domain.json_shapes import is_array, is_object
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
 KINDS = tuple(OperationKind)          # daraltma sırası
@@ -169,7 +169,7 @@ def parse_spec(document: object) -> ParseResult:
     for path, item in doc["paths"].items():
         if not is_object(item) or not isinstance(path, str):
             continue
-        shared = [refs.resolve(p) for p in item.get("parameters") or ()]
+        shared = [refs.resolve(p) for p in as_array(item.get("parameters"))]
         for method in METHODS:
             op = item.get(method)
             if not is_object(op):

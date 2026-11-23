@@ -11,7 +11,7 @@ from enum import StrEnum
 from typing import Any
 
 from hisar_core.errors import AppError
-from modules.harness.domain.json_shapes import is_object
+from hisar_core.json_values import is_object
 
 
 class DecisionKind(StrEnum):
@@ -77,5 +77,6 @@ def wire(d: Decision) -> dict[str, Any]:
 def kind_of(resume: object) -> tuple[str, dict[str, Any] | None, str | None]:
     """WriteGate'in `interrupt` dönüşü: eski biçim düz metin (`approve` | `reject`) ya da `{type, args?, message?}`."""
     if is_object(resume):
-        return str(resume.get("type")), resume.get("args"), resume.get("message")
+        args, note = resume.get("args"), resume.get("message")
+        return str(resume.get("type")), args if is_object(args) else None, str(note) if note else None
     return str(resume), None, None

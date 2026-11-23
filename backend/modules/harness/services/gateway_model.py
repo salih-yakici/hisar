@@ -30,8 +30,8 @@ from langchain_core.tools import BaseTool
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
+from hisar_core.json_values import is_object
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.streaming import ChunkAccumulator
 from modules.harness.ports import ModelGateway
 
@@ -117,7 +117,7 @@ class GatewayChatModel(BaseChatModel):
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
 def to_openai(m: BaseMessage) -> dict[str, Any]:
     content = m.content if isinstance(m.content, str) else "".join(
-        p.get("text", "") if is_object(p) else str(p) for p in m.content)
+        str(p.get("text", "")) if is_object(p) else str(p) for p in m.content)
     if isinstance(m, SystemMessage):
         return {"role": "system", "content": content}
     if isinstance(m, HumanMessage):

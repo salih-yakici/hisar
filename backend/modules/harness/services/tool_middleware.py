@@ -30,13 +30,13 @@ from langgraph.config import get_stream_writer
 from langgraph.types import Command
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import as_array, is_array, is_object
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -240,7 +240,7 @@ def _tool_message(out: Any) -> ToolMessage | None:
     if isinstance(out, ToolMessage):
         return out
     if isinstance(out, Command) and is_object(out.update):
-        return next((m for m in out.update.get("messages") or () if isinstance(m, ToolMessage)), None)
+        return next((m for m in as_array(out.update.get("messages")) if isinstance(m, ToolMessage)), None)
     return None
 
 

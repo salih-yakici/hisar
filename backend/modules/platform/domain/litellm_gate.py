@@ -12,7 +12,9 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, TypeGuard
+from typing import Any
+
+from hisar_core.json_values import is_array, is_object
 
 MCP_PATH = re.compile(r"^/[A-Za-z0-9_.-]+/mcp/?$")
 MCP_READ_METHODS = frozenset({"initialize", "notifications/initialized", "tools/list", "ping"})
@@ -41,15 +43,6 @@ FREE_WRITES = [
 ]
 
 
-def _is_object(value: object) -> TypeGuard[dict[str, object]]:
-    """İstek gövdesi (JSON) nesnesi; `hisar_core.json_values` domain açık listesinde değil (§4)."""
-    return isinstance(value, dict)
-
-
-def _is_array(value: object) -> TypeGuard[list[object]]:
-    return isinstance(value, list)
-
-
 class DeniedError(Exception):
     """Geçidin reddi (değer içermez, yalnızca neden)."""
 
@@ -67,7 +60,7 @@ def canonical(model_name: Any, litellm_params: Any) -> str:
 
 def _fields(body: Any, allowed: set[str] | frozenset[str],
             required: set[str] | frozenset[str] = frozenset()) -> dict[str, object]:
-    if not _is_object(body):
+    if not is_object(body):
         raise DeniedError("gövde nesne değil")
     extra = set(body) - set(allowed)
     if extra:
@@ -80,7 +73,7 @@ def _fields(body: Any, allowed: set[str] | frozenset[str],
 
 def _models(body: dict[str, object], allowed: frozenset[str]) -> None:
     models = body.get("models")
-    if models is not None and (not _is_array(models) or not set(models) <= allowed):
+    if models is not None and (not is_array(models) or not set(models) <= allowed):
         raise DeniedError("katalog dışı model")
 
 
@@ -98,10 +91,10 @@ def _key_generate(body: Any) -> None:
         return
     # Takımsız tek istisna: kullanıcının MCP araç keşfi (2 dk, tek sunucu)
     seconds = _seconds(body.get("duration"))
-    servers = permission.get("mcp_servers") if _is_object(permission) else None
+    servers = permission.get("mcp_servers") if is_object(permission) else None
     metadata = body.get("metadata")
-    purpose = metadata.get("purpose") if _is_object(metadata) else None
-    if not (seconds and seconds <= USER_KEY_MAX_S and _is_array(servers) and len(servers) == 1
+    purpose = metadata.get("purpose") if is_object(metadata) else None
+    if not (seconds and seconds <= USER_KEY_MAX_S and is_array(servers) and len(servers) == 1
             and purpose == "mcp-oauth" and body.get("user_id")):
         raise DeniedError("anahtar bir takıma bağlı olmalı")
 
@@ -133,8 +126,8 @@ def check(method: str, path: str, body: Any, rules: GateRules) -> None:
 
 def _check_mcp(method: str, body: Any) -> None:
     if method == "POST":
-        calls: list[object] = body if _is_array(body) else [body]
-        if not all(_is_object(c) and c.get("method") in MCP_READ_METHODS for c in calls):
+        calls: list[object] = body if is_array(body) else [body]
+        if not all(is_object(c) and c.get("method") in MCP_READ_METHODS for c in calls):
             raise DeniedError("MCP ucunda yalnızca araç listeleme")
     elif method not in ("GET", "DELETE"):
         raise DeniedError("izinsiz MCP isteği")

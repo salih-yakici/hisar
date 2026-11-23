@@ -2,11 +2,11 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import is_array, is_object
 from hisar_core.limits import Limit
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.context import input_budget
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.token_cap import apply_output_cap
 from modules.harness.ports import ModelGateway, TenantLimits
 from modules.harness.services.token_budget import TOKEN_COUNTER

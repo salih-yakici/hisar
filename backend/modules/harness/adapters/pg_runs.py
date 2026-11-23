@@ -18,9 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
+from hisar_core.json_values import is_object
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.ports import run_job
 

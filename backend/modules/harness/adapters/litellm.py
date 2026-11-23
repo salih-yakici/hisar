@@ -13,8 +13,8 @@ import httpx
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
+from hisar_core.json_values import as_array, as_object, is_object
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_object
 
 
 class LiteLLMGateway:
@@ -67,10 +67,10 @@ _SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})")
 
 
 def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
-    choices = data.get("choices") if is_object(data) else None
-    if not choices or not is_object(choices[0]) or choices[0].get("finish_reason") != "content_filter":
+    choices = as_array(data.get("choices")) if is_object(data) else []
+    if not choices or not is_object(first := choices[0]) or first.get("finish_reason") != "content_filter":
         return
-    message: dict[str, Any] = choices[0].get("message") or choices[0].get("delta") or {}
+    message = as_object(first.get("message") or first.get("delta"))
     m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
     raise block_error(m.group(1) if m else "")
 
@@ -181,8 +181,9 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]
                 continue
             if is_object(chunk) and chunk.get("error"):
                 _raise_stream_error(chunk["error"])
-            choice: dict[str, Any] = ((chunk.get("choices") or [{}])[0] if is_object(chunk) else {}) or {}
-            delta: dict[str, Any] = choice.get("delta") or {}
+            choices = as_array(chunk.get("choices")) if is_object(chunk) else []
+            choice = as_object(choices[0]) if choices else {}
+            delta = as_object(choice.get("delta"))
             content = str(delta.get("content") or "")
             if content:
                 m = _SYNTHETIC.fullmatch(content) if first else None

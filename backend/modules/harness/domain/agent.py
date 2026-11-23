@@ -5,9 +5,9 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+from hisar_core.json_values import is_array, is_object
 from modules.conversations.contract import ChatStep
 from modules.harness.domain.four_eyes import ActionStatus
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.knowledge.contract import MAX_COLLECTIONS
 
 

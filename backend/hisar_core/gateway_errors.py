@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import re
 from http import HTTPStatus
-from typing import cast
 
 import httpx
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import as_object, is_object
 
 # Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
 CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
@@ -70,7 +70,7 @@ def guardrail_block(r: httpx.Response) -> str | None:
     if not str(error.get("message", "")).startswith(_BLOCKED):
         return None
     fields = error.get("provider_specific_fields")
-    pattern = str(cast("dict[str, object]", fields).get("pattern") or "") if isinstance(fields, dict) else ""
+    pattern = str(fields.get("pattern") or "") if is_object(fields) else ""
     return pattern.upper() if GUARD_LABEL.fullmatch(pattern) else ""
 
 
@@ -87,8 +87,7 @@ def _error(r: httpx.Response) -> dict[str, object]:
         body: object = r.json()
     except ValueError:
         return {}
-    error = cast("dict[str, object]", body).get("error") if isinstance(body, dict) else None
-    return cast("dict[str, object]", error) if isinstance(error, dict) else {}
+    return as_object(body.get("error")) if is_object(body) else {}
 
 
 def _error_text(r: httpx.Response) -> str:

@@ -7,7 +7,9 @@ gösterir). Dosya düzeyi `labels` her sisteme ortak alan adları, katlanacak te
 from __future__ import annotations
 
 import re
-from typing import Any, TypeGuard
+from typing import Any
+
+from hisar_core.json_values import as_array, is_mapping
 
 NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 LANGS = ("tr", "en")
@@ -15,14 +17,8 @@ TEXT_MAX = 120
 BROWSER = "browser"
 
 
-def _is_object(value: object) -> TypeGuard[dict[object, Any]]:
-    """YAML eşlemesi (dış belge; anahtar metin olmayabilir, aşağıda denetlenir). `isinstance` öğe türünü bilinmez
-    bırakır, `hisar_core.json_values` domain açık listesinde değil (§4)."""
-    return isinstance(value, dict)
-
-
 def _text(raw: object, issues: list[str], where: str) -> dict[str, str] | None:
-    if not _is_object(raw) or not isinstance(raw.get("tr"), str) or not raw["tr"].strip():
+    if not is_mapping(raw) or not isinstance(tr := raw.get("tr"), str) or not tr.strip():
         issues.append(f"{where}: tr gerekli")
         return None
     out: dict[str, str] = {}
@@ -39,9 +35,9 @@ def _text(raw: object, issues: list[str], where: str) -> dict[str, str] | None:
 
 def _tools(raw: object, issues: list[str], where: str) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
-    for name, spec in raw.items() if _is_object(raw) else ():
+    for name, spec in raw.items() if is_mapping(raw) else ():
         at = f"{where}.tools.{name}"
-        if not isinstance(name, str) or not NAME.fullmatch(name) or not _is_object(spec):
+        if not isinstance(name, str) or not NAME.fullmatch(name) or not is_mapping(spec):
             issues.append(f"{at}: geçersiz araç")
             continue
         done, act = _text(spec.get("done"), issues, f"{at}.done"), _text(spec.get("act"), issues, f"{at}.act")
@@ -60,7 +56,7 @@ def _tools(raw: object, issues: list[str], where: str) -> dict[str, dict[str, An
 
 def _fields(raw: object, issues: list[str], where: str) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
-    for name, spec in raw.items() if _is_object(raw) else ():
+    for name, spec in raw.items() if is_mapping(raw) else ():
         if not isinstance(name, str) or not NAME.fullmatch(name):
             issues.append(f"{where}.fields.{name}: geçersiz alan")
             continue
@@ -73,14 +69,14 @@ def parse_tool_labels(catalog: dict[str, Any]) -> tuple[dict[str, Any], list[str
     """Katalog → ({fields, technical, cards: {slug: {tools, fields}}}, sorunlar). Kartı olmayan sistemde ön yüz
     sunucunun başlığına, o da yoksa ham ada düşer."""
     issues: list[str] = []
-    common = labels if _is_object(labels := catalog.get("labels")) else {}
-    technical = [t for t in common.get("technical") or () if isinstance(t, str) and NAME.fullmatch(t)]
+    common = labels if is_mapping(labels := catalog.get("labels")) else {}
+    technical = [t for t in as_array(common.get("technical")) if isinstance(t, str) and NAME.fullmatch(t)]
     cards: dict[str, dict[str, Any]] = {}
-    if _is_object(common.get(BROWSER)):
-        cards[BROWSER] = {"tools": _tools(common[BROWSER].get("tools"), issues, f"labels.{BROWSER}"), "fields": {}}
+    if is_mapping(browser := common.get(BROWSER)):
+        cards[BROWSER] = {"tools": _tools(browser.get("tools"), issues, f"labels.{BROWSER}"), "fields": {}}
     for card in catalog.get("servers") or ():
-        labels = card.get("labels") if _is_object(card) else None
-        if not _is_object(labels):
+        labels = card.get("labels") if is_mapping(card) else None
+        if not is_mapping(labels):
             continue
         slug = str(card["slug"])
         tools, fields = _tools(labels.get("tools"), issues, slug), _fields(labels.get("fields"), issues, slug)

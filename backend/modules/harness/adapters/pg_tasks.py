@@ -11,8 +11,8 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
+from hisar_core.json_values import is_object
 from modules.harness.contract import AgentRunStatus
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "

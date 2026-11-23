@@ -13,12 +13,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.harness.contract import Channel
 from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import end_user_if_valid
 from modules.studio.contract import Environment
 

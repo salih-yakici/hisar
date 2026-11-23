@@ -41,8 +41,8 @@ from langgraph.types import Command, Overwrite
 from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import as_object, is_object
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.prompt import time_note
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
@@ -216,7 +216,7 @@ def response_problem(message: AIMessage | None, *, limited: bool, file_made: boo
 
 def _text(message: AIMessage) -> str:
     return message.content if isinstance(message.content, str) else "".join(
-        p.get("text", "") if is_object(p) else str(p) for p in message.content)
+        str(p.get("text", "")) if is_object(p) else str(p) for p in message.content)
 
 
 # Çerçevenin ara katmanı; durum türü katmana göre değişir (ör. ToolCallLimitState), liste her türü taşır
@@ -373,8 +373,8 @@ def _tool_name(tool: Any) -> str | None:
     if isinstance(tool, BaseTool):
         return tool.name
     if is_object(tool):
-        fn: dict[str, Any] = tool.get("function") or {}
-        return fn.get("name") or tool.get("name")
+        name = as_object(tool.get("function")).get("name") or tool.get("name")
+        return name if isinstance(name, str) else None
     return getattr(tool, "name", None)
 
 

@@ -10,7 +10,7 @@ import json
 from dataclasses import dataclass
 from enum import StrEnum
 
-from modules.harness.domain.json_shapes import is_array, is_object
+from hisar_core.json_values import is_array, is_object
 
 # Yerleşik araçların boş sonuç metinleri (toolbox.py)
 BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",

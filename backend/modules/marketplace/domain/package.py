@@ -15,9 +15,10 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
-from typing import Any, TypeGuard
+from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.marketplace.contract import PACKAGE_KINDS, PUBLISHER_KINDS, VISIBILITIES, PackageKind, PublisherKind
 from modules.studio.contract import Definition, skill_from_md
@@ -84,26 +85,16 @@ def _field_dict(f: ConfigField) -> dict[str, Any]:
     return {k: v for k, v in raw.items() if v not in (None, "", [])}
 
 
-def _is_mapping(value: object) -> TypeGuard[Mapping[str, Any]]:
-    """Paket YAML'ı ya da jsonb nesnesi (dış veri; değerler kullanıldıkları yerde denetlenir)."""
-    return isinstance(value, dict)
-
-
-def _is_list(value: object) -> TypeGuard[list[Any]]:
-    """Paket YAML'ı ya da jsonb dizisi (dış veri; öğeler `ConfigField` kurucusunda denetlenir)."""
-    return isinstance(value, list)
-
-
 def _field(raw: Any) -> ConfigField:
     values: dict[str, Any] = {**raw, "options": tuple(raw.get("options") or ())}
     return ConfigField(**values)
 
 
 def schema_from(raw: object) -> ConfigSchema:
-    fields = raw.get("fields") if _is_mapping(raw) else None
+    fields = raw.get("fields") if is_object(raw) else None
     if fields is None:
         return ConfigSchema()
-    if not _is_list(fields):
+    if not is_array(fields):
         raise _bad("config_schema.fields liste olmalı")
     try:
         return ConfigSchema(tuple(_field(f) for f in fields))
@@ -154,7 +145,7 @@ def build_package(folder_name: str, meta: Mapping[str, Any], instructions: str |
 
 def _definition(raw: object, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str],
                 tags: TagReader) -> Definition:
-    if not _is_mapping(raw) or "system_prompt" in raw:
+    if not is_object(raw) or "system_prompt" in raw:
         raise _bad("definition nesne; talimat instructions.md'de")
     if raw.get("delegates"):
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")

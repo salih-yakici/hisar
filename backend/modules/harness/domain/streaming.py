@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from modules.harness.domain.json_shapes import is_object
+from hisar_core.json_values import is_object
 
 
 class ChunkAccumulator:

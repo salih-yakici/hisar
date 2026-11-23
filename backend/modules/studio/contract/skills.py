@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import PurePosixPath
-from typing import Any, TypeGuard
+from typing import Any
 
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
@@ -79,25 +79,21 @@ class Skill:
         return canonical_digest(payload)
 
 
-def _is_mapping(value: object) -> TypeGuard[Mapping[str, Any]]:
-    """Yayın anlık görüntüsü JSON kaydı: anahtar metin, değer dış veri (`isinstance` öğe türünü bilinmez bırakır)."""
-    return isinstance(value, Mapping)
-
-
 def from_snapshot(slug: str, entry: object) -> Skill | None:
     """Asistan sürümündeki kayıt → Skill. H3 biçimi (slug → yönerge metni) biçim skill'i sayılır (göç yok)."""
     if isinstance(entry, str):
         return Skill(slug, slug, "", "", entry)
-    if not _is_mapping(entry):
+    if not is_object(entry):
         return None
-    files: object = entry.get("files") or {}
-    return Skill(slug, str(entry.get("name") or slug), str(entry.get("category") or ""),
-                 str(entry.get("description") or ""), str(entry.get("body") or ""),
-                 kind=SkillKind(str(entry.get("kind") or SkillKind.FORMAT)), version=int(entry.get("version") or 1),
-                 files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if _is_mapping(files) else (),
-                 allowed_tools=tuple(map(str, entry.get("allowed_tools") or ())),
-                 source=str(entry.get("source") or "platform"),
-                 tool_scope=tuple(map(str, entry.get("tool_scope") or ())))
+    record: dict[str, Any] = entry          # anlık görüntü kaydı dış veri: alanlar aşağıda dönüştürülür
+    files: object = record.get("files") or {}
+    return Skill(slug, str(record.get("name") or slug), str(record.get("category") or ""),
+                 str(record.get("description") or ""), str(record.get("body") or ""),
+                 kind=SkillKind(str(record.get("kind") or SkillKind.FORMAT)), version=int(record.get("version") or 1),
+                 files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if is_object(files) else (),
+                 allowed_tools=tuple(map(str, record.get("allowed_tools") or ())),
+                 source=str(record.get("source") or "platform"),
+                 tool_scope=tuple(map(str, record.get("tool_scope") or ())))
 
 
 def check_tool_scope(scope: tuple[str, ...]) -> None:

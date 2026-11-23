@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hisar_core.errors import AppError
-from modules.voice.domain.json_shapes import as_array, as_object, is_object
+from hisar_core.json_values import as_array, as_object, is_object
 
 END_REASONS = ("client_left", "silence", "max_duration", "error")
 ROLES = ("user", "assistant")
@@ -77,14 +77,17 @@ def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]
     for t in as_array(raw):
         if len(out) >= turns_max or used >= chars_max:
             break
-        if not is_object(t) or t.get("role") not in ROLES or not isinstance(t.get("text"), str):
+        if not is_object(t):
             continue
-        text = " ".join(t["text"].split())[: chars_max - used]
+        role, said = t.get("role"), t.get("text")
+        if not isinstance(role, str) or role not in ROLES or not isinstance(said, str):
+            continue
+        text = " ".join(said.split())[: chars_max - used]
         at = t.get("at_ms")
         if not text or not isinstance(at, int) or isinstance(at, bool) or not 0 <= at <= CALL_MS_MAX:
             continue
         used += len(text)
-        out.append(Turn(t["role"], text, at, t.get("interrupted") is True))
+        out.append(Turn(role, text, at, t.get("interrupted") is True))
     return tuple(out)
 
 

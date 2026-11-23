@@ -9,8 +9,10 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, TypeGuard
+from typing import Any
 from uuid import UUID
+
+from hisar_core.json_values import is_array
 
 ACCESS_CHANGED = "user.access_changed"
 
@@ -88,12 +90,7 @@ def _uuid(value: Any) -> UUID | None:
 
 
 def _names(value: Any) -> tuple[str, ...]:
-    return tuple(str(v) for v in value) if _is_list(value) else ()
-
-
-def _is_list(value: object) -> TypeGuard[list[object]]:
-    """Denetim kaydı ayrıntısı (JSON) dizisi; `hisar_core.json_values` domain açık listesinde değil (§4)."""
-    return isinstance(value, list)
+    return tuple(str(v) for v in value) if is_array(value) else ()
 
 
 def to_event(row: AuditRow) -> AccessEvent:

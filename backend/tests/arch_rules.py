@@ -1,9 +1,9 @@
 """Mimari testlerinin ortak kuralları (ANAYASA §4, ADR-094).
 
 Bağlayıcı liste anayasa §4 katman tablosu ve `apps/` alt katman tablosudur; bu dosya onun makine kopyasıdır. Listeyi
-değiştirmek (`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa
-değişikliğidir (ADR-094 eki). Kural işlevleri kök dizini parametre alır; testler bir de geçici dizinde ihlalli örnekle
-kırmızıyı ölçer.
+değiştirmek (`DOMAIN_CORE`'a ekleme, `DOMAIN_CORE_NAMES`, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_CORE_NAMES`,
+`SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir (ADR-094 eki). Kural işlevleri kök dizini parametre alır;
+testler bir de geçici dizinde ihlalli örnekle kırmızıyı ölçer.
 """
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
 # --- §4 katman tablosu: domain açık listesi ------------------------------------------------------------------------
 DOMAIN_CORE = frozenset({
     "hisar_core.errors", "hisar_core.permissions", "hisar_core.resource_access", "hisar_core.identity",
-    "hisar_core.text", "hisar_core.urls", "hisar_core.limits.catalog", "hisar_core.limits.service",
-    "hisar_core.digest",            # DZ4 adım 8: kanonik özet (yalnızca stdlib json + hashlib)
-})
+    "hisar_core.text", "hisar_core.urls", "hisar_core.digest", "hisar_core.json_values", "hisar_core.limits.catalog",
+    "hisar_core.limits.service",
+})                                  # `digest`, `json_values`: ADR-094 ek 7 (yalnızca stdlib; IO yok)
 # Paketten yalnızca adıyla: `hisar_core.limits`'in `load_defaults` / `load_hints`'i dosya okur
 DOMAIN_CORE_NAMES = {"hisar_core.limits": frozenset({"Limit", "Scope"})}
 
@@ -31,8 +31,8 @@ SERVICES_DENIED_CORE = frozenset({
     "hisar_core.db", "hisar_core.durable", "hisar_core.objectstore", "hisar_core.vault", "hisar_core.ratelimit",
     "hisar_core.org_token", "hisar_core.limits.pg_store",
 })
-# Yasaklı modülden yalnızca adıyla (DOMAIN_CORE_NAMES emsali): hız sınırı kovasının tipi ve pencereleri saf
-# (DZ4 adım 6, K4); `RedisRateLimiter` adaptör olarak yasak kalır
+# Yasaklı modülden yalnızca adıyla (DOMAIN_CORE_NAMES emsali; ADR-094 ek 7): hız sınırı kovasının tipi ve pencereleri
+# saf; `RedisRateLimiter` adaptör olarak yasak kalır
 SERVICES_CORE_NAMES = {"hisar_core.ratelimit": frozenset({"RateBucket", "PER_MINUTE", "PER_HOUR", "PER_DAY"})}
 SERVICES_OWN_LAYERS = frozenset({"domain", "ports", "services"})
 # Harness istisnası (§6.1): çerçevenin kendi mekanizması yalnızca harness servislerinde

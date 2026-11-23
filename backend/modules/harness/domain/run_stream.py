@@ -14,8 +14,8 @@ from collections.abc import AsyncIterator
 from typing import Any, Protocol
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.harness.domain.assistant import AGENT_ID_PREFIXES
-from modules.harness.domain.json_shapes import is_object
 
 
 def values(completion: dict[str, Any], answer: str | None = None) -> dict[str, Any]:

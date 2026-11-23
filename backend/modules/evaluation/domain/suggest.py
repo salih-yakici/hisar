@@ -4,9 +4,10 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, TypeGuard
+from typing import Any
 from uuid import UUID
 
+from hisar_core.json_values import is_array, is_object
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation
 from modules.evaluation.domain.cases import (
     EXPECT_TOOLS_MAX,
@@ -75,16 +76,6 @@ def suggest_prompt(passages: list[Passage]) -> str:
     return "\n\n".join(parts) + f"\n\n{n} pasaj var; pasaj 1'den {n}'e her biri için bir soru, toplam {n} öğe yaz."
 
 
-def _is_list(value: object) -> TypeGuard[list[object]]:
-    """Modelin cevabındaki JSON dizisi."""
-    return isinstance(value, list)
-
-
-def _is_suggestion(value: object) -> TypeGuard[dict[str, Any]]:
-    """Dizideki öneri: JSON nesnesi; alanları modelin yazdığı dış veri."""
-    return isinstance(value, dict)
-
-
 def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) -> list[EvalCase]:
     """Modelin JSON dizisi → vakalar. Hem pasajda hem önerilen cevapta geçmeyen ifade atılır (yoksa doğru kısa
     cevap kesin kontrolden düşer), aynı/var olan soru elenir, kaynak
@@ -98,9 +89,10 @@ def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) ->
         return []
     seen = {norm(q) for q in existing}
     out: list[EvalCase] = []
-    for item in items if _is_list(items) else ():
-        if not _is_suggestion(item):
+    for found in items if is_array(items) else ():
+        if not is_object(found):
             continue
+        item: dict[str, Any] = found          # modelin yazdığı öneri dış veri: alanlar aşağıda dönüştürülür
         try:
             index = int(item.get("passage", 0))
         except (ValueError, TypeError):

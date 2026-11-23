@@ -9,10 +9,10 @@ from collections.abc import Callable
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from hisar_core.limits import Limit
 from modules.harness.contract import AGENT_SORTS, AgentInfo, ConfigSchema, fold_name
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.ports import TenantLimits
 from modules.harness.services.agent_sources import AgentSources
 
@@ -89,7 +89,7 @@ class AssistantDirectory:
 
     async def _query(self, caller: CallerKey, payload: object, *, paging: bool = True) -> dict[str, Any]:
         """Agent Protocol arama gövdesi. `metadata` süzgeci: asistanlarda metadata yok → boş liste."""
-        body = payload if is_object(payload) else {}
+        body: dict[str, Any] = payload if is_object(payload) else {}       # istek gövdesi: alanlar aşağıda denetlenir
         if not is_object(payload) or set(body) - _SEARCH_KEYS:
             raise AppError("validation_error", 422, "Arama gövdesi geçersiz")
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)

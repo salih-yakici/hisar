@@ -69,13 +69,13 @@ addopts = "-m 'not live'"
 # Tür denetleyicisi (ANAYASA §4.2.10, §8; ADR-094): npm `pyright` 1.1.414, kilitli `tools/pyright/`. Ürün kodu;
 # tests ve migrations dışarıda (§15.33). Eski dosyalar standart kipte (`tests/baselines/pyright_standard.json`),
 # bugünkü hataları `pyright_errors.json` tabanında; yeni dosya `strict` listesindeki bir yolun altında olmalı.
-# Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23). hisar_core
-# strict; `objectstore.py` aiobotocore / botocore tip saplaması olmadan strict'e giremez (DZ4 adım 11, TL kararı).
-# Modüller dizin girdisiyle; `studio/adapters/avatar_image.py` dışarıda: Pillow `resize` boyut tipi numpy'ye
-# dayanır (numpy kurulu değil, tip bilinmez; DZ4 adım 11). `harness/adapters/simple_eval_calculator.py` dışarıda:
-# `simpleeval` tip saplamasız (stub paketi eklenmez). `sandbox/adapters/k8s_cluster.py` dışarıda:
-# `kubernetes_asyncio` tip saplamasız (stub paketi eklenmez). Süreçler (`apps/`) dizin girdisiyle;
-# `apps/sandbox_service/dependencies.py` dışarıda: aynı `kubernetes_asyncio` saplaması (küme istemcisi kurulumu).
+# Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23). hisar_core,
+# modüller ve süreçler (`apps/`) dizin girdisiyle strict. Standart kipte kalan beş dosya (hata tabanı 0; tip saplama
+# bağımlılığı eklenmez, §8): TL kararı "Standart kipte kalsın", docs/denetim/2026-11-23-tl-karar-dz45-teslim.md.
+# `hisar_core/objectstore.py` (aiobotocore / botocore), `studio/adapters/avatar_image.py` (Pillow `resize` boyut tipi
+# numpy'ye dayanır, numpy kurulu değil), `harness/adapters/simple_eval_calculator.py` (`simpleeval`),
+# `sandbox/adapters/k8s_cluster.py` ve `apps/sandbox_service/dependencies.py` (`kubernetes_asyncio`): kütüphaneler tip
+# tanımı yayımlamıyor. Dosya strict'e ancak kütüphane tip tanımı yayımlarsa ya da dış sınır ayrı adaptöre alınırsa girer.
 include = ["hisar_core", "modules", "apps", "scripts"]
 pythonVersion = "3.12"
 venvPath = "."

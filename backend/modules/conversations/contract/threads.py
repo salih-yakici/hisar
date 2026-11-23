@@ -9,8 +9,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, ClassVar, Protocol, TypeGuard
+from typing import Any, ClassVar, Protocol
 from uuid import UUID
+
+from hisar_core.json_values import is_mapping
 
 THREAD_SORTS = ("created_at", "updated_at")
 METADATA_MAX_CHARS = 4096                 # göç 0050 CHECK ile aynı
@@ -75,17 +77,12 @@ class Threads(Protocol):
         ...
 
 
-def _mapping(value: object) -> TypeGuard[dict[object, object]]:
-    """Düz nesne; anahtarın metin olduğu ayrıca denetlenir (çağıran sözlüğü JSON dışından da gelebilir)."""
-    return isinstance(value, dict)
-
-
 def clean_metadata(raw: object) -> dict[str, Any]:
     """Thread metadata'sı: düz nesne, anahtar ≤ 64 karakter metin, değer metin / sayı / mantıksal / boş; JSON hâli
     ≤ METADATA_MAX_CHARS. Uymazsa ValueError (çağıran 422'ye çevirir)."""
     if raw is None:
         return {}
-    if not _mapping(raw) or any(not isinstance(k, str) or not 0 < len(k) <= METADATA_KEY_MAX for k in raw):
+    if not is_mapping(raw) or any(not isinstance(k, str) or not 0 < len(k) <= METADATA_KEY_MAX for k in raw):
         raise ValueError("metadata düz bir nesne olmalı")
     if any(v is not None and not isinstance(v, str | int | float | bool) for v in raw.values()):
         raise ValueError("metadata değerleri metin, sayı ya da mantıksal olmalı")

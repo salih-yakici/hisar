@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from hisar_core.json_values import as_array, is_object
 from modules.evaluation.contract import args_match, tool_matches
-from modules.harness.domain.json_shapes import is_object
 
 MISSING = "Kayıtlı yanıt yok"
 RECORD_OUTPUT_MAX = 20_000       # kayıt kipinde araç çıktısının yanıta konan kısmı (karakter)
@@ -53,14 +53,14 @@ def parse(raw: object) -> Recorded | None:
     if not is_object(raw):
         return None
     mocks: list[Mock] = []
-    for m in raw.get("mocks") or ():
+    for m in as_array(raw.get("mocks")):
         if not is_object(m) or not isinstance(tool := m.get("tool"), str):
             continue
         args = args if is_object(args := m.get("args")) else None
         mocks.append(Mock(tool[:200], str(m.get("response", ""))[:100_000],
                           {str(k): str(v) for k, v in args.items()} if args else None, bool(m.get("is_error"))))
     tools: list[ToolSnapshot] = []
-    for t in raw.get("tools") or ():
+    for t in as_array(raw.get("tools")):
         if is_object(t) and isinstance(conn := t.get("connection"), str) and isinstance(name := t.get("tool"), str):
             schema = schema if is_object(schema := t.get("input_schema")) else {"type": "object"}
             tools.append(ToolSnapshot(conn, name, str(t.get("description") or "")[:1000], schema))

@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import re
-from typing import Any, TypeGuard
+from typing import Any
 
+from hisar_core.json_values import is_array
 from modules.inference.contract import (
     AUDIO_KINDS,
     CURRENCIES,
@@ -31,7 +32,7 @@ def parse(raw: dict[str, Any], backend: str) -> ModelCatalog:
         raise ModelCatalogError(f"bilinmeyen arka uç: {backend!r}")
     reject_external(raw)
     previous: object = raw.get("previous_prefixes") or []
-    if not _is_list(previous) or any(not isinstance(p, str) or not _PREFIX.fullmatch(p) or p == prefix
+    if not is_array(previous) or any(not isinstance(p, str) or not _PREFIX.fullmatch(p) or p == prefix
                                              for p in previous):
         raise ModelCatalogError("previous_prefixes: geçerli, güncelden farklı önekler listesi olmalı")
     currency = str(_table(raw, "pricing").get("currency", ""))
@@ -44,17 +45,12 @@ def parse(raw: dict[str, Any], backend: str) -> ModelCatalog:
     fallbacks = _fallbacks(backend, section, roles)
     _check_roles(backend, roles)
     PROVIDERS[backend].validate(models)
-    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(str(p) for p in previous))
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:
     """TOML alt tablosu; yoksa boş."""
     return raw.get(key) or {}
-
-
-def _is_list(value: object) -> TypeGuard[list[Any]]:
-    """TOML dizisi (öğeler çağıranda denetlenir)."""
-    return isinstance(value, list)
 
 
 def _model(prefix: str, key: str, spec: dict[str, Any]) -> Model:

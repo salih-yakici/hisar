@@ -8,9 +8,9 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from modules.voice.contract import BATCH_QUESTIONS_MAX, SENTIMENTS, BatchDraft, BatchItem
 from modules.voice.domain.call_analysis import SUMMARY_MAX
-from modules.voice.domain.json_shapes import is_array, is_object
 
 BATCH_NAME_MAX, QUESTION_MAX = 80, 200
 TOPICS_MAX, ANSWER_MAX = 5, 400

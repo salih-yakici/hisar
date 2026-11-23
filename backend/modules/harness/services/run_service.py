@@ -26,13 +26,13 @@ from uuid import UUID, uuid5
 from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
-from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
 
@@ -208,7 +208,7 @@ class RunService:
         if self._notify is not None and run.status in (AgentRunStatus.REQUIRES_ACTION, AgentRunStatus.COMPLETED,
                                                             AgentRunStatus.FAILED):
             hook = run.input.get("webhook_id") if is_object(run.input) else None
-            await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
+            await self._notify(run.tenant_id, public(run), UUID(str(hook)) if hook else None)
         if self._task_finished is not None and run.task_id is not None and \
                 run.status in (AgentRunStatus.COMPLETED, AgentRunStatus.FAILED, AgentRunStatus.REQUIRES_ACTION):
             await self._task_finished(run)

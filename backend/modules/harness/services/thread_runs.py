@@ -17,12 +17,12 @@ from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array
 from hisar_core.limits import Limit
 from modules.conversations.contract import Thread
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
-from modules.harness.domain.json_shapes import is_array
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of
 from modules.harness.domain.run_stream import single_parts
 from modules.harness.domain.thread_run import AP_STATUS, parse_thread_run, run_out

@@ -17,10 +17,10 @@ from langgraph_sdk.errors import APIError, APIStatusError
 from langgraph_sdk.schema import Command, StreamPart
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
+from hisar_core.json_values import is_object
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.harness.contract import STREAM_MODES, RunContext, RunValues
-from modules.harness.domain.json_shapes import is_object
 
 # agent-service'in koşu başlamadan dönebildiği, aktarılan kodlar (ADR-095 aktarım kuralı; Agent Protocol ve /v1/runs);
 # gerisi assistant_unavailable 502
@@ -63,7 +63,8 @@ class HttpRuns:
                 from None
         if not is_object(out):                    # durumsuz koşunun son durumu tek nesnedir
             raise AppError("assistant_unavailable", 502, "Asistan servisinin yanıtı beklenmeyen biçimde")
-        return RunValues(**out)
+        values: dict[str, Any] = out                # dış veri sınırı: alanlar TypedDict'e aynen
+        return RunValues(**values)
 
     async def stream(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                      command: Command | None = None) -> AsyncIterator[StreamPart]:

@@ -11,9 +11,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import as_object, is_array
 from modules.voice.contract import CHECK_RESULTS, SENTIMENTS
 from modules.voice.domain.calls import Turn
-from modules.voice.domain.json_shapes import as_object, is_array
 
 TOPICS_MAX, SUMMARY_MAX, REASON_MAX, EVIDENCE_MAX = 3, 1200, 300, 300
 SPEAKERS = {"user": "Kullanıcı", "assistant": "Sanal temsilci"}

@@ -12,10 +12,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from modules.harness.domain.assistant import AGENT_ID_MAX, AGENT_ID_PREFIXES
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
-from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.run import CONTENT_MAX, MESSAGES_MAX, Run, end_user_of
 
 STRATEGIES = ("reject", "enqueue")

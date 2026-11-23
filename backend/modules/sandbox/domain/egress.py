@@ -14,7 +14,9 @@ import hmac
 import ipaddress
 import json
 from dataclasses import dataclass
-from typing import Any, TypeGuard
+from typing import Any
+
+from hisar_core.json_values import is_object
 
 PROXY_USER = "hisar"
 HTTPS_PORT = 443
@@ -50,11 +52,6 @@ def header_size(domains: list[str] | tuple[str, ...]) -> int:
     return len("Proxy-Authorization: Basic \r\n") + len(base64.b64encode(f"{PROXY_USER}:{token}".encode()))
 
 
-def _is_object(value: object) -> TypeGuard[dict[str, Any]]:
-    """Belirteç gövdesi (imza doğrulandıktan sonra çözülmüş JSON); alanlar aşağıda tek tek denetlenir."""
-    return isinstance(value, dict)
-
-
 def verify(secret: str, token: str, now: float) -> Grant | None:
     body, _, mac = (token or "").partition(".")
     if not body or not mac:
@@ -66,9 +63,12 @@ def verify(secret: str, token: str, now: float) -> Grant | None:
         data = json.loads(_unb64(body))
     except (ValueError, binascii.Error):
         return None
-    if not _is_object(data) or not isinstance(data.get("d"), list) or int(data.get("e", 0)) < now:
+    if not is_object(data):
         return None
-    return Grant(tuple(str(x) for x in data["d"]), int(data["e"]), str(data.get("t", "")))
+    claims: dict[str, Any] = data           # imzası doğrulanmış gövde: alanlar aşağıda tek tek denetlenir
+    if not isinstance(claims.get("d"), list) or int(claims.get("e", 0)) < now:
+        return None
+    return Grant(tuple(str(x) for x in claims["d"]), int(claims["e"]), str(claims.get("t", "")))
 
 
 def proxy_token(header: str | None) -> str | None:

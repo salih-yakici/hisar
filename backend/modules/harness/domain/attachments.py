@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from modules.harness.domain.json_shapes import is_array, is_object
+from hisar_core.json_values import is_array, is_object
 
 ATTACHMENTS_MAX = 10                 # savunma: portal ileti başına 3, konuşma toplamı karakterle sınırlı
 TEXT_MAX = 200_000

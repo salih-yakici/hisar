@@ -5,6 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_array, is_object
 from hisar_core.text import normalize_text
 from modules.connections.contract import (
     ALL_TOOLS,
@@ -22,7 +23,6 @@ from modules.connections.contract import (
     Condition,
     ToolRule,
 )
-from modules.connections.domain.json_shapes import is_array, is_object
 from modules.evaluation.contract import pattern_check
 
 
