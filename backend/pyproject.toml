@@ -93,9 +93,8 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "apps/portal_api/api/platform/change_schemas.py", "modules/voice/contract/values.py",
           "apps/ops_api/config.py", "modules/harness/services/token_budget.py",
           "modules/conversations/services/actors.py", "apps/ops_api/commands/jobs.py",
-          "apps/ingest_worker/adapters/no_gauge.py", "modules/knowledge/adapters/no_reranker.py",
-          "modules/voice/adapters/whisper_transcriber.py", "modules/voice/adapters/voxcpm_synthesizer.py",
-          "modules/marketplace/adapters/mustache_tags.py", "modules/knowledge/adapters/parsers/__init__.py",
+          "apps/ingest_worker/adapters/no_gauge.py", "modules/voice/adapters/whisper_transcriber.py",
+          "modules/voice/adapters/voxcpm_synthesizer.py", "modules/marketplace/adapters/mustache_tags.py",
           "modules/platform", "modules/studio/__init__.py", "modules/studio/adapters/__init__.py",
           "modules/studio/adapters/assistant_facts.py", "modules/studio/adapters/avatar_icons.py",
           "modules/studio/adapters/avatar_svg.py", "modules/studio/adapters/cached_wait_phrases.py",
@@ -106,7 +105,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/studio/adapters/pg_group_refs.py", "modules/studio/adapters/pg_publish_rules.py",
           "modules/studio/adapters/pg_skills.py", "modules/studio/adapters/pg_tables.py",
           "modules/studio/adapters/pg_wait_phrases.py", "modules/studio/contract", "modules/studio/domain",
-          "modules/studio/ports.py", "modules/studio/services", "modules/studio/workflows"]
+          "modules/studio/ports.py", "modules/studio/services", "modules/studio/workflows", "modules/knowledge"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

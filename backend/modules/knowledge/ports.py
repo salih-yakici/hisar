@@ -1,5 +1,6 @@
 """knowledge modülünün dış bağımlılıkları (ANAYASA §4): arama (rag-service) ve alma hattı (ingest-worker).
-Servisler yalnızca bunları bilir."""
+Servisler yalnızca bunları bilir. `X as X` importları yeniden dışa aktarımdır: port sözleşmesinin parçası (inference) ve
+platform sözleşmesi (HS)."""
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -11,19 +12,15 @@ from uuid import UUID
 from hisar_core.identity import Principal
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
-from modules.inference.contract import EmbeddingUnavailableError  # noqa: F401 — port sözleşmesinin parçası
+from modules.inference.contract import EmbeddingUnavailableError as EmbeddingUnavailableError
 from modules.knowledge.contract import CollectionRepository, DocumentRepository
 from modules.knowledge.domain.chunking import Chunk
 from modules.knowledge.domain.documents.blocks import ParsedDocument
 from modules.knowledge.domain.documents.types import DocType
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
-from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi (HS)
-    Approvals,
-    AuditLog,
-    Idempotency,
-    TenantDirectory,
-    TenantLimits,
-)
+from modules.platform.contract import Approvals, AuditLog, Idempotency
+from modules.platform.contract import TenantDirectory as TenantDirectory
+from modules.platform.contract import TenantLimits as TenantLimits
 
 
 class DocumentParser(Protocol):

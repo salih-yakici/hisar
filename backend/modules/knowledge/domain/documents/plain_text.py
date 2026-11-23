@@ -2,7 +2,7 @@
 model yapıyı okuyabilsin, parçalama yok."""
 from __future__ import annotations
 
-from modules.knowledge.domain.documents.blocks import Heading, Paragraph, ParsedDocument, Table
+from modules.knowledge.domain.documents.blocks import Heading, Paragraph, ParsedDocument
 
 
 def to_text(doc: ParsedDocument) -> str:
@@ -12,7 +12,7 @@ def to_text(doc: ParsedDocument) -> str:
             parts.append(f"{'#' * max(1, min(block.level, 6))} {block.text.strip()}")
         elif isinstance(block, Paragraph):
             parts.append(block.text.strip())
-        elif isinstance(block, Table):
+        else:
             parts.append("\n".join("| " + " | ".join(c.strip() for c in row) + " |" for row in block.rows))
     return "\n\n".join(p for p in parts if p)
 

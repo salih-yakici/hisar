@@ -27,7 +27,15 @@ from modules.knowledge.contract import (
 )
 from modules.knowledge.domain.documents.keys import collection_prefix
 from modules.knowledge.ports import ArchiveScope, CollectionUsage, RawDocuments
-from modules.platform.contract import ChangeKind, PendingApprovalError, Proposal, change, decided_audit, digest
+from modules.platform.contract import (
+    ChangeKind,
+    ChangeRequest,
+    PendingApprovalError,
+    Proposal,
+    change,
+    decided_audit,
+    digest,
+)
 
 log = logging.getLogger("hisar.collections")
 RESOURCE_DELETE = ChangeKind.RESOURCE_DELETE
@@ -65,7 +73,7 @@ class CollectionArchive:
             await uow.audit.append("collection.unarchived", resource=str(collection_id),
                                    actor_type=audit_actor(actor), detail={"by": actor.subject, "name": c.name})
 
-    async def delete(self, actor: Principal, collection_id: UUID, approved=None) -> None:
+    async def delete(self, actor: Principal, collection_id: UUID, approved: ChangeRequest | None = None) -> None:
         """Kalıcı silme: yalnızca arşivden; alım süren doküman varsa engellenir. `approved` onaylanmış istek."""
         module = actor.can(Perm.COLLECTIONS_DELETE)
         assistants = await self._usage.assistants(actor.tenant_id, collection_id)

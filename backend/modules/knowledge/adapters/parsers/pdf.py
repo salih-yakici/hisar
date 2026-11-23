@@ -14,11 +14,17 @@ import itertools
 import re
 import statistics
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from modules.knowledge.domain.documents.blocks import ParsedDocument, ParseError, Table
 from modules.knowledge.domain.documents.parsers.headings import MAX_HEADING_CHARS
 from modules.knowledge.domain.documents.parsers.structure import Item, Line, structure
+
+if TYPE_CHECKING:                  # pdfplumber yalnızca ayrıştırırken içe aktarılır (`_open`)
+    from pdfplumber.page import Page
+    from pdfplumber.pdf import PDF
 
 LARGE_FONT_RATIO = 1.2       # gövde yazısının 1,2 katı ve kısa satır → başlık
 SUPERSCRIPT_RATIO = 0.8      # gövdenin %80'inden küçük karakter: üst simge (dipnot işareti)
@@ -47,16 +53,16 @@ class _Line:
     refs: tuple[str, ...] = ()
 
 
-def _outside(bbox):
+def _outside(bbox: tuple[float, float, float, float]) -> Callable[[dict[str, Any]], bool]:
     x0, top, x1, bottom = bbox
 
-    def keep(obj) -> bool:
+    def keep(obj: dict[str, Any]) -> bool:
         cx, cy = (obj["x0"] + obj["x1"]) / 2, (obj["top"] + obj["bottom"]) / 2
         return not (x0 <= cx <= x1 and top <= cy <= bottom)
     return keep
 
 
-def _open(data: bytes):
+def _open(data: bytes) -> PDF:
     import pdfplumber
     from pdfminer.pdfdocument import PDFEncryptionError, PDFPasswordIncorrect
     from pdfplumber.utils.exceptions import PdfminerException
@@ -101,7 +107,7 @@ def parse(data: bytes) -> ParsedDocument:
     return ParsedDocument(structure(_items(lines, tables, body)), page_count=page_count)
 
 
-def _page_lines(page, number: int, body: float) -> list[_Line]:
+def _page_lines(page: Page, number: int, body: float) -> list[_Line]:
     small = body * SUPERSCRIPT_RATIO
     chars = [c for c in page.chars if c["text"].strip()]
     normal = [c for c in chars if c["size"] >= small]

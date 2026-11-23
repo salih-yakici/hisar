@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import Mapping
 from typing import BinaryIO
 from uuid import UUID, uuid4
 
@@ -27,7 +28,7 @@ from modules.knowledge.contract import (
 from modules.knowledge.domain.collection import without_overlap
 from modules.knowledge.domain.documents.keys import document_prefix, object_key
 from modules.knowledge.domain.documents.types import MIME, detect
-from modules.knowledge.ports import IngestQueue, KnowledgeScope, RateLimiter, RawDocuments
+from modules.knowledge.ports import IngestQueue, KnowledgeScope, KnowledgeUnit, RateLimiter, RawDocuments
 
 log = logging.getLogger("hisar.documents")
 IDEMPOTENCY_SCOPE = "documents.upload"
@@ -216,7 +217,7 @@ def _user_id(actor: Principal) -> UUID | None:
     return None    # Principal kullanıcı kimliği taşımıyor (2. tur Y11, 1.3 sonu); yükleyen audit'te subject ile
 
 
-def _check_archive(file: BinaryIO, limits) -> None:
+def _check_archive(file: BinaryIO, limits: Mapping[Limit, int]) -> None:
     """Zip bombası (docx/xlsx/pptx): yalnızca merkez dizin okunur; işçi aynı denetimi tekrar yapar."""
     file.seek(0)
     try:
@@ -227,7 +228,7 @@ def _check_archive(file: BinaryIO, limits) -> None:
         file.seek(0)
 
 
-async def _replay(uow, idempotency_key: str, request: str) -> UploadResult | None:
+async def _replay(uow: KnowledgeUnit, idempotency_key: str, request: str) -> UploadResult | None:
     """Aynı `Idempotency-Key`: anahtar ayrılır; daha önce tamamlanmışsa kaydedilen sonuç döner."""
     fingerprint = hashlib.sha256(request.encode()).hexdigest()
     stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)

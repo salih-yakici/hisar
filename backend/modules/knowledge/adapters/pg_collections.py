@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +26,7 @@ _SELECT = """
 """
 
 
-def _collection(r) -> Collection:
+def _collection(r: Row[Any]) -> Collection:
     return Collection(r.id, r.tenant_id, r.name, r.description, tuple(r.allowed_groups), r.created_at,
                       r.updated_at, r.document_count, r.ready_count, int(r.total_bytes), r.failed_count, r.api_access,
                       tuple(r.view_groups), tuple(r.edit_groups), tuple(r.delete_groups), r.archived_at)
@@ -109,7 +110,7 @@ def _opt(groups: tuple[str, ...] | None) -> list[str] | None:
     return None if groups is None else list(groups)
 
 
-def _grants(row) -> Grants:
+def _grants(row: Row[Any]) -> Grants:
     return Grants(tuple(row.allowed_groups), tuple(row.view_groups), tuple(row.edit_groups), tuple(row.delete_groups))
 
 

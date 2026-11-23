@@ -94,7 +94,7 @@ class _HTML(HTMLParser):
         if text:
             self.blocks.append(Heading(self._heading, text) if self._heading else Paragraph(text))
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in self._SKIP:
             self._skip += 1
         elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
@@ -110,7 +110,7 @@ class _HTML(HTMLParser):
         elif tag in self._BLOCK and self._table is None:
             self._flush()
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if tag in self._SKIP:
             self._skip = max(0, self._skip - 1)
         elif tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
@@ -130,7 +130,7 @@ class _HTML(HTMLParser):
         elif tag in self._BLOCK and self._table is None:
             self._flush()
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if self._skip:
             return
         if self._cell is not None:
@@ -138,10 +138,14 @@ class _HTML(HTMLParser):
         elif self._table is None:
             self._buf.append(data)
 
+    def close(self) -> None:
+        """Kalan tamponu da blok yapar (belge sonu)."""
+        super().close()
+        self._flush()
+
 
 def parse_html(data: bytes) -> ParsedDocument:
     parser = _HTML()
     parser.feed(decode(data))
     parser.close()
-    parser._flush()
     return ParsedDocument(parser.blocks)

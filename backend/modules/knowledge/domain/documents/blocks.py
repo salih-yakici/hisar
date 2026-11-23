@@ -29,7 +29,7 @@ Block = Heading | Paragraph | Table
 
 @dataclass(frozen=True)
 class ParsedDocument:
-    blocks: list[Block] = field(default_factory=list)
+    blocks: list[Block] = field(default_factory=list[Block])
     page_count: int | None = None
 
 

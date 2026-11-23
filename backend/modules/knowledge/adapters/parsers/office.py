@@ -25,7 +25,6 @@ def _check_encrypted(data: bytes) -> None:
 
 def parse_docx(data: bytes) -> ParsedDocument:
     from docx import Document
-    from docx.table import Table as DocxTable
     from docx.text.paragraph import Paragraph as DocxParagraph
 
     _check_encrypted(data)
@@ -34,23 +33,20 @@ def parse_docx(data: bytes) -> ParsedDocument:
     except Exception as exc:          # kütüphane çeşitli tür fırlatır; özgün hata nedeni olarak bağlı
         raise _open_error(exc) from exc
     blocks: list[Block] = []
-    for element in doc.element.body.iterchildren():         # paragraf ve tablo SIRASIYLA
-        tag = element.tag.rsplit("}", 1)[-1]
-        if tag == "p":
-            p = DocxParagraph(element, doc)
-            text = p.text.strip()
+    for item in doc.iter_inner_content():                    # paragraf ve tablo SIRASIYLA
+        if isinstance(item, DocxParagraph):
+            text = item.text.strip()
             if not text:
                 continue
-            style = (p.style.name or "") if p.style is not None else ""
+            style = (item.style.name or "") if item.style is not None else ""
             if style.lower() == "title":
                 blocks.append(Heading(1, text))
             elif m := _HEADING_STYLE.match(style):
                 blocks.append(Heading(int(m.group(2)), text))
             else:
                 blocks.append(Paragraph(text))
-        elif tag == "tbl":
-            t = DocxTable(element, doc)
-            rows = tuple(tuple(cell.text.strip() for cell in row.cells) for row in t.rows)
+        else:
+            rows = tuple(tuple(cell.text.strip() for cell in row.cells) for row in item.rows)
             if rows:
                 blocks.append(Table(rows))
     return ParsedDocument(blocks)
@@ -67,7 +63,7 @@ def parse_xlsx(data: bytes) -> ParsedDocument:
     blocks: list[Block] = []
     try:
         for index, sheet in enumerate(wb.worksheets, start=1):
-            rows = []
+            rows: list[tuple[str, ...]] = []
             for row in sheet.iter_rows(values_only=True):
                 cells = tuple("" if v is None else str(v).strip() for v in row)
                 if any(cells):

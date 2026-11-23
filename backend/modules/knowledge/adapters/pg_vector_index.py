@@ -4,8 +4,9 @@ burada. Çağıranın transaction'ında (RLS bağlamı) + her sorguda açık ten
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import TextClause, text
@@ -81,7 +82,7 @@ class PgVectorIndex:
         self._s, self._t = session, tenant_id
 
     # --- arama -----------------------------------------------------------------------------------------------
-    def _params(self, query: SearchQuery) -> dict:
+    def _params(self, query: SearchQuery) -> dict[str, Any]:
         return {"t": self._t, "cids": list(query.collection_ids), "groups": list(query.user_groups)}
 
     async def ranked(self, query: SearchQuery, vector: list[float] | None, per_list: int) -> dict[RankList, list[UUID]]:
@@ -145,6 +146,6 @@ class PgVectorIndexScope:
         self._sessions = sessions
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgVectorIndex]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgVectorIndex]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgVectorIndex(s, tenant_id)

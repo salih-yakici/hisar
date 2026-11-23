@@ -9,7 +9,7 @@ Olaylar FK yerine (HS adım 3, K2): tüketiciler kendi tablolarındaki bağı ke
 Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu tek yol (HS 4a); evaluation'ın soru
 önerisi pasajları (H19).
 """
-from modules.knowledge.contract.core import (  # noqa: F401
+from modules.knowledge.contract.core import (
     INGEST_CLASS,
     INGEST_QUEUE,
     INGEST_WORKFLOW,
@@ -37,7 +37,7 @@ from modules.knowledge.contract.core import (  # noqa: F401
     ingest_job,
     ingest_job_id,
 )
-from modules.knowledge.contract.records import (  # noqa: F401
+from modules.knowledge.contract.records import (
     FILENAME_MAX,
     MAX_COLLECTIONS,
     Collection,
@@ -61,3 +61,54 @@ from modules.knowledge.contract.records import (  # noqa: F401
     require_level,
     search_groups,
 )
+
+__all__ = [
+    "FILENAME_MAX",
+    "INGEST_CLASS",
+    "INGEST_QUEUE",
+    "INGEST_WORKFLOW",
+    "MAX_COLLECTIONS",
+    "SEARCH_BUCKET",
+    "WORKFLOW_CLASSES",
+    "Collection",
+    "CollectionArchiving",
+    "CollectionDeleted",
+    "CollectionImpact",
+    "CollectionLookup",
+    "CollectionRepository",
+    "CollectionSearch",
+    "Collections",
+    "Document",
+    "DocumentContent",
+    "DocumentInfo",
+    "DocumentReader",
+    "DocumentRepository",
+    "DocumentSection",
+    "DocumentStatus",
+    "DocumentText",
+    "DocumentUnreadableError",
+    "Documents",
+    "KnowledgeTables",
+    "KnowledgeTablesFor",
+    "LevelGroups",
+    "Library",
+    "ListedDocument",
+    "Passage",
+    "SearchGateway",
+    "SearchHit",
+    "UploadResult",
+    "access_level",
+    "acl_groups",
+    "api_visible",
+    "audit_actor",
+    "can_change_access",
+    "can_view",
+    "clean_filename",
+    "ingest_job",
+    "ingest_job_id",
+    "is_manager",
+    "module_level",
+    "require_active",
+    "require_level",
+    "search_groups",
+]

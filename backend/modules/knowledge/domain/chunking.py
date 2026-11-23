@@ -52,7 +52,8 @@ def _table_pieces(table: Table, max_tokens: int) -> list[str]:
     if estimate_tokens(whole) <= max_tokens:
         return [whole]
     header, body = rows[0], rows[1:]
-    pieces, group = [], []
+    pieces: list[str] = []
+    group: list[tuple[str, ...]] = []
     for row in body:
         candidate = render_table((header, *group, row))
         if group and estimate_tokens(candidate) > max_tokens:
@@ -99,7 +100,8 @@ def _split_piece(piece: str, level: int, max_tokens: int) -> list[str]:
             return _pack(sub, level + 1, max_tokens)
         return _split_piece(piece, level + 1, max_tokens)
     limit = int(max_tokens * CHUNK_CHARS_PER_TOKEN)        # son çare: kelime sınırında sert bölme
-    parts, current = [], ""
+    parts: list[str] = []
+    current = ""
     for word in piece.split(" "):
         if current and len(current) + 1 + len(word) > limit:
             parts.append(current)
@@ -151,7 +153,7 @@ def chunk(blocks: list[Block], max_tokens: int = MAX_TOKENS) -> list[Chunk]:  # 
             text = normalize(join_lines(normalize(block.text)))
             for piece in _split_long(text, max_tokens) if text else []:
                 current.items.append((piece, block.page, block.page_to or block.page, False))
-        elif isinstance(block, Table):
+        else:
             for piece in _table_pieces(block, max_tokens):
                 current.items.append((normalize(piece), block.page, block.page, True))
     if current.items:

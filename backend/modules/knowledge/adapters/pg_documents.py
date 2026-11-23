@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +22,7 @@ _SELECT = """
 """
 
 
-def _document(r) -> Document:
+def _document(r: Row[Any]) -> Document:
     return Document(r.id, r.tenant_id, r.collection_id, r.filename, r.mime_type, r.object_key, r.size_bytes,
                     r.sha256, r.version, DocumentStatus(r.status), r.error, r.page_count, r.chunk_count,
                     r.created_at, r.updated_at, r.deleted_at)

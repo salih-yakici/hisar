@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -80,7 +81,7 @@ class CollectionsService:
                 clean_description(description) if description_set else current.description,
                 after[0], api_access=api_access if api_changed else None, view=after[1], edit=after[2], delete=after[3],
             )
-            detail: dict = {"by": actor.subject}
+            detail: dict[str, Any] = {"by": actor.subject}
             if access_changed:
                 for key, old, new in zip(("groups", "view_groups", "edit_groups", "delete_groups"), before, after,
                                          strict=True):

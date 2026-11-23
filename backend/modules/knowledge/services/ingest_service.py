@@ -127,7 +127,7 @@ class IngestService:
         """Yeni sürüm ready: eski sürüm nesneleri gereksiz. Başarısızsa süpürücü toplar."""
         try:
             objects = await self._store.document_objects(tenant_id)
-            keys = [k for k in objects.get(doc.id, (None, []))[1] if k != doc.object_key]
+            keys = [k for k in objects.get(doc.id, (None, list[str]()))[1] if k != doc.object_key]
             if keys:
                 await self._store.delete(keys)
         except Exception:

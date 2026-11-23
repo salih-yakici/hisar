@@ -2,11 +2,12 @@
 tenant_id. İş akışı transaction'ında `datasource.session()` ile de kullanılır (workflows/knowledge)."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
@@ -92,11 +93,11 @@ class PgDocumentJobs:
                                                         "reason": "retention", "retention_days": retention_days})
         return len(rows)
 
-    async def _audit(self, action: str, document_id: UUID, detail: dict) -> None:
+    async def _audit(self, action: str, document_id: UUID, detail: dict[str, Any]) -> None:
         await self._log.append(action, str(document_id), detail)
 
 
-def _acl(row) -> tuple[str, ...]:
+def _acl(row: Row[Any]) -> tuple[str, ...]:
     """Parça ACL'i = koleksiyonu kullanabilen grupların birleşimi (YT3 §4); kullanır boşsa boş."""
     return use_groups(Grants(tuple(row.allowed_groups), tuple(row.view_groups), tuple(row.edit_groups),
                              tuple(row.delete_groups)))
@@ -107,6 +108,6 @@ class PgTenantJobScope:
         self._sessions, self._audit = sessions, audit
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgDocumentJobs]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgDocumentJobs]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgDocumentJobs(s, tenant_id, self._audit)

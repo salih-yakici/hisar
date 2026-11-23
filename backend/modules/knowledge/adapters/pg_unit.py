@@ -3,7 +3,7 @@ kullanmaz. Tablolar + iş kuyruğu (DBOS, verisiyle aynı transaction) + denetim
 kısıtlar. Olay aboneleri yok: API'de koleksiyon silme yok (silme olayının tüketicileri portal sürecinde)."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -40,6 +40,6 @@ class PgKnowledgeScope:
         self._audit, self._idempotency = audit, idempotency
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgKnowledgeUnit]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgKnowledgeUnit]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgKnowledgeUnit(s, tenant_id, self._defaults, self._jobs, self._audit, self._idempotency)
