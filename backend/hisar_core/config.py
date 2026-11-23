@@ -11,6 +11,7 @@ dosyasında dursa bile. Sunucuda her servise yalnızca kendi değişkenleri veri
 """
 from functools import lru_cache
 from pathlib import Path
+from typing import TypedDict
 
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
@@ -131,7 +132,13 @@ class CoreSettings(LogSettings):
     model_backend: str = "ollama"
 
 
-def docs_urls(*, expose: bool) -> dict:
+class DocsUrls(TypedDict, total=False):
+    docs_url: str | None
+    redoc_url: str | None
+    openapi_url: str | None
+
+
+def docs_urls(*, expose: bool) -> DocsUrls:
     """FastAPI belge uçları; kapalıysa hiç tanımlanmaz (scripts/openapi.py app.openapi() kullanır)."""
     return {} if expose else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 

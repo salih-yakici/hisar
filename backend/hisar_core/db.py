@@ -1,11 +1,15 @@
 import logging
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import UUID
 
 import psycopg
 from sqlalchemy import CursorResult, Engine, Executable, create_engine, event, make_url, text
+from sqlalchemy.engine import Dialect
+from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import ConnectionPoolEntry
 
 from hisar_core.config import db_credentials, get_settings, required
 from hisar_core.vault import DbCredentials
@@ -39,7 +43,8 @@ def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
     creds.start()
 
     @event.listens_for(engine, "do_connect")
-    def _connect(dialect, conn_rec, cargs, cparams):
+    def _connect(dialect: Dialect, conn_rec: ConnectionPoolEntry, cargs: tuple[Any, ...],
+                 cparams: dict[str, Any]) -> DBAPIConnection:
         cparams["user"], cparams["password"] = creds.current()
         try:
             return dialect.connect(*cargs, **cparams)
@@ -51,7 +56,7 @@ def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
             return dialect.connect(*cargs, **cparams)
 
 
-def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
+def make_engine(url: str | None = None, **kwargs: Any) -> AsyncEngine:
     url = required(url or get_settings().database_url, "DATABASE_URL")
     # 3. tur Z2: hata mesajında SQL parametreleri (e-posta, 1.3'te doküman metni) olmasın
     kwargs.setdefault("hide_parameters", True)
@@ -62,7 +67,7 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
     return engine
 
 
-def make_sync_engine(url: str, **kwargs) -> Engine | None:
+def make_sync_engine(url: str, **kwargs: Any) -> Engine | None:
     """DBOS sistem veritabanı (eşzamanlı, psycopg) için aynı kimlik kaynağı; kasa parolası yoksa None (DBOS adresten
     kendi motorunu kurar)."""
     creds = _rotating_credentials(url)
@@ -77,7 +82,7 @@ def make_sync_engine(url: str, **kwargs) -> Engine | None:
 @asynccontextmanager
 async def tenant_session(
     sessionmaker: async_sessionmaker[AsyncSession], tenant_id: UUID
-) -> AsyncIterator[AsyncSession]:
+) -> AsyncGenerator[AsyncSession]:
     """Kiracı bağlamlı işlem. Bağlam işlem sonunda düşer, havuzdaki bağlantıya sızmaz.
 
     SET LOCAL bind parametresi almaz; set_config(..., true) onun parametreli

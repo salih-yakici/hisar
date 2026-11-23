@@ -15,7 +15,7 @@ import base64
 from typing import Protocol
 
 from hisar_core.secretbox import SecretBox, SecretBoxError
-from hisar_core.vault import OpenBaoSecrets
+from hisar_core.vault import JsonObject, OpenBaoSecrets, TransitApi, engines
 
 CryptoError = SecretBoxError          # çağıranlar tek hata türünü yakalar (eski adı da geçerli)
 PREFIX = "bao:"
@@ -49,16 +49,19 @@ class TransitCrypto:
     def __init__(self, secrets: OpenBaoSecrets, key: str, mount: str = TRANSIT_MOUNT) -> None:
         self._secrets, self._key, self._mount = secrets, key, mount
 
+    def _transit(self) -> TransitApi:
+        return engines(self._secrets.client()).transit
+
     def _encrypt(self, plain: str, aad: str) -> str:
-        out = self._secrets.client().secrets.transit.encrypt_data(name=self._key, plaintext=_b64(plain),
-                                                                    context=_b64(aad), mount_point=self._mount)
-        return PREFIX + out["data"]["ciphertext"].removeprefix("vault:")
+        out = self._transit().encrypt_data(name=self._key, plaintext=_b64(plain), context=_b64(aad),
+                                           mount_point=self._mount)
+        return PREFIX + str(out["data"]["ciphertext"]).removeprefix("vault:")
 
     def _decrypt(self, token: str, aad: str) -> str:
-        out = self._secrets.client().secrets.transit.decrypt_data(
+        out = self._transit().decrypt_data(
             name=self._key, ciphertext="vault:" + token.removeprefix(PREFIX), context=_b64(aad),
             mount_point=self._mount)
-        return base64.b64decode(out["data"]["plaintext"]).decode()
+        return base64.b64decode(str(out["data"]["plaintext"])).decode()
 
     async def seal(self, plain: str, aad: str) -> str:
         try:
@@ -77,10 +80,10 @@ class TransitCrypto:
     async def rewrap(self, token: str, aad: str) -> str:
         """Eski anahtar sürümünü güncel sürüme çevirir (kasa döndürmesinden sonra; düz metin kasadan çıkmaz)."""
         def call() -> str:
-            out = self._secrets.client().secrets.transit.rewrap_data(
+            out = self._transit().rewrap_data(
                 name=self._key, ciphertext="vault:" + token.removeprefix(PREFIX), context=_b64(aad),
                 mount_point=self._mount)
-            return PREFIX + out["data"]["ciphertext"].removeprefix("vault:")
+            return PREFIX + str(out["data"]["ciphertext"]).removeprefix("vault:")
         try:
             return await asyncio.to_thread(call)
         except Exception as exc:
@@ -121,38 +124,40 @@ class TransitSigner:
     def __init__(self, secrets: OpenBaoSecrets, key: str, mount: str = TRANSIT_MOUNT) -> None:
         self._secrets, self._key, self._mount = secrets, key, mount
 
-    def _read(self) -> dict:
-        return self._secrets.client().secrets.transit.read_key(name=self._key, mount_point=self._mount)["data"]
+    def _read(self) -> JsonObject:
+        data: JsonObject = engines(self._secrets.client()).transit.read_key(name=self._key,
+                                                                            mount_point=self._mount)["data"]
+        return data
 
-    def public_jwks(self) -> dict:
+    def public_jwks(self) -> JsonObject:
         """Bütün sürümlerin açık anahtarları (döndürmede eski imzalar da doğrulanır)."""
-        keys = self._read()["keys"]
-        return {"keys": [{**_pem_to_jwk(info["public_key"]), "kid": f"{self._key}-v{v}", "use": "sig", "alg": "RS256"}
-                         for v, info in sorted(keys.items(), key=lambda kv: int(kv[0]))]}
+        keys: dict[str, JsonObject] = self._read()["keys"]
+        return {"keys": [{**_pem_to_jwk(str(info["public_key"])), "kid": f"{self._key}-v{v}", "use": "sig",
+                          "alg": "RS256"} for v, info in sorted(keys.items(), key=lambda kv: int(kv[0]))]}
 
-    def _build(self, claims: dict) -> str:
+    def _build(self, claims: JsonObject) -> str:
         version = int(self._read()["latest_version"])
         header = {"alg": "RS256", "typ": "JWT", "kid": f"{self._key}-v{version}"}
         signing_input = f"{_b64json(header)}.{_b64json(claims)}"
-        out = self._secrets.client().secrets.transit.sign_data(
+        out = engines(self._secrets.client()).transit.sign_data(
             name=self._key, hash_input=base64.b64encode(signing_input.encode()).decode(), hash_algorithm="sha2-256",
             signature_algorithm="pkcs1v15", mount_point=self._mount, key_version=version)
-        raw = base64.b64decode(out["data"]["signature"].split(":", 2)[2])
+        raw = base64.b64decode(str(out["data"]["signature"]).split(":", 2)[2])
         return f"{signing_input}.{base64.urlsafe_b64encode(raw).decode().rstrip('=')}"
 
-    async def sign_jwt(self, claims: dict) -> str:
+    async def sign_jwt(self, claims: JsonObject) -> str:
         try:
             return await asyncio.to_thread(self._build, claims)
         except Exception as exc:
             raise CryptoError(f"imzalanamadı ({self._key}: {type(exc).__name__})") from exc
 
 
-def _b64json(obj: dict) -> str:
+def _b64json(obj: JsonObject) -> str:
     import json
     return base64.urlsafe_b64encode(json.dumps(obj, separators=(",", ":")).encode()).decode().rstrip("=")
 
 
-def _pem_to_jwk(pem: str) -> dict:
+def _pem_to_jwk(pem: str) -> dict[str, str]:
     """PEM RSA açık anahtarı → JWK (n, e)."""
     from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
     from cryptography.hazmat.primitives.serialization import load_pem_public_key

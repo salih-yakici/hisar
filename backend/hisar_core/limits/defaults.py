@@ -3,6 +3,7 @@ import re
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from hisar_core.limits.catalog import BOUNDS, FLAGS, Limit, Scope, scope_of
 
@@ -21,7 +22,8 @@ def load_defaults(path: Path) -> Mapping[Limit, int]:
     seen: set[Limit] = set()
     problems: list[str] = []
     for section in Scope:
-        for name, value in (raw.get(section.value) or {}).items():
+        entries: dict[str, Any] = raw.get(section.value) or {}
+        for name, value in entries.items():
             try:
                 limit = Limit(name)
             except ValueError:

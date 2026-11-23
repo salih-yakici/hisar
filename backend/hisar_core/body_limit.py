@@ -7,23 +7,28 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
 _TOO_LARGE = json.dumps({"error": {"code": "payload_too_large", "message": "İstek gövdesi çok büyük",
                                    "request_id": ""}}).encode()
 
 
 class BodyLimitMiddleware:
-    def __init__(self, app, max_bytes: int, applies: Callable[[str], bool] = lambda _path: True) -> None:
+    def __init__(self, app: ASGIApp, max_bytes: int, applies: Callable[[str], bool] = lambda _path: True) -> None:
         self.app, self.max_bytes, self.applies = app, max_bytes, applies
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or not self.applies(scope.get("path", "")):
-            return await self.app(scope, receive, send)
-        length = dict(scope.get("headers") or []).get(b"content-length")
+            await self.app(scope, receive, send)
+            return
+        headers: dict[bytes, bytes] = dict(scope.get("headers") or [])
+        length = headers.get(b"content-length")
         if length is not None and (not length.isdigit() or int(length) > self.max_bytes):
-            return await _reject(send)
+            await _reject(send)
+            return
         seen = 0
 
-        async def limited_receive():
+        async def limited_receive() -> Message:
             nonlocal seen
             message = await receive()
             if message["type"] == "http.request":
@@ -42,7 +47,7 @@ class _TooLargeError(Exception):
     pass
 
 
-async def _reject(send) -> None:
+async def _reject(send: Send) -> None:
     await send({"type": "http.response.start", "status": 413,
                 "headers": [(b"content-type", b"application/json"),
                             (b"content-length", str(len(_TOO_LARGE)).encode())]})

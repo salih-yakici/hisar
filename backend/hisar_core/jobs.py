@@ -23,10 +23,13 @@ class Job:
 
     def __post_init__(self) -> None:
         # DBOS'ta yalnızca kimlik (§2): metin, sayı ya da UUID (metne çevrilir); başka tür kabul edilmez
-        args = tuple(str(a) if isinstance(a, UUID) else a for a in self.args)
-        if any(isinstance(a, bool) or not isinstance(a, str | int) for a in args):
+        if not all(_is_id(a) for a in self.args):     # tiplenmemiş çağıran da olabilir: biçim çalışmada denetlenir
             raise TypeError("iş argümanı yalnızca kimlik olabilir (str, int, UUID)")
-        object.__setattr__(self, "args", args)
+        object.__setattr__(self, "args", tuple(str(a) if isinstance(a, UUID) else a for a in self.args))
+
+
+def _is_id(value: object) -> bool:
+    return isinstance(value, str | int | UUID) and not isinstance(value, bool)
 
 
 class Jobs(Protocol):

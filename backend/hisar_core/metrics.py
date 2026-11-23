@@ -8,8 +8,9 @@ Kiracı etiket DEĞİL — kiracı sayısı büyüdükçe seri patlar; kiracı k
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from typing import Protocol
 
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest, start_http_server
@@ -167,7 +168,7 @@ def install(app: FastAPI, port: int | None) -> None:
 
 
 @contextmanager
-def serve(port: int | None) -> Iterator[None]:
+def serve(port: int | None) -> Generator[None]:
     """Uygulama ömrü boyunca ayrı metrik sunucusu (yalnızca port verilmişse)."""
     if port is None:
         yield
@@ -181,7 +182,12 @@ def serve(port: int | None) -> Iterator[None]:
         thread.join(timeout=_SHUTDOWN_WAIT_S)
 
 
-def observe_reconciled(changes) -> None:
+class _Change(Protocol):
+    @property
+    def action(self) -> str: ...
+
+
+def observe_reconciled(changes: Iterable[_Change]) -> None:
     """Model uzlaştırıcısının değişiklikleri (eylem başına sayaç)."""
     for c in changes:
         MODEL_RECONCILED.labels(c.action).inc()

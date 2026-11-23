@@ -22,6 +22,7 @@ import jwt
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
+from hisar_core.json_values import is_array
 from hisar_core.jwks import JwksCache
 from hisar_core.permissions import ALL, Perm, expand
 from hisar_core.resource_access import effective_groups
@@ -148,7 +149,7 @@ async def org_token_headers() -> dict[str, str]:
     return {ORG_TOKEN_HEADER: token} if token else {}
 
 
-def _strings(value) -> frozenset[str]:
+def _strings(value: object) -> frozenset[str]:
     if isinstance(value, str):
         return frozenset({value})
-    return frozenset(v for v in value if isinstance(v, str)) if isinstance(value, list) else frozenset()
+    return frozenset(v for v in value if isinstance(v, str)) if is_array(value) else frozenset()

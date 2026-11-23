@@ -6,8 +6,12 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import BinaryIO
+from typing import TYPE_CHECKING, BinaryIO
+
+if TYPE_CHECKING:
+    from hisar_core.limits import Limit
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ def check_archive(data: bytes | BinaryIO, bounds: ArchiveBounds) -> None:
             raise ArchiveTooLargeError(f"açılmış boyut {bounds.max_unpacked_bytes} baytı aşıyor")
 
 
-def bounds_from(limits) -> ArchiveBounds:
+def bounds_from(limits: Mapping[Limit, int]) -> ArchiveBounds:
     """Etkin kısıtlardan (Mapping[Limit, int]); anahtarlar global, kiracı değiştiremez."""
     from hisar_core.limits import Limit
 

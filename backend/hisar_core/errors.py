@@ -7,16 +7,17 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from enum import StrEnum
 from http import HTTPStatus
 from types import MappingProxyType
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from hisar_core import metrics
+from hisar_core.json_values import is_array, is_object
 from hisar_core.log import request_id_var, tenant_id_var
 
 REQUEST_ID_HEADER = "x-request-id"
@@ -95,26 +96,27 @@ def relay(status: int, body: object, fallback: str, allow: Mapping[str, int]) ->
     - yalnızca çağıranın izin tablosundaki (`allow`, modülde tanımlı) kod geçer, durumu tablodan;
     - yukarının 5xx'i, tanınmayan kod ya da okunamayan gövde `fallback` (502);
     - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue}."""
-    error = body.get("error") if isinstance(body, dict) and status < HTTPStatus.INTERNAL_SERVER_ERROR else None
-    code = error.get("code") if isinstance(error, dict) else None
-    if not isinstance(error, dict) or not isinstance(code, str) or code not in allow:
+    error = body.get("error") if is_object(body) and status < HTTPStatus.INTERNAL_SERVER_ERROR else None
+    code = error.get("code") if is_object(error) else None
+    if not is_object(error) or not isinstance(code, str) or code not in allow:
         return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})")
     message = str(error.get("message") or "")[:RELAY_MESSAGE_MAX]
     return AppError(code, allow[code], message, _relayed_details(error.get("details")))
 
 
 def _relayed_details(raw: object) -> list[dict[str, str]]:
-    items = raw if isinstance(raw, list) else []
-    return [{"field": d["field"], "issue": d["issue"]} for d in items
-            if isinstance(d, dict) and all(isinstance(d.get(k), str) and _DETAIL_TEXT.fullmatch(d[k])
-                                           for k in ("field", "issue"))][:RELAY_DETAILS_MAX]
+    items = raw if is_array(raw) else []
+    return [{"field": field, "issue": issue} for d in items
+            if is_object(d) and isinstance(field := d.get("field"), str) and isinstance(issue := d.get("issue"), str)
+            and _DETAIL_TEXT.fullmatch(field) and _DETAIL_TEXT.fullmatch(issue)][:RELAY_DETAILS_MAX]
 
 
-def _body(code: str, message: str, request_id: str, details: list[dict[str, str]] | None = None) -> dict:
-    body: dict = {"error": {"code": code, "message": message, "request_id": request_id}}
+def _body(code: str, message: str, request_id: str,
+          details: list[dict[str, str]] | None = None) -> dict[str, dict[str, object]]:
+    error: dict[str, object] = {"code": code, "message": message, "request_id": request_id}
     if details:
-        body["error"]["details"] = details
-    return body
+        error["details"] = details
+    return {"error": error}
 
 
 def install(app: FastAPI, service: str, metrics_port: int | None = None, *, adopt_request_id: bool = False) -> None:
@@ -126,7 +128,7 @@ def install(app: FastAPI, service: str, metrics_port: int | None = None, *, adop
     metrics.install(app, metrics_port)
 
     @app.middleware("http")
-    async def request_id(request: Request, call_next):
+    async def request_id(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         incoming = request.headers.get(REQUEST_ID_HEADER, "") if adopt_request_id else ""
         rid = incoming if _REQUEST_ID.fullmatch(incoming) else uuid.uuid4().hex
         request.state.request_id = rid

@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol, cast
 
 import hvac
 from hvac import exceptions as hvac_errors
@@ -28,6 +28,62 @@ log = logging.getLogger("hisar.vault")
 
 class VaultError(RuntimeError):
     """Kasaya ulaşılamadı, giriş reddedildi ya da yol yok (değer içermez)."""
+
+
+# --- hvac'ın kullanılan uçları (kütüphane tiplenmemiş: yanıtlar JSON nesnesi) ----------------------------------
+JsonObject = dict[str, Any]
+
+
+class TransitApi(Protocol):
+    def encrypt_data(self, *, name: str, plaintext: str, context: str, mount_point: str) -> JsonObject: ...
+    def decrypt_data(self, *, name: str, ciphertext: str, context: str, mount_point: str) -> JsonObject: ...
+    def rewrap_data(self, *, name: str, ciphertext: str, context: str, mount_point: str) -> JsonObject: ...
+    def read_key(self, *, name: str, mount_point: str) -> JsonObject: ...
+    def sign_data(self, *, name: str, hash_input: str, hash_algorithm: str, signature_algorithm: str,
+                  mount_point: str, key_version: int) -> JsonObject: ...
+
+
+class _KvV2Api(Protocol):
+    def read_secret_version(self, *, path: str, mount_point: str, raise_on_deleted_version: bool) -> JsonObject: ...
+
+
+class _KvApi(Protocol):
+    @property
+    def v2(self) -> _KvV2Api: ...
+
+
+class _DatabaseApi(Protocol):
+    def get_static_credentials(self, *, name: str, mount_point: str) -> JsonObject: ...
+
+
+class SecretsEngines(Protocol):
+    @property
+    def kv(self) -> _KvApi: ...
+    @property
+    def transit(self) -> TransitApi: ...
+    @property
+    def database(self) -> _DatabaseApi: ...
+
+
+class _AppRoleApi(Protocol):
+    def login(self, *, role_id: str, secret_id: str) -> JsonObject: ...
+
+
+class _AuthApi(Protocol):
+    @property
+    def approle(self) -> _AppRoleApi: ...
+
+
+class _HvacClient(Protocol):
+    @property
+    def secrets(self) -> SecretsEngines: ...
+    @property
+    def auth(self) -> _AuthApi: ...
+
+
+def engines(client: hvac.Client) -> SecretsEngines:
+    """İstemcinin gizli motorları, kullanılan uçlarıyla tipli (hvac'ta tip bilgisi yok: dış kütüphane sınırı)."""
+    return cast(_HvacClient, client).secrets
 
 
 class Secrets(Protocol):
@@ -76,7 +132,7 @@ class OpenBaoSecrets:
             raise VaultError(f"kasa kimlik dosyası okunamadı ({self._config.approle_file})") from exc
         try:
             client = self._factory(url=self._config.addr, timeout=LOGIN_TIMEOUT_S)
-            auth = client.auth.approle.login(role_id=role_id, secret_id=secret_id)["auth"]
+            auth = cast(_HvacClient, client).auth.approle.login(role_id=role_id, secret_id=secret_id)["auth"]
         except hvac_errors.VaultError as exc:
             raise VaultError(f"kasaya giriş reddedildi ({type(exc).__name__})") from exc
         except Exception as exc:
@@ -91,8 +147,8 @@ class OpenBaoSecrets:
 
     def read(self, path: str) -> dict[str, str]:
         try:
-            got = self.client().secrets.kv.v2.read_secret_version(path=path, mount_point=self._config.mount,
-                                                                   raise_on_deleted_version=True)
+            got = engines(self.client()).kv.v2.read_secret_version(path=path, mount_point=self._config.mount,
+                                                                    raise_on_deleted_version=True)
         except hvac_errors.Forbidden as exc:
             raise VaultError(f"kasa yolu bu servise kapalı: {path}") from exc
         except hvac_errors.InvalidPath as exc:
@@ -137,8 +193,8 @@ class DbCredentials:
     def fetch(self) -> bool:
         """Kasadan okur; parola değiştiyse True."""
         try:
-            got = self._secrets.client().secrets.database.get_static_credentials(name=self._role,
-                                                                                  mount_point=self._mount)
+            got = engines(self._secrets.client()).database.get_static_credentials(name=self._role,
+                                                                                   mount_point=self._mount)
         except hvac_errors.VaultError as exc:
             raise VaultError(f"veritabanı parolası okunamadı: {self._role} ({type(exc).__name__})") from exc
         except VaultError:
@@ -146,9 +202,10 @@ class DbCredentials:
         except Exception as exc:
             raise VaultError(f"kasaya ulaşılamadı ({type(exc).__name__})") from exc
         data = got["data"]
+        user, password = str(data["username"]), str(data["password"])
         with self._lock:
-            changed = bool(self._password) and data["password"] != self._password
-            self._user, self._password = data["username"], data["password"]
+            changed = bool(self._password) and password != self._password
+            self._user, self._password = user, password
             self._next = self._clock() + max(float(data.get("ttl") or 0), self.MIN_WAIT_S)
         if changed:
             log.info("vault.db_password_rotated", extra={"role": self._role})

@@ -69,23 +69,30 @@ addopts = "-m 'not live'"
 # Tür denetleyicisi (ANAYASA §4.2.10, §8; ADR-094): npm `pyright` 1.1.414, kilitli `tools/pyright/`. Ürün kodu;
 # tests ve migrations dışarıda (§15.33). Eski dosyalar standart kipte (`tests/baselines/pyright_standard.json`),
 # bugünkü hataları `pyright_errors.json` tabanında; yeni dosya `strict` listesindeki bir yolun altında olmalı.
-# Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23).
+# Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23). hisar_core
+# strict; `objectstore.py` aiobotocore / botocore tip saplaması olmadan strict'e giremez (DZ4 adım 11, TL kararı).
 include = ["hisar_core", "modules", "apps", "scripts"]
 pythonVersion = "3.12"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
-strict = ["hisar_core/vault_files.py", "hisar_core/processes.py", "hisar_core/headers.py",
-          "hisar_core/gateway_errors.py", "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py",
+strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_limit.py", "hisar_core/config.py",
+          "hisar_core/crypto.py", "hisar_core/db.py", "hisar_core/digest.py", "hisar_core/drain.py",
+          "hisar_core/durable.py", "hisar_core/errors.py", "hisar_core/frontmatter.py", "hisar_core/gateway_errors.py",
+          "hisar_core/group_refs_sql.py", "hisar_core/headers.py", "hisar_core/http.py", "hisar_core/identity.py",
+          "hisar_core/job_token.py", "hisar_core/jobs.py", "hisar_core/json_values.py", "hisar_core/jwks.py",
+          "hisar_core/log.py", "hisar_core/metrics.py", "hisar_core/org_token.py", "hisar_core/permissions.py",
+          "hisar_core/processes.py", "hisar_core/ratelimit.py", "hisar_core/resource_access.py",
+          "hisar_core/sealedbox.py", "hisar_core/secretbox.py", "hisar_core/service_token.py", "hisar_core/text.py",
+          "hisar_core/urls.py", "hisar_core/vault.py", "hisar_core/vault_files.py", "hisar_core/limits",
+          "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py",
           "modules/connections/services/provisioning.py", "modules/connections/workflows/provision.py",
           "modules/platform/domain/timezones.py", "modules/platform/adapters/pg_tenant_timezones.py",
           "modules/harness/services/tenant_clock.py", "modules/connections/contract/values.py",
-          "apps/portal_api/api/platform/change_schemas.py",
-          "modules/voice/contract/values.py", "hisar_core/group_refs_sql.py",
+          "apps/portal_api/api/platform/change_schemas.py", "modules/voice/contract/values.py",
           "apps/ops_api/config.py", "modules/harness/services/token_budget.py",
-          "hisar_core/digest.py", "hisar_core/jwks.py", "hisar_core/http.py",
           "modules/platform/adapters/keycloak_admin.py", "modules/conversations/services/actors.py",
-          "apps/ops_api/commands/jobs.py", "hisar_core/drain.py", "apps/ingest_worker/adapters/no_gauge.py",
+          "apps/ops_api/commands/jobs.py", "apps/ingest_worker/adapters/no_gauge.py",
           "modules/knowledge/adapters/no_reranker.py", "modules/studio/adapters/cached_wait_phrases.py",
           "modules/voice/adapters/whisper_transcriber.py", "modules/voice/adapters/voxcpm_synthesizer.py",
           "modules/marketplace/adapters/mustache_tags.py", "modules/knowledge/adapters/parsers/__init__.py",

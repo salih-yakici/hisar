@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 import jwt
@@ -25,7 +26,7 @@ REUSE_MARGIN_S = 60          # bitmesine bundan az kalan belirteç yeniden imzal
 class JobTokens:
     """İmzalayan taraf: kurum başına belirteç süresince önbellekte (her iç çağrıda kasaya gidilmez)."""
 
-    def __init__(self, sign: Callable[[dict], Awaitable[str]], issuer: str, audience: str, ttl_s: int = TTL_S,
+    def __init__(self, sign: Callable[[dict[str, Any]], Awaitable[str]], issuer: str, audience: str, ttl_s: int = TTL_S,
                  clock: Callable[[], float] = time.time) -> None:
         self._sign, self._issuer, self._audience, self._ttl, self._clock = sign, issuer, audience, ttl_s, clock
         self._cache: dict[UUID, tuple[str, float]] = {}
@@ -46,7 +47,7 @@ class JobTokenVerifier:
     """Doğrulayan taraf: açık anahtarlar (kasadan çıkarılmış JWKS); `kid` imzalayan anahtarın adını taşır ve `iss`
     ile aynı olmalı (bir anahtarın imzası başka çağıran adına geçmez)."""
 
-    def __init__(self, jwks: dict, audience: str, issuers: frozenset[str]) -> None:
+    def __init__(self, jwks: dict[str, Any], audience: str, issuers: frozenset[str]) -> None:
         self._audience, self._issuers = audience, issuers
         self._keys = {k.key_id: k for k in jwt.PyJWKSet.from_dict(jwks).keys} if jwks.get("keys") else {}
 

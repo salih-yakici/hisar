@@ -38,7 +38,7 @@ class PgLimitStore:
         )
         await self._audit(tenant_id, limit, {"old": old, "new": new, "by": actor, "reason": reason})
 
-    async def _audit(self, tenant_id: UUID, limit: Limit, detail: dict) -> None:
+    async def _audit(self, tenant_id: UUID, limit: Limit, detail: dict[str, object]) -> None:
         await self._s.execute(
             text("""
                 INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)

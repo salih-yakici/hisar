@@ -18,12 +18,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
-from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from functools import wraps
-from typing import Any, Literal, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, TypedDict, TypeVar
 from uuid import UUID
 
 from dbos import (
@@ -34,8 +34,9 @@ from dbos import (
     DBOSConfiguredInstance,
     DBOSPortableJSONSerializer,
     EnqueueOptions,
+    WorkflowHandleAsync,
 )
-from sqlalchemy import event, text
+from sqlalchemy import Connection, event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
@@ -43,6 +44,9 @@ from hisar_core import metrics
 from hisar_core.config import get_settings
 from hisar_core.db import make_sync_engine
 from hisar_core.jobs import Job, Queue, Schedule
+
+if TYPE_CHECKING:
+    from prometheus_client.core import GaugeMetricFamily
 
 SCHEMA = "dbos"
 APP_ROLE = "hisar_app"
@@ -112,7 +116,10 @@ class DbosJobs:
         if job.delay_s:
             options["delay_seconds"] = job.delay_s
         conn = await self._session.connection()
-        await conn.run_sync(lambda sync_conn: self._client.enqueue_in_transaction(sync_conn, options, *job.args))
+
+        def enqueue(sync_conn: Connection) -> None:
+            self._client.enqueue_in_transaction(sync_conn, options, *job.args)
+        await conn.run_sync(enqueue)
 
 
 class DbosJobResults:
@@ -122,7 +129,7 @@ class DbosJobResults:
         self._client, self._polling_s = client, polling_s
 
     async def wait(self, job_id: str, timeout_s: float) -> str | None:
-        handle = await self._client.retrieve_workflow_async(job_id)
+        handle: WorkflowHandleAsync[object] = await self._client.retrieve_workflow_async(job_id)
         try:
             result = await asyncio.wait_for(handle.get_result(polling_interval_sec=self._polling_s), timeout_s)
         except TimeoutError:
@@ -350,7 +357,7 @@ class JobsCollector:
     def __init__(self, client: DBOSClient, queues: Sequence[str]) -> None:
         self._client, self._queues = client, list(queues)
 
-    def collect(self):  # prometheus_client Collector arayüzü (kazıma iş parçacığında, eşzamanlı)
+    def collect(self) -> Iterator[GaugeMetricFamily]:  # prometheus_client Collector arayüzü (kazıma iş parçacığında)
         from prometheus_client.core import GaugeMetricFamily
 
         queued = GaugeMetricFamily("hisar_jobs_queued", "Kuyrukta bekleyen iş", labels=["queue"])
