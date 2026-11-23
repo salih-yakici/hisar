@@ -110,7 +110,8 @@ def step_matches(expected: str, step_tool: str, ancestors: tuple[str, ...] | lis
     """Beklenen araç, alt asistan yoluyla (ADR-054): `assistant:<ad>/<araç>` ya da
     `assistant:<a>/assistant:<b>/<araç>` —
     adım o alt asistan(lar)ın içinde olmalı (önekler adımın en yakın üst asistanları). Öneksiz: `tool_matches`."""
-    rest, chain = expected.strip(), []
+    rest = expected.strip()
+    chain: list[str] = []
     while rest.lower().startswith("assistant:") and "/" in rest:
         head, rest = rest.split("/", 1)
         chain.append(head.strip().lower())

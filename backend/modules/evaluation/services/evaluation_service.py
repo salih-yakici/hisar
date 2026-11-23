@@ -6,6 +6,8 @@ Web isteğinde çalışır; koşuyu işçideki `EvalRunner` yürütür. Asistan 
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -40,14 +42,14 @@ from modules.evaluation.domain.suggest import (
     suggest_prompt,
     suggest_record,
 )
-from modules.evaluation.ports import CaseImporter, EvalScope
+from modules.evaluation.ports import CaseImporter, EvalScope, EvalUnit
 from modules.knowledge.contract import Library
 from modules.studio.contract import Definition, fingerprint, require_level
 
 RUN_HISTORY = 20
 
 
-def agent_rules(limits) -> AgentRules:
+def agent_rules(limits: Mapping[Limit, int]) -> AgentRules:
     return AgentRules(limits[Limit.EVAL_MOCKS_PER_CASE], limits[Limit.EVAL_MOCK_BYTES_PER_CASE],
                       limits[Limit.EVAL_PATTERN_MAX_CHARS])
 
@@ -176,7 +178,7 @@ class EvaluationService:
                                     detail={"by": actor.subject, "calls": len(reply.recorded)})
         return Recording(case, reply.answer, reply.steps, truncated)
 
-    async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict]:
+    async def mock_tools(self, actor: Principal, assistant_id: UUID) -> list[dict[str, Any]]:
         actor.require(Perm.EVALUATION_VIEW)
         async with self._scope(actor.tenant_id) as unit:
             await _assistant(unit, actor, assistant_id)
@@ -211,6 +213,6 @@ class EvaluationService:
         return updated
 
 
-async def _assistant(unit, actor: Principal, assistant_id: UUID) -> EvalAssistant:
+async def _assistant(unit: EvalUnit, actor: Principal, assistant_id: UUID) -> EvalAssistant:
     """Değerlendirme uçları modül izninde (YT3 kapsam dışı) ama kullanamadığı asistan kişiye yok (404)."""
     return require_level(actor, await unit.assistants.get(assistant_id), Level.USE)

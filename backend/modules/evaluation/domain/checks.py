@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from modules.evaluation.contract import EvalCase, Verdict, args_match, step_matches
 from modules.evaluation.domain.cases import norm
@@ -28,15 +29,16 @@ class Checks:
     must_include_ok: bool | None
     source_ok: bool | None
     refuse_ok: bool | None
-    notes: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list[str])
 
 
 def cited_numbers(answer: str) -> set[int]:
     return {int(n) for n in re.findall(r"\[(\d{1,3})\]", answer)}
 
 
-def checks(case: EvalCase, answer: str, sources: list[dict]) -> Checks:
-    a, notes = norm(answer), []
+def checks(case: EvalCase, answer: str, sources: list[dict[str, Any]]) -> Checks:
+    a = norm(answer)
+    notes: list[str] = []
     must = None
     if case.must_include:
         missing = [t for t in case.must_include if norm(t) not in a]
@@ -76,28 +78,30 @@ class AgentChecks:
     notes: tuple[str, ...] = ()
 
 
-def flat_steps(steps: list[dict] | tuple[dict, ...], ancestors: tuple[str, ...] = ()) -> list[dict]:
+def flat_steps(steps: list[dict[str, Any]] | tuple[dict[str, Any], ...],
+               ancestors: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """Alt asistanın adımları da sayılır (beklenen araç alt asistanda çağrılmış olabilir); her adım üst asistan
     yoluyla (`ancestors`, ADR-054: `assistant:<ad>/<araç>` örüntüsü için)."""
-    out: list[dict] = []
+    out: list[dict[str, Any]] = []
     for s in steps:
         out.append({**s, "ancestors": list(ancestors)} if ancestors else s)
         out.extend(flat_steps(s.get("steps") or (), (*ancestors, str(s.get("tool", "")))))
     return out
 
 
-def _matches(expected: str, step: dict) -> bool:
+def _matches(expected: str, step: dict[str, Any]) -> bool:
     return step_matches(expected, str(step.get("tool", "")), step.get("ancestors") or ())
 
 
-def _is_write(step: dict) -> bool:
+def _is_write(step: dict[str, Any]) -> bool:
     return bool(step.get("pending") or step.get("dry_run"))
 
 
-def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,
+def agent_checks(case: EvalCase, steps: list[dict[str, Any]] | tuple[dict[str, Any], ...], answer: str,
                  tokens: int | None) -> AgentChecks:
     """Adımlar ve cevap üzerinden: beklenen / yasak araçlar, davranış, bütçe. Tanımsız kontrol None."""
-    flat, notes = flat_steps(steps), []
+    flat = flat_steps(steps)
+    notes: list[str] = []
     tools_ok = _tools_ok(case, flat, notes)
     behavior_ok = _behavior_ok(case, flat, answer, notes)
     budget_ok = _budget_ok(case, flat, tokens, notes)
@@ -107,7 +111,7 @@ def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: s
     return AgentChecks(tools_ok, behavior_ok, budget_ok, len(flat), tuple(notes))
 
 
-def _tools_ok(case: EvalCase, flat: list[dict], notes: list[str]) -> bool | None:
+def _tools_ok(case: EvalCase, flat: list[dict[str, Any]], notes: list[str]) -> bool | None:
     if not (case.expect_tools or case.forbid_tools):
         return None
     tools_ok = True
@@ -130,7 +134,7 @@ def _tools_ok(case: EvalCase, flat: list[dict], notes: list[str]) -> bool | None
     return tools_ok
 
 
-def _behavior_ok(case: EvalCase, flat: list[dict], answer: str, notes: list[str]) -> bool | None:
+def _behavior_ok(case: EvalCase, flat: list[dict[str, Any]], answer: str, notes: list[str]) -> bool | None:
     behavior_ok = None
     if case.behavior:
         a = norm(answer)
@@ -153,10 +157,12 @@ def _behavior_ok(case: EvalCase, flat: list[dict], answer: str, notes: list[str]
                                   for i, s in enumerate(flat))
                 if not behavior_ok:
                     notes.append("boş sonuçtan sonra yeniden denemedi")
+            case _:
+                pass
     return behavior_ok
 
 
-def _budget_ok(case: EvalCase, flat: list[dict], tokens: int | None, notes: list[str]) -> bool | None:
+def _budget_ok(case: EvalCase, flat: list[dict[str, Any]], tokens: int | None, notes: list[str]) -> bool | None:
     if case.max_steps is None and case.max_tokens is None:
         return None
     budget_ok = True

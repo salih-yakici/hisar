@@ -51,7 +51,7 @@ class Verdict(StrEnum):
 class ToolExpectation:
     """Beklenen araç: adı (bkz. aşağıda `tool_matches`), alan → örüntü, en az / en çok çağrı."""
     tool: str
-    args: dict[str, str] = field(default_factory=dict)
+    args: dict[str, str] = field(default_factory=dict[str, str])
     min: int = 1
     max: int | None = None
 
@@ -61,7 +61,7 @@ class MockSpec:
     """Kayıtlı bağlı sistem yanıtı (soru başına): araç, isteğe bağlı argüman örüntüleri, yanıt metni."""
     tool: str
     response: str
-    args: dict[str, str] = field(default_factory=dict)
+    args: dict[str, str] = field(default_factory=dict[str, str])
     is_error: bool = False
 
 
@@ -105,7 +105,7 @@ class EvalRun:
     id: UUID
     assistant_id: UUID
     status: RunStatus
-    draft: dict | None
+    draft: dict[str, Any] | None
     actor: RunActor
     total: int
     done: int = 0
@@ -136,10 +136,10 @@ class CaseResult:
     source_ok: bool | None
     refuse_ok: bool | None
     passed: bool
-    sources: tuple[dict, ...] = ()
+    sources: tuple[dict[str, Any], ...] = ()
     duration_ms: int | None = None
     tokens: int | None = None
-    steps: tuple[dict, ...] = ()          # araç, argüman, sonuç işaretleri (müşteri verisi, RLS; loglanmaz)
+    steps: tuple[dict[str, Any], ...] = ()  # araç, argüman, sonuç işaretleri (müşteri verisi, RLS; loglanmaz)
     tools_ok: bool | None = None
     behavior_ok: bool | None = None
     budget_ok: bool | None = None
@@ -168,7 +168,7 @@ class Recording:
     """Kayıt sonucu (ADR-047): önerilen senaryo (kaydedilmedi), cevap, adımlar (`CaseResult.steps` biçimi)."""
     case: EvalCase
     answer: str
-    steps: tuple[dict, ...]
+    steps: tuple[dict[str, Any], ...]
     truncated: bool
 
 
@@ -232,17 +232,17 @@ class ProbeReply:
     """Asistanın değerlendirme cevabı. `steps` ve `sources` `CaseResult` biçiminde; `recorded` kayıt kipinde okunan
     bağlı sistem yanıtları (ADR-047)."""
     answer: str
-    sources: tuple[dict, ...] = ()
-    steps: tuple[dict, ...] = ()
+    sources: tuple[dict[str, Any], ...] = ()
+    steps: tuple[dict[str, Any], ...] = ()
     tokens: int | None = None
-    recorded: tuple[dict, ...] = ()
+    recorded: tuple[dict[str, Any], ...] = ()
     problems: tuple[str, ...] = ()        # DG: ajan katmanının bu cevapta yakaladığı sorunlar
 
 
 class AssistantProbe(Protocol):
     async def ask(self, actor: Principal, assistant_id: UUID, question: str,
                   draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                  eval_data: dict | None = None, *, record: bool = False) -> ProbeReply:
+                  eval_data: dict[str, Any] | None = None, *, record: bool = False) -> ProbeReply:
         """Değerlendirme kanalı: `eval_data` kayıtlı bağlı sistem yanıtları (koşu dış sisteme gitmez), `record`
         kayıt kipi (okumalar canlı). Hata `AppError`; dakikalık sınır `rate_limited`."""
         ...

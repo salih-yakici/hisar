@@ -7,7 +7,9 @@ kayıtlı bağlı sistem yanıtları.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.text import clean_text
@@ -37,7 +39,7 @@ def _text(value: object, limit: int, what: str, row: int, *, multiline: bool = F
     return clean_text(value, limit, f"{row}. satır: {what}", multiline=multiline)
 
 
-def _pattern_map(raw: object, row: int, rules: AgentRules, what: str) -> dict[str, str]:
+def _pattern_map(raw: Mapping[str, object], row: int, rules: AgentRules, what: str) -> dict[str, str]:
     if not raw:
         return {}
     if not isinstance(raw, dict) or len(raw) > ARGS_PER_TOOL_MAX:
@@ -58,11 +60,11 @@ def _tool_name(raw: object, row: int) -> str:
     return clean_text(raw, TOOL_NAME_MAX, f"{row}. satır: araç adı", min_len=1)
 
 
-def clean_agent(raw: EvalCase, row: int, rules: AgentRules) -> dict:
+def clean_agent(raw: EvalCase, row: int, rules: AgentRules) -> dict[str, Any]:
     """Ajan beklentileri ve kayıtlı yanıtlar (ADR-047): biçim, sınırlar, örüntü güvenliği."""
     if len(raw.expect_tools) > EXPECT_TOOLS_MAX or len(raw.forbid_tools) > EXPECT_TOOLS_MAX:
         raise AppError("validation_error", 422, f"{row}. satır: en çok {EXPECT_TOOLS_MAX} beklenen / yasak araç")
-    expect = []
+    expect: list[ToolExpectation] = []
     for e in raw.expect_tools:
         low = max(0, min(int(e.min), MAX_STEPS_LIMIT))
         high = None if e.max is None else max(low, min(int(e.max), MAX_STEPS_LIMIT))

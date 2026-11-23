@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from typing import Any, TypeGuard
 from uuid import UUID
 
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation
@@ -66,12 +67,22 @@ başka hiçbir şey yazma:
 
 
 def suggest_prompt(passages: list[Passage]) -> str:
-    parts = []
+    parts: list[str] = []
     for i, p in enumerate(passages, start=1):
         where = " › ".join(p.heading_path) or p.filename
         parts.append(f"[Pasaj {i}] {p.filename} · {where}\n{p.content[:2500]}")
     n = len(passages)
     return "\n\n".join(parts) + f"\n\n{n} pasaj var; pasaj 1'den {n}'e her biri için bir soru, toplam {n} öğe yaz."
+
+
+def _is_list(value: object) -> TypeGuard[list[object]]:
+    """Modelin cevabındaki JSON dizisi."""
+    return isinstance(value, list)
+
+
+def _is_suggestion(value: object) -> TypeGuard[dict[str, Any]]:
+    """Dizideki öneri: JSON nesnesi; alanları modelin yazdığı dış veri."""
+    return isinstance(value, dict)
 
 
 def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) -> list[EvalCase]:
@@ -82,13 +93,13 @@ def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) ->
     if not m:
         return []
     try:
-        items = json.loads(m.group(0))
+        items: object = json.loads(m.group(0))
     except json.JSONDecodeError:
         return []
     seen = {norm(q) for q in existing}
     out: list[EvalCase] = []
-    for item in items if isinstance(items, list) else []:
-        if not isinstance(item, dict):
+    for item in items if _is_list(items) else ():
+        if not _is_suggestion(item):
             continue
         try:
             index = int(item.get("passage", 0))
@@ -103,14 +114,14 @@ def parse_suggestions(raw: str, passages: list[Passage], existing: list[str]) ->
             continue
         body, answer = norm(passage.content), norm(expected)
         terms = tuple(dict.fromkeys(
-            t for t in (" ".join(str(x).split())[:TERM_MAX] for x in item.get("terms") or [] if isinstance(x, str))
+            t for t in (" ".join(str(x).split())[:TERM_MAX] for x in item.get("terms") or () if isinstance(x, str))
             if t and norm(t) in body and norm(t) in answer))[:3]
         seen.add(norm(question))
         out.append(EvalCase(question, expected, terms, passage.source))
     return out
 
 
-def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
+def _arg_patterns(args: dict[str, Any], limit: int) -> dict[str, str]:
     """Çağrının argümanlarından örüntü önerisi: kısa metin içerir; sayı ve mantıksal TİPİYLE eşit (DG: "2" metni 2
     sayısını geçmesin); en çok 3 alan."""
     out: dict[str, str] = {}
@@ -126,8 +137,9 @@ def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
     return out
 
 
-def suggest_record(question: str, recorded: tuple[dict, ...] | list[dict], steps: list[dict], tokens: int | None,
-                   rules: AgentRules) -> tuple[EvalCase, list[dict], bool]:
+def suggest_record(question: str, recorded: tuple[dict[str, Any], ...] | list[dict[str, Any]],
+                   steps: list[dict[str, Any]], tokens: int | None,
+                   rules: AgentRules) -> tuple[EvalCase, list[dict[str, Any]], bool]:
     """Kayıt kipinin çıktısı → (önerilen senaryo, araç şemaları, kırpıldı mı). Senaryo kaydedilmez; yönetici
     düzenleyip kaydeder. Aynı araç farklı argümanlarla birden çok kez okunduysa kayıt argümana bağlanır."""
     calls = [r for r in recorded if isinstance(r.get("tool"), str) and isinstance(r.get("response"), str)]

@@ -524,66 +524,6 @@
   "modules/__init__.py": {
     "standart": 1
   },
-  "modules/evaluation/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/adapters/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/adapters/pg_evals.py": {
-    "standart": 1
-  },
-  "modules/evaluation/adapters/runs_assistant_probe.py": {
-    "standart": 1
-  },
-  "modules/evaluation/adapters/spreadsheet_case_importer.py": {
-    "standart": 1
-  },
-  "modules/evaluation/contract/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/contract/core.py": {
-    "standart": 1
-  },
-  "modules/evaluation/contract/patterns.py": {
-    "standart": 1
-  },
-  "modules/evaluation/domain/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/domain/cases.py": {
-    "standart": 1
-  },
-  "modules/evaluation/domain/checks.py": {
-    "standart": 1
-  },
-  "modules/evaluation/domain/judge.py": {
-    "standart": 1
-  },
-  "modules/evaluation/domain/suggest.py": {
-    "standart": 1
-  },
-  "modules/evaluation/ports.py": {
-    "standart": 1
-  },
-  "modules/evaluation/services/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/services/evaluation_service.py": {
-    "standart": 1
-  },
-  "modules/evaluation/services/runner.py": {
-    "standart": 1
-  },
-  "modules/evaluation/workflows/__init__.py": {
-    "standart": 1
-  },
-  "modules/evaluation/workflows/eval.py": {
-    "standart": 1
-  },
-  "modules/evaluation/workflows/events.py": {
-    "standart": 1
-  },
   "modules/harness/adapters/simple_eval_calculator.py": {
     "standart": 1
   },

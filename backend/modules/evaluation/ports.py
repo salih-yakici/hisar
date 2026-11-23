@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Jobs
@@ -34,7 +34,7 @@ class EvalStore(EvalRecords, Protocol):
         """Set bütünüyle değişir; kimliği verilen satır korunur."""
         ...
 
-    async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase], draft: dict | None,
+    async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase], draft: dict[str, Any] | None,
                          fingerprint: str | None = None, target: EvalTarget = EvalTarget.DRAFT,
                          version: int | None = None, repeats: int = 1) -> UUID:
         ...
@@ -57,7 +57,7 @@ class EvalStore(EvalRecords, Protocol):
         """Sonuç + koşu sayaçları; aynı soru ikinci kez yazılmaz (işçi yeniden başlarsa)."""
         ...
 
-    async def save_mock_tools(self, assistant_id: UUID, tools: list[dict]) -> None: ...
+    async def save_mock_tools(self, assistant_id: UUID, tools: list[dict[str, Any]]) -> None: ...
 
 
 class EvalUnit(Protocol):

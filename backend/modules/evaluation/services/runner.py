@@ -9,6 +9,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -68,8 +69,9 @@ class EvalRunner:
         await self._finish(tenant_id, run_id, RunStatus.DONE)
         return RunStatus.DONE
 
-    async def _evaluate(self, actor: Principal, assistant_id: UUID, draft, position: int,
-                        case: EvalCase, version: int | None = None, tools: list[dict] | None = None) -> CaseResult:
+    async def _evaluate(self, actor: Principal, assistant_id: UUID, draft: tuple[Definition, list[UUID]] | None,
+                        position: int, case: EvalCase, version: int | None = None,
+                        tools: list[dict[str, Any]] | None = None) -> CaseResult:
         started = time.monotonic()
         # Bağlı sistem yanıtları kayıttan (ADR-047): koşu dış sisteme gitmez
         eval_data = {"tools": tools or [],
@@ -115,7 +117,7 @@ class EvalRunner:
                 return parsed
         return Verdict.ERROR, "Yargıç cevabı okunamadı"
 
-    async def _retrying(self, call):
+    async def _retrying[T](self, call: Callable[[], Awaitable[T]]) -> T:
         """Dakikalık asistan sınırı (portal sohbetiyle ortak) dolarsa bekleyip yeniden dener."""
         for attempt in range(RATE_RETRIES + 1):
             try:

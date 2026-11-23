@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
@@ -36,7 +38,7 @@ _CASE_COLUMNS = """id, question, expected, must_include, source, refuse, tag, ex
                    max_steps, max_tokens, mocks"""
 
 
-def agent_json(c: EvalCase) -> dict:
+def agent_json(c: EvalCase) -> dict[str, Any]:
     """Ajan alanları (ADR-047) → JSON (tablo sütunları ve koşu anlık görüntüsü aynı biçim)."""
     return {"expect_tools": [{"tool": e.tool, "args": e.args, "min": e.min, "max": e.max} for e in c.expect_tools],
             "forbid_tools": list(c.forbid_tools), "behavior": c.behavior, "max_steps": c.max_steps,
@@ -45,17 +47,20 @@ def agent_json(c: EvalCase) -> dict:
                       for m in c.mocks]}
 
 
-def agent_fields(d) -> dict:
-    get = d.get if isinstance(d, dict) else lambda k, default=None: getattr(d, k, default)
+def agent_fields(d: Mapping[Any, Any]) -> dict[str, Any]:
+    """Tablo satırı (`mappings()`) ya da koşu anlık görüntüsündeki senaryo (JSON) → ajan alanları."""
+    expect: Iterable[dict[str, Any]] = d.get("expect_tools") or ()
+    mocks: Iterable[dict[str, Any]] = d.get("mocks") or ()
+    forbid: Iterable[str] = d.get("forbid_tools") or ()
     return {"expect_tools": tuple(ToolExpectation(e["tool"], dict(e.get("args") or {}), int(e.get("min", 1)),
-                                                  e.get("max")) for e in get("expect_tools") or ()),
-            "forbid_tools": tuple(get("forbid_tools") or ()), "behavior": get("behavior"),
-            "max_steps": get("max_steps"), "max_tokens": get("max_tokens"),
+                                                  e.get("max")) for e in expect),
+            "forbid_tools": tuple(forbid), "behavior": d.get("behavior"),
+            "max_steps": d.get("max_steps"), "max_tokens": d.get("max_tokens"),
             "mocks": tuple(MockSpec(m["tool"], m.get("response", ""), dict(m.get("args") or {}),
-                                    bool(m.get("is_error"))) for m in get("mocks") or ())}
+                                    bool(m.get("is_error"))) for m in mocks)}
 
 
-def _run(r) -> EvalRun:
+def _run(r: Row[Any]) -> EvalRun:
     a = r.actor
     actor = RunActor(a["subject"], a["role"], tuple(a.get("groups", ())),
                      UUID(a["user_id"]) if a.get("user_id") else None)
@@ -75,8 +80,8 @@ class PgEvalStore:
         rows = await self._s.execute(text(f"""
             SELECT {_CASE_COLUMNS} FROM eval_cases
              WHERE tenant_id = :t AND assistant_id = :a ORDER BY position"""), {"t": self._t, "a": assistant_id})
-        return [EvalCase(r.question, r.expected, tuple(r.must_include), r.source, r.refuse, r.tag, r.id,
-                         **agent_fields(r)) for r in rows]
+        return [EvalCase(r["question"], r["expected"], tuple(r["must_include"]), r["source"], r["refuse"], r["tag"],
+                         r["id"], **agent_fields(r)) for r in rows.mappings()]
 
     async def replace_cases(self, assistant_id: UUID, cases: list[EvalCase]) -> None:
         """Set bütünüyle değişir (arayüz tabloyu düzenleyip kaydeder). Kimliği verilen satır korunur."""
@@ -124,7 +129,7 @@ class PgEvalStore:
 
     # --- koşular ---
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase],
-                         draft: dict | None, fingerprint: str | None = None,
+                         draft: dict[str, Any] | None, fingerprint: str | None = None,
                          target: EvalTarget = EvalTarget.DRAFT,
                          version: int | None = None, repeats: int = 1) -> UUID:
         actor_json = {"subject": actor.subject, "role": actor.role, "groups": list(actor.groups),
@@ -145,8 +150,9 @@ class PgEvalStore:
         return row.scalar_one()
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
-        raw = (await self._s.execute(text("SELECT cases FROM eval_runs WHERE tenant_id = :t AND id = :id"),
-                                     {"t": self._t, "id": run_id})).scalar_one_or_none() or []
+        result = await self._s.execute(text("SELECT cases FROM eval_runs WHERE tenant_id = :t AND id = :id"),
+                                       {"t": self._t, "id": run_id})
+        raw: list[dict[str, Any]] = result.scalar_one_or_none() or []
         return [EvalCase(c["question"], c["expected"], tuple(c["must_include"]), c.get("source"), c["refuse"],
                          c.get("tag"), UUID(c["id"]) if c.get("id") else None, **agent_fields(c)) for c in raw]
 
@@ -239,7 +245,7 @@ class PgEvalStore:
         return LastEval(round(100 * row.passed / row.total) if row.total else 0, row.fingerprint, row.finished_at)
 
     # --- kayıtlı araç şemaları (ADR-047) ---
-    async def mock_tools(self, assistant_id: UUID) -> list[dict]:
+    async def mock_tools(self, assistant_id: UUID) -> list[dict[str, Any]]:
         rows = await self._s.execute(text("""
             SELECT connection, tool, description, input_schema, recorded_at FROM assistant_mock_tools
              WHERE tenant_id = :t AND assistant_id = :a ORDER BY connection, tool"""),
@@ -247,7 +253,7 @@ class PgEvalStore:
         return [{"connection": r.connection, "tool": r.tool, "description": r.description,
                  "input_schema": r.input_schema, "recorded_at": r.recorded_at} for r in rows]
 
-    async def save_mock_tools(self, assistant_id: UUID, tools: list[dict]) -> None:
+    async def save_mock_tools(self, assistant_id: UUID, tools: list[dict[str, Any]]) -> None:
         for t in tools:
             await self._s.execute(text("""
                 INSERT INTO assistant_mock_tools (tenant_id, assistant_id, connection, tool, description, input_schema)

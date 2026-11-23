@@ -18,7 +18,7 @@ from modules.evaluation.contract import ProbeReply
 from modules.studio.contract import Definition
 
 
-def step_json(s: ChatStep) -> dict:
+def step_json(s: ChatStep) -> dict[str, Any]:
     """Sonuçta saklanan adım (müşteri verisi, RLS): araç, argüman, sonuç işaretleri; kod çıktısı yok."""
     return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
             **({"pending": True} if s.pending else {}), **({"message": s.message} if s.message else {}),
@@ -30,7 +30,7 @@ def step_json(s: ChatStep) -> dict:
 class _Calls(Protocol):
     async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                         eval_data: dict | None = None, *, record: bool = False) -> Any: ...
+                         eval_data: dict[str, Any] | None = None, *, record: bool = False) -> Any: ...
 
     async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Any: ...
 
@@ -48,7 +48,7 @@ class RunsAssistantProbe:
 
     async def ask(self, actor: Principal, assistant_id: UUID, question: str,
                   draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                  eval_data: dict | None = None, *, record: bool = False) -> ProbeReply:
+                  eval_data: dict[str, Any] | None = None, *, record: bool = False) -> ProbeReply:
         reply = await self._sender.send(await self._calls.evaluation(actor, assistant_id, question, draft, version,
                                                                      eval_data, record=record))
         tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None

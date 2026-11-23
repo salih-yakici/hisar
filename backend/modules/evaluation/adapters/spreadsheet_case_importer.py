@@ -64,7 +64,7 @@ def _xlsx_rows(data: bytes) -> list[list[str]]:
         sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).worksheets[0]
     except (InvalidFileException, zipfile.BadZipFile, KeyError, OSError, ValueError, IndexError):
         raise AppError("unsupported_eval_file", 415, "Excel dosyası okunamadı") from None
-    rows = []
+    rows: list[list[str]] = []
     for row in sheet.iter_rows(values_only=True):
         rows.append(["" if v is None else str(v) for v in row])
         if len(rows) > MAX_ROWS + 1:
@@ -95,7 +95,7 @@ def _cases(rows: list[list[str]]) -> list[EvalCase]:
         raise AppError("validation_error", 422, "Başlık satırında 'Soru' sütunu bulunamadı")
     if len(rows) - 1 > MAX_ROWS:
         raise AppError("validation_error", 422, f"En fazla {MAX_ROWS} satır")
-    cases = []
+    cases: list[EvalCase] = []
     for row in rows[1:]:
         cell = {field: (row[i].strip() if i < len(row) else "") for i, field in enumerate(header) if field}
         terms = tuple(t.strip() for t in re.split(r"[;|\n]", cell.get("must_include", "")) if t.strip())
