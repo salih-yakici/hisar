@@ -4311,6 +4311,13 @@ kalır. `tests/arch_rules.py` makine kopyası bu metinle hizalanır (`DOMAIN_COR
 listesine yazıldı). Gerekçe: DZ4 adım 6 ve 8 bu izinleri anayasa değişikliği olmadan koda koymuştu (§4 ihlali,
 denetmen tasarım kapısında kaçırdığını kaydetti); `json_values` izinli olmadığı için daraltıcı ~17 domain dosyasına
 kopyalanmıştı (§1.1 madde 3 / 5). Sonuç: kopyalar silinir, tek kaynak `hisar_core.json_values`.
+**Reddedilenler:** (b) yapı değişikliği — `RateBucket` / `PER_*`'ı yasaklı olmayan ayrı saf çekirdek dosyaya taşımak ve
+kanonik özet çağrısını domain'den servise çekmek (TL "Anayasaya yaz"ı seçti: iki yardımcı zaten IO'suz, taşıma yalnızca
+dosya sınırı için kod oynatır); daraltıcı kopyalarını modül domain'lerinde tutmak (§1.1 madde 3 / 5, S7 kopya kuralıyla
+çelişir). **Geri dönüş koşulu:** `hisar_core.ratelimit` modül düzeyinde çalışma anı IO'su ya da IO taşıyan bir içe
+aktarma alırsa (bugün `redis` yalnızca `TYPE_CHECKING` altında) `SERVICES_CORE_NAMES` istisnası kalkar ve tip ayrı saf
+dosyaya taşınır; `digest` ya da `json_values` stdlib dışı ya da IO taşıyan bir içe aktarma alırsa `DOMAIN_CORE`'dan
+çıkar. Değişiklik yine anayasa değişikliğidir (bu ek).
 
 ---
 

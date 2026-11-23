@@ -190,7 +190,7 @@ Katman yönü (modül içi):
 
 **Bağlayıcı liste bu tablodadır** (ve aşağıdaki `apps/` alt katman tablosu); `tests/arch_rules.py` onun makine
 kopyasıdır (`DOMAIN_CORE`, `DOMAIN_CORE_NAMES`, `SERVICES_DENIED_CORE`, `SERVICES_CORE_NAMES`, `SERVICES_EXTRA`, `APPS_LAYERS`). Listeyi değiştirmek
-(`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_CORE_NAMES`, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir
+(`DOMAIN_CORE`'a ekleme, `DOMAIN_CORE_NAMES`, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_CORE_NAMES`, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir
 (ADR-094 eki); kopya yalnızca onunla birlikte değişir. **Domain:** listedeki çekirdek modüller IO'suzdur; IO taşıyan çekirdek
 modülleri (`db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `metrics`, `crypto`, `secretbox`,
 `sealedbox`, `job_token`, `service_token`, `config`, `frontmatter`, `limits.pg_store`, `limits.defaults`) ve
