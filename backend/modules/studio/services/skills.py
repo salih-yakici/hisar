@@ -127,10 +127,8 @@ class SkillsService:
                                        detail={"version": version, "warnings": warnings,
                                                **(decided_audit(actor, approved) if approved
                                                   else {"by": actor.subject})})
-                result = _found(await uow.skills.get(slug))
-        if pending is not None:
-            raise pending
-        return result
+                return _found(await uow.skills.get(slug))
+        raise pending
 
     async def versions(self, actor: Principal, slug: str) -> tuple[TenantSkill, list[SkillVersion]]:
         actor.require(Perm.SKILLS_VIEW)

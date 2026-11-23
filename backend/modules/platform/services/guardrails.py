@@ -8,7 +8,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.platform.contract import GuardrailSettings, Pack, Preview, litellm_guardrails, preview
+from modules.platform.contract import GuardrailSettings, Pack, Preview, current_tenant, litellm_guardrails, preview
 from modules.platform.ports import GuardrailGateway, PlatformScope
 
 
@@ -43,7 +43,7 @@ class GuardrailsService:
         async with self._scope(actor.tenant_id) as uow:
             max_rules = (await uow.effective_limits())[Limit.GUARDRAIL_RULES_PER_TENANT]
             settings = settings.validated(self._pack, max_rules)
-            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            tenant, team = await current_tenant(uow.tenants), await uow.tenants.litellm_team()
             if team is None:
                 raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
             await self._gateway.apply(actor.tenant_id, tenant.slug, litellm_guardrails(settings, self._pack))

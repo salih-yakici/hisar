@@ -11,6 +11,7 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
+from hisar_core.db import affected
 from hisar_core.durable import INSTANCE_NAME, datasource
 from modules.conversations.contract import EVENTS_CLASS, ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
 
@@ -19,16 +20,14 @@ from modules.conversations.contract import EVENTS_CLASS, ON_ASSISTANT_DELETED, O
 async def _purge_assistant(tenant_id: str, assistant_id: str) -> int:
     s, params = datasource.session(), {"t": UUID(tenant_id), "id": UUID(assistant_id)}
     await s.execute(text("DELETE FROM message_feedback WHERE tenant_id = :t AND assistant_id = :id"), params)
-    result = await s.execute(text("DELETE FROM conversations WHERE tenant_id = :t AND assistant_id = :id"), params)
-    return result.rowcount or 0
+    return await affected(s, text("DELETE FROM conversations WHERE tenant_id = :t AND assistant_id = :id"), params)
 
 
 @datasource.transaction
 async def _purge_collection(tenant_id: str, collection_id: str) -> int:
     s, params = datasource.session(), {"t": UUID(tenant_id), "id": UUID(collection_id)}
     await s.execute(text("DELETE FROM message_feedback WHERE tenant_id = :t AND collection_id = :id"), params)
-    result = await s.execute(text("DELETE FROM conversations WHERE tenant_id = :t AND collection_id = :id"), params)
-    return result.rowcount or 0
+    return await affected(s, text("DELETE FROM conversations WHERE tenant_id = :t AND collection_id = :id"), params)
 
 
 @DBOS.dbos_class(class_name=EVENTS_CLASS)

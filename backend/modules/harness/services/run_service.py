@@ -83,17 +83,18 @@ class RunService:
         _api_only(caller)
         if idempotency_key is None:
             return await self._start(caller, body)
-        if self._idempotency is None:
+        idempotency = self._idempotency
+        if idempotency is None:
             raise AppError("validation_error", 422, "Idempotency-Key bu kurulumda desteklenmiyor")
         t, scope = caller.tenant_id, f"runs.create:{key_ref(caller.key)}"
-        stored = await self._idempotency.reserve(t, scope, idempotency_key, _fingerprint(body))
+        stored = await idempotency.reserve(t, scope, idempotency_key, _fingerprint(body))
         if stored is not None:
             return Done(await self.get(caller, UUID(stored["run_id"])))
         try:
-            result = await self._start(caller, body, lambda run_id: self._idempotency.complete(
+            result = await self._start(caller, body, lambda run_id: idempotency.complete(
                 t, scope, idempotency_key, {"run_id": str(run_id)}))
         except BaseException:
-            await self._idempotency.release(t, scope, idempotency_key)    # koşu açılmadıysa anahtar boşalır
+            await idempotency.release(t, scope, idempotency_key)    # koşu açılmadıysa anahtar boşalır
             raise
         return result
 

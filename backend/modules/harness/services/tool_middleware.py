@@ -150,7 +150,10 @@ def _message(request: ToolCallRequest, content: str) -> ToolMessage:
 
 
 def _ctx(request: ToolCallRequest) -> RunContext:
-    return request.runtime.context
+    context = request.runtime.context
+    if context is None:
+        raise RuntimeError("koşu bağlamı yok (RunContext)")
+    return context
 
 
 def _args(request: ToolCallRequest) -> dict:
@@ -164,7 +167,7 @@ PLAN_STATUSES = ("pending", "in_progress", "completed")
 
 def plan_items(args: dict) -> list[dict]:
     """Plan adımında gösterilen maddeler (AM2): kısaltılmış metin ve durum; bilinmeyen durum `pending`."""
-    todos = args.get("todos") if isinstance(args.get("todos"), list) else []
+    todos = todos if isinstance(todos := args.get("todos"), list) else []
     return [{"content": str(t.get("content") or "")[:PLAN_ITEM_CHARS],
              "status": t.get("status") if t.get("status") in PLAN_STATUSES else "pending"}
             for t in todos[:PLAN_ITEMS_MAX] if isinstance(t, dict)]
@@ -269,11 +272,11 @@ class ToolRules(AgentMiddleware):
         if verdict.effect != "deny":
             return await handler(request)
         rule = verdict.rule
-        note = f"{rule.name}" + (f": {rule.message}" if rule.message else "")
+        note = (rule.name + (f": {rule.message}" if rule.message else "")) if rule is not None else ""
         shown = step_args(binding.step, args, ctx.caller)
         await run.add_step(Step(binding.step, shown, False, "policy_denied",
                                 message=None if ctx.caller.is_embed else short(note)))
-        if run.directory is not None and rule.id is not None:
+        if run.directory is not None and rule is not None and rule.id is not None:
             await run.directory.record_rule(ctx.caller.tenant_id, rule.id, binding.tool, "deny")
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
         return _message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle "

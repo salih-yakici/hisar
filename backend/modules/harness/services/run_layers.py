@@ -28,12 +28,13 @@ from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION, VOICE_HINT
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.services.harness import Layer
 from modules.harness.services.tool_middleware import PLAN_TOOL, SubRun
 from modules.harness.services.tool_setup import CODE_ENVIRONMENT
 from modules.harness.services.toolbox import McpBinding, Toolbox
 
 
-def plan_layer(*, enabled: bool) -> list[AgentMiddleware]:
+def plan_layer(*, enabled: bool) -> list[Layer]:
     """`write_todos`; çerçevenin varsayılan metni çağrı başına yaklaşık 2 bin jeton (ölçüm 2026-10-31)."""
     return [TodoListMiddleware(system_prompt=PLAN_PROMPT, tool_description=PLAN_TOOL_DESCRIPTION)] if enabled else []
 
@@ -52,7 +53,7 @@ async def page_cleanup(limits: Any, tenant: Any, tools: Iterable[str]) -> ClearT
 
 
 async def limit_layer(limits: Any, tenant: Any, shared: Any, tools: Sequence[str],
-                      browser: Any = None) -> list[AgentMiddleware]:
+                      browser: Any = None) -> list[Layer]:
     """Tur sınırı aynı turdaki paralel çağrıları saymaz; koşu sınırını aşan çağrı reddedilir, model cevap verir.
     `shared`: alt görevse kökün oturumları; hakkı koşunun kalanıdır. Araç başına sınır aynı aracın döngüsünü tur
     sınırından önce keser; plan aracı sayılmaz (her adımda güncellenir). `browser`: bu çalıştırmanın tarayıcı

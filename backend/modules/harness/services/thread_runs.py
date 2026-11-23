@@ -13,6 +13,7 @@ import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -103,7 +104,7 @@ class ThreadRunService:
         waiting = last is not None and last.status == AgentRunStatus.REQUIRES_ACTION
         command = None
         if req.decision is not None:
-            if not waiting:
+            if not waiting or last is None or last.required_action is None:
                 raise AppError("thread_not_interrupted", 409, "Thread onay beklemiyor")
             command = {"action": {"id": last.required_action["action"]["id"], **req.decision}}
             messages = last.input.get("messages") or []          # araç seçimi aynı kalsın (devam aynı turda)
@@ -180,11 +181,14 @@ class ThreadRunService:
         return self._follow(caller, run)
 
     async def _follow(self, caller: CallerKey, run: Run) -> AsyncIterator[bytes]:
-        yield _event("metadata", {"run_id": str(run.id), "thread_id": str(run.thread_id)})
+        thread_id = run.thread_id
+        if thread_id is None:
+            raise RuntimeError("thread koşusunun thread'i yok")
+        yield _event("metadata", {"run_id": str(run.id), "thread_id": str(thread_id)})
         sent: set[str] = set()
         waited, join_max = 0.0, await run_limit_s(self._limits, caller.tenant_id)   # en uzun koşu (DZ3 A2)
         while True:
-            for key, step in await self._threads.run_steps(caller, run.thread_id, run.id):
+            for key, step in await self._threads.run_steps(caller, thread_id, run.id):
                 if key not in sent:
                     sent.add(key)
                     yield _event("custom", step)
@@ -227,7 +231,8 @@ def _event(name: str, data: object) -> bytes:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n".encode()
 
 
-def _events(raw: bytes) -> list[tuple[str, object]]:
+def _events(raw: bytes) -> list[tuple[str, Any]]:
+    """SSE parçaları: (olay adı, JSON değeri)."""
     out, name = [], None
     for line in raw.decode("utf-8", errors="replace").splitlines():
         if line.startswith("event: "):

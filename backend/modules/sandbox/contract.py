@@ -20,9 +20,14 @@ from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
-MODES = ("allowlist", "open")
 DOMAIN_LABELS_MIN = 2                     # tek etiketli (iç) ad reddedilir
 JOB_TOKEN_AUDIENCE = "sandbox-service"    # iş belirtecinin (kasada imzalı) sandbox-service hedef kitlesi
+
+
+class InternetMode(StrEnum):
+    """Kurumun internet kipi (IE, ADR-081): yalnızca izin listesi | engel listesi dışında bütün genel internet."""
+    ALLOWLIST = "allowlist"
+    OPEN = "open"
 
 
 class DomainKind(StrEnum):
@@ -91,11 +96,11 @@ class SandboxDomains(Protocol):
         """Yoksa `not_found` (404)."""
         ...
 
-    async def mode(self, tenant_id: UUID) -> str:
+    async def mode(self, tenant_id: UUID) -> InternetMode:
         """Kurumun kipi (IE); seçilmemişse `allowlist`."""
         ...
 
-    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> InternetMode:
         """Kip değişir, denetime yazılır (`sandbox.internet_mode_changed`, eski → yeni); geçersiz kip
         `validation_error`. Bir sonraki çalıştırmadan geçerli."""
         ...

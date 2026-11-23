@@ -9,6 +9,7 @@ owner'ın, kapatılınca kademe 4 görevler 3'e iner.
 """
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
 from hisar_core import metrics
@@ -31,7 +32,7 @@ class TaskAutonomyService:
     def __init__(self, scope: TaskScope) -> None:
         self._scope = scope
 
-    async def gate(self, actor: Principal, task_id: UUID) -> tuple[int, list[GateCheck], UUID | None]:
+    async def gate(self, actor: Principal, task_id: UUID) -> tuple[Literal[3, 4], list[GateCheck], UUID | None]:
         """(hedef kademe, kapının satırları, bekleyen istek). Hedef: kademe < 3 ise 3; 3 ya da 4 ise 4 (4'te
         kalma şartı)."""
         async with self._scope(actor.tenant_id) as uow:
@@ -97,7 +98,7 @@ class TaskAutonomyService:
         """Yalnızca owner (§7.8 istisnası kurum kararıdır). Kapatınca kademe 4 görevler 3'e iner (sayısı döner)."""
         actor.require(Perm.TASK_FULL_AUTONOMY)
         async with self._scope(actor.tenant_id) as uow:
-            await uow.tasks.set_full_autonomy(on, actor.subject)
+            await uow.tasks.set_full_autonomy(on=on, actor=actor.subject)
             await uow.audit.append("task.full_autonomy_" + ("enabled" if on else "disabled"), actor_type="user",
                                    detail={"by": actor.subject})
             lowered = 0 if on else await self._lower_all(uow, actor, "Kurum tam otonomiyi kapattı")

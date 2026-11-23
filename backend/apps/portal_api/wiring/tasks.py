@@ -1,6 +1,7 @@
 """portal-api bağlaması — otonom görevler (OT O1, ADR-073): yönetim servisi (istek) ve zamanlanmış iş akışının
 tetikleyicisi (süreç içi DBOS işçisi). Görev anahtarı platformun `CallKeys`'i (ana anahtar yalnızca burada); koşu
 agent-service'in `/v1/runs` ucuyla."""
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -21,6 +22,7 @@ from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
 from modules.harness.domain.task_limits import USAGE_GROUPS
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.harness.services.action_approvals import ActionApprovalsService
@@ -41,11 +43,15 @@ def get_task_service(request: Request, scope: PgTenantScope = Depends(get_scope)
                      scheduler: TaskScheduler = Depends(get_task_scheduler),
                      keys: CallKeys = Depends(get_call_keys),
                      runs: TaskRunStarter = Depends(get_task_runs)) -> TaskService:
-    checkpointers = getattr(request.app.state, "checkpointers", None)
+    checkpointers: TenantCheckpointers | None = getattr(request.app.state, "checkpointers", None)
+    return TaskService(scope, scheduler, keys.task_key, runs,
+                       _live_steps(checkpointers) if checkpointers is not None else None)
 
+
+def _live_steps(checkpointers: TenantCheckpointers) -> Callable[[UUID, str], Awaitable[list[dict]]]:
     async def steps(tenant_id: UUID, thread: str) -> list[dict]:
         return await live_steps(await checkpointers(tenant_id), thread)
-    return TaskService(scope, scheduler, keys.task_key, runs, steps if checkpointers is not None else None)
+    return steps
 
 
 def get_action_approvals(scope: PgTenantScope = Depends(get_scope),

@@ -7,6 +7,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
+
 # Süren iş: kuyrukta, çalışan ya da onay bekleyen (interrupted + bekleyen işlem). İptal edilen koşu interrupted ama
 # bekleyen işlemsizdir (pg_runs: cancelled ↔ interrupted) — sayılmaz.
 _BUSY = "(status IN ('pending', 'running') OR (status = 'interrupted' AND required_action IS NOT NULL))"
@@ -23,11 +25,10 @@ class PgAssistantWorkload:
 
     async def cancel_runs(self, slug: str) -> int:
         """Kuyruktaki / bekleyen koşular iptal (/v1/runs iptaliyle aynı anlam: interrupted, bekleyen işlem yok)."""
-        result = await self._s.execute(text(f"""
+        return await affected(self._s, text(f"""
             UPDATE runs SET status = 'interrupted', required_action = NULL, error_code = 'cancelled',
                    key_sealed = NULL, input_files = NULL, command = NULL, updated_at = now()
              WHERE tenant_id = :t AND assistant_slug = :s AND {_BUSY}"""), {"t": self._t, "s": slug})
-        return result.rowcount or 0
 
     async def tasks_for(self, assistant_id: UUID) -> int:
         return (await self._s.execute(text(

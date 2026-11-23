@@ -20,7 +20,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import affected, tenant_session
 from hisar_core.limits import Limit
 from modules.harness.ports import TenantLimits
 from modules.platform.contract import TenantDirectory
@@ -37,8 +37,7 @@ class PgHarnessRetention:
         self._s, self._t = session, tenant_id
 
     async def _delete(self, sql: str, **params) -> int:
-        result = await self._s.execute(text(sql), {"t": self._t, **params})
-        return result.rowcount or 0
+        return await affected(self._s, text(sql), {"t": self._t, **params})
 
     async def purge_assistant_runs(self, older_than: timedelta) -> int:
         """Portal / gömme / değerlendirme koşuları (anahtarsız; göç 0055 `runs`)."""

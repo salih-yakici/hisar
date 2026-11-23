@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -36,7 +37,8 @@ _COLS = ("id, kind, target, target_label, payload, fingerprint, summary, note, r
 _REVIEWER = Perm.APPROVALS_REVIEW.value
 
 
-def _json(v):
+def _json(v: Any) -> Any:
+    """jsonb sütunu (JSON değeri): sürücü çözdüyse olduğu gibi, metinse çözülür."""
     return v if v is None or isinstance(v, dict | list) else json.loads(v)
 
 

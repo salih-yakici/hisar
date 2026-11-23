@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -12,7 +12,7 @@ from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.connections.contract import ConnectionsTablesFor
 from modules.conversations.contract import ConversationsTablesFor
-from modules.evaluation.contract import EvalRecordsFor
+from modules.evaluation.contract import EvalRecords, EvalRecordsFor
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
 from modules.marketplace.contract import MarketplaceTablesFor
@@ -22,9 +22,14 @@ from modules.platform.adapters.pg_limit_history import PgLimitHistory
 from modules.platform.adapters.pg_sso import PgSsoRepository
 from modules.platform.adapters.pg_tenants import PgTenantRepository
 from modules.platform.adapters.pg_users import PgUserRepository
-from modules.platform.contract import ApprovalsFor, AuditLogFor, IdempotencyFor
+from modules.platform.contract import ApprovalsFor, IdempotencyFor
+from modules.platform.ports import AuditLog
 from modules.studio.contract import StudioTablesFor
 from modules.voice.contract import VoiceTablesFor
+
+# Portalın denetim kaydı okuma da yapar (genel bakış, erişim geçmişi): sözleşmenin yalnızca ekleyen `AuditLogFor`'u
+# değil, platformun tam `AuditLog` portu (uygulaması `PgAuditLog`).
+AuditFor = Callable[[AsyncSession, UUID], AuditLog]
 
 
 class _NoJobs:
@@ -32,13 +37,6 @@ class _NoJobs:
 
     async def enqueue(self, job: Job) -> None:
         raise RuntimeError("iş kuyruğu bağlanmadı (PgTenantScope jobs_client)")
-
-
-class _NoEvals:
-    """Değerlendirme deposu bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
-
-    def __getattr__(self, name: str):
-        raise RuntimeError("değerlendirme deposu bağlanmadı (PgTenantScope evals)")
 
 
 class _NoVoices:
@@ -50,7 +48,7 @@ class _NoVoices:
 
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
-                 jobs_client: JobsClient | None = None, *, audit: AuditLogFor,
+                 jobs_client: JobsClient | None = None, *, audit: AuditFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
@@ -85,7 +83,7 @@ class PgTenantUnitOfWork:
                                  *((marketplace(session, tenant_id).group_refs,) if marketplace is not None else ()),
                                  *((voice_tables.group_refs,) if voice_tables is not None else ()))
         # değerlendirme: evaluation modülü (H19), aynı transaction'da
-        self.evals = evals(session, tenant_id) if evals is not None else _NoEvals()
+        self._evals = evals(session, tenant_id) if evals is not None else None
         self.billing = PgBillingRepository(session, tenant_id)
         # harness tabloları harness sözleşmesinden (H20 adım 10, §15.3): koşu istatistikleri, dosya, webhook
         tables = harness(session, tenant_id)
@@ -110,6 +108,13 @@ class PgTenantUnitOfWork:
         self.limit_history = PgLimitHistory(session, tenant_id)
         self._tenant_id = tenant_id
 
+    @property
+    def evals(self) -> EvalRecords:
+        """Değerlendirme deposu bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
+        if self._evals is None:
+            raise RuntimeError("değerlendirme deposu bağlanmadı (PgTenantScope evals)")
+        return self._evals
+
     async def effective_limits(self) -> Mapping[Limit, int]:
         return await self._limits.effective(self._tenant_id)
 
@@ -119,7 +124,7 @@ class PgTenantScope:
     her modül yalnızca kendi `*Unit` protokolünü görür."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
-                 jobs_client: JobsClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
+                 jobs_client: JobsClient | None = None, *, audit: AuditFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,

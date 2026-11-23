@@ -7811,6 +7811,15 @@
         "title": "InstallationOut",
         "type": "object"
       },
+      "InternetMode": {
+        "description": "Kurumun internet kipi (IE, ADR-081): yalnızca izin listesi | engel listesi dışında bütün genel internet.",
+        "enum": [
+          "allowlist",
+          "open"
+        ],
+        "title": "InternetMode",
+        "type": "string"
+      },
       "IssueKind": {
         "enum": [
           "connection_missing",
@@ -11227,12 +11236,7 @@
         "description": "Kurumun internet kipi (IE, ADR-081): `allowlist` yalnızca izin listesi, `open` engel listesi dışında bütün genel\ninternet (yalnızca HTTPS, iç adresler her kipte kapalı).",
         "properties": {
           "mode": {
-            "enum": [
-              "allowlist",
-              "open"
-            ],
-            "title": "Mode",
-            "type": "string"
+            "$ref": "#/components/schemas/InternetMode"
           }
         },
         "required": [

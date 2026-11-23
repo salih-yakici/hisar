@@ -13,7 +13,7 @@ import secrets
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Coroutine
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -313,7 +313,7 @@ class AgentRunner:
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
                              action: ApprovalDecision | None = None,
-                             turn: AsyncIterator[int] | None = None,
+                             turn: AsyncGenerator[int] | None = None,
                              encoder: Encoder | None = None, lease: GateLease | None = None) -> AsyncIterator[bytes]:
         """Akış: kapı doluysa sıradaki yer ("queued" olayı), metin parçaları, araç adımları, sonda **yetkili cevap**
         (atıf onarımı / kaynak koruması sonrası) ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).

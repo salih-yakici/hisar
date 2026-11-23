@@ -4,6 +4,8 @@ import hashlib
 import json
 import secrets
 import time
+from collections.abc import Awaitable
+from typing import cast
 
 from redis.asyncio import Redis
 
@@ -122,7 +124,8 @@ class RedisSessionStore:
                                f"{self._p}sess:sub:{subject}" if subject else None) if i]
         digests: set[str] = set()
         for index in indexes:
-            digests |= await self._redis.smembers(index)
+            # redis-py `smembers`'i eşzamanlı ve eşzamansız istemci için tek imzayla (`Awaitable[Set] | Set`) tipler
+            digests |= await cast(Awaitable[set[str]], self._redis.smembers(index))
         revoked = []
         for d in digests:       # GETDEL: silinen oturumun kurumu denetim kaydına (Y11); süresi dolmuşsa None
             await self._redis.delete(f"{self._p}sess:otk:{d}")

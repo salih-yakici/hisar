@@ -20,6 +20,7 @@ from modules.evaluation.contract import (
     EvalCase,
     EvalRecords,
     EvalRun,
+    EvalTarget,
     RunActor,
     RunStatus,
 )
@@ -34,7 +35,8 @@ class EvalStore(EvalRecords, Protocol):
         ...
 
     async def create_run(self, assistant_id: UUID, actor: RunActor, cases: list[EvalCase], draft: dict | None,
-                         fingerprint: str | None = None, target: str = "draft", version: int | None = None) -> UUID:
+                         fingerprint: str | None = None, target: EvalTarget = EvalTarget.DRAFT,
+                         version: int | None = None, repeats: int = 1) -> UUID:
         ...
 
     async def run_cases(self, run_id: UUID) -> list[EvalCase]:
@@ -59,10 +61,14 @@ class EvalStore(EvalRecords, Protocol):
 
 
 class EvalUnit(Protocol):
-    evals: EvalStore
-    assistants: AssistantFacts
-    audit: AuditLog
-    jobs: Jobs
+    @property
+    def evals(self) -> EvalStore: ...
+    @property
+    def assistants(self) -> AssistantFacts: ...
+    @property
+    def audit(self) -> AuditLog: ...
+    @property
+    def jobs(self) -> Jobs: ...
 
     async def limits(self) -> Mapping[Limit, int]: ...
 

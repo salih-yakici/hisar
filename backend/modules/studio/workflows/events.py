@@ -10,16 +10,16 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
+from hisar_core.db import affected
 from hisar_core.durable import INSTANCE_NAME, datasource
 from modules.studio.contract import EVENTS_CLASS, ON_COLLECTION_DELETED
 
 
 @datasource.transaction
 async def _unlink(tenant_id: str, collection_id: str) -> int:
-    result = await datasource.session().execute(text(
+    return await affected(datasource.session(), text(
         "DELETE FROM assistant_collections WHERE tenant_id = :t AND collection_id = :c"),
         {"t": UUID(tenant_id), "c": UUID(collection_id)})
-    return result.rowcount or 0
 
 
 @DBOS.dbos_class(class_name=EVENTS_CLASS)

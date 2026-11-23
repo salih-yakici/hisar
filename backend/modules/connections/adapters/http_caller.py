@@ -40,7 +40,7 @@ class HttpApiCaller:
         elif target.auth == "basic" and target.secret:
             headers["Authorization"] = "Basic " + base64.b64encode(target.secret.encode()).decode()
         try:
-            async with self._client.stream(request.method, request.url, params=query or None, headers=headers,
+            async with self._client.stream(request.method, request.url, params=tuple(query) or None, headers=headers,
                                            json=request.json, timeout=timeout_s, follow_redirects=False) as r:
                 body = await _read(r, max_bytes)
                 return ApiResponse(r.status_code, r.headers.get("content-type", ""), body)

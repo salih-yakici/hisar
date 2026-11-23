@@ -14,7 +14,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import CATALOG
 from hisar_core.resource_access import effective_groups
-from modules.platform.contract import User
+from modules.platform.contract import User, current_tenant
 from modules.platform.domain.access import UserAccess, explain, resource_access
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import (
@@ -73,7 +73,7 @@ class RolesService:
         require_mutable(TenantRole(name))
         display_name, description = check_role_text(display_name, description)
         async with self._scope(actor.tenant_id) as uow:
-            limits, slug = await uow.effective_limits(), (await uow.tenants.get()).slug
+            limits, slug = await uow.effective_limits(), (await current_tenant(uow.tenants)).slug
             chosen = check_permissions(permissions, limits[Limit.ROLE_PERMISSIONS_MAX])
             require_can_define(actor, chosen)
             custom = [r for r in await self._roles.list_roles(slug) if is_custom_role(r.name)]
@@ -89,7 +89,7 @@ class RolesService:
                      permissions: list[str]) -> TenantRole:
         display_name, description = check_role_text(display_name, description)
         async with self._scope(actor.tenant_id) as uow:
-            limits, slug = await uow.effective_limits(), (await uow.tenants.get()).slug
+            limits, slug = await uow.effective_limits(), (await current_tenant(uow.tenants)).slug
             current = await self._get(slug, key)
             require_mutable(current)
             chosen = check_permissions(permissions, limits[Limit.ROLE_PERMISSIONS_MAX])
@@ -108,7 +108,7 @@ class RolesService:
     async def delete(self, actor: Principal, key: str, *, force: bool) -> None:
         """K8: kullanılan rol (kişide ya da grupta) yalnızca onayla (`force`) silinir; sayılar hatada döner."""
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             current = await self._get(slug, key)
             require_mutable(current)
             require_can_define(actor, current.permissions)
@@ -128,7 +128,7 @@ class RolesService:
     async def assignments(self, actor: Principal, key: str) -> RoleAssignments:
         require_can_view(actor)
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             current = await self._get(slug, key)
             subjects, groups = await self._roles.role_holders(slug, current.name)
             members = tuple(u for u in await uow.users.list() if u.subject in set(subjects))
@@ -143,7 +143,7 @@ class RolesService:
     async def _change_user_role(self, actor: Principal, key: str, user_id: UUID,
                                 apply: Callable[[str, str, str], Awaitable[None]], action: str) -> User:
         async with self._scope(actor.tenant_id) as uow:
-            slug, user = (await uow.tenants.get()).slug, await self._user(uow, user_id)
+            slug, user = (await current_tenant(uow.tenants)).slug, await self._user(uow, user_id)
             role = await self._get(slug, key)
             require_mutable(role)                    # sistem rolü kişiye Kullanıcılar ekranından, tek
             require_can_grant_to_user(actor, user.subject, role.permissions)
@@ -159,7 +159,7 @@ class RolesService:
         """Kişinin izinleri ve her iznin kaynağı (doğrudan rol, grup, varsayılan rol); Keycloak'tan, önbelleksiz."""
         require_can_view(actor)
         async with self._scope(actor.tenant_id) as uow:
-            slug, user = (await uow.tenants.get()).slug, await self._user(uow, user_id)
+            slug, user = (await current_tenant(uow.tenants)).slug, await self._user(uow, user_id)
         found = explain(await self._roles.access_sources(slug, user.subject))
         # YT3: grup üzerinden kaynaklar — tabloları sahibi modüller okur (`GroupReferences`, B1)
         groups = effective_groups(found.groups)
@@ -192,4 +192,4 @@ class RolesService:
 
     async def _slug(self, actor: Principal) -> str:
         async with self._scope(actor.tenant_id) as uow:
-            return (await uow.tenants.get()).slug
+            return (await current_tenant(uow.tenants)).slug

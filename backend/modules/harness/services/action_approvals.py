@@ -67,7 +67,10 @@ class ActionApprovalsService:
             await uow.audit.append("mcp.action_second_requested", resource=str(action.id), actor_type="user",
                                    detail={"by": actor.subject, "connection": action.connection_slug,
                                            "tool": action.tool[:120]})
-            return await _state(uow, await uow.actions.get(action.id))
+            current = await uow.actions.get(action.id)
+            if current is None:
+                raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
+            return await _state(uow, current)
 
     async def apply(self, actor: Principal, request: ChangeRequest) -> None:
         """Onaylanan istek (ADR-052 applier): işlem hâlâ bekliyor, argümanlar aynı ve onaylayan uygun olmalı."""

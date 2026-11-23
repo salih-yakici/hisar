@@ -1,6 +1,8 @@
 """Operatörün MCP onay kuyruğu (connections, ADR-021): kiracılar arası salt okunur liste (ops-api)."""
 from __future__ import annotations
 
+from uuid import UUID
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -19,7 +21,7 @@ class PgOpsMcpQueue:
                   FROM mcp_review_queue WHERE status = 'pending' ORDER BY created_at"""))
             return [dict(r._mapping) for r in rows]
 
-    async def tenant_of(self, connection_id) -> object | None:
+    async def tenant_of(self, connection_id: UUID) -> UUID | None:
         async with self._engine.connect() as conn:
             return (await conn.execute(text("SELECT tenant_id FROM mcp_review_queue WHERE connection_id = :i"),
                                        {"i": connection_id})).scalar_one_or_none()

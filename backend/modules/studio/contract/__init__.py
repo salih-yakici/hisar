@@ -116,6 +116,8 @@ from modules.studio.contract.skills import (  # noqa: F401
     skill_from_md,
 )
 from modules.studio.contract.template_catalog import (  # noqa: F401
+    Audience,
+    CatalogAction,
     CatalogDetail,
     CatalogEntry,
     CatalogEvent,

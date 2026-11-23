@@ -118,8 +118,8 @@ def chat_body(payload: object, *, stream: bool) -> dict:
     assistant = payload.get("assistant_id")
     if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES):
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-    inp = payload.get("input") if isinstance(payload.get("input"), dict) else {}
-    context = payload.get("context") if isinstance(payload.get("context"), dict) else {}
+    inp = inp if isinstance(inp := payload.get("input"), dict) else {}
+    context = context if isinstance(context := payload.get("context"), dict) else {}
     metadata = dict(context)
     resume = (payload.get("command") or {}).get("resume") if isinstance(payload.get("command"), dict) else None
     if resume is not None:

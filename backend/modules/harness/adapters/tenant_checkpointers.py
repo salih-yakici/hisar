@@ -16,8 +16,9 @@ from uuid import UUID
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
 from langgraph.store.postgres.aio import AsyncPostgresStore
+from langgraph.store.postgres.base import PostgresIndexConfig
 from psycopg import AsyncConnection
-from psycopg.rows import dict_row
+from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy.engine import make_url
 
@@ -26,7 +27,7 @@ from hisar_core.vault import DbCredentials
 POOL_IDLE_S = 60.0        # boşta kalan bağlantı kapanır
 
 
-async def _bind(tenant_id: UUID, conn: AsyncConnection) -> None:
+async def _bind(tenant_id: UUID, conn: AsyncConnection[DictRow]) -> None:
     await conn.execute("SELECT set_config('app.tenant_id', %s, false)", (str(tenant_id),))
     # Kiracı ve ad alanı süzgeci HNSW taramasından sonra: yinelemeli tarama hatırlamayı düşürmez (pgvector 0.8)
     await conn.execute("SELECT set_config('hnsw.iterative_scan', 'strict_order', false)")
@@ -40,6 +41,15 @@ def conninfo(database_url: str) -> str:
 _KWARGS = {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
 
 
+_Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
+
+
+def _kwargs(credentials: DbCredentials) -> dict:
+    """Yeni bağlantının kimliği: kasadaki güncel parola (SR)."""
+    user, password = credentials.current()
+    return {**_KWARGS, "user": user, "password": password}
+
+
 class TenantCheckpointers:
     def __init__(self, conninfo: str, pool_max: int = 5, credentials: DbCredentials | None = None, *,
                  embedding_dims: int | None = None) -> None:
@@ -49,13 +59,13 @@ class TenantCheckpointers:
         `vector(N)`); verilmezse store dizinsiz açılabilir, dizinli açılış hata."""
         self._conninfo, self._pool_max, self._creds = conninfo, pool_max, credentials
         self._dims = embedding_dims
-        self._pools: dict[UUID, AsyncConnectionPool] = {}
+        self._pools: dict[UUID, _Pool] = {}
         self._lock = asyncio.Lock()
 
     async def __call__(self, tenant_id: UUID) -> AsyncPostgresSaver:
         return AsyncPostgresSaver(await self._pool(tenant_id))
 
-    async def store(self, tenant_id: UUID, index: dict | None = None) -> AsyncPostgresStore:
+    async def store(self, tenant_id: UUID, index: PostgresIndexConfig | None = None) -> AsyncPostgresStore:
         """Uzun süreli bellek (OT O4 görev belleği): aynı kiracı havuzu; paketin `setup()`'ı çağrılmaz (göç 0068)."""
         if index is not None:
             if self._dims is None:
@@ -64,7 +74,7 @@ class TenantCheckpointers:
         return AsyncPostgresStore(await self._pool(tenant_id), index=index,
                                   ttl={"omit_expired": True, "refresh_on_read": False} if index else None)
 
-    async def _pool(self, tenant_id: UUID) -> AsyncConnectionPool:
+    async def _pool(self, tenant_id: UUID) -> _Pool:
         pool = self._pools.get(tenant_id)
         if pool is None:
             async with self._lock:
@@ -72,15 +82,12 @@ class TenantCheckpointers:
                 if pool is None:
                     pool = AsyncConnectionPool(
                         self._conninfo, min_size=0, max_size=self._pool_max, max_idle=POOL_IDLE_S, open=False,
-                        configure=partial(_bind, tenant_id), name=f"checkpoint-{tenant_id}",
-                        kwargs=self._kwargs if self._creds else dict(_KWARGS))
+                        connection_class=AsyncConnection[DictRow], configure=partial(_bind, tenant_id),
+                        name=f"checkpoint-{tenant_id}",
+                        kwargs=partial(_kwargs, self._creds) if self._creds else dict(_KWARGS))
                     await pool.open()
                     self._pools[tenant_id] = pool
         return pool
-
-    def _kwargs(self) -> dict:
-        user, password = self._creds.current()
-        return {**_KWARGS, "user": user, "password": password}
 
     async def close(self) -> None:
         pools, self._pools = list(self._pools.values()), {}

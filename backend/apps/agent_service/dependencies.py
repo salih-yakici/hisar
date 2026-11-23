@@ -212,6 +212,18 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
         async def collection_grants(self, tenant_id, collection_ids):
             return (), ()
 
+        async def list_documents(self, tenant_id, collection_ids):
+            return []
+
+        async def collection_names(self, tenant_id, collection_ids):
+            return ()
+
+        async def read_document(self, tenant_id, collection_ids, groups, document_id, page_from, page_to):
+            return None
+
+        async def sample_passages(self, tenant_id, collection_ids, min_chars, limit):
+            return []
+
     return AgentRunner(LiteLLMGateway(http), limits, _NoSearch(), _NoLibrary(), ConcurrencyGate(), store, skills,
                        directory, client, pending=pending, checkpoints=checkpoints, stores=stores,
                        harness=load_harness(INFRA_DIR.parent / "catalog" / "harness" / "system.md"),

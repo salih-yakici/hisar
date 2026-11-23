@@ -18,7 +18,7 @@ from apps.portal_api.api import health
 from apps.portal_api.api.platform.security import require_csrf
 from apps.portal_api.config import get_ops_settings
 from hisar_core import errors, metrics
-from hisar_core.config import docs_urls
+from hisar_core.config import docs_urls, required
 from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults, load_hints
 from hisar_core.log import configure_logging
@@ -57,7 +57,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sy
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.app_engine = make_engine()                          # hisar_app: sağlama (kurum bağlamında)
         app.state.ops_engine = make_engine(settings.ops_database_url)  # hisar_ops: dizin + sayılar
-        app.state.redis = Redis.from_url(settings.ops_redis_url, decode_responses=True)
+        app.state.redis = Redis.from_url(required(settings.ops_redis_url, "OPS_REDIS_URL"), decode_responses=True)
         app.state.ops_oidc = None
         try:
             async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s,

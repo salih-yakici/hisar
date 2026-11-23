@@ -9,6 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import expand
+from modules.platform.contract import current_tenant
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.default_roles import DEFAULT_ROLES_MARKER, DEFAULT_ROLES_VERSION, plan_seed
 from modules.platform.domain.roles import is_custom_role
@@ -27,7 +28,7 @@ class SetupEmails:
     async def resend(self, tenant_id: UUID, email: str) -> None:
         """Üye kurumda ve kurum realm'inde olmalı; değilse 404."""
         async with self._scope(tenant_id) as uow:
-            tenant = await uow.tenants.get()
+            tenant = await current_tenant(uow.tenants)
             users = await uow.users.list()
         user = next((u for u in users if (u.email or "").lower() == email.strip().lower()), None)
         if user is None or not await self._realms.has_user(tenant.slug, user.subject):

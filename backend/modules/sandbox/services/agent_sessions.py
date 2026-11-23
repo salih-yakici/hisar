@@ -66,7 +66,7 @@ class AgentSandboxSessions:
         self._cluster, self._images, self._caps, self._pool = cluster, images, caps, pool
         self._egress, self._clock = egress, clock
         self._max_output, self._max_file = max_output, max_file
-        self._ready: set[tuple[str, str, int]] = set()          # (kurum, şablon, eşzamanlılık): kuruldu
+        self._ready: set[tuple[str, str, int, int]] = set()     # (kurum, şablon, eşzamanlılık, sayı): kuruldu
 
     @property
     def runtime(self) -> str:
@@ -100,7 +100,7 @@ class AgentSandboxSessions:
             raise AppError("browser_not_configured", 409, "Tarayıcı için kurumun sandbox sınırı küçük "
                            f"(en az {k8s.BROWSER_MIN[0]} mCPU, {k8s.BROWSER_MIN[1]} MiB)")
         # Belirteç her çalıştırmada yenilenir (kalıcı alanda sürdürmede de): izin listesi sonraki çalıştırmada geçerli
-        env = self._proxy_env(tenant_id, domains, clamped.ttl_s) if network else None
+        env = self._proxy_env(tenant_id, domains or [], clamped.ttl_s) if network else None
         opened = await self._workspace(namespace, tenant, clamped, network=network, env=env, ws=workspace) \
             if workspace and not browser else None
         if browser and key:                 # konuşmaya bağlı tarayıcı (TA): onay beklerken açık kalan pod sürer
@@ -147,8 +147,11 @@ class AgentSandboxSessions:
 
     def _proxy_env(self, tenant_id: UUID, domains: list[str], ttl_s: int) -> dict[str, str]:
         # Belirteç bu çalıştırmayla biter + süpürme payı; izin listesi içinde, imzalı
-        token = sign(self._egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
-        return dict(e.split("=", 1) for e in Network(self._egress.proxy_addr, token).env())
+        egress = self._egress
+        if egress is None:
+            raise RuntimeError("çıkış vekili yapılandırılmadı")
+        token = sign(egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
+        return dict(e.split("=", 1) for e in Network(egress.proxy_addr, token).env())
 
     async def _workspace(self, namespace: str, tenant: str, limits: Limits, *, network: bool,
                          env: dict[str, str] | None, ws: WorkspaceSpec) -> Opened | None:

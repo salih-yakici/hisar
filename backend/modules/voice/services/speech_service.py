@@ -7,7 +7,7 @@ yazılmadan ses dönmez. Servis yoksa ses verilmez (watermark_disabled; ulaşıl
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -48,6 +48,27 @@ _STT_OFF = ("speech_disabled", 503, "Konuşmadan yazıya hizmeti bu kurulumda ka
 _TTS_OFF = ("speech_disabled", 503, "Yazıdan sese hizmeti bu kurulumda kapalı (tts rolü tanımlı değil)")
 _WM_OFF = ("watermark_disabled", 503, "Ses filigran servisi bu kurulumda tanımlı değil (WATERMARK_URL); ses "
                                       "filigransız verilmez")
+
+
+@dataclass(frozen=True)
+class _Prepared:
+    """Seslendirmeye hazır istek: modelin ses adı, görünen ad, kurum sesi kimliği ve açık bağdaştırıcılar."""
+    request: SpeechRequest
+    chars: int                          # özgün metnin karakter sayısı (okunuştan önce)
+    engine_voice: str
+    name: str
+    voice_id: UUID | None
+    synthesizer: Synthesizer
+    watermarker: Watermarker
+    syntheses: SynthesisLog
+
+
+@dataclass(frozen=True)
+class _Clone:
+    """Kullanılabilir kurum sesi: modeldeki adı ve kayıt defteri var (`_clone_record` denetler)."""
+    record: VoiceRecord
+    engine_voice: str
+    speakers: SpeakerSync
 
 
 class SpeechService:
@@ -95,12 +116,13 @@ class SpeechService:
         return await self._transcriber.transcribe(caller.key, replace(request, prompt=prompt))
 
     async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool = False) -> AudioStream:
-        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview=preview)
-        audio = await _collect(await self._synthesizer.synthesize(
-            caller.key, replace(request, response_format="wav"), engine_voice))
-        marked = await self._watermarker.embed(audio, tenant_code(caller.tenant_id), request.response_format)
-        await self._syntheses.record(caller.tenant_id, SynthesisEntry(
-            request.voice, voice_id, name, channel(caller, preview=preview), actor(caller), chars, marked.duration_ms))
+        p = await self._prepare(caller, request, preview=preview)
+        audio = await _collect(await p.synthesizer.synthesize(
+            caller.key, replace(p.request, response_format="wav"), p.engine_voice))
+        marked = await p.watermarker.embed(audio, tenant_code(caller.tenant_id), p.request.response_format)
+        await p.syntheses.record(caller.tenant_id, SynthesisEntry(
+            p.request.voice, p.voice_id, p.name, channel(caller, preview=preview), actor(caller), p.chars,
+            marked.duration_ms))
         return AudioStream(marked.media_type, _once(marked.audio), _nothing)
 
     async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:
@@ -114,44 +136,48 @@ class SpeechService:
                            details=[{"field": "response_format", "issue": "stream_requires_pcm"}])
         if caller.budget_exhausted:
             raise AppError("budget_exceeded", 429, "Anahtarın bütçesi doldu")
-        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview=False)
-        streamer, marker, log, code = self._streamer, self._watermarker, self._syntheses, tenant_code(caller.tenant_id)
+        p = await self._prepare(caller, request, preview=False)
+        streamer, code = self._streamer, tenant_code(caller.tenant_id)
         rate = streamer.rate
 
         async def chunks() -> AsyncIterator[bytes]:
             total = 0
-            async for part in rechunk(streamer.stream(request.text, engine_voice, request.speed), rate):
+            async for part in rechunk(streamer.stream(p.request.text, p.engine_voice, p.request.speed), rate):
                 total += len(part)
-                yield await marker.embed_pcm(part, code, rate)
-            await log.record(caller.tenant_id, SynthesisEntry(
-                request.voice, voice_id, name, channel(caller, preview=False), actor(caller), chars,
+                yield await p.watermarker.embed_pcm(part, code, rate)
+            await p.syntheses.record(caller.tenant_id, SynthesisEntry(
+                p.request.voice, p.voice_id, p.name, channel(caller, preview=False), actor(caller), p.chars,
                 round(total / 2 * 1000 / rate)))
         return AudioStream("audio/pcm", chunks(), _nothing)
 
-    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool):
-        """Ortak hazırlık: ses (hazır / kurum sesi), sınır, okunuş, modelin kayıt defteri. Döner: (istek, özgün
-        karakter sayısı, modelin ses adı, görünen ad, kurum sesi kimliği)."""
-        if self._synthesizer is None:
+    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool) -> _Prepared:
+        """Ortak hazırlık: ses (hazır / kurum sesi), sınır, okunuş, modelin kayıt defteri."""
+        synthesizer, watermarker, syntheses = self._synthesizer, self._watermarker, self._syntheses
+        if synthesizer is None:
             raise AppError(*_TTS_OFF)
-        if self._watermarker is None or self._syntheses is None:
+        if watermarker is None or syntheses is None:
             raise AppError(*_WM_OFF)
         preset = self._voices.get(request.voice)
         clone = None if preset else await self._clone_record(caller, request.voice, preview=preview)
         max_chars = await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS)
-        check_speech(request, self._synthesizer.formats, max_chars)
+        check_speech(request, synthesizer.formats, max_chars)
         chars = len(request.text)
         if request.normalize:           # sınır özgün metne; okunuş modele gider (ADR-088 eki)
             request = replace(request, text=to_spoken(request.text, await self._entries(caller),
                                                                  await self._central_terms()).spoken)
         if clone is not None:           # durum her istekte okundu (geri çekme anında); ad defterde yoksa yüklenir
-            await self._speakers.ensure(clone.engine_voice, clone.sample_key, clone.profile.id)
-        elif preset.sample_audio is not None:   # örnekli hazır ses: örnek katalogdan, ilk kullanımda deftere
+            record = clone.record
+            await clone.speakers.ensure(clone.engine_voice, record.sample_key, record.profile.id)
+            return _Prepared(request, chars, clone.engine_voice, record.profile.name, record.profile.id,
+                             synthesizer, watermarker, syntheses)
+        if preset is None:              # `_clone_record` ya kurum sesini döner ya da hata verir
+            raise AppError("unknown_voice", 422, f"Ses bulunamadı: {request.voice!r}")
+        if preset.sample_audio is not None:   # örnekli hazır ses: örnek katalogdan, ilk kullanımda deftere
             if self._speakers is None:
                 raise AppError("speech_disabled", 503, "Bu ses bu kurulumda seslendirilemez")
             await self._speakers.ensure_preset(preset.engine_voice, preset.sample_audio)
-        engine_voice = clone.engine_voice if clone is not None else preset.engine_voice
-        name = clone.profile.name if clone is not None else preset.voice.name
-        return request, chars, engine_voice, name, clone.profile.id if clone is not None else None
+        return _Prepared(request, chars, preset.engine_voice, preset.voice.name, None, synthesizer, watermarker,
+                         syntheses)
 
     async def detect(self, caller: ApiKeyIdentity, audio: bytes) -> Detection:
         if self._watermarker is None:
@@ -169,7 +195,7 @@ class SpeechService:
                 caller.tenant_id, reading.duration_ms, tolerance_ms(reading.duration_ms), MATCH_LIMIT))
         return Detection(where != "none", round(reading.probability, 2), where, reading.duration_ms, matches)
 
-    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, *, preview: bool) -> VoiceRecord:
+    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, *, preview: bool) -> _Clone:
         """Kurum sesi (S4): kimliği UUID. Çağıranın izni yoksa ya da ses yoksa unknown_voice (varlığı sızmaz);
         askıda / geri çekilmişse voice_unavailable. Önizleme onay bekleyeni de kabul eder (yalnızca portal)."""
         unknown = AppError("unknown_voice", 422, f"Ses bulunamadı: {voice!r} — GET /v1/audio/voices",
@@ -186,7 +212,7 @@ class SpeechService:
         if record.profile.status not in usable or not record.engine_voice or self._speakers is None:
             raise AppError("voice_unavailable", 409, "Bu ses kullanıma kapalı (onay bekliyor, askıda ya da geri "
                                                      "çekildi)")
-        return record
+        return _Clone(record, record.engine_voice, self._speakers)
 
     async def _central_terms(self):
         return await self._central.terms() if self._central else []

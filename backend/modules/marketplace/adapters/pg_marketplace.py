@@ -119,6 +119,13 @@ class PgMarketplaceStore:
             return int((await s.execute(text("SELECT count(*) FROM installations WHERE tenant_id = :t"),
                                         {"t": tenant_id})).scalar_one())
 
+    async def _installed(self, tenant_id: UUID, slug: str) -> Installation:
+        """Az önce yazılan kurulum; aynı kiracıda okunamaması tutarsızlıktır (500)."""
+        found = await self.installation(tenant_id, slug)
+        if found is None:
+            raise LookupError(f"kurulum yok: {slug}")
+        return found
+
     async def add_installation(self, tenant_id: UUID, package_id: UUID, version: int, slug: str,
                                config: dict, actor: str) -> Installation:
         try:
@@ -130,7 +137,7 @@ class PgMarketplaceStore:
                      "c": json.dumps(config, ensure_ascii=False, default=str), "by": actor})
         except IntegrityError:
             raise AppError("installation_exists", 409, "Bu kısa adla kurulu bir ajan var") from None
-        return await self.installation(tenant_id, slug)
+        return await self._installed(tenant_id, slug)
 
     async def update_installation(self, tenant_id: UUID, slug: str, *, version: int | None = None,
                                   config: dict | None = None, status: str | None = None) -> Installation:
@@ -142,7 +149,7 @@ class PgMarketplaceStore:
                  WHERE tenant_id = :t AND slug = :s"""),
                 {"t": tenant_id, "s": slug, "v": version, "st": status,
                  "c": json.dumps(config, ensure_ascii=False, default=str) if config is not None else None})
-        return await self.installation(tenant_id, slug)
+        return await self._installed(tenant_id, slug)
 
     async def remove_installation(self, tenant_id: UUID, slug: str) -> bool:
         if self._events is None:

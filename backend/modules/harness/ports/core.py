@@ -322,10 +322,14 @@ class WebhookSender(Protocol):
 
 # --- Portal tarafı (webhook ayarı, dosya indirme): portalın kiracı işlemi -----------------------------------
 class PortalHarnessUnit(Protocol):
-    webhooks: WebhookSettings
-    generated_files: GeneratedFiles
-    audit: AuditLog
-    jobs: Jobs
+    @property
+    def webhooks(self) -> WebhookSettings: ...
+    @property
+    def generated_files(self) -> GeneratedFiles: ...
+    @property
+    def audit(self) -> AuditLog: ...
+    @property
+    def jobs(self) -> Jobs: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

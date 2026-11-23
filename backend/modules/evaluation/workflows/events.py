@@ -11,6 +11,7 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
+from hisar_core.db import affected
 from hisar_core.durable import INSTANCE_NAME, datasource
 from modules.evaluation.contract import EVENTS_CLASS, ON_ASSISTANT_DELETED
 
@@ -20,8 +21,7 @@ async def _purge_assistant(tenant_id: str, assistant_id: str) -> int:
     s, params = datasource.session(), {"t": UUID(tenant_id), "id": UUID(assistant_id)}
     await s.execute(text("DELETE FROM assistant_mock_tools WHERE tenant_id = :t AND assistant_id = :id"), params)
     await s.execute(text("DELETE FROM eval_cases WHERE tenant_id = :t AND assistant_id = :id"), params)
-    result = await s.execute(text("DELETE FROM eval_runs WHERE tenant_id = :t AND assistant_id = :id"), params)
-    return result.rowcount or 0
+    return await affected(s, text("DELETE FROM eval_runs WHERE tenant_id = :t AND assistant_id = :id"), params)
 
 
 @DBOS.dbos_class(class_name=EVENTS_CLASS)

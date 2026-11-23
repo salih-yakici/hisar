@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.platform.contract import AuditLogFor
-from modules.sandbox.contract import DomainKind, SandboxDomain
+from modules.sandbox.contract import DomainKind, InternetMode, SandboxDomain
 
 _COLS = "id, domain, note, created_by, created_at, kind"
 
@@ -73,16 +73,16 @@ class PgDomainStore:
                                                        actor_type="user", detail={"by": actor, "domain": removed})
         return removed
 
-    async def mode(self, tenant_id: UUID) -> str:
+    async def mode(self, tenant_id: UUID) -> InternetMode:
         async with tenant_session(self._sessions, tenant_id) as s:
             mode = (await s.execute(text("SELECT mode FROM tenant_sandbox_internet WHERE tenant_id = :t"),
                                     {"t": tenant_id})).scalar_one_or_none()
-        return mode or "allowlist"
+        return InternetMode(mode or InternetMode.ALLOWLIST)
 
-    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+    async def set_mode(self, tenant_id: UUID, mode: InternetMode, actor: str) -> InternetMode:
         async with tenant_session(self._sessions, tenant_id) as s:
             before = (await s.execute(text("SELECT mode FROM tenant_sandbox_internet WHERE tenant_id = :t FOR UPDATE"),
-                                      {"t": tenant_id})).scalar_one_or_none() or "allowlist"
+                                      {"t": tenant_id})).scalar_one_or_none() or InternetMode.ALLOWLIST
             await s.execute(text("""
                 INSERT INTO tenant_sandbox_internet (tenant_id, mode, updated_by) VALUES (:t, :m, :by)
                 ON CONFLICT (tenant_id) DO UPDATE SET mode = :m, updated_by = :by, updated_at = now()"""),
@@ -91,4 +91,4 @@ class PgDomainStore:
                 await self._audit(s, tenant_id).append("sandbox.internet_mode_changed", resource=str(tenant_id),
                                                        actor_type="user",
                                                        detail={"by": actor, "from": before, "to": mode})
-        return before
+        return InternetMode(before)

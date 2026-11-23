@@ -32,8 +32,9 @@ from langchain.agents.middleware import (
     ModelRequest,
     ModelResponse,
 )
+from langchain.agents.middleware.context_editing import TokenCounter
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Overwrite
@@ -59,6 +60,11 @@ def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
     return StructuredTool(name=fn["name"], description=fn.get("description") or "",
                           args_schema=fn.get("parameters") or {"type": "object", "properties": {}},
                           coroutine=_call, metadata={"openai": schema})
+
+
+def tool_schema(tool: BaseTool) -> dict:
+    """`hisar_tool`'un taşıdığı özgün OpenAI araç şeması (`metadata.openai`)."""
+    return (tool.metadata or {})["openai"]
 
 
 class _DelegateArgs(BaseModel):
@@ -210,6 +216,10 @@ def _text(message: AIMessage) -> str:
         p.get("text", "") if isinstance(p, dict) else str(p) for p in message.content)
 
 
+# Çerçevenin ara katmanı; durum türü katmana göre değişir (ör. ToolCallLimitState), liste her türü taşır
+Layer = AgentMiddleware[Any, Any, Any]
+
+
 class HisarMiddleware(AgentMiddleware):
     state_schema = HisarState
 
@@ -320,7 +330,7 @@ class BudgetEdit:
     room: int
     on_measure: Callable[[int], None] = lambda used: None
 
-    def apply(self, messages: list[BaseMessage], *, count_tokens: Callable[..., int]) -> None:
+    def apply(self, messages: list[AnyMessage], *, count_tokens: TokenCounter) -> None:
         convo, compacted = compact_tool_results(messages, self.room)
         used = TOKEN_COUNTER(convo)
         if used > self.room:

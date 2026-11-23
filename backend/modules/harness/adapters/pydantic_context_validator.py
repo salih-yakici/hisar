@@ -78,7 +78,7 @@ async def validate_context(tenant_id: UUID, schema: ConfigSchema, values: Mappin
         raise _invalid(keys) from None
     async def exists(f: ConfigField, v: object) -> bool:
         if f.type == "collection":
-            return bool((await library.collection_grants(tenant_id, (v,)))[0])     # type: ignore[arg-type]
+            return isinstance(v, UUID) and bool((await library.collection_grants(tenant_id, (v,)))[0])
         if f.type == "connection":
             return bool(await tools.approved(tenant_id, (str(v),)))
         return True

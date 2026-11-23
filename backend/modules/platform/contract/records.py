@@ -113,6 +113,18 @@ class TenantAccount(Protocol):
         ...
 
 
+class TenantRecord(Protocol):
+    async def get(self) -> Tenant | None: ...
+
+
+async def current_tenant(tenants: TenantRecord) -> Tenant:
+    """Kiracı işleminin kendi kaydı. İşlem kiracının bağlamında açılır; kaydın olmaması tutarsızlıktır (500)."""
+    tenant = await tenants.get()
+    if tenant is None:
+        raise LookupError("kiracı işleminde kiracı kaydı yok")
+    return tenant
+
+
 @dataclass(frozen=True)
 class TenantTimezoneChanged:
     """Kurumun saat dilimi değişti (DZ3 A5). Tüketici: harness (görevlerin DBOS cron kayıtları yeni dilimle yeniden

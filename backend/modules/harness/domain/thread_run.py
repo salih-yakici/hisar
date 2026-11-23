@@ -80,10 +80,12 @@ def run_out(run: Run) -> dict:
 def _decision(command: object) -> dict:
     """`command.resume`: düz karar (`approve` | `reject`) ya da `{decision, args?, message?}` (OT O4: `edit`,
     `respond`). İşlem kimliği thread'in bekleyen işleminden gelir."""
-    resume = command.get("resume") if isinstance(command, dict) else None
+    if not isinstance(command, dict) or set(command) - {"resume"}:
+        raise AppError("validation_error", 422, "command: {resume: approve | reject | {decision, args?, message?}}")
+    resume = command.get("resume")
     if isinstance(resume, str):
         resume = {"decision": resume}
-    if not isinstance(resume, dict) or set(command) - {"resume"}:
+    if not isinstance(resume, dict):
         raise AppError("validation_error", 422, "command: {resume: approve | reject | {decision, args?, message?}}")
     parsed = parse_decision(resume, action_id=uuid.UUID(int=0))    # biçim denetimi; kimlik devamda bekleyenden
     return {k: v for k, v in wire(parsed).items() if k != "id"}
@@ -94,7 +96,7 @@ def _messages(raw: object) -> list[dict]:
         raise AppError("validation_error", 422, f"input.messages: 1–{MESSAGES_MAX} ileti")
     out = []
     for m in raw:
-        role = _ROLES.get(m.get("role") or m.get("type")) if isinstance(m, dict) else None
+        role = _ROLES.get(str(m.get("role") or m.get("type"))) if isinstance(m, dict) else None
         content = m.get("content") if isinstance(m, dict) else None
         if role is None or not isinstance(content, str) or len(content) > CONTENT_MAX:
             raise AppError("validation_error", 422, "İleti: {role: user|assistant, content: dize}")

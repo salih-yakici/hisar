@@ -32,7 +32,7 @@ class PgSsoRepository:
         row = (await self._s.execute(text(sql), {"t": self._t})).first()
         return _config(row) if row else None
 
-    async def save_draft(self, d: SsoDraft) -> SsoConfig:
+    async def save_draft(self, draft: SsoDraft) -> SsoConfig:
         """Taslağı yazar; durum taslağa döner. Alan adı değişirse doğrulama sıfırlanır, yeni kanıt değeri üretilir.
         Sır None ise var olan korunur (protokol SAML'a dönerse silinir)."""
         try:
@@ -52,9 +52,9 @@ class PgSsoRepository:
                                                 THEN tenant_sso.domain_verified_at END,
                       domain = EXCLUDED.domain, email_claim = EXCLUDED.email_claim,
                       group_claim = EXCLUDED.group_claim, status = 'draft', review_note = NULL, updated_at = now()"""),
-                    {"t": self._t, "p": d.protocol.value, "pr": d.provider.value, "u": d.metadata_url,
-                     "cid": d.client_id, "sec": d.client_secret, "d": d.domain, "tok": new_domain_token(),
-                     "ec": d.email_claim, "gc": d.group_claim})
+                    {"t": self._t, "p": draft.protocol.value, "pr": draft.provider.value, "u": draft.metadata_url,
+                     "cid": draft.client_id, "sec": draft.client_secret, "d": draft.domain, "tok": new_domain_token(),
+                     "ec": draft.email_claim, "gc": draft.group_claim})
         except IntegrityError as exc:
             if "tenant_sso_domain" in str(exc.orig):
                 raise AppError("sso_domain_taken", 409, "Bu alan adı başka bir kurumda kayıtlı") from None

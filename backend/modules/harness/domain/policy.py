@@ -25,6 +25,8 @@ _WRITE_BY_CHANNEL: dict[str, Decision] = {
     "api": "approve",        # yalnızca api_write approve | auto ise (aşağıda)
     "embed": "approve",      # yalnızca kurum açtıysa ve ziyaretçi kimliği varsa (aşağıda)
 }
+# Görev kanalında kademeye göre (OT): 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
+_WRITE_BY_TASK_LEVEL: dict[int, Decision] = {1: "dry_run", 2: "approve", 3: "approve", 4: "approve"}
 
 
 @dataclass(frozen=True)
@@ -44,8 +46,8 @@ def decide(request: PolicyInput) -> Decision:
         return "allow"
     if not request.assistant_write:
         return "deny"
-    if request.channel == Channel.TASK:      # OT: 0 yazmasız, 1 taslak (kuru), 2–3 onay (3'te `auto` kuralı kaldırır)
-        decision = {1: "dry_run", 2: "approve", 3: "approve", 4: "approve"}.get(request.task_level, "deny")
+    if request.channel == Channel.TASK:
+        decision = _WRITE_BY_TASK_LEVEL.get(request.task_level, "deny")
     else:
         decision = _WRITE_BY_CHANNEL.get(request.channel, "deny")
     if request.channel == Channel.API and request.api_write not in ("approve", "auto"):

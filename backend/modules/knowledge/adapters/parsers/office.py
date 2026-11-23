@@ -41,7 +41,7 @@ def parse_docx(data: bytes) -> ParsedDocument:
             text = p.text.strip()
             if not text:
                 continue
-            style = p.style.name if p.style is not None else ""
+            style = (p.style.name or "") if p.style is not None else ""
             if style.lower() == "title":
                 blocks.append(Heading(1, text))
             elif m := _HEADING_STYLE.match(style):
@@ -84,6 +84,8 @@ def parse_xlsx(data: bytes) -> ParsedDocument:
 
 def parse_pptx(data: bytes) -> ParsedDocument:
     from pptx import Presentation
+    from pptx.shapes.autoshape import Shape
+    from pptx.shapes.graphfrm import GraphicFrame
 
     _check_encrypted(data)
     try:
@@ -99,11 +101,11 @@ def parse_pptx(data: bytes) -> ParsedDocument:
         for shape in slide.shapes:
             if shape.shape_id == title_id:      # python-pptx her erişimde yeni vekil nesne döner: `is` tutmaz
                 continue
-            if shape.has_text_frame:
+            if isinstance(shape, Shape) and shape.has_text_frame:
                 text = "\n".join(p.text for p in shape.text_frame.paragraphs if p.text.strip())
                 if text:
                     blocks.append(Paragraph(text, page=number))
-            if getattr(shape, "has_table", False) and shape.has_table:
+            if isinstance(shape, GraphicFrame) and shape.has_table:
                 rows = tuple(tuple(c.text.strip() for c in r.cells) for r in shape.table.rows)
                 blocks.append(Table(rows, page=number))
     return ParsedDocument(blocks, page_count=len(prs.slides))

@@ -24,7 +24,7 @@ class DanglingReferences:
         self._dir, self._scope = directory, scope
 
     async def run(self) -> int:
-        totals = dict.fromkeys(REFERENCES, 0)
+        totals: dict[str, int] = dict.fromkeys(REFERENCES, 0)
         for tenant_id in await self._dir.tenant_ids():
             for reference, n in (await self.count(tenant_id)).items():
                 totals[reference] += n

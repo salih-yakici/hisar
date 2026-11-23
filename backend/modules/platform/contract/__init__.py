@@ -84,10 +84,12 @@ from modules.platform.contract.records import (  # noqa: F401
     Members,
     Tenant,
     TenantAccount,
+    TenantRecord,
     TenantStatus,
     TenantTimezoneChanged,
     User,
     UserRemoved,
+    current_tenant,
 )
 from modules.platform.contract.usage import (  # noqa: F401
     EMBED_LABEL,

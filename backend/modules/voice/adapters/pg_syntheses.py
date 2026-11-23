@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import affected, tenant_session
 from modules.voice.contract import Synthesis, SynthesisChannel
 from modules.voice.ports import SynthesisEntry
 
@@ -51,8 +51,8 @@ class PgSynthesisLog:
 
     async def purge(self, tenant_id: UUID, older_than_days: int) -> int:
         async with tenant_session(self._sessions, tenant_id) as s:
-            result = await s.execute(text("""
+            result = await affected(s, text("""
                 DELETE FROM voice_syntheses
                  WHERE tenant_id = :t AND created_at < now() - make_interval(days => :d)"""),
                 {"t": tenant_id, "d": older_than_days})
-        return result.rowcount or 0
+        return result

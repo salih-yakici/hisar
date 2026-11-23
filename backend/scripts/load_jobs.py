@@ -97,7 +97,7 @@ async def run(tenants: int, jobs: int, work_ms: int, workers: int, per_tenant: i
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--tenants", type=int, default=10)
     parser.add_argument("--jobs", type=int, default=1000)
     parser.add_argument("--work-ms", type=int, default=20)

@@ -97,8 +97,8 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
     if not model.startswith(AGENT_ID_PREFIXES) or len(model) > AGENT_ID_MAX:
         raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN] ya da agent:<kurulum>")
     messages = _messages(body.get("input"))
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    collections = meta.get("collection_ids") if isinstance(meta.get("collection_ids"), list) else None
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    collections = collections if isinstance(collections := meta.get("collection_ids"), list) else None
     files = _files(body.get("attachments") or [], files_max, file_max_bytes)
     max_tokens = body.get("max_tokens")
     return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,

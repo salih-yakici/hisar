@@ -10,7 +10,7 @@ from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm, expand
 from hisar_core.ratelimit import PER_DAY, RateBucket
-from modules.platform.contract import User, UserRemoved, normalize_groups
+from modules.platform.contract import User, UserRemoved, current_tenant, normalize_groups
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import group_path, require_holds, require_not_self
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
@@ -77,7 +77,7 @@ class UsersService:
             if new_role is not user.role or set(new_groups) != set(user.groups):
                 require_not_self(actor, user.subject)
             ensure_not_last_owner(await uow.users.lock_owners(), user.role, new_role)
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             groups_changed = await self._write_groups(actor, uow, slug, user.subject, new_groups)
             updated = await uow.users.update(user_id, new_role, new_groups)
             if new_role is not user.role:   # Keycloak önce: başarısızsa işlem geri alınır, iki taraf ayrışmaz
@@ -105,7 +105,7 @@ class UsersService:
             await uow.events.publish(UserRemoved(actor.tenant_id, user.subject, user_id))
             await uow.audit.append("user.removed", resource=str(user_id), actor_type="user", user_id=by,
                                    detail={"by": actor.subject})
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
         # Üyelik kalktı (giriş artık reddedilir); hesabın realm'den silinmesi sonra — olmazsa yeniden denenebilir
         try:
             await self._identities.remove(slug, user.subject)
@@ -114,7 +114,7 @@ class UsersService:
 
     async def _slug(self, actor: Principal) -> str:
         async with self._scope(actor.tenant_id) as uow:
-            return (await uow.tenants.get()).slug
+            return (await current_tenant(uow.tenants)).slug
 
     async def _write_groups(self, actor: Principal, uow, slug: str, subject: str, wanted: tuple[str, ...]) -> bool:
         """Kişinin Keycloak gruplarını `wanted`'a eşitler; değişti mi."""

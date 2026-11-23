@@ -10,6 +10,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     Candidate,
@@ -77,11 +78,11 @@ class PgFeedbackRepository:
             "q": question, "ans": answer, "src": json.dumps(sources if fb.share else [], ensure_ascii=False)})
 
     async def delete(self, user_id: UUID, conversation_id: UUID, seq: int) -> bool:
-        result = await self._s.execute(text("""
+        result = await affected(self._s, text("""
             DELETE FROM message_feedback
              WHERE tenant_id = :t AND user_id = :u AND conversation_id = :c AND seq = :seq"""),
             {"t": self._t, "u": user_id, "c": conversation_id, "seq": seq})
-        return bool(result.rowcount)
+        return bool(result)
 
     async def for_conversation(self, user_id: UUID, conversation_id: UUID) -> dict[int, Feedback]:
         rows = await self._s.execute(text("""

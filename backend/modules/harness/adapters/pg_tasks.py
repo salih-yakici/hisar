@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
@@ -231,9 +232,9 @@ class PgTaskRepository:
 
     async def forget(self, task_id: UUID, key: str | None = None) -> int:
         """Bellekten bir kayıt (anahtar) ya da hepsi (görev silinince)."""
-        return (await self._s.execute(text("""
+        return (await affected(self._s, text("""
             DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
-            {"t": self._t, "p": f"task.{task_id}", "k": key})).rowcount
+            {"t": self._t, "p": f"task.{task_id}", "k": key}))
 
     async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
         """Son 7 gün, sahibine göre (OT O4 özeti): (sahibi, onaysız yazma, başarısız, kademe inişi). `owner_subject`

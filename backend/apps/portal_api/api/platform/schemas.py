@@ -57,8 +57,9 @@ class MeOut(OutModel):
 class TenantLimitsOut(OutModel):
     """Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası). Anahtar = kısıt adı; tek türetilmiş alan
     `skill_format_body_max_chars`. Ön yüzün okuduğu kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan."""
-    model_config = ConfigDict(extra="allow")
-    __pydantic_extra__: dict[str, int]
+    # Ek alanlar tamsayı (kısıt değeri; kaynak `Mapping[Limit, int]`): şemada `additionalProperties: integer`.
+    # `__pydantic_extra__: dict[str, int]` BaseModel'in alanını tür değiştirerek ezdiğinden tür denetiminde yazılmaz.
+    model_config = ConfigDict(extra="allow", json_schema_extra={"additionalProperties": {"type": "integer"}})
     assistant_prompt_max_chars: int     # asistan sihirbazının talimat sınırı
     resource_groups_max: int            # YT3 K11: kaynak başına kademe başına grup (grup seçici)
     group_depth_max: int                # YT3 K11: grup ağacının derinliği (Ayarlar › Gruplar)

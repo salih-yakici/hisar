@@ -26,7 +26,7 @@ from modules.voice.api.batch_schemas import (
     detail_out,
     item_out,
 )
-from modules.voice.api.public import FILE_UPLOAD_OPENAPI, read_upload
+from modules.voice.api.public import FILE_UPLOAD_OPENAPI, read_upload_file
 from modules.voice.contract import Batch, BatchChannel, Batches, BatchStatus
 from modules.voice.domain.batches import results_csv
 
@@ -85,7 +85,7 @@ async def add_file(batch_id: UUID, request: Request, principal: Principal = Depe
     """Dosya sınırı kurum kısıtı `stt_file_max_bytes` (gövde okunmadan Content-Length ile)."""
     await _manage(service, principal, batch_id)
     ceiling = await limits.get(principal.tenant_id, Limit.STT_FILE_MAX_BYTES)
-    filename, content_type, audio = await read_upload(request, ceiling, with_meta=True)
+    filename, content_type, audio = await read_upload_file(request, ceiling)
     return item_out(await service.add_file(principal.tenant_id, batch_id, filename, content_type, audio))
 
 

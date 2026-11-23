@@ -5,7 +5,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
+from modules.platform.contract import Notice, Tenant, TenantStatus, current_tenant, notify_job
 from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
 from modules.platform.services.realm_members import seed_default_roles
 
@@ -96,7 +96,7 @@ class ProvisioningService:
 
     async def _provision_steps(self, tenant_id: UUID, actor: str) -> Tenant:
         async with self._scope(tenant_id) as uow:
-            tenant = await uow.tenants.get()
+            tenant = await current_tenant(uow.tenants)
             owners = await uow.users.with_role(Role.OWNER)
 
         await self._provision_realm(tenant_id, tenant.slug, tenant.name, owners)
@@ -112,7 +112,7 @@ class ProvisioningService:
                                            "litellm_team_id": team_id})
             for owner in owners:   # onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17)
                 await uow.jobs.enqueue(notify_job(tenant_id, Notice.TENANT_APPROVED, str(tenant_id), owner.id))
-            tenant = await uow.tenants.get()
+            tenant = await current_tenant(uow.tenants)
         return tenant
 
     async def _provision_realm(self, tenant_id: UUID, slug: str, name: str, owners: list) -> None:
@@ -155,5 +155,5 @@ class ProvisioningService:
         async with self._scope(tenant_id) as uow:
             if not await uow.tenants.transition(allowed, to):
                 raise AppError("invalid_tenant_status", 409, f"Geçiş yapılamaz → {to}")
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             await uow.audit.append(action, resource=slug, detail={"by": actor, **(detail or {})})

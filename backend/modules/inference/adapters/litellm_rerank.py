@@ -37,6 +37,7 @@ class LiteLLMRerank:
                 scores[int(r["index"])] = float(r["relevance_score"])
         except (ValueError, KeyError, IndexError, TypeError):
             raise RerankUnavailableError("beklenmeyen cevap") from None
-        if any(s is None for s in scores):
+        complete = [s for s in scores if s is not None]
+        if len(complete) != len(scores):
             raise RerankUnavailableError("eksik puan")
-        return scores  # type: ignore[return-value]
+        return complete

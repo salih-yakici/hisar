@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from hisar_core.errors import AppError
 
 _TTL = "24 hours"
@@ -48,7 +49,6 @@ class PgIdempotency:
 
     async def purge_expired(self) -> int:
         """Süresi dolmuş anahtarlar (24 sa, docs/03); zamanlanmış iş (workflows/platform)."""
-        result = await self._s.execute(text(f"""DELETE FROM idempotency_keys
-                                                WHERE tenant_id = :t AND created_at < now() - interval '{_TTL}'"""),
-                                       {"t": self._tenant_id})
-        return result.rowcount or 0
+        return await affected(self._s, text(f"""DELETE FROM idempotency_keys
+                                              WHERE tenant_id = :t AND created_at < now() - interval '{_TTL}'"""),
+                                     {"t": self._tenant_id})

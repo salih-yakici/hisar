@@ -66,7 +66,8 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
     given = await feedback.for_conversation(principal, conversation.id)
     attached: dict[int, list[AttachmentOut]] = {}
     for a in await svc.attachments(principal, conversation.id):
-        attached.setdefault(a.message_seq, []).append(AttachmentOut.model_validate(a))
+        if a.message_seq is not None:
+            attached.setdefault(a.message_seq, []).append(AttachmentOut.model_validate(a))
     return ConversationDetailOut(conversation=_out(conversation), messages=[
         ConversationMessageOut.of(m, feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
                                   pending_action=_stored_pending(m.action), action=_stored_decision(m.action))

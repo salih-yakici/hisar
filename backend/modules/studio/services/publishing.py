@@ -115,10 +115,8 @@ class AssistantPublishingService:
                                        detail={"version": version, "target": target,
                                                **(decided_audit(actor, approved) if approved
                                                   else {"by": actor.subject})})
-                result = found(await uow.assistants.get(assistant_id))
-        if pending is not None:
-            raise pending
-        return result
+                return found(await uow.assistants.get(assistant_id))
+        raise pending
 
     async def promote_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck:
         """"Üretime al" penceresi (ADR-047): test sürümü üretimden farklı mı, kurallar test sürümüyle geçiyor mu."""
@@ -173,10 +171,8 @@ class AssistantPublishingService:
                                                "previous": assistant.published_version,
                                                **(decided_audit(actor, approved) if approved
                                                   else {"by": actor.subject})})
-                result = found(await uow.assistants.get(assistant_id))
-        if pending is not None:
-            raise pending
-        return result
+                return found(await uow.assistants.get(assistant_id))
+        raise pending
 
     async def versions(self, actor: Principal, assistant_id: UUID) -> tuple[Assistant, list[AssistantVersion]]:
         async with self._scope(actor.tenant_id) as uow:
@@ -276,10 +272,8 @@ class AssistantPublishingService:
                                                **{f"four_eyes_{k}": v for k, v in new_flags.items()},
                                                **(decided_audit(actor, approved) if approved
                                                   else {"by": actor.subject})})
-                result = (await uow.publish_rules.get(), saved)
-        if pending is not None:
-            raise pending
-        return result
+                return (await uow.publish_rules.get(), saved)
+        raise pending
 
     async def _skill_snapshot(self, uow, definition: Definition) -> dict[str, dict]:
         """Yayına kopyalanan skill içerikleri (ADR-043/045): skill sonra değişse de yayın değişmez."""

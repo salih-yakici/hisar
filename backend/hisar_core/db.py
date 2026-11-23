@@ -1,13 +1,13 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
 import psycopg
-from sqlalchemy import Engine, create_engine, event, make_url, text
+from sqlalchemy import CursorResult, Engine, Executable, create_engine, event, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
-from hisar_core.config import db_credentials, get_settings
+from hisar_core.config import db_credentials, get_settings, required
 from hisar_core.vault import DbCredentials
 
 _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
@@ -52,9 +52,7 @@ def _use_credentials(engine: Engine, creds: DbCredentials) -> None:
 
 
 def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
-    url = url or get_settings().database_url
-    if not url:
-        raise RuntimeError("DATABASE_URL tanımlı değil (infra/.env)")
+    url = required(url or get_settings().database_url, "DATABASE_URL")
     # 3. tur Z2: hata mesajında SQL parametreleri (e-posta, 1.3'te doküman metni) olmasın
     kwargs.setdefault("hide_parameters", True)
     creds = _rotating_credentials(url)
@@ -88,3 +86,12 @@ async def tenant_session(
     async with sessionmaker() as s, s.begin():
         await s.execute(_SET_TENANT, {"t": str(tenant_id)})
         yield s
+
+
+async def affected(session: AsyncSession, statement: Executable, params: Mapping[str, object] | None = None) -> int:
+    """DML (UPDATE / DELETE / INSERT) çalıştırır, etkilenen satır sayısını döner. `AsyncSession.execute` dönüşünü
+    `Result` diye tipler; DML'de sürücü `CursorResult` verir (`rowcount` yalnızca onda)."""
+    result = await session.execute(statement, params)
+    if not isinstance(result, CursorResult):
+        raise TypeError(f"DML sonucu CursorResult değil: {type(result).__name__}")
+    return result.rowcount

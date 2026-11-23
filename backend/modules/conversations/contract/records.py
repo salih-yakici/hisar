@@ -26,6 +26,13 @@ class Target:
     kind: TargetKind
     id: UUID | None                   # general'de yok
 
+    @property
+    def ref(self) -> UUID:
+        """Asistan ya da koleksiyon hedefinin kimliği; genel asistanın kimliği yoktur (hata)."""
+        if self.id is None:
+            raise ValueError(f"{self.kind} hedefinin kimliği yok")
+        return self.id
+
 
 GENERAL = Target(TargetKind.GENERAL, None)
 

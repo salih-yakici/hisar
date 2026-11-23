@@ -2,6 +2,8 @@
 karakter; sesli cümleler 1–10 tane, her biri en çok 120 karakter, boşluklar sadeleşir, yinelenen düşer. Saf."""
 from __future__ import annotations
 
+from typing import Literal, overload
+
 from hisar_core.errors import AppError
 from modules.studio.contract import PHRASE_MAX, PHRASES_MAX, STATUS_MAX, TOOL_KINDS, WAIT_KINDS, WaitPhrase
 
@@ -25,6 +27,10 @@ def clean_status(kind: str, status: str | None, *, required: bool) -> str | None
     return text
 
 
+@overload
+def clean_phrases(phrases: list[str] | None, *, required: Literal[True]) -> tuple[str, ...]: ...
+@overload
+def clean_phrases(phrases: list[str] | None, *, required: bool) -> tuple[str, ...] | None: ...
 def clean_phrases(phrases: list[str] | None, *, required: bool) -> tuple[str, ...] | None:
     out = tuple(dict.fromkeys(t for t in (" ".join(p.split()) for p in (phrases or [])) if t))
     if not out:

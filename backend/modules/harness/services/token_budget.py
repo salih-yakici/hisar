@@ -9,6 +9,7 @@ olmadığından strict tür denetiminde bilinmeyen sayılır; bu dosya strict.
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import partial
 
 from langchain_core.messages import BaseMessage, ToolMessage
@@ -20,7 +21,7 @@ TOKEN_CHARS = 3                 # karakter / token (Türkçe için temkinli)
 TOKEN_COUNTER = partial(count_tokens_approximately, chars_per_token=TOKEN_CHARS, extra_tokens_per_message=4)
 
 
-def compact_tool_results(messages: list[BaseMessage], budget: int) -> tuple[list[BaseMessage], int]:
+def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int) -> tuple[list[M], int]:
     """Bütçe aşılırsa en eski araç çıktıları yer tutucuyla değişir (en son araç çıktısı korunur; kaynak
     numaraları ajanın kaynak listesinde kalır). Girdi değişmez. Döner: (iletiler, kısaltılan sayısı)."""
     tool_positions = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]

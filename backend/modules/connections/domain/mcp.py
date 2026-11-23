@@ -7,6 +7,7 @@ ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-0
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
@@ -42,8 +43,8 @@ def user_server_id(connection_id: UUID) -> str:
     return str(uuid5(connection_id, "user-server"))
 
 
-def check_tools(selected: list[str], available: list[McpTool],
-                write: list[str] | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+def check_tools(selected: Sequence[str], available: list[McpTool],
+                write: Sequence[str] | None = None) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Açılacak araçlar sunucuda olmalı. Okuma listesi yalnızca salt okunur araçlar (ANAYASA §7.8); yazma listesi
     (ADR-040) yalnızca salt okunur olmayan ve yıkıcı olmayan araçlar — onların her çağrısı kullanıcı onayı ister."""
     by_name = {t.name: t for t in available}

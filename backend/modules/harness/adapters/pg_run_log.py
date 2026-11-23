@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import affected, tenant_session
 from modules.harness.domain.run_record import RunRecord
 
 _SUMMARY = ("started_at = :started, duration_ms = :ms, outcome = :outcome, error_code = coalesce(:code, error_code), "
@@ -54,7 +54,7 @@ class PgRunLog:
         async with tenant_session(self._sessions, tenant_id) as s:
             # İlk çalıştırma: özet API koşusunun satırına (durumu RunService ayrıca günceller); devam alt satır
             first = run.api_run_id and not run.resumed
-            if not (first and (await s.execute(_ON_API_RUN, params)).rowcount):
+            if not (first and (await affected(s, _ON_API_RUN, params))):
                 await s.execute(_INSERT, params)
 
     async def month_tokens(self, tenant_id: UUID, subject: str, since: datetime) -> int:

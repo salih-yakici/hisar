@@ -11,6 +11,7 @@ from modules.studio.contract.templates import Template
 
 Status = Literal["draft", "published", "withdrawn"]
 Audience = Literal["all", "selected"]
+CatalogAction = Literal["draft_saved", "published", "audience_changed", "withdrawn"]
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class CatalogVersion:
 
 @dataclass(frozen=True)
 class CatalogEvent:
-    action: Literal["draft_saved", "published", "audience_changed", "withdrawn"]
+    action: CatalogAction
     actor: str
     at: datetime
     version: int | None = None

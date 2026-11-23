@@ -56,7 +56,7 @@ def canonical(model_name: Any, litellm_params: Any) -> str:
     return json.dumps({"model_name": model_name, "litellm_params": litellm_params}, sort_keys=True)
 
 
-def _fields(body: Any, allowed: set[str] | frozenset[str], required: set[str] = frozenset()) -> dict:
+def _fields(body: Any, allowed: set[str] | frozenset[str], required: set[str] | frozenset[str] = frozenset()) -> dict:
     if not isinstance(body, dict):
         raise DeniedError("gövde nesne değil")
     extra = set(body) - set(allowed)

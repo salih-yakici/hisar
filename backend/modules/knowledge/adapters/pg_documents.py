@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from hisar_core.errors import AppError
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 from modules.knowledge.contract import Document, DocumentSection, DocumentStatus
@@ -81,7 +82,7 @@ class PgDocumentRepository:
     async def new_version(self, document_id: UUID, expected_version: int, mime_type: str, object_key: str,
                           size_bytes: int, sha256: str, uploaded_by: UUID | None) -> None:
         """Yeni sürüm: durum pending'e döner. Eski parçalar yeni sürüm ready olana kadar aranır (docs/02)."""
-        result = await self._s.execute(
+        result = await affected(self._s,
             text("""UPDATE documents SET version = version + 1, mime_type = :m, object_key = :k, size_bytes = :s,
                            sha256 = :h, uploaded_by = :u, status = 'pending', error = NULL, attempts = 0,
                            processing_started_at = NULL, updated_at = now()
@@ -89,7 +90,7 @@ class PgDocumentRepository:
             {"t": self._t, "id": document_id, "v": expected_version, "m": mime_type, "k": object_key,
              "s": size_bytes, "h": sha256, "u": uploaded_by},
         )
-        if result.rowcount != 1:
+        if result != 1:
             raise AppError("document_conflict", 409, "Doküman bu sırada değişti; tekrar dene")
 
     async def soft_delete(self, document_id: UUID, actor: str) -> None:

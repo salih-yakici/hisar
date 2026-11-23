@@ -1,5 +1,6 @@
 """Çalıştırma API'si (ADR-046, docs/03 › Çalıştırmalar): müşterinin API anahtarıyla. Gövde ve yanıt şemaları
 `schemas.py` (H20 adım 7c); `Idempotency-Key` koşu açmada."""
+from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
@@ -33,9 +34,10 @@ def _respond(result: Accepted | Done | Events):
             return run
 
 
-_QUEUED = {202: {"model": RunOut, "description": "Arka planda kuyrukta (`background: true`)"}}
+_QUEUED: dict[int | str, dict[str, Any]] = {
+    202: {"model": RunOut, "description": "Arka planda kuyrukta (`background: true`)"}}
 # `stream: true`: OpenAI Responses adlarıyla SSE olayları (docs/03 › Çalıştırmalar)
-_STREAM = {200: {"content": {"text/event-stream": {}}}}
+_STREAM: dict[int | str, dict[str, Any]] = {200: {"content": {"text/event-stream": {}}}}
 
 
 @router.post("", response_model=RunOut, responses=_QUEUED | _STREAM)

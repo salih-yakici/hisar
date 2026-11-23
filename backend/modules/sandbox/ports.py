@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Protocol
 from uuid import UUID
 
-from modules.sandbox.contract import SandboxDomain
+from modules.sandbox.contract import InternetMode, SandboxDomain
 
 
 class DomainStore(Protocol):
@@ -26,11 +26,11 @@ class DomainStore(Protocol):
         """Silinen alan adı; yoksa None."""
         ...
 
-    async def mode(self, tenant_id: UUID) -> str:
+    async def mode(self, tenant_id: UUID) -> InternetMode:
         """Satır yoksa `allowlist`."""
         ...
 
-    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
+    async def set_mode(self, tenant_id: UUID, mode: InternetMode, actor: str) -> InternetMode:
         """Önceki kip (denetime eski → yeni)."""
         ...
 

@@ -38,7 +38,5 @@ class HttpServiceProbe:
 
     async def check(self) -> dict[str, tuple[bool, int | None]]:
         names = list(self._targets)
-        results = await asyncio.gather(*(self._ok(self._targets[n]) for n in names), self._queue())
-        out: dict[str, tuple[bool, int | None]] = {n: (ok, None) for n, ok in zip(names, results[:-1], strict=True)}
-        out["ingest"] = results[-1]
-        return out
+        oks, queue = await asyncio.gather(asyncio.gather(*(self._ok(self._targets[n]) for n in names)), self._queue())
+        return {**{n: (ok, None) for n, ok in zip(names, oks, strict=True)}, "ingest": queue}

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Awaitable, Callable
+from datetime import datetime
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -196,7 +197,7 @@ class TaskService:
         return TaskTranscript(record.status, tuple(steps), output.get("text"), tuple(output.get("files") or ()),
                               record.error_code, tuple(output.get("sources") or ()))
 
-    async def memory(self, actor: Principal, task_id: UUID) -> list[tuple[str, str, object]]:
+    async def memory(self, actor: Principal, task_id: UUID) -> list[tuple[str, str, datetime]]:
         """Görev belleği (OT O4): görevin gördüğü herkes okur (sahibi, yönetici)."""
         async with self._scope(actor.tenant_id) as uow:
             visible(actor, await uow.tasks.get(task_id))

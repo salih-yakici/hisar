@@ -12,6 +12,8 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
+
 
 class PgMemoryRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
@@ -33,23 +35,23 @@ class PgMemoryRepository:
         return [(r.prefix.removeprefix(f"{root}."), r.key, r.note or "", r.updated_at, r.assistant or "") for r in rows]
 
     async def forget_under(self, root: str) -> int:
-        return (await self._s.execute(text("DELETE FROM store WHERE tenant_id = :t AND prefix LIKE :p"),
-                                      {"t": self._t, "p": f"{root}.%"})).rowcount
+        return (await affected(self._s, text("DELETE FROM store WHERE tenant_id = :t AND prefix LIKE :p"),
+                                      {"t": self._t, "p": f"{root}.%"}))
 
     async def edit(self, prefix: str, key: str, note: str) -> int:
-        done = (await self._s.execute(text("""
+        done = (await affected(self._s, text("""
             UPDATE store SET value = value || CAST(:v AS jsonb), updated_at = now()
              WHERE tenant_id = :t AND prefix = :p AND key = :k"""),
-            {"t": self._t, "p": prefix, "k": key, "v": json.dumps({"note": note, "stale": True})})).rowcount
+            {"t": self._t, "p": prefix, "k": key, "v": json.dumps({"note": note, "stale": True})}))
         await self._s.execute(text("DELETE FROM store_vectors WHERE tenant_id = :t AND prefix = :p AND key = :k"),
                               {"t": self._t, "p": prefix, "k": key})
         return done
 
     async def forget(self, prefix: str, key: str | None = None) -> int:
         """Bir not (anahtar) ya da ad alanının tamamı."""
-        return (await self._s.execute(text("""
+        return (await affected(self._s, text("""
             DELETE FROM store WHERE tenant_id = :t AND prefix = :p AND (CAST(:k AS text) IS NULL OR key = :k)"""),
-            {"t": self._t, "p": prefix, "k": key})).rowcount
+            {"t": self._t, "p": prefix, "k": key}))
 
     async def is_off(self, prefix: str, key: str) -> bool:
         row = (await self._s.execute(text("""

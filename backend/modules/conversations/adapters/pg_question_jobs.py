@@ -9,7 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import affected, tenant_session
 
 
 class PgQuestionStore:
@@ -22,10 +22,9 @@ class PgQuestionStore:
         return bool(row and row.enabled)
 
     async def purge(self, older_than: timedelta) -> int:
-        result = await self._s.execute(text(
+        return await affected(self._s, text(
             "DELETE FROM assistant_questions WHERE tenant_id = :t AND created_at < now() - CAST(:ttl AS interval)"),
             {"t": self._t, "ttl": older_than})
-        return result.rowcount or 0
 
     async def unembedded(self, limit: int) -> list[tuple[UUID, str]]:
         rows = await self._s.execute(text("""

@@ -22,7 +22,7 @@ def _key(d: dict) -> ApiKey:
     alias = d.get("key_alias") or ""
     created = d.get("created_at")
     return ApiKey(
-        id=d.get("token") or d.get("token_id"),
+        id=str(d.get("token") or d.get("token_id") or ""),
         team_id=d.get("team_id"),
         name=alias.split("/", 1)[1] if "/" in alias else alias,   # LiteLLM'de "<slug>/<ad>"
         masked=d.get("key_name") or "",

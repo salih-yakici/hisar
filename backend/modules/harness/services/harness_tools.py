@@ -53,7 +53,7 @@ class SearchTool:
         log.info("agent.tool", extra={"tool": SEARCH_TOOLS, "ok": True, "count": len(found)})
         if not found:
             return "Uygun araç bulunamadı. Elindeki araçlarla devam et ya da yapılamadığını söyle."
-        listing = "\n".join(f"- {k}: {(self.run.toolbox.binding(k).description or '')[:200]}" for k in found)
+        listing = "\n".join(f"- {k}: {_description(self.run.toolbox.binding(k))[:200]}" for k in found)
         text = f"Şu araçlar artık kullanılabilir (bir sonraki adımda çağırabilirsin):\n{listing}"
         return Command(update={"hisar_opened": list(found), "messages": [
             ToolMessage(content=text, tool_call_id=call_id, name=SEARCH_TOOLS)]})
@@ -73,6 +73,10 @@ async def reopened(agent: Any, config: dict, toolbox: Toolbox, spare: dict[str, 
 
 
 SubRunner = Callable[..., Awaitable[AgentResult]]
+
+
+def _description(binding: McpBinding | None) -> str:
+    return (binding.description or "") if binding is not None else ""
 
 
 @dataclass

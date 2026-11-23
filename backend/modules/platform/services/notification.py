@@ -60,10 +60,10 @@ class NotificationService:
         if kind == Notice.TENANT_APPROVED:
             return (lambda: self._notifier.tenant_approved(user.email, name)) if user else None
         if kind == Notice.SIGNUP_RECEIVED:
-            owner = next(iter(await uow.users.with_role(Role.OWNER)), None)
+            owner, ops_email = next(iter(await uow.users.with_role(Role.OWNER)), None), self._ops_email
             return (lambda: self._notifier.signup_received(
-                self._ops_email, name, tenant.slug, owner.email.rsplit("@", 1)[-1])) \
-                if self._ops_email and tenant and owner else None
+                ops_email, name, tenant.slug, owner.email.rsplit("@", 1)[-1])) \
+                if ops_email and tenant and owner else None
         if kind == Notice.RESTORE_NOTICE:
             assistant_id, version = ref.split(":")
             assistant = await uow.assistants.get(UUID(assistant_id))
@@ -100,12 +100,15 @@ class NotificationService:
         if user is None or task is None:
             return None, None
         allowed = task.email_result and (await uow.effective_limits())[Limit.TASK_RESULT_EMAIL]
-        answer = await uow.tasks.run_answer(task.id, UUID(run_id)) if allowed and self._masker else None
+        masker = self._masker
+        answer = await uow.tasks.run_answer(task.id, UUID(run_id)) if allowed and masker else None
         if not answer:
             link = allowed or task.notify == "always"
             return ((lambda: self._notifier.task_notice(user.email, tenant_name, task_id, "completed"))
                     if link else None), None
-        text = (await self._masker.for_tenant(uow))(answer, RESULT_CHARS)
+        if masker is None:
+            return None, None
+        text = (await masker.for_tenant(uow))(answer, RESULT_CHARS)
         return (lambda: self._notifier.task_result(user.email, tenant_name, task_id, task.name, text,
                                                    truncated=len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
 

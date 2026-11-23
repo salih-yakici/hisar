@@ -23,7 +23,7 @@ def read_attachments(body: dict) -> list[Attachment]:
     out: list[Attachment] = []
     for item in raw if isinstance(raw, list) else []:
         if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("text"), str):
-            raw = item.get("raw_key") if isinstance(item.get("raw_key"), str) else None
+            raw = raw if isinstance(raw := item.get("raw_key"), str) else None
             out.append(Attachment(item["name"][:255], item["text"][:TEXT_MAX], raw[:300] if raw else None))
     return out[:ATTACHMENTS_MAX]
 

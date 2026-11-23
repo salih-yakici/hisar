@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from hisar_core.db import tenant_session
+from hisar_core.db import affected, tenant_session
 from hisar_core.errors import AppError
 from hisar_core.jobs import Events
 from modules.conversations.contract import Thread, ThreadDeleted, clean_metadata
@@ -104,11 +104,11 @@ class PgThreads:
         if self._events is None:
             raise RuntimeError("thread silme olayı bağlanmadı (PgThreads events)")
         async with tenant_session(self._sessions, tenant_id) as s:
-            result = await s.execute(text(f"DELETE FROM conversations WHERE {_OWNED} AND id = :id"),
+            result = await affected(s, text(f"DELETE FROM conversations WHERE {_OWNED} AND id = :id"),
                                      {"t": tenant_id, "o": owner, "id": thread_id})
-            if result.rowcount:
+            if result:
                 await self._events(s).publish(ThreadDeleted(tenant_id, thread_id))
-        return bool(result.rowcount)
+        return bool(result)
 
     async def touch(self, tenant_id: UUID, owner: str, thread_id: UUID) -> None:
         async with tenant_session(self._sessions, tenant_id) as s:

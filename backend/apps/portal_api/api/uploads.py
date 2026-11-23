@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import BinaryIO
 
 from fastapi import Request
 from starlette.datastructures import UploadFile
@@ -17,9 +19,27 @@ UPLOAD_BODY = {"requestBody": {"required": True, "content": {"multipart/form-dat
 }}}}}
 
 
+@dataclass(frozen=True)
+class SingleFile:
+    """Formdaki tek dosya; Starlette `UploadFile.size`'ı isteğe bağlı tipler, burada denetlenmiş."""
+    upload: UploadFile
+    size: int
+
+    @property
+    def filename(self) -> str | None:
+        return self.upload.filename
+
+    @property
+    def file(self) -> BinaryIO:
+        return self.upload.file
+
+    async def read(self, size: int = -1) -> bytes:
+        return await self.upload.read(size)
+
+
 @asynccontextmanager
 async def single_file(request: Request, max_bytes: int, too_large: AppError,
-                      overhead: int = MULTIPART_OVERHEAD) -> AsyncIterator[UploadFile]:
+                      overhead: int = MULTIPART_OVERHEAD) -> AsyncIterator[SingleFile]:
     """`too_large`: sınır aşılınca dönen 413 hatası (uca özgü kod). Dosyanın kendisi sınırı ayrıca aşabilir; içeriği
     okuyan denetler."""
     length = request.headers.get("content-length")
@@ -32,6 +52,6 @@ async def single_file(request: Request, max_bytes: int, too_large: AppError,
         file = form.get("file")
         if not isinstance(file, UploadFile) or file.size is None:
             raise AppError("validation_error", 422, "Çok parçalı gövdede 'file' alanı gerekli")
-        yield file
+        yield SingleFile(file, file.size)
     finally:
         await form.close()

@@ -29,7 +29,7 @@ TUNNEL_MAX_S = 900.0
 async def _resolve(host: str) -> list[str]:
     loop = asyncio.get_running_loop()
     infos = await loop.getaddrinfo(host, HTTPS_PORT, type=socket.SOCK_STREAM)
-    return list(dict.fromkeys(i[4][0] for i in infos))
+    return list(dict.fromkeys(str(i[4][0]) for i in infos))
 
 
 class EgressProxy:

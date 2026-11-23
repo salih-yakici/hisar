@@ -56,6 +56,12 @@ class PortalChatIn(BaseModel):
             raise ValueError("action yalnızca conversation_id ile")
         return self
 
+    def stateless(self) -> list[ChatMessageIn]:
+        """Durumsuz kipin mesajları: `message` yoksa doğrulayıcı `messages`'ı zorunlu kılar."""
+        if self.messages is None:
+            raise ValueError("durumsuz sohbette messages gerekli")
+        return self.messages
+
 
 class ChatActionIn(BaseModel):
     id: UUID

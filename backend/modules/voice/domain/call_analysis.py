@@ -92,7 +92,7 @@ def parse_analysis(raw: dict, checklist: tuple[str, ...], turns: int) -> CallAna
     results = []
     for i, item in enumerate(checklist):
         c = given[i] if i < len(given) else {}
-        result = c.get("result") if c.get("result") in CHECK_RESULTS else "gecersiz"
+        result = result if (result := c.get("result")) in CHECK_RESULTS else "gecersiz"
         turn = c.get("turn")
         turn = turn if isinstance(turn, int) and not isinstance(turn, bool) and 0 <= turn < turns else None
         results.append(CheckResult(item, result, str(c.get("evidence") or "").strip()[:EVIDENCE_MAX], turn))

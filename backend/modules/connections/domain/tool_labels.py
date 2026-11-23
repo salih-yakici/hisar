@@ -66,7 +66,7 @@ def parse_tool_labels(catalog: dict) -> tuple[dict, list[str]]:
     """Katalog → ({fields, technical, cards: {slug: {tools, fields}}}, sorunlar). Kartı olmayan sistemde ön yüz
     sunucunun başlığına, o da yoksa ham ada düşer."""
     issues: list[str] = []
-    common = catalog.get("labels") if isinstance(catalog.get("labels"), dict) else {}
+    common = labels if isinstance(labels := catalog.get("labels"), dict) else {}
     technical = [t for t in common.get("technical") or () if isinstance(t, str) and NAME.fullmatch(t)]
     cards: dict[str, dict] = {}
     if isinstance(common.get(BROWSER), dict):

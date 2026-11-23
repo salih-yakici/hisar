@@ -29,6 +29,8 @@ async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext,
     return str(pending.thread_id)
 
 
-async def sealed_thread(saver: Any, thread: str) -> bool:
+async def sealed_thread(saver: Any, thread: str | None) -> bool:
+    if thread is None:
+        return False
     last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
     return bool(last is not None and (last.metadata or {}).get(SEALED_KEY))

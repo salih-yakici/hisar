@@ -10,4 +10,4 @@ class SystemResolver:
             infos = await asyncio.wait_for(lookup, 5)
         except (TimeoutError, OSError):
             return []
-        return sorted({info[4][0] for info in infos})
+        return sorted({str(info[4][0]) for info in infos})

@@ -24,10 +24,11 @@ class PgCallLog:
 
     async def record(self, tenant_id: UUID, actor: str, call: CallSummary, call_id: UUID | None = None,
                      status: str = "none", key_sealed: str | None = None, job: Job | None = None) -> UUID:
-        if job is not None and self._jobs is None:
+        jobs = self._jobs
+        if job is not None and jobs is None:
             raise RuntimeError("PgCallLog: kuyruk bağlanmadı")
         async with tenant_session(self._sessions, tenant_id) as s:
-            call_id = (await s.execute(text("""
+            saved: UUID = (await s.execute(text("""
                 INSERT INTO voice_calls (tenant_id, id, assistant, actor, duration_s, turns, stt_avg_ms, stt_max_ms,
                                          llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, end_reason, errors,
                                          user_talk_s, bot_talk_s, interruptions, latency_avg_ms, latency_p95_ms,
@@ -50,11 +51,11 @@ class PgCallLog:
                 await s.execute(text("""
                     INSERT INTO voice_call_turns (tenant_id, call_id, seq, role, text, at_ms, interrupted)
                     VALUES (:t, :c, :seq, :role, :text, :at, :intr)"""),
-                    [{"t": tenant_id, "c": call_id, "seq": i, "role": turn.role, "text": turn.text, "at": turn.at_ms,
+                    [{"t": tenant_id, "c": saved, "seq": i, "role": turn.role, "text": turn.text, "at": turn.at_ms,
                       "intr": turn.interrupted} for i, turn in enumerate(call.transcript)])
-            if job is not None:
-                await self._jobs(s).enqueue(job)
-        return call_id
+            if job is not None and jobs is not None:
+                await jobs(s).enqueue(job)
+        return saved
 
     async def pending(self, tenant_id: UUID, call_id: UUID) -> PendingAnalysis | None:
         async with tenant_session(self._sessions, tenant_id) as s:

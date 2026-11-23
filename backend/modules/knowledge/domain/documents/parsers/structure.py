@@ -14,6 +14,7 @@ Ayrıştırıcı satırları düzen ipuçlarıyla verir (girinti, boşluk, sayfa
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from modules.knowledge.domain.documents.blocks import Block, Heading, Paragraph, Table
@@ -47,7 +48,7 @@ class Line:
 Item = Line | Table
 
 
-def structure(items: list[Item]) -> list[Block]:
+def structure(items: Sequence[Item]) -> list[Block]:
     return _Builder().run(items)
 
 
@@ -61,7 +62,7 @@ class _Builder:
         self.section_name_expected = False
         self.pending_refs: list[str] = []
 
-    def run(self, items: list[Item]) -> list[Block]:
+    def run(self, items: Sequence[Item]) -> list[Block]:
         for item in items:
             if isinstance(item, Table):
                 self._close_pending_as_body()

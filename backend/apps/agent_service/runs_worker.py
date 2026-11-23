@@ -25,7 +25,7 @@ from apps.agent_service.dependencies import (
     build_scaling,
 )
 from hisar_core import durable
-from hisar_core.config import get_settings
+from hisar_core.config import get_settings, required
 from hisar_core.crypto import make_crypto
 from hisar_core.db import (
     make_engine,
@@ -59,7 +59,7 @@ async def main() -> None:
     engine = make_engine()
     state.sessions = async_sessionmaker(engine, expire_on_commit=False)
     # ADR-064
-    state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
+    state.checkpointers = TenantCheckpointers(conninfo(required(get_settings().database_url, "DATABASE_URL")),
                                               get_settings().checkpoint_pool_max,
                                               vault_credentials(get_settings().database_url),
                                               embedding_dims=catalog(settings.models_file,

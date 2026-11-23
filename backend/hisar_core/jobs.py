@@ -17,7 +17,7 @@ class Job:
     queue: str
     workflow: str                    # iş akışının kayıtlı adı
     job_id: str                      # deterministik: aynı iş iki kez kuyruğa girmez (ANAYASA §5)
-    args: tuple[str | int, ...] = ()
+    args: tuple[str | int | UUID, ...] = ()   # kurulduktan sonra UUID metne çevrilmiş (`__post_init__`)
     partition: str | None = None     # bölümlü kuyrukta anahtar (ör. kiracı)
     delay_s: float | None = None
 

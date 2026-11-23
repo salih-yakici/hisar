@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.config import get_settings
+from hisar_core.db import affected
 from hisar_core.errors import AppError
 from modules.platform.contract import Tenant, TenantStatus
 from modules.platform.domain.tenant import rejected_slug
@@ -45,11 +46,11 @@ class PgTenantRepository:
         return _tenant(row)
 
     async def transition(self, allowed_from: set[TenantStatus], to: TenantStatus) -> bool:
-        result = await self._s.execute(
+        result = await affected(self._s,
             text("UPDATE tenants SET status = :to WHERE id = :t AND status = ANY(:allowed)"),
             {"t": self._tenant_id, "to": to.value, "allowed": [s.value for s in allowed_from]},
         )
-        return result.rowcount == 1
+        return result == 1
 
     async def release_slug(self) -> None:
         tenant = await self.get()

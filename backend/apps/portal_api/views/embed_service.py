@@ -26,6 +26,7 @@ from modules.platform.contract import (
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,
     INTERNAL_PURPOSES,
+    Tenant,
     TenantStatus,
 )
 from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
@@ -141,8 +142,8 @@ class EmbedService:
                     return "data:image/webp;base64," + base64.b64encode(found[0]).decode()
         if self._render_avatar is None:
             return None
-        preset = assistant.avatar[7:] if (assistant.avatar or "").startswith("preset:") \
-            else default_preset(assistant.slug)
+        avatar = assistant.avatar or ""
+        preset = avatar[7:] if avatar.startswith("preset:") else default_preset(assistant.slug)
         return "data:image/svg+xml;base64," + base64.b64encode(self._render_avatar(preset).encode()).decode()
 
     async def chat(self, token: str, messages: list[ChatMessage], action: dict | None = None) -> ChatAnswer:
@@ -215,7 +216,7 @@ class EmbedService:
             settings = await uow.embeds.get(session.assistant_id)
             assistant = await uow.assistants.get(session.assistant_id)
             per_minute = (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
-        _require_active(tenant)                                          # oturum açıldıktan sonra askıya alındı
+        tenant = _require_active(tenant)                                 # oturum açıldıktan sonra askıya alındı
         if team is None or not (settings.enabled or session.preview) or assistant is None:   # kapatıldı / silindi
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
         if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(session.tenant_id), per_minute,
@@ -261,11 +262,12 @@ def _sid(token: str) -> str:
     return (token_digest(token) or "")[:16]
 
 
-def _require_active(tenant) -> None:
+def _require_active(tenant: Tenant | None) -> Tenant:
     """Askıdaki / onay bekleyen kurum pencereden sohbet edemez (güvenlik incelemesi 2026-10): anahtarlar LiteLLM'de
     engellense de oturum belirteci ve önbellekteki gömme anahtarı ayrı yaşar."""
     if tenant is None or tenant.status is not TenantStatus.ACTIVE:
         raise AppError("tenant_not_active", 403, "Kurum hesabı etkin değil")
+    return tenant
 
 
 def _subject(session: EmbedSession) -> str:

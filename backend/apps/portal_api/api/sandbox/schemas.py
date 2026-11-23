@@ -6,7 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.schemas import OutModel
-from modules.sandbox.contract import DomainKind
+from modules.sandbox.contract import DomainKind, InternetMode
 
 
 class SandboxDomainIn(BaseModel):
@@ -46,4 +46,4 @@ class SandboxDomainsBulkOut(OutModel):
 class SandboxInternetIO(OutModel):
     """Kurumun internet kipi (IE, ADR-081): `allowlist` yalnızca izin listesi, `open` engel listesi dışında bütün genel
     internet (yalnızca HTTPS, iç adresler her kipte kapalı)."""
-    mode: Literal["allowlist", "open"]
+    mode: InternetMode

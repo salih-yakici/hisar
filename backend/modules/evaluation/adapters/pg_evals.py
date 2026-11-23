@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from hisar_core.errors import AppError
 from modules.evaluation.contract import (
     CaseResult,
@@ -91,13 +92,13 @@ class PgEvalStore:
                       "b": c.behavior, "ms": c.max_steps, "mt": c.max_tokens,
                       "mk": json.dumps(agent["mocks"], ensure_ascii=False)}
             if c.id:
-                result = await self._s.execute(text("""
+                result = await affected(self._s, text("""
                     UPDATE eval_cases SET position = :p, question = :q, expected = :e, must_include = :m,
                            source = :s, refuse = :r, tag = :g, expect_tools = CAST(:et AS jsonb),
                            forbid_tools = :ft, behavior = :b, max_steps = :ms, max_tokens = :mt,
                            mocks = CAST(:mk AS jsonb), updated_at = now()
                      WHERE tenant_id = :t AND assistant_id = :a AND id = :id"""), params)
-                if result.rowcount:
+                if result:
                     continue
             await self._s.execute(text("""
                 INSERT INTO eval_cases (tenant_id, assistant_id, position, question, expected, must_include,
@@ -196,7 +197,7 @@ class PgEvalStore:
 
     async def add_result(self, run_id: UUID, r: CaseResult) -> None:
         """Sonuç + koşu sayaçları aynı işlemde; aynı soru ikinci kez yazılmaz (işçi yeniden başlarsa)."""
-        inserted = await self._s.execute(text("""
+        inserted = await affected(self._s, text("""
             INSERT INTO eval_results (tenant_id, run_id, position, case_id, question, expected, refuse, answer,
                                       verdict, reason, must_include_ok, source_ok, refuse_ok, passed, sources,
                                       duration_ms, tokens, steps, tools_ok, behavior_ok, budget_ok, step_count,
@@ -210,7 +211,7 @@ class PgEvalStore:
              "ms": r.duration_ms, "tok": r.tokens, "st": json.dumps(list(r.steps), ensure_ascii=False),
              "tl": r.tools_ok, "bh": r.behavior_ok, "bg": r.budget_ok, "sc": r.step_count, "nt": list(r.notes),
              "at": r.attempt, "pr": list(r.problems)})
-        if not inserted.rowcount:
+        if not inserted:
             return
         await self._s.execute(text("""
             UPDATE eval_runs SET done = done + 1,

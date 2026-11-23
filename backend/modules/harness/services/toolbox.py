@@ -276,8 +276,10 @@ class Toolbox:
         return f"{doc.info.filename}\n\n" + "\n\n".join(parts) if parts else "Doküman boş."
 
 
-def _int(value: object, default: int | None, low: int, high: int) -> int | None:
+def _int[D: int | None](value: object, default: D, low: int, high: int) -> int | D:
+    if not isinstance(value, int | float | str):
+        return default
     try:
-        return max(low, min(high, int(value)))  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+        return max(low, min(high, int(value)))
+    except ValueError:
         return default

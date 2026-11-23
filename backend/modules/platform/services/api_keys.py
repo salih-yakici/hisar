@@ -8,7 +8,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.ratelimit import PER_DAY, RateBucket
-from modules.platform.contract import INTERNAL_PURPOSES
+from modules.platform.contract import INTERNAL_PURPOSES, current_tenant
 from modules.platform.domain.api_key import ApiKey, request_fingerprint
 from modules.platform.domain.billing import Billing
 from modules.platform.ports import ApiKeyGateway, PlatformScope, RateLimiter
@@ -42,7 +42,7 @@ class ApiKeysService:
         actor.require(Perm.API_KEYS_MANAGE)
         fingerprint = request_fingerprint({"name": name, "max_budget": max_budget, "rpm_limit": rpm_limit})
         async with self._scope(actor.tenant_id) as uow:
-            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            tenant, team = await current_tenant(uow.tenants), await uow.tenants.litellm_team()
             billing = await uow.billing.get()
             limits = await uow.effective_limits()
             per_day, max_keys = limits[Limit.KEY_CREATE_PER_DAY], limits[Limit.KEYS_PER_TENANT]

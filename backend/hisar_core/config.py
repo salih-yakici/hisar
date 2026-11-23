@@ -136,6 +136,13 @@ def docs_urls(*, expose: bool) -> dict:
     return {} if expose else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
 
+def required(value: str | None, name: str) -> str:
+    """Zorunlu ayar: tanımsız ya da boşsa RuntimeError (`name` ortam değişkeninin adı)."""
+    if not value:
+        raise RuntimeError(f"{name} tanımlı değil (infra/.env ya da kasa)")
+    return value
+
+
 @lru_cache
 def get_settings() -> CoreSettings:
     return CoreSettings()

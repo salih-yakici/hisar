@@ -153,11 +153,18 @@ def _b64json(obj: dict) -> str:
 
 
 def _pem_to_jwk(pem: str) -> dict:
-    """PEM açık anahtar → JWK (n, e)."""
+    """PEM RSA açık anahtarı → JWK (n, e)."""
+    from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
     from cryptography.hazmat.primitives.serialization import load_pem_public_key
-    numbers = load_pem_public_key(pem.encode()).public_numbers()
-    b64 = lambda i: base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).decode().rstrip("=")  # noqa: E731
-    return {"kty": "RSA", "n": b64(numbers.n), "e": b64(numbers.e)}
+    key = load_pem_public_key(pem.encode())
+    if not isinstance(key, RSAPublicKey):
+        raise CryptoError(f"RSA açık anahtarı değil: {type(key).__name__}")
+    numbers = key.public_numbers()
+    return {"kty": "RSA", "n": _b64int(numbers.n), "e": _b64int(numbers.e)}
+
+
+def _b64int(i: int) -> str:
+    return base64.urlsafe_b64encode(i.to_bytes((i.bit_length() + 7) // 8, "big")).decode().rstrip("=")
 
 
 def make_signer(key: str) -> TransitSigner | None:

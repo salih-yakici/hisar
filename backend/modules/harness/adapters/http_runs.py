@@ -8,7 +8,8 @@ ulaşılamazsa `assistant_unavailable`.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from typing import TypedDict, cast
 
 import httpx
 from langgraph_sdk.client import LangGraphClient
@@ -33,6 +34,10 @@ AGENT_ERRORS = {
 }
 
 
+class _RunInput(TypedDict):
+    messages: list[dict]
+
+
 class HttpRuns:
     def __init__(self, http: httpx.AsyncClient) -> None:
         """`http`: taban adresi agent-service olan istemci (süreç ömrü boyunca açık)."""
@@ -41,22 +46,25 @@ class HttpRuns:
     async def wait(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
                    command: Command | None = None) -> RunValues:
         try:
-            return await self._runs.wait(None, assistant_id, input={"messages": messages}, context=dict(context),
-                                         command=command, headers=await _headers(key))
-        except httpx.HTTPStatusError as exc:             # wait: httpx hatası, gövde okunmuş
+            out = await self._runs.wait(None, assistant_id, input=_RunInput(messages=messages), context=context,
+                                        command=command, headers=await _headers(key))
+        except httpx.HTTPStatusError as exc:             # wait: httpx hatası (APIStatusError da), gövde okunmuş
             raise _error(exc.response.status_code, _json(exc.response)) from None
-        except APIStatusError as exc:
-            raise _error(exc.status_code, exc.body) from None
         except (APIError, httpx.HTTPError) as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
+        if not isinstance(out, dict):                    # durumsuz koşunun son durumu tek nesnedir
+            raise AppError("assistant_unavailable", 502, "Asistan servisinin yanıtı beklenmeyen biçimde")
+        return RunValues(**out)
 
     async def stream(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
                      command: Command | None = None) -> AsyncIterator[StreamPart]:
         try:
-            async for part in self._runs.stream(None, assistant_id, input={"messages": messages},
-                                                context=dict(context), command=command,
-                                                stream_mode=list(STREAM_MODES), headers=await _headers(key)):
+            # langgraph-sdk 0.4.6: durumsuz (`thread_id=None`) `stream` aşırı yüklemesinde `context` yazılmamış;
+            # uygulama imzası alır (dış kütüphane tip sınırı)
+            stream = cast(Callable[..., AsyncIterator[StreamPart]], self._runs.stream)
+            async for part in stream(None, assistant_id, input=_RunInput(messages=messages), context=context,
+                                     command=command, stream_mode=list(STREAM_MODES), headers=await _headers(key)):
                 yield part
         except APIStatusError as exc:                    # stream: akış başlamadan HTTP durumu
             raise _error(exc.status_code, exc.body) from None

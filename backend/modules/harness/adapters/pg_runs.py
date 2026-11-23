@@ -9,7 +9,7 @@ anahtar, satır içi dosyalar, devam kararı) koşu pending / running dışına 
 from __future__ import annotations
 
 import json
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import text
@@ -42,7 +42,7 @@ def api_status(status: str, required_action: object) -> AgentRunStatus:
     return AgentRunStatus(_FROM_DB[status])
 
 
-def _json(v):
+def _json(v: Any) -> dict | None:
     return v if v is None or isinstance(v, dict) else json.loads(v)
 
 
@@ -53,7 +53,7 @@ def _slug(model: str) -> str | None:
 
 def _run(r) -> Run:
     required = _json(r.required_action)
-    return Run(r.id, r.tenant_id, r.key_ref, r.key_alias, r.model, api_status(r.status, required), _json(r.input),
+    return Run(r.id, r.tenant_id, r.key_ref, r.key_alias, r.model, api_status(r.status, required), _json(r.input) or {},
                _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable), r.thread_id,
                r.task_id)
 

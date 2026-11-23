@@ -21,6 +21,7 @@ from mcp.client.auth.utils import (
     handle_registration_response,
 )
 from mcp.shared.auth import OAuthClientMetadata, OAuthToken
+from pydantic import AnyUrl
 
 from hisar_core.errors import AppError
 from modules.connections.domain.oauth import AuthServer, OAuthClient, Tokens
@@ -93,7 +94,7 @@ class HttpOAuthServer:
                        scopes: tuple[str, ...]) -> tuple[str, str | None]:
         if not server.registration_endpoint:
             raise AppError(*_REGISTRATION)
-        metadata = OAuthClientMetadata(redirect_uris=[redirect_uri], client_name=client_name,
+        metadata = OAuthClientMetadata(redirect_uris=[AnyUrl(redirect_uri)], client_name=client_name,
                                        grant_types=["authorization_code", "refresh_token"], response_types=["code"],
                                        token_endpoint_auth_method="client_secret_post",
                                        scope=" ".join(scopes) or None)

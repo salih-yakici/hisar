@@ -1,7 +1,7 @@
 """Kurum özeti (`/tenants/me`, platform)."""
 from fastapi import APIRouter, Depends
 
-from apps.portal_api.api.platform.schemas import TenantMeOut, TimezoneIn, TimezoneOut
+from apps.portal_api.api.platform.schemas import TenantLimitsOut, TenantMeOut, TimezoneIn, TimezoneOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.platform import get_tenant_service
 from hisar_core.identity import Principal
@@ -16,7 +16,8 @@ async def me(principal: Principal = Depends(current_principal), svc: TenantServi
     flags = {k: v for k, v in vars(view).items() if k not in ("tenant", "limits")}   # alan adları aynı (S10)
     limits = {k.value: v for k, v in view.limits.items()}
     format_max = body_max_for(SkillKind.FORMAT, limits["skill_body_max_chars"])
-    return TenantMeOut(**view.tenant.__dict__, **flags, limits={**limits, "skill_format_body_max_chars": format_max})
+    return TenantMeOut(**view.tenant.__dict__, **flags,
+                       limits=TenantLimitsOut.model_validate({**limits, "skill_format_body_max_chars": format_max}))
 
 
 @router.put("/me/timezone", response_model=TimezoneOut)

@@ -6,7 +6,7 @@ from __future__ import annotations
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.platform.contract import CallKeys
+from modules.platform.contract import CallKeys, current_tenant
 
 
 class PortalSearchKeys:
@@ -15,7 +15,7 @@ class PortalSearchKeys:
 
     async def key(self, actor: Principal, groups: tuple[str, ...]) -> str:
         async with self._scope(actor.tenant_id) as uow:
-            tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+            tenant, team = await current_tenant(uow.tenants), await uow.tenants.litellm_team()
         if team is None:
             raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
         return await self._keys.key(actor.tenant_id, team, tenant.slug, actor.subject, groups)

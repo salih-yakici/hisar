@@ -72,10 +72,10 @@ async def sse_response(events: AsyncIterator[ChatEvent]) -> StreamingResponse:
             async for event in events:
                 yield _encode(event)
         except AppError as exc:
-            event = {"type": "error", "code": exc.code, "message": exc.message}
+            error: dict[str, object] = {"type": "error", "code": exc.code, "message": exc.message}
             if exc.details:
-                event["details"] = exc.details
-            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode()
+                error["details"] = exc.details
+            yield f"data: {json.dumps(error, ensure_ascii=False)}\n\n".encode()
         except Exception:
             log.exception("chat.stream_failed")
             yield b'data: {"type": "error", "code": "internal_error", "message": "Beklenmeyen hata"}\n\n'

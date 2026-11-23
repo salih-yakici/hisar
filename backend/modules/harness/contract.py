@@ -19,7 +19,7 @@ from enum import StrEnum
 from typing import Any, Protocol, TypedDict
 from uuid import UUID
 
-from langgraph_sdk.schema import Command, StreamPart
+from langgraph_sdk.schema import Command, StreamMode, StreamPart
 
 from hisar_core.jobs import Job
 from hisar_core.processes import PORTAL_APP, WEBHOOK_APP
@@ -164,8 +164,7 @@ class AgentSource(Protocol):
 # --- Koşu (HS adım 4c): Agent Protocol, durumsuz koşu (`/runs/wait`, `/runs/stream`) --------------------------
 # Tipler `langgraph_sdk.schema`'dan (plan istisnası): akış parçası `StreamPart`, onay kararı `Command`
 # (`{"resume": {"action_id", "decision"}}`). K4: yalnızca bugün kullanılan uçlar; `get` / `cancel` gerekince.
-
-STREAM_MODES = ("messages-tuple", "custom", "values")     # metin parçası, araç adımı, son durum
+STREAM_MODES: tuple[StreamMode, ...] = ("messages-tuple", "custom", "values")   # metin parçası, araç adımı, son durum
 
 
 class RunContext(TypedDict, total=False):
@@ -363,6 +362,7 @@ class HarnessTables(Protocol):
     tasks: Any                     # TaskRepository (harness.ports; OT O1) — portalın kiracı işleminde
     workload: Any                  # studio'nun AssistantWorkload'u (AR)
     actions: Any                   # ActionApprovalRepository (harness.ports; KK-B dört göz)
+    memory: Any                    # kullanıcı ve asistan belleği (harness; AM5)
 
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------

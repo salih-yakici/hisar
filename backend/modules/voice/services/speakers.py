@@ -40,17 +40,21 @@ class SpeakerSync:
         if not await self._present(engine_voice):
             await self._upload(engine_voice, audio, f"katalog:{engine_voice}")
 
-    async def _present(self, engine_voice: str) -> bool:
+    def _required_registry(self) -> SpeakerRegistry:
         if self._registry is None:
             raise AppError("speech_disabled", 503,
                            "Bu ses bu kurulumda seslendirilemez (ses modelinin kayıt defteri yok)")
+        return self._registry
+
+    async def _present(self, engine_voice: str) -> bool:
+        registry = self._required_registry()
         if engine_voice in self._names and self._at is not None and self._clock() - self._at < self._ttl:
             return True
-        self._names, self._at = await self._registry.names(), self._clock()
+        self._names, self._at = await registry.names(), self._clock()
         return engine_voice in self._names
 
     async def _upload(self, engine_voice: str, audio: bytes, consent: str) -> None:
-        await self._registry.upload(engine_voice, audio, "sample.wav", "audio/wav", consent=consent)
+        await self._required_registry().upload(engine_voice, audio, "sample.wav", "audio/wav", consent=consent)
         self._names.add(engine_voice)
 
     async def forget(self, engine_voice: str | None) -> None:

@@ -16,31 +16,36 @@ import json
 import os
 import time
 import uuid
+from types import SimpleNamespace
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
+from apps.portal_api.dependencies import tenant_scope
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
-from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
+from hisar_core.config import required
 from hisar_core.db import make_engine, tenant_session
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
+from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
-from modules.platform.adapters.pg_approvals import PgApprovals
-from modules.platform.adapters.pg_audit import PgAuditLog
 
 COUNT = int(os.environ.get("LOAD_DOCUMENTS", "100"))
 
 
 class _NoLimit:
-    async def hit(self, key: str, limit: int, window_s: int) -> bool:
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
         return True
+
+    async def used(self, bucket: str) -> int:
+        return 0
 
 
 def _text(i: int) -> bytes:
@@ -65,15 +70,17 @@ async def main() -> dict:
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     client = durable.make_client(instances=WORKFLOW_CLASSES)
     bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.documents_store_user,
-                               settings.documents_store_secret, settings.objectstore_secure), settings.documents_bucket)
-    scope = PgTenantScope(sessions, load_defaults(settings.limits_file), client, audit=PgAuditLog,
-                          approvals=PgApprovals)
+                               required(settings.documents_store_secret, "DOCUMENTS_STORE_SECRET"),
+                               settings.objectstore_secure), settings.documents_bucket)
+    scope = tenant_scope(SimpleNamespace(sessions=sessions, limit_defaults=load_defaults(settings.limits_file),
+                                         jobs_client=client))
     store = S3ObjectStore(bucket)
     tenant = await _active_tenant(sessions)
     actor = Principal(tenant, Actor.USER, "yuk-denemesi", Role.OWNER, ())
     collections = CollectionsService(scope)
     documents = DocumentsService(scope, store, DbosIngestQueue(client), _NoLimit())
-    collection = await collections.create(actor, f"yük-{uuid.uuid4().hex[:6]}", None, ())
+    archive = CollectionArchive(scope, store, StudioCollectionUsage(scope))
+    collection = await collections.create(actor, f"yük-{uuid.uuid4().hex[:6]}", None, [])
     try:
         started, uploaded = time.monotonic(), {}
         for i in range(COUNT):
@@ -98,7 +105,8 @@ async def main() -> dict:
                 "ready_after_s": {"p50": round(took[len(took) // 2], 1) if took else None,
                                   "p95": round(took[int(0.95 * (len(took) - 1))], 1) if took else None}}
     finally:
-        await collections.delete(actor, collection.id)
+        await archive.archive(actor, collection.id)
+        await archive.delete(actor, collection.id)
         await bucket.aclose()
         client.destroy()
         await engine.dispose()

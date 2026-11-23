@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from k8s_agent_sandbox import AsyncSandboxClient
+from k8s_agent_sandbox.async_sandbox_client import AsyncSandboxClient
 from k8s_agent_sandbox.models import SandboxdInClusterConnectionConfig
 from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio import config as k8s_config

@@ -59,7 +59,7 @@ class FakeTasks:
     async def full_autonomy(self):
         return self._w.__dict__.get("full_autonomy", {}).get(self._t, False)
 
-    async def set_full_autonomy(self, on, actor):
+    async def set_full_autonomy(self, *, on, actor):
         self._w.__dict__.setdefault("full_autonomy", {})[self._t] = on
 
     async def memory(self, task_id):

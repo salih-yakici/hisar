@@ -6,6 +6,7 @@ api_base'deki `os.environ/…` çözülür. Yapılandırma dosyasındaki model A
 Fiyat eşitlemesi (`sync` / `apply`) yalnızca `hisar-` kimlikli modellere dokunur; uzlaştırıcı (`reconcile`, H18)
 katalog dışı her modeli siler.
 """
+from collections import Counter
 from collections.abc import Mapping
 from http import HTTPStatus
 
@@ -36,7 +37,8 @@ class LiteLLMModels:
     async def apply(self, desired: list[dict]) -> tuple[int, int, int]:
         """İstenen dağıtım listesine eşitler (yalnızca `hisar-` kimlikliler): (eklenen, güncellenen, silinen)."""
         changes = await self._converge(desired, prune_foreign=False, skip_unchanged=False)
-        return tuple(sum(c.action == a for c in changes) for a in ("created", "updated", "removed_stale"))  # type: ignore[return-value]
+        count = Counter(c.action for c in changes)
+        return count["created"], count["updated"], count["removed_stale"]
 
     async def reconcile(self, catalog: ModelCatalog,
                         prices: Mapping[str, tuple[float, float]]) -> list[ReconcileChange]:

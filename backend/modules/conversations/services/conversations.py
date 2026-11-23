@@ -6,7 +6,7 @@ dahil başkası 404). Cevap başarılı olmadan hiçbir şey yazılmaz; akışta
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -89,10 +89,10 @@ class ConversationService:
         if target.kind == TargetKind.GENERAL:
             answer = await self._chat.ask_general(actor, messages, attachments, summary=summary)
         elif target.kind == TargetKind.ASSISTANT:
-            answer = await self._chat.ask_assistant(actor, target.id, messages, attachments=attachments, action=action,
+            answer = await self._chat.ask_assistant(actor, target.ref, messages, attachments=attachments, action=action,
                                                     workspace=planned, summary=summary)
         else:
-            answer = await self._chat.ask(actor, target.id, messages, attachments, summary=summary)
+            answer = await self._chat.ask(actor, target.ref, messages, attachments, summary=summary)
         saved, seq = await self._save(actor, target, conversation_id, question, answer, new, planned,
                                       sent_seqs(history))
         return replace(answer, conversation_id=saved, message_seq=seq)
@@ -108,10 +108,10 @@ class ConversationService:
         if target.kind == TargetKind.GENERAL:
             events = await self._chat.stream_general(actor, messages, attachments, summary=summary)
         elif target.kind == TargetKind.ASSISTANT:
-            events = await self._chat.stream_assistant(actor, target.id, messages, attachments=attachments,
+            events = await self._chat.stream_assistant(actor, target.ref, messages, attachments=attachments,
                                                        action=action, workspace=planned, summary=summary)
         else:
-            events = await self._chat.stream(actor, target.id, messages, attachments, summary=summary)
+            events = await self._chat.stream(actor, target.ref, messages, attachments, summary=summary)
 
         async def relay() -> AsyncIterator[ChatEvent]:
             async for event in events:
@@ -176,8 +176,8 @@ class ConversationService:
         return question, history, _model_attachments([*existing, *new]), new, summary
 
     async def _save(self, actor: Principal, target: Target, conversation_id: UUID | None, question: str,
-                    answer: ChatAnswer, new: list[Attachment] = (), planned: UUID | None = None,
-                    sent: list[int] = ()) -> tuple[UUID, int]:
+                    answer: ChatAnswer, new: Sequence[Attachment] = (), planned: UUID | None = None,
+                    sent: Sequence[int] = ()) -> tuple[UUID, int]:
         """(konuşma, kaydedilen cevabın sırası). `sent`: modele giden geçmişin ileti sıraları; harness özeti
         yenilediyse kapsadığı son iletinin sırasıyla saklanır (AM2)."""
         sources = [{"n": s.n, "document_id": str(s.document_id), "filename": s.filename,

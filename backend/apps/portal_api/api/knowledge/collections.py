@@ -115,7 +115,7 @@ async def chat(collection_id: UUID, body: PortalChatIn, principal: Principal = D
     if body.message is not None:
         return chat_out(await conversations.ask(principal, Target(TargetKind.COLLECTION, collection_id),
                                                 body.conversation_id, body.message, body.attachment_ids))
-    return chat_out(await svc.ask(principal, collection_id, [ChatMessage(m.role, m.content) for m in body.messages]))
+    return chat_out(await svc.ask(principal, collection_id, [ChatMessage(m.role, m.content) for m in body.stateless()]))
 
 
 @router.post("/{collection_id}/chat/stream", response_class=StreamingResponse,
@@ -129,4 +129,4 @@ async def chat_stream(collection_id: UUID, body: PortalChatIn, principal: Princi
             principal, Target(TargetKind.COLLECTION, collection_id), body.conversation_id, body.message,
             body.attachment_ids))
     return await sse_response(await svc.stream(principal, collection_id,
-                                               [ChatMessage(m.role, m.content) for m in body.messages]))
+                                               [ChatMessage(m.role, m.content) for m in body.stateless()]))

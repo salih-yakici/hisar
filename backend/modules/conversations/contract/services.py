@@ -34,35 +34,39 @@ class StorageMasker(Protocol):
 
 
 class Chat(Protocol):
-    """Asistan / koleksiyon / genel asistan / düz model çağrısı (durumsuz); `stream_*` eşi yazıldıkça iletir."""
+    """Asistan / koleksiyon / genel asistan / düz model çağrısı (durumsuz); `stream_*` eşi yazıldıkça iletir.
+    `summary`: konuşmanın saklı özeti (AM2; None → özet kipi kapalı)."""
 
     async def ask(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
-                  attachments: list[dict] | None = None) -> ChatAnswer: ...
+                  attachments: list[dict] | None = None, summary: str | None = None) -> ChatAnswer: ...
 
     async def ask_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                             draft: tuple[Definition, list[UUID]] | None = None,
                             attachments: list[dict] | None = None, action: dict | None = None,
-                            workspace: UUID | None = None) -> ChatAnswer: ...
+                            workspace: UUID | None = None, summary: str | None = None) -> ChatAnswer: ...
 
     async def ask_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                           messages: list[ChatMessage]) -> ChatAnswer: ...
 
     async def ask_general(self, actor: Principal, messages: list[ChatMessage],
-                          attachments: list[dict] | None = None) -> ChatAnswer: ...
+                          attachments: list[dict] | None = None, summary: str | None = None) -> ChatAnswer: ...
 
     async def stream(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage],
-                     attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
+                     attachments: list[dict] | None = None,
+                     summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
 
     async def stream_assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
                                draft: tuple[Definition, list[UUID]] | None = None,
                                attachments: list[dict] | None = None, action: dict | None = None,
-                               workspace: UUID | None = None) -> AsyncIterator[ChatEvent]: ...
+                               workspace: UUID | None = None,
+                               summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
 
     async def stream_preview(self, actor: Principal, definition: Definition, collection_ids: list[UUID],
                              messages: list[ChatMessage]) -> AsyncIterator[ChatEvent]: ...
 
     async def stream_general(self, actor: Principal, messages: list[ChatMessage],
-                             attachments: list[dict] | None = None) -> AsyncIterator[ChatEvent]: ...
+                             attachments: list[dict] | None = None,
+                             summary: str | None = None) -> AsyncIterator[ChatEvent]: ...
 
 
 class Conversations(Protocol):

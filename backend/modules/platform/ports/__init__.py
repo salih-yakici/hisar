@@ -1,8 +1,9 @@
-"""platform modülünün dış bağımlılıkları (ANAYASA §4): `core` (kimlik, oturum, tablolar, kiracı işlemi, LiteLLM,
-e-posta, DNS) ve `operator` (Keycloak yönetimi, takımlar, kiracılar arası dizin, onay kilidi, MCP onay kuyruğu)."""
+"""platform modülünün dış bağımlılıkları (ANAYASA §4): `core` (kimlik, oturum, tablolar, LiteLLM, e-posta, DNS),
+`unit` (kiracı işlemi), `audit` (denetim kaydı) ve `operator` (Keycloak yönetimi, takımlar, kiracılar arası
+dizin, onay kilidi, MCP onay kuyruğu)."""
+from modules.platform.ports.audit import AuditLog  # noqa: F401
 from modules.platform.ports.core import (  # noqa: F401
     ApiKeyGateway,
-    AuditLog,
     BillingRepository,
     ChatKeyStore,
     GuardrailGateway,
@@ -13,8 +14,6 @@ from modules.platform.ports.core import (  # noqa: F401
     LimitHistory,
     LoginStateStore,
     Notifier,
-    PlatformScope,
-    PlatformUnit,
     RateLimiter,
     SessionStore,
     SsoRepository,
@@ -38,3 +37,4 @@ from modules.platform.ports.operator import (  # noqa: F401
     TeamAdmin,
     TenantRealms,
 )
+from modules.platform.ports.unit import PlatformScope, PlatformUnit  # noqa: F401

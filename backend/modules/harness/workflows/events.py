@@ -19,6 +19,7 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
+from hisar_core.db import affected
 from hisar_core.durable import INSTANCE_NAME, datasource
 from modules.harness.contract import (
     EVENTS_CLASS,
@@ -37,9 +38,9 @@ async def _purge_thread(tenant_id: str, thread_id: str) -> int:
         UPDATE runs SET status = 'interrupted', error_code = 'cancelled', key_sealed = NULL, input_files = NULL,
                command = NULL
          WHERE tenant_id = :t AND thread_id = :th AND status IN ('pending', 'running') RETURNING id"""), params)]
-    removed = (await s.execute(text("""
+    removed = (await affected(s, text("""
         DELETE FROM runs WHERE tenant_id = :t AND thread_id = :th AND id <> ALL(CAST(:keep AS uuid[]))"""),
-        params | {"keep": active})).rowcount or 0
+        params | {"keep": active}))
     await s.execute(text("""
         DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND thread_id = :ths AND status = 'pending'"""), params)
     await s.execute(text("DELETE FROM checkpoint_writes WHERE tenant_id = :t AND thread_id = :ths"), params)
@@ -51,10 +52,10 @@ async def _purge_thread(tenant_id: str, thread_id: str) -> int:
 @datasource.transaction
 async def _forget_user_memory(tenant_id: str, subject: str) -> int:
     s, t = datasource.session(), UUID(tenant_id)
-    removed = (await s.execute(text("""
+    removed = (await affected(s, text("""
         DELETE FROM store WHERE tenant_id = :t AND (prefix LIKE :notes OR prefix = :settings)"""),
         {"t": t, "notes": ".".join(user_prefix(tenant_id, subject)) + ".%",
-         "settings": ".".join(settings_namespace(tenant_id, subject))})).rowcount or 0
+         "settings": ".".join(settings_namespace(tenant_id, subject))}))
     # Karar bekleyen kart ve durdurulmuş koşunun durumu da not ve argüman metni taşır; kararı verecek kişi yok
     threads = [r.thread_id for r in await s.execute(text("""
         DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND user_subject = :s AND status = 'pending'
@@ -72,17 +73,17 @@ async def _forget_user_memory(tenant_id: str, subject: str) -> int:
 @datasource.transaction
 async def _forget_assistant_memory(tenant_id: str, slug: str) -> int:
     scope = user_namespace(tenant_id, "", slug)[-1]
-    return (await datasource.session().execute(text("""
+    return (await affected(datasource.session(), text("""
         DELETE FROM store WHERE tenant_id = :t AND (prefix = :shared OR prefix LIKE :notes)"""),
         {"t": UUID(tenant_id), "shared": ".".join(assistant_namespace(tenant_id, slug)),
-         "notes": f"user.{tenant_id}.%.{scope}"})).rowcount or 0
+         "notes": f"user.{tenant_id}.%.{scope}"}))
 
 
 @datasource.transaction
 async def _drop_installation_approvals(tenant_id: str, slug: str) -> int:
-    return (await datasource.session().execute(text("""
+    return (await affected(datasource.session(), text("""
         DELETE FROM mcp_pending_actions WHERE tenant_id = :t AND assistant_slug = :a AND status = 'pending'"""),
-        {"t": UUID(tenant_id), "a": f"agent:{slug}"})).rowcount or 0
+        {"t": UUID(tenant_id), "a": f"agent:{slug}"}))
 
 
 @DBOS.dbos_class(class_name=EVENTS_CLASS)

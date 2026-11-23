@@ -19,7 +19,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.platform.contract import User, normalize_groups
+from modules.platform.contract import User, current_tenant, normalize_groups
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import (
     GROUP_NOT_FOUND,
@@ -53,7 +53,7 @@ class GroupsService:
     async def list(self, actor: Principal) -> list[TenantGroup]:
         actor.require(Perm.USERS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
         return await self._groups.list_groups(slug)
 
     async def create(self, actor: Principal, name: str, parent: str | None = None) -> TenantGroup:
@@ -61,7 +61,7 @@ class GroupsService:
         açmak üst grubun rollerini yeni gruba indirir ama üye vermez: üye eklerken K4 o izinleri ister."""
         require_can_change_group(actor, ())
         async with self._scope(actor.tenant_id) as uow:
-            slug, limits = (await uow.tenants.get()).slug, await uow.effective_limits()
+            slug, limits = (await current_tenant(uow.tenants)).slug, await uow.effective_limits()
             (path,) = normalize_groups([group_path(parent, name, limits[Limit.GROUP_DEPTH_MAX])])
             require_group_capacity(len(await self._groups.list_groups(slug)), limits[Limit.TENANT_GROUPS_MAX])
             await self._groups.create_group(slug, path)
@@ -73,7 +73,7 @@ class GroupsService:
         """Grup alt gruplarıyla birlikte gider (Keycloak). K4: ağaçtaki bütün grupların izinleri kişide olmalı, kişi
         ağaçtaki bir grubun üyesiyse silemez."""
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             tree = [g for g in await self._groups.list_groups(slug) if in_tree(g.name, name)]
             if not tree:
                 raise AppError(*GROUP_NOT_FOUND)
@@ -108,7 +108,7 @@ class GroupsService:
     async def members(self, actor: Principal, name: str) -> list[User]:
         actor.require(Perm.USERS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             subjects = set(await self._groups.group_members(slug, name))
             return [u for u in await uow.users.list() if u.subject in subjects]
 
@@ -121,7 +121,7 @@ class GroupsService:
     async def _change_member(self, actor: Principal, name: str, user_id: UUID,
                              apply: Callable[[str, str, str], Awaitable[None]], action: str) -> User:
         async with self._scope(actor.tenant_id) as uow:
-            slug, user = (await uow.tenants.get()).slug, await self._user(uow, user_id)
+            slug, user = (await current_tenant(uow.tenants)).slug, await self._user(uow, user_id)
             await self._get(slug, name)
             require_can_change_group(actor, await self._groups.group_permissions(slug, name), user.subject)
             await apply(slug, name, user.subject)
@@ -136,7 +136,7 @@ class GroupsService:
         üyesi olduğu grubun rollerini değiştiremez (kendi yetkisini değiştirmiş olur)."""
         wanted = tuple(sorted({role_name(k) for k in keys}))
         async with self._scope(actor.tenant_id) as uow:
-            slug = (await uow.tenants.get()).slug
+            slug = (await current_tenant(uow.tenants)).slug
             group = await self._get(slug, name)
             changed = set(wanted) ^ set(group.roles)
             permissions: set[str] = set()
@@ -200,7 +200,7 @@ class GroupsService:
 
     async def _sso_link(self, uow: PlatformUnit) -> tuple[str, SsoLink | None]:
         """Kurumun kısa adı ve canlı SSO bağlantısı (uygulamada canlı ve Keycloak'ta kurulu)."""
-        slug, cfg = (await uow.tenants.get()).slug, await uow.sso.get()
+        slug, cfg = (await current_tenant(uow.tenants)).slug, await uow.sso.get()
         return slug, (await self._groups.sso_link(slug) if cfg is not None and cfg.live else None)
 
     async def _get(self, slug: str, name: str) -> TenantGroup:

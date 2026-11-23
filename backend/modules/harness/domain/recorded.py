@@ -54,12 +54,12 @@ def parse(raw: object) -> Recorded | None:
     for m in raw.get("mocks") or ():
         if not isinstance(m, dict) or not isinstance(m.get("tool"), str):
             continue
-        args = m.get("args") if isinstance(m.get("args"), dict) else None
+        args = args if isinstance(args := m.get("args"), dict) else None
         mocks.append(Mock(m["tool"][:200], str(m.get("response", ""))[:100_000],
                           {str(k): str(v) for k, v in args.items()} if args else None, bool(m.get("is_error"))))
     tools = []
     for t in raw.get("tools") or ():
         if isinstance(t, dict) and isinstance(t.get("connection"), str) and isinstance(t.get("tool"), str):
-            schema = t.get("input_schema") if isinstance(t.get("input_schema"), dict) else {"type": "object"}
+            schema = schema if isinstance(schema := t.get("input_schema"), dict) else {"type": "object"}
             tools.append(ToolSnapshot(t["connection"], t["tool"], str(t.get("description") or "")[:1000], schema))
     return Recorded(tuple(mocks), tuple(tools))

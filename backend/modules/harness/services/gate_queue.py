@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from uuid import UUID
 
 from hisar_core import metrics
@@ -28,7 +28,7 @@ def new_ticket() -> str:
 
 
 async def turns(gate: Gate, tenant: UUID, limit: int, wait_s: float, ticket: str, *,
-                background: bool = False) -> AsyncIterator[int]:
+                background: bool = False) -> AsyncGenerator[int]:
     """Sıradaki yer değiştikçe yer (n > 0), girince 0 ve biter (kira kimliği `ticket`). Süre dolarsa `agent_busy`."""
     started, last, entered = time.monotonic(), None, False
     try:

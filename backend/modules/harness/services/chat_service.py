@@ -53,7 +53,7 @@ class ChatService:
             # MCP yalnızca asistan üzerinden (salt okunur + onaylı yazma, ADR-021/040)
             raise AppError("validation_error", 422, "Yalnızca function türünde araç tanımlanabilir")
         context = self._context_of(str(body.get("model", "")))
-        messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+        messages = messages if isinstance(messages := body.get("messages"), list) else []
         if context is not None:
             cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_INPUT_TOKENS)
             budget = input_budget(context, int(body.get("max_tokens") or 0), cap)

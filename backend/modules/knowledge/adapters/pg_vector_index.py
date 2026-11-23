@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
@@ -42,7 +42,7 @@ _TSQUERY = {
 _COLUMN = {RankList.TURKISH: "tsv", RankList.SIMPLE: "tsv_simple"}
 
 
-def _fts_sql(name: RankList) -> text:
+def _fts_sql(name: RankList) -> TextClause:
     column, config = _COLUMN[name], name.value
     return text(f"""
         WITH q AS (SELECT {_TSQUERY[name]} AS s)

@@ -265,7 +265,7 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     result = await svc.ask_assistant(principal, assistant_id,
-                                     [ChatMessage(m.role, m.content) for m in body.messages], draft,
+                                     [ChatMessage(m.role, m.content) for m in body.stateless()], draft,
                                      attachments=attachments)
     return chat_out(result)
 
@@ -281,7 +281,7 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
             principal, Target(TargetKind.ASSISTANT, assistant_id), body.conversation_id, body.message,
             body.attachment_ids, _action(body)))
     draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
-    messages = [ChatMessage(m.role, m.content) for m in body.messages]
+    messages = [ChatMessage(m.role, m.content) for m in body.stateless()]
     # Taslak denemesinde ekler (SB): gönderilmemiş ekler modele gider, konuşmaya bağlanmaz
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     return await sse_response(await svc.stream_assistant(principal, assistant_id, messages, draft,

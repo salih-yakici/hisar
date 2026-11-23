@@ -88,7 +88,7 @@ def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]
 
 def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSCRIPT_CHARS) -> CallSummary:
     assistant = str(raw.get("assistant") or "")
-    reason = raw.get("end_reason")
+    reason = str(raw.get("end_reason"))
     try:
         duration, turns = float(raw.get("duration_s", -1)), int(raw.get("turns", -1))
     except (TypeError, ValueError):
@@ -98,8 +98,8 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
     if not valid:
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
     errors = tuple(e for e in (raw.get("errors") or [])[:20] if isinstance(e, str) and _CODE.fullmatch(e))
-    talk = raw.get("talk") if isinstance(raw.get("talk"), dict) else {}
-    latency = raw.get("latency") if isinstance(raw.get("latency"), dict) else {}
+    talk = talk if isinstance(talk := raw.get("talk"), dict) else {}
+    latency = latency if isinstance(latency := raw.get("latency"), dict) else {}
     interruptions = raw.get("interruptions")
     return CallSummary(
         assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")), _pair(raw.get("tts")),

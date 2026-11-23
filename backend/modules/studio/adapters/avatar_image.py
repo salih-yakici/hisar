@@ -35,7 +35,8 @@ def normalize_avatar(data: bytes) -> tuple[bytes, str]:
         raise AppError("avatar_invalid", 422, "Görsel okunamadı; PNG, JPEG ya da WebP yükle") from None
     side = min(frame.size)
     left, top = (frame.width - side) // 2, (frame.height - side) // 2
-    square = frame.crop((left, top, left + side, top + side)).resize((OUTPUT_SIDE, OUTPUT_SIDE), Image.LANCZOS)
+    square = frame.crop((left, top, left + side, top + side)).resize((OUTPUT_SIDE, OUTPUT_SIDE),
+                                                                     Image.Resampling.LANCZOS)
     out = io.BytesIO()
     for quality in (85, 70, 55):
         out.seek(0)

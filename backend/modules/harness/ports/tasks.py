@@ -49,6 +49,12 @@ class TaskRepository(Protocol):
 
     async def forget(self, task_id: UUID, key: str | None = None) -> int: ...
 
+    async def full_autonomy(self) -> bool:
+        """Kurumun tam otonomi (kademe 4) izni (OT O4)."""
+        ...
+
+    async def set_full_autonomy(self, *, on: bool, actor: str) -> None: ...
+
     async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
         """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4)."""
         ...
@@ -132,21 +138,34 @@ class ActionApprovalRepository(Protocol):
 
 class TaskUnit(Protocol):
     """Portalın kiracı işlemi: görevler + sahibinin kaydı (platform) + asistan (studio) + kurum takımı + denetim."""
-    tasks: TaskRepository
-    users: Members
-    assistants: AssistantLookup
-    tenants: TenantAccount
-    audit: AuditLog
-    jobs: Jobs
+    @property
+    def tasks(self) -> TaskRepository: ...
+    @property
+    def users(self) -> Members: ...
+    @property
+    def assistants(self) -> AssistantLookup: ...
+    @property
+    def tenants(self) -> TenantAccount: ...
+    @property
+    def audit(self) -> AuditLog: ...
+    @property
+    def jobs(self) -> Jobs: ...
     # Kademe 3'ün kapısı (OT O3): ölçüm (evaluation), kurum kuralları ve bağlantı kimliği (connections), dört göz
-    evals: EvalRecords
-    tool_rules: ToolRuleLookup
-    mcp: McpLookup
-    approvals: Approvals
+    @property
+    def evals(self) -> EvalRecords: ...
+    @property
+    def tool_rules(self) -> ToolRuleLookup: ...
+    @property
+    def mcp(self) -> McpLookup: ...
+    @property
+    def approvals(self) -> Approvals: ...
     # Kurumun görev ayarları (OT O4 §10): platformun kısıt mekanizması
-    limits: LimitsService
-    actions: ActionApprovalRepository             # asistan işlemine dört göz (KK-B)
-    limit_history: LimitChanges
+    @property
+    def limits(self) -> LimitsService: ...
+    @property
+    def actions(self) -> ActionApprovalRepository: ...             # asistan işlemine dört göz (KK-B)
+    @property
+    def limit_history(self) -> LimitChanges: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

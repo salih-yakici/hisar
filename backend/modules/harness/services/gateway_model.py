@@ -66,9 +66,10 @@ class GatewayChatModel(BaseChatModel):
                       "messages": [to_openai(m) for m in messages]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
-        body["metadata"] = {"tags": list(self.tags_metadata)}
+        metadata: dict[str, object] = {"tags": list(self.tags_metadata)}
         if self.session_id:
-            body["metadata"]["session_id"] = self.session_id
+            metadata["session_id"] = self.session_id
+        body["metadata"] = metadata
         if self.end_user:
             body["user"] = self.end_user
         if tools:

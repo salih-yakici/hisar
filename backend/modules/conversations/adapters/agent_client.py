@@ -6,9 +6,10 @@ Anahtar kiracının portal sohbet ya da gömme anahtarıdır (ADR-009)."""
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from datetime import datetime
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -33,7 +34,7 @@ from modules.conversations.contract import (
     NotFound,
     PendingActionInfo,
 )
-from modules.harness.contract import RunContext, Runs
+from modules.harness.contract import Command, RunContext, Runs
 
 _UNAVAILABLE = ("assistant_unavailable", 502)
 
@@ -82,22 +83,23 @@ class AgentServiceClient:
         yield _answer(final)
 
 
-def _context(metadata: dict) -> tuple[RunContext, dict | None]:
+def _context(metadata: dict) -> tuple[RunContext, Command | None]:
     """Portalın kurduğu bağlam; onay kartındaki karar LangGraph'ın devam komutu olur."""
     context = dict(metadata)
     action = context.pop("hisar_action", None)
-    command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision"),
-                          **{k: action[k] for k in ("args", "message") if k in action}}} \
-        if isinstance(action, dict) else None
-    return context, command      # type: ignore[return-value]
+    command: Command | None = None
+    if isinstance(action, dict):
+        command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision"),
+                              **{k: action[k] for k in ("args", "message") if k in action}}}
+    return RunContext(**context), command
 
 
 def _wire(messages: list[ChatMessage]) -> list[dict]:
     return [{"role": m.role, "content": m.content} for m in messages]
 
 
-def _answer(values: dict) -> ChatAnswer:
-    meta = values.get("hisar") if isinstance(values.get("hisar"), dict) else {}
+def _answer(values: Mapping[str, Any]) -> ChatAnswer:
+    meta = meta if isinstance(meta := values.get("hisar"), dict) else {}
     last = (values.get("messages") or [{}])[-1]
     return ChatAnswer(
         answer=str(last.get("content") or "") if isinstance(last, dict) else "",
@@ -117,8 +119,8 @@ def _answer(values: dict) -> ChatAnswer:
 
 def _summary(meta: dict) -> dict:
     """AM2: harness'in yenilediği konuşma özeti (metadata.context.summary = {text, covered})."""
-    context = meta.get("context") if isinstance(meta.get("context"), dict) else {}
-    raw = context.get("summary") if isinstance(context.get("summary"), dict) else {}
+    context = context if isinstance(context := meta.get("context"), dict) else {}
+    raw = raw if isinstance(raw := context.get("summary"), dict) else {}
     text, covered = raw.get("text"), raw.get("covered")
     if not isinstance(text, str) or not text.strip() or not isinstance(covered, int) or covered <= 0:
         return {}
@@ -126,8 +128,8 @@ def _summary(meta: dict) -> dict:
 
 
 def _problems(meta: dict) -> tuple[str, ...]:
-    context = meta.get("context") if isinstance(meta.get("context"), dict) else {}
-    raw = context.get("problems") if isinstance(context.get("problems"), list) else []
+    context = context if isinstance(context := meta.get("context"), dict) else {}
+    raw = raw if isinstance(raw := context.get("problems"), list) else []
     return tuple(str(p)[:40] for p in raw[:50] if isinstance(p, str))
 
 
@@ -326,7 +328,7 @@ def _not_found(meta: dict) -> NotFound | None:
     raw = meta.get("not_found")
     if not isinstance(raw, dict) or raw.get("reason") not in ("no_match", "no_collections"):
         return None
-    names = raw.get("collections") if isinstance(raw.get("collections"), list) else []
+    names = names if isinstance(names := raw.get("collections"), list) else []
     return NotFound(raw["reason"], tuple(str(n)[:120] for n in names[:20]))
 
 

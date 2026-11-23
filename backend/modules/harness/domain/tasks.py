@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Final
 from uuid import UUID
 
 from hisar_core.digest import canonical_digest
@@ -17,8 +18,8 @@ from modules.harness.contract import AgentRunStatus
 
 NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
-AUTONOMOUS = 3              # kurala uyan yazma onaysız (OT O3)
-FULL = 4                    # onaylı yazma listesindeki bütün araçlar onaysız (OT O4; kurum izni + dört göz)
+AUTONOMOUS: Final = 3       # kurala uyan yazma onaysız (OT O3)
+FULL: Final = 4             # onaylı yazma listesindeki bütün araçlar onaysız (OT O4; kurum izni + dört göz)
 NAME_MIN, TASK_NAME_MAX, TASK_INSTRUCTIONS_MAX = 2, 80, 4000
 CRON_FIELDS = 5             # dakika saat gün ay haftanın günü (saniye yok)
 

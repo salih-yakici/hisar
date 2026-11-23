@@ -16,7 +16,7 @@ from apps.agent_service.dependencies import (
 )
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
-from hisar_core.config import docs_urls, get_settings
+from hisar_core.config import docs_urls, get_settings, required
 from hisar_core.db import (
     make_engine,
     vault_credentials,
@@ -44,7 +44,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         # ADR-064
-        app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
+        app.state.checkpointers = TenantCheckpointers(conninfo(required(get_settings().database_url, "DATABASE_URL")),
                                                       get_settings().checkpoint_pool_max,
                                                       vault_credentials(get_settings().database_url),
                                                       embedding_dims=catalog(settings.models_file,

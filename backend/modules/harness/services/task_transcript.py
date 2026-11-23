@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, ToolCall, ToolMessage
 
 from modules.harness.domain import run_trail
 from modules.harness.domain.agent import Step
@@ -28,7 +28,7 @@ def _steps(messages: list) -> list[Step]:
     return out
 
 
-def _in_flight(messages: list) -> list[dict]:
+def _in_flight(messages: list) -> list[ToolCall]:
     """Sonucu henüz gelmemiş `sub_task` çağrıları."""
     done = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
     return [c for m in messages if isinstance(m, AIMessage) for c in m.tool_calls

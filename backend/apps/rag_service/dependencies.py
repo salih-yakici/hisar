@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from fastapi import Request
 
 from apps.rag_service.config import get_rag_settings
+from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
@@ -89,6 +90,9 @@ def build_public_api(state, settings) -> RagApi:
 class _NoLimit:
     async def get(self, tenant_id, limit):
         return 50
+
+    async def effective(self, tenant_id):
+        return dict.fromkeys(Limit, 50)
 
 
 def eval_search(sessions, http, key: str, settings, reranker: Reranker | None = None) -> Callable[..., Awaitable[list]]:

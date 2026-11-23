@@ -77,6 +77,7 @@ class ToolRulesService:
 
     async def create(self, actor: Principal, rule: ToolRule, approved: ChangeRequest | None = None) -> SavedRule:
         actor.require(Perm.TOOL_RULES_MANAGE)
+        saved: ToolRule | None = None
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.tool_rules.list()) >= (await uow.effective_limits())[Limit.TOOL_RULES_PER_TENANT]:
                 raise AppError("tool_rule_limit_reached", 409, "Kural sınırı doldu")
@@ -97,6 +98,7 @@ class ToolRulesService:
     async def update(self, actor: Principal, rule_id: UUID, rule: ToolRule,
                      approved: ChangeRequest | None = None) -> SavedRule:
         actor.require(Perm.TOOL_RULES_MANAGE)
+        saved: ToolRule | None = None
         async with self._scope(actor.tenant_id) as uow:
             before = _found(await uow.tool_rules.get(rule_id))
             clean, connection_id, warnings = await self._resolve(uow, rule)
@@ -130,6 +132,7 @@ class ToolRulesService:
     async def reorder(self, actor: Principal, ids: list[UUID],
                       approved: ChangeRequest | None = None) -> list[ToolRule]:
         actor.require(Perm.TOOL_RULES_MANAGE)
+        result: list[ToolRule] = []
         async with self._scope(actor.tenant_id) as uow:
             rules = await uow.tool_rules.list()
             current = {r.id for r in rules}

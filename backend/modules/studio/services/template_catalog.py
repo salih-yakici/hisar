@@ -11,6 +11,8 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.studio.contract import (
+    Audience,
+    CatalogAction,
     CatalogDetail,
     CatalogEntry,
     CatalogEvent,
@@ -53,7 +55,7 @@ class TemplateCatalogService:
         await self._store.save_draft(template.slug, draft, _event("draft_saved", actor))
         return await self.get(template.slug)
 
-    async def publish(self, actor: str, slug: str, audience: str, tenants: list[str]) -> CatalogDetail:
+    async def publish(self, actor: str, slug: str, audience: Audience, tenants: list[str]) -> CatalogDetail:
         entry = await self._entry(slug)
         self._parse(entry.draft)                                          # kurallar değişmiş olabilir
         if entry.status == "published" and entry.draft == _without_version(entry.latest_document):
@@ -64,7 +66,7 @@ class TemplateCatalogService:
                                   _event("published", actor, version, audience, len(ids)))
         return await self.get(slug)
 
-    async def set_audience(self, actor: str, slug: str, audience: str, tenants: list[str]) -> CatalogDetail:
+    async def set_audience(self, actor: str, slug: str, audience: Audience, tenants: list[str]) -> CatalogDetail:
         entry = await self._entry(slug)
         if entry.status != "published":
             raise AppError("template_not_published", 409, "Hedef yalnızca yayındaki şablonda değişir")
@@ -105,7 +107,7 @@ class TemplateCatalogService:
         except AppError as exc:
             raise _template_invalid(exc.message) from None      # parse_template yalnızca template_invalid verir
 
-    async def _audience(self, audience: str, tenants: list[str]) -> list[UUID]:
+    async def _audience(self, audience: Audience, tenants: list[str]) -> list[UUID]:
         wanted = sorted({t.strip() for t in tenants if t.strip()})
         if audience == "all":
             if wanted:
@@ -124,9 +126,9 @@ def _without_version(document: dict | None) -> dict | None:
     return None if document is None else {k: v for k, v in document.items() if k != "version"}
 
 
-def _event(action, actor: str, version: int | None = None, audience: str | None = None, tenants: int | None = None,
-           reason: str | None = None) -> CatalogEvent:
-    return CatalogEvent(action, actor, datetime.now(UTC), version, audience, tenants, reason)  # type: ignore[arg-type]
+def _event(action: CatalogAction, actor: str, version: int | None = None, audience: Audience | None = None,
+           tenants: int | None = None, reason: str | None = None) -> CatalogEvent:
+    return CatalogEvent(action, actor, datetime.now(UTC), version, audience, tenants, reason)
 
 
 def _template_invalid(reason: str) -> AppError:

@@ -7443,6 +7443,12 @@ export interface components {
             version: number;
         };
         /**
+         * InternetMode
+         * @description Kurumun internet kipi (IE, ADR-081): yalnızca izin listesi | engel listesi dışında bütün genel internet.
+         * @enum {string}
+         */
+        InternetMode: "allowlist" | "open";
+        /**
          * IssueKind
          * @enum {string}
          */
@@ -8679,11 +8685,7 @@ export interface components {
          *     internet (yalnızca HTTPS, iç adresler her kipte kapalı).
          */
         SandboxInternetIO: {
-            /**
-             * Mode
-             * @enum {string}
-             */
-            mode: "allowlist" | "open";
+            mode: components["schemas"]["InternetMode"];
         };
         /** SatisfactionOut */
         SatisfactionOut: {

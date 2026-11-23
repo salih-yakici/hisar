@@ -56,7 +56,7 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         # SG F2 §10.1: kullanıcısız portal işi (belirteçsiz, kimlik iş kaydından) yalnızca değerlendirme kanalında —
         # yazma kuru çalışır; sohbet / ses / araçla gerçek yazma kurum belirteci ister
         raise AppError("forbidden", 403, "Bu anahtar yalnızca değerlendirme koşusu içindir")
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     # Değerlendirme (ADR-047): bağlı sisteme gidilmez, kayıtlı yanıtlar; kayıt kipinde okumalar canlı, çıktı döner
     record_mode = channel == Channel.EVAL and meta.get("hisar_record") is True
     recorded = None if channel != Channel.EVAL or record_mode else (
@@ -80,7 +80,7 @@ SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet 
 def conversation_summary(caller: CallerKey, body: dict) -> str | None:
     """metadata.hisar_summary = {text}: portal konuşmasının saklı özeti (AM2). Yalnızca portal sohbet anahtarından
     (gövdeyi portal-api kurar); kip işareti alanın varlığıdır."""
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     raw = meta.get("hisar_summary")
     if not caller.is_portal_chat or not isinstance(raw, dict):
         return None
@@ -108,7 +108,7 @@ def approver(caller: CallerKey, body: dict, channel: Channel) -> str | None:
     if caller.is_portal_chat:
         return caller.user
     if caller.is_embed:
-        meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+        meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
         visitor = meta.get("hisar_embed_user")
         return f"embed:{visitor}"[:200] if isinstance(visitor, str) and visitor.strip() else None
     if channel == Channel.API:
@@ -117,13 +117,13 @@ def approver(caller: CallerKey, body: dict, channel: Channel) -> str | None:
 
 
 def embed_write(caller: CallerKey, body: dict) -> bool:
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     return caller.is_embed and meta.get("hisar_embed_write") is True
 
 
 def embed_session(caller: CallerKey, body: dict) -> str | None:
     """Kimliksiz gömme oturumu: üretilen dosyanın sahibi oturumdur (yalnızca o oturum indirir)."""
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     sid = meta.get("hisar_embed_session")
     return f"embedsess:{sid}"[:200] if caller.is_embed and isinstance(sid, str) and sid else None
 
@@ -132,7 +132,7 @@ def workspace(caller: CallerKey, body: dict) -> uuid.UUID | None:
     """metadata.hisar_workspace: portal sohbetinde konuşma kimliği (ADR-053). Yalnızca portal sohbet anahtarından."""
     if not caller.is_portal_chat:
         return None
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     try:
         return uuid.UUID(str(meta.get("hisar_workspace"))) if meta.get("hisar_workspace") else None
     except ValueError:
@@ -142,7 +142,7 @@ def workspace(caller: CallerKey, body: dict) -> uuid.UUID | None:
 def action(body: dict) -> Decision | None:
     """metadata.hisar_action = {id, decision: approve | reject | edit | respond, args?, message?}. Karar yalnızca
     işlemi öneren özneden kabul edilir (onay deposu denetler); yazma bu kanalda onaylıysa okunur."""
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     raw = meta.get("hisar_action")
     return parse_decision(raw) if isinstance(raw, dict) else None
 
@@ -150,7 +150,7 @@ def action(body: dict) -> Decision | None:
 def channel_of(caller: CallerKey, body: dict) -> Channel:
     """Koşu kanalı (ADR-031). Değerlendirme koşusu portal anahtarıyla gelir ve kendini işaretler: sağlık
     ölçülerine girmez. İşareti başka anahtar koysa yalnızca kendi kurumunun ölçüsünü etkiler."""
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
     if caller.is_portal_chat and meta.get("hisar_channel") == Channel.EVAL:
         return Channel.EVAL
     if caller.is_portal_chat and meta.get("hisar_channel") == Channel.VOICE:

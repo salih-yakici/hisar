@@ -113,7 +113,7 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
 def _corpus() -> list[tuple[str, bytes]]:
     """stdin'deki tar → (dosya adı, içerik); yalnızca düz dosyalar, alt dizin yok."""
     with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as tar:
-        return [(m.name.rsplit("/", 1)[-1], tar.extractfile(m).read()) for m in tar if m.isfile()]  # type: ignore[union-attr]
+        return [(m.name.rsplit("/", 1)[-1], f.read()) for m in tar if m.isfile() and (f := tar.extractfile(m))]
 
 
 async def _eval_setup(args: argparse.Namespace) -> int:

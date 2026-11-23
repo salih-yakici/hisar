@@ -94,7 +94,7 @@ class BrowserTools:
         self.key = hashlib.sha256(f"{self._tenant}:{thread}".encode()).hexdigest()[:24] if thread else None
 
     async def _ensure(self) -> tuple[str, dict[str, str]]:
-        if self._endpoint is not None:     # başlıklar her çağrıda taze (iş belirteci kısa ömürlü; SG F2)
+        if self._endpoint is not None and self._session is not None:   # başlıklar her çağrıda taze (SG F2)
             return await self._sandbox.browser_endpoint(self._tenant, self._session)
         try:
             opened = await self._sandbox.open(self._tenant, self._limits, self._concurrency, self._domains,

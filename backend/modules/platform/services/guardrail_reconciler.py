@@ -44,10 +44,11 @@ class GuardrailReconciler:
             async with self._scope(tenant_id) as uow:
                 tenant, team, stored = await uow.tenants.get(), await uow.tenants.litellm_team(), \
                     await uow.guardrails.get()
-            active = tenant is not None and tenant.status is TenantStatus.ACTIVE and team is not None
-            desired = litellm_guardrails(stored[0].with_pack(self._pack), self._pack) if active and stored else {}
+            slug = tenant.slug if tenant is not None and tenant.status is TenantStatus.ACTIVE and team is not None \
+                else None
+            desired = litellm_guardrails(stored[0].with_pack(self._pack), self._pack) if slug and stored else {}
             wanted = sorted(suffix for suffix, params in desired.items() if params is not None)
-            if not wanted:
+            if not wanted or slug is None:
                 if tenant_id in present:
                     await self._gateway.remove(tenant_id)
                     removed += 1
@@ -55,7 +56,7 @@ class GuardrailReconciler:
             if not await self._gateway.missing(tenant_id, wanted):
                 continue
             try:
-                await self._gateway.apply(tenant_id, tenant.slug, desired)
+                await self._gateway.apply(tenant_id, slug, desired)
                 applied += 1
             except AppError as exc:
                 not_loaded += 1

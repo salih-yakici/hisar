@@ -51,6 +51,7 @@ from modules.harness.services.harness import (
     context_budget,
     delegate_tool,
     hisar_tool,
+    tool_schema,
 )
 from modules.harness.services.harness_tools import DelegateTool, SearchTool, reopened
 from modules.harness.services.long_memory import (
@@ -296,7 +297,7 @@ class AgentEngine:
                                      if fallback_name else None, on_event=partial(trace_event, r.result),
                                      proposed=lambda: r.result.pending_action is not None, now=r.now)
         tools = self._tools(r)
-        layers = tool_layers(r.tool_run, lambda name: hisar_tool(tools[name].metadata["openai"],
+        layers = tool_layers(r.tool_run, lambda name: hisar_tool(tool_schema(tools[name]),
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(r.model, self._limits, tenant, r.room,
@@ -329,12 +330,12 @@ class AgentEngine:
         tools = {x["function"]["name"]: hisar_tool(x, execute_tool(r.toolbox, x["function"]["name"]))
                  for x in r.tool_schemas + hidden}
         if r.delegates:
-            tools[DELEGATE_TOOL] = delegate_tool(tools[DELEGATE_TOOL].metadata["openai"], DelegateTool(
+            tools[DELEGATE_TOOL] = delegate_tool(tool_schema(tools[DELEGATE_TOOL]), DelegateTool(
                 ctx, r.tool_run, r.delegates, self._resolver, self._limits, self.run,
                 r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
                 durable))
         if r.subtasks:
-            tools[SUB_TASK_TOOL] = delegate_tool(tools[SUB_TASK_TOOL].metadata["openai"], SubTaskTool(
+            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(
                 ctx, r.tool_run, r.collections, self._resolver, self._limits, self.run,
                 r.saver is not None, sub.chain, sub.deadline, durable,
                 SharedSessions(r.code, r.own_browser)), subtask=True)

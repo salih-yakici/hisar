@@ -75,7 +75,7 @@ class DependenciesService:
             out = []
             for a in await uow.assistants.list():
                 definitions = [a.definition]
-                for version in {a.published_version, a.test_version} - {None}:
+                for version in {v for v in (a.published_version, a.test_version) if v is not None}:
                     v = await uow.assistants.version(a.id, version)
                     if v is not None:
                         definitions.append(v.definition)

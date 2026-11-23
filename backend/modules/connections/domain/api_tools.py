@@ -123,8 +123,9 @@ class _Refs:
     def __init__(self, doc: dict) -> None:
         self._doc, self.broken = doc, 0
 
-    def resolve(self, node, depth: int = 0, seen: frozenset[str] = frozenset()):
-        """`depth`: yapı derinliği (STRUCTURE_DEPTH); `seen`: izlenen `$ref` zinciri (döngü ve REF_DEPTH)."""
+    def resolve(self, node: Any, depth: int = 0, seen: frozenset[str] = frozenset()) -> Any:
+        """JSON değeri (`$ref`'leri çözülmüş). `depth`: yapı derinliği (STRUCTURE_DEPTH); `seen`: izlenen `$ref`
+        zinciri (döngü ve REF_DEPTH)."""
         if depth > STRUCTURE_DEPTH:
             return {}
         if isinstance(node, dict):

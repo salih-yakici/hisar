@@ -11,8 +11,9 @@ import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from typing import Any, Protocol, cast
 
-from k8s_agent_sandbox import AsyncSandboxClient
+from k8s_agent_sandbox.async_sandbox_client import AsyncSandboxClient
 from k8s_agent_sandbox.exceptions import (
     SandboxClaimFailedError,
     SandboxError,
@@ -35,11 +36,38 @@ _UNAVAILABLE = ("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaş�
 _GONE = ("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
 
 
+class _CoreApi(Protocol):
+    """Kullanılan `CoreV1Api` uçları (eşzamansız çağrı; gövde sözlük olarak döner)."""
+
+    async def create_namespace(self, body: dict) -> Any: ...
+    async def create_namespaced_resource_quota(self, namespace: str, body: dict) -> Any: ...
+    async def patch_namespaced_resource_quota(self, name: str, namespace: str, body: dict, *,
+                                              _content_type: str) -> Any: ...
+
+
+class _CustomApi(Protocol):
+    """Kullanılan `CustomObjectsApi` uçları: özel kaynak gövdesi sözlüktür."""
+
+    async def list_namespaced_custom_object(self, group: str, version: str, namespace: str,
+                                            plural: str) -> dict: ...
+    async def get_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str,
+                                           name: str) -> dict: ...
+    async def create_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str,
+                                              body: dict) -> dict: ...
+    async def patch_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str,
+                                             name: str, body: dict, *, _content_type: str) -> dict: ...
+    async def delete_namespaced_custom_object(self, group: str, version: str, namespace: str, plural: str,
+                                              name: str) -> dict: ...
+
+
 class K8sSandboxCluster:
     def __init__(self, api: k8s.ApiClient, sandboxes: AsyncSandboxClient, ready_timeout_s: int = 60, *,
-                 core=None, custom=None) -> None:
+                 core: _CoreApi | None = None, custom: _CustomApi | None = None) -> None:
         """`core` / `custom`: yalnızca testlerde (sahte Kubernetes API)."""
-        self._core, self._custom = core or k8s.CoreV1Api(api), custom or k8s.CustomObjectsApi(api)
+        # kubernetes_asyncio'nun üretilmiş istemcisi her ucu `async_req` birleşimiyle (ApplyResult | yanıt türleri)
+        # tipler; kullanılan uçlar eşzamansız ve sözlük döner (dış kütüphane tip sınırı)
+        self._core = core or cast(_CoreApi, k8s.CoreV1Api(api))
+        self._custom = custom or cast(_CustomApi, k8s.CustomObjectsApi(api))
         self._sdk, self._ready = sandboxes, ready_timeout_s
 
     # --- kurum alanı -------------------------------------------------------------------------------------------

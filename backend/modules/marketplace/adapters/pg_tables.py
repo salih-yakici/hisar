@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from hisar_core.group_refs_sql import ONLY_IN_TREE, drop, touches, tree_params
 from hisar_core.resource_access import GrantedRecord, Grants
 
@@ -28,9 +29,8 @@ class PgInstallationGroupRefs:
                                       tree_params(self._t, path))).scalar_one()
 
     async def remove(self, path: str) -> int:
-        result = await self._s.execute(text(f"UPDATE installations SET {drop()} WHERE tenant_id = :t AND {touches()}"),
-                                       tree_params(self._t, path))
-        return result.rowcount
+        return await affected(self._s, text(f"UPDATE installations SET {drop()} WHERE tenant_id = :t AND {touches()}"),
+                              tree_params(self._t, path))
 
     async def granted(self, groups: tuple[str, ...]) -> list[GrantedRecord]:
         rows = await self._s.execute(text("""

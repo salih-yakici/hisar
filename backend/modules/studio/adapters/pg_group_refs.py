@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from hisar_core.group_refs_sql import ALL_GROUP_COLUMNS, GRANT_COLUMNS, ONLY_IN_TREE, drop, touches, tree_params
 from hisar_core.resource_access import GrantedRecord, Grants
 
@@ -28,10 +29,9 @@ class PgAssistantGroupRefs:
                                       tree_params(self._t, path))).scalar_one()
 
     async def remove(self, path: str) -> int:
-        result = await self._s.execute(text(f"""
+        return await affected(self._s, text(f"""
             UPDATE assistants SET {drop(GRANT_COLUMNS)} WHERE tenant_id = :t AND {_ANY}"""),
-                                       tree_params(self._t, path))
-        return result.rowcount
+                                     tree_params(self._t, path))
 
     async def granted(self, groups: tuple[str, ...]) -> list[GrantedRecord]:
         rows = await self._s.execute(text(f"""

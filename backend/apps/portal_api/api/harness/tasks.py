@@ -10,8 +10,10 @@ from apps.portal_api.api.harness.schemas import (
     TaskAutonomyOut,
     TaskDecisionIn,
     TaskEventOut,
+    TaskGateCheckOut,
     TaskIn,
     TaskLimitIn,
+    TaskLimitOut,
     TaskLimitResetIn,
     TaskLimitsOut,
     TaskMemoryOut,
@@ -75,7 +77,7 @@ async def task_limits(principal: Principal = Depends(current_principal),
                       svc: TaskLimitsService = Depends(get_task_limits)):
     """Kurumun görev ayarları (OT O4 §10): kademe 3–4 eşikleri, korumalar (owner değiştirir), platform (operatörün)."""
     rows, autonomous = await svc.view(principal)
-    return TaskLimitsOut(limits=[asdict(r) for r in rows], autonomous_tasks=autonomous)
+    return TaskLimitsOut(limits=[TaskLimitOut.model_validate(r) for r in rows], autonomous_tasks=autonomous)
 
 
 @router.put("/limits/{key}", status_code=204)
@@ -201,7 +203,8 @@ async def autonomy_gate(task_id: UUID, principal: Principal = Depends(current_pr
                         svc: TaskAutonomyService = Depends(get_task_autonomy)):
     """Kademe 3'ün kapısı (OT O3): kural, ölçüm, araç sorusu, kimlik."""
     target, checks, pending = await svc.gate(principal, task_id)
-    return TaskAutonomyOut(target_level=target, checks=[asdict(c) for c in checks], passed=passed(checks),
+    return TaskAutonomyOut(target_level=target, checks=[TaskGateCheckOut.model_validate(c) for c in checks],
+                           passed=passed(checks),
                            pending_request_id=pending)
 
 

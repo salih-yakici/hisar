@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.db import affected
 from modules.conversations.contract import Conversation, StoredMessage, Target, TargetKind
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
@@ -111,12 +112,11 @@ class PgConversationRepository:
             {"t": self._t, "c": conversation_id, "s": text_[:SUMMARY_MAX_CHARS], "u": upto_seq})
 
     async def delete(self, user_id: UUID, conversation_id: UUID) -> bool:
-        result = await self._s.execute(text(
+        result = await affected(self._s, text(
             "DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u AND id = :id"),
             {"t": self._t, "u": user_id, "id": conversation_id})
-        return bool(result.rowcount)
+        return bool(result)
 
     async def delete_all(self, user_id: UUID) -> int:
-        result = await self._s.execute(text("DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u"),
-                                       {"t": self._t, "u": user_id})
-        return result.rowcount or 0
+        return await affected(self._s, text("DELETE FROM conversations WHERE tenant_id = :t AND user_id = :u"),
+                                     {"t": self._t, "u": user_id})

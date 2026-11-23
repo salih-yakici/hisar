@@ -160,12 +160,18 @@ class LoadGauge(Protocol):
 class KnowledgeUnit(Protocol):
     """Kiracı bağlamlı tek transaction: knowledge tabloları + iş kuyruğu, olay, denetim, idempotency ve kısıt
     (platform sözleşmeleri). Bugün portalın kiracı işlemi bunu sağlar (aynı transaction)."""
-    collections: CollectionRepository
-    documents: DocumentRepository
-    jobs: Jobs
-    events: Events
-    audit: AuditLog
-    idempotency: Idempotency
+    @property
+    def collections(self) -> CollectionRepository: ...
+    @property
+    def documents(self) -> DocumentRepository: ...
+    @property
+    def jobs(self) -> Jobs: ...
+    @property
+    def events(self) -> Events: ...
+    @property
+    def audit(self) -> AuditLog: ...
+    @property
+    def idempotency(self) -> Idempotency: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 
@@ -175,7 +181,8 @@ KnowledgeScope = Callable[[UUID], AbstractAsyncContextManager[KnowledgeUnit]]
 
 class ArchiveUnit(KnowledgeUnit, Protocol):
     """Koleksiyon arşivi ve kalıcı silme: kiracı işlemi + dört göz (platform onay sözleşmesi, ADR-052)."""
-    approvals: Approvals
+    @property
+    def approvals(self) -> Approvals: ...
 
 
 ArchiveScope = Callable[[UUID], AbstractAsyncContextManager[ArchiveUnit]]

@@ -13,10 +13,10 @@ from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
 from modules.sandbox.contract import (
     KINDS,
-    MODES,
     BulkAdded,
     DomainError,
     DomainKind,
+    InternetMode,
     SandboxDomain,
     SkippedDomain,
     clean_domain,
@@ -82,14 +82,14 @@ class SandboxDomainsService:
         skipped += [SkippedDomain(d, "exists") for d in fresh if d not in got]   # arada başkası ekledi
         return BulkAdded(added, skipped)
 
-    async def mode(self, tenant_id: UUID) -> str:
+    async def mode(self, tenant_id: UUID) -> InternetMode:
         return await self._store.mode(tenant_id)
 
-    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> str:
-        if mode not in MODES:
+    async def set_mode(self, tenant_id: UUID, mode: str, actor: str) -> InternetMode:
+        if mode not in tuple(InternetMode):
             raise AppError("validation_error", 422, "Kip geçersiz (allowlist | open)")
-        await self._store.set_mode(tenant_id, mode, actor)
-        return mode
+        await self._store.set_mode(tenant_id, InternetMode(mode), actor)
+        return InternetMode(mode)
 
     async def _domains(self, tenant_id: UUID, kind: str) -> list[str]:
         return [d.domain for d in await self._store.list(tenant_id) if d.kind == kind]

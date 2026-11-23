@@ -22,6 +22,7 @@ from apps.portal_api.views.assistant_health_service import AssistantHealthServic
 from apps.portal_api.wiring.jobs import build_guardrail_reconciler
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
+from hisar_core.config import required
 from hisar_core.crypto import make_signer
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.ratelimit import RedisRateLimiter
@@ -115,7 +116,8 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
         PgTenantDirectory(sessions),
         scope,
         build_realms(http),                                     # YT1: kurum realm'i
-        LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
+        LiteLLMAdmin(http, base_url=s.litellm_base_url,
+                     master_key=required(s.litellm_master_key, "LITELLM_MASTER_KEY"),
                      models=catalog(s.models_file, s.model_backend)),
         PgProvisioningLock(app_engine), load_defaults(s.limits_file),
     )
@@ -210,7 +212,8 @@ def build_mcp(http: httpx.AsyncClient, app_engine: AsyncEngine) -> McpService:
     return McpService(PgTenantScope(sessions, load_defaults(s.limits_file), audit=PgAuditLog, approvals=PgApprovals,
                                     idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
                          connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables),
-                      LiteLLMMcp(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key),
+                      LiteLLMMcp(http, base_url=s.litellm_base_url,
+                                 master_key=required(s.litellm_master_key, "LITELLM_MASTER_KEY")),
                       SystemResolver(), load_mcp_catalog(s.catalog_dir / "mcp" / "catalog.yaml"), s.mcp_dev_host_set)
 
 

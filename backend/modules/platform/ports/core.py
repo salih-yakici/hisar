@@ -1,26 +1,20 @@
 """platform modülünün dış bağımlılıkları (ANAYASA §4): kimlik sağlayıcı (Keycloak), oturum ve giriş durumu (Redis),
-LiteLLM yönetimi / kullanım / koruma, e-posta, DNS, kendi tabloları ve kiracı işlemi. Servisler yalnızca bunları
-bilir."""
+LiteLLM yönetimi / kullanım / koruma, e-posta, DNS ve kendi tabloları (kiracı işlemi `unit`). Servisler yalnızca
+bunları bilir."""
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.identity import Role
-from hisar_core.jobs import Events, Jobs
-from hisar_core.limits import Limit, LimitsService
 from hisar_core.permissions import Perm
-from hisar_core.resource_access import GroupReferences
-from modules.conversations.contract import QuestionSettings
 from modules.platform.contract import (
-    Approvals,
+    PORTAL_CHAT_PURPOSE,
     DayUsage,
     DirectoryEntry,
     GuardrailSettings,
-    Idempotency,
     Metrics,
     Tenant,
     TenantStatus,
@@ -31,8 +25,6 @@ from modules.platform.domain.billing import Billing
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import SsoConfig, SsoDraft
-from modules.platform.ports.audit import AuditLog
-from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
 class IdentityProvider(Protocol):
@@ -314,8 +306,9 @@ class ApiKeyGateway(Protocol):
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
-                              max_budget: float | None = None) -> tuple[str, str]:
-        """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat; `task_id` verilirse task (OT O1);
+                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE
+                              ) -> tuple[str, str]:
+        """(anahtar kimliği, ham anahtar). metadata.purpose = `purpose`; `task_id` verilirse task (OT O1);
         `tpm_limit` / `max_budget` LiteLLM'in kendi anahtar sınırları (görev bütçesi, OT O4; 0 / None = yok)."""
         ...
 
@@ -372,29 +365,3 @@ class Notifier(Protocol):
     async def signup_received(self, to: str, tenant_name: str, slug: str, requester_domain: str) -> None:
         """Operatöre yeni başvuru bildirimi (yalnızca alan adı; tam adres konsolda)."""
         ...
-
-
-class PlatformUnit(Protocol):
-    """Kiracı bağlamlı tek transaction: platform tabloları + denetim / onay / idempotency / iş kuyruğu + kısıtlar.
-    Bileşimin kiracı işlemi sağlar (M6 K3). Kurum özetinin okuduğu diğer modül verisi dar sözleşmelerle."""
-    users: UserRepository
-    tenants: TenantRepository
-    audit: AuditLog
-    guardrails: GuardrailRepository
-    billing: BillingRepository
-    sso: SsoRepository
-    limits: LimitsService
-    limit_history: LimitHistory
-    approvals: Approvals
-    idempotency: Idempotency
-    jobs: Jobs
-    events: Events
-    assistants: AssistantLookup
-    group_references: Sequence[GroupReferences]     # YT3 K6: grup silmede sayım / temizlik (RESOURCES sahipleri)
-    general_assistant: GeneralAssistantLookup
-    questions: QuestionSettings
-
-    async def effective_limits(self) -> Mapping[Limit, int]: ...
-
-
-PlatformScope = Callable[[UUID], AbstractAsyncContextManager[PlatformUnit]]
