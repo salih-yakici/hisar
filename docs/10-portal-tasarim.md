@@ -11,7 +11,7 @@ açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
 | Yönlendirme | TanStack Router |
 | Bileşen | shadcn/ui (Tailwind + Radix/Base UI) |
 | Sunucu durumu | TanStack Query |
-| Tablo | TanStack Table |
+| Tablo | TanStack Table: `@tanstack/react-table` 9 (`useTable` + `rowSortingFeature` + `createSortedRowModel`; v8 `useReactTable` / `useLegacyTable` kullanılmaz). Sıralanan tablo elle `.sort` yazmaz (`sorted-tables` kuralı) |
 | Form | react-hook-form + zod (`useForm` + `zodResolver` + `features/<x>/schemas.ts` + `applyServerError`; izlemede `useWatch`). Kapsam dışı (ölçüt: tek alanlı denetim ya da sohbet girişi; doğrulanacak alan kümesi yok): koleksiyon arama paneli, kayıt paneli soru alanı, sohbet giriş kutusu ve onay kartındaki `ActionNote` (DZ5 adım 8) |
 | Grafik | Recharts |
 | URL durumu | TanStack Router arama parametreleri (`validateSearch` + zod) |
