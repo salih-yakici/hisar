@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.text import ASCII_SPACE, has_control_chars
@@ -69,13 +70,14 @@ class GroupSso:
     max_conditions: int = 0          # group_sso_rules_max: kuralda koşul
 
 
-def sso_link(idp: dict) -> SsoLink | None:
+def sso_link(idp: dict[str, Any]) -> SsoLink | None:
     """Keycloak sağlayıcı temsilinden; onaylı grup talebi kaydı yoksa None (eşleme yazılamaz)."""
     try:
         protocol = Protocol(idp.get("providerId"))
     except ValueError:
         return None
-    claim = (idp.get("config") or {}).get(GROUP_CLAIM_KEY)
+    config: dict[str, Any] = idp.get("config") or {}
+    claim = config.get(GROUP_CLAIM_KEY)
     return SsoLink(protocol, claim) if claim else None
 
 
@@ -140,7 +142,8 @@ def _to_regex(value: str) -> str:
 
 def _from_regex(regex: str) -> str:
     """`_to_regex`'in tersi: kaçışlı karakter düz, `.*` joker."""
-    out, i = [], 0
+    out: list[str] = []
+    i = 0
     while i < len(regex):
         if regex[i] == "\\" and i + 1 < len(regex):
             out.append(regex[i + 1])
@@ -154,26 +157,27 @@ def _from_regex(regex: str) -> str:
     return "".join(out)
 
 
-def is_group_mapper(mapper: dict) -> bool:
+def is_group_mapper(mapper: dict[str, Any]) -> bool:
     return mapper.get("identityProviderMapper") in _GROUP_KINDS
 
 
-def mapper_group(mapper: dict) -> str:
-    return str((mapper.get("config") or {}).get("group", "")).removeprefix("/")
+def mapper_group(mapper: dict[str, Any]) -> str:
+    config: dict[str, Any] = mapper.get("config") or {}
+    return str(config.get("group", "")).removeprefix("/")
 
 
-def mapper_rule(mapper: dict) -> SsoRule:
+def mapper_rule(mapper: dict[str, Any]) -> SsoRule:
     """Eşleyicinin koşulları (bizim yazdığımız ve YT2'nin tek çiftli biçimi; düzenli ifade jokere döner)."""
     key, regex = _GROUP_KINDS[mapper["identityProviderMapper"]]
-    config = mapper.get("config") or {}
+    config: dict[str, Any] = mapper.get("config") or {}
     raw = config.get(key) or "[]"
-    pairs = json.loads(raw) if isinstance(raw, str) else raw
+    pairs: list[dict[str, Any]] = json.loads(raw) if isinstance(raw, str) else raw
     as_regex = str(config.get(regex, "false")).lower() == "true"
     return tuple(sorted(SsoCondition(str(p["key"]), _from_regex(str(p["value"])) if as_regex else str(p["value"]))
                         for p in pairs if p.get("key") and p.get("value")))
 
 
-def group_rules(mappers: list[dict]) -> dict[str, tuple[SsoRule, ...]]:
+def group_rules(mappers: list[dict[str, Any]]) -> dict[str, tuple[SsoRule, ...]]:
     """Sağlayıcının eşleyicilerinden grup → kurallar."""
     out: dict[str, set[SsoRule]] = {}
     for m in mappers:
@@ -182,11 +186,11 @@ def group_rules(mappers: list[dict]) -> dict[str, tuple[SsoRule, ...]]:
     return {g: tuple(sorted(r)) for g, r in out.items()}
 
 
-def group_mappers(alias: str, link: SsoLink, rules: dict[str, tuple[SsoRule, ...]]) -> list[dict]:
+def group_mappers(alias: str, link: SsoLink, rules: dict[str, tuple[SsoRule, ...]]) -> list[dict[str, Any]]:
     """Grup başına, kural başına bir eşleyici; jokerli kuralda değerler düzenli ifade; senkron kipi sağlayıcıdan
     (INHERIT → FORCE)."""
     kind, key, regex = _GROUP_MAPPERS[link.protocol]
-    out = []
+    out: list[dict[str, Any]] = []
     for group, group_rules_ in sorted(rules.items()):
         for i, rule in enumerate(group_rules_):
             wild = any(WILDCARD in c.value for c in rule)

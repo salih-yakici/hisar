@@ -29,7 +29,7 @@ from modules.platform.domain.roles import (
     require_role_capacity,
     role_name,
 )
-from modules.platform.ports import PlatformScope, RealmGroups, RealmRoles
+from modules.platform.ports import PlatformScope, PlatformUnit, RealmGroups, RealmRoles
 from modules.platform.services.access_projection import AccessProjection
 from modules.platform.services.users import actor_user_id
 
@@ -174,13 +174,13 @@ class RolesService:
         return role
 
     @staticmethod
-    async def _user(uow, user_id: UUID) -> User:
+    async def _user(uow: PlatformUnit, user_id: UUID) -> User:
         user = await uow.users.get(user_id)
         if user is None:            # başka kiracının kullanıcısı da buraya düşer (RLS): 404
             raise AppError.shared(Shared.NOT_FOUND, USER_NOT_FOUND)
         return user
 
-    async def _project_holders(self, uow, slug: str, name: str, why: AccessCause) -> None:
+    async def _project_holders(self, uow: PlatformUnit, slug: str, name: str, why: AccessCause) -> None:
         users, groups = await self._roles.role_holders(slug, name)
         await self._projection.write_subjects(uow, slug, await self._group_members(slug, groups) | set(users), why)
 

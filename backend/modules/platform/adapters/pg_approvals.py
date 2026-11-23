@@ -10,12 +10,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
 from hisar_core.jobs import Jobs
+from hisar_core.json_values import is_array, is_object
 from hisar_core.permissions import Perm
 from modules.platform.contract import (
     FOUR_EYES_MIN_REVIEWERS,
@@ -39,10 +40,10 @@ _REVIEWER = Perm.APPROVALS_REVIEW.value
 
 def _json(v: Any) -> Any:
     """jsonb sütunu (JSON değeri): sürücü çözdüyse olduğu gibi, metinse çözülür."""
-    return v if v is None or isinstance(v, dict | list) else json.loads(v)
+    return v if v is None or is_object(v) or is_array(v) else json.loads(v)
 
 
-def _row(r) -> ChangeRequest:
+def _row(r: Row[Any]) -> ChangeRequest:
     return ChangeRequest(r.id, ChangeKind(r.kind), r.target, r.target_label, _json(r.payload), r.fingerprint,
                          _json(r.summary) or [], r.note, r.requested_by, r.requester_email, ChangeStatus(r.status),
                          r.decided_by,

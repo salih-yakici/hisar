@@ -12,7 +12,7 @@ koşullu kurallardır. Yalnızca canlı SSO'da, K4 gereği grubun izinlerini ta�
 """
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -77,7 +77,8 @@ class GroupsService:
             tree = [g for g in await self._groups.list_groups(slug) if in_tree(g.name, name)]
             if not tree:
                 raise AppError(*GROUP_NOT_FOUND)
-            members, permissions = await self._tree_members(slug, tree), set()
+            members = await self._tree_members(slug, tree)
+            permissions: set[str] = set()
             for g in tree:
                 permissions |= await self._groups.group_permissions(slug, g.name)
             require_can_change_group(actor, permissions)
@@ -235,7 +236,7 @@ class GroupsService:
                            details=[{"field": f"{kind}s", "issue": str(n)} for kind, n in sole.items()])
 
 
-def _group_sso(link: SsoLink | None, rules: tuple[SsoRule, ...], limits) -> GroupSso:
+def _group_sso(link: SsoLink | None, rules: tuple[SsoRule, ...], limits: Mapping[Limit, int]) -> GroupSso:
     claim = link.claim if link else None
     values = tuple(sorted(r[0].value for r in rules if claim and is_value_rule(r, claim)))
     return GroupSso(link is not None, claim, values, limits[Limit.GROUP_SSO_VALUES_MAX], rules,

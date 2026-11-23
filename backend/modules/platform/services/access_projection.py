@@ -17,7 +17,7 @@ async def record_access(uow: PlatformUnit, user: User, groups: Iterable[str], pe
                         why: AccessCause, *, new: bool = False) -> None:
     """Erişim geçmişi (EG): izdüşüm yazılmadan önce çağrılır; `user` eski satır (`new`: yeni açılan kişi, öncesi boş).
     Fark varsa `user.access_changed` aynı işlemde; yoksa kayıt yok."""
-    before_groups, before = ((), frozenset()) if new else (user.groups, user.effective_permissions)
+    before_groups, before = ((), frozenset[str]()) if new else (user.groups, user.effective_permissions)
     delta = access_delta(before_groups, before, groups, expand(permissions))
     if delta is None:
         return

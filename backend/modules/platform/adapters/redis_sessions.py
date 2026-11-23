@@ -5,7 +5,7 @@ import json
 import secrets
 import time
 from collections.abc import Awaitable
-from typing import cast
+from typing import Protocol, cast
 
 from redis.asyncio import Redis
 
@@ -17,6 +17,10 @@ from modules.platform.domain.session import SessionData
 def _digest(value: str) -> str:
     # Redis'te ham kimlik tutulmaz: döküm ele geçse bile kullanılabilir oturum vermez
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+class _SetMembers(Protocol):
+    def smembers(self, name: str) -> Awaitable[set[str]]: ...
 
 
 class RedisSessionStore:
@@ -40,7 +44,7 @@ class RedisSessionStore:
             d["refresh_sealed"] = await self._crypto.seal(refresh, f"sess-refresh:{data.subject}")
         return json.dumps(d)
 
-    async def _load(self, raw) -> SessionData:
+    async def _load(self, raw: str | bytes) -> SessionData:
         d = json.loads(raw)
         sealed = d.pop("refresh_sealed", None)
         d.pop("refresh_token", None)
@@ -124,9 +128,10 @@ class RedisSessionStore:
                                f"{self._p}sess:sub:{subject}" if subject else None) if i]
         digests: set[str] = set()
         for index in indexes:
-            # redis-py `smembers`'i eşzamanlı ve eşzamansız istemci için tek imzayla (`Awaitable[Set] | Set`) tipler
-            digests |= await cast(Awaitable[set[str]], self._redis.smembers(index))
-        revoked = []
+            # redis-py `smembers`'i eşzamanlı ve eşzamansız istemci için tek imzayla, öğe türü bilinmeyen
+            # (`Awaitable[Set] | Set`) tipler: eşzamansız istemcinin gerçek imzası `_SetMembers`
+            digests |= await cast(_SetMembers, self._redis).smembers(index)
+        revoked: list[SessionData] = []
         for d in digests:       # GETDEL: silinen oturumun kurumu denetim kaydına (Y11); süresi dolmuşsa None
             await self._redis.delete(f"{self._p}sess:otk:{d}")
             if raw := await self._redis.getdel(f"{self._p}sess:{d}"):

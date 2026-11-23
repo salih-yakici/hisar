@@ -39,8 +39,10 @@ class Metrics:
 class DayUsage:
     day: date
     metrics: Metrics
-    by_model: dict[str, Metrics] = field(default_factory=dict)     # LiteLLM model grubu (hisar-…) — iç ad DEĞİL
-    by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict)   # anahtar özeti → (takma ad, ölçü)
+    # LiteLLM model grubu (hisar-…) — iç ad DEĞİL
+    by_model: dict[str, Metrics] = field(default_factory=dict[str, Metrics])
+    # anahtar özeti → (takma ad, ölçü)
+    by_key: dict[str, tuple[str, Metrics]] = field(default_factory=dict[str, tuple[str, Metrics]])
 
 
 class UsageKind(StrEnum):
@@ -72,7 +74,8 @@ class UsageReport:
     by_assistant: list[NamedUsage]
     monthly_budget: float | None = None     # kurum fiyatıyla; None = sınırsız (ADR-030)
     month_spend: float = 0.0                # bu takvim ayı, kurum fiyatıyla (bütçenin dönemi)
-    key_days: dict[date, dict[str, int]] = field(default_factory=dict)   # gün → anahtar adı → istek
+    # gün → anahtar adı → istek
+    key_days: dict[date, dict[str, int]] = field(default_factory=dict[date, dict[str, int]])
 
 
 def price_days(days: list[DayUsage], factor: float) -> list[DayUsage]:
@@ -102,7 +105,8 @@ def previous_range(start: date, end: date) -> tuple[date, date]:
 def fill_days(days: list[DayUsage], start: date, end: date) -> list[DayUsage]:
     """Kullanımsız günler de sıfırla görünür (grafik ve ısı haritası boşluksuz)."""
     by_day = {d.day: d for d in days}
-    out, cur = [], start
+    out: list[DayUsage] = []
+    cur = start
     while cur <= end:
         out.append(by_day.get(cur, DayUsage(cur, Metrics())))
         cur += timedelta(days=1)
@@ -134,7 +138,7 @@ def model_labeler(current: set[str], roles: dict[str, str],
 
 
 def relabel_models(days: list[DayUsage], label: Callable[[str], str]) -> list[DayUsage]:
-    out = []
+    out: list[DayUsage] = []
     for d in days:
         acc: dict[str, Metrics] = {}
         for name, m in d.by_model.items():

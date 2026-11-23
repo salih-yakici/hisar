@@ -58,7 +58,7 @@ def resource_access(groups: Iterable[str], records: Iterable[GrantedRecord]) -> 
     """Kişinin (doğrudan) gruplarından açılan etkin gruplarla kayıtların verdiği en yüksek kademe. Modül izniyle gelen
     erişim (bütün kaynaklar) ve kullanır listesi boş kaydın "herkes" erişimi burada değil: izinler listesinde."""
     have = effective_groups(groups)
-    out = []
+    out: list[ResourceAccess] = []
     for r in records:
         found = granted_level(have, r.grants)
         if found is not None:

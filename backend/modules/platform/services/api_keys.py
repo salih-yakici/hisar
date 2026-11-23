@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -113,9 +114,11 @@ def _customer_keys(keys: list[ApiKey]) -> list[ApiKey]:
     return [k for k in keys if k.purpose not in INTERNAL_PURPOSES]
 
 
-def _from_dict(d: dict) -> ApiKey:
+def _from_dict(d: dict[str, Any]) -> ApiKey:     # anahtar geçidinin `asdict` biçimi (idempotency yanıtı)
     created = d.get("created_at")
-    return ApiKey(**{**d, "created_at": datetime.fromisoformat(created) if isinstance(created, str) else created})
+    fields: dict[str, Any] = {**d, "created_at": datetime.fromisoformat(created) if isinstance(created, str)
+                              else created}
+    return ApiKey(**fields)
 
 
 def _priced(key: ApiKey, billing: Billing) -> ApiKey:

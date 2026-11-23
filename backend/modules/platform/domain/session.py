@@ -1,5 +1,6 @@
 from dataclasses import asdict, dataclass, field
 from time import time
+from typing import Any
 from uuid import UUID
 
 
@@ -33,7 +34,7 @@ class SessionData:
     def expired(self, now: float, max_age_s: int) -> bool:
         return now - self.created_at >= max_age_s
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["tenant_id"] = str(self.tenant_id) if self.tenant_id else None
         d["roles"] = list(self.roles)
@@ -41,7 +42,7 @@ class SessionData:
         return d
 
     @classmethod
-    def from_dict(cls, d: dict) -> "SessionData":
+    def from_dict(cls, d: dict[str, Any]) -> "SessionData":    # Redis'teki JSON
         return cls(
             subject=d["subject"],
             email=d["email"],

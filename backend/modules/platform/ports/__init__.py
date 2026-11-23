@@ -1,8 +1,8 @@
 """platform modülünün dış bağımlılıkları (ANAYASA §4): `core` (kimlik, oturum, tablolar, LiteLLM, e-posta, DNS),
 `unit` (kiracı işlemi), `audit` (denetim kaydı) ve `operator` (Keycloak yönetimi, takımlar, kiracılar arası
 dizin, onay kilidi, MCP onay kuyruğu)."""
-from modules.platform.ports.audit import AuditLog  # noqa: F401
-from modules.platform.ports.core import (  # noqa: F401
+from modules.platform.ports.audit import AuditLog
+from modules.platform.ports.core import (
     ApiKeyGateway,
     BillingRepository,
     ChatKeyStore,
@@ -24,7 +24,7 @@ from modules.platform.ports.core import (  # noqa: F401
     UsageSource,
     UserRepository,
 )
-from modules.platform.ports.operator import (  # noqa: F401
+from modules.platform.ports.operator import (
     IdentityUsers,
     McpReviewQueue,
     OpsDirectory,
@@ -37,4 +37,41 @@ from modules.platform.ports.operator import (  # noqa: F401
     TeamAdmin,
     TenantRealms,
 )
-from modules.platform.ports.unit import PlatformScope, PlatformUnit  # noqa: F401
+from modules.platform.ports.unit import PlatformScope, PlatformUnit
+
+__all__ = [
+    "ApiKeyGateway",
+    "AuditLog",
+    "BillingRepository",
+    "ChatKeyStore",
+    "GuardrailGateway",
+    "GuardrailRepository",
+    "HostResolver",
+    "IdentityProvider",
+    "IdentityProviders",
+    "IdentityUsers",
+    "LimitHistory",
+    "LoginStateStore",
+    "McpReviewQueue",
+    "Notifier",
+    "OpsDirectory",
+    "PlatformScope",
+    "PlatformUnit",
+    "ProvisioningLock",
+    "RateLimiter",
+    "RealmAdmin",
+    "RealmGroupSync",
+    "RealmGroups",
+    "RealmRoles",
+    "SessionStore",
+    "SsoIdentityAdmin",
+    "SsoRepository",
+    "TeamAdmin",
+    "TenantDirectory",
+    "TenantRealms",
+    "TenantRepository",
+    "TextMasker",
+    "TxtResolver",
+    "UsageSource",
+    "UserRepository",
+]

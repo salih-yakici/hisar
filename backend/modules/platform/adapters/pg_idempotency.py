@@ -1,5 +1,6 @@
 """Idempotency'nin Postgres uygulaması (`IdempotencyFor`: oturum + kiracı; ANAYASA §2 `idempotency_keys`, §5)."""
 import json
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -18,7 +19,7 @@ class PgIdempotency:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._tenant_id = session, tenant_id
 
-    async def reserve(self, scope: str, key: str, request_hash: str) -> dict | None:
+    async def reserve(self, scope: str, key: str, request_hash: str) -> dict[str, Any] | None:
         params = {"t": self._tenant_id, "sc": scope, "k": key, "h": request_hash}
         await self._s.execute(text(f"""DELETE FROM idempotency_keys WHERE tenant_id = :t AND scope = :sc
                                        AND key = :k AND created_at < now() - interval '{_TTL}'"""), params)
@@ -37,7 +38,7 @@ class PgIdempotency:
             raise AppError("idempotency_in_progress", 409, "Aynı istek hâlâ işleniyor")
         return row.response
 
-    async def complete(self, scope: str, key: str, response: dict) -> None:
+    async def complete(self, scope: str, key: str, response: dict[str, Any]) -> None:
         await self._s.execute(text("""UPDATE idempotency_keys SET response = CAST(:r AS jsonb)
                                       WHERE tenant_id = :t AND scope = :sc AND key = :k"""),
                               {"t": self._tenant_id, "sc": scope, "k": key, "r": json.dumps(response, default=str)})

@@ -10,6 +10,7 @@ realm'inde kendi kendine kayıt kapalı: hesabı yalnızca kurulum ve davet aça
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
 
 import httpx
 
@@ -34,18 +35,18 @@ class KeycloakRealmUserOps:
     _portal: str
 
     async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
-                     **kw) -> httpx.Response:
+                     **kw: Any) -> httpx.Response:
         raise NotImplementedError
 
     async def _portal_client(self, realm: str) -> str:
-        found = (await self._admin(realm, "GET", f"/realms/{realm}/clients",
-                                   params={"clientId": PORTAL_CLIENT})).json()
+        found: list[dict[str, Any]] = (await self._admin(realm, "GET", f"/realms/{realm}/clients",
+                                                         params={"clientId": PORTAL_CLIENT})).json()
         if not found:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return found[0]["id"]
 
-    async def _find(self, realm: str, email: str) -> dict | None:
-        found = (await self._admin(realm, "GET", f"/realms/{realm}/users",
+    async def _find(self, realm: str, email: str) -> dict[str, Any] | None:
+        found: list[dict[str, Any]] = (await self._admin(realm, "GET", f"/realms/{realm}/users",
                                    params={"email": email, "exact": "true"})).json()
         return next((u for u in found if (u.get("email") or "").lower() == email), None)
 
@@ -60,7 +61,7 @@ class KeycloakRealmUserOps:
             user = await self._find(realm, email)
             if user is None:
                 raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        subject = user["id"]
+        subject: str = user["id"]
         if roles:
             await self._add_roles(realm, subject, roles)
         credentials = (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/credentials")).json()
@@ -102,7 +103,7 @@ class KeycloakRealmUserOps:
         cid = await self._portal_client(realm)
         page = await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}/composite",
                                  ok=(200, 404))
-        names = {r["name"] for r in page.json()} if page.status_code == HTTPStatus.OK else set()
+        names: set[str] = {r["name"] for r in page.json()} if page.status_code == HTTPStatus.OK else set()
         return frozenset(names & ALL)
 
     async def logout(self, slug: str, subject: str) -> None:
@@ -119,7 +120,8 @@ class KeycloakRealmUserOps:
     async def system_roles(self, slug: str, roles: tuple[str, ...]) -> dict[str, str]:
         """Kurum realm'inde sistem rolü olan hesaplar: `sub` → rol (`owner`, ...). Birden fazlaysa listede önce gelen
         (en yetkili) kazanır."""
-        realm, out = realm_of(slug), {}
+        realm = realm_of(slug)
+        out: dict[str, str] = {}
         cid = await self._portal_client(realm)
         for role in reversed(roles):            # en yetkili en son yazılır
             first = 0
@@ -128,7 +130,7 @@ class KeycloakRealmUserOps:
                                           f"/realms/{realm}/clients/{cid}/roles/{SYSTEM_ROLE_PREFIX}{role}/users",
                                           ok=(200, 404), params={"first": first, "max": KEYCLOAK_PAGE,
                                                                  "briefRepresentation": "true"}))
-                users = page.json() if page.status_code == HTTPStatus.OK else []
+                users: list[dict[str, Any]] = page.json() if page.status_code == HTTPStatus.OK else []
                 out.update({u["id"]: role for u in users})
                 if len(users) < KEYCLOAK_PAGE:
                     break

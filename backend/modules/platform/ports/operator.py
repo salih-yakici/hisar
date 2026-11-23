@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from modules.platform.contract import (
@@ -74,7 +74,7 @@ class SsoIdentityAdmin(Protocol):
         """Keycloak meta veri adresini okur, sağlayıcı ayarını döner; okunamazsa AppError."""
         ...
 
-    async def ensure_idp(self, slug: str, representation: dict, mappers: list[dict]) -> None:
+    async def ensure_idp(self, slug: str, representation: dict[str, Any], mappers: list[dict[str, Any]]) -> None:
         """Sağlayıcıyı kurum realm'ine kurar ya da günceller, eşleyicileri yeniler (var olan grup eşlemesi korunur,
         yeni protokol / grup talebiyle yeniden yazılır; YT2 K7)."""
         ...
@@ -116,9 +116,9 @@ class ProvisioningLock(Protocol):
 class OpsDirectory(Protocol):
     """Operatör aracı: kiracılar arası listeleme, hisar_ops ile (uygulama rolüne verilmez)."""
 
-    async def list(self, status: TenantStatus | None = None) -> list[dict]: ...
+    async def list(self, status: TenantStatus | None = None) -> list[dict[str, Any]]: ...
 
-    async def stats(self) -> list[dict]:
+    async def stats(self) -> list[dict[str, Any]]:
         """Kurum başına SAYILAR + LiteLLM takımı + fiyat (göç 0017/0018); içerik yok."""
         ...
 
@@ -126,11 +126,11 @@ class OpsDirectory(Protocol):
         """set_tenant_billing() (göç 0018): yalnızca hisar_ops; denetim kaydı aynı işlemde."""
         ...
 
-    async def assistant_health(self, since: datetime) -> list[dict]:
+    async def assistant_health(self, since: datetime) -> list[dict[str, Any]]:
         """assistant_ops_health() (göç 0023, 0027): kurum + asistan başına yalnızca sayılar (ADR-032, ADR-036)."""
         ...
 
-    async def sso_queue(self) -> list[dict]:
+    async def sso_queue(self) -> list[dict[str, Any]]:
         """tenant_sso_queue() (göç 0025): bekleyen ve canlı SSO bağlantıları; sır yok."""
         ...
 
@@ -235,6 +235,6 @@ class RealmAdmin(IdentityUsers, RealmRoles, RealmGroups, Protocol):
 class McpReviewQueue(Protocol):
     """Operatörün MCP onay kuyruğu (connections verisi, kiracılar arası; uygulama connections adaptöründe)."""
 
-    async def pending(self) -> list[dict]: ...
+    async def pending(self) -> list[dict[str, Any]]: ...
 
     async def tenant_of(self, connection_id: UUID) -> UUID | None: ...

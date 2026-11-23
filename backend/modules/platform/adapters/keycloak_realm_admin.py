@@ -6,6 +6,7 @@ realm'inde; kullanıcı, sistem rolü (`KeycloakRealmUserOps`), kurum rolü (`Ke
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 import httpx
 
@@ -21,11 +22,11 @@ class KeycloakRealmUsers(KeycloakRealmRoleOps, KeycloakRealmGroupOps):
     CLIENT = "hisar-realm-admin"
 
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, portal_url: str,
-                 sign_assertion: Callable[[dict], Awaitable[str]] | None) -> None:
+                 sign_assertion: Callable[[dict[str, Any]], Awaitable[str]] | None) -> None:
         self._portal = portal_url.rstrip("/")
         self._admin_api = KeycloakAdmin(client, internal_url=internal_url, public_url=public_url, client_id=self.CLIENT,
                                         sign_assertion=sign_assertion)
 
     async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK,
-                     **kw) -> httpx.Response:
+                     **kw: Any) -> httpx.Response:
         return await self._admin_api.call(realm, method, path, ok, **kw)

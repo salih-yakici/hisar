@@ -11,6 +11,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.text import ASCII_SPACE
@@ -242,7 +243,7 @@ def status_label(cfg: SsoConfig | None) -> SsoLabel:
 # --- Keycloak ayarı (ops-api uygular) -----------------------------------------------------------------------
 
 def idp_representation(slug: str, display_name: str, cfg: SsoConfig, imported: dict[str, str],
-                       client_secret: str | None) -> dict:
+                       client_secret: str | None) -> dict[str, Any]:
     """Keycloak kimlik sağlayıcısı. `imported`: Keycloak'ın meta veri adresinden çıkardığı ayar (import-config).
     E-posta güvenilir (trustEmail): alan adı DNS ile kanıtlandı ve uygulama girişte alanı yeniden denetler."""
     config = {k: str(v) for k, v in imported.items()}
@@ -263,7 +264,7 @@ def idp_representation(slug: str, display_name: str, cfg: SsoConfig, imported: d
             "config": config}
 
 
-def idp_mappers(slug: str, cfg: SsoConfig) -> list[dict]:
+def idp_mappers(slug: str, cfg: SsoConfig) -> list[dict[str, Any]]:
     """E-posta talebi → kullanıcı e-postası. Gruplar grup başına eşleyicide (`group_mappers`, Ayarlar › Gruplar)."""
     if cfg.protocol is Protocol.OIDC:
         kind, key = "oidc-user-attribute-idp-mapper", "claim"

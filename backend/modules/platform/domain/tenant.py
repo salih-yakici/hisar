@@ -1,4 +1,5 @@
 import unicodedata
+from uuid import UUID
 
 # kurumun Keycloak realm'i `t-<kısa ad>` olur; ikisi de değişmez (YT1, docs/03)
 SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,30}$"
@@ -28,7 +29,7 @@ def normalize_company_name(raw: str) -> str:
     return name
 
 
-def rejected_slug(slug: str, tenant_id) -> str:
+def rejected_slug(slug: str, tenant_id: UUID) -> str:
     """Reddedilen başvurunun kısa adını serbest bırakır (Z10); dizinde iz kalır."""
     return f"{slug}~reddedildi~{str(tenant_id)[:8]}"
 

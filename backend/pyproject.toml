@@ -87,16 +87,15 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "hisar_core/urls.py", "hisar_core/vault.py", "hisar_core/vault_files.py", "hisar_core/limits",
           "modules/harness/domain/gate.py", "modules/harness/services/gate_lease.py",
           "modules/connections/services/provisioning.py", "modules/connections/workflows/provision.py",
-          "modules/platform/domain/timezones.py", "modules/platform/adapters/pg_tenant_timezones.py",
           "modules/harness/services/tenant_clock.py", "modules/connections/contract/values.py",
           "apps/portal_api/api/platform/change_schemas.py", "modules/voice/contract/values.py",
           "apps/ops_api/config.py", "modules/harness/services/token_budget.py",
-          "modules/platform/adapters/keycloak_admin.py", "modules/conversations/services/actors.py",
+          "modules/conversations/services/actors.py",
           "apps/ops_api/commands/jobs.py", "apps/ingest_worker/adapters/no_gauge.py",
           "modules/knowledge/adapters/no_reranker.py", "modules/studio/adapters/cached_wait_phrases.py",
           "modules/voice/adapters/whisper_transcriber.py", "modules/voice/adapters/voxcpm_synthesizer.py",
           "modules/marketplace/adapters/mustache_tags.py", "modules/knowledge/adapters/parsers/__init__.py",
-          "modules/platform/ports/unit.py"]
+          "modules/platform"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

@@ -8,12 +8,23 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.text import clean_text
 from modules.connections.contract import McpConnection, McpConnections
-from modules.platform.contract import Metrics, TenantStatus, by_model, fill_days, price_days, relabel_models, total
+from modules.platform.contract import (
+    DayUsage,
+    Metrics,
+    TenantStatus,
+    by_model,
+    fill_days,
+    price_days,
+    relabel_models,
+    total,
+)
 from modules.platform.domain.billing import clean_billing
 from modules.platform.domain.operator import TenantDetail, TenantSummary
 from modules.platform.ports import ApiKeyGateway, McpReviewQueue, OpsDirectory, TeamAdmin, UsageSource
@@ -24,6 +35,7 @@ USAGE_DAYS = 30
 _WITH_TEAM = {TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value}
 _USAGE_CONCURRENCY = 8
 CONSOLE_REASON_MAX = 500
+Row = dict[str, Any]       # dizin satırı (kurum, sayılar): veritabanı işlevinin sütunları
 
 
 class OpsConsoleService:
@@ -59,8 +71,8 @@ class OpsConsoleService:
         start = today - timedelta(days=USAGE_DAYS - 1)
         gate = asyncio.Semaphore(_USAGE_CONCURRENCY)
 
-        async def usage_of(row) -> Metrics:
-            team = (stats.get(row["tenant_id"]) or {}).get("litellm_team_id")
+        async def usage_of(row: Row) -> Metrics:
+            team = _team(stats.get(row["tenant_id"]))
             if not team or row["status"] not in _WITH_TEAM:
                 return Metrics()
             async with gate:
@@ -76,8 +88,8 @@ class OpsConsoleService:
         entry = await self._entry(slug)
         stat = next((s for s in await self._directory.stats() if s["tenant_id"] == entry["tenant_id"]), None)
         start = today - timedelta(days=USAGE_DAYS - 1)
-        days = []
-        team = (stat or {}).get("litellm_team_id")
+        days: list[DayUsage] = []
+        team = _team(stat)
         if team:
             days = relabel_models(await self._usage.team_days(team, start, today), self._label)
         listed = fill_days(days, start, today)
@@ -95,7 +107,7 @@ class OpsConsoleService:
         entry = await self._entry(slug)
         await self._directory.set_billing(entry["tenant_id"], billing, actor)
         stat = await self._stat(entry["tenant_id"])
-        team = (stat or {}).get("litellm_team_id")
+        team = _team(stat)
         if team and self._teams:
             await self._teams.set_team_budget(team, billing.to_list(billing.monthly_budget))
         return _summary(entry, stat)
@@ -107,7 +119,7 @@ class OpsConsoleService:
         return await self._provisioning.reactivate(slug, actor)
 
     # --- MCP onayı (ADR-021) ------------------------------------------------------------------------
-    async def mcp_pending(self) -> list[dict]:
+    async def mcp_pending(self) -> list[Row]:
         """Kuyruk (connections) + kurumun kısa adı (platform dizini)."""
         slugs = {r["tenant_id"]: r["slug"] for r in await self._directory.list()}
         return [{**q, "tenant_slug": slugs.get(q["tenant_id"])} for q in await self._mcp_queue.pending()]
@@ -121,13 +133,13 @@ class OpsConsoleService:
         return await self._mcp.review(tenant_id, connection_id, approve=approve, actor=actor, note=note)
 
     # --- yardımcılar --------------------------------------------------------------------------------
-    async def _entry(self, slug: str) -> dict:
+    async def _entry(self, slug: str) -> Row:
         entry = next((r for r in await self._directory.list() if r["slug"] == slug), None)
         if entry is None:
             raise AppError("tenant_not_found", 404, "Kurum bulunamadı")
         return entry
 
-    async def _stat(self, tenant_id) -> dict | None:
+    async def _stat(self, tenant_id: UUID) -> Row | None:
         return next((x for x in await self._directory.stats() if x["tenant_id"] == tenant_id), None)
 
     async def _summary_of(self, slug: str) -> TenantSummary:
@@ -138,7 +150,11 @@ def _reason(reason: str) -> str:
     return clean_text(reason, CONSOLE_REASON_MAX, "Gerekçe", min_len=OPS_NOTE_MIN)
 
 
-def _summary(row: dict, stat: dict | None = None, usage: Metrics | None = None) -> TenantSummary:
+def _team(stat: Row | None) -> str | None:
+    return stat.get("litellm_team_id") if stat else None
+
+
+def _summary(row: Row, stat: Row | None = None, usage: Metrics | None = None) -> TenantSummary:
     stat = stat or {}
     return TenantSummary(
         tenant_id=row["tenant_id"], slug=row["slug"], name=row.get("name") or row["slug"], status=row["status"],
@@ -150,5 +166,5 @@ def _summary(row: dict, stat: dict | None = None, usage: Metrics | None = None) 
     )
 
 
-def _num(v) -> float | None:
+def _num(v: Decimal | float | None) -> float | None:     # NUMERIC sütun
     return None if v is None else float(v)

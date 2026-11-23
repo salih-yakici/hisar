@@ -3,6 +3,7 @@ anahtarından kısa. Portal sohbeti ve değerlendirme `CallKeys` ile, gömme otu
 from __future__ import annotations
 
 import hashlib
+from uuid import UUID
 
 from redis.asyncio import Redis
 
@@ -28,12 +29,12 @@ class RedisChatKeyStore:
         self._redis, self._crypto = redis, crypto
 
     @staticmethod
-    def _keys(tenant_id, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
+    def _keys(tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
         # v2: anahtar metadata'sında kullanıcı kimliği var (ADR-040); eski önbellekteki anahtarlar kullanılmaz
         base = f"chatkey:v2:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
         return base, f"{base}:id"
 
-    async def get(self, tenant_id, subject: str, groups: tuple[str, ...]) -> str | None:
+    async def get(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> str | None:
         name = self._keys(tenant_id, subject, groups)[0]
         raw = await self._redis.get(name)
         value = raw.decode() if isinstance(raw, bytes) else raw
@@ -44,7 +45,7 @@ class RedisChatKeyStore:
         except CryptoError:
             return None
 
-    async def put(self, tenant_id, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
+    async def put(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
                   ttl_s: int) -> str | None:
         secret_key, id_key = self._keys(tenant_id, subject, groups)
         previous = await self._redis.get(id_key)
@@ -54,5 +55,5 @@ class RedisChatKeyStore:
             await pipe.execute()
         return previous.decode() if isinstance(previous, bytes) else previous
 
-    async def drop(self, tenant_id, subject: str, groups: tuple[str, ...]) -> None:
+    async def drop(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None:
         await self._redis.delete(self._keys(tenant_id, subject, groups)[0])

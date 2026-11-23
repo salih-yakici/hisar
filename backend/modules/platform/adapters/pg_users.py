@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
@@ -15,7 +16,7 @@ from modules.platform.contract import User
 _COLUMNS = "id, tenant_id, idp_subject, email, role, groups, permissions"
 
 
-def _user(row) -> User:
+def _user(row: Row[Any]) -> User:
     return User(row.id, row.tenant_id, row.idp_subject, row.email, Role(row.role), tuple(row.groups),
                 frozenset(row.permissions))
 
@@ -23,7 +24,7 @@ def _user(row) -> User:
 class PgMemberCheck:
     """Kişi hâlâ kurumun üyesi mi (AM5, kişisel bellek): `tenant_session` ile, RLS altında."""
 
-    def __init__(self, sessions) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 
     async def __call__(self, tenant_id: UUID, subject: str) -> bool:
@@ -120,6 +121,6 @@ class PgUserRepository:
             s=subject, e=email, p=sorted(expand(permissions)), g=sorted(groups) if groups is not None else None,
         )
 
-    async def _one(self, sql: str, **params) -> User | None:
+    async def _one(self, sql: str, **params: object) -> User | None:
         row = (await self._s.execute(text(sql), {"t": self._tenant_id, **params})).first()
         return _user(row) if row else None

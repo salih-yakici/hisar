@@ -6,6 +6,7 @@ kendi rol açıklamasında. Kişiye rol verme / alma ve "neden yetkili" okuması
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
@@ -15,12 +16,13 @@ from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole
 DISPLAY_NAME = "display_name"
 
 
-def _role(rep: dict, permissions: frozenset[str]) -> TenantRole:
-    shown = (rep.get("attributes") or {}).get(DISPLAY_NAME) or [""]
+def _role(rep: dict[str, Any], permissions: frozenset[str]) -> TenantRole:
+    attributes: dict[str, list[str]] = rep.get("attributes") or {}
+    shown = attributes.get(DISPLAY_NAME) or [""]
     return TenantRole(rep["name"], shown[0], rep.get("description") or "", permissions)
 
 
-def _representation(role: TenantRole) -> dict:
+def _representation(role: TenantRole) -> dict[str, Any]:
     return {"name": role.name, "description": role.description, "composite": True,
             "attributes": {DISPLAY_NAME: [role.display_name]}}
 
@@ -89,10 +91,11 @@ class KeycloakRealmRoleOps(KeycloakRealmUserOps):
         groups = await self._pages(realm, f"{path}/groups")
         return [u["id"] for u in users], [g["name"] for g in groups]
 
-    async def _pages(self, realm: str, path: str) -> list[dict]:
-        out, first = [], 0
+    async def _pages(self, realm: str, path: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        first = 0
         while True:
-            page = (await self._admin(realm, "GET", path, params={
+            page: list[dict[str, Any]] = (await self._admin(realm, "GET", path, params={
                 "first": first, "max": KEYCLOAK_PAGE, "briefRepresentation": "true"})).json()
             out += page
             if len(page) < KEYCLOAK_PAGE:
@@ -104,9 +107,11 @@ class KeycloakRealmRoleOps(KeycloakRealmUserOps):
         realm = realm_of(slug)
         return frozenset(r["name"] for r in await self._user_mappings(realm, subject) if is_role(r["name"]))
 
-    async def _user_mappings(self, realm: str, subject: str) -> list[dict]:
+    async def _user_mappings(self, realm: str, subject: str) -> list[dict[str, Any]]:
         cid = await self._portal_client(realm)
-        return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}")).json()
+        path = f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}"
+        mappings: list[dict[str, Any]] = (await self._admin(realm, "GET", path)).json()
+        return mappings
 
     async def grant_role(self, slug: str, subject: str, name: str) -> None:
         await self._add_roles(realm_of(slug), subject, (name,))
@@ -124,14 +129,14 @@ class KeycloakRealmRoleOps(KeycloakRealmUserOps):
         (varsayılan rol dahil) ve her bileşik rolün izinleri. Önbelleksiz (yönetici ekranı, sık değil)."""
         realm = realm_of(slug)
         cid = await self._portal_client(realm)
-        direct = tuple(sorted(r["name"] for r in await self._user_mappings(realm, subject)))
-        groups = []
+        direct: tuple[str, ...] = tuple(sorted(r["name"] for r in await self._user_mappings(realm, subject)))
+        groups: list[TenantGroup] = []
         for group in (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/groups",
                                         params={"briefRepresentation": "true"})).json():
             mapped = (await self._admin(realm, "GET",
                                         f"/realms/{realm}/groups/{group['id']}/role-mappings/clients/{cid}")).json()
             groups.append(TenantGroup(group["name"], tuple(sorted(r["name"] for r in mapped))))
-        effective = frozenset(r["name"] for r in (await self._admin(
+        effective: frozenset[str] = frozenset(r["name"] for r in (await self._admin(
             realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}/composite")).json())
         named = {n for n in (*direct, *(r for g in groups for r in g.roles), *effective) if is_role(n)}
         path = f"/realms/{realm}/clients/{cid}/roles"

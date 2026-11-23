@@ -14,6 +14,7 @@ from modules.platform.contract import (
     PORTAL_CHAT_PURPOSE,
     DayUsage,
     DirectoryEntry,
+    GuardrailParams,
     GuardrailSettings,
     Metrics,
     Tenant,
@@ -203,7 +204,7 @@ class GuardrailGateway(Protocol):
     koruyucu + politika + takım bağı. Yeniden uygulanabilir. Parametre None → o koruyucu bağı ve politikasıyla
     silinir (KR: geçidin geri çağrı sınırı)."""
 
-    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
+    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, GuardrailParams | None]) -> None:
         """Takım adı benzersiz değil: bağdan önce adın tek ve bu kiracının takımı olduğu doğrulanır;
         değilse AppError(guardrail_conflict). Ulaşılamazsa AppError(guardrail_unavailable). Uygulanan koruyucu
         geçidin belleğine yüklenmediyse AppError(guardrail_not_loaded): istek korumasız geçerdi."""
@@ -285,7 +286,7 @@ class TxtResolver(Protocol):
 
 
 class LimitHistory(Protocol):
-    async def recent(self, limit: int) -> list[dict]:
+    async def recent(self, limit: int) -> list[dict[str, Any]]:
         """audit_log `limit.changed`: {key, detail{old, new, by, reason, reset?}, created_at}."""
         ...
 

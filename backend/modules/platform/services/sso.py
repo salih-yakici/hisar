@@ -18,7 +18,7 @@ from modules.platform.domain.sso import (
     idp_alias,
     resolved_public,
 )
-from modules.platform.ports import HostResolver, PlatformScope, TxtResolver
+from modules.platform.ports import HostResolver, PlatformScope, PlatformUnit, TxtResolver
 
 
 @dataclass(frozen=True)
@@ -139,7 +139,7 @@ class SsoService:
             resolved_public(await self._hosts.resolve(host))   # Keycloak bu adresi okuyacak: iç ağa yönelmesin
 
     @staticmethod
-    async def _who(uow, actor: Principal) -> str:
+    async def _who(uow: PlatformUnit, actor: Principal) -> str:
         user = await uow.users.get_by_subject(actor.subject)
         return user.email if user else actor.subject
 

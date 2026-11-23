@@ -10,6 +10,7 @@ birlikte gider. Var olan düz gruplar kök gruptur (yolu adıyla aynı). Üst gr
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
@@ -30,20 +31,23 @@ from modules.platform.domain.sso_groups import (
 class KeycloakRealmGroupOps(KeycloakRealmUserOps):
     """Grup işlemleri; `_admin` alt sınıftan (portalda `hisar-realm-admin`, operatörde `hisar-provisioner`)."""
 
-    async def _find_group(self, realm: str, name: str) -> dict | None:
+    async def _find_group(self, realm: str, name: str) -> dict[str, Any] | None:
         """Yolla (tam temsil: rolleri dahil); yoksa None."""
         r = await self._admin(realm, "GET", f"/realms/{realm}/group-by-path/{name.strip('/')}", ok=(200, 404))
-        return r.json() if r.status_code == HTTPStatus.OK else None
+        group: dict[str, Any] | None = r.json() if r.status_code == HTTPStatus.OK else None
+        return group
 
     async def _group_id(self, realm: str, name: str) -> str:
         group = await self._find_group(realm, name)
         if group is None:
             raise AppError(*GROUP_NOT_FOUND)
-        return group["id"]
+        gid: str = group["id"]
+        return gid
 
     async def list_groups(self, slug: str) -> list[TenantGroup]:
         """Ağacın bütün grupları (kök + alt gruplar), yola göre sıralı."""
-        realm, out = realm_of(slug), []
+        realm = realm_of(slug)
+        out: list[TenantGroup] = []
         pending = [f"/realms/{realm}/groups"]
         while pending:
             for rep in await self._pages(realm, pending.pop()):
@@ -52,10 +56,11 @@ class KeycloakRealmGroupOps(KeycloakRealmUserOps):
                     pending.append(f"/realms/{realm}/groups/{rep['id']}/children")
         return sorted(out, key=lambda g: g.name)
 
-    async def _pages(self, realm: str, path: str) -> list[dict]:
-        out, first = [], 0
+    async def _pages(self, realm: str, path: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        first = 0
         while True:
-            page = (await self._admin(realm, "GET", path, params={
+            page: list[dict[str, Any]] = (await self._admin(realm, "GET", path, params={
                 "first": first, "max": KEYCLOAK_PAGE, "briefRepresentation": "false"})).json()
             out += page
             if len(page) < KEYCLOAK_PAGE:
@@ -88,7 +93,9 @@ class KeycloakRealmGroupOps(KeycloakRealmUserOps):
 
     async def group_members(self, slug: str, name: str) -> list[str]:
         """Üyelerin `sub`'ları."""
-        realm, out, first = realm_of(slug), [], 0
+        realm = realm_of(slug)
+        out: list[str] = []
+        first = 0
         gid = await self._group_id(realm, name)
         while True:
             page = (await self._admin(realm, "GET", f"/realms/{realm}/groups/{gid}/members", params={
@@ -146,9 +153,10 @@ class KeycloakRealmGroupOps(KeycloakRealmUserOps):
         r = await self._admin(realm_of(slug), "GET", self._idp_path(slug), ok=(200, 404))
         return sso_link(r.json()) if r.status_code == HTTPStatus.OK else None
 
-    async def _idp_mappers(self, slug: str) -> list[dict] | None:
+    async def _idp_mappers(self, slug: str) -> list[dict[str, Any]] | None:
         r = await self._admin(realm_of(slug), "GET", f"{self._idp_path(slug)}/mappers", ok=(200, 404))
-        return r.json() if r.status_code == HTTPStatus.OK else None
+        mappers: list[dict[str, Any]] | None = r.json() if r.status_code == HTTPStatus.OK else None
+        return mappers
 
     async def group_sso_rules(self, slug: str, name: str) -> tuple[SsoRule, ...]:
         return group_rules(await self._idp_mappers(slug) or []).get(name, ())
@@ -170,11 +178,12 @@ class KeycloakRealmGroupOps(KeycloakRealmUserOps):
             await self._admin(realm, "POST", path, json=m)
 
 
-def _path(rep: dict) -> str:
+def _path(rep: dict[str, Any]) -> str:
     """Grubun adı: baştaki / olmadan tam yol (eski temsilde yol yoksa ad: kök grup)."""
     return str(rep.get("path") or rep["name"]).lstrip("/")
 
 
-def _group(rep: dict) -> TenantGroup:
-    roles = (rep.get("clientRoles") or {}).get(PORTAL_CLIENT) or []
+def _group(rep: dict[str, Any]) -> TenantGroup:
+    client_roles: dict[str, list[str]] = rep.get("clientRoles") or {}
+    roles = client_roles.get(PORTAL_CLIENT) or []
     return TenantGroup(_path(rep), tuple(sorted(r for r in roles if is_role(r))))

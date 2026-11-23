@@ -8,12 +8,14 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
+from typing import Any
 from urllib.parse import urlencode
 
 import httpx
 import jwt
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import is_array
 from hisar_core.jwks import JwksCache
 from hisar_core.org_token import JWT_ALGORITHMS, is_tenant_realm, issuer_realm, realm_of_slug
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
@@ -37,7 +39,7 @@ class KeycloakOIDC:
         post_logout_uri: str,
         scope: str = "openid email profile",
         prompt: str | None = None,
-        client_assertion: Callable[[dict], Awaitable[str]] | None = None,
+        client_assertion: Callable[[dict[str, Any]], Awaitable[str]] | None = None,
     ) -> None:
         """`client_assertion` verilirse istemci kimliği kasada imzalı JWT (kurum realm'leri); yoksa istemci sırrı."""
         self._client = client
@@ -91,7 +93,7 @@ class KeycloakOIDC:
             raise AppError(*_INVALID)
         return LogoutClaims(subject=claims.get("sub"), idp_session_id=claims.get("sid"))
 
-    async def _client_auth(self) -> dict:
+    async def _client_auth(self) -> dict[str, str]:
         if self._assertion is None:
             return {"client_id": self._client_id, "client_secret": self._client_secret}
         now = int(time.time())
@@ -114,21 +116,22 @@ class KeycloakOIDC:
             raise AppError(*_INVALID)
         if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        body = r.json()
-        id_token = body.get("id_token", "")
+        body: dict[str, Any] = r.json()
+        id_token: str = body.get("id_token", "")
         claims = await self._verify(id_token)
         if claims.get("nonce") != login.nonce:
             raise AppError(*_INVALID)
         aud = claims.get("aud")
-        if isinstance(aud, list) and len(aud) > 1 and claims.get("azp") != self._client_id:   # OIDC Core 3.1.3.7
+        if is_array(aud) and len(aud) > 1 and claims.get("azp") != self._client_id:   # OIDC Core 3.1.3.7
             raise AppError(*_INVALID)
+        realm_access: dict[str, Any] = claims.get("realm_access") or {}
         return IdentityClaims(
             subject=claims["sub"],
             email=claims.get("email", ""),
             email_verified=bool(claims.get("email_verified", False)),
             idp_session_id=claims.get("sid"),
             id_token=id_token,
-            roles=tuple((claims.get("realm_access") or {}).get("roles") or ()),
+            roles=tuple(realm_access.get("roles") or ()),
             amr=tuple(claims.get("amr") or ()),
             idp_alias=claims.get("identity_provider") or None,
             realm=self.realm,
@@ -151,8 +154,8 @@ class KeycloakOIDC:
             raise AppError(*_SESSION_ENDED)
         if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        body = r.json()
-        access = body.get("access_token", "")
+        body: dict[str, Any] = r.json()
+        access: str = body.get("access_token", "")
         return SessionToken(access, int(body.get("expires_in") or 300), body.get("refresh_token") or refresh_token,
                             await self._permissions(access))
 
@@ -163,16 +166,19 @@ class KeycloakOIDC:
             return ()
         try:
             key = await self._key(jwt.get_unverified_header(access_token).get("kid"))
-            claims = jwt.decode(access_token, key, algorithms=JWT_ALGORITHMS, issuer=self._issuer,
+            claims: dict[str, Any] = jwt.decode(access_token, key, algorithms=JWT_ALGORITHMS, issuer=self._issuer,
                                 options={"verify_aud": False, "require": ["exp", "iss"]})
         except jwt.PyJWTError as exc:
             raise AppError(*_INVALID) from exc
         if claims.get("azp") != self._client_id:
             raise AppError(*_INVALID)
-        roles = (claims.get("resource_access", {}).get(self._client_id) or {}).get("roles") or []
+        resource_access: dict[str, Any] = claims.get("resource_access", {})
+        client_access: dict[str, Any] = resource_access.get(self._client_id) or {}
+        roles: list[object] = client_access.get("roles") or []
         return tuple(sorted(r for r in roles if isinstance(r, str) and not r.startswith("rol:")))
 
-    async def _verify(self, token: str, require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict:
+    async def _verify(self, token: str,
+                      require: tuple[str, ...] = ("exp", "iat", "sub", "iss", "aud")) -> dict[str, Any]:
         """İmza (JWKS), iss, aud, exp. Bilinmeyen kid → JWKS bir kez yenilenir (anahtar dönüşümü)."""
         try:
             kid = jwt.get_unverified_header(token).get("kid")
@@ -184,24 +190,24 @@ class KeycloakOIDC:
         except jwt.PyJWTError as exc:
             raise AppError(*_INVALID) from exc
 
-    async def _key(self, kid: str | None):
+    async def _key(self, kid: str | None) -> Any:     # PyJWK.key: algoritmaya göre anahtar nesnesi
         found = await self._jwks.key(self.realm, kid)
         if found is None:
             raise AppError(*_INVALID)
         return found.key
 
-    async def _post_token(self, form: dict) -> httpx.Response:
+    async def _post_token(self, form: dict[str, str]) -> httpx.Response:
         try:
             return await self._client.post(f"{self._oidc_internal}/token", data=form)
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
 
 
-def _strings(value) -> tuple[str, ...]:
+def _strings(value: object) -> tuple[str, ...]:
     """Tek değerli öznitelik dize, çok değerli liste gelir (Keycloak eşleyicisi)."""
     if isinstance(value, str):
         return (value,)
-    return tuple(v for v in value if isinstance(v, str)) if isinstance(value, list) else ()
+    return tuple(v for v in value if isinstance(v, str)) if is_array(value) else ()
 
 
 

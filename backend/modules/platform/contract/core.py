@@ -18,6 +18,7 @@ from uuid import UUID
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
+from hisar_core.json_values import is_array
 from hisar_core.limits import Limit
 from hisar_core.org_token import OrgToken
 from hisar_core.processes import PORTAL_APP
@@ -66,7 +67,7 @@ class ApiKeyIdentity:
         harness çağıranı ve arama süzgeci etkin gruplarla). Grubu olmayan anahtar: boş (yalnızca herkese açık
         belgeler). Kurum ve gruplar iç uçlarda istek gövdesinden değil buradan okunur (SG F0)."""
         raw = self.metadata.get("user_groups")
-        if not isinstance(raw, list):
+        if not is_array(raw):
             return ()
         return effective_groups(g for g in raw[:KEY_GROUPS_MAX] if isinstance(g, str) and is_group_path(g))
 
@@ -75,7 +76,7 @@ class ApiKeyIdentity:
         """Kişinin etkin izinleri: kurum belirtecinden (`bound_to`) ya da portalın kendi kimliğinden (ses kütüphanesinin
         kullanır kuralı, YT3 K9). Anahtar meta verisi izin taşımaz (master key yazmaz); yoksa boş."""
         raw = self.metadata.get("permissions")
-        return frozenset(p for p in raw if isinstance(p, str)) if isinstance(raw, list) else frozenset()
+        return frozenset(p for p in raw if isinstance(p, str)) if is_array(raw) else frozenset()
 
     @property
     def needs_org_token(self) -> bool:
@@ -241,9 +242,9 @@ class ChangeRequest:
     kind: ChangeKind
     target_ref: str             # hedefin kimliği (asistan, bağlantı, skill kısa adı…); değer kümesi değil
     target_label: str
-    payload: dict
+    payload: dict[str, Any]     # dondurulmuş içerik (JSON); biçimi isteğin türüne göre sahibi modülde
     fingerprint: str
-    summary: list[dict]
+    summary: list[dict[str, str]]       # özet satırları: field, before, after (`change`)
     note: str | None
     requested_by: str
     requester_email: str | None
@@ -261,9 +262,9 @@ class Proposal:
     kind: ChangeKind
     target_ref: str
     target_label: str
-    payload: dict
+    payload: dict[str, Any]
     fingerprint: str
-    summary: list[dict] = field(default_factory=list)
+    summary: list[dict[str, str]] = field(default_factory=list[dict[str, str]])
     note: str | None = None
 
 
@@ -281,7 +282,7 @@ def digest(value: object) -> str:
     return canonical_digest(value, default=str)[:32]
 
 
-def change(field_name: str, before: object, after: object) -> dict:
+def change(field_name: str, before: object, after: object) -> dict[str, str]:
     """Özet satırı (alan: önce → sonra), içerik kısaltılmış."""
     return {"field": field_name, "before": _short(before), "after": _short(after)}
 
@@ -375,6 +376,6 @@ def normalize_groups(groups: list[str] | tuple[str, ...], max_count: int = MAX_G
     return unique
 
 
-def decided_audit(actor: Any, request: Any) -> dict:
+def decided_audit(actor: Any, request: Any) -> dict[str, str]:
     """Dört gözle uygulanan işlemin denetim kaydında isteyen ve onaylayan birlikte (ADR-052)."""
     return {"by": actor.subject, "requested_by": request.requested_by, "change_request": str(request.id)}

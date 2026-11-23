@@ -1,9 +1,12 @@
 """Kurum kısıtları konsoldan (ADR-032 › 3b): `make limit-set`in web karşılığı, aynı kurallar (LimitsService)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.limits import Limit
 from hisar_core.text import clean_text
 from modules.platform.domain.limits_admin import (
     GROUPS,
@@ -19,9 +22,16 @@ from modules.platform.ports import OpsDirectory, PlatformScope
 from modules.platform.services.provisioning import ProvisioningService
 
 
+def _limit_change(row: dict[str, Any]) -> LimitChange:
+    """Kısıt geçmişi satırı (denetim kaydı: anahtar, ayrıntı, zaman)."""
+    detail: dict[str, Any] = row["detail"] or {}
+    return LimitChange(row["key"], detail.get("old"), detail.get("new"), str(detail.get("by") or ""),
+                       str(detail.get("reason") or ""), bool(detail.get("reset")), row["created_at"])
+
+
 class OpsLimitsService:
-    def __init__(self, directory: OpsDirectory, scope: PlatformScope, defaults, provisioning: ProvisioningService,
-                 model_context: int, hints: dict | None = None) -> None:
+    def __init__(self, directory: OpsDirectory, scope: PlatformScope, defaults: Mapping[Limit, int],
+                 provisioning: ProvisioningService, model_context: int, hints: dict[Limit, str] | None = None) -> None:
         """`model_context`: kurum sohbet modellerinin en büyük bağlamı (models.toml) — token kısıtlarının tavanı.
         `hints`: kısıt → ne işe yarar (limits.toml yorumu)."""
         self._directory, self._scope, self._defaults = directory, scope, defaults
@@ -40,10 +50,7 @@ class OpsLimitsService:
         rows = [LimitRow(limit.value, group, self._defaults[limit], overrides.get(limit), effective[limit],
                          max_allowed(limit, effective[limit], self._context), self._hints.get(limit, ""))
                 for group, keys in GROUPS.items() for limit in keys]
-        changes = [LimitChange(h["key"], (h["detail"] or {}).get("old"), (h["detail"] or {}).get("new"),
-                               str((h["detail"] or {}).get("by") or ""), str((h["detail"] or {}).get("reason") or ""),
-                               bool((h["detail"] or {}).get("reset")), h["created_at"]) for h in history]
-        return rows, changes
+        return rows, [_limit_change(h) for h in history]
 
     async def change(self, slug: str, key: str, value: int, reason: str, actor: str) -> None:
         limit = editable(key)

@@ -9,8 +9,12 @@ parola / davetle giren üyeler sürer. Yönetim kimliği realm'i açan `hisar-pr
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
+
+import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.platform.adapters.keycloak_realm_users import realm_of
 from modules.platform.adapters.keycloak_realms import KeycloakRealms
 from modules.platform.domain.sso import GROUP_CLAIM_KEY, idp_alias
@@ -30,23 +34,24 @@ class KeycloakRealmSso:
     def __init__(self, realms: KeycloakRealms) -> None:
         self._realms = realms
 
-    async def _call(self, slug: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204), **kw):
+    async def _call(self, slug: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
+                    **kw: Any) -> httpx.Response:
         realm = realm_of(slug)
-        return await self._realms._admin(realm, method, f"/realms/{realm}{path}", ok, **kw)
+        return await self._realms.realm_call(realm, method, f"/realms/{realm}{path}", ok, **kw)
 
     async def import_idp_config(self, slug: str, protocol: str, metadata_url: str) -> dict[str, str]:
         r = await self._call(slug, "POST", "/identity-provider/import-config", ok=(200, 400, 500),
                              json={"providerId": protocol, "fromUrl": metadata_url})
-        body = r.json() if r.status_code == HTTPStatus.OK else None
-        if not isinstance(body, dict) or not body:
+        body: object = r.json() if r.status_code == HTTPStatus.OK else None
+        if not is_object(body) or not body:
             raise AppError("sso_metadata_unreadable", 422,
                            "Sağlayıcının meta veri adresi okunamadı; adresi ve erişimi kontrol et")
         return {k: str(v) for k, v in body.items()}
 
-    async def ensure_idp(self, slug: str, representation: dict, mappers: list[dict]) -> None:
+    async def ensure_idp(self, slug: str, representation: dict[str, Any], mappers: list[dict[str, Any]]) -> None:
         """`slug` = kurumun kısa adı (realm). Var olan sağlayıcı güncellenir, eşleyiciler yeniden yazılır: `mappers`
         ve var olan grup eşlemesi (kurumun Ayarlar › Gruplar'da yazdığı) yeni protokol ve grup talebiyle."""
-        alias = representation["alias"]
+        alias: str = representation["alias"]
         path = f"/identity-provider/instances/{alias}"
         current = await self._call(slug, "GET", path, ok=(200, 404))
         if current.status_code == HTTPStatus.OK:
@@ -54,7 +59,7 @@ class KeycloakRealmSso:
                                                       "config": representation["config"]})
         else:
             await self._call(slug, "POST", "/identity-provider/instances", json=representation)
-        existing = (await self._call(slug, "GET", f"{path}/mappers")).json()
+        existing: list[dict[str, Any]] = (await self._call(slug, "GET", f"{path}/mappers")).json()
         link = sso_link(representation)
         before = sso_link(current.json()) if current.status_code == HTTPStatus.OK else None
         # Grup talebi değiştiyse onun koşulları yeni talebe geçer; başka özniteliklerin koşulları aynen (YT3 K5)
@@ -73,15 +78,18 @@ class KeycloakRealmSso:
         current = await self._call(slug, "GET", path, ok=(200, 404))
         if current.status_code == HTTPStatus.NOT_FOUND:
             return []
-        changes, idp = [], current.json()
-        if not (idp.get("config") or {}).get(GROUP_CLAIM_KEY):
-            idp["config"] = {**(idp.get("config") or {}), GROUP_CLAIM_KEY: link.claim}
+        changes: list[str] = []
+        idp: dict[str, Any] = current.json()
+        config: dict[str, Any] = idp.get("config") or {}
+        if not config.get(GROUP_CLAIM_KEY):
+            idp["config"] = {**config, GROUP_CLAIM_KEY: link.claim}
             await self._call(slug, "PUT", path, json=idp)
             changes.append("SSO: grup talebi kaydı")
         link = sso_link(idp) or link
-        mappers = (await self._call(slug, "GET", f"{path}/mappers")).json()
+        mappers: list[dict[str, Any]] = (await self._call(slug, "GET", f"{path}/mappers")).json()
         for m in mappers:
-            if (m.get("config") or {}).get("user.attribute") == "idp_groups":
+            mapper_config: dict[str, Any] = m.get("config") or {}
+            if mapper_config.get("user.attribute") == "idp_groups":
                 await self._call(slug, "DELETE", f"{path}/mappers/{m['id']}", ok=(204, 404))
                 changes.append("SSO: eski grup özniteliği eşleyicisi kalktı")
         rules = group_rules([m for m in mappers if is_group_mapper(m)])

@@ -5,11 +5,13 @@ TeamAdmin (operatör: takım kurma, askıya alma) ve ApiKeyGateway (web: anahtar
 import secrets
 from datetime import datetime
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import httpx
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import is_object
 from modules.inference.contract import ModelCatalog
 from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_PURPOSE
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
@@ -18,7 +20,13 @@ from modules.platform.domain.billing import BUDGET_DURATION
 LITELLM_PAGE = 100          # LiteLLM yönetim API'sinde sayfa boyu
 
 
-def _key(d: dict) -> ApiKey:
+def _part(d: dict[str, Any], key: str) -> dict[str, Any]:
+    """Yanıtın iç nesnesi (LiteLLM JSON); yoksa ya da boşsa boş sözlük."""
+    part: dict[str, Any] = d.get(key) or {}
+    return part
+
+
+def _key(d: dict[str, Any]) -> ApiKey:
     alias = d.get("key_alias") or ""
     created = d.get("created_at")
     return ApiKey(
@@ -31,7 +39,7 @@ def _key(d: dict) -> ApiKey:
         spend=float(d.get("spend") or 0.0),
         blocked=bool(d.get("blocked")),
         created_at=datetime.fromisoformat(created.replace("Z", "+00:00")) if created else None,
-        purpose=(d.get("metadata") or {}).get("purpose"),
+        purpose=_part(d, "metadata").get("purpose"),
     )
 
 
@@ -51,7 +59,7 @@ class LiteLLMAdmin:
         existing = await self._find_team(tenant_id)
         if existing:
             return existing
-        body: dict = {"team_alias": slug, "metadata": {"tenant_id": str(tenant_id)}}
+        body: dict[str, Any] = {"team_alias": slug, "metadata": {"tenant_id": str(tenant_id)}}
         if self._models:
             body["models"] = self._models.customer_names()
         r = await self._request("POST", "/team/new", json=body)
@@ -73,15 +81,16 @@ class LiteLLMAdmin:
             raise RuntimeError("model kataloğu verilmedi (LiteLLMAdmin(models=...))")
         r = await self._request("GET", "/team/list")
         await self._ok(r)
-        teams = [t for t in r.json() if (t.get("metadata") or {}).get("tenant_id")
+        listed: list[dict[str, Any]] = r.json()
+        teams = [t for t in listed if _part(t, "metadata").get("tenant_id")
                  and sorted(t.get("models") or []) != sorted(names)]          # yalnızca farklı olanlar (5 dk iş)
         for t in teams:
             await self._ok(await self._request("POST", "/team/update", json={"team_id": t["team_id"], "models": names}))
         r = await self._request("GET", "/key/list", params={"key_alias": SYSTEM_INGEST_ALIAS,
                                                             "return_full_object": "true"})
         await self._ok(r)
-        keys = [k for k in r.json().get("keys") or []
-                if isinstance(k, dict) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
+        found: list[object] = r.json().get("keys") or []
+        keys = [k for k in found if is_object(k) and k.get("key_alias") == SYSTEM_INGEST_ALIAS]
         for k in (k for k in keys if (k.get("models") or []) != [self._embedding_name()]):
             await self._ok(await self._request("POST", "/key/update",
                                                json={"key": k["token"], "models": [self._embedding_name()]}))
@@ -91,10 +100,10 @@ class LiteLLMAdmin:
         r = await self._request("GET", "/team/list")
         if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
-        return next((t["team_id"] for t in r.json()
-                     if (t.get("metadata") or {}).get("tenant_id") == str(tenant_id)), None)
+        teams: list[dict[str, Any]] = r.json()
+        return next((t["team_id"] for t in teams if _part(t, "metadata").get("tenant_id") == str(tenant_id)), None)
 
-    async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
             return await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
@@ -132,7 +141,7 @@ class LiteLLMAdmin:
         """Bu dönemin (takvim ayı) takım harcaması, liste biriminde; bütçe ayın 1'inde sıfırlanınca sıfırlanır."""
         r = await self._request("GET", "/team/info", params={"team_id": team_id})
         await self._ok(r)
-        info = r.json().get("team_info") or {}
+        info = _part(r.json(), "team_info")
         return float(info.get("spend") or 0.0)
 
     # --- ApiKeyGateway ---
@@ -140,12 +149,13 @@ class LiteLLMAdmin:
     async def list_keys(self, team_id: str) -> list[ApiKey]:
         """Tüm sayfalar (security Y2): askıya alma bu listeyle engeller, eksik sayfa = anında
         durmayan anahtar."""
-        keys, page = [], 1
+        keys: list[ApiKey] = []
+        page = 1
         while True:
             r = await self._request("GET", "/key/list", params={
                 "team_id": team_id, "return_full_object": "true", "size": LITELLM_PAGE, "page": page})
             await self._ok(r)
-            body = r.json()
+            body: dict[str, Any] = r.json()
             keys += [_key(k) for k in body.get("keys", []) if k.get("team_id") == team_id]
             if page >= int(body.get("total_pages") or 1) or not body.get("keys"):
                 return keys
@@ -156,7 +166,7 @@ class LiteLLMAdmin:
         if r.status_code in (400, 404):
             return None
         await self._ok(r)
-        info = r.json().get("info") or {}
+        info = _part(r.json(), "info")
         return _key({**info, "token": key_id})
 
     async def create_system_ingest_key(self) -> str:
@@ -181,7 +191,7 @@ class LiteLLMAdmin:
         if r.status_code == HTTPStatus.BAD_REQUEST and "already exists" in r.text:
             raise AppError("key_name_taken", 409, "Bu adla bir anahtar zaten var")
         await self._ok(r)
-        body = r.json()
+        body: dict[str, Any] = r.json()
         return _key(body), body["key"]
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
@@ -194,7 +204,7 @@ class LiteLLMAdmin:
         kimlik onaylı yazmada işlemi öneren kişiyi bağlar, ADR-040). `user_id` aynı kimlik: geçit kullanıcı başına
         MCP belirtecini buna bağlar (ADR-072; takım üyeliği ve LiteLLM kullanıcı kaydı gerekmez, KK0)."""
         purpose = TASK_PURPOSE if task_id else purpose
-        meta = {"tenant_id": str(tenant_id), "purpose": purpose,
+        meta: dict[str, object] = {"tenant_id": str(tenant_id), "purpose": purpose,
                 "user_groups": list(groups)}
         if task_id:                     # OT O1: görev anahtarı — harness yazma araçlarını vermez (kanal task)
             meta["task_id"] = str(task_id)
@@ -203,7 +213,7 @@ class LiteLLMAdmin:
             meta["user"] = user
         if manager:                     # AY: gruba kısıtlı asistan yöneticiye açık
             meta["manager"] = True
-        body = {"team_id": team_id, "duration": f"{ttl_s}s",
+        body: dict[str, object] = {"team_id": team_id, "duration": f"{ttl_s}s",
                 "key_alias": f"{slug}/{'task' if task_id else 'portal-sohbet'}-{secrets.token_hex(4)}",
                 "metadata": meta}
         if user:
@@ -214,16 +224,16 @@ class LiteLLMAdmin:
             body["max_budget"] = max_budget
         r = await self._request("POST", "/key/generate", json=body)
         await self._ok(r)
-        body = r.json()
-        return body.get("token") or body.get("token_id") or "", body["key"]
+        created: dict[str, Any] = r.json()
+        return created.get("token") or created.get("token_id") or "", created["key"]
 
     async def verify_secret(self, secret: str) -> VerifiedKey | None:
         r = await self._request("GET", "/key/info", params={"key": secret})
         if r.status_code in (400, 401, 403, 404):
             return None
         await self._ok(r)
-        info = r.json().get("info") or {}
-        meta = info.get("metadata") or {}
+        info = _part(r.json(), "info")
+        meta = _part(info, "metadata")
         return VerifiedKey(tenant_id=str(meta["tenant_id"]) if meta.get("tenant_id") else None,
                            team_id=info.get("team_id"), blocked=bool(info.get("blocked")),
                            purpose=meta.get("purpose"))
@@ -237,7 +247,7 @@ class LiteLLMAdmin:
                          "embed": {"assistant": assistant_slug, "restricted": restricted}},
         })
         await self._ok(r)
-        body = r.json()
+        body: dict[str, Any] = r.json()
         return body.get("token") or body.get("token_id") or "", body["key"]
 
     async def delete_key(self, key_id: str) -> None:

@@ -19,6 +19,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.json_values import is_array, is_object
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
 from modules.platform.adapters.keycloak_admin import ADMIN_OK, KeycloakAdmin
 from modules.platform.adapters.keycloak_realm_groups import KeycloakRealmGroupOps
@@ -52,12 +53,12 @@ def system_roles() -> dict[str, list[str]]:
             for r in SYSTEM_ROLES}
 
 
-def render(template: dict, values: dict[str, Any]) -> dict:
+def render(template: dict[str, Any], values: dict[str, Any]) -> dict[str, Any]:
     """`{{ad}}` alanlarını doldurur: değerin tamamıysa türüyle (liste, sözlük), metnin içindeyse dizgi olarak."""
     def walk(node: Any) -> Any:
-        if isinstance(node, dict):
+        if is_object(node):
             return {k: walk(v) for k, v in node.items() if not k.startswith("_")}
-        if isinstance(node, list):
+        if is_array(node):
             return [walk(v) for v in node]
         if isinstance(node, str):
             for key, value in values.items():
@@ -67,7 +68,8 @@ def render(template: dict, values: dict[str, Any]) -> dict:
                 if token in node:
                     node = node.replace(token, value if isinstance(value, str) else json.dumps(value))
         return node
-    return walk(template)
+    rendered: dict[str, Any] = walk(template)
+    return rendered
 
 
 class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
@@ -75,27 +77,33 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
     realm özniteliği (RS; kural serviste) — `hisar-provisioner` kimliğiyle."""
 
     def __init__(self, client: httpx.AsyncClient, *, internal_url: str, public_url: str, template: Path,
-                 sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
-                 portal_url: str, backchannel_logout: str, smtp: dict | None = None,
+                 sign_assertion: Callable[[dict[str, Any]], Awaitable[str]],
+                 portal_jwks: Callable[[], dict[str, Any]],
+                 portal_url: str, backchannel_logout: str, smtp: dict[str, Any] | None = None,
                  provisioner: str = "hisar-provisioner") -> None:
         self._admin_api = KeycloakAdmin(client, internal_url=internal_url, public_url=public_url, client_id=provisioner,
                                         sign_assertion=sign_assertion, token_realm="master")
-        self._template = json.loads(template.read_text(encoding="utf-8"))
+        self._template: dict[str, Any] = json.loads(template.read_text(encoding="utf-8"))
         self._jwks = portal_jwks
         self._portal, self._logout, self._smtp = portal_url.rstrip("/"), backchannel_logout, smtp
         self._portal_jwks: str | None = None
 
-    async def _call(self, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK, **kw) -> httpx.Response:
+    async def _call(self, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK, **kw: Any) -> httpx.Response:
         return await self._admin_api.call("master", method, path, ok, **kw)
 
     async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK,
-                     **kw) -> httpx.Response:
+                     **kw: Any) -> httpx.Response:
         """KeycloakRealmUserOps'un yönetim çağrısı: provisioner kendi açtığı bütün kurum realm'lerini yönetir (kurulum,
         taşıma, uzlaştırma — ops)."""
         return await self._call(method, path, ok, **kw)
 
+    async def realm_call(self, realm: str, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK,
+                         **kw: Any) -> httpx.Response:
+        """Kurum realm'inde yönetim çağrısı (SSO sağlayıcısı, `KeycloakRealmSso`)."""
+        return await self._admin(realm, method, path, ok, **kw)
+
     # --- realm ---------------------------------------------------------------------------------------------------
-    def desired(self, slug: str, tenant_id: UUID, display_name: str) -> dict:
+    def desired(self, slug: str, tenant_id: UUID, display_name: str) -> dict[str, Any]:
         rep = render(self._template, {
             "realm": realm_of(slug), "display_name": display_name, "tenant_id": str(tenant_id),
             "redirect_uris": [f"{self._portal}/api/auth/callback", f"{self._portal}/api/auth/login"],
@@ -124,12 +132,14 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
             changes.append(f"realm açıldı: {rep['realm']}")
         return changes + await self._sync(rep)
 
-    async def _sync(self, rep: dict) -> list[str]:
-        realm, changes = rep["realm"], []
+    async def _sync(self, rep: dict[str, Any]) -> list[str]:
+        realm: str = rep["realm"]
+        changes: list[str] = []
         # Realm öznitelikleri birleştirilir: şablondakiler yazılır, şablonda olmayanlar (ör. hazır rol işareti) kalır
-        current = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
+        realm_rep = (await self._call("GET", f"/realms/{realm}")).json()
+        attributes: dict[str, Any] = realm_rep.get("attributes") or {}
         body = {k: v for k, v in rep.items() if k != "clients"}
-        body["attributes"] = {**current, **rep.get("attributes", {})}
+        body["attributes"] = {**attributes, **rep.get("attributes", {})}
         await self._call("PUT", f"/realms/{realm}", json=body)
         clients = {c["clientId"]: c for c in (await self._call("GET", f"/realms/{realm}/clients")).json()}
         for wanted in rep["clients"]:
@@ -152,29 +162,33 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         return realm_of(slug)
 
     async def realm_attribute(self, slug: str, key: str) -> str | None:
-        attributes = (await self._call("GET", f"/realms/{realm_of(slug)}")).json().get("attributes") or {}
+        realm_rep = (await self._call("GET", f"/realms/{realm_of(slug)}")).json()
+        attributes: dict[str, str] = realm_rep.get("attributes") or {}
         return attributes.get(key)
 
     async def set_realm_attribute(self, slug: str, key: str, value: str) -> None:
         """Realm özniteliği; Keycloak gönderilmeyen öznitelikleri sildiği için var olanlarla birleştirilir."""
         realm = realm_of(slug)
-        attributes = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
+        attributes: dict[str, Any] = (await self._call("GET", f"/realms/{realm}")).json().get("attributes") or {}
         await self._call("PUT", f"/realms/{realm}", json={"realm": realm, "attributes": {**attributes, key: value}})
 
-    async def _sync_mappers(self, realm: str, cid: str, wanted: dict) -> list[str]:
+    async def _sync_mappers(self, realm: str, cid: str, wanted: dict[str, Any]) -> list[str]:
         """İstemcinin eşleyicileri şablondakiler (adla eşlenir): eksik eklenir, şablondan çıkan silinir (ör. YT2 K7'de
         `idp_groups`), türü ya da şablondaki ayarı farklı olan şablona döner (ör. YT3 K4: `groups` eşleyicisi
         `full.path=true`; şablonda olmayan ayar anahtarına dokunulmaz)."""
-        path, changes = f"/realms/{realm}/clients/{cid}/protocol-mappers/models", []
-        have = {m["name"]: m for m in (await self._call("GET", path)).json()}
-        names = {m["name"] for m in wanted["protocolMappers"]}
-        for mapper in wanted["protocolMappers"]:
+        path = f"/realms/{realm}/clients/{cid}/protocol-mappers/models"
+        changes: list[str] = []
+        have: dict[str, dict[str, Any]] = {m["name"]: m for m in (await self._call("GET", path)).json()}
+        names: set[str] = {m["name"] for m in wanted["protocolMappers"]}
+        mappers: list[dict[str, Any]] = wanted["protocolMappers"]
+        for mapper in mappers:
             current = have.get(mapper["name"])
             if current is None:
                 await self._call("POST", path, json=mapper)
                 changes.append(f"eşleyici: {wanted['clientId']}/{mapper['name']}")
             elif _mapper_drift(current, mapper):
-                config = {**(current.get("config") or {}), **mapper.get("config", {})}
+                had: dict[str, Any] = current.get("config") or {}
+                config = {**had, **mapper.get("config", {})}
                 await self._call("PUT", f"{path}/{current['id']}", json={**mapper, "id": current["id"],
                                                                          "config": config})
                 changes.append(f"eşleyici güncellendi: {wanted['clientId']}/{mapper['name']}")
@@ -189,8 +203,8 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         Keycloak profil formu çıkar (ölçüldü). Tanımsız öznitelikler yalnızca yöneticiye görünür (ADMIN_VIEW): kullanıcı
         hesap konsolunda kendi özniteliklerini değiştiremez (ADR-034)."""
         path = f"/realms/{realm}/users/profile"
-        config = (await self._call("GET", path)).json()
-        changes = []
+        config: dict[str, Any] = (await self._call("GET", path)).json()
+        changes: list[str] = []
         if any(a.get("name") in OPTIONAL_PROFILE and a.get("required") for a in config.get("attributes", [])):
             for attr in config.get("attributes", []):
                 if attr.get("name") in OPTIONAL_PROFILE:
@@ -204,13 +218,15 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         return changes
 
     async def _client_id(self, realm: str, client_id: str) -> str:
-        found = (await self._call("GET", f"/realms/{realm}/clients", params={"clientId": client_id})).json()
+        found: list[dict[str, Any]] = (await self._call("GET", f"/realms/{realm}/clients",
+                                                        params={"clientId": client_id})).json()
         if not found:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return found[0]["id"]
 
     async def _sync_roles(self, realm: str) -> list[str]:
-        cid, changes = await self._client_id(realm, PORTAL_CLIENT), []
+        cid = await self._client_id(realm, PORTAL_CLIENT)
+        changes: list[str] = []
         roles = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
         for perm, info in CATALOG.items():
             if perm.value not in roles:
@@ -225,7 +241,7 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         roles = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{cid}/roles")).json()}
         for name, perms in system_roles().items():
             path = f"/realms/{realm}/clients/{cid}/roles/{name}/composites"
-            have = {r["name"] for r in (await self._call("GET", path)).json()}
+            have: set[str] = {r["name"] for r in (await self._call("GET", path)).json()}
             add = [roles[p] for p in perms if p not in have]
             drop = [roles[p] for p in have - set(perms) if p in roles and not p.startswith(SYSTEM_ROLE_PREFIX)]
             if add:
@@ -245,11 +261,11 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
 
     async def _sync_admin_client(self, realm: str) -> list[str]:
         cid = await self._client_id(realm, ADMIN_CLIENT)
-        sa = (await self._call("GET", f"/realms/{realm}/clients/{cid}/service-account-user")).json()["id"]
+        sa: str = (await self._call("GET", f"/realms/{realm}/clients/{cid}/service-account-user")).json()["id"]
         rm = await self._client_id(realm, "realm-management")
         available = {r["name"]: r for r in (await self._call("GET", f"/realms/{realm}/clients/{rm}/roles")).json()}
         path = f"/realms/{realm}/users/{sa}/role-mappings/clients/{rm}"
-        have = {r["name"] for r in (await self._call("GET", path)).json()}
+        have: set[str] = {r["name"] for r in (await self._call("GET", path)).json()}
         add = [available[n] for n in ADMIN_CLIENT_ROLES if n not in have and n in available]
         if add:
             await self._call("POST", path, json=add)
@@ -260,9 +276,10 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         await self._call("DELETE", f"/realms/{realm_of(slug)}", ok=(204, 404))
 
 
-def _mapper_drift(current: dict, wanted: dict) -> bool:
+def _mapper_drift(current: dict[str, Any], wanted: dict[str, Any]) -> bool:
     """Var olan eşleyici şablondakinden farklı mı: tür, protokol ya da şablondaki ayar değerlerinden biri."""
-    config = current.get("config") or {}
+    config: dict[str, Any] = current.get("config") or {}
+    want: dict[str, Any] = wanted.get("config", {})
     return (current.get("protocolMapper") != wanted.get("protocolMapper")
             or current.get("protocol") != wanted.get("protocol")
-            or any(config.get(k) != v for k, v in wanted.get("config", {}).items()))
+            or any(config.get(k) != v for k, v in want.items()))

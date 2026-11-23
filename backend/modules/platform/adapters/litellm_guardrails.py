@@ -15,11 +15,13 @@ serbest kalır) ve uzlaştırıcı (`GuardrailReconciler`) etkin olmayan kurumla
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import httpx
 
 from hisar_core.errors import AppError
+from modules.platform.contract import GuardrailParams
 
 _UNAVAILABLE = ("guardrail_unavailable", 502, "Koruma kuralları model geçidine uygulanamadı; tekrar dene")
 _NOT_LOADED = ("guardrail_not_loaded", 502, "Koruma kuralları model geçidinde etkinleşmedi; destek ekibine bildir")
@@ -35,7 +37,7 @@ class LiteLLMGuardrails:
         self._client, self._base = client, base_url
         self._headers = {"Authorization": f"Bearer {master_key}"}
 
-    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, dict | None]) -> None:
+    async def apply(self, tenant_id: UUID, team_alias: str, guardrails: dict[str, GuardrailParams | None]) -> None:
         await self._verify_team(tenant_id, team_alias)
         for suffix, params in guardrails.items():
             name = resource_name(tenant_id) + suffix
@@ -64,7 +66,7 @@ class LiteLLMGuardrails:
     async def missing(self, tenant_id: UUID, suffixes: list[str]) -> list[str]:
         """Bellekte yüklü olmayan koruyucuların ekleri: deneme ucu yüklü olmayana 404 döner (içerik içermeyen
         tek karakterle sorulur; hiçbir kurala takılmaz)."""
-        out = []
+        out: list[str] = []
         for suffix in suffixes:
             body = {"guardrail_name": resource_name(tenant_id) + suffix, "text": "."}
             try:
@@ -89,26 +91,29 @@ class LiteLLMGuardrails:
         """Bağ, politika (bütün sürümleri) ve koruyucu; koruyucunun silinmesi geri çağrıyı bellekten de çıkarır."""
         for a in await self._attachments(name):
             await self._call("DELETE", f"/policies/attachments/{a['attachment_id']}")
-        listed = (await self._call("GET", "/policies/list")).json()
-        policies = listed.get("policies", []) if isinstance(listed, dict) else listed
+        policies = await self._policies()
         if any(p.get("policy_name") == name for p in policies):
             await self._call("DELETE", f"/policies/name/{name}/all-versions")
         for g in await self._guardrails():
             if g.get("guardrail_name") == name:
                 await self._call("DELETE", f"/guardrails/{g['guardrail_id']}")
 
-    async def _guardrails(self) -> list[dict]:
-        return (await self._call("GET", "/v2/guardrails/list")).json().get("guardrails") or []
+    async def _guardrails(self) -> list[dict[str, Any]]:
+        listed = (await self._call("GET", "/v2/guardrails/list")).json()
+        guardrails: list[dict[str, Any]] = listed.get("guardrails") or []
+        return guardrails
 
     async def _verify_team(self, tenant_id: UUID, alias: str) -> None:
-        teams = (await self._call("GET", "/team/list")).json()
+        teams: list[dict[str, Any]] = (await self._call("GET", "/team/list")).json()
         same = [t for t in teams if t.get("team_alias") == alias]
-        if len(same) != 1 or (same[0].get("metadata") or {}).get("tenant_id") != str(tenant_id):
+        metadata: dict[str, Any] = (same[0].get("metadata") or {}) if len(same) == 1 else {}
+        if len(same) != 1 or metadata.get("tenant_id") != str(tenant_id):
             raise AppError("guardrail_conflict", 409,
                            "Kurum takımı model geçidinde doğrulanamadı; destek ekibine bildir")
 
-    async def _upsert_guardrail(self, name: str, params: dict) -> None:
-        body = {"guardrail": {"guardrail_name": name, "litellm_params": params, "guardrail_info": {}}}
+    async def _upsert_guardrail(self, name: str, params: GuardrailParams) -> None:
+        body: dict[str, object] = {"guardrail": {"guardrail_name": name, "litellm_params": params,
+                                                 "guardrail_info": {}}}
         found = next((g for g in await self._guardrails() if g.get("guardrail_name") == name), None)
         if found:
             await self._call("PUT", f"/guardrails/{found['guardrail_id']}", json=body)
@@ -116,17 +121,21 @@ class LiteLLMGuardrails:
             await self._call("POST", "/guardrails", json=body)
 
     async def _ensure_policy(self, name: str) -> None:
-        listed = (await self._call("GET", "/policies/list")).json()
-        policies = listed.get("policies", []) if isinstance(listed, dict) else listed
+        policies = await self._policies()
         if not any(p.get("policy_name") == name for p in policies):
             await self._call("POST", "/policies", json={"policy_name": name, "guardrails_add": [name],
                                                         "description": "Hisar kurum koruma kuralları (ADR-019)"})
 
-    async def _attachments(self, name: str) -> list[dict]:
-        listed = (await self._call("GET", "/policies/attachments/list")).json().get("attachments") or []
+    async def _policies(self) -> list[dict[str, Any]]:
+        listed: dict[str, Any] | list[dict[str, Any]] = (await self._call("GET", "/policies/list")).json()
+        return listed.get("policies", []) if isinstance(listed, dict) else listed
+
+    async def _attachments(self, name: str) -> list[dict[str, Any]]:
+        body = (await self._call("GET", "/policies/attachments/list")).json()
+        listed: list[dict[str, Any]] = body.get("attachments") or []
         return [a for a in listed if a.get("policy_name") == name]
 
-    async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError:

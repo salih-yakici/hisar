@@ -4,6 +4,7 @@ agent-service (asistan API'si) ve rag-service (genel RAG API'si, M2) ortak kulla
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -27,10 +28,10 @@ class LiteLLMApiKeys:
             raise AppError.shared(Shared.INVALID_API_KEY)
         if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
-        info = r.json().get("info") or {}
+        info: dict[str, Any] = r.json().get("info") or {}
         if info.get("blocked"):
             raise AppError("invalid_api_key", 401, "API anahtarı engellenmiş")
-        metadata = info.get("metadata") or {}
+        metadata: dict[str, Any] = info.get("metadata") or {}
         try:
             tenant_id = UUID(str(metadata.get("tenant_id")))
         except ValueError:

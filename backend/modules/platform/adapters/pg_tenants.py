@@ -1,6 +1,7 @@
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,7 +14,7 @@ from modules.platform.domain.tenant import rejected_slug
 _COLUMNS = "id, name, slug, status"
 
 
-def _tenant(row) -> Tenant:
+def _tenant(row: Row[Any]) -> Tenant:
     return Tenant(row.id, row.name, row.slug, TenantStatus(row.status))
 
 

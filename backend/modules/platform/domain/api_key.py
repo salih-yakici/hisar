@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -41,6 +42,6 @@ class VerifiedKey:
     purpose: str | None
 
 
-def request_fingerprint(body: dict) -> str:
+def request_fingerprint(body: Mapping[str, object]) -> str:
     """Idempotency için istek özeti: aynı anahtar + farklı gövde ayırt edilsin."""
     return canonical_digest(body)

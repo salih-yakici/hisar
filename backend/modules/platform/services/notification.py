@@ -7,16 +7,20 @@ SMTP düşükken bildirim kaybolmaz; gönderilemezse `NoticeUndeliveredError` y�
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import ChangeStatus, Notice
-from modules.platform.ports import Notifier, PlatformScope, TextMasker
+from modules.platform.contract import ChangeStatus, Notice, Tenant, User
+from modules.platform.ports import Notifier, PlatformScope, PlatformUnit, TextMasker
 from modules.platform.services.change_requests import KIND_LABELS
 
 log = logging.getLogger("hisar.notify")
 RESULT_CHARS = 8000     # görev sonucu e-postasında en çok karakter (TB3); fazlası portalda
+Send = Callable[[], Awaitable[None]]     # gönderim (işlem kapandıktan sonra çağrılır)
+Emailed = tuple[str, str, int]          # TB3 sonuç e-postası: görev, koşu, karakter
 
 
 class NoticeUndeliveredError(Exception):
@@ -32,7 +36,8 @@ class NotificationService:
 
     async def send(self, tenant_id: UUID, kind: str, ref: str, user_id: UUID | None) -> bool:
         """Gönderir; gönderilecek bir şey kalmadıysa (kayıt silinmiş, alıcı yok) False."""
-        emailed = None
+        emailed: Emailed | None = None
+        send: Send | None
         async with self._scope(tenant_id) as uow:
             tenant = await uow.tenants.get()
             user = await uow.users.get(user_id) if user_id else None
@@ -56,7 +61,8 @@ class NotificationService:
         await self._record(tenant_id, kind, tenant, emailed)
         return True
 
-    async def _tenant_notice(self, uow, kind: str, ref: str, user, tenant, name: str):
+    async def _tenant_notice(self, uow: PlatformUnit, kind: str, ref: str, user: User | None, tenant: Tenant | None,
+                             name: str) -> Send | None:
         if kind == Notice.TENANT_APPROVED:
             return (lambda: self._notifier.tenant_approved(user.email, name)) if user else None
         if kind == Notice.SIGNUP_RECEIVED:
@@ -71,7 +77,8 @@ class NotificationService:
                 if user and assistant else None
         raise ValueError(f"bilinmeyen bildirim türü: {kind}")
 
-    async def _task_notice(self, uow, kind: str, ref: str, user, name: str):
+    async def _task_notice(self, uow: PlatformUnit, kind: str, ref: str, user: User | None,
+                           name: str) -> Send | None:
         if kind == Notice.TASK_DIGEST:
             _, writes, failed, lowered = ref.split(":")       # hafta:yazma:başarısız:iniş (yalnızca sayılar)
             return (lambda: self._notifier.task_digest(user.email, name, int(writes), int(failed), int(lowered))) \
@@ -82,8 +89,8 @@ class NotificationService:
             user = await uow.users.get_by_subject(parts[3])
         return (lambda: self._notifier.task_notice(user.email, name, parts[0], what)) if user else None
 
-    async def _record(self, tenant_id: UUID, kind: str, tenant, emailed) -> None:
-        if kind == Notice.SIGNUP_RECEIVED:
+    async def _record(self, tenant_id: UUID, kind: str, tenant: Tenant | None, emailed: Emailed | None) -> None:
+        if kind == Notice.SIGNUP_RECEIVED and tenant is not None:     # gönderim kurumla kuruldu
             async with self._scope(tenant_id) as uow:
                 await uow.audit.append("tenant.signup_notified", resource=tenant.slug, detail={"channel": "email"})
         if emailed:     # TB3: kullanıcının kendi sonucu gitti — kayıtta metin yok, yalnızca koşu ve uzunluk
@@ -91,7 +98,7 @@ class NotificationService:
                 await uow.audit.append("task.result_emailed", resource=emailed[0],
                                        detail={"run_id": emailed[1], "chars": emailed[2]})
 
-    async def _task_result(self, uow, ref: str, tenant_name: str):
+    async def _task_result(self, uow: Any, ref: str, tenant_name: str) -> tuple[Send | None, Emailed | None]:
         """TB3 (K-E): tamamlanan koşunun cevabı, kurumun koruma kurallarıyla maskeli. Kurum ya da görev seçeneği
         sonradan kapandıysa ya da desen paketi yoksa metin gitmez: görev "her zaman bildir"deyse yalnızca bağlantı."""
         task_id, run_id, owner = ref.split(":")
@@ -112,7 +119,8 @@ class NotificationService:
         return (lambda: self._notifier.task_result(user.email, tenant_name, task_id, task.name, text,
                                                    truncated=len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
 
-    async def _change(self, uow, kind: str, request_id: UUID, user, tenant_name: str):
+    async def _change(self, uow: PlatformUnit, kind: str, request_id: UUID, user: User | None,
+                      tenant_name: str) -> Send | None:
         request = await uow.approvals.get(request_id)
         if request is None:
             return None
@@ -123,9 +131,9 @@ class NotificationService:
             requester = request.requester_email or "Bir yönetici"
             return lambda: self._notifier.change_requested(user.email, tenant_name, label, request.target_label,
                                                            requester)
-        if not request.requester_email:
+        if not (to := request.requester_email):
             return None
-        return lambda: self._notifier.change_decided(request.requester_email, tenant_name, label,
+        return lambda: self._notifier.change_decided(to, tenant_name, label,
                                                      request.target_label,
                                                      approved=request.status == ChangeStatus.APPROVED,
                                                      note=request.decision_note)

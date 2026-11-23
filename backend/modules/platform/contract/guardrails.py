@@ -10,11 +10,18 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
-from typing import Literal
+from typing import Any, Literal
 
 from hisar_core.errors import AppError
+from modules.platform.contract.guardrail_params import (
+    Action,
+    ChecksumParams,
+    ContentFilterParams,
+    GuardrailParams,
+    PatternParam,
+    WordParam,
+)
 
-Action = Literal["MASK", "BLOCK"]
 RuleKind = Literal["keyword", "pattern"]
 Checksum = Literal["tckn", "iban"]
 ACTIONS = ("MASK", "BLOCK")
@@ -77,7 +84,7 @@ class CustomRule:
 @dataclass(frozen=True)
 class GuardrailSettings:
     enabled: bool = False
-    entities: dict[str, EntityRule] = field(default_factory=dict)
+    entities: dict[str, EntityRule] = field(default_factory=dict[str, EntityRule])
     custom: tuple[CustomRule, ...] = ()
     scan_output: bool = False          # model cevabını da tara (post_call)
     scan_documents: bool = True        # araç sonuçlarını (doküman parçaları) da tara
@@ -93,19 +100,22 @@ class GuardrailSettings:
                   for e in pack.entities}
         return replace(self, entities=merged)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, object]:
         return {"enabled": self.enabled, "scan_output": self.scan_output, "scan_documents": self.scan_documents,
                 "entities": {k: {"enabled": v.enabled, "action": v.action} for k, v in self.entities.items()},
                 "custom": [{"kind": c.kind, "label": c.label, "value": c.value, "action": c.action}
                            for c in self.custom]}
 
     @staticmethod
-    def from_dict(d: dict) -> GuardrailSettings:
+    def from_dict(d: dict[str, Any]) -> GuardrailSettings:
+        """`to_dict`'in yazdığı JSON (tenant_guardrails.settings)."""
+        entities: dict[str, dict[str, Any]] = d.get("entities") or {}
+        custom: list[dict[str, Any]] = d.get("custom") or []
         return GuardrailSettings(
             enabled=bool(d.get("enabled")), scan_output=bool(d.get("scan_output")),
             scan_documents=bool(d.get("scan_documents", True)),
-            entities={k: EntityRule(bool(v["enabled"]), v["action"]) for k, v in (d.get("entities") or {}).items()},
-            custom=tuple(CustomRule(c["kind"], c["label"], c["value"], c["action"]) for c in d.get("custom") or ()))
+            entities={k: EntityRule(bool(v["enabled"]), v["action"]) for k, v in entities.items()},
+            custom=tuple(CustomRule(c["kind"], c["label"], c["value"], c["action"]) for c in custom))
 
     def validated(self, pack: Pack, max_rules: int) -> GuardrailSettings:
         unknown = set(self.entities) - {e.slug for e in pack.entities}
@@ -161,16 +171,16 @@ def template_regex(template: str) -> str:
     return rf"(?<!\w){body}(?!\w)"
 
 
-def litellm_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
+def litellm_params(settings: GuardrailSettings, pack: Pack) -> ContentFilterParams | None:
     """LiteLLM `litellm_content_filter` parametreleri. Etkin kural yoksa None (politika bağı kaldırılır)."""
     if not settings.is_active():
         return None
-    patterns = [{"pattern_type": "regex", "name": e.label, "pattern": e.pattern,
-                 "action": settings.entities[e.slug].action}
+    patterns = [PatternParam(pattern_type="regex", name=e.label, pattern=e.pattern,
+                             action=settings.entities[e.slug].action)
                 for e in _enabled(settings, pack) if e.checksum is None]
-    patterns += [{"pattern_type": "regex", "name": pattern_name(c.label), "pattern": template_regex(c.value),
-                  "action": c.action} for c in settings.custom if c.kind == "pattern"]
-    words = [{"keyword": c.value.lower(), "action": c.action} for c in settings.custom if c.kind == "keyword"]
+    patterns += [PatternParam(pattern_type="regex", name=pattern_name(c.label), pattern=template_regex(c.value),
+                              action=c.action) for c in settings.custom if c.kind == "pattern"]
+    words = [WordParam(keyword=c.value.lower(), action=c.action) for c in settings.custom if c.kind == "keyword"]
     if not patterns and not words:
         return None
     return {
@@ -290,7 +300,7 @@ def checksum_rules(settings: GuardrailSettings, pack: Pack) -> list[tuple[str, s
             for e in _enabled(settings, pack) if e.checksum is not None]
 
 
-def checksum_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
+def checksum_params(settings: GuardrailSettings, pack: Pack) -> ChecksumParams | None:
     """Sağlamalı desenler (TCKN, IBAN) için `custom_code` koruyucusu; kod bizim, kurum yalnızca eylemi seçer.
     İçerik filtresinden önce çalışır gibi düşünülmez: ikisi ayrı şeyi maskeler."""
     rules = checksum_rules(settings, pack)
@@ -306,7 +316,7 @@ def checksum_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
     }
 
 
-def litellm_guardrails(settings: GuardrailSettings, pack: Pack) -> dict[str, dict | None]:
+def litellm_guardrails(settings: GuardrailSettings, pack: Pack) -> dict[str, GuardrailParams | None]:
     """Kurumun koruyucuları ad ekine göre: "" içerik filtresi, "-sagla" sağlama. None → bağ kaldırılır."""
     return {"": litellm_params(settings, pack), "-sagla": checksum_params(settings, pack)}
 
@@ -355,7 +365,7 @@ def _checksum_stage(settings: GuardrailSettings, pack: Pack, text: str,
     return text, None
 
 
-def _litellm_stage(params: dict, text: str, findings: list[Finding]) -> Preview:
+def _litellm_stage(params: ContentFilterParams, text: str, findings: list[Finding]) -> Preview:
     for p in params["patterns"] or ():
         regex = re.compile(p["pattern"], re.IGNORECASE)
         count = len(regex.findall(text))

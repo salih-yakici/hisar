@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import secrets
 import time
+from collections.abc import Callable
 from dataclasses import replace
 
 from hisar_core.errors import AppError, Shared
@@ -26,7 +27,8 @@ UNAVAILABLE = Shared.IDENTITY_UNAVAILABLE
 
 
 class OrgTokens:
-    def __init__(self, sessions: SessionStore, idps: IdentityProviders, grace_s: int = 0, clock=time.time) -> None:
+    def __init__(self, sessions: SessionStore, idps: IdentityProviders, grace_s: int = 0,
+                 clock: Callable[[], float] = time.time) -> None:
         self._sessions, self._idps, self._grace, self._clock = sessions, idps, grace_s, clock
 
     async def current(self, session_id: str, session: SessionData) -> SessionData:

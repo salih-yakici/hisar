@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.json_values import is_object
 from modules.platform.contract import GuardrailSettings
 
 
@@ -21,7 +23,7 @@ class PgGuardrailRepository:
             "SELECT settings, applied_at FROM tenant_guardrails WHERE tenant_id = :t"), {"t": self._t})).first()
         if row is None:
             return None
-        raw = row.settings if isinstance(row.settings, dict) else json.loads(row.settings)
+        raw: dict[str, Any] = row.settings if is_object(row.settings) else json.loads(row.settings)
         return GuardrailSettings.from_dict(raw), row.applied_at
 
     async def save(self, settings: GuardrailSettings, pack_version: int, updated_by: UUID | None) -> datetime:

@@ -14,14 +14,14 @@ from modules.platform.contract import User, UserRemoved, current_tenant, normali
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import group_path, require_holds, require_not_self
 from modules.platform.domain.users import ensure_not_last_owner, require_can_assign
-from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
+from modules.platform.ports import PlatformScope, PlatformUnit, RateLimiter, RealmAdmin
 from modules.platform.services.access_projection import record_access
 
 log = logging.getLogger("hisar.users")
 INVITE_BUCKET = RateBucket("invite", PER_DAY, "invites_per_day")
 
 
-async def actor_user_id(uow, actor: Principal) -> UUID | None:
+async def actor_user_id(uow: PlatformUnit, actor: Principal) -> UUID | None:
     """Denetim kaydının `user_id`'si: işlemi yapan kullanıcı (security Y11); kurumda değilse (operatör) None."""
     me = await uow.users.get_by_subject(actor.subject)
     return me.id if me else None
@@ -116,7 +116,8 @@ class UsersService:
         async with self._scope(actor.tenant_id) as uow:
             return (await current_tenant(uow.tenants)).slug
 
-    async def _write_groups(self, actor: Principal, uow, slug: str, subject: str, wanted: tuple[str, ...]) -> bool:
+    async def _write_groups(self, actor: Principal, uow: PlatformUnit, slug: str, subject: str,
+                            wanted: tuple[str, ...]) -> bool:
         """Kişinin Keycloak gruplarını `wanted`'a eşitler; değişti mi."""
         current = await self._identities.user_groups(slug, subject)
         if set(current) == set(wanted):
@@ -163,7 +164,7 @@ class UsersService:
         return limits
 
     @staticmethod
-    async def _get(uow, user_id: UUID) -> User:
+    async def _get(uow: PlatformUnit, user_id: UUID) -> User:
         user = await uow.users.get(user_id)
         if user is None:       # başka kiracının kullanıcısı da buraya düşer (RLS): 404, 403 değil
             raise AppError("not_found", 404, "Kullanıcı bulunamadı")

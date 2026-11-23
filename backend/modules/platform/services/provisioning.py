@@ -5,7 +5,7 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from modules.platform.contract import Notice, Tenant, TenantStatus, current_tenant, notify_job
+from modules.platform.contract import Notice, Tenant, TenantStatus, User, current_tenant, notify_job
 from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
 from modules.platform.services.realm_members import seed_default_roles
 
@@ -115,7 +115,7 @@ class ProvisioningService:
             tenant = await current_tenant(uow.tenants)
         return tenant
 
-    async def _provision_realm(self, tenant_id: UUID, slug: str, name: str, owners: list) -> None:
+    async def _provision_realm(self, tenant_id: UUID, slug: str, name: str, owners: list[User]) -> None:
         """Kurum realm'i (YT1): realm açılır, başvuran sahipler o realm'de rol:owner ile oluşturulur ve parola
         belirleme e-postası alır; kayıttaki kimlik yeni hesaba taşınır (başvuru hesabı hisar realm'inde kalır,
         sonra silinir). Her adım idempotent: yarıda kalırsa resume aynı hesabı bulur; parolası olmayan hesaba
@@ -151,7 +151,7 @@ class ProvisioningService:
         return entry
 
     async def _move(self, tenant_id: UUID, allowed: set[TenantStatus], to: TenantStatus,
-                    action: str, actor: str, detail: dict | None = None) -> None:
+                    action: str, actor: str, detail: dict[str, object] | None = None) -> None:
         async with self._scope(tenant_id) as uow:
             if not await uow.tenants.transition(allowed, to):
                 raise AppError("invalid_tenant_status", 409, f"Geçiş yapılamaz → {to}")

@@ -1,9 +1,10 @@
 """Kurum SSO'su (göç 0025, ADR-034): RLS + açık tenant_id (ANAYASA §7.1). İstemci sırrı yalnız onay beklerken."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +16,7 @@ _COLUMNS = """protocol, provider, metadata_url, client_id, client_secret IS NOT 
               submitted_by, submitted_at, reviewed_by, reviewed_at, review_note, updated_at"""
 
 
-def _config(row) -> SsoConfig:
+def _config(row: Row[Any]) -> SsoConfig:
     return SsoConfig(Protocol(row.protocol), Provider(row.provider), row.metadata_url, row.client_id,
                      bool(row.has_secret), row.domain, row.domain_token, row.domain_verified_at, row.email_claim,
                      row.group_claim, SsoStatus(row.status), row.live, row.enabled,
@@ -101,6 +102,6 @@ class PgSsoRepository:
     async def delete(self) -> None:
         await self._s.execute(text("DELETE FROM tenant_sso WHERE tenant_id = :t"), {"t": self._t})
 
-    async def _set(self, assignments: str, **params) -> None:
+    async def _set(self, assignments: str, **params: object) -> None:
         await self._s.execute(text(f"UPDATE tenant_sso SET {assignments}, updated_at = now() WHERE tenant_id = :t"),
                               {"t": self._t, **params})
