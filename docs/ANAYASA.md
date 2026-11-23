@@ -185,7 +185,7 @@ Katman yönü (modül içi):
 | `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör (Postgres depoları dahil) |
 | `api/` | services, domain, şemalar | adaptör (Postgres depoları dahil) |
 | `adapters/` (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work; ADR-097) | ports, domain, dış kütüphaneler | api, services |
-| `workflows/` | services, domain, adapters (yalnızca bağlamadan enjekte edilen), ports, DBOS | api; başka modülün iç paketi |
+| `workflows/` | services, domain, adapters (bağlamadan enjekte edilen ya da DBOS transaction oturumundan kurulan, modülün kendi Postgres deposu), ports, DBOS | api; başka modülün iç paketi |
 | bağlama (`dependencies.py`, süreç kökündeki bağlama dosyaları, `apps/<süreç>/wiring/`) | hepsi | — |
 
 **Bağlayıcı liste bu tablodadır** (ve aşağıdaki `apps/` alt katman tablosu); `tests/arch_rules.py` onun makine

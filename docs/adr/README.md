@@ -4412,7 +4412,7 @@ durum dosyası). Belge: docs/08 › Dağıtım akışı / Geri alma, docs/16 "S�
 
 **Bağlam.** Anayasa §4 modül iskeletinde `repositories/` dizini ve katman tablosunda `adapters/`, `repositories/`
 satırı yazıyordu; kodda böyle bir dizin yok, 76 depo dosyası `adapters/` altında `pg_*.py` olarak duruyor. Logger
-adı yazılı değildi: 82 yerde `"hisar.<alan>"`, 8 yerde `getLogger(__name__)`.
+adı yazılı değildi: 85 yerde `"hisar.<alan>"`, 9 yerde `getLogger(__name__)`.
 
 **Karar.**
 1. **§4 metni koda uyar (K5):** dizin ağacındaki `repositories/` satırı kalkar; katman tablosunda satır "`adapters/`
@@ -4421,11 +4421,12 @@ adı yazılı değildi: 82 yerde `"hisar.<alan>"`, 8 yerde `getLogger(__name__)`
    "repository" ve `apps/` alt katman tablosundaki `repositories` atfı düşer. Depo adları adım 10'daki S11 kuralına
    uyar (`Db*` → `Pg*`).
 2. **Logger adı (§4.3):** `hisar.<alan>` (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST
-   testi denetler; kural ve test DZ4 adım 10 ile yürürlüğe girer (8 `getLogger(__name__)` aynı adımda geçer).
+   testi denetler; kural ve test DZ4 adım 10 ile yürürlüğe girer (9 `getLogger(__name__)` aynı adımda geçer).
 
 **Reddedilen seçenekler.** 76 depo dosyasını `repositories/` dizinine taşımak (değer katmaz; K5); logger adını
-`__name__`'e çevirmek (82 yerde `hisar.<alan>`, 8 yerde `__name__`; çoğunluk biçimi kural olur).
+`__name__`'e çevirmek (85 yerde `hisar.<alan>`, 9 yerde `__name__`; çoğunluk biçimi kural olur).
 
-**Sonuçlar.** Kod değişmez (madde 1); `tests/arch_rules.py` `APPS_LAYERS` zaten `repositories`'i izin listesinde
-taşımıyor. Logger kuralı adım 10'da AST testiyle sabitlenir. Geri dönüş: depolar ayrı katmana ayrılmak istenirse
+**Sonuçlar.** Ürün kodu değişmez (madde 1); `tests/arch_rules.py` `APPS_LAYERS` zaten `repositories`'i izin listesinde
+taşımıyor. Testlerdeki ölü `.repositories` önekleri adım 10'da silinir. `workflows/` kendi Postgres deposunu DBOS transaction
+oturumundan kurabilir (`knowledge/workflows/ingest.py`; TL 2026-11-23). Logger kuralı adım 10'da AST testiyle sabitlenir. Geri dönüş: depolar ayrı katmana ayrılmak istenirse
 anayasa değişikliği ve bu ADR'ye ek.
