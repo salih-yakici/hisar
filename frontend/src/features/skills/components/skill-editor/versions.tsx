@@ -9,11 +9,11 @@ import { LineDiffView } from "@/components/shared/line-diff-view"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { lineDiff } from "@/lib/line-diff"
 import type { TenantSkill } from "../../api"
 import { useRestoreSkill, useSkillVersion, useSkillVersions } from "../../hooks/use-skills"
+import { InlineError } from "@/components/shared/inline-error"
 
 type Comparable = { title: string; description: string; body: string; files: Record<string, string> }
 export function SkillDiff({ before, after }: { before: Comparable; after: Comparable }) {
@@ -179,11 +179,7 @@ function SkillVersionDetail({ skill, version }: { skill: TenantSkill; version: n
           )}
         </p>
       )}
-      {restore.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(restore.error)}
-        </p>
-      )}
+      {restore.isError && <InlineError error={restore.error} />}
       <SkillDiff before={detail.data} after={skill} />
     </div>
   )

@@ -13,6 +13,7 @@ import { k, translate } from "@/lib/i18n"
 import type { Task } from "../api"
 import { useResumeTask, useRunTask } from "../hooks"
 import { useOpenNewRun } from "./task-parts"
+import { InlineError } from "@/components/shared/inline-error"
 
 const LIMIT_HINTS: Record<string, string> = {
   quota_exceeded: k(
@@ -65,7 +66,10 @@ export function PausedNotice({ task }: { task: Task }) {
     await openNewRun({ ...task, enabled: true })
   }
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm">
+    <InlineError
+      as="div"
+      className="flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/5 p-4 text-sm text-foreground"
+    >
       <span className="flex items-center gap-2 font-medium">
         <AlertTriangleIcon aria-hidden className="size-4 text-warning" />
         {t("Görev kendiliğinden durdu: {{reason}}", { reason: task.paused_reason })}
@@ -81,6 +85,6 @@ export function PausedNotice({ task }: { task: Task }) {
       >
         <RotateCcwIcon aria-hidden /> {t("Sorunu çözdüm, yeniden dene")}
       </Button>
-    </div>
+    </InlineError>
   )
 }

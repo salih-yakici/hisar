@@ -7,6 +7,7 @@ import { AssistantAvatar, PRESET_AVATARS } from "@/components/shared/assistant-a
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
+import { InlineError } from "@/components/shared/inline-error"
 
 const MAX_BYTES = 1024 * 1024
 const MIN_SIDE = 256
@@ -136,9 +137,7 @@ export function AvatarPicker({
           </div>
           <p className="text-xs text-muted-foreground">{t(AVATAR_RULES)}</p>
           {(fileError || error != null) && (
-            <p role="alert" className="text-xs text-destructive">
-              {fileError ? t(fileError) : errorMessage(error)}
-            </p>
+            <InlineError className="text-xs">{fileError ? t(fileError) : errorMessage(error)}</InlineError>
           )}
         </div>
       </div>

@@ -6,7 +6,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import { useGuardrails } from "../hooks/use-guardrails"
 import { GuardrailsPanel } from "./guardrails-panel"
 
@@ -58,21 +58,24 @@ export function GuardrailSummary({ canManage = false }: { canManage?: boolean })
       <Button type="button" variant="outline" className="self-start" onClick={() => setOpen(true)}>
         {canManage ? t("Koruma kurallarını yönet") : t("Koruma kurallarını gör")}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
-          <SheetHeader className="border-b pr-12">
-            <SheetTitle>{t("Koruma kuralları")}</SheetTitle>
-            <SheetDescription>
-              {t(
-                "Kurallar kurum genelinde, tüm asistanlarda ve API'de geçerli. Asistandaki değişikliklerin yerinde kalır."
-              )}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-            {open && <GuardrailsPanel canManage={canManage} compact onSaved={() => setOpen(false)} />}
-          </div>
-        </SheetContent>
-      </Sheet>
+      <SidePanel
+        plain
+        open={open}
+        onOpenChange={setOpen}
+        className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-3xl"
+      >
+        <SidePanelHeader className="border-b pr-12">
+          <SidePanelTitle>{t("Koruma kuralları")}</SidePanelTitle>
+          <SidePanelDescription>
+            {t(
+              "Kurallar kurum genelinde, tüm asistanlarda ve API'de geçerli. Asistandaki değişikliklerin yerinde kalır."
+            )}
+          </SidePanelDescription>
+        </SidePanelHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+          {open && <GuardrailsPanel canManage={canManage} compact onSaved={() => setOpen(false)} />}
+        </div>
+      </SidePanel>
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { useAddBatchFile, useBatch, useCancelBatch, useDeleteBatch, useStartBatc
 import type { BatchDetail, Sentiment } from "../types"
 import { BatchItems } from "./batch-items"
 import { BatchProgress, BatchStatusBadge, SENTIMENT } from "./batch-status"
+import { InlineError } from "@/components/shared/inline-error"
 
 const OPEN = ["waiting_window", "queued", "running"]
 
@@ -76,9 +77,7 @@ function Loaded({
           </p>
         )}
         {b.status === "failed" && b.error_code && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("İş durdu: {{reason}}", { reason: messageForCode(b.error_code) })}
-          </p>
+          <InlineError>{t("İş durdu: {{reason}}", { reason: messageForCode(b.error_code) })}</InlineError>
         )}
         {b.questions.length > 0 && (
           <p className="text-sm text-muted-foreground">{t("Sorular: {{list}}", { list: b.questions.join(" · ") })}</p>

@@ -12,6 +12,7 @@ import { k } from "@/lib/i18n"
 import { useSignup } from "../hooks/use-signup"
 import { signupSchema, type SignupForm as Values } from "../schemas"
 import { suggestSlug } from "../slug"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Kurum başvurusu (ADR-014). Kısa ad, kurum adından önerilir; kullanıcı elle değiştirince
@@ -94,11 +95,7 @@ export function SignupForm() {
         )}
       </div>
 
-      {errors.root && (
-        <p role="alert" className="text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError className="text-destructive">{errors.root.message}</InlineError>}
 
       <div>
         <Button type="submit" disabled={signup.isPending}>

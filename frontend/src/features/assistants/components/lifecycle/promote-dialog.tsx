@@ -14,13 +14,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import { DependencySection } from "../dependency-issues"
 import { usePromoteAssistant, usePromoteCheck, useVersion } from "../../hooks/use-assistants"
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
 import { PublishChecks } from "./publish-dialog"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Test sürümünü üretime al (ADR-047): yeni sürüm açılmaz; kurumun kuralları test sürümüyle denetlenir. */
 export function PromoteDialog({
@@ -94,11 +94,7 @@ export function PromoteDialog({
             <DiffView diff={diff} />
           </section>
         )}
-        {promote.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(promote.error)}
-          </p>
-        )}
+        {promote.isError && <InlineError error={promote.error} />}
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={promote.isPending} onClick={() => onOpenChange(false)}>
             {t("Vazgeç")}

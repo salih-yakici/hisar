@@ -1,19 +1,9 @@
 /** Kural satırı: özet, aç-kapat, sırala, düzenle, sil. */
-import { useState } from "react"
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
@@ -125,23 +115,22 @@ export function RuleRow({
   )
 }
 function DeleteRule({ rule }: { rule: ToolRule }) {
-  const [open, setOpen] = useState(false)
   const remove = useDeleteRule()
   const { t } = useTranslation()
-  const confirm = async () => {
-    let out: unknown
-    try {
-      out = await remove.mutateAsync(rule.id)
-    } catch {
-      return
-    }
-    if (isPendingApproval(out)) toast.info(pendingApprovalMessage())
-    else toast.success(t("Kural silindi."))
-    setOpen(false)
-  }
+  const confirm = () =>
+    remove.mutateAsync(rule.id).then((out: unknown) => {
+      if (isPendingApproval(out)) toast.info(pendingApprovalMessage())
+      else toast.success(t("Kural silindi."))
+    })
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("“{{name}}” silinsin mi?", { name: rule.name })}
+      description={t("Kural hemen devreden çıkar; çalışan sohbetlerdeki sonraki araç çağrıları buna bakmaz.")}
+      confirmLabel={t("Kuralı sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      onConfirm={confirm}
+      trigger={
         <Button
           size="sm"
           variant="ghost"
@@ -150,28 +139,7 @@ function DeleteRule({ rule }: { rule: ToolRule }) {
         >
           {t("Sil")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” silinsin mi?", { name: rule.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("Kural hemen devreden çıkar; çalışan sohbetlerdeki sonraki araç çağrıları buna bakmaz.")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {remove.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
-            {remove.isPending ? t("Siliniyor…") : t("Kuralı sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }

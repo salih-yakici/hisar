@@ -18,10 +18,10 @@ import {
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import type { ScanWarning, TenantSkill } from "../../api"
 import { usePublishSkill, useSkillScan, useSkillVersion } from "../../hooks/use-skills"
 import { SkillDiff } from "./versions"
+import { InlineError } from "@/components/shared/inline-error"
 
 const NOTE_MAX = 500
 // --- yaşam döngüsü --------------------------------------------------------------------------------------------
@@ -149,11 +149,7 @@ function PublishSkillDialog({
             placeholder={t("ör. Durum adları için statusCategory kuralı eklendi.")}
           />
         </div>
-        {publish.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(publish.error)}
-          </p>
-        )}
+        {publish.isError && <InlineError error={publish.error} />}
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={publish.isPending} onClick={() => onOpenChange(false)}>
             {t("Vazgeç")}

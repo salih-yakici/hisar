@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import { Switch } from "@/components/ui/switch"
 import { useSkills } from "../../hooks/use-assistants"
 import type { Form } from "./parts"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kod çalıştırma (ADR-042): sandbox'ta Python / bash, dosya üretimi; ağsız ve yalıtılmış. */
 export function CodeExecCard({ form, available = true }: { form: Form; available?: boolean }) {
@@ -54,11 +55,11 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
           )}
           {available && enabled && <NetworkSwitch form={form} />}
           {!enabled && scripted.length > 0 && (
-            <p role="alert" className="text-label text-warning">
+            <InlineError className="text-label text-warning">
               {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
                 names: scripted.map((s) => s.name).join(", "),
               })}
-            </p>
+            </InlineError>
           )}
         </div>
       )}

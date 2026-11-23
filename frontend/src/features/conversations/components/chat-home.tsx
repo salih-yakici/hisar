@@ -8,7 +8,7 @@ import { BudgetNotice } from "@/components/shared/chat/budget-notice"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import {
   deleteAttachment,
   targetOf,
@@ -203,22 +203,26 @@ export function ChatHome({
             <Button variant="outline" size="sm" onClick={startNew}>
               <PlusIcon aria-hidden /> {t("Yeni sohbet")}
             </Button>
-            <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-              <SheetTrigger asChild>
+            <SidePanel
+              plain
+              open={historyOpen}
+              onOpenChange={setHistoryOpen}
+              side="left"
+              className="flex w-full flex-col gap-0 sm:max-w-sm"
+              trigger={
                 <Button variant="outline" size="sm">
                   <HistoryIcon aria-hidden /> {t("Asistanlar ve geçmiş")}
                 </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="flex w-full flex-col gap-0 sm:max-w-sm">
-                <SheetHeader>
-                  <SheetTitle>{t("Sohbetler")}</SheetTitle>
-                  <SheetDescription>
-                    {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
-                  </SheetDescription>
-                </SheetHeader>
-                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
-              </SheetContent>
-            </Sheet>
+              }
+            >
+              <SidePanelHeader>
+                <SidePanelTitle>{t("Sohbetler")}</SidePanelTitle>
+                <SidePanelDescription>
+                  {t("Sohbetlerini yalnızca sen görürsün; kurum yöneticisi de göremez.")}
+                </SidePanelDescription>
+              </SidePanelHeader>
+              <div className="flex min-h-0 flex-1 flex-col px-4 pb-4">{sidebar}</div>
+            </SidePanel>
           </div>
         </div>
 

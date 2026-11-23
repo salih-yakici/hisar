@@ -20,6 +20,7 @@ import { useCreateApiKey } from "../hooks/use-api-keys"
 import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValues } from "../schemas"
 import type { ApiKeyCreated } from "../types"
 import { useCurrency } from "@/lib/currency"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["name", "max_budget", "rpm_limit"] as const
 const EMPTY: CreateKeyInput = { name: "", max_budget: "", rpm_limit: "" }
@@ -140,11 +141,7 @@ export function CreateKeyDialog({
               </FormField>
             </div>
 
-            {errors.root && (
-              <p role="alert" className="text-sm text-destructive">
-                {errors.root.message}
-              </p>
-            )}
+            {errors.root && <InlineError>{errors.root.message}</InlineError>}
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
                 {create.isPending ? t("Oluşturuluyor…") : t("Anahtar oluştur")}

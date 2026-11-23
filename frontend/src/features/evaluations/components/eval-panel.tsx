@@ -18,6 +18,7 @@ import { CandidateList } from "./candidate-list"
 import { CaseEditor } from "./case-editor"
 import { RunBar } from "./run-bar"
 import { RunResults } from "./run-results"
+import { InlineError } from "@/components/shared/inline-error"
 
 const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   queued: { label: k("Sırada"), tone: "neutral" },
@@ -213,9 +214,9 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
         </div>
       </div>
       {d.run.error && (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineError>
           {t("Koşu tamamlanamadı:")} {messageForCode(d.run.error)}
-        </p>
+        </InlineError>
       )}
       <p className="text-xs text-muted-foreground">
         {t(

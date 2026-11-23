@@ -4,10 +4,11 @@ import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { errorMessage, messageForCode } from "@/lib/errors"
+import { messageForCode } from "@/lib/errors"
 import { useTranscript } from "../hooks/use-batches"
 import type { BatchItem, Sentiment } from "../types"
 import { SENTIMENT } from "./batch-status"
+import { InlineError } from "@/components/shared/inline-error"
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
@@ -98,11 +99,7 @@ function ItemDetail({ id, batchId, item }: { id: string; batchId: string; item: 
         </p>
       )}
       {transcript.isPending && <p className="text-sm text-muted-foreground">{t("Transkript yükleniyor…")}</p>}
-      {transcript.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(transcript.error)}
-        </p>
-      )}
+      {transcript.isError && <InlineError error={transcript.error} />}
       {transcript.data &&
         (transcript.data.segments?.length ? (
           <ol className="flex flex-col gap-1">

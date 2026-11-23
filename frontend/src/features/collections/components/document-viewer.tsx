@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import { formatNumber } from "@/lib/format"
 import { translate } from "@/lib/i18n"
 import { useDocumentContent } from "../hooks/use-collections"
@@ -61,11 +61,9 @@ export function DocumentViewerButton({ document: d }: { document: DocumentItem }
       >
         <span className="truncate">{d.filename}</span>
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="w-full gap-0 data-[side=right]:sm:max-w-2xl">
-          {open && <DocumentViewer document={d} />}
-        </SheetContent>
-      </Sheet>
+      <SidePanel plain open={open} onOpenChange={setOpen} className="w-full gap-0 data-[side=right]:sm:max-w-2xl">
+        {open && <DocumentViewer document={d} />}
+      </SidePanel>
     </>
   )
 }
@@ -75,13 +73,13 @@ function DocumentViewer({ document: d }: { document: DocumentItem }) {
   const { t } = useTranslation()
   return (
     <>
-      <SheetHeader className="border-b pr-12">
-        <SheetTitle className="break-words">{d.filename}</SheetTitle>
-        <SheetDescription>
+      <SidePanelHeader className="border-b pr-12">
+        <SidePanelTitle className="break-words">{d.filename}</SidePanelTitle>
+        <SidePanelDescription>
           {t("İndekslenmiş metin — arama ve asistanlar bu hâlini görür.")}
           {d.page_count != null && " " + t("{{n}} sayfa.", { n: formatNumber(d.page_count), count: d.page_count })}
-        </SheetDescription>
-      </SheetHeader>
+        </SidePanelDescription>
+      </SidePanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {query.isPending ? (
           <LoadingSkeleton rows={8} />

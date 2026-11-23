@@ -7,10 +7,10 @@ import { AccessLevelsFields, sameGroups } from "@/components/shared/access-level
 import { SidePanel } from "@/components/shared/side-panel"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { errorMessage } from "@/lib/errors"
 import type { AccessLevels } from "@/lib/groups"
 import { useSetAssistantAccess } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kademe grupları sunucudan yalnızca erişimi değiştirebilene döner (YT3: `studio.assistants.manage`). */
 export const canChangeAccess = (a: Assistant) => a.view_groups != null
@@ -74,11 +74,7 @@ function AccessForm({ assistant, onDone }: { assistant: Assistant; onDone: () =>
           )}
         </p>
       )}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} />}
       <DialogFooter>
         <Button type="button" onClick={() => void submit()} disabled={!dirty || save.isPending}>
           {save.isPending ? t("Kaydediliyor…") : t("Erişimi kaydet")}

@@ -782,6 +782,11 @@ Pazaryeri kurulu ajanının erişimi yalnızca API'de (`PUT /marketplace/install
 6. **Sürükle-bırak akış tasarımcısı YOK.** Gerekçe: ADR-006.
 7. **Arayüz dili Türkçe (varsayılan) ve İngilizce** (ADR-023). Metin `t("…")` içinde, Türkçe metin anahtar;
    İngilizcesi `src/locales/en/`. Tarih/sayı seçili dile göre (`tr-TR` / `en-US`), elle `Intl` yazılmaz.
+8. **Satır içi hata `InlineError`, onay `ConfirmDialog`; hata durumu boş durum gibi görünmez** (DZ5 adım 3).
+   `InlineError` (`components/shared/inline-error.tsx`) kodu çeviriyle gösterir, hata yoksa çizmez. `ConfirmDialog`
+   istek sürerken kapanmaz, kapanınca mutasyonu sıfırlar. Yan panel `SidePanel` (form iskeleti ya da `plain`).
+   Sorgu hatası "kayıt yok" metnine düşmez, ayrı dal alır. Uygulama içi başlık `PageHeader`; giriş / durum sayfaları
+   `AuthHeading`.
 
 ## Yapılmayacaklar
 

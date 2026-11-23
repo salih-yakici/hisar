@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next"
 import { CopyButton } from "@/components/shared/copy-button"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import type { Task, TaskTrigger } from "../api"
 import { useConfigureTrigger } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecretUrl: boolean }) {
   const { t } = useTranslation()
@@ -48,11 +48,7 @@ export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecr
           </Button>
         </div>
       )}
-      {configure.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(configure.error)}
-        </p>
-      )}
+      {configure.isError && <InlineError error={configure.error} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="outline" disabled={configure.isPending} onClick={() => set("signed")}>
           {task.trigger === "signed" ? t("İmza sırrını yenile") : t("İmzalı tetiği aç")}

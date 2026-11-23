@@ -6,18 +6,8 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useApplications, useApprove, useReject } from "../hooks"
 import { statusOf } from "../status"
@@ -108,52 +98,30 @@ function ApproveButton({ app }: { app: OpsTenant }) {
   const approve = useApprove()
   const resume = app.status === "provisioning"
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(next) => {
-        if (approve.isPending) return
-        setOpen(next)
-        if (!next) approve.reset()
-      }}
-    >
-      <AlertDialogTrigger asChild>
-        <Button>{resume ? t("Kurulumu tamamla") : t("Onayla")}</Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {resume
-              ? t("{{name}} kurulumu tamamlansın mı?", { name: app.name })
-              : t("{{name}} onaylansın mı?", { name: app.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Kimlik organizasyonu ve model takımı kurulur, kurum etkinleşir; başvurana onay e-postası gider. Kısa adı ve alan adını kontrol ettiğinden emin ol."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {approve.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(approve.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={approve.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button
-            disabled={approve.isPending}
-            onClick={() =>
-              approve.mutate(app.slug, {
-                onSuccess: () => {
-                  setOpen(false)
-                  toast.success(t("{{name}} etkinleştirildi.", { name: app.name }))
-                },
-              })
-            }
-          >
-            {approve.isPending ? t("Kuruluyor…") : resume ? t("Kurulumu tamamla") : t("Onayla ve kur")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      onOpenChange={setOpen}
+      title={
+        resume
+          ? t("{{name}} kurulumu tamamlansın mı?", { name: app.name })
+          : t("{{name}} onaylansın mı?", { name: app.name })
+      }
+      description={t(
+        "Kimlik organizasyonu ve model takımı kurulur, kurum etkinleşir; başvurana onay e-postası gider. Kısa adı ve alan adını kontrol ettiğinden emin ol."
+      )}
+      confirmLabel={resume ? t("Kurulumu tamamla") : t("Onayla ve kur")}
+      pendingLabel={t("Kuruluyor…")}
+      destructive={false}
+      mutation={approve}
+      onConfirm={(close) =>
+        approve.mutate(app.slug, {
+          onSuccess: () => {
+            close()
+            toast.success(t("{{name}} etkinleştirildi.", { name: app.name }))
+          },
+        })
+      }
+      trigger={<Button>{resume ? t("Kurulumu tamamla") : t("Onayla")}</Button>}
+    />
   )
 }

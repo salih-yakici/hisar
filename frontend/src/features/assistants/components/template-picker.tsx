@@ -9,7 +9,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Browse, BrowseCard, optionsOf, type BrowseOption } from "@/components/shared/browse/browse"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import { compareText, formatDate } from "@/lib/format"
 import { matches } from "@/lib/text-search"
 import type { McpCard } from "../api"
@@ -223,19 +223,22 @@ export function TemplateBrowser({
         renderCard={(tpl) => <TemplateCard template={tpl} needs={needs(tpl).chips} onOpen={() => setOpen(tpl)} />}
       />
       {shown.length === 0 && emptyAction}
-      <Sheet open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <SheetContent side="right" className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-          <SheetHeader className="sr-only">
-            <SheetTitle>{open?.name}</SheetTitle>
-            <SheetDescription>{open?.description}</SheetDescription>
-          </SheetHeader>
-          {open && (
-            <div className="p-4 pt-10">
-              <TemplatePreview template={open} actions={actions(open)} />
-            </div>
-          )}
-        </SheetContent>
-      </Sheet>
+      <SidePanel
+        plain
+        open={open !== null}
+        onOpenChange={(o) => !o && setOpen(null)}
+        className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+      >
+        <SidePanelHeader className="sr-only">
+          <SidePanelTitle>{open?.name}</SidePanelTitle>
+          <SidePanelDescription>{open?.description}</SidePanelDescription>
+        </SidePanelHeader>
+        {open && (
+          <div className="p-4 pt-10">
+            <TemplatePreview template={open} actions={actions(open)} />
+          </div>
+        )}
+      </SidePanel>
     </>
   )
 }

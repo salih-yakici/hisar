@@ -8,6 +8,8 @@ import { useDocumentTitle } from "@/hooks/use-document-title"
 import { opsLoginUrl } from "@/features/ops/api"
 import { messageForCode } from "@/lib/errors"
 import { isOpsHost } from "@/lib/ops-host"
+import { InlineError } from "@/components/shared/inline-error"
+import { AuthHeading } from "@/components/shared/auth-heading"
 
 /** Operatör girişi (ADR-029): hisar-ops realm'i, her seferinde parola + doğrulama kodu. Hata kodu ?error= ile
  * geri dönüşten gelir (rol yok, ikinci etken yok). */
@@ -28,15 +30,15 @@ function OpsLoginPage() {
   return (
     <AuthLayout>
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Operatör girişi")}</h1>
+        <AuthHeading>{t("Operatör girişi")}</AuthHeading>
         <p className="text-muted-foreground">
           {t("Fabreon operatör konsolu. Giriş her seferinde parola ve doğrulama uygulamasındaki kodu ister.")}
         </p>
       </div>
       {error && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm">
+        <InlineError className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-foreground">
           {messageForCode(error)}
-        </p>
+        </InlineError>
       )}
       <Button asChild size="lg" className="self-start">
         <a href={opsLoginUrl()}>

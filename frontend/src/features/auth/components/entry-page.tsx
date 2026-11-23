@@ -4,6 +4,7 @@ import { resolveEntry } from "../entry"
 import { useMeWhileWaiting } from "../hooks/use-me"
 import { PendingNotice, ReloginNotice, RejectedNotice, SuspendedNotice, VerifyEmailNotice } from "./entry-notices"
 import { SignupForm } from "./signup-form"
+import { AuthHeading } from "@/components/shared/auth-heading"
 
 /** /onboarding: kiracıya bağlı olmayan her durumun tek ekranı (docs/10 › Kayıt ve başvuru). */
 export function EntryPage() {
@@ -30,7 +31,7 @@ export function EntryPage() {
       return (
         <>
           <section className="flex flex-col gap-2">
-            <h1 className="text-2xl font-medium">{t("Kurumunu kaydet")}</h1>
+            <AuthHeading>{t("Kurumunu kaydet")}</AuthHeading>
             <p className="text-muted-foreground">
               {t("Başvurunu inceleyip onayladığımızda kurum hesabın açılır ve API anahtarı oluşturabilirsin.")}
             </p>

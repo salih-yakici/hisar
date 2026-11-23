@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { errorMessage } from "@/lib/errors"
 import { useApiKeyNames } from "../hooks/use-library"
 import { toVoiceBody, voiceProfileSchema, type VoiceProfileForm } from "../schemas"
 import type { VoiceProfileInput } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kurum sesi oluşturma / düzenleme (tek sütun form; DNA › Formlar). İzinli anahtarlar kurumun API anahtarlarından. */
 export function VoiceProfileFormView({
@@ -100,11 +100,7 @@ export function VoiceProfileFormView({
         />
         {errors.allowedKeys?.message && <p className="text-sm text-destructive">{t(errors.allowedKeys.message)}</p>}
       </fieldset>
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending} className="bg-voice text-voice-foreground hover:bg-voice/90">
           {submitLabel}

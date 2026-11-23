@@ -13,10 +13,10 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChangeRequest } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useApprovals, useApprove, useReject, useWithdraw } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 const KINDS: Record<ChangeRequest["kind"], string> = {
   assistant_publish: k("Asistan yayını"),
@@ -188,11 +188,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
       {r.decision_note && (
         <p className="text-label text-muted-foreground">{t("Gerekçe: {{note}}", { note: r.decision_note })}</p>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error && <InlineError error={error} />}
       {r.status === "pending" &&
         (r.mine ? (
           <div className="flex flex-wrap items-center gap-2">

@@ -17,11 +17,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { errorMessage } from "@/lib/errors"
 import { useApplyTemplateUpdate, useDismissTemplateUpdate, useTemplateUpdate } from "../../hooks/use-assistants"
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** `onApplied`: sihirbaz formu yeni taslakla yeniden kurulur (form değerleri yalnızca ilk açılışta okunur). */
 export function TemplateUpdateBanner({
@@ -132,11 +132,7 @@ function TemplateUpdateDiff({
           {t("Kaydedilmemiş değişikliğin var. Önce kaydet ya da vazgeç, sonra uygula.")}
         </p>
       )}
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       <DialogFooter>
         <Button
           variant="outline"

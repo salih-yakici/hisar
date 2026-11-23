@@ -7,9 +7,9 @@ import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
-import { errorMessage } from "@/lib/errors"
 import { lexiconSchema, type LexiconForm, toLexiconBody } from "../schemas"
 import type { LexiconInput, LexiconKind } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Sözlük kaydı ekleme / düzenleme (tek sütun form; DNA › Formlar). */
 export function LexiconEntryForm({
@@ -93,11 +93,7 @@ export function LexiconEntryForm({
           </div>
         </div>
       )}
-      {!!error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {!!error && <InlineError error={error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           {submitLabel}

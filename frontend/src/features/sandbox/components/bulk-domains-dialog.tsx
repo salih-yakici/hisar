@@ -16,11 +16,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { BulkAdded, DomainKind } from "../api"
 import { useAddSandboxDomains } from "../hooks"
 import { BULK_MAX, parseDomainList } from "../parse"
+import { InlineError } from "@/components/shared/inline-error"
 
 const REASONS: Record<BulkAdded["skipped"][number]["reason"], string> = {
   invalid: k("Geçersiz biçim"),
@@ -144,11 +144,7 @@ export function BulkDomainsDialog({ kind }: { kind: DomainKind }) {
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
-            {add.isError && (
-              <p role="alert" className="text-sm break-words text-destructive">
-                {errorMessage(add.error)}
-              </p>
-            )}
+            {add.isError && <InlineError error={add.error} className="break-words" />}
           </div>
         )}
         <DialogFooter>

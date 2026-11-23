@@ -18,6 +18,7 @@ import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 import { useCreateCollection, useUpdateCollection } from "../hooks/use-collections"
 import { collectionSchemaFor, type CollectionFormInput, type CollectionFormValues } from "../schemas"
 import type { Collection } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["name", "description", "allowed_groups", "view_groups", "edit_groups", "delete_groups"] as const
 
@@ -126,9 +127,9 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
       {(["allowed_groups", "view_groups", "edit_groups", "delete_groups"] as const).map(
         (f) =>
           errors[f]?.message && (
-            <p key={f} role="alert" className="text-xs text-destructive">
+            <InlineError key={f} className="text-xs">
               {t(errors[f].message)}
-            </p>
+            </InlineError>
           )
       )}
       {canChangeAccess && (
@@ -155,11 +156,7 @@ function CollectionForm({ collection, onDone }: { collection?: Collection; onDon
           />
         </div>
       )}
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={pending}>
           {pending ? t("Kaydediliyor…") : collection ? t("Kaydet") : t("Koleksiyon oluştur")}

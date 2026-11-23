@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
+import { AuthHeading } from "@/components/shared/auth-heading"
 
 /** Kiracısı olmayan durumların metinleri — ne olduğunu ve ne yapılacağını söyler. */
 
@@ -10,9 +11,7 @@ export function PendingNotice({ slug }: { slug: string | null }) {
   const { t } = useTranslation()
   return (
     <section aria-labelledby="pending-title" className="flex flex-col gap-3">
-      <h1 id="pending-title" className="text-2xl font-medium">
-        {t("Başvurun inceleniyor")}
-      </h1>
+      <AuthHeading id="pending-title">{t("Başvurun inceleniyor")}</AuthHeading>
       <p className="text-muted-foreground">
         {slug && (
           <>
@@ -33,7 +32,7 @@ export function RejectedNotice() {
   const { t } = useTranslation()
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-medium">{t("Başvurun onaylanmadı")}</h1>
+      <AuthHeading>{t("Başvurun onaylanmadı")}</AuthHeading>
       <p className="text-muted-foreground">
         <Trans
           i18nKey="Şu an bu başvuruyu kabul edemiyoruz. Bilgileri düzeltip yeniden başvurabilir ya da <mail>bizimle iletişime geçebilirsin</mail>."
@@ -50,7 +49,7 @@ export function SuspendedNotice({ tenantName }: { tenantName: string }) {
   const { t } = useTranslation()
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-medium">{t("Kurum hesabı askıda")}</h1>
+      <AuthHeading>{t("Kurum hesabı askıda")}</AuthHeading>
       <p className="text-muted-foreground">
         <Trans
           i18nKey="{{name}} hesabı şu an etkin değil; API anahtarları çalışmıyor. Ayrıntı için kurum yöneticine ya da <mail>desteğe</mail> yaz."
@@ -68,7 +67,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
   const { t } = useTranslation()
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-2xl font-medium">{t("E-postanı doğrula")}</h1>
+      <AuthHeading>{t("E-postanı doğrula")}</AuthHeading>
       <p className="text-muted-foreground">
         <Trans
           i18nKey="<email>{{email}}</email> adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladıktan sonra yeniden giriş yap."
@@ -94,7 +93,7 @@ export function ReloginNotice({ email }: { email: string }) {
   }, [email])
   return (
     <section role="status" className="flex flex-col gap-3">
-      <h1 className="text-2xl font-medium">{t("Başvurun onaylandı")}</h1>
+      <AuthHeading>{t("Başvurun onaylandı")}</AuthHeading>
       <p className="text-muted-foreground">{t("Kurum hesabın hazır, seni panele yönlendiriyoruz…")}</p>
       <div>
         <Button asChild>

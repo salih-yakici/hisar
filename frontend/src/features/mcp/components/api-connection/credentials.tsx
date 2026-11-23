@@ -12,6 +12,7 @@ import { errorMessage } from "@/lib/errors"
 import { useApiDetail, useSaveApiCredentials, useTryApi } from "../../hooks/use-mcp"
 import type { ApiAuth, McpConnection } from "../../types"
 import { AuthFields } from "./auth-fields"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function ApiCredentialsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
   const { t } = useTranslation()
@@ -50,11 +51,7 @@ export function ApiCredentialsForm({ connection, onDone }: { connection: McpConn
         secret={current.secret}
         onChange={(next) => setState({ ...current, ...next })}
       />
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} />}
       <Button type="submit" disabled={save.isPending || detail.isPending}>
         {save.isPending ? t("Kaydediliyor…") : t("Kaydet")}
       </Button>

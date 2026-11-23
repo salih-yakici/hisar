@@ -11,7 +11,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
+import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
 import { useSessionState } from "@/lib/session-state"
 import { matches } from "@/lib/text-search"
 import { useMcpCatalog, useMcpConnections } from "../../hooks/use-mcp"
@@ -202,74 +202,77 @@ function SystemPreview({
     oauth: t("Kişisel hesap (OAuth)"),
   }
   return (
-    <Sheet open={card !== null} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="right" className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
-        {card && (
-          <>
-            <SheetHeader>
-              <div className="flex items-center gap-3">
-                <VendorMark card={card} />
-                <div className="flex min-w-0 flex-col">
-                  <SheetTitle>{card.name}</SheetTitle>
-                  <span className="text-xs text-muted-foreground">
-                    {card.vendor} · {card.category}
-                  </span>
-                </div>
-              </div>
-              <SheetDescription>{card.description}</SheetDescription>
-            </SheetHeader>
-            <div className="flex flex-col gap-4 px-4 pb-6 text-label">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <HostingBadge card={card} />
-                <StatusBadge tone="neutral">{auth[card.auth] ?? card.auth}</StatusBadge>
-              </div>
-              {card.data_leaves ? (
-                <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-3 py-2 text-warning">
-                  <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
-                  {t("Veri dışarı çıkar: sorular ve araç sonuçları {{vendor}} hizmetine gider.", {
-                    vendor: card.vendor,
-                  })}
-                </p>
-              ) : (
-                <p className="text-muted-foreground">
-                  {t("Kurum içi: sunucu kendi veri merkezinde çalışır, veri binadan çıkmaz.")}
-                </p>
-              )}
-              {card.context_required && card.context_label && (
-                <p>
-                  <span className="text-muted-foreground">{t("Bağlanırken istenir")}: </span>
-                  {card.context_label}
-                </p>
-              )}
-              {(card.skills?.length ?? 0) > 0 && (
-                <p>
-                  <span className="text-muted-foreground">{t("Önerilen skill'ler")}: </span>
-                  {card.skills?.join(", ")}
-                </p>
-              )}
-              {connected.length > 0 && (
-                <p className="flex items-center gap-1.5 text-success">
-                  <CheckCircle2Icon aria-hidden className="size-4" />
-                  {t("Kurumunda {{count}} bağlantı var.", { count: connected.length })}
-                  <button
-                    type="button"
-                    onClick={onShowConnections}
-                    className="text-primary underline-offset-2 hover:underline"
-                  >
-                    {t("Bağlantılarım")}
-                  </button>
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button disabled={!card.connectable} onClick={() => onConnect(card)}>
-                  {card.connectable ? (connected.length ? t("Bir bağlantı daha ekle") : t("Bağla")) : t("Yakında")}
-                </Button>
+    <SidePanel
+      plain
+      open={card !== null}
+      onOpenChange={(o) => !o && onClose()}
+      className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
+    >
+      {card && (
+        <>
+          <SidePanelHeader>
+            <div className="flex items-center gap-3">
+              <VendorMark card={card} />
+              <div className="flex min-w-0 flex-col">
+                <SidePanelTitle>{card.name}</SidePanelTitle>
+                <span className="text-xs text-muted-foreground">
+                  {card.vendor} · {card.category}
+                </span>
               </div>
             </div>
-          </>
-        )}
-      </SheetContent>
-    </Sheet>
+            <SidePanelDescription>{card.description}</SidePanelDescription>
+          </SidePanelHeader>
+          <div className="flex flex-col gap-4 px-4 pb-6 text-label">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <HostingBadge card={card} />
+              <StatusBadge tone="neutral">{auth[card.auth] ?? card.auth}</StatusBadge>
+            </div>
+            {card.data_leaves ? (
+              <p className="flex items-start gap-1.5 rounded-md bg-warning/10 px-3 py-2 text-warning">
+                <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+                {t("Veri dışarı çıkar: sorular ve araç sonuçları {{vendor}} hizmetine gider.", {
+                  vendor: card.vendor,
+                })}
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                {t("Kurum içi: sunucu kendi veri merkezinde çalışır, veri binadan çıkmaz.")}
+              </p>
+            )}
+            {card.context_required && card.context_label && (
+              <p>
+                <span className="text-muted-foreground">{t("Bağlanırken istenir")}: </span>
+                {card.context_label}
+              </p>
+            )}
+            {(card.skills?.length ?? 0) > 0 && (
+              <p>
+                <span className="text-muted-foreground">{t("Önerilen skill'ler")}: </span>
+                {card.skills?.join(", ")}
+              </p>
+            )}
+            {connected.length > 0 && (
+              <p className="flex items-center gap-1.5 text-success">
+                <CheckCircle2Icon aria-hidden className="size-4" />
+                {t("Kurumunda {{count}} bağlantı var.", { count: connected.length })}
+                <button
+                  type="button"
+                  onClick={onShowConnections}
+                  className="text-primary underline-offset-2 hover:underline"
+                >
+                  {t("Bağlantılarım")}
+                </button>
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={!card.connectable} onClick={() => onConnect(card)}>
+                {card.connectable ? (connected.length ? t("Bir bağlantı daha ekle") : t("Bağla")) : t("Yakında")}
+              </Button>
+            </div>
+          </div>
+        </>
+      )}
+    </SidePanel>
   )
 }
 

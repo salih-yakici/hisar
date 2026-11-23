@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { errorMessage } from "@/lib/errors"
 import {
   useAccessUsers,
   useAddMember,
@@ -30,6 +29,7 @@ import {
 import type { TenantGroup, TenantRole, User } from "../types"
 import { GroupSsoSection } from "./group-sso"
 import { AccessChangeNote, RoleName } from "./role-name"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Grup ayrıntısı: üyeler (ekle / çıkar), gruba verilen kurum rolleri (tek kaydetmeyle), SSO eşlemesi. */
 export function GroupSheet({
@@ -203,11 +203,7 @@ function Members({
           <p className="text-xs text-muted-foreground">{t("Kendi grup üyeliğini değiştiremezsin.")}</p>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error && <InlineError error={error} />}
     </section>
   )
 }
@@ -299,11 +295,7 @@ function GroupRoles({
         </ul>
       )}
       {block && <p className="text-xs text-muted-foreground">{block}</p>}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} />}
       {!block && custom.length > 0 && (
         <div className="flex justify-end">
           <Button type="button" onClick={onSave} disabled={!dirty || save.isPending}>

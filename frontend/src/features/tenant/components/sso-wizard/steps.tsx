@@ -3,22 +3,12 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { CopyButton } from "@/components/shared/copy-button"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { useSubmitSso, useVerifySsoDomain, useWithdrawSso } from "../../hooks/use-tenant"
 import type { Sso } from "../../types"
 import { ConfigSummary } from "./summary"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function CopyRow({ label, value }: { label: string; value: string }) {
   return (
@@ -52,11 +42,7 @@ export function DomainStep({ sso, onNext }: { sso: Sso; onNext: () => void }) {
         <CopyRow label={t("Tür")} value="TXT" />
         <CopyRow label={t("Değer")} value={sso.dns_value ?? ""} />
       </dl>
-      {verify.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(verify.error)}
-        </p>
-      )}
+      {verify.isError && <InlineError error={verify.error} />}
       <div className="flex flex-wrap items-center justify-end gap-2">
         {verified ? (
           <>
@@ -87,36 +73,30 @@ export function SubmitStep({ sso, onDone }: { sso: Sso; onDone: () => void }) {
           "Gönderince platform operatörü bağlantıyı inceler ve kimlik servisine uygular; genellikle bir iş günü içinde. Onaydan sonra bu sayfadan kapatıp açabilirsin."
         )}
       </p>
-      {submit.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(submit.error)}
-        </p>
-      )}
+      {submit.isError && <InlineError error={submit.error} />}
       <div className="flex flex-wrap justify-between gap-2">
         {sso.status === "draft" || sso.status === "rejected" ? (
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
+          <ConfirmDialog
+            title={t("SSO kurulumu silinsin mi?")}
+            description={t("Girdiğin bağlantı bilgileri ve alan doğrulaması silinir. Baştan kurabilirsin.")}
+            confirmLabel={t("Sil")}
+            pendingLabel={t("Siliniyor…")}
+            destructive={false}
+            mutation={withdraw}
+            onConfirm={(close) =>
+              withdraw.mutate(undefined, {
+                onSuccess: () => {
+                  close()
+                  toast.success(t("Kurulum silindi."))
+                },
+              })
+            }
+            trigger={
               <Button variant="ghost" className="text-destructive hover:text-destructive">
                 {t("Kurulumu sil")}
               </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{t("SSO kurulumu silinsin mi?")}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {t("Girdiğin bağlantı bilgileri ve alan doğrulaması silinir. Baştan kurabilirsin.")}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-                <AlertDialogAction
-                  onClick={() => withdraw.mutate(undefined, { onSuccess: () => toast.success(t("Kurulum silindi.")) })}
-                >
-                  {t("Sil")}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            }
+          />
         ) : (
           <span />
         )}

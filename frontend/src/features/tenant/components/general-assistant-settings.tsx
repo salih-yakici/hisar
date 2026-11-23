@@ -9,11 +9,11 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { cn } from "cn"
 import { useGeneralAssistant, useSaveGeneralAssistant } from "../hooks/use-tenant"
 import type { GeneralAssistant } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 const INSTRUCTIONS_MAX = 4000
 
@@ -93,11 +93,7 @@ function GeneralAssistantForm({ data }: { data: GeneralAssistant }) {
 
       {(dirty || save.isError) && (
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {save.isError && (
-            <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
-              {errorMessage(save.error)}
-            </p>
-          )}
+          {save.isError && <InlineError error={save.error} className="min-w-0 flex-1 text-sm" />}
           <Button
             type="button"
             variant="ghost"

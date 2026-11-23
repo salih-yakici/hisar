@@ -5,11 +5,11 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "cn"
-import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { useDetectWatermark } from "../hooks/use-voice"
 import type { Detection, DetectOrigin } from "../types"
 import { SynthesisList } from "./synthesis-list"
+import { InlineError } from "@/components/shared/inline-error"
 
 const ORIGIN: Record<DetectOrigin, { label: string; tone: "success" | "warning" | "neutral"; text: string }> = {
   tenant: {
@@ -97,11 +97,7 @@ export function DetectPanel() {
         {job.isPending && (
           <p className="text-sm text-muted-foreground">{t("{{name}} denetleniyor…", { name: fileName })}</p>
         )}
-        {job.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(job.error)}
-          </p>
-        )}
+        {job.isError && <InlineError error={job.error} />}
         {!job.isPending && job.data && <Result value={job.data} fileName={fileName} />}
       </div>
 

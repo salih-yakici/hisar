@@ -8,18 +8,8 @@ import { SidePanel } from "@/components/shared/side-panel"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
@@ -117,46 +107,26 @@ export function TasksPanel({ manager }: { manager: boolean }) {
 /** Kurum düzeyinde durdurma: bütün görevler anında durur. */
 function StopAll() {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
   const stop = useStopAllTasks()
-  const confirm = async () => {
-    let done
-    try {
-      done = await stop.mutateAsync()
-    } catch {
-      return
-    }
-    toast.success(t("{{count}} görev durduruldu.", { count: done.count }))
-    setOpen(false)
-  }
+  const confirm = () =>
+    stop.mutateAsync().then((done) => {
+      toast.success(t("{{count}} görev durduruldu.", { count: done.count }))
+    })
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !stop.isPending && setOpen(next)}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("Bütün görevler durdurulsun mu?")}
+      description={t(
+        "Zamanlanmış hiçbir görev çalışmaz; her birini sonra ayrı ayrı başlatabilirsin. Süren koşu kendi sınırlarıyla biter."
+      )}
+      confirmLabel={t("Hepsini durdur")}
+      pendingLabel={t("Durduruluyor…")}
+      mutation={stop}
+      onConfirm={confirm}
+      trigger={
         <Button variant="ghost" className="text-destructive hover:text-destructive">
           {t("Tümünü durdur")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("Bütün görevler durdurulsun mu?")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Zamanlanmış hiçbir görev çalışmaz; her birini sonra ayrı ayrı başlatabilirsin. Süren koşu kendi sınırlarıyla biter."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {stop.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(stop.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={stop.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={stop.isPending}>
-            {stop.isPending ? t("Durduruluyor…") : t("Hepsini durdur")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }

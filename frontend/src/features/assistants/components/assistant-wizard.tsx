@@ -10,6 +10,7 @@ import { toast } from "sonner"
 import { cn } from "cn"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Stepper } from "@/components/shared/stepper"
+import { PageHeader } from "@/components/shared/page-header"
 import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
@@ -32,6 +33,7 @@ import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
 import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "./wizard/values"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -225,19 +227,13 @@ function WizardBody({
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-display">
-              {editing ? assistant.name : t("Yeni asistan")}
-            </h1>
-            <p className="mt-1 text-muted-foreground">
-              {editing
-                ? t("Ayarları adım adım düzenle; kaydetmeden önce dene.")
-                : t("Altı adımda kendi asistanını kur.")}
-            </p>
-          </div>
-          {editing && actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-        </div>
+        <PageHeader
+          title={editing ? assistant.name : t("Yeni asistan")}
+          description={
+            editing ? t("Ayarları adım adım düzenle; kaydetmeden önce dene.") : t("Altı adımda kendi asistanını kur.")
+          }
+          actions={editing && actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : undefined}
+        />
         {editing && assistant.archived_at && (
           <p role="status" className="rounded-lg border border-warning/30 bg-warning/5 px-3 py-2 text-sm">
             {t("Bu asistan arşivde: sohbette, API'de, gömülü pencerede ve görevlerde çalışmaz. Konuşmaları okunur.")}
@@ -345,11 +341,7 @@ function WizardBody({
               openEvaluation={openEvaluation}
             />
           )}
-          {form.formState.errors.root && (
-            <p role="alert" className="text-sm text-destructive">
-              {form.formState.errors.root.message}
-            </p>
-          )}
+          {form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
           {canManage && (
             <div className="flex flex-wrap items-center gap-3 border-t pt-5">
               {step > 0 && (

@@ -9,12 +9,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { usePublishRules, useSavePublishRules } from "../hooks/use-tenant"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { k } from "@/lib/i18n"
 import type { PublishRules } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 type Flag = "four_eyes_publish" | "four_eyes_write" | "four_eyes_skills" | "four_eyes_rules"
 const FLAGS: [Flag, string, string][] = [
@@ -172,19 +172,13 @@ function PublishRulesForm({ data }: { data: PublishRules }) {
           ))}
         </fieldset>
         {!scoreValid && (
-          <p role="alert" className="text-right text-xs text-destructive">
-            {t("Eşik 0–100 arası tam sayı olmalı.")}
-          </p>
+          <InlineError className="text-right text-xs">{t("Eşik 0–100 arası tam sayı olmalı.")}</InlineError>
         )}
       </div>
 
       {(dirty || save.isError) && (
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {save.isError && (
-            <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
-              {errorMessage(save.error)}
-            </p>
-          )}
+          {save.isError && <InlineError error={save.error} className="min-w-0 flex-1 text-sm" />}
           <Button type="button" variant="ghost" disabled={save.isPending} onClick={reset}>
             {t("Vazgeç")}
           </Button>

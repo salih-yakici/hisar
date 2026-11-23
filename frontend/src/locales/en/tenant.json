@@ -173,5 +173,6 @@
   "Saat dilimi kaydedildi; görevler yeni dilimle yeniden kuruluyor.": "Time zone saved; tasks are being rescheduled in the new zone.",
   "Görevlerin çalışma saati, günlük görev sınırı, aylık kullanım dönemi ve analitikteki gün ve saat bu dilimle hesaplanır. Değişiklik bir sonraki gün ya da ay başından geçerli olur.": "Task run times, the daily task limit, the monthly usage period and the days and hours in analytics use this zone. Changes take effect from the next day or month boundary.",
   "Kurumun saat dilimi": "Organization time zone",
-  "Görev saatleri, günlük sınır, aylık kullanım dönemi ve analitik bu dilimle.": "Task times, daily limit, monthly usage period and analytics use this zone."
+  "Görev saatleri, günlük sınır, aylık kullanım dönemi ve analitik bu dilimle.": "Task times, daily limit, monthly usage period and analytics use this zone.",
+  "Kapatılıyor…": "Turning off…"
 }

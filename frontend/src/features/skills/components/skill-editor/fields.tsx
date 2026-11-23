@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { FORMAT_BODY_MAX, TASK_BODY_MAX, TOOL_SCOPES } from "../../schema"
 import type { SkillValues } from "../../schema"
+import { InlineError } from "@/components/shared/inline-error"
 
 type Form = UseFormReturn<SkillValues>
 export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
@@ -168,11 +169,7 @@ export function FilesField({ form }: { form: Form }) {
           <PlusIcon aria-hidden /> {t("Dosya ekle")}
         </Button>
       </div>
-      {errors?.message && (
-        <p role="alert" className="text-xs text-destructive">
-          {t(errors.message)}
-        </p>
-      )}
+      {errors?.message && <InlineError className="text-xs">{t(errors.message)}</InlineError>}
       {files.fields.map((field, i) => (
         <div key={field.id} className="flex flex-col gap-2 rounded-lg border p-3">
           <div className="flex items-end gap-2">

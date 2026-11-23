@@ -15,6 +15,7 @@ import { ReasonDialog } from "./reason-dialog"
 import { TemplateAudienceDialog } from "./template-audience-dialog"
 import { TemplateDraftEditor } from "./template-draft-editor"
 import { TEMPLATE_STATUS } from "./templates-panel"
+import { InlineError } from "@/components/shared/inline-error"
 
 const ACTIONS = {
   draft_saved: k("Taslak kaydedildi"),
@@ -72,12 +73,9 @@ export function TemplateDetail({ slug, preview }: { slug: string; preview: (card
         )}
       </div>
       {d.problem && (
-        <p
-          role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-        >
+        <InlineError className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
           {t("Taslak bugünkü katalog kurallarına uymuyor: {{problem}}", { problem: d.problem })}
-        </p>
+        </InlineError>
       )}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
         <TemplateDraftEditor key={d.updated_at} template={d} />

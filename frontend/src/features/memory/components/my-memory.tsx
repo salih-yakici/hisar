@@ -1,17 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { errorMessage } from "@/lib/errors"
@@ -31,15 +21,6 @@ export function MyMemory() {
     } catch (e) {
       toast.error(errorMessage(e))
     }
-  }
-  const removeAll = async () => {
-    try {
-      await clear.mutateAsync()
-    } catch (e) {
-      toast.error(errorMessage(e))
-      return
-    }
-    toast.success(t("Bütün notlar silindi."))
   }
   return (
     <section aria-labelledby="my-memory-title" className="flex flex-col gap-4">
@@ -66,25 +47,27 @@ export function MyMemory() {
         emptyText={t("Bellek açık bir asistana kalıcı bir tercihini söylediğinde burada görünür.")}
       />
       {(notes.data?.length ?? 0) > 0 && (
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
+        <ConfirmDialog
+          title={t("Bütün notlar silinsin mi?")}
+          description={t("Bu işlem geri alınamaz. Yedeklerdeki kopyalar yedek süresi dolunca gider.")}
+          confirmLabel={t("Tümünü sil")}
+          pendingLabel={t("Siliniyor…")}
+          destructive={false}
+          mutation={clear}
+          onConfirm={(close) =>
+            clear.mutate(undefined, {
+              onSuccess: () => {
+                close()
+                toast.success(t("Bütün notlar silindi."))
+              },
+            })
+          }
+          trigger={
             <Button variant="outline" className="w-fit">
               {t("Tümünü sil")}
             </Button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("Bütün notlar silinsin mi?")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("Bu işlem geri alınamaz. Yedeklerdeki kopyalar yedek süresi dolunca gider.")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-              <AlertDialogAction onClick={() => void removeAll()}>{t("Tümünü sil")}</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          }
+        />
       )}
     </section>
   )

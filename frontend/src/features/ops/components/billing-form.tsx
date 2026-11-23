@@ -7,10 +7,10 @@ import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCurrency, useFormatSpend } from "@/lib/currency"
-import { errorMessage } from "@/lib/errors"
 import { useSetBilling } from "../hooks"
 import { billingSchema, discountOf, toBillingBody, type BillingInput } from "../schemas"
 import type { OpsTenant } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kurum fiyatı ve aylık bütçe (ADR-030): kurum fiyatı = liste × (1 − indirim); bütçe takvim ayı, kurum fiyatıyla.
  * Kaydedince LiteLLM takım bütçesi liste birimine çevrilerek yazılır; aşılınca kurumun çağrıları durur. */
@@ -67,11 +67,7 @@ export function BillingForm({ tenant, monthSpend }: { tenant: OpsTenant; monthSp
             {(aria) => <Input id="ops-budget" inputMode="decimal" {...aria} {...form.register("budget")} />}
           </FormField>
         </div>
-        {save.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(save.error)}
-          </p>
-        )}
+        {save.isError && <InlineError error={save.error} />}
         <div>
           <Button type="submit" disabled={save.isPending || !isDirty}>
             {save.isPending ? t("Kaydediliyor…") : t("Kaydet")}

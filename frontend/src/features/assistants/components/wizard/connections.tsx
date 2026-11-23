@@ -11,6 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { useMcpConnections } from "../../hooks/use-assistants"
 import { CapabilitySection, ToggleCard } from "./parts"
 import type { Form } from "./parts"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Bağlı sistemler (ADR-021): onaylı ve en az bir aracı açık bağlantılar. Seçilenlerde onaylı yazma aracı varsa
@@ -46,6 +47,8 @@ export function McpPicker({ form }: { form: Form }) {
     >
       {connections.isPending ? (
         <LoadingSkeleton rows={1} />
+      ) : connections.isError ? (
+        <InlineError error={connections.error} />
       ) : usable.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           <Trans
@@ -223,9 +226,7 @@ function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: string[]
                 ))}
               </div>
               {form.formState.errors.api_auto_tools?.message && (
-                <p role="alert" className="text-xs text-destructive">
-                  {t(form.formState.errors.api_auto_tools.message)}
-                </p>
+                <InlineError className="text-xs">{t(form.formState.errors.api_auto_tools.message)}</InlineError>
               )}
             </div>
           )}

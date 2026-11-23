@@ -8,13 +8,13 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { toCsv } from "@/lib/csv"
-import { errorMessage } from "@/lib/errors"
 import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
 import { rowProblems } from "../report"
 import type { EvalCase } from "../types"
 import { AgentExpectations } from "./agent-expectations"
 import { RecordPanel } from "./record-panel"
 import { SuggestionPanel } from "./suggestion-panel"
+import { InlineError } from "@/components/shared/inline-error"
 
 type Row = EvalCase & { key: string; terms: string }
 
@@ -188,11 +188,7 @@ export function CaseEditor({
         </ol>
       )}
 
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

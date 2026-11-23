@@ -6,24 +6,14 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { SSO_PROVIDERS, ssoStatus, type SsoProvider } from "@/lib/sso"
 import { useApproveSso, useRejectSso, useRemoveSso, useSsoQueue, useTenantSso } from "../hooks"
 import type { OpsSsoRow } from "../types"
 import { ReasonDialog } from "./reason-dialog"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Kurum SSO onayı (ADR-034): meta veri adresinin kuruma ait olduğunu, alan adının DNS ile kanıtlandığını gör;
@@ -96,39 +86,33 @@ function SsoRow({ row }: { row: OpsSsoRow }) {
           </Button>
           {row.status === "submitted" && (
             <>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
+              <ConfirmDialog
+                title={t("{{name}} için SSO uygulansın mı?", { name: row.tenant_name })}
+                description={t(
+                  "Keycloak'ta kimlik sağlayıcı kurulur; @{{domain}} adresleri girişte kurumun sağlayıcısına yönlenir ve ilk girişte kuruma üye olarak eklenir. İstemci sırrı uygulandıktan sonra veritabanından silinir.",
+                  { domain: row.domain }
+                )}
+                confirmLabel={t("Onayla")}
+                pendingLabel={t("Uygulanıyor…")}
+                destructive={false}
+                mutation={approve}
+                onConfirm={(close) =>
+                  approve.mutate(
+                    { slug: row.tenant_slug },
+                    {
+                      onSuccess: () => {
+                        close()
+                        toast.success(t("{{name}} SSO'su etkin.", { name: row.tenant_name }))
+                      },
+                    }
+                  )
+                }
+                trigger={
                   <Button size="sm" disabled={approve.isPending}>
                     {t("Onayla ve uygula")}
                   </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>
-                      {t("{{name}} için SSO uygulansın mı?", { name: row.tenant_name })}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t(
-                        "Keycloak'ta kimlik sağlayıcı kurulur; @{{domain}} adresleri girişte kurumun sağlayıcısına yönlenir ve ilk girişte kuruma üye olarak eklenir. İstemci sırrı uygulandıktan sonra veritabanından silinir.",
-                        { domain: row.domain }
-                      )}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={() =>
-                        approve.mutate(
-                          { slug: row.tenant_slug },
-                          { onSuccess: () => toast.success(t("{{name}} SSO'su etkin.", { name: row.tenant_name })) }
-                        )
-                      }
-                    >
-                      {t("Onayla")}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                }
+              />
               <ReasonDialog
                 trigger={
                   <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
@@ -177,11 +161,7 @@ function SsoRow({ row }: { row: OpsSsoRow }) {
           )}
         </div>
       </div>
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       {open &&
         (detail.isPending ? (
           <LoadingSkeleton rows={2} />

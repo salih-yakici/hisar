@@ -23,6 +23,7 @@ import { forkSchema, type ForkValues } from "../schemas"
 import type { Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
 import { ReadinessList, useTemplateReadiness, type ReadinessEnv } from "./template-readiness"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** "Kullan" → üç tık: ad, koleksiyonlar, oluştur (docs/10 › Katalog). Talimat sonra, düzenleme ekranında. */
 export function ForkDialog({
@@ -113,11 +114,7 @@ function ForkForm({ template, env, onDone }: { template: Template; env: Readines
           <p className="text-xs text-destructive">{t(errors.collection_ids.message)}</p>
         )}
       </div>
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={create.isPending}>
           {create.isPending ? t("Oluşturuluyor…") : t("Asistanı oluştur")}

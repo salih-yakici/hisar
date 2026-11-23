@@ -4,17 +4,7 @@ import { cn } from "cn"
 
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import type { Conversation } from "@/lib/chat/api"
 import { GROUP_LABELS, groupByDay } from "../grouping"
@@ -95,25 +85,19 @@ export function ConversationList({
           </section>
         ))}
       </nav>
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
+      <ConfirmDialog
+        title={t("Tüm sohbet geçmişin silinsin mi?")}
+        description={t("Bütün asistan ve koleksiyon sohbetlerin kalıcı olarak silinir. Geri alınamaz.")}
+        confirmLabel={t("Hepsini sil")}
+        pendingLabel={t("Siliniyor…")}
+        destructive={false}
+        onConfirm={onDeleteAll}
+        trigger={
           <Button variant="ghost" size="sm" className="self-start text-muted-foreground">
             {t("Tüm sohbet geçmişimi sil")}
           </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("Tüm sohbet geçmişin silinsin mi?")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("Bütün asistan ve koleksiyon sohbetlerin kalıcı olarak silinir. Geri alınamaz.")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void onDeleteAll()}>{t("Hepsini sil")}</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        }
+      />
     </div>
   )
 }

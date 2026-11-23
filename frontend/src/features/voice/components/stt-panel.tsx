@@ -9,13 +9,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { errorMessage } from "@/lib/errors"
 import { transcriptionExamples } from "../examples"
 import { useRecorder } from "../hooks/use-recorder"
 import { useTranscribe } from "../hooks/use-voice"
 import type { TranscriptSegment } from "../types"
 import { recordingToWav } from "../wav"
 import { CodeDialog } from "./code-dialog"
+import { InlineError } from "@/components/shared/inline-error"
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
 
@@ -109,9 +109,9 @@ export function SttPanel() {
         <CodeDialog examples={transcriptionExamples(PUBLIC_API_URL, language, prompt.trim())} />
       </div>
       {recorder.state === "denied" && (
-        <p role="alert" className="text-sm text-destructive">
+        <InlineError>
           {t("Mikrofon izni verilmedi. Tarayıcının adres çubuğundan izin verip tekrar dene ya da dosya yükle.")}
-        </p>
+        </InlineError>
       )}
       {recorder.state === "unsupported" && (
         <p className="text-sm text-muted-foreground">{t("Bu tarayıcı kayıt desteklemiyor; dosya yükleyebilirsin.")}</p>
@@ -119,11 +119,7 @@ export function SttPanel() {
 
       <div aria-live="polite" aria-busy={busy}>
         {busy && <p className="text-sm text-muted-foreground">{t("Yazıya dökülüyor…")}</p>}
-        {job.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(job.error)}
-          </p>
-        )}
+        {job.isError && <InlineError error={job.error} />}
         {!busy && !result && !job.isError && (
           <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
             {t("Mikrofonla konuş ya da bir kayıt yükle; metin, zaman aralıkları ve güven burada görünür.")}

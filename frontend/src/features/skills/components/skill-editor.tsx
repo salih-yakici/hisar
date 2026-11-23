@@ -18,6 +18,8 @@ import { KindPicker, BodyField, FilesField, ToolScopeField } from "./skill-edito
 import { SkillLifecycleStrip } from "./skill-editor/lifecycle"
 import { SkillUsageCard, DeleteSkillButton } from "./skill-editor/usage"
 import { SkillVersions } from "./skill-editor/versions"
+import { InlineError } from "@/components/shared/inline-error"
+import { PageHeader } from "@/components/shared/page-header"
 
 const FIELDS = ["slug", "title", "kind", "category", "description", "body", "files"] as const
 function valuesOf(s: TenantSkill): SkillValues {
@@ -95,17 +97,11 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Skill'ler")}
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words sm:text-display">
-              {skill ? skill.title : t("Yeni skill")}
-            </h1>
-            <p className="mt-1 text-muted-foreground">
-              {t("Asistanların bir işi kurumunun kurallarına göre yapması için yönerge yaz.")}
-            </p>
-          </div>
-          {skill && <DeleteSkillButton skill={skill} onDeleted={() => navigate({ to: "/skills" })} />}
-        </div>
+        <PageHeader
+          title={skill ? skill.title : t("Yeni skill")}
+          description={t("Asistanların bir işi kurumunun kurallarına göre yapması için yönerge yaz.")}
+          actions={skill && <DeleteSkillButton skill={skill} onDeleted={() => navigate({ to: "/skills" })} />}
+        />
         {skill && <SkillLifecycleStrip skill={skill} formDirty={isDirty} />}
       </div>
 
@@ -175,11 +171,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
           <ToolScopeField form={form} />
           <FilesField form={form} />
         </fieldset>
-        {form.formState.errors.root && (
-          <p role="alert" className="text-sm text-destructive">
-            {form.formState.errors.root.message}
-          </p>
-        )}
+        {form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
         <div className="flex flex-wrap items-center gap-3 border-t pt-5">
           <Button type="submit" disabled={pending || (editing && !isDirty)}>
             <CheckIcon aria-hidden />

@@ -14,6 +14,7 @@ import { McpPicker } from "./connections"
 import { DelegatesCard } from "./delegates"
 import { CapabilitySection, StepHead, ToggleCard } from "./parts"
 import type { Form } from "./parts"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function StepCapabilities({
   form,
@@ -101,6 +102,8 @@ export function StepCapabilities({
       >
         {skills.isPending ? (
           <LoadingSkeleton rows={2} />
+        ) : skills.isError ? (
+          <InlineError error={skills.error} />
         ) : (
           <Controller
             control={form.control}
@@ -108,7 +111,7 @@ export function StepCapabilities({
             render={({ field }) => (
               <div className="flex flex-col gap-4">
                 {missing.length > 0 && (
-                  <p role="alert" className="flex flex-wrap items-center gap-2 text-label text-destructive">
+                  <InlineError className="flex flex-wrap items-center gap-2 text-label">
                     {t("Artık bulunmayan skill seçili: {{names}}.", { names: missing.join(", ") })}
                     <Button
                       type="button"
@@ -118,7 +121,7 @@ export function StepCapabilities({
                     >
                       {t("Seçimden çıkar")}
                     </Button>
-                  </p>
+                  </InlineError>
                 )}
                 {groups
                   .filter((g) => g.list.length > 0)

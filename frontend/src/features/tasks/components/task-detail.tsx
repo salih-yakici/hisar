@@ -11,16 +11,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Skeleton } from "@/components/ui/skeleton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage, messageForCode } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
@@ -296,46 +287,26 @@ function RunRow({
 
 function DeleteTask({ task }: { task: Task }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
   const remove = useDeleteTask()
   const navigate = useNavigate()
-  const confirm = async () => {
-    try {
-      await remove.mutateAsync(task.id)
-    } catch {
-      return
-    }
-    toast.success(t("“{{name}}” görevi silindi.", { name: task.name }))
-    void navigate({ to: "/tasks" })
-  }
+  const confirm = () =>
+    remove.mutateAsync(task.id).then(() => {
+      toast.success(t("“{{name}}” görevi silindi.", { name: task.name }))
+      void navigate({ to: "/tasks" })
+    })
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("“{{name}}” silinsin mi?", { name: task.name })}
+      description={t("Zamanlama kaldırılır; geçmiş koşuların kaydı Analitik › Koşular'da kalır.")}
+      confirmLabel={t("Görevi sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      onConfirm={confirm}
+      trigger={
         <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
           {t("Sil")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” silinsin mi?", { name: task.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("Zamanlama kaldırılır; geçmiş koşuların kaydı Analitik › Koşular'da kalır.")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {remove.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
-            {remove.isPending ? t("Siliniyor…") : t("Görevi sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }

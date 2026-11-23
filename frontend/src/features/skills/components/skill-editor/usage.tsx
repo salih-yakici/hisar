@@ -1,23 +1,12 @@
 /** Skill'i kullanan asistanlar ve silme. */
-import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { FileTextIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import type { TenantSkill } from "../../api"
 import { useDeleteSkill, useSkillUsage } from "../../hooks/use-skills"
 
@@ -68,64 +57,40 @@ export function SkillUsageCard({ skill }: { skill: TenantSkill }) {
 }
 export function DeleteSkillButton({ skill, onDeleted }: { skill: TenantSkill; onDeleted: () => void }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
   const remove = useDeleteSkill()
   const usage = useSkillUsage(skill.slug)
   const users = usage.data?.length ?? 0
-  const confirm = async () => {
-    try {
-      await remove.mutateAsync(skill.slug)
-    } catch {
-      return
-    }
-    toast.success(t("“{{name}}” silindi.", { name: skill.title }))
-    onDeleted()
-  }
+  const confirm = () =>
+    remove.mutateAsync(skill.slug).then(() => {
+      toast.success(t("“{{name}}” silindi.", { name: skill.title }))
+      onDeleted()
+    })
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (remove.isPending) return
-        setOpen(next)
-        if (!next) remove.reset()
-      }}
-    >
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("“{{name}}” silinsin mi?", { name: skill.title })}
+      description={
+        users > 0
+          ? t(
+              "{{count}} asistan bu skill'i kullanıyor. Yayındaki asistanlar kendi kopyalarıyla çalışmayı sürdürür; taslaklarda seçim düşer ve bir sonraki kayıtta kaldırman gerekir.",
+              { count: users }
+            )
+          : t("Skill ve bütün sürümleri silinir. Geri alınamaz.")
+      }
+      confirmLabel={t("Skill'i sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      onConfirm={confirm}
+      trigger={
         <Button variant="outline" className="text-destructive hover:text-destructive">
           {t("Sil")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” silinsin mi?", { name: skill.title })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {users > 0
-              ? t(
-                  "{{count}} asistan bu skill'i kullanıyor. Yayındaki asistanlar kendi kopyalarıyla çalışmayı sürdürür; taslaklarda seçim düşer ve bir sonraki kayıtta kaldırman gerekir.",
-                  { count: users }
-                )
-              : t("Skill ve bütün sürümleri silinir. Geri alınamaz.")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {users > 0 && (
-          <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-label break-words">
-            {t("Etkilenecek asistanlar: {{names}}", { names: (usage.data ?? []).map((u) => u.name).join(", ") })}
-          </p>
-        )}
-        {remove.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-            {remove.isPending ? t("Siliniyor…") : t("Skill'i sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    >
+      {users > 0 && (
+        <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-label break-words">
+          {t("Etkilenecek asistanlar: {{names}}", { names: (usage.data ?? []).map((u) => u.name).join(", ") })}
+        </p>
+      )}
+    </ConfirmDialog>
   )
 }

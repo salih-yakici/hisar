@@ -15,6 +15,7 @@ import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { Task } from "../api"
 import { useRequestAutonomy, useTaskAutonomy, useWithdrawAutonomy } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 const LABELS: Record<string, string> = {
   rules: k("Kural"),
@@ -86,9 +87,7 @@ export function TaskAutonomySection({ task }: { task: Task }) {
       {gate.isPending ? (
         <LoadingSkeleton rows={2} />
       ) : gate.isError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(gate.error)}
-        </p>
+        <InlineError error={gate.error} />
       ) : (
         <>
           <h3 className="text-sm font-medium">

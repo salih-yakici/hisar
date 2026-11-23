@@ -6,18 +6,8 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { PageHeader } from "@/components/shared/page-header"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { grafanaTenantLogsUrl } from "../api"
 import { useOpsTools, useReactivate, useSuspend, useTenant } from "../hooks"
@@ -127,49 +117,25 @@ function ReactivateButton({ tenant }: { tenant: OpsTenant }) {
   const [open, setOpen] = useState(false)
   const reactivate = useReactivate()
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(next) => {
-        if (reactivate.isPending) return
-        setOpen(next)
-        if (!next) reactivate.reset()
-      }}
-    >
-      <AlertDialogTrigger asChild>
-        <Button>{t("Geri aç")}</Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("{{name}} yeniden etkinleşsin mi?", { name: tenant.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t("API anahtarlarının engeli kalkar, portal erişimi döner.")}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {reactivate.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(reactivate.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={reactivate.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button
-            disabled={reactivate.isPending}
-            onClick={() =>
-              reactivate.mutate(tenant.slug, {
-                onSuccess: () => {
-                  setOpen(false)
-                  toast.success(t("{{name}} yeniden etkin.", { name: tenant.name }))
-                },
-              })
-            }
-          >
-            {reactivate.isPending ? t("Açılıyor…") : t("Geri aç")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      onOpenChange={setOpen}
+      title={t("{{name}} yeniden etkinleşsin mi?", { name: tenant.name })}
+      description={t("API anahtarlarının engeli kalkar, portal erişimi döner.")}
+      confirmLabel={t("Geri aç")}
+      pendingLabel={t("Açılıyor…")}
+      destructive={false}
+      mutation={reactivate}
+      onConfirm={(close) =>
+        reactivate.mutate(tenant.slug, {
+          onSuccess: () => {
+            close()
+            toast.success(t("{{name}} yeniden etkin.", { name: tenant.name }))
+          },
+        })
+      }
+      trigger={<Button>{t("Geri aç")}</Button>}
+    />
   )
 }
 

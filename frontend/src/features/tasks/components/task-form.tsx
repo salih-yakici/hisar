@@ -11,13 +11,13 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { useTenantTimezone } from "@/lib/tenant-limits/hooks"
 import type { Task, TaskInput } from "../api"
 import { useCreateTask, useTaskTemplates, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
 import type { Preset, Schedule } from "../schedule"
+import { InlineError } from "@/components/shared/inline-error"
 
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const
 const LEVEL_HELP = {
@@ -291,11 +291,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           onCheckedChange={setEmailResult}
         />
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error && <InlineError error={error} />}
       <Button
         type="submit"
         disabled={saving || name.trim().length < 2 || !assistantId || !instructions.trim() || !toCron(schedule)}

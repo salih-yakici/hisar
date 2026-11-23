@@ -8,12 +8,12 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useRestoreVersion, useVersion, useVersions } from "../../hooks/use-assistants"
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Sürümler (Dene ve yayınla sekmesi): liste, seçilen sürümün taslakla farkı, "Bu sürüme dön". */
 export function VersionsPanel({ assistant }: { assistant: Assistant }) {
@@ -123,11 +123,7 @@ function VersionDetail({ assistant, version }: { assistant: Assistant; version: 
           )}
         </p>
       )}
-      {restore.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(restore.error)}
-        </p>
-      )}
+      {restore.isError && <InlineError error={restore.error} />}
       <DiffView diff={diff} />
     </section>
   )

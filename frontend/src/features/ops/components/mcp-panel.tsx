@@ -6,11 +6,11 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useMcpPending, useReviewMcp } from "../hooks"
 import type { OpsMcp } from "../types"
 import { ReasonDialog } from "./reason-dialog"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** MCP bağlantı onayı (ADR-021): adresi ve kartı gözden geçir; bulut barındırmada veri kurum dışına çıkar. */
 export function McpPanel() {
@@ -51,11 +51,7 @@ function McpRow({ item }: { item: OpsMcp }) {
         <span className="text-xs text-muted-foreground">
           {t("{{tenant}} · {{when}}", { tenant: item.tenant_slug, when: formatDateTime(item.created_at) })}
         </span>
-        {review.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(review.error)}
-          </p>
-        )}
+        {review.isError && <InlineError error={review.error} />}
       </div>
       <div className="flex shrink-0 gap-2">
         <Button

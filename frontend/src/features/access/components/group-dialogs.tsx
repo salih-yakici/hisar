@@ -5,15 +5,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { FormField } from "@/components/shared/form-field"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -25,12 +17,12 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { ApiError } from "@/lib/api-error"
-import { errorMessage } from "@/lib/errors"
 import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { useCreateGroup, useDeleteGroup } from "../hooks/use-access"
 import { groupSchema, type GroupFormValues } from "../schemas"
 import type { TenantGroup } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Grup aç: kök grup ya da `parent`'ın alt grubu (YT3 K4); ad tek segment, yol üst grubun yolu + ad. Derinlik sınırı
@@ -112,11 +104,7 @@ function CreateGroupForm({ parent, onDone }: { parent: string | null; onDone: ()
           />
         )}
       </FormField>
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={create.isPending}>
           {create.isPending ? t("Açılıyor…") : t("Grubu aç")}
@@ -173,105 +161,87 @@ export function DeleteGroupDialog({
   const inUse = code === "group_in_use"
   const sole = code === "group_sole_access"
 
-  const confirm = () => {
+  const confirm = (close: () => void) => {
     if (!group) return
     remove.mutate(
       { name: group.name, force: inUse },
       {
         onSuccess: () => {
           toast.success(t("“{{name}}” grubu silindi.", { name: group.name }))
-          onOpenChange(false)
+          close()
         },
       }
     )
   }
 
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={!!group}
-      onOpenChange={(next) => {
-        if (remove.isPending) return
-        onOpenChange(next)
-        if (!next) remove.reset()
-      }}
+      onOpenChange={onOpenChange}
+      title={t("“{{name}}” grubu silinsin mi?", { name: group?.name ?? "" })}
+      description={t(
+        "Grup alt gruplarıyla birlikte Keycloak'tan silinir; üyeler bu gruplardan gelen izinleri en geç 5 dakikada kaybeder."
+      )}
+      confirmLabel={inUse ? t("Yine de sil") : t("Grubu sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      showError={!inUse && !sole}
+      hideConfirm={sole}
+      cancelLabel={sole ? t("Kapat") : undefined}
+      onConfirm={confirm}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
-            {t("“{{name}}” grubu silinsin mi?", { name: group?.name ?? "" })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
+      {inUse && (
+        <InlineError as="div" className="flex flex-col gap-2 text-sm text-warning">
+          <p>{t("Grup ağacı kullanılıyor:")}</p>
+          <UsageList error={remove.error} />
+          <p>
             {t(
-              "Grup alt gruplarıyla birlikte Keycloak'tan silinir; üyeler bu gruplardan gelen izinleri en geç 5 dakikada kaybeder."
+              "Onaylarsan grup ve alt grupları asistan, koleksiyon, bağlantı ve seslerin erişim listelerinden de çıkar."
             )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {inUse && (
-          <div role="alert" className="flex flex-col gap-2 text-sm text-warning">
-            <p>{t("Grup ağacı kullanılıyor:")}</p>
-            <UsageList error={remove.error} />
-            <p>
-              {t(
-                "Onaylarsan grup ve alt grupları asistan, koleksiyon, bağlantı ve seslerin erişim listelerinden de çıkar."
-              )}
-            </p>
-          </div>
-        )}
-        {sole && (
-          <div role="alert" className="flex flex-col gap-2 text-sm text-destructive">
-            <p>
-              {t(
-                "Bu grup (ya da alt grubu) bazı kaynakların tek “Kullananlar” grubu. Silinirse liste boşalır ve kaynak kurumdaki herkese açılır; bu yüzden silinmez."
-              )}
-            </p>
-            <UsageList error={remove.error} />
-            <p>
-              {t(
-                "Önce bu kaynakların erişimini değiştir (başka bir grup ekle ya da kaynağı arşivle), sonra yeniden dene."
-              )}
-            </p>
-            <p className="flex flex-wrap gap-x-3">
-              {detail(remove.error, "assistants") > 0 && (
-                <Link to="/assistants" className="font-medium text-primary underline-offset-4 hover:underline">
-                  {t("Asistanlara git")}
-                </Link>
-              )}
-              {detail(remove.error, "collections") > 0 && (
-                <Link to="/collections" className="font-medium text-primary underline-offset-4 hover:underline">
-                  {t("Koleksiyonlara git")}
-                </Link>
-              )}
-              {detail(remove.error, "connections") > 0 && (
-                <Link
-                  to="/mcp"
-                  search={{ tab: "connections" }}
-                  className="font-medium text-primary underline-offset-4 hover:underline"
-                >
-                  {t("Bağlantılara git")}
-                </Link>
-              )}
-              {detail(remove.error, "voices") > 0 && (
-                <Link to="/voice/library" className="font-medium text-primary underline-offset-4 hover:underline">
-                  {t("Ses kütüphanesine git")}
-                </Link>
-              )}
-            </p>
-          </div>
-        )}
-        {remove.isError && !inUse && !sole && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
           </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{sole ? t("Kapat") : t("Vazgeç")}</AlertDialogCancel>
-          {!sole && (
-            <Button variant="destructive" onClick={confirm} disabled={remove.isPending}>
-              {remove.isPending ? t("Siliniyor…") : inUse ? t("Yine de sil") : t("Grubu sil")}
-            </Button>
-          )}
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </InlineError>
+      )}
+      {sole && (
+        <InlineError as="div" className="flex flex-col gap-2 text-sm">
+          <p>
+            {t(
+              "Bu grup (ya da alt grubu) bazı kaynakların tek “Kullananlar” grubu. Silinirse liste boşalır ve kaynak kurumdaki herkese açılır; bu yüzden silinmez."
+            )}
+          </p>
+          <UsageList error={remove.error} />
+          <p>
+            {t(
+              "Önce bu kaynakların erişimini değiştir (başka bir grup ekle ya da kaynağı arşivle), sonra yeniden dene."
+            )}
+          </p>
+          <p className="flex flex-wrap gap-x-3">
+            {detail(remove.error, "assistants") > 0 && (
+              <Link to="/assistants" className="font-medium text-primary underline-offset-4 hover:underline">
+                {t("Asistanlara git")}
+              </Link>
+            )}
+            {detail(remove.error, "collections") > 0 && (
+              <Link to="/collections" className="font-medium text-primary underline-offset-4 hover:underline">
+                {t("Koleksiyonlara git")}
+              </Link>
+            )}
+            {detail(remove.error, "connections") > 0 && (
+              <Link
+                to="/mcp"
+                search={{ tab: "connections" }}
+                className="font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t("Bağlantılara git")}
+              </Link>
+            )}
+            {detail(remove.error, "voices") > 0 && (
+              <Link to="/voice/library" className="font-medium text-primary underline-offset-4 hover:underline">
+                {t("Ses kütüphanesine git")}
+              </Link>
+            )}
+          </p>
+        </InlineError>
+      )}
+    </ConfirmDialog>
   )
 }

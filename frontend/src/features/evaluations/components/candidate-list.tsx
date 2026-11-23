@@ -19,11 +19,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useAcceptCandidate, useDismissCandidate, useEvalCandidates } from "../hooks/use-evaluations"
 import type { EvalCandidate } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Aday kartında cevap düz metin: kalın / italik işaretleri gösterilmez. */
 const plain = (text: string) => text.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(^|\s)\*(\S.*?)\*(?=\s|$)/g, "$1$2")
@@ -138,11 +138,7 @@ function CandidateRow({
           </div>
         )}
       </dl>
-      {dismiss.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(dismiss.error)}
-        </p>
-      )}
+      {dismiss.isError && <InlineError error={dismiss.error} />}
       <div className="flex gap-2">
         <Button size="sm" onClick={onAccept}>
           {t("Sete ekle")}
@@ -282,11 +278,7 @@ function AcceptDialog({
               <Input id="candidate-label" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} />
             </div>
           </div>
-          {accept.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {errorMessage(accept.error)}
-            </p>
-          )}
+          {accept.isError && <InlineError error={accept.error} />}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("Vazgeç")}

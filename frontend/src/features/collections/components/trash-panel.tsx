@@ -2,7 +2,6 @@
  * Silinenler (YT3 K12 c): silinen doküman aramadan hemen çıkar, `retention_days` gün geri alınır, süre dolunca
  * kalıcı silinir. Geri alma düzenleyene; hemen imha (KVKK) yalnızca koleksiyon silme izni olana.
  */
-import { useState } from "react"
 import { ArchiveRestoreIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -10,16 +9,7 @@ import { toast } from "sonner"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { formatBytes, formatDate } from "@/lib/format"
@@ -107,55 +97,27 @@ function RestoreButton({ document: d }: { document: DocumentItem }) {
 
 function PurgeButton({ document: d }: { document: DocumentItem }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
   const purge = usePurgeDocument()
-  const confirm = async () => {
-    try {
-      await purge.mutateAsync(d.id)
-    } catch {
-      return
-    }
-    setOpen(false)
-    toast.success(t("“{{name}}” kalıcı olarak silindi.", { name: d.filename }))
-  }
+  const confirm = () =>
+    purge.mutateAsync(d.id).then(() => {
+      toast.success(t("“{{name}}” kalıcı olarak silindi.", { name: d.filename }))
+    })
   return (
-    <AlertDialog
-      open={open}
-      onOpenChange={(next) => {
-        if (purge.isPending) return
-        setOpen(next)
-        if (!next) purge.reset()
-      }}
-    >
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("“{{name}}” hemen kalıcı silinsin mi?", { name: d.filename })}
+      description={t(
+        "Geri alınamaz. Kişisel veri silme talebi gibi beklenemeyen durumlar için: doküman, sürümleri ve ham dosyası süre dolmadan silinir."
+      )}
+      confirmLabel={t("Kalıcı olarak sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={purge}
+      onConfirm={confirm}
+      trigger={
         <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive">
           <span aria-hidden="true">{t("Hemen sil")}</span>
           <span className="sr-only">{t("{{name}} dokümanını hemen kalıcı sil", { name: d.filename })}</span>
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-all">
-            {t("“{{name}}” hemen kalıcı silinsin mi?", { name: d.filename })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Geri alınamaz. Kişisel veri silme talebi gibi beklenemeyen durumlar için: doküman, sürümleri ve ham dosyası süre dolmadan silinir."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {purge.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(purge.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={purge.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={purge.isPending}>
-            {purge.isPending ? t("Siliniyor…") : t("Kalıcı olarak sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
+import { PageHeader } from "@/components/shared/page-header"
 
 export type Crumb = { label: string; onSelect?: () => void }
 export type FilterChip = { key: string; label: string; onRemove?: () => void }
@@ -45,33 +46,33 @@ export function DrillHeader({
           ))}
         </ol>
       </nav>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {subtitle && <p className="text-muted-foreground">{subtitle}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {chips.map((c) => (
-            <span
-              key={c.key}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 pr-1 pl-3 text-label"
-            >
-              {c.label}
-              {c.onRemove && (
-                <button
-                  type="button"
-                  onClick={c.onRemove}
-                  aria-label={t("Süzgeci kaldır: {{label}}", { label: c.label })}
-                  className="flex size-6 items-center justify-center rounded-full outline-none hover:bg-warning/20 focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  <XIcon aria-hidden className="size-3.5" />
-                </button>
-              )}
-            </span>
-          ))}
-          {actions}
-        </div>
-      </div>
+      <PageHeader
+        title={title}
+        description={subtitle}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {chips.map((c) => (
+              <span
+                key={c.key}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 pr-1 pl-3 text-label"
+              >
+                {c.label}
+                {c.onRemove && (
+                  <button
+                    type="button"
+                    onClick={c.onRemove}
+                    aria-label={t("Süzgeci kaldır: {{label}}", { label: c.label })}
+                    className="flex size-6 items-center justify-center rounded-full outline-none hover:bg-warning/20 focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    <XIcon aria-hidden className="size-3.5" />
+                  </button>
+                )}
+              </span>
+            ))}
+            {actions}
+          </div>
+        }
+      />
     </header>
   )
 }

@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { batchSchema, toBatchBody, type BatchForm } from "../schemas"
 import type { BatchInput } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Yeni toplu iş (tek sütun form; DNA › Formlar). Kayıtlar oluşturduktan sonra işin sayfasında eklenir. */
 export function BatchFormView({
@@ -71,11 +71,7 @@ export function BatchFormView({
           </span>
         </span>
       </label>
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending} className="bg-voice text-voice-foreground hover:bg-voice/90">
           {pending ? t("Oluşturuluyor…") : t("Oluştur ve kayıt ekle")}

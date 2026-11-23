@@ -2,20 +2,11 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { errorMessage } from "@/lib/errors"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { cn } from "cn"
 import type { InternetMode } from "../api"
 import { useSetSandboxInternet } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kurumun internet kipi (IE, ADR-081): izin listesi (varsayılan) ya da bütün internet (engel listesi dışında).
  * Açık kipe geçiş riski açıkça yazan onayla; geri dönüş onaysız (daha dar). Karar kurumun. */
@@ -65,51 +56,45 @@ export function InternetModeChooser({ mode }: { mode: InternetMode }) {
             </label>
           ))}
         </div>
-        {set.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(set.error)}
-          </p>
-        )}
+        {set.isError && <InlineError error={set.error} />}
       </fieldset>
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("Bütün internete açılsın mı?")}</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-                <p>
-                  {t(
-                    "Kod çalıştırma ve web tarayıcısı engel listesindekiler dışında her genel siteye HTTPS ile çıkabilir."
-                  )}
-                </p>
-                <ul className="list-disc space-y-1 pl-5">
-                  <li>
-                    {t(
-                      "Sayfa açmak ve okumak onaysızdır. Bir sayfaya gizlenmiş talimat, ajanı başka bir siteyi açmaya yönlendirebilir; adres satırındaki bilgiyle veri o siteye taşınabilir."
-                    )}
-                  </li>
-                  <li>{t("Tıklama, yazma ve form gönderme yine onay ister.")}</li>
-                  <li>{t("İç ağa ve özel adreslere her kipte çıkış yoktur; düz HTTP kapalıdır.")}</li>
-                  <li>{t("Çıkılan her alan adı kayda geçer; bu değişiklik de denetim kaydına yazılır.")}</li>
-                </ul>
-                <p>{t("İzin listen silinmez; İzin listesi kipine dönünce yeniden geçerli olur.")}</p>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() =>
-                set.mutate("open", {
-                  onSuccess: () => toast.success(t("Bütün internet açıldı. Engellemek istediklerini listeye ekle.")),
-                })
-              }
-            >
-              {t("Bütün internete aç")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("Bütün internete açılsın mı?")}
+        description={
+          <>
+            <p>
+              {t(
+                "Kod çalıştırma ve web tarayıcısı engel listesindekiler dışında her genel siteye HTTPS ile çıkabilir."
+              )}
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                {t(
+                  "Sayfa açmak ve okumak onaysızdır. Bir sayfaya gizlenmiş talimat, ajanı başka bir siteyi açmaya yönlendirebilir; adres satırındaki bilgiyle veri o siteye taşınabilir."
+                )}
+              </li>
+              <li>{t("Tıklama, yazma ve form gönderme yine onay ister.")}</li>
+              <li>{t("İç ağa ve özel adreslere her kipte çıkış yoktur; düz HTTP kapalıdır.")}</li>
+              <li>{t("Çıkılan her alan adı kayda geçer; bu değişiklik de denetim kaydına yazılır.")}</li>
+            </ul>
+            <p>{t("İzin listen silinmez; İzin listesi kipine dönünce yeniden geçerli olur.")}</p>
+          </>
+        }
+        confirmLabel={t("Bütün internete aç")}
+        pendingLabel={t("Açılıyor…")}
+        destructive={false}
+        mutation={set}
+        onConfirm={(close) =>
+          set.mutate("open", {
+            onSuccess: () => {
+              close()
+              toast.success(t("Bütün internet açıldı. Engellemek istediklerini listeye ekle."))
+            },
+          })
+        }
+      />
     </>
   )
 }

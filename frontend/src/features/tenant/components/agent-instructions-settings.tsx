@@ -8,10 +8,10 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { useAgentSettings, useSaveAgentSettings } from "../hooks/use-tenant"
 import type { AgentSettings } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 const INSTRUCTIONS_MAX = 4000
 
@@ -87,11 +87,7 @@ function AgentInstructionsForm({ data }: { data: AgentSettings }) {
 
       {(dirty || save.isError) && (
         <div className="flex flex-wrap items-center justify-end gap-3">
-          {save.isError && (
-            <p role="alert" className="min-w-0 flex-1 text-sm text-destructive">
-              {errorMessage(save.error)}
-            </p>
-          )}
+          {save.isError && <InlineError error={save.error} className="min-w-0 flex-1 text-sm" />}
           <Button
             type="button"
             variant="ghost"

@@ -10,7 +10,6 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { WEBHOOK_EVENTS, type Webhook, type WebhookEvent } from "../api"
@@ -23,6 +22,7 @@ import {
   useWebhookDeliveries,
   useWebhooks,
 } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 const EVENT_LABEL: Record<WebhookEvent, string> = {
   "run.requires_action": k("Onay bekliyor"),
@@ -154,11 +154,7 @@ function AddWebhook({ onCreated }: { onCreated: (url: string, secret: string) =>
           </label>
         ))}
       </fieldset>
-      {create.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(create.error)}
-        </p>
-      )}
+      {create.isError && <InlineError error={create.error} />}
       <Button type="submit" className="self-start" disabled={!url.trim() || !events.length || create.isPending}>
         <PlusIcon aria-hidden /> {create.isPending ? t("Ekleniyor…") : t("Webhook ekle")}
       </Button>
@@ -257,11 +253,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
           </Button>
         )}
       </div>
-      {error != null && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error != null && <InlineError error={error} />}
       {open &&
         (deliveries.isPending ? (
           <LoadingSkeleton rows={1} />

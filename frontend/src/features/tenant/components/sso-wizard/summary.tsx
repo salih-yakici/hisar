@@ -2,17 +2,7 @@
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { SSO_PROVIDERS } from "@/lib/sso"
@@ -68,26 +58,28 @@ export function EnableToggle({ enabled }: { enabled: boolean }) {
       </Button>
     )
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("Kurumsal giriş kapatılsın mı?")}
+      description={t(
+        "Sağlayıcınızla gelen girişler kuruma bağlanmaz; SSO ile eklenen kişiler parola belirleyene kadar giremez. İstediğin zaman yeniden açabilirsin."
+      )}
+      confirmLabel={t("Kapat")}
+      pendingLabel={t("Kapatılıyor…")}
+      destructive={false}
+      mutation={set}
+      onConfirm={(close) =>
+        set.mutate(false, {
+          onSuccess: () => {
+            close()
+            toast.success(t("Kurumsal giriş kapatıldı."))
+          },
+        })
+      }
+      trigger={
         <Button variant="outline" size="sm" disabled={set.isPending}>
           {t("Kapat")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t("Kurumsal giriş kapatılsın mı?")}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Sağlayıcınızla gelen girişler kuruma bağlanmaz; SSO ile eklenen kişiler parola belirleyene kadar giremez. İstediğin zaman yeniden açabilirsin."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t("Vazgeç")}</AlertDialogCancel>
-          <AlertDialogAction onClick={toggle}>{t("Kapat")}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }

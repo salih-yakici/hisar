@@ -11,12 +11,12 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import { numberFormat } from "@/lib/format"
 import { useConnectionImpact, useMcpCatalog, useMcpTools, useSaveContext, useSaveTools } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 import { AffectedAssistants } from "../affected-assistants"
 import { ContextField } from "./connect-form"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
   const tools = useMcpTools(connection.id)
@@ -128,11 +128,7 @@ export function ToolsForm({ connection, onDone }: { connection: McpConnection; o
         </p>
       )}
       {closing && <AffectedAssistants query={impact} />}
-      {(save.isError || saveContext.isError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(saveContext.error ?? save.error)}
-        </p>
-      )}
+      {(save.isError || saveContext.isError) && <InlineError error={saveContext.error ?? save.error} />}
       <Button
         onClick={() => void onSave()}
         disabled={

@@ -8,12 +8,12 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { DomainKind, SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains, useSandboxInternet } from "../hooks"
 import { BulkDomainsDialog } from "./bulk-domains-dialog"
 import { InternetModeChooser } from "./internet-mode"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * İnternet erişimi (ADR-053, IE): kod çalıştırma ve web tarayıcısı (TA) aynı kuralla çıkar. İzin listesi kipinde
@@ -169,11 +169,7 @@ function AddDomain({ kind }: { kind: DomainKind }) {
           />
         </div>
       </div>
-      {add.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(add.error)}
-        </p>
-      )}
+      {add.isError && <InlineError error={add.error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!domain.trim() || add.isPending}>
           <PlusIcon aria-hidden /> {add.isPending ? t("Ekleniyor…") : t("Alan adı ekle")}
@@ -229,11 +225,7 @@ function DomainRow({ domain: d }: { domain: SandboxDomain }) {
       <p className="text-xs break-words text-muted-foreground">
         {[d.note, d.created_at && formatDateTime(d.created_at)].filter(Boolean).join(" · ")}
       </p>
-      {remove.isError && (
-        <p role="alert" className="text-xs text-destructive">
-          {errorMessage(remove.error)}
-        </p>
-      )}
+      {remove.isError && <InlineError error={remove.error} className="text-xs" />}
     </li>
   )
 }

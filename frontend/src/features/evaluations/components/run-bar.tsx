@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { errorMessage } from "@/lib/errors"
 import { isActive } from "../api"
 import { useCancelEvalRun, type useStartEvalRun } from "../hooks/use-evaluations"
 import type { EvalDraft, EvalRun, EvalTarget } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Koşu çubuğu: başlat (hedef, tekrar) ya da süren koşunun ilerlemesi ve durdurma. */
 export function RunBar({
@@ -120,11 +120,7 @@ export function RunBar({
           </span>
         </div>
       )}
-      {(start.isError || cancel.isError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(start.error ?? cancel.error)}
-        </p>
-      )}
+      {(start.isError || cancel.isError) && <InlineError error={start.error ?? cancel.error} />}
     </div>
   )
 }

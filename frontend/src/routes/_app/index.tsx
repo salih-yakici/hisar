@@ -21,6 +21,7 @@ import { flaggedAssistants, satisfactionRate } from "@/features/analytics/health
 import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-health"
 import { useUsage } from "@/features/analytics/hooks/use-usage"
 import { formatChange, formatCompact, percentChange } from "@/features/analytics/metrics"
+import { ErrorState } from "@/components/shared/error-state"
 import { ProgressMeter } from "@/components/shared/progress-meter"
 import { numberFormat } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
@@ -60,6 +61,8 @@ function OverviewPage() {
   const errorRate = runSum ? errors7.reduce((a, b) => a + b, 0) / runSum : null
   const tokens7 = u ? lastDays(u.daily, (d) => d.metrics.tokens) : []
   const waiting = (approvals.data ?? []).filter((r) => !r.mine).length + (taskApprovals.data?.length ?? 0)
+  // Hata boş durum gibi görünmesin: okunamayan sorgu "—" yerine hata ve tekrar dene ile söylenir
+  const failed = [keys, collections, assistants, usage, health, approvals, taskApprovals].filter((q) => q.isError)
   const percent = numberFormat({ style: "percent", maximumFractionDigits: 1 })
   const today: TodayItem[] = [
     {
@@ -145,6 +148,9 @@ function OverviewPage() {
   return (
     <div className="flex flex-col gap-6">
       <WelcomeBanner tenantName={me.tenant?.name ?? "Fabreon"} canManage={canManage} />
+      {failed.length > 0 && (
+        <ErrorState error={failed[0].error} onRetry={() => failed.forEach((q) => void q.refetch())} />
+      )}
 
       {/* İlerleme veriden: liste gelmeden kart çizilmez (yanlış "0/3" parlaması olmasın) */}
       {canManage && me.tenant && keys.isSuccess && collections.isSuccess && assistants.isSuccess && (

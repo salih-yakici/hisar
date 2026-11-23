@@ -1,92 +1,14 @@
 {
-  "components/shared/chat/conversation-bar.tsx": {
-    "<module> kopya blok": 1
-  },
-  "components/shared/unsaved-guard.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/access/components/delete-role-dialog.tsx": {
-    "DeleteRoleDialog kopya blok": 1
-  },
-  "features/api-keys/components/delete-key-dialog.tsx": {
-    "<module> kopya blok": 1,
-    "DeleteKeyButton kopya blok": 2
-  },
-  "features/assistants/components/archive-controls.tsx": {
-    "<module> kopya blok": 1
-  },
   "features/assistants/components/lifecycle/template-update.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/collections/components/collection-archive.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/collections/components/delete-document-dialog.tsx": {
-    "<module> kopya blok": 1,
-    "DeleteDocumentButton kopya blok": 2
-  },
-  "features/collections/components/trash-panel.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/conversations/components/conversation-list.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/mcp/components/mcp-panel/connections.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/mcp/components/tool-rules/rule-row.tsx": {
-    "<module> kopya blok": 1,
-    "DeleteRule kopya blok": 1
-  },
-  "features/memory/components/my-memory.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/ops/components/applications-panel.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/ops/components/reason-dialog.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/ops/components/sso-panel.tsx": {
     "<module> kopya blok": 1
   },
   "features/ops/components/template-audience-dialog.tsx": {
     "<module> kopya blok": 1
   },
-  "features/ops/components/tenant-detail.tsx": {
-    "<module> kopya blok": 1
-  },
   "features/sandbox/components/bulk-domains-dialog.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/sandbox/components/internet-mode.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/skills/components/skill-editor/usage.tsx": {
-    "<module> kopya blok": 1,
-    "DeleteSkillButton kopya blok": 1
-  },
-  "features/tasks/components/task-detail.tsx": {
-    "<module> kopya blok": 1,
-    "DeleteTask kopya blok": 1
-  },
-  "features/tasks/components/tasks-panel.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/tenant/components/question-insights-toggle.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/tenant/components/sso-wizard/steps.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/tenant/components/sso-wizard/summary.tsx": {
     "<module> kopya blok": 1
   },
   "features/users/components/edit-user-dialog.tsx": {
     "<module> kopya blok": 1
-  },
-  "features/users/components/remove-user-dialog.tsx": {
-    "<module> kopya blok": 1,
-    "RemoveUserButton kopya blok": 2
   }
 }

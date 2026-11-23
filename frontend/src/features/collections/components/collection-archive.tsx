@@ -9,16 +9,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
 import { TypeToConfirm, confirmsName } from "@/components/shared/type-to-confirm"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
@@ -30,6 +21,7 @@ import {
   useUnarchiveCollection,
 } from "../hooks/use-collections"
 import type { Collection, CollectionImpact } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kademeye göre: düzenleyen arşivler / arşivden çıkarır, silebilen arşivdekini kalıcı siler. */
 export function CollectionArchiveControls({
@@ -81,62 +73,38 @@ function ArchiveButton({ collection }: { collection: Collection }) {
   const impact = useCollectionImpact(collection.id, open)
   const archive = useArchiveCollection()
   const busy = impact.data?.busy_documents ?? 0
-  const confirm = async () => {
-    try {
-      await archive.mutateAsync(collection.id)
-    } catch {
-      return
-    }
-    toast.success(t("“{{name}}” arşivlendi. İstediğinde arşivden çıkarabilirsin.", { name: collection.name }))
-    setOpen(false)
-  }
+  const confirm = () =>
+    archive.mutateAsync(collection.id).then(() => {
+      toast.success(t("“{{name}}” arşivlendi. İstediğinde arşivden çıkarabilirsin.", { name: collection.name }))
+    })
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
-      onOpenChange={(next) => {
-        if (archive.isPending) return
-        setOpen(next)
-        if (!next) archive.reset()
-      }}
-    >
-      <AlertDialogTrigger asChild>
+      onOpenChange={setOpen}
+      title={t("“{{name}}” arşivlensin mi?", { name: collection.name })}
+      description={t(
+        "Arşivdeki koleksiyon aramada, asistanlarda, sohbette ve API'de kullanılmaz; dokümanları silinmez. İstediğinde arşivden çıkarabilirsin."
+      )}
+      confirmLabel={t("Arşivle")}
+      pendingLabel={t("Arşivleniyor…")}
+      destructive={false}
+      mutation={archive}
+      confirmDisabled={impact.isPending || busy > 0}
+      onConfirm={confirm}
+      trigger={
         <Button variant="outline">
           <ArchiveIcon aria-hidden /> {t("Arşivle")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” arşivlensin mi?", { name: collection.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Arşivdeki koleksiyon aramada, asistanlarda, sohbette ve API'de kullanılmaz; dokümanları silinmez. İstediğinde arşivden çıkarabilirsin."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {impact.isPending ? (
-          <p className="text-sm text-muted-foreground">{t("Bağlı işler kontrol ediliyor…")}</p>
-        ) : impact.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(impact.error)}
-          </p>
-        ) : (
-          <ImpactList impact={impact.data} />
-        )}
-        {archive.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(archive.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={archive.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button onClick={() => void confirm()} disabled={archive.isPending || impact.isPending || busy > 0}>
-            {archive.isPending ? t("Arşivleniyor…") : t("Arşivle")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    >
+      {impact.isPending ? (
+        <p className="text-sm text-muted-foreground">{t("Bağlı işler kontrol ediliyor…")}</p>
+      ) : impact.isError ? (
+        <InlineError error={impact.error} />
+      ) : (
+        <ImpactList impact={impact.data} />
+      )}
+    </ConfirmDialog>
   )
 }
 
@@ -167,73 +135,45 @@ function DeleteForeverButton({ collection, onDeleted }: { collection: Collection
   const [typed, setTyped] = useState("")
   const impact = useCollectionImpact(collection.id, open)
   const remove = useDeleteCollection()
-  // mutateAsync: liste yenilenince sayfa sökülür; await sonrası her durumda çalışır (bkz. eski silme diyaloğu)
-  const confirm = async () => {
-    let result
-    try {
-      result = await remove.mutateAsync(collection.id)
-    } catch {
-      return
-    }
-    setOpen(false)
-    if (isPendingApproval(result)) {
-      toast.info(pendingApprovalMessage())
-      return
-    }
-    toast.success(t("“{{name}}” kalıcı olarak silindi.", { name: collection.name }))
-    onDeleted()
-  }
+  // Söz biçimi: liste yenilenince sayfa sökülür; söz bitince her durumda çalışır (bkz. doküman silme diyaloğu)
+  const confirm = () =>
+    remove.mutateAsync(collection.id).then((result) => {
+      if (isPendingApproval(result)) {
+        toast.info(pendingApprovalMessage())
+        return
+      }
+      toast.success(t("“{{name}}” kalıcı olarak silindi.", { name: collection.name }))
+      onDeleted()
+    })
   const busy = impact.data?.busy_documents ?? 0
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
       onOpenChange={(next) => {
-        if (remove.isPending) return
         setOpen(next)
-        if (!next) {
-          remove.reset()
-          setTyped("")
-        }
+        if (!next) setTyped("")
       }}
-    >
-      <AlertDialogTrigger asChild>
+      title={t("“{{name}}” kalıcı olarak silinsin mi?", { name: collection.name })}
+      description={t(
+        "Geri alınamaz. Dokümanlar, Silinenler'dekiler, arama dizini ve ham dosyalar silinir; bağlı asistanlardan çıkar. Denetim kaydı kalır."
+      )}
+      confirmLabel={t("Kalıcı olarak sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      confirmDisabled={busy > 0 || !confirmsName(typed, collection.name)}
+      onConfirm={confirm}
+      trigger={
         <Button variant="ghost" className="text-destructive hover:text-destructive">
           {t("Kalıcı sil")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” kalıcı olarak silinsin mi?", { name: collection.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Geri alınamaz. Dokümanlar, Silinenler'dekiler, arama dizini ve ham dosyalar silinir; bağlı asistanlardan çıkar. Denetim kaydı kalır."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {impact.isPending ? (
-          <p className="text-sm text-muted-foreground">{t("Bağlı işler kontrol ediliyor…")}</p>
-        ) : (
-          impact.data && <ImpactList impact={impact.data} />
-        )}
-        <TypeToConfirm name={collection.name} value={typed} onChange={setTyped} disabled={remove.isPending} />
-        {remove.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button
-            variant="destructive"
-            onClick={() => void confirm()}
-            disabled={remove.isPending || busy > 0 || !confirmsName(typed, collection.name)}
-          >
-            {remove.isPending ? t("Siliniyor…") : t("Kalıcı olarak sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    >
+      {impact.isPending ? (
+        <p className="text-sm text-muted-foreground">{t("Bağlı işler kontrol ediliyor…")}</p>
+      ) : (
+        impact.data && <ImpactList impact={impact.data} />
+      )}
+      <TypeToConfirm name={collection.name} value={typed} onChange={setTyped} disabled={remove.isPending} />
+    </ConfirmDialog>
   )
 }

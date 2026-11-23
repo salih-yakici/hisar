@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { TaskLimit } from "../api"
 import { useResetTaskLimit, useSaveTaskLimit, useTaskLimits } from "../hooks"
+import { InlineError } from "@/components/shared/inline-error"
 
 const GROUPS: { key: TaskLimit["group"]; title: string }[] = [
   { key: "level3", title: k("Kademe 3 şartları") },
@@ -66,12 +67,12 @@ export function TaskLimits() {
         {limits.isPending ? (
           <LoadingSkeleton rows={3} />
         ) : limits.isError ? (
-          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+          <InlineError as="div" className="flex flex-wrap items-center gap-2 text-sm">
             {errorMessage(limits.error)}
             <Button size="sm" variant="ghost" onClick={() => void limits.refetch()}>
               {t("Tekrar dene")}
             </Button>
-          </div>
+          </InlineError>
         ) : (
           <>
             <p className="text-label text-muted-foreground">

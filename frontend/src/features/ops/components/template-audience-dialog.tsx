@@ -13,9 +13,9 @@ import {
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { cn } from "cn"
 import type { TemplateAudience } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Hedef seçimi (SK): bütün kurumlar ya da kısa adla seçili kurumlar. Katalog editörü kurum listesini göremez;
  * kısa adı kurumdan / operatörden alır, bilinmeyen kısa ad backend'de reddedilir (template_audience_invalid). */
@@ -118,11 +118,7 @@ export function TemplateAudienceDialog({
             </p>
           </div>
         )}
-        {error != null && (
-          <p role="alert" className="text-sm break-words text-destructive">
-            {errorMessage(error)}
-          </p>
-        )}
+        {error != null && <InlineError error={error} className="break-words" />}
         <DialogFooter>
           <Button variant="outline" disabled={pending} onClick={() => setOpen(false)}>
             {t("Vazgeç")}

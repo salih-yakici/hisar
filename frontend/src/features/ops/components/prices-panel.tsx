@@ -22,12 +22,12 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useFormatSpend } from "@/lib/currency"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { usePriceHistory, usePrices, useSetPrice } from "../hooks"
 import { priceSchema, toPriceBody, type PriceInput } from "../schemas"
 import type { OpsModelPrice } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 const KIND: Record<string, string> = {
   chat: k("Sohbet"),
@@ -191,11 +191,7 @@ function PriceDialog({ price, onClose }: { price: OpsModelPrice; onClose: () => 
           >
             {(aria) => <Textarea id="price-reason" rows={2} {...aria} {...form.register("reason")} />}
           </FormField>
-          {save.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {errorMessage(save.error)}
-            </p>
-          )}
+          {save.isError && <InlineError error={save.error} />}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("Vazgeç")}

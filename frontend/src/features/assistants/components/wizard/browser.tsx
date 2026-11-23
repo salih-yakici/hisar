@@ -5,6 +5,7 @@ import { GlobeIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Switch } from "@/components/ui/switch"
 import type { Form } from "./parts"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** `noDomains`: kurumun izin listesi boş (rota okur; liste yalnızca yöneticiye açık, bilinmiyorsa uyarı yok). */
 export function BrowserCard({
@@ -80,12 +81,12 @@ export function BrowserCard({
             </p>
           )}
           {available && enabled && noDomains && (
-            <p role="alert" className="text-label text-warning">
+            <InlineError className="text-label text-warning">
               {t("İzin verilen alan adı yok; tarayıcı hiçbir siteyi açamaz.")}{" "}
               <Link to="/guardrails" hash="internet-access" className="underline underline-offset-2">
                 {t("Koruma › İnternet erişimi listesine alan adı ekle")}
               </Link>
-            </p>
+            </InlineError>
           )}
         </div>
       )}

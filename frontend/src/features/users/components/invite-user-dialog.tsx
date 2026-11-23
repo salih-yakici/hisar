@@ -18,6 +18,7 @@ import { applyServerError } from "@/lib/form-errors"
 import { useInviteUser } from "../hooks/use-users"
 import { inviteSchema, type InviteInput, type InviteValues } from "../schemas"
 import { RoleGroupsFields } from "./role-groups-fields"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["email", "role", "groups"] as const
 
@@ -94,11 +95,7 @@ function InviteForm({ actorPerms, onDone }: { actorPerms: readonly string[]; onD
         groupsField={form.register("groups")}
         errors={{ role: errors.role?.message, groups: errors.groups?.message }}
       />
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={invite.isPending}>
           {invite.isPending ? t("Gönderiliyor…") : t("Davet et")}

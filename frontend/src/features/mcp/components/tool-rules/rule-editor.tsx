@@ -11,13 +11,13 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleCondition, ToolRuleInput } from "../../types"
 import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, badNumber, conditionInvalid, schemaFields, valueText } from "./labels"
 import type { Effect, Op } from "./labels"
 import { ApproverPicker } from "./approver-picker"
 import { TryRule } from "./try-rule"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function RuleEditor({
   rule,
@@ -330,15 +330,9 @@ export function RuleEditor({
         <TryRule connection={connection} tool={tool} draft={body()} draftId={rule?.id ?? null} fields={fields} />
       )}
 
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} />}
       {touched && invalid && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("Ad, koşul alanları ve değerleri dolu olmalı; “en çok / en az” için sayı gir.")}
-        </p>
+        <InlineError>{t("Ad, koşul alanları ve değerleri dolu olmalı; “en çok / en az” için sayı gir.")}</InlineError>
       )}
       <Button type="submit" disabled={save.isPending || approversMissing}>
         {save.isPending ? t("Kaydediliyor…") : rule ? t("Kuralı kaydet") : t("Kuralı ekle")}

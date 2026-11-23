@@ -9,11 +9,11 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { useConnect } from "../../hooks/use-mcp"
 import type { McpCard } from "../../types"
 import { EMPTY_CLIENT, IdentityModeField, OAuthClientFields, clientBody } from "./identity-fields"
 import type { IdentityMode, OAuthClientDraft } from "./identity-fields"
+import { InlineError } from "@/components/shared/inline-error"
 
 export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDone: () => void }) {
   const card = target === "ozel" ? null : target
@@ -179,11 +179,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
           </span>
         </label>
       )}
-      {connect.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(connect.error)}
-        </p>
-      )}
+      {connect.isError && <InlineError error={connect.error} />}
       <Button
         type="submit"
         disabled={

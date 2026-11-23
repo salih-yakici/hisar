@@ -8,11 +8,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { errorMessage } from "@/lib/errors"
 import { useGroupSso, useSetGroupSso } from "../hooks/use-access"
 import { canMapGroupSso } from "../rules"
 import { cleanRules, rulesKey, ruleProblem, SSO_TEXT_MAX } from "../sso-rules"
 import type { GroupSso, SsoRule, TenantGroup } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * SSO kuralı (YT2 K7, YT3 K5): kurallardan birine uyan kişi SSO girişinde gruba girer, hiçbirine uymayan çıkar
@@ -218,16 +218,8 @@ function GroupSsoForm({
           })}
         </p>
       )}
-      {problem && !block && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(problem)}
-        </p>
-      )}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {problem && !block && <InlineError>{t(problem)}</InlineError>}
+      {save.isError && <InlineError error={save.error} />}
       {!block && (
         <div className="flex justify-end">
           <Button type="button" onClick={onSave} disabled={!dirty || !!problem || save.isPending}>

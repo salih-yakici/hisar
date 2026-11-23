@@ -7,12 +7,13 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Stepper } from "@/components/shared/stepper"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
-import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { useConsentView, useDeclineConsent, useSubmitSample, useVerifyPhrase } from "../hooks/use-consent"
 import { useRecorder } from "../hooks/use-recorder"
 import type { PhraseCheck } from "../types"
 import { judgeLevel, recordingToWavWithQuality, type RecordingQuality } from "../wav"
+import { InlineError } from "@/components/shared/inline-error"
+import { AuthHeading } from "@/components/shared/auth-heading"
 
 // Örnek kayıtta okunacak metin: doğal tonlama, farklı sesler ve sayı içermeyen düz cümleler.
 const SAMPLE_TEXT = k(
@@ -57,9 +58,9 @@ export function ConsentPage({ token }: { token: string }) {
       <Frame>
         <div role="status" className="flex flex-col items-start gap-3">
           <CheckCircle2Icon aria-hidden className="size-8 text-voice" />
-          <h1 className="text-xl font-semibold text-balance">
+          <AuthHeading className="text-xl">
             {finished === "done" ? t("Teşekkürler, rızan ve kaydın alındı.") : t("Rıza vermedin; kaydın alınmadı.")}
-          </h1>
+          </AuthHeading>
           <p className="text-muted-foreground">
             {finished === "done"
               ? t(
@@ -76,7 +77,7 @@ export function ConsentPage({ token }: { token: string }) {
     <Frame>
       <header className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{v.tenant_name}</p>
-        <h1 className="text-2xl font-semibold text-balance">{t("Ses kaydı için rızan isteniyor")}</h1>
+        <AuthHeading>{t("Ses kaydı için rızan isteniyor")}</AuthHeading>
         <p className="text-muted-foreground">
           {t('Merhaba {{owner}}. {{tenant}}, "{{voice}}" adlı yapay ses için senin sesini kullanmak istiyor.', {
             owner: v.owner_name,
@@ -143,11 +144,7 @@ export function ConsentPage({ token }: { token: string }) {
         >
           {t("Rıza vermiyorum")}
         </Button>
-        {decline.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(decline.error)}
-          </p>
-        )}
+        {decline.isError && <InlineError error={decline.error} />}
       </footer>
     </Frame>
   )
@@ -167,7 +164,7 @@ function InvalidLink() {
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="text-xl font-semibold">{t("Bağlantı geçersiz")}</h1>
+      <AuthHeading className="text-xl">{t("Bağlantı geçersiz")}</AuthHeading>
       <p className="text-muted-foreground">
         {t(
           "Bağlantının süresi dolmuş, kullanılmış ya da hatalı kopyalanmış olabilir. Kurumundan yeni bir bağlantı iste."
@@ -210,16 +207,12 @@ function MicProblem({ state }: { state: string }) {
   const { t } = useTranslation()
   if (state === "denied")
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <InlineError>
         {t("Mikrofon izni verilmedi. Tarayıcının adres çubuğundan mikrofona izin verip tekrar dene.")}
-      </p>
+      </InlineError>
     )
   if (state === "unsupported")
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {t("Bu tarayıcı ses kaydını desteklemiyor. Güncel bir tarayıcıyla aç.")}
-      </p>
-    )
+    return <InlineError>{t("Bu tarayıcı ses kaydını desteklemiyor. Güncel bir tarayıcıyla aç.")}</InlineError>
   return null
 }
 
@@ -283,11 +276,7 @@ function PhraseStep({
           )}
         </div>
       )}
-      {verify.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(verify.error)}
-        </p>
-      )}
+      {verify.isError && <InlineError error={verify.error} />}
     </section>
   )
 }
@@ -355,11 +344,7 @@ function SampleStep({ token, min, max, onDone }: { token: string; min: number; m
           </div>
         </div>
       )}
-      {submit.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(submit.error)}
-        </p>
-      )}
+      {submit.isError && <InlineError error={submit.error} />}
     </section>
   )
 }

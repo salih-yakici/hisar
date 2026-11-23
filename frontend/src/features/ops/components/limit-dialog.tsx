@@ -14,11 +14,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { numberFormat } from "@/lib/format"
 import { useResetTenantLimit, useSetTenantLimit } from "../hooks"
 import type { OpsLimit } from "../types"
 import { LABELS, show } from "./limit-labels"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kısıtı değiştir ya da önerilene dön: tek seferde en çok iki katı, gerekçe zorunlu (denetim kaydı). */
 export function LimitDialog({
@@ -98,11 +98,7 @@ export function LimitDialog({
               placeholder={t("ör. kurum uzun sözleşmelerle çalışıyor, geçmiş kırpılıyor")}
             />
           </div>
-          {mutation.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {errorMessage(mutation.error)}
-            </p>
-          )}
+          {mutation.isError && <InlineError error={mutation.error} />}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("Vazgeç")}

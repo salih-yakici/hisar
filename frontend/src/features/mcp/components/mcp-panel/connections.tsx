@@ -7,16 +7,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { startAccountLink } from "@/lib/account-link/api"
@@ -205,22 +196,24 @@ function LinkButton({ connection }: { connection: McpConnection }) {
 }
 /** Kurum genelinde kapat (KK3): bütün kullanıcıların bağlı hesapları kaldırılır, herkes yeniden bağlar. */
 function RevokeAllButton({ connection }: { connection: McpConnection }) {
-  const [open, setOpen] = useState(false)
   const revoke = useRevokeAllLinks()
   const { t } = useTranslation()
-  const confirm = async () => {
-    let done
-    try {
-      done = await revoke.mutateAsync(connection.id)
-    } catch {
-      return
-    }
-    toast.success(t("{{count}} kişinin bağlı hesabı kaldırıldı.", { count: done.count }))
-    setOpen(false)
-  }
+  const confirm = () =>
+    revoke.mutateAsync(connection.id).then((done) => {
+      toast.success(t("{{count}} kişinin bağlı hesabı kaldırıldı.", { count: done.count }))
+    })
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !revoke.isPending && setOpen(next)}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      title={t("“{{name}}” için bütün bağlı hesaplar kaldırılsın mı?", { name: connection.name })}
+      description={t(
+        "{{count}} kişinin belirteci model geçidinden silinir. Bu sistemi kullanmak için herkes hesabını yeniden bağlar. Bağlantı ve araçları kalır.",
+        { count: connection.linked_users ?? 0 }
+      )}
+      confirmLabel={t("Hepsini kaldır")}
+      pendingLabel={t("Kaldırılıyor…")}
+      mutation={revoke}
+      onConfirm={confirm}
+      trigger={
         <Button
           size="sm"
           variant="ghost"
@@ -228,32 +221,8 @@ function RevokeAllButton({ connection }: { connection: McpConnection }) {
         >
           {t("Herkesin hesabını kaldır")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” için bütün bağlı hesaplar kaldırılsın mı?", { name: connection.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "{{count}} kişinin belirteci model geçidinden silinir. Bu sistemi kullanmak için herkes hesabını yeniden bağlar. Bağlantı ve araçları kalır.",
-              { count: connection.linked_users ?? 0 }
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {revoke.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(revoke.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={revoke.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={revoke.isPending}>
-            {revoke.isPending ? t("Kaldırılıyor…") : t("Hepsini kaldır")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    />
   )
 }
 function DeleteButton({ connection }: { connection: McpConnection }) {
@@ -261,18 +230,23 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
   const remove = useDeleteConnection()
   const impact = useConnectionImpact(connection.slug, open)
   const { t } = useTranslation()
-  const confirm = async () => {
-    try {
-      await remove.mutateAsync(connection.id)
-    } catch {
-      return
-    }
-    toast.success(t("“{{name}}” bağlantısı silindi.", { name: connection.name }))
-    setOpen(false)
-  }
+  const confirm = () =>
+    remove.mutateAsync(connection.id).then(() => {
+      toast.success(t("“{{name}}” bağlantısı silindi.", { name: connection.name }))
+    })
   return (
-    <AlertDialog open={open} onOpenChange={(next) => !remove.isPending && setOpen(next)}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      open={open}
+      onOpenChange={setOpen}
+      title={t("“{{name}}” silinsin mi?", { name: connection.name })}
+      description={t(
+        "Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir. Bağlantının kuralları da silinir."
+      )}
+      confirmLabel={t("Bağlantıyı sil")}
+      pendingLabel={t("Siliniyor…")}
+      mutation={remove}
+      onConfirm={confirm}
+      trigger={
         <Button
           size="sm"
           variant="ghost"
@@ -281,31 +255,9 @@ function DeleteButton({ connection }: { connection: McpConnection }) {
         >
           {t("Sil")}
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {t("“{{name}}” silinsin mi?", { name: connection.name })}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {t(
-              "Bu bağlantıyı kullanan asistanlar o sistemin araçlarına erişemez; belirteç model geçidinden silinir. Bağlantının kuralları da silinir."
-            )}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AffectedAssistants query={impact} />
-        {remove.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(remove.error)}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={remove.isPending}>{t("Vazgeç")}</AlertDialogCancel>
-          <Button variant="destructive" onClick={() => void confirm()} disabled={remove.isPending}>
-            {remove.isPending ? t("Siliniyor…") : t("Bağlantıyı sil")}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+    >
+      <AffectedAssistants query={impact} />
+    </ConfirmDialog>
   )
 }

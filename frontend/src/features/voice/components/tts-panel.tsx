@@ -8,13 +8,13 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { speechExamples } from "../examples"
 import { useReading, useSynthesize } from "../hooks/use-voice"
 import type { Voice } from "../types"
 import { CodeDialog } from "./code-dialog"
 import { ReadingPreview } from "./reading-preview"
+import { InlineError } from "@/components/shared/inline-error"
 
 const GENDERS: Record<string, string> = { kadin: k("kadın"), erkek: k("erkek") }
 
@@ -123,11 +123,7 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
         <CodeDialog examples={speechExamples(PUBLIC_API_URL, settings)} />
       </div>
 
-      {synth.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(synth.error)}
-        </p>
-      )}
+      {synth.isError && <InlineError error={synth.error} />}
       {audioUrl && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border p-3">
           <audio src={audioUrl} controls autoPlay className="w-full max-w-md" aria-label={t("Seslendirme")} />

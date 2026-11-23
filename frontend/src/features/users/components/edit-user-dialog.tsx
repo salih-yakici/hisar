@@ -19,6 +19,7 @@ import { useUpdateUser } from "../hooks/use-users"
 import { updateSchema, type UpdateInput, type UpdateValues } from "../schemas"
 import type { User } from "../types"
 import { RoleGroupsFields } from "./role-groups-fields"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["role", "groups"] as const
 
@@ -80,11 +81,7 @@ function EditForm({ user, actorPerms, onDone }: { user: User; actorPerms: readon
         groupsField={form.register("groups")}
         errors={{ role: errors.role?.message, groups: errors.groups?.message }}
       />
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={update.isPending}>
           {update.isPending ? t("Kaydediliyor…") : t("Kaydet")}

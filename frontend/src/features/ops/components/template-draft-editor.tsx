@@ -10,10 +10,10 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { useSaveTemplateDraft } from "../hooks"
 import { templateFormSchema, templateFormValues, toTemplateDocument, type TemplateFormInput } from "../schemas"
 import type { OpsTemplateDetail } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Şablon taslağı (SK): form (kart alanları + talimat) ya da tam YAML (dosya yükle / yapıştır). Kaydetmek yayımlamaz;
  * yayındaki sürüm "Yayımla"ya kadar değişmez. `template` yoksa yeni şablon (kısa ad formda ya da YAML'da). */
@@ -60,11 +60,7 @@ export function TemplateDraftEditor({
           />
         </TabsContent>
       </Tabs>
-      {save.isError && (
-        <p role="alert" className="text-sm break-words text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} className="break-words" />}
     </section>
   )
 }

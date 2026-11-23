@@ -3,9 +3,9 @@ import { RefreshCwIcon, SparklesIcon, XIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
-import { errorMessage } from "@/lib/errors"
 import { useSuggestEvalCases } from "../hooks/use-evaluations"
 import type { EvalCase } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Bağlı dokümanlardan aday sorular (ADR-024 › Soru önerisi). Model pasajdan soru ve cevap yazar; kullanıcı
@@ -55,11 +55,7 @@ export function SuggestionPanel({
             </span>
           )}
         </div>
-        {suggest.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(suggest.error)}
-          </p>
-        )}
+        {suggest.isError && <InlineError error={suggest.error} />}
       </div>
     )
   }
@@ -119,11 +115,7 @@ export function SuggestionPanel({
         <Button type="button" variant="ghost" size="sm" onClick={() => void run()} disabled={suggest.isPending}>
           <RefreshCwIcon aria-hidden /> {suggest.isPending ? t("Dokümanlar okunuyor…") : t("Başka öner")}
         </Button>
-        {suggest.isError && (
-          <span role="alert" className="text-xs text-destructive">
-            {errorMessage(suggest.error)}
-          </span>
-        )}
+        {suggest.isError && <InlineError as="span" error={suggest.error} className="text-xs" />}
       </div>
     </section>
   )

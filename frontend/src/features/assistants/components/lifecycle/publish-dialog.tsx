@@ -17,7 +17,6 @@ import {
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import type { PublishCheck } from "../../api"
 import { DependencySection } from "../dependency-issues"
@@ -25,6 +24,7 @@ import { usePublishAssistant, usePublishCheck, useVersion } from "../../hooks/us
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
+import { InlineError } from "@/components/shared/inline-error"
 
 const NOTE_MAX = 500
 export function PublishDialog({
@@ -143,11 +143,7 @@ export function PublishDialog({
           </p>
         </div>
 
-        {publish.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(publish.error)}
-          </p>
-        )}
+        {publish.isError && <InlineError error={publish.error} />}
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={publish.isPending} onClick={() => onOpenChange(false)}>
             {t("Vazgeç")}

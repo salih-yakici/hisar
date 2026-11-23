@@ -14,6 +14,7 @@ import { METADATA_HINTS, ssoSchema, toSsoBody } from "../../sso-schema"
 import type { SsoFormInput, SsoFormValues } from "../../sso-schema"
 import type { Sso } from "../../types"
 import { CopyRow } from "./steps"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["protocol", "provider", "metadata_url", "client_id", "client_secret", "domain"] as const
 export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; onStep: (s: number) => void }) {
@@ -223,11 +224,7 @@ export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; 
             </FormField>
           </div>
         </details>
-        {errors.root && (
-          <p role="alert" className="text-sm text-destructive">
-            {errors.root.message}
-          </p>
-        )}
+        {errors.root && <InlineError>{errors.root.message}</InlineError>}
         <div className="flex justify-between gap-2">
           <Button type="button" variant="outline" onClick={() => onStep(0)}>
             {t("Geri")}

@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next"
 import { StepItems } from "@/components/shared/chat/steps"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { errorMessage } from "@/lib/errors"
 import { useRecordEvalCase } from "../hooks/use-evaluations"
 import type { EvalCase, EvalRecord } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /**
  * Kayıttan senaryo (ADR-047): soru kayıtlı taslakla bir kez çalışır — bağlı sistem okumaları gerçek, yazma kuru.
@@ -71,11 +71,7 @@ export function RecordPanel({
           <RadioIcon aria-hidden /> {record.isPending ? t("Çalışıyor…") : t("Çalıştır ve kaydet")}
         </Button>
       </form>
-      {record.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(record.error)}
-        </p>
-      )}
+      {record.isError && <InlineError error={record.error} />}
       {last && (
         <div role="status" className="flex flex-col gap-1 text-label">
           <span>

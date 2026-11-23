@@ -20,6 +20,7 @@ import { roleSchema, suggestRoleKey, type RoleFormValues } from "../schemas"
 import type { PermissionInfo, TenantRole } from "../types"
 import { AccessChangeNote, RoleName } from "./role-name"
 import { PermissionPicker } from "./permission-picker"
+import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["key", "display_name", "description", "permissions"] as const
 
@@ -239,11 +240,7 @@ function RoleForm({
         )}
       </div>
       <AccessChangeNote />
-      {errors.root && (
-        <p role="alert" className="text-sm text-destructive">
-          {errors.root.message}
-        </p>
-      )}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <DialogFooter>
         <Button type="submit" disabled={pending}>
           {pending ? t("Kaydediliyor…") : role ? t("Kaydet") : t("Rolü oluştur")}

@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { errorMessage } from "@/lib/errors"
 import { useMcpCatalog, useSaveCredentials } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Kimlik bilgisini yenile (anahtar yanlış girildi ya da süresi doldu): bağlantı ve ayarları korunur. */
 export function CredentialsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
@@ -92,11 +92,7 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
           )}
         </FormField>
       )}
-      {save.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(save.error)}
-        </p>
-      )}
+      {save.isError && <InlineError error={save.error} />}
       <Button
         type="submit"
         disabled={

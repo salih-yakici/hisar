@@ -19,6 +19,7 @@ import { k } from "@/lib/i18n"
 import { useAddCentralTerm, useCentralLexicon, useDeleteCentralTerm, useUpdateCentralTerm } from "../hooks"
 import { CENTRAL_DOMAINS, centralLexiconSchema, type CentralLexiconForm, toCentralBody } from "../schemas"
 import type { CentralDomain, OpsCentralLexicon, OpsCentralLexiconInput } from "../types"
+import { InlineError } from "@/components/shared/inline-error"
 
 const DOMAIN_LABELS: Record<CentralDomain, string> = {
   kisaltma: k("Kısaltma"),
@@ -308,11 +309,7 @@ function CentralTermForm({
           }
         />
       </div>
-      {!!error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {!!error && <InlineError error={error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pending}>
           {submitLabel}

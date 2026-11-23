@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { errorMessage } from "@/lib/errors"
 import {
   useAccessUsers,
   useGrantRole,
@@ -23,6 +22,7 @@ import {
 import { canGrantToUsers, canManageGroups, grantBlock, groupPermissions, missingPermissions, sameEmail } from "../rules"
 import type { TenantRole } from "../types"
 import { AccessChangeNote, RoleName } from "./role-name"
+import { InlineError } from "@/components/shared/inline-error"
 
 /** Rolü kişiye / gruba verme ve geri alma (YT2 §2.2). Engeller önceden gerekçesiyle; karar sunucunun (K4). */
 export function RoleAssignmentsSheet({
@@ -193,11 +193,7 @@ function UsersSection({
           <p className="text-xs text-muted-foreground">{t("Kendi rolünü değiştiremezsin; listede sen yoksun.")}</p>
         </div>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      {error && <InlineError error={error} />}
     </section>
   )
 }
@@ -301,11 +297,7 @@ function GroupsSection({
           </div>
         </div>
       )}
-      {setRoles.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {errorMessage(setRoles.error)}
-        </p>
-      )}
+      {setRoles.isError && <InlineError error={setRoles.error} />}
     </section>
   )
 }

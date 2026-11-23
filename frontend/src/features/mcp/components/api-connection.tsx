@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { errorMessage } from "@/lib/errors"
 import { useConnectApi, usePreviewApi } from "../hooks/use-mcp"
 import type { ApiAuth, ApiKind, ApiManualOperation, ApiPreview, ApiSourceInput } from "../types"
 import { AuthFields } from "./api-connection/auth-fields"
 import { emptyOp, ManualOperations } from "./api-connection/manual-operations"
 import { OperationPicker } from "./api-connection/operation-picker"
+import { InlineError } from "@/components/shared/inline-error"
 
 type Source = "url" | "file" | "text" | "manual"
 /** REST API bağla (ADR-051): OpenAPI (adres, dosya, metin) ya da elle uç → önizleme → seçim → bağla. */
@@ -207,11 +207,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         >
           {preview.isPending ? t("Okunuyor…") : t("İşlemleri göster")}
         </Button>
-        {preview.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(preview.error)}
-          </p>
-        )}
+        {preview.isError && <InlineError error={preview.error} />}
       </fieldset>
 
       {result && (
@@ -268,11 +264,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
               />
             )}
           </FormField>
-          {connect.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {errorMessage(connect.error)}
-            </p>
-          )}
+          {connect.isError && <InlineError error={connect.error} />}
           <Button
             type="submit"
             disabled={connect.isPending || !name.trim() || !baseUrl.trim() || selected.length === 0}
