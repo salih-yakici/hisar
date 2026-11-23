@@ -1,10 +1,11 @@
 # DZ3 — Düzenli denetim düzeltmeleri, 3. dalga: güvenlik ve sağlamlık
 
-**Durum: sürüm 3 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ beb26070, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 4 — teslim düzeltmesi (§H; sürüm 3 @ e6de006 UYGUN, uygulandı; teslim kapısı ŞARTLI UYGUN:
+`docs/denetim/2026-11-23-dz3-teslim.md`). Sürüm 3: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ beb26070, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz3-tasarim.md`, `-dz3-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı
 uygula ." TL kararları (2026-11-22): A3 saga ve A5 saat dilimi kapsama girer ("İkisi de girsin"); C8 kasa erişim yolu
 başlatma konteyneri ailesi — tmpfs birimi başlatma konteyneri çıkınca boşaldığı için (denetmen kaynakta
-doğruladı) yan konteyner biçimi (c1); TL'ye raporda bildirilir. Denetmen tasarım kapısı bekliyor.** Kaynak:
+doğruladı) yan konteyner biçimi (c1); TL'ye raporda bildirilir. Sürüm 4 için denetmen tasarım kapısı bekliyor.** Kaynak:
 `docs/denetim/2026-11-22-duzenli-{backend,onyuz,yigin-altyapi}.md`. DZ2'nin koruma testleri yerindeyken yapılır.
 
 ## A. Backend (adım 1–5)
@@ -164,6 +165,38 @@ doğruladı) yan konteyner biçimi (c1); TL'ye raporda bildirilir. Denetmen tasa
   yarıda kesilen açma testi (gerçek Postgres + DBOS + LiteLLM yerel). Sırlar adımı yerelde `make up-app` ve
   servis sağlığı. Teslimde denetmen teslim kapısı. Sunucu: `update.sh --full` + kasa yazımı (kök gerekirse
   init.json akışı).
+
+## H. Teslim düzeltmesi (sürüm 4; teslim kapısı şartları 1–4)
+
+TL kararları (2026-11-23): şart 1 "Geçici admin ver", şart 2 "Şimdi, DZ3 düzeltmesi", şart 3 klasör modül başına,
+içinde sözleşme başına dosya ("Evet, böyle böl"). Yeni teknoloji yok; ürün kodu yalnızca H3'teki docstring.
+Adım başı commit, sıra H1 → H2 → H3 → H4, sonda yeniden teslim kapısı.
+
+- **H1. `Chat` sözleşme testi (şart 2).** `modules/conversations/contract/services.py:36` `Chat` için
+  `tests/contracts/conversations/test_chat.py`: sağlayıcı tarafı gerçek `ChatService` iki kapsamda (sahte `FakeWorld`
+  ↔ `PgTenantScope`, `scope` fikstürü; model geçidi bugünkü sahte geçitle, A1 düzeni); kullanıcı tarafı sözleşmeye
+  dayanan portal router'larının (`api/knowledge/collections.py:120`, `api/studio/assistants.py:155`) sahte `Chat`
+  ile davranışı. Sahte yoksa `tests/contracts/conversations/fakes/chat.py`'ye yazılır. §G envanterinin sayımı
+  düzeltilir: §G'de 71 ad (planın "75"i eski sayım) + `Chat` = 72 sözleşme, hepsi testli.
+- **H2. Sahte dosyalar sözleşme başına (şart 3; ANAYASA §4, ADR-094 madde 5 — metin değişmez).**
+  `tests/contracts/<modül>/fakes.py` → `tests/contracts/<modül>/fakes/` paketi, içinde sözleşme başına dosya
+  (`platform/fakes/members.py`, `tenant_account.py`, …). Birden çok sözleşmenin paylaştığı küçük yardımcı, kullanan
+  sözleşmenin dosyasında durur ve öteki oradan import eder (`common.py` / `helpers.py` yok, §4). `fakes/__init__.py`
+  bugünkü adları yeniden dışa verir; içe aktarmalar (`from tests.contracts.<modül>.fakes import …`) değişmez. On iki
+  modülün hepsi (core dahil); yalnızca taşıma, davranış değişmez, tam takım yeşil. Modül başına bir commit
+  (`git mv` + bölme). `tests/contracts/world.py` sahte değil kapsam olduğu için kalır (teslim kaydı kabul etti).
+  Koruma: `tests/test_code_standard.py`'ye "`tests/contracts/**/fakes/*.py` 400 satırı aşmaz" kuralı (taban yok).
+- **H3. `add_delivery` farkı (şart 4).** Başka kurumun webhook'una teslim Postgres'te FK hatasıyla reddediliyor,
+  sahte kabul ediyor. `modules/harness/contract.py:325` docstring'ine ön koşul yazılır ("webhook çağıranın kurumunda
+  olmalı; değilse yazım reddedilir, hata türü tanımsız"); sahte reddetmeye uydurulur (`LookupError`);
+  `test_webhook_settings.py`'de iki tarafta da reddin olduğu ve satır yazılmadığı assert edilir.
+- **H4. Tarayıcı doğrulaması (şart 1, §13 Ekran).** Yerel deneme kurumundaki (deneme-1884ab) test hesabına geçici
+  admin rolü (kurumun rol atamasıyla, yalnızca yerel), sonra rol `member`'a geri alınır. Saat dilimi seçici (Ayarlar ›
+  Kurum) ve bağlantı formunun "Kuruluyor" durumu 1440×900 ve 390×844'te: yükleniyor, boş / varsayılan, hata, dolu;
+  kaydetme ve klavye gezintisi. Ekran görüntüleri teslim notuna. Hata bulunursa düzeltme ayrı commit.
+
+**Ertelenen (teslim kaydı kararı):** `Sandboxes.browser_endpoint` imzası ve `save_catalog` docstring'i DZ4 adım 10;
+pyright tabanında taşınan öğe kuralı DZ4 §0.1 (TL 2026-11-23 "DZ4'te kural yazılsın").
 
 ## G. Ek: testsiz sözleşmeler (2026-11-22)
 
