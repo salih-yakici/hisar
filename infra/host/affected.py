@@ -30,6 +30,11 @@ MODELS = ("infra/litellm/", "infra/models.toml", "backend/modules/inference/")
 VAULT = ("infra/openbao/",)
 MONITORING = ("infra/observability/", "infra/compose.yml")       # compose değişince izleme servisleri de güncellenir
 OBSERVABILITY = ("infra/clickhouse/", "infra/compose.yml")      # Langfuse (ClickHouse ayarı compose'tan ve buradan)
+# İşaret dosyaları (ADR-096; tek satır gerekçe): değişince güncelleme bakım penceresinden geçer. Kuyruktaki satırın
+# çözümlenmesini değiştiren dağıtım (sınıf / örnek adı, kuyruk ya da iş akışı adı) önce kuyruğu boşaltır ve pencereyi
+# de açar. İkisi infra/host/ altında (servis etkilemez, IGNORED); plan bayrağı ayrıca okunur.
+DRAIN_MARKER = "infra/host/drain-required"
+MAINTENANCE_MARKER = "infra/host/maintenance-required"
 TEAM_RATE = re.compile(r"^[+-]\s*team_(tpm|rpm)\s*=", re.M)
 
 
@@ -43,6 +48,8 @@ class Plan:
     observability: bool = False   # Langfuse (make up-obs)
     limits_sync: bool = False     # kurum takımlarının hız sınırı (team_tpm / team_rpm)
     vault: bool = False           # kasa kurulumu tazelenir (bao-bootstrap; kök belirteci gerekir) + uygulama
+    drain: bool = False           # kuyruk boşaltma (drain-required); bakım penceresini de açar
+    maintenance: bool = False     # bakım penceresi: göçten önce bütün uygulama servisleri durur
     unknown: list[str] = field(default_factory=list)
 
 
@@ -69,12 +76,15 @@ def plan(paths: list[str], limits_diff: str = "") -> Plan:
     if p.unknown:
         p.full = True
     p.limits_sync = bool(TEAM_RATE.search(limits_diff))
+    p.drain = DRAIN_MARKER in paths
+    p.maintenance = p.drain or MAINTENANCE_MARKER in paths
     return p
 
 
 def shell(p: Plan) -> str:
     flags = {"FULL": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
-             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync, "KASA": p.vault}
+             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync, "KASA": p.vault,
+             "DRAIN": p.drain, "MAINTENANCE": p.maintenance}
     lines = [f"PLAN_{k}={int(v)}" for k, v in flags.items()]
     lines.append("PLAN_UNKNOWN=" + _quote(" ".join(p.unknown[:5])))
     return "\n".join(lines)

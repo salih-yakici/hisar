@@ -66,6 +66,7 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "digest.py",                                        # DZ4 adım 8: kanonik JSON özeti (stdlib)
               "jwks.py",                                          # DZ4 adım 8: Keycloak JWKS önbelleği
               "http.py",                                          # DZ4 adım 8: paylaşılan HTTP parametresi
+              "drain.py",                                         # DZ4 adım 9: kuyruk boşaltma (ADR-096)
               "__pycache__"}
 MAX_LINES = 400
 # Test düzeni (§9, §15.20): modül testleri tests/modules/<modül>/, sözleşme testleri tests/contracts/<modül>/; süreç

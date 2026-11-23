@@ -1,0 +1,153 @@
+# shellcheck shell=bash
+# Kuyruk boşaltma ve bakım penceresi (ADR-096; docs/08 › Dağıtım akışı, › Geri alma). update.sh `source` eder;
+# $INFRA'da, common.sh'tan sonra. Testler (backend/tests/test_update_plan.py) sahte dc / make / docker ile çağırır.
+#
+# Sıra (PLAN_MAINTENANCE=1; PLAN_DRAIN=1 pencereyi de açar): eski imaj kimliği kayda → ön derleme (eski kod
+# çalışırken) → [kuyruk boşaltma] → durdurma → pencere içinde yedek → göç → kasa → make up-app (Traefik açılır) →
+# [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
+# Hata dalları: 1.–3. madde arası tag_restore (boşaltmasız) ya da drain_restore; durdurmadan itibaren
+# maintenance_restore. Devir tek deyimle (trap'siz an yok).
+DRAIN_STATE=${DRAIN_STATE:-$INFRA/.drain-state.json}
+WINDOW_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+BACKEND_IMAGE=hisar-backend:local
+# Eski imaj ikinci etiketle tutulur: containerd imaj deposunda (Docker 29 varsayılanı) etiketi kalmayan imaj kaydı
+# silinir ve `docker tag <kimlik>` onu bulamaz. Sonraki güncelleme etiketi taşır (elle geri dönüşte de kullanılır).
+BACKEND_PREVIOUS=hisar-backend:previous
+
+drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@"; }
+
+window_plan() {  # işaret dosyaları (affected.py) + bayraklar → PLAN_DRAIN / PLAN_MAINTENANCE
+  if [[ ${FORCE_DRAIN:-0} == 1 ]]; then PLAN_DRAIN=1; fi
+  if [[ ${FORCE_MAINTENANCE:-0} == 1 || ${PLAN_DRAIN:-0} == 1 ]]; then PLAN_MAINTENANCE=1; fi
+  if [[ ${TEMIZ:-0} == 1 ]]; then PLAN_DRAIN=0; PLAN_MAINTENANCE=0; fi       # temiz kurulum: veri zaten sıfırdan
+  return 0
+}
+
+drain_state_guard() {  # güncellemenin başında: önceki güncelleme yarım kaldıysa hiçbir şey değişmeden dur
+  [[ -f "$DRAIN_STATE" ]] || return 0
+  if [[ ${TEMIZ:-0} == 1 ]]; then
+    echo "  Önceki güncellemenin durum kaydı var; temiz kurulumda silinecek ($DRAIN_STATE)."
+    return 0
+  fi
+  if [[ ${RESUME_DRAIN_STATE:-0} == 1 ]]; then
+    echo "  Önceki güncellemenin durum kaydı bilerek kullanılıyor (--resume-drain-state):"
+    drain_state show | sed 's/^/    /'
+    return 0
+  fi
+  echo "  Önceki bir güncelleme yarım kalmış: $DRAIN_STATE. Hiçbir şey değişmedi."
+  drain_state show | sed 's/^/    /'
+  echo "  Ya önce geri yüklemeyi tamamla (docs/08 › Geri alma) ve kaydı sil,"
+  echo "  ya da aynı kaydı bilerek kullan: bash ~/hisar/infra/host/update.sh --resume-drain-state"
+  exit 1
+}
+
+record_old_image() {  # tek kayıt: ilk derlemeden önce bir kez; kayıt varsa (--resume-drain-state) dokunulmaz
+  if [[ -n "$(drain_state image)" ]]; then
+    return 0
+  fi
+  local id
+  id=$(docker image inspect --format '{{.Id}}' "$BACKEND_IMAGE")
+  docker tag "$id" "$BACKEND_PREVIOUS"
+  drain_state record-image "$id"
+  echo "  Eski imaj: $id ($BACKEND_PREVIOUS)"
+}
+
+tag_back() {  # paylaşılan etiketi tek kayıttaki eski imaja döndür (dokuz backend servisi aynı etiketi kullanır)
+  local old; old=$(drain_state image)
+  if [[ -n "$old" ]]; then
+    docker tag "$old" "$BACKEND_IMAGE" && echo "  $BACKEND_IMAGE eski imaja döndü: $old"
+  else
+    echo "  UYARI: durum kaydında eski imaj kimliği yok; etiket geri alınamadı"
+  fi
+}
+
+resume_schedules() {  # duraklatılanları sürdürür (liste boş olabilir); jobs resume-schedules list_schedules ile doğrular
+  drain_state schedules | make -s jobs-resume
+}
+
+tag_restore() {  # 1.–3. madde arası, boşaltmasız: yalnızca etiket; hiçbir servis kapanmadığı için kayıt silinir
+  local rc=$?
+  trap - ERR EXIT
+  set +e
+  echo "  HATA (çıkış $rc): bakım penceresi açılmadan durdu; servisler eski kodla çalışıyor."
+  tag_back
+  drain_state delete
+  exit $((rc == 0 ? 1 : rc))
+}
+
+drain_restore() {  # boşaltma yolunda durdurmadan önce: etiket, zamanlamalar, dış giriş geri (kayıt korunur)
+  local rc=$?
+  trap - ERR EXIT
+  set +e
+  echo "  HATA (çıkış $rc): kuyruk boşaltma tamamlanmadı; geri alınıyor."
+  tag_back
+  resume_schedules || echo "  UYARI: zamanlamalar sürdürülemedi; adlar kayıtta (python3 host/drain_state.py --file $DRAIN_STATE schedules | make jobs-resume)"
+  dc start traefik
+  echo "  Hiçbir uygulama servisi değişmedi; dış giriş açıldı. Durum kaydı korunuyor: $DRAIN_STATE"
+  echo "  Pencere dışında yeniden dene: bash ~/hisar/infra/host/update.sh --resume-drain-state"
+  exit $((rc == 0 ? 1 : rc))
+}
+
+maintenance_restore() {  # durdurmadan itibaren: etiket geri, servisler KAPALI kalır; Traefik ve zamanlamalar açılmaz
+  local rc=$?
+  trap - ERR EXIT
+  set +e
+  echo "  HATA (çıkış $rc): bakım penceresi yarım kaldı."
+  tag_back
+  dc --profile app stop          # up-app'in açtığı yeni konteynerler de durur: çalışan konteyner ile etiket ayrışmaz
+  echo "  Uygulama servisleri kapalı tutuluyor; dış giriş ve zamanlamalar açılmadı (yarım göçlü veritabanında iş"
+  echo "  yürümesin). Geri alma: docs/08 › Geri alma. Durum kaydı korunuyor: $DRAIN_STATE"
+  exit $((rc == 0 ? 1 : rc))
+}
+
+drain_queue() {  # Traefik kapanır; jobs drain yeni imajdan tek seferlik konteynerde (make jobs-drain)
+  adim "Kuyruk boşaltma (eski kod işleri bitiriyor)"
+  dc stop traefik
+  echo "  Dış giriş kapandı: kullanıcı isteği, gelen tetik ve genel API yeni iş açamaz."
+  make -s jobs-drain ${JOBS_DRAIN_TIMEOUT_S:+timeout=$JOBS_DRAIN_TIMEOUT_S} | drain_state add-schedules
+  echo "  Kuyruk boş."
+}
+
+maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama servisleri durur, yeni kod pencerede gelir
+  adim "Bakım penceresi: ön derleme (eski kod çalışırken)"
+  record_old_image
+  if [[ ${PLAN_DRAIN:-0} == 1 ]]; then
+    trap 'drain_restore' ERR EXIT
+  else
+    trap 'tag_restore' ERR EXIT
+  fi
+  dc --profile app build
+  make sandbox-image
+  if [[ ${PLAN_DRAIN:-0} == 1 ]]; then
+    drain_queue
+  fi
+
+  adim "Bakım penceresi: uygulama servisleri durduruluyor"
+  trap 'maintenance_restore' ERR EXIT
+  if [[ ${PLAN_DRAIN:-0} != 1 ]]; then
+    dc stop traefik
+  fi
+  dc --profile app stop
+  echo "  Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak."
+
+  adim "Bakım penceresi: yedek (yazımsız an)"
+  make backup
+  adim "Veritabanı göçleri"
+  make db-service-roles
+  make migrate
+  adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
+  if kok_var; then
+    make bao-bootstrap
+  else
+    echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
+  fi
+  adim "Uygulama (yeni kod; Traefik açılır)"
+  make up-app
+  if [[ ${PLAN_DRAIN:-0} == 1 ]]; then
+    adim "Zamanlamalar sürdürülüyor"
+    resume_schedules
+  fi
+  trap - ERR EXIT
+  drain_state delete
+  echo "  Bakım penceresi kapandı."
+}

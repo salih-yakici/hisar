@@ -9,6 +9,10 @@
   uv run python -m apps.ops_api.cli mcp-approve <bağlantı-id>
   uv run python -m apps.ops_api.cli mcp-reject  <bağlantı-id> --reason "<gerekçe>"
 
+Kuyruk boşaltma (ADR-096; make jobs-drain / jobs-resume, yeni imajdan tek seferlik konteynerde):
+  python -m apps.ops_api.cli jobs drain [--timeout <sn>]
+  python -m apps.ops_api.cli jobs resume-schedules        # adlar stdin'den
+
 Şablon değerlendirmesi kurulumu (H19): portal-api konteynerinde, derlem stdin'den tar olarak (make eval-setup):
   python -m apps.ops_api.cli eval-setup <kurum> <şablon> [--new-key | --remove]
 
@@ -28,6 +32,7 @@ import httpx
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
+from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import get_operator_settings
 from apps.ops_api.dependencies import (
@@ -44,6 +49,7 @@ from apps.portal_api.views.eval_setup_service import EvalSetupService
 from apps.portal_api.wiring.jobs import build_model_reconciler
 from hisar_core import durable
 from hisar_core.db import make_engine
+from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
@@ -244,6 +250,8 @@ async def _run(args: argparse.Namespace) -> int:  # noqa: C901 DZ2 taban (ADR-09
         return await _eval_setup(args)
     if args.command == "package-publish":
         return await _package_publish(args)
+    if args.command == "jobs":
+        return await run_jobs_command(args)
     s = get_ops_settings()
     if not (s.ops_database_url and s.litellm_master_key):
         print("HATA: OPS_DATABASE_URL, LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
@@ -366,6 +374,11 @@ def main() -> int:
     exp.add_argument("--out", default="../catalog/gelen", help="çıktı dizini (gitignore'da)")
     sub.add_parser("package-publish", help="ajan paketini yayımla (MP): catalog/marketplace/<paket>").add_argument(
         "package")
+    jobs = sub.add_parser("jobs", help="kuyruk boşaltma (ADR-096): drain, resume-schedules")
+    jobs_cmd = jobs.add_subparsers(dest="jobs_command", required=True)
+    drain = jobs_cmd.add_parser("drain", help="zamanlamaları duraklat, kuyruk boşalana kadar bekle")
+    drain.add_argument("--timeout", type=float, default=JOBS_DRAIN_TIMEOUT_S, help="saniye (K7)")
+    jobs_cmd.add_parser("resume-schedules", help="stdin'deki zamanlamaları sürdür ve etkin olduğunu doğrula")
     rej = sub.add_parser("reject")
     rej.add_argument("slug")
     rej.add_argument("--reason", required=True)

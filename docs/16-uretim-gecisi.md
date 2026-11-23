@@ -115,6 +115,19 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana
 (plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
 
+**Bakım penceresi ve kuyruk boşaltma (ADR-096):** `infra/host/maintenance-required` değiştiyse ya da elle
+`--maintenance` verildiyse göçten önce bütün uygulama servisleri durur; `infra/host/drain-required` değiştiyse ya
+da `--drain` verildiyse önce kuyruk boşaltılır (DBOS iş akışı sınıf / örnek, kuyruk ya da iş akışı adı değişince;
+boşaltma pencereyi de açar). Sıra `up`'tan sonra: ön derleme (eski kod çalışırken) → (`dc stop traefik`,
+`make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → `dc --profile app stop` → pencere
+içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → `up-app` (Traefik açılır) →
+(zamanlamalar sürdürülür). Pencere boyunca portal, ops, giriş sayfaları, `/v1` API ve gömülü sohbet erişilemez;
+süre derleme hariç durdurma + yedek + göç + açılış. Boşaltma süresi dolarsa (gece penceresini bekleyen toplu ses işi,
+uzun webhook yeniden denemesi) hiçbir uygulama servisi değişmeden durulur, kalan işler listelenir; pencere dışında
+yeniden dene. Ortak durum kaydı `infra/.drain-state.json`: güncellemenin başında varsa önceki güncelleme yarım
+kalmıştır, betik hiçbir şey değiştirmeden durur (geri yükleme: docs/08 › Geri alma; ya da bilerek
+`update.sh --resume-drain-state`); `--clean` siler. Ayrıntı: docs/08 › Bakım penceresi ve kuyruk boşaltma.
+
 **Kasa yapılandırması değişince (`infra/openbao/`):** kasa kurulumu kök belirteci ister; sunucuda kök iptal edilmiş ve
 kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu Plan adımında görür ve **hiçbir servis değişmeden durur**,
 ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası `infra/secrets/openbao-init.json` (600) → `make bao-root`

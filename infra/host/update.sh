@@ -3,6 +3,8 @@
 #   bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log            # veri korunur, yalnızca etkilenen
 #   bash ~/hisar/infra/host/update.sh --full 2>&1 | tee ~/hisar-guncelle.log     # her şeyi yeniden kur
 #   bash ~/hisar/infra/host/update.sh --clean 2>&1 | tee ~/hisar-guncelle.log    # BÜTÜN VERİ SİLİNİR
+# Ek bayraklar (ADR-096): --drain (kuyruk boşaltmayı zorla; bakım penceresini de açar), --maintenance (bakım
+# penceresini zorla), --resume-drain-state (yarım kalan güncellemenin durum kaydını bilerek kullan).
 # Etkilenen kip (host/affected.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
 # ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa), şifreli kayıt denetimi, güvenlik duvarı, denetimler.
@@ -12,16 +14,26 @@ set -euo pipefail
 INFRA=$(cd "$(dirname "$0")/.." && pwd)
 cd "$INFRA"
 source "$INFRA/host/common.sh"
+source "$INFRA/host/window.sh"
 ALL=(--profile app --profile monitoring --profile observability --profile dev --profile build --profile ops)
 
 TEMIZ=0
 TAM=0
-case "${1:-}" in
-  --clean) TEMIZ=1; TAM=1 ;;
-  --full) TAM=1 ;;
-  "") ;;
-  *) echo "kullanım: update.sh [--full | --clean]" >&2; exit 2 ;;
-esac
+FORCE_DRAIN=0
+FORCE_MAINTENANCE=0
+RESUME_DRAIN_STATE=0
+for arg in "$@"; do
+  case "$arg" in
+    --clean) TEMIZ=1; TAM=1 ;;
+    --full) TAM=1 ;;
+    --drain) FORCE_DRAIN=1 ;;
+    --maintenance) FORCE_MAINTENANCE=1 ;;
+    --resume-drain-state) RESUME_DRAIN_STATE=1 ;;
+    *) echo "kullanım: update.sh [--full | --clean] [--drain] [--maintenance] [--resume-drain-state]" >&2; exit 2 ;;
+  esac
+done
+# Önceki güncelleme bakım penceresinde / boşaltmada yarım kaldıysa hiçbir şey değişmeden durulur (ADR-096)
+drain_state_guard
 # Kod çekildikten sonra betik yeni sürümüyle baştan çalışır (common.sh ve bu dosya eski hâliyle kalmasın)
 if [[ -z "${GUNCELLE_PREV:-}" ]]; then
   STAMP=$(date +%Y%m%d-%H%M)
@@ -91,6 +103,9 @@ if [[ $PLAN_FULL == 1 ]]; then
   TAM=1
 fi
 yap() { [[ $TAM == 1 || $1 == 1 ]]; }
+# Kuyruk boşaltma ve bakım penceresi (ADR-096): işaret dosyaları ya da bayraklar; boşaltma pencereyi de açar,
+# temiz kurulumda ikisi de atlanır
+window_plan
 # Kasa kurulumu (bao-bootstrap) kök belirteci ister; sunucuda kök iptal (SG F1) ve kurulum dosyası çevrimdışında.
 # Kasa yapılandırması değiştiyse ve kök yoksa hiçbir şey değişmeden durulur: yeni servis kimliği olmadan açılmaz.
 kok_var() {
@@ -114,6 +129,10 @@ else
 fi
 echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / kurum realm'i / koruma senkronu," \
      "şifreli kayıt denetimi, güvenlik duvarı, denetim. Kasa kurulumu: kök belirteci varsa."
+if [[ $PLAN_MAINTENANCE == 1 ]]; then
+  echo "  Bakım penceresi açılacak (kuyruk boşaltma=$PLAN_DRAIN): göçten önce bütün uygulama servisleri durur, dış"
+  echo "  giriş kapanır (portal, ops, giriş sayfaları, /v1 API, gömülü sohbet erişilemez; docs/08 › Dağıtım akışı)."
+fi
 
 adim "Yedek"
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
@@ -133,6 +152,7 @@ if [[ $TEMIZ == 1 ]]; then
   read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " onay
   [[ "$onay" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
   dc "${ALL[@]}" down -v --remove-orphans
+  drain_state delete                                  # yarım kalan güncellemenin kaydı da gider (ADR-096)
 fi
 
 adim "Traefik üretim ayarı"
@@ -154,19 +174,26 @@ if ! git -C .. diff --quiet "$PREV" HEAD -- infra/keycloak/themes; then
 fi
 bekle_keycloak
 
-adim "Veritabanı göçleri"
-[[ $TEMIZ == 1 ]] || make db-service-roles
-make migrate
-
-adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
-if kok_var; then
-  make bao-bootstrap                                  # yeniden uygulanabilir; değişmeyene dokunmaz
+if [[ $PLAN_MAINTENANCE == 1 ]]; then
+  # Ön derleme → [kuyruk boşaltma] → durdurma → yedek → göç → kasa → make up-app → [zamanlamalar] (host/window.sh)
+  maintenance_window
 else
-  echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
+  adim "Veritabanı göçleri"
+  [[ $TEMIZ == 1 ]] || make db-service-roles
+  make migrate
+
+  adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
+  if kok_var; then
+    make bao-bootstrap                                # yeniden uygulanabilir; değişmeyene dokunmaz
+  else
+    echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
+  fi
 fi
 
 adim "Uygulama, izleme, Langfuse"
-if yap "$PLAN_UYGULAMA"; then
+if [[ $PLAN_MAINTENANCE == 1 ]]; then
+  echo "  Uygulama servisleri bakım penceresinde yeni kodla açıldı."
+elif yap "$PLAN_UYGULAMA"; then
   make up-app                                         # bütün uygulama servisleri, sandbox imajı ve kümesi
 elif yap "$PLAN_PORTAL"; then
   dc --profile app up -d --build portal               # yalnızca ön yüz değişti

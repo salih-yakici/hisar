@@ -589,6 +589,47 @@ Faz 1'de dağıtım elle tetiklenir. Aşamalı yayın Faz 2 işi.
 Veritabanı göçü dağıtımdan ÖNCE çalışır ve geriye uyumlu olmalı (önce sütun ekle,
 sonra kod dağıt, sonra eski sütunu kaldır).
 
+### Bakım penceresi ve kuyruk boşaltma (ADR-096)
+
+Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yükseltme). Göç eski kodla birlikte
+çalışamıyorsa ya da kuyruktaki satırın çözümlenmesi değişiyorsa güncelleme **bakım penceresinden** geçer:
+
+- **Ne zaman açılır:** `PREV..HEAD` aralığında `infra/host/maintenance-required` değiştiyse (`PLAN_MAINTENANCE=1`)
+  ya da `infra/host/drain-required` değiştiyse (`PLAN_DRAIN=1`, pencereyi de açar). İşaret dosyası tek satır
+  gerekçedir; değişikliği pencere kodunu içeren commit'ten önce olamaz (`tests/test_update_plan.py`, CI'da tam
+  geçmişle). Elle: `update.sh --maintenance`, `update.sh --drain`. `--clean`'de ikisi de atlanır (veri sıfırdan).
+- **Ne zaman boşaltma gerekir:** DBOS iş akışı sınıf / örnek adı, kuyruk ya da iş akışı adı değişince. DBOS
+  kuyruktaki satırı yeni kodda adla çözer; `DBOS.patch_async` yalnızca iş akışı gövdesinin içini sürümler, satır
+  gövdeye hiç girmez (ANAYASA §8). Kuyruk adları `<modül>.<iş>` biçimindedir (ör. `harness.runs`, `voice.batch`).
+- **Sıra:** Plan → Yedek (pencere dışı, ek güvence) → Traefik üretim ayarı → Çekirdek (`make up`) → **ön derleme**
+  (`hisar-backend:local`'in eski imaj kimliği durum kaydına, sonra `dc --profile app build` ve `make sandbox-image`,
+  eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, `dc --profile app stop`; Postgres,
+  Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
+  (yalnızca kök belirteci varsa, `kok_var`; kasa yapılandırması değişip kök yoksa betik Plan'da zaten durur, pencere
+  açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,
+  `list_schedules` ile doğrulanır) → durum kaydı silinir. Normal "Uygulama" adımı bu yolda ayrıca çalışmaz.
+- **Kuyruk boşaltma:** `dc stop traefik` ile dış giriş kapanır; `make jobs-drain` yeni imajdan tek seferlik
+  konteynerde koşar (`compose run --rm --no-deps ops-api python -m apps.ops_api.cli jobs drain`; çalışan ops-api
+  eski koddur). Komut etkin zamanlamaları `pause_schedule` ile duraklatır ve adlarını durum kaydına yazar; çalışan
+  işçiler bekleyen ve süren işleri (içeriden doğan alt işler ve outbox olayları dahil) bitirir;
+  `list_workflows(status=ENQUEUED, PENDING, DELAYED)` 5 sn arayla okunur, boş dönünce güncelleme sürer. Süre
+  `JOBS_DRAIN_TIMEOUT_S` = 1800 sn (K7; prova için `JOBS_DRAIN_TIMEOUT_S=<sn> update.sh` ya da
+  `make jobs-drain timeout=<sn>`). Süre dolarsa kalan işler girdisiz listelenir (iş akışı, kuyruk, durum, kimlik öneki;
+  `DELAYED` işte başlama zamanı), zamanlamalar sürdürülür, Traefik açılır, betik **hiçbir uygulama servisi
+  değişmeden** 1 ile durur. Gece penceresini bekleyen toplu ses işi ya da dayanıklı uykudaki webhook yeniden denemesi
+  boşaltmayı uzatır: operatör pencere dışında yeniden dener (`update.sh --resume-drain-state`). Boşaltma sırasında
+  biten işlerin sonuçları pencere içindeki yedektedir.
+- **Süre:** derleme pencere dışında; pencere = durdurma + yedek + göç + açılış (boşaltma varsa önce o).
+- **Kullanıcıya etkisi:** `dc stop traefik` dış girişin hepsini kapatır: portal, ops konsolu, Keycloak giriş
+  sayfaları, genel `/v1` API ve gömülü sohbet pencere boyunca erişilemez.
+- **Durum kaydı `infra/.drain-state.json`** (git'te yok, sır yok): boşaltma ve bakım penceresinin ortak kaydı; eski
+  `hisar-backend:local` imaj kimliği (ilk derlemeden önce bir kez yazılır, sonraki derlemeler üzerine yazmaz) ve
+  duraklatılan zamanlamalar. Yaşam döngüsü: (a) pencere yolunun başında, ilk derlemeden önce oluşur; (b) `make up-app`,
+  zamanlamaların sürdürülmesi ve doğrulamadan sonra silinir; (c) güncellemenin başında kayıt varsa önceki güncelleme
+  yarım kalmıştır: betik hiçbir şey değiştirmeden durur, kayıttaki imaj kimliğini ve duraklatılmış zamanlamaları
+  gösterir; operatör ya önce geri yüklemeyi tamamlar (aşağıda › Geri alma) ve kaydı siler ya da
+  `update.sh --resume-drain-state` ile aynı kaydı bilerek kullanır; (d) `update.sh --clean` kaydı siler.
+
 ## Sürekli tümleştirme (CI)
 
 `.github/workflows/ci.yml`, her push ve PR'da:
@@ -844,6 +885,27 @@ döngü. Roller farklı parolayla oluşturulduysa önce `psql < backups/$Z/postg
 
 Her dağıtım önceki imaj etiketiyle geri alınabilir olmalı. Göç geri alınamıyorsa
 ileri uyumlu yaz (eski kod yeni şemayla çalışabilsin).
+
+**Bakım penceresi ve boşaltma yolunda (ADR-096)** dokuz backend servisi `hisar-backend:local` etiketini paylaşır;
+ön derleme etiketi yeni imaja taşır. Eski imaj derlemeden önce `hisar-backend:previous` etiketiyle de tutulur
+(containerd imaj deposunda, Docker 29'un varsayılanı, etiketi kalmayan imajın kaydı silinir ve kimlikle bulunamaz;
+etiket sonraki güncellemede taşınır). Hata dalları etiketi durum kaydındaki eski imaj kimliğine döndürür
+(`docker tag <eski kimlik> hisar-backend:local`), böylece sonraki `compose up` (`make up-app-nobuild`, elle yeniden
+yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devreye almaz:
+
+- **Durdurmadan önce, boşaltmasız** (`tag_restore`): yalnızca etiket geri alınır; servisler eski kodla çalışmayı
+  sürdürür, Traefik ve zamanlamalara dokunulmaz, durum kaydı silinir.
+- **Durdurmadan önce, boşaltma yolunda** (`drain_restore`; süre dolması, komut hatası, Ctrl-C dahil): etiket geri,
+  zamanlamalar `make jobs-resume` ile sürdürülür, `dc start traefik` ile dış giriş açılır; hiçbir uygulama servisi
+  değişmemiştir. Durum kaydı korunur; yeniden deneme `update.sh --resume-drain-state`.
+- **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, `make up-app`): etiket geri, `dc --profile app
+  stop` ile servisler **kapalı tutulur** (`up-app`'in açtığı yeni konteynerler de durur); Traefik ve zamanlamalar
+  **açılmaz** (yarım göçlü veritabanında iş yürümesin). Durum kaydı korunur. Geri dönüş yine pencere içinde:
+  göçü geri al (`cd backend && uv run alembic downgrade <önceki revizyon>`; geri alınamayan göçte pencere içi yedekten
+  › Canlıya geri yükleme), önceki commit'e dön (`git checkout <PREV>`, update.sh'in Başlangıç'ta yazdığı komut),
+  etiket zaten eski imajda olduğu için `make up-app-nobuild`; duraklatılmış zamanlamalar kayıttan
+  (`python3 host/drain_state.py --file .drain-state.json schedules | make jobs-resume`), sonra kaydı sil
+  (`python3 host/drain_state.py --file .drain-state.json delete`).
 
 ## Nesne deposu (RustFS, ADR-028; H15)
 

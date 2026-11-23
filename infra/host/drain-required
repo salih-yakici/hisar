@@ -1,0 +1,1 @@
+DZ4 adım 9 (ADR-096): iş akışları DBOSConfiguredInstance sınıflarına, kuyruk adları <modül>.<iş> biçimine ve EVAL_WORKFLOW evaluation.eval adına geçti; eski kuyruk satırları yeni kodda çözümlenmez.
