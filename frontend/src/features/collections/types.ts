@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api-types.gen"
 
-export type Collection = components["schemas"]["CollectionOut"]
+export type { Collection } from "@/lib/collections/types"
 export type CollectionCreateIn = components["schemas"]["CollectionCreateIn"]
 export type CollectionUpdateIn = components["schemas"]["CollectionUpdateIn"]
 export type DocumentItem = components["schemas"]["DocumentOut"]

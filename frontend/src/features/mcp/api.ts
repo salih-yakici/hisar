@@ -9,7 +9,6 @@ import type {
   ApiSourceInput,
   ApiTryResult,
   AssistantSummary,
-  McpCard,
   McpConnectInput,
   McpConnection,
   McpMyLink,
@@ -19,17 +18,19 @@ import type {
   ToolRuleTestInput,
   ToolRuleTestResult,
 } from "./types"
-import { POLL, STALE } from "@/lib/query-timing"
-import { hasPerm } from "@/lib/permissions"
 import type { components } from "@/lib/api-types.gen"
+import { hasPerm } from "@/lib/permissions"
+import { type User, usersKeys } from "@/lib/users/api"
+import { assistantsKeys } from "@/lib/assistants/api"
+import { mcpConnectionKeys } from "@/lib/mcp-connections/api"
 
 export const mcpKeys = {
-  catalog: ["mcp", "catalog"] as const,
-  connections: ["mcp", "connections"] as const, // asistan formu da aynı anahtarı kullanır
+  catalog: mcpConnectionKeys.catalog,
+  connections: mcpConnectionKeys.connections, // asistan formu da aynı anahtarı kullanır
   tools: (id: string) => ["mcp", "connections", id, "tools"] as const,
   rules: ["mcp", "rules"] as const,
   impact: (connection: string) => ["assistants", "dependency-impact", connection] as const,
-  assistants: ["assistants"] as const,
+  assistants: assistantsKeys.all,
   api: (id: string) => ["mcp", "connections", id, "api"] as const,
   myLinks: ["mcp", "my-links"] as const,
 }
@@ -65,22 +66,6 @@ export const saveApiCredentials = ({
 }) => api.put<McpConnection>(`/mcp/api/connections/${encodeURIComponent(id)}/credentials`, body)
 export const tryApi = ({ id, name, args }: { id: string; name: string; args: Record<string, unknown> }) =>
   api.post<ApiTryResult>(`/mcp/api/connections/${encodeURIComponent(id)}/try`, { name, arguments: args })
-
-export const catalogQueryOptions = queryOptions({
-  queryKey: mcpKeys.catalog,
-  queryFn: ({ signal }) => api.get<McpCard[]>("/mcp/catalog", { signal }),
-  staleTime: STALE.catalog,
-})
-
-/** LiteLLM sunucusu kurulurken (202, `provisioning`) liste bu aralıkla yoklanır (DZ3 A3). */
-
-export const connectionsQueryOptions = queryOptions({
-  queryKey: mcpKeys.connections,
-  queryFn: ({ signal }) => api.get<McpConnection[]>("/mcp/connections", { signal }),
-  refetchInterval: (query) =>
-    query.state.data?.some((c) => c.provision_status === "provisioning") ? POLL.active : false,
-  refetchIntervalInBackground: false,
-})
 
 export const toolsQueryOptions = (id: string) =>
   queryOptions({
@@ -121,11 +106,9 @@ export const assistantsQueryOptions = queryOptions({
 
 /** "İkinci kişi onaylar" (KK-B) onaylayıcıları: onay isteklerini inceleme izni olanlar (rol adı değil, YT). */
 export const approversQueryOptions = queryOptions({
-  queryKey: ["users", "approvers"] as const,
+  queryKey: usersKeys.approvers,
   queryFn: async ({ signal }) =>
-    (await api.get<components["schemas"]["UserOut"][]>("/users", { signal })).filter((u) =>
-      hasPerm(u.permissions, "platform.approvals.review")
-    ),
+    (await api.get<User[]>("/users", { signal })).filter((u) => hasPerm(u.permissions, "platform.approvals.review")),
 })
 
 /** Silme / araç kapatma öncesi: bu bağlantıyı kullanan asistanlar. */

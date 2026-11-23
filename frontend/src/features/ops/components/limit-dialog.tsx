@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { numberFormat } from "@/lib/format"
-import { useResetTenantLimit, useSetTenantLimit } from "../hooks"
+import { useResetTenantLimit, useUpdateTenantLimit } from "../hooks"
 import type { OpsLimit } from "../types"
 import { formatLimit, limitLabel } from "@/lib/limits/labels"
 import { InlineError } from "@/components/shared/inline-error"
@@ -33,7 +33,7 @@ export function LimitDialog({
   onClose: () => void
 }) {
   const { t } = useTranslation()
-  const set = useSetTenantLimit()
+  const set = useUpdateTenantLimit()
   const back = useResetTenantLimit()
   const [value, setValue] = useState(String(row.effective))
   const [reason, setReason] = useState("")

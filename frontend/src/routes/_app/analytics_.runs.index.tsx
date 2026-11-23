@@ -9,16 +9,13 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { RunsList } from "@/features/analytics/components/runs-list"
-import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
+import { rangeFor, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
 import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
 
 const searchSchema = z.object({
-  range: z
-    .enum(RANGES.map((r) => r.key) as [RangeKey, ...RangeKey[]])
-    .optional()
-    .catch(undefined),
+  range: rangeSearch,
   assistant: z.string().max(80).optional().catch(undefined),
   channel: z.string().max(20).optional().catch(undefined),
   outcome: z.string().max(20).optional().catch(undefined),

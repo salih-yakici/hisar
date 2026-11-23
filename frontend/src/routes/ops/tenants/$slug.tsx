@@ -16,22 +16,19 @@ import { UsageBreakdown } from "@/features/analytics/components/usage-breakdown"
 import { UsageTrendChart } from "@/features/analytics/components/usage-trend-chart"
 import { formatCompact } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
-
-const TABS = ["ozet", "saglik", "ayarlar", "faturalama"] as const
-type Tab = (typeof TABS)[number]
+import { type Tab, tenantSearchSchema } from "./-tenant-search"
 
 export const Route = createFileRoute("/ops/tenants/$slug")({
   component: TenantPage,
   // Açık sekme adreste: paylaşılır, yenileyince aynı sekme
-  validateSearch: (s: Record<string, unknown>): { tab?: Tab } =>
-    TABS.includes(s.tab as Tab) ? { tab: s.tab as Tab } : {},
+  validateSearch: tenantSearchSchema,
 })
 
 /** Kurum kokpiti: Özet (kullanım, canlı kapasite) · Sağlık · Ayarlar (kısıtlar, aranabilir) · Faturalama. */
 function TenantPage() {
   const { t } = useTranslation()
   const { slug } = Route.useParams()
-  const { tab = "ozet" } = Route.useSearch()
+  const { tab = "overview" } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   return (
     <TenantDetail
@@ -39,23 +36,23 @@ function TenantPage() {
       body={(d, billing) => (
         <Tabs value={tab} onValueChange={(v) => void navigate({ search: { tab: v as Tab }, replace: true })}>
           <TabsList className="max-w-full justify-start overflow-x-auto">
-            <TabsTrigger value="ozet">{t("Özet")}</TabsTrigger>
-            <TabsTrigger value="saglik">{t("Sağlık")}</TabsTrigger>
-            <TabsTrigger value="ayarlar">{t("Ayarlar")}</TabsTrigger>
-            {billing && <TabsTrigger value="faturalama">{t("Faturalama")}</TabsTrigger>}
+            <TabsTrigger value="overview">{t("Özet")}</TabsTrigger>
+            <TabsTrigger value="health">{t("Sağlık")}</TabsTrigger>
+            <TabsTrigger value="settings">{t("Ayarlar")}</TabsTrigger>
+            {billing && <TabsTrigger value="billing">{t("Faturalama")}</TabsTrigger>}
           </TabsList>
-          <TabsContent value="ozet" className="flex flex-col gap-6 pt-4">
+          <TabsContent value="overview" className="flex flex-col gap-6 pt-4">
             <TenantUsage detail={d} />
             <CapacityPanel slug={slug} />
           </TabsContent>
-          <TabsContent value="saglik" className="pt-4">
+          <TabsContent value="health" className="pt-4">
             <TenantAssistantHealth slug={slug} />
           </TabsContent>
-          <TabsContent value="ayarlar" className="pt-4">
+          <TabsContent value="settings" className="pt-4">
             <TenantLimits slug={slug} />
           </TabsContent>
           {billing && (
-            <TabsContent value="faturalama" className="pt-4">
+            <TabsContent value="billing" className="pt-4">
               {billing}
             </TabsContent>
           )}

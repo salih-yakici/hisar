@@ -9,7 +9,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
-import { useApiDetail, useSaveApiCredentials, useTryApi } from "../../hooks/use-mcp"
+import { useApiDetail, useUpdateApiCredentials, useTryApi } from "../../hooks/use-mcp"
 import type { ApiAuth, McpConnection } from "../../types"
 import { AuthFields } from "./auth-fields"
 import { InlineError } from "@/components/shared/inline-error"
@@ -17,7 +17,7 @@ import { InlineError } from "@/components/shared/inline-error"
 export function ApiCredentialsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
   const { t } = useTranslation()
   const detail = useApiDetail(connection.id)
-  const save = useSaveApiCredentials()
+  const save = useUpdateApiCredentials()
   const [state, setState] = useState<{ auth: ApiAuth; name: string; secret: string } | null>(null)
   const current = state ?? {
     auth: detail.data?.auth ?? "api_key_header",

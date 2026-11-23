@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import type { PermissionInfo, TenantGroup, TenantRole, User } from "../types"
+import type { PermissionInfo, Group, TenantRole, User } from "../types"
 import { GroupsPanel } from "./groups-panel"
 import { RolesPanel } from "./roles-panel"
 
@@ -28,7 +28,7 @@ const USERS: User[] = [
   { id: "00000000-0000-0000-0000-000000000001", email: "ben@kurum.test", role: "owner", groups: [], permissions: [] },
   { id: "00000000-0000-0000-0000-000000000002", email: "ayse@kurum.test", role: "member", groups: [], permissions: [] },
 ]
-const GROUPS: TenantGroup[] = [{ name: "finans", parent: null, roles: ["editor"] }]
+const GROUPS: Group[] = [{ name: "finans", parent: null, roles: ["editor"] }]
 let LIMITS: Record<string, number> = {}
 
 function json(status: number, body: unknown) {

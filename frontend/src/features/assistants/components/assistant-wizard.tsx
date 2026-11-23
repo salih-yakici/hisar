@@ -19,7 +19,7 @@ import {
   useCatalog,
   useCreateAssistant,
   useResetAssistantAvatar,
-  useSetAssistantAvatar,
+  useUpdateAssistantAvatar,
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
@@ -98,7 +98,7 @@ function WizardBody({
   const { t } = useTranslation()
   const create = useCreateAssistant()
   const update = useUpdateAssistant()
-  const setAvatar = useSetAssistantAvatar()
+  const setAvatar = useUpdateAssistantAvatar()
   const uploadAvatar = useUploadAssistantAvatar()
   const resetAvatar = useResetAssistantAvatar()
   // Yeni asistanda avatar seçimi bekler; oluşturulunca uygulanır (ADR-039)

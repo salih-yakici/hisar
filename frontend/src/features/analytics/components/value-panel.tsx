@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
 import { numberFormat, formatPercent } from "@/lib/format"
-import { useSaveValueMinutes, useValue } from "../hooks/use-value"
+import { useUpdateValueMinutes, useValue } from "../hooks/use-value"
 import { formatCompact, percentChange } from "../metrics"
 import type { RangeKey } from "../range"
 import type { AssistantValue, ValueReport } from "../types"
@@ -127,7 +127,7 @@ function Assistants({ report }: { report: ValueReport }) {
 function AssistantRow({ row, share }: { row: AssistantValue; share: number }) {
   const { t } = useTranslation()
   const id = useId()
-  const save = useSaveValueMinutes()
+  const save = useUpdateValueMinutes()
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(String(row.minutes))
   const minutes = Number(draft)

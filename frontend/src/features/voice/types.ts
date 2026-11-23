@@ -3,7 +3,7 @@ import type { components } from "@/lib/api-types.gen"
 type S = components["schemas"]
 
 export type VoiceAvailability = S["AvailabilityOut"]
-export type Voice = S["VoiceOut"]
+export type { Voice } from "@/lib/voices/api"
 export type ReadingChange = S["ChangeOut"]
 export type Reading = S["NormalizeOut"]
 export type LexiconEntry = S["LexiconOut"]

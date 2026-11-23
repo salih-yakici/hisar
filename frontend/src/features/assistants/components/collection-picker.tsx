@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { Trans, useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
-import type { CollectionChoice } from "../types"
+import type { Collection } from "@/lib/collections/types"
 
 /**
  * Bilgi tabanı seçimi (docs/10: çoklu, her zaman değiştirilebilir). Erişim grubu rozeti: API'den gelen
@@ -15,7 +15,7 @@ export function CollectionPicker({
   onChange,
   disabled,
 }: {
-  collections: CollectionChoice[]
+  collections: Collection[]
   value: string[]
   onChange: (ids: string[]) => void
   disabled?: boolean

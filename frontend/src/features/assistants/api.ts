@@ -12,29 +12,31 @@ import type {
   AssistantCreateIn,
   AssistantDraft,
   AssistantUpdateIn,
-  CollectionChoice,
   Skill,
   Template,
 } from "./types"
 import { STALE } from "@/lib/query-timing"
+import { assistantsKeys } from "@/lib/assistants/api"
 
 export const assistantKeys = {
-  all: ["assistants"] as const,
+  all: assistantsKeys.all,
   one: (id: string) => ["assistants", id] as const,
   catalog: ["catalog", "assistants"] as const,
   skills: ["catalog", "skills"] as const,
+  dependencies: (id: string) => ["assistants", id, "dependencies"] as const,
+  dependencyIssues: ["assistants", "dependency-issues"] as const,
+  templateUpdate: (id: string) => ["assistants", id, "template-update"] as const,
+  archiveImpact: (id: string) => ["assistants", id, "archive-impact"] as const,
+  embed: (id: string) => ["assistants", id, "embed"] as const,
+  publishCheck: (id: string) => ["assistants", id, "publish-check"] as const,
+  versions: (id: string) => ["assistants", id, "versions"] as const,
+  version: (id: string, version: number) => ["assistants", id, "versions", version] as const,
+  promoteCheck: (id: string) => ["assistants", id, "promote-check"] as const,
 }
 
 export const skillsQueryOptions = queryOptions({
   queryKey: assistantKeys.skills,
   queryFn: ({ signal }) => api.get<Skill[]>("/catalog/skills", { signal }),
-  staleTime: STALE.catalog,
-})
-
-/** Ses kanalının ses seçicisi (SES S6): hazır sesler + kurumun onaylı sesleri; ses rolü yoksa boş liste. */
-export const assistantVoicesQueryOptions = queryOptions({
-  queryKey: ["voice", "voices"] as const,
-  queryFn: ({ signal }) => api.get<components["schemas"]["VoiceOut"][]>("/voice/voices", { signal }),
   staleTime: STALE.catalog,
 })
 
@@ -60,25 +62,19 @@ export const assistantQueryOptions = (id: string) =>
     queryFn: ({ signal }) => api.get<AssistantCard>(`/assistants/${encodeURIComponent(id)}`, { signal }),
   })
 
-/** Bilgi tabanı seçimi için koleksiyonlar. Anahtar koleksiyon ekranıyla aynı: önbellek ortak. */
-export const collectionChoicesQueryOptions = queryOptions({
-  queryKey: ["collections"] as const,
-  queryFn: ({ signal }) => api.get<CollectionChoice[]>("/collections", { signal }),
-})
-
 // --- bağımlılık uyarıları (ADR-049) ---
 export type DependencyIssue = components["schemas"]["DependencyIssueOut"]
 export type AssistantIssues = components["schemas"]["AssistantIssuesOut"]
 
 export const dependenciesQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "dependencies"] as const,
+    queryKey: assistantKeys.dependencies(id),
     queryFn: ({ signal }) =>
       api.get<DependencyIssue[]>(`/assistants/${encodeURIComponent(id)}/dependencies`, { signal }),
   })
 
 export const dependencyIssuesQueryOptions = queryOptions({
-  queryKey: [...assistantKeys.all, "dependency-issues"] as const,
+  queryKey: assistantKeys.dependencyIssues,
   queryFn: ({ signal }) => api.get<AssistantIssues[]>("/assistants/dependency-issues", { signal }),
 })
 
@@ -95,7 +91,7 @@ export const exportTemplate = (id: string, version?: number) =>
 export type TemplateUpdate = components["schemas"]["TemplateUpdateOut"]
 export const templateUpdateQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "template-update"] as const,
+    queryKey: assistantKeys.templateUpdate(id),
     queryFn: ({ signal }) =>
       api.get<TemplateUpdate>(`/assistants/${encodeURIComponent(id)}/template-update`, { signal }),
   })
@@ -111,7 +107,7 @@ export const deleteAssistant = (id: string) =>
 export type ArchiveImpact = components["schemas"]["ArchiveImpactOut"]
 export const archiveImpactQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "archive-impact"] as const,
+    queryKey: assistantKeys.archiveImpact(id),
     queryFn: ({ signal }) => api.get<ArchiveImpact>(`/assistants/${encodeURIComponent(id)}/archive-impact`, { signal }),
   })
 export const archiveAssistant = ({ id, cancel_runs }: { id: string; cancel_runs: boolean }) =>
@@ -157,7 +153,7 @@ export type EmbedSettings = components["schemas"]["EmbedSettingsOut"]
 
 export const embedQueryOptions = (assistantId: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(assistantId), "embed"] as const,
+    queryKey: assistantKeys.embed(assistantId),
     queryFn: ({ signal }) => api.get<EmbedSettings>(`/assistants/${encodeURIComponent(assistantId)}/embed`, { signal }),
   })
 
@@ -174,29 +170,12 @@ export const saveEmbed = ({
   body: { enabled: boolean; allowed_origins: string[]; write_enabled?: boolean; environment?: "test" | "production" }
 }) => api.put<EmbedSettings>(`/assistants/${encodeURIComponent(id)}/embed`, body)
 
-export type McpConnectionChoice = components["schemas"]["McpConnectionOut"]
-
-/** Asistana bağlanabilecek MCP bağlantıları; anahtar MCP ekranıyla aynı (önbellek ortak). */
-export const mcpConnectionsQueryOptions = queryOptions({
-  queryKey: ["mcp", "connections"] as const,
-  queryFn: ({ signal }) => api.get<McpConnectionChoice[]>("/mcp/connections", { signal }),
-})
-
-export type McpCard = components["schemas"]["McpCatalogOut"]
-
-/** MCP katalog kartları (şablon hazırlığı: hangi bağlantı hangi skill'le önerilir); anahtar MCP ekranıyla aynı. */
-export const mcpCardsQueryOptions = queryOptions({
-  queryKey: ["mcp", "catalog"] as const,
-  queryFn: ({ signal }) => api.get<McpCard[]>("/mcp/catalog", { signal }),
-  staleTime: STALE.catalog,
-})
-
 export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
 
 /** Analitik'in asistan görünümü: slug ile; yerleşik asistanlar (genel, doküman) dahil. */
 export const assistantUsageQueryOptions = (slug: string, start: string, end: string) =>
   queryOptions({
-    queryKey: ["assistants", "usage", slug, start, end] as const,
+    queryKey: assistantsKeys.usageOf(slug, start, end),
     queryFn: ({ signal }) =>
       api.get<AssistantInsights>(
         `/usage/assistants/${encodeURIComponent(slug)}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
@@ -212,19 +191,19 @@ export type AssistantVersionDetail = components["schemas"]["AssistantVersionDeta
 
 export const publishCheckQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "publish-check"] as const,
+    queryKey: assistantKeys.publishCheck(id),
     queryFn: ({ signal }) => api.get<PublishCheck>(`/assistants/${encodeURIComponent(id)}/publish-check`, { signal }),
   })
 
 export const versionsQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "versions"] as const,
+    queryKey: assistantKeys.versions(id),
     queryFn: ({ signal }) => api.get<AssistantVersion[]>(`/assistants/${encodeURIComponent(id)}/versions`, { signal }),
   })
 
 export const versionQueryOptions = (id: string, version: number) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "versions", version] as const,
+    queryKey: assistantKeys.version(id, version),
     queryFn: ({ signal }) =>
       api.get<AssistantVersionDetail>(`/assistants/${encodeURIComponent(id)}/versions/${version}`, { signal }),
     staleTime: STALE.immutable, // sürüm değişmez
@@ -236,7 +215,7 @@ export const publishAssistant = ({ id, note, target = "all" }: { id: string; not
 /** Test / üretim ortamları (ADR-047): test sürümünü üretime alma penceresi ve işlemi. */
 export const promoteCheckQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: [...assistantKeys.one(id), "promote-check"] as const,
+    queryKey: assistantKeys.promoteCheck(id),
     queryFn: ({ signal }) => api.get<PublishCheck>(`/assistants/${encodeURIComponent(id)}/promote-check`, { signal }),
   })
 

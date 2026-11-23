@@ -6,11 +6,16 @@ import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 import { STALE } from "@/lib/query-timing"
 
-export type GroupChoice = components["schemas"]["GroupOut"]
+/** Kurum grubu (Ayarlar › Gruplar, erişim seçicisi ve grup ağacı aynı tip). */
+export type Group = components["schemas"]["GroupOut"]
+
+export const groupKeys = {
+  all: ["settings", "groups"] as const,
+}
 
 export const groupChoicesQueryOptions = queryOptions({
-  queryKey: ["settings", "groups"] as const,
-  queryFn: ({ signal }) => api.get<GroupChoice[]>("/settings/groups", { signal }),
+  queryKey: groupKeys.all,
+  queryFn: ({ signal }) => api.get<Group[]>("/settings/groups", { signal }),
   staleTime: STALE.short,
   retry: false, // grup listesi `users.view` ister; yetkisiz kişide seçici serbest yazıma düşer
 })

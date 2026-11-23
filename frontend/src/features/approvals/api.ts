@@ -3,9 +3,10 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type { ChangeRequest } from "@/lib/change-request"
 import { POLL } from "@/lib/query-timing"
+import { changeRequestKeys } from "@/lib/change-request"
 
 export const approvalKeys = {
-  all: ["change-requests"] as const,
+  all: changeRequestKeys.all,
   list: (pending: boolean) => ["change-requests", pending] as const,
 }
 

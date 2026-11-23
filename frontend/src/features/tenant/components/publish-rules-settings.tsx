@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { formatDateTime } from "@/lib/format"
-import { usePublishRules, useSavePublishRules } from "../hooks/use-tenant"
+import { usePublishRules, useUpdatePublishRules } from "../hooks/use-tenant"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { k } from "@/lib/i18n"
 import type { PublishRules } from "../types"
@@ -42,12 +42,12 @@ export function PublishRulesSettings() {
   const rules = usePublishRules()
   if (rules.isPending) return <LoadingSkeleton rows={2} />
   if (rules.isError) return <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />
-  return <PublishRulesForm key={rules.data.changed_at ?? "varsayilan"} data={rules.data} />
+  return <PublishRulesForm key={rules.data.changed_at ?? "default"} data={rules.data} />
 }
 
 function PublishRulesForm({ data }: { data: PublishRules }) {
   const { t } = useTranslation()
-  const save = useSavePublishRules()
+  const save = useUpdatePublishRules()
   const [requireEval, setRequireEval] = useState(data.require_eval)
   const [scoreOn, setScoreOn] = useState(data.min_eval_score != null)
   const [score, setScore] = useState(String(data.min_eval_score ?? 80))

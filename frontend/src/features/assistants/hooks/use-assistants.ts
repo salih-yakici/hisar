@@ -7,15 +7,12 @@ import {
   assistantsQueryOptions,
   catalogQueryOptions,
   chatWithAssistant,
-  collectionChoicesQueryOptions,
   createAssistant,
   createEmbedPreview,
   deleteAssistant,
   dependenciesQueryOptions,
   dependencyIssuesQueryOptions,
   embedQueryOptions,
-  mcpCardsQueryOptions,
-  mcpConnectionsQueryOptions,
   promoteAssistant,
   promoteCheckQueryOptions,
   publishAssistant,
@@ -37,17 +34,19 @@ import {
   archiveImpactQueryOptions,
   unarchiveAssistant,
   versionsQueryOptions,
-  assistantVoicesQueryOptions,
 } from "../api"
+import { voicesListQueryOptions } from "@/lib/voices/api"
+import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
+import { collectionsListQueryOptions } from "@/lib/collections/api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
 export const useAssistants = () => useQuery(assistantsQueryOptions)
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 // Sihirbazdaki "yeni sekmede oluştur" bağlantılarından dönünce liste tazelensin (genel ayar: odakta tazeleme kapalı)
-export const useCollectionChoices = () => useQuery({ ...collectionChoicesQueryOptions, refetchOnWindowFocus: true })
+export const useCollectionChoices = () => useQuery({ ...collectionsListQueryOptions, refetchOnWindowFocus: true })
 export const useSkills = () => useQuery(skillsQueryOptions)
 export const useMcpConnections = () => useQuery({ ...mcpConnectionsQueryOptions, refetchOnWindowFocus: true })
-export const useMcpCards = () => useQuery(mcpCardsQueryOptions)
+export const useMcpCards = () => useQuery(mcpCatalogQueryOptions)
 
 function useInvalidatingMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
@@ -68,8 +67,8 @@ export const useTemplateUpdate = (id: string, enabled: boolean) =>
   useQuery({ ...templateUpdateQueryOptions(id), enabled })
 export const useApplyTemplateUpdate = () => useInvalidatingMutation(applyTemplateUpdate)
 export const useDismissTemplateUpdate = () => useInvalidatingMutation(dismissTemplateUpdate)
-export const useSetAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
-export const useSetAssistantAccess = () => useInvalidatingMutation(setAssistantAccess)
+export const useUpdateAssistantAvatar = () => useInvalidatingMutation(setAssistantAvatar)
+export const useUpdateAssistantAccess = () => useInvalidatingMutation(setAssistantAccess)
 export const useUploadAssistantAvatar = () => useInvalidatingMutation(uploadAssistantAvatar)
 export const useResetAssistantAvatar = () => useInvalidatingMutation(resetAssistantAvatar)
 
@@ -82,7 +81,7 @@ export const useVoiceSession = () => useMutation({ mutationFn: startVoiceSession
 export const useEmbed = (assistantId: string, enabled = true) =>
   useQuery({ ...embedQueryOptions(assistantId), enabled })
 
-export function useSaveEmbed() {
+export function useUpdateEmbed() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveEmbed,
@@ -111,4 +110,4 @@ export const usePromoteAssistant = () => useInvalidatingMutation(promoteAssistan
 export const useRestoreVersion = () => useInvalidatingMutation(restoreVersion)
 
 /** Ses kanalının ses listesi (SES S6). */
-export const useAssistantVoices = (enabled: boolean) => useQuery({ ...assistantVoicesQueryOptions, enabled })
+export const useAssistantVoices = (enabled: boolean) => useQuery({ ...voicesListQueryOptions, enabled })

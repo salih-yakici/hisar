@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { numberFormat } from "@/lib/format"
-import { useConnectionImpact, useMcpCatalog, useMcpTools, useSaveContext, useSaveTools } from "../../hooks/use-mcp"
+import { useConnectionImpact, useMcpCatalog, useMcpTools, useUpdateContext, useUpdateTools } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 import { AffectedAssistants } from "../affected-assistants"
 import { ContextField } from "./connect-form"
@@ -20,12 +20,12 @@ import { InlineError } from "@/components/shared/inline-error"
 
 export function ToolsForm({ connection, onDone }: { connection: McpConnection; onDone: () => void }) {
   const tools = useMcpTools(connection.id)
-  const save = useSaveTools()
+  const save = useUpdateTools()
   const { t } = useTranslation()
   const [selected, setSelected] = useState<string[]>(connection.enabled_tools)
   const [writes, setWrites] = useState<string[]>(connection.write_tools ?? [])
   const [context, setContext] = useState(connection.context ?? "")
-  const saveContext = useSaveContext()
+  const saveContext = useUpdateContext()
   const catalog = useMcpCatalog()
   const card = catalog.data?.find((c) => c.slug === connection.catalog_slug) ?? null
   const closing = [...connection.enabled_tools, ...(connection.write_tools ?? [])].some(

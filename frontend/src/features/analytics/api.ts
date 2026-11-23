@@ -28,6 +28,8 @@ export const usageKeys = {
   limits: ["usage", "limits"] as const,
   value: (start: string, end: string) => ["usage", "value", start, end] as const,
   patterns: (start: string, end: string, assistant?: string) => ["usage", "patterns", start, end, assistant] as const,
+  all: ["usage"] as const,
+  valueAll: ["usage", "value"] as const,
 }
 
 /** Genel bakış desenleri: gün × saat, günlük kanal, kurum konuları, yayın işaretleri. */

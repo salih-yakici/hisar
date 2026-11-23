@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { sameInput, toInput } from "../form"
-import { useGuardrails, useSaveGuardrails } from "../hooks/use-guardrails"
+import { useGuardrails, useUpdateGuardrails } from "../hooks/use-guardrails"
 import type { Guardrails, GuardrailsInput } from "../types"
 import { ActionSelect, ScopeToggle } from "./guardrails-panel/controls"
 import { CustomRules } from "./guardrails-panel/custom-rules"
@@ -58,7 +58,7 @@ function GuardrailsForm({
 }) {
   const saved = toInput(data)
   const [input, setInput] = useState<GuardrailsInput>(saved)
-  const save = useSaveGuardrails()
+  const save = useUpdateGuardrails()
   const { t } = useTranslation()
   const dirty = !sameInput(input, saved)
   const entities = input.entities ?? {}

@@ -21,15 +21,19 @@ import {
   verifySsoDomain,
   waitPhrasesQueryOptions,
   withdrawSso,
+  tenantKeys,
 } from "../api"
 import type { Sso } from "../types"
+import { assistantsKeys } from "@/lib/assistants/api"
+import { changeRequestKeys } from "@/lib/change-request"
+import { tenantMeKeys } from "@/lib/tenant-limits/api"
 
 export function useTenant() {
   return useQuery(tenantQueryOptions)
 }
 
 /** Saat dilimi değişince kurum bilgisi tazelenir (görev formu dilimi oradan okur). */
-export function useSaveTimezone() {
+export function useUpdateTimezone() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveTimezone,
@@ -42,13 +46,13 @@ export function useQuestionInsights(enabled = true) {
 }
 
 /** Açıp kapatınca kurum bilgisi (sohbet notu) ve asistan detayları da tazelenir. */
-export function useSetQuestionInsights() {
+export function useUpdateQuestionInsights() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: setQuestionInsights,
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["tenant"] })
-      void queryClient.invalidateQueries({ queryKey: ["assistants"] })
+      void queryClient.invalidateQueries({ queryKey: tenantKeys.all })
+      void queryClient.invalidateQueries({ queryKey: assistantsKeys.all })
     },
   })
 }
@@ -58,12 +62,12 @@ export function useGeneralAssistant() {
 }
 
 /** Kaydedince kurum bilgisi (Sohbet ekranındaki seçenek) de tazelenir. */
-export function useSaveGeneralAssistant() {
+export function useUpdateGeneralAssistant() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveGeneralAssistant,
     onSuccess: (data) => queryClient.setQueryData(generalAssistantQueryOptions.queryKey, data),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ["tenant", "me"] }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: tenantMeKeys.me }),
   })
 }
 
@@ -71,7 +75,7 @@ export function useAgentSettings() {
   return useQuery(agentSettingsQueryOptions)
 }
 
-export function useSaveAgentSettings() {
+export function useUpdateAgentSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveAgentSettings,
@@ -95,23 +99,23 @@ function useSsoMutation<TVars>(fn: (vars: TVars) => Promise<Sso | void>) {
   })
 }
 
-export const useSaveSso = () => useSsoMutation(saveSso)
+export const useUpdateSso = () => useSsoMutation(saveSso)
 export const useVerifySsoDomain = () => useSsoMutation(verifySsoDomain)
 export const useSubmitSso = () => useSsoMutation(submitSso)
-export const useSetSsoEnabled = () => useSsoMutation(setSsoEnabled)
+export const useUpdateSsoEnabled = () => useSsoMutation(setSsoEnabled)
 export const useWithdrawSso = () => useSsoMutation(withdrawSso)
 
 export function usePublishRules() {
   return useQuery(publishRulesQueryOptions)
 }
 
-export function useSavePublishRules() {
+export function useUpdatePublishRules() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: savePublishRules,
     onSuccess: (data) => {
       if (!isPendingApproval(data)) queryClient.setQueryData(publishRulesQueryOptions.queryKey, data)
-      else void queryClient.invalidateQueries({ queryKey: ["change-requests"] })
+      else void queryClient.invalidateQueries({ queryKey: changeRequestKeys.all })
     },
   })
 }
@@ -128,5 +132,5 @@ function useWaitPhraseMutation<V>(fn: (vars: V) => Promise<unknown>) {
   })
 }
 
-export const useSaveWaitPhrase = () => useWaitPhraseMutation(saveWaitPhrase)
+export const useUpdateWaitPhrase = () => useWaitPhraseMutation(saveWaitPhrase)
 export const useResetWaitPhrase = () => useWaitPhraseMutation(resetWaitPhrase)

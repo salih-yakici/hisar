@@ -7,7 +7,7 @@ import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { useCurrency, useFormatSpend } from "@/lib/currency"
-import { useSetBilling } from "../hooks"
+import { useUpdateBilling } from "../hooks"
 import { billingSchema, discountOf, toBillingBody, type BillingInput } from "../schemas"
 import type { OpsTenant } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
@@ -18,7 +18,7 @@ export function BillingForm({ tenant, monthSpend }: { tenant: OpsTenant; monthSp
   const { t } = useTranslation()
   const currency = useCurrency()
   const formatSpend = useFormatSpend()
-  const save = useSetBilling()
+  const save = useUpdateBilling()
   const form = useForm<BillingInput>({
     resolver: zodResolver(billingSchema),
     values: {

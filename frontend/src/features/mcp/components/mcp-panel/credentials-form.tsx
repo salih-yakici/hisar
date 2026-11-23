@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
-import { useMcpCatalog, useSaveCredentials } from "../../hooks/use-mcp"
+import { useMcpCatalog, useUpdateCredentials } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -21,7 +21,7 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
   const kind = card && card.auth !== "oauth" ? card.auth : auth
   const [user, setUser] = useState("")
   const [secret, setSecret] = useState("")
-  const save = useSaveCredentials()
+  const save = useUpdateCredentials()
 
   async function submit(e: FormEvent) {
     e.preventDefault()

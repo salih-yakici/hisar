@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { WaitPhraseRow, type WaitKind } from "@/components/shared/wait-phrases/wait-phrase-row"
-import { useResetWaitPhrase, useSaveWaitPhrase, useWaitPhrases } from "../hooks/use-tenant"
+import { useResetWaitPhrase, useUpdateWaitPhrase, useWaitPhrases } from "../hooks/use-tenant"
 import type { TenantWaitPhrase } from "../types"
 
 /** Bekleme ifadeleri (göç 0096): asistan araç kullanırken yazı modunda durum satırı, seste ara cümle; seste bekleme,
@@ -48,7 +48,7 @@ export function WaitPhrasesSettings({ canEdit }: { canEdit: boolean }) {
 }
 
 function Row({ phrase: p, canEdit }: { phrase: TenantWaitPhrase; canEdit: boolean }) {
-  const save = useSaveWaitPhrase()
+  const save = useUpdateWaitPhrase()
   const reset = useResetWaitPhrase()
   return (
     <WaitPhraseRow

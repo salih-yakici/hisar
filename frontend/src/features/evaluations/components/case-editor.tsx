@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { downloadCsv, toCsv } from "@/lib/csv"
-import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
+import { useImportEvalCases, useUpdateEvalCases } from "../hooks/use-evaluations"
 import { rowProblems } from "../report"
 import type { EvalCase } from "../types"
 import { AgentExpectations } from "./agent-expectations"
@@ -20,7 +20,7 @@ type Row = EvalCase & { key: string; terms: string }
 
 const toRow = (c: EvalCase, i: number): Row => ({
   ...c,
-  key: c.id ?? `yeni-${i}-${Date.now()}`,
+  key: c.id ?? `new-${i}-${Date.now()}`,
   terms: (c.must_include ?? []).join("; "),
 })
 function fromRow(row: Row): EvalCase {
@@ -58,7 +58,7 @@ export function CaseEditor({
   const { t } = useTranslation()
   const [rows, setRows] = useState<Row[]>(() => cases.map(toRow))
   const [dirty, setDirty] = useState(false)
-  const save = useSaveEvalCases(assistantId)
+  const save = useUpdateEvalCases(assistantId)
   const importer = useImportEvalCases()
   const fileRef = useRef<HTMLInputElement>(null)
 

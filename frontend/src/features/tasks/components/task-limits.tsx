@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import type { TaskLimit } from "../api"
-import { useResetTaskLimit, useSaveTaskLimit, useTaskLimits } from "../hooks"
+import { useResetTaskLimit, useUpdateTaskLimit, useTaskLimits } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatNumber } from "@/lib/format"
 import { lookup } from "@/lib/lookup"
@@ -114,7 +114,7 @@ export function TaskLimits() {
 function LimitRow({ row }: { row: TaskLimit }) {
   const { t } = useTranslation()
   const id = useId()
-  const save = useSaveTaskLimit()
+  const save = useUpdateTaskLimit()
   const reset = useResetTaskLimit()
   const [draft, setDraft] = useState(String(row.value))
   const value = Number(draft)

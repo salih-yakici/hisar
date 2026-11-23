@@ -21,7 +21,7 @@ import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { useCreateGroup, useDeleteGroup } from "../hooks/use-access"
 import { groupSchema, type GroupFormValues } from "../schemas"
-import type { TenantGroup } from "../types"
+import type { Group } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
 /**
@@ -152,7 +152,7 @@ export function DeleteGroupDialog({
   group,
   onOpenChange,
 }: {
-  group: TenantGroup | null
+  group: Group | null
   onOpenChange: (open: boolean) => void
 }) {
   const { t } = useTranslation()

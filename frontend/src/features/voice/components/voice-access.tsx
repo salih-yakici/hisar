@@ -4,14 +4,14 @@ import { toast } from "sonner"
 
 import { UseGroupsDialog } from "@/components/shared/access-levels"
 import { Button } from "@/components/ui/button"
-import { useSetVoiceAccess } from "../hooks/use-library"
+import { useUpdateVoiceAccess } from "../hooks/use-library"
 import type { VoiceProfile } from "../types"
 
 /** Sesin "Kullananlar"ı (YT3 K9): seslendirme, sesli asistan ve sesli görüşme aynı kuraldan. */
 export function VoiceAccessButton({ voice }: { voice: VoiceProfile }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const save = useSetVoiceAccess()
+  const save = useUpdateVoiceAccess()
   return (
     <>
       <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>

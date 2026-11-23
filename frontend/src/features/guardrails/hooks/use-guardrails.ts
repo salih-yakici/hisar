@@ -4,7 +4,7 @@ import { guardrailKeys, guardrailsQueryOptions, previewGuardrails, saveGuardrail
 
 export const useGuardrails = () => useQuery(guardrailsQueryOptions)
 
-export function useSaveGuardrails() {
+export function useUpdateGuardrails() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveGuardrails,

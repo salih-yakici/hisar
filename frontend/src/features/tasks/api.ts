@@ -25,6 +25,11 @@ export const taskKeys = {
   assistants: ["tasks", "assistants"] as const,
   approvals: ["tasks", "approvals"] as const,
   autonomy: (id: string) => ["tasks", id, "autonomy"] as const,
+  templates: ["tasks", "templates"] as const,
+  settings: ["tasks", "settings"] as const,
+  weekly: ["tasks", "weekly"] as const,
+  memory: (id: string) => ["tasks", id, "memory"] as const,
+  limits: ["tasks", "limits"] as const,
 }
 
 export const tasksQueryOptions = queryOptions({
@@ -56,7 +61,7 @@ export const taskTranscriptQueryOptions = (id: string, runId: string) =>
 
 /** Şablonların önerdiği görev metni (GK): asistan seçilince form dolar. */
 export const taskTemplatesQueryOptions = queryOptions({
-  queryKey: ["tasks", "templates"] as const,
+  queryKey: taskKeys.templates,
   queryFn: ({ signal }) => api.get<components["schemas"]["TemplateOut"][]>("/catalog/assistants", { signal }),
   staleTime: STALE.catalog,
 })
@@ -97,16 +102,16 @@ export type TaskSettings = components["schemas"]["TaskSettingsOut"]
 export type TaskWeekly = components["schemas"]["TaskWeeklyOut"]
 export type TaskMemory = components["schemas"]["TaskMemoryOut"]
 export const taskSettingsQueryOptions = queryOptions({
-  queryKey: ["tasks", "settings"] as const,
+  queryKey: taskKeys.settings,
   queryFn: ({ signal }) => api.get<TaskSettings>("/tasks/settings", { signal }),
 })
 export const taskWeeklyQueryOptions = queryOptions({
-  queryKey: ["tasks", "weekly"] as const,
+  queryKey: taskKeys.weekly,
   queryFn: ({ signal }) => api.get<TaskWeekly>("/tasks/weekly", { signal }),
 })
 export const taskMemoryQueryOptions = (id: string) =>
   queryOptions({
-    queryKey: ["tasks", id, "memory"] as const,
+    queryKey: taskKeys.memory(id),
     queryFn: ({ signal }) => api.get<TaskMemory[]>(`${one(id)}/memory`, { signal }),
   })
 export const saveTaskSettings = (fullAutonomy: boolean) =>
@@ -117,7 +122,7 @@ export const forgetMemory = ({ id, key }: { id: string; key: string }) =>
 export type TaskLimits = components["schemas"]["TaskLimitsOut"]
 export type TaskLimit = components["schemas"]["TaskLimitOut"]
 export const taskLimitsQueryOptions = queryOptions({
-  queryKey: ["tasks", "limits"] as const,
+  queryKey: taskKeys.limits,
   queryFn: ({ signal }) => api.get<TaskLimits>("/tasks/limits", { signal }),
 })
 const limit = (key: string) => `/tasks/limits/${encodeURIComponent(key)}`

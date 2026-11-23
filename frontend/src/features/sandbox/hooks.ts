@@ -26,7 +26,7 @@ export const useDeleteSandboxDomain = () => useDomainMutation(deleteSandboxDomai
 
 export const useSandboxInternet = (enabled = true) => useQuery({ ...sandboxInternetQueryOptions, enabled })
 
-export function useSetSandboxInternet() {
+export function useUpdateSandboxInternet() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: setSandboxInternet,

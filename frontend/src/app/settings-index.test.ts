@@ -40,7 +40,7 @@ describe("ayar dizini (MA)", () => {
     expect(visibleSections(PERMISSIONS).map((s) => s.id)).toEqual(SETTINGS_SECTIONS.map((s) => s.id))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {
-    const page = readFileSync(join(import.meta.dirname, "../routes/_app/settings.tsx"), "utf8")
+    const page = readFileSync(join(import.meta.dirname, "../routes/_app/-settings/settings-page.tsx"), "utf8")
     const panel = readFileSync(
       join(import.meta.dirname, "../features/sandbox/components/sandbox-domains-panel.tsx"),
       "utf8"

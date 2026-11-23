@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
-  catalogQueryOptions,
   connect,
   apiDetailQueryOptions,
   approversQueryOptions,
@@ -10,7 +9,6 @@ import {
   previewApi,
   saveApiCredentials,
   tryApi,
-  connectionsQueryOptions,
   createRule,
   deleteConnection,
   deleteRule,
@@ -29,9 +27,10 @@ import {
   saveTools,
   toolsQueryOptions,
 } from "../api"
+import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-connections/api"
 
-export const useMcpCatalog = () => useQuery(catalogQueryOptions)
-export const useMcpConnections = () => useQuery(connectionsQueryOptions)
+export const useMcpCatalog = () => useQuery(mcpCatalogQueryOptions)
+export const useMcpConnections = () => useQuery(mcpConnectionsQueryOptions)
 export const useMcpTools = (id: string) => useQuery({ ...toolsQueryOptions(id), enabled: !!id })
 
 function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
@@ -53,16 +52,16 @@ export function useUnlinkAccount() {
   })
 }
 export const useRevokeAllLinks = () => useInvalidating(revokeAllLinks)
-export const useSetConnectionAccess = () => useInvalidating(setConnectionAccess)
+export const useUpdateConnectionAccess = () => useInvalidating(setConnectionAccess)
 // REST API bağlantısı (ADR-051)
 export const usePreviewApi = () => useMutation({ mutationFn: previewApi })
 export const useConnectApi = () => useInvalidating(connectApi)
 export const useApiDetail = (id: string, enabled = true) => useQuery({ ...apiDetailQueryOptions(id), enabled })
-export const useSaveApiCredentials = () => useMutation({ mutationFn: saveApiCredentials })
+export const useUpdateApiCredentials = () => useMutation({ mutationFn: saveApiCredentials })
 export const useTryApi = () => useMutation({ mutationFn: tryApi })
-export const useSaveTools = () => useInvalidating(saveTools)
-export const useSaveContext = () => useInvalidating(saveContext)
-export function useSaveCredentials() {
+export const useUpdateTools = () => useInvalidating(saveTools)
+export const useUpdateContext = () => useInvalidating(saveContext)
+export function useUpdateCredentials() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveCredentials,

@@ -12,7 +12,7 @@ import { canAddSubgroup } from "@/lib/groups"
 import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 import { useGroups, useRoles } from "../hooks/use-access"
 import { canManageGroups, canViewRoles } from "../rules"
-import type { TenantGroup, TenantRole } from "../types"
+import type { Group, TenantRole } from "../types"
 import { CreateGroupDialog, DeleteGroupDialog } from "./group-dialogs"
 import { GroupSheet } from "./group-sheet"
 import { AccessChangeNote, RoleName } from "./role-name"
@@ -33,7 +33,7 @@ export function GroupsPanel({ actorPerms, actorEmail }: { actorPerms: readonly s
   const [createParent, setCreateParent] = useState<string | null>(null)
   // Ad tutulur, grup güncel listeden okunur: rol kaydı sonrası çekmece tazelenmiş grubu görür
   const [openName, setOpenName] = useState<string | null>(null)
-  const [deleting, setDeleting] = useState<TenantGroup | null>(null)
+  const [deleting, setDeleting] = useState<Group | null>(null)
   const open = groups.data?.find((g) => g.name === openName) ?? null
   const createButton = manage ? <Button onClick={() => setCreateParent("")}>{t("Grup aç")}</Button> : undefined
 
@@ -118,16 +118,16 @@ function GroupsTable({
   onDelete,
   onAddChild,
 }: {
-  groups: TenantGroup[]
+  groups: Group[]
   roles: TenantRole[]
   manage: boolean
   depthMax: number
-  onOpen: (g: TenantGroup) => void
-  onDelete: (g: TenantGroup) => void
-  onAddChild: (g: TenantGroup) => void
+  onOpen: (g: Group) => void
+  onDelete: (g: Group) => void
+  onAddChild: (g: Group) => void
 }) {
   const { t } = useTranslation()
-  const actions = (g: TenantGroup) => (
+  const actions = (g: Group) => (
     <>
       <Button variant="ghost" size="sm" onClick={() => onOpen(g)}>
         <span aria-hidden="true">{manage ? t("Üyeler ve roller") : t("Ayrıntı")}</span>
@@ -199,10 +199,10 @@ function GroupsTable({
   )
 }
 
-const depth = (g: TenantGroup) => g.name.split("/").length - 1
+const depth = (g: Group) => g.name.split("/").length - 1
 
 /** Ağaçta yalnızca son segment; tam yol ekran okuyucuya ve ipucuna (erişim listelerinde yol yazılır). */
-function GroupName({ group }: { group: TenantGroup }) {
+function GroupName({ group }: { group: Group }) {
   const leaf = group.name.split("/").pop() ?? group.name
   return (
     <span className="flex min-w-0 items-center gap-1.5" title={group.name}>
@@ -215,7 +215,7 @@ function GroupName({ group }: { group: TenantGroup }) {
   )
 }
 
-function GroupRoleBadges({ group, roles }: { group: TenantGroup; roles: TenantRole[] }) {
+function GroupRoleBadges({ group, roles }: { group: Group; roles: TenantRole[] }) {
   const { t } = useTranslation()
   if (!group.roles.length) return <span className="text-label text-muted-foreground">{t("Rol verilmemiş")}</span>
   const byKey = new Map(roles.map((r) => [r.key, r]))

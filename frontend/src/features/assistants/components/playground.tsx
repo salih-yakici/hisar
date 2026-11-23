@@ -317,7 +317,7 @@ function AssistantPlayground({
           key={chatKey}
           composerNotice={(pending) => <BudgetNotice pending={pending} />}
           surface="card"
-          runKey={trying ? `playground:${assistant.id}:deneme` : `playground:${assistant.id}:${activeId ?? "yeni"}`}
+          runKey={trying ? `playground.${assistant.id}.trial` : `playground.${assistant.id}.${activeId ?? "new"}`}
           keepTurns={trying}
           onConversation={conversation.open}
           speaker={{

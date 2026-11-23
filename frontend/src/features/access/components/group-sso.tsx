@@ -8,10 +8,10 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useGroupSso, useSetGroupSso } from "../hooks/use-access"
+import { useGroupSso, useUpdateGroupSso } from "../hooks/use-access"
 import { canMapGroupSso } from "../rules"
 import { cleanRules, rulesKey, ruleProblem, SSO_TEXT_MAX } from "../sso-rules"
-import type { GroupSso, SsoRule, TenantGroup } from "../types"
+import type { GroupSso, SsoRule, Group } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
 /**
@@ -25,7 +25,7 @@ export function GroupSsoSection({
   actorPerms,
   missing,
 }: {
-  group: TenantGroup
+  group: Group
   actorPerms: readonly string[]
   missing: string[]
 }) {
@@ -49,14 +49,14 @@ function GroupSsoForm({
   actorPerms,
   missing,
 }: {
-  group: TenantGroup
+  group: Group
   sso: GroupSso
   actorPerms: readonly string[]
   missing: string[]
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const save = useSetGroupSso()
+  const save = useUpdateGroupSso()
   const [rules, setRules] = useState<SsoRule[]>(sso.rules)
   const block = !sso.available
     ? t("Kurumun etkin SSO bağlantısı yok. Kurumsal giriş onaylanınca sağlayıcının gruplarını buradan eşlersin.")

@@ -114,7 +114,7 @@ export function SkillVersions({ skill }: { skill: TenantSkill }) {
             })}
           </ul>
           <SkillVersionDetail
-            key={selected ?? "varsayilan"}
+            key={selected ?? "default"}
             skill={skill}
             version={selected ?? versions.data.find((x) => !x.active)?.version ?? versions.data[0].version}
           />

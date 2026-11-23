@@ -6,14 +6,14 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { errorMessage } from "@/lib/errors"
-import { useSaveTaskSettings, useStopFullAutonomy, useTaskSettings, useTaskWeekly, useTasks } from "../hooks"
+import { useUpdateTaskSettings, useStopFullAutonomy, useTaskSettings, useTaskWeekly, useTasks } from "../hooks"
 
 export function TaskOrg({ canToggle, canStop }: { canToggle: boolean; canStop: boolean }) {
   const { t } = useTranslation()
   const weekly = useTaskWeekly()
   const settings = useTaskSettings()
   const tasks = useTasks()
-  const save = useSaveTaskSettings()
+  const save = useUpdateTaskSettings()
   const stop = useStopFullAutonomy()
   const full = (tasks.data ?? []).filter((x) => x.level === 4).length
   const toggle = async (on: boolean) => {

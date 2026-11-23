@@ -1,21 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 
-import {
-  availabilityQueryOptions,
-  detectWatermark,
-  readingQueryOptions,
-  synthesize,
-  transcribe,
-  voicesQueryOptions,
-} from "../api"
+import { availabilityQueryOptions, detectWatermark, readingQueryOptions, synthesize, transcribe } from "../api"
+import { voicesListQueryOptions } from "@/lib/voices/api"
 
 /** Yazma durunca istek atılır (her tuşta değil). */
 const SETTLE_MS = 400
 
 export const useVoiceAvailability = () => useQuery(availabilityQueryOptions)
 
-export const useVoices = (enabled: boolean) => useQuery({ ...voicesQueryOptions, enabled })
+export const useVoices = (enabled: boolean) => useQuery({ ...voicesListQueryOptions, enabled })
 
 /** Yazdıkça okunuş: 400 ms durunca istenir, önceki sonuç yenisi gelene kadar ekranda kalır (titreme yok). */
 export function useReading(text: string, enabled: boolean) {

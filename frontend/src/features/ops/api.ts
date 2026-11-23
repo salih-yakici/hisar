@@ -16,7 +16,6 @@ import type {
   OpsSsoDetail,
   OpsSsoRow,
   OpsTenant,
-  OpsTenantAssistantHealth,
   OpsTemplateDetail,
   OpsTemplateRow,
   OpsTenantDetail,
@@ -26,6 +25,7 @@ import type {
 } from "./types"
 import { POLL, STALE } from "@/lib/query-timing"
 import type { components as opsComponents } from "@/lib/ops-api-types.gen"
+import type { AssistantHealthReport } from "@/components/shared/assistant-health"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {
@@ -46,6 +46,8 @@ export const opsKeys = {
   template: (slug: string) => ["ops", "templates", slug] as const,
   centralLexicon: ["ops", "voice", "lexicon"] as const,
   waitPhrases: ["ops", "wait-phrases"] as const,
+  all: ["ops"] as const,
+  capacity: ["ops", "capacity"] as const,
 }
 
 export const opsMeQueryOptions = queryOptions({
@@ -129,7 +131,7 @@ export const setBilling = ({
 
 /** Kokpit: kurumların canlı kapasitesi (ADR-087); 10 sn'de bir yenilenir. */
 export const capacityQueryOptions = queryOptions({
-  queryKey: ["ops", "capacity"] as const,
+  queryKey: opsKeys.capacity,
   queryFn: ({ signal }) => api.get<OpsCapacity[]>("/ops/capacity", { signal }),
   refetchInterval: POLL.slow,
 })
@@ -183,7 +185,7 @@ export const tenantAssistantHealthQueryOptions = (slug: string, days: number) =>
   queryOptions({
     queryKey: opsKeys.tenantHealth(slug, days),
     queryFn: ({ signal }) =>
-      api.get<OpsTenantAssistantHealth>(`/ops/tenants/${encodeURIComponent(slug)}/assistant-health?days=${days}`, {
+      api.get<AssistantHealthReport>(`/ops/tenants/${encodeURIComponent(slug)}/assistant-health?days=${days}`, {
         signal,
       }),
     staleTime: STALE.short,

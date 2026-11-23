@@ -7,7 +7,7 @@ import { CircleAlertIcon, CircleCheckIcon, InfoIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Switch } from "@/components/ui/switch"
-import type { McpCard, McpConnectionChoice } from "../api"
+import type { McpCard, McpConnection } from "@/lib/mcp-connections/types"
 import { useCatalog, useMcpCards, useMcpConnections } from "../hooks/use-assistants"
 import type { Assistant, Template } from "../types"
 
@@ -34,10 +34,10 @@ export interface Readiness {
 export function templateReadiness(
   template: Template,
   cards: McpCard[],
-  connections: McpConnectionChoice[],
+  connections: McpConnection[],
   env: ReadinessEnv,
   t: (key: string, options?: Record<string, unknown>) => string
-): { items: Readiness[]; usable: McpConnectionChoice[] } {
+): { items: Readiness[]; usable: McpConnection[] } {
   const d = template.definition
   const items: Readiness[] = []
   if (template.document_types.length > 0)
@@ -48,7 +48,7 @@ export function templateReadiness(
       detail: t("Bu belgelerin olduğu koleksiyonları seç; sonra da ekleyebilirsin."),
     })
   const skills = new Set(d.skills ?? [])
-  const usable: McpConnectionChoice[] = []
+  const usable: McpConnection[] = []
   // Aynı satıcının kartları birbirinin seçeneği (ör. Jira Data Center ya da Atlassian Cloud): biri bağlıysa yeter;
   // farklı satıcılar ayrı satır
   const suggested = cards.filter((c) => c.skills?.some((s) => skills.has(s)))

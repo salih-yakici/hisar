@@ -15,6 +15,16 @@ import type {
   TenantTimezone,
 } from "./types"
 
+export const tenantKeys = {
+  all: ["tenant"] as const,
+  questionInsights: ["tenant", "question-insights"] as const,
+  generalAssistant: ["tenant", "general-assistant"] as const,
+  agentSettings: ["tenant", "agent-settings"] as const,
+  waitPhrases: ["tenant", "wait-phrases"] as const,
+  sso: ["tenant", "sso"] as const,
+  publishRules: ["tenant", "publish-rules"] as const,
+}
+
 export { tenantQueryOptions } from "@/lib/tenant-limits/api"
 
 /** Kurumun saat dilimi (DZ3 A5): görev zamanı, günlük kota, aylık bütçe, analitik gün / saat; null → varsayılan. */
@@ -22,7 +32,7 @@ export const saveTimezone = (timezone: string | null) => api.put<TenantTimezone>
 
 /** Soru konuları ayarı (ADR-033): owner/admin görür, yalnızca owner değiştirir. */
 export const questionInsightsQueryOptions = queryOptions({
-  queryKey: ["tenant", "question-insights"] as const,
+  queryKey: tenantKeys.questionInsights,
   queryFn: ({ signal }) => api.get<QuestionInsights>("/tenants/me/question-insights", { signal }),
 })
 
@@ -31,7 +41,7 @@ export const setQuestionInsights = (enabled: boolean) =>
 
 /** Genel asistan ayarı (ADR-037): herkes görür, owner/admin değiştirir. */
 export const generalAssistantQueryOptions = queryOptions({
-  queryKey: ["tenant", "general-assistant"] as const,
+  queryKey: tenantKeys.generalAssistant,
   queryFn: ({ signal }) => api.get<GeneralAssistant>("/tenants/me/general-assistant", { signal }),
 })
 
@@ -40,7 +50,7 @@ export const saveGeneralAssistant = (body: GeneralAssistantInput) =>
 
 /** Kurum talimatı (docs/19 §3.1): kurumun bütün asistanlarına; herkes görür, owner/admin değiştirir. */
 export const agentSettingsQueryOptions = queryOptions({
-  queryKey: ["tenant", "agent-settings"] as const,
+  queryKey: tenantKeys.agentSettings,
   queryFn: ({ signal }) => api.get<AgentSettings>("/tenants/me/agent-settings", { signal }),
 })
 
@@ -49,7 +59,7 @@ export const saveAgentSettings = (instructions: string) =>
 
 /** Bekleme ifadeleri (göç 0096): merkezi varsayılan + kurumun kendi ifadesi; herkes görür, owner/admin değiştirir. */
 export const waitPhrasesQueryOptions = queryOptions({
-  queryKey: ["tenant", "wait-phrases"] as const,
+  queryKey: tenantKeys.waitPhrases,
   queryFn: ({ signal }) => api.get<TenantWaitPhrase[]>("/tenants/me/wait-phrases", { signal }),
 })
 
@@ -68,7 +78,7 @@ export const resetWaitPhrase = (kind: TenantWaitPhrase["kind"]) =>
 
 /** Kurum SSO sihirbazı (ADR-034): owner/admin görür; sahibi kurar ve gönderir. Sır hiç dönmez. */
 export const ssoQueryOptions = queryOptions({
-  queryKey: ["tenant", "sso"] as const,
+  queryKey: tenantKeys.sso,
   queryFn: ({ signal }) => api.get<Sso>("/tenants/me/sso", { signal }),
 })
 
@@ -80,7 +90,7 @@ export const withdrawSso = () => api.delete<void>("/tenants/me/sso")
 
 /** Kurumun yayın kuralları (ADR-043): platform kapı koymaz; kurum isterse asgari skor / değerlendirme şartı koyar. */
 export const publishRulesQueryOptions = queryOptions({
-  queryKey: ["tenant", "publish-rules"] as const,
+  queryKey: tenantKeys.publishRules,
   queryFn: ({ signal }) => api.get<PublishRules>("/tenants/me/publish-rules", { signal }),
 })
 

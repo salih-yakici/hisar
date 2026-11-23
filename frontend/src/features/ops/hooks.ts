@@ -42,6 +42,7 @@ import {
   waitPhrasesQueryOptions,
 } from "./api"
 import type { TenantStatus } from "./types"
+import { opsKeys } from "./api"
 
 export const useOpsMe = () => useQuery(opsMeQueryOptions)
 /** Konsol rolü (SK): katalog editörü yalnızca Şablonlar'ı görür; yetki backend'de. */
@@ -72,7 +73,7 @@ export const useOpsLogout = () =>
 /** Her operatör işleminden sonra konsolun tüm listeleri tazelenir (başvuru ↔ kurum geçişi). */
 function useOpsMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn: fn, onSettled: () => queryClient.invalidateQueries({ queryKey: ["ops"] }) })
+  return useMutation({ mutationFn: fn, onSettled: () => queryClient.invalidateQueries({ queryKey: opsKeys.all }) })
 }
 
 export const useApprove = () => useOpsMutation(approveApplication)
@@ -80,16 +81,16 @@ export const useReject = () => useOpsMutation(rejectApplication)
 export const useSuspend = () => useOpsMutation(suspendTenant)
 export const useReactivate = () => useOpsMutation(reactivateTenant)
 export const useReviewMcp = () => useOpsMutation(reviewMcp)
-export const useSetBilling = () => useOpsMutation(setBilling)
-export const useSetPrice = () => useOpsMutation(setPrice)
-export const useSetTenantLimit = () => useOpsMutation(setTenantLimit)
+export const useUpdateBilling = () => useOpsMutation(setBilling)
+export const useUpdatePrice = () => useOpsMutation(setPrice)
+export const useUpdateTenantLimit = () => useOpsMutation(setTenantLimit)
 export const useResetTenantLimit = () => useOpsMutation(resetTenantLimit)
 export const useApproveSso = () => useOpsMutation(approveSso)
 export const useRejectSso = () => useOpsMutation(rejectSso)
 export const useRemoveSso = () => useOpsMutation(removeSso)
-export const useSaveTemplateDraft = () => useOpsMutation(saveTemplateDraft)
+export const useUpdateTemplateDraft = () => useOpsMutation(saveTemplateDraft)
 export const usePublishTemplate = () => useOpsMutation(publishTemplate)
-export const useSetTemplateAudience = () => useOpsMutation(setTemplateAudience)
+export const useUpdateTemplateAudience = () => useOpsMutation(setTemplateAudience)
 export const useWithdrawTemplate = () => useOpsMutation(withdrawTemplate)
 
 export const useCentralLexicon = () => useQuery(centralLexiconQueryOptions)

@@ -19,13 +19,13 @@ import {
   setGroupRoles,
   setGroupSso,
   updateRole,
-  usersQueryOptions,
 } from "../api"
+import { usersListQueryOptions } from "@/lib/users/api"
 
 export const usePermissionCatalog = () => useQuery(permissionsQueryOptions)
 export const useRoles = (enabled = true) => useQuery({ ...rolesQueryOptions, enabled })
 export const useGroups = () => useQuery(groupsQueryOptions)
-export const useAccessUsers = (enabled = true) => useQuery({ ...usersQueryOptions, enabled })
+export const useAccessUsers = (enabled = true) => useQuery({ ...usersListQueryOptions, enabled })
 export const useRoleAssignments = (key: string | null) =>
   useQuery({ ...assignmentsQueryOptions(key ?? ""), enabled: !!key })
 export const useGroupMembers = (name: string | null) =>
@@ -69,10 +69,10 @@ export const useCreateGroup = () => useAccessMutation(createGroup)
 export const useDeleteGroup = () => useAccessMutation(deleteGroup)
 export const useAddMember = () => useAccessMutation(addMember)
 export const useRemoveMember = () => useAccessMutation(removeMember)
-export const useSetGroupRoles = () => useAccessMutation(setGroupRoles)
+export const useUpdateGroupRoles = () => useAccessMutation(setGroupRoles)
 
 /** SSO eşlemesi yalnızca o grubun eşlemesini değiştirir (üyelik bir sonraki SSO girişinde, Keycloak'ta). */
-export function useSetGroupSso() {
+export function useUpdateGroupSso() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: setGroupSso,

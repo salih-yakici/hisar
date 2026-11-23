@@ -51,7 +51,7 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
   const detail = useQuery({ ...conversationQueryOptions(selected ?? ""), enabled: selected !== null })
 
   // Hedefin listesi ve Sohbet ekranının bütün konuşmalar listesi birlikte tazelenir
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: ["conversations"] })
+  const refreshList = () => queryClient.invalidateQueries({ queryKey: conversationKeys.root })
   const activate = (id: string | null) => {
     activeRef.current = id
     setActiveId(id)
@@ -64,7 +64,7 @@ export function useConversationChat(target: ConversationTarget, initialId: strin
   const startNew = () => {
     setSelected(null)
     activate(null)
-    setChatKey(`yeni-${Date.now()}`)
+    setChatKey(`new-${Date.now()}`)
   }
   const send = async (
     message: string,
@@ -125,7 +125,7 @@ export function useDeleteConversation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => api.delete<void>(`/conversations/${encodeURIComponent(id)}`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: conversationKeys.root }),
   })
 }
 
@@ -133,7 +133,7 @@ export function useDeleteAllConversations() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => api.delete<components["schemas"]["ConversationsDeletedOut"]>("/conversations"),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: conversationKeys.root }),
   })
 }
 

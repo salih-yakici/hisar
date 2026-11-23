@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
-import { useResetUsageLimit, useSaveUsageLimit, useUsageLimits } from "../hooks/use-user-usage"
+import { useResetUsageLimit, useUpdateUsageLimit, useUsageLimits } from "../hooks/use-user-usage"
 import type { UsageLimit } from "../types"
 import { formatNumber } from "@/lib/format"
 import { lookup } from "@/lib/lookup"
@@ -40,7 +40,7 @@ export function UserBudget() {
 function BudgetRow({ row }: { row: UsageLimit }) {
   const { t } = useTranslation()
   const id = useId()
-  const save = useSaveUsageLimit()
+  const save = useUpdateUsageLimit()
   const reset = useResetUsageLimit()
   const [draft, setDraft] = useState(String(row.value))
   const value = Number(draft)

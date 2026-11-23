@@ -70,9 +70,6 @@
   "lib/errors.ts": {
     "<module> ERROR_MESSAGES": 1
   },
-  "lib/group-choices/api.ts": {
-    "<module> GroupChoice": 1
-  },
   "lib/groups.ts": {
     "<module> GROUP_PATH_MAX": 1,
     "<module> GROUP_PATTERN": 1,

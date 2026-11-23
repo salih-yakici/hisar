@@ -1,7 +1,6 @@
 import type { components } from "@/lib/api-types.gen"
 
-export type McpCard = components["schemas"]["McpCatalogOut"]
-export type McpConnection = components["schemas"]["McpConnectionOut"]
+export type { McpCard, McpConnection } from "@/lib/mcp-connections/types"
 export type McpConnectInput = components["schemas"]["McpConnectIn"]
 export type McpMyLink = components["schemas"]["McpMyLinkOut"] // Bağlı hesaplarım (ADR-072)
 export type McpTools = components["schemas"]["McpToolsOut"]

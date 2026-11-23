@@ -1,9 +1,9 @@
 /** Kullanıcının kendi hesabını bağlı sisteme bağlaması (ADR-072): portal yetki adresini kurar, tarayıcı sağlayıcıya
- * gider; dönüşte portal sonucu sorguya yazar (`hesap=baglandi` | `hesap=hata&kod=…`). */
+ * gider; dönüşte portal sonucu sorguya yazar (`account=connected` | `account=error&code=…`). */
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 
-export const RESULT_KEYS = ["hesap", "kod"] as const
+export const RESULT_KEYS = ["account", "code"] as const
 
 /** Dönülecek yol: bulunulan sayfa, önceki sonucun sorgusu olmadan. */
 export function currentPath(): string {

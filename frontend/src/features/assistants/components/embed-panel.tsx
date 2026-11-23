@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import type { EmbedSettings } from "../api"
 import { embedSnippets } from "../embed-snippets"
-import { useEmbed, useSaveEmbed } from "../hooks/use-assistants"
+import { useEmbed, useUpdateEmbed } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 
 /** İzinli adres sayısının üst sınırı (sunucu da uygular). */
@@ -63,7 +63,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
   const hasTest = assistant.test_version != null
   const canWrite = !!assistant.definition.mcp_write
   const [origins, setOrigins] = useState(data.allowed_origins.join("\n"))
-  const save = useSaveEmbed()
+  const save = useUpdateEmbed()
   const { t } = useTranslation()
   const list = origins
     .split(/\s+/)

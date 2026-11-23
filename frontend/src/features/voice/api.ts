@@ -18,7 +18,6 @@ import type {
   SpeechSettings,
   Synthesis,
   Transcript,
-  Voice,
   VoiceAction,
   VoiceAvailability,
   VoiceProfile,
@@ -26,10 +25,11 @@ import type {
 } from "./types"
 import { STALE } from "@/lib/query-timing"
 import type { components } from "@/lib/api-types.gen"
+import { voicesKeys } from "@/lib/voices/api"
 
 export const voiceKeys = {
   availability: ["voice", "availability"] as const,
-  voices: ["voice", "voices"] as const,
+  voices: voicesKeys.all,
   reading: (text: string) => ["voice", "reading", text] as const,
   lexicon: ["voice", "lexicon"] as const,
   library: ["voice", "library"] as const,
@@ -44,12 +44,6 @@ export const voiceKeys = {
 export const availabilityQueryOptions = queryOptions({
   queryKey: voiceKeys.availability,
   queryFn: ({ signal }) => api.get<VoiceAvailability>("/voice/availability", { signal }),
-  staleTime: STALE.catalog,
-})
-
-export const voicesQueryOptions = queryOptions({
-  queryKey: voiceKeys.voices,
-  queryFn: ({ signal }) => api.get<Voice[]>("/voice/voices", { signal }),
   staleTime: STALE.catalog,
 })
 

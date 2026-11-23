@@ -5,7 +5,7 @@
  * (kapsananlarla genişletilmiş gelir: `x.manage` taşıyan `x.view`'u da taşır).
  */
 import { k } from "@/lib/i18n"
-import type { TenantGroup, TenantRole } from "./types"
+import type { Group, TenantRole } from "./types"
 import { hasPerm } from "@/lib/permissions"
 
 type Perms = readonly string[]
@@ -38,7 +38,7 @@ export function grantBlock(actor: Perms, role: Pick<TenantRole, "system" | "perm
 }
 
 /** Grubun rollerinden gelen izinler (gruba üye eklemek / çıkarmak bu izinleri kişide ister). */
-export function groupPermissions(group: TenantGroup, roles: readonly TenantRole[]): string[] {
+export function groupPermissions(group: Group, roles: readonly TenantRole[]): string[] {
   const byKey = new Map(roles.map((r) => [r.key, r]))
   return [...new Set(group.roles.flatMap((key) => byKey.get(key)?.permissions ?? []))]
 }

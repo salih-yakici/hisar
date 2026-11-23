@@ -16,5 +16,5 @@ export function formatChange(change: number | null): string {
 }
 
 /** Model grubu olmayan çağrılar (MCP aracı, başarısız istek) sunucudan boş adla gelir (docs/03 › Kullanım). */
-export const OTHER_MODEL_KEY = "_diger"
+export const OTHER_MODEL_KEY = "_other"
 export const modelKey = (name: string) => name || OTHER_MODEL_KEY

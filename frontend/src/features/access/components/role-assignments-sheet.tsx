@@ -17,7 +17,7 @@ import {
   useRevokeRole,
   useRoleAssignments,
   useRoles,
-  useSetGroupRoles,
+  useUpdateGroupRoles,
 } from "../hooks/use-access"
 import { canGrantToUsers, canManageGroups, grantBlock, groupPermissions, missingPermissions, sameEmail } from "../rules"
 import type { TenantRole } from "../types"
@@ -213,7 +213,7 @@ function GroupsSection({
   const selectId = useId()
   const groups = useGroups()
   const roles = useRoles()
-  const setRoles = useSetGroupRoles()
+  const setRoles = useUpdateGroupRoles()
   const [pick, setPick] = useState("")
   const all = groups.data ?? []
   const byName = new Map(all.map((g) => [g.name, g]))

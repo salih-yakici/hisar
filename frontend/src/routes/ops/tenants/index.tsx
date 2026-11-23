@@ -3,14 +3,18 @@ import { useTranslation } from "react-i18next"
 
 import { PageHeader } from "@/components/shared/page-header"
 import { TenantsPanel } from "@/features/ops/components/tenants-panel"
-import type { TenantStatus } from "@/features/ops/types"
+import { z } from "zod"
 
 const STATUSES = ["active", "suspended", "pending_approval", "provisioning", "rejected"] as const
 
 export const Route = createFileRoute("/ops/tenants/")({
-  validateSearch: (s: Record<string, unknown>): { q?: string; status?: TenantStatus } => ({
-    q: typeof s.q === "string" && s.q ? s.q.slice(0, 100) : undefined,
-    status: STATUSES.includes(s.status as TenantStatus) ? (s.status as TenantStatus) : undefined,
+  validateSearch: z.object({
+    q: z
+      .string()
+      .transform((v) => v.slice(0, 100) || undefined)
+      .optional()
+      .catch(undefined),
+    status: z.enum(STATUSES).optional().catch(undefined),
   }),
   component: TenantsPage,
 })

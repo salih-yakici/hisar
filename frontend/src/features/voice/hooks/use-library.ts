@@ -42,7 +42,7 @@ export const useUpdateVoice = () => useLibraryMutation(updateVoice)
 export const useInviteVoiceOwner = () => useLibraryMutation(inviteVoiceOwner)
 export const useVoiceAction = () => useLibraryMutation(actOnVoice)
 export const useDeleteVoice = () => useLibraryMutation(deleteVoice)
-export const useSetVoiceAccess = () => useLibraryMutation(setVoiceAccess)
+export const useUpdateVoiceAccess = () => useLibraryMutation(setVoiceAccess)
 export const useApiKeyNames = () => useQuery(apiKeyNamesQueryOptions)
 /** Onaydan önce dinle (onay bekleyen ses yalnızca portalda, yöneticiye). */
 export const usePreviewVoice = () => useMutation({ mutationFn: previewVoice })

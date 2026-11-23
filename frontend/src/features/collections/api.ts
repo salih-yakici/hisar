@@ -14,9 +14,10 @@ import type {
   Trash,
 } from "./types"
 import { POLL, STALE } from "@/lib/query-timing"
+import { collectionsKeys } from "@/lib/collections/api"
 
 export const collectionKeys = {
-  all: ["collections"] as const,
+  all: collectionsKeys.all,
   documents: (id: string) => ["collections", id, "documents"] as const,
   content: (documentId: string, version: number) => ["documents", documentId, "content", version] as const,
   trash: (id: string) => ["collections", id, "trash"] as const,
@@ -26,11 +27,6 @@ export const collectionKeys = {
 const path = (id: string) => `/collections/${encodeURIComponent(id)}`
 
 /** İşlenen doküman varken liste kendini yeniler (docs/10: durum canlı, ekran kilitlenmez). */
-
-export const collectionsQueryOptions = queryOptions({
-  queryKey: collectionKeys.all,
-  queryFn: ({ signal }) => api.get<Collection[]>("/collections", { signal }),
-})
 
 export const documentsQueryOptions = (collectionId: string) =>
   queryOptions({

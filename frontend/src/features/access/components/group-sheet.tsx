@@ -16,7 +16,7 @@ import {
   useGroupMembers,
   useRemoveMember,
   useRoles,
-  useSetGroupRoles,
+  useUpdateGroupRoles,
 } from "../hooks/use-access"
 import {
   canManageGroups,
@@ -26,7 +26,7 @@ import {
   missingPermissions,
   sameEmail,
 } from "../rules"
-import type { TenantGroup, TenantRole, User } from "../types"
+import type { Group, TenantRole, User } from "../types"
 import { GroupSsoSection } from "./group-sso"
 import { AccessChangeNote, RoleName } from "./role-name"
 import { InlineError } from "@/components/shared/inline-error"
@@ -38,7 +38,7 @@ export function GroupSheet({
   actorPerms,
   actorEmail,
 }: {
-  group: TenantGroup | null
+  group: Group | null
   onOpenChange: (open: boolean) => void
   actorPerms: readonly string[]
   actorEmail: string
@@ -67,7 +67,7 @@ function GroupBody({
   actorPerms,
   actorEmail,
 }: {
-  group: TenantGroup
+  group: Group
   actorPerms: readonly string[]
   actorEmail: string
 }) {
@@ -104,7 +104,7 @@ function Members({
   missing,
   actorEmail,
 }: {
-  group: TenantGroup
+  group: Group
   members: User[]
   manage: boolean
   missing: string[]
@@ -216,7 +216,7 @@ function GroupRoles({
   selfMember,
   actorPerms,
 }: {
-  group: TenantGroup
+  group: Group
   roles: TenantRole[] | undefined
   rolesError: unknown
   manage: boolean
@@ -225,7 +225,7 @@ function GroupRoles({
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const save = useSetGroupRoles()
+  const save = useUpdateGroupRoles()
   const [chosen, setChosen] = useState<string[]>(group.roles)
   if (rolesError) return <ErrorState error={rolesError} />
   if (!roles) return <LoadingSkeleton rows={2} />

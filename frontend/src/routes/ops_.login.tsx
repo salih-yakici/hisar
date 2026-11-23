@@ -10,12 +10,17 @@ import { messageForCode } from "@/lib/errors"
 import { isOpsHost } from "@/lib/ops-host"
 import { InlineError } from "@/components/shared/inline-error"
 import { AuthHeading } from "@/components/shared/auth-heading"
+import { z } from "zod"
 
 /** Operatör girişi (ADR-029): hisar-ops realm'i, her seferinde parola + doğrulama kodu. Hata kodu ?error= ile
  * geri dönüşten gelir (rol yok, ikinci etken yok). */
 export const Route = createFileRoute("/ops_/login")({
-  validateSearch: (s: Record<string, unknown>): { error?: string } => ({
-    error: typeof s.error === "string" && /^[a-z_]{1,40}$/.test(s.error) ? s.error : undefined,
+  validateSearch: z.object({
+    error: z
+      .string()
+      .regex(/^[a-z_]{1,40}$/)
+      .optional()
+      .catch(undefined),
   }),
   beforeLoad: () => {
     if (!isOpsHost()) throw notFound()

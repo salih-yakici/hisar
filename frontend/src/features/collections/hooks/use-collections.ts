@@ -4,7 +4,6 @@ import {
   archiveCollection,
   collectionImpactQueryOptions,
   collectionKeys,
-  collectionsQueryOptions,
   createCollection,
   deleteCollection,
   deleteDocument,
@@ -18,6 +17,7 @@ import {
   updateCollection,
   uploadDocument,
 } from "../api"
+import { collectionsListQueryOptions } from "@/lib/collections/api"
 
 /** Arama denemesi önbelleğe girmez: her sorgu yeni çağrı, sonuç yalnızca panelde yaşar. */
 export function useSearchCollection() {
@@ -25,7 +25,7 @@ export function useSearchCollection() {
 }
 
 export function useCollections() {
-  return useQuery(collectionsQueryOptions)
+  return useQuery(collectionsListQueryOptions)
 }
 
 export function useDocumentContent(documentId: string, version: number, enabled: boolean) {

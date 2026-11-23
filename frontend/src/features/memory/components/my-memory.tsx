@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
 import { errorMessage } from "@/lib/errors"
-import { useForgetAll, useMemory, useMemorySettings, useSaveMemorySettings } from "../hooks"
+import { useForgetAll, useMemory, useMemorySettings, useUpdateMemorySettings } from "../hooks"
 import { MemoryNotes } from "./memory-notes"
 
 /** Belleğim (AM5, KVKK): kullanıcı asistanların onun için kaydettiği notları görür, düzeltir, siler, kapatır. */
@@ -13,7 +13,7 @@ export function MyMemory() {
   const { t } = useTranslation()
   const notes = useMemory(null)
   const settings = useMemorySettings()
-  const save = useSaveMemorySettings()
+  const save = useUpdateMemorySettings()
   const clear = useForgetAll()
   const toggle = async (on: boolean) => {
     try {

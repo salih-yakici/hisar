@@ -13,7 +13,8 @@ import { k, translate } from "@/lib/i18n"
 import type { components } from "@/lib/api-types.gen"
 import { formatCompact } from "@/lib/format"
 
-type AssistantHealthReport = components["schemas"]["AssistantHealthReportOut"]
+/** Asistan sağlık raporu (kurum analitiği ve operatör konsolu aynı şema). */
+export type AssistantHealthReport = components["schemas"]["AssistantHealthReportOut"]
 type AssistantHealth = components["schemas"]["AssistantHealthOut"]
 type RecentError = components["schemas"]["RecentErrorOut"]
 

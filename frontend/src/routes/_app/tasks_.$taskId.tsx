@@ -6,13 +6,14 @@ import { useMe } from "@/features/auth/hooks/use-me"
 import { TaskDetail } from "@/features/tasks/components/task-detail"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
+import { z } from "zod"
 
 export const Route = createFileRoute("/_app/tasks_/$taskId")({
   component: TaskPage,
   // run: açık koşu (yenileyince de açık) · after: "Şimdi çalıştır"dan önceki son koşu; yeni koşu gelene dek beklenir
-  validateSearch: (s: Record<string, unknown>): { run?: string; after?: string } => ({
-    ...(typeof s.run === "string" ? { run: s.run } : {}),
-    ...(typeof s.after === "string" ? { after: s.after } : {}),
+  validateSearch: z.object({
+    run: z.string().optional().catch(undefined),
+    after: z.string().optional().catch(undefined),
   }),
 })
 

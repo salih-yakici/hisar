@@ -5,14 +5,14 @@ import { toast } from "sonner"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { cn } from "cn"
 import type { InternetMode } from "../api"
-import { useSetSandboxInternet } from "../hooks"
+import { useUpdateSandboxInternet } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** Kurumun internet kipi (IE, ADR-081): izin listesi (varsayılan) ya da bütün internet (engel listesi dışında).
  * Açık kipe geçiş riski açıkça yazan onayla; geri dönüş onaysız (daha dar). Karar kurumun. */
 export function InternetModeChooser({ mode }: { mode: InternetMode }) {
   const { t } = useTranslation()
-  const set = useSetSandboxInternet()
+  const set = useUpdateSandboxInternet()
   const [confirming, setConfirming] = useState(false)
 
   function choose(next: InternetMode) {

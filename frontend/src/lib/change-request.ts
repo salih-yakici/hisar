@@ -1,6 +1,10 @@
 import type { components } from "@/lib/api-types.gen"
 import { translate } from "@/lib/i18n"
 
+export const changeRequestKeys = {
+  all: ["change-requests"] as const,
+}
+
 /** Dört göz (ADR-052): bayrak açıkken işlem uygulanmaz, uç 202 + istek döner. */
 export type ChangeRequest = components["schemas"]["ChangeRequestOut"]
 export type PendingApproval = { change_request: ChangeRequest }

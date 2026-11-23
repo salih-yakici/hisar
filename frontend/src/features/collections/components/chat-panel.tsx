@@ -76,7 +76,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           key={chat.chatKey}
           composerNotice={(pending) => <BudgetNotice pending={pending} />}
           initialTurns={chat.initialTurns}
-          runKey={`koleksiyon:${collectionId}:${activeId ?? "yeni"}`}
+          runKey={`collection.${collectionId}.${activeId ?? "new"}`}
           onConversation={chat.open}
           speaker={{
             name: t("Doküman asistanı"),

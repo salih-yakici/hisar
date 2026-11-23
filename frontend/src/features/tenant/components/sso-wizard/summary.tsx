@@ -6,7 +6,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { SSO_PROVIDERS } from "@/lib/sso"
-import { useSetSsoEnabled } from "../../hooks/use-tenant"
+import { useUpdateSsoEnabled } from "../../hooks/use-tenant"
 import type { Sso } from "../../types"
 
 export function ConfigSummary({ sso }: { sso: Sso }) {
@@ -45,7 +45,7 @@ export function ConfigSummary({ sso }: { sso: Sso }) {
 }
 export function EnableToggle({ enabled }: { enabled: boolean }) {
   const { t } = useTranslation()
-  const set = useSetSsoEnabled()
+  const set = useUpdateSsoEnabled()
   const toggle = () =>
     set.mutate(!enabled, {
       onSuccess: () => toast.success(enabled ? t("Kurumsal giriş kapatıldı.") : t("Kurumsal giriş açıldı.")),

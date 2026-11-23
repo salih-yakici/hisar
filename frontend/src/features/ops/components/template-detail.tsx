@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { usePublishTemplate, useSetTemplateAudience, useTemplate, useWithdrawTemplate } from "../hooks"
+import { usePublishTemplate, useUpdateTemplateAudience, useTemplate, useWithdrawTemplate } from "../hooks"
 import type { OpsTemplateCard, OpsTemplateDetail } from "../types"
 import { ReasonDialog } from "./reason-dialog"
 import { TemplateAudienceDialog } from "./template-audience-dialog"
@@ -96,7 +96,7 @@ export function TemplateDetail({ slug, preview }: { slug: string; preview: (card
 function TemplateActions({ template: d }: { template: OpsTemplateDetail }) {
   const { t } = useTranslation()
   const publish = usePublishTemplate()
-  const audience = useSetTemplateAudience()
+  const audience = useUpdateTemplateAudience()
   const withdraw = useWithdrawTemplate()
   const initial = { audience: d.audience, tenants: d.audience_tenants }
   const canPublish = !d.problem && (d.status !== "published" || d.unpublished_changes)

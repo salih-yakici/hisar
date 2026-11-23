@@ -11,6 +11,12 @@ import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib
 import { setToolLabels, type ToolLabels } from "@/lib/tool-labels"
 import { STALE } from "@/lib/query-timing"
 
+const chatKeys = {
+  toolLabels: ["mcp", "tool-labels"] as const,
+  myUsage: ["usage", "me"] as const,
+  secondApproval: (actionId: string) => ["actions", actionId, "second-approval"] as const,
+}
+
 export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
 export type MessageFeedback = components["schemas"]["FeedbackOut"]
@@ -41,6 +47,7 @@ export const conversationKeys = {
   list: (t: ConversationTarget) => ["conversations", t.kind, t.kind === "general" ? "" : t.id] as const,
   all: ["conversations", "all"] as const,
   detail: (id: string) => ["conversation", id] as const,
+  root: ["conversations"] as const,
 }
 
 /** Sohbet ekranının geçmişi (ADR-037): bütün hedeflerdeki kendi konuşmaların, hedef adıyla. */
@@ -168,7 +175,7 @@ export function streamChat(
 
 /** Araçların okunur adları, katalogdan (adım, onay kartı); gelince çözümleyiciye yazılır (lib/tool-labels). */
 export const toolLabelsQueryOptions = queryOptions({
-  queryKey: ["mcp", "tool-labels"] as const,
+  queryKey: chatKeys.toolLabels,
   queryFn: async ({ signal }) => {
     const loaded = await api.get<ToolLabels>("/mcp/tool-labels", { signal })
     setToolLabels(loaded)
@@ -180,7 +187,7 @@ export const toolLabelsQueryOptions = queryOptions({
 /** Kişinin bu ayki token kullanımı ve aylık sınırı (KK): sohbette sınıra yaklaşınca uyarı. */
 export type MyUsage = components["schemas"]["MyUsageOut"]
 export const myUsageQueryOptions = queryOptions({
-  queryKey: ["usage", "me"] as const,
+  queryKey: chatKeys.myUsage,
   queryFn: ({ signal }) => api.get<MyUsage>("/usage/me", { signal }),
   staleTime: STALE.short,
 })
@@ -189,7 +196,7 @@ export const myUsageQueryOptions = queryOptions({
 export type SecondApproval = components["schemas"]["SecondApprovalOut"]
 export const secondApprovalQueryOptions = (actionId: string) =>
   queryOptions({
-    queryKey: ["actions", actionId, "second-approval"] as const,
+    queryKey: chatKeys.secondApproval(actionId),
     queryFn: ({ signal }) =>
       api.get<SecondApproval>(`/actions/${encodeURIComponent(actionId)}/second-approval`, { signal }),
   })

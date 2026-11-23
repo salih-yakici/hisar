@@ -3,6 +3,11 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 
+export const memoryKeys = {
+  all: ["memory"] as const,
+  settings: ["memory", "settings"] as const,
+}
+
 export type MemoryNote = components["schemas"]["MemoryOut"]
 export type MemorySettings = components["schemas"]["MemorySettingsOut"]
 
@@ -19,7 +24,7 @@ export const memoryQueryOptions = (assistantId: string | null) =>
   })
 
 export const memorySettingsQueryOptions = queryOptions({
-  queryKey: ["memory", "settings"] as const,
+  queryKey: memoryKeys.settings,
   queryFn: ({ signal }) => api.get<MemorySettings>("/memory/settings", { signal }),
 })
 

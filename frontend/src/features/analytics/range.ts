@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { k } from "@/lib/i18n"
 import { toLocalIsoDate } from "@/lib/dates"
 
@@ -10,6 +11,12 @@ export const RANGES = [
 ] as const
 
 export type RangeKey = (typeof RANGES)[number]["key"]
+
+/** Adresteki dönem (`?range=`): geçersiz değer varsayılana düşer (çağıran `?? DEFAULT_RANGE`). */
+export const rangeSearch = z
+  .enum(RANGES.map((r) => r.key) as [RangeKey, ...RangeKey[]])
+  .optional()
+  .catch(undefined)
 
 /** Analitik ekranlarının varsayılan dönemi (adreste aralık yoksa). */
 export const DEFAULT_RANGE: RangeKey = "30d"

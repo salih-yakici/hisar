@@ -14,6 +14,7 @@ export const evalKeys = {
   runs: (assistantId: string) => ["evals", assistantId, "runs"] as const,
   run: (assistantId: string, runId: string) => ["evals", assistantId, "runs", runId] as const,
   candidates: (assistantId: string) => ["evals", assistantId, "candidates"] as const,
+  all: (assistantId: string) => ["evals", assistantId] as const,
 }
 
 export const casesQueryOptions = (assistantId: string) =>

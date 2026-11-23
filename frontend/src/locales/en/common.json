@@ -135,7 +135,7 @@
   "{{count}} saat içinde onaylanmazsa geçersiz olur_other": "Expires if not approved within {{count}} hours",
   "Kurumun bütün ayarları tek yerde. Asistana ve göreve özgü ayarlar nesnenin kendisinde; aramada onlar da çıkar.": "All of your organization's settings in one place. Settings specific to an assistant or task live on that item; search finds them too.",
   "Ayarlarda ara": "Search settings",
-  "Ayarlarda ara (ör. KVKK, SSO, tarayıcı) — / ile odaklan": "Search settings (e.g. GDPR, SSO, browser) — press / to focus",
+  "Ayarlarda ara (ör. KVKK, SSO, tarayıcı) — {{keys}} ile odaklan": "Search settings (e.g. GDPR, SSO, browser) — press {{keys}} to focus",
   "Ayar bölümleri": "Settings sections",
   "Ayar bölümü": "Settings section",
   "Bu hesapla değiştirebileceğin bir ayar yok.": "There are no settings you can change with this account.",

@@ -4,12 +4,17 @@ import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/shared/page-header"
 import { NativeSelect } from "@/components/ui/native-select"
 import { AssistantHealthOverview, HEALTH_PERIODS } from "@/features/ops/components/assistant-health-overview"
+import { z } from "zod"
 
 const DAYS = HEALTH_PERIODS.map((p) => p.days) as readonly number[]
 
 export const Route = createFileRoute("/ops/assistant-health")({
-  validateSearch: (s: Record<string, unknown>): { days?: number } => ({
-    days: DAYS.includes(Number(s.days)) ? Number(s.days) : undefined,
+  validateSearch: z.object({
+    days: z.coerce
+      .number()
+      .refine((d) => DAYS.includes(d))
+      .optional()
+      .catch(undefined),
   }),
   component: AssistantHealthPage,
 })

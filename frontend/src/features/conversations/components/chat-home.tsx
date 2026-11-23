@@ -335,7 +335,7 @@ function TargetChat({
       composerNotice={(pending) => <BudgetNotice pending={pending} />}
       initialTurns={chat.initialTurns}
       // Süren koşu ve yazılmış mesaj sekmede kalır: başka sayfaya gidip dönünce kaldığı yerden
-      runKey={`sohbet:${target.kind === "general" ? "genel" : target.id}:${activeId ?? "yeni"}`}
+      runKey={`chat.${target.kind === "general" ? "general" : target.id}.${activeId ?? "new"}`}
       onConversation={onActive}
       onNewChat={onNew}
       notice={[

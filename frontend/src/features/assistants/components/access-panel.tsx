@@ -8,7 +8,7 @@ import { SidePanel } from "@/components/shared/side-panel"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AccessLevels } from "@/lib/groups"
-import { useSetAssistantAccess } from "../hooks/use-assistants"
+import { useUpdateAssistantAccess } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -43,7 +43,7 @@ export function AccessButton({ assistant }: { assistant: Assistant }) {
 
 function AccessForm({ assistant, onDone }: { assistant: Assistant; onDone: () => void }) {
   const { t } = useTranslation()
-  const save = useSetAssistantAccess()
+  const save = useUpdateAssistantAccess()
   const initial = levelsOf(assistant)
   const [levels, setLevels] = useState<AccessLevels>(initial)
   const dirty = (Object.keys(initial) as (keyof AccessLevels)[]).some((key) => !sameGroups(levels[key], initial[key]))

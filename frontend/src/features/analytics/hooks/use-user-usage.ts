@@ -8,6 +8,7 @@ import {
   usersUsageQueryOptions,
 } from "../api"
 import { rangeFor, type RangeKey } from "../range"
+import { usageKeys } from "../api"
 
 export function useUsersUsage(range: RangeKey) {
   const { start, end } = rangeFor(range)
@@ -26,9 +27,9 @@ function useLimitMutation<TVars>(fn: (vars: TVars) => Promise<void>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["usage"] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: usageKeys.all }),
   })
 }
 
-export const useSaveUsageLimit = () => useLimitMutation(saveUsageLimit)
+export const useUpdateUsageLimit = () => useLimitMutation(saveUsageLimit)
 export const useResetUsageLimit = () => useLimitMutation(resetUsageLimit)

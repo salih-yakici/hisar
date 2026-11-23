@@ -299,8 +299,8 @@
   }
 }
 
-/* Ayarlar (MA): arama sonucundan gelinen ayar kısa süre vurgulanır (ayarlar.tsx, data-vurgu) */
-[data-vurgu] {
+/* Ayarlar (MA): arama sonucundan gelinen ayar kısa süre vurgulanır (routes/_app/-settings/settings-page.tsx, data-highlight) */
+[data-highlight] {
   border-radius: 0.75rem;
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 40%, transparent);
   transition: box-shadow 300ms;

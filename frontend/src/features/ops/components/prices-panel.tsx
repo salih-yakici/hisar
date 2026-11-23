@@ -24,7 +24,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useFormatSpend } from "@/lib/currency"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { usePriceHistory, usePrices, useSetPrice } from "../hooks"
+import { usePriceHistory, usePrices, useUpdatePrice } from "../hooks"
 import { priceSchema, toPriceBody, type PriceInput } from "../schemas"
 import type { OpsModelPrice } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
@@ -133,7 +133,7 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
 
 function PriceDialog({ price, onClose }: { price: OpsModelPrice; onClose: () => void }) {
   const { t } = useTranslation()
-  const save = useSetPrice()
+  const save = useUpdatePrice()
   const form = useForm<PriceInput>({
     resolver: zodResolver(priceSchema),
     defaultValues: { priceIn: String(price.price_in), priceOut: String(price.price_out), reason: "" },

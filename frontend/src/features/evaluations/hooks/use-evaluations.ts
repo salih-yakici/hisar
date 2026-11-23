@@ -15,13 +15,14 @@ import {
   startRun,
   suggestCases,
 } from "../api"
+import { assistantsKeys } from "@/lib/assistants/api"
 
 export const useEvalCases = (assistantId: string) => useQuery(casesQueryOptions(assistantId))
 export const useEvalRuns = (assistantId: string) => useQuery(runsQueryOptions(assistantId))
 export const useEvalRun = (assistantId: string, runId: string | null) =>
   useQuery({ ...runQueryOptions(assistantId, runId ?? ""), enabled: !!runId })
 
-export function useSaveEvalCases(assistantId: string) {
+export function useUpdateEvalCases(assistantId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: saveCases,
@@ -42,7 +43,7 @@ function useRunsMutation<TVars, TData>(assistantId: string, fn: (vars: TVars) =>
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: fn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["evals", assistantId] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: evalKeys.all(assistantId) }),
   })
 }
 
@@ -59,7 +60,7 @@ export function useAcceptCandidate(assistantId: string) {
     onSuccess: (cases) => queryClient.setQueryData(evalKeys.cases(assistantId), cases),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
-      void queryClient.invalidateQueries({ queryKey: ["assistants", "usage"] })
+      void queryClient.invalidateQueries({ queryKey: assistantsKeys.usage })
     },
   })
 }
@@ -70,7 +71,7 @@ export function useDismissCandidate(assistantId: string) {
     mutationFn: dismissCandidate,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: evalKeys.candidates(assistantId) })
-      void queryClient.invalidateQueries({ queryKey: ["assistants", "usage"] })
+      void queryClient.invalidateQueries({ queryKey: assistantsKeys.usage })
     },
   })
 }

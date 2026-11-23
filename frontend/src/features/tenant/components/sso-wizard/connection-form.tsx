@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { applyServerError } from "@/lib/form-errors"
 import { SSO_PROVIDERS } from "@/lib/sso"
-import { useSaveSso } from "../../hooks/use-tenant"
+import { useUpdateSso } from "../../hooks/use-tenant"
 import { METADATA_HINTS, ssoSchema, toSsoBody } from "../../sso-schema"
 import type { SsoFormInput, SsoFormValues } from "../../sso-schema"
 import type { Sso } from "../../types"
@@ -19,7 +19,7 @@ import { InlineError } from "@/components/shared/inline-error"
 const FIELDS = ["protocol", "provider", "metadata_url", "client_id", "client_secret", "domain"] as const
 export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; onStep: (s: number) => void }) {
   const { t } = useTranslation()
-  const save = useSaveSso()
+  const save = useUpdateSso()
   const c = sso.config
   const form = useForm<SsoFormInput, unknown, SsoFormValues>({
     resolver: zodResolver(ssoSchema),

@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format"
-import { useAgentSettings, useSaveAgentSettings } from "../hooks/use-tenant"
+import { useAgentSettings, useUpdateAgentSettings } from "../hooks/use-tenant"
 import type { AgentSettings } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 import { INSTRUCTIONS_MAX } from "../schemas"
@@ -22,12 +22,12 @@ export function AgentInstructionsSettings() {
   const settings = useAgentSettings()
   if (settings.isPending) return <LoadingSkeleton rows={2} />
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
-  return <AgentInstructionsForm key={settings.data.changed_at ?? "varsayilan"} data={settings.data} />
+  return <AgentInstructionsForm key={settings.data.changed_at ?? "default"} data={settings.data} />
 }
 
 function AgentInstructionsForm({ data }: { data: AgentSettings }) {
   const { t } = useTranslation()
-  const save = useSaveAgentSettings()
+  const save = useUpdateAgentSettings()
   const [instructions, setInstructions] = useState(data.instructions)
   const textId = useId()
   const helpId = useId()

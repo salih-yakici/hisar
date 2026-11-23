@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
-import { useSaveTemplateDraft } from "../hooks"
+import { useUpdateTemplateDraft } from "../hooks"
 import { templateFormSchema, templateFormValues, toTemplateDocument, type TemplateFormInput } from "../schemas"
 import type { OpsTemplateDetail } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
@@ -25,7 +25,7 @@ export function TemplateDraftEditor({
   onSaved?: (saved: OpsTemplateDetail) => void
 }) {
   const { t } = useTranslation()
-  const save = useSaveTemplateDraft()
+  const save = useUpdateTemplateDraft()
   const done = (saved: OpsTemplateDetail) => {
     toast.success(t("Taslak kaydedildi. Kurumlar yayımlayana kadar görmez."))
     onSaved?.(saved)

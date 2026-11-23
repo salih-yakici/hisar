@@ -266,7 +266,7 @@ aylık bütçe çubuğu, sorunlu asistan rozeti; kurum kokpitine), **canlı kapa
 çalışan / sınır, sırada bekleyen kırmızı) ve **hızlı bağlantılar** (Araçlar). Kenar çubuğu gruplu: Genel (Kokpit),
 Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri içeriği yok (ADR-029).
 
-**Kurum kokpiti** (`/ops/tenants/<kurum>?tab=`): sekmeler Özet (sayılar, kullanım trendi, modeller, kurumun canlı kapasitesi) · Sağlık · Ayarlar · Faturalama (etkin ya da askıdaki kurumda); açık sekme adreste.
+**Kurum kokpiti** (`/ops/tenants/<kurum>?tab=overview|health|settings|billing`): sekmeler Özet (sayılar, kullanım trendi, modeller, kurumun canlı kapasitesi) · Sağlık · Ayarlar · Faturalama (etkin ya da askıdaki kurumda); açık sekme adreste. Eski Türkçe değerler (`?tab=ozet` …) bir kez varsayılan sekmeye düşer (DZ5, TL 2026-11-22; geçiş kodu yok).
 
 **Kurum ayarları (kısıtlar):** en üstte Kapasite kartı (eşzamanlı asistan, sırada bekleme, kurum ve görev dakikada
 token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
@@ -285,7 +285,7 @@ iletiye neden eklenir ("Neden: Bilinmeyen araç: rm").
 ### Asistanlar
 Liste ekranı; başlıkta (owner/admin) **Asistan ayarları** bağlantısı → Ayarlar › Asistanlar (MA): kurumdaki bütün
 asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel asistan kartları. Eski adres
-`?sekme=ayarlar` oraya yönlenir.
+`?tab=settings` oraya yönlenir.
 
 Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
 (**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Liste yalnızca
@@ -446,11 +446,11 @@ otonomi, Görev ayarları; üye salt okunur), **Güvenlik** (Koruma kuralları �
 owner/admin), **Kurum** (Kurumsal giriş — owner/admin; Kullanıcılar ve Onay istekleri bağlantı kartı), **Roller** ve
 **Gruplar** (YT2; aşağıda), **Entegrasyon**
 (MCP, API anahtarları ve webhook'lar bağlantı kartı). Geniş ekranda solda bölüm listesi (yapışkan), dar ekranda üstte
-seçici; bölüm URL'de (`?bolum=`). Üstte **arama** (`/` ile odak; `?q=`): ayar dizini `app/settings-index.ts` (ad,
+seçici; bölüm URL'de (`?section=`). Üstte **arama** (Ctrl/⌘+K ile odak, `aria-keyshortcuts`; `?q=`): ayar dizini `app/settings-index.ts` (ad,
 açıklama, anahtar sözcükler; iki dilde, Türkçe harf ve aksan duyarsız); asistana ve göreve özgü ayarlar (Web tarayıcısı,
 Kod çalıştırma, Soru içgörüleri) da çıkar, bağlantıyla. Sonuca tıklayınca bölüm açılır, ayara kayar ve kısa süre
-vurgulanır (`#kimlik`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
-→ Kurum, `/assistants?sekme=ayarlar` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
+vurgulanır (`#<id>`, `data-highlight`); sonuç yoksa önerilen sözcükler. Eski adresler yönlenir: `/guardrails` → Güvenlik, `/sso`
+→ Kurum, `/assistants?tab=settings` → Asistanlar. Görevler sayfasının başlığında "Görev ayarları" bağlantısı.
 
 ### Ayarlar › Roller ve Gruplar (YT2, ADR-092)
 Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte "en geç 5 dakikada etkinleşir" notu
@@ -898,7 +898,8 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
   desteklemiyorsa).
 - **Bağlantı listesi:** "Kişisel hesap" / "Karma hesap" rozeti, "N kişi kendi hesabını bağladı", "Hesabımı bağla",
   "Herkesin hesabını kaldır" (onay penceresi). Kullanıcı kipinde "Kimlik bilgisi" yok.
-- **Sohbet:** `auth_required` adımında "<Sistem> hesabını bağla" kartı; dönüşte bildirim ("Hesabın bağlandı…").
+- **Sohbet:** `auth_required` adımında "<Sistem> hesabını bağla" kartı; dönüşte bildirim ("Hesabın bağlandı…"). Dönüş sorgusu
+  `account=connected` | `account=error&code=…`; bildirimden sonra sorgudan silinir (`lib/account-link`).
 - **Bağlı hesaplarım** (`/accounts`, kullanıcı menüsünden, her rol): bağlantı, durum (Bağlı / Bağlı değil, tarih),
   Bağla / Kaldır. Belirteç ve süresi görünmez.
 

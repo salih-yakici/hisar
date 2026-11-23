@@ -1,17 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import {
-  inviteUser,
-  removeUser,
-  tenantRolesQueryOptions,
-  updateUser,
-  userAccessQueryOptions,
-  userKeys,
-  usersQueryOptions,
-} from "../api"
+import { inviteUser, removeUser, tenantRolesQueryOptions, updateUser, userAccessQueryOptions, userKeys } from "../api"
+import { usersListQueryOptions } from "@/lib/users/api"
 
 export function useUsers() {
-  return useQuery(usersQueryOptions)
+  return useQuery(usersListQueryOptions)
 }
 
 export const useUserAccess = (id: string | null) => useQuery({ ...userAccessQueryOptions(id ?? ""), enabled: !!id })

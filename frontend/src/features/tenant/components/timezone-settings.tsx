@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { NativeSelect } from "@/components/ui/native-select"
 import { errorMessage } from "@/lib/errors"
 import { timeZoneNames } from "@/lib/format"
-import { useSaveTimezone, useTenant } from "../hooks/use-tenant"
+import { useUpdateTimezone, useTenant } from "../hooks/use-tenant"
 
 /**
  * Kurumun saat dilimi (DZ3 A5): görevlerin zamanlaması, günlük görev kotası, kişinin aylık bütçesi, analitikteki gün
@@ -25,7 +25,7 @@ export function TimezoneSettings() {
 
 function TimezoneForm({ current }: { current: string }) {
   const { t } = useTranslation()
-  const save = useSaveTimezone()
+  const save = useUpdateTimezone()
   const [zone, setZone] = useState(current)
   const selectId = useId()
 

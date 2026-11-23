@@ -3,7 +3,7 @@ import { toast } from "sonner"
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
-import { useQuestionInsights, useSetQuestionInsights } from "../hooks/use-tenant"
+import { useQuestionInsights, useUpdateQuestionInsights } from "../hooks/use-tenant"
 
 /**
  * Soru konularını aç / kapat (ADR-033). Yalnızca kurum sahibi; açarken çalışanların bilgilendirileceği söylenir
@@ -12,7 +12,7 @@ import { useQuestionInsights, useSetQuestionInsights } from "../hooks/use-tenant
 export function QuestionInsightsToggle({ isOwner }: { isOwner: boolean }) {
   const { t } = useTranslation()
   const setting = useQuestionInsights()
-  const save = useSetQuestionInsights()
+  const save = useUpdateQuestionInsights()
   if (!setting.data) return null
   const { enabled, retention_days, min_people } = setting.data
   if (!isOwner) {

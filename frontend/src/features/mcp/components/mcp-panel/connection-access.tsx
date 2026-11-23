@@ -5,14 +5,14 @@ import { toast } from "sonner"
 
 import { UseGroupsDialog } from "@/components/shared/access-levels"
 import { Button } from "@/components/ui/button"
-import { useSetConnectionAccess } from "../../hooks/use-mcp"
+import { useUpdateConnectionAccess } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 
 /** Bağlantının "Kullananlar"ı (YT3 K9): grubu dışındaki kişinin sohbet, görev ve sesli görüşmesinde araçlar yok. */
 export function ConnectionAccessButton({ connection }: { connection: McpConnection }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const save = useSetConnectionAccess()
+  const save = useUpdateConnectionAccess()
   return (
     <>
       <Button
