@@ -1,7 +1,9 @@
 """`ModelPriceLog`'un Postgres uygulaması (göç 0019): hisar_ops okur ve ekler; güncelleme / silme yetkisi yok."""
 from __future__ import annotations
 
-from sqlalchemy import text
+from typing import Any
+
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from modules.inference.contract import PriceChange
@@ -41,6 +43,6 @@ class PgModelPriceLog:
 _PRICE_COLUMNS = "model, price_in, price_out, currency, changed_by, reason, created_at"
 
 
-def _price(r) -> PriceChange:
+def _price(r: Row[Any]) -> PriceChange:
     return PriceChange(r.model, float(r.price_in), float(r.price_out), r.currency, r.changed_by, r.reason,
                        r.created_at)

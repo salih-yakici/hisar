@@ -7,7 +7,7 @@ Dış (frontier) sağlayıcı yoktur ve tanımlanamaz (ANAYASA §7.13): kayıt d
 """
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError, ModelKind
 
@@ -18,7 +18,7 @@ GPU_SHARE_MAX = 0.92                # tek kart: payların toplamı (ADR-026)
 class Provider(Protocol):
     def validate(self, models: dict[str, Model]) -> None: ...
 
-    def litellm_params(self, model: Model) -> dict: ...
+    def litellm_params(self, model: Model) -> dict[str, Any]: ...
 
 
 class Ollama:
@@ -32,9 +32,9 @@ class Ollama:
         if missing:
             raise ModelCatalogError(f"ollama: model adı (ollama = …) eksik: {', '.join(missing)}")
 
-    def litellm_params(self, model: Model) -> dict:
+    def litellm_params(self, model: Model) -> dict[str, Any]:
         prefix = "ollama_chat" if model.kind == ModelKind.CHAT else "ollama"
-        params: dict = {"model": f"{prefix}/{model.spec['ollama']}",
+        params: dict[str, Any] = {"model": f"{prefix}/{model.spec['ollama']}",
                         "api_base": "os.environ/OLLAMA_BASE"}
         if model.kind == ModelKind.CHAT:
             params["num_ctx"] = model.context
@@ -56,7 +56,7 @@ class Vllm:
         if share > GPU_SHARE_MAX:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > {GPU_SHARE_MAX} (tek kart, ADR-026)")
 
-    def litellm_params(self, model: Model) -> dict:
+    def litellm_params(self, model: Model) -> dict[str, Any]:
         # LiteLLM sağlayıcısı: sohbet ve TTS OpenAI uyumlu yol (speech yalnızca openai uyumlu sağlayıcılarda), diğerleri
         # hosted_vllm (gömme, sıralama, transkripsiyon)
         provider = "openai" if model.kind in (ModelKind.CHAT, ModelKind.SPEECH) else "hosted_vllm"
@@ -71,14 +71,16 @@ EXTERNAL_MARKERS = ("type", "provider", "api_key", "api_base")
 TOP_LEVEL = {"prefix", "previous_prefixes", "pricing", *PROVIDERS}
 
 
-def reject_external(raw: dict) -> None:
+def reject_external(raw: dict[str, Any]) -> None:
     """Kayıt defterinde olmayan üst bölüm (ör. `[openai]`) ya da modelde dış sağlayıcı alanı → ModelCatalogError."""
     unknown = sorted(set(raw) - TOP_LEVEL)
     if unknown:
         raise ModelCatalogError(f"tanımsız bölüm: {', '.join(unknown)} — dış (frontier) model kapalı "
                                 "(ANAYASA §7.13); yalnızca yerel arka uçlar: " + ", ".join(PROVIDERS))
     for backend in PROVIDERS:
-        for key, spec in ((raw.get(backend) or {}).get("models") or {}).items():
+        section: dict[str, Any] = raw.get(backend) or {}
+        models: dict[str, Any] = section.get("models") or {}
+        for key, spec in models.items():
             found = [f for f in EXTERNAL_MARKERS if f in spec]
             if found:
                 raise ModelCatalogError(f"{backend}.models.{key}: {', '.join(found)} alanı tanımlanamaz — dış "

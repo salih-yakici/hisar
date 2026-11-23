@@ -25,7 +25,7 @@ def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, 
 
 
 def priced_models(cat: ModelCatalog, latest: dict[str, PriceChange]) -> list[ModelPrice]:
-    out = []
+    out: list[ModelPrice] = []
     for m in cat.models.values():
         if not m.customer:
             continue

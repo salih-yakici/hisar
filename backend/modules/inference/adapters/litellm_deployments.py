@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from modules.inference.contract import ModelCatalog, ModelKind
 from modules.inference.domain.providers import PROVIDERS
@@ -15,7 +16,7 @@ MODES = {ModelKind.EMBEDDING: "embedding", ModelKind.RERANK: "rerank", ModelKind
 HEALTH_CHECK_VOICES = {"voxcpm": "default"}
 
 
-def _cost(kind: ModelKind, price_in: float, price_out: float) -> dict:
+def _cost(kind: ModelKind, price_in: float, price_out: float) -> dict[str, Any]:
     """Liste fiyatı → LiteLLM birim maliyeti: token 1M başına; transkripsiyon 1 dakika → saniye (dosya süresi),
     TTS 1M karakter → karakter (ADR-088)."""
     if kind == ModelKind.TRANSCRIPTION:
@@ -25,12 +26,12 @@ def _cost(kind: ModelKind, price_in: float, price_out: float) -> dict:
     return {"input_cost_per_token": price_in / 1_000_000, "output_cost_per_token": price_out / 1_000_000}
 
 
-def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | None = None) -> list[dict]:
+def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | None = None) -> list[dict[str, Any]]:
     """LiteLLM model listesi (veritabanında tutulur, ADR-030 eki). `prices`: ad → (1M girdi, 1M çıktı) liste
     fiyatı — operatörün konsoldan verdiği güncel fiyat; olmayan model models.toml'daki başlangıç fiyatını kullanır.
     Takma ad (ör. hisar-judge) modelinin fiyatını taşır."""
     prices = prices or {}
-    out = []
+    out: list[dict[str, Any]] = []
     for m in cat.models.values():
         params = PROVIDERS[cat.backend].litellm_params(m)
         if m.customer:          # liste fiyatı → LiteLLM harcaması, bütçeler ve analitik (ADR-030)
@@ -38,7 +39,7 @@ def deployments(cat: ModelCatalog, prices: Mapping[str, tuple[float, float]] | N
             params |= _cost(m.kind, price_in, price_out)
         names = [m.name] + [alias for role, alias in cat.aliases.items() if cat.roles[role] is m]
         for name in names:                  # takma ad: aynı arka uca ikinci ad (LiteLLM model grubu ayrı)
-            info: dict = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
+            info: dict[str, Any] = {"id": f"{DEPLOYMENT_PREFIX}{name}"}
             if m.kind != ModelKind.CHAT:
                 info["mode"] = MODES[m.kind]
             if m.kind == ModelKind.SPEECH and (voice := HEALTH_CHECK_VOICES.get(m.spec.get("family", ""))):

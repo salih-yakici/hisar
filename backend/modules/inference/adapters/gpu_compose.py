@@ -8,6 +8,7 @@ import re
 import sys
 import tomllib
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -21,10 +22,10 @@ def _total_share(cat: ModelCatalog) -> float:
     return sum(float(m.spec["gpu_share"]) for m in cat.models.values())
 
 
-def render_gpu_compose(raw: dict) -> str:
+def render_gpu_compose(raw: dict[str, Any]) -> str:
     cat = parse(raw, "vllm")
     server = raw.get("vllm", {}).get("server", {})
-    services = {}
+    services: dict[str, dict[str, Any]] = {}
     for m in cat.models.values():
         length = [] if m.kind in AUDIO_KINDS else ["--max-model-len", str(m.context)]
         tail = [*length, *[str(a) for a in m.spec.get("args", [])],

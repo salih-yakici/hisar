@@ -68,10 +68,10 @@ class ModelCatalog:
     models: dict[str, Model]
     roles: dict[str, Model]
     # Rolün kendi adı (ör. judge → "hisar-judge"): aynı modele gider, kullanım/harcama ayrı satırda görünür
-    aliases: dict[str, str] = field(default_factory=dict)
+    aliases: dict[str, str] = field(default_factory=dict[str, str])
     currency: str = "TRY"       # fiyat, bütçe ve harcama birimi (tek platform para birimi, ADR-030)
     # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
-    fallbacks: dict[str, str] = field(default_factory=dict)
+    fallbacks: dict[str, str] = field(default_factory=dict[str, str])
     previous_prefixes: tuple[str, ...] = ()     # eski önekler (kullanım geçmişi birleştirmesi, H18: bp → hisar)
 
     def name(self, role: str) -> str:

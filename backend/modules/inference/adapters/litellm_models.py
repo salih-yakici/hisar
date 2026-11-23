@@ -9,6 +9,7 @@ katalog dışı her modeli siler.
 from collections import Counter
 from collections.abc import Mapping
 from http import HTTPStatus
+from typing import Any
 
 import httpx
 
@@ -21,7 +22,7 @@ from modules.inference.ports import ReconcileChange
 FINGERPRINT = "hisar_fingerprint"     # model_info'da: dağıtımın özeti; uzlaştırıcı değişmeyeni yeniden yazmaz
 
 
-def _fingerprinted(entry: dict) -> dict:
+def _fingerprinted(entry: dict[str, Any]) -> dict[str, Any]:
     digest = canonical_digest({k: entry[k] for k in ("model_name", "litellm_params")}, ensure_ascii=True)[:16]
     return entry | {"model_info": entry["model_info"] | {FINGERPRINT: digest}}
 
@@ -34,7 +35,7 @@ class LiteLLMModels:
     async def sync(self, catalog: ModelCatalog, prices: Mapping[str, tuple[float, float]]) -> tuple[int, int, int]:
         return await self.apply(deployments(catalog, prices))
 
-    async def apply(self, desired: list[dict]) -> tuple[int, int, int]:
+    async def apply(self, desired: list[dict[str, Any]]) -> tuple[int, int, int]:
         """İstenen dağıtım listesine eşitler (yalnızca `hisar-` kimlikliler): (eklenen, güncellenen, silinen)."""
         changes = await self._converge(desired, prune_foreign=False, skip_unchanged=False)
         count = Counter(c.action for c in changes)
@@ -46,7 +47,7 @@ class LiteLLMModels:
         eklenen dahil); değişmeyen model yeniden yazılmaz (parmak izi). Yapılan her değişiklik döner."""
         return await self._converge(deployments(catalog, prices), prune_foreign=True, skip_unchanged=True)
 
-    async def _converge(self, desired: list[dict], *, prune_foreign: bool,
+    async def _converge(self, desired: list[dict[str, Any]], *, prune_foreign: bool,
                         skip_unchanged: bool) -> list[ReconcileChange]:
         existing = await self._db_models()
         wanted = {d["model_info"]["id"]: _fingerprinted(d) for d in desired}
@@ -76,14 +77,15 @@ class LiteLLMModels:
         page, pages = 1, 1
         while page <= pages:                # /v2/model/info sayfalı (varsayılan 50)
             body = (await self._call("GET", "/v2/model/info", params={"page": page})).json()
-            for m in body.get("data") or []:
-                info = m.get("model_info") or {}
+            models: list[Any] = body.get("data") or []
+            for m in models:
+                info: dict[str, Any] = m.get("model_info") or {}
                 if info.get("db_model") and info.get("id"):
                     out[str(info["id"])] = (str(m.get("model_name") or ""), info.get(FINGERPRINT))
             pages, page = int(body.get("total_pages") or 1), page + 1
         return out
 
-    async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:

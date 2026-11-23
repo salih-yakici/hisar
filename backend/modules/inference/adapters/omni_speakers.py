@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 from http import HTTPStatus
+from typing import Any
 
 import httpx
 
@@ -26,7 +27,7 @@ class OmniSpeakers:
 
     async def names(self) -> set[str]:
         r = await self._call("GET", "/v1/audio/voices")
-        uploaded = r.json().get("uploaded_voices") or []
+        uploaded: list[Any] = r.json().get("uploaded_voices") or []
         return {v if isinstance(v, str) else str(v.get("name", "")) for v in uploaded} - {""}
 
     async def upload(self, name: str, audio: bytes, filename: str, content_type: str, consent: str) -> None:
@@ -36,7 +37,7 @@ class OmniSpeakers:
     async def delete(self, name: str) -> None:
         await self._call("DELETE", f"/v1/audio/voices/{name}", missing_ok=True)
 
-    async def _call(self, method: str, path: str, *, missing_ok: bool = False, **kwargs) -> httpx.Response:
+    async def _call(self, method: str, path: str, *, missing_ok: bool = False, **kwargs: Any) -> httpx.Response:
         try:
             r = await self._http.request(method, f"{self._base}{path}", timeout=self._timeout, headers=self._auth,
                                          **kwargs)

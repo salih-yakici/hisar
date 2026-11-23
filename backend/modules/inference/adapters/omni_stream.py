@@ -17,6 +17,7 @@ from http import HTTPStatus
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from modules.inference.contract import ModelCatalog
 from modules.inference.domain.providers import VLLM_HOST
 
@@ -67,13 +68,15 @@ def parse_event(line: str) -> bytes | None:
         event = json.loads(payload)
     except json.JSONDecodeError:
         return None
-    kind = event.get("type") if isinstance(event, dict) else None
+    if not is_object(event):
+        return None
+    kind, audio = event.get("type"), event.get("audio")
     if kind == "speech.audio.done":
         return b""
-    if kind != "speech.audio.delta" or not isinstance(event.get("audio"), str):
+    if kind != "speech.audio.delta" or not isinstance(audio, str):
         return None
     try:
-        data = base64.b64decode(event["audio"], validate=True)
+        data = base64.b64decode(audio, validate=True)
     except (binascii.Error, ValueError):
         return None
     return data or None                      # boş parça bitiş sayılmaz (bitiş yalnızca done olayı)

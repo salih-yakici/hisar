@@ -124,7 +124,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/sandbox/adapters/pg_domains.py", "modules/sandbox/adapters/pg_sandbox_policy.py",
           "modules/sandbox/adapters/s3_files.py", "modules/sandbox/adapters/s3_objects.py", "modules/sandbox/api",
           "modules/sandbox/contract.py", "modules/sandbox/domain", "modules/sandbox/ports.py",
-          "modules/sandbox/services", "modules/sandbox/workflows"]
+          "modules/sandbox/services", "modules/sandbox/workflows", "modules/inference"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]
