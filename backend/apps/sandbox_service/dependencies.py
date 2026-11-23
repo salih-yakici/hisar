@@ -1,7 +1,7 @@
 """Oturum servisinin bağlaması (M1): agent-sandbox, kümede servis hesabıyla."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from k8s_agent_sandbox.async_sandbox_client import AsyncSandboxClient
@@ -9,6 +9,7 @@ from k8s_agent_sandbox.models import SandboxdInClusterConnectionConfig
 from kubernetes_asyncio import client as k8s_client
 from kubernetes_asyncio import config as k8s_config
 
+from apps.sandbox_service.config import SandboxSettings
 from modules.sandbox.adapters.k8s_cluster import K8sSandboxCluster
 from modules.sandbox.domain.k8s import Images
 from modules.sandbox.domain.spec import Limits
@@ -16,7 +17,7 @@ from modules.sandbox.services.agent_sessions import AgentSandboxSessions, Egress
 
 
 @asynccontextmanager
-async def agent_sandbox(settings, caps: Limits) -> AsyncIterator[AgentSandboxSessions]:
+async def agent_sandbox(settings: SandboxSettings, caps: Limits) -> AsyncGenerator[AgentSandboxSessions]:
     """Küme içinde servis hesabıyla; `sandboxd`'ye sandbox'ın pod IP'sinden (şablonun ağ politikası yalnızca bu
     sürecin pod'unu kabul eder). Claim'leri servis yönetir: SDK'nın çıkışta silmesi kapalı."""
     k8s_config.load_incluster_config()

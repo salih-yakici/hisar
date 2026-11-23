@@ -1,7 +1,10 @@
 """voice-service süreci (voice): bağlama, port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
+
 import httpx
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.voice_service.config import VoiceSettings
 from hisar_core import durable
@@ -37,13 +40,17 @@ from modules.voice.services.speech_service import SpeechService
 WORKFLOW_CLASSES = {**PLATFORM_WORKFLOWS, **VOICE_WORKFLOWS}
 
 
+Closer = Callable[[], Awaitable[None]]       # süreç kapanışında çağrılır (kova, DBOS istemcisi)
+
+
 def voice_crypto(settings: VoiceSettings) -> Crypto | None:
     """Toplu ses ve görüşme anahtarının şifresi: kasada transit `voice-batch` (SG F1.7); kasasız kurulumda
     VOICE_BATCH_KEY_SECRET ile; ikisi de yoksa None (özellik kapalı)."""
     return make_crypto("voice-batch", settings.voice_batch_key_secret)
 
 
-def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits, sessions) -> SpeechService:
+def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: TenantLimits,
+                 sessions: async_sessionmaker[AsyncSession]) -> SpeechService:
     """Açılışta bir kez: rol yoksa uç kapalı (yerel); bilinmeyen aile ya da eksik ses kataloğu süreci açmaz. Kurum
     sözlüğü (S3) önbellekli okunur, merkezi sözlük (ADR-088 ek) de önbellekli; kurum sesleri
     (S4a) her istekte veritabanından (geri çekme anında); her seslendirmeye filigran ve kayıt (S4b)."""
@@ -76,7 +83,8 @@ def batch_objects(settings: VoiceSettings) -> tuple[S3AudioObjects, S3Bucket]:
     return S3AudioObjects(bucket), bucket
 
 
-def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
+def build_batches(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession],
+                  limits: TenantLimits) -> tuple[BatchService | None, list[Closer]]:
     """Toplu iş (SES S5): `voice` kovasının sırrı ya da şifreleme (`voice_crypto`) yoksa kapalı (None, uçlar 503).
     Kuyruğa koyma satırla aynı transaction'da (DBOS istemcisi). (servis, kapatıcılar)."""
     crypto = voice_crypto(settings)
@@ -91,7 +99,8 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     return BatchService(store, objects, limits, crypto, PgTenantTimezones(sessions)), [bucket.aclose, close_client]
 
 
-def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):
+def build_calls(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession],
+                limits: TenantLimits) -> tuple[CallRecorder, list[Closer]]:
     """Sesli görüşme kaydı (S6, S6b): her zaman açık; şifreleme (`voice_crypto`) varsa görüşme analizi de (çağrı
     anahtarı satırda şifreli, iş kayıtla aynı transaction'da kuyruğa). (servis, kapatıcılar)."""
     crypto = voice_crypto(settings)

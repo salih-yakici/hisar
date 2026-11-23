@@ -1,11 +1,12 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from apps.ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
 from apps.ingest_worker.adapters.no_gauge import NoGauge
@@ -23,7 +24,7 @@ from modules.connections.services.tool_catalog_job import ToolCatalogJob
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
 from modules.conversations.adapters.pg_question_jobs import PgQuestionScope
 from modules.conversations.adapters.pg_retention import PgConversationRetentionScope
-from modules.conversations.services.question_topics import QuestionTopicsJob, TopicSettings
+from modules.conversations.services.question_topics import QuestionTopicsJob, TopicReport, TopicSettings
 from modules.conversations.services.retention import ConversationRetention
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
@@ -70,7 +71,7 @@ def wire(settings: IngestSettings) -> Wired:
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     jobs = durable.make_client(instances=WORKFLOW_CLASSES)
 
-    def thread_events(session):
+    def thread_events(session: AsyncSession) -> JobEvents:
         return JobEvents(DbosJobs(session, jobs), THREAD_EVENT_SUBSCRIPTIONS)
     http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
     s3 = S3Config(settings.objectstore_endpoint, settings.documents_store_user, settings.documents_store_secret,
@@ -108,7 +109,7 @@ def wire(settings: IngestSettings) -> Wired:
     return Wired(engine, http, ingest, schedules, buckets, PgAuditLog, jobs)
 
 
-def _count(run):
+def _count(run: Callable[[], Awaitable[TopicReport]]) -> Callable[[], Awaitable[int]]:
     """Rapor döndüren işi sayı döndürene çevirir: DBOS'a yalnızca sayı yazılır (§2)."""
     async def counted() -> int:
         report = await run()

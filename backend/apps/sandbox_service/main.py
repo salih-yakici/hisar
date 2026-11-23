@@ -1,7 +1,7 @@
 """sandbox-service süreci (ADR-042; M1: ilk `apps/` bileşimi): oturum servisi + uçlar `modules/sandbox`'ta."""
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -26,7 +26,7 @@ def create_app() -> FastAPI:
     settings = get_sandbox_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         if not all(settings.service_tokens().values()):
             raise RuntimeError("SANDBOX_TOKEN_AGENT / SANDBOX_TOKEN_RUNS tanımlı değil (make sandbox-cluster-service)")
         jwks = json.loads(settings.sandbox_job_jwks or "{}")

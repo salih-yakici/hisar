@@ -1,86 +1,8 @@
 {
-  "apps/__init__.py": {
-    "standart": 1
-  },
-  "apps/api_bridge/__init__.py": {
-    "standart": 1
-  },
-  "apps/api_bridge/config.py": {
-    "standart": 1
-  },
-  "apps/api_bridge/main.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/__init__.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/adapters/__init__.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/adapters/litellm_embedder.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/adapters/vllm_gauge.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/config.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/dependencies.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/main.py": {
-    "standart": 1
-  },
-  "apps/ingest_worker/ports.py": {
-    "standart": 1
-  },
-  "apps/litellm_admin/__init__.py": {
-    "standart": 1
-  },
-  "apps/litellm_admin/config.py": {
-    "standart": 1
-  },
-  "apps/litellm_admin/main.py": {
-    "standart": 1
-  },
-  "apps/sandbox_egress/__init__.py": {
-    "standart": 1
-  },
-  "apps/sandbox_egress/main.py": {
-    "standart": 1
-  },
-  "apps/sandbox_service/__init__.py": {
-    "standart": 1
-  },
-  "apps/sandbox_service/config.py": {
-    "standart": 1
-  },
   "apps/sandbox_service/dependencies.py": {
     "standart": 1
   },
-  "apps/sandbox_service/main.py": {
-    "standart": 1
-  },
-  "apps/voice_service/__init__.py": {
-    "standart": 1
-  },
-  "apps/voice_service/config.py": {
-    "standart": 1
-  },
-  "apps/voice_service/dependencies.py": {
-    "standart": 1
-  },
-  "apps/voice_service/main.py": {
-    "standart": 1
-  },
-  "apps/voice_service/worker.py": {
-    "standart": 1
-  },
   "hisar_core/objectstore.py": {
-    "standart": 1
-  },
-  "modules/__init__.py": {
     "standart": 1
   },
   "modules/harness/adapters/simple_eval_calculator.py": {

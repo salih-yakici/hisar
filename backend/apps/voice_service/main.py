@@ -1,7 +1,8 @@
 """voice-service süreci (voice; ADR-088): genel ses API'si, uçlar `modules/voice`'ta."""
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 import httpx
 from fastapi import FastAPI
@@ -28,12 +29,12 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = get_voice_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         engine = make_engine()
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         limits = PgTenantLimits(sessions, load_defaults(settings.limits_file))
 
-        async def stt_ceiling(tenant_id):
+        async def stt_ceiling(tenant_id: UUID) -> int:
             return await limits.get(tenant_id, Limit.STT_FILE_MAX_BYTES)
         try:
             async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_short_timeout_s,

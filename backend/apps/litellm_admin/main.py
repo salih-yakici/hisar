@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -32,7 +34,7 @@ HOP = {"host", "authorization", "content-length", "connection", "transfer-encodi
 METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 
 
-def build_rules(models_file, backend: str) -> GateRules:
+def build_rules(models_file: Path, backend: str) -> GateRules:
     cat = catalog(models_file, backend)
     return GateRules(deployments=frozenset(canonical(d["model_name"], d["litellm_params"]) for d in deployments(cat)),
                      customer_models=frozenset(cat.customer_names()),
@@ -44,7 +46,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = get_admin_gate_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         if not (settings.litellm_master_key and settings.litellm_admin_token_portal):
             raise RuntimeError("LITELLM_MASTER_KEY ve LITELLM_ADMIN_TOKEN_PORTAL gerekli (kasa)")
         app.state.rules = build_rules(settings.models_file, settings.model_backend)
@@ -57,7 +59,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     app = FastAPI(title="Hisar litellm-admin", lifespan=lifespan, **docs_urls(expose=False))
 
     @app.get("/health")
-    async def health() -> dict:
+    async def health() -> dict[str, Any]:
         return {"status": "ok"}
 
     @app.api_route("/{path:path}", methods=METHODS, include_in_schema=False)

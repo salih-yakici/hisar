@@ -1,6 +1,6 @@
 """api-bridge süreci (connections; M3: `apps/` bileşimi): müşterinin REST API'sini MCP sunucusu olarak sunar."""
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -28,7 +28,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = get_bridge_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         if not (settings.api_bridge_secret and settings.api_bridge_token_portal and settings.database_url):
             raise RuntimeError("API_BRIDGE_SECRET, API_BRIDGE_TOKEN_PORTAL ve DATABASE_URL gerekli (kasa)")
         if transport is None and not settings.egress_proxy:
