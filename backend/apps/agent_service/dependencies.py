@@ -25,7 +25,6 @@ from modules.harness.adapters.idempotency_db import DbRunIdempotency
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.adapters.litellm_mcp import LiteLLMMcpClient
 from modules.harness.adapters.pending_actions_db import DbPendingActions
-from modules.harness.adapters.rag_search import RagSearch
 from modules.harness.adapters.redis_gate import RedisGate
 from modules.harness.adapters.run_log_db import DbRunLog
 from modules.harness.adapters.runs_db import DbRunStore
@@ -39,10 +38,10 @@ from modules.harness.domain.context import input_budget  # noqa: F401 — ölç�
 from modules.harness.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,
-    DocumentSearch,
     Library,
     ModelGateway,
     PendingAction,  # noqa: F401 — ölçüm bağlama noktası (AM3)
+    SearchGateway,
     StoredAssistant,  # noqa: F401 — ölçüm bağlama noktası (AM3)
     TenantGuard,
     TenantLimits,
@@ -61,6 +60,7 @@ from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
+from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -90,9 +90,9 @@ def get_tenant_limits(request: Request) -> TenantLimits:
     return PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
 
 
-def get_document_search(client: httpx.AsyncClient = Depends(get_http_client)) -> DocumentSearch:
+def get_document_search(client: httpx.AsyncClient = Depends(get_http_client)) -> SearchGateway:
     s = get_agent_settings()
-    return RagSearch(client, s.rag_service_url, s.rag_service_token or "", timeout_s=s.internal_http_timeout_s)
+    return RagServiceClient(client, s.rag_service_url, s.rag_service_token or "", timeout_s=s.internal_http_timeout_s)
 
 
 def get_document_library(request: Request) -> Library:
@@ -125,7 +125,7 @@ def agent_sources(state, store: AssistantCatalog) -> AgentSources:
 
 
 def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLimits | None = None,
-                 search: DocumentSearch | None = None, library: Library | None = None,
+                 search: SearchGateway | None = None, library: Library | None = None,
                  store: AssistantCatalog | None = None) -> AgentRunner:
     """Ajan çalıştırıcısının TEK kurulumu: sohbet / API isteği (`get_agent_runner`) ve runs-worker (görev, arka plan
     koşusu) aynı bağımlılıklarla kurar — iki ayrı kurulum ayrışmıştı (arka planda bağlam boyu, sohbette bellek deposu
@@ -135,7 +135,7 @@ def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLim
     store = store or PgAssistantCatalog(state.sessions)
     limits = limits or PgTenantLimits(state.sessions, state.limit_defaults)
     return AgentRunner(models or LiteLLMGateway(state.http), limits,
-                       search or RagSearch(state.http, s.rag_service_url, s.rag_service_token or "",
+                       search or RagServiceClient(state.http, s.rag_service_url, s.rag_service_token or "",
                                            timeout_s=s.internal_http_timeout_s),
                        library or PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
@@ -193,7 +193,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
         return saver
 
     class _NoSearch:
-        async def search(self, caller, collection_ids, query, top_k):
+        async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
             return []
 
     class _NoLibrary:
@@ -225,7 +225,7 @@ def get_agent_runner(
     request: Request,
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
-    search: DocumentSearch = Depends(get_document_search),
+    search: SearchGateway = Depends(get_document_search),
     library: Library = Depends(get_document_library),
     store: AssistantCatalog = Depends(get_assistant_store),
 ) -> AgentRunner:

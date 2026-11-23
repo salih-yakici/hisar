@@ -82,7 +82,9 @@ strict = ["hisar_core/vault_files.py", "hisar_core/processes.py", "hisar_core/he
           "modules/harness/services/tenant_clock.py", "modules/connections/contract/values.py",
           "apps/portal_api/api/platform/change_schemas.py",
           "modules/voice/contract/values.py", "hisar_core/group_refs_sql.py",
-          "apps/ops_api/config.py", "modules/harness/services/token_budget.py"]
+          "apps/ops_api/config.py", "modules/harness/services/token_budget.py",
+          "hisar_core/digest.py", "hisar_core/jwks.py", "hisar_core/http.py",
+          "modules/platform/adapters/keycloak_admin.py", "modules/conversations/services/actors.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

@@ -39,7 +39,6 @@ from modules.harness.ports import (
     AssistantCatalog,
     BrowserMcp,
     Calculator,
-    DocumentSearch,
     FileStore,
     Gate,
     Library,
@@ -49,6 +48,7 @@ from modules.harness.ports import (
     RunLog,
     Sandbox,
     SandboxPolicy,
+    SearchGateway,
     TaskAutonomy,
     TenantLimits,
     ToolCatalog,
@@ -121,7 +121,7 @@ class ConcurrencyGate:
 
 
 class AgentRunner:
-    def __init__(self, models: ModelGateway, limits: TenantLimits, search: DocumentSearch,
+    def __init__(self, models: ModelGateway, limits: TenantLimits, search: SearchGateway,
                  library: Library, gate: Gate, store: AssistantCatalog,
                  skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
                  mcp_tools: McpTools | None = None, streaming: bool = True,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)

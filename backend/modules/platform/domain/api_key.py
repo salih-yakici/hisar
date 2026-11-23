@@ -1,8 +1,8 @@
-import hashlib
-import json
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+
+from hisar_core.digest import canonical_digest
 
 
 class KeyStatus(StrEnum):
@@ -43,4 +43,4 @@ class VerifiedKey:
 
 def request_fingerprint(body: dict) -> str:
     """Idempotency için istek özeti: aynı anahtar + farklı gövde ayırt edilsin."""
-    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return canonical_digest(body)

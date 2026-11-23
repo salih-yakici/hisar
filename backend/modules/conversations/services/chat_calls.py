@@ -17,7 +17,6 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
-from modules.connections.contract import ConnectionStatus
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     AssistantGateway,
@@ -153,7 +152,7 @@ class ChatCalls:
     async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT], await self._known_skills(uow),
-                                    await _approved_mcp(uow), limits[Limit.MCP_PER_ASSISTANT],
+                                    await uow.mcp.approved_slugs(), limits[Limit.MCP_PER_ASSISTANT],
                                     self._roles(actor.tenant_id), max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
                                     max_skills=limits[Limit.SKILLS_PER_ASSISTANT])
 
@@ -258,8 +257,3 @@ def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[
     """Koleksiyon kuralıyla aynı (`search_groups`): modül izni olan bağlı koleksiyonların tamamını görür; diğerleri
     kendi gruplarıyla."""
     return tuple(dict.fromkeys((*actor.groups, *(g for c in collections for g in search_groups(actor, c)))))
-
-
-async def _approved_mcp(uow) -> frozenset[str]:
-    """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
-    return frozenset(c.slug for c in await uow.mcp.list() if c.status == ConnectionStatus.APPROVED)

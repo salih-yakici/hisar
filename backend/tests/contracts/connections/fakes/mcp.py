@@ -47,6 +47,9 @@ class FakeMcp:
     async def list(self):
         return sorted(self._mine().values(), key=lambda c: c.created_at)
 
+    async def approved_slugs(self):
+        return frozenset(c.slug for c in self._mine().values() if c.status == ConnectionStatus.APPROVED)
+
     async def get(self, connection_id):
         return self._mine().get(connection_id)
 

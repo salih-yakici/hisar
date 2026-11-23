@@ -57,9 +57,11 @@ async def test_mcp_repository(scope):
         async with tables(scope, scope.acme) as t:
             lookup: McpLookup = t.mcp
             listed = [c.id for c in await lookup.list()]
+            approved = await lookup.approved_slugs()            # DZ4 adım 8: yalnızca onaylı bağlantılar (ADR-021)
             got = await t.mcp.get(first.id)
             auth = await t.mcp.provision_secret(first.id)
         assert listed.index(first.id) < listed.index(second.id)
+        assert first.slug not in approved and second.slug in approved
         assert (got.status, got.provision_status, got.server_id, got.enabled_tools, got.write_tools, got.kind,
                 got.identity_mode, got.allowed_groups, got.catalog_subject, got.reviewed_at, got.review_note) == (
             "pending", "provisioning", None, (), (), "mcp", "tenant", (), None, None, None)

@@ -21,6 +21,7 @@ STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
 DOMAIN_CORE = frozenset({
     "hisar_core.errors", "hisar_core.permissions", "hisar_core.resource_access", "hisar_core.identity",
     "hisar_core.text", "hisar_core.urls", "hisar_core.limits.catalog", "hisar_core.limits.service",
+    "hisar_core.digest",            # DZ4 adım 8: kanonik özet (yalnızca stdlib json + hashlib)
 })
 # Paketten yalnızca adıyla: `hisar_core.limits`'in `load_defaults` / `load_hints`'i dosya okur
 DOMAIN_CORE_NAMES = {"hisar_core.limits": frozenset({"Limit", "Scope"})}

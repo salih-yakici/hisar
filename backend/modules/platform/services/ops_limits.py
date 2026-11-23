@@ -4,6 +4,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.platform.domain.limits_admin import (
     GROUPS,
     HISTORY,
@@ -72,7 +73,4 @@ OPS_NOTE_MIN, OPS_NOTE_MAX = 3, 300      # operatör gerekçesi ve notu (kısıt
 
 
 def _reason(reason: str) -> str:
-    reason = " ".join((reason or "").split())
-    if not OPS_NOTE_MIN <= len(reason) <= OPS_NOTE_MAX:
-        raise AppError("validation_error", 422, f"Gerekçe {OPS_NOTE_MIN}–{OPS_NOTE_MAX} karakter olmalı")
-    return reason
+    return clean_text(reason, OPS_NOTE_MAX, "Gerekçe", min_len=OPS_NOTE_MIN)

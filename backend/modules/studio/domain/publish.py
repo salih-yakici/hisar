@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.evaluation.contract import LastEval
 from modules.platform.contract import ChangeRequest
 from modules.studio.contract import PublishRules, RuleResult, Skill, SkillUpdate, from_snapshot
@@ -57,10 +58,7 @@ def check(rules: PublishRules, draft_fingerprint: str, last: LastEval | None) ->
 
 
 def clean_note(raw: str | None) -> str:
-    note = " ".join((raw or "").split())
-    if not 1 <= len(note) <= NOTE_MAX:
-        raise AppError("validation_error", 422, f"Sürüm notu 1–{NOTE_MAX} karakter olmalı")
-    return note
+    return clean_text(raw, NOTE_MAX, "Sürüm notu", min_len=1)
 
 
 def clean_rules(min_eval_score: int | None, require_eval: bool) -> tuple[int | None, bool]:  # noqa: FBT001 DZ2 taban (ADR-094)

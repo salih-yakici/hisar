@@ -14,7 +14,8 @@ from apps.portal_api.dependencies import (
     get_search_gateway,
 )
 from apps.portal_api.wiring.transaction import PgTenantScope
-from modules.knowledge.ports import IngestQueue, RawDocuments, SearchGateway
+from modules.knowledge.contract import SearchGateway
+from modules.knowledge.ports import IngestQueue, RawDocuments
 from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collection_search import CollectionSearchService
 from modules.knowledge.services.collections_service import CollectionsService

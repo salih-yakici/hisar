@@ -14,7 +14,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Coroutine, Sequence
+import signal
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
@@ -27,6 +28,7 @@ from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
 
+from hisar_core import metrics
 from hisar_core.config import get_settings
 from hisar_core.db import make_sync_engine
 from hisar_core.jobs import Job, Queue, Schedule
@@ -258,6 +260,25 @@ async def shutdown() -> None:
     for handler in logging.getLogger().handlers:
         handler.removeFilter(_workflow_id_filter)
 
+
+
+async def run_worker(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (), schedules: Sequence[Schedule] = (),
+                     *, metrics_port: int | None, cleanup: Callable[[], Awaitable[None]] | None = None) -> None:
+    """İşçi sürecinin ana döngüsü (DZ4 §F; ingest, koşu, webhook, ses işçileri): SIGTERM / SIGINT'e kadar DBOS açık,
+    `/metrics` iç portta. Kapanışta DBOS durur, sonra çağıranın kaynakları (`cleanup`) ve motor kapanır."""
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        loop.add_signal_handler(sig, stop.set)
+    with metrics.serve(metrics_port):
+        await launch(app, engine, queues, schedules)
+        try:
+            await stop.wait()
+        finally:
+            await shutdown()
+            if cleanup is not None:
+                await cleanup()
+            await engine.dispose()
 
 _TERMINAL = ["SUCCESS", "ERROR", "CANCELLED", "MAX_RECOVERY_ATTEMPTS_EXCEEDED"]
 _RETENTION_BATCH = 500

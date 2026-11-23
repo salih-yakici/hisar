@@ -5,10 +5,9 @@ yalnızca görünür kılar. Yayındaki sürüm skill'i kendi kopyasıyla çalı
 """
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass, field
 
+from hisar_core.digest import canonical_digest
 from hisar_core.resource_access import effective_groups
 from modules.connections.contract import ConnectionStatus
 from modules.evaluation.contract import tool_matches
@@ -44,8 +43,7 @@ class TenantState:
 
 def mock_hash(description: str | None, schema: dict | None) -> str:
     """connections `McpTool.schema_hash` ile aynı özet (kayıtlı şema ↔ katalog)."""
-    payload = json.dumps({"d": description or "", "s": schema or {}}, sort_keys=True, ensure_ascii=False)
-    return hashlib.sha256(payload.encode()).hexdigest()[:32]
+    return canonical_digest({"d": description or "", "s": schema or {}})[:32]
 
 
 def definition_issues(own_slug: str, d: Definition, state: TenantState, target: IssueTarget,  # noqa: C901 DZ2 taban (ADR-094)

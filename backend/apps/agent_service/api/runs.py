@@ -3,12 +3,13 @@
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from apps.agent_service.api.auth import get_caller
 from apps.agent_service.api.schemas import RunAction, RunCreate, RunOut
 from apps.agent_service.dependencies import get_run_service
+from hisar_core.http import IdempotencyKey
 from modules.harness.domain.caller import CallerKey
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
 
@@ -39,7 +40,7 @@ _STREAM = {200: {"content": {"text/event-stream": {}}}}
 
 @router.post("", response_model=RunOut, responses=_QUEUED | _STREAM)
 async def create(body: RunCreate, caller: CallerKey = Depends(get_caller), runs: RunService = Depends(get_run_service),
-                 idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+                 idempotency_key: IdempotencyKey = None):
     """Asistanı çalıştır: bitene ya da onay gerekene kadar bekler; `stream: true` olaylar, `background: true` 202.
     `Idempotency-Key`: aynı anahtar ve gövdeyle tekrar gelen istek yeni koşu açmaz, koşunun güncel hâlini döner."""
     return _respond(await runs.start(caller, body.body(), idempotency_key))

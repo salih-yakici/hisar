@@ -6,7 +6,6 @@ Kiracı kısıtları, kiracı bağlantısı (durum, LiteLLM takımı), kiracı l
 """
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -16,6 +15,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 from uuid import UUID
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
@@ -278,7 +278,7 @@ class PendingApproval(Exception):  # noqa: N818 — hata değil: işlem onaya gi
 
 def digest(value: object) -> str:
     """Hedefin parmak izi: onay anında yeniden hesaplanır, değiştiyse istek geçersiz."""
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()[:32]
+    return canonical_digest(value, default=str)[:32]
 
 
 def change(field_name: str, before: object, after: object) -> dict:

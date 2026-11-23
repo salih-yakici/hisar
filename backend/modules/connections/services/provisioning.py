@@ -17,12 +17,11 @@ istemciye döner.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.crypto import Crypto
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import JobResults
 from modules.connections.contract import (
@@ -161,7 +160,7 @@ def _need_client(client: OAuthClient | None) -> OAuthClient:
 
 def request_hash(fields: Mapping[str, object]) -> str:
     """İsteğin özeti (sır özetlenmez: aynı anahtar başka sırla gelirse ilk bağlantı döner)."""
-    return hashlib.sha256(json.dumps(fields, sort_keys=True, default=str).encode()).hexdigest()
+    return canonical_digest(fields, default=str, ensure_ascii=True)
 
 
 async def reserve(scope: ConnectionsScope, tenant_id: UUID, key: str | None, digest: str) -> McpConnection | None:

@@ -41,8 +41,8 @@ from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
-from modules.knowledge.contract import Library
-from modules.knowledge.ports import IngestQueue, RawDocuments, SearchGateway
+from modules.knowledge.contract import Library, SearchGateway
+from modules.knowledge.ports import IngestQueue, RawDocuments
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.adapters.pg_tables import PgMarketplaceTables
 from modules.marketplace.contract import Marketplace

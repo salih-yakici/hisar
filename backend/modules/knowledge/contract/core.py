@@ -1,7 +1,7 @@
 """knowledge sözleşmesi — iş, olay, okuma sözleşmesi, tablolar ve servis sözleşmeleri."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, BinaryIO, ClassVar, Protocol
 from uuid import UUID
@@ -293,6 +293,19 @@ class CollectionSearch(Protocol):
     """Koleksiyonda arama denemesi: asistanın bu koleksiyondan neyi bulacağını gösterir."""
 
     async def search(self, actor: Principal, collection_id: UUID, query: str, top_k: int) -> list[SearchHit]: ...
+
+
+class SearchGateway(Protocol):
+    """rag-service (docs/03): portalın arama denemesi ve harness'in `search_documents` aracı (DZ4 adım 8; tek HTTP
+    istemcisi `adapters/rag_client.py`). Kurum ve gruplar karşı tarafta `caller_key`'den çözülür (SG F0); anahtar o
+    grup kümesiyle basılmış olmalı."""
+
+    async def search(self, collection_ids: Sequence[UUID], query: str, top_k: int, caller_key: str,
+                     org_token: str | None = None) -> list[SearchHit]:
+        """Sorgu gömmesi `caller_key` ile (harcama kuruma, ADR-009). `org_token` verilirse kurum belirteci açıkça
+        (harness arka plan koşusu), yoksa istek bağlamındaki belirteç gider (SG F2). Geçersiz arama metni
+        AppError(validation_error, 422); ulaşılamazsa AppError(search_unavailable, 502)."""
+        ...
 
 
 class CollectionLookup(Protocol):

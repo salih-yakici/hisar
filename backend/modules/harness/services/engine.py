@@ -34,11 +34,11 @@ from modules.harness.domain.subtask import tool_schema as subtask_schema
 from modules.harness.ports import (
     AssistantCatalog,
     Calculator,
-    DocumentSearch,
     Library,
     McpTools,
     ModelGateway,
     PendingActions,
+    SearchGateway,
     TaskAutonomy,
     TenantLimits,
     ToolCatalog,
@@ -87,7 +87,7 @@ ATTACHMENT_MIN_RESERVE = 500        # doküman aracı olmayan asistanda ek varke
 
 
 class AgentEngine:
-    def __init__(self, *, models: ModelGateway, limits: TenantLimits, search: DocumentSearch, library: Library,
+    def __init__(self, *, models: ModelGateway, limits: TenantLimits, search: SearchGateway, library: Library,
                  store: AssistantCatalog, resolver: AssistantResolver, setup: ToolSetup,
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,

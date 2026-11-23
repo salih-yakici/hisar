@@ -153,7 +153,8 @@ async def test_key_rotation_refetches_jwks_once(oidc, kc, login):
     yana 30 sn geçmemişse reddedilir (Y6 bedeli: dönüşüm anında en çok 30 sn)."""
     kc.id_token = _token(login)
     await oidc.exchange_code("kod", login)
-    oidc._jwks_fetched_at -= 31          # zaman geçti
+    keys, fetched_at = oidc._jwks._sets[oidc.realm]
+    oidc._jwks._sets[oidc.realm] = (keys, fetched_at - 31)     # zaman geçti
     kc.jwks = [JWK1, JWK2]
     kc.id_token = _token(login, key=KEY2, kid="k2")
     assert (await oidc.exchange_code("kod", login)).subject == "kc-1"

@@ -16088,7 +16088,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "required": false,
             "schema": {
               "anyOf": [
@@ -19610,7 +19610,7 @@
           },
           {
             "in": "header",
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "required": false,
             "schema": {
               "anyOf": [
@@ -20898,7 +20898,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "required": false,
             "schema": {
               "anyOf": [
@@ -21189,7 +21189,7 @@
         "parameters": [
           {
             "in": "header",
-            "name": "idempotency-key",
+            "name": "Idempotency-Key",
             "required": false,
             "schema": {
               "anyOf": [
@@ -26516,6 +26516,24 @@
               "title": "Task Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "responses": {
@@ -26575,6 +26593,24 @@
             "schema": {
               "title": "Token",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
             }
           }
         ],

@@ -1,7 +1,7 @@
 from http import HTTPStatus
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 
 from apps.portal_api.api.connections.schemas import (
@@ -43,6 +43,7 @@ from apps.portal_api.wiring.connections import (
     get_tool_rules_service,
 )
 from hisar_core.errors import AppError
+from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
 from modules.connections.contract import (
     ApiConnections,
@@ -96,7 +97,7 @@ async def connections(principal: Principal = Depends(current_principal),
              responses={202: {"model": McpConnectionOut, "description": "LiteLLM sunucusu hâlâ kuruluyor"}})
 async def connect(body: McpConnectIn, response: Response, principal: Principal = Depends(current_principal),
                   svc: McpConnections = Depends(get_mcp_service),
-                  idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+                  idempotency_key: IdempotencyKey = None):
     """`Idempotency-Key`: aynı anahtar ve istekle gelen tekrar yeni bağlantı açmaz, ilkinin güncel hâlini döner."""
     return _created(response, await svc.connect(principal, **body.model_dump(), user_id=None,
                                                 idempotency_key=idempotency_key))
@@ -268,7 +269,7 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
              responses={202: {"model": McpConnectionOut, "description": "LiteLLM sunucusu hâlâ kuruluyor"}})
 async def api_connect(body: ApiConnectIn, response: Response, principal: Principal = Depends(current_principal),
                       svc: ApiConnections = Depends(get_api_connections_service),
-                      idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+                      idempotency_key: IdempotencyKey = None):
     return _created(response, await svc.connect(principal, **body.model_dump(exclude={"source"}),
                                                 source=_source(body.source), user_id=None,
                                                 idempotency_key=idempotency_key))

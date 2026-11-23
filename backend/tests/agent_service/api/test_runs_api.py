@@ -114,7 +114,7 @@ async def test_runs_schema_is_in_openapi():
     spec = _app(FakeLiteLLM()).openapi()
     create = spec["paths"]["/v1/runs"]["post"]
     assert create["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/RunCreate")
-    assert "202" in create["responses"] and any(p["name"] == "idempotency-key" for p in create["parameters"])
+    assert "202" in create["responses"] and any(p["name"] == "Idempotency-Key" for p in create["parameters"])
 
 
 async def test_failed_start_releases_the_key(api):

@@ -8,6 +8,7 @@ harcamayı çağrı anındaki fiyatla yazar.
 from __future__ import annotations
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.inference.contract import ModelCatalog, ModelPrice, PriceChange
 
 MAX_PRICE = 1_000_000.0          # 1M token başına; yazım hatasını (fazladan sıfır) yakalamak için üst sınır
@@ -19,10 +20,8 @@ def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, 
     for value in (price_in, price_out):
         if not 0 <= value <= MAX_PRICE:
             raise AppError("validation_error", 422, f"Fiyat 0 ile {MAX_PRICE:,.0f} arasında olmalı (1M token)")
-    reason = " ".join((reason or "").split())
-    if not PRICE_REASON_MIN <= len(reason) <= PRICE_REASON_MAX:
-        raise AppError("validation_error", 422, f"Gerekçe {PRICE_REASON_MIN}–{PRICE_REASON_MAX} karakter olmalı")
-    return round(price_in, 4), round(price_out, 4), reason
+    return round(price_in, 4), round(price_out, 4), clean_text(reason, PRICE_REASON_MAX, "Gerekçe",
+                                                               min_len=PRICE_REASON_MIN)
 
 
 def priced_models(cat: ModelCatalog, latest: dict[str, PriceChange]) -> list[ModelPrice]:

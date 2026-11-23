@@ -23,7 +23,7 @@ from modules.harness.contract import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
-from modules.knowledge.contract import DocumentInfo, DocumentText, Library  # noqa: F401
+from modules.knowledge.contract import DocumentInfo, DocumentText, Library, SearchGateway, SearchHit  # noqa: F401
 from modules.platform.contract import (  # noqa: F401 — port sözleşmesi platformun (HS)
     AuditLog,
     Members,
@@ -83,34 +83,6 @@ class Calculator(Protocol):
     """calculate aracı (docs/07): ifadeyi değerlendirir; hatada `domain.calculator.CalculationError`."""
 
     def calculate(self, expression: str) -> str: ...
-
-
-
-
-@dataclass(frozen=True)
-class SearchHit:
-    content: str
-    document_id: UUID
-    filename: str
-    heading_path: tuple[str, ...]
-    page_from: int | None
-
-
-
-
-
-
-class DocumentSearch(Protocol):
-    """rag-service. Sorgu gömmesi çağıranın anahtarıyla (ADR-009)."""
-
-    async def search(self, caller: CallerKey, collection_ids: tuple[UUID, ...], query: str,
-                     top_k: int) -> list[SearchHit]: ...
-
-
-
-
-
-
 
 
 @dataclass(frozen=True)

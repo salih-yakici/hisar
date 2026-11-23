@@ -2,10 +2,8 @@
 Kayıt tipi (`Assistant`) sözleşmede."""
 from __future__ import annotations
 
-import unicodedata
-
 from hisar_core.errors import AppError
-from hisar_core.text import slugify
+from hisar_core.text import clean_text, slugify
 from modules.studio.contract import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Assistant
 
 ASSISTANT_SLUG_MIN = 3
@@ -18,19 +16,11 @@ def slug_base(name: str) -> str:
 
 
 def clean_name(raw: str) -> str:
-    name = " ".join(unicodedata.normalize("NFC", raw).split())
-    if not 1 <= len(name) <= NAME_MAX:
-        raise AppError("validation_error", 422, f"Ad 1–{NAME_MAX} karakter olmalı")
-    return name
+    return clean_text(raw, NAME_MAX, "Ad", min_len=1)
 
 
 def clean_description(raw: str | None) -> str | None:
-    if raw is None:
-        return None
-    text = " ".join(unicodedata.normalize("NFC", raw).split())
-    if len(text) > DESCRIPTION_MAX:
-        raise AppError("validation_error", 422, f"Açıklama en fazla {DESCRIPTION_MAX} karakter")
-    return text or None
+    return None if raw is None else clean_text(raw, DESCRIPTION_MAX, "Açıklama") or None
 
 
 def unique_slug(base: str, taken: set[str]) -> str:

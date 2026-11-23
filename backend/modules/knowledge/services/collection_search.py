@@ -5,8 +5,8 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
-from modules.knowledge.contract import SEARCH_BUCKET, SearchHit, can_view, require_active, search_groups
-from modules.knowledge.ports import KnowledgeScope, RateLimiter, SearchGateway, SearchKeys
+from modules.knowledge.contract import SEARCH_BUCKET, SearchGateway, SearchHit, can_view, require_active, search_groups
+from modules.knowledge.ports import KnowledgeScope, RateLimiter, SearchKeys
 
 
 class CollectionSearchService:

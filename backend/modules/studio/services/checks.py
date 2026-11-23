@@ -6,7 +6,6 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.connections.contract import ConnectionStatus
 from modules.studio.contract import Definition
 from modules.studio.ports import StudioUnit
 
@@ -46,8 +45,3 @@ async def check_auto_tools(uow: StudioUnit, definition: Definition) -> None:
     if unknown or not definition.api_auto_tools:
         raise AppError("validation_error", 422, "Otomatik yazma için seçili bağlantıların yazma araçlarından en az "
                        "birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
-
-
-async def approved_mcp(uow: StudioUnit) -> frozenset[str]:
-    """Asistana yalnızca onaylı MCP bağlantıları verilebilir (ADR-021)."""
-    return frozenset(c.slug for c in await uow.mcp.list() if c.status == ConnectionStatus.APPROVED)

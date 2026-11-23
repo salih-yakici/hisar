@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.platform.domain.sso import (
     SsoConfig,
     SsoStatus,
@@ -121,9 +122,4 @@ class OpsSsoService:
 
 
 def _note(note: str | None) -> str | None:
-    text = " ".join((note or "").split())
-    if not text:
-        return None
-    if not OPS_NOTE_MIN <= len(text) <= OPS_NOTE_MAX:
-        raise AppError("validation_error", 422, f"Not {OPS_NOTE_MIN}–{OPS_NOTE_MAX} karakter olmalı")
-    return text
+    return clean_text(note, OPS_NOTE_MAX, "Not", min_len=OPS_NOTE_MIN, optional=True) or None

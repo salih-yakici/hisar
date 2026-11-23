@@ -7,6 +7,7 @@ saklanır. Paylaşılan geri bildirim, yöneticinin değerlendirme setine ekleye
 from __future__ import annotations
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.conversations.contract import REASONS, FeedbackInput
 
 FEEDBACK_NOTE_MAX = 500
@@ -24,7 +25,5 @@ def clean_feedback(rating: int, reason: str | None, note: str | None, share: boo
         reason = None                               # neden yalnızca olumsuz geri bildirimde
     elif reason is not None and reason not in REASONS:
         raise AppError("validation_error", 422, f"Neden şunlardan biri olmalı: {', '.join(REASONS)}")
-    note = " ".join((note or "").split()) or None
-    if note is not None and len(note) > FEEDBACK_NOTE_MAX:
-        raise AppError("validation_error", 422, f"Not en fazla {FEEDBACK_NOTE_MAX} karakter")
+    note = clean_text(note, FEEDBACK_NOTE_MAX, "Not") or None
     return FeedbackInput(rating, reason, note, bool(share))

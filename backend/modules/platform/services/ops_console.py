@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.connections.contract import McpConnection, McpConnections
 from modules.platform.contract import Metrics, TenantStatus, by_model, fill_days, price_days, relabel_models, total
 from modules.platform.domain.billing import clean_billing
@@ -134,10 +135,7 @@ class OpsConsoleService:
 
 
 def _reason(reason: str) -> str:
-    reason = " ".join((reason or "").split())
-    if not OPS_NOTE_MIN <= len(reason) <= CONSOLE_REASON_MAX:
-        raise AppError("validation_error", 422, f"Gerekçe {OPS_NOTE_MIN}–{CONSOLE_REASON_MAX} karakter olmalı")
-    return reason
+    return clean_text(reason, CONSOLE_REASON_MAX, "Gerekçe", min_len=OPS_NOTE_MIN)
 
 
 def _summary(row: dict, stat: dict | None = None, usage: Metrics | None = None) -> TenantSummary:

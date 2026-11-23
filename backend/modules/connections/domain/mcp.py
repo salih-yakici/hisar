@@ -9,7 +9,7 @@ from __future__ import annotations
 from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
-from hisar_core.text import slugify
+from hisar_core.text import clean_text, slugify
 from modules.connections.contract import CatalogServer, ConnectionStatus, McpConnection, McpTool
 
 MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
@@ -27,10 +27,7 @@ CONTEXT_MAX = 1000
 
 def clean_context(raw: str | None) -> str | None:
     """Bağlantı bağlamı: boşluklar toparlanır, ≤ 1000 karakter; boşsa None."""
-    value = "\n".join(" ".join(line.split()) for line in (raw or "").strip().splitlines()).strip()
-    if len(value) > CONTEXT_MAX:
-        raise AppError("validation_error", 422, f"Bağlam en fazla {CONTEXT_MAX} karakter")
-    return value or None
+    return clean_text(raw, CONTEXT_MAX, "Bağlam", multiline=True) or None
 
 
 def server_name(tenant_id: UUID, slug: str) -> str:

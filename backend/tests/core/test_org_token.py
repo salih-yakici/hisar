@@ -108,3 +108,18 @@ async def test_outgoing_token_is_lazy_once_per_context_and_absent_by_default():
         assert await org_token_headers() == {ORG_TOKEN_HEADER: "belirtec"}
         assert await org_token_headers() == {ORG_TOKEN_HEADER: "belirtec"} and calls == [1]
     await asyncio.get_running_loop().create_task(run(), context=contextvars.copy_context())
+
+
+async def test_deleted_realm_is_not_cached_so_a_new_realm_is_known_at_once():
+    """JWKS 404 (silinmiş / henüz açılmamış kurum) → belirteç geçersiz; olumsuz sonuç önbelleğe yazılmaz."""
+    from hisar_core.jwks import JwksCache
+
+    statuses = [404, 200]
+
+    def handler(request):
+        status = statuses.pop(0)
+        return httpx.Response(status, json=_jwks() if status == 200 else {})
+    cache = JwksCache(httpx.AsyncClient(transport=httpx.MockTransport(handler)), lambda r: f"http://kc/{r}",
+                      realm_may_vanish=True)
+    assert await cache.key("t-yeni", "k1") is None
+    assert (await cache.key("t-yeni", "k1")).key_id == "k1"

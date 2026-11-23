@@ -26,6 +26,7 @@ from modules.conversations.domain.feedback import (
     clean_feedback,
 )
 from modules.conversations.ports import ConversationsScope
+from modules.conversations.services.actors import current_user_id
 from modules.evaluation.contract import EvalCase
 from modules.studio.contract import require_level
 
@@ -43,7 +44,7 @@ class FeedbackService:
                    note: str | None, share: bool) -> Feedback:  # noqa: FBT001 DZ2 taban (ADR-094)
         fb = clean_feedback(rating, reason, note, share)
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             conversation = await uow.conversations.get(user_id, conversation_id)
             if conversation is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
@@ -73,7 +74,7 @@ class FeedbackService:
 
     async def withdraw(self, actor: Principal, conversation_id: UUID, seq: int) -> None:
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             if await uow.conversations.get(user_id, conversation_id) is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.feedback.delete(user_id, conversation_id, seq)
@@ -81,7 +82,7 @@ class FeedbackService:
     async def for_conversation(self, actor: Principal, conversation_id: UUID) -> dict[int, Feedback]:
         """Sahiplik çağıranda (ConversationService.get) doğrulanmış olmalı; yine de kullanıcıya süzülü."""
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.feedback.for_conversation(await _user_id(uow, actor), conversation_id)
+            return await uow.feedback.for_conversation(await current_user_id(uow, actor), conversation_id)
 
     # --- yönetici: adaylar ------------------------------------------------------------------------------
     async def candidates(self, actor: Principal, assistant_id: UUID) -> list[Candidate]:
@@ -122,13 +123,6 @@ class FeedbackService:
 
 def _mask(mask: Callable[[str, int], str] | None, text: str, limit: int) -> str:
     return mask(text, limit) if mask is not None else text[:limit]     # maskesiz: yalnızca not (paylaşım kapalı)
-
-
-async def _user_id(uow, actor: Principal) -> UUID:
-    user = await uow.users.get_by_subject(actor.subject)
-    if user is None:
-        raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
-    return user.id
 
 
 async def _assistant(uow, actor: Principal, assistant_id: UUID) -> None:

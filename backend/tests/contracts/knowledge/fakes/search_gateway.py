@@ -14,7 +14,7 @@ class FakeSearchGateway:
         self.calls: list[dict] = []
         self.down = False
 
-    async def search(self, collection_ids, query, top_k, caller_key):
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
         from modules.knowledge.contract import SearchHit
         from modules.knowledge.domain.search import clean_query
 
@@ -24,5 +24,6 @@ class FakeSearchGateway:
         if not 1 <= top_k <= 50:                       # rag-service `SearchIn.top_k`
             raise AppError("validation_error", 422, "top_k 1–50")
         # Kurum ve gruplar istekte yok (SG F0): rag-service anahtardan çözer; testler grubu anahtarın kaydından okur
-        self.calls.append({"collection_ids": collection_ids, "query": query, "top_k": top_k, "caller_key": caller_key})
+        self.calls.append({"collection_ids": collection_ids, "query": query, "top_k": top_k, "caller_key": caller_key,
+                           "org_token": org_token})
         return [SearchHit("Yıllık izin on dört gündür.", uuid4(), "izin.md", ("İzin", "Madde 3"), 2, 2, 0.0328)]

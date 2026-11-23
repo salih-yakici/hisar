@@ -5,6 +5,7 @@ from __future__ import annotations
 import unicodedata
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.knowledge.contract import DocumentSection
 from modules.platform.contract import normalize_groups
 
@@ -32,10 +33,7 @@ def without_overlap(sections: list[DocumentSection]) -> list[DocumentSection]:
 
 
 def clean_name(raw: str) -> str:
-    name = " ".join(unicodedata.normalize("NFC", raw).split())
-    if not 1 <= len(name) <= COLLECTION_NAME_MAX:
-        raise AppError("validation_error", 422, f"Ad 1–{COLLECTION_NAME_MAX} karakter olmalı")
-    return name
+    return clean_text(raw, COLLECTION_NAME_MAX, "Ad", min_len=1)
 
 
 def clean_description(raw: str | None) -> str | None:

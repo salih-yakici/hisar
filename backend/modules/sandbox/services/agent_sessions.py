@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from hisar_core.errors import AppError
-from modules.sandbox.contract import WorkspaceSpec
+from modules.sandbox.contract import ExecOutcome, WorkspaceSpec
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.egress import sign
 from modules.sandbox.domain.spec import WORKSPACE, Limits, Network, PathError, clip, workspace_path
@@ -43,16 +43,6 @@ OOM_KILLED_EXIT = 137                                     # 128 + SIGKILL: çeki
 MCP_SESSION = "hisar.io/mcp-session"                      # claim üst verisi: tarayıcının MCP oturumu (TA)
 WORKSPACE_MB_LABEL = "hisar.io/workspace-mb"             # claim etiketi: kapanışta ölçülecek sınır
 WORKSPACE_TTL_LABEL = "hisar.io/workspace-ttl"            # claim etiketi: askıda kalma süresi (saniye)
-
-
-@dataclass(frozen=True)
-class ExecResult:
-    exit_code: int | None
-    stdout: str
-    stderr: str
-    duration_ms: int
-    timed_out: bool
-    truncated: bool
 
 
 @dataclass(frozen=True)
@@ -204,7 +194,7 @@ class AgentSandboxSessions:
         await self._cluster.ensure(k8s.namespace_of(tenant), objects, keep=keep)
         self._ready.add(key)
 
-    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str], timeout_s: int | None) -> ExecResult:
+    async def exec(self, tenant_id: UUID, session_id: str, argv: list[str], timeout_s: int | None) -> ExecOutcome:
         timeout = max(1, min(timeout_s or self._caps.exec_timeout_s, self._caps.exec_timeout_s))
         started = time.monotonic()
         code, out, err, timed_out = await self._cluster.run(self._ns(tenant_id, session_id), session_id,
@@ -215,7 +205,7 @@ class AgentSandboxSessions:
             stderr += "\n(süreç öldürüldü: büyük olasılıkla bellek sınırı aşıldı)"
         duration = int((time.monotonic() - started) * 1000)
         log.info("sandbox.exec", extra={"exit_code": code, "duration_ms": duration, "timed_out": timed_out})
-        return ExecResult(code, stdout, stderr, duration, timed_out, cut1 or cut2)
+        return ExecOutcome(code, stdout, stderr, duration, timed_out, cut1 or cut2)
 
     async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> list[str]:
         namespace, written = self._ns(tenant_id, session_id), []

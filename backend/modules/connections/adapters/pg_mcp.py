@@ -44,6 +44,11 @@ class PgMcpRepository:
                                           "ORDER BY created_at"), {"t": self._t})
         return [_row(r) for r in rows]
 
+    async def approved_slugs(self) -> frozenset[str]:
+        rows = await self._s.execute(text("SELECT slug FROM mcp_connections WHERE tenant_id = :t AND status = :s"),
+                                     {"t": self._t, "s": ConnectionStatus.APPROVED})
+        return frozenset(r.slug for r in rows)
+
     async def get(self, connection_id: UUID) -> McpConnection | None:
         row = (await self._s.execute(text(f"SELECT {_COLS} FROM mcp_connections WHERE tenant_id = :t AND id = :i"),
                                      {"t": self._t, "i": connection_id})).first()

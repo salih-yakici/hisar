@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from apps.portal_api.api.knowledge.schemas import (
@@ -16,6 +16,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.wiring.knowledge import get_documents_service
 from hisar_core.errors import AppError
+from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Documents, ListedDocument
 
@@ -41,7 +42,7 @@ async def list_documents(collection_id: UUID, principal: Principal = Depends(cur
 )
 async def upload(collection_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                  svc: Documents = Depends(get_documents_service),
-                 idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+                 idempotency_key: IdempotencyKey = None):
     ceiling = await svc.upload_ceiling(principal)       # gövde okunmadan: kiracı sınırı
     too_large = AppError("document_too_large", 413, f"Dosya en fazla {ceiling} bayt")
     async with single_file(request, ceiling, too_large) as file:

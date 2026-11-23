@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+from modules.conversations.contract import ChatStep
 from modules.harness.domain.four_eyes import ActionStatus
 from modules.knowledge.contract import MAX_COLLECTIONS
 
@@ -21,30 +22,14 @@ class Source:
 
 
 @dataclass(frozen=True)
-class Step:
-    """Ajanın attığı bir araç adımı. Çıktı burada YOK (ANAYASA §7.7: müşteri verisi)."""
+class Step(ChatStep):
+    """Ajanın attığı bir araç adımı. Alanlar sohbet adımıyla ortak (conversations `ChatStep`; DZ4 adım 8, tek alan
+    listesi): agent-service yanıtı portalda aynı tipe okunur. Çıktı ve bağlı sistem iletisi yalnızca portal sohbetinde,
+    kullanıcının kendi cevabında; gömülü pencere ve API'de yok, loglanmaz, koşu özetine yazılmaz (ANAYASA §7.7,
+    ADR-031). `children` alt asistanın adımları (ADR-047)."""
 
-    tool: str
-    arguments: dict
-    ok: bool
-    # başarısızsa: unreachable | tool_error | timeout | failed | rejected | auth_required (içerik yok)
-    error: str | None = None
-    pending: bool = False         # yazma aracı: çalışmadı, kullanıcı onayı bekliyor (ADR-040)
-    # Bağlı sistemin döndürdüğü hata metni (kısa): yalnızca portal sohbetinde (kurumun kendi kullanıcısı);
-    # gömülü pencere ve API'de yok (iç ayrıntı dış kullanıcıya gitmez, ADR-031). Loglanmaz, koşu özetine yazılmaz
-    message: str | None = None
-    count: int | None = None      # araç sonucunda tanınan kayıt sayısı (ör. Jira kayıtları)
-    empty: bool = False           # araç boş sonuç döndü (araç sonucu sözleşmesi, docs/19 §3.3)
-    dry_run: bool = False         # kuru çalıştırma: yazma aracı dış sisteme gitmedi (önizleme, değerlendirme)
+    children: tuple[Step, ...] = ()   # alanın yeri sohbet adımındaki gibi; tip harness adımı
     auto: bool = False            # görev kendisi yaptı: kurala uyan onaysız yazma (OT O3, kademe 3)
-    # Araç sonucu (kısaltılmış; kodda çıktı): yalnızca portal sohbetinde, kullanıcının kendi cevabında; loglanmaz,
-    # koşu özetine yazılmaz
-    output: str | None = None
-    children: tuple[Step, ...] = ()   # alt asistanın adımları (ADR-047; `assistant:<ad>` adımında)
-    link: str | None = None       # `auth_required`: kullanıcının kendi hesabını bağlaması gereken bağlantı (ADR-072)
-    duration_ms: int | None = None    # aracın çalışma süresi (adım ayrıntısı; yavaş adım görünsün)
-    catalog: str | None = None    # bağlı sistemin katalog kartı (okunur ad katalog etiketinden; yalnızca portal)
-    title: str | None = None      # sunucunun verdiği araç adı (katalogda etiket yoksa; yalnızca portal)
 
 
 @dataclass(frozen=True)

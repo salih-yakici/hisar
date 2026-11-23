@@ -16,7 +16,6 @@ os.environ["LANGSMITH_TRACING"] = "false"          # LangChain bulut izleme ASLA
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 import asyncio
-import signal
 from types import SimpleNamespace
 
 import httpx
@@ -31,7 +30,7 @@ from apps.agent_service.dependencies import (
     build_sandbox,
     build_scaling,
 )
-from hisar_core import durable, metrics
+from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.crypto import make_crypto
 from hisar_core.db import (
@@ -80,30 +79,24 @@ async def main() -> None:
     retention = HarnessRetention(state.sessions, PgTenantIds(state.sessions),
                                  PgTenantLimits(state.sessions, state.limit_defaults),
                                  settings.assistant_run_retention_days)
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
-    with metrics.serve(settings.metrics_port):
-        # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
-        await durable.launch(RUNS_APP, engine, [Queue(RUNS_QUEUE, worker_concurrency=settings.runs_worker_concurrency,
-                                                      partition_concurrency=1),
-                                                Queue(HARNESS_EVENTS_QUEUE,
-                                                      worker_concurrency=settings.harness_events_worker_jobs)],
-                             [Schedule("harness.retention", "*/5 * * * *", retention.run)])
-        try:
-            await stop.wait()
-        finally:
-            await durable.shutdown()
-            await state.checkpointers.close()
-            state.jobs_client.destroy()
-            await state.http.aclose()
-            await state.sandbox_http.aclose()
-            if getattr(state, "redis", None) is not None:
-                await state.redis.aclose()
-            if state.file_store is not None:
-                await state.file_store.aclose()
-            await engine.dispose()
+
+    async def cleanup() -> None:
+        await state.checkpointers.close()
+        state.jobs_client.destroy()
+        await state.http.aclose()
+        await state.sandbox_http.aclose()
+        if getattr(state, "redis", None) is not None:
+            await state.redis.aclose()
+        if state.file_store is not None:
+            await state.file_store.aclose()
+
+    # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
+    await durable.run_worker(RUNS_APP, engine,
+                             [Queue(RUNS_QUEUE, worker_concurrency=settings.runs_worker_concurrency,
+                                    partition_concurrency=1),
+                              Queue(HARNESS_EVENTS_QUEUE, worker_concurrency=settings.harness_events_worker_jobs)],
+                             [Schedule("harness.retention", "*/5 * * * *", retention.run)],
+                             metrics_port=settings.metrics_port, cleanup=cleanup)
 
 
 if __name__ == "__main__":

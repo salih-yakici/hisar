@@ -31,6 +31,7 @@ from modules.knowledge.contract.core import (  # noqa: F401
     LevelGroups,
     Library,
     Passage,
+    SearchGateway,
     ingest_job,
     ingest_job_id,
 )

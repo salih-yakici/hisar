@@ -36,6 +36,7 @@ from modules.conversations.domain.conversation import (
 )
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
 from modules.conversations.ports import ConversationsScope
+from modules.conversations.services.actors import current_user_id
 
 _NOT_FOUND = "Konuşma bulunamadı"
 
@@ -49,26 +50,26 @@ class ConversationService:
     async def list(self, actor: Principal, target: Target | None) -> list[Conversation]:
         """`target` yoksa bütün konuşmalar (Sohbet ekranı geçmişi, ADR-037)."""
         async with self._scope(actor.tenant_id) as uow:
-            found = await uow.conversations.list(await _user_id(uow, actor), target, LIST_LIMIT)
+            found = await uow.conversations.list(await current_user_id(uow, actor), target, LIST_LIMIT)
             return [replace(c, target_name=await _target_name(uow, c.target)) for c in found]
 
     async def get(self, actor: Principal, conversation_id: UUID) -> tuple[Conversation, list[StoredMessage]]:
         async with self._scope(actor.tenant_id) as uow:
-            conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
+            conversation = await uow.conversations.get(await current_user_id(uow, actor), conversation_id)
             if conversation is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             return conversation, await uow.conversations.messages(conversation.id)
 
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             if not await uow.conversations.delete(user_id, conversation_id):
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.audit.append("conversation.deleted", detail={"count": 1}, actor_type="user", user_id=user_id)
 
     async def delete_all(self, actor: Principal) -> int:
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             n = await uow.conversations.delete_all(user_id)
             await uow.audit.append("conversation.deleted", detail={"count": n, "all": True}, actor_type="user",
                                    user_id=user_id)
@@ -124,7 +125,7 @@ class ConversationService:
     async def attachments(self, actor: Principal, conversation_id: UUID) -> list[Attachment]:
         """Konuşmanın ekleri (yalnızca sahibi); metin API'de dönmez, yalnızca ad ve boyut."""
         async with self._scope(actor.tenant_id) as uow:
-            conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
+            conversation = await uow.conversations.get(await current_user_id(uow, actor), conversation_id)
             if conversation is None:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             return await uow.attachments.for_conversation(conversation.id)
@@ -133,7 +134,7 @@ class ConversationService:
         if not attachment_ids:
             return []
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
             pending = await uow.attachments.pending(user_id, ids)
@@ -149,7 +150,7 @@ class ConversationService:
         özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık)."""
         question = clean_message(message)
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
             ids = check_count(attachment_ids, limits[Limit.CHAT_ATTACHMENTS_PER_MESSAGE])
             new = await uow.attachments.pending(user_id, ids)
@@ -197,7 +198,7 @@ class ConversationService:
                               files=[{"id": str(f.id), "name": f.name, "size": f.size, "content_type": f.content_type}
                                      for f in answer.files])]
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             if conversation_id is None:
                 await _require_target(uow, target)
                 conversation = await uow.conversations.create(user_id, target, title_of(question), planned)
@@ -236,13 +237,6 @@ class ConversationService:
 def _check_action(target: Target, action: dict | None) -> None:
     if action is not None and target.kind != TargetKind.ASSISTANT:
         raise AppError("validation_error", 422, "Onay kararı yalnızca asistan sohbetinde")
-
-
-async def _user_id(uow, actor: Principal) -> UUID:
-    user = await uow.users.get_by_subject(actor.subject)
-    if user is None:
-        raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
-    return user.id
 
 
 async def _target_name(uow, target: Target) -> str | None:

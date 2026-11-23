@@ -28,6 +28,7 @@ from apps.portal_api.api.harness.schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_limits, get_task_service, get_task_triggers
 from hisar_core.headers import SIGNATURE_HEADER
+from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
 from modules.harness.domain.autonomy import passed
 from modules.harness.domain.tasks import AgentTask, TaskDraft
@@ -218,26 +219,25 @@ async def configure_trigger(task_id: UUID, body: TaskTriggerIn, principal: Princ
     return TaskTriggerOut(**await triggers.configure(principal, task_id, body.mode))
 
 
-async def _receive(request: Request, tenant_id: UUID, task_id: UUID, token: str | None,
-                   triggers: TaskTriggers) -> TaskEventOut:
+async def _receive(request: Request, tenant_id: UUID, task_id: UUID, token: str | None, triggers: TaskTriggers,
+                   idempotency_key: str | None) -> TaskEventOut:
     raw = await request.body()
     return TaskEventOut(event_id=await triggers.receive(
-        tenant_id, task_id, raw, request.headers.get(SIGNATURE_HEADER), token,
-        request.headers.get("idempotency-key")))
+        tenant_id, task_id, raw, request.headers.get(SIGNATURE_HEADER), token, idempotency_key))
 
 
 @public.post("/{tenant_id}/{task_id}/trigger", response_model=TaskEventOut, status_code=202)
-async def trigger(tenant_id: UUID, task_id: UUID, request: Request,
+async def trigger(tenant_id: UUID, task_id: UUID, request: Request, idempotency_key: IdempotencyKey = None,
                   triggers: TaskTriggers = Depends(get_task_triggers)):
     """İmzalı olay (`X-Hisar-Signature: t=…,v1=…`, giden webhook'la aynı biçim); gövde JSON ≤ 16 KB."""
-    return await _receive(request, tenant_id, task_id, None, triggers)
+    return await _receive(request, tenant_id, task_id, None, triggers, idempotency_key)
 
 
 @public.post("/{tenant_id}/{task_id}/trigger/{token}", response_model=TaskEventOut, status_code=202)
 async def trigger_by_url(tenant_id: UUID, task_id: UUID, token: str, request: Request,
-                         triggers: TaskTriggers = Depends(get_task_triggers)):
+                         idempotency_key: IdempotencyKey = None, triggers: TaskTriggers = Depends(get_task_triggers)):
     """Gizli adresli olay (imza gönderemeyen sistemler; yöneticinin seçimi)."""
-    return await _receive(request, tenant_id, task_id, token, triggers)
+    return await _receive(request, tenant_id, task_id, token, triggers, idempotency_key)
 
 
 @router.get("/{task_id}/memory", response_model=list[TaskMemoryOut])

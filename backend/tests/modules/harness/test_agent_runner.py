@@ -109,10 +109,10 @@ class Search:
     def __init__(self, delay=0.0):
         self.calls, self.delay = [], delay
 
-    async def search(self, caller, collection_ids, query, top_k):
-        self.calls.append((caller.key, collection_ids, query, top_k))
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
+        self.calls.append((caller_key, collection_ids, query, top_k))
         await asyncio.sleep(self.delay)
-        return [SearchHit("Yıllık izin on dört gündür.", DOC, "izin.md", ("Madde 2",), 3)]
+        return [SearchHit("Yıllık izin on dört gündür.", DOC, "izin.md", ("Madde 2",), 3, 3, 0.03)]
 
 
 class Library:
@@ -471,8 +471,8 @@ async def test_prefetch_query_joins_consecutive_user_messages(monkeypatch):
 
 
 class EmptySearch(Search):
-    async def search(self, caller, collection_ids, query, top_k):
-        self.calls.append((caller.key, collection_ids, query, top_k))
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
+        self.calls.append((caller_key, collection_ids, query, top_k))
         return []
 
 

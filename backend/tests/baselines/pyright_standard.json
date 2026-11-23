@@ -983,9 +983,6 @@
   "modules/harness/adapters/pg_webhook_settings.py": {
     "standart": 1
   },
-  "modules/harness/adapters/rag_search.py": {
-    "standart": 1
-  },
   "modules/harness/adapters/redis_gate.py": {
     "standart": 1
   },

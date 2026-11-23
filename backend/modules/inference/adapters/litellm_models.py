@@ -6,13 +6,12 @@ api_base'deki `os.environ/…` çözülür. Yapılandırma dosyasındaki model A
 Fiyat eşitlemesi (`sync` / `apply`) yalnızca `hisar-` kimlikli modellere dokunur; uzlaştırıcı (`reconcile`, H18)
 katalog dışı her modeli siler.
 """
-import hashlib
-import json
 from collections.abc import Mapping
 from http import HTTPStatus
 
 import httpx
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError, Shared
 from modules.inference.adapters.litellm_deployments import DEPLOYMENT_PREFIX, deployments
 from modules.inference.contract import ModelCatalog
@@ -22,8 +21,7 @@ FINGERPRINT = "hisar_fingerprint"     # model_info'da: dağıtımın özeti; uzl
 
 
 def _fingerprinted(entry: dict) -> dict:
-    digest = hashlib.sha256(json.dumps({k: entry[k] for k in ("model_name", "litellm_params")},
-                                       sort_keys=True).encode()).hexdigest()[:16]
+    digest = canonical_digest({k: entry[k] for k in ("model_name", "litellm_params")}, ensure_ascii=True)[:16]
     return entry | {"model_info": entry["model_info"] | {FINGERPRINT: digest}}
 
 

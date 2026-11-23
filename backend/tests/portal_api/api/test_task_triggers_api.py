@@ -64,9 +64,12 @@ async def test_bad_old_or_missing_signature_is_uniform_401(client, idp, world, s
 async def test_idempotency_key_runs_once(client, idp, world, scheduler):  # noqa: F811
     t, task, secret = await _signed(client, world, idp, scheduler)
     raw = b'{"a": 1}'
-    first = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-1"})
-    again = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-1"})
+    first = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-0001"})
+    again = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-0001"})
     assert first.json() == again.json() and len(_once(world)) == 1
+    short = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-1"})   # DZ4: 8–200
+    assert short.status_code == 422 and short.json()["error"]["code"] == "validation_error"
+    assert len(_once(world)) == 1
 
 
 async def test_paused_size_json_and_rate_limit(client, idp, world, scheduler):  # noqa: F811

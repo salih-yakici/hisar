@@ -31,7 +31,7 @@ from modules.studio.domain.assistant import clean_description, clean_name, found
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
 from modules.studio.ports import StudioScope
-from modules.studio.services.checks import approved_mcp, check_auto_tools, check_delegates, require_collections
+from modules.studio.services.checks import check_auto_tools, check_delegates, require_collections
 from modules.studio.services.skills import available_skills
 
 log = logging.getLogger("hisar.studio")
@@ -213,7 +213,8 @@ class AssistantDefinitionsService:
     async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
-                                    frozenset(await available_skills(uow, self._skills)), await approved_mcp(uow),
+                                    frozenset(await available_skills(uow, self._skills)),
+                                    await uow.mcp.approved_slugs(),
                                     limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
                                     max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
                                     max_skills=limits[Limit.SKILLS_PER_ASSISTANT])

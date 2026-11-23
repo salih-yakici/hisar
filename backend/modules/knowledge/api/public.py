@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
+from modules.knowledge.api.schemas import ChunkOut
 from modules.knowledge.contract import MAX_COLLECTIONS, Collection, Document, DocumentStatus
 from modules.knowledge.domain.search import QUERY_MAX_CHARS
 from modules.knowledge.services.public_api import RagApi
@@ -78,14 +79,8 @@ class SearchPublicIn(BaseModel):
     top_k: int = Field(default=8, ge=1, le=20)
 
 
-class ChunkPublic(BaseModel):
-    content: str
-    document_id: UUID
-    filename: str
-    heading_path: list[str]
-    page_from: int | None
-    page_to: int | None
-    score: float
+class ChunkPublic(ChunkOut):
+    """Bulunan parça: iç arama ucunun biçimiyle aynı (DZ4 adım 8, tek alan listesi); genel şemada kendi adıyla."""
 
 
 class SearchPublicOut(BaseModel):

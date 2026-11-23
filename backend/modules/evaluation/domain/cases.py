@@ -7,10 +7,10 @@ kayıtlı bağlı sistem yanıtları.
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.evaluation.contract import BEHAVIORS, EvalCase, MockSpec, ToolExpectation, pattern_check
 
 QUESTION_MAX = 2000
@@ -34,14 +34,7 @@ class AgentRules:
 
 def _text(value: object, limit: int, what: str, row: int, multiline: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
     """Boşluklar sadeleşir; yalnızca beklenen cevapta satır sonları korunur."""
-    raw = unicodedata.normalize("NFC", str(value or ""))
-    if multiline:
-        text = "\n".join(" ".join(line.split()) for line in raw.strip().splitlines()).strip()
-    else:
-        text = " ".join(raw.split())
-    if len(text) > limit:
-        raise AppError("validation_error", 422, f"{row}. satır: {what} en fazla {limit} karakter")
-    return text
+    return clean_text(value, limit, f"{row}. satır: {what}", multiline=multiline)
 
 
 def _pattern_map(raw: object, row: int, rules: AgentRules, what: str) -> dict[str, str]:
@@ -62,10 +55,7 @@ def _pattern_map(raw: object, row: int, rules: AgentRules, what: str) -> dict[st
 
 
 def _tool_name(raw: object, row: int) -> str:
-    name = " ".join(str(raw or "").split())
-    if not name or len(name) > TOOL_NAME_MAX:
-        raise AppError("validation_error", 422, f"{row}. satır: araç adı 1–{TOOL_NAME_MAX} karakter")
-    return name
+    return clean_text(raw, TOOL_NAME_MAX, f"{row}. satır: araç adı", min_len=1)
 
 
 def clean_agent(raw: EvalCase, row: int, rules: AgentRules) -> dict:

@@ -10,9 +10,6 @@ sistem rollerinden çıkarır; kurumun kendi rollerine dokunmaz.
 from __future__ import annotations
 
 import json
-import logging
-import time
-import uuid
 from collections.abc import Awaitable, Callable
 from http import HTTPStatus
 from pathlib import Path
@@ -23,11 +20,11 @@ import httpx
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
+from modules.platform.adapters.keycloak_admin import ADMIN_OK, KeycloakAdmin
 from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
 from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, realm_of
 
-log = logging.getLogger(__name__)
 ADMIN_CLIENT = "hisar-realm-admin"
 # Kurum yönetim istemcisinin bu realm'deki yetkisi (realm-management istemci rolleri; Keycloak 26 yönetim yetkileri):
 # - manage-users: kullanıcı, grup (aç, sil, üyelik) ve rol ataması — Keycloak'ta grup yönetimi kullanıcı yönetimi
@@ -80,51 +77,17 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
                  sign_assertion: Callable[[dict], Awaitable[str]], portal_jwks: Callable[[], dict],
                  portal_url: str, backchannel_logout: str, smtp: dict | None = None,
                  provisioner: str = "hisar-provisioner") -> None:
-        self._http, self._base, self._public = client, internal_url.rstrip("/"), public_url.rstrip("/")
+        self._admin_api = KeycloakAdmin(client, internal_url=internal_url, public_url=public_url, client_id=provisioner,
+                                        sign_assertion=sign_assertion, token_realm="master")
         self._template = json.loads(template.read_text(encoding="utf-8"))
-        self._sign, self._jwks = sign_assertion, portal_jwks
-        self._portal, self._logout, self._smtp, self._provisioner = portal_url.rstrip("/"), backchannel_logout, smtp, \
-            provisioner
-        self._token, self._expires = "", 0.0
+        self._jwks = portal_jwks
+        self._portal, self._logout, self._smtp = portal_url.rstrip("/"), backchannel_logout, smtp
         self._portal_jwks: str | None = None
 
-    # --- kimlik --------------------------------------------------------------------------------------------------
-    async def _access_token(self) -> str:
-        if self._token and time.monotonic() < self._expires - 30:
-            return self._token
-        endpoint = f"{self._base}/realms/master/protocol/openid-connect/token"
-        now = int(time.time())
-        # aud: Keycloak'ın genel adresiyle realm yayımcısı (iç adres reddedilir — ölçüldü)
-        assertion = await self._sign({"iss": self._provisioner, "sub": self._provisioner,
-                                      "aud": f"{self._public}/realms/master",
-                                      "jti": str(uuid.uuid4()), "iat": now, "exp": now + 60})
-        try:
-            r = await self._http.post(endpoint, data={
-                "grant_type": "client_credentials", "client_id": self._provisioner,
-                "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
-                "client_assertion": assertion})
-        except httpx.HTTPError as exc:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code != HTTPStatus.OK:
-            log.warning("keycloak.provisioner_token_failed", extra={"status": r.status_code})
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        body = r.json()
-        self._token, self._expires = body["access_token"], time.monotonic() + float(body.get("expires_in", 60))
-        return self._token
+    async def _call(self, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK, **kw) -> httpx.Response:
+        return await self._admin_api.call("master", method, path, ok, **kw)
 
-    async def _call(self, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204), **kw) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {await self._access_token()}"}
-        try:
-            r = await self._http.request(method, f"{self._base}/admin{path}", headers=headers, **kw)
-        except httpx.HTTPError as exc:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code not in ok:
-            log.warning("keycloak.realm_call_failed", extra={"method": method, "path": path.split("?")[0],
-                                                              "status": r.status_code})
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        return r
-
-    async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
+    async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK,
                      **kw) -> httpx.Response:
         """RealmUserOps'un yönetim çağrısı: provisioner kendi açtığı bütün kurum realm'lerini yönetir (kurulum,
         taşıma, uzlaştırma — ops)."""

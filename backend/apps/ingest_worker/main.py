@@ -7,11 +7,10 @@ DBOS'un; `/metrics` iç portta (sağlık denetimi de oradan).
 from __future__ import annotations
 
 import asyncio
-import signal
 
 from apps.ingest_worker.config import get_ingest_settings
 from apps.ingest_worker.dependencies import max_jobs, wire
-from hisar_core import durable, metrics
+from hisar_core import durable
 from hisar_core.jobs import Queue
 from hisar_core.log import configure_logging
 from hisar_core.processes import INGEST_APP
@@ -24,24 +23,17 @@ async def main() -> None:
     settings = get_ingest_settings()
     wired = wire(settings)
     ingest.bind(wired.ingest, wired.audit)
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
-    with metrics.serve(settings.metrics_port):
-        # Tek eşzamanlı indeksleme (global, docs/11: GPU sohbetle paylaşılır); kiracı başına bölüm adaleti sağlar
-        await durable.launch(INGEST_APP, wired.engine,
+
+    async def cleanup() -> None:
+        wired.jobs.destroy()
+        await wired.http.aclose()
+        for bucket in wired.buckets:
+            await bucket.aclose()
+
+    # Tek eşzamanlı indeksleme (global, docs/11: GPU sohbetle paylaşılır); kiracı başına bölüm adaleti sağlar
+    await durable.run_worker(INGEST_APP, wired.engine,
                              [Queue(INGEST_QUEUE, global_concurrency=max_jobs(settings), partition_concurrency=1)],
-                             wired.schedules)
-        try:
-            await stop.wait()
-        finally:
-            await durable.shutdown()
-            wired.jobs.destroy()
-            await wired.http.aclose()
-            for bucket in wired.buckets:
-                await bucket.aclose()
-            await wired.engine.dispose()
+                             wired.schedules, metrics_port=settings.metrics_port, cleanup=cleanup)
 
 
 if __name__ == "__main__":

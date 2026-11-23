@@ -7,14 +7,13 @@ evaluation sözleşmesinde (ADR-047). Kural doğrulaması modülün domain'inde.
 """
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
+from hisar_core.digest import canonical_digest
 from hisar_core.jobs import Job
 from hisar_core.processes import PORTAL_APP
 from modules.connections.contract.values import (
@@ -213,8 +212,7 @@ class McpTool:
     @property
     def schema_hash(self) -> str:
         """Açıklama + şema özeti: değişince katalogdaki gömme yenilenir, kayıtlı senaryo uyarılır."""
-        payload = json.dumps({"d": self.description, "s": self.input_schema or {}}, sort_keys=True, ensure_ascii=False)
-        return hashlib.sha256(payload.encode()).hexdigest()[:32]
+        return canonical_digest({"d": self.description, "s": self.input_schema or {}})[:32]
 
 
 @dataclass(frozen=True)
@@ -386,5 +384,9 @@ class McpLookup(Protocol):
     uyarısı), conversations (çağrı planı)."""
 
     async def list(self) -> list[McpConnection]: ...
+
+    async def approved_slugs(self) -> frozenset[str]:
+        """Onaylı bağlantıların kısa adları: asistana yalnızca bunlar verilebilir (ADR-021)."""
+        ...
 
     async def catalog(self, connection_id: UUID) -> list[McpTool]: ...

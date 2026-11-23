@@ -5,14 +5,14 @@ Görev, sahibinin kimliği ve erişimiyle çalışır (AY grup erişimi, KK kull
 """
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.harness.contract import AgentRunStatus
 
 NOTIFY = ("none", "failure", "always")
@@ -110,9 +110,7 @@ def schedule_name(task_id: UUID) -> str:
 
 
 def clean(draft: TaskDraft) -> TaskDraft:
-    name = " ".join(draft.name.split())
-    if not NAME_MIN <= len(name) <= TASK_NAME_MAX:
-        raise AppError("validation_error", 422, f"Ad {NAME_MIN}–{TASK_NAME_MAX} karakter olmalı")
+    name = clean_text(draft.name, TASK_NAME_MAX, "Ad", min_len=NAME_MIN)
     text = draft.instructions.strip()
     if not text or len(text) > TASK_INSTRUCTIONS_MAX:
         raise AppError("validation_error", 422, f"Talimat 1–{TASK_INSTRUCTIONS_MAX} karakter olmalı")
@@ -132,5 +130,4 @@ def clean(draft: TaskDraft) -> TaskDraft:
 def write_digest(connection: str, tool: str, arguments: dict) -> str:
     """Onaysız yazmanın tekrar koruması (OT O3): aynı araç + aynı argüman → aynı SHA-256 özeti (anahtar sırası
     önemsiz). Argümanın kendisi saklanmaz (§7.7)."""
-    raw = json.dumps([connection, tool, arguments], sort_keys=True, ensure_ascii=False, default=str)
-    return hashlib.sha256(raw.encode()).hexdigest()
+    return canonical_digest([connection, tool, arguments], default=str)

@@ -13,7 +13,7 @@ from modules.harness.domain.agent import Source
 from modules.harness.domain.calculator import HELP, CalculationError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.prompt import SKILL_TOOL
-from modules.harness.ports import Calculator, DocumentSearch, Library, McpTools
+from modules.harness.ports import Calculator, Library, McpTools, SearchGateway
 from modules.harness.services.browser_tools import BrowserToolError, BrowserTools
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from modules.studio.contract import Skill
@@ -91,7 +91,7 @@ class McpBinding:
 
 class Toolbox:
     def __init__(self, caller: CallerKey, tools: tuple[str, ...], collection_ids: tuple[UUID, ...],
-                 search: DocumentSearch, library: Library,
+                 search: SearchGateway, library: Library,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
                  skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
                  calculator: Calculator | None = None, browser: BrowserTools | None = None,
@@ -227,7 +227,8 @@ class Toolbox:
         if not self._collections:
             return "Erişilebilir koleksiyon yok."
         top_k = _int(args.get("top_k"), 6, 1, SEARCH_TOP_K_MAX)
-        hits = await self._search.search(self._caller, self._collections, query[:500], top_k)
+        hits = await self._search.search(self._collections, query[:500], top_k, self._caller.key,
+                                         org_token=self._caller.org_token)
         if not hits:
             return "Sonuç yok."
         blocks = []

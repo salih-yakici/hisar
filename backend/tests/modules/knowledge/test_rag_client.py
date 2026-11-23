@@ -50,3 +50,25 @@ async def test_connection_error_is_search_unavailable():
     with pytest.raises(AppError) as e:
         await _client(handler).search([C], "x", 8, "sk-kurum")
     assert e.value.code == "search_unavailable"
+
+
+async def test_org_token_explicit_wins_else_request_context():
+    """DZ4 adım 8 (tek istemci): harness arka plan koşusu belirteci açıkça verir; verilmezse istek bağlamındaki
+    belirteç (portal oturumu / agent-service'in doğruladığı gelen belirteç) gider; ikisi de yoksa başlık yok."""
+    from hisar_core.org_token import ORG_TOKEN_HEADER, provide_org_token
+
+    seen: list[str | None] = []
+
+    def handler(request):
+        seen.append(request.headers.get(ORG_TOKEN_HEADER))
+        return httpx.Response(200, json={"chunks": []})
+
+    client = _client(handler)
+    await client.search([C], "x", 8, "sk-kurum")
+
+    async def context_token() -> str:
+        return "baglam"
+    provide_org_token(context_token)
+    await client.search([C], "x", 8, "sk-kurum")
+    await client.search((C,), "x", 8, "sk-kurum", org_token="acik")
+    assert seen == [None, "baglam", "acik"]

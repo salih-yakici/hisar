@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.schemas import ApiKeyCreatedOut, ApiKeyCreateIn, ApiKeyOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.platform import get_api_keys_service
+from hisar_core.http import IdempotencyKey
 from hisar_core.identity import Principal
 from modules.platform.domain.api_key import ApiKey
 from modules.platform.services.api_keys import ApiKeysService
@@ -24,7 +25,7 @@ async def list_keys(principal: Principal = Depends(current_principal),
 @router.post("", response_model=ApiKeyCreatedOut, status_code=201)
 async def create(body: ApiKeyCreateIn, principal: Principal = Depends(current_principal),
                  svc: ApiKeysService = Depends(get_api_keys_service),
-                 idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
+                 idempotency_key: IdempotencyKey = None):
     created = await svc.create(principal, body.name, body.max_budget, body.rpm_limit, idempotency_key)
     return {**_out(created.key), "key": created.secret, "replayed": created.replayed}
 

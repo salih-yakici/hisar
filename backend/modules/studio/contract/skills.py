@@ -1,8 +1,6 @@
 """Skill (ADR-045; Agent Skills biçimi): platform ve kurum skill'leri, yayın anlık görüntüsü, seçim."""
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import unicodedata
 from collections.abc import Mapping
@@ -10,6 +8,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import PurePosixPath
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.frontmatter import split_front_matter
 
@@ -75,7 +74,7 @@ class Skill:
 
     def content_hash(self) -> str:
         payload = {k: v for k, v in self.snapshot().items() if k not in ("source", "version")}
-        return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        return canonical_digest(payload)
 
 
 def from_snapshot(slug: str, entry: object) -> Skill | None:

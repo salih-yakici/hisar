@@ -12,18 +12,17 @@ ayrıca belirtecin kurumunun anahtarın kurumuyla (LiteLLM takımı) aynı oldu�
 from __future__ import annotations
 
 import re
-import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
-from http import HTTPStatus
 from uuid import UUID
 
 import httpx
 import jwt
 
-from hisar_core.errors import AppError, Shared
+from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal
+from hisar_core.jwks import JwksCache
 from hisar_core.permissions import ALL, Perm, expand
 from hisar_core.resource_access import effective_groups
 
@@ -50,7 +49,6 @@ def issuer_realm(token: str) -> str:
         raise AppError(*_INVALID) from exc
     return iss.rstrip("/").rsplit("/realms/", 1)[-1] if "/realms/" in iss else ""
 JWT_ALGORITHMS = ["RS256"]     # Keycloak / kasa imzalı belirteçlerde kabul edilen tek algoritma
-_JWKS_MIN_REFRESH_S = 30
 _INVALID = ("invalid_org_token", 401, "Kurum belirteci geçersiz")
 
 
@@ -96,8 +94,9 @@ class OrgTokenVerifier:
     kanal adresi."""
 
     def __init__(self, client: httpx.AsyncClient, *, public_url: str, internal_url: str) -> None:
-        self._client, self._public, self._internal = client, public_url.rstrip("/"), internal_url.rstrip("/")
-        self._jwks: dict[str, tuple[jwt.PyJWKSet, float]] = {}
+        self._public, internal = public_url.rstrip("/"), internal_url.rstrip("/")
+        self._jwks = JwksCache(client, lambda realm: f"{internal}/realms/{realm}/protocol/openid-connect/certs",
+                               realm_may_vanish=True)        # realm yok (silinmiş kurum) → belirteç geçersiz
 
     async def verify(self, token: str | None) -> OrgToken:
         if not token:
@@ -117,28 +116,10 @@ class OrgTokenVerifier:
                         effective_groups(_strings(claims.get("groups"))), int(claims["exp"]))
 
     async def _key(self, realm: str, kid: str | None):
-        cached = self._jwks.get(realm)
-        for refresh in (False, True):
-            if refresh and cached and time.monotonic() - cached[1] < _JWKS_MIN_REFRESH_S:
-                break                     # yakın zamanda yenilendi: bilinmeyen kid → geçersiz
-            if cached is None or refresh:
-                cached = (await self._fetch(realm), time.monotonic())
-                self._jwks[realm] = cached
-            for k in cached[0].keys:
-                if k.key_id == kid:
-                    return k.key
-        raise AppError(*_INVALID)
-
-    async def _fetch(self, realm: str) -> jwt.PyJWKSet:
-        try:
-            r = await self._client.get(f"{self._internal}/realms/{realm}/protocol/openid-connect/certs")
-        except httpx.HTTPError as exc:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code == HTTPStatus.NOT_FOUND:  # realm yok (silinmiş kurum)
+        found = await self._jwks.key(realm, kid)
+        if found is None:
             raise AppError(*_INVALID)
-        if r.status_code != HTTPStatus.OK:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        return jwt.PyJWKSet.from_dict(r.json())
+        return found.key
 
 
 # Giden çağrılar (request_id_var deseni): istek bağlamında tembel kaynak; portal oturumu ya da doğrulanmış gelen

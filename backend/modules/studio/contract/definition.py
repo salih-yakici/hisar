@@ -1,15 +1,15 @@
 """Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07): portal doğrular ve saklar, harness çalıştırır."""
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from uuid import UUID
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 from modules.studio.contract.skills import Skill, select
 
 # --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
@@ -228,12 +228,10 @@ class Definition:
             raise AppError("validation_error", 422, f"Otomatik araç listesi en çok {MAX_AUTO_TOOLS} geçerli ad")
         delegates: dict[str, Delegate] = {}
         for x in self.delegates:
-            slug, when = x.assistant.strip(), " ".join(unicodedata.normalize("NFC", x.when).split())
+            slug = x.assistant.strip()
             if not (INSTALLED_AGENT.fullmatch(slug) or SLUG_PATTERN.match(slug) and slug not in RESERVED_SLUGS):
                 raise AppError("delegate_invalid", 422, f"Geçersiz alt asistan: {slug[:60]}")
-            if not when or len(when) > DELEGATE_WHEN_MAX:
-                raise AppError("validation_error", 422,
-                               f"Alt asistan için \"ne zaman\" 1–{DELEGATE_WHEN_MAX} karakter olmalı")
+            when = clean_text(x.when, DELEGATE_WHEN_MAX, 'Alt asistan için "ne zaman"', min_len=1)
             delegates.setdefault(slug, Delegate(slug, when))
         if len(delegates) > MAX_DELEGATES:
             raise AppError("validation_error", 422, f"En fazla {MAX_DELEGATES} alt asistan")
@@ -255,7 +253,7 @@ def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) ->
     """Asistanın çalışan içeriğinin parmak izi (ADR-043): tanım + koleksiyonlar. Taslak yayınla aynı mı, son
     değerlendirme bu taslakla mı koştu — ikisi bununla karşılaştırılır."""
     payload = {"definition": definition.to_dict(), "collections": sorted(str(c) for c in collection_ids)}
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return canonical_digest(payload)
 
 
 def compose_system_prompt(definition: Definition, skills: Mapping[str, Skill],

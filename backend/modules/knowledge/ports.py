@@ -12,7 +12,7 @@ from hisar_core.identity import Principal
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
 from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
-from modules.knowledge.contract import CollectionRepository, DocumentRepository, SearchHit
+from modules.knowledge.contract import CollectionRepository, DocumentRepository
 from modules.knowledge.domain.chunking import Chunk
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
 from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi (HS)
@@ -196,15 +196,6 @@ class IngestQueue(Protocol):
 
     async def positions(self, jobs: list[tuple[UUID, int]]) -> dict[tuple[UUID, int], int]:
         """Bekleyen işlerin küresel sıradaki yeri (1 = sıradaki). Yalnızca sayı döner."""
-        ...
-
-
-class SearchGateway(Protocol):
-    """rag-service (docs/03). Kurum ve gruplar karşı tarafta `caller_key`'den çözülür (SG F0); anahtar o grup
-    kümesiyle basılmış olmalı (`SearchKeys`)."""
-
-    async def search(self, collection_ids: list[UUID], query: str, top_k: int, caller_key: str) -> list[SearchHit]:
-        """Sorgu gömmesi `caller_key` ile (harcama kuruma). Ulaşılamazsa AppError(search_unavailable)."""
         ...
 
 

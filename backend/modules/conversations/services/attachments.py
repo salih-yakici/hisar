@@ -17,6 +17,7 @@ from hisar_core.ratelimit import PER_HOUR, RateBucket
 from modules.conversations.contract import Attachment
 from modules.conversations.domain.attachment import PARSE_TIMEOUT_S, clip, unreadable
 from modules.conversations.ports import ConversationsScope, RateLimiter
+from modules.conversations.services.actors import current_user_id
 from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
 from modules.sandbox.contract import SandboxFiles
 
@@ -62,7 +63,7 @@ class AttachmentService:
             raise AppError("unsupported_document_type", 415,
                            "Desteklenen türler: PDF, DOCX, XLSX, PPTX, HTML, MD, TXT (uzantı ve içerik uyuşmalı)")
         async with self._scope(actor.tenant_id) as uow:
-            user_id = await _user_id(uow, actor)
+            user_id = await current_user_id(uow, actor)
             limits = await uow.effective_limits()
         if size > limits[Limit.CHAT_ATTACHMENT_MAX_BYTES]:
             raise AppError("document_too_large", 413, f"Dosya en fazla {limits[Limit.CHAT_ATTACHMENT_MAX_BYTES]} bayt")
@@ -91,18 +92,11 @@ class AttachmentService:
     async def delete(self, actor: Principal, attachment_id: UUID) -> None:
         """Gönderilmemiş eki kaldır (gönderilmiş ek konuşmayla birlikte silinir)."""
         async with self._scope(actor.tenant_id) as uow:
-            deleted = await uow.attachments.delete_pending(await _user_id(uow, actor), attachment_id)
+            deleted = await uow.attachments.delete_pending(await current_user_id(uow, actor), attachment_id)
         if not deleted:
             raise AppError("not_found", 404, "Ek bulunamadı")
         if isinstance(deleted, str) and self._files is not None:
             await self._files.delete_raw(deleted)
-
-
-async def _user_id(uow, actor: Principal) -> UUID:
-    user = await uow.users.get_by_subject(actor.subject)
-    if user is None:
-        raise AppError("forbidden", 403, "Kurum kullanıcısı değil")
-    return user.id
 
 
 def _content_type(filename: str) -> str:

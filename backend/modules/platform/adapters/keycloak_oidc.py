@@ -14,12 +14,12 @@ import httpx
 import jwt
 
 from hisar_core.errors import AppError, Shared
+from hisar_core.jwks import JwksCache
 from hisar_core.org_token import JWT_ALGORITHMS, is_tenant_realm, issuer_realm
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
 _SESSION_ENDED = ("not_authenticated", 401, "Oturumun süresi doldu; yeniden giriş yap")
-_JWKS_MIN_REFRESH_S = 30.0     # bilinmeyen kid ile Keycloak'a yük bindirilmesin (security Y6)
 _BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
 
@@ -49,8 +49,7 @@ class KeycloakOIDC:
         self._client_id, self._client_secret = client_id, client_secret
         self._redirect_uri, self._post_logout_uri = redirect_uri, post_logout_uri
         self._scope, self._prompt = scope, prompt     # prompt="login": SSO çereziyle değil, her girişte yeniden
-        self._jwks: jwt.PyJWKSet | None = None
-        self._jwks_fetched_at = 0.0
+        self._jwks = JwksCache(client, lambda _realm: f"{self._oidc_internal}/certs")
 
     def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",  # noqa: FBT001 DZ2 taban (ADR-094)
                           login_hint: str | None = None, idp_hint: str | None = None) -> str:
@@ -186,25 +185,10 @@ class KeycloakOIDC:
             raise AppError(*_INVALID) from exc
 
     async def _key(self, kid: str | None):
-        for refresh in (False, True):
-            if refresh and time.monotonic() - self._jwks_fetched_at < _JWKS_MIN_REFRESH_S:
-                break                     # yakın zamanda yenilendi: bilinmeyen kid → geçersiz
-            if self._jwks is None or refresh:
-                self._jwks = await self._fetch_jwks()
-                self._jwks_fetched_at = time.monotonic()
-            for k in self._jwks.keys:
-                if k.key_id == kid:
-                    return k.key
-        raise AppError(*_INVALID)
-
-    async def _fetch_jwks(self) -> jwt.PyJWKSet:
-        try:
-            r = await self._client.get(f"{self._oidc_internal}/certs")
-        except httpx.HTTPError as exc:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code != HTTPStatus.OK:
-            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
-        return jwt.PyJWKSet.from_dict(r.json())
+        found = await self._jwks.key(self.realm, kid)
+        if found is None:
+            raise AppError(*_INVALID)
+        return found.key
 
     async def _post_token(self, form: dict) -> httpx.Response:
         try:

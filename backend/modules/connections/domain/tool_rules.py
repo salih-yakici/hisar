@@ -1,10 +1,10 @@
 """Kurum kurallarının doğrulaması (ADR-049): portalda kayıt öncesi. Biçim ve değerlendirme sözleşmede."""
 from __future__ import annotations
 
-import unicodedata
 from uuid import UUID
 
 from hisar_core.errors import AppError
+from hisar_core.text import normalize_text
 from modules.connections.contract import (
     ALL_TOOLS,
     APPROVERS_MAX,
@@ -25,7 +25,7 @@ from modules.evaluation.contract import pattern_check
 
 
 def _text(raw: object, limit: int, what: str) -> str:
-    value = " ".join(unicodedata.normalize("NFC", str(raw or "")).split())
+    value = normalize_text(raw)
     if len(value) > limit:
         raise AppError("tool_rule_invalid", 422, f"{what} en fazla {limit} karakter")
     return value

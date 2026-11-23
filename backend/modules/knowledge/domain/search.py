@@ -1,12 +1,11 @@
 """Arama isteği ve sonucu (docs/03 › rag-service, docs/06 › Arama)."""
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from hisar_core.errors import AppError
+from hisar_core.text import clean_text
 
 QUERY_MAX_CHARS = 500
 
@@ -43,9 +42,4 @@ class Hit:
 
 
 def clean_query(raw: str) -> str:
-    text = " ".join(unicodedata.normalize("NFC", raw).split())
-    if not text:
-        raise AppError("validation_error", 422, "Arama metni boş olamaz")
-    if len(text) > QUERY_MAX_CHARS:
-        raise AppError("validation_error", 422, f"Arama metni en fazla {QUERY_MAX_CHARS} karakter")
-    return text
+    return clean_text(raw, QUERY_MAX_CHARS, "Arama metni", min_len=1)

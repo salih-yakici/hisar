@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import hashlib
 import json
 import logging
 import uuid
@@ -24,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid5
 
 from hisar_core.crypto import Crypto, CryptoError
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.contract import AgentRunStatus
@@ -323,7 +323,7 @@ class RunService:
 
 
 def _fingerprint(body: object) -> str:
-    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+    return canonical_digest(body, default=str)
 
 
 def _api_only(caller: CallerKey) -> None:

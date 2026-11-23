@@ -10,14 +10,13 @@ Aynı süreçte toplu iş ve sesli görüşme metni saklama, ses tasarlama adayl
 from __future__ import annotations
 
 import asyncio
-import signal
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.voice_service.config import get_voice_settings
 from apps.voice_service.dependencies import batch_objects, build_speech, voice_crypto
-from hisar_core import durable, metrics
+from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue, Schedule
 from hisar_core.limits import Limit, load_defaults
@@ -63,12 +62,12 @@ async def main() -> None:
     call.bind(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong, keys.authenticate,
                            crypto, limits))
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
-    stop = asyncio.Event()
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        loop.add_signal_handler(sig, stop.set)
-    with metrics.serve(settings.metrics_port):
-        await durable.launch(BATCH_APP, engine,
+
+    async def cleanup() -> None:
+        await http.aclose()
+        await bucket.aclose()
+
+    await durable.run_worker(BATCH_APP, engine,
                              [Queue(BATCH_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
                                     partition_concurrency=1),
                               Queue(CALL_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],
@@ -78,14 +77,8 @@ async def main() -> None:
                                        CallRetention(PgTenantIds(sessions), call_log, limits).run),
                               Schedule("voice.design_retention", "*/15 * * * *",
                                        DesignRetention(PgTenantIds(sessions), PgDesignCandidates(sessions),
-                                                       objects).run)])
-        try:
-            await stop.wait()
-        finally:
-            await durable.shutdown()
-            await http.aclose()
-            await bucket.aclose()
-            await engine.dispose()
+                                                       objects).run)],
+                             metrics_port=settings.metrics_port, cleanup=cleanup)
 
 
 if __name__ == "__main__":
