@@ -129,8 +129,9 @@ async def stop_full_autonomy(principal: Principal = Depends(current_principal),
 @router.get("/approvals", response_model=list[TaskApprovalOut])
 async def approvals(principal: Principal = Depends(current_principal), svc: TaskService = Depends(get_task_service)):
     """Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri."""
-    out = []
+    out: list[TaskApprovalOut] = []
     for a in await svc.approvals(principal):
+
         action = a.action
         try:
             action_id = UUID(str(action.get("id")))

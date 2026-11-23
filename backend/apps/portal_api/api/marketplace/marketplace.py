@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -28,7 +29,7 @@ class PackageOut(OutModel):
     description: str
     category: str | None
     release_note: str | None
-    config_schema: dict
+    config_schema: dict[str, Any]
     published_at: datetime
 
 
@@ -38,26 +39,26 @@ class InstallationOut(OutModel):
     assistant_id: str = Field(description="Çağrı kimliği: `agent:<kısa ad>` (sohbet, /v1/runs, Agent Protocol)")
     package: str
     version: int
-    config: dict
+    config: dict[str, Any]
     status: InstallStatus
     installed_by: str
     created_at: datetime | None
     updated_at: datetime | None
-    allowed_groups: list[str] = Field(default_factory=list, description="Kullanabilen gruplar (YT3); boş = herkes")
+    allowed_groups: list[str] = Field(default_factory=list[str], description="Kullanabilen gruplar (YT3); boş = herkes")
 
 
 class InstallIn(BaseModel):
     package: str = Field(max_length=63)
     slug: str = Field(max_length=63, description="Kurumda tekil kısa ad")
-    config: dict = Field(default_factory=dict)
+    config: dict[str, Any] = Field(default_factory=dict)
 
 
 class ConfigIn(BaseModel):
-    config: dict
+    config: dict[str, Any]
 
 
 class UpgradeIn(BaseModel):
-    config: dict | None = None
+    config: dict[str, Any] | None = None
 
 
 def _package(c: PackageCard) -> PackageOut:

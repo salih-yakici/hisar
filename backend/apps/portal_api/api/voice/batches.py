@@ -3,6 +3,7 @@ yetki ve kişi adı. Okuma ve oluşturma kurum üyesi; kayıt ekleme, başlatma,
 Başlatınca iş kişi adına basılan 24 saatlik anahtarla yürür (harcama kuruma, kişiyle)."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -41,7 +42,8 @@ class PortalBatchDetailOut(BatchDetailOut):
     mine: bool
 
 
-def _named(out, batch: Batch, principal: Principal, names: dict[str, str]):
+def _named[O: BatchOut](out: O, batch: Batch, principal: Principal, names: dict[str, str]) -> O:
+
     portal = batch.channel == BatchChannel.PORTAL
     out.created_by = names.get(batch.created_by, batch.created_by) if portal else batch.created_by
     return out
@@ -102,7 +104,7 @@ async def start(batch_id: UUID, principal: Principal = Depends(current_principal
 
 @router.get("/{batch_id}/items/{item_id}/transcript")
 async def transcript(batch_id: UUID, item_id: UUID, principal: Principal = Depends(current_principal),
-                     service: Batches = Depends(get_batches)) -> dict:
+                     service: Batches = Depends(get_batches)) -> dict[str, Any]:
     return await service.transcript(principal.tenant_id, batch_id, item_id)
 
 

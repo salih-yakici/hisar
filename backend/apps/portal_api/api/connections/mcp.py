@@ -1,4 +1,5 @@
 from http import HTTPStatus
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -252,7 +253,7 @@ def _source(body: ApiSourceIn) -> ApiSource:
                             "params": [p.model_dump(by_alias=True) for p in op.params]} for op in body.operations))
 
 
-def _op_out(op) -> ApiOperationOut:          # connections'ın işlemi (ApiDetail.operations)
+def _op_out(op: Any) -> ApiOperationOut:     # connections'ın işlemi (ApiDetail.operations)
     return ApiOperationOut.of(op, params=[p.name for p in op.params], has_body=op.body is not None)
 
 

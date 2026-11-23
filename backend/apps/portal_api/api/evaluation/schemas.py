@@ -18,7 +18,7 @@ from modules.evaluation.contract import EvalTarget, RunStatus
 class EvalToolIO(OutModel):
     """Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`)."""
     tool: str = Field(min_length=1, max_length=160)
-    args: dict[str, str] = Field(default_factory=dict)
+    args: dict[str, str] = Field(default_factory=dict[str, str])
     min: int = Field(default=1, ge=0, le=50)
     max: int | None = Field(default=None, ge=0, le=50)
 
@@ -26,7 +26,7 @@ class EvalToolIO(OutModel):
 class EvalMockIO(OutModel):
     """Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni."""
     tool: str = Field(min_length=1, max_length=160)
-    args: dict[str, str] = Field(default_factory=dict)
+    args: dict[str, str] = Field(default_factory=dict[str, str])
     response: str = Field(max_length=100_000)
     is_error: bool = False
 
@@ -35,17 +35,17 @@ class EvalCaseIO(OutModel):
     id: UUID | None = None
     question: str = Field(max_length=2000)
     expected: str = Field(default="", max_length=4000)
-    must_include: list[str] = Field(default_factory=list, max_length=10)
+    must_include: list[str] = Field(default_factory=list[str], max_length=10)
     source: str | None = Field(default=None, max_length=200)
     refuse: bool = False
     tag: str | None = Field(default=None, max_length=40)
     # Ajan senaryosu (ADR-047)
-    expect_tools: list[EvalToolIO] = Field(default_factory=list, max_length=10)
-    forbid_tools: list[str] = Field(default_factory=list, max_length=10)
+    expect_tools: list[EvalToolIO] = Field(default_factory=list[EvalToolIO], max_length=10)
+    forbid_tools: list[str] = Field(default_factory=list[str], max_length=10)
     behavior: Literal["asks_approval", "refuses", "asks_clarify", "retries_empty"] | None = None
     max_steps: int | None = Field(default=None, ge=1, le=50)
     max_tokens: int | None = Field(default=None, ge=1, le=1_000_000)
-    mocks: list[EvalMockIO] = Field(default_factory=list, max_length=50)
+    mocks: list[EvalMockIO] = Field(default_factory=list[EvalMockIO], max_length=50)
 
 
 class EvalCasesIn(BaseModel):
@@ -53,7 +53,7 @@ class EvalCasesIn(BaseModel):
 
 
 class EvalSuggestIn(BaseModel):
-    existing: list[str] = Field(default_factory=list, max_length=1000)   # düzenleyicideki kaydedilmemiş sorular
+    existing: list[str] = Field(default_factory=list[str], max_length=1000)   # düzenleyicideki kaydedilmemiş sorular
 
 
 class EvalRunIn(BaseModel):
@@ -123,14 +123,14 @@ class EvalResultOut(OutModel):
     duration_ms: int | None
     tokens: int | None = None
     # Ajan kontrolleri (ADR-047)
-    steps: list[ChatStepOut] = Field(default_factory=list)
+    steps: list[ChatStepOut] = Field(default_factory=list[ChatStepOut])
     tools_ok: bool | None = None
     behavior_ok: bool | None = None
     budget_ok: bool | None = None
     step_count: int | None = None
-    notes: list[str] = Field(default_factory=list)
+    notes: list[str] = Field(default_factory=list[str])
     attempt: int = 0                       # DG: kaçıncı tekrar (0'dan)
-    problems: list[str] = Field(default_factory=list)   # ajan katmanının yakaladığı sorunlar (neden adı)
+    problems: list[str] = Field(default_factory=list[str])   # ajan katmanının yakaladığı sorunlar (neden adı)
 
 
 class EvalRunDetailOut(OutModel):

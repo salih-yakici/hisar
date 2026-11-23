@@ -1,4 +1,5 @@
 """Belleğim ve asistan belleği (AM5, ADR-084; docs/03)."""
+from datetime import datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -14,7 +15,8 @@ from modules.studio.contract import AssistantDefinitions
 router = APIRouter()
 
 
-def _out(rows) -> list[MemoryOut]:
+def _out(rows: list[tuple[str, str, datetime, str]] | list[tuple[str, str, datetime]]) -> list[MemoryOut]:
+
     """Satır (anahtar, not, güncelleme[, asistan]): kişisel bellekte asistan sütunu yok."""
     return [MemoryOut(key=key, note=note, updated_at=updated_at, assistant=next(iter(rest), None))
             for key, note, updated_at, *rest in rows]

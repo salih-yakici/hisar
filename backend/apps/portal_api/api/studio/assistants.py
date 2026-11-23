@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -55,12 +56,12 @@ from modules.studio.contract import (
 router = APIRouter()
 
 
-def _action(body: AssistantChatIn) -> dict | None:
+def _action(body: AssistantChatIn) -> dict[str, Any] | None:
     """Onay kartındaki karar (ADR-040; OT O4 düzenle / not düş): olduğu gibi, boş alanlar olmadan."""
     return body.action.model_dump(mode="json", exclude_none=True) if body.action else None
 
 
-def _definition_in(d: DefinitionIO) -> Definition:
+def definition_in(d: DefinitionIO) -> Definition:
     return Definition.from_dict(d.model_dump())
 
 
@@ -118,7 +119,7 @@ async def catalog(principal: Principal = Depends(current_principal),
 async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
                        svc: Chat = Depends(get_chat_service)):
     """Kaydedilmemiş asistanı dene (adım adım form). /assistants/{id}'den önce tanımlı olmalı."""
-    result = await svc.ask_preview(principal, _definition_in(body.draft.definition), body.draft.collection_ids,
+    result = await svc.ask_preview(principal, definition_in(body.draft.definition), body.draft.collection_ids,
                                    [ChatMessage(m.role, m.content) for m in body.messages])
     return chat_out(result)
 
@@ -128,7 +129,7 @@ async def preview_chat(body: AssistantPreviewChatIn, principal: Principal = Depe
 async def preview_chat_stream(body: AssistantPreviewChatIn, principal: Principal = Depends(current_principal),
                               svc: Chat = Depends(get_chat_service)):
     """Akışlı deneme (SSE): delta / step / done / error olayları (docs/03 › Akış)."""
-    return await sse_response(await svc.stream_preview(principal, _definition_in(body.draft.definition),
+    return await sse_response(await svc.stream_preview(principal, definition_in(body.draft.definition),
                                                        body.draft.collection_ids,
                                                        [ChatMessage(m.role, m.content) for m in body.messages]))
 
@@ -145,7 +146,7 @@ async def list_assistants(principal: Principal = Depends(current_principal),
 async def create(body: AssistantCreateIn, principal: Principal = Depends(current_principal),
                  svc: AssistantDefinitions = Depends(get_assistants_service)):
     created = await svc.create(principal, body.template_slug, body.name, body.collection_ids, body.description, None,
-                               _definition_in(body.definition) if body.definition else None)
+                               definition_in(body.definition) if body.definition else None)
     return assistant_out(created, await svc.templates(principal), principal)
 
 
@@ -160,7 +161,7 @@ async def get(assistant_id: UUID, principal: Principal = Depends(current_princip
 async def update(assistant_id: UUID, body: AssistantUpdateIn, principal: Principal = Depends(current_principal),
                  svc: AssistantDefinitions = Depends(get_assistants_service)):
     updated = await svc.update(principal, assistant_id, body.name, body.description,
-                               _definition_in(body.definition), body.collection_ids)
+                               definition_in(body.definition), body.collection_ids)
     return assistant_out(updated, await svc.templates(principal), principal)
 
 
@@ -262,7 +263,7 @@ async def chat(assistant_id: UUID, body: AssistantChatIn, principal: Principal =
         return chat_out(await conversations.ask(principal, Target(TargetKind.ASSISTANT, assistant_id),
                                                 body.conversation_id, body.message, body.attachment_ids,
                                                 _action(body)))
-    draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    draft = (definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None
     result = await svc.ask_assistant(principal, assistant_id,
                                      [ChatMessage(m.role, m.content) for m in body.stateless()], draft,
@@ -280,7 +281,7 @@ async def chat_stream(assistant_id: UUID, body: AssistantChatIn, principal: Prin
         return await sse_response(await conversations.stream(
             principal, Target(TargetKind.ASSISTANT, assistant_id), body.conversation_id, body.message,
             body.attachment_ids, _action(body)))
-    draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    draft = (definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     messages = [ChatMessage(m.role, m.content) for m in body.stateless()]
     # Taslak denemesinde ekler (SB): gönderilmemiş ekler modele gider, konuşmaya bağlanmaz
     attachments = await conversations.draft_attachments(principal, body.attachment_ids) if draft else None

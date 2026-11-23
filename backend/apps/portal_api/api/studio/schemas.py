@@ -44,14 +44,14 @@ class DefinitionIO(OutModel):
     temperature: float = Field(default=0.2, ge=0, le=1)
     output_format: Literal["markdown", "text"] = "markdown"
     max_tool_calls: int = Field(default=8, ge=1, le=64)
-    skills: list[str] = Field(default_factory=list, max_length=100)    # kurumun sınırı `skills_per_assistant`
-    mcp: list[str] = Field(default_factory=list, max_length=100)   # bağlantı kısa adları; sınır mcp_per_assistant
+    skills: list[str] = Field(default_factory=list[str], max_length=100)    # kurumun sınırı `skills_per_assistant`
+    mcp: list[str] = Field(default_factory=list[str], max_length=100)   # bağlantı kısa adları; sınır mcp_per_assistant
     stream: bool = True                                           # cevap yazıldıkça aksın
     mcp_write: bool = False                                       # onaylı yazma (ADR-040)
     code_exec: bool = False                                       # kod çalıştırma, sandbox (ADR-042)
     api_write: Literal["off", "approve", "auto"] = "off"           # API'de yazma (ADR-046)
-    api_auto_tools: list[str] = Field(default_factory=list)       # auto: onaysız çalışan yazma araçları
-    delegates: list["DelegateIO"] = Field(default_factory=list, max_length=5)   # alt asistanlar (ADR-047)
+    api_auto_tools: list[str] = Field(default_factory=list[str])       # auto: onaysız çalışan yazma araçları
+    delegates: list["DelegateIO"] = Field(default_factory=list["DelegateIO"], max_length=5)   # alt asistanlar (ADR-047)
     code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
     planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
     subtasks: bool = False
@@ -231,7 +231,7 @@ class PublishRulesOut(PublishRulesIn):
 class AssistantAccessIn(BaseModel):
     """Kademe grupları (AY; YT3 K1): kullanır boş liste = kurumdaki herkes; görür / düzenler / siler verilmezse
     değişmez. Kademe başına sınır `resource_groups_max` (serviste). Koleksiyon grup kuralıyla aynı biçim."""
-    allowed_groups: list[str] = Field(default_factory=list, max_length=200)
+    allowed_groups: list[str] = Field(default_factory=list[str], max_length=200)
     view_groups: list[str] | None = Field(default=None, max_length=200)
     edit_groups: list[str] | None = Field(default=None, max_length=200)
     delete_groups: list[str] | None = Field(default=None, max_length=200)
@@ -245,7 +245,7 @@ class AssistantCreateIn(BaseModel):
     template_slug: str | None = Field(default=None, min_length=1, max_length=60)   # yoksa şablonsuz (definition şart)
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
-    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    collection_ids: list[UUID] = Field(default_factory=list[UUID], max_length=20)
     definition: DefinitionIO | None = None            # adım adım form: özelleştirilmiş tanım
 
 
@@ -253,12 +253,12 @@ class AssistantUpdateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
     definition: DefinitionIO
-    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    collection_ids: list[UUID] = Field(default_factory=list[UUID], max_length=20)
 
 
 class AssistantDraftIn(BaseModel):
     definition: DefinitionIO
-    collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
+    collection_ids: list[UUID] = Field(default_factory=list[UUID], max_length=20)
 
 
 class DependencyIssueOut(OutModel):
@@ -288,7 +288,7 @@ class AffectedAssistantOut(OutModel):
 
 class EmbedSettingsIn(BaseModel):
     enabled: bool
-    allowed_origins: list[str] = Field(default_factory=list, max_length=20)
+    allowed_origins: list[str] = Field(default_factory=list[str], max_length=20)
     write_enabled: bool = False                # ADR-046: pencerede onaylı yazma (ziyaretçi kimliğiyle)
     environment: Environment = Environment.PRODUCTION   # ADR-047: pencerenin varsayılan ortamı
 

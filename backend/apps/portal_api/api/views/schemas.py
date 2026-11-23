@@ -76,7 +76,7 @@ class EmbedChatOut(OutModel):
     sources: list[EmbedSourceOut]
     pending_action: "ChatPendingActionOut | None" = None   # pencerede onay kartı (ADR-046)
     action: "ChatActionOut | None" = None
-    files: list["EmbedFileOut"] = Field(default_factory=list)
+    files: list["EmbedFileOut"] = Field(default_factory=list["EmbedFileOut"])
 
 
 class EmbedFileOut(OutModel):

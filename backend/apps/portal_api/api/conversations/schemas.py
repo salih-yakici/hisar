@@ -1,7 +1,7 @@
 """conversations router'larının şemaları (M5 adım 3): sohbet girdisi ve cevabı, konuşma geçmişi, ek, geri bildirim,
 playground. Asistan / koleksiyon sohbet girdileri bunları genişletir (`schemas.py`, `studio_schemas.py`)."""
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
@@ -14,7 +14,7 @@ class GeneralChatIn(BaseModel):
     """Genel asistan sohbeti (ADR-037): her zaman konuşma geçmişiyle (sunucuda saklanır)."""
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: UUID | None = None
-    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
+    attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
 
 
 class AttachmentOut(OutModel):
@@ -41,7 +41,7 @@ class PortalChatIn(BaseModel):
     messages: list[ChatMessageIn] | None = Field(default=None, min_length=1, max_length=20)
     message: str | None = Field(default=None, min_length=1, max_length=4000)
     conversation_id: UUID | None = None
-    attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
+    attachment_ids: list[UUID] = Field(default_factory=list[UUID], max_length=10)   # ADR-038; sınır kısıtlardan
     action: "ChatActionIn | None" = None    # onay kartındaki karar (ADR-040); yalnızca kayıtlı konuşmada
 
     @model_validator(mode="after")
@@ -66,7 +66,7 @@ class PortalChatIn(BaseModel):
 class ChatActionIn(BaseModel):
     id: UUID
     decision: Literal["approve", "reject", "edit", "respond"]
-    args: dict | None = None                                  # edit (OT O4)
+    args: dict[str, Any] | None = None                                  # edit (OT O4)
     message: str | None = Field(default=None, max_length=500)  # respond (OT O4)
 
 
@@ -82,7 +82,7 @@ class StepFieldsOut(OutModel):
     """Sohbet ve görev adımının ortak alanları. İç içe `steps` her alt sınıfta kendi tipiyle tanımlanır: `list`
     türü değişmez (invariant), alt sınıfta daraltılamaz (DZ5 adım 5, `TaskStepOut`)."""
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     ok: bool
     error: str | None = None          # başarısızsa: unreachable | tool_error | timeout | failed | rejected (içerik yok)
     pending: bool = False             # yazma önerildi, kullanıcı onayı bekliyor (ADR-040)
@@ -98,7 +98,7 @@ class StepFieldsOut(OutModel):
 
 
 class ChatStepOut(StepFieldsOut):
-    steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
+    steps: list["ChatStepOut"] = Field(default_factory=list["ChatStepOut"])   # alt asistanın adımları (ADR-047)
 
 
 class ChatFileOut(OutModel):
@@ -114,9 +114,9 @@ class ChatPendingActionOut(OutModel):
     id: UUID
     connection: str
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     expires_at: datetime
-    via: list[str] = Field(default_factory=list)    # öneriyi yapan alt asistan zinciri (ADR-054)
+    via: list[str] = Field(default_factory=list[str])    # öneriyi yapan alt asistan zinciri (ADR-054)
     catalog: str | None = None                       # katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None                         # sunucunun verdiği araç adı
     four_eyes: bool = False                          # ikinci kişi onaylar (KK-B): kart istek akışına geçer
@@ -148,7 +148,7 @@ class ChatOut(OutModel):
     message_seq: int | None = None        # kayıtlı cevabın sırası; geri bildirim ucu bununla (ADR-036)
     pending_action: ChatPendingActionOut | None = None   # onay bekleyen yazma (ADR-040)
     action: ChatActionOut | None = None                  # bu cevapta uygulanan karar
-    files: list[ChatFileOut] = Field(default_factory=list)   # kod çalıştırmasının teslim ettiği dosyalar
+    files: list[ChatFileOut] = Field(default_factory=list[ChatFileOut])   # kod çalıştırmasının teslim ettiği dosyalar
 
 
 class ConversationOut(OutModel):
@@ -169,10 +169,12 @@ class ConversationMessageOut(OutModel):
     sources: list[ChatSourceOut]
     created_at: datetime | None
     feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
-    attachments: list["AttachmentOut"] = Field(default_factory=list)   # kullanıcı iletisinin ekleri (ADR-038)
+    # kullanıcı iletisinin ekleri (ADR-038)
+    attachments: list["AttachmentOut"] = Field(default_factory=list["AttachmentOut"])
+
     pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
     action: ChatActionOut | None = None                  # cevabın uyguladığı karar
-    files: list[ChatFileOut] = Field(default_factory=list)   # cevapla teslim edilen dosyalar (ADR-042)
+    files: list[ChatFileOut] = Field(default_factory=list[ChatFileOut])   # cevapla teslim edilen dosyalar (ADR-042)
 
 
 class ConversationDetailOut(OutModel):

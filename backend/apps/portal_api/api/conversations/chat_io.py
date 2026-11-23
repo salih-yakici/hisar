@@ -26,17 +26,18 @@ from modules.conversations.contract import (
     ChatQueued,
     ChatStatus,
     ChatStep,
+    PendingActionInfo,
 )
 
 log = logging.getLogger("hisar.chat")
 
 
-def chat_out(result) -> ChatOut:
+def chat_out(result: ChatAnswer) -> ChatOut:
     """Cevabın alanları adlarıyla (S10); yalnızca adımlar `step_out` ile (alt adımlar `children` → `steps`)."""
     return ChatOut.of(result, steps=[step_out(s) for s in result.steps])
 
 
-def pending_out(p) -> ChatPendingActionOut | None:
+def pending_out(p: PendingActionInfo | None) -> ChatPendingActionOut | None:
     return None if p is None else ChatPendingActionOut.model_validate(p)
 
 
@@ -56,10 +57,9 @@ def _encode(event: ChatEvent) -> bytes:
         payload = {"type": "queued", "position": event.position}
     elif isinstance(event, ChatStatus):
         payload = {"type": "status", "text": event.text}
-    elif isinstance(event, ChatAnswer):
+    else:
         payload = {"type": "done", **chat_out(event).model_dump(mode="json")}
-    else:  # pragma: no cover
-        raise TypeError(event)
+
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
 

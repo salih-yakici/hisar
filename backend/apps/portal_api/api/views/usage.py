@@ -1,5 +1,6 @@
 from dataclasses import asdict
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -33,7 +34,9 @@ from apps.portal_api.api.views.schemas import (
     ValueOut,
 )
 from apps.portal_api.config import get_portal_settings
+from apps.portal_api.views.assistant_health import HealthReport
 from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.portal_api.views.assistant_insights import AssistantInsights
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.run_trace_service import RunTraceService
 from apps.portal_api.views.usage_patterns import UsagePatternsService
@@ -155,7 +158,7 @@ async def run_detail(run_id: UUID, principal: Principal = Depends(current_princi
                      svc: RunTraceService = Depends(get_run_trace_service)):
     """Tek koşunun zaman çizelgesi: model turları, araç adımları, süreler, yeniden deneme / yedek model."""
     r = await svc.get(principal, run_id)
-    return RunDetailOut(**{**r, "timeline": [RunEventOut(**e) for e in r["timeline"] or []]})
+    return RunDetailOut.model_validate({**r, "timeline": [RunEventOut(**e) for e in r["timeline"] or ()]})
 
 
 @router.get("/usage/patterns", response_model=UsagePatternsOut)
@@ -179,18 +182,18 @@ async def assistant_health(start: date | None = None, end: date | None = None,
     return health_report_out(await svc.report(principal, start, end, date.today()))
 
 
-def health_report_out(r) -> AssistantHealthReportOut:
+def health_report_out(r: HealthReport) -> AssistantHealthReportOut:
     """Kurum yöneticisinin ve operatör konsolunun gördüğü aynı rapor (ADR-031/032)."""
     return AssistantHealthReportOut.of(r, daily=[_health_day(d["assistant_slug"], d) for d in r.daily])
 
 
-def _health_day(slug: str, d: dict) -> HealthDayOut:
+def _health_day(slug: str, d: dict[str, Any]) -> HealthDayOut:
     """Asistan × gün satırı (sorgu satırı; toplamlar sayıya)."""
     return HealthDayOut(slug=slug, day=d["day"], runs=int(d["runs"]), errors=int(d["errors"]),
                         not_found=int(d["not_found"]), p95_ms=int(d.get("p95_ms") or 0))
 
 
-def insights_out(r) -> AssistantInsightsOut:
+def insights_out(r: AssistantInsights) -> AssistantInsightsOut:
     """Asistan detayı: `/assistants/{id}/insights` ve Analitik'in asistan görünümü (`/usage/assistants/{slug}`)."""
     return AssistantInsightsOut.of(
         r, totals=_m(r.totals),

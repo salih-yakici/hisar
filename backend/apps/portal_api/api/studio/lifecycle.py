@@ -18,7 +18,7 @@ from apps.portal_api.api.studio.schemas import (
 )
 from apps.portal_api.wiring.studio import get_publishing_service
 from hisar_core.identity import Principal
-from modules.studio.contract import AssistantPublishing, PublishCheck, Template, from_snapshot
+from modules.studio.contract import AssistantPublishing, AssistantVersion, PublishCheck, Template, from_snapshot
 
 router = APIRouter()
 
@@ -81,7 +81,8 @@ async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: 
     return assistant_out(await svc.restore(principal, assistant_id, version, body.note), catalog, principal)
 
 
-def _version_out(v, active: int | None, test: int | None = None) -> AssistantVersionOut:
+def _version_out(v: AssistantVersion, active
+: int | None, test: int | None = None) -> AssistantVersionOut:
     return AssistantVersionOut.of(v, active=v.version == active, test=v.version == test)
 
 

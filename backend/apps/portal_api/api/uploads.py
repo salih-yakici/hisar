@@ -2,7 +2,7 @@
 kapanır. Doküman, sohbet eki, avatar ve değerlendirme seti içe aktarması aynı kuralı kullanır."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import BinaryIO
@@ -39,7 +39,7 @@ class SingleFile:
 
 @asynccontextmanager
 async def single_file(request: Request, max_bytes: int, too_large: AppError,
-                      overhead: int = MULTIPART_OVERHEAD) -> AsyncIterator[SingleFile]:
+                      overhead: int = MULTIPART_OVERHEAD) -> AsyncGenerator[SingleFile]:
     """`too_large`: sınır aşılınca dönen 413 hatası (uca özgü kod). Dosyanın kendisi sınırı ayrıca aşabilir; içeriği
     okuyan denetler."""
     length = request.headers.get("content-length")

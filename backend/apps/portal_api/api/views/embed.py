@@ -5,6 +5,7 @@
 import json
 from html import escape
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote, urlsplit
 from uuid import UUID
 
@@ -145,7 +146,7 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
 
 def _encode_event(event: ChatEvent) -> bytes:
     if isinstance(event, ChatDelta):
-        payload: dict = {"type": "delta", "text": event.text}
+        payload: dict[str, Any] = {"type": "delta", "text": event.text}
     elif isinstance(event, ChatProgress):
         payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
     elif isinstance(event, ChatQueued):
@@ -157,8 +158,8 @@ def _encode_event(event: ChatEvent) -> bytes:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
 
-def _done_payload(event: ChatAnswer) -> dict:
-    payload: dict = {"type": "done", "answer": event.answer, "sources": [
+def _done_payload(event: ChatAnswer) -> dict[str, Any]:
+    payload: dict[str, Any] = {"type": "done", "answer": event.answer, "sources": [
         {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}
         for s in event.sources]}
     # Kuru çalıştırma (yalnızca asistan önizlemesi, ADR-044): hangi yazma aracı gerçek sisteme gitmedi
@@ -213,7 +214,7 @@ async def download(file_id: UUID, authorization: str | None = Header(default=Non
         "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
 
 
-def _action(body: ChatIn) -> dict | None:
+def _action(body: ChatIn) -> dict[str, Any] | None:
     return body.action.model_dump(mode="json", exclude_none=True) if body.action else None
 
 

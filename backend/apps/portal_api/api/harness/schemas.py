@@ -1,6 +1,6 @@
 """harness router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -90,7 +90,7 @@ class TaskRunOut(OutModel):
     answer: str | None
     error_code: str | None
     steps: int
-    proposed: list[dict] = []        # kademe 1: kuru çalışan yazma işlemleri {tool, arguments}
+    proposed: list[dict[str, Any]] = []        # kademe 1: kuru çalışan yazma işlemleri {tool, arguments}
     auto: list[str] = []             # kademe 3: görevin kendisi yaptığı yazmalar (adım adı)
 
 
@@ -99,7 +99,7 @@ class TaskStepOut(StepFieldsOut):
     (DZ5 adım 5)."""
     running: bool = False            # süren alt görev (task_transcript); `pending` (onay bekleyen yazma) değil
     auto: bool = False               # görevin kendisi yaptığı, kurala uyan onaysız yazma (OT O3, kademe 3)
-    steps: list["TaskStepOut"] = Field(default_factory=list)
+    steps: list["TaskStepOut"] = Field(default_factory=list["TaskStepOut"])
 
 
 class TaskTranscriptOut(OutModel):
@@ -123,7 +123,7 @@ class TaskApprovalOut(OutModel):
     action_id: UUID
     connection: str
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     expires_at: datetime | None
     since: datetime
     four_eyes: bool = False             # kurum kuralı ikinci onay istedi (KK-B): onaylanınca koşu kendiliğinden sürer
@@ -236,7 +236,7 @@ class TaskMemoryOut(OutModel):
 
 class TaskDecisionIn(BaseModel):
     decision: Literal["approve", "reject", "edit", "respond"]
-    args: dict | None = None
+    args: dict[str, Any] | None = None
     message: str | None = Field(default=None, max_length=500)
 
 

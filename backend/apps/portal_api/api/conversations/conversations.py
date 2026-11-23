@@ -1,6 +1,6 @@
 """Portal konuşma geçmişi (ADR-032): kullanıcının kendi konuşmaları — listele, aç, sil. Sohbetin kendisi asistan
 ve koleksiyon sohbet uçlarında (`message` + `conversation_id`)."""
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -20,6 +20,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.conversations import get_conversation_service, get_feedback_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
+from hisar_core.json_values import is_object
 from modules.conversations.contract import (
     GENERAL,
     Conversation,
@@ -106,17 +107,18 @@ async def delete_all_conversations(principal: Principal = Depends(current_princi
     return ConversationsDeletedOut(deleted=await svc.delete_all(principal))
 
 
-def _stored_pending(action: dict | None) -> ChatPendingActionOut | None:
+def _stored_pending(action: dict[str, Any] | None) -> ChatPendingActionOut | None:
     raw = (action or {}).get("pending")
     try:
-        return ChatPendingActionOut(**raw) if isinstance(raw, dict) else None
+        return ChatPendingActionOut.model_validate(raw) if is_object(raw) else None
     except ValueError:
         return None
 
 
-def _stored_decision(action: dict | None) -> ChatActionOut | None:
+def _stored_decision(action: dict[str, Any] | None) -> ChatActionOut | None:
     raw = (action or {}).get("decision")
     try:
-        return ChatActionOut(**raw) if isinstance(raw, dict) else None
+        return ChatActionOut.model_validate(raw) if is_object(raw) else None
+
     except ValueError:
         return None

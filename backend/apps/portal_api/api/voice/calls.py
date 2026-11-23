@@ -4,7 +4,7 @@ kimliği e-postaya çevrilir; ses saklanmaz, metin `voice_call_retention_days` s
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -160,7 +160,7 @@ def _range(start: date | None, end: date | None) -> tuple[date, date]:
     return start, end
 
 
-def _out(c: CallRow, names: dict[str, str]) -> dict:
+def _out(c: CallRow, names: dict[str, str]) -> dict[str, Any]:
     return {"id": str(c.id), "assistant": c.assistant, "actor": names.get(c.actor, c.actor),
             "created_at": c.created_at, "duration_s": c.duration_s, "turns": c.turns, "end_reason": c.end_reason,
             "errors": list(c.errors), "interruptions": c.interruptions, "latency_avg_ms": c.latency_avg_ms,

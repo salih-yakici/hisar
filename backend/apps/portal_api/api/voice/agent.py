@@ -20,7 +20,13 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.portal_api.wiring.transaction import PgTenantScope
-from apps.portal_api.wiring.voice import get_speech, get_voice_limits, get_voice_tickets, voice_identity
+from apps.portal_api.wiring.voice import (
+    RedisVoiceTickets,
+    get_speech,
+    get_voice_limits,
+    get_voice_tickets,
+    voice_identity,
+)
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -29,7 +35,7 @@ from hisar_core.service_token import SERVICE_TOKEN_HEADER, match_service_token
 from modules.platform.contract import CallKeys, TenantLimits
 from modules.platform.domain.session import SessionData
 from modules.platform.services.org_tokens import OrgTokens
-from modules.studio.contract import VOICE_KINDS, WaitPhraseSource
+from modules.studio.contract import VOICE_KINDS, AssistantDefinitions, WaitPhraseSource
 from modules.voice.contract import Speech
 
 router = APIRouter(prefix="/voice/agent")
@@ -61,8 +67,9 @@ class SessionOut(OutModel):
 @router.post("/sessions", response_model=SessionOut)
 async def start(body: SessionIn, request: Request, principal: Principal = Depends(current_principal),
                 session: SessionData = Depends(current_session), tokens: OrgTokens = Depends(get_org_tokens),
-                assistants=Depends(get_assistants_service), scope: PgTenantScope = Depends(get_scope),
-                keys: CallKeys = Depends(get_call_keys), tickets=Depends(get_voice_tickets),
+                assistants: AssistantDefinitions = Depends(get_assistants_service),
+                scope: PgTenantScope = Depends(get_scope), keys: CallKeys = Depends(get_call_keys),
+                tickets: RedisVoiceTickets = Depends(get_voice_tickets),
                 limits: TenantLimits = Depends(get_voice_limits),
                 phrases: WaitPhraseSource = Depends(get_wait_phrase_source), speech: Speech = Depends(get_speech)):
     assistant = await assistants.get(principal, body.assistant_id)          # erişemediği asistan not_found
@@ -81,13 +88,13 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
         raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
     key = await keys.fresh_key(principal.tenant_id, team, tenant.slug, principal.subject, principal.groups,
                                manager=principal.can(Perm.CONTENT_VIEW_ALL))
-    ticket = {"tenant_id": str(principal.tenant_id), "assistant": assistant.slug, "key": key,
-              "max_concurrent": await limits.get(principal.tenant_id, Limit.VOICE_CALLS_CONCURRENT_PER_TENANT),
-              "voice": {**voice.to_dict(), "max_minutes": min(voice.max_minutes, await limits.get(
-                  principal.tenant_id, Limit.VOICE_CALL_MAX_MINUTES))},
-              "wait": await _voice_phrases(phrases, principal.tenant_id)}
-    renew = await tokens.renewal(session_id(request) or "", session,
-                                 ticket["voice"]["max_minutes"] * 60 + RENEWAL_SLACK_S)
+    concurrent = await limits.get(principal.tenant_id, Limit.VOICE_CALLS_CONCURRENT_PER_TENANT)
+    max_minutes = min(voice.max_minutes, await limits.get(principal.tenant_id, Limit.VOICE_CALL_MAX_MINUTES))
+    ticket: dict[str, object] = {"tenant_id": str(principal.tenant_id), "assistant": assistant.slug, "key": key,
+                                 "max_concurrent": concurrent, "voice": {**voice.to_dict(), "max_minutes": max_minutes},
+                                 "wait": await _voice_phrases(phrases, principal.tenant_id)}
+    renew = await tokens.renewal(session_id(request) or "", session, max_minutes * 60 + RENEWAL_SLACK_S)
+
     if renew:
         ticket["renew"] = renew
     token = secrets.token_urlsafe(32)

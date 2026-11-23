@@ -1,6 +1,6 @@
 """connections router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -28,20 +28,22 @@ class ToolRuleIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     connection: str = Field(min_length=3, max_length=40)
     tool: str = Field(default="*", min_length=1, max_length=200)
-    conditions: list[ToolRuleConditionIO] = Field(default_factory=list, max_length=10)
+    conditions: list[ToolRuleConditionIO] = Field(default_factory=list[ToolRuleConditionIO], max_length=10)
     effect: Literal["allow", "approve", "deny", "auto", "second"]
     message: str = Field(default="", max_length=300)
-    assistants: list[str] = Field(default_factory=list, max_length=100)
-    channels: list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]] = Field(default_factory=list)
+    assistants: list[str] = Field(default_factory=list[str], max_length=100)
+    channels: list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]] = Field(
+        default_factory=list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]])
+
     enabled: bool = True
     # `second` (dört göz): onaylayabilecek yöneticiler (kullanıcı kimliği); boş = isteyenden başka herhangi biri
-    approvers: list[UUID] = Field(default_factory=list, max_length=20)
+    approvers: list[UUID] = Field(default_factory=list[UUID], max_length=20)
 
 
 class ToolRuleOut(ToolRuleIn, OutModel):
     id: UUID
     position: int
-    warnings: list[str] = Field(default_factory=list)   # yalnızca kayıt yanıtında: alan şemada yok vb.
+    warnings: list[str] = Field(default_factory=list[str])   # yalnızca kayıt yanıtında: alan şemada yok vb.
 
 
 class ToolRulesOrderIn(BaseModel):
@@ -51,7 +53,7 @@ class ToolRulesOrderIn(BaseModel):
 class ToolRuleTestIn(BaseModel):
     connection: str = Field(min_length=3, max_length=40)
     tool: str = Field(min_length=1, max_length=200)
-    arguments: dict = Field(default_factory=dict)
+    arguments: dict[str, Any] = Field(default_factory=dict)
     assistant: str = ""
     channel: Literal["portal", "api", "embed", "preview", "eval", "task", "voice"] = "portal"
     draft: ToolRuleIn | None = None         # düzenlenen (kaydedilmemiş) kural da hesaba katılır
@@ -81,7 +83,7 @@ class McpCatalogOut(OutModel):
     context_placeholder: str | None = None
     context_required: bool = False
     logo: str | None = None                   # /mcp-logos/<dosya> (portalın kendi adresinden)
-    skills: list[str] = Field(default_factory=list)   # bu bağlantıyla önerilen skill'ler (şablon hazırlığı)
+    skills: list[str] = Field(default_factory=list[str])   # bu bağlantıyla önerilen skill'ler (şablon hazırlığı)
 
 
 class McpOAuthClientIn(BaseModel):
@@ -90,7 +92,7 @@ class McpOAuthClientIn(BaseModel):
     client_secret: str | None = Field(default=None, max_length=2000)
     authorization_endpoint: str | None = Field(default=None, max_length=500)
     token_endpoint: str | None = Field(default=None, max_length=500)
-    scopes: list[str] = Field(default_factory=list, max_length=30)
+    scopes: list[str] = Field(default_factory=list[str], max_length=30)
 
 
 class McpConnectIn(BaseModel):
@@ -137,14 +139,14 @@ class McpConnectionOut(OutModel):
     status: ConnectionStatus
     review_note: str | None
     enabled_tools: list[str]
-    write_tools: list[str] = Field(default_factory=list)   # onaylı yazma (ADR-040)
+    write_tools: list[str] = Field(default_factory=list[str])   # onaylı yazma (ADR-040)
     context: str | None = None                             # asistanlara verilen bağlantı bilgisi
     created_at: datetime
     reviewed_at: datetime | None
     kind: ConnectionKind = ConnectionKind.MCP
     identity_mode: IdentityMode = IdentityMode.TENANT   # ADR-072
     linked_users: int | None = None                                # kullanıcı / karma kipte bağlı kişi sayısı
-    allowed_groups: list[str] = Field(default_factory=list)        # kullanabilen gruplar (YT3 K9); boş = herkes
+    allowed_groups: list[str] = Field(default_factory=list[str])        # kullanabilen gruplar (YT3 K9); boş = herkes
     # LiteLLM sunucusu kuruluyor | hazır | kurulamadı (DZ3 A3); `provisioning`te ön yüz listeyi yoklar
     provision_status: ProvisionStatus = ProvisionStatus.READY
 
@@ -165,8 +167,8 @@ class ApiManualOperationIn(BaseModel):
     path: str = Field(min_length=1, max_length=300)
     name: str | None = Field(default=None, max_length=64)
     description: str = Field(min_length=1, max_length=1000)
-    params: list[ApiParamIn] = Field(default_factory=list, max_length=30)
-    body: dict | None = None
+    params: list[ApiParamIn] = Field(default_factory=list[ApiParamIn], max_length=30)
+    body: dict[str, Any] | None = None
     body_required: bool = False
     kind: OperationKind | None = None
 
@@ -175,7 +177,7 @@ class ApiSourceIn(BaseModel):
     kind: ApiSourceKind
     spec_text: str | None = Field(default=None, max_length=2_000_000)
     spec_url: str | None = Field(default=None, max_length=500)
-    operations: list[ApiManualOperationIn] = Field(default_factory=list, max_length=200)
+    operations: list[ApiManualOperationIn] = Field(default_factory=list[ApiManualOperationIn], max_length=200)
 
 
 class ApiOperationOut(OutModel):
@@ -204,7 +206,7 @@ class ApiConnectIn(BaseModel):
     secret: str | None = Field(default=None, max_length=4000)
     source: ApiSourceIn
     selected: list[str] | None = Field(default=None, max_length=500)
-    kinds: dict[str, OperationKind] = Field(default_factory=dict)       # yalnızca daraltma
+    kinds: dict[str, OperationKind] = Field(default_factory=dict[str, OperationKind])       # yalnızca daraltma
     context: str | None = Field(default=None, max_length=1000)
 
 
@@ -226,7 +228,7 @@ class ApiCredentialsIn(BaseModel):
 
 class ApiTryIn(BaseModel):
     name: str = Field(min_length=1, max_length=64)
-    arguments: dict = Field(default_factory=dict)
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class ApiTryOut(OutModel):
@@ -243,7 +245,7 @@ class McpToolOut(OutModel):
     schema_tokens: int = 0            # aracın tanımının modele maliyeti (yaklaşık token, her istekte)
     enabled: bool
     write_enabled: bool = False
-    input_schema: dict | None = None  # kural düzenleyicisinde alan önerisi (ADR-049)
+    input_schema: dict[str, Any] | None = None  # kural düzenleyicisinde alan önerisi (ADR-049)
 
 
 class McpToolsOut(OutModel):
@@ -261,7 +263,7 @@ class McpContextIn(BaseModel):
 
 
 class McpToolsIn(BaseModel):
-    tools: list[str] = Field(default_factory=list, max_length=50)
+    tools: list[str] = Field(default_factory=list[str], max_length=50)
     write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez
 
 

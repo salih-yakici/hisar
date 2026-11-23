@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
-from apps.portal_api.api.voice.library import VoiceProfileOut, _admin, _out
+from apps.portal_api.api.voice.library import VoiceProfileOut, admin_of, profile_out
 from apps.portal_api.wiring.voice import get_design, get_voice_caller
 from hisar_core.identity import Principal
 from modules.platform.contract import ApiKeyIdentity
@@ -34,14 +34,14 @@ class DesignIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     gender: str = Field(pattern="^(kadin|erkek)$")
     description: str = Field(default="", max_length=400)
-    allowed_keys: list[str] = Field(default_factory=list, max_length=40)
+    allowed_keys: list[str] = Field(default_factory=list[str], max_length=40)
 
 
 @router.post("/candidates", response_model=list[CandidateOut])
 async def candidates(body: CandidatesIn, principal: Principal = Depends(current_principal),
                      caller: ApiKeyIdentity = Depends(get_voice_caller), design: VoiceDesign = Depends(get_design)):
     """Model rastgele sesler üretir (kurumun saatlik sınırı `voice_design_candidates_per_hour`); aday 1 saat geçerli."""
-    _admin(principal)
+    admin_of(principal)
     made = await design.candidates(caller, principal.subject, body.count, body.prompt)
     return [CandidateOut.model_validate(c) for c in made]
 
@@ -50,7 +50,7 @@ async def candidates(body: CandidatesIn, principal: Principal = Depends(current_
             responses={200: {"content": {"audio/wav": {}}}})
 async def candidate_audio(candidate_id: UUID, principal: Principal = Depends(current_principal),
                           design: VoiceDesign = Depends(get_design)):
-    audio = await design.candidate_audio(_admin(principal).tenant_id, candidate_id)
+    audio = await design.candidate_audio(admin_of(principal).tenant_id, candidate_id)
     return Response(audio, media_type="audio/wav", headers={"Cache-Control": "private, max-age=3600"})
 
 
@@ -58,7 +58,7 @@ async def candidate_audio(candidate_id: UUID, principal: Principal = Depends(cur
 async def create(body: DesignIn, principal: Principal = Depends(current_principal),
                  design: VoiceDesign = Depends(get_design)):
     """Seçilen aday kurum sesi olur ve onay bekler (oluşturan onaylayamaz)."""
-    voice = await design.create(_admin(principal).tenant_id, body.candidate_id,
+    voice = await design.create(admin_of(principal).tenant_id, body.candidate_id,
                                 VoiceDraft(body.name, "", body.description, tuple(body.allowed_keys)), body.gender,
                                 principal.subject)
-    return _out(voice, principal)
+    return profile_out(voice, principal)

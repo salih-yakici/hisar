@@ -44,7 +44,7 @@ class CollectionImpactOut(OutModel):
 class CollectionCreateIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str | None = Field(default=None, max_length=500)
-    allowed_groups: list[str] = Field(default_factory=list, max_length=200)
+    allowed_groups: list[str] = Field(default_factory=list[str], max_length=200)
     view_groups: list[str] | None = _GROUPS
     edit_groups: list[str] | None = _GROUPS
     delete_groups: list[str] | None = _GROUPS

@@ -101,7 +101,7 @@ class UserOut(OutModel):
 class UserInviteIn(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     role: Role = Role.MEMBER
-    groups: list[str] = Field(default_factory=list, max_length=20)
+    groups: list[str] = Field(default_factory=list[str], max_length=20)
 
 
 class UserUpdateIn(BaseModel):
@@ -147,8 +147,10 @@ class GuardrailsIn(BaseModel):
     enabled: bool
     scan_output: bool = False
     scan_documents: bool = True
-    entities: dict[str, GuardrailEntityRuleIn] = Field(default_factory=dict, max_length=50)
-    custom: list[GuardrailCustomRuleIO] = Field(default_factory=list, max_length=200)   # sınır serviste
+    entities: dict[str, GuardrailEntityRuleIn] = Field(default_factory=dict[str, GuardrailEntityRuleIn], max_length=50)
+    custom: list[GuardrailCustomRuleIO] = Field(default_factory=list[GuardrailCustomRuleIO],
+                                                max_length=200)   # sınır serviste
+
 
 
 class GuardrailEntityOut(OutModel):
@@ -250,13 +252,13 @@ class RoleCreateIn(BaseModel):
     key: str = Field(pattern=ROLE_KEY)
     display_name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=300)
-    permissions: list[str] = Field(default_factory=list, max_length=200)
+    permissions: list[str] = Field(default_factory=list[str], max_length=200)
 
 
 class RoleUpdateIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=300)
-    permissions: list[str] = Field(default_factory=list, max_length=200)
+    permissions: list[str] = Field(default_factory=list[str], max_length=200)
 
 
 class AccessPersonOut(OutModel):
@@ -363,6 +365,6 @@ class UserAccessOut(OutModel):
     roles: list[GrantOut]
     groups: list[str]
     permissions: list[PermissionAccessOut]
-    resources: list[ResourceAccessOut] = Field(default_factory=list, description=(
+    resources: list[ResourceAccessOut] = Field(default_factory=list[ResourceAccessOut], description=(
         "YT3: grup üzerinden kullandığı / gördüğü / düzenlediği / sildiği kaynaklar; modül izni ve herkese açık "
         "kaynaklar burada yok"))

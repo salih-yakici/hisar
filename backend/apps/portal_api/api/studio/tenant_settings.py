@@ -22,10 +22,12 @@ from apps.portal_api.wiring.studio import (
     get_wait_phrases_service,
 )
 from hisar_core.identity import Principal
+from modules.platform.contract import ApprovalRules
 from modules.studio.contract import (
     AgentInstructions,
     AssistantPublishing,
     GeneralAssistant,
+    PublishRules,
     TenantWaitPhrase,
     TenantWaitPhrases,
     WaitKind,
@@ -78,9 +80,12 @@ async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depend
                                                     **body.model_dump(include={"require_eval"})))
 
 
-def _rules_out(rules, four_eyes) -> PublishRulesOut:
+def _rules_out(rules: PublishRules, four_eyes: ApprovalRules) -> PublishRulesOut:
+
     """Yayın kuralları (studio) + dört göz bayrakları (platform onay sözleşmesi); API biçimi değişmedi."""
-    return PublishRulesOut(**rules.__dict__, **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()})
+    return PublishRulesOut.model_validate({**rules.__dict__,
+                                           **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()}})
+
 
 
 

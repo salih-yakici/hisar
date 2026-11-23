@@ -1,3 +1,5 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.schemas import ApiKeyCreatedOut, ApiKeyCreateIn, ApiKeyOut
@@ -11,7 +13,7 @@ from modules.platform.services.api_keys import ApiKeysService
 router = APIRouter(prefix="/api-keys")
 
 
-def _out(k: ApiKey) -> dict:
+def _out(k: ApiKey) -> dict[str, Any]:
     return {"id": k.id, "name": k.name, "masked": k.masked, "max_budget": k.max_budget, "rpm_limit": k.rpm_limit,
             "spend": k.spend, "status": k.status, "created_at": k.created_at}
 

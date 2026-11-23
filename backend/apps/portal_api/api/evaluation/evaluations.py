@@ -1,5 +1,6 @@
 """Asistan değerlendirmesi uçları (ADR-024, docs/03 › Değerlendirme). Hepsi /assistants/{id}/eval altında:
 ters vekilde yeni yol açılmaz (/api/assistants/ öneki zaten izinli)."""
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -20,7 +21,7 @@ from apps.portal_api.api.evaluation.schemas import (
     EvalSuggestIn,
 )
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.assistants import _definition_in
+from apps.portal_api.api.studio.assistants import definition_in
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.wiring.conversations import get_feedback_service
 from apps.portal_api.wiring.evaluation import get_evaluation_service
@@ -54,7 +55,7 @@ def result_out(r: CaseResult) -> EvalResultOut:
     return EvalResultOut.of(r, verdict=r.verdict.value, steps=[step_out(_step(s)) for s in r.steps])
 
 
-def _step(d: dict) -> ChatStep:
+def _step(d: dict[str, Any]) -> ChatStep:
     return ChatStep(str(d.get("tool", "")), d.get("arguments") or {}, bool(d.get("ok")), d.get("error"),
                     bool(d.get("pending")), d.get("message"), d.get("count"), bool(d.get("empty")),
                     bool(d.get("dry_run")), None, tuple(_step(c) for c in d.get("steps") or ()))
@@ -103,7 +104,7 @@ async def runs(assistant_id: UUID, principal: Principal = Depends(current_princi
 @router.post("/runs", response_model=EvalRunOut, status_code=202)
 async def start(assistant_id: UUID, body: EvalRunIn, principal: Principal = Depends(current_principal),
                 svc: Evaluations = Depends(get_evaluation_service)):
-    draft = (_definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
+    draft = (definition_in(body.draft.definition), body.draft.collection_ids) if body.draft else None
     run = await svc.start(principal, assistant_id, draft, body.target, body.repeats)
     return JSONResponse(run_out(run).model_dump(mode="json"), status_code=202)
 
