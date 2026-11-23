@@ -35,7 +35,7 @@ class LimitsService:
         }
 
     async def change(self, tenant_id: UUID, limit: Limit, value: int, actor: str, reason: str,
-                     within_bounds: bool = False) -> int:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     *, within_bounds: bool = False) -> int:
         """Kiracı değerini değiştirir; eski değeri döner. Gevşetme süreci kuralları burada. `within_bounds`: kurumun
         kendi değişikliği (OT O4 §10) — yalnızca platform aralığı (`BOUNDS`) geçerli, iki kat kuralı yok."""
         if scope_of(limit) is Scope.GLOBAL:

@@ -113,7 +113,7 @@ class AgentEngine:
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: ApprovalDecision | None = None, depth: int = 0, chain: tuple[str, ...] = (),
                   deadline: float | None = None, scope: ApprovalScope | None = None,
-                  result: AgentResult | None = None, resuming: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                  result: AgentResult | None = None, *, resuming: bool = False,
                   shared: SharedSessions | None = None, response_format: Any = None) -> AgentResult:
         """Alt asistan çalıştırması (ADR-047, ADR-054; H20 adım 5): `depth` zincirdeki yeri, `chain` üstteki
         asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı (bekleyen işlem
@@ -134,9 +134,10 @@ class AgentEngine:
         budget = input_budget(self._model_context(assistant.model), output_cap,
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
-        chosen, spare, blocked = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
+        chosen, spare, blocked = await self._setup.mcp_bindings(ctx, assistant,
+                                                                allow_write=write != "deny" and assistant.mcp_write
                                                                 and not assistant.subtasks,
-                                                                current_question(messages))
+                                                                question=current_question(messages))
         mcp, result.mcp_tools_dropped = fit_tool_schemas(  # şemalar büyük olabilir; sığmayan araç verilmez
             chosen, budget * await self._limits.get(tenant, Limit.MCP_SCHEMA_BUDGET_PCT) // 100)
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
@@ -145,7 +146,7 @@ class AgentEngine:
         code = (shared.code if assistant.code_exec else None) if shared else await self._setup.code_tools(
             ctx, assistant, attachments or [], depth)
         # Tarayıcı (TA): yalnızca kök çalıştırmada; yazma kapalıysa (kanal / kademe) yazan araçlar verilmez
-        own_browser = await self._setup.browser_tools(ctx, assistant, write != "deny"
+        own_browser = await self._setup.browser_tools(ctx, assistant, write=write != "deny"
                                                       and not assistant.browser_read_only) if depth == 0 else None
         browser = scoped_browser(own_browser, shared, assistant, write)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
@@ -264,7 +265,7 @@ class AgentEngine:
                 await sink(event)
             messages = await self._setup.prefetch(toolbox, result, messages, timeout_s,
                                                   str(ctx.run_id) if ctx.run_id else None)
-            result.steps[-1] = seal_step(result.steps[-1], assistant.sealed, assistant.hide_tools)
+            result.steps[-1] = seal_step(result.steps[-1], sealed=assistant.sealed, hide_tools=assistant.hide_tools)
             if sink is not None:
                 last = result.steps[-1]
                 await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
@@ -294,7 +295,7 @@ class AgentEngine:
                                      fallback=fallback, on_event=partial(trace_event, result),
                                      proposed=lambda: result.pending_action is not None, now=now)
 
-        def execute(name: str, confirmed: bool = False):  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+        def execute(name: str, *, confirmed: bool = False):
             async def call(args: dict) -> str:
                 return await toolbox.run(name, args, confirmed=confirmed)
             return call
@@ -315,12 +316,14 @@ class AgentEngine:
         if long_memory is not None:
             long_memory.add_step = tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in long_memory.tools().items()})
-        layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name, True)))
+        layers = tool_layers(tool_run, lambda name: hisar_tool(tools[name].metadata["openai"], execute(name,
+                                                                                                       confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary = await summary_layer(model, self._limits, tenant, room, history_cap if summarize_history else None)
         pages = await page_cleanup(self._limits, tenant, tools) if browser is not None else None
         agent = build_agent(model, list(tools.values()), system_prompt, [
-            middleware, *([summary] if summary else []), context_budget(room, measured, pages), *plan_layer(plan_on),
+            middleware, *([summary] if summary else []), context_budget(room, measured, pages),
+            *plan_layer(enabled=plan_on),
             *await limit_layer(self._limits, tenant, shared, allowed, browser), *layers],
             checkpointer=saver, context_schema=RunContext, response_format=response_format)
         config: dict = {"recursion_limit": recursion_limit(agent, max_turns)}
@@ -383,8 +386,9 @@ class AgentEngine:
                 answer = answer.strip() or AWAITING_APPROVAL
             elif ctx.thread is None:
                 await saver.adelete_thread(thread)           # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
-        result = await finish_answer(result, answer, assistant, toolbox.sources, collections, attached, caller,
-                                     self._library)
+        result = await finish_answer(result, answer, assistant, toolbox.sources, collections, attached=attached,
+                                     caller=caller,
+                                     library=self._library)
         if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
             # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
             await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})

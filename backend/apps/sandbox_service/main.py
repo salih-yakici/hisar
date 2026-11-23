@@ -49,7 +49,7 @@ def create_app() -> FastAPI:
             with metrics.serve(settings.metrics_port):
                 yield
 
-    app = FastAPI(title="Hisar sandbox-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    app = FastAPI(title="Hisar sandbox-service", lifespan=lifespan, **docs_urls(expose=settings.expose_api_docs))
     errors.install(app, "sandbox-service", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(sessions.router)

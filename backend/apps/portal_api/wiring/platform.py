@@ -187,7 +187,7 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
         "agent_action": actions.apply,                      # KK-B: asistan işlemine ikinci onay
         "resource_delete": resource_delete,                 # YT3 K13: kaynak düzeyinde kalıcı silme
         "publish_rules": lambda a, cr: assistants.save_publish_rules(
-            a, cr.payload["min_eval_score"], cr.payload["require_eval"],
-            {k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),
+            a, cr.payload["min_eval_score"], require_eval=cr.payload["require_eval"],
+            flags={k: v for k, v in cr.payload.items() if k in ("publish", "write", "skills", "rules")}, approved=cr),
     }
     return ChangeRequestsService(scope, appliers)

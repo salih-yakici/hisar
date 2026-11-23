@@ -68,8 +68,8 @@ async def test_create_list_get(scope):
     owner, other = scope.actor(), scope.actor(scope.globex)
     async with made(scope) as m:
         name = f"Sözleşme {uuid4().hex[:8]}"
-        open_ = await svc.create(owner, f"  {name}   açık ", "  ", [], True,
-                                 LevelGroups(view=["denetim"], edit=["editor"], delete=["silici"]))
+        open_ = await svc.create(owner, f"  {name}   açık ", "  ", [], api_access=True,
+                                 levels=LevelGroups(view=["denetim"], edit=["editor"], delete=["silici"]))
         m.track(scope.acme, open_.id)
         assert (open_.name, open_.description, open_.allowed_groups, open_.view_groups, open_.edit_groups,
                 open_.delete_groups, open_.api_access) == (f"{name} açık", None, (), ("denetim",), ("editor",),

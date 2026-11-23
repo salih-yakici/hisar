@@ -112,13 +112,13 @@ class OpsConsoleService:
         slugs = {r["tenant_id"]: r["slug"] for r in await self._directory.list()}
         return [{**q, "tenant_slug": slugs.get(q["tenant_id"])} for q in await self._mcp_queue.pending()]
 
-    async def mcp_review(self, connection_id: UUID, approve: bool, actor: str, note: str | None) -> McpConnection:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def mcp_review(self, connection_id: UUID, *, approve: bool, actor: str, note: str | None) -> McpConnection:
         tenant_id = await self._mcp_queue.tenant_of(connection_id)
         if tenant_id is None:
             raise AppError("not_found", 404, "Bağlantı bulunamadı")
         if not approve:
             note = _reason(note or "")
-        return await self._mcp.review(tenant_id, connection_id, approve, actor, note)
+        return await self._mcp.review(tenant_id, connection_id, approve=approve, actor=actor, note=note)
 
     # --- yardımcılar --------------------------------------------------------------------------------
     async def _entry(self, slug: str) -> dict:

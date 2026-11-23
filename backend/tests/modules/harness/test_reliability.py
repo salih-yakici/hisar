@@ -180,15 +180,15 @@ def test_file_link_after_successful_code_step_is_allowed():
     ok = ToolMessage(content="tamam", name="run_code", tool_call_id="c1")
     failed = ToolMessage(content="hata", name="run_code", tool_call_id="c2", status="error")
     search = ToolMessage(content="x", name="search_documents", tool_call_id="c3")
-    assert response_problem(reply, False, produced_file([failed, ok])) is None
-    assert response_problem(reply, False, produced_file([failed, search])) == "fabricated_file"
-    assert response_problem(reply, True, produced_file([])) == "fabricated_file"   # tur sınırında da
+    assert response_problem(reply, limited=False, file_made=produced_file([failed, ok])) is None
+    assert response_problem(reply, limited=False, file_made=produced_file([failed, search])) == "fabricated_file"
+    assert response_problem(reply, limited=True, file_made=produced_file([])) == "fabricated_file"   # tur sınırında da
     code_in_answer = AIMessage(content="```python\ndf.to_excel('output/b.xlsx')\n```\nBu kod çalıştırılacak.")
-    assert response_problem(code_in_answer, False, produced_file([])) == "fabricated_file"   # aracı çağırmadan kod
+    assert response_problem(code_in_answer, limited=False, file_made=produced_file([])) == "fabricated_file"   # aracı çağırmadan kod
     plain_code = AIMessage(content="```python\nprint(6*7)\n```")
-    assert response_problem(plain_code, False, produced_file([])) is None          # kod yazdırmak serbest
+    assert response_problem(plain_code, limited=False, file_made=produced_file([])) is None          # kod yazdırmak serbest
     external = AIMessage(content="Kaynak: [rapor](https://ornek.com/rapor.pdf)")
-    assert response_problem(external, False, produced_file([])) is None            # dış bağlantı serbest
+    assert response_problem(external, limited=False, file_made=produced_file([])) is None            # dış bağlantı serbest
 
 
 async def test_fabricated_approval_is_retried_then_honest_message():
@@ -219,7 +219,7 @@ def test_approval_claim_detection(text, flagged):
 
     from modules.harness.services.harness import response_problem
 
-    assert (response_problem(AIMessage(content=text), False) == "fabricated_approval") is flagged
+    assert (response_problem(AIMessage(content=text), limited=False) == "fabricated_approval") is flagged
 
 
 def test_approval_request_is_allowed_when_this_run_proposed_one():
@@ -228,9 +228,9 @@ def test_approval_request_is_allowed_when_this_run_proposed_one():
 
     from modules.harness.services.harness import AWAITING_APPROVAL, response_problem
 
-    assert response_problem(AIMessage(content=AWAITING_APPROVAL), False, proposed=True) is None
+    assert response_problem(AIMessage(content=AWAITING_APPROVAL), limited=False, proposed=True) is None
     tool_call = AIMessage(content="Onayına sunuyorum.", tool_calls=[{"id": "c1", "name": "mcp_x", "args": {}}])
-    assert response_problem(tool_call, False) is None              # metinle birlikte araç çağrısı: gerçek öneri
+    assert response_problem(tool_call, limited=False) is None              # metinle birlikte araç çağrısı: gerçek öneri
 
 
 async def test_problems_reach_metadata_without_content():
@@ -267,8 +267,8 @@ def test_pathless_delivery_claim(text, flagged):
 
     from modules.harness.services.harness import response_problem
 
-    assert (response_problem(AIMessage(content=text), False, file_made=False) == "fabricated_file") is flagged
-    assert response_problem(AIMessage(content=text), False, file_made=True) != "fabricated_file"   # dosya varsa
+    assert (response_problem(AIMessage(content=text), limited=False, file_made=False) == "fabricated_file") is flagged
+    assert response_problem(AIMessage(content=text), limited=False, file_made=True) != "fabricated_file"   # dosya varsa
 
 
 async def test_conditional_promise_is_not_retried():

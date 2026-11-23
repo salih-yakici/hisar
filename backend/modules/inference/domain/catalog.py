@@ -48,7 +48,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
         _dimensions(key, spec)
         prices = [spec.get("price_in"), spec.get("price_out")]
         if audio:
-            _audio_spec(key, spec, customer)
+            _audio_spec(key, spec, customer=customer)
             prices[1] = 0
         elif customer and any(v is None for v in prices):
             raise ModelCatalogError(f"{key}: kurum modeli fiyat ister (price_in, price_out; 1M token)")
@@ -118,7 +118,7 @@ def _dimensions(key: str, spec: dict) -> None:
         raise ModelCatalogError(f"{key}: gömme modeli dimensions (vektör boyu, pozitif tam sayı) ister")
 
 
-def _audio_spec(key: str, spec: dict, customer: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _audio_spec(key: str, spec: dict, *, customer: bool) -> None:
     """Ses modeli (ADR-088): `family` bağdaştırıcıyı seçer; tek fiyat (price_in) — transcription 1 dakika, speech
     1M karakter; bağlam ve çıktı fiyatı yok."""
     if not isinstance(spec.get("family"), str) or not _KEY.fullmatch(spec["family"]):

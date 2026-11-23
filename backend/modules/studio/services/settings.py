@@ -17,12 +17,13 @@ class GeneralAssistantService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.general_assistant.get()
 
-    async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None) -> GeneralAssistantSettings:
         actor.require(Perm.ASSISTANTS_MANAGE)
         text = clean_instructions(instructions)
         async with self._scope(actor.tenant_id) as uow:
             user = await uow.users.get_by_subject(actor.subject)
-            await uow.general_assistant.save(enabled, text, user.email if user else actor.subject)
+            await uow.general_assistant.save(enabled=enabled, instructions=text,
+                                             actor=user.email if user else actor.subject)
             await uow.audit.append("general_assistant.changed", actor_type="user", user_id=user.id if user else None,
                                    detail={"enabled": enabled, "instructions": bool(text)})
             return await uow.general_assistant.get()

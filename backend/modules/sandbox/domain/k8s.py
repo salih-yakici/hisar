@@ -51,8 +51,8 @@ def namespace(tenant_id: str) -> dict:
                          "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
 
 
-def template_name(limits: Limits, images: Images, network: bool = False, workspace_mb: int | None = None,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-                  browser: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def template_name(limits: Limits, images: Images, *, network: bool = False, workspace_mb: int | None = None,
+                  browser: bool = False) -> str:
     """Sınırlar ve imajlar değişince yeni şablon (ve havuz): eski havuzdaki hazır sandbox'lar yeni sınırla açılmaz.
     Ağlı (`-net`): çıkışı yalnızca vekile, belirteç claim'in ortamında (M1 adım 4, K5). Kalıcı alanlı (`-ws`):
     /workspace konuşmanın kalıcı diski (M1 adım 5). Tarayıcılı (`-br`, her zaman ağlı): sandboxd'nin yanında Playwright
@@ -75,8 +75,8 @@ def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspace
                               "persistentvolumeclaims": str(workspaces)}}}
 
 
-def template(tenant_id: str, limits: Limits, images: Images, network: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-             workspace_mb: int | None = None, browser: bool = False) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def template(tenant_id: str, limits: Limits, images: Images, *, network: bool = False,
+             workspace_mb: int | None = None, browser: bool = False) -> dict:
     """`browser`: ağlı şablonun tarayıcılı eşi (TA) — sandboxd'nin payı küçük, kalan CPU ve bellek tarayıcı
     konteynerinin; ağ politikası tarayıcı portunu da yalnızca sandbox-service'e açar."""
     if browser and not (network and images.browser):
@@ -137,7 +137,8 @@ def template(tenant_id: str, limits: Limits, images: Images, network: bool = Fal
                                          "spec": {"accessModes": ["ReadWriteOnce"],
                                                   "resources": {"requests": {"storage": f"{workspace_mb}Mi"}}}}]
     return {"apiVersion": EXT, "kind": "SandboxTemplate",
-            "metadata": {"name": template_name(limits, images, network, workspace_mb, browser),
+            "metadata": {"name": template_name(limits, images, network=network, workspace_mb=workspace_mb,
+                                               browser=browser),
                          "namespace": namespace_of(tenant_id)},
             "spec": spec}
 
@@ -166,16 +167,16 @@ def _add_browser(pod: dict, limits: Limits, images: Images) -> None:
                        {"name": "shm", "emptyDir": {"medium": "Memory", "sizeLimit": "256Mi"}}]
 
 
-def variants(network_enabled: bool, workspace_mb: int | None) -> list[tuple[bool, int | None]]:  # noqa: FBT001 DZ2 taban (ADR-094)
+def variants(*, network_enabled: bool, workspace_mb: int | None) -> list[tuple[bool, int | None]]:
     """Kurumun alanındaki şablonlar: ağsız; vekil varsa ağlı; kalıcı alan isteniyorsa ikisinin kalıcı eşi."""
     nets = (False, True) if network_enabled else (False,)
     return [(n, w) for n in nets for w in ((None, workspace_mb) if workspace_mb else (None,))]
 
 
-def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, network: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-              workspace_mb: int | None = None, browser: bool = False) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, *, network: bool = False,
+              workspace_mb: int | None = None, browser: bool = False) -> dict:
     """Yalnızca ağsız geçici şablonun havuzu dolu; ağlı (claim ortamı, K5) ve kalıcı alanlı (konuşmaya bağlı) boş."""
-    name = template_name(limits, images, network, workspace_mb, browser)
+    name = template_name(limits, images, network=network, workspace_mb=workspace_mb, browser=browser)
     return {"apiVersion": EXT, "kind": "SandboxWarmPool",
             "metadata": {"name": name, "namespace": namespace_of(tenant_id)},
             "spec": {"replicas": replicas, "sandboxTemplateRef": {"name": name}}}

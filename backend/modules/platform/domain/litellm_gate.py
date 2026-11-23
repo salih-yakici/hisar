@@ -94,7 +94,7 @@ def _key_generate(body: Any) -> None:
         raise DeniedError("anahtar bir takıma bağlı olmalı")
 
 
-def _model_write(body: Any, rules: GateRules, update: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _model_write(body: Any, rules: GateRules, *, update: bool) -> None:
     body = _fields(body, {"model_name", "litellm_params", "model_info"}, {"model_name", "litellm_params"})
     if canonical(body["model_name"], body["litellm_params"]) not in rules.deployments:
         raise DeniedError("model kaydı katalogdaki dağıtımla aynı değil")

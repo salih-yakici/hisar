@@ -36,10 +36,10 @@ async def test_budget_dedupe_and_lowering(app_engine, tenants):
         assert (await s.execute(text("SELECT count(*) FROM task_auto_writes WHERE task_id = :i"),
                                 {"i": task.id})).scalar_one() == 0
 
-    assert await store.finish(acme, task.id, first, False, 2) is False                    # tek hata: inmez
+    assert await store.finish(acme, task.id, first, ok=False, failures_to_lower=2) is False                    # tek hata: inmez
     assert await store.blocked(acme, task.id, uuid.uuid4(), a, 5, 50, 24) is None           # başarısız tekrar sayılmaz
     third = await store.record(acme, task.id, uuid.uuid4(), "jira", "transition", a, "kc-1", "jira-asistani")
-    assert await store.finish(acme, task.id, third, False, 2) is True                     # ikinci hata: kademe 2
+    assert await store.finish(acme, task.id, third, ok=False, failures_to_lower=2) is True                     # ikinci hata: kademe 2
     async with tenant_session(sessions, acme) as s:
         lowered = await PgTaskRepository(s, acme).get(task.id)
         audit = (await s.execute(text("SELECT action FROM audit_log WHERE tenant_id = :t AND resource = :r"),
@@ -49,7 +49,7 @@ async def test_budget_dedupe_and_lowering(app_engine, tenants):
     assert lowered.level == 2 and lowered.lowered_reason
     assert audit.count("task.auto_write") == 3 and "task.level_lowered" in audit
     assert all(len(h) == 64 for h in stored)                                              # argüman yok, özet
-    assert await store.finish(acme, task.id, third, False, 2) is False                    # zaten inmiş
+    assert await store.finish(acme, task.id, third, ok=False, failures_to_lower=2) is False                    # zaten inmiş
 
 
 async def test_task_autonomy_change_request_is_stored(app_engine, tenants):
@@ -119,7 +119,7 @@ async def test_weekly_counts_per_owner(app_engine, tenants):
         await repo.set_level(task.id, 2, "iniş")
     store, run = PgTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
     first = await store.record(acme, task.id, run, "jira", "t", "a" * 64, "kc-hafta", "x")
-    await store.finish(acme, task.id, first, False, 5)
+    await store.finish(acme, task.id, first, ok=False, failures_to_lower=5)
     await store.record(acme, task.id, run, "jira", "t", "b" * 64, "kc-hafta", "x")
     async with tenant_session(sessions, acme) as s:
         assert await PgTaskRepository(s, acme).weekly("kc-hafta") == [("kc-hafta", 2, 1, 1)]

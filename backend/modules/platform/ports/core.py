@@ -36,7 +36,7 @@ from modules.studio.contract import AssistantLookup, GeneralAssistantLookup
 
 
 class IdentityProvider(Protocol):
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",  # noqa: FBT001 DZ2 taban (ADR-094)
+    def authorization_url(self, login: LoginState, *, register: bool, lang: str = "tr",
                           login_hint: str | None = None, idp_hint: str | None = None) -> str:
         """lang: giriş sayfasının dili (portalda seçilen; ADR-023); login_hint: kurum bulma adımındaki e-posta;
         idp_hint: kurumun SSO sağlayıcısı (Keycloak doğrudan ona yönlendirir; YT1)."""
@@ -271,7 +271,7 @@ class SsoRepository(Protocol):
 
     async def submit(self, actor: str) -> None: ...
 
-    async def review(self, approved: bool, actor: str, note: str | None) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def review(self, *, approved: bool, actor: str, note: str | None) -> None: ...
 
     async def unlink(self, actor: str, note: str) -> None: ...
 
@@ -281,7 +281,7 @@ class SsoRepository(Protocol):
 
     async def clear_legacy_group_map(self) -> None: ...
 
-    async def set_enabled(self, enabled: bool) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set_enabled(self, *, enabled: bool) -> None: ...
 
     async def delete(self) -> None: ...
 
@@ -312,7 +312,7 @@ class ApiKeyGateway(Protocol):
     async def delete_key(self, key_id: str) -> None: ...
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                              ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
                               max_budget: float | None = None) -> tuple[str, str]:
         """(anahtar kimliği, ham anahtar). metadata.purpose = portal-chat; `task_id` verilirse task (OT O1);
@@ -324,7 +324,7 @@ class ApiKeyGateway(Protocol):
         ...
 
     async def create_embed_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
-                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:  # noqa: FBT001 DZ2 taban (ADR-094)
+                               groups: tuple[str, ...], *, restricted: bool, ttl_s: int) -> tuple[str, str]:
         """Gömme anahtarı: metadata.purpose = embed, yalnızca bu asistan (agent-service zorlar)."""
         ...
 
@@ -350,7 +350,7 @@ class Notifier(Protocol):
         ...
 
     async def change_decided(self, to: str, tenant_name: str, kind_label: str, target_label: str,
-                             approved: bool, note: str | None) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+                             *, approved: bool, note: str | None) -> None: ...
 
     async def restore_notice(self, to: str, tenant_name: str, assistant_name: str, version: int) -> None:
         """Dört göz açıkken acil geri dönüş (onaysız) bildirimi."""
@@ -365,7 +365,7 @@ class Notifier(Protocol):
         ...
 
     async def task_result(self, to: str, tenant_name: str, task_id: str, task_name: str, text: str,
-                          truncated: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+                          *, truncated: bool) -> None:
         """TB3: tamamlanan görev koşusunun cevabı — kurumun koruma kurallarıyla MASKELİ metin; ek yok, bağlantı var."""
         ...
 

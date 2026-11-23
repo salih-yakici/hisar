@@ -138,8 +138,10 @@ class McpService:
                        context: str | None, mode: IdentityMode, oauth_client: dict) -> UUID:
         """Saga'nın ilk adımı (DZ3 A3): satır (tekillik ve sınır aynı işlemde), şifreli sır ve açılış işi tek
         transaction'da. LiteLLM'e burada gidilmez."""
-        client, client_secret = (await resolve_client(self._oauth, self._box is not None, self._redirect_uri,
-                                                      self._resolver, self._dev_hosts, url, name, oauth_client)
+        client, client_secret = (await resolve_client(self._oauth, can_seal=self._box is not None,
+                                                      redirect_uri=self._redirect_uri,
+                                                      resolver=self._resolver, dev_hosts=self._dev_hosts, url=url,
+                                                      name=name, manual=oauth_client)
                                  if mode.links_users else (None, None))
         sname = server_name(actor.tenant_id, slug)
         async with self._scope(actor.tenant_id) as uow:
@@ -305,7 +307,7 @@ class McpService:
             await uow.audit.append("mcp.deleted", resource=str(connection_id), actor_type="user",
                                    detail={"by": actor.subject})
 
-    async def review(self, tenant_id: UUID, connection_id: UUID, approve: bool, actor: str,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def review(self, tenant_id: UUID, connection_id: UUID, *, approve: bool, actor: str,
                      note: str | None = None) -> McpConnection:
         """Operatör (CLI). Onay tek başına araç açmaz: kurum salt okunur araçları ayrıca seçer."""
         async with self._scope(tenant_id) as uow:

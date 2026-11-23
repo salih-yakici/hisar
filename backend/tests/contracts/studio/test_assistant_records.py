@@ -77,7 +77,7 @@ async def test_general_assistant_lookup_defaults_and_is_per_tenant(scope):
     assert isinstance(before, GeneralAssistantSettings)
     try:
         async with scope.scope(scope.acme) as uow:
-            await uow.general_assistant.save(False, "Kısa yaz", "test")
+            await uow.general_assistant.save(enabled=False, instructions="Kısa yaz", actor="test")
         async with scope.scope(scope.acme) as uow:
             got = await uow.general_assistant.get()
             assert (got.enabled, got.instructions, got.changed_by) == (False, "Kısa yaz", "test")
@@ -85,7 +85,7 @@ async def test_general_assistant_lookup_defaults_and_is_per_tenant(scope):
             assert (await uow.general_assistant.get()) == before         # başka kurumu etkilemez
     finally:
         async with scope.scope(scope.acme) as uow:
-            await uow.general_assistant.save(True, "", "test")
+            await uow.general_assistant.save(enabled=True, instructions="", actor="test")
     if scope.fake:                                                       # satırsız kurum: açık, talimatsız
         assert (before.enabled, before.instructions) == (True, "")
 

@@ -44,7 +44,8 @@ async def general_assistant(principal: Principal = Depends(current_principal),
 async def save_general_assistant(body: GeneralAssistantIn, principal: Principal = Depends(current_principal),
                                  svc: GeneralAssistant = Depends(get_general_assistant_service)):
     """owner/admin: genel asistanı aç / kapat, kurum talimatını değiştir (temel talimatın ardına eklenir)."""
-    return GeneralAssistantOut(**(await svc.save(principal, body.enabled, body.instructions)).__dict__)
+    return GeneralAssistantOut(**(await svc.save(
+        principal, **body.model_dump(include={"enabled", "instructions"}))).__dict__)
 
 
 @router.get("/me/agent-settings", response_model=AgentSettingsOut)
@@ -73,7 +74,8 @@ async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depend
                              svc: AssistantPublishing = Depends(get_publishing_service)):
     """owner/admin: asgari değerlendirme skoru, değişiklikten sonra değerlendirme zorunluluğu."""
     flags = {k.removeprefix("four_eyes_"): v for k, v in body.model_dump().items() if k.startswith("four_eyes_")}
-    return _rules_out(*await svc.save_publish_rules(principal, body.min_eval_score, body.require_eval, flags))
+    return _rules_out(*await svc.save_publish_rules(principal, body.min_eval_score, flags=flags,
+                                                    **body.model_dump(include={"require_eval"})))
 
 
 def _rules_out(rules, four_eyes) -> PublishRulesOut:

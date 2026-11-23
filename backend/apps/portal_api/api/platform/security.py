@@ -29,18 +29,18 @@ _CSRF_EXEMPT = {"/auth/backchannel-logout", "/v1/embed/sessions", "/embed/v1/cha
 _CSRF_EXEMPT_PREFIXES = ("/v1/tasks/",)
 
 
-def cookie_name(base: str, secure: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def cookie_name(base: str, *, secure: bool) -> str:
     """`__Host-` öneki (docs/09 Y7): tarayıcı yalnızca Secure, Path=/ ve Domain'siz çerezi kabul eder; alt alan adı
     çerezi ezemez. Yerelde (http, Secure yok) önek geçersiz olduğundan düz ad."""
     return f"__Host-{base}" if secure else base
 
 
 def session_cookie() -> str:
-    return cookie_name(_SESSION, get_portal_settings().session_cookie_secure)
+    return cookie_name(_SESSION, secure=get_portal_settings().session_cookie_secure)
 
 
 def login_cookie() -> str:
-    return cookie_name(_LOGIN, get_portal_settings().session_cookie_secure)
+    return cookie_name(_LOGIN, secure=get_portal_settings().session_cookie_secure)
 
 
 async def require_csrf(request: Request) -> None:

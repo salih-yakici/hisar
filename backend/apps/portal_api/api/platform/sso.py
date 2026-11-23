@@ -55,7 +55,7 @@ async def submit(principal: Principal = Depends(current_principal), svc: SsoServ
 async def set_enabled(body: SsoEnabledIn, principal: Principal = Depends(current_principal),
                       svc: SsoService = Depends(get_sso_service)):
     """Owner: etkin SSO'yu kapat / aç (kapalıyken sağlayıcıdan gelen girişler kuruma bağlanmaz)."""
-    return _out(await svc.set_enabled(principal, body.enabled))
+    return _out(await svc.set_enabled(principal, **body.model_dump(include={"enabled"})))
 
 
 @router.delete("", status_code=204)

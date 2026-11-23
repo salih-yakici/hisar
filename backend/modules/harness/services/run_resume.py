@@ -18,7 +18,8 @@ async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext,
     Durum yoksa (süre doldu, süpürüldü, eski kayıt) işlem başarısız sayılır ve süresi doldu denir."""
     caller = ctx.caller
     assert pending_actions is not None and caller.user is not None
-    pending = await pending_actions.decide(caller.tenant_id, action.id, caller.user, assistant.slug, action.approved,
+    pending = await pending_actions.decide(caller.tenant_id, action.id, caller.user, assistant.slug,
+                                           approve=action.approved,
                                            again=ctx.recovering, edited=action.kind == DecisionKind.EDIT)
     state = await saver.aget_tuple({"configurable": {"thread_id": pending.thread_id}}) \
         if saver is not None and pending.thread_id else None

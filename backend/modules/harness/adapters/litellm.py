@@ -85,7 +85,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
                 head += await anext(raw)
             except StopAsyncIteration:
                 break
-            done, events, marked, finish = _scan(head, events, marked)
+            done, events, marked, finish = _scan(head, events, marked=marked)
             if finish and marked:
                 raise block_error(marked if isinstance(marked, str) else "")
             if done:
@@ -96,7 +96,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
     return _relay(head, raw, r)
 
 
-def _scan(head: bytes, seen: int, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
     """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
     complete = head.split(b"\n\n")[:-1]
     finish = None

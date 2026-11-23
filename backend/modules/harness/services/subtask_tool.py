@@ -63,9 +63,9 @@ def output_text(sub: AgentResult, limit: int) -> str:
 def scoped_browser(own: Any, shared: SharedSessions | None, assistant: AssistantDefinition, write: str) -> Any:
     """Bu çalıştırmanın tarayıcı görünümü: alt görev kökün oturumunu kapsamıyla; orkestratörde yazma yok."""
     if shared is not None and shared.browser is not None and assistant.browser:
-        return shared.browser.scoped(write != "deny" and shared.browser_write)
+        return shared.browser.scoped(write=write != "deny" and shared.browser_write)
     if own is not None and assistant.subtasks:
-        return own.scoped(False)
+        return own.scoped(write=False)
     return own
 
 
@@ -132,7 +132,7 @@ class SubTaskTool:
                 scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
                                       approvals.claimed) if self.pausable else None
                 write = self.resolver.sub_write(ctx, replace(scoped, mcp_write=scoped.mcp_write or allow_write),
-                                                scope is not None)
+                                                approvals=scope is not None)
                 limit = float(await self.limits.get(tenant, Limit.DELEGATE_TIMEOUT_S))
                 if self.deadline is not None:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))

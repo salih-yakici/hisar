@@ -39,7 +39,7 @@ async def chat_stream(body: GeneralChatIn, principal: Principal = Depends(curren
     status_code=201,
     openapi_extra=UPLOAD_BODY,
 )
-async def upload_attachment(request: Request, raw: bool = False, principal: Principal = Depends(current_principal),  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+async def upload_attachment(request: Request, *, raw: bool = False, principal: Principal = Depends(current_principal),
                             svc: Attachments = Depends(get_attachment_service)):
     """Sohbete dosya ekle (ADR-038): metni çıkarılır. `raw=true` (hedef asistanda kod çalıştırma açık, ADR-042):
     ham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde

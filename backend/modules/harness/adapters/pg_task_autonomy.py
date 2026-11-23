@@ -54,7 +54,7 @@ class PgTaskAutonomy:
                 "run": str(run_id)}, "system")
         return write_id
 
-    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, ok: bool, failures_to_lower: int) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def finish(self, tenant_id: UUID, task_id: UUID, write_id: UUID, *, ok: bool, failures_to_lower: int) -> bool:
         """Sonuç yazılır; başarısızsa son 24 saatteki başarısız otomatik yazma sınıra ulaştıysa görev bir kademe iner
         (4 → 3, 3 → 2; neden + kademe geçmişi + denetim + sahibine bildirim). İndiyse True."""
         async with tenant_session(self._sessions, tenant_id) as s:

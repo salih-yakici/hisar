@@ -158,19 +158,19 @@ class LongMemory:
                 return NOT_ALLOWED
             exists = await self.store.aget(namespace, key) is not None
             if not exists and len(await self.store.asearch(namespace, limit=self.items_max)) >= self.items_max:
-                await self._step(step, note, False)
+                await self._step(step, note, ok=False)
                 return f"Araç başarısız: bellek dolu (en çok {self.items_max} not). Kullanıcı Belleğim'den silebilir."
             await self.store.aput(namespace, key, {"note": note, "assistant": self.assistant_name},
                                    ttl=self.ttl_minutes)
         except Exception:
             log.warning("agent.memory_write_failed", exc_info=True)
-            await self._step(step, note, False)
+            await self._step(step, note, ok=False)
             return "Araç başarısız: not kaydedilemedi. Kullanıcıya kaydedilemediğini söyle."
-        await self._step(step, note, True)
+        await self._step(step, note, ok=True)
         log.info("agent.tool", extra={"tool": step, "ok": True})
         return "Kaydedildi."
 
-    async def _step(self, step: str, note: str, ok: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _step(self, step: str, note: str, *, ok: bool) -> None:
         if self.add_step is not None:
             await self.add_step(Step(step, {"note": note}, ok, None if ok else "failed"))
 

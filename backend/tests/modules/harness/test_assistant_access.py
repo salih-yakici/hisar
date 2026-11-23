@@ -90,7 +90,7 @@ def test_task_key_carries_owner_identity_and_task():
     forged = asyncio.run(CallerService(Keys({"task_id": tid, "user": "kc-1"})).authenticate("k"))
     assert forged.task_id is None and forged.user is None and channel_of(forged, {}) == "api"
     # Kademe 0: görev kanalında yazma araçları modele hiç verilmez (asistanda onaylı yazma açık olsa da)
-    assert write_mode("task", True, True, True) == "deny"
+    assert write_mode("task", assistant_write=True, has_user=True, approvals_available=True) == "deny"
 
 
 async def test_archived_assistant_runs_in_no_channel():
@@ -115,7 +115,7 @@ async def test_archived_assistant_runs_in_no_channel():
 def test_task_level_decides_writes(level, assistant_write, approvals, expected):
     """OT O2: görev kanalında yazma kararı kademeden; araçların kurumca açılmış olması ayrıca gerekir."""
     from modules.harness.domain.policy import write_mode
-    assert write_mode("task", assistant_write, True, approvals, task_level=level) == expected
+    assert write_mode("task", assistant_write=assistant_write, has_user=True, approvals_available=approvals, task_level=level) == expected
 
 
 def test_task_level_only_from_task_key():
@@ -142,10 +142,10 @@ def test_task_level_only_from_task_key():
 def test_task_auto_needs_level_rule_and_user_identity():
     """OT O3: onaysız yazma yalnızca kademe 3 + `auto` kuralı + kullanıcı kimlikli bağlantı (ADR-072 K1)."""
     from modules.harness.domain.policy import task_auto
-    assert task_auto("task", 3, True, True)
-    assert not task_auto("task", 2, True, True)
-    assert not task_auto("task", 3, False, True)
-    assert not task_auto("task", 3, True, False)       # kurum kimliğiyle otonom yazma yok
-    assert not task_auto("api", 3, True, True)
-    assert task_auto("task", 4, False, True)           # kademe 4: kural gerekmez (OT O4)
-    assert not task_auto("task", 4, False, False)      # ama kullanıcı kimliği şart
+    assert task_auto("task", 3, rule_auto=True, per_user=True)
+    assert not task_auto("task", 2, rule_auto=True, per_user=True)
+    assert not task_auto("task", 3, rule_auto=False, per_user=True)
+    assert not task_auto("task", 3, rule_auto=True, per_user=False)       # kurum kimliğiyle otonom yazma yok
+    assert not task_auto("api", 3, rule_auto=True, per_user=True)
+    assert task_auto("task", 4, rule_auto=False, per_user=True)           # kademe 4: kural gerekmez (OT O4)
+    assert not task_auto("task", 4, rule_auto=False, per_user=False)      # ama kullanıcı kimliği şart

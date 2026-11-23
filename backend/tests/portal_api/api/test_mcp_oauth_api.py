@@ -154,7 +154,7 @@ async def test_member_links_only_approved_connection_by_slug(client, idp, world,
     r = await client.post("/mcp/oauth/start", json={"connection_slug": body["slug"]}, headers=CSRF)
     assert r.status_code == 404                                                   # bekleyen: üyeye görünmez
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
-    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), approve=True, actor="operator:test")
     r = await client.post("/mcp/oauth/start", json={"connection_slug": body["slug"], "return_to": "/chat"},
                           headers=CSRF)
     state = parse_qs(urlsplit(r.json()["authorize_url"]).query)["state"][0]
@@ -175,7 +175,7 @@ async def test_mixed_mode_reads_with_tenant_writes_with_user(client, idp, world,
     assert mcp_gw.servers[tenant_sid]["secret"] == "kurum" and mcp_gw.servers[user_sid]["auth"] == "oauth2"
     assert mcp_gw.servers[user_sid]["name"].endswith("_k")
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
-    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), approve=True, actor="operator:test")
     r = await client.put(f"/mcp/connections/{body['id']}/tools",
                          json={"tools": ["izin_bakiyesi"], "write_tools": ["izin_talebi_olustur"]}, headers=CSRF)
     assert r.status_code == 200, r.text
@@ -226,7 +226,7 @@ async def test_my_links_counts_and_revoke_all(client, idp, world, mcp_gw, resolv
     body = await _connect(client, USER_MODE)
     await _link(client, body["id"])
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
-    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), approve=True, actor="operator:test")
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     mine = (await client.get("/mcp/my-links")).json()
@@ -264,7 +264,7 @@ async def test_restricted_connection_links_only_for_its_users(client, idp, world
     body = await _connect(client, USER_MODE)
     await _link(client, body["id"])                                               # yönetici kataloğu okur
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
-    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), True, "operator:test")
+    await McpService(world, mcp_gw, resolver, catalog).review(t.id, UUID(body["id"]), approve=True, actor="operator:test")
     access = f"/mcp/connections/{body['id']}/access"
     assert (await client.put(access, json={"allowed_groups": ["ik"]}, headers=CSRF)).status_code == 200
     world.add_user(t, "u-satis", role=Role.MEMBER, groups=("satis",))

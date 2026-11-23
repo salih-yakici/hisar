@@ -86,31 +86,31 @@ async def test_embed_settings(scope):
         draft = await m.new()
         assert await svc.embed_settings(owner, draft.id) == EmbedSettings()
         with pytest.raises(AppError) as e:
-            await svc.save_embed_settings(owner, draft.id, True, ["https://ik.ornek.test"])
+            await svc.save_embed_settings(owner, draft.id, enabled=True, origins=["https://ik.ornek.test"])
         assert _code(e) == ("assistant_not_published", 409)
-        assert (await svc.save_embed_settings(owner, draft.id, False, [" https://IK.ornek.test/ "])).origins == (
+        assert (await svc.save_embed_settings(owner, draft.id, enabled=False, origins=[" https://IK.ornek.test/ "])).origins == (
             "https://ik.ornek.test",)                                        # kapalıyken yayın gerekmez
 
         live = await m.new(publish=True)
         async with scope.scope(scope.acme) as uow:                          # yayın ama test sürümü yok
             await uow.assistants.point(live.id, 1, test=False, production=True)
-        saved = await svc.save_embed_settings(owner, live.id, True, ["https://ik.ornek.test", "https://*.ornek.test"])
+        saved = await svc.save_embed_settings(owner, live.id, enabled=True, origins=["https://ik.ornek.test", "https://*.ornek.test"])
         assert saved == EmbedSettings(True, ("https://ik.ornek.test", "https://*.ornek.test"), False, "production")
         assert await svc.embed_settings(owner, live.id) == saved
         assert await svc.embed_settings(owner, draft.id) == EmbedSettings(False, ("https://ik.ornek.test",))
-        for call, code in ((svc.save_embed_settings(owner, live.id, True, ["https://a.test"], True),
+        for call, code in ((svc.save_embed_settings(owner, live.id, enabled=True, origins=["https://a.test"], write_enabled=True),
                             ("validation_error", 422)),                    # asistanda onaylı yazma yok
-                           (svc.save_embed_settings(owner, live.id, True, []), ("validation_error", 422)),
-                           (svc.save_embed_settings(owner, live.id, True, ["ftp://a.test"]), ("validation_error", 422)),
-                           (svc.save_embed_settings(member, live.id, False, []), ("forbidden", 403)),
+                           (svc.save_embed_settings(owner, live.id, enabled=True, origins=[]), ("validation_error", 422)),
+                           (svc.save_embed_settings(owner, live.id, enabled=True, origins=["ftp://a.test"]), ("validation_error", 422)),
+                           (svc.save_embed_settings(member, live.id, enabled=False, origins=[]), ("forbidden", 403)),
                            (svc.embed_settings(member, live.id), ("forbidden", 403)),
                            (svc.embed_settings(other, live.id), ("assistant_not_found", 404)),
-                           (svc.save_embed_settings(other, live.id, False, []), ("assistant_not_found", 404))):
+                           (svc.save_embed_settings(other, live.id, enabled=False, origins=[]), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code
         writer = await m.new(definition=Definition("strong", "Yazar", (), mcp_write=True), publish=True)
-        got = await svc.save_embed_settings(owner, writer.id, True, ["https://a.test"], True, "test")
+        got = await svc.save_embed_settings(owner, writer.id, enabled=True, origins=["https://a.test"], write_enabled=True, environment="test")
         assert (got.write_enabled, got.environment) == (True, "test")
 
 

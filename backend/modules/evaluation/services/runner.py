@@ -95,7 +95,8 @@ class EvalRunner:
         notes = (*c.notes, *(agent.notes if agent else ()))
         reason = " ".join(filter(None, [reason, *(f"({n})" for n in notes)]))
         return CaseResult(position, case.id, case.question, case.expected, case.refuse, reply.answer, verdict,
-                          reason, c.must_include_ok, c.source_ok, c.refuse_ok, passed(verdict, c, case.refuse, agent),
+                          reason, c.must_include_ok, c.source_ok, c.refuse_ok, passed(verdict, c, refuse=case.refuse,
+                                                                                      agent=agent),
                           tuple(sources), duration, reply.tokens, tuple(steps),
                           agent.tools_ok if agent else None, agent.behavior_ok if agent else None,
                           agent.budget_ok if agent else None, agent.step_count if agent else len(steps),

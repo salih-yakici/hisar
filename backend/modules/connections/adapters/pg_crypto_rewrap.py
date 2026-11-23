@@ -22,7 +22,7 @@ _MCP_SET = text("UPDATE mcp_connections SET secret_enc = :v WHERE tenant_id = :t
 
 
 async def rewrap(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID, crypto: TransitCrypto,
-                 check: bool) -> tuple[int, int]:  # noqa: FBT001 DZ2 taban (ADR-094)
+                 *, check: bool) -> tuple[int, int]:
     """(güncel biçimde olmayan, çevrilen)."""
     left = done = 0
     for select, update, context in ((_API, _API_SET, "{id}"), (_OAUTH, _OAUTH_SET, "oauth:{id}"),

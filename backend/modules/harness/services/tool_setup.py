@@ -78,7 +78,7 @@ class ToolSetup:
         """Kod çalıştırma araçları (ADR-042): asistanda açık ve sandbox bağlıysa (her kanalda, görevde de). Oturum
         tembel açılır."""
         caller = ctx.caller
-        if self._sandbox is None or not code_tools_allowed(assistant.code_exec):
+        if self._sandbox is None or not code_tools_allowed(assistant_code_exec=assistant.code_exec):
             return None
         tenant = caller.tenant_id
         get = self._limits.get
@@ -119,11 +119,11 @@ class ToolSetup:
                          output_chars=await get(tenant, Limit.CODE_OUTPUT_CHARS))
 
     async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
-                            write: bool) -> BrowserTools | None:  # noqa: FBT001 DZ2 taban (ADR-094)
+                            *, write: bool) -> BrowserTools | None:
         """Web tarayıcısı (TA, ADR-078): asistanda açık, kanal izinli, sandbox ve MCP istemcisi bağlı ve kurumun izin
         listesi boş değilse (tarayıcı ağsız açılmaz). Oturum ilk tarayıcı aracında açılır."""
         if self._sandbox is None or self._browser is None or self._sandbox_domains is None \
-                or not browser_tools_allowed(ctx.channel, assistant.browser):
+                or not browser_tools_allowed(ctx.channel, assistant_browser=assistant.browser):
             return None
         tenant, get = ctx.caller.tenant_id, self._limits.get
         domains = (await self._sandbox_domains.list(tenant))[:await get(tenant, Limit.SANDBOX_DOMAINS_PER_TENANT)]
@@ -153,7 +153,7 @@ class ToolSetup:
                                               run_id=run_id)
         return save
 
-    async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, allow_write: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def mcp_bindings(self, ctx: RunContext, assistant: AssistantDefinition, *, allow_write: bool = False,
                            question: str = "") -> tuple[dict[str, McpBinding], dict[str, McpBinding], Blocked]:
         """Asistanın onaylı bağlantılarında kurumca açılmış araçlar, **katalogdan** (ADR-048; canlı listeleme yok).
         Yazma araçları (ADR-040) yalnızca `allow_write` iken. Dönüş: (modele verilenler, yedek — `search_tools` ile
@@ -194,9 +194,9 @@ class ToolSetup:
                 continue
             short = re.sub(r"[^A-Za-z0-9_-]", "_", f"{server.slug}__{t.name}")[:64]
             # Karma kipte yazma aracı kullanıcı kimlikli ikinci sunucudan (ADR-072)
-            bindings[short] = McpBinding(f"{server.server_for(write)}-{t.name}", server.name, t.name,
+            bindings[short] = McpBinding(f"{server.server_for(write=write)}-{t.name}", server.name, t.name,
                                          t.description, t.input_schema or {"type": "object"}, server.slug, write,
-                                         server.context, server.catalog_slug, server.per_user(write), t.title)
+                                         server.context, server.catalog_slug, server.per_user(write=write), t.title)
             if t.embedded:
                 embedded.add(short)
         cap = await self._limits.get(tenant, Limit.TOOLS_SELECTED_PER_RUN)
@@ -210,7 +210,7 @@ class ToolSetup:
         return chosen, {k: v for k, v in bindings.items() if k not in chosen}, blocked
 
     async def rank(self, caller: CallerKey, assistant: AssistantDefinition, bindings: dict[str, McpBinding],
-                    query: str, limit: int, floor: bool = True) -> list[str]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                    query: str, limit: int, *, floor: bool = True) -> list[str]:
         """Sorgu gömmesi (müşterinin anahtarı) + katalogda kosinüs sırası; eşik altı elenir. Gömme yoksa boş."""
         if not query.strip() or self._mcp_directory is None:
             return []

@@ -185,7 +185,7 @@ class LiteLLMAdmin:
         return _key(body), body["key"]
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                              ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
                               max_budget: float | None = None,
                               purpose: str = PORTAL_CHAT_PURPOSE) -> tuple[str, str]:
@@ -229,7 +229,7 @@ class LiteLLMAdmin:
                            purpose=meta.get("purpose"))
 
     async def create_embed_key(self, team_id: str, tenant_id: UUID, slug: str, assistant_slug: str,
-                               groups: tuple[str, ...], restricted: bool, ttl_s: int) -> tuple[str, str]:  # noqa: FBT001 DZ2 taban (ADR-094)
+                               groups: tuple[str, ...], *, restricted: bool, ttl_s: int) -> tuple[str, str]:
         r = await self._request("POST", "/key/generate", json={
             "team_id": team_id, "duration": f"{ttl_s}s",
             "key_alias": f"{slug}/gomme-{assistant_slug}-{secrets.token_hex(4)}",

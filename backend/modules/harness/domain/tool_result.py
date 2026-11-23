@@ -30,7 +30,7 @@ class ToolOutcome:
     count: int | None = None    # tanınan liste uzunluğu (ör. Jira kayıt sayısı)
 
 
-def classify(text: str, failed: bool = False) -> ToolOutcome:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def classify(text: str, *, failed: bool = False) -> ToolOutcome:
     if failed:
         return ToolOutcome(ToolStatus.ERROR)
     stripped = (text or "").strip()

@@ -124,8 +124,8 @@ class TaskService:
                 await uow.tasks.reset_thread(task_id)
                 await uow.tasks.forget(task_id)
             if task.cron != current.cron:
-                await self._scheduler.replace(actor.tenant_id, task_id, task.cron, task.enabled,
-                                              await uow.tenants.timezone())
+                await self._scheduler.replace(actor.tenant_id, task_id, task.cron, enabled=task.enabled,
+                                              timezone=await uow.tenants.timezone())
         return task
 
     async def delete(self, actor: Principal, task_id: UUID) -> None:
@@ -136,11 +136,11 @@ class TaskService:
                                    detail={"by": actor.subject})
             await self._scheduler.delete(task_id)
 
-    async def set_enabled(self, actor: Principal, task_id: UUID, enabled: bool) -> AgentTask:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set_enabled(self, actor: Principal, task_id: UUID, *, enabled: bool) -> AgentTask:
         """Durdur / başlat (görev düzeyinde anında; çalışan koşu kendi sınırlarıyla biter)."""
         async with self._scope(actor.tenant_id) as uow:
             visible(actor, await uow.tasks.get(task_id))
-            await uow.tasks.set_enabled(task_id, enabled, None if enabled else MANUAL_PAUSE)
+            await uow.tasks.set_enabled(task_id, enabled=enabled, reason=None if enabled else MANUAL_PAUSE)
             await uow.audit.append("task.resumed" if enabled else "task.paused", resource=str(task_id),
                                    actor_type="user", detail={"by": actor.subject})
             await (self._scheduler.resume if enabled else self._scheduler.pause)(task_id)
@@ -153,13 +153,13 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             running = [t for t in await uow.tasks.all() if t.enabled]
             for t in running:
-                await uow.tasks.set_enabled(t.id, False, TENANT_PAUSE)
+                await uow.tasks.set_enabled(t.id, enabled=False, reason=TENANT_PAUSE)
                 await self._scheduler.pause(t.id)
             await uow.audit.append("task.all_paused", actor_type="user",
                                    detail={"by": actor.subject, "count": len(running)})
         return len(running)
 
-    async def run_now(self, actor: Principal, task_id: UUID, apply: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def run_now(self, actor: Principal, task_id: UUID, *, apply: bool = False) -> None:
         """Elle tetikleme: zamanlamanın aynı yolu (aynı denetimler). `apply`: kademe 1 görevin önerilerini bu kez
         onaylı (kademe 2) çalıştır — yazma işlemleri sahibinin onay kutusuna düşer."""
         async with self._scope(actor.tenant_id) as uow:
@@ -254,7 +254,7 @@ class TaskService:
 async def _usable(uow, actor: Principal, assistant_id: UUID) -> None:
     """Görev yalnızca yayındaki, arşivde olmayan ve oluşturanın kullanabildiği asistanla (AY)."""
     assistant = await uow.assistants.get(assistant_id)
-    if assistant is None or not can_use(_manager(actor), actor.groups, assistant.grants):
+    if assistant is None or not can_use(manager=_manager(actor), groups=actor.groups, grants=assistant.grants):
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     if assistant.published_version is None or assistant.archived_at is not None:
         raise AppError("task_assistant_unpublished", 409, "Görev yalnızca yayındaki asistanla çalışır")

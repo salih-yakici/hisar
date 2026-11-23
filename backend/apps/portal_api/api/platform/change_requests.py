@@ -44,9 +44,9 @@ async def pending_approval_handler(request: Request, exc: Exception) -> JSONResp
 
 
 @router.get("", response_model=list[ChangeRequestOut])
-async def list_requests(pending: bool = True, principal: Principal = Depends(current_principal),  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+async def list_requests(*, pending: bool = True, principal: Principal = Depends(current_principal),
                         svc: ChangeRequestsService = Depends(get_change_requests_service)):
-    return [change_out(r, principal.subject) for r in await svc.list(principal, pending)]
+    return [change_out(r, principal.subject) for r in await svc.list(principal, pending=pending)]
 
 
 @router.get("/{request_id}", response_model=ChangeRequestOut)

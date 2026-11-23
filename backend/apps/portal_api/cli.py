@@ -23,7 +23,7 @@ from modules.harness.adapters import pg_crypto_rewrap as harness_rewrap
 from modules.platform.adapters.pg_directory import PgTenantIds
 
 
-async def crypto_rewrap(check: bool) -> int:  # noqa: FBT001 DZ2 taban (ADR-094)
+async def crypto_rewrap(*, check: bool) -> int:
     api, hook = make_crypto("api-secrets", get_portal_settings().api_secrets_key), make_crypto("webhook", None)
     if not (isinstance(api, TransitCrypto) and isinstance(hook, TransitCrypto)):
         print("HATA: kasa yapılandırılmamış (BAO_*); yeniden şifreleme yalnızca kasayla", file=sys.stderr)
@@ -33,8 +33,8 @@ async def crypto_rewrap(check: bool) -> int:  # noqa: FBT001 DZ2 taban (ADR-094)
     left = done = 0
     try:
         for tenant_id in await PgTenantIds(sessions).tenant_ids():
-            for o, d in (await connections_rewrap.rewrap(sessions, tenant_id, api, check),
-                         await harness_rewrap.rewrap(sessions, tenant_id, api, hook, check)):
+            for o, d in (await connections_rewrap.rewrap(sessions, tenant_id, api, check=check),
+                         await harness_rewrap.rewrap(sessions, tenant_id, api, hook, check=check)):
                 left, done = left + o, done + d
     finally:
         await engine.dispose()
@@ -49,4 +49,4 @@ if __name__ == "__main__":
     if sys.argv[1:2] != ["crypto-rewrap"]:
         print(__doc__, file=sys.stderr)
         sys.exit(2)
-    sys.exit(asyncio.run(crypto_rewrap("--check" in sys.argv[2:])))
+    sys.exit(asyncio.run(crypto_rewrap(check="--check" in sys.argv[2:])))

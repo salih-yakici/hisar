@@ -116,8 +116,8 @@ async def test_call_key_is_fresh_personal_and_uncached():
     issuer = Issuer()
     keys = CallKeysAdapter(issuer, Cache(), None)
     t = uuid.uuid4()
-    assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-1"
-    assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-2"
+    assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), manager=True) == "sk-1"
+    assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), manager=True) == "sk-2"
     assert issuer.calls[0] == ("team-1", "acme", ("g1",), CALL_KEY_TTL_S, {"user": "u-1", "manager": True})
 
 

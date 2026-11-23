@@ -116,7 +116,7 @@ class ToolRun:
         if step.tool.startswith("mcp:") and step.catalog is None:
             catalog, title = self.toolbox.label_of(step.tool)
             step = replace(step, catalog=catalog, title=title)
-        shown = run_trail.seal_step(step, self.assistant.sealed, self.assistant.hide_tools)
+        shown = run_trail.seal_step(step, sealed=self.assistant.sealed, hide_tools=self.assistant.hide_tools)
         self.result.steps.append(shown)
         await self.emit(run_trail.step_event(shown))
 
@@ -239,7 +239,7 @@ class ToolRules(AgentMiddleware):
             return await handler(request)
         args, ctx = _args(request), _ctx(request)
         verdict = evaluate_rules(await run.rules(ctx), binding.connection_slug, binding.tool, args,
-                                      run.assistant.slug, ctx.channel, binding.write)
+                                      run.assistant.slug, ctx.channel, write=binding.write)
         if verdict.effect in ("approve", "second"):
             self.forced.add(str(request.tool_call.get("id") or ""))
             if verdict.effect == "second" and verdict.rule is not None:

@@ -177,7 +177,7 @@ class ToolRulesService:
                 rules = [r for r in rules if r.id != draft.id]
                 position = next((r.position for r in await uow.tool_rules.list() if r.id == draft.id), 10**6)
                 rules.append(replace(clean, position=position))
-        return evaluate_rules(rules, connection, tool, arguments, assistant, channel, tool in conn.write_tools)
+        return evaluate_rules(rules, connection, tool, arguments, assistant, channel, write=tool in conn.write_tools)
 
 
 def _found(rule: ToolRule | None) -> ToolRule:

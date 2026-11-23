@@ -37,14 +37,15 @@ async def turns(gate: Gate, tenant: UUID, limit: int, wait_s: float, ticket: str
             waited = time.monotonic() - started
             if position == 0:
                 entered = True
-                metrics.observe_agent_queue("waited" if last is not None else "direct", background, waited)
+                metrics.observe_agent_queue("waited" if last is not None else "direct", background=background,
+                                            seconds=waited)
                 yield 0
                 return
             if position != last:
                 last = position
                 yield position
             if waited >= wait_s:
-                metrics.observe_agent_queue("timeout", background, waited)
+                metrics.observe_agent_queue("timeout", background=background, seconds=waited)
                 raise busy()
             await asyncio.sleep(POLL_S)
     finally:

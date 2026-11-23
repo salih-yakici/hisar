@@ -23,7 +23,7 @@ class _KeyIssuer(Protocol):
     """LiteLLM yönetimi (master key; portal-api'nin adaptörü)."""
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
-                              ttl_s: int, user: str | None = None, manager: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                              ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
                               max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE
                               ) -> tuple[str, str]: ...
@@ -57,8 +57,8 @@ class CallKeysAdapter:
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
 
     async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                  manager: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-        variant = self._variant(groups, manager)         # rol değişince önbellekteki eski anahtar kullanılmaz
+                  *, manager: bool = False) -> str:
+        variant = self._variant(groups, manager=manager)         # rol değişince önbellekteki eski anahtar kullanılmaz
         cached = await self._cache.get(tenant_id, subject, variant)
         if cached:
             return cached
@@ -73,7 +73,7 @@ class CallKeysAdapter:
         return secret
 
     async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                       manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+                       *, manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:
         """Otonom görev koşusu (OT O1): sahibinin kimliği ve gruplarıyla, görev kimlikli, önbelleğe girmeyen yeni
         anahtar (koşu kuyrukta beklerken geçerli kalsın diye çağrı anahtarı ömrü). Kaydı süresi dolunca LiteLLM'de
         geçersizleşir."""
@@ -84,7 +84,7 @@ class CallKeysAdapter:
         return secret
 
     async def fresh_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
-                        manager: bool = False) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                        *, manager: bool = False) -> str:
         _, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S, user=subject,
                                                        manager=manager)
         return secret
@@ -95,10 +95,10 @@ class CallKeysAdapter:
                                                        purpose=PORTAL_JOB_PURPOSE)
         return secret
 
-    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], manager: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-        await self._cache.drop(tenant_id, subject, self._variant(groups, manager))
+    async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], *, manager: bool = False) -> None:
+        await self._cache.drop(tenant_id, subject, self._variant(groups, manager=manager))
 
-    def _variant(self, groups: tuple[str, ...], manager: bool) -> tuple[str, ...]:  # noqa: FBT001 DZ2 taban (ADR-094)
+    def _variant(self, groups: tuple[str, ...], *, manager: bool) -> tuple[str, ...]:
         """Önbellek anahtarı: gruplar + rol ve amaç işareti (grup biçimine uymayan, çakışmaz)."""
         job = ("@is",) if self._purpose == PORTAL_JOB_PURPOSE else ()
         return (*groups, *(("@yonetici",) if manager else ()), *job)

@@ -59,10 +59,10 @@ _RULE_PATTERN = re.compile(rf"(?:{_RULES})" + _SUFFIX)
 def _lexicon_pattern(terms: tuple[tuple[str, bool, bool], ...]) -> re.Pattern:
     """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla (kökse ardından gelen harflerle); kurum
     başına önbellekte."""
-    def alt(term: str, exact: bool, stem: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+    def alt(term: str, *, exact: bool, stem: bool) -> str:
         body = re.escape(term) + (f"[{_L}]*" if stem else "")
         return body if exact else f"(?i:{body})"
-    alts = "|".join(alt(*t) for t in sorted(terms, key=lambda x: -len(x[0])))
+    alts = "|".join(alt(term, exact=exact, stem=stem) for term, exact, stem in sorted(terms, key=lambda x: -len(x[0])))
     return re.compile(rf"(?<![{_W}])(?P<lex>{alts})(?![{_W}])" + _SUFFIX)
 
 

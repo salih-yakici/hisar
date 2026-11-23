@@ -104,8 +104,8 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
         return 1
     async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
         reviewed = await build_mcp(http, app_engine).review(
-            tenant_id, args.connection_id, args.command == "mcp-approve", operator_identity(),
-            getattr(args, "reason", None))
+            tenant_id, args.connection_id, approve=args.command == "mcp-approve", actor=operator_identity(),
+            note=getattr(args, "reason", None))
     print(f"{reviewed.id}: {reviewed.status}")
     return 0
 
@@ -149,7 +149,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
             if args.remove:
                 print(f"{await svc.remove(actor, args.template)} kayıt silindi")
                 return 0
-            done = await svc.setup(actor, args.template, files, args.new_key)
+            done = await svc.setup(actor, args.template, files, new_key=args.new_key)
         print(f"asistan: {done.assistant}  dokümanlar: {done.documents} hazır, {done.failed} başarısız")
         if done.key:
             print("EVAL_API_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz):")

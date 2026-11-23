@@ -31,18 +31,18 @@ async def test_propose_then_approve_once(app_engine, tenants):
     assert action.arguments == ARGS and action.expires_at > datetime.now(UTC)
 
     with pytest.raises(AppError) as e:                                         # başka kullanıcı
-        await store.decide(acme, action.id, "u-mehmet", "jira", True)
+        await store.decide(acme, action.id, "u-mehmet", "jira", approve=True)
     assert e.value.code == "mcp_action_not_found"
     with pytest.raises(AppError) as e:                                         # başka asistan
-        await store.decide(acme, action.id, "u-ayse", "baska", True)
+        await store.decide(acme, action.id, "u-ayse", "baska", approve=True)
     assert e.value.code == "mcp_action_not_found"
 
-    decided = await store.decide(acme, action.id, "u-ayse", "jira", True)
+    decided = await store.decide(acme, action.id, "u-ayse", "jira", approve=True)
     assert decided.arguments == ARGS and decided.tool == "createJiraIssue"
     row = await _row(app_engine, acme, action.id)
     assert row.status == "approved" and row.arguments is None and row.decided_at is not None   # argüman silindi
     with pytest.raises(AppError) as e:                                         # ikinci kez çalışmaz
-        await store.decide(acme, action.id, "u-ayse", "jira", True)
+        await store.decide(acme, action.id, "u-ayse", "jira", approve=True)
     assert e.value.code == "mcp_action_decided"
 
     await store.failed(acme, action.id)
@@ -60,9 +60,9 @@ async def test_reject_expired_and_other_tenant(app_engine, tenants):
     store = _store(app_engine)
     action = await store.propose(acme, "u-ayse", "jira", "atlassian", "createJiraIssue", ARGS, 900)
     with pytest.raises(AppError) as e:                                         # RLS: başka kurum göremez
-        await store.decide(globex, action.id, "u-ayse", "jira", True)
+        await store.decide(globex, action.id, "u-ayse", "jira", approve=True)
     assert e.value.code == "mcp_action_not_found"
-    await store.decide(acme, action.id, "u-ayse", "jira", False)
+    await store.decide(acme, action.id, "u-ayse", "jira", approve=False)
     assert (await _row(app_engine, acme, action.id)).status == "rejected"
 
     old = await store.propose(acme, "u-ayse", "jira", "atlassian", "createJiraIssue", ARGS, 900)
@@ -70,7 +70,7 @@ async def test_reject_expired_and_other_tenant(app_engine, tenants):
         await s.execute(text("UPDATE mcp_pending_actions SET expires_at = :e WHERE tenant_id = :t AND id = :i"),
                         {"e": datetime.now(UTC) - timedelta(seconds=1), "t": acme, "i": old.id})
     with pytest.raises(AppError) as e:
-        await store.decide(acme, old.id, "u-ayse", "jira", True)
+        await store.decide(acme, old.id, "u-ayse", "jira", approve=True)
     assert e.value.code == "mcp_action_expired"
 
 
@@ -87,7 +87,7 @@ async def test_four_eyes_action_needs_second_approval_before_it_runs(app_engine,
                                  four_eyes=True, approvers=("11111111-1111-4111-8111-111111111111",))
     for edited, code in ((False, "four_eyes_waiting"), (True, "four_eyes_no_edit")):
         with pytest.raises(AppError) as e:
-            await store.decide(acme, action.id, "u-ayse", "jira", True, edited=edited)
+            await store.decide(acme, action.id, "u-ayse", "jira", approve=True, edited=edited)
         assert e.value.code == code
     async with tenant_session(sessions, acme) as s:
         row = await PgActionApprovals(s, acme).get(action.id)
@@ -97,12 +97,12 @@ async def test_four_eyes_action_needs_second_approval_before_it_runs(app_engine,
             await PgActionApprovals(s, acme).approve_second(action.id, "u-ayse")
     async with tenant_session(sessions, acme) as s:
         await PgActionApprovals(s, acme).approve_second(action.id, "u-mehmet")
-    decided = await store.decide(acme, action.id, "u-ayse", "jira", True)
+    decided = await store.decide(acme, action.id, "u-ayse", "jira", approve=True)
     assert decided.arguments == ARGS
     async with tenant_session(sessions, acme) as s:
         detail = (await s.execute(text("SELECT detail FROM audit_log WHERE tenant_id = :t AND resource = :r "
                                        "AND action = 'mcp.action_approved'"), {"t": acme, "r": str(action.id)})).scalar()
     assert detail["second_by"] == "u-mehmet"
     other = await store.propose(acme, "u-ayse", "jira", "atlassian", "createJiraIssue", ARGS, 900, four_eyes=True)
-    await store.decide(acme, other.id, "u-ayse", "jira", False)                # ret ikinci onaysız
+    await store.decide(acme, other.id, "u-ayse", "jira", approve=False)                # ret ikinci onaysız
     assert (await _row(app_engine, acme, other.id)).status == "rejected"

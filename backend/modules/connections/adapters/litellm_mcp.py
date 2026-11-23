@@ -135,7 +135,7 @@ class LiteLLMMcp:
     async def list_tools(self, server_name: str) -> list[McpTool]:
         return await self._list(server_name, dict(self._headers))
 
-    async def _list(self, server_name: str, headers: dict, user: bool = False) -> list[McpTool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def _list(self, server_name: str, headers: dict, *, user: bool = False) -> list[McpTool]:
         connection: StreamableHttpConnection = {
             "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": headers,
             "timeout": 40}

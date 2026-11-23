@@ -61,7 +61,7 @@ def clean_note(raw: str | None) -> str:
     return clean_text(raw, NOTE_MAX, "Sürüm notu", min_len=1)
 
 
-def clean_rules(min_eval_score: int | None, require_eval: bool) -> tuple[int | None, bool]:  # noqa: FBT001 DZ2 taban (ADR-094)
+def clean_rules(min_eval_score: int | None, *, require_eval: bool) -> tuple[int | None, bool]:
     if min_eval_score is not None and not 0 <= min_eval_score <= SCORE_MAX:
         raise AppError("validation_error", 422, "Asgari skor 0–100 arası olmalı")
     return min_eval_score, bool(require_eval)

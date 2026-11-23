@@ -52,7 +52,7 @@ AGENT_QUEUE_SECONDS = Histogram(
 )
 
 
-def observe_agent_queue(outcome: str, background: bool, seconds: float) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def observe_agent_queue(outcome: str, *, background: bool, seconds: float) -> None:
     AGENT_QUEUE.labels(outcome, str(background).lower()).inc()
     if outcome != "direct":
         AGENT_QUEUE_SECONDS.labels(str(background).lower()).observe(seconds)
@@ -64,7 +64,7 @@ ASSISTANT_FALLBACKS = Counter("hisar_assistant_fallback_total", "Yedek modelin d
 ASSISTANT_EMPTY = Counter("hisar_assistant_empty_answers_total", "Denemelere rağmen cevap üretilemeyen koşular")
 
 
-def observe_recovery(retries: int, fallback_used: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def observe_recovery(retries: int, *, fallback_used: bool) -> None:
     if retries:
         ASSISTANT_RETRIES.inc(retries)
     if fallback_used:

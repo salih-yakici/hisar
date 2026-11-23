@@ -37,7 +37,7 @@ def case_out(c: EvalCase) -> EvalCaseIO:
     return EvalCaseIO.model_validate(c)
 
 
-def case_in(c: EvalCaseIO, with_id: bool = True) -> EvalCase:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def case_in(c: EvalCaseIO, *, with_id: bool = True) -> EvalCase:
     return EvalCase(c.question, c.expected, tuple(c.must_include), c.source, c.refuse, c.tag,
                     c.id if with_id else None,
                     tuple(ToolExpectation(e.tool, dict(e.args), e.min, e.max) for e in c.expect_tools),

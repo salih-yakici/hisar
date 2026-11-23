@@ -36,9 +36,9 @@ async def _rules(svc, owner, score: int | None, required: bool):
     """Kurumun yayın kuralını test boyunca ayarlar, sonra eski değere döndürür (Postgres tohumunda eşik %80)."""
     before = (await svc.publish_rules(owner))[0]
     try:
-        yield (await svc.save_publish_rules(owner, score, required))[0]
+        yield (await svc.save_publish_rules(owner, score, require_eval=required))[0]
     finally:
-        await svc.save_publish_rules(owner, before.min_eval_score, before.require_eval)
+        await svc.save_publish_rules(owner, before.min_eval_score, require_eval=before.require_eval)
 
 
 async def _edit(scope, assistant, definition: Definition) -> None:
@@ -136,8 +136,8 @@ async def test_publish_rules(scope):
         with pytest.raises(AppError) as e:
             await svc.promote(owner, a.id)                                   # üretime alma kuralla
         assert _code(e) == ("publish_rule_failed", 409)
-        for call, code in ((svc.save_publish_rules(owner, 150, False), ("validation_error", 422)),
-                           (svc.save_publish_rules(member, None, False), ("forbidden", 403)),
+        for call, code in ((svc.save_publish_rules(owner, 150, require_eval=False), ("validation_error", 422)),
+                           (svc.save_publish_rules(member, None, require_eval=False), ("forbidden", 403)),
                            (svc.publish_rules(member), ("forbidden", 403))):
             with pytest.raises(AppError) as e:
                 await call

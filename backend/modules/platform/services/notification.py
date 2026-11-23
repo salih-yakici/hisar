@@ -98,7 +98,7 @@ class NotificationService:
                     if link else None), None
         text = (await self._masker.for_tenant(uow))(answer, RESULT_CHARS)
         return (lambda: self._notifier.task_result(user.email, tenant_name, task_id, task.name, text,
-                                                   len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
+                                                   truncated=len(answer) > RESULT_CHARS)), (task_id, run_id, len(text))
 
     async def _change(self, uow, kind: str, request_id: UUID, user, tenant_name: str):
         request = await uow.approvals.get(request_id)
@@ -114,5 +114,6 @@ class NotificationService:
         if not request.requester_email:
             return None
         return lambda: self._notifier.change_decided(request.requester_email, tenant_name, label,
-                                                     request.target_label, request.status == ChangeStatus.APPROVED,
-                                                     request.decision_note)
+                                                     request.target_label,
+                                                     approved=request.status == ChangeStatus.APPROVED,
+                                                     note=request.decision_note)

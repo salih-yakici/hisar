@@ -105,7 +105,7 @@ _ACCEPTED = frozenset({"assistant_id", "input", "context", "command", "stream_mo
 _OFF_BY_DEFAULT = frozenset({"stream_subgraphs", "stream_resumable"})
 
 
-def chat_body(payload: object, stream: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
+def chat_body(payload: object, *, stream: bool) -> dict:
     """Agent Protocol koşu isteği → koşucunun girdisi. `input.messages` iletiler, `context` koşu bağlamı
     (sözleşmede `RunContext`), onay kararı `command.resume = {action_id, decision}`. Durumsuz koşu: thread yok,
     geçmişi çağıran verir. Bilinmeyen Agent Protocol alanları (checkpoint, webhook...) desteklenmez → 422."""

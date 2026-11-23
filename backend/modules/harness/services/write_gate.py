@@ -122,7 +122,8 @@ class WriteGate(AgentMiddleware):
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
             limit = await run.limits.get(ctx.caller.tenant_id, Limit.TASK_AUTO_FAILURES_TO_LOWER)
             metrics.observe_task_auto_write("ok" if ok else "failed", ctx.caller.task_level)
-            await run.autonomy.finish(ctx.caller.tenant_id, uuid.UUID(ctx.caller.task_id), auto_write, ok, limit)
+            await run.autonomy.finish(ctx.caller.tenant_id, uuid.UUID(ctx.caller.task_id), auto_write, ok=ok,
+                                      failures_to_lower=limit)
         if action_id is not None:
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
             run.result.decision = ActionDecision(action_id, ActionStatus.APPROVED if ok else ActionStatus.FAILED)
@@ -148,7 +149,7 @@ class WriteGate(AgentMiddleware):
         tutarsa onaysız çalışır ve kaydedilir (kayıt kimliği döner); tutmazsa None — yazma onaya düşer."""
         run, caller = self._run, ctx.caller
         if run.autonomy is None or caller.task_id is None or ctx.run_id is None or not task_auto(
-                ctx.channel, caller.task_level, call_id in self._rules.auto, binding.per_user):
+                ctx.channel, caller.task_level, rule_auto=call_id in self._rules.auto, per_user=binding.per_user):
             return None
         tenant, task = caller.tenant_id, uuid.UUID(caller.task_id)
         digest = write_digest(binding.connection_slug, binding.tool, args)
@@ -231,7 +232,7 @@ class WriteGate(AgentMiddleware):
     async def _denied(self, binding: McpBinding, args: dict, ctx: RunContext) -> str | None:
         """Düzenlenen argüman kurum kuralına takılırsa (yalnızca `deny`) çalışmaz; mesaj modele döner."""
         verdict = evaluate_rules(await self._run.rules(ctx), binding.connection_slug, binding.tool, args,
-                                 self._run.assistant.slug, ctx.channel, True)
+                                 self._run.assistant.slug, ctx.channel, write=True)
         if verdict.effect != "deny" or verdict.rule is None:
             return None
         await self._run.add_step(Step(binding.step, step_args(binding.step, args, ctx.caller), False,

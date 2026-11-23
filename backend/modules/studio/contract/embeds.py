@@ -57,7 +57,7 @@ def clean_environment(raw: str | None) -> Environment | None:
     return Environment(raw)
 
 
-def clean_settings(enabled: bool, origins: list[str], write_enabled: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def clean_settings(*, enabled: bool, origins: list[str], write_enabled: bool = False,
                    environment: str = Environment.PRODUCTION) -> EmbedSettings:
     cleaned = tuple(dict.fromkeys(clean_origin(o) for o in origins if o.strip()))
     if len(cleaned) > MAX_ORIGINS:

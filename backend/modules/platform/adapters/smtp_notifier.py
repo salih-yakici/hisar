@@ -58,7 +58,7 @@ class SmtpNotifier:
         await asyncio.to_thread(self._send, msg)
 
     async def change_decided(self, to: str, tenant_name: str, kind_label: str, target_label: str,
-                             approved: bool, note: str | None) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+                             *, approved: bool, note: str | None) -> None:
         msg = EmailMessage()
         msg["From"], msg["To"] = self._sender, to
         verdict = "onaylandı ve uygulandı" if approved else "reddedildi"
@@ -100,7 +100,7 @@ class SmtpNotifier:
         await asyncio.to_thread(self._send, msg)
 
     async def task_result(self, to: str, tenant_name: str, task_id: str, task_name: str, text: str,
-                          truncated: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+                          *, truncated: bool) -> None:
         """TB3 (K-E): cevap metni kurumun koruma kurallarıyla maskelenmiş gelir; dosya eklenmez, portala bağlantı."""
         msg = EmailMessage()
         msg["From"], msg["To"] = self._sender, to

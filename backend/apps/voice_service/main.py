@@ -60,7 +60,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         finally:
             await engine.dispose()
 
-    app = FastAPI(title="Hisar voice-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    app = FastAPI(title="Hisar voice-service", lifespan=lifespan, **docs_urls(expose=settings.expose_api_docs))
     errors.install(app, "voice-service", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(public.router)

@@ -22,7 +22,7 @@ class PgPublishRulesRepository:
         return PublishRules(row.min_eval_score, row.require_eval, row.changed_by, row.changed_at) if row \
             else PublishRules()
 
-    async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, min_eval_score: int | None, *, require_eval: bool, actor: str) -> None:
         await self._s.execute(text("""
             INSERT INTO tenant_publish_rules (tenant_id, min_eval_score, require_eval, changed_by, changed_at)
             VALUES (:t, :m, :r, :by, now())

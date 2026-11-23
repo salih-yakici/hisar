@@ -85,7 +85,7 @@ async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine
         did = await hooks.add_delivery(acme, webhook_id, "run.completed", {"id": "evt"})
         d = await hooks.delivery(acme, did)
         assert d["url"] == "https://x.test/h" and d["secret"] == "whsec_x"
-        suspended = await hooks.record(acme, did, False, 6, "HTTP 500", True, 3)
+        suspended = await hooks.record(acme, did, ok=False, attempts=6, error="HTTP 500", final=True, suspend_after=3)
     client.destroy()
     assert suspended and await hooks.subscribers(acme, "run.completed") == []
     async with owner_engine.connect() as conn:          # teslim işi kayıtla aynı transaction'da kuyrukta (H17)

@@ -44,7 +44,7 @@ END $$
 """
 
 
-def _stats(with_billing: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _stats(*, with_billing: bool) -> str:
     if not with_billing:
         return _STATS.format(extra="", billing="")
     return _STATS.format(

@@ -2,583 +2,81 @@
   "backend/apps/ops_api/cli.py": {
     "_run [C901]": 1
   },
-  "backend/apps/ops_api/main.py": {
-    "create_ops_app [FBT001]": 1,
-    "create_ops_app [FBT002]": 1
-  },
-  "backend/apps/portal_api/api/conversations/general_chat.py": {
-    "upload_attachment [FBT001]": 1,
-    "upload_attachment [FBT002]": 1
-  },
-  "backend/apps/portal_api/api/evaluation/evaluations.py": {
-    "case_in [FBT001]": 1,
-    "case_in [FBT002]": 1
-  },
-  "backend/apps/portal_api/api/knowledge/documents.py": {
-    "delete [FBT001]": 1,
-    "delete [FBT002]": 1
-  },
-  "backend/apps/portal_api/api/platform/change_requests.py": {
-    "list_requests [FBT001]": 1,
-    "list_requests [FBT002]": 1
-  },
-  "backend/apps/portal_api/api/platform/groups.py": {
-    "delete_group [FBT001]": 1
-  },
-  "backend/apps/portal_api/api/platform/roles.py": {
-    "delete_role [FBT001]": 1
-  },
-  "backend/apps/portal_api/api/platform/security.py": {
-    "cookie_name [FBT001]": 1
-  },
   "backend/apps/portal_api/api/views/embed.py": {
     "chat_stream [C901]": 1
   },
-  "backend/apps/portal_api/api/voice/calls.py": {
-    "list_calls [FBT001]": 1,
-    "list_calls [FBT002]": 1
-  },
-  "backend/apps/portal_api/cli.py": {
-    "crypto_rewrap [FBT001]": 1
-  },
-  "backend/apps/portal_api/views/embed_service.py": {
-    "_meta [FBT001]": 1,
-    "_meta [FBT002]": 1
-  },
-  "backend/apps/portal_api/views/eval_setup_service.py": {
-    "EvalSetupService.setup [FBT001]": 1,
-    "EvalSetupService.setup [FBT002]": 1
-  },
-  "backend/hisar_core/config.py": {
-    "docs_urls [FBT001]": 1
-  },
-  "backend/hisar_core/errors.py": {
-    "install [FBT001]": 1,
-    "install [FBT002]": 1
-  },
-  "backend/hisar_core/limits/service.py": {
-    "LimitsService.change [FBT001]": 1,
-    "LimitsService.change [FBT002]": 1
-  },
-  "backend/hisar_core/metrics.py": {
-    "observe_agent_queue [FBT001]": 1,
-    "observe_recovery [FBT001]": 1
-  },
-  "backend/migrations/versions/0018_tenant_billing.py": {
-    "_stats [FBT001]": 1
-  },
-  "backend/migrations/versions/0082_run_user.py": {
-    "_trigger [FBT001]": 1
-  },
-  "backend/migrations/versions/0102_drop_idp_org.py": {
-    "_guard [FBT001]": 1,
-    "_sync [FBT001]": 1
-  },
-  "backend/modules/connections/adapters/litellm_mcp.py": {
-    "LiteLLMMcp._list [FBT001]": 1,
-    "LiteLLMMcp._list [FBT002]": 1
-  },
-  "backend/modules/connections/adapters/pg_crypto_rewrap.py": {
-    "rewrap [FBT001]": 1
-  },
-  "backend/modules/connections/contract/__init__.py": {
-    "McpConnections.review [FBT001]": 1,
-    "McpServer.per_user [FBT001]": 1,
-    "McpServer.server_for [FBT001]": 1
-  },
   "backend/modules/connections/contract/rules.py": {
-    "condition_holds [C901]": 1,
-    "evaluate [FBT001]": 1
+    "condition_holds [C901]": 1
   },
   "backend/modules/connections/domain/api_tools.py": {
     "parse_spec [C901]": 1,
     "parse_spec [PLR0915]": 1
   },
-  "backend/modules/connections/services/mcp_identity.py": {
-    "resolve_client [FBT001]": 1
-  },
   "backend/modules/connections/services/mcp_service.py": {
-    "McpService.connect [C901]": 1,
-    "McpService.review [FBT001]": 1
-  },
-  "backend/modules/conversations/adapters/pg_attachments.py": {
-    "PgAttachmentRepository.create [FBT001]": 1
-  },
-  "backend/modules/conversations/adapters/pg_conversations.py": {
-    "PgConversationRepository.get [FBT001]": 1,
-    "PgConversationRepository.get [FBT002]": 1
-  },
-  "backend/modules/conversations/adapters/pg_feedback.py": {
-    "_slug_of [FBT001]": 1
-  },
-  "backend/modules/conversations/adapters/pg_questions.py": {
-    "PgQuestionInsightRepository.capture [FBT001]": 1,
-    "PgQuestionInsightRepository.set_enabled [FBT001]": 1
-  },
-  "backend/modules/conversations/contract/services.py": {
-    "FeedbackLoop.give [FBT001]": 1,
-    "QuestionInsights.set [FBT001]": 1
-  },
-  "backend/modules/conversations/domain/feedback.py": {
-    "clean_feedback [FBT001]": 1
-  },
-  "backend/modules/conversations/ports.py": {
-    "AttachmentRepository.create [FBT001]": 1,
-    "ConversationRepository.get [FBT001]": 1,
-    "ConversationRepository.get [FBT002]": 1,
-    "QuestionInsightRepository.capture [FBT001]": 1,
-    "QuestionInsightRepository.set_enabled [FBT001]": 1
-  },
-  "backend/modules/conversations/services/chat.py": {
-    "ChatService.__init__ [FBT001]": 1,
-    "ChatService.__init__ [FBT002]": 1
-  },
-  "backend/modules/conversations/services/chat_calls.py": {
-    "CallSender.__init__ [FBT001]": 1,
-    "CallSender.__init__ [FBT002]": 1,
-    "ChatCalls.assistant [FBT001]": 1,
-    "ChatCalls.assistant [FBT002]": 1,
-    "ChatCalls.evaluation [FBT001]": 1,
-    "ChatCalls.evaluation [FBT002]": 1
-  },
-  "backend/modules/conversations/services/feedback.py": {
-    "FeedbackService.give [FBT001]": 1
-  },
-  "backend/modules/conversations/services/question_insights.py": {
-    "QuestionInsightsService.set [FBT001]": 1
-  },
-  "backend/modules/evaluation/adapters/runs_assistant_probe.py": {
-    "RunsAssistantProbe.ask [FBT001]": 1,
-    "RunsAssistantProbe.ask [FBT002]": 1,
-    "_Calls.evaluation [FBT001]": 1,
-    "_Calls.evaluation [FBT002]": 1
-  },
-  "backend/modules/evaluation/contract/core.py": {
-    "AssistantProbe.ask [FBT001]": 1,
-    "AssistantProbe.ask [FBT002]": 1
-  },
-  "backend/modules/evaluation/domain/cases.py": {
-    "_text [FBT001]": 1,
-    "_text [FBT002]": 1
+    "McpService.connect [C901]": 1
   },
   "backend/modules/evaluation/domain/checks.py": {
-    "agent_checks [C901]": 1,
-    "passed [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/dbos_task_scheduler.py": {
-    "DbosTaskScheduler.replace [FBT001]": 1
+    "agent_checks [C901]": 1
   },
   "backend/modules/harness/adapters/litellm.py": {
-    "_chunks [C901]": 1,
-    "_scan [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/litellm_mcp.py": {
-    "LiteLLMMcpClient.call [FBT001]": 1,
-    "LiteLLMMcpClient.call [FBT002]": 1
-  },
-  "backend/modules/harness/adapters/pg_crypto_rewrap.py": {
-    "rewrap [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/pg_memory.py": {
-    "PgMemoryRepository.set_off [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/pg_pending_actions.py": {
-    "PgPendingActions.decide [FBT001]": 1,
-    "PgPendingActions.decide [FBT002]": 1
-  },
-  "backend/modules/harness/adapters/pg_task_autonomy.py": {
-    "PgTaskAutonomy.finish [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/pg_tasks.py": {
-    "PgTaskRepository.reset_thread [FBT001]": 1,
-    "PgTaskRepository.reset_thread [FBT002]": 1,
-    "PgTaskRepository.set_enabled [FBT001]": 1,
-    "PgTaskRepository.set_full_autonomy [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/pg_webhooks.py": {
-    "PgWebhooks.record [FBT001]": 2
-  },
-  "backend/modules/harness/domain/assistant.py": {
-    "AssistantDefinition.from_definition [FBT001]": 1,
-    "AssistantDefinition.from_definition [FBT002]": 1
-  },
-  "backend/modules/harness/domain/autonomy.py": {
-    "check [FBT001]": 1,
-    "check [FBT002]": 1,
-    "check_full [FBT001]": 1
-  },
-  "backend/modules/harness/domain/policy.py": {
-    "browser_tools_allowed [FBT001]": 1,
-    "code_tools_allowed [FBT001]": 1,
-    "task_auto [FBT001]": 1,
-    "write_mode [FBT001]": 2,
-    "write_mode [FBT002]": 1
-  },
-  "backend/modules/harness/domain/prompt.py": {
-    "compose [FBT001]": 1,
-    "compose [FBT002]": 1
+    "_chunks [C901]": 1
   },
   "backend/modules/harness/domain/run.py": {
     "parse_request [C901]": 1
   },
-  "backend/modules/harness/domain/run_stream.py": {
-    "chat_body [FBT001]": 1
-  },
-  "backend/modules/harness/domain/run_trail.py": {
-    "seal_step [FBT001]": 1,
-    "seal_step [FBT002]": 1
-  },
-  "backend/modules/harness/domain/tool_result.py": {
-    "classify [FBT001]": 1,
-    "classify [FBT002]": 1
-  },
-  "backend/modules/harness/ports/core.py": {
-    "McpTools.call [FBT001]": 1,
-    "McpTools.call [FBT002]": 1,
-    "PendingActions.decide [FBT001]": 1,
-    "PendingActions.decide [FBT002]": 1,
-    "Webhooks.record [FBT001]": 2
-  },
-  "backend/modules/harness/ports/tasks.py": {
-    "TaskAutonomy.finish [FBT001]": 1,
-    "TaskRepository.reset_thread [FBT001]": 1,
-    "TaskRepository.reset_thread [FBT002]": 1,
-    "TaskRepository.set_enabled [FBT001]": 1,
-    "TaskScheduler.replace [FBT001]": 1
-  },
   "backend/modules/harness/services/agent_runner.py": {
-    "AgentRunner.__init__ [FBT001]": 1,
-    "AgentRunner.__init__ [FBT002]": 1,
-    "AgentRunner._check_budget [FBT001]": 1,
-    "AgentRunner._record [FBT001]": 1,
-    "AgentRunner._record [FBT002]": 1,
     "AgentRunner._stream_events [C901]": 1,
     "AgentRunner._stream_events [PLR0915]": 1
   },
-  "backend/modules/harness/services/assistant_directory.py": {
-    "AssistantDirectory._query [FBT001]": 1,
-    "AssistantDirectory._query [FBT002]": 1
-  },
   "backend/modules/harness/services/assistant_resolver.py": {
-    "AssistantResolver._studio [FBT001]": 1,
-    "AssistantResolver.resolve [C901]": 1,
-    "AssistantResolver.resolve [FBT001]": 1,
-    "AssistantResolver.resolve [FBT002]": 1,
-    "AssistantResolver.sub_write [FBT001]": 1
-  },
-  "backend/modules/harness/services/browser_tools.py": {
-    "BrowserTools.__init__ [FBT001]": 1,
-    "BrowserTools.__init__ [FBT002]": 1,
-    "BrowserTools.finish [FBT001]": 1,
-    "BrowserTools.finish [FBT002]": 1,
-    "BrowserTools.scoped [FBT001]": 1,
-    "ScopedBrowser.__init__ [FBT001]": 1
+    "AssistantResolver.resolve [C901]": 1
   },
   "backend/modules/harness/services/engine.py": {
     "AgentEngine.run [C901]": 1,
-    "AgentEngine.run [FBT001]": 1,
-    "AgentEngine.run [FBT002]": 1,
-    "AgentEngine.run [PLR0915]": 1,
-    "AgentEngine.run.execute [FBT001]": 1,
-    "AgentEngine.run.execute [FBT002]": 1
+    "AgentEngine.run [PLR0915]": 1
   },
   "backend/modules/harness/services/harness.py": {
-    "HisarMiddleware.awrap_model_call [C901]": 1,
-    "delegate_tool [FBT001]": 1,
-    "delegate_tool [FBT002]": 1,
-    "response_problem [FBT001]": 2,
-    "response_problem [FBT002]": 2
-  },
-  "backend/modules/harness/services/long_memory.py": {
-    "LongMemory._step [FBT001]": 1
-  },
-  "backend/modules/harness/services/memory.py": {
-    "MemoryService.set_off [FBT001]": 1
-  },
-  "backend/modules/harness/services/run_layers.py": {
-    "plan_layer [FBT001]": 1
-  },
-  "backend/modules/harness/services/run_result.py": {
-    "finish_answer [FBT001]": 1
-  },
-  "backend/modules/harness/services/run_service.py": {
-    "RunService._run_here [FBT001]": 1,
-    "RunService.execute [FBT001]": 1,
-    "RunService.execute [FBT002]": 1
-  },
-  "backend/modules/harness/services/task_autonomy.py": {
-    "TaskAutonomyService.set_full_autonomy [FBT001]": 1
+    "HisarMiddleware.awrap_model_call [C901]": 1
   },
   "backend/modules/harness/services/task_fire.py": {
     "TaskFire.fire [C901]": 1
   },
-  "backend/modules/harness/services/task_limits.py": {
-    "TaskLimitsService.__init__ [FBT001]": 1,
-    "TaskLimitsService.__init__ [FBT002]": 1
-  },
-  "backend/modules/harness/services/tasks.py": {
-    "TaskService.run_now [FBT001]": 1,
-    "TaskService.run_now [FBT002]": 1,
-    "TaskService.set_enabled [FBT001]": 1
-  },
-  "backend/modules/harness/services/tool_setup.py": {
-    "ToolSetup.browser_tools [FBT001]": 1,
-    "ToolSetup.mcp_bindings [FBT001]": 1,
-    "ToolSetup.mcp_bindings [FBT002]": 1,
-    "ToolSetup.rank [FBT001]": 1,
-    "ToolSetup.rank [FBT002]": 1
-  },
   "backend/modules/harness/services/toolbox.py": {
-    "Toolbox.run [C901]": 1,
-    "Toolbox.run [FBT001]": 1,
-    "Toolbox.run [FBT002]": 1
+    "Toolbox.run [C901]": 1
   },
   "backend/modules/harness/services/write_gate.py": {
     "WriteGate.awrap_tool_call [C901]": 1
   },
-  "backend/modules/inference/adapters/omni_speakers.py": {
-    "OmniSpeakers._call [FBT001]": 1,
-    "OmniSpeakers._call [FBT002]": 1
-  },
   "backend/modules/inference/domain/catalog.py": {
-    "_audio_spec [FBT001]": 1,
     "parse [C901]": 1,
     "parse [PLR0915]": 1
-  },
-  "backend/modules/knowledge/adapters/pg_collections.py": {
-    "PgCollectionRepository.create [FBT001]": 1,
-    "PgCollectionRepository.create [FBT002]": 1,
-    "PgCollectionRepository.update [FBT001]": 1
-  },
-  "backend/modules/knowledge/adapters/pg_vector_index.py": {
-    "PgVectorIndex.replace [FBT001]": 1,
-    "PgVectorIndex.replace [FBT002]": 1,
-    "PgVectorIndex.set_active [FBT001]": 1
-  },
-  "backend/modules/knowledge/contract/core.py": {
-    "CollectionRepository.create [FBT001]": 1,
-    "CollectionRepository.create [FBT002]": 1,
-    "CollectionRepository.update [FBT001]": 1,
-    "Collections.create [FBT001]": 1,
-    "Collections.create [FBT002]": 1,
-    "Documents.delete [FBT001]": 1,
-    "Documents.delete [FBT002]": 1
   },
   "backend/modules/knowledge/domain/chunking.py": {
     "chunk [C901]": 1
   },
   "backend/modules/knowledge/domain/documents/parsers/structure.py": {
-    "_Builder._flush_footnotes [FBT001]": 1,
-    "_Builder._flush_footnotes [FBT002]": 1,
     "_Builder._line [C901]": 1
   },
-  "backend/modules/knowledge/ports.py": {
-    "VectorIndex.replace [FBT001]": 1,
-    "VectorIndex.replace [FBT002]": 1,
-    "VectorIndex.set_active [FBT001]": 1
-  },
-  "backend/modules/knowledge/services/collections_service.py": {
-    "CollectionsService.create [FBT001]": 1,
-    "CollectionsService.create [FBT002]": 1
-  },
   "backend/modules/knowledge/services/documents_service.py": {
-    "DocumentsService.delete [FBT001]": 1,
-    "DocumentsService.delete [FBT002]": 1,
     "DocumentsService.upload [C901]": 1
-  },
-  "backend/modules/platform/adapters/call_keys.py": {
-    "CallKeysAdapter._variant [FBT001]": 1,
-    "CallKeysAdapter.fresh_key [FBT001]": 1,
-    "CallKeysAdapter.fresh_key [FBT002]": 1,
-    "CallKeysAdapter.key [FBT001]": 1,
-    "CallKeysAdapter.key [FBT002]": 1,
-    "CallKeysAdapter.renew [FBT001]": 1,
-    "CallKeysAdapter.renew [FBT002]": 1,
-    "CallKeysAdapter.task_key [FBT001]": 1,
-    "_KeyIssuer.create_chat_key [FBT001]": 1,
-    "_KeyIssuer.create_chat_key [FBT002]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_oidc.py": {
-    "KeycloakOIDC.authorization_url [FBT001]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_realm_users.py": {
-    "KeycloakRealmUserOps.ensure_user [FBT001]": 1,
-    "KeycloakRealmUserOps.ensure_user [FBT002]": 1
-  },
-  "backend/modules/platform/adapters/litellm_admin.py": {
-    "LiteLLMAdmin.create_chat_key [FBT001]": 1,
-    "LiteLLMAdmin.create_chat_key [FBT002]": 1,
-    "LiteLLMAdmin.create_embed_key [FBT001]": 1
-  },
-  "backend/modules/platform/adapters/pg_approvals.py": {
-    "PgApprovals.list [FBT001]": 1
-  },
-  "backend/modules/platform/adapters/pg_sso.py": {
-    "PgSsoRepository.review [FBT001]": 1,
-    "PgSsoRepository.set_enabled [FBT001]": 1
-  },
-  "backend/modules/platform/adapters/smtp_notifier.py": {
-    "SmtpNotifier.change_decided [FBT001]": 1,
-    "SmtpNotifier.task_result [FBT001]": 1
-  },
-  "backend/modules/platform/contract/core.py": {
-    "Approvals.list [FBT001]": 1,
-    "CallKeys.fresh_key [FBT001]": 1,
-    "CallKeys.fresh_key [FBT002]": 1,
-    "CallKeys.key [FBT001]": 1,
-    "CallKeys.key [FBT002]": 1,
-    "CallKeys.renew [FBT001]": 1,
-    "CallKeys.renew [FBT002]": 1,
-    "CallKeys.task_key [FBT001]": 1
   },
   "backend/modules/platform/contract/guardrails.py": {
     "preview [C901]": 1
   },
   "backend/modules/platform/domain/litellm_gate.py": {
-    "_model_write [FBT001]": 1,
     "check [C901]": 1
-  },
-  "backend/modules/platform/ports/core.py": {
-    "ApiKeyGateway.create_chat_key [FBT001]": 1,
-    "ApiKeyGateway.create_chat_key [FBT002]": 1,
-    "ApiKeyGateway.create_embed_key [FBT001]": 1,
-    "IdentityProvider.authorization_url [FBT001]": 1,
-    "Notifier.change_decided [FBT001]": 1,
-    "Notifier.task_result [FBT001]": 1,
-    "SsoRepository.review [FBT001]": 1,
-    "SsoRepository.set_enabled [FBT001]": 1
-  },
-  "backend/modules/platform/ports/operator.py": {
-    "IdentityUsers.ensure_user [FBT001]": 1,
-    "IdentityUsers.ensure_user [FBT002]": 1
-  },
-  "backend/modules/platform/services/change_requests.py": {
-    "ChangeRequestsService.list [FBT001]": 1,
-    "clean_decision_note [FBT001]": 1
-  },
-  "backend/modules/platform/services/groups.py": {
-    "GroupsService.delete [FBT001]": 1
   },
   "backend/modules/platform/services/notification.py": {
     "NotificationService.send [C901]": 1
   },
-  "backend/modules/platform/services/ops_console.py": {
-    "OpsConsoleService.mcp_review [FBT001]": 1
-  },
-  "backend/modules/platform/services/roles.py": {
-    "RolesService.delete [FBT001]": 1
-  },
-  "backend/modules/platform/services/sso.py": {
-    "SsoService.set_enabled [FBT001]": 1
-  },
-  "backend/modules/sandbox/adapters/http_sandboxes.py": {
-    "HttpSandboxes.open [FBT001]": 1,
-    "HttpSandboxes.open [FBT002]": 1
-  },
-  "backend/modules/sandbox/contract.py": {
-    "Sandboxes.open [FBT001]": 1,
-    "Sandboxes.open [FBT002]": 1
-  },
-  "backend/modules/sandbox/domain/k8s.py": {
-    "template [FBT001]": 2,
-    "template [FBT002]": 2,
-    "template_name [FBT001]": 2,
-    "template_name [FBT002]": 2,
-    "variants [FBT001]": 1,
-    "warm_pool [FBT001]": 2,
-    "warm_pool [FBT002]": 2
-  },
-  "backend/modules/sandbox/services/agent_sessions.py": {
-    "AgentSandboxSessions._resume_browser [FBT001]": 1,
-    "AgentSandboxSessions._workspace [FBT001]": 1,
-    "AgentSandboxSessions.open [FBT001]": 1,
-    "AgentSandboxSessions.open [FBT002]": 1
-  },
-  "backend/modules/studio/adapters/pg_general_assistant.py": {
-    "PgGeneralAssistantRepository.save [FBT001]": 1
-  },
-  "backend/modules/studio/adapters/pg_publish_rules.py": {
-    "PgPublishRulesRepository.save [FBT001]": 1
-  },
   "backend/modules/studio/contract/definition.py": {
     "Definition.validated [C901]": 1
-  },
-  "backend/modules/studio/contract/embeds.py": {
-    "clean_settings [FBT001]": 1,
-    "clean_settings [FBT002]": 1
-  },
-  "backend/modules/studio/contract/records.py": {
-    "can_use [FBT001]": 1
-  },
-  "backend/modules/studio/contract/services.py": {
-    "AssistantAppearance.save_embed_settings [FBT001]": 2,
-    "AssistantAppearance.save_embed_settings [FBT002]": 1,
-    "AssistantArchiving.archive [FBT001]": 1,
-    "AssistantArchiving.archive [FBT002]": 1,
-    "AssistantPublishing.save_publish_rules [FBT001]": 1,
-    "GeneralAssistant.save [FBT001]": 1
   },
   "backend/modules/studio/domain/dependencies.py": {
     "definition_issues [C901]": 1
   },
-  "backend/modules/studio/domain/publish.py": {
-    "clean_rules [FBT001]": 1
-  },
-  "backend/modules/studio/domain/wait_phrases.py": {
-    "clean_phrases [FBT001]": 1,
-    "clean_status [FBT001]": 1
-  },
-  "backend/modules/studio/ports.py": {
-    "GeneralAssistantRepository.save [FBT001]": 1,
-    "PublishRulesRepository.save [FBT001]": 1
-  },
-  "backend/modules/studio/services/appearance.py": {
-    "AssistantAppearanceService.save_embed_settings [FBT001]": 2,
-    "AssistantAppearanceService.save_embed_settings [FBT002]": 1
-  },
-  "backend/modules/studio/services/archive.py": {
-    "AssistantArchive.archive [FBT001]": 1,
-    "AssistantArchive.archive [FBT002]": 1
-  },
-  "backend/modules/studio/services/dependencies.py": {
-    "DependenciesService._issues [FBT001]": 1
-  },
-  "backend/modules/studio/services/publishing.py": {
-    "AssistantPublishingService.save_publish_rules [FBT001]": 1
-  },
-  "backend/modules/studio/services/settings.py": {
-    "GeneralAssistantService.save [FBT001]": 1
-  },
-  "backend/modules/voice/adapters/pg_call_insights.py": {
-    "_where [FBT001]": 1,
-    "_where [FBT002]": 1
-  },
-  "backend/modules/voice/adapters/pg_library.py": {
-    "PgVoiceStore.record_attempt [FBT001]": 1
-  },
-  "backend/modules/voice/api/public.py": {
-    "read_upload [FBT001]": 1,
-    "read_upload [FBT002]": 1
-  },
-  "backend/modules/voice/contract/core.py": {
-    "Speech.synthesize [FBT001]": 1,
-    "Speech.synthesize [FBT002]": 1
-  },
   "backend/modules/voice/domain/normalize.py": {
-    "_lexicon_pattern.alt [FBT001]": 1,
     "_speak [C901]": 1
-  },
-  "backend/modules/voice/domain/watermark.py": {
-    "channel [FBT001]": 1
-  },
-  "backend/modules/voice/ports.py": {
-    "VoiceStore.record_attempt [FBT001]": 1
-  },
-  "backend/modules/voice/services/speech_service.py": {
-    "SpeechService._clone_record [FBT001]": 1,
-    "SpeechService._prepare [FBT001]": 1,
-    "SpeechService.synthesize [FBT001]": 1,
-    "SpeechService.synthesize [FBT002]": 1
   },
   "backend/tests/agent_service/api/test_chat_api.py": {
     "FakeLiteLLM.__call__ [C901]": 1

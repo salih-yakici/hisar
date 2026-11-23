@@ -57,7 +57,7 @@ class ConsentService:
         if passed:      # rıza kanıtı: cümleyi okuyan kayıt (geri çekmede silinir)
             key = f"{tenant_id}/consents/{consent.id}/phrase.wav"
             await self._objects.put(key, audio, "audio/wav")
-        left = await self._store.record_attempt(tenant_id, consent.id, score, passed, key)
+        left = await self._store.record_attempt(tenant_id, consent.id, score, passed=passed, evidence_key=key)
         return PhraseCheck(passed, score, heard, left)
 
     async def complete(self, token: str, sample: bytes) -> None:

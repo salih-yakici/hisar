@@ -62,13 +62,13 @@ END $$
 """
 
 
-def _sync(with_org: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _sync(*, with_org: bool) -> str:
     return _SYNC.format(org_col="idp_org_id, " if with_org else "",
                         org_new="NEW.idp_org_id, " if with_org else "",
                         org_set="idp_org_id = EXCLUDED.idp_org_id," if with_org else "")
 
 
-def _guard(with_org: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _guard(*, with_org: bool) -> str:
     return _GUARD.format(org_insert="NEW.idp_org_id IS NOT NULL OR " if with_org else "",
                          org_update="NEW.idp_org_id IS DISTINCT FROM OLD.idp_org_id OR " if with_org else "",
                          bond="kimlik/takım bağı" if with_org else "takım bağı")

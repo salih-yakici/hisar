@@ -69,7 +69,7 @@ class GroupsService:
                                    user_id=await actor_user_id(uow, actor), detail={"by": actor.subject})
         return TenantGroup(path)
 
-    async def delete(self, actor: Principal, name: str, force: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def delete(self, actor: Principal, name: str, *, force: bool) -> None:
         """Grup alt gruplarıyla birlikte gider (Keycloak). K4: ağaçtaki bütün grupların izinleri kişide olmalı, kişi
         ağaçtaki bir grubun üyesiyse silemez."""
         async with self._scope(actor.tenant_id) as uow:

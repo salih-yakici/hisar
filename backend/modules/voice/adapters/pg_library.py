@@ -199,7 +199,7 @@ class PgVoiceStore:
                                  r.consent_version, r.attempts, r.expires_at, r.name, r.owner_name,
                                  VoiceStatus(r.voice_status), r.evidence_key)
 
-    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, passed: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def record_attempt(self, tenant_id: UUID, consent_id: UUID, score: float, *, passed: bool,
                              evidence_key: str | None) -> int:
         async with tenant_session(self._sessions, tenant_id) as s:
             r = (await s.execute(text("""

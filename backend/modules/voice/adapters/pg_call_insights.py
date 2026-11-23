@@ -37,7 +37,7 @@ def _check(item: str | None, result: str | None) -> str | None:
 
 
 def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: str | None = None,
-           errors_only: bool = False, check: str | None = None) -> str:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+           *, errors_only: bool = False, check: str | None = None) -> str:
     parts = ["tenant_id = :t", f"{_DAY} BETWEEN :s AND :e"]
     if check:
         parts.append("checklist @> CAST(:chk AS jsonb)")
@@ -76,11 +76,12 @@ class PgCallInsights:
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = (await s.execute(text(f"""
                 SELECT {_ROW}, count(*) OVER () AS total FROM voice_calls
-                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only, chk)}
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, errors_only=f.errors_only, check=chk)}
                  ORDER BY created_at DESC LIMIT :limit OFFSET :offset"""), params)).all()
             total = rows[0].total if rows else (await s.execute(text(f"""
                 SELECT count(*) FROM voice_calls
-                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, f.errors_only, chk)}"""), params)).scalar_one()
+                 WHERE {_where(f.assistant, f.end_reason, f.sentiment, errors_only=f.errors_only, check=chk)}"""),
+                params)).scalar_one()
         return [_row(r) for r in rows], total
 
     async def get(self, tenant_id: UUID, call_id: UUID, viewer: str) -> CallDetail | None:

@@ -290,7 +290,7 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
     pending = PgPendingActions(sessions, PgAuditLog)
     for approve in (True, True, False):
         action = await pending.propose(acme, "u-1", "kd-a", "jira", "createJiraIssue", {}, 900)
-        await pending.decide(acme, action.id, "u-1", "kd-a", approve)
+        await pending.decide(acme, action.id, "u-1", "kd-a", approve=approve)
     async with tenant_session(sessions, acme) as s:
         (row,) = [r for r in await PgAssistantRunRepository(s, acme).value(TODAY - timedelta(days=1), TODAY)
                   if r["assistant_slug"] == "kd-a"]

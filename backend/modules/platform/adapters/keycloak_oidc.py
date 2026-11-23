@@ -51,7 +51,7 @@ class KeycloakOIDC:
         self._scope, self._prompt = scope, prompt     # prompt="login": SSO çereziyle değil, her girişte yeniden
         self._jwks = JwksCache(client, lambda _realm: f"{self._oidc_internal}/certs")
 
-    def authorization_url(self, login: LoginState, register: bool, lang: str = "tr",  # noqa: FBT001 DZ2 taban (ADR-094)
+    def authorization_url(self, login: LoginState, *, register: bool, lang: str = "tr",
                           login_hint: str | None = None, idp_hint: str | None = None) -> str:
         params = {
             "client_id": self._client_id,

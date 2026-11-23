@@ -151,11 +151,11 @@ class CollectionRepository(Protocol):
     async def count(self) -> int: ...
 
     async def create(self, name: str, description: str | None, groups: tuple[str, ...],
-                     api_access: bool = False, *, view: tuple[str, ...] = (), edit: tuple[str, ...] = (),  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     *, api_access: bool = False, view: tuple[str, ...] = (), edit: tuple[str, ...] = (),
                      delete: tuple[str, ...] = ()) -> UUID: ...
 
     async def update(self, collection_id: UUID, name: str, description: str | None,
-                     groups: tuple[str, ...], api_access: bool | None = None, *,  # noqa: FBT001 DZ2 taban (ADR-094)
+                     groups: tuple[str, ...], *, api_access: bool | None = None,
                      view: tuple[str, ...] | None = None, edit: tuple[str, ...] | None = None,
                      delete: tuple[str, ...] | None = None) -> None:
         """Kademe None → değişmez. Parça ACL'i (`acl_groups`) aynı işlemde yenilenir."""
@@ -230,7 +230,7 @@ class Collections(Protocol):
     async def get(self, actor: Principal, collection_id: UUID) -> Collection: ...
 
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
-                     api_access: bool = False, levels: LevelGroups | None = None) -> Collection: ...  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     *, api_access: bool = False, levels: LevelGroups | None = None) -> Collection: ...
 
     async def update(self, actor: Principal, collection_id: UUID, name: str | None, description: str | None,
                      groups: list[str] | None, *, description_set: bool, api_access: bool | None = None,
@@ -278,7 +278,7 @@ class Documents(Protocol):
 
     async def content(self, actor: Principal, document_id: UUID) -> DocumentContent: ...
 
-    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def delete(self, actor: Principal, document_id: UUID, *, purge: bool = False) -> None:
         """Varsayılan Silinenler'e (`düzenler`, geri alınır); `purge` hemen kalıcı (KVKK, yalnızca
         `knowledge.collections.delete`)."""
         ...

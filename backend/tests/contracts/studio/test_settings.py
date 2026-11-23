@@ -23,18 +23,18 @@ async def test_general_assistant_read_write_and_permission(scope):
     owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")
     other_before = await svc.get(scope.actor(scope.globex))
     try:
-        saved = await svc.save(owner, False, "  Kısa ve resmi yaz.  ")
+        saved = await svc.save(owner, enabled=False, instructions="  Kısa ve resmi yaz.  ")
         assert (saved.enabled, saved.instructions, saved.changed_by) == (False, "Kısa ve resmi yaz.",
                                                                           "admin@acme.test")
         assert saved.changed_at is not None
         assert await svc.get(member) == saved                            # üye okur
         assert await svc.get(scope.actor(scope.globex)) == other_before  # kurum başına
         with pytest.raises(AppError) as e:
-            await svc.save(member, True, "x")
+            await svc.save(member, enabled=True, instructions="x")
         assert (e.value.code, e.value.status) == ("forbidden", 403)
         assert (await svc.get(owner)).instructions == "Kısa ve resmi yaz."   # reddedilen yazım iz bırakmaz
     finally:
-        restored = await svc.save(owner, True, None)
+        restored = await svc.save(owner, enabled=True, instructions=None)
     assert (restored.enabled, restored.instructions) == (True, "")
 
 

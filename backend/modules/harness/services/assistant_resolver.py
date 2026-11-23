@@ -34,7 +34,7 @@ class AssistantResolver:
         self._sources, self._assistant_models = sources, assistant_models
 
     async def resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",  # noqa: C901 DZ2 taban (ADR-094)
-                      delegate: bool = False, environment: Environment = Environment.PRODUCTION  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                      *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
         - genel asistan: koleksiyon yok; kurum kapattıysa 403 (ADR-037)
@@ -79,7 +79,7 @@ class AssistantResolver:
             stored = None if "@" in slug or channel in (Channel.PREVIEW, Channel.EVAL) or caller.is_embed else \
                 await self._sources.resolve(tenant, slug, None)
         else:
-            stored = await self._studio(tenant, slug, channel, delegate, environment)
+            stored = await self._studio(tenant, slug, channel, delegate=delegate, environment=environment)
         if stored is None or not caller.may_use(stored.allowed_groups):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if stored.archived:                      # AR: arşivdeki asistan hiçbir kanalda (alt asistan dahil) çalışmaz
@@ -98,7 +98,7 @@ class AssistantResolver:
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
 
-    async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, delegate: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, *, delegate: bool,
                       environment: Environment) -> ResolvedAgent | None:
         # Yaşam döngüsü (ADR-043): önizleme ve değerlendirme taslağı, diğer kanallar etkin yayını çalıştırır;
         # `assistant:<ad>@vN` o yayın sürümünü sabitler. Hiç yayınlanmamış asistan kanallarda yok.
@@ -128,10 +128,11 @@ class AssistantResolver:
         return {d.assistant: d.when for d in assistant.delegates[:cap] if d.assistant not in banned}
 
     @staticmethod
-    def sub_write(ctx: RunContext, sub: AssistantDefinition, approvals: bool) -> Decision:  # noqa: FBT001 DZ2 taban (ADR-094)
+    def sub_write(ctx: RunContext, sub: AssistantDefinition, *, approvals: bool) -> Decision:
         """Alt asistanın yazma kipi (ADR-054): kanal ve onaylayan özne üstten; açıp açmamak alt asistanın kendi
         ayarı (onaylı yazma, API kipi). Onay için üst çalıştırma durdurulabilir olmalı (`approvals`)."""
-        decision = write_mode(ctx.channel, sub.mcp_write, ctx.approvals_ready, ctx.approvals_ready,
+        decision = write_mode(ctx.channel, assistant_write=sub.mcp_write, has_user=ctx.approvals_ready,
+                              approvals_available=ctx.approvals_ready,
                               api_write=sub.api_write, embed_write=ctx.embed_write,
                               task_level=ctx.caller.task_level)
         return "deny" if decision == "approve" and not approvals else decision

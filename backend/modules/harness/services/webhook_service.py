@@ -61,8 +61,9 @@ class WebhookDeliverer:
         if d is None or d["status"] != "pending":
             return "skipped", 0
         if d["webhook_status"] != "active":
-            await self._hooks.record(tenant_id, delivery_id, False, d["attempts"], "webhook_suspended", True,
-                                     webhook.SUSPEND_AFTER)
+            await self._hooks.record(tenant_id, delivery_id, ok=False, attempts=d["attempts"],
+                                     error="webhook_suspended", final=True,
+                                     suspend_after=webhook.SUSPEND_AFTER)
             return "suspended", 0
         raw = webhook.body(d["payload"])
         attempt = d["attempts"] + 1
@@ -73,7 +74,8 @@ class WebhookDeliverer:
             "Idempotency-Key": str(d["payload"].get("id", delivery_id))})
         retries = await self._limits.get(tenant_id, Limit.WEBHOOK_RETRIES)
         final = ok or attempt >= retries
-        suspended = await self._hooks.record(tenant_id, delivery_id, ok, attempt, error, final, webhook.SUSPEND_AFTER)
+        suspended = await self._hooks.record(tenant_id, delivery_id, ok=ok, attempts=attempt, error=error,
+                                             final=final, suspend_after=webhook.SUSPEND_AFTER)
         log.info("webhook.delivery", extra={"ok": ok, "attempt": attempt, "event": d["event"],
                                             **({"error": error} if error else {})})
         if suspended:

@@ -120,7 +120,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
             await _close_state(app, engine)
 
     app = FastAPI(title="Hisar portal-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
-                  **docs_urls(settings.expose_api_docs))
+                  **docs_urls(expose=settings.expose_api_docs))
     _install_middleware(app, settings)
     for router in ROUTERS:
         app.include_router(router)

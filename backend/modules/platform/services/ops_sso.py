@@ -83,7 +83,7 @@ class OpsSsoService:
             if current is None or current.updated_at != cfg.updated_at:
                 # Keycloak'a uygulanan, incelenen hâliydi; kurum bu arada değiştirdiyse yeniden onay gerekir
                 raise AppError("sso_changed", 409, "İstek inceleme sırasında değişti; yeniden incele")
-            await uow.sso.review(True, actor, _note(note))
+            await uow.sso.review(approved=True, actor=actor, note=_note(note))
             await uow.audit.append("sso.approved", actor_type="system",
                                    detail={"by": actor, "domain": cfg.domain, "idp": idp_alias(slug)})
 
@@ -96,7 +96,7 @@ class OpsSsoService:
             cfg = await uow.sso.get(lock=True)
             if cfg is None or cfg.status is not SsoStatus.SUBMITTED:
                 raise AppError("sso_not_submitted", 409, "Onay bekleyen SSO isteği yok")
-            await uow.sso.review(False, actor, reason)
+            await uow.sso.review(approved=False, actor=actor, note=reason)
             await uow.audit.append("sso.rejected", actor_type="system", detail={"by": actor, "reason": reason})
 
     async def remove(self, slug: str, actor: str, note: str) -> None:

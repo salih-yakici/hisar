@@ -35,7 +35,7 @@ async def my_settings(principal: Principal = Depends(current_principal),
 @router.put("/memory/settings", response_model=MemorySettingsOut)
 async def save_settings(body: MemorySettingsIn, principal: Principal = Depends(current_principal),
                         svc: MemoryService = Depends(get_memory_service)):
-    await svc.set_off(principal, body.off)
+    await svc.set_off(principal, **body.model_dump(include={"off"}))
     return MemorySettingsOut.model_validate(body)
 
 

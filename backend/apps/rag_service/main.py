@@ -68,7 +68,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             app.state.jobs_client.destroy()
             await engine.dispose()
 
-    app = FastAPI(title="Hisar rag-service", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    app = FastAPI(title="Hisar rag-service", lifespan=lifespan, **docs_urls(expose=settings.expose_api_docs))
     app.state.service_tokens = settings.service_tokens()        # uçların bağımlılıkları (modules/knowledge/api)
     app.state.search_service = build_search_service
     errors.install(app, "rag-service", settings.metrics_port)

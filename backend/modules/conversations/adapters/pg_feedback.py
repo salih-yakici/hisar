@@ -33,7 +33,7 @@ _BUILTIN_SCOPE = {DOCUMENT_SLUG: "f.assistant_id IS NULL AND f.collection_id IS 
                   GENERAL_SLUG: "f.assistant_id IS NULL AND f.collection_id IS NULL"}
 
 
-def _slug_of(assistant_id: UUID | None, in_collection: bool, slugs: Mapping[UUID, str]) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _slug_of(assistant_id: UUID | None, *, in_collection: bool, slugs: Mapping[UUID, str]) -> str:
     return (slugs.get(assistant_id) if assistant_id else None) or (DOCUMENT_SLUG if in_collection else GENERAL_SLUG)
 
 
@@ -102,7 +102,7 @@ class PgFeedbackRepository:
              GROUP BY 1, 2"""), {"t": self._t, "s": start, "e": end})
         out: dict[str, tuple[int, int]] = {}
         for r in rows:
-            slug = _slug_of(r.assistant_id, r.in_collection, slugs)
+            slug = _slug_of(r.assistant_id, in_collection=r.in_collection, slugs=slugs)
             up, down = out.get(slug, (0, 0))
             out[slug] = (up + int(r.liked), down + int(r.disliked))
         return out

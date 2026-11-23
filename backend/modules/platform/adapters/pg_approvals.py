@@ -109,7 +109,7 @@ class PgApprovals:
                                      {"t": self._t, "i": request_id})).first()
         return _row(row) if row else None
 
-    async def list(self, pending: bool, limit: int = 100) -> list[ChangeRequest]:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def list(self, *, pending: bool, limit: int = 100) -> list[ChangeRequest]:
         await self._expire()
         rows = await self._s.execute(text(f"""
             SELECT {_COLS} FROM change_requests

@@ -48,7 +48,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                     yield
         await engine.dispose()
 
-    app = FastAPI(title="Hisar api-bridge", lifespan=lifespan, **docs_urls(settings.expose_api_docs))
+    app = FastAPI(title="Hisar api-bridge", lifespan=lifespan, **docs_urls(expose=settings.expose_api_docs))
     app.state.bridge_secret = settings.api_bridge_secret          # uçların bağımlılıkları (modules/connections/api)
     app.state.service_tokens = {"portal-api": (settings.api_bridge_token_portal,
                                                settings.api_bridge_token_portal_previous)}

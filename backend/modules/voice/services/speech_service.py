@@ -94,13 +94,13 @@ class SpeechService:
         prompt = whisper_prompt(await self._entries(caller), request.prompt, PROMPT_MAX_CHARS)
         return await self._transcriber.transcribe(caller.key, replace(request, prompt=prompt))
 
-    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview)
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool = False) -> AudioStream:
+        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview=preview)
         audio = await _collect(await self._synthesizer.synthesize(
             caller.key, replace(request, response_format="wav"), engine_voice))
         marked = await self._watermarker.embed(audio, tenant_code(caller.tenant_id), request.response_format)
         await self._syntheses.record(caller.tenant_id, SynthesisEntry(
-            request.voice, voice_id, name, channel(caller, preview), actor(caller), chars, marked.duration_ms))
+            request.voice, voice_id, name, channel(caller, preview=preview), actor(caller), chars, marked.duration_ms))
         return AudioStream(marked.media_type, _once(marked.audio), _nothing)
 
     async def synthesize_stream(self, caller: ApiKeyIdentity, request: SpeechRequest) -> AudioStream:
@@ -114,7 +114,7 @@ class SpeechService:
                            details=[{"field": "response_format", "issue": "stream_requires_pcm"}])
         if caller.budget_exhausted:
             raise AppError("budget_exceeded", 429, "Anahtarın bütçesi doldu")
-        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, False)
+        request, chars, engine_voice, name, voice_id = await self._prepare(caller, request, preview=False)
         streamer, marker, log, code = self._streamer, self._watermarker, self._syntheses, tenant_code(caller.tenant_id)
         rate = streamer.rate
 
@@ -124,11 +124,11 @@ class SpeechService:
                 total += len(part)
                 yield await marker.embed_pcm(part, code, rate)
             await log.record(caller.tenant_id, SynthesisEntry(
-                request.voice, voice_id, name, channel(caller, False), actor(caller), chars,
+                request.voice, voice_id, name, channel(caller, preview=False), actor(caller), chars,
                 round(total / 2 * 1000 / rate)))
         return AudioStream("audio/pcm", chunks(), _nothing)
 
-    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool):  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _prepare(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool):
         """Ortak hazırlık: ses (hazır / kurum sesi), sınır, okunuş, modelin kayıt defteri. Döner: (istek, özgün
         karakter sayısı, modelin ses adı, görünen ad, kurum sesi kimliği)."""
         if self._synthesizer is None:
@@ -136,7 +136,7 @@ class SpeechService:
         if self._watermarker is None or self._syntheses is None:
             raise AppError(*_WM_OFF)
         preset = self._voices.get(request.voice)
-        clone = None if preset else await self._clone_record(caller, request.voice, preview)
+        clone = None if preset else await self._clone_record(caller, request.voice, preview=preview)
         max_chars = await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS)
         check_speech(request, self._synthesizer.formats, max_chars)
         chars = len(request.text)
@@ -169,7 +169,7 @@ class SpeechService:
                 caller.tenant_id, reading.duration_ms, tolerance_ms(reading.duration_ms), MATCH_LIMIT))
         return Detection(where != "none", round(reading.probability, 2), where, reading.duration_ms, matches)
 
-    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, preview: bool) -> VoiceRecord:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _clone_record(self, caller: ApiKeyIdentity, voice: str, *, preview: bool) -> VoiceRecord:
         """Kurum sesi (S4): kimliği UUID. Çağıranın izni yoksa ya da ses yoksa unknown_voice (varlığı sızmaz);
         askıda / geri çekilmişse voice_unavailable. Önizleme onay bekleyeni de kabul eder (yalnızca portal)."""
         unknown = AppError("unknown_voice", 422, f"Ses bulunamadı: {voice!r} — GET /v1/audio/voices",

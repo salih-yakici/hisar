@@ -20,9 +20,9 @@ def test_voice_channel_only_from_portal_chat_key():
 
 
 def test_voice_channel_has_no_write_tools_and_no_browser():
-    assert write_mode("voice", True, True, True) == "deny"
-    assert write_mode("portal", True, True, True) == "approve"
-    assert not browser_tools_allowed("voice", True)
+    assert write_mode("voice", assistant_write=True, has_user=True, approvals_available=True) == "deny"
+    assert write_mode("portal", assistant_write=True, has_user=True, approvals_available=True) == "approve"
+    assert not browser_tools_allowed("voice", assistant_browser=True)
 
 
 def test_voice_hint_asks_for_short_spoken_answers():

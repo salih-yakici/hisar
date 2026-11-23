@@ -49,7 +49,7 @@ class LiteLLMMcpClient:
             await session.initialize()              # adaptörün oturumu başlatılmamış verir (MultiServerMCPClient gibi)
             yield session
 
-    async def call(self, caller: CallerKey, name: str, arguments: dict, per_user: bool = False) -> tuple[str, bool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def call(self, caller: CallerKey, name: str, arguments: dict, *, per_user: bool = False) -> tuple[str, bool]:
         """`name`: `<sunucu>-<araç>`. Çağrı o sunucunun ucundan (`/<sunucu>/mcp`, ADR-048): bir bağlantının sorunu
         diğerlerini etkilemez; takım izni yine LiteLLM'de denetlenir. Taşıma / oturum hatası `mcp_unreachable`.
 

@@ -86,7 +86,7 @@ class AssistantDirectory:
     async def _own(self, caller: CallerKey) -> AgentInfo | None:
         return await self._sources.describe(caller.tenant_id, f"assistant:{caller.embed_assistant}")
 
-    async def _query(self, caller: CallerKey, payload: object, paging: bool = True) -> dict[str, Any]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def _query(self, caller: CallerKey, payload: object, *, paging: bool = True) -> dict[str, Any]:
         """Agent Protocol arama gövdesi. `metadata` süzgeci: asistanlarda metadata yok → boş liste."""
         body = payload if isinstance(payload, dict) else {}
         if not isinstance(payload, dict) or set(body) - _SEARCH_KEYS:

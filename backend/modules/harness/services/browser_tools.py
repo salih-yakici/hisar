@@ -30,7 +30,7 @@ class BrowserToolError(Exception):
 class ScopedBrowser:
     """Aynı tarayıcı oturumunun kapsamlı görünümü (AM3). Yazan araçlar `write` ise görünür."""
 
-    def __init__(self, browser: BrowserTools, write: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    def __init__(self, browser: BrowserTools, *, write: bool) -> None:
         self._browser, self._write = browser, write
 
     def tools(self) -> dict[str, dict]:
@@ -49,7 +49,7 @@ class ScopedBrowser:
 class BrowserTools:
     def __init__(self, sandbox: Sandbox, mcp: BrowserMcp, tenant_id: UUID, limits: dict[str, int],
                  concurrency: int, domains: tuple[str, ...], result_chars: int,
-                 write: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                 *, write: bool = True) -> None:
         """`write`: bu çalıştırmada yazma mümkün mü (kanal / kademe); değilse yazan araçlar verilmez. Koşu başına adım
         sınırı oturumda değil, grafiğin durumunda (`run_layers.BrowserStepLimit`, DZ3 A4)."""
         self._sandbox, self._mcp, self._tenant = sandbox, mcp, tenant_id
@@ -85,9 +85,9 @@ class BrowserTools:
             text = text[:self._chars] + "\n(kısaltıldı: sayfa uzun; browser_snapshot'a target vererek bir bölümü iste)"
         return text or "Sonuç boş."
 
-    def scoped(self, write: bool) -> ScopedBrowser:  # noqa: FBT001 DZ2 taban (ADR-094)
+    def scoped(self, *, write: bool) -> ScopedBrowser:
         """Alt görevin ya da orkestratörün görünümü (AM3): aynı oturum, araçlar kapsama göre."""
-        return ScopedBrowser(self, write)
+        return ScopedBrowser(self, write=write)
 
     def bind(self, thread: str | None) -> None:
         """Koşunun thread'i: onayla duran koşu sürdüğünde aynı tarayıcıya (aynı sayfa, doldurulmuş form) dönülür."""
@@ -113,7 +113,7 @@ class BrowserTools:
         log.info("agent.browser_opened", extra={"domains": len(self._domains), "resumed": opened.resumed})
         return self._endpoint
 
-    async def finish(self, keep: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def finish(self, *, keep: bool = False) -> None:
         """Koşu bitince oturum kapanır (pod silinir; tarayıcı durumu gider). `keep`: koşu onayda durdu — konuşmaya
         bağlı tarayıcı süresi (sandbox oturum ömrü) dolana kadar açık kalır, karar gelince aynı sayfadan sürer."""
         if self._session is not None and not (keep and self.key):

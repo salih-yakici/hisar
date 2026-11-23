@@ -37,7 +37,7 @@ async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
         log.warning("models.sync_failed", exc_info=True)
 
 
-def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_models: bool = True) -> FastAPI:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sync_models: bool = True) -> FastAPI:
     settings = get_ops_settings()
     missing = [n for n, v in (("KC_OPS_CLIENT_SECRET", settings.kc_ops_client_secret),
                               ("OPS_DATABASE_URL", settings.ops_database_url),
@@ -73,7 +73,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
             await app.state.ops_engine.dispose()
 
     app = FastAPI(title="Hisar ops-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
-                  **docs_urls(settings.expose_api_docs))
+                  **docs_urls(expose=settings.expose_api_docs))
     errors.install(app, "ops-api", settings.metrics_port)
     app.include_router(health.router)
     app.include_router(ops.auth_router)

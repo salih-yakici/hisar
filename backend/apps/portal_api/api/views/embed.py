@@ -70,9 +70,9 @@ async def get_settings(assistant_id: UUID, principal: Principal = Depends(curren
 async def save_settings(assistant_id: UUID, body: EmbedSettingsIn, principal: Principal = Depends(current_principal),
                         svc: EmbedService = Depends(get_embed_service),
                         appearance: AssistantAppearance = Depends(get_appearance_service)):
-    return _settings_out(await appearance.save_embed_settings(principal, assistant_id, body.enabled,
-                                                              body.allowed_origins, body.write_enabled,
-                                                              body.environment), svc)
+    return _settings_out(await appearance.save_embed_settings(
+        principal, assistant_id, origins=body.allowed_origins,
+        **body.model_dump(include={"enabled", "write_enabled", "environment"})), svc)
 
 
 @router.post("/assistants/{assistant_id}/embed/preview", response_model=EmbedPreviewOut, status_code=201)

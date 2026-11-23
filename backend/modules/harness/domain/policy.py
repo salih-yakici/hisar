@@ -57,14 +57,14 @@ def decide(request: PolicyInput) -> Decision:
     return decision
 
 
-def write_mode(channel: Channel, assistant_write: bool, has_user: bool, approvals_available: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
-               api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def write_mode(channel: Channel, *, assistant_write: bool, has_user: bool, approvals_available: bool,
+               api_write: str = "off", embed_write: bool = False, task_level: int = 0) -> Decision:
     """Bu çalıştırmada yazma araçlarının kaderi: `deny` ise modele hiç verilmez."""
     return decide(PolicyInput("write", channel, assistant_write, has_user, approvals_available, api_write, embed_write,
                               task_level))
 
 
-def task_auto(channel: Channel, task_level: int, rule_auto: bool, per_user: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def task_auto(channel: Channel, task_level: int, *, rule_auto: bool, per_user: bool) -> bool:
     """OT O3–O4 (ADR-075/076): görevde onaysız yazma — kademe 3'te `auto` kuralına uyan, kademe 4'te onaylı yazma
     listesindeki her araç; ikisinde de yalnızca kullanıcı kimlikli bağlantıda (sahibinin belirteci; ADR-072 K1).
     `deny` / `approve` kuralı eşleştiyse buraya gelinmez (çağıran). Bütçe ve tekrar koruması çağıranda."""
@@ -84,11 +84,11 @@ def auto_approved(channel: Channel, api_write: str, auto_tools: tuple[str, ...],
 BROWSER_CHANNELS = frozenset({"portal", "preview", "eval", "api", "task"})
 
 
-def browser_tools_allowed(channel: str, assistant_browser: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def browser_tools_allowed(channel: str, *, assistant_browser: bool) -> bool:
     return assistant_browser and channel in BROWSER_CHANNELS
 
 
-def code_tools_allowed(assistant_code_exec: bool) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def code_tools_allowed(*, assistant_code_exec: bool) -> bool:
     """Kod çalıştırma (ADR-042): yan etkisi sandbox'ta kalır; asistanın ayarıyla her kanalda — görevde de (ADR-086:
     görev asistanı tetikler, yeteneğini değiştirmez). API ve gömülü pencerede dosya teslimi ADR-046 ile."""
     return assistant_code_exec

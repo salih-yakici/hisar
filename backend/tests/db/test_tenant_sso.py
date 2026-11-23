@@ -44,7 +44,7 @@ async def test_sso_lifecycle_isolation_and_queue(app_engine, ops_engine, tenants
     async with tenant_session(sessions, acme) as s:
         repo = PgSsoRepository(s, acme)
         assert await repo.secret() == "gizli"
-        await repo.review(True, "ops:x", None)
+        await repo.review(approved=True, actor="ops:x", note=None)
         cfg = await repo.get()
         assert cfg.live and not cfg.has_secret and await repo.secret() is None
         await s.execute(text("""UPDATE tenant_sso SET group_map = '{"Finans": "finans"}'::jsonb"""))

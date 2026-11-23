@@ -70,11 +70,11 @@ from modules.platform.services.ops_sso import OpsSsoService
 
 
 def _session_cookie() -> str:
-    return cookie_name("hisar_ops_session", get_ops_settings().session_cookie_secure)
+    return cookie_name("hisar_ops_session", secure=get_ops_settings().session_cookie_secure)
 
 
 def _login_cookie() -> str:
-    return cookie_name("hisar_ops_login", get_ops_settings().session_cookie_secure)
+    return cookie_name("hisar_ops_login", secure=get_ops_settings().session_cookie_secure)
 
 auth_router = APIRouter(prefix="/auth")
 router = APIRouter(prefix="/ops")
@@ -228,7 +228,7 @@ async def mcp_pending(_: SessionData = Depends(platform_operator), svc: OpsConso
 @router.post("/mcp/{connection_id}/review", status_code=204)
 async def mcp_review(connection_id: UUID, body: OpsMcpReviewIn, op: SessionData = Depends(platform_operator),
                      svc: OpsConsoleService = Depends(get_ops_console)):
-    await svc.mcp_review(connection_id, body.approve, _actor(op), body.reason)
+    await svc.mcp_review(connection_id, approve=body.approve, actor=_actor(op), note=body.reason)
 
 
 # --- liste fiyatları (ADR-030 eki) ------------------------------------------------------------------------

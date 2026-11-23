@@ -105,7 +105,7 @@ class RolesService:
                                    detail={"by": actor.subject, "added": sorted(added), "removed": sorted(removed)})
         return role
 
-    async def delete(self, actor: Principal, key: str, force: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def delete(self, actor: Principal, key: str, *, force: bool) -> None:
         """K8: kullanılan rol (kişide ya da grupta) yalnızca onayla (`force`) silinir; sayılar hatada döner."""
         async with self._scope(actor.tenant_id) as uow:
             slug = (await uow.tenants.get()).slug

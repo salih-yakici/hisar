@@ -248,13 +248,13 @@ class AssistantPublishingService:
             return await uow.publish_rules.get(), await uow.approvals.rules()
 
     async def save_publish_rules(self, actor: Principal, min_eval_score: int | None,
-                                 require_eval: bool, flags: dict[str, bool] | None = None,  # noqa: FBT001 DZ2 taban (ADR-094)
+                                 *, require_eval: bool, flags: dict[str, bool] | None = None,
                                  approved: ChangeRequest | None = None) -> tuple[PublishRules, ApprovalRules]:
         """Dört göz bayrakları (ADR-052) platformun onay sözleşmesinde; açmak için kurumda en az iki owner/admin olmalı
         (sözleşme denetler). Herhangi bir bayrak açıkken kuralların kendisini değiştirmek de onaya gider (tek yönetici
         bayrağı kapatıp atlayamasın)."""
         actor.require(Perm.ASSISTANTS_PUBLISH)
-        score, required = clean_rules(min_eval_score, require_eval)
+        score, required = clean_rules(min_eval_score, require_eval=require_eval)
         pending = None
         async with self._scope(actor.tenant_id) as uow:
             current, four_eyes = await uow.publish_rules.get(), await uow.approvals.rules()
@@ -269,7 +269,7 @@ class AssistantPublishingService:
                     ChangeKind.PUBLISH_RULES, "publish_rules", "Yayın kuralları", wanted, digest(state),
                     [change(k, state[k], wanted[k]) for k in wanted if state[k] != wanted[k]]))
             if pending is None:
-                await uow.publish_rules.save(score, required, actor.subject)
+                await uow.publish_rules.save(score, require_eval=required, actor=actor.subject)
                 saved = await uow.approvals.save_rules(new_flags, actor.subject)
                 await uow.audit.append("tenant.publish_rules_changed", actor_type="user",
                                        detail={"min_eval_score": score, "require_eval": required,

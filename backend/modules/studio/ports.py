@@ -113,7 +113,7 @@ class PublishRulesRepository(Protocol):
 
     async def get(self) -> PublishRules: ...
 
-    async def save(self, min_eval_score: int | None, require_eval: bool, actor: str) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, min_eval_score: int | None, *, require_eval: bool, actor: str) -> None: ...
 
 
 class SkillRepository(Protocol):
@@ -145,7 +145,7 @@ class GeneralAssistantRepository(Protocol):
 
     async def get(self) -> GeneralAssistantSettings: ...
 
-    async def save(self, enabled: bool, instructions: str, actor: str) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, *, enabled: bool, instructions: str, actor: str) -> None: ...
 
 
 class CatalogTemplateReader(Protocol):

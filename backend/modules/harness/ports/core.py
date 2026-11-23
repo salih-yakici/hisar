@@ -111,7 +111,7 @@ class PendingActions(Protocol):
         ...
 
     async def decide(self, tenant_id: UUID, action_id: UUID, user: str, assistant_slug: str,
-                     approve: bool, again: bool = False, edited: bool = False) -> PendingAction:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     *, approve: bool, again: bool = False, edited: bool = False) -> PendingAction:
         """Bekleyen ve süresi geçmemiş, aynı kullanıcı + asistanın işlemi. Argümanlar silinir, dönen nesnede
         kalır. Yoksa AppError(mcp_action_not_found 404 / mcp_action_expired 410 / mcp_action_decided 409).
         `again`: düşen arka plan koşusu kurtarılıyor — aynı karar zaten yazılmışsa yeniden yazılmaz, işlem döner.
@@ -135,7 +135,7 @@ class McpTools(Protocol):
     """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca kurumun açtığı araçları
     çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (ANAYASA §7.7)."""
 
-    async def call(self, caller: CallerKey, name: str, arguments: dict, per_user: bool = False) -> tuple[str, bool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def call(self, caller: CallerKey, name: str, arguments: dict, *, per_user: bool = False) -> tuple[str, bool]:
         """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable). `per_user` (ADR-072): çağrı kullanıcının kendi
         belirteciyle; bağlı değilse AppError(mcp_user_auth_required)."""
         ...
@@ -306,8 +306,8 @@ class Webhooks(Protocol):
         """{url, secret, event, payload, attempts, status, webhook_id, webhook_status}"""
         ...
 
-    async def record(self, tenant_id: UUID, delivery_id: UUID, ok: bool, attempts: int, error: str | None,  # noqa: FBT001 DZ2 taban (ADR-094)
-                     final: bool, suspend_after: int) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def record(self, tenant_id: UUID, delivery_id: UUID, *, ok: bool, attempts: int, error: str | None,
+                     final: bool, suspend_after: int) -> bool:
         """Teslim sonucu; son başarısızlıkta webhook'un art arda hata sayacı; eşik aşılınca askıya alır (True)."""
         ...
 

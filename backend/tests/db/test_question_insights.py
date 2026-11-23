@@ -23,10 +23,10 @@ async def test_neighbours_and_topics_within_tenant(app_engine, tenants):
     for tenant in (acme, globex):
         async with tenant_session(sessions, tenant) as s:
             repo = PgQuestionInsightRepository(s, tenant)
-            await repo.set_enabled(True, "test")
+            await repo.set_enabled(enabled=True, actor="test")
             for k in range(3):
-                await repo.capture("ik", f"{k:064x}", f"izin sorusu {k}", k == 0)
-            await repo.capture("ik", f"{9:064x}", "maaş sorusu", False)
+                await repo.capture("ik", f"{k:064x}", f"izin sorusu {k}", not_found=k == 0)
+            await repo.capture("ik", f"{9:064x}", "maaş sorusu", not_found=False)
     scope = PgQuestionScope(sessions)
     async with scope(acme) as store:
         pending = await store.unembedded(10)
@@ -41,7 +41,7 @@ async def test_neighbours_and_topics_within_tenant(app_engine, tenants):
         assert [r["label"] for r in rows] == ["izin sorusu 0"] and computed is not None
         every = await PgQuestionInsightRepository(s, acme).all_topics()
         assert [(r["assistant_slug"], r["label"], r["not_found"]) for r in every] == [("ik", "izin sorusu 0", 1)]
-        await PgQuestionInsightRepository(s, acme).set_enabled(False, "test")
+        await PgQuestionInsightRepository(s, acme).set_enabled(enabled=False, actor="test")
     async with tenant_session(sessions, acme) as s:
         assert (await s.execute(text("SELECT count(*) FROM assistant_questions"))).scalar() == 0
         assert (await s.execute(text("SELECT count(*) FROM question_topics"))).scalar() == 0

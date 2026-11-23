@@ -80,7 +80,7 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
     if tenant is None or team is None:
         raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
     key = await keys.fresh_key(principal.tenant_id, team, tenant.slug, principal.subject, principal.groups,
-                               principal.can(Perm.CONTENT_VIEW_ALL))
+                               manager=principal.can(Perm.CONTENT_VIEW_ALL))
     ticket = {"tenant_id": str(principal.tenant_id), "assistant": assistant.slug, "key": key,
               "max_concurrent": await limits.get(principal.tenant_id, Limit.VOICE_CALLS_CONCURRENT_PER_TENANT),
               "voice": {**voice.to_dict(), "max_minutes": min(voice.max_minutes, await limits.get(

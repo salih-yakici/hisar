@@ -178,12 +178,13 @@ async def test_tenant_and_general_switches(chat):
         before = await uow.general_assistant.get()
     try:
         async with side.scope(side.acme) as uow:
-            await uow.general_assistant.save(False, before.instructions, "test")
+            await uow.general_assistant.save(enabled=False, instructions=before.instructions, actor="test")
         await fails(s.ask_general(owner, ASK), ("general_assistant_disabled", 403))
         await fails(s.stream_general(owner, ASK), ("general_assistant_disabled", 403))
     finally:
         async with side.scope(side.acme) as uow:
-            await uow.general_assistant.save(before.enabled, before.instructions, before.changed_by or "test")
+            await uow.general_assistant.save(enabled=before.enabled, instructions=before.instructions,
+                                             actor=before.changed_by or "test")
     await set_team(side, None)                                                    # fikstür geri koyar
     await fails(s.ask(owner, side.collection, ASK), ("tenant_not_active", 403))
     await fails(s.stream_preview(owner, DRAFT, [], ASK), ("tenant_not_active", 403))

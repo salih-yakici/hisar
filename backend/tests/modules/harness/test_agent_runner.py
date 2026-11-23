@@ -1049,12 +1049,12 @@ async def test_user_mode_connection_without_link_asks_user_to_connect():
 
 def test_mixed_mode_routes_writes_to_user_server():
     server = McpServer("jira", "Jira", "hx_jira", ("kart_ac",), identity_mode="mixed", user_server_name="hx_jira_k")
-    assert (server.server_for(False), server.per_user(False)) == ("hx_jira", False)
-    assert (server.server_for(True), server.per_user(True)) == ("hx_jira_k", True)
+    assert (server.server_for(write=False), server.per_user(write=False)) == ("hx_jira", False)
+    assert (server.server_for(write=True), server.per_user(write=True)) == ("hx_jira_k", True)
     tenant = McpServer("jira", "Jira", "hx_jira", ("kart_ac",))
-    assert tenant.server_for(True) == "hx_jira" and not tenant.per_user(True)
+    assert tenant.server_for(write=True) == "hx_jira" and not tenant.per_user(write=True)
     user = McpServer("jira", "Jira", "hx_jira", identity_mode="user")
-    assert user.server_for(True) == "hx_jira" and user.per_user(False)
+    assert user.server_for(write=True) == "hx_jira" and user.per_user(write=False)
 
 
 async def test_tenant_instructions_layer_is_between_platform_and_assistant():

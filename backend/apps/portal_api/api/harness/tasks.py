@@ -112,7 +112,7 @@ async def task_settings(principal: Principal = Depends(current_principal),
 async def save_task_settings(body: TaskSettingsIn, principal: Principal = Depends(current_principal),
                              svc: TaskAutonomyService = Depends(get_task_autonomy)):
     """Yalnızca owner; kapatınca kademe 4 görevler 3'e iner."""
-    lowered = await svc.set_full_autonomy(principal, body.full_autonomy)
+    lowered = await svc.set_full_autonomy(principal, on=body.full_autonomy)
     on, allowed = await svc.settings(principal)
     return TaskSettingsOut(full_autonomy=on, platform_allows=allowed, lowered=lowered)
 
@@ -171,13 +171,13 @@ async def delete(task_id: UUID, principal: Principal = Depends(current_principal
 @router.post("/{task_id}/pause", response_model=TaskOut)
 async def pause(task_id: UUID, principal: Principal = Depends(current_principal),
                 svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.set_enabled(principal, task_id, False), principal)
+    return _out(await svc.set_enabled(principal, task_id, enabled=False), principal)
 
 
 @router.post("/{task_id}/resume", response_model=TaskOut)
 async def resume(task_id: UUID, principal: Principal = Depends(current_principal),
                  svc: TaskService = Depends(get_task_service)):
-    return _out(await svc.set_enabled(principal, task_id, True), principal)
+    return _out(await svc.set_enabled(principal, task_id, enabled=True), principal)
 
 
 @router.post("/{task_id}/run", status_code=202)

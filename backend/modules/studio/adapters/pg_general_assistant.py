@@ -21,7 +21,7 @@ class PgGeneralAssistantRepository:
             return GeneralAssistantSettings()
         return GeneralAssistantSettings(bool(row.enabled), row.instructions or "", row.changed_by, row.changed_at)
 
-    async def save(self, enabled: bool, instructions: str, actor: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, *, enabled: bool, instructions: str, actor: str) -> None:
         await self._s.execute(text("""
             INSERT INTO tenant_general_assistant (tenant_id, enabled, instructions, changed_by, changed_at)
             VALUES (:t, :e, :i, :by, now())

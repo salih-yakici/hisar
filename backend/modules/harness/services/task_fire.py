@@ -36,7 +36,7 @@ async def owner_key(uow, task: AgentTask, task_key: TaskKey, level: int) -> str 
         return None
     limits = await uow.effective_limits()       # OT O4: görev bütçesi LiteLLM anahtarının kendi sınırlarında
     return await task_key(owner.tenant_id, team, tenant.slug, owner.subject, owner.access_groups,
-                          owner.can(Perm.CONTENT_VIEW_ALL), task.id, level,
+                          manager=owner.can(Perm.CONTENT_VIEW_ALL), task_id=task.id, level=level,
                           tpm=limits[Limit.TASK_TPM], max_spend_cents=limits[Limit.TASK_RUN_MAX_SPEND_CENTS])
 
 
@@ -52,7 +52,7 @@ class TaskFire:
             timezone = await uow.tenants.timezone()
             tasks = await uow.tasks.all()
         for task in tasks:
-            await self._scheduler.replace(tenant_id, task.id, task.cron, task.enabled, timezone)
+            await self._scheduler.replace(tenant_id, task.id, task.cron, enabled=task.enabled, timezone=timezone)
         return len(tasks)
 
     async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,  # noqa: C901 DZ2 taban (ADR-094)
@@ -86,7 +86,8 @@ class TaskFire:
                                          "assistant_unpublished")
             if assistant.archived_at is not None:
                 return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
-            if not can_use(owner.can(Perm.CONTENT_VIEW_ALL), owner.access_groups, assistant.grants):
+            if not can_use(manager=owner.can(Perm.CONTENT_VIEW_ALL), groups=owner.access_groups,
+                           grants=assistant.grants):
                 return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
                                          "access_lost")
             if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:

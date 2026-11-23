@@ -35,7 +35,7 @@ class CollectionsService:
             return _visible(actor, await uow.collections.get(collection_id))
 
     async def create(self, actor: Principal, name: str, description: str | None, groups: list[str],
-                     api_access: bool = False, levels: LevelGroups | None = None) -> Collection:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                     *, api_access: bool = False, levels: LevelGroups | None = None) -> Collection:
         actor.require(Perm.COLLECTIONS_MANAGE)
         name, description = clean_name(name), clean_description(description)
         levels = levels or LevelGroups()
@@ -47,7 +47,7 @@ class CollectionsService:
             limit = limits[Limit.COLLECTIONS_PER_TENANT]
             if await uow.collections.count() >= limit:
                 raise AppError("collection_limit_reached", 409, f"Koleksiyon sınırı ({limit}) dolu")
-            collection_id = await uow.collections.create(name, description, groups_, api_access,
+            collection_id = await uow.collections.create(name, description, groups_, api_access=api_access,
                                                          view=view, edit=edit, delete=delete)
             await uow.audit.append("collection.created", resource=str(collection_id), actor_type=audit_actor(actor),
                                    detail={"by": actor.subject, "groups": list(groups_), "view_groups": list(view),
@@ -78,7 +78,7 @@ class CollectionsService:
                 collection_id,
                 clean_name(name) if name is not None else current.name,
                 clean_description(description) if description_set else current.description,
-                after[0], api_access if api_changed else None, view=after[1], edit=after[2], delete=after[3],
+                after[0], api_access=api_access if api_changed else None, view=after[1], edit=after[2], delete=after[3],
             )
             detail: dict = {"by": actor.subject}
             if access_changed:

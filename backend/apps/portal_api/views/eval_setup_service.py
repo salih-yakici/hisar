@@ -53,7 +53,7 @@ class EvalSetupService:
         self._collection_archive = collection_archive
 
     async def setup(self, actor: Principal, template: str, files: list[tuple[str, bytes]],
-                    new_key: bool = False) -> EvalSetup:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                    *, new_key: bool = False) -> EvalSetup:
         if not files:
             raise AppError("validation_error", 422, "Derlemde doküman yok")
         name = eval_name(template)

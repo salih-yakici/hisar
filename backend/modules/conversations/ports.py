@@ -33,9 +33,9 @@ class QuestionInsightRepository(Protocol):
 
     async def enabled(self) -> bool: ...
 
-    async def set_enabled(self, enabled: bool, actor: str) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set_enabled(self, *, enabled: bool, actor: str) -> None: ...
 
-    async def capture(self, assistant_slug: str, person: str, question: str, not_found: bool) -> None: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def capture(self, assistant_slug: str, person: str, question: str, *, not_found: bool) -> None: ...
 
     async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
 
@@ -87,7 +87,7 @@ class ConversationRepository(Protocol):
 
     async def list(self, user_id: UUID, target: Target, limit: int) -> list[Conversation]: ...
 
-    async def get(self, user_id: UUID, conversation_id: UUID, lock: bool = False) -> Conversation | None: ...  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def get(self, user_id: UUID, conversation_id: UUID, *, lock: bool = False) -> Conversation | None: ...
 
     async def messages(self, conversation_id: UUID, last: int | None = None) -> list[StoredMessage]: ...
 
@@ -112,7 +112,7 @@ class ConversationRepository(Protocol):
 class AttachmentRepository(Protocol):
     """Sohbet ekleri (göç 0030, ADR-038): çıkarılan metin; yalnızca sahibi, bağlanmamışken silinebilir."""
 
-    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, truncated: bool  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def create(self, user_id: UUID, filename: str, doc_type: str, content: str, *, truncated: bool
                      ) -> Attachment: ...
 
     async def pending(self, user_id: UUID, ids: list[UUID]) -> list[Attachment]: ...

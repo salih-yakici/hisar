@@ -84,7 +84,7 @@ class AssistantLevels:
     delete: list[str] | None = None
 
 
-def can_use(manager: bool, groups: tuple[str, ...] | list[str], grants: Grants) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def can_use(*, manager: bool, groups: tuple[str, ...] | list[str], grants: Grants) -> bool:
     """Asistanı kim kullanabilir (AY; YT3 kademe kuralı `hisar_core.resource_access`): yönetici (`content.view_all`)
     hepsini; üye kullanır listesi boşsa ya da (etkin) grubu herhangi bir kademeyle kesişirse (görür / düzenler /
     siler kullanmayı kapsar). Bütün kanallar bu kuralı kullanır (portal, görev, gömme, alt asistan, sesli görüşme;

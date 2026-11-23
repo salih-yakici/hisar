@@ -131,7 +131,7 @@ class CoreSettings(LogSettings):
     model_backend: str = "ollama"
 
 
-def docs_urls(expose: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
+def docs_urls(*, expose: bool) -> dict:
     """FastAPI belge uçları; kapalıysa hiç tanımlanmaz (scripts/openapi.py app.openapi() kullanır)."""
     return {} if expose else {"docs_url": None, "redoc_url": None, "openapi_url": None}
 

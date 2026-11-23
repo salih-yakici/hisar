@@ -59,7 +59,7 @@ def checks(case: EvalCase, answer: str, sources: list[dict]) -> Checks:
     return Checks(must, source_ok, refuse_ok, notes)
 
 
-def passed(verdict: Verdict, c: Checks, refuse: bool, agent: AgentChecks | None = None) -> bool:  # noqa: FBT001 DZ2 taban (ADR-094)
+def passed(verdict: Verdict, c: Checks, *, refuse: bool, agent: AgentChecks | None = None) -> bool:
     if agent is not None and False in (agent.tools_ok, agent.behavior_ok, agent.budget_ok):
         return False
     if refuse:

@@ -28,8 +28,8 @@ async def test_attachment_lifecycle(app_engine, ro_engine, tenants):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgAttachmentRepository(s, acme["tenant"])
-        sent = await repo.create(acme["user"], "notlar.md", "markdown", "Karar: Mart.", False)
-        stale = await repo.create(acme["user"], "eski.txt", "text", "Eski", False)
+        sent = await repo.create(acme["user"], "notlar.md", "markdown", "Karar: Mart.", truncated=False)
+        stale = await repo.create(acme["user"], "eski.txt", "text", "Eski", truncated=False)
         assert [a.id for a in await repo.pending(acme["user"], [sent.id, stale.id])] == [sent.id, stale.id]
         assert await repo.pending(globex["user"], [sent.id]) == []                      # başkasının
         conv = await PgConversationRepository(s, acme["tenant"]).create(acme["user"], GENERAL, "Notlar")

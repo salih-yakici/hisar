@@ -114,7 +114,7 @@ class FeedbackLoop(Protocol):
     """Geri bildirim ve değerlendirme adayları (ADR-036)."""
 
     async def give(self, actor: Principal, conversation_id: UUID, seq: int, rating: int, reason: str | None,
-                   note: str | None, share: bool) -> Feedback: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+                   note: str | None, *, share: bool) -> Feedback: ...
 
     async def withdraw(self, actor: Principal, conversation_id: UUID, seq: int) -> None: ...
 
@@ -133,4 +133,4 @@ class QuestionInsights(Protocol):
 
     async def get(self, actor: Principal) -> QuestionInsightsView: ...
 
-    async def set(self, actor: Principal, enabled: bool) -> QuestionInsightsView: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set(self, actor: Principal, *, enabled: bool) -> QuestionInsightsView: ...

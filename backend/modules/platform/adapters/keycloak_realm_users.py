@@ -50,7 +50,7 @@ class KeycloakRealmUserOps:
         return next((u for u in found if (u.get("email") or "").lower() == email), None)
 
     async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...] = (),
-                          verified: bool = True) -> tuple[str, bool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                          *, verified: bool = True) -> tuple[str, bool]:
         """E-postayla bulur, yoksa açar; verilen rolleri ekler. (`sub`, parolası yok mu → kurulum e-postası)."""
         realm, email = realm_of(slug), email.strip().lower()
         user = await self._find(realm, email)

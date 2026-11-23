@@ -35,7 +35,7 @@ class Made:
                   api_access: bool = False) -> Collection:
         tenant = tenant or self._side.acme
         async with self._side.scope(tenant) as uow:
-            cid = await uow.collections.create(name or f"Sözleşme {uuid4().hex[:10]}", None, groups, api_access,
+            cid = await uow.collections.create(name or f"Sözleşme {uuid4().hex[:10]}", None, groups, api_access=api_access,
                                                view=view, edit=edit, delete=delete)
             self.track(tenant, cid)
             return await uow.collections.get(cid)

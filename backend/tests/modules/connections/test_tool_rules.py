@@ -40,22 +40,22 @@ def _rule(name, effect, conds=(), tool="createJiraIssue", pos=0, **kw):
 def test_first_match_allow_exception_and_scope():
     rules = [_rule("istisna", "allow", [Condition("projectKey", "eq", "SCRUM")], pos=0),
              _rule("hepsi engelli", "deny", pos=1)]
-    assert evaluate(rules, "jira", "createJiraIssue", {"projectKey": "SCRUM"}, "a", "portal", True).effect == "allow"
-    v = evaluate(rules, "jira", "createJiraIssue", {"projectKey": "OPS"}, "a", "portal", True)
+    assert evaluate(rules, "jira", "createJiraIssue", {"projectKey": "SCRUM"}, "a", "portal", write=True).effect == "allow"
+    v = evaluate(rules, "jira", "createJiraIssue", {"projectKey": "OPS"}, "a", "portal", write=True)
     assert v.effect == "deny" and v.rule.name == "hepsi engelli"
     scoped = [_rule("yalnızca api", "deny", channels=("api",)), _rule("yalnızca b", "deny", assistants=("b",))]
-    assert evaluate(scoped, "jira", "createJiraIssue", {}, "a", "portal", True).effect is None
-    assert evaluate(scoped, "jira", "createJiraIssue", {}, "a", "api", True).effect == "deny"
-    assert evaluate(scoped, "jira", "createJiraIssue", {}, "b", "portal", True).effect == "deny"
+    assert evaluate(scoped, "jira", "createJiraIssue", {}, "a", "portal", write=True).effect is None
+    assert evaluate(scoped, "jira", "createJiraIssue", {}, "a", "api", write=True).effect == "deny"
+    assert evaluate(scoped, "jira", "createJiraIssue", {}, "b", "portal", write=True).effect == "deny"
     assert evaluate([_rule("kapalı", "deny", enabled=False)], "jira", "createJiraIssue", {}, "a", "portal",
-                    True).effect is None
-    assert evaluate([_rule("başka", "deny")], "jira", "getJiraIssue", {}, "a", "portal", False).effect is None
+                    write=True).effect is None
+    assert evaluate([_rule("başka", "deny")], "jira", "getJiraIssue", {}, "a", "portal", write=False).effect is None
 
 
 def test_approve_skipped_for_read_tools_and_wildcard():
     rules = [_rule("onay", "approve", tool="*"), _rule("okuma engeli", "deny", tool="*", pos=1)]
-    assert evaluate(rules, "jira", "searchJiraIssuesUsingJql", {}, "a", "portal", False).effect == "deny"
-    assert evaluate(rules, "jira", "createJiraIssue", {}, "a", "portal", True).effect == "approve"
+    assert evaluate(rules, "jira", "searchJiraIssuesUsingJql", {}, "a", "portal", write=False).effect == "deny"
+    assert evaluate(rules, "jira", "createJiraIssue", {}, "a", "portal", write=True).effect == "approve"
 
 
 def test_clean_rule_validation():
@@ -88,13 +88,13 @@ def test_auto_only_in_task_channel_after_narrowing_rules():
     deny = _rule("OPS yasak", "deny", [Condition("projectKey", "eq", "OPS")], pos=1)
     approve = _rule("çok gün", "approve", [Condition("gun", "gte", "5")], pos=2)
     rules = [auto, deny, approve]
-    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", True).effect == "auto"
-    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "OPS"}, "a", "task", True).effect \
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", write=True).effect == "auto"
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "OPS"}, "a", "task", write=True).effect \
         == "deny"
-    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "gun": 9}, "a", "task", True).effect == "approve"
-    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "portal", True).effect is None   # başka kanal
-    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", False).effect is None    # okuma aracı
-    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "X"}, "a", "task", True).effect is None
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "gun": 9}, "a", "task", write=True).effect == "approve"
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "portal", write=True).effect is None   # başka kanal
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", write=False).effect is None    # okuma aracı
+    assert evaluate(rules, "jira", "createJiraIssue", {**ARGS, "projectKey": "X"}, "a", "task", write=True).effect is None
 
 
 def test_clean_auto_rule_single_write_tool_task_channel():
@@ -118,9 +118,9 @@ def test_second_effect_by_channel_and_narrowing():
     expected = {"portal": "second", "task": "second", "preview": "approve", "eval": "approve", "api": "deny",
                 "embed": "deny"}
     for channel, effect in expected.items():
-        assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", channel, True).effect == effect, channel
-    assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", "portal", False).effect is None    # okuma
-    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", True).effect == "auto"
+        assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", channel, write=True).effect == effect, channel
+    assert evaluate(rules, "jira", "createJiraIssue", urgent, "a", "portal", write=False).effect is None    # okuma
+    assert evaluate(rules, "jira", "createJiraIssue", ARGS, "a", "task", write=True).effect == "auto"
 
 
 def test_clean_second_rule_write_tool_and_approvers():

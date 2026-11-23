@@ -118,7 +118,7 @@ def test_rules():
     assert 0 <= tenant_code(a) < 2**16 and tenant_code(a) == tenant_code(a) != tenant_code(b)
     assert origin(a, 0.5, tenant_code(a), 2_000) == "tenant" and origin(a, 0.49, tenant_code(a), 9_000) == "none"
     assert tolerance_ms(3_000) == 1_000 and tolerance_ms(60_000) == 6_000
-    assert (channel(IVR, False), channel(MEMBER, False), channel(IVR, True)) == ("api", "studio", "preview")
+    assert (channel(IVR, preview=False), channel(MEMBER, preview=False), channel(IVR, preview=True)) == ("api", "studio", "preview")
     assert (actor(IVR), actor(MEMBER), actor(ApiKeyIdentity("k", a, "", None, {}))) == ("ivr", "ayse", "api")
 
 

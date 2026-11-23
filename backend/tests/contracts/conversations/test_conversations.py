@@ -236,7 +236,7 @@ async def test_question_capture(chat):
         await svc.ask(owner, Target("assistant", a.id), None, "TC 10000000146 için izin?")
         assert await captured(side, side.acme) == []                               # kapalıyken yakalanmaz
         async with side.scope(side.acme) as uow:
-            await uow.questions.set_enabled(True, "sahip")
+            await uow.questions.set_enabled(enabled=True, actor="sahip")
         await svc.ask(owner, Target("assistant", a.id), None, "TC 10000000146 için izin?")
         await svc.ask(owner, Target("collection", side.collection), None, "ali@ornek.com nedir?")
         await svc.ask(owner, GENERAL, None, "Genel soru")

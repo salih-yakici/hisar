@@ -97,7 +97,7 @@ class PgDocumentRepository:
         await self._s.execute(text("""UPDATE documents SET deleted_at = now(), deleted_by = :a, updated_at = now()
                                         WHERE tenant_id = :t AND id = :id AND deleted_at IS NULL"""),
                               {"t": self._t, "id": document_id, "a": actor})
-        await PgVectorIndex(self._s, self._t).set_active(document_id, False)
+        await PgVectorIndex(self._s, self._t).set_active(document_id, active=False)
 
     async def restore(self, document_id: UUID) -> None:
         """Silinenler'den geri: yalnızca güncel sürümün parçaları yeniden aranır."""
@@ -106,7 +106,7 @@ class PgDocumentRepository:
              WHERE tenant_id = :t AND id = :id AND deleted_at IS NOT NULL RETURNING version"""),
                                          {"t": self._t, "id": document_id})).scalar_one_or_none()
         if version is not None:
-            await PgVectorIndex(self._s, self._t).set_active(document_id, True, version)
+            await PgVectorIndex(self._s, self._t).set_active(document_id, active=True, version=version)
 
     async def delete(self, document_id: UUID) -> None:
         """Parçalar bileşik FK ON DELETE CASCADE ile aynı işlemde silinir (aramadan hemen çıkar)."""

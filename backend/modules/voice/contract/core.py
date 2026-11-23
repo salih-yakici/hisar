@@ -379,7 +379,7 @@ class Speech(Protocol):
 
     async def transcribe(self, caller: ApiKeyIdentity, request: TranscriptionRequest) -> Transcript: ...
 
-    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, preview: bool = False) -> AudioStream:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def synthesize(self, caller: ApiKeyIdentity, request: SpeechRequest, *, preview: bool = False) -> AudioStream:
         """`preview`: onay bekleyen kurum sesi de (yalnızca portalın yönetici önizlemesi; genel API geçmez). Çıktıya
         kurumun filigranı gömülür ve seslendirme kaydı yazılır (S4b); ses tamamı hazır olunca tek parça döner."""
         ...

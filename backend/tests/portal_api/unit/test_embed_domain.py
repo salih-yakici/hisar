@@ -31,12 +31,12 @@ def test_invalid_origins(raw):
 
 
 def test_settings_dedupe_limit_and_enabled_needs_origin():
-    assert clean_settings(True, ["https://a.com", "https://A.com/", " "]).origins == ("https://a.com",)
-    assert clean_settings(False, []).origins == ()
+    assert clean_settings(enabled=True, origins=["https://a.com", "https://A.com/", " "]).origins == ("https://a.com",)
+    assert clean_settings(enabled=False, origins=[]).origins == ()
     with pytest.raises(AppError):
-        clean_settings(True, [])
+        clean_settings(enabled=True, origins=[])
     with pytest.raises(AppError):
-        clean_settings(True, [f"https://a{i}.com" for i in range(11)])
+        clean_settings(enabled=True, origins=[f"https://a{i}.com" for i in range(11)])
 
 
 def test_groups_none_is_open_list_is_restricted():

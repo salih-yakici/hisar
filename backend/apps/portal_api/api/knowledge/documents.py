@@ -60,10 +60,10 @@ async def content(document_id: UUID, principal: Principal = Depends(current_prin
 
 
 @router.delete("/documents/{document_id}", status_code=204)
-async def delete(document_id: UUID, purge: bool = False, principal: Principal = Depends(current_principal),  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+async def delete(document_id: UUID, *, purge: bool = False, principal: Principal = Depends(current_principal),
                  svc: Documents = Depends(get_documents_service)):
     """Silinenler'e taşı (düzenler, geri alınır). `purge=true`: hemen kalıcı imha (KVKK, collections.delete)."""
-    await svc.delete(principal, document_id, purge)
+    await svc.delete(principal, document_id, purge=purge)
     return Response(status_code=204)
 
 

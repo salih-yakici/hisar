@@ -69,7 +69,7 @@ class AssistantArchiving(Protocol):
     """Asistan arşivi (AR, ADR-074): arşivle / çıkar, etki, kalıcı silme (yalnızca arşivden)."""
 
     async def impact(self, actor: Principal, assistant_id: UUID) -> Any: ...
-    async def archive(self, actor: Principal, assistant_id: UUID, cancel_runs: bool = False) -> None: ...  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def archive(self, actor: Principal, assistant_id: UUID, *, cancel_runs: bool = False) -> None: ...
     async def unarchive(self, actor: Principal, assistant_id: UUID) -> None: ...
     async def delete(self, actor: Principal, assistant_id: UUID) -> None: ...
 
@@ -95,7 +95,7 @@ class AssistantPublishing(Protocol):
 
     async def publish_rules(self, actor: Principal) -> tuple[PublishRules, ApprovalRules]: ...
 
-    async def save_publish_rules(self, actor: Principal, min_eval_score: int | None, require_eval: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save_publish_rules(self, actor: Principal, min_eval_score: int | None, *, require_eval: bool,
                                  flags: dict[str, bool] | None = None, approved: ChangeRequest | None = None
                                  ) -> tuple[PublishRules, ApprovalRules]: ...
 
@@ -117,8 +117,8 @@ class AssistantAppearance(Protocol):
 
     async def embed_settings(self, actor: Principal, assistant_id: UUID) -> EmbedSettings: ...
 
-    async def save_embed_settings(self, actor: Principal, assistant_id: UUID, enabled: bool, origins: list[str],  # noqa: FBT001 DZ2 taban (ADR-094)
-                                  write_enabled: bool = False, environment: str = "production") -> EmbedSettings: ...  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def save_embed_settings(self, actor: Principal, assistant_id: UUID, *, enabled: bool, origins: list[str],
+                                  write_enabled: bool = False, environment: str = "production") -> EmbedSettings: ...
 
 
 class TenantSkills(Protocol):
@@ -168,7 +168,7 @@ class GeneralAssistant(Protocol):
 
     async def get(self, actor: Principal) -> GeneralAssistantSettings: ...
 
-    async def save(self, actor: Principal, enabled: bool, instructions: str | None) -> GeneralAssistantSettings: ...  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def save(self, actor: Principal, *, enabled: bool, instructions: str | None) -> GeneralAssistantSettings: ...
 
 
 class AgentInstructions(Protocol):

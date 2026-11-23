@@ -35,7 +35,7 @@ async def test_settings_enabled_per_tenant(side):
             q: QuestionSettings = uow.questions
             assert await q.enabled() is False                                  # satır yok: kapalı
             assert await uow.questions.setting() == (False, None, None, None)
-            await uow.questions.set_enabled(True, "sahip@acme.test")
+            await uow.questions.set_enabled(enabled=True, actor="sahip@acme.test")
             assert await q.enabled() is True                                   # aynı işlemde görünür
         async with side.scope(side.globex) as uow:
             assert await uow.questions.enabled() is False                      # başka kurum etkilenmez
@@ -53,32 +53,32 @@ async def test_service_get_set_permissions_and_purge(side):
         assert (before.enabled, before.changed_by, before.changed_at, before.retention_days, before.min_people) == (
             False, None, None, RETENTION, MIN_PEOPLE)
 
-        on = await svc.set(owner, True)
+        on = await svc.set(owner, enabled=True)
         assert (on.enabled, on.changed_by) == (True, f"{owner.subject}@soz.test") and on.changed_at is not None
         async with side.scope(side.acme) as uow:
             first_salt = (await uow.questions.setting())[1]
-            await uow.questions.capture("ik", "a" * 64, "Yıllık izin kaç gün?", False)
-            await uow.questions.capture("ik", "b" * 64, "Rapor nerede?", True)
+            await uow.questions.capture("ik", "a" * 64, "Yıllık izin kaç gün?", not_found=False)
+            await uow.questions.capture("ik", "b" * 64, "Rapor nerede?", not_found=True)
         assert await captured(side, side.acme) == [("ik", "Rapor nerede?", True), ("ik", "Yıllık izin kaç gün?", False)]
-        assert (await svc.set(owner, True)).enabled is True                    # açıkken yeniden açmak tuzu değiştirmez
+        assert (await svc.set(owner, enabled=True)).enabled is True                    # açıkken yeniden açmak tuzu değiştirmez
         async with side.scope(side.acme) as uow:
             assert (await uow.questions.setting())[1] == first_salt
 
-        off = await svc.set(owner, False)
+        off = await svc.set(owner, enabled=False)
         assert off.enabled is False and await captured(side, side.acme) == []   # kapatınca sorular silinir
         assert (await svc.get(owner)).changed_by == f"{owner.subject}@soz.test"
         actions = await audit_actions(side, side.acme)
         assert actions[-3:] == ["question_insights.enabled", "question_insights.enabled", "question_insights.disabled"]
         async with side.scope(side.acme) as uow:
-            await uow.questions.set_enabled(True, "x")
+            await uow.questions.set_enabled(enabled=True, actor="x")
             assert (await uow.questions.setting())[1] != first_salt              # yeniden açınca yeni tuz
 
         member = await m.person(role=Role.MEMBER)
         await fails(svc.get(member), ("forbidden", 403))
         admin = await m.person(role=Role.ADMIN)
         assert (await svc.get(admin)).enabled is True                          # görme izni yöneticide
-        await fails(svc.set(admin, False), ("forbidden", 403))                 # değiştirme yalnızca sahipte
-        await fails(svc.set(member, False), ("forbidden", 403))
+        await fails(svc.set(admin, enabled=False), ("forbidden", 403))                 # değiştirme yalnızca sahipte
+        await fails(svc.set(member, enabled=False), ("forbidden", 403))
 
 
 async def test_unknown_person_is_named_by_subject(side):
@@ -87,4 +87,4 @@ async def test_unknown_person_is_named_by_subject(side):
         m.tenants.add(side.acme)
         svc = QuestionInsightsService(side.scope, RETENTION, MIN_PEOPLE)
         ghost = side.actor(subject="kc-kayitsiz")
-        assert (await svc.set(ghost, True)).changed_by == "kc-kayitsiz"
+        assert (await svc.set(ghost, enabled=True)).changed_by == "kc-kayitsiz"

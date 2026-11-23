@@ -54,7 +54,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             with metrics.serve(settings.metrics_port):   # METRICS_PORT: ayrı iç port (DZ1 B2; diğer süreçlerle aynı)
                 yield
 
-    app = FastAPI(title="Hisar litellm-admin", lifespan=lifespan, **docs_urls(False))
+    app = FastAPI(title="Hisar litellm-admin", lifespan=lifespan, **docs_urls(expose=False))
 
     @app.get("/health")
     async def health() -> dict:

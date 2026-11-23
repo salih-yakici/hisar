@@ -37,9 +37,9 @@ def test_checks_and_pass_rules():
     case = EvalCase("Yıllık izin?", "On dört gün", ("14", "gün"), "Yıllık izin")
     ok = checks(case, "Yıllık izin 14 gündür [1].", SOURCES)
     assert (ok.must_include_ok, ok.source_ok, ok.refuse_ok) == (True, True, None)
-    assert passed(Verdict.CORRECT, ok, False) and not passed(Verdict.PARTIAL, ok, False)
+    assert passed(Verdict.CORRECT, ok, refuse=False) and not passed(Verdict.PARTIAL, ok, refuse=False)
     wrong_cite = checks(case, "Yıllık izin 14 gündür [2].", SOURCES)          # atıf başka dokümana
-    assert wrong_cite.source_ok is False and not passed(Verdict.CORRECT, wrong_cite, False)
+    assert wrong_cite.source_ok is False and not passed(Verdict.CORRECT, wrong_cite, refuse=False)
     missing = checks(case, "Yıllık izin iki haftadır [1].", SOURCES)
     assert missing.must_include_ok is False and "eksik ifade: 14" in missing.notes[0]
     assert checks(EvalCase("Q", "x", ("360000",)), "Tutar 360.000 TL.", []).must_include_ok   # binlik ayırıcı
@@ -48,9 +48,9 @@ def test_checks_and_pass_rules():
 def test_refuse_cases():
     case = EvalCase("Doğum izni kaç hafta?", refuse=True)
     good = checks(case, "Bu bilgi dokümanlarda bulunamadı.", [])
-    assert good.refuse_ok and passed(Verdict.CORRECT, good, True)
+    assert good.refuse_ok and passed(Verdict.CORRECT, good, refuse=True)
     bad = checks(case, "Doğum izni 16 haftadır.", [])
-    assert bad.refuse_ok is False and not passed(Verdict.CORRECT, bad, True)
+    assert bad.refuse_ok is False and not passed(Verdict.CORRECT, bad, refuse=True)
     assert "uydurmamalı" in judge_prompt(case, "x")
     no_collections = "Erişebildiğim bir doküman koleksiyonu yok, bu yüzden cevap veremiyorum."   # agent sabit cevabı
     assert checks(case, no_collections, []).refuse_ok

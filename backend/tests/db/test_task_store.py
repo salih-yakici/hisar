@@ -140,9 +140,9 @@ async def test_portal_memory_lists_edits_forgets_and_keeps_people_apart(pools, t
     async with tenant_session(sessions, acme) as s:
         repo = PgMemoryRepository(s, acme)
         settings = ".".join(settings_namespace(acme, ayse))
-        await repo.set_off(settings, "settings", True)
+        await repo.set_off(settings, "settings", off=True)
         assert await repo.is_off(settings, "settings")
-        await repo.set_off(settings, "settings", False)
+        await repo.set_off(settings, "settings", off=False)
         assert not await repo.is_off(settings, "settings")
         assert await repo.forget(mine, key) == 1
     await engine.dispose()

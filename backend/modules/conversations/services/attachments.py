@@ -87,7 +87,7 @@ class AttachmentService:
         if not content.strip():
             raise unreadable("empty_document")
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.attachments.create(user_id, filename, doc_type, content, truncated), data
+            return await uow.attachments.create(user_id, filename, doc_type, content, truncated=truncated), data
 
     async def delete(self, actor: Principal, attachment_id: UUID) -> None:
         """Gönderilmemiş eki kaldır (gönderilmiş ek konuşmayla birlikte silinir)."""

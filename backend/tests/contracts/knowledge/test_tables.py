@@ -74,7 +74,7 @@ async def test_collection_repository(scope):
 
         async with tables(scope, scope.acme) as t:
             await t.collections.update(first.id, "Yeni ad " + uuid4().hex[:6], "açıklama", ("ik", "hukuk"),
-                                       None, edit=("editor",))
+                                       api_access=None, edit=("editor",))
             changed = await t.collections.get(first.id)
             await t.collections.update(uuid4(), "Olmayan", None, ())              # olmayan: sessizce
         assert (changed.description, changed.allowed_groups, changed.view_groups, changed.edit_groups,

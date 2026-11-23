@@ -242,7 +242,7 @@ class ProbeReply:
 class AssistantProbe(Protocol):
     async def ask(self, actor: Principal, assistant_id: UUID, question: str,
                   draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                  eval_data: dict | None = None, record: bool = False) -> ProbeReply:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                  eval_data: dict | None = None, *, record: bool = False) -> ProbeReply:
         """Değerlendirme kanalı: `eval_data` kayıtlı bağlı sistem yanıtları (koşu dış sisteme gitmez), `record`
         kayıt kipi (okumalar canlı). Hata `AppError`; dakikalık sınır `rate_limited`."""
         ...

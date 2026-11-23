@@ -34,11 +34,11 @@ async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[li
     now = datetime.now(UTC)
     extra = await _full_checks(uow, task, limits, now) if full else []
     if assistant is None or assistant.published_fingerprint is None:
-        return check([], None, thresholds, now, full) + extra, {}
+        return check([], None, thresholds, now, full=full) + extra, {}
     published = await uow.assistants.version(assistant.id, assistant.published_version) \
         if assistant.published_version is not None else None
     if published is None:
-        return check([], None, thresholds, now, full) + extra, {}
+        return check([], None, thresholds, now, full=full) + extra, {}
     bound = set(published.definition.mcp)      # yayındaki sürümün bağlantıları (taslakta eklenen sayılmaz)
     connections = {c.slug: c for c in await uow.mcp.list() if c.slug in bound}
     rules = [r for r in await uow.tool_rules.list()
@@ -62,7 +62,7 @@ async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[li
     frozen = {"assistant": str(assistant.id), "version": assistant.published_fingerprint,
               "rules": sorted(f"{r.id}:{r.position}" for r in rules), "instructions": task.instructions,
               **({"level": FULL, "tools": sorted(f"{t.connection}/{t.tool}" for t in tools)} if full else {})}
-    return check(tools, facts, thresholds, now, full) + extra, frozen
+    return check(tools, facts, thresholds, now, full=full) + extra, frozen
 
 
 async def _full_checks(uow, task: AgentTask, limits, now: datetime) -> list[GateCheck]:
@@ -71,4 +71,5 @@ async def _full_checks(uow, task: AgentTask, limits, now: datetime) -> list[Gate
     return check_full(History(task.level, since, lowerings, writes, failed),
                       FullThresholds(limits[Limit.TASK_FULL_MIN_DAYS], limits[Limit.TASK_FULL_MIN_AUTO_WRITES],
                                      limits[Limit.TASK_FULL_MAX_FAILURE_PCT], limits[Limit.TASK_FULL_MAX_LOWERINGS]),
-                      await uow.tasks.full_autonomy(), bool(limits[Limit.TASK_FULL_AUTONOMY_ALLOWED]), now)
+                      org_on=await uow.tasks.full_autonomy(),
+                      platform_on=bool(limits[Limit.TASK_FULL_AUTONOMY_ALLOWED]), now=now)

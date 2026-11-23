@@ -127,7 +127,7 @@ class DelegateTool:
                     sub = await asyncio.wait_for(self.sub_run(
                         replace(ctx, caller=sub_caller), sub_assistant,
                         [{"role": "user", "content": question}], sub_collections, None,
-                        write=self.resolver.sub_write(ctx, sub_assistant, sub_scope is not None),
+                        write=self.resolver.sub_write(ctx, sub_assistant, approvals=sub_scope is not None),
                         depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                         deadline=time.monotonic() + limit, scope=sub_scope, result=child,
                         resuming=self.resuming), timeout=limit)

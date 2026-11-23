@@ -16,7 +16,7 @@ branch_labels = None
 depends_on = None
 
 
-def _trigger(allow_forget: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _trigger(*, allow_forget: bool) -> None:
     forget = """
       IF NEW.user_subject IS NULL AND OLD.user_subject IS NOT NULL
          AND to_jsonb(NEW) - 'user_subject' - 'updated_at' = to_jsonb(OLD) - 'user_subject' - 'updated_at' THEN

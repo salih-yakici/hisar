@@ -54,14 +54,14 @@ async def seeded(request, app_engine, tenants):
         await repo.set_collections(aid, (col,))
         await repo.add_version(aid, V1, (col,), SNAPSHOT, FP, "v1", "test", target="all")
         await repo.add_version(aid, V2, (), {}, FP, "v2", "test", target="test")
-        await PgGeneralAssistantRepository(s, t).save(False, "Kısa yaz", "test")
+        await PgGeneralAssistantRepository(s, t).save(enabled=False, instructions="Kısa yaz", actor="test")
         await PgAgentSettingsRepository(s, t).save("Kurum talimatı", "test")
         skills = PgSkillRepository(s, t)
         await skills.create(skill, SKILL, "test")
         await skills.add_version(skill, SKILL, "ilk", 0, "test")
     yield PgAssistantCatalog(sessions), t, globex["tenant"], slug, col, skill
     async with tenant_session(sessions, t) as s:                # öteki testler varsayılanı görsün
-        await PgGeneralAssistantRepository(s, t).save(True, "", "test")
+        await PgGeneralAssistantRepository(s, t).save(enabled=True, instructions="", actor="test")
         await PgAgentSettingsRepository(s, t).save("", "test")
         await PgAssistantRepository(s, t).delete(aid)
 

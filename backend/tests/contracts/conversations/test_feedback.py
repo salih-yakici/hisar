@@ -52,7 +52,7 @@ async def test_shared_feedback_becomes_masked_candidate(loop):
         conv = await m.conversation(member, Target("assistant", a.id), turns=(
             ("TC kimliğim 10000000146, izin?", "ali@ornek.com adresine yaz."), ("Teşekkürler", "Rica ederim.")),
             sources=SOURCES)
-        fb = await s.give(member, conv.id, 1, -1, "wrong", "  bana   ali@ornek.com yazsın ", True)
+        fb = await s.give(member, conv.id, 1, -1, "wrong", "  bana   ali@ornek.com yazsın ", share=True)
         assert (fb.seq, fb.rating, fb.reason, fb.note, fb.shared) == (1, -1, "wrong", "bana [EPOSTA_REDACTED] yazsın",
                                                                       True)
         mine = await s.for_conversation(member, conv.id)
@@ -66,9 +66,9 @@ async def test_shared_feedback_becomes_masked_candidate(loop):
             "[EPOSTA_REDACTED] adresine yaz.", SOURCES, "pending")
         assert "feedback.shared" in await audit_actions(side, side.acme)
 
-        await s.give(member, conv.id, 3, 1, "wrong", None, True)                  # olumlu: neden düşer
+        await s.give(member, conv.id, 3, 1, "wrong", None, share=True)                  # olumlu: neden düşer
         newer = await m.conversation(member, Target("assistant", a.id), turns=(("Rapor?", "Hazır."),))
-        await s.give(member, newer.id, 1, -1, None, None, True)
+        await s.give(member, newer.id, 1, -1, None, None, share=True)
         order = [(x.rating, x.question) for x in await s.candidates(owner, a.id)]
         assert order == [(-1, "Rapor?"), (-1, "TC kimliğim [TCKN_REDACTED], izin?"), (1, "Teşekkürler")]
 
@@ -78,14 +78,14 @@ async def test_shared_feedback_becomes_masked_candidate(loop):
         assert c.id not in [x.id for x in await s.candidates(owner, a.id)]
         await fails(s.accept(owner, a.id, c.id, EvalCase("x")), ("eval_candidate_closed", 409))
         await fails(s.dismiss(owner, a.id, c.id), ("eval_candidate_closed", 409))
-        await s.give(member, conv.id, 1, -1, "incomplete", None, True)           # yeniden paylaşım: kabul kalır
+        await s.give(member, conv.id, 1, -1, "incomplete", None, share=True)           # yeniden paylaşım: kabul kalır
         assert c.id not in [x.id for x in await s.candidates(owner, a.id)]
 
         positive = next(x for x in await s.candidates(owner, a.id) if x.rating == 1)
         await s.dismiss(owner, a.id, positive.id)
         later = await s.candidates(owner, a.id)
         assert [x.question for x in later] == ["Rapor?"]
-        await s.give(member, newer.id, 1, -1, None, None, False)                  # paylaşım kapandı: aday düşer
+        await s.give(member, newer.id, 1, -1, None, None, share=False)                  # paylaşım kapandı: aday düşer
         assert await s.candidates(owner, a.id) == []
         assert (await s.for_conversation(member, newer.id))[1].shared is False
         actions = await audit_actions(side, side.acme)
@@ -102,7 +102,7 @@ async def test_candidate_errors_and_permissions(loop):
         owner, member = await m.person(), await m.person(role=Role.MEMBER)
         a, b = await ma.new(), await ma.new()
         conv = await m.conversation(member, Target("assistant", a.id))
-        await svc.give(member, conv.id, 1, -1, "other", None, True)
+        await svc.give(member, conv.id, 1, -1, "other", None, share=True)
         (c,) = await svc.candidates(owner, a.id)
         case = EvalCase("Soru")
         await fails(svc.candidates(member, a.id), ("forbidden", 403))
@@ -122,18 +122,18 @@ async def test_give_rules(loop):
         member, someone = await m.person(role=Role.MEMBER), await m.person(role=Role.MEMBER)
         other = await m.person(side.globex)
         conv = await m.conversation(member, Target("collection", side.collection))
-        for call, expected in ((svc.give(member, conv.id, 0, 1, None, None, False), ("validation_error", 422)),
-                               (svc.give(member, conv.id, 9, 1, None, None, False), ("not_found", 404)),
-                               (svc.give(member, uuid4(), 1, 1, None, None, False), ("not_found", 404)),
-                               (svc.give(someone, conv.id, 1, 1, None, None, False), ("not_found", 404)),
-                               (svc.give(other, conv.id, 1, 1, None, None, False), ("not_found", 404)),
-                               (svc.give(member, conv.id, 1, 2, None, None, False), ("validation_error", 422)),
-                               (svc.give(member, conv.id, 1, -1, "baska", None, False), ("validation_error", 422)),
-                               (svc.give(side.actor(subject="kc-yok"), conv.id, 1, 1, None, None, False),
+        for call, expected in ((svc.give(member, conv.id, 0, 1, None, None, share=False), ("validation_error", 422)),
+                               (svc.give(member, conv.id, 9, 1, None, None, share=False), ("not_found", 404)),
+                               (svc.give(member, uuid4(), 1, 1, None, None, share=False), ("not_found", 404)),
+                               (svc.give(someone, conv.id, 1, 1, None, None, share=False), ("not_found", 404)),
+                               (svc.give(other, conv.id, 1, 1, None, None, share=False), ("not_found", 404)),
+                               (svc.give(member, conv.id, 1, 2, None, None, share=False), ("validation_error", 422)),
+                               (svc.give(member, conv.id, 1, -1, "baska", None, share=False), ("validation_error", 422)),
+                               (svc.give(side.actor(subject="kc-yok"), conv.id, 1, 1, None, None, share=False),
                                 ("forbidden", 403)),
                                (svc.withdraw(someone, conv.id, 1), ("not_found", 404))):
             await fails(call, expected)
-        fb = await svc.give(member, conv.id, 1, 1, None, "iyi", True)             # koleksiyon: aday yok
+        fb = await svc.give(member, conv.id, 1, 1, None, "iyi", share=True)             # koleksiyon: aday yok
         assert (fb.shared, fb.note) == (False, "iyi")
         assert (await svc.for_conversation(member, conv.id))[1].shared is False
 
@@ -146,6 +146,6 @@ async def test_without_masker_sharing_is_off(loop):
         owner, member = await m.person(), await m.person(role=Role.MEMBER)
         a = await ma.new()
         conv = await m.conversation(member, Target("assistant", a.id))
-        fb = await svc.give(member, conv.id, 1, -1, "wrong", "not", True)
+        fb = await svc.give(member, conv.id, 1, -1, "wrong", "not", share=True)
         assert (fb.shared, fb.note) == (False, "not")
         assert await svc.candidates(owner, a.id) == []

@@ -83,7 +83,7 @@ class _SubTaskArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], subtask: bool = False) -> BaseTool:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], *, subtask: bool = False) -> BaseTool:
     """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
     fn = schema["function"]
 
@@ -186,8 +186,8 @@ def produced_file(messages: Sequence[BaseMessage]) -> bool:
     return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
 
 
-def response_problem(message: AIMessage | None, limited: bool, file_made: bool = True,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-                     proposed: bool = False) -> str | None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def response_problem(message: AIMessage | None, *, limited: bool, file_made: bool = True,
+                     proposed: bool = False) -> str | None:
     """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
     dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
     if message is None:
@@ -266,7 +266,8 @@ class HisarMiddleware(AgentMiddleware):
                 if isinstance(message, AIMessage):
                     self._on_response(message)            # yeniden denemelerin token'ı da sayılır
             usage = (last.usage_metadata or {}) if last is not None else {}
-            problem = response_problem(last, limited, produced_file(request.messages), self._proposed())
+            problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
+                                       proposed=self._proposed())
             self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                      "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
                                      "tools": len(last.tool_calls) if last is not None else 0,

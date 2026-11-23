@@ -133,7 +133,7 @@ def _second_in(channel: str) -> str:
 
 
 def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict,
-             assistant: str, channel: str, write: bool) -> Verdict:  # noqa: FBT001 DZ2 taban (ADR-094)
+             assistant: str, channel: str, *, write: bool) -> Verdict:
     """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` / `second` (onay akışı yok) `deny` sayılmaz, atlanır;
     `second` kanala göre (`_second_in`). `auto`
     ikinci turda: daraltan bir kural (`deny` / `approve`) eşleştiyse o geçerlidir; yalnızca yazma aracında ve

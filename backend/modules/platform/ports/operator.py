@@ -140,7 +140,7 @@ class IdentityUsers(Protocol):
     realm'inde kendi kendine kayıt kapalı: hesabı yalnızca kurulum ve davet açar (eski Y1 devralma riski yok)."""
 
     async def ensure_user(self, slug: str, email: str, roles: tuple[str, ...] = (),
-                          verified: bool = True) -> tuple[str, bool]:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                          *, verified: bool = True) -> tuple[str, bool]:
         """E-postayla bulur, yoksa açar. (kimlik `sub`, kurulum e-postası gerekiyor mu — parolası yok)."""
         ...
 

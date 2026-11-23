@@ -84,7 +84,7 @@ class AgentSandboxSessions:
 
     async def open(self, tenant_id: UUID, limits: Limits, concurrency: int,
                    domains: list[str] | None = None, workspace: WorkspaceSpec | None = None,
-                   browser: bool = False, key: str | None = None) -> Opened:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                   *, browser: bool = False, key: str | None = None) -> Opened:
         clamped, tenant = limits.clamped(self._caps), str(tenant_id)
         namespace, concurrency = k8s.namespace_of(tenant), max(1, concurrency)
         await self._space(tenant, clamped, concurrency, workspace)
@@ -101,18 +101,20 @@ class AgentSandboxSessions:
                            f"(en az {k8s.BROWSER_MIN[0]} mCPU, {k8s.BROWSER_MIN[1]} MiB)")
         # Belirteç her çalıştırmada yenilenir (kalıcı alanda sürdürmede de): izin listesi sonraki çalıştırmada geçerli
         env = self._proxy_env(tenant_id, domains, clamped.ttl_s) if network else None
-        opened = await self._workspace(namespace, tenant, clamped, network, env, workspace) \
+        opened = await self._workspace(namespace, tenant, clamped, network=network, env=env, ws=workspace) \
             if workspace and not browser else None
         if browser and key:                 # konuşmaya bağlı tarayıcı (TA): onay beklerken açık kalan pod sürer
-            opened = await self._resume_browser(namespace, BROWSER_PREFIX + key, network, clamped.ttl_s)
+            opened = await self._resume_browser(namespace, BROWSER_PREFIX + key, network=network, ttl_s=clamped.ttl_s)
         if opened is None and browser and key:
             name = BROWSER_PREFIX + key
-            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network, browser=browser),
+            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
+                                                                   browser=browser),
                                       name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
             opened = Opened(name, network)
         if opened is None:
             name = TRANSIENT_PREFIX + secrets.token_hex(TRANSIENT_ID_BYTES)
-            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network, browser=browser),
+            await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network=network,
+                                                                   browser=browser),
                                       name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
             opened = Opened(name, network)
         log.info("sandbox.opened", extra={"runtime": self.runtime, "memory_mb": clamped.memory_mb, "network": network,
@@ -120,7 +122,7 @@ class AgentSandboxSessions:
                                           "persistent": opened.persistent, "browser": browser})
         return opened
 
-    async def _resume_browser(self, namespace: str, name: str, network: bool, ttl_s: int) -> Opened | None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _resume_browser(self, namespace: str, name: str, *, network: bool, ttl_s: int) -> Opened | None:
         state = await self._cluster.state(namespace, name)
         if state is None:
             return None
@@ -148,7 +150,7 @@ class AgentSandboxSessions:
         token = sign(self._egress.secret, list(domains), int(self._clock()) + ttl_s + 60, tenant_id.hex[:8])
         return dict(e.split("=", 1) for e in Network(self._egress.proxy_addr, token).env())
 
-    async def _workspace(self, namespace: str, tenant: str, limits: Limits, network: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _workspace(self, namespace: str, tenant: str, limits: Limits, *, network: bool,
                          env: dict[str, str] | None, ws: WorkspaceSpec) -> Opened | None:
         """Konuşmanın alanı: yoksa kalıcı alanlı şablondan açılır, askıdaysa sürdürülür (aynı disk). Kurumun alan
         sayısı doluysa None: oturum geçici açılır (cevap düşmez; çağıran alanı saklamaz)."""
@@ -158,7 +160,8 @@ class AgentSandboxSessions:
         if state is None:
             try:
                 await self._cluster.claim(
-                    namespace, k8s.template_name(limits, self._images, network, ws.max_mb), name, limits.ttl_s,
+                    namespace, k8s.template_name(limits, self._images, network=network, workspace_mb=ws.max_mb), name,
+                    limits.ttl_s,
                     {k8s.TENANT_LABEL: tenant, WORKSPACE_MB_LABEL: str(ws.max_mb),
                      WORKSPACE_TTL_LABEL: str(ws.ttl_s)}, env)
             except AppError as exc:
@@ -177,20 +180,22 @@ class AgentSandboxSessions:
         """Kurumun alanı ilk kullanımda ve sınır değişince (bu kopya için bir kez): ağsız şablon + havuz; vekil
         yapılandırılmışsa ağlı şablon; kalıcı alan isteniyorsa ikisinin kalıcı eşi (havuzsuz); kota hepsini sayar."""
         mb, count = (ws.max_mb, ws.max_count) if ws else (None, 0)
-        key = (tenant, k8s.template_name(limits, self._images, False, mb), concurrency, count)
+        key = (tenant, k8s.template_name(limits, self._images, network=False, workspace_mb=mb), concurrency, count)
         if key in self._ready:
             return
         objects = [k8s.namespace(tenant), k8s.quota(tenant, limits, concurrency, self._pool, count)]
         keep = set()
-        for network, workspace_mb in k8s.variants(self._egress is not None, mb):
-            objects.append(k8s.template(tenant, limits, self._images, network, workspace_mb))
+        for network, workspace_mb in k8s.variants(network_enabled=self._egress is not None, workspace_mb=mb):
+            objects.append(k8s.template(tenant, limits, self._images, network=network, workspace_mb=workspace_mb))
             replicas = self._pool if not network and not workspace_mb else 0
-            objects.append(k8s.warm_pool(tenant, limits, self._images, replicas, network, workspace_mb))
-            keep.add(k8s.template_name(limits, self._images, network, workspace_mb))
+            objects.append(k8s.warm_pool(tenant, limits, self._images, replicas, network=network,
+                                         workspace_mb=workspace_mb))
+            keep.add(k8s.template_name(limits, self._images, network=network, workspace_mb=workspace_mb))
         if self.browser_available and k8s.browser_fits(limits):   # tarayıcılı şablon (TA): ağlı, geçici, havuzsuz
-            objects.append(k8s.template(tenant, limits, self._images, True, None, browser=True))
-            objects.append(k8s.warm_pool(tenant, limits, self._images, 0, True, None, browser=True))
-            keep.add(k8s.template_name(limits, self._images, True, None, browser=True))
+            objects.append(k8s.template(tenant, limits, self._images, network=True, workspace_mb=None, browser=True))
+            objects.append(k8s.warm_pool(tenant, limits, self._images, 0, network=True, workspace_mb=None,
+                                         browser=True))
+            keep.add(k8s.template_name(limits, self._images, network=True, workspace_mb=None, browser=True))
         await self._cluster.ensure(k8s.namespace_of(tenant), objects, keep=keep)
         self._ready.add(key)
 

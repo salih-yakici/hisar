@@ -76,7 +76,7 @@ class Made:
     async def attachment(self, actor: Principal, content: str = "Ek metni", filename: str = "not.md") -> Attachment:
         """Kişinin gönderilmemiş eki (depoyla)."""
         async with self._side.scope(actor.tenant_id) as uow:
-            return await uow.attachments.create(await user_id(uow, actor), filename, "md", content, False)
+            return await uow.attachments.create(await user_id(uow, actor), filename, "md", content, truncated=False)
 
 
 async def user_id(uow, actor: Principal) -> UUID:

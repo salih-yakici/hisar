@@ -34,7 +34,7 @@ class DependenciesService:
         return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers,
                            dict(await uow.voices.groups()))
 
-    async def _issues(self, uow, a: Assistant, state: TenantState, with_evals: bool) -> list[Issue]:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _issues(self, uow, a: Assistant, state: TenantState, *, with_evals: bool) -> list[Issue]:
         audience = use_groups(a.grants)
         issues = definition_issues(a.slug, a.definition, state, IssueTarget.DRAFT, own_groups=audience)
         seen: set[int] = set()

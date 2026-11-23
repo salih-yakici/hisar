@@ -46,7 +46,7 @@ async def test_task_history_and_counts(app_engine, tenants):
                         {"i": task.id})                         # "Başlat" (set_enabled) bu koşulardan sonra: seri sıfır
         assert (await repo.get(task.id)).failure_streak == 0 and await repo.recent_statuses(task.id, 3) == []
         assert [x.last_run_status for x in await repo.all() if x.id == task.id] == ["failed"]
-        await repo.set_enabled(task.id, False, "Durdu")
+        await repo.set_enabled(task.id, enabled=False, reason="Durdu")
         assert (await repo.get(task.id)).paused_reason == "Durdu"
     async with tenant_session(sessions, globex) as s:
         other = PgTaskRepository(s, globex)

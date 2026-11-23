@@ -232,7 +232,7 @@ def test_workspace_template_uses_a_persistent_claim_instead_of_memory():
     assert [v["name"] for v in t["spec"]["podTemplate"]["spec"]["volumes"]] == ["tmp", "bin"]
     (pvc,) = t["spec"]["volumeClaimTemplates"]
     assert pvc["metadata"]["name"] == "workspace" and pvc["spec"]["resources"]["requests"]["storage"] == "100Mi"
-    assert k8s.variants(True, 100) == [(False, None), (False, 100), (True, None), (True, 100)]
+    assert k8s.variants(network_enabled=True, workspace_mb=100) == [(False, None), (False, 100), (True, None), (True, 100)]
     assert k8s.warm_pool(T, LIM, IMAGES, 0, workspace_mb=100)["spec"]["replicas"] == 0
 
 
@@ -304,7 +304,7 @@ async def test_browser_session_needs_allowlist_proxy_and_image():
     cluster = FakeSandboxCluster()
     svc = AgentSandboxSessions(cluster, BROWSER_IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40))
     opened = await svc.open(tenant, BIG, 2, ["form.firma.com.tr"], browser=True)
-    assert opened.network and cluster.claims[opened.id][1] == k8s.template_name(BIG, BROWSER_IMAGES, True,
+    assert opened.network and cluster.claims[opened.id][1] == k8s.template_name(BIG, BROWSER_IMAGES, network=True,
                                                                                   browser=True)
     assert cluster.env["HTTPS_PROXY"].startswith("http://hisar:")
     assert cluster.ensured[0][1].count("SandboxTemplate") == 3                  # ağsız, ağlı, tarayıcılı

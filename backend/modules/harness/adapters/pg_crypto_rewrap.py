@@ -19,7 +19,7 @@ _HOOKS_SET = text("UPDATE tenant_webhooks SET secret = :v WHERE tenant_id = :t A
 
 
 async def rewrap(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID, api_secrets: TransitCrypto,
-                 webhook: TransitCrypto, check: bool) -> tuple[int, int]:  # noqa: FBT001 DZ2 taban (ADR-094)
+                 webhook: TransitCrypto, *, check: bool) -> tuple[int, int]:
     """(güncel biçimde olmayan, çevrilen)."""
     left = done = 0
     jobs = ((_TASKS, _TASKS_SET, api_secrets, lambda i: f"task-trigger:{i}"),

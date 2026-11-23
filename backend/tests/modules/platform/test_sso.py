@@ -276,7 +276,7 @@ async def test_sso_login_refused_outside_domain_or_when_disabled(world, live):
     assert "kc-x" not in world.users[tenant.id]
     assert await _login(world, _sso_claims(tenant, "kc-y", "y@acme.com.tr", alias="sso-yok")) is None   # bilinmeyen kurum
     svc = SsoService(world, FakeTxt(), FakeResolver(), keycloak_public_url="https://k", realm="hisar")
-    await svc.set_enabled(owner, False)
+    await svc.set_enabled(owner, enabled=False)
     assert await _login(world, _sso_claims(tenant, "kc-z", "z@acme.com.tr")) is None
 
 

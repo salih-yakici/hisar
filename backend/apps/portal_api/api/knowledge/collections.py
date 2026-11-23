@@ -54,7 +54,7 @@ async def list_collections(principal: Principal = Depends(current_principal),
 async def create(body: CollectionCreateIn, principal: Principal = Depends(current_principal),
                  svc: Collections = Depends(get_collections_service)):
     return collection_out(await svc.create(principal, body.name, body.description, body.allowed_groups,
-                                           body.api_access, _levels(body)), principal)
+                                           levels=_levels(body), **body.model_dump(include={"api_access"})), principal)
 
 
 @router.patch("/{collection_id}", response_model=CollectionOut)

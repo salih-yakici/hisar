@@ -171,7 +171,7 @@ async def test_snapshot_file_link_becomes_an_instruction():
     class Linked(Mcp):
         async def call(self, url, headers, tool, arguments):
             return "### Page\n- Page Title: Form\n### Snapshot\n- [Snapshot](../../tmp/mcp/page-2026.yml)", False
-    tools = BrowserTools(FakeSandboxes(), Linked(), uuid.uuid4(), BROWSER_LIMITS, 1, ("a.com",), 12000, 5)
+    tools = BrowserTools(FakeSandboxes(), Linked(), uuid.uuid4(), BROWSER_LIMITS, 1, ("a.com",), 12000, write=True)
     text = await tools.run("browser_navigate", {"url": "https://a.com"})
     assert "page-2026.yml" not in text and "browser_snapshot çağır" in text and "Page Title: Form" in text
 

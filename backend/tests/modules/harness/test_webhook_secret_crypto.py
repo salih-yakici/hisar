@@ -30,7 +30,7 @@ class Hooks:
     async def delivery(self, tenant_id, delivery_id):
         return self.row
 
-    async def record(self, *a):
+    async def record(self, *a, **kw):
         return False
 
 

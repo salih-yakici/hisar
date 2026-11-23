@@ -231,7 +231,7 @@ class ConversationService:
             slug = PORTAL_ASSISTANT.removeprefix("assistant:")
         if slug:
             await uow.questions.capture(slug, person_key(salt, actor.subject),
-                                        mask(question, QUESTION_MAX), answer.not_found is not None)
+                                        mask(question, QUESTION_MAX), not_found=answer.not_found is not None)
 
 
 def _check_action(target: Target, action: dict | None) -> None:

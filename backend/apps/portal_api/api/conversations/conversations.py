@@ -80,7 +80,7 @@ async def give_feedback(conversation_id: UUID, seq: int, body: FeedbackIn,
     """Kendi konuşmandaki asistan cevabına 👍/👎 (ADR-036). `share`: soru + cevap maskeli olarak kurum
     yöneticisiyle paylaşılır ve değerlendirme adayı olur; paylaşılmazsa yöneticiye yalnızca sayı gider."""
     return _feedback_out(await svc.give(principal, conversation_id, seq, body.rating, body.reason, body.note,
-                                        body.share))
+                                        **body.model_dump(include={"share"})))
 
 
 @router.delete("/{conversation_id}/messages/{seq}/feedback", status_code=204)

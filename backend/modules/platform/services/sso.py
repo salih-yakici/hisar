@@ -102,14 +102,14 @@ class SsoService:
             await uow.audit.append("sso.submitted", actor_type="user", detail={"domain": cfg.domain})
         return await self.view(actor)
 
-    async def set_enabled(self, actor: Principal, enabled: bool) -> SsoView:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set_enabled(self, actor: Principal, *, enabled: bool) -> SsoView:
         """Kapatınca kurumun sağlayıcısından gelen girişler kuruma bağlanmaz (Keycloak kaydı operatörde kalır)."""
         actor.require(Perm.SSO_MANAGE)
         cfg = await self._require(actor)
         if not cfg.live:
             raise AppError("sso_not_live", 409, "SSO henüz etkin değil")
         async with self._scope(actor.tenant_id) as uow:
-            await uow.sso.set_enabled(enabled)
+            await uow.sso.set_enabled(enabled=enabled)
             await uow.audit.append("sso.enabled" if enabled else "sso.disabled", actor_type="user")
         return await self.view(actor)
 

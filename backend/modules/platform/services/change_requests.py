@@ -33,10 +33,10 @@ class ChangeRequestsService:
     def __init__(self, scope: PlatformScope, appliers: dict[str, Applier]) -> None:
         self._scope, self._appliers = scope, appliers
 
-    async def list(self, actor: Principal, pending: bool) -> list[ChangeRequest]:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def list(self, actor: Principal, *, pending: bool) -> list[ChangeRequest]:
         actor.require(Perm.APPROVALS_REVIEW)
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.approvals.list(pending)
+            return await uow.approvals.list(pending=pending)
 
     async def get(self, actor: Principal, request_id: UUID) -> ChangeRequest:
         actor.require(Perm.APPROVALS_REVIEW)
@@ -89,7 +89,7 @@ class ChangeRequestsService:
             return await uow.approvals.decide(request.id, status, actor.subject, note)
 
 
-def clean_decision_note(note: str | None, required: bool) -> str | None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def clean_decision_note(note: str | None, *, required: bool) -> str | None:
     value = " ".join((note or "").split())[:500] or None
     if required and not value:
         raise AppError("validation_error", 422, "Ret için gerekçe yaz")

@@ -50,7 +50,7 @@ class VectorIndex(Protocol):
     async def load(self, query: SearchQuery, chunk_ids: list[UUID]) -> dict[UUID, Hit]: ...
 
     async def replace(self, document_id: UUID, collection_id: UUID, version: int, acl_groups: Sequence[str],
-                      chunks: list[Chunk], embeddings: list[list[float]], model: str, active: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                      chunks: list[Chunk], embeddings: list[list[float]], model: str, *, active: bool = True) -> None:
         """Dokümanın parçaları yeni sürümünkilerle değişir (aynı işlemde); `active=False` Silinenler'deki doküman."""
         ...
 
@@ -60,7 +60,7 @@ class VectorIndex(Protocol):
 
     async def set_acl(self, collection_id: UUID, groups: Sequence[str]) -> None: ...
 
-    async def set_active(self, document_id: UUID, active: bool, version: int | None = None) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def set_active(self, document_id: UUID, *, active: bool, version: int | None = None) -> None:
         """Silinenler: dokümanın parçaları aramadan çıkar / geri gelir (geri alırken yalnızca `version`)."""
         ...
 

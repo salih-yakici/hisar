@@ -30,7 +30,7 @@ def step_json(s: ChatStep) -> dict:
 class _Calls(Protocol):
     async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                         eval_data: dict | None = None, record: bool = False) -> Any: ...  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                         eval_data: dict | None = None, *, record: bool = False) -> Any: ...
 
     async def plain(self, actor: Principal, role: str, system: str, prompt: str, temperature: float) -> Any: ...
 
@@ -48,9 +48,9 @@ class RunsAssistantProbe:
 
     async def ask(self, actor: Principal, assistant_id: UUID, question: str,
                   draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                  eval_data: dict | None = None, record: bool = False) -> ProbeReply:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                  eval_data: dict | None = None, *, record: bool = False) -> ProbeReply:
         reply = await self._sender.send(await self._calls.evaluation(actor, assistant_id, question, draft, version,
-                                                                     eval_data, record))
+                                                                     eval_data, record=record))
         tokens = (reply.usage.prompt_tokens + reply.usage.completion_tokens) if reply.usage else None
         sources = tuple({"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path),
                          "page_from": s.page_from} for s in reply.sources)

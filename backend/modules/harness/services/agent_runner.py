@@ -124,7 +124,7 @@ class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: SearchGateway,
                  library: Library, gate: Gate, store: AssistantCatalog,
                  skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
-                 mcp_tools: McpTools | None = None, streaming: bool = True,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                 mcp_tools: McpTools | None = None, *, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] | None = None,
                  pending: PendingActions | None = None, harness: HarnessPrompt | None = None,
@@ -201,9 +201,9 @@ class AgentRunner:
         # İzin katmanı (ADR-044): yazma araçlarının bu kanaldaki kaderi — onay (portal), kuru (önizleme,
         # değerlendirme) ya da yok (API, gömme, taslak, kimliksiz anahtar)
         # Tarayıcının yazan araçları (TA) da aynı izin katmanından; MCP yazma araçları ayrıca asistanın bayrağıyla
-        write = write_mode(channel, (assistant.mcp_write or assistant.browser) and assistant.slug != DRAFT_SLUG,
-                           caller.user is not None,
-                           self._pending is not None and self._checkpoints is not None,
+        own_write = (assistant.mcp_write or assistant.browser) and assistant.slug != DRAFT_SLUG
+        write = write_mode(channel, assistant_write=own_write, has_user=caller.user is not None,
+                           approvals_available=self._pending is not None and self._checkpoints is not None,
                            api_write=assistant.api_write, embed_write=ctx.embed_write, task_level=caller.task_level)
         decision = action(body)
         # Alt asistanın yazma önerisi (ADR-054) üst çalıştırmanın kartıdır: kendi yazması olmayan asistan da karar alır
@@ -212,7 +212,7 @@ class AgentRunner:
                  or assistant.assistant_memory) and ctx.approvals_ready):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
         try:
-            await self._check_budget(caller, decision is not None)
+            await self._check_budget(caller, resuming=decision is not None)
         except AppError as exc:
             await self._record(ctx, assistant, started, None, exc)
             raise
@@ -252,7 +252,7 @@ class AgentRunner:
             return Completion(body_out)
         return Stream(single_parts(body_out) if protocol == "agent" else as_sse(body_out))
 
-    async def _check_budget(self, caller: CallerKey, resuming: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def _check_budget(self, caller: CallerKey, *, resuming: bool) -> None:
         """KK: kişinin aylık token sınırı (0 = sınırsız; ay kurumun saat diliminde). Onay kararıyla devam engellenmez:
         başlamış iş biter. Yalnızca portal üyesini temsil eden anahtar (sohbet, önizleme, görev)."""
         if self._user_tokens is None or resuming or not caller.acts_as_user or not caller.user:
@@ -266,7 +266,7 @@ class AgentRunner:
                            "Bu ayki kullanım sınırın doldu; yeni ay başında açılır ya da kurum yöneticin artırır")
 
     async def _record(self, ctx: RunContext, assistant: AssistantDefinition, started: float,
-                      result: AgentResult | None, exc: BaseException | None, cancelled: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                      result: AgentResult | None, exc: BaseException | None, *, cancelled: bool = False) -> None:
         """Koşu özeti (ADR-031): içeriksiz. Taslak (deneme) kaydedilmez. Yazılamazsa cevap etkilenmez."""
         if assistant.slug == DRAFT_SLUG:
             return
@@ -297,7 +297,7 @@ class AgentRunner:
             str(ctx.run_id) if ctx.run_id else None, ctx.resuming and ctx.thread is None, ctx.end_user,
             caller.user if caller.acts_as_user else None)
         if record.retries or record.fallback_used:
-            metrics.observe_recovery(record.retries, record.fallback_used)
+            metrics.observe_recovery(record.retries, fallback_used=record.fallback_used)
         metrics.observe_assistant_run(record.outcome, record.error_category, record.channel,
                                       record.duration_ms / 1000)
         if self._run_log is None:

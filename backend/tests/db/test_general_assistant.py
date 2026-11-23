@@ -22,8 +22,8 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
     async with tenant_session(sessions, acme["tenant"]) as s:
         repo = PgGeneralAssistantRepository(s, acme["tenant"])
         assert (await repo.get()).enabled is True
-        await repo.save(False, "Resmi yaz.", "sahip@acme.test")
-        await repo.save(False, "Resmi ve kısa yaz.", "sahip@acme.test")        # upsert
+        await repo.save(enabled=False, instructions="Resmi yaz.", actor="sahip@acme.test")
+        await repo.save(enabled=False, instructions="Resmi ve kısa yaz.", actor="sahip@acme.test")        # upsert
         got = await repo.get()
         assert (got.enabled, got.instructions, got.changed_by) == (False, "Resmi ve kısa yaz.", "sahip@acme.test")
     assert await store.general(acme["tenant"]) == (False, "Resmi ve kısa yaz.")
@@ -31,7 +31,7 @@ async def test_settings_default_save_isolation_and_agent_store(app_engine, tenan
     async with tenant_session(sessions, globex["tenant"]) as s:
         assert (await s.execute(text("SELECT count(*) FROM tenant_general_assistant"))).scalar() == 0
     async with tenant_session(sessions, acme["tenant"]) as s:                   # öteki testler varsayılanı görsün
-        await PgGeneralAssistantRepository(s, acme["tenant"]).save(True, "", "test")
+        await PgGeneralAssistantRepository(s, acme["tenant"]).save(enabled=True, instructions="", actor="test")
 
 
 async def test_general_conversation_feedback_and_named_history(app_engine, tenants):

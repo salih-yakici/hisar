@@ -117,7 +117,7 @@ class RunService:
         run = await self._store.create(t, key_ref(caller.key), caller.alias, req.model, "running", input)
         if opened is not None:            # koşu açıldı: tekrar gelen istek artık onu görür (yürütme sürerken de)
             await opened(run.id)
-        return await self._run_here(caller, run, run_chat_body(run), req.files, req.stream)
+        return await self._run_here(caller, run, run_chat_body(run), req.files, stream=req.stream)
 
     async def act(self, caller: CallerKey, run_id: UUID, action_id: UUID, body: object) -> Accepted | Done | Events:
         """Onay / ret: aynı anahtar, bekleyen işlem bu çalıştırmanın."""
@@ -136,10 +136,10 @@ class RunService:
                 raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
             return Accepted(public(queued))
         run = await self._store.update(run.tenant_id, run.id, "running")
-        return await self._run_here(caller, run, run_chat_body(run, command), {}, b.get("stream") is True)
+        return await self._run_here(caller, run, run_chat_body(run, command), {}, stream=b.get("stream") is True)
 
     async def _run_here(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                        stream: bool) -> Done | Events:  # noqa: FBT001 DZ2 taban (ADR-094)
+                        *, stream: bool) -> Done | Events:
         """Senkron ya da akış: bu istek sürecinde."""
         if stream:
             return Events(self._stream(caller, run, chat, files))
@@ -209,7 +209,7 @@ class RunService:
         return run
 
     async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
-                      raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                      *, raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
         """Koşuyu bu süreçte yürütür ve sonucunu yazar (senkron, işçi ya da thread koşusu)."""
         extra: dict = {"durable": True, "recovering": recovering} if durable else {}
         if run.thread_id is not None:

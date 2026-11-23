@@ -185,7 +185,7 @@ async def archive_impact(assistant_id: UUID, principal: Principal = Depends(curr
 async def archive(assistant_id: UUID, body: ArchiveIn, principal: Principal = Depends(current_principal),
                   svc: AssistantArchiving = Depends(get_archive_service)):
     """Arşivle (owner/admin): hiçbir kanalda çalışmaz; süren koşu varsa 409 `assistant_busy` (ya da iptal et)."""
-    await svc.archive(principal, assistant_id, body.cancel_runs)
+    await svc.archive(principal, assistant_id, **body.model_dump(include={"cancel_runs"}))
     return Response(status_code=204)
 
 

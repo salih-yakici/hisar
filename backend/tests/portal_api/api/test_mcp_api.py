@@ -31,8 +31,8 @@ async def _run_team_sync(world, mcp_gw, resolver, tenant_id):
 async def _approve(client, world, mcp_gw, resolver, tenant, connection_id):
     catalog = client._transport.app.state.mcp_catalog  # type: ignore[attr-defined]
     from uuid import UUID
-    return await _operator(world, mcp_gw, resolver, catalog).review(tenant.id, UUID(connection_id), True,
-                                                                     "operator:test")
+    return await _operator(world, mcp_gw, resolver, catalog).review(tenant.id, UUID(connection_id), approve=True,
+                                                                     actor="operator:test")
 
 
 async def test_tool_labels_come_from_catalog_with_both_languages(client, idp, world):
@@ -152,7 +152,7 @@ async def test_reject_removes_server(client, idp, world, mcp_gw, resolver):
     c = await _connect(client)
     from uuid import UUID
     svc = McpService(world, mcp_gw, resolver, client._transport.app.state.mcp_catalog)  # type: ignore[attr-defined]
-    reviewed = await svc.review(t.id, UUID(c["id"]), False, "operator:test", "adres doğrulanamadı")
+    reviewed = await svc.review(t.id, UUID(c["id"]), approve=False, actor="operator:test", note="adres doğrulanamadı")
     assert reviewed.status == "rejected" and reviewed.review_note == "adres doğrulanamadı" and mcp_gw.servers == {}
 
 

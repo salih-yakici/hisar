@@ -221,7 +221,7 @@ class EmbedService:
         if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(session.tenant_id), per_minute,
                                        AGENT_CALLS_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
-        meta = _meta(session, settings.write_enabled, _sid(token))
+        meta = _meta(session, write_enabled=settings.write_enabled, sid=_sid(token))
         if action is not None:
             meta["hisar_action"] = action
         return session, team, tenant.slug, messages, assistant.definition.stream, meta
@@ -233,7 +233,8 @@ class EmbedService:
         if cached:
             return cached
         key_id, secret = await self._keys.create_embed_key(team, session.tenant_id, slug, session.assistant_slug,
-                                                           session.groups, session.restricted, CALL_KEY_TTL_S)
+                                                           session.groups, restricted=session.restricted,
+                                                           ttl_s=CALL_KEY_TTL_S)
         previous = await self._store.put(session.tenant_id, subject, session.groups, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
@@ -243,7 +244,7 @@ class EmbedService:
         return secret
 
 
-def _meta(session: EmbedSession, write_enabled: bool = False, sid: str | None = None) -> dict:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def _meta(session: EmbedSession, *, write_enabled: bool = False, sid: str | None = None) -> dict:
     """Gövdeyi portal-api kurar (ziyaretçi değiştiremez). Önizleme: yazma kuru çalışır, sağlık ölçüsüne girmez
     (ADR-044). Yazma (ADR-046): kurum açtıysa ve oturuma ziyaretçi kimliği verildiyse; onaylayan o ziyaretçi.
     Oturum izi: kimliksiz pencerede üretilen dosyanın sahibi (yalnızca o oturum indirir)."""

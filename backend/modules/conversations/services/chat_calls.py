@@ -73,7 +73,7 @@ class ChatCalls:
                     {"collection_ids": [str(collection.id)]})
 
     async def assistant(self, actor: Principal, assistant_id: UUID, messages: list[ChatMessage],
-                        draft: tuple[Definition, list[UUID]] | None, published_only: bool = True) -> Call:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                        draft: tuple[Definition, list[UUID]] | None, *, published_only: bool = True) -> Call:
         messages = clean_messages(messages)
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
@@ -82,7 +82,7 @@ class ChatCalls:
             if assistant.archived_at is not None:
                 # AR: arşivdeki asistanın konuşması okunur (konuşma uçları), yeni ileti yok
                 raise AppError("assistant_archived", 409, "Bu asistan arşivde")
-            if not can_use(is_manager(actor), actor.groups, assistant.grants):
+            if not can_use(manager=is_manager(actor), groups=actor.groups, grants=assistant.grants):
                 # AY K2: erişimi kalkan kullanıcı eski sohbetini okur (konuşma uçları) ama yeni ileti gönderemez
                 raise AppError("assistant_access_removed", 403, "Bu asistana erişimin yok")
             # Yaşam döngüsü (ADR-043): kanallar yayın sürümünü çalıştırır; hiç yayınlanmamış asistanla sohbet yok
@@ -108,7 +108,7 @@ class ChatCalls:
 
     async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                         eval_data: dict | None = None, record: bool = False) -> Call:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                         eval_data: dict | None = None, *, record: bool = False) -> Call:
         """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
         bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
         call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
@@ -165,7 +165,7 @@ class ChatCalls:
 
 class CallSender:
     def __init__(self, call_keys: CallKeys, assistants: AssistantGateway, models: ModelGateway,
-                 streaming: bool = True) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+                 *, streaming: bool = True) -> None:
         """`assistants`: asistan koşusu (harness `Runs`); `models`: düz model. `streaming`: platform anahtarı."""
         self._keys, self._assistants, self._models, self._streaming = call_keys, assistants, models, streaming
 
@@ -178,7 +178,8 @@ class CallSender:
             if exc.code != "invalid_api_key":
                 raise
             # Anahtar LiteLLM'de düşmüş (silinmiş/süresi dolmuş): bir kez yenisiyle dene
-            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
+            await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups,
+                                   manager=is_manager(call.actor))
             answer = await self._ask(await self._key(call), call)
         return replace(answer, duration_ms=round((time.monotonic() - started) * 1000))
 
@@ -199,7 +200,7 @@ class CallSender:
         except AppError as exc:
             if exc.code != "invalid_api_key" or emitted:
                 raise
-        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, is_manager(call.actor))
+        await self._keys.renew(call.actor.tenant_id, call.actor.subject, call.groups, manager=is_manager(call.actor))
         async for event in self._stream(await self._key(call), call):
             yield _timed(event, started)
 
@@ -216,7 +217,7 @@ class CallSender:
     async def _key(self, call: Call) -> str:
         """(kullanıcı, gruplar) başına kısa ömürlü anahtar; gruplar anahtar metadata'sında."""
         return await self._keys.key(call.actor.tenant_id, call.team, call.slug, call.actor.subject, call.groups,
-                                    is_manager(call.actor))
+                                    manager=is_manager(call.actor))
 
 
 def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,

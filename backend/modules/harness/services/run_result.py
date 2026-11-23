@@ -132,7 +132,7 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
 
 
 async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list,
-                        collections: tuple[uuid.UUID, ...], attached: bool, caller: CallerKey,  # noqa: FBT001 DZ2 taban (ADR-094)
+                        collections: tuple[uuid.UUID, ...], *, attached: bool, caller: CallerKey,
                         library: Library) -> AgentResult:
     """Cevabın son hâli: atıf onarımı, kaynak koruması (dayanak yoksa sabit "bulunamadı"), boş cevapta dürüst hata
     (ADR-050)."""

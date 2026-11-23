@@ -67,7 +67,7 @@ async def test_uncached_keys_do_not_touch_the_cache(keys):
     t = uuid4()
     cached = await calls.key(t, "takim", "acme", "ayse", ())
     fresh = {await calls.fresh_key(t, "takim", "acme", "ayse", ()) for _ in range(2)}
-    tasks = {await calls.task_key(t, "takim", "acme", "ayse", (), False, uuid4()) for _ in range(2)}
+    tasks = {await calls.task_key(t, "takim", "acme", "ayse", (), manager=False, task_id=uuid4()) for _ in range(2)}
     batch = {await calls.batch_key(t, "takim", "acme", "ayse") for _ in range(2)}
     assert len(fresh) == len(tasks) == len(batch) == 2 and cached not in fresh | tasks | batch
     assert await calls.key(t, "takim", "acme", "ayse", ()) == cached

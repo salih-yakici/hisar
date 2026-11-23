@@ -156,7 +156,7 @@ class DocumentsService:
         return DocumentContent(document, tuple(without_overlap(rows[:self._view_max])),
                                truncated=len(rows) > self._view_max)
 
-    async def delete(self, actor: Principal, document_id: UUID, purge: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def delete(self, actor: Principal, document_id: UUID, *, purge: bool = False) -> None:
         """Varsayılan Silinenler'e (YT3 K12 c, `düzenler`): parçalar aramadan hemen çıkar, kayıt ve ham dosya
         `deleted_retention_days` gün durur, geri alınır. `purge`: hemen kalıcı (KVKK imhası, K13) — yalnızca modül
         izni `knowledge.collections.delete`; doküman, parçalar ve ham dosya gider ("indeksten de silindi")."""

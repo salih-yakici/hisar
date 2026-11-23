@@ -36,7 +36,7 @@ class OmniSpeakers:
     async def delete(self, name: str) -> None:
         await self._call("DELETE", f"/v1/audio/voices/{name}", missing_ok=True)
 
-    async def _call(self, method: str, path: str, missing_ok: bool = False, **kwargs) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    async def _call(self, method: str, path: str, *, missing_ok: bool = False, **kwargs) -> httpx.Response:
         try:
             r = await self._http.request(method, f"{self._base}{path}", timeout=self._timeout, headers=self._auth,
                                          **kwargs)

@@ -20,4 +20,4 @@ async def question_insights(principal: Principal = Depends(current_principal),
 async def set_question_insights(body: QuestionInsightsIn, principal: Principal = Depends(current_principal),
                                 svc: QuestionInsights = Depends(get_question_insights_service)):
     """Yalnızca kurum sahibi açar/kapatır; kapatınca saklanan sorular ve konular hemen silinir."""
-    return QuestionInsightsOut(**(await svc.set(principal, body.enabled)).__dict__)
+    return QuestionInsightsOut(**(await svc.set(principal, **body.model_dump(include={"enabled"}))).__dict__)

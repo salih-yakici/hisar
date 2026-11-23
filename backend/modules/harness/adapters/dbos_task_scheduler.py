@@ -29,7 +29,7 @@ class DbosTaskScheduler:
                 raise AppError("task_schedule_invalid", 422, "Zamanlama ifadesi geçersiz") from None
             raise
 
-    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, enabled: bool, timezone: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def replace(self, tenant_id: UUID, task_id: UUID, cron: str, *, enabled: bool, timezone: str) -> None:
         await self.delete(task_id)
         await self.create(tenant_id, task_id, cron, timezone)
         if not enabled:

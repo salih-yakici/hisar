@@ -185,17 +185,17 @@ async def test_review_refresh_and_delete(scope):
     async with made(scope) as m:
         approve, reject = await m.new(approved=False), await m.new(approved=False)
         gw.servers[str(reject.id)] = {"name": reject.server_name}
-        reviewed = await s.review(scope.acme, approve.id, True, "operator", "uygun")
+        reviewed = await s.review(scope.acme, approve.id, approve=True, actor="operator", note="uygun")
         assert (reviewed.status, reviewed.review_note) == ("approved", "uygun")
         async with scope.scope(scope.acme) as uow:
             assert len(await uow.mcp.catalog(approve.id)) == 2                            # onay = ulaşılabilir
-        assert (await s.review(scope.acme, reject.id, False, "operator")).status == "rejected"
+        assert (await s.review(scope.acme, reject.id, approve=False, actor="operator")).status == "rejected"
         assert str(reject.id) not in gw.servers
         with pytest.raises(AppError) as e:
-            await s.review(scope.acme, approve.id, False, "operator")
+            await s.review(scope.acme, approve.id, approve=False, actor="operator")
         assert code(e) == ("mcp_already_reviewed", 409)
         with pytest.raises(AppError) as e:
-            await s.review(scope.globex, approve.id, True, "operator")
+            await s.review(scope.globex, approve.id, approve=True, actor="operator")
         assert code(e) == ("not_found", 404)
 
         stale = await m.new()                                                              # katalogu hiç okunmadı

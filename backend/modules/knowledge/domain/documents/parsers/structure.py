@@ -205,7 +205,7 @@ class _Builder:
             self.footnotes.append([])
         self.footnotes[-1].append(line)
 
-    def _flush_footnotes(self, only_placed: bool = False) -> None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+    def _flush_footnotes(self, *, only_placed: bool = False) -> None:
         """Dipnot, işaretinin geçtiği bloğun hemen ardına; işaret henüz açık paragraftaysa paragraf bitince."""
         waiting: list[list[Line]] = []
         for note in self.footnotes:
