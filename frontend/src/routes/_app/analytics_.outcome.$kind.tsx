@@ -17,7 +17,7 @@ import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-hea
 import { usePatterns } from "@/features/analytics/hooks/use-patterns"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { dateFormat, formatNumber, numberFormat } from "@/lib/format"
+import { dateFormat, formatNumber, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { can } from "@/lib/permissions"
 
@@ -51,8 +51,7 @@ const CATEGORIES: Record<string, string> = {
   search: k("Arama"),
   internal: k("İç hata"),
 }
-const percent = (v: number | null) =>
-  v == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
 
 /** Analitik › soru sonucu detayı (yeniden tasarım, seviye 2–3): seçilen sonucun (cevaplandı / kaynak bulunamadı /
  * hata) asistana göre oranı, zamanla değişimi, konu (ya da hata türü) kırılımı; en altta konuların temsilci soruları

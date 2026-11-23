@@ -1,7 +1,4 @@
 {
-  "features/analytics/components/format.ts": {
-    "<module> components altında bileşen olmayan .ts": 1
-  },
   "features/analytics/components/value-export.ts": {
     "<module> components altında bileşen olmayan .ts": 1
   },

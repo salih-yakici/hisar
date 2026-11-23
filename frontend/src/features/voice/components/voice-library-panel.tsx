@@ -28,6 +28,7 @@ import { VoiceAccessButton } from "./voice-access"
 import { VoiceDesignPanel } from "./voice-design-panel"
 import { VoiceProfileFormView } from "./voice-profile-form"
 import { VoiceUsage } from "./voice-usage"
+import { blobUrl } from "@/lib/download"
 
 const STATUS: Record<VoiceStatus, [string, "success" | "warning" | "danger" | "neutral"]> = {
   draft: [k("Taslak"), "neutral"],
@@ -334,7 +335,7 @@ function PreviewBox({ voiceId }: { voiceId: string }) {
       {
         onSuccess: (blob) => {
           audio.current?.pause()
-          const url = URL.createObjectURL(blob)
+          const url = blobUrl(blob)
           audio.current = new Audio(url)
           audio.current.onended = () => URL.revokeObjectURL(url)
           void audio.current.play()

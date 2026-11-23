@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { bucket, bucketKey, daysBetween } from "./series"
+import { bucket, bucketKey } from "./series"
 
 describe("seri toplama", () => {
   it("günü haftanın pazartesisine ve ayın ilk gününe bağlar", () => {
@@ -22,9 +22,5 @@ describe("seri toplama", () => {
       { day: "2026-10-12", up: 0, down: 3 },
     ])
     expect(bucket(rows, "month")).toEqual([{ day: "2026-10-01", up: 3, down: 4 }])
-  })
-
-  it("aralıktaki bütün günler", () => {
-    expect(daysBetween("2026-09-29", "2026-10-02")).toEqual(["2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02"])
   })
 })

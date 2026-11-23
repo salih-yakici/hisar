@@ -30,6 +30,7 @@ import { AssistantBadge } from "./assistant-badge"
 import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/playground/controls"
 import { PlaygroundLayout } from "@/components/shared/playground/layout"
 import { WorkPanel } from "@/components/shared/playground/work-panel"
+import { numberFormat } from "@/lib/format"
 
 export function AssistantMode({
   assistantId,
@@ -243,7 +244,9 @@ function AssistantPlayground({
               <dt className="text-muted-foreground">{t("Model")}</dt>
               <dd>{modelLabel(saved.model)}</dd>
               <dt className="text-muted-foreground">{t("Yaratıcılık")}</dt>
-              <dd className="tabular-nums">{saved.temperature.toFixed(1)}</dd>
+              <dd className="tabular-nums">
+                {numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(saved.temperature)}
+              </dd>
             </dl>
           )}
         </>

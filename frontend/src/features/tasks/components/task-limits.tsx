@@ -14,6 +14,7 @@ import { k } from "@/lib/i18n"
 import type { TaskLimit } from "../api"
 import { useResetTaskLimit, useSaveTaskLimit, useTaskLimits } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
+import { formatNumber } from "@/lib/format"
 
 const GROUPS: { key: TaskLimit["group"]; title: string }[] = [
   { key: "level3", title: k("Kademe 3 şartları") },
@@ -123,15 +124,14 @@ function LimitRow({ row }: { row: TaskLimit }) {
     (row.max == null || value <= row.max)
   const busy = save.isPending || reset.isPending
   const label = t(LABELS[row.key] ?? row.key)
-  const n = (v: number) => v.toLocaleString("tr-TR")
   const range =
     row.min != null && row.max != null
       ? t("aralık {{min}}–{{max}} · varsayılan {{default}}", {
-          min: n(row.min),
-          max: n(row.max),
-          default: n(row.default),
+          min: formatNumber(row.min),
+          max: formatNumber(row.max),
+          default: formatNumber(row.default),
         })
-      : t("varsayılan {{default}}", { default: n(row.default) })
+      : t("varsayılan {{default}}", { default: formatNumber(row.default) })
   const submit = async () => {
     try {
       await save.mutateAsync({ key: row.key, value })
@@ -187,7 +187,7 @@ function LimitRow({ row }: { row: TaskLimit }) {
           )}
         </div>
       ) : (
-        <span className="text-sm font-medium tabular-nums">{row.value.toLocaleString("tr-TR")}</span>
+        <span className="text-sm font-medium tabular-nums">{formatNumber(row.value)}</span>
       )}
     </li>
   )

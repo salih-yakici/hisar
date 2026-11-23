@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { formatNumber, numberFormat } from "@/lib/format"
+import { formatNumber, numberFormat, formatPercent } from "@/lib/format"
 import { LATENCY_TARGET_MS, formatSeconds } from "../calls"
 import type { VoiceCallDetail, VoiceCallStats } from "../types"
 
@@ -296,7 +296,7 @@ function LatencyParts({ parts }: { parts: Record<string, number> }) {
   const rows = PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => ({ ...p, value: parts[p.key] }))
   const total = rows.reduce((a, r) => a + r.value, 0)
   if (total <= 0) return null
-  const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v / total)
+  const pct = (v: number) => formatPercent(v / total)
   const top = rows.reduce((a, r) => (r.value > a.value ? r : a))
   return (
     <section aria-labelledby="cm-parts" className="mt-2 flex flex-col gap-2.5">

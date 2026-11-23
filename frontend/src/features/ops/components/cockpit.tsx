@@ -11,7 +11,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { useFormatSpend } from "@/lib/currency"
-import { formatCompact, formatDateTime, numberFormat } from "@/lib/format"
+import { formatCompact, formatDateTime, formatPercent } from "@/lib/format"
 import {
   useApplications,
   useAssistantHealthOverview,
@@ -49,7 +49,7 @@ function Waiting() {
   const items: [string, number | undefined, "/ops/applications" | "/ops/mcp" | "/ops/sso"][] = [
     [t("Kurum başvurusu"), applications.data?.length, "/ops/applications"],
     [t("MCP onayı"), mcp.data?.length, "/ops/mcp"],
-    [t("SSO onayı"), sso.data?.filter((r) => r.status === "pending").length, "/ops/sso"],
+    [t("SSO onayı"), sso.data?.filter((r) => r.status === "submitted").length, "/ops/sso"],
   ]
   return (
     <section aria-label={t("Seni bekleyenler")} className="grid gap-3 sm:grid-cols-3">
@@ -124,7 +124,6 @@ function Summary() {
   const failed = all.reduce((n, x) => n + x.usage.failed, 0)
   const spend = all.reduce((n, x) => n + x.customer_spend, 0)
   const flagged = health.data?.rows.filter((r) => r.flags.length > 0).length
-  const pct = numberFormat({ style: "percent", maximumFractionDigits: 1 })
   return (
     <section aria-label={t("Son 30 gün")} className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <Tile
@@ -148,7 +147,7 @@ function Summary() {
       <Tile
         icon={ActivityIcon}
         label={t("Hata oranı")}
-        value={requests ? pct.format(failed / requests) : "—"}
+        value={requests ? formatPercent(failed / requests) : "—"}
         hint={t("{{count}} başarısız istek", { count: failed })}
       />
       <Tile

@@ -13,6 +13,7 @@ import { useAddLexiconEntry, useDeleteLexiconEntry, useLexicon, useUpdateLexicon
 import { useSynthesize, useVoiceAvailability } from "../hooks/use-voice"
 import type { LexiconEntry, LexiconKind } from "../types"
 import { LexiconEntryForm } from "./lexicon-entry-form"
+import { blobUrl } from "@/lib/download"
 
 /** Kurum sözlüğü (SES S3): telaffuz kayıtları ve tanınacak kelimeler; API, stüdyo ve ses ajanında aynı yoldan. */
 export function LexiconPanel({ canManage }: { canManage: boolean }) {
@@ -235,7 +236,7 @@ function ListenButton({ text }: { text: string }) {
           {
             onSuccess: (blob) => {
               audio.current?.pause()
-              const url = URL.createObjectURL(blob)
+              const url = blobUrl(blob)
               audio.current = new Audio(url)
               audio.current.onended = () => URL.revokeObjectURL(url)
               void audio.current.play()

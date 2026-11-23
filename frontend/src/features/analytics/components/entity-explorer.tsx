@@ -7,7 +7,7 @@ import { cn } from "cn"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormatSpend } from "@/lib/currency"
-import { dateFormat, numberFormat } from "@/lib/format"
+import { dateFormat, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { formatCompact } from "../metrics"
 import type { NamedUsage, UsageDay } from "../types"
@@ -20,7 +20,7 @@ const TABS: { value: ExplorerTab; label: string; empty: string }[] = [
   { value: "models", label: k("Modeller"), empty: k("Bu dönemde model çağrısı yok.") },
 ]
 const VISIBLE = 6
-const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const pct = (v: number) => formatPercent(v)
 
 /**
  * Kırılım gezgini (Analitik): asistan / API anahtarı / model için ortak şablon. Sıralı liste, pay çubuğu, token,

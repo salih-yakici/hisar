@@ -22,7 +22,7 @@ import { useEndUsers, useUsersUsage } from "../hooks/use-user-usage"
 import { formatCompact } from "../metrics"
 import type { RangeKey } from "../range"
 import type { EndUserUsage, UserUsage, UsersUsage } from "../types"
-import { download } from "./format"
+import { downloadCsv } from "@/lib/csv"
 import { UserBudget } from "./user-budget"
 
 const VISIBLE = 20
@@ -108,7 +108,7 @@ function Members({ data }: { data: UsersUsage }) {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => download(`hisar-kullanicilar-${data.start}-${data.end}.csv`, usersCsv(data))}
+          onClick={() => downloadCsv(`hisar-kullanicilar-${data.start}-${data.end}.csv`, usersCsv(data))}
         >
           <DownloadIcon aria-hidden /> {t("CSV")}
         </Button>

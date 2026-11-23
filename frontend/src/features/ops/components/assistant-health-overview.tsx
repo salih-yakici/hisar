@@ -6,7 +6,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { formatCompact, numberFormat } from "@/lib/format"
+import { formatCompact, numberFormat, formatPercent } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 import { useAssistantHealthOverview } from "../hooks"
 import type { OpsAssistantHealth } from "../types"
@@ -23,8 +23,7 @@ const FLAGS: Record<string, { label: string; tone: "danger" | "warning" | "neutr
   not_found: { label: k("Çok bulamadım"), tone: "neutral" },
 }
 
-const pct = (part: number, whole: number) =>
-  whole ? numberFormat({ style: "percent", maximumFractionDigits: 1 }).format(part / whole) : "—"
+const pct = (part: number, whole: number) => formatPercent(part, whole)
 /** Memnuniyet (ADR-036): 👍 / (👍 + 👎); geri bildirim yoksa "—". Yalnızca sayı. */
 const satisfaction = (r: OpsAssistantHealth) => pct(r.liked, r.liked + r.disliked)
 const sec = (ms: number) => translate("{{n}} sn", { n: numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000) })

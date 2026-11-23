@@ -16,8 +16,7 @@ import type { TranscriptSegment } from "../types"
 import { recordingToWav } from "../wav"
 import { CodeDialog } from "./code-dialog"
 import { InlineError } from "@/components/shared/inline-error"
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
+import { formatClock } from "@/lib/format"
 
 /** Whisper'ın segment log-olasılığı → güven (0–1). */
 export const confidence = (segment: TranscriptSegment) =>
@@ -77,7 +76,7 @@ export function SttPanel() {
         {recorder.state === "recording" ? (
           <Button onClick={recorder.stop} className="bg-voice text-voice-foreground hover:bg-voice/90">
             <SquareIcon aria-hidden />
-            {t("Kaydı bitir ({{time}})", { time: clock(recorder.seconds) })}
+            {t("Kaydı bitir ({{time}})", { time: formatClock(recorder.seconds) })}
           </Button>
         ) : (
           <Button
@@ -141,7 +140,7 @@ export function SttPanel() {
                   return (
                     <li key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-3 px-4 py-2">
                       <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                        {clock(s.start)}–{clock(s.end)}
+                        {formatClock(s.start)}–{formatClock(s.end)}
                       </span>
                       <span className="break-words">{s.text.trim()}</span>
                       {c != null && (

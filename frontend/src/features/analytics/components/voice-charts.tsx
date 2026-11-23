@@ -6,13 +6,13 @@ import { useTranslation } from "react-i18next"
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { cn } from "cn"
 
-import { dateFormat, formatNumber, numberFormat } from "@/lib/format"
+import { dateFormat, formatNumber, numberFormat, formatPercent } from "@/lib/format"
 import { LATENCY_TARGET_MS } from "../calls"
 import type { VoiceCallStats } from "../types"
 import { PercentileTip } from "./call-metrics"
 import { ChartTooltip } from "./chart-tooltip"
 
-const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const pct = (v: number) => formatPercent(v)
 const sec = (ms: number) => numberFormat({ maximumFractionDigits: 2 }).format(ms / 1000)
 
 export function FunnelBars({ funnel, onStep }: { funnel: VoiceCallStats["funnel"]; onStep?: (step: string) => void }) {

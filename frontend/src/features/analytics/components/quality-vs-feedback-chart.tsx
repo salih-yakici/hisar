@@ -12,11 +12,12 @@ import {
   YAxis,
 } from "recharts"
 
-import { dateFormat, numberFormat } from "@/lib/format"
-import { bucketKey, daysBetween } from "@/lib/series"
+import { dateFormat, formatPercent } from "@/lib/format"
+import { daysBetween } from "@/lib/dates"
+import { bucketKey } from "@/lib/series"
 import type { AssistantInsights } from "../api"
 
-const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const pct = (v: number) => formatPercent(v)
 
 export interface WeekPoint {
   day: string

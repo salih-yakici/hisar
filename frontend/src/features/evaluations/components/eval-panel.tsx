@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { messageForCode } from "@/lib/errors"
-import { formatDateTime, numberFormat } from "@/lib/format"
+import { formatDateTime, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { isActive } from "../api"
 import { useEvalCandidates, useEvalCases, useEvalRun, useEvalRuns, useStartEvalRun } from "../hooks/use-evaluations"
@@ -176,7 +176,6 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
   if (detail.isPending) return <LoadingSkeleton rows={3} />
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
   const d = detail.data
-  const pct = numberFormat({ style: "percent", maximumFractionDigits: 0 })
   const delta = previous && d.run.status === "done" ? score(d.run) - score(previous) : null
   const status = STATUS[d.run.status] ?? STATUS.failed
   return (
@@ -184,7 +183,7 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="flex flex-col">
           <span className="text-xs text-muted-foreground">{t("Başarı")}</span>
-          <span className="text-3xl font-semibold tabular-nums">{pct.format(score(d.run))}</span>
+          <span className="text-3xl font-semibold tabular-nums">{formatPercent(score(d.run))}</span>
         </div>
         <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <Stat label={k("Geçti")} value={d.run.passed} />
@@ -248,7 +247,6 @@ function RunHistory({
   onSelect: (id: string) => void
 }) {
   const { t } = useTranslation()
-  const pct = numberFormat({ style: "percent", maximumFractionDigits: 0 })
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card" aria-label={t("Geçmiş")}>
       {runs.map((r) => {
@@ -262,7 +260,7 @@ function RunHistory({
               className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left text-sm outline-none hover:bg-secondary/50 focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-primary/5"
             >
               <span className="w-28 font-semibold tabular-nums">
-                {r.status === "done" ? pct.format(score(r)) : `${r.done}/${r.total}`}
+                {r.status === "done" ? formatPercent(score(r)) : `${r.done}/${r.total}`}
               </span>
               <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
               {r.draft && <StatusBadge tone="neutral">{t("Kaydedilmemiş ayarlar")}</StatusBadge>}

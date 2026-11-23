@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { GROUP_SEGMENT_PATTERN } from "@/lib/groups"
 import { k } from "@/lib/i18n"
+import { lowerTr } from "@/lib/format"
 
 /** docs/03: rol anahtarı `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`, değişmez. */
 export const ROLE_KEY_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/
@@ -41,7 +42,7 @@ const TR: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s"
 
 /** Rol adından anahtar önerisi ("Finans Okur" → "finans-okur"); kullanıcı anahtarı elle değiştirebilir. */
 export function suggestRoleKey(name: string): string {
-  return [...name.toLocaleLowerCase("tr-TR")]
+  return [...lowerTr(name)]
     .map((c) => TR[c] ?? c)
     .join("")
     .normalize("NFKD")

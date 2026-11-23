@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { InlineError } from "@/components/shared/inline-error"
+import { blobUrl } from "@/lib/download"
 
 const MAX_BYTES = 1024 * 1024
 const MIN_SIDE = 256
@@ -24,7 +25,7 @@ export async function checkAvatarFile(file: File): Promise<string | null> {
   if (!TYPES.includes(file.type)) return k("Yalnızca PNG, JPEG ya da WebP görsel yüklenebilir.")
   if (file.size > MAX_BYTES) return k("Görsel en fazla 1 MB olabilir.")
   const size = await new Promise<{ w: number; h: number } | null>((resolve) => {
-    const url = URL.createObjectURL(file)
+    const url = blobUrl(file)
     const img = new Image()
     img.onload = () => {
       resolve({ w: img.naturalWidth, h: img.naturalHeight })
@@ -76,7 +77,7 @@ export function AvatarPicker({
   const fileInput = useRef<HTMLInputElement>(null)
   const [fileError, setFileError] = useState<string | null>(null)
   const selected = value?.startsWith("preset:") ? value.slice(7) : null
-  const preview = useMemo(() => (pendingFile ? URL.createObjectURL(pendingFile) : null), [pendingFile])
+  const preview = useMemo(() => (pendingFile ? blobUrl(pendingFile) : null), [pendingFile])
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
 
   async function pick(file: File | undefined) {

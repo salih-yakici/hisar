@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { useMyUsage } from "@/lib/chat/hooks"
-import { numberFormat } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 
 export function BudgetNotice({ pending }: { pending: boolean }) {
   const { t } = useTranslation()
@@ -25,7 +25,7 @@ export function BudgetNotice({ pending }: { pending: boolean }) {
       {full
         ? t("Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticine yaz.")
         : t("Bu ayki kullanım sınırının {{pct}} kadarını kullandın.", {
-            pct: numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(share),
+            pct: formatPercent(share),
           })}
     </p>
   )

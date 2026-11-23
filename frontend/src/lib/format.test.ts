@@ -22,3 +22,29 @@ describe("formatBytes", () => {
     expect(formatBytes(null)).toBe("—")
   })
 })
+
+describe("yüzde ve süre (DZ5 adım 4)", () => {
+  it("tr: yüzde tek kural (%10 altı 1 ondalık), pay / bütün, saniye ve saat", async () => {
+    const { formatPercent, formatSeconds, formatClock } = await import("./format")
+    expect(formatPercent(0.123)).toBe("%12")
+    expect(formatPercent(0.034)).toBe("%3,4")
+    expect(formatPercent(3, 4)).toBe("%75")
+    expect(formatPercent(1, 0)).toBe("—")
+    expect(formatSeconds(1500)).toBe("1,5")
+    expect(formatClock(65)).toBe("1:05")
+    expect(formatClock(3725)).toBe("1:02:05")
+  })
+
+  it("en: aynı değerler İngilizce biçimde", async () => {
+    const { setLanguage } = await import("./i18n")
+    const { formatPercent, formatSeconds } = await import("./format")
+    await setLanguage("en")
+    try {
+      expect(formatPercent(0.123)).toBe("12%")
+      expect(formatPercent(3, 4)).toBe("75%")
+      expect(formatSeconds(1500)).toBe("1.5")
+    } finally {
+      await setLanguage("tr")
+    }
+  })
+})

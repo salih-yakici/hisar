@@ -8,7 +8,7 @@ import { problemLabel } from "@/lib/problems"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { guardRuleLabel } from "@/lib/errors"
-import { formatDateTime, numberFormat } from "@/lib/format"
+import { formatDateTime, numberFormat, formatPercent } from "@/lib/format"
 import { k, translate } from "@/lib/i18n"
 import type { components } from "@/lib/api-types.gen"
 import { formatCompact } from "@/lib/format"
@@ -35,8 +35,7 @@ const REASONS: Record<string, string> = {
 }
 
 const categoryLabel = (c: string) => translate(CATEGORIES[c] ?? CATEGORIES.internal)
-const percent = (part: number, whole: number) =>
-  whole ? numberFormat({ style: "percent", maximumFractionDigits: 1 }).format(part / whole) : "—"
+const percent = (part: number, whole: number) => formatPercent(part, whole)
 const seconds = (ms: number) =>
   translate("{{n}} sn", { n: numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000) })
 

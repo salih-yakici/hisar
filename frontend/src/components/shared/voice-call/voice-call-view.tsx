@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { VoiceCall } from "./use-voice-call"
 import { VoiceOrb } from "./voice-orb"
+import { formatNumber } from "@/lib/format"
 
 export function VoiceCallStatus({ call }: { call: VoiceCall }) {
   const { t } = useTranslation()
@@ -74,7 +75,7 @@ export function VoiceCallView({
             <div key={key} className="rounded-md bg-muted/50 p-2">
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="font-mono text-sm tabular-nums">
-                {metrics[key] !== undefined ? t("{{ms}} ms", { ms: metrics[key].toLocaleString("tr-TR") }) : "—"}
+                {metrics[key] !== undefined ? t("{{ms}} ms", { ms: formatNumber(metrics[key]) }) : "—"}
               </dd>
             </div>
           ))}

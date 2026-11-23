@@ -14,12 +14,12 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { errorMessage } from "@/lib/errors"
-import { numberFormat } from "@/lib/format"
+import { numberFormat, formatPercent } from "@/lib/format"
 import { useSaveValueMinutes, useValue } from "../hooks/use-value"
 import { formatCompact, percentChange } from "../metrics"
 import type { RangeKey } from "../range"
 import type { AssistantValue, ValueReport } from "../types"
-import { download } from "./format"
+import { downloadCsv } from "@/lib/csv"
 import { StatCard } from "./stat-card"
 import { printValue, valueCsv } from "./value-export"
 
@@ -50,7 +50,7 @@ export function ValuePanel({ range }: { range: RangeKey }) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => download(`hisar-deger-${v.start}-${v.end}.csv`, valueCsv(v))}
+            onClick={() => downloadCsv(`hisar-deger-${v.start}-${v.end}.csv`, valueCsv(v))}
           >
             <DownloadIcon aria-hidden /> {t("CSV")}
           </Button>
@@ -87,9 +87,7 @@ export function ValuePanel({ range }: { range: RangeKey }) {
         <StatCard
           label={t("Memnuniyet")}
           icon={SmileIcon}
-          value={
-            rated ? numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v.totals.liked / rated) : "—"
-          }
+          value={rated ? formatPercent(v.totals.liked / rated) : "—"}
           hint={t("{{up}} beğeni · {{down}} beğenmeme", { up: v.totals.liked, down: v.totals.disliked })}
         />
       </div>

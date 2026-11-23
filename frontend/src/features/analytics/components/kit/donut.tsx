@@ -1,6 +1,6 @@
 /** Halka grafik ve tıklanır açıklama listesi (yeniden tasarım): ortada büyük oran, dilimler aynı sırayla listede
  * (renk tek başına anlam taşımaz: ad ve sayı yanında). Dilim seçilince detaya gider. */
-import { formatNumber, numberFormat } from "@/lib/format"
+import { formatNumber, formatPercent } from "@/lib/format"
 import { cn } from "cn"
 
 export type DonutSlice = { key: string; label: string; value: number; color: string; onSelect?: () => void }
@@ -23,7 +23,6 @@ export function Donut({
   highlight?: string
 }) {
   const total = slices.reduce((s, x) => s + x.value, 0) || 1
-  const pct = numberFormat({ style: "percent", maximumFractionDigits: 0 })
   const starts = slices.map((_, i) => slices.slice(0, i).reduce((sum, x) => sum + (x.value / total) * C, 0))
   const arcs = slices.map((s, i) => {
     const len = (s.value / total) * C
@@ -60,7 +59,7 @@ export function Donut({
             <>
               <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
               <span className="flex-1 text-left">{s.label}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">{pct.format(s.value / total)}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">{formatPercent(s.value / total)}</span>
               <strong className="w-16 text-right font-semibold tabular-nums">{formatNumber(s.value)}</strong>
             </>
           )

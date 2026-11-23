@@ -32,11 +32,10 @@ import { MissingKnowledge, Satisfaction } from "@/features/assistants/components
 import { useAssistantUsage } from "@/features/assistants/hooks/use-assistants"
 import { QuestionInsightsToggle } from "@/features/tenant/components/question-insights-toggle"
 import { useQuestionInsights } from "@/features/tenant/hooks/use-tenant"
-import { formatNumber, numberFormat } from "@/lib/format"
-import { seconds } from "@/features/analytics/components/format"
+import { formatNumber, formatPercent } from "@/lib/format"
+import { formatSeconds } from "@/lib/format"
 
-const percent = (v: number | null) =>
-  v == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
 
 function days(start: string, end: string): string[] {
   const out: string[] = []
@@ -154,8 +153,8 @@ export function AssistantView({
         />
         <KpiTile
           label={t("Yanıt süresi")}
-          value={h ? t("{{n}} sn", { n: seconds(h.avg_ms) }) : "—"}
-          hint={h ? t("En yavaş %5: {{n}} sn", { n: seconds(h.p95_ms) }) : undefined}
+          value={h ? t("{{n}} sn", { n: formatSeconds(h.avg_ms) }) : "—"}
+          hint={h ? t("En yavaş %5: {{n}} sn", { n: formatSeconds(h.p95_ms) }) : undefined}
         />
       </section>
 

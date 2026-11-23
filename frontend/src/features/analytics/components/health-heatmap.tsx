@@ -3,7 +3,7 @@ import { cn } from "cn"
 
 import { dateFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
-import { daysBetween } from "@/lib/series"
+import { daysBetween } from "@/lib/dates"
 import { healthState, type HealthState } from "../health"
 import type { AssistantHealthReport } from "../types"
 

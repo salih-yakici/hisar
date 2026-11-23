@@ -11,7 +11,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { EntityExplorer } from "@/features/analytics/components/entity-explorer"
-import { download } from "@/features/analytics/components/format"
+import { downloadCsv } from "@/lib/csv"
 import { usageCsv } from "@/features/analytics/csv"
 import { HealthHeatmap } from "@/features/analytics/components/health-heatmap"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
@@ -77,7 +77,7 @@ function RecordsPage() {
                 size="sm"
                 onClick={() =>
                   usage.data &&
-                  download(`hisar-kullanim-${usage.data.start}-${usage.data.end}.csv`, usageCsv(usage.data))
+                  downloadCsv(`hisar-kullanim-${usage.data.start}-${usage.data.end}.csv`, usageCsv(usage.data))
                 }
               >
                 <DownloadIcon aria-hidden /> {t("CSV olarak indir")}

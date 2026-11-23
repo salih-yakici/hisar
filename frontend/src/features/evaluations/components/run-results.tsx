@@ -10,6 +10,7 @@ import { k } from "@/lib/i18n"
 import { problemLabel } from "@/lib/problems"
 import type { Change } from "../report"
 import type { EvalResult } from "../types"
+import { formatSeconds } from "@/lib/format"
 
 const VERDICT: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
   correct: { label: k("Doğru"), tone: "success" },
@@ -160,7 +161,7 @@ function ResultRow({
           {(r.duration_ms != null || r.tokens != null) && (
             <span className="text-xs text-muted-foreground tabular-nums">
               {[
-                r.duration_ms != null && t("{{n}} sn", { n: (r.duration_ms / 1000).toFixed(1) }),
+                r.duration_ms != null && t("{{n}} sn", { n: formatSeconds(r.duration_ms) }),
                 r.tokens != null && t("{{n}} token", { n: r.tokens }),
               ]
                 .filter(Boolean)

@@ -3,12 +3,12 @@ import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
-import { dateFormat, numberFormat } from "@/lib/format"
+import { dateFormat, formatPercent } from "@/lib/format"
 import type { AssistantInsights } from "../api"
 
 type Eval = AssistantInsights["evals"][number]
 
-const pct = (v: number) => numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+const pct = (v: number) => formatPercent(v)
 const tone = (score: number) =>
   score >= 0.8 ? "var(--success)" : score >= 0.6 ? "var(--warning)" : "var(--destructive)"
 

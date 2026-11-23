@@ -9,8 +9,7 @@ import { useTranscript } from "../hooks/use-batches"
 import type { BatchItem, Sentiment } from "../types"
 import { SENTIMENT } from "./batch-status"
 import { InlineError } from "@/components/shared/inline-error"
-
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`
+import { formatClock } from "@/lib/format"
 
 /** Toplu işin kayıtları: özet, duygu, konular; açılınca soruların cevabı ve zamanlı transkript. */
 export function BatchItems({ batchId, items }: { batchId: string; items: BatchItem[] }) {
@@ -38,7 +37,7 @@ function ItemRow({ batchId, item }: { batchId: string; item: BatchItem }) {
         {item.status === "failed" && <StatusBadge tone="danger">{t("Başarısız")}</StatusBadge>}
         {sentiment && <StatusBadge tone={sentiment[1]}>{t(sentiment[0])}</StatusBadge>}
         {item.duration_s != null && (
-          <span className="text-xs text-muted-foreground tabular-nums">{clock(item.duration_s)}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">{formatClock(item.duration_s)}</span>
         )}
       </div>
       {item.status === "failed" && item.error_code && (
@@ -105,7 +104,7 @@ function ItemDetail({ id, batchId, item }: { id: string; batchId: string; item: 
           <ol className="flex flex-col gap-1">
             {transcript.data.segments.map((s) => (
               <li key={s.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 text-sm">
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">{clock(s.start)}</span>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatClock(s.start)}</span>
                 <span className="break-words">{s.text.trim()}</span>
               </li>
             ))}

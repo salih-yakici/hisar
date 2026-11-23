@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
 import { exportTemplate } from "../../api"
+import { downloadBlob } from "@/lib/download"
 
 export function ExportTemplateButton({ id, slug, version }: { id: string; slug: string; version?: number }) {
   const { t } = useTranslation()
@@ -15,9 +16,7 @@ export function ExportTemplateButton({ id, slug, version }: { id: string; slug: 
     setBusy(true)
     try {
       const yaml = await exportTemplate(id, version)
-      const url = URL.createObjectURL(new Blob([yaml], { type: "text/yaml;charset=utf-8" }))
-      Object.assign(document.createElement("a"), { href: url, download: `${slug}.yaml` }).click()
-      URL.revokeObjectURL(url)
+      downloadBlob(`${slug}.yaml`, new Blob([yaml], { type: "text/yaml;charset=utf-8" }))
       toast.success(t("Şablon indirildi. Bağlantılar, koleksiyonlar ve kurumun kendi skill'leri dosyaya girmez."))
     } catch (error) {
       toast.error(errorMessage(error))

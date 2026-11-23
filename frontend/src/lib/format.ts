@@ -1,5 +1,13 @@
-/** Tarih ve sayı biçimi seçili dile göre (tr-TR / en-US; docs/10 tasarım kuralı 7). */
-import { intlLocale, translate } from "@/lib/i18n"
+/**
+ * Tarih, sayı, yüzde ve süre biçimi seçili dile göre (tr-TR / en-US; docs/10 tasarım kuralı 7). `Intl` ve yerel ayar
+ * adı yalnızca burada, `lib/dates.ts` ve `lib/download.ts`'te (S6).
+ */
+import { currentLanguage, type Language, translate } from "@/lib/i18n"
+
+const INTL_LOCALE: Record<Language, string> = { tr: "tr-TR", en: "en-US" }
+
+/** Seçili dilin `Intl` yerel ayarı. */
+const intlLocale = () => INTL_LOCALE[currentLanguage()]
 
 const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>()
 
@@ -35,6 +43,35 @@ export const formatSpend = (v: number | null | undefined, currency = "TRY") =>
         minimumFractionDigits: 2,
         maximumFractionDigits: v !== 0 && Math.abs(v) < 1 ? 4 : 2,
       }).format(v)
+
+/**
+ * Yüzde: `formatPercent(0.123)` ya da `formatPercent(3, 4)` (pay / bütün; bütün 0 ise "—"). Basamak tek kural:
+ * %10'un altında 1, üstünde 0 ondalık; `digits` verilirse o.
+ */
+export function formatPercent(value: number, whole?: number, digits?: number): string {
+  if (whole !== undefined && !whole) return "—"
+  const ratio = whole === undefined ? value : value / whole
+  const fraction = digits ?? (Math.abs(ratio) < 0.1 ? 1 : 0)
+  return numberFormat({ style: "percent", maximumFractionDigits: fraction }).format(ratio)
+}
+
+/** Milisaniye → saniye sayısı (en çok 1 ondalık): 1500 → "1,5". Birim metinde ("{{n}} sn"). */
+export const formatSeconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000)
+
+/** Saniye → saat göstergesi: 65 → "1:05", 3725 → "1:02:05". */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, "0")
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`
+}
+
+/** Türkçe harf katlama (İ → i, I → ı), dil seçiminden bağımsız: kısa ad ve anahtar önerisi. */
+export const lowerTr = (text: string) => text.toLocaleLowerCase("tr-TR")
+
+/** Seçili dilde küçük harf (cümle içine giren etiket). */
+export const lowerLocale = (text: string) => text.toLocaleLowerCase(intlLocale())
 
 /** Seçili dilde metin karşılaştırma (sıralama). */
 export const compareText = (a: string, b: string) => a.localeCompare(b, intlLocale())

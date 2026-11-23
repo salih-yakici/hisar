@@ -23,7 +23,7 @@ import { useUsage } from "@/features/analytics/hooks/use-usage"
 import { formatChange, formatCompact, percentChange } from "@/features/analytics/metrics"
 import { ErrorState } from "@/components/shared/error-state"
 import { ProgressMeter } from "@/components/shared/progress-meter"
-import { numberFormat } from "@/lib/format"
+import { numberFormat, formatPercent } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
 import { can } from "@/lib/permissions"
 
@@ -63,7 +63,6 @@ function OverviewPage() {
   const waiting = (approvals.data ?? []).filter((r) => !r.mine).length + (taskApprovals.data?.length ?? 0)
   // Hata boş durum gibi görünmesin: okunamayan sorgu "—" yerine hata ve tekrar dene ile söylenir
   const failed = [keys, collections, assistants, usage, health, approvals, taskApprovals].filter((q) => q.isError)
-  const percent = numberFormat({ style: "percent", maximumFractionDigits: 1 })
   const today: TodayItem[] = [
     {
       label: t("Bugünkü koşu"),
@@ -74,7 +73,7 @@ function OverviewPage() {
     },
     {
       label: t("Hata oranı (7 gün)"),
-      value: errorRate == null ? "—" : percent.format(errorRate),
+      value: errorRate == null ? "—" : formatPercent(errorRate),
       hint: errorRate == null ? t("Henüz koşu yok") : undefined,
       tone: errorRate == null ? "neutral" : errorRate > 0.15 ? "bad" : errorRate > 0.05 ? "warn" : "good",
       series: runs7.map((r, i) => (r ? errors7[i] / r : 0)),
@@ -126,7 +125,7 @@ function OverviewPage() {
     },
     {
       label: t("Memnuniyet"),
-      value: rate == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(rate),
+      value: rate == null ? "—" : formatPercent(rate),
       hint: rate == null ? t("Henüz geri bildirim yok") : undefined,
       tone: rate == null ? "neutral" : rate >= 0.8 ? "good" : rate >= 0.6 ? "warn" : "bad",
       to: "/analytics",

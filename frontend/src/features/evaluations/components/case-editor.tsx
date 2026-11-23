@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
-import { toCsv } from "@/lib/csv"
+import { downloadCsv, toCsv } from "@/lib/csv"
 import { useImportEvalCases, useSaveEvalCases } from "../hooks/use-evaluations"
 import { rowProblems } from "../report"
 import type { EvalCase } from "../types"
@@ -104,9 +104,7 @@ export function CaseEditor({
         [t("Doğum izni kaç hafta?"), "", "", "", t("evet"), t("kapsam dışı")],
       ]
     )
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }))
-    Object.assign(document.createElement("a"), { href: url, download: t("evaluation-set.csv") }).click()
-    URL.revokeObjectURL(url)
+    downloadCsv(t("evaluation-set.csv"), csv)
   }
 
   const problems = rowProblems(rows.map(fromRow))

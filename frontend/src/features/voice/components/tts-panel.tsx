@@ -15,6 +15,7 @@ import type { Voice } from "../types"
 import { CodeDialog } from "./code-dialog"
 import { ReadingPreview } from "./reading-preview"
 import { InlineError } from "@/components/shared/inline-error"
+import { blobUrl } from "@/lib/download"
 
 const GENDERS: Record<string, string> = { kadin: k("kadın"), erkek: k("erkek") }
 
@@ -43,7 +44,7 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
 
   const speak = () =>
     synth.mutate(settings, {
-      onSuccess: (blob) => setAudioUrl(URL.createObjectURL(blob)),
+      onSuccess: (blob) => setAudioUrl(blobUrl(blob)),
     })
 
   const selected = voices.find((v) => v.id === voice)

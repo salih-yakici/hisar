@@ -11,8 +11,6 @@ export type Language = (typeof LANGUAGES)[number]
 export const LANGUAGE_LABEL: Record<Language, string> = { tr: "Türkçe", en: "English" }
 
 const STORAGE_KEY = "hisar.lang"
-const INTL_LOCALE: Record<Language, string> = { tr: "tr-TR", en: "en-US" }
-
 const en = Object.assign(
   {},
   ...Object.values(import.meta.glob<Record<string, string>>("../locales/en/*.json", { eager: true, import: "default" }))
@@ -48,8 +46,6 @@ export function currentLanguage(): Language {
 }
 
 /** Intl biçimleri için yerel ayar (tarih, sayı, sıralama). */
-export const intlLocale = () => INTL_LOCALE[currentLanguage()]
-
 export async function setLanguage(lang: Language) {
   try {
     localStorage.setItem(STORAGE_KEY, lang)

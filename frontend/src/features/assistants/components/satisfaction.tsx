@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { numberFormat } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { AssistantInsights } from "../api"
 
@@ -14,8 +14,7 @@ const REASON_LABELS: Record<string, string> = {
   other: k("Diğer"),
 }
 
-const pct = (part: number, whole: number) =>
-  whole ? numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(part / whole) : "—"
+const pct = (part: number, whole: number) => formatPercent(part, whole)
 
 /**
  * Memnuniyet (ADR-036): kullanıcıların 👍/👎 sayıları ve 👎 nedenleri — yalnızca sayı; kimin, neyi sorduğu yok.

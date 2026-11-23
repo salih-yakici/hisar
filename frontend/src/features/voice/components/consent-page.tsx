@@ -14,6 +14,7 @@ import type { PhraseCheck } from "../types"
 import { judgeLevel, recordingToWavWithQuality, type RecordingQuality } from "../wav"
 import { InlineError } from "@/components/shared/inline-error"
 import { AuthHeading } from "@/components/shared/auth-heading"
+import { blobUrl } from "@/lib/download"
 
 // Örnek kayıtta okunacak metin: doğal tonlama, farklı sesler ve sayı içermeyen düz cümleler.
 const SAMPLE_TEXT = k(
@@ -311,7 +312,7 @@ function SampleStep({ token, min, max, onDone }: { token: string; min: number; m
           onStart={() =>
             void recorder.start(async (blob) => {
               const result = await recordingToWavWithQuality(blob, "ornek.wav")
-              setTake({ ...result, url: URL.createObjectURL(result.file) })
+              setTake({ ...result, url: blobUrl(result.file) })
             })
           }
           onStop={recorder.stop}

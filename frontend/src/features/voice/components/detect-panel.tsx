@@ -10,6 +10,7 @@ import { useDetectWatermark } from "../hooks/use-voice"
 import type { Detection, DetectOrigin } from "../types"
 import { SynthesisList } from "./synthesis-list"
 import { InlineError } from "@/components/shared/inline-error"
+import { formatSeconds } from "@/lib/format"
 
 const ORIGIN: Record<DetectOrigin, { label: string; tone: "success" | "warning" | "neutral"; text: string }> = {
   tenant: {
@@ -124,7 +125,7 @@ function Result({ value, fileName }: { value: Detection; fileName: string | null
         <p className="text-sm text-muted-foreground tabular-nums">
           {t("Sesin %{{share}} kadarında filigran bulundu; kayıt {{seconds}} sn.", {
             share: Math.round(value.probability * 100),
-            seconds: (value.duration_ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 }),
+            seconds: formatSeconds(value.duration_ms),
           })}
         </p>
       )}

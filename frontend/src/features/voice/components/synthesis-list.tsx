@@ -3,14 +3,13 @@ import { useTranslation } from "react-i18next"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { Synthesis } from "../types"
+import { formatSeconds } from "@/lib/format"
 
 const CHANNEL: Record<string, string> = {
   api: k("API"),
   studio: k("Ses Stüdyosu"),
   preview: k("Onay önizlemesi"),
 }
-
-const seconds = (ms: number) => (ms / 1000).toLocaleString("tr-TR", { maximumFractionDigits: 1 })
 
 /** Seslendirme kayıtları (S4b): zaman, ses, kanal, kim, süre, karakter — metin tutulmaz. */
 export function SynthesisList({ items, showVoice = true }: { items: Synthesis[]; showVoice?: boolean }) {
@@ -24,7 +23,7 @@ export function SynthesisList({ items, showVoice = true }: { items: Synthesis[];
             {[showVoice ? s.voice_name : null, t(CHANNEL[s.channel] ?? s.channel), s.actor].filter(Boolean).join(" · ")}
           </span>
           <span className="shrink-0 text-muted-foreground tabular-nums">
-            {t("{{seconds}} sn · {{chars}} karakter", { seconds: seconds(s.duration_ms), chars: s.chars })}
+            {t("{{seconds}} sn · {{chars}} karakter", { seconds: formatSeconds(s.duration_ms), chars: s.chars })}
           </span>
         </li>
       ))}

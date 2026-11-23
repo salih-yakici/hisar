@@ -4,6 +4,8 @@
  * `-`, `@`, sekme ya da CR ile başlayan **metin** hücresinin başına `'` konur ve hücre tırnaklanır; sayı hücreleri
  * (`-5` dahil) olduğu gibi yazılır, ondalık ayracı virgül.
  */
+import { downloadBlob } from "@/lib/download"
+
 const BOM = "\uFEFF"
 const SEPARATOR = ";"
 const LINE_END = "\r\n"
@@ -23,3 +25,7 @@ function cell(value: CsvCell): string {
 export function toCsv(headers: readonly string[], rows: readonly (readonly CsvCell[])[]): string {
   return BOM + [headers, ...rows].map((row) => row.map(cell).join(SEPARATOR)).join(LINE_END) + LINE_END
 }
+
+/** CSV metnini dosya olarak indirir (`lib/download`). */
+export const downloadCsv = (name: string, csv: string) =>
+  downloadBlob(name, new Blob([csv], { type: "text/csv;charset=utf-8" }))

@@ -1,7 +1,8 @@
 /** Sesli görüşmeler (SES S6b): etiketler ve biçimler. Saf işlevler (test). Etiketler çeviri anahtarı (`t()` ile). */
 import { k } from "@/lib/i18n"
 import type { VoiceCallStats } from "./types"
-import { numberFormat } from "@/lib/format"
+import { numberFormat, formatPercent } from "@/lib/format"
+import { formatClock, lowerLocale } from "@/lib/format"
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
@@ -36,14 +37,11 @@ export function formatSeconds(s: number | null | undefined, t: T): string {
 }
 
 /** Görüşmede an: "0:07", "12:30". */
-export function clock(ms: number): string {
-  const total = Math.floor(ms / 1000)
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`
-}
+export const clock = (ms: number) => formatClock(ms / 1000)
 
 /** Oran (0–1) → yüzde, Türkçe biçim ("%24"). */
 export function percent(v: number | null | undefined): string {
-  return v == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
+  return v == null ? "—" : formatPercent(v)
 }
 
 /** Hata kodunun aşaması (`stt:` · `llm:` · `tts:`); öneksiz kod "other". */
@@ -92,7 +90,7 @@ export function voiceInsights(s: Stats, t: T): VoiceInsight[] {
       title: t("Görüşmelerin %{{p}} kadarı hatayla bitti", { p: Math.round((s.error_rate ?? 0) * 100) }),
       text: stage
         ? t("Hataların çoğu {{stage}} aşamasında (%{{p}}).", {
-            stage: t(STAGES[stage[0]] ?? stage[0]).toLocaleLowerCase("tr-TR"),
+            stage: lowerLocale(t(STAGES[stage[0]] ?? stage[0])),
             p: Math.round((stage[1] / Math.max(1, errored)) * 100),
           })
         : t("Hatalı görüşmelerin ayrıntısı listede."),

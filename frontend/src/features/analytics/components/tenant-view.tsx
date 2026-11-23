@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { useFormatSpend } from "@/lib/currency"
-import { formatNumber, numberFormat } from "@/lib/format"
+import { formatNumber, formatPercent } from "@/lib/format"
 import { satisfactionRate } from "../health"
 import { useAssistantHealth } from "../hooks/use-assistant-health"
 import { useMonthUsage, usePatterns } from "../hooks/use-patterns"
@@ -25,20 +25,12 @@ import { KpiTile } from "./kit/kpi-tile"
 import { RankBars } from "./kit/rank-bars"
 import { TopicBlocks } from "./kit/topic-blocks"
 import { ActivityGrid, BurnChart, ChannelChart, peakOf } from "./overview/charts"
+import { daysBetween } from "@/lib/dates"
 
 export type OutcomeKind = "answered" | "not_found" | "error"
 type Metric = "use" | "answered" | "satisfaction"
 
-const percent = (v: number | null) =>
-  v == null ? "—" : numberFormat({ style: "percent", maximumFractionDigits: 0 }).format(v)
-
-function days(start: string, end: string): string[] {
-  const out: string[] = []
-  for (let d = new Date(`${start}T00:00:00`); d <= new Date(`${end}T00:00:00`); d.setDate(d.getDate() + 1)) {
-    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)
-  }
-  return out
-}
+const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
 
 export function TenantView({
   range,
@@ -94,7 +86,7 @@ export function TenantView({
   const disliked = h.assistants.reduce((n, a) => n + a.disliked, 0)
   const burn = month.data ? monthBurn(month.data, new Date()) : null
 
-  const channel = p ? channelRows(p, days(start, end)) : null
+  const channel = p ? channelRows(p, daysBetween(start, end)) : null
   const channelTake = channel ? channelTakeaway(channel.keys, channel.rows, channelLabel, t) : null
 
   const ranked = [...h.assistants]

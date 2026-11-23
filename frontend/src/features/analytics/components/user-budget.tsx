@@ -10,6 +10,7 @@ import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { useResetUsageLimit, useSaveUsageLimit, useUsageLimits } from "../hooks/use-user-usage"
 import type { UsageLimit } from "../types"
+import { formatNumber } from "@/lib/format"
 
 const LABELS: Record<string, { label: string; hint: string }> = {
   user_monthly_tokens: {
@@ -93,7 +94,7 @@ function BudgetRow({ row }: { row: UsageLimit }) {
             onClick={() =>
               void run(
                 () => save.mutateAsync({ key: row.key, value }),
-                t("“{{label}}” {{value}} oldu.", { label, value: value.toLocaleString("tr-TR") })
+                t("“{{label}}” {{value}} oldu.", { label, value: formatNumber(value) })
               )
             }
           >
@@ -112,7 +113,7 @@ function BudgetRow({ row }: { row: UsageLimit }) {
         </div>
       ) : (
         <span className="text-sm font-medium tabular-nums">
-          {row.key === "user_monthly_tokens" && row.value === 0 ? t("Sınırsız") : row.value.toLocaleString("tr-TR")}
+          {row.key === "user_monthly_tokens" && row.value === 0 ? t("Sınırsız") : formatNumber(row.value)}
         </span>
       )}
     </li>

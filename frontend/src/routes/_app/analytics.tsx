@@ -16,7 +16,7 @@ import { RANGES } from "@/features/analytics/range"
 import type { RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { AssistantView } from "./-analytics/assistant-view"
-import { BUILTIN } from "@/features/analytics/components/format"
+import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
 import { TenantView } from "@/features/analytics/components/tenant-view"
 import { can } from "@/lib/permissions"
 
@@ -92,7 +92,7 @@ function AnalyticsPage() {
           >
             <NativeSelectOption value="">{t("Tüm kurum")}</NativeSelectOption>
             <optgroup label={t("Yerleşik")}>
-              {BUILTIN.map((b) => (
+              {BUILTIN_ASSISTANTS.map((b) => (
                 <NativeSelectOption key={b.slug} value={b.slug}>
                   {t(b.key)}
                 </NativeSelectOption>
