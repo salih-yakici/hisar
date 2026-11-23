@@ -8,6 +8,7 @@ seçilen adayın kaydı sesin örneği olur, seçilmeyenler saklama işiyle sili
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -38,7 +39,7 @@ _GONE = "Aday bulunamadı ya da süresi doldu; yeni aday üret"
 
 class DesignService:
     def __init__(self, speech: Speech, objects: AudioObjects, candidates: DesignCandidates, store: VoiceStore,
-                 limits: TenantLimits, clock=lambda: datetime.now(UTC)) -> None:
+                 limits: TenantLimits, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._speech, self._objects, self._candidates = speech, objects, candidates
         self._store, self._limits, self._clock = store, limits, clock
 
@@ -50,7 +51,7 @@ class DesignService:
         ceiling = await self._limits.get(t, Limit.VOICE_DESIGN_CANDIDATES_PER_HOUR)
         if await self._candidates.count_since(t, self._clock() - timedelta(hours=1)) + count > ceiling:
             raise AppError("design_limit", 429, f"Kurum saatte en çok {ceiling} aday üretebilir; biraz sonra dene")
-        out = []
+        out: list[DesignCandidate] = []
         for _ in range(count):
             stream = await self._speech.synthesize(
                 caller, SpeechRequest(SAMPLE_TEXT, DEFAULT_VOICE, "wav", instructions=prompt), preview=True)
@@ -110,7 +111,7 @@ class DesignRetention:
     """1 saati geçen adaylar: önce nesne, sonra satır. Zamanlanmış iş (voice-worker), kiracı kiracı."""
 
     def __init__(self, directory: TenantDirectory, candidates: DesignCandidates, objects: AudioObjects,
-                 clock=lambda: datetime.now(UTC)) -> None:
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._dir, self._candidates, self._objects, self._clock = directory, candidates, objects, clock
 
     async def run(self) -> int:

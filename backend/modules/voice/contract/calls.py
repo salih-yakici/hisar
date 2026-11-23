@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 __all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "CALL_CLASS", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
@@ -70,7 +70,7 @@ class CallDetail:
     summary: str | None
     topics: tuple[str, ...]
     reason: str | None
-    checklist: tuple[dict, ...]                # {item, result?, evidence?, turn?}
+    checklist: tuple[dict[str, Any], ...]      # {item, result?, evidence?, turn?}
     analysis_error: str | None
     purged: bool                               # saklama süresi doldu: turlar ve analiz metni silindi
     turns: tuple[CallTurnView, ...] = ()
@@ -128,15 +128,18 @@ class CallStatsView:
     silence_pct: float | None
     avg_quality: float | None
     analyzed: int
-    end_reasons: dict[str, int] = field(default_factory=dict)
-    sentiments: dict[str, int] = field(default_factory=dict)
+    end_reasons: dict[str, int] = field(default_factory=dict[str, int])
+    sentiments: dict[str, int] = field(default_factory=dict[str, int])
     topics: tuple[tuple[str, int], ...] = ()
     checks: tuple[CallCheckRate, ...] = ()
     daily: tuple[CallDay, ...] = ()
     funnel: CallFunnel = CallFunnel(0, 0, 0, 0, 0)
-    latency_pct: dict[str, tuple[int | None, int | None]] = field(default_factory=dict)   # aşama → (p50, p95) ms
+    # aşama → (p50, p95) ms
+    latency_pct: dict[str, tuple[int | None, int | None]] = field(
+        default_factory=dict[str, tuple[int | None, int | None]])
     weekly: tuple[CallWeek, ...] = ()
-    avg_totals: dict[str, int | None] = field(default_factory=dict)   # aşama → görüşme başına ortalama toplam ms
+    # aşama → görüşme başına ortalama toplam ms
+    avg_totals: dict[str, int | None] = field(default_factory=dict[str, int | None])
 
 
 class CallInsights(Protocol):

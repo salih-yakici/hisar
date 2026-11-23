@@ -60,7 +60,7 @@ def clean_draft(draft: VoiceDraft) -> VoiceDraft:
     name, owner = " ".join(draft.name.split()), " ".join(draft.owner_name.split())
     description = " ".join(draft.description.split())
     keys = tuple(dict.fromkeys(k.strip() for k in draft.allowed_keys if k.strip()))
-    problems = []
+    problems: list[dict[str, str]] = []
     if not 1 <= len(name) <= VOICE_NAME_MAX:
         problems.append({"field": "name", "issue": "length"})
     if not 1 <= len(owner) <= OWNER_NAME_MAX:

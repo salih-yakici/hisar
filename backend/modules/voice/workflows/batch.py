@@ -10,6 +10,7 @@ DBOS'ta yalnızca kimlik ve sonuç kodu (§2); içerik ve hata metni yazılmaz.
 from __future__ import annotations
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from dbos import DBOS, DBOSConfiguredInstance
@@ -31,7 +32,7 @@ class BatchWorkflows(DBOSConfiguredInstance):
         super().__init__(INSTANCE_NAME)
 
     @DBOS.step(name="_claim")
-    async def _claim(self, tenant_id: str, batch_id: str) -> list:
+    async def _claim(self, tenant_id: str, batch_id: str) -> list[Any]:
         """Bekleyen kayıtların kimlikleri (yalnızca kimlik, §2)."""
         return await self._runner.claim(UUID(tenant_id), UUID(batch_id))
 

@@ -36,21 +36,21 @@ class FakeCentralLexiconStore:
     async def list(self):
         return sorted(self.rows.values(), key=lambda e: (e.domain, pg_lower(e.term)))
 
-    async def add(self, e, actor):
-        self._taken(e.term)
-        row = self._put(uuid4(), e, actor)
-        self.events.append(("added", e.term, actor))
+    async def add(self, entry, actor):
+        self._taken(entry.term)
+        row = self._put(uuid4(), entry, actor)
+        self.events.append(("added", entry.term, actor))
         return row
 
-    async def update(self, i, e, actor):
-        if i not in self.rows:
+    async def update(self, entry_id, entry, actor):
+        if entry_id not in self.rows:
             raise AppError("not_found", 404, "Sözlük kaydı bulunamadı")
-        self._taken(e.term, skip=i)
-        self.events.append(("updated", e.term, actor))
-        return self._put(i, e, actor)
+        self._taken(entry.term, skip=entry_id)
+        self.events.append(("updated", entry.term, actor))
+        return self._put(entry_id, entry, actor)
 
-    async def delete(self, i, actor):
-        row = self.rows.pop(i, None)
+    async def delete(self, entry_id, actor):
+        row = self.rows.pop(entry_id, None)
         if row is None:
             raise AppError("not_found", 404, "Sözlük kaydı bulunamadı")
         self.events.append(("removed", row.term, actor))

@@ -4,9 +4,10 @@ yok; yalnızca kimlik, eylem ve kim."""
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -29,7 +30,7 @@ _EXISTS = ("voice_exists", 409, "Bu adla bir ses zaten var")
 _NOT_FOUND = "Ses bulunamadı"
 
 
-def _record(r) -> VoiceRecord:
+def _record(r: Row[Any]) -> VoiceRecord:
     consent = ConsentState(ConsentStatus(r.c_status), r.c_expires, r.c_score, r.c_decided) if r.c_status else None
     profile = VoiceProfile(r.id, r.name, r.description, r.owner_name, VoiceStatus(r.status), tuple(r.allowed_keys),
                            r.requested_by, r.approved_by, r.sample_seconds, r.created_at, r.updated_at,
@@ -50,7 +51,7 @@ class PgVoiceStore:
         return _record(row)
 
     async def _log(self, s: AsyncSession, tenant_id: UUID, action: str, voice_id: UUID, actor: str,
-                   **detail) -> None:
+                   **detail: object) -> None:
         await self._audit(s, tenant_id).append(action, resource=str(voice_id), actor_type="user",
                                                detail={"by": actor, **detail})
 

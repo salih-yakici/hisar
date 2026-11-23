@@ -3,6 +3,7 @@ kullanır."""
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -78,7 +79,7 @@ def item_out(i: BatchItem) -> BatchItemOut:
                         processed_at=i.processed_at)
 
 
-def _fields(b: Batch) -> dict:
+def _fields(b: Batch) -> dict[str, Any]:
     return {"id": b.id, "name": b.name, "channel": b.channel, "status": b.status, "language": b.language,
             "questions": list(b.questions), "night": b.night, "created_by": b.created_by, "files": b.files,
             "done": b.done, "failed": b.failed, "error_code": b.error_code, "created_at": b.created_at,

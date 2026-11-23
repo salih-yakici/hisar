@@ -3,6 +3,7 @@ Taslak → dosya ekle (her biri çok parçalı `file`) → başlat → durum / s
 görür (portalda açılan işler portalda). Başlatınca işin çağrıları bu anahtarla yapılır (şifreli saklanır)."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -19,7 +20,7 @@ from modules.voice.api.batch_schemas import (
     item_out,
 )
 from modules.voice.api.public import FILE_UPLOAD_OPENAPI, api_key, read_upload_file
-from modules.voice.contract import Batch, BatchChannel, Batches
+from modules.voice.contract import Batch, BatchChannel, Batches, BatchItem
 from modules.voice.domain.batches import results_csv
 from modules.voice.domain.watermark import actor
 
@@ -33,7 +34,7 @@ def batches(request: Request) -> Batches:
     return service
 
 
-async def _own(service: Batches, identity: ApiKeyIdentity, batch_id: UUID) -> tuple[Batch, list]:
+async def _own(service: Batches, identity: ApiKeyIdentity, batch_id: UUID) -> tuple[Batch, list[BatchItem]]:
     """Yalnızca bu anahtarın API'den açtığı iş (başkasınınki not_found — varlığı sızmaz)."""
     batch, items = await service.get(identity.tenant_id, batch_id)
     if batch.channel != BatchChannel.API or batch.created_by != actor(identity):
@@ -75,7 +76,7 @@ async def start(batch_id: UUID, identity: ApiKeyIdentity = Depends(api_key), ser
 
 @router.get("/{batch_id}/items/{item_id}/transcript")
 async def transcript(batch_id: UUID, item_id: UUID, identity: ApiKeyIdentity = Depends(api_key),
-                     service: Batches = Depends(batches)) -> dict:
+                     service: Batches = Depends(batches)) -> dict[str, Any]:
     """Kaydın transkripti (verbose_json: text, segments, duration)."""
     await _own(service, identity, batch_id)
     return await service.transcript(identity.tenant_id, batch_id, item_id)

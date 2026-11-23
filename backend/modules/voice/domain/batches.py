@@ -3,12 +3,14 @@ istemi, modelin yanıtının yorumu. Saf fonksiyonlar."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from hisar_core.errors import AppError
-from modules.voice.contract import BATCH_QUESTIONS_MAX, SENTIMENTS, BatchDraft
+from modules.voice.contract import BATCH_QUESTIONS_MAX, SENTIMENTS, BatchDraft, BatchItem
 from modules.voice.domain.call_analysis import SUMMARY_MAX
+from modules.voice.domain.json_shapes import is_array, is_object
 
 BATCH_NAME_MAX, QUESTION_MAX = 80, 200
 TOPICS_MAX, ANSWER_MAX = 5, 400
@@ -18,7 +20,7 @@ LANGUAGES = ("tr", "en")
 def clean_draft(draft: BatchDraft) -> BatchDraft:
     name = " ".join(draft.name.split())
     questions = tuple(q for q in (" ".join(q.split()) for q in draft.questions) if q)
-    issues = []
+    issues: list[dict[str, str]] = []
     if not 1 <= len(name) <= BATCH_NAME_MAX:
         issues.append({"field": "name", "issue": f"1–{BATCH_NAME_MAX} karakter"})
     if len(questions) > BATCH_QUESTIONS_MAX:
@@ -59,7 +61,7 @@ def job_id(batch_id: UUID) -> str:
     return f"voice-batch:{batch_id}"
 
 
-def analysis_schema(questions: tuple[str, ...]) -> dict:
+def analysis_schema(questions: tuple[str, ...]) -> dict[str, Any]:
     """Katı JSON şeması (OpenAI strict: her alan zorunlu, ek alan yok)."""
     answer = {"type": "object", "additionalProperties": False, "required": ["question", "answer"],
               "properties": {"question": {"type": "string"}, "answer": {"type": "string"}}}
@@ -93,22 +95,22 @@ def analysis_prompt(text: str, questions: tuple[str, ...], max_chars: int) -> tu
 Analysis = tuple[str, str, tuple[str, ...], tuple[tuple[str, str], ...]]
 
 
-def parse_analysis(raw: dict, questions: tuple[str, ...]) -> Analysis:
+def parse_analysis(raw: dict[str, Any], questions: tuple[str, ...]) -> Analysis:
     """Modelin yanıtı → (özet, duygu, konular, cevaplar). Şema dışı yanıt AppError(invalid_model_output). Cevaplar
     soruların sırasıyla eşlenir (model soruyu farklı yazsa da); eksik cevap "Kayıtta geçmiyor"."""
     summary, sentiment = raw.get("summary"), raw.get("sentiment")
     topics, answers = raw.get("topics"), raw.get("answers")
-    if (not isinstance(summary, str) or sentiment not in SENTIMENTS or not isinstance(topics, list)
-            or not isinstance(answers, list)):
+    if (not isinstance(summary, str) or sentiment not in SENTIMENTS or not is_array(topics)
+            or not is_array(answers)):
         raise AppError("invalid_model_output", 502, "Model analizi beklenen biçimde döndürmedi")
     labels = tuple(dict.fromkeys(str(t).strip()[:60] for t in topics if str(t).strip()))[:TOPICS_MAX]
-    given = [str(a.get("answer", "")).strip()[:ANSWER_MAX] if isinstance(a, dict) else "" for a in answers]
+    given = [str(a.get("answer", "")).strip()[:ANSWER_MAX] if is_object(a) else "" for a in answers]
     paired = tuple((q, (given[i] if i < len(given) and given[i] else "Kayıtta geçmiyor"))
                    for i, q in enumerate(questions))
     return summary.strip()[:SUMMARY_MAX], sentiment, labels, paired
 
 
-def results_csv(questions: tuple[str, ...], items: list) -> str:
+def results_csv(questions: tuple[str, ...], items: list[BatchItem]) -> str:
     """Toplu işin sonuçları (CSV, UTF-8 BOM'lu — Excel Türkçe karakterleri doğru açar). Sütunlar: dosya, durum, hata,
     süre (sn), duygu, konular, özet, her soru için bir sütun. Hücre başı =, +, -, @ ise tek tırnakla (formül
     enjeksiyonu)."""
@@ -125,6 +127,6 @@ def results_csv(questions: tuple[str, ...], items: list) -> str:
     return "﻿" + out.getvalue()
 
 
-def _cell(value) -> str:
+def _cell(value: object) -> str:
     text = str(value)
     return "'" + text if text[:1] in ("=", "+", "-", "@") else text

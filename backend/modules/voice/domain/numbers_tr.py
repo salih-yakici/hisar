@@ -19,7 +19,7 @@ ORDINAL_LAST = {
 
 def _below_thousand(n: int) -> list[str]:
     hundreds, rest = divmod(n, 100)
-    words = []
+    words: list[str] = []
     if hundreds:
         words += ([] if hundreds == 1 else [ONES[hundreds]]) + ["yüz"]
     tens, ones = divmod(rest, 10)

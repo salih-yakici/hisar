@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hmac
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -30,7 +31,7 @@ MAX_PHRASE_SECONDS = 30
 
 class ConsentService:
     def __init__(self, store: VoiceStore, objects: AudioObjects, speech: Speech, tenants: TenantCaller,
-                 limits: TenantLimits, clock=lambda: datetime.now(UTC)) -> None:
+                 limits: TenantLimits, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._store, self._objects, self._speech, self._tenants = store, objects, speech, tenants
         self._limits, self._clock = limits, clock
 

@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
+from typing import Any, SupportsFloat
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.json_values import is_object
 from modules.platform.contract import AuditLogFor
 from modules.voice.contract import (
     CallCheckRate,
@@ -52,16 +54,16 @@ def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: st
     return " AND ".join(parts)
 
 
-def _row(r) -> CallRow:
+def _row(r: Row[Any]) -> CallRow:
     return CallRow(r.id, r.assistant, r.actor, r.created_at, r.duration_s, r.turns, r.end_reason, tuple(r.errors),
                    r.interruptions, r.latency_avg_ms, r.analysis_status, r.sentiment, r.quality_score)
 
 
-def _round(v, digits: int = 1):
+def _round(v: SupportsFloat | None, digits: int = 1) -> float | None:
     return None if v is None else round(float(v), digits)
 
 
-def _int(v):
+def _int(v: SupportsFloat | None) -> int | None:
     return None if v is None else round(float(v))
 
 
@@ -101,7 +103,7 @@ class PgCallInsights:
                                                    detail={"by": viewer})
         return CallDetail(_row(r), (r.stt_avg_ms, r.stt_max_ms), (r.llm_avg_ms, r.llm_max_ms),
                           (r.tts_avg_ms, r.tts_max_ms), r.user_talk_s, r.bot_talk_s, r.latency_p95_ms, r.summary,
-                          tuple(r.topics), r.reason, tuple(c for c in (r.checklist or []) if isinstance(c, dict)),
+                          tuple(r.topics), r.reason, tuple(c for c in (r.checklist or ()) if is_object(c)),
                           r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns),
                           (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms), r.latency_parts)
 
@@ -173,7 +175,7 @@ class PgCallInsights:
             rates.setdefault(r.item, {})[r.result] = r.n
         user_pct, bot_pct = _round(m.user_pct, 3), _round(m.bot_pct, 3)
         silence = None if user_pct is None or bot_pct is None else round(max(0.0, 1 - user_pct - bot_pct), 3)
-        daily = []
+        daily: list[CallDay] = []
         d = start
         while d <= end:
             r = days.get(d)

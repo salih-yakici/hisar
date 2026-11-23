@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import Job, Jobs
+from hisar_core.json_values import is_array
 from modules.platform.contract import AuditLogFor
 from modules.voice.contract import BATCH_OPEN, Batch, BatchChannel, BatchDraft, BatchItem, BatchStatus, ItemStatus
 from modules.voice.ports import BatchFile, ItemResult
@@ -31,14 +34,19 @@ _STATE = ("invalid_batch_state", 409, "Toplu iş bu işlem için uygun durumda d
 _NOT_FOUND = "Toplu iş bulunamadı"
 
 
-def _batch(r) -> Batch:
+def _batch(r: Row[Any]) -> Batch:
     return Batch(r.id, r.name, BatchChannel(r.channel), BatchStatus(r.status), r.language, tuple(r.questions), r.night,
                  r.created_by, r.files, r.done, r.failed, r.error_code, r.created_at, r.started_at, r.finished_at,
                  r.not_before)
 
 
-def _file(r) -> BatchFile:
-    answers = r.answers if isinstance(r.answers, list) else json.loads(r.answers or "[]")
+def _answers(value: Any) -> list[Any]:
+    """JSONB dizisi (soru, cevap): sürücüden liste gelir; metin gelirse çözülür."""
+    return value if is_array(value) else json.loads(value or "[]")
+
+
+def _file(r: Row[Any]) -> BatchFile:
+    answers = _answers(r.answers)
     item = BatchItem(r.id, r.filename, r.size, ItemStatus(r.status), r.error_code, r.duration_s, r.summary, r.sentiment,
                      tuple(r.topics), tuple((a["question"], a["answer"]) for a in answers), r.truncated,
                      r.processed_at)
@@ -105,7 +113,7 @@ class PgBatchStore:
                                    {"t": tenant_id, "i": item_id})).one()
             return _file(row).item
 
-    async def start(self, tenant_id: UUID, batch_id: UUID, key_sealed: str, status: str, not_before,
+    async def start(self, tenant_id: UUID, batch_id: UUID, key_sealed: str, status: str, not_before: datetime | None,
                     job: Job, actor: str) -> Batch:
         if self._jobs is None:
             raise RuntimeError("PgBatchStore: kuyruk bağlanmadı")

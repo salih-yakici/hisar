@@ -8,10 +8,12 @@ değerlendirilebilir madde yoksa puan yok.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
 from modules.voice.contract import CHECK_RESULTS, SENTIMENTS
 from modules.voice.domain.calls import Turn
+from modules.voice.domain.json_shapes import as_object, is_array
 
 TOPICS_MAX, SUMMARY_MAX, REASON_MAX, EVIDENCE_MAX = 3, 1200, 300, 300
 SPEAKERS = {"user": "Kullanıcı", "assistant": "Sanal temsilci"}
@@ -35,7 +37,7 @@ class CheckResult:
     evidence: str
     turn: int | None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {"item": self.item, "result": self.result, "evidence": self.evidence, "turn": self.turn}
 
 
@@ -49,7 +51,7 @@ class CallAnalysis:
     score: float | None
 
 
-def analysis_schema(checklist: tuple[str, ...]) -> dict:
+def analysis_schema(checklist: tuple[str, ...]) -> dict[str, Any]:
     """Katı JSON şeması (OpenAI strict: her alan zorunlu, ek alan yok)."""
     check = {"type": "object", "additionalProperties": False, "required": ["item", "result", "evidence", "turn"],
              "properties": {"item": {"type": "string"}, "result": {"type": "string", "enum": list(CHECK_RESULTS)},
@@ -79,17 +81,17 @@ def score_of(checks: tuple[CheckResult, ...]) -> float | None:
     return round(met / judged, 3) if judged else None
 
 
-def parse_analysis(raw: dict, checklist: tuple[str, ...], turns: int) -> CallAnalysis:
+def parse_analysis(raw: dict[str, Any], checklist: tuple[str, ...], turns: int) -> CallAnalysis:
     """Modelin yanıtı → analiz. Şema dışı yanıt AppError(invalid_model_output). Sonuçlar maddelerin sırasıyla eşlenir
     (model maddeyi farklı yazsa da); eksik ya da tanınmayan sonuç `gecersiz`; tur numarası transkriptte yoksa boş."""
     summary, sentiment, reason = raw.get("summary"), raw.get("sentiment"), raw.get("reason")
     topics, checks = raw.get("topics"), raw.get("checks")
-    if (not isinstance(summary, str) or sentiment not in SENTIMENTS or not isinstance(topics, list)
-            or not isinstance(checks, list) or not isinstance(reason, str)):
+    if (not isinstance(summary, str) or sentiment not in SENTIMENTS or not is_array(topics)
+            or not is_array(checks) or not isinstance(reason, str)):
         raise AppError("invalid_model_output", 502, "Model analizi beklenen biçimde döndürmedi")
     labels = tuple(dict.fromkeys(str(t).strip()[:60] for t in topics if str(t).strip()))[:TOPICS_MAX]
-    given = [c if isinstance(c, dict) else {} for c in checks]
-    results = []
+    given = [as_object(c) for c in checks]
+    results: list[CheckResult] = []
     for i, item in enumerate(checklist):
         c = given[i] if i < len(given) else {}
         result = result if (result := c.get("result")) in CHECK_RESULTS else "gecersiz"

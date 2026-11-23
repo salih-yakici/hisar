@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID, uuid4
 
 from hisar_core.crypto import Crypto, CryptoError
@@ -46,7 +47,7 @@ class CallRecorder:
         """`box` yoksa (VOICE_BATCH_KEY_SECRET tanımlı değil) analiz kapalı; kayıt sürer."""
         self._calls, self._limits, self._box = calls, limits, box
 
-    async def record(self, tenant_id: UUID, actor: str, body: dict, key: str = "") -> UUID:
+    async def record(self, tenant_id: UUID, actor: str, body: dict[str, Any], key: str = "") -> UUID:
         turns_max = await self._limits.get(tenant_id, Limit.VOICE_CALL_TURNS_MAX)
         chars_max = await self._limits.get(tenant_id, Limit.VOICE_CALL_TRANSCRIPT_CHARS)
         call = parse_summary(body, turns_max, chars_max)

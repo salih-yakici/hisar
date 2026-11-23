@@ -4,9 +4,11 @@ kurum içeriği yok, RLS yok."""
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -18,7 +20,7 @@ _COLS = "id, term, reading, case_sensitive, stem, domain, updated_by, updated_at
 _MISSING = "Sözlük kaydı bulunamadı"
 
 
-def _row(r) -> CentralEntry:
+def _row(r: Row[Any]) -> CentralEntry:
     return CentralEntry(r.id, r.term, r.reading, r.case_sensitive, r.stem, r.domain, r.updated_by, r.updated_at)
 
 
@@ -66,7 +68,7 @@ class PgCentralLexiconStore:
             await _event(conn, entry_id, term, "removed", actor)
 
 
-def _params(entry: CentralInput, actor: str) -> dict:
+def _params(entry: CentralInput, actor: str) -> dict[str, Any]:
     return {"term": entry.term, "r": entry.reading, "cs": entry.case_sensitive, "st": entry.stem, "d": entry.domain,
             "by": actor}
 
@@ -80,7 +82,8 @@ class PgCachedCentralLexicon:
     """Seslendirme her istekte veritabanına gitmesin: `ttl_s` saniyelik süreç önbelleği (değişiklik en geç bu kadar
     sonra her yerde geçerli)."""
 
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], ttl_s: float = 60.0, clock=None) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], ttl_s: float = 60.0,
+                 clock: Callable[[], float] | None = None) -> None:
         self._sessions, self._ttl, self._clock = sessions, ttl_s, clock or time.monotonic
         self._cache: tuple[float, list[CentralTerm]] | None = None
 

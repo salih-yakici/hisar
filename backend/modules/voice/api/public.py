@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
-from starlette.datastructures import UploadFile
+from starlette.datastructures import FormData, UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
 from hisar_core.headers import MODEL_HEADER
@@ -218,12 +218,12 @@ async def read_upload_file(request: Request, ceiling: int) -> tuple[str, str, by
         await form.close()
 
 
-def _text(form, name: str) -> str | None:
+def _text(form: FormData, name: str) -> str | None:
     value = form.get(name)
     return (value.strip() or None) if isinstance(value, str) else None
 
 
-def _number(form, name: str) -> float | None:
+def _number(form: FormData, name: str) -> float | None:
     value = _text(form, name)
     if value is None:
         return None

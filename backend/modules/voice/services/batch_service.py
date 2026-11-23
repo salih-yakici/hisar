@@ -16,6 +16,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import PurePosixPath
+from typing import Any
 from uuid import UUID, uuid4
 
 from hisar_core.crypto import Crypto, CryptoError
@@ -62,7 +63,7 @@ class TransientBatchError(Exception):
 
 class BatchService:
     def __init__(self, store: BatchStore, objects: AudioObjects, limits: TenantLimits, box: Crypto | None,
-                 zones: TenantTimezones, clock=lambda: datetime.now(UTC)) -> None:
+                 zones: TenantTimezones, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         """`zones`: kurumun saat dilimi (gece penceresi kurumun saatiyle, DZ3 A5)."""
         self._store, self._objects, self._limits, self._box, self._clock = store, objects, limits, box, clock
         self._zones = zones
@@ -127,7 +128,7 @@ class BatchService:
         batch = await self._get(tenant_id, batch_id)
         return batch, [f.item for f in await self._store.files(tenant_id, batch_id)]
 
-    async def transcript(self, tenant_id: UUID, batch_id: UUID, item_id: UUID) -> dict:
+    async def transcript(self, tenant_id: UUID, batch_id: UUID, item_id: UUID) -> dict[str, Any]:
         await self._get(tenant_id, batch_id)
         file = next((f for f in await self._store.files(tenant_id, batch_id) if f.item.id == item_id), None)
         data = await self._objects.get(file.transcript_key) if file and file.transcript_key else None

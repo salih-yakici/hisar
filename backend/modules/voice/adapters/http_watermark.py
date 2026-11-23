@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 from http import HTTPStatus
+from typing import Any
 
 import httpx
 
@@ -36,7 +37,7 @@ class HttpWatermarker:
         body = (await self._call("/detect", audio, {})).json()
         return Reading(float(body["probability"]), int(body["message"]), int(body["duration_ms"]))
 
-    async def _call(self, path: str, audio: bytes, params: dict) -> httpx.Response:
+    async def _call(self, path: str, audio: bytes, params: dict[str, Any]) -> httpx.Response:
         try:
             r = await self._http.post(f"{self._base}{path}", content=audio, params=params, timeout=self._timeout,
                                       headers={"Content-Type": "application/octet-stream",

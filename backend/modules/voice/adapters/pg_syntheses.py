@@ -2,9 +2,10 @@
 üst veri — metin ve ses yok."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import affected, tenant_session
@@ -14,7 +15,7 @@ from modules.voice.ports import SynthesisEntry
 _COLS = "id, voice, voice_name, channel, actor, chars, duration_ms, created_at"
 
 
-def _row(r) -> Synthesis:
+def _row(r: Row[Any]) -> Synthesis:
     return Synthesis(r.id, r.voice, r.voice_name, SynthesisChannel(r.channel), r.actor, r.chars, r.duration_ms,
                      r.created_at)
 

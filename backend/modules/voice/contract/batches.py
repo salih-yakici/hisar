@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.processes import VOICE_APP
@@ -110,7 +110,7 @@ class Batches(Protocol):
 
     async def get(self, tenant_id: UUID, batch_id: UUID) -> tuple[Batch, list[BatchItem]]: ...
 
-    async def transcript(self, tenant_id: UUID, batch_id: UUID, item_id: UUID) -> dict:
+    async def transcript(self, tenant_id: UUID, batch_id: UUID, item_id: UUID) -> dict[str, Any]:
         """Kaydın transkripti (verbose_json: text, segments, duration)."""
         ...
 

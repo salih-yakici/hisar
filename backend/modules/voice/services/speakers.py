@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -16,7 +17,7 @@ log = logging.getLogger("hisar.voice")
 
 class SpeakerSync:
     def __init__(self, registry: SpeakerRegistry | None, objects: AudioObjects, ttl_s: float = 60.0,
-                 clock=time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic) -> None:
         self._registry, self._objects, self._ttl, self._clock = registry, objects, ttl_s, clock
         self._names: set[str] = set()
         self._at: float | None = None

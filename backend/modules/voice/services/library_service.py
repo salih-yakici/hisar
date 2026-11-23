@@ -3,6 +3,7 @@ ikinci yönetici onayı → kullanımda; askıya alma, geri çekme. Yazma yetkis
 onaylayan isteyenden farklı olmalı."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -17,7 +18,8 @@ from modules.voice.services.speakers import SpeakerSync
 
 class VoiceLibraryService:
     def __init__(self, store: VoiceStore, objects: AudioObjects, speakers: SpeakerSync, limits: TenantLimits,
-                 syntheses: SynthesisLog | None = None, clock=lambda: datetime.now(UTC)) -> None:
+                 syntheses: SynthesisLog | None = None,
+                 clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._store, self._objects, self._speakers, self._limits, self._clock = store, objects, speakers, limits, clock
         self._syntheses = syntheses
 

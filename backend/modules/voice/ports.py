@@ -10,10 +10,8 @@ from uuid import UUID
 
 from hisar_core.jobs import Job
 from modules.inference.contract import AudioStream
-from modules.platform.contract import (
-    ApiKeyIdentity,
-    TenantLimits,  # noqa: F401 — platform sözleşmesi (kısıtlar)
-)
+from modules.platform.contract import ApiKeyIdentity
+from modules.platform.contract import TenantLimits as TenantLimits  # platform sözleşmesi (kısıtlar), dışa açık
 from modules.voice.contract import (
     Batch,
     BatchDraft,
@@ -286,7 +284,7 @@ class BatchStore(Protocol):
         """Yalnızca taslak işe; kayıt sayısı `files_max`'a ulaştıysa None."""
         ...
 
-    async def start(self, tenant_id: UUID, batch_id: UUID, key_sealed: str, status: str, not_before,
+    async def start(self, tenant_id: UUID, batch_id: UUID, key_sealed: str, status: str, not_before: datetime | None,
                     job: Job, actor: str) -> Batch:
         """draft → queued | waiting_window; iş kuyruğa aynı transaction'da."""
         ...

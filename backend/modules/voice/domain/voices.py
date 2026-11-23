@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, Voice
 
@@ -29,7 +30,7 @@ class CatalogVoice:
     sample_audio: bytes | None = None        # yükleyici doldurur (yaml_voices)
 
 
-def parse_voices(items: list[tuple[str, dict]]) -> list[CatalogVoice]:
+def parse_voices(items: list[tuple[str, dict[str, Any]]]) -> list[CatalogVoice]:
     """(dosya adı, YAML) listesi → sesler. Bozuk kayıt yapılandırma hatasıdır (süreç açılmaz)."""
     out: dict[str, CatalogVoice] = {}
     for source, raw in items:

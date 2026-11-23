@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 
 ROLES = ("strong", "medium", "judge", "embedding", "reranker", "guard", "stt", "tts")
 # reranker / guard / stt / tts isteğe bağlı (yerelde yok; ses rolü yoksa ses uçları kapalı, ADR-088)
@@ -55,7 +55,7 @@ class Model:
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     kind: ModelKind
     customer: bool
-    spec: dict = field(default_factory=dict, compare=False, hash=False)
+    spec: dict[str, Any] = field(default_factory=dict[str, Any], compare=False, hash=False)
     price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency); ses: AUDIO_KINDS
     price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni; ses modelinde 0
     context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032); ses: 0
@@ -181,7 +181,7 @@ class ChatGateway(Protocol):
     invalid_model_output (502; şemaya uymayan yanıt)."""
 
     async def complete_json(self, key: str, model: str, system: str, user: str, schema: Mapping[str, object],
-                            name: str, metadata: Mapping[str, str] | None = None) -> dict: ...
+                            name: str, metadata: Mapping[str, str] | None = None) -> dict[str, Any]: ...
 
 
 class SpeakerRegistry(Protocol):

@@ -56,7 +56,7 @@ _RULE_PATTERN = re.compile(rf"(?:{_RULES})" + _SUFFIX)
 
 
 @lru_cache(maxsize=256)
-def _lexicon_pattern(terms: tuple[tuple[str, bool, bool], ...]) -> re.Pattern:
+def _lexicon_pattern(terms: tuple[tuple[str, bool, bool], ...]) -> re.Pattern[str]:
     """Sözlük terimleri uzundan kısaya, her biri kendi harf duyarlılığıyla (kökse ardından gelen harflerle); kurum
     başına önbellekte."""
     def alt(term: str, *, exact: bool, stem: bool) -> str:
@@ -102,7 +102,7 @@ def normalize(text: str, lexicon: Sequence[LexiconEntry] = (), central: Sequence
     return Normalized(text, "".join(out), tuple(changes))
 
 
-def _keep_stop(text: str, m: re.Match, spoken: str) -> str:
+def _keep_stop(text: str, m: re.Match[str], spoken: str) -> str:
     """Noktalı kısaltma cümle sonundaysa nokta okunuşta kalır ("elma vb." → "elma ve benzeri."): durak, modelin
     tonlaması için gerekli. Metin ya da satır bitiyorsa her zaman; ardından büyük harf geliyorsa yalnızca küçük harfle
     başlayan kısaltmada ("vb. Sonra"), unvan ve adres değil ("Dr. Ayşe", "Mah. Cad.")."""
@@ -128,7 +128,7 @@ def _lookup(word: str, terms: list[tuple[CentralTerm, str]]) -> tuple[str, str] 
     return t.reading + word[len(t.term):], source
 
 
-def _change(m: re.Match, spoken: str, source: str) -> Change:
+def _change(m: re.Match[str], spoken: str, source: str) -> Change:
     if m.group("suffix"):
         last = spoken.split()[-1]
         if last in LETTERS:             # harf harf okunuş: ek harfin adına uyar, kesmeyle ayrı ("K V K K'ye")
@@ -168,7 +168,8 @@ def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 izin (ADR-094): tek
             if len(raw) > SPELLED_MAX and VOWELS & set(raw):
                 return None             # NATO, TÜBİTAK: kelime gibi okunur
             return " ".join(raw)        # büyük harf, boşluklu: model harfi kendisi doğru okur ("E F T")
-    return None
+        case _:
+            return None
 
 
 def _date(day: str, month: str, year: str) -> str | None:
@@ -221,7 +222,8 @@ def harmonize(word: str, suffix: str) -> str:
     vowels = [c for c in word if c in "aeıioöuü"]
     last = vowels[-1] if vowels else "e"
     ends_vowel = word[-1].lower() in "aeıioöuü"
-    out, prev_hard = [], word[-1].lower() in _HARD
+    out: list[str] = []
+    prev_hard = word[-1].lower() in _HARD
     for i, c in enumerate(suffix):
         if i == 0 and c in "yn" and not ends_vowel and len(suffix) > 1 and suffix[1] in "aeıiuü":
             continue                    # kaynaştırma ünsüzü yalnızca ünlüden sonra: kuruş+(y)u

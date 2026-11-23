@@ -3,9 +3,11 @@ kaydıyla aynı transaction'da (platform `AuditLogFor`). Denetimde yalnızca tü
 sayılmaz ama kurumun ürün adı olabilir — denetim ayrıntısına yazılmaz."""
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -18,7 +20,7 @@ _COLS = "id, kind, term, reading, case_sensitive, note, created_by, updated_at"
 _EXISTS = ("lexicon_entry_exists", 409, "Bu yazılış sözlükte zaten var")
 
 
-def _row(r) -> LexiconEntry:
+def _row(r: Row[Any]) -> LexiconEntry:
     return LexiconEntry(r.id, LexiconKind(r.kind), r.term, r.reading, r.case_sensitive, r.note, r.created_by,
                         r.updated_at)
 
@@ -86,7 +88,8 @@ class PgCachedLexicon:
     """Seslendirme ve yazıya dökme her istekte veritabanına gitmesin: kurum başına `ttl_s` saniyelik süreç önbelleği
     (değişiklik en geç bu kadar sonra her yerde geçerli). Yalnızca okuma."""
 
-    def __init__(self, store: PgLexiconStore, ttl_s: float = 60.0, clock=None) -> None:
+    def __init__(self, store: PgLexiconStore, ttl_s: float = 60.0,
+                 clock: Callable[[], float] | None = None) -> None:
         import time
         self._store, self._ttl, self._clock = store, ttl_s, clock or time.monotonic
         self._cache: dict[UUID, tuple[float, list[LexiconEntry]]] = {}

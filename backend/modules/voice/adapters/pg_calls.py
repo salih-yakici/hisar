@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.jobs import Job, Jobs
+from hisar_core.json_values import is_object
 from modules.voice.domain.call_analysis import CallAnalysis
 from modules.voice.domain.calls import CallSummary, Turn
 from modules.voice.ports import PendingAnalysis
@@ -68,7 +69,7 @@ class PgCallLog:
             turns = (await s.execute(text("""
                 SELECT role, text, at_ms, interrupted FROM voice_call_turns
                  WHERE tenant_id = :t AND call_id = :c ORDER BY seq"""), {"t": tenant_id, "c": call_id})).all()
-        checklist = tuple(str(c.get("item")) for c in (row.checklist or []) if isinstance(c, dict) and c.get("item"))
+        checklist = tuple(str(c.get("item")) for c in (row.checklist or ()) if is_object(c) and c.get("item"))
         return PendingAnalysis(row.key_sealed or "", checklist, tuple(Turn(*t) for t in turns))
 
     async def save_analysis(self, tenant_id: UUID, call_id: UUID, analysis: CallAnalysis) -> None:

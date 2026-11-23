@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
+from modules.voice.domain.json_shapes import as_array, as_object, is_object
 
 END_REASONS = ("client_left", "silence", "max_duration", "error")
 ROLES = ("user", "assistant")
@@ -51,7 +53,7 @@ class CallSummary:
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
-    d = raw if isinstance(raw, dict) else {}
+    d = as_object(raw)
 
     def ms(v: object) -> int | None:
         return int(v) if isinstance(v, int | float) and 0 <= v < STAGE_MS_MAX else None
@@ -60,7 +62,7 @@ def _pair(raw: object) -> tuple[int | None, int | None]:
 
 def _total(raw: object) -> int | None:
     """Aşamanın görüşme boyunca toplam süresi (ms); en çok iki saat."""
-    v = raw.get("total_ms") if isinstance(raw, dict) else None
+    v = raw.get("total_ms") if is_object(raw) else None
     return int(v) if isinstance(v, int | float) and not isinstance(v, bool) and 0 <= v <= CALL_MS_MAX else None
 
 
@@ -72,10 +74,10 @@ def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]
     """Geçerli turlar sırasıyla; boş metin atlanır, tavanı aşan tur ve metin kırpılır."""
     out: list[Turn] = []
     used = 0
-    for t in raw if isinstance(raw, list) else []:
+    for t in as_array(raw):
         if len(out) >= turns_max or used >= chars_max:
             break
-        if not isinstance(t, dict) or t.get("role") not in ROLES or not isinstance(t.get("text"), str):
+        if not is_object(t) or t.get("role") not in ROLES or not isinstance(t.get("text"), str):
             continue
         text = " ".join(t["text"].split())[: chars_max - used]
         at = t.get("at_ms")
@@ -86,7 +88,7 @@ def parse_turns(raw: object, turns_max: int, chars_max: int) -> tuple[Turn, ...]
     return tuple(out)
 
 
-def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSCRIPT_CHARS) -> CallSummary:
+def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: int = TRANSCRIPT_CHARS) -> CallSummary:
     assistant = str(raw.get("assistant") or "")
     reason = str(raw.get("end_reason"))
     try:
@@ -97,9 +99,9 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
              and 0 <= turns <= COUNT_MAX)
     if not valid:
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")
-    errors = tuple(e for e in (raw.get("errors") or [])[:20] if isinstance(e, str) and _CODE.fullmatch(e))
-    talk = talk if isinstance(talk := raw.get("talk"), dict) else {}
-    latency = latency if isinstance(latency := raw.get("latency"), dict) else {}
+    errors = tuple(e for e in (raw.get("errors") or ())[:20] if isinstance(e, str) and _CODE.fullmatch(e))
+    talk = as_object(raw.get("talk"))
+    latency = as_object(raw.get("latency"))
     interruptions = raw.get("interruptions")
     return CallSummary(
         assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")), _pair(raw.get("tts")),
@@ -114,12 +116,12 @@ def parse_summary(raw: dict, turns_max: int = TURNS_MAX, chars_max: int = TRANSC
 
 def parse_latency_parts(raw: object) -> dict[str, int] | None:
     """Bilinen parçalar, 0–600 000 ms tam sayı; hiçbiri yoksa None (eski voice-agent ya da ölçülmemiş)."""
-    d = raw if isinstance(raw, dict) else {}
+    d = as_object(raw)
     out = {k: int(v) for k, v in d.items() if k in LATENCY_PARTS and isinstance(v, int | float)
            and not isinstance(v, bool) and 0 <= v < STAGE_MS_MAX}
     return {k: out[k] for k in LATENCY_PARTS if k in out} or None
 
 
 def parse_checklist(raw: object) -> tuple[str, ...]:
-    items = (" ".join(x.split())[:CHECK_ITEM_MAX] for x in (raw if isinstance(raw, list) else []) if isinstance(x, str))
+    items = (" ".join(x.split())[:CHECK_ITEM_MAX] for x in as_array(raw) if isinstance(x, str))
     return tuple(dict.fromkeys(x for x in items if x))[:CHECKS_MAX]
