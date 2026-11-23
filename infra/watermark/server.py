@@ -21,6 +21,8 @@ from fastapi.responses import JSONResponse
 from scipy.signal import resample_poly
 
 MODEL_RATE = 16_000
+MIN_TOKEN_CHARS = 32           # servis belirteci (secrets.token_urlsafe)
+BIT_THRESHOLD = 0.5            # dedektör çıktısı: olasılık / bit eşiği
 NBITS = 16
 MAX_BYTES = int(os.environ.get("WATERMARK_MAX_BYTES", str(64 * 1024 * 1024)))
 WEIGHTS = os.environ.get("WATERMARK_WEIGHTS", "/app/weights")
@@ -51,7 +53,7 @@ def _secret(name: str) -> str:
 
 # Servis belirteçleri (SG F0.4, F1.4): çağıran başına — voice-service ve portal-api; tanımsızsa servis başlamaz
 TOKENS = {name: _secret(f"WATERMARK_TOKEN_{name.upper()}") for name in ("portal", "voice")}
-if any(len(t) < 32 for t in TOKENS.values()):  # noqa: PLR2004 DZ2 taban (ADR-094)
+if any(len(t) < MIN_TOKEN_CHARS for t in TOKENS.values()):
     raise RuntimeError("WATERMARK_TOKEN_PORTAL / WATERMARK_TOKEN_VOICE tanımlı değil ya da kısa (make bao-import)")
 
 
@@ -133,9 +135,9 @@ async def detect(request: Request) -> dict[str, float | int]:
     with torch.inference_mode():
         low = torch.from_numpy(_resample(x, rate, MODEL_RATE)).view(1, 1, -1)
         result, bits = _detector(low)                 # detect_watermark 0.2.0'da kullanılamıyor (bağlam yöneticisi)
-    probability = float((result[:, 1, :] > 0.5).float().mean())  # noqa: PLR2004 DZ2 taban (ADR-094)
+    probability = float((result[:, 1, :] > BIT_THRESHOLD).float().mean())
     value = 0
-    for bit in (bits.view(-1) > 0.5).tolist():  # noqa: PLR2004 DZ2 taban (ADR-094)
+    for bit in (bits.view(-1) > BIT_THRESHOLD).tolist():
         value = (value << 1) | int(bit)
     return {"probability": round(probability, 4), "message": value,
             "duration_ms": int(_duration_ms(x.size, rate))}

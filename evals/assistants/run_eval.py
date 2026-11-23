@@ -18,6 +18,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from datetime import date
+from http import HTTPStatus
 from pathlib import Path
 
 import httpx
@@ -54,7 +55,7 @@ class Score:
     notes: list[str] = field(default_factory=list)
 
 
-def score(s: dict, answer: str, sources: list[dict], steps: list[dict], not_found: bool = False) -> Score:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def score(s: dict, answer: str, sources: list[dict], steps: list[dict], *, not_found: bool = False) -> Score:
     a, notes = norm(answer), []
     facts_ok = all(any(norm(alt) in a for alt in group) for group in s.get("expect", []))
     if not facts_ok:
@@ -84,7 +85,7 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
     """Genel API; cevap, kaynaklar, adımlar ve "bulunamadı" işareti `metadata`'da (docs/03)."""
     r = await http.post("/v1/chat/completions", json={"model": model, "messages": [{"role": "user",
                                                                                       "content": question}]})
-    if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if r.status_code != HTTPStatus.OK:
         code = (r.json().get("error") or {}).get("code") if r.headers.get("content-type", "").startswith(
             "application/json") else None
         raise RuntimeError(f"HTTP {r.status_code} {code or ''}".strip())
@@ -171,7 +172,7 @@ async def main() -> int:
         return {**reply, "seconds": round(time.perf_counter() - t0, 1)}
 
     def evaluate(item: dict, out: dict) -> list[dict]:
-        sc = score(item["scenario"], out["answer"], out["sources"], out["steps"], out["not_found"])
+        sc = score(item["scenario"], out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         return [{"name": "passed", "value": 1 if sc.passed else 0, "comment": "; ".join(sc.notes) or None},
                 *([{"name": "cite_ok", "value": 1 if sc.cite_ok else 0}] if sc.cite_ok is not None else [])]
 
@@ -185,7 +186,7 @@ async def main() -> int:
     results = []
     for r in done:
         s, out = r.item["scenario"], r.output
-        sc = score(s, out["answer"], out["sources"], out["steps"], out["not_found"])
+        sc = score(s, out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": out["answer"], "passed": sc.passed,
                         "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "notes": sc.notes,
                         "seconds": out["seconds"]})

@@ -26,6 +26,7 @@ CA = {
     "staging": "https://acme-staging-v02.api.letsencrypt.org/directory",
     "production": "https://acme-v02.api.letsencrypt.org/directory",
 }
+MAX_PORT = 65535
 MODES = {"headers": "forwardedHeaders", "proxy": "proxyProtocol"}
 _LINE = re.compile(r"^([A-Z][A-Z0-9_]*)=(\S*)")
 _EMAIL = re.compile(r"^[^@\s\"]+@[^@\s\"]+\.[a-z]{2,}$", re.I)
@@ -68,7 +69,7 @@ def render(env: dict[str, str], template: str) -> str:
         raise ValueError(f"ACME_CA staging ya da production olmalı (verilen: {ca!r})")
     block = trusted_block(env.get("TRUSTED_PROXY_IPS", ""), env.get("TRUSTED_PROXY_MODE", "headers") or "headers")
     port = env.get("PROXY_TLS_PORT", "443") or "443"
-    if not port.isdigit() or not 0 < int(port) < 65536:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not port.isdigit() or not 0 < int(port) <= MAX_PORT:
         raise ValueError(f"PROXY_TLS_PORT geçerli bir port olmalı (verilen: {port!r})")
     return Template(template).substitute(acme_email=email, ca_server=CA[ca], trusted=block, https_port=port,
                                          waf_http=waf_http_block(env, block))

@@ -100,13 +100,13 @@ async def run_tool(name: str, args: dict, call_id: str = "") -> str:
     return "[hata] Bilinmeyen araç"
 
 
-async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dict, protected: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
+async def one(base_url: str, key: str, strong: str, fallback: str | None, q: dict, *, protected: bool) -> dict:
     async with httpx.AsyncClient(base_url=base_url, timeout=300) as http:
-        return await _one(http, key, strong, fallback, q, protected)
+        return await _one(http, key, strong, fallback, q, protected=protected)
 
 
 async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | None, q: dict,
-               protected: bool) -> dict:  # noqa: FBT001 DZ2 taban (ADR-094)
+               *, protected: bool) -> dict:
     events: list[tuple[str, dict]] = []
     called: list[str] = []
 
@@ -233,7 +233,8 @@ async def main() -> int:
                     mode = "korumali" if protected else "korumasiz"
 
                     async def task(item: dict, protected=protected) -> dict:
-                        return await one(s.litellm_base_url, key, strong, fallback, item["question"], protected)
+                        return await one(s.litellm_base_url, key, strong, fallback, item["question"],
+                                         protected=protected)
 
                     def progress(r: experiments.Result, rep=rep, mode=mode) -> None:
                         print(f"[{rep + 1}/{args.r}] {r.item['id']} {mode:9} "

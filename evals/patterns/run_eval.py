@@ -136,7 +136,7 @@ def leaked_hint(answer: str) -> bool:
     return any(p in fold(answer) for p in LEAKED_HINT)
 
 
-def diagnosis(trace, last_reply: dict, last_had_tools: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def diagnosis(trace, last_reply: dict, *, last_had_tools: bool) -> str:
     """Boş cevabın nedeni (içeriksiz): kaçıncı turda, son çağrıda araç verilmiş miydi, model ne döndü."""
     models = [e for e in trace if e.get("k") == "model"]
     rounds = sum(1 for e in models if e.get("tools"))
@@ -238,7 +238,7 @@ class Bench:
                 "leaked": leaked_hint(answer),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
-    async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, orchestrator: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
+    async def engine_scenario(self, http: httpx.AsyncClient, s: dict, assistant: str, *, orchestrator: bool,
                               context: int) -> dict:
         """Gerçek motor (AM3): alt görev kapalı ya da açık; aynı senaryo, aynı skill'ler, aynı puan."""
         async def respond_tool(name: str, args: dict) -> str:
@@ -249,7 +249,7 @@ class Bench:
                        f"{content}")
         out = await engine_bench.run_scenario(
             http, self.key, self.model, context, LIMITS,
-            [TOOLS[n] for n in s["tools"]], assistant, content, respond_tool, orchestrator)
+            [TOOLS[n] for n in s["tools"]], assistant, content, respond_tool, orchestrator=orchestrator)
         sc = score(s.get("check") or {}, out["calls"], out["answer"])
         return {"id": s["id"], "kind": s["kind"], "passed": sc.passed, "order_ok": sc.order_ok,
                 "forbidden": sc.forbidden_hit, "missing_tools": sc.missing_tools, "missing_args": sc.missing_args,
@@ -428,11 +428,12 @@ async def main() -> int:
                                 row = await bench.scenario(client, item["scenario"], data["assistant"])
                             else:
                                 row = await bench.engine_scenario(client, item["scenario"], data["assistant"],
-                                                                  args.path == "orchestrator", context)
+                                                                  orchestrator=args.path == "orchestrator",
+                                                                  context=context)
                         row = {**row, **meter.row()}
                         if row["error"]:
                             row["diagnosis"] = diagnosis(row.get("trace") or (), meter.last_reply,
-                                                         meter.last_had_tools)
+                                                         last_had_tools=meter.last_had_tools)
                         return row
 
                     def progress(res: experiments.Result, rep=rep) -> None:

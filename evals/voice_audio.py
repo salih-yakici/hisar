@@ -13,6 +13,7 @@ import wave
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SAMPLE_BYTES = 2             # 16 bit PCM
 
 
 def sentences(path: Path = HERE / "voice" / "sentences_tr.txt") -> list[tuple[str, str]]:
@@ -35,7 +36,7 @@ def write_wav(path: Path, pcm: bytes, rate: int) -> None:
 
 def read_wav(path: Path) -> tuple[bytes, int]:
     with wave.open(str(path), "rb") as w:
-        if w.getnchannels() != 1 or w.getsampwidth() != 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if w.getnchannels() != 1 or w.getsampwidth() != SAMPLE_BYTES:
             raise ValueError(f"{path}: tek kanal 16 bit bekleniyor")
         return w.readframes(w.getnframes()), w.getframerate()
 

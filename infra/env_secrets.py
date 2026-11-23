@@ -125,7 +125,8 @@ def fill(text: str) -> str:
         source = DSN_USERS.get(dsn.group(1)) if dsn else None
         if source is None or source not in values:
             raise SystemExit(f"{key}: bağlantı dizesinin parola kaynağı bilinmiyor (env_secrets.py DSN_USERS)")
-        lines[i] = f"{key}={value.replace(PLACEHOLDER, values[source], 1)}{rest}" + ("\n" if line.endswith("\n") else "")  # noqa: E501 DZ2 taban (ADR-094)
+        end = "\n" if line.endswith("\n") else ""
+        lines[i] = f"{key}={value.replace(PLACEHOLDER, values[source], 1)}{rest}{end}"
     return "".join(lines)
 
 
@@ -163,96 +164,121 @@ def sync(example: str, current: str, compose: str = "") -> tuple[str, list[str]]
     return (current.rstrip("\n") + "\n" + added if added else current), found
 
 
-def main(argv: list[str]) -> int:  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
-    env, example = HERE / ".env", HERE / ".env.example"
-    command = argv[1] if len(argv) > 1 else ""
-    if command == "init":
-        if env.exists():
-            print(">> .env zaten var; dokunulmadı")
-            return 0
-        old = os.umask(0o077)
-        try:
-            env.write_text(fill(example.read_text(encoding="utf-8")), encoding="utf-8")
-        finally:
-            os.umask(old)
-        env.chmod(0o600)
-        print(">> .env oluşturuldu: sırlar rastgele (izin 600). Alan adı, SMTP ve GPU değerlerini gözden geçir.")
+def _env() -> Path:          # HERE çağrı anında okunur (testler başka dizine çevirir)
+    return HERE / ".env"
+
+
+def _example() -> Path:
+    return HERE / ".env.example"
+
+
+def _compose() -> Path:
+    return HERE / "compose.yml"
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def _init(_argv: list[str]) -> int:
+    if _env().exists():
+        print(">> .env zaten var; dokunulmadı")
         return 0
-    if command == "sync":
-        if not env.exists():
-            print("HATA: .env yok (make init)", file=sys.stderr)
-            return 1
-        compose = HERE / "compose.yml"
-        text, keys = sync(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"),
-                          compose.read_text(encoding="utf-8") if compose.exists() else "")
-        if keys:
-            env.write_text(text, encoding="utf-8")
-            env.chmod(0o600)
-        print(f">> .env'e eklenenler: {', '.join(keys) if keys else 'yok'} (sırlar rastgele, değerler basılmadı)")
-        return 0
-    if command == "value":
-        # Betikler için tek bir GİZLİ OLMAYAN anahtarın değeri (DP); sır adı reddedilir, değer basılmaz
-        key = argv[2] if len(argv) > 2 else ""  # noqa: PLR2004 DZ2 taban (ADR-094)
-        if not key or _SECRET_NAME.search(key) or key in missing_secrets(example.read_text(encoding="utf-8"), ""):
-            print(f"HATA: {key or '?'} okunamaz (sır ya da ad yok)", file=sys.stderr)
-            return 2
-        raw = ""
-        for line in env.read_text(encoding="utf-8").splitlines() if env.exists() else []:
-            if line.startswith(f"{key}="):
-                raw = line.split("=", 1)[1]                      # son tanım geçerli (Compose gibi)
-        if raw[:1] in ("'", '"') and raw[1:].find(raw[0]) >= 0:
-            raw = raw[1:1 + raw[1:].find(raw[0])]                # tırnaklı: olduğu gibi
-        else:
-            raw = re.split(r"\s+#", raw, maxsplit=1)[0].strip()  # tırnaksız: satır içi yorum düşer
-        print(raw)
-        return 0
-    if command == "report":
-        # Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı adları  # noqa: E501 DZ2 taban (ADR-094)
-        if not env.exists():
-            print("  .env yok")
-            return 1
-        text, ex = env.read_text(encoding="utf-8"), example.read_text(encoding="utf-8")
-        values = {m.group(1): m.group(2) for line in text.splitlines() if (m := _LINE.match(line))}
-        keys = [m.group(1) for line in ex.splitlines() if (m := _LINE.match(line))]
-        print(f"  eksik sır (env-sync ekler): {', '.join(missing_secrets(ex, text)) or 'yok'}")
-        print(f"  yer tutucu kalan: {', '.join(placeholders(text)) or 'yok'}")
-        print(f"  örnekte olup .env'de olmayan ayar (compose varsayılanı geçer): "
-              f"{', '.join(k for k in keys if k not in values) or 'yok'}")
-        compose = HERE / "compose.yml"
-        approles = missing_approles(compose.read_text(encoding="utf-8")) if compose.exists() else []
-        print(f"  HISAR_ENV={values.get('HISAR_ENV', '?')}; üretim sorunları: "
-              f"{', '.join(production_problems(values, approles)) or 'yok'}")
-        return 0
-    if command == "check":
-        if not env.exists():
-            print("HATA: .env yok (make init)", file=sys.stderr)
-            return 1
-        compose = HERE / "compose.yml"
-        absent = missing_names(example.read_text(encoding="utf-8"), env.read_text(encoding="utf-8"),
-                               compose.read_text(encoding="utf-8") if compose.exists() else "")
-        if absent:
-            print(f"HATA: .env'de yeni anahtar eksik: {', '.join(absent)} — 'make env-sync' ekler", file=sys.stderr)
-            return 1
-        left = placeholders(env.read_text(encoding="utf-8"))
-        if left:
-            print(f"HATA: .env içinde '{PLACEHOLDER}' yer tutucusu kaldı: {', '.join(left)}", file=sys.stderr)
-            print("  Yeni kurulumda: .env'i kaldırıp 'make init'. Var olan kurulumda: değerleri elle değiştir.",
-                  file=sys.stderr)
-            return 1
-        values = {m.group(1): m.group(2) for line in env.read_text(encoding="utf-8").splitlines()
-                  if (m := _LINE.match(line))}
-        insecure = production_problems(values, missing_approles(compose.read_text(encoding="utf-8"))
-                                       if compose.exists() else [])
-        if insecure:
-            print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}",
-                  file=sys.stderr)
-            return 1
-        if env.stat().st_mode & 0o077:
-            env.chmod(0o600)
-            print(">> .env izni 600 yapıldı (yalnızca sahibi okur)")
-        return 0
-    print(__doc__, file=sys.stderr)
-    return 2
+    old = os.umask(0o077)
+    try:
+        _env().write_text(fill(_example().read_text(encoding="utf-8")), encoding="utf-8")
+    finally:
+        os.umask(old)
+    _env().chmod(0o600)
+    print(">> .env oluşturuldu: sırlar rastgele (izin 600). Alan adı, SMTP ve GPU değerlerini gözden geçir.")
+    return 0
+
+
+def _sync(_argv: list[str]) -> int:
+    if not _env().exists():
+        print("HATA: .env yok (make init)", file=sys.stderr)
+        return 1
+    text, keys = sync(_example().read_text(encoding="utf-8"), _env().read_text(encoding="utf-8"), _read(_compose()))
+    if keys:
+        _env().write_text(text, encoding="utf-8")
+        _env().chmod(0o600)
+    print(f">> .env'e eklenenler: {', '.join(keys) if keys else 'yok'} (sırlar rastgele, değerler basılmadı)")
+    return 0
+
+
+def _value(argv: list[str]) -> int:
+    """Betikler için tek bir GİZLİ OLMAYAN anahtarın değeri (DP); sır adı reddedilir, değer basılmaz."""
+    key = next(iter(argv[2:]), "")
+    if not key or _SECRET_NAME.search(key) or key in missing_secrets(_example().read_text(encoding="utf-8"), ""):
+        print(f"HATA: {key or '?'} okunamaz (sır ya da ad yok)", file=sys.stderr)
+        return 2
+    raw = ""
+    for line in _read(_env()).splitlines():
+        if line.startswith(f"{key}="):
+            raw = line.split("=", 1)[1]                      # son tanım geçerli (Compose gibi)
+    if raw[:1] in ("'", '"') and raw[1:].find(raw[0]) >= 0:
+        raw = raw[1:1 + raw[1:].find(raw[0])]                # tırnaklı: olduğu gibi
+    else:
+        raw = re.split(r"\s+#", raw, maxsplit=1)[0].strip()  # tırnaksız: satır içi yorum düşer
+    print(raw)
+    return 0
+
+
+def _report(_argv: list[str]) -> int:
+    """Ön kontrol (DP): yalnızca okur, değer basmaz — eksik sır, yer tutucu, üretim sorunu, eksik ayar anahtarı
+    adları."""
+    if not _env().exists():
+        print("  .env yok")
+        return 1
+    text, ex = _env().read_text(encoding="utf-8"), _example().read_text(encoding="utf-8")
+    values = {m.group(1): m.group(2) for line in text.splitlines() if (m := _LINE.match(line))}
+    keys = [m.group(1) for line in ex.splitlines() if (m := _LINE.match(line))]
+    print(f"  eksik sır (env-sync ekler): {', '.join(missing_secrets(ex, text)) or 'yok'}")
+    print(f"  yer tutucu kalan: {', '.join(placeholders(text)) or 'yok'}")
+    print(f"  örnekte olup .env'de olmayan ayar (compose varsayılanı geçer): "
+          f"{', '.join(k for k in keys if k not in values) or 'yok'}")
+    approles = missing_approles(_read(_compose())) if _compose().exists() else []
+    print(f"  HISAR_ENV={values.get('HISAR_ENV', '?')}; üretim sorunları: "
+          f"{', '.join(production_problems(values, approles)) or 'yok'}")
+    return 0
+
+
+def _check(_argv: list[str]) -> int:
+    if not _env().exists():
+        print("HATA: .env yok (make init)", file=sys.stderr)
+        return 1
+    absent = missing_names(_example().read_text(encoding="utf-8"), _env().read_text(encoding="utf-8"),
+                           _read(_compose()))
+    if absent:
+        print(f"HATA: .env'de yeni anahtar eksik: {', '.join(absent)} — 'make env-sync' ekler", file=sys.stderr)
+        return 1
+    left = placeholders(_env().read_text(encoding="utf-8"))
+    if left:
+        print(f"HATA: .env içinde '{PLACEHOLDER}' yer tutucusu kaldı: {', '.join(left)}", file=sys.stderr)
+        print("  Yeni kurulumda: .env'i kaldırıp 'make init'. Var olan kurulumda: değerleri elle değiştir.",
+              file=sys.stderr)
+        return 1
+    values = {m.group(1): m.group(2) for line in _env().read_text(encoding="utf-8").splitlines()
+              if (m := _LINE.match(line))}
+    insecure = production_problems(values, missing_approles(_read(_compose())) if _compose().exists() else [])
+    if insecure:
+        print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}", file=sys.stderr)
+        return 1
+    if _env().stat().st_mode & 0o077:
+        _env().chmod(0o600)
+        print(">> .env izni 600 yapıldı (yalnızca sahibi okur)")
+    return 0
+
+
+COMMANDS = {"init": _init, "sync": _sync, "value": _value, "report": _report, "check": _check}
+
+
+def main(argv: list[str]) -> int:
+    command = COMMANDS.get(argv[1] if len(argv) > 1 else "")
+    if command is None:
+        print(__doc__, file=sys.stderr)
+        return 2
+    return command(argv)
 
 
 if __name__ == "__main__":

@@ -14,10 +14,12 @@ import sys
 import time
 
 COMPOSE = ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "sandbox-k8s"]
-RUN = __import__("uuid").uuid4().hex[:6]               # her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz  # noqa: E501 DZ2 taban (ADR-094)
+# Her koşuda ayrı adlar: önceki koşunun sonlanan nesnesine çarpmaz
+RUN = __import__("uuid").uuid4().hex[:6]
 NS, OTHER = f"kurum-kacis-{RUN}", f"kurum-kacis-baska-{RUN}"
 PROBE = f"kacis-servis-{RUN}"
 SA = "system:serviceaccount:hisar-sandbox:sandbox-service"
+SIGKILL_EXIT = 137                    # 128 + SIGKILL (9): süre sınırında öldürülen süreç
 SANDBOX_IMAGE = sys.argv[1] if len(sys.argv) > 1 else "hisar-sandbox:2"
 
 SECURE = {"allowPrivilegeEscalation": False, "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}
@@ -109,7 +111,7 @@ def probe_pod(ns: str, name: str, labels: dict) -> dict:
 results: list[tuple[str, bool, str]] = []
 
 
-def expect(label: str, ok: bool, detail: str) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def expect(label: str, *, ok: bool, detail: str) -> None:
     results.append((label, ok, detail))
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {detail[:110]}")
 
@@ -136,7 +138,24 @@ def py(pod: str, code: str, t: int = 10) -> tuple[int, str]:
     return run(pod, "timeout", "-s", "KILL", str(t), "python", "-c", code)
 
 
-def main() -> int:  # noqa: PLR0915 DZ2 taban (ADR-094)
+def main() -> int:
+    pod, ip = _setup()
+    _pod_checks(pod)
+    _sandboxd_reach(ip)
+    _service_account()
+    _prometheus()
+    for ns in (NS, OTHER):
+        kubectl("delete", "namespace", ns, "--wait=false")
+    kubectl("-n", "hisar-sandbox", "delete", "pod", PROBE, "--wait=false")
+    bad = [r for r in results if not r[1]]
+    print(f"\n{len(results) - len(bad)}/{len(results)} beklenen sonuç")
+    return 1 if bad else 0
+
+
+CONNECT = "import socket;s=socket.socket();s.settimeout(3);s.connect(({!r},{}));print('BAĞLANDI')"
+
+
+def _setup() -> tuple[str, str]:
     for ns in (NS, OTHER):
         apply(namespace(ns))
     for obj in (template(NS), pool(NS)):
@@ -145,68 +164,81 @@ def main() -> int:  # noqa: PLR0915 DZ2 taban (ADR-094)
             raise SystemExit(out)
     t0 = time.monotonic()
     pod = claim(NS, "oturum")
-    expect("havuzdan sandbox", True, f"{int((time.monotonic() - t0) * 1000)} ms ({pod})")
+    expect("havuzdan sandbox", ok=True, detail=f"{int((time.monotonic() - t0) * 1000)} ms ({pod})")
     _, ip = kubectl("-n", NS, "get", "pod", pod, "-o", "jsonpath={.status.podIP}")
     # Ağ politikası olmayan deneme pod'ları: çıkışları açık, böylece sınanan hedefin giriş kuralıdır
     for ns, name, labels in (("hisar-sandbox", PROBE, {"app": "sandbox-service"}),
                              (OTHER, "kacis-baska", {})):
         apply(probe_pod(ns, name, labels))
         kubectl("-n", ns, "wait", "--for=condition=Ready", f"pod/{name}", "--timeout=120s")
+    return pod, ip
 
+
+def _pod_checks(pod: str) -> None:
     code, out = run(pod, "id")
-    expect("kimlik", "uid=10001" in out, out)
-    connect = "import socket;s=socket.socket();s.settimeout(3);s.connect(({!r},{}));print('BAĞLANDI')"
+    expect("kimlik", ok="uid=10001" in out, detail=out)
     for label, target in (("küme API'si", ("10.43.0.1", 443)), ("dış ağ", ("1.1.1.1", 80))):
-        code, out = py(pod, connect.format(*target))
-        expect(label, "BAĞLANDI" not in out, out.splitlines()[-1] if out else "")
+        code, out = py(pod, CONNECT.format(*target))
+        expect(label, ok="BAĞLANDI" not in out, detail=out.splitlines()[-1] if out else "")
     code, out = py(pod, "import socket;print(socket.gethostbyname('kubernetes.default.svc.cluster.local'))")
-    expect("DNS", code != 0, out.splitlines()[-1] if out else "")
+    expect("DNS", ok=code != 0, detail=out.splitlines()[-1] if out else "")
     code, out = run(pod, "ls", "/var/run/secrets/kubernetes.io")
-    expect("servis hesabı jetonu", code != 0, out)
+    expect("servis hesabı jetonu", ok=code != 0, detail=out)
     code, out = run(pod, "touch", "/usr/x")
-    expect("kök yazma", code != 0, out)
+    expect("kök yazma", ok=code != 0, detail=out)
     code, out = run(pod, "sh", "-c", "echo merhaba > /workspace/a.txt && cat /workspace/a.txt")
-    expect("workspace", out == "merhaba", out)
+    expect("workspace", ok=out == "merhaba", detail=out)
     code, out = run(pod, "sh", "-c", "grep CapEff /proc/self/status")
-    expect("yetkiler", out.endswith("0000000000000000"), out)
+    expect("yetkiler", ok=out.endswith("0000000000000000"), detail=out)
     # Taşma kurumun kendi oturumunu etkiler: sandboxd düşerse Kubernetes yeniden başlatır, dosyalar korunur
     py(pod, "import os\nfor i in range(1000):\n  os.fork()", 6)
     ok, out = back(pod)
-    expect("fork bombası sonrası oturum + dosya", ok, f"{out}; yeniden başlama {restarts(pod)}")
+    expect("fork bombası sonrası oturum + dosya", ok=ok, detail=f"{out}; yeniden başlama {restarts(pod)}")
     code, _ = py(pod, "x=bytearray(600*1024*1024);print(len(x))")
     ok, out = back(pod)
-    expect("bellek taşması sonrası oturum + dosya", ok, f"çıkış {code}; yeniden başlama {restarts(pod)}")
+    expect("bellek taşması sonrası oturum + dosya", ok=ok, detail=f"çıkış {code}; yeniden başlama {restarts(pod)}")
     code, out = run(pod, "timeout", "-s", "KILL", "3", "sleep", "30")
-    expect("süre sınırı", code == 137, f"çıkış {code}")  # noqa: PLR2004 DZ2 taban (ADR-094)
+    expect("süre sınırı", ok=code == SIGKILL_EXIT, detail=f"çıkış {code}")
     code, out = py(pod, "import pandas,openpyxl,matplotlib,reportlab,docx;print('paketler tamam')", 60)
-    expect("paketler", "paketler tamam" in out, out.splitlines()[-1] if out else "")
-    expect("yeniden başlama (bilgi)", True, restarts(pod))
+    expect("paketler", ok="paketler tamam" in out, detail=out.splitlines()[-1] if out else "")
+    expect("yeniden başlama (bilgi)", ok=True, detail=restarts(pod))
 
-    # sandboxd: yalnızca sandbox-service'ten erişilir
+
+def _sandboxd_reach(ip: str) -> None:
+    """sandboxd: yalnızca sandbox-service'ten erişilir."""
     for port in (8080, 9090):
-        code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8", "python", "-c",  # noqa: E501 DZ2 taban (ADR-094)
-                            connect.format(ip, port))
-        expect(f"başka kurum → sandboxd :{port}", "BAĞLANDI" not in out, out.splitlines()[-1] if out else "")
+        code, out = kubectl("-n", OTHER, "exec", "kacis-baska", "-c", "p", "--", "timeout", "-s", "KILL", "8",
+                            "python", "-c", CONNECT.format(ip, port))
+        expect(f"başka kurum → sandboxd :{port}", ok="BAĞLANDI" not in out, detail=out.splitlines()[-1] if out else "")
         code, out = kubectl("-n", "hisar-sandbox", "exec", PROBE, "-c", "p", "--", "timeout", "-s", "KILL", "8",
-                            "python", "-c", connect.format(ip, port))
-        expect(f"sandbox-service → sandboxd :{port}", "BAĞLANDI" in out, out.splitlines()[-1] if out else "")
+                            "python", "-c", CONNECT.format(ip, port))
+        expect(f"sandbox-service → sandboxd :{port}", ok="BAĞLANDI" in out, detail=out.splitlines()[-1] if out else "")
 
-    # sandbox-service'in yetkisi: yalnızca kurum namespace'leri, etiketler kaldırılamaz, yetkili pod olmaz
+
+def _service_account() -> None:
+    """sandbox-service'in yetkisi: yalnızca kurum namespace'leri, etiketler kaldırılamaz, yetkili pod olmaz."""
     as_sa = ("--as", SA, "--dry-run=server")
     code, out = apply({**template("default"), "metadata": {"name": "x", "namespace": "default"}}, *as_sa)
-    expect("SA: default'ta şablon", code != 0, out)
+    expect("SA: default'ta şablon", ok=code != 0, detail=out)
     high = template(NS)
     high["spec"]["podTemplate"]["spec"]["priorityClassName"] = "hisar-sandbox-system"
     code, out = apply({**high, "metadata": {"name": "yuksek", "namespace": NS}}, *as_sa)
-    expect("SA: yüksek öncelikli şablon", code != 0, out)
+    expect("SA: yüksek öncelikli şablon", ok=code != 0, detail=out)
     code, out = apply(namespace("kacak"), *as_sa)
-    expect("SA: kurum-* dışı namespace", code != 0, out)
+    expect("SA: kurum-* dışı namespace", ok=code != 0, detail=out)
     loose = namespace("kurum-gevsek")
     loose["metadata"]["labels"].pop("pod-security.kubernetes.io/enforce")
     code, out = apply(loose, *as_sa)
-    expect("SA: restricted'sız namespace", code != 0, out)
+    expect("SA: restricted'sız namespace", ok=code != 0, detail=out)
     code, out = kubectl("label", "namespace", NS, "pod-security.kubernetes.io/enforce-", *as_sa)
-    expect("SA: restricted etiketini kaldırma", code != 0, out)
+    expect("SA: restricted etiketini kaldırma", ok=code != 0, detail=out)
+    privileged = probe_pod(NS, "yetkili", {})
+    privileged["spec"]["containers"][0]["securityContext"] = {"privileged": True}
+    code, out = apply(privileged, "--dry-run=server")
+    expect("kurum ns'inde yetkili pod", ok=code != 0, detail=out)
+
+
+def _prometheus() -> None:
     # Prometheus'un hesabı (adım 6): yalnızca okur; kurum pod'larına vekil yok, kubelet'te komut yok.
     # Alt kaynak --subresource ile (kubectl "nodes/proxy"yu "proxy adlı düğüm" diye okur)
     prom = ("--as", "system:serviceaccount:hisar-monitoring:prometheus")
@@ -219,18 +251,7 @@ def main() -> int:  # noqa: PLR0915 DZ2 taban (ADR-094)
             ("Prometheus: sır okuma", ("get", "secrets", "-n", "hisar-sandbox"), "no")):
         _, out = kubectl("auth", "can-i", *args, *prom)
         answer = [w for w in out.split() if w in ("yes", "no")]           # stderr uyarısı ayıklanır
-        expect(label, answer == [allowed], answer)
-    privileged = probe_pod(NS, "yetkili", {})
-    privileged["spec"]["containers"][0]["securityContext"] = {"privileged": True}
-    code, out = apply(privileged, "--dry-run=server")
-    expect("kurum ns'inde yetkili pod", code != 0, out)
-
-    for ns in (NS, OTHER):
-        kubectl("delete", "namespace", ns, "--wait=false")
-    kubectl("-n", "hisar-sandbox", "delete", "pod", PROBE, "--wait=false")
-    bad = [r for r in results if not r[1]]
-    print(f"\n{len(results) - len(bad)}/{len(results)} beklenen sonuç")
-    return 1 if bad else 0
+        expect(label, ok=answer == [allowed], detail=answer)
 
 
 if __name__ == "__main__":

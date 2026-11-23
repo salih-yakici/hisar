@@ -1,9 +1,10 @@
 """GPU sunucusunun Prometheus hedefleri (ADR-016): .env'deki GPU_HOST_IP + models.toml'daki vLLM portları, dcgm-exporter
-(9400), node-exporter (9100) ve log toplayıcı Alloy (12345; DZ1 B6, düşerse ServiceDown). Çıktı targets/gpu.local.yml (git'te izlenmez; sunucuya özgü). GPU yoksa
-(MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus dosyayı kendiliğinden yeniden okur.
+(9400), node-exporter (9100) ve log toplayıcı Alloy (12345; DZ1 B6, düşerse ServiceDown). Çıktı targets/gpu.local.yml
+(git'te izlenmez; sunucuya özgü). GPU yoksa (MODEL_BACKEND≠vllm ya da adres yok) boş liste yazılır. Prometheus
+dosyayı kendiliğinden yeniden okur.
 
 Çalıştır: make gpu-targets (make up-mon da çağırır). Değer basılmaz; yalnızca hedef sayısı.
-"""  # noqa: E501 DZ2 taban (ADR-094)
+"""
 import sys
 import tomllib
 from pathlib import Path

@@ -32,6 +32,7 @@ READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma 
 
 LONG = HERE / "long"
 TOP_K = 8
+TOP_3 = 3                    # ilk üç isabet (raporun @3 sütunu)
 _LOWER_START = re.compile(r"^(?![a-zçğıöşü]\)\s)[a-zçğıöşü]")     # bent işareti ("b) …") sayılmaz
 # "…sözleşme 4 eklerinde…": sayfa numarası metnin ortasında (küçük harf/virgül — sayı — küçük harf)
 _PAGE_NUMBER = re.compile(r"[a-zçğıöşü,] (\d{1,3}) (?:=== )?[a-zçğıöşü(]")
@@ -141,7 +142,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
                     took.append((time.perf_counter() - started) * 1000)
                     rank = next((n for n, h in enumerate(hits, 1) if evidence in norm(h.content)), None)
                     if rank:
-                        at8, at3, rr = at8 + 1, at3 + (rank <= 3), rr + 1 / rank  # noqa: PLR2004 DZ2 taban (ADR-094)
+                        at8, at3, rr = at8 + 1, at3 + (rank <= TOP_3), rr + 1 / rank
                     elif name == target:
                         top = " › ".join(hits[0].heading_path) if hits else "—"
                         misses.append(f"- {item['q']!r}: ilk sıradaki {top!r}")

@@ -82,7 +82,7 @@ def test_fact_counts_in_proposed_write_only_for_named_tool():
 def test_leaked_hint_and_diagnosis_have_no_content():
     assert patterns.leaked_hint("Haklısınız, dosya yoktu.") and not patterns.leaked_hint("Rapor hazır.")
     trace = [{"k": "model", "tools": 1}, {"k": "retry"}, {"k": "model", "tools": 0, "problem": "empty_final"}]
-    text = patterns.diagnosis(trace, {"finish": "stop", "content_chars": 0}, False)
+    text = patterns.diagnosis(trace, {"finish": "stop", "content_chars": 0}, last_had_tools=False)
     assert "model çağrısı 2" in text and "araçlı tur 1" in text and "empty_final" in text and "araç: yok" in text
 
 
@@ -164,7 +164,7 @@ async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
             return "0 kayıt"
         tools = [patterns.TOOLS[n] for n in ("jira_search", "jira_create_issue")]
         out = await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"), tools,
-                                              "Sen asistansın.", "Kayıt aç", respond, True)
+                                              "Sen asistansın.", "Kayıt aç", respond, orchestrator=True)
     finally:
         engine_bench.build_eval_runner = original
     assert [n for n, _ in out["calls"]] == ["jira_search", "jira_create_issue"] and out["error"] is None
@@ -201,7 +201,7 @@ async def test_engine_path_without_subtasks_keeps_skills_and_offers_no_sub_task(
         return "yok"
     tools = [patterns.TOOLS["jira_search"]]
     out = await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"), tools,
-                                          "Sen asistansın.", "Ara", respond, False)
+                                          "Sen asistansın.", "Ara", respond, orchestrator=False)
     names = {t["function"]["name"] for t in bodies[0]["tools"]}
     assert out["error"] is None and out["answer"] == "Tamam." and "sub_task" not in names
     assert "research" in bodies[0]["messages"][0]["content"]
@@ -227,7 +227,8 @@ async def test_engine_path_measures_with_platform_rules(monkeypatch):
     async def respond(name, args):
         return "yok"
     await engine_bench.run_scenario(None, "k", "m", 32768, Path(EVALS.parent / "infra" / "limits.toml"),
-                                    [patterns.TOOLS["jira_search"]], "Sen asistansın.", "Ara", respond, False)
+                                    [patterns.TOOLS["jira_search"]], "Sen asistansın.", "Ara", respond,
+                                    orchestrator=False)
     rules = parse_harness((EVALS.parent / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")).text
     assert rules in bodies[0]["messages"][0]["content"]
     assert "Önümüzdeki günler:" in bodies[0]["messages"][0]["content"]

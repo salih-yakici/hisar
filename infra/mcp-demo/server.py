@@ -73,6 +73,7 @@ REST_SPEC = {
     },
 }
 FAIL = {"left": 0}
+ITEM_PATH_PARTS = 3          # /<kaynak>/<kimlik>: ["", kaynak, kimlik]
 TOOLS = [
     {"name": "izin_bakiyesi", "description": "Personel numarasına göre kalan yıllık izin gününü getirir.",
      "inputSchema": {"type": "object", "properties": {"personel_no": {"type": "string"}},
@@ -86,7 +87,7 @@ TOOLS = [
 ]
 
 
-def handle(msg: dict, genis: bool = False) -> dict | None:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
+def handle(msg: dict, *, genis: bool = False) -> dict | None:
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:                                      # bildirim (notifications/initialized)
         return None
@@ -126,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer demo-anahtar":
             return self._send(401, {"error": "yetkisiz"})
         genis = self.path.startswith("/genis")
-        replies = [r for r in (handle(m, genis) for m in (body if isinstance(body, list) else [body])) if r]
+        replies = [r for r in (handle(m, genis=genis) for m in (body if isinstance(body, list) else [body])) if r]
         if not replies:
             self.send_response(202)
             self.end_headers()
@@ -166,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-API-Key") != "demo-anahtar":
             return self._send(401, {"hata": "geçersiz anahtar"})
         parts = path.strip("/").split("/")
-        if method == "GET" and len(parts) == 3 and parts[1] == "izin":  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if method == "GET" and len(parts) == ITEM_PATH_PARTS and parts[1] == "izin":
             gun = BAKIYE.get(parts[2])
             if gun is None:
                 return self._send(404, {"hata": "personel bulunamadı"})
@@ -178,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
             talep = {"id": str(len(TALEPLER) + 1), "durum": "onay bekliyor", **body}
             TALEPLER.append(talep)
             return self._send(201, talep)
-        if method == "DELETE" and len(parts) == 3 and parts[1] == "talepler":  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if method == "DELETE" and len(parts) == ITEM_PATH_PARTS and parts[1] == "talepler":
             return self._send(200, {"silindi": parts[2]})
         return self._send(404, {"hata": "yok"})
 

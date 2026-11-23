@@ -38,6 +38,9 @@ import tomllib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+MIN_SNAPSHOT_BYTES = 1024          # daha küçük anlık görüntü bozuk / boş sayılır
+MIN_PASSPHRASE_CHARS = 16
+SEAL_KEY_BYTES = 32                # mühür anahtarı (AES-256)
 INFRA = HERE.parent
 APPROLE_DIR = INFRA / "secrets" / "approle"
 ENV_FILE = INFRA / ".env"
@@ -253,17 +256,33 @@ def init() -> None:
           f"infra/secrets/openbao-init.json (600). Anahtarları çevrimdışı sakla; sonra make bao-bootstrap.")
 
 
-def bootstrap() -> None:  # noqa: C901 DZ2 taban (ADR-094)
+def bootstrap() -> None:
     bao = Bao(_root())
     settings, services = load_services()
     if "to-stdout/" not in bao.json("audit", "list"):                     # bao.hcl'de tanımlı (2.x API'yi reddeder)
         raise SystemExit("HATA: denetim kaydı etkin değil (bao.hcl audit bloğu; kapsayıcıyı yeniden başlat)")
+    _engines(bao, settings)
+    _policies_and_roles(bao, settings, services)
+    db_roles = _database(bao, settings, services)
+    _transit_keys(bao, services)
+    written = _identities(bao, services, only_missing=True)
+    _local_identities(bao)
+    print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit "
+          f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} sabit rol), "
+          f"denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
+
+
+def _engines(bao: Bao, settings: dict) -> None:
     mounts = bao.json("secrets", "list")
     for path, kind in ((f"{settings['mount']}/", "kv-v2"), ("transit/", "transit"), ("database/", "database")):
         if path not in mounts:
             bao.run("secrets", "enable", f"-path={path.rstrip('/')}", kind)
     if "approle/" not in bao.json("auth", "list"):
         bao.run("auth", "enable", "approle")
+
+
+def _policies_and_roles(bao: Bao, settings: dict, services: dict) -> None:
+    """Servis başına politika ve AppRole; artık servisin politikası ve rolü silinir (yerel roller kalır)."""
     for service, spec in services.items():
         bao.run("policy", "write", f"{POLICY_PREFIX}{service}", "-", stdin=render_policy(service, settings, spec))
         bao.run("write", f"auth/approle/role/{service}", *role_args(service, settings))
@@ -275,7 +294,9 @@ def bootstrap() -> None:  # noqa: C901 DZ2 taban (ADR-094)
     for role in (json.loads(roles) if roles.strip() else []):
         if role not in services and role not in LOCAL_ROLES:
             bao.run("delete", f"auth/approle/role/{role}")
-    db_roles = _database(bao, settings, services)
+
+
+def _transit_keys(bao: Bao, services: dict) -> None:
     for key in transit_keys(services):                                  # F1.7: anahtar kasadan çıkmaz, türetilmiş
         if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():   # (bağlam = kayıt kimliği)
             bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", "type=aes256-gcm96", "derived=true")
@@ -283,7 +304,9 @@ def bootstrap() -> None:  # noqa: C901 DZ2 taban (ADR-094)
     for key in sign_keys(services):                                     # YT1: imza anahtarı, açık anahtar okunur
         if not bao.run("read", f"{TRANSIT_MOUNT}/keys/{key}", check=False).strip():
             bao.run("write", f"{TRANSIT_MOUNT}/keys/{key}", f"type={types.get(key, 'rsa-2048')}")
-    written = _identities(bao, services, only_missing=True)
+
+
+def _local_identities(bao: Bao) -> None:
     data = _read_init()
     for old in ("backup", "writer"):                                    # eski yer: kurulum dosyası
         data.pop(old, None)
@@ -293,9 +316,6 @@ def bootstrap() -> None:  # noqa: C901 DZ2 taban (ADR-094)
     if wants_live_tests(read_env()):                                    # make test-live; sunucuda kurulmaz
         local["live_tests"] = _local_identity(bao, LIVE_TESTS, ttl=LIVE_TESTS_TTL, max_ttl=LIVE_TESTS_TTL)
     _write_local(local)
-    print(f">> Kasa hazır: {len(services)} servis politikası ve AppRole; KV `{settings['mount']}/`, transit "
-          f"({len(transit_keys(services))} anahtar), veritabanı motoru ({len(db_roles)} sabit rol), "
-          f"denetim kaydı. Yeni kimlik dosyası: {', '.join(written) or 'yok'}.")
 
 
 # OpenBao 2.6+: kök üretme ucu kimlik ister (kimliksiz uç kapalı). Kök iptal edilmeden önce yalnızca bu uca yetkili
@@ -379,7 +399,7 @@ def _login(identity: dict) -> Bao:
     return Bao(login["auth"]["client_token"])
 
 
-def _identities(bao: Bao, services: dict, only_missing: bool) -> list[str]:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _identities(bao: Bao, services: dict, *, only_missing: bool) -> list[str]:
     """Servis kimlik dosyaları (compose `secrets:` → /run/secrets/approle). Dizin 700 (host'ta yalnızca sahibi),
     dosya 644 (kapsayıcının kullanıcısı okuyabilsin; bağlama dizin iznini aşar)."""
     APPROLE_DIR.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -611,7 +631,7 @@ def snapshot() -> None:
         subprocess.run([*compose, "exec", "-T", "openbao", "cat", "/tmp/hisar.snap"], stdout=f, check=True, cwd=INFRA)
     subprocess.run([*compose, "exec", "-T", "openbao", "rm", "-f", "/tmp/hisar.snap"], check=True, cwd=INFRA)
     os.chmod(out, 0o600)
-    if out.stat().st_size < 1024:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if out.stat().st_size < MIN_SNAPSHOT_BYTES:
         raise SystemExit(f"HATA: anlık görüntü boş ya da eksik: {out.name}")
     print(f">> Anlık görüntü: {out.relative_to(INFRA)} (şifreli; kilit anahtarı OLMADAN açılmaz — anahtarı ayrı sakla)")
 
@@ -620,12 +640,12 @@ SEAL_KEY_ID = "hisar-seal-1"              # bao.hcl current_key_id ile aynı
 VERIFY = ["docker", "compose", "-f", str(HERE / "verify.compose.yml")]
 
 
-def _passphrase(confirm: bool) -> str:  # noqa: FBT001 DZ2 taban (ADR-094)
+def _passphrase(*, confirm: bool) -> str:
     import getpass
     value = os.environ.get("BAO_SEAL_PASSPHRASE") or getpass.getpass("Emanet parolası: ")
     if confirm and not os.environ.get("BAO_SEAL_PASSPHRASE") and getpass.getpass("Tekrar: ") != value:
         raise SystemExit("HATA: parolalar uyuşmadı")
-    if len(value) < 16:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(value) < MIN_PASSPHRASE_CHARS:
         raise SystemExit("HATA: emanet parolası en az 16 karakter olmalı")
     return value
 
@@ -668,7 +688,7 @@ def _live_seal_key() -> bytes:
     compose = shlex.split(os.environ.get("COMPOSE", "docker compose --env-file .env -f compose.yml"))
     r = subprocess.run([*compose, "run", "--rm", "--no-deps", "-T", "--entrypoint", "cat", "openbao-seal-init",
                         "/openbao/seal/key"], capture_output=True, check=False, cwd=INFRA)
-    if r.returncode != 0 or len(r.stdout) != 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if r.returncode != 0 or len(r.stdout) != SEAL_KEY_BYTES:
         raise SystemExit("HATA: kilit anahtarı okunamadı (baoseal volume'u; make up)")
     return r.stdout
 
@@ -758,12 +778,15 @@ COMMANDS = {"init": init, "bootstrap": bootstrap, "root-revoke": root_revoke, "r
 NAMED = {"rotate": rotate, "retire": retire, "set": set_optional, "jwks": jwks}           # ad alan komutlar
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 4 and sys.argv[1] == "with-db-creds" and sys.argv[2] == "--":  # noqa: PLR2004 DZ2 taban (ADR-094)
-        sys.exit(with_db_creds(*sys.argv[3:]))
-    if len(sys.argv) >= 3 and sys.argv[1] in NAMED and (sys.argv[1] == "jwks" or len(sys.argv) == 3):  # noqa: PLR2004 DZ2 taban (ADR-094)
-        NAMED[sys.argv[1]](*sys.argv[2:])
-    elif len(sys.argv) == 2 and sys.argv[1] in COMMANDS:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        COMMANDS[sys.argv[1]]()
-    else:
-        raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD> | "
-                         "with-db-creds -- KOMUT")
+    match sys.argv[1:]:
+        case ["with-db-creds", "--", first, *rest]:
+            sys.exit(with_db_creds(first, *rest))
+        case ["jwks", first, *rest]:
+            jwks(first, *rest)
+        case [command, name] if command in NAMED:
+            NAMED[command](name)
+        case [command] if command in COMMANDS:
+            COMMANDS[command]()
+        case _:
+            raise SystemExit(f"kullanım: bao_admin.py {{{'|'.join(COMMANDS)}}} | {{{'|'.join(NAMED)}}} <AD> | "
+                             "with-db-creds -- KOMUT")

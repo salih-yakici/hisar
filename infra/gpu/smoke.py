@@ -24,6 +24,8 @@ INFRA = Path(__file__).resolve().parent.parent
 RAW = tomllib.loads((INFRA / "models.toml").read_text(encoding="utf-8"))
 PREFIX = RAW["prefix"]
 MODELS = RAW["vllm"]["models"]
+EMBEDDING_DIMENSIONS = 1024     # pgvector sütunu (models.toml dimensions)
+MIN_WAV_BYTES = 16_000          # birkaç saniyelik ses; daha küçüğü boş sayılır
 ROLE_OF = {key: role for role, key in RAW["vllm"]["roles"].items()}      # son eşleşen rol yeter (görüntü için)
 RESULTS: list[tuple[str, str, bool, str]] = []
 
@@ -112,7 +114,7 @@ def test_embedding(port: int, name: str) -> None:
         texts = ["Yıllık izin süresi on dört gündür.", "Çalışanın yıllık izni kaç gün?", "Borsa bugün düştü."]
         out, dt = call(port, "/v1/embeddings", {"model": name, "input": texts})
         v = [d["embedding"] for d in out["data"]]
-        assert len(v[0]) == 1024, f"boyut {len(v[0])} (pgvector 1024 bekler)"  # noqa: PLR2004 DZ2 taban (ADR-094)
+        assert len(v[0]) == EMBEDDING_DIMENSIONS, f"boyut {len(v[0])} (pgvector {EMBEDDING_DIMENSIONS} bekler)"
         cos = lambda a, b: sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))  # noqa: E731
         near, far = cos(v[0], v[1]), cos(v[0], v[2])
         assert near > far, f"benzerlik sırası yanlış ({near:.3f} ≤ {far:.3f})"
@@ -166,7 +168,7 @@ def speak(port: int, name: str) -> tuple[bytes, float]:
 def test_speech(port: int, name: str) -> None:
     def audio():
         wav, dt = speak(port, name)
-        assert wav[:4] == b"RIFF" and len(wav) > 16_000, f"WAV değil ya da boş ({len(wav)} bayt)"  # noqa: PLR2004 DZ2 taban (ADR-094)
+        assert wav[:4] == b"RIFF" and len(wav) > MIN_WAV_BYTES, f"WAV değil ya da boş ({len(wav)} bayt)"
         return f"{dt:.2f} sn, {len(wav) // 1024} KB WAV"
 
     check(name, "seslendirme", audio)

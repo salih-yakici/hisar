@@ -21,7 +21,7 @@ APP = ["portal-api", "ops-api", "agent-service", "runs-worker", "rag-service", "
 results: list[bool] = []
 
 
-def expect(label: str, ok: bool, detail: str = "") -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
+def expect(label: str, *, ok: bool, detail: str = "") -> None:
     results.append(ok)
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<44} {detail}"[:160], flush=True)
 
@@ -68,34 +68,36 @@ def run_drill(tid: str, assistant: str) -> None:
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     started = running.wait(timeout=180)
-    expect("koşu başladı", started, lines[-1] if lines else "")
+    expect("koşu başladı", ok=started, detail=lines[-1] if lines else "")
     if started:
         time.sleep(3)                                   # model çağrısı başlamış olsun
         restarted = sh("restart", "runs-worker", "agent-service").returncode == 0
-        expect("koşu sürerken runs-worker + agent-service", restarted and healthy(["runs-worker", "agent-service"]))
+        expect("koşu sürerken runs-worker + agent-service", ok=restarted and healthy(["runs-worker", "agent-service"]))
     proc.wait(timeout=1200)
     reader.join(timeout=5)
     final = next((x for x in reversed(lines) if x.startswith("SONUÇ")), "SONUÇ yok")
-    expect("koşu checkpoint'ten tamamlandı", final == "SONUÇ completed", final)
+    expect("koşu checkpoint'ten tamamlandı", ok=final == "SONUÇ completed", detail=final)
 
 
 def vault_drill() -> None:
-    expect("kasa yeniden başladı", sh("restart", "openbao").returncode == 0 and healthy(["openbao"], 120))
-    expect("uygulama servisleri sağlıklı", healthy(APP, 300))
+    expect("kasa yeniden başladı", ok=sh("restart", "openbao").returncode == 0 and healthy(["openbao"], 120))
+    expect("uygulama servisleri sağlıklı", ok=healthy(APP, 300))
     probe = ("import asyncio\nfrom sqlalchemy import text\nfrom hisar_core.db import make_engine\n"
              "async def m():\n    e = make_engine()\n    async with e.connect() as c:\n"
              "        print('db', (await c.execute(text('SELECT 1'))).scalar())\n    await e.dispose()\n"
              "asyncio.run(m())\n")
     out = sh("exec", "-T", "portal-api", "python", "-", stdin=probe).stdout
-    expect("portal-api veritabanı (kasa kimliği)", "db 1" in out)
+    expect("portal-api veritabanı (kasa kimliği)", ok="db 1" in out)
     listed = subprocess.run(["make", "-s", "tenant-list"], capture_output=True, text=True)
-    expect("ops-api veritabanı (kasa kimliği)", listed.returncode == 0 and "active" in listed.stdout)
+    expect("ops-api veritabanı (kasa kimliği)", ok=listed.returncode == 0 and "active" in listed.stdout)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise SystemExit("kullanım: make drill-restart t=<kurum kısa adı> a=<yayımlanmış asistan>")
-    run_drill(tenant_id(sys.argv[1]), sys.argv[2])
+    match sys.argv[1:]:
+        case [tenant, assistant]:
+            run_drill(tenant_id(tenant), assistant)
+        case _:
+            raise SystemExit("kullanım: make drill-restart t=<kurum kısa adı> a=<yayımlanmış asistan>")
     vault_drill()
     print(f"\n{sum(results)}/{len(results)} tamam")
     sys.exit(0 if all(results) else 1)

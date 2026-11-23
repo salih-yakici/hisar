@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import uuid
+from http import HTTPStatus
 
 import httpx
 from mcp import ClientSession
@@ -45,7 +46,7 @@ def expect(label, ok, detail=""):
     print(f"{'tamam' if ok else 'SAPMA'}  {label:<34} {str(detail)[:100]}")
 
 
-async def call(url, tool, args, init=False):  # noqa: FBT002 DZ2 taban (ADR-094)
+async def call(url, tool, args, *, init=False):
     async with (streamablehttp_client(url, headers=H, terminate_on_close=False) as (r, w, _),
                 ClientSession(r, w) as s):
         if init:
@@ -59,8 +60,9 @@ async def main():
     async with httpx.AsyncClient(base_url=URL, headers=H, timeout=240) as c:
         r = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2, "browser": True,
                                                "domains": ["example.com"], "key": KEY})
-        expect("tarayıcılı oturum açılır", r.status_code == 201, r.json().get("isolation") if r.is_success else r.text)  # noqa: PLR2004 DZ2 taban (ADR-094)
-        if r.status_code != 201:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        created = r.status_code == HTTPStatus.CREATED
+        expect("tarayıcılı oturum açılır", created, r.json().get("isolation") if r.is_success else r.text)
+        if not created:
             return
         sid = r.json()["id"]
         url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={T}"
@@ -85,7 +87,7 @@ async def main():
         finally:
             await c.delete(f"/v1/sessions/{sid}", params={"tenant_id": T})
         other = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2, "browser": True})
-        expect("izin listesiz tarayıcı açılmaz", other.status_code == 409, other.text[:80])  # noqa: PLR2004 DZ2 taban (ADR-094)
+        expect("izin listesiz tarayıcı açılmaz", other.status_code == HTTPStatus.CONFLICT, other.text[:80])
 
 
 asyncio.run(main())

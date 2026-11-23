@@ -58,7 +58,7 @@ async def main() -> int:
         above += score >= THRESHOLD
         for k in KS:
             hits[k] += rank <= k
-        if rank > 8:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if rank > KS[-1]:
             misses.append(f"- “{q['q']}” → beklenen `{q['tool']}` {rank}. sırada (benzerlik {score:.2f}); "
                           f"ilk: `{names[0]}`")
     n = len(questions)
