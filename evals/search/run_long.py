@@ -29,7 +29,6 @@ import harness  # noqa: E402
 from modules.knowledge.adapters.document_reader import ParsingDocumentReader  # noqa: E402
 
 READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
-MAX_TOKENS: int | None = None        # deney (--max-token); yoksa üretimdeki
 
 LONG = HERE / "long"
 TOP_K = 8
@@ -50,11 +49,12 @@ def load() -> tuple[Path, list[dict]]:
     return LONG / data["file"], data["questions"]
 
 
-def chunks_of(path: Path) -> list:
+def chunks_of(path: Path, max_tokens: int = READER.MAX_TOKENS) -> list:
+    """`max_tokens`: deney (--max-token); verilmezse üretimdeki üst sınır."""
     with path.open("rb") as fh:
         doc_type = READER.detect(path.name, fh)
     assert doc_type is not None
-    return READER.chunks(doc_type, path.read_bytes(), MAX_TOKENS)
+    return READER.chunks(doc_type, path.read_bytes(), max_tokens)
 
 
 def quality(chunks: list, questions: list[dict]) -> dict:
@@ -161,12 +161,11 @@ def main() -> int:
     parser.add_argument("--goster", type=int, default=0, help="ilk N parçayı yazdır (inceleme için)")
     parser.add_argument("--max-token", type=int, default=None, help="deney: parça üst sınırı (varsayılan üretimdeki)")
     args = parser.parse_args()
+    max_tokens = args.max_token or READER.MAX_TOKENS
     if args.max_token:
-        global MAX_TOKENS  # noqa: PLW0603 DZ2 taban (ADR-094)
-        MAX_TOKENS = args.max_token
-        print(f"Deney: MAX_TOKENS={MAX_TOKENS}, OVERLAP_TOKENS={max(40, MAX_TOKENS // 8)}\n")
+        print(f"Deney: MAX_TOKENS={max_tokens}, OVERLAP_TOKENS={READER.overlap(max_tokens)}\n")
     path, questions = load()
-    chunks = chunks_of(path)
+    chunks = chunks_of(path, max_tokens)
     print_quality(quality(chunks, questions))
     for c in chunks[: args.goster]:
         print(f"\n--- {' › '.join(c.heading_path) or '(başlıksız)'} · s.{c.page_from}-{c.page_to} · "

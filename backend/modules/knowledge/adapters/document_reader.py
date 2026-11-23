@@ -27,13 +27,16 @@ class ParsingDocumentReader:
     def mime(self, kind: str) -> str:
         return MIME[DocType(kind)]
 
-    def chunks(self, kind: str, data: bytes, max_tokens: int | None = None) -> list[chunking.Chunk]:
-        """Ayrıştır + parçala (alma hattıyla aynı). `max_tokens`: yalnızca deney (`chunking.limits`)."""
-        blocks = parse(DocType(kind), data).blocks
-        if max_tokens is None:
-            return chunking.chunk(blocks)
-        with chunking.limits(max_tokens):
-            return chunking.chunk(blocks)
+    MAX_TOKENS = chunking.MAX_TOKENS          # üretimdeki parça üst sınırı (deneyin varsayılanı)
+
+    def chunks(self, kind: str, data: bytes, max_tokens: int = chunking.MAX_TOKENS) -> list[chunking.Chunk]:
+        """Ayrıştır + parçala (alma hattıyla aynı). `max_tokens`: yalnızca deney (parça üst sınırı)."""
+        return chunking.chunk(parse(DocType(kind), data).blocks, max_tokens=max_tokens)
+
+    @staticmethod
+    def overlap(max_tokens: int) -> int:
+        """Parçalar arası örtüşme (token), üst sınırdan türer."""
+        return chunking.overlap_tokens(max_tokens)
 
     @staticmethod
     def embedding_text(chunk: chunking.Chunk) -> str:

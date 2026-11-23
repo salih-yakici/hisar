@@ -122,3 +122,37 @@ async def test_task_threads_reset_and_delete(app_engine, tenants):
         await PgTaskRepository(s, acme).delete(task.id)
     assert str(run_thread) not in await left(acme) and str(other_run_thread) in await left(acme)
     assert str(run_thread) in await left(globex)
+
+
+async def test_task_schedules_move_to_the_current_queue_and_keep_their_state(urls):
+    """K6 (ADR-096): kuyruk adı "tasks" → `harness.tasks`; kayıtlı görev zamanlaması portal-api açılışında yeni
+    kuyruğa taşınır, duraklı kalan duraklı kalır (apply_schedules durumu korur). Yeniden uygulanabilir."""
+    import uuid
+
+    from hisar_core.durable import make_client
+    from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
+    from modules.harness.contract import TASK_APP, TASK_QUEUE, TASK_WORKFLOW
+    from modules.harness.domain.tasks import schedule_name
+
+    client = make_client(urls["app"])
+    tasks = {uuid.uuid4(): "ACTIVE", uuid.uuid4(): "PAUSED"}
+    names = [schedule_name(t) for t in tasks]
+    try:
+        for task_id, status in tasks.items():              # eski kuyrukta (bugünkü kayıt biçimi)
+            await client.create_schedule_async(schedule_name=schedule_name(task_id), workflow_name=TASK_WORKFLOW,
+                                               schedule="0 8 * * *", context={"task_id": str(task_id)},
+                                               cron_timezone="Europe/Istanbul", queue_name="tasks",
+                                               application_name=TASK_APP)
+            if status == "PAUSED":
+                client.pause_schedule(schedule_name(task_id))
+        scheduler = DbosTaskScheduler(client)
+        assert await scheduler.repoint_queue() >= len(tasks)
+        rows = {s["schedule_name"]: s for s in await client.list_schedules_async(schedule_name_prefix=names)}
+        assert {n: (rows[n]["queue_name"], rows[n]["status"]) for n in names} == {
+            schedule_name(t): (TASK_QUEUE, status) for t, status in tasks.items()}
+        assert rows[names[0]]["cron_timezone"] == "Europe/Istanbul" and rows[names[0]]["schedule"] == "0 8 * * *"
+        assert await scheduler.repoint_queue() == 0
+    finally:
+        for name in names:
+            client.delete_schedule(name)
+        client.destroy()
