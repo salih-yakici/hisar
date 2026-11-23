@@ -78,11 +78,14 @@ export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {
               submitLabel={create.isPending ? t("Oluşturuluyor…") : t("Oluştur ve bağlantı al")}
               pending={create.isPending || invite.isPending}
               error={create.error}
-              onSubmit={async (body) => {
-                const voice = await create.mutateAsync(body)
-                setMode(null)
-                sendLink(voice)
-              }}
+              onSubmit={(body) =>
+                create.mutate(body, {
+                  onSuccess: (voice) => {
+                    setMode(null)
+                    sendLink(voice)
+                  },
+                })
+              }
               onCancel={() => setMode(null)}
             />
           </section>
@@ -151,10 +154,7 @@ function VoiceRow({
           submitLabel={update.isPending ? t("Kaydediliyor…") : t("Kaydet")}
           pending={update.isPending}
           error={update.error}
-          onSubmit={async (body) => {
-            await update.mutateAsync({ id: v.id, body })
-            setEditing(false)
-          }}
+          onSubmit={(body) => update.mutate({ id: v.id, body }, { onSuccess: () => setEditing(false) })}
           onCancel={() => setEditing(false)}
         />
       </li>

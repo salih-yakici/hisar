@@ -39,7 +39,9 @@ function Row({ phrase: p }: { phrase: OpsWaitPhrase }) {
       canEdit
       pending={update.isPending}
       error={update.error}
-      onSave={(status, phrases) => update.mutateAsync({ kind: p.kind, status, phrases: phrases ?? [] })}
+      onSave={(status, phrases, done) =>
+        update.mutate({ kind: p.kind, status, phrases: phrases ?? [] }, { onSuccess: done })
+      }
     />
   )
 }

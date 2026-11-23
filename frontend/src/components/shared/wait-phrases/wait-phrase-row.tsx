@@ -55,8 +55,9 @@ export function WaitPhraseRow({
   canEdit: boolean
   pending: boolean
   error: unknown
-  onSave: (status: StatusLine, phrases: string[] | null) => Promise<unknown>
-  onReset?: () => Promise<unknown>
+  /** Kayıt başarılı olunca `done` çağrılır (düzenleme kapanır); hata `error` ile satırın altında. */
+  onSave: (status: StatusLine, phrases: string[] | null, done: () => void) => void
+  onReset?: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
@@ -79,13 +80,8 @@ export function WaitPhraseRow({
     setEditing(true)
   }
 
-  async function save() {
-    try {
-      await onSave(voice ? null : statusText.trim() || null, lines.length ? lines : null)
-      setEditing(false)
-    } catch {
-      // hata aşağıda
-    }
+  function save() {
+    onSave(voice ? null : statusText.trim() || null, lines.length ? lines : null, () => setEditing(false))
   }
 
   return (
@@ -102,7 +98,7 @@ export function WaitPhraseRow({
         {canEdit && !editing && (
           <span className="flex items-center gap-1">
             {custom && onReset && (
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => void onReset()}>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={onReset}>
                 {t("Varsayılana dön")}
               </Button>
             )}
@@ -151,7 +147,7 @@ export function WaitPhraseRow({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" disabled={pending || tooMany} onClick={() => void save()}>
+            <Button type="button" disabled={pending || tooMany} onClick={save}>
               {pending ? t("Kaydediliyor…") : t("Kaydet")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setEditing(false)}>

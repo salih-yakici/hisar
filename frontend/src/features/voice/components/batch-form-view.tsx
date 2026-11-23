@@ -22,7 +22,8 @@ export function BatchFormView({
 }: {
   pending: boolean
   error: unknown
-  onSubmit: (body: BatchInput) => Promise<unknown>
+  /** Hata `error` ile formun altında. */
+  onSubmit: (body: BatchInput) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
@@ -32,13 +33,7 @@ export function BatchFormView({
     defaultValues: { name: "", language: "tr", questions: "", night: false },
   })
   const { errors } = form.formState
-  const submit = form.handleSubmit(async (v) => {
-    try {
-      await onSubmit(toBatchBody(v))
-    } catch {
-      // hata aşağıda
-    }
-  })
+  const submit = form.handleSubmit((v) => onSubmit(toBatchBody(v)))
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4 rounded-xl border bg-card p-5">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

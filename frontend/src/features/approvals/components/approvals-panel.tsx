@@ -109,14 +109,8 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
   const busy = approve.isPending || reject.isPending || withdraw.isPending
   const error = approve.error ?? reject.error ?? withdraw.error
 
-  const run = async (action: () => Promise<unknown>, done: string) => {
-    try {
-      await action()
-      toast.success(done)
-    } catch {
-      // hata kartta
-    }
-  }
+  // Hata kartta (mutasyon durumu); başarıda bildirim
+  const notify = (done: string) => ({ onSuccess: () => toast.success(done) })
   return (
     <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -200,7 +194,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
               size="sm"
               variant="outline"
               disabled={busy}
-              onClick={() => void run(() => withdraw.mutateAsync(r.id), t("İstek geri çekildi."))}
+              onClick={() => withdraw.mutate(r.id, notify(t("İstek geri çekildi.")))}
             >
               <Undo2Icon aria-hidden /> {t("Geri çek")}
             </Button>
@@ -223,9 +217,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
                 size="sm"
                 variant="destructive"
                 disabled={busy || !note.trim()}
-                onClick={() =>
-                  void run(() => reject.mutateAsync({ id: r.id, note: note.trim() }), t("İstek reddedildi."))
-                }
+                onClick={() => reject.mutate({ id: r.id, note: note.trim() }, notify(t("İstek reddedildi.")))}
               >
                 <XIcon aria-hidden /> {t("Reddet")}
               </Button>
@@ -239,7 +231,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
             <Button
               size="sm"
               disabled={busy}
-              onClick={() => void run(() => approve.mutateAsync(r.id), t("Onaylandı ve uygulandı."))}
+              onClick={() => approve.mutate(r.id, notify(t("Onaylandı ve uygulandı.")))}
               aria-label={t("{{target}} isteğini onayla", { target: r.target_label })}
             >
               <CheckIcon aria-hidden /> {t("Onayla ve uygula")}

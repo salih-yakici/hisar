@@ -74,10 +74,14 @@ export function CentralLexiconPanel() {
           submitLabel={add.isPending ? t("Ekleniyor…") : t("Ekle")}
           pending={add.isPending}
           error={add.error}
-          onSubmit={async (body) => {
-            const created = await add.mutateAsync(body)
-            toast.success(t("{{term}} merkezi sözlüğe eklendi.", { term: created.term }))
-          }}
+          onSubmit={(body, done) =>
+            add.mutate(body, {
+              onSuccess: (created) => {
+                toast.success(t("{{term}} merkezi sözlüğe eklendi.", { term: created.term }))
+                done()
+              },
+            })
+          }
         />
       </section>
       <section aria-label={t("Kayıtlar")} className="flex flex-col gap-3">
@@ -150,10 +154,7 @@ function EntryRow({ entry: e }: { entry: OpsCentralLexicon }) {
           submitLabel={update.isPending ? t("Kaydediliyor…") : t("Kaydet")}
           pending={update.isPending}
           error={update.error}
-          onSubmit={async (body) => {
-            await update.mutateAsync({ id: e.id, body })
-            setEditing(false)
-          }}
+          onSubmit={(body) => update.mutate({ id: e.id, body }, { onSuccess: () => setEditing(false) })}
           onCancel={() => setEditing(false)}
         />
       </li>
@@ -232,7 +233,8 @@ function CentralTermForm({
   submitLabel: string
   pending: boolean
   error: unknown
-  onSubmit: (body: OpsCentralLexiconInput) => Promise<unknown>
+  /** Kayıt başarılı olunca `done` çağrılır; hata `error` ile formun altında. */
+  onSubmit: (body: OpsCentralLexiconInput, done: () => void) => void
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
@@ -242,14 +244,7 @@ function CentralTermForm({
     defaultValues: initial ?? EMPTY,
   })
   const { errors } = form.formState
-  const submit = form.handleSubmit(async (v) => {
-    try {
-      await onSubmit(toCentralBody(v))
-      if (!initial) form.reset(EMPTY)
-    } catch {
-      // hata aşağıda
-    }
-  })
+  const submit = form.handleSubmit((v) => onSubmit(toCentralBody(v), () => !initial && form.reset(EMPTY)))
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-[1fr_1fr_12rem]">

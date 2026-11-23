@@ -60,8 +60,8 @@ function Row({ phrase: p, canEdit }: { phrase: TenantWaitPhrase; canEdit: boolea
       canEdit={canEdit}
       pending={save.isPending || reset.isPending}
       error={save.error ?? reset.error}
-      onSave={(status, phrases) => save.mutateAsync({ kind: p.kind, status, phrases })}
-      onReset={() => reset.mutateAsync(p.kind)}
+      onSave={(status, phrases, done) => save.mutate({ kind: p.kind, status, phrases }, { onSuccess: done })}
+      onReset={() => reset.mutate(p.kind)}
     />
   )
 }

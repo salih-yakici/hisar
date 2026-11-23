@@ -81,16 +81,12 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
     withUser: canWrite && write,
   })
 
-  async function onSave() {
-    try {
-      await save.mutateAsync({
-        id: assistant.id,
-        body: { enabled, allowed_origins: list, write_enabled: canWrite && write, environment },
-      })
-      toast.success(enabled ? t("Gömme açıldı.") : t("Gömme kapatıldı."))
-    } catch {
-      // hata aşağıda
-    }
+  // Hata mutasyon durumunda, aşağıda gösterilir
+  function onSave() {
+    save.mutate(
+      { id: assistant.id, body: { enabled, allowed_origins: list, write_enabled: canWrite && write, environment } },
+      { onSuccess: () => toast.success(enabled ? t("Gömme açıldı.") : t("Gömme kapatıldı.")) }
+    )
   }
 
   return (
@@ -158,7 +154,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
             <Switch checked={write} onCheckedChange={setWrite} aria-label={t("Pencerede onaylı yazmaya izin ver")} />
           </label>
         )}
-        <Button type="button" className="self-start" disabled={!dirty || save.isPending} onClick={() => void onSave()}>
+        <Button type="button" className="self-start" disabled={!dirty || save.isPending} onClick={onSave}>
           {save.isPending ? t("Kaydediliyor…") : t("Gömme ayarını kaydet")}
         </Button>
       </div>

@@ -26,7 +26,8 @@ export function LexiconEntryForm({
   submitLabel: string
   pending: boolean
   error: unknown
-  onSubmit: (body: LexiconInput) => Promise<unknown>
+  /** Kayıt başarılı olunca `done` çağrılır; hata `error` ile formun altında. */
+  onSubmit: (body: LexiconInput, done: () => void) => void
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
@@ -36,14 +37,11 @@ export function LexiconEntryForm({
     defaultValues: { kind, term: "", reading: "", caseSensitive: false, note: "", ...initial },
   })
   const { errors } = form.formState
-  const submit = form.handleSubmit(async (v) => {
-    try {
-      await onSubmit(toLexiconBody(v))
+  const submit = form.handleSubmit((v) =>
+    onSubmit(toLexiconBody(v), () => {
       if (!initial) form.reset({ kind, term: "", reading: "", caseSensitive: false, note: "" })
-    } catch {
-      // hata aşağıda
-    }
-  })
+    })
+  )
   const tts = kind === "tts"
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-3">

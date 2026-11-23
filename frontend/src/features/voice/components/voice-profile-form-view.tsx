@@ -24,7 +24,8 @@ export function VoiceProfileFormView({
   submitLabel: string
   pending: boolean
   error: unknown
-  onSubmit: (body: VoiceProfileInput) => Promise<unknown>
+  /** Hata `error` ile formun altında. */
+  onSubmit: (body: VoiceProfileInput) => void
   onCancel?: () => void
 }) {
   const { t } = useTranslation()
@@ -35,13 +36,7 @@ export function VoiceProfileFormView({
     defaultValues: initial ?? { name: "", ownerName: "", description: "", allowedKeys: [] },
   })
   const { errors } = form.formState
-  const submit = form.handleSubmit(async (v) => {
-    try {
-      await onSubmit(toVoiceBody(v))
-    } catch {
-      // hata aşağıda
-    }
-  })
+  const submit = form.handleSubmit((v) => onSubmit(toVoiceBody(v)))
   const keyNames = keys.data ?? []
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4">

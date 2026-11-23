@@ -111,10 +111,14 @@ function KindSection({
             submitLabel={add.isPending ? t("Ekleniyor…") : t("Ekle")}
             pending={add.isPending}
             error={add.error}
-            onSubmit={async (body) => {
-              const created = await add.mutateAsync(body)
-              toast.success(t("{{term}} sözlüğe eklendi.", { term: created.term }))
-            }}
+            onSubmit={(body, done) =>
+              add.mutate(body, {
+                onSuccess: (created) => {
+                  toast.success(t("{{term}} sözlüğe eklendi.", { term: created.term }))
+                  done()
+                },
+              })
+            }
           />
         </section>
       )}
@@ -146,10 +150,7 @@ function EntryRow({ entry: e, canManage }: { entry: LexiconEntry; canManage: boo
           submitLabel={update.isPending ? t("Kaydediliyor…") : t("Kaydet")}
           pending={update.isPending}
           error={update.error}
-          onSubmit={async (body) => {
-            await update.mutateAsync({ id: e.id, body })
-            setEditing(false)
-          }}
+          onSubmit={(body) => update.mutate({ id: e.id, body }, { onSuccess: () => setEditing(false) })}
           onCancel={() => setEditing(false)}
         />
       </li>

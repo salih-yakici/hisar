@@ -8,7 +8,7 @@ const props = { pending: false, error: null, canEdit: true }
 
 describe("bekleme ifadesi satırı", () => {
   it("kurum ekranı: varsayılanı gösterir, boş alan varsayılana kalır, satırlar cümle olur", async () => {
-    const onSave = vi.fn(() => Promise.resolve())
+    const onSave = vi.fn()
     render(
       <ul>
         <WaitPhraseRow
@@ -30,11 +30,11 @@ describe("bekleme ifadesi satırı", () => {
       "Dosyalara bakıyorum.{enter}{enter} Hemen "
     )
     await userEvent.click(screen.getByRole("button", { name: "Kaydet" }))
-    expect(onSave).toHaveBeenCalledWith(null, ["Dosyalara bakıyorum.", "Hemen"])
+    expect(onSave).toHaveBeenCalledWith(null, ["Dosyalara bakıyorum.", "Hemen"], expect.any(Function))
   })
 
   it("ses türünde durum satırı yok; kurumun ifadesinde varsayılana dönülür; yetkisiz düzenleyemez", async () => {
-    const onReset = vi.fn(() => Promise.resolve())
+    const onReset = vi.fn()
     const { rerender } = render(
       <ul>
         <WaitPhraseRow

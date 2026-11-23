@@ -27,10 +27,11 @@ export function BatchesPanel() {
       pending={create.isPending}
       error={create.error}
       onCancel={() => setCreating(false)}
-      onSubmit={async (body) => {
-        const batch = await create.mutateAsync(body)
-        await navigate({ to: "/voice/batches/$batchId", params: { batchId: batch.id } })
-      }}
+      onSubmit={(body) =>
+        create.mutate(body, {
+          onSuccess: (batch) => void navigate({ to: "/voice/batches/$batchId", params: { batchId: batch.id } }),
+        })
+      }
     />
   ) : null
 

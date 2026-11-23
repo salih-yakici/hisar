@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { toast } from "sonner"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { OpsCentralLexicon } from "../types"
@@ -90,5 +91,17 @@ describe("merkezi sözlük paneli", () => {
       ])
     )
     expect(await screen.findByRole("alert")).toHaveTextContent("merkezi sözlükte zaten var")
+    expect(screen.getByLabelText("Yazılış")).toHaveValue("POS")
+  })
+
+  it("başarılı eklemede bildirim çıkar ve form boşalır; hatada yazılan kalır", async () => {
+    withApi()
+    renderPanel()
+    await screen.findByText("ridja")
+    await userEvent.type(screen.getByLabelText("Yazılış"), "POS")
+    await userEvent.type(screen.getByLabelText("Okunuş"), "pos")
+    await userEvent.click(screen.getByRole("button", { name: "Ekle" }))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("POS merkezi sözlüğe eklendi."))
+    expect(screen.getByLabelText("Yazılış")).toHaveValue("")
   })
 })
