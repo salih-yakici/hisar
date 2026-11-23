@@ -8,6 +8,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from modules.harness.ports import MemoryScope
 from modules.harness.services.long_memory import SETTINGS_KEY, assistant_namespace, settings_namespace, user_prefix
 
 LIST_MAX = 500
@@ -18,7 +19,7 @@ def _prefix(namespace: tuple[str, ...]) -> str:
 
 
 class MemoryService:
-    def __init__(self, scope) -> None:
+    def __init__(self, scope: MemoryScope) -> None:
         self._scope = scope
 
     def _mine(self, actor: Principal) -> str:

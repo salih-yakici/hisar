@@ -99,7 +99,7 @@ class CodeTools:
         self._runs = 0
 
     def schemas(self) -> list[dict[str, Any]]:
-        out = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
+        out: list[dict[str, Any]] = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
         desc = SCHEMAS["run_code"]["description"]
         if self._domains:
             desc = desc.replace("Ağ yok, paket", "Paket") + NETWORK_HINT.format(", ".join(self._domains[:20]))
@@ -149,9 +149,10 @@ class CodeTools:
                     if not found:
                         return "Sonuç boş.", None
                     return "\n".join(f"- {p} ({_size(s)})" for p, s in found[:200]), None
+                case _:
+                    raise CodeToolError(f"Bilinmeyen araç: {name}")
         except AppError as exc:
             raise CodeToolError(exc.message) from None
-        raise CodeToolError(f"Bilinmeyen araç: {name}")
 
     async def _exec(self, session: str, args: dict[str, Any]) -> tuple[str, ExecOutcome]:
         code = str(args.get("code") or "")

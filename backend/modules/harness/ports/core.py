@@ -1,5 +1,7 @@
 """harness modülünün çekirdek portları (ANAYASA §4; M7: süreçten modüle): model geçidi, eşzamanlılık kapısı, arama,
-bekleyen işlemler, MCP araçları, koşu kaydı ve deposu, dosya deposu, webhook; portalın kiracı işlemi birimi."""
+bekleyen işlemler, MCP araçları, koşu kaydı ve deposu, dosya deposu, webhook; portalın kiracı işlemi birimi.
+Sözleşmesi başka modülde olan portlar (connections, knowledge, platform, sandbox, studio; HS 4a) `X as X` importuyla
+buradan yeniden dışa aktarılır."""
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
@@ -10,15 +12,9 @@ from uuid import UUID
 from hisar_core.jobs import Job, Jobs, Subscription
 from hisar_core.limits import Limit
 from hisar_core.processes import RUNS_APP
-from modules.connections.contract import (  # sözleşmeler (HS 4a), port olarak yeniden dışa aktarılır
-    CatalogTool as CatalogTool,
-)
-from modules.connections.contract import (
-    McpServer as McpServer,
-)
-from modules.connections.contract import (
-    ToolCatalog as ToolCatalog,
-)
+from modules.connections.contract import CatalogTool as CatalogTool
+from modules.connections.contract import McpServer as McpServer
+from modules.connections.contract import ToolCatalog as ToolCatalog
 from modules.conversations.contract import ThreadDeleted
 from modules.harness.contract import (
     HARNESS_EVENTS_QUEUE,
@@ -31,50 +27,24 @@ from modules.harness.contract import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
-from modules.knowledge.contract import (
-    DocumentInfo as DocumentInfo,
-)
-from modules.knowledge.contract import (
-    DocumentText as DocumentText,
-)
-from modules.knowledge.contract import (
-    Library as Library,
-)
-from modules.knowledge.contract import (
-    SearchGateway as SearchGateway,
-)
-from modules.knowledge.contract import (
-    SearchHit as SearchHit,
-)
-from modules.platform.contract import (  # port sözleşmesi platformun (HS)
-    AuditLog as AuditLog,
-)
-from modules.platform.contract import (
-    Members as Members,
-)
-from modules.platform.contract import (
-    TenantAccount as TenantAccount,
-)
-from modules.platform.contract import (
-    TenantGuard as TenantGuard,
-)
-from modules.platform.contract import (
-    TenantLimits as TenantLimits,
-)
-from modules.sandbox.contract import ExecOutcome as ExecOutcome  # Sandbox (ADR-042): sözleşme sandbox modülünde
+from modules.knowledge.contract import DocumentInfo as DocumentInfo
+from modules.knowledge.contract import DocumentText as DocumentText
+from modules.knowledge.contract import Library as Library
+from modules.knowledge.contract import SearchGateway as SearchGateway
+from modules.knowledge.contract import SearchHit as SearchHit
+from modules.platform.contract import AuditLog as AuditLog
+from modules.platform.contract import Members as Members
+from modules.platform.contract import TenantAccount as TenantAccount
+from modules.platform.contract import TenantGuard as TenantGuard
+from modules.platform.contract import TenantLimits as TenantLimits
+from modules.sandbox.contract import ExecOutcome as ExecOutcome
 from modules.sandbox.contract import Sandboxes
 from modules.sandbox.contract import SandboxPolicy as SandboxPolicy
-from modules.studio.contract import (
-    AssistantCatalog as AssistantCatalog,
-)
-from modules.studio.contract import (
-    AssistantLookup as AssistantLookup,
-)
-from modules.studio.contract import (
-    StoredAssistant as StoredAssistant,
-)
+from modules.studio.contract import AssistantCatalog as AssistantCatalog
+from modules.studio.contract import AssistantLookup as AssistantLookup
+from modules.studio.contract import StoredAssistant as StoredAssistant
 
-Sandbox = Sandboxes  # harness'ın port adı
+Sandbox = Sandboxes  # harness'ın port adı (ADR-042)
 
 class ModelGateway(Protocol):
     """Model çağrısı. Her metot CallerKey ister: servis anahtarıyla çağrı yapmanın yolu yok."""

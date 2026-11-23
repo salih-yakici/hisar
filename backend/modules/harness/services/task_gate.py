@@ -3,6 +3,7 @@ ve bağlantı kimliği (connections), değerlendirme (evaluation) — sözleşme
 Portal (kapı listesi, istek, onay) ve tetik (yeniden denetim) aynı yolu kullanır."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -20,9 +21,11 @@ from modules.harness.domain.autonomy import (
     check_full,
 )
 from modules.harness.domain.tasks import AUTONOMOUS, FULL, AgentTask
+from modules.harness.ports import TaskUnit
 
 
-async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[list[GateCheck], dict[str, Any]]:
+async def gate_checks(uow: TaskUnit, task: AgentTask,
+                      level: int = AUTONOMOUS) -> tuple[list[GateCheck], dict[str, Any]]:
     """Kapının satırları ve dondurulacak hâl (istek parmak izi için). Asistan yoksa / yayında değilse kural yok.
     `level` 4 (OT O4): araçlar onaylı yazma listesinden, ölçüm eşiği daha sıkı, kademe 3 geçmişi ve kurum izni."""
     full = level == FULL
@@ -66,7 +69,7 @@ async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[li
     return check(tools, facts, thresholds, now, full=full) + extra, frozen
 
 
-async def _full_checks(uow, task: AgentTask, limits, now: datetime) -> list[GateCheck]:
+async def _full_checks(uow: TaskUnit, task: AgentTask, limits: Mapping[Limit, int], now: datetime) -> list[GateCheck]:
     window = max(1, limits[Limit.TASK_FULL_MIN_DAYS])
     since, lowerings, writes, failed = await uow.tasks.autonomy_history(task.id, window)
     return check_full(History(task.level, since, lowerings, writes, failed),

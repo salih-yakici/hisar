@@ -19,7 +19,9 @@ from langchain_core.messages import (
     AIMessageChunk,
     BaseMessage,
     HumanMessage,
+    InvalidToolCall,
     SystemMessage,
+    ToolCall,
     ToolMessage,
 )
 from langchain_core.messages.ai import UsageMetadata
@@ -57,8 +59,8 @@ class GatewayChatModel(BaseChatModel):
     def _get_ls_params(self, stop: list[str] | None = None, **kwargs: Any) -> LangSmithParams:
         return LangSmithParams(ls_provider=PROVIDER, ls_model_name=self.model_name, ls_model_type="chat")
 
-    def bind_tools(self, tools: Sequence[dict[str, Any] | type | Callable | BaseTool], *, tool_choice: Any = None,
-                   **kwargs: Any):
+    def bind_tools(self, tools: Sequence[dict[str, Any] | type | Callable[..., Any] | BaseTool], *,
+                   tool_choice: Any = None, **kwargs: Any):
         return self.bind(tools=[_openai_tool(t) for t in tools], **kwargs)
 
     # --- gövde ------------------------------------------------------------------------------------------
@@ -104,7 +106,7 @@ class GatewayChatModel(BaseChatModel):
                     await run_manager.on_llm_new_token(text, chunk=piece)
                 yield piece
         final = acc.message()
-        calls = final.get("tool_calls") or []
+        calls: list[dict[str, Any]] = final.get("tool_calls") or []
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
             tool_call_chunks=[{"name": c["function"]["name"], "args": c["function"].get("arguments") or "",
@@ -134,9 +136,10 @@ def to_openai(m: BaseMessage) -> dict[str, Any]:
 def from_openai(message: dict[str, Any]) -> AIMessage:
     """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
     modelden düzeltmesini ister (ADR-050)."""
-    calls, invalid = [], []
+    calls: list[ToolCall] = []
+    invalid: list[InvalidToolCall] = []
     for i, c in enumerate(message.get("tool_calls") or ()):
-        fn = c.get("function") or {}
+        fn: dict[str, Any] = c.get("function") or {}
         raw = fn.get("arguments")
         call_id = c.get("id") or f"call_{i}"
         try:

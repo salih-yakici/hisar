@@ -8,7 +8,7 @@ Kademe 2'de işlem sahibinin onay kutusuna düşer; karar portaldan, sahibine ye
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import datetime
 from typing import Any
 from uuid import UUID
@@ -20,7 +20,7 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.harness.contract import TASK_APP, TASK_ONCE_WORKFLOW, TASK_QUEUE, AgentRunStatus
 from modules.harness.domain.tasks import AUTONOMOUS, AgentTask, TaskApproval, TaskDraft, TaskRun, TaskTranscript, clean
-from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope
+from modules.harness.ports import TaskRunStarter, TaskScheduler, TaskScope, TaskUnit
 from modules.harness.services.task_fire import TaskFire, TaskKey, owner_key, require_found
 from modules.studio.contract import can_use
 
@@ -46,7 +46,7 @@ def task_job(tenant_id: UUID, task_id: UUID, level: int | None = None, event_id:
 
 
 
-def _result_email_allowed(draft: TaskDraft, limits) -> None:
+def _result_email_allowed(draft: TaskDraft, limits: Mapping[Limit, int]) -> None:
     """TB3 (K-E): sonucu e-postayla gönderme kurumda açık değilse seçilemez (gönderimde de yeniden bakılır)."""
     if draft.email_result and not limits[Limit.TASK_RESULT_EMAIL]:
         raise AppError("task_result_email_disabled", 409,
@@ -253,7 +253,7 @@ class TaskService:
         return True
 
 
-async def _usable(uow, actor: Principal, assistant_id: UUID) -> None:
+async def _usable(uow: TaskUnit, actor: Principal, assistant_id: UUID) -> None:
     """Görev yalnızca yayındaki, arşivde olmayan ve oluşturanın kullanabildiği asistanla (AY)."""
     assistant = await uow.assistants.get(assistant_id)
     if assistant is None or not can_use(manager=_manager(actor), groups=actor.groups, grants=assistant.grants):

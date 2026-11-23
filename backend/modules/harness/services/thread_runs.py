@@ -18,6 +18,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.conversations.contract import Thread
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
@@ -98,12 +99,14 @@ class ThreadRunService:
             raise AppError("run_active", 409, "Süren koşu silinemez; önce iptal et")
 
     # --- iç ------------------------------------------------------------------------------------------------
-    async def _prepare(self, caller: CallerKey, thread_id: str, payload: object) -> tuple:
+    async def _prepare(self, caller: CallerKey, thread_id: str,
+                       payload: object) -> tuple[Thread, dict[str, Any], dict[str, Any] | None]:
         thread = await self._threads.owned(caller, thread_id)
         req = parse_thread_run(payload)
         last = await self._store.last_thread_run(caller.tenant_id, thread.id)
         waiting = last is not None and last.status == AgentRunStatus.REQUIRES_ACTION
-        command = None
+        command: dict[str, Any] | None = None
+        messages: list[Any]
         if req.decision is not None:
             if not waiting or last is None or last.required_action is None:
                 raise AppError("thread_not_interrupted", 409, "Thread onay beklemiyor")
@@ -113,7 +116,7 @@ class ThreadRunService:
             if waiting:
                 raise AppError("thread_interrupted", 409, "Thread onay bekliyor; command.resume ile karar ver")
             messages = req.messages
-        run_input = {"messages": messages, "metadata": req.metadata, "multitask_strategy": req.strategy,
+        run_input: dict[str, Any] = {"messages": messages, "metadata": req.metadata, "multitask_strategy": req.strategy,
                      "assistant_id": req.assistant}
         await self._threads.touch(caller, thread)                # kullanılan thread saklamada silinmez
         if is_array(req.context.get("collection_ids")):
@@ -128,12 +131,12 @@ class ThreadRunService:
             run_input["webhook_id"] = str(hook)
         return thread, run_input, command
 
-    async def _enqueue(self, caller: CallerKey, thread, run_input: dict[str, Any],
+    async def _enqueue(self, caller: CallerKey, thread: Thread, run_input: dict[str, Any],
                        command: dict[str, Any] | None) -> Run:
         return await self._runs.enqueue(caller, uuid.uuid4(), run_input["assistant_id"], run_input, {},
                                         thread_id=thread.id, command=command)
 
-    async def _start_here(self, caller: CallerKey, thread, run_input: dict[str, Any],
+    async def _start_here(self, caller: CallerKey, thread: Thread, run_input: dict[str, Any],
                           command: dict[str, Any] | None) -> Run:
         """Thread boşsa bu süreçte (running); meşgulse `reject` 409, `enqueue` arka plana."""
         run = await self._store.start_thread_run(caller.tenant_id, uuid.uuid4(), thread.id, key_ref(caller.key),
@@ -157,7 +160,8 @@ class ThreadRunService:
                     if name == "metadata":
                         yield _event("metadata", {"run_id": str(run.id), "thread_id": str(run.thread_id)})
                     elif name == "values":
-                        answer = ((data.get("messages") or [{}])[-1]).get("content") or ""
+                        messages: list[Any] = data.get("messages") or [{}]
+                        answer = messages[-1].get("content") or ""
                         status, output, required = outcome_of(data.get("hisar") or {}, answer)
                         done = await self._runs.settle(await self._store.update(run.tenant_id, run.id, status,
                                                                                 output, required))
@@ -236,7 +240,8 @@ def _event(name: str, data: object) -> bytes:
 
 def _events(raw: bytes) -> list[tuple[str, Any]]:
     """SSE parçaları: (olay adı, JSON değeri)."""
-    out, name = [], None
+    out: list[tuple[str, Any]] = []
+    name: str | None = None
     for line in raw.decode("utf-8", errors="replace").splitlines():
         if line.startswith("event: "):
             name = line[7:].strip()

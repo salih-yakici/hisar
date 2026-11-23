@@ -33,4 +33,5 @@ async def sealed_thread(saver: Any, thread: str | None) -> bool:
     if thread is None:
         return False
     last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
-    return bool(last is not None and (last.metadata or {}).get(SEALED_KEY))
+    meta: dict[str, Any] = (last.metadata or {}) if last is not None else {}
+    return bool(meta.get(SEALED_KEY))

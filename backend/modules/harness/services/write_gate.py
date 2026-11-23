@@ -34,10 +34,10 @@ from modules.harness.services.tool_middleware import (
     Handler,
     ToolRules,
     ToolRun,
-    _args,
-    _ctx,
-    _message,
+    call_args,
+    call_context,
     step_args,
+    tool_message,
 )
 from modules.harness.services.toolbox import McpBinding
 
@@ -60,7 +60,7 @@ def untrusted_seen(messages: list[BaseMessage]) -> bool:
 
 def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
     """Asistan ayarı açık, bu kanalda onay mümkün ve bu koşunun ilk planı (ilerleme güncellemeleri sorulmaz)."""
-    ctx = _ctx(request)
+    ctx = call_context(request)
     if not run.assistant.plan_approval or not ctx.approvals_ready or run.pending is None or run.thread is None \
             or (ctx.channel == Channel.TASK and ctx.caller.task_level >= AUTONOMOUS):
         return False
@@ -87,7 +87,7 @@ class WriteGate(AgentMiddleware):
             return special
         if binding is None or not binding.write:
             return await handler(request)
-        args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
+        args, call_id, ctx = call_args(request), str(request.tool_call.get("id") or ""), call_context(request)
         if run.write == "dry_run":
             return await self._dry_run(request, binding, args, ctx)
         forced = call_id in self._rules.forced
@@ -105,13 +105,13 @@ class WriteGate(AgentMiddleware):
         else:
             approval = await self._await_approval(binding, args, call_id, ctx)
             if isinstance(approval, str):
-                return _message(request, approval)
+                return tool_message(request, approval)
             action_id, edited = approval
             if edited is not None:                  # düzenle (OT O4): kurum kuralı yeni argümanla yeniden
                 blocked = await self._denied(binding, edited, ctx)
                 if blocked is not None:
                     run.result.decision = ActionDecision(action_id, ActionStatus.REJECTED)
-                    return _message(request, blocked)
+                    return tool_message(request, blocked)
                 request = request.override(tool_call={**request.tool_call, "args": edited})
         response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
         await self._settle(response, ctx, auto_write, action_id)
@@ -125,11 +125,11 @@ class WriteGate(AgentMiddleware):
             return await self._card_approval(PLAN_BINDING, request, handler)
         if name == PROPOSE_MEMORY:
             if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
-                return _message(request, NOT_ALLOWED)
+                return tool_message(request, NOT_ALLOWED)
             return await self._card_approval(MEMORY_BINDING, request, handler)
         if name == REMEMBER_USER and request.tool is not None and untrusted_seen(request.state["messages"]):
-            if not _ctx(request).approvals_ready or run.pending is None or run.thread is None:
-                return _message(request, NOT_ALLOWED)
+            if not call_context(request).approvals_ready or run.pending is None or run.thread is None:
+                return tool_message(request, NOT_ALLOWED)
             return await self._card_approval(USER_MEMORY_BINDING, request, handler)
         return _NOT_CARD
 
@@ -152,10 +152,10 @@ class WriteGate(AgentMiddleware):
     async def _card_approval(self, binding: McpBinding, request: ToolCallRequest, handler: Handler) -> Any:
         """İlk plan (AM3) ve asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla
         aynı. Reddedilirse yazılmaz, model nota göre sürer."""
-        approval = await self._await_approval(binding, _args(request), str(request.tool_call.get("id") or ""),
-                                              _ctx(request))
+        approval = await self._await_approval(binding, call_args(request), str(request.tool_call.get("id") or ""),
+                                              call_context(request))
         if isinstance(approval, str):
-            return _message(request, approval)
+            return tool_message(request, approval)
         action_id, edited = approval
         if edited is not None:
             request = request.override(tool_call={**request.tool_call, "args": edited})
@@ -191,7 +191,7 @@ class WriteGate(AgentMiddleware):
         shown = step_args(binding.step, args, ctx.caller)
         await run.add_step(Step(binding.step, shown, True, None, dry_run=True))
         log.info("agent.tool", extra={"tool": "mcp", "ok": True, "dry_run": True})
-        return _message(request, "[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı "
+        return tool_message(request, "[kuru çalıştırma]\nİşlem yapılmadı (kuru çalıştırma). Gerçek kanalda kullanıcı "
                                  f"onayıyla şu çağrı yapılırdı: {binding.tool}("
                                  f"{json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin yapıldığını söyleme.")
 
@@ -217,11 +217,10 @@ class WriteGate(AgentMiddleware):
             if four_eyes:
                 ttl = max(ttl, await run.limits.get(tenant, Limit.FOUR_EYES_ACTION_TTL_S))
             # Kayıt kökün thread'i ve asistanıyla (ADR-054): karar kökte verilir, zincir oradan sürer
+            second: dict[str, Any] = {"four_eyes": True, "approvers": self._rules.second[raw_id]} if four_eyes else {}
             saved = await run.pending.propose(tenant, ctx.caller.user, approvals.slug, binding.connection_slug,
                                               binding.tool, args, ttl, thread_id=approvals.thread,
-                                              tool_call_id=call_id,
-                                              **({"four_eyes": True, "approvers": self._rules.second[raw_id]}
-                                                 if four_eyes else {}))
+                                              tool_call_id=call_id, **second)
             portal = ctx.caller.is_portal_chat
             run.result.pending_action = ProposedAction(saved.id, binding.connection, binding.tool, args,
                                                        saved.expires_at.isoformat(),

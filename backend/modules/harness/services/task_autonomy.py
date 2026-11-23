@@ -19,7 +19,7 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.harness.domain.autonomy import GateCheck, first_failure, passed
 from modules.harness.domain.tasks import AUTONOMOUS, FULL
-from modules.harness.ports import TaskScope
+from modules.harness.ports import TaskScope, TaskUnit
 from modules.harness.services.task_gate import gate_checks
 from modules.harness.services.tasks import visible
 from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, digest
@@ -112,7 +112,7 @@ class TaskAutonomyService:
         async with self._scope(actor.tenant_id) as uow:
             return await self._lower_all(uow, actor, "Tam otonomi kurumca durduruldu")
 
-    async def _lower_all(self, uow, actor: Principal, reason: str) -> int:
+    async def _lower_all(self, uow: TaskUnit, actor: Principal, reason: str) -> int:
         full = [t for t in await uow.tasks.all() if t.level == FULL]
         for t in full:
             await uow.tasks.set_level(t.id, AUTONOMOUS, reason)

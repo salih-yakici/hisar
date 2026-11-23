@@ -21,9 +21,9 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, NotRequired
+from typing import Annotated, Any, NotRequired, Protocol, cast
 
-from langchain.agents import create_agent
+from langchain import agents
 from langchain.agents.middleware import (
     AgentMiddleware,
     AgentState,
@@ -351,6 +351,12 @@ def context_budget(room: int, on_measure: Callable[[int], None],
                                     token_counter=TOKEN_COUNTER)
 
 
+class _AgentFactory(Protocol):
+    """`create_agent` aşırı yüklemelerinde kütüphanenin yazmadığı tip parametresi var (`BaseCheckpointSaver`; dış
+    kütüphane tip sınırı)."""
+    def create_agent(self, model: Any, tools: list[BaseTool], **options: Any) -> Any: ...
+
+
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
                 middleware: AgentMiddleware | Sequence[AgentMiddleware], checkpointer: Any = None,
                 context_schema: type | None = None, response_format: Any = None):
@@ -358,15 +364,17 @@ def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
     (onaylı yazma, ADR-044); yoksa durum saklanmaz. `context_schema`: çalıştırma bağlamının tipi (`runtime.context`,
     Ç3)."""
     layers = [middleware] if isinstance(middleware, AgentMiddleware) else list(middleware)
-    return create_agent(model, list(tools), system_prompt=system_prompt, middleware=layers,
-                        checkpointer=checkpointer, context_schema=context_schema, response_format=response_format)
+    return cast(_AgentFactory, agents).create_agent(
+        model, list(tools), system_prompt=system_prompt, middleware=layers, checkpointer=checkpointer,
+        context_schema=context_schema, response_format=response_format)
 
 
 def _tool_name(tool: Any) -> str | None:
     if isinstance(tool, BaseTool):
         return tool.name
     if is_object(tool):
-        return (tool.get("function") or {}).get("name") or tool.get("name")
+        fn: dict[str, Any] = tool.get("function") or {}
+        return fn.get("name") or tool.get("name")
     return getattr(tool, "name", None)
 
 

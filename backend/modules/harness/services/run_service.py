@@ -105,7 +105,8 @@ class RunService:
         t = caller.tenant_id
         req = parse_request(body, await self._limits.get(t, Limit.API_RUN_FILES_MAX),
                             await self._limits.get(t, Limit.API_RUN_FILE_MAX_BYTES))
-        input = {"messages": req.messages, "collection_ids": req.collection_ids, "files": sorted(req.files)}
+        input: dict[str, Any] = {"messages": req.messages, "collection_ids": req.collection_ids,
+                                 "files": sorted(req.files)}
         if req.max_tokens:
             input["max_tokens"] = req.max_tokens
         if req.end_user:
@@ -128,7 +129,8 @@ class RunService:
         b = body if is_object(body) else {}
         decision = parse_decision(b, action_id=action_id)          # approve | reject | edit | respond (OT O4)
         run = await self._get(caller, run_id)
-        waiting = (run.required_action or {}).get("action") or {}
+        required: dict[str, Any] = run.required_action or {}
+        waiting: dict[str, Any] = required.get("action") or {}
         if run.status != AgentRunStatus.REQUIRES_ACTION or str(waiting.get("id")) != str(action_id):
             raise AppError("run_not_waiting", 409, "Çalıştırma bu işlem için onay beklemiyor")
         command = {"action": wire(decision)}
@@ -263,7 +265,8 @@ class RunService:
                     if is_object(payload.get("hisar")) and payload["hisar"].get("type") == "step":
                         yield _event("run.step", {"run_id": str(run.id), "step": payload["hisar"]})
                     for choice in payload.get("choices") or ():
-                        delta = (choice.get("delta") or {}).get("content")
+                        part: dict[str, Any] = choice.get("delta") or {}
+                        delta = part.get("content")
                         if delta:
                             text.append(delta)
                             yield _event("run.delta", {"run_id": str(run.id), "delta": delta})
@@ -300,7 +303,7 @@ class RunService:
                     completion: dict[str, Any]) -> dict[str, Any]:
         """`/v1/chat/completions` onaya düştüyse (API anahtarı): çalıştırma kaydı açılır, yanıta
         `metadata.hisar.required_action` eklenir; devam `/v1/runs/{id}/actions/{aid}` ile."""
-        meta = completion.get("metadata") or {}
+        meta: dict[str, Any] = completion.get("metadata") or {}
         if not is_object(meta.get("pending_action")) or caller.is_portal_chat or caller.is_embed:
             return completion
         messages = [m for m in request_body.get("messages") or () if is_object(m)

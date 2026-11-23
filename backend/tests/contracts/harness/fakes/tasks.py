@@ -82,7 +82,7 @@ class FakeTasks:
         from dataclasses import replace
         self._all()[task_id] = (self._t, replace(self._mine()[task_id], level=level, lowered_reason=lowered_reason))
 
-    async def set_enabled(self, task_id, enabled, reason):
+    async def set_enabled(self, task_id, *, enabled, reason):
         from dataclasses import replace
         self._all()[task_id] = (self._t, replace(self._mine()[task_id], enabled=enabled,
                                                  paused_reason=None if enabled else reason))

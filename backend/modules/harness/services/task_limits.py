@@ -5,6 +5,7 @@ kararları operatörde kalır (görünür, değiştirilemez). Aynı kısıt sat�
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -50,9 +51,9 @@ class TaskLimitsService:
             history = await uow.limit_history.recent(HISTORY)
             autonomous = sum(1 for t in await uow.tasks.all() if t.level >= AUTONOMOUS) \
                 if self._count_autonomous else 0
-            last_by = {}
+            last_by: dict[str, str] = {}
             for h in history:                        # en yeni önce: anahtarın son değişikliği
-                last_by.setdefault(h["key"], str((h.get("detail") or {}).get("by") or ""))
+                last_by.setdefault(h["key"], _by(h))
             rows = [TaskLimitRow(k.value, group_of(k, self._groups), effective[k], uow.limits.default(k),
                                  BOUNDS[k][0] if k in BOUNDS else None, BOUNDS[k][1] if k in BOUNDS else None,
                                  actor.can(Perm.TASK_LIMITS) and k in self._editable_keys,
@@ -73,7 +74,7 @@ class TaskLimitsService:
         async with self._scope(actor.tenant_id) as uow:
             history = await uow.limit_history.recent(HISTORY)
             last = next((h for h in history if h["key"] == limit.value), None)
-            if last is not None and not str((last.get("detail") or {}).get("by") or "").startswith(TENANT_ACTOR):
+            if last is not None and not _by(last).startswith(TENANT_ACTOR):
                 raise AppError("forbidden", 403, "Bu değeri operatör koydu; varsayılana operatör döndürür")
             await uow.limits.reset(actor.tenant_id, limit, TENANT_ACTOR + actor.subject,
                                    (reason or "").strip()[:300] or DEFAULT_REASON)
@@ -87,3 +88,9 @@ class TaskLimitsService:
         if limit not in self._editable_keys:
             raise AppError("forbidden", 403, "Bu ayarı operatör değiştirir")
         return limit
+
+
+def _by(change: dict[str, Any]) -> str:
+    """Kısıt değişikliğini yapan (`detail.by`); yoksa boş."""
+    detail: dict[str, Any] = change.get("detail") or {}
+    return str(detail.get("by") or "")

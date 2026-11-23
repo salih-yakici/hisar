@@ -55,6 +55,10 @@ class TaskRepository(Protocol):
 
     async def set_full_autonomy(self, *, on: bool, actor: str) -> None: ...
 
+    async def autonomy_history(self, task_id: UUID, days: int) -> tuple[datetime | None, int, int, int]:
+        """Kademe 4 kapısı (OT O4): (kademe 3'e son çıkış, son `days` günde iniş sayısı, onaysız yazma, başarısız)."""
+        ...
+
     async def weekly(self, owner_subject: str | None) -> list[tuple[str, int, int, int]]:
         """Son 7 gün sahibine göre (sahibi, onaysız yazma, başarısız, iniş; OT O4)."""
         ...

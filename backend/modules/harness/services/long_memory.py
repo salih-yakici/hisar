@@ -17,6 +17,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
+from langgraph.store.base import Item
+
 from hisar_core.limits import Limit
 from modules.harness.contract import Channel
 from modules.harness.domain.agent import Step
@@ -53,7 +55,7 @@ REMEMBER_SCHEMA = {"type": "function", "function": {
         "key": {"type": "string", "description": "Kısa, tekil anahtar (ör. kart numarası)"},
         "note": {"type": "string", "description": "Hatırlanacak not (en çok 500 karakter)"}},
         "required": ["key", "note"]}}}
-RECALL_SCHEMA = {"type": "function", "function": {
+RECALL_SCHEMA: dict[str, Any] = {"type": "function", "function": {
     "name": RECALL,
     "description": "Bu görevin önceki çalışmalarında kaydettiğin notları listeler. İşe başlamadan önce çağır.",
     "parameters": {"type": "object", "properties": {}}}}
@@ -128,10 +130,10 @@ class LongMemory:
     async def _search(self, namespace: tuple[str, ...], query: str) -> list[str]:
         # Portal notu düzeltince vektörü siler (gömme burada, çağıranın anahtarıyla): önce yeniden dizine girer
         for item in await self.store.asearch(namespace, filter={"stale": True}, limit=self.top_k):
-            fresh = {k: v for k, v in (item.value or {}).items() if k != "stale"}
+            fresh = {k: v for k, v in _value(item).items() if k != "stale"}
             await self.store.aput(namespace, item.key, fresh, ttl=self.ttl_minutes)
         found = await self.store.asearch(namespace, query=query, limit=self.top_k)
-        return [str((i.value or {}).get("note", "")) for i in found if (i.score or 0) >= self.min_score]
+        return [str(_value(i).get("note", "")) for i in found if (i.score or 0) >= self.min_score]
 
     async def recalled(self, query: str) -> str:
         """Koşu başında bağlama giren notlar. Hata koşuyu düşürmez."""
@@ -217,7 +219,7 @@ class LongMemory:
         log.info("agent.tool", extra={"tool": RECALL, "ok": True, "count": len(items)})
         if not items:
             return "Bu görev için kayıtlı not yok."
-        return "\n".join(f"- {i.key}: {(i.value or {}).get('note', '')}" for i in items)
+        return "\n".join(f"- {i.key}: {_value(i).get('note', '')}" for i in items)
 
     async def _task_step(self, step: Step) -> None:
         if self.add_step is not None:
@@ -232,8 +234,8 @@ def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict[str, An
     return {"embed": many, "fields": ["note"], "distance_type": "cosine"}
 
 
-async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed: Any,
-                      member: Any = None) -> LongMemory | None:
+async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any,
+                      embed: Callable[[str], Awaitable[list[float]]], member: Any = None) -> LongMemory | None:
     """Bu koşunun belleği ya da None (ayar kapalı, kanal uygun değil, kişisel olarak kapalı, depo açılamadı)."""
     caller, tenant = ctx.caller, ctx.caller.tenant_id
     if ctx.channel == Channel.TASK and caller.task_id:
@@ -250,7 +252,7 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
     except Exception:
         log.warning("agent.memory_open_failed", exc_info=True)
         return None
-    user_on = assistant.user_memory and not (off is not None and (off.value or {}).get("off"))
+    user_on = assistant.user_memory and not (off is not None and _value(off).get("off"))
     if not user_on and not assistant.assistant_memory:
         return None
     days = await limits.get(tenant, Limit.MEMORY_RETENTION_DAYS)
@@ -288,3 +290,9 @@ async def _task_memory(ctx: Any, assistant: Any, limits: Any, stores: Any) -> Lo
     return LongMemory(store, tenant, ctx.caller.user or "", assistant.slug, False, False, False, 0,
                       await limits.get(tenant, Limit.MEMORY_NOTE_CHARS), 0, 1.0, None, assistant_name=assistant.name,
                       task_id=str(ctx.caller.task_id), task_items=await limits.get(tenant, Limit.TASK_MEMORY_ITEMS))
+
+
+def _value(item: Item) -> dict[str, Any]:
+    """Deponun kaydı (boş olabilir)."""
+    value: dict[str, Any] = item.value or {}
+    return value

@@ -168,7 +168,7 @@ TRACE_MAX = 190
 
 
 def add_usage(result: AgentResult, message: Any) -> None:
-    usage = message.usage_metadata or {}
+    usage: dict[str, Any] = message.usage_metadata or {}
     for key, value in (("prompt_tokens", usage.get("input_tokens")), ("completion_tokens", usage.get("output_tokens")),
                        ("total_tokens", usage.get("total_tokens"))):
         if isinstance(value, int):

@@ -93,7 +93,8 @@ class BrowserStepLimit(AgentMiddleware):
         calls = [c for c in (last.tool_calls if last is not None else []) if c["name"] in self._tools]
         if not calls:
             return None
-        used, blocked = state.get("hisar_browser_steps") or 0, []
+        used: int = state.get("hisar_browser_steps") or 0
+        blocked: list[ToolMessage] = []
         for call in calls:
             if used >= self._max:
                 blocked.append(ToolMessage(
@@ -178,7 +179,8 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
             await sink(payload)
             continue
         chunk, meta = payload
-        if (meta or {}).get("lc_source") == "summarization":    # özet çağrısı kullanıcıya akmaz (AM2)
+        info: dict[str, Any] = meta or {}
+        if info.get("lc_source") == "summarization":    # özet çağrısı kullanıcıya akmaz (AM2)
             continue
         # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
         # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)

@@ -12,7 +12,7 @@ Zamanlanmış iş (runs-worker), kiracı kiracı ve her biri kendi RLS bağlamı
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from uuid import UUID
@@ -36,7 +36,7 @@ class PgHarnessRetention:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    async def _delete(self, sql: str, **params) -> int:
+    async def _delete(self, sql: str, **params: object) -> int:
         return await affected(self._s, text(sql), {"t": self._t, **params})
 
     async def purge_assistant_runs(self, older_than: timedelta) -> int:
@@ -94,7 +94,7 @@ class PgHarnessRetentionScope:
         self._sessions = sessions
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgHarnessRetention]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgHarnessRetention]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgHarnessRetention(s, tenant_id)
 

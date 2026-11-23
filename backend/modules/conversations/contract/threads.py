@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 THREAD_SORTS = ("created_at", "updated_at")
@@ -20,7 +20,7 @@ METADATA_KEY_MAX = 64
 @dataclass(frozen=True)
 class Thread:
     id: UUID
-    metadata: dict = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict[str, Any])
     assistant_id: UUID | None = None      # ilk koşuda bağlanan studio asistanı (adım 3); yoksa asistansız
     message_count: int = 0
     created_at: datetime | None = None
@@ -44,23 +44,25 @@ class ThreadDeleted:
 
 
 class Threads(Protocol):
-    async def create(self, tenant_id: UUID, owner: str, metadata: dict, thread_id: UUID | None = None) -> Thread:
+    async def create(self, tenant_id: UUID, owner: str, metadata: dict[str, Any],
+                     thread_id: UUID | None = None) -> Thread:
         """`thread_id` verilir ve kiracıda varsa AppError(thread_exists, 409) — sahibi kim olursa olsun."""
         ...
 
     async def get(self, tenant_id: UUID, owner: str, thread_id: UUID) -> Thread | None: ...
 
-    async def search(self, tenant_id: UUID, owner: str, *, metadata: dict | None = None,
+    async def search(self, tenant_id: UUID, owner: str, *, metadata: dict[str, Any] | None = None,
                      ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = (), sort: str = "updated_at",
                      descending: bool = True, limit: int = 10, offset: int = 0) -> list[Thread]:
         """`metadata`: verilen her anahtar-değer eşleşir (içerme); `ids` yalnızca bunlar, `exclude` bunlar hariç
         (thread durumu harness'in koşularından süzülür); `sort`: THREAD_SORTS (eşitlikte kimlik)."""
         ...
 
-    async def count(self, tenant_id: UUID, owner: str, metadata: dict | None = None, *,
+    async def count(self, tenant_id: UUID, owner: str, metadata: dict[str, Any] | None = None, *,
                     ids: tuple[UUID, ...] | None = None, exclude: tuple[UUID, ...] = ()) -> int: ...
 
-    async def update_metadata(self, tenant_id: UUID, owner: str, thread_id: UUID, metadata: dict) -> Thread | None:
+    async def update_metadata(self, tenant_id: UUID, owner: str, thread_id: UUID,
+                              metadata: dict[str, Any]) -> Thread | None:
         """Birleştirir (Agent Protocol PATCH): verilen anahtarlar yazılır, ötekiler kalır."""
         ...
 
@@ -73,7 +75,7 @@ class Threads(Protocol):
         ...
 
 
-def clean_metadata(raw: object) -> dict:
+def clean_metadata(raw: object) -> dict[str, Any]:
     """Thread metadata'sı: düz nesne, anahtar ≤ 64 karakter metin, değer metin / sayı / mantıksal / boş; JSON hâli
     ≤ METADATA_MAX_CHARS. Uymazsa ValueError (çağıran 422'ye çevirir)."""
     if raw is None:

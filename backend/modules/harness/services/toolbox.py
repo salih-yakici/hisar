@@ -110,7 +110,7 @@ class Toolbox:
         self._search, self._library = search, library
         self._mcp, self._mcp_client = mcp or {}, mcp_client
         self.sources: list[Source] = []
-        self._source_index: dict[tuple, int] = {}
+        self._source_index: dict[tuple[UUID, tuple[str, ...], int | None], int] = {}
 
     def schemas(self) -> list[dict[str, Any]]:
         builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
@@ -192,7 +192,8 @@ class Toolbox:
                     return self._calculator.calculate(str(args.get("expression", "")))
                 except CalculationError as exc:
                     raise ToolError(str(exc)) from None
-        raise ToolError(name)  # pragma: no cover
+            case _:
+                raise ToolError(name)  # pragma: no cover
 
     def _read_skill(self, args: dict[str, Any]) -> str:
         skill = self._skills.get(str(args.get("name", "")).strip())
@@ -238,7 +239,7 @@ class Toolbox:
                                          org_token=self._caller.org_token)
         if not hits:
             return "Sonuç yok."
-        blocks = []
+        blocks: list[str] = []
         for h in hits:
             n = self._cite(h.document_id, h.filename, h.heading_path, h.page_from)
             where = " › ".join(h.heading_path)
@@ -265,7 +266,8 @@ class Toolbox:
                                                 document_id, page_from, page_to)
         if doc is None:
             raise ToolError("Doküman bulunamadı veya erişim yok")
-        parts, used = [], 0
+        parts: list[str] = []
+        used = 0
         for heading_path, page, content in doc.sections:
             n = self._cite(doc.info.id, doc.info.filename, heading_path, page)
             block = f"[{n}] {' › '.join(heading_path) or doc.info.filename}\n{content}"

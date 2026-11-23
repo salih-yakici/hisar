@@ -67,6 +67,7 @@ from modules.platform.contract import TenantTimezones
 from modules.studio.contract import DRAFT_SLUG, WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
+_Item = dict[str, Any] | tuple[str, Any]    # akış kuyruğu: olay ya da son öğe ("done" | "error", değer)
 
 
 class ConcurrencyGate:
@@ -319,12 +320,12 @@ class AgentRunner:
         (atıf onarımı / kaynak koruması sonrası) ve kaynaklar. Tel biçimi `encoder`'da (domain/run_stream.py).
         `turn`, `lease`: kurum kapısına sıra (ADR-087) ve girilince tutulan kira (DZ3 A2); verilmezse kapı çağıranda
         alınmıştır."""
-        queue: asyncio.Queue = asyncio.Queue()
+        queue: asyncio.Queue[_Item] = asyncio.Queue()
         model, begun = agent_id(assistant.slug), started if started is not None else time.monotonic()
         out = encoder or OpenAIChunks(model)
         work = partial(self._stream_work, queue, begun, ctx, assistant, messages, collections, max_tokens,
                        attachments=attachments, write=write, action=action)
-        task: asyncio.Task | None = None
+        task: asyncio.Task[None] | None = None
         # Yer boşsa koşu hemen başlar; kapı doluysa akış sıradaki yeri bildirir, sıra gelince başlar
         position = 0 if turn is None else await anext(turn)
         entered = position == 0
@@ -358,9 +359,9 @@ class AgentRunner:
             if entered and lease is not None:
                 await lease.release()                    # iptalde de bırakılır (ADR-050)
 
-    async def _stream_work(self, queue: asyncio.Queue, begun: float, ctx: RunContext, assistant: AssistantDefinition,
-                           messages: list[dict[str, Any]], collections: tuple[uuid.UUID, ...], max_tokens: int | None,
-                           **run: Any) -> None:
+    async def _stream_work(self, queue: asyncio.Queue[_Item], begun: float, ctx: RunContext,
+                           assistant: AssistantDefinition, messages: list[dict[str, Any]],
+                           collections: tuple[uuid.UUID, ...], max_tokens: int | None, **run: Any) -> None:
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put, **run)
         except asyncio.CancelledError:
@@ -376,7 +377,7 @@ class AgentRunner:
         await queue.put(("done", result))
 
 
-def _started(work: Callable[[], Coroutine[Any, Any, None]], lease: GateLease | None) -> asyncio.Task:
+def _started(work: Callable[[], Coroutine[Any, Any, None]], lease: GateLease | None) -> asyncio.Task[None]:
     if lease is not None:
         lease.start()
     return asyncio.create_task(work())

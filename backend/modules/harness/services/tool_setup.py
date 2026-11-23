@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import uuid
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Any, Literal
 
@@ -64,8 +65,9 @@ BUILTIN_HINTS: dict[str, dict[str, str]] = {
 
 
 class ToolSetup:
-    def __init__(self, models: ModelGateway, limits: TenantLimits, model_name, mcp_directory: ToolCatalog | None,
-                 mcp_tools: McpTools | None, mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
+    def __init__(self, models: ModelGateway, limits: TenantLimits, model_name: Callable[[str], str],
+                 mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None,
+                 mcp_hints: dict[str, dict[str, str]], sandbox: Sandbox | None,
                  files: FileStore | None, sandbox_domains: SandboxPolicy | None,
                  browser: BrowserMcp | None = None) -> None:
         self._models, self._limits, self._model_name = models, limits, model_name

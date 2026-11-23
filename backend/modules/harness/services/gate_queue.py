@@ -15,7 +15,7 @@ from hisar_core.errors import AppError
 from modules.harness.ports import Gate
 
 POLL_S = 1.0                         # bekleyenin yoklama aralığı (aynı zamanda yaşam sinyali, BEAT_S'den kısa)
-_CANCELS: set[asyncio.Task] = set()
+_CANCELS: set[asyncio.Task[None]] = set()
 
 
 def busy() -> AppError:

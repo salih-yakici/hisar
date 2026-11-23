@@ -21,9 +21,10 @@ import logging
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Any
+from typing import Any, Protocol, cast
 
 from langchain.agents.middleware import AgentMiddleware, ToolCallRequest
+from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langgraph.config import get_stream_writer
 from langgraph.types import Command
@@ -145,19 +146,26 @@ class ToolRun:
         return self.toolbox.binding(request.tool_call["name"])
 
 
-def _message(request: ToolCallRequest, content: str) -> ToolMessage:
+def tool_message(request: ToolCallRequest, content: str) -> ToolMessage:
     call = request.tool_call
     return ToolMessage(content=content, tool_call_id=call["id"], name=call["name"])
 
 
-def _ctx(request: ToolCallRequest) -> RunContext:
-    context = request.runtime.context
+class _TypedRequest(Protocol):
+    """`ToolCallRequest.runtime` kütüphanede parametresiz `ToolRuntime` (bağlam tipi yazılmamış; dış kütüphane tip
+    sınırı): bağlam her koşuda `RunContext` (`context_schema`)."""
+    @property
+    def runtime(self) -> ToolRuntime[RunContext | None, Any]: ...
+
+
+def call_context(request: ToolCallRequest) -> RunContext:
+    context = cast(_TypedRequest, request).runtime.context
     if context is None:
         raise RuntimeError("koşu bağlamı yok (RunContext)")
     return context
 
 
-def _args(request: ToolCallRequest) -> dict[str, Any]:
+def call_args(request: ToolCallRequest) -> dict[str, Any]:
     return dict(request.tool_call.get("args") or {})
 
 
@@ -221,7 +229,7 @@ class ToolTrace(AgentMiddleware):
                                      **({"pending": True} if s.pending else {})})
         message = _tool_message(out)
         if message is not None and message.artifact is None:
-            run_id = _ctx(request).run_id
+            run_id = call_context(request).run_id
             message.artifact = run_trail.pack(result.steps[before:], toolbox.sources[cited:], result.trace[traced:],
                                               str(run_id) if run_id else None)
         return out
@@ -261,7 +269,7 @@ class ToolRules(AgentMiddleware):
         run, binding = self._run, self._run.binding(request)
         if binding is None:
             return await handler(request)
-        args, ctx = _args(request), _ctx(request)
+        args, ctx = call_args(request), call_context(request)
         verdict = evaluate_rules(await run.rules(ctx), binding.connection_slug, binding.tool, args,
                                       run.assistant.slug, ctx.channel, write=binding.write)
         if verdict.effect in ("approve", "second"):
@@ -280,9 +288,9 @@ class ToolRules(AgentMiddleware):
         if run.directory is not None and rule is not None and rule.id is not None:
             await run.directory.record_rule(ctx.caller.tenant_id, rule.id, binding.tool, "deny")
         log.info("agent.tool", extra={"tool": "mcp", "ok": False, "error": "policy_denied"})
-        return _message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu girdilerle "
-                                 "yapma; uygunsa girdiyi kurala uygun hâle getir, değilse kullanıcıya yapılamadığını "
-                                 "ve nedenini söyle.")
+        return tool_message(request, f"Araç başarısız: kurum kuralı bu çağrıyı engelledi ({note}). İşlemi bu "
+                                     "girdilerle yapma; uygunsa girdiyi kurala uygun hâle getir, değilse kullanıcıya "
+                                     "yapılamadığını ve nedenini söyle.")
 
 
 def step_detail(caller: CallerKey, output: str, started: float, limit: int = STEP_RESULT_PREVIEW) -> dict[str, Any]:
@@ -303,21 +311,21 @@ class ToolSteps(AgentMiddleware):
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, name = self._run, request.tool_call["name"]
         await run.started(name if name in run.harness_tools or name == PLAN_TOOL
-                          else run.toolbox.step_name(name, _args(request)))
+                          else run.toolbox.step_name(name, call_args(request)))
         if name in run.harness_tools:
             return await handler(request)
         if name == PLAN_TOOL:
             # Çerçevenin aracı durumu `Command`'la günceller (todos): yanıt olduğu gibi döner; adım portala plan
             # kartı olarak gider (maddeler ve durumları)
             response = await handler(request)
-            await run.add_step(Step(PLAN_TOOL, {"todos": plan_items(_args(request))}, True, None))
+            await run.add_step(Step(PLAN_TOOL, {"todos": plan_items(call_args(request))}, True, None))
             return response
-        args = _args(request)
+        args = call_args(request)
         step, binding = run.toolbox.step_name(name, args), run.binding(request)
         error: str | None = None
         message: str | None = None
         link: str | None = None
-        ctx = _ctx(request)
+        ctx = call_context(request)
         caller = ctx.caller
         started = time.monotonic()
         if request.tool is None:                     # model listede olmayan bir araç uydurdu
@@ -372,10 +380,10 @@ class RecordedAnswers(AgentMiddleware):
         self._run = run
 
     async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
-        recorded, binding = _ctx(request).recorded, self._run.binding(request)
+        recorded, binding = call_context(request).recorded, self._run.binding(request)
         if recorded is None or binding is None:
             return await handler(request)
-        text, failed = recorded.answer(binding.connection, binding.tool, _args(request))
+        text, failed = recorded.answer(binding.connection, binding.tool, call_args(request))
         if failed:
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
-        return _message(request, text or "Sonuç boş.")
+        return tool_message(request, text or "Sonuç boş.")

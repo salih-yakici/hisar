@@ -54,19 +54,20 @@ def _checkpoint(thread_id: UUID, config: dict[str, Any] | None) -> dict[str, Any
 
 def _interrupts(tup: Any, required: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Bekleyen kesintiler; değer koşunun bekleyen işlemiyle (araç, argüman) zenginleşir (K12)."""
-    out = []
+    out: list[dict[str, Any]] = []
+    action: dict[str, Any] = (required or {}).get("action") or {}
     for _task, channel, value in tup.pending_writes or ():
         if channel == "__interrupt__":
             for i in value if is_array(value) else [value]:
                 v = i.value if is_object(i.value) else {"value": i.value}
-                out.append({"value": v | ((required or {}).get("action") or {}), "id": i.id})
+                out.append({"value": v | action, "id": i.id})
     return out
 
 
 def _conversation_only(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Mühürlü ajanın thread'i (MP D3): kullanıcı iletileri ve ajanın metin cevapları; araç çağrısı ve araç sonucu
     (skill metni, kod çıktısı, bağlı sistem yanıtı) dışarı verilmez, checkpoint'te kalır."""
-    out = []
+    out: list[dict[str, Any]] = []
     for m in messages:
         if m.get("type") == "human":
             out.append(m)
@@ -86,7 +87,7 @@ def state_out(thread_id: UUID, tup: Any, required: dict[str, Any] | None = None)
         return {"values": {"messages": []}, "next": [], "checkpoint": _checkpoint(thread_id, {"configurable": {}}),
                 "metadata": {}, "created_at": None, "parent_checkpoint": None, "tasks": [], "interrupts": []}
     interrupts = _interrupts(tup, required)
-    meta = tup.metadata or {}
+    meta: dict[str, Any] = tup.metadata or {}
     messages = [message_out(m) for m in tup.checkpoint["channel_values"].get("messages", [])]
     if meta.get(SEALED_KEY):
         messages = _conversation_only(messages)
@@ -195,8 +196,9 @@ class ThreadService:
         Yeniden bağlanan akış (K7a) bunlardan yeni olanları verir; metin parçası saklanmaz."""
         saver = await self._checkpoints(caller.tenant_id)
         tup = await saver.aget_tuple({"configurable": {"thread_id": str(thread_id), "checkpoint_ns": ""}})
-        out = []
-        for m in (tup.checkpoint["channel_values"].get("messages", []) if tup else []):
+        out: list[tuple[str, dict[str, Any]]] = []
+        messages: list[Any] = tup.checkpoint["channel_values"].get("messages", []) if tup else []
+        for m in messages:
             if getattr(m, "type", None) == "tool":
                 steps, _, _ = run_trail.unpack(m.artifact, str(run_id))
                 out += [(f"{m.id}:{i}", run_trail.step_event(s)) for i, s in enumerate(steps)]

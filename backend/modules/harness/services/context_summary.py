@@ -8,11 +8,12 @@
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, Protocol, cast
 
 from langchain.agents.middleware import SummarizationMiddleware
-from langchain_core.messages import BaseMessage, HumanMessage, trim_messages
+from langchain_core import messages as lc_messages
+from langchain_core.messages import BaseMessage, HumanMessage
 
 from hisar_core.limits import Limit
 from modules.harness.services.gateway_model import INJECTED_PREFIX
@@ -59,14 +60,20 @@ def context_summary(model: Any, trigger_tokens: int, room: int, keep: int, summa
         token_counter=TOKEN_COUNTER)
 
 
+class _Trimmer(Protocol):
+    """`trim_messages` imzasında kurulu olmayan `langchain_text_splitters` tipi var (dış kütüphane tip sınırı)."""
+    def trim_messages(self, messages: Sequence[Any], *, max_tokens: int, token_counter: Callable[[Sequence[Any]], int],
+                      strategy: str, allow_partial: bool) -> list[Any]: ...
+
+
 def fit_history(messages: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:
     """Son ileti (kullanıcının sorusu) her zaman kalır; geçmiş yeniden eskiye bütçe dolana kadar, bitişik bir son
     olarak (`trim_messages`; özgün dict'ler indeksle seçilir). Döner: (kalan iletiler, düşen ileti sayısı)."""
     if not messages:
         return [], 0
     rest = budget - TOKEN_COUNTER([messages[-1]])
-    kept = trim_messages(messages[:-1], max_tokens=max(0, rest), token_counter=TOKEN_COUNTER, strategy="last",
-                         allow_partial=False)
+    kept = cast(_Trimmer, lc_messages).trim_messages(messages[:-1], max_tokens=max(0, rest),
+                                                     token_counter=TOKEN_COUNTER, strategy="last", allow_partial=False)
     dropped = len(messages) - 1 - len(kept)
     return messages[dropped:], dropped
 

@@ -26,7 +26,7 @@ from modules.harness.domain.four_eyes import (
     SecondApprovalState,
     eligible,
 )
-from modules.harness.ports import TaskScope
+from modules.harness.ports import TaskScope, TaskUnit
 from modules.platform.contract import ChangeRequest, ChangeStatus, Proposal, change, digest
 
 SUMMARY_FIELDS = 12
@@ -106,7 +106,7 @@ def _open(action: FourEyesAction) -> None:
         raise AppError("mcp_action_expired", 410, "İşlemin onay süresi doldu; asistandan yeniden iste")
 
 
-async def _state(uow, action: FourEyesAction) -> SecondApproval:
+async def _state(uow: TaskUnit, action: FourEyesAction) -> SecondApproval:
     admins = await uow.approvals.admins()
     emails = {a[1]: a[2] for a in admins}
     who = tuple(a[2] for a in eligible(admins, action.user_subject, action.approvers))
@@ -126,7 +126,7 @@ async def _state(uow, action: FourEyesAction) -> SecondApproval:
 
 def _summary(arguments: dict[str, Any]) -> list[dict[str, Any]]:
     """Onaylayanın tablosu: üst düzey alanlar (iç içe olan kısaltılmış metin); bütünü istekte."""
-    out = []
+    out: list[dict[str, Any]] = []
     for key, value in list(arguments.items())[:SUMMARY_FIELDS]:
         shown = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
         out.append(change(str(key)[:80], "—", shown))

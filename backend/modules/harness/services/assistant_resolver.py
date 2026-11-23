@@ -93,7 +93,7 @@ class AssistantResolver:
         tenant = caller.tenant_id
         if not caller.is_portal_chat:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        draft = (body.get("metadata") or {}).get("draft") if is_object(body.get("metadata")) else None
+        draft = meta.get("draft") if is_object(meta := body.get("metadata")) else None
         if not is_object(draft) or not is_object(draft.get("definition")):
             raise AppError("validation_error", 422, "Taslak tanımı eksik")
         try:

@@ -118,9 +118,8 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/harness/adapters/pg_webhook_settings.py", "modules/harness/adapters/pg_webhooks.py",
           "modules/harness/adapters/pydantic_context_validator.py", "modules/harness/adapters/redis_gate.py",
           "modules/harness/adapters/s3_file_store.py", "modules/harness/adapters/tenant_checkpointers.py",
-          "modules/harness/contract.py", "modules/harness/domain", "modules/harness/ports",
-          "modules/harness/services/gate_lease.py", "modules/harness/services/tenant_clock.py",
-          "modules/harness/services/token_budget.py"]
+          "modules/harness/contract.py", "modules/harness/domain", "modules/harness/ports", "modules/harness/services",
+          "modules/harness/workflows"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]
