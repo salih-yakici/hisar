@@ -1175,7 +1175,7 @@ from modules.harness.ports import ExecOutcome, GeneratedFile  # noqa: E402
 
 
 def code_sandbox(exit_code=0):
-    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes.py), komutu bu testlerin betiğiyle: başarıda
+    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes/), komutu bu testlerin betiğiyle: başarıda
     teslim klasörüne rapor yazar, hatada iz döner."""
     def script(files, argv):
         if exit_code:

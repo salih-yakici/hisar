@@ -145,7 +145,7 @@ class Limits:
 
 
 def generated_files():
-    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes.py), üretilen dosya hazır."""
+    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes/), üretilen dosya hazır."""
     files = FakeSandboxFiles()
     files.generated["generated/x"] = b"XLSX"
     return files
