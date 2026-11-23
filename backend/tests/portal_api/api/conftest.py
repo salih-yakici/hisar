@@ -9,7 +9,7 @@ from apps.portal_api.main import create_app
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.platform.services.login import SingleRealm
-from tests.contracts.connections.fakes import FakeJobResults
+from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, FakeSearchGateway
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
@@ -29,9 +29,7 @@ from ..fakes import (
     FakeAssistantGateway,
     FakeEmbedSessionStore,
     FakeEvalQueue,
-    FakeMcpGateway,
     FakeModelGateway,
-    FakeResolver,
     FakeServiceProbe,
     FakeWebhookQueue,
     FakeWorld,
@@ -128,7 +126,7 @@ def mcp_gw():
 
 @pytest.fixture
 def api_bridge():
-    from ..fakes import FakeApiBridge
+    from tests.contracts.connections.fakes import FakeApiBridge
     return FakeApiBridge()
 
 

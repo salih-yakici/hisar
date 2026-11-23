@@ -30,8 +30,8 @@ from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
+from tests.contracts.connections.fakes import FakeMcpGateway
 from tests.db.test_workflows import DEFAULTS, _dbos_text
-from tests.portal_api.fakes import FakeMcpGateway
 
 BOX = LocalCrypto(SecretBox("p" * 40))
 SECRET = "kurum-belirteci-4711"

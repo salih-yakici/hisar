@@ -14,8 +14,8 @@ from hisar_core.limits import Limit
 from modules.knowledge.contract import Collection, Document
 from modules.platform.contract import DirectoryEntry, Tenant, TenantStatus, User
 from modules.studio.contract import Assistant
+from tests.contracts.connections.fakes import FakeApiConnections, FakeConnectionGroupRefs, FakeMcp, FakeToolRules
 from tests.contracts.core.fakes import (
-    FakeGroupRefs,
     FakeJobs,
     FakeLimitStore,
     now,
@@ -452,12 +452,12 @@ class _FakeUoW:
         self.documents = FakeDocuments(world, tenant_id)
         self.assistants = FakeAssistants(world, tenant_id)
         self.group_references = (FakeAssistantGroupRefs(world, tenant_id), FakeCollectionGroupRefs(world, tenant_id),
-                                 _FakeConnectionGroupRefs(world, tenant_id))
+                                 FakeConnectionGroupRefs(world, tenant_id))
         self.voices = _FakeVoiceAccess(world, tenant_id)
         self.guardrails = FakeGuardrails(world, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
         self.catalog_templates = FakeCatalogTemplates(world, tenant_id)
-        self.mcp = _FakeMcp(world, tenant_id)
+        self.mcp = FakeMcp(world, tenant_id)
         self.evals = FakeEvalStore(world, tenant_id)
         self.billing = FakeBilling(world, tenant_id)
         self.runs = _FakeRuns(world, tenant_id)
@@ -481,8 +481,8 @@ class _FakeUoW:
         self.workload = _FakeWorkload(world, tenant_id)    # asistanın süren işi (AR)
         self.actions = _FakeActions(world, tenant_id)      # asistan işlemine dört göz (KK-B)
         self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
-        self.tool_rules = _FakeToolRules(world, tenant_id)
-        self.api_connections = _FakeApiConnections(world, tenant_id)
+        self.tool_rules = FakeToolRules(world, tenant_id)
+        self.api_connections = FakeApiConnections(world, tenant_id)
         # Onay (dört göz): platform sözleşmesinin sahtesi (tests/contracts/platform/fakes.py)
         self.approvals = FakeApprovals(world.__dict__.setdefault("approvals", {}), tenant_id, self.jobs, self.audit,
                                        lambda: [(u.id, u.subject, u.email) for u in world.users.get(tenant_id, {}).values()
@@ -549,196 +549,6 @@ class _FakeUoW:
                 **getattr(self._w, "limit_overrides", {}).get(self._tenant_id, {})}
 
 
-class _FakeMcp:
-    """McpRepository: RLS gibi kiracıya süzülü; kısa ad kiracıda benzersiz."""
-
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    def _mine(self):
-        return {i: c for i, (t, c) in self._w.mcp.items() if t == self._t}
-
-    async def list(self):
-        return sorted(self._mine().values(), key=lambda c: c.created_at)
-
-    async def get(self, connection_id):
-        return self._mine().get(connection_id)
-
-    async def create(self, slug, name, catalog_slug, url, hosting, server_name, created_by, context=None,
-                     kind="mcp", identity_mode="tenant", user_server_name=None, auth=None):
-        from modules.connections.contract import McpConnection
-        if any(c.slug == slug for c in self._mine().values()):
-            raise AppError("mcp_connection_exists", 409, "x")
-        c = McpConnection(uuid4(), slug, name, catalog_slug, url, hosting, "pending", None, None, server_name,
-                          (), now(), None, (), context, kind, identity_mode, None, user_server_name,
-                          provision_status="provisioning")
-        self._w.mcp[c.id] = (self._t, c)
-        self._w.__dict__.setdefault("mcp_provision", {})[c.id] = (auth, None)
-        return c.id
-
-    # açılış saga'sı (DZ3 A3): kimlik türü ve şifreli sır yalnızca açılış süresince
-    async def set_provision_secret(self, connection_id, secret_enc):
-        auth, _ = self._w.mcp_provision[connection_id]
-        self._w.mcp_provision[connection_id] = (auth, secret_enc)
-
-    async def provision_secret(self, connection_id):
-        return self._w.__dict__.get("mcp_provision", {}).get(connection_id, (None, None)) \
-            if connection_id in self._mine() else (None, None)
-
-    async def set_servers(self, connection_id, server_id, user_server_id):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, server_id=server_id, user_server_id=user_server_id))
-
-    async def set_provision_status(self, connection_id, status):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, provision_status=status))
-        auth, _ = self._w.mcp_provision.get(connection_id, (None, None))
-        self._w.mcp_provision[connection_id] = (auth, None)
-
-    async def set_catalog_subject(self, connection_id, subject):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, catalog_subject=subject))
-
-    async def save_oauth_client(self, connection_id, client):
-        self._w.__dict__.setdefault("mcp_oauth", {})[connection_id] = client
-
-    async def oauth_client(self, connection_id):
-        return self._w.__dict__.get("mcp_oauth", {}).get(connection_id) if connection_id in self._mine() else None
-
-    def _links(self):
-        return self._w.__dict__.setdefault("mcp_links", {})        # (kiracı, bağlantı, kimlik) → zaman
-
-    async def link_user(self, connection_id, subject):
-        self._links()[(self._t, connection_id, subject)] = now()
-
-    async def unlink_user(self, connection_id, subject):
-        self._links().pop((self._t, connection_id, subject), None)
-
-    async def linked_users(self, connection_id):
-        return [s for (t, c, s) in self._links() if t == self._t and c == connection_id]
-
-    async def link_counts(self):
-        out: dict = {}
-        for t, c, _ in self._links():
-            if t == self._t:
-                out[c] = out.get(c, 0) + 1
-        return out
-
-    async def links_of(self, subject):
-        return {c: at for (t, c, s), at in self._links().items() if t == self._t and s == subject}
-
-    async def unlink_everywhere(self, subject):
-        for key in [k for k in self._links() if k[0] == self._t and k[2] == subject]:
-            del self._links()[key]
-
-    async def set_status(self, connection_id, status, note):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, status=status, review_note=note, reviewed_at=now()))
-
-    async def set_allowed_groups(self, connection_id, groups):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, allowed_groups=tuple(groups)))
-
-    async def set_note(self, connection_id, note):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, review_note=note))
-
-    async def set_context(self, connection_id, context):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, context=context))
-
-    async def set_tools(self, connection_id, tools, write_tools=()):
-        from dataclasses import replace
-        t, c = self._w.mcp[connection_id]
-        self._w.mcp[connection_id] = (t, replace(c, enabled_tools=tuple(tools), write_tools=tuple(write_tools)))
-
-    async def delete(self, connection_id):
-        if connection_id in self._mine():
-            del self._w.mcp[connection_id]
-            self._w.__dict__.setdefault("mcp_catalog", {}).pop(connection_id, None)
-
-    async def save_catalog(self, connection_id, tools):
-        self._w.__dict__.setdefault("mcp_catalog", {})[connection_id] = list(tools)
-        return len(tools)
-
-    async def reset_embeddings(self, connection_id):
-        self._w.__dict__.setdefault("mcp_reembed", []).append(connection_id)
-
-    async def catalog_age_h(self, connection_id):
-        return 0.0 if connection_id in self._w.__dict__.get("mcp_catalog", {}) else None
-
-    async def catalog(self, connection_id):
-        return list(self._w.__dict__.get("mcp_catalog", {}).get(connection_id, []))
-
-
-class FakeMcpGateway:
-    """LiteLLM MCP geçidi yerine: sunucular, araçları ve takım izinleri."""
-
-    def __init__(self) -> None:
-        from modules.connections.contract import McpTool
-        self.servers: dict[str, dict] = {}                      # server_id → {name, url, auth, secret}
-        self.team_permissions: dict[str, dict] = {}
-        self.tools = [McpTool("izin_bakiyesi", "İzin bakiyesi", "Kalan izin", True),
-                      McpTool("izin_talebi_olustur", "İzin talebi", "Talep oluşturur", False)]
-        self.unreachable = False
-
-    async def create_server(self, server_id, server_name, url, auth, secret, description):
-        """LiteLLM gibi: çağıranın kimliğiyle; aynı kimlik yeniden gelirse kayıt değişmez (idempotent, DZ3 A3)."""
-        if getattr(self, "down", False):
-            raise AppError("gateway_unavailable", 502, "x")
-        self.servers.setdefault(server_id, {"name": server_name, "url": url, "auth": auth, "secret": secret})
-
-    async def update_credentials(self, server_id, server_name, url, auth, secret, description):
-        self.servers[server_id] |= {"auth": auth, "secret": secret}
-
-    async def delete_server(self, server_id):
-        self.servers.pop(server_id, None)
-
-    async def list_tools(self, server_name):
-        if self.unreachable:
-            raise AppError("mcp_unreachable", 502, "x")
-        if getattr(self, "auth_failed", False):
-            raise AppError("mcp_auth_failed", 502, "x")
-        return list(self.tools)
-
-    async def set_team_permissions(self, team_id, permissions):
-        self.team_permissions[team_id] = dict(permissions)
-
-    # ADR-072: kullanıcı başına OAuth sunucusu ve belirteçler (server_id, kimlik) → belirteç
-    async def create_oauth_server(self, server_id, server_name, url, client, secret, description):
-        if getattr(self, "down", False):
-            raise AppError("gateway_unavailable", 502, "x")
-        self.servers.setdefault(server_id, {"name": server_name, "url": url, "auth": "oauth2", "client": client,
-                                            "secret": secret})
-
-    async def store_user_token(self, server_id, subject, tokens):
-        self.__dict__.setdefault("user_tokens", {})[(server_id, subject)] = tokens
-
-    async def delete_user_token(self, server_id, subject):
-        self.__dict__.setdefault("user_tokens", {}).pop((server_id, subject), None)
-        self.__dict__.setdefault("revoked", []).append((server_id, subject))
-
-    async def list_tools_as(self, server_name, server_id, subject):
-        if (server_id, subject) not in self.__dict__.get("user_tokens", {}):
-            raise AppError("mcp_user_auth_required", 409, "x")
-        return await self.list_tools(server_name)
-
-
-class FakeResolver:
-    def __init__(self) -> None:
-        self.answers: dict[str, list[str]] = {}
-
-    async def resolve(self, host):
-        return self.answers.get(host, ["93.184.216.34"])
-
-
 class FakeEmbedSessionStore:
     def __init__(self) -> None:
         self.sessions: dict[str, tuple] = {}
@@ -749,16 +559,6 @@ class FakeEmbedSessionStore:
     async def get(self, digest):
         hit = self.sessions.get(digest)
         return hit[0] if hit else None
-
-
-class _FakeConnectionGroupRefs(FakeGroupRefs):
-    kind = "connection"
-
-    def _records(self):
-        return {i: c for i, (t, c) in self._w.mcp.items() if t == self._t}
-
-    def _store(self, changed):
-        self._w.mcp.update({i: (self._t, c) for i, c in changed.items()})
 
 
 class _FakeVoiceAccess:
@@ -1032,95 +832,6 @@ class _FakeQuestions:
         rows = [{"assistant_slug": slug, **r} for slug, items in self._w.question_topics.get(self._t, {}).items()
                 for r in items]
         return sorted(rows, key=lambda r: -r["questions"])[:limit]
-
-
-class _FakeApiConnections:
-    """ApiConnectionRepository: kiracıya süzülü; bağlantı silinince gider (FK CASCADE gibi)."""
-
-    def __init__(self, world, tenant_id):
-        self._w, self._t = world, tenant_id
-        self._w.__dict__.setdefault("api_connections", {})
-
-    def _mine(self, connection_id):
-        row = self._w.api_connections.get(connection_id)
-        return row if row and row["tenant"] == self._t and connection_id in self._w.mcp else None
-
-    async def create(self, connection_id, auth, auth_name, secret_enc, source, title, version, operations):
-        self._w.api_connections[connection_id] = {"tenant": self._t, "auth": auth, "auth_name": auth_name,
-                                                  "secret_enc": secret_enc, "source": source, "title": title,
-                                                  "version": version, "ops": list(operations)}
-
-    async def get(self, connection_id):
-        from modules.connections.adapters.pg_api_connections import ApiConnectionInfo
-        row = self._mine(connection_id)
-        return ApiConnectionInfo(connection_id, row["auth"], row["auth_name"], row["secret_enc"] is not None,
-                                 row["source"], row["title"], row["version"]) if row else None
-
-    async def operations(self, connection_id):
-        row = self._mine(connection_id)
-        return list(row["ops"]) if row else []
-
-    async def set_secret(self, connection_id, auth, auth_name, secret_enc):
-        self._w.api_connections[connection_id] |= {"auth": auth, "auth_name": auth_name, "secret_enc": secret_enc}
-
-
-class FakeApiBridge:
-    def __init__(self) -> None:
-        self.specs: dict[str, str] = {}
-        self.tries: list = []
-
-    def connection_url(self, tenant_id, connection_id):
-        return f"http://api-bridge:8500/t/{tenant_id}/c/{connection_id}/mcp"
-
-    def connection_token(self, tenant_id, connection_id):
-        return f"tok-{connection_id}"
-
-    async def fetch_spec(self, url):
-        if url not in self.specs:
-            raise AppError("api_spec_fetch_failed", 422, "x")
-        return self.specs[url]
-
-    async def try_operation(self, tenant_id, connection_id, name, arguments):
-        self.tries.append((tenant_id, connection_id, name, arguments))
-        return '{"kalan": 14}', False
-
-
-class _FakeToolRules:
-    """ToolRuleRepository: kiracıya süzülü; bağlantı silinince kurallar da gider (FK CASCADE gibi)."""
-
-    def __init__(self, world, tenant_id):
-        self._w, self._t = world, tenant_id
-        self._w.__dict__.setdefault("tool_rules", {})
-
-    def _mine(self):
-        return {i: (cid, r) for i, (t, cid, r) in self._w.tool_rules.items()
-                if t == self._t and cid in self._w.mcp}
-
-    async def list(self):
-        return sorted((r for _, r in self._mine().values()), key=lambda r: r.position)
-
-    async def get(self, rule_id):
-        hit = self._mine().get(rule_id)
-        return hit[1] if hit else None
-
-    async def create(self, rule, connection_id, actor):
-        rule_id = uuid4()
-        position = max((r.position for r in await self.list()), default=-1) + 1
-        self._w.tool_rules[rule_id] = (self._t, connection_id, replace(rule, id=rule_id, position=position))
-        return rule_id
-
-    async def update(self, rule_id, rule, connection_id):
-        t, _, old = self._w.tool_rules[rule_id]
-        self._w.tool_rules[rule_id] = (t, connection_id, replace(rule, id=rule_id, position=old.position))
-
-    async def delete(self, rule_id):
-        if rule_id in self._mine():
-            del self._w.tool_rules[rule_id]
-
-    async def reorder(self, ids):
-        for i, rule_id in enumerate(ids):
-            t, cid, r = self._w.tool_rules[rule_id]
-            self._w.tool_rules[rule_id] = (t, cid, replace(r, position=i))
 
 
 class _FakeSandboxDomains:
