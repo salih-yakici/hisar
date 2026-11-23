@@ -7,8 +7,9 @@ from modules.voice.ports import Reading, SynthesisEntry
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeakerRegistry
 from tests.contracts.platform.fakes import claims
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeVoiceStore, FakeWatermarker
+from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeVoiceStore, FakeWatermarker
 from tests.contracts.voice.test_library import Limits as LibraryLimits
 from tests.portal_api.api.test_voice_studio_api import RAW, Limits
 
@@ -20,12 +21,11 @@ def _wire(client, reading):
     from apps.portal_api.wiring.voice import get_library, get_speech
     from modules.inference.domain.catalog import parse
     from modules.voice.adapters.engines import build_engines
-    from tests.modules.voice.test_engines import Gateway
     from tests.modules.voice.test_speech_api import VOICES
     log, store, objects = FakeSynthesisLog(), FakeVoiceStore(), FakeObjects()
-    speech = SpeechService(*build_engines(parse(RAW, "vllm"), Gateway()), VOICES, Limits(),
+    speech = SpeechService(*build_engines(parse(RAW, "vllm"), FakeAudioGateway()), VOICES, Limits(),
                            watermarker=FakeWatermarker(reading), syntheses=log)
-    library = VoiceLibraryService(store, objects, SpeakerSync(FakeRegistry(), objects), LibraryLimits(), log)
+    library = VoiceLibraryService(store, objects, SpeakerSync(FakeSpeakerRegistry(), objects), LibraryLimits(), log)
     overrides = client._transport.app.dependency_overrides
     overrides[get_speech] = lambda: speech
     overrides[get_library] = lambda: library

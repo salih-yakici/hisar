@@ -13,8 +13,8 @@ from modules.platform.contract import ApiKeyIdentity
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeechStreamer
 from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
 
 T = uuid.uuid4()
 KEY = ApiKeyIdentity("sk-kurum", T, "team-1", "uygulama", {})
@@ -40,7 +40,7 @@ class Limits:
 
 def _client(backend="vllm"):
     from apps.voice_service.main import create_app
-    gateway = Gateway()
+    gateway = FakeAudioGateway()
     app = create_app()
     cat = parse(RAW, backend)
     app.state.api_keys = Keys()
@@ -180,7 +180,6 @@ async def test_speech_passes_instructions_and_limits_length():
 
 async def test_speech_stream_flag_streams_pcm_or_says_it_is_off():
     """Akış kapalı kurulumda stream: true açıklamalı 409 (akışsız yol bozulmaz); açıkken pcm parçaları gelir."""
-    from tests.modules.voice.test_speech_stream import Streamer
     client, _ = _client()
     async with client as c:
         r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "stream": True,
@@ -188,7 +187,7 @@ async def test_speech_stream_flag_streams_pcm_or_says_it_is_off():
         assert r.status_code == 409 and r.json()["error"]["code"] == "streaming_unavailable"
     client, _ = _client()
     app = client._transport.app
-    app.state.speech._streamer = Streamer(b"x" * 9600)
+    app.state.speech._streamer = FakeSpeechStreamer(b"x" * 9600)
     async with client as c:
         r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "stream": True,
                                                                   "response_format": "pcm"})

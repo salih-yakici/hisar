@@ -22,6 +22,7 @@ from modules.voice.domain.call_analysis import (
 from modules.voice.domain.calls import Turn
 from modules.voice.ports import PendingAnalysis
 from modules.voice.services.call_service import CallAnalyzer, CallRecorder, TransientCallError
+from tests.contracts.inference.fakes import FakeChatGateway
 from tests.modules.voice.test_call_log import SUMMARY, Limits
 
 TURNS = (Turn("assistant", "Merhaba, adınızı alabilir miyim?", 0), Turn("user", "Ali. İzin kaç gün?", 2000),
@@ -95,17 +96,6 @@ async def test_recorder_queues_analysis_only_when_possible():
     assert [r[1:] for r in log.recorded[-2:]] == [("none", None, None)] * 2
 
 
-class Chat:
-    def __init__(self, answer=None, error=None):
-        self.answer, self.error, self.calls = answer, error, []
-
-    async def complete_json(self, key, model, system, user, schema, name, metadata=None):
-        self.calls.append((key, model, name, metadata))
-        if self.error:
-            raise self.error
-        return self.answer
-
-
 ANSWER = {"summary": "Özet", "sentiment": "notr", "topics": ["izin"], "reason": "İzin",
           "checks": [{"item": c, "result": "uydu", "evidence": "", "turn": 1} for c in CHECKS]}
 
@@ -121,19 +111,20 @@ def _analyzer(log, chat, tenant):
 async def test_analyzer_outcomes():
     t, c = uuid.uuid4(), uuid.uuid4()
     pending = PendingAnalysis(BOX.seal("sk-call", str(c)), CHECKS, TURNS)
-    assert await _analyzer(Log(), Chat(ANSWER), t).analyze(t, c) == "skip"
-    log, chat = Log(pending), Chat(ANSWER)
+    assert await _analyzer(Log(), FakeChatGateway(ANSWER), t).analyze(t, c) == "skip"
+    log, chat = Log(pending), FakeChatGateway(ANSWER)
     assert await _analyzer(log, chat, t).analyze(t, c) == "done"
-    assert log.saved[0].score == 1.0 and chat.calls[0][0:3] == ("sk-call", "strong-model", "sesli_gorusme_analizi")
-    assert chat.calls[0][3] == {"purpose": "voice_call", "call_id": str(c)}
+    assert log.saved[0].score == 1.0 and (chat.calls[0][0], chat.calls[0][1], chat.calls[0][5]) == (
+        "sk-call", "strong-model", "sesli_gorusme_analizi")
+    assert chat.calls[0][6] == {"purpose": "voice_call", "call_id": str(c)}
     log = Log(pending)
-    assert await _analyzer(log, Chat(ANSWER), uuid.uuid4()).analyze(t, c) == "failed:call_key_invalid"
+    assert await _analyzer(log, FakeChatGateway(ANSWER), uuid.uuid4()).analyze(t, c) == "failed:call_key_invalid"
     log = Log(PendingAnalysis(BOX.seal("sk-call", "başka"), CHECKS, TURNS))
-    assert await _analyzer(log, Chat(ANSWER), t).analyze(t, c) == "failed:call_key_invalid"
+    assert await _analyzer(log, FakeChatGateway(ANSWER), t).analyze(t, c) == "failed:call_key_invalid"
     log = Log(PendingAnalysis(BOX.seal("sk-eski", str(c)), CHECKS, TURNS))
-    assert await _analyzer(log, Chat(ANSWER), t).analyze(t, c) == "failed:invalid_api_key"
+    assert await _analyzer(log, FakeChatGateway(ANSWER), t).analyze(t, c) == "failed:invalid_api_key"
     with pytest.raises(TransientCallError):
-        await _analyzer(Log(pending), Chat(error=AppError("model_timeout", 504, "x")), t).analyze(t, c)
+        await _analyzer(Log(pending), FakeChatGateway(error=AppError("model_timeout", 504, "x")), t).analyze(t, c)
     log = Log(pending)
-    assert await _analyzer(log, Chat({"summary": 1}), t).analyze(t, c) == "failed:invalid_model_output"
+    assert await _analyzer(log, FakeChatGateway({"summary": 1}), t).analyze(t, c) == "failed:invalid_model_output"
     assert log.failed == ["invalid_model_output"]

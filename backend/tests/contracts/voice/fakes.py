@@ -242,20 +242,6 @@ class FakeObjects:
             self.data.pop(k, None)
 
 
-class FakeRegistry:
-    def __init__(self):
-        self.voices: dict = {}
-
-    async def names(self):
-        return set(self.voices)
-
-    async def upload(self, name, audio, filename, content_type, consent):
-        self.voices[name] = audio
-
-    async def delete(self, name):
-        self.voices.pop(name, None)
-
-
 MEDIA = {"wav": "audio/wav", "flac": "audio/flac", "mp3": "audio/mpeg", "opus": "audio/ogg", "pcm": "audio/pcm"}
 
 

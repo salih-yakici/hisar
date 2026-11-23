@@ -18,6 +18,7 @@ from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.provisioning import ProvisioningService
 from tests.contracts.connections.fakes import FakeResolver
 from tests.contracts.harness.fakes import FakeGateProbe
+from tests.contracts.inference.fakes import FakeModelDeployments, FakeModelPriceLog
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
     FakeIdP,
@@ -71,31 +72,6 @@ class FakeOpsDirectory:
         self._w.audit.append((tenant_id, "tenant.billing_changed", None, {"by": actor}))
 
 
-class FakePriceLog:
-    def __init__(self) -> None:
-        self.rows: list = []
-
-    async def latest(self):
-        return {c.model: c for c in self.rows}           # sırayla eklenir: sonuncu kazanır
-
-    async def history(self, model, limit):
-        return [c for c in reversed(self.rows) if c.model == model][:limit]
-
-    async def add(self, change):
-        self.rows.append(change)
-        return change
-
-
-class FakeDeployments:
-    def __init__(self) -> None:
-        self.desired: list[dict] = []
-
-    async def sync(self, catalog, prices):
-        from modules.inference.adapters.litellm_deployments import deployments
-        self.desired = deployments(catalog, prices)
-        return 0, len(self.desired), 0
-
-
 class FakeMcpQueue:
     async def pending(self):
         return []
@@ -131,7 +107,7 @@ async def client(parts, monkeypatch):
     keys.month_spend = 10.0
     console = OpsConsoleService(provisioning, FakeOpsDirectory(world, teams), FakeMcpQueue(), None,
                                 FakeUsageSource(), teams=teams, keys=keys)
-    pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakePriceLog(), FakeDeployments())
+    pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakeModelPriceLog(), FakeModelDeployments())
     app.state.test_pricing = pricing
     from apps.ops_api.views.health import OpsHealthService
     from apps.portal_api.views.assistant_health import HealthThresholds

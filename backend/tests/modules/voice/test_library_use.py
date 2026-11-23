@@ -22,8 +22,8 @@ from modules.voice.domain.library import make_token, new_phrase, parse_token, ph
 from modules.voice.ports import VoiceRecord
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeakerRegistry
+from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeWatermarker
 
 T = uuid.uuid4()
 RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
@@ -56,7 +56,7 @@ class Limits:
 
 
 def _service(*records):
-    gateway, objects, registry = Gateway(), FakeObjects(), FakeRegistry()
+    gateway, objects, registry = FakeAudioGateway(), FakeObjects(), FakeSpeakerRegistry()
     for r in records:
         objects.data[r.sample_key] = b"RIFF-ornek"
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), load_voices(INFRA_DIR.parent / "catalog" / "voices"),
@@ -150,7 +150,7 @@ async def test_preview_accepts_a_voice_awaiting_approval_and_unknown_ids_are_rej
 
 
 async def test_speaker_sync_caches_the_registry_and_reuploads_after_a_wipe():
-    objects, registry, now = FakeObjects(), FakeRegistry(), [0.0]
+    objects, registry, now = FakeObjects(), FakeSpeakerRegistry(), [0.0]
     objects.data["k"] = b"RIFF"
     calls = []
     real = registry.names

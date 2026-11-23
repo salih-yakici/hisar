@@ -12,6 +12,7 @@ from modules.voice.contract import CENTRAL_DOMAINS, CentralInput, LexiconEntry
 from modules.voice.domain.lexicon import CentralTerm, central_clash, clean_central
 from modules.voice.domain.normalize import CURRENCIES, normalize
 from modules.voice.services.central_lexicon_service import CentralLexiconService
+from tests.contracts.inference.fakes import FakeAudioGateway
 from tests.contracts.voice.fakes import FakeCentralLexiconStore
 
 CENTRAL = [CentralTerm("POS", "pos"), CentralTerm("vb.", "ve benzeri"), CentralTerm("Ltd. Şti.", "limitet şirketi"),
@@ -144,13 +145,12 @@ async def test_speech_service_applies_central_terms_after_the_tenant_lexicon():
     from modules.voice.contract import SpeechRequest
     from modules.voice.services.speech_service import SpeechService
     from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
-    from tests.modules.voice.test_engines import Gateway
     from tests.modules.voice.test_lexicon_use import KEY, RAW, Limits, Source
 
     class Central:
         async def terms(self):
             return [CentralTerm("POS", "pos"), CentralTerm("Maxi", "makzi")]
-    gateway = Gateway()
+    gateway = FakeAudioGateway()
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), load_voices(INFRA_DIR.parent / "catalog" / "voices"),
                         Limits(), Source(), watermarker=FakeWatermarker(), syntheses=FakeSynthesisLog(),
                         central=Central())

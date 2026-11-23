@@ -11,8 +11,8 @@ from modules.voice.contract import SpeechRequest, Voice
 from modules.voice.domain.voices import CatalogVoice, VoiceCatalogError, parse_voices
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeakerRegistry
+from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_library_use import IVR, RAW, Limits
 from tests.modules.voice.test_speech_api import VOICES
 
@@ -49,14 +49,14 @@ def test_loader_reads_the_sample_and_requires_the_file(tmp_path):
 def _service(registry):
     elif_ = CatalogVoice(Voice("elif", "Elif", "", ("cagri_merkezi",), "tr", gender="kadin"), "voxcpm", "hp-elif",
                          "samples/elif.wav", b"RIFF-elif")
-    gateway, objects = Gateway(), FakeObjects()
+    gateway, objects = FakeAudioGateway(), FakeObjects()
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), [*VOICES, elif_], Limits(), None, None,
                         SpeakerSync(registry, objects), FakeWatermarker(), FakeSynthesisLog())
     return svc, gateway
 
 
 async def test_preset_sample_is_uploaded_once_and_synthesized_by_engine_name():
-    registry = FakeRegistry()
+    registry = FakeSpeakerRegistry()
     svc, gateway = _service(registry)
     listed = [(v.id, v.gender) for v in await svc.voices(IVR)]
     assert listed[0] == ("varsayilan", None) and ("elif", "kadin") in listed

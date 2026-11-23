@@ -19,20 +19,20 @@ from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 from modules.voice.services.synthesis_retention import SynthesisRetention
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeakerRegistry
+from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_library_use import IVR, MEMBER, RAW, Library, Limits, T, _record
 from tests.modules.voice.test_speech_api import VOICES
 
 
 def _service(*records, watermarker=None, syntheses=None):
-    gateway, objects = Gateway(), FakeObjects()
+    gateway, objects = FakeAudioGateway(), FakeObjects()
     for r in records:
         objects.data[r.sample_key] = b"RIFF-ornek"
     wm = FakeWatermarker() if watermarker is None else watermarker
     log = FakeSynthesisLog() if syntheses is None else syntheses
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), VOICES, Limits(), None, Library(*records),
-                        SpeakerSync(FakeRegistry(), objects), wm, log)
+                        SpeakerSync(FakeSpeakerRegistry(), objects), wm, log)
     return svc, gateway, wm, log
 
 
@@ -128,7 +128,7 @@ async def test_library_usage_needs_the_voice_and_returns_its_rows():
     await log.record(T, SynthesisEntry(str(voice.profile.id), voice.profile.id, "Duyuru", "api", "ivr", 3, 900))
     await log.record(T, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 3, 900))
     objects = FakeObjects()
-    library = VoiceLibraryService(Library(voice), objects, SpeakerSync(FakeRegistry(), objects), Limits(), log)
+    library = VoiceLibraryService(Library(voice), objects, SpeakerSync(FakeSpeakerRegistry(), objects), Limits(), log)
     assert [r.voice for r in await library.usage(T, voice.profile.id, 50)] == [str(voice.profile.id)]
     with pytest.raises(AppError) as err:
         await library.usage(T, uuid.uuid4(), 50)

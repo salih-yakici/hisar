@@ -23,7 +23,8 @@ from modules.voice.contract import VoiceDraft
 from modules.voice.services.design_service import DesignRetention, DesignService
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
-from tests.contracts.voice.fakes import FakeDesignCandidates, FakeObjects, FakeRegistry, FakeVoiceStore
+from tests.contracts.inference.fakes import FakeSpeakerRegistry
+from tests.contracts.voice.fakes import FakeDesignCandidates, FakeObjects, FakeVoiceStore
 
 LIMITS = {Limit.VOICE_DESIGN_CANDIDATES_PER_HOUR: 4, Limit.VOICE_PROFILES_PER_TENANT: 50}
 
@@ -70,7 +71,7 @@ async def env(request, app_engine, tenants):
         sessions = async_sessionmaker(app_engine, expire_on_commit=False)
         store, candidates = PgVoiceStore(sessions, PgAuditLog), PgDesignCandidates(sessions)
     design = DesignService(speech, objects, candidates, store, Limits(), clock=lambda: clock["now"])
-    library = VoiceLibraryService(store, objects, SpeakerSync(FakeRegistry(), objects), Limits())
+    library = VoiceLibraryService(store, objects, SpeakerSync(FakeSpeakerRegistry(), objects), Limits())
     yield {"design": design, "library": library, "objects": objects, "speech": speech, "a": a, "b": b,
            "candidates": candidates, "clock": clock, "sessions": sessions}
     if sessions is not None:

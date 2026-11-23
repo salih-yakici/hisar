@@ -12,6 +12,7 @@ from modules.inference.contract import RerankUnavailable
 from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.domain.search import Hit
 from modules.knowledge.services.search_service import SearchService
+from tests.contracts.inference.fakes import FakeRerankGateway
 from tests.modules.knowledge.test_fusion_and_service import RANKED, FakeEmbedder, FakeIndex, FakeLimits, _query, _scope
 
 
@@ -67,19 +68,8 @@ async def test_adapter_failures_are_rerank_unavailable(respond):
             await LiteLLMRerank(http, "k", "m", 5).rerank("izin", ["a", "b"])
 
 
-class FakeGateway:
-    def __init__(self, scores=None, down=False):
-        self.scores, self.down, self.documents = scores, down, None
-
-    async def rerank(self, query, documents):
-        self.documents = documents
-        if self.down:
-            raise RerankUnavailable("HTTP 503")
-        return self.scores or [float(i) for i in range(len(documents))]   # varsayılan: sıra tersine döner
-
-
 async def test_search_reorders_by_model_score_and_cuts_top_k():
-    gateway = FakeGateway()
+    gateway = FakeRerankGateway(score=lambda query, i, doc: float(i))        # sıra tersine döner
     svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), GatewayReranker(gateway), FakeLimits(2), 50, 0.5)
     rrf_order = await SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), NoReranker(), FakeLimits(), 50,
                                     0.5).search(_query())
@@ -90,7 +80,7 @@ async def test_search_reorders_by_model_score_and_cuts_top_k():
 
 
 async def test_equal_scores_keep_rrf_order():
-    hits = await GatewayReranker(FakeGateway([0.5, 0.5, 0.5])).rerank("q", [_h("a"), _h("b"), _h("c")], 3)
+    hits = await GatewayReranker(FakeRerankGateway([0.5, 0.5, 0.5])).rerank("q", [_h("a"), _h("b"), _h("c")], 3)
     assert [h.content for h in hits] == ["a", "b", "c"]
 
 
@@ -102,7 +92,7 @@ async def test_rerank_failure_falls_back_to_rrf_order(caplog):
     before = metrics.SEARCH_RERANK_FAILURES._value.get()
     plain = await SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), NoReranker(), FakeLimits(), 50,
                                 0.5).search(_query())
-    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), GatewayReranker(FakeGateway(down=True)),
+    svc = SearchService(_scope(FakeIndex(RANKED)), FakeEmbedder(), GatewayReranker(FakeRerankGateway(down=True)),
                         FakeLimits(), 50, 0.5)
     hits = await svc.search(_query())
     assert [h.chunk_id for h in hits] == [h.chunk_id for h in plain]          # arama durmadı, RRF sırası

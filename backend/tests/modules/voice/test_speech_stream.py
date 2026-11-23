@@ -17,8 +17,8 @@ from modules.voice.contract import SpeechRequest
 from modules.voice.domain.watermark import tenant_code
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService, rechunk
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
+from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeakerRegistry, FakeSpeechStreamer
+from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeWatermarker
 from tests.modules.voice.test_library_use import IVR, RAW, Library, Limits, T
 from tests.modules.voice.test_speech_api import VOICES
 
@@ -74,27 +74,15 @@ async def test_rechunk_first_short_then_longer_on_sample_boundaries():
     assert out == [400, 1000, 404]               # kalan 404 bayt (çift), tek bayt atılır
 
 
-class Streamer:
-    rate = 1000
-
-    def __init__(self, *parts: bytes):
-        self.parts, self.calls = parts, []
-
-    async def stream(self, text, voice, speed=None):
-        self.calls.append((text, voice))
-        for p in self.parts:
-            yield p
-
-
 def _service(streamer):
     wm, log = FakeWatermarker(), FakeSynthesisLog()
-    svc = SpeechService(*build_engines(parse(RAW, "vllm"), Gateway()), VOICES, Limits(), None, Library(),
-                        SpeakerSync(FakeRegistry(), FakeObjects()), wm, log, streamer)
+    svc = SpeechService(*build_engines(parse(RAW, "vllm"), FakeAudioGateway()), VOICES, Limits(), None, Library(),
+                        SpeakerSync(FakeSpeakerRegistry(), FakeObjects()), wm, log, streamer)
     return svc, wm, log
 
 
 async def test_stream_watermarks_each_part_and_records_after_the_last():
-    streamer = Streamer(b"a" * 400, b"b" * 1200)
+    streamer = FakeSpeechStreamer(b"a" * 400, b"b" * 1200)
     svc, wm, log = _service(streamer)
     audio = await svc.synthesize_stream(IVR, SpeechRequest("15 TL", response_format="pcm"))
     assert audio.media_type == "audio/pcm"
@@ -113,7 +101,7 @@ async def test_stream_watermarks_each_part_and_records_after_the_last():
 
 
 async def test_stream_rejects_non_pcm_missing_streamer_and_exhausted_budget():
-    svc, _, _ = _service(Streamer())
+    svc, _, _ = _service(FakeSpeechStreamer())
     with pytest.raises(AppError) as e:
         await svc.synthesize_stream(IVR, SpeechRequest("a", response_format="wav"))
     assert e.value.code == "validation_error"

@@ -5,8 +5,9 @@ from hisar_core.identity import Role
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
+from tests.contracts.inference.fakes import FakeSpeakerRegistry
 from tests.contracts.platform.fakes import claims
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
+from tests.contracts.voice.fakes import FakeObjects, FakeVoiceStore
 from tests.contracts.voice.test_library import Limits, Speech, Tenants, wav
 
 from .conftest import CSRF, sign_in
@@ -16,7 +17,7 @@ from .test_chat_api import _setup
 def _wire(client):
     from apps.portal_api.wiring.voice import get_consent, get_library
     store, objects, speech = FakeVoiceStore(), FakeObjects(), Speech()
-    library = VoiceLibraryService(store, objects, SpeakerSync(FakeRegistry(), objects), Limits())
+    library = VoiceLibraryService(store, objects, SpeakerSync(FakeSpeakerRegistry(), objects), Limits())
     consent = ConsentService(store, objects, speech, Tenants(), Limits())
     overrides = client._transport.app.dependency_overrides
     overrides[get_library] = lambda: library

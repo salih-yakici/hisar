@@ -25,7 +25,8 @@ from modules.voice.domain.library import MAX_ATTEMPTS, parse_token
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
+from tests.contracts.inference.fakes import FakeSpeakerRegistry
+from tests.contracts.voice.fakes import FakeObjects, FakeVoiceStore
 
 LIMITS = {Limit.VOICE_PROFILES_PER_TENANT: 3, Limit.VOICE_SAMPLE_MIN_SECONDS: 8,
           Limit.VOICE_SAMPLE_MAX_SECONDS: 60, Limit.VOICE_CONSENT_LINK_HOURS: 72, Limit.RESOURCE_GROUPS_MAX: 3}
@@ -76,7 +77,7 @@ async def voices(request, app_engine, tenants):
     store = FakeVoiceStore()
     if request.param == "postgres":
         store = PgVoiceStore(async_sessionmaker(app_engine, expire_on_commit=False), PgAuditLog)
-    objects, registry, speech = FakeObjects(), FakeRegistry(), Speech()
+    objects, registry, speech = FakeObjects(), FakeSpeakerRegistry(), Speech()
     library = VoiceLibraryService(store, objects, SpeakerSync(registry, objects),
                                   Limits(1 if request.param == "postgres" else 0))
     consent = ConsentService(store, objects, speech, Tenants(), Limits())

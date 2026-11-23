@@ -14,8 +14,8 @@ from modules.voice.contract import LexiconEntry, SpeechRequest, TranscriptionReq
 from modules.voice.domain.lexicon import whisper_prompt
 from modules.voice.domain.normalize import normalize
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.inference.fakes import FakeAudioGateway
 from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
-from tests.modules.voice.test_engines import Gateway
 
 T = uuid.uuid4()
 KEY = ApiKeyIdentity("sk-kurum", T, "team", None, {})
@@ -76,7 +76,7 @@ class Source:
 
 
 async def test_speech_service_applies_the_lexicon_everywhere():
-    gateway = Gateway()
+    gateway = FakeAudioGateway()
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), load_voices(INFRA_DIR.parent / "catalog" / "voices"),
                         Limits(), Source(), watermarker=FakeWatermarker(), syntheses=FakeSynthesisLog())
     await svc.synthesize(KEY, SpeechRequest("Maxi ile 15 TL"))

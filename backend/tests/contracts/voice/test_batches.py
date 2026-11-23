@@ -24,6 +24,7 @@ from modules.voice.contract import BATCH_APP, BATCH_QUEUE, BATCH_WORKFLOW, Batch
 from modules.voice.domain.batches import job_id
 from modules.voice.services.batch_retention import BatchRetention
 from modules.voice.services.batch_service import BatchRunner, BatchService, TransientBatchError
+from tests.contracts.inference.fakes import FakeChatGateway
 from tests.contracts.platform.fakes import FakeTenantTimezones
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
 
@@ -55,17 +56,9 @@ class Speech:
         return Transcript(json.dumps({"text": text, "duration": 12.5, "segments": []}).encode(), "application/json")
 
 
-class Chat:
-    def __init__(self, reply=None, error=None):
-        self.reply, self.error, self.calls = reply, error, []
-
-    async def complete_json(self, key, model, system, user, schema, name, metadata=None):
-        self.calls.append((key, model, user, schema, metadata))
-        if self.error:
-            raise self.error
-        return self.reply or {"summary": "Müşteri fatura itiraz etti.", "sentiment": "olumsuz",
-                              "topics": ["fatura itirazı", "fatura itirazı", "iade"],
-                              "answers": [{"question": "İptal istedi mi?", "answer": "Hayır"}]}
+CHAT_REPLY = {"summary": "Müşteri fatura itiraz etti.", "sentiment": "olumsuz",
+              "topics": ["fatura itirazı", "fatura itirazı", "iade"],
+              "answers": [{"question": "İptal istedi mi?", "answer": "Hayır"}]}
 
 
 @pytest.fixture(params=["sahte", "postgres"])
@@ -98,7 +91,7 @@ def runner(env, chat=None, speech=None, tenant=None):
         if key == "sk-iptal":
             raise AppError("invalid_api_key", 401, "geçersiz")
         return caller(tenant or env["a"], key)
-    return BatchRunner(env["store"], env["objects"], speech or Speech(), chat or Chat(), "strong", authenticate,
+    return BatchRunner(env["store"], env["objects"], speech or Speech(), chat or FakeChatGateway(CHAT_REPLY), "strong", authenticate,
                        CRYPTO, env["limits"])
 
 
@@ -175,7 +168,7 @@ async def test_night_window_delays_the_job(env):
 async def test_worker_transcribes_analyzes_and_finishes(env):
     a = env["a"]
     batch = await _ready(env)
-    speech, chat = Speech(), Chat()
+    speech, chat = Speech(), FakeChatGateway(CHAT_REPLY)
     assert await _run(env, batch, runner(env, chat, speech)) == "done"
     done, items = await env["svc"].get(a, batch.id)
     assert (done.status, done.done, done.failed, done.finished_at is not None) == ("done", 2, 0, True)
@@ -184,7 +177,7 @@ async def test_worker_transcribes_analyzes_and_finishes(env):
                                                            ("fatura itirazı", "iade"))
     assert item.answers == (("İptal istedi mi?", "Hayır"),) and item.duration_s == 12.5 and item.truncated
     assert speech.calls[0] == ("sk-kurum", "kayit-0.wav", "verbose_json", "tr")
-    key, model, prompt, schema, meta = chat.calls[0]
+    key, model, _, prompt, schema, _, meta = chat.calls[0]
     assert (key, model, meta["purpose"]) == ("sk-kurum", "strong", "voice_batch") and "İptal istedi mi?" in prompt
     assert schema["properties"]["answers"]["maxItems"] == 1
     assert (await env["svc"].transcript(a, batch.id, item.id))["text"].startswith("Merhaba")
@@ -194,13 +187,13 @@ async def test_worker_transcribes_analyzes_and_finishes(env):
 async def test_analysis_failure_keeps_transcript_and_budget_stops_batch(env):
     a = env["a"]
     batch = await _ready(env)
-    assert await _run(env, batch, runner(env, Chat(error=AppError("invalid_model_output", 502, "x")))) == "done"
+    assert await _run(env, batch, runner(env, FakeChatGateway(error=AppError("invalid_model_output", 502, "x")))) == "done"
     _, items = await env["svc"].get(a, batch.id)
     assert [(i.status, i.error_code) for i in items] == [("failed", "invalid_model_output")] * 2
     assert (await env["svc"].transcript(a, batch.id, items[0].id))["duration"] == 12.5
 
     stopped = await _ready(env)
-    assert await _run(env, stopped, runner(env, Chat(error=AppError("budget_exceeded", 429, "x")))) == "failed"
+    assert await _run(env, stopped, runner(env, FakeChatGateway(error=AppError("budget_exceeded", 429, "x")))) == "failed"
     batch2, items2 = await env["svc"].get(a, stopped.id)
     assert batch2.error_code == "budget_exceeded" and {i.status for i in items2} == {"canceled"}
 
@@ -208,7 +201,7 @@ async def test_analysis_failure_keeps_transcript_and_budget_stops_batch(env):
 async def test_transient_errors_retry_and_revoked_key_aborts(env):
     a = env["a"]
     batch = await _ready(env, files=1)
-    r = runner(env, Chat(error=AppError("gateway_unavailable", 502, "x")))
+    r = runner(env, FakeChatGateway(error=AppError("gateway_unavailable", 502, "x")))
     [item_id] = await r.claim(a, batch.id)
     with pytest.raises(TransientBatchError):
         await r.process(a, batch.id, __import__("uuid").UUID(item_id))
@@ -263,5 +256,5 @@ async def test_silent_recording_needs_no_analysis(env):
     batch = await env["svc"].create(a, BatchDraft("Sessiz"), "api", "ivr")
     await env["svc"].add_file(a, batch.id, "s.wav", "audio/wav", b"SESSIZ")
     batch = await env["svc"].start(a, batch.id, "sk-kurum")
-    chat = Chat()
+    chat = FakeChatGateway(CHAT_REPLY)
     assert await _run(env, batch, runner(env, chat)) == "done" and chat.calls == []

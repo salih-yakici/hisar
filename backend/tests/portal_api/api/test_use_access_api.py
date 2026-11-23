@@ -6,8 +6,9 @@ from hisar_core.identity import Role
 from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+from tests.contracts.inference.fakes import FakeSpeakerRegistry
 from tests.contracts.platform.fakes import claims
-from tests.contracts.voice.fakes import FakeObjects, FakeRegistry, FakeVoiceStore
+from tests.contracts.voice.fakes import FakeObjects, FakeVoiceStore
 from tests.contracts.voice.test_library import Limits as VoiceLimits
 
 from .conftest import CSRF, sign_in
@@ -72,7 +73,7 @@ async def test_installation_access_needs_module_permission_and_is_tenant_scoped(
 def _wire_voice(client):
     from apps.portal_api.wiring.voice import get_library, get_speech
     store, objects = FakeVoiceStore(), FakeObjects()
-    library = VoiceLibraryService(store, objects, SpeakerSync(FakeRegistry(), objects), VoiceLimits())
+    library = VoiceLibraryService(store, objects, SpeakerSync(FakeSpeakerRegistry(), objects), VoiceLimits())
     speech = SpeechService(None, None, [], VoiceLimits(), library=store)     # kural gerçek, model yok
     overrides = client._transport.app.dependency_overrides
     overrides[get_library] = lambda: library
