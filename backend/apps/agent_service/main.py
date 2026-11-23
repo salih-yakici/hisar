@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
@@ -34,7 +34,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = get_agent_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         # Kısıt dosyası hatalıysa servis başlamaz (docs/11)
         app.state.limit_defaults = load_defaults(settings.limits_file)
         build_scaling(app.state, settings)            # tek kopya: süreç içi kapı; Redis varsa ortak (ADR-048)

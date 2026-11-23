@@ -2,45 +2,6 @@
   "apps/__init__.py": {
     "standart": 1
   },
-  "apps/agent_service/__init__.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/__init__.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/agent_protocol.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/auth.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/chat.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/health.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/runs.py": {
-    "standart": 1
-  },
-  "apps/agent_service/api/schemas.py": {
-    "standart": 1
-  },
-  "apps/agent_service/config.py": {
-    "standart": 1
-  },
-  "apps/agent_service/dependencies.py": {
-    "standart": 1
-  },
-  "apps/agent_service/main.py": {
-    "standart": 1
-  },
-  "apps/agent_service/runs_worker.py": {
-    "standart": 1
-  },
-  "apps/agent_service/webhook_worker.py": {
-    "standart": 1
-  },
   "apps/api_bridge/__init__.py": {
     "standart": 1
   },

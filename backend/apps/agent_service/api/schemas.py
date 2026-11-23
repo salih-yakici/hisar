@@ -5,7 +5,7 @@ sınırlar (dosya sayısı ve boyutu) serviste. Bilinmeyen alanlar yok sayılır
 """
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -31,7 +31,8 @@ class RunCreate(BaseModel):
                        examples=["assistant:ik-asistani", "agent:destek"])
     input: str | Annotated[list[Message], Field(min_length=1, max_length=MESSAGES_MAX)] = Field(
         description="Tek kullanıcı iletisi ya da konuşma; son ileti kullanıcının")
-    attachments: list[Attachment] = Field(default_factory=list, description="Kod çalıştırmada `input/` klasörüne")
+    attachments: list[Attachment] = Field(default_factory=list[Attachment],
+                                          description="Kod çalıştırmada `input/` klasörüne")
     metadata: RunMetadata | None = None
     stream: bool = False
     background: bool = False
@@ -39,14 +40,14 @@ class RunCreate(BaseModel):
     user: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:-]{1,64}$",
                              description="Son kullanıcı (ölçüm; LiteLLM'e ve koşu kaydına)")
 
-    def body(self) -> dict:
+    def body(self) -> dict[str, Any]:
         """Servisin beklediği gövde (alan adları dış sözleşmeyle aynı)."""
         return self.model_dump(exclude_none=True)
 
 
 class RunAction(BaseModel):
     decision: Literal["approve", "reject", "edit", "respond"]
-    args: dict | None = None             # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
+    args: dict[str, Any] | None = None             # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
     message: str | None = Field(default=None, max_length=500)   # respond: modele dönen not
     stream: bool = False
     background: bool = False
@@ -62,6 +63,6 @@ class RunOut(BaseModel):
     model: str
     status: Literal["queued", "running", "requires_action", "completed", "failed", "cancelled"]
     created_at: int
-    output: dict | None = None
-    required_action: dict | None = None
+    output: dict[str, Any] | None = None
+    required_action: dict[str, Any] | None = None
     error: RunError | None = None

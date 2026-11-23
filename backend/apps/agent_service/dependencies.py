@@ -1,10 +1,15 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 import uuid
+from collections.abc import Awaitable, Callable, Sequence
+from types import SimpleNamespace
+from typing import Any
 
 import httpx
 from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.datastructures import State
 
-from apps.agent_service.config import get_agent_settings
+from apps.agent_service.config import AgentSettings, get_agent_settings
 from hisar_core.config import INFRA_DIR
 from hisar_core.crypto import make_crypto, make_signer
 from hisar_core.durable import DbosJobs
@@ -12,6 +17,7 @@ from hisar_core.job_token import JobTokens
 from hisar_core.jobs import JobEvents
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.org_token import OrgTokenVerifier
+from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import WORKFLOW_CLASSES as CONNECTIONS_WORKFLOWS
@@ -35,19 +41,22 @@ from modules.harness.adapters.s3_file_store import S3FileStore
 from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
-from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.context import input_budget  # noqa: F401 — ölçüm bağlama noktası (AM1)
+from modules.harness.domain.caller import CallerKey as CallerKey
+from modules.harness.domain.context import input_budget as input_budget  # ölçüm bağlama noktası (AM1)
 from modules.harness.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,
     Library,
+    McpTools,
     ModelGateway,
-    PendingAction,  # noqa: F401 — ölçüm bağlama noktası (AM3)
+    PendingActions,
     SearchGateway,
-    StoredAssistant,  # noqa: F401 — ölçüm bağlama noktası (AM3)
     TenantGuard,
     TenantLimits,
+    ToolCatalog,
 )
+from modules.harness.ports import PendingAction as PendingAction  # ölçüm bağlama noktası (AM3)
+from modules.harness.ports import StoredAssistant as StoredAssistant  # ölçüm bağlama noktası (AM3)
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.agent_sources import AgentSources, MarketplaceAgentSource, StudioAgentSource
 from modules.harness.services.assistant_directory import AssistantDirectory
@@ -55,8 +64,9 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
-from modules.harness.services.long_memory import assistant_namespace, user_namespace  # noqa: F401 — evals (AM5)
-from modules.harness.services.run_service import RunService
+from modules.harness.services.long_memory import assistant_namespace as assistant_namespace  # evals (AM5)
+from modules.harness.services.long_memory import user_namespace as user_namespace  # evals (AM5)
+from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
@@ -64,6 +74,7 @@ from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
+from modules.knowledge.contract import DocumentInfo, DocumentText, Passage, SearchHit
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -85,6 +96,8 @@ from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 # Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): agent-service ve runs-worker
 # (tests/test_workflow_wiring.py)
 WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **HARNESS_WORKFLOWS, **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS}
+AppState = State | SimpleNamespace     # agent-service `app.state`; runs-worker ve webhook-worker'da SimpleNamespace
+type _Ids = tuple[uuid.UUID, ...]
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:
@@ -112,12 +125,12 @@ def get_assistant_store(request: Request) -> AssistantCatalog:
     return PgAssistantCatalog(request.app.state.sessions)
 
 
-def assistant_roles(s) -> frozenset[str]:
+def assistant_roles(s: AgentSettings) -> frozenset[str]:
     """Taslakta izinli roller (inference `available_models`, H18; bugün kiracıdan bağımsız)."""
     return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
 
 
-def build_marketplace_source(settings, state) -> MarketplaceAgentSource | None:
+def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:
     """Pazaryerinden kurulu ajan (MP adım 4): mühür anahtarı verilmişse; açılışta bir kez kurulur."""
     if not settings.marketplace_seal_key:
         return None
@@ -127,13 +140,13 @@ def build_marketplace_source(settings, state) -> MarketplaceAgentSource | None:
     return MarketplaceAgentSource(installed, opener.open, state.skills, opener.mark)
 
 
-def agent_sources(state, store: AssistantCatalog) -> AgentSources:
+def agent_sources(state: AppState, store: AssistantCatalog) -> AgentSources:
     """Ajan kaynakları (HS 4b, docs/planlar/MP.md §6): studio asistanı + kurulu ajan (varsa)."""
     marketplace = getattr(state, "marketplace_source", None)
     return AgentSources((StudioAgentSource(store),) + ((marketplace,) if marketplace else ()))
 
 
-def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLimits | None = None,
+def build_runner(state: AppState, *, models: ModelGateway | None = None, limits: TenantLimits | None = None,
                  search: SearchGateway | None = None, library: Library | None = None,
                  store: AssistantCatalog | None = None) -> AgentRunner:
     """Ajan çalıştırıcısının TEK kurulumu: sohbet / API isteği (`get_agent_runner`) ve runs-worker (görev, arka plan
@@ -165,17 +178,18 @@ def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLim
                        wait_phrases=_wait_phrases(state), zones=PgTenantTimezones(state.sessions))
 
 
-def _wait_phrases(state) -> CachedWaitPhrases:
+def _wait_phrases(state: AppState) -> CachedWaitPhrases:
     """Bekleme ifadeleri (göç 0096): süreç başına tek önbellek (kurum başına 60 sn)."""
     if getattr(state, "wait_phrases", None) is None:
         state.wait_phrases = CachedWaitPhrases(PgTenantWaitPhrases(state.sessions, PgAuditLog))
     return state.wait_phrases
 
 
-def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict], run_tool,
-                        system: str, *, max_turns: int, retries: int = 0, fallback: str | None = None,
-                        on_event=None, tags: tuple[str, ...] = (), checkpointer=None, room: int | None = None,
-                        proposed=None):
+def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],
+                        run_tool: Callable[[str, dict[str, Any]], Awaitable[str]], system: str, *, max_turns: int,
+                        retries: int = 0, fallback: str | None = None, tags: tuple[str, ...] = (),
+                        on_event: Callable[[str, dict[str, Any]], None] | None = None, checkpointer: Any = None,
+                        room: int | None = None, proposed: Callable[[], bool] | None = None):
     """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
     çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
     aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları.
@@ -194,34 +208,41 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
                        system, layers, checkpointer=checkpointer)
 
 
-def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits, directory, client, pending,
-                      store, skills: dict, saver, stores=None) -> AgentRunner:
+def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits: TenantLimits,
+                      directory: ToolCatalog, client: McpTools, pending: PendingActions, store: AssistantCatalog,
+                      skills: dict[str, Any], saver: Any,
+                      stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None) -> AgentRunner:
     """Motor ölçümü (evals/patterns, AM3): gerçek model + gerçek motor (`AgentRunner`) + ürünün platform
     kuralları (`catalog/harness/system.md`), sahte bağlı sistem ve depo."""
-    async def checkpoints(tenant_id):
+    async def checkpoints(tenant_id: uuid.UUID) -> Any:
         return saver
 
     class _NoSearch:
-        async def search(self, collection_ids, query, top_k, caller_key, org_token=None):
+        async def search(self, collection_ids: Sequence[uuid.UUID], query: str, top_k: int, caller_key: str,
+                         org_token: str | None = None) -> list[SearchHit]:
             return []
 
     class _NoLibrary:
-        async def visible_collections(self, tenant_id, groups, requested):
+        async def visible_collections(self, tenant_id: uuid.UUID, groups: tuple[str, ...],
+                                      requested: _Ids | None) -> _Ids:
             return ()
 
-        async def collection_grants(self, tenant_id, collection_ids):
+        async def collection_grants(self, tenant_id: uuid.UUID, collection_ids: _Ids) -> tuple[_Ids, tuple[str, ...]]:
             return (), ()
 
-        async def list_documents(self, tenant_id, collection_ids):
+        async def list_documents(self, tenant_id: uuid.UUID, collection_ids: _Ids) -> list[DocumentInfo]:
             return []
 
-        async def collection_names(self, tenant_id, collection_ids):
+        async def collection_names(self, tenant_id: uuid.UUID, collection_ids: _Ids) -> tuple[str, ...]:
             return ()
 
-        async def read_document(self, tenant_id, collection_ids, groups, document_id, page_from, page_to):
+        async def read_document(self, tenant_id: uuid.UUID, collection_ids: _Ids, groups: tuple[str, ...],
+                                document_id: uuid.UUID, page_from: int | None,
+                                page_to: int | None) -> DocumentText | None:
             return None
 
-        async def sample_passages(self, tenant_id, collection_ids, min_chars, limit):
+        async def sample_passages(self, tenant_id: uuid.UUID, collection_ids: _Ids, min_chars: int, limit: int,
+                                  ) -> list[Passage]:
             return []
 
     return AgentRunner(LiteLLMGateway(http), limits, _NoSearch(), _NoLibrary(), ConcurrencyGate(), store, skills,
@@ -230,7 +251,7 @@ def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, li
                        model_name=lambda role: model_name, model_context=lambda role: context)
 
 
-def build_run_service(state, handle) -> RunService:
+def build_run_service(state: AppState, handle: Handler) -> RunService:
     """Arka plan koşusu ve webhook bildirimi iş kuyruğuyla (DBOS); koşuyu runs-worker, teslimi webhook-worker
     yürütür. Şifre kutusu yoksa arka plan istenemez. İşçi anahtarı LiteLLM'den yeniden doğrular."""
     jobs = getattr(state, "jobs_client", None)
@@ -259,7 +280,7 @@ def get_run_service(request: Request, limits: TenantLimits = Depends(get_tenant_
     return build_run_service(request.app.state, runner.handle)
 
 
-def build_scaling(state, settings) -> None:
+def build_scaling(state: AppState, settings: AgentSettings) -> None:
     """Çok kopya (ADR-048): Redis verilmişse kopyalar arası ortak kiracı kapısı, yoksa süreç içi. Şifre anahtarı
     verilmişse arka plan koşusu (anahtar satırda şifreli, H20 adım 7b)."""
     crypto = make_crypto("runs-key", settings.runs_key_secret)        # kasada transit (SG F1.7)
@@ -268,19 +289,19 @@ def build_scaling(state, settings) -> None:
     if not settings.agent_redis_url:
         state.agent_gate = ConcurrencyGate()
         return
-    from redis.asyncio import Redis
-    state.redis = Redis.from_url(settings.agent_redis_url)
+    state.redis = redis_from_url(settings.agent_redis_url)
     state.agent_gate = RedisGate(state.redis)
 
 
-def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
+def build_webhook_deliverer(state: AppState, settings: AgentSettings) -> WebhookDeliverer:
     return WebhookDeliverer(PgWebhooks(state.sessions, PgAuditLog),
                             HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
                             PgTenantLimits(state.sessions, state.limit_defaults),
                             make_crypto("webhook", None))                # imza sırrı kasada şifreli (SG F1.7)
 
 
-def build_sandbox(settings, client: httpx.AsyncClient, job_key: str = "sandbox-agent"):
+def build_sandbox(settings: AgentSettings, client: httpx.AsyncClient,
+                  job_key: str = "sandbox-agent") -> HttpSandboxes | None:
     """Kod çalıştırma (ADR-042): açıksa ve adres, belirteç ve kasa (iş belirteci imzası, SG F2 K3; `job_key` sürecin
     kasa anahtarı: agent-service `sandbox-agent`, runs-worker `sandbox-runs`) varsa; yoksa kod araçları verilmez."""
     signer = make_signer(job_key)
@@ -291,12 +312,12 @@ def build_sandbox(settings, client: httpx.AsyncClient, job_key: str = "sandbox-a
                          timeout_s=settings.internal_http_timeout_s, open_timeout_s=settings.sandbox_open_timeout_s)
 
 
-def build_browser(settings, sandbox) -> HttpBrowserMcp | None:
+def build_browser(settings: AgentSettings, sandbox: object) -> HttpBrowserMcp | None:
     """Web tarayıcısı (TA, ADR-078): platform anahtarı açık ve sandbox bağlıysa; yoksa tarayıcı araçları verilmez."""
     return HttpBrowserMcp() if settings.browser_enabled and sandbox is not None else None
 
 
-def build_file_store(settings, sessions):
+def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[AsyncSession]) -> S3FileStore | None:
     """Sandbox dosyaları: agent-files kullanıcısıyla (ham eki oku, üretileni yaz)."""
     if not settings.sandbox_files_secret:
         return None
