@@ -86,12 +86,12 @@
     "_guard [FBT001]": 1,
     "_sync [FBT001]": 1
   },
+  "backend/modules/connections/adapters/http_oauth_server.py": {
+    "HttpOAuthServer.register [BLE001]": 1
+  },
   "backend/modules/connections/adapters/litellm_mcp.py": {
     "LiteLLMMcp._list [FBT001]": 1,
     "LiteLLMMcp._list [FBT002]": 1
-  },
-  "backend/modules/connections/adapters/oauth_http.py": {
-    "HttpOAuthServer.register [BLE001]": 1
   },
   "backend/modules/connections/adapters/pg_crypto_rewrap.py": {
     "rewrap [FBT001]": 1
@@ -162,7 +162,7 @@
   "backend/modules/conversations/services/question_insights.py": {
     "QuestionInsightsService.set [FBT001]": 1
   },
-  "backend/modules/evaluation/adapters/probe.py": {
+  "backend/modules/evaluation/adapters/runs_assistant_probe.py": {
     "RunsAssistantProbe.ask [FBT001]": 1,
     "RunsAssistantProbe.ask [FBT002]": 1,
     "_Calls.evaluation [FBT001]": 1,
@@ -191,15 +191,18 @@
     "LiteLLMMcpClient.call [FBT001]": 1,
     "LiteLLMMcpClient.call [FBT002]": 1
   },
-  "backend/modules/harness/adapters/pending_actions_db.py": {
-    "DbPendingActions.decide [FBT001]": 1,
-    "DbPendingActions.decide [FBT002]": 1
-  },
   "backend/modules/harness/adapters/pg_crypto_rewrap.py": {
     "rewrap [FBT001]": 1
   },
   "backend/modules/harness/adapters/pg_memory.py": {
     "PgMemoryRepository.set_off [FBT001]": 1
+  },
+  "backend/modules/harness/adapters/pg_pending_actions.py": {
+    "PgPendingActions.decide [FBT001]": 1,
+    "PgPendingActions.decide [FBT002]": 1
+  },
+  "backend/modules/harness/adapters/pg_task_autonomy.py": {
+    "PgTaskAutonomy.finish [FBT001]": 1
   },
   "backend/modules/harness/adapters/pg_tasks.py": {
     "PgTaskRepository.reset_thread [FBT001]": 1,
@@ -207,11 +210,8 @@
     "PgTaskRepository.set_enabled [FBT001]": 1,
     "PgTaskRepository.set_full_autonomy [FBT001]": 1
   },
-  "backend/modules/harness/adapters/task_autonomy_db.py": {
-    "DbTaskAutonomy.finish [FBT001]": 1
-  },
-  "backend/modules/harness/adapters/webhooks_db.py": {
-    "DbWebhooks.record [FBT001]": 2
+  "backend/modules/harness/adapters/pg_webhooks.py": {
+    "PgWebhooks.record [FBT001]": 2
   },
   "backend/modules/harness/domain/assistant.py": {
     "AssistantDefinition.from_definition [FBT001]": 1,
@@ -419,23 +419,23 @@
     "DocumentsService.upload [C901]": 1
   },
   "backend/modules/platform/adapters/call_keys.py": {
-    "KeyIssuer.create_chat_key [FBT001]": 1,
-    "KeyIssuer.create_chat_key [FBT002]": 1,
-    "PlatformCallKeys._variant [FBT001]": 1,
-    "PlatformCallKeys.fresh_key [FBT001]": 1,
-    "PlatformCallKeys.fresh_key [FBT002]": 1,
-    "PlatformCallKeys.key [FBT001]": 1,
-    "PlatformCallKeys.key [FBT002]": 1,
-    "PlatformCallKeys.renew [FBT001]": 1,
-    "PlatformCallKeys.renew [FBT002]": 1,
-    "PlatformCallKeys.task_key [FBT001]": 1
+    "CallKeysAdapter._variant [FBT001]": 1,
+    "CallKeysAdapter.fresh_key [FBT001]": 1,
+    "CallKeysAdapter.fresh_key [FBT002]": 1,
+    "CallKeysAdapter.key [FBT001]": 1,
+    "CallKeysAdapter.key [FBT002]": 1,
+    "CallKeysAdapter.renew [FBT001]": 1,
+    "CallKeysAdapter.renew [FBT002]": 1,
+    "CallKeysAdapter.task_key [FBT001]": 1,
+    "_KeyIssuer.create_chat_key [FBT001]": 1,
+    "_KeyIssuer.create_chat_key [FBT002]": 1
   },
   "backend/modules/platform/adapters/keycloak_oidc.py": {
     "KeycloakOIDC.authorization_url [FBT001]": 1
   },
   "backend/modules/platform/adapters/keycloak_realm_users.py": {
-    "RealmUserOps.ensure_user [FBT001]": 1,
-    "RealmUserOps.ensure_user [FBT002]": 1
+    "KeycloakRealmUserOps.ensure_user [FBT001]": 1,
+    "KeycloakRealmUserOps.ensure_user [FBT002]": 1
   },
   "backend/modules/platform/adapters/litellm_admin.py": {
     "LiteLLMAdmin.create_chat_key [FBT001]": 1,

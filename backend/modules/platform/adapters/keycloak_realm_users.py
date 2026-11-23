@@ -1,8 +1,9 @@
 """Kurum realm'inin kullanıcıları (YT1, ADR-092): davet, sistem rolü, kurulum e-postası, çıkarma.
 
-`RealmUserOps` iki kimlikle aynı işlemleri yapar: kurulumda realm'i açan `hisar-provisioner` (ops, `KeycloakRealms`)
-ve portalda kurumun kendi realm'indeki `hisar-realm-admin` (`keycloak_realm_admin.KeycloakRealmUsers`; yalnızca o
-realm). Kurum rolleri ve gruplar (YT2) `keycloak_realm_roles`, `keycloak_realm_groups`'ta, bu sınıfın üstünde.
+`KeycloakRealmUserOps` iki kimlikle aynı işlemleri yapar: kurulumda realm'i açan `hisar-provisioner` (ops,
+`KeycloakRealms`) ve portalda kurumun kendi realm'indeki `hisar-realm-admin`
+(`keycloak_realm_admin.KeycloakRealmUsers`; yalnızca o realm). Kurum rolleri ve gruplar (YT2)
+`keycloak_realm_roles`, `keycloak_realm_groups`'ta, bu sınıfın üstünde.
 Portalın istemci kimliği kasada imzalı JWT (private_key_jwt, `portal-client` anahtarı); saklanan sır yok. Kurum
 realm'inde kendi kendine kayıt kapalı: hesabı yalnızca kurulum ve davet açar.
 """
@@ -26,7 +27,7 @@ SETUP_LIFESPAN_S = 7 * 86400
 realm_of = realm_of_slug       # kurumun realm adı (tek tanım: hisar_core.org_token)
 
 
-class RealmUserOps:
+class KeycloakRealmUserOps:
     """Kurum realm'inde kullanıcı işlemleri. Alt sınıf `_admin(realm, method, path, ok, **kw)` sağlar (yönetim API'si,
     yol `/realms/...`)."""
 

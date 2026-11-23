@@ -1,5 +1,5 @@
 """evaluation `AssistantFacts`: değerlendirmenin asistandan bildiği (ANAYASA §9 sözleşme testi; DZ3 A1). Uygulama
-studio'da (`StudioAssistantFacts`, çağıranın işleminde studio deposuyla); aynı test sahte depoya (`FakeAssistants`,
+studio'da (`AssistantFactsAdapter`, çağıranın işleminde studio deposuyla); aynı test sahte depoya (`FakeAssistants`,
 portal testlerinin dünyası) ve Postgres deposuna (`PgTenantScope` → `PgAssistantRepository`, RLS) karşı koşar.
 
 Kullanıcı tarafı — `EvaluationService` ve `EvalRunner` şuna dayanır:
@@ -15,7 +15,7 @@ from uuid import uuid4
 
 from hisar_core.resource_access import Grants
 from modules.evaluation.contract import AssistantFacts, EvalAssistant
-from modules.studio.adapters.assistant_facts import StudioAssistantFacts
+from modules.studio.adapters.assistant_facts import AssistantFactsAdapter
 from modules.studio.contract import Definition, fingerprint
 from tests.contracts.studio.support import DEF, made
 
@@ -31,7 +31,7 @@ async def test_get_and_version_fingerprint(scope):
             await uow.assistants.add_version(a.id, v2, (side.collection,), {}, fingerprint(v2, (side.collection,)),
                                              "v2", "kc-acme", target="test")
         async with side.scope(side.acme) as uow:
-            facts: AssistantFacts = StudioAssistantFacts(uow.assistants)
+            facts: AssistantFacts = AssistantFactsAdapter(uow.assistants)
             assert await facts.get(a.id) == EvalAssistant(a.id, (side.collection,), fingerprint(DEF, (side.collection,)),
                                                           2, 1, Grants(allowed=("ik",), edit=("ik/yonetim",)))
             assert await facts.get(plain.id) == EvalAssistant(plain.id, (), fingerprint(DEF, ()), None, None)
@@ -41,6 +41,6 @@ async def test_get_and_version_fingerprint(scope):
             assert await facts.version_fingerprint(plain.id, 1) is None
             assert await facts.get(uuid4()) is None
         async with side.scope(side.globex) as uow:                         # başka kurum
-            facts = StudioAssistantFacts(uow.assistants)
+            facts = AssistantFactsAdapter(uow.assistants)
             assert await facts.get(a.id) is None
             assert await facts.version_fingerprint(a.id, 1) is None

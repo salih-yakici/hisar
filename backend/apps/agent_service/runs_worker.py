@@ -43,7 +43,7 @@ from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.processes import RUNS_APP
 from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
-from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import HARNESS_EVENTS_QUEUE, RUNS_QUEUE
 from modules.harness.workflows.events import HarnessEvents
 from modules.harness.workflows.retention import HarnessRetention

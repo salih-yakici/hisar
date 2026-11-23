@@ -1,4 +1,4 @@
-"""platform `CallKeys` (ANAYASA §9 sözleşme testi; DZ3 A1). `PlatformCallKeys` aynı testle iki depo bileşimine:
+"""platform `CallKeys` (ANAYASA §9 sözleşme testi; DZ3 A1). `CallKeysAdapter` aynı testle iki depo bileşimine:
 sahte (`FakeChatKeyStore`, `FakeRateLimiter`; portal testlerinin kullandığı) ve gerçek Redis (`RedisChatKeyStore`
 şifreli, `RedisRateLimiter`; `tests/fixtures/redis.py`). LiteLLM anahtar yönetimi iki tarafta da
 `FakeApiKeyGateway` — LiteLLM'in kendisi canlı testlerde (`tests/live/test_api_keys_live.py`).
@@ -17,7 +17,7 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
@@ -27,10 +27,10 @@ from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, 
 def keys(request):
     gateway = FakeApiKeyGateway()
     if request.param == "sahte":
-        return PlatformCallKeys(gateway, FakeChatKeyStore(), FakeRateLimiter()), gateway
+        return CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter()), gateway
     redis = request.getfixturevalue("redis")
     store = RedisChatKeyStore(redis, LocalCrypto(SecretBox("t" * 40)))
-    return PlatformCallKeys(gateway, store, RedisRateLimiter(redis, f"sozlesme-{uuid4().hex[:8]}:")), gateway
+    return CallKeysAdapter(gateway, store, RedisRateLimiter(redis, f"sozlesme-{uuid4().hex[:8]}:")), gateway
 
 
 async def test_admit_is_per_tenant(keys):

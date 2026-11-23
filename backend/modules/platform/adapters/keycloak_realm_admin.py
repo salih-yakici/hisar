@@ -1,6 +1,7 @@
 """Portalın kurum realm'i yönetim kimliği (YT1, ADR-092): `hisar-realm-admin` servis hesabı, yalnızca kurumun kendi
-realm'inde; kullanıcı, sistem rolü (`RealmUserOps`), kurum rolü (`RealmRoleOps`) ve grup (`RealmGroupOps`) işlemleri
-tek istemciyle (YT2). İstemci kimliği kasada imzalı JWT (private_key_jwt, `portal-client` anahtarı); saklanan sır yok.
+realm'inde; kullanıcı, sistem rolü (`KeycloakRealmUserOps`), kurum rolü (`KeycloakRealmRoleOps`) ve grup
+(`KeycloakRealmGroupOps`) işlemleri tek istemciyle (YT2). İstemci kimliği kasada imzalı JWT (private_key_jwt,
+`portal-client` anahtarı); saklanan sır yok.
 """
 from __future__ import annotations
 
@@ -9,11 +10,11 @@ from collections.abc import Awaitable, Callable
 import httpx
 
 from modules.platform.adapters.keycloak_admin import ADMIN_OK, KeycloakAdmin
-from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
-from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
+from modules.platform.adapters.keycloak_realm_groups import KeycloakRealmGroupOps
+from modules.platform.adapters.keycloak_realm_roles import KeycloakRealmRoleOps
 
 
-class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
+class KeycloakRealmUsers(KeycloakRealmRoleOps, KeycloakRealmGroupOps):
     """IdentityUsers, RealmRoles, RealmGroups — portal, kurum realm'inin `hisar-realm-admin` servis hesabı (realm
     başına belirteç önbelleği)."""
 

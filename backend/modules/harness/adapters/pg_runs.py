@@ -58,7 +58,7 @@ def _run(r) -> Run:
                r.task_id)
 
 
-class DbRunStore:
+class PgRunStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient | None = None) -> None:
         # jobs: arka plan koşusunu kuyruğa koyan istemci (yalnızca üretici; işçide gerekmez)
         self._sessions, self._jobs = sessions, jobs
@@ -231,7 +231,7 @@ class DbRunStore:
 
     def _client(self) -> JobsClient:
         if self._jobs is None:
-            raise RuntimeError("koşu kuyruğu bağlanmadı (DbRunStore jobs)")
+            raise RuntimeError("koşu kuyruğu bağlanmadı (PgRunStore jobs)")
         return self._jobs
 
     async def status(self, tenant_id: UUID, run_id: UUID) -> str | None:

@@ -47,7 +47,6 @@ from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
-from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.adapters.keycloak_oidc import KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_sso import KeycloakRealmSso
@@ -60,6 +59,7 @@ from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
+from modules.platform.adapters.system_resolver import SystemResolver
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from modules.platform.services.login import LoginService, SingleRealm

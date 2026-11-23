@@ -1,9 +1,8 @@
 """Bekleme ifadelerinin Postgres uygulaması (göç 0096). Merkezi tablo kiracısız: yazma `hisar_ops` (ops-api), okuma
 uygulama rolü; kurum tablosu RLS + açık tenant_id, değişiklik denetim kaydıyla aynı transaction'da (yalnızca tür;
-metin denetime yazılmaz). Koşu ve görüşme için kurum başına süreç önbelleği."""
+metin denetime yazılmaz). Süreç önbelleği `cached_wait_phrases.py`'de."""
 from __future__ import annotations
 
-import time
 from datetime import datetime
 from uuid import UUID
 
@@ -14,8 +13,6 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.platform.contract import AuditLogFor
 from modules.studio.contract import CentralWaitPhrase, WaitPhrase
-from modules.studio.domain.wait_phrases import merge
-from modules.studio.ports import TenantWaitPhraseStore
 
 _CENTRAL = "SELECT kind, status, phrases, updated_by, updated_at FROM wait_phrases"
 
@@ -81,21 +78,3 @@ class PgTenantWaitPhrases:
             if gone is not None:
                 await self._audit(s, tenant_id).append("tenant.wait_phrases_reset", resource=kind,
                                                        actor_type="user", detail={"by": actor})
-
-
-class CachedWaitPhrases:
-    """Koşu (harness) ve görüşme bileti her istekte veritabanına gitmesin: kurum başına `ttl_s` saniyelik önbellek."""
-
-    def __init__(self, store: TenantWaitPhraseStore, ttl_s: float = 60.0, clock=None) -> None:
-        self._store, self._ttl, self._clock = store, ttl_s, clock or time.monotonic
-        self._cache: dict[UUID, tuple[float, dict[str, WaitPhrase]]] = {}
-
-    async def effective(self, tenant_id: UUID) -> dict[str, WaitPhrase]:
-        now = self._clock()
-        hit = self._cache.get(tenant_id)
-        if hit and now - hit[0] < self._ttl:
-            return hit[1]
-        own = {k: (st, ph) for k, (st, ph, _) in (await self._store.own(tenant_id)).items()}
-        phrases = merge(await self._store.central(), own)
-        self._cache[tenant_id] = (now, phrases)
-        return phrases

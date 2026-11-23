@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.limits import Limit
-from modules.harness.adapters.context_config import PydanticContextValidator
+from modules.harness.adapters.pydantic_context_validator import PydanticContextValidator
 from modules.harness.contract import ConfigSchema
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.domain.package import schema_dict

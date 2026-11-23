@@ -1,6 +1,6 @@
 """IdentityProvider'ın Keycloak uygulaması (ADR-013): authorization code + PKCE.
 
-Kurum başına realm (YT1, ADR-092): `RealmIdentityProviders` realm başına bir sağlayıcı tutar (JWKS önbelleği realm
+Kurum başına realm (YT1, ADR-092): `KeycloakIdentityProviders` realm başına bir sağlayıcı tutar (JWKS önbelleği realm
 başına). Kurum realm'lerinde istemci kimliği kasada imzalı JWT'dir (private_key_jwt; saklanan sır yok), başvuru
 realm'inde istemci sırrı. Kurum realm'inin belirteci kurumu (`tenant_id`) ve izin rollerini taşır.
 """
@@ -206,7 +206,7 @@ def _strings(value) -> tuple[str, ...]:
 
 
 
-class RealmIdentityProviders:
+class KeycloakIdentityProviders:
     """Realm başına sağlayıcı (YT1): başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci
     kimliği). Sağlayıcılar önbellekte (JWKS realm başına korunur). İzinli realm: başvuru realm'i ya da `t-<kısa ad>`."""
 

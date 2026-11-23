@@ -35,11 +35,11 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.conversations.contract import ChatAnswer, ChatUsage
-from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
+from modules.evaluation.adapters.spreadsheet_case_importer import SpreadsheetCaseImporter
 from modules.evaluation.contract import EVAL_WORKFLOW, EvalCase, Evaluations, RunStatus, ToolExpectation
 from modules.evaluation.services.evaluation_service import EvaluationService
 from modules.knowledge.adapters.pg_library import PgLibrary
-from modules.studio.adapters.assistant_facts import StudioAssistantFacts
+from modules.studio.adapters.assistant_facts import AssistantFactsAdapter
 from modules.studio.contract import Definition, fingerprint
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.conversations.fakes import FakeAssistantGateway
@@ -59,7 +59,7 @@ async def ev(request, app_engine, owner_engine):
     side = await eval_side(request.param, app_engine, owner_engine)
     gw = FakeAssistantGateway(FakeApiKeyGateway())
     library = side.world if side.fake else PgLibrary(side.sessions)
-    svc = EvaluationService(eval_scope(side.scope, StudioAssistantFacts),
+    svc = EvaluationService(eval_scope(side.scope, AssistantFactsAdapter),
                             SpreadsheetCaseImporter(bounds_from(DEFAULTS)), fake_probe(side, gw), library, "portal-api")
     async with made(side) as m:
         yield SimpleNamespace(side=side, svc=svc, gw=gw, made=m)

@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 import harness  # noqa: E402
-from modules.knowledge.adapters.document_reader import ParsingDocumentReader  # noqa: E402
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader  # noqa: E402
 
 READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
 

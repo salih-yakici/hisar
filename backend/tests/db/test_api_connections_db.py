@@ -7,7 +7,7 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.db import tenant_session
 from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_api_connections import PgApiConnectionRepository
-from modules.connections.adapters.pg_bridge_store import DbApiStore
+from modules.connections.adapters.pg_bridge_store import PgApiStore
 from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.domain.api_tools import manual_operation
 
@@ -34,7 +34,7 @@ async def test_portal_writes_bridge_reads_and_isolation(app_engine, tenants):
         assert info.has_secret and info.auth_name == "X-API-Key"
         assert [o.name for o in await repo.operations(cid)] == ["izin_bakiyesi", "talep_olustur"]
         assert (await PgMcpRepository(s, acme).get(cid)).kind == "api"
-    store = DbApiStore(sessions, CRYPTO)
+    store = PgApiStore(sessions, CRYPTO)
     target = await store.target(acme, cid)
     assert (target.base_url, target.auth, target.secret) == ("https://ik.acme.example.com/v1", "api_key_header",
                                                              "gizli")

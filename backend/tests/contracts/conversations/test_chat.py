@@ -3,7 +3,7 @@ Gerçek `ChatService` iki bileşimle aynı testten geçer:
 - sahte: `FakeWorld` kapsamı (studio / knowledge sahteleri, kurumun takımı ve genel asistan ayarı);
 - gerçek: `PgTenantScope` (Postgres + RLS; asistan, koleksiyon, genel asistan ayarı ve kurum gerçek depolarından).
 Model çağrısı iki tarafta portal testlerinin sahte geçitleriyle (`FakeAssistantGateway`, `FakeModelGateway`; geçitlerin
-sahte ↔ agent-service karşılaştırması test_gateways.py'de); kısa ömürlü çağrı anahtarı platformun `PlatformCallKeys`'i
+sahte ↔ agent-service karşılaştırması test_gateways.py'de); kısa ömürlü çağrı anahtarı platformun `CallKeysAdapter`'i
 sahte LiteLLM anahtar geçidiyle (`FakeChatKeyStore`, `FakeRateLimiter`; anahtar sözleşmesi platform testlerinde).
 Sahte `Chat` yoktur: router testleri gerçek `ChatService`'i sahte geçitlerle kullanır.
 
@@ -40,7 +40,7 @@ from modules.conversations.contract import (
     ChatProgress,
 )
 from modules.conversations.services.chat import ChatService
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway
 from tests.contracts.conversations.support import fails, made, make_side, set_team
@@ -60,7 +60,7 @@ def side(request):
 async def chat(side):
     """→ (yan, servis, sahte geçit). Kurumun model geçidi takımı test boyunca bağlı, sonra geri."""
     assistants = FakeAssistantGateway(FakeApiKeyGateway())
-    keys = PlatformCallKeys(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
+    keys = CallKeysAdapter(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
     before = await set_team(side, "team-acme")
     try:
         yield SimpleNamespace(side=side, svc=ChatService(side.scope, keys, assistants, FakeModelGateway(assistants)),

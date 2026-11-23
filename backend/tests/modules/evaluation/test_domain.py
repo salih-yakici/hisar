@@ -6,7 +6,7 @@ import pytest
 
 from hisar_core.archive import ArchiveBounds
 from hisar_core.errors import AppError
-from modules.evaluation.adapters.case_import import SpreadsheetCaseImporter
+from modules.evaluation.adapters.spreadsheet_case_importer import SpreadsheetCaseImporter
 from modules.evaluation.contract import EvalCase, MockSpec, ToolExpectation, Verdict
 from modules.evaluation.domain.cases import AgentRules, clean_case, clean_cases
 from modules.evaluation.domain.checks import agent_checks, checks, passed

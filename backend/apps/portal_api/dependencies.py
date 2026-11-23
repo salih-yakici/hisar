@@ -3,8 +3,8 @@ import logging
 
 from fastapi import Depends, Request
 
+from apps.portal_api.adapters.http_service_probe import HttpServiceProbe
 from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
-from apps.portal_api.adapters.status_probe import HttpServiceProbe
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
@@ -17,22 +17,22 @@ from hisar_core.limits.catalog import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.org_token import REQUESTER
 from hisar_core.ratelimit import RedisRateLimiter
-from modules.connections.adapters.bridge_client import HttpApiBridge
+from modules.connections.adapters.http_api_bridge import HttpApiBridge
+from modules.connections.adapters.http_oauth_server import HttpOAuthServer
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
-from modules.connections.adapters.oauth_http import HttpOAuthServer
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.adapters.redis_oauth_flows import RedisOAuthFlows
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
-from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import AssistantGateway, ModelGateway
 from modules.evaluation.adapters.pg_evals import PgEvalStore
-from modules.harness.adapters.context_config import PydanticContextValidator
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
 from modules.harness.adapters.pg_tables import PgHarnessTables
+from modules.harness.adapters.pydantic_context_validator import PydanticContextValidator
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalog
@@ -47,10 +47,8 @@ from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.adapters.pg_tables import PgMarketplaceTables
 from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
-from modules.platform.adapters.call_keys import PlatformCallKeys
-from modules.platform.adapters.dns_resolver import SystemResolver
-from modules.platform.adapters.dns_txt import SystemTxtResolver
-from modules.platform.adapters.keycloak_oidc import KeycloakOIDC, RealmIdentityProviders
+from modules.platform.adapters.call_keys import CallKeysAdapter
+from modules.platform.adapters.keycloak_oidc import KeycloakIdentityProviders, KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
@@ -63,6 +61,8 @@ from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
 from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
+from modules.platform.adapters.system_resolver import SystemResolver
+from modules.platform.adapters.system_txt_resolver import SystemTxtResolver
 from modules.platform.contract import CallKeys, model_labeler
 from modules.platform.ports import (
     ApiKeyGateway,
@@ -89,14 +89,14 @@ from modules.voice.adapters.pg_tables import PgVoiceTables
 log = logging.getLogger("hisar.portal")
 
 
-def get_identity_provider(request: Request) -> RealmIdentityProviders:
+def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
     """Uygulama ömrü boyunca tek nesne: realm başına sağlayıcı ve JWKS önbelleği korunur (Ö7, YT1)."""
     if getattr(request.app.state, "oidc", None) is None:
         request.app.state.oidc = build_identity_providers(request.app.state.http)
     return request.app.state.oidc
 
 
-def build_identity_providers(http) -> RealmIdentityProviders:
+def build_identity_providers(http) -> KeycloakIdentityProviders:
     """Başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci kimliği; YT1, ADR-092)."""
     s = get_portal_settings()
     signer = make_signer("portal-client")
@@ -109,7 +109,7 @@ def build_identity_providers(http) -> RealmIdentityProviders:
                             realm=realm, client_id=REQUESTER, client_secret="",
                             redirect_uri=f"{s.portal_api_url}/auth/callback", post_logout_uri=f"{s.portal_url}/",
                             scope="openid email profile", client_assertion=signer.sign_jwt)
-    return RealmIdentityProviders(build_identity_provider(http), tenant_realm)
+    return KeycloakIdentityProviders(build_identity_provider(http), tenant_realm)
 
 
 def build_identity_provider(http) -> KeycloakOIDC:
@@ -229,7 +229,7 @@ def get_assistant_gateway(request: Request) -> AssistantGateway:
 
 def get_model_gateway(request: Request) -> ModelGateway:
     s = get_portal_settings()
-    return ModelChatClient(request.app.state.http, s.agent_service_url, s.agent_timeout_s)
+    return AgentModelChatClient(request.app.state.http, s.agent_service_url, s.agent_timeout_s)
 
 
 def get_chat_key_store(request: Request) -> ChatKeyStore:
@@ -240,7 +240,7 @@ def get_call_keys(keys: ApiKeyGateway = Depends(get_api_key_gateway),
                   key_store: ChatKeyStore = Depends(get_chat_key_store),
                   limiter: RateLimiter = Depends(get_rate_limiter)) -> CallKeys:
     """Kurumun kısa ömürlü çağrı anahtarı ve dakikalık sınır (platform sözleşmesi, H20 adım 9)."""
-    return PlatformCallKeys(keys, key_store, limiter)
+    return CallKeysAdapter(keys, key_store, limiter)
 
 
 def get_task_runs(request: Request) -> TaskRunStarter:

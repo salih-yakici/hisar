@@ -23,7 +23,7 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
-from modules.harness.adapters.context_config import PydanticContextValidator
+from modules.harness.adapters.pydantic_context_validator import PydanticContextValidator
 from modules.harness.contract import ConfigField, ConfigSchema, ContextValidator
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.platform.adapters.pg_audit import PgAuditLog

@@ -5,7 +5,7 @@
 - gerçek: `PgTenantScope` (Postgres + RLS; konuşma, ileti, özet, ek, soru tabloları; asistan ve koleksiyon gerçek
   depolarından) + platformun `GuardrailStorageMasker`'ı (KVKK desen paketi).
 Model çağrısı iki tarafta portal testlerinin sahte geçitleriyle (`FakeAssistantGateway`, `FakeModelGateway`; geçitlerin
-sahte ↔ agent-service karşılaştırması test_gateways.py'de); kısa ömürlü çağrı anahtarı platformun `PlatformCallKeys`'i
+sahte ↔ agent-service karşılaştırması test_gateways.py'de); kısa ömürlü çağrı anahtarı platformun `CallKeysAdapter`'i
 sahte LiteLLM anahtar geçidiyle (anahtar sözleşmesi platform testlerinde).
 
 Kullanıcı tarafı — portalın Sohbet ekranı, konuşma geçmişi ve geri bildirim şuna dayanır:
@@ -45,8 +45,8 @@ from modules.conversations.contract import (
 )
 from modules.conversations.services.chat import ChatService
 from modules.conversations.services.conversations import ConversationService
-from modules.platform.adapters.call_keys import PlatformCallKeys
-from modules.platform.adapters.storage_masker import GuardrailStorageMasker
+from modules.platform.adapters.call_keys import CallKeysAdapter
+from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.studio.contract import GENERAL_MODEL
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway, FakeStorageMasker
 from tests.contracts.conversations.support import (
@@ -68,7 +68,7 @@ def side(request):
 
 
 def _service(side, assistants, masker):
-    keys = PlatformCallKeys(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
+    keys = CallKeysAdapter(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
     return ConversationService(side.scope, ChatService(side.scope, keys, assistants, FakeModelGateway(assistants)),
                                masker)
 

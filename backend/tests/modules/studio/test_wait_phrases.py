@@ -7,7 +7,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
-from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases
+from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
 from modules.studio.contract import WAIT_KINDS, CentralWaitPhrase, WaitPhrase
 from modules.studio.domain.wait_phrases import clean_phrases, clean_status, merge
 from modules.studio.services.wait_phrases import CentralWaitPhrasesService, TenantWaitPhrasesService

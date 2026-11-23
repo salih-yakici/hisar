@@ -19,7 +19,7 @@ from modules.platform.contract import (
 log = logging.getLogger("hisar.platform")
 
 
-class KeyIssuer(Protocol):
+class _KeyIssuer(Protocol):
     """LiteLLM yönetimi (master key; portal-api'nin adaptörü)."""
 
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
@@ -31,7 +31,7 @@ class KeyIssuer(Protocol):
     async def delete_key(self, key_id: str) -> None: ...
 
 
-class KeyCache(Protocol):
+class _KeyCache(Protocol):
     async def get(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> str | None: ...
 
     async def put(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], key_id: str, secret: str,
@@ -40,12 +40,12 @@ class KeyCache(Protocol):
     async def drop(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> None: ...
 
 
-class Limiter(Protocol):
+class _Limiter(Protocol):
     async def hit(self, bucket: str, limit: int, window_s: int) -> bool: ...
 
 
-class PlatformCallKeys:
-    def __init__(self, issuer: KeyIssuer, cache: KeyCache, limiter: Limiter,
+class CallKeysAdapter:
+    def __init__(self, issuer: _KeyIssuer, cache: _KeyCache, limiter: _Limiter,
                  purpose: str = PORTAL_CHAT_PURPOSE) -> None:
         """`purpose`: etkileşimli portal (kurum belirteci ister) ya da kullanıcısız portal işi (`portal-job`,
         değerlendirme koşusu; SG F2 K3, §10.1) — bileşim seçer, çağıran bilmez."""

@@ -4,7 +4,7 @@ içi `httpx.ASGITransport` ile bağlanır (CI'da koşar):
 - `AgentServiceClient` → `HttpRuns` (`langgraph_sdk`) → agent-service'in Agent Protocol uçları (`/runs/wait`,
   `/runs/stream`); koşucunun (LangGraph ajanı) yerine harness `ChatService`'e kayıtlı senaryo, gerçek Agent Protocol
   kodlayıcısıyla (`AgentProtocolParts`; emsal tests/contracts/harness/test_runs.py);
-- `ModelChatClient` → agent-service'in `/v1/chat/completions` ucu → harness `ChatService` → LiteLLM geçidi; yalnızca
+- `AgentModelChatClient` → agent-service'in `/v1/chat/completions` ucu → harness `ChatService` → LiteLLM geçidi; yalnızca
   LiteLLM `httpx.MockTransport` (tests/agent_service/api/test_chat_api.py düzeni).
 İki tarafta anahtar doğrulaması aynı kaynaktan: `FakeApiKeyGateway`'in bastığı portal sohbet anahtarı (agent-service'te
 `get_caller` bu kaydı okur; LiteLLM anahtar kaydının kendisi platform testlerinde). Senaryonun cevabı portal
@@ -33,7 +33,7 @@ from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_chat_service
 from apps.agent_service.main import create_app
 from hisar_core.errors import AppError
-from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.contract import (
     AssistantGateway,
     ChatAnswer,
@@ -256,8 +256,8 @@ async def models(request):
         return out
     async with app.router.lifespan_context(app), \
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as http, _down() as dead:
-        yield SimpleNamespace(gw=ModelChatClient(http, "http://agent", 10), keys=gateway, seen=seen,
-                              down=lambda: ModelChatClient(dead, "http://agent", 10))
+        yield SimpleNamespace(gw=AgentModelChatClient(http, "http://agent", 10), keys=gateway, seen=seen,
+                              down=lambda: AgentModelChatClient(dead, "http://agent", 10))
 
 
 async def test_model_ask_and_stream(models):

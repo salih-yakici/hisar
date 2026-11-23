@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from modules.platform.adapters.pg_audit import PgAuditLog
-from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgCentralWaitPhrases, PgTenantWaitPhrases
+from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
+from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases, PgTenantWaitPhrases
 from modules.studio.contract import WAIT_KINDS
 
 

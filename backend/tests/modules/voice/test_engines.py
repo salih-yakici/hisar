@@ -7,7 +7,9 @@ import pytest
 
 from hisar_core.config import INFRA_DIR
 from modules.inference.domain.catalog import parse
-from modules.voice.adapters.engines import VoxCpmSynthesizer, WhisperTranscriber, build_engines
+from modules.voice.adapters.engines import build_engines
+from modules.voice.adapters.voxcpm_synthesizer import VoxCpmSynthesizer
+from modules.voice.adapters.whisper_transcriber import WhisperTranscriber
 from modules.voice.contract import SpeechRequest, TranscriptionRequest
 from tests.contracts.inference.fakes import FakeAudioGateway
 

@@ -19,7 +19,7 @@ from modules.platform.contract import AuditLogFor, Notice, notify_job
 LOWERED = "Otomatik yazmalar üst üste başarısız oldu"
 
 
-class DbTaskAutonomy:
+class PgTaskAutonomy:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor,
                  jobs: JobsClient | None) -> None:
         self._sessions, self._audit, self._jobs = sessions, audit, jobs

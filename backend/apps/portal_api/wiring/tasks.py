@@ -30,7 +30,7 @@ from modules.harness.services.task_limits import TaskLimitsService
 from modules.harness.services.task_transcript import live_steps
 from modules.harness.services.task_triggers import TaskTriggers
 from modules.harness.services.tasks import TaskService
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import CallKeys
@@ -80,6 +80,6 @@ def build_task_fire(state) -> TaskFire:
     issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())
     store = RedisChatKeyStore(state.redis, make_crypto("call-keys", None))     # Redis'te şifreli (SG F1.7)
-    keys = PlatformCallKeys(issuer, store, RedisRateLimiter(state.redis))
+    keys = CallKeysAdapter(issuer, store, RedisRateLimiter(state.redis))
     return TaskFire(tenant_scope(state), DbosTaskScheduler(state.jobs_client), keys.task_key,
                     HttpTaskRuns(state.agent_http))

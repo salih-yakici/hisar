@@ -15,7 +15,7 @@ import io
 
 import pytest
 
-from modules.knowledge.adapters.document_reader import ParsingDocumentReader
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.knowledge.contract import DocumentReader, DocumentUnreadable
 from tests.contracts.knowledge.fakes import FakeDocumentReader
 

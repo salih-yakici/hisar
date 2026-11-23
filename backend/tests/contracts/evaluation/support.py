@@ -13,9 +13,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
-from modules.evaluation.adapters.probe import RunsAssistantProbe
+from modules.evaluation.adapters.runs_assistant_probe import RunsAssistantProbe
 from modules.knowledge.contract import Passage
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from tests.contracts.conftest import RecordingDbos, Side, fake_side, pg_scope
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
@@ -54,8 +54,8 @@ async def eval_side(kind: str, app_engine, owner_engine) -> Side:
 
 
 def fake_probe(side: Side, assistants: FakeAssistantGateway | None = None) -> RunsAssistantProbe:
-    """Gerçek yoklama (çağrı planı kapsamdan, kısa ömürlü anahtar `PlatformCallKeys`); model çağrısı sahte geçitte."""
+    """Gerçek yoklama (çağrı planı kapsamdan, kısa ömürlü anahtar `CallKeysAdapter`); model çağrısı sahte geçitte."""
     assistants = assistants or FakeAssistantGateway(FakeApiKeyGateway())
-    keys = PlatformCallKeys(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
+    keys = CallKeysAdapter(assistants._gateway, FakeChatKeyStore(), FakeRateLimiter())
     return RunsAssistantProbe(ChatCalls(side.scope, frozenset()),
                               CallSender(keys, assistants, FakeModelGateway(assistants), streaming=False))

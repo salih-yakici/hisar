@@ -61,7 +61,7 @@ async def test_result_email_flag_answer_reader_and_notice(app_engine, owner_engi
 
     from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
     from hisar_core.durable import make_client
-    from modules.harness.adapters.task_notices_db import DbTaskNotices
+    from modules.harness.adapters.pg_task_notices import PgTaskNotices
     from modules.harness.domain.run import Run
 
     acme = tenants["acme"]["tenant"]
@@ -79,7 +79,7 @@ async def test_result_email_flag_answer_reader_and_notice(app_engine, owner_engi
         assert await repo.run_answer(task.id, bad) is None and await repo.run_answer(uuid.uuid4(), ok) is None
     client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
     now = datetime.now(UTC)
-    await DbTaskNotices(sessions, client).finished(
+    await PgTaskNotices(sessions, client).finished(
         Run(ok, acme, "k", "a", "assistant:x", "completed", {}, None, None, None, now, now, True, None, task.id))
     client.destroy()
     async with owner_engine.connect() as conn:

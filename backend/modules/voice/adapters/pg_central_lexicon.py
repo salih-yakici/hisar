@@ -76,7 +76,7 @@ async def _event(conn: AsyncConnection, entry_id: UUID, term: str, action: str, 
                                VALUES (:i, :t, :a, :by)"""), {"i": entry_id, "t": term, "a": action, "by": actor})
 
 
-class CachedCentralLexicon:
+class PgCachedCentralLexicon:
     """Seslendirme her istekte veritabanına gitmesin: `ttl_s` saniyelik süreç önbelleği (değişiklik en geç bu kadar
     sonra her yerde geçerli)."""
 

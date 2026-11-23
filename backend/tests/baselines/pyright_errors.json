@@ -34,12 +34,12 @@
   "apps/ops_api/main.py": {
     "create_ops_app.lifespan [reportArgumentType]": 1
   },
-  "apps/portal_api/adapters/search_key.py": {
-    "PortalSearchKeys.key [reportOptionalMemberAccess]": 1
-  },
-  "apps/portal_api/adapters/status_probe.py": {
+  "apps/portal_api/adapters/http_service_probe.py": {
     "HttpServiceProbe.check [reportArgumentType]": 1,
     "HttpServiceProbe.check [reportAssignmentType]": 1
+  },
+  "apps/portal_api/adapters/portal_search_keys.py": {
+    "PortalSearchKeys.key [reportOptionalMemberAccess]": 1
   },
   "apps/portal_api/api/conversations/chat_io.py": {
     "sse_response.body [reportArgumentType]": 1
@@ -191,7 +191,7 @@
   "modules/connections/adapters/http_caller.py": {
     "HttpApiCaller.send [reportArgumentType]": 1
   },
-  "modules/connections/adapters/oauth_http.py": {
+  "modules/connections/adapters/http_oauth_server.py": {
     "HttpOAuthServer.register [reportArgumentType]": 1
   },
   "modules/connections/adapters/pg_group_refs.py": {
@@ -268,13 +268,6 @@
   "modules/evaluation/workflows/events.py": {
     "_purge_assistant [reportAttributeAccessIssue]": 1
   },
-  "modules/harness/adapters/checkpointer.py": {
-    "TenantCheckpointers.__call__ [reportArgumentType]": 1,
-    "TenantCheckpointers._kwargs [reportOptionalMemberAccess]": 1,
-    "TenantCheckpointers._pool [reportArgumentType]": 1,
-    "TenantCheckpointers._pool [reportReturnType]": 1,
-    "TenantCheckpointers.store [reportArgumentType]": 2
-  },
   "modules/harness/adapters/http_runs.py": {
     "HttpRuns.stream [reportArgumentType]": 3,
     "HttpRuns.wait [reportArgumentType]": 2,
@@ -289,14 +282,21 @@
     "PgMemoryRepository.forget [reportAttributeAccessIssue]": 1,
     "PgMemoryRepository.forget_under [reportAttributeAccessIssue]": 1
   },
+  "modules/harness/adapters/pg_run_log.py": {
+    "PgRunLog.record [reportAttributeAccessIssue]": 1
+  },
+  "modules/harness/adapters/pg_runs.py": {
+    "_run [reportArgumentType]": 1
+  },
   "modules/harness/adapters/pg_tasks.py": {
     "PgTaskRepository.forget [reportAttributeAccessIssue]": 1
   },
-  "modules/harness/adapters/run_log_db.py": {
-    "DbRunLog.record [reportAttributeAccessIssue]": 1
-  },
-  "modules/harness/adapters/runs_db.py": {
-    "_run [reportArgumentType]": 1
+  "modules/harness/adapters/tenant_checkpointers.py": {
+    "TenantCheckpointers.__call__ [reportArgumentType]": 1,
+    "TenantCheckpointers._kwargs [reportOptionalMemberAccess]": 1,
+    "TenantCheckpointers._pool [reportArgumentType]": 1,
+    "TenantCheckpointers._pool [reportReturnType]": 1,
+    "TenantCheckpointers.store [reportArgumentType]": 2
   },
   "modules/harness/contract.py": {
     "webhook_job [reportArgumentType]": 1
@@ -431,9 +431,6 @@
   "modules/marketplace/adapters/pg_tables.py": {
     "PgInstallationGroupRefs.remove [reportAttributeAccessIssue]": 1
   },
-  "modules/platform/adapters/dns_resolver.py": {
-    "SystemResolver.resolve [reportReturnType]": 1
-  },
   "modules/platform/adapters/litellm_admin.py": {
     "_key [reportArgumentType]": 1
   },
@@ -448,6 +445,9 @@
   },
   "modules/platform/adapters/redis_sessions.py": {
     "RedisSessionStore.revoke [reportGeneralTypeIssues]": 1
+  },
+  "modules/platform/adapters/system_resolver.py": {
+    "SystemResolver.resolve [reportReturnType]": 1
   },
   "modules/platform/contract/core.py": {
     "notify_job [reportArgumentType]": 1

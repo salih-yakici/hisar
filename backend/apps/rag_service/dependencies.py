@@ -9,10 +9,11 @@ from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
+from modules.knowledge.adapters.gateway_reranker import GatewayReranker
+from modules.knowledge.adapters.litellm_query_embedder import LiteLLMQueryEmbedder
+from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.adapters.pg_unit import PgKnowledgeScope
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
-from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
-from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.api.deps import caller_key
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS

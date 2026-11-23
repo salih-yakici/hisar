@@ -26,7 +26,7 @@ from uuid import uuid4
 
 import pytest
 
-from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
+from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit

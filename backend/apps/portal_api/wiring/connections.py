@@ -31,8 +31,8 @@ from modules.connections.services.oauth_flow import McpOAuthFlow
 from modules.connections.services.provisioning import ConnectionProvisioning
 from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.connections.services.user_links import McpLinks
-from modules.platform.adapters.dns_resolver import SystemResolver
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.adapters.system_resolver import SystemResolver
 from modules.platform.ports import (
     HostResolver,
 )

@@ -34,7 +34,7 @@ _INSERT = text("""
 _ON_API_RUN = text(f"UPDATE runs SET {_SUMMARY} WHERE tenant_id = :t AND id = :parent")
 
 
-class DbRunLog:
+class PgRunLog:
     def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
         self._sessions = sessions
 

@@ -20,10 +20,3 @@ class VllmQueueGauge:
             if line.startswith("vllm:num_requests_waiting"):
                 total += float(line.rsplit(" ", 1)[-1])
         return int(total)
-
-
-class NoGauge:
-    """Yerel (Ollama): ölçü yok."""
-
-    async def queue_depth(self) -> int | None:
-        return None

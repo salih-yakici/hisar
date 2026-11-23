@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Süren iş: kuyrukta, çalışan ya da onay bekleyen (interrupted + bekleyen işlem). İptal edilen koşu interrupted ama
-# bekleyen işlemsizdir (runs_db: cancelled ↔ interrupted) — sayılmaz.
+# bekleyen işlemsizdir (pg_runs: cancelled ↔ interrupted) — sayılmaz.
 _BUSY = "(status IN ('pending', 'running') OR (status = 'interrupted' AND required_action IS NOT NULL))"
 
 

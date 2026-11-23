@@ -7,12 +7,12 @@ from apps.portal_api.adapters.evaluation import eval_scope
 from apps.portal_api.dependencies import get_model_catalog
 from hisar_core.identity import Role
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
-from modules.evaluation.adapters.probe import RunsAssistantProbe
+from modules.evaluation.adapters.runs_assistant_probe import RunsAssistantProbe
 from modules.evaluation.contract import RunStatus
 from modules.evaluation.services.runner import EvalRunner
 from modules.knowledge.contract import Passage
-from modules.platform.adapters.call_keys import PlatformCallKeys
-from modules.studio.adapters.assistant_facts import StudioAssistantFacts
+from modules.platform.adapters.call_keys import CallKeysAdapter
+from modules.studio.adapters.assistant_facts import AssistantFactsAdapter
 from tests.contracts.conversations.fakes import FakeModelGateway
 from tests.contracts.platform.fakes import claims
 
@@ -43,9 +43,9 @@ def _runner(world, gateway, assistants, chat_keys, limiter):
     async def sleep(s):
         sleeps.append(s)
     # Değerlendirme portal sohbetinden bağımsız (H20 adım 9): çağrı planı + harness Runs + platform CallKeys
-    sender = CallSender(PlatformCallKeys(gateway, chat_keys, limiter), assistants, FakeModelGateway(assistants),
+    sender = CallSender(CallKeysAdapter(gateway, chat_keys, limiter), assistants, FakeModelGateway(assistants),
                         streaming=False)
-    return EvalRunner(eval_scope(world, StudioAssistantFacts), RunsAssistantProbe(ChatCalls(world, frozenset()), sender), sleep=sleep), sleeps
+    return EvalRunner(eval_scope(world, AssistantFactsAdapter), RunsAssistantProbe(ChatCalls(world, frozenset()), sender), sleep=sleep), sleeps
 
 
 async def test_cases_roundtrip_validation_and_admin_only(client, idp, world):

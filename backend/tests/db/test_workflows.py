@@ -19,7 +19,7 @@ from hisar_core.processes import INGEST_APP, PORTAL_APP, RUNS_APP, WEBHOOK_APP
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
-from modules.harness.adapters.webhooks_db import DbWebhooks
+from modules.harness.adapters.pg_webhooks import PgWebhooks
 from modules.harness.contract import WEBHOOK_QUEUE
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.harness.workflows.events import HarnessEvents
@@ -154,9 +154,9 @@ async def test_webhook_delivery_is_queued_with_its_record_and_delivered(app_engi
             pass
 
     sender = Sender()
-    workflow = fresh(WebhookWorkflows, WebhookDeliverer(DbWebhooks(sessions, PgAuditLog), sender,
+    workflow = fresh(WebhookWorkflows, WebhookDeliverer(PgWebhooks(sessions, PgAuditLog), sender,
                                                         PgTenantLimits(sessions, DEFAULTS)))
-    hooks = DbWebhooks(sessions, PgAuditLog, client)
+    hooks = PgWebhooks(sessions, PgAuditLog, client)
     async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE, workflow):
         await WebhookNotifier(hooks).run_changed(acme, {"id": "r1", "status": "completed", "model": "assistant:a"})
         async with tenant_session(sessions, acme) as s:
@@ -261,7 +261,7 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
-    from modules.harness.adapters.run_log_db import DbRunLog
+    from modules.harness.adapters.pg_run_log import PgRunLog
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.domain.run_record import RunRecord
     from modules.harness.services.long_memory import settings_namespace, user_namespace
@@ -285,7 +285,7 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
                                  "c": uuid.uuid4().hex})
             await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
                                     VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": thread})
-        await DbRunLog(sessions).record(acme, RunRecord("a", "portal", datetime.now(UTC), 10, "answered",
+        await PgRunLog(sessions).record(acme, RunRecord("a", "portal", datetime.now(UTC), 10, "answered",
                                                         prompt_tokens=5, user_subject=subject))
         return thread
 

@@ -4,7 +4,7 @@ Alan adına göre yönlendirmeyi portal yapar (`kc_idp_hint`, göç 0100). Sağl
 parola / davetle giren üyeler sürer. Yönetim kimliği realm'i açan `hisar-provisioner` (KeycloakRealms).
 İlk sağlayıcı girişi realm'de hesap açar; kuruma üyelik portalda alan adı ve kısıt denetimiyle verilir
 (TenantMembership); varsayılan rol `rol:member`. Grup eşlemesi grup başına IdP eşleyicisinde (YT2 K7; portal yazar,
-`RealmGroupOps`); onay sağlayıcıyı yeniden kurarken onları yeni protokol / grup talebiyle yeniden yazar.
+`KeycloakRealmGroupOps`); onay sağlayıcıyı yeniden kurarken onları yeni protokol / grup talebiyle yeniden yazar.
 """
 from __future__ import annotations
 

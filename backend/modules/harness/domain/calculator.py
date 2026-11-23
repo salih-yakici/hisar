@@ -1,7 +1,7 @@
 """calculate aracı: izin verilen fonksiyonlar, sınırlar ve sonuç biçimi (docs/07 › calculate neden zorunlu).
 
 Modeller tarih aritmetiğinde emin görünerek yanılır; hesap buraya devredilir. İfadeyi değerlendiren kütüphane
-(simpleeval) adaptörde (`adapters/expression.py`); domain yalnızca kuralları taşır (ANAYASA §4).
+(simpleeval) adaptörde (`adapters/simple_eval_calculator.py`); domain yalnızca kuralları taşır (ANAYASA §4).
 """
 from __future__ import annotations
 

@@ -20,8 +20,8 @@ from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_calls import PgCallLog
-from modules.voice.adapters.pg_central_lexicon import CachedCentralLexicon
-from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
+from modules.voice.adapters.pg_central_lexicon import PgCachedCentralLexicon
+from modules.voice.adapters.pg_lexicon import PgCachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
@@ -55,11 +55,11 @@ def build_speech(settings: VoiceSettings, http: httpx.AsyncClient, limits: Tenan
                                    settings.voice_files_secret, settings.objectstore_secure), settings.voice_bucket)
         speakers = SpeakerSync(speaker_registry(cat, http, settings.vllm_api_key), S3AudioObjects(bucket))
     return SpeechService(transcriber, synthesizer, load_voices(settings.voice_catalog_dir), limits,
-                         CachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
+                         PgCachedLexicon(PgLexiconStore(sessions, PgAuditLog)), PgVoiceStore(sessions, PgAuditLog),
                          speakers, HttpWatermarker(http, settings.watermark_url, settings.watermark_token)
                          if settings.watermark_url and settings.watermark_token else None,
                          PgSynthesisLog(sessions), speech_streamer(cat, http, settings.vllm_api_key),
-                         CachedCentralLexicon(sessions))
+                         PgCachedCentralLexicon(sessions))
 
 
 def model_names(settings: VoiceSettings) -> dict[str, str]:

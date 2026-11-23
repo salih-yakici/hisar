@@ -1,18 +1,11 @@
-"""Reranker stratejileri (docs/06 › Arama 5. adım). `RERANKER=none`: yerel (Ollama'da yeniden sıralayıcı yok,
-docs/04); `litellm`: sunucu, `reranker` rolü çağıranın anahtarıyla (RR)."""
+"""Reranker (docs/06 › Arama 5. adım), `RERANKER=litellm`: sunucu, `reranker` rolü çağıranın anahtarıyla (RR).
+Yerelde `no_reranker.py`."""
 from __future__ import annotations
 
 from dataclasses import replace
 
 from modules.inference.contract import RerankGateway
 from modules.knowledge.domain.search import Hit
-
-
-class NoReranker:
-    """RRF sırasını olduğu gibi döndürür. Başlangıçta bir kez uyarı loglanır (main.py)."""
-
-    async def rerank(self, text: str, hits: list[Hit], top_k: int) -> list[Hit]:
-        return hits[:top_k]
 
 
 class GatewayReranker:

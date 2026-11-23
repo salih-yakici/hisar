@@ -10,7 +10,7 @@ from hisar_core.db import tenant_session
 from modules.platform.contract import IdempotencyFor
 
 
-class DbRunIdempotency:
+class PgRunIdempotency:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], idempotency: IdempotencyFor) -> None:
         self._sessions, self._for = sessions, idempotency
 

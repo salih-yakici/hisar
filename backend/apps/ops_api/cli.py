@@ -42,7 +42,7 @@ from apps.ops_api.dependencies import (
     build_package_publisher,
     build_provisioning,
 )
-from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
+from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.api.studio.template_export import render
 from apps.portal_api.config import get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope

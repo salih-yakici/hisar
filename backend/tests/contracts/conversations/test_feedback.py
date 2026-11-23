@@ -27,7 +27,7 @@ from modules.conversations.contract import FeedbackLoop, Target
 from modules.conversations.domain.feedback import CANDIDATE_TAG
 from modules.conversations.services.feedback import FeedbackService
 from modules.evaluation.contract import EvalCase
-from modules.platform.adapters.storage_masker import GuardrailStorageMasker
+from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from tests.contracts.conversations.fakes import FakeStorageMasker
 from tests.contracts.conversations.support import audit_actions, fails, made, make_side
 from tests.contracts.conversations.test_storage_masker import PACK

@@ -31,7 +31,7 @@ from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
-from modules.platform.adapters.storage_masker import GuardrailStorageMasker
+from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.platform.ports import (
     ApiKeyGateway,
     GuardrailGateway,

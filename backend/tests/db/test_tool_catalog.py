@@ -13,8 +13,8 @@ from modules.connections.adapters.pg_mcp import PgMcpRepository
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import McpTool
 from modules.connections.workflows.tool_catalog import PgToolCatalogScope
-from modules.harness.adapters.runs_db import DbRunStore
-from modules.harness.adapters.webhooks_db import DbWebhooks
+from modules.harness.adapters.pg_runs import PgRunStore
+from modules.harness.adapters.pg_webhooks import PgWebhooks
 from modules.platform.adapters.pg_audit import PgAuditLog
 
 
@@ -72,7 +72,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
 async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
     client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
-    hooks = DbWebhooks(app_sessions, PgAuditLog, client)
+    hooks = PgWebhooks(app_sessions, PgAuditLog, client)
     async with tenant_session(app_sessions, acme) as s:
         await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
                         {"t": acme})
@@ -104,7 +104,7 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     koşu bitince şifreli anahtar, dosyalar ve karar silinir; onaylı devam yalnızca beklenen işlemle kuyruğa girer."""
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
-    store = DbRunStore(app_sessions, client)
+    store = PgRunStore(app_sessions, client)
     rid, aid = uuid.uuid4(), uuid.uuid4()
     run = await store.enqueue(acme, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.gizli", {"a": "MQ=="},
                               limit=1000)
@@ -144,7 +144,7 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     koşusu thread'i kilitlemez, kiracı başına arka plan sınırı, thread durumu ve bitmiş koşunun silinmesi."""
     acme = tenants["acme"]["tenant"]
     client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
-    store, thread, key = DbRunStore(app_sessions, client), uuid.uuid4(), "f" * 24
+    store, thread, key = PgRunStore(app_sessions, client), uuid.uuid4(), "f" * 24
     here = await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {"messages": []})
     assert here.status == "running" and here.thread_id == thread and not here.durable
     assert await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {}) is None

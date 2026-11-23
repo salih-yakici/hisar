@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
-from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, RealmUserOps, realm_of
+from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, KeycloakRealmUserOps, realm_of
 from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole, is_role
 
 DISPLAY_NAME = "display_name"
@@ -25,7 +25,7 @@ def _representation(role: TenantRole) -> dict:
             "attributes": {DISPLAY_NAME: [role.display_name]}}
 
 
-class RealmRoleOps(RealmUserOps):
+class KeycloakRealmRoleOps(KeycloakRealmUserOps):
     """Rol işlemleri; `_admin` alt sınıftan (portalda `hisar-realm-admin`, operatörde `hisar-provisioner`)."""
 
     async def _roles_path(self, realm: str) -> str:

@@ -160,7 +160,7 @@ class AgentRunner:
         self._sandbox, self._files = sandbox, files   # kod çalıştırma (ADR-042); yoksa kod araçları verilmez
         self._sandbox_domains = sandbox_domains       # ağ izin listesi (ADR-053); yoksa sandbox hep ağsız
         self._model_fallback = model_fallback  # rol → yedek modelin adı (models.toml fallbacks, ADR-050) ya da None
-        self._calculator = calculator          # calculate aracı (adapters/expression.py); yoksa araç hata döner
+        self._calculator = calculator          # calculate aracı (simple_eval_calculator.py); yoksa araç hata döner
         # Ajan kaynakları (HS 4b): verilmezse yalnızca studio asistanı
         self._sources = sources or AgentSources((StudioAgentSource(store),))
         self._assistant_models = assistant_models   # taslakta izinli roller (inference kataloğu, H18)

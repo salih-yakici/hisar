@@ -1,7 +1,7 @@
 """Toplu ses işi anahtarı (SES S5): kişinin kimliğiyle, grupsuz, 24 saatlik ve önbelleğe girmeyen yeni anahtar."""
 import uuid
 
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.contract import BATCH_KEY_TTL_S
 
 
@@ -24,7 +24,7 @@ class Cache:
 
 async def test_batch_key_is_fresh_long_lived_and_personal():
     issuer = Issuer()
-    keys = PlatformCallKeys(issuer, Cache(), None)
+    keys = CallKeysAdapter(issuer, Cache(), None)
     t = uuid.uuid4()
     assert await keys.batch_key(t, "team-1", "acme", "u-1") == "sk-1"
     assert await keys.batch_key(t, "team-1", "acme", "u-1") == "sk-2"

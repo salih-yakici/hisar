@@ -22,7 +22,7 @@ _ACCEPTED = frozenset({"assistant_id", "input", "command", "metadata", "context"
                        "webhook"})
 _OFF_BY_DEFAULT = frozenset({"stream_subgraphs", "stream_resumable"})
 _ROLES = {"user": "user", "human": "user", "assistant": "assistant", "ai": "assistant"}
-# Agent Protocol koşu durumu ← çalıştırma API'sinin adı (tablo Agent Protocol adlarıyla; runs_db eşler)
+# Agent Protocol koşu durumu ← çalıştırma API'sinin adı (tablo Agent Protocol adlarıyla; pg_runs eşler)
 AP_STATUS = {"queued": "pending", "running": "running", "requires_action": "interrupted", "cancelled": "interrupted",
              "completed": "success", "failed": "error"}
 

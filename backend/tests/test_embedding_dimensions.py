@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from modules.harness.adapters.checkpointer import TenantCheckpointers
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
 from modules.harness.services.long_memory import memory_index
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelCatalogError
@@ -47,7 +47,7 @@ async def test_memory_store_index_takes_the_catalog_dims(monkeypatch):
         def __init__(self, conn, *, index, ttl):
             seen.update(index)
 
-    monkeypatch.setattr("modules.harness.adapters.checkpointer.AsyncPostgresStore", Store)
+    monkeypatch.setattr("modules.harness.adapters.tenant_checkpointers.AsyncPostgresStore", Store)
     pools = TenantCheckpointers("postgresql://u:p@postgres:5432/hisar", embedding_dims=dims)
 
     async def pool(tenant_id):

@@ -18,7 +18,7 @@ log = logging.getLogger("hisar.tasks")
 BUDGET_CODES = ("budget_exceeded", "quota_exceeded")
 
 
-class DbTaskNotices:
+class PgTaskNotices:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient) -> None:
         self._sessions, self._jobs = sessions, jobs
 

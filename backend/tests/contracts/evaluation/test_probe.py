@@ -1,10 +1,10 @@
 """evaluation `AssistantProbe`: asistanın değerlendirme kanalında çalıştırılması, yargıç ve tek seferlik model çağrısı
 (ANAYASA §9 sözleşme testi; DZ3 A1). İki tarafta gerçek `RunsAssistantProbe` (çağrı planı `ChatCalls` kapsamdan,
-kurumun kısa ömürlü anahtarı `PlatformCallKeys`, gönderim `CallSender`):
+kurumun kısa ömürlü anahtarı `CallKeysAdapter`, gönderim `CallSender`):
 - sahte: `FakeWorld` kapsamı + portal testlerinin sahte geçitleri (`FakeAssistantGateway`, `FakeModelGateway`);
 - gerçek: `PgTenantScope` (Postgres + RLS; asistan ve kurum gerçek depolarından) + `AgentServiceClient` → `HttpRuns` →
   agent-service'in kendi FastAPI uygulaması (süreç içi `httpx.ASGITransport`, koşucunun yerine senaryo gerçek Agent
-  Protocol kodlayıcısıyla) ve `ModelChatClient` → agent-service `/v1/chat/completions` → harness `ChatService` →
+  Protocol kodlayıcısıyla) ve `AgentModelChatClient` → agent-service `/v1/chat/completions` → harness `ChatService` →
   yalnızca LiteLLM `httpx.MockTransport` (tests/contracts/conversations/test_gateways.py düzeni). CI'da koşar.
 
 Kullanıcı tarafı — `EvaluationService` (kayıt, soru önerisi) ve işçideki `EvalRunner` şuna dayanır:
@@ -30,15 +30,15 @@ from apps.agent_service.api.auth import get_caller
 from apps.agent_service.dependencies import get_chat_service
 from apps.agent_service.main import create_app
 from hisar_core.errors import AppError
-from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.contract import ChatAnswer, ChatSource, ChatStep, ChatUsage
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
-from modules.evaluation.adapters.probe import RunsAssistantProbe
+from modules.evaluation.adapters.runs_assistant_probe import RunsAssistantProbe
 from modules.evaluation.contract import AssistantProbe, ProbeReply
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.domain.chat import Completion
 from modules.harness.services.chat_service import ChatService
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.studio.contract import Definition
 from tests.agent_service.api.test_chat_api import _app
 from tests.agent_service.fakes import FakeTenantLimits
@@ -117,9 +117,9 @@ async def probe(request, app_engine, owner_engine):
     models.dependency_overrides[get_caller] = _caller_from(gateway)
 
     def build(runs_http, models_http):
-        keys = PlatformCallKeys(gateway, FakeChatKeyStore(), FakeRateLimiter())
+        keys = CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter())
         sender = CallSender(keys, AgentServiceClient(HttpRuns(runs_http)),
-                            ModelChatClient(models_http, "http://agent", 10), streaming=False)
+                            AgentModelChatClient(models_http, "http://agent", 10), streaming=False)
         return RunsAssistantProbe(ChatCalls(side.scope, frozenset()), sender)
 
     def extra(recorded, problems):

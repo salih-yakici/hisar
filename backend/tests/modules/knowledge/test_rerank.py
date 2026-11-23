@@ -9,7 +9,8 @@ from apps.rag_service.dependencies import build_reranker
 from hisar_core import metrics
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
 from modules.inference.contract import RerankUnavailable
-from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
+from modules.knowledge.adapters.gateway_reranker import GatewayReranker
+from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.domain.search import Hit
 from modules.knowledge.services.search_service import SearchService
 from tests.contracts.inference.fakes import FakeRerankGateway

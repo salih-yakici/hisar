@@ -28,7 +28,7 @@ from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.conversations.contract import Attachments, Target
 from modules.conversations.services.attachments import AttachmentService
-from modules.knowledge.adapters.document_reader import ParsingDocumentReader
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from tests.contracts.conversations.support import fails, made, make_side, user_id
 from tests.contracts.knowledge.fakes import FakeDocumentReader

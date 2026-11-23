@@ -82,7 +82,7 @@ class PgLexiconStore:
                                                    actor_type="user", detail={"by": actor, "kind": kind})
 
 
-class CachedLexicon:
+class PgCachedLexicon:
     """Seslendirme ve yazıya dökme her istekte veritabanına gitmesin: kurum başına `ttl_s` saniyelik süreç önbelleği
     (değişiklik en geç bu kadar sonra her yerde geçerli). Yalnızca okuma."""
 

@@ -13,7 +13,7 @@ from http import HTTPStatus
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
-from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, PORTAL_CLIENT, RealmUserOps, realm_of
+from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, PORTAL_CLIENT, KeycloakRealmUserOps, realm_of
 from modules.platform.domain.roles import GROUP_NOT_FOUND, TenantGroup, is_role
 from modules.platform.domain.sso import idp_alias
 from modules.platform.domain.sso_groups import (
@@ -27,7 +27,7 @@ from modules.platform.domain.sso_groups import (
 )
 
 
-class RealmGroupOps(RealmUserOps):
+class KeycloakRealmGroupOps(KeycloakRealmUserOps):
     """Grup işlemleri; `_admin` alt sınıftan (portalda `hisar-realm-admin`, operatörde `hisar-provisioner`)."""
 
     async def _find_group(self, realm: str, name: str) -> dict | None:

@@ -61,7 +61,7 @@ async def test_ops_health_carries_only_satisfaction_counts(app_engine, ops_engin
     """Operatör (göç 0027): kurumlar arası 👍 / 👎 sayısı; neden, not, içerik dönmez."""
     from datetime import UTC, datetime, timedelta
 
-    from modules.harness.adapters.run_log_db import DbRunLog
+    from modules.harness.adapters.pg_run_log import PgRunLog
 
     from .test_assistant_runs import _run
 
@@ -69,7 +69,7 @@ async def test_ops_health_carries_only_satisfaction_counts(app_engine, ops_engin
     conv = await _new(app_engine, acme)
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old = datetime.now(UTC) - timedelta(days=30)        # diğer testlerin günlük penceresine girmesin
-    await DbRunLog(sessions).record(acme["tenant"], _run(slug="dokuman", started=old))
+    await PgRunLog(sessions).record(acme["tenant"], _run(slug="dokuman", started=old))
     async with tenant_session(sessions, acme["tenant"]) as s:
         await PgFeedbackRepository(s, acme["tenant"]).upsert(
             acme["user"], conv.id, 1, Target("assistant", acme["assistant"]),

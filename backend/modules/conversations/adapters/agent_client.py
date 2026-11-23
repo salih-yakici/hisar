@@ -1,7 +1,7 @@
 """agent-service istemcileri (HS 4c):
 - `AgentServiceClient` (`AssistantGateway`): asistan koşusu harness `Runs` sözleşmesiyle (Agent Protocol,
   `langgraph_sdk`); son durum ve akış parçaları portalın sohbet tiplerine eşlenir.
-- `ModelChatClient` (`ModelGateway`): düz model çağrısı OpenAI uyumlu uçla (playground, yargıç).
+- `AgentModelChatClient` (`ModelGateway`): düz model çağrısı OpenAI uyumlu uçla (playground, yargıç).
 Anahtar kiracının portal sohbet ya da gömme anahtarıdır (ADR-009)."""
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ def _portal_error(exc: AppError) -> AppError:
     return _mapped(exc.status, exc.code, exc.message, exc.details)
 
 
-class ModelChatClient:
+class AgentModelChatClient:
     """Düz model: OpenAI uyumlu `/v1/chat/completions` (agent-service → LiteLLM). Yalnızca metin ve kullanım."""
 
     def __init__(self, http: httpx.AsyncClient, base_url: str, timeout_s: float) -> None:

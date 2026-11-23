@@ -32,7 +32,7 @@ _DECIDE = text("""
      WHERE tenant_id = :t AND id = :i
 """)
 
-class DbPendingActions:
+class PgPendingActions:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor) -> None:
         self._sessions, self._audit = sessions, audit           # denetim kaydı platform sözleşmesiyle (HS)
 

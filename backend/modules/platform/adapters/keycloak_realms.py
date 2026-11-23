@@ -21,8 +21,8 @@ import httpx
 from hisar_core.errors import AppError, Shared
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
 from modules.platform.adapters.keycloak_admin import ADMIN_OK, KeycloakAdmin
-from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
-from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
+from modules.platform.adapters.keycloak_realm_groups import KeycloakRealmGroupOps
+from modules.platform.adapters.keycloak_realm_roles import KeycloakRealmRoleOps
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, SYSTEM_ROLE_PREFIX, realm_of
 
 ADMIN_CLIENT = "hisar-realm-admin"
@@ -39,7 +39,8 @@ ADMIN_CLIENT = "hisar-realm-admin"
 #   `requireViewIdentityProviders`; manage rolü view'i kapsar (fgap/RealmPermissions.canViewIdentityProvidersDefault).
 #   Eşleyiciye yazan daha dar bir yerleşik rol yok; ince taneli yetki (FGAP v2) kaynak türleri kullanıcı, grup,
 #   istemci, rol — sağlayıcı değil. Sağlayıcının kendisini kurmak / değiştirmek yine operatör onayıyla ops-api'de
-#   (`hisar-provisioner`); portal adaptörü yalnızca grup eşleyicilerine yazar (`RealmGroupOps.set_group_sso_values`).
+#   (`hisar-provisioner`); portal adaptörü yalnızca grup eşleyicilerine yazar
+#   (`KeycloakRealmGroupOps.set_group_sso_values`).
 ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients",
                       "manage-identity-providers")
 OPTIONAL_PROFILE = ("firstName", "lastName")
@@ -69,7 +70,7 @@ def render(template: dict, values: dict[str, Any]) -> dict:
     return walk(template)
 
 
-class KeycloakRealms(RealmGroupOps, RealmRoleOps):
+class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
     """TenantRealms ve RealmGroupSync (grupların taşınması, YT2 §5.4); hazır rollerin açılışı için rol işlemleri ve
     realm özniteliği (RS; kural serviste) — `hisar-provisioner` kimliğiyle."""
 
@@ -89,7 +90,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
 
     async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = ADMIN_OK,
                      **kw) -> httpx.Response:
-        """RealmUserOps'un yönetim çağrısı: provisioner kendi açtığı bütün kurum realm'lerini yönetir (kurulum,
+        """KeycloakRealmUserOps'un yönetim çağrısı: provisioner kendi açtığı bütün kurum realm'lerini yönetir (kurulum,
         taşıma, uzlaştırma — ops)."""
         return await self._call(method, path, ok, **kw)
 

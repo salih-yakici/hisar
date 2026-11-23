@@ -8,7 +8,7 @@ from hisar_core.limits import Limit
 from modules.inference.domain.catalog import parse
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.adapters.engines import build_engines
-from modules.voice.adapters.pg_lexicon import CachedLexicon
+from modules.voice.adapters.pg_lexicon import PgCachedLexicon
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import LexiconEntry, SpeechRequest, TranscriptionRequest
 from modules.voice.domain.lexicon import whisper_prompt
@@ -55,7 +55,7 @@ class Store:
 
 async def test_cached_lexicon_reads_the_database_once_per_ttl():
     now = [0.0]
-    cache = CachedLexicon(Store(), ttl_s=60, clock=lambda: now[0])
+    cache = PgCachedLexicon(Store(), ttl_s=60, clock=lambda: now[0])
     Store.calls = 0
     await cache.entries(T)
     await cache.entries(T)

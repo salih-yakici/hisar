@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from apps.portal_api.adapters.search_key import PortalSearchKeys
+from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
@@ -29,8 +29,8 @@ from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
 from modules.voice.adapters.pg_call_insights import PgCallInsights
-from modules.voice.adapters.pg_central_lexicon import CachedCentralLexicon
-from modules.voice.adapters.pg_lexicon import CachedLexicon, PgLexiconStore
+from modules.voice.adapters.pg_central_lexicon import PgCachedCentralLexicon
+from modules.voice.adapters.pg_lexicon import PgCachedLexicon, PgLexiconStore
 from modules.voice.adapters.pg_library import PgDesignCandidates, PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
@@ -90,12 +90,12 @@ def get_speech(request: Request) -> Speech:
         engines = build_engines(catalog(s.models_file, s.model_backend),
                                 LiteLLMAudio(state.http, s.speech_timeout_s, base_url=s.litellm_base_url))
         state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"), _limits(state),
-                                     CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
+                                     PgCachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
                                      PgVoiceStore(state.sessions, PgAuditLog), _speakers(state),
                                      HttpWatermarker(state.http, s.watermark_url, s.watermark_token)
                                      if s.watermark_url and s.watermark_token else None,
                                      PgSynthesisLog(state.sessions),
-                                     central=CachedCentralLexicon(state.sessions))
+                                     central=PgCachedCentralLexicon(state.sessions))
     return state.speech
 
 

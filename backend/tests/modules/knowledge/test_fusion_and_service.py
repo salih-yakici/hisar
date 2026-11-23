@@ -7,7 +7,7 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.inference.contract import EmbeddingUnavailable
-from modules.knowledge.adapters.rerankers import NoReranker
+from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.domain.fusion import rrf
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery, clean_query
 from modules.knowledge.services.search_service import SearchService

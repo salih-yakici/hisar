@@ -13,7 +13,7 @@ from hisar_core import errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.job_token import JobTokenVerifier
 from hisar_core.log import configure_logging
-from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
+from modules.sandbox.adapters.http_mcp_relay import HttpMcpRelay
 from modules.sandbox.api import health, sessions
 from modules.sandbox.api.deps import JOB_ISSUERS
 from modules.sandbox.contract import JOB_TOKEN_AUDIENCE

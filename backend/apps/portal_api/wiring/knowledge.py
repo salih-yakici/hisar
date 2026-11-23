@@ -2,8 +2,8 @@
 `apps/portal_api/dependencies.py`'de."""
 from fastapi import Depends
 
-from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
-from apps.portal_api.adapters.search_key import PortalSearchKeys
+from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
+from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_call_keys,

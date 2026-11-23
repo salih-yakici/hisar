@@ -28,7 +28,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.connections.adapters.oauth_http import HttpOAuthServer
+from modules.connections.adapters.http_oauth_server import HttpOAuthServer
 from modules.connections.adapters.redis_oauth_flows import RedisOAuthFlows
 from modules.connections.contract import McpOAuthLinks, McpUserLinks
 from modules.connections.domain.oauth import OAuthClient

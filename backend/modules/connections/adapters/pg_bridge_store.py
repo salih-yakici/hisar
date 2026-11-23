@@ -28,7 +28,7 @@ def _json(v):
     return v if v is None or isinstance(v, dict | list) else json.loads(v)
 
 
-class DbApiStore:
+class PgApiStore:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], box: Crypto) -> None:
         self._sessions, self._box = sessions, box
 

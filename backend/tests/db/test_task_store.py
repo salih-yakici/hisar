@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
-from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 
 
 def _engine(urls):

@@ -5,7 +5,7 @@ import jwt
 import pytest
 
 from hisar_core.errors import AppError
-from modules.platform.adapters.keycloak_oidc import RealmIdentityProviders
+from modules.platform.adapters.keycloak_oidc import KeycloakIdentityProviders
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
@@ -73,7 +73,7 @@ async def test_unknown_email_goes_to_signup_realm(setup):
 
 
 def test_realm_names_and_token_issuer():
-    providers = RealmIdentityProviders(type("B", (), {"realm": "hisar"})(), lambda r: r)
+    providers = KeycloakIdentityProviders(type("B", (), {"realm": "hisar"})(), lambda r: r)
     assert providers.allowed("hisar") and providers.allowed("t-acme") and providers.allowed("t-acme-2")
     for bad in ("master", "hisar-ops", "t-", "T-acme", "t-acme/../master", "acme"):
         assert not providers.allowed(bad), bad

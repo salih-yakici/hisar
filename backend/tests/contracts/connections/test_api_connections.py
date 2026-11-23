@@ -2,7 +2,7 @@
 servis (`ApiConnectionsService` + açılış saga'sının adımları) iki dünyada:
 - sahte: `FakeWorld` kapsamı (`FakeMcp`, `FakeApiConnections`, `FakeIdempotency`, `FakeAudit`) + `FakeApiBridge`;
 - gerçek: `PgTenantScope` (RLS) + `HttpApiBridge` → api-bridge'in kendi FastAPI uygulaması (`apps.api_bridge.main
-  .create_app`) süreç içi `httpx.ASGITransport` (servis belirteciyle) → gerçek `BridgeService` (`DbApiStore` sırrı
+  .create_app`) süreç içi `httpx.ASGITransport` (servis belirteciyle) → gerçek `BridgeService` (`PgApiStore` sırrı
   Postgres'ten okuyup portalla aynı `LocalCrypto` ile çözer, `PgTenantLimits`, `HttpApiCaller`). Yalnızca müşterinin
   REST API'si ve spec adresi `httpx.MockTransport` (köprünün kendi test düzeni, tests/modules/connections/test_bridge.py).
 LiteLLM MCP yönetimi dış bileşen: iki tarafta `FakeMcpGateway` (canlısı tests/live/test_mcp_server_idempotent_live.py).
@@ -30,9 +30,9 @@ import pytest
 from apps.api_bridge.main import create_app
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.connections.adapters.bridge_client import HttpApiBridge
+from modules.connections.adapters.http_api_bridge import HttpApiBridge
 from modules.connections.adapters.http_caller import HttpApiCaller
-from modules.connections.adapters.pg_bridge_store import DbApiStore
+from modules.connections.adapters.pg_bridge_store import PgApiStore
 from modules.connections.contract import ApiConnections, ApiSource
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.bridge import BridgeService
@@ -83,7 +83,7 @@ async def world(scope):
     else:
         app = create_app()                       # yaşam döngüsü koşmaz: köprü servisi testte kurulur
         outbound = httpx.AsyncClient(transport=customer(seen))
-        app.state.bridge = BridgeService(DbApiStore(scope.sessions, BOX), HttpApiCaller(outbound),
+        app.state.bridge = BridgeService(PgApiStore(scope.sessions, BOX), HttpApiCaller(outbound),
                                          PgTenantLimits(scope.sessions, DEFAULTS))
         app.state.bridge_secret, app.state.service_tokens = SECRET, {"portal-api": (PORTAL_TOKEN, None)}
         http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app))

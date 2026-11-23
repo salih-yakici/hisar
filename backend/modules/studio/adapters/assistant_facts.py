@@ -8,7 +8,7 @@ from modules.evaluation.contract import EvalAssistant
 from modules.studio.ports import AssistantRepository
 
 
-class StudioAssistantFacts:
+class AssistantFactsAdapter:
     def __init__(self, assistants: AssistantRepository) -> None:
         self._repo = assistants
 

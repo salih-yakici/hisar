@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
+from modules.harness.adapters.pg_task_autonomy import PgTaskAutonomy
 from modules.harness.adapters.pg_tasks import PgTaskRepository
-from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
 from modules.harness.domain.tasks import TaskDraft, write_digest
 from modules.platform.adapters.pg_audit import PgAuditLog
 
@@ -22,7 +22,7 @@ async def test_budget_dedupe_and_lowering(app_engine, tenants):
         task = await PgTaskRepository(s, acme).create(
             TaskDraft("Kapat", uuid.uuid4(), "Kartı kapat", "0 8 * * *", "none", 2), "kc-1")
         await PgTaskRepository(s, acme).set_level(task.id, 3)
-    store, run = DbTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
+    store, run = PgTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
     a = write_digest("jira", "transition", {"issue": "SCRUM-1", "to": "Done"})
     b = write_digest("jira", "transition", {"to": "Done", "issue": "SCRUM-2"})
     assert a == write_digest("jira", "transition", {"to": "Done", "issue": "SCRUM-1"})      # anahtar sırası önemsiz
@@ -87,7 +87,7 @@ async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine,
 
     from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
     from hisar_core.durable import make_client
-    from modules.harness.adapters.task_notices_db import DbTaskNotices
+    from modules.harness.adapters.pg_task_notices import PgTaskNotices
     from modules.harness.domain.run import Run
 
     acme = tenants["acme"]["tenant"]
@@ -99,7 +99,7 @@ async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine,
     now = datetime.now(UTC)
     run = Run(uuid.uuid4(), acme, "k", "a", "assistant:x", "failed", {}, None, None, "budget_exceeded", now, now,
               True, None, task.id)
-    notices = DbTaskNotices(sessions, client)
+    notices = PgTaskNotices(sessions, client)
     await notices.finished(run)
     await notices.finished(dc_replace(run, id=uuid.uuid4(), error_code="tool_error"))
     client.destroy()
@@ -117,7 +117,7 @@ async def test_weekly_counts_per_owner(app_engine, tenants):
         task = await repo.create(TaskDraft("Hafta", uuid.uuid4(), "x", "0 8 * * *", "none", 2), "kc-hafta")
         await repo.set_level(task.id, 3)
         await repo.set_level(task.id, 2, "iniş")
-    store, run = DbTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
+    store, run = PgTaskAutonomy(sessions, PgAuditLog, None), uuid.uuid4()
     first = await store.record(acme, task.id, run, "jira", "t", "a" * 64, "kc-hafta", "x")
     await store.finish(acme, task.id, first, False, 5)
     await store.record(acme, task.id, run, "jira", "t", "b" * 64, "kc-hafta", "x")

@@ -22,7 +22,7 @@ from modules.conversations.services.chat_calls import ChatCalls
 from modules.conversations.services.conversations import ConversationService
 from modules.conversations.services.feedback import FeedbackService
 from modules.conversations.services.question_insights import QuestionInsightsService
-from modules.knowledge.adapters.document_reader import ParsingDocumentReader
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 from modules.platform.contract import CallKeys
 from modules.platform.ports import (
     RateLimiter,

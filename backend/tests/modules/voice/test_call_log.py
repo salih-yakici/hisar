@@ -7,7 +7,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.contract import CALL_KEY_TTL_S
 from modules.voice.domain.calls import Turn, parse_summary
 from modules.voice.services.call_service import CallRecorder, CallRetention
@@ -114,7 +114,7 @@ async def test_internal_endpoint_records_with_the_key_identity():
 
 async def test_call_key_is_fresh_personal_and_uncached():
     issuer = Issuer()
-    keys = PlatformCallKeys(issuer, Cache(), None)
+    keys = CallKeysAdapter(issuer, Cache(), None)
     t = uuid.uuid4()
     assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-1"
     assert await keys.fresh_key(t, "team-1", "acme", "u-1", ("g1",), True) == "sk-2"

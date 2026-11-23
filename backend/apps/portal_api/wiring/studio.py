@@ -7,7 +7,8 @@ from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.studio.adapters.avatar_image import normalize_avatar
-from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
+from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
+from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 from modules.studio.services.appearance import AssistantAppearanceService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService

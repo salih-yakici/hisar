@@ -8,7 +8,7 @@ import pytest
 from langgraph_sdk.schema import StreamPart
 
 from hisar_core.errors import AppError
-from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
+from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
 from modules.conversations.contract import ChatAnswer, ChatDelta, ChatMessage, ChatProgress, ChatQueued, ChatStatus
 
 C, D = uuid.uuid4(), uuid.uuid4()
@@ -105,7 +105,7 @@ async def _drain(stream):
 
 
 def _model(handler):
-    return ModelChatClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://agent:8300", 30)
+    return AgentModelChatClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://agent:8300", 30)
 
 
 async def test_model_connection_error():

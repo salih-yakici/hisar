@@ -5,7 +5,7 @@
   "modules/conversations/adapters/agent_client.py": {
     "_context [type]": 1
   },
-  "modules/harness/adapters/context_config.py": {
+  "modules/harness/adapters/pydantic_context_validator.py": {
     "validate_context.exists [type]": 1
   },
   "modules/harness/services/toolbox.py": {

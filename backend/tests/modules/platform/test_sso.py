@@ -8,7 +8,7 @@ import pytest
 from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit as _Limit
-from modules.platform.adapters.dns_txt import SystemTxtResolver
+from modules.platform.adapters.system_txt_resolver import SystemTxtResolver
 from modules.platform.domain.login import IdentityClaims
 from modules.platform.domain.sso import (
     SsoStatus,

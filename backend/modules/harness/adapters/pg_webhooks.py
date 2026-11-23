@@ -13,7 +13,7 @@ from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
 
 
-class DbWebhooks:
+class PgWebhooks:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor,
                  jobs: JobsClient | None = None) -> None:
         # jobs: teslim işini kuyruğa koyan istemci (H17); denetim kaydı platform sözleşmesiyle (HS)
@@ -35,7 +35,7 @@ class DbWebhooks:
 
     async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
         if self._jobs is None:
-            raise RuntimeError("webhook teslim kuyruğu bağlanmadı (DbWebhooks jobs)")
+            raise RuntimeError("webhook teslim kuyruğu bağlanmadı (PgWebhooks jobs)")
         async with tenant_session(self._sessions, tenant_id) as s:
             delivery_id = (await s.execute(text("""
                 INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload)

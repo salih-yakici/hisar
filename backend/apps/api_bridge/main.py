@@ -15,7 +15,7 @@ from hisar_core.db import make_engine
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from modules.connections.adapters.http_caller import HttpApiCaller
-from modules.connections.adapters.pg_bridge_store import DbApiStore
+from modules.connections.adapters.pg_bridge_store import PgApiStore
 from modules.connections.api import bridge_admin, bridge_mcp, health
 from modules.connections.services.bridge import BridgeService
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -40,7 +40,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         dev = frozenset(h.strip() for h in settings.mcp_dev_hosts.split(",") if h.strip())
         async with httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False, transport=transport) as client:
-            app.state.bridge = BridgeService(DbApiStore(sessions, crypto),
+            app.state.bridge = BridgeService(PgApiStore(sessions, crypto),
                                              HttpApiCaller(client, dev),
                                              PgTenantLimits(sessions, load_defaults(settings.limits_file)))
             async with app.state.mcp.run():

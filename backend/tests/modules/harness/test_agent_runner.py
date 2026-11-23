@@ -10,7 +10,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.harness.adapters.expression import SimpleEvalCalculator
+from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream

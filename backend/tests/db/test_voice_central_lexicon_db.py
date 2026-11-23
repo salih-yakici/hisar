@@ -8,7 +8,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.errors import AppError
-from modules.voice.adapters.pg_central_lexicon import CachedCentralLexicon, PgCentralLexiconStore
+from modules.voice.adapters.pg_central_lexicon import PgCachedCentralLexicon, PgCentralLexiconStore
 from modules.voice.contract import CentralInput
 
 
@@ -59,7 +59,7 @@ async def test_ops_writes_with_events_app_reads_debug_role_blind(ops_engine, app
 async def test_speech_reads_through_the_cache_with_the_app_role(ops_engine, app_engine, owner_engine):
     term = f"ZC{uuid.uuid4().hex[:6].upper()}"
     now = [0.0]
-    cache = CachedCentralLexicon(async_sessionmaker(app_engine), ttl_s=60, clock=lambda: now[0])
+    cache = PgCachedCentralLexicon(async_sessionmaker(app_engine), ttl_s=60, clock=lambda: now[0])
     try:
         before = await cache.terms()
         assert any(t.term == "rica" and t.stem for t in before)              # göçün ilk içeriği

@@ -19,7 +19,7 @@ from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from hisar_core.db import make_engine, tenant_session  # noqa: E402
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
-from modules.knowledge.adapters.document_reader import ParsingDocumentReader  # noqa: E402
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader  # noqa: E402
 from modules.knowledge.adapters.pg_vector_index import _vector  # noqa: E402
 
 READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
@@ -48,7 +48,7 @@ def tunnel_rerankers(http: httpx.AsyncClient) -> dict:
     from hisar_core.config import CoreSettings
     from modules.inference.adapters.litellm_rerank import LiteLLMRerank
     from modules.inference.adapters.toml_catalog import catalog
-    from modules.knowledge.adapters.rerankers import GatewayReranker
+    from modules.knowledge.adapters.gateway_reranker import GatewayReranker
     cat = catalog(CoreSettings().models_file, "vllm")
     model, spec = cat.name("reranker"), cat.model("reranker").spec      # vLLM katalogdaki adla sunar
     formats = spec.get("rerank_query", "{query}"), spec.get("rerank_document", "{document}")

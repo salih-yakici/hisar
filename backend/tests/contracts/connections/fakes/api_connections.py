@@ -26,9 +26,9 @@ class FakeApiConnections:
                                                   "version": version, "ops": list(operations)}
 
     async def get(self, connection_id):
-        from modules.connections.adapters.pg_api_connections import ApiConnectionInfo
+        from modules.connections.adapters.pg_api_connections import PgApiConnectionInfo
         row = self._mine(connection_id)
-        return ApiConnectionInfo(connection_id, row["auth"], row["auth_name"], row["secret_enc"] is not None,
+        return PgApiConnectionInfo(connection_id, row["auth"], row["auth_name"], row["secret_enc"] is not None,
                                  row["source"], row["title"], row["version"]) if row else None
 
     async def operations(self, connection_id):

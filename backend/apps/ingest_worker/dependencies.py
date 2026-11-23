@@ -7,8 +7,9 @@ from datetime import timedelta
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from apps.ingest_worker.adapters.gauges import NoGauge, VllmQueueGauge
 from apps.ingest_worker.adapters.litellm_embedder import LiteLLMEmbedder
+from apps.ingest_worker.adapters.no_gauge import NoGauge
+from apps.ingest_worker.adapters.vllm_gauge import VllmQueueGauge
 from apps.ingest_worker.config import IngestSettings
 from apps.ingest_worker.ports import THREAD_EVENT_SUBSCRIPTIONS
 from hisar_core import durable

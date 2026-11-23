@@ -65,7 +65,7 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
     general-assistant; kurum raporu ve operatör fonksiyonu aynı eşlemeyi kullanır."""
     from datetime import UTC, datetime, timedelta
 
-    from modules.harness.adapters.run_log_db import DbRunLog
+    from modules.harness.adapters.pg_run_log import PgRunLog
 
     from .test_assistant_runs import _run
 
@@ -73,7 +73,7 @@ async def test_feedback_counts_map_targets_to_run_slugs(app_engine, ops_engine, 
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old = datetime.now(UTC) - timedelta(days=40)          # öteki testlerin günlük penceresine girmesin
     for slug in ("general-assistant", "document-assistant", "dokuman"):
-        await DbRunLog(sessions).record(acme["tenant"], _run(slug=slug, started=old))
+        await PgRunLog(sessions).record(acme["tenant"], _run(slug=slug, started=old))
     targets = [GENERAL, Target("collection", acme["collection"]), Target("assistant", acme["assistant"])]
     created = []
     async with tenant_session(sessions, acme["tenant"]) as s:
@@ -109,16 +109,16 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
     """Analitik ısı haritası ve 👍/👎 grafiği: koşular gün × slug; geri bildirim slug eşlemesiyle günlük."""
     from datetime import UTC, datetime, timedelta
 
+    from modules.harness.adapters.pg_run_log import PgRunLog
     from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
-    from modules.harness.adapters.run_log_db import DbRunLog
 
     from .test_assistant_runs import _run
 
     acme = tenants["acme"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     old = datetime.now(UTC) - timedelta(days=50)
-    await DbRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old))
-    await DbRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old, outcome="not_found"))
+    await PgRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old))
+    await PgRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old, outcome="not_found"))
     async with tenant_session(sessions, acme["tenant"]) as s:
         rows = await PgAssistantRunRepository(s, acme["tenant"]).daily(old.date(), old.date(), "isi-haritasi")
         assert [(r["day"], r["runs"], r["not_found"], r["errors"]) for r in rows] == [(old.date(), 2, 1, 0)]

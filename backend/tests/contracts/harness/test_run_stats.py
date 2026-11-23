@@ -2,7 +2,7 @@
 (`FakeRunStats`, `uow.runs`) ve Postgres'e (`PgAssistantRunRepository`; RLS).
 
 Sahte koşu özetini hesaplamaz: portal testleri kurum başına hazır satır verir (`world.run_stats`). Bu yüzden senaryo bir
-kez yazılır: aynı koşular Postgres'e kayıt yoluyla (`DbRunLog`) yazılır, sahteye ise beklenen satırlar hazır verilir;
+kez yazılır: aynı koşular Postgres'e kayıt yoluyla (`PgRunLog`) yazılır, sahteye ise beklenen satırlar hazır verilir;
 iki taraf aynı beklentiyle karşılaştırılır. Böylece gerçek SQL'in verdiği satırların şekli (anahtarlar, türler,
 sıralama) ve sahtenin süzgeçleri (kısa ad, kanal, bitiş, `before`, `limit`, kişi, kurum) tek testte doğrulanır.
 Toplamın ayrıntısı (yüzdelik, değerlendirme hariç, aralık sınırları, saklama) `tests/db/test_assistant_runs.py`'de;
@@ -24,7 +24,7 @@ from uuid import uuid4
 
 import pytest
 
-from modules.harness.adapters.run_log_db import DbRunLog
+from modules.harness.adapters.pg_run_log import PgRunLog
 from modules.harness.contract import RunStats
 from modules.harness.domain.run_record import RunRecord, ToolCall
 from tests.contracts.harness.support import sql, tables
@@ -116,7 +116,7 @@ async def seeded(scope):
         scope.world.run_stats = {tenants[k]: v for k, v in expected.items()}
         yield scope, expected, s, s2, user, end_user, ids
         return
-    log = DbRunLog(scope.sessions)
+    log = PgRunLog(scope.sessions)
     ids = {}
     for name, records in recs.items():
         for r in records:

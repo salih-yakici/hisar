@@ -1,5 +1,5 @@
 """knowledge servis sözleşmesi `CollectionSearch`: koleksiyonda arama denemesi (ANAYASA §9 sözleşme testi; DZ3 A1).
-Gerçek servis (`CollectionSearchService`, anahtar portal bileşiminin `PortalSearchKeys` + platform `PlatformCallKeys`'iyle)
+Gerçek servis (`CollectionSearchService`, anahtar portal bileşiminin `PortalSearchKeys` + platform `CallKeysAdapter`'iyle)
 iki bileşimle aynı testten geçer:
 - sahte: `FakeWorld` kapsamı, `FakeSearchGateway` (rag-service yerine), `FakeChatKeyStore`, `FakeRateLimiter`;
 - gerçek: `PgTenantScope` + Postgres, `RagServiceClient` → rag-service'in kendi FastAPI uygulaması (süreç içi
@@ -29,7 +29,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.adapters.search_key import PortalSearchKeys
+from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.rag_service.config import get_rag_settings
 from apps.rag_service.main import create_app
 from hisar_core.crypto import LocalCrypto
@@ -40,14 +40,14 @@ from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.inference.contract import EmbeddingUnavailable
+from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.rag_client import RagServiceClient
-from modules.knowledge.adapters.rerankers import NoReranker
 from modules.knowledge.api.deps import get_search_service
 from modules.knowledge.contract import CollectionSearch, DocumentSection
 from modules.knowledge.services.collection_search import CollectionSearchService
 from modules.knowledge.services.search_service import SearchService
-from modules.platform.adapters.call_keys import PlatformCallKeys
+from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import ApiKeyIdentity
@@ -120,7 +120,7 @@ async def search(base, monkeypatch):
     gateway, side, redis = FakeApiKeyGateway(), base.side, base.redis
     if side.fake:
         rag, limiter = FakeSearchGateway(), FakeRateLimiter()
-        keys = PlatformCallKeys(gateway, FakeChatKeyStore(), FakeRateLimiter())
+        keys = CallKeysAdapter(gateway, FakeChatKeyStore(), FakeRateLimiter())
         svc = CollectionSearchService(side.scope, rag, limiter, PortalSearchKeys(side.scope, keys))
         await set_team(side, "team-acme")
 
@@ -140,7 +140,7 @@ async def search(base, monkeypatch):
         settings.candidates_per_list, settings.fts_weight)
     prefix = f"sozlesme-{uuid4().hex[:8]}:"
     limiter = RedisRateLimiter(redis, prefix)
-    keys = PlatformCallKeys(gateway, RedisChatKeyStore(redis, LocalCrypto(SecretBox("t" * 40))),
+    keys = CallKeysAdapter(gateway, RedisChatKeyStore(redis, LocalCrypto(SecretBox("t" * 40))),
                             RedisRateLimiter(redis, prefix))
     team = await set_team(side, "team-acme")
     try:

@@ -63,8 +63,8 @@ from modules.conversations.workflows.events import ConversationEvents
 from modules.evaluation.contract import EVAL_QUEUE
 from modules.evaluation.workflows.eval import EvalWorkflows
 from modules.evaluation.workflows.events import EvaluationEvents
-from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows.tasks import TaskWorkflows
 from modules.knowledge.contract import INGEST_QUEUE

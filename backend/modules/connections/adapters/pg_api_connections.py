@@ -13,7 +13,7 @@ from modules.connections.domain.api_tools import Operation
 
 
 @dataclass(frozen=True)
-class ApiConnectionInfo:
+class PgApiConnectionInfo:
     connection_id: UUID
     auth: str
     auth_name: str | None
@@ -50,12 +50,12 @@ class PgApiConnectionRepository:
                  "body": json.dumps(row["body"], ensure_ascii=False) if row["body"] is not None else None,
                  "br": row["body_required"], "k": row["kind"], "pos": i})
 
-    async def get(self, connection_id: UUID) -> ApiConnectionInfo | None:
+    async def get(self, connection_id: UUID) -> PgApiConnectionInfo | None:
         row = (await self._s.execute(text("""
             SELECT connection_id, auth, auth_name, secret_enc IS NOT NULL AS has_secret, source, spec_title,
                    spec_version FROM api_connections WHERE tenant_id = :t AND connection_id = :c"""),
             {"t": self._t, "c": connection_id})).first()
-        return ApiConnectionInfo(*row) if row else None
+        return PgApiConnectionInfo(*row) if row else None
 
     async def operations(self, connection_id: UUID) -> list[Operation]:
         rows = await self._s.execute(text("""

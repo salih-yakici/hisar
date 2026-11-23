@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
-from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.harness.domain.caller import CallerKey
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, hisar_tool

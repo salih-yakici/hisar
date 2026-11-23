@@ -2,7 +2,7 @@
 tatbikatı bu eksikliği yakaladı: kurtarılan koşu parolasız bağlanıp düşüyordu."""
 import uuid
 
-from modules.harness.adapters.checkpointer import TenantCheckpointers
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers
 
 
 class Creds:

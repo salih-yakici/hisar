@@ -9,8 +9,8 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core.db import tenant_session
+from modules.harness.adapters.pg_run_log import PgRunLog
 from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
-from modules.harness.adapters.run_log_db import DbRunLog
 from modules.harness.domain.run_record import RunRecord, ToolCall
 from modules.harness.workflows.retention import PgHarnessRetentionScope
 
@@ -34,7 +34,7 @@ async def _stats(app_engine, tenant, start=TODAY - timedelta(days=1), end=TODAY)
 
 async def test_runs_are_aggregated_per_tenant_without_eval(app_engine, tenants):
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     mcp_ok, mcp_down = ToolCall("mcp:İK Sistemi/izin", True), ToolCall("mcp:İK Sistemi/izin", False, "unreachable")
     for ms in (100, 200, 300, 400, 10_000):
         await log.record(acme, _run(ms=ms, tools=(ToolCall("search_documents", True), mcp_ok)))
@@ -59,7 +59,7 @@ async def test_runs_are_aggregated_per_tenant_without_eval(app_engine, tenants):
 
 async def test_rows_cannot_be_rewritten_and_retention_sweeps(app_engine, ro_engine, tenants):
     acme = tenants["acme"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     await log.record(acme, _run(slug="eski", started=NOW - timedelta(days=120)))
     await log.record(acme, _run(slug="yeni"))
     with pytest.raises(DBAPIError, match="biten koşu değiştirilemez"):                   # göç 0055 tetikleyicisi
@@ -85,7 +85,7 @@ async def test_member_usage_month_tokens_and_forgetting(app_engine, tenants):
 
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    log = DbRunLog(sessions)
+    log = PgRunLog(sessions)
     subject = f"u-{__import__('uuid').uuid4().hex}"
     await log.record(acme, replace(_run(slug="kk-a"), prompt_tokens=700, completion_tokens=300, user_subject=subject))
     await log.record(acme, replace(_run(slug="kk-b", outcome="error", code="model_timeout", category="timeout"),
@@ -114,7 +114,7 @@ async def test_context_pressure_is_aggregated(app_engine, tenants):
     from dataclasses import replace
 
     acme = tenants["acme"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     await log.record(acme, replace(_run(slug="baglam"), context_tokens=4000, history_dropped=3))
     await log.record(acme, replace(_run(slug="baglam"), context_tokens=2000))
     (row,) = [p for p in (await _stats(app_engine, acme))[0] if p["assistant_slug"] == "baglam"]
@@ -126,7 +126,7 @@ async def test_ops_health_counts_across_tenants_only_for_ops(app_engine, ops_eng
     from datetime import UTC, datetime, timedelta
 
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     await log.record(acme, _run(slug="saglik", outcome="error", code="model_timeout", category="timeout"))
     await log.record(acme, _run(slug="saglik"))
     await log.record(acme, _run(slug="saglik", outcome="error", code="content_blocked", category="guard"))
@@ -151,7 +151,7 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
     from dataclasses import replace
 
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     timeline = ({"k": "model", "ms": 900, "tokens": 300, "tools": 1},
                 {"k": "tool", "tool": "mcp:İK/izin", "ok": True, "ms": 120, "count": 2},
                 {"k": "model", "ms": 700, "tokens": 0, "problem": "empty"}, {"k": "retry", "reason": "empty"})
@@ -191,7 +191,7 @@ async def test_day_range_is_utc_whatever_the_process_time_zone(app_engine, tenan
     try:
         acme = tenants["acme"]["tenant"]
         late = datetime(2026, 10, 12, 22, 30, tzinfo=UTC)                    # İstanbul'da 13 Ekim 01:30
-        await DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False)).record(
+        await PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False)).record(
             acme, _run(slug="sinir", started=late))
         day = date(2026, 10, 12)
         per, *_ = await _stats(app_engine, acme, start=day, end=day)
@@ -208,9 +208,9 @@ async def test_api_run_lifecycle_in_single_table(app_engine, app_sessions, tenan
     API satırına, onaydan sonraki devam alt satır; portal koşu izi API koşusuna bağlanır; biten koşu değişmez."""
     from dataclasses import replace
 
-    from modules.harness.adapters.runs_db import DbRunStore
+    from modules.harness.adapters.pg_runs import PgRunStore
     acme = tenants["acme"]["tenant"]
-    store, log = DbRunStore(app_sessions), DbRunLog(app_sessions)
+    store, log = PgRunStore(app_sessions), PgRunLog(app_sessions)
     run = await store.create(acme, "e" * 24, "anahtar", "assistant:yasam@v2", "running", {"messages": []})
     assert run.status == "running" and not run.durable
     first = replace(_run(slug="yasam", channel="api"), api_run_id=str(run.id), finish="approval")
@@ -239,7 +239,7 @@ async def test_end_user_is_recorded_and_broken_down_per_tenant(app_engine, tenan
     """H20 adım 8d: koşu özeti son kullanıcıyı yazar; portalın kırılımı kurumun kendi kullanıcılarını toplar."""
     from dataclasses import replace
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    log, tag = DbRunLog(async_sessionmaker(app_engine)), __import__("uuid").uuid4().hex[:8]
+    log, tag = PgRunLog(async_sessionmaker(app_engine)), __import__("uuid").uuid4().hex[:8]
     a, b = f"kullanici-{tag}-a", f"kullanici-{tag}-b"
     for tenant, user, outcome in ((acme, a, "answered"), (acme, a, "error"), (acme, b, "answered"),
                                   (globex, a, "answered")):
@@ -258,7 +258,7 @@ async def test_reliability_counts_retry_reasons_without_eval(app_engine, tenants
     from dataclasses import replace
 
     tenant = tenants["globex"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     trail = ({"k": "model", "problem": "announced_action"}, {"k": "retry", "reason": "announced_action"},
              {"k": "model"}, {"k": "retry", "reason": "fabricated_approval"})
     await log.record(tenant, replace(_run(slug="jira"), timeline=trail))
@@ -275,19 +275,19 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
     karar verilmiş yazma işlemleri asistan başına."""
     from dataclasses import replace
 
-    from modules.harness.adapters.pending_actions_db import DbPendingActions
     from modules.harness.adapters.pg_action_approvals import PgActionApprovals
+    from modules.harness.adapters.pg_pending_actions import PgPendingActions
     from modules.platform.adapters.pg_audit import PgAuditLog
 
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    log = DbRunLog(sessions)
+    log = PgRunLog(sessions)
     await log.record(acme, replace(_run(slug="kd-a"), user_subject="u-1"))
     await log.record(acme, replace(_run(slug="kd-a", channel="task"), user_subject="u-2"))
     await log.record(acme, replace(_run(slug="kd-a"), finish="approval"))                    # onayda durdu
     await log.record(acme, _run(slug="kd-a", channel="eval"))
     await log.record(acme, _run(slug="kd-a", channel="preview"))
-    pending = DbPendingActions(sessions, PgAuditLog)
+    pending = PgPendingActions(sessions, PgAuditLog)
     for approve in (True, True, False):
         action = await pending.propose(acme, "u-1", "kd-a", "jira", "createJiraIssue", {}, 900)
         await pending.decide(acme, action.id, "u-1", "kd-a", approve)
@@ -304,7 +304,7 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
 async def test_activity_and_channels_are_grouped_per_tenant(app_engine, tenants):
     """Yeniden tasarım: haftanın günü × saat (Europe/Istanbul) ve gün × kanal; değerlendirme koşusu girmez."""
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    log = DbRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
+    log = PgRunLog(async_sessionmaker(app_engine, expire_on_commit=False))
     at = datetime(TODAY.year, TODAY.month, TODAY.day, 7, 30, tzinfo=UTC)          # İstanbul 10:30
     for ch in ("portal", "portal", "api"):
         await log.record(acme, _run(slug="desen", channel=ch, started=at))

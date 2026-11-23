@@ -32,7 +32,7 @@ def test_chat_and_worker_share_one_wiring_with_model_context():
     assert worker == chat
     assert worker["context"] == catalog(s.models_file, s.model_backend).model("strong").context
     assert worker["stores"] is store                       # bellek (AM5) sohbette de bağlı
-    assert worker["members"] == "PgMemberCheck" and worker["autonomy"] == "DbTaskAutonomy"
+    assert worker["members"] == "PgMemberCheck" and worker["autonomy"] == "PgTaskAutonomy"
 
 
 def test_runner_refuses_missing_model_context():

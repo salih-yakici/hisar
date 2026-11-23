@@ -32,7 +32,7 @@ from hisar_core.db import (
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
-from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
+from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
 from modules.studio.adapters.catalog_files import load_skills
 
 

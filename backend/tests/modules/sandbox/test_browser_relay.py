@@ -9,7 +9,7 @@ from hisar_core import errors
 from hisar_core.errors import AppError
 from hisar_core.job_token import JOB_TOKEN_HEADER
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
-from modules.sandbox.adapters.mcp_relay import HttpMcpRelay
+from modules.sandbox.adapters.http_mcp_relay import HttpMcpRelay
 from modules.sandbox.api import sessions
 from tests.core.test_job_token import jobs, verifier
 

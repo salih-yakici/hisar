@@ -2,7 +2,7 @@
 + anahtar; tekrar çalıştırılırsa var olanı kullanır, anahtar bir kez gösterilir; `remove` hepsini siler."""
 from dataclasses import replace
 
-from apps.portal_api.adapters.collection_usage import StudioCollectionUsage
+from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog
 from apps.portal_api.views import eval_setup_service

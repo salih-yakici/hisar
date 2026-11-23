@@ -17,22 +17,22 @@ from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.contract import WORKFLOW_CLASSES as CONNECTIONS_WORKFLOWS
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
-from modules.harness.adapters.browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.catalog_files import load_harness
-from modules.harness.adapters.context_config import json_schema as context_json_schema
-from modules.harness.adapters.expression import SimpleEvalCalculator
-from modules.harness.adapters.file_store import S3FileStore
-from modules.harness.adapters.idempotency_db import DbRunIdempotency
+from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
+from modules.harness.adapters.http_webhook_sender import HttpWebhookSender
 from modules.harness.adapters.litellm import LiteLLMGateway
 from modules.harness.adapters.litellm_mcp import LiteLLMMcpClient
-from modules.harness.adapters.pending_actions_db import DbPendingActions
+from modules.harness.adapters.pg_pending_actions import PgPendingActions
+from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
+from modules.harness.adapters.pg_run_log import PgRunLog
+from modules.harness.adapters.pg_runs import PgRunStore
+from modules.harness.adapters.pg_task_autonomy import PgTaskAutonomy
+from modules.harness.adapters.pg_task_notices import PgTaskNotices
+from modules.harness.adapters.pg_webhooks import PgWebhooks
+from modules.harness.adapters.pydantic_context_validator import json_schema as context_json_schema
 from modules.harness.adapters.redis_gate import RedisGate
-from modules.harness.adapters.run_log_db import DbRunLog
-from modules.harness.adapters.runs_db import DbRunStore
-from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
-from modules.harness.adapters.task_notices_db import DbTaskNotices
-from modules.harness.adapters.webhook_http import HttpWebhookSender
-from modules.harness.adapters.webhooks_db import DbWebhooks
+from modules.harness.adapters.s3_file_store import S3FileStore
+from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
 from modules.harness.domain.caller import CallerKey
@@ -78,8 +78,9 @@ from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
+from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
-from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
+from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 
 # Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): agent-service ve runs-worker
 # (tests/test_workflow_wiring.py)
@@ -150,14 +151,14 @@ def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLim
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
-                       run_log=(log := DbRunLog(state.sessions)), user_tokens=log,
-                       pending=DbPendingActions(state.sessions, PgAuditLog),
+                       run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
+                       pending=PgPendingActions(state.sessions, PgAuditLog),
                        checkpoints=state.checkpointers,
                        harness=state.harness, mcp_hints=state.mcp_hints, sandbox=getattr(state, "sandbox", None),
                        files=getattr(state, "file_store", None), sandbox_domains=PgSandboxPolicy(state.sessions),
                        sources=agent_sources(state, store),
                        assistant_models=assistant_roles(s),
-                       autonomy=DbTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
+                       autonomy=PgTaskAutonomy(state.sessions, PgAuditLog, getattr(state, "jobs_client", None)),
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)),
@@ -221,12 +222,12 @@ def build_run_service(state, handle) -> RunService:
     """Arka plan koşusu ve webhook bildirimi iş kuyruğuyla (DBOS); koşuyu runs-worker, teslimi webhook-worker
     yürütür. Şifre kutusu yoksa arka plan istenemez. İşçi anahtarı LiteLLM'den yeniden doğrular."""
     jobs = getattr(state, "jobs_client", None)
-    notify = WebhookNotifier(DbWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
+    notify = WebhookNotifier(PgWebhooks(state.sessions, PgAuditLog, jobs)).run_changed if jobs is not None else None
     callers = CallerService(LiteLLMApiKeys(state.http, PgTenantGuard(state.sessions)))
-    tasks = DbTaskNotices(state.sessions, jobs).finished if jobs is not None else None    # OT O1
-    return RunService(DbRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
+    tasks = PgTaskNotices(state.sessions, jobs).finished if jobs is not None else None    # OT O1
+    return RunService(PgRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
-                      callers.authenticate, DbRunIdempotency(state.sessions, PgIdempotency), tasks)
+                      callers.authenticate, PgRunIdempotency(state.sessions, PgIdempotency), tasks)
 
 
 def get_agent_runner(
@@ -261,7 +262,7 @@ def build_scaling(state, settings) -> None:
 
 
 def build_webhook_deliverer(state, settings) -> WebhookDeliverer:
-    return WebhookDeliverer(DbWebhooks(state.sessions, PgAuditLog),
+    return WebhookDeliverer(PgWebhooks(state.sessions, PgAuditLog),
                             HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
                             PgTenantLimits(state.sessions, state.limit_defaults),
                             make_crypto("webhook", None))                # imza sırrı kasada şifreli (SG F1.7)
@@ -312,7 +313,7 @@ def get_thread_service(
     limits: TenantLimits = Depends(get_tenant_limits),
 ) -> ThreadService:
     """Thread kimliği ve sahibi conversations'ta; durumu checkpointer'da, durumu koşulardan (H20 adım 8a)."""
-    return ThreadService(threads, limits, DbRunStore(request.app.state.sessions), request.app.state.checkpointers)
+    return ThreadService(threads, limits, PgRunStore(request.app.state.sessions), request.app.state.checkpointers)
 
 
 def get_chat_service(
@@ -346,8 +347,8 @@ def get_thread_run_service(
     """Thread'de koşu (H20 adım 8a): yürütme çalıştırma API'siyle aynı (RunService), koşucu istek başına."""
     state = request.app.state
     jobs = getattr(state, "jobs_client", None)
-    return ThreadRunService(threads, DbRunStore(state.sessions, jobs), build_run_service(state, runner.handle),
-                            runner.handle, limits, DbWebhooks(state.sessions, PgAuditLog, jobs))
+    return ThreadRunService(threads, PgRunStore(state.sessions, jobs), build_run_service(state, runner.handle),
+                            runner.handle, limits, PgWebhooks(state.sessions, PgAuditLog, jobs))
 
 
 def get_org_token_verifier(request: Request) -> OrgTokenVerifier:
