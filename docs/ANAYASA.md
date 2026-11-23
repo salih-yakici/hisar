@@ -1003,14 +1003,9 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     testlerin sahte ve parametreli yapısı ilk turda gürültü. Testlerin tür denetimine alınması ayrı karardır (TL);
     karar verilene kadar bu madde açık kalır.
 
-34. **TL yazılı izinli izin listesi girdileri (§1.1)** — izin kaydı `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`, ADR-094
-    ek 2 ve ek 3. Onaylı tanımda (DZ2 sürüm 3 C2) olmayan girdiler: S12 `*-charts.tsx` (bugün
-    `features/analytics/components/voice-charts.tsx`) ve `features/landing/components/sections/*.tsx` (6 dosya). Kodda
-    yerinde `YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)` işareti (DZ2 adım 7b ile). Yeni kullanımı
-    yasak: tavan büyümez, kalıba yeni dosya giremez. **Kaldırma koşulu:** DZ5 adım 11 "DZ2 izin listesi girdilerinin
-    kaldırılması" (`docs/planlar/DZ5.md` sürüm 10 @ `546ee33d`) bu dosyaları kaynak ad kalıbına (`parts`, `sections`, `fields`) ya da dosya
-    başına tek bileşene bölünce girdi, işaret ve bu madde silinir. **Tarih:** DZ5 teslim kapısında, en geç
-    2027-01-31; o tarihte kalkmamışsa TL karar verir.
+34. **Kapandı.** TL yazılı izinli S12 izin listesi girdileri (§1.1; izin kaydı
+    `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`): DZ5 adım 11 dosyaları kaynak ad kalıbına böldü
+    (`voice-chart-parts.tsx`, karşılama `*-sections.tsx` / `kit-parts.tsx`); izin girdileri ve `YAMA` işaretleri silindi.
 
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
