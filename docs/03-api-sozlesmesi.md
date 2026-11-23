@@ -1091,12 +1091,14 @@ Dış sistemin tetiği (API ana makinesi, oturumsuz, CSRF dışı):
 ```
 POST /v1/tasks/{tenant_id}/{task_id}/trigger           X-Hisar-Signature: t=<unix>,v1=<HMAC-SHA256(t + "." + gövde)>
 POST /v1/tasks/{tenant_id}/{task_id}/trigger/{token}   (gizli adres; imza yok)
-     Idempotency-Key: <isteğe bağlı>   gövde: JSON ≤ 16 KB   → 202 {event_id}
+     Idempotency-Key: <isteğe bağlı, 8–200 karakter>   gövde: JSON ≤ 16 KB   → 202 {event_id}
 ```
 
 İmza giden webhook'la aynı biçim (5 dk tolerans). Doğrulanamayan her istek aynı 401 `task_trigger_rejected` (görevin
 varlığı / tetik türü sızmaz); durmuş görev 409 `task_paused`; saatlik sınır 429 (`task_triggers_per_hour`); büyük
-gövde 413; JSON değil 422. Aynı `Idempotency-Key` ilk olayı döner, ikinci koşu açılmaz. Gövde talimatın sonuna
+gövde 413; JSON değil 422. Aynı `Idempotency-Key` ilk olayı döner, ikinci koşu açılmaz; anahtar diğer
+`Idempotency-Key` uçlarıyla aynı kuralla doğrulanır (8–200 karakter, kısa ya da uzun anahtar 422 `validation_error`,
+2026-11-23 — önceden doğrulanmadan 200 karaktere kesiliyordu). Gövde talimatın sonuna
 "Olay verisi" bloğu olarak (veri, talimat değil) eklenir.
 
 ### Sandbox ağ izin listesi (ADR-053)
