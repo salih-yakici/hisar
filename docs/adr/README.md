@@ -4301,6 +4301,17 @@ denetmen bakar. Kod taşınmadan başka tanımda doğan hata taşıma değildir.
 `assert_baseline` tam eşitliği). Aynı commit'te §15.32'deki `infra/` E501 16 / E741 1 girdisi "boşaltan plan yok"tan
 DZ4 adım 10'a geçti (DZ4 sürüm 15, TL 2026-11-23 "DZ4 adım 10'a ekle"); ek 3'teki ilgili cümle bununla geçersiz.
 
+**ADR-094 ek 7 (2026-11-23, DZ4 + DZ5 teslim kapısı bulgu 1–2 — `docs/denetim/2026-11-23-dz4-dz5-teslim.md`, TL
+kararı `docs/denetim/2026-11-23-tl-karar-dz45-teslim.md`).** TL kararları (2026-11-23): "Anayasaya yaz", "Domain'e izin
+ver". §4 katman tablosu: `DOMAIN_CORE`'a `hisar_core.digest` (kanonik JSON ve SHA-256; stdlib `json` / `hashlib`) ve
+`hisar_core.json_values` (JSON değer tip daraltıcıları; yalnızca `typing`) girer: ikisi de IO'suz saf yardımcıdır.
+Services satırına `SERVICES_CORE_NAMES`: yasaklı `hisar_core.ratelimit`'ten yalnızca saf tip ve sabitler
+(`RateBucket`, `PER_MINUTE`, `PER_HOUR`, `PER_DAY`; `DOMAIN_CORE_NAMES` emsali); sayaç işlevleri ve Redis erişimi yasak
+kalır. `tests/arch_rules.py` makine kopyası bu metinle hizalanır (`DOMAIN_CORE_NAMES` ve `SERVICES_CORE_NAMES` kopya
+listesine yazıldı). Gerekçe: DZ4 adım 6 ve 8 bu izinleri anayasa değişikliği olmadan koda koymuştu (§4 ihlali,
+denetmen tasarım kapısında kaçırdığını kaydetti); `json_values` izinli olmadığı için daraltıcı ~17 domain dosyasına
+kopyalanmıştı (§1.1 madde 3 / 5). Sonuç: kopyalar silinir, tek kaynak `hisar_core.json_values`.
+
 ---
 
 ## ADR-095 — Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23)

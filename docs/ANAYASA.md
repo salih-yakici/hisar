@@ -181,16 +181,16 @@ Katman yönü (modül içi):
 
 | Katman | Import edebilir | Import edemez |
 |---|---|---|
-| `domain/` | **açık liste** (ADR-094): stdlib, `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`, `.resource_access`, `.identity`, `.text`, `.urls`, `.limits.catalog`, `.limits.service`; `hisar_core.limits` paketinden yalnızca `Limit`, `Scope`), `modules.*.contract`, modülün kendi `domain`'i | listede olmayan her şey: çerçeve, IO taşıyan çekirdek modülü, adaptör |
-| `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör (Postgres depoları dahil) |
+| `domain/` | **açık liste** (ADR-094): stdlib, `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`, `.resource_access`, `.identity`, `.text`, `.urls`, `.digest`, `.json_values`, `.limits.catalog`, `.limits.service`; `hisar_core.limits` paketinden yalnızca `Limit`, `Scope`), `modules.*.contract`, modülün kendi `domain`'i | listede olmayan her şey: çerçeve, IO taşıyan çekirdek modülü, adaptör |
+| `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`; bunlardan yalnızca adıyla `SERVICES_CORE_NAMES`: `hisar_core.ratelimit`'ten saf tip ve sabitler `RateBucket`, `PER_MINUTE`, `PER_HOUR`, `PER_DAY`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör (Postgres depoları dahil) |
 | `api/` | services, domain, şemalar | adaptör (Postgres depoları dahil) |
 | `adapters/` (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work; ADR-097) | ports, domain, dış kütüphaneler | api, services |
 | `workflows/` | services, domain, adapters (bağlamadan enjekte edilen ya da DBOS transaction oturumundan kurulan, modülün kendi Postgres deposu), ports, DBOS | api; başka modülün iç paketi |
 | bağlama (`dependencies.py`, süreç kökündeki bağlama dosyaları, `apps/<süreç>/wiring/`) | hepsi | — |
 
 **Bağlayıcı liste bu tablodadır** (ve aşağıdaki `apps/` alt katman tablosu); `tests/arch_rules.py` onun makine
-kopyasıdır (`DOMAIN_CORE`, `SERVICES_DENIED_CORE`, `SERVICES_EXTRA`, `APPS_LAYERS`). Listeyi değiştirmek
-(`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir
+kopyasıdır (`DOMAIN_CORE`, `DOMAIN_CORE_NAMES`, `SERVICES_DENIED_CORE`, `SERVICES_CORE_NAMES`, `SERVICES_EXTRA`, `APPS_LAYERS`). Listeyi değiştirmek
+(`DOMAIN_CORE`'a ekleme, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_CORE_NAMES`, `SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir
 (ADR-094 eki); kopya yalnızca onunla birlikte değişir. **Domain:** listedeki çekirdek modüller IO'suzdur; IO taşıyan çekirdek
 modülleri (`db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `metrics`, `crypto`, `secretbox`,
 `sealedbox`, `job_token`, `service_token`, `config`, `frontmatter`, `limits.pg_store`, `limits.defaults`) ve
