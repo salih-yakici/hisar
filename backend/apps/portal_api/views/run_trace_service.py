@@ -42,7 +42,6 @@ class RunTraceService:
 
     async def end_users(self, actor: Principal, start: date | None, end: date | None,
                         today: date) -> list[dict[str, Any]]:
-
         """Son kullanıcı kırılımı (H20 adım 8d): `metadata.user_id` / `user` ile gelen API koşuları."""
         actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)

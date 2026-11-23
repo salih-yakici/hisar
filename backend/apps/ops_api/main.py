@@ -4,12 +4,12 @@ Müşteri portal-api'siyle aynı paket (sağlama servisi ve repository'ler ortak
 yönetimi sırrı, hisar_ops rolü ve operatör realm'i istemcisi yalnızca burada yüklenir.
 """
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI
-from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from apps.ops_api.api import ops, templates, voice_lexicon, wait_phrases
 from apps.ops_api.config import get_operator_settings
@@ -22,12 +22,13 @@ from hisar_core.config import docs_urls, required
 from hisar_core.db import make_engine
 from hisar_core.limits import Limit, load_defaults, load_hints
 from hisar_core.log import configure_logging
+from hisar_core.redis_client import redis_from_url
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 
 log = logging.getLogger("hisar.ops")
 
 
-async def _sync_models(http: httpx.AsyncClient, ops_engine) -> None:
+async def _sync_models(http: httpx.AsyncClient, ops_engine: AsyncEngine) -> None:
     """LiteLLM modelleri models.toml + güncel fiyatla (ADR-030 eki). LiteLLM henüz hazır değilse açılış
     durmaz: konsoldan fiyat kaydı ya da make models-sync aynı eşitlemeyi yapar."""
     try:
@@ -49,7 +50,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sy
         raise RuntimeError("OPS_URL https iken SESSION_COOKIE_SECURE=true olmalı")
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         app.state.limit_defaults = load_defaults(settings.limits_file)
         app.state.limit_hints = load_hints(settings.limits_file)
         # Şablon kataloğu (SK): yerleşik şablonlar ve skill'ler; hatalı dosya açılışı durdurur (portal-api ile aynı)
@@ -57,7 +58,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sy
         app.state.skills = load_skills(settings.catalog_dir / "skills")
         app.state.app_engine = make_engine()                          # hisar_app: sağlama (kurum bağlamında)
         app.state.ops_engine = make_engine(settings.ops_database_url)  # hisar_ops: dizin + sayılar
-        app.state.redis = Redis.from_url(required(settings.ops_redis_url, "OPS_REDIS_URL"), decode_responses=True)
+        app.state.redis = redis_from_url(required(settings.ops_redis_url, "OPS_REDIS_URL"), decode_responses=True)
         app.state.ops_oidc = None
         try:
             async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s,

@@ -131,7 +131,6 @@ async def approvals(principal: Principal = Depends(current_principal), svc: Task
     """Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri."""
     out: list[TaskApprovalOut] = []
     for a in await svc.approvals(principal):
-
         action = a.action
         try:
             action_id = UUID(str(action.get("id")))

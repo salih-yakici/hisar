@@ -29,8 +29,7 @@ class AssistantHealthService:
         actor.require(Perm.ANALYTICS_VIEW)
         return await self.report_for_tenant(actor.tenant_id, start, end, today)
 
-    async def report_for_tenant(self, tenant_id: UUID, start
-: date | None, end: date | None, today: date,
+    async def report_for_tenant(self, tenant_id: UUID, start: date | None, end: date | None, today: date,
                                 slug: str | None = None) -> HealthReport:
         """Yetki çağıranda: kurum yöneticisi (`report`) ya da operatör konsolu (ops-api, ADR-032). İçerik yok."""
         start, end = clean_range(start, end, today)

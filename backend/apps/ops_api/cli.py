@@ -29,7 +29,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.commands.jobs import run_jobs_command
@@ -56,6 +55,7 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.ratelimit import RedisRateLimiter
+from hisar_core.redis_client import redis_from_url
 from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
@@ -129,7 +129,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
     files = [] if args.remove else _corpus()
     defaults = load_defaults(s.limits_file)
     jobs = durable.make_client(instances=WORKFLOW_CLASSES)
-    redis = Redis.from_url(s.redis_url, decode_responses=True)
+    redis = redis_from_url(s.redis_url, decode_responses=True)
     bucket = S3Bucket(S3Config(s.objectstore_endpoint, s.documents_store_user, s.documents_store_secret or "",
                                s.objectstore_secure), s.documents_bucket)
     state = SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=jobs)

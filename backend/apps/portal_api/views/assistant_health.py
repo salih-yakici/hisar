@@ -128,5 +128,4 @@ _SEVERITY = {"errors": 3, "slow": 2, "not_found": 1}
 
 
 def ops_sort_key(row: OpsAssistantHealth) -> tuple[int, int]:
-
     return (-sum(_SEVERITY[f] for f in row.flags), -row.runs)

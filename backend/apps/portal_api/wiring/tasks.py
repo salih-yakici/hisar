@@ -84,7 +84,6 @@ def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLi
 
 
 def build_task_fire(state: AppState) -> TaskFire:
-
     s = get_portal_settings()
     issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())

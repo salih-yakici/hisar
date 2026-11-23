@@ -67,7 +67,6 @@ def build_model_reconciler(http: httpx.AsyncClient, engine: AsyncEngine,
 def build_guardrail_reconciler(http: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession],
                                scope: PlatformScope, pack: Pack,
                                s: PortalSettings | None = None) -> GuardrailReconciler:
-
     """Koruma uzlaştırıcısı (KR): kayıtlı ayar → LiteLLM; etkin olmayan kurumun koruyucusu silinir. Zamanlanmış iş
     (portal-api: geçitten) ve `make guardrails-sync` (ops CLI: ana anahtarla)."""
     s = s or get_portal_settings()

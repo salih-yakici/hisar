@@ -29,7 +29,7 @@ class OpsCapacityService:
             return []
         tenants = await self._directory.list(TenantStatus.ACTIVE)
         loads = await self._probe.load([t["tenant_id"] for t in tenants])
-        rows = []
+        rows: list[TenantCapacity] = []
         for t in tenants:
             async with self._scope(t["tenant_id"]) as uow:
                 limit = (await uow.limits.effective(t["tenant_id"]))[Limit.AGENT_CONCURRENCY]

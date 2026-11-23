@@ -1,6 +1,6 @@
 """ops router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -236,7 +236,7 @@ class OpsTemplateDetailOut(BaseModel):
     latest_version: int | None
     created_by: str
     updated_at: datetime
-    draft: dict                     # katalog biçimi (form düzenlemesi)
+    draft: dict[str, Any]                     # katalog biçimi (form düzenlemesi)
     draft_yaml: str
     card: TemplateOut | None        # taslağın katalog kartı önizlemesi; kurala uymuyorsa yok
     problem: str | None = None
@@ -248,7 +248,7 @@ class OpsTemplateDetailOut(BaseModel):
 class OpsTemplateDraftIn(BaseModel):
     """Taslak: YAML (dosya / yapıştırma) ya da formdan katalog sözlüğü — ikisinden yalnızca biri."""
     yaml: str | None = Field(default=None, min_length=1)
-    document: dict | None = None
+    document: dict[str, Any] | None = None
 
 
 class OpsTemplateAudienceIn(BaseModel):

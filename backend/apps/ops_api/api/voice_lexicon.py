@@ -10,7 +10,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from apps.ops_api.api.ops import _actor, catalog_operator
+from apps.ops_api.api.ops import catalog_operator, operator_of
 from apps.ops_api.dependencies import get_central_lexicon
 from modules.platform.domain.session import SessionData
 from modules.voice.contract import CentralEntry, CentralInput, CentralLexiconAdmin
@@ -56,17 +56,17 @@ async def list_entries(_: SessionData = Depends(catalog_operator),
 @router.post("", response_model=OpsCentralLexiconOut, status_code=201)
 async def add(body: OpsCentralLexiconIn, op: SessionData = Depends(catalog_operator),
               svc: CentralLexiconAdmin = Depends(get_central_lexicon)):
-    return _out(await svc.add(_input(body), _actor(op)))
+    return _out(await svc.add(_input(body), operator_of(op)))
 
 
 @router.put("/{entry_id}", response_model=OpsCentralLexiconOut)
 async def update(entry_id: UUID, body: OpsCentralLexiconIn, op: SessionData = Depends(catalog_operator),
                  svc: CentralLexiconAdmin = Depends(get_central_lexicon)):
-    return _out(await svc.update(entry_id, _input(body), _actor(op)))
+    return _out(await svc.update(entry_id, _input(body), operator_of(op)))
 
 
 @router.delete("/{entry_id}", status_code=204)
 async def delete(entry_id: UUID, op: SessionData = Depends(catalog_operator),
                  svc: CentralLexiconAdmin = Depends(get_central_lexicon)):
-    await svc.delete(entry_id, _actor(op))
+    await svc.delete(entry_id, operator_of(op))
     return Response(status_code=204)

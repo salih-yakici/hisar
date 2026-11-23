@@ -44,54 +44,6 @@
   "apps/litellm_admin/main.py": {
     "standart": 1
   },
-  "apps/ops_api/__init__.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/__init__.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/ops.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/schemas.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/templates.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/voice_lexicon.py": {
-    "standart": 1
-  },
-  "apps/ops_api/api/wait_phrases.py": {
-    "standart": 1
-  },
-  "apps/ops_api/cli.py": {
-    "standart": 1
-  },
-  "apps/ops_api/commands/__init__.py": {
-    "standart": 1
-  },
-  "apps/ops_api/commands/limits.py": {
-    "standart": 1
-  },
-  "apps/ops_api/commands/realms.py": {
-    "standart": 1
-  },
-  "apps/ops_api/dependencies.py": {
-    "standart": 1
-  },
-  "apps/ops_api/main.py": {
-    "standart": 1
-  },
-  "apps/ops_api/views/__init__.py": {
-    "standart": 1
-  },
-  "apps/ops_api/views/capacity.py": {
-    "standart": 1
-  },
-  "apps/ops_api/views/health.py": {
-    "standart": 1
-  },
   "apps/rag_service/__init__.py": {
     "standart": 1
   },

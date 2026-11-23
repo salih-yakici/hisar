@@ -59,7 +59,6 @@ def _encode(event: ChatEvent) -> bytes:
         payload = {"type": "status", "text": event.text}
     else:
         payload = {"type": "done", **chat_out(event).model_dump(mode="json")}
-
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
 
 

@@ -119,6 +119,5 @@ def _stored_decision(action: dict[str, Any] | None) -> ChatActionOut | None:
     raw = (action or {}).get("decision")
     try:
         return ChatActionOut.model_validate(raw) if is_object(raw) else None
-
     except ValueError:
         return None

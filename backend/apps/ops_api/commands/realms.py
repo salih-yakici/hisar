@@ -1,5 +1,7 @@
 """Kurum realm'i komutları (YT1, ADR-092): şablon eşitleme ve parola belirleme e-postasının yeniden gönderilmesi."""
+import argparse
 import sys
+from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -18,13 +20,14 @@ from modules.platform.contract import TenantStatus
 REALM_COMMANDS = ("realms-sync", "realms-setup-email")
 
 
-async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict]:
+async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict[str, Any]]:
     return [r for r in await build_ops_directory(ro_engine).list()
             if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)
             and (not tenant or str(r["tenant_id"]) == tenant or r["slug"] == tenant)]
 
 
-async def run_realm_command(args, http: httpx.AsyncClient, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:
+async def run_realm_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
+                            ro_engine: AsyncEngine) -> int:
     if args.command == "realms-sync":
         # Şablon + izin kataloğu; yoksa açılır. Değişiklik raporu, değer yok. Gruplar Keycloak'a taşınır ve
         # users.groups izdüşümü Keycloak'taki üyeliğe göre (YT2 §5.4); SSO grup eşlemesi IdP eşleyicisine (§5.7);

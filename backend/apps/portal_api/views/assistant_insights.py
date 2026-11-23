@@ -68,6 +68,4 @@ class AssistantInsights:
     ratings_daily: list[tuple[date, int, int]] = field(default_factory=list[tuple[date, int, int]])   # gün, 👍, 👎
     # gün: çağrı, hata, bulamadım, p95
     health_daily: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
-
-
     reliability: list[Reliability] = field(default_factory=list[Reliability])   # DG: yakalanıp yeniden denenen sorunlar

@@ -171,7 +171,6 @@ class ConversationMessageOut(OutModel):
     feedback: "FeedbackOut | None" = None   # kullanıcının bu cevaba kendi geri bildirimi (ADR-036)
     # kullanıcı iletisinin ekleri (ADR-038)
     attachments: list["AttachmentOut"] = Field(default_factory=list["AttachmentOut"])
-
     pending_action: ChatPendingActionOut | None = None   # cevabın onay kartı (ADR-040)
     action: ChatActionOut | None = None                  # cevabın uyguladığı karar
     files: list[ChatFileOut] = Field(default_factory=list[ChatFileOut])   # cevapla teslim edilen dosyalar (ADR-042)

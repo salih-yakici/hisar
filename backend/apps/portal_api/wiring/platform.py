@@ -180,7 +180,6 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
         delete = collections.delete if cr.payload["resource"] == "collection" else archive.delete
         return delete(a, payload_id(cr, "id"), approved=cr)
     appliers: dict[str, Applier] = {
-
         "assistant_publish": lambda a, cr: assistants.publish(a, payload_id(cr, "assistant_id"), cr.payload.get("note"),
                                                               cr.payload.get("target", "all"), approved=cr),
         "assistant_promote": lambda a, cr: assistants.promote(a, payload_id(cr, "assistant_id"), approved=cr),

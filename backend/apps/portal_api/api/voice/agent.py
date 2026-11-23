@@ -94,7 +94,6 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                                  "max_concurrent": concurrent, "voice": {**voice.to_dict(), "max_minutes": max_minutes},
                                  "wait": await _voice_phrases(phrases, principal.tenant_id)}
     renew = await tokens.renewal(session_id(request) or "", session, max_minutes * 60 + RENEWAL_SLACK_S)
-
     if renew:
         ticket["renew"] = renew
     token = secrets.token_urlsafe(32)

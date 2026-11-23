@@ -72,7 +72,6 @@ class VoiceProfileOut(OutModel):
     allowed_groups: list[str] = Field(default_factory=list[str])   # portalda kullanabilen gruplar (YT3 K9); boş=herkes
 
 
-
 class LinkOut(OutModel):
     token: str                  # bağlantının sırrı: yalnızca bir kez döner; portal /voice-consent#<token> kurar
     expires_at: datetime

@@ -102,7 +102,6 @@ class UsageService:
         out: list[dict[str, Any]] = []
         for r in rows:
             member = members.get(r["user_subject"])
-
             tokens = r["prompt_tokens"] + r["completion_tokens"]
             out.append({
                 "user_id": member.id if member else None, "email": member.email if member else None,

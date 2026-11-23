@@ -62,7 +62,6 @@ def get_tool_rules_service(scope: PgTenantScope = Depends(get_scope)) -> ToolRul
 
 
 def catalog_refresher(state: AppState) -> Callable[[], Awaitable[int]]:
-
     """Araç kataloğu yenileyici (ADR-048): saatte bir, bütün kiracılarda süresi dolan bağlantılar bağlı sistemden
     yeniden listelenir; master key yalnızca burada."""
     s = get_portal_settings()

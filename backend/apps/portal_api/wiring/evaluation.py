@@ -52,7 +52,6 @@ def get_evaluation_service(request: Request, scope: PgTenantScope = Depends(get_
 
 
 def build_eval_runner(state: AppState) -> EvalRunner:
-
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
     scope = tenant_scope(state)

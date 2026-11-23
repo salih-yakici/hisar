@@ -206,7 +206,6 @@ class EmbedService:
 
     async def _prepare(self, token: str, messages: list[ChatMessage], action: dict[str, Any] | None = None
                        ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool, dict[str, Any]]:
-
         """Oturum, sınırlar ve gömme izni — akış başlamadan (hata normal HTTP yanıtı olur)."""
         session = await self.session(token)
         messages = clean_messages(messages)

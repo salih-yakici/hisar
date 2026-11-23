@@ -106,7 +106,6 @@ class ValueService:
         ratings = await uow.feedback.counts_by_slug(s, e, {v: k for k, v in ids.items()})
         rows: list[AssistantValue] = []
         for slug in sorted(set(runs) | set(writes)):
-
             r = runs.get(slug, {})
             aid = ids.get(slug)
             own = custom.get(aid) if aid else None

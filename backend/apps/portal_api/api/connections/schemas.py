@@ -34,7 +34,6 @@ class ToolRuleIn(BaseModel):
     assistants: list[str] = Field(default_factory=list[str], max_length=100)
     channels: list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]] = Field(
         default_factory=list[Literal["portal", "api", "embed", "preview", "eval", "task", "voice"]])
-
     enabled: bool = True
     # `second` (dört göz): onaylayabilecek yöneticiler (kullanıcı kimliği); boş = isteyenden başka herhangi biri
     approvers: list[UUID] = Field(default_factory=list[UUID], max_length=20)

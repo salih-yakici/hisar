@@ -11,7 +11,8 @@ from uuid import UUID
 
 import httpx
 from fastapi import Request
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from starlette.datastructures import State
 
 from apps.ops_api.views.capacity import OpsCapacityService
 from apps.ops_api.views.health import OpsHealthService
@@ -100,7 +101,7 @@ def _jobs_client(database_url: str) -> durable.JobsClient:
     return durable.make_client(database_url, instances=WORKFLOW_CLASSES)
 
 
-def _scope(state) -> PgTenantScope:
+def _scope(state: State) -> PgTenantScope:
     return PgTenantScope(async_sessionmaker(state.app_engine, expire_on_commit=False), state.limit_defaults,
                          audit=PgAuditLog, approvals=PgApprovals,
                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables,
@@ -177,7 +178,7 @@ def build_role_projection(http: httpx.AsyncClient, app_engine: AsyncEngine) -> R
     return RoleProjection(scope, build_realms(http))
 
 
-def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker, PgTenantScope]:
+def _tenant_scope(app_engine: AsyncEngine) -> tuple[async_sessionmaker[AsyncSession], PgTenantScope]:
     s = get_ops_settings()
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     jobs = _jobs_client(app_engine.url.render_as_string(hide_password=False))

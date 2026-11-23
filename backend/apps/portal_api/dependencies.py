@@ -97,7 +97,6 @@ log = logging.getLogger("hisar.portal")
 AppState = State | SimpleNamespace
 
 
-
 def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
     """Uygulama ömrü boyunca tek nesne: realm başına sağlayıcı ve JWKS önbelleği korunur (Ö7, YT1)."""
     if getattr(request.app.state, "oidc", None) is None:
@@ -314,7 +313,6 @@ def get_host_resolver() -> HostResolver:
 
 
 def api_bridge(state: AppState) -> ApiBridge | None:
-
     """api-bridge istemcisi; köprü sırları yoksa None (REST API bağlantısı kapalı)."""
     s = get_portal_settings()
     if not (s.api_bridge_secret and s.api_bridge_token):

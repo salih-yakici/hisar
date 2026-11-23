@@ -32,7 +32,7 @@ class OpsHealthService:
             raise AppError("validation_error", 422, f"days {PERIODS} olmalı")
         since = (now or datetime.now(UTC)) - timedelta(days=days)
         tenants = {r["tenant_id"]: r for r in await self._directory.list()}
-        rows = []
+        rows: list[OpsAssistantHealth] = []
         for r in await self._directory.assistant_health(since):
             tenant = tenants.get(r["tenant_id"])
             if tenant is None:

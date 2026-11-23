@@ -152,7 +152,6 @@ class GuardrailsIn(BaseModel):
                                                 max_length=200)   # sınır serviste
 
 
-
 class GuardrailEntityOut(OutModel):
     slug: str
     name: str

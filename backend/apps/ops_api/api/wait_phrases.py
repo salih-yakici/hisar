@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from apps.ops_api.api.ops import _actor, catalog_operator
+from apps.ops_api.api.ops import catalog_operator, operator_of
 from apps.ops_api.dependencies import get_central_wait_phrases
 from modules.platform.domain.session import SessionData
 from modules.studio.contract import CentralWaitPhrase, CentralWaitPhrasesAdmin, WaitKind
@@ -43,4 +43,4 @@ async def list_phrases(_: SessionData = Depends(catalog_operator),
 @router.put("/{kind}", response_model=OpsWaitPhraseOut)
 async def update_phrase(kind: WaitKind, body: OpsWaitPhraseIn, op: SessionData = Depends(catalog_operator),
                         svc: CentralWaitPhrasesAdmin = Depends(get_central_wait_phrases)):
-    return _out(await svc.update(kind, body.status, body.phrases, _actor(op)))
+    return _out(await svc.update(kind, body.status, body.phrases, operator_of(op)))

@@ -81,11 +81,9 @@ async def save_publish_rules(body: PublishRulesIn, principal: Principal = Depend
 
 
 def _rules_out(rules: PublishRules, four_eyes: ApprovalRules) -> PublishRulesOut:
-
     """Yayın kuralları (studio) + dört göz bayrakları (platform onay sözleşmesi); API biçimi değişmedi."""
     return PublishRulesOut.model_validate({**rules.__dict__,
                                            **{f"four_eyes_{k}": v for k, v in four_eyes.flags().items()}})
-
 
 
 

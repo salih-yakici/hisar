@@ -43,7 +43,6 @@ class PortalBatchDetailOut(BatchDetailOut):
 
 
 def _named[O: BatchOut](out: O, batch: Batch, principal: Principal, names: dict[str, str]) -> O:
-
     portal = batch.channel == BatchChannel.PORTAL
     out.created_by = names.get(batch.created_by, batch.created_by) if portal else batch.created_by
     return out
