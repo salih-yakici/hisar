@@ -13,6 +13,7 @@ import contextlib
 import logging
 import socket
 import time
+from collections.abc import Awaitable, Callable
 
 from modules.sandbox.contract import host_allowed
 from modules.sandbox.domain.egress import HTTPS_PORT, connect_target, proxy_token, public_address, verify
@@ -33,8 +34,9 @@ async def _resolve(host: str) -> list[str]:
 
 
 class EgressProxy:
-    def __init__(self, secret: str, resolve=_resolve, max_connections: int = 200, port: int = HTTPS_PORT,
-                 is_public=public_address) -> None:
+    def __init__(self, secret: str, resolve: Callable[[str], Awaitable[list[str]]] = _resolve,
+                 max_connections: int = 200, port: int = HTTPS_PORT,
+                 is_public: Callable[[str], bool] = public_address) -> None:
         """`port` / `is_public` yalnızca testlerde (yerel sahte sunucu)."""
         if not secret:
             raise RuntimeError("SANDBOX_EGRESS_SECRET tanımlı değil")

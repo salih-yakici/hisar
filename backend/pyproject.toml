@@ -73,7 +73,8 @@ addopts = "-m 'not live'"
 # strict; `objectstore.py` aiobotocore / botocore tip saplaması olmadan strict'e giremez (DZ4 adım 11, TL kararı).
 # Modüller dizin girdisiyle; `studio/adapters/avatar_image.py` dışarıda: Pillow `resize` boyut tipi numpy'ye
 # dayanır (numpy kurulu değil, tip bilinmez; DZ4 adım 11). `harness/adapters/simple_eval_calculator.py` dışarıda:
-# `simpleeval` tip saplamasız (stub paketi eklenmez).
+# `simpleeval` tip saplamasız (stub paketi eklenmez). `sandbox/adapters/k8s_cluster.py` dışarıda:
+# `kubernetes_asyncio` tip saplamasız (stub paketi eklenmez).
 include = ["hisar_core", "modules", "apps", "scripts"]
 pythonVersion = "3.12"
 venvPath = "."
@@ -117,7 +118,13 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/harness/adapters/redis_gate.py", "modules/harness/adapters/s3_file_store.py",
           "modules/harness/adapters/tenant_checkpointers.py", "modules/harness/contract.py", "modules/harness/domain",
           "modules/harness/ports", "modules/harness/services", "modules/harness/workflows", "modules/conversations",
-          "modules/evaluation", "modules/voice", "modules/marketplace"]
+          "modules/evaluation", "modules/voice", "modules/marketplace", "modules/sandbox/__init__.py",
+          "modules/sandbox/adapters/__init__.py", "modules/sandbox/adapters/egress_proxy.py",
+          "modules/sandbox/adapters/http_mcp_relay.py", "modules/sandbox/adapters/http_sandboxes.py",
+          "modules/sandbox/adapters/pg_domains.py", "modules/sandbox/adapters/pg_sandbox_policy.py",
+          "modules/sandbox/adapters/s3_files.py", "modules/sandbox/adapters/s3_objects.py", "modules/sandbox/api",
+          "modules/sandbox/contract.py", "modules/sandbox/domain", "modules/sandbox/ports.py",
+          "modules/sandbox/services", "modules/sandbox/workflows"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

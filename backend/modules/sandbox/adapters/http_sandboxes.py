@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -31,7 +32,7 @@ class HttpSandboxes:
         return {SERVICE_TOKEN_HEADER: self._token, JOB_TOKEN_HEADER: await self._jobs.for_tenant(tenant_id)}
 
     async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float | None = None,
-                    **kw) -> httpx.Response:
+                    **kw: Any) -> httpx.Response:
         try:
             r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id),
                                       timeout=wait_s or self._timeout, **kw)
@@ -44,7 +45,7 @@ class HttpSandboxes:
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
                    domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None,
                    *, browser: bool = False, key: str | None = None) -> SandboxSession:
-        payload: dict = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
+        payload: dict[str, Any] = {"tenant_id": str(tenant_id), "limits": limits, "concurrency": concurrency,
                          "domains": list(domains), "browser": browser, "key": key}
         if workspace is not None:
             payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,

@@ -596,79 +596,7 @@
   "modules/inference/services/reconciler.py": {
     "standart": 1
   },
-  "modules/sandbox/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/egress_proxy.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/http_mcp_relay.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/http_sandboxes.py": {
-    "standart": 1
-  },
   "modules/sandbox/adapters/k8s_cluster.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/pg_domains.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/pg_sandbox_policy.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/s3_files.py": {
-    "standart": 1
-  },
-  "modules/sandbox/adapters/s3_objects.py": {
-    "standart": 1
-  },
-  "modules/sandbox/api/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/api/deps.py": {
-    "standart": 1
-  },
-  "modules/sandbox/api/health.py": {
-    "standart": 1
-  },
-  "modules/sandbox/api/sessions.py": {
-    "standart": 1
-  },
-  "modules/sandbox/contract.py": {
-    "standart": 1
-  },
-  "modules/sandbox/domain/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/domain/egress.py": {
-    "standart": 1
-  },
-  "modules/sandbox/domain/k8s.py": {
-    "standart": 1
-  },
-  "modules/sandbox/domain/spec.py": {
-    "standart": 1
-  },
-  "modules/sandbox/ports.py": {
-    "standart": 1
-  },
-  "modules/sandbox/services/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/services/agent_sessions.py": {
-    "standart": 1
-  },
-  "modules/sandbox/services/domains.py": {
-    "standart": 1
-  },
-  "modules/sandbox/workflows/__init__.py": {
-    "standart": 1
-  },
-  "modules/sandbox/workflows/objects.py": {
     "standart": 1
   },
   "modules/studio/adapters/avatar_image.py": {

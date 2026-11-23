@@ -2,9 +2,10 @@
 kaydıyla aynı transaction'da (platform `AuditLogFor`)."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -16,7 +17,7 @@ from modules.sandbox.contract import DomainKind, InternetMode, SandboxDomain
 _COLS = "id, domain, note, created_by, created_at, kind"
 
 
-def _row(r) -> SandboxDomain:
+def _row(r: Row[Any]) -> SandboxDomain:
     return SandboxDomain(r.id, r.domain, r.note, r.created_by, r.created_at, DomainKind(r.kind))
 
 

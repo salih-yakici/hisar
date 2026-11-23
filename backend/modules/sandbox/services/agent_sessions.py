@@ -19,6 +19,7 @@ import logging
 import secrets
 import shlex
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -62,7 +63,7 @@ class Egress:
 
 class AgentSandboxSessions:
     def __init__(self, cluster: SandboxCluster, images: k8s.Images, caps: Limits, max_output: int, max_file: int,
-                 pool: int = 1, egress: Egress | None = None, clock=time.time) -> None:
+                 pool: int = 1, egress: Egress | None = None, clock: Callable[[], float] = time.time) -> None:
         self._cluster, self._images, self._caps, self._pool = cluster, images, caps, pool
         self._egress, self._clock = egress, clock
         self._max_output, self._max_file = max_output, max_file
@@ -187,7 +188,7 @@ class AgentSandboxSessions:
         if key in self._ready:
             return
         objects = [k8s.namespace(tenant), k8s.quota(tenant, limits, concurrency, self._pool, count)]
-        keep = set()
+        keep: set[str] = set()
         for network, workspace_mb in k8s.variants(network_enabled=self._egress is not None, workspace_mb=mb):
             objects.append(k8s.template(tenant, limits, self._images, network=network, workspace_mb=workspace_mb))
             replicas = self._pool if not network and not workspace_mb else 0
@@ -216,7 +217,7 @@ class AgentSandboxSessions:
         return ExecOutcome(code, stdout, stderr, duration, timed_out, cut1 or cut2)
 
     async def put_files(self, tenant_id: UUID, session_id: str, files: dict[str, bytes]) -> list[str]:
-        namespace, written = self._ns(tenant_id, session_id), []
+        namespace, written = self._ns(tenant_id, session_id), list[str]()
         for path, data in files.items():
             if len(data) > self._max_file:
                 raise AppError("sandbox_file_too_large", 413, "Dosya sınırı aşıldı")

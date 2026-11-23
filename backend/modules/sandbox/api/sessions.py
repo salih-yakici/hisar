@@ -1,6 +1,7 @@
 """İç API (ADR-042): agent-service oturum açar, komut çalıştırır, dosya koyar / alır, kapatır. Kurum her istekte
 çağıranın imzalı bildiriminden (`get_tenant`, SG F0.2), gövdeden değil."""
 import base64
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -87,7 +88,7 @@ class FileOut(BaseModel):
 
 
 class ListOut(BaseModel):
-    files: list[dict]
+    files: list[dict[str, Any]]
 
 
 def _isolation(svc: Sessions) -> str:

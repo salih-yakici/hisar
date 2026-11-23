@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import timedelta
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from modules.sandbox.contract import InternetMode, SandboxDomain
@@ -56,7 +56,7 @@ class SandboxCluster(Protocol):
     """Kubernetes'teki sandbox'lar (M1 adım 3): kurum alanının nesneleri ve agent-sandbox claim'leri. `namespace`
     kurumun alanıdır (`domain/k8s.namespace_of`); claim adı oturum kimliğidir."""
 
-    async def ensure(self, namespace: str, objects: list[dict], keep: set[str]) -> None:
+    async def ensure(self, namespace: str, objects: list[dict[str, Any]], keep: set[str]) -> None:
         """Nesneler idempotent kurulur; adı `keep`'te olmayan eski şablon / havuz silinir (sınır değişti)."""
         ...
 

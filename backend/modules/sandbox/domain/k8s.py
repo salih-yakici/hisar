@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
+from typing import Any
 
 from modules.sandbox.domain.spec import USER, WORKSPACE, Limits
 
@@ -45,7 +46,7 @@ def namespace_of(tenant_id: str) -> str:
     return "kurum-" + tenant_id.replace("-", "")
 
 
-def namespace(tenant_id: str) -> dict:
+def namespace(tenant_id: str) -> dict[str, Any]:
     return {"apiVersion": "v1", "kind": "Namespace",
             "metadata": {"name": namespace_of(tenant_id),
                          "labels": {TENANT_LABEL: tenant_id, "pod-security.kubernetes.io/enforce": "restricted"}}}
@@ -64,7 +65,7 @@ def template_name(limits: Limits, images: Images, *, network: bool = False, work
             + ("-ws" if workspace_mb else "") + ("-br" if browser else ""))
 
 
-def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspaces: int = 0) -> dict:
+def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspaces: int = 0) -> dict[str, Any]:
     """Kurumun aynı anda en çok açık sandbox'ı: eşzamanlılık + hazır havuz (kopyalar arasında kesin sınır); askıdaki
     kalıcı alanlar pod saymaz, disk sayısı ayrı (`sandbox_workspaces_per_tenant`)."""
     pods = concurrency + pool
@@ -76,7 +77,7 @@ def quota(tenant_id: str, limits: Limits, concurrency: int, pool: int, workspace
 
 
 def template(tenant_id: str, limits: Limits, images: Images, *, network: bool = False,
-             workspace_mb: int | None = None, browser: bool = False) -> dict:
+             workspace_mb: int | None = None, browser: bool = False) -> dict[str, Any]:
     """`browser`: ağlı şablonun tarayıcılı eşi (TA) — sandboxd'nin payı küçük, kalan CPU ve bellek tarayıcı
     konteynerinin; ağ politikası tarayıcı portunu da yalnızca sandbox-service'e açar."""
     if browser and not (network and images.browser):
@@ -85,7 +86,7 @@ def template(tenant_id: str, limits: Limits, images: Images, *, network: bool = 
         raise ValueError("tarayıcı için sandbox sınırı küçük")
     workspace = max(1, limits.disk_mb - min(64, limits.disk_mb // 4))       # spec.py ile aynı bölüşüm
     tmp = max(1, limits.disk_mb - workspace)
-    pod: dict = {
+    pod: dict[str, Any] = {
         "automountServiceAccountToken": False, "enableServiceLinks": False, "shareProcessNamespace": True,
         "priorityClassName": WORKLOAD_PRIORITY,                  # bellek baskısında önce çıkarılan (M1 adım 4)
         "securityContext": {"runAsUser": _UID, "runAsGroup": _UID, "runAsNonRoot": True, "fsGroup": _UID,
@@ -119,7 +120,7 @@ def template(tenant_id: str, limits: Limits, images: Images, *, network: bool = 
     # Ağsız: çıkış yok. Ağlı: yalnızca vekile (DNS bile yok; ad vekilde çözülür, ADR-053)
     egress = [{"to": [{"namespaceSelector": {"matchLabels": EGRESS_ROLE}, "podSelector": {"matchLabels": EGRESS_POD}}],
                "ports": [{"port": EGRESS_PORT, "protocol": "TCP"}]}] if network else []
-    spec: dict = {
+    spec: dict[str, Any] = {
         "networkPolicyManagement": "Managed",
         "networkPolicy": {
             "ingress": [{"from": [{"namespaceSelector": {"matchLabels": SERVICE_ROLE},
@@ -147,7 +148,7 @@ def browser_fits(limits: Limits) -> bool:
     return limits.cpu_millis >= BROWSER_MIN[0] and limits.memory_mb >= BROWSER_MIN[1]
 
 
-def _add_browser(pod: dict, limits: Limits, images: Images) -> None:
+def _add_browser(pod: dict[str, Any], limits: Limits, images: Images) -> None:
     """Playwright MCP konteyneri: aynı güvenlik bağlamı (kök değil, salt okunur kök, yetkisiz); yazılabilir yalnızca
     kendi /tmp'si ve /dev/shm (Chromium), ikisi de bellekte ve konteynerin bellek sınırına sayılır."""
     cpu_box, mem_box = BROWSER_SANDBOXD
@@ -174,7 +175,7 @@ def variants(*, network_enabled: bool, workspace_mb: int | None) -> list[tuple[b
 
 
 def warm_pool(tenant_id: str, limits: Limits, images: Images, replicas: int, *, network: bool = False,
-              workspace_mb: int | None = None, browser: bool = False) -> dict:
+              workspace_mb: int | None = None, browser: bool = False) -> dict[str, Any]:
     """Yalnızca ağsız geçici şablonun havuzu dolu; ağlı (claim ortamı, K5) ve kalıcı alanlı (konuşmaya bağlı) boş."""
     name = template_name(limits, images, network=network, workspace_mb=workspace_mb, browser=browser)
     return {"apiVersion": EXT, "kind": "SandboxWarmPool",
