@@ -98,6 +98,14 @@ def _who(request_data: dict) -> dict:
             else None, "request_id": request_data.get("litellm_call_id")}
 
 
+class GuardUnavailableError(Exception):
+    """Koruma modeli yanıt vermedi ya da yanıtı okunamadı; `reason` yalnızca özgün hatanın tür adı (içerik yok)."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
 class HisarGuard(CustomGuardrail):
     def __init__(self, models_file: str = "/app/models.toml", guard_timeout_s: float = 3.0, **kwargs) -> None:
         self._model = guard_model(models_file, os.environ.get("MODEL_BACKEND", "ollama"))
@@ -111,10 +119,13 @@ class HisarGuard(CustomGuardrail):
         # Geçidin kendi yönlendiricisi: anahtarsız iç çağrı, harcama yok (customer = false, platform işi)
         from litellm.proxy.proxy_server import llm_router
 
-        response = await asyncio.wait_for(
-            llm_router.acompletion(model=self._model, messages=messages, temperature=0, max_tokens=32),
-            timeout=self._timeout)
-        return response.choices[0].message.content or ""
+        try:
+            response = await asyncio.wait_for(
+                llm_router.acompletion(model=self._model, messages=messages, temperature=0, max_tokens=32),
+                timeout=self._timeout)
+            return response.choices[0].message.content or ""
+        except Exception as exc:          # sağlayıcı / yönlendirici / yanıt biçimi: tek tür, yalnızca tür adıyla
+            raise GuardUnavailableError(type(exc).__name__) from exc
 
     async def apply_guardrail(self, inputs, request_data: dict, input_type: str, logging_obj=None):
         if not self._model:
@@ -136,8 +147,9 @@ class HisarGuard(CustomGuardrail):
         try:
             raw = await self._classify(messages)
         # K2: model düşerse istek geçer, desen katmanı çalışır
-        except Exception as exc:  # noqa: BLE001 DZ2 taban (ADR-094)
-            log.warning(json.dumps({"event": "guard.unavailable", "side": input_type, "reason": type(exc).__name__,
+        except (GuardUnavailableError, TimeoutError) as exc:
+            reason = exc.reason if isinstance(exc, GuardUnavailableError) else type(exc).__name__
+            log.warning(json.dumps({"event": "guard.unavailable", "side": input_type, "reason": reason,
                                     **_who(request_data)}))
             return inputs
         safety, cats = verdict(raw)

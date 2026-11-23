@@ -31,8 +31,8 @@ def parse_docx(data: bytes) -> ParsedDocument:
     _check_encrypted(data)
     try:
         doc = Document(io.BytesIO(data))
-    except Exception as exc:  # noqa: BLE001 — kütüphane çeşitli tür fırlatır
-        raise _open_error(exc) from None
+    except Exception as exc:          # kütüphane çeşitli tür fırlatır; özgün hata nedeni olarak bağlı
+        raise _open_error(exc) from exc
     blocks: list[Block] = []
     for element in doc.element.body.iterchildren():         # paragraf ve tablo SIRASIYLA
         tag = element.tag.rsplit("}", 1)[-1]
@@ -62,8 +62,8 @@ def parse_xlsx(data: bytes) -> ParsedDocument:
     _check_encrypted(data)
     try:
         wb = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-    except Exception as exc:  # noqa: BLE001
-        raise _open_error(exc) from None
+    except Exception as exc:
+        raise _open_error(exc) from exc
     blocks: list[Block] = []
     try:
         for index, sheet in enumerate(wb.worksheets, start=1):
@@ -88,8 +88,8 @@ def parse_pptx(data: bytes) -> ParsedDocument:
     _check_encrypted(data)
     try:
         prs = Presentation(io.BytesIO(data))
-    except Exception as exc:  # noqa: BLE001
-        raise _open_error(exc) from None
+    except Exception as exc:
+        raise _open_error(exc) from exc
     blocks: list[Block] = []
     for number, slide in enumerate(prs.slides, start=1):
         title_shape = slide.shapes.title

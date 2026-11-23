@@ -104,8 +104,8 @@ class HttpOAuthServer:
             info = await handle_registration_response(await self._send(request))
         except AppError:
             raise
-        except Exception:  # noqa: BLE001 — kayıt reddi / bozuk yanıt; gövde iletiye girmez
-            log.warning("mcp.oauth_registration_failed")
+        except Exception:             # kayıt reddi / bozuk yanıt; gövde iletiye girmez (log mesajsız tür ve iz)
+            log.warning("mcp.oauth_registration_failed", exc_info=True)
             raise AppError(*_REGISTRATION) from None
         return info.client_id or "", info.client_secret
 

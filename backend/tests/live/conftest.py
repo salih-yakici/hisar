@@ -11,6 +11,7 @@ Yalıtım:
   yalnızca LIVE_PREFIXES / LIVE_EMAIL_DOMAINS (her silmede assert).
 """
 import asyncio
+import logging
 import os
 import secrets
 import shlex
@@ -44,6 +45,8 @@ OPERATOR = "operator:canli-test"                           # ops-api denetim kay
 _OWNER_PERMS = sorted(permissions_for_role("owner"))
 _OWNER_SQL = ("INSERT INTO users (tenant_id, idp_subject, email, role, permissions) "
               "VALUES (:t, :sub, :e, 'owner', :p)")
+
+log = logging.getLogger("hisar.live")
 
 
 @pytest.hookimpl(trylast=True)             # `-m 'not live'` seçiminden sonra: varsayılan koşuyu etkilemez
@@ -117,7 +120,8 @@ async def purge(entries: list[dict]) -> None:
     async def step(coro) -> None:
         try:
             await coro
-        except Exception as exc:  # noqa: BLE001 — kalan adımlar yine koşar, hata sonda
+        except Exception as exc:      # kalan adımlar yine koşar, hata sonda (iz logda)
+            log.warning("live.purge_step_failed", exc_info=True)
             errors.append(exc)
     for e in entries:
         assert e["slug"].startswith(LIVE_PREFIXES), e["slug"]

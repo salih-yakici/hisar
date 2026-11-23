@@ -74,9 +74,6 @@
     "_guard [FBT001]": 1,
     "_sync [FBT001]": 1
   },
-  "backend/modules/connections/adapters/http_oauth_server.py": {
-    "HttpOAuthServer.register [BLE001]": 1
-  },
   "backend/modules/connections/adapters/litellm_mcp.py": {
     "LiteLLMMcp._list [FBT001]": 1,
     "LiteLLMMcp._list [FBT002]": 1
@@ -348,17 +345,6 @@
     "parse [C901]": 1,
     "parse [PLR0915]": 1
   },
-  "backend/modules/knowledge/adapters/dbos_ingest_queue.py": {
-    "DbosIngestQueue.positions [BLE001]": 1
-  },
-  "backend/modules/knowledge/adapters/parsers/office.py": {
-    "parse_docx [BLE001]": 1,
-    "parse_pptx [BLE001]": 1,
-    "parse_xlsx [BLE001]": 1
-  },
-  "backend/modules/knowledge/adapters/parsers/pdf.py": {
-    "_open [BLE001]": 1
-  },
   "backend/modules/knowledge/adapters/pg_collections.py": {
     "PgCollectionRepository.create [FBT001]": 1,
     "PgCollectionRepository.create [FBT002]": 1,
@@ -597,13 +583,6 @@
   "backend/tests/agent_service/api/test_chat_api.py": {
     "FakeLiteLLM.__call__ [C901]": 1
   },
-  "backend/tests/core/test_log.py": {
-    "_format_exc [BLE001]": 1,
-    "test_pydantic_input_value_is_hidden [BLE001]": 1
-  },
-  "backend/tests/live/conftest.py": {
-    "purge.step [BLE001]": 1
-  },
   "backend/tests/modules/platform/test_keycloak_realm_access.py": {
     "FakeKeycloak.__call__ [C901]": 1,
     "FakeKeycloak.__call__ [PLR0915]": 1
@@ -659,9 +638,6 @@
   },
   "infra/host/affected.py": {
     "main [PLR2004]": 1
-  },
-  "infra/litellm/hisar_guard.py": {
-    "HisarGuard.apply_guardrail [BLE001]": 1
   },
   "infra/mcp-demo/server.py": {
     "Handler._rest [PLR2004]": 2,

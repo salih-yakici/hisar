@@ -69,8 +69,8 @@ def _open(data: bytes):
         if isinstance(exc.args[0] if exc.args else None, (PDFPasswordIncorrect, PDFEncryptionError)):
             raise ParseError("encrypted_document") from None
         raise ParseError("parse_failed", type(exc).__name__) from None
-    except Exception as exc:  # noqa: BLE001
-        raise ParseError("parse_failed", type(exc).__name__) from None
+    except Exception as exc:          # pdfplumber çeşitli tür fırlatır; özgün hata nedeni olarak bağlı
+        raise ParseError("parse_failed", type(exc).__name__) from exc
 
 
 def parse(data: bytes) -> ParsedDocument:
