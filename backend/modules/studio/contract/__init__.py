@@ -51,12 +51,14 @@ from modules.studio.contract.embeds import (  # noqa: F401
     clean_settings,
 )
 from modules.studio.contract.records import (  # noqa: F401
+    EVENTS_CLASS,
     GENERAL_MODEL,
     GENERAL_NAME,
     GENERAL_SLUG,
     INFO,
     ON_COLLECTION_DELETED,
     WARNING,
+    WORKFLOW_CLASSES,
     AgentSettings,
     Assistant,
     AssistantIssues,

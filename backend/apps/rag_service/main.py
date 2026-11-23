@@ -9,7 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.rag_service.config import get_rag_settings
-from apps.rag_service.dependencies import build_public_api, build_reranker, build_search_service
+from apps.rag_service.dependencies import WORKFLOW_CLASSES, build_public_api, build_reranker, build_search_service
 from hisar_core import durable, errors, metrics
 from hisar_core.config import docs_urls
 from hisar_core.db import make_engine
@@ -38,7 +38,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             raise RuntimeError("DOCUMENTS_STORE_SECRET (rag-docs) ve RAG_REDIS_URL tanımlı değil (infra/.env, M2)")
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
-        app.state.jobs_client = durable.make_client()
+        app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
         app.state.redis = Redis.from_url(settings.rag_redis_url, decode_responses=True)
         app.state.documents_bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.documents_store_user,
                                                        settings.documents_store_secret, settings.objectstore_secure),

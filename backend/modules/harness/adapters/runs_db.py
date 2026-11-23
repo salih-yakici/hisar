@@ -12,13 +12,12 @@ import json
 from typing import Literal
 from uuid import UUID
 
-from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobs, JobsClient
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
 from modules.harness.domain.run import Claimed, Run
@@ -60,7 +59,7 @@ def _run(r) -> Run:
 
 
 class DbRunStore:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: DBOSClient | None = None) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient | None = None) -> None:
         # jobs: arka plan koşusunu kuyruğa koyan istemci (yalnızca üretici; işçide gerekmez)
         self._sessions, self._jobs = sessions, jobs
 
@@ -230,7 +229,7 @@ class DbRunStore:
         return Claimed(_run(row), row.key_sealed, _json(row.input_files) or {}, _json(row.command),
                        bool(row.recovered))
 
-    def _client(self) -> DBOSClient:
+    def _client(self) -> JobsClient:
         if self._jobs is None:
             raise RuntimeError("koşu kuyruğu bağlanmadı (DbRunStore jobs)")
         return self._jobs

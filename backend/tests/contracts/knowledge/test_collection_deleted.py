@@ -5,6 +5,7 @@ bildirimi silinir, asistanla açılan kalır. Olay iki kez gelse de sonuç aynı
 """
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core import durable
 from modules.knowledge.contract import CollectionDeleted
 from tests.contracts.deletion_support import consumers, count, publish, tidy, wait, world
@@ -13,7 +14,7 @@ from tests.contracts.deletion_support import consumers, count, publish, tidy, wa
 async def test_collection_deleted_reaches_studio_and_conversations_once(app_engine, urls, tenants):
     acme = tenants["acme"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    client = durable.make_client(urls["app"])
+    client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
     ids = await world(sessions, acme["tenant"], acme["user"])
     event = CollectionDeleted(acme["tenant"], ids["collection"])
     try:

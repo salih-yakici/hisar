@@ -948,7 +948,7 @@ services:
       interval: 15s
       start_period: 20s
 
-  # Toplu transkripsiyon ve analiz (SES S5, ADR-088 eki): DBOS işçisi, kuyruk voice-batch. voice-service imajı;
+  # Toplu transkripsiyon ve analiz (SES S5, ADR-088 eki): DBOS işçisi, kuyruk voice.batch. voice-service imajı;
   # nesne deposuna kendi kullanıcısıyla (yalnızca toplu iş kayıtları). Dışarıya port yok.
   voice-worker:
     <<: [*restart, *hardened]

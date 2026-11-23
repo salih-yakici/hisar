@@ -116,9 +116,6 @@
     "McpService.connect [C901]": 1,
     "McpService.review [FBT001]": 1
   },
-  "backend/modules/connections/workflows/team.py": {
-    "bind [PLW0603]": 1
-  },
   "backend/modules/conversations/adapters/pg_attachments.py": {
     "PgAttachmentRepository.create [FBT001]": 1
   },
@@ -182,9 +179,6 @@
   "backend/modules/evaluation/domain/checks.py": {
     "agent_checks [C901]": 1,
     "passed [FBT001]": 1
-  },
-  "backend/modules/evaluation/workflows/eval.py": {
-    "bind [PLW0603]": 1
   },
   "backend/modules/harness/adapters/dbos_task_scheduler.py": {
     "DbosTaskScheduler.replace [FBT001]": 1
@@ -358,15 +352,6 @@
   "backend/modules/harness/services/write_gate.py": {
     "WriteGate.awrap_tool_call [C901]": 1
   },
-  "backend/modules/harness/workflows/runs.py": {
-    "bind [PLW0603]": 1
-  },
-  "backend/modules/harness/workflows/tasks.py": {
-    "bind [PLW0603]": 1
-  },
-  "backend/modules/harness/workflows/webhook.py": {
-    "bind [PLW0603]": 1
-  },
   "backend/modules/inference/adapters/omni_speakers.py": {
     "OmniSpeakers._call [FBT001]": 1,
     "OmniSpeakers._call [FBT002]": 1
@@ -521,9 +506,6 @@
   "backend/modules/platform/services/sso.py": {
     "SsoService.set_enabled [FBT001]": 1
   },
-  "backend/modules/platform/workflows/notify.py": {
-    "bind [PLW0603]": 1
-  },
   "backend/modules/sandbox/adapters/http_sandboxes.py": {
     "HttpSandboxes.open [FBT001]": 1,
     "HttpSandboxes.open [FBT002]": 1
@@ -632,12 +614,6 @@
     "SpeechService._prepare [FBT001]": 1,
     "SpeechService.synthesize [FBT001]": 1,
     "SpeechService.synthesize [FBT002]": 1
-  },
-  "backend/modules/voice/workflows/batch.py": {
-    "bind [PLW0603]": 1
-  },
-  "backend/modules/voice/workflows/call.py": {
-    "bind [PLW0603]": 1
   },
   "backend/tests/agent_service/api/test_chat_api.py": {
     "FakeLiteLLM.__call__ [C901]": 1

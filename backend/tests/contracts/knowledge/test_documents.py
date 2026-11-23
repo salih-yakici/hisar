@@ -25,6 +25,7 @@ from uuid import uuid4
 
 import pytest
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core import durable
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
@@ -53,7 +54,8 @@ def docs(request):
             return store.objects.get(key)
         yield SimpleNamespace(side=side, svc=svc, read=read, limiter=limiter)
         return
-    tenants, client = request.getfixturevalue("tenants"), durable.make_client(request.getfixturevalue("urls")["app"])
+    tenants = request.getfixturevalue("tenants")
+    client = durable.make_client(request.getfixturevalue("urls")["app"], instances=WORKFLOW_CLASSES)
     pg, sessions = pg_scope(request.getfixturevalue("app_engine"), client)
     side = Side("postgres", pg, tenants["acme"]["tenant"], tenants["globex"]["tenant"], sessions=sessions,
                 collection=tenants["acme"]["collection"])

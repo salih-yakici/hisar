@@ -11,6 +11,7 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.crypto import LocalCrypto
@@ -21,8 +22,7 @@ from hisar_core.secretbox import SecretBox
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.contract import TEAM_SYNC_QUEUE, provision_job
 from modules.connections.services.provisioning import ConnectionProvisioning, secret_context
-from modules.connections.workflows import provision as _provision  # noqa: F401 — iş akışı kaydı
-from modules.connections.workflows import team
+from modules.connections.workflows.provision import ProvisionWorkflows
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
@@ -32,6 +32,7 @@ from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
 from tests.contracts.connections.fakes import FakeMcpGateway
 from tests.db.test_workflows import DEFAULTS, _dbos_text
+from tests.workflow_instances import fresh
 
 BOX = LocalCrypto(SecretBox("p" * 40))
 SECRET = "kurum-belirteci-4711"
@@ -85,12 +86,13 @@ async def _row(sessions, tenant, connection_id):
 async def test_interrupted_provisioning_recovers_with_one_server(app_engine, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    client = durable.make_client(urls["app"])
+    client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
     gateway = DyingGateway()
     scope = _scope(sessions, client)
-    team.bind(None, ConnectionProvisioning(scope, gateway, {}, BOX, None))
+    workflows = [fresh(ProvisionWorkflows, ConnectionProvisioning(scope, gateway, {}, BOX, None))]
     try:
-        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)])
+        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)],
+                             instances=workflows)
         connection_id = await _request(scope, acme, "kesilen")
         job_id = provision_job(acme, connection_id).job_id
         await _until(lambda: bool(gateway.stuck))            # geçit kaydı aldı, satıra yazılmadan işçi düştü
@@ -100,7 +102,8 @@ async def test_interrupted_provisioning_recovers_with_one_server(app_engine, own
         assert (await _row(sessions, acme, connection_id)).provision_status == "provisioning"
 
         gateway.dying = False
-        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)])
+        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)],
+                             instances=workflows)
         assert await (await DBOS.retrieve_workflow_async(job_id)).get_result() == "ready"
         row = await _row(sessions, acme, connection_id)
         assert (row.provision_status, row.server_id, row.secret_enc) == ("ready", str(connection_id), None)
@@ -114,13 +117,14 @@ async def test_interrupted_provisioning_recovers_with_one_server(app_engine, own
 async def test_rejected_credentials_compensate(app_engine, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    client = durable.make_client(urls["app"])
+    client = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
     gateway = FakeMcpGateway()
     gateway.auth_failed = True
     scope = _scope(sessions, client)
-    team.bind(None, ConnectionProvisioning(scope, gateway, {}, BOX, None))
+    workflows = [fresh(ProvisionWorkflows, ConnectionProvisioning(scope, gateway, {}, BOX, None))]
     try:
-        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)])
+        await durable.launch(PORTAL_APP, app_engine, [Queue(TEAM_SYNC_QUEUE, partition_concurrency=1)],
+                             instances=workflows)
         connection_id = await _request(scope, acme, "reddedilen")
         job_id = provision_job(acme, connection_id).job_id
         assert await (await DBOS.retrieve_workflow_async(job_id)).get_result() == "mcp_auth_failed"

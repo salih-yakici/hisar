@@ -327,7 +327,9 @@ ApprovalsFor = Callable[[Any, UUID, Jobs, AuditLog], Approvals]
 
 # --- Bildirim işi (e-posta; platform.notify iş akışı, H17) -------------------------------------------------------
 NOTIFY_APP = PORTAL_APP
-NOTIFY_QUEUE, NOTIFY_WORKFLOW = "notify", "platform.notify"
+NOTIFY_QUEUE, NOTIFY_WORKFLOW = "platform.notify", "platform.notify"
+NOTIFY_CLASS = "platform.notify"            # DBOS sınıf adı (ADR-096)
+WORKFLOW_CLASSES: Mapping[str, str] = {NOTIFY_WORKFLOW: NOTIFY_CLASS}
 
 
 class Notice:

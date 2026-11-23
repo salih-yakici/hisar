@@ -16,6 +16,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.identity import Actor, Principal, Role
@@ -38,10 +39,12 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 class RecordingDbos:
     """DBOS istemcisinin yerine (`DbosJobs` yalnızca `enqueue_in_transaction` çağırır): kuyruğa giren işi kaydeder.
-    Kayıt işlem geri alınsa da kalır; testler yalnızca başarılı işlemin işlerine bakar."""
+    Kayıt işlem geri alınsa da kalır; testler yalnızca başarılı işlemin işlerine bakar. İş akışı → sınıf eşlemesi
+    portal-api'ninki (ADR-096)."""
 
     def __init__(self) -> None:
         self.enqueued: list[tuple[str, tuple]] = []
+        self.workflow_classes = WORKFLOW_CLASSES
 
     def enqueue_in_transaction(self, sync_conn, options, *args) -> None:
         self.enqueued.append((options["workflow_name"], args))

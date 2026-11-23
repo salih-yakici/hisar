@@ -2,12 +2,11 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from hisar_core.db import tenant_session
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobs, JobsClient
 from hisar_core.jobs import Job, JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
@@ -51,7 +50,7 @@ class _NoVoices:
 
 class PgTenantUnitOfWork:
     def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int],
-                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor,
+                 jobs_client: JobsClient | None = None, *, audit: AuditLogFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
@@ -120,7 +119,7 @@ class PgTenantScope:
     her modül yalnızca kendi `*Unit` protokolünü görür."""
 
     def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int],
-                 jobs_client: DBOSClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
+                 jobs_client: JobsClient | None = None, *, audit: AuditLogFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,

@@ -12,10 +12,13 @@ Sözleşme paketi (knowledge, studio gibi; 400 satır sınırı): alt dosyalar a
 from modules.evaluation.contract.core import (  # noqa: F401
     ACTIVE,
     BEHAVIORS,
+    EVAL_CLASS,
     EVAL_QUEUE,
     EVAL_WORKFLOW,
+    EVENTS_CLASS,
     ON_ASSISTANT_DELETED,
     TARGETS,
+    WORKFLOW_CLASSES,
     AssistantFacts,
     AssistantProbe,
     CaseResult,

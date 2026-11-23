@@ -26,7 +26,7 @@
   `stream_mode=["messages","values","custom"]`), sonuç. Asistan çözme `assistant_resolver.py`, araç kurulumu
   `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
-- **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`agent-runs`,
+- **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`harness.runs`,
   runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol
   thread'inin durumu checkpointer'da kalıcıdır; thread silinince olayla temizlenir. Uçlar ve biçim docs/03.
 

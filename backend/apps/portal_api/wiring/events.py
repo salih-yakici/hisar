@@ -21,7 +21,7 @@ from modules.platform.contract import TenantTimezoneChanged, UserRemoved
 from modules.studio.contract import ON_COLLECTION_DELETED as STUDIO_ON_COLLECTION_DELETED
 from modules.studio.contract import AssistantDeleted, AssistantSlugRetired
 
-EVENTS_QUEUE = "events"
+EVENTS_QUEUE = "portal.events"          # portal-api süreç içi tüketicileri (K6: <süreç>.<iş>, ADR-096)
 EVENT_SUBSCRIPTIONS = (
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, STUDIO_ON_COLLECTION_DELETED),
     Subscription(CollectionDeleted.NAME, PORTAL_APP, EVENTS_QUEUE, CONVERSATIONS_ON_COLLECTION_DELETED),

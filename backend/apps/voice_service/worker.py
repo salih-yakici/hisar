@@ -2,7 +2,7 @@
 python -m apps.voice_service.worker
 
 voice-service imajı ve ayarları; nesne deposuna kendi kullanıcısıyla (`voice-worker`: yalnızca toplu iş kayıtları).
-Kuyruklar `voice-batch` ve `voice-call` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU
+Kuyruklar `voice.batch` ve `voice.call` kurum başına bölümlü, global eşzamanlılık `voice_batch_concurrency` (GPU
 sohbetle paylaşılır).
 Aynı süreçte toplu iş ve sesli görüşme metni saklama, ses tasarlama adaylarının temizliği (zamanlanmış).
 `/metrics` iç portta.
@@ -36,7 +36,8 @@ from modules.voice.services.batch_retention import BatchRetention
 from modules.voice.services.batch_service import BatchRunner
 from modules.voice.services.call_service import CallAnalyzer, CallRetention
 from modules.voice.services.design_service import DesignRetention
-from modules.voice.workflows import batch, call
+from modules.voice.workflows.batch import BatchWorkflows
+from modules.voice.workflows.call import CallWorkflows
 
 
 async def main() -> None:
@@ -54,13 +55,13 @@ async def main() -> None:
     store = PgBatchStore(sessions, PgAuditLog)
     keys = LiteLLMApiKeys(http, PgTenantGuard(sessions))
     strong = catalog(settings.models_file, settings.model_backend).name("strong")
-    batch.bind(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
-                           LiteLLMChat(http, settings.batch_analysis_timeout_s),
-                           strong,
-                           keys.authenticate, crypto, limits))
     call_log = PgCallLog(sessions)
-    call.bind(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong, keys.authenticate,
-                           crypto, limits))
+    # İş akışı örnekleri launch'tan önce, bağımlılıkları kurucuda (ADR-096)
+    workflows = [BatchWorkflows(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
+                                            LiteLLMChat(http, settings.batch_analysis_timeout_s), strong,
+                                            keys.authenticate, crypto, limits)),
+                 CallWorkflows(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong,
+                                            keys.authenticate, crypto, limits))]
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
 
     async def cleanup() -> None:
@@ -78,7 +79,7 @@ async def main() -> None:
                               Schedule("voice.design_retention", "*/15 * * * *",
                                        DesignRetention(PgTenantIds(sessions), PgDesignCandidates(sessions),
                                                        objects).run)],
-                             metrics_port=settings.metrics_port, cleanup=cleanup)
+                             metrics_port=settings.metrics_port, instances=workflows, cleanup=cleanup)
 
 
 if __name__ == "__main__":

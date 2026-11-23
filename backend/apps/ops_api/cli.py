@@ -36,6 +36,7 @@ from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import get_operator_settings
 from apps.ops_api.dependencies import (
+    WORKFLOW_CLASSES,
     build_guardrail_sync,
     build_mcp,
     build_package_publisher,
@@ -127,7 +128,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
         return 1
     files = [] if args.remove else _corpus()
     defaults = load_defaults(s.limits_file)
-    jobs = durable.make_client()
+    jobs = durable.make_client(instances=WORKFLOW_CLASSES)
     redis = Redis.from_url(s.redis_url, decode_responses=True)
     bucket = S3Bucket(S3Config(s.objectstore_endpoint, s.documents_store_user, s.documents_store_secret or "",
                                s.objectstore_secure), s.documents_bucket)

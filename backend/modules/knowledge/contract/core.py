@@ -1,7 +1,7 @@
 """knowledge sözleşmesi — iş, olay, okuma sözleşmesi, tablolar ve servis sözleşmeleri."""
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, BinaryIO, ClassVar, Protocol
 from uuid import UUID
@@ -24,8 +24,10 @@ from modules.knowledge.contract.records import (
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
 # yüklemesi diğerlerini bekletmez.
-INGEST_QUEUE = "ingest"
+INGEST_QUEUE = "knowledge.ingest"
 INGEST_WORKFLOW = "knowledge.ingest"
+INGEST_CLASS = "knowledge.ingest"           # DBOS sınıf adı (ADR-096)
+WORKFLOW_CLASSES: Mapping[str, str] = {INGEST_WORKFLOW: INGEST_CLASS}
 # Kurumun dakikalık arama kovası (portal ve genel RAG API'si paylaşır)
 SEARCH_BUCKET = RateBucket("search", PER_MINUTE, "search_per_minute")
 

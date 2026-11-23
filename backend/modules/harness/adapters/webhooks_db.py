@@ -4,19 +4,18 @@ from __future__ import annotations
 import json
 from uuid import UUID
 
-from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobs, JobsClient
 from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
 
 
 class DbWebhooks:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], audit: AuditLogFor,
-                 jobs: DBOSClient | None = None) -> None:
+                 jobs: JobsClient | None = None) -> None:
         # jobs: teslim işini kuyruğa koyan istemci (H17); denetim kaydı platform sözleşmesiyle (HS)
         self._sessions, self._audit, self._jobs = sessions, audit, jobs
 

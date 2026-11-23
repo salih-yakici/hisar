@@ -62,7 +62,7 @@ def test_relaxed_envs_match_check_env():
 
 @pytest.fixture
 def dbos(monkeypatch):
-    monkeypatch.setattr(voice.durable, "make_client", lambda: SimpleNamespace(destroy=lambda: None))
+    monkeypatch.setattr(voice.durable, "make_client", lambda **kw: SimpleNamespace(destroy=lambda: None))
 
 
 def test_call_analysis_opens_with_vault_and_no_legacy_key(vault, dbos):

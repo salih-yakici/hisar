@@ -131,9 +131,9 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | `rag-service` | `hisar-backend` | `uvicorn apps.rag_service.main:app` (8200); iç `/search` servis belirteciyle (yalnızca iç ağ). Genel RAG API'si (M2, ADR-061): Traefik `api.*` altında yalnızca `/v1/collections`, `/v1/documents`, `/v1/search`, müşteri anahtarıyla; yükleme kendi nesne deposu kullanıcısıyla (`rag-docs`), hız sınırı kendi Redis kullanıcısıyla (`rag`, `rag:rl:*`), indeksleme işi DBOS kuyruğuna |
 | `voice-service` | `hisar-backend` | `uvicorn apps.voice_service.main:app` (8400). Genel ses API'si (ADR-088): Traefik `api.*` altında yalnızca `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, müşteri anahtarıyla; çağrı kurum anahtarıyla LiteLLM'in ses uçlarına (stt / tts rolü). Ses kataloğu `catalog/voices` salt okunur; yerelde ses rolü yok (503) |
 | `watermark` | `hisar-watermark` (`infra/watermark`) | Filigran (SES S4b, ADR-088 eki): AudioSeal 0.2.0 CPU'da (torch CPU, ağırlıklar Hugging Face commit + SHA-256 ile imajda; çalışırken ağ yok), `POST /embed` · `POST /detect` (8600). Veri tutmaz, içerik loglanmaz. Yalnızca `watermark` ağı (dışarı rota yok): voice-service ve portal-api erişir. `WATERMARK_CPUS` (2), `WATERMARK_MEM_LIMIT` (1g); servis yoksa seslendirme `watermark_unavailable` (filigransız ses verilmez) |
-| `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice-batch` (kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
+| `voice-worker` | `hisar-backend` | `python -m apps.voice_service.worker`. Toplu transkripsiyon ve analiz (SES S5): DBOS kuyruğu `voice.batch` (görüşme analizi `voice.call`; kurum başına bölümlü, global `voice_batch_concurrency`), gece penceresi; işin anahtarı şifreli satırda (transit `voice-batch`; kasasız `VOICE_BATCH_KEY_SECRET`). Nesne deposuna `voice-worker` kullanıcısıyla (yalnızca `voice/*/batches/*`). Toplu iş saklama işi (günlük). Port yayımlamaz |
 | `voice-agent` | `hisar-voice-agent` (`infra/voice-agent`) | Sesli görüşme (SES S6, ADR-089 eki): Pipecat 1.14 + Silero VAD + DPDFNet (sherpa-onnx; model SHA-256 ile imajda), kendi `uv.lock`'u (Pipecat `protobuf<7`). `WS /voice-agent/ws` (8700; Traefik portal ana makinesinde yalnızca bu yol). İş kuralı yok: STT / TTS voice-service'ten, cevap agent-service'ten görüşmenin anahtarıyla. Redis kullanıcısı `voiceagent` (`vt:*` bilet, `vc:*` sayaç). `VOICE_AGENT_MAX_SESSIONS` (8), `VOICE_AGENT_DENOISE` (0; ölçümle), `VOICE_AGENT_MEM_LIMIT` (1g). `ORT_DISABLE_TELEMETRY=1`. İçerik ve bilet loglanmaz |
-| `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
+| `ingest-worker` | `hisar-backend` | `python -m ingest_worker.main` (DBOS işçisi, H17): `knowledge.ingest` kuyruğu (kiracı başına bölümlü, `concurrent_ingest_jobs` eşzamanlı) ve zamanlanmış işler (knowledge, connections, conversations, sandbox); `DBOS__VMID`; sağlık: iç `/metrics` (9464) |
 | `portal` | `hisar-portal` | Vite derlemesi + root olmayan nginx; SPA geri dönüşü, güvenlik başlıkları |
 | `traefik` | Traefik | yolları yönlendirir, kapalı yolları kapatır; yerelde `127.0.0.1:${PROXY_PORT}` |
 | `sandbox-k8s` | `rancher/k3s` (özetle sabit) | kod çalıştırma kümesi (ADR-042, M1): tek düğümlü k3s, `privileged` (kendi containerd'si; Docker soketi yok). İçinde agent-sandbox denetleyicisi, `sandbox-service` (2 kopya, NodePort 30840 yalnızca `sandboxk8s` iç ağında), çıkış vekili `sandbox-egress` (2 kopya) ve kurumların sandbox pod'ları — aşağıda › Sandbox |
@@ -264,14 +264,17 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 - **DBOS Transact**: kuyruk ve iş akışı durumu `hisar` veritabanında, `dbos` şemasında (sahibi `hisar_owner`;
   `make migrate` DBOS'un kendi göç aracını da çalıştırır, `hisar_app` yalnızca DML). İş, verisiyle aynı
   transaction'da kuyruğa girer. DBOS'ta yalnızca kimlik saklanır (ANAYASA §2). Conductor ve dışarı telemetri yok.
-- **Uygulamalar ve kuyruklar** (sürüm adı = uygulama adı, sabit; iş akışı değişikliği `DBOS.patch_async` ile):
+- **Uygulamalar ve kuyruklar** (sürüm adı = uygulama adı, sabit; iş akışı değişikliği `DBOS.patch_async` ile; kuyruk
+  adları `<modül>.<iş>`, portal-api'nin süreç içi olay kuyruğu `portal.events`; iş akışları `DBOSConfiguredInstance`
+  sınıflarında, sınıf / örnek, kuyruk ya da iş akışı adı değişikliği kuyruk boşaltılarak dağıtılır, ADR-096 ve
+  › Bakım penceresi ve kuyruk boşaltma):
 
   | Uygulama | Süreç | Kuyruk / zamanlanmış iş |
   |---|---|---|
-  | `hisar-ingest` | ingest-worker | `ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
-  | `hisar-portal` | portal-api (süreç içi) | `eval` (evaluation modülü, kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `notify` (e-posta, alıcı başına iş); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
-  | `hisar-webhook` | webhook-worker | `webhook` (yeniden deneme dayanıklı uykuyla) |
-  | `hisar-runs` | runs-worker | `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları); `harness-events`: `harness.on_thread_deleted`, `harness.on_installation_removed` (MP) |
+  | `hisar-ingest` | ingest-worker | `knowledge.ingest` (kiracı başına bölümlü); `knowledge.sweep_objects`, `connections.embed_tools`, `conversations.question_topics`, `conversations.retention`, `sandbox.sweep_objects` |
+  | `hisar-portal` | portal-api (süreç içi) | `evaluation.eval` (kiracı başına bölümlü; ayırma koşulu ANAYASA §16), `platform.notify` (e-posta, alıcı başına iş), `portal.events` (olay tüketicileri), `connections.team` (takım izni ve bağlantı açma, kurum başına sıralı), `harness.tasks` (otonom görev tetikleri); `platform.idempotency_retention`, `platform.dbos_retention`, `platform.dangling_references`, `connections.refresh_tools`, `inference.reconcile_models` (5 dk; LiteLLM = `models.toml`, katalog dışı model silinir, ADR-057) |
+  | `hisar-webhook` | webhook-worker | `harness.webhook` (yeniden deneme dayanıklı uykuyla) |
+  | `hisar-runs` | runs-worker | `harness.runs` (arka plan koşuları); `harness.retention` (koşu, çalıştırma, checkpoint, üretilen dosya ve webhook kayıtları); `harness.events`: `harness.on_thread_deleted`, `harness.on_installation_removed` (MP) |
 
 - **Executor kimliği**: her kopyaya benzersiz ve kalıcı `DBOS__VMID` (compose'ta `<servis>-1`). Yarım kalan iş
   yalnızca aynı kimlikle yeniden başlayan işçide kurtarılır; kopya eklerken her birine ayrı kimlik verilir.
@@ -281,7 +284,7 @@ değişikliğin ona geçmesi için asistan yeniden yayınlanır.
 - **Agent Protocol dışarıda** (H20 adım 8e): Traefik `agent-protocol-public` — `API_HOST`'ta `/agent/threads…`
   agent-service'e (`/agent` öneki kırpılır, akış tamponlanmaz); durumsuz `/runs` ve `/assistants` dışarı kapalı.
   `tests/test_proxy_allowlist.py` yalnızca thread yollarının açık olduğunu denetler.
-- **runs-worker**: `python -m apps.agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`agent-runs`
+- **runs-worker**: `python -m apps.agent_service.runs_worker`; `/v1/runs` arka plan koşuları DBOS işçisi (`harness.runs`
   kuyruğu, bölüm = koşunun thread'i; H20 adım 7b), agent-service imajı ve ağları (sandbox dahil, edge yok). Kopya
   eklerken her birine ayrı `DBOS__VMID`. Düşen kopyanın işi kurtarılır, grafik checkpointer'dan sürer (en çok 3
   kurtarma). Müşteri anahtarı koşu satırında şifreli (kasada transit `runs-key`; kasasız kurulumda `RUNS_KEY_SECRET`,

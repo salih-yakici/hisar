@@ -46,3 +46,16 @@ class DbosTaskScheduler:
 
     async def trigger(self, task_id: UUID) -> None:
         await asyncio.to_thread(self._c.trigger_schedule, schedule_name(task_id))
+
+    async def repoint_queue(self) -> int:
+        """Görev zamanlamaları güncel kuyrukta (`TASK_QUEUE`): kuyruk adı değişince (K6, ADR-096) eski kayıtlar
+        `apply_schedules` ile taşınır; DBOS upsert'i durumu (duraklı / etkin) ve son tetiği korur. Portal-api açılışta
+        çağırır; yeniden uygulanabilir. Taşınan kayıt sayısı."""
+        stale = [s for s in await self._c.list_schedules_async(workflow_name=TASK_WORKFLOW)
+                 if s["queue_name"] != TASK_QUEUE]
+        if stale:
+            await self._c.apply_schedules_async([
+                {"schedule_name": s["schedule_name"], "workflow_name": TASK_WORKFLOW, "schedule": s["schedule"],
+                 "context": s["context"], "cron_timezone": s["cron_timezone"], "queue_name": TASK_QUEUE,
+                 "application_name": TASK_APP, "automatic_backfill": s["automatic_backfill"]} for s in stale])
+        return len(stale)

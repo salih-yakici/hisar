@@ -8,6 +8,7 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import get_settings
@@ -21,29 +22,31 @@ from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.webhooks_db import DbWebhooks
 from modules.harness.contract import WEBHOOK_QUEUE
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
-from modules.harness.workflows import webhook as webhook_workflow
+from modules.harness.workflows.events import HarnessEvents
+from modules.harness.workflows.webhook import WebhookWorkflows
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import INGEST_QUEUE, ingest_job, ingest_job_id
 from modules.knowledge.services.ingest_service import IngestService, Throttle
-from modules.knowledge.workflows import ingest as ingest_workflow
+from modules.knowledge.workflows.ingest import IngestWorkflows
 from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.contract import NOTIFY_QUEUE, Notice, notify_job
 from modules.platform.services.notification import NotificationService
-from modules.platform.workflows import notify as notify_workflow
+from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.pg_tables import PgStudioTables
 from tests.contracts.platform.fakes import FakeNotifier
+from tests.workflow_instances import fresh
 
 DEFAULTS = load_defaults(get_settings().limits_file)
 SECRET_TEXT = "gizli sözleşme maddesi 4711"
 
 
 @asynccontextmanager
-async def running(app: str, engine, queue: str):
-    await durable.launch(app, engine, [Queue(queue, worker_concurrency=2)])
+async def running(app: str, engine, queue: str, *instances):
+    await durable.launch(app, engine, [Queue(queue, worker_concurrency=2)], instances=instances)
     try:
         yield
     finally:
@@ -52,7 +55,7 @@ async def running(app: str, engine, queue: str):
 
 @pytest.fixture
 def client(urls):
-    c = durable.make_client(urls["app"])
+    c = durable.make_client(urls["app"], instances=WORKFLOW_CLASSES)
     yield c
     c.destroy()
 
@@ -121,9 +124,10 @@ async def test_ingest_workflow_indexes_or_fails_without_content_in_dbos(app_engi
                                                                         fail):
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
-    ingest_workflow.bind(IngestService(PgTenantJobScope(sessions, PgAuditLog), _Store(fail), _Embedder(), _Gauge(),
-                                       PgTenantLimits(sessions, DEFAULTS), Throttle(32, 0, 20)), PgAuditLog)
-    async with running(INGEST_APP, app_engine, INGEST_QUEUE):
+    workflow = fresh(IngestWorkflows, IngestService(PgTenantJobScope(sessions, PgAuditLog), _Store(fail), _Embedder(),
+                                                    _Gauge(), PgTenantLimits(sessions, DEFAULTS), Throttle(32, 0, 20)),
+                     PgAuditLog)
+    async with running(INGEST_APP, app_engine, INGEST_QUEUE, workflow):
         did = await _upload(sessions, client, acme)
         outcome = await _result(ingest_job_id(did, 1))
     assert (outcome, tuple(await _document(sessions, acme, did))) == (
@@ -150,9 +154,10 @@ async def test_webhook_delivery_is_queued_with_its_record_and_delivered(app_engi
             pass
 
     sender = Sender()
-    webhook_workflow.bind(WebhookDeliverer(DbWebhooks(sessions, PgAuditLog), sender, PgTenantLimits(sessions, DEFAULTS)))
+    workflow = fresh(WebhookWorkflows, WebhookDeliverer(DbWebhooks(sessions, PgAuditLog), sender,
+                                                        PgTenantLimits(sessions, DEFAULTS)))
     hooks = DbWebhooks(sessions, PgAuditLog, client)
-    async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE):
+    async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE, workflow):
         await WebhookNotifier(hooks).run_changed(acme, {"id": "r1", "status": "completed", "model": "assistant:a"})
         async with tenant_session(sessions, acme) as s:
             did = (await s.execute(text("SELECT id FROM webhook_deliveries WHERE tenant_id = :t "
@@ -165,9 +170,9 @@ async def test_notice_is_resolved_and_sent_by_the_worker(app_engine, client, ten
     acme, owner = tenants["acme"]["tenant"], tenants["acme"]["user"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     notifier = FakeNotifier()
-    notify_workflow.bind(NotificationService(PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables), notifier, ""))
+    workflow = fresh(NotifyWorkflows, NotificationService(PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables), notifier, ""))
     job = notify_job(acme, Notice.TENANT_APPROVED, str(acme), owner)
-    async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE):
+    async with running(PORTAL_APP, app_engine, NOTIFY_QUEUE, workflow):
         async with PgTenantScope(sessions, DEFAULTS, client, audit=PgAuditLog, approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables)(acme) as uow:
             await uow.jobs.enqueue(job)
         assert await _result(job.job_id) == "sent"
@@ -182,7 +187,6 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
     from modules.conversations.adapters.pg_threads import PgThreads
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.ports import THREAD_EVENT_SUBSCRIPTIONS
-    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
 
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
@@ -201,7 +205,7 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
                                             :th, :st)"""), {"t": acme, "th": th, "st": status})
         await s.execute(text("""INSERT INTO checkpoints (tenant_id, thread_id, checkpoint_id, checkpoint)
                                 VALUES (:t, :th, '1', '{}')"""), {"t": acme, "th": th})
-    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE, fresh(HarnessEvents)):
         assert await threads.delete(acme, "d" * 24, thread.id)
         assert await _result(f"evt:conversations.thread_deleted:{th}:harness.on_thread_deleted") == 2
     async with tenant_session(sessions, acme) as s:
@@ -222,7 +226,6 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
-    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
     from tests.db.test_marketplace_schema import _package
 
@@ -238,7 +241,7 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
                                     VALUES (:t, 'api:x', :a, 'jira', 'yaz', '{}', :st, now() + interval '1 hour',
                                             :th, :c)"""),
                             {"t": acme, "a": slug, "st": status, "th": str(uuid.uuid4()), "c": uuid.uuid4().hex})
-    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE, fresh(HarnessEvents)):
         assert await store.remove_installation(acme, "silinecek")
         assert await _result(f"evt:marketplace.installation_removed:{made.id}:harness.on_installation_removed") == 1
     async with tenant_session(sessions, acme) as s:
@@ -262,7 +265,6 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.domain.run_record import RunRecord
     from modules.harness.services.long_memory import settings_namespace, user_namespace
-    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.platform.contract import UserRemoved
 
     acme, subject = tenants["acme"]["tenant"], f"u-{uuid.uuid4().hex}"
@@ -293,7 +295,7 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
             await JobEvents(DbosJobs(s, client), EVENT_SUBSCRIPTIONS).publish(event)
         return await _result(f"evt:{event.NAME}:{event.key}:harness.on_user_removed")
 
-    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE, fresh(HarnessEvents)):
         for _ in range(2):
             thread = await seed()
             assert await removed(uuid.uuid4()) == 2
@@ -319,7 +321,6 @@ async def test_assistant_slug_retired_clears_its_notes_only(app_engine, client, 
     from hisar_core.jobs import JobEvents
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.services.long_memory import assistant_namespace, user_namespace
-    from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.studio.contract import AssistantSlugRetired
 
     acme, slug, other = tenants["acme"]["tenant"], f"a-{uuid.uuid4().hex}", f"b-{uuid.uuid4().hex}"
@@ -329,7 +330,7 @@ async def test_assistant_slug_retired_clears_its_notes_only(app_engine, client, 
         for ns in spaces:
             await s.execute(text("INSERT INTO store (prefix, key, value) VALUES (:p, 'k', '{}')"), {"p": ".".join(ns)})
     event = AssistantSlugRetired(acme, uuid.uuid4(), slug)
-    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE):
+    async with running(RUNS_APP, app_engine, HARNESS_EVENTS_QUEUE, fresh(HarnessEvents)):
         async with tenant_session(sessions, acme) as s:
             await JobEvents(DbosJobs(s, client), EVENT_SUBSCRIPTIONS).publish(event)
         assert await _result(f"evt:{event.NAME}:{event.key}:harness.on_assistant_slug_retired") == 2

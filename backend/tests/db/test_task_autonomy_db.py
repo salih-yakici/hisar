@@ -85,6 +85,7 @@ async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine,
     from dataclasses import replace as dc_replace
     from datetime import UTC, datetime
 
+    from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
     from hisar_core.durable import make_client
     from modules.harness.adapters.task_notices_db import DbTaskNotices
     from modules.harness.domain.run import Run
@@ -94,7 +95,7 @@ async def test_budget_and_awaiting_always_notify_owner(app_engine, owner_engine,
     async with tenant_session(sessions, acme) as s:
         task = await PgTaskRepository(s, acme).create(
             TaskDraft("Bütçe", uuid.uuid4(), "Özetle", "0 8 * * *", "none"), "kc-butce")
-    client = make_client(urls["app"])
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
     now = datetime.now(UTC)
     run = Run(uuid.uuid4(), acme, "k", "a", "assistant:x", "failed", {}, None, None, "budget_exceeded", now, now,
               True, None, task.id)

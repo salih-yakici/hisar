@@ -1,7 +1,7 @@
 """Thread'de koşu (H20 adım 8a; Agent Protocol, LangGraph Server API biçimi): `/threads/{id}/runs…`.
 
 Koşu thread'in LangGraph thread'inde yürür: geçmiş checkpoint'te, girdi yalnızca bu koşunun iletileri. Yürütme (K10):
-- arka plan: DBOS (`agent-runs`, bölüm = thread; thread'in koşuları sırayla), çalıştırma API'siyle aynı yol;
+- arka plan: DBOS (`harness.runs`, bölüm = thread; thread'in koşuları sırayla), çalıştırma API'siyle aynı yol;
 - wait / stream: thread boşsa istek sürecinde (metin parçaları canlı); meşgulse `reject` 409 `thread_busy`, `enqueue`
   arka plana düşer ve wait / stream ona bağlanır (bağlanan son durumu alır, metin parçası saklanmaz: K7a).
 Thread başına tek süren koşu DB'de (`runs_thread_running`). Onayda duran thread yalnızca `command.resume` ile sürer

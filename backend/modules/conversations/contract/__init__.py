@@ -26,11 +26,13 @@ from modules.conversations.contract.chat import (  # noqa: F401
     clean_messages,
 )
 from modules.conversations.contract.records import (  # noqa: F401
+    EVENTS_CLASS,
     GENERAL,
     ON_ASSISTANT_DELETED,
     ON_COLLECTION_DELETED,
     REASONS,
     TARGETS,
+    WORKFLOW_CLASSES,
     Attachment,
     Candidate,
     CandidateStatus,

@@ -19,7 +19,7 @@ from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.processes import WEBHOOK_APP
 from modules.harness.contract import WEBHOOK_QUEUE
-from modules.harness.workflows import webhook
+from modules.harness.workflows.webhook import WebhookWorkflows
 
 WORKER_JOBS = 10          # aynı anda teslim (G/Ç beklemesi)
 
@@ -31,9 +31,9 @@ async def main() -> None:
     state = SimpleNamespace(sessions=async_sessionmaker(engine, expire_on_commit=False),
                             limit_defaults=load_defaults(settings.limits_file))
     deliverer = build_webhook_deliverer(state, settings)
-    webhook.bind(deliverer)
     await durable.run_worker(WEBHOOK_APP, engine, [Queue(WEBHOOK_QUEUE, worker_concurrency=WORKER_JOBS)],
-                             metrics_port=settings.metrics_port, cleanup=deliverer.aclose)
+                             metrics_port=settings.metrics_port, instances=[WebhookWorkflows(deliverer)],
+                             cleanup=deliverer.aclose)
 
 
 if __name__ == "__main__":

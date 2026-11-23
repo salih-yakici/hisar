@@ -1056,7 +1056,7 @@ CREATE INDEX runs_thread_list ON runs (tenant_id, thread_id, created_at DESC) WH
 Thread başına tek süren koşu DB'de: istek sürecindeki koşu ile işçi yarışırsa ikincisi durur (işçi bekleyip yeniden
 dener). **Thread silinince (8c):** `conversations.thread_deleted` olayı silmeyle aynı transaction'da (Agent
 Protocol `DELETE /threads/{id}` ve konuşma saklaması; saklama yalnızca API thread'leri için yayımlar) → harness
-tüketicisi `harness.on_thread_deleted` (runs-worker, `harness-events` kuyruğu): süren / kuyruktaki koşu `interrupted`
+tüketicisi `harness.on_thread_deleted` (runs-worker, `harness.events` kuyruğu): süren / kuyruktaki koşu `interrupted`
 (`cancelled`), öteki koşular, karar verilmemiş onaylar ve checkpoint'ler silinir; karar verilmiş onaylar denetim için
 kalır. Abone listesi `modules/harness/ports.py` ve `apps/ingest_worker/ports.py`'de aynı (eşitlik testte). Thread'de koşu
 başlarken `conversations.updated_at` güncellenir (`Threads.touch`): kullanılan thread saklamada silinmez. Thread'in iletileri artık `conversation_messages`'tan okunmaz; durum checkpointer'da. Agent Protocol thread'inin
@@ -1364,7 +1364,7 @@ ALTER TABLE mcp_connections                                                    -
 ```
 
 - **Sıra (ANAYASA §5 Saga):** istek önce satırı `provisioning` yazar; kısa ad tekilliği ve kurum sınırı aynı işlemde.
-  LiteLLM sunucusunu DBOS iş akışı `connections.provision` kurar (portal-api, `connections` kuyruğu, kurum başına
+  LiteLLM sunucusunu DBOS iş akışı `connections.provision` kurar (portal-api, `connections.team` kuyruğu, kurum başına
   sıralı; iş kimliği `provision:<bağlantı>`). İş akışı girdisi yalnızca kiracı + bağlantı kimliği.
 - **Sır:** kurum kimlikli MCP bağlantısının belirteci `Crypto` portuyla (`api-secrets` transit, bağlam
   `mcp:<bağlantı>`) `secret_enc`'e yazılır; açılış bitince (hazır ya da başarısız) silinir. Kalıcı kimlik bilgisi

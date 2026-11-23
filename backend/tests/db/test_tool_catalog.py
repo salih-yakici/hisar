@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core.db import tenant_session
 from hisar_core.durable import make_client
 from modules.connections.adapters.pg_mcp import PgMcpRepository
@@ -70,7 +71,7 @@ async def test_catalog_write_embed_read_rank_and_isolation(app_sessions, tenants
 
 async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine, urls, tenants):
     acme = tenants["acme"]["tenant"]
-    client = make_client(urls["app"])
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
     hooks = DbWebhooks(app_sessions, PgAuditLog, client)
     async with tenant_session(app_sessions, acme) as s:
         await s.execute(text("UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t"),
@@ -90,7 +91,7 @@ async def test_webhook_record_suspends_after_failures(app_sessions, owner_engine
     async with owner_engine.connect() as conn:          # teslim işi kayıtla aynı transaction'da kuyrukta (H17)
         queued = (await conn.execute(text("SELECT queue_name FROM dbos.workflow_status WHERE workflow_uuid = :id"),
                                      {"id": f"wh:{did}"})).scalar_one()
-    assert queued == "webhook"
+    assert queued == "harness.webhook"
     async with tenant_session(app_sessions, acme) as s:
         audit = (await s.execute(text("SELECT count(*) FROM audit_log WHERE tenant_id = :t "
                                       "AND action = 'webhook.suspended'"), {"t": acme})).scalar_one()
@@ -102,7 +103,7 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
     """Koşu satırı ve DBOS işi aynı transaction'da (yalnızca kimlikler); işçi tek alır, kurtarmada yeniden alır;
     koşu bitince şifreli anahtar, dosyalar ve karar silinir; onaylı devam yalnızca beklenen işlemle kuyruğa girer."""
     acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
-    client = make_client(urls["app"])
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
     store = DbRunStore(app_sessions, client)
     rid, aid = uuid.uuid4(), uuid.uuid4()
     run = await store.enqueue(acme, rid, "d" * 24, None, "assistant:x", {"messages": []}, "v1.gizli", {"a": "MQ=="},
@@ -126,7 +127,7 @@ async def test_background_run_is_queued_with_row_and_cleared_when_done(app_sessi
               FROM dbos.workflow_status w LEFT JOIN dbos.workflow_input i USING (workflow_uuid)
              WHERE w.workflow_uuid LIKE :p ORDER BY w.created_at"""), {"p": f"run:{rid}:%"})).all()
     assert [(j.workflow_uuid, j.queue_name, j.queue_partition_key) for j in jobs] == [
-        (f"run:{rid}:start", "agent-runs", str(rid)), (f"run:{rid}:{aid}", "agent-runs", str(rid))]
+        (f"run:{rid}:start", "harness.runs", str(rid)), (f"run:{rid}:{aid}", "harness.runs", str(rid))]
     assert all(j.inputs and str(rid) in j.inputs and "gizli" not in j.inputs and "yeni" not in j.inputs
                for j in jobs)                                                              # DBOS'ta yalnızca kimlik
     async with tenant_session(app_sessions, acme) as s:                                    # RLS: kiracı bağlamı
@@ -142,7 +143,7 @@ async def test_thread_runs_one_running_per_thread_limit_activity_and_delete(app_
     """H20 adım 8a, gerçek SQL: thread'de tek süren koşu (istek süreci ile işçi yarışı DB'de durur), bayat istek
     koşusu thread'i kilitlemez, kiracı başına arka plan sınırı, thread durumu ve bitmiş koşunun silinmesi."""
     acme = tenants["acme"]["tenant"]
-    client = make_client(urls["app"])
+    client = make_client(urls["app"], instances=WORKFLOW_CLASSES)
     store, thread, key = DbRunStore(app_sessions, client), uuid.uuid4(), "f" * 24
     here = await store.start_thread_run(acme, uuid.uuid4(), thread, key, None, "assistant:x", {"messages": []})
     assert here.status == "running" and here.thread_id == thread and not here.durable

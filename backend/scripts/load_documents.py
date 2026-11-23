@@ -21,6 +21,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.config import get_portal_settings
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.db import make_engine, tenant_session
@@ -62,7 +63,7 @@ async def main() -> dict:
     settings = get_portal_settings()
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    client = durable.make_client()
+    client = durable.make_client(instances=WORKFLOW_CLASSES)
     bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.documents_store_user,
                                settings.documents_store_secret, settings.objectstore_secure), settings.documents_bucket)
     scope = PgTenantScope(sessions, load_defaults(settings.limits_file), client, audit=PgAuditLog,

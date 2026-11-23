@@ -7,12 +7,13 @@ from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
 
-__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
+__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "CALL_CLASS", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
            "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallWeek", "CallFunnel", "CallStatsView",
            "CallInsights"]
 
-CALL_QUEUE = "voice-call"                  # BATCH_APP (hisar-voice) içinde, kurum başına bölümlü
+CALL_QUEUE = "voice.call"                  # BATCH_APP (hisar-voice) içinde, kurum başına bölümlü
 CALL_WORKFLOW = "voice.call_analysis"
+CALL_CLASS = "voice.call"                  # DBOS sınıf adı (ADR-096)
 ANALYSIS_STATUSES = ("none", "pending", "done", "failed", "skipped")
 CHECK_RESULTS = ("uydu", "uymadi", "gecersiz")
 

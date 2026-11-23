@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from apps.agent_service.api import agent_protocol, chat, health, runs
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import (
+    WORKFLOW_CLASSES,
     build_file_store,
     build_marketplace_source,
     build_sandbox,
@@ -57,7 +58,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                                                              settings.model_backend).dimensions())
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
-        app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)
+        # webhook teslim işi kayıtla aynı transaction'da (H17); iş akışı → sınıf eşlemesi (ADR-096)
+        app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
         try:
             async with httpx.AsyncClient(
                 base_url=settings.litellm_base_url,

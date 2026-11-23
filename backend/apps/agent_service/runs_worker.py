@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import (
+    WORKFLOW_CLASSES,
     build_file_store,
     build_marketplace_source,
     build_run_service,
@@ -44,8 +45,9 @@ from hisar_core.processes import RUNS_APP
 from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
 from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
 from modules.harness.contract import HARNESS_EVENTS_QUEUE, RUNS_QUEUE
-from modules.harness.workflows import events, runs  # noqa: F401 — events: tüketiciler kaydolur
+from modules.harness.workflows.events import HarnessEvents
 from modules.harness.workflows.retention import HarnessRetention
+from modules.harness.workflows.runs import RunWorkflows
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.studio.adapters.catalog_files import load_skills
@@ -74,8 +76,9 @@ async def main() -> None:
     state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     build_scaling(state, settings)
-    state.jobs_client = durable.make_client()          # webhook teslim işleri kayıtla aynı transaction'da (H17)
-    runs.bind(lambda: build_run_service(state, build_runner(state).handle))   # koşu başına çalıştırıcı
+    state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)   # webhook işleri kayıtla aynı transaction'da
+    # İş akışı örnekleri launch'tan önce (ADR-096): koşu başına çalıştırıcı; harness olay tüketicileri
+    workflows = [RunWorkflows(lambda: build_run_service(state, build_runner(state).handle)), HarnessEvents()]
     retention = HarnessRetention(state.sessions, PgTenantIds(state.sessions),
                                  PgTenantLimits(state.sessions, state.limit_defaults),
                                  settings.assistant_run_retention_days)
@@ -96,7 +99,7 @@ async def main() -> None:
                                     partition_concurrency=1),
                               Queue(HARNESS_EVENTS_QUEUE, worker_concurrency=settings.harness_events_worker_jobs)],
                              [Schedule("harness.retention", "*/5 * * * *", retention.run)],
-                             metrics_port=settings.metrics_port, cleanup=cleanup)
+                             metrics_port=settings.metrics_port, instances=workflows, cleanup=cleanup)
 
 
 if __name__ == "__main__":

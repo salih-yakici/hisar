@@ -14,14 +14,16 @@ from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents, Queue
 from hisar_core.processes import PORTAL_APP
-from modules.conversations.workflows import events as _conversations  # noqa: F401 — tüketici kaydı
-from modules.evaluation.workflows import events as _evaluation  # noqa: F401 — tüketici kaydı
-from modules.studio.workflows import events as _studio  # noqa: F401 — tüketici kaydı
+from modules.conversations.workflows.events import ConversationEvents
+from modules.evaluation.workflows.events import EvaluationEvents
+from modules.studio.workflows.events import StudioEvents
+from tests.workflow_instances import fresh
 
 
 @asynccontextmanager
 async def consumers(app_engine):
-    await durable.launch(PORTAL_APP, app_engine, [Queue(EVENTS_QUEUE, worker_concurrency=2)])
+    await durable.launch(PORTAL_APP, app_engine, [Queue(EVENTS_QUEUE, worker_concurrency=2)],
+                         instances=[fresh(ConversationEvents), fresh(EvaluationEvents), fresh(StudioEvents)])
     try:
         yield
     finally:

@@ -42,6 +42,8 @@ def test_durable_functions_take_ids_and_return_status_only():
     bad = []
     for path, node in _functions():
         for a in node.args.args:
+            if a.arg == "self":                         # iş akışı sınıfının örneği (ADR-096): DBOS'a yazılmaz
+                continue
             if a.annotation is None or ast.unparse(a.annotation) not in ARGS:
                 bad.append(f"{path}:{node.lineno} {node.name}({a.arg}) — argüman kimlik türü değil")
         if node.returns is None or ast.unparse(node.returns) not in RETURNS:

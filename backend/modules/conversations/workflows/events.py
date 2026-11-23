@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from dbos import DBOS
+from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
-from hisar_core.durable import datasource
-from modules.conversations.contract import ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
+from hisar_core.durable import INSTANCE_NAME, datasource
+from modules.conversations.contract import EVENTS_CLASS, ON_ASSISTANT_DELETED, ON_COLLECTION_DELETED
 
 
 @datasource.transaction
@@ -31,11 +31,17 @@ async def _purge_collection(tenant_id: str, collection_id: str) -> int:
     return result.rowcount or 0
 
 
-@DBOS.workflow(name=ON_ASSISTANT_DELETED)
-async def on_assistant_deleted(tenant_id: str, assistant_id: str) -> int:
-    return await _purge_assistant(tenant_id, assistant_id)
+@DBOS.dbos_class(class_name=EVENTS_CLASS)
+class ConversationEvents(DBOSConfiguredInstance):
+    """Bağlamada (apps.portal_api.main) `launch`'tan önce kurulur."""
 
+    def __init__(self) -> None:
+        super().__init__(INSTANCE_NAME)
 
-@DBOS.workflow(name=ON_COLLECTION_DELETED)
-async def on_collection_deleted(tenant_id: str, collection_id: str) -> int:
-    return await _purge_collection(tenant_id, collection_id)
+    @DBOS.workflow(name=ON_ASSISTANT_DELETED)
+    async def on_assistant_deleted(self, tenant_id: str, assistant_id: str) -> int:
+        return await _purge_assistant(tenant_id, assistant_id)
+
+    @DBOS.workflow(name=ON_COLLECTION_DELETED)
+    async def on_collection_deleted(self, tenant_id: str, collection_id: str) -> int:
+        return await _purge_collection(tenant_id, collection_id)

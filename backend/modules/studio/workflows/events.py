@@ -7,11 +7,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from dbos import DBOS
+from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
-from hisar_core.durable import datasource
-from modules.studio.contract import ON_COLLECTION_DELETED
+from hisar_core.durable import INSTANCE_NAME, datasource
+from modules.studio.contract import EVENTS_CLASS, ON_COLLECTION_DELETED
 
 
 @datasource.transaction
@@ -22,6 +22,13 @@ async def _unlink(tenant_id: str, collection_id: str) -> int:
     return result.rowcount or 0
 
 
-@DBOS.workflow(name=ON_COLLECTION_DELETED)
-async def on_collection_deleted(tenant_id: str, collection_id: str) -> int:
-    return await _unlink(tenant_id, collection_id)
+@DBOS.dbos_class(class_name=EVENTS_CLASS)
+class StudioEvents(DBOSConfiguredInstance):
+    """Bağlamada (apps.portal_api.main) `launch`'tan önce kurulur."""
+
+    def __init__(self) -> None:
+        super().__init__(INSTANCE_NAME)
+
+    @DBOS.workflow(name=ON_COLLECTION_DELETED)
+    async def on_collection_deleted(self, tenant_id: str, collection_id: str) -> int:
+        return await _unlink(tenant_id, collection_id)

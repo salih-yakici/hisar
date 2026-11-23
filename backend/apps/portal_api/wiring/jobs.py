@@ -8,16 +8,29 @@ from hisar_core import metrics
 from hisar_core.durable import DbosRetention
 from hisar_core.jobs import Schedule
 from hisar_core.limits import Limit
+from modules.connections.contract import WORKFLOW_CLASSES as CONNECTIONS_WORKFLOWS
+from modules.conversations.contract import WORKFLOW_CLASSES as CONVERSATIONS_WORKFLOWS
+from modules.evaluation.contract import WORKFLOW_CLASSES as EVALUATION_WORKFLOWS
+from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.harness.services.task_digest import TaskDigest
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.pg_reconcile_log import PgReconcileLog
 from modules.inference.services.reconciler import ModelReconciler
+from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from modules.platform.workflows.retention import IdempotencyRetention
+from modules.studio.contract import WORKFLOW_CLASSES as STUDIO_WORKFLOWS
+from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
+
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096; eksiksizliği tests/test_workflow_wiring.py ölçer). ops-api'nin
+# CLI'ı ve bağlaması da portalın servislerini kullanır (apps.ops_api.dependencies).
+WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **CONVERSATIONS_WORKFLOWS, **EVALUATION_WORKFLOWS, **HARNESS_WORKFLOWS,
+                    **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS, **STUDIO_WORKFLOWS, **VOICE_WORKFLOWS}
 
 
 def build_schedules(state) -> list[Schedule]:

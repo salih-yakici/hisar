@@ -7,11 +7,10 @@ from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from dbos import DBOSClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobs, JobsClient
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
@@ -20,7 +19,7 @@ from modules.platform.contract import AuditLogFor, IdempotencyFor
 
 
 class PgKnowledgeUnit:
-    def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int], jobs: DBOSClient,
+    def __init__(self, session: AsyncSession, tenant_id: UUID, defaults: Mapping[Limit, int], jobs: JobsClient,
                  audit: AuditLogFor, idempotency: IdempotencyFor) -> None:
         tables = PgKnowledgeTables(session, tenant_id)
         self.collections, self.documents = tables.collections, tables.documents
@@ -35,7 +34,7 @@ class PgKnowledgeUnit:
 
 
 class PgKnowledgeScope:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int], jobs: DBOSClient,
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], defaults: Mapping[Limit, int], jobs: JobsClient,
                  *, audit: AuditLogFor, idempotency: IdempotencyFor) -> None:
         self._sessions, self._defaults, self._jobs = sessions, defaults, jobs
         self._audit, self._idempotency = audit, idempotency

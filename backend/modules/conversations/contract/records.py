@@ -2,6 +2,7 @@
 Portal router'ları, gömme, asistan içgörüleri ve kiracı işlemi bunları sözleşmeden kullanır."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -138,6 +139,8 @@ class QuestionInsightsView:
 # --- olay tüketicileri (HS): DBOS iş akışı adları; abone listesi süreçte (portal-api) ------------------------
 ON_COLLECTION_DELETED = "conversations.on_collection_deleted"
 ON_ASSISTANT_DELETED = "conversations.on_assistant_deleted"
+EVENTS_CLASS = "conversations.events"       # DBOS sınıf adı (ADR-096)
+WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS}
 
 
 class QuestionSettings(Protocol):

@@ -43,7 +43,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring.connections import build_provisioning, build_team_sync
 from apps.portal_api.wiring.evaluation import build_eval_runner
 from apps.portal_api.wiring.events import EVENTS_QUEUE
-from apps.portal_api.wiring.jobs import build_schedules
+from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES, build_schedules
 from apps.portal_api.wiring.platform import build_notifications
 from apps.portal_api.wiring.tasks import build_task_fire
 from hisar_core import durable, errors, metrics
@@ -56,22 +56,23 @@ from hisar_core.log import configure_logging
 from hisar_core.processes import PORTAL_APP
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog, load_tool_labels
 from modules.connections.contract import TEAM_SYNC_QUEUE
-from modules.connections.workflows import events as _connection_events  # noqa: F401 — tüketici kaydı
-from modules.connections.workflows import provision as _connection_provision  # noqa: F401 — iş akışı kaydı
-from modules.connections.workflows import team as team_workflow
-from modules.conversations.workflows import events as _conversation_events  # noqa: F401 — tüketici kaydı
+from modules.connections.workflows.events import ConnectionEvents
+from modules.connections.workflows.provision import ProvisionWorkflows
+from modules.connections.workflows.team import TeamSyncWorkflows
+from modules.conversations.workflows.events import ConversationEvents
 from modules.evaluation.contract import EVAL_QUEUE
-from modules.evaluation.workflows import eval as eval_workflow
-from modules.evaluation.workflows import events as _evaluation_events  # noqa: F401 — tüketici kaydı
+from modules.evaluation.workflows.eval import EvalWorkflows
+from modules.evaluation.workflows.events import EvaluationEvents
 from modules.harness.adapters.checkpointer import TenantCheckpointers, conninfo
+from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
-from modules.harness.workflows import tasks as task_workflow
+from modules.harness.workflows.tasks import TaskWorkflows
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import NOTIFY_QUEUE, PendingApproval
-from modules.platform.workflows import notify as notify_workflow
+from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
-from modules.studio.workflows import events as _studio_events  # noqa: F401 — tüketici kaydı
+from modules.studio.workflows.events import StudioEvents
 
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
 JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE, TASK_QUEUE)
@@ -104,7 +105,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.checkpointers = TenantCheckpointers(conninfo(settings.database_url), settings.checkpoint_pool_max,
                                                       vault_credentials(settings.database_url))
         # İş kuyruğu (DBOS, H17): üretici istemci; bağlantıyı ilk kullanımda açar
-        app.state.jobs_client = durable.make_client()
+        app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
         app.state.sandbox_bucket = None
         try:
@@ -122,10 +123,14 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                     if settings.eval_worker_enabled:
                         # Süreç içi DBOS işçisi (H17): değerlendirme kuyruğu ve zamanlanmış işler. Master key
                         # yalnızca portal-api'de kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez.
-                        eval_workflow.bind(build_eval_runner(app.state))
-                        notify_workflow.bind(build_notifications(app.state))
-                        team_workflow.bind(build_team_sync(app.state), build_provisioning(app.state))
-                        task_workflow.bind(build_task_fire(app.state))      # otonom görevler (OT O1)
+                        # İş akışı örnekleri launch'tan önce, bağımlılıkları kurucuda (ADR-096)
+                        team_sync = build_team_sync(app.state)
+                        workflows = [EvalWorkflows(build_eval_runner(app.state)),
+                                     NotifyWorkflows(build_notifications(app.state)),
+                                     TeamSyncWorkflows(team_sync), ConnectionEvents(team_sync),
+                                     ProvisionWorkflows(build_provisioning(app.state)),
+                                     TaskWorkflows(build_task_fire(app.state)),      # otonom görevler (OT O1)
+                                     ConversationEvents(), EvaluationEvents(), StudioEvents()]
                         # Bütün kuyrukların göstergeleri tek yerden (portal-api kazınıyor)
                         collector = durable.JobsCollector(app.state.jobs_client, JOB_QUEUES)
                         REGISTRY.register(collector)
@@ -139,7 +144,9 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                                                     partition_concurrency=1),
                                               # otonom görev tetikleri (OT O1): kısa adım, koşu agent-service'te
                                               Queue(TASK_QUEUE, worker_concurrency=settings.event_worker_jobs)],
-                                             build_schedules(app.state))
+                                             build_schedules(app.state), workflows)
+                        # Görev zamanlamaları güncel kuyrukta (K6 ad değişikliği; durum korunur)
+                        await DbosTaskScheduler(app.state.jobs_client).repoint_queue()
                         try:
                             yield
                         finally:

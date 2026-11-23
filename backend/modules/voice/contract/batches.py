@@ -11,8 +11,9 @@ from hisar_core.processes import VOICE_APP
 
 # --- Toplu transkripsiyon ve analiz (S5) --------------------------------------------------------------------------
 BATCH_APP = VOICE_APP                          # DBOS uygulaması (voice-worker)
-BATCH_QUEUE = "voice-batch"
+BATCH_QUEUE = "voice.batch"
 BATCH_WORKFLOW = "voice.batch"
+BATCH_CLASS = "voice.batch"                    # DBOS sınıf adı (ADR-096)
 
 
 class BatchStatus(StrEnum):

@@ -15,6 +15,7 @@ from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.api.deps import caller_key
+from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
 from modules.knowledge.services.collections_service import CollectionsService
@@ -24,6 +25,10 @@ from modules.knowledge.services.search_service import SearchService
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
+from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
+
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096; tests/test_workflow_wiring.py)
+WORKFLOW_CLASSES = {**KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS}
 
 RERANKERS = ("none", "litellm")
 RerankerFor = Callable[[str], Reranker]

@@ -19,8 +19,8 @@ class _Engine:
 async def test_worker_runs_until_sigterm_then_closes_in_order(monkeypatch):
     calls: list[str] = []
 
-    async def launch(app, engine, queues, schedules):
-        calls.append(f"launch:{app}:{len(queues)}:{len(schedules)}")
+    async def launch(app, engine, queues, schedules, instances):
+        calls.append(f"launch:{app}:{len(queues)}:{len(schedules)}:{len(instances)}")
         os.kill(os.getpid(), signal.SIGTERM)           # döngünün sinyal işleyicisi yakalar; süreç düşmez
 
     async def shutdown():
@@ -31,5 +31,5 @@ async def test_worker_runs_until_sigterm_then_closes_in_order(monkeypatch):
 
     monkeypatch.setattr(durable, "launch", launch)
     monkeypatch.setattr(durable, "shutdown", shutdown)
-    await durable.run_worker("test-app", _Engine(calls), metrics_port=None, cleanup=cleanup)
-    assert calls == ["launch:test-app:0:0", "shutdown", "cleanup", "dispose"]
+    await durable.run_worker("test-app", _Engine(calls), metrics_port=None, instances=[object()], cleanup=cleanup)
+    assert calls == ["launch:test-app:0:0:1", "shutdown", "cleanup", "dispose"]   # örnekler launch'a (ADR-096)

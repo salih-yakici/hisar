@@ -1,8 +1,8 @@
 """Kurumun webhook ayarı (ADR-048, owner/admin): adres ekle / sil, sırrı yenile, askıdan çıkar, deneme gönder.
 
 İmza sırrı yalnızca oluşturma ve yenilemede bir kez döner. Teslim agent-service'in webhook işçisinde (DBOS,
-`webhook` kuyruğu; iş kayıtla aynı transaction'da kuyruğa girer); deneme olayı aynı yoldan gider. Denetim kaydında
-adres ve olay sayısı, sır asla.
+`harness.webhook` kuyruğu; iş kayıtla aynı transaction'da kuyruğa girer); deneme olayı aynı yoldan gider. Denetim
+kaydında adres ve olay sayısı, sır asla.
 """
 from __future__ import annotations
 

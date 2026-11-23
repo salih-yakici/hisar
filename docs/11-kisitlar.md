@@ -35,7 +35,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `chunks_per_tenant` | tenant | 200 000 | ingest-worker | 1.3 |
 | `archive_max_unpacked_bytes` | global | 268 435 456 (256 MB) | portal-api yükleme + Excel içe aktarma, ingest-worker (açmadan, `archive_too_large`) | **güvenlik 2026-10 — uygulanıyor** |
 | `archive_max_members` | global | 10 000 | aynı yerler | **güvenlik 2026-10 — uygulanıyor** |
-| `concurrent_ingest_jobs` | global | 1 | ingest-worker: DBOS `ingest` kuyruğunun `global_concurrency`'si (H17) | 1.3 |
+| `concurrent_ingest_jobs` | global | 1 | ingest-worker: DBOS `knowledge.ingest` kuyruğunun `global_concurrency`'si (H17) | 1.3 |
 | `dbos_retention_days` | global | 7 | portal-api `platform.dbos_retention`: biten DBOS iş kayıtları (girdi, çıktı, adımlar) silinir; `audit_log` ayrıdır, silinmez | **H17 — uygulanıyor** |
 | `agent_protocol_page_max` | global | 100 | Agent Protocol listelerinde (`/assistants/search`; AP'de thread ve koşu) tek sayfadaki kayıt; üstü 422 | **AP — uygulanıyor** |
 | `embed_batch_size` | global | 32 | ingest-worker | 1.3 |

@@ -6,7 +6,7 @@ import logging
 import uuid
 
 import pytest
-from dbos import DBOS
+from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -14,9 +14,11 @@ from hisar_core import durable as jobs
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, datasource
 from hisar_core.jobs import Job, Queue
+from tests.workflow_instances import fresh
 
 APP = "hisar-deneme"
 QUEUE = "deneme"
+WORKFLOW, WORKFLOW_CLASS = "deneme.belge_say", "deneme.sayim"
 
 
 @datasource.transaction
@@ -25,23 +27,28 @@ async def _count_documents(tenant_id: str) -> int:
     return (await s.execute(text("SELECT count(*) FROM documents"))).scalar_one()
 
 
-@DBOS.workflow(name="deneme.belge_say")
-async def count_documents(tenant_id: str) -> int:
-    logging.getLogger("hisar.deneme").info("deneme.sayim")
-    return await _count_documents(tenant_id)
+@DBOS.dbos_class(class_name=WORKFLOW_CLASS)
+class CountJobs(DBOSConfiguredInstance):
+    def __init__(self) -> None:
+        super().__init__(jobs.INSTANCE_NAME)
+
+    @DBOS.workflow(name=WORKFLOW)
+    async def count_documents(self, tenant_id: str) -> int:
+        logging.getLogger("hisar.deneme").info("deneme.sayim")
+        return await _count_documents(tenant_id)
 
 
 @pytest.fixture(scope="module")
 async def dbos(urls, app_engine):
-    await jobs.launch(APP, app_engine, [Queue(QUEUE, worker_concurrency=2)])
-    client = jobs.make_client(urls["app"])
+    await jobs.launch(APP, app_engine, [Queue(QUEUE, worker_concurrency=2)], instances=[fresh(CountJobs)])
+    client = jobs.make_client(urls["app"], instances={WORKFLOW: WORKFLOW_CLASS})
     yield client
     client.destroy()
     await jobs.shutdown()
 
 
 def _job(tenant, job_id: str) -> Job:
-    return Job(app=APP, queue=QUEUE, workflow="deneme.belge_say", job_id=job_id, args=(tenant,))
+    return Job(app=APP, queue=QUEUE, workflow=WORKFLOW, job_id=job_id, args=(tenant,))
 
 
 async def _status(owner_engine, job_id: str):
@@ -132,7 +139,7 @@ async def test_jobs_collector_reports_depth_wait_and_failures(dbos, app_sessions
     """Prometheus göstergeleri (H17): bekleyen iş, yaşı ve başarısız işler; kiracı etiketi yok."""
     acme = tenants["acme"]["tenant"]
     async with tenant_session(app_sessions, acme) as s:            # dinlenmeyen kuyruk: iş bekler
-        await DbosJobs(s, dbos).enqueue(Job(app=APP, queue="beklemede", workflow="deneme.belge_say",
+        await DbosJobs(s, dbos).enqueue(Job(app=APP, queue="beklemede", workflow=WORKFLOW,
                                             job_id=f"deneme:{uuid.uuid4()}", args=(acme,)))
     families = {f.name: f for f in await asyncio.to_thread(
         lambda: list(jobs.JobsCollector(dbos, ["beklemede", QUEUE]).collect()))}

@@ -1,4 +1,4 @@
-"""harness'in olay tüketicileri (H20 adım 8c): runs-worker'da, `harness-events` kuyruğu.
+"""harness'in olay tüketicileri (H20 adım 8c): runs-worker'da, `harness.events` kuyruğu.
 
 `conversations.thread_deleted` → thread'in harness'teki izi temizlenir, tek DBOS transaction'ında (kiracı bağlamı):
 - kuyruktaki ve süren koşu iptal (`interrupted`, `cancelled`); kuyruktaki hiç başlamaz, sürenin sonucu yazılmaz. Bu
@@ -16,11 +16,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from dbos import DBOS
+from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy import text
 
-from hisar_core.durable import datasource
+from hisar_core.durable import INSTANCE_NAME, datasource
 from modules.harness.contract import (
+    EVENTS_CLASS,
     ON_ASSISTANT_SLUG_RETIRED,
     ON_INSTALLATION_REMOVED,
     ON_THREAD_DELETED,
@@ -47,11 +48,6 @@ async def _purge_thread(tenant_id: str, thread_id: str) -> int:
     return removed + len(active)
 
 
-@DBOS.workflow(name=ON_THREAD_DELETED)
-async def on_thread_deleted(tenant_id: str, thread_id: str) -> int:
-    return await _purge_thread(tenant_id, thread_id)
-
-
 @datasource.transaction
 async def _forget_user_memory(tenant_id: str, subject: str) -> int:
     s, t = datasource.session(), UUID(tenant_id)
@@ -73,13 +69,6 @@ async def _forget_user_memory(tenant_id: str, subject: str) -> int:
     return removed
 
 
-@DBOS.workflow(name=ON_USER_REMOVED)
-async def on_user_removed(tenant_id: str, subject: str) -> int:
-    """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider, koşu kayıtlarından kimliği silinir (KK). Yalnızca
-    kimlik taşır."""
-    return await _forget_user_memory(tenant_id, subject)
-
-
 @datasource.transaction
 async def _forget_assistant_memory(tenant_id: str, slug: str) -> int:
     scope = user_namespace(tenant_id, "", slug)[-1]
@@ -89,11 +78,6 @@ async def _forget_assistant_memory(tenant_id: str, slug: str) -> int:
          "notes": f"user.{tenant_id}.%.{scope}"})).rowcount or 0
 
 
-@DBOS.workflow(name=ON_ASSISTANT_SLUG_RETIRED)
-async def on_assistant_slug_retired(tenant_id: str, slug: str) -> int:
-    return await _forget_assistant_memory(tenant_id, slug)
-
-
 @datasource.transaction
 async def _drop_installation_approvals(tenant_id: str, slug: str) -> int:
     return (await datasource.session().execute(text("""
@@ -101,6 +85,28 @@ async def _drop_installation_approvals(tenant_id: str, slug: str) -> int:
         {"t": UUID(tenant_id), "a": f"agent:{slug}"})).rowcount or 0
 
 
-@DBOS.workflow(name=ON_INSTALLATION_REMOVED)
-async def on_installation_removed(tenant_id: str, slug: str) -> int:
-    return await _drop_installation_approvals(tenant_id, slug)
+@DBOS.dbos_class(class_name=EVENTS_CLASS)
+class HarnessEvents(DBOSConfiguredInstance):
+    """Bağlamada (apps.agent_service.runs_worker) `launch`'tan önce kurulur; temizlik DBOS transaction'larında
+    (kiracı bağlamı)."""
+
+    def __init__(self) -> None:
+        super().__init__(INSTANCE_NAME)
+
+    @DBOS.workflow(name=ON_THREAD_DELETED)
+    async def on_thread_deleted(self, tenant_id: str, thread_id: str) -> int:
+        return await _purge_thread(tenant_id, thread_id)
+
+    @DBOS.workflow(name=ON_USER_REMOVED)
+    async def on_user_removed(self, tenant_id: str, subject: str) -> int:
+        """Üye silindi (AM5, KVKK): kişisel belleği ve ayarı gider, koşu kayıtlarından kimliği silinir (KK). Yalnızca
+        kimlik taşır."""
+        return await _forget_user_memory(tenant_id, subject)
+
+    @DBOS.workflow(name=ON_ASSISTANT_SLUG_RETIRED)
+    async def on_assistant_slug_retired(self, tenant_id: str, slug: str) -> int:
+        return await _forget_assistant_memory(tenant_id, slug)
+
+    @DBOS.workflow(name=ON_INSTALLATION_REMOVED)
+    async def on_installation_removed(self, tenant_id: str, slug: str) -> int:
+        return await _drop_installation_approvals(tenant_id, slug)

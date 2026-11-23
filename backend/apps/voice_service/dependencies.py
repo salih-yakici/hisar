@@ -14,6 +14,7 @@ from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
+from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
@@ -25,10 +26,15 @@ from modules.voice.adapters.pg_library import PgVoiceStore
 from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
+from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.call_service import CallRecorder
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
+
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): voice-service ve voice-worker
+# (tests/test_workflow_wiring.py)
+WORKFLOW_CLASSES = {**PLATFORM_WORKFLOWS, **VOICE_WORKFLOWS}
 
 
 def voice_crypto(settings: VoiceSettings) -> Crypto | None:
@@ -77,7 +83,7 @@ def build_batches(settings: VoiceSettings, sessions, limits: TenantLimits):
     if not settings.voice_files_secret or crypto is None:
         return None, []
     objects, bucket = batch_objects(settings)
-    client = durable.make_client()
+    client = durable.make_client(instances=WORKFLOW_CLASSES)
 
     async def close_client() -> None:
         client.destroy()
@@ -91,7 +97,7 @@ def build_calls(settings: VoiceSettings, sessions, limits: TenantLimits):
     crypto = voice_crypto(settings)
     if crypto is None:
         return CallRecorder(PgCallLog(sessions), limits), []
-    client = durable.make_client()
+    client = durable.make_client(instances=WORKFLOW_CLASSES)
 
     async def close_client() -> None:
         client.destroy()

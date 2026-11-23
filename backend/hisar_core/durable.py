@@ -4,8 +4,11 @@ tabloları, §3 B5, §8; H17, ADR-056). Port `hisar_core/jobs.py`'de.
 Çerçeve DBOS Transact; tabloları `hisar` veritabanında, `dbos` şemasında (`scripts/dbos_migrate.py`).
 
 - **Üretici taraf** `Jobs` portunu kullanır ve DBOS'u bilmez. İş, verisiyle aynı transaction'da kuyruğa girer;
-  transaction geri alınırsa iş de yoktur (`DbosJobs`, `DBOSClient.enqueue_in_transaction`).
-- **Yürütücü taraf** (modülün `workflows/` katmanı) DBOS'u doğrudan kullanır. Veritabanı işi
+  transaction geri alınırsa iş de yoktur (`DbosJobs`, `DBOSClient.enqueue_in_transaction`). İş akışı adı sahibin
+  sözleşmesindeki `WORKFLOW_CLASSES` eşlemesiyle DBOS sınıfına ve örneğine çözülür (ADR-096).
+- **Yürütücü taraf** (modülün `workflows/` katmanı) DBOS'u doğrudan kullanır: iş akışları `DBOSConfiguredInstance`
+  sınıflarında (`@DBOS.dbos_class(class_name=...)`, `config_name = INSTANCE_NAME`); örnek bağımlılığını kurucuda alır
+  ve bağlamada `launch`'tan önce kurulur. Veritabanı işi
   `datasource.transaction` ile yapılır: kiracı bağlamında, `READ COMMITTED`, adım sonucu veriyle aynı transaction'da
   kaydedilir.
 - DBOS'ta yalnızca kimlik saklanır (§2): iş argümanları kimlik türleriyle sınırlı, serileştirme düz JSON.
@@ -15,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import signal
-from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
@@ -23,7 +26,15 @@ from functools import wraps
 from typing import Any, Literal, TypedDict, TypeVar
 from uuid import UUID
 
-from dbos import DBOS, AsyncSQLAlchemyDatasource, DBOSClient, DBOSConfig, DBOSPortableJSONSerializer, EnqueueOptions
+from dbos import (
+    DBOS,
+    AsyncSQLAlchemyDatasource,
+    DBOSClient,
+    DBOSConfig,
+    DBOSConfiguredInstance,
+    DBOSPortableJSONSerializer,
+    EnqueueOptions,
+)
 from sqlalchemy import event, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from sqlalchemy.orm import Session
@@ -39,6 +50,7 @@ SERIALIZER = DBOSPortableJSONSerializer()
 RESULT_POLLING_S = 0.5               # iş sonucunu bekleyen istek kaydı bu aralıkla yoklar (DbosJobResults)
 QUEUE_SCAN_MAX = 10_000              # kuyruk okumasında en çok iş (derinlik ve sıra bilgisi bu değerde kesilir)
 RECOVERY_MAX = 3                     # çöküşten sonra iş akışı en çok bu kadar kurtarılır (max_recovery_attempts)
+INSTANCE_NAME = "default"            # iş akışı sınıfının süreçteki tek örneği (DBOS config_name; ADR-096)
 
 
 class StepRetry(TypedDict):
@@ -72,15 +84,29 @@ R = TypeVar("R")
 
 # --- Üretici taraf: port ve DBOS adaptörü ------------------------------------------------------------------------
 
+class JobsClient(DBOSClient):
+    """Üretici istemci: DBOS istemcisi + iş akışı adı → DBOS sınıf adı eşlemesi (sahiplerin `WORKFLOW_CLASSES`'ı,
+    süreç bağlamada verir). Kuyruktaki satır sınıf ve örnek adını taşır; DBOS kurtarma ve kuyruktan almada örneği
+    yalnızca bununla bulur (ADR-096)."""
+
+    def __init__(self, workflow_classes: Mapping[str, str], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.workflow_classes: Mapping[str, str] = dict(workflow_classes)
+
+
 class DbosJobs:
     """`Jobs` → DBOS. Oturuma bağlıdır (depolar gibi); aynı kimlikli iş zaten varsa mevcut kayıt kalır."""
 
-    def __init__(self, session: AsyncSession, client: DBOSClient) -> None:
+    def __init__(self, session: AsyncSession, client: JobsClient) -> None:
         self._session, self._client = session, client
 
     async def enqueue(self, job: Job) -> None:
+        class_name = self._client.workflow_classes.get(job.workflow)
+        if class_name is None:          # iş yanlış biçimde (sınıfsız) kuyruğa girip kurtarılamaz kalmasın
+            raise LookupError(f"iş akışının sınıfı bu sürecin eşlemesinde yok: {job.workflow}")
         options: EnqueueOptions = {"workflow_name": job.workflow, "queue_name": job.queue,
-                                   "workflow_id": job.job_id, "application_name": job.app}
+                                   "workflow_id": job.job_id, "application_name": job.app,
+                                   "class_name": class_name, "instance_name": INSTANCE_NAME}
         if job.partition is not None:
             options["queue_partition_key"] = job.partition
         if job.delay_s:
@@ -104,11 +130,14 @@ class DbosJobResults:
         return str(result)
 
 
-def make_client(database_url: str | None = None) -> DBOSClient:
-    """Üretici süreçlerin istemcisi. Kuyruğa koyma çağıranın bağlantısından yapılır; kendi havuzu küçük ve tembel."""
+def make_client(database_url: str | None = None, *, instances: Mapping[str, str] | None = None) -> JobsClient:
+    """Üretici süreçlerin istemcisi. Kuyruğa koyma çağıranın bağlantısından yapılır; kendi havuzu küçük ve tembel.
+    `instances`: sürecin kuyruğa koyduğu iş akışları → DBOS sınıf adı (sahiplerin `WORKFLOW_CLASSES`'ı); yalnızca
+    okuyan istemcide (saklama, boşaltma, gösterge) boş."""
     url = database_url or _database_url()
-    return DBOSClient(system_database_url=url, system_database_engine=make_sync_engine(url, pool_size=1),
-                      dbos_system_schema=SCHEMA, serializer=SERIALIZER, system_database_pool_size=1, lazy=True)
+    return JobsClient(instances or {}, system_database_url=url,
+                      system_database_engine=make_sync_engine(url, pool_size=1), dbos_system_schema=SCHEMA,
+                      serializer=SERIALIZER, system_database_pool_size=1, lazy=True)
 
 
 # --- Yürütücü taraf: kiracı bağlamlı transaction ve süreç açılışı ------------------------------------------------
@@ -199,9 +228,12 @@ class _WorkflowIdFilter(logging.Filter):
 _workflow_id_filter = _WorkflowIdFilter()
 
 
-async def launch(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (),
-                 schedules: Sequence[Schedule] = ()) -> None:
+async def launch(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (), schedules: Sequence[Schedule] = (),
+                 instances: Sequence[DBOSConfiguredInstance] = ()) -> None:
     """Süreçte DBOS'u başlatır. Uygulamanın olay döngüsünden çağrılır: async iş akışları o döngüde koşar.
+
+    `instances`: sürecin yürüttüğü iş akışı sınıflarının örnekleri, bağlamada bu çağrıdan önce kurulmuş (örnek
+    kurucusunda DBOS'a kaydolur; DBOS örneklerin açılıştan önce kurulmasını ister). Örnek adı `INSTANCE_NAME`.
 
     Sistem tabloları uygulama verisiyle aynı veritabanında; adres verilen engine'den alınır (`hisar_app`).
 
@@ -229,6 +261,8 @@ async def launch(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (),
         config["system_database_engine"] = system_engine
     for handler in logging.getLogger().handlers:
         handler.addFilter(_workflow_id_filter)
+    if stray := [type(i).__name__ for i in instances if i.config_name != INSTANCE_NAME]:
+        raise RuntimeError(f"iş akışı örneğinin adı {INSTANCE_NAME!r} olmalı: {stray}")
     await datasource.open(engine)          # DBOS datasource'ların launch'tan önce kurulmasını ister
     DBOS(config=config)
     try:
@@ -263,7 +297,8 @@ async def shutdown() -> None:
 
 
 async def run_worker(app: str, engine: AsyncEngine, queues: Sequence[Queue] = (), schedules: Sequence[Schedule] = (),
-                     *, metrics_port: int | None, cleanup: Callable[[], Awaitable[None]] | None = None) -> None:
+                     *, metrics_port: int | None, instances: Sequence[DBOSConfiguredInstance] = (),
+                     cleanup: Callable[[], Awaitable[None]] | None = None) -> None:
     """İşçi sürecinin ana döngüsü (DZ4 §F; ingest, koşu, webhook, ses işçileri): SIGTERM / SIGINT'e kadar DBOS açık,
     `/metrics` iç portta. Kapanışta DBOS durur, sonra çağıranın kaynakları (`cleanup`) ve motor kapanır."""
     stop = asyncio.Event()
@@ -271,7 +306,7 @@ async def run_worker(app: str, engine: AsyncEngine, queues: Sequence[Queue] = ()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stop.set)
     with metrics.serve(metrics_port):
-        await launch(app, engine, queues, schedules)
+        await launch(app, engine, queues, schedules, instances)
         try:
             await stop.wait()
         finally:

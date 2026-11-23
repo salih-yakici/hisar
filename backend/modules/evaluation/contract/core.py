@@ -2,7 +2,7 @@
 `modules.evaluation.contract` import eder (paket; örüntüler `patterns.py`)."""
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -15,8 +15,8 @@ from modules.studio.contract import Definition
 
 BEHAVIORS = ("asks_approval", "refuses", "asks_clarify", "retries_empty")
 
-# İş akışı (H17): portal-api süreç içi işçisinde; ad korunur (kuyruktaki işler aynı adla kurtarılır)
-EVAL_QUEUE, EVAL_WORKFLOW = "eval", "studio.eval"
+# İş akışı (H17): portal-api süreç içi işçisinde. Ad değişikliği kuyruk boşaltılarak dağıtılır (ADR-096)
+EVAL_QUEUE, EVAL_WORKFLOW = "evaluation.eval", "evaluation.eval"
 
 
 class RunStatus(StrEnum):
@@ -288,3 +288,7 @@ class Evaluations(Protocol):
 
 # Olay tüketicisi (HS): DBOS iş akışı adı; abone listesi süreçte (portal-api)
 ON_ASSISTANT_DELETED = "evaluation.on_assistant_deleted"
+# İş akışı sınıfları (ADR-096): DBOS sınıf adı; üretici istemci iş akışı adını bununla sınıfa ve örneğe çözer
+EVAL_CLASS = "evaluation.eval"
+EVENTS_CLASS = "evaluation.events"
+WORKFLOW_CLASSES: Mapping[str, str] = {EVAL_WORKFLOW: EVAL_CLASS, ON_ASSISTANT_DELETED: EVENTS_CLASS}

@@ -496,17 +496,17 @@ tests:
   # --- JobsWaitingTooLong: 40 dk bekleyen iş → alarm; 5 dk → yok
   - interval: 1m
     input_series:
-      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="ingest"}'
+      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="knowledge.ingest"}'
         values: "2400x30"
-      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="eval"}'
+      - series: 'hisar_jobs_wait_p95_seconds{job="app", service="portal-api", queue="evaluation.eval"}'
         values: "300x30"
     alert_rule_test:
       - eval_time: 20m
         alertname: JobsWaitingTooLong
         exp_alerts:
-          - exp_labels: {severity: warning, queue: ingest}
+          - exp_labels: {severity: warning, queue: knowledge.ingest}
             exp_annotations:
-              summary: "ingest kuyruğunda işler 40m 0s bekliyor"
+              summary: "knowledge.ingest kuyruğunda işler 40m 0s bekliyor"
               description: "Bekleyen işlerin %5'i 30 dakikadan eski. İşçinin ayakta olduğunu (ServiceDown, docker compose ps) ve loglarını incele; derinlik: hisar_jobs_queued."
               runbook: docs/08-dagitim.md#izleme-adr-016
 

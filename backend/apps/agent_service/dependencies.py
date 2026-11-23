@@ -14,6 +14,7 @@ from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.org_token import OrgTokenVerifier
 from hisar_core.sealedbox import SealedBoxOpener
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
+from modules.connections.contract import WORKFLOW_CLASSES as CONNECTIONS_WORKFLOWS
 from modules.conversations.adapters.pg_threads import PgThreads
 from modules.conversations.contract import Threads
 from modules.harness.adapters.browser_mcp import HttpBrowserMcp
@@ -32,6 +33,7 @@ from modules.harness.adapters.task_autonomy_db import DbTaskAutonomy
 from modules.harness.adapters.task_notices_db import DbTaskNotices
 from modules.harness.adapters.webhook_http import HttpWebhookSender
 from modules.harness.adapters.webhooks_db import DbWebhooks
+from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import input_budget  # noqa: F401 — ölçüm bağlama noktası (AM1)
@@ -61,6 +63,7 @@ from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNo
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
+from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -70,12 +73,17 @@ from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.adapters.pg_users import PgMemberCheck
+from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
 from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
+
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): agent-service ve runs-worker
+# (tests/test_workflow_wiring.py)
+WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **HARNESS_WORKFLOWS, **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS}
 
 
 def get_http_client(request: Request) -> httpx.AsyncClient:

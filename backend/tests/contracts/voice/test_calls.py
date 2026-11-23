@@ -99,7 +99,7 @@ async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, 
                        checklist=("Ad soruldu mu?",))
     import uuid
     ok, bad = uuid.uuid4(), uuid.uuid4()
-    job = Job("hisar-voice", "voice-call", "voice.call_analysis", f"voice-call:{ok}", (a, ok))
+    job = Job("hisar-voice", "voice.call", "voice.call_analysis", f"voice-call:{ok}", (a, ok))
     try:
         await log.record(a, "u-3", call, ok, "pending", "mühürlü", job)
         await log.record(a, "u-3", call, bad, "pending", "mühürlü", job)

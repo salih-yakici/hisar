@@ -1818,7 +1818,7 @@ checklist: [madde]}` — `latency_parts`: kullanıcı susunca ilk sese kadar ge�
 ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
 `llm_inference`, `sentence_aggregation`, `speech_synthesis`, `output_transport`, `pipeline`; bilinmeyen atlanır) —
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
-`voice-call` kuyruğuna (S6b).
+`voice.call` kuyruğuna (S6b).
 
 ### Portal: Analitik › Sesli görüşmeler (SES S6b, ADR-089 ek 3)
 
@@ -2082,7 +2082,7 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   kaydı bırakır; diğerleri onaylı). Onaylayan özne `api:<anahtar izi>`.
 - `attachments` (en çok `api_run_files_max`, dosya başına `api_run_file_max_bytes`) kod çalıştırma açık asistanda
   sandbox'ın `input/` klasörüne konur.
-- Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`agent-runs`), `runs-worker` yürütür (kopya sayısı
+- Arka plan çalıştırması (ADR-048; H20 adım 7b) DBOS kuyruğunda (`harness.runs`), `runs-worker` yürütür (kopya sayısı
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
   yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
   hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).

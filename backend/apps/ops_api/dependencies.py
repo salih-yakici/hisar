@@ -10,7 +10,6 @@ from functools import lru_cache
 from uuid import UUID
 
 import httpx
-from dbos import DBOSClient
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
@@ -31,16 +30,21 @@ from modules.connections.adapters.litellm_mcp import LiteLLMMcp
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog
 from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
 from modules.connections.adapters.pg_tables import PgConnectionsTables
+from modules.connections.contract import WORKFLOW_CLASSES as CONNECTIONS_WORKFLOWS
 from modules.connections.services.mcp_service import McpService
 from modules.conversations.adapters.pg_tables import PgConversationsTables
+from modules.conversations.contract import WORKFLOW_CLASSES as CONVERSATIONS_WORKFLOWS
+from modules.evaluation.contract import WORKFLOW_CLASSES as EVALUATION_WORKFLOWS
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.redis_gate import RedisGateProbe
+from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_models import LiteLLMModels
 from modules.inference.adapters.pg_model_prices import PgModelPriceLog
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelKind, Pricing
 from modules.inference.services.pricing_service import PricingService
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
+from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
 from modules.marketplace.adapters.pg_catalog_writer import PgCatalogWriter
 from modules.marketplace.services.publishing import PackagePublisher
 from modules.platform.adapters.dns_resolver import SystemResolver
@@ -56,6 +60,7 @@ from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_ops import PgOpsDirectory, PgProvisioningLock
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_sessions import RedisLoginStateStore, RedisSessionStore
+from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import OperatorOnly
@@ -73,6 +78,7 @@ from modules.platform.services.realm_members import (
 from modules.studio.adapters.pg_catalog_store import PgTemplateCatalogStore
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.studio.adapters.pg_wait_phrases import PgCentralWaitPhrases
+from modules.studio.contract import WORKFLOW_CLASSES as STUDIO_WORKFLOWS
 from modules.studio.contract import CentralWaitPhrasesAdmin
 from modules.studio.services.template_catalog import TemplateCatalogService
 from modules.studio.services.wait_phrases import CentralWaitPhrasesService
@@ -80,13 +86,17 @@ from modules.voice.adapters.pg_central_lexicon import PgCentralLexiconStore
 from modules.voice.contract import CentralLexiconAdmin
 from modules.voice.services.central_lexicon_service import CentralLexiconService
 
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): ops-api ve CLI'ı (tests/test_workflow_wiring.py)
+WORKFLOW_CLASSES = {**CONNECTIONS_WORKFLOWS, **CONVERSATIONS_WORKFLOWS, **EVALUATION_WORKFLOWS, **HARNESS_WORKFLOWS,
+                    **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS, **STUDIO_WORKFLOWS}
+
 OPS_KEY_PREFIX = "ops:"          # Redis ACL kullanıcısı `ops` yalnızca bu anahtar alanına erişir
 
 
 @lru_cache
-def _jobs_client(database_url: str) -> DBOSClient:
+def _jobs_client(database_url: str) -> durable.JobsClient:
     """Süreç başına tek, tembel istemci: onay e-postası etkinleşmeyle aynı transaction'da kuyruğa girer (H17)."""
-    return durable.make_client(database_url)
+    return durable.make_client(database_url, instances=WORKFLOW_CLASSES)
 
 
 def _scope(state) -> PgTenantScope:

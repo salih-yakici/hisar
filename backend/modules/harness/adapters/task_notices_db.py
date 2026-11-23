@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import logging
 
-from dbos import DBOSClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core import metrics
 from hisar_core.db import tenant_session
-from hisar_core.durable import DbosJobs
+from hisar_core.durable import DbosJobs, JobsClient
 from modules.harness.domain.run import Run
 from modules.platform.contract import Notice, notify_job
 
@@ -20,7 +19,7 @@ BUDGET_CODES = ("budget_exceeded", "quota_exceeded")
 
 
 class DbTaskNotices:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: DBOSClient) -> None:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], jobs: JobsClient) -> None:
         self._sessions, self._jobs = sessions, jobs
 
     async def finished(self, run: Run) -> None:

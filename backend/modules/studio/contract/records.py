@@ -2,6 +2,7 @@
 asistan ve kurum talimatı. Portal router'ları ve kiracı işlemi bunları sözleşmeden kullanır (docs/03 › Asistanlar)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -277,3 +278,5 @@ class AgentSettings:
 
 # --- olay tüketicisi (HS): DBOS iş akışı adı; abone listesi süreçte (portal-api) -------------------------------
 ON_COLLECTION_DELETED = "studio.on_collection_deleted"
+EVENTS_CLASS = "studio.events"              # DBOS sınıf adı (ADR-096)
+WORKFLOW_CLASSES: Mapping[str, str] = {ON_COLLECTION_DELETED: EVENTS_CLASS}

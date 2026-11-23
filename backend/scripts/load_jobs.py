@@ -17,7 +17,7 @@ import statistics
 import time
 import uuid
 
-from dbos import DBOS
+from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from hisar_core import durable
@@ -25,18 +25,23 @@ from hisar_core.db import make_engine
 from hisar_core.jobs import Job, Queue
 
 APP, QUEUE, WORKFLOW, PREFIX = "hisar-yuk", "yuk", "yuk.bos_is", "yuk:"
+WORKFLOW_CLASS = "yuk.synthetic"                    # DBOS sınıf adı (ADR-096)
 BATCH = 1000                                        # tek transaction'da kuyruğa giren iş
 
 
-@DBOS.step()
-async def _work(ms: int) -> int:
-    await asyncio.sleep(ms / 1000)
-    return ms
+@DBOS.dbos_class(class_name=WORKFLOW_CLASS)
+class SyntheticJobs(DBOSConfiguredInstance):
+    def __init__(self) -> None:
+        super().__init__(durable.INSTANCE_NAME)
 
+    @DBOS.step(name="_work")
+    async def _work(self, ms: int) -> int:
+        await asyncio.sleep(ms / 1000)
+        return ms
 
-@DBOS.workflow(name=WORKFLOW)
-async def synthetic(tenant_id: str, ms: int) -> int:
-    return await _work(ms)
+    @DBOS.workflow(name=WORKFLOW)
+    async def synthetic(self, tenant_id: str, ms: int) -> int:
+        return await self._work(ms)
 
 
 def _pct(values: list[float], q: float) -> float:
@@ -47,8 +52,10 @@ def _pct(values: list[float], q: float) -> float:
 async def run(tenants: int, jobs: int, work_ms: int, workers: int, per_tenant: int) -> dict:
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
-    client = durable.make_client(engine.url.render_as_string(hide_password=False))
-    await durable.launch(APP, engine, [Queue(QUEUE, worker_concurrency=workers, partition_concurrency=per_tenant)])
+    client = durable.make_client(engine.url.render_as_string(hide_password=False),
+                                 instances={WORKFLOW: WORKFLOW_CLASS})
+    await durable.launch(APP, engine, [Queue(QUEUE, worker_concurrency=workers, partition_concurrency=per_tenant)],
+                         instances=[SyntheticJobs()])
     try:
         tenant_ids = [str(uuid.uuid4()) for _ in range(tenants)]
         specs = [Job(APP, QUEUE, WORKFLOW, f"{PREFIX}{t}:{i}", (t, work_ms), partition=t)
