@@ -11,7 +11,7 @@ from modules.platform.services.notification import NoticeUndelivered
 from modules.platform.services.signup import SignupService
 from tests.contracts.core.fakes import deliver_notices, notices
 from tests.contracts.platform.fakes import FakeNotifier, FakeRateLimiter
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 LIMITS = {Limit.SIGNUP_PER_HOUR_PER_IP: 3}
 

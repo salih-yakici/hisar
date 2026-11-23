@@ -4,7 +4,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.services.collections_service import CollectionsService
 from tests.contracts.knowledge.fakes import FakeObjectStore
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 
 @pytest.fixture

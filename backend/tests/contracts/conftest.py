@@ -77,7 +77,7 @@ class Side:
 
 
 def fake_side() -> Side:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
     world = FakeWorld()
     ids = []

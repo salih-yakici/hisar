@@ -27,8 +27,7 @@ from tests.contracts.platform.fakes import (
     FakeTxt,
     FakeUsageSource,
 )
-
-from ..fakes import FakeEmbedSessionStore, FakeServiceProbe, FakeWorld
+from tests.contracts.world import FakeEmbedSessionStore, FakeServiceProbe, FakeWorld
 
 CSRF = {"X-Hisar-CSRF": "1"}
 SECRET_BOX = LocalCrypto(SecretBox("t" * 40))      # api-secrets yerine (REST API, OAuth ve MCP kurum sırrı)

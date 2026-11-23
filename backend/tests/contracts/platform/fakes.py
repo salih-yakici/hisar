@@ -33,7 +33,7 @@ from modules.platform.domain.session import SessionData
 from tests.contracts.core.fakes import now
 
 if TYPE_CHECKING:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
 
 class FakeApprovals:

@@ -1,4 +1,8 @@
-"""apps.portal_api port'larının bellek içi sahteleri (ANAYASA §9: port sözleşmesine uyar)."""
+"""Sahte kurum kapsamı (`PgTenantScope` karşılığı; apps/portal_api/wiring/transaction.py): `FakeWorld` bütün
+modüllerin bellek içi durumunu tutar ve `TenantDirectory` + `TenantScope`'u sağlar; `_FakeUoW` kapsamın birimi,
+depoları modüllerin sözleşme sahtelerinden (`tests/contracts/<modül>/fakes.py`, ANAYASA §9 — sözleşme testleri bunları
+gerçek uygulamayla yan yana koşar; ortak fikstür `tests/contracts/conftest.py`). Ayrıca portal uygulamasının kendi
+portlarının sahteleri (gömme oturumu, servis yoklaması). DZ3 A1 öncesi `tests/portal_api/fakes.py`."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager

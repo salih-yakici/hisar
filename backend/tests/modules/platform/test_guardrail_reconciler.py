@@ -11,7 +11,7 @@ from modules.platform.adapters.guardrail_pack import load_pack
 from modules.platform.contract import GuardrailSettings, TenantStatus
 from modules.platform.services.guardrail_reconciler import GuardrailReconciler
 from tests.contracts.platform.fakes import FakeGuardrailGateway
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 PACK = load_pack(Path(INFRA_DIR).parent / "catalog" / "guardrails" / "kvkk.yaml")
 

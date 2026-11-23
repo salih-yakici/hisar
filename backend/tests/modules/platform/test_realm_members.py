@@ -6,7 +6,7 @@ from hisar_core.identity import Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.services.realm_members import GroupProjection, RoleProjection, SetupEmails, SsoGroupMigration
 from tests.contracts.platform.fakes import FakeIdentityUsers
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 
 class FakeRealms:

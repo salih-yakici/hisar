@@ -34,8 +34,8 @@ from tests.contracts.platform.fakes import (
     FakeTeams,
     FakeTxt,
 )
+from tests.contracts.world import PLATFORM_LIMITS, FakeWorld
 from tests.portal_api.api.test_ops_api import FakeOpsDirectory
-from tests.portal_api.fakes import PLATFORM_LIMITS, FakeWorld
 
 OIDC = {"protocol": "oidc", "provider": "entra",
         "metadata_url": "https://login.microsoftonline.com/abc/v2.0/.well-known/openid-configuration",

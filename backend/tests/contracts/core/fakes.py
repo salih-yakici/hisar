@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 if TYPE_CHECKING:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
 
 class FakeJobs:

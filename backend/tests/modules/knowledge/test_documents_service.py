@@ -9,7 +9,7 @@ from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore
 from tests.contracts.platform.fakes import FakeRateLimiter
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 PDF = b"%PDF-1.7\n" + b"x" * 100
 

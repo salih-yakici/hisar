@@ -8,7 +8,7 @@ from modules.platform.contract import TenantStatus
 from modules.platform.services.login import LoginService, SingleRealm
 from modules.platform.services.login_policies import TenantMembership
 from tests.contracts.platform.fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore, claims
-from tests.portal_api.fakes import PLATFORM_LIMITS, FakeWorld
+from tests.contracts.world import PLATFORM_LIMITS, FakeWorld
 
 
 @pytest.fixture

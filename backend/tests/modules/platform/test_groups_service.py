@@ -11,7 +11,7 @@ from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.domain.roles import TenantRole
 from modules.platform.services.groups import GroupsService
 from tests.contracts.platform.fakes import FakeIdentityUsers
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 
 @pytest.fixture

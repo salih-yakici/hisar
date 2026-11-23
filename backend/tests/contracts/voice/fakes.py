@@ -11,7 +11,7 @@ from hisar_core.errors import AppError
 from modules.voice.contract import LexiconEntry
 
 if TYPE_CHECKING:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
 
 class FakeLexiconStore:

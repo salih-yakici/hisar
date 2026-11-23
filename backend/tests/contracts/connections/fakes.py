@@ -11,7 +11,7 @@ from modules.connections.contract import CatalogTool, McpServer, ToolRule
 from tests.contracts.core.fakes import FakeGroupRefs, now
 
 if TYPE_CHECKING:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
 
 @dataclass

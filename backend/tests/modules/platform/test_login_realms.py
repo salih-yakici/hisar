@@ -10,7 +10,7 @@ from modules.platform.domain.login import IdentityClaims
 from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 from tests.contracts.platform.fakes import FakeIdP, FakeLoginStateStore, FakeRateLimiter, FakeSessionStore
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 
 class Providers:

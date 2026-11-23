@@ -11,7 +11,7 @@ from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.roles import RolesService
 from modules.platform.services.users import UsersService
 from tests.contracts.platform.fakes import FakeIdentityUsers, FakeRateLimiter
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 MANAGE, CHAT = Perm.ASSISTANTS_MANAGE.value, Perm.CHAT_USE.value
 

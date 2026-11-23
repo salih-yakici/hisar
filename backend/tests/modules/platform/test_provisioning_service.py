@@ -7,7 +7,7 @@ from modules.platform.contract import TenantStatus
 from modules.platform.services.provisioning import ProvisioningService
 from tests.contracts.core.fakes import notices
 from tests.contracts.platform.fakes import FakeLock, FakeTeams, FakeTenantRealms
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 CAPACITY = {Limit.ACTIVE_TENANTS: 2}
 

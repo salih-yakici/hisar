@@ -7,7 +7,7 @@ from hisar_core.identity import Actor, Principal, Role
 from hisar_core.permissions import Perm, permissions_for_role
 from modules.platform.services.roles import RolesService
 from tests.contracts.platform.fakes import FakeIdentityUsers
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 CHAT, VIEW, MANAGE = Perm.CHAT_USE.value, Perm.ASSISTANTS_VIEW.value, Perm.ASSISTANTS_MANAGE.value
 

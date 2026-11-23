@@ -31,8 +31,7 @@ from tests.contracts.platform.fakes import (
     FakeTenantRealms,
     FakeUsageSource,
 )
-
-from ..fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 CSRF = {"X-Hisar-CSRF": "1"}
 

@@ -12,7 +12,7 @@ from modules.evaluation.domain.cases import clean_cases, norm
 from tests.contracts.core.fakes import queued
 
 if TYPE_CHECKING:
-    from tests.portal_api.fakes import FakeWorld
+    from tests.contracts.world import FakeWorld
 
 
 @dataclass

@@ -15,7 +15,7 @@ from modules.platform.domain.default_roles import (
 from modules.platform.domain.roles import ROLE_KEY_PATTERN, TenantRole
 from modules.platform.services.realm_members import seed_default_roles
 from tests.contracts.platform.fakes import FakeTenantRealms
-from tests.portal_api.fakes import FakeWorld
+from tests.contracts.world import FakeWorld
 
 WRITE = re.compile(r"\.(manage|create|delete|owner|publish|own|use|draft|autonomy|full_autonomy|limits|review|groups|"
                    r"personal|shared|manage_all)$")
