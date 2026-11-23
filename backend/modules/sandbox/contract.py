@@ -144,7 +144,7 @@ class Sandboxes(Protocol):
         `key` verilirse konuşmaya bağlı: aynı anahtarla açık oturum sürer (`resumed`), onay beklerken sayfa kalır."""
         ...
 
-    def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
+    async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:
         """Tarayıcılı oturumun MCP ucu ve isteğe eklenecek başlıklar (servis belirteci, kısa ömürlü kurum bildirimi: her
         çağrıda yeniden alınır; geçit pod'a aktarır)."""
         ...

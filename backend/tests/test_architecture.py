@@ -71,7 +71,7 @@ def test_inner_layers_use_only_the_open_list(service, layer):
 def test_api_does_not_reach_adapters(service):
     bad = _violations(
         _files(service, "api"),
-        lambda n: n.startswith((f"{_dotted(service)}.adapters", f"{_dotted(service)}.repositories")),
+        lambda n: n.startswith(f"{_dotted(service)}.adapters"),
     )
     assert bad == []
 

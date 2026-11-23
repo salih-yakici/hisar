@@ -186,8 +186,8 @@ class PgMcpRepository:
 
     async def save_catalog(self, connection_id: UUID, tools: list[McpTool]) -> int:
         """Araç kataloğu (ADR-048): sunucudan okunan araçlar. Açıklama / şema değişen aracın gömmesi silinir
-        (ingest-worker yeniden gömer); listede olmayan araç kalkar. Değişen araç sayısını döner."""
-        changed = 0
+        (ingest-worker yeniden gömer); listede olmayan araç kalkar. Yeni eklenen araç sayısını döner."""
+        inserted = 0
         for t in tools:
             result = await self._s.execute(text("""
                 INSERT INTO mcp_tools (tenant_id, connection_id, name, title, description, input_schema, read_only,
@@ -203,11 +203,11 @@ class PgMcpRepository:
                 {"t": self._t, "c": connection_id, "n": t.name, "ti": t.title, "d": t.description,
                  "s": json.dumps(t.input_schema or {"type": "object"}, ensure_ascii=False), "ro": t.read_only,
                  "de": t.destructive, "tok": t.schema_tokens, "h": t.schema_hash})
-            changed += int(bool(result.scalar_one()))
+            inserted += int(bool(result.scalar_one()))
         await self._s.execute(text("""
             DELETE FROM mcp_tools WHERE tenant_id = :t AND connection_id = :c AND NOT (name = ANY(:names))"""),
             {"t": self._t, "c": connection_id, "names": [t.name for t in tools]})
-        return changed
+        return inserted
 
     async def reset_embeddings(self, connection_id: UUID) -> None:
         """Bağlantı bilgisi değişti: araç metni değişir, ingest-worker yeniden gömer (ADR-048)."""

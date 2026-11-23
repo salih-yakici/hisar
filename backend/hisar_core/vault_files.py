@@ -27,7 +27,7 @@ REFRESH_S = 60.0                # döndürülen değerin dosyaya ulaşma süresi
 READY = "ready"                 # bütün alanlar yazıldı; yan konteynerin sağlık denetimi buna bakar
 FILE_MODE = 0o400               # servis aynı kullanıcıyla (uid 10001) okur
 FIELD = re.compile(r"[A-Z][A-Z0-9_]*")
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.vault")
 
 
 class ServiceSecrets(Protocol):

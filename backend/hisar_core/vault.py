@@ -23,7 +23,7 @@ from hvac import exceptions as hvac_errors
 
 LOGIN_TIMEOUT_S = 10          # kasaya giriş isteği
 RENEW_BEFORE_S = 300          # belirteç bitmeden bu kadar önce yeniden giriş
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.vault")
 
 
 class VaultError(RuntimeError):

@@ -17,15 +17,15 @@ source "$INFRA/host/common.sh"
 source "$INFRA/host/window.sh"
 ALL=(--profile app --profile monitoring --profile observability --profile dev --profile build --profile ops)
 
-TEMIZ=0
-TAM=0
+CLEAN=0
+FULL=0
 FORCE_DRAIN=0
 FORCE_MAINTENANCE=0
 RESUME_DRAIN_STATE=0
 for arg in "$@"; do
   case "$arg" in
-    --clean) TEMIZ=1; TAM=1 ;;
-    --full) TAM=1 ;;
+    --clean) CLEAN=1; FULL=1 ;;
+    --full) FULL=1 ;;
     --drain) FORCE_DRAIN=1 ;;
     --maintenance) FORCE_MAINTENANCE=1 ;;
     --resume-drain-state) RESUME_DRAIN_STATE=1 ;;
@@ -100,18 +100,18 @@ adim "Plan"
 eval "$(python3 host/affected.py "$PREV" HEAD)"
 if [[ $PLAN_FULL == 1 ]]; then
   echo "  Tanınmayan değişiklik ($PLAN_UNKNOWN): tam güncelleme."
-  TAM=1
+  FULL=1
 fi
-yap() { [[ $TAM == 1 || $1 == 1 ]]; }
+should_run() { [[ $FULL == 1 || $1 == 1 ]]; }
 # Kuyruk boşaltma ve bakım penceresi (ADR-096): işaret dosyaları ya da bayraklar; boşaltma pencereyi de açar,
 # temiz kurulumda ikisi de atlanır
 window_plan
 # Kasa kurulumu (bao-bootstrap) kök belirteci ister; sunucuda kök iptal (SG F1) ve kurulum dosyası çevrimdışında.
 # Kasa yapılandırması değiştiyse ve kök yoksa hiçbir şey değişmeden durulur: yeni servis kimliği olmadan açılmaz.
-kok_var() {
+has_root_token() {
   [[ -f secrets/openbao-init.json ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open("secrets/openbao-init.json")).get("root_token") else 1)'
 }
-if [[ $PLAN_KASA == 1 ]] && ! kok_var; then
+if [[ $PLAN_VAULT == 1 ]] && ! has_root_token; then
   echo "  Kasa yapılandırması değişti (infra/openbao): kasa kurulumu kök belirteci ister. Hiçbir servis değişmedi."
   echo "  1) Kurulum dosyasının çevrimdışı kopyasını infra/secrets/openbao-init.json olarak koy (chmod 600)"
   echo "  2) make bao-root          (kurtarma anahtarlarıyla yeni kök belirteci)"
@@ -119,13 +119,13 @@ if [[ $PLAN_KASA == 1 ]] && ! kok_var; then
   echo "  4) make bao-root-revoke && shred -u secrets/openbao-init.json"
   exit 1
 fi
-if [[ $TAM == 1 ]]; then
+if [[ $FULL == 1 ]]; then
   echo "  Tam güncelleme: bütün servisler yeniden kurulur."
 elif [[ "$PREV" == "$(git -C .. rev-parse --short HEAD)" ]]; then
   echo "  Yeni commit yok: yalnızca her güncellemedeki adımlar (yedek, göç, senkron, denetim)."
 else
-  echo "  Değişikliğe göre: uygulama=$PLAN_UYGULAMA portal=$PLAN_PORTAL izleme=$PLAN_IZLEME langfuse=$PLAN_LANGFUSE" \
-       "modeller=$PLAN_MODELLER kısıt-senkronu=$PLAN_KISIT_SYNC (1 = yapılır)"
+  echo "  Değişikliğe göre: uygulama=$PLAN_APP portal=$PLAN_PORTAL izleme=$PLAN_MONITORING langfuse=$PLAN_LANGFUSE" \
+       "modeller=$PLAN_MODELS kısıt-senkronu=$PLAN_LIMITS_SYNC (1 = yapılır)"
 fi
 echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / kurum realm'i / koruma senkronu," \
      "şifreli kayıt denetimi, güvenlik duvarı, denetim. Kasa kurulumu: kök belirteci varsa."
@@ -137,20 +137,20 @@ fi
 adim "Yedek"
 if dc ps postgres --format '{{.Status}}' 2>/dev/null | grep -q healthy && make backup; then
   :
-elif [[ $TEMIZ == 1 ]]; then
+elif [[ $CLEAN == 1 ]]; then
   # Temiz kurulumda veri zaten silinecek (deneme verisi); yedek en iyi çaba — yine de açık onay
   echo "  Yedek alınamadı (yukarıdaki hata). Temiz kurulumda bütün veri silinecek."
-  read -r -p "  Yedeksiz devam etmek için büyük harfle YEDEKSIZ yaz: " onay
-  [[ "$onay" == "YEDEKSIZ" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
+  read -r -p "  Yedeksiz devam etmek için büyük harfle YEDEKSIZ yaz: " answer
+  [[ "$answer" == "YEDEKSIZ" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
 else
   echo "  Veri korunarak yükseltme yedeksiz yapılmaz; önce yedeği düzelt (make backup)."; exit 1
 fi
 
-if [[ $TEMIZ == 1 ]]; then
+if [[ $CLEAN == 1 ]]; then
   adim "Temiz kurulum: BÜTÜN VERİ SİLİNECEK (kurumlar, kullanıcılar, belgeler, Keycloak, LiteLLM, izleme)"
   docker volume ls --format '{{.Name}}' | grep -E "^$(basename "$(cd .. && pwd)")_|^hisar_" | sed 's/^/  /' || true
-  read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " onay
-  [[ "$onay" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
+  read -r -p "  Yedek yukarıda. Onaylıyorsan büyük harfle SIL yaz: " answer
+  [[ "$answer" == "SIL" ]] || { echo "  Vazgeçildi; hiçbir şey silinmedi."; exit 1; }
   dc "${ALL[@]}" down -v --remove-orphans
   drain_state delete                                  # yarım kalan güncellemenin kaydı da gider (ADR-096)
 fi
@@ -179,11 +179,11 @@ if [[ $PLAN_MAINTENANCE == 1 ]]; then
   maintenance_window
 else
   adim "Veritabanı göçleri"
-  [[ $TEMIZ == 1 ]] || make db-service-roles
+  [[ $CLEAN == 1 ]] || make db-service-roles
   make migrate
 
   adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
-  if kok_var; then
+  if has_root_token; then
     make bao-bootstrap                                # yeniden uygulanabilir; değişmeyene dokunmaz
   else
     echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
@@ -193,23 +193,23 @@ fi
 adim "Uygulama, izleme, Langfuse"
 if [[ $PLAN_MAINTENANCE == 1 ]]; then
   echo "  Uygulama servisleri bakım penceresinde yeni kodla açıldı."
-elif yap "$PLAN_UYGULAMA"; then
+elif should_run "$PLAN_APP"; then
   make up-app                                         # bütün uygulama servisleri, sandbox imajı ve kümesi
-elif yap "$PLAN_PORTAL"; then
+elif should_run "$PLAN_PORTAL"; then
   dc --profile app up -d --build portal               # yalnızca ön yüz değişti
 else
   echo "  Uygulama kodu değişmedi: uygulama servisleri yeniden kurulmadı."
 fi
-if yap "$PLAN_IZLEME"; then make up-mon; else echo "  İzleme değişmedi: atlandı."; fi
-if yap "$PLAN_LANGFUSE"; then make up-obs; else echo "  Langfuse değişmedi: atlandı."; fi
+if should_run "$PLAN_MONITORING"; then make up-mon; else echo "  İzleme değişmedi: atlandı."; fi
+if should_run "$PLAN_LANGFUSE"; then make up-obs; else echo "  Langfuse değişmedi: atlandı."; fi
 
 adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
 make kc-sync-realms                                   # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
-if yap "$PLAN_MODELLER"; then make models-sync; else echo "  Model kataloğu değişmedi: models-sync atlandı."; fi
+if should_run "$PLAN_MODELS"; then make models-sync; else echo "  Model kataloğu değişmedi: models-sync atlandı."; fi
 make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
-if yap "$PLAN_KISIT_SYNC"; then
+if should_run "$PLAN_LIMITS_SYNC"; then
   echo "  Kurumların takım hızı (team_tpm / team_rpm) LiteLLM'e yazılıyor"
   make limits-sync
 fi
@@ -219,44 +219,44 @@ make host-firewall
 
 adim "Şifreli kayıtlar (eski biçimde kalan var mı)"
 # Yalnızca sayar; eski biçim kalmışsa güncelleme durmaz, Sıradaki'de uyarı (çevirme: make crypto-rewrap)
-REWRAP_UYARI=""
-make crypto-rewrap check=1 || REWRAP_UYARI="Eski biçimde şifreli kayıt var: make crypto-rewrap && make crypto-rewrap check=1"
+REWRAP_WARNING=""
+make crypto-rewrap check=1 || REWRAP_WARNING="Eski biçimde şifreli kayıt var: make crypto-rewrap && make crypto-rewrap check=1"
 
 kontroller
 
 adim "Sandbox denetimleri (kod çalıştırma, web tarayıcısı)"
 # GD: imaj, gVisor ve sandbox-service her güncellemede değişebilir; açık olan yetenek kendiliğinden denenir. Geçmezse
 # güncelleme durmaz, .env'ye dokunulmaz: kapatmak TL'nin kararı (Sıradaki'deki uyarı)
-SANDBOX_UYARI=()
-denetle() {  # ad, make hedefi, kapatma anahtarı
+SANDBOX_WARNINGS=()
+run_check() {  # ad, make hedefi, kapatma anahtarı
   local log="/tmp/hisar-$2-$STAMP.log"
   if make "$2" </dev/null >"$log" 2>&1; then
     echo "  $1: tamam ($(grep -c '^tamam' "$log" || true) deneme)"
   else
     echo "  UYARI: $1 denetimi geçmedi; çıktı: $log"
     { grep -E '^SAPMA' "$log" || tail -5 "$log"; } | head -10 | sed 's/^/    /' || true
-    SANDBOX_UYARI+=("$1 denetimi geçmedi ($log). Kapatmak için .env'de $3=false, sonra make up-app.")
+    SANDBOX_WARNINGS+=("$1 denetimi geçmedi ($log). Kapatmak için .env'de $3=false, sonra make up-app.")
   fi
 }
 if [[ "$(v SANDBOX_ENABLED)" == false ]]; then
   echo "  Kod çalıştırma kapalı: denetimler atlandı."
-elif ! yap "$PLAN_UYGULAMA"; then
+elif ! should_run "$PLAN_APP"; then
   echo "  Uygulama ve sandbox değişmedi: denetimler atlandı (zorlamak: update.sh --full)."
 else
-  denetle "Kod çalıştırma" sandbox-check SANDBOX_ENABLED
+  run_check "Kod çalıştırma" sandbox-check SANDBOX_ENABLED
   if [[ "$(v BROWSER_ENABLED)" == true ]]; then
-    denetle "Web tarayıcısı" sandbox-browser-check BROWSER_ENABLED
+    run_check "Web tarayıcısı" sandbox-browser-check BROWSER_ENABLED
   else
     echo "  Web tarayıcısı kapalı: denetim atlandı (açmak: docs/08 › Tarayıcı)."
   fi
 fi
 
 adim "Sıradaki"
-for u in ${SANDBOX_UYARI[@]+"${SANDBOX_UYARI[@]}"}; do echo "  UYARI: $u"; done
-[[ -z "$REWRAP_UYARI" ]] || echo "  UYARI: $REWRAP_UYARI"
+for u in ${SANDBOX_WARNINGS[@]+"${SANDBOX_WARNINGS[@]}"}; do echo "  UYARI: $u"; done
+[[ -z "$REWRAP_WARNING" ]] || echo "  UYARI: $REWRAP_WARNING"
 echo "  1) Dışarıdan https://$PORTAL açılıyor mu; girişte https://$GIRIS geliyor mu."
 echo "  2) Uygulama sunucusunda: make gpu-check (modeller SAĞLIKLI)."
-if [[ $TEMIZ == 1 ]]; then
+if [[ $CLEAN == 1 ]]; then
   echo "  3) Temiz kurulum: operatör hesapları yeniden — make kc-operator email=<e-posta> (docs/16 › Adım 5)."
   echo "  4) Sertifika yeniden alındı; ACME_CA=staging ise docs/16 › Adım 3."
 fi

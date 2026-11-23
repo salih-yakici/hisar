@@ -340,8 +340,7 @@
     "AgentRunner._stream_events [reportOptionalIterable]": 1
   },
   "modules/harness/services/browser_tools.py": {
-    "BrowserTools._ensure [reportArgumentType]": 1,
-    "BrowserTools._ensure [reportGeneralTypeIssues]": 2
+    "BrowserTools._ensure [reportArgumentType]": 1
   },
   "modules/harness/services/caller_service.py": {
     "CallerService.authenticate [reportOptionalMemberAccess]": 3

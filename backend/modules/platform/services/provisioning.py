@@ -10,7 +10,7 @@ from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
 from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
 from modules.platform.services.realm_members import seed_default_roles
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.provisioning")
 
 
 class ProvisioningService:

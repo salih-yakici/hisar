@@ -203,7 +203,7 @@ def test_modules_import_each_other_only_through_contract():
 
 def test_apps_layer_rule_catches_an_example(tmp_path):
     for rel, body in {"apps/p/main.py": "import modules.m.adapters.x\n",          # bağlama: hepsi
-                      "apps/p/wiring/m.py": "import modules.m.repositories.x\n",  # bağlama: hepsi
+                      "apps/p/wiring/m.py": "import modules.m.adapters.y\n",  # bağlama: hepsi
                       "apps/p/api/r.py": "import modules.m.services.s\nimport modules.m.adapters.x\n",
                       "apps/p/views/v.py": "import modules.m.ports\nimport modules.m.domain.d\n",
                       "apps/p/commands/c.py": "def run():\n    import modules.m.services.s\n"}.items():
@@ -273,7 +273,7 @@ def test_module_layers_and_no_relative_escape():
             imports = set(re.findall(r"^\s*(?:from|import)\s+([\w.]+)", text, re.MULTILINE))
             if layer == "api":
                 bad += [f"{_rel(f)} → {i}" for i in imports
-                        if i.startswith((f"modules.{module.name}.adapters", f"modules.{module.name}.repositories"))]
+                        if i.startswith(f"modules.{module.name}.adapters")]
     assert not bad, f"Modül katman ihlali (§4): {bad}"
     assert_baseline("domain_imports", arch_rules.layer_violations(BACKEND, "domain"))
     assert_baseline("services_imports", arch_rules.layer_violations(BACKEND, "services"))

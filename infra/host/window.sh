@@ -19,13 +19,13 @@ drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@";
 window_plan() {  # işaret dosyaları (affected.py) + bayraklar → PLAN_DRAIN / PLAN_MAINTENANCE
   if [[ ${FORCE_DRAIN:-0} == 1 ]]; then PLAN_DRAIN=1; fi
   if [[ ${FORCE_MAINTENANCE:-0} == 1 || ${PLAN_DRAIN:-0} == 1 ]]; then PLAN_MAINTENANCE=1; fi
-  if [[ ${TEMIZ:-0} == 1 ]]; then PLAN_DRAIN=0; PLAN_MAINTENANCE=0; fi       # temiz kurulum: veri zaten sıfırdan
+  if [[ ${CLEAN:-0} == 1 ]]; then PLAN_DRAIN=0; PLAN_MAINTENANCE=0; fi       # temiz kurulum: veri zaten sıfırdan
   return 0
 }
 
 drain_state_guard() {  # güncellemenin başında: önceki güncelleme yarım kaldıysa hiçbir şey değişmeden dur
   [[ -f "$DRAIN_STATE" ]] || return 0
-  if [[ ${TEMIZ:-0} == 1 ]]; then
+  if [[ ${CLEAN:-0} == 1 ]]; then
     echo "  Önceki güncellemenin durum kaydı var; temiz kurulumda silinecek ($DRAIN_STATE)."
     return 0
   fi
@@ -136,7 +136,7 @@ maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama se
   make db-service-roles
   make migrate
   adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
-  if kok_var; then
+  if has_root_token; then
     make bao-bootstrap
   else
     echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."

@@ -14,7 +14,7 @@ _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
 log = logging.getLogger("hisar.db")
 
 
-def _dynamic(url: str) -> DbCredentials | None:
+def _rotating_credentials(url: str) -> DbCredentials | None:
     """Uygulama adresi (DATABASE_URL) kasadaki parolayla mı açılır (SR); başka adres (hisar_ops, göç) statik."""
     app = get_settings().database_url
     same = bool(app) and make_url(url).render_as_string(hide_password=False) == make_url(app).render_as_string(
@@ -25,7 +25,7 @@ def _dynamic(url: str) -> DbCredentials | None:
 def vault_credentials(url: str | None) -> DbCredentials | None:
     """Adres kasadaki parolayla açılıyorsa kimlik kaynağı (okuma iş parçacığı başlamış); değilse None. SQLAlchemy
     dışındaki havuzlar (LangGraph checkpoint, psycopg) bağlantı başına bundan okur."""
-    creds = _dynamic(url) if url else None
+    creds = _rotating_credentials(url) if url else None
     if creds:
         creds.start()
     return creds
@@ -57,7 +57,7 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
         raise RuntimeError("DATABASE_URL tanımlı değil (infra/.env)")
     # 3. tur Z2: hata mesajında SQL parametreleri (e-posta, 1.3'te doküman metni) olmasın
     kwargs.setdefault("hide_parameters", True)
-    creds = _dynamic(url)
+    creds = _rotating_credentials(url)
     engine = create_async_engine(url, **kwargs)
     if creds:
         _use_credentials(engine.sync_engine, creds)
@@ -67,7 +67,7 @@ def make_engine(url: str | None = None, **kwargs) -> AsyncEngine:
 def make_sync_engine(url: str, **kwargs) -> Engine | None:
     """DBOS sistem veritabanı (eşzamanlı, psycopg) için aynı kimlik kaynağı; kasa parolası yoksa None (DBOS adresten
     kendi motorunu kurar)."""
-    creds = _dynamic(url)
+    creds = _rotating_credentials(url)
     if not creds:
         return None
     engine = create_engine(make_url(url).set(drivername="postgresql+psycopg"), hide_parameters=True,

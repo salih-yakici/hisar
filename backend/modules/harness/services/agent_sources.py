@@ -20,7 +20,7 @@ from modules.harness.contract import AgentInfo, AgentSource, ConfigSchema, Resol
 from modules.marketplace.contract import InstalledAgent, InstalledAgents, InstallStatus, PackageKind
 from modules.studio.contract import AssistantCatalog, AssistantSummary, Definition, Skill, skill_from_md
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.agent")
 _SCALAR = ("text", "number", "boolean", "select")
 
 

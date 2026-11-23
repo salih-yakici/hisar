@@ -82,8 +82,8 @@ def plan(paths: list[str], limits_diff: str = "") -> Plan:
 
 
 def shell(p: Plan) -> str:
-    flags = {"FULL": p.full, "UYGULAMA": p.app, "PORTAL": p.portal, "MODELLER": p.models, "IZLEME": p.monitoring,
-             "LANGFUSE": p.observability, "KISIT_SYNC": p.limits_sync, "KASA": p.vault,
+    flags = {"FULL": p.full, "APP": p.app, "PORTAL": p.portal, "MODELS": p.models, "MONITORING": p.monitoring,
+             "LANGFUSE": p.observability, "LIMITS_SYNC": p.limits_sync, "VAULT": p.vault,
              "DRAIN": p.drain, "MAINTENANCE": p.maintenance}
     lines = [f"PLAN_{k}={int(v)}" for k, v in flags.items()]
     lines.append("PLAN_UNKNOWN=" + _quote(" ".join(p.unknown[:5])))

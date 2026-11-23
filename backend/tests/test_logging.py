@@ -1,6 +1,8 @@
 """Sistem logları standardı (ANAYASA §4.3) — AST ile denetim. Kapsam: backend/ ve evals/.
 
 1. Olay adı sabit bir dizedir: `alan.olay` (küçük harf, nokta ayrımlı). Değişken değerler `extra=` alanında.
+2. Logger adı sabit `hisar.<alan>` dizesidir; `getLogger(__name__)` yazılmaz (ADR-097). Yapılandırma dosyası
+   (`hisar_core/log.py`) bağımlılık logger'larını adıyla ayarlar; argümansız çağrı kök logger'dır.
 5. Hata ele alınır: `except Exception` / `BaseException` bloğu ya yeniden yükseltir ya da `exc_info` ile loglar;
    `contextlib.suppress(Exception | BaseException)` sessiz yutmadır, yazılmaz (dar tür: ör. `OSError`; DZ3 A5).
 6. İçerik loglanmaz: `extra=` anahtarları içerik taşıyan adlardan olamaz (§7.7).
@@ -15,6 +17,8 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 EVALS = BACKEND.parent / "evals"
 EVENT = re.compile(r"^[a-z_]+(\.[a-z_]+)+$")
+LOGGER_NAME = re.compile(r"^hisar(\.[a-z_]+)+$")
+LOGGER_CONFIG = "hisar_core/log.py"
 LEVELS = {"debug", "info", "warning", "error", "exception", "critical"}
 CONTENT_KEYS = {"content", "prompt", "text", "body", "answer", "messages", "message_text", "query", "question",
                 "arguments", "args", "output", "result", "response", "document", "chunk", "snippet", "instructions"}
@@ -111,6 +115,26 @@ def test_event_names_are_constant_dotted():
             if not (isinstance(first, ast.Constant) and isinstance(first.value, str) and EVENT.match(first.value)):
                 bad.append(f"{path}:{c.lineno}")
     assert bad == [], "olay adı sabit `alan.olay` dizesi; değerler extra= alanında (ANAYASA §4.3 m1)"
+
+
+def _bad_logger_names(tree: ast.Module) -> list[int]:
+    """`getLogger(x)`: x sabit `hisar.<alan>` değilse satır numarası (argümansız çağrı kök logger, serbest)."""
+    return [n.lineno for n in ast.walk(tree)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "getLogger"
+            and (n.args or n.keywords)
+            and not (n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
+                     and LOGGER_NAME.match(n.args[0].value))]
+
+
+def test_logger_names_are_hisar_area():
+    bad = [f"{path}:{line}" for path, tree in SOURCES if path != LOGGER_CONFIG for line in _bad_logger_names(tree)]
+    assert bad == [], "logger adı sabit `hisar.<alan>`; getLogger(__name__) yazılmaz (ANAYASA §4.3 m2, ADR-097)"
+
+
+def test_bad_logger_name_is_caught():
+    tree = ast.parse('import logging\na = logging.getLogger(__name__)\nb = logging.getLogger("hisar.jobs")\n'
+                     'c = logging.getLogger()\nd = logging.getLogger("uvicorn")\n')
+    assert _bad_logger_names(tree) == [2, 5]
 
 
 def test_extra_has_no_content_keys():

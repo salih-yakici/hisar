@@ -94,7 +94,7 @@ make() {
   if [[ "$*" == *jobs-resume* ]]; then cat > "$INFRA/resumed"; fi
   return 0
 }
-kok_var() { true; }
+has_root_token() { true; }
 source "@HOST@/window.sh"
 """.replace("@HOST@", str(HOST)).replace("@OLD@", OLD).replace("@NEW@", NEW)
 
@@ -177,7 +177,7 @@ def test_existing_state_stops_the_update_before_any_change(tmp_path):
     rc, calls, out = _window(tmp_path, "drain_state_guard\nmake up\n")
     assert rc != 0 and calls == [] and OLD in out and "--resume-drain-state" in out
     assert _window(tmp_path, "drain_state_guard\n", RESUME_DRAIN_STATE="1")[0] == 0
-    assert _window(tmp_path, "drain_state_guard\n", TEMIZ="1")[0] == 0
+    assert _window(tmp_path, "drain_state_guard\n", CLEAN="1")[0] == 0
 
 
 def test_first_recorded_image_is_kept_across_builds(tmp_path):
@@ -189,7 +189,7 @@ def test_first_recorded_image_is_kept_across_builds(tmp_path):
 @pytest.mark.parametrize(("flags", "expected"), [
     ("PLAN_DRAIN=1 PLAN_MAINTENANCE=0", "1 1"), ("PLAN_DRAIN=0 PLAN_MAINTENANCE=1", "0 1"),
     ("PLAN_DRAIN=0 PLAN_MAINTENANCE=0", "0 0"), ("PLAN_DRAIN=0 PLAN_MAINTENANCE=0 FORCE_DRAIN=1", "1 1"),
-    ("PLAN_DRAIN=0 PLAN_MAINTENANCE=0 FORCE_MAINTENANCE=1", "0 1"), ("PLAN_DRAIN=1 PLAN_MAINTENANCE=1 TEMIZ=1", "0 0")])
+    ("PLAN_DRAIN=0 PLAN_MAINTENANCE=0 FORCE_MAINTENANCE=1", "0 1"), ("PLAN_DRAIN=1 PLAN_MAINTENANCE=1 CLEAN=1", "0 0")])
 def test_window_plan_flags(tmp_path, flags, expected):
     rc, _, out = _window(tmp_path, f'{flags.replace(" ", "; ")}; window_plan; echo "PLAN $PLAN_DRAIN $PLAN_MAINTENANCE"\n')
     assert rc == 0 and f"PLAN {expected}" in out

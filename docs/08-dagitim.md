@@ -608,7 +608,7 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
   (`hisar-backend:local`'in eski imaj kimliği durum kaydına, sonra `dc --profile app build` ve `make sandbox-image`,
   eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, `dc --profile app stop`; Postgres,
   Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
-  (yalnızca kök belirteci varsa, `kok_var`; kasa yapılandırması değişip kök yoksa betik Plan'da zaten durur, pencere
+  (yalnızca kök belirteci varsa, `has_root_token`; kasa yapılandırması değişip kök yoksa betik Plan'da zaten durur, pencere
   açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,
   `list_schedules` ile doğrulanır) → durum kaydı silinir. Normal "Uygulama" adımı bu yolda ayrıca çalışmaz.
 - **Kuyruk boşaltma:** `dc stop traefik` ile dış giriş kapanır; `make jobs-drain` yeni imajdan tek seferlik

@@ -17,7 +17,7 @@ from modules.platform.domain.users import ensure_not_last_owner, require_can_ass
 from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
 from modules.platform.services.access_projection import record_access
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.users")
 INVITE_BUCKET = RateBucket("invite", PER_DAY, "invites_per_day")
 
 

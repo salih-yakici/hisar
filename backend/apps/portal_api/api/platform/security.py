@@ -17,7 +17,7 @@ from modules.platform.services.access import AccessService
 from modules.platform.services.org_tokens import OrgTokens
 
 _SESSION = "hisar_session"
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.portal")
 _LOGIN = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır

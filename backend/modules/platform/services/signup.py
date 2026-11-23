@@ -12,7 +12,7 @@ from modules.platform.domain.session import SessionData
 from modules.platform.domain.tenant import is_reserved_slug, normalize_company_name
 from modules.platform.ports import PlatformScope, RateLimiter, TenantDirectory
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.signup")
 
 SIGNUP_BUCKET = RateBucket("signup", PER_HOUR, "signup_per_hour_per_ip")
 _OPEN = {TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING}

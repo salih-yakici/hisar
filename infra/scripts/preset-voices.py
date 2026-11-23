@@ -5,14 +5,14 @@ YAML). Sesler yapay, kimsenin sesi değil; rıza gerekmez. Yalnızca standart k�
 
   # 1) Denemeleri üret (Hisar'ın kendi ses API'sinden; anahtar ortamdan, ekrana yazılmaz):
   export HISAR_TTS_KEY=...           # kurumun API anahtarı (tts izinli)
-  python3 infra/scripts/preset-voices.py generate --api https://api.bulutpark.cloud --deneme 3
+  python3 infra/scripts/preset-voices.py generate --api https://api.bulutpark.cloud --attempts 3
   #    → preset-voices/<ad>-<n>.wav  (dinle: hangisi iyi?)
 
   # 2) Seçilenleri kataloğa al (WAV + YAML yazar; commit ve güncelleme sonra):
   python3 infra/scripts/preset-voices.py select ebru=2 emre=1 duru=3
 
 Parantez okunuyorsa (ses tarifi seslendiriliyorsa) tarif modele ulaşmıyor demektir: seçim yapma, TL'ye bildir.
-Türkçe tarif işe yaramazsa `--ingilizce` ile İngilizce tarif denenir; okunan metin Türkçe kalır.
+Türkçe tarif işe yaramazsa `--english` ile İngilizce tarif denenir; okunan metin Türkçe kalır.
 """
 from __future__ import annotations
 
@@ -61,8 +61,8 @@ def generate(args: argparse.Namespace) -> None:
         sys.exit("HISAR_TTS_KEY ortam değişkeni gerekli (kurumun tts izinli API anahtarı)")
     OUT.mkdir(exist_ok=True)
     for name, (label, _, _, _, tr, en) in VOICES.items():
-        prompt = en if args.ingilizce else tr
-        for n in range(1, args.deneme + 1):
+        prompt = en if args.english else tr
+        for n in range(1, args.attempts + 1):
             body = json.dumps({"input": f"({prompt}){TEXT}", "normalize": False, "response_format": "wav"}).encode()
             request = urllib.request.Request(f"{args.api.rstrip('/')}/v1/audio/speech", data=body, method="POST",
                                              headers={"Authorization": f"Bearer {key}",
@@ -78,7 +78,7 @@ def generate(args: argparse.Namespace) -> None:
 
 def pick(args: argparse.Namespace) -> None:
     (CATALOG / "samples").mkdir(exist_ok=True)
-    for choice in args.secim:
+    for choice in args.choices:
         match = re.fullmatch(r"([a-z]+)=(\d+)", choice)
         if not match or match.group(1) not in VOICES:
             sys.exit(f"anlaşılmadı: {choice!r} (ör. ebru=2; sesler: {', '.join(VOICES)})")
@@ -100,14 +100,14 @@ def pick(args: argparse.Namespace) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = parser.add_subparsers(dest="komut", required=True)
+    sub = parser.add_subparsers(dest="command", required=True)
     gen = sub.add_parser("generate", help="her ses için denemeleri üret")
     gen.add_argument("--api", default=os.environ.get("HISAR_API_URL", "https://api.bulutpark.cloud"))
-    gen.add_argument("--deneme", type=int, default=3)
-    gen.add_argument("--ingilizce", action="store_true", help="tarif İngilizce (metin yine Türkçe)")
+    gen.add_argument("--attempts", type=int, default=3)
+    gen.add_argument("--english", action="store_true", help="tarif İngilizce (metin yine Türkçe)")
     gen.set_defaults(run=generate)
     sel = sub.add_parser("select", help="seçilen denemeleri kataloğa al")
-    sel.add_argument("secim", nargs="+", help="ad=deneme, ör. ebru=2")
+    sel.add_argument("choices", nargs="+", help="ad=deneme, ör. ebru=2")
     sel.set_defaults(run=pick)
     args = parser.parse_args()
     args.run(args)

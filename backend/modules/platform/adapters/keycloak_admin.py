@@ -16,7 +16,7 @@ import httpx
 
 from hisar_core.errors import AppError, Shared
 
-log = logging.getLogger(__name__)
+log = logging.getLogger("hisar.keycloak")
 TOKEN_EARLY_S = 30          # belirteç süresi bitmeden bu kadar önce yenilenir
 ASSERTION_TTL_S = 60        # istemci JWT'sinin ömrü
 ADMIN_OK = (200, 201, 204)

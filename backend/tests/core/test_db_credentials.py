@@ -149,6 +149,6 @@ def test_only_the_app_url_uses_vault_credentials(monkeypatch):
     monkeypatch.setattr(core_db, "db_credentials", lambda: creds)
     monkeypatch.setattr(core_db, "get_settings",
                         lambda: SimpleNamespace(database_url="postgresql+psycopg://postgres:5432/hisar"))
-    assert core_db._dynamic("postgresql+psycopg://postgres:5432/hisar") is creds
-    assert core_db._dynamic("postgresql+psycopg://hisar_ops:x@postgres:5432/hisar") is None
+    assert core_db._rotating_credentials("postgresql+psycopg://postgres:5432/hisar") is creds
+    assert core_db._rotating_credentials("postgresql+psycopg://hisar_ops:x@postgres:5432/hisar") is None
     assert core_db.make_sync_engine("postgresql+psycopg://hisar_ops:x@postgres:5432/hisar") is None
