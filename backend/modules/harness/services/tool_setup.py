@@ -8,7 +8,7 @@ import logging
 import re
 import uuid
 from dataclasses import replace
-from typing import Literal
+from typing import Any, Literal
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -245,8 +245,8 @@ class ToolSetup:
         return BUILTIN_HINTS.get(name, {}).get(status)
 
     @staticmethod
-    async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict], timeout_s: int,
-                       run: str | None = None) -> list[dict]:
+    async def prefetch(toolbox: Toolbox, result: AgentResult, messages: list[dict[str, Any]], timeout_s: int,
+                       run: str | None = None) -> list[dict[str, Any]]:
         """İlk aramayı ajan yapar; model sonucu bir araç çağrısı gibi görür (yeniden arama yapabilir)."""
         args = {"query": current_question(messages)[-500:]}   # en yeni söz korunur
         cited, error = len(toolbox.sources), None
@@ -287,7 +287,7 @@ def safe_name(name: str) -> str:
     return base[:120]
 
 
-def delegate_schema(delegates: dict[str, str]) -> dict:
+def delegate_schema(delegates: dict[str, str]) -> dict[str, Any]:
     """`ask_assistant`: kurumun başka asistanına soru (ADR-047). Açıklama, yöneticinin "ne zaman" metinlerinden."""
     when = "; ".join(f"{slug}: {text}" for slug, text in delegates.items())
     return {"type": "function", "function": {

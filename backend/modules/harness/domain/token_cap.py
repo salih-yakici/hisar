@@ -1,9 +1,11 @@
+from typing import Any
+
 from hisar_core.errors import AppError
 
 _FIELDS = ("max_tokens", "max_completion_tokens")
 
 
-def apply_output_cap(body: dict, cap: int) -> dict:
+def apply_output_cap(body: dict[str, Any], cap: int) -> dict[str, Any]:
     """Çıktı tokeni tavanı (docs/11). Aşımda kesilmiş cevap değil, hata.
 
     İstek tavanı aşıyorsa reddedilir; hiç sınır vermemişse tavan yazılır ki model

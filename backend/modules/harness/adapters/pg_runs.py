@@ -12,7 +12,7 @@ import json
 from typing import Any, Literal
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -20,6 +20,7 @@ from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import ASSISTANT_PREFIX
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.ports import run_job
 
@@ -42,8 +43,8 @@ def api_status(status: str, required_action: object) -> AgentRunStatus:
     return AgentRunStatus(_FROM_DB[status])
 
 
-def _json(v: Any) -> dict | None:
-    return v if v is None or isinstance(v, dict) else json.loads(v)
+def _json(v: Any) -> dict[str, Any] | None:
+    return v if v is None or is_object(v) else json.loads(v)
 
 
 def _slug(model: str) -> str | None:
@@ -51,7 +52,7 @@ def _slug(model: str) -> str | None:
     return model.removeprefix(ASSISTANT_PREFIX).split("@")[0][:80] or None
 
 
-def _run(r) -> Run:
+def _run(r: Row[Any]) -> Run:
     required = _json(r.required_action)
     return Run(r.id, r.tenant_id, r.key_ref, r.key_alias, r.model, api_status(r.status, required), _json(r.input) or {},
                _json(r.output), required, r.error_code, r.created_at, r.updated_at, bool(r.durable), r.thread_id,
@@ -64,7 +65,7 @@ class PgRunStore:
         self._sessions, self._jobs = sessions, jobs
 
     async def create(self, tenant_id: UUID, key_ref: str, key_alias: str | None, model: str, status: str,
-                     input: dict) -> Run:
+                     input: dict[str, Any]) -> Run:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
                 INSERT INTO runs (tenant_id, key_ref, key_alias, model, status, input, channel, assistant_slug)
@@ -88,8 +89,8 @@ class PgRunStore:
                 {"t": tenant_id, "id": run_id, "task": task_id})).first()
         return _run(row) if row else None
 
-    async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict | None = None,
-                     required_action: dict | None = None, error_code: str | None = None) -> Run:
+    async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None = None,
+                     required_action: dict[str, Any] | None = None, error_code: str | None = None) -> Run:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
                 UPDATE runs SET status = :st, output = coalesce(CAST(:o AS jsonb), output),
@@ -102,8 +103,8 @@ class PgRunStore:
         return _run(row)
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
-                      input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
-                      thread_id: UUID | None = None, command: dict | None = None, channel: str = "api",
+                      input: dict[str, Any], key_sealed: str, files: dict[str, str], *, limit: int,
+                      thread_id: UUID | None = None, command: dict[str, Any] | None = None, channel: str = "api",
                       task_id: UUID | None = None) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             # Kiracı başına sınır (background_runs_per_tenant): eşzamanlı iki istek sınırı bir aşabilir; kabul
@@ -126,7 +127,7 @@ class PgRunStore:
         return _run(row)
 
     async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
-                               key_alias: str | None, model: str, input: dict) -> Run | None:
+                               key_alias: str | None, model: str, input: dict[str, Any]) -> Run | None:
         try:
             async with tenant_session(self._sessions, tenant_id) as s:
                 # İstek sürecinde yarım kalmış koşu (süreç düştü) thread'i kilitlemesin: bayatsa hata (interrupted)
@@ -194,7 +195,7 @@ class PgRunStore:
         return True
 
     async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_ref: str, key_sealed: str,
-                      command: dict) -> Run | None:
+                      command: dict[str, Any]) -> Run | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text(f"""
                 UPDATE runs SET status = 'pending', key_ref = :kr, key_sealed = :ks, command = CAST(:c AS jsonb)

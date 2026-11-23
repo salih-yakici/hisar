@@ -4,6 +4,7 @@ import uuid
 
 from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.tasks import FULL
 from modules.platform.contract import ApiKeys
 
@@ -18,7 +19,7 @@ class CallerService:
         purpose = _purpose(meta.get("purpose"))
         background = purpose == "portal-job"            # kullanıcısız portal işi: sohbet gibi, belirteçsiz (K3)
         purpose = "portal-chat" if background else purpose
-        embed = embed if purpose == "embed" and isinstance(embed := meta.get("embed"), dict) else {}
+        embed = embed if purpose == "embed" and is_object(embed := meta.get("embed")) else {}
         assistant = assistant if isinstance(assistant := embed.get("assistant"), str) else None
         if purpose == "embed" and not assistant:        # bozuk gömme anahtarı hiçbir şey çağırmaz
             raise AppError("invalid_api_key", 401, "API anahtarı geçersiz")

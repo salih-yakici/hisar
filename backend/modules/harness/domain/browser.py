@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 CONNECTION = "Web tarayıcısı"            # adımda ve onay kartında görünen ad
 CONNECTION_SLUG = "browser"
@@ -25,4 +26,5 @@ READ_ONLY_HINT = ("Bu asistanda tarayıcı salt okunur: adres açıp okursun; t�
 PAGE_CLEARED = "(Sayfa içeriği yer açmak için silindi; gerekiyorsa adresi yeniden aç.)"
 
 # Sabit sürümün şemaları (sürüm yükselince yeniden alınır; küme denetimi sunucuyla karşılaştırır)
-SCHEMAS: dict[str, dict] = json.loads(Path(__file__).with_name("browser_tools.json").read_text(encoding="utf-8"))
+SCHEMAS: dict[str, dict[str, Any]] = json.loads(
+    Path(__file__).with_name("browser_tools.json").read_text(encoding="utf-8"))

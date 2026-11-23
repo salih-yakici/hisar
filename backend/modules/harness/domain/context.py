@@ -5,6 +5,8 @@ Saf parçalar burada; token sayımı ve kırpma `services/token_budget.py`'de (l
 """
 from __future__ import annotations
 
+from typing import Any
+
 SAFETY_TOKENS = 1024          # tahmin hatası + şablon payı
 COMPACTED = "(önceki araç sonucu kısaltıldı: bağlam sınırı)"
 # `context_too_long` (paylaşılan kod, hisar_core.errors.Shared) iletisi
@@ -16,7 +18,7 @@ def input_budget(context: int, output_cap: int, request_input_cap: int) -> int:
     return max(0, min(context - output_cap - SAFETY_TOKENS, request_input_cap))
 
 
-def current_question(messages: list[dict]) -> str:
+def current_question(messages: list[dict[str, Any]]) -> str:
     """Güncel soru: son asistan / araç iletisinden sonraki kullanıcı iletileri, sırayla birleştirilmiş. Sesli
     görüşmede kullanıcı duraklayıp sürdürünce araya girme yarım cevabı iptal eder ve bağlamda art arda kullanıcı
     iletileri kalır ("Anladım." · "Peki..." · "Sen kimdin?"); yalnızca sonuncusu soru sayılmaz."""

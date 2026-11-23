@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -37,7 +38,7 @@ class PgPendingActions:
         self._sessions, self._audit = sessions, audit           # denetim kaydı platform sözleşmesiyle (HS)
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
-                      arguments: dict, ttl_s: int, *, thread_id: str | None = None,
+                      arguments: dict[str, Any], ttl_s: int, *, thread_id: str | None = None,
                       tool_call_id: str | None = None, four_eyes: bool = False,
                       approvers: tuple[str, ...] = ()) -> PendingAction:
         expires = datetime.now(UTC) + timedelta(seconds=ttl_s)
@@ -112,6 +113,6 @@ class PgPendingActions:
                                                    _detail(approver, assistant_slug, connection_slug, tool), "user")
 
 
-def _detail(user: str, assistant: str, connection: str, tool: str) -> dict:
+def _detail(user: str, assistant: str, connection: str, tool: str) -> dict[str, Any]:
     """İçeriksiz: kim, hangi asistan, hangi sistemin hangi aracı. Argüman yok (ANAYASA §7.7)."""
     return {"by": user, "assistant": assistant, "connection": connection, "tool": tool[:120]}

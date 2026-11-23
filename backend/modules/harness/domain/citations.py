@@ -49,7 +49,7 @@ def repair_citations(answer: str, sources: list[Source]) -> str:
     if not sources:
         return answer
 
-    def replace(m: re.Match) -> str:
+    def replace(m: re.Match[str]) -> str:
         numbers = _match(m.group(1), sources)
         return "".join(f"[{n}]" for n in numbers) if numbers else m.group(0)
 

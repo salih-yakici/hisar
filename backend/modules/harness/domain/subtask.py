@@ -61,7 +61,7 @@ class SharedSessions:
     calls_left: int | None = None
 
 
-def tool_schema(assistant: AssistantDefinition) -> dict:
+def tool_schema(assistant: AssistantDefinition) -> dict[str, Any]:
     """`sub_task`: açıklama asistanın skill'lerini listeler (orkestratör seçer)."""
     when = "; ".join(f"{k.slug}: {k.description}" for k in assistant.skills)
     return {"type": "function", "function": {

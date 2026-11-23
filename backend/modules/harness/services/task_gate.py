@@ -4,6 +4,7 @@ Portal (kapı listesi, istek, onay) ve tetik (yeniden denetim) aynı yolu kullan
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 
 from hisar_core.limits import Limit
 from modules.connections.contract import AUTO_CHANNELS
@@ -21,7 +22,7 @@ from modules.harness.domain.autonomy import (
 from modules.harness.domain.tasks import AUTONOMOUS, FULL, AgentTask
 
 
-async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[list[GateCheck], dict]:
+async def gate_checks(uow, task: AgentTask, level: int = AUTONOMOUS) -> tuple[list[GateCheck], dict[str, Any]]:
     """Kapının satırları ve dondurulacak hâl (istek parmak izi için). Asistan yoksa / yayında değilse kural yok.
     `level` 4 (OT O4): araçlar onaylı yazma listesinden, ölçüm eşiği daha sıkı, kademe 3 geçmişi ve kurum izni."""
     full = level == FULL

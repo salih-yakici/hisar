@@ -23,6 +23,7 @@ from modules.harness.domain.agent import ActionDecision, ProposedAction, Step
 from modules.harness.domain.attachments import HEADER as ATTACHMENT_HEADER
 from modules.harness.domain.decision import DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
@@ -161,7 +162,8 @@ class WriteGate(AgentMiddleware):
         self._run.result.decision = ActionDecision(action_id, ActionStatus.APPROVED)
         return await handler(request)
 
-    async def _task_auto(self, binding: McpBinding, args: dict, call_id: str, ctx: RunContext) -> uuid.UUID | None:
+    async def _task_auto(self, binding: McpBinding, args: dict[str, Any], call_id: str,
+                         ctx: RunContext) -> uuid.UUID | None:
         """Kademe 3 görevde kurala uyan yazma (ADR-075): kullanıcı kimlikli bağlantı, bütçe ve tekrar koruması
         tutarsa onaysız çalışır ve kaydedilir (kayıt kimliği döner); tutmazsa None — yazma onaya düşer."""
         run, caller = self._run, ctx.caller
@@ -182,7 +184,7 @@ class WriteGate(AgentMiddleware):
         return await run.autonomy.record(tenant, task, ctx.run_id, binding.connection_slug, binding.tool, digest,
                                          caller.user or "", run.assistant.slug)
 
-    async def _dry_run(self, request: ToolCallRequest, binding: McpBinding, args: dict,
+    async def _dry_run(self, request: ToolCallRequest, binding: McpBinding, args: dict[str, Any],
                        ctx: RunContext) -> ToolMessage:
         """Kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmez; açıkça işaretli."""
         run = self._run
@@ -193,8 +195,8 @@ class WriteGate(AgentMiddleware):
                                  f"onayıyla şu çağrı yapılırdı: {binding.tool}("
                                  f"{json.dumps(args, ensure_ascii=False)[:500]}). Değişikliğin yapıldığını söyleme.")
 
-    async def _await_approval(self, binding: McpBinding, args: dict, call_id: str,
-                              ctx: RunContext) -> tuple[uuid.UUID, dict | None] | str:
+    async def _await_approval(self, binding: McpBinding, args: dict[str, Any], call_id: str,
+                              ctx: RunContext) -> tuple[uuid.UUID, dict[str, Any] | None] | str:
         """Onay için dur (ADR-044): işlem yazılır, çalıştırma `interrupt` ile durur; karar gelince aynı
         çalıştırma buradan sürer. Devamda düğüm baştan çalışır — öneri (thread, çağrı) ile tekildir."""
         run = self._run
@@ -235,7 +237,7 @@ class WriteGate(AgentMiddleware):
         kind, edited, note = kind_of(interrupt({"action_id": str(action_id)}))     # ilk geçişte burada durur
         if kind == DecisionKind.APPROVE:
             return action_id, None
-        if kind == DecisionKind.EDIT and isinstance(edited, dict):
+        if kind == DecisionKind.EDIT and is_object(edited):
             log.info("agent.tool", extra={"tool": "mcp", "ok": True, "decision": "edited"})
             return action_id, edited
         run.result.decision = ActionDecision(action_id, ActionStatus.REJECTED)
@@ -246,7 +248,7 @@ class WriteGate(AgentMiddleware):
                     f"{note}\nNota göre devam et; işlemi yapılmış gibi anlatma.")
         return "Kullanıcı bu işlemi onaylamadı; işlem YAPILMADI. Bunu kısaca belirt."
 
-    async def _denied(self, binding: McpBinding, args: dict, ctx: RunContext) -> str | None:
+    async def _denied(self, binding: McpBinding, args: dict[str, Any], ctx: RunContext) -> str | None:
         """Düzenlenen argüman kurum kuralına takılırsa (yalnızca `deny`) çalışmaz; mesaj modele döner."""
         verdict = evaluate_rules(await self._run.rules(ctx), binding.connection_slug, binding.tool, args,
                                  self._run.assistant.slug, ctx.channel, write=True)

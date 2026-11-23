@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -34,7 +34,7 @@ class ChatSource:
 @dataclass(frozen=True)
 class ChatStep:
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     ok: bool
     error: str | None = None          # başarısız adımın nedeni: unreachable | tool_error | timeout | failed | rejected
     pending: bool = False             # yazma aracı önerildi, kullanıcı onayı bekliyor (ADR-040)

@@ -99,8 +99,8 @@ class ResolvedAgent:
     version: int | str | None             # yayın sürümü, "draft", "test" ya da None (etkin yayın)
     definition: Definition
     collection_ids: tuple[UUID, ...] = ()
-    skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri; None = canlı depo
-    context: Mapping[str, object] = field(default_factory=dict)   # kiracının yapılandırma değerleri
+    skills_snapshot: dict[str, Any] | None = None   # yayın anındaki skill içerikleri; None = canlı depo
+    context: Mapping[str, object] = field(default_factory=dict[str, object])   # kiracının yapılandırma değerleri
     config_schema: ConfigSchema = ConfigSchema()
     sealed: bool = False
     hide_tools: bool = False              # mühürlü ajanda bağlı sistem araç adları da gizli (paketin işareti, MK4)
@@ -137,7 +137,7 @@ class ContextValidator(Protocol):
     async def validate(self, tenant_id: UUID, schema: ConfigSchema, values: Mapping[str, object]) -> dict[str, object]:
         ...
 
-    def json_schema(self, schema: ConfigSchema) -> dict:
+    def json_schema(self, schema: ConfigSchema) -> dict[str, Any]:
         """Panelin ve Agent Protocol'ün (`context_schema`) okuduğu JSON Schema."""
         ...
 
@@ -170,35 +170,35 @@ STREAM_MODES: tuple[StreamMode, ...] = ("messages-tuple", "custom", "values")   
 class RunContext(TypedDict, total=False):
     """Koşunun bağlamı (Agent Protocol `context`). Gövdeyi portal kurar; son kullanıcı değiştiremez."""
     hisar_channel: str                    # "eval" (değerlendirme) | "preview" (gömme önizlemesi)
-    hisar_eval: dict                      # değerlendirme: kayıtlı araç yanıtları (sahte araç ortamı, ADR-047)
+    hisar_eval: dict[str, Any]                      # değerlendirme: kayıtlı araç yanıtları (sahte araç ortamı, ADR-047)
     hisar_record: bool                    # değerlendirme kayıt kipi: okumalar canlı, yanıtlar döner
     hisar_workspace: str                  # kalıcı çalışma alanı = konuşma kimliği (ADR-053)
-    hisar_summary: dict                   # portal konuşmasının saklı özeti {text} (AM2); varsa geçmiş özetlenir
+    hisar_summary: dict[str, Any]         # portal konuşmasının saklı özeti {text} (AM2); varsa geçmiş özetlenir
     hisar_embed_session: str              # gömme ziyaretçi oturumu
     hisar_embed_user: str
     hisar_embed_write: bool
-    attachments: list                     # ekli dosyalar (ADR-038): {name, text, raw_key}
-    collection_ids: list                  # istenen koleksiyonlar (metin kimlik)
-    draft: dict                           # taslak asistan: {definition, collection_ids}
+    attachments: list[Any]                # ekli dosyalar (ADR-038): {name, text, raw_key}
+    collection_ids: list[Any]                  # istenen koleksiyonlar (metin kimlik)
+    draft: dict[str, Any]                           # taslak asistan: {definition, collection_ids}
 
 
 class RunValues(TypedDict):
     """Koşunun son durumu (`values`): cevap iletisi, Hisar ayrıntısı (kaynaklar, adımlar, onay, dosyalar,
     bulunamadı, kayıtlı yanıtlar) ve kullanım."""
-    messages: list[dict]                  # [{"type": "ai", "content": ...}]
-    hisar: dict
-    usage: dict | None
+    messages: list[dict[str, Any]]                  # [{"type": "ai", "content": ...}]
+    hisar: dict[str, Any]
+    usage: dict[str, Any] | None
 
 
 class Runs(Protocol):
     """Asistan koşusu. `key`: çağıranın kimliği (portal sohbet ya da gömme anahtarı); taşıma bilmez (B3)."""
 
-    async def wait(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
+    async def wait(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                    command: Command | None = None) -> RunValues:
         """Bitene ya da onay gerekene kadar bekler. Hata `AppError` (koduyla)."""
         ...
 
-    def stream(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
+    def stream(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                command: Command | None = None) -> AsyncIterator[StreamPart]:
         """`metadata`, `messages` (metin), `custom` (adım), `values` (son durum), `error`, `end` parçaları."""
         ...
@@ -275,43 +275,43 @@ class GateProbe(Protocol):
 class RunStats(Protocol):
     """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma."""
 
-    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict]:
+    async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict[str, Any]]:
         """Haftanın günü × saat, kurumun saat diliminde (`timezone`, IANA; DZ3 A5): dow 1–7, hour 0–23, runs."""
         ...
 
-    async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict]:
+    async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]:
         """Gün × kanal: day, channel, runs."""
         ...
 
-    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def reliability(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def reliability(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict]: ...
+    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None) -> list[dict]: ...
+    async def recent_errors(self, start: date, end: date, limit: int,
+                            slug: str | None = None) -> list[dict[str, Any]]: ...
 
     async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
-                        limit: int, before: datetime | None = None) -> list[dict]: ...
+                        limit: int, before: datetime | None = None) -> list[dict[str, Any]]: ...
 
-    async def get_run(self, run_id: UUID) -> dict | None: ...
+    async def get_run(self, run_id: UUID) -> dict[str, Any] | None: ...
 
-    async def end_users(self, start: date, end: date, limit: int) -> list[dict]:
+    async def end_users(self, start: date, end: date, limit: int) -> list[dict[str, Any]]:
         """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
         ...
 
-    async def users(self, start: date, end: date, limit: int) -> list[dict]:
-        """Portal üyesi kırılımı (KK): user_subject, runs, prompt_tokens, completion_tokens, errors, assistants,
-        last_at."""
+    async def users(self, start: date, end: date, limit: int) -> list[dict[str, Any]]:
+        """Portal üyesi (KK): user_subject, runs, prompt_tokens, completion_tokens, errors, assistants, last_at."""
         ...
 
-    async def value(self, start: date, end: date) -> list[dict]:
+    async def value(self, start: date, end: date) -> list[dict[str, Any]]:
         """Değer raporu (KK-C): assistant_slug, done, task_runs, people (değerlendirme / önizleme hariç)."""
         ...
 
@@ -347,7 +347,7 @@ class WebhookSettings(Protocol):
 
     async def activate(self, webhook_id: UUID) -> None: ...
 
-    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict) -> UUID:
+    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
         """Ön koşul: webhook çağıranın kurumunda olmalı; değilse yazım reddedilir, hata türü tanımsız (göç 0041
         bileşik FK). Çağıran kimliği kendi kurumunun listesinden alır."""
         ...

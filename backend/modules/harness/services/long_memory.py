@@ -120,7 +120,7 @@ class LongMemory:
     task_id: str | None = None                  # görev koşusu: o görevin notları (remember / recall)
     task_items: int = 0                         # kurumun `task_memory_items` sınırı
 
-    def schemas(self) -> list[dict]:
+    def schemas(self) -> list[dict[str, Any]]:
         return [*([REMEMBER_USER_SCHEMA] if self.user_on else []),
                 *([PROPOSE_MEMORY_SCHEMA] if self.assistant_on and self.can_propose else []),
                 *([REMEMBER_SCHEMA, RECALL_SCHEMA] if self.task_id else [])]
@@ -148,7 +148,7 @@ class LongMemory:
         lines += [f"- (kullanıcı) {_quoted(n)}" for n in mine] + [f"- (asistan) {_quoted(n)}" for n in shared]
         return "\n".join([*lines, NOTES_CLOSE])
 
-    async def _save(self, namespace: tuple[str, ...], step: str, args: dict) -> str:
+    async def _save(self, namespace: tuple[str, ...], step: str, args: dict[str, Any]) -> str:
         note = " ".join(str(args.get("note", "")).split())[:self.note_chars]
         if not note:
             return "Araç başarısız: not boş olamaz."
@@ -174,24 +174,24 @@ class LongMemory:
         if self.add_step is not None:
             await self.add_step(Step(step, {"note": note}, ok, None if ok else "failed"))
 
-    def tools(self) -> dict[str, tuple[dict, Callable[[dict], Awaitable[str]]]]:
+    def tools(self) -> dict[str, tuple[dict[str, Any], Callable[[dict[str, Any]], Awaitable[str]]]]:
         """Yalnızca bu koşuda yetkili araçlar kayıtlı olur: şemada olmayan araç çalışmaz."""
         run = {REMEMBER_USER: self.remember_user, PROPOSE_MEMORY: self.propose, REMEMBER: self.remember,
                RECALL: self.recall}
         return {s["function"]["name"]: (s, run[s["function"]["name"]]) for s in self.schemas()}
 
-    async def remember_user(self, args: dict) -> str:
+    async def remember_user(self, args: dict[str, Any]) -> str:
         if not self.user_on:
             return NOT_ALLOWED
         return await self._save(user_namespace(self.tenant, self.user, self.slug), REMEMBER_USER, args)
 
-    async def propose(self, args: dict) -> str:
+    async def propose(self, args: dict[str, Any]) -> str:
         if not (self.assistant_on and self.can_propose):
             return NOT_ALLOWED
         return await self._save(assistant_namespace(self.tenant, self.slug), PROPOSE_MEMORY, args)
 
 
-    async def remember(self, args: dict) -> str:
+    async def remember(self, args: dict[str, Any]) -> str:
         if not self.task_id:
             return NOT_ALLOWED
         key = " ".join(str(args.get("key", "")).split())[:KEY_MAX]
@@ -209,7 +209,7 @@ class LongMemory:
         log.info("agent.tool", extra={"tool": REMEMBER, "ok": True})
         return f"Kaydedildi: {key}"
 
-    async def recall(self, args: dict) -> str:
+    async def recall(self, args: dict[str, Any]) -> str:
         if not self.task_id:
             return NOT_ALLOWED
         items = await self.store.asearch(task_namespace(self.task_id), limit=RECALL_MAX)
@@ -224,7 +224,7 @@ class LongMemory:
             await self.add_step(step)
 
 
-def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict:
+def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict[str, Any]:
     """Store'un anlamsal dizini; gömme çağıranın anahtarıyla. Vektör boyunu (`dims`) store fabrikası ekler (bağlamada
     models.toml'dan)."""
     async def many(texts: list[str]) -> list[list[float]]:
@@ -262,7 +262,7 @@ async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed:
                       assistant_name=assistant.name, member=member)
 
 
-async def memory_context(memory: LongMemory | None, messages: list[dict]) -> tuple[str, ...]:
+async def memory_context(memory: LongMemory | None, messages: list[dict[str, Any]]) -> tuple[str, ...]:
     """Ortam bölümüne giden satırlar: yazma kuralı ve soruyla ilgili notlar."""
     if memory is None:
         return ()

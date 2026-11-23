@@ -4,6 +4,9 @@ bir kullanıcı iletisi olarak modele gider (koruma kuralları taranır; ön ara
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
+
+from modules.harness.domain.json_shapes import is_array, is_object
 
 ATTACHMENTS_MAX = 10                 # savunma: portal ileti başına 3, konuşma toplamı karakterle sınırlı
 TEXT_MAX = 200_000
@@ -18,13 +21,14 @@ class Attachment:
     text: str
     raw_key: str | None = None     # kod çalıştırması için saklanan ham dosya (ADR-042); yalnızca kiracı öneki
 
-def read_attachments(body: dict) -> list[Attachment]:
-    raw = (body.get("metadata") or {}).get("attachments") if isinstance(body.get("metadata"), dict) else None
+def read_attachments(body: dict[str, Any]) -> list[Attachment]:
+    meta = body.get("metadata")
+    items = meta.get("attachments") if is_object(meta) else None
     out: list[Attachment] = []
-    for item in raw if isinstance(raw, list) else []:
-        if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("text"), str):
-            raw = raw if isinstance(raw := item.get("raw_key"), str) else None
-            out.append(Attachment(item["name"][:255], item["text"][:TEXT_MAX], raw[:300] if raw else None))
+    for item in items if is_array(items) else []:
+        if is_object(item) and isinstance(name := item.get("name"), str) and isinstance(text := item.get("text"), str):
+            key = raw if isinstance(raw := item.get("raw_key"), str) else None
+            out.append(Attachment(name[:255], text[:TEXT_MAX], key[:300] if key else None))
     return out[:ATTACHMENTS_MAX]
 
 

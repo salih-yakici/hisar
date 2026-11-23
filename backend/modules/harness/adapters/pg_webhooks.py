@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
 from modules.harness.contract import webhook_job
+from modules.harness.domain.json_shapes import is_object
 from modules.platform.contract import AuditLogFor
 
 
@@ -33,7 +35,7 @@ class PgWebhooks:
                 SELECT id FROM tenant_webhooks WHERE tenant_id = :t AND url = :u AND status = 'active'
                  ORDER BY created_at LIMIT 1"""), {"t": tenant_id, "u": url})).scalar()
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
         if self._jobs is None:
             raise RuntimeError("webhook teslim kuyruğu bağlanmadı (PgWebhooks jobs)")
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -45,7 +47,7 @@ class PgWebhooks:
             await DbosJobs(s, self._jobs).enqueue(webhook_job(tenant_id, delivery_id))
             return delivery_id
 
-    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
+    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:
         async with tenant_session(self._sessions, tenant_id) as s:
             row = (await s.execute(text("""
                 SELECT d.event, d.payload, d.attempts, d.status, d.webhook_id, w.url, w.secret, w.status AS w_status
@@ -54,7 +56,7 @@ class PgWebhooks:
                  WHERE d.tenant_id = :t AND d.id = :id"""), {"t": tenant_id, "id": delivery_id})).first()
         if row is None:
             return None
-        payload = row.payload if isinstance(row.payload, dict) else json.loads(row.payload)
+        payload = row.payload if is_object(row.payload) else json.loads(row.payload)
         return {"event": row.event, "payload": payload, "attempts": row.attempts, "status": row.status,
                 "webhook_id": row.webhook_id, "url": row.url, "secret": row.secret, "webhook_status": row.w_status}
 

@@ -11,13 +11,14 @@ import json
 import time
 import uuid
 from collections.abc import AsyncIterator
-from typing import Protocol
+from typing import Any, Protocol
 
 from hisar_core.errors import AppError
 from modules.harness.domain.assistant import AGENT_ID_PREFIXES
+from modules.harness.domain.json_shapes import is_object
 
 
-def values(completion: dict, answer: str | None = None) -> dict:
+def values(completion: dict[str, Any], answer: str | None = None) -> dict[str, Any]:
     """Koşunun son durumu (Agent Protocol `values`, sözleşmede `RunValues`)."""
     content = answer if answer is not None else completion["choices"][0]["message"].get("content") or ""
     return {"messages": [{"type": "ai", "content": content}], "hisar": completion.get("metadata") or {},
@@ -27,9 +28,9 @@ def values(completion: dict, answer: str | None = None) -> dict:
 class Encoder(Protocol):
     def start(self) -> bytes: ...
     def delta(self, text: str) -> bytes: ...
-    def step(self, item: dict) -> bytes: ...
-    def done(self, completion: dict, answer: str) -> bytes: ...
-    def error(self, error: dict) -> bytes: ...
+    def step(self, item: dict[str, Any]) -> bytes: ...
+    def done(self, completion: dict[str, Any], answer: str) -> bytes: ...
+    def error(self, error: dict[str, Any]) -> bytes: ...
     def end(self) -> bytes: ...
 
 
@@ -42,7 +43,7 @@ class OpenAIChunks:
         self._base = {"id": f"chatcmpl-hisar-{uuid.uuid4().hex}", "object": "chat.completion.chunk",
                       "created": int(time.time()), "model": model}
 
-    def _chunk(self, delta: dict, finish: str | None = None, **extra: object) -> bytes:
+    def _chunk(self, delta: dict[str, Any], finish: str | None = None, **extra: object) -> bytes:
         return _data(self._base | {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]} | extra)
 
     def start(self) -> bytes:
@@ -51,13 +52,13 @@ class OpenAIChunks:
     def delta(self, text: str) -> bytes:
         return self._chunk({"content": text})
 
-    def step(self, item: dict) -> bytes:
+    def step(self, item: dict[str, Any]) -> bytes:
         return self._chunk({}, hisar=item)
 
-    def done(self, completion: dict, answer: str) -> bytes:
+    def done(self, completion: dict[str, Any], answer: str) -> bytes:
         return self._chunk({}, "stop", usage=completion["usage"], metadata=completion["metadata"] | {"answer": answer})
 
-    def error(self, error: dict) -> bytes:
+    def error(self, error: dict[str, Any]) -> bytes:
         return _data({"error": error})
 
     def end(self) -> bytes:
@@ -78,13 +79,13 @@ class AgentProtocolParts:
     def delta(self, text: str) -> bytes:
         return self._event("messages", [{"type": "AIMessageChunk", "content": text, "id": self._message_id}, {}])
 
-    def step(self, item: dict) -> bytes:
+    def step(self, item: dict[str, Any]) -> bytes:
         return self._event("custom", item)
 
-    def done(self, completion: dict, answer: str) -> bytes:
+    def done(self, completion: dict[str, Any], answer: str) -> bytes:
         return self._event("values", values(completion, answer))
 
-    def error(self, error: dict) -> bytes:
+    def error(self, error: dict[str, Any]) -> bytes:
         # LangGraph sunucusunun hata olayı: {"error": <kod>, "message": ...}; Hisar ayrıntısı (`details`) eklenir
         return self._event("error", {"error": error.get("code"), "message": error.get("message"),
                                      **({"details": error["details"]} if error.get("details") else {})})
@@ -93,7 +94,7 @@ class AgentProtocolParts:
         return self._event("end", None)
 
 
-async def single_parts(completion: dict) -> AsyncIterator[bytes]:
+async def single_parts(completion: dict[str, Any]) -> AsyncIterator[bytes]:
     """Akış kapalıyken (platform ya da asistan) tek seferlik cevap Agent Protocol akışı olarak."""
     parts = AgentProtocolParts()
     yield parts.start()
@@ -105,11 +106,11 @@ _ACCEPTED = frozenset({"assistant_id", "input", "context", "command", "stream_mo
 _OFF_BY_DEFAULT = frozenset({"stream_subgraphs", "stream_resumable"})
 
 
-def chat_body(payload: object, *, stream: bool) -> dict:
+def chat_body(payload: object, *, stream: bool) -> dict[str, Any]:
     """Agent Protocol koşu isteği → koşucunun girdisi. `input.messages` iletiler, `context` koşu bağlamı
     (sözleşmede `RunContext`), onay kararı `command.resume = {action_id, decision}`. Durumsuz koşu: thread yok,
     geçmişi çağıran verir. Bilinmeyen Agent Protocol alanları (checkpoint, webhook...) desteklenmez → 422."""
-    if not isinstance(payload, dict):
+    if not is_object(payload):
         raise AppError("validation_error", 422, "Gövde nesne olmalı")
     # İstemcinin varsayılan olarak gönderdiği kapalı bayraklar (stream_subgraphs, stream_resumable) kabul edilir
     unsupported = {k for k, v in payload.items() if k not in _ACCEPTED and (k not in _OFF_BY_DEFAULT or v)}
@@ -118,12 +119,12 @@ def chat_body(payload: object, *, stream: bool) -> dict:
     assistant = payload.get("assistant_id")
     if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES):
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-    inp = inp if isinstance(inp := payload.get("input"), dict) else {}
-    context = context if isinstance(context := payload.get("context"), dict) else {}
+    inp = inp if is_object(inp := payload.get("input")) else {}
+    context = context if is_object(context := payload.get("context")) else {}
     metadata = dict(context)
-    resume = (payload.get("command") or {}).get("resume") if isinstance(payload.get("command"), dict) else None
+    resume = command.get("resume") if is_object(command := payload.get("command")) else None
     if resume is not None:
-        if not isinstance(resume, dict):
+        if not is_object(resume):
             raise AppError("validation_error", 422, "Karar: {action_id, decision}")
         metadata["hisar_action"] = {"id": resume.get("action_id"), "decision": resume.get("decision"),
                                     **{k: resume[k] for k in ("args", "message") if k in resume}}

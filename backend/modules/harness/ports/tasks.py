@@ -3,7 +3,7 @@ yazma kaydı, portalın görev işlemi birimi."""
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Jobs
@@ -85,10 +85,11 @@ class TaskRepository(Protocol):
         ...
 
     async def count_owned(self, owner_subject: str) -> int: ...
-    async def add_event(self, task_id: UUID, body: dict, idempotency_key: str | None) -> tuple[UUID, bool]: ...
+    async def add_event(self, task_id: UUID, body: dict[str, Any],
+                        idempotency_key: str | None) -> tuple[UUID, bool]: ...
     async def set_trigger(self, task_id: UUID, secret_enc: str | None, url_hash: str | None) -> None: ...
     async def trigger_credentials(self, task_id: UUID) -> tuple[str | None, str | None]: ...
-    async def event(self, event_id: UUID) -> dict | list | None: ...
+    async def event(self, event_id: UUID) -> dict[str, Any] | list[Any] | None: ...
 
 
 class TaskScheduler(Protocol):
@@ -110,7 +111,7 @@ class TaskRunStarter(Protocol):
         """Arka plan koşusu (`/v1/runs`, background) görev anahtarıyla; koşu kimliği. Hata → AppError."""
         ...
 
-    async def act(self, key: str, run_id: UUID, action_id: UUID, decision: dict) -> None:
+    async def act(self, key: str, run_id: UUID, action_id: UUID, decision: dict[str, Any]) -> None:
         """Onay bekleyen işleme karar (`/v1/runs/{id}/actions/{action}`, arka planda); sahibin görev anahtarıyla.
         `decision`: {decision: approve | reject | edit | respond, args?, message?} (OT O4)."""
         ...
@@ -119,7 +120,7 @@ class TaskRunStarter(Protocol):
 class LimitChanges(Protocol):
     """Kurum kısıt değişikliklerinin geçmişi (platformun `limit.changed` denetim kaydı): kim, ne zaman."""
 
-    async def recent(self, limit: int) -> list[dict]: ...
+    async def recent(self, limit: int) -> list[dict[str, Any]]: ...
 
 
 class ActionApprovalRepository(Protocol):

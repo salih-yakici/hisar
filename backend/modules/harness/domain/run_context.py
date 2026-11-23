@@ -10,6 +10,7 @@ import re
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 from hisar_core.errors import AppError
 from modules.harness.contract import Channel
@@ -17,6 +18,7 @@ from modules.harness.domain import recorded as recorded_mod
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.decision import Decision
 from modules.harness.domain.decision import parse as parse_decision
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import end_user_if_valid
 from modules.studio.contract import Environment
 
@@ -34,7 +36,7 @@ class RunContext:
     embed_write: bool = False                   # gömmede yazmaya izin (ADR-054)
     record_mode: bool = False                   # değerlendirme kayıt kipi (ADR-047)
     recorded: recorded_mod.Recorded | None = None   # değerlendirmenin kayıtlı yanıtları
-    inline_files: Mapping[str, bytes] = field(default_factory=dict)   # çalıştırma API'sinin girdi dosyaları
+    inline_files: Mapping[str, bytes] = field(default_factory=dict[str, bytes])   # çalıştırma API'sinin girdi dosyaları
     resuming: bool = False                      # onay kararıyla devam (aynı koşunun yeni çalıştırması)
     durable: bool = False                       # arka plan koşusu (DBOS): checkpointer'lı, thread = koşu kimliği
     recovering: bool = False                    # düşen arka plan koşusu yeniden yürütülüyor: grafik kaldığı yerden
@@ -46,7 +48,7 @@ class RunContext:
     memory_admin: bool = False                  # asistan belleği önerebilir (AM5; portal düzenleyebilene verir)
 
 
-def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_id: uuid.UUID | None = None,
+def run_context(caller: CallerKey, body: dict[str, Any], *, approvals_possible: bool, run_id: uuid.UUID | None = None,
                 inline_files: Mapping[str, bytes] | None = None, durable: bool = False,
                 recovering: bool = False, thread: str | None = None) -> RunContext:
     """İstek gövdesinden bağlam. Çağıranın onaylayan öznesi (ADR-046) bağlamdaki `caller.user`'a yazılır."""
@@ -56,7 +58,7 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         # SG F2 §10.1: kullanıcısız portal işi (belirteçsiz, kimlik iş kaydından) yalnızca değerlendirme kanalında —
         # yazma kuru çalışır; sohbet / ses / araçla gerçek yazma kurum belirteci ister
         raise AppError("forbidden", 403, "Bu anahtar yalnızca değerlendirme koşusu içindir")
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     # Değerlendirme (ADR-047): bağlı sisteme gidilmez, kayıtlı yanıtlar; kayıt kipinde okumalar canlı, çıktı döner
     record_mode = channel == Channel.EVAL and meta.get("hisar_record") is True
     recorded = None if channel != Channel.EVAL or record_mode else (
@@ -67,7 +69,7 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
         caller.user or embed_session(caller, body),
         workspace(caller, body) if channel == Channel.PORTAL else None,
         caller.user is not None and approvals_possible, embed_write(caller, body), record_mode, recorded,
-        dict(inline_files or {}), isinstance(meta.get("hisar_action"), dict), durable and run_id is not None,
+        dict(inline_files or {}), is_object(meta.get("hisar_action")), durable and run_id is not None,
         recovering and durable and run_id is not None, thread,
         end_user_if_valid(body.get("user")) if channel == Channel.API else None,
         conversation_summary(caller, body) if channel == Channel.PORTAL else None,
@@ -77,12 +79,12 @@ def run_context(caller: CallerKey, body: dict, *, approvals_possible: bool, run_
 SUMMARY_MAX_CHARS = 12000          # saklı özetin modele giden tavanı (özet tavanı token × karakter, pay ile)
 
 
-def conversation_summary(caller: CallerKey, body: dict) -> str | None:
+def conversation_summary(caller: CallerKey, body: dict[str, Any]) -> str | None:
     """metadata.hisar_summary = {text}: portal konuşmasının saklı özeti (AM2). Yalnızca portal sohbet anahtarından
     (gövdeyi portal-api kurar); kip işareti alanın varlığıdır."""
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     raw = meta.get("hisar_summary")
-    if not caller.is_portal_chat or not isinstance(raw, dict):
+    if not caller.is_portal_chat or not is_object(raw):
         return None
     text = raw.get("text")
     return text[:SUMMARY_MAX_CHARS] if isinstance(text, str) else ""
@@ -101,14 +103,14 @@ def split_version(slug: str) -> tuple[str, int | str | None]:
     return name, int(tag[1:])
 
 
-def approver(caller: CallerKey, body: dict, channel: Channel) -> str | None:
+def approver(caller: CallerKey, body: dict[str, Any], channel: Channel) -> str | None:
     """Onay verecek özne (ADR-046). Portal: kullanıcının kendisi (anahtar metadata'sı). API: anahtarın izi — aynı
     anahtar karar verir. Gömme: müşterinin sunucusunun oturuma verdiği ziyaretçi kimliği (yalnızca portal-api'nin
     gömme anahtarından okunur; ziyaretçi değiştiremez)."""
     if caller.is_portal_chat:
         return caller.user
     if caller.is_embed:
-        meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+        meta = meta if is_object(meta := body.get("metadata")) else {}
         visitor = meta.get("hisar_embed_user")
         return f"embed:{visitor}"[:200] if isinstance(visitor, str) and visitor.strip() else None
     if channel == Channel.API:
@@ -116,41 +118,41 @@ def approver(caller: CallerKey, body: dict, channel: Channel) -> str | None:
     return None
 
 
-def embed_write(caller: CallerKey, body: dict) -> bool:
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+def embed_write(caller: CallerKey, body: dict[str, Any]) -> bool:
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     return caller.is_embed and meta.get("hisar_embed_write") is True
 
 
-def embed_session(caller: CallerKey, body: dict) -> str | None:
+def embed_session(caller: CallerKey, body: dict[str, Any]) -> str | None:
     """Kimliksiz gömme oturumu: üretilen dosyanın sahibi oturumdur (yalnızca o oturum indirir)."""
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     sid = meta.get("hisar_embed_session")
     return f"embedsess:{sid}"[:200] if caller.is_embed and isinstance(sid, str) and sid else None
 
 
-def workspace(caller: CallerKey, body: dict) -> uuid.UUID | None:
+def workspace(caller: CallerKey, body: dict[str, Any]) -> uuid.UUID | None:
     """metadata.hisar_workspace: portal sohbetinde konuşma kimliği (ADR-053). Yalnızca portal sohbet anahtarından."""
     if not caller.is_portal_chat:
         return None
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     try:
         return uuid.UUID(str(meta.get("hisar_workspace"))) if meta.get("hisar_workspace") else None
     except ValueError:
         return None
 
 
-def action(body: dict) -> Decision | None:
+def action(body: dict[str, Any]) -> Decision | None:
     """metadata.hisar_action = {id, decision: approve | reject | edit | respond, args?, message?}. Karar yalnızca
     işlemi öneren özneden kabul edilir (onay deposu denetler); yazma bu kanalda onaylıysa okunur."""
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     raw = meta.get("hisar_action")
-    return parse_decision(raw) if isinstance(raw, dict) else None
+    return parse_decision(raw) if is_object(raw) else None
 
 
-def channel_of(caller: CallerKey, body: dict) -> Channel:
+def channel_of(caller: CallerKey, body: dict[str, Any]) -> Channel:
     """Koşu kanalı (ADR-031). Değerlendirme koşusu portal anahtarıyla gelir ve kendini işaretler: sağlık
     ölçülerine girmez. İşareti başka anahtar koysa yalnızca kendi kurumunun ölçüsünü etkiler."""
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
+    meta = meta if is_object(meta := body.get("metadata")) else {}
     if caller.is_portal_chat and meta.get("hisar_channel") == Channel.EVAL:
         return Channel.EVAL
     if caller.is_portal_chat and meta.get("hisar_channel") == Channel.VOICE:

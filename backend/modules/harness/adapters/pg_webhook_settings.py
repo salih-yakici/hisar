@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.harness.contract import Delivery, DeliveryStatus, Webhook, WebhookStatus
@@ -12,7 +13,7 @@ from modules.harness.contract import Delivery, DeliveryStatus, Webhook, WebhookS
 _COLS = "id, url, events, status, failures, last_status, last_error, last_at, created_at"
 
 
-def _row(r) -> Webhook:
+def _row(r: Row[Any]) -> Webhook:
     return Webhook(r.id, r.url, tuple(r.events), WebhookStatus(r.status), r.failures, r.last_status, r.last_error,
                    r.last_at, r.created_at)
 
@@ -50,7 +51,7 @@ class PgWebhookRepository:
             UPDATE tenant_webhooks SET status = 'active', failures = 0 WHERE tenant_id = :t AND id = :i"""),
             {"t": self._t, "i": webhook_id})
 
-    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict) -> UUID:
+    async def add_delivery(self, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
         return (await self._s.execute(text("""
             INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload)
             VALUES (:t, :w, :e, CAST(:p AS jsonb)) RETURNING id"""),

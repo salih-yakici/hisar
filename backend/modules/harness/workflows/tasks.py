@@ -21,6 +21,7 @@ from hisar_core.durable import INSTANCE_NAME, RETRY_TASK
 from hisar_core.errors import AppError
 from hisar_core.log import tenant_id_var
 from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED, TASK_ONCE_WORKFLOW, TASK_WORKFLOW, TASKS_CLASS
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.services.task_fire import TaskFire
 
 log = logging.getLogger("hisar.tasks")
@@ -56,7 +57,7 @@ class TaskWorkflows(DBOSConfiguredInstance):
 
     async def run_scheduled(self, context: Any) -> str:
         """Zamanlanmış tetik (`TASK_WORKFLOW`): bağlam görev ve kurum kimliğini taşır."""
-        ctx = context if isinstance(context, dict) else {}
+        ctx = context if is_object(context) else {}
         if not (ctx.get("tenant_id") and ctx.get("task_id")):
             return "invalid"
         return await self._run(str(ctx["tenant_id"]), str(ctx["task_id"]), str(ctx.get("level") or ""),

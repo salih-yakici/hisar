@@ -40,10 +40,10 @@ class SearchTool:
     setup: ToolSetup
     spare: dict[str, McpBinding]
 
-    def as_tool(self, schema: dict) -> BaseTool:
+    def as_tool(self, schema: dict[str, Any]) -> BaseTool:
         return search_tool(schema, self)
 
-    async def __call__(self, args: dict, call_id: str = "") -> str | Command:
+    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | Command[Any]:
         query = " ".join(str(args.get("query", "")).split())[:500]
         found = await self.setup.search_reserve(self.ctx.caller, self.run.assistant, self.spare, query) \
             if query else []
@@ -59,7 +59,7 @@ class SearchTool:
             ToolMessage(content=text, tool_call_id=call_id, name=SEARCH_TOOLS)]})
 
 
-async def reopened(agent: Any, config: dict, toolbox: Toolbox, spare: dict[str, McpBinding], *,
+async def reopened(agent: Any, config: dict[str, Any], toolbox: Toolbox, spare: dict[str, McpBinding], *,
                    resumed: bool) -> Any:
     """Onaydan devam / kurtarma (`resumed`, checkpoint'li grafik): son durum; durumdaki açılmış araçlar
     (`hisar_opened`, DZ3 A4) bu koşunun araç kutusuna geri konur. Yeni ya da checkpoint'siz koşuda None."""
@@ -100,7 +100,7 @@ class DelegateTool:
         # Alt asistanlar kurumun kapısından yer almaz (ADR-087): kökün payından, koşu başına delegate_parallel_max
         self._slots: asyncio.Semaphore | None = None
 
-    async def __call__(self, args: dict, call_id: str = "") -> str:
+    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         caller, tenant, assistant = ctx.caller, ctx.caller.tenant_id, run.assistant
         started = time.monotonic()

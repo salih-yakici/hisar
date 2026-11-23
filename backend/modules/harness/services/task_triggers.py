@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.crypto import Crypto, CryptoError
@@ -46,7 +46,7 @@ class TaskTriggers:
         return f"{self._base}/v1/tasks/{tenant_id}/{task_id}/trigger"
 
     async def configure(self, actor: Principal, task_id: UUID,
-                        mode: Literal["signed", "secret_url", "none"]) -> dict:
+                        mode: Literal["signed", "secret_url", "none"]) -> dict[str, Any]:
         """Görevin sahibi ya da yönetici; gizli adres yalnızca yönetici (K1). Sır / adres yalnızca bu yanıtta."""
         manager = actor.can(Perm.TASKS_MANAGE_ALL)
         if mode == "secret_url" and not manager:
@@ -55,7 +55,7 @@ class TaskTriggers:
             task = await uow.tasks.get(task_id)
             if task is None or not (manager or task.owner_subject == actor.subject):
                 raise AppError("not_found", 404, "Görev bulunamadı")
-            out: dict = {"mode": mode, "url": self.url(actor.tenant_id, task_id)}
+            out: dict[str, Any] = {"mode": mode, "url": self.url(actor.tenant_id, task_id)}
             if mode == "signed":
                 secret = "whsec_" + secrets.token_urlsafe(32)
                 await uow.tasks.set_trigger(task_id, await self._box.seal(secret, f"task-trigger:{task_id}"), None)

@@ -21,6 +21,7 @@ from hisar_core.limits import Limit
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Stream
+from modules.harness.domain.json_shapes import is_array
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of
 from modules.harness.domain.run_stream import single_parts
 from modules.harness.domain.thread_run import AP_STATUS, parse_thread_run, run_out
@@ -42,11 +43,11 @@ class ThreadRunService:
         self._hooks = hooks
 
     # --- başlat ----------------------------------------------------------------------------------------------
-    async def background(self, caller: CallerKey, thread_id: str, payload: object) -> dict:
+    async def background(self, caller: CallerKey, thread_id: str, payload: object) -> dict[str, Any]:
         thread, run_input, command = await self._prepare(caller, thread_id, payload)
         return run_out(await self._enqueue(caller, thread, run_input, command))
 
-    async def wait(self, caller: CallerKey, thread_id: str, payload: object) -> dict:
+    async def wait(self, caller: CallerKey, thread_id: str, payload: object) -> dict[str, Any]:
         thread, run_input, command = await self._prepare(caller, thread_id, payload)
         run = await self._start_here(caller, thread, run_input, command)
         if run.durable:                                   # enqueue: thread meşguldü, sıradaki koşuya bağlan
@@ -62,7 +63,7 @@ class ThreadRunService:
         return self._stream_here(caller, run, run_chat_body(run, command))
 
     # --- oku / bekle / iptal / sil ---------------------------------------------------------------------------
-    async def list(self, caller: CallerKey, thread_id: str, limit: int, offset: int, status: str | None) -> list:
+    async def list(self, caller: CallerKey, thread_id: str, limit: int, offset: int, status: str | None) -> list[Any]:
         thread = await self._threads.owned(caller, thread_id)
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)
         if not (1 <= limit <= page_max and offset >= 0):
@@ -72,10 +73,10 @@ class ThreadRunService:
         runs = await self._store.thread_runs(caller.tenant_id, thread.id, key_ref(caller.key), limit, offset, status)
         return [run_out(r) for r in runs]
 
-    async def get(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict:
+    async def get(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict[str, Any]:
         return run_out(await self._run(caller, thread_id, run_id))
 
-    async def join(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict:
+    async def join(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict[str, Any]:
         return await self._joined(caller, await self._run(caller, thread_id, run_id))
 
     async def reconnect(self, caller: CallerKey, thread_id: str, run_id: UUID) -> AsyncIterator[bytes]:
@@ -83,7 +84,7 @@ class ThreadRunService:
         son durum ve `end`. Metin parçası saklanmadığı için tekrar gönderilmez; son durum cevabı taşır."""
         return self._follow(caller, await self._run(caller, thread_id, run_id))
 
-    async def cancel(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict:
+    async def cancel(self, caller: CallerKey, thread_id: str, run_id: UUID) -> dict[str, Any]:
         """Kuyruktaki koşu hiç başlamaz; süren koşunun sonucu yazılmaz (`interrupted`)."""
         run = await self._run(caller, thread_id, run_id)
         if run.status in ACTIVE:
@@ -115,7 +116,7 @@ class ThreadRunService:
         run_input = {"messages": messages, "metadata": req.metadata, "multitask_strategy": req.strategy,
                      "assistant_id": req.assistant}
         await self._threads.touch(caller, thread)                # kullanılan thread saklamada silinmez
-        if isinstance(req.context.get("collection_ids"), list):
+        if is_array(req.context.get("collection_ids")):
             run_input["collection_ids"] = [str(c) for c in req.context["collection_ids"]]
         if req.end_user:
             run_input["user"] = req.end_user
@@ -127,11 +128,13 @@ class ThreadRunService:
             run_input["webhook_id"] = str(hook)
         return thread, run_input, command
 
-    async def _enqueue(self, caller: CallerKey, thread, run_input: dict, command: dict | None) -> Run:
+    async def _enqueue(self, caller: CallerKey, thread, run_input: dict[str, Any],
+                       command: dict[str, Any] | None) -> Run:
         return await self._runs.enqueue(caller, uuid.uuid4(), run_input["assistant_id"], run_input, {},
                                         thread_id=thread.id, command=command)
 
-    async def _start_here(self, caller: CallerKey, thread, run_input: dict, command: dict | None) -> Run:
+    async def _start_here(self, caller: CallerKey, thread, run_input: dict[str, Any],
+                          command: dict[str, Any] | None) -> Run:
         """Thread boşsa bu süreçte (running); meşgulse `reject` 409, `enqueue` arka plana."""
         run = await self._store.start_thread_run(caller.tenant_id, uuid.uuid4(), thread.id, key_ref(caller.key),
                                                  caller.alias, run_input["assistant_id"], run_input)
@@ -141,7 +144,7 @@ class ThreadRunService:
             raise AppError("thread_busy", 409, "Thread'de süren koşu var (multitask_strategy: enqueue ile sıraya al)")
         return await self._enqueue(caller, thread, run_input, command)
 
-    async def _stream_here(self, caller: CallerKey, run: Run, chat: dict) -> AsyncIterator[bytes]:
+    async def _stream_here(self, caller: CallerKey, run: Run, chat: dict[str, Any]) -> AsyncIterator[bytes]:
         """İstek sürecindeki akış: koşucunun Agent Protocol olayları; `metadata` koşu ve thread kimliğiyle, son
         `values` thread'in durumuyla. Koşunun sonucu `values` ya da `error` olayından yazılır."""
         settled = False
@@ -200,7 +203,7 @@ class ThreadRunService:
         yield _event("values", await self._values(caller, run))
         yield _event("end", None)
 
-    async def _joined(self, caller: CallerKey, run: Run) -> dict:
+    async def _joined(self, caller: CallerKey, run: Run) -> dict[str, Any]:
         """Koşu bitene (ya da onaya düşene) kadar bekler; thread'in son durumu."""
         waited, join_max = 0.0, await run_limit_s(self._limits, caller.tenant_id)   # en uzun koşu (DZ3 A2)
         while run.status in ACTIVE and waited < join_max:
@@ -209,7 +212,7 @@ class ThreadRunService:
             run = await self._store.get(caller.tenant_id, run.id, key_ref(caller.key)) or run
         return await self._values(caller, run)
 
-    async def _values(self, caller: CallerKey, run: Run) -> dict:
+    async def _values(self, caller: CallerKey, run: Run) -> dict[str, Any]:
         """Thread durumunun değerleri; onayda durduysa LangGraph gibi `__interrupt__`, hatada `__error__`."""
         state = await self._threads.state(caller, str(run.thread_id))
         values = dict(state["values"])

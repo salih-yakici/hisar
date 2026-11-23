@@ -17,6 +17,7 @@ from hisar_core.limits import Limit
 from modules.conversations.contract import THREAD_SORTS, Thread, Threads, clean_metadata
 from modules.harness.domain import run_trail
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.run import key_ref
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import RunStore, TenantLimits
@@ -32,36 +33,37 @@ _COUNT_KEYS = {"metadata", "status"}
 _HISTORY_KEYS = {"limit", "before", "metadata"}
 
 
-def message_out(m: Any) -> dict:
+def message_out(m: Any) -> dict[str, Any]:
     """LangChain iletisi → LangGraph sunucusunun dökümü (K11); iç pay ve kullanım çıkar."""
     return m.model_dump(exclude=_HIDDEN) if hasattr(m, "model_dump") else dict(m)
 
 
-def thread_out(t: Thread, status: str = "idle", values: dict | None = None, interrupts: list | None = None) -> dict:
+def thread_out(t: Thread, status: str = "idle", values: dict[str, Any] | None = None,
+               interrupts: list[Any] | None = None) -> dict[str, Any]:
     return {"thread_id": str(t.id), "created_at": t.created_at.isoformat() if t.created_at else None,
             "updated_at": t.updated_at.isoformat() if t.updated_at else None, "metadata": t.metadata,
             "status": status, "values": values, "interrupts": {"": interrupts} if interrupts else {}}
 
 
-def _checkpoint(thread_id: UUID, config: dict | None) -> dict | None:
+def _checkpoint(thread_id: UUID, config: dict[str, Any] | None) -> dict[str, Any] | None:
     if not config:
         return None
     return {"thread_id": str(thread_id), "checkpoint_ns": config["configurable"].get("checkpoint_ns", ""),
             "checkpoint_id": config["configurable"].get("checkpoint_id")}
 
 
-def _interrupts(tup: Any, required: dict | None) -> list[dict]:
+def _interrupts(tup: Any, required: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Bekleyen kesintiler; değer koşunun bekleyen işlemiyle (araç, argüman) zenginleşir (K12)."""
     out = []
-    for _task, channel, value in tup.pending_writes or []:
+    for _task, channel, value in tup.pending_writes or ():
         if channel == "__interrupt__":
-            for i in value if isinstance(value, list) else [value]:
-                v = i.value if isinstance(i.value, dict) else {"value": i.value}
+            for i in value if is_array(value) else [value]:
+                v = i.value if is_object(i.value) else {"value": i.value}
                 out.append({"value": v | ((required or {}).get("action") or {}), "id": i.id})
     return out
 
 
-def _conversation_only(messages: list[dict]) -> list[dict]:
+def _conversation_only(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Mühürlü ajanın thread'i (MP D3): kullanıcı iletileri ve ajanın metin cevapları; araç çağrısı ve araç sonucu
     (skill metni, kod çıktısı, bağlı sistem yanıtı) dışarı verilmez, checkpoint'te kalır."""
     out = []
@@ -71,14 +73,14 @@ def _conversation_only(messages: list[dict]) -> list[dict]:
         elif m.get("type") == "ai":
             content = m.get("content")
             text = content if isinstance(content, str) else "".join(
-                b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text")
+                b.get("text", "") for b in content or () if is_object(b) and b.get("type") == "text")
             if text.strip():
                 out.append({**m, "content": text, "tool_calls": [], "invalid_tool_calls": [],
                             "additional_kwargs": {}})
     return out
 
 
-def state_out(thread_id: UUID, tup: Any, required: dict | None = None) -> dict:
+def state_out(thread_id: UUID, tup: Any, required: dict[str, Any] | None = None) -> dict[str, Any]:
     """Checkpoint → Agent Protocol thread durumu."""
     if tup is None:
         return {"values": {"messages": []}, "next": [], "checkpoint": _checkpoint(thread_id, {"configurable": {}}),
@@ -99,7 +101,7 @@ class ThreadService:
     def __init__(self, threads: Threads, limits: TenantLimits, runs: RunStore, checkpoints: Checkpoints) -> None:
         self._threads, self._limits, self._runs, self._checkpoints = threads, limits, runs, checkpoints
 
-    async def create(self, caller: CallerKey, payload: object) -> dict:
+    async def create(self, caller: CallerKey, payload: object) -> dict[str, Any]:
         owner, body = _owner(caller), _body(payload, _CREATE_KEYS)
         metadata = _metadata(body.get("metadata"))
         thread_id = _uuid(body.get("thread_id")) if body.get("thread_id") is not None else None
@@ -115,13 +117,13 @@ class ThreadService:
             raise AppError("thread_limit_reached", 429, f"Anahtar başına en çok {cap} thread")
         return thread_out(await self._threads.create(caller.tenant_id, owner, metadata, thread_id))
 
-    async def get(self, caller: CallerKey, thread_id: str) -> dict:
+    async def get(self, caller: CallerKey, thread_id: str) -> dict[str, Any]:
         t = await self.owned(caller, thread_id)
         status = (await self._runs.thread_activity(caller.tenant_id, [t.id])).get(t.id, "idle")
         state = await self._state(caller, t.id)
         return thread_out(t, status, state["values"], state["interrupts"])
 
-    async def search(self, caller: CallerKey, payload: object) -> list[dict]:
+    async def search(self, caller: CallerKey, payload: object) -> list[dict[str, Any]]:
         owner, body = _owner(caller), _body(payload, _SEARCH_KEYS)
         metadata, status = _metadata(body.get("metadata")), _status(body.get("status"))
         limit, offset = await self._page(caller, body)
@@ -129,10 +131,10 @@ class ThreadService:
         if sort not in THREAD_SORTS or order not in ("asc", "desc"):
             raise AppError("validation_error", 422, f"sort_by: {', '.join(THREAD_SORTS)}; sort_order: asc | desc")
         select = body.get("select")
-        if select is not None and (not isinstance(select, list) or set(select) - set(THREAD_FIELDS)):
+        if select is not None and (not is_array(select) or set(select) - set(THREAD_FIELDS)):
             raise AppError("validation_error", 422, "select: bilinmeyen alan")
         ids = body.get("ids")
-        if ids is not None and not isinstance(ids, list):
+        if ids is not None and not is_array(ids):
             raise AppError("validation_error", 422, "ids liste olmalı")
         activity = await self._runs.thread_activity(caller.tenant_id)
         only, exclude = _by_status(activity, status, tuple(_uuid(i) for i in ids) if ids is not None else None)
@@ -148,7 +150,7 @@ class ThreadService:
         only, exclude = _by_status(await self._runs.thread_activity(caller.tenant_id), status, None)
         return await self._threads.count(caller.tenant_id, owner, metadata or None, ids=only, exclude=exclude)
 
-    async def update(self, caller: CallerKey, thread_id: str, payload: object) -> dict:
+    async def update(self, caller: CallerKey, thread_id: str, payload: object) -> dict[str, Any]:
         owner, body = _owner(caller), _body(payload, {"metadata"})
         updated = await self._threads.update_metadata(caller.tenant_id, owner, _uuid(thread_id),
                                                       _metadata(body.get("metadata")))
@@ -161,11 +163,11 @@ class ThreadService:
         if not await self._threads.delete(caller.tenant_id, _owner(caller), _uuid(thread_id)):
             raise _missing()
 
-    async def state(self, caller: CallerKey, thread_id: str) -> dict:
+    async def state(self, caller: CallerKey, thread_id: str) -> dict[str, Any]:
         t = await self.owned(caller, thread_id)
         return await self._state(caller, t.id)
 
-    async def history(self, caller: CallerKey, thread_id: str, payload: object) -> list[dict]:
+    async def history(self, caller: CallerKey, thread_id: str, payload: object) -> list[dict[str, Any]]:
         """Checkpoint'ler, en yeni önce (`aget_state_history` gibi); `before` o checkpoint'ten öncekiler,
         `metadata` checkpoint meta verisinde içerme."""
         body = _body(payload, _HISTORY_KEYS)
@@ -176,19 +178,19 @@ class ThreadService:
             raise AppError("validation_error", 422, f"limit 1–{page_max} olmalı")
         before = body.get("before")
         if before is not None:
-            raw = before.get("configurable", before).get("checkpoint_id") if isinstance(before, dict) else before
+            raw = before.get("configurable", before).get("checkpoint_id") if is_object(before) else before
             if not isinstance(raw, str) or not raw:
                 raise AppError("validation_error", 422, "before: checkpoint_id")
             before = {"configurable": {"thread_id": str(t.id), "checkpoint_ns": "", "checkpoint_id": raw}}
         metadata = body.get("metadata")
-        if metadata is not None and not isinstance(metadata, dict):
+        if metadata is not None and not is_object(metadata):
             raise AppError("validation_error", 422, "metadata nesne olmalı")
         saver = await self._checkpoints(caller.tenant_id)
         return [state_out(t.id, tup) async for tup in saver.alist(
             {"configurable": {"thread_id": str(t.id), "checkpoint_ns": ""}}, filter=metadata or None, before=before,
             limit=limit)]
 
-    async def run_steps(self, caller: CallerKey, thread_id: UUID, run_id: UUID) -> list[tuple[str, dict]]:
+    async def run_steps(self, caller: CallerKey, thread_id: UUID, run_id: UUID) -> list[tuple[str, dict[str, Any]]]:
         """Koşunun checkpoint'e girmiş adımları (araç iletilerinin `artifact` payı): (ileti kimliği, adım olayı).
         Yeniden bağlanan akış (K7a) bunlardan yeni olanları verir; metin parçası saklanmaz."""
         saver = await self._checkpoints(caller.tenant_id)
@@ -211,13 +213,13 @@ class ThreadService:
             raise _missing()
         return t
 
-    async def _state(self, caller: CallerKey, thread_id: UUID) -> dict:
+    async def _state(self, caller: CallerKey, thread_id: UUID) -> dict[str, Any]:
         saver = await self._checkpoints(caller.tenant_id)
         tup = await saver.aget_tuple({"configurable": {"thread_id": str(thread_id), "checkpoint_ns": ""}})
         last = await self._runs.last_thread_run(caller.tenant_id, thread_id) if tup and tup.pending_writes else None
         return state_out(thread_id, tup, last.required_action if last else None)
 
-    async def _page(self, caller: CallerKey, body: dict) -> tuple[int, int]:
+    async def _page(self, caller: CallerKey, body: dict[str, Any]) -> tuple[int, int]:
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)
         limit, offset = body.get("limit", 10), body.get("offset", 0)
         if not (_int(limit) and 1 <= limit <= page_max and _int(offset) and offset >= 0):
@@ -235,7 +237,7 @@ def _owner(caller: CallerKey) -> str:
 def _body(payload: object, allowed: set[str]) -> dict[str, Any]:
     if payload is None:
         return {}
-    if not isinstance(payload, dict):
+    if not is_object(payload):
         raise AppError("validation_error", 422, "Gövde nesne olmalı")
     unknown = set(payload) - allowed
     if unknown:
@@ -243,7 +245,7 @@ def _body(payload: object, allowed: set[str]) -> dict[str, Any]:
     return payload
 
 
-def _metadata(raw: object) -> dict:
+def _metadata(raw: object) -> dict[str, Any]:
     try:
         return clean_metadata(raw)
     except ValueError as exc:

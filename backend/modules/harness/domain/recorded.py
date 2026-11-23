@@ -8,8 +8,10 @@ döner (yalnızca portal sohbet anahtarı; owner/admin senaryoya ekler).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from modules.evaluation.contract import args_match, tool_matches
+from modules.harness.domain.json_shapes import is_object
 
 MISSING = "Kayıtlı yanıt yok"
 RECORD_OUTPUT_MAX = 20_000       # kayıt kipinde araç çıktısının yanıta konan kısmı (karakter)
@@ -28,7 +30,7 @@ class ToolSnapshot:
     connection: str                    # bağlantı kısa adı
     tool: str
     description: str
-    input_schema: dict
+    input_schema: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,7 @@ class Recorded:
     mocks: tuple[Mock, ...]
     tools: tuple[ToolSnapshot, ...]
 
-    def answer(self, connection_name: str, tool: str, args: dict) -> tuple[str, bool]:
+    def answer(self, connection_name: str, tool: str, args: dict[str, Any]) -> tuple[str, bool]:
         """İlk eşleşen kayıt: argüman örüntülü kayıt örüntüsüz olandan önce denenir. (metin, hata mı)."""
         step = f"mcp:{connection_name}/{tool}"
         candidates = [m for m in self.mocks if tool_matches(m.tool, step)]
@@ -48,18 +50,18 @@ class Recorded:
 
 def parse(raw: object) -> Recorded | None:
     """`metadata.hisar_eval` → Recorded. portal-api doğrulayıp gönderir; burada yalnızca biçim (bozuk öğe atlanır)."""
-    if not isinstance(raw, dict):
+    if not is_object(raw):
         return None
-    mocks = []
+    mocks: list[Mock] = []
     for m in raw.get("mocks") or ():
-        if not isinstance(m, dict) or not isinstance(m.get("tool"), str):
+        if not is_object(m) or not isinstance(tool := m.get("tool"), str):
             continue
-        args = args if isinstance(args := m.get("args"), dict) else None
-        mocks.append(Mock(m["tool"][:200], str(m.get("response", ""))[:100_000],
+        args = args if is_object(args := m.get("args")) else None
+        mocks.append(Mock(tool[:200], str(m.get("response", ""))[:100_000],
                           {str(k): str(v) for k, v in args.items()} if args else None, bool(m.get("is_error"))))
-    tools = []
+    tools: list[ToolSnapshot] = []
     for t in raw.get("tools") or ():
-        if isinstance(t, dict) and isinstance(t.get("connection"), str) and isinstance(t.get("tool"), str):
-            schema = schema if isinstance(schema := t.get("input_schema"), dict) else {"type": "object"}
-            tools.append(ToolSnapshot(t["connection"], t["tool"], str(t.get("description") or "")[:1000], schema))
+        if is_object(t) and isinstance(conn := t.get("connection"), str) and isinstance(name := t.get("tool"), str):
+            schema = schema if is_object(schema := t.get("input_schema")) else {"type": "object"}
+            tools.append(ToolSnapshot(conn, name, str(t.get("description") or "")[:1000], schema))
     return Recorded(tuple(mocks), tuple(tools))

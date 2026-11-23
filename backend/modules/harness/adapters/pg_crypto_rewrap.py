@@ -2,9 +2,10 @@
 webhook imza sırrı (`webhook`). Kurum bağlamında (RLS); değer dönmez, yalnızca sayılar."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import TextClause, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.crypto import TransitCrypto, is_current, rewrap_value
@@ -17,13 +18,15 @@ _TASKS_SET = text("UPDATE agent_tasks SET trigger_secret_enc = :v WHERE tenant_i
 _HOOKS = text("SELECT id, secret AS v FROM tenant_webhooks WHERE tenant_id = :t AND secret <> ''")
 _HOOKS_SET = text("UPDATE tenant_webhooks SET secret = :v WHERE tenant_id = :t AND id = :i")
 
+_Job = tuple[TextClause, TextClause, TransitCrypto, Callable[[object], str]]   # okuma, yazma, şifre, bağlam
+
 
 async def rewrap(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID, api_secrets: TransitCrypto,
                  webhook: TransitCrypto, *, check: bool) -> tuple[int, int]:
     """(güncel biçimde olmayan, çevrilen)."""
     left = done = 0
-    jobs = ((_TASKS, _TASKS_SET, api_secrets, lambda i: f"task-trigger:{i}"),
-            (_HOOKS, _HOOKS_SET, webhook, secret_context))
+    jobs: tuple[_Job, ...] = ((_TASKS, _TASKS_SET, api_secrets, lambda i: f"task-trigger:{i}"),
+                              (_HOOKS, _HOOKS_SET, webhook, secret_context))
     for select, update, crypto, context in jobs:
         async with tenant_session(sessions, tenant_id) as s:
             rows = (await s.execute(select, {"t": tenant_id})).all()

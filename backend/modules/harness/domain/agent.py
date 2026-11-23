@@ -7,6 +7,7 @@ from uuid import UUID
 
 from modules.conversations.contract import ChatStep
 from modules.harness.domain.four_eyes import ActionStatus
+from modules.harness.domain.json_shapes import is_array, is_object
 from modules.knowledge.contract import MAX_COLLECTIONS
 
 
@@ -39,7 +40,7 @@ class ProposedAction:
     id: UUID
     connection: str               # bağlantının görünen adı
     tool: str
-    arguments: dict               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (ANAYASA §7.7)
+    arguments: dict[str, Any]               # kullanıcının kendi verisi; kartta gösterilir, loglanmaz (ANAYASA §7.7)
     expires_at: str               # ISO 8601
     via: tuple[str, ...] = ()     # alt asistan zinciri (ADR-054): öneriyi yapan alt asistan(lar), üstten alta
     catalog: str | None = None    # katalog kartı ve sunucu başlığı (onay kartının okunur adı; yalnızca portal)
@@ -58,8 +59,8 @@ class ActionDecision:
 @dataclass
 class AgentResult:
     answer: str
-    steps: list[Step] = field(default_factory=list)
-    sources: list[Source] = field(default_factory=list)
+    steps: list[Step] = field(default_factory=list[Step])
+    sources: list[Source] = field(default_factory=list[Source])
     usage: dict[str, int] = field(default_factory=lambda: {"prompt_tokens": 0, "completion_tokens": 0,
                                                            "total_tokens": 0})
     # Dayanak bulunamadı (cevap sabit metinle değişti): aranan koleksiyonların adları — yalnızca çağıranın
@@ -77,34 +78,35 @@ class AgentResult:
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
-    files: list = field(default_factory=list)      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
+    files: list[Any] = field(default_factory=list[Any])      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
     sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
     # Kayıt kipi (ADR-047, yalnızca portal sohbet anahtarı + değerlendirme): okunan bağlı sistem yanıtları
-    recorded: list[dict] = field(default_factory=list)
+    recorded: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     # Koşu izi (ADR-050): model turları, araç adımları, yeniden deneme / yedek olayları — içeriksiz
-    trace: list[dict] = field(default_factory=list)
+    trace: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     retries: int = 0
     fallback_used: bool = False
     turn_limited: bool = False
 
 
-def conversation(messages: object) -> list[dict]:
+def conversation(messages: object) -> list[dict[str, Any]]:
     """İstemcinin iletilerinden yalnızca user/assistant metinleri: sistem promptu asistandan gelir,
     istemci onu ezemez; araç iletileri istemciden kabul edilmez."""
-    out: list[dict] = []
-    for m in messages if isinstance(messages, list) else []:
-        if isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
+    out: list[dict[str, Any]] = []
+    for m in messages if is_array(messages) else []:
+        if is_object(m) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str):
             out.append({"role": m["role"], "content": m["content"]})
     return out
 
 
-def requested_collections(body: dict) -> tuple[UUID, ...] | None:
+def requested_collections(body: dict[str, Any]) -> tuple[UUID, ...] | None:
     """metadata.collection_ids: geçersiz kimlikler atılır; alan yoksa None (= çağırana açık hepsi)."""
-    raw = (body.get("metadata") or {}).get("collection_ids") if isinstance(body.get("metadata"), dict) else None
+    meta = body.get("metadata")
+    raw = meta.get("collection_ids") if is_object(meta) else None
     if raw is None:
         return None
     ids: list[UUID] = []
-    for value in raw if isinstance(raw, list) else []:
+    for value in raw if is_array(raw) else []:
         try:
             ids.append(UUID(str(value)))
         except ValueError:

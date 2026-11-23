@@ -106,7 +106,7 @@ class BrowserStepLimit(AgentMiddleware):
 
 DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                 "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
-Sink = Callable[[dict], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
+Sink = Callable[[dict[str, Any]], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
 
 
 @dataclass
@@ -124,20 +124,20 @@ class RunState:
     timeout_s: int
     budget: int
     result: AgentResult
-    mcp: dict[str, McpBinding] = field(default_factory=dict)
-    spare: dict[str, McpBinding] = field(default_factory=dict)
+    mcp: dict[str, McpBinding] = field(default_factory=dict[str, McpBinding])
+    spare: dict[str, McpBinding] = field(default_factory=dict[str, McpBinding])
     blocked: str = "none"
     code: Any = None
     own_browser: Any = None
     browser: Any = None
     toolbox: Any = None
     web_write: bool = False
-    delegates: dict[str, str] = field(default_factory=dict)
+    delegates: dict[str, str] = field(default_factory=dict[str, str])
     subtasks: bool = False
     long_memory: Any = None
     plan_on: bool = False
     system_prompt: str = ""
-    tool_schemas: list[dict] = field(default_factory=list)
+    tool_schemas: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     fixed: int = 0
     room: int = 0
     history_cap: int = 0
@@ -166,9 +166,9 @@ class RunState:
             for step in result.steps)
 
 
-async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict, sink: Sink) -> dict:
+async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[str, Any], sink: Sink) -> dict[str, Any]:
     """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması)."""
-    final: dict = {}
+    final: dict[str, Any] = {}
     async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
                                              stream_mode=["messages", "values", "custom"]):
         if mode == "values":
@@ -188,8 +188,8 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict, 
     return final
 
 
-def execute_tool(toolbox: Toolbox, name: str, *, confirmed: bool = False) -> Callable[[dict], Awaitable[str]]:
-    async def call(args: dict) -> str:
+def execute_tool(toolbox: Toolbox, name: str, *, confirmed: bool = False) -> Callable[[dict[str, Any]], Awaitable[str]]:
+    async def call(args: dict[str, Any]) -> str:
         return await toolbox.run(name, args, confirmed=confirmed)
     return call
 

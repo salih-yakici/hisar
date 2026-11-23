@@ -23,20 +23,20 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def _text(f: ConfigField) -> tuple[Any, dict]:
+def _text(f: ConfigField) -> tuple[Any, dict[str, Any]]:
     return str, {"max_length": f.max_length}
 
 
-def _number(f: ConfigField) -> tuple[Any, dict]:
+def _number(f: ConfigField) -> tuple[Any, dict[str, Any]]:
     return float, {"ge": f.minimum, "le": f.maximum}
 
 
-def _select(f: ConfigField) -> tuple[Any, dict]:
+def _select(f: ConfigField) -> tuple[Any, dict[str, Any]]:
     return Literal[f.options], {}
 
 
 # Alan türü → (Python türü, Field kısıtları). Yeni tür: contract.FIELD_TYPES + buraya bir satır.
-FIELD_BUILDERS: dict[str, Callable[[ConfigField], tuple[Any, dict]]] = {
+FIELD_BUILDERS: dict[str, Callable[[ConfigField], tuple[Any, dict[str, Any]]]] = {
     "text": _text,
     "number": _number,
     "boolean": lambda f: (bool, {}),
@@ -62,7 +62,7 @@ def context_model(schema: ConfigSchema) -> type[BaseModel]:
     return create_model("AgentContext", __base__=_Strict, **fields)
 
 
-def json_schema(schema: ConfigSchema) -> dict:
+def json_schema(schema: ConfigSchema) -> dict[str, Any]:
     """Panelin ve Agent Protocol'ün (`context_schema`) okuduğu JSON Schema."""
     return context_model(schema).model_json_schema()
 
@@ -98,5 +98,5 @@ class PydanticContextValidator:
     async def validate(self, tenant_id: UUID, schema: ConfigSchema, values: Mapping[str, object]) -> dict[str, object]:
         return await validate_context(tenant_id, schema, values, self._library, self._tools)
 
-    def json_schema(self, schema: ConfigSchema) -> dict:
+    def json_schema(self, schema: ConfigSchema) -> dict[str, Any]:
         return json_schema(schema)

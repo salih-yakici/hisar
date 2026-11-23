@@ -4,13 +4,21 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Job, Jobs, Subscription
 from hisar_core.limits import Limit
 from hisar_core.processes import RUNS_APP
-from modules.connections.contract import CatalogTool, McpServer, ToolCatalog  # noqa: F401 — sözleşmeler (HS 4a)
+from modules.connections.contract import (  # sözleşmeler (HS 4a), port olarak yeniden dışa aktarılır
+    CatalogTool as CatalogTool,
+)
+from modules.connections.contract import (
+    McpServer as McpServer,
+)
+from modules.connections.contract import (
+    ToolCatalog as ToolCatalog,
+)
 from modules.conversations.contract import ThreadDeleted
 from modules.harness.contract import (
     HARNESS_EVENTS_QUEUE,
@@ -23,28 +31,61 @@ from modules.harness.contract import (
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
-from modules.knowledge.contract import DocumentInfo, DocumentText, Library, SearchGateway, SearchHit  # noqa: F401
-from modules.platform.contract import (  # noqa: F401 — port sözleşmesi platformun (HS)
-    AuditLog,
-    Members,
-    TenantAccount,
-    TenantGuard,
-    TenantLimits,
+from modules.knowledge.contract import (
+    DocumentInfo as DocumentInfo,
 )
-from modules.sandbox.contract import SandboxPolicy  # noqa: F401
-from modules.studio.contract import AssistantCatalog, AssistantLookup, StoredAssistant  # noqa: F401
+from modules.knowledge.contract import (
+    DocumentText as DocumentText,
+)
+from modules.knowledge.contract import (
+    Library as Library,
+)
+from modules.knowledge.contract import (
+    SearchGateway as SearchGateway,
+)
+from modules.knowledge.contract import (
+    SearchHit as SearchHit,
+)
+from modules.platform.contract import (  # port sözleşmesi platformun (HS)
+    AuditLog as AuditLog,
+)
+from modules.platform.contract import (
+    Members as Members,
+)
+from modules.platform.contract import (
+    TenantAccount as TenantAccount,
+)
+from modules.platform.contract import (
+    TenantGuard as TenantGuard,
+)
+from modules.platform.contract import (
+    TenantLimits as TenantLimits,
+)
+from modules.sandbox.contract import ExecOutcome as ExecOutcome  # Sandbox (ADR-042): sözleşme sandbox modülünde
+from modules.sandbox.contract import Sandboxes
+from modules.sandbox.contract import SandboxPolicy as SandboxPolicy
+from modules.studio.contract import (
+    AssistantCatalog as AssistantCatalog,
+)
+from modules.studio.contract import (
+    AssistantLookup as AssistantLookup,
+)
+from modules.studio.contract import (
+    StoredAssistant as StoredAssistant,
+)
 
+Sandbox = Sandboxes  # harness'ın port adı
 
 class ModelGateway(Protocol):
     """Model çağrısı. Her metot CallerKey ister: servis anahtarıyla çağrı yapmanın yolu yok."""
 
-    async def complete(self, caller: CallerKey, body: dict) -> dict: ...
+    async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]: ...
 
-    async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
+    async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
         """Hata durumu akış BAŞLAMADAN yükselir."""
         ...
 
-    async def stream_chat(self, caller: CallerKey, body: dict) -> AsyncIterator[dict]:
+    async def stream_chat(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         """Ayrıştırılmış akış parçaları (chat.completion.chunk); akış ortası hata AppError."""
         ...
 
@@ -91,7 +132,7 @@ class PendingAction:
     id: UUID
     connection_slug: str
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     expires_at: datetime
     thread_id: str | None = None          # sürdürülecek çalıştırma (ADR-044)
 
@@ -100,7 +141,7 @@ class PendingActions(Protocol):
     """Onaylı yazma (ADR-040): öneri ve karar. Karar atomik — bir işlem en çok bir kez çalışır."""
 
     async def propose(self, tenant_id: UUID, user: str, assistant_slug: str, connection_slug: str, tool: str,
-                      arguments: dict, ttl_s: int, *, thread_id: str | None = None,
+                      arguments: dict[str, Any], ttl_s: int, *, thread_id: str | None = None,
                       tool_call_id: str | None = None, four_eyes: bool = False,
                       approvers: tuple[str, ...] = ()) -> PendingAction:
         """`four_eyes` (KK-B): kurum kuralı ikinci onay istedi; `approvers` kuraldan dondurulur."""
@@ -135,7 +176,8 @@ class McpTools(Protocol):
     """LiteLLM MCP geçidi, MÜŞTERİNİN anahtarıyla (ADR-009/021): takım izni yalnızca kurumun açtığı araçları
     çağırtır. Araç listesi canlı alınmaz, katalogdan (ADR-048). Araç girdisi ve çıktısı loglanmaz (ANAYASA §7.7)."""
 
-    async def call(self, caller: CallerKey, name: str, arguments: dict, *, per_user: bool = False) -> tuple[str, bool]:
+    async def call(self, caller: CallerKey, name: str, arguments: dict[str, Any], *,
+                   per_user: bool = False) -> tuple[str, bool]:
         """(metin, hata mı). Ulaşılamazsa AppError(mcp_unreachable). `per_user` (ADR-072): çağrı kullanıcının kendi
         belirteciyle; bağlı değilse AppError(mcp_user_auth_required)."""
         ...
@@ -152,7 +194,7 @@ class BrowserMcp(Protocol):
         """Yeni tarayıcıda MCP oturumunu başlatır. Ulaşılamazsa AppError(browser_unavailable)."""
         ...
 
-    async def call(self, url: str, headers: dict[str, str], tool: str, arguments: dict) -> tuple[str, bool]:
+    async def call(self, url: str, headers: dict[str, str], tool: str, arguments: dict[str, Any]) -> tuple[str, bool]:
         """(metin, hata mı)."""
         ...
 
@@ -167,11 +209,6 @@ class UserTokens(Protocol):
     """Kişinin dönem token toplamı (KK aylık bütçe; `runs.user_subject`)."""
 
     async def month_tokens(self, tenant_id: UUID, subject: str, since: datetime) -> int: ...
-
-
-# --- Sandbox (ADR-042): sözleşme sandbox modülünde (M1 adım 3) ------------------------------------------------
-from modules.sandbox.contract import ExecOutcome  # noqa: E402, F401
-from modules.sandbox.contract import Sandboxes as Sandbox  # noqa: E402, F401
 
 
 @dataclass(frozen=True)
@@ -199,7 +236,7 @@ class RunStore(Protocol):
     ile okunur."""
 
     async def create(self, tenant_id: UUID, key_ref: str, key_alias: str | None, model: str, status: str,
-                     input: dict) -> Run: ...
+                     input: dict[str, Any]) -> Run: ...
 
     async def get(self, tenant_id: UUID, run_id: UUID, key_ref: str) -> Run | None: ...
 
@@ -207,23 +244,23 @@ class RunStore(Protocol):
         """Görev koşusu (OT O2): anahtarla değil görevle — sahibinin yeni görev anahtarı onay verebilsin."""
         ...
 
-    async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict | None = None,
-                     required_action: dict | None = None, error_code: str | None = None) -> Run: ...
+    async def update(self, tenant_id: UUID, run_id: UUID, status: str, output: dict[str, Any] | None = None,
+                     required_action: dict[str, Any] | None = None, error_code: str | None = None) -> Run: ...
 
     async def file(self, tenant_id: UUID, run_id: UUID, file_id: UUID) -> tuple[str, str, str] | None:
         """(ad, tür, nesne anahtarı) — dosya bu çalıştırmanınsa."""
         ...
 
     async def enqueue(self, tenant_id: UUID, run_id: UUID, key_ref: str, key_alias: str | None, model: str,
-                      input: dict, key_sealed: str, files: dict[str, str], *, limit: int,
-                      thread_id: UUID | None = None, command: dict | None = None, channel: str = "api",
+                      input: dict[str, Any], key_sealed: str, files: dict[str, str], *, limit: int,
+                      thread_id: UUID | None = None, command: dict[str, Any] | None = None, channel: str = "api",
                       task_id: UUID | None = None) -> Run | None:
         """Arka plan koşusu (pending) ve DBOS işi aynı transaction'da (`run_job`, bölüm = thread). Kiracının
         kuyruktaki + süren arka plan koşusu `limit`'e ulaştıysa None. `task_id`: otonom görevin koşusu (OT O1)."""
         ...
 
     async def start_thread_run(self, tenant_id: UUID, run_id: UUID, thread_id: UUID, key_ref: str,
-                               key_alias: str | None, model: str, input: dict) -> Run | None:
+                               key_alias: str | None, model: str, input: dict[str, Any]) -> Run | None:
         """İstek sürecindeki thread koşusu: thread'de kuyrukta ya da süren koşu yoksa running açılır; varsa None."""
         ...
 
@@ -244,7 +281,7 @@ class RunStore(Protocol):
         ...
 
     async def requeue(self, tenant_id: UUID, run_id: UUID, action_id: UUID, key_ref: str, key_sealed: str,
-                      command: dict) -> Run | None:
+                      command: dict[str, Any]) -> Run | None:
         """Onayda duran koşu kararla arka planda sürer: interrupted → pending + iş, aynı transaction'da. Koşu bu
         işlem için beklemiyorsa (başka karar önce geldi) None. Koşu kararı verenin anahtarıyla sürer (`key_ref`):
         API'de aynı anahtar, görevde sahibine kararda basılan yeni görev anahtarı (OT O2)."""
@@ -261,11 +298,11 @@ class RunStore(Protocol):
 class RunIdempotency(Protocol):
     """`Idempotency-Key` (H20 adım 7c): platformun idempotency kaydı (platform sözleşmesi), kiracı başına."""
 
-    async def reserve(self, tenant_id: UUID, scope: str, key: str, request_hash: str) -> dict | None:
+    async def reserve(self, tenant_id: UUID, scope: str, key: str, request_hash: str) -> dict[str, Any] | None:
         """Yeni ise None; tamamlanmışsa saklı yanıt; gövde farklı / ilk istek sürüyor → AppError."""
         ...
 
-    async def complete(self, tenant_id: UUID, scope: str, key: str, response: dict) -> None: ...
+    async def complete(self, tenant_id: UUID, scope: str, key: str, response: dict[str, Any]) -> None: ...
 
     async def release(self, tenant_id: UUID, scope: str, key: str) -> None: ...
 
@@ -298,11 +335,11 @@ class Webhooks(Protocol):
         """Kurumun bu adresle kayıtlı ve etkin webhook'u (koşu başına webhook, H20 adım 8d)."""
         ...
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict) -> UUID:
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
         """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz."""
         ...
 
-    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict | None:
+    async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:
         """{url, secret, event, payload, attempts, status, webhook_id, webhook_status}"""
         ...
 

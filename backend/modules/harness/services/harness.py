@@ -42,6 +42,7 @@ from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.prompt import time_note
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
@@ -49,7 +50,7 @@ from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_re
 log = logging.getLogger("hisar.agent")
 
 
-def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
+def hisar_tool(schema: dict[str, Any], run: Callable[[dict[str, Any]], Awaitable[str]]) -> BaseTool:
     """OpenAI araç şeması → LangChain aracı; ToolNode `run(argümanlar)` ile yürütür (H20 adım 2). Şema aynen
     modele gider (`metadata.openai`); argümanlar olduğu gibi geçer (şema doğrulamasını bağlı sistem yapar)."""
     fn = schema["function"]
@@ -62,7 +63,7 @@ def hisar_tool(schema: dict, run: Callable[[dict], Awaitable[str]]) -> BaseTool:
                           coroutine=_call, metadata={"openai": schema})
 
 
-def tool_schema(tool: BaseTool) -> dict:
+def tool_schema(tool: BaseTool) -> dict[str, Any]:
     """`hisar_tool`'un taşıdığı özgün OpenAI araç şeması (`metadata.openai`)."""
     return (tool.metadata or {})["openai"]
 
@@ -89,7 +90,8 @@ class _SubTaskArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], *, subtask: bool = False) -> BaseTool:
+def delegate_tool(schema: dict[str, Any], run: Callable[[dict[str, Any], str], Awaitable[str]], *,
+                  subtask: bool = False) -> BaseTool:
     """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
     fn = schema["function"]
 
@@ -101,11 +103,12 @@ def delegate_tool(schema: dict, run: Callable[[dict, str], Awaitable[str]], *, s
                           coroutine=_call, metadata={"openai": schema})
 
 
-def search_tool(schema: dict, run: Callable[[dict, str], Awaitable[str | Command]]) -> BaseTool:
+def search_tool(schema: dict[str, Any],
+                run: Callable[[dict[str, Any], str], Awaitable[str | Command[Any]]]) -> BaseTool:
     """`search_tools` (ADR-048): şema aynen modele; sonuç `Command` ise açılan araçlar duruma yazılır."""
     fn = schema["function"]
 
-    async def _call(tool_call_id: str, **args: Any) -> str | Command:
+    async def _call(tool_call_id: str, **args: Any) -> str | Command[Any]:
         return await run(args, tool_call_id)
 
     return StructuredTool(name=fn["name"], description=fn.get("description") or "", args_schema=_SearchArgs,
@@ -213,7 +216,7 @@ def response_problem(message: AIMessage | None, *, limited: bool, file_made: boo
 
 def _text(message: AIMessage) -> str:
     return message.content if isinstance(message.content, str) else "".join(
-        p.get("text", "") if isinstance(p, dict) else str(p) for p in message.content)
+        p.get("text", "") if is_object(p) else str(p) for p in message.content)
 
 
 # Çerçevenin ara katmanı; durum türü katmana göre değişir (ör. ToolCallLimitState), liste her türü taşır
@@ -225,7 +228,7 @@ class HisarMiddleware(AgentMiddleware):
 
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
-                 on_event: Callable[[str, dict], None] = lambda kind, data: None,
+                 on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
                  proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
@@ -362,7 +365,7 @@ def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,
 def _tool_name(tool: Any) -> str | None:
     if isinstance(tool, BaseTool):
         return tool.name
-    if isinstance(tool, dict):
+    if is_object(tool):
         return (tool.get("function") or {}).get("name") or tool.get("name")
     return getattr(tool, "name", None)
 

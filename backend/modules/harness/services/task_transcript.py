@@ -16,11 +16,11 @@ from modules.harness.services.run_result import step_out
 _CHECKPOINTS_MAX = 300
 
 
-def _messages(checkpoint: Any) -> list:
+def _messages(checkpoint: Any) -> list[Any]:
     return checkpoint.checkpoint["channel_values"].get("messages") or []
 
 
-def _steps(messages: list) -> list[Step]:
+def _steps(messages: list[Any]) -> list[Step]:
     out: list[Step] = []
     for m in messages:
         if isinstance(m, ToolMessage):
@@ -28,14 +28,14 @@ def _steps(messages: list) -> list[Step]:
     return out
 
 
-def _in_flight(messages: list) -> list[ToolCall]:
+def _in_flight(messages: list[Any]) -> list[ToolCall]:
     """Sonucu henüz gelmemiş `sub_task` çağrıları."""
     done = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
     return [c for m in messages if isinstance(m, AIMessage) for c in m.tool_calls
             if c["name"] == SUB_TASK_TOOL and c.get("id") not in done]
 
 
-async def live_steps(saver: Any, thread: str) -> list[dict]:
+async def live_steps(saver: Any, thread: str) -> list[dict[str, Any]]:
     """Thread'in son durumundan adımlar; süren alt görev `running: true`, tekse iç adımlarıyla."""
     latest: dict[str, Any] = {}
     async for item in saver.alist({"configurable": {"thread_id": thread}}, limit=_CHECKPOINTS_MAX):

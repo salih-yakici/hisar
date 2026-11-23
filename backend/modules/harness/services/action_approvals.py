@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -123,7 +124,7 @@ async def _state(uow, action: FourEyesAction) -> SecondApproval:
     return SecondApproval(state, who, request.id, by, request.decision_note, request.decided_at)
 
 
-def _summary(arguments: dict) -> list[dict]:
+def _summary(arguments: dict[str, Any]) -> list[dict[str, Any]]:
     """Onaylayanın tablosu: üst düzey alanlar (iç içe olan kısaltılmış metin); bütünü istekte."""
     out = []
     for key, value in list(arguments.items())[:SUMMARY_FIELDS]:

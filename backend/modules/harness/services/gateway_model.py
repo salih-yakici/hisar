@@ -29,6 +29,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import ConfigDict
 
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.streaming import ChunkAccumulator
 from modules.harness.ports import ModelGateway
 
@@ -47,7 +48,7 @@ class GatewayChatModel(BaseChatModel):
     tags_metadata: list[str] = []      # ADR-018 kullanım etiketi
     session_id: str | None = None      # koşu kimliği (ADR-050): Langfuse izleri koşuya göre gruplanır
     end_user: str | None = None        # LiteLLM `user` (son kullanıcı ölçümü, H20 adım 8d); kiracı önekli
-    on_body: Callable[[dict], None] | None = None   # gövdeyi görmek isteyen (bağlam ölçümü)
+    on_body: Callable[[dict[str, Any]], None] | None = None   # gövdeyi görmek isteyen (bağlam ölçümü)
 
     @property
     def _llm_type(self) -> str:
@@ -56,13 +57,13 @@ class GatewayChatModel(BaseChatModel):
     def _get_ls_params(self, stop: list[str] | None = None, **kwargs: Any) -> LangSmithParams:
         return LangSmithParams(ls_provider=PROVIDER, ls_model_name=self.model_name, ls_model_type="chat")
 
-    def bind_tools(self, tools: Sequence[dict | type | Callable | BaseTool], *, tool_choice: Any = None,
+    def bind_tools(self, tools: Sequence[dict[str, Any] | type | Callable | BaseTool], *, tool_choice: Any = None,
                    **kwargs: Any):
         return self.bind(tools=[_openai_tool(t) for t in tools], **kwargs)
 
     # --- gövde ------------------------------------------------------------------------------------------
-    def _body(self, messages: list[BaseMessage], tools: list[dict] | None) -> dict:
-        body: dict = {"model": self.model_name, "temperature": self.temperature,
+    def _body(self, messages: list[BaseMessage], tools: list[dict[str, Any]] | None) -> dict[str, Any]:
+        body: dict[str, Any] = {"model": self.model_name, "temperature": self.temperature,
                       "messages": [to_openai(m) for m in messages]}
         if self.max_tokens:
             body["max_tokens"] = self.max_tokens
@@ -112,9 +113,9 @@ class GatewayChatModel(BaseChatModel):
 
 
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
-def to_openai(m: BaseMessage) -> dict:
+def to_openai(m: BaseMessage) -> dict[str, Any]:
     content = m.content if isinstance(m.content, str) else "".join(
-        p.get("text", "") if isinstance(p, dict) else str(p) for p in m.content)
+        p.get("text", "") if is_object(p) else str(p) for p in m.content)
     if isinstance(m, SystemMessage):
         return {"role": "system", "content": content}
     if isinstance(m, HumanMessage):
@@ -122,7 +123,7 @@ def to_openai(m: BaseMessage) -> dict:
     if isinstance(m, ToolMessage):
         return {"role": "tool", "tool_call_id": m.tool_call_id, "content": content}
     if isinstance(m, AIMessage):
-        out: dict = {"role": "assistant", "content": content}
+        out: dict[str, Any] = {"role": "assistant", "content": content}
         if m.tool_calls:
             out["tool_calls"] = [{"id": c["id"], "type": "function", "function": {
                 "name": c["name"], "arguments": json.dumps(c["args"], ensure_ascii=False)}} for c in m.tool_calls]
@@ -130,19 +131,19 @@ def to_openai(m: BaseMessage) -> dict:
     return {"role": "user", "content": content}
 
 
-def from_openai(message: dict) -> AIMessage:
+def from_openai(message: dict[str, Any]) -> AIMessage:
     """Geçersiz argüman (JSON değil ya da nesne değil) sessizce `{}` olmaz: `invalid_tool_calls`'a gider, harness
     modelden düzeltmesini ister (ADR-050)."""
     calls, invalid = [], []
-    for i, c in enumerate(message.get("tool_calls") or []):
+    for i, c in enumerate(message.get("tool_calls") or ()):
         fn = c.get("function") or {}
         raw = fn.get("arguments")
         call_id = c.get("id") or f"call_{i}"
         try:
-            args = raw if isinstance(raw, dict) else json.loads(raw or "{}")
+            args = raw if is_object(raw) else json.loads(raw or "{}")
         except json.JSONDecodeError:
             args = None
-        if not isinstance(args, dict):
+        if not is_object(args):
             invalid.append({"name": fn.get("name", ""), "args": str(raw)[:2000], "id": call_id,
                             "error": "argüman geçerli bir JSON nesnesi değil", "type": "invalid_tool_call"})
             continue
@@ -150,7 +151,7 @@ def from_openai(message: dict) -> AIMessage:
     return AIMessage(content=message.get("content") or "", tool_calls=calls, invalid_tool_calls=invalid)
 
 
-def to_langchain(messages: list[dict]) -> list[BaseMessage]:
+def to_langchain(messages: list[dict[str, Any]]) -> list[BaseMessage]:
     """Konuşma (dict) → LangChain iletileri: kullanıcı, asistan (araç çağrısıyla), araç sonucu."""
     out: list[BaseMessage] = []
     for m in messages:
@@ -172,16 +173,16 @@ def to_langchain(messages: list[dict]) -> list[BaseMessage]:
     return out
 
 
-def _openai_tool(tool: Any) -> dict:
+def _openai_tool(tool: Any) -> dict[str, Any]:
     """Araç şeması aynen (Hisar araçları özgün şemasını `metadata.openai` ile taşır)."""
     if isinstance(tool, BaseTool) and tool.metadata and "openai" in tool.metadata:
         return tool.metadata["openai"]
-    if isinstance(tool, dict) and tool.get("type") == "function":
+    if is_object(tool) and tool.get("type") == "function":
         return tool
     return convert_to_openai_tool(tool)
 
 
-def _usage(raw: dict) -> UsageMetadata:
+def _usage(raw: dict[str, Any]) -> UsageMetadata:
     prompt, completion = int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0)
     return UsageMetadata(input_tokens=prompt, output_tokens=completion,
                          total_tokens=int(raw.get("total_tokens") or prompt + completion))

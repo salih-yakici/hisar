@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
 from modules.harness.contract import AgentRunStatus
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.tasks import AgentTask, TaskApproval, TaskDraft, TaskRun, TaskRunRecord
 
 _COLS = ("id, name, assistant_id, instructions, cron, owner_subject, notify, enabled, paused_reason, last_run_id, "
@@ -30,7 +32,7 @@ _PUBLIC = {"pending": "queued", "running": "running", "interrupted": "requires_a
            "error": "failed"}
 
 
-def _task(r) -> AgentTask:
+def _task(r: Row[Any]) -> AgentTask:
     return AgentTask(r.id, r.name, r.assistant_id, r.instructions, r.cron, r.owner_subject, r.notify, r.enabled,
                      r.paused_reason, r.last_run_id, r.last_run_at, r.created_at, r.level, r.trigger,
                      r.lowered_reason, r.email_result,
@@ -130,8 +132,8 @@ class PgTaskRepository:
             {"t": self._t, "i": task_id, "n": limit})
         return [TaskRun(r.id, AgentRunStatus(_PUBLIC.get(r.status, r.status)), r.created_at, r.duration_ms, r.answer,
                         r.error_code, r.steps, tuple({"tool": p.get("tool"), "arguments": p.get("arguments") or {}}
-                                       for p in (r.proposed or []) if isinstance(p, dict)),
-                        tuple(str(a) for a in (r.auto or []))) for r in rows]
+                                       for p in (r.proposed or ()) if is_object(p)),
+                        tuple(str(a) for a in (r.auto or ()))) for r in rows]
 
     async def run_record(self, task_id: UUID, run_id: UUID) -> TaskRunRecord | None:
         row = (await self._s.execute(text("""
@@ -140,7 +142,7 @@ class PgTaskRepository:
             {"t": self._t, "r": run_id, "i": task_id})).first()
         if row is None:
             return None
-        output = row.output if isinstance(row.output, dict) or row.output is None else json.loads(row.output)
+        output = row.output if is_object(row.output) or row.output is None else json.loads(row.output)
         return TaskRunRecord(AgentRunStatus(_PUBLIC.get(row.status, row.status)), row.thread_id, output, row.error_code)
 
     async def run_answer(self, task_id: UUID, run_id: UUID) -> str | None:
@@ -160,7 +162,7 @@ class PgTaskRepository:
              ORDER BY r.updated_at"""), {"t": self._t, "o": owner_subject})
         return [TaskApproval(r.id, r.task_id, r.name, r.action or {}, r.updated_at) for r in rows]
 
-    async def add_event(self, task_id: UUID, body: dict, idempotency_key: str | None) -> tuple[UUID, bool]:
+    async def add_event(self, task_id: UUID, body: dict[str, Any], idempotency_key: str | None) -> tuple[UUID, bool]:
         """(olay kimliği, yeni mi). Aynı `Idempotency-Key` ikinci kez gelirse ilk olay döner (tek koşu)."""
         if idempotency_key:
             row = (await self._s.execute(text("""
@@ -174,7 +176,7 @@ class PgTaskRepository:
             {"t": self._t, "i": task_id, "b": json.dumps(body, ensure_ascii=False), "k": idempotency_key})).scalar_one()
         return event_id, True
 
-    async def event(self, event_id: UUID) -> dict | list | None:
+    async def event(self, event_id: UUID) -> dict[str, Any] | list[Any] | None:
         row = (await self._s.execute(text("SELECT body FROM task_events WHERE tenant_id = :t AND id = :i"),
                                      {"t": self._t, "i": event_id})).first()
         return row.body if row else None

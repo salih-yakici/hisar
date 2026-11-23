@@ -8,8 +8,10 @@ import json
 import uuid
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import Any
 
 from hisar_core.errors import AppError
+from modules.harness.domain.json_shapes import is_object
 
 
 class DecisionKind(StrEnum):
@@ -28,14 +30,14 @@ DECISION_NOTE_MAX = 500
 class Decision:
     id: uuid.UUID
     kind: DecisionKind
-    args: dict | None = None      # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
+    args: dict[str, Any] | None = None      # edit: çalışacak argümanlar (kurum kuralı yeniden değerlendirilir)
     message: str | None = None    # respond: modele dönen not
 
     @property
     def approved(self) -> bool:
         return self.kind in (DecisionKind.APPROVE, DecisionKind.EDIT)
 
-    def resume(self) -> dict:
+    def resume(self) -> dict[str, Any]:
         """LangGraph devam değeri (`Command(resume=…)`)."""
         return {"type": self.kind, **({"args": self.args} if self.args is not None else {}),
                 **({"message": self.message} if self.message else {})}
@@ -43,7 +45,7 @@ class Decision:
 
 def parse(raw: object, action_id: object | None = None) -> Decision:
     """{id?, decision, args?, message?} → Decision. `action_id` verilirse kimlik ondan (uç yolundan)."""
-    if not isinstance(raw, dict):
+    if not is_object(raw):
         raise AppError("validation_error", 422, "Karar: {decision, args?, message?}")
     kind = raw.get("decision")
     if kind not in DECISIONS:
@@ -55,7 +57,7 @@ def parse(raw: object, action_id: object | None = None) -> Decision:
     kind = DecisionKind(kind)
     args, message = raw.get("args"), raw.get("message")
     if kind == DecisionKind.EDIT:
-        if not isinstance(args, dict) or len(json.dumps(args, ensure_ascii=False)) > ARGS_MAX_BYTES:
+        if not is_object(args) or len(json.dumps(args, ensure_ascii=False)) > ARGS_MAX_BYTES:
             raise AppError("validation_error", 422, "Düzenle: argümanlar nesne olmalı (en çok 16 KB)")
         return Decision(ident, kind, args)
     if kind == DecisionKind.RESPOND:
@@ -66,14 +68,14 @@ def parse(raw: object, action_id: object | None = None) -> Decision:
     return Decision(ident, kind)
 
 
-def wire(d: Decision) -> dict:
+def wire(d: Decision) -> dict[str, Any]:
     """Kanallar arası taşıma (`metadata.hisar_action`, `command.action`)."""
     return {"id": str(d.id), "decision": d.kind, **({"args": d.args} if d.args is not None else {}),
             **({"message": d.message} if d.message else {})}
 
 
-def kind_of(resume: object) -> tuple[str, dict | None, str | None]:
+def kind_of(resume: object) -> tuple[str, dict[str, Any] | None, str | None]:
     """WriteGate'in `interrupt` dönüşü: eski biçim düz metin (`approve` | `reject`) ya da `{type, args?, message?}`."""
-    if isinstance(resume, dict):
+    if is_object(resume):
         return str(resume.get("type")), resume.get("args"), resume.get("message")
     return str(resume), None, None

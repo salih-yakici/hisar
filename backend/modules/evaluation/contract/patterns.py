@@ -5,6 +5,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
+from typing import Any
 
 from hisar_core.errors import AppError
 
@@ -82,7 +83,7 @@ def pattern_matches(pattern: str, value: object) -> bool:
     return _pattern_norm(pattern) in _pattern_norm(text)
 
 
-def args_match(expected: dict[str, str] | None, args: dict) -> bool:
+def args_match(expected: dict[str, str] | None, args: dict[str, Any]) -> bool:
     """Her beklenen alan örüntüsü argümanda karşılanır (alan yoksa eşleşmez). Boş beklenti → her argüman."""
     for name, pattern in (expected or {}).items():
         if name not in args or not pattern_matches(pattern, args[name]):

@@ -99,8 +99,7 @@ class AgentEngine:
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
                  clock: TenantClock, model_name: Callable[[str], str], model_context: Callable[[str], int],
                  model_fallback: Callable[[str], str | None], calculator: Calculator | None,
-                 autonomy: TaskAutonomy | None = None,
-                 stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
+                 autonomy: TaskAutonomy | None = None, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  members: Callable[[Any, str], Awaitable[bool]] | None = None,
                  wait_phrases: WaitPhraseSource | None = None) -> None:
         """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer). `stores`:
@@ -111,11 +110,10 @@ class AgentEngine:
         self._mcp_directory, self._mcp_tools, self._pending = mcp_directory, mcp_tools, pending
         self._checkpoints, self._harness, self._clock = checkpoints, harness, clock
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
-        self._wait_phrases = wait_phrases
         self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
-        self._members = members
+        self._wait_phrases, self._members = wait_phrases, members
 
-    async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
+    async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, *, sink: Sink | None = None,
                   attachments: list[Attachment] | None = None, write: Decision = "deny",
                   action: ApprovalDecision | None = None, sub: SubRun = ROOT) -> AgentResult:
@@ -149,7 +147,8 @@ class AgentEngine:
         return RunState(ctx, assistant, collections, max_tokens, write, sub, timezone, now, max_turns, timeout_s,
                         budget, sub.result if sub.result is not None else AgentResult(answer=""))
 
-    async def _select_tools(self, r: RunState, messages: list[dict], attachments: list[Attachment] | None) -> None:
+    async def _select_tools(self, r: RunState, messages: list[dict[str, Any]],
+                            attachments: list[Attachment] | None) -> None:
         """Araç seçimi: katalog ve anlamsal seçim (ADR-048; soruya en yakın araçlar, kalanlar `search_tools` ile),
         kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), alt asistan ve alt görev."""
         ctx, assistant, tenant, depth, shared = r.ctx, r.assistant, r.ctx.caller.tenant_id, r.sub.depth, r.sub.shared
@@ -173,7 +172,7 @@ class AgentEngine:
         r.delegates = await self._resolver.delegates(tenant, assistant, depth, r.sub.chain)
         r.subtasks = assistant.subtasks and depth == 0
 
-    async def _prompt(self, r: RunState, messages: list[dict]) -> None:
+    async def _prompt(self, r: RunState, messages: list[dict[str, Any]]) -> None:
         """Katmanlı talimat (docs/19 §3.1: platform > kurum > asistan > ortam), araç şemaları, sabit kısmın jetonu."""
         assistant, mcp, write = r.assistant, r.mcp, r.write
         env = PromptEnvironment(
@@ -197,8 +196,8 @@ class AgentEngine:
         r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
         r.room = r.budget - r.fixed
 
-    async def _fit_context(self, r: RunState, messages: list[dict], attachments: list[Attachment] | None,
-                           action: ApprovalDecision | None) -> list[dict]:
+    async def _fit_context(self, r: RunState, messages: list[dict[str, Any]], attachments: list[Attachment] | None,
+                           action: ApprovalDecision | None) -> list[dict[str, Any]]:
         """Bağlam bütçesi (ADR-032): geçmiş penceresi ya da özet kipi (AM2), sonra ekler (son sorudan önce)."""
         tenant, result = r.ctx.caller.tenant_id, r.result
         r.history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
@@ -221,7 +220,7 @@ class AgentEngine:
             log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})
         return messages
 
-    async def _checkpoint(self, r: RunState, action: ApprovalDecision | None) -> Command | None:
+    async def _checkpoint(self, r: RunState, action: ApprovalDecision | None) -> Command[Any] | None:
         """Kesintili çalıştırma (ADR-044, arka plan koşusu H20 7b): durum checkpointer'da; alt asistan kökünkini iç içe
         kullanır. Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer."""
         ctx, nested, scope = r.ctx, r.sub.depth > 0, r.sub.scope
@@ -239,7 +238,7 @@ class AgentEngine:
             (ctx.thread or (str(ctx.run_id) if ctx.durable else str(uuid.uuid4()))) if r.saver is not None else None)
         # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
         r.approvals = scope or ApprovalScope(r.thread or "", "", r.assistant.slug, [])
-        resume: Command | None = None
+        resume: Command[Any] | None = None
         r.resumed = action is not None
         if action is not None:
             r.thread = await resume_thread(self._pending, ctx, r.assistant, action, r.saver)
@@ -252,8 +251,8 @@ class AgentEngine:
             r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
         return resume
 
-    async def _prefetch(self, r: RunState, messages: list[dict], action: ApprovalDecision | None,
-                        sink: Sink | None) -> list[dict]:
+    async def _prefetch(self, r: RunState, messages: list[dict[str, Any]], action: ApprovalDecision | None,
+                        sink: Sink | None) -> list[dict[str, Any]]:
         """Araç katmanlarının ortak durumu (H20 adım 2) ve asistan ayarıyla ön arama (ilk turda, sürmeyen koşuda)."""
         assistant, tenant = r.assistant, r.ctx.caller.tenant_id
         r.tool_run = ToolRun(assistant, r.write, r.toolbox, r.result, r.timeout_s, self._limits, r.approvals,
@@ -277,7 +276,7 @@ class AgentEngine:
             await sink({"type": "step", "tool": last.tool, "ok": last.ok, "arguments": last.arguments})
         return messages
 
-    async def _graph(self, r: RunState) -> tuple[Any, dict]:
+    async def _graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
         ctx, assistant, tenant = r.ctx, r.assistant, r.ctx.caller.tenant_id
         r.model = GatewayChatModel(gateway=self._models, caller=ctx.caller,
@@ -308,7 +307,7 @@ class AgentEngine:
             *plan_layer(enabled=r.plan_on),
             *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
-        config: dict = {"recursion_limit": recursion_limit(agent, r.max_turns)}
+        config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
         if r.saver is not None:                # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
             config["configurable"] = {"thread_id": r.thread}
             if ctx.run_id is not None:         # checkpoint'in hangi koşuya ait olduğu (kurtarma)
@@ -346,8 +345,9 @@ class AgentEngine:
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in r.long_memory.tools().items()})
         return tools
 
-    async def _invoke(self, r: RunState, agent: Any, config: dict, messages: list[dict], resume: Command | None,
-                      action: ApprovalDecision | None, sink: Sink | None) -> dict:
+    async def _invoke(self, r: RunState, agent: Any, config: dict[str, Any], messages: list[dict[str, Any]],
+                      resume: Command[Any] | None, action: ApprovalDecision | None,
+                      sink: Sink | None) -> dict[str, Any]:
         """Grafiği koşturur (akışlıysa olaylarla); koşu bitince tarayıcı ve kod oturumu kapanır, çıktılar teslim."""
         history = to_langchain(messages)
         if r.summarize_history:                # özet kipi (AM2): gelen geçmiş kimlikli, saklı özet başta
@@ -376,12 +376,12 @@ class AgentEngine:
                                                  await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
             r.result.sandbox = r.code.isolation
 
-    async def _finish(self, r: RunState, agent: Any, config: dict, final: dict) -> AgentResult:
+    async def _finish(self, r: RunState, agent: Any, config: dict[str, Any], final: dict[str, Any]) -> AgentResult:
         """Son durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir; `finish_answer`."""
         result, saver, ctx = r.result, r.saver, r.ctx
         if r.summarize_history:
             result.summary, result.summary_covered = new_summary(final.get("messages") or [], r.history_count)
-        result.fallback_used = isinstance(final, dict) and bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
+        result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
         last = (final.get("messages") or [None])[-1]
         answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
         result.structured = final.get("structured_response")

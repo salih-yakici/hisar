@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
+import httpx
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import streamable_http_client
+from mcp.shared._httpx_utils import MCP_DEFAULT_SSE_READ_TIMEOUT, create_mcp_http_client
 from mcp.types import LATEST_PROTOCOL_VERSION, TextContent
 
 from hisar_core.errors import AppError
@@ -18,14 +21,20 @@ _UNAVAILABLE = ("browser_unavailable", 502, "Tarayıcıya ulaşılamadı; biraz 
 TIMEOUT_S = 90                                  # gezinme 30 sn + sayfa ağacı; geçidin okuma süresinin altında
 
 
+def _client(headers: dict[str, str]) -> httpx.AsyncClient:
+    """SDK'nın HTTP istemcisi (akış okuması uzun süreli), bizim bağlantı süremizle; kapanışı çağıranda."""
+    return create_mcp_http_client(headers=headers, timeout=httpx.Timeout(TIMEOUT_S, read=MCP_DEFAULT_SSE_READ_TIMEOUT))
+
+
 class HttpBrowserMcp:
     """Oturum kimliğini sandbox-service'in geçidi saklar ve her isteğe ekler (claim üst verisi): koşu onayda durup
     sürdüğünde (yeni süreç, yeni bağlantı) aynı sayfaya dönülür."""
 
     async def start(self, url: str, headers: dict[str, str]) -> None:
         try:
-            async with (streamablehttp_client(url, headers=headers, timeout=TIMEOUT_S,
-                                              terminate_on_close=False) as (read, write, session_id),
+            async with (_client(headers) as http,
+                        streamable_http_client(url, http_client=http, terminate_on_close=False) as (read, write,
+                                                                                                   session_id),
                         ClientSession(read, write) as session):
                 await session.initialize()
                 sid = session_id()
@@ -37,10 +46,10 @@ class HttpBrowserMcp:
         if not sid:
             raise AppError(*_UNAVAILABLE)
 
-    async def call(self, url: str, headers: dict[str, str], tool: str, arguments: dict) -> tuple[str, bool]:
+    async def call(self, url: str, headers: dict[str, str], tool: str, arguments: dict[str, Any]) -> tuple[str, bool]:
         try:
-            async with (streamablehttp_client(url, headers={**headers, "mcp-protocol-version": LATEST_PROTOCOL_VERSION},
-                                              timeout=TIMEOUT_S, terminate_on_close=False) as (read, write, _),
+            async with (_client({**headers, "mcp-protocol-version": LATEST_PROTOCOL_VERSION}) as http,
+                        streamable_http_client(url, http_client=http, terminate_on_close=False) as (read, write, _),
                         ClientSession(read, write) as session):        # başlatılmış oturum: initialize yok
                 result = await session.call_tool(tool, arguments)
         except asyncio.CancelledError:

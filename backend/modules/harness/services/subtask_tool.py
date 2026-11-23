@@ -105,7 +105,7 @@ class SubTaskTool:
             return "Bu koşunun jeton bütçesi doldu; elindekilerle cevap ver."
         return None
 
-    async def __call__(self, args: dict, call_id: str = "") -> str:
+    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         tenant, assistant, started = ctx.caller.tenant_id, run.assistant, time.monotonic()
         if self._slots is None:

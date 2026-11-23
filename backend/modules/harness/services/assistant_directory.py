@@ -12,6 +12,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.contract import AGENT_SORTS, AgentInfo, ConfigSchema, fold_name
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.ports import TenantLimits
 from modules.harness.services.agent_sources import AgentSources
 
@@ -29,7 +30,7 @@ OUTPUT_SCHEMA = {"type": "object", "properties": {
     "usage": {"type": ["object", "null"]}}}
 
 
-def assistant_out(info: AgentInfo) -> dict:
+def assistant_out(info: AgentInfo) -> dict[str, Any]:
     return {"assistant_id": info.assistant_id, "graph_id": info.assistant_id.partition(":")[0], "config": {},
             "context": {}, "metadata": {}, "version": info.version, "name": info.name,
             "description": info.description, "created_at": info.created_at.isoformat(),
@@ -38,11 +39,11 @@ def assistant_out(info: AgentInfo) -> dict:
 
 class AssistantDirectory:
     def __init__(self, sources: AgentSources, limits: TenantLimits,
-                 context_schema: Callable[[ConfigSchema], dict]) -> None:
+                 context_schema: Callable[[ConfigSchema], dict[str, Any]]) -> None:
         """`context_schema`: yapılandırma şeması → JSON Schema (harness'in doğrulayıcısıyla aynı model)."""
         self._sources, self._limits, self._context_schema = sources, limits, context_schema
 
-    async def search(self, caller: CallerKey, payload: object) -> list[dict]:
+    async def search(self, caller: CallerKey, payload: object) -> list[dict[str, Any]]:
         q = await self._query(caller, payload)
         if q["none"]:
             return []
@@ -65,10 +66,10 @@ class AssistantDirectory:
             return int(own is not None and _matches(own, q))
         return await self._sources.count(caller.tenant_id, name=q["name"], graph_id=q["graph_id"])
 
-    async def get(self, caller: CallerKey, assistant_id: str) -> dict:
+    async def get(self, caller: CallerKey, assistant_id: str) -> dict[str, Any]:
         return assistant_out(await self._info(caller, assistant_id))
 
-    async def schemas(self, caller: CallerKey, assistant_id: str) -> dict:
+    async def schemas(self, caller: CallerKey, assistant_id: str) -> dict[str, Any]:
         info = await self._info(caller, assistant_id)
         return {"graph_id": info.assistant_id.partition(":")[0], "input_schema": INPUT_SCHEMA,
                 "output_schema": OUTPUT_SCHEMA, "state_schema": OUTPUT_SCHEMA, "config_schema": None,
@@ -88,8 +89,8 @@ class AssistantDirectory:
 
     async def _query(self, caller: CallerKey, payload: object, *, paging: bool = True) -> dict[str, Any]:
         """Agent Protocol arama gövdesi. `metadata` süzgeci: asistanlarda metadata yok → boş liste."""
-        body = payload if isinstance(payload, dict) else {}
-        if not isinstance(payload, dict) or set(body) - _SEARCH_KEYS:
+        body = payload if is_object(payload) else {}
+        if not is_object(payload) or set(body) - _SEARCH_KEYS:
             raise AppError("validation_error", 422, "Arama gövdesi geçersiz")
         page_max = await self._limits.get(caller.tenant_id, Limit.AGENT_PROTOCOL_PAGE_MAX)
         limit, offset = body.get("limit", 10), body.get("offset", 0)
@@ -99,7 +100,7 @@ class AssistantDirectory:
         if sort not in AGENT_SORTS or order not in ("asc", "desc"):
             raise AppError("validation_error", 422, f"sort_by: {', '.join(AGENT_SORTS)}; sort_order: asc | desc")
         select = body.get("select")
-        if select is not None and (not isinstance(select, list) or set(select) - set(ASSISTANT_FIELDS)):
+        if select is not None and (not is_array(select) or set(select) - set(ASSISTANT_FIELDS)):
             raise AppError("validation_error", 422, "select: bilinmeyen alan")
         name, graph_id = body.get("name"), body.get("graph_id")
         if not (name is None or isinstance(name, str)) or not (graph_id is None or isinstance(graph_id, str)):
@@ -113,6 +114,6 @@ def _int(v: object) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def _matches(info: AgentInfo, q: dict) -> bool:
+def _matches(info: AgentInfo, q: dict[str, Any]) -> bool:
     return (q["name"] is None or fold_name(q["name"]) in fold_name(info.name)) and \
         (q["graph_id"] is None or info.assistant_id.partition(":")[0] == q["graph_id"])

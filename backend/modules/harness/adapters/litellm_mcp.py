@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, TypeGuard
 
 from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
 from mcp.types import TextContent
@@ -23,9 +23,14 @@ OUTPUT_LIMIT = TOOL_OUTPUT_LIMIT              # connections sözleşmesi (HS)
 TIMEOUT_S = 40
 
 
+def _is_group(exc: BaseException) -> TypeGuard[BaseExceptionGroup[BaseException]]:
+    """`isinstance` istisna grubunun öğe türünü bilinmez bırakır; öğeler her zaman `BaseException`."""
+    return isinstance(exc, BaseExceptionGroup)
+
+
 def _kinds(exc: BaseException) -> list[str]:
     """İstisna ağacının yaprak türleri (anyio görev grubu iç içe sarar), MCP hata kodu ve HTTP durumu; içerik yok."""
-    if isinstance(exc, BaseExceptionGroup):
+    if _is_group(exc):
         return [k for e in exc.exceptions for k in _kinds(e)]
     kind = type(exc).__name__
     code = getattr(getattr(exc, "error", None), "code", None)
@@ -49,7 +54,8 @@ class LiteLLMMcpClient:
             await session.initialize()              # adaptörün oturumu başlatılmamış verir (MultiServerMCPClient gibi)
             yield session
 
-    async def call(self, caller: CallerKey, name: str, arguments: dict, *, per_user: bool = False) -> tuple[str, bool]:
+    async def call(self, caller: CallerKey, name: str, arguments: dict[str, Any], *,
+                   per_user: bool = False) -> tuple[str, bool]:
         """`name`: `<sunucu>-<araç>`. Çağrı o sunucunun ucundan (`/<sunucu>/mcp`, ADR-048): bir bağlantının sorunu
         diğerlerini etkilemez; takım izni yine LiteLLM'de denetlenir. Taşıma / oturum hatası `mcp_unreachable`.
 

@@ -6,6 +6,7 @@ süreklidir: modelin [n] atıfları cevaptaki metadata.sources ile eşleşir.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from modules.harness.domain import browser as web
@@ -21,7 +22,7 @@ from modules.studio.contract import Skill
 SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
 SEARCH_TOP_K_MAX = 8
 
-SCHEMAS: dict[str, dict] = {
+SCHEMAS: dict[str, dict[str, Any]] = {
     "search_documents": {
         "description": "Kurumun dokümanlarında anlamsal ve kelime araması yapar; en ilgili parçaları kaynak "
                        "numarası, dosya adı, bölüm ve sayfa bilgisiyle döner. Her soruda önce bunu kullan.",
@@ -52,10 +53,10 @@ SCHEMAS: dict[str, dict] = {
 }
 
 
-def skill_schema(skills: tuple[Skill, ...]) -> dict:
+def skill_schema(skills: tuple[Skill, ...]) -> dict[str, Any]:
     """`read_skill` (ADR-045): seçili görev skill'inin yönergesi ya da ek dosyası. Yalnızca okuma."""
     files = sorted({p for k in skills for p, _ in k.files})
-    props: dict = {"name": {"type": "string", "enum": [k.slug for k in skills],
+    props: dict[str, Any] = {"name": {"type": "string", "enum": [k.slug for k in skills],
                           "description": "Yüklenecek skill'in kısa adı (talimattaki Skill'ler listesinden)"}}
     if files:
         props["file"] = {"type": "string", "description": "İsteğe bağlı: skill'in ek dosyası (yönergede adı geçer)"}
@@ -76,7 +77,7 @@ class McpBinding:
     connection: str           # bağlantının görünen adı
     tool: str
     description: str
-    schema: dict
+    schema: dict[str, Any]
     connection_slug: str = ""
     write: bool = False       # onaylı yazma aracı (ADR-040): yalnızca kullanıcı onayından sonra çalışır
     context: str | None = None  # kurumun bağlantı bilgisi (site, varsayılan proje…)
@@ -111,7 +112,7 @@ class Toolbox:
         self.sources: list[Source] = []
         self._source_index: dict[tuple, int] = {}
 
-    def schemas(self) -> list[dict]:
+    def schemas(self) -> list[dict[str, Any]]:
         builtin = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in self._names if n in SCHEMAS]
         if self._skills:
             builtin.append(skill_schema(tuple(self._skills.values())))
@@ -123,7 +124,7 @@ class Toolbox:
             "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
             for n, b in self._mcp.items()]
 
-    def step_name(self, name: str, args: dict | None = None) -> str:
+    def step_name(self, name: str, args: dict[str, Any] | None = None) -> str:
         if name == SKILL_TOOL:
             skill = self._skills.get(str((args or {}).get("name", "")))
             return f"skill:{skill.name}" if skill else SKILL_TOOL
@@ -144,7 +145,7 @@ class Toolbox:
         """`search_tools` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
         self._mcp.update(bindings)
 
-    async def run(self, name: str, args: dict, *, confirmed: bool = False) -> str:
+    async def run(self, name: str, args: dict[str, Any], *, confirmed: bool = False) -> str:
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir
         if name in self._mcp and self._mcp_client is not None:
@@ -168,7 +169,7 @@ class Toolbox:
             raise ToolError(f"Bilinmeyen araç: {name}")
         return await self._run_builtin(name, args)
 
-    async def _run_mcp(self, client: McpTools, name: str, args: dict) -> str:
+    async def _run_mcp(self, client: McpTools, name: str, args: dict[str, Any]) -> str:
         binding = self._mcp[name]
         text, failed = await client.call(self._caller, binding.litellm_name, args,
                                                    per_user=binding.per_user)
@@ -176,7 +177,7 @@ class Toolbox:
             raise ToolError(text[:300] or "bağlı sistem hata döndü")
         return text or "Sonuç boş."
 
-    async def _run_builtin(self, name: str, args: dict) -> str:
+    async def _run_builtin(self, name: str, args: dict[str, Any]) -> str:
         match name:
             case "search_documents":
                 return await self._search_documents(args)
@@ -193,7 +194,7 @@ class Toolbox:
                     raise ToolError(str(exc)) from None
         raise ToolError(name)  # pragma: no cover
 
-    def _read_skill(self, args: dict) -> str:
+    def _read_skill(self, args: dict[str, Any]) -> str:
         skill = self._skills.get(str(args.get("name", "")).strip())
         if skill is None:
             raise ToolError(f"Bu asistanda böyle bir skill yok. Seçenekler: {', '.join(self._skills)}")
@@ -226,7 +227,7 @@ class Toolbox:
             self.sources.append(Source(n, document_id, filename, heading_path, page))
         return self._source_index[key]
 
-    async def _search_documents(self, args: dict) -> str:
+    async def _search_documents(self, args: dict[str, Any]) -> str:
         query = str(args.get("query", "")).strip()
         if not query:
             raise ToolError("query boş olamaz")
@@ -253,7 +254,7 @@ class Toolbox:
         return "\n".join(f"- {d.id} · {d.filename}" + (f" · {d.page_count} sayfa" if d.page_count else "")
                          for d in docs)
 
-    async def _get_document(self, args: dict) -> str:
+    async def _get_document(self, args: dict[str, Any]) -> str:
         try:
             document_id = UUID(str(args.get("document_id", "")))
         except ValueError:

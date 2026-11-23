@@ -9,6 +9,7 @@ yapar). Son denemede de düşerse adresin art arda hata sayacı artar, eşikte a
 from __future__ import annotations
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from hisar_core.crypto import PREFIX as CRYPTO_PREFIX
@@ -27,7 +28,7 @@ class WebhookNotifier:
     def __init__(self, hooks: Webhooks) -> None:
         self._hooks = hooks
 
-    async def run_changed(self, tenant_id: UUID, run: dict, run_webhook: UUID | None = None) -> None:
+    async def run_changed(self, tenant_id: UUID, run: dict[str, Any], run_webhook: UUID | None = None) -> None:
         """`run_webhook`: koşu başına webhook (H20 adım 8d) — aboneliği olmasa da bu koşunun olaylarını alır."""
         event = webhook.event_for(run.get("status", ""))
         if event is None:

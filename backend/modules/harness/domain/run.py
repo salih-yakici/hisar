@@ -11,11 +11,13 @@ import hashlib
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.harness.contract import AgentRunStatus
 from modules.harness.domain.assistant import AGENT_ID_MAX, AGENT_ID_PREFIXES
+from modules.harness.domain.json_shapes import is_array, is_object
 
 STATUSES = tuple(AgentRunStatus)
 ACTIVE = frozenset({AgentRunStatus.QUEUED, AgentRunStatus.RUNNING})
@@ -55,9 +57,9 @@ class Run:
     key_alias: str | None
     model: str
     status: AgentRunStatus
-    input: dict
-    output: dict | None
-    required_action: dict | None
+    input: dict[str, Any]
+    output: dict[str, Any] | None
+    required_action: dict[str, Any] | None
     error_code: str | None
     created_at: datetime
     updated_at: datetime
@@ -73,14 +75,14 @@ class Claimed:
     run: Run
     key_sealed: str
     files: dict[str, str]
-    command: dict | None
+    command: dict[str, Any] | None
     recovered: bool
 
 
 @dataclass(frozen=True)
 class RunRequest:
     model: str
-    messages: list[dict]
+    messages: list[dict[str, Any]]
     collection_ids: list[str] | None
     files: dict[str, bytes]
     stream: bool
@@ -91,14 +93,14 @@ class RunRequest:
 
 def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunRequest:
     """`POST /v1/runs` gövdesi. `input`: dize (tek kullanıcı iletisi) ya da [{role, content}]."""
-    if not isinstance(body, dict):
+    if not is_object(body):
         raise AppError("validation_error", 422, "Gövde JSON nesnesi olmalı")
     model = str(body.get("model") or "")
     if not model.startswith(AGENT_ID_PREFIXES) or len(model) > AGENT_ID_MAX:
         raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN] ya da agent:<kurulum>")
     messages = _messages(body.get("input"))
-    meta = meta if isinstance(meta := body.get("metadata"), dict) else {}
-    collections = collections if isinstance(collections := meta.get("collection_ids"), list) else None
+    meta = meta if is_object(meta := body.get("metadata")) else {}
+    collections = collections if is_array(collections := meta.get("collection_ids")) else None
     files = _files(body.get("attachments") or [], files_max, file_max_bytes)
     max_tokens = body.get("max_tokens")
     return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,
@@ -107,14 +109,14 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
                       end_user_of(body.get("user")))
 
 
-def _messages(raw: object) -> list[dict]:
+def _messages(raw: object) -> list[dict[str, Any]]:
     if isinstance(raw, str):
         raw = [{"role": "user", "content": raw}]
-    if not isinstance(raw, list) or not raw or len(raw) > MESSAGES_MAX:
+    if not is_array(raw) or not raw or len(raw) > MESSAGES_MAX:
         raise AppError("validation_error", 422, f"input: dize ya da 1–{MESSAGES_MAX} ileti")
-    messages: list[dict] = []
+    messages: list[dict[str, Any]] = []
     for m in raw:
-        valid = isinstance(m, dict) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
+        valid = is_object(m) and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)
         if not valid:
             raise AppError("validation_error", 422, "input iletisi: {role: user|assistant, content: dize}")
         if len(m["content"]) > CONTENT_MAX:
@@ -127,10 +129,10 @@ def _messages(raw: object) -> list[dict]:
 
 def _files(attachments: object, files_max: int, file_max_bytes: int) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
-    if not isinstance(attachments, list) or len(attachments) > files_max:
+    if not is_array(attachments) or len(attachments) > files_max:
         raise AppError("validation_error", 422, f"En çok {files_max} dosya")
     for a in attachments:
-        if not isinstance(a, dict) or not isinstance(a.get("name"), str) or not isinstance(a.get("content_b64"), str):
+        if not is_object(a) or not isinstance(a.get("name"), str) or not isinstance(a.get("content_b64"), str):
             raise AppError("validation_error", 422, "Dosya: {name, content_b64}")
         try:
             data = base64.b64decode(a["content_b64"], validate=True)
@@ -142,18 +144,19 @@ def _files(attachments: object, files_max: int, file_max_bytes: int) -> dict[str
     return files
 
 
-def outcome_of(completion_metadata: dict, answer: str) -> tuple[str, dict, dict | None]:
+def outcome_of(completion_metadata: dict[str, Any],
+               answer: str) -> tuple[str, dict[str, Any], dict[str, Any] | None]:
     """Sohbet yanıtının metadata'sı → (durum, çıktı, bekleyen işlem)."""
     pending = completion_metadata.get("pending_action")
-    output = {"text": answer, "sources": completion_metadata.get("sources") or [],
+    output: dict[str, Any] = {"text": answer, "sources": completion_metadata.get("sources") or [],
               "steps": completion_metadata.get("steps") or [], "files": completion_metadata.get("files") or [],
               **({"action": completion_metadata["action"]} if completion_metadata.get("action") else {})}
-    if isinstance(pending, dict):
+    if is_object(pending):
         return "requires_action", output, {"type": "approve_tool_call", "action": pending}
     return "completed", output, None
 
 
-def public(run: Run) -> dict:
+def public(run: Run) -> dict[str, Any]:
     """Dış görünüm (anahtar izi dönmez)."""
     return {"id": str(run.id), "object": "run", "model": run.model, "status": run.status,
             "created_at": int(run.created_at.timestamp()), "output": run.output,

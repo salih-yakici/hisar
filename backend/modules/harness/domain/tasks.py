@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import Any, Final
 from uuid import UUID
 
 from hisar_core.digest import canonical_digest
@@ -68,7 +68,7 @@ class TaskRun:
     answer: str | None
     error_code: str | None
     steps: int
-    proposed: tuple[dict, ...] = ()   # kademe 1: kuru çalışan yazma işlemleri (araç, argümanlar) — "önerilen"
+    proposed: tuple[dict[str, Any], ...] = ()   # kademe 1: kuru çalışan yazma işlemleri (araç, argümanlar) — "önerilen"
     auto: tuple[str, ...] = ()        # kademe 3: görevin kendisi yaptığı yazmalar (araç adımı) — "kendisi yaptı"
 
 
@@ -77,7 +77,7 @@ class TaskRunRecord:
     """Koşu satırı (GK dökümü): `thread_id` canlı adımlar için."""
     status: AgentRunStatus
     thread_id: UUID | None
-    output: dict | None
+    output: dict[str, Any] | None
     error_code: str | None
 
 
@@ -85,11 +85,11 @@ class TaskRunRecord:
 class TaskTranscript:
     """Koşunun dökümü (GK): adımlar (iç içe), cevap, dosyalar; yalnızca görevin sahibine."""
     status: AgentRunStatus
-    steps: tuple[dict, ...] = ()
+    steps: tuple[dict[str, Any], ...] = ()
     answer: str | None = None
-    files: tuple[dict, ...] = ()
+    files: tuple[dict[str, Any], ...] = ()
     error_code: str | None = None
-    sources: tuple[dict, ...] = ()
+    sources: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,7 @@ class TaskApproval:
     run_id: UUID
     task_id: UUID
     task_name: str
-    action: dict                      # {id, connection, tool, arguments, expires_at}
+    action: dict[str, Any]                      # {id, connection, tool, arguments, expires_at}
     since: datetime
 
 
@@ -128,7 +128,7 @@ def clean(draft: TaskDraft) -> TaskDraft:
                      bool(draft.email_result))
 
 
-def write_digest(connection: str, tool: str, arguments: dict) -> str:
+def write_digest(connection: str, tool: str, arguments: dict[str, Any]) -> str:
     """Onaysız yazmanın tekrar koruması (OT O3): aynı araç + aynı argüman → aynı SHA-256 özeti (anahtar sırası
     önemsiz). Argümanın kendisi saklanmaz (§7.7)."""
     return canonical_digest([connection, tool, arguments], default=str)

@@ -3,7 +3,8 @@
 DBOS iş akışının girdisini, adımların ve iş akışının çıktısını saklar. Bu yüzden `@DBOS.workflow` / `@DBOS.step` /
 `@datasource.transaction` ile süslenen her işlev:
 - yalnızca kimlik türü argüman alır (str, int; zamanlanmış işte datetime ve bağlam);
-- yalnızca durum ya da sayı döndürür (str, int, bool, None, list — liste: (durum, bekleme) gibi kısa değerler).
+- yalnızca durum ya da sayı döndürür (str, int, bool, None, list — liste: (durum, bekleme) gibi kısa değerler;
+  strict tür denetiminde `list[Any]` yazılır, anlamı aynı).
 İçerik taşıyabilecek tür (dict, nesne, bytes) yazılırsa test kırılır. Kuyruğa giren işin argümanını `Job` denetler,
 hata metnini adımın kendisi yakalar (tests/db/test_workflows.py içerik denetimi).
 """
@@ -13,7 +14,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 ROOTS = [*BACKEND.glob("*/workflows"), *BACKEND.glob("apps/*/workflows"), *BACKEND.glob("modules/*/workflows"), BACKEND / "hisar_core" / "durable.py"]
 ARGS = {"str", "int", "datetime", "Any", "UUID | str"}
-RETURNS = {"str", "int", "bool", "None", "list"}
+RETURNS = {"str", "int", "bool", "None", "list", "list[Any]"}
 
 
 def _durable(node: ast.AsyncFunctionDef | ast.FunctionDef) -> bool:

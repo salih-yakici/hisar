@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
 from uuid import UUID
 
 from modules.platform.contract import ChangeKind
@@ -39,7 +40,7 @@ class FourEyesAction:
     assistant_slug: str
     connection_slug: str
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     status: ActionStatus
     expires_at: datetime
     thread_id: str | None

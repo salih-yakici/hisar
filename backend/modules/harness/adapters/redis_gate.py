@@ -16,10 +16,12 @@ from __future__ import annotations
 import secrets
 import time
 from collections.abc import Callable
+from typing import Any, cast
 from uuid import UUID
 
 import anyio
 from redis.asyncio import Redis
+from redis.commands.core import AsyncScript
 
 from modules.harness.contract import GateLoad
 from modules.harness.domain.gate import LEASE_S
@@ -85,24 +87,29 @@ class RedisGate:
 
     async def enter(self, tenant_id: UUID, limit: int) -> str | None:
         lease = secrets.token_hex(8)
-        entered = await self._enter(keys=[_key(tenant_id)], args=[limit, self._clock(), LEASE_S, lease])
+        entered = await _run(self._enter, [_key(tenant_id)], [limit, self._clock(), LEASE_S, lease])
         return lease if entered else None
 
     async def join(self, tenant_id: UUID, limit: int, ticket: str) -> int:
-        return int(await self._join(keys=[_key(tenant_id), _wait(tenant_id), _beat(tenant_id)],
-                                    args=[limit, self._clock(), LEASE_S, ticket, BEAT_S]))
+        return int(await _run(self._join, [_key(tenant_id), _wait(tenant_id), _beat(tenant_id)],
+                              [limit, self._clock(), LEASE_S, ticket, BEAT_S]))
 
     async def cancel(self, tenant_id: UUID, ticket: str) -> None:
         await self._cancel(keys=[_wait(tenant_id), _beat(tenant_id)], args=[ticket])
 
     async def renew(self, tenant_id: UUID, lease: str) -> bool:
-        return bool(await self._renew(keys=[_key(tenant_id)], args=[lease, self._clock(), LEASE_S]))
+        return bool(await _run(self._renew, [_key(tenant_id)], [lease, self._clock(), LEASE_S]))
 
     async def leave(self, tenant_id: UUID, lease: str) -> None:
         """İptal edilmiş kapsamda da tamamlanır (`CancelScope(shield=True)`, ADR-050): istemci koptuğunda Starlette
         isteği anyio ile iptal eder, korumasız Redis çağrısı yarıda kalırdı."""
         with anyio.CancelScope(shield=True):
             await self._leave(keys=[_key(tenant_id)], args=[lease])
+
+
+async def _run(script: AsyncScript, keys: list[str], args: list[str | int | float]) -> Any:
+    """Lua betiğinin sonucu: betiğin döndürdüğü sayı (redis-py dönüşü yazmıyor; dış kütüphane tip sınırı)."""
+    return cast(Any, await script(keys=keys, args=args))
 
 
 def _key(tenant_id: UUID) -> str:
@@ -125,7 +132,7 @@ class RedisGateProbe:
         self._r = redis
 
     async def load(self, tenant_ids: list[UUID]) -> dict[UUID, GateLoad]:
-        now, out = time.time(), {}
+        now, out = time.time(), dict[UUID, GateLoad]()
         for tenant in tenant_ids:
             active = await self._r.zcount(_key(tenant), now - LEASE_S, "+inf")
             waiting = await self._r.zcount(_beat(tenant), now - BEAT_S, "+inf")

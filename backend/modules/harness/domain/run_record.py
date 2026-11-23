@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 from hisar_core.errors import AppError
 from modules.harness.contract import Channel, RunOutcome
@@ -52,7 +53,7 @@ class RunRecord:
     retries: int = 0
     fallback_used: bool = False
     finish: str | None = None            # answered | not_found | empty | turn_limit | approval | error | cancelled
-    timeline: tuple[dict, ...] = ()
+    timeline: tuple[dict[str, Any], ...] = ()
     api_run_id: str | None = None        # çalıştırma API'sinin koşusu (ADR-046)
     resumed: bool = False                # onaydan sonra devam: API koşusunun alt satırı (H20 adım 7)
     end_user: str | None = None          # son kullanıcı kimliği (H20 adım 8d); içerik değil

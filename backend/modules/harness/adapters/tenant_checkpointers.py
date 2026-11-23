@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 from functools import partial
+from typing import Any
 from uuid import UUID
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -44,7 +45,7 @@ _KWARGS = {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
 _Pool = AsyncConnectionPool[AsyncConnection[DictRow]]
 
 
-def _kwargs(credentials: DbCredentials) -> dict:
+def _kwargs(credentials: DbCredentials) -> dict[str, Any]:
     """Yeni bağlantının kimliği: kasadaki güncel parola (SR)."""
     user, password = credentials.current()
     return {**_KWARGS, "user": user, "password": password}

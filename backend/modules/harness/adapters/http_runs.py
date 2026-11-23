@@ -8,8 +8,8 @@ ulaşılamazsa `assistant_unavailable`.
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
-from typing import TypedDict, cast
+from collections.abc import AsyncIterator, Awaitable, Callable
+from typing import Any, Protocol, TypedDict, cast
 
 import httpx
 from langgraph_sdk.client import LangGraphClient
@@ -20,6 +20,7 @@ from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.harness.contract import STREAM_MODES, RunContext, RunValues
+from modules.harness.domain.json_shapes import is_object
 
 # agent-service'in koşu başlamadan dönebildiği, aktarılan kodlar (ADR-095 aktarım kuralı; Agent Protocol ve /v1/runs);
 # gerisi assistant_unavailable 502
@@ -35,46 +36,53 @@ AGENT_ERRORS = {
 
 
 class _RunInput(TypedDict):
-    messages: list[dict]
+    messages: list[dict[str, Any]]
+
+
+class _StatelessWait(Protocol):
+    def wait(self, thread_id: None, assistant_id: str, /, **kwargs: Any) -> Awaitable[object]: ...
 
 
 class HttpRuns:
     def __init__(self, http: httpx.AsyncClient) -> None:
         """`http`: taban adresi agent-service olan istemci (süreç ömrü boyunca açık)."""
         self._runs = LangGraphClient(http).runs
+        # langgraph-sdk 0.4.6: `wait` dönüşü `list[dict] | dict` (öğe tipi yazılmamış; dış kütüphane tip sınırı);
+        # durumsuz koşunun son durumu `wait` içinde nesne diye denetlenir
+        self._wait = cast(_StatelessWait, self._runs).wait
 
-    async def wait(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
+    async def wait(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                    command: Command | None = None) -> RunValues:
         try:
-            out = await self._runs.wait(None, assistant_id, input=_RunInput(messages=messages), context=context,
-                                        command=command, headers=await _headers(key))
+            out = await self._wait(None, assistant_id, input=_RunInput(messages=messages), context=context,
+                                   command=command, headers=await agent_headers(key))
         except httpx.HTTPStatusError as exc:             # wait: httpx hatası (APIStatusError da), gövde okunmuş
-            raise _error(exc.response.status_code, _json(exc.response)) from None
+            raise agent_error(exc.response.status_code, response_json(exc.response)) from None
         except (APIError, httpx.HTTPError) as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
-        if not isinstance(out, dict):                    # durumsuz koşunun son durumu tek nesnedir
+        if not is_object(out):                    # durumsuz koşunun son durumu tek nesnedir
             raise AppError("assistant_unavailable", 502, "Asistan servisinin yanıtı beklenmeyen biçimde")
         return RunValues(**out)
 
-    async def stream(self, key: str, assistant_id: str, messages: list[dict], context: RunContext,
+    async def stream(self, key: str, assistant_id: str, messages: list[dict[str, Any]], context: RunContext,
                      command: Command | None = None) -> AsyncIterator[StreamPart]:
         try:
             # langgraph-sdk 0.4.6: durumsuz (`thread_id=None`) `stream` aşırı yüklemesinde `context` yazılmamış;
             # uygulama imzası alır (dış kütüphane tip sınırı)
             stream = cast(Callable[..., AsyncIterator[StreamPart]], self._runs.stream)
             async for part in stream(None, assistant_id, input=_RunInput(messages=messages), context=context,
-                                     command=command, stream_mode=list(STREAM_MODES), headers=await _headers(key)):
+                                     command=command, stream_mode=list(STREAM_MODES), headers=await agent_headers(key)):
                 yield part
         except APIStatusError as exc:                    # stream: akış başlamadan HTTP durumu
-            raise _error(exc.status_code, exc.body) from None
+            raise agent_error(exc.status_code, exc.body) from None
         except httpx.HTTPStatusError as exc:
-            raise _error(exc.response.status_code, _json(exc.response)) from None
+            raise agent_error(exc.response.status_code, response_json(exc.response)) from None
         except (APIError, httpx.HTTPError) as exc:
             raise AppError("assistant_unavailable", 502, f"Akış kesildi: {type(exc).__name__}") from None
 
 
-async def _headers(key: str) -> dict[str, str]:
+async def agent_headers(key: str) -> dict[str, str]:
     """Portal kullanıcı trafiğinde kurum belirteci de (SG F2); arka planda (oturum yok) yalnızca anahtar."""
     headers = {"Authorization": f"Bearer {key}", **(await org_token_headers())}
     if rid := request_id_var.get():
@@ -82,13 +90,13 @@ async def _headers(key: str) -> dict[str, str]:
     return headers
 
 
-def _json(response: httpx.Response) -> object:
+def response_json(response: httpx.Response) -> object:
     try:
         return response.json()
     except ValueError:
         return None
 
 
-def _error(status: int, body: object) -> AppError:
+def agent_error(status: int, body: object) -> AppError:
     """agent-service hata gövdesi `{"error": {code, message, details}}` → aktarım kuralı (izin tablosu)."""
     return relay(status, body, "assistant_unavailable", AGENT_ERRORS)

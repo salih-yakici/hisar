@@ -14,20 +14,21 @@ import httpx
 from hisar_core.errors import AppError, Shared
 from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_object
 
 
 class LiteLLMGateway:
     def __init__(self, client: httpx.AsyncClient) -> None:
         self._client = client
 
-    async def complete(self, caller: CallerKey, body: dict) -> dict:
+    async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]:
         r = await send(self._client, self._chat_request(caller, body))
         _raise_for_status(r)
         data = r.json()
         _raise_if_synthetic_block(data)
         return data
 
-    async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
+    async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
         r = await send(self._client, self._chat_request(caller, body), stream=True)
         if r.status_code != HTTPStatus.OK:
             await r.aread()
@@ -35,7 +36,7 @@ class LiteLLMGateway:
             _raise_for_status(r)
         return await _relay_checked(r)
 
-    async def stream_chat(self, caller: CallerKey, body: dict) -> AsyncIterator[dict]:
+    async def stream_chat(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         """Model akışı ayrıştırılmış parçalar olarak (ajan döngüsü metni yazıldıkça iletir)."""
         stream = await self.open_stream(caller, {**body, "stream": True, "stream_options": {"include_usage": True}})
         return _chunks(stream)
@@ -48,7 +49,7 @@ class LiteLLMGateway:
         _raise_for_status(r)
         return list(r.json()["data"][0]["embedding"])
 
-    def _chat_request(self, caller: CallerKey, body: dict) -> httpx.Request:
+    def _chat_request(self, caller: CallerKey, body: dict[str, Any]) -> httpx.Request:
         return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
 
 
@@ -65,11 +66,11 @@ def _raise_for_status(r: httpx.Response) -> None:
 _SYNTHETIC = re.compile(r"Content blocked: ([A-Z0-9_]{1,24})")
 
 
-def _raise_if_synthetic_block(data: dict) -> None:
-    choices = data.get("choices") if isinstance(data, dict) else None
-    if not choices or not isinstance(choices[0], dict) or choices[0].get("finish_reason") != "content_filter":
+def _raise_if_synthetic_block(data: dict[str, Any]) -> None:
+    choices = data.get("choices") if is_object(data) else None
+    if not choices or not is_object(choices[0]) or choices[0].get("finish_reason") != "content_filter":
         return
-    message = choices[0].get("message") or choices[0].get("delta") or {}
+    message: dict[str, Any] = choices[0].get("message") or choices[0].get("delta") or {}
     m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
     raise block_error(m.group(1) if m else "")
 
@@ -100,7 +101,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
 def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, bool | str, str | None]:
     """Tamamlanmış SSE olaylarını sırayla inceler. Döner: (karar verildi, incelenen olay sayısı, işaret, bitiş)."""
     complete = head.split(b"\n\n")[:-1]
-    finish = None
+    finish: str | None = None
     for event in complete[seen:]:
         seen += 1
         data = event.strip()
@@ -110,10 +111,12 @@ def _scan(head: bytes, seen: int, *, marked: bool | str) -> tuple[bool, int, boo
         if data == b"[DONE]":
             return True, seen, marked, finish
         try:
-            choice = (json.loads(data).get("choices") or [{}])[0]
+            choices: list[Any] = json.loads(data).get("choices") or [{}]
+            choice: dict[str, Any] = choices[0]
         except (ValueError, AttributeError, IndexError):
             return True, seen, marked, finish
-        content = str((choice.get("delta") or {}).get("content") or "")
+        delta: dict[str, Any] = choice.get("delta") or {}
+        content = str(delta.get("content") or "")
         finish = choice.get("finish_reason")
         if content:
             m = None if marked else _SYNTHETIC.fullmatch(content)
@@ -153,7 +156,7 @@ def _sse_data(line: bytes) -> Any:
 
 
 def _raise_stream_error(error: object) -> NoReturn:
-    message = str((error or {}).get("message", "")) if isinstance(error, dict) else ""
+    message = str((error or {}).get("message", "")) if is_object(error) else ""
     if message.startswith("Content blocked"):
         m = _SYNTHETIC.match(message)
         raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
@@ -162,10 +165,11 @@ def _raise_stream_error(error: object) -> NoReturn:
     raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
 
 
-async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
+async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict[str, Any]]:
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
     # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
-    buffer, marked, first, held = b"", None, True, []
+    buffer, marked, first = b"", None, True
+    held: list[Any] = []
     async for raw in stream:
         buffer += raw
         while b"\n" in buffer:
@@ -175,10 +179,11 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
                 return
             if chunk is None:
                 continue
-            if isinstance(chunk, dict) and chunk.get("error"):
+            if is_object(chunk) and chunk.get("error"):
                 _raise_stream_error(chunk["error"])
-            choice = ((chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}) or {}
-            content = str((choice.get("delta") or {}).get("content") or "")
+            choice: dict[str, Any] = ((chunk.get("choices") or [{}])[0] if is_object(chunk) else {}) or {}
+            delta: dict[str, Any] = choice.get("delta") or {}
+            content = str(delta.get("content") or "")
             if content:
                 m = _SYNTHETIC.fullmatch(content) if first else None
                 marked, first = (m.group(1) if m else None), False

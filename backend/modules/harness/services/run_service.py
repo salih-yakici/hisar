@@ -20,6 +20,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid5
 
 from hisar_core.crypto import Crypto, CryptoError
@@ -31,6 +32,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.run import ACTIVE, Run, key_ref, outcome_of, parse_request, public
 from modules.harness.ports import FileStore, RunIdempotency, RunStore, TenantLimits
 
@@ -44,12 +46,12 @@ Authenticate = Callable[[str], Awaitable[CallerKey]]
 @dataclass(frozen=True)
 class Accepted:
     """Arka plan: 202 + çalıştırma (queued)."""
-    run: dict
+    run: dict[str, Any]
 
 
 @dataclass(frozen=True)
 class Done:
-    run: dict
+    run: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ def task_run_thread(task_id: UUID, run_id: UUID) -> UUID:
 class RunService:
     def __init__(self, store: RunStore, handle: Handler, limits: TenantLimits, files: FileStore | None,
                  box: Crypto | None = None,
-                 notify: Callable[[UUID, dict, UUID | None], Awaitable[None]] | None = None,
+                 notify: Callable[[UUID, dict[str, Any], UUID | None], Awaitable[None]] | None = None,
                  authenticate: Authenticate | None = None, idempotency: RunIdempotency | None = None,
                  task_finished: Callable[[Run], Awaitable[None]] | None = None) -> None:
         """`box`: arka plan için şart (yoksa arka plan istenemez). `authenticate`: işçide anahtarı doğrular.
@@ -123,7 +125,7 @@ class RunService:
     async def act(self, caller: CallerKey, run_id: UUID, action_id: UUID, body: object) -> Accepted | Done | Events:
         """Onay / ret: aynı anahtar, bekleyen işlem bu çalıştırmanın."""
         _api_only(caller)
-        b = body if isinstance(body, dict) else {}
+        b = body if is_object(body) else {}
         decision = parse_decision(b, action_id=action_id)          # approve | reject | edit | respond (OT O4)
         run = await self._get(caller, run_id)
         waiting = (run.required_action or {}).get("action") or {}
@@ -139,7 +141,7 @@ class RunService:
         run = await self._store.update(run.tenant_id, run.id, "running")
         return await self._run_here(caller, run, run_chat_body(run, command), {}, stream=b.get("stream") is True)
 
-    async def _run_here(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
+    async def _run_here(self, caller: CallerKey, run: Run, chat: dict[str, Any], files: dict[str, bytes],
                         *, stream: bool) -> Done | Events:
         """Senkron ya da akış: bu istek sürecinde."""
         if stream:
@@ -151,8 +153,9 @@ class RunService:
             raise AppError("queue_disabled", 503, "Arka plan çalıştırma kapalı (kasa ya da RUNS_KEY_SECRET)")
         return self._box
 
-    async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict, files: dict[str, str], *,
-                      thread_id: UUID | None = None, command: dict | None = None) -> Run:
+    async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict[str, Any],
+                      files: dict[str, str], *, thread_id: UUID | None = None,
+                      command: dict[str, Any] | None = None) -> Run:
         """Arka plan koşusu: anahtar şifreli satırda, iş DBOS'ta (bölüm = görev ya da thread). Kurumun sınırı
         (`background_runs_per_tenant`) doluysa 429. Görev koşusu kendi thread'inde (AM2; OT O3 K5'teki ortak thread
         kalktı): önceki koşuların bağlamı taşınmaz, süreklilik görev belleğinde; thread saklanır (koşu dökümü),
@@ -202,17 +205,17 @@ class RunService:
         """Durum değişikliğinin bildirimi (webhook, ADR-048); bildirim hatası sonucu etkilemez."""
         if self._notify is not None and run.status in (AgentRunStatus.REQUIRES_ACTION, AgentRunStatus.COMPLETED,
                                                             AgentRunStatus.FAILED):
-            hook = run.input.get("webhook_id") if isinstance(run.input, dict) else None
+            hook = run.input.get("webhook_id") if is_object(run.input) else None
             await self._notify(run.tenant_id, public(run), UUID(hook) if hook else None)
         if self._task_finished is not None and run.task_id is not None and \
                 run.status in (AgentRunStatus.COMPLETED, AgentRunStatus.FAILED, AgentRunStatus.REQUIRES_ACTION):
             await self._task_finished(run)
         return run
 
-    async def execute(self, caller: CallerKey, run: Run, chat: dict, files: dict[str, bytes],
+    async def execute(self, caller: CallerKey, run: Run, chat: dict[str, Any], files: dict[str, bytes],
                       *, raise_errors: bool = False, durable: bool = False, recovering: bool = False) -> Run:
         """Koşuyu bu süreçte yürütür ve sonucunu yazar (senkron, işçi ya da thread koşusu)."""
-        extra: dict = {"durable": True, "recovering": recovering} if durable else {}
+        extra: dict[str, Any] = {"durable": True, "recovering": recovering} if durable else {}
         if run.thread_id is not None:
             extra["thread"] = str(run.thread_id)
         try:
@@ -239,32 +242,32 @@ class RunService:
         status, output, required = outcome_of(outcome.body.get("metadata") or {}, message)
         return await self.settle(await self._store.update(run.tenant_id, run.id, status, output, required))
 
-    async def _stream(self, caller: CallerKey, run: Run, chat: dict,
+    async def _stream(self, caller: CallerKey, run: Run, chat: dict[str, Any],
                       files: dict[str, bytes]) -> AsyncIterator[bytes]:
         """OpenAI Responses olay adlarıyla hizalı SSE: run.created → run.step / run.delta → run.completed |
         run.requires_action | run.failed."""
         yield _event("run.created", public(run))
         text: list[str] = []
-        meta: dict = {}
+        meta: dict[str, Any] = {}
         try:
             outcome = await self._handle(caller, chat | {"stream": True}, run_id=run.id, inline_files=files)
             chunks = outcome.chunks if isinstance(outcome, Stream) else _single(outcome)
             async for raw in chunks:
                 for payload in _payloads(raw):
                     if "error" in payload:
-                        err = payload["error"] if isinstance(payload["error"], dict) else {}
+                        err = payload["error"] if is_object(payload["error"]) else {}
                         failed = await self.settle(await self._store.update(
                             run.tenant_id, run.id, "failed", error_code=str(err.get("code") or "internal_error")))
                         yield _event("run.failed", public(failed))
                         return
-                    if isinstance(payload.get("hisar"), dict) and payload["hisar"].get("type") == "step":
+                    if is_object(payload.get("hisar")) and payload["hisar"].get("type") == "step":
                         yield _event("run.step", {"run_id": str(run.id), "step": payload["hisar"]})
-                    for choice in payload.get("choices") or []:
+                    for choice in payload.get("choices") or ():
                         delta = (choice.get("delta") or {}).get("content")
                         if delta:
                             text.append(delta)
                             yield _event("run.delta", {"run_id": str(run.id), "delta": delta})
-                    if isinstance(payload.get("metadata"), dict):
+                    if is_object(payload.get("metadata")):
                         meta = payload["metadata"]
         except AppError as exc:
             failed = await self.settle(await self._store.update(run.tenant_id, run.id, "failed", error_code=exc.code))
@@ -276,10 +279,10 @@ class RunService:
         yield _event("run.requires_action" if waiting else "run.completed", public(done))
 
     # --- oku / iptal / dosya ---------------------------------------------------------------------------------
-    async def get(self, caller: CallerKey, run_id: UUID) -> dict:
+    async def get(self, caller: CallerKey, run_id: UUID) -> dict[str, Any]:
         return public(await self._get(caller, run_id))
 
-    async def cancel(self, caller: CallerKey, run_id: UUID) -> dict:
+    async def cancel(self, caller: CallerKey, run_id: UUID) -> dict[str, Any]:
         run = await self._get(caller, run_id)
         if run.status in (*ACTIVE, AgentRunStatus.REQUIRES_ACTION):
             run = await self._store.update(run.tenant_id, run.id, "cancelled", error_code="cancelled")
@@ -293,13 +296,14 @@ class RunService:
             raise AppError("file_not_found", 404, "Dosya bulunamadı ya da indirme süresi doldu")
         return found[0], found[1], data
 
-    async def adopt(self, caller: CallerKey, request_body: dict, completion: dict) -> dict:
+    async def adopt(self, caller: CallerKey, request_body: dict[str, Any],
+                    completion: dict[str, Any]) -> dict[str, Any]:
         """`/v1/chat/completions` onaya düştüyse (API anahtarı): çalıştırma kaydı açılır, yanıta
         `metadata.hisar.required_action` eklenir; devam `/v1/runs/{id}/actions/{aid}` ile."""
         meta = completion.get("metadata") or {}
-        if not isinstance(meta.get("pending_action"), dict) or caller.is_portal_chat or caller.is_embed:
+        if not is_object(meta.get("pending_action")) or caller.is_portal_chat or caller.is_embed:
             return completion
-        messages = [m for m in request_body.get("messages") or [] if isinstance(m, dict)
+        messages = [m for m in request_body.get("messages") or () if is_object(m)
                     and m.get("role") in ("user", "assistant") and isinstance(m.get("content"), str)]
         message = completion["choices"][0]["message"].get("content") or ""
         status, output, required = outcome_of(meta, message)
@@ -332,9 +336,9 @@ def _api_only(caller: CallerKey) -> None:
         raise AppError("forbidden", 403, "Çalıştırma API'si yalnızca kurumun API anahtarıyla")
 
 
-def run_chat_body(run: Run, command: dict | None = None) -> dict:
+def run_chat_body(run: Run, command: dict[str, Any] | None = None) -> dict[str, Any]:
     """Ajan döngüsünün gövdesi koşunun girdisinden; devamda karar `hisar_action`."""
-    body: dict = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
+    body: dict[str, Any] = {"model": run.model, "messages": run.input["messages"], "metadata": {}}
     if run.input.get("collection_ids"):
         body["metadata"]["collection_ids"] = run.input["collection_ids"]
     if run.input.get("max_tokens"):
@@ -346,12 +350,12 @@ def run_chat_body(run: Run, command: dict | None = None) -> dict:
     return body
 
 
-def _event(name: str, data: dict) -> bytes:
+def _event(name: str, data: dict[str, Any]) -> bytes:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n".encode()
 
 
-def _payloads(raw: bytes) -> list[dict]:
-    out: list[dict] = []
+def _payloads(raw: bytes) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
     for line in raw.decode("utf-8", errors="replace").splitlines():
         if line.startswith("data: ") and line[6:].strip() != "[DONE]":
             try:

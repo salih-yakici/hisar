@@ -35,6 +35,7 @@ from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_array, is_object
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import SharedSessions
@@ -101,21 +102,21 @@ class ToolRun:
     hint: Callable[[McpBinding | None, str, str], str | None] = lambda binding, name, status: None
     harness_tools: frozenset[str] = frozenset()     # adımını kendisi yazan araçlar (alt asistan, search_tools)
     autonomy: TaskAutonomy | None = None             # görevin onaysız yazmaları (OT O3)
-    auto_calls: set[str] = field(default_factory=set)   # bu koşuda onaysız çalışan çağrılar (adımda "kendisi yaptı")
-    wait: Mapping[str, WaitPhrase] = field(default_factory=dict)   # kurumun bekleme ifadeleri (akışlı koşuda)
-    _rules: list = field(default_factory=list)
+    auto_calls: set[str] = field(default_factory=set[str])   # bu koşuda onaysız çalışan çağrılar ("kendisi yaptı")
+    wait: Mapping[str, WaitPhrase] = field(default_factory=dict[str, WaitPhrase])   # kurumun bekleme ifadeleri (akış)
+    _rules: list[Any] = field(default_factory=list[Any])
     _said: list[int] = field(default_factory=lambda: [0])
 
-    async def rules(self, ctx: RunContext) -> list:
+    async def rules(self, ctx: RunContext) -> list[Any]:
         if not self._rules and self.directory is not None:
             self._rules.append(await self.directory.rules(ctx.caller.tenant_id, self.assistant.mcp))
         return self._rules[0] if self._rules else []
 
-    async def emit(self, event: dict) -> None:
+    async def emit(self, event: dict[str, Any]) -> None:
         """Akış olayı (Ç7): akışlı koşuda `custom` parçası, değilse etkisiz."""
         get_stream_writer()(event)
 
-    def started_event(self, tool: str) -> dict | None:
+    def started_event(self, tool: str) -> dict[str, Any] | None:
         """Araç başladı olayı (göç 0096): türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
         ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: yok. Ön arama da bunu kullanır."""
         kind = wait_kind(tool)
@@ -156,7 +157,7 @@ def _ctx(request: ToolCallRequest) -> RunContext:
     return context
 
 
-def _args(request: ToolCallRequest) -> dict:
+def _args(request: ToolCallRequest) -> dict[str, Any]:
     return dict(request.tool_call.get("args") or {})
 
 
@@ -165,15 +166,15 @@ PLAN_ITEMS_MAX, PLAN_ITEM_CHARS = 20, 200
 PLAN_STATUSES = ("pending", "in_progress", "completed")
 
 
-def plan_items(args: dict) -> list[dict]:
+def plan_items(args: dict[str, Any]) -> list[dict[str, Any]]:
     """Plan adımında gösterilen maddeler (AM2): kısaltılmış metin ve durum; bilinmeyen durum `pending`."""
-    todos = todos if isinstance(todos := args.get("todos"), list) else []
+    todos = todos if is_array(todos := args.get("todos")) else []
     return [{"content": str(t.get("content") or "")[:PLAN_ITEM_CHARS],
              "status": t.get("status") if t.get("status") in PLAN_STATUSES else "pending"}
-            for t in todos[:PLAN_ITEMS_MAX] if isinstance(t, dict)]
+            for t in todos[:PLAN_ITEMS_MAX] if is_object(t)]
 
 
-def step_args(step: str, args: dict, caller: CallerKey) -> dict:
+def step_args(step: str, args: dict[str, Any], caller: CallerKey) -> dict[str, Any]:
     """Adımda gösterilen girdi. Bağlı sistem çağrısında girdinin tamamı (kısaltılmış) — çağıranın kendi verisi,
     portal ve API'de; gömülü pencerede gösterilmez (dış kullanıcıya iç sorgu gitmez). Loglanmaz (ANAYASA §7.7).
     Mühürlü ajanda `ToolRun.add_step` ayrıca ayıklar (MP K3)."""
@@ -187,7 +188,7 @@ def step_args(step: str, args: dict, caller: CallerKey) -> dict:
     return public_args(args)
 
 
-def public_args(args: dict) -> dict:
+def public_args(args: dict[str, Any]) -> dict[str, Any]:
     """Yanıttaki adım özeti: kısa, yalnızca bilinen alanlar."""
     keep = ("query", "document_id", "page_from", "page_to", "expression", "top_k", "file", "language", "path", "folder")
     return {k: (v[:200] if isinstance(v, str) else v) for k, v in args.items() if k in keep}
@@ -230,12 +231,12 @@ def _tool_message(out: Any) -> ToolMessage | None:
     """Aracın iletisi: doğrudan ya da durumu da güncelleyen `Command`'ın içinde (`search_tools`, plan aracı)."""
     if isinstance(out, ToolMessage):
         return out
-    if isinstance(out, Command) and isinstance(out.update, dict):
+    if isinstance(out, Command) and is_object(out.update):
         return next((m for m in out.update.get("messages") or () if isinstance(m, ToolMessage)), None)
     return None
 
 
-def restore_trail(messages: list, result: AgentResult, toolbox: Toolbox, run: str) -> None:
+def restore_trail(messages: list[Any], result: AgentResult, toolbox: Toolbox, run: str) -> None:
     """Kurtarılan koşu (H20 adım 7b): checkpoint'teki bu koşunun araç iletilerinin `artifact`'ından adımlar,
     kaynaklar ve iz (thread'de önceki koşularınki alınmaz)."""
     for message in messages:
@@ -284,7 +285,7 @@ class ToolRules(AgentMiddleware):
                                  "ve nedenini söyle.")
 
 
-def step_detail(caller: CallerKey, output: str, started: float, limit: int = STEP_RESULT_PREVIEW) -> dict:
+def step_detail(caller: CallerKey, output: str, started: float, limit: int = STEP_RESULT_PREVIEW) -> dict[str, Any]:
     """Adım ayrıntısı (Playground): sonucun başı ve süre yalnızca kullanıcının kendi adımında (portal); API / gömmede
     yok, mühürlüde sonuç ayıklanır (add_step), loglanmaz."""
     if not caller.is_portal_chat:

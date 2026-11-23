@@ -10,6 +10,7 @@ import json
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
+from typing import Any
 from uuid import UUID
 
 from langchain_core.utils.mustache import render
@@ -139,9 +140,9 @@ class MarketplaceAgentSource:
                              values, got.config_schema, sealed=sealed, hide_tools=got.hide_tools, canary=canary,
                              allowed_groups=got.allowed_groups)
 
-    def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict]) -> dict:
+    def _snapshot(self, package: str, selected: tuple[str, ...], own: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
         """Paketin skill'leri (mühürlü içerikten) + seçili platform skill'leri: yayın sürümü gibi sabit kopya."""
-        out: dict = {}
+        out: dict[str, Any] = {}
         for slug in selected:
             if slug in own:
                 out[slug] = skill_from_md(slug, own[slug]["md"], own[slug].get("files") or {},

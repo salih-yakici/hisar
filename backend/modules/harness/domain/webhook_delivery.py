@@ -10,6 +10,7 @@ import hmac
 import json
 import time
 import uuid
+from typing import Any
 
 _STATUS_EVENT = {"requires_action": "run.requires_action", "completed": "run.completed", "failed": "run.failed"}
 SUSPEND_AFTER = 5            # art arda başarısız teslim (son denemesi de düşen) → adres askıya alınır
@@ -19,15 +20,17 @@ def event_for(status: str) -> str | None:
     return _STATUS_EVENT.get(status)
 
 
-def payload(run: dict, event: str) -> dict:
-    action = ((run.get("required_action") or {}).get("action") or {})
+def payload(run: dict[str, Any], event: str) -> dict[str, Any]:
+    required: dict[str, Any] = run.get("required_action") or {}
+    action: dict[str, Any] = required.get("action") or {}
+    error: dict[str, Any] = run.get("error") or {}
     return {"id": f"evt_{uuid.uuid4().hex}", "type": event, "created": int(time.time()),
             "data": {"run_id": run["id"], "status": run["status"], "model": run["model"],
                      **({"tool": action.get("tool")} if action.get("tool") else {}),
-                     **({"error": (run.get("error") or {}).get("code")} if run.get("error") else {})}}
+                     **({"error": error.get("code")} if error else {})}}
 
 
-def body(data: dict) -> bytes:
+def body(data: dict[str, Any]) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
 
 

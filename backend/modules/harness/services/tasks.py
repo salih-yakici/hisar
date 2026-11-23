@@ -10,6 +10,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -63,7 +64,7 @@ def auto_paused(task: AgentTask) -> bool:
 class TaskService:
     def __init__(self, scope: TaskScope, scheduler: TaskScheduler, task_key: TaskKey | None = None,
                  runs: TaskRunStarter | None = None,
-                 live_steps: Callable[[UUID, str], Awaitable[list[dict]]] | None = None) -> None:
+                 live_steps: Callable[[UUID, str], Awaitable[list[dict[str, Any]]]] | None = None) -> None:
         """`task_key`, `runs`: onay kutusundaki karar için (sahibine anahtar, `/v1/runs` onay ucu). `live_steps`:
         süren koşunun adımları (kiracı, thread; GK)."""
         self._scope, self._scheduler, self._task_key, self._runs = scope, scheduler, task_key, runs
@@ -222,7 +223,7 @@ class TaskService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.tasks.awaiting(actor.subject)
 
-    async def decide(self, actor: Principal, run_id: UUID, action_id: UUID, decision: dict) -> None:
+    async def decide(self, actor: Principal, run_id: UUID, action_id: UUID, decision: dict[str, Any]) -> None:
         """Karar sahibinin: portal ona yeni görev anahtarı basar, koşu `/v1/runs` onay ucuyla arka planda sürer."""
         if not await self._act(actor.tenant_id, actor.subject, action_id, decision, run_id):
             raise AppError("mcp_action_not_found", 404, "Onay bekleyen işlem bulunamadı")
@@ -231,7 +232,7 @@ class TaskService:
         """Dört göz (KK-B): ikinci kişi onaylayınca görevin koşusu sahibi adına sürer. Görev işlemi değilse False."""
         return await self._act(tenant_id, owner, action_id, {"decision": "approve"})
 
-    async def _act(self, tenant_id: UUID, owner: str, action_id: UUID, decision: dict,
+    async def _act(self, tenant_id: UUID, owner: str, action_id: UUID, decision: dict[str, Any],
                    run_id: UUID | None = None) -> bool:
         if self._task_key is None or self._runs is None:
             raise RuntimeError("görev onayı bağlanmadı (task_key, runs)")

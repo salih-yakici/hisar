@@ -124,7 +124,7 @@ class ConcurrencyGate:
 class AgentRunner:
     def __init__(self, models: ModelGateway, limits: TenantLimits, search: SearchGateway,
                  library: Library, gate: Gate, store: AssistantCatalog,
-                 skills: dict | None = None, mcp_directory: ToolCatalog | None = None,
+                 skills: dict[str, Any] | None = None, mcp_directory: ToolCatalog | None = None,
                  mcp_tools: McpTools | None = None, *, streaming: bool = True,
                  model_name: Callable[[str], str] = str, run_log: RunLog | None = None,
                  model_context: Callable[[str], int] | None = None,
@@ -175,7 +175,7 @@ class AgentRunner:
             model_fallback=model_fallback, calculator=calculator, autonomy=autonomy, stores=stores, members=members,
             model_context=model_context, wait_phrases=wait_phrases)
 
-    async def handle(self, caller: CallerKey, body: dict, *, run_id: uuid.UUID | None = None,
+    async def handle(self, caller: CallerKey, body: dict[str, Any], *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,
                      recovering: bool = False, thread: str | None = None) -> ChatOutcome:
         """ChatService'e `assistant:` önekiyle kayıtlı işleyici. `run_id` / `inline_files`: çalıştırma API'si
@@ -308,7 +308,7 @@ class AgentRunner:
         except Exception:
             log.warning("agent.run_record_failed", exc_info=True)
 
-    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
+    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
@@ -359,7 +359,7 @@ class AgentRunner:
                 await lease.release()                    # iptalde de bırakılır (ADR-050)
 
     async def _stream_work(self, queue: asyncio.Queue, begun: float, ctx: RunContext, assistant: AssistantDefinition,
-                           messages: list[dict], collections: tuple[uuid.UUID, ...], max_tokens: int | None,
+                           messages: list[dict[str, Any]], collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                            **run: Any) -> None:
         try:
             result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put, **run)

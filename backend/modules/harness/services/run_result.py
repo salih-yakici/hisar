@@ -39,7 +39,7 @@ class EmptyAnswerError(AppError):
         self.result = result
 
 
-def step_out(s: Step) -> dict:
+def step_out(s: Step) -> dict[str, Any]:
     """Alt asistanın adımı (ADR-047): yalnızca özet alanlar; zincirde (ADR-054) kendi alt adımlarıyla."""
     return {"tool": s.tool, "arguments": s.arguments, "ok": s.ok, **({"error": s.error} if s.error else {}),
             **({"pending": True} if s.pending else {}), **({"dry_run": True} if s.dry_run else {}),
@@ -51,7 +51,7 @@ def step_out(s: Step) -> dict:
             **({"steps": [step_out(c) for c in s.children]} if s.children else {})}
 
 
-def completion(model: str, result: AgentResult) -> dict:
+def completion(model: str, result: AgentResult) -> dict[str, Any]:
     return {
         "id": f"chatcmpl-hisar-{uuid.uuid4().hex}",
         "object": "chat.completion",
@@ -102,7 +102,7 @@ def completion(model: str, result: AgentResult) -> dict:
     }
 
 
-async def as_sse(completion: dict) -> AsyncIterator[bytes]:
+async def as_sse(completion: dict[str, Any]) -> AsyncIterator[bytes]:
     base = {k: completion[k] for k in ("id", "created", "model")} | {"object": "chat.completion.chunk"}
     content = completion["choices"][0]["message"]["content"]
     for delta, finish in (({"role": "assistant", "content": content}, None), ({}, "stop")):
@@ -133,7 +133,7 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
     return "turn_limit" if result.turn_limited else "answered"
 
 
-async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list,
+async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list[Any],
                         collections: tuple[uuid.UUID, ...], *, attached: bool, caller: CallerKey,
                         library: Library) -> AgentResult:
     """Cevabın son hâli: atıf onarımı, kaynak koruması (dayanak yoksa sabit "bulunamadı"), boş cevapta dürüst hata
@@ -175,7 +175,7 @@ def add_usage(result: AgentResult, message: Any) -> None:
             result.usage[key] += value
 
 
-def trace_event(result: AgentResult, kind: str, data: dict) -> None:
+def trace_event(result: AgentResult, kind: str, data: dict[str, Any]) -> None:
     if kind == "retry":
         result.retries += 1
     elif kind == "model" and data.get("problem") == "empty_final":

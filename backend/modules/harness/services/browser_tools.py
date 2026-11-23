@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import logging
 import re
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -33,14 +34,14 @@ class ScopedBrowser:
     def __init__(self, browser: BrowserTools, *, write: bool) -> None:
         self._browser, self._write = browser, write
 
-    def tools(self) -> dict[str, dict]:
+    def tools(self) -> dict[str, dict[str, Any]]:
         return {n: s for n, s in self._browser.tools().items() if self._write or n not in WRITE}
 
-    def schemas(self) -> list[dict]:
+    def schemas(self) -> list[dict[str, Any]]:
         names = self.tools()
         return [s for s in self._browser.schemas() if s["function"]["name"] in names]
 
-    async def run(self, name: str, args: dict) -> str:
+    async def run(self, name: str, args: dict[str, Any]) -> str:
         if name not in self.tools():
             raise BrowserToolError(f"Bu kapsamda yok: {name}")
         return await self._browser.run(name, args)
@@ -61,15 +62,15 @@ class BrowserTools:
         self._serial = asyncio.Lock()    # paralel alt görevler tek sayfayı bozmasın (AM3)
         self.key: str | None = None      # konuşmaya bağlı tarayıcı (koşunun thread'i); yoksa koşu başına
 
-    def tools(self) -> dict[str, dict]:
+    def tools(self) -> dict[str, dict[str, Any]]:
         """Bu çalıştırmada verilen araçlar: ad → şema (açıklama, parametreler)."""
         return dict(self._tools)
 
-    def schemas(self) -> list[dict]:
+    def schemas(self) -> list[dict[str, Any]]:
         return [{"type": "function", "function": {"name": n, "description": f"[{CONNECTION}] {s['description']}",
                                                   "parameters": s["parameters"]}} for n, s in self._tools.items()]
 
-    async def run(self, name: str, args: dict) -> str:
+    async def run(self, name: str, args: dict[str, Any]) -> str:
         if name not in self._tools:
             raise BrowserToolError(f"Bilinmeyen tarayıcı aracı: {name}")
         async with self._serial:

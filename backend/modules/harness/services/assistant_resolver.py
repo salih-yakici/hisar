@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import replace
+from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -18,6 +19,7 @@ from modules.harness.domain.assistant import (
     general_assistant,
 )
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.json_shapes import is_object
 from modules.harness.domain.policy import Decision, write_mode
 from modules.harness.domain.run_context import RunContext, split_version
 from modules.harness.ports import AssistantCatalog, Library, TenantLimits
@@ -28,12 +30,12 @@ MAX_DELEGATE_DEPTH = 2               # platform tavanı (ADR-054); kurum kısıt
 
 
 class AssistantResolver:
-    def __init__(self, store: AssistantCatalog, library: Library, limits: TenantLimits, skills: dict,
+    def __init__(self, store: AssistantCatalog, library: Library, limits: TenantLimits, skills: dict[str, Any],
                  sources: AgentSources, assistant_models: frozenset[str] | None) -> None:
         self._store, self._library, self._limits, self._skills = store, library, limits, skills
         self._sources, self._assistant_models = sources, assistant_models
 
-    async def resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",
+    async def resolve(self, caller: CallerKey, slug: str, body: dict[str, Any], channel: str = "api",
                       *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
@@ -86,13 +88,13 @@ class AssistantResolver:
             raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
         return general_assistant(instructions), caller, ()
 
-    async def _draft(self, caller: CallerKey, body: dict
+    async def _draft(self, caller: CallerKey, body: dict[str, Any]
                      ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         tenant = caller.tenant_id
         if not caller.is_portal_chat:
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-        draft = (body.get("metadata") or {}).get("draft") if isinstance(body.get("metadata"), dict) else None
-        if not isinstance(draft, dict) or not isinstance(draft.get("definition"), dict):
+        draft = (body.get("metadata") or {}).get("draft") if is_object(body.get("metadata")) else None
+        if not is_object(draft) or not is_object(draft.get("definition")):
             raise AppError("validation_error", 422, "Taslak tanımı eksik")
         try:
             raw = Definition.from_dict(draft["definition"])

@@ -10,6 +10,8 @@ import json
 from dataclasses import dataclass
 from enum import StrEnum
 
+from modules.harness.domain.json_shapes import is_array, is_object
+
 # Yerleşik araçların boş sonuç metinleri (toolbox.py)
 BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",
                            "Doküman boş."})
@@ -63,9 +65,9 @@ def render(outcome: ToolOutcome, text: str, hint: str | None = None) -> str:
 
 def _list_length(value: object, depth: int) -> int | None:
     """Bilinen liste alanı (issues, results…) ya da üst düzey liste → uzunluk; tanınmazsa None."""
-    if isinstance(value, list):
+    if is_array(value):
         return len(value)
-    if not isinstance(value, dict) or depth > LIST_SEARCH_DEPTH:
+    if not is_object(value) or depth > LIST_SEARCH_DEPTH:
         return None
     for key in _LIST_KEYS:
         if key in value:

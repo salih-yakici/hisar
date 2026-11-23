@@ -7,6 +7,7 @@ hata adımda yakalanır, teslim bir sonraki denemede yeniden denenir.
 from __future__ import annotations
 
 import logging
+from typing import Any
 from uuid import UUID
 
 from dbos import DBOS, DBOSConfiguredInstance
@@ -28,7 +29,7 @@ class WebhookWorkflows(DBOSConfiguredInstance):
         super().__init__(INSTANCE_NAME)
 
     @DBOS.step(name="_attempt")
-    async def _attempt(self, tenant_id: str, delivery_id: str) -> list:
+    async def _attempt(self, tenant_id: str, delivery_id: str) -> list[Any]:
         try:
             status, wait_s = await self._deliverer.deliver(UUID(tenant_id), UUID(delivery_id))
         except Exception:

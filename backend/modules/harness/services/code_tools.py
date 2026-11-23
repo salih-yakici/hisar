@@ -17,6 +17,7 @@ import mimetypes
 import posixpath
 import re
 from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -38,7 +39,7 @@ PDF_FONT_HINT = ("Türkçe metinli PDF: reportlab'in yerleşik Helvetica'sı ğ,
                  "os.path.join(matplotlib.get_data_path(), 'fonts/ttf') altındaki DejaVuSans.ttf ve "
                  "DejaVuSans-Bold.ttf'yi pdfmetrics.registerFont(TTFont(...)) ile kaydet, bütün stillerde onu kullan.")
 
-SCHEMAS: dict[str, dict] = {
+SCHEMAS: dict[str, dict[str, Any]] = {
     "run_code": {
         "description": "Yalıtılmış çalışma alanında (/workspace) kod çalıştırır: Python (pandas, numpy, openpyxl, "
                        "xlsxwriter, matplotlib, reportlab, python-docx kurulu) ya da bash. Ağ yok, paket "
@@ -97,7 +98,7 @@ class CodeTools:
         self.network = bool(domains)
         self._runs = 0
 
-    def schemas(self) -> list[dict]:
+    def schemas(self) -> list[dict[str, Any]]:
         out = [{"type": "function", "function": {"name": n, **SCHEMAS[n]}} for n in CODE_TOOLS]
         desc = SCHEMAS["run_code"]["description"]
         if self._domains:
@@ -120,7 +121,7 @@ class CodeTools:
                                                     "network": self.network, "restored": restored})
         return self._session
 
-    async def run(self, name: str, args: dict) -> tuple[str, ExecOutcome | None]:
+    async def run(self, name: str, args: dict[str, Any]) -> tuple[str, ExecOutcome | None]:
         """(modele gidecek metin, kod çalıştırıldıysa sonucu). Kural dışı girdi → CodeToolError."""
         try:
             session = await self._ensure()
@@ -152,7 +153,7 @@ class CodeTools:
             raise CodeToolError(exc.message) from None
         raise CodeToolError(f"Bilinmeyen araç: {name}")
 
-    async def _exec(self, session: str, args: dict) -> tuple[str, ExecOutcome]:
+    async def _exec(self, session: str, args: dict[str, Any]) -> tuple[str, ExecOutcome]:
         code = str(args.get("code") or "")
         if not code.strip():
             raise CodeToolError("kod boş olamaz")
