@@ -1,7 +1,8 @@
 # AS — Mühendislik ekibi: 14 ajan, ortak bilgi önyüklemeli skill'lerde, kod örnekleri ve standartlarla
 
-**Durum: sürüm 4 (2026-11-23). Sürüm 3 @ 7a78fc3f ŞARTLI UYGUN (`docs/denetim/2026-11-23-as-v3-tasarim.md`); 12 şart
-ve TL kararları işlendi; denetmen tasarım kapısı (2. tur) bekliyor.** TL onayı: 2026-11-23 — "13 artı dış api rolü
+**Durum: sürüm 5 (2026-11-23). Sürüm 4 @ 778860d9 ŞARTLI UYGUN (`docs/denetim/2026-11-23-as-v4-tasarim.md`); dört şart
+(§ "Şart → madde (sürüm 4 kaydı)") işlendi; denetmen tasarım kapısı (3. tur) bekliyor. Sürüm 3 @ 7a78fc3f ŞARTLI UYGUN
+(`docs/denetim/2026-11-23-as-v3-tasarim.md`); 12 şart ve TL kararları sürüm 4'te işlendi.** TL onayı: 2026-11-23 — "13 artı dış api rolü
 agentları oluştur, kod örnekleri ve standartlarla birlikte". TL kararları (2026-11-23, sürüm 3 şartları üzerine):
 "Ortak bilgi skill olsun", "AS'den sonra ayrı plan", "Talimat düzeyinde kalsın", "Evet, onay yetkisi".
 Geçmiş: sürüm 1 (yalnızca mevcut rolleri yeniden yazmak) reddedildi — "sadece mevcut rollere dokunuyorsun halbuki
@@ -29,20 +30,20 @@ biçimi, dar inceleme listeleri; ECC metni, hook'u, betiği alınmaz.
 |---|---|---|---|---|
 | Yön | `planner` | Tasarım + plan (modül, sözleşme, veri akışı, dosya listesi, desen örneği, ADR taslağı); `docs/planlar/` biçimi; işin ajanlara bölünmesi | Read, Grep, Glob, Bash, Write, Edit (yazma talimatla `docs/planlar/` ve ADR taslağıyla sınırlı) | yok; ECC planner + code-architect |
 | | `auditor` | Tasarım / teslim kapısı, anayasa incelemesi, düzenli sapma denetimi | Read, Grep, Glob, Bash, WebFetch, WebSearch (yazma aracı yok) | aynı |
-| Arka uç | `platform-engineer` | `modules/{platform,inference,studio,conversations,evaluation,marketplace}`, `hisar_core`, `apps/{portal_api,ops_api,litellm_admin}` içinde bu modüllerin bileşimi (`api/<m>/`, `wiring/<m>.py`) ve süreç kökü, bu modüllerin göçleri | hepsi | `backend` |
+| Arka uç | `platform-engineer` | `modules/{platform,inference,studio,conversations,evaluation,marketplace}`, `hisar_core`, `apps/{portal_api,ops_api,litellm_admin}` içinde bu modüllerin bileşimi (`api/<m>/`, `wiring/<m>.py`), süreç kökü ve **modüle ait olmayan ortak dosyalar** (`wiring/` kök dosyaları — `events`, `jobs`, `transaction`, `views`; `api/` kök dosyaları — `health`, `schemas`, `uploads`; `api/views/*` (`embed.py` hariç); `ops_api/{api,commands,views}`; danışılan: ilgili modül sahibi), kök asistan şablonları `catalog/*.yaml` + `catalog/README.md` (studio okur; danışılan ve veto `ai-quality`), `catalog/guardrails` (platform koruma kuralı verisi; danışılan `ai-quality`), `catalog/marketplace`, bu modüllerin göçleri | hepsi | `backend` |
 | | `public-api-engineer` | Dış sözleşme: aşağıdaki "Dış API" tablosu; sürümleme ve geriye uyum, değişiklik duyurusu, dış API sözleşme testleri, docs/03 dış bölümleri, örnek istemciler; DZ6 | hepsi | yok (yeni) |
 | | `agent-engineer` | `modules/{harness,sandbox}`, `apps/{agent_service,sandbox_service,sandbox_egress}`, `apps/portal_api/api/{harness,sandbox}/` ve `wiring/{harness,tasks}.py`, `catalog/{harness,skills}` | hepsi | `ai-engineer` (harness + sandbox) |
 | | `integrations-engineer` | `modules/connections`, `apps/api_bridge`, `apps/portal_api/api/connections/`, `wiring/connections.py`, `catalog/mcp`, `infra/{mcp-egress,webhook-egress,mcp-demo}` kodu | hepsi | `ai-engineer` (connections) |
 | | `rag-engineer` | `modules/knowledge`, `apps/{rag_service,ingest_worker}`, `apps/portal_api/api/knowledge/`, `wiring/knowledge.py` | hepsi | aynı (genişler) |
 | | `voice-engineer` | `modules/voice`, `apps/voice_service`, `apps/portal_api/api/voice/`, `wiring/voice.py`, `infra/{voice-agent,watermark}` kodu, `catalog/voices` | hepsi | yok (yeni) |
-| Ön yüz | `frontend-engineer` | `frontend/` (portal, operatör konsolu, `e2e/` dosyaları dahil), tasarım sistemi, erişilebilirlik, görsel doğrulama | hepsi | `frontend` |
+| Ön yüz | `frontend-engineer` | `frontend/` (portal, operatör konsolu; `frontend/e2e/` hariç — `test-engineer`, danışılan `frontend-engineer`), tasarım sistemi, erişilebilirlik, görsel doğrulama | hepsi | `frontend` |
 | Altyapı | `devops` | `infra/` (yukarıdaki kod dizinleri hariç; imaj, compose, ağ onların da altyapısı), `.github/`, `tools/`, `update.sh`, izleme ve alarm, yedek, GPU, sandbox kümesi; `infra/limits.toml`, `models.toml`, `infra/litellm` (danışılan: anahtarı ekleyen modül sahibi) | hepsi | aynı |
 | | `security` | Çapraz: RLS, yetki, sır, denetim kaydı, dış erişim; veto | Read, Grep, Glob, Bash, Write, Edit (yazma talimatla güvenlik testleriyle sınırlı) | aynı |
-| Kalite | `test-engineer` | Test altyapısı ve desen (fikstür, sahte taban, testcontainers, `frontend/src/test/`), E2E senaryolarının bakımı, kararsız test kök nedeni, kapsam analizi; `backend/tests/` ortak dosyaları (`conftest`, `baseline.py`, mimari testler) | hepsi | yok (E2E `ai-quality`'den) |
-| | `ai-quality` | `evals/`, `catalog/guardrails` setleri, değerlendirme setleri, LLM-as-judge, yayın kapısı eşikleri, Langfuse deneyleri; veto | hepsi | aynı (E2E çıkar) |
+| Kalite | `test-engineer` | Test altyapısı ve desen (fikstür, sahte taban, testcontainers, `frontend/src/test/`), `frontend/e2e/` (E2E senaryolarının tek sahibi; danışılan `frontend-engineer`), kararsız test kök nedeni, kapsam analizi; `backend/tests/` ortak dosyaları (`conftest`, `baseline.py`, mimari testler) | hepsi | yok (E2E `ai-quality`'den) |
+| | `ai-quality` | `evals/` (değerlendirme ve koruma kuralı ölçüm setleri dahil), değerlendirme setleri, LLM-as-judge, yayın kapısı eşikleri, Langfuse deneyleri; veto | hepsi | aynı (E2E çıkar) |
 | | `reviewer` | Kod kapısı: doğruluk, çok kiracılık, gizlilik, yetki; dar listeler (sessiz hata, tip tasarımı, FastAPI, React, dış API sözleşmesi, göç) | Read, Grep, Glob, Bash (yazma aracı yok) | aynı |
 
-`catalog/marketplace` → `platform-engineer`. `backend/migrations` → göçü yazan modül sahibi (aşağıda göç başı kuralı).
+`backend/migrations` → göçü yazan modül sahibi (aşağıda göç başı kuralı).
 `backend/scripts` → betiğin modülünün sahibi. Modül testleri (`backend/tests/modules/<m>`, `tests/contracts/<m>`) →
 modül sahibi.
 
@@ -155,7 +156,8 @@ güncellenir.
    `planner` kendi planını denetlemez; `security` kendi yazdığı testin geçmesine dayanarak veto kararı vermez (veto
    kararı bağımsız inceleme, testi başka rol de koşar); `test-engineer` kendi yazdığı kodu `reviewer` olarak incelemez.
 4. §11 sözleşme testi maddesi: sözleşme testi değişikliği yapanın işi; `test-engineer` altyapı ve desen (fikstür, sahte
-   taban, E2E).
+   taban) ve E2E senaryolarının (`frontend/e2e/`) tek sahibi; E2E bakımı `ai-quality`'den `test-engineer`'a geçer.
+   §11 `rag-engineer` satırındaki eskimiş "`hisar_core/documents` dahil, taşınana kadar" ifadesi silinir.
 5. §11 son madde: "Ajan tanımları `.claude/agents/`; ortak bilgi `.claude/skills/` altında ve ajanlara `skills:` ile
    önyüklenir; role özgü bilgi ajan dosyasında (AS)."
 6. §10 adım 2 "Plan (uygulayan)" → "Plan (`planner`; yönetici ana oturum işi dağıtır)". `test-engineer` akışta zorunlu
@@ -174,7 +176,7 @@ güncellenir.
 ## Adımlar (adım başı commit)
 
 0. **Anayasa + ADR-098 + CLAUDE.md** (kod yok; anayasa değişikliği incelemesi UYGUN olmadan adım 1'e geçilmez).
-1. **Envanter** (çalışma kağıdı, `docs/denetim/2026-11-xx-as-envanter.md`; plan değil): 9 ajan + 6 skill +
+1. **Envanter** (`docs/planlar/AS-envanter.md`, planın eki; TL onay satırıyla commit'lenir): 9 ajan + 6 skill +
    `.claude/README.md` satır satır anayasaya, bugünkü koda ve hafıza derslerine karşı; her satır "taşınır (nereye) /
    güncellenir / silinir". Hiçbir doğru bilgi kaybolmaz.
 2. **Ortak skill'ler:** `team-workflow`, `multi-tenancy`, `backend-gates`, `frontend-gates`, `review-format`.
@@ -201,14 +203,24 @@ güncellenir.
      pyjwt→jwt, Pillow→PIL …); kaynaklar `backend/pyproject.toml`, `infra/voice-agent/pyproject.toml`,
      `infra/watermark/pyproject.toml`, `frontend/package.json`; TypeScript'te `@/` ve göreli içe aktarma depo içi
      sayılır. Yanlış örnek çiti `` ```text yanlış `` (ya da `<!-- yanlış -->` işaretli) denetim dışı.
-   - **Kapı komutları:** skill'lerdeki her `npm run X` `frontend/package.json`'da, her `make X` `infra/Makefile`'da var;
-     `.github/workflows/ci.yml`'deki her kapı adımının komutu `backend-gates` / `frontend-gates`'te geçer (voice-agent
-     ruff ve pytest adımları dahil).
+     **Kurulu olmayan kilitler** (voice-agent, watermark; backend CI ortamında kurulu değil): içe aktarma adı o kilidin
+     `pyproject.toml` bağımlılık adlarıyla karşılaştırılır — PEP 503 normalleştirmesiyle (`-` / `.` → `_`, küçük harf)
+     tam eşleşme ya da ilk `-`'ye kadar önek (`pipecat-ai` → `pipecat`); farklı adlar testteki küçük açık eşleme
+     tablosunda (gerekçeli).
+   - **Kapı komutları:** skill'lerdeki her `npm run X` `frontend/package.json`'da, her `make X` `infra/Makefile`'da var.
+     **Kapı adımı** = `ci.yml`'de `run:` satırı şu araçlardan birini çağıran adım: `pytest`, `ruff`, `pyright`, `tsc`,
+     `vitest`, `eslint`, `prettier`, `tl_approval.py`, `pip-audit`, `npm audit`. Her kapı adımının aracı ve hedefi
+     (`backend`, `../evals`, `infra/voice-agent` …) `backend-gates` / `frontend-gates`'te geçer. Kurulum adımları
+     (`uv sync`, `npm ci`, `actions/setup-*`, önbellek) kapsam dışı.
    - **Sahiplik matrisi:** `team-workflow` matrisi `backend/modules/*`, `backend/apps/*`, `infra/*`, `catalog/*`,
-     `evals/`, `frontend/`, `backend/{migrations,tests,scripts}`, `tools/`, `.github/` girdilerinin hepsini kapsar; her
+     `evals/`, `frontend/`, `frontend/e2e/`, `backend/{migrations,tests,scripts}`, `tools/`, `.github/` girdilerinin ve
+     `apps/portal_api` / `apps/ops_api` içindeki her dosyanın (modül bileşimi ya da ortak dosya satırıyla) hepsini kapsar;
+     bir yolun iki sahibi olamaz; her
      sahip `.claude/agents/`'ta var; adlar §11 tablosuyla aynı.
    - **Önyükleme:** her ajanın `skills:` listesindeki skill var; `team-workflow` herkeste.
-   - **Kırık atıf:** depo genelinde (`git ls-files`) `.claude/skills/<ad>` atfı var olan bir skill'i göstermeli.
+   - **Kırık atıf:** depo genelinde (`git ls-files`) `.claude/skills/<ad>` atfı var olan bir skill'i göstermeli; tarihçe
+     dizinleri tarama dışı (değişmez kayıtlar): `docs/denetim/`, `docs/planlar/`, `docs/adr/`, `evals/reports/`.
+     İhlalli örnek bu dizinler dışındaki bir dosyada kırık atıfla kırmızıyı gösterir.
 8. **Teslim kapısı** (`auditor`). Deneme turu bu planın dışında (aşağıda).
 
 ## AS sonrası: deneme turu (ayrı izleme planı, TL "AS'den sonra ayrı plan")
@@ -218,7 +230,7 @@ aşama kuralıyla sırayla. Kod yazan her ajana yeni dosyasıyla, yöneticinin e
 işi; kalite rollerine bilinen bir commit'in incelemesi. `auditor` puanlar: ilk denemede kapılar yeşil mi, ortak yardımcı
 kullanıldı mı, yeni taban öğesi var mı, rapor biçimi doğru mu. Aday işler (sürüm 3 şart 10–11 gözetilerek, sahibine
 göre): `platform-engineer` — `conversations/adapters/agent_client.py` sarmalayıcıları; `agent-engineer` —
-`evals/engine_bench.py` `Pending` sahtesi (harness `PendingAction`; `ai-quality` danışılan); `frontend-engineer` —
+`evals/engine_bench.py` `Pending` sahtesi (harness `PendingAction`; dosya `ai-quality`'nin dizininde — AS-D planında bu iş için yazma izni ya da sahtenin harness test desteğine taşınması açıkça yazılır); `frontend-engineer` —
 `app-shell` iç içe `<main>`; `devops` — `+zpopmin` ACL; `test-engineer` — `test_permissions.py:94` ölü bölme;
 `public-api-engineer`, `integrations-engineer`, `rag-engineer`, `voice-engineer` — kendi alanlarından küçük kod işi
 (AS-D planında seçilir); `reviewer` / `security` / `ai-quality` — DZ4 + DZ5'ten bilinen bir commit'in incelemesi.
@@ -260,3 +272,15 @@ planın dışında, ayrı TL onayıyla.
 | 10 deneme işi sahibi | AS-D aday işler (`Pending` → agent-engineer) |
 | 11 kod olmayan deneme | AS-D: kod yazanlara kod işi, kalite rollerine inceleme |
 | 12 paralel ve göç başı | Paralel çalışma ve göç başı bölümü |
+
+## Şart → madde (sürüm 4 kaydı)
+| Şart | Karşılık |
+|---|---|
+| 1 kırık atıf ilk koşuda kırmızı | Adım 7 kırık atıf maddesi: tarihçe dizinleri tarama dışı, ihlalli örnek dışarıda |
+| 2a E2E çift sahip | `frontend/e2e/` yalnızca `test-engineer` (danışılan `frontend-engineer`); anayasa etkisi 4 |
+| 2b kök şablonlar | `catalog/*.yaml` + `catalog/README.md` → `platform-engineer` (danışılan ve veto `ai-quality`) |
+| 2c `catalog/guardrails` | → `platform-engineer` (danışılan `ai-quality`) |
+| 3 portal / ops ortak dosyaları | `platform-engineer` satırı: `wiring/` ve `api/` kök dosyaları, `api/views/*` (`embed.py` hariç), `ops_api/*`; matris testi dosya düzeyinde |
+| 4a kurulu olmayan kilit | Adım 7 içe aktarma: pyproject adıyla PEP 503 / önek eşleşmesi + açık tablo |
+| 4b kapı adımı tanımı | Adım 7 kapı komutları: araç listesiyle tanım, kurulum adımları dışarıda |
+| Öneriler | Envanter `docs/planlar/AS-envanter.md`; §11 `hisar_core/documents` ifadesi silinir; trailer `Denetim:` satırı yalnızca tam biçimde |
