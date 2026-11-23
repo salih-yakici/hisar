@@ -11,15 +11,17 @@ from __future__ import annotations
 import argparse
 import contextvars
 import json
+from typing import Any
 
 import jwt
 import uvicorn
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
 
-caller: contextvars.ContextVar[dict | None] = contextvars.ContextVar("caller", default=None)
+caller: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("caller", default=None)
 
 
 def build(realm: str, port: int, keycloak: str):
@@ -40,7 +42,7 @@ def build(realm: str, port: int, keycloak: str):
         return json.dumps({"eklendi": True, "kullanici": notes[-1][0], "toplam": len(notes)})
 
     class Bearer(BaseHTTPMiddleware):
-        async def dispatch(self, request, call_next):
+        async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
             auth = request.headers.get("authorization", "")
             if not auth.lower().startswith("bearer "):
                 return JSONResponse({"error": "unauthorized"}, 401, headers={"WWW-Authenticate": "Bearer"})

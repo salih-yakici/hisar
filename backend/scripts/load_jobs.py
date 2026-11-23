@@ -16,6 +16,7 @@ import json
 import statistics
 import time
 import uuid
+from typing import Any
 
 from dbos import DBOS, DBOSConfiguredInstance
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -49,7 +50,7 @@ def _pct(values: list[float], q: float) -> float:
     return round(ordered[int(q * (len(ordered) - 1))], 2) if ordered else 0.0
 
 
-async def run(tenants: int, jobs: int, work_ms: int, workers: int, per_tenant: int) -> dict:
+async def run(tenants: int, jobs: int, work_ms: int, workers: int, per_tenant: int) -> dict[str, Any]:
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     client = durable.make_client(engine.url.render_as_string(hide_password=False),

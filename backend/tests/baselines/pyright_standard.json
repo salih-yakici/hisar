@@ -13,29 +13,5 @@
   },
   "modules/studio/adapters/avatar_image.py": {
     "standart": 1
-  },
-  "scripts/__init__.py": {
-    "standart": 1
-  },
-  "scripts/db_roles.py": {
-    "standart": 1
-  },
-  "scripts/dbos_migrate.py": {
-    "standart": 1
-  },
-  "scripts/dev_oauth_mcp.py": {
-    "standart": 1
-  },
-  "scripts/load_documents.py": {
-    "standart": 1
-  },
-  "scripts/load_jobs.py": {
-    "standart": 1
-  },
-  "scripts/marketplace_keys.py": {
-    "standart": 1
-  },
-  "scripts/openapi.py": {
-    "standart": 1
   }
 }

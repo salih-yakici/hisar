@@ -17,9 +17,10 @@ import os
 import time
 import uuid
 from types import SimpleNamespace
+from typing import Any
 
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
@@ -54,7 +55,7 @@ def _text(i: int) -> bytes:
     return body.encode()
 
 
-async def _active_tenant(sessions) -> uuid.UUID:
+async def _active_tenant(sessions: async_sessionmaker[AsyncSession]) -> uuid.UUID:
     async with sessions() as s:
         ids = list((await s.execute(text("SELECT tenant_ids()"))).scalars())
     for t in ids:
@@ -64,7 +65,7 @@ async def _active_tenant(sessions) -> uuid.UUID:
     raise SystemExit("etkin kurum yok")
 
 
-async def main() -> dict:
+async def main() -> dict[str, Any]:
     settings = get_portal_settings()
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
@@ -82,7 +83,8 @@ async def main() -> dict:
     archive = CollectionArchive(scope, store, StudioCollectionUsage(scope))
     collection = await collections.create(actor, f"yük-{uuid.uuid4().hex[:6]}", None, [])
     try:
-        started, uploaded = time.monotonic(), {}
+        started = time.monotonic()
+        uploaded: dict[uuid.UUID, float] = {}
         for i in range(COUNT):
             data = _text(i)
             r = await documents.upload(actor, collection.id, f"yuk-{i:03d}.txt", io.BytesIO(data), len(data), None)

@@ -8,9 +8,10 @@ ANAYASA §4.1 kural 4: backend → frontend teslimi OpenAPI şemasıdır; TS tip
 import json
 import os
 import sys
+from typing import Any
 
 
-def schema(app_name: str) -> dict:
+def schema(app_name: str) -> dict[str, Any]:
     if app_name == "ops":
         # Şema için süreç kurulmaz; ops-api'nin açılış denetimi sır ister → yalnızca yer tutucu
         for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):

@@ -128,7 +128,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "apps/portal_api", "apps/ops_api", "apps/rag_service", "modules/__init__.py", "apps/__init__.py",
           "apps/api_bridge", "apps/ingest_worker", "apps/litellm_admin", "apps/sandbox_egress",
           "apps/sandbox_service/__init__.py", "apps/sandbox_service/config.py", "apps/sandbox_service/main.py",
-          "apps/voice_service"]
+          "apps/voice_service", "scripts"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]
