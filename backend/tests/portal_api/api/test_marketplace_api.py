@@ -2,16 +2,18 @@
 yanıtta mühürlü içerik yok (yalnızca kart, şema, kurumun değerleri); hata kodları."""
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.harness.contract import ConfigField, ConfigSchema
+from tests.contracts.marketplace.fakes import FakeMarketplaceStore
 from tests.contracts.platform.fakes import claims
-from tests.modules.marketplace.test_catalog import Store, _row
 
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
 
+SCHEMA = ConfigSchema((ConfigField("ton", "select", "Ton", required=True, options=("resmi", "samimi")),))
 
-def _publish(store: Store) -> None:
-    row = _row("ornek")
-    store.rows["ornek"], store.schemas[("ornek", 1)] = row, row.card.config_schema
+
+def _publish(store: FakeMarketplaceStore) -> None:
+    store.publish("ornek", 1, "Ornek", SCHEMA, visibility="public")
 
 
 async def test_catalog_and_installation_lifecycle(client, idp, world, market):

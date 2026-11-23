@@ -15,7 +15,9 @@ from modules.harness.domain.run import parse_request
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.agent_sources import AgentSources, MarketplaceAgentSource
 from modules.marketplace.contract import InstalledAgent
+from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.studio.contract import Definition, Skill
+from tests.contracts.marketplace.fakes import FakeMarketplaceLimits, FakeMarketplaceStore
 from tests.modules.harness.test_agent_runner import (
     CALLER,
     PORTAL_USER,
@@ -54,25 +56,19 @@ def _installed(config, kind="sealed", status="active", tools=("calculate",), slu
                           SCHEMA, sealed, now, now)
 
 
-class Installed:
-    def __init__(self, *agents):
-        self.agents = {a.slug: a for a in agents}
-
-    async def get(self, tenant_id, slug):
-        return self.agents.get(slug) if tenant_id == TENANT else None
-
-    async def search(self, tenant_id, *, name, sort, descending, limit, offset):
-        return list(self.agents.values())[offset:offset + limit]
-
-    async def count(self, tenant_id, name):
-        return len(self.agents)
+def _directory(*agents):
+    """Kurulu ajanlar pazaryerinin sahte deposunda (tests/contracts/marketplace/fakes.py), gerçek dizinle."""
+    store = FakeMarketplaceStore()
+    for a in agents:
+        store.add_agent(TENANT, a)
+    return InstalledAgentDirectory(store, FakeMarketplaceLimits())
 
 
 OPENER = SealedBoxOpener(SECRET)
 
 
 def _source(*agents):
-    return MarketplaceAgentSource(Installed(*agents), OPENER.open, PLATFORM, OPENER.mark)
+    return MarketplaceAgentSource(_directory(*agents), OPENER.open, PLATFORM, OPENER.mark)
 
 
 async def test_values_fill_placeholders_connection_collection_and_skills():
@@ -103,7 +99,7 @@ async def test_no_version_pin_needs_config_and_broken_seal():
     with pytest.raises(AppError) as e:
         await source.resolve(TENANT, "eksik", None)
     assert e.value.code == "installation_needs_config"
-    broken = MarketplaceAgentSource(Installed(_installed({})), SealedBoxOpener("z" * 40).open, PLATFORM, OPENER.mark)
+    broken = MarketplaceAgentSource(_directory(_installed({})), SealedBoxOpener("z" * 40).open, PLATFORM, OPENER.mark)
     with pytest.raises(AppError) as e:
         await broken.resolve(TENANT, "destek", None)
     assert e.value.code == "internal_error"

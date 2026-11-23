@@ -56,7 +56,7 @@ async def test_installation_access_needs_module_permission_and_is_tenant_scoped(
     r = await client.put("/marketplace/installations/destek/access", json={"allowed_groups": ["destek"]},
                          headers=CSRF)
     assert r.status_code == 200 and r.json()["allowed_groups"] == ["destek"]
-    assert market[0].audit[-1][0] == "installation.access"
+    assert market[0].audit[-1][1] == "installation.access"           # (kurum, eylem, kayıt, ayrıntı)
     assert (await client.get("/marketplace/installations/destek")).json()["allowed_groups"] == ["destek"]
 
     world.add_user(t, "u-uye", role=Role.MEMBER)
