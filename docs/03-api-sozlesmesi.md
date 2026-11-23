@@ -2224,6 +2224,8 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | `mcp_url_unresolvable` 422 | `url_unresolvable` 422 | aynı uçlar |
 | 2026-11-23 | `validation_error` 422 (webhook adresi iç / özel ağda ya da genel ad değil) | `url_not_public` 422 | `POST /tenants/me/webhooks` |
 | 2026-11-23 | webhook adresinde `.home`, `.intranet`, `.corp`, `.test`, `.invalid`, `.example`, `.arpa` son ekleri ve geçersiz ad biçimi (ör. rakamlı üst düzey ad) kabul | `url_not_public` 422 (yeni ret) | `POST /tenants/me/webhooks` |
+| 2026-11-23 | `Idempotency-Key` doğrulanmadan kabul (8 karakterden kısa da) | `validation_error` 422 (8–200 karakter dışı) | `POST /v1/tasks/{tenant_id}/{task_id}/trigger`, `…/trigger/{token}` |
+| 2026-11-23 | `search_unavailable` 502 (rag-service arama metnini reddetti, 422) | `validation_error` 422 (adımın `error`'u yine `failed`; modele giden ileti "Arama metni geçersiz") | `search_documents` aracı (agent-service iç hatası; harness tek rag istemcisine geçti) |
 
 ## Bellek (AM5, ADR-084)
 
