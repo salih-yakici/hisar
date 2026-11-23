@@ -1,6 +1,6 @@
 # DZ5 — Düzenli denetim düzeltmeleri, 5. dalga: ön yüz kod düzeni (token, paylaşılan bileşen, tip, tekrar)
 
-**Durum: sürüm 11 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
+**Durum: sürüm 12 — DZ3 teslim kayıtlarından (`docs/denetim/2026-11-23-dz3-teslim-2.md` öneri 3, `-dz3-v5-tasarim.md` öneri 2) adım 11'e bağlantı satırı düğmelerinin dar ekranda kesilmesi. Sürüm 11 — denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN;
 `docs/denetim/2026-11-22-dz5-tasarim.md`, `docs/denetim/2026-11-22-dz5-v2-tasarim.md`; sürüm 3 @ acad9a07 ve sürüm 4 @
 e590580a ŞARTLI UYGUN: `-dz5-v3-tasarim.md`, `-dz5-v4-tasarim.md`; sürüm 5 @ 8f308a37 UYGUN, ardından DZ4 sürüm 5
 kaydına göre Traefik gerekçesi düzeltildi ve boşaltmanın pencereyi açtığı yazıldı; sürüm 6 @ d0907573 ŞARTLI UYGUN:
@@ -346,6 +346,11 @@ Yeni bağımlılık: yalnızca `@tanstack/react-table` **9.3.1** (TL 2026-11-22 
     - **Belge:** docs/10 › Yığın "Tablo: `@tanstack/react-table` 9 (`useTable`)" (§8 satırı DZ2'de).
 
 11. **Düzen ve artıklar (kod standardı 12–14; ön yüz 5, 15, 16, düşük notlar; denetmen 6, 7, 9).**
+    - **Bağlantı satırı dar ekranda (DZ3 H4 tarayıcı doğrulaması, 2026-11-23).** `features/mcp/components/mcp-panel/connections.tsx:111`
+      satır düğmeleri (`flex items-center gap-2`: Araçlar, Kimlik bilgisi, Kullananlar, Sil) 390 pikselde kartın
+      kenarından taşıyor, "Sil" kesiliyor (F1'den kalma). Düğme grubu `flex-wrap` olur; dar ekranda başlığın altına
+      iner. REST API bağlantısı satırı (`api-connection/`) aynı düzende mi bakılır, öyleyse aynı düzeltme. **Test:**
+      tarayıcıda 390×844 ve 1440×900 ekran görüntüsü (dört düğme görünür, yatay kaydırma yok). **Belge:** gerekmez.
     - **DZ2 izin listesi girdilerinin kaldırılması (§15.34 ve izin kaydı — DZ2 4b inceleme bulgusu 5 gereği yeniden
       adlandırıldıktan sonraki adıyla `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`; kodda silinecek
       `YAMA(TL izni: …)` işareti o andaki adla aranır; tarih en geç 2027-01-31).** Ön koşul: §15.34'ten S5
