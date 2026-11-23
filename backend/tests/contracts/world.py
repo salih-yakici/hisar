@@ -1,6 +1,6 @@
 """Sahte kurum kapsamı (`PgTenantScope` karşılığı; apps/portal_api/wiring/transaction.py): `FakeWorld` bütün
 modüllerin bellek içi durumunu tutar ve `TenantDirectory` + `TenantScope`'u sağlar; `_FakeUoW` kapsamın birimi,
-depoları modüllerin sözleşme sahtelerinden (`tests/contracts/<modül>/fakes.py`, ANAYASA §9 — sözleşme testleri bunları
+depoları modüllerin sözleşme sahtelerinden (`tests/contracts/<modül>/fakes/`, ANAYASA §9 — sözleşme testleri bunları
 gerçek uygulamayla yan yana koşar; ortak fikstür `tests/contracts/conftest.py`). Ayrıca portal uygulamasının kendi
 portlarının sahteleri (gömme oturumu, servis yoklaması). DZ3 A1 öncesi `tests/portal_api/fakes.py`."""
 from __future__ import annotations
@@ -224,7 +224,7 @@ class _FakeUoW:
         self.actions = FakeActions(world, tenant_id)      # asistan işlemine dört göz (KK-B)
         self.tool_rules = FakeToolRules(world, tenant_id)
         self.api_connections = FakeApiConnections(world, tenant_id)
-        # Onay (dört göz): platform sözleşmesinin sahtesi (tests/contracts/platform/fakes.py)
+        # Onay (dört göz): platform sözleşmesinin sahtesi (tests/contracts/platform/fakes/)
         self.approvals = FakeApprovals(world.__dict__.setdefault("approvals", {}), tenant_id, self.jobs, self.audit,
                                        lambda: [(u.id, u.subject, u.email) for u in world.users.get(tenant_id, {}).values()
                                                 if u.role in (Role.OWNER, Role.ADMIN)])

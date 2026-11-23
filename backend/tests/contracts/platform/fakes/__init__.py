@@ -1,0 +1,29 @@
+"""platform sözleşmesinin sahteleri (ANAYASA §9): sözleşme testi bunları gerçek uygulamayla yan yana koşar; modül
+testleri (portal sahte dünyası) aynı sahteyi kullanır."""
+from tests.contracts.platform.fakes.api_key_gateway import FakeApiKeyGateway  # noqa: F401
+from tests.contracts.platform.fakes.api_keys import FakeApiKeys  # noqa: F401
+from tests.contracts.platform.fakes.approvals import FakeApprovals  # noqa: F401
+from tests.contracts.platform.fakes.audit import FakeAudit  # noqa: F401
+from tests.contracts.platform.fakes.billing import FakeBilling  # noqa: F401
+from tests.contracts.platform.fakes.chat_key_store import FakeChatKeyStore  # noqa: F401
+from tests.contracts.platform.fakes.guardrail_gateway import FakeGuardrailGateway  # noqa: F401
+from tests.contracts.platform.fakes.guardrails import FakeGuardrails  # noqa: F401
+from tests.contracts.platform.fakes.idempotency import FakeIdempotency  # noqa: F401
+from tests.contracts.platform.fakes.identity_users import FakeIdentityUsers  # noqa: F401
+from tests.contracts.platform.fakes.idp import FakeIdP, claims  # noqa: F401
+from tests.contracts.platform.fakes.limit_history import FakeLimitHistory  # noqa: F401
+from tests.contracts.platform.fakes.lock import FakeLock  # noqa: F401
+from tests.contracts.platform.fakes.login_state_store import FakeLoginStateStore  # noqa: F401
+from tests.contracts.platform.fakes.notifier import FakeNotifier  # noqa: F401
+from tests.contracts.platform.fakes.rate_limiter import FakeRateLimiter  # noqa: F401
+from tests.contracts.platform.fakes.session_store import FakeSessionStore  # noqa: F401
+from tests.contracts.platform.fakes.sso import FakeSso  # noqa: F401
+from tests.contracts.platform.fakes.sso_identity import FakeSsoIdentity  # noqa: F401
+from tests.contracts.platform.fakes.teams import FakeTeams  # noqa: F401
+from tests.contracts.platform.fakes.tenant_guard import FakeTenantGuard  # noqa: F401
+from tests.contracts.platform.fakes.tenant_realms import FakeTenantRealms  # noqa: F401
+from tests.contracts.platform.fakes.tenant_timezones import FakeTenantTimezones  # noqa: F401
+from tests.contracts.platform.fakes.tenants import FakeTenants  # noqa: F401
+from tests.contracts.platform.fakes.txt import FakeTxt  # noqa: F401
+from tests.contracts.platform.fakes.usage_source import FakeUsageSource  # noqa: F401
+from tests.contracts.platform.fakes.users import FakeUsers  # noqa: F401
