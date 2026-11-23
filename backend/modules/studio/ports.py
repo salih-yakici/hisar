@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Events, Jobs
@@ -65,7 +65,7 @@ class AssistantRepository(Protocol):
     async def set_collections(self, assistant_id: UUID, collection_ids: tuple[UUID, ...]) -> None: ...
 
     async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict, fingerprint: str, note: str, actor: str,
+                          skills_snapshot: dict[str, Any], fingerprint: str, note: str, actor: str,
                           target: str = "all") -> int:
         """Yeni yayın sürümü (değişmez) ve etkin yayın (ADR-043); döner: sürüm numarası."""
         ...
@@ -151,7 +151,7 @@ class GeneralAssistantRepository(Protocol):
 class CatalogTemplateReader(Protocol):
     """Kurumun gördüğü operatör şablonları (SK): yayındaki son sürümün belgesi, sürümü ve yayım zamanı."""
 
-    async def published(self) -> list[tuple[dict, int, datetime]]: ...
+    async def published(self) -> list[tuple[dict[str, Any], int, datetime]]: ...
 
 
 class TemplateCatalogStore(Protocol):
@@ -165,9 +165,9 @@ class TemplateCatalogStore(Protocol):
         """kısa ad → (kurum sayısı, asistan sayısı)."""
         ...
 
-    async def save_draft(self, slug: str, draft: dict, event: CatalogEvent) -> None: ...
+    async def save_draft(self, slug: str, draft: dict[str, Any], event: CatalogEvent) -> None: ...
 
-    async def publish(self, slug: str, version: int, document: dict, audience: str, tenants: list[UUID],
+    async def publish(self, slug: str, version: int, document: dict[str, Any], audience: str, tenants: list[UUID],
                       event: CatalogEvent) -> None: ...
 
     async def set_audience(self, slug: str, audience: str, tenants: list[UUID], event: CatalogEvent) -> None: ...

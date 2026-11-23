@@ -3,12 +3,15 @@ servisler bayrak açıksa işlemi uygulamak yerine `uow.approvals.propose(...)` 
 dönen `PendingApprovalError`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
+from typing import Any
+from uuid import UUID
+
 from modules.platform.contract import SUMMARY_MAX, change
 from modules.studio.contract import Definition
 
 
-def definition_changes(before: Definition | None, after: Definition, before_collections: tuple = (),
-                       after_collections: tuple = ()) -> list[dict]:
+def definition_changes(before: Definition | None, after: Definition, before_collections: tuple[UUID, ...] = (),
+                       after_collections: tuple[UUID, ...] = ()) -> list[dict[str, Any]]:
     """Asistan tanımı farkı (alan: önce → sonra), içerik kısaltılmış. Önceki yoksa ilk yayın."""
     old = before.to_dict() if before is not None else {}
     new = after.to_dict()

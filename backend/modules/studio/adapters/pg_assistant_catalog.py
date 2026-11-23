@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
+from hisar_core.json_values import is_object
 from hisar_core.resource_access import Grants, use_groups
 from modules.studio.contract import AssistantSummary, Definition, Skill, StoredAssistant
 
@@ -62,7 +64,7 @@ _TENANT_SKILLS = text("""
 """)
 
 
-def _grants(row) -> Grants:
+def _grants(row: Row[Any]) -> Grants:
     return Grants(*(tuple(getattr(row, c) or ()) for c in ("allowed_groups", "view_groups", "edit_groups",
                                                             "delete_groups")))
 
@@ -83,7 +85,7 @@ class PgAssistantCatalog:
                                                     "v": version if isinstance(version, int) else None})).first()
         if row is None:
             return None
-        definition = row.definition if isinstance(row.definition, dict) else json.loads(row.definition)
+        definition = row.definition if is_object(row.definition) else json.loads(row.definition)
         snapshot = getattr(row, "skills_snapshot", None)
         if isinstance(snapshot, str):
             snapshot = json.loads(snapshot)
@@ -128,7 +130,7 @@ class PgAssistantCatalog:
             rows = (await s.execute(_TENANT_SKILLS, {"t": tenant_id, "slugs": list(slugs)})).all()
         out: dict[str, Skill] = {}
         for r in rows:
-            files = r.files if isinstance(r.files, dict) else json.loads(r.files or "{}")
+            files = r.files if is_object(r.files) else json.loads(r.files or "{}")
             out[r.slug] = Skill(r.slug, r.title, r.category, r.description, r.body, kind=r.kind, version=r.version,
                                 files=tuple(sorted((str(k), str(v)) for k, v in files.items())), source="org",
                                 tool_scope=tuple(r.tool_scope or ()))

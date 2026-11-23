@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from hisar_core.resource_access import Grants
 from modules.studio.contract import Assistant, AssistantVersion, Definition
 
@@ -31,8 +33,8 @@ _SELECT = """
 """
 
 
-def _assistant(r) -> Assistant:
-    definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
+def _assistant(r: Row[Any]) -> Assistant:
+    definition = r.definition if is_object(r.definition) else json.loads(r.definition)
     return Assistant(r.id, r.slug, r.name, r.description, r.template_slug, r.template_version,
                      Definition.from_dict(definition), tuple(r.collection_ids), r.created_at, r.updated_at,
                      r.avatar, r.published_version, r.published_fingerprint, r.published_at, r.draft_changed_at,
@@ -192,7 +194,7 @@ class PgAssistantRepository:
 
     # --- sürümler (göç 0036, ADR-043): değişmez; yalnızca eklenir ---------------------------------------
     async def add_version(self, assistant_id: UUID, definition: Definition, collection_ids: tuple[UUID, ...],
-                          skills_snapshot: dict, fingerprint: str, note: str, actor: str,
+                          skills_snapshot: dict[str, Any], fingerprint: str, note: str, actor: str,
                           target: str = "all") -> int:
         """Yeni sürüm (en büyük + 1); asistan satırı kilitli: aynı anda iki yayın aynı numarayı almaz.
         `target` (ADR-047): all → üretim ve test bu sürüm; test → yalnızca test etiketi."""
@@ -236,9 +238,9 @@ class PgAssistantRepository:
 _VERSION_COLS = "version, definition, collection_ids, fingerprint, note, published_by, published_at, skills_snapshot"
 
 
-def _version(r) -> AssistantVersion:
-    definition = r.definition if isinstance(r.definition, dict) else json.loads(r.definition)
-    snapshot = r.skills_snapshot if r.skills_snapshot is None or isinstance(r.skills_snapshot, dict) else \
+def _version(r: Row[Any]) -> AssistantVersion:
+    definition = r.definition if is_object(r.definition) else json.loads(r.definition)
+    snapshot = r.skills_snapshot if r.skills_snapshot is None or is_object(r.skills_snapshot) else \
         json.loads(r.skills_snapshot)
     return AssistantVersion(r.version, Definition.from_dict(definition), tuple(r.collection_ids), r.fingerprint,
                             r.note, r.published_by, r.published_at, snapshot)

@@ -3,6 +3,7 @@ Hatalı şablon ya da skill servisi başlatmaz (kısıt dosyasıyla aynı ilke).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -32,7 +33,7 @@ def load_catalog(directory: Path, max_tools: int) -> dict[str, Template]:
     known_skills = frozenset(load_skills(directory / "skills"))
     templates: dict[str, Template] = {}
     for path in sorted(directory.glob("*.yaml")):
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        raw: dict[str, Any] = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if str(raw.get("slug", "")) != path.stem:
             raise RuntimeError(f"{path.name}: slug dosya adıyla aynı ve biçime uygun olmalı")
         if path.stem in templates:

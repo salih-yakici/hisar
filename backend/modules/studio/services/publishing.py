@@ -6,6 +6,7 @@ Kaynak kademesi (YT3 K8): yayın, üretime alma ve geri dönüş `düzenler` kad
 sürümleri okumak `görür`. Kullanamayan için asistan yok (404). Dört göz akışı aynen."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -45,7 +46,7 @@ from modules.studio.domain.publish import (
     require_rules,
     skill_updates,
 )
-from modules.studio.ports import StudioScope
+from modules.studio.ports import StudioScope, StudioUnit
 from modules.studio.services.checks import require_collections
 from modules.studio.services.skills import available_skills
 
@@ -275,12 +276,12 @@ class AssistantPublishingService:
                 return (await uow.publish_rules.get(), saved)
         raise pending
 
-    async def _skill_snapshot(self, uow, definition: Definition) -> dict[str, dict]:
+    async def _skill_snapshot(self, uow: StudioUnit, definition: Definition) -> dict[str, dict[str, Any]]:
         """Yayına kopyalanan skill içerikleri (ADR-043/045): skill sonra değişse de yayın değişmez."""
         available = await available_skills(uow, self._skills)
         return {s: available[s].snapshot() for s in definition.skills if s in available}
 
-    async def _skill_updates(self, uow, assistant: Assistant) -> list[SkillUpdate]:
+    async def _skill_updates(self, uow: StudioUnit, assistant: Assistant) -> list[SkillUpdate]:
         if assistant.published_version is None:
             return []
         published = await uow.assistants.version(assistant.id, assistant.published_version)

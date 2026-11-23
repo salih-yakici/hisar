@@ -3,6 +3,7 @@ satırı RLS'le yalnızca kurumun kendisi). Yalnızca okur — yazan operatör (
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -13,7 +14,7 @@ class PgCatalogTemplateReader:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    async def published(self) -> list[tuple[dict, int, datetime]]:
+    async def published(self) -> list[tuple[dict[str, Any], int, datetime]]:
         """(son sürümün belgesi, sürüm, yayım zamanı)."""
         rows = await self._s.execute(text("""
             SELECT v.document, v.version, v.published_at

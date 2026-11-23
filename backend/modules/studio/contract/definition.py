@@ -5,10 +5,12 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
+from typing import Any
 from uuid import UUID
 
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
+from hisar_core.json_values import is_object
 from hisar_core.text import clean_text
 from modules.studio.contract.skills import Skill, select
 
@@ -66,7 +68,7 @@ class VoiceChannel:
     silence_check: bool = True              # sessizlikte önce sor, sürerse vedalaşıp kapat (kapalıysa doğrudan kapanır)
     filler_after_s: float = FILLER_AFTER_S  # araç başlayınca ara cümle bu süre içinde cevap gelmezse söylenir
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         if not self.checklist:              # boşken sözlüğe girmez: eski tanımların parmak izi değişmez
             d.pop("checklist")
@@ -103,7 +105,7 @@ class VoiceChannel:
                             items, bool(self.filler), bool(self.silence_check), float(self.filler_after_s))
 
     @classmethod
-    def from_dict(cls, d: dict) -> VoiceChannel:
+    def from_dict(cls, d: dict[str, Any]) -> VoiceChannel:
         return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
                    interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
                    max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
@@ -151,7 +153,7 @@ class Definition:
     # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
     voice: VoiceChannel | None = None
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
              "api_auto_tools": list(self.api_auto_tools),
              "delegates": [{"assistant": d.assistant, "when": d.when} for d in self.delegates]}
@@ -166,7 +168,7 @@ class Definition:
         return d
 
     @classmethod
-    def from_dict(cls, d: dict) -> Definition:
+    def from_dict(cls, d: dict[str, Any]) -> Definition:
         return cls(model=str(d.get("model", "strong")), system_prompt=str(d.get("system_prompt", "")),
                    tools=tuple(d.get("tools") or ()), temperature=float(d.get("temperature", 0.2)),
                    output_format=str(d.get("output_format", "markdown")),
@@ -176,7 +178,7 @@ class Definition:
                    code_exec=bool(d.get("code_exec", False)), api_write=str(d.get("api_write") or "off"),
                    api_auto_tools=tuple(d.get("api_auto_tools") or ()),
                    delegates=tuple(Delegate(str(x.get("assistant", "")), str(x.get("when", "")))
-                                   for x in d.get("delegates") or () if isinstance(x, dict)),
+                                   for x in d.get("delegates") or () if is_object(x)),
                    code_network=bool(d.get("code_network", False)), planning=bool(d.get("planning", False)),
                    task_memory=bool(d.get("task_memory", False)), browser=bool(d.get("browser", False)),
                    browser_read_only=bool(d.get("browser_read_only", False)),

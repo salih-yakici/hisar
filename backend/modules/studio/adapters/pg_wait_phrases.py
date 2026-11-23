@@ -4,9 +4,10 @@ metin denetime yazılmaz). Süreç önbelleği `cached_wait_phrases.py`'de."""
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
@@ -17,7 +18,7 @@ from modules.studio.contract import CentralWaitPhrase, WaitPhrase
 _CENTRAL = "SELECT kind, status, phrases, updated_by, updated_at FROM wait_phrases"
 
 
-def _central(r) -> CentralWaitPhrase:
+def _central(r: Row[Any]) -> CentralWaitPhrase:
     return CentralWaitPhrase(r.kind, r.status, tuple(r.phrases), r.updated_by, r.updated_at)
 
 

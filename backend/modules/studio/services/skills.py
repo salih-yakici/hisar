@@ -179,7 +179,7 @@ def _found(skill: TenantSkill | None) -> TenantSkill:
     return skill
 
 
-def _skill_changes(before, after, warnings: int) -> list[dict]:
+def _skill_changes(before: SkillContent | None, after: SkillContent, warnings: int) -> list[dict[str, Any]]:
     """Skill farkı (ADR-052): başlık / açıklama / tür değişti mi, gövde ve dosya sayısı; içerik kısaltılmış."""
     out = [change(f, getattr(before, f) if before else "—", getattr(after, f))
            for f in ("title", "description", "kind", "category") if before is None or getattr(before, f) != getattr(

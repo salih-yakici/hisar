@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from modules.studio.contract import CatalogEntry, CatalogEvent, CatalogVersion
@@ -52,7 +53,7 @@ class PgTemplateCatalogStore:
                                                 FROM catalog_template_usage() GROUP BY template_slug"""))
             return {r.template_slug: (int(r.tenants), int(r.n)) for r in rows}
 
-    async def save_draft(self, slug: str, draft: dict, event: CatalogEvent) -> None:
+    async def save_draft(self, slug: str, draft: dict[str, Any], event: CatalogEvent) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(text("""
                 INSERT INTO catalog_templates (slug, draft, created_by) VALUES (:s, CAST(:d AS jsonb), :by)
@@ -60,7 +61,7 @@ class PgTemplateCatalogStore:
                 {"s": slug, "d": _json(draft), "by": event.actor})
             await _event(conn, slug, event)
 
-    async def publish(self, slug: str, version: int, document: dict, audience: str, tenants: list[UUID],
+    async def publish(self, slug: str, version: int, document: dict[str, Any], audience: str, tenants: list[UUID],
                       event: CatalogEvent) -> None:
         async with self._engine.begin() as conn:
             await conn.execute(text("""INSERT INTO catalog_template_versions (slug, version, document, published_by)
@@ -86,12 +87,13 @@ class PgTemplateCatalogStore:
             await _event(conn, slug, event)
 
 
-def _entry(r, *, versions=(), events=(), latest=None) -> CatalogEntry:
+def _entry(r: Row[Any], *, versions: tuple[CatalogVersion, ...] = (), events: tuple[CatalogEvent, ...] = (),
+           latest: dict[str, Any] | None = None) -> CatalogEntry:
     return CatalogEntry(r.slug, r.status, r.audience, r.draft, r.latest_version, tuple(r.tenants), r.created_by,
                         r.updated_at, versions, events, latest)
 
 
-def _json(d: dict) -> str:
+def _json(d: dict[str, Any]) -> str:
     return json.dumps(d, ensure_ascii=False, default=str)
 
 

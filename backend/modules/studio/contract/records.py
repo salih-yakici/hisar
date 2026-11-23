@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -161,7 +161,7 @@ class AssistantVersion:
     note: str
     published_by: str | None
     published_at: datetime
-    skills_snapshot: dict | None = None     # yayın anındaki skill içerikleri (ADR-043/045); None = göçle gelen v1
+    skills_snapshot: dict[str, Any] | None = None  # yayındaki skill içerikleri (ADR-043/045); None = göçle gelen v1
 
 
 @dataclass(frozen=True)
@@ -196,7 +196,7 @@ class PublishCheck:
     last_eval: LastEval | None
     eval_matches_draft: bool
     rules: list[RuleResult]
-    skill_updates: list[SkillUpdate] = field(default_factory=list)   # tanım aynı, seçili skill'in içeriği yeni
+    skill_updates: list[SkillUpdate] = field(default_factory=list[SkillUpdate])  # tanım aynı, seçili skill içeriği yeni
     needs_approval: bool = False          # dört göz (ADR-052): yayın başka bir yöneticinin onayına gider
 
     @property

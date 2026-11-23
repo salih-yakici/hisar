@@ -31,7 +31,7 @@ class TenantWaitPhrasesService:
 
     async def list(self, actor: Principal) -> list[TenantWaitPhrase]:
         central, own = await self._store.central(), await self._store.own(actor.tenant_id)
-        out = []
+        out: list[TenantWaitPhrase] = []
         for kind in WAIT_KINDS:
             base = central.get(kind)
             if base is None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import ClassVar, Protocol
+from typing import Any, ClassVar, Protocol
 from uuid import UUID
 
 from modules.studio.contract.definition import Definition
@@ -77,7 +77,7 @@ class StoredAssistant:
     name: str
     definition: Definition
     collection_ids: tuple[UUID, ...]
-    skills_snapshot: dict | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
+    skills_snapshot: dict[str, Any] | None = None   # yayın anındaki skill içerikleri (ADR-043/045); None = canlı depo
     # Kullanabilen gruplar (AY; YT3: kademelerin birleşimi, `use_groups`): boş = herkes; sürümden bağımsız, güncel
     allowed_groups: tuple[str, ...] = ()
     archived: bool = False                # arşivde (AR): hiçbir kanalda çalışmaz

@@ -2,13 +2,15 @@
 operatörün yayımladığı şablonlar (ADR-080) aynı kurallardan geçer. Saf; IO yok."""
 from __future__ import annotations
 
+from typing import Any
+
 from hisar_core.errors import AppError
 from modules.studio.contract import SLUG_PATTERN, Definition, Evaluation, Template
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
 
 
-def parse_template(raw: dict, *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
+def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozenset[str] | set[str]) -> Template:
     """Kural dışı → AppError(template_invalid, 422); yükleyici dosya adıyla, konsol olduğu gibi gösterir."""
     slug = str(raw.get("slug", ""))
     if not SLUG_PATTERN.match(slug):

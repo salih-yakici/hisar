@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -30,7 +31,7 @@ from modules.studio.contract import (
 from modules.studio.domain.assistant import clean_description, clean_name, found, slug_base, unique_slug
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
-from modules.studio.ports import StudioScope
+from modules.studio.ports import StudioScope, StudioUnit
 from modules.studio.services.checks import check_auto_tools, check_delegates, require_collections
 from modules.studio.services.skills import available_skills
 
@@ -45,7 +46,7 @@ class AssistantDefinitionsService:
         `available_models`, H18). `template_max_tools`: operatör şablonlarının doğrulandığı platform araç tavanı
         (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
-        self._roles = assistant_models or (lambda tenant_id: None)
+        self._roles: Callable[[UUID], frozenset[str] | None] = assistant_models or (lambda tenant_id: None)
         self._max_tools = template_max_tools
 
     async def catalog(self, actor: Principal) -> list[Template]:
@@ -57,7 +58,7 @@ class AssistantDefinitionsService:
         async with self._scope(actor.tenant_id) as uow:
             return await self._templates(uow)
 
-    async def _templates(self, uow) -> dict[str, Template]:
+    async def _templates(self, uow: StudioUnit) -> dict[str, Template]:
         rows = await uow.catalog_templates.published()
         if not rows:
             return self._catalog
@@ -102,7 +103,7 @@ class AssistantDefinitionsService:
             after = tuple(normalize_groups(new, cap) if new is not None else old for new, old in
                           zip((levels.allowed, levels.view, levels.edit, levels.delete), before, strict=True))
             await uow.assistants.set_access(assistant_id, Grants(*after))
-            detail: dict = {"by": actor.subject}
+            detail: dict[str, Any] = {"by": actor.subject}
             for key, old, new in zip(("groups", "view_groups", "edit_groups", "delete_groups"), before, after,
                                      strict=True):
                 if old != new:
@@ -210,7 +211,7 @@ class AssistantDefinitionsService:
         return TemplateUpdate(template.slug, template.name, assistant.template_version, version, assistant.definition,
                               apply_template(assistant.definition, template.definition, frozenset(self._skills)))
 
-    async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
+    async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                     frozenset(await available_skills(uow, self._skills)),

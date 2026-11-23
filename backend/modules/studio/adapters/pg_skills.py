@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,21 +24,21 @@ _VERSION_COLS = ("version, title, description, kind, category, body, files, tool
                  "published_by, published_at")
 
 
-def _files(raw) -> tuple[tuple[str, str], ...]:
+def _files(raw: dict[str, object] | str | None) -> tuple[tuple[str, str], ...]:
     data = raw if isinstance(raw, dict) else json.loads(raw or "{}")
     return tuple(sorted((str(k), str(v)) for k, v in data.items()))
 
 
-def _content(r) -> SkillContent:
+def _content(r: Row[Any]) -> SkillContent:
     return SkillContent(r.title, r.description, r.kind, r.category, r.body, _files(r.files), tuple(r.tool_scope or ()))
 
 
-def _skill(r) -> TenantSkill:
+def _skill(r: Row[Any]) -> TenantSkill:
     return TenantSkill(r.slug, _content(r), r.published_version, r.published_hash, r.created_by, r.created_at,
                        r.changed_by, r.changed_at)
 
 
-def _version(r) -> SkillVersion:
+def _version(r: Row[Any]) -> SkillVersion:
     return SkillVersion(r.version, _content(r), r.content_hash, r.note, r.warnings, r.published_by, r.published_at)
 
 
@@ -138,6 +139,6 @@ class PgSkillRepository:
                            r.published_skill_version if r.in_published else None) for r in rows]
 
 
-def _params(c: SkillContent) -> dict:
+def _params(c: SkillContent) -> dict[str, Any]:
     return {"title": c.title, "d": c.description, "k": c.kind, "c": c.category, "b": c.body,
             "f": json.dumps(dict(c.files), ensure_ascii=False), "ts": list(c.tool_scope)}

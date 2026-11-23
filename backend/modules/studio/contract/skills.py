@@ -7,10 +7,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import PurePosixPath
+from typing import Any, TypeGuard
 
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.frontmatter import split_front_matter
+from hisar_core.json_values import is_object
 
 # --- Skill (ADR-045; Agent Skills biçimi) ----------------------------------------------------------------------
 
@@ -64,7 +66,7 @@ class Skill:
     def file(self, path: str) -> str | None:
         return next((text for p, text in self.files if p == path), None)
 
-    def snapshot(self) -> dict:
+    def snapshot(self) -> dict[str, Any]:
         """Asistan sürümüne kopyalanan tam içerik (ADR-043/045): sonradan değişse de yayın değişmez."""
         return {"source": self.source, "version": self.version, "kind": self.kind, "name": self.name,
                 "category": self.category, "description": self.description, "body": self.instruction,
@@ -77,17 +79,22 @@ class Skill:
         return canonical_digest(payload)
 
 
+def _is_mapping(value: object) -> TypeGuard[Mapping[str, Any]]:
+    """Yayın anlık görüntüsü JSON kaydı: anahtar metin, değer dış veri (`isinstance` öğe türünü bilinmez bırakır)."""
+    return isinstance(value, Mapping)
+
+
 def from_snapshot(slug: str, entry: object) -> Skill | None:
     """Asistan sürümündeki kayıt → Skill. H3 biçimi (slug → yönerge metni) biçim skill'i sayılır (göç yok)."""
     if isinstance(entry, str):
         return Skill(slug, slug, "", "", entry)
-    if not isinstance(entry, Mapping):
+    if not _is_mapping(entry):
         return None
-    files = entry.get("files") or {}
+    files: object = entry.get("files") or {}
     return Skill(slug, str(entry.get("name") or slug), str(entry.get("category") or ""),
                  str(entry.get("description") or ""), str(entry.get("body") or ""),
                  kind=SkillKind(str(entry.get("kind") or SkillKind.FORMAT)), version=int(entry.get("version") or 1),
-                 files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if isinstance(files, Mapping) else (),
+                 files=tuple(sorted((str(p), str(t)) for p, t in files.items())) if _is_mapping(files) else (),
                  allowed_tools=tuple(map(str, entry.get("allowed_tools") or ())),
                  source=str(entry.get("source") or "platform"),
                  tool_scope=tuple(map(str, entry.get("tool_scope") or ())))
@@ -155,8 +162,8 @@ def skill_from_md(slug: str, text: str, files: Mapping[str, str] | None = None, 
     name = str(front.get("name", ""))
     if name != slug:
         raise ValueError(f"SKILL.md: name ({name!r}) klasör adıyla aynı olmalı")
-    meta = front.get("metadata") or {}
-    if not isinstance(meta, dict):
+    meta: object = front.get("metadata") or {}
+    if not is_object(meta):
         raise ValueError("SKILL.md: metadata bir eşleme olmalı")
     kind = str(meta.get("kind", "task"))
     title, category = _clean(meta.get("title") or slug), _clean(meta.get("category") or "")

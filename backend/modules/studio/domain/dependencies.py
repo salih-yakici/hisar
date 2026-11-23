@@ -5,13 +5,14 @@ yalnızca görünür kılar. Yayındaki sürüm skill'i kendi kopyasıyla çalı
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from hisar_core.digest import canonical_digest
 from hisar_core.resource_access import effective_groups
 from modules.connections.contract import ConnectionStatus
-from modules.evaluation.contract import tool_matches
+from modules.evaluation.contract import EvalCase, tool_matches
 from modules.studio.contract import BUILTIN_TOOLS, INFO, WARNING, Definition, Issue, IssueKind, IssueTarget
 
 # Ajanın kendi araçları (bağlı sistem değil): değerlendirme beklentisinde katalogda aranmaz
@@ -23,7 +24,7 @@ AGENT_TOOLS = frozenset({*BUILTIN_TOOLS, "read_skill", "ask_assistant", "sub_tas
 class Connection:
     status: ConnectionStatus
     write_tools: tuple[str, ...]
-    tools: dict[str, str] = field(default_factory=dict)    # katalog: araç → şema özeti
+    tools: dict[str, str] = field(default_factory=dict[str, str])  # katalog: araç → şema özeti
     allowed_groups: tuple[str, ...] = ()                   # kullanabilen gruplar (YT3 K9): boş = herkes
 
 
@@ -39,10 +40,11 @@ class TenantState:
     connections: dict[str, Connection]
     skills: frozenset[str]                # şu an seçilebilen: platform + kurumun yayınlanmış skill'leri
     assistants: dict[str, Peer]
-    voices: dict[str, tuple[str, ...]] = field(default_factory=dict)   # gruba kısıtlı kurum sesleri (YT3 K9)
+    # gruba kısıtlı kurum sesleri (YT3 K9)
+    voices: dict[str, tuple[str, ...]] = field(default_factory=dict[str, tuple[str, ...]])
 
 
-def mock_hash(description: str | None, schema: dict | None) -> str:
+def mock_hash(description: str | None, schema: dict[str, Any] | None) -> str:
     """connections `McpTool.schema_hash` ile aynı özet (kayıtlı şema ↔ katalog)."""
     return canonical_digest({"d": description or "", "s": schema or {}})[:32]
 
@@ -145,7 +147,8 @@ def _known(expected: str, d: Definition, state: TenantState) -> bool:
                for slug in d.mcp if slug in state.connections for tool in state.connections[slug].tools)
 
 
-def eval_issues(d: Definition, cases: list, mock_tools: list[dict], state: TenantState) -> list[Issue]:
+def eval_issues(d: Definition, cases: Sequence[EvalCase], mock_tools: list[dict[str, Any]],
+                state: TenantState) -> list[Issue]:
     """Değerlendirme soruları taslağın bağlantılarına göre: beklenen / yasak / kayıtlı araç katalogda yok;
     kayıtlı şema katalogdakinden farklı → yeniden kayıt."""
     out: list[Issue] = []

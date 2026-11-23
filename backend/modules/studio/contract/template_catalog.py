@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from modules.studio.contract.templates import Template
@@ -56,14 +56,14 @@ class CatalogEntry:
     slug: str
     status: Status
     audience: Audience
-    draft: dict
+    draft: dict[str, Any]
     latest_version: int | None
     audience_tenants: tuple[UUID, ...]
     created_by: str
     updated_at: datetime
     versions: tuple[CatalogVersion, ...] = ()
     events: tuple[CatalogEvent, ...] = ()
-    latest_document: dict | None = None
+    latest_document: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ class TemplateCatalogAdmin(Protocol):
 
     async def get(self, slug: str) -> CatalogDetail: ...
 
-    async def save_draft(self, actor: str, raw: dict) -> CatalogDetail: ...
+    async def save_draft(self, actor: str, raw: dict[str, Any]) -> CatalogDetail: ...
 
     async def publish(self, actor: str, slug: str, audience: Audience, tenants: list[str]) -> CatalogDetail: ...
 

@@ -8,6 +8,7 @@ kurallarından geçmeli (`catalog_files.load_catalog`): slug, ad / açıklama, t
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 from hisar_core.errors import AppError
 from modules.studio.contract import SLUG_PATTERN, Definition
@@ -17,8 +18,8 @@ DESCRIPTION_TODO = "Açıklama yazılacak (dışa aktarılan asistanın açıkla
 
 @dataclass(frozen=True)
 class TemplateExport:
-    document: dict                                   # catalog/<slug>.yaml içeriği (anahtar sırası katalogdaki gibi)
-    dropped: dict[str, int] = field(default_factory=dict)   # tür → sayı (ad yok)
+    document: dict[str, Any]                         # catalog/<slug>.yaml içeriği (anahtar sırası katalogdaki gibi)
+    dropped: dict[str, int] = field(default_factory=dict[str, int])  # tür → sayı (ad yok)
     cards: tuple[str, ...] = ()                     # önerilen bağlantılar: yalnızca katalog kartı adları
 
 
@@ -44,7 +45,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:
         raise AppError("template_export_invalid", 422, f"Şablon geçerli değil: {exc.message}") from None
-    doc: dict = {
+    doc: dict[str, Any] = {
         "slug": slug, "version": 1, "name": name.strip(),
         "description": (description or "").strip() or DESCRIPTION_TODO,
         "category": "Genel", "document_types": [], "example_questions": [], "verified": False,

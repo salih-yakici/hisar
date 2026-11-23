@@ -11,7 +11,7 @@ from hisar_core.permissions import Perm
 from hisar_core.resource_access import Level, use_groups
 from modules.studio.contract import Assistant, AssistantIssues, Issue, IssueTarget, Skill, require_level
 from modules.studio.domain.dependencies import Connection, Peer, TenantState, definition_issues, eval_issues, uses
-from modules.studio.ports import StudioScope
+from modules.studio.ports import StudioScope, StudioUnit
 from modules.studio.services.skills import available_skills
 
 
@@ -19,12 +19,12 @@ class DependenciesService:
     def __init__(self, scope: StudioScope, skills: dict[str, Skill]) -> None:
         self._scope, self._skills = scope, skills
 
-    async def _state(self, uow, assistants: list[Assistant]) -> TenantState:
-        connections = {}
+    async def _state(self, uow: StudioUnit, assistants: list[Assistant]) -> TenantState:
+        connections: dict[str, Connection] = {}
         for c in await uow.mcp.list():
             tools = {t.name: t.schema_hash for t in await uow.mcp.catalog(c.id)}
             connections[c.slug] = Connection(c.status, tuple(c.write_tools), tools, tuple(c.allowed_groups))
-        peers = {}
+        peers: dict[str, Peer] = {}
         for a in assistants:
             published = (await uow.assistants.version(a.id, a.published_version)
                          if a.published_version is not None else None)
@@ -34,7 +34,7 @@ class DependenciesService:
         return TenantState(connections, frozenset(await available_skills(uow, self._skills)), peers,
                            dict(await uow.voices.groups()))
 
-    async def _issues(self, uow, a: Assistant, state: TenantState, *, with_evals: bool) -> list[Issue]:
+    async def _issues(self, uow: StudioUnit, a: Assistant, state: TenantState, *, with_evals: bool) -> list[Issue]:
         audience = use_groups(a.grants)
         issues = definition_issues(a.slug, a.definition, state, IssueTarget.DRAFT, own_groups=audience)
         seen: set[int] = set()
@@ -72,7 +72,7 @@ class DependenciesService:
         if not connection and not skill:
             raise AppError("validation_error", 422, "Bağlantı ya da skill ver")
         async with self._scope(actor.tenant_id) as uow:
-            out = []
+            out: list[Assistant] = []
             for a in await uow.assistants.list():
                 definitions = [a.definition]
                 for version in {v for v in (a.published_version, a.test_version) if v is not None}:

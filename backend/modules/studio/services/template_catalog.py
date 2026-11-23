@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -47,7 +48,7 @@ class TemplateCatalogService:
     async def get(self, slug: str) -> CatalogDetail:
         return await self._detail(await self._entry(slug))
 
-    async def save_draft(self, actor: str, raw: dict) -> CatalogDetail:
+    async def save_draft(self, actor: str, raw: dict[str, Any]) -> CatalogDetail:
         draft = {k: v for k, v in raw.items() if k != "version"}       # sürümü yayım verir
         template = self._parse(draft)
         if template.slug in self._builtin:
@@ -98,7 +99,7 @@ class TemplateCatalogService:
         return replace(CatalogDetail(entry, template, entry.draft != _without_version(entry.latest_document), problem),
                        audience_slugs=tuple(sorted(names.get(i, str(i)) for i in entry.audience_tenants)))
 
-    def _parse(self, raw: dict) -> Template:
+    def _parse(self, raw: dict[str, Any]) -> Template:
         found = [k for k in FILE_ONLY if raw.get(k)]
         if found:
             raise _template_invalid(f"{', '.join(found)} yalnızca dosya kataloğunda (değerlendirme seti git'te)")
@@ -122,7 +123,7 @@ class TemplateCatalogService:
         return [ids[s] for s in wanted]
 
 
-def _without_version(document: dict | None) -> dict | None:
+def _without_version(document: dict[str, Any] | None) -> dict[str, Any] | None:
     return None if document is None else {k: v for k, v in document.items() if k != "version"}
 
 
