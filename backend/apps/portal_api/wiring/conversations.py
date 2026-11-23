@@ -1,5 +1,7 @@
 """portal-api bağlaması — conversations (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
 `apps/portal_api/dependencies.py`'de."""
+from collections.abc import Iterable
+
 from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
@@ -30,7 +32,8 @@ from modules.platform.ports import (
 from modules.sandbox.contract import SandboxFiles
 
 
-def chat_calls(skills, scope: PgTenantScope) -> ChatCalls:
+def chat_calls(skills: Iterable[str], scope
+: PgTenantScope) -> ChatCalls:
     return ChatCalls(scope, frozenset(skills), get_model_catalog().name, assistant_roles(get_model_catalog()))
 
 

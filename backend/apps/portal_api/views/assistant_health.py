@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 RECENT_ERRORS = 20
@@ -26,7 +27,7 @@ class AssistantHealth:
     p95_ms: int
     avg_context_tokens: int = 0       # ortalama bağlam (token): KV cache baskısı (ADR-032)
     windowed: int = 0                 # geçmişi bütçeye sığmayıp kırpılan koşu
-    errors_by_category: dict[str, int] = field(default_factory=dict)
+    errors_by_category: dict[str, int] = field(default_factory=dict[str, int])
     liked: int = 0                    # 👍 / 👎 sayısı (ADR-036/038); içerik yok
     disliked: int = 0
 
@@ -48,7 +49,7 @@ class ConnectionHealth:
     connection: str           # bağlı sistemin görünen adı (mcp:<ad>/<araç>)
     calls: int
     failed: int
-    failures_by_reason: dict[str, int] = field(default_factory=dict)
+    failures_by_reason: dict[str, int] = field(default_factory=dict[str, int])
 
 
 @dataclass(frozen=True)
@@ -72,9 +73,9 @@ class HealthReport:
     connections: list[ConnectionHealth]
     recent_errors: list[RecentError]
     retention_days: int
-    daily: list[dict] = field(default_factory=list)      # asistan × gün (ısı haritası)
+    daily: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])   # asistan × gün (ısı haritası)
     pending_candidates: int = 0                          # kurumda bekleyen değerlendirme adayı (Panel özeti)
-    reliability: list[Reliability] = field(default_factory=list)   # DG: yakalanıp yeniden denenen sorunlar
+    reliability: list[Reliability] = field(default_factory=list[Reliability])   # DG: yakalanıp yeniden denenen sorunlar
 
 
 def name_of(slug: str, names: dict[str, str]) -> str:
@@ -113,7 +114,7 @@ def flags_of(runs: int, our_errors: int, not_found: int, p95_ms: int, t: HealthT
     """Az koşuda oran gürültüdür: min_runs altında işaret yok. Sıra önem sırası (sıralamada kullanılır)."""
     if runs < t.min_runs:
         return ()
-    flags = []
+    flags: list[str] = []
     if our_errors / runs > t.error_rate:
         flags.append("errors")
     if p95_ms > t.p95_ms:
@@ -126,5 +127,6 @@ def flags_of(runs: int, our_errors: int, not_found: int, p95_ms: int, t: HealthT
 _SEVERITY = {"errors": 3, "slow": 2, "not_found": 1}
 
 
-def ops_sort_key(row: OpsAssistantHealth) -> tuple:
+def ops_sort_key(row: OpsAssistantHealth) -> tuple[int, int]:
+
     return (-sum(_SEVERITY[f] for f in row.flags), -row.runs)

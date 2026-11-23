@@ -201,7 +201,7 @@ class PgEvalStore:
                            r.duration_ms, r.tokens, tuple(r.steps or ()), r.tools_ok, r.behavior_ok, r.budget_ok,
                            r.step_count, tuple(r.notes or ()), r.attempt, tuple(r.problems or ())) for r in rows]
 
-    async def add_result(self, run_id: UUID, r: CaseResult) -> None:
+    async def add_result(self, run_id: UUID, result: CaseResult) -> None:
         """Sonuç + koşu sayaçları aynı işlemde; aynı soru ikinci kez yazılmaz (işçi yeniden başlarsa)."""
         inserted = await affected(self._s, text("""
             INSERT INTO eval_results (tenant_id, run_id, position, case_id, question, expected, refuse, answer,
@@ -211,12 +211,13 @@ class PgEvalStore:
             VALUES (:t, :r, :p, :c, :q, :e, :rf, :ans, :v, :why, :mi, :so, :ro, :ok, CAST(:src AS jsonb), :ms, :tok,
                     CAST(:st AS jsonb), :tl, :bh, :bg, :sc, :nt, :at, :pr)
             ON CONFLICT DO NOTHING"""),
-            {"t": self._t, "r": run_id, "p": r.position, "c": r.case_id, "q": r.question, "e": r.expected,
-             "rf": r.refuse, "ans": r.answer, "v": r.verdict.value, "why": r.reason, "mi": r.must_include_ok,
-             "so": r.source_ok, "ro": r.refuse_ok, "ok": r.passed, "src": json.dumps(list(r.sources)),
-             "ms": r.duration_ms, "tok": r.tokens, "st": json.dumps(list(r.steps), ensure_ascii=False),
-             "tl": r.tools_ok, "bh": r.behavior_ok, "bg": r.budget_ok, "sc": r.step_count, "nt": list(r.notes),
-             "at": r.attempt, "pr": list(r.problems)})
+            {"t": self._t, "r": run_id, "p": result.position, "c": result.case_id, "q": result.question,
+             "e": result.expected, "rf": result.refuse, "ans": result.answer, "v": result.verdict.value,
+             "why": result.reason, "mi": result.must_include_ok, "so": result.source_ok, "ro": result.refuse_ok,
+             "ok": result.passed, "src": json.dumps(list(result.sources)), "ms": result.duration_ms,
+             "tok": result.tokens, "st": json.dumps(list(result.steps), ensure_ascii=False), "tl": result.tools_ok,
+             "bh": result.behavior_ok, "bg": result.budget_ok, "sc": result.step_count, "nt": list(result.notes),
+             "at": result.attempt, "pr": list(result.problems)})
         if not inserted:
             return
         await self._s.execute(text("""
@@ -224,7 +225,8 @@ class PgEvalStore:
                    passed = passed + CASE WHEN :ok THEN 1 ELSE 0 END,
                    partial = partial + CASE WHEN NOT :ok AND :v = 'partial' THEN 1 ELSE 0 END,
                    failed = failed + CASE WHEN NOT :ok AND :v <> 'partial' THEN 1 ELSE 0 END
-             WHERE tenant_id = :t AND id = :r"""), {"t": self._t, "r": run_id, "ok": r.passed, "v": r.verdict.value})
+             WHERE tenant_id = :t AND id = :r"""),
+            {"t": self._t, "r": run_id, "ok": result.passed, "v": result.verdict.value})
 
     async def latest_done_matching(self, assistant_id: UUID, fingerprint: str) -> EvalRun | None:
         row = (await self._s.execute(text(f"""

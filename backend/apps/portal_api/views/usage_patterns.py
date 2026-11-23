@@ -38,11 +38,15 @@ class PatternEvent:
 class UsagePatterns:
     start: date
     end: date
-    activity: list[tuple[int, int, int]] = field(default_factory=list)     # (dow 1–7, hour 0–23, runs)
-    channels: list[tuple[date, Channel, int]] = field(default_factory=list)    # (gün, kanal, koşu)
+    # (dow 1–7, hour 0–23, runs)
+    activity: list[tuple[int, int, int]] = field(default_factory=list[tuple[int, int, int]])
+    # (gün, kanal, koşu)
+    channels: list[tuple[date, Channel, int]] = field(default_factory=list[tuple[date, Channel, int]])
+
+
     topics_enabled: bool = False
-    topics: list[TopicRow] = field(default_factory=list)
-    events: list[PatternEvent] = field(default_factory=list)
+    topics: list[TopicRow] = field(default_factory=list[TopicRow])
+    events: list[PatternEvent] = field(default_factory=list[PatternEvent])
 
 
 class UsagePatternsService:

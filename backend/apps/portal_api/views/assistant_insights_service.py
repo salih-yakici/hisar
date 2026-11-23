@@ -4,6 +4,7 @@ değerlendirme ve soru konuları yoktur."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 from uuid import UUID
 
 from apps.portal_api.views.assistant_health import BUILTIN_NAMES
@@ -45,7 +46,8 @@ class AssistantInsightsService:
             if assistant is None and slug not in BUILTIN_NAMES:
                 raise AppError(*_NOT_FOUND)
             billing = await uow.billing.get()
-            runs, topics, enabled = [], ([], None), False
+            runs, enabled = [], False
+            topics: tuple[list[dict[str, Any]], datetime | None] = ([], None)
             if assistant is not None:
                 runs = [r for r in await uow.evals.runs(assistant.id, EVAL_HISTORY * 2)
                         if r.status == RunStatus.DONE and r.draft is None][:EVAL_HISTORY]

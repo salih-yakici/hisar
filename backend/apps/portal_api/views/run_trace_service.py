@@ -6,6 +6,7 @@ Soru, cevap, araç girdisi ve çıktısı burada YOK (ANAYASA §7.7, ADR-031): m
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from apps.portal_api.views.assistant_health import name_of
@@ -27,7 +28,7 @@ class RunTraceService:
 
     async def list(self, actor: Principal, start: date | None, end: date | None, today: date,
                    slug: str | None = None, channel: str | None = None, finish: str | None = None,
-                   before: datetime | None = None) -> list[dict]:
+                   before: datetime | None = None) -> list[dict[str, Any]]:
         actor.require(Perm.ANALYTICS_VIEW)
         if channel is not None and channel not in CHANNELS or finish is not None and finish not in FINISHES:
             raise AppError("validation_error", 422, "Kanal ya da sonuç süzgeci geçersiz")
@@ -39,14 +40,16 @@ class RunTraceService:
             rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before)
         return [{**r, "assistant_name": name_of(r["assistant_slug"], names)} for r in rows]
 
-    async def end_users(self, actor: Principal, start: date | None, end: date | None, today: date) -> list[dict]:
+    async def end_users(self, actor: Principal, start: date | None, end: date | None,
+                        today: date) -> list[dict[str, Any]]:
+
         """Son kullanıcı kırılımı (H20 adım 8d): `metadata.user_id` / `user` ile gelen API koşuları."""
         actor.require(Perm.ANALYTICS_VIEW)
         start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
             return await uow.runs.end_users(start, end, END_USERS_MAX)
 
-    async def get(self, actor: Principal, run_id: UUID) -> dict:
+    async def get(self, actor: Principal, run_id: UUID) -> dict[str, Any]:
         actor.require(Perm.ANALYTICS_VIEW)
         async with self._scope(actor.tenant_id) as uow:
             row = await uow.runs.get_run(run_id)

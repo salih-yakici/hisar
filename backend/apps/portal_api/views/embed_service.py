@@ -4,6 +4,7 @@ import base64
 import logging
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 from apps.portal_api.views.embed import EmbedSession, clean_groups, clean_ttl, clean_visitor, new_token, token_digest
@@ -146,12 +147,12 @@ class EmbedService:
         preset = avatar[7:] if avatar.startswith("preset:") else default_preset(assistant.slug)
         return "data:image/svg+xml;base64," + base64.b64encode(self._render_avatar(preset).encode()).decode()
 
-    async def chat(self, token: str, messages: list[ChatMessage], action: dict | None = None) -> ChatAnswer:
+    async def chat(self, token: str, messages: list[ChatMessage], action: dict[str, Any] | None = None) -> ChatAnswer:
         session, team, slug, messages, _stream, meta = await self._prepare(token, messages, action)
         return await self.chat_prepared(session, team, slug, session.model, messages, meta)
 
     async def chat_stream(self, token: str, messages: list[ChatMessage],
-                          action: dict | None = None) -> AsyncIterator[ChatEvent]:
+                          action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
         """Akışlı pencere sohbeti (ADR-022). Platform ya da asistanın `stream` ayarı kapalıysa tek parça."""
         session, team, slug, messages, stream, meta = await self._prepare(token, messages, action)
         model = session.model
@@ -161,7 +162,7 @@ class EmbedService:
         return self._relay(session, team, slug, model, messages, await self._key(session, team, slug), meta)
 
     async def chat_prepared(self, session: EmbedSession, team: str, slug: str, model: str,
-                            messages: list[ChatMessage], meta: dict | None = None) -> ChatAnswer:
+                            messages: list[ChatMessage], meta: dict[str, Any] | None = None) -> ChatAnswer:
         meta = meta if meta is not None else _meta(session)
         try:
             return await self._assistants.ask(await self._key(session, team, slug), model, messages, meta)
@@ -187,7 +188,7 @@ class EmbedService:
         return found.name, found.served_type, data
 
     async def _relay(self, session: EmbedSession, team: str, slug: str, model: str, messages: list[ChatMessage],
-                     key: str, meta: dict | None = None) -> AsyncIterator[ChatEvent]:
+                     key: str, meta: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
         meta = meta if meta is not None else _meta(session)
         emitted = False
         try:
@@ -203,8 +204,9 @@ class EmbedService:
         async for event in self._assistants.stream(key, model, messages, meta):
             yield event
 
-    async def _prepare(self, token: str, messages: list[ChatMessage], action: dict | None = None
-                       ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool, dict]:
+    async def _prepare(self, token: str, messages: list[ChatMessage], action: dict[str, Any] | None = None
+                       ) -> tuple[EmbedSession, str, str, list[ChatMessage], bool, dict[str, Any]]:
+
         """Oturum, sınırlar ve gömme izni — akış başlamadan (hata normal HTTP yanıtı olur)."""
         session = await self.session(token)
         messages = clean_messages(messages)
@@ -245,11 +247,11 @@ class EmbedService:
         return secret
 
 
-def _meta(session: EmbedSession, *, write_enabled: bool = False, sid: str | None = None) -> dict:
+def _meta(session: EmbedSession, *, write_enabled: bool = False, sid: str | None = None) -> dict[str, Any]:
     """Gövdeyi portal-api kurar (ziyaretçi değiştiremez). Önizleme: yazma kuru çalışır, sağlık ölçüsüne girmez
     (ADR-044). Yazma (ADR-046): kurum açtıysa ve oturuma ziyaretçi kimliği verildiyse; onaylayan o ziyaretçi.
     Oturum izi: kimliksiz pencerede üretilen dosyanın sahibi (yalnızca o oturum indirir)."""
-    meta: dict = {"hisar_channel": "preview"} if session.preview else {}
+    meta: dict[str, Any] = {"hisar_channel": "preview"} if session.preview else {}
     if sid:
         meta["hisar_embed_session"] = sid
     if session.user_id:

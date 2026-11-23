@@ -2,18 +2,18 @@
 sürümleri studio'nun `AssistantFacts` uygulamasıyla (bağlamada verilir) aynı işlemde okunur. Bileşim (M6)."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.portal_api.wiring.transaction import PgTenantScope, PgTenantUnitOfWork
 from hisar_core.limits import Limit
 from modules.evaluation.contract import AssistantFacts
 
 
 class _Unit:
-    def __init__(self, uow, facts: Callable[[Any], AssistantFacts]) -> None:
+    def __init__(self, uow: PgTenantUnitOfWork, facts: Callable[[Any], AssistantFacts]) -> None:
         self.evals, self.audit, self.jobs = uow.evals, uow.audit, uow.jobs
         self.assistants = facts(uow.assistants)
         self._uow = uow
@@ -26,7 +26,7 @@ def eval_scope(scope: PgTenantScope, facts: Callable[[Any], AssistantFacts]
                ) -> Callable[[UUID], AbstractAsyncContextManager[_Unit]]:
     """`facts`: studio deposu → `AssistantFacts` (studio'nun uygulaması, bağlamadan)."""
     @asynccontextmanager
-    async def unit(tenant_id: UUID) -> AsyncIterator[_Unit]:
+    async def unit(tenant_id: UUID) -> AsyncGenerator[_Unit]:
         async with scope(tenant_id) as uow:
             yield _Unit(uow, facts)
     return unit

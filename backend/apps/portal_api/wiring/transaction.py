@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -12,7 +12,7 @@ from hisar_core.limits import Limit, LimitsService
 from hisar_core.limits.pg_store import PgLimitStore
 from modules.connections.contract import ConnectionsTablesFor
 from modules.conversations.contract import ConversationsTablesFor
-from modules.evaluation.contract import EvalRecords, EvalRecordsFor
+from modules.evaluation.ports import EvalStore
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.contract import KnowledgeTablesFor
 from modules.marketplace.contract import MarketplaceTablesFor
@@ -30,6 +30,8 @@ from modules.voice.contract import VoiceTablesFor
 # Portalın denetim kaydı okuma da yapar (genel bakış, erişim geçmişi): sözleşmenin yalnızca ekleyen `AuditLogFor`'u
 # değil, platformun tam `AuditLog` portu (uygulaması `PgAuditLog`).
 AuditFor = Callable[[AsyncSession, UUID], AuditLog]
+# evaluation'ın deposu: sözleşmedeki `EvalRecords` (studio, conversations, görünümler) + kendi `EvalUnit`'i (bileşim)
+EvalStoreFor = Callable[[AsyncSession, UUID], EvalStore]
 
 
 class _NoJobs:
@@ -51,7 +53,7 @@ class PgTenantUnitOfWork:
                  jobs_client: JobsClient | None = None, *, audit: AuditFor,
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
+                 conversations: ConversationsTablesFor, evals: EvalStoreFor | None = None,
                  marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
@@ -109,7 +111,7 @@ class PgTenantUnitOfWork:
         self._tenant_id = tenant_id
 
     @property
-    def evals(self) -> EvalRecords:
+    def evals(self) -> EvalStore:
         """Değerlendirme deposu bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
         if self._evals is None:
             raise RuntimeError("değerlendirme deposu bağlanmadı (PgTenantScope evals)")
@@ -127,7 +129,7 @@ class PgTenantScope:
                  jobs_client: JobsClient | None = None, *, audit: AuditFor, approvals: ApprovalsFor,
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
-                 conversations: ConversationsTablesFor, evals: EvalRecordsFor | None = None,
+                 conversations: ConversationsTablesFor, evals: EvalStoreFor | None = None,
                  marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
         self._marketplace, self._voice = marketplace, voice
@@ -136,7 +138,7 @@ class PgTenantScope:
         self._connections, self._studio, self._conversations = connections, studio, conversations
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgTenantUnitOfWork]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgTenantUnitOfWork]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgTenantUnitOfWork(s, tenant_id, self._defaults, self._jobs_client, audit=self._audit,
                                      approvals=self._approvals, idempotency=self._idempotency,

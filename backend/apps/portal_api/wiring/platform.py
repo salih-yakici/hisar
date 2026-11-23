@@ -1,11 +1,13 @@
 """portal-api bağlaması — platform (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
 `apps/portal_api/dependencies.py`'de."""
+from collections.abc import Awaitable
 from uuid import UUID
 
 from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    AppState,
     get_api_key_gateway,
     get_directory,
     get_guardrail_gateway,
@@ -25,6 +27,7 @@ from apps.portal_api.wiring.knowledge import get_collection_archive
 from apps.portal_api.wiring.studio import get_archive_service, get_publishing_service, get_skills_service
 from apps.portal_api.wiring.tasks import get_action_approvals, get_task_autonomy
 from apps.portal_api.wiring.transaction import PgTenantScope
+from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
@@ -32,6 +35,7 @@ from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
+from modules.platform.contract import ChangeRequest, Pack
 from modules.platform.ports import (
     ApiKeyGateway,
     GuardrailGateway,
@@ -47,7 +51,7 @@ from modules.platform.ports import (
 from modules.platform.services.access import AccessService
 from modules.platform.services.access_history import AccessHistoryService
 from modules.platform.services.api_keys import ApiKeysService
-from modules.platform.services.change_requests import ChangeRequestsService
+from modules.platform.services.change_requests import Applier, ChangeRequestsService
 from modules.platform.services.groups import GroupsService
 from modules.platform.services.guardrails import GuardrailsService
 from modules.platform.services.login import LoginService
@@ -93,7 +97,7 @@ def get_tenant_service(scope: PgTenantScope = Depends(get_scope)) -> TenantServi
     return TenantService(scope)
 
 
-def build_notifications(state) -> NotificationService:
+def build_notifications(state: AppState) -> NotificationService:
     return NotificationService(tenant_scope(state), get_notifier(), get_portal_settings().ops_notify_email,
                                storage_masker(getattr(state, "guardrail_pack", None)))
 
@@ -146,7 +150,7 @@ def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_
     return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
 
 
-def storage_masker(pack) -> GuardrailStorageMasker | None:
+def storage_masker(pack: Pack | None) -> GuardrailStorageMasker | None:
     """conversations'ın `StorageMasker`'ı (M5 K1 a): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
     return GuardrailStorageMasker(pack) if pack is not None else None
 
@@ -169,13 +173,14 @@ def get_change_requests_service(scope: PgTenantScope = Depends(get_scope),
                                 archive: AssistantArchive = Depends(get_archive_service),
                                 ) -> ChangeRequestsService:
     """Dört göz (ADR-052): onaylanan istek, işlemin sahibi servise döner."""
-    def payload_id(cr, key):
+    def payload_id(cr: ChangeRequest, key: str) -> UUID:
         return UUID(cr.payload[key])
-    def resource_delete(a, cr):
+    def resource_delete(a: Principal, cr: ChangeRequest) -> Awaitable[object]:
         """YT3 K13: kaynak düzeyinde istenen kalıcı silme; aynı servis çağrısı, onaylayanın adıyla."""
         delete = collections.delete if cr.payload["resource"] == "collection" else archive.delete
         return delete(a, payload_id(cr, "id"), approved=cr)
-    appliers = {
+    appliers: dict[str, Applier] = {
+
         "assistant_publish": lambda a, cr: assistants.publish(a, payload_id(cr, "assistant_id"), cr.payload.get("note"),
                                                               cr.payload.get("target", "all"), approved=cr),
         "assistant_promote": lambda a, cr: assistants.promote(a, payload_id(cr, "assistant_id"), approved=cr),

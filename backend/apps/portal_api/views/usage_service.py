@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, datetime, time
+from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from apps.portal_api.views.assistant_health import BUILTIN_NAMES
@@ -35,7 +37,7 @@ def month_start(today: date, timezone: str) -> datetime:
     return datetime.combine(today.replace(day=1), time.min, ZoneInfo(timezone))
 
 
-def assistant_tag(tenant_id, slug: str) -> str:
+def assistant_tag(tenant_id: UUID, slug: str) -> str:
     """agent-service'in her model çağrısına koyduğu etiket (kiracıya özgü: başkası sorgulayamaz)."""
     return f"t:{tenant_id}:assistant:{slug}"
 
@@ -60,7 +62,7 @@ class UsageService:
         if team is None:
             empty = fill_days([], start, end)
             return UsageReport(start, end, total(empty), total([]), empty, [], [], [])
-        prev_start, prev_end = previous_range(start, end)
+        prev_start, _ = previous_range(start, end)
         days = price_days(relabel_models(await self._usage.team_days(team, prev_start, end), self._label),
                           billing.price_factor)
         current = fill_days([d for d in days if d.day >= start], start, end)
@@ -81,7 +83,7 @@ class UsageService:
                            by_key(current, names, portal, embed), per_assistant,
                            billing.monthly_budget, round(month, 6), key_days(current, names, portal, embed))
 
-    async def users(self, actor: Principal, start: date | None, end: date | None, today: date) -> dict:
+    async def users(self, actor: Principal, start: date | None, end: date | None, today: date) -> dict[str, Any]:
         """Kişi başına kullanım (KK): portal sohbeti, önizleme ve görev koşuları; dönem toplamı, bu ayki token
         (bütçe çubuğu) ve yaklaşık harcama (dönemin sohbet modeli token fiyatıyla, kurum fiyatı). Silinmiş üyenin
         kimliği koşudan silinir (KVKK); kimliği üyelerde bulunmayan satırda e-posta boş döner."""
@@ -97,9 +99,10 @@ class UsageService:
         price = 0.0
         if team is not None and rows:
             price = chat_token_price(price_days(await self._usage.team_days(team, start, end), billing.price_factor))
-        out = []
+        out: list[dict[str, Any]] = []
         for r in rows:
             member = members.get(r["user_subject"])
+
             tokens = r["prompt_tokens"] + r["completion_tokens"]
             out.append({
                 "user_id": member.id if member else None, "email": member.email if member else None,
@@ -110,7 +113,7 @@ class UsageService:
         return {"start": start, "end": end, "users": out, "members": len(members),
                 "monthly_tokens": limits[Limit.USER_MONTHLY_TOKENS], "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}
 
-    async def mine(self, actor: Principal, today: date) -> dict:
+    async def mine(self, actor: Principal, today: date) -> dict[str, Any]:
         """Kişinin kendi bu ayki kullanımı ve sınırı (KK; herkes kendini görür): sohbette uyarı için."""
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()

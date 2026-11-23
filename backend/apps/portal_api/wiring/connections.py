@@ -1,11 +1,13 @@
 """portal-api bağlaması — connections (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
 `apps/portal_api/dependencies.py`'de."""
 import logging
+from collections.abc import Awaitable, Callable
 
 from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    AppState,
     api_bridge,
     get_api_bridge,
     get_api_secret_box,
@@ -41,14 +43,14 @@ from modules.platform.ports import (
 log = logging.getLogger("hisar.portal")
 
 
-def build_team_sync(state) -> McpService:
+def build_team_sync(state: AppState) -> McpService:
     """LiteLLM takım izni iş akışının servisi (M3 adım 5): yalnızca `sync_team` kullanılır."""
     s = get_portal_settings()
     return McpService(tenant_scope(state), LiteLLMMcp(state.http, **s.litellm_admin_kwargs()),
                       SystemResolver(), state.mcp_catalog, s.mcp_dev_host_set)
 
 
-def build_provisioning(state) -> ConnectionProvisioning:
+def build_provisioning(state: AppState) -> ConnectionProvisioning:
     """Bağlantı açma saga'sının adımları (DZ3 A3): LiteLLM sunucusu, deneme, telafi; sırlar `api-secrets` ile."""
     s = get_portal_settings()
     return ConnectionProvisioning(tenant_scope(state), LiteLLMMcp(state.http, **s.litellm_admin_kwargs()),
@@ -59,7 +61,8 @@ def get_tool_rules_service(scope: PgTenantScope = Depends(get_scope)) -> ToolRul
     return ToolRulesService(scope)
 
 
-def _catalog_refresher(state):
+def catalog_refresher(state: AppState) -> Callable[[], Awaitable[int]]:
+
     """Araç kataloğu yenileyici (ADR-048): saatte bir, bütün kiracılarda süresi dolan bağlantılar bağlı sistemden
     yeniden listelenir; master key yalnızca burada."""
     s = get_portal_settings()

@@ -92,27 +92,6 @@
   "apps/ops_api/views/health.py": {
     "standart": 1
   },
-  "apps/portal_api/__init__.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/__init__.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/evaluation.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/http_service_probe.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/portal_search_keys.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/redis_embed.py": {
-    "standart": 1
-  },
-  "apps/portal_api/adapters/studio_collection_usage.py": {
-    "standart": 1
-  },
   "apps/portal_api/api/__init__.py": {
     "standart": 1
   },
@@ -336,102 +315,6 @@
     "standart": 1
   },
   "apps/portal_api/api/voice/studio.py": {
-    "standart": 1
-  },
-  "apps/portal_api/cli.py": {
-    "standart": 1
-  },
-  "apps/portal_api/config.py": {
-    "standart": 1
-  },
-  "apps/portal_api/dependencies.py": {
-    "standart": 1
-  },
-  "apps/portal_api/main.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/__init__.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/assistant_health.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/assistant_health_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/assistant_insights.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/assistant_insights_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/embed.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/embed_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/eval_setup_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/integrity_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/ports.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/run_trace_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/usage_patterns.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/usage_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/views/value_service.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/__init__.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/connections.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/conversations.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/evaluation.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/events.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/harness.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/jobs.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/knowledge.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/platform.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/studio.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/tasks.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/transaction.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/views.py": {
-    "standart": 1
-  },
-  "apps/portal_api/wiring/voice.py": {
     "standart": 1
   },
   "apps/rag_service/__init__.py": {

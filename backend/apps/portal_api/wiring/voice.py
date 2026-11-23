@@ -6,11 +6,12 @@ modelin kayıt defteri `SpeakerRegistry`'den (vLLM-Omni; yerelde yok). Filigran 
 from uuid import UUID
 
 from fastapi import Depends, Request
+from redis.asyncio import Redis
 
 from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.portal_api.dependencies import AppState, get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
@@ -36,6 +37,7 @@ from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import Batches, CallInsights, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
+from modules.voice.ports import AudioObjects
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.design_service import DesignService
@@ -50,17 +52,17 @@ CONSENT_SUBJECT = "ses-rizasi"          # rıza cümlesini yazıya döken çağr
 class _NoObjects:
     """`voice` kovasının sırrı tanımsız: kayıt alınamaz (okuma / silme yok sayılır)."""
 
-    async def put(self, key, data, content_type):
+    async def put(self, key: str, data: bytes, content_type: str) -> None:
         raise AppError("speech_disabled", 503, "Ses kayıtları için nesne deposu tanımlı değil (VOICE_FILES_SECRET)")
 
-    async def get(self, key):
+    async def get(self, key: str) -> bytes | None:
         return None
 
-    async def delete(self, keys):
+    async def delete(self, keys: list[str]) -> None:
         return None
 
 
-def _objects(state):
+def _objects(state: AppState) -> AudioObjects:
     if getattr(state, "voice_objects", None) is None:
         s = get_portal_settings()
         state.voice_objects = _NoObjects() if not s.voice_files_secret else S3AudioObjects(S3Bucket(
@@ -69,7 +71,7 @@ def _objects(state):
     return state.voice_objects
 
 
-def _speakers(state) -> SpeakerSync:
+def _speakers(state: AppState) -> SpeakerSync:
     if getattr(state, "voice_speakers", None) is None:
         s = get_portal_settings()
         state.voice_speakers = SpeakerSync(speaker_registry(catalog(s.models_file, s.model_backend), state.http,
@@ -78,7 +80,7 @@ def _speakers(state) -> SpeakerSync:
     return state.voice_speakers
 
 
-def _limits(state) -> PgTenantLimits:
+def _limits(state: AppState) -> PgTenantLimits:
     return PgTenantLimits(state.sessions, state.limit_defaults)
 
 
@@ -183,7 +185,8 @@ def get_design(request: Request) -> VoiceDesign:
 class RedisVoiceTickets:
     """Sesli görüşme bileti (SES S6): `vt:<bilet>`, kısa ömürlü; voice-agent GETDEL ile tek kez okur."""
 
-    def __init__(self, redis) -> None:
+    def __init__(self, redis: Redis) -> None:
+
         self._redis = redis
 
     async def put(self, token: str, payload: str, ttl_s: int) -> None:

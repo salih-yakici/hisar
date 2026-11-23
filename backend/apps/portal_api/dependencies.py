@@ -1,11 +1,17 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 import logging
+from collections.abc import Callable
+from types import SimpleNamespace
+from uuid import UUID
 
+import httpx
 from fastapi import Depends, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import State
 
 from apps.portal_api.adapters.http_service_probe import HttpServiceProbe
 from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
-from apps.portal_api.config import get_portal_settings
+from apps.portal_api.config import PortalSettings, get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from apps.portal_api.wiring.transaction import PgTenantScope
@@ -87,6 +93,9 @@ from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.voice.adapters.pg_tables import PgVoiceTables
 
 log = logging.getLogger("hisar.portal")
+# Süreç durumu: portal `app.state`; ops CLI ve betiklerde aynı adlı öznitelikler (SimpleNamespace)
+AppState = State | SimpleNamespace
+
 
 
 def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
@@ -96,7 +105,7 @@ def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
     return request.app.state.oidc
 
 
-def build_identity_providers(http) -> KeycloakIdentityProviders:
+def build_identity_providers(http: httpx.AsyncClient) -> KeycloakIdentityProviders:
     """Başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci kimliği; YT1, ADR-092)."""
     s = get_portal_settings()
     signer = make_signer("portal-client")
@@ -112,7 +121,7 @@ def build_identity_providers(http) -> KeycloakIdentityProviders:
     return KeycloakIdentityProviders(build_identity_provider(http), tenant_realm)
 
 
-def build_identity_provider(http) -> KeycloakOIDC:
+def build_identity_provider(http: httpx.AsyncClient) -> KeycloakOIDC:
     s = get_portal_settings()
     return KeycloakOIDC(
         http,
@@ -151,7 +160,7 @@ def get_directory(request: Request) -> TenantDirectory:
     return PgTenantDirectory(request.app.state.sessions)
 
 
-def assistant_roles(cat: ModelCatalog):
+def assistant_roles(cat: ModelCatalog) -> Callable[[UUID], frozenset[str]]:
     """Kiracı → asistanda / playground'da seçebileceği roller (inference `available_models`, H18)."""
     return lambda tenant_id: frozenset(m.role for m in cat.available_models(tenant_id))
 
@@ -162,7 +171,7 @@ def get_model_catalog() -> ModelCatalog:
     return catalog(s.models_file, s.model_backend)
 
 
-def tenant_scope(state) -> PgTenantScope:
+def tenant_scope(state: AppState) -> PgTenantScope:
     """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
     return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
@@ -175,7 +184,7 @@ def get_scope(request: Request) -> PgTenantScope:
     return tenant_scope(request.app.state)
 
 
-def smtp_security(s) -> SmtpSecurity:
+def smtp_security(s: PortalSettings) -> SmtpSecurity:
     return SmtpSecurity(s.smtp_starttls, s.smtp_ssl, s.smtp_user, s.smtp_password)
 
 
@@ -257,7 +266,7 @@ def get_marketplace(request: Request) -> Marketplace:
     """Ajan pazaryeri (MP adım 3): katalog + kurulum; değerler harness'in doğrulayıcısıyla."""
     state = request.app.state
 
-    def events(session):                       # kaldırma olayı kurulumla aynı transaction'da (MP adım 4b)
+    def events(session: AsyncSession) -> JobEvents:   # kaldırma olayı kurulumla aynı transaction'da (MP adım 4b)
         return JobEvents(DbosJobs(session, state.jobs_client), EVENT_SUBSCRIPTIONS)
 
     return MarketplaceService(PgMarketplaceStore(state.sessions, events, PgAuditLog),
@@ -304,7 +313,8 @@ def get_host_resolver() -> HostResolver:
     return SystemResolver()
 
 
-def api_bridge(state) -> ApiBridge | None:
+def api_bridge(state: AppState) -> ApiBridge | None:
+
     """api-bridge istemcisi; köprü sırları yoksa None (REST API bağlantısı kapalı)."""
     s = get_portal_settings()
     if not (s.api_bridge_secret and s.api_bridge_token):

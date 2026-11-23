@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, time, timedelta
 from uuid import UUID
 
 from apps.portal_api.views.assistant_health import name_of
-from apps.portal_api.views.ports import ViewScope
+from apps.portal_api.views.ports import ViewScope, ViewUnit
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -58,7 +58,7 @@ class ValueReport:
     default_minutes: int
     totals: Totals
     previous: Totals
-    assistants: list[AssistantValue] = field(default_factory=list)
+    assistants: list[AssistantValue] = field(default_factory=list[AssistantValue])
 
 
 def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
@@ -97,15 +97,16 @@ class ValueService:
                                    detail={"by": actor.subject, "minutes": minutes})
 
     @staticmethod
-    async def _period(uow, start: date, end: date, ids: dict[str, UUID], names: dict[str, str],
+    async def _period(uow: ViewUnit, start: date, end: date, ids: dict[str, UUID], names: dict[str, str],
                       custom: dict[UUID, int | None], default: int) -> tuple[Totals, list[AssistantValue]]:
         runs = {r["assistant_slug"]: r for r in await uow.runs.value(start, end)}
         s, e = _bounds(start, end)
         writes, auto = await uow.actions.write_counts(s, e)
         writes = {slug.removeprefix("assistant:"): w for slug, w in writes.items()}
         ratings = await uow.feedback.counts_by_slug(s, e, {v: k for k, v in ids.items()})
-        rows = []
+        rows: list[AssistantValue] = []
         for slug in sorted(set(runs) | set(writes)):
+
             r = runs.get(slug, {})
             aid = ids.get(slug)
             own = custom.get(aid) if aid else None

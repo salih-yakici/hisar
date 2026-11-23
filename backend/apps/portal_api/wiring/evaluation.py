@@ -5,6 +5,7 @@ from fastapi import Depends, Request
 from apps.portal_api.adapters.evaluation import eval_scope
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    AppState,
     get_assistant_gateway,
     get_call_keys,
     get_library,
@@ -50,7 +51,8 @@ def get_evaluation_service(request: Request, scope: PgTenantScope = Depends(get_
                              get_portal_settings().eval_suggest_batch)
 
 
-def build_eval_runner(state) -> EvalRunner:
+def build_eval_runner(state: AppState) -> EvalRunner:
+
     """İşçi için (istek yok): web ile aynı bağlama, uygulama durumundan."""
     s = get_portal_settings()
     scope = tenant_scope(state)

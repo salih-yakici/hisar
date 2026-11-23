@@ -2,12 +2,14 @@
 tetikleyicisi (süreç içi DBOS işçisi). Görev anahtarı platformun `CallKeys`'i (ana anahtar yalnızca burada); koşu
 agent-service'in `/v1/runs` ucuyla."""
 from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
+    AppState,
     get_api_secret_box,
     get_call_keys,
     get_model_catalog,
@@ -48,8 +50,8 @@ def get_task_service(request: Request, scope: PgTenantScope = Depends(get_scope)
                        _live_steps(checkpointers) if checkpointers is not None else None)
 
 
-def _live_steps(checkpointers: TenantCheckpointers) -> Callable[[UUID, str], Awaitable[list[dict]]]:
-    async def steps(tenant_id: UUID, thread: str) -> list[dict]:
+def _live_steps(checkpointers: TenantCheckpointers) -> Callable[[UUID, str], Awaitable[list[dict[str, Any]]]]:
+    async def steps(tenant_id: UUID, thread: str) -> list[dict[str, Any]]:
         return await live_steps(await checkpointers(tenant_id), thread)
     return steps
 
@@ -81,7 +83,8 @@ def get_task_triggers(scope: PgTenantScope = Depends(get_scope), limiter: RateLi
     return TaskTriggers(scope, box, limiter, get_portal_settings().public_api_url)
 
 
-def build_task_fire(state) -> TaskFire:
+def build_task_fire(state: AppState) -> TaskFire:
+
     s = get_portal_settings()
     issuer = LiteLLMAdmin(state.http, **s.litellm_admin_kwargs(),
                           models=get_model_catalog())

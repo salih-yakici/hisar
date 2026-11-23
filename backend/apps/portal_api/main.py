@@ -1,10 +1,9 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import Depends, FastAPI
 from prometheus_client import REGISTRY
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.portal_api.api import health
@@ -54,6 +53,7 @@ from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.processes import PORTAL_APP
+from hisar_core.redis_client import redis_from_url
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog, load_tool_labels
 from modules.connections.contract import TEAM_SYNC_QUEUE
 from modules.connections.workflows.events import ConnectionEvents
@@ -102,7 +102,7 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
     _check_settings(settings)
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         _load_catalogs(app, settings)
         engine = _open_state(app, settings)
         try:
@@ -150,7 +150,7 @@ def _open_state(app: FastAPI, settings: PortalSettings) -> AsyncEngine:
     engine = make_engine()
     app.state.engine = engine
     app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
-    app.state.redis = Redis.from_url(settings.redis_url, decode_responses=True)
+    app.state.redis = redis_from_url(settings.redis_url, decode_responses=True)
     # görev koşusu dökümü (GK)
     app.state.checkpointers = TenantCheckpointers(conninfo(required(settings.database_url, "DATABASE_URL")),
                                                   settings.checkpoint_pool_max,
@@ -173,7 +173,7 @@ def _open_clients(app: FastAPI, settings: PortalSettings, client: httpx.AsyncCli
 
 
 @asynccontextmanager
-async def _workers(app: FastAPI, engine: AsyncEngine, settings: PortalSettings) -> AsyncIterator[None]:
+async def _workers(app: FastAPI, engine: AsyncEngine, settings: PortalSettings) -> AsyncGenerator[None]:
     """Süreç içi DBOS işçisi (H17): değerlendirme kuyruğu ve zamanlanmış işler. Master key yalnızca portal-api'de
     kalır (security Z4); işler G/Ç beklemesi, web isteklerini bekletmez. İş akışı örnekleri launch'tan önce,
     bağımlılıkları kurucuda (ADR-096)."""

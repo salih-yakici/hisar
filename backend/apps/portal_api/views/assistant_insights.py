@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from apps.portal_api.views.assistant_health import (
@@ -60,10 +61,13 @@ class AssistantInsights:
     recent_errors: list[RecentError]
     evals: list[EvalScore]
     topics_enabled: bool = False
-    topics: list[QuestionTopic] = field(default_factory=list)
+    topics: list[QuestionTopic] = field(default_factory=list[QuestionTopic])
     topics_computed_at: datetime | None = None
     satisfaction: Satisfaction = field(default_factory=Satisfaction)   # 👍/👎 sayıları (ADR-036), içerik yok
     builtin: bool = False
-    ratings_daily: list[tuple[date, int, int]] = field(default_factory=list)   # gün, 👍, 👎
-    health_daily: list[dict] = field(default_factory=list)                     # gün: çağrı, hata, bulamadım, p95
-    reliability: list[Reliability] = field(default_factory=list)   # DG: yakalanıp yeniden denenen sorunlar
+    ratings_daily: list[tuple[date, int, int]] = field(default_factory=list[tuple[date, int, int]])   # gün, 👍, 👎
+    # gün: çağrı, hata, bulamadım, p95
+    health_daily: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+
+
+    reliability: list[Reliability] = field(default_factory=list[Reliability])   # DG: yakalanıp yeniden denenen sorunlar

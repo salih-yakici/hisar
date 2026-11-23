@@ -11,6 +11,7 @@ import io
 import time
 from dataclasses import dataclass
 from typing import Any, Protocol
+from uuid import UUID
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -95,7 +96,7 @@ class EvalSetupService:
                 removed += 1
         return removed
 
-    async def _wait_ready(self, actor: Principal, collection_id) -> tuple[int, int]:
+    async def _wait_ready(self, actor: Principal, collection_id: UUID) -> tuple[int, int]:
         deadline = time.monotonic() + READY_TIMEOUT_S
         while True:
             docs = await self._documents.list(actor, collection_id)
