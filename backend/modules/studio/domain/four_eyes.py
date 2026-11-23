@@ -1,6 +1,6 @@
 """Dört göz (ADR-052) için studio'ya özgü yardımcılar. Onayın kendisi platform sözleşmesinde (`uow.approvals`, HS):
 servisler bayrak açıksa işlemi uygulamak yerine `uow.approvals.propose(...)` çağırır, birimden (uow) çıktıktan sonra
-dönen `PendingApproval`'ı fırlatır (istek önce işlenir)."""
+dönen `PendingApprovalError`'ı fırlatır (istek önce işlenir)."""
 from __future__ import annotations
 
 from modules.platform.contract import SUMMARY_MAX, change

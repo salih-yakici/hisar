@@ -5,7 +5,7 @@ Aynı testler sahteye (`FakeApprovals`) ve Postgres uygulamasına (`PgApprovals`
 Kullanıcı tarafı — studio (asistan yayını, yayın kuralları, skill) ve connections (yazma aracı, araç kuralları)
 şuna dayanır:
 - bayrak yoksa hepsi kapalı; verilmeyen bayrak korunur; ilk bayrağı açmak iki yönetici ister;
-- `propose` isteği bekleyen olarak kaydeder, `PendingApproval` döner, diğer yöneticilere (isteyene değil) e-posta işi
+- `propose` isteği bekleyen olarak kaydeder, `PendingApprovalError` döner, diğer yöneticilere (isteyene değil) e-posta işi
   koyar; aynı hedefte ikinci bekleyen istek `change_request_exists`;
 - `decide` isteği sonuçlandırır, isteyene e-posta işi koyar; sonuçlanmış istek ikinci kez değişmez;
 - kiracılar birbirinin isteğini görmez.
@@ -21,7 +21,7 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.permissions import permissions_for_role
 from modules.platform.adapters.pg_approvals import PgApprovals
-from modules.platform.contract import Approvals, Notice, PendingApproval, Proposal
+from modules.platform.contract import Approvals, Notice, PendingApprovalError, Proposal
 from tests.contracts.platform.fakes import FakeApprovals
 
 
@@ -109,7 +109,7 @@ async def test_propose_notifies_other_admins_and_one_pending_per_target(scope):
     async with open_(acme) as (a, jobs, audit):
         p = _proposal()
         pending = await a.propose("kc-acme", p)
-        assert isinstance(pending, PendingApproval) and pending.request.status == "pending"
+        assert isinstance(pending, PendingApprovalError) and pending.request.status == "pending"
         assert pending.request.payload == {"assistant_id": "a-1"} and pending.request.summary[0]["field"] == "x"
         assert [k for k, _ in _notices(jobs)] == [Notice.CHANGE_REQUESTED]          # isteyene değil, diğerine
         assert "change.requested" in audit.actions

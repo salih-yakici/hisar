@@ -18,7 +18,7 @@ from modules.conversations.contract import Attachment
 from modules.conversations.domain.attachment import PARSE_TIMEOUT_S, clip, unreadable
 from modules.conversations.ports import ConversationsScope, RateLimiter
 from modules.conversations.services.actors import current_user_id
-from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
+from modules.knowledge.contract import DocumentReader, DocumentUnreadableError, clean_filename
 from modules.sandbox.contract import SandboxFiles
 
 CHAT_FILE_BUCKET = RateBucket("chat-file", PER_HOUR, "chat_attachments_per_hour")     # kişi başına
@@ -79,7 +79,7 @@ class AttachmentService:
         data = file.read()
         try:
             text = await asyncio.wait_for(asyncio.to_thread(self._reader.plain_text, doc_type, data), PARSE_TIMEOUT_S)
-        except DocumentUnreadable as exc:
+        except DocumentUnreadableError as exc:
             raise unreadable(exc.code) from None
         except TimeoutError:
             raise AppError("parse_failed", 422, "Dosya zamanında okunamadı; daha küçük bir dosya dene") from None

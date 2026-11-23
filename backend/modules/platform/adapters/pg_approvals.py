@@ -25,7 +25,7 @@ from modules.platform.contract import (
     ChangeRequest,
     ChangeStatus,
     Notice,
-    PendingApproval,
+    PendingApprovalError,
     Proposal,
     notify_job,
 )
@@ -73,7 +73,7 @@ class PgApprovals:
             {"t": self._t, "by": actor, **new})
         return await self.rules()
 
-    async def propose(self, actor: str, proposal: Proposal) -> PendingApproval:
+    async def propose(self, actor: str, proposal: Proposal) -> PendingApprovalError:
         admins = await self._admins()
         email = next((a[2] for a in admins if a[1] == actor), None) or await self._email(actor)
         await self._expire()
@@ -101,7 +101,7 @@ class PgApprovals:
         for user_id, subject, _email in admins:           # diğer yöneticilere içeriksiz e-posta
             if subject != actor:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
-        return PendingApproval(request)
+        return PendingApprovalError(request)
 
     async def get(self, request_id: UUID) -> ChangeRequest | None:
         await self._expire()

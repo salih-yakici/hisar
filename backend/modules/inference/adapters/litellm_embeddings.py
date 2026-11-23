@@ -6,7 +6,7 @@ from http import HTTPStatus
 
 import httpx
 
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailableError
 
 
 class LiteLLMEmbeddings:
@@ -23,9 +23,9 @@ class LiteLLMEmbeddings:
                 json={"model": self._model, "input": texts, "metadata": metadata},
             )
         except httpx.HTTPError as exc:
-            raise EmbeddingUnavailable(type(exc).__name__) from None
+            raise EmbeddingUnavailableError(type(exc).__name__) from None
         if response.status_code >= HTTPStatus.BAD_REQUEST:
-            raise EmbeddingUnavailable(f"HTTP {response.status_code}")
+            raise EmbeddingUnavailableError(f"HTTP {response.status_code}")
         data = sorted(response.json()["data"], key=lambda d: d["index"])
         vectors = [d["embedding"] for d in data]
         if len(vectors) != len(texts) or any(len(v) != self._dims for v in vectors):

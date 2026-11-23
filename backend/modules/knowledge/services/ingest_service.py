@@ -2,7 +2,7 @@
 
 İş akışının adımı (`workflows/ingest.py`): sahiplenme (pending → processing) iş akışında DBOS
 transaction'ıdır; bu servis sahiplenilmiş sürümü indeksler. İçerik (metin, gömme) DBOS'a girmez: okuma, gömme ve
-yazma tek adımda, adımın sonucu yalnızca `Outcome`. Gömme kesintisi `EmbeddingUnavailable` olarak yükselir; yeniden
+yazma tek adımda, adımın sonucu yalnızca `Outcome`. Gömme kesintisi `EmbeddingUnavailableError` olarak yükselir; yeniden
 denemeyi DBOS adımı yapar. Parçalar ve durum tek işlemde yazılır: yarım indeks olmaz, adım tekrar koşarsa
 (kurtarma) sürüm ve durum denetimi ikinci yazımı engeller. Gömme platform maliyetidir (ADR-009 istisnası).
 """
@@ -55,7 +55,7 @@ class IngestService:
         self._limits, self._throttle, self._parse = limits, throttle, parse
 
     async def index(self, tenant_id: UUID, document_id: UUID, version: int) -> Outcome:
-        """Sahiplenilmiş (processing) sürümü indeksler. Gömme yanıtsızsa `EmbeddingUnavailable` yükselir."""
+        """Sahiplenilmiş (processing) sürümü indeksler. Gömme yanıtsızsa `EmbeddingUnavailableError` yükselir."""
         async with self._scope(tenant_id) as jobs:
             doc = await jobs.claimed(document_id, version)
         if doc is None:

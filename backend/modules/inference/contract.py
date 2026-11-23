@@ -137,7 +137,7 @@ class EmbeddingGateway(Protocol):
     """Gömme (`embedding` rolü). Anahtar, model ve boyut kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
 
     async def embed(self, texts: list[str], metadata: dict[str, str]) -> list[list[float]]:
-        """Sırası girdiyle aynı vektörler. Geçici hata EmbeddingUnavailable; boyut uyuşmazlığı RuntimeError."""
+        """Sırası girdiyle aynı vektörler. Geçici hata EmbeddingUnavailableError; boyut uyuşmazlığı RuntimeError."""
         ...
 
 
@@ -152,7 +152,7 @@ class RerankGateway(Protocol):
     """Yeniden sıralama (`reranker` rolü). Anahtar ve model kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
 
     async def rerank(self, query: str, documents: list[str]) -> list[float]:
-        """Her dokümanın ilgililik puanı, girdiyle aynı sırada. Hata: RerankUnavailable."""
+        """Her dokümanın ilgililik puanı, girdiyle aynı sırada. Hata: RerankUnavailableError."""
         ...
 
 

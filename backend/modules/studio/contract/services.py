@@ -75,7 +75,7 @@ class AssistantArchiving(Protocol):
 
 
 class AssistantPublishing(Protocol):
-    """Yaşam döngüsü (ADR-043/047) ve yayın kuralları; dört göz açıksa `PendingApproval` fırlatır (ADR-052)."""
+    """Yaşam döngüsü (ADR-043/047) ve yayın kuralları; dört göz açıksa `PendingApprovalError` fırlatır (ADR-052)."""
 
     async def publish_check(self, actor: Principal, assistant_id: UUID) -> PublishCheck: ...
 

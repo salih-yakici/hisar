@@ -6,7 +6,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailableError
 from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.domain.fusion import rrf
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery, clean_query
@@ -74,7 +74,7 @@ class FakeEmbedder:
 
     async def embed_query(self, text, tenant_id):
         if self.down:
-            raise EmbeddingUnavailable("x")
+            raise EmbeddingUnavailableError("x")
         return [0.1] * 4
 
 

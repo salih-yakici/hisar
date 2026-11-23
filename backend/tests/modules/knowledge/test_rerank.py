@@ -8,7 +8,7 @@ import pytest
 from apps.rag_service.dependencies import build_reranker
 from hisar_core import metrics
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
-from modules.inference.contract import RerankUnavailable
+from modules.inference.contract import RerankUnavailableError
 from modules.knowledge.adapters.gateway_reranker import GatewayReranker
 from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.domain.search import Hit
@@ -65,7 +65,7 @@ async def test_adapter_skips_call_without_documents():
 ])
 async def test_adapter_failures_are_rerank_unavailable(respond):
     async with _client(respond) as http:
-        with pytest.raises(RerankUnavailable):
+        with pytest.raises(RerankUnavailableError):
             await LiteLLMRerank(http, "k", "m", 5).rerank("izin", ["a", "b"])
 
 

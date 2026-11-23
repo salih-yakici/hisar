@@ -18,7 +18,7 @@ from dbos import DBOS, DBOSConfiguredInstance
 from dbos._error import DBOSMaxStepRetriesExceeded
 
 from hisar_core.durable import INSTANCE_NAME, RETRY_EMBEDDING, datasource
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailableError
 from modules.knowledge.adapters.pg_jobs import PgDocumentJobs
 from modules.knowledge.contract import INGEST_CLASS, INGEST_WORKFLOW
 from modules.knowledge.services.ingest_service import IngestService, Outcome
@@ -51,11 +51,11 @@ class IngestWorkflows(DBOSConfiguredInstance):
         self._service, self._audit = service, audit
         super().__init__(INSTANCE_NAME)
 
-    @DBOS.step(name="_index", **RETRY_EMBEDDING, should_retry=lambda exc: isinstance(exc, EmbeddingUnavailable))
+    @DBOS.step(name="_index", **RETRY_EMBEDDING, should_retry=lambda exc: isinstance(exc, EmbeddingUnavailableError))
     async def _index(self, tenant_id: str, document_id: str, version: int) -> str:
         try:
             return (await self._service.index(UUID(tenant_id), UUID(document_id), version)).value
-        except EmbeddingUnavailable:
+        except EmbeddingUnavailableError:
             raise                                         # DBOS yeniden dener
         except Exception:
             log.exception("ingest.error", extra={"document_id": document_id, "version": version})

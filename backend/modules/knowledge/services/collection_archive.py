@@ -27,7 +27,7 @@ from modules.knowledge.contract import (
 )
 from modules.knowledge.domain.documents.keys import collection_prefix
 from modules.knowledge.ports import ArchiveScope, CollectionUsage, RawDocuments
-from modules.platform.contract import ChangeKind, PendingApproval, Proposal, change, decided_audit, digest
+from modules.platform.contract import ChangeKind, PendingApprovalError, Proposal, change, decided_audit, digest
 
 log = logging.getLogger("hisar.collections")
 RESOURCE_DELETE = ChangeKind.RESOURCE_DELETE
@@ -69,7 +69,7 @@ class CollectionArchive:
         """Kalıcı silme: yalnızca arşivden; alım süren doküman varsa engellenir. `approved` onaylanmış istek."""
         module = actor.can(Perm.COLLECTIONS_DELETE)
         assistants = await self._usage.assistants(actor.tenant_id, collection_id)
-        pending: PendingApproval | None = None
+        pending: PendingApprovalError | None = None
         async with self._scope(actor.tenant_id) as uow:
             current = await uow.collections.get(collection_id)
             if approved is None:

@@ -69,7 +69,7 @@ from modules.harness.contract import TASK_QUEUE, WEBHOOK_QUEUE
 from modules.harness.workflows.tasks import TaskWorkflows
 from modules.knowledge.contract import INGEST_QUEUE
 from modules.platform.adapters.guardrail_pack import load_pack
-from modules.platform.contract import NOTIFY_QUEUE, PendingApproval
+from modules.platform.contract import NOTIFY_QUEUE, PendingApprovalError
 from modules.platform.workflows.notify import NotifyWorkflows
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.workflows.events import StudioEvents
@@ -219,7 +219,7 @@ async def _close_state(app: FastAPI, engine: AsyncEngine) -> None:
 
 def _install_middleware(app: FastAPI, settings: PortalSettings) -> None:
     errors.install(app, "portal-api", settings.metrics_port)
-    app.add_exception_handler(PendingApproval, change_requests.pending_approval_handler)   # dört göz: 202
+    app.add_exception_handler(PendingApprovalError, change_requests.pending_approval_handler)   # dört göz: 202
     # Akışlı uçlar Traefik'te tamponsuz (buffering yanıtı da tutar): gövde sınırı burada
     app.add_middleware(BodyLimitMiddleware, max_bytes=settings.stream_max_body_bytes,
                        applies=lambda path: path.endswith("/stream") or path.startswith(("/embed/v1/", "/v1/embed/")))

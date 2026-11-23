@@ -7,7 +7,7 @@ Kullanıcı tarafı — conversations (sohbet eki) şuna dayanır:
   uyuşmayan içerik ya da ikili veri → None (çağıran `unsupported_document_type` 415 verir); içeriği okuduysa dosyayı
   başa sarar (çağıran aynı nesneyi okur);
 - düz metin başlığı `#` ile korur, baştaki / sondaki boşluk atılır; bozuk UTF-8 Türkçe kod sayfasıyla okunur;
-- okunamayan dosya `DocumentUnreadable` (kodu çağıran hata koduna çevirir).
+- okunamayan dosya `DocumentUnreadableError` (kodu çağıran hata koduna çevirir).
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import io
 import pytest
 
 from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
-from modules.knowledge.contract import DocumentReader, DocumentUnreadable
+from modules.knowledge.contract import DocumentReader, DocumentUnreadableError
 from tests.contracts.knowledge.fakes import FakeDocumentReader
 
 
@@ -47,6 +47,6 @@ def test_plain_text(reader):
 
 
 def test_unreadable(reader):
-    with pytest.raises(DocumentUnreadable) as e:
+    with pytest.raises(DocumentUnreadableError) as e:
         reader.plain_text("pdf", b"%PDF-bozuk")
     assert e.value.code == "parse_failed"

@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 
 from modules.connections.ports import ToolCatalogScope, ToolEmbedder
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailableError
 from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.tool_catalog")
@@ -29,7 +29,7 @@ class ToolCatalogJob:
                 part = pending[i:i + BATCH]
                 try:
                     vectors = await self._embedder.embed_tools([t for _, _, t in part], tenant_id)
-                except EmbeddingUnavailable:
+                except EmbeddingUnavailableError:
                     log.warning("tool_catalog.embed_deferred", extra={"tenant_id": str(tenant_id)})
                     break
                 async with self._scope(tenant_id) as jobs:

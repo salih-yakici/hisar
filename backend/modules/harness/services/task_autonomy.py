@@ -43,8 +43,8 @@ class TaskAutonomyService:
         return target, checks, pending
 
     async def request(self, actor: Principal, task_id: UUID, note: str | None, level: int = AUTONOMOUS) -> None:
-        """Kapı tutuyorsa dört göz isteği (202, `PendingApproval`); görev onay bekler. Kademe 4 yalnızca kademe 3'teki
-        görevden."""
+        """Kapı tutuyorsa dört göz isteği (202, `PendingApprovalError`); görev onay bekler. Kademe 4 yalnızca kademe
+        3'teki görevden."""
         if level not in (AUTONOMOUS, FULL):
             raise AppError("validation_error", 422, "Kademe: 3 ya da 4")
         async with self._scope(actor.tenant_id) as uow:

@@ -9,7 +9,7 @@ from modules.knowledge.domain.search import Hit
 
 
 class GatewayReranker:
-    """Adayları modelin ilgililik puanına göre yeniden dizer; puan `Hit.score`'a yazılır. Hata RerankUnavailable
+    """Adayları modelin ilgililik puanına göre yeniden dizer; puan `Hit.score`'a yazılır. Hata RerankUnavailableError
     (arama servisi RRF sırasına düşer, RR K2)."""
 
     def __init__(self, gateway: RerankGateway) -> None:

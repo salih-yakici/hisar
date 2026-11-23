@@ -13,7 +13,7 @@ from modules.platform.contract import (
     ChangeRequest,
     ChangeStatus,
     Notice,
-    PendingApproval,
+    PendingApprovalError,
     Proposal,
     notify_job,
 )
@@ -43,7 +43,7 @@ class FakeApprovals:
         self._state["rules"][self._t] = ApprovalRules(**new, changed_by=actor, changed_at=datetime.now(UTC))
         return await self.rules()
 
-    async def propose(self, actor: str, proposal: Proposal) -> PendingApproval:
+    async def propose(self, actor: str, proposal: Proposal) -> PendingApprovalError:
         admins = self._admins()
         if any(r.status == ChangeStatus.PENDING and (r.kind, r.target_ref) == (proposal.kind, proposal.target_ref)
                for r in self._mine().values()):
@@ -59,7 +59,7 @@ class FakeApprovals:
         for user_id, subject, _email in admins:
             if subject != actor:
                 await self._jobs.enqueue(notify_job(self._t, Notice.CHANGE_REQUESTED, str(request.id), user_id))
-        return PendingApproval(request)
+        return PendingApprovalError(request)
 
     async def get(self, request_id: UUID) -> ChangeRequest | None:
         return self._mine().get(request_id)

@@ -304,7 +304,7 @@ class Approvals(Protocol):
         (`four_eyes_needs_two_admins`)."""
         ...
 
-    async def propose(self, actor: str, proposal: Proposal) -> PendingApproval:
+    async def propose(self, actor: str, proposal: Proposal) -> PendingApprovalError:
         """İstek kaydı + denetim + diğer yöneticilere e-posta işi; aynı hedefte bekleyen varsa
         `change_request_exists`."""
         ...

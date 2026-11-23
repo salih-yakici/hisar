@@ -2,7 +2,7 @@
 (sahte LiteLLM, httpx MockTransport).
 
 Kullanıcı tarafı — ingest-worker ve rag-service şuna dayanır: vektörler girdi sırasıyla döner (LiteLLM `index`'e
-göre); geçici hata `EmbeddingUnavailable` (yeniden denenir); metadata (kiracı, amaç) isteğe aynen gider.
+göre); geçici hata `EmbeddingUnavailableError` (yeniden denenir); metadata (kiracı, amaç) isteğe aynen gider.
 """
 import json
 
@@ -10,7 +10,7 @@ import httpx
 import pytest
 
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
-from modules.inference.contract import EmbeddingGateway, EmbeddingUnavailable
+from modules.inference.contract import EmbeddingGateway, EmbeddingUnavailableError
 from tests.contracts.inference.fakes import FakeEmbeddings
 
 DIMS = 4
@@ -47,7 +47,7 @@ async def test_vectors_in_input_order(gateway):
 async def test_unavailable_is_retryable_error(gateway):
     g, take_down = gateway
     take_down()
-    with pytest.raises(EmbeddingUnavailable):
+    with pytest.raises(EmbeddingUnavailableError):
         await g.embed(["a"], {"purpose": "search"})
 
 

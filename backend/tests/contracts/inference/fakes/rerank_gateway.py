@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from modules.inference.contract import RerankUnavailable
+from modules.inference.contract import RerankUnavailableError
 
 _WORD = re.compile(r"\w+")
 
@@ -12,7 +12,7 @@ _WORD = re.compile(r"\w+")
 class FakeRerankGateway:
     """`RerankGateway` (gerçeği `LiteLLMRerank`): puan girdi sırasıyla; varsayılan puan sorguyla ortak kelime oranı
     (ilgili doküman yüksek), `score(sorgu, sıra, doküman)` ya da sabit `scores` verilebilir; doküman yoksa çağrı
-    yok, boş liste; `down` ise RerankUnavailable. Son dokümanlar `documents`'ta."""
+    yok, boş liste; `down` ise RerankUnavailableError. Son dokümanlar `documents`'ta."""
 
     def __init__(self, scores: list[float] | None = None, down: bool = False,
                  score: Callable[[str, int, str], float] | None = None) -> None:
@@ -23,7 +23,7 @@ class FakeRerankGateway:
             return []
         self.documents = documents
         if self.down:
-            raise RerankUnavailable("HTTP 503")
+            raise RerankUnavailableError("HTTP 503")
         if self.scores is not None:
             return list(self.scores)
         if self.score is not None:

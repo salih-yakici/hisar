@@ -6,7 +6,7 @@ from dataclasses import replace
 from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from modules.inference.contract import EmbeddingUnavailable, RerankUnavailable
+from modules.inference.contract import EmbeddingUnavailableError, RerankUnavailableError
 from modules.knowledge.domain.fusion import rrf
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
 from modules.knowledge.ports import IndexScope, QueryEmbedder, Reranker, TenantLimits
@@ -30,7 +30,7 @@ class SearchService:
         if RankList.VECTOR in query.lists:
             try:
                 vector = await self._embedder.embed_query(query.text, query.tenant_id)
-            except EmbeddingUnavailable:
+            except EmbeddingUnavailableError:
                 raise AppError("embedding_unavailable", 502, "Gömme modeli yanıt vermedi") from None
         # Vektör listesi tam ağırlık; FTS listeleri yardımcı (docs/06 › Ölçüm sonuçları)
         weights = [1.0 if name is RankList.VECTOR else self._fts_weight for name in query.lists]
@@ -43,7 +43,7 @@ class SearchService:
         ordered = [replace(hits[cid], score=score) for cid, score in candidates if cid in hits]
         try:
             return await self._reranker.rerank(query.text, ordered, top_k)
-        except RerankUnavailable as exc:
+        except RerankUnavailableError as exc:
             # Arama durmaz, RRF sırasıyla döner (RR K2); içerik değil yalnızca hata türü
             log.warning("search.rerank_failed", extra={"tenant_id": str(query.tenant_id), "reason": str(exc)})
             metrics.SEARCH_RERANK_FAILURES.inc()

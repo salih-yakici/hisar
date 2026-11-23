@@ -6,7 +6,7 @@ atlanır. Yanıt eşlemesinin ayrıntısı sahte geçitle tests/modules/knowledg
 Kullanıcı tarafı — knowledge (`GatewayReranker`, rag-service araması) şuna dayanır:
 - her dokümanın puanı girdiyle aynı sırada, ilgili doküman ilgisizden yüksek;
 - doküman yoksa çağrı yapılmaz, boş liste;
-- her hata (izin, erişim, beklenmeyen cevap) `RerankUnavailable`: arama RRF sırasıyla sürer.
+- her hata (izin, erişim, beklenmeyen cevap) `RerankUnavailableError`: arama RRF sırasıyla sürer.
 """
 from dataclasses import dataclass, field
 from uuid import uuid4
@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
-from modules.inference.contract import RerankGateway, RerankUnavailable
+from modules.inference.contract import RerankGateway, RerankUnavailableError
 from tests.contracts.inference.fakes import FakeRerankGateway
 from tests.contracts.inference.live import DEAD, litellm, live_catalog
 
@@ -59,5 +59,5 @@ async def test_no_documents_no_call(side):
 
 async def test_every_failure_is_rerank_unavailable(side):
     for broken in side.broken:
-        with pytest.raises(RerankUnavailable):
+        with pytest.raises(RerankUnavailableError):
             await broken.rerank(QUERY, DOCS)

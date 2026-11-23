@@ -11,7 +11,7 @@ from uuid import UUID
 from hisar_core.identity import Principal
 from hisar_core.jobs import Events, Jobs
 from hisar_core.limits import Limit
-from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
+from modules.inference.contract import EmbeddingUnavailableError  # noqa: F401 — port sözleşmesinin parçası
 from modules.knowledge.contract import CollectionRepository, DocumentRepository
 from modules.knowledge.domain.chunking import Chunk
 from modules.knowledge.domain.documents.blocks import ParsedDocument
@@ -35,7 +35,7 @@ class DocumentParser(Protocol):
 
 class QueryEmbedder(Protocol):
     async def embed_query(self, text: str, tenant_id: UUID) -> list[float]:
-        """Hata: EmbeddingUnavailable (inference sözleşmesi)."""
+        """Hata: EmbeddingUnavailableError (inference sözleşmesi)."""
         ...
 
 

@@ -5,7 +5,7 @@ iki bileşimle aynı testten geçer:
 - gerçek: `PgTenantScope` + Postgres, `RagServiceClient` → rag-service'in kendi FastAPI uygulaması (süreç içi
   `httpx.ASGITransport`, servis belirteciyle `/search` ucu) → gerçek `SearchService` (hibrit arama, `PgVectorIndex`,
   `PgTenantLimits`) Postgres'teki parçalarda; çağrı anahtarı önbelleği ve hız sınırı gerçek Redis'te.
-  Dışarıya giden iki parça sahte: sorgu gömmesi (LiteLLM; sabit vektör, "kapalı" anahtarıyla `EmbeddingUnavailable`) ve
+  Dışarıya giden iki parça sahte: sorgu gömmesi (LiteLLM; sabit vektör, "kapalı" anahtarıyla `EmbeddingUnavailableError`) ve
   anahtar doğrulaması (`app.state.api_keys`: LiteLLM'in anahtar kaydı yerine `FakeApiKeyGateway`'in bastığı anahtarı
   takımından kuruma çözer). LiteLLM anahtar yönetimi iki tarafta `FakeApiKeyGateway` (canlısı platform testlerinde).
   Yeniden sıralayıcı yerel kurulumdaki gibi kapalı (`NoReranker`).
@@ -39,7 +39,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
-from modules.inference.contract import EmbeddingUnavailable
+from modules.inference.contract import EmbeddingUnavailableError
 from modules.knowledge.adapters.no_reranker import NoReranker
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.rag_client import RagServiceClient
@@ -68,7 +68,7 @@ class Embedder:
 
     async def embed_query(self, text: str, tenant_id: UUID) -> list[float]:
         if self.down:
-            raise EmbeddingUnavailable("kapalı")
+            raise EmbeddingUnavailableError("kapalı")
         return [0.1] * 1024
 
 

@@ -65,7 +65,7 @@ class DocumentReader(Protocol):
         ...
 
     def plain_text(self, kind: str, data: bytes) -> str:
-        """Hata: DocumentUnreadable."""
+        """Hata: DocumentUnreadableError."""
         ...
 
 

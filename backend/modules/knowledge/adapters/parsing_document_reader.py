@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import BinaryIO
 
 from modules.knowledge.adapters.parsers import parse
-from modules.knowledge.contract import DocumentUnreadable
+from modules.knowledge.contract import DocumentUnreadableError
 from modules.knowledge.domain import chunking
 from modules.knowledge.domain.documents.blocks import ParseError
 from modules.knowledge.domain.documents.plain_text import to_text
@@ -21,7 +21,7 @@ class ParsingDocumentReader:
         try:
             return to_text(parse(DocType(kind), data))
         except ParseError as exc:
-            raise DocumentUnreadable(exc.code) from None
+            raise DocumentUnreadableError(exc.code) from None
 
     # --- ölçüm (evals/): üretimdeki ayrıştırma + parçalama ---------------------------------------------------
     def mime(self, kind: str) -> str:

@@ -6,7 +6,7 @@ from http import HTTPStatus
 
 import httpx
 
-from modules.inference.contract import RerankUnavailable
+from modules.inference.contract import RerankUnavailableError
 
 
 class LiteLLMRerank:
@@ -28,15 +28,15 @@ class LiteLLMRerank:
                       "top_n": len(documents), "return_documents": False},
             )
         except httpx.HTTPError as exc:
-            raise RerankUnavailable(type(exc).__name__) from None
+            raise RerankUnavailableError(type(exc).__name__) from None
         if response.status_code >= HTTPStatus.BAD_REQUEST:
-            raise RerankUnavailable(f"HTTP {response.status_code}")
+            raise RerankUnavailableError(f"HTTP {response.status_code}")
         scores: list[float | None] = [None] * len(documents)
         try:
             for r in response.json()["results"]:
                 scores[int(r["index"])] = float(r["relevance_score"])
         except (ValueError, KeyError, IndexError, TypeError):
-            raise RerankUnavailable("beklenmeyen cevap") from None
+            raise RerankUnavailableError("beklenmeyen cevap") from None
         if any(s is None for s in scores):
-            raise RerankUnavailable("eksik puan")
+            raise RerankUnavailableError("eksik puan")
         return scores  # type: ignore[return-value]

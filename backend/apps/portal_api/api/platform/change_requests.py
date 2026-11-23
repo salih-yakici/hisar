@@ -13,7 +13,7 @@ from apps.portal_api.api.platform.change_schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.platform import get_change_requests_service
 from hisar_core.identity import Principal
-from modules.platform.contract import ChangeKind, ChangeRequest, PendingApproval
+from modules.platform.contract import ChangeKind, ChangeRequest, PendingApprovalError
 from modules.platform.services.change_requests import ChangeRequestsService
 
 log = logging.getLogger("hisar.change_requests")
@@ -38,7 +38,7 @@ def _action(r: ChangeRequest) -> ChangeActionOut | None:
 async def pending_approval_handler(request: Request, exc: Exception) -> JSONResponse:
     """Bayrak açık: işlem uygulanmadı, istek kaydedildi (202). Diğer yöneticilerin içeriksiz e-postası istekle aynı
     transaction'da kuyruğa girdi (H17)."""
-    assert isinstance(exc, PendingApproval)
+    assert isinstance(exc, PendingApprovalError)
     out = change_out(exc.request, exc.request.requested_by)
     return JSONResponse({"change_request": out.model_dump(mode="json")}, status_code=202)
 

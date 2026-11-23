@@ -5,7 +5,7 @@ from hisar_core.jobs import Subscription
 from hisar_core.processes import RUNS_APP
 from modules.conversations.contract import ThreadDeleted
 from modules.harness.contract import HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED
-from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
+from modules.inference.contract import EmbeddingUnavailableError  # noqa: F401 — port sözleşmesinin parçası
 from modules.platform.contract import TenantDirectory, TenantLimits  # noqa: F401 — platform sözleşmesi (HS)
 
 # Konuşma saklaması API thread'ini silince olay (H20 adım 8c); tüketici harness (runs-worker). modules.harness.ports

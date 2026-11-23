@@ -6,7 +6,7 @@ import pytest
 
 from hisar_core.limits import Limit
 from modules.knowledge.adapters.parsers import parse
-from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailable, LockedDocument
+from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailableError, LockedDocument
 from modules.knowledge.services.ingest_service import IngestService, Outcome, Throttle
 from tests.modules.knowledge.pdf_builder import scanned_pdf
 
@@ -86,7 +86,7 @@ class FakeEmbedder:
     async def embed(self, texts, tenant_id, document_id):
         if self.fail_times:
             self.fail_times -= 1
-            raise EmbeddingUnavailable("zaman aşımı")
+            raise EmbeddingUnavailableError("zaman aşımı")
         self.calls.append((texts, tenant_id))
         return [[0.0] * 1024 for _ in texts]
 
@@ -167,7 +167,7 @@ async def test_embedding_outage_is_raised_for_the_workflow_to_retry():
     jobs, store, embedder = FakeJobs(), FakeStore({"k/v1": TEXT}), FakeEmbedder(fail_times=1)
     doc = jobs.add()
     svc = _svc(jobs, store, embedder)
-    with pytest.raises(EmbeddingUnavailable):
+    with pytest.raises(EmbeddingUnavailableError):
         await _process(svc, jobs, doc)
     assert jobs.docs[doc]["status"] == "processing" and jobs.failed == []
     assert await svc.index(T, doc, 1) is Outcome.READY        # aynı sahiplenmeyle yeniden deneme

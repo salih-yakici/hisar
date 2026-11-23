@@ -2,14 +2,14 @@
 from __future__ import annotations
 
 from modules.knowledge.contract import (
-    DocumentUnreadable,
+    DocumentUnreadableError,
 )
 
 
 class FakeDocumentReader:
     """`DocumentReader`: yalnızca metin türleri (MD, TXT). Tür uzantı (büyük / küçük harf fark etmez) ve içerikle
     (NUL baytı yok, UTF-8) tanınır; bozuk UTF-8 Türkçe kod sayfasıyla (cp1254) okunur; metin olduğu gibi, sonundaki
-    boşluk atılır. Diğer türler `DocumentUnreadable("parse_failed")` (ayrıştırıcı yok)."""
+    boşluk atılır. Diğer türler `DocumentUnreadableError("parse_failed")` (ayrıştırıcı yok)."""
 
     _TEXT = {".md": "md", ".markdown": "md", ".txt": "txt"}
 
@@ -30,7 +30,7 @@ class FakeDocumentReader:
 
     def plain_text(self, kind, data):
         if kind not in ("md", "txt"):
-            raise DocumentUnreadable("parse_failed")
+            raise DocumentUnreadableError("parse_failed")
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
