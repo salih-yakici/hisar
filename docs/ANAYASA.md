@@ -168,8 +168,8 @@ backend/
     domain/                     saf modeller ve kurallar (IO yok)
     services/                   kullanım senaryoları (port'lara bağımlı)
     ports.py                    altyapı ve diğer modüllerin Protocol'leri
-    adapters/                   port uygulamaları (Postgres, pgvector, LiteLLM, Redis, RustFS, HTTP istemcileri)
-    repositories/               modülün kendi tabloları; modül başına Unit of Work
+    adapters/                   port uygulamaları (Postgres, pgvector, LiteLLM, Redis, RustFS, HTTP istemcileri);
+                                modülün kendi tablolarının depoları `pg_*.py`, modül başına Unit of Work (ADR-097)
     api/                        HTTP uçları (ince) + şemalar
     events.py                   yayımladığı ve tükettiği olaylar
     workflows/                  dayanıklı iş akışları ve DB transaction'ları (DBOS, §8); yalnızca gerekince
@@ -182,10 +182,10 @@ Katman yönü (modül içi):
 | Katman | Import edebilir | Import edemez |
 |---|---|---|
 | `domain/` | **açık liste** (ADR-094): stdlib, `DOMAIN_CORE` (`hisar_core.errors`, `.permissions`, `.resource_access`, `.identity`, `.text`, `.urls`, `.limits.catalog`, `.limits.service`; `hisar_core.limits` paketinden yalnızca `Limit`, `Scope`), `modules.*.contract`, modülün kendi `domain`'i | listede olmayan her şey: çerçeve, IO taşıyan çekirdek modülü, adaptör |
-| `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör, repository |
-| `api/` | services, domain, şemalar | adaptör, repository |
-| `adapters/`, `repositories/` | ports, domain, dış kütüphaneler | api, services |
-| `workflows/` | services, domain, repositories, ports, DBOS | api; başka modülün iç paketi |
+| `services/` | **açık liste** (ADR-094): stdlib, `hisar_core` (IO adaptörleri hariç: `SERVICES_DENIED_CORE`), `modules.*.contract`, kendi `domain` / `ports` / `services`; **harness istisnası:** yalnızca `modules/harness/services/` için `langchain`, `langchain_core`, `langgraph`, `pydantic` (§6.1) | listede olmayan her şey: fastapi, httpx, sqlalchemy, adaptör (Postgres depoları dahil) |
+| `api/` | services, domain, şemalar | adaptör (Postgres depoları dahil) |
+| `adapters/` (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work; ADR-097) | ports, domain, dış kütüphaneler | api, services |
+| `workflows/` | services, domain, adapters (yalnızca bağlamadan enjekte edilen), ports, DBOS | api; başka modülün iç paketi |
 | bağlama (`dependencies.py`, süreç kökündeki bağlama dosyaları, `apps/<süreç>/wiring/`) | hepsi | — |
 
 **Bağlayıcı liste bu tablodadır** (ve aşağıdaki `apps/` alt katman tablosu); `tests/arch_rules.py` onun makine
@@ -196,7 +196,7 @@ modülleri (`db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `
 `sealedbox`, `job_token`, `service_token`, `config`, `frontmatter`, `limits.pg_store`, `limits.defaults`) ve
 `hisar_core.limits` paketinin `load_defaults` / `load_hints`'i (dosya okur) domain'e giremez. **Services:**
 `SERVICES_DENIED_CORE` = `db`, `durable`, `objectstore`, `vault`, `ratelimit`, `org_token`, `limits.pg_store`;
-`services → adapters / repositories` bu listenin sonucu olarak yasaktır. Harness istisnasının gerekçesi §6 madde 1
+`services → adapters` (Postgres depoları dahil) bu listenin sonucu olarak yasaktır. Harness istisnasının gerekçesi §6 madde 1
 (çerçevenin kendi mekanizması): LangChain `BaseChatModel` bir Pydantic modelidir, alt sınıf yapılandırması
 `ConfigDict` ister (`gateway_model.py`); tipli doğrulanan araç argümanları Pydantic modelidir (`harness.py`;
 `args_schema` JSON şema sözlüğünü de kabul eder) — `langchain-core` 1.6.9, `langchain_core/tools/base.py`
@@ -229,7 +229,7 @@ Kurallar:
   | `apps/<süreç>/` altı | İzinli `modules.*` | Yasak |
   |---|---|---|
   | kök bağlama + giriş noktaları, `wiring/` | hepsi | — |
-  | `api/` | `contract`, `services`, `domain`, `api` (modülün API şemaları) | `adapters`, `repositories`, `workflows`, `ports` |
+  | `api/` | `contract`, `services`, `domain`, `api` (modülün API şemaları) | `adapters`, `workflows`, `ports` |
   | `views/` (M6 K2) | `contract`, `ports` | geri kalanı |
   | `adapters/` | `contract`, `ports`, `domain` | geri kalanı |
   | öteki her dosya (ör. `ops_api/commands/`) | yalnızca `contract` | geri kalanı |
@@ -322,7 +322,9 @@ istisna mesajının gizlenmesi. Standart (`tests/test_logging.py` denetler; kaps
 
 1. **Olay adı sabit `alan.olay` dizesidir** (`^[a-z_]+(\.[a-z_]+)+$`); değişken değerler `extra=` alanında. Mesaja
    biçimlendirme (`%s`, f-string) yok.
-2. **Bağlam alanları otomatik:** `service`, `logger`, bilindiğinde `request_id`, `tenant_id`, `job_id`.
+2. **Bağlam alanları otomatik:** `service`, `logger`, bilindiğinde `request_id`, `tenant_id`, `job_id`. **Logger adı
+   `hisar.<alan>` biçimindedir** (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST testi
+   denetler; kural ve testi DZ4 adım 10 ile yürürlüğe girer (ADR-097).
 3. **Seviye:** `error` insan müdahalesi ister (alarm buna bağlı); `warning` bozuldu ama toparlandı; `info` durum
    değişikliği; `debug` üretimde kapalı.
 4. **Hata bir kez, sınırda loglanır:** dış sistemi konuşan adaptör kategori (`error_code`), süre ve hedefle; üst
@@ -544,7 +546,7 @@ Esneklik sınıfa göre sağlanır: çekirdek nadiren değişir, port arkasında
 | | Metrik dışa aktarımı | prometheus-client | yürürlükte | `hisar_core/metrics.py` |
 | | Çok parçalı form ayrıştırma | python-multipart (FastAPI / Starlette form bağımlılığı) | yürürlükte | `apps/portal_api/api/uploads.py` |
 | | Hesap aracı | `simpleeval` (güvenliğe duyarlı, §15.12) | yürürlükte | gerekirse kısıtlı kendi değerlendiricimiz |
-| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`; biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
+| **Çerçeve** (sürüm sabit, yükseltme testle; sarmalanmaz) | Dayanıklı iş akışı, iş yürütme, zamanlanmış iş, outbox | **DBOS Transact** (MIT, ≥ 3.x): sistem tabloları `hisar` veritabanında `dbos` şemasında (§2 altyapı tabloları); veritabanı işi DBOS async transaction'ıyla (`AsyncSQLAlchemyDatasource`, kendi engine'imiz, `hisar_app`, kiracı bağlamı oturum kurulumunda); düz adım yalnızca veritabanı dışı idempotent çağrı için. DBOS sürücüsü **psycopg 3**'tür (sistem veritabanı ve serileştirme yeniden denemesi yalnızca psycopg ile çalışır); uygulama sürücüsü de psycopg 3 (H17). Uygulama sürümü uygulama başına sabit ad (`hisar-ingest`, `hisar-portal`, …), iş akışı değişikliği `DBOS.patch_async`. Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh` boşaltma adımı, `infra/host/drain-required`; DZ4 adım 9 ile yürürlüğe girer, ADR-096); biten iş kayıtları `dbos_retention_days` sonra silinir | yürürlükte (H17) | başka dayanıklı iş akışı çatısı (Temporal vb.) — ADR + `workflows/` katmanının yeniden yazılması |
 | | Ajan çalışma zamanı | LangGraph + LangChain v1 | yürürlükte | §6.1 |
 | | ↳ checkpointer | `langgraph-checkpoint-postgres` (MIT, 3.1.3; bağımlılığı `psycopg-pool`): `AsyncPostgresSaver`, şema bizim göçümüzle (`setup()` çağrılmaz), kiracı ayrımı üstünde (kiracı başına havuz, `tenant_id` varsayılanı + RLS) | yürürlükte (ADR-064) | `BaseCheckpointSaver` |
 | | ↳ Agent Protocol istemci ve tipleri | `langgraph-sdk` (MIT) | yürürlükte (ADR-060) | sözleşmede yalnızca `langgraph_sdk.schema` |
@@ -595,7 +597,9 @@ paketi (§7.14); Celery; RabbitMQ (§16 tetikleyicisi oluşana kadar); mikroserv
   bütün kopyalarda aynıdır ve çakışır; bu yüzden çoğaltma yalnızca her kopyaya **benzersiz ve kalıcı** executor
   kimliği (`DBOS__VMID`) ve dağıtımlar arasında bir **uygulama sürümü politikası** koşuluyla güvenlidir. Politika
   (H17): sürüm adı uygulama başına sabit, iş akışı değişikliği `DBOS.patch_async` ile — yarım kalan iş yeni sürümde
-  eski dalında kurtarılır (`tests/db/test_recovery.py`). Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
+  eski dalında kurtarılır (`tests/db/test_recovery.py`). Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf /
+  örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh`
+  boşaltma adımı, `infra/host/drain-required`; DZ4 adım 9 ile yürürlüğe girer, ADR-096). Geri gelmeyen işçinin işlerinin devri §17'de açıktır; bilgi katmanında kiracı
   başına iş kotası; tablolar büyüdükçe bölümleme (önce `chunks`, `audit_log`, çalıştırma tabloları).
 
 ---
@@ -887,8 +891,23 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
       tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
       infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.
-    - **Boşaltan plan yok:** `infra/`'nın DZ2 öncesi kurallardaki taban girdileri (E501 16, E741 1; DZ2 B1 "mevcut
-      kurallardaki ihlaller") — DZ2 teslim raporunda TL'ye; karar verilene kadar açık.
+    - **`infra/`'nın DZ2 öncesi kurallardaki taban girdileri** (E501 16, E741 1; DZ2 B1 "mevcut kurallardaki
+      ihlaller") → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 15, TL 2026-11-23 "DZ4 adım 10'a ekle").
+    - **Taban taşıma** (ADR-094 ek 6; DZ3 teslim kaydı öneri 1, TL 2026-11-23). Taban anahtarı kapsayan tanımın
+      adıdır (§15 girişi). Taşıma yalnızca eski tanımın kodu yeni tanıma taşındığında (yeniden adlandırma ya da
+      çıkarma) sayılır: aynı kural, aynı ileti, (dosya, kural) toplamı değişmez. Bu, §1.1 madde 5 anlamında taban
+      satırı eklemek sayılmaz. Kod taşınmadan bir tanımda düzeltilen hatanın yerine başka tanımda doğan hata taşıma
+      değildir: düzeltilen öğe tabandan silinir, yeni öğe yeni ihlaldir. Kural, aynı "kapsayan tanım" anahtarını
+      kullanan üç tabana birlikte uygulanır; "aynı ileti" taban başına:
+      - **pyright** (`pyright_errors.json`): aynı kural ve aynı pyright iletisi;
+      - **type_ignore**: aynı yorum metni (ör. `# type: ignore[arg-type]`) aynı deyimle birlikte taşınır;
+      - **ruff**: aynı `noqa` kod listesi, ileti `ruff check --ignore-noqa` çıktısından alınır; kodsuz `[*]` ve dosya
+        düzeyi `<file>` öğeleri taşınamaz (yeni ihlal sayılır).
+
+      Commit iletisinde `Taban taşıma: <taban> <dosya> <eski tanım> → <yeni tanım> [kural] "<ileti>"` satırı yazılır.
+      Mekanizma değişmez: tam eşitlikli taban (`tests/baseline.py` `assert_baseline`) `pyright_errors.json`'un
+      güncellenmesini zaten zorlar; kural yalnızca bunun ne zaman yeni ihlal sayılmadığını ve iletide nasıl
+      yazılacağını tanımlar. Teslim kapısında denetmen bakar.
 
 **Elle izlenen** (henüz testi yok; denetmen düzenli denetimde bakar):
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
@@ -1062,4 +1081,5 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
 | 11 | Kapandı (TB5.5): §10 › anayasa değişikliğinin yürürlüğü (ADR-077) | — |
+| 12 | Dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) hata kodu ya da durum değişikliğinin duyurusu ve sürümlenmesi tanımlı değil (B8 yalnızca modül sözleşmelerini düzenler). Geçici uygulama (ADR-095): docs/03 `### Hata kodu değişiklikleri` bölümü sürüm notu sayılır (bölüm DZ4 adım 2 ile açılır); eski kod için eşanlamlı dönüş tutulmaz | DZ4 adım 2; dış HTTP API'yi değiştiren sonraki aşamalar |
 

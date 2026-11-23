@@ -4288,3 +4288,144 @@ yerine geldiği için şimdiki zamana çevrildi: `hisar_core/crypto.py` `make_cr
 `HISAR_ENV` alır (`test_compose_hardening`). Karar değişikliği yok (ADR-093 eki 2. tur bunu DZ3 teslim kapısına
 bırakmıştı).
 
+
+**ADR-094 ek 6 (2026-11-23, DZ4 adım 0 — `docs/planlar/DZ4.md` §0.1 sürüm 18 @ `210f71fc`, denetmen UYGUN:
+`docs/denetim/2026-11-23-dz4-v18-tasarim.md`).** TL kararları (2026-11-23): "DZ4'te kural yazılsın" (DZ3 teslim kaydı
+öneri 1, `docs/denetim/2026-11-23-dz3-teslim.md`), "Üç listeye de". §15.32'ye **taban taşıma kuralı**: taban anahtarı
+kapsayan tanımın adı olduğu için yeniden adlandırma ya da çıkarmada öğe yeni tanıma taşınır; aynı kural, aynı ileti
+ve (dosya, kural) toplamı değişmiyorsa bu §1.1 madde 5 anlamında taban satırı eklemek sayılmaz. "Aynı ileti" taban
+başına: pyright — aynı kural ve pyright iletisi; type_ignore — aynı yorum metni aynı deyimle; ruff — aynı `noqa` kod
+listesi, ileti `ruff check --ignore-noqa`'dan; kodsuz `[*]` ve dosya düzeyi `<file>` öğeleri taşınamaz. Commit
+iletisinde `Taban taşıma: <taban> <dosya> <eski tanım> → <yeni tanım> [kural] "<ileti>"` satırı; teslim kapısında
+denetmen bakar. Kod taşınmadan başka tanımda doğan hata taşıma değildir. Mekanizma değişmez (`tests/baseline.py`
+`assert_baseline` tam eşitliği). Aynı commit'te §15.32'deki `infra/` E501 16 / E741 1 girdisi "boşaltan plan yok"tan
+DZ4 adım 10'a geçti (DZ4 sürüm 15, TL 2026-11-23 "DZ4 adım 10'a ekle"); ek 3'teki ilgili cümle bununla geçersiz.
+
+---
+
+## ADR-095 — Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23)
+
+**Durum:** kabul (TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."; TL kararları
+2026-11-22: K1, K8). Plan: `docs/planlar/DZ4.md` adım 2, §A, §H (sürüm 18 @ `210f71fc`, denetmen UYGUN:
+`docs/denetim/2026-11-23-dz4-v18-tasarim.md`). Kaynak: `docs/denetim/2026-11-22-duzenli-kod-standardi-backend.md`
+(kod standardı 2; bulgu 3, 10). Kod DZ4 adım 2–3 ile gelir; anayasa metni (§17 satır 12) DZ4 adım 0'da.
+
+**Bağlam.** Aynı hata kodu farklı yerlerde farklı HTTP durumu taşıyordu (`queue_unavailable` 502 / 503,
+`api_bridge_unavailable`, `browser_unavailable` "409 / 502", `sandbox_unavailable` 503 iken öbür "ulaşılamadı"
+kodları 502); docs/03 kendi içinde çelişiyordu; `gateway_unavailable` 9, `identity_unavailable` 7 yerde tanımlıydı.
+Kod ya da durum değiştiğinde bunun nerede duyurulacağı yazılı değildi; B8 yalnızca modül sözleşmelerini düzenler.
+
+**Karar.**
+1. **Genel kural:** **502** = üst servise ulaşılamadı ya da bozuk yanıt → `<servis>_unavailable`; **503** = özellik
+   bu kurulumda kapalı ya da yapılandırılmamış → `<servis>_disabled`; **504** = üst servis zaman aşımı
+   (`model_timeout`, `api_timeout`). Her kod tek HTTP durumu taşır (DZ2 S4); iki anlam taşıyan kod ikiye bölünür.
+2. **Kod başına karar tablosu** `docs/planlar/DZ4.md` §A (K1). Seçenekli satırlarda TL kararı: (a) görüşme kaydı
+   kapalılığı ayrı `call_records_disabled` 503; (b) tarayıcının kurulumda kapalı olması `browser_disabled` 503
+   (kurum ayarı `browser_not_configured` 409, ulaşılamama `browser_unavailable` 502); (c) `sandbox_unavailable`
+   502; (d) `speech_disabled` 503 / `speech_unavailable` 502; (e) `sso_url_not_public` ayrı kalır (metadata adresi,
+   başka kural); (f) yıkıcı işlem reddi mevcut `mcp_destructive_tool_blocked`. Öbür satırlar: `queue_disabled` 503 /
+   `queue_unavailable` 502, `api_bridge_disabled` 503 / `api_bridge_unavailable` 502, `watermark_disabled` 503 /
+   `watermark_unavailable` 502, `voice_engine_unavailable` 502, `gateway_rejected` sabit 400, `url_not_public` /
+   `url_unresolvable` 422 (`mcp_` öneki kalkar), `mcp_identity_mode_mismatch` 409, `assistant_not_found` tek ad.
+3. **Çekirdek katalog sınırı:** `hisar_core/errors.py` yalnızca birden çok modülün paylaştığı altyapı kodlarını taşır
+   (`gateway_unavailable`, `model_timeout`, `identity_unavailable`, `url_not_public` …); modüle özgü kod modülde kalır
+   (B6). İç servis aktarımı tek `relay` kuralıyla (§B), LiteLLM eşlemesi tek işlevle (§C).
+4. **Değişiklik notu:** docs/03 `## Hata biçimi` altında `### Hata kodu değişiklikleri` alt bölümü; satır başına
+   tarih, eski kod / durum, yeni kod / durum ve etkilenen uç.
+5. **Dış API duyurusu (K8):** dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) kod /
+   durum değişikliğinin duyurusu ve sürümlenmesi anayasa boşluğudur (§17 satır 12). Geçici uygulama: docs/03 "Hata
+   kodu değişiklikleri" bölümü sürüm notu sayılır; dış API'de eski kod için eşanlamlı dönüş tutulmaz.
+
+**Reddedilen seçenekler.** Aynı kodu iki durumla bırakmak (S4 ile çelişir; ön yüz iki ayrı eylemi karıştırır, ör.
+`errors.ts` "ulaşılamıyor" metni kapalı kurulumda); 503'ü "ulaşılamadı" için de kullanmak (kapalı özelliği yeniden
+denemek boşuna; `batch_service.py` `TRANSIENT` kümesinde yalnızca `speech_unavailable` kalır); MCP kimlik kipi
+çakışması için genel `conflict` kodu ya da 422 (gövde geçerli, 422 anlamı bozar); çekirdekte bütün kodların kataloğu
+(B6, bulgu 10).
+
+**Sonuçlar.** Durumu değişen kodlar ve değişen LiteLLM davranışı (harness'ta 401 / 403 → `chat_model_not_allowed`
+403, kalan 4xx sabit 400, 400 içinde bütçe aşımı 429, akış ortası hata `gateway_unavailable`) değişiklik notuna
+girer. `tests/test_error_codes.py` docs/03'teki HTTP sütununu da karşılaştırır; bir kodun docs/03'te birden çok
+durumla geçmesi test hatasıdır. Yeni ya da yeniden adlanan her kod docs/03 ve `frontend/src/lib/errors.ts`'e girer.
+Dış API sürümleme kararı verilince §17 kuralı gereği madde ilgili bölüme taşınır ve geçici uygulama kalkar.
+
+---
+
+## ADR-096 — İş akışı örnekleri (DBOSConfiguredInstance) ve boşaltarak dağıtım (DZ4, 2026-11-23)
+
+**Durum:** kabul (TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."; TL kararları
+2026-11-22: eski işler için kuyruğu boşaltıp dağıt, K6, K7; "12a bakım penceresi"). Plan: `docs/planlar/DZ4.md`
+adım 9, §H (sürüm 18 @ `210f71fc`, denetmen UYGUN: `docs/denetim/2026-11-23-dz4-v18-tasarim.md`; mekanizmanın
+ayrıntısı sürüm 3–10 kayıtlarındaki şartlarla). Kaynak: `docs/denetim/2026-11-22-duzenli-kod-standardi-backend.md`
+(kod standardı 9; bulgu 1). Kod DZ4 adım 9 ile gelir; anayasa metni (§8 DBOS satırı ve ölçek maddesi) DZ4 adım 0'da.
+
+**Bağlam.** 9 iş akışı dosyası modül düzeyinde `global` + `bind()` kalıbıyla bağımlılık alıyordu (PLW0603).
+DBOS'un kendi örnek mekanizması `DBOSConfiguredInstance`'tır; ama DBOS kurtarma ve kuyruktan almada örneği yalnızca
+`config_name` doluysa ekler (`dbos/_core.py:1284-1300`) ve bugünkü `ENQUEUED`, `DELAYED`, `PENDING` satırlarında bu
+alan NULL. `DBOS.patch_async` bunu çözmez, çünkü satır iş akışı gövdesine hiç girmez.
+
+**Karar.**
+1. **Açık adlar ve örnekler:** her sınıf `@DBOS.dbos_class(class_name=<sahibin sözleşmesindeki sabit>)` alır,
+   `DBOSConfiguredInstance`'tan türer, `config_name = durable.INSTANCE_NAME` (`"default"`); süreç başına sınıf başına
+   tek örnek. İş akışları bugünkü `name=`'i, adımlar `@DBOS.step(name=...)` ile bugünkü kayıtlı adını korur.
+   Örnekler bağlamada `durable.launch(..., instances=(...))`'tan önce kurulur, bağımlılığını kurucuda alır.
+2. **Üretici tarafı:** `Job` / `Jobs` / `Subscription` portu değişmez (B5). Sahibin sözleşmesi `WORKFLOW_CLASSES`
+   (iş akışı adı → DBOS sınıf adı) yayımlar; `DbosJobs.enqueue` `class_name` ve `instance_name` ekler, eşlemede
+   olmayan adda `LookupError` verir.
+3. **Boşaltarak dağıtım:** kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da
+   iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır. `infra/host/drain-required` işaret
+   dosyası `PREV..HEAD`'de değişince `PLAN_DRAIN=1` (`update.sh --drain` elle; `--clean`'de atlanır). Sıra: Çekirdek
+   (`make up`) → Kuyruk boşaltma → Bakım penceresi → göçler → kasa → `make up-app` → zamanlamalar. Boşaltma:
+   `dc stop traefik`; yeni backend imajından tek seferlik konteynerde `jobs drain` (`DBOSClient`): zamanlamaları
+   `pause_schedule` ile duraklatıp `infra/.drain-state.json`'a yazar, işçiler süren işleri bitirir,
+   `list_workflows_async(status=["ENQUEUED", "PENDING", "DELAYED"])` boş dönünce güncelleme sürer.
+   `JOBS_DRAIN_TIMEOUT_S = 1800` (K7) dolarsa kalan işler (girdisiz) listelenir, zamanlamalar sürdürülür, Traefik
+   açılır, betik hiçbir uygulama servisi değişmeden `exit 1` ile durur; operatör pencere dışında yeniden dener.
+   Hata dalı `trap 'drain_restore'` (paylaşılan `hisar-backend:local` etiketi tek kayıttaki eski imaj kimliğine,
+   Traefik ve zamanlamalar geri).
+4. **Bakım penceresi** (`infra/host/maintenance-required`, `PLAN_MAINTENANCE`; `PLAN_DRAIN=1` pencereyi de açar):
+   ön derlemeden sonra bütün uygulama servisleri durur, pencere içinde yedek → göç → `bao-bootstrap` → `make up-app`
+   → Traefik. Hata dalları `tag_restore` / `drain_restore` / `maintenance_restore` (servisler kapalı tutulur, Traefik
+   ve zamanlamalar açılmaz). `infra/.drain-state.json` iki yolun ortak kaydıdır; başta varsa betik durur
+   (`--resume-drain-state`). DZ5 12a yalnızca bu mekanizmayı kullanır.
+5. **Aynı boşaltmalı dağıtıma bağlanan adlar:** kuyruk adları `<modül>.<iş>` (K6, ör. `harness.runs`,
+   `voice.batch`); `EVAL_WORKFLOW` `"studio.eval"` → `"evaluation.eval"`. DBOS uygulama adları değişmez.
+
+**Reddedilen seçenekler.** `DBOS.patch_async` (eski satırın `config_name` sorununu çözmez); gecikmeli işi iptal edip
+yeniden kuyruğa koymak (iş kimliği deterministik, durum satırı modülde; K7); iki aşamalı dağıtım (önce komut, sonra
+dönüşüm); boşaltmadan sonra Traefik'i `make up-app` içinde açmak (eski konteynerler yenilenmeden dış giriş açılabilir;
+denetmen sürüm 5 kaydı); üretim kodunda DBOS'un iç kayıt defterine (`_registry.instance_info_map`) dayanmak.
+
+**Sonuçlar.** PLW0603 tabanı boşalır. Gece penceresini bekleyen `DELAYED` toplu ses işi ya da uzun dayanıklı
+uykudaki webhook varken drain'li güncelleme durur. Süren iş akışları pencerede kesilir, açılışta yeni kodla
+kurtarılır. Testler: `tests/db/test_recovery.py` (örnekte kurtarma; eski biçimli satırın kurtarılamadığı),
+`tests/test_workflow_wiring.py` (eksik eşleme), `tests/test_update_plan.py` (sıra, işaret dosyaları, hata dalları,
+durum dosyası). Belge: docs/08 › Dağıtım akışı / Geri alma, docs/16 "Sürüm yükseltme".
+
+---
+
+## ADR-097 — Modül iç düzeni: `repositories/` yok, depolar `adapters/pg_*`; logger adı `hisar.<alan>` (DZ4, 2026-11-23)
+
+**Durum:** kabul (TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."; TL kararı
+2026-11-22: K5). Plan: `docs/planlar/DZ4.md` §0.1, adım 10, §H (sürüm 18 @ `210f71fc`, denetmen UYGUN:
+`docs/denetim/2026-11-23-dz4-v18-tasarim.md`). Kaynak: `docs/denetim/2026-11-22-duzenli-kod-standardi-backend.md`
+(kod standardı 11). Anayasa metni (§4, §4.3) DZ4 adım 0'da; logger kuralının kodu ve AST testi DZ4 adım 10'da.
+
+**Bağlam.** Anayasa §4 modül iskeletinde `repositories/` dizini ve katman tablosunda `adapters/`, `repositories/`
+satırı yazıyordu; kodda böyle bir dizin yok, 76 depo dosyası `adapters/` altında `pg_*.py` olarak duruyor. Logger
+adı yazılı değildi: 82 yerde `"hisar.<alan>"`, 8 yerde `getLogger(__name__)`.
+
+**Karar.**
+1. **§4 metni koda uyar (K5):** dizin ağacındaki `repositories/` satırı kalkar; katman tablosunda satır "`adapters/`
+   (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work)" olur; `workflows/` satırındaki "repositories"
+   "adapters (yalnızca bağlamadan enjekte edilen)" olur. Aynı tutarlılıkla `services` / `api` yasaklarındaki
+   "repository" ve `apps/` alt katman tablosundaki `repositories` atfı düşer. Depo adları adım 10'daki S11 kuralına
+   uyar (`Db*` → `Pg*`).
+2. **Logger adı (§4.3):** `hisar.<alan>` (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST
+   testi denetler; kural ve test DZ4 adım 10 ile yürürlüğe girer (8 `getLogger(__name__)` aynı adımda geçer).
+
+**Reddedilen seçenekler.** 76 depo dosyasını `repositories/` dizinine taşımak (değer katmaz; K5); logger adını
+`__name__`'e çevirmek (82 yerde `hisar.<alan>`, 8 yerde `__name__`; çoğunluk biçimi kural olur).
+
+**Sonuçlar.** Kod değişmez (madde 1); `tests/arch_rules.py` `APPS_LAYERS` zaten `repositories`'i izin listesinde
+taşımıyor. Logger kuralı adım 10'da AST testiyle sabitlenir. Geri dönüş: depolar ayrı katmana ayrılmak istenirse
+anayasa değişikliği ve bu ADR'ye ek.
