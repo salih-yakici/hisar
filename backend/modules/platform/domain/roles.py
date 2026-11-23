@@ -21,6 +21,7 @@ SYSTEM_ROLE_NAMES = frozenset(f"{ROLE_PREFIX}{r}" for r in SYSTEM_ROLES)
 ROLE_KEY_PATTERN = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
 DISPLAY_NAME_MAX = 80
 DESCRIPTION_MAX = 300
+GROUP_NOT_FOUND = ("group_not_found", 404, "Grup bulunamadı")          # realm grupları (adaptör ve servis)
 
 
 @dataclass(frozen=True)
@@ -181,7 +182,13 @@ def require_can_change_group(actor: Principal, permissions: Iterable[str], subje
     require_holds(actor, permissions)
 
 
-def require_within(count: int, limit: int, code: str, label: str) -> None:
-    """K6: kurumun sınırı (limits.toml, panelden)."""
+def require_role_capacity(count: int, limit: int) -> None:
+    """K6: kurumun özel rol sınırı (limits.toml, panelden)."""
     if count >= limit:
-        raise AppError(code, 409, f"{label} sınırı ({limit}) dolu")
+        raise AppError("role_limit_reached", 409, f"Kurum rolü sınırı ({limit}) dolu")
+
+
+def require_group_capacity(count: int, limit: int) -> None:
+    """K6: kurumun grup sınırı (limits.toml, panelden)."""
+    if count >= limit:
+        raise AppError("group_limit_reached", 409, f"Grup sınırı ({limit}) dolu")

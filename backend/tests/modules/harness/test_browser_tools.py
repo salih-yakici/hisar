@@ -21,7 +21,7 @@ WEB_DEF = Definition("medium", "Sen form asistanısın.", (), 0.1, browser=True)
 FORM = {"fields": [{"name": "Ad", "type": "textbox", "target": "e5", "value": "Ayşe"}]}
 
 
-# Tarayıcıya yeten sandbox sınırı (sandbox-service küçük sınırda `browser_unavailable` verir)
+# Tarayıcıya yeten sandbox sınırı (sandbox-service küçük sınırda `browser_not_configured` verir)
 BROWSER_LIMITS = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60,
                   "ttl_s": 600}
 

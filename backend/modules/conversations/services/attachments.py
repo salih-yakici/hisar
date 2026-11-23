@@ -14,7 +14,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.conversations.contract import Attachment
-from modules.conversations.domain.attachment import PARSE_ERRORS, PARSE_TIMEOUT_S, clip
+from modules.conversations.domain.attachment import PARSE_TIMEOUT_S, clip, unreadable
 from modules.conversations.ports import ConversationsScope, RateLimiter
 from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
 from modules.sandbox.contract import SandboxFiles
@@ -76,13 +76,12 @@ class AttachmentService:
         try:
             text = await asyncio.wait_for(asyncio.to_thread(self._reader.plain_text, doc_type, data), PARSE_TIMEOUT_S)
         except DocumentUnreadable as exc:
-            raise AppError(exc.code if exc.code in PARSE_ERRORS else "parse_failed", 422,
-                           PARSE_ERRORS.get(exc.code, "Dosya okunamadı; bozuk olabilir")) from None
+            raise unreadable(exc.code) from None
         except TimeoutError:
             raise AppError("parse_failed", 422, "Dosya zamanında okunamadı; daha küçük bir dosya dene") from None
         content, truncated = clip(text, limits[Limit.CHAT_ATTACHMENT_CHARS])
         if not content.strip():
-            raise AppError("empty_document", 422, PARSE_ERRORS["empty_document"])
+            raise unreadable("empty_document")
         async with self._scope(actor.tenant_id) as uow:
             return await uow.attachments.create(user_id, filename, doc_type, content, truncated), data
 

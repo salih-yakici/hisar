@@ -67,7 +67,7 @@ class Batches(Protocol):
     """Toplu transkripsiyon (S5). Taslak oluştur → dosya ekle (her biri stt_file_max_bytes) → başlat (anahtar
     şifrelenir, iş kuyruğa) → işçi kayıt kayıt yazıya döker ve analiz eder. Hata AppError: not_found (404),
     batch_limit / batch_file_limit (409), invalid_batch_state (409), validation_error (422), audio_too_large (413),
-    speech_unavailable (503)."""
+    queue_disabled (503)."""
 
     async def create(self, tenant_id: UUID, draft: BatchDraft, channel: str, actor: str) -> Batch: ...
 

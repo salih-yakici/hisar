@@ -6,7 +6,7 @@ from hisar_core.errors import AppError
 
 class FakeSpeakerRegistry:
     """`SpeakerRegistry` (gerçeği `OmniSpeakers`): ad → örnek; olmayanı silmek sessiz; `down` ise
-    `voice_engine_unavailable` (503)."""
+    `voice_engine_unavailable` (502)."""
 
     def __init__(self) -> None:
         self.voices: dict[str, bytes] = {}
@@ -14,7 +14,7 @@ class FakeSpeakerRegistry:
 
     def _check(self) -> None:
         if self.down:
-            raise AppError("voice_engine_unavailable", 503, "Ses modelinin kayıt defterine ulaşılamadı")
+            raise AppError("voice_engine_unavailable", 502, "Ses modelinin kayıt defterine ulaşılamadı")
 
     async def names(self):
         self._check()

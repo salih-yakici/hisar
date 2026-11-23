@@ -20,7 +20,7 @@ from modules.inference.contract import ModelCatalog
 from modules.inference.domain.providers import VLLM_HOST
 
 log = logging.getLogger("hisar.inference")
-_UNAVAILABLE = ("speech_unavailable", 503, "Ses modeline ulaşılamadı; biraz sonra tekrar dene")
+_UNAVAILABLE = ("speech_unavailable", 502, "Ses modeline ulaşılamadı; biraz sonra tekrar dene")
 RATE = 48_000
 
 

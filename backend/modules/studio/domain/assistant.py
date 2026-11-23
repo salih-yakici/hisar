@@ -42,5 +42,5 @@ def unique_slug(base: str, taken: set[str]) -> str:
 
 def found(assistant: Assistant | None) -> Assistant:
     if assistant is None:
-        raise AppError("not_found", 404, "Asistan bulunamadı")
+        raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     return assistant

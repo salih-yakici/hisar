@@ -7,7 +7,7 @@ from datetime import date
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.platform.contract import DayUsage, Metrics
 
 _PAGE = 100
@@ -31,9 +31,10 @@ class LiteLLMUsage:
                 r = await self._http.get(f"{self._url}{path}", params={**params, "page": page, "page_size": _PAGE},
                                          headers={"Authorization": f"Bearer {self._key}"}, timeout=20.0)
             except httpx.HTTPError as exc:
-                raise AppError("gateway_unavailable", 502, f"Kullanım verisi alınamadı: {type(exc).__name__}") from None
+                raise AppError.shared(Shared.GATEWAY_UNAVAILABLE,
+                                      f"Kullanım verisi alınamadı: {type(exc).__name__}") from None
             if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
-                raise AppError("gateway_unavailable", 502, f"Kullanım verisi HTTP {r.status_code}")
+                raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, f"Kullanım verisi HTTP {r.status_code}")
             body = r.json()
             out += body.get("results", [])
             meta = body.get("metadata") or {}

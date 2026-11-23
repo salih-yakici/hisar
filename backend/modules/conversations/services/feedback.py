@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from uuid import UUID
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
@@ -29,8 +29,8 @@ from modules.conversations.ports import ConversationsScope
 from modules.evaluation.contract import EvalCase
 from modules.studio.contract import require_level
 
-_NOT_FOUND = ("not_found", 404, "Konuşma ya da ileti bulunamadı")
-_CANDIDATE_NOT_FOUND = ("not_found", 404, "Aday bulunamadı")
+_NOT_FOUND = "Konuşma ya da ileti bulunamadı"
+_CANDIDATE_NOT_FOUND = "Aday bulunamadı"
 
 
 class FeedbackService:
@@ -46,11 +46,11 @@ class FeedbackService:
             user_id = await _user_id(uow, actor)
             conversation = await uow.conversations.get(user_id, conversation_id)
             if conversation is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             messages = {m.seq: m for m in await uow.conversations.messages(conversation.id)}
             message = messages.get(seq)
             if message is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             if message.role != "assistant":
                 raise AppError("validation_error", 422, "Geri bildirim yalnızca asistan cevabına verilir")
             # Aday yalnızca asistan için anlamlı (değerlendirme seti). Maskeleme paketi yoksa içerik maskesiz
@@ -75,7 +75,7 @@ class FeedbackService:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if await uow.conversations.get(user_id, conversation_id) is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.feedback.delete(user_id, conversation_id, seq)
 
     async def for_conversation(self, actor: Principal, conversation_id: UUID) -> dict[int, Feedback]:
@@ -115,7 +115,7 @@ class FeedbackService:
         await _assistant(uow, actor, assistant_id)
         found = await uow.feedback.candidate(candidate_id, lock=True)
         if found is None or found[0] != assistant_id:
-            raise AppError(*_CANDIDATE_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, _CANDIDATE_NOT_FOUND)
         if found[1].status != "pending":
             raise AppError("eval_candidate_closed", 409, "Bu aday zaten değerlendirildi")
 

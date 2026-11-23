@@ -78,7 +78,7 @@ class ChatCalls:
         async with self._scope(actor.tenant_id) as uow:
             assistant = await uow.assistants.get(assistant_id)
             if assistant is None:
-                raise AppError("not_found", 404, "Asistan bulunamadı")
+                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
             if assistant.archived_at is not None:
                 # AR: arşivdeki asistanın konuşması okunur (konuşma uçları), yeni ileti yok
                 raise AppError("assistant_archived", 409, "Bu asistan arşivde")

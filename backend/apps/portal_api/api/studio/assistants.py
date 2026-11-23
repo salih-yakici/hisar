@@ -36,6 +36,7 @@ from apps.portal_api.wiring.studio import (
     get_assistants_service,
 )
 from apps.portal_api.wiring.views import get_assistant_insights_service
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.resource_access import Level
 from modules.conversations.contract import Chat, ChatMessage, Conversations, Target
@@ -263,7 +264,8 @@ async def upload_avatar(assistant_id: UUID, request: Request, principal: Princip
                   catalog: dict[str, Template] = Depends(tenant_templates)):
     """Kendi avatarını yükle (owner/admin): PNG / JPEG / WebP, ≤ 1 MB, en az 256×256, kareye yakın. Sunucu kare
     kırpar ve 256×256 WebP'ye çevirir (meta veri silinir). Gövde boyutu okunmadan denetlenir."""
-    async with single_file(request, MAX_UPLOAD_BYTES, ("avatar_too_large", "Görsel en fazla 1 MB olabilir")) as file:
+    too_large = AppError("avatar_too_large", 413, "Görsel en fazla 1 MB olabilir")
+    async with single_file(request, MAX_UPLOAD_BYTES, too_large) as file:
         data = await file.read(MAX_UPLOAD_BYTES + 1)
     return assistant_out(await svc.upload_avatar(principal, assistant_id, data), catalog, principal)
 

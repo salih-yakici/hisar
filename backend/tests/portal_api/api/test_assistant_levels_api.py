@@ -56,7 +56,7 @@ async def test_outsider_and_rival_tenant_get_404_everywhere(client, idp, world):
         for method, path, body in calls:
             kw = {} if method == "get" else {"headers": CSRF} | ({"json": body} if body is not None else {})
             r = await getattr(client, method)(path, **kw)
-            assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), path
+            assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found"), path
 
     await _as(client, idp, world, t, "u-satis", ("satis",))            # grup dışı: varlık sızmaz
     assert (await client.get("/assistants")).json() == []
@@ -167,7 +167,7 @@ async def test_publisher_module_sees_and_publishes_eval_outsider_gets_404(client
     await _as(client, idp, world, t, "u-olcer", ("satis",), extra=("evaluation.view", "conversations.feedback.review"))
     for path in (f"{url}/eval/cases", f"{url}/eval/runs", f"{url}/eval/candidates"):
         r = await client.get(path)
-        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), path   # modül izni var, asistan yok
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found"), path   # modül izni var, asistan yok
     assert UUID(a["id"]) in world.assistants
 
 

@@ -8,11 +8,12 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from datetime import datetime
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import REQUEST_ID_HEADER, AppError
+from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.conversations.contract import (
@@ -69,10 +70,10 @@ class AgentServiceClient:
                         yield ChatStatus(part.data["status"].strip())
                 elif part.event == "values" and isinstance(part.data, dict):
                     final = part.data
-                elif part.event == "error":
+                elif part.event == "error":       # akış ortası: yanıt 200 ile başlamıştı
                     err = part.data if isinstance(part.data, dict) else {}
-                    raise _mapped(str(err.get("error") or ""), str(err.get("message") or ""), err.get("details"),
-                                  fallback=f"Akış kesildi ({err.get('error', '')})")
+                    raise _mapped(HTTPStatus.OK, str(err.get("error") or ""), str(err.get("message") or ""),
+                                  err.get("details"))
         except AppError as exc:
             raise _portal_error(exc) from None
         if final is None:
@@ -131,11 +132,11 @@ def _problems(meta: dict) -> tuple[str, ...]:
 
 def _portal_error(exc: AppError) -> AppError:
     """agent-service kodu → portalın gösterdiği kod (müşterinin bir şey yapabileceği hatalar kendi koduyla)."""
-    if exc.status == 401 or exc.code == "invalid_api_key":  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if exc.status == HTTPStatus.UNAUTHORIZED or exc.code == "invalid_api_key":
         return AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
-    if exc.code == "assistant_unavailable":
+    if exc.code == "assistant_unavailable" or _RELAYED.get(exc.code) == exc.status:     # zaten portal kodu
         return exc
-    return _mapped(exc.code, exc.message, exc.details, fallback=f"Asistan servisi HTTP {exc.status} ({exc.code})")
+    return _mapped(exc.status, exc.code, exc.message, exc.details)
 
 
 class ModelChatClient:
@@ -169,7 +170,7 @@ class ModelChatClient:
         text: list[str] = []
         usage = None
         try:
-            if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if r.status_code != HTTPStatus.OK:
                 await r.aread()
                 _raise_for(r)
             async for line in r.aiter_lines():
@@ -180,10 +181,10 @@ class ModelChatClient:
                     chunk = json.loads(line[5:])
                 except ValueError:
                     continue
-                if chunk.get("error"):
+                if chunk.get("error"):        # akış ortası: yanıt 200 ile başlamıştı
                     err = chunk["error"] if isinstance(chunk["error"], dict) else {}
-                    raise _mapped(str(err.get("code", "")), str(err.get("message") or ""), err.get("details"),
-                                  fallback=f"Akış kesildi ({err.get('code', '')})")
+                    raise _mapped(HTTPStatus.OK, str(err.get("code", "")), str(err.get("message") or ""),
+                                  err.get("details"))
                 for choice in chunk.get("choices") or []:
                     if delta := (choice.get("delta") or {}).get("content"):
                         text.append(delta)
@@ -215,47 +216,33 @@ async def _headers(api_key: str) -> dict[str, str]:
     return headers
 
 
-# Müşterinin bir şey yapabileceği hatalar kendi koduyla geçer (ADR-031); gerisi "asistan yanıt vermiyor"
-_PASS = {
-    "budget_exceeded": (429, "Kurumun aylık bütçesi doldu"),
-    "content_blocked": (400, "İleti kurumun koruma kuralına takıldı"),
-    "context_too_long": (400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor"),
-    "model_timeout": (504, "Model zamanında yanıt vermedi"),
-    "internal_error": (502, "Asistan servisinde beklenmeyen hata"),
-    "mcp_action_not_found": (404, "Onay bekleyen işlem bulunamadı"),
-    "mcp_action_expired": (410, "İşlemin onay süresi doldu; asistandan yeniden iste"),
-    "mcp_action_decided": (409, "Bu işlem için zaten karar verildi"),
-}
+# Müşterinin bir şey yapabileceği hatalar kendi koduyla geçer (ADR-031, ADR-095 aktarım kuralı); gerisi "asistan yanıt
+# vermiyor". İletiler agent-service'in kendi metni (koruma iletisi bizim, ham LiteLLM metni değil; ADR-019).
+# model_timeout yalnızca akış ortasında gelir: koşu başlamadan gelen 5xx her zaman assistant_unavailable.
+_RELAYED = {"budget_exceeded": 429, "content_blocked": 400, "context_too_long": 400, "model_timeout": 504,
+            "mcp_action_not_found": 404, "mcp_action_expired": 410, "mcp_action_decided": 409}
+_BUSY = "Asistan şu an meşgul; biraz sonra tekrar dene"
 
 
-def _mapped(code: str, message: str, details: object, fallback: str) -> AppError:
-    if code in ("agent_busy", "quota_exceeded", "rate_limited"):
-        return AppError("agent_busy" if code == "agent_busy" else "rate_limited", 429,
-                        "Asistan şu an meşgul; biraz sonra tekrar dene")
-    if code in _PASS:
-        status, default = _PASS[code]
-        rule = [{"field": "rule", "issue": str(d["issue"])} for d in details or []
-                if isinstance(d, dict) and d.get("field") == "rule"
-                and isinstance(d.get("issue"), str) and d["issue"].isalnum() and len(d["issue"]) <= 24] \
-            if code == "content_blocked" and isinstance(details, list) else []  # noqa: PLR2004 DZ2 taban (ADR-094)
-        # Koruma mesajı bizim (ADR-019): ham LiteLLM metni değil; diğerlerinde sabit metin
-        text = (message[:200] or default) if code == "content_blocked" else default
-        return AppError(code, status, text, rule[:1])
-    return AppError(*_UNAVAILABLE, fallback)
+def _mapped(status: int, code: str, message: str, details: object) -> AppError:
+    if code == "agent_busy":
+        return AppError("agent_busy", 429, _BUSY)
+    if code in ("quota_exceeded", "rate_limited"):
+        return AppError("rate_limited", 429, _BUSY)
+    body = {"error": {"code": code, "message": message, "details": details}}
+    return relay(status, body, "assistant_unavailable", _RELAYED)
 
 
 def _raise_for(r: httpx.Response) -> None:
-    code = _error_code(r)
-    if r.status_code == 401:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if r.status_code == HTTPStatus.UNAUTHORIZED:
         raise AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
-    if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if r.is_error:
         try:
             err = r.json().get("error") or {}
         except ValueError:
             err = {}
-        raise _mapped(code, str(err.get("message") or "") if isinstance(err, dict) else "",
-                      err.get("details") if isinstance(err, dict) else None,
-                      fallback=f"Asistan servisi HTTP {r.status_code} ({code})")
+        err = err if isinstance(err, dict) else {}
+        raise _mapped(r.status_code, _error_code(r), str(err.get("message") or ""), err.get("details"))
 
 
 def _usage(raw: object) -> ChatUsage | None:

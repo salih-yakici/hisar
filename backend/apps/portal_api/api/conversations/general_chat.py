@@ -11,6 +11,7 @@ from apps.portal_api.api.conversations.schemas import AttachmentOut, ChatOut, Ge
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.wiring.conversations import get_attachment_service, get_conversation_service
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import GENERAL, Attachments, Conversations
 
@@ -44,7 +45,8 @@ async def upload_attachment(request: Request, raw: bool = False, principal: Prin
     ham dosya da kısa süre saklanır ve sandbox'a girdi olur; aksi halde dosyanın kendisi saklanmaz. Sohbet iletisinde
     `attachment_ids` ile gönderilince konuşmaya bağlanır; gönderilmezse bir gün içinde silinir."""
     ceiling = await svc.ceiling(principal)
-    async with single_file(request, ceiling, ("document_too_large", f"Dosya en fazla {ceiling} bayt")) as file:
+    too_large = AppError("document_too_large", 413, f"Dosya en fazla {ceiling} bayt")
+    async with single_file(request, ceiling, too_large) as file:
         upload = svc.upload_for_sandbox if raw else svc.upload
         attachment = await upload(principal, file.filename, file.file, file.size)
     return AttachmentOut(id=attachment.id, filename=attachment.filename, chars=attachment.chars,

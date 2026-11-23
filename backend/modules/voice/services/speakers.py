@@ -12,7 +12,6 @@ from modules.inference.contract import SpeakerRegistry
 from modules.voice.ports import AudioObjects
 
 log = logging.getLogger("hisar.voice")
-_OFF = ("speech_unavailable", 503, "Bu ses bu kurulumda seslendirilemez (ses modelinin kayıt defteri yok)")
 
 
 class SpeakerSync:
@@ -43,7 +42,8 @@ class SpeakerSync:
 
     async def _present(self, engine_voice: str) -> bool:
         if self._registry is None:
-            raise AppError(*_OFF)
+            raise AppError("speech_disabled", 503,
+                           "Bu ses bu kurulumda seslendirilemez (ses modelinin kayıt defteri yok)")
         if engine_voice in self._names and self._at is not None and self._clock() - self._at < self._ttl:
             return True
         self._names, self._at = await self._registry.names(), self._clock()

@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.org_token import REQUESTER, realm_of_slug
 from hisar_core.permissions import ALL
 from modules.platform.domain.roles import SYSTEM_ROLE_NAMES
 
 PORTAL_CLIENT = REQUESTER         # kurum realm'indeki portal istemcisi (tek tanım: hisar_core.org_token)
 SYSTEM_ROLE_PREFIX = "rol:"
-_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 SETUP_LIFESPAN_S = 7 * 86400
 
 
@@ -38,7 +37,7 @@ class RealmUserOps:
         found = (await self._admin(realm, "GET", f"/realms/{realm}/clients",
                                    params={"clientId": PORTAL_CLIENT})).json()
         if not found:
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return found[0]["id"]
 
     async def _find(self, realm: str, email: str) -> dict | None:
@@ -56,7 +55,7 @@ class RealmUserOps:
                 "username": email, "email": email, "emailVerified": verified, "enabled": True})
             user = await self._find(realm, email)
             if user is None:
-                raise AppError(*_UNAVAILABLE)
+                raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         subject = user["id"]
         if roles:
             await self._add_roles(realm, subject, roles)

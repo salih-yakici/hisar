@@ -349,10 +349,10 @@ class Consent(Protocol):
 
 
 class Speech(Protocol):
-    """Ses işlemleri kurum anahtarıyla (ADR-009). Hata AppError: speech_unavailable (503), validation_error (422),
+    """Ses işlemleri kurum anahtarıyla (ADR-009). Hata AppError: speech_disabled (503), validation_error (422),
     audio_too_large (413), text_too_long (413), unknown_voice (422), voice_unavailable (409; kurum sesi askıda ya da
-    geri çekildi), watermark_unavailable (503; iz gömülemezse ses verilmez), unreadable_audio (422) ve geçidin
-    kodları."""
+    geri çekildi), watermark_disabled (503) / watermark_unavailable (502; iz gömülemezse ses verilmez),
+    unreadable_audio (422) ve geçidin kodları."""
 
     def availability(self) -> Availability: ...
 

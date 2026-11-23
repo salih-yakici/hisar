@@ -17,7 +17,7 @@ async def record_call(request: Request, identity: ApiKeyIdentity = Depends(api_k
     """Görüşme bitince üst veri (süre, tur, gecikmeler, bitiş nedeni), konuşma ölçüleri ve turlar (denetim izi)."""
     calls = getattr(request.app.state, "calls", None)
     if calls is None:
-        raise AppError("queue_unavailable", 503, "Görüşme kaydı bu kurulumda kapalı")
+        raise AppError("call_records_disabled", 503, "Görüşme kaydı bu kurulumda kapalı")
     body = await request.json()
     if not isinstance(body, dict):
         raise AppError("validation_error", 422, "Görüşme özeti geçersiz")

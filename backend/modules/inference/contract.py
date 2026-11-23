@@ -173,7 +173,7 @@ class ChatGateway(Protocol):
 class SpeakerRegistry(Protocol):
     """TTS modelinin kendi ses kayıt defteri (ADR-088 eki, S4): kurum sesinin örneği onaydan sonra anlamsız adla
     yüklenir, seslendirmede yalnızca ad gider (LiteLLM'den). Yönetim çağrısı modele doğrudan (seslendirme değil,
-    harcama yok). Hata: AppError(voice_engine_unavailable, 503)."""
+    harcama yok). Hata: AppError(voice_engine_unavailable, 502)."""
 
     async def names(self) -> set[str]: ...
 
@@ -189,7 +189,7 @@ class SpeechStreamer(Protocol):
     tamponladığından (ölçüldü: ilk bayt = toplam) ve geçiş ucunda kimlik doğrulama ücretli (Enterprise) olduğundan
     **zorunlu tek istisna** olarak modele doğrudan gidilir; diğer her model çağrısı LiteLLM'den. Anahtar ve bütçe
     çağıranda (voice) doğrulanır, harcama seslendirme kaydından. Çıktı: başlıksız 16 bit little-endian tek kanal PCM
-    parçaları (`rate` Hz). Hata: AppError(speech_unavailable, 503)."""
+    parçaları (`rate` Hz). Hata: AppError(speech_unavailable, 502)."""
 
     rate: int
 

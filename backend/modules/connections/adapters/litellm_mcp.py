@@ -17,18 +17,15 @@ from typing import Any
 import httpx
 from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
 
-from hisar_core.errors import AppError
-from modules.connections.contract import McpTool
+from hisar_core.errors import AppError, Shared
+from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, McpTool
 from modules.connections.domain.oauth import OAuthClient, Tokens
 
 log = logging.getLogger("hisar.mcp")
 
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
-_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 _AUTH_FAILED = ("mcp_auth_failed", 502,
                 "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
 _REJECTED = ("mcp_server_rejected", 502, "Model geçidi MCP sunucu kaydını reddetti")
-_USER_AUTH = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
 _AUTH = {"none": "none", "bearer": "bearer_token", "api_key": "api_key", "basic": "basic"}
 
 
@@ -58,7 +55,7 @@ class LiteLLMMcp:
             if (await self._call("GET", f"/v1/mcp/server/{server_id}")).status_code == HTTPStatus.OK:
                 return
             raise AppError(*_REJECTED)
-        raise AppError(*_UNAVAILABLE)
+        raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
                                  description: str) -> None:
@@ -70,7 +67,7 @@ class LiteLLMMcp:
             body["credentials"] = {"auth_value": secret or ""}
         r = await self._call("PUT", "/v1/mcp/server", json=body)
         if r.status_code not in (200, 201, 202):                    # LiteLLM güncellemede 202 döner (ölçüldü)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def create_oauth_server(self, server_id: str, server_name: str, url: str, client: OAuthClient,
                                   secret: str | None, description: str) -> None:
@@ -96,13 +93,13 @@ class LiteLLMMcp:
                                  json={k: v for k, v in body.items() if v is not None},
                                  headers={"Authorization": f"Bearer {key}"})
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def delete_user_token(self, server_id: str, subject: str) -> None:
         r = await self._call("DELETE", f"/v1/mcp/server/{server_id}/oauth-user-credential",
                              params={"user_id": subject})
         if r.status_code not in (200, 204, 404):
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def list_tools_as(self, server_name: str, server_id: str, subject: str) -> list[McpTool]:
         """Kullanıcı kipindeki bağlantının araçları: kurum kimliği yok, bağlayan yöneticinin kendi belirteciyle."""
@@ -116,7 +113,7 @@ class LiteLLMMcp:
             "user_id": subject, "duration": "120s", "key_alias": f"hisar-mcp-oauth-{secrets.token_hex(4)}",
             "object_permission": {"mcp_servers": [server_id]}, "metadata": {"purpose": "mcp-oauth"}})
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         body = r.json()
         try:
             yield body["key"]
@@ -131,7 +128,7 @@ class LiteLLMMcp:
     async def delete_server(self, server_id: str) -> None:
         r = await self._call("DELETE", f"/v1/mcp/server/{server_id}")
         if r.status_code not in (200, 202, 204, 404):
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def list_tools(self, server_name: str) -> list[McpTool]:
         return await self._list(server_name, dict(self._headers))
@@ -151,15 +148,15 @@ class LiteLLMMcp:
         except Exception as exc:
             # kullanıcı belirteci yok / iptal edilmiş (KK2 ölçümü)
             if user and _status(exc) == 401:  # noqa: PLR2004 DZ2 taban (ADR-094)
-                raise AppError(*_USER_AUTH) from exc
-            raise AppError(*_UNREACHABLE) from exc
+                raise AppError(*MCP_USER_AUTH_REQUIRED) from exc
+            raise AppError(*MCP_UNREACHABLE) from exc
         prefix = f"{server_name}-"
         # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
         outcome = ((listed.meta or {}).get("litellm.ai/server_outcomes") or {}).get(server_name) or {}
         if outcome.get("status") == "auth_required" or outcome.get("http_status") in (401, 403):
             raise AppError(*_AUTH_FAILED)
         if outcome.get("status") not in (None, "ok", "success") and not listed.tools:
-            raise AppError(*_UNREACHABLE)
+            raise AppError(*MCP_UNREACHABLE)
         tools = []
         for t in listed.tools:
             annotations = t.annotations
@@ -177,14 +174,14 @@ class LiteLLMMcp:
         r = await self._call("POST", "/team/update", json={"team_id": team_id, "object_permission": {
             "mcp_servers": list(permissions), "mcp_tool_permissions": permissions}})
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
         kwargs.setdefault("headers", self._headers)
         try:
             return await self._client.request(method, f"{self._base}{path}", timeout=40, **kwargs)
         except httpx.HTTPError:
-            raise AppError(*_UNREACHABLE) from None
+            raise AppError(*MCP_UNREACHABLE) from None
 
 
 def _status(exc: BaseException) -> int | None:

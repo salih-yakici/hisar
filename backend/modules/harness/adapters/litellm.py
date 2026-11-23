@@ -6,17 +6,13 @@ anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
 import json
 import re
 from collections.abc import AsyncIterator
+from http import HTTPStatus
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
+from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
 from modules.harness.domain.caller import CallerKey
-
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'i yanıt vermiyor")
-_TIMEOUT = ("model_timeout", 504, "Model zamanında yanıt vermedi")
-_CONTEXT = ("context_too_long", 400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor")
-# Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
-_CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
 
 
 class LiteLLMGateway:
@@ -24,15 +20,15 @@ class LiteLLMGateway:
         self._client = client
 
     async def complete(self, caller: CallerKey, body: dict) -> dict:
-        r = await _send(self._client, self._chat_request(caller, body))
+        r = await send(self._client, self._chat_request(caller, body))
         _raise_for_status(r)
         data = r.json()
         _raise_if_synthetic_block(data)
         return data
 
     async def open_stream(self, caller: CallerKey, body: dict) -> AsyncIterator[bytes]:
-        r = await _send(self._client, self._chat_request(caller, body), stream=True)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        r = await send(self._client, self._chat_request(caller, body), stream=True)
+        if r.status_code != HTTPStatus.OK:
             await r.aread()
             await r.aclose()
             _raise_for_status(r)
@@ -47,7 +43,7 @@ class LiteLLMGateway:
         """Araç seçimi (ADR-048): sorgu gömmesi müşterinin anahtarıyla (harcama kiracıya, ANAYASA §7.6)."""
         request = self._client.build_request("POST", "/v1/embeddings", json={"model": model, "input": [text[:2000]]},
                                              headers=_auth(caller.key))
-        r = await _send(self._client, request)
+        r = await send(self._client, request)
         _raise_for_status(r)
         return list(r.json()["data"][0]["embedding"])
 
@@ -55,50 +51,9 @@ class LiteLLMGateway:
         return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
 
 
-async def _send(client: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-    try:
-        return await client.send(request, stream=stream)
-    except httpx.TimeoutException as exc:
-        raise AppError(*_TIMEOUT) from exc
-    except httpx.HTTPError as exc:
-        raise AppError(*_UNAVAILABLE) from exc
-
-
 def _raise_for_status(r: httpx.Response) -> None:
-    """LiteLLM yanıtı → AppError. Eşlemenin tek yeri (docs/03 hata kodları)."""
-    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        return
-    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        if _is_budget(r):        # takım/anahtar bütçesi (ADR-030): ham mesaj takım kimliği taşır, aktarılmaz
-            raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
-        raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
-    if r.status_code in (408, 504):
-        raise AppError(*_TIMEOUT)
-    if _CONTEXT_HINT.search(_error_text(r)):
-        raise AppError(*_CONTEXT)
-    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError(*_UNAVAILABLE)
-    blocked = _guardrail_block(r)
-    if blocked is not None:
-        raise _block_error(blocked)
-    # Ham LiteLLM mesajı müşteriye aktarılmaz: takım, bütçe, iç model adı sızabilir (security Ö9)
-    raise AppError("gateway_rejected", r.status_code, "İstek model geçidi tarafından reddedildi")
-
-
-def _block_error(label: str) -> AppError:
-    """Kural etiketi (TCKN, IBAN…) `details` ile; kelime listesi engelinde etiket "word" — kurumun gizli
-    kelimesi asla yazılmaz (ADR-019)."""
-    suffix = f" ({label})" if label else ""
-    return AppError("content_blocked", 400, f"İleti kurumun koruma kuralına takıldı{suffix}",
-                    [{"field": "rule", "issue": label or "word"}])
-
-
-def _error_text(r: httpx.Response) -> str:
-    try:
-        error = r.json().get("error") or {}
-    except (ValueError, AttributeError):
-        return ""
-    return f"{error.get('type', '')} {error.get('message', '')}" if isinstance(error, dict) else ""
+    """Geçidin 401 / 403'ü: kurumun bu modele erişim izni yok (tek eşleme: hisar_core.gateway_errors)."""
+    raise_for_status(r, denied=Shared.CHAT_MODEL_NOT_ALLOWED)
 
 
 # Sağlama koruyucusu (ADR-025 › 1, `custom_code`) istek tarafında engelleyince LiteLLM hata değil 200 + sentetik
@@ -115,7 +70,7 @@ def _raise_if_synthetic_block(data: dict) -> None:
         return
     message = choices[0].get("message") or choices[0].get("delta") or {}
     m = _SYNTHETIC.fullmatch(str(message.get("content") or ""))
-    raise _block_error(m.group(1) if m else "")
+    raise block_error(m.group(1) if m else "")
 
 
 async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
@@ -132,7 +87,7 @@ async def _relay_checked(r: httpx.Response) -> AsyncIterator[bytes]:
                 break
             done, events, marked, finish = _scan(head, events, marked)
             if finish and marked:
-                raise _block_error(marked if isinstance(marked, str) else "")
+                raise block_error(marked if isinstance(marked, str) else "")
             if done:
                 break
     except BaseException:
@@ -201,18 +156,17 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:  # noqa:
                 message = str((chunk["error"] or {}).get("message", "")) if isinstance(chunk["error"], dict) else ""
                 if message.startswith("Content blocked"):
                     m = _SYNTHETIC.match(message)
-                    raise _block_error(m.group(1)) if m else AppError(
-                        "content_blocked", 400, "İleti kurumun koruma kuralına takıldı")
-                if _CONTEXT_HINT.search(message):
-                    raise AppError(*_CONTEXT)
-                raise AppError("gateway_rejected", 502, "Model akışı yarıda kesildi")
+                    raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
+                if CONTEXT_HINT.search(message):
+                    raise AppError.shared(Shared.CONTEXT_TOO_LONG)
+                raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
             choice = ((chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}) or {}
             content = str((choice.get("delta") or {}).get("content") or "")
             if content:
                 m = _SYNTHETIC.fullmatch(content) if first else None
                 marked, first = (m.group(1) if m else None), False
             if choice.get("finish_reason") and marked is not None:
-                raise _block_error(marked)
+                raise block_error(marked)
             if marked is not None:
                 held.append(chunk)
                 continue
@@ -224,26 +178,3 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:  # noqa:
 
 def _auth(key: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {key}"}
-
-
-def _is_budget(r: httpx.Response) -> bool:
-    try:
-        error = r.json().get("error") or {}
-    except ValueError:
-        return False
-    return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
-
-
-def _guardrail_block(r: httpx.Response) -> str | None:
-    """Koruma kuralı engeli (ADR-019): LiteLLM içerik filtresi 400 "Content blocked". Desen etiketi
-    (TCKN, IBAN…) döner; kelime engelinde boş — kurumun gizli kelimesi yanıta yazılmaz."""
-    if r.status_code != 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        return None
-    try:
-        error = r.json().get("error") or {}
-    except ValueError:
-        return None
-    if not str(error.get("message", "")).startswith("Content blocked"):
-        return None
-    pattern = str((error.get("provider_specific_fields") or {}).get("pattern") or "")
-    return pattern.upper() if re.fullmatch(r"[A-Za-z0-9_]{1,24}", pattern) else ""

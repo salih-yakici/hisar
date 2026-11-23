@@ -13,8 +13,8 @@ CHARS_PER_TOKEN = 3
 MESSAGE_OVERHEAD = 4          # rol ve ayraç tokenleri
 SAFETY_TOKENS = 1024          # tahmin hatası + şablon payı
 COMPACTED = "(önceki araç sonucu kısaltıldı: bağlam sınırı)"
-CONTEXT_TOO_LONG = ("context_too_long", 400,
-                    "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt")
+# `context_too_long` (paylaşılan kod, hisar_core.errors.Shared) iletisi
+CONTEXT_TOO_LONG_MESSAGE = "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt"
 
 
 def estimate_tokens(text: str) -> int:

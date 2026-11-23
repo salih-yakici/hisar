@@ -158,7 +158,7 @@ async def test_cross_tenant_assistant_is_404(client, idp, world, assistants):
         if body:
             kwargs["json"] = body
         r = await getattr(client, method)(url, **kwargs)
-        assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found"), url
+        assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found"), url
     assert (await client.get("/assistants")).json() == [] and assistants.calls == []
 
 

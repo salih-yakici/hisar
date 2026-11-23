@@ -11,7 +11,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.platform.contract import ApiKeyIdentity, TenantDirectory, TenantLimits
 from modules.voice.contract import (
@@ -33,7 +33,7 @@ PROMPT_MAX = 300                       # deneysel ses tarifi (modele `instructio
 DESIGNED_OWNER = "Yapay ses"           # ses sahibi alanı (kişi yok)
 SAMPLE_TEXT = ("Merhaba, size nasıl yardımcı olabilirim? Talebinizi dinliyorum; gerekirse sizi hemen ilgili ekibe "
                "aktarabilirim. Bugün hava çok güzel, toplantımız saat üçte başlayacak.")
-_GONE = ("not_found", 404, "Aday bulunamadı ya da süresi doldu; yeni aday üret")
+_GONE = "Aday bulunamadı ya da süresi doldu; yeni aday üret"
 
 
 class DesignService:
@@ -70,7 +70,7 @@ class DesignService:
         key, _ = await self._fresh(tenant_id, candidate_id)
         audio = await self._objects.get(key)
         if audio is None:
-            raise AppError(*_GONE)
+            raise AppError.shared(Shared.NOT_FOUND, _GONE)
         return audio
 
     async def create(self, tenant_id: UUID, candidate_id: UUID, draft: VoiceDraft, gender: str,
@@ -85,7 +85,7 @@ class DesignService:
         key, seconds = await self._fresh(tenant_id, candidate_id)
         audio = await self._objects.get(key)
         if audio is None:
-            raise AppError(*_GONE)
+            raise AppError.shared(Shared.NOT_FOUND, _GONE)
         voice_id = uuid4()
         sample_key = f"{tenant_id}/voices/{voice_id}/sample.wav"
         await self._objects.put(sample_key, audio, "audio/wav")
@@ -102,7 +102,7 @@ class DesignService:
     async def _fresh(self, tenant_id: UUID, candidate_id: UUID) -> tuple[str, float]:
         found = await self._candidates.get(tenant_id, candidate_id, self._clock() - CANDIDATE_TTL)
         if found is None:
-            raise AppError(*_GONE)
+            raise AppError.shared(Shared.NOT_FOUND, _GONE)
         return found
 
 

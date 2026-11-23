@@ -48,7 +48,7 @@ class ChangeRequestsService:
         try:
             await self._appliers[request.kind](actor, request)
         except AppError as exc:
-            if exc.code in ("change_request_stale", "nothing_to_publish", "not_found"):
+            if exc.code in ("change_request_stale", "nothing_to_publish", "not_found", "assistant_not_found"):
                 await self._decide(actor, request, "stale", exc.message)
             raise
         return await self._decide(actor, request, "approved", None)

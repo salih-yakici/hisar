@@ -67,4 +67,4 @@ async def test_closed_without_secrets():
     client, _ = _client()
     async with client as c:
         r = await c.post("/v1/audio/batches", headers=AUTH, json={"name": "Ekim"})
-    assert (r.status_code, r.json()["error"]["code"]) == (503, "queue_unavailable")
+    assert (r.status_code, r.json()["error"]["code"]) == (503, "queue_disabled")

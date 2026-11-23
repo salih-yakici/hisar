@@ -255,6 +255,6 @@ async def test_access_errors(chat):
                 (svc.list(side.actor(subject="kc-yok"), None), ("forbidden", 403)),
                 (svc.ask(owner, GENERAL, None, "   "), ("validation_error", 422)),
                 (svc.ask(owner, Target("collection", uuid4()), None, "x"), ("not_found", 404)),
-                (svc.ask(owner, Target("assistant", uuid4()), None, "x"), ("not_found", 404))):
+                (svc.ask(owner, Target("assistant", uuid4()), None, "x"), ("assistant_not_found", 404))):
             await fails(call, expected)
         assert await svc.list(owner, None) == []

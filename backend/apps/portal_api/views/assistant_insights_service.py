@@ -20,7 +20,7 @@ from modules.platform.contract import clean_range, fill_days, price_days, total
 from modules.platform.ports import UsageSource
 from modules.studio.contract import require_level
 
-_NOT_FOUND = ("not_found", 404, "Asistan bulunamadı")
+_NOT_FOUND = ("assistant_not_found", 404, "Asistan bulunamadı")
 
 
 class AssistantInsightsService:

@@ -16,7 +16,7 @@ Kullanıcı tarafı — portal router'ları şuna dayanır:
 - adım adım formun "Dene"si (`ask_preview` / `stream_preview`): kaydedilmemiş tanım taslak kısa adıyla, yalnızca
   owner/admin;
 - genel asistan (`ask_general` / `stream_general`, konuşma servisi üzerinden): genel model, koleksiyonsuz;
-- erişim hataları: olmayan / başka kurumun koleksiyonu ya da asistanı `not_found` 404; arşivdeki asistan
+- erişim hataları: olmayan / başka kurumun koleksiyonu `not_found`, asistanı `assistant_not_found` 404; arşivdeki asistan
   `assistant_archived` 409; yayınlanmamış asistan (taslaksız) `assistant_not_published` 409; kullanır listesi dışı
   üye `assistant_access_removed` 403; üyenin taslağı / denemesi `forbidden` 403; boş ya da asistanla biten ileti
   listesi `validation_error` 422; takımı olmayan kurum `tenant_not_active` 403; kapalı genel asistan
@@ -154,9 +154,9 @@ async def test_access_errors(chat):
                 (s.stream(other, side.collection, ASK), ("not_found", 404)),
                 (s.ask(owner, side.collection, []), ("validation_error", 422)),
                 (s.ask(owner, side.collection, [ChatMessage("assistant", "x")]), ("validation_error", 422)),
-                (s.ask_assistant(owner, uuid4(), ASK), ("not_found", 404)),
-                (s.ask_assistant(owner, foreign.id, ASK), ("not_found", 404)),
-                (s.stream_assistant(owner, foreign.id, ASK), ("not_found", 404)),
+                (s.ask_assistant(owner, uuid4(), ASK), ("assistant_not_found", 404)),
+                (s.ask_assistant(owner, foreign.id, ASK), ("assistant_not_found", 404)),
+                (s.stream_assistant(owner, foreign.id, ASK), ("assistant_not_found", 404)),
                 (s.ask_assistant(owner, archived.id, ASK), ("assistant_archived", 409)),
                 (s.ask_assistant(owner, unpublished.id, ASK), ("assistant_not_published", 409)),
                 (s.stream_assistant(owner, unpublished.id, ASK), ("assistant_not_published", 409)),

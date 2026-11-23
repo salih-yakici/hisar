@@ -18,20 +18,11 @@
     "blok 9a72f57a5b78": 1,
     "blok c01afad408e4": 1
   },
-  "modules/harness/adapters/litellm.py": {
-    "blok 5160f614a693": 1
-  },
   "modules/harness/domain/agent.py": {
     "blok 38b4617a302a": 1,
     "blok 8cedcf39770d": 1,
     "blok 9a72f57a5b78": 1,
     "blok c01afad408e4": 1
-  },
-  "modules/inference/adapters/litellm_audio.py": {
-    "blok 5160f614a693": 1
-  },
-  "modules/inference/adapters/litellm_chat.py": {
-    "blok 5160f614a693": 1
   },
   "modules/knowledge/api/public.py": {
     "blok 16659c6ba649": 1,

@@ -9,7 +9,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import CATALOG
@@ -26,15 +26,15 @@ from modules.platform.domain.roles import (
     require_can_grant_to_user,
     require_can_view,
     require_mutable,
-    require_within,
+    require_role_capacity,
     role_name,
 )
 from modules.platform.ports import PlatformScope, RealmGroups, RealmRoles
 from modules.platform.services.access_projection import AccessProjection
 from modules.platform.services.users import actor_user_id
 
-ROLE_NOT_FOUND = ("not_found", 404, "Rol bulunamadı")
-USER_NOT_FOUND = ("not_found", 404, "Kullanıcı bulunamadı")
+ROLE_NOT_FOUND = "Rol bulunamadı"
+USER_NOT_FOUND = "Kullanıcı bulunamadı"
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,7 @@ class RolesService:
             chosen = check_permissions(permissions, limits[Limit.ROLE_PERMISSIONS_MAX])
             require_can_define(actor, chosen)
             custom = [r for r in await self._roles.list_roles(slug) if is_custom_role(r.name)]
-            require_within(len(custom), limits[Limit.TENANT_ROLES_MAX], "role_limit_reached", "Kurum rolü")
+            require_role_capacity(len(custom), limits[Limit.TENANT_ROLES_MAX])
             role = TenantRole(name, display_name, description, chosen)
             await self._roles.create_role(slug, role)
             await uow.audit.append("role.created", resource=name, actor_type="user",
@@ -170,14 +170,14 @@ class RolesService:
     async def _get(self, slug: str, key: str) -> TenantRole:
         role = await self._roles.role(slug, role_name(key))
         if role is None:
-            raise AppError(*ROLE_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, ROLE_NOT_FOUND)
         return role
 
     @staticmethod
     async def _user(uow, user_id: UUID) -> User:
         user = await uow.users.get(user_id)
         if user is None:            # başka kiracının kullanıcısı da buraya düşer (RLS): 404
-            raise AppError(*USER_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, USER_NOT_FOUND)
         return user
 
     async def _project_holders(self, uow, slug: str, name: str, why: AccessCause) -> None:

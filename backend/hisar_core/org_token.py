@@ -21,7 +21,7 @@ from uuid import UUID
 import httpx
 import jwt
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Actor, Principal
 from hisar_core.permissions import ALL, Perm, expand
 from hisar_core.resource_access import effective_groups
@@ -51,7 +51,6 @@ def issuer_realm(token: str) -> str:
 _ALGORITHMS = ["RS256"]
 _JWKS_MIN_REFRESH_S = 30
 _INVALID = ("invalid_org_token", 401, "Kurum belirteci geçersiz")
-_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamadı")
 
 
 @dataclass(frozen=True)
@@ -133,11 +132,11 @@ class OrgTokenVerifier:
         try:
             r = await self._client.get(f"{self._internal}/realms/{realm}/protocol/openid-connect/certs")
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code == 404:          # realm yok (silinmiş kurum)  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_INVALID)
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 
 

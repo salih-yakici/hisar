@@ -24,8 +24,8 @@ log = logging.getLogger("hisar.eval")
 RATE_RETRY_S = 15.0
 RATE_RETRIES = 8
 # Bu hatalar her soruda tekrarlanır: koşu durur (asistan silindi, kurum askıda, taslak geçersiz)
-_FATAL = {"not_found", "tenant_not_active", "forbidden", "validation_error", "tool_limit_reached",
-          "collection_not_found", "invalid_api_key"}
+_FATAL = {"not_found", "assistant_not_found", "tenant_not_active", "forbidden", "validation_error",
+          "tool_limit_reached", "collection_not_found", "invalid_api_key"}
 
 
 class EvalRunner:

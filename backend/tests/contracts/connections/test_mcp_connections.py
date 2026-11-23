@@ -169,7 +169,7 @@ async def test_tools_context_and_credentials(scope):
         for target in (api, user):
             with pytest.raises(AppError) as e:
                 await s.update_credentials(owner, target.id, "bearer", "x")
-            assert code(e) == ("validation_error", 409)
+            assert code(e) == ("mcp_identity_mode_mismatch", 409)
         globex = scope.actor(scope.globex)
         for call in (lambda: s.tools(globex, c.id), lambda: s.set_context(globex, c.id, None),
                      lambda: s.set_tools(globex, c.id, []), lambda: s.delete(globex, c.id)):

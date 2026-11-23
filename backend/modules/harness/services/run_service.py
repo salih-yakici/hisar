@@ -146,7 +146,7 @@ class RunService:
 
     def _sealer(self) -> Crypto:
         if self._box is None:
-            raise AppError("queue_unavailable", 502, "Arka plan çalıştırma kapalı (kasa ya da RUNS_KEY_SECRET)")
+            raise AppError("queue_disabled", 503, "Arka plan çalıştırma kapalı (kasa ya da RUNS_KEY_SECRET)")
         return self._box
 
     async def enqueue(self, caller: CallerKey, run_id: UUID, model: str, input: dict, files: dict[str, str], *,

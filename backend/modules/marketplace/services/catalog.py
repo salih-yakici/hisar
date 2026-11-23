@@ -10,7 +10,7 @@ import re
 from collections.abc import Mapping
 from uuid import UUID
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.harness.contract import ContextValidator
 from modules.marketplace.contract import Installation, InstalledAgent, PackageCard
@@ -18,7 +18,7 @@ from modules.marketplace.ports import CatalogRow, MarketplaceStore
 from modules.platform.contract import TenantLimits, normalize_groups
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
-_MISSING = ("not_found", 404, "Bulunamadı")
+_MISSING = "Bulunamadı"
 
 
 class MarketplaceService:
@@ -59,7 +59,7 @@ class MarketplaceService:
         current = await self._installed(tenant_id, slug)
         schema = await self._store.version_schema(current.package, current.version)
         if schema is None:
-            raise AppError(*_MISSING)
+            raise AppError.shared(Shared.NOT_FOUND, _MISSING)
         clean = await self._contexts.validate(tenant_id, schema, config)
         return await self._store.update_installation(tenant_id, slug, config=clean, status="active")
 
@@ -77,7 +77,7 @@ class MarketplaceService:
     async def remove(self, tenant_id: UUID, slug: str) -> None:
         await self._require_enabled(tenant_id)
         if not await self._store.remove_installation(tenant_id, slug):
-            raise AppError(*_MISSING)
+            raise AppError.shared(Shared.NOT_FOUND, _MISSING)
 
     async def set_access(self, tenant_id: UUID, slug: str, groups: list[str], actor: str) -> Installation:
         await self._require_enabled(tenant_id)
@@ -90,19 +90,19 @@ class MarketplaceService:
 
     async def _require_enabled(self, tenant_id: UUID) -> None:
         if not await self._enabled(tenant_id):
-            raise AppError(*_MISSING)
+            raise AppError.shared(Shared.NOT_FOUND, _MISSING)
 
     async def _visible_row(self, tenant_id: UUID, package: str) -> CatalogRow:
         await self._require_enabled(tenant_id)
         row = await self._store.package(tenant_id, package)
         if row is None or not _visible(row):
-            raise AppError(*_MISSING)
+            raise AppError.shared(Shared.NOT_FOUND, _MISSING)
         return row
 
     async def _installed(self, tenant_id: UUID, slug: str) -> Installation:
         found = await self._store.installation(tenant_id, slug)
         if found is None:
-            raise AppError(*_MISSING)
+            raise AppError.shared(Shared.NOT_FOUND, _MISSING)
         return found
 
 

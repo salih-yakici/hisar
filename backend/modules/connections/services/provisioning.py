@@ -23,7 +23,7 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from hisar_core.crypto import Crypto
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import JobResults
 from modules.connections.contract import CatalogServer, McpConnection, provision_job_id
 from modules.connections.domain.mcp import auto_approvable, user_server_id
@@ -139,7 +139,7 @@ class ConnectionProvisioning:
 
     def _need_bridge(self) -> ApiBridge:
         if self._bridge is None:
-            raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı")
+            raise AppError("api_bridge_disabled", 503, "REST API bağlantısı bu kurulumda kapalı")
         return self._bridge
 
 
@@ -202,6 +202,6 @@ def failure(code: str) -> AppError:
         case "mcp_server_rejected":
             return AppError("mcp_server_rejected", 502, "Model geçidi MCP sunucu kaydını reddetti")
         case "gateway_unavailable":
-            return AppError("gateway_unavailable", 502, "Model geçidine ulaşılamıyor")
+            return AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         case _:
             return AppError("internal_error", 500, "Bağlantı açılamadı")

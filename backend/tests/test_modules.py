@@ -61,6 +61,7 @@ CORE_INFRA = {"__init__.py", "archive.py", "body_limit.py", "config.py", "db.py"
               "sealedbox.py",                                     # MP MK2: secretbox'ın asimetrik eşi (altyapı)
               "processes.py",                                     # DZ4 adım 1, K3: DBOS süreç (uygulama) adları
               "headers.py",                                       # DZ4 adım 1, S3: x-hisar-* başlık adları
+              "gateway_errors.py",                                # DZ4 adım 2: model geçidi hata eşlemesi (B5, B6)
               "__pycache__"}
 MAX_LINES = 400
 # Test düzeni (§9, §15.20): modül testleri tests/modules/<modül>/, sözleşme testleri tests/contracts/<modül>/; süreç

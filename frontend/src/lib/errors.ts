@@ -5,6 +5,7 @@
  */
 import { ApiError } from "@/lib/api-error"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
+import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 
@@ -55,6 +56,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   document_too_large: k("Dosya çok büyük. Sınırın altındaki bir dosya yükle."),
   ...VOICE_ERRORS,
   ...ACCESS_ERRORS,
+  ...SANDBOX_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -91,12 +93,6 @@ export const ERROR_MESSAGES: Record<string, string> = {
   change_request_exists: k("Bu hedef için bekleyen bir onay isteği var. Önce o sonuçlansın ya da geri çek."),
   change_request_stale: k("Hedef istekten sonra değişti; istek geçersiz oldu. Güncel hâliyle yeniden gönder."),
   change_request_closed: k("Bu istek zaten sonuçlanmış. Listeyi yenile."),
-  // Sandbox ağ izin listesi (ADR-053)
-  sandbox_domain_invalid: k(
-    "Alan adı geçersiz. Yalnızca alan adı yaz (ör. api.firma.com.tr ya da *.firma.com.tr); IP, port, yol ve iç ağ adları eklenemez."
-  ),
-  sandbox_domain_exists: k("Bu alan adı listede zaten var."),
-  sandbox_domain_limit_reached: k("İzin listesi sınırı doldu. Kullanılmayan bir alan adını kaldır."),
   // REST API bağlantısı (ADR-051)
   api_spec_invalid: k(
     "API tanımı okunamadı ya da geçersiz. OpenAPI 3 / Swagger 2 belgesini ve uç açıklamalarını kontrol et."
@@ -109,6 +105,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   api_bridge_unavailable: k(
     "REST API köprüsüne şu an ulaşılamıyor. Biraz sonra tekrar dene; sürerse destekle iletişime geç."
   ),
+  api_bridge_disabled: k("REST API bağlantıları bu kurulumda kapalı. Açılması için operatöre başvur."),
   // kurum araç kuralları (ADR-049)
   tool_rule_invalid: k(
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."
@@ -129,7 +126,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   content_blocked: k(
     "Mesajın kurumun koruma kurallarına takıldı: kişisel veri ya da gizli bir ifade içeriyor. Bu bilgiyi çıkarıp tekrar dene."
   ),
-  payload_too_large: k("Mesaj çok uzun. Sohbeti yenileyip daha kısa bir mesajla tekrar dene."),
+  payload_too_large: k("İstek çok büyük. Daha kısa bir mesajla ya da daha küçük bir dosyayla tekrar dene."),
   embed_disabled: k("Bu asistan için gömme kapalı. Asistanın son adımındaki “Uygulamana göm” bölümünden aç."),
   embed_session_invalid: k("Gömme oturumunun süresi doldu. Sunucundan yeni bir belirteç al."),
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
@@ -172,6 +169,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   mcp_server_rejected: k("Model geçidi bağlantı kaydını kabul etmedi. Adresi kontrol edip yeniden dene."),
   secret_store_unavailable: k("Bağlantı sırrı bu kurulumda saklanamıyor. Sistem yöneticisine bildir."),
   mcp_user_auth_required: k("Bu bağlantı için önce kendi hesabını bağla."),
+  mcp_identity_mode_mismatch: k(
+    "Bu işlem bağlantının kimlik türüne uymuyor. Kurum hesabıyla çalışan bağlantıda kişisel hesap bağlanmaz; REST API bağlantısının kimliği kendi ekranından değişir."
+  ),
   mcp_oauth_unsupported: k(
     "Bu sistem kullanıcı başına girişi desteklemiyor. OAuth istemci bilgisini elle gir ya da kurum hesabıyla bağla."
   ),
@@ -234,7 +234,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   user_budget_exceeded: k(
     "Bu ayki kullanım sınırın doldu. Yeni ay başında açılır; acilse kurum yöneticinden sınırı artırmasını iste."
   ),
-  queue_unavailable: k("İndeksleme kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
+  queue_unavailable: k("Arka plan kuyruğuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
+  queue_disabled: k("Bu arka plan işi bu kurulumda kapalı. Açılması için operatöre başvur."),
   user_limit_reached: k("Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç."),
   idempotency_key_reused: k("Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene."),
   idempotency_in_progress: k("Aynı istek hâlâ işleniyor. Birkaç saniye bekleyip listeyi yenile."),
@@ -245,15 +246,6 @@ export const ERROR_MESSAGES: Record<string, string> = {
   assistant_conflict: k("Aynı anda aynı adla bir asistan oluşturuldu. Sayfayı yenileyip tekrar dene."),
   capacity_full: k("Platform kapasitesi şu an dolu. Kapasite açılınca onay verilebilir."),
   embedding_unavailable: k("Arama şu an yapılamıyor. Birkaç dakika sonra tekrar dene."),
-  sandbox_busy: k("Kod çalıştırma şu an meşgul. Biraz bekleyip tekrar dene."),
-  browser_unavailable: k(
-    "Tarayıcı açılamadı. Kurumun izin verdiği alan adı yoksa Ayarlar › Güvenlik › İnternet erişimi listesine ekle; varsa biraz bekleyip tekrar dene."
-  ),
-  sandbox_file_not_found: k("Dosya bulunamadı. Kodu yeniden çalıştırıp dosyayı tekrar üret."),
-  sandbox_file_too_large: k("Dosya izin verilen boyutu aşıyor. Daha küçük bir dosyayla tekrar dene."),
-  sandbox_session_not_found: k("Kod çalıştırma oturumunun süresi doldu. Soruyu yeniden sor."),
-  sandbox_unavailable: k("Kod çalıştırma ortamına şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
-  sandbox_write_failed: k("Dosya yazılamadı; çalışma alanı dolu olabilir. Daha küçük bir dosyayla tekrar dene."),
   // genel
   validation_error: k("Bazı alanlar geçersiz. İşaretli alanları düzeltip tekrar gönder."),
   rate_limited: k("Çok fazla deneme yaptın. Biraz bekleyip tekrar dene."),
@@ -296,6 +288,9 @@ export const ERROR_MESSAGES: Record<string, string> = {
   budget_exceeded: k("Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş."),
   quota_exceeded: k("Bütçe ya da hız sınırına ulaşıldı. Sınır yenilenene kadar bekle ya da bütçeyi artır."),
   gateway_rejected: k("İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et."),
+  chat_model_not_allowed: k(
+    "Kurumunun bu modele erişimi yok ya da anahtar engellenmiş. Operatörden model iznini güncellemesini iste."
+  ),
   context_too_long: k(
     "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene."
   ),

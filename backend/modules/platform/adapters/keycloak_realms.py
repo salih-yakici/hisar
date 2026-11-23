@@ -20,7 +20,7 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.permissions import CATALOG, SYSTEM_ROLES
 from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
 from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
@@ -45,7 +45,6 @@ ADMIN_CLIENT = "hisar-realm-admin"
 ADMIN_CLIENT_ROLES = ("manage-users", "view-users", "query-users", "query-groups", "view-clients", "manage-clients",
                       "manage-identity-providers")
 OPTIONAL_PROFILE = ("firstName", "lastName")
-_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 
 
 def system_roles() -> dict[str, list[str]]:
@@ -104,10 +103,10 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
                 "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
                 "client_assertion": assertion})
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             log.warning("keycloak.provisioner_token_failed", extra={"status": r.status_code})
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         self._token, self._expires = body["access_token"], time.monotonic() + float(body.get("expires_in", 60))
         return self._token
@@ -117,11 +116,11 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
         try:
             r = await self._http.request(method, f"{self._base}/admin{path}", headers=headers, **kw)
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code not in ok:
             log.warning("keycloak.realm_call_failed", extra={"method": method, "path": path.split("?")[0],
                                                               "status": r.status_code})
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return r
 
     async def _admin(self, realm: str, method: str, path: str, ok: tuple[int, ...] = (200, 201, 204),
@@ -239,7 +238,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
     async def _client_id(self, realm: str, client_id: str) -> str:
         found = (await self._call("GET", f"/realms/{realm}/clients", params={"clientId": client_id})).json()
         if not found:
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return found[0]["id"]
 
     async def _sync_roles(self, realm: str) -> list[str]:

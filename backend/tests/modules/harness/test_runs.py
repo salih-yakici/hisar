@@ -325,7 +325,7 @@ async def test_queued_run_with_moved_or_revoked_key_fails_and_cancelled_is_skipp
 async def test_background_needs_secret_box():
     with pytest.raises(AppError) as exc:
         await service(None, box=None).start(API, {"model": "assistant:x", "input": "x", "background": True})
-    assert exc.value.code == "queue_unavailable"
+    assert (exc.value.code, exc.value.status) == ("queue_disabled", 503)
 
 
 async def test_decision_in_background_resumes_on_worker():

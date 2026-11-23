@@ -60,7 +60,7 @@ async def test_issues_summary_and_impact(scope):
                            (svc.summary(member), ("forbidden", 403)),
                            (svc.impact(member, skill=skill), ("forbidden", 403)),
                            (svc.for_assistant(member, broken.id), ("forbidden", 403)),
-                           (svc.for_assistant(other, broken.id), ("not_found", 404))):
+                           (svc.for_assistant(other, broken.id), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code

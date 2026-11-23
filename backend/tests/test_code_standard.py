@@ -103,6 +103,22 @@ def test_s4_catches_every_catalog_problem(tmp_path):
     assert found["s4_dynamic"] == Counter({("modules/m/a.py", "h"): 1})
 
 
+def test_s4_reads_the_shared_catalog_and_relay_tables(tmp_path):
+    """Katalog kodu tanımlar; aktarım izin tablosu durum verir; aktarım işlevinin gövdesi dinamik sayılmaz."""
+    root = _tree(tmp_path, {
+        "hisar_core/errors.py": ('class Shared(StrEnum):\n    GONE = "gone"\n'
+                                 'SHARED = MappingProxyType({Shared.GONE: (404, "yok")})\n'
+                                 'def relay(status, body, fallback, allow):\n    return AppError(fallback, 502)\n'),
+        "modules/m/adapters/a.py": ('ALLOW = {"gone": 410, "busy": 429}\nOTHER = {"gone": 3}\n'
+                                    'def f(r):\n    raise relay(r.status_code, r.json(), "m_unavailable", ALLOW)\n'),
+        "modules/n/b.py": '_G = ("gone", 404, "yok")\n',
+    })
+    statuses, defined, dynamic = rules.code_errors(root)
+    assert statuses["gone"] == {404, 410} and statuses["busy"] == {429}
+    assert defined["gone"] == {"hisar_core/errors.py", "modules/n/b.py"} and "busy" not in defined
+    assert dynamic == Counter()
+
+
 def test_s5_catches_same_constant_in_two_files(tmp_path):
     root = _tree(tmp_path, {"modules/a/x.py": "PAGE = 200\nOTHER = 1\n", "modules/b/y.py": "PAGE = 200\nOTHER = 2\n"})
     assert rules.s5_duplicate_constants(root) == Counter({

@@ -15,7 +15,7 @@ from modules.inference.contract import ModelCatalog
 from modules.inference.domain.providers import VLLM_HOST
 
 log = logging.getLogger("hisar.inference")
-_UNAVAILABLE = ("voice_engine_unavailable", 503, "Ses modelinin kayıt defterine ulaşılamadı; biraz sonra tekrar dene")
+_UNAVAILABLE = ("voice_engine_unavailable", 502, "Ses modelinin kayıt defterine ulaşılamadı; biraz sonra tekrar dene")
 
 
 class OmniSpeakers:

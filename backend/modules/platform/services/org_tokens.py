@@ -16,7 +16,7 @@ from dataclasses import replace
 
 import jwt
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import IdentityProviders, SessionStore
 
@@ -24,7 +24,7 @@ from modules.platform.ports import IdentityProviders, SessionStore
 # süresinden (agent_timeout_s, 180 sn) uzun pay → 5 dakikalık belirteç ~100 sn önbellekte kalır
 EXPIRY_MARGIN_S = 200
 PERMISSIONS_MAX_AGE_S = 300      # K7: Keycloak'taki değişiklik en geç belirteç ömründe geçerli
-UNAVAILABLE = "identity_unavailable"
+UNAVAILABLE = Shared.IDENTITY_UNAVAILABLE
 
 
 class OrgTokens:

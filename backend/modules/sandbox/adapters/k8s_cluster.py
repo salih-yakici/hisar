@@ -29,7 +29,7 @@ GROUP, VERSION = "extensions.agents.x-k8s.io", "v1beta1"
 CORE_GROUP = "agents.x-k8s.io"
 _MERGE = "application/merge-patch+json"          # istemci aksi hâlde JSON-Patch seçer (gövde liste ister)
 _PLURALS = {"SandboxTemplate": "sandboxtemplates", "SandboxWarmPool": "sandboxwarmpools"}
-_UNAVAILABLE = ("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı")
+_UNAVAILABLE = ("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı")
 _GONE = ("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
 
 

@@ -238,9 +238,10 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             connection = _found(await uow.mcp.get(connection_id))
         if connection.kind == "api":
-            raise AppError("validation_error", 409, "REST API bağlantısının kimliği API bağlantısı ekranından değişir")
+            raise AppError("mcp_identity_mode_mismatch", 409,
+                           "REST API bağlantısının kimliği API bağlantısı ekranından değişir")
         if connection.identity_mode == "user":
-            raise AppError("validation_error", 409,
+            raise AppError("mcp_identity_mode_mismatch", 409,
                            "Bu bağlantıda kurum kimliği yok: her kullanıcı kendi hesabını bağlar")
         card = self._catalog.get(connection.catalog_slug or "")
         kind = card.auth if card is not None else (auth or "bearer")

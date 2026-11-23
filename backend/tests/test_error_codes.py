@@ -2,14 +2,19 @@
 
 Ön yüz yarısı `frontend/src/lib/errors.test.ts`: docs/03'teki her kodun Türkçe karşılığı var. İkisi birlikte koddan
 kullanıcıya kesintisiz bir zincir kurar. Taranan: `AppError("kod", …)` ve modül düzeyinde `X = ("kod", durum, …)`
-sabitleri (`AppError(*X)` ile kullanılanlar). Dışarıdan çalışma anında gelen kodlar taranamaz; ön yüzde bilinmeyen
-kod genel mesaja düşer.
+sabitleri (`AppError(*X)` ile kullanılanlar), paylaşılan kod kataloğu ve aktarım izin tabloları. Dışarıdan çalışma
+anında gelen kodlar taranamaz; ön yüzde bilinmeyen kod genel mesaja düşer. HTTP durumu da karşılaştırılır (DZ4 adım 2,
+ADR-095): her kodun koddaki durumu docs/03'tekiyle aynı ve docs/03'te tek durum (tablo hücresi ve metin içi
+"`kod` (durum)" yazımları dahil).
 """
 from __future__ import annotations
 
 import ast
 import re
+from collections import defaultdict
 from pathlib import Path
+
+from tests import code_standard_rules as rules
 
 BACKEND = Path(__file__).resolve().parents[1]
 CONTRACT = BACKEND.parent / "docs" / "03-api-sozlesmesi.md"
@@ -51,9 +56,39 @@ def code_codes() -> dict[str, str]:
 
 def test_every_error_code_in_code_is_in_contract():
     documented = set(re.findall(r"^\| `([a-z0-9_]+)` \|", CONTRACT.read_text(encoding="utf-8"), re.MULTILINE))
-    missing = {c: where for c, where in code_codes().items() if c not in documented}
+    found = code_codes() | {c: "katalog / izin tablosu" for c in rules.code_errors(BACKEND)[0]}
+    missing = {c: where for c, where in found.items() if c not in documented}
     assert missing == {}, "docs/03 hata tablosuna satır ekle; ön yüzde Türkçe karşılığı errors.ts'e (ANAYASA §13)"
 
 
 def test_scanner_sees_codes():
     assert len(code_codes()) > 100
+
+
+INLINE = re.compile(r"`([a-z][a-z0-9_]+)`\s*\(([^)]*)\)")
+
+
+def contract_statuses() -> dict[str, set[int]]:
+    """docs/03'te kod → durumlar: HTTP sütunlu tablolar ve tablo dışındaki "`kod` (durum)" yazımları."""
+    statuses: dict[str, set[int]] = defaultdict(set)
+    for code, found in rules.doc_errors(CONTRACT)[0].items():
+        statuses[code] |= found
+    for line in CONTRACT.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("|"):
+            for m in INLINE.finditer(line):
+                statuses[m.group(1)] |= {int(n) for n in re.findall(r"\b[1-5]\d\d\b", m.group(2))}
+    return statuses
+
+
+def test_each_code_has_one_status_in_contract():
+    many = {c: sorted(s) for c, s in contract_statuses().items() if len(s) > 1}
+    assert many == {}, "docs/03: kod tek HTTP durumu taşır; iki anlamlı kod ikiye bölünür (ADR-095)"
+
+
+def test_status_in_code_matches_contract():
+    documented = contract_statuses()
+    statuses = rules.code_errors(BACKEND)[0]
+    wrong = {c: (sorted(s), sorted(documented[c])) for c, s in statuses.items() if documented.get(c)
+             and s != documented[c]}
+    assert wrong == {}, "koddaki HTTP durumu docs/03'tekiyle aynı olmalı (kod, docs)"
+

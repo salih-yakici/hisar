@@ -8,7 +8,7 @@ from uuid import UUID
 
 from apps.portal_api.views.embed import EmbedSession, clean_groups, clean_ttl, clean_visitor, new_token, token_digest
 from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.resource_access import Level
@@ -27,7 +27,6 @@ from modules.studio.contract import clean_environment, clean_origin, default_pre
 
 log = logging.getLogger("hisar.embed")
 
-_INVALID_KEY = ("invalid_api_key", 401, "API anahtarı geçersiz")
 PREVIEW_TTL_S = 600                  # portal önizlemesi 10 dakika
 _INVALID_SESSION = ("embed_session_invalid", 401, "Oturumun süresi doldu; sayfayı yenile")
 
@@ -66,17 +65,17 @@ class EmbedService:
         requested_env = clean_environment(environment)
         verified = await self._keys.verify_secret(secret) if secret else None
         if verified is None or verified.blocked or verified.purpose in INTERNAL_PURPOSES or not verified.tenant_id:
-            raise AppError(*_INVALID_KEY)
+            raise AppError.shared(Shared.INVALID_API_KEY)
         try:
             tenant_id = UUID(verified.tenant_id)
         except ValueError:
-            raise AppError(*_INVALID_KEY) from None
+            raise AppError.shared(Shared.INVALID_API_KEY) from None
         if not await self._limiter.hit(f"embed-session:{tenant_id}", self._sessions_per_minute, 60):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
         async with self._scope(tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
             if team is None or team != verified.team_id:
-                raise AppError(*_INVALID_KEY)
+                raise AppError.shared(Shared.INVALID_API_KEY)
             _require_active(tenant)
             assistant = next((a for a in await uow.assistants.list() if a.slug == assistant_slug), None)
             if assistant is None:

@@ -12,11 +12,10 @@ from urllib.parse import urlencode
 import httpx
 import jwt
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.org_token import is_tenant_realm, issuer_realm
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 
-_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
 _SESSION_ENDED = ("not_authenticated", 401, "Oturumun süresi doldu; yeniden giriş yap")
 _ALGORITHMS = ["RS256"]
@@ -115,7 +114,7 @@ class KeycloakOIDC:
         if r.status_code == 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
             raise AppError(*_INVALID)
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         id_token = body.get("id_token", "")
         claims = await self._verify(id_token)
@@ -152,7 +151,7 @@ class KeycloakOIDC:
         if r.status_code in (400, 401):       # invalid_grant: oturum kapandı, kullanıcı çıkarıldı / devre dışı
             raise AppError(*_SESSION_ENDED)
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         access = body.get("access_token", "")
         return SessionToken(access, int(body.get("expires_in") or 300), body.get("refresh_token") or refresh_token,
@@ -202,16 +201,16 @@ class KeycloakOIDC:
         try:
             r = await self._client.get(f"{self._oidc_internal}/certs")
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 
     async def _post_token(self, form: dict) -> httpx.Response:
         try:
             return await self._client.post(f"{self._oidc_internal}/token", data=form)
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
 
 
 def _strings(value) -> tuple[str, ...]:

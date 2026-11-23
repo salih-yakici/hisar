@@ -120,7 +120,7 @@ async def browser_mcp(session_id: str, request: Request, tenant_id: UUID | None 
     same_tenant(tenant_id, tenant)
     body = await request.body()
     if len(body) > MCP_BODY_MAX:
-        raise AppError("validation_error", 413, "İstek çok büyük")
+        raise AppError("payload_too_large", 413, "İstek çok büyük")
     url = await svc.browser_url(tenant, session_id)
     given = {k.lower(): v for k, v in request.headers.items()}
     stored = None if "mcp-session-id" in given else await svc.browser_session(tenant, session_id)

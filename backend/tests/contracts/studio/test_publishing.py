@@ -106,9 +106,9 @@ async def test_publish_promote_versions_restore_export(scope):
         for call, code in ((svc.publish(member, a.id, "x"), ("forbidden", 403)),
                            (svc.restore(member, a.id, 1, None), ("forbidden", 403)),
                            (svc.export_source(member, a.id, None), ("forbidden", 403)),
-                           (svc.publish(other, a.id, "x"), ("not_found", 404)),
-                           (svc.versions(other, a.id), ("not_found", 404)),
-                           (svc.promote_check(other, a.id), ("not_found", 404))):
+                           (svc.publish(other, a.id, "x"), ("assistant_not_found", 404)),
+                           (svc.versions(other, a.id), ("assistant_not_found", 404)),
+                           (svc.promote_check(other, a.id), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code

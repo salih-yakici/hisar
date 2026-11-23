@@ -12,7 +12,7 @@ from __future__ import annotations
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
 from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, RealmUserOps, realm_of
-from modules.platform.domain.roles import TenantGroup, is_role
+from modules.platform.domain.roles import GROUP_NOT_FOUND, TenantGroup, is_role
 from modules.platform.domain.sso import idp_alias
 from modules.platform.domain.sso_groups import (
     SsoLink,
@@ -25,7 +25,6 @@ from modules.platform.domain.sso_groups import (
 )
 
 PAGE = 200
-GROUP_NOT_FOUND = ("group_not_found", 404, "Grup bulunamadı")
 
 
 class RealmGroupOps(RealmUserOps):

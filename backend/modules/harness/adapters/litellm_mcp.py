@@ -15,12 +15,10 @@ from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_ses
 from mcp.types import TextContent
 
 from hisar_core.errors import AppError
-from modules.connections.contract import TOOL_OUTPUT_LIMIT
+from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, TOOL_OUTPUT_LIMIT
 from modules.harness.domain.caller import CallerKey
 
 log = logging.getLogger("hisar.agent")
-_UNREACHABLE = ("mcp_unreachable", 502, "Bağlı sisteme ulaşılamadı")
-_USER_AUTH = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
 OUTPUT_LIMIT = TOOL_OUTPUT_LIMIT              # connections sözleşmesi (HS)
 TIMEOUT_S = 40
 
@@ -67,8 +65,8 @@ class LiteLLMMcpClient:
         except Exception as exc:
             if per_user and any(k.endswith(":http401") for k in _kinds(exc)):
                 log.info("agent.mcp_user_auth_required")
-                raise AppError(*_USER_AUTH) from exc
+                raise AppError(*MCP_USER_AUTH_REQUIRED) from exc
             log.warning("agent.mcp_unreachable", extra={"errors": _kinds(exc)})     # türler ve kodlar; metin yok
-            raise AppError(*_UNREACHABLE) from exc
+            raise AppError(*MCP_UNREACHABLE) from exc
         text = "\n".join(c.text for c in result.content if isinstance(c, TextContent))
         return text[:OUTPUT_LIMIT], bool(result.isError)

@@ -48,7 +48,7 @@ from modules.voice.domain.batches import (
 from modules.voice.ports import AudioObjects, BatchStore, ItemResult
 
 log = logging.getLogger("hisar.voice")
-_NO_BOX = ("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı (VOICE_BATCH_KEY_SECRET tanımlı değil)")
+_NO_BOX = ("queue_disabled", 503, "Toplu iş bu kurulumda kapalı (VOICE_BATCH_KEY_SECRET tanımlı değil)")
 TRANSIENT = {"gateway_unavailable", "model_timeout", "speech_unavailable", "quota_exceeded"}
 ABORT = {"budget_exceeded", "invalid_api_key", "key_not_bound_to_tenant", "tenant_not_active",
          "voice_model_not_allowed", "chat_model_not_allowed", "batch_key_invalid"}

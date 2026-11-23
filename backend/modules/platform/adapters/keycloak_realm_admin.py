@@ -11,12 +11,11 @@ from collections.abc import Awaitable, Callable
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.platform.adapters.keycloak_realm_groups import RealmGroupOps
 from modules.platform.adapters.keycloak_realm_roles import RealmRoleOps
 
 log = logging.getLogger(__name__)
-_UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 
 
 class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
@@ -36,7 +35,8 @@ class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
         if cached and time.monotonic() < cached[1] - 30:
             return cached[0]
         if self._sign is None:
-            raise AppError("identity_unavailable", 502, "Kurum realm'i yönetimi kasa ister (portal-client anahtarı)")
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE,
+                                  "Kurum realm'i yönetimi kasa ister (portal-client anahtarı)")
         now = int(time.time())
         assertion = await self._sign({"iss": self.CLIENT, "sub": self.CLIENT, "aud": f"{self._public}/realms/{realm}",
                                       "jti": str(uuid.uuid4()), "iat": now, "exp": now + 60})
@@ -46,10 +46,10 @@ class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
                 "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
                 "client_assertion": assertion})
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
             log.warning("keycloak.realm_admin_token_failed", extra={"realm": realm, "status": r.status_code})
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         self._tokens[realm] = (body["access_token"], time.monotonic() + float(body.get("expires_in", 60)))
         return body["access_token"]
@@ -60,9 +60,9 @@ class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
         try:
             r = await self._http.request(method, f"{self._base}/admin{path}", headers=headers, **kw)
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
         if r.status_code not in ok:
             log.warning("keycloak.realm_user_call_failed", extra={"method": method, "path": path.split("?")[0],
                                                                    "status": r.status_code})
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return r

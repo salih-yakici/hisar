@@ -1,0 +1,65 @@
+"""Model geçidi (LiteLLM) hata eşlemesinin tek tablosu (DZ4 adım 2, ADR-095; plan §C)."""
+from __future__ import annotations
+
+import httpx
+import pytest
+
+from hisar_core.errors import AppError, Shared
+from hisar_core.gateway_errors import raise_for_status, send
+
+BUDGET = {"error": {"type": "budget_exceeded", "message": "Budget has been exceeded! team-1"}}
+BLOCK = {"error": {"message": "Content blocked: pattern", "provider_specific_fields": {"pattern": "tckn"}}}
+WORD = {"error": {"message": "Content blocked: word"}}
+CONTEXT = {"error": {"type": "ContextWindowExceededError", "message": "maximum context length is 8192"}}
+
+
+@pytest.mark.parametrize(("status", "body", "expected"), [
+    (401, {}, ("chat_model_not_allowed", 403)),
+    (403, {}, ("chat_model_not_allowed", 403)),
+    (429, BUDGET, ("budget_exceeded", 429)),
+    (429, {}, ("quota_exceeded", 429)),
+    (408, {}, ("model_timeout", 504)),
+    (504, {}, ("model_timeout", 504)),
+    (400, CONTEXT, ("context_too_long", 400)),
+    (500, CONTEXT, ("context_too_long", 400)),
+    (503, {}, ("gateway_unavailable", 502)),
+    (400, BLOCK, ("content_blocked", 400)),
+    (400, BUDGET, ("budget_exceeded", 429)),
+    (400, {"error": {"message": "Invalid model team-x"}}, ("gateway_rejected", 400)),
+    (404, {}, ("gateway_rejected", 400)),
+])
+def test_one_table(status, body, expected):
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(status, json=body), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert (e.value.code, e.value.status) == expected
+    assert "team" not in e.value.message                                # ham LiteLLM mesajı aktarılmaz
+
+
+def test_ok_passes_and_denied_is_the_callers_code():
+    raise_for_status(httpx.Response(200, json={}), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(401, json={}), denied=Shared.VOICE_MODEL_NOT_ALLOWED)
+    assert (e.value.code, e.value.status) == ("voice_model_not_allowed", 403)
+
+
+def test_guardrail_label_in_details_word_list_hidden():
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json=BLOCK), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.details == [{"field": "rule", "issue": "TCKN"}]
+    with pytest.raises(AppError) as e:
+        raise_for_status(httpx.Response(400, json=WORD), denied=Shared.CHAT_MODEL_NOT_ALLOWED)
+    assert e.value.details == [{"field": "rule", "issue": "word"}]
+
+
+async def test_send_maps_timeout_and_transport_errors():
+    def timeout(request):
+        raise httpx.ReadTimeout("yavaş")
+
+    def down(request):
+        raise httpx.ConnectError("yok")
+
+    for handler, code in ((timeout, "model_timeout"), (down, "gateway_unavailable")):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url="http://litellm") as http:
+            with pytest.raises(AppError) as e:
+                await send(http, http.build_request("POST", "/v1/chat/completions"))
+        assert e.value.code == code

@@ -10,6 +10,7 @@ from hisar_core.errors import AppError
 from modules.voice.contract import CENTRAL_DOMAINS, LEXICON_KINDS, CentralInput, LexiconEntry, LexiconInput
 
 TERM_MAX, READING_MAX, NOTE_MAX = 80, 200, 200
+CENTRAL_TERM_EXISTS = ("central_term_exists", 409, "Bu yazılış merkezi sözlükte zaten var")
 PROMPT_TERMS_MAX = 600                  # ipucu metninde kurum terimlerine ayrılan pay (Whisper ~224 token)
 _TERM = re.compile(r"[\wÇĞİÖŞÜçğıöşü][\w\s.&+/'’\-ÇĞİÖŞÜçğıöşü]*", re.UNICODE)
 

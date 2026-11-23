@@ -21,6 +21,9 @@ from hisar_core.processes import PORTAL_APP
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
 # (api-bridge) aynı sınırı uygular.
 TOOL_OUTPUT_LIMIT = 8000
+# MCP aracı hata kodları (araç okuma ve çağırma; harness da kullanır): tek tanım
+MCP_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
+MCP_USER_AUTH_REQUIRED = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")
 
 
 # --- Okuma sözleşmesi: harness'in araç kataloğu ve kurum kuralları (HS adım 4a) ----------------------------------

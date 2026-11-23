@@ -11,7 +11,7 @@ from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.crypto import Crypto, make_crypto, make_signer
 from hisar_core.durable import DbosJobResults, DbosJobs
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import JobEvents, JobResults
 from hisar_core.limits.catalog import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
@@ -103,7 +103,8 @@ def build_identity_providers(http) -> RealmIdentityProviders:
 
     def tenant_realm(realm: str) -> KeycloakOIDC:
         if signer is None:
-            raise AppError("identity_unavailable", 502, "Kurum realm'i girişi kasa ister (portal-client anahtarı)")
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE,
+                                  "Kurum realm'i girişi kasa ister (portal-client anahtarı)")
         return KeycloakOIDC(http, public_url=s.keycloak_public_url, internal_url=s.keycloak_backchannel_url,
                             realm=realm, client_id=REQUESTER, client_secret="",
                             redirect_uri=f"{s.portal_api_url}/auth/callback", post_logout_uri=f"{s.portal_url}/",
@@ -313,7 +314,7 @@ def api_bridge(state) -> ApiBridge | None:
 def get_api_bridge(request: Request) -> ApiBridge:
     bridge = api_bridge(request.app.state)
     if bridge is None:
-        raise AppError("api_bridge_unavailable", 503,
+        raise AppError("api_bridge_disabled", 503,
                        "REST API bağlantısı bu kurulumda kapalı (API_BRIDGE_SECRET, API_BRIDGE_TOKEN)")
     return bridge
 
@@ -326,7 +327,7 @@ def get_job_results(request: Request) -> JobResults:
 def get_api_secret_box() -> Crypto:
     crypto = make_crypto("api-secrets", get_portal_settings().api_secrets_key)     # kasada transit (SG F1.7)
     if crypto is None:
-        raise AppError("api_bridge_unavailable", 503, "REST API bağlantısı bu kurulumda kapalı (API_SECRETS_KEY)")
+        raise AppError("api_bridge_disabled", 503, "REST API bağlantısı bu kurulumda kapalı (API_SECRETS_KEY)")
     return crypto
 
 

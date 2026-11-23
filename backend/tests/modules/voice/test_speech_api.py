@@ -115,9 +115,9 @@ async def test_local_backend_has_no_audio_roles_and_answers_503():
     client, _ = _client("ollama")
     async with client as c:
         r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba"})
-        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_disabled")
         r = await c.post("/v1/audio/transcriptions", headers=AUTH, files={"file": ("a.wav", b"RIFF", "audio/wav")})
-        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+        assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_disabled")
         assert (await c.get("/v1/audio/voices", headers=AUTH)).json() == {"voices": []}
 
 

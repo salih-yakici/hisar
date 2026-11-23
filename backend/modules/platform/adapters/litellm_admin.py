@@ -8,13 +8,12 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.inference.contract import ModelCatalog
 from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_PURPOSE
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 _PAGE = 100
 
 
@@ -56,7 +55,7 @@ class LiteLLMAdmin:
             body["models"] = self._models.customer_names()
         r = await self._request("POST", "/team/new", json=body)
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return r.json()["team_id"]
 
     def _embedding_name(self) -> str:
@@ -90,7 +89,7 @@ class LiteLLMAdmin:
     async def _find_team(self, tenant_id: UUID) -> str | None:
         r = await self._request("GET", "/team/list")
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return next((t["team_id"] for t in r.json()
                      if (t.get("metadata") or {}).get("tenant_id") == str(tenant_id)), None)
 
@@ -98,7 +97,7 @@ class LiteLLMAdmin:
         try:
             return await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
 
     # --- askıya alma (security Z8): key/block anında etkili, team/block ~45 sn (ölçüldü) ---
 
@@ -246,4 +245,4 @@ class LiteLLMAdmin:
     @staticmethod
     async def _ok(r: httpx.Response) -> None:
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)

@@ -56,7 +56,7 @@ async def test_settings_admin_only_and_tenant_scoped(client, idp, world):
     assert (await client.get(f"/assistants/{a['id']}/embed")).status_code == 403
     await _setup(client, idp, world, "rakip")
     r = await client.put(f"/assistants/{a['id']}/embed", json={"enabled": False}, headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (404, "not_found")
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
 
 
 async def test_backend_opens_session_with_api_key(client, idp, world, gateway, embed_sessions):

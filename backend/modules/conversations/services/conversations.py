@@ -11,7 +11,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.conversations.contract import (
@@ -36,7 +36,7 @@ from modules.conversations.domain.conversation import (
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
 from modules.conversations.ports import ConversationsScope
 
-_NOT_FOUND = ("not_found", 404, "Konuşma bulunamadı")
+_NOT_FOUND = "Konuşma bulunamadı"
 
 
 class ConversationService:
@@ -55,14 +55,14 @@ class ConversationService:
         async with self._scope(actor.tenant_id) as uow:
             conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
             if conversation is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             return conversation, await uow.conversations.messages(conversation.id)
 
     async def delete(self, actor: Principal, conversation_id: UUID) -> None:
         async with self._scope(actor.tenant_id) as uow:
             user_id = await _user_id(uow, actor)
             if not await uow.conversations.delete(user_id, conversation_id):
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             await uow.audit.append("conversation.deleted", detail={"count": 1}, actor_type="user", user_id=user_id)
 
     async def delete_all(self, actor: Principal) -> int:
@@ -125,7 +125,7 @@ class ConversationService:
         async with self._scope(actor.tenant_id) as uow:
             conversation = await uow.conversations.get(await _user_id(uow, actor), conversation_id)
             if conversation is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             return await uow.attachments.for_conversation(conversation.id)
 
     async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict]:
@@ -160,7 +160,7 @@ class ConversationService:
             if conversation_id is not None:
                 conversation = await uow.conversations.get(user_id, conversation_id)
                 if conversation is None or conversation.target != target:
-                    raise AppError(*_NOT_FOUND)
+                    raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
                 limit = limits[Limit.CONVERSATION_MESSAGES_MAX]
                 if conversation.message_count + 2 > limit:
                     raise AppError("conversation_full", 409, "Konuşma ileti sınırına ulaştı; yeni sohbet başlat")

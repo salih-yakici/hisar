@@ -18,14 +18,15 @@ UPLOAD_BODY = {"requestBody": {"required": True, "content": {"multipart/form-dat
 
 
 @asynccontextmanager
-async def single_file(request: Request, max_bytes: int, too_large: tuple[str, str],
+async def single_file(request: Request, max_bytes: int, too_large: AppError,
                       overhead: int = MULTIPART_OVERHEAD) -> AsyncIterator[UploadFile]:
-    """`too_large`: (hata kodu, ileti) — 413. Dosyanın kendisi sınırı ayrıca aşabilir; içeriği okuyan denetler."""
+    """`too_large`: sınır aşılınca dönen 413 hatası (uca özgü kod). Dosyanın kendisi sınırı ayrıca aşabilir; içeriği
+    okuyan denetler."""
     length = request.headers.get("content-length")
     if length is None or not length.isdigit():
         raise AppError("validation_error", 422, "Content-Length gerekli")
     if int(length) > max_bytes + overhead:
-        raise AppError(too_large[0], 413, too_large[1])
+        raise too_large
     form = await request.form(max_files=1, max_fields=1)
     try:
         file = form.get("file")

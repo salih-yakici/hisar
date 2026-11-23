@@ -13,7 +13,7 @@ kapatma) şuna dayanır:
   başarıda belirteç geçide kişinin kimliğiyle gider, Hisar'da yalnızca bağ kaydı ve denetim kaydı; kullanıcı kipindeki
   bekleyen bağlantıyı yönetici bağlarsa katalog onun hesabıyla okunur;
 - olmayan / başka kurumun / üyeye onaysız / grubu dışındaki bağlantı `not_found` 404; kurum kimlikli bağlantı 409
-  (`validation_error`), reddedilmiş bağlantı `mcp_not_approved` 409;
+  (`mcp_identity_mode_mismatch`), reddedilmiş bağlantı `mcp_not_approved` 409;
 - "Bağlı hesaplarım": yalnızca onaylı kullanıcı / karma kip ve kişinin kullanabildiği bağlantılar, bağlanma zamanıyla;
   sayılar ve kapatma `connections.manage` ister (403); kapatma bütün belirteçleri geçitten siler, bağları kaldırır,
   denetimde yalnızca sayı.
@@ -130,7 +130,7 @@ async def test_oauth_start_refusals(scope, redis):
                                      (scope.actor(scope.globex), user.id, ("not_found", 404)),
                                      (member, pending.id, ("not_found", 404)),          # üyeye onaysız görünmez
                                      (member, grouped.id, ("not_found", 404)),          # grubu dışında
-                                     (owner, tenant.id, ("validation_error", 409)),
+                                     (owner, tenant.id, ("mcp_identity_mode_mismatch", 409)),
                                      (owner, rejected.id, ("mcp_not_approved", 409))):
             with pytest.raises(AppError) as e:
                 await flow.start(actor, cid, None)

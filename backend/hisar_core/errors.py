@@ -1,8 +1,16 @@
-"""Ortak hata biçimi: {"error": {"code", "message", "request_id"}} (docs/03) + istek logu (ADR-016)."""
+"""Ortak hata biçimi: {"error": {"code", "message", "request_id"}} (docs/03) + istek logu (ADR-016).
+
+Paylaşılan altyapı kodlarının kataloğu (`Shared`, `SHARED`) ve iç servis hatasının aktarım kuralı (`relay`) burada
+(DZ4 adım 2, ADR-095). Modüle özgü kodlar ve aktarım izin tabloları modülde kalır (B6); her kodun tek HTTP durumu
+taşıdığını kod standardı S4 testi denetler (`tests/code_standard_rules.py`)."""
 import logging
 import re
 import time
 import uuid
+from collections.abc import Mapping
+from enum import StrEnum
+from http import HTTPStatus
+from types import MappingProxyType
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -25,6 +33,45 @@ def bind_tenant(request: Request, tenant_id: object) -> None:
 _REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 
 
+class Shared(StrEnum):
+    """Birden çok modülün paylaştığı altyapı hata kodları (ADR-095). İş kavramı taşıyan kod buraya girmez (B6)."""
+
+    NOT_FOUND = "not_found"
+    INVALID_API_KEY = "invalid_api_key"
+    IDENTITY_UNAVAILABLE = "identity_unavailable"
+    GATEWAY_UNAVAILABLE = "gateway_unavailable"
+    GATEWAY_REJECTED = "gateway_rejected"
+    MODEL_TIMEOUT = "model_timeout"
+    CONTEXT_TOO_LONG = "context_too_long"
+    CONTENT_BLOCKED = "content_blocked"
+    BUDGET_EXCEEDED = "budget_exceeded"
+    QUOTA_EXCEEDED = "quota_exceeded"
+    CHAT_MODEL_NOT_ALLOWED = "chat_model_not_allowed"
+    VOICE_MODEL_NOT_ALLOWED = "voice_model_not_allowed"
+
+
+# Kod → (HTTP durumu, varsayılan mesaj); docs/03 hata tablolarıyla aynı (tests/test_error_codes.py)
+SHARED: Mapping[Shared, tuple[int, str]] = MappingProxyType({
+    Shared.NOT_FOUND: (404, "Bulunamadı"),
+    Shared.INVALID_API_KEY: (401, "API anahtarı geçersiz"),
+    Shared.IDENTITY_UNAVAILABLE: (502, "Kimlik sağlayıcıya ulaşılamıyor"),
+    Shared.GATEWAY_UNAVAILABLE: (502, "Model geçidine ulaşılamıyor"),
+    Shared.GATEWAY_REJECTED: (400, "İstek model geçidi tarafından reddedildi"),
+    Shared.MODEL_TIMEOUT: (504, "Model zamanında yanıt vermedi"),
+    Shared.CONTEXT_TOO_LONG: (400, "Konuşma ve dokümanlar modelin bağlam sınırını aşıyor"),
+    Shared.CONTENT_BLOCKED: (400, "İleti kurumun koruma kuralına takıldı"),
+    Shared.BUDGET_EXCEEDED: (429, "Bütçe doldu; dönem başında yenilenir"),
+    Shared.QUOTA_EXCEEDED: (429, "Hız sınırı aşıldı"),
+    Shared.CHAT_MODEL_NOT_ALLOWED: (403, "Kurumun bu modele erişim izni yok"),
+    Shared.VOICE_MODEL_NOT_ALLOWED: (403, "Bu anahtarın ses modeline erişim izni yok"),
+})
+
+RELAY_STATUS = 502              # aktarılamayan iç servis hatası: üst servis bozuk yanıt verdi (ADR-095)
+RELAY_MESSAGE_MAX = 200
+RELAY_DETAILS_MAX = 10
+_DETAIL_TEXT = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
+
+
 class AppError(Exception):
     """`details`: istemcinin gösterebileceği yapılandırılmış ek bilgi ({field, issue}), ör. koruma kuralının
     etiketi ({"field": "rule", "issue": "TCKN"}). İçerik ya da iç ayrıntı buraya yazılmaz."""
@@ -34,6 +81,33 @@ class AppError(Exception):
         super().__init__(code)
         self.code, self.status, self.message = code, status, message or code
         self.details = details or []
+
+    @classmethod
+    def shared(cls, code: Shared, message: str | None = None,
+               details: list[dict[str, str]] | None = None) -> "AppError":
+        """Paylaşılan altyapı kodu: durum katalogdan (`SHARED`), mesaj verilmezse varsayılanı."""
+        status, default = SHARED[code]
+        return cls(code.value, status, message or default, details)
+
+
+def relay(status: int, body: object, fallback: str, allow: Mapping[str, int]) -> AppError:
+    """İç servisin hata gövdesini (`{"error": {code, message, details}}`) aktarır (ADR-095):
+    - yalnızca çağıranın izin tablosundaki (`allow`, modülde tanımlı) kod geçer, durumu tablodan;
+    - yukarının 5xx'i, tanınmayan kod ya da okunamayan gövde `fallback` (502);
+    - mesaj iç servisin metnidir (bizim metnimiz), kesilerek; `details` yalnızca süzülmüş {field, issue}."""
+    error = body.get("error") if isinstance(body, dict) and status < HTTPStatus.INTERNAL_SERVER_ERROR else None
+    code = error.get("code") if isinstance(error, dict) else None
+    if not isinstance(error, dict) or not isinstance(code, str) or code not in allow:
+        return AppError(fallback, RELAY_STATUS, f"İç servis yanıtı kullanılamadı (HTTP {status})")
+    message = str(error.get("message") or "")[:RELAY_MESSAGE_MAX]
+    return AppError(code, allow[code], message, _relayed_details(error.get("details")))
+
+
+def _relayed_details(raw: object) -> list[dict[str, str]]:
+    items = raw if isinstance(raw, list) else []
+    return [{"field": d["field"], "issue": d["issue"]} for d in items
+            if isinstance(d, dict) and all(isinstance(d.get(k), str) and _DETAIL_TEXT.fullmatch(d[k])
+                                           for k in ("field", "issue"))][:RELAY_DETAILS_MAX]
 
 
 def _body(code: str, message: str, request_id: str, details: list[dict[str, str]] | None = None) -> dict:

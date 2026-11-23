@@ -7,7 +7,7 @@ istemcisiyle) aynı testten geçer. Süren koşu ve görev sayımı harness'in `
 Kullanıcı tarafı — portal (asistan ayarları, arşiv), gömme oturumu ve olay tüketicileri şuna dayanır:
 - hazır avatar `preset:<ikon>-<ton>` (bilinmeyen `avatar_invalid` 422); yüklenen görsel 256×256 WebP saklanır,
   `upload:<sha kısaltması>` görünür, en çok 1 MB (`avatar_too_large` 413); varsayılana dönünce görsel silinir
-  (`not_found` 404); avatarı kullanan görür, değiştirmek `düzenler` (403);
+  (`not_found` 404; olmayan asistan `assistant_not_found`); avatarı kullanan görür, değiştirmek `düzenler` (403);
 - gömme ayarı satır yoksa kapalı; açmak için yayın (`assistant_not_published` 409), test ortamı için test sürümü
   (`environment_empty` 409), pencerede yazma için asistanda onaylı yazma (422); adresler temizlenir;
 - arşiv etkisi: süren koşu, görev, alt asistan olarak kullananlar, gömme açık mı, API çağrısı; arşivle / çıkar
@@ -66,8 +66,8 @@ async def test_avatar(scope):
                             ("avatar_invalid", 422)),
                            (svc.set_avatar_preset(member, a.id, preset), ("forbidden", 403)),
                            (svc.reset_avatar(member, a.id), ("forbidden", 403)),
-                           (svc.avatar_image(other, a.id), ("not_found", 404)),
-                           (svc.reset_avatar(other, a.id), ("not_found", 404))):
+                           (svc.avatar_image(other, a.id), ("assistant_not_found", 404)),
+                           (svc.reset_avatar(other, a.id), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code
@@ -104,8 +104,8 @@ async def test_embed_settings(scope):
                            (svc.save_embed_settings(owner, live.id, True, ["ftp://a.test"]), ("validation_error", 422)),
                            (svc.save_embed_settings(member, live.id, False, []), ("forbidden", 403)),
                            (svc.embed_settings(member, live.id), ("forbidden", 403)),
-                           (svc.embed_settings(other, live.id), ("not_found", 404)),
-                           (svc.save_embed_settings(other, live.id, False, []), ("not_found", 404))):
+                           (svc.embed_settings(other, live.id), ("assistant_not_found", 404)),
+                           (svc.save_embed_settings(other, live.id, False, []), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code
@@ -143,8 +143,8 @@ async def test_archive_unarchive_delete(scope):
             await uow.assistants.update(b.id, b.name, None, Definition("strong", "Sorma", ()))
 
         for call, code in ((svc.archive(member, a.id), ("forbidden", 403)), (svc.impact(member, a.id), ("forbidden", 403)),
-                           (svc.archive(other, a.id), ("not_found", 404)), (svc.impact(other, a.id), ("not_found", 404)),
-                           (svc.delete(other, a.id), ("not_found", 404))):
+                           (svc.archive(other, a.id), ("assistant_not_found", 404)), (svc.impact(other, a.id), ("assistant_not_found", 404)),
+                           (svc.delete(other, a.id), ("assistant_not_found", 404))):
             with pytest.raises(AppError) as e:
                 await call
             assert _code(e) == code

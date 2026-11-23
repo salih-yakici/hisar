@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.platform.contract import AuditLogFor
 from modules.voice.contract import ConsentState, VoiceDraft, VoiceProfile
 from modules.voice.domain.library import ACTIVE, MAX_ATTEMPTS
@@ -26,7 +26,7 @@ _SELECT = f"""SELECT {_COLS} FROM voice_profiles p LEFT JOIN LATERAL (
              SELECT status, expires_at, score, decided_at FROM voice_consents
              WHERE tenant_id = p.tenant_id AND voice_id = p.id ORDER BY created_at DESC LIMIT 1) c ON true"""
 _EXISTS = ("voice_exists", 409, "Bu adla bir ses zaten var")
-_NOT_FOUND = ("not_found", 404, "Ses bulunamadı")
+_NOT_FOUND = "Ses bulunamadı"
 
 
 def _record(r) -> VoiceRecord:
@@ -45,7 +45,7 @@ class PgVoiceStore:
         row = (await s.execute(text(_SELECT + " WHERE p.tenant_id = :t AND p.id = :i"),
                                {"t": tenant_id, "i": voice_id})).one_or_none()
         if row is None:
-            raise AppError(*_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
         return _record(row)
 
     async def _log(self, s: AsyncSession, tenant_id: UUID, action: str, voice_id: UUID, actor: str,
@@ -118,7 +118,7 @@ class PgVoiceStore:
                     {"t": tenant_id, "i": voice_id, "n": draft.name, "d": draft.description,
                      "o": draft.owner_name, "k": list(draft.allowed_keys)})).scalar_one_or_none()
                 if found is None:
-                    raise AppError(*_NOT_FOUND)
+                    raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
                 await self._log(s, tenant_id, "voice.updated", voice_id, actor)
                 return (await self._one(s, tenant_id, voice_id)).profile
         except IntegrityError:

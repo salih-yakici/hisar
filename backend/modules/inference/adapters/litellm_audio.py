@@ -6,14 +6,13 @@ okunur, geçit ileride akıtırsa kod değişmez."""
 from __future__ import annotations
 
 from collections.abc import Mapping
+from http import HTTPStatus
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import Shared
+from hisar_core.gateway_errors import raise_for_status, send
 from modules.inference.contract import AudioStream
-
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidi yanıt vermiyor")
-_TIMEOUT = ("model_timeout", 504, "Ses modeli zamanında yanıt vermedi")
 
 
 class LiteLLMAudio:
@@ -26,15 +25,15 @@ class LiteLLMAudio:
         request = self._http.build_request(
             "POST", f"{self._base}/v1/audio/transcriptions", headers=_auth(key), timeout=self._timeout,
             data={"model": model, **fields}, files={"file": (filename, audio, content_type)})
-        response = await _send(self._http, request)
+        response = await send(self._http, request)
         _raise_for_status(response)
         return response.content, response.headers.get("content-type", "application/json")
 
     async def speech(self, key: str, model: str, body: Mapping[str, object]) -> AudioStream:
         request = self._http.build_request("POST", f"{self._base}/v1/audio/speech", headers=_auth(key),
                                            timeout=self._timeout, json={"model": model, **body})
-        response = await _send(self._http, request, stream=True)
-        if response.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        response = await send(self._http, request, stream=True)
+        if response.status_code != HTTPStatus.OK:
             await response.aread()
             await response.aclose()
             _raise_for_status(response)
@@ -42,41 +41,10 @@ class LiteLLMAudio:
                            response.aclose)
 
 
-async def _send(http: httpx.AsyncClient, request: httpx.Request, stream: bool = False) -> httpx.Response:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
-    try:
-        return await http.send(request, stream=stream)
-    except httpx.TimeoutException as exc:
-        raise AppError(*_TIMEOUT) from exc
-    except httpx.HTTPError as exc:
-        raise AppError(*_UNAVAILABLE) from exc
-
-
 def _raise_for_status(r: httpx.Response) -> None:
-    """LiteLLM yanıtı → AppError (docs/03 hata kodları). Anahtar voice-service'te doğrulandı: geçidin 401 / 403'ü
-    anahtarın bu modele izni olmadığı demektir."""
-    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        return
-    if r.status_code in (401, 403):
-        raise AppError("voice_model_not_allowed", 403, "Bu anahtarın ses modeline erişim izni yok")
-    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        if _is_budget(r):
-            raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
-        raise AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
-    if r.status_code in (408, 504):
-        raise AppError(*_TIMEOUT)
-    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError(*_UNAVAILABLE)
-    if _is_budget(r):           # LiteLLM bütçe aşımını 400 ile de döndürebiliyor
-        raise AppError("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
-    raise AppError("gateway_rejected", 400, "Ses isteği model geçidi tarafından reddedildi")
-
-
-def _is_budget(r: httpx.Response) -> bool:
-    try:
-        error = r.json().get("error") or {}
-    except ValueError:
-        return False
-    return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
+    """Anahtar voice-service'te doğrulandı: geçidin 401 / 403'ü anahtarın bu modele izni olmadığı demektir (tek
+    eşleme: hisar_core.gateway_errors)."""
+    raise_for_status(r, denied=Shared.VOICE_MODEL_NOT_ALLOWED)
 
 
 def _auth(key: str) -> dict[str, str]:

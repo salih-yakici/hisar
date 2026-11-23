@@ -308,13 +308,14 @@ async def test_browser_session_needs_allowlist_proxy_and_image():
                                                                                   browser=True)
     assert cluster.env["HTTPS_PROXY"].startswith("http://hisar:")
     assert cluster.ensured[0][1].count("SandboxTemplate") == 3                  # ağsız, ağlı, tarayıcılı
-    for domains, images, egress in ((None, BROWSER_IMAGES, True), (["a.com"], IMAGES, True),
-                                    (["a.com"], BROWSER_IMAGES, False)):
+    for domains, images, egress, code in ((None, BROWSER_IMAGES, True, "browser_not_configured"),
+                                          (["a.com"], IMAGES, True, "browser_disabled"),
+                                          (["a.com"], BROWSER_IMAGES, False, "browser_disabled")):
         other = AgentSandboxSessions(FakeSandboxCluster(), images, CAPS, 100, 1000,
                                      egress=Egress("10.43.200.53:3128", "s" * 40) if egress else None)
         with pytest.raises(AppError) as exc:
             await other.open(tenant, BIG, 2, domains, browser=True)
-        assert exc.value.code == "browser_unavailable"
+        assert exc.value.code == code
     with pytest.raises(AppError):
         await svc.open(tenant, LIM, 2, ["a.com"], browser=True)               # sınır küçük
 

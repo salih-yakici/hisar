@@ -65,7 +65,7 @@ async def test_catalog_create_get_list_update(scope):
         assert (await svc.get(member, a.id)).id == a.id                     # kullanır yeter
         with pytest.raises(AppError) as e:
             await svc.get(other, a.id)                                       # başka kurum: varlık sızmaz
-        assert _code(e) == ("not_found", 404)
+        assert _code(e) == ("assistant_not_found", 404)
         assert {a.id, b.id} <= {x.id for x in await svc.list(owner)}
         assert a.id not in {x.id for x in await svc.list(member)}           # yayınlanmamış: kullanan görmez
         assert a.id not in {x.id for x in await svc.list(other)}
@@ -79,7 +79,7 @@ async def test_catalog_create_get_list_update(scope):
         assert _code(e) == ("forbidden", 403)
         with pytest.raises(AppError) as e:
             await svc.update(other, a.id, name, None, new, [])
-        assert _code(e) == ("not_found", 404)
+        assert _code(e) == ("assistant_not_found", 404)
 
 
 async def test_set_access_levels(scope):
@@ -94,7 +94,7 @@ async def test_set_access_levels(scope):
         assert (got.allowed_groups, got.view_groups, got.edit_groups) == (("satis",), (), ("satis/yonetici",))
         with pytest.raises(AppError) as e:
             await svc.get(outsider, a.id)
-        assert _code(e) == ("not_found", 404)
+        assert _code(e) == ("assistant_not_found", 404)
         assert (await svc.get(insider, a.id)).id == a.id
         got = await svc.set_access(owner, a.id, AssistantLevels([]))       # verilmeyen kademe değişmez
         assert (got.allowed_groups, got.edit_groups) == ((), ("satis/yonetici",))
@@ -105,7 +105,7 @@ async def test_set_access_levels(scope):
             assert _code(e) == code
         with pytest.raises(AppError) as e:
             await svc.set_access(scope.actor(scope.globex), a.id, AssistantLevels([]))
-        assert _code(e) == ("not_found", 404)
+        assert _code(e) == ("assistant_not_found", 404)
 
 
 async def test_template_update_apply_and_dismiss(scope):

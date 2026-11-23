@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from hisar_core.crypto import Crypto
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
@@ -25,7 +25,7 @@ from modules.connections.ports import ConnectionsScope, McpGateway, OAuthFlows, 
 
 log = logging.getLogger("hisar.mcp")
 _STATE = ("mcp_oauth_state_invalid", 400, "Bağlantı isteğinin süresi doldu ya da geçersiz; yeniden bağla")
-_NOT_FOUND = ("not_found", 404, "Bağlantı bulunamadı")
+_NOT_FOUND = "Bağlantı bulunamadı"
 
 
 class McpOAuthFlow:
@@ -47,11 +47,12 @@ class McpOAuthFlow:
             client = await uow.mcp.oauth_client(connection.id) if connection else None
         manager = actor.can(Perm.CONNECTIONS_MANAGE)
         if connection is None or (connection.status != "approved" and not manager) or not may_link(actor, connection):
-            raise AppError(*_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
         if connection.status == "rejected":
             raise AppError("mcp_not_approved", 409, "Bağlantı reddedilmiş; yeniden bağla")
         if connection.identity_mode == "tenant" or client is None:
-            raise AppError("validation_error", 409, "Bu bağlantı kurum hesabıyla çalışır; kişisel bağlantı gerekmez")
+            raise AppError("mcp_identity_mode_mismatch", 409,
+                           "Bu bağlantı kurum hesabıyla çalışır; kişisel bağlantı gerekmez")
         verifier, challenge = pkce()
         state = new_state()
         await self._flows.put(state, FlowState(str(actor.tenant_id), str(connection.id), actor.subject, verifier,
@@ -83,7 +84,7 @@ class McpOAuthFlow:
         if connection is None or client is None:
             raise AppError(*_STATE)
         if not may_link(actor, connection):            # akış sürerken gruptan çıktı
-            raise AppError(*_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
         secret = await self._box.open(client.client_secret_enc, f"oauth:{connection_id}") if client.client_secret_enc \
             else None
         tokens = await self._oauth.exchange(client, secret, code, flow.verifier, self._redirect_uri, connection.url)

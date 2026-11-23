@@ -129,7 +129,7 @@ class Sandboxes(Protocol):
                    browser: bool = False, key: str | None = None) -> SandboxSession:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
         """`domains`: ağ izin listesi (ADR-053); boş = ağsız. `workspace`: konuşmanın kalıcı alanı; destekleniyorsa
         oturum o alanda açılır (`persistent`), kapanınca askıya alınır. Konuşmanın alanı başka çalıştırmada açıksa
-        `sandbox_busy`. `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_unavailable`);
+        `sandbox_busy`. `browser` (TA, ADR-078): tarayıcılı oturum — izin listesi şart (`browser_not_configured`);
         `key` verilirse konuşmaya bağlı: aynı anahtarla açık oturum sürer (`resumed`), onay beklerken sayfa kalır."""
         ...
 

@@ -16,8 +16,9 @@ from modules.platform.domain.roles import (
     require_can_define,
     require_can_grant_to_user,
     require_can_view,
+    require_group_capacity,
     require_mutable,
-    require_within,
+    require_role_capacity,
 )
 
 T = uuid.uuid4()
@@ -97,5 +98,7 @@ def test_viewing_roles_is_admin_default():
 
 
 def test_limits():
-    require_within(49, 50, "role_limit_reached", "Rol")
-    assert _code(require_within, 50, 50, "role_limit_reached", "Rol") == "role_limit_reached"
+    require_role_capacity(49, 50)
+    assert _code(require_role_capacity, 50, 50) == "role_limit_reached"
+    require_group_capacity(49, 50)
+    assert _code(require_group_capacity, 50, 50) == "group_limit_reached"

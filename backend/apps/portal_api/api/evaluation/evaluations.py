@@ -28,6 +28,7 @@ from apps.portal_api.api.studio.assistants import _definition_in
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.wiring.conversations import get_feedback_service
 from apps.portal_api.wiring.evaluation import get_evaluation_service
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.conversations.contract import ChatStep, FeedbackLoop
 from modules.evaluation.contract import CaseResult, EvalCase, EvalRun, Evaluations, MockSpec, ToolExpectation
@@ -98,7 +99,7 @@ async def replace_cases(assistant_id: UUID, body: EvalCasesIn, principal: Princi
 async def import_cases(assistant_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                        svc: Evaluations = Depends(get_evaluation_service)):
     """Excel/CSV'yi okur ve doğrular; KAYDETMEZ (arayüz tabloya ekler, kullanıcı kaydeder)."""
-    too_large = ("payload_too_large", f"Dosya en fazla {IMPORT_MAX_BYTES // (1024 * 1024)} MB")
+    too_large = AppError("payload_too_large", 413, f"Dosya en fazla {IMPORT_MAX_BYTES // (1024 * 1024)} MB")
     async with single_file(request, IMPORT_MAX_BYTES, too_large, overhead=0) as file:
         cases = await svc.import_cases(principal, assistant_id, file.filename or "", await file.read())
     return [case_out(c) for c in cases]

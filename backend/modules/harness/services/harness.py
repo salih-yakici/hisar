@@ -39,8 +39,8 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, Overwrite
 from pydantic import BaseModel
 
-from hisar_core.errors import AppError
-from modules.harness.domain.context import COMPACTED, CONTEXT_TOO_LONG, compact_tool_results, total_tokens
+from hisar_core.errors import AppError, Shared
+from modules.harness.domain.context import COMPACTED, CONTEXT_TOO_LONG_MESSAGE, compact_tool_results, total_tokens
 from modules.harness.domain.prompt import time_note
 from modules.harness.services.gateway_model import INJECTED_PREFIX, to_openai
 
@@ -310,7 +310,7 @@ class BudgetEdit:
         convo, compacted = compact_tool_results([to_openai(m) for m in messages], self.room)
         used = total_tokens(convo)
         if used > self.room:
-            raise AppError(*CONTEXT_TOO_LONG)
+            raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         self.on_measure(used)
         if compacted:
             for i, (before, after) in enumerate(zip(messages, convo, strict=True)):

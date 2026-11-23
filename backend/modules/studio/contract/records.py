@@ -119,7 +119,7 @@ def require_level[A: Granted](principal: Principal, assistant: A | None, needed:
     `publish`: yayın işlemi — `düzenler` ya da `studio.assistants.publish` (K8)."""
     found = access_level(principal, assistant) if assistant is not None else None
     if assistant is None or found is None:
-        raise AppError("not_found", 404, "Asistan bulunamadı")
+        raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     if found < needed and not (publish and principal.can(Perm.ASSISTANTS_PUBLISH)):
         raise AppError("forbidden", 403, "Bu asistanda yetkin yetmiyor",
                        [{"field": "access", "issue": needed.name.lower()}])

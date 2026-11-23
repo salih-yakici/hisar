@@ -109,9 +109,6 @@
     "_guard [FBT001]": 1,
     "_sync [FBT001]": 1
   },
-  "backend/modules/connections/adapters/bridge_client.py": {
-    "HttpApiBridge._post [PLR2004]": 2
-  },
   "backend/modules/connections/adapters/http_caller.py": {
     "HttpApiCaller.fetch [PLR2004]": 1
   },
@@ -169,12 +166,6 @@
   },
   "backend/modules/connections/workflows/team.py": {
     "bind [PLW0603]": 1
-  },
-  "backend/modules/conversations/adapters/agent_client.py": {
-    "ModelChatClient.stream [PLR2004]": 1,
-    "_mapped [PLR2004]": 1,
-    "_portal_error [PLR2004]": 1,
-    "_raise_for [PLR2004]": 2
   },
   "backend/modules/conversations/adapters/pg_attachments.py": {
     "PgAttachmentRepository.create [FBT001]": 1
@@ -256,13 +247,8 @@
     "HttpTaskRuns.start [PLR2004]": 1
   },
   "backend/modules/harness/adapters/litellm.py": {
-    "LiteLLMGateway.open_stream [PLR2004]": 1,
     "_chunks [C901]": 1,
-    "_guardrail_block [PLR2004]": 1,
-    "_raise_for_status [PLR2004]": 3,
-    "_scan [FBT001]": 1,
-    "_send [FBT001]": 1,
-    "_send [FBT002]": 1
+    "_scan [FBT001]": 1
   },
   "backend/modules/harness/adapters/litellm_mcp.py": {
     "LiteLLMMcpClient.call [FBT001]": 1,
@@ -463,15 +449,6 @@
   },
   "backend/modules/harness/workflows/webhook.py": {
     "bind [PLW0603]": 1
-  },
-  "backend/modules/inference/adapters/litellm_audio.py": {
-    "LiteLLMAudio.speech [PLR2004]": 1,
-    "_raise_for_status [PLR2004]": 3,
-    "_send [FBT001]": 1,
-    "_send [FBT002]": 1
-  },
-  "backend/modules/inference/adapters/litellm_chat.py": {
-    "_raise_for_status [PLR2004]": 3
   },
   "backend/modules/inference/adapters/litellm_embeddings.py": {
     "LiteLLMEmbeddings.embed [PLR2004]": 1
@@ -731,7 +708,6 @@
     "bind [PLW0603]": 1
   },
   "backend/modules/sandbox/adapters/http_sandboxes.py": {
-    "HttpSandboxes._call [PLR2004]": 1,
     "HttpSandboxes.open [FBT001]": 1,
     "HttpSandboxes.open [FBT002]": 1
   },

@@ -1,0 +1,96 @@
+"""Model geçidi (LiteLLM) yanıtının hata eşlemesi: tek tablo (DZ4 adım 2, ADR-095).
+
+Eşleme harness, inference, connections ve platform'da kullanılır; model geçidi bir porttur (B5), eşleme altyapıdır
+(B6). Sıra: 200 geçer → 401 / 403 `denied` → 429 bütçe ya da hız sınırı → 408 / 504 zaman aşımı → bağlam aşımı ipucu
+→ 5xx ulaşılamadı → koruma kuralı engeli → 400 içinde bütçe → kalan 4xx `gateway_rejected` 400. Ham LiteLLM mesajı
+müşteriye aktarılmaz: takım, bütçe, iç model adı sızabilir (security Ö9)."""
+from __future__ import annotations
+
+import re
+from http import HTTPStatus
+from typing import cast
+
+import httpx
+
+from hisar_core.errors import AppError, Shared
+
+# Bağlam aşımı: LiteLLM ContextWindowExceededError, vLLM "maximum context length" (ham metin aktarılmaz)
+CONTEXT_HINT = re.compile(r"contextwindowexceeded|context length|context_length_exceeded|context window", re.I)
+GUARD_LABEL = re.compile(r"[A-Za-z0-9_]{1,24}")
+_BLOCKED = "Content blocked"
+_TIMEOUTS = (HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.GATEWAY_TIMEOUT)
+_DENIED = (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
+
+
+async def send(client: httpx.AsyncClient, request: httpx.Request, *, stream: bool = False) -> httpx.Response:
+    """Geçide istek: zaman aşımı `model_timeout` 504, ulaşılamazsa `gateway_unavailable` 502."""
+    try:
+        return await client.send(request, stream=stream)
+    except httpx.TimeoutException as exc:
+        raise AppError.shared(Shared.MODEL_TIMEOUT) from exc
+    except httpx.HTTPError as exc:
+        raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
+
+
+def raise_for_status(r: httpx.Response, *, denied: Shared) -> None:
+    """Geçidin yanıtı → AppError (tablo modül belgesinde). `denied`: anahtarın modele izni yok (401 / 403)."""
+    status = r.status_code
+    if status == HTTPStatus.OK:
+        return
+    if status in _DENIED:
+        raise AppError.shared(denied)
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        raise AppError.shared(Shared.BUDGET_EXCEEDED if is_budget(r) else Shared.QUOTA_EXCEEDED)
+    if status in _TIMEOUTS:
+        raise AppError.shared(Shared.MODEL_TIMEOUT)
+    if CONTEXT_HINT.search(_error_text(r)):
+        raise AppError.shared(Shared.CONTEXT_TOO_LONG)
+    if r.is_server_error:
+        raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
+    label = guardrail_block(r)
+    if label is not None:
+        raise block_error(label)
+    if is_budget(r):            # LiteLLM bütçe aşımını 400 ile de döndürebiliyor
+        raise AppError.shared(Shared.BUDGET_EXCEEDED)
+    raise AppError.shared(Shared.GATEWAY_REJECTED)
+
+
+def is_budget(r: httpx.Response) -> bool:
+    """Takım / anahtar bütçesi (ADR-030): ham mesaj takım kimliği taşır, aktarılmaz."""
+    error = _error(r)
+    return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()
+
+
+def guardrail_block(r: httpx.Response) -> str | None:
+    """Koruma kuralı engeli (ADR-019): LiteLLM içerik filtresi 400 "Content blocked". Desen etiketi (TCKN, IBAN…)
+    döner; kelime engelinde boş — kurumun gizli kelimesi yanıta yazılmaz."""
+    if r.status_code != HTTPStatus.BAD_REQUEST:
+        return None
+    error = _error(r)
+    if not str(error.get("message", "")).startswith(_BLOCKED):
+        return None
+    fields = error.get("provider_specific_fields")
+    pattern = str(cast("dict[str, object]", fields).get("pattern") or "") if isinstance(fields, dict) else ""
+    return pattern.upper() if GUARD_LABEL.fullmatch(pattern) else ""
+
+
+def block_error(label: str) -> AppError:
+    """Kural etiketi (TCKN, IBAN…) `details` ile; kelime listesi engelinde etiket "word" — kurumun gizli kelimesi
+    asla yazılmaz (ADR-019)."""
+    suffix = f" ({label})" if label else ""
+    return AppError.shared(Shared.CONTENT_BLOCKED, f"İleti kurumun koruma kuralına takıldı{suffix}",
+                           [{"field": "rule", "issue": label or "word"}])
+
+
+def _error(r: httpx.Response) -> dict[str, object]:
+    try:
+        body: object = r.json()
+    except ValueError:
+        return {}
+    error = cast("dict[str, object]", body).get("error") if isinstance(body, dict) else None
+    return cast("dict[str, object]", error) if isinstance(error, dict) else {}
+
+
+def _error_text(r: httpx.Response) -> str:
+    error = _error(r)
+    return f"{error.get('type', '')} {error.get('message', '')}" if error else ""

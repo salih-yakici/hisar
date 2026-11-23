@@ -116,7 +116,7 @@ def test_granted_records_carry_levels(record):
     assert require_level(_member(("yazar",)), record, Level.EDIT) is record
     with pytest.raises(AppError) as e:                                   # kullanamayan: varlık sızmaz
         require_level(_member(("baska",)), record, Level.USE)
-    assert (e.value.code, e.value.status) == ("not_found", 404)
+    assert (e.value.code, e.value.status) == ("assistant_not_found", 404)
     with pytest.raises(AppError) as e:                                   # kullanır ama düzenleyemez
         require_level(_member(("satis",)), record, Level.EDIT)
     assert (e.value.code, e.value.status) == ("forbidden", 403)

@@ -96,11 +96,13 @@ class AgentSandboxSessions:
         if await self._cluster.active(namespace) >= concurrency:
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
         network = bool(domains) and self._egress is not None
-        if browser and not (network and self.browser_available):
-            raise AppError("browser_unavailable", 409,
-                           "Tarayıcı açılamadı: kurumun izin verdiği alan adı yok ya da tarayıcı bu kurulumda kapalı")
+        if browser and not self.browser_available:
+            raise AppError("browser_disabled", 503,
+                           "Tarayıcı bu kurulumda kapalı (tarayıcı imajı ya da çıkış vekili yok)")
+        if browser and not network:
+            raise AppError("browser_not_configured", 409, "Tarayıcı açılamadı: kurumun izin verdiği alan adı yok")
         if browser and not k8s.browser_fits(clamped):
-            raise AppError("browser_unavailable", 409, "Tarayıcı için kurumun sandbox sınırı küçük "
+            raise AppError("browser_not_configured", 409, "Tarayıcı için kurumun sandbox sınırı küçük "
                            f"(en az {k8s.BROWSER_MIN[0]} mCPU, {k8s.BROWSER_MIN[1]} MiB)")
         # Belirteç her çalıştırmada yenilenir (kalıcı alanda sürdürmede de): izin listesi sonraki çalıştırmada geçerli
         env = self._proxy_env(tenant_id, domains, clamped.ttl_s) if network else None

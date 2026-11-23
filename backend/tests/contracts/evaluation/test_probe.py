@@ -13,7 +13,7 @@ Kullanıcı tarafı — `EvaluationService` (kayıt, soru önerisi) ve işçidek
 - çağrı değerlendirme kanalındadır (`hisar_channel = eval`): kayıtlı yanıtlar (`hisar_eval`; verilmezse boş) ya da
   kayıt kipi (`hisar_record`); ortam sürümü `@v<n>`; formdaki taslak `draft` olarak gider; yayınlanmamış asistan da
   çalışır;
-- olmayan ya da başka kurumun asistanı `not_found` 404, arşivdeki `assistant_archived` 409, servis kapalıysa
+- olmayan ya da başka kurumun asistanı `assistant_not_found` 404, arşivdeki `assistant_archived` 409, servis kapalıysa
   `assistant_unavailable` 502;
 - `judge` `judge` rolüyle sıcaklık 0, `complete` verilen rol / sistem / sıcaklıkla; cevap metni döner.
 """
@@ -175,8 +175,8 @@ async def test_ask_errors(probe):
     side, p = probe.side, probe.probe
     async with made(side) as m:
         a, other = await m.new(), await m.new(side.globex)
-        await _fails(p.ask(side.actor(), uuid4(), "x"), ("not_found", 404))
-        await _fails(p.ask(side.actor(), other.id, "x"), ("not_found", 404))               # başka kurum
+        await _fails(p.ask(side.actor(), uuid4(), "x"), ("assistant_not_found", 404))
+        await _fails(p.ask(side.actor(), other.id, "x"), ("assistant_not_found", 404))               # başka kurum
         async with side.scope(side.acme) as uow:
             await uow.assistants.set_archived(a.id, "kc-acme")
         await _fails(p.ask(side.actor(), a.id, "x"), ("assistant_archived", 409))

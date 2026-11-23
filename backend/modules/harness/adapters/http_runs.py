@@ -3,7 +3,8 @@ Protocol uçlarına (`/runs/wait`, `/runs/stream`). Durumsuz koşu: thread yok, 
 
 Kimlik istek başına `Authorization` başlığıyla (portal sohbet ya da gömme anahtarı); kullanıcının gördüğü istek
 kimliği agent-service'e geçer (iki servisin logu aynı referansı taşır, ADR-031). Hata, agent-service'in hata
-gövdesindeki kodla `AppError` olur; servise ulaşılamazsa `assistant_unavailable`.
+gövdesindeki kodla ve izin tablosundaki durumla `AppError` olur (ADR-095); tanınmayan kod, 5xx ya da servise
+ulaşılamazsa `assistant_unavailable`.
 """
 from __future__ import annotations
 
@@ -14,10 +15,22 @@ from langgraph_sdk.client import LangGraphClient
 from langgraph_sdk.errors import APIError, APIStatusError
 from langgraph_sdk.schema import Command, StreamPart
 
-from hisar_core.errors import REQUEST_ID_HEADER, AppError
+from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.harness.contract import STREAM_MODES, RunContext, RunValues
+
+# agent-service'in koşu başlamadan dönebildiği, aktarılan kodlar (ADR-095 aktarım kuralı; Agent Protocol ve /v1/runs);
+# gerisi assistant_unavailable 502
+AGENT_ERRORS = {
+    "assistant_not_found": 404, "not_found": 404, "invalid_api_key": 401, "missing_api_key": 401,
+    "key_not_bound_to_tenant": 403, "tenant_not_active": 403, "forbidden": 403, "model_not_allowed": 403,
+    "agent_busy": 429, "quota_exceeded": 429, "rate_limited": 429, "budget_exceeded": 429,
+    "request_token_limit_exceeded": 400, "content_blocked": 400, "context_too_long": 400, "gateway_rejected": 400,
+    "validation_error": 422, "config_invalid": 422, "assistant_archived": 409, "installation_needs_config": 409,
+    "mcp_action_not_found": 404, "mcp_action_expired": 410, "mcp_action_decided": 409,
+    "background_run_limit": 429, "run_not_found": 404, "run_not_waiting": 409,      # /v1/runs (görev koşusu)
+}
 
 
 class HttpRuns:
@@ -69,10 +82,5 @@ def _json(response: httpx.Response) -> object:
 
 
 def _error(status: int, body: object) -> AppError:
-    """agent-service hata gövdesi `{"error": {code, message, details}}`; okunamazsa durumla genel kod."""
-    err = body.get("error") if isinstance(body, dict) else None
-    if not isinstance(err, dict) or not isinstance(err.get("code"), str):
-        return AppError("assistant_unavailable", 502, f"Asistan servisi HTTP {status}")
-    details = [d for d in err.get("details") or () if isinstance(d, dict)] if isinstance(err.get("details"), list) \
-        else []
-    return AppError(err["code"], status, str(err.get("message") or ""), details)
+    """agent-service hata gövdesi `{"error": {code, message, details}}` → aktarım kuralı (izin tablosu)."""
+    return relay(status, body, "assistant_unavailable", AGENT_ERRORS)

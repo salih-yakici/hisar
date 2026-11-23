@@ -108,11 +108,11 @@ async def test_candidate_errors_and_permissions(loop):
         await fails(svc.candidates(member, a.id), ("forbidden", 403))
         await fails(svc.accept(member, a.id, c.id, case), ("forbidden", 403))
         await fails(svc.dismiss(member, a.id, c.id), ("forbidden", 403))
-        await fails(svc.candidates(owner, uuid4()), ("not_found", 404))
+        await fails(svc.candidates(owner, uuid4()), ("assistant_not_found", 404))
         await fails(svc.accept(owner, b.id, c.id, case), ("not_found", 404))     # başka asistanın adayı
         await fails(svc.dismiss(owner, a.id, uuid4()), ("not_found", 404))
         other = await m.person(side.globex)
-        await fails(svc.candidates(other, a.id), ("not_found", 404))              # başka kurum
+        await fails(svc.candidates(other, a.id), ("assistant_not_found", 404))    # başka kurum
         assert await svc.candidates(owner, b.id) == []
 
 

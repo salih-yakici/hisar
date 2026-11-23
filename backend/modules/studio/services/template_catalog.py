@@ -99,25 +99,24 @@ class TemplateCatalogService:
     def _parse(self, raw: dict) -> Template:
         found = [k for k in FILE_ONLY if raw.get(k)]
         if found:
-            raise _invalid("template_invalid",
-                           f"{', '.join(found)} yalnızca dosya kataloğunda (değerlendirme seti git'te)")
+            raise _template_invalid(f"{', '.join(found)} yalnızca dosya kataloğunda (değerlendirme seti git'te)")
         try:
             return parse_template(raw, max_tools=self._max_tools, known_skills=self._skills)
         except AppError as exc:
-            raise _invalid(exc.code, exc.message) from None
+            raise _template_invalid(exc.message) from None      # parse_template yalnızca template_invalid verir
 
     async def _audience(self, audience: str, tenants: list[str]) -> list[UUID]:
         wanted = sorted({t.strip() for t in tenants if t.strip()})
         if audience == "all":
             if wanted:
-                raise _invalid("template_audience_invalid", "Herkese yayımda kurum seçilmez")
+                raise _audience_invalid("Herkese yayımda kurum seçilmez")
             return []
         if not wanted:
-            raise _invalid("template_audience_invalid", "Seçili kurumlara yayım için en az bir kurum seç")
+            raise _audience_invalid("Seçili kurumlara yayım için en az bir kurum seç")
         ids = await self._tenants()
         missing = [s for s in wanted if s not in ids]
         if missing:
-            raise _invalid("template_audience_invalid", f"Kurum bulunamadı: {', '.join(missing)}")
+            raise _audience_invalid(f"Kurum bulunamadı: {', '.join(missing)}")
         return [ids[s] for s in wanted]
 
 
@@ -130,6 +129,10 @@ def _event(action, actor: str, version: int | None = None, audience: str | None 
     return CatalogEvent(action, actor, datetime.now(UTC), version, audience, tenants, reason)  # type: ignore[arg-type]
 
 
-def _invalid(code: str, reason: str) -> AppError:
+def _template_invalid(reason: str) -> AppError:
     """Konsol nedeni gösterir (operatörün kendi girdisi; içerik değil): ayrıntıda `reason`."""
-    return AppError(code, 422, reason, [{"field": "reason", "issue": reason}])
+    return AppError("template_invalid", 422, reason, [{"field": "reason", "issue": reason}])
+
+
+def _audience_invalid(reason: str) -> AppError:
+    return AppError("template_audience_invalid", 422, reason, [{"field": "reason", "issue": reason}])

@@ -34,7 +34,7 @@ class BridgeService:
         if target is None or op is None:
             raise AppError("not_found", 404, "Bağlantıda böyle bir işlem yok")
         if op.kind == "destructive":                     # ADR-040: yıkıcı işlem hiçbir yoldan çalışmaz
-            raise AppError("api_call_invalid", 403, "Yıkıcı işlem çalıştırılamaz")
+            raise AppError("mcp_destructive_tool_blocked", 422, "Yıkıcı işlem çalıştırılamaz")
         try:
             request = api_tools.build_request(op, arguments, target.base_url)
         except AppError as exc:

@@ -52,7 +52,7 @@ class _NoObjects:
     """`voice` kovasının sırrı tanımsız: kayıt alınamaz (okuma / silme yok sayılır)."""
 
     async def put(self, key, data, content_type):
-        raise AppError("speech_unavailable", 503, "Ses kayıtları için nesne deposu tanımlı değil (VOICE_FILES_SECRET)")
+        raise AppError("speech_disabled", 503, "Ses kayıtları için nesne deposu tanımlı değil (VOICE_FILES_SECRET)")
 
     async def get(self, key):
         return None
@@ -84,7 +84,7 @@ def _limits(state) -> PgTenantLimits:
 
 
 def get_speech(request: Request) -> Speech:
-    """Süreç başına bir kez (ilk istekte): rol yoksa (yerel) uçlar speech_unavailable."""
+    """Süreç başına bir kez (ilk istekte): rol yoksa (yerel) uçlar speech_disabled."""
     state = request.app.state
     if getattr(state, "speech", None) is None:
         s = get_portal_settings()
@@ -156,11 +156,11 @@ async def get_voice_caller(principal: Principal = Depends(current_principal),
 
 def get_batches(request: Request) -> Batches:
     """Toplu iş (SES S5): `voice` kovasının sırrı ya da şifreleme (kasada transit `voice-batch`; kasasız
-    VOICE_BATCH_KEY_SECRET) yoksa kapalı (queue_unavailable)."""
+    VOICE_BATCH_KEY_SECRET) yoksa kapalı (queue_disabled)."""
     state, s = request.app.state, get_portal_settings()
     crypto = make_crypto("voice-batch", s.voice_batch_key_secret)
     if not s.voice_files_secret or crypto is None:
-        raise AppError("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı")
+        raise AppError("queue_disabled", 503, "Toplu iş bu kurulumda kapalı")
     store = PgBatchStore(state.sessions, PgAuditLog, lambda session: DbosJobs(session, state.jobs_client))
     return BatchService(store, _objects(state), _limits(state), crypto, PgTenantTimezones(state.sessions))
 

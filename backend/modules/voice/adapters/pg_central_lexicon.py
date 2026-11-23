@@ -10,13 +10,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.voice.contract import CentralEntry, CentralInput
-from modules.voice.domain.lexicon import CentralTerm
+from modules.voice.domain.lexicon import CENTRAL_TERM_EXISTS, CentralTerm
 
 _COLS = "id, term, reading, case_sensitive, stem, domain, updated_by, updated_at"
-_EXISTS = ("central_term_exists", 409, "Bu yazılış merkezi sözlükte zaten var")
-_MISSING = ("not_found", 404, "Sözlük kaydı bulunamadı")
+_MISSING = "Sözlük kaydı bulunamadı"
 
 
 def _row(r) -> CentralEntry:
@@ -41,7 +40,7 @@ class PgCentralLexiconStore:
                     VALUES (:term, :r, :cs, :st, :d, :by, :by) RETURNING {_COLS}"""), _params(entry, actor))).one()
                 await _event(conn, row.id, row.term, "added", actor)
         except IntegrityError:
-            raise AppError(*_EXISTS) from None
+            raise AppError(*CENTRAL_TERM_EXISTS) from None
         return _row(row)
 
     async def update(self, entry_id: UUID, entry: CentralInput, actor: str) -> CentralEntry:
@@ -52,10 +51,10 @@ class PgCentralLexiconStore:
                            domain = :d, updated_by = :by, updated_at = now()
                     WHERE id = :i RETURNING {_COLS}"""), {**_params(entry, actor), "i": entry_id})).one_or_none()
                 if row is None:
-                    raise AppError(*_MISSING)
+                    raise AppError.shared(Shared.NOT_FOUND, _MISSING)
                 await _event(conn, row.id, row.term, "updated", actor)
         except IntegrityError:
-            raise AppError(*_EXISTS) from None
+            raise AppError(*CENTRAL_TERM_EXISTS) from None
         return _row(row)
 
     async def delete(self, entry_id: UUID, actor: str) -> None:
@@ -63,7 +62,7 @@ class PgCentralLexiconStore:
             term = (await conn.execute(text("DELETE FROM voice_central_lexicon WHERE id = :i RETURNING term"),
                                        {"i": entry_id})).scalar_one_or_none()
             if term is None:
-                raise AppError(*_MISSING)
+                raise AppError.shared(Shared.NOT_FOUND, _MISSING)
             await _event(conn, entry_id, term, "removed", actor)
 
 

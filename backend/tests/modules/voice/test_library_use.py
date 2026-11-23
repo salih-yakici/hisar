@@ -174,7 +174,7 @@ async def test_speaker_sync_caches_the_registry_and_reuploads_after_a_wipe():
     assert e.value.code == "voice_unavailable"
     with pytest.raises(AppError) as e:
         await SpeakerSync(None, objects).ensure("hv1", "k", uuid.uuid4())
-    assert e.value.code == "speech_unavailable"
+    assert e.value.code == "speech_disabled"
 
 
 async def test_omni_registry_adapter_and_address_from_the_catalog():

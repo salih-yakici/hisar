@@ -16,7 +16,7 @@ from typing import Any
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langgraph.types import Command
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition, agent_id
@@ -26,7 +26,7 @@ from modules.harness.domain.browser import READ_ONLY_HINT
 from modules.harness.domain.browser import WRITE as WEB_WRITE
 from modules.harness.domain.context import (
     CHARS_PER_TOKEN,
-    CONTEXT_TOO_LONG,
+    CONTEXT_TOO_LONG_MESSAGE,
     current_question,
     estimate_tokens,
     fit_history,
@@ -203,7 +203,7 @@ class AgentEngine:
             messages, max(0, room if summarize_history else min(history_cap, room)))
         history_count = len(messages) - 1                  # gelen geçmiş (son soru hariç), ekten önce
         if total_tokens(messages) > room:
-            raise AppError(*CONTEXT_TOO_LONG)
+            raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
         attached = bool(attachments)

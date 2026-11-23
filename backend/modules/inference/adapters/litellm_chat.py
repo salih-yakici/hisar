@@ -8,11 +8,9 @@ from collections.abc import Mapping
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
+from hisar_core.gateway_errors import raise_for_status, send
 
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model geçidi yanıt vermiyor")
-_TIMEOUT = ("model_timeout", 504, "Model zamanında yanıt vermedi")
-_BUDGET = ("budget_exceeded", 429, "Bütçe doldu; dönem başında yenilenir")
 _INVALID = ("invalid_model_output", 502, "Model beklenen biçimde yanıt vermedi")
 
 
@@ -28,14 +26,10 @@ class LiteLLMChat:
                                     "json_schema": {"name": name, "schema": dict(schema), "strict": True}}}
         if metadata:
             body["metadata"] = dict(metadata)
-        try:
-            r = await self._http.post(f"{self._base}/v1/chat/completions", json=body, timeout=self._timeout,
-                                      headers={"Authorization": f"Bearer {key}"})
-        except httpx.TimeoutException as exc:
-            raise AppError(*_TIMEOUT) from exc
-        except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
-        _raise_for_status(r)
+        request = self._http.build_request("POST", f"{self._base}/v1/chat/completions", json=body,
+                                           timeout=self._timeout, headers={"Authorization": f"Bearer {key}"})
+        r = await send(self._http, request)
+        raise_for_status(r, denied=Shared.CHAT_MODEL_NOT_ALLOWED)
         try:
             content = r.json()["choices"][0]["message"]["content"]
             value = json.loads(content)
@@ -44,27 +38,3 @@ class LiteLLMChat:
         if not isinstance(value, dict):
             raise AppError(*_INVALID)
         return value
-
-
-def _raise_for_status(r: httpx.Response) -> None:
-    if r.status_code == 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        return
-    if r.status_code in (401, 403):
-        raise AppError("chat_model_not_allowed", 403, "Kurumun bu modele erişim izni yok")
-    if r.status_code == 429:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError(*_BUDGET) if _is_budget(r) else AppError("quota_exceeded", 429, "Hız sınırı aşıldı")
-    if r.status_code in (408, 504):
-        raise AppError(*_TIMEOUT)
-    if r.status_code >= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError(*_UNAVAILABLE)
-    if _is_budget(r):
-        raise AppError(*_BUDGET)
-    raise AppError("gateway_rejected", 400, "İstek model geçidi tarafından reddedildi")
-
-
-def _is_budget(r: httpx.Response) -> bool:
-    try:
-        error = r.json().get("error") or {}
-    except ValueError:
-        return False
-    return error.get("type") == "budget_exceeded" or "budget has been exceeded" in str(error.get("message", "")).lower()

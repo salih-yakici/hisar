@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.jobs import Job, Jobs
 from modules.platform.contract import AuditLogFor
 from modules.voice.contract import BATCH_OPEN, Batch, BatchDraft, BatchItem
@@ -28,7 +28,7 @@ _BATCH = """SELECT b.id, b.name, b.channel, b.status, b.language, b.questions, b
 _ITEM = """SELECT id, filename, size, status, error_code, duration_s, summary, sentiment, topics, answers, truncated,
        processed_at, content_type, audio_key, transcript_key FROM voice_batch_items"""
 _STATE = ("invalid_batch_state", 409, "Toplu iş bu işlem için uygun durumda değil")
-_NOT_FOUND = ("not_found", 404, "Toplu iş bulunamadı")
+_NOT_FOUND = "Toplu iş bulunamadı"
 
 
 def _batch(r) -> Batch:
@@ -54,7 +54,7 @@ class PgBatchStore:
         row = (await s.execute(text(_BATCH + " WHERE b.tenant_id = :t AND b.id = :b"),
                                {"t": tenant_id, "b": batch_id})).one_or_none()
         if row is None:
-            raise AppError(*_NOT_FOUND)
+            raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
         return _batch(row)
 
     async def _log(self, s: AsyncSession, tenant_id: UUID, action: str, batch_id: UUID, actor: str) -> None:
@@ -86,7 +86,7 @@ class PgBatchStore:
                 SELECT status FROM voice_batches WHERE tenant_id = :t AND id = :b FOR UPDATE"""),
                 {"t": tenant_id, "b": batch_id})).scalar_one_or_none()
             if status is None:
-                raise AppError(*_NOT_FOUND)
+                raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             if status != "draft":
                 raise AppError(*_STATE)
             count = (await s.execute(text("""

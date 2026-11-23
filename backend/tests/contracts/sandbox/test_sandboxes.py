@@ -16,7 +16,7 @@ runs-worker) şuna dayanır:
   `validation_error` (422); boş dosya kümesi sessiz;
 - kalıcı alan: oturum `w-<konuşma>`, `persistent`; aynı konuşmanın alanı açıkken ikinci açılış `sandbox_busy`;
   kapanınca askıya alınır, sonraki açılışta dosyalar yerinde; kurumun alan sayısı doluysa oturum geçici açılır;
-- tarayıcı: izin listesi şart ve sınır Chromium'a yetmeli, yoksa `browser_unavailable` (409); aynı anahtarla açık
+- tarayıcı: izin listesi şart ve sınır Chromium'a yetmeli, yoksa `browser_not_configured` (409); aynı anahtarla açık
   tarayıcı sürer (`resumed`), kapanınca yeniden açılır; geçersiz desen ya da anahtar `validation_error` (422); MCP
   ucu oturumun ve kurumun adresi, başlıklarında servis ve iş belirteci.
 """
@@ -169,8 +169,8 @@ async def test_workspace_is_suspended_and_resumed_with_its_files(side):
 
 async def test_browser_needs_allowlist_and_resumes_by_key(side):
     boxes, a = side.boxes, uuid4()
-    await fails(boxes.open(a, LIMITS, 3, browser=True), "browser_unavailable", 409)
-    await fails(boxes.open(a, SMALL, 3, SITE, browser=True), "browser_unavailable", 409)
+    await fails(boxes.open(a, LIMITS, 3, browser=True), "browser_not_configured", 409)
+    await fails(boxes.open(a, SMALL, 3, SITE, browser=True), "browser_not_configured", 409)
     await fails(boxes.open(a, LIMITS, 3, SITE, browser=True, key="kisa"), "validation_error", 422)
     await fails(boxes.open(a, LIMITS, 3, ("10.0.0.1",)), "validation_error", 422)
     key = "ab" * 12

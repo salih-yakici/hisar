@@ -10,12 +10,22 @@ from modules.conversations.contract import Attachment
 PENDING_TTL_HOURS = 24          # gönderilmemiş (konuşmaya bağlanmamış) ek bu süreden sonra silinir
 PARSE_TIMEOUT_S = 60
 
-# Ayrıştırıcı hata kodu → kullanıcıya ne yapacağını söyleyen ileti (kod aynen döner; docs/03)
-PARSE_ERRORS = {
-    "scanned_pdf": "Taranmış (görüntü) PDF okunamıyor; metin içeren bir PDF ya da Word dosyası ekle",
-    "encrypted_document": "Parola korumalı dosya okunamıyor; korumayı kaldırıp tekrar ekle",
-    "empty_document": "Dosyada okunabilir metin yok",
-}
+
+
+def unreadable(code: str) -> AppError:
+    """Ayrıştırıcı hata kodu → kullanıcıya ne yapacağını söyleyen 422 (kod aynen döner; docs/03). Tanınmayan kod
+    `parse_failed`."""
+    match code:
+        case "scanned_pdf":
+            return AppError("scanned_pdf", 422,
+                            "Taranmış (görüntü) PDF okunamıyor; metin içeren bir PDF ya da Word dosyası ekle")
+        case "encrypted_document":
+            return AppError("encrypted_document", 422,
+                            "Parola korumalı dosya okunamıyor; korumayı kaldırıp tekrar ekle")
+        case "empty_document":
+            return AppError("empty_document", 422, "Dosyada okunabilir metin yok")
+        case _:
+            return AppError("parse_failed", 422, "Dosya okunamadı; bozuk olabilir")
 
 
 def check_count(ids: list[UUID], per_message: int) -> list[UUID]:

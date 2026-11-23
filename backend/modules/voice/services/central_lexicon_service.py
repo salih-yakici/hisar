@@ -6,11 +6,10 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.voice.contract import CentralEntry, CentralInput
-from modules.voice.domain.lexicon import CentralTerm, central_clash, clean_central
+from modules.voice.domain.lexicon import CENTRAL_TERM_EXISTS, CentralTerm, central_clash, clean_central
 from modules.voice.ports import CentralLexiconStore
 
 CENTRAL_MAX = 3000          # tek düzenli ifadeye derlenir; bu boyutta 400 karakterlik metin ~4 ms (ölçüldü)
-_EXISTS = ("central_term_exists", 409, "Bu yazılış merkezi sözlükte zaten var")
 
 
 class CentralLexiconService:
@@ -39,4 +38,4 @@ class CentralLexiconService:
     @staticmethod
     def _check(entry: CentralInput, others: list[CentralEntry]) -> None:
         if central_clash(entry, [CentralTerm(o.term, o.reading, o.case_sensitive, o.stem) for o in others]):
-            raise AppError(*_EXISTS)
+            raise AppError(*CENTRAL_TERM_EXISTS)

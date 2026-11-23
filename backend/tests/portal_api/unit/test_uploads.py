@@ -12,7 +12,7 @@ def _app() -> FastAPI:
 
     @app.post("/u")
     async def upload(request: Request):
-        async with single_file(request, 10, ("too_big", "Dosya en fazla 10 bayt"), overhead=200) as file:
+        async with single_file(request, 10, errors.AppError("too_big", 413, "Dosya en fazla 10 bayt"), overhead=200) as file:
             return {"name": file.filename, "size": file.size, "data": (await file.read()).decode()}
     return app
 

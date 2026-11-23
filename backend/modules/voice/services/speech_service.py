@@ -3,7 +3,7 @@
 buraya eklenir.
 
 Filigran (S4b): model WAV üretir, kurumun kodu gömülür, istenen biçime filigran servisi kodlar; seslendirme kaydı
-yazılmadan ses dönmez. Servis yoksa ses verilmez (watermark_unavailable)."""
+yazılmadan ses dönmez. Servis yoksa ses verilmez (watermark_disabled; ulaşılamazsa watermark_unavailable)."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -42,10 +42,10 @@ from modules.voice.ports import (
 )
 from modules.voice.services.speakers import SpeakerSync
 
-_STT_OFF = ("speech_unavailable", 503, "Konuşmadan yazıya hizmeti bu kurulumda kapalı (stt rolü tanımlı değil)")
-_TTS_OFF = ("speech_unavailable", 503, "Yazıdan sese hizmeti bu kurulumda kapalı (tts rolü tanımlı değil)")
-_WM_OFF = ("watermark_unavailable", 503, "Ses filigran servisi bu kurulumda tanımlı değil (WATERMARK_URL); ses "
-                                         "filigransız verilmez")
+_STT_OFF = ("speech_disabled", 503, "Konuşmadan yazıya hizmeti bu kurulumda kapalı (stt rolü tanımlı değil)")
+_TTS_OFF = ("speech_disabled", 503, "Yazıdan sese hizmeti bu kurulumda kapalı (tts rolü tanımlı değil)")
+_WM_OFF = ("watermark_disabled", 503, "Ses filigran servisi bu kurulumda tanımlı değil (WATERMARK_URL); ses "
+                                      "filigransız verilmez")
 
 
 class SpeechService:
@@ -145,7 +145,7 @@ class SpeechService:
             await self._speakers.ensure(clone.engine_voice, clone.sample_key, clone.profile.id)
         elif preset.sample_audio is not None:   # örnekli hazır ses: örnek katalogdan, ilk kullanımda deftere
             if self._speakers is None:
-                raise AppError("speech_unavailable", 503, "Bu ses bu kurulumda seslendirilemez")
+                raise AppError("speech_disabled", 503, "Bu ses bu kurulumda seslendirilemez")
             await self._speakers.ensure_preset(preset.engine_voice, preset.sample_audio)
         engine_voice = clone.engine_voice if clone is not None else preset.engine_voice
         name = clone.profile.name if clone is not None else preset.voice.name

@@ -72,7 +72,7 @@ async def test_local_backend_reports_unavailable(client, idp, world):
     _speech(client, "ollama")
     assert (await client.get("/voice/availability")).json() == {"stt": False, "tts": False}
     r = await client.post("/voice/speech", json={"input": "Merhaba"}, headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_unavailable")
+    assert (r.status_code, r.json()["error"]["code"]) == (503, "speech_disabled")
 
 
 class Lexicon:

@@ -20,7 +20,7 @@ Kullanıcı tarafı — portalın Değerlendirme ekranı (studio) ve işçideki 
 - koşular en yeni önce; ayrıntı ve iptal yalnızca o asistanın koşusunda (`not_found` 404), biten koşu iptal edilmez;
 - kayıt kipi soruyu bir kez çalıştırır, okunan yanıtlardan senaryo önerir (KAYDETMEZ), araç şemalarını saklar
   (bağlantı ve araç adına göre sıralı);
-- izin: görüntüleme / yönetim modül izni (`forbidden` 403); olmayan ya da başka kurumun asistanı `not_found` 404.
+- izin: görüntüleme / yönetim modül izni (`forbidden` 403); olmayan ya da başka kurumun asistanı `assistant_not_found` 404.
 """
 from __future__ import annotations
 
@@ -111,7 +111,7 @@ async def test_cases_import_and_access(ev):
                      s.mock_tools(owner, missing), s.start(owner, missing), s.import_cases(owner, missing, "s.csv", csv),
                      s.suggest(owner, missing, []), s.record(owner, missing, "Soru?"),
                      s.detail(owner, missing, uuid4()), s.cancel(owner, missing, uuid4())):
-            await _fails(call, ("not_found", 404))
+            await _fails(call, ("assistant_not_found", 404))
 
 
 async def test_start_runs_detail_cancel(ev):
@@ -213,4 +213,4 @@ async def test_record_and_mock_tools(ev):
     assert all(t["recorded_at"] is not None for t in tools)
     assert "assistant.eval_recorded" in await audit_actions(side, side.acme)
     await _fails(s.record(owner, a.id, "   "), ("validation_error", 422))
-    await _fails(s.mock_tools(side.actor(side.globex), a.id), ("not_found", 404))
+    await _fails(s.mock_tools(side.actor(side.globex), a.id), ("assistant_not_found", 404))

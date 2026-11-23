@@ -208,7 +208,7 @@ class Reading:
 
 
 class Watermarker(Protocol):
-    """Filigran (S4b, ADR-088 eki; AudioSeal servisi). Hata: watermark_unavailable (503), unreadable_audio (422),
+    """Filigran (S4b, ADR-088 eki; AudioSeal servisi). Hata: watermark_unavailable (502), unreadable_audio (422),
     audio_too_large (413)."""
 
     async def embed(self, audio: bytes, code: int, response_format: str) -> Marked:

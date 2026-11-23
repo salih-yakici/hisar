@@ -12,12 +12,11 @@ from collections.abc import Mapping
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.inference.adapters.litellm_deployments import DEPLOYMENT_PREFIX, deployments
 from modules.inference.contract import ModelCatalog
 from modules.inference.ports import ReconcileChange
 
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'ine ulaşılamıyor")
 FINGERPRINT = "hisar_fingerprint"     # model_info'da: dağıtımın özeti; uzlaştırıcı değişmeyeni yeniden yazmaz
 
 
@@ -87,7 +86,7 @@ class LiteLLMModels:
         try:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return r

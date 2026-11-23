@@ -79,10 +79,12 @@ class FakeSandboxes:
         if sum(1 for t, _ in self.boxes if t == tenant_id) >= max(1, concurrency):
             raise AppError("sandbox_busy", 429, "Eşzamanlı sandbox sınırı dolu; biraz sonra tekrar dene")
         network = bool(patterns) and self.network
-        if browser and not (network and self.browser):
-            raise AppError("browser_unavailable", 409, "Tarayıcı açılamadı")
+        if browser and not (self.network and self.browser):
+            raise AppError("browser_disabled", 503, "Tarayıcı bu kurulumda kapalı")
+        if browser and not network:
+            raise AppError("browser_not_configured", 409, "Tarayıcı açılamadı")
         if browser and (limits.get("cpu_millis", 0) < BROWSER_MIN[0] or limits.get("memory_mb", 0) < BROWSER_MIN[1]):
-            raise AppError("browser_unavailable", 409, "Tarayıcı için kurumun sandbox sınırı küçük")
+            raise AppError("browser_not_configured", 409, "Tarayıcı için kurumun sandbox sınırı küçük")
         session = None
         if workspace is not None and not browser:
             session = self._workspace(tenant_id, workspace)

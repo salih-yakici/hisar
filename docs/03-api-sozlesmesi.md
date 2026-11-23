@@ -846,8 +846,8 @@ POST /mcp/api/connections/{id}/try {name, arguments}  → {text, is_error}   yal
 - `spec_url` ve `base_url` `clean_url` kuralları (https, genel ad; geliştirmede `MCP_DEV_HOSTS`). Spec'teki sunucu
   adresi kullanılmaz (`servers` yalnızca öneri). `kinds` yalnızca daraltır; genişletme `api_spec_invalid`.
 - Hata kodları: `api_spec_invalid` (422), `api_spec_fetch_failed` (422), `api_operation_limit_reached` (409),
-  `api_call_invalid` (422), `api_bridge_unavailable` (502/503). API bağlantısının kimliği
-  `PUT /mcp/connections/{id}/credentials` ile değişmez (409).
+  `api_call_invalid` (422), `api_bridge_disabled` (503, kurulumda kapalı), `api_bridge_unavailable` (502). API bağlantısının kimliği
+  `PUT /mcp/connections/{id}/credentials` ile değişmez (`mcp_identity_mode_mismatch`, 409).
 - Bağlantı onaylandıktan sonra araçlar, kurallar ve değerlendirme MCP bağlantısıyla aynı uçlardan.
 
 ### MCP bağlantıları (1.10.8, ADR-021)
@@ -1326,8 +1326,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `invalid_org_token` | 401 | İç uç: kurum belirteci geçersiz (imza, realm, hedef kitle, süre; SG F2) — portal kullanıcısı görmez |
 | `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
 | `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
-| `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda) |
-| `forbidden` | 403 | Rol yetersiz (kendi kiracısında) |
+| `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda); API anahtarlı çağrıda anahtarın kiracısı |
+| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
 | `user_in_other_tenant` | 409 | Davet edilen kişi başka bir kiracının üyesi (ADR-015) |
@@ -1355,6 +1355,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `mcp_server_rejected` | 502 | Model geçidi MCP sunucu kaydını reddetti (bağlantı açılmadı; DZ3 A3) |
 | `secret_store_unavailable` | 503 | Bağlantı sırrı bu kurulumda saklanamıyor (kasa ya da yerel anahtar yok; DZ3 A3) |
 | `mcp_user_auth_required` | 409 | Kullanıcı kipindeki bağlantı (ADR-072): kullanıcı kendi hesabını henüz bağlamadı ya da bağlantısı iptal edildi |
+| `mcp_identity_mode_mismatch` | 409 | İşlem bağlantının kimlik kipine uymuyor: REST API bağlantısının ya da kullanıcı kipindeki bağlantının kurum kimliği değiştirilmek, kurum kimlikli bağlantıya kişisel hesap bağlanmak istendi |
 | `mcp_oauth_unsupported` | 422 | Bağlı sistem kullanıcı başına girişi (OAuth) duyurmuyor; istemci bilgisini elle gir ya da kurum hesabıyla bağla |
 | `mcp_oauth_registration_failed` | 422 | Sistem otomatik istemci kaydını (DCR) kabul etmedi; OAuth istemci kimliğini ve sırrını elle gir |
 | `mcp_oauth_exchange_failed` | 502 | Bağlı sistem girişi tamamlamadı (kod değişimi reddedildi); yeniden dene |
@@ -1373,7 +1374,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `assistant_busy` | 409 | Asistanın kuyrukta / süren / onay bekleyen koşusu var; bitmesini bekle ya da `cancel_runs` ile arşivle |
 | `assistant_not_archived` | 409 | Kalıcı silme yalnızca arşivdeki asistanda |
 | `assistant_delete_blocked` | 409 | Asistan hâlâ kullanılıyor (süren koşu, görev ya da onu alt asistan olarak kullanan asistan; `details`) |
-| `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi |
+| `mcp_destructive_tool_blocked` | 422 | Yıkıcı (destructiveHint) araç onaylı yazmada açılmak istendi ya da REST API bağlantısında yıkıcı işlem çağrıldı (ADR-040) |
 | `mcp_action_not_found` | 404 | Onay bekleyen işlem yok ya da başka kullanıcının / asistanın (ADR-040) |
 | `mcp_action_expired` | 410 | Onay süresi (`mcp_action_ttl_s`) doldu |
 | `mcp_action_decided` | 409 | İşlem için zaten karar verildi |
@@ -1389,7 +1390,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `sso_not_configured` | 404 | SSO taslağı yok |
 | `sso_not_live` | 409 | Etkin olmayan bağlantı açılıp kapatılmak istendi |
 | `sso_live` | 409 | Etkin bağlantı kurumdan silinemez (kapat ya da operatörden kaldırma iste) |
-| `payload_too_large` | 413 | Akışlı uçta istek gövdesi sınırı (`stream_max_body_bytes`) aşıldı |
+| `payload_too_large` | 413 | İstek gövdesi sınırı aşıldı: akışlı uçta `stream_max_body_bytes`, tarayıcı MCP ucunda gövde sınırı, `/v1/runs` ek dosyasında `api_run_file_max_bytes` |
 | `webhook_limit_reached` | 409 | Kurumun webhook adresi sınırı doldu (ADR-048) |
 | `webhook_suspended` | 409 | Askıdaki adrese deneme gönderilemez; önce etkinleştir |
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
@@ -1426,7 +1427,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `skill_limit_reached` | 409 | `skills_per_tenant` dolu |
 | `skill_too_large` | 413 | Skill ek dosyaları sayı ya da toplam boyut sınırını aşıyor |
 | `skill_not_found` | 404 | Kurum skill'i yok (ya da başka kiracının) |
-| `file_not_found` | 404 | Üretilen dosya yok, süresi doldu ya da çağıranın değil (ADR-042) |
+| `file_not_found` | 404 | Üretilen dosya yok, süresi doldu ya da çağıranın değil (ADR-042; `/v1/runs`: dosya bu çalıştırmanın değil) |
 | `eval_case_limit_reached` | 422 | Değerlendirme setinde `eval_cases_per_assistant`'tan fazla soru |
 | `eval_set_empty` | 422 | Değerlendirme seti boşken koşu başlatıldı |
 | `eval_run_active` | 409 | Asistan için kuyrukta ya da çalışan bir değerlendirme var |
@@ -1455,7 +1456,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `audio_too_large` | 413 | Ses API'si: dosya `stt_file_max_bytes`'ı aşıyor (ADR-088) |
 | `text_too_long` | 413 | Ses API'si: seslendirme metni `tts_input_chars`'ı aşıyor; metni parçalara böl (ADR-088) |
 | `unknown_voice` | 422 | Ses API'si: ses katalogda yok (`GET /v1/audio/voices`; ADR-088) |
-| `speech_unavailable` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü tanımlı değil (yerel geliştirme; ADR-088) |
+| `speech_disabled` | 503 | Ses API'si: bu kurulumda `stt` / `tts` rolü, ses modelinin kayıt defteri ya da ses kayıtlarının nesne deposu tanımlı değil (yerel geliştirme; ADR-088) |
+| `speech_unavailable` | 502 | Akışlı ses modeline (vLLM-Omni) ulaşılamadı; biraz sonra tekrar |
 | `streaming_unavailable` | 409 | Ses API'si: `stream: true` istendi ama bu kurulumda akışlı TTS yok (TTS modeli vLLM-Omni değil; yerel); akışsız iste (ADR-089 ek 4) |
 | `lexicon_entry_exists` | 409 | Ses sözlüğü: aynı tür ve yazılış zaten var (büyük / küçük harf fark etmez; SES S3) |
 | `lexicon_limit_reached` | 409 | Ses sözlüğü: `voice_lexicon_entries_per_tenant` dolu (SES S3) |
@@ -1465,8 +1467,9 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `four_eyes_required` | 409 | Ses kütüphanesi: sesi oluşturan yönetici onaylayamaz; başka bir owner/admin onaylar |
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
 | `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
-| `voice_engine_unavailable` | 503 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
-| `watermark_unavailable` | 503 | Ses filigran servisine ulaşılamadı ya da tanımlı değil; ses filigransız verilmez (SES S4b) |
+| `voice_engine_unavailable` | 502 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
+| `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
+| `watermark_unavailable` | 502 | Ses filigran servisine ulaşılamadı; ses filigransız verilmez (SES S4b) |
 | `design_limit` | 429 | Ses tasarlama: kurumun saatlik aday sınırı (`voice_design_candidates_per_hour`) dolu |
 | `voice_channel_off` | 409 | Sesli dene (SES S6): asistanda ses kanalı kapalı; sihirbazın Yetenekler adımından açılır |
 | `batch_limit` | 409 | Toplu iş (SES S5): kurumda bitmemiş iş sınırı (`voice_batches_per_tenant`) dolu |
@@ -1476,7 +1479,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `batch_key_invalid` | 403 | Toplu işin şifreli anahtarı çözülemedi ya da başka kuruma ait (iş durur) |
 | `call_key_invalid` | 403 | Sesli görüşme analizi (S6b): görüşmenin şifreli çağrı anahtarı çözülemedi ya da başka kuruma ait (analiz başarısız; portalda analiz hatası olarak görünür) |
 | `call_analysis_error` · `call_analysis_unavailable` | — | Sesli görüşme analizinin hata kodu (yanıt değil, `analysis_error`): beklenmeyen hata · model denemelere rağmen yanıt vermedi |
-| `chat_model_not_allowed` | 403 | Toplu analiz (SES S5): kurumun `strong` modeline erişimi yok |
+| `chat_model_not_allowed` | 403 | Model geçidi anahtarın bu modele erişimini reddetti (LiteLLM 401 / 403): asistan koşusu, toplu analiz (SES S5; kurumun `strong` modeline erişimi yok). İptal edilmiş ya da engellenmiş anahtar da bu kodu verebilir |
 | `invalid_model_output` | 502 | Toplu analiz: model JSON şemasına uymayan yanıt verdi (kayıt "analiz başarısız") |
 | `unreadable_audio` | 422 | Filigran okuması: ses dosyası çözülemedi (WAV, FLAC, MP3, OGG) |
 | `consent_link_invalid` | 404 | Rıza sayfası: bağlantı yok, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş (ayrım verilmez) |
@@ -1488,7 +1491,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `storage_unavailable` | 502 | Nesne deposuna (RustFS) ulaşılamıyor |
 | `search_unavailable` | 502 | rag-service veya gömme modeli yanıt vermiyor |
 | `assistant_unavailable` | 502 | agent-service veya model yanıt vermiyor |
-| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı dolu ve sırada bekleme süresi doldu (ADR-087); biraz sonra tekrar |
+| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu ve sırada bekleme süresi doldu (ADR-087); biraz sonra tekrar |
 | `four_eyes_waiting` | 409 | İkinci onay isteyen işlem (kurum kuralı `second`, KK-B) başka bir yönetici onaylamadan çalıştırılamaz |
 | `four_eyes_no_edit` | 422 | İkinci onay isteyen işlem düzenlenemez; reddedip asistandan düzeltilmiş hâli istenir |
 | `user_budget_exceeded` | 429 | Kişinin aylık token sınırı (`user_monthly_tokens`, KK) dolu; yeni ay başında açılır ya da kurum sahibi artırır |
@@ -1499,15 +1502,18 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `limit_not_overridden` | 400 | Kuruma özel değer yok; varsayılana dönülecek bir şey yok |
 | `limit_reason_required` | 400 | Kısıt değişikliğinde gerekçe zorunlu |
 | `limit_invalid_value` | 400 | Kısıt değeri negatif olamaz |
-| `queue_unavailable` | 502 | İndeksleme kuyruğu okunamadı (yalnızca sıra bilgisi; liste yine döner). Yüklemede iş doküman satırıyla aynı transaction'da kuyruğa girer (H17) |
+| `queue_unavailable` | 502 | İndeksleme kuyruğu okunamadı (yalnızca sıra bilgisi; liste yine döner). Yüklemede iş doküman satırıyla aynı transaction'da kuyruğa girer (H17); `/v1/runs` arka plan işi kuyruğa (DBOS) yazılamadı |
+| `queue_disabled` | 503 | Arka plan kuyruğu bu kurulumda kapalı: toplu ses işi (`voice` kovası ya da şifreleme yok) ya da `/v1/runs` arka plan çalıştırması (kasa ya da `RUNS_KEY_SECRET` yok) |
+| `call_records_disabled` | 503 | Sesli görüşme kaydı bu kurulumda kapalı (voice-agent iç ucu) |
 | `validation_error` | 422 | Gövde şemaya uymuyor |
 | `rate_limited` | 429 | `docs/11` hız sınırları (giriş, kayıt, davet, yükleme, arama) |
 | `key_create_limit` | 429 | Günlük API anahtarı oluşturma sınırı (`key_create_per_day`); `details` sınır değerini taşır |
 | `assistant_access_removed` | 403 | Asistan gruba kısıtlı ve kullanıcı o gruplarda değil (AY): eski sohbet okunur, yeni ileti gönderilemez |
 | `identity_unavailable` | 502 | Keycloak'a ulaşılamıyor |
 | `internal_error` | 500 | Beklenmeyen hata; ayrıntı yalnızca logda, `request_id` ile bulunur (ADR-016) |
-| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor |
-| `api_bridge_unavailable` | 503 | REST API bağlantısı bu kurulumda kapalı (`API_BRIDGE_SECRET` ya da `API_BRIDGE_TOKEN` yok) |
+| `gateway_unavailable` | 502 | Model geçidine (LiteLLM) ulaşılamıyor, 5xx döndü ya da akış yarıda kesildi |
+| `api_bridge_disabled` | 503 | REST API bağlantısı bu kurulumda kapalı (`API_BRIDGE_SECRET`, `API_BRIDGE_TOKEN` ya da `API_SECRETS_KEY` yok) |
+| `api_bridge_unavailable` | 502 | API köprüsüne ulaşılamadı ya da köprü beklenmeyen hata verdi |
 | `api_call_invalid` | 422 | REST aracına giden argüman şemaya uymuyor (api-bridge) |
 | `api_operation_limit_reached` | 409 | Bağlantıdaki işlem sayısı sınırı (`api_operations_per_connection`) |
 | `api_secret_unreadable` | 500 | Bağlantının kimlik bilgisi çözülemedi (anahtar değişti); bağlantı yeniden kaydedilir |
@@ -1529,14 +1535,16 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `installation_exists` | 409 | Pazaryeri (MP): bu kısa adla kurulu bir ajan var |
 | `installation_limit_reached` | 429 | Pazaryeri (MP): kurumun kurulu ajan sınırı (`installations_per_tenant`) |
 | `sandbox_busy` | 429 | Eşzamanlı sandbox sınırı dolu |
-| `browser_unavailable` | 409 / 502 | Tarayıcı açılamadı: kurumun izin verdiği alan adı yok, tarayıcı kurulumda kapalı, kurumun sandbox sınırı tarayıcıya küçük (en az 500 mCPU, 768 MiB) ya da tarayıcıya ulaşılamadı (TA, ADR-078) |
+| `browser_not_configured` | 409 | Tarayıcı açılamadı: kurumun izin verdiği alan adı yok ya da kurumun sandbox sınırı tarayıcıya küçük (en az 500 mCPU, 768 MiB; TA, ADR-078) |
+| `browser_disabled` | 503 | Tarayıcı bu kurulumda kapalı (tarayıcı imajı ya da çıkış vekili yok) |
+| `browser_unavailable` | 502 | Tarayıcıya ulaşılamadı; biraz sonra tekrar (TA, ADR-078) |
 | `sandbox_domain_exists` | 409 | Alan adı izin listesinde zaten var |
 | `sandbox_domain_invalid` | 422 | Alan adı biçimi geçersiz (ADR-053) |
 | `sandbox_domain_limit_reached` | 409 | İzin listesi sınırı (`sandbox_domains_per_tenant`) |
 | `sandbox_file_not_found` | 404 | Sandbox'ta dosya yok |
 | `sandbox_file_too_large` | 413 | Sandbox dosya sınırı aşıldı |
 | `sandbox_session_not_found` | 404 | Sandbox oturumu yok ya da süresi doldu |
-| `sandbox_unavailable` | 503 | Kod çalıştırma ortamına ulaşılamadı |
+| `sandbox_unavailable` | 502 | Kod çalıştırma ortamına ulaşılamadı |
 | `sandbox_write_failed` | 422 | Sandbox'a dosya yazılamadı (alan dolu olabilir) |
 | `tool_rule_invalid` | 422 | Araç kuralı geçersiz (ADR-049) |
 | `tool_rule_limit_reached` | 409 | Araç kuralı sınırı doldu |
@@ -1670,7 +1678,8 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   (diğerine `unknown_voice`). Durum her istekte okunur: askıya alınan ya da geri çekilen ses anında `voice_unavailable`
   (409).
 - **Filigran** (S4b, ADR-088 eki): her seslendirmeye (API, stüdyo, önizleme) duyulmayan iz gömülür (AudioSeal; kurumun
-  16 bitlik kodu). Filigran servisi yoksa ses verilmez: `watermark_unavailable` (503). Her seslendirme kaydedilir
+  16 bitlik kodu). Filigran servisi tanımlı değilse ses verilmez: `watermark_disabled` (503); ulaşılamazsa
+  `watermark_unavailable` (502). Her seslendirme kaydedilir
   (kim, hangi ses, kanal, karakter, süre; metin ve ses yok).
 - **Bu ses bizde mi üretildi?** `detect`: `probability` sesin izli kısmının payı (≥ 0,5 → `watermarked`); `origin`
   `tenant` (kurumunuzun koduyla eşleşiyor; `matches` süresi ± %10 yakın son 10 seslendirme), `other` (başka bir
@@ -1680,12 +1689,13 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   chars, duration_ms, created_at}`.
 - TTS yanıtı sentez ve filigran bitince tek parça gelir (iz bütün sese gömülür; LiteLLM v1.103.4 ses yolunu da
   akıtmıyor; ADR-088 bilinen sınır, S6'da karar).
-- Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_unavailable` (503).
+- Ses içeriği loglanmaz. Yerelde (Ollama) ses rolü yok: uçlar `speech_disabled` (503).
 - Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active`,
   `voice_model_not_allowed` (403), `audio_too_large`, `text_too_long` (413), `validation_error`, `unknown_voice` (422),
   `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
-  `speech_unavailable` (503), `model_timeout` (504), `voice_unavailable` (409), `voice_engine_unavailable` (503),
-  `watermark_unavailable` (503), `unreadable_audio` (422; detect).
+  `speech_disabled` (503), `speech_unavailable` (502), `model_timeout` (504), `voice_unavailable` (409),
+  `voice_engine_unavailable` (502), `watermark_disabled` (503), `watermark_unavailable` (502), `unreadable_audio`
+  (422; detect).
 
 ### Toplu transkripsiyon ve analiz (SES S5)
 
@@ -1714,7 +1724,7 @@ BatchItem = {id, filename, size, status (pending | done | failed | canceled), er
   `_end` (İstanbul saati); dışında başlatılan `night` işi `waiting_window`, `not_before` pencere başı.
 - Kısıtlar: `stt_file_max_bytes` (dosya), `voice_batch_files_max`, `voice_batches_per_tenant`,
   `voice_batch_analysis_chars` (fazlası kesilir, `truncated`), `voice_batch_retention_days`. Toplu iş kapalı kurulumda
-  `queue_unavailable` (503). Konuşmacı ayrımı yok (ADR-088 eki).
+  `queue_disabled` (503). Konuşmacı ayrımı yok (ADR-088 eki).
 
 Portal (`/api/voice/batches`, aynı biçim + `mine`; `created_by` portal işinde e-posta): liste, ayrıntı, transkript,
 CSV kurum üyesi; oluşturma üye; kayıt ekleme, başlatma, iptal, silme işi açan ya da owner/admin (`forbidden` 403).
@@ -2061,7 +2071,7 @@ Run = {id, object: "run", model, status: queued|running|requires_action|complete
   ölçeklenir, iş tek kopyaya düşer). İşçi düşerse çalıştırma kurtarılır ve kaldığı adımdan sürer. İşçi anahtarı
   yeniden doğrular: anahtar bu arada iptal edildiyse ya da kurum durdurulduysa `failed` (`error.code` doğrulama
   hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
-  `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_unavailable`). Onay süresi dolduysa karar
+  `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
 - **Webhook** (ADR-048): kurumun adreslerine `run.requires_action`, `run.completed`, `run.failed` olaylarında POST.
   Gövde içeriksiz: `{id: "evt_…", type, created, data: {run_id, status, model, tool?, error?}}`; ayrıntı
@@ -2082,19 +2092,17 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | Hata kodu | HTTP | Ne zaman |
 |---|---|---|
 | `run_not_found` | 404 | Çalıştırma yok ya da başka anahtarın |
-| `queue_unavailable` | 502 | Arka plan kuyruğuna (Redis) yazılamadı (ADR-048) |
 | `run_not_waiting` | 409 | Çalıştırma bu işlem için onay beklemiyor (ör. karar zaten verildi) |
-| `file_not_found` | 404 | Dosya bu çalıştırmanın değil ya da indirme süresi doldu |
-| `payload_too_large` | 413 | Ek dosya `api_run_file_max_bytes`'ı aşıyor |
-| `forbidden` | 403 | Portal / gömme anahtarıyla çağrı |
+
+Bu uçlar ayrıca portal-api hata kodları tablosundaki `queue_unavailable`, `queue_disabled`, `file_not_found`,
+`payload_too_large` ve `forbidden` kodlarını döner (her kod tek satırda, DZ4 adım 2).
 
 | Hata kodu | HTTP | Ne zaman |
 |---|---|---|
 | `missing_api_key` | 401 | `Authorization: Bearer sk-...` yok |
 | `invalid_api_key` | 401 | LiteLLM anahtarı tanımıyor veya engellenmiş |
 | `key_not_bound_to_tenant` | 403 | Anahtar bir kiracı takımına bağlı değil, ya da takımı `metadata.tenant_id`'deki kiracının takımı değil (Z9) |
-| `tenant_not_active` | 403 | Anahtarın kiracısı `active` değil (askıda vb.) |
-| `assistant_not_found` | 404 | `assistant:<slug>` ya da `agent:<kurulum>` bu kiracıda yok (pazaryeri kapalıysa kurulu ajan da yok) |
+| `assistant_not_found` | 404 | Asistan yok ya da başka kurumun (portal asistan, sohbet, değerlendirme, görev uçları); `assistant:<slug>` ya da `agent:<kurulum>` bu kiracıda yok (pazaryeri kapalıysa kurulu ajan da yok) |
 | `thread_exists` | 409 | Agent Protocol: bu kimlikle bir thread var (`if_exists: do_nothing` ile mevcut döner) |
 | `thread_limit_reached` | 429 | Agent Protocol: anahtar başına thread sınırı (`threads_per_key`) |
 | `thread_busy` | 409 | Agent Protocol: thread'de kuyrukta ya da süren koşu var (`multitask_strategy: reject`); `enqueue` ile sıraya alınır |
@@ -2106,15 +2114,16 @@ def dogrula(sir: str, govde: bytes, baslik: str) -> bool:
 | `package_version_exists` | 409 | Operatör (MP): paketin içeriği değişti ama sürüm numarası artırılmadı (`make package-publish`) |
 | `background_run_limit` | 429 | Kurumun arka plan koşusu sınırı (`background_runs_per_tenant`) dolu |
 | `config_invalid` | 422 | Ajan yapılandırma değeri şemaya uymuyor ya da kiracıda yok (koleksiyon, bağlantı); `details` yalnızca alan adlarını taşır (HS 4b) |
-| `agent_busy` | 429 | Kiracının eşzamanlı ajan sınırı (`agent_concurrency`) dolu ve sırada bekleme süresi doldu |
 | `request_token_limit_exceeded` | 400 | `max_tokens` kiracının çıktı tavanını aşıyor (`docs/11`) |
 | `budget_exceeded` | 429 | Kurum aylık bütçesi ya da anahtar bütçesi doldu (ADR-030); ham LiteLLM mesajı aktarılmaz |
 | `quota_exceeded` | 429 | LiteLLM hız sınırı (429) |
-| `gateway_rejected` | LiteLLM'in 4xx'i | Diğer LiteLLM ret durumları (ör. bilinmeyen model) |
-| `gateway_unavailable` | 502 | LiteLLM'e ulaşılamıyor veya 5xx |
+| `gateway_rejected` | 400 | Diğer LiteLLM ret durumları (ör. bilinmeyen model); ham LiteLLM mesajı aktarılmaz |
 | `model_timeout` | 504 | Model zamanında yanıt vermedi (LiteLLM 408/504 ya da bağlantı zaman aşımı; ADR-031) |
 | `context_too_long` | 400 | Konuşma + okunan dokümanlar modelin bağlam sınırını aşıyor (ham metin aktarılmaz; ADR-031) |
 | `empty_answer` | 502 | Model yeniden denemelere ve yedek role rağmen cevap üretmedi (ADR-050); `/v1/runs` `failed` |
+
+Ayrıca portal-api hata kodları tablosundaki `tenant_not_active`, `agent_busy` ve `gateway_unavailable` (her kod tek
+satırda, DZ4 adım 2).
 
 `content_blocked` hatası kural etiketini `details: [{field: "rule", issue: "TCKN"}]` ile taşır (katalog etiketi
 ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — kelimenin kendisi asla). Hata gövdesindeki
@@ -2161,6 +2170,40 @@ Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldur
 ```
 
 `request_id` Langfuse iz kimliğiyle aynıdır; destek talebinde bu referans istenir.
+
+Kural (ADR-095): **502** üst servise ulaşılamadı ya da bozuk yanıt (`<servis>_unavailable`), **503** özellik bu
+kurulumda kapalı ya da yapılandırılmamış (`<servis>_disabled`), **504** üst servis zaman aşımı (`model_timeout`,
+`api_timeout`). Her kod tek HTTP durumu taşır; iki anlam taşıyan kod ikiye bölünür.
+
+### Hata kodu değişiklikleri
+
+Dış API'nin (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) sürüm notu bu bölümdür (ANAYASA §17, K8);
+eski kod için eşanlamlı dönüş tutulmaz.
+
+| Tarih | Eski kod / durum | Yeni kod / durum | Etkilenen uç |
+|---|---|---|---|
+| 2026-11-23 | `queue_unavailable` 503 (kurulumda kapalı) | `queue_disabled` 503 | `POST /v1/audio/batches` ve toplu iş uçları, portal toplu iş uçları |
+| 2026-11-23 | `queue_unavailable` 502 (arka plan kapalı) | `queue_disabled` 503 | `POST /v1/runs` (`background: true`) |
+| 2026-11-23 | `queue_unavailable` 503 (görüşme kaydı kapalı) | `call_records_disabled` 503 | voice-service iç ucu `POST /internal/voice/calls` |
+| 2026-11-23 | `api_bridge_unavailable` 503 (kurulumda kapalı) | `api_bridge_disabled` 503 | portal REST API bağlantısı uçları |
+| 2026-11-23 | `browser_unavailable` 409 (alan adı yok, sınır küçük) | `browser_not_configured` 409 | tarayıcı aracı (sohbet adımı), sandbox-service `POST /v1/sessions` |
+| 2026-11-23 | `browser_unavailable` 409 (kurulumda kapalı) | `browser_disabled` 503 | sandbox-service `POST /v1/sessions` |
+| 2026-11-23 | `validation_error` 409 (kimlik kipi) | `mcp_identity_mode_mismatch` 409 | `PUT /mcp/connections/{id}/credentials`, kişisel hesap bağlama |
+| 2026-11-23 | `validation_error` 413 | `payload_too_large` 413 | sandbox-service tarayıcı MCP ucu |
+| 2026-11-23 | `api_call_invalid` 403 (yıkıcı işlem) | `mcp_destructive_tool_blocked` 422 | api-bridge araç çağrısı |
+| 2026-11-23 | `not_found` 404 ("Asistan bulunamadı") | `assistant_not_found` 404 | asistan içgörüsü, sohbet, görev, studio uçları |
+| 2026-11-23 | `sandbox_unavailable` 503 | `sandbox_unavailable` 502 | kod çalıştırma (sohbet adımı) |
+| 2026-11-23 | `speech_unavailable` 503 (rol / kayıt defteri / depo yok) | `speech_disabled` 503 | `/v1/audio/*`, portal ses uçları |
+| 2026-11-23 | `speech_unavailable` 503 (ses modeline ulaşılamadı) | `speech_unavailable` 502 | akışlı seslendirme |
+| 2026-11-23 | `watermark_unavailable` 503 (tanımlı değil) | `watermark_disabled` 503 | seslendirme ve filigran okuma uçları |
+| 2026-11-23 | `watermark_unavailable` 503 (ulaşılamadı) | `watermark_unavailable` 502 | seslendirme ve filigran okuma uçları |
+| 2026-11-23 | `voice_engine_unavailable` 503 | `voice_engine_unavailable` 502 | kurum sesiyle seslendirme |
+| 2026-11-23 | `gateway_rejected` LiteLLM'in durumu (401 dahil) | `chat_model_not_allowed` 403 (401 / 403; iptal edilmiş ya da engellenmiş anahtar da olabilir), `gateway_rejected` 400 (kalan 4xx) | agent-service (`/v1/chat/completions`, Agent Protocol, `/v1/runs`), portal sohbeti |
+| 2026-11-23 | `gateway_rejected` 502 (akış yarıda kesildi) | `gateway_unavailable` 502 | agent-service akışları |
+| 2026-11-23 | `gateway_rejected` 400 (bütçe aşımı 400 ile) | `budget_exceeded` 429 | agent-service |
+| 2026-11-23 | koruma kuralı ve bağlam aşımı ipucu ayrımı yalnızca agent-service'te | aynı eşleme toplu analiz ve ses uçlarında da (`content_blocked` 400, `context_too_long` 400) | `/v1/audio/*`, toplu analiz |
+| 2026-11-23 | iç servisin kodu ve durumu aynen | izin tablosundaki kod tablodaki durumla; tanınmayan kod ya da iç servisin 5xx'i `assistant_unavailable` / `api_bridge_unavailable` / `sandbox_unavailable` 502 | portal sohbeti (koşu başlamadan gelen `model_timeout` dahil), REST API bağlantısı (api-bridge'in `api_timeout`, `api_unreachable` kodları dahil), kod çalıştırma ve tarayıcı |
+| 2026-11-23 | litellm-admin elle gövde (`request_id` yok), bozuk JSON 400 | ortak hata biçimi, bozuk JSON `validation_error` 422 | litellm-admin (yalnızca portal-api'nin iç çağrısı) |
 
 ## Bellek (AM5, ADR-084)
 

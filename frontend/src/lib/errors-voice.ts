@@ -5,7 +5,8 @@ export const VOICE_ERRORS: Record<string, string> = {
   audio_too_large: k("Ses dosyası çok büyük. Kaydı bölüp parça parça gönder."),
   text_too_long: k("Metin çok uzun. Metni parçalara bölüp ayrı ayrı seslendir."),
   unknown_voice: k("Bu ses bulunamadı. Ses listesinden bir ses seç."),
-  speech_unavailable: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
+  speech_disabled: k("Ses hizmeti bu kurulumda kapalı. Operatörden ses modellerini açmasını iste."),
+  speech_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
   streaming_unavailable: k("Akışlı seslendirme bu kurulumda kapalı. İsteği akış olmadan gönder."),
   lexicon_entry_exists: k("Bu yazılış sözlükte zaten var. Var olan kaydı düzenle."),
   central_term_exists: k("Bu yazılış merkezi sözlükte zaten var. Var olan kaydı düzenle."),
@@ -16,7 +17,11 @@ export const VOICE_ERRORS: Record<string, string> = {
   four_eyes_required: k("Sesi oluşturan kişi onaylayamaz. Başka bir yöneticiden onay iste."),
   voice_unavailable: k("Bu ses şu an kullanıma kapalı (onay bekliyor, askıda ya da geri çekildi). Başka bir ses seç."),
   voice_engine_unavailable: k("Ses modeline şu an ulaşılamıyor. Biraz sonra tekrar dene."),
+  watermark_disabled: k(
+    "Ses filigran servisi bu kurulumda tanımlı değil; ses filigransız verilmez. Operatöre haber ver."
+  ),
   watermark_unavailable: k("Ses filigran servisine ulaşılamıyor; ses filigransız verilmez. Biraz sonra tekrar dene."),
+  call_records_disabled: k("Sesli görüşme kaydı bu kurulumda kapalı. Operatöre haber ver."),
   voice_not_allowed: k(
     "Bu asistanın sesi senin grubuna açık değil. Yöneticinden sesin erişimini ya da asistanın sesini değiştirmesini iste."
   ),
@@ -34,7 +39,6 @@ export const VOICE_ERRORS: Record<string, string> = {
   call_analysis_unavailable: k(
     "Model denemelere rağmen yanıt vermediği için analiz yapılamadı. Yeni görüşmeler etkilenmez."
   ),
-  chat_model_not_allowed: k("Kurumunun analiz modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
   invalid_model_output: k("Model analizi beklenen biçimde döndürmedi. Kaydı yeniden işlemeyi dene."),
   unreadable_audio: k("Ses dosyası okunamadı. WAV, FLAC, MP3 ya da OGG dosyası yükle."),
   consent_link_invalid: k("Bağlantı geçersiz ya da süresi dolmuş. Kurumundan yeni bir bağlantı iste."),

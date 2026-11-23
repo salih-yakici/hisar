@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import ChatOutcome, Completion, Stream
@@ -57,8 +57,8 @@ class ChatService:
             cap = await self._limits.get(caller.tenant_id, Limit.REQUEST_INPUT_TOKENS)
             budget = input_budget(context, int(body.get("max_tokens") or 0), cap)
             if total_tokens([m for m in messages if isinstance(m, dict)]) > budget:
-                raise AppError("context_too_long", 400,
-                               f"İletiler modelin bağlam sınırını aşıyor (en çok ~{budget} token girdi)")
+                raise AppError.shared(Shared.CONTEXT_TOO_LONG,
+                                      f"İletiler modelin bağlam sınırını aşıyor (en çok ~{budget} token girdi)")
         if body.get("stream"):
             return Stream(await self._models.open_stream(caller, body))
         return Completion(await self._models.complete(caller, body))

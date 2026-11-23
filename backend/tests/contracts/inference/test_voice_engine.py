@@ -7,9 +7,9 @@ canlı; yerel katalogda (Ollama) motor yoksa atlanır. SSE çözümü birim test
 Kullanıcı tarafı — voice (`SpeakerSync` kurum sesi ve hazır ses kaydı, akışlı seslendirme `SpeechService.stream`)
 şuna dayanır:
 - yüklenen ses adı kayıt defterinde görünür, silinince gider; olmayanı silmek sessiz; motor erişilemezse
-  `voice_engine_unavailable` (503);
+  `voice_engine_unavailable` (502);
 - akış başlıksız 16 bit tek kanal PCM parçaları verir (`rate` Hz, parça uzunluğu çift), ilk parça bütün sesi
-  beklemeden; motor erişilemezse `speech_unavailable` (503).
+  beklemeden; motor erişilemezse `speech_unavailable` (502).
 """
 from dataclasses import dataclass
 from uuid import uuid4
@@ -74,7 +74,7 @@ async def test_unreachable_engine(side):
                        (side.dead_registry.upload("x", b"x", "a.wav", "audio/wav", "c"), "voice_engine_unavailable")):
         with pytest.raises(AppError) as exc:
             await call
-        assert (exc.value.code, exc.value.status) == (code, 503)
+        assert (exc.value.code, exc.value.status) == (code, 502)
     with pytest.raises(AppError) as exc:
         _ = [c async for c in side.dead_streamer.stream("x", "default")]
-    assert (exc.value.code, exc.value.status) == ("speech_unavailable", 503)
+    assert (exc.value.code, exc.value.status) == ("speech_unavailable", 502)

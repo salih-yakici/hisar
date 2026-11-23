@@ -12,7 +12,7 @@ from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.voice.ports import Marked, Reading
 
 log = logging.getLogger("hisar.voice")
-_UNAVAILABLE = ("watermark_unavailable", 503, "Ses filigran servisine ulaşılamadı; ses filigransız verilmez, biraz "
+_UNAVAILABLE = ("watermark_unavailable", 502, "Ses filigran servisine ulaşılamadı; ses filigransız verilmez, biraz "
                                               "sonra tekrar dene")
 _UNREADABLE = ("unreadable_audio", 422, "Ses dosyası okunamadı (WAV, FLAC, MP3 ya da OGG olmalı)")
 _TOO_LARGE = ("audio_too_large", 413, "Ses dosyası çok büyük")

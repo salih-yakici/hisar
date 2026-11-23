@@ -84,7 +84,12 @@ async def test_gateway_swaps_in_master_key_and_rejects_others(monkeypatch, tmp_p
         stranger = await c.get("/team/list", headers={"Authorization": "Bearer yanlis"})
         user_mcp = await c.post("/srv/mcp", content=json.dumps({"method": "tools/call"}),
                                 headers={"Authorization": "Bearer sk-kullanici"})
+        broken = await c.post("/key/generate", content=b"{", headers=portal)
     assert ok.status_code == 200 and denied.status_code == 403 and stranger.status_code == 401
+    # Ortak hata biçimi (DZ4 adım 2): kod, ileti ve istek kimliği; bozuk JSON 422
+    for r, code in ((denied, "forbidden"), (stranger, "not_authenticated"), (broken, "validation_error")):
+        assert r.json()["error"]["code"] == code and len(r.json()["error"]["request_id"]) == 32
+    assert broken.status_code == 422
     assert user_mcp.status_code == 200          # kullanıcı anahtarı aynen geçer, ana anahtar eklenmez
     assert seen == [("POST", "/key/generate", "Bearer sk-master"), ("POST", "/srv/mcp", "Bearer sk-kullanici")]
     config.get_admin_gate_settings.cache_clear()

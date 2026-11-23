@@ -15,9 +15,6 @@
   "hisar_core/org_token.py": {
     "_ALGORITHMS = ['RS256']": 1
   },
-  "modules/connections/adapters/litellm_mcp.py": {
-    "_USER_AUTH = ('mcp_user_auth_required', 409, 'Bu bağlantı için önce kendi hesabını bağla')": 1
-  },
   "modules/connections/adapters/pg_group_refs.py": {
     "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
   },
@@ -35,13 +32,6 @@
   },
   "modules/conversations/services/question_topics.py": {
     "TOPIC_LIMIT = 20": 1
-  },
-  "modules/harness/adapters/litellm.py": {
-    "_TIMEOUT = ('model_timeout', 504, 'Model zamanında yanıt vermedi')": 1,
-    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'i yanıt vermiyor\")": 1
-  },
-  "modules/harness/adapters/litellm_mcp.py": {
-    "_USER_AUTH = ('mcp_user_auth_required', 409, 'Bu bağlantı için önce kendi hesabını bağla')": 1
   },
   "modules/harness/domain/agent.py": {
     "MAX_COLLECTIONS = 20": 1
@@ -61,16 +51,6 @@
   },
   "modules/harness/workflows/runs.py": {
     "RECOVERY_MAX = 3": 1
-  },
-  "modules/inference/adapters/litellm_audio.py": {
-    "_UNAVAILABLE = ('gateway_unavailable', 502, 'Model geçidi yanıt vermiyor')": 1
-  },
-  "modules/inference/adapters/litellm_chat.py": {
-    "_TIMEOUT = ('model_timeout', 504, 'Model zamanında yanıt vermedi')": 1,
-    "_UNAVAILABLE = ('gateway_unavailable', 502, 'Model geçidi yanıt vermiyor')": 1
-  },
-  "modules/inference/adapters/litellm_models.py": {
-    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'ine ulaşılamıyor\")": 1
   },
   "modules/knowledge/adapters/dbos_ingest_queue.py": {
     "_SCAN = 10000": 1
@@ -93,37 +73,19 @@
     "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
   },
   "modules/platform/adapters/keycloak_oidc.py": {
-    "_ALGORITHMS = ['RS256']": 1,
-    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
-  },
-  "modules/platform/adapters/keycloak_realm_admin.py": {
-    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
+    "_ALGORITHMS = ['RS256']": 1
   },
   "modules/platform/adapters/keycloak_realm_groups.py": {
-    "GROUP_NOT_FOUND = ('group_not_found', 404, 'Grup bulunamadı')": 1,
     "PAGE = 200": 1
   },
   "modules/platform/adapters/keycloak_realm_roles.py": {
     "PAGE = 200": 1
   },
-  "modules/platform/adapters/keycloak_realm_users.py": {
-    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
-  },
-  "modules/platform/adapters/keycloak_realms.py": {
-    "_UNAVAILABLE = ('identity_unavailable', 502, 'Kimlik sağlayıcıya ulaşılamıyor')": 1
-  },
   "modules/platform/adapters/litellm_admin.py": {
-    "_PAGE = 100": 1,
-    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'ine ulaşılamıyor\")": 1
-  },
-  "modules/platform/adapters/litellm_keys.py": {
-    "_UNAVAILABLE = ('gateway_unavailable', 502, \"Model gateway'i yanıt vermiyor\")": 1
+    "_PAGE = 100": 1
   },
   "modules/platform/adapters/litellm_usage.py": {
     "_PAGE = 100": 1
-  },
-  "modules/platform/services/groups.py": {
-    "GROUP_NOT_FOUND = ('group_not_found', 404, 'Grup bulunamadı')": 1
   },
   "modules/sandbox/adapters/http_sandboxes.py": {
     "AUDIENCE = 'sandbox-service'": 1
@@ -154,9 +116,6 @@
   "modules/studio/domain/settings.py": {
     "INSTRUCTIONS_MAX = 4000": 1
   },
-  "modules/voice/adapters/pg_central_lexicon.py": {
-    "_EXISTS = ('central_term_exists', 409, 'Bu yazılış merkezi sözlükte zaten var')": 1
-  },
   "modules/voice/adapters/pg_tables.py": {
     "_IN_TREE = '(g = :p OR starts_with(g, :pre))'": 1
   },
@@ -175,9 +134,6 @@
   },
   "modules/voice/domain/library.py": {
     "MAX_ATTEMPTS = 5": 1
-  },
-  "modules/voice/services/central_lexicon_service.py": {
-    "_EXISTS = ('central_term_exists', 409, 'Bu yazılış merkezi sözlükte zaten var')": 1
   },
   "modules/voice/workflows/batch.py": {
     "RECOVERY_MAX = 3": 1

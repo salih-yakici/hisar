@@ -68,12 +68,12 @@ async def test_without_watermark_service_no_audio_is_produced():
     svc._watermarker = None
     with pytest.raises(AppError) as err:
         await svc.synthesize(IVR, SpeechRequest("Merhaba"))
-    assert (err.value.code, err.value.status) == ("watermark_unavailable", 503)
+    assert (err.value.code, err.value.status) == ("watermark_disabled", 503)
     assert not hasattr(gateway, "tts")                                     # modele gidilmedi
 
 
 async def test_watermark_failure_returns_no_audio_and_no_record():
-    svc, _, _, log = _service(watermarker=FakeWatermarker(fail=AppError("watermark_unavailable", 503, "yok")))
+    svc, _, _, log = _service(watermarker=FakeWatermarker(fail=AppError("watermark_unavailable", 502, "yok")))
     with pytest.raises(AppError) as err:
         await svc.synthesize(IVR, SpeechRequest("Merhaba"))
     assert err.value.code == "watermark_unavailable" and log.rows == []
@@ -109,7 +109,7 @@ async def test_detect_validates_the_upload():
         await svc.detect(IVR, b"x" * 10_001)
     assert (err.value.code, err.value.status) == ("audio_too_large", 413)
     svc._watermarker = None
-    with pytest.raises(AppError, match="watermark_unavailable"):
+    with pytest.raises(AppError, match="watermark_disabled"):
         await svc.detect(IVR, b"RIFF")
 
 
@@ -165,7 +165,7 @@ async def test_http_watermarker_sends_raw_audio_and_maps_errors():
     async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as http:
         with pytest.raises(AppError) as err:
             await HttpWatermarker(http, "http://watermark:8600", "w" * 32).embed(b"x", 1, "wav")
-    assert (err.value.code, err.value.status) == ("watermark_unavailable", 503)
+    assert (err.value.code, err.value.status) == ("watermark_unavailable", 502)
 
 
 async def test_retention_purges_per_tenant_and_survives_a_failing_tenant():

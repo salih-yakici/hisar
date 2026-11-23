@@ -31,7 +31,7 @@ _UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": 
 def batches(request: Request) -> Batches:
     service = getattr(request.app.state, "batches", None)
     if service is None:
-        raise AppError("queue_unavailable", 503, "Toplu iş bu kurulumda kapalı")
+        raise AppError("queue_disabled", 503, "Toplu iş bu kurulumda kapalı")
     return service
 
 

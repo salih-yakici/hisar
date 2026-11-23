@@ -5,10 +5,13 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, relay
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.connections.domain.api_tools import bridge_token
 
+# api-bridge'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi api_bridge_unavailable 502
+BRIDGE_ERRORS = {"not_found": 404, "validation_error": 422, "api_call_invalid": 422, "api_spec_fetch_failed": 422,
+                 "api_spec_invalid": 422, "mcp_destructive_tool_blocked": 422}
 
 class HttpApiBridge:
     def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str, service_token: str) -> None:
@@ -29,13 +32,8 @@ class HttpApiBridge:
                                         headers={SERVICE_TOKEN_HEADER: self._service_token})
         except httpx.HTTPError:
             raise AppError("api_bridge_unavailable", 502, "API köprüsüne ulaşılamadı") from None
-        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            try:
-                err = r.json().get("error") or {}
-            except ValueError:
-                err = {}
-            raise AppError(err.get("code") or "api_bridge_unavailable", r.status_code if r.status_code < 500 else 502,  # noqa: PLR2004 DZ2 taban (ADR-094)
-                           err.get("message") or "API köprüsü hata döndü")
+        if r.is_error:
+            raise relay(r.status_code, _json(r), "api_bridge_unavailable", BRIDGE_ERRORS)
         return r.json()
 
     async def fetch_spec(self, url: str) -> str:
@@ -45,3 +43,10 @@ class HttpApiBridge:
                             ) -> tuple[str, bool]:
         out = await self._post(f"/t/{tenant_id}/c/{connection_id}/try", {"name": name, "arguments": arguments})
         return str(out["text"]), bool(out["is_error"])
+
+
+def _json(r: httpx.Response) -> object:
+    try:
+        return r.json()
+    except ValueError:
+        return None

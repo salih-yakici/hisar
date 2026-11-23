@@ -7,11 +7,9 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from modules.platform.contract import ApiKeyIdentity, TenantGuard
 
-_UNAVAILABLE = ("gateway_unavailable", 502, "Model gateway'i yanıt vermiyor")
-_INVALID = ("invalid_api_key", 401, "API anahtarı geçersiz")
 _UNBOUND = ("key_not_bound_to_tenant", 403, "Anahtar bir kiracıya bağlı değil")
 
 
@@ -23,11 +21,11 @@ class LiteLLMApiKeys:
         try:
             r = await self._http.get("/key/info", headers={"Authorization": f"Bearer {key}"})
         except httpx.HTTPError as exc:
-            raise AppError(*_UNAVAILABLE) from exc
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
         if r.status_code in (401, 403, 404):
-            raise AppError(*_INVALID)
+            raise AppError.shared(Shared.INVALID_API_KEY)
         if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError(*_UNAVAILABLE)
+            raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         info = r.json().get("info") or {}
         if info.get("blocked"):
             raise AppError("invalid_api_key", 401, "API anahtarı engellenmiş")

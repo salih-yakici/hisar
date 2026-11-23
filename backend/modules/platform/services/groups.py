@@ -22,13 +22,14 @@ from hisar_core.permissions import Perm
 from modules.platform.contract import User, normalize_groups
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import (
+    GROUP_NOT_FOUND,
     TenantGroup,
     group_path,
     in_tree,
     require_can_change_group,
+    require_group_capacity,
     require_mutable,
     require_not_member,
-    require_within,
     role_name,
 )
 from modules.platform.domain.sso_groups import (
@@ -42,8 +43,6 @@ from modules.platform.domain.sso_groups import (
 from modules.platform.ports import PlatformScope, PlatformUnit, RealmGroups, RealmRoles
 from modules.platform.services.access_projection import AccessProjection
 from modules.platform.services.users import actor_user_id
-
-GROUP_NOT_FOUND = ("group_not_found", 404, "Grup bulunamadı")
 
 
 class GroupsService:
@@ -64,8 +63,7 @@ class GroupsService:
         async with self._scope(actor.tenant_id) as uow:
             slug, limits = (await uow.tenants.get()).slug, await uow.effective_limits()
             (path,) = normalize_groups([group_path(parent, name, limits[Limit.GROUP_DEPTH_MAX])])
-            require_within(len(await self._groups.list_groups(slug)), limits[Limit.TENANT_GROUPS_MAX],
-                           "group_limit_reached", "Grup")
+            require_group_capacity(len(await self._groups.list_groups(slug)), limits[Limit.TENANT_GROUPS_MAX])
             await self._groups.create_group(slug, path)
             await uow.audit.append("group.created", resource=path, actor_type="user",
                                    user_id=await actor_user_id(uow, actor), detail={"by": actor.subject})

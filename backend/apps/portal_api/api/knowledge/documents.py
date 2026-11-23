@@ -15,6 +15,7 @@ from apps.portal_api.api.knowledge.schemas import (
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.wiring.knowledge import get_documents_service
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.knowledge.contract import Documents, ListedDocument
 
@@ -45,7 +46,8 @@ async def upload(collection_id: UUID, request: Request, principal: Principal = D
                  svc: Documents = Depends(get_documents_service),
                  idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
     ceiling = await svc.upload_ceiling(principal)       # gövde okunmadan: kiracı sınırı
-    async with single_file(request, ceiling, ("document_too_large", f"Dosya en fazla {ceiling} bayt")) as file:
+    too_large = AppError("document_too_large", 413, f"Dosya en fazla {ceiling} bayt")
+    async with single_file(request, ceiling, too_large) as file:
         result = await svc.upload(principal, collection_id, file.filename, file.file, file.size, idempotency_key)
     body = DocumentUploadOut(document=document_out(ListedDocument(result.document, None)),
                              replaced=result.replaced, unchanged=result.unchanged)

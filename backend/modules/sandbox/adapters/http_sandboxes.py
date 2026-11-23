@@ -8,12 +8,16 @@ from uuid import UUID
 
 import httpx
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, relay
 from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
 AUDIENCE = "sandbox-service"
+# sandbox-service'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi sandbox_unavailable 502
+SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_session_not_found": 404,
+                  "sandbox_file_not_found": 404, "sandbox_file_too_large": 413, "sandbox_write_failed": 422,
+                  "payload_too_large": 413, "validation_error": 422}
 
 
 class HttpSandboxes:
@@ -29,13 +33,9 @@ class HttpSandboxes:
             r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id), timeout=wait_s,
                                       **kw)
         except httpx.HTTPError:
-            raise AppError("sandbox_unavailable", 503, "Kod çalıştırma ortamına ulaşılamadı") from None
-        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            try:
-                err = r.json()["error"]
-            except (ValueError, KeyError, TypeError):
-                err = {"code": "sandbox_unavailable", "message": "Kod çalıştırma ortamı hata verdi"}
-            raise AppError(err.get("code", "sandbox_unavailable"), r.status_code, err.get("message", ""))
+            raise AppError("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı") from None
+        if r.is_error:
+            raise relay(r.status_code, _json(r), "sandbox_unavailable", SANDBOX_ERRORS)
         return r
 
     async def open(self, tenant_id: UUID, limits: dict[str, int], concurrency: int,
@@ -84,3 +84,10 @@ class HttpSandboxes:
     async def close(self, tenant_id: UUID, session_id: str) -> None:
         with contextlib.suppress(AppError):          # konteyner süre dolunca kendiliğinden biter
             await self._call("DELETE", f"/v1/sessions/{session_id}", tenant_id, params={"tenant_id": str(tenant_id)})
+
+
+def _json(r: httpx.Response) -> object:
+    try:
+        return r.json()
+    except ValueError:
+        return None

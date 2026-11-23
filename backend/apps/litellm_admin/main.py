@@ -4,7 +4,7 @@ Kural denetimli ara geçit: portalın belirtecini doğrular, isteği `modules/pl
 kurallarıyla denetler, ana anahtarı kendisi ekleyip LiteLLM'e iletir; yanıtı (MCP akışı dahil) olduğu gibi döndürür.
 portal-api'nin bağdaştırıcıları aynı kalır (adres ve anahtar değişir). Kullanıcı kipindeki MCP keşfi kendi kısa
 ömürlü anahtarını taşır: o istek ana anahtar almadan aynen geçer (LiteLLM anahtarı kendisi doğrular). İç ağda, dışarı
-rota yok; gövde loglanmaz.
+rota yok; gövde loglanmaz. Hata gövdesi ortak biçimde (`hisar_core.errors`, `request_id` ile).
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 
 from apps.litellm_admin.config import get_admin_gate_settings
 from hisar_core import errors, metrics
@@ -69,19 +69,19 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         raw = await request.body()
         if caller is None:
             if not (MCP_PATH.match(path) and bearer.startswith("sk-")):   # kullanıcı anahtarlı MCP keşfi
-                return JSONResponse({"error": {"code": "not_authenticated"}}, status_code=401)
+                raise errors.AppError("not_authenticated", 401, "Servis belirteci geçersiz")
             auth = request.headers["authorization"]
         else:
             try:
                 body = json.loads(raw) if raw else None
             except ValueError:
-                return JSONResponse({"error": {"code": "validation_error"}}, status_code=400)
+                raise errors.AppError("validation_error", 422, "İstek gövdesi JSON değil") from None
             try:
                 check(request.method, path, body, app.state.rules)
             except Denied as exc:
                 log.warning("litellm_admin.denied", extra={"method": request.method, "path": path,
                                                            "reason": str(exc)})
-                return JSONResponse({"error": {"code": "forbidden", "message": str(exc)}}, status_code=403)
+                raise errors.AppError("forbidden", 403, str(exc)) from None
             auth = f"Bearer {settings.litellm_master_key}"
         headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP} | {"authorization": auth}
         client: httpx.AsyncClient = app.state.client

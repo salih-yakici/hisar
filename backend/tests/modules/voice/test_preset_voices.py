@@ -72,7 +72,7 @@ async def test_without_registry_sample_presets_are_hidden_and_refused():
     assert [v.id for v in await svc.voices(IVR)] == ["varsayilan"]
     with pytest.raises(AppError) as err:
         await svc.synthesize(IVR, SpeechRequest("Merhaba", "elif"))
-    assert err.value.code == "speech_unavailable" and not hasattr(gateway, "tts")
+    assert err.value.code == "speech_disabled" and not hasattr(gateway, "tts")
     await svc.synthesize(IVR, SpeechRequest("Merhaba"))      # modelin kendi sesi çalışır
     assert gateway.tts[2]["voice"] == "default"
 

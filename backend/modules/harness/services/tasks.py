@@ -254,6 +254,6 @@ async def _usable(uow, actor: Principal, assistant_id: UUID) -> None:
     """Görev yalnızca yayındaki, arşivde olmayan ve oluşturanın kullanabildiği asistanla (AY)."""
     assistant = await uow.assistants.get(assistant_id)
     if assistant is None or not can_use(_manager(actor), actor.groups, assistant.grants):
-        raise AppError("not_found", 404, "Asistan bulunamadı")
+        raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     if assistant.published_version is None or assistant.archived_at is not None:
         raise AppError("task_assistant_unpublished", 409, "Görev yalnızca yayındaki asistanla çalışır")

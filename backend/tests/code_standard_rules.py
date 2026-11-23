@@ -168,8 +168,68 @@ def _error_tuple(value: ast.AST) -> tuple[str, int | None] | None:
     return None
 
 
+# Paylaşılan kod kataloğu ve aktarım işlevi (DZ4 adım 2, ADR-095): katalog `SHARED` (kod → (durum, ileti)) kodu
+# tanımlar; `relay(durum, gövde, yedek, allow)` çağrısındaki izin tablosu (modül düzeyi kod → durum sözlüğü) iç
+# servisten gelen kodlara durum verir. Aktarım işlevinin kendi gövdesi (kod tablodan) dinamik sayılmaz.
+CATALOG = ("hisar_core/errors.py", "SHARED")
+RELAY = ("hisar_core/errors.py", "relay")
+HTTP_STATUS = range(100, 600)
+
+
+def _enum_values(tree: ast.Module) -> dict[str, str]:
+    """`class X(StrEnum): A = "a"` → {"X.A": "a"}."""
+    out = {}
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        for item in cls.body:
+            if isinstance(item, ast.Assign) and len(item.targets) == 1 and isinstance(item.targets[0], ast.Name) \
+                    and (text := _str(item.value)) is not None:
+                out[f"{cls.name}.{item.targets[0].id}"] = text
+    return out
+
+
+def _dict_value(value: ast.AST) -> ast.AST:
+    """`MappingProxyType({...})` gibi tek argümanlı sarmalayıcının içindeki sözlük."""
+    return value.args[0] if isinstance(value, ast.Call) and len(value.args) == 1 else value
+
+
+def _status_table(value: ast.AST, enums: dict[str, str]) -> dict[str, int]:
+    """Kod → durum sözlüğü: değer sayı (izin tablosu) ya da (sayı, ileti) demeti (katalog)."""
+    value = _dict_value(value)
+    if not isinstance(value, ast.Dict):
+        return {}
+    out = {}
+    for key, item in zip(value.keys, value.values, strict=True):
+        code = _str(key) if not isinstance(key, ast.Attribute) else enums.get(ast.unparse(key))
+        status = item.elts[0] if isinstance(item, ast.Tuple) and item.elts else item
+        if code is not None and isinstance(status, ast.Constant) and type(status.value) is int \
+                and status.value in HTTP_STATUS:
+            out[code] = status.value
+    return out
+
+
+def _relay_tables(tree: ast.Module) -> set[str]:
+    """`relay(..., allow=X)` ya da dördüncü konumsal argümanı ad olan çağrılardaki izin tablolarının adları."""
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _call_name(node) == "relay":
+            arg = node.args[3] if len(node.args) > 3 else next((k.value for k in node.keywords if k.arg == "allow"), None)
+            if isinstance(arg, ast.Name):
+                names.add(arg.id)
+    return names
+
+
+def _declared(rel: str, tree: ast.Module) -> Iterator[tuple[str, int, bool]]:
+    """Katalog ve aktarım izin tablolarındaki (kod, durum, katalog mu)."""
+    enums, tables = _enum_values(tree), _relay_tables(tree)
+    for name, value in module_constants(tree):
+        if name in tables or (rel, name) == CATALOG:
+            yield from ((code, status, (rel, name) == CATALOG)
+                        for code, status in _status_table(value, enums).items())
+
+
 def code_errors(root: Path) -> tuple[dict[str, set[int]], dict[str, set[str]], Found]:
-    """(kod → HTTP durumları, kod → sabit tanımlayan dosyalar, dinamik kodlu `AppError` çağrıları)."""
+    """(kod → HTTP durumları, kod → sabit tanımlayan dosyalar, dinamik kodlu `AppError` çağrıları). Katalog ve
+    aktarım izin tabloları da sayılır (kod tanımı ve durumu)."""
     files = list(code_files(root))
     constants: dict[str, tuple[str, int | None]] = {}
     defined: dict[str, set[str]] = defaultdict(set)
@@ -181,23 +241,32 @@ def code_errors(root: Path) -> tuple[dict[str, set[int]], dict[str, set[str]], F
                 defined[pair[0]].add(rel)
                 if pair[1] is not None:
                     statuses[pair[0]].add(pair[1])
+        for code, status, catalog in _declared(rel, tree):
+            statuses[code].add(status)
+            if catalog:
+                defined[code].add(rel)
     dynamic: Found = Counter()
+    for rel, scope, node in _app_error_calls(files):
+        first = node.args[0]
+        if isinstance(first, ast.Starred) and _ref(first.value) in constants:
+            continue
+        code = _str(first)
+        if code is None or not ERROR_CODE.fullmatch(code):
+            dynamic[(rel, scope)] += 1
+            continue
+        second = node.args[1] if len(node.args) > 1 else next(
+            (k.value for k in node.keywords if k.arg == "status"), None)
+        if isinstance(second, ast.Constant) and isinstance(second.value, int):
+            statuses[code].add(second.value)
+    return statuses, defined, dynamic
+
+
+def _app_error_calls(files: list[tuple[str, ast.Module]]) -> Iterator[tuple[str, str, ast.Call]]:
+    """`AppError(...)` çağrıları (aktarım işlevinin kendi gövdesi hariç)."""
     for rel, tree in files:
         for node, scope, _ in walk(tree):
-            if not (isinstance(node, ast.Call) and _call_name(node) == "AppError" and node.args):
-                continue
-            first = node.args[0]
-            if isinstance(first, ast.Starred) and _ref(first.value) in constants:
-                continue
-            code = _str(first)
-            if code is None or not ERROR_CODE.fullmatch(code):
-                dynamic[(rel, scope)] += 1
-                continue
-            second = node.args[1] if len(node.args) > 1 else next(
-                (k.value for k in node.keywords if k.arg == "status"), None)
-            if isinstance(second, ast.Constant) and isinstance(second.value, int):
-                statuses[code].add(second.value)
-    return statuses, defined, dynamic
+            if isinstance(node, ast.Call) and _call_name(node) == "AppError" and node.args and (rel, scope) != RELAY:
+                yield rel, scope, node
 
 
 def doc_errors(doc: Path) -> tuple[dict[str, set[int]], Found]:
