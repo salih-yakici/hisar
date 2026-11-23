@@ -11,7 +11,6 @@ from tests.contracts.studio.fakes import FakeAssistantCatalog
 from tests.modules.harness.test_agent_runner import (
     PORTAL_USER,
     FakeFiles,
-    FakeSandbox,
     Library,
     ScriptedModel,
     Search,
@@ -19,6 +18,7 @@ from tests.modules.harness.test_agent_runner import (
     answer,
     body,
     code_limits,
+    code_sandbox,
     tool_call,
 )
 
@@ -65,7 +65,7 @@ async def test_sealed_agent_code_is_not_shown_in_steps():
                            sealed=True)
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Rapor hazır."))
     runner = AgentRunner(model, code_limits(), Search(), Library(), ConcurrencyGate(), Store(),
-                         {"excel-report": skill}, sandbox=FakeSandbox(), files=FakeFiles(),
+                         {"excel-report": skill}, sandbox=code_sandbox(), files=FakeFiles(),
                          sources=AgentSources((Source("assistant", sealed),)), model_context=lambda role: 16384)
     out = await runner.handle(PORTAL_USER, body(model="assistant:veri"))
     step = out.body["metadata"]["steps"][0]

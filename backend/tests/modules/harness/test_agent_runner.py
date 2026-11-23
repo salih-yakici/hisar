@@ -19,6 +19,7 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
 from modules.studio.contract import Definition
 from tests.contracts.platform.fakes import FakeTenantTimezones
+from tests.contracts.sandbox.fakes import FakeSandboxes
 
 TENANT = uuid.uuid4()
 CALLER = CallerKey(key="sk-acme", tenant_id=TENANT, alias="acme", team_id="t", user_groups=("ik",))
@@ -1173,34 +1174,15 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
 from modules.harness.ports import ExecOutcome, GeneratedFile  # noqa: E402
 
 
-class FakeSandbox:
-    def __init__(self, exit_code=0):
-        self.opened, self.closed, self.files, self.execs, self.exit_code = [], [], {}, [], exit_code
-
-    async def open(self, tenant_id, limits, concurrency, domains=(), workspace=None):
-        from modules.sandbox.contract import SandboxSession
-        self.opened.append((tenant_id, limits, concurrency))
-        self.domains, self.workspace = domains, workspace
-        return SandboxSession("s1", "runc-dev", persistent=getattr(self, "persistent", False))
-
-    async def exec(self, tenant_id, session_id, argv, timeout_s=None):
-        self.execs.append((argv, timeout_s))
-        if self.exit_code:
-            return ExecOutcome(self.exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
-        self.files["output/rapor.xlsx"] = b"XLSX"
+def code_sandbox(exit_code=0):
+    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes.py), komutu bu testlerin betiğiyle: başarıda
+    teslim klasörüne rapor yazar, hatada iz döner."""
+    def script(files, argv):
+        if exit_code:
+            return ExecOutcome(exit_code, "", "Traceback: ZeroDivisionError", 12, False, False)
+        files["output/rapor.xlsx"] = b"XLSX"
         return ExecOutcome(0, "toplam: 42\n", "", 12, False, False)
-
-    async def put_files(self, tenant_id, session_id, files):
-        self.files.update(files)
-
-    async def get_file(self, tenant_id, session_id, path):
-        return self.files.get(path)
-
-    async def list_files(self, tenant_id, session_id, path):
-        return [(p, len(d)) for p, d in self.files.items() if p.startswith(path.rstrip("/") + "/")]
-
-    async def close(self, tenant_id, session_id):
-        self.closed.append(session_id)
+    return FakeSandboxes(script=script)
 
 
 class FakeFiles:
@@ -1247,7 +1229,7 @@ PORTAL_USER = replace(CALLER, purpose="portal-chat", user="u-ayse")
 
 async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("Rapor hazır."))
-    sandbox, files = FakeSandbox(), FakeFiles()
+    sandbox, files = code_sandbox(), FakeFiles()
     attachments = [{"name": "veri.csv", "text": "bolge,tutar", "raw_key": f"attachments/{TENANT}/a1"},
                    {"name": "baska.csv", "text": "x", "raw_key": "attachments/baska-kiraci/a2"}]
     out = await code_runner(model, sandbox, files).handle(
@@ -1258,19 +1240,19 @@ async def test_code_tools_run_in_sandbox_and_outputs_are_delivered():
     assert "Kod çalıştırabilirsin" in first["messages"][0]["content"]
     run_desc = next(t for t in first["tools"] if t["function"]["name"] == "run_code")["function"]["description"]
     assert "DejaVuSans.ttf" in run_desc and "Helvetica" in run_desc                 # Türkçe PDF ipucu
-    assert sandbox.opened[0][1]["memory_mb"] == 512 and sandbox.opened[0][2] == 2
-    assert sandbox.files["skills/excel-report/scripts/report.py"] == b"print(1)"     # skill betiği girdi
-    assert sandbox.files["input/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
-    assert "input/baska.csv" not in sandbox.files                                    # başka kiracının öneki yok
+    assert sandbox.opened[0].limits["memory_mb"] == 512 and sandbox.opened[0].concurrency == 2
+    assert sandbox.written["skills/excel-report/scripts/report.py"] == b"print(1)"     # skill betiği girdi
+    assert sandbox.written["input/veri.csv"] == b"bolge,tutar\n"                       # ham ek girdi
+    assert "input/baska.csv" not in sandbox.written                                   # başka kiracının öneki yok
     assert sandbox.execs[0][0] == ["mkdir", "-p", "output"]                           # teslim klasörü hazır
     argv, timeout = sandbox.execs[1]
     assert argv[0] == "python" and argv[1].startswith(".hisar/run_") and timeout == 30
-    assert sandbox.files[argv[1]] == b"print(42)"
+    assert sandbox.written[argv[1]] == b"print(42)"
     step = out.body["metadata"]["steps"][0]
     assert step["tool"] == "run_code" and step["ok"] and step["arguments"]["code"] == "print(42)"
     assert "toplam: 42" in step["output"]
     assert out.body["metadata"]["files"][0]["name"] == "rapor.xlsx"
-    assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == ["s1"]
+    assert files.saved[0][:3] == ("u-ayse", "veri", "rapor.xlsx") and sandbox.closed == [sandbox.opened[0].id]
     assert out.body["metadata"]["sandbox"] == {"isolation": "runc-dev"}
 
 
@@ -1288,18 +1270,18 @@ async def test_step_detail_result_and_duration_only_in_portal_chat():
 
 async def test_network_domains_only_when_assistant_allows():
     """ADR-053: asistanda ağ açık + kurum listesi → oturum izin listesiyle açılır, araç açıklaması alanları söyler."""
-    sandbox = FakeSandbox()
+    sandbox = code_sandbox()
     model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles(), network=True, domains=FakeDomains("pypi.org", "*.firma.com.tr")
                       ).handle(PORTAL_USER, body(model="assistant:veri"))
     run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
-    assert sandbox.domains == ("pypi.org", "*.firma.com.tr")
+    assert sandbox.opened[0].domains == ("pypi.org", "*.firma.com.tr")
     assert "pypi.org" in run["description"] and "Ağ yok" not in run["description"]
-    sandbox, model = FakeSandbox(), ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
+    sandbox, model = code_sandbox(), ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles(), network=False, domains=FakeDomains("pypi.org")).handle(
         PORTAL_USER, body(model="assistant:veri"))
     run = next(t for t in model.calls[0][1]["tools"] if t["function"]["name"] == "run_code")["function"]
-    assert sandbox.domains == () and "Ağ yok" in run["description"]
+    assert sandbox.opened[0].domains == () and "Ağ yok" in run["description"]
 
 
 async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
@@ -1308,35 +1290,34 @@ async def test_workspace_lives_in_the_sandbox_only_in_portal_chat():
     doluysa (oturum geçici) düzenleme de yok."""
     conv, tidy = uuid.uuid4(), ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/input"]
     meta = {"hisar_workspace": str(conv)}
-    sandbox = FakeSandbox()
-    sandbox.persistent = True
+    sandbox = code_sandbox()
     model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
     await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri", metadata=meta))
-    spec = sandbox.workspace
+    spec = sandbox.opened[0].workspace
     assert (spec.id, spec.max_mb, spec.ttl_s, spec.max_count) == (conv, 1, 3600, 20)
     scripts = [a[0] for a in sandbox.execs]
     assert any(a[:2] == ["bash", "-c"] and "previous" in a[2] and a[2].endswith("mkdir -p output") for a in scripts)
     assert tidy in scripts
     for caller, persistent in ((CALLER, False), (PORTAL_USER, False)):
-        sandbox = FakeSandbox()
-        sandbox.persistent = persistent
+        sandbox = code_sandbox()
+        sandbox.workspace_full = not persistent                  # kurumun alan sayısı dolu: oturum geçici
         model = ScriptedModel(tool_call("run_code", {"code": "print(1)"}), answer("Tamam."))
         await code_runner(model, sandbox, FakeFiles()).handle(caller, body(model="assistant:veri", metadata=meta))
-        assert (sandbox.workspace is None) == (caller is CALLER)
+        assert (sandbox.opened[0].workspace is None) == (caller is CALLER)
         assert not any(a[0][:2] == ["bash", "-c"] or a[0] == tidy for a in sandbox.execs)
 
 
 async def test_failing_code_reports_error_and_session_still_closes():
     model = ScriptedModel(tool_call("run_code", {"code": "1/0"}), answer("Hata oldu."))
-    sandbox = FakeSandbox(exit_code=1)
+    sandbox = code_sandbox(exit_code=1)
     out = await code_runner(model, sandbox, FakeFiles()).handle(PORTAL_USER, body(model="assistant:veri"))
     result = [m["content"] for m in model.calls[1][1]["messages"] if m["role"] == "tool"][0]
     assert result.startswith("[hata]") and "ZeroDivisionError" in result
-    assert out.body["metadata"]["steps"][0]["ok"] is False and sandbox.closed == ["s1"]
+    assert out.body["metadata"]["steps"][0]["ok"] is False and sandbox.closed == [sandbox.opened[0].id]
 
 
 async def test_code_tools_on_api_and_session_only_when_used():
-    sandbox = FakeSandbox()
+    sandbox = code_sandbox()
     model = ScriptedModel(answer("x"))
     await code_runner(model, sandbox, FakeFiles()).handle(CALLER, body(model="assistant:veri"))     # API (ADR-046)
     assert "run_code" in json.dumps(model.calls[0][1].get("tools", []))
@@ -1350,17 +1331,17 @@ async def test_task_run_gets_the_assistants_code_tools():
     import uuid
     task = replace(CALLER, purpose="task", user="u-ayse", task_id=str(uuid.uuid4()))
     model = ScriptedModel(answer("x"))
-    await code_runner(model, FakeSandbox(), FakeFiles()).handle(task, body(model="assistant:veri"))
+    await code_runner(model, code_sandbox(), FakeFiles()).handle(task, body(model="assistant:veri"))
     assert "run_code" in json.dumps(model.calls[0][1].get("tools", []))
 
 
 async def test_api_key_never_sees_code_step_output():
     model = ScriptedModel(tool_call("run_code", {"code": "print(42)"}), answer("ok"))
-    sandbox = FakeSandbox()
+    sandbox = code_sandbox()
     # Değerlendirme kanalı (portal anahtarı, eval işareti): kod çalışır, dosya teslim edilmez
     out = await code_runner(model, sandbox, FakeFiles()).handle(
         replace(CALLER, purpose="portal-chat"), body(model="assistant:veri", metadata={"hisar_channel": "eval"}))
-    assert "files" not in out.body["metadata"] and sandbox.closed == ["s1"]
+    assert "files" not in out.body["metadata"] and sandbox.closed == [sandbox.opened[0].id]
 
 
 def test_single_line_shell_command_runs_in_bash():

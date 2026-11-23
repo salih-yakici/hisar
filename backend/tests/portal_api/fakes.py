@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
-from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
@@ -41,6 +39,7 @@ from tests.contracts.platform.fakes import (
     FakeTenants,
     FakeUsers,
 )
+from tests.contracts.sandbox.fakes import FakeSandboxFiles  # noqa: F401
 from tests.contracts.studio.fakes import (
     FakeAgentSettings,
     FakeAssistantGroupRefs,
@@ -219,7 +218,6 @@ class _FakeUoW:
         self.tasks = FakeTasks(world, tenant_id)          # otonom görevler (OT O1)
         self.workload = FakeWorkload(world, tenant_id)    # asistanın süren işi (AR)
         self.actions = FakeActions(world, tenant_id)      # asistan işlemine dört göz (KK-B)
-        self.sandbox_domains = _FakeSandboxDomains(world, tenant_id)
         self.tool_rules = FakeToolRules(world, tenant_id)
         self.api_connections = FakeApiConnections(world, tenant_id)
         # Onay (dört göz): platform sözleşmesinin sahtesi (tests/contracts/platform/fakes.py)
@@ -300,32 +298,6 @@ class FakeEmbedSessionStore:
         return hit[0] if hit else None
 
 
-class _FakeSandboxDomains:
-    def __init__(self, world, tenant_id):
-        self._w, self._t = world, tenant_id
-        if not hasattr(world, "sandbox_domains"):
-            world.sandbox_domains = {}
-
-    async def list(self):
-        return sorted((d for t, d in self._w.sandbox_domains.values() if t == self._t), key=lambda d: d.domain)
-
-    async def add(self, domain, note, actor):
-
-        from apps.portal_api.domain.sandbox_domains import SandboxDomain
-        if any(d.domain == domain for d in await self.list()):
-            raise AppError("sandbox_domain_exists", 409, "Bu alan adı listede zaten var")
-        d = SandboxDomain(uuid4(), domain, note, actor, datetime.now(UTC))
-        self._w.sandbox_domains[d.id] = (self._t, d)
-        return d
-
-    async def delete(self, domain_id):
-        entry = self._w.sandbox_domains.get(domain_id)
-        if entry is None or entry[0] != self._t:
-            return None
-        del self._w.sandbox_domains[domain_id]
-        return entry[1].domain
-
-
 class FakeServiceProbe:
     def __init__(self) -> None:
         self.state = {"gateway": (True, None), "search": (True, None), "agent": (False, None), "ingest": (True, 2)}
@@ -334,16 +306,3 @@ class FakeServiceProbe:
         return dict(self.state)
 
 
-class FakeSandboxFiles:
-    def __init__(self) -> None:
-        self.raw, self.generated, self.deleted = {}, {}, []
-
-    async def put_raw(self, key, data, content_type):
-        self.raw[key] = data
-
-    async def delete_raw(self, key):
-        self.deleted.append(key)
-        self.raw.pop(key, None)
-
-    async def read_generated(self, key):
-        return self.generated.get(key)

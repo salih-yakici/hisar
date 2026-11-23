@@ -16,6 +16,7 @@ from hisar_core.secretbox import SecretBox
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
 from modules.harness.ports import run_job
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
+from tests.contracts.sandbox.fakes import FakeSandboxFiles
 from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
 from tests.modules.harness.test_mcp_write import API, ARGS, PORTAL, WRITE_DEF, Client, Pending, ask, runner, tool_names
 
@@ -143,9 +144,11 @@ class Limits:
                 "context_summary_tokens": 1500}.get(str(limit), 10)
 
 
-class Files:
-    async def read_generated(self, key):
-        return b"XLSX" if key == "generated/x" else None
+def generated_files():
+    """Sandbox sözleşmesinin sahtesi (tests/contracts/sandbox/fakes.py), üretilen dosya hazır."""
+    files = FakeSandboxFiles()
+    files.generated["generated/x"] = b"XLSX"
+    return files
 
 
 BOX = SecretBox("s" * 40)
@@ -160,7 +163,7 @@ async def authenticate(key):
 
 
 def service(handle, store=None, box=CRYPTO, notify=None):
-    return RunService(store or Store(), handle, Limits(), Files(), box, notify, authenticate)
+    return RunService(store or Store(), handle, Limits(), generated_files(), box, notify, authenticate)
 
 
 # --- saf alan ---------------------------------------------------------------------------------------------------
@@ -372,7 +375,7 @@ async def test_task_decision_with_fresh_task_key_resumes_on_worker():
             raise AppError("invalid_api_key", 401, "x")
         return fresh
     svc = RunService(store, lambda caller, body, **kw: runner(model, APPROVE_DEF, client, pending).handle(
-        caller, body, **kw), Limits(), Files(), CRYPTO, None, auth)
+        caller, body, **kw), Limits(), generated_files(), CRYPTO, None, auth)
     done = await svc.start(first, {"model": "assistant:jira-asistani", "input": "SCRUM'a kayıt aç"})
     rid, aid = uuid.UUID(done.run["id"]), uuid.UUID(done.run["required_action"]["action"]["id"])
     store.rows[rid] = replace(store.rows[rid], task_id=uuid.UUID(tid))

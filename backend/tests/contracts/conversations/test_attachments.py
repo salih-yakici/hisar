@@ -33,7 +33,7 @@ from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from tests.contracts.conversations.support import fails, made, make_side, user_id
 from tests.contracts.knowledge.fakes import FakeDocumentReader
 from tests.contracts.platform.fakes import FakeRateLimiter
-from tests.portal_api.fakes import FakeSandboxFiles
+from tests.contracts.sandbox.fakes import FakeSandboxFiles
 
 TEXT = b"# Izin\n\nYillik izin 14 gun.\n"
 

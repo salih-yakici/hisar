@@ -148,7 +148,7 @@ def limiter():
 
 @pytest.fixture
 def sandbox_files():
-    from ..fakes import FakeSandboxFiles
+    from tests.contracts.sandbox.fakes import FakeSandboxFiles
     return FakeSandboxFiles()
 
 

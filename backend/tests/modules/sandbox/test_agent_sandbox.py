@@ -10,6 +10,7 @@ from modules.sandbox.adapters.k8s_cluster import K8sSandboxCluster
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.spec import Limits
 from modules.sandbox.services.agent_sessions import AgentSandboxSessions
+from tests.contracts.sandbox.fakes import FakeSandboxCluster
 
 T = str(uuid.uuid4())
 LIM = Limits(1000, 256, 64, 64, 8, 300)
@@ -47,71 +48,12 @@ def test_names_quota_and_limits_change_make_a_new_template():
     assert k8s.template_name(LIM, IMAGES) == k8s.warm_pool(T, LIM, IMAGES, 1)["metadata"]["name"]
 
 
-class Cluster:
-    def __init__(self, active=0):
-        self.ensured, self.claims, self.files, self.active_n = [], {}, {}, active
-        self.commands: list[str] = []
-        self.result = (0, "tamam\n", "", False)
-        self.states: dict = {}
-
-    async def ensure(self, namespace, objects, keep):
-        self.ensured.append((namespace, [o["kind"] for o in objects], keep))
-
-    async def active(self, namespace):
-        return self.active_n + sum(1 for ns, _ in self.claims.values() if ns == namespace)
-
-    async def claim(self, namespace, pool, name, ttl_s, labels, env=None):
-        if getattr(self, "full", False):
-            raise AppError("sandbox_busy", 429, "kota")
-        self.claims[name] = (namespace, pool)
-        self.env = env
-        self.states[name] = ("Running", labels)
-        self.ttl = ttl_s
-
-    def _check(self, namespace, name):
-        if self.claims.get(name, (None,))[0] != namespace:
-            raise AppError("sandbox_session_not_found", 404, "yok")
-
-    async def run(self, namespace, name, command, timeout_s):
-        self._check(namespace, name)
-        self.commands.append(command)
-        if command.startswith("stat "):
-            path = command.split()[-1].removeprefix("/workspace/")
-            return (0, f"{len(self.files[path])}\n", "", False) if path in self.files else (1, "", "yok", False)
-        if command.startswith("find "):
-            return 0, "".join(f"{len(d)}\t{p}\n" for p, d in self.files.items()), "", False
-        return self.result
-
-    async def write(self, namespace, name, path, data):
-        self._check(namespace, name)
-        self.files[path] = data
-
-    async def read(self, namespace, name, path):
-        self._check(namespace, name)
-        return self.files.get(path)
-
-    async def release(self, namespace, name):
-        self.claims.pop(name, None)
-        self.states.pop(name, None)
-
-    async def state(self, namespace, name):
-        return self.states.get(name)
-
-    async def suspend(self, namespace, name, ttl_s):
-        self.states[name] = ("Suspended", self.states[name][1])
-        self.suspended = ttl_s
-
-    async def resume(self, namespace, name, ttl_s, env):
-        self.states[name] = ("Running", self.states[name][1])
-        self.resumed = (ttl_s, env)
-
-
 def _svc(cluster, max_output=100, max_file=1000):
     return AgentSandboxSessions(cluster, IMAGES, CAPS, max_output, max_file)
 
 
 async def test_open_sets_up_tenant_space_once_and_respects_concurrency():
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     svc, tenant = _svc(cluster), uuid.UUID(T)
     s1 = await svc.open(tenant, LIM, concurrency=2)
     await svc.open(tenant, LIM, concurrency=2)
@@ -126,7 +68,7 @@ async def test_open_sets_up_tenant_space_once_and_respects_concurrency():
 
 
 async def test_exec_files_list_and_tenant_isolation():
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     svc, tenant = _svc(cluster), uuid.UUID(T)
     sid = (await svc.open(tenant, LIM, 1)).id
     r = await svc.exec(tenant, sid, ["python", "-c", "print('a b')"], None)
@@ -136,7 +78,7 @@ async def test_exec_files_list_and_tenant_isolation():
     cluster.result = (137, "", "", False)
     assert "bellek" in (await svc.exec(tenant, sid, ["true"], None)).stderr
     assert await svc.put_files(tenant, sid, {"input/v.csv": b"a,b"}) == ["/workspace/input/v.csv"]
-    assert cluster.files == {"input/v.csv": b"a,b"}
+    assert cluster.files[sid] == {"input/v.csv": b"a,b"}
     assert await svc.get_file(tenant, sid, "input/v.csv") == b"a,b" and await svc.get_file(tenant, sid, "yok") is None
     assert await svc.list_files(tenant, sid, ".") == [("input/v.csv", 3)]
     with pytest.raises(AppError) as e:
@@ -205,7 +147,7 @@ async def test_adapter_is_idempotent_prunes_old_templates_and_counts_live_claims
 async def test_network_session_carries_signed_allowlist_and_uses_proxy_only_template():
     from modules.sandbox.domain.egress import verify
     from modules.sandbox.services.agent_sessions import Egress
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     svc = AgentSandboxSessions(cluster, IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40),
                                clock=lambda: 1_000_000)
     tenant = uuid.UUID(T)
@@ -224,7 +166,7 @@ async def test_network_session_carries_signed_allowlist_and_uses_proxy_only_temp
 
 
 async def test_without_proxy_sessions_stay_offline():
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     opened = await _svc(cluster).open(uuid.UUID(T), LIM, 1, ["pypi.org"])
     assert not opened.network and cluster.env is None
     assert cluster.ensured[0][1].count("SandboxTemplate") == 1          # ağlı şablon kurulmaz
@@ -242,7 +184,7 @@ def test_network_template_allows_only_the_proxy_and_claim_env():
 
 async def test_workspace_session_is_suspended_after_run_and_resumed_next_time():
     from modules.sandbox.contract import WorkspaceSpec
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     svc, tenant, conv = _svc(cluster), uuid.UUID(T), uuid.uuid4()
     ws = WorkspaceSpec(conv, max_mb=100, ttl_s=86400, max_count=20)
     opened = await svc.open(tenant, LIM, 2, workspace=ws)
@@ -254,20 +196,20 @@ async def test_workspace_session_is_suspended_after_run_and_resumed_next_time():
     with pytest.raises(AppError) as e:                                           # aynı konuşmada ikinci açılış
         await svc.open(tenant, LIM, 3, workspace=ws)
     assert e.value.code == "sandbox_busy"
-    cluster.result = (0, "2048\t/workspace\n", "", False)
+    cluster.usage_kb = 2048
     await svc.close(tenant, opened.id)
     assert cluster.commands[-1] == "du -sk /workspace" and cluster.suspended == 86400
     assert cluster.states[opened.id][0] == "Suspended" and opened.id in cluster.claims    # disk kalır
     again = await svc.open(tenant, LIM, 2, workspace=ws)
     assert again.id == opened.id and cluster.resumed == (LIM.ttl_s, None)
-    cluster.result = (0, f"{101 * 1024}\t/workspace\n", "", False)                # sınırı aştı: saklanmaz
+    cluster.usage_kb = 101 * 1024                                                 # sınırı aştı: saklanmaz
     await svc.close(tenant, again.id)
     assert again.id not in cluster.claims and again.id not in cluster.states
 
 
 async def test_workspace_quota_full_falls_back_to_a_transient_session():
     from modules.sandbox.contract import WorkspaceSpec
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     cluster.full = True
     svc = _svc(cluster)
     with pytest.raises(AppError):                       # geçici de dolu: hata yukarı
@@ -359,7 +301,7 @@ def test_browser_template_adds_isolated_playwright_container_within_the_tenant_l
 async def test_browser_session_needs_allowlist_proxy_and_image():
     from modules.sandbox.services.agent_sessions import Egress
     tenant = uuid.UUID(T)
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
     svc = AgentSandboxSessions(cluster, BROWSER_IMAGES, CAPS, 100, 1000, egress=Egress("10.43.200.53:3128", "s" * 40))
     opened = await svc.open(tenant, BIG, 2, ["form.firma.com.tr"], browser=True)
     assert opened.network and cluster.claims[opened.id][1] == k8s.template_name(BIG, BROWSER_IMAGES, True,
@@ -368,7 +310,7 @@ async def test_browser_session_needs_allowlist_proxy_and_image():
     assert cluster.ensured[0][1].count("SandboxTemplate") == 3                  # ağsız, ağlı, tarayıcılı
     for domains, images, egress in ((None, BROWSER_IMAGES, True), (["a.com"], IMAGES, True),
                                     (["a.com"], BROWSER_IMAGES, False)):
-        other = AgentSandboxSessions(Cluster(), images, CAPS, 100, 1000,
+        other = AgentSandboxSessions(FakeSandboxCluster(), images, CAPS, 100, 1000,
                                      egress=Egress("10.43.200.53:3128", "s" * 40) if egress else None)
         with pytest.raises(AppError) as exc:
             await other.open(tenant, BIG, 2, domains, browser=True)
@@ -379,7 +321,7 @@ async def test_browser_session_needs_allowlist_proxy_and_image():
 
 async def test_browser_url_resolves_the_tenants_pod_only():
     from modules.sandbox.services.agent_sessions import Egress
-    cluster = Cluster()
+    cluster = FakeSandboxCluster()
 
     async def pod_ip(namespace, name):
         cluster._check(namespace, name)
