@@ -5,8 +5,8 @@ uygulama commit'i kayda atıf verir.
 
 - Dosya adı: `<YYYY-MM-DD>-<aşama>-<tasarim|teslim>[-n].md`
 - İçerik: denetmen çıktısı **değiştirilmeden** (PLAN SÜRÜMÜ = TL onaylı plan commit'inin SHA'sı, KARAR, ÖZET,
-  BULGULAR, ÖNERİLER). Kaydı uygulayan ajan
-  yazar; denetmen dosya yazmaz.
+  BULGULAR, ÖNERİLER). Kaydı yönetici (ana oturum)
+  yazar ve commit'ler; denetmen dosya yazmaz (ANAYASA §10 › Kayıt, ADR-098).
 - ŞARTLI UYGUN'dan sonraki yeniden denetim yeni dosyadır (`-2`, `-3`); önceki dosya değiştirilmez ve yeniden adlandırılmaz
   (CI kaydın değişmediğini yol geçmişiyle denetler).
 - TL onayı plan commit'inin iletisinde durur: `TL onayı: <tarih> — "<TL'nin sözü>"`.

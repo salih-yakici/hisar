@@ -1,5 +1,5 @@
 /**
- * Hata kodu → mesaj (Türkçe anahtar, seçili dile çevrilir; ADR-023). TEK yer (docs/10 tasarım kuralı 3, .claude/skills/portal-screen).
+ * Hata kodu → mesaj (Türkçe anahtar, seçili dile çevrilir; ADR-023). TEK yer (docs/10 tasarım kuralı 3, .claude/agents/frontend-engineer.md).
  * Mesaj neyin yanlış olduğunu değil, NE YAPILACAĞINI söyler (Vercel kontrol listesi).
  * docs/03'teki her kodun burada olduğunu errors.test.ts denetler.
  */

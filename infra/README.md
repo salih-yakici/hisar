@@ -9,4 +9,4 @@ make clean    # durdur + volume sil (VERİ GİDER)
 make help     # tüm komutlar
 ```
 
-Detay: `.claude/skills/setup/SKILL.md`
+Detay: `.claude/agents/devops.md`

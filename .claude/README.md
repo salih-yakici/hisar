@@ -1,34 +1,46 @@
 # .claude
 
-Ajan rolleri ve skill'ler. **Bağlayıcı kaynak `docs/ANAYASA.md`'dir**; roller, sınırlar ve kapılar anayasa §10–§12'de.
-Rol dosyaları anayasayı tekrar etmez, geçersiz kılamaz; yalnızca role özgü ayrıntıyı ekler.
+Mühendislik ekibi: 14 ajan ve ajanlara önyüklenen ortak bilgi skill'leri (ADR-098, plan `docs/planlar/AS.md`).
+**Bağlayıcı kaynak `docs/ANAYASA.md`'dir**; roller, sınırlar ve kapılar anayasa §10–§12'de. Ajan ve skill dosyaları
+anayasayı tekrar etmez, geçersiz kılamaz; role özgü ayrıntıyı ve depodan doğru örnekleri ekler.
+
+Ana oturum yöneticidir: işi sahip ajana verir, çakışmayı önler, TL'ye raporlar, denetmen kaydını aynen yazar; kod
+yazmaz. Tam sahiplik matrisi `skills/team-workflow/SKILL.md`'de (iç içe yolda en özgül yol kazanır).
 
 ## agents/
 
-| Rol | Sahip olduğu | Ne zaman çağrılır |
+| Grup | Ajan | Ne zaman |
 |---|---|---|
-| `auditor` (denetmen) | — (bağımsız, kod yazmaz) | Tasarım kapısı (her kod değişikliğinin TL onaylı planı; UYGUN olmadan kod yok), teslim kapısı (aşama sonu, commit öncesi), anayasa / yığın değişikliği, düzenli sapma denetimi. **UYGUN DEĞİL = durdurur** |
-| `backend` | platform, inference (portal tarafı), studio, conversations; göçler; `hisar_core` | Kiracı, kullanıcı, anahtar, asistan tanımı/sürüm/yayın, değerlendirme, sohbet uçları |
-| `ai-engineer` | harness, connections, sandbox kodu; `catalog/` şablonları | Ajan çalışma zamanı, araç sağlayıcıları, ara katmanlar, onay, alt asistan, bağlantılar, sandbox |
-| `rag-engineer` | knowledge (`hisar_core/documents` dahil, taşınana kadar) | Alma hattı, parçalama, gömme, vektör indeksi, arama, kaynak senkronu |
-| `frontend` | `frontend/` | Portal ve operatör konsolu ekranları |
-| `devops` | `infra/`, CI, sandbox altyapısı (kod değil) | Compose, dağıtım, izleme, GPU, ağ |
-| `security` | çapraz | RLS, yetki, sır, denetim, dış erişim — **veto** |
-| `ai-quality` | `evals/`, E2E senaryolarının bakımı | Değerlendirme, gerileme, yayın kapısı — **veto**. Sözleşme testleri değişikliği yapan rolün işidir |
-| `reviewer` | çapraz | Kod düzeyi inceleme (doğruluk, güvenlik, test) |
+| Yön | `planner` | Her yeni iş, plan revizyonu, denetmen şartının plana işlenmesi (kod yazmaz) |
+| | `auditor` (denetmen) | Tasarım / teslim kapısı, anayasa incelemesi, sapma denetimi — **UYGUN DEĞİL = durdurur** (yazma aracı yok) |
+| Arka uç | `platform-engineer` | platform, inference, studio, conversations, evaluation, marketplace, `hisar_core`, portal / ops ortak dosyaları, göçleri |
+| | `public-api-engineer` | Dış `/v1` sözleşmesi, gömülü sohbet, LiteLLM model API'si — **dış sözleşme onayı** |
+| | `agent-engineer` | harness, sandbox, agent-service, sandbox-service / egress |
+| | `integrations-engineer` | connections, api-bridge, MCP / REST, çıkış vekilleri |
+| | `rag-engineer` | knowledge, rag-service, ingest-worker |
+| | `voice-engineer` | voice, voice-service, voice-agent, watermark |
+| Ön yüz | `frontend-engineer` | `frontend/` (E2E hariç) |
+| Altyapı | `devops` | `infra/`, CI, dağıtım, izleme ve alarm, yedek, GPU |
+| | `security` | RLS, yetki, sır, denetim kaydı, dış erişim — **veto** |
+| Kalite | `test-engineer` | Test altyapısı ve deseni, E2E (`frontend/e2e/`), kararsız test |
+| | `ai-quality` | `evals/`, değerlendirme setleri, eşikler — **veto** |
+| | `reviewer` | Kod kapısı (yazma aracı yok) |
 
-Kodu yazan ajan kendi işini denetlemez (denetmen, reviewer, ai-quality ayrı bağlamla çağrılır).
+Kendi işini denetlememe: kodu yazan ajan auditor / reviewer / ai-quality rolünü üstlenmez; `planner` kendi planını,
+`test-engineer` kendi kodunu denetlemez; `security` kendi testinin geçmesine dayanarak veto vermez (§11).
 
-**Her rol için sıra (anayasa §10):** plan → TL onayı → denetmen UYGUN (`docs/denetim/` kaydı) → kod → teslim kapısı →
-TL onayıyla commit. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
+**Sıra (§10):** `planner` plan → TL onayı → `auditor` UYGUN (`docs/denetim/` kaydı) → sahip ajan kod → `reviewer` →
+teslim kapısı → TL onayıyla push. Kayıt yoksa kod yazılmaz; yama yazılmaz (§1.1).
 
-## skills/
+## skills/ (ortak bilgi; ajan dosyasının `skills:` alanıyla önyüklenir)
 
-| Skill | Ne zaman |
-|---|---|
-| `multi-tenant-query` | Kiracı izolasyonu gereken her sorgu ve tablo |
-| `new-endpoint` | API uç noktası eklerken |
-| `portal-screen` | Portal ekranı yazarken (DNA → kod → tarayıcı → Vercel) |
-| `chunking-strategy` | Ayrıştırma, parçalama, Türkçe normalizasyon |
-| `evaluation-set` | RAG veya asistan kalitesi ölçerken |
-| `kurulum` | Altyapı kurulumu, ortam taşıma, servis ekleme |
+| Skill | İçerik | Önyükleyen |
+|---|---|---|
+| `team-workflow` | Sahiplik matrisi, akış, görev özeti ve rapor, paralel çalışma ve göç başı, kayıt ve trailer, sözleşme testi ayrımı | hepsi |
+| `multi-tenancy` | `tenant_session`, RLS + FORCE, uygulama süzgeci, ACL, yeni tablo, çapraz kiracı testi | arka uç ajanları, security, reviewer |
+| `backend-gates` | Arka uç kapı komutları, göç turu, ortak yardımcılar, sık hatalar | arka uç ajanları, security, test-engineer, reviewer, planner, devops |
+| `frontend-gates` | Ön yüz kapı komutları, ortak yardımcılar, sık hatalar | frontend-engineer, public-api-engineer, test-engineer, reviewer, planner |
+| `review-format` | Bulgu biçimi ve dar inceleme listeleri | reviewer, auditor, security, ai-quality |
+
+Eskime koruması: `backend/tests/test_agent_docs.py` (yol, örnek çapası, içe aktarma, kapı komutları, sahiplik,
+önyükleme, kırık skill atfı).
