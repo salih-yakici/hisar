@@ -7,7 +7,7 @@
  * gerekçeli, tavanı ADR-094 ekinde (ekleme ADR eki + TL onayıyla). Her kural geçici dizinde ihlalli örnekle
  * kırmızıyı da ölçer. S11'in anlamsal kısmı (sayının kısıt kaynaklı olması) inceleme kapısındadır (docs/10).
  */
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -33,21 +33,9 @@ const COLOR_ALLOWLIST = ["components/shared/fabreon-mark.tsx"]
  */
 const DIALOG_ALLOWLIST = [
   "components/shared/unsaved-guard.tsx",
-  "components/shared/playground/layout.tsx",
+  "components/shared/playground/playground-layout.tsx",
   "components/shared/playground/run-details.tsx",
 ]
-
-/**
- * S12 §1.1 yazılı izinli girdiler (ADR-094 ek 2, §15.34, izin kaydı
- * docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md): `*-charts.tsx` tavan 1, karşılama bölümleri tavan 6.
- * Yeni dosya giremez; her dosyada yerinde YAMA işareti. Kaldırma DZ5 adım 11, en geç 2027-01-31.
- */
-const YAMA_MARK = "YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)"
-const S12_CHARTS = ["features/analytics/components/voice-charts.tsx"]
-const S12_SECTIONS = ["catalog-developers", "kit", "models-agents", "services", "trust", "vision-platform"].map(
-  (n) => `features/landing/components/sections/${n}.tsx`
-)
-const S12_PERMIT = [...S12_CHARTS, ...S12_SECTIONS]
 
 /**
  * Veri girişi formu izin listesi (ADR-094 eki, tavan: 3 dosya + `ActionNote`; DZ5 adım 8). Ölçüt: tek alanlı
@@ -114,7 +102,7 @@ const CASES: Record<string, Case> = {
       "features/x/a.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
       "components/shared/side-panel.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
       "components/shared/unsaved-guard.tsx": 'import { AlertDialog } from "@/components/ui/alert-dialog"\n',
-      "components/shared/playground/layout.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
+      "components/shared/playground/playground-layout.tsx": 'import { Sheet } from "@/components/ui/sheet"\n',
     },
     redCount: 1,
   },
@@ -189,7 +177,7 @@ const CASES: Record<string, Case> = {
     redCount: 3,
   },
   "S12 dosya adı = ana bileşen": {
-    rule: (root) => structure.fileComponentNames(root).filter((h) => !S12_PERMIT.includes(h.file)),
+    rule: structure.fileComponentNames,
     baseline: "s12-file-components",
     red: {
       "features/x/components/delete-key-dialog.tsx": "export function DeleteKeyButton() { return null }\n",
@@ -277,15 +265,9 @@ describe("ön yüz kod standardı ve taban listeleri (DZ2 C2, ADR-094)", () => {
   it("izin listeleri tavanı aşmaz (ADR-094 eki, ek 2, ek 3) ve girdilerin dosyası var", () => {
     expect(COLOR_ALLOWLIST.length).toBeLessThanOrEqual(1)
     expect(DIALOG_ALLOWLIST.length).toBeLessThanOrEqual(3)
-    expect(S12_CHARTS.length).toBeLessThanOrEqual(1)
-    expect(S12_SECTIONS.length).toBeLessThanOrEqual(6)
     expect(FORM_ALLOWLIST.filter((a) => !a.component).length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => a.component).map((a) => a.component)).toEqual(["ActionNote"])
-    const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...S12_PERMIT, ...FORM_ALLOWLIST.map((a) => a.file)]
+    const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file)]
     expect(files.filter((f) => !existsSync(join(SRC, f)))).toEqual([])
-  })
-
-  it("§1.1 izinli S12 girdilerinin her dosyasında yerinde YAMA işareti var (§15.34)", () => {
-    expect(S12_PERMIT.filter((f) => !readFileSync(join(SRC, f), "utf8").includes(YAMA_MARK))).toEqual([])
   })
 })

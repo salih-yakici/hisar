@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { ApiError } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-error"
 import { ERROR_MESSAGES, errorMessage, errorReference } from "@/lib/errors"
 
 const CONTRACT = readFileSync(join(import.meta.dirname, "../../../docs/03-api-sozlesmesi.md"), "utf8")

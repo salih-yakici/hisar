@@ -18,7 +18,7 @@ const chatKeys = {
 }
 
 export type Conversation = components["schemas"]["ConversationOut"]
-export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
+type ConversationDetail = components["schemas"]["ConversationDetailOut"]
 export type MessageFeedback = components["schemas"]["FeedbackOut"]
 export type FeedbackInput = components["schemas"]["FeedbackIn"]
 export type AttachmentRef = components["schemas"]["AttachmentOut"]
@@ -185,7 +185,7 @@ export const toolLabelsQueryOptions = queryOptions({
 })
 
 /** Kişinin bu ayki token kullanımı ve aylık sınırı (KK): sohbette sınıra yaklaşınca uyarı. */
-export type MyUsage = components["schemas"]["MyUsageOut"]
+type MyUsage = components["schemas"]["MyUsageOut"]
 export const myUsageQueryOptions = queryOptions({
   queryKey: chatKeys.myUsage,
   queryFn: ({ signal }) => api.get<MyUsage>("/usage/me", { signal }),
@@ -193,7 +193,7 @@ export const myUsageQueryOptions = queryOptions({
 })
 
 /** Asistan işleminin ikinci onayı (KK-B): isteyenin kartı durumu okur ve isteği gönderir. */
-export type SecondApproval = components["schemas"]["SecondApprovalOut"]
+type SecondApproval = components["schemas"]["SecondApprovalOut"]
 export const secondApprovalQueryOptions = (actionId: string) =>
   queryOptions({
     queryKey: chatKeys.secondApproval(actionId),

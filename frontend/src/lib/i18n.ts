@@ -52,5 +52,3 @@ export const k = <T extends string>(key: T): T => key
 
 /** React dışı yerlerde (ör. hata eşleme) anlık çeviri. */
 export const translate = (key: string, options?: Record<string, unknown>) => i18next.t(key, options) as string
-
-export { i18next }

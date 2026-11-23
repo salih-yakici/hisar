@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { canEditUser, canManageUsers, roleLabel } from "../roles"
 import type { User } from "../types"
-import { EditUserButton } from "./edit-user-dialog"
-import { RemoveUserButton } from "./remove-user-dialog"
+import { EditUserDialog } from "@/features/users/components/edit-user-dialog"
+import { RemoveUserButton } from "@/features/users/components/remove-user-button"
 import { UserDetailSheet } from "./user-detail-sheet"
 import { hasPerm } from "@/lib/permissions"
 
@@ -78,7 +78,7 @@ export function UsersTable({
                   {actions && (
                     <TableCell className="text-right whitespace-nowrap">
                       {detailButton(u)}
-                      {editable && <EditUserButton user={u} actorPerms={actorPerms} />}
+                      {editable && <EditUserDialog user={u} actorPerms={actorPerms} />}
                       {editable && !self && <RemoveUserButton user={u} />}
                     </TableCell>
                   )}
@@ -120,7 +120,7 @@ function UsersList({
           </div>
           <div className="-ml-2.5 flex gap-1 empty:hidden">
             {detailButton(u)}
-            {editable && <EditUserButton user={u} actorPerms={actorPerms} />}
+            {editable && <EditUserDialog user={u} actorPerms={actorPerms} />}
             {editable && !self && <RemoveUserButton user={u} />}
           </div>
         </li>

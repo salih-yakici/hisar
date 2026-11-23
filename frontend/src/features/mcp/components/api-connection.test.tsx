@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import type { McpConnection } from "../types"
-import { ApiConnectForm } from "./api-connection"
-import { ApiCredentialsForm, ApiTryForm } from "./api-connection/credentials"
+import { ApiConnectForm } from "@/features/mcp/components/api-connect-form"
+import { ApiCredentialsForm, ApiTryForm } from "@/features/mcp/components/api-connection/credentials-parts"
 
 const OPERATION = {
   name: "list_people",

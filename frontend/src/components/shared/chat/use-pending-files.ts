@@ -2,7 +2,7 @@
 import { useState } from "react"
 import type { ChangeEvent, DragEvent } from "react"
 import type { AttachmentRef } from "@/lib/chat/api"
-import type { PendingFile } from "./attachment-chips"
+import type { PendingFile } from "@/components/shared/chat/attachment-chips-parts"
 import type { ChatAttachments } from "./conversation-types"
 
 export function usePendingFiles(attachments: ChatAttachments | undefined) {

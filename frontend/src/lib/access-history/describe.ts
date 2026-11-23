@@ -10,7 +10,7 @@ import { lookup } from "@/lib/lookup"
 type T = (key: string, values?: Record<string, unknown>) => string
 
 /** `user.access_changed` nedeni: tetikleyen olay ya da giriş / eşitleme */
-export const CAUSE_LABELS = {
+const CAUSE_LABELS = {
   "role.granted": k("rol verildi"),
   "role.revoked": k("rol alındı"),
   "role.updated": k("rolün izinleri değişti"),
@@ -40,7 +40,7 @@ export function roleText(name: string | null | undefined, ctx: DescribeContext):
   return ctx.roleName(parsed.key) || parsed.key
 }
 
-export function personText(p: AccessPerson | null | undefined, t: T): string {
+function personText(p: AccessPerson | null | undefined, t: T): string {
   if (!p) return t("Sistem")
   return p.email ?? t("kurumdan çıkmış bir kişi")
 }

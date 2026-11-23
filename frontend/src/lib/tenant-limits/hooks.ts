@@ -4,9 +4,9 @@ import { tenantQueryOptions } from "./api"
 
 /** Önerilen varsayılanlar (limits.toml); kurumun değeri /tenants/me limits (sunucu da uygular). */
 export const RESOURCE_GROUPS_MAX_DEFAULT = 20
-export const GROUP_DEPTH_MAX_DEFAULT = 4
+const GROUP_DEPTH_MAX_DEFAULT = 4
 
-export type GroupLimits = { resourceGroupsMax: number; groupDepthMax: number }
+type GroupLimits = { resourceGroupsMax: number; groupDepthMax: number }
 
 /** Kısıtlar yüklenene kadar (ya da yanıtta yoksa) varsayılan; asıl denetim sunucuda. */
 export function groupLimitsOf(limits: Record<string, number> | undefined): GroupLimits {

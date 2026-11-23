@@ -2,10 +2,10 @@
 import { k } from "@/lib/i18n"
 import type { StatusTone } from "@/components/shared/status-badge"
 
-export type SsoStatus =
+type SsoStatus =
   "none" | "draft" | "submitted" | "rejected" | "approved" | "live" | "live_pending" | "live_draft" | "disabled"
 
-export const SSO_STATUS: Record<SsoStatus, { label: string; tone: StatusTone }> = {
+const SSO_STATUS: Record<SsoStatus, { label: string; tone: StatusTone }> = {
   none: { label: k("Kurulmadı"), tone: "neutral" },
   draft: { label: k("Taslak"), tone: "neutral" },
   submitted: { label: k("Onay bekliyor"), tone: "warning" },

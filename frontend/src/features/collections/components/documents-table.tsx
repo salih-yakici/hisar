@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatBytes, formatDateTime, formatNumber } from "@/lib/format"
 import type { DocumentItem } from "../types"
-import { DeleteDocumentButton } from "./delete-document-dialog"
+import { DeleteDocumentButton } from "@/features/collections/components/delete-document-button"
 import { DocumentStatus } from "./document-status"
-import { DocumentViewerButton } from "./document-viewer"
+import { DocumentViewerButton } from "@/features/collections/components/document-viewer-button"
 import { lookup } from "@/lib/lookup"
 
 const TYPE_LABEL = {

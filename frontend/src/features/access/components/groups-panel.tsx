@@ -13,7 +13,7 @@ import { useGroupLimits } from "@/lib/tenant-limits/hooks"
 import { useGroups, useRoles } from "../hooks/use-access"
 import { canManageGroups, canViewRoles } from "../rules"
 import type { Group, TenantRole } from "../types"
-import { CreateGroupDialog, DeleteGroupDialog } from "./group-dialogs"
+import { CreateGroupDialog, DeleteGroupDialog } from "@/features/access/components/group-dialogs-parts"
 import { GroupSheet } from "./group-sheet"
 import { AccessChangeNote, RoleName } from "./role-name"
 

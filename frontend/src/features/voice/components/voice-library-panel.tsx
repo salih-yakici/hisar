@@ -23,10 +23,10 @@ import {
   useVoiceAction,
 } from "../hooks/use-library"
 import type { ConsentLink, VoiceAction, VoiceProfile, VoiceStatus } from "../types"
-import { LinkDialog } from "./consent-link-dialog"
-import { VoiceAccessButton } from "./voice-access"
+import { LinkDialog } from "@/features/voice/components/link-dialog"
+import { VoiceAccessButton } from "@/features/voice/components/voice-access-button"
 import { VoiceDesignPanel } from "./voice-design-panel"
-import { VoiceProfileFormView } from "./voice-profile-form"
+import { VoiceProfileFormView } from "@/features/voice/components/voice-profile-form-view"
 import { VoiceUsage } from "./voice-usage"
 import { blobUrl } from "@/lib/download"
 import type { StatusTone } from "@/components/shared/status-badge"

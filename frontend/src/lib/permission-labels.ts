@@ -8,7 +8,7 @@ import { k } from "@/lib/i18n"
 import type { Perm } from "@/lib/permissions"
 import { lookup } from "@/lib/lookup"
 
-export const PERMISSION_LABELS: Record<Perm, string> = {
+const PERMISSION_LABELS: Record<Perm, string> = {
   "platform.users.view": k("Kullanıcıları ve rollerini gör"),
   "platform.users.manage": k("Kullanıcı davet et, rol ver, kaldır"),
   "platform.users.owner": k("Sahip rolünü ver ya da al"),
@@ -71,7 +71,7 @@ export const PERMISSION_LABELS: Record<Perm, string> = {
 }
 
 /** Modül (iznin ilk parçası) → ekrandaki grup başlığı. Sıra ekrandaki sıradır. */
-export const MODULE_LABELS = {
+const MODULE_LABELS = {
   platform: k("Kurum ve erişim"),
   content: k("Kurum içeriği"),
   studio: k("Asistanlar ve skill'ler"),

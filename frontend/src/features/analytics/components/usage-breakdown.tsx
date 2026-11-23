@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { formatCompact } from "../metrics"
 import type { NamedUsage } from "../types"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 
 /** Kırılım listesi (asistan, anahtar, model): ad, istek çubuğu, token, harcama. */
 export function UsageBreakdown({ title, items, empty }: { title: string; items: NamedUsage[]; empty: string }) {

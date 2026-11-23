@@ -6,7 +6,7 @@ import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 import { dateFormat, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { formatCompact } from "../metrics"

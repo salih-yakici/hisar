@@ -1,7 +1,7 @@
 /** Çalışma paneli (Playground): ajanın planı, canlı adımları, kaynakları ve dosyaları sohbetin yanında. */
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { GeneratedFiles, sourceLabel } from "@/components/shared/chat/answer"
+import { GeneratedFiles, sourceLabel } from "@/components/shared/chat/answer-parts"
 import type { ChatActivity } from "@/components/shared/chat/conversation-types"
 import { PLAN_TOOL, PlanCard, StepItems, latestPlan } from "@/components/shared/chat/steps"
 import { RunDetails } from "@/components/shared/playground/run-details"

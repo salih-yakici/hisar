@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from "vitest"
 
 import { ApiError } from "@/lib/api-error"
 
-import { McpPicker } from "./connections"
-import type { Form } from "./parts"
+import { McpPicker } from "@/features/assistants/components/wizard/mcp-picker"
+import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
 vi.mock("../../hooks/use-assistants", () => ({
   useMcpConnections: () => ({

@@ -18,7 +18,7 @@ export interface BrowseOption {
   count?: number
 }
 
-export interface BrowseFilter {
+interface BrowseFilter {
   id: string
   label: string
   options: BrowseOption[]

@@ -12,12 +12,17 @@ import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import type { TenantSkill } from "../api"
 import { useCreateSkill, useUpdateSkill } from "../hooks/use-skills"
-import { skillSchema, slugify } from "../schema"
-import type { SkillValues } from "../schema"
-import { KindPicker, BodyField, FilesField, ToolScopeField } from "./skill-editor/fields"
-import { SkillLifecycleStrip } from "./skill-editor/lifecycle"
-import { SkillUsageCard, DeleteSkillButton } from "./skill-editor/usage"
-import { SkillVersions } from "./skill-editor/versions"
+import { skillSchema, slugify } from "@/features/skills/schemas"
+import type { SkillValues } from "@/features/skills/schemas"
+import {
+  KindPicker,
+  BodyField,
+  FilesField,
+  ToolScopeField,
+} from "@/features/skills/components/skill-editor/fields-parts"
+import { SkillLifecycleStrip } from "@/features/skills/components/skill-editor/skill-lifecycle-strip"
+import { SkillUsageCard, DeleteSkillButton } from "@/features/skills/components/skill-editor/usage-parts"
+import { SkillVersions } from "@/features/skills/components/skill-editor/versions-parts"
 import { InlineError } from "@/components/shared/inline-error"
 import { PageHeader } from "@/components/shared/page-header"
 

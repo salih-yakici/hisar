@@ -1,7 +1,7 @@
 import { Outlet, createRootRouteWithContext, redirect } from "@tanstack/react-router"
 import type { QueryClient } from "@tanstack/react-query"
 
-import { RouteError, RouteNotFound } from "@/components/shared/route-states"
+import { RouteError, RouteNotFound } from "@/components/shared/route-states-parts"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { isOpsHost } from "@/lib/ops-host"

@@ -17,8 +17,8 @@ import { Button } from "@/components/ui/button"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
 import { fieldLabel, HEADLINE_FIELDS, isTechnicalField, RICH_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
-import { FourEyesControls } from "./four-eyes"
-import { RichText } from "./answer"
+import { FourEyesControls } from "@/components/shared/chat/four-eyes-controls"
+import { RichText } from "@/components/shared/chat/answer-parts"
 
 /** "Kalan süre" göstergesinin yenilenme aralığı. */
 const CLOCK_REFRESH_MS = 30_000

@@ -25,7 +25,7 @@ import type {
 } from "./types"
 import { POLL, STALE } from "@/lib/query-timing"
 import type { components as opsComponents } from "@/lib/ops-api-types.gen"
-import type { AssistantHealthReport } from "@/components/shared/assistant-health"
+import type { AssistantHealthReport } from "@/components/shared/assistant-health-panel"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { Task } from "../api"
-import { FailureNotice, runErrorText } from "./task-health"
+import { FailureNotice, runErrorText } from "@/features/tasks/components/task-health-parts"
 
 const task = (over: Partial<Task>) =>
   ({ id: "t1", name: "Sabah taraması", enabled: true, failure_streak: 0, failures_to_pause: 3, ...over }) as Task

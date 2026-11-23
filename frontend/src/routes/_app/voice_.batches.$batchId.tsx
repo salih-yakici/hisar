@@ -6,7 +6,7 @@ import { z } from "zod"
 import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { BatchDetailPanel, type BatchFilter } from "@/features/voice/components/batch-detail"
+import { BatchDetailPanel, type BatchFilter } from "@/features/voice/components/batch-detail-panel"
 import { useBatch } from "@/features/voice/hooks/use-batches"
 import { can } from "@/lib/permissions"
 

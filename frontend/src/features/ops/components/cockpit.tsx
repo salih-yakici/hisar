@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 import { formatCompact, formatDateTime, formatPercent } from "@/lib/format"
 import {
   useApplications,

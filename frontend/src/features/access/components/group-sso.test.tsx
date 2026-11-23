@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { GroupSso } from "../types"
-import { GroupSsoSection } from "./group-sso"
+import { GroupSsoSection } from "@/features/access/components/group-sso-section"
 
 const GROUP = { name: "finans", parent: null, roles: [] }
 const MAPPER = ["platform.sso.view", "platform.sso.groups", "platform.groups.manage", "platform.users.view"]

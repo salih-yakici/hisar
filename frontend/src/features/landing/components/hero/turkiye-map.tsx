@@ -1,7 +1,7 @@
 import { useId } from "react"
 import { motion, useReducedMotion } from "motion/react"
 
-import { beams, hubs, mapDots } from "./scene-data"
+import { beams, hubs, mapDots } from "@/features/landing/scene-data"
 
 /** Yığının altında Türkiye: net nokta haritası (batıdan doğuya iris yeşili → mor; bir kısmı parıldar), altı büyük
  * şehirde dışa yayılan halka ve bu şehirlerden yükselip yığının altında birleşen ışık dalları. Harita ve dallar

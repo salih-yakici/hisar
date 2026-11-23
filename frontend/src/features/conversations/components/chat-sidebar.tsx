@@ -7,7 +7,7 @@ import { AssistantAvatar } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TargetCombobox, type TargetOption } from "./target-combobox"
-import { GENERAL_VALUE } from "./target-picker"
+import { GENERAL_VALUE } from "@/features/conversations/target"
 import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 
 export interface SidebarAssistant {

@@ -5,7 +5,15 @@
  * (taslak denemesi) turları da korur. Depo React bağlamında (DZ3 B6): modül globali yok, `QueryClient` sunucu durumuna
  * ayrılmış kalır; her test kendi sağlayıcısıyla yalıtılır.
  */
-import { createContext, createElement, useContext, useEffect, useState, useSyncExternalStore } from "react"
+import {
+  createContext,
+  createElement,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  useEffectEvent,
+} from "react"
 import type { ReactNode } from "react"
 import type { ChatTurn } from "@/lib/chat/api"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
@@ -13,9 +21,9 @@ import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/c
 type Turn = ChatTurn
 /** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). `statusLine`: çalışan aracın durum
  * satırı (bekleme ifadesi, göç 0096); araç bitince kalkar. */
-export type Live = { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
+type Live = { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
 
-export interface RunState {
+interface RunState {
   turns: Turn[]
   pending: boolean
   live: Live
@@ -148,12 +156,12 @@ export function useChatRun({
   const store = useRunStore(runKey, initialTurns, keepTurns)
   const state = useSyncExternalStore(store.subscribe, store.get)
 
+  // Bağlanınca biten koşunun konuşması bildirilir; geri çağırma olay (son hâliyle), efektin girdisi yalnızca depo
+  const conversationOpened = useEffectEvent((id: string) => onConversation?.(id))
   useEffect(() => {
     const reply = store.attach()
-    if (reply?.conversation_id) onConversation?.(reply.conversation_id)
+    if (reply?.conversation_id) conversationOpened(reply.conversation_id)
     return () => store.detach()
-    // yalnızca bağlanınca: sonradan değişen geri çağırma yeniden sahiplenmez
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store])
 
   return {

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import type { VoiceCallDetail } from "../types"
 import { CallDetail } from "./call-detail"
-import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "./voice-charts"
+import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-chart-parts"
 
 const DETAIL: VoiceCallDetail = {
   id: "c1",

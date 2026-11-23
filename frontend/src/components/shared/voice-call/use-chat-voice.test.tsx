@@ -3,9 +3,11 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
-import { useChatVoice, type ChatVoiceOptions } from "./use-chat-voice"
+import type { ChatVoice } from "@/components/shared/chat/conversation-types"
 
-function Host({ voice }: { voice?: ChatVoiceOptions }) {
+import { useChatVoice } from "./use-chat-voice"
+
+function Host({ voice }: { voice?: ChatVoice }) {
   const { stage, button } = useChatVoice(voice, false)
   return stage ?? <div>{button ?? <p>yazılı sohbet</p>}</div>
 }

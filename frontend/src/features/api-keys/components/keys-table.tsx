@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDate, formatNumber } from "@/lib/format"
 import type { ApiKey } from "../types"
-import { DeleteKeyButton } from "./delete-key-dialog"
+import { DeleteKeyButton } from "@/features/api-keys/components/delete-key-button"
 import { KeyStatus } from "./key-status"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 
 /** Sunum: liste prop olarak gelir. Silme yalnızca sahip/yönetici için (backend de denetler). */
 export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {

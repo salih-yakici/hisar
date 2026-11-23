@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { AttachmentRef, FeedbackInput, MessageFeedback } from "@/lib/chat/api"
 import type { ChatReply, ChatStepRef } from "@/lib/chat/types"
-import type { ChatVoiceOptions } from "@/components/shared/voice-call/use-chat-voice"
+import type { VoiceTicket } from "@/lib/voice-call/transport"
 
 /** Kayıtlı konuşmada cevaba geri bildirim (ADR-036); taslak denemede verilmez. */
 export interface ChatFeedback {
@@ -33,4 +33,5 @@ export interface ChatActivity {
 }
 /** Sesli konuşma (SES S6): yalnızca ses kanalı açık, yayındaki asistanda. Bilet çağırandan (`POST /voice/agent/sessions`);
  * `orb` kürenin ortası (asistanın avatarı), `note` görüşme altındaki bilgi. Görüşme sohbete yazılmaz. */
-export type ChatVoice = ChatVoiceOptions
+/** Sohbette sesli konuşma: görüşme bileti, isteğe bağlı küre ve not (SES S6). */
+export type ChatVoice = { start: () => Promise<VoiceTicket>; orb?: ReactNode; note?: string }

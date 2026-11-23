@@ -9,17 +9,15 @@
 import { API_BASE } from "@/lib/auth-urls"
 import { ApiError, type ApiErrorBody } from "@/lib/api-error"
 
-export { ApiError }
-
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
-export interface RequestOptions {
+interface RequestOptions {
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
 }
 
-export async function apiRequest<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
+async function apiRequest<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers }
   if (method !== "GET") headers["X-Hisar-CSRF"] = "1"
   if (options.body !== undefined) headers["Content-Type"] = "application/json"

@@ -25,9 +25,6 @@ export interface ChatDecision {
   message?: string
 }
 
-/** Dayanak bulunamadı: aranan koleksiyonlar (kullanıcının zaten erişebildikleri). */
-export type ChatNotFound = Schemas["ChatNotFoundOut"]
-
 export type ChatReply = Schemas["ChatOut"]
 
 /** Akışta gelen ara olay (arayüz katmanı; api-client olaylarından eşlenir). */

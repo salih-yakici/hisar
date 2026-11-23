@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/shared/empty-state"
 import { formatPercent } from "@/lib/format"
 import { CHANNEL_COLORS, type channelRows } from "../../overview"
 import type { UsagePatterns } from "../../types"
-import { ChannelChart } from "../overview/charts"
+import { ChannelChart } from "@/features/analytics/components/overview/charts-parts"
 import { ChartCard } from "./chart-card"
 import { Donut } from "./donut"
 

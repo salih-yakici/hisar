@@ -3,8 +3,8 @@ import { z } from "zod"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import type { ApiAuth, McpCard, RuleChannel } from "./types"
-import { NO_VALUE, badNumber } from "./components/tool-rules/labels"
-import type { Effect, Op } from "./components/tool-rules/labels"
+import { NO_VALUE, badNumber } from "@/features/mcp/tool-rule-labels"
+import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
 
 /** MCP bağlantısı sınırları (backend McpConnectIn ile aynı). */
 const MCP_NAME_MIN = 3

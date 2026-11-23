@@ -17,14 +17,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { useApplyTemplateUpdate, useDismissTemplateUpdate, useTemplateUpdate } from "../../hooks/use-assistants"
-import { diffDefinitions } from "../../lifecycle"
-import type { Assistant } from "../../types"
-import { DiffView } from "./diff-view"
+import {
+  useApplyTemplateUpdate,
+  useDismissTemplateUpdate,
+  useTemplateUpdate,
+} from "@/features/assistants/hooks/use-assistants"
+import { diffDefinitions } from "@/features/assistants/lifecycle"
+import type { Assistant } from "@/features/assistants/types"
+import { DiffView } from "@/features/assistants/components/lifecycle/diff-view"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** `onApplied`: sihirbaz formu yeni taslakla yeniden kurulur (form değerleri yalnızca ilk açılışta okunur). */
-export function TemplateUpdateBanner({
+export function TemplateUpdate({
   assistant,
   formDirty,
   onApplied,

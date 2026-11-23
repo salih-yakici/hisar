@@ -10,7 +10,7 @@ import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { errorMessage } from "@/lib/errors"
 import { useDeleteRule, useUpdateRule } from "../../hooks/use-mcp"
 import type { ToolRule, ToolRuleInput } from "../../types"
-import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, valueText } from "./labels"
+import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, valueText } from "@/features/mcp/tool-rule-labels"
 
 export function RuleRow({
   rule,

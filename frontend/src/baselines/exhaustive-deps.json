@@ -1,8 +1,0 @@
-{
-  "components/shared/chat/use-chat-run.ts": {
-    "useChatRun exhaustive-deps": 1
-  },
-  "features/assistants/components/playground.tsx": {
-    "AssistantPlayground exhaustive-deps": 1
-  }
-}

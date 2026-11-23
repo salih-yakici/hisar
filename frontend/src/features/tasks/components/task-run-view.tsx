@@ -1,7 +1,7 @@
 /** Görev koşusunun sonucu (GK) Playground görünümüyle: solda cevap (sohbetin bileşeni: biçimli metin, özet kartları,
  * atıflar, dosyalar) ve onay kartı, yanda çalışma paneli (plan, canlı adımlar, kaynaklar). Koşu sürerken yenilenir. */
 import { useTranslation } from "react-i18next"
-import { AssistantAnswer } from "@/components/shared/chat/answer"
+import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import type { ChatActivity } from "@/components/shared/chat/conversation-types"
 import { stepLabel } from "@/components/shared/chat/steps"
 import { ErrorState } from "@/components/shared/error-state"

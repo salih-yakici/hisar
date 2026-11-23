@@ -139,7 +139,7 @@ describe("asistan bulguları", () => {
 
 describe("yayın işaretleri", () => {
   it("aynı güne düşenler tek numarada, gün sırasıyla", async () => {
-    const { eventMarks } = await import("./components/overview/charts")
+    const { eventMarks } = await import("@/features/analytics/components/overview/charts-parts")
     expect(
       eventMarks([
         { day: "2026-11-03", kind: "publish", label: "B v2", ref: "b" },

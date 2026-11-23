@@ -4,7 +4,7 @@ export type Usage = components["schemas"]["UsageOut"]
 export type UsageDay = components["schemas"]["UsageDayOut"]
 export type MetricsOut = components["schemas"]["MetricsOut"]
 export type NamedUsage = components["schemas"]["NamedUsageOut"]
-export type { AssistantHealthReport } from "@/components/shared/assistant-health"
+export type { AssistantHealthReport } from "@/components/shared/assistant-health-panel"
 export type AssistantHealth = components["schemas"]["AssistantHealthOut"]
 export type RecentError = components["schemas"]["RecentErrorOut"]
 export type RunSummary = components["schemas"]["RunSummaryOut"]

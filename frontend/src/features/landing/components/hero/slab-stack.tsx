@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react"
 import { cn } from "cn"
 
-import { NODES, agents, cores, modelCubes, traces, voiceBars, waves } from "./scene-data"
+import { NODES, agents, cores, modelCubes, traces, voiceBars, waves } from "@/features/landing/scene-data"
 
 /** Platform katmanları, alttan üste: silikon (GPU yongası, akan devre izleri), Model Hub (sırayla hizmete giren model
  * kutuları), kurum bilgisi / RAG (akan bilgi, düğümler), agent'lar (robot agent ordusu, ortada ses halkası). Dekoratif;

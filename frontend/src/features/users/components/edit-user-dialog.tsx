@@ -15,15 +15,15 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { applyServerError } from "@/lib/form-errors"
-import { useUpdateUser } from "../hooks/use-users"
-import { updateSchema, type UpdateInput, type UpdateValues } from "../schemas"
-import type { User } from "../types"
-import { RoleGroupsFields } from "./role-groups-fields"
+import { useUpdateUser } from "@/features/users/hooks/use-users"
+import { updateSchema, type UpdateInput, type UpdateValues } from "@/features/users/schemas"
+import type { User } from "@/features/users/types"
+import { RoleGroupsFields } from "@/features/users/components/role-groups-fields"
 import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["role", "groups"] as const
 
-export function EditUserButton({ user, actorPerms }: { user: User; actorPerms: readonly string[] }) {
+export function EditUserDialog({ user, actorPerms }: { user: User; actorPerms: readonly string[] }) {
   const [open, setOpen] = useState(false)
   const { t } = useTranslation()
   return (

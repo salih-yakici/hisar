@@ -10,10 +10,10 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { applyServerError } from "@/lib/form-errors"
 import { SSO_PROVIDERS } from "@/lib/sso"
 import { useUpdateSso } from "../../hooks/use-tenant"
-import { METADATA_HINTS, ssoSchema, toSsoBody } from "../../sso-schema"
-import type { SsoFormInput, SsoFormValues } from "../../sso-schema"
+import { METADATA_HINTS, ssoSchema, toSsoBody } from "../../schemas"
+import type { SsoFormInput, SsoFormValues } from "../../schemas"
 import type { Sso } from "../../types"
-import { CopyRow } from "./steps"
+import { CopyRow } from "@/features/tenant/components/sso-wizard/steps-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["protocol", "provider", "metadata_url", "client_id", "client_secret", "domain"] as const

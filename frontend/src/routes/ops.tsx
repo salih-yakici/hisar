@@ -8,7 +8,7 @@ import { OpsUserMenu } from "@/features/ops/components/ops-user-menu"
 import { OpsBadges } from "@/features/ops/components/ops-badges"
 import { useIsPlatformOperator, useOpsMe } from "@/features/ops/hooks"
 import { ApiError } from "@/lib/api-error"
-import { CurrencyProvider } from "@/lib/currency"
+import { CurrencyProvider } from "@/lib/currency-provider"
 import { isOpsHost } from "@/lib/ops-host"
 
 /** Operatör konsolu (ADR-029): yalnızca ops ana makinesinde; oturum yoksa konsol giriş sayfası. */

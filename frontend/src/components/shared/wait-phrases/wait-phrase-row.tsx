@@ -8,26 +8,14 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
+import type { components } from "@/lib/api-types.gen"
 
 /** Bekleme ifadeleri (göç 0096): araç türleri yazı modunda durum satırı + seste ara cümle; ses türleri yalnızca cümle. */
-export const WAIT_KINDS = [
-  "documents",
-  "system",
-  "calculation",
-  "code",
-  "web",
-  "delegate",
-  "memory",
-  "general",
-  "waiting",
-  "silence",
-  "farewell",
-] as const
-export type WaitKind = (typeof WAIT_KINDS)[number]
+export type WaitKind = components["schemas"]["WaitKind"]
 const VOICE_ONLY: WaitKind[] = ["waiting", "silence", "farewell"]
-export const isVoiceOnly = (kind: WaitKind) => VOICE_ONLY.includes(kind)
+const isVoiceOnly = (kind: WaitKind) => VOICE_ONLY.includes(kind)
 
-export const WAIT_KIND_LABELS: Record<WaitKind, { name: string; hint: string }> = {
+const WAIT_KIND_LABELS: Record<WaitKind, { name: string; hint: string }> = {
   documents: { name: k("Belge arama"), hint: k("Asistan belgelerde ararken") },
   system: { name: k("Bağlı sistem"), hint: k("Asistan bağlı bir sisteme (MCP) başvururken") },
   calculation: { name: k("Hesaplama"), hint: k("Asistan hesap yaparken") },

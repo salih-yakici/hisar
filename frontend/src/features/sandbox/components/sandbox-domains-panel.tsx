@@ -16,7 +16,7 @@ import type { DomainKind, SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains, useSandboxInternet } from "../hooks"
 import { domainSchema, type DomainFormValues } from "../schemas"
 import { BulkDomainsDialog } from "./bulk-domains-dialog"
-import { InternetModeChooser } from "./internet-mode"
+import { InternetModeChooser } from "@/features/sandbox/components/internet-mode-chooser"
 import { InlineError } from "@/components/shared/inline-error"
 
 /**

@@ -1,20 +1,19 @@
 /** Sohbette sesli konuşma (SES S6): yazı kutusundaki mikrofon düğmesi ve basınca sohbetin yerine geçen sesli görünüm.
  * `voice` verilmezse ikisi de yok. Görüşme tıklamayla başlar: tarayıcı sesi kullanıcı hareketi olmadan çalmaz. */
-import { useState, type ReactNode } from "react"
+import { useState } from "react"
 import { MicIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { VoiceRun } from "@/lib/voice-call/state"
-import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { useVoiceCall } from "./use-voice-call"
 import { VoiceStage } from "./voice-stage"
 
-export type ChatVoiceOptions = { start: () => Promise<VoiceTicket>; orb?: ReactNode; note?: string }
+import type { ChatVoice } from "@/components/shared/chat/conversation-types"
 
 const NO_VOICE = () => Promise.reject(new Error("voice_channel_off"))
 
 /** `onRun`: sesli koşunun adımları ve cevabı (Playground çalışma paneli). */
-export function useChatVoice(voice: ChatVoiceOptions | undefined, disabled: boolean, onRun?: (run: VoiceRun) => void) {
+export function useChatVoice(voice: ChatVoice | undefined, disabled: boolean, onRun?: (run: VoiceRun) => void) {
   const { t } = useTranslation()
   const call = useVoiceCall(voice?.start ?? NO_VOICE, onRun)
   const [open, setOpen] = useState(false)

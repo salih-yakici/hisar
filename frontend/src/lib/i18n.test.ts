@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from "vitest"
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import { formatBytes, formatNumber } from "@/lib/format"
-import { currentLanguage, i18next, setLanguage } from "@/lib/i18n"
+import i18next from "i18next"
+
+import { currentLanguage, setLanguage } from "@/lib/i18n"
 import { STORAGE_KEYS } from "@/lib/storage"
 
 describe("dil seçimi (ADR-023)", () => {

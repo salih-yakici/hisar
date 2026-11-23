@@ -14,7 +14,7 @@ import { formatCompact, formatDateTime } from "@/lib/format"
 import { useTenants } from "../hooks"
 import { STATUS, statusOf } from "../status"
 import type { OpsTenant, TenantStatus } from "../types"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 
 const FILTERS: (TenantStatus | "")[] = ["", "active", "suspended", "pending_approval", "provisioning", "rejected"]
 

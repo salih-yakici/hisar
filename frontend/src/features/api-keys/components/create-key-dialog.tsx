@@ -19,7 +19,7 @@ import { applyServerError } from "@/lib/form-errors"
 import { useCreateApiKey } from "../hooks/use-api-keys"
 import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValues } from "../schemas"
 import type { ApiKeyCreated } from "../types"
-import { useCurrency } from "@/lib/currency"
+import { useCurrency } from "@/lib/currency-provider"
 import { InlineError } from "@/components/shared/inline-error"
 
 const FIELDS = ["name", "max_budget", "rpm_limit"] as const

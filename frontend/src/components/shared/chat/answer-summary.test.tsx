@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
-import { AssistantAnswer } from "./answer"
-import { NextSteps } from "./answer-summary"
+import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
+import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
 
 const block = '```hisar-summary\n{"cards":[{"label":"AÇIK RİSK","value":3,"tone":"danger"}]}\n```'
 const reply = (answer: string, steps: unknown[] = []) => ({ answer, sources: [], steps }) as never

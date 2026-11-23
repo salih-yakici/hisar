@@ -91,7 +91,7 @@ export function encodeMessage(message: unknown): Uint8Array {
   return FrameT.toBinary({ frame: { oneofKind: "message", message: { data: JSON.stringify(message) } } })
 }
 
-export type Incoming =
+type Incoming =
   | { kind: "audio"; pcm: Uint8Array; sampleRate: number; channels: number }
   | { kind: "message"; message: unknown }
   | { kind: "interruption" }

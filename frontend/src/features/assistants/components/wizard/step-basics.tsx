@@ -11,8 +11,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { useCollectionChoices } from "../../hooks/use-assistants"
 import type { Template } from "../../types"
 import { CollectionPicker } from "../collection-picker"
-import { StepHead } from "./parts"
-import type { Form } from "./parts"
+import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
+import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
 export function StepBasics({
   form,

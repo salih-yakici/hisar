@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Assistant } from "../../types"
-import { TemplateUpdateBanner } from "./template-update"
+import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -54,7 +54,7 @@ function renderBanner(formDirty = false, assistant = ASSISTANT) {
   const client = new QueryClient({ defaultOptions: { mutations: { retry: false }, queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <TemplateUpdateBanner assistant={assistant} formDirty={formDirty} onApplied={onApplied} />
+      <TemplateUpdate assistant={assistant} formDirty={formDirty} onApplied={onApplied} />
     </QueryClientProvider>
   )
   return onApplied
@@ -62,7 +62,7 @@ function renderBanner(formDirty = false, assistant = ASSISTANT) {
 
 afterEach(() => vi.unstubAllGlobals())
 
-describe("TemplateUpdateBanner (SK)", () => {
+describe("TemplateUpdate (SK)", () => {
   it("yeni sürüm yoksa görünmez", () => {
     renderBanner(false, { ...ASSISTANT, template_update: null } as Assistant)
     expect(screen.queryByRole("status")).toBeNull()

@@ -10,7 +10,7 @@ const modelKeys = {
   available: ["models", "available"] as const,
 }
 
-export type ModelInfo = components["schemas"]["ModelOut"]
+type ModelInfo = components["schemas"]["ModelOut"]
 export type ModelRole = ModelInfo["role"]
 
 /** Rol → API'de kullanılan ad (sunucuda infra/models.toml, ADR-026). Ad değişince sayfa yenilenince gelir. */

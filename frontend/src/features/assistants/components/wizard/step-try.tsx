@@ -17,10 +17,10 @@ import type { WizardValues } from "../../schemas"
 import { TOOLS } from "../../tools"
 import type { Assistant, AssistantDraft, Template } from "../../types"
 import { EmbedPanel } from "../embed-panel"
-import { VersionsPanel } from "../lifecycle/versions"
+import { VersionsPanel } from "@/features/assistants/components/lifecycle/versions-panel"
 import { VoiceTryPanel } from "../voice-try-panel"
-import { SummaryRow, StepHead } from "./parts"
-import { definitionOf } from "./values"
+import { SummaryRow, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
+import { definitionOf } from "@/features/assistants/wizard-values"
 
 export function StepTry({
   assistant,

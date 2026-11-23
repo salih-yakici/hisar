@@ -3,7 +3,7 @@
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
 
-export const RESULT_KEYS = ["account", "code"] as const
+const RESULT_KEYS = ["account", "code"] as const
 
 /** Dönülecek yol: bulunulan sayfa, önceki sonucun sorgusu olmadan. */
 export function currentPath(): string {

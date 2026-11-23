@@ -5,7 +5,7 @@ import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
 import { AnswerFeedback } from "@/components/shared/chat/answer-feedback"
-import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips"
+import { ATTACHMENT_ACCEPT, PendingAttachments, SentAttachments } from "@/components/shared/chat/attachment-chips-parts"
 import { ErrorState } from "@/components/shared/error-state"
 import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
@@ -13,8 +13,8 @@ import { Textarea } from "@/components/ui/textarea"
 import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
-import { AssistantAnswer } from "./answer"
-import { NextSteps } from "./answer-summary"
+import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
+import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
 import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./live-answer"
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
@@ -24,7 +24,7 @@ import { STORAGE_KEYS } from "@/lib/storage"
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
 type Turn = ChatTurn
-export type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice }
+export type { ChatActivity, ChatSpeaker, ChatVoice }
 /**
  * Asistanla sohbet (1.5, 1.6): cevap, kaynak atıfları ve adımlar. Veri çekmez — `send` dışarıdan gelir
  * (koleksiyonda yerleşik asistan, asistan ekranında kaydedilmemiş taslak). Konuşma geçmişi (ADR-032) çağıranda:

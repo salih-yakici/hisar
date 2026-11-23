@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { AccessLevelsFields } from "@/components/shared/access-levels"
+import { AccessLevelsFields } from "@/components/shared/access-levels-parts"
 import { SidePanel } from "@/components/shared/side-panel"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"

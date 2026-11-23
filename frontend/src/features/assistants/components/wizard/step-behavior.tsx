@@ -11,8 +11,8 @@ import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
-import { StepHead, ToggleCard } from "./parts"
-import type { Form } from "./parts"
+import { StepHead, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
+import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
 /** Kod çalıştıran asistan için önerilen en az araç turu. */
 const CODE_EXEC_TURNS = 16

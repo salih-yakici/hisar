@@ -41,7 +41,7 @@ export function durationText(ms: number, seconds: (n: number) => string): string
   return ms < 1000 ? `${ms} ms` : seconds(ms / 1000)
 }
 
-export interface RunSummary {
+interface RunSummary {
   steps: number
   failed: number
   slowest: number
@@ -67,7 +67,7 @@ export function runSummary(steps: ChatStepRef[], reply: ChatReply | null): RunSu
   }
 }
 
-export interface StepFilter {
+interface StepFilter {
   failedOnly: boolean
   showPlan: boolean
 }

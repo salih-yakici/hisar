@@ -5,7 +5,11 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import type { Template } from "../types"
 import { ForkDialog } from "./fork-dialog"
-import { ReadinessList, useTemplateReadiness, type ReadinessEnv } from "./template-readiness"
+import {
+  ReadinessList,
+  useTemplateReadiness,
+  type ReadinessEnv,
+} from "@/features/assistants/components/template-readiness-parts"
 import { TemplateBrowser } from "./template-picker"
 
 /** Katalog (docs/10): şablon tarayıcısı; önizlemede "Kullan" (adı + koleksiyonla hızlı oluştur) ve "Özelleştir"

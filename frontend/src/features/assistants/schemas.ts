@@ -3,6 +3,7 @@ import { z } from "zod"
 import { k, translate } from "@/lib/i18n"
 import { formatNumber } from "@/lib/format"
 import { DEFAULT_VOICE } from "@/lib/voice"
+import { limitError } from "@/lib/form-errors"
 
 /** Talimat sınırının varsayılanı; kurumun değeri /tenants/me limits.assistant_prompt_max_chars (sunucu da uygular). */
 export const PROMPT_MAX_DEFAULT = 20000
@@ -15,6 +16,9 @@ const promptField = (max: number) =>
 
 /** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
 export const CHECKLIST_MAX = 10
+
+/** Asistan başına alt asistan (kurumun sınırı sunucuda: delegates_per_assistant; DZ5 adım 1 kurumdan okur). */
+export const DELEGATES_MAX = 3
 
 /** Backend AssistantCreateIn / AssistantUpdateIn ile hizalı. */
 export const forkSchema = z.object({
@@ -99,7 +103,7 @@ export const wizardSchema = z.object({
         when: z.string().trim().min(1, k("Ne zaman sorulacağını yaz.")).max(300, k("En fazla 300 karakter.")),
       })
     )
-    .max(3, k("En fazla 3 alt asistan.")),
+    .max(DELEGATES_MAX, limitError(k("En fazla {{max}} alt asistan."), DELEGATES_MAX)),
   stream: z.boolean(),
   model: z.string().min(1),
   temperature: z.number().min(0).max(1),

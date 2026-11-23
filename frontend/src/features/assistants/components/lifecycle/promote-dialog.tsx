@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
-import { DependencySection } from "../dependency-issues"
+import { DependencySection } from "@/features/assistants/components/dependency-issues-parts"
 import { usePromoteAssistant, usePromoteCheck, useVersion } from "../../hooks/use-assistants"
 import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"

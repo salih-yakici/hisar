@@ -17,9 +17,6 @@ import { SPEECH_SAMPLE_RATE } from "@/lib/voice"
 
 const WORKLET_URL = "/voice-call/mic-worklet.js"
 
-/** voice-agent'ın WebSocket kapanış kodları (docs/03). */
-export const CLOSE_CODES = { ticket: 4401, tenantBusy: 4429, serviceBusy: 4503 } as const
-
 export class VoiceCallError extends RTVIError {
   readonly reason: "mic_denied" | "mic_unavailable" | "closed"
   readonly closeCode?: number
@@ -93,7 +90,7 @@ class Player {
 const BOT: Participant = { id: "bot", name: "bot", local: false }
 const LEVEL_MS = 50
 
-export type VoiceConnectParams = { url: string }
+type VoiceConnectParams = { url: string }
 
 /** Portalın görüşme bileti (`POST /voice/agent/sessions`): tek kullanımlık bilet ve WebSocket yolu. */
 export type VoiceTicket = { token: string; path: string }

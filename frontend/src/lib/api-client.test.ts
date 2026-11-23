@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ApiError, api } from "@/lib/api-client"
+import { api } from "@/lib/api-client"
+import { ApiError } from "@/lib/api-error"
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
   const fn = vi.fn().mockResolvedValue(

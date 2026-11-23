@@ -8,7 +8,7 @@ import { FileTextIcon, PencilIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { Browse, BrowseCard, optionsOf, type BrowseOption } from "@/components/shared/browse/browse"
-import { RichText } from "@/components/shared/chat/answer"
+import { RichText } from "@/components/shared/chat/answer-parts"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"

@@ -6,7 +6,7 @@ import { cn } from "cn"
 import { smoothLevel } from "@/lib/voice-call/level"
 import type { VoiceCall } from "./use-voice-call"
 
-export type OrbState = "idle" | "connecting" | "waiting" | "listening" | "speaking" | "ended"
+type OrbState = "idle" | "connecting" | "waiting" | "listening" | "speaking" | "ended"
 
 export function orbState(call: Pick<VoiceCall, "phase" | "speaker">): OrbState {
   if (call.phase === "connecting") return "connecting"

@@ -875,11 +875,8 @@ S14 (satır içi `queryKey`) katman tablosunda. S1–S16 numaraları kaynak tan�
 (`docs/denetim/2026-11-22-duzenli-kod-standardi-onyuz.md`); S2 logo, S5 playground, S6 harf katlama, S11 ve S12 kalıpları
 kaynak tanıma dönüştür (ADR-094 ek 2, ek 3).
 
-**§1.1 izinli S12 girdileri** (TL yazılı izni `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`, ADR-094 ek 2,
-ANAYASA §15.34): `features/analytics/components/voice-charts.tsx` (`*-charts.tsx`, tavan 1) ve
-`features/landing/components/sections/*.tsx` (tavan 6). Her dosyada yerinde
-`YAMA(TL izni: docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md)` işareti (test denetler); kalıba yeni dosya
-giremez. Kaldırma DZ5 adım 11, en geç 2027-01-31.
+**S12 izin girdileri kalktı** (DZ5 adım 11): `voice-chart-parts.tsx` ve karşılama bölümleri `*-sections.tsx` /
+`kit-parts.tsx` kaynak ad kalıbında; S12 izin listesi ve YAMA işaretleri yok (ANAYASA §15.34 kapandı).
 
 ### S11 inceleme listesi (reviewer ve denetmen teslim kapısı)
 

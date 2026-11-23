@@ -21,7 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { usePriceHistory, usePrices, useUpdatePrice } from "../hooks"

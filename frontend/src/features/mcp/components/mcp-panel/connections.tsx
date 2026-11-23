@@ -16,10 +16,10 @@ import { formatDate } from "@/lib/format"
 import { useConnectionImpact, useDeleteConnection, useMcpConnections, useRevokeAllLinks } from "../../hooks/use-mcp"
 import type { McpConnection } from "../../types"
 import { AffectedAssistants } from "../affected-assistants"
-import { ApiCredentialsForm, ApiTryForm } from "../api-connection/credentials"
-import { ConnectionAccessButton } from "./connection-access"
+import { ApiCredentialsForm, ApiTryForm } from "@/features/mcp/components/api-connection/credentials-parts"
+import { ConnectionAccessButton } from "@/features/mcp/components/mcp-panel/connection-access-button"
 import { CredentialsForm } from "./credentials-form"
-import { PROVISION, STATUS } from "./status"
+import { PROVISION, STATUS } from "@/features/mcp/connection-status"
 import { ToolsForm } from "./tools-form"
 
 export function Connections({ onAdd }: { onAdd: () => void }) {

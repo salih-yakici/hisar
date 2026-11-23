@@ -9,8 +9,8 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
 import { useBatches, useCreateBatch } from "../hooks/use-batches"
-import { BatchFormView } from "./batch-form"
-import { BatchProgress, BatchStatusBadge } from "./batch-status"
+import { BatchFormView } from "@/features/voice/components/batch-form-view"
+import { BatchProgress, BatchStatusBadge } from "@/features/voice/components/batch-status-parts"
 
 /** Toplu işler (SES S5): liste, ilerleme; yeni iş formu. İşlenen iş varken liste kendiliğinden yenilenir. */
 export function BatchesPanel() {

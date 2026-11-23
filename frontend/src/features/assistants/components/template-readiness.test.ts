@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { translate } from "@/lib/i18n"
-import { templateReadiness } from "./template-readiness"
+import { templateReadiness } from "@/features/assistants/components/template-readiness-parts"
 
 const t = (key: string, options?: Record<string, unknown>) => translate(key, options)
 const template = {

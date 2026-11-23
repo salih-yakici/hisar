@@ -13,8 +13,8 @@ import { ssoStatus } from "@/lib/sso"
 import { useSso } from "../hooks/use-tenant"
 import type { Sso } from "../types"
 import { ConnectionForm } from "./sso-wizard/connection-form"
-import { DomainStep, SubmitStep } from "./sso-wizard/steps"
-import { ConfigSummary, EnableToggle } from "./sso-wizard/summary"
+import { DomainStep, SubmitStep } from "@/features/tenant/components/sso-wizard/steps-parts"
+import { ConfigSummary, EnableToggle } from "@/features/tenant/components/sso-wizard/summary-parts"
 
 const STEPS = [
   { id: "saglayici", label: k("Sağlayıcı") },

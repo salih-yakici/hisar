@@ -26,13 +26,13 @@ import {
 import { PROMPT_MAX_DEFAULT, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
-import { TemplateUpdateBanner } from "./lifecycle/template-update"
-import { LifecycleStrip } from "./lifecycle"
+import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
+import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
-import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "./wizard/values"
+import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 
@@ -241,7 +241,7 @@ function WizardBody({
           </p>
         )}
         {editing && canManage && (
-          <TemplateUpdateBanner
+          <TemplateUpdate
             assistant={assistant}
             formDirty={isDirty}
             onApplied={(updated) => form.reset(fromAssistant(updated))}

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Collection } from "../types"
-import { CollectionArchiveControls } from "./collection-archive"
+import { CollectionArchiveControls } from "@/features/collections/components/collection-archive-controls"
 
 const BASE: Collection = {
   id: "c1",

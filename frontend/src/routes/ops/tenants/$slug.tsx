@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { BotIcon, FileTextIcon, SendIcon, UsersIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { AssistantHealthPanel } from "@/components/shared/assistant-health"
+import { AssistantHealthPanel } from "@/components/shared/assistant-health-panel"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -15,7 +15,7 @@ import { StatCard } from "@/features/analytics/components/stat-card"
 import { UsageBreakdown } from "@/features/analytics/components/usage-breakdown"
 import { UsageTrendChart } from "@/features/analytics/components/usage-trend-chart"
 import { formatCompact } from "@/lib/format"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 import { type Tab, tenantSearchSchema } from "./-tenant-search"
 
 export const Route = createFileRoute("/ops/tenants/$slug")({

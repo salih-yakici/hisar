@@ -4,7 +4,7 @@ import { translate } from "@/lib/i18n"
 
 export type SnippetTarget = { kind: "assistant"; modelName: string }
 
-export interface Snippets {
+interface Snippets {
   curl: string
   python: string
   typescript: string

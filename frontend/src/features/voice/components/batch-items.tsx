@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { messageForCode } from "@/lib/errors"
 import { useTranscript } from "../hooks/use-batches"
 import type { BatchItem, Sentiment } from "../types"
-import { SENTIMENT } from "./batch-status"
+import { SENTIMENT } from "@/features/voice/components/batch-status-parts"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatClock } from "@/lib/format"
 

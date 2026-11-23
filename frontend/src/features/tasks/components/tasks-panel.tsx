@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
-import { FailureNotice } from "./task-health"
+import { FailureNotice } from "@/features/tasks/components/task-health-parts"
 import { LEVELS, RunStatus, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 
 export function TasksPanel({ manager }: { manager: boolean }) {

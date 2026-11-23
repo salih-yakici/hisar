@@ -21,7 +21,7 @@ import { formatChange, formatCompact, percentChange } from "@/features/analytics
 import { ErrorState } from "@/components/shared/error-state"
 import { ProgressMeter } from "@/components/shared/progress-meter"
 import { numberFormat, formatPercent } from "@/lib/format"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 import { can } from "@/lib/permissions"
 import { DEFAULT_RANGE } from "@/features/analytics/range"
 import { BUDGET_WARN, errorRateTone, satisfactionTone } from "@/lib/health-thresholds"

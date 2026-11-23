@@ -6,13 +6,18 @@ import { loginPageHref, loginUrl } from "@/lib/auth-urls"
 import { FabreonMark } from "@/components/shared/fabreon-mark"
 import { Hero } from "./hero/hero"
 import "./hero/landing.css"
-import { NAV, SOLUTIONS } from "./landing-page/content"
-import { CatalogSection, DevelopersSection } from "./sections/catalog-developers"
-import { AgentsSection, ModelHubSection } from "./sections/models-agents"
-import { ServicesSection } from "./sections/services"
+import { NAV, SOLUTIONS } from "@/features/landing/content"
+import { CatalogSection, DevelopersSection } from "@/features/landing/components/sections/catalog-developers-sections"
+import { AgentsSection, ModelHubSection } from "@/features/landing/components/sections/models-agents-sections"
+import { ServicesSection } from "@/features/landing/components/sections/services-sections"
 import "./sections/sections.css"
-import { ClosingSection, FaqSection, SecuritySection, SolutionsSection } from "./sections/trust"
-import { PlatformSection, VisionSection } from "./sections/vision-platform"
+import {
+  ClosingSection,
+  FaqSection,
+  SecuritySection,
+  SolutionsSection,
+} from "@/features/landing/components/sections/trust-sections"
+import { PlatformSection, VisionSection } from "@/features/landing/components/sections/vision-platform-sections"
 
 /** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026; yeni tasarım ADR-090): hero
  * (katmanlı levha yığını ve Türkiye), sektörler, ardından alt bölümler (sections/): vizyon, platform, servis bento'su,

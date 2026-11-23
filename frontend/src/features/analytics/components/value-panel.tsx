@@ -21,7 +21,7 @@ import type { RangeKey } from "../range"
 import type { AssistantValue, ValueReport } from "../types"
 import { downloadCsv } from "@/lib/csv"
 import { StatCard } from "./stat-card"
-import { printValue, valueCsv } from "./value-export"
+import { printValue, valueCsv } from "@/features/analytics/value-export"
 
 const VISIBLE = 8
 const hoursText = (h: number) => numberFormat({ maximumFractionDigits: 1 }).format(h)

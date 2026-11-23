@@ -7,9 +7,9 @@ import { FormField } from "@/components/shared/form-field"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { checkRule, templateExample } from "../../form"
+import { checkRule, templateExample } from "@/features/guardrails/schemas"
 import type { CustomRule } from "../../types"
-import { ActionSelect } from "./controls"
+import { ActionSelect } from "@/features/guardrails/components/guardrails-panel/controls-parts"
 
 export function CustomRules({
   rules,

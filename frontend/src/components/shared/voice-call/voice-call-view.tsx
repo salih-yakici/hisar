@@ -5,7 +5,7 @@ import type { VoiceCall } from "./use-voice-call"
 import { VoiceOrb } from "./voice-orb"
 import { formatNumber } from "@/lib/format"
 
-export function VoiceCallStatus({ call }: { call: VoiceCall }) {
+function VoiceCallStatus({ call }: { call: VoiceCall }) {
   const { t } = useTranslation()
   const { phase, speaker } = call
   return phase === "connecting"

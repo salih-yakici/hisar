@@ -2,7 +2,13 @@ import { useTranslation } from "react-i18next"
 
 import { resolveEntry } from "../entry"
 import { useMeWhileWaiting } from "../hooks/use-me"
-import { PendingNotice, ReloginNotice, RejectedNotice, SuspendedNotice, VerifyEmailNotice } from "./entry-notices"
+import {
+  PendingNotice,
+  ReloginNotice,
+  RejectedNotice,
+  SuspendedNotice,
+  VerifyEmailNotice,
+} from "@/features/auth/components/entry-notices-parts"
 import { SignupForm } from "./signup-form"
 import { AuthHeading } from "@/components/shared/auth-heading"
 

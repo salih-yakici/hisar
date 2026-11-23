@@ -5,7 +5,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatNumber } from "@/lib/format"
 import { useApiKeys } from "../hooks/use-api-keys"
-import { useFormatSpend } from "@/lib/currency"
+import { useFormatSpend } from "@/lib/currency-provider"
 
 /** Genel bakış kartı: anahtar sayısı ve toplam harcama (LiteLLM, USD). */
 export function KeysSummary() {

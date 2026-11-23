@@ -27,7 +27,7 @@ import {
   sameEmail,
 } from "../rules"
 import type { Group, TenantRole, User } from "../types"
-import { GroupSsoSection } from "./group-sso"
+import { GroupSsoSection } from "@/features/access/components/group-sso-section"
 import { AccessChangeNote, RoleName } from "./role-name"
 import { InlineError } from "@/components/shared/inline-error"
 

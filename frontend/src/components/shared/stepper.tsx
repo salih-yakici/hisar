@@ -2,7 +2,7 @@ import { CheckIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
-export interface StepDef {
+interface StepDef {
   id: string
   label: string
 }

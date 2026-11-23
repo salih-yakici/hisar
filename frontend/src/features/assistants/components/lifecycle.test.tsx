@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { Assistant } from "../types"
-import { LifecycleStrip } from "./lifecycle"
+import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 
 const ASSISTANT = {
   id: "a1",

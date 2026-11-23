@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { groupSections } from "./components/document-viewer"
+import { groupSections } from "@/features/collections/components/document-viewer-button"
 
 const s = (heading: string[], from: number | null, to: number | null, content: string) => ({
   heading_path: heading,

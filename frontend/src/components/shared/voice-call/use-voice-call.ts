@@ -20,8 +20,8 @@ import {
 } from "@/lib/voice-call/state"
 import { HisarVoiceTransport, VoiceCallError, type VoiceTicket } from "@/lib/voice-call/transport"
 
-export type VoicePhase = "idle" | "connecting" | "live" | "ended"
-export type VoiceSpeaker = "none" | "user" | "bot"
+type VoicePhase = "idle" | "connecting" | "live" | "ended"
+type VoiceSpeaker = "none" | "user" | "bot"
 
 /** Anlık ses seviyeleri (0…1): kullanıcının mikrofonu ve çalan asistan sesi. Ref: saniyede onlarca güncelleme
  * React'i yeniden çizdirmez; animasyon kendi karesinde okur. */

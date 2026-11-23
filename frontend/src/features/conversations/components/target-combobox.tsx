@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
 import { Input } from "@/components/ui/input"
-import { fold } from "./fold"
+import { fold } from "@/features/conversations/fold"
 
 export interface TargetOption {
   value: string

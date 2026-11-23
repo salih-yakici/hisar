@@ -22,7 +22,11 @@ import { useCollectionChoices, useCreateAssistant } from "../hooks/use-assistant
 import { forkSchema, type ForkValues } from "../schemas"
 import type { Template } from "../types"
 import { CollectionPicker } from "./collection-picker"
-import { ReadinessList, useTemplateReadiness, type ReadinessEnv } from "./template-readiness"
+import {
+  ReadinessList,
+  useTemplateReadiness,
+  type ReadinessEnv,
+} from "@/features/assistants/components/template-readiness-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** "Kullan" → üç tık: ad, koleksiyonlar, oluştur (docs/10 › Katalog). Talimat sonra, düzenleme ekranında. */

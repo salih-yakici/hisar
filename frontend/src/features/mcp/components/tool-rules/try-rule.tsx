@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { useTestRules } from "../../hooks/use-mcp"
 import type { RuleChannel, ToolRuleInput, ToolRuleTestResult } from "../../types"
-import { EFFECTS, CHANNELS, ALL } from "./labels"
+import { EFFECTS, CHANNELS, ALL } from "@/features/mcp/tool-rule-labels"
 
 /** Kaydetmeden dene: örnek girdiyle kayıtlı kurallar + düzenlenen kural ne der. */
 export function TryRule({
