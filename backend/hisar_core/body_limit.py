@@ -29,16 +29,16 @@ class BodyLimitMiddleware:
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
                 if seen > self.max_bytes:
-                    raise _TooLarge
+                    raise _TooLargeError
             return message
 
         try:
             await self.app(scope, limited_receive, send)
-        except _TooLarge:
+        except _TooLargeError:
             await _reject(send)
 
 
-class _TooLarge(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class _TooLargeError(Exception):
     pass
 
 

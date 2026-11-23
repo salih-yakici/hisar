@@ -49,12 +49,6 @@
     "EvalSetupService.setup [FBT001]": 1,
     "EvalSetupService.setup [FBT002]": 1
   },
-  "backend/hisar_core/archive.py": {
-    "ArchiveTooLarge [N818]": 1
-  },
-  "backend/hisar_core/body_limit.py": {
-    "_TooLarge [N818]": 1
-  },
   "backend/hisar_core/config.py": {
     "docs_urls [FBT001]": 1
   },
@@ -69,9 +63,6 @@
   "backend/hisar_core/metrics.py": {
     "observe_agent_queue [FBT001]": 1,
     "observe_recovery [FBT001]": 1
-  },
-  "backend/hisar_core/objectstore.py": {
-    "_Missing [N818]": 1
   },
   "backend/migrations/versions/0018_tenant_billing.py": {
     "_stats [FBT001]": 1
@@ -311,7 +302,6 @@
     "plan_layer [FBT001]": 1
   },
   "backend/modules/harness/services/run_result.py": {
-    "EmptyAnswer [N818]": 1,
     "finish_answer [FBT001]": 1
   },
   "backend/modules/harness/services/run_service.py": {
@@ -353,10 +343,6 @@
     "OmniSpeakers._call [FBT001]": 1,
     "OmniSpeakers._call [FBT002]": 1
   },
-  "backend/modules/inference/contract.py": {
-    "EmbeddingUnavailable [N818]": 1,
-    "RerankUnavailable [N818]": 1
-  },
   "backend/modules/inference/domain/catalog.py": {
     "_audio_spec [FBT001]": 1,
     "parse [C901]": 1,
@@ -389,7 +375,6 @@
     "CollectionRepository.update [FBT001]": 1,
     "Collections.create [FBT001]": 1,
     "Collections.create [FBT002]": 1,
-    "DocumentUnreadable [N818]": 1,
     "Documents.delete [FBT001]": 1,
     "Documents.delete [FBT002]": 1
   },
@@ -458,14 +443,12 @@
     "CallKeys.key [FBT002]": 1,
     "CallKeys.renew [FBT001]": 1,
     "CallKeys.renew [FBT002]": 1,
-    "CallKeys.task_key [FBT001]": 1,
-    "PendingApproval [N818]": 1
+    "CallKeys.task_key [FBT001]": 1
   },
   "backend/modules/platform/contract/guardrails.py": {
     "preview [C901]": 1
   },
   "backend/modules/platform/domain/litellm_gate.py": {
-    "Denied [N818]": 1,
     "_model_write [FBT001]": 1,
     "check [C901]": 1
   },
@@ -491,7 +474,6 @@
     "GroupsService.delete [FBT001]": 1
   },
   "backend/modules/platform/services/notification.py": {
-    "NoticeUndelivered [N818]": 1,
     "NotificationService.send [C901]": 1
   },
   "backend/modules/platform/services/ops_console.py": {
@@ -621,10 +603,6 @@
   },
   "backend/tests/live/conftest.py": {
     "purge.step [BLE001]": 1
-  },
-  "backend/tests/modules/harness/test_long_memory.py": {
-    "Ctx.caller [N801]": 1,
-    "test_task_run_gets_only_its_task_notes_from_the_assistants_memory_setting.Task.caller [N801]": 1
   },
   "backend/tests/modules/platform/test_keycloak_realm_access.py": {
     "FakeKeycloak.__call__ [C901]": 1,

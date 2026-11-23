@@ -16,7 +16,7 @@ class ArchiveBounds:
     max_members: int
 
 
-class ArchiveTooLarge(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class ArchiveTooLargeError(Exception):
     def __init__(self, detail: str) -> None:
         super().__init__(detail)
         self.detail = detail
@@ -32,12 +32,12 @@ def check_archive(data: bytes | BinaryIO, bounds: ArchiveBounds) -> None:
     except (zipfile.BadZipFile, OSError, ValueError):
         return
     if len(members) > bounds.max_members:
-        raise ArchiveTooLarge(f"{len(members)} üye (en çok {bounds.max_members})")
+        raise ArchiveTooLargeError(f"{len(members)} üye (en çok {bounds.max_members})")
     total = 0
     for m in members:
         total += m.file_size
         if total > bounds.max_unpacked_bytes:
-            raise ArchiveTooLarge(f"açılmış boyut {bounds.max_unpacked_bytes} baytı aşıyor")
+            raise ArchiveTooLargeError(f"açılmış boyut {bounds.max_unpacked_bytes} baytı aşıyor")
 
 
 def bounds_from(limits) -> ArchiveBounds:

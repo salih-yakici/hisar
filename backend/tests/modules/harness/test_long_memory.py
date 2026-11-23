@@ -36,11 +36,13 @@ def _store():
     return InMemoryStore(index={"dims": 3, "embed": _embed, "fields": ["note"]})
 
 
+class Caller:
+    tenant_id, user, is_portal_chat = TENANT, "ayse", True
+
+
 class Ctx:
     channel, memory_admin, approvals_ready = "portal", True, True
-
-    class caller:  # noqa: N801
-        tenant_id, user, is_portal_chat = TENANT, "ayse", True
+    caller = Caller
 
 
 def _assistant(**over):
@@ -79,11 +81,12 @@ async def test_task_run_gets_only_its_task_notes_from_the_assistants_memory_sett
     async def stores(tenant):
         return store
 
+    class TaskCaller:
+        tenant_id, user, is_portal_chat, task_id = TENANT, "ayse", False, "gorev-1"
+
     class Task(Ctx):
         channel = "task"
-
-        class caller:  # noqa: N801
-            tenant_id, user, is_portal_chat, task_id = TENANT, "ayse", False, "gorev-1"
+        caller = TaskCaller
 
     memory = await open_memory(Task, _assistant(user_memory=False, assistant_memory=True), Limits(), stores, None)
     assert [s["function"]["name"] for s in memory.schemas()] == ["remember", "recall"]

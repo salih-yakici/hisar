@@ -7,7 +7,7 @@ from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.session import SessionData
-from modules.platform.services.notification import NoticeUndelivered
+from modules.platform.services.notification import NoticeUndeliveredError
 from modules.platform.services.signup import SignupService
 from tests.contracts.core.fakes import deliver_notices, notices
 from tests.contracts.platform.fakes import FakeNotifier, FakeRateLimiter
@@ -138,7 +138,7 @@ async def test_operator_is_notified_with_domain_only_and_audited(world):
 async def test_mail_failure_or_missing_address_does_not_lose_the_application(world):
     svc = SignupService(world, world, FakeRateLimiter(), LIMITS, "ops@hisar.test")
     entry = await svc.submit(_session("kc-a"), "A AŞ", "kurum-a", "ip")
-    with pytest.raises(NoticeUndelivered):                  # iş akışı yeniden dener; başvuru kayıtlı kalır
+    with pytest.raises(NoticeUndeliveredError):                  # iş akışı yeniden dener; başvuru kayıtlı kalır
         await deliver_notices(world, FakeNotifier(broken=True), "ops@hisar.test")
     assert entry.status is TenantStatus.PENDING_APPROVAL
     assert "tenant.signup_notified" not in [a[1] for a in world.audit if a[0] == entry.tenant_id]

@@ -29,7 +29,7 @@ log = logging.getLogger("hisar.agent")
 DELEGATE_ANSWER_MAX = 6000          # alt asistan cevabının üst asistana giden kısmı (karakter)
 
 
-class EmptyAnswer(AppError):  # noqa: N818 DZ2 taban (ADR-094)
+class EmptyAnswerError(AppError):
     """Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050). Koşu izi kayda geçsin diye sonucu taşır."""
 
     def __init__(self, result: AgentResult) -> None:
@@ -158,7 +158,7 @@ async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDe
         # Model denemelere ve yedeğe rağmen cevap üretmedi (ADR-050): sessiz boş "tamamlandı" yerine dürüst hata
         metrics.observe_empty_answer()
         log.warning("agent.empty_answer", extra={"retries": result.retries, "fallback": result.fallback_used})
-        raise EmptyAnswer(result)
+        raise EmptyAnswerError(result)
     return result
 
 

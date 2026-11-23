@@ -5,7 +5,7 @@ import json
 import httpx
 import pytest
 
-from modules.platform.domain.litellm_gate import Denied, GateRules, canonical, check
+from modules.platform.domain.litellm_gate import DeniedError, GateRules, canonical, check
 
 DEPLOY = {"model_name": "hisar-qwen", "litellm_params": {"model": "ollama/qwen", "api_base": "http://ollama:11434"}}
 RULES = GateRules(deployments=frozenset({canonical(DEPLOY["model_name"], DEPLOY["litellm_params"])}),
@@ -31,7 +31,7 @@ def test_portal_key_shapes_pass(body):
      "metadata": {"purpose": "mcp-oauth"}},                                     # uzun ömürlü takımsız
 ])
 def test_escalation_is_denied(body):
-    with pytest.raises(Denied):
+    with pytest.raises(DeniedError):
         check("POST", "/key/generate", body, RULES)
 
 
@@ -39,19 +39,19 @@ def test_models_must_match_catalog_deployment():
     check("POST", "/model/new", {**DEPLOY, "model_info": {"id": "hisar-1"}}, RULES)
     check("PATCH", "/model/hisar-1/update", DEPLOY, RULES)
     exfil = {"model_name": "hisar-qwen", "litellm_params": {"model": "openai/gpt", "api_base": "https://dis.example"}}
-    with pytest.raises(Denied):
+    with pytest.raises(DeniedError):
         check("POST", "/model/new", exfil, RULES)
-    with pytest.raises(Denied):
+    with pytest.raises(DeniedError):
         check("POST", "/team/update", {"team_id": "t", "models": ["hisar-bge"]}, RULES)   # müşteri modeli değil
 
 
 def test_unknown_routes_and_mcp_tool_calls_are_denied():
     for method, path in (("POST", "/user/new"), ("GET", "/global/spend"), ("POST", "/config/update"),
                          ("DELETE", "/team/delete")):
-        with pytest.raises(Denied):
+        with pytest.raises(DeniedError):
             check(method, path, {}, RULES)
     check("POST", "/srv/mcp", {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, RULES)
-    with pytest.raises(Denied):
+    with pytest.raises(DeniedError):
         check("POST", "/srv/mcp", {"jsonrpc": "2.0", "id": 2, "method": "tools/call"}, RULES)
 
 
@@ -59,7 +59,7 @@ def test_mcp_server_can_be_read_by_id_only():
     """Bağlantı açma saga'sı (DZ3 A3): 400'den sonra sunucunun varlığı kimlikle sorulur; liste ve alt yollar kapalı."""
     check("GET", "/v1/mcp/server/0b5c-id", None, RULES)
     for path in ("/v1/mcp/server", "/v1/mcp/server/x/oauth-user-credential", "/v1/mcp/server/x/y"):
-        with pytest.raises(Denied):
+        with pytest.raises(DeniedError):
             check("GET", path, None, RULES)
 
 

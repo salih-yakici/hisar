@@ -13,7 +13,7 @@ from dbos._error import DBOSMaxStepRetriesExceeded
 
 from hisar_core.durable import INSTANCE_NAME, RETRY_SMTP
 from modules.platform.contract import NOTIFY_CLASS, NOTIFY_WORKFLOW
-from modules.platform.services.notification import NoticeUndelivered, NotificationService
+from modules.platform.services.notification import NoticeUndeliveredError, NotificationService
 
 log = logging.getLogger("hisar.notify")
 
@@ -26,11 +26,11 @@ class NotifyWorkflows(DBOSConfiguredInstance):
         self._service = service
         super().__init__(INSTANCE_NAME)
 
-    @DBOS.step(name="_send", **RETRY_SMTP, should_retry=lambda exc: isinstance(exc, NoticeUndelivered))
+    @DBOS.step(name="_send", **RETRY_SMTP, should_retry=lambda exc: isinstance(exc, NoticeUndeliveredError))
     async def _send(self, tenant_id: str, kind: str, ref: str, user_id: str) -> bool:
         try:
             return await self._service.send(UUID(tenant_id), kind, ref, UUID(user_id) if user_id else None)
-        except NoticeUndelivered:
+        except NoticeUndeliveredError:
             raise                                         # DBOS yeniden dener
         except Exception:
             log.exception("notify.error", extra={"kind": kind})

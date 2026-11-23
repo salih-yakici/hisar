@@ -28,6 +28,7 @@ from modules.knowledge.contract.core import (  # noqa: F401
     Documents,
     DocumentText,
     DocumentUnreadable,
+    DocumentUnreadableError,
     KnowledgeTables,
     KnowledgeTablesFor,
     LevelGroups,

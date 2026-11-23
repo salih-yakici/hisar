@@ -13,7 +13,7 @@ import re
 import unicodedata
 import zipfile
 
-from hisar_core.archive import ArchiveBounds, ArchiveTooLarge, check_archive
+from hisar_core.archive import ArchiveBounds, ArchiveTooLargeError, check_archive
 from hisar_core.errors import AppError
 from modules.evaluation.contract import EvalCase
 
@@ -46,7 +46,7 @@ class SpreadsheetCaseImporter:
         if name.endswith(".xlsx"):
             try:
                 check_archive(data, self._bounds)                  # zip bombası: openpyxl açmadan önce
-            except ArchiveTooLarge as exc:
+            except ArchiveTooLargeError as exc:
                 raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
             rows = _xlsx_rows(data)
         elif name.endswith((".csv", ".txt")):

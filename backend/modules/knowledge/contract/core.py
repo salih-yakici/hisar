@@ -45,12 +45,15 @@ def ingest_job(tenant_id: UUID, document_id: UUID, version: int) -> Job:
 # --- Dosyadan düz metin (ADR-038: sohbet eki; conversations kullanır) ------------------------------------------
 
 
-class DocumentUnreadable(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class DocumentUnreadableError(Exception):
     """Dosya okunamadı; `code` ayrıştırıcının kodu (ör. `encrypted_pdf`, `empty_document`, `parse_failed`)."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+DocumentUnreadable = DocumentUnreadableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
 
 
 class DocumentReader(Protocol):

@@ -36,6 +36,7 @@ from modules.platform.contract.core import (  # noqa: F401
     IdempotencyFor,
     Notice,
     PendingApproval,
+    PendingApprovalError,
     Proposal,
     TenantDirectory,
     TenantGuard,

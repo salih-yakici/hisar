@@ -4,7 +4,7 @@ import zipfile
 
 import pytest
 
-from hisar_core.archive import ArchiveBounds, ArchiveTooLarge, check_archive
+from hisar_core.archive import ArchiveBounds, ArchiveTooLargeError, check_archive
 
 BOUNDS = ArchiveBounds(max_unpacked_bytes=1000, max_members=3)
 
@@ -26,7 +26,7 @@ def test_within_bounds_and_non_zip_pass():
 @pytest.mark.parametrize("members", [{"a": b"0" * 1001}, {"a": b"0" * 600, "b": b"0" * 600},
                                      {"a": b"", "b": b"", "c": b"", "d": b""}])
 def test_unpacked_size_and_member_count_are_bounded(members):
-    with pytest.raises(ArchiveTooLarge):
+    with pytest.raises(ArchiveTooLargeError):
         check_archive(_zip(**members), BOUNDS)
 
 

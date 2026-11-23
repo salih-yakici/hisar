@@ -126,8 +126,11 @@ class ModelCatalog:
         return sorted(names)
 
 
-class EmbeddingUnavailable(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class EmbeddingUnavailableError(Exception):
     """Geçici: model yanıt vermedi / zaman aşımı. Yeniden denenebilir."""
+
+
+EmbeddingUnavailable = EmbeddingUnavailableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
 
 
 class EmbeddingGateway(Protocol):
@@ -138,8 +141,11 @@ class EmbeddingGateway(Protocol):
         ...
 
 
-class RerankUnavailable(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class RerankUnavailableError(Exception):
     """Yeniden sıralayıcı yanıt vermedi / zaman aşımı / beklenmeyen cevap. Arama RRF sırasıyla sürer (RR K2)."""
+
+
+RerankUnavailable = RerankUnavailableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
 
 
 class RerankGateway(Protocol):

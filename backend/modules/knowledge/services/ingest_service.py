@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
+from hisar_core.archive import ArchiveTooLargeError, bounds_from, check_archive
 from hisar_core.limits import Limit
 from modules.knowledge.domain.chunking import chunk, embedding_input
 from modules.knowledge.domain.documents.blocks import ParseError
@@ -77,7 +77,7 @@ class IngestService:
         limits = await self._limits.effective(tenant_id)
         try:
             check_archive(data, bounds_from(limits))                     # zip bombası: açmadan önce
-        except ArchiveTooLarge as exc:
+        except ArchiveTooLargeError as exc:
             raise ParseError("archive_too_large", exc.detail) from None
         parsed = await asyncio.to_thread(self._parse, doc_type, data)        # CPU işi: döngüyü kilitlemesin
         chunks = chunk(parsed.blocks)

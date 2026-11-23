@@ -55,7 +55,7 @@ class ObjectInfo:
     last_modified: datetime
 
 
-class _Missing(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class _MissingError(Exception):
     pass
 
 
@@ -78,7 +78,7 @@ class S3Bucket:
     async def get(self, key: str) -> bytes | None:
         try:
             response = await self._call("get_object", Bucket=self.bucket, Key=key)
-        except _Missing:
+        except _MissingError:
             return None
         async with response["Body"] as body:
             try:
@@ -118,7 +118,7 @@ class S3Bucket:
             return await getattr(client, operation)(**params)
         except ClientError as exc:
             if _code(exc) in _MISSING:
-                raise _Missing from None
+                raise _MissingError from None
             raise self._fail(operation, _code(exc), started) from exc
         except (BotoCoreError, HttpError, OSError) as exc:
             raise self._fail(operation, type(exc).__name__, started) from exc

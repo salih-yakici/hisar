@@ -267,13 +267,16 @@ class Proposal:
     note: str | None = None
 
 
-class PendingApproval(Exception):  # noqa: N818 — hata değil: işlem onaya gitti (202)
+class PendingApprovalError(Exception):
     """Bayrak açık: işlem uygulanmadı, istek kaydedildi. API 202 + istek döner; diğer yöneticilerin e-postası istekle
     aynı transaction'da kuyrukta."""
 
     def __init__(self, request: ChangeRequest) -> None:
         super().__init__(request.kind)
         self.request = request
+
+
+PendingApproval = PendingApprovalError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
 
 
 def digest(value: object) -> str:

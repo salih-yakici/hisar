@@ -24,7 +24,7 @@ from hisar_core.log import configure_logging
 from hisar_core.service_token import match_service_token
 from modules.inference.adapters.litellm_deployments import deployments
 from modules.inference.adapters.toml_catalog import catalog
-from modules.platform.domain.litellm_gate import MCP_PATH, Denied, GateRules, canonical, check
+from modules.platform.domain.litellm_gate import MCP_PATH, DeniedError, GateRules, canonical, check
 
 log = logging.getLogger("hisar.litellm_admin")
 HOP = {"host", "authorization", "content-length", "connection", "transfer-encoding", "keep-alive", "upgrade",
@@ -78,7 +78,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 raise errors.AppError("validation_error", 422, "İstek gövdesi JSON değil") from None
             try:
                 check(request.method, path, body, app.state.rules)
-            except Denied as exc:
+            except DeniedError as exc:
                 log.warning("litellm_admin.denied", extra={"method": request.method, "path": path,
                                                            "reason": str(exc)})
                 raise errors.AppError("forbidden", 403, str(exc)) from None

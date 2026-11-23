@@ -41,7 +41,7 @@ FREE_WRITES = [
 ]
 
 
-class Denied(Exception):  # noqa: N818 DZ2 taban (ADR-094)
+class DeniedError(Exception):
     """Geçidin reddi (değer içermez, yalnızca neden)."""
 
 
@@ -58,20 +58,20 @@ def canonical(model_name: Any, litellm_params: Any) -> str:
 
 def _fields(body: Any, allowed: set[str] | frozenset[str], required: set[str] = frozenset()) -> dict:
     if not isinstance(body, dict):
-        raise Denied("gövde nesne değil")
+        raise DeniedError("gövde nesne değil")
     extra = set(body) - set(allowed)
     if extra:
-        raise Denied(f"izinsiz alan: {', '.join(sorted(extra))}")
+        raise DeniedError(f"izinsiz alan: {', '.join(sorted(extra))}")
     missing = set(required) - set(body)
     if missing:
-        raise Denied(f"eksik alan: {', '.join(sorted(missing))}")
+        raise DeniedError(f"eksik alan: {', '.join(sorted(missing))}")
     return body
 
 
 def _models(body: dict, allowed: frozenset[str]) -> None:
     models = body.get("models")
     if models is not None and (not isinstance(models, list) or not set(models) <= allowed):
-        raise Denied("katalog dışı model")
+        raise DeniedError("katalog dışı model")
 
 
 def _seconds(duration: Any) -> int | None:
@@ -91,30 +91,30 @@ def _key_generate(body: Any) -> None:
     servers = (permission or {}).get("mcp_servers")
     if not (seconds and seconds <= USER_KEY_MAX_S and isinstance(servers, list) and len(servers) == 1
             and (body.get("metadata") or {}).get("purpose") == "mcp-oauth" and body.get("user_id")):
-        raise Denied("anahtar bir takıma bağlı olmalı")
+        raise DeniedError("anahtar bir takıma bağlı olmalı")
 
 
 def _model_write(body: Any, rules: GateRules, update: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)
     body = _fields(body, {"model_name", "litellm_params", "model_info"}, {"model_name", "litellm_params"})
     if canonical(body["model_name"], body["litellm_params"]) not in rules.deployments:
-        raise Denied("model kaydı katalogdaki dağıtımla aynı değil")
+        raise DeniedError("model kaydı katalogdaki dağıtımla aynı değil")
 
 
 def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa: C901 DZ2 taban (ADR-094)
-    """Portalın isteği geçer mi; geçmezse `Denied`."""
+    """Portalın isteği geçer mi; geçmezse `DeniedError`."""
     method = method.upper()
     if MCP_PATH.match(path):
         if method == "POST":
             calls = body if isinstance(body, list) else [body]
             if not all(isinstance(c, dict) and c.get("method") in MCP_READ_METHODS for c in calls):
-                raise Denied("MCP ucunda yalnızca araç listeleme")
+                raise DeniedError("MCP ucunda yalnızca araç listeleme")
         elif method not in ("GET", "DELETE"):
-            raise Denied("izinsiz MCP isteği")
+            raise DeniedError("izinsiz MCP isteği")
         return
     if method == "GET":
         if path in READ or any(p.match(path) for p in READ_PATTERNS):
             return
-        raise Denied("izinsiz okuma")
+        raise DeniedError("izinsiz okuma")
     if any(m == method and p.match(path) for m, p in FREE_WRITES):
         return
     if method == "POST" and path == "/key/generate":
@@ -142,4 +142,4 @@ def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa:
         return _model_write(body, rules, update=False)
     if method == "PATCH" and re.fullmatch(r"/model/[^/]+/update", path):
         return _model_write(body, rules, update=True)
-    raise Denied("izinsiz işlem")
+    raise DeniedError("izinsiz işlem")

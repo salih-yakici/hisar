@@ -2,7 +2,7 @@
 
 İş yalnızca kimlik taşır (tür, kiracı, kayıt, alıcı kullanıcı); alıcının adresi ve metin burada, kiracının RLS
 bağlamında çözülür (ANAYASA §2: DBOS'ta içerik yok). İş, olayın kaydıyla aynı transaction'da kuyruğa girdiği için
-SMTP düşükken bildirim kaybolmaz; gönderilemezse `NoticeUndelivered` yükselir ve iş akışı yeniden dener.
+SMTP düşükken bildirim kaybolmaz; gönderilemezse `NoticeUndeliveredError` yükselir ve iş akışı yeniden dener.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ log = logging.getLogger("hisar.notify")
 RESULT_CHARS = 8000     # görev sonucu e-postasında en çok karakter (TB3); fazlası portalda
 
 
-class NoticeUndelivered(Exception):  # noqa: N818 — içeriksiz: DBOS adımın hatasını saklar
+class NoticeUndeliveredError(Exception):
     def __init__(self) -> None:
         super().__init__("bildirim gönderilemedi")
 
@@ -72,7 +72,7 @@ class NotificationService:
             await send()
         except Exception:
             log.warning("notify.failed", extra={"kind": kind}, exc_info=True)
-            raise NoticeUndelivered() from None
+            raise NoticeUndeliveredError() from None
         if kind == Notice.SIGNUP_RECEIVED:
             async with self._scope(tenant_id) as uow:
                 await uow.audit.append("tenant.signup_notified", resource=tenant.slug, detail={"channel": "email"})

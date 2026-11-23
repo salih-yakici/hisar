@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import BinaryIO
 from uuid import UUID
 
-from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
+from hisar_core.archive import ArchiveTooLargeError, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -70,7 +70,7 @@ class AttachmentService:
         file.seek(0)
         try:
             check_archive(file, bounds_from(limits))
-        except ArchiveTooLarge as exc:
+        except ArchiveTooLargeError as exc:
             raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
         if not await self._limiter.hit(CHAT_FILE_BUCKET.key(actor.tenant_id, actor.subject),
                                        limits[Limit.CHAT_ATTACHMENTS_PER_HOUR], CHAT_FILE_BUCKET.window_s):
