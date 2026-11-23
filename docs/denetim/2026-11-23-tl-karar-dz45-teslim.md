@@ -16,3 +16,10 @@ alınırsa girer.
 
 Bulgu 1–2 anayasa metni: ANAYASA §4 katman tablosu ve ADR-094 ek 7; teslim kapısından önce anayasa değişikliği
 incelemesi. Bulgu 3–5 plan adımlarının tamamlanmasıdır (DZ5 adım 7, 11; DZ4 adım 6); yeni karar gerektirmez.
+
+## Görsel onay (teslim kaydı "Görsel" maddesi)
+
+DZ5 tasarım tokenleri (yazı ölçeği `text-2xs` / `text-code`, `on-media` / `scrim` / `logo-plate` / `on-light`, diyalog
+yüksekliği) sonrası ekran görüntüleri TL'ye gönderildi (yerel, sahip hesabı, koyu tema): analitik, panel, asistanlar
+1440×900; MCP bağlantı satırları ve silme onay diyaloğu 390×844 (yatay kaydırma yok, düğmeler alt satıra geçiyor).
+Dosyalar: ana oturum scratchpad'i `shots/dz45/`. TL kararı (2026-11-23): "uygun."
