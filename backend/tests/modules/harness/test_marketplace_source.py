@@ -57,7 +57,7 @@ def _installed(config, kind="sealed", status="active", tools=("calculate",), slu
 
 
 def _directory(*agents):
-    """Kurulu ajanlar pazaryerinin sahte deposunda (tests/contracts/marketplace/fakes.py), gerçek dizinle."""
+    """Kurulu ajanlar pazaryerinin sahte deposunda (tests/contracts/marketplace/fakes/), gerçek dizinle."""
     store = FakeMarketplaceStore()
     for a in agents:
         store.add_agent(TENANT, a)

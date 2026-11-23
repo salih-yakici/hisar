@@ -1,6 +1,4 @@
-"""marketplace sözleşmesinin sahteleri (ANAYASA §9): bellek içi, Postgres uygulamasının (`PgMarketplaceStore`, göç
-0058) anlamıyla aynı — katalog operatörün (testte `publish`), kurulumlar kurum başına (RLS gibi), kitle yalnızca
-kurumun kendisi için görünür."""
+"""marketplace sözleşme sahtesi: `FakeMarketplaceStore` (paket: `tests/contracts/marketplace/fakes/__init__.py`)."""
 from __future__ import annotations
 
 import json
@@ -8,7 +6,6 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
-from hisar_core.limits import Limit
 from modules.harness.contract import ConfigSchema
 from modules.marketplace.contract import Installation, InstallationRemoved, InstalledAgent, PackageCard
 from modules.marketplace.ports import CatalogRow
@@ -163,15 +160,3 @@ class FakeMarketplaceStore:
             "id": agent.id, "slug": agent.slug, "package": agent.package, "version": agent.version,
             "config": dict(agent.config), "status": agent.status, "installed_by": "", "created_at": agent.created_at,
             "updated_at": agent.updated_at, "allowed_groups": tuple(agent.allowed_groups)}
-
-
-class FakeMarketplaceLimits:
-    """`TenantLimits` (pazaryerinin okuduğu üç kısıt): pazaryeri açık / kapalı, kurulum sınırı, grup sınırı."""
-
-    def __init__(self, enabled: int = 1, cap: int = 20) -> None:
-        self.values = {Limit.MARKETPLACE_ENABLED: enabled, Limit.INSTALLATIONS_PER_TENANT: cap,
-                       Limit.RESOURCE_GROUPS_MAX: 20}
-
-    async def get(self, tenant_id, limit):
-        return self.values[limit]
-
