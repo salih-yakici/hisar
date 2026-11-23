@@ -1,8 +1,30 @@
 """Sabit pencereli hız sınırı (Redis): ilk istekte süre başlar. Kesinlik değil kötüye kullanımı kesmek için. Süreç
-kendi ACL kullanıcısını ve önekini verir (portal `rl:*`, rag-service `rag:rl:*`)."""
+kendi ACL kullanıcısını ve önekini verir (portal `rl:*`, rag-service `rag:rl:*`).
+
+Kova adı tipi `RateBucket` burada (DZ4 adım 6, K4); kovalar sahibinin sözleşmesinde ya da kendi modülünde. Çekirdekte
+kova kataloğu yok (B6)."""
 from __future__ import annotations
 
-from redis.asyncio import Redis
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:                       # tip ve pencereler servis katmanında da okunur: çalışma anında G/Ç içe alınmaz
+    from redis.asyncio import Redis
+
+PER_MINUTE, PER_HOUR, PER_DAY = 60, 3600, 86400
+
+
+@dataclass(frozen=True)
+class RateBucket:
+    """Hız sınırı kovası: önek (tireli, tek biçim) ve sabit pencere. Adet kısıttan ya da ayardan gelir; `limit`
+    onun adıdır ve adının soneki pencereyle eşleşir (`*_per_minute` → `PER_MINUTE`; tests/test_rate_buckets.py)."""
+    prefix: str
+    window_s: int
+    limit: str
+
+    def key(self, *subject: object) -> str:
+        """`<önek>:<özne>[:<özne>…]` — limiter'a giden kova adı."""
+        return ":".join((self.prefix, *(str(s) for s in subject)))
 
 
 class RedisRateLimiter:

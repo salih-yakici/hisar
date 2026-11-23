@@ -11,7 +11,7 @@ from uuid import UUID
 from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import Limit
-from modules.knowledge.contract import Collection, Document, ListedDocument, UploadResult, api_visible
+from modules.knowledge.contract import SEARCH_BUCKET, Collection, Document, ListedDocument, UploadResult, api_visible
 from modules.knowledge.domain.search import ALL_LISTS, Hit, SearchQuery, clean_query
 from modules.knowledge.ports import KnowledgeScope, RateLimiter
 from modules.knowledge.services.collections_service import CollectionsService
@@ -72,7 +72,7 @@ class RagApi:
                 if collection is None or not api_visible(collection):
                     raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             per_minute = (await unit.effective_limits())[Limit.SEARCH_PER_MINUTE]
-        if not await self._limiter.hit(f"search:{identity.tenant_id}", per_minute, 60):
+        if not await self._limiter.hit(SEARCH_BUCKET.key(identity.tenant_id), per_minute, SEARCH_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık arama sınırı doldu")
         return await self._search(identity.key).search(
             SearchQuery(identity.tenant_id, ids, clean_query(query), (), top_k, ALL_LISTS))

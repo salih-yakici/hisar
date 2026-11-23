@@ -5,6 +5,7 @@ from uuid import uuid4
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from hisar_core.ratelimit import PER_HOUR, RateBucket
 from modules.platform.contract import DirectoryEntry, Notice, TenantStatus, notify_job
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.session import SessionData
@@ -13,6 +14,7 @@ from modules.platform.ports import PlatformScope, RateLimiter, TenantDirectory
 
 log = logging.getLogger(__name__)
 
+SIGNUP_BUCKET = RateBucket("signup", PER_HOUR, "signup_per_hour_per_ip")
 _OPEN = {TenantStatus.PENDING_APPROVAL, TenantStatus.PROVISIONING}
 
 
@@ -26,7 +28,8 @@ class SignupService:
         self._ops_email = ops_email
 
     async def submit(self, session: SessionData, company_name: str, slug: str, client_ip: str) -> DirectoryEntry:
-        if not await self._limiter.hit(f"signup:{rate_bucket(client_ip)}", self._per_hour, 3600):
+        if not await self._limiter.hit(SIGNUP_BUCKET.key(rate_bucket(client_ip)), self._per_hour,
+                                       SIGNUP_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Çok fazla başvuru; daha sonra tekrar dene")
         if not session.email_verified:
             raise AppError("email_not_verified", 403, "Önce e-posta adresini doğrula")

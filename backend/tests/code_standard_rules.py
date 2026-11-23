@@ -474,6 +474,16 @@ def s11_adapter_names(root: Path) -> Found:
 
 
 # --- S12: hız sınırı RateBucket ile -----------------------------------------------------------------------------------
+# Kova `RateBucket` ifadesi ya da bir kovanın `key(...)` çağrısı (DZ4 adım 6, K4: kovalar sahibin sözleşmesinde adlı
+# `RateBucket` sabiti; tipi tests/test_rate_buckets.py denetler); pencere sayı değişmezi değil (`KOVA.window_s`).
+def _bucket_ok(bucket: ast.AST) -> bool:
+    if isinstance(bucket, ast.Call) and isinstance(bucket.func, ast.Attribute) and bucket.func.attr == "key":
+        return True
+    target = bucket.func if isinstance(bucket, ast.Call) else bucket
+    owner = target.value if isinstance(target, ast.Attribute) else target
+    return _ref(owner) == "RateBucket"
+
+
 def s12_rate_limits(root: Path) -> Found:
     found: Found = Counter()
     for rel, tree in code_files(root):
@@ -483,9 +493,7 @@ def s12_rate_limits(root: Path) -> Found:
             bucket = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "bucket"), None)
             if bucket is None:
                 continue
-            target = bucket.func if isinstance(bucket, ast.Call) else bucket
-            owner = target.value if isinstance(target, ast.Attribute) else target
-            if _ref(owner) != "RateBucket":
+            if not _bucket_ok(bucket):
                 found[(rel, f"{scope} kova RateBucket değil")] += 1
             window = node.args[2] if len(node.args) > 2 else next(
                 (k.value for k in node.keywords if k.arg == "window_s"), None)

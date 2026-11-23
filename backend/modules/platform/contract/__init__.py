@@ -2,6 +2,7 @@
 emsali): alt dosyalar aynı kurala tabidir; diğer modüller yalnızca `modules.platform.contract` import eder.
 """
 from modules.platform.contract.core import (  # noqa: F401
+    AGENT_CALLS_BUCKET,
     BATCH_KEY_TTL_S,
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,

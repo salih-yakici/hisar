@@ -21,6 +21,7 @@ from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 from hisar_core.org_token import OrgToken
 from hisar_core.processes import PORTAL_APP
+from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from hisar_core.resource_access import effective_groups
 
 
@@ -130,6 +131,8 @@ class Idempotency(Protocol):
 
 
 CALL_KEY_TTL_S = 3600            # kısa ömürlü çağrı anahtarının LiteLLM'deki ömrü
+# Kurumun dakikalık asistan çağrısı kovası (çağrı anahtarı ve gömme oturumu paylaşır)
+AGENT_CALLS_BUCKET = RateBucket("agent", PER_MINUTE, "agent_calls_per_minute")
 CALL_KEY_CACHE_S = 3300          # önbellekte bundan önce düşer: süresi dolmak üzere anahtar kullanılmaz
 BATCH_KEY_TTL_S = 86400          # SES S5: toplu iş anahtarı (gece penceresine ve işlemeye yeter); kuyrukta şifreli
 

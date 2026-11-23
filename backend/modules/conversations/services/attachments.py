@@ -13,11 +13,14 @@ from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.ratelimit import PER_HOUR, RateBucket
 from modules.conversations.contract import Attachment
 from modules.conversations.domain.attachment import PARSE_TIMEOUT_S, clip, unreadable
 from modules.conversations.ports import ConversationsScope, RateLimiter
 from modules.knowledge.contract import DocumentReader, DocumentUnreadable, clean_filename
 from modules.sandbox.contract import SandboxFiles
+
+CHAT_FILE_BUCKET = RateBucket("chat-file", PER_HOUR, "chat_attachments_per_hour")     # kişi başına
 
 
 class AttachmentService:
@@ -68,8 +71,8 @@ class AttachmentService:
             check_archive(file, bounds_from(limits))
         except ArchiveTooLarge as exc:
             raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
-        if not await self._limiter.hit(f"chatfile:{actor.tenant_id}:{actor.subject}",
-                                       limits[Limit.CHAT_ATTACHMENTS_PER_HOUR], 3600):
+        if not await self._limiter.hit(CHAT_FILE_BUCKET.key(actor.tenant_id, actor.subject),
+                                       limits[Limit.CHAT_ATTACHMENTS_PER_HOUR], CHAT_FILE_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Saatlik dosya ekleme sınırı doldu")
         file.seek(0)
         data = file.read()

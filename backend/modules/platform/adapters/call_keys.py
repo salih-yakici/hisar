@@ -8,6 +8,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.platform.contract import (
+    AGENT_CALLS_BUCKET,
     BATCH_KEY_TTL_S,
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,
@@ -52,7 +53,7 @@ class PlatformCallKeys:
         self._purpose = purpose
 
     async def admit(self, tenant_id: UUID, per_minute: int) -> None:
-        if not await self._limiter.hit(f"agent:{tenant_id}", per_minute, 60):
+        if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(tenant_id), per_minute, AGENT_CALLS_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
 
     async def key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],

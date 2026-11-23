@@ -19,11 +19,13 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.ratelimit import PER_HOUR, RateBucket
 from modules.harness.domain.webhook_delivery import verify
 from modules.harness.ports import TaskScope
 from modules.harness.services.tasks import task_job
 
 BODY_MAX = 16 * 1024
+TRIGGER_BUCKET = RateBucket("task-trigger", PER_HOUR, "task_triggers_per_hour")    # görev başına
 _REJECTED = ("task_trigger_rejected", 401, "Tetik doğrulanamadı")
 
 
@@ -83,7 +85,7 @@ class TaskTriggers:
             if not task.enabled:
                 raise AppError("task_paused", 409, "Görev durdurulmuş")
             limit = (await uow.effective_limits())[Limit.TASK_TRIGGERS_PER_HOUR]
-            if not await self._limiter.hit(f"task-trigger:{task_id}", limit, 3600):
+            if not await self._limiter.hit(TRIGGER_BUCKET.key(task_id), limit, TRIGGER_BUCKET.window_s):
                 raise AppError("rate_limited", 429, "Bu görev için saatlik tetik sınırı doldu")
             try:
                 body = json.loads(raw or b"{}")

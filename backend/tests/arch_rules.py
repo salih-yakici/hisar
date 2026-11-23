@@ -30,6 +30,9 @@ SERVICES_DENIED_CORE = frozenset({
     "hisar_core.db", "hisar_core.durable", "hisar_core.objectstore", "hisar_core.vault", "hisar_core.ratelimit",
     "hisar_core.org_token", "hisar_core.limits.pg_store",
 })
+# Yasaklı modülden yalnızca adıyla (DOMAIN_CORE_NAMES emsali): hız sınırı kovasının tipi ve pencereleri saf
+# (DZ4 adım 6, K4); `RedisRateLimiter` adaptör olarak yasak kalır
+SERVICES_CORE_NAMES = {"hisar_core.ratelimit": frozenset({"RateBucket", "PER_MINUTE", "PER_HOUR", "PER_DAY"})}
 SERVICES_OWN_LAYERS = frozenset({"domain", "ports", "services"})
 # Harness istisnası (§6.1): çerçevenin kendi mekanizması yalnızca harness servislerinde
 SERVICES_EXTRA = {"harness": frozenset({"langchain", "langchain_core", "langgraph", "pydantic"})}
@@ -120,6 +123,9 @@ def services_allows(imp: Import, own: str) -> bool:
     if top in STDLIB or top in SERVICES_EXTRA.get(own, ()) or CONTRACT.fullmatch(imp.module):
         return True
     if top == "hisar_core":
+        allowed_names = SERVICES_CORE_NAMES.get(imp.module)
+        if allowed_names and imp.names and set(imp.names) <= allowed_names:
+            return True
         return not _under(imp.module, SERVICES_DENIED_CORE)
     return _under(imp.module, [f"modules.{own}.{layer}" for layer in SERVICES_OWN_LAYERS])
 

@@ -174,7 +174,8 @@ def test_s11_catches_adapter_names(tmp_path):
 
 def test_s12_catches_rate_limit_without_bucket(tmp_path):
     root = _tree(tmp_path, {"modules/m/a.py": ("async def f(l, t):\n    await l.hit(f'search:{t}', 5, 60)\n"
-                                               "    await l.hit(RateBucket.search(t), 5, MINUTE)\n")})
+                                               "    await l.hit(RateBucket.search(t), 5, MINUTE)\n"
+                                               "    await l.hit(SEARCH.key(t), 5, SEARCH.window_s)\n")})
     assert rules.s12_rate_limits(root) == Counter({("modules/m/a.py", "f kova RateBucket değil"): 1,
                                                    ("modules/m/a.py", "f pencere sayı değişmezi"): 1})
 

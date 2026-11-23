@@ -9,6 +9,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm, expand
+from hisar_core.ratelimit import PER_DAY, RateBucket
 from modules.platform.contract import User, UserRemoved, normalize_groups
 from modules.platform.domain.access_history import AccessCause
 from modules.platform.domain.roles import group_path, require_holds, require_not_self
@@ -17,6 +18,7 @@ from modules.platform.ports import PlatformScope, RateLimiter, RealmAdmin
 from modules.platform.services.access_projection import record_access
 
 log = logging.getLogger(__name__)
+INVITE_BUCKET = RateBucket("invite", PER_DAY, "invites_per_day")
 
 
 async def actor_user_id(uow, actor: Principal) -> UUID | None:
@@ -156,7 +158,7 @@ class UsersService:
         max_users, per_day = limits[Limit.USERS_PER_TENANT], limits[Limit.INVITES_PER_DAY]
         if count >= max_users:
             raise AppError("user_limit_reached", 409, f"Kullanıcı sınırı ({max_users}) dolu")
-        if not await self._limiter.hit(f"invite:{actor.tenant_id}", per_day, 86400):
+        if not await self._limiter.hit(INVITE_BUCKET.key(actor.tenant_id), per_day, INVITE_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Günlük davet sınırı doldu")
         return limits
 

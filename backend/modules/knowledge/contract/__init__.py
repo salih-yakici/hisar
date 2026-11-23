@@ -12,6 +12,7 @@ Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu te
 from modules.knowledge.contract.core import (  # noqa: F401
     INGEST_QUEUE,
     INGEST_WORKFLOW,
+    SEARCH_BUCKET,
     CollectionArchiving,
     CollectionDeleted,
     CollectionImpact,

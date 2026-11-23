@@ -97,7 +97,7 @@ async def test_upload_errors(files):
                 (_up(svc, owner, "bos.txt", b"   \n\n  "), ("empty_document", 422)),
                 (_up(svc, side.actor(subject="kc-yok"), "izin.md", TEXT), ("forbidden", 403))):
             await fails(call, expected)
-        bucket = f"chatfile:{side.acme}:{owner.subject}"
+        bucket = f"chat-file:{side.acme}:{owner.subject}"
         used = 1                                                               # boş dosya sınıra sayıldı
         for _ in range(limits[Limit.CHAT_ATTACHMENTS_PER_HOUR] - used):
             await files.limiter.hit(bucket, limits[Limit.CHAT_ATTACHMENTS_PER_HOUR], 3600)

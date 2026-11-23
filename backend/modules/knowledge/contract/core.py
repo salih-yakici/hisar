@@ -9,6 +9,7 @@ from uuid import UUID
 from hisar_core.identity import Principal
 from hisar_core.jobs import Job
 from hisar_core.processes import INGEST_APP
+from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from hisar_core.resource_access import GroupReferences
 from modules.knowledge.contract.records import (
     Collection,
@@ -25,6 +26,8 @@ from modules.knowledge.contract.records import (
 # yüklemesi diğerlerini bekletmez.
 INGEST_QUEUE = "ingest"
 INGEST_WORKFLOW = "knowledge.ingest"
+# Kurumun dakikalık arama kovası (portal ve genel RAG API'si paylaşır)
+SEARCH_BUCKET = RateBucket("search", PER_MINUTE, "search_per_minute")
 
 
 def ingest_job_id(document_id: UUID, version: int) -> str:

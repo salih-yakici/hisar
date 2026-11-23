@@ -13,11 +13,16 @@ from typing import Protocol
 
 from hisar_core.errors import AppError
 from hisar_core.org_token import realm_of_slug
+from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.login import IdentityClaims, LoginState
 from modules.platform.domain.session import SessionData
 from modules.platform.domain.sso import idp_alias
 from modules.platform.ports import IdentityProvider, IdentityProviders, LoginStateStore, RateLimiter, SessionStore
+
+# Giriş başlatma ve geri dönüş ayrı kovalar (Ö6); adet aynı kısıttan
+LOGIN_BUCKET = RateBucket("login", PER_MINUTE, "login_per_minute_per_ip")
+CALLBACK_BUCKET = RateBucket("callback", PER_MINUTE, "login_per_minute_per_ip")
 
 
 class SingleRealm:
@@ -65,7 +70,7 @@ class LoginService:
 
     async def begin_login(self, next_path: str | None, client_ip: str, *, register: bool = False,
                           lang: str = "tr", email: str | None = None) -> LoginStart:
-        await self._throttle("login", client_ip)
+        await self._throttle(LOGIN_BUCKET, client_ip)
         realm, idp_hint = self._idps.base_realm, None
         if email and not register and self._resolve is not None:
             address = email.strip().lower()
@@ -88,7 +93,7 @@ class LoginService:
         `browser_binding`: girişi başlatan tarayıcının çerezi. Yoksa veya `state` ile eşleşmiyorsa
         bu geri dönüş başka bir tarayıcıda başlatılmıştır (giriş CSRF'i) — reddedilir.
         """
-        await self._throttle("callback", client_ip)
+        await self._throttle(CALLBACK_BUCKET, client_ip)
         if not browser_binding or not hmac.compare_digest(browser_binding, state):
             raise AppError("invalid_login_state", 400, "Giriş bu tarayıcıda başlatılmadı; yeniden dene")
         login = await self._login_states.pop(state)
@@ -128,7 +133,7 @@ class LoginService:
             await self._policy.on_logout(session, backchannel=True)
         return len(revoked)
 
-    async def _throttle(self, kind: str, client_ip: str) -> None:
+    async def _throttle(self, bucket: RateBucket, client_ip: str) -> None:
         """Giriş başlatma ve geri dönüş ayrı kovalar (Ö6): biri doldu diye diğeri kilitlenmez; IPv6 /64 (Ö6)."""
-        if not await self._limiter.hit(f"{kind}:{rate_bucket(client_ip)}", self._login_limit, 60):
+        if not await self._limiter.hit(bucket.key(rate_bucket(client_ip)), self._login_limit, bucket.window_s):
             raise AppError("rate_limited", 429, "Çok fazla giriş denemesi; bir dakika sonra tekrar dene")

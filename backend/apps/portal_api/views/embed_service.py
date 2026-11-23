@@ -11,6 +11,7 @@ from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
 from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from hisar_core.resource_access import Level
 from modules.conversations.contract import (
     AssistantGateway,
@@ -20,13 +21,21 @@ from modules.conversations.contract import (
     ChatMessage,
     clean_messages,
 )
-from modules.platform.contract import CALL_KEY_CACHE_S, CALL_KEY_TTL_S, INTERNAL_PURPOSES, TenantStatus
+from modules.platform.contract import (
+    AGENT_CALLS_BUCKET,
+    CALL_KEY_CACHE_S,
+    CALL_KEY_TTL_S,
+    INTERNAL_PURPOSES,
+    TenantStatus,
+)
 from modules.platform.ports import ApiKeyGateway, ChatKeyStore, RateLimiter
 from modules.sandbox.contract import SandboxFiles
 from modules.studio.contract import clean_environment, clean_origin, default_preset, require_level
 
 log = logging.getLogger("hisar.embed")
 
+SESSION_BUCKET = RateBucket("embed-session", PER_MINUTE, "embed_sessions_per_minute")     # kurum başına (ayar)
+MESSAGE_BUCKET = RateBucket("embed", PER_MINUTE, "embed_messages_per_minute")            # oturum başına (ayar)
 PREVIEW_TTL_S = 600                  # portal önizlemesi 10 dakika
 _INVALID_SESSION = ("embed_session_invalid", 401, "Oturumun süresi doldu; sayfayı yenile")
 
@@ -70,7 +79,8 @@ class EmbedService:
             tenant_id = UUID(verified.tenant_id)
         except ValueError:
             raise AppError.shared(Shared.INVALID_API_KEY) from None
-        if not await self._limiter.hit(f"embed-session:{tenant_id}", self._sessions_per_minute, 60):
+        if not await self._limiter.hit(SESSION_BUCKET.key(tenant_id), self._sessions_per_minute,
+                                       SESSION_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
         async with self._scope(tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
@@ -100,7 +110,8 @@ class EmbedService:
         Gruplar müşterinin varsayılanı gibi verilmez (yalnızca grupsuz koleksiyonlar); harcama kiracıya.
         Asistanda `düzenler` kademesi ya da `studio.assistants.manage` (YT3; kullanamayana 404)."""
         origin = clean_origin(portal_origin)
-        if not await self._limiter.hit(f"embed-session:{actor.tenant_id}", self._sessions_per_minute, 60):
+        if not await self._limiter.hit(SESSION_BUCKET.key(actor.tenant_id), self._sessions_per_minute,
+                                       SESSION_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık oturum sınırı doldu")
         async with self._scope(actor.tenant_id) as uow:
             assistant = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
@@ -196,7 +207,8 @@ class EmbedService:
         """Oturum, sınırlar ve gömme izni — akış başlamadan (hata normal HTTP yanıtı olur)."""
         session = await self.session(token)
         messages = clean_messages(messages)
-        if not await self._limiter.hit(f"embed:{token_digest(token)}", self._per_minute, 60):
+        if not await self._limiter.hit(MESSAGE_BUCKET.key(token_digest(token)), self._per_minute,
+                                       MESSAGE_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Çok hızlı soruyorsun; biraz bekle")
         async with self._scope(session.tenant_id) as uow:
             tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
@@ -206,7 +218,8 @@ class EmbedService:
         _require_active(tenant)                                          # oturum açıldıktan sonra askıya alındı
         if team is None or not (settings.enabled or session.preview) or assistant is None:   # kapatıldı / silindi
             raise AppError("embed_disabled", 403, "Bu asistan için gömme kapalı")
-        if not await self._limiter.hit(f"agent:{session.tenant_id}", per_minute, 60):
+        if not await self._limiter.hit(AGENT_CALLS_BUCKET.key(session.tenant_id), per_minute,
+                                       AGENT_CALLS_BUCKET.window_s):
             raise AppError("rate_limited", 429, "Dakikalık asistan sınırı doldu")
         meta = _meta(session, settings.write_enabled, _sid(token))
         if action is not None:

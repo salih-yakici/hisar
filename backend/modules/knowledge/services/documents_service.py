@@ -10,6 +10,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.ratelimit import PER_HOUR, RateBucket
 from hisar_core.resource_access import Level
 from modules.knowledge.contract import (
     Document,
@@ -30,6 +31,7 @@ from modules.knowledge.ports import IngestQueue, KnowledgeScope, RateLimiter, Ra
 
 log = logging.getLogger("hisar.documents")
 IDEMPOTENCY_SCOPE = "documents.upload"
+UPLOAD_BUCKET = RateBucket("upload", PER_HOUR, "upload_per_hour")
 
 
 def sha256_of(file: BinaryIO) -> str:
@@ -101,7 +103,8 @@ class DocumentsService:
                     return UploadResult(replayed, stored["replaced"], unchanged=False)
 
         try:
-            allowed = await self._limiter.hit(f"upload:{actor.tenant_id}", limits[Limit.UPLOAD_PER_HOUR], 3600)
+            allowed = await self._limiter.hit(UPLOAD_BUCKET.key(actor.tenant_id), limits[Limit.UPLOAD_PER_HOUR],
+                                              UPLOAD_BUCKET.window_s)
         except Exception:
             await self._release(actor, idempotency_key)        # sayaç yoksa anahtar "sürüyor"da kalmasın
             raise
