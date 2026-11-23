@@ -10,6 +10,7 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.platform.services.login import SingleRealm
 from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
+from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway
 from tests.contracts.harness.fakes import FakeWebhookQueue
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, FakeSearchGateway
 from tests.contracts.platform.fakes import (
@@ -26,14 +27,7 @@ from tests.contracts.platform.fakes import (
     FakeUsageSource,
 )
 
-from ..fakes import (
-    FakeAssistantGateway,
-    FakeEmbedSessionStore,
-    FakeEvalQueue,
-    FakeModelGateway,
-    FakeServiceProbe,
-    FakeWorld,
-)
+from ..fakes import FakeEmbedSessionStore, FakeEvalQueue, FakeServiceProbe, FakeWorld
 
 CSRF = {"X-Hisar-CSRF": "1"}
 SECRET_BOX = LocalCrypto(SecretBox("t" * 40))      # api-secrets yerine (REST API, OAuth ve MCP kurum sırrı)
