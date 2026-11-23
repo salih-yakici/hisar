@@ -8,6 +8,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { useCapacity } from "../hooks"
 import type { OpsCapacity } from "../types"
+import { CAPACITY } from "@/lib/health-thresholds"
 
 export function CapacityPanel({ slug }: { slug?: string }) {
   const { t } = useTranslation()
@@ -47,7 +48,7 @@ function CapacityRow({ row: r, linked }: { row: OpsCapacity; linked: boolean }) 
   const limit = Math.max(r.limit, 1)
   const used = Math.min(r.active / limit, 1)
   const queued = Math.min(r.waiting / limit, 1 - used)
-  const tone = r.waiting > 0 ? "danger" : used >= 0.8 ? "warning" : "success"
+  const tone = r.waiting > 0 ? "danger" : used >= CAPACITY.warn ? "warning" : "success"
   const bar = { danger: "bg-destructive", warning: "bg-warning", success: "bg-success" }[tone]
   return (
     <li className="flex flex-col gap-1.5">

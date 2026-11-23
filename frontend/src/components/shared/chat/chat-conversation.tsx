@@ -19,6 +19,7 @@ import { JumpToEnd, LiveAnswer, StopButton, useAtBottom, useTabNotice } from "./
 import { useChatRun } from "./use-chat-run"
 import { usePendingFiles } from "./use-pending-files"
 import type { ChatActivity, ChatAttachments, ChatFeedback, ChatSpeaker, ChatVoice } from "./conversation-types"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 const CONTENT_MAX = 4000
 const HISTORY_MAX = 20 // sunucu sınırı: son 20 ileti gönderilir
@@ -103,7 +104,7 @@ export function ChatConversation({
   pendingLabel ??= t("Asistan çalışıyor…")
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation })
   const { turns, pending, live, error, stopped, deciding } = chat
-  const [draft, setDraft] = useSessionState(runKey ? `draft:${runKey}` : undefined, "")
+  const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "")
   const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()

@@ -11,6 +11,9 @@ export const RANGES = [
 
 export type RangeKey = (typeof RANGES)[number]["key"]
 
+/** Analitik ekranlarının varsayılan dönemi (adreste aralık yoksa). */
+export const DEFAULT_RANGE: RangeKey = "30d"
+
 export function rangeFor(key: RangeKey, today: Date = new Date()): { start: string; end: string; days: number } {
   const days = RANGES.find((r) => r.key === key)?.days ?? 30
   const start = new Date(today)

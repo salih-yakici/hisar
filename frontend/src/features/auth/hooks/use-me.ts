@@ -2,8 +2,7 @@ import { useSuspenseQuery } from "@tanstack/react-query"
 
 import { meQueryOptions } from "../api"
 import { resolveEntry } from "../entry"
-
-const PENDING_POLL_MS = 30_000
+import { POLL } from "@/lib/query-timing"
 
 /** Rota beforeLoad'da önceden yüklenir; bileşen beklemeden okur. */
 export function useMe() {
@@ -15,7 +14,7 @@ export function useMeWhileWaiting() {
   return useSuspenseQuery({
     ...meQueryOptions,
     refetchInterval: (query) =>
-      query.state.data && resolveEntry(query.state.data).kind === "pending" ? PENDING_POLL_MS : false,
+      query.state.data && resolveEntry(query.state.data).kind === "pending" ? POLL.slow : false,
     refetchIntervalInBackground: false,
   }).data
 }

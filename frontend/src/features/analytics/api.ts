@@ -16,6 +16,7 @@ import type {
   VoiceCallPage,
   VoiceCallStats,
 } from "./types"
+import { POLL, STALE } from "@/lib/query-timing"
 
 export const usageKeys = {
   range: (start: string, end: string) => ["usage", start, end] as const,
@@ -34,7 +35,7 @@ export const patternsQueryOptions = (start: string, end: string, assistant?: str
   queryOptions({
     queryKey: usageKeys.patterns(start, end, assistant),
     queryFn: ({ signal }) => api.get<UsagePatterns>(`/usage/patterns?${query({ start, end, assistant })}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 /** Koşu izi süzgeçleri (ADR-050); boş alan süzmez. */
@@ -51,7 +52,7 @@ export const runQueryOptions = (id: string) =>
   queryOptions({
     queryKey: usageKeys.run(id),
     queryFn: ({ signal }) => api.get<RunDetail>(`/usage/runs/${encodeURIComponent(id)}`, { signal }),
-    staleTime: 5 * 60_000, // koşu satırı değişmez
+    staleTime: STALE.catalog, // koşu satırı değişmez
   })
 
 /** LiteLLM verisi dakikalar içinde güncellenir; panelde sık yenilemeye gerek yok. */
@@ -60,7 +61,7 @@ export const usageQueryOptions = (start: string, end: string) =>
     queryKey: usageKeys.range(start, end),
     queryFn: ({ signal }) =>
       api.get<Usage>(`/usage?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 /** Asistan sağlığı (ADR-031): içeriksiz koşu özetleri; saklama süresinden eskisi yok. */
@@ -72,7 +73,7 @@ export const assistantHealthQueryOptions = (start: string, end: string) =>
         `/usage/assistant-health?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
         { signal }
       ),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 /** Asistan ayrıntısı (kalite, memnuniyet, soru konuları): analitik bileşenleri okur. */
@@ -83,7 +84,7 @@ export const usersUsageQueryOptions = (start: string, end: string) =>
   queryOptions({
     queryKey: usageKeys.users(start, end),
     queryFn: ({ signal }) => api.get<UsersUsage>(`/usage/users?${query({ start, end })}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 /** API son kullanıcıları (`metadata.user_id`): müşterinin kendi uygulamasındaki kişiler. */
@@ -91,7 +92,7 @@ export const endUsersQueryOptions = (start: string, end: string) =>
   queryOptions({
     queryKey: usageKeys.endUsers(start, end),
     queryFn: ({ signal }) => api.get<EndUserUsage[]>(`/usage/end-users?${query({ start, end })}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 export const usageLimitsQueryOptions = queryOptions({
@@ -109,7 +110,7 @@ export const valueQueryOptions = (start: string, end: string) =>
   queryOptions({
     queryKey: usageKeys.value(start, end),
     queryFn: ({ signal }) => api.get<ValueReport>(`/usage/value?${query({ start, end })}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 export const saveValueMinutes = ({ assistantId, minutes }: { assistantId: string; minutes: number | null }) =>
   api.put<void>(`/usage/value/${encodeURIComponent(assistantId)}`, { minutes })
@@ -155,7 +156,6 @@ export const callsQueryOptions = (f: CallFilters) =>
         })}`,
         { signal }
       ),
-    staleTime: 30_000,
   })
 
 export const callStatsQueryOptions = (
@@ -171,7 +171,6 @@ export const callStatsQueryOptions = (
       api.get<VoiceCallStats>(`/voice/calls/summary?${query({ start, end, assistant, check, check_result })}`, {
         signal,
       }),
-    staleTime: 30_000,
   })
 
 /** Ayrıntı: açmak denetim kaydı yazar (sunucu); analiz sürüyorsa kısa aralıkla yenilenir. */
@@ -179,6 +178,6 @@ export const callQueryOptions = (id: string) =>
   queryOptions({
     queryKey: callKeys.one(id),
     queryFn: ({ signal }) => api.get<VoiceCallDetail>(`/voice/calls/${encodeURIComponent(id)}`, { signal }),
-    staleTime: 60_000,
-    refetchInterval: (q) => (q.state.data?.analysis_status === "pending" ? 5_000 : false),
+    staleTime: STALE.short,
+    refetchInterval: (q) => (q.state.data?.analysis_status === "pending" ? POLL.running : false),
   })

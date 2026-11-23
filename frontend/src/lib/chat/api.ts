@@ -9,6 +9,7 @@ import type { components } from "@/lib/api-types.gen"
 import { apiStream, type StreamEvent } from "@/lib/api-client"
 import type { ChatDecision, ChatProgress, ChatReply, ChatSourceRef } from "@/lib/chat/types"
 import { setToolLabels, type ToolLabels } from "@/lib/tool-labels"
+import { STALE } from "@/lib/query-timing"
 
 export type Conversation = components["schemas"]["ConversationOut"]
 export type ConversationDetail = components["schemas"]["ConversationDetailOut"]
@@ -172,7 +173,7 @@ export const toolLabelsQueryOptions = queryOptions({
     setToolLabels(loaded)
     return loaded
   },
-  staleTime: Infinity,
+  staleTime: STALE.immutable,
 })
 
 /** Kişinin bu ayki token kullanımı ve aylık sınırı (KK): sohbette sınıra yaklaşınca uyarı. */
@@ -180,7 +181,7 @@ export type MyUsage = components["schemas"]["MyUsageOut"]
 export const myUsageQueryOptions = queryOptions({
   queryKey: ["usage", "me"] as const,
   queryFn: ({ signal }) => api.get<MyUsage>("/usage/me", { signal }),
-  staleTime: 60_000,
+  staleTime: STALE.short,
 })
 
 /** Asistan işleminin ikinci onayı (KK-B): isteyenin kartı durumu okur ve isteği gönderir. */

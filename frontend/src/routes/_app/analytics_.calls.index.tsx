@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
-import { CHECK_TARGET, STAGES, formatSeconds, percent, voiceInsights } from "@/features/analytics/calls"
+import { STAGES, formatSeconds, percent, voiceInsights } from "@/features/analytics/calls"
 import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
 import { ChartCard } from "@/features/analytics/components/kit/chart-card"
 import { InsightCards, type Insight } from "@/features/analytics/components/kit/insight-cards"
@@ -23,10 +23,11 @@ import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { StageTable } from "@/features/analytics/components/call-metrics"
 import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-charts"
 import { useCallStats } from "@/features/analytics/hooks/use-calls"
-import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
+import { RANGES, rangeFor, type RangeKey, DEFAULT_RANGE } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
-import { formatNumber, numberFormat } from "@/lib/format"
+import { formatNumber, numberFormat, formatPercent } from "@/lib/format"
 import { can } from "@/lib/permissions"
+import { CHECK_TARGET, ERROR_RATE, LATENCY_P50_MS } from "@/lib/health-thresholds"
 
 const searchSchema = z.object({
   range: z
@@ -53,7 +54,7 @@ function CallsPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   const assistants = useAssistants()
   const pickerId = useId()
-  const range = search.range ?? "30d"
+  const range = search.range ?? DEFAULT_RANGE
   const { start, end } = rangeFor(range)
   const stats = useCallStats(start, end, search.assistant, canManage)
   const go = (next: Partial<z.infer<typeof searchSchema>>) =>
@@ -178,7 +179,7 @@ function CallsPage() {
               label={t("Hata oranı")}
               value={percent(s.error_rate)}
               delta={
-                (s.error_rate ?? 0) >= 0.05
+                (s.error_rate ?? 0) >= ERROR_RATE.warn
                   ? { text: t("yüksek"), tone: "bad" }
                   : { text: t("normal"), tone: "neutral" }
               }
@@ -220,7 +221,7 @@ function CallsPage() {
               title={t("Gecikme bütçesi")}
               takeaway={
                 s.latency_pct.total?.p50_ms != null
-                  ? (s.latency_pct.total.p50_ms ?? 0) <= 1500
+                  ? (s.latency_pct.total.p50_ms ?? 0) <= LATENCY_P50_MS
                     ? t("Tipik turda hedefin altındayız.")
                     : t("Tipik tur hedefin üstünde.")
                   : undefined
@@ -278,11 +279,13 @@ function CallsPage() {
               takeaway={
                 checks.length
                   ? under
-                    ? t("{{n}} madde hedefin (%90) altında.", { n: under })
-                    : t("Bütün maddeler hedefte (%90).")
+                    ? t("{{n}} madde hedefin ({{target}}) altında.", { n: under, target: formatPercent(CHECK_TARGET) })
+                    : t("Bütün maddeler hedefte ({{target}}).", { target: formatPercent(CHECK_TARGET) })
                   : undefined
               }
-              footnote={t("Siyah çizgi: hedef %90. Maddeye tıkla, uymayan görüşmeler açılır.")}
+              footnote={t("Siyah çizgi: hedef {{target}}. Maddeye tıkla, uymayan görüşmeler açılır.", {
+                target: formatPercent(CHECK_TARGET),
+              })}
             >
               {checks.length ? (
                 <RankBars

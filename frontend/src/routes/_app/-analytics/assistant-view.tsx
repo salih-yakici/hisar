@@ -34,6 +34,7 @@ import { QuestionInsightsToggle } from "@/features/tenant/components/question-in
 import { useQuestionInsights } from "@/features/tenant/hooks/use-tenant"
 import { formatNumber, formatPercent } from "@/lib/format"
 import { formatSeconds } from "@/lib/format"
+import { GENERAL_ASSISTANT } from "@/lib/builtin-assistants"
 
 const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
 
@@ -72,7 +73,7 @@ export function AssistantView({
   const p = patterns.data
   const { up, down } = d.satisfaction
   const runs = h?.runs ?? 0
-  const chatTarget = d.builtin ? (slug === "general-assistant" ? "general" : undefined) : (assistantId ?? undefined)
+  const chatTarget = d.builtin ? (slug === GENERAL_ASSISTANT ? "general" : undefined) : (assistantId ?? undefined)
   const channelLabel = (k: string) => t(CHANNELS[k] ?? k)
   const channel = p ? channelRows(p, days(start, end)) : null
   const channelTake = channel ? channelTakeaway(channel.keys, channel.rows, channelLabel, t) : null

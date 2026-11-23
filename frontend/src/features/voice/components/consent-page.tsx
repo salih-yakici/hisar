@@ -16,6 +16,9 @@ import { InlineError } from "@/components/shared/inline-error"
 import { AuthHeading } from "@/components/shared/auth-heading"
 import { blobUrl } from "@/lib/download"
 
+/** Doğrulandı işareti görünsün diye sonraki adıma geçmeden önceki bekleme. */
+const VERIFIED_PAUSE_MS = 1_200
+
 // Örnek kayıtta okunacak metin: doğal tonlama, farklı sesler ve sayı içermeyen düz cümleler.
 const SAMPLE_TEXT = k(
   "Sabah erkenden yola çıktık. Hava serin, gökyüzü açıktı. Yol boyunca tarlaların arasından geçtik, köprünün üstünde kısa bir mola verdik. Kasabaya vardığımızda çarşı yeni açılıyordu; fırından taze ekmek kokusu geliyordu. Bir çay içip haritaya baktık ve yolculuğun geri kalanını planladık."
@@ -254,7 +257,7 @@ function PhraseStep({
                 {
                   onSuccess: (r) => {
                     setResult(r)
-                    if (r.passed) window.setTimeout(onVerified, 1200)
+                    if (r.passed) window.setTimeout(onVerified, VERIFIED_PAUSE_MS)
                   },
                 }
               )

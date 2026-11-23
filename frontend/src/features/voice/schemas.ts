@@ -1,15 +1,35 @@
 import { z } from "zod"
 
 import { k } from "@/lib/i18n"
+import { limitError } from "@/lib/form-errors"
+
+/** Sözlük, kurum sesi ve toplu iş alanlarının sınırları (backend clean_draft ile aynı). */
+const TERM_MAX = 80
+const TEXT_MAX = 200
+const VOICE_NAME_MAX = 60
+const OWNER_MAX = 80
+const KEYS_MAX = 20
+const BATCH_NAME_MAX = 80
+export const QUESTIONS_MAX = 5
 
 /** Sözlük kaydı formu (backend `clean_entry` ile hizalı: yazılış 1–80, okunuş telaffuzda zorunlu ≤ 200, not ≤ 200). */
 export const lexiconSchema = z
   .object({
     kind: z.enum(["tts", "stt"]),
-    term: z.string().trim().min(1, k("Yazılışı gir.")).max(80, k("Yazılış en fazla 80 karakter.")),
-    reading: z.string().trim().max(200, k("Okunuş en fazla 200 karakter.")),
+    term: z
+      .string()
+      .trim()
+      .min(1, k("Yazılışı gir."))
+      .max(TERM_MAX, limitError(k("Yazılış en fazla {{max}} karakter."), TERM_MAX)),
+    reading: z
+      .string()
+      .trim()
+      .max(TEXT_MAX, limitError(k("Okunuş en fazla {{max}} karakter."), TEXT_MAX)),
     caseSensitive: z.boolean(),
-    note: z.string().trim().max(200, k("Not en fazla 200 karakter.")),
+    note: z
+      .string()
+      .trim()
+      .max(TEXT_MAX, limitError(k("Not en fazla {{max}} karakter."), TEXT_MAX)),
   })
   .refine((v) => v.kind === "stt" || v.reading.length > 0, {
     path: ["reading"],
@@ -28,10 +48,21 @@ export const toLexiconBody = (v: LexiconForm) => ({
 
 /** Kurum sesi formu (backend `clean_draft` ile hizalı: ad 1–60, ses sahibi 1–80, açıklama ≤ 200, en çok 20 anahtar). */
 export const voiceProfileSchema = z.object({
-  name: z.string().trim().min(1, k("Sese bir ad ver.")).max(60, k("Ad en fazla 60 karakter.")),
-  ownerName: z.string().trim().min(1, k("Ses sahibinin adını yaz.")).max(80, k("Ad en fazla 80 karakter.")),
-  description: z.string().trim().max(200, k("Açıklama en fazla 200 karakter.")),
-  allowedKeys: z.array(z.string()).max(20, k("En çok 20 anahtar seçilebilir.")),
+  name: z
+    .string()
+    .trim()
+    .min(1, k("Sese bir ad ver."))
+    .max(VOICE_NAME_MAX, limitError(k("Ad en fazla {{max}} karakter."), VOICE_NAME_MAX)),
+  ownerName: z
+    .string()
+    .trim()
+    .min(1, k("Ses sahibinin adını yaz."))
+    .max(OWNER_MAX, limitError(k("Ad en fazla {{max}} karakter."), OWNER_MAX)),
+  description: z
+    .string()
+    .trim()
+    .max(TEXT_MAX, limitError(k("Açıklama en fazla {{max}} karakter."), TEXT_MAX)),
+  allowedKeys: z.array(z.string()).max(KEYS_MAX, limitError(k("En çok {{max}} anahtar seçilebilir."), KEYS_MAX)),
 })
 
 export type VoiceProfileForm = z.input<typeof voiceProfileSchema>
@@ -51,12 +82,22 @@ const questionLines = (text: string) =>
 
 /** Toplu iş formu (backend `clean_draft` ile hizalı: ad 1–80, en çok 5 soru, soru ≤ 200, dil tr · en · algıla). */
 export const batchSchema = z.object({
-  name: z.string().trim().min(1, k("İşe bir ad ver.")).max(80, k("Ad en fazla 80 karakter.")),
+  name: z
+    .string()
+    .trim()
+    .min(1, k("İşe bir ad ver."))
+    .max(BATCH_NAME_MAX, limitError(k("Ad en fazla {{max}} karakter."), BATCH_NAME_MAX)),
   language: z.enum(["tr", "en", "auto"]),
   questions: z
     .string()
-    .refine((v) => questionLines(v).length <= 5, k("En çok 5 soru yazabilirsin."))
-    .refine((v) => questionLines(v).every((q) => q.length <= 200), k("Her soru en fazla 200 karakter.")),
+    .refine(
+      (v) => questionLines(v).length <= QUESTIONS_MAX,
+      limitError(k("En çok {{max}} soru yazabilirsin."), QUESTIONS_MAX)
+    )
+    .refine(
+      (v) => questionLines(v).every((q) => q.length <= TEXT_MAX),
+      limitError(k("Her soru en fazla {{max}} karakter."), TEXT_MAX)
+    ),
   night: z.boolean(),
 })
 

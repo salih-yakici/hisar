@@ -5,24 +5,19 @@
  */
 import i18next from "i18next"
 import { initReactI18next } from "react-i18next"
+import { readLocal, STORAGE_KEYS, writeLocal } from "@/lib/storage"
 
 export const LANGUAGES = ["tr", "en"] as const
 export type Language = (typeof LANGUAGES)[number]
 export const LANGUAGE_LABEL: Record<Language, string> = { tr: "Türkçe", en: "English" }
 
-const STORAGE_KEY = "hisar.lang"
 const en = Object.assign(
   {},
   ...Object.values(import.meta.glob<Record<string, string>>("../locales/en/*.json", { eager: true, import: "default" }))
 ) as Record<string, string>
 
 function stored(): Language {
-  try {
-    const v = localStorage.getItem(STORAGE_KEY)
-    return v === "en" ? "en" : "tr"
-  } catch {
-    return "tr"
-  }
+  return readLocal(STORAGE_KEYS.language) === "en" ? "en" : "tr"
 }
 
 void i18next.use(initReactI18next).init({
@@ -47,11 +42,7 @@ export function currentLanguage(): Language {
 
 /** Intl biçimleri için yerel ayar (tarih, sayı, sıralama). */
 export async function setLanguage(lang: Language) {
-  try {
-    localStorage.setItem(STORAGE_KEY, lang)
-  } catch {
-    // özel pencere vb.: seçim yalnızca bu oturumda geçerli
-  }
+  writeLocal(STORAGE_KEYS.language, lang)
   await i18next.changeLanguage(lang)
   syncDocument()
 }

@@ -23,9 +23,6 @@
   "features/mcp/components/tool-rules/labels.ts": {
     "<module> components altında bileşen olmayan .ts": 1
   },
-  "features/ops/components/limit-labels.ts": {
-    "<module> components altında bileşen olmayan .ts": 1
-  },
   "features/skills/schema.ts": {
     "<module> schemas.ts dışında şema dosyası": 1
   },

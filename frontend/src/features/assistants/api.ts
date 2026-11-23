@@ -16,6 +16,7 @@ import type {
   Skill,
   Template,
 } from "./types"
+import { STALE } from "@/lib/query-timing"
 
 export const assistantKeys = {
   all: ["assistants"] as const,
@@ -27,7 +28,7 @@ export const assistantKeys = {
 export const skillsQueryOptions = queryOptions({
   queryKey: assistantKeys.skills,
   queryFn: ({ signal }) => api.get<Skill[]>("/catalog/skills", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** Ses kanalının ses seçicisi (SES S6): hazır sesler + kurumun onaylı sesleri; ses rolü yoksa boş liste. */
@@ -35,7 +36,7 @@ export const assistantVoicesQueryOptions = queryOptions({
   queryKey: ["voice", "voices"] as const,
   queryFn: ({ signal }) =>
     api.get<{ id: string; name: string; kind: string; gender?: string | null }[]>("/voice/voices", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** Sesli dene (SES S6): tek kullanımlık görüşme bileti (60 sn); anahtar sunucuda kalır. */
@@ -46,7 +47,7 @@ export const startVoiceSession = (assistantId: string) =>
 export const catalogQueryOptions = queryOptions({
   queryKey: assistantKeys.catalog,
   queryFn: ({ signal }) => api.get<Template[]>("/catalog/assistants", { signal }),
-  staleTime: 5 * 60_000, // katalog dosyadan; sürüm değişmeden değişmez
+  staleTime: STALE.catalog, // katalog dosyadan; sürüm değişmeden değişmez
 })
 
 export const assistantsQueryOptions = queryOptions({
@@ -188,7 +189,7 @@ export type McpCard = components["schemas"]["McpCatalogOut"]
 export const mcpCardsQueryOptions = queryOptions({
   queryKey: ["mcp", "catalog"] as const,
   queryFn: ({ signal }) => api.get<McpCard[]>("/mcp/catalog", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 export type AssistantInsights = components["schemas"]["AssistantInsightsOut"]
@@ -202,7 +203,7 @@ export const assistantUsageQueryOptions = (slug: string, start: string, end: str
         `/usage/assistants/${encodeURIComponent(slug)}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
         { signal }
       ),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 // --- Yaşam döngüsü (ADR-043): taslak → yayın → sürümler → geri dönüş ---
@@ -227,7 +228,7 @@ export const versionQueryOptions = (id: string, version: number) =>
     queryKey: [...assistantKeys.one(id), "versions", version] as const,
     queryFn: ({ signal }) =>
       api.get<AssistantVersionDetail>(`/assistants/${encodeURIComponent(id)}/versions/${version}`, { signal }),
-    staleTime: Infinity, // sürüm değişmez
+    staleTime: STALE.immutable, // sürüm değişmez
   })
 
 export const publishAssistant = ({ id, note, target = "all" }: { id: string; note: string; target?: "all" | "test" }) =>

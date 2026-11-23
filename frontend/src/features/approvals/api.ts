@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { ChangeRequest } from "@/lib/change-request"
+import { POLL } from "@/lib/query-timing"
 
 export const approvalKeys = {
   all: ["change-requests"] as const,
@@ -12,7 +13,7 @@ export const approvalsQueryOptions = (pending: boolean) =>
   queryOptions({
     queryKey: approvalKeys.list(pending),
     queryFn: ({ signal }) => api.get<ChangeRequest[]>(`/change-requests?pending=${pending}`, { signal }),
-    refetchInterval: pending ? 60_000 : false,
+    refetchInterval: pending ? POLL.slow : false,
   })
 
 const one = (id: string) => `/change-requests/${encodeURIComponent(id)}`

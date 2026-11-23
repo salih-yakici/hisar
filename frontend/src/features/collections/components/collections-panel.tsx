@@ -14,6 +14,7 @@ import type { Collection } from "../types"
 import { CollectionCard } from "./collection-card"
 import { CollectionFormDialog } from "./collection-form-dialog"
 import { useSessionState } from "@/lib/session-state"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 type SortKey = "updated" | "name" | "documents"
 const SORTS = [
@@ -41,7 +42,7 @@ export function CollectionsPanel({
   const collections = useCollections()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
-  const [query, setQuery] = useSessionState("koleksiyonlar:ara", "")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.collectionsSearch, "")
   const [sort, setSort] = useState<SortKey>("updated")
   const [archived, setArchived] = useState(false) // YT3: arşivdekiler ayrı görünüm (yalnızca düzenleyen görür)
   const createButtonRef = useRef<HTMLButtonElement>(null)

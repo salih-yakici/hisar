@@ -20,6 +20,9 @@ import { ActionEdit, ActionNote } from "./action-edit"
 import { FourEyesControls } from "./four-eyes"
 import { RichText } from "./answer"
 
+/** "Kalan süre" göstergesinin yenilenme aralığı. */
+const CLOCK_REFRESH_MS = 30_000
+
 const LONG = 280 // bundan uzun alan değeri katlanır
 const EXPANDED = ["additional_fields"] // iç içe alanlar ayrı satırda (Jira: öncelik, etiket)
 
@@ -251,7 +254,7 @@ function ArgumentRow({ name, value, catalog }: { name: string; value: unknown; c
 function useNow() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    const timer = setInterval(() => setNow(Date.now()), CLOCK_REFRESH_MS)
     return () => clearInterval(timer)
   }, [])
   return now

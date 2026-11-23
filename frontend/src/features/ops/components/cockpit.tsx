@@ -23,6 +23,9 @@ import {
 import { statusOf } from "../status"
 import type { OpsTenant } from "../types"
 import { CapacityPanel } from "./capacity-panel"
+import { capacityTone } from "@/lib/health-thresholds"
+
+const CAPACITY_BAR = { good: "bg-primary", warn: "bg-warning", bad: "bg-destructive" } as const
 
 export function Cockpit() {
   return (
@@ -243,7 +246,7 @@ function TenantRow({
             </span>
             <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
               <span
-                className={`block h-full ${share >= 0.9 ? "bg-destructive" : share >= 0.7 ? "bg-warning" : "bg-primary"}`}
+                className={`block h-full ${CAPACITY_BAR[capacityTone(share)]}`}
                 style={{ width: `${share * 100}%` }}
               />
             </span>

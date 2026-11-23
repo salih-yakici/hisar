@@ -26,6 +26,8 @@ import { ProgressMeter } from "@/components/shared/progress-meter"
 import { numberFormat, formatPercent } from "@/lib/format"
 import { useFormatSpend } from "@/lib/currency"
 import { can } from "@/lib/permissions"
+import { DEFAULT_RANGE } from "@/features/analytics/range"
+import { BUDGET_WARN, errorRateTone, satisfactionTone } from "@/lib/health-thresholds"
 
 export const Route = createFileRoute("/_app/")({
   // Üyeler girişte Sohbet'e düşer (ADR-037); Panel yöneticinin özeti
@@ -45,8 +47,8 @@ function OverviewPage() {
   const keys = useApiKeys()
   const collections = useCollections()
   const assistants = useAssistants()
-  const usage = useUsage("30d", canManage)
-  const health = useAssistantHealth("30d", canManage)
+  const usage = useUsage(DEFAULT_RANGE, canManage)
+  const health = useAssistantHealth(DEFAULT_RANGE, canManage)
   const u = usage.data
   const h = health.data
   const flagged = h ? flaggedAssistants(h.assistants).length : 0
@@ -75,7 +77,7 @@ function OverviewPage() {
       label: t("Hata oranı (7 gün)"),
       value: errorRate == null ? "—" : formatPercent(errorRate),
       hint: errorRate == null ? t("Henüz koşu yok") : undefined,
-      tone: errorRate == null ? "neutral" : errorRate > 0.15 ? "bad" : errorRate > 0.05 ? "warn" : "good",
+      tone: errorRate == null ? "neutral" : errorRateTone(errorRate),
       series: runs7.map((r, i) => (r ? errors7[i] / r : 0)),
       to: "/analytics",
     },
@@ -99,7 +101,7 @@ function OverviewPage() {
       label: t("Bu ay harcama"),
       value: u ? formatSpend(u.month_spend) : "—",
       hint: u?.monthly_budget ? t("Bütçe {{budget}}", { budget: formatSpend(u.monthly_budget) }) : undefined,
-      tone: u?.monthly_budget && u.month_spend > u.monthly_budget * 0.8 ? "warn" : "neutral",
+      tone: u?.monthly_budget && u.month_spend > u.monthly_budget * BUDGET_WARN ? "warn" : "neutral",
       to: "/analytics",
       extra:
         u?.monthly_budget != null ? (
@@ -110,7 +112,7 @@ function OverviewPage() {
             tone={
               u.month_spend >= u.monthly_budget
                 ? "danger"
-                : u.month_spend > u.monthly_budget * 0.8
+                : u.month_spend > u.monthly_budget * BUDGET_WARN
                   ? "warning"
                   : "primary"
             }
@@ -127,7 +129,7 @@ function OverviewPage() {
       label: t("Memnuniyet"),
       value: rate == null ? "—" : formatPercent(rate),
       hint: rate == null ? t("Henüz geri bildirim yok") : undefined,
-      tone: rate == null ? "neutral" : rate >= 0.8 ? "good" : rate >= 0.6 ? "warn" : "bad",
+      tone: rate == null ? "neutral" : satisfactionTone(rate),
       to: "/analytics",
     },
     {

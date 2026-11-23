@@ -15,7 +15,7 @@ import { ChartCard } from "@/features/analytics/components/kit/chart-card"
 import { DrillHeader, type FilterChip } from "@/features/analytics/components/kit/drill-header"
 import { RankBars } from "@/features/analytics/components/kit/rank-bars"
 import { useCall, useCallStats } from "@/features/analytics/hooks/use-calls"
-import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
+import { RANGES, rangeFor, type RangeKey, DEFAULT_RANGE } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatNumber } from "@/lib/format"
 import { can } from "@/lib/permissions"
@@ -51,7 +51,7 @@ function CallsListPage() {
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const assistants = useAssistants()
-  const range = search.range ?? "30d"
+  const range = search.range ?? DEFAULT_RANGE
   const { start, end } = rangeFor(range)
   const stats = useCallStats(
     start,

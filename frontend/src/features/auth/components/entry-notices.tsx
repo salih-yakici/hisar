@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button"
 import { loginUrl } from "@/lib/auth-urls"
 import { AuthHeading } from "@/components/shared/auth-heading"
 
+/** Onay metni okunsun diye girişe yönlendirmeden önceki kısa bekleme. */
+const REDIRECT_DELAY_MS = 800
+
 /** Kiracısı olmayan durumların metinleri — ne olduğunu ve ne yapılacağını söyler. */
 
 export function PendingNotice({ slug }: { slug: string | null }) {
@@ -88,7 +91,7 @@ export function VerifyEmailNotice({ email }: { email: string }) {
 export function ReloginNotice({ email }: { email: string }) {
   const { t } = useTranslation()
   useEffect(() => {
-    const timer = window.setTimeout(() => window.location.assign(loginUrl("/", false, email)), 800)
+    const timer = window.setTimeout(() => window.location.assign(loginUrl("/", false, email)), REDIRECT_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [email])
   return (

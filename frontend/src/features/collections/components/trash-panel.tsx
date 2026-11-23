@@ -15,8 +15,7 @@ import { errorMessage } from "@/lib/errors"
 import { formatBytes, formatDate } from "@/lib/format"
 import { usePurgeDocument, useRestoreDocument, useTrash } from "../hooks/use-collections"
 import type { DocumentItem } from "../types"
-
-const DAY_MS = 86_400_000
+import { DAY_MS } from "@/lib/query-timing"
 
 /** Kalıcı silinmesine kalan gün (en az 0). */
 export function daysLeft(deletedAt: string, retentionDays: number, now = Date.now()): number {

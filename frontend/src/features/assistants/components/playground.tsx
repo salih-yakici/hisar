@@ -31,6 +31,7 @@ import { ModelSelect, TemperatureRange, CodeDialog } from "@/components/shared/p
 import { PlaygroundLayout } from "@/components/shared/playground/layout"
 import { WorkPanel } from "@/components/shared/playground/work-panel"
 import { numberFormat } from "@/lib/format"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 export function AssistantMode({
   assistantId,
@@ -124,11 +125,12 @@ function AssistantPlayground({
   const modelLabel = useModelLabel()
   const saved = assistant.definition
   // Kaydedilmemiş deneme ayarları sekmede kalır (başka sayfaya gidip dönünce)
-  const settingsKey = `playground:${assistant.id}:${assistant.updated_at}`
-  const [model, setModel] = useSessionState<PlaygroundModel>(`${settingsKey}:model`, saved.model)
-  const [temperature, setTemperature] = useSessionState(`${settingsKey}:temperature`, saved.temperature)
+  const settingsKey = (name: string) =>
+    `${STORAGE_KEYS.playgroundSettings}.${assistant.id}.${assistant.updated_at}.${name}`
+  const [model, setModel] = useSessionState<PlaygroundModel>(settingsKey("model"), saved.model)
+  const [temperature, setTemperature] = useSessionState(settingsKey("temperature"), saved.temperature)
   const [collectionIds, setCollectionIds] = useSessionState<string[]>(
-    `${settingsKey}:collections`,
+    settingsKey("collections"),
     assistant.collection_ids
   )
   const catalog = useCatalog()

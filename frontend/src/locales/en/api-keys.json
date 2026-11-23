@@ -16,10 +16,6 @@
   "Bu istek daha önce işlenmiş; anahtar o yanıtta gösterildi ve güvenlik gereği bir daha gösterilemez. Kaybettiysen bu anahtarı silip yenisini oluştur.": "This request was already processed; the key was shown in that response and, for security, can't be shown again. If you lost it, delete this key and create a new one.",
   "Bütçe": "Budget",
   "Doküman asistanı: dokümanlarında arar, kaynak numarasıyla cevap verir": "Document agent: searches your documents and answers with source numbers",
-  "En az 1.": "At least 1.",
-  "En fazla 1.000.000.": "At most 1,000,000.",
-  "En fazla 100.000.": "At most 100,000.",
-  "En fazla 60 karakter.": "At most 60 characters.",
   "Engelli": "Blocked",
   "Etkin": "Active",
   "Etkin anahtar": "Active keys",
@@ -53,5 +49,7 @@
   "“{{name}}” anahtarı silindi.": "Key “{{name}}” deleted.",
   "“{{name}}” oluşturuldu": "“{{name}}” created",
   "Bütçe ({{currency}})": "Budget ({{currency}})",
-  "Koleksiyonu API'ye açmak, kimliğini görmek, doküman yükleme ve durum örnekleri için: Koleksiyonlar › koleksiyon › API sekmesi.": "To open a collection to the API, see its ID, and for upload and status examples: Collections › collection › API tab."
+  "Koleksiyonu API'ye açmak, kimliğini görmek, doküman yükleme ve durum örnekleri için: Koleksiyonlar › koleksiyon › API sekmesi.": "To open a collection to the API, see its ID, and for upload and status examples: Collections › collection › API tab.",
+  "En fazla {{max}}.": "At most {{max}}.",
+  "En az {{min}}.": "At least {{min}}."
 }

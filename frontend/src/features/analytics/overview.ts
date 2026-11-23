@@ -1,6 +1,7 @@
 /** Analitik genel bakış (yeniden tasarım): grafik verisi ve kurala dayalı yorumlar. Saf işlevler (test). Metinler
  * çeviri anahtarı; `t` çağırandan. Yorum yalnızca veride gerçekten olan bir şeyi söyler; eşik altında susar. */
 import type { AssistantHealth, AssistantHealthReport, Usage, UsagePatterns } from "./types"
+import { BUDGET_WARN, ERROR_RATE, MIN_SAMPLE, SATISFACTION } from "@/lib/health-thresholds"
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
@@ -134,7 +135,7 @@ export function overviewInsights(
         name: missing.assistant_name,
       }),
     })
-  } else if (o.runs >= 20 && o.notFound / o.runs >= 0.1) {
+  } else if (o.runs >= MIN_SAMPLE.calls && o.notFound / o.runs >= 0.1) {
     out.push({
       id: "not_found",
       tone: "warn",
@@ -147,11 +148,11 @@ export function overviewInsights(
     const ratio = burn.projected / usage.monthly_budget
     out.push({
       id: "budget",
-      tone: ratio >= 0.9 ? "warn" : "info",
-      title: ratio >= 0.9 ? t("Bütçe aşılabilir") : t("Bütçe rahat"),
+      tone: ratio >= BUDGET_WARN ? "warn" : "info",
+      title: ratio >= BUDGET_WARN ? t("Bütçe aşılabilir") : t("Bütçe rahat"),
       text: t("Bu hızla ay sonu harcaması bütçenin %{{p}} kadarına ulaşır.", { p: pct(ratio) }),
     })
-  } else if (o.runs >= 20 && o.errors / o.runs >= 0.05) {
+  } else if (o.runs >= MIN_SAMPLE.calls && o.errors / o.runs >= ERROR_RATE.warn) {
     out.push({
       id: "errors",
       tone: "down",
@@ -186,7 +187,7 @@ export function assistantInsights(s: AssistantSignals, t: T): OverviewInsight[] 
       title: t("Cevapsız sorular tek konuda yoğun (%{{p}})", { p: pct(missing.not_found / s.notFound) }),
       text: t("“{{label}}”: bilgi tabanında bu konuda belge eksik olabilir.", { label: missing.label }),
     })
-  } else if (s.runs >= 20 && s.notFound / s.runs >= 0.1) {
+  } else if (s.runs >= MIN_SAMPLE.calls && s.notFound / s.runs >= 0.1) {
     out.push({
       id: "not_found",
       tone: "warn",
@@ -195,7 +196,7 @@ export function assistantInsights(s: AssistantSignals, t: T): OverviewInsight[] 
     })
   }
   const rated = s.up + s.down
-  if (rated >= 10 && s.up / rated < 0.8) {
+  if (rated >= MIN_SAMPLE.votes && s.up / rated < SATISFACTION.good) {
     const reason = Object.entries(s.reasons).sort((a, b) => b[1] - a[1])[0]
     out.push({
       id: "usage",
@@ -206,7 +207,7 @@ export function assistantInsights(s: AssistantSignals, t: T): OverviewInsight[] 
         : t("{{down}} beğenmeme var; adaylardan soru seti oluşturabilirsin.", { down: s.down }),
     })
   }
-  if (s.runs >= 20 && s.errors / s.runs >= 0.05) {
+  if (s.runs >= MIN_SAMPLE.calls && s.errors / s.runs >= ERROR_RATE.warn) {
     const cat = Object.entries(s.errorsByCategory).sort((a, b) => b[1] - a[1])[0]
     out.push({
       id: "errors",

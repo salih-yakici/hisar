@@ -17,6 +17,7 @@ import { matches } from "@/lib/text-search"
 import { useMcpCatalog, useMcpConnections } from "../../hooks/use-mcp"
 import type { McpCard, McpConnection } from "../../types"
 import { OWN_SERVER } from "./status"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 const ALL = ""
 
@@ -34,10 +35,10 @@ export function McpCatalog({
   const { t } = useTranslation()
   const catalog = useMcpCatalog()
   const connections = useMcpConnections()
-  const [query, setQuery] = useSessionState("mcp:ara", "")
-  const [category, setCategory] = useSessionState("mcp:kategori", ALL)
-  const [hosting, setHosting] = useSessionState("mcp:barindirma", ALL)
-  const [state, setState] = useSessionState("mcp:durum", ALL)
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.mcpSearch, "")
+  const [category, setCategory] = useSessionState(STORAGE_KEYS.mcpCategory, ALL)
+  const [hosting, setHosting] = useSessionState(STORAGE_KEYS.mcpHosting, ALL)
+  const [state, setState] = useSessionState(STORAGE_KEYS.mcpState, ALL)
   const [open, setOpen] = useState<McpCard | null>(null)
   if (catalog.isPending) return <LoadingSkeleton rows={4} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />

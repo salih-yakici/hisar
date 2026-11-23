@@ -14,6 +14,9 @@ import type { Template } from "../../types"
 import { StepHead, ToggleCard } from "./parts"
 import type { Form } from "./parts"
 
+/** Kod çalıştıran asistan için önerilen en az araç turu. */
+const CODE_EXEC_TURNS = 16
+
 export function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
   const { errors } = form.formState
   const model = useWatch({ control: form.control, name: "model" })
@@ -90,8 +93,10 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           label={t("Araç turu sınırı")}
           error={errors.max_tool_calls?.message}
           help={
-            codeExec && turns < 16
-              ? t("Kod çalıştıran asistanda en az 16 önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).")
+            codeExec && turns < CODE_EXEC_TURNS
+              ? t("Kod çalıştıran asistanda en az {{min}} önerilir (dosya okuma, hesap, grafik, rapor ayrı turlar).", {
+                  min: CODE_EXEC_TURNS,
+                })
               : t("Bir cevapta en çok kaç araç adımı (arama, kod, bağlı sistem). Kurumun sınırını aşamaz.")
           }
         >

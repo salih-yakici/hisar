@@ -3,6 +3,9 @@ import { z } from "zod"
 import { groupsField } from "@/lib/groups"
 import { k } from "@/lib/i18n"
 
+/** E-posta adresinin üst sınırı (RFC 5321). */
+const EMAIL_MAX = 254
+
 const roleField = z.enum(["owner", "admin", "member"])
 
 export const inviteSchema = z.object({
@@ -10,7 +13,7 @@ export const inviteSchema = z.object({
     .string()
     .trim()
     .min(1, k("E-posta adresini gir."))
-    .max(254, k("E-posta çok uzun."))
+    .max(EMAIL_MAX, k("E-posta çok uzun."))
     .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, k("Geçerli bir e-posta adresi gir.")),
   role: roleField,
   groups: groupsField,

@@ -1,32 +1,6 @@
 {
-  "components/shared/wait-phrases/wait-phrase-row.tsx": {
-    "WaitPhraseRow t(\"…\") rakam": 2
-  },
-  "features/access/schemas.ts": {
-    "groupSchema k(\"…\") rakam": 1,
-    "roleSchema k(\"…\") rakam": 3
-  },
-  "features/api-keys/schemas.ts": {
-    "createKeySchema .max(100000)": 1,
-    "createKeySchema .max(1000000)": 1,
-    "createKeySchema .max(60)": 1,
-    "createKeySchema k(\"…\") rakam": 4
-  },
-  "features/assistants/components/avatar-picker.tsx": {
-    "AVATAR_RULES k(\"…\") rakam": 1,
-    "checkAvatarFile k(\"…\") rakam": 2
-  },
-  "features/assistants/components/embed-panel.tsx": {
-    "EmbedForm t(\"…\") rakam": 1
-  },
   "features/assistants/components/wizard/delegates.tsx": {
     "DelegatesCard t(\"…\") rakam": 1
-  },
-  "features/assistants/components/wizard/step-behavior.tsx": {
-    "StepBehavior t(\"…\") rakam": 1
-  },
-  "features/assistants/components/wizard/voice-channel.tsx": {
-    "VoiceChannelCard t(\"…\") rakam": 1
   },
   "features/assistants/schemas.ts": {
     "editorSchema .max(20)": 1,
@@ -51,75 +25,6 @@
     "wizardSchema .max(64)": 1,
     "wizardSchema .max(80)": 1,
     "wizardSchema k(\"…\") rakam": 12
-  },
-  "features/auth/schemas.ts": {
-    "loginEmailSchema .max(254)": 1,
-    "loginEmailSchema k(\"…\") rakam": 1,
-    "signupSchema .max(120)": 1,
-    "signupSchema k(\"…\") rakam": 2
-  },
-  "features/collections/schemas.ts": {
-    "collectionSchemaFor .max(500)": 1,
-    "collectionSchemaFor .max(80)": 1,
-    "collectionSchemaFor k(\"…\") rakam": 2
-  },
-  "features/mcp/components/api-connection.tsx": {
-    "readFile t(\"…\") rakam": 1
-  },
-  "features/mcp/components/api-connection/manual-operations.tsx": {
-    "ManualOperations t(\"…\") rakam": 1
-  },
-  "features/mcp/components/tool-rules.tsx": {
-    "ToolRulesPanel t(\"…\") rakam": 1
-  },
-  "features/ops/components/reason-dialog.tsx": {
-    "ReasonDialog t(\"…\") rakam": 1
-  },
-  "features/ops/schemas.ts": {
-    "billingSchema k(\"…\") rakam": 1,
-    "centralLexiconSchema .max(200)": 1,
-    "centralLexiconSchema .max(80)": 1,
-    "centralLexiconSchema k(\"…\") rakam": 2,
-    "priceSchema .max(300)": 1,
-    "priceSchema k(\"…\") rakam": 2,
-    "templateFormSchema .max(40)": 1,
-    "templateFormSchema k(\"…\") rakam": 1
-  },
-  "features/skills/components/skill-editor/fields.tsx": {
-    "options t(\"…\") rakam": 1
-  },
-  "features/skills/schema.ts": {
-    "skillSchema k(\"…\") rakam": 5
-  },
-  "features/tasks/components/task-trigger.tsx": {
-    "TaskTriggerSection t(\"…\") rakam": 1
-  },
-  "features/tenant/sso-schema.ts": {
-    "ssoSchema k(\"…\") rakam": 5
-  },
-  "features/users/schemas.ts": {
-    "inviteSchema .max(254)": 1
-  },
-  "features/voice/components/batch-form.tsx": {
-    "BatchFormView t(\"…\") rakam": 1
-  },
-  "features/voice/components/detect-panel.tsx": {
-    "DetectPanel t(\"…\") rakam": 1
-  },
-  "features/voice/components/voice-design-panel.tsx": {
-    "nameError t(\"…\") rakam": 1
-  },
-  "features/voice/schemas.ts": {
-    "batchSchema .max(80)": 1,
-    "batchSchema k(\"…\") rakam": 3,
-    "lexiconSchema .max(200)": 2,
-    "lexiconSchema .max(80)": 1,
-    "lexiconSchema k(\"…\") rakam": 3,
-    "voiceProfileSchema .max(20)": 1,
-    "voiceProfileSchema .max(200)": 1,
-    "voiceProfileSchema .max(60)": 1,
-    "voiceProfileSchema .max(80)": 1,
-    "voiceProfileSchema k(\"…\") rakam": 4
   },
   "lib/errors.ts": {
     "ERROR_MESSAGES k(\"…\") rakam": 3

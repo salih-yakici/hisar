@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
+import { STALE } from "@/lib/query-timing"
 
 /** Skill deposu (ADR-045): platform skill'leri salt okunur; kurum skill'leri taslak → yayın → sürümler. */
 export type PlatformSkill = components["schemas"]["PlatformSkillOut"]
@@ -24,7 +25,7 @@ export const skillKeys = {
 export const platformSkillsQueryOptions = queryOptions({
   queryKey: skillKeys.platform,
   queryFn: ({ signal }) => api.get<PlatformSkill[]>("/catalog/skills/platform", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 export const tenantSkillsQueryOptions = queryOptions({
@@ -48,7 +49,7 @@ export const skillVersionQueryOptions = (slug: string, version: number) =>
   queryOptions({
     queryKey: [...skillKeys.one(slug), "versions", version] as const,
     queryFn: ({ signal }) => api.get<SkillVersionDetail>(`/skills/${enc(slug)}/versions/${version}`, { signal }),
-    staleTime: Infinity, // sürüm değişmez
+    staleTime: STALE.immutable, // sürüm değişmez
   })
 
 export const skillScanQueryOptions = (slug: string) =>

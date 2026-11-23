@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import { k } from "@/lib/i18n"
-import { visibleLimits } from "../limits"
+import { customerLimits } from "@/lib/limits/labels"
 import type { TenantMe } from "../types"
 
 const STATUS: Record<TenantMe["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -46,7 +46,7 @@ export function TenantSummary({ tenant }: { tenant: TenantMe }) {
         </p>
         <table className="w-full text-label">
           <tbody>
-            {visibleLimits(tenant.limits).map((l) => (
+            {customerLimits(tenant.limits).map((l) => (
               <tr key={l.key} className="border-b last:border-0">
                 <th scope="row" className="py-2 pr-4 text-left font-normal text-muted-foreground">
                   {t(l.label)}

@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
+import { STALE } from "@/lib/query-timing"
 
 export type ModelInfo = components["schemas"]["ModelOut"]
 export type ModelRole = ModelInfo["role"]
@@ -11,7 +12,7 @@ export type ModelRole = ModelInfo["role"]
 export const modelsQueryOptions = queryOptions({
   queryKey: ["models"],
   queryFn: ({ signal }) => api.get<ModelInfo[]>("/playground/models", { signal }),
-  staleTime: Infinity,
+  staleTime: STALE.immutable,
 })
 
 export type AvailableModel = components["schemas"]["AvailableModelOut"]
@@ -20,7 +21,7 @@ export type AvailableModel = components["schemas"]["AvailableModelOut"]
 export const availableModelsQueryOptions = queryOptions({
   queryKey: ["models", "available"],
   queryFn: ({ signal }) => api.get<AvailableModel[]>("/models", { signal }),
-  staleTime: Infinity,
+  staleTime: STALE.immutable,
 })
 
 /** Playground'da seçilen rol (strong, medium…): izinli olanlar GET /models (H18). */

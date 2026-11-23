@@ -115,7 +115,6 @@
   },
   "lib/voice-call/transport.ts": {
     "<module> CLOSE_CODES": 1,
-    "<module> MIC_RATE": 1,
     "<module> VoiceConnectParams": 1
   }
 }

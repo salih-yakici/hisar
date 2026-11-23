@@ -12,8 +12,7 @@ import { formatDateTime } from "@/lib/format"
 import { useAgentSettings, useSaveAgentSettings } from "../hooks/use-tenant"
 import type { AgentSettings } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
-
-const INSTRUCTIONS_MAX = 4000
+import { INSTRUCTIONS_MAX } from "../schemas"
 
 /**
  * Kurum talimatı (docs/19 §3.1): kurumun BÜTÜN asistanlarına uygulanır (dil, hitap, üslup). Katmanlı talimatta

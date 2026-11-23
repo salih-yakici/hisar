@@ -24,6 +24,7 @@ import type {
   TemplateAudience,
   TenantStatus,
 } from "./types"
+import { POLL, STALE } from "@/lib/query-timing"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {
@@ -50,7 +51,7 @@ export const opsMeQueryOptions = queryOptions({
   queryKey: opsKeys.me,
   queryFn: ({ signal }) => api.get<OpsMe>("/ops/me", { signal }),
   retry: false,
-  staleTime: 60_000,
+  staleTime: STALE.short,
 })
 
 export const applicationsQueryOptions = queryOptions({
@@ -129,12 +130,12 @@ export const setBilling = ({
 export const capacityQueryOptions = queryOptions({
   queryKey: ["ops", "capacity"] as const,
   queryFn: ({ signal }) => api.get<OpsCapacity[]>("/ops/capacity", { signal }),
-  refetchInterval: 10_000,
+  refetchInterval: POLL.slow,
 })
 export const toolsQueryOptions = queryOptions({
   queryKey: opsKeys.tools,
   queryFn: ({ signal }) => api.get<OpsTool[]>("/ops/tools", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** Grafana Explore: bu kurumun son 24 saatlik logları (tenant_id log alanıdır, etiket değil — ADR-016 md. 5). */
@@ -174,7 +175,7 @@ export const assistantHealthQueryOptions = (days: number) =>
   queryOptions({
     queryKey: opsKeys.health(days),
     queryFn: ({ signal }) => api.get<OpsAssistantHealthList>(`/ops/assistant-health?days=${days}`, { signal }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 export const tenantAssistantHealthQueryOptions = (slug: string, days: number) =>
@@ -184,7 +185,7 @@ export const tenantAssistantHealthQueryOptions = (slug: string, days: number) =>
       api.get<OpsTenantAssistantHealth>(`/ops/tenants/${encodeURIComponent(slug)}/assistant-health?days=${days}`, {
         signal,
       }),
-    staleTime: 60_000,
+    staleTime: STALE.short,
   })
 
 /** Kurum kısıtları (ADR-032 › 3b): varsayılan, kuruma özel, etkin; tek seferde en çok 2×. */

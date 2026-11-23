@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { FORMAT_BODY_MAX, TASK_BODY_MAX, TOOL_SCOPES } from "../../schema"
 import type { SkillValues } from "../../schema"
 import { InlineError } from "@/components/shared/inline-error"
+import { formatNumber } from "@/lib/format"
 
 type Form = UseFormReturn<SkillValues>
 export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
@@ -26,7 +27,9 @@ export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
     {
       value: "format" as const,
       label: t("Biçim"),
-      help: t("Kısa üslup yönergesi. Talimata her zaman eklenir; en çok 1500 karakter, ek dosya yok."),
+      help: t("Kısa üslup yönergesi. Talimata her zaman eklenir; en çok {{max}} karakter, ek dosya yok.", {
+        max: formatNumber(FORMAT_BODY_MAX),
+      }),
     },
   ]
   return (

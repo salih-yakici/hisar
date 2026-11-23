@@ -1,0 +1,175 @@
+/**
+ * Kurum kısıtlarının okunur adı, birimi ve tek biçimleyicisi (docs/11). Operatör konsolu bütün kısıtları, kurum
+ * ayarları yalnızca `CUSTOMER_LIMITS`'i gösterir (platform iç ayarları — GPU, giriş sınırı — müşteriye gösterilmez).
+ * 0 değeri "sınırsız" (sayı ve token kısıtları), bayt `formatBytes`.
+ */
+import { formatBytes, formatNumber } from "@/lib/format"
+import { k, translate } from "@/lib/i18n"
+
+type LimitUnit = "count" | "tokens" | "bytes" | "per_minute" | "per_hour" | "per_day" | "days" | "seconds"
+
+const LIMIT_LABELS = {
+  chat_history_tokens: { label: k("Sohbet geçmişi penceresi"), unit: "tokens" },
+  request_input_tokens: { label: k("İstek başına girdi"), unit: "tokens" },
+  request_output_tokens: { label: k("İstek başına çıktı"), unit: "tokens" },
+  agent_max_turns: { label: k("Ajan tur sınırı"), unit: "count" },
+  agent_tool_calls_per_run: { label: k("Koşu başına araç çağrısı (0 = sınırsız)"), unit: "count" },
+  agent_calls_per_tool: { label: k("Koşuda aynı aracın çağrısı (0 = sınırsız)"), unit: "count" },
+  memory_enabled: { label: k("Bellek açık (1/0)"), unit: "count" },
+  memory_items_per_scope: { label: k("Kullanıcı ya da asistan başına not"), unit: "count" },
+  memory_note_chars: { label: k("Notun uzunluğu (karakter)"), unit: "count" },
+  memory_recall_top_k: { label: k("Koşu başında bağlama giren not"), unit: "count" },
+  memory_min_score_pct: { label: k("Bellek benzerlik eşiği (%)"), unit: "count" },
+  memory_retention_days: { label: k("Notun saklama süresi"), unit: "days" },
+  context_summary_trigger_pct: { label: k("Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)"), unit: "count" },
+  context_summary_keep: { label: k("Özetten sonra kalan son ileti"), unit: "count" },
+  context_summary_tokens: { label: k("Özetin en çok uzunluğu"), unit: "tokens" },
+  agent_concurrency: { label: k("Eşzamanlı asistan"), unit: "count" },
+  agent_queue_wait_s: { label: k("Sırada bekleme (sohbet)"), unit: "seconds" },
+  agent_queue_wait_background_s: { label: k("Sırada bekleme (arka plan)"), unit: "seconds" },
+  tool_call_timeout_s: { label: k("Araç zaman aşımı"), unit: "seconds" },
+  context_chunks: { label: k("Aramada en çok parça"), unit: "count" },
+  conversation_messages_max: { label: k("Konuşma başına ileti"), unit: "count" },
+  conversation_retention_days: { label: k("Konuşma saklama"), unit: "days" },
+  team_tpm: { label: k("Dakikada token (kurum)"), unit: "tokens" },
+  team_rpm: { label: k("Dakikada istek (kurum)"), unit: "count" },
+  agent_calls_per_minute: { label: k("Dakikada asistan çağrısı (portal)"), unit: "per_minute" },
+  search_per_minute: { label: k("Dakikada arama"), unit: "per_minute" },
+  upload_per_hour: { label: k("Saatte yükleme"), unit: "per_hour" },
+  eval_runs_per_day: { label: k("Günde değerlendirme"), unit: "count" },
+  collections_per_tenant: { label: k("Koleksiyon"), unit: "count" },
+  documents_per_collection: { label: k("Koleksiyon başına doküman"), unit: "count" },
+  document_max_bytes: { label: k("Doküman boyutu"), unit: "bytes" },
+  chunks_per_tenant: { label: k("Toplam parça"), unit: "count" },
+  assistants_per_tenant: { label: k("Asistan"), unit: "count" },
+  tools_per_assistant: { label: k("Asistan başına araç"), unit: "count" },
+  skills_per_assistant: { label: k("Asistan başına skill"), unit: "count" },
+  assistant_prompt_max_chars: { label: k("Asistan talimatı (karakter)"), unit: "count" },
+  mcp_connections_per_tenant: { label: k("MCP bağlantısı"), unit: "count" },
+  mcp_per_assistant: { label: k("Asistan başına bağlı sistem"), unit: "count" },
+  tools_selected_per_run: { label: k("Çalıştırmada modele verilen araç"), unit: "count" },
+  guardrail_rules_per_tenant: { label: k("Koruma kuralı"), unit: "count" },
+  eval_cases_per_assistant: { label: k("Asistan başına değerlendirme sorusu"), unit: "count" },
+  deleted_retention_days: { label: k("Silinenler'de bekleme"), unit: "days" },
+  users_per_tenant: { label: k("Kullanıcı"), unit: "count" },
+  invites_per_day: { label: k("Günde davet"), unit: "per_day" },
+  tenant_roles_max: { label: k("Kurum rolü"), unit: "count" },
+  tenant_groups_max: { label: k("Grup"), unit: "count" },
+  role_permissions_max: { label: k("Rol başına izin"), unit: "count" },
+  group_sso_values_max: { label: k("Grup başına SSO değeri"), unit: "count" },
+  group_sso_rules_max: { label: k("SSO kuralında koşul"), unit: "count" },
+  group_depth_max: { label: k("Grup ağacının derinliği"), unit: "count" },
+  resource_groups_max: { label: k("Kaynak başına kademe başına grup"), unit: "count" },
+  keys_per_tenant: { label: k("API anahtarı"), unit: "count" },
+  key_create_per_day: { label: k("Günde anahtar oluşturma"), unit: "per_day" },
+  user_monthly_tokens: { label: k("Kişi başına aylık token (0 = sınırsız)"), unit: "tokens" },
+  user_budget_warn_pct: { label: k("Kişiye uyarı eşiği (%)"), unit: "count" },
+  value_minutes_per_run: { label: k("Değer raporu: bir işin önerilen kazancı (dk)"), unit: "count" },
+  stt_file_max_bytes: { label: k("Ses API'si: ses dosyası boyutu"), unit: "bytes" },
+  tts_input_chars: { label: k("Ses API'si: seslendirme metni (karakter)"), unit: "count" },
+  voice_lexicon_entries_per_tenant: { label: k("Ses sözlüğü kaydı"), unit: "count" },
+  voice_profiles_per_tenant: { label: k("Kurum sesi (klon)"), unit: "count" },
+  voice_sample_min_seconds: { label: k("Klon örnek kaydı en az"), unit: "seconds" },
+  voice_sample_max_seconds: { label: k("Klon örnek kaydı en çok"), unit: "seconds" },
+  voice_consent_link_hours: { label: k("Rıza bağlantısının ömrü (saat)"), unit: "count" },
+  voice_synthesis_retention_days: { label: k("Seslendirme kaydı saklama"), unit: "days" },
+  voice_calls_concurrent_per_tenant: { label: k("Aynı anda sesli görüşme"), unit: "count" },
+  voice_call_max_minutes: { label: k("Sesli görüşme üst süresi (dk)"), unit: "count" },
+  voice_call_retention_days: { label: k("Sesli görüşme metni saklama"), unit: "days" },
+  voice_call_analysis: { label: k("Sesli görüşme analizi (1 açık, 0 kapalı)"), unit: "count" },
+  voice_call_turns_max: { label: k("Sesli görüşmede saklanan en çok tur"), unit: "count" },
+  voice_call_transcript_chars: { label: k("Sesli görüşmenin saklanan metni (karakter)"), unit: "count" },
+  voice_design_candidates_per_hour: { label: k("Ses tasarlama: saatte aday"), unit: "count" },
+  voice_batch_files_max: { label: k("Toplu işte en çok kayıt"), unit: "count" },
+  voice_batches_per_tenant: { label: k("Bitmemiş toplu iş"), unit: "count" },
+  voice_batch_retention_days: { label: k("Toplu iş saklama"), unit: "days" },
+  voice_batch_concurrency: { label: k("Aynı anda toplu iş (platform)"), unit: "count" },
+  voice_batch_window_start: { label: k("Gece penceresi başı (saat)"), unit: "count" },
+  voice_batch_window_end: { label: k("Gece penceresi sonu (saat)"), unit: "count" },
+  voice_batch_analysis_chars: { label: k("Analize giden transkript (karakter)"), unit: "count" },
+  tasks_per_tenant: { label: k("Görev (0 = kurumda kapalı)"), unit: "count" },
+  tasks_per_user: { label: k("Kullanıcı başına görev"), unit: "count" },
+  task_runs_per_day: { label: k("Günde görev koşusu"), unit: "count" },
+  task_triggers_per_hour: { label: k("Görev başına saatte olay"), unit: "count" },
+  task_approval_ttl_s: { label: k("Görev onayının ömrü"), unit: "seconds" },
+  task_failures_to_pause: { label: k("Kaç hatada görev dursun (1–5)"), unit: "count" },
+  task_auto_writes_per_run: { label: k("Kademe 3: koşu başına onaysız yazma"), unit: "count" },
+  task_auto_writes_per_day: { label: k("Kademe 3: günde onaysız yazma"), unit: "count" },
+  task_auto_dedupe_h: { label: k("Kademe 3: aynı işlem tekrar koruması (saat)"), unit: "count" },
+  subtasks_per_run: { label: k("Koşu başına alt görev (0 = sınırsız)"), unit: "count" },
+  run_token_budget: { label: k("Koşu başına jeton bütçesi (0 = sınırsız)"), unit: "tokens" },
+  subtask_output_chars: { label: k("Alt görev sonucunun uzunluğu (karakter)"), unit: "count" },
+  task_auto_failures_to_lower: { label: k("Kademe 3: kaç hatada iner"), unit: "count" },
+  task_autonomy_min_score: { label: k("Kademe 3: ölçüm en az (%)"), unit: "count" },
+  task_autonomy_max_unstable_pct: { label: k("Kademe 3: kararsız en çok (%)"), unit: "count" },
+  task_autonomy_min_repeats: { label: k("Kademe 3: ölçüm tekrarı en az"), unit: "count" },
+  task_autonomy_eval_max_age_days: { label: k("Kademe 3: ölçüm yaşı en çok"), unit: "days" },
+  task_autonomy_cases_per_tool: { label: k("Kademe 3: araç başına soru"), unit: "count" },
+  task_full_min_days: { label: k("Kademe 4: kademe 3'te en az"), unit: "days" },
+  task_full_min_auto_writes: { label: k("Kademe 4: en az onaysız yazma"), unit: "count" },
+  task_full_max_failure_pct: { label: k("Kademe 4: hata en çok (%)"), unit: "count" },
+  task_full_max_lowerings: { label: k("Kademe 4: iniş en çok"), unit: "count" },
+  task_full_min_score: { label: k("Kademe 4: ölçüm en az (%)"), unit: "count" },
+  task_full_autonomy_allowed: { label: k("Kademe 4 izinli (1/0)"), unit: "count" },
+  task_tpm: { label: k("Görev: dakikada token"), unit: "tokens" },
+  task_run_max_spend_cents: { label: k("Görev: harcama sınırı (kuruş)"), unit: "count" },
+  task_memory_items: { label: k("Görev belleği: en çok kayıt"), unit: "count" },
+} as const
+
+type LimitKey = keyof typeof LIMIT_LABELS
+
+const isLimitKey = (key: string): key is LimitKey => key in LIMIT_LABELS
+
+/** Kısıtın okunur adı (çevrilmiş); bilinmeyen anahtar olduğu gibi. */
+export const limitLabel = (key: string) => (isLimitKey(key) ? translate(LIMIT_LABELS[key].label) : key)
+
+/** Müşteriye gösterilen kısıtlar; sıra = ekrandaki sıra. */
+const CUSTOMER_LIMITS: readonly LimitKey[] = [
+  "request_output_tokens",
+  "request_input_tokens",
+  "keys_per_tenant",
+  "key_create_per_day",
+  "users_per_tenant",
+  "invites_per_day",
+  "agent_calls_per_minute",
+  "agent_concurrency",
+  "search_per_minute",
+  "collections_per_tenant",
+  "documents_per_collection",
+  "document_max_bytes",
+  "upload_per_hour",
+]
+
+/** Tek biçimleyici: birimiyle, seçili dilde; 0 sayı / token kısıtında "sınırsız". */
+export function formatLimit(key: string, value: number): string {
+  const unit: LimitUnit = isLimitKey(key) ? LIMIT_LABELS[key].unit : "count"
+  if (value === 0 && (unit === "count" || unit === "tokens")) return translate("sınırsız")
+  const n = formatNumber(value)
+  switch (unit) {
+    case "tokens":
+      return `${n}\u00a0${translate("token")}`
+    case "bytes":
+      return formatBytes(value)
+    case "per_minute":
+      return `${n}\u00a0/\u00a0${translate("dakika")}`
+    case "per_hour":
+      return `${n}\u00a0/\u00a0${translate("saat")}`
+    case "per_day":
+      return `${n}\u00a0/\u00a0${translate("gün")}`
+    case "days":
+      return translate("{{n}} gün", { n })
+    case "seconds":
+      return translate("{{n}} sn", { n })
+    default:
+      return n
+  }
+}
+
+/** Kurum ayarlarındaki kısıt satırları: yalnızca müşteriye açık ve yanıtta olanlar. */
+export function customerLimits(limits: Record<string, number>) {
+  return CUSTOMER_LIMITS.filter((key) => key in limits).map((key) => ({
+    key,
+    label: LIMIT_LABELS[key].label,
+    value: formatLimit(key, limits[key]),
+  }))
+}

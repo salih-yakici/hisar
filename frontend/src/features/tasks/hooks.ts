@@ -33,6 +33,7 @@ import {
   tasksQueryOptions,
   updateTask,
 } from "./api"
+import { POLL } from "@/lib/query-timing"
 
 const LIVE = new Set(["queued", "running"])
 /** Liste: bir görevin son koşusu sürerken 5 sn'de bir yenilenir (rozet kendiliğinden değişir); `idleMs` verilirse
@@ -40,7 +41,7 @@ const LIVE = new Set(["queued", "running"])
 export const useTasks = (idleMs: number | false = false) =>
   useQuery({
     ...tasksQueryOptions,
-    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? 5000 : idleMs),
+    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? POLL.running : idleMs),
   })
 export const useTask = (id: string) => useQuery(taskQueryOptions(id))
 /** Görevi yeniden okur (tetik görevi durdurduysa nedeni görünsün). */
@@ -54,9 +55,9 @@ export const useTaskRuns = (id: string, waiting = false) =>
   useQuery({
     ...taskRunsQueryOptions(id),
     refetchInterval: (q) => {
-      if (waiting) return 2000
+      if (waiting) return POLL.active
       const runs = q.state.data
-      return !runs?.length || runs.some((r) => LIVE.has(r.status)) ? 5000 : false
+      return !runs?.length || runs.some((r) => LIVE.has(r.status)) ? POLL.running : false
     },
   })
 /** Koşu sürerken 3 sn'de bir; onay beklerken 15 sn; bitince durur. */
@@ -65,15 +66,15 @@ export const useTaskTranscript = (id: string, runId: string) =>
     ...taskTranscriptQueryOptions(id, runId),
     refetchInterval: (q) => {
       const status = q.state.data?.status
-      if (status === "queued" || status === "running" || !status) return 3000
-      return status === "requires_action" ? 15000 : false
+      if (status === "queued" || status === "running" || !status) return POLL.active
+      return status === "requires_action" ? POLL.slow : false
     },
   })
 export const useTaskTemplates = (enabled: boolean) => useQuery({ ...taskTemplatesQueryOptions, enabled })
 export const useTaskAssistants = () => useQuery(taskAssistantsQueryOptions)
 export const useTaskAutonomy = (id: string, enabled: boolean) => useQuery({ ...taskAutonomyQueryOptions(id), enabled })
 /** Onay kutusu 15 sn'de bir yenilenir (görev arka planda durup onay isteyebilir). */
-export const useTaskApprovals = () => useQuery({ ...taskApprovalsQueryOptions, refetchInterval: 15_000 })
+export const useTaskApprovals = () => useQuery({ ...taskApprovalsQueryOptions, refetchInterval: POLL.slow })
 
 function useTaskMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {
   const queryClient = useQueryClient()

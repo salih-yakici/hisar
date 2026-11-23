@@ -13,8 +13,8 @@ import type { MediaSupport, Participant, PipecatClientOptions, Tracks, Transport
 import { decodeFrame, encodeAudio, encodeMessage } from "./frames"
 import { levelOf } from "./level"
 import { pcmToFloat } from "./pcm"
+import { SPEECH_SAMPLE_RATE } from "@/lib/voice"
 
-export const MIC_RATE = 16_000
 const WORKLET_URL = "/voice-call/mic-worklet.js"
 
 /** voice-agent'ın WebSocket kapanış kodları (docs/03). */
@@ -255,7 +255,7 @@ export class HisarVoiceTransport extends Transport {
     const node = new AudioWorkletNode(ctx, "hisar-mic")
     node.port.onmessage = (ev: MessageEvent<ArrayBuffer>) => {
       if (this._state !== "ready" || !this.micOn) return
-      this.send(encodeAudio(ev.data, MIC_RATE))
+      this.send(encodeAudio(ev.data, SPEECH_SAMPLE_RATE))
       this._callbacks.onLocalAudioLevel?.(levelOf(new Int16Array(ev.data), 0x8000))
     }
     ctx.createMediaStreamSource(this.stream!).connect(node)

@@ -1,6 +1,15 @@
 import { z } from "zod"
 
 import { k } from "@/lib/i18n"
+import { limitError } from "@/lib/form-errors"
+
+/** Kurum bütçesi, gerekçe, kategori ve merkezi sözlük sınırları (backend ile aynı). */
+const BUDGET_MAX = 1_000_000_000
+const REASON_MIN = 3
+const REASON_MAX = 300
+const CATEGORY_MAX = 40
+const TERM_MAX = 80
+const READING_MAX = 200
 
 /** Kurum fiyatı (ADR-030): arayüzde indirim yüzdesi, API'de çarpan (1 − indirim/100). Backend OpsBillingIn:
  * 0 < çarpan ≤ 10; arayüz −100 … 95 indirimle sınırlar (en çok 2 kat, en az %5 ödeme). Boş bütçe = sınırsız. */
@@ -17,7 +26,7 @@ export const billingSchema = z.object({
     .string()
     .trim()
     .refine((v) => v === "" || (Number.isFinite(number(v)) && number(v) >= 0), k("Boş bırak ya da 0 veya üstü gir."))
-    .refine((v) => v === "" || number(v) <= 1_000_000_000, k("En fazla 1.000.000.000.")),
+    .refine((v) => v === "" || number(v) <= BUDGET_MAX, limitError(k("En fazla {{max}}."), BUDGET_MAX)),
 })
 
 export type BillingInput = z.input<typeof billingSchema>
@@ -42,7 +51,11 @@ const price = z
 export const priceSchema = z.object({
   priceIn: price,
   priceOut: price,
-  reason: z.string().trim().min(3, k("Gerekçe en az 3 karakter.")).max(300, k("Gerekçe en fazla 300 karakter.")),
+  reason: z
+    .string()
+    .trim()
+    .min(REASON_MIN, limitError(k("Gerekçe en az {{min}} karakter."), REASON_MIN))
+    .max(REASON_MAX, limitError(k("Gerekçe en fazla {{max}} karakter."), REASON_MAX)),
 })
 
 export type PriceInput = z.input<typeof priceSchema>
@@ -63,7 +76,10 @@ export const templateFormSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/, k("Küçük harf, rakam ve tire; 3–50 karakter (ör. satin-alma).")),
   name: z.string().trim().min(1, k("Şablonun adını yaz.")),
   description: z.string().trim().min(1, k("Kartta görünecek kısa açıklamayı yaz.")),
-  category: z.string().trim().max(40, k("En fazla 40 karakter.")),
+  category: z
+    .string()
+    .trim()
+    .max(CATEGORY_MAX, limitError(k("En fazla {{max}} karakter."), CATEGORY_MAX)),
   example_questions: z.string(),
   system_prompt: z.string().trim().min(1, k("Asistanın talimatını yaz.")),
 })
@@ -106,8 +122,16 @@ export function toTemplateDocument(
 export const CENTRAL_DOMAINS = ["kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime"] as const
 
 export const centralLexiconSchema = z.object({
-  term: z.string().trim().min(1, k("Yazılışı gir.")).max(80, k("Yazılış en fazla 80 karakter.")),
-  reading: z.string().trim().min(1, k("Nasıl okunacağını yaz.")).max(200, k("Okunuş en fazla 200 karakter.")),
+  term: z
+    .string()
+    .trim()
+    .min(1, k("Yazılışı gir."))
+    .max(TERM_MAX, limitError(k("Yazılış en fazla {{max}} karakter."), TERM_MAX)),
+  reading: z
+    .string()
+    .trim()
+    .min(1, k("Nasıl okunacağını yaz."))
+    .max(READING_MAX, limitError(k("Okunuş en fazla {{max}} karakter."), READING_MAX)),
   caseSensitive: z.boolean(),
   stem: z.boolean(),
   domain: z.enum(CENTRAL_DOMAINS),

@@ -3,7 +3,7 @@
  * Neden: Whisper'ın sunucusu (vLLM) webm çözmek için imajdaki FFmpeg'e bağlı; WAV her durumda çözülür ve 16 kHz
  * Whisper'ın kendi örnekleme hızı (yükleme de küçülür). Yalnızca tarayıcının kendi Web Audio API'si.
  */
-export const STT_SAMPLE_RATE = 16_000
+import { SPEECH_SAMPLE_RATE } from "@/lib/voice"
 
 /** Kaydın kalitesi (örnek kayıt için): süre, tepe ve ortalama seviye. */
 export interface RecordingQuality {
@@ -37,22 +37,22 @@ export async function recordingToWavWithQuality(
 ): Promise<{ file: File; quality: RecordingQuality }> {
   const samples = await resample(blob)
   return {
-    file: new File([encodeWav(samples, STT_SAMPLE_RATE)], name, { type: "audio/wav" }),
-    quality: measure(samples, STT_SAMPLE_RATE),
+    file: new File([encodeWav(samples, SPEECH_SAMPLE_RATE)], name, { type: "audio/wav" }),
+    quality: measure(samples, SPEECH_SAMPLE_RATE),
   }
 }
 
 /** Kayıt → WAV dosyası (decodeAudioData + OfflineAudioContext ile yeniden örnekleme). */
 export async function recordingToWav(blob: Blob, name = "kayit.wav"): Promise<File> {
-  return new File([encodeWav(await resample(blob), STT_SAMPLE_RATE)], name, { type: "audio/wav" })
+  return new File([encodeWav(await resample(blob), SPEECH_SAMPLE_RATE)], name, { type: "audio/wav" })
 }
 
 async function resample(blob: Blob): Promise<Float32Array> {
   const decoder = new AudioContext()
   try {
     const decoded = await decoder.decodeAudioData(await blob.arrayBuffer())
-    const length = Math.max(1, Math.ceil(decoded.duration * STT_SAMPLE_RATE))
-    const offline = new OfflineAudioContext(1, length, STT_SAMPLE_RATE)
+    const length = Math.max(1, Math.ceil(decoded.duration * SPEECH_SAMPLE_RATE))
+    const offline = new OfflineAudioContext(1, length, SPEECH_SAMPLE_RATE)
     const source = offline.createBufferSource()
     source.buffer = decoded
     source.connect(offline.destination)

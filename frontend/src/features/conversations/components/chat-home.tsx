@@ -29,6 +29,8 @@ import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
 import { fold } from "./fold"
 import { GENERAL_VALUE } from "./target-picker"
+import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 const COLLECTION_PREFIX = "collection:"
 
@@ -116,9 +118,9 @@ export function ChatHome({
       avatar={current?.avatar}
       seed={
         target.kind === "general"
-          ? "general-assistant"
+          ? GENERAL_ASSISTANT
           : target.kind === "collection"
-            ? "document-assistant"
+            ? DOCUMENT_ASSISTANT
             : (current?.slug ?? value)
       }
       name={speakerName}
@@ -131,7 +133,7 @@ export function ChatHome({
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
       : null
 
-  const [query, setQuery] = useSessionState("sohbet:gecmis-ara", "")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.chatHistorySearch, "")
   const words = fold(query).split(/\s+/).filter(Boolean)
   const shown = words.length
     ? history.data?.filter((c) => {

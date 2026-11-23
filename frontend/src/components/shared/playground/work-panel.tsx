@@ -8,6 +8,7 @@ import { RunDetails } from "@/components/shared/playground/run-details"
 import { clock } from "@/components/shared/playground/run-details-model"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { citedNumbers } from "@/lib/answer-format"
+import { SECOND_MS } from "@/lib/query-timing"
 
 function useElapsed(running: boolean): number {
   const [seconds, setSeconds] = useState(0)
@@ -16,7 +17,7 @@ function useElapsed(running: boolean): number {
     const started = Date.now()
     const tick = () => setSeconds(Math.floor((Date.now() - started) / 1000))
     tick()
-    const timer = setInterval(tick, 1000)
+    const timer = setInterval(tick, SECOND_MS)
     return () => clearInterval(timer)
   }, [running])
   return seconds

@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { numberFormat } from "@/lib/format"
 import { useResetTenantLimit, useSetTenantLimit } from "../hooks"
 import type { OpsLimit } from "../types"
-import { LABELS, show } from "./limit-labels"
+import { formatLimit, limitLabel } from "@/lib/limits/labels"
 import { InlineError } from "@/components/shared/inline-error"
 
 /** Kısıtı değiştir ya da önerilene dön: tek seferde en çok iki katı, gerekçe zorunlu (denetim kaydı). */
@@ -41,7 +41,7 @@ export function LimitDialog({
   const parsed = Number(value)
   const invalid = !reset && (!Number.isInteger(parsed) || parsed < 0 || parsed > row.max_allowed)
   const short = reason.trim().length < 3
-  const label = t(LABELS[row.key]?.[0] ?? row.key)
+  const label = limitLabel(row.key)
   const submit = () => {
     const done = () => {
       toast.success(t("{{label}} güncellendi.", { label }))
@@ -64,10 +64,10 @@ export function LimitDialog({
             <DialogTitle>{reset ? t("{{label}}: varsayılana dön", { label }) : label}</DialogTitle>
             <DialogDescription>
               {reset
-                ? t("Kurum platform varsayılanını ({{value}}) izler.", { value: show(row.key, row.default) })
+                ? t("Kurum platform varsayılanını ({{value}}) izler.", { value: formatLimit(row.key, row.default) })
                 : t("Şu an {{current}}. Tek seferde en çok {{max}}.", {
-                    current: show(row.key, row.effective),
-                    max: show(row.key, row.max_allowed),
+                    current: formatLimit(row.key, row.effective),
+                    max: formatLimit(row.key, row.max_allowed),
                   })}
             </DialogDescription>
           </DialogHeader>

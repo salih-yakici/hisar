@@ -14,8 +14,7 @@ import { cn } from "cn"
 import { useGeneralAssistant, useSaveGeneralAssistant } from "../hooks/use-tenant"
 import type { GeneralAssistant } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
-
-const INSTRUCTIONS_MAX = 4000
+import { INSTRUCTIONS_MAX } from "../schemas"
 
 /**
  * Yerleşik genel asistan (ADR-037): Sohbet ekranındaki dokümansız asistan. Kurum yöneticisi kapatabilir ve kurum

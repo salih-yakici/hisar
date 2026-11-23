@@ -22,8 +22,8 @@ import type { ScanWarning, TenantSkill } from "../../api"
 import { usePublishSkill, useSkillScan, useSkillVersion } from "../../hooks/use-skills"
 import { SkillDiff } from "./versions"
 import { InlineError } from "@/components/shared/inline-error"
+import { PUBLISH_NOTE_MAX } from "@/lib/publish"
 
-const NOTE_MAX = 500
 // --- yaşam döngüsü --------------------------------------------------------------------------------------------
 export function SkillLifecycleStrip({ skill, formDirty }: { skill: TenantSkill; formDirty: boolean }) {
   const { t } = useTranslation()
@@ -143,7 +143,7 @@ function PublishSkillDialog({
           <Textarea
             id={noteId}
             rows={2}
-            maxLength={NOTE_MAX}
+            maxLength={PUBLISH_NOTE_MAX}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t("ör. Durum adları için statusCategory kuralı eklendi.")}

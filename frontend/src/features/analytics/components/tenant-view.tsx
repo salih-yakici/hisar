@@ -26,6 +26,7 @@ import { RankBars } from "./kit/rank-bars"
 import { TopicBlocks } from "./kit/topic-blocks"
 import { ActivityGrid, BurnChart, ChannelChart, peakOf } from "./overview/charts"
 import { daysBetween } from "@/lib/dates"
+import { BUDGET_WARN } from "@/lib/health-thresholds"
 
 export type OutcomeKind = "answered" | "not_found" | "error"
 type Metric = "use" | "answered" | "satisfaction"
@@ -155,7 +156,7 @@ export function TenantView({
             u.monthly_budget
               ? {
                   text: t("bütçe %{{p}} dolu", { p: Math.round((u.month_spend / u.monthly_budget) * 100) }),
-                  tone: u.month_spend >= u.monthly_budget * 0.9 ? "bad" : "neutral",
+                  tone: u.month_spend >= u.monthly_budget * BUDGET_WARN ? "bad" : "neutral",
                 }
               : undefined
           }

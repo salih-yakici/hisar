@@ -18,6 +18,9 @@ import { embedSnippets } from "../embed-snippets"
 import { useEmbed, useSaveEmbed } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
 
+/** İzinli adres sayısının üst sınırı (sunucu da uygular). */
+const ORIGINS_MAX = 10
+
 /** "Uygulamana göm" (docs/10, ADR-020): izin + izinli adresler + sunucu ve sayfa kodu. Yalnızca owner/admin. */
 export function EmbedPanel({ assistant }: { assistant: Assistant }) {
   const q = useEmbed(assistant.id)
@@ -105,7 +108,9 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
         <FormField
           id="embed-addresses"
           label={t("İzinli adresler")}
-          help={t("Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla 10.")}
+          help={t("Her satıra bir adres: https://ik.firma.com ya da https://*.firma.com. En fazla {{max}}.", {
+            max: ORIGINS_MAX,
+          })}
           error={save.isError ? errorMessage(save.error) : undefined}
         >
           {(aria) => (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { SECOND_MS } from "@/lib/query-timing"
 
 export type RecorderState = "idle" | "recording" | "denied" | "unsupported"
 
@@ -46,7 +47,7 @@ export function useRecorder(maxSeconds = 300) {
           if (s + 1 >= maxSeconds) recorder.current?.stop()
           return s + 1
         })
-      }, 1000)
+      }, SECOND_MS)
     },
     [maxSeconds, release]
   )

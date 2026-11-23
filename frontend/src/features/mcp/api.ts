@@ -19,6 +19,7 @@ import type {
   ToolRuleTestInput,
   ToolRuleTestResult,
 } from "./types"
+import { POLL, STALE } from "@/lib/query-timing"
 
 export const mcpKeys = {
   catalog: ["mcp", "catalog"] as const,
@@ -66,17 +67,16 @@ export const tryApi = ({ id, name, args }: { id: string; name: string; args: Rec
 export const catalogQueryOptions = queryOptions({
   queryKey: mcpKeys.catalog,
   queryFn: ({ signal }) => api.get<McpCard[]>("/mcp/catalog", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** LiteLLM sunucusu kurulurken (202, `provisioning`) liste bu aralıkla yoklanır (DZ3 A3). */
-export const PROVISION_POLL_MS = 3000
 
 export const connectionsQueryOptions = queryOptions({
   queryKey: mcpKeys.connections,
   queryFn: ({ signal }) => api.get<McpConnection[]>("/mcp/connections", { signal }),
   refetchInterval: (query) =>
-    query.state.data?.some((c) => c.provision_status === "provisioning") ? PROVISION_POLL_MS : false,
+    query.state.data?.some((c) => c.provision_status === "provisioning") ? POLL.active : false,
   refetchIntervalInBackground: false,
 })
 

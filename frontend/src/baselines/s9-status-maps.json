@@ -8,17 +8,11 @@
   "features/analytics/runs.ts": {
     "FINISHES Record<string,": 1
   },
-  "features/assistants/components/assistants-list.tsx": {
-    "ACCESS_LABEL Record<string,": 1
-  },
   "features/assistants/components/lifecycle/diff-view.tsx": {
     "settingLabel Record<string,": 1
   },
   "features/assistants/components/satisfaction.tsx": {
     "REASON_LABELS Record<string,": 1
-  },
-  "features/collections/components/collection-card.tsx": {
-    "ACCESS_LABEL Record<string,": 1
   },
   "features/collections/components/documents-table.tsx": {
     "TYPE_LABEL Record<string,": 1
@@ -28,9 +22,6 @@
   },
   "features/evaluations/components/run-results.tsx": {
     "VERDICT Record<string,": 1
-  },
-  "features/ops/components/limit-labels.ts": {
-    "LABELS Record<string,": 1
   },
   "features/ops/components/prices-panel.tsx": {
     "KIND Record<string,": 1

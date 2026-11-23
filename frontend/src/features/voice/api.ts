@@ -24,6 +24,7 @@ import type {
   VoiceProfile,
   VoiceProfileInput,
 } from "./types"
+import { STALE } from "@/lib/query-timing"
 
 export const voiceKeys = {
   availability: ["voice", "availability"] as const,
@@ -42,13 +43,13 @@ export const voiceKeys = {
 export const availabilityQueryOptions = queryOptions({
   queryKey: voiceKeys.availability,
   queryFn: ({ signal }) => api.get<VoiceAvailability>("/voice/availability", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 export const voicesQueryOptions = queryOptions({
   queryKey: voiceKeys.voices,
   queryFn: ({ signal }) => api.get<Voice[]>("/voice/voices", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** Okunuş önizlemesi: model çağrısı yok; aynı metin önbellekten. */
@@ -56,7 +57,7 @@ export const readingQueryOptions = (text: string) =>
   queryOptions({
     queryKey: voiceKeys.reading(text),
     queryFn: ({ signal }) => api.post<Reading>("/voice/normalize", { input: text }, { signal }),
-    staleTime: Infinity,
+    staleTime: STALE.immutable,
   })
 
 export const synthesize = (settings: SpeechSettings) =>
@@ -135,7 +136,7 @@ export const consentQueryOptions = (token: string) =>
     queryKey: voiceKeys.consent(token),
     queryFn: ({ signal }) => api.get<ConsentView>("/voice/consent", { signal, headers: consentHeaders(token) }),
     retry: false,
-    staleTime: Infinity,
+    staleTime: STALE.immutable,
   })
 
 export const verifyPhrase = ({ token, file }: { token: string; file: File }) =>
@@ -166,7 +167,7 @@ export const transcriptQueryOptions = (batch: string, item: string) =>
     queryKey: voiceKeys.transcript(batch, item),
     queryFn: ({ signal }) =>
       api.get<BatchTranscript>(`${batchPath(batch)}/items/${encodeURIComponent(item)}/transcript`, { signal }),
-    staleTime: Infinity,
+    staleTime: STALE.immutable,
   })
 
 export const createBatch = (body: BatchInput) => api.post<Batch>("/voice/batches", body)

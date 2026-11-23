@@ -15,6 +15,9 @@ import { emptyOp, ManualOperations } from "./api-connection/manual-operations"
 import { OperationPicker } from "./api-connection/operation-picker"
 import { InlineError } from "@/components/shared/inline-error"
 
+/** OpenAPI dosyasının üst sınırı. */
+const SPEC_MAX_MB = 2
+
 type Source = "url" | "file" | "text" | "manual"
 /** REST API bağla (ADR-051): OpenAPI (adres, dosya, metin) ya da elle uç → önizleme → seçim → bağla. */
 export function ApiConnectForm({ onDone }: { onDone: () => void }) {
@@ -88,8 +91,8 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
 
   const readFile = (file: File | undefined) => {
     if (!file) return
-    if (file.size > 2_000_000) {
-      toast.error(t("Spec en çok 2 MB olabilir."))
+    if (file.size > SPEC_MAX_MB * 1_000_000) {
+      toast.error(t("Spec en çok {{max}} MB olabilir.", { max: SPEC_MAX_MB }))
       return
     }
     void file.text().then((text) => {

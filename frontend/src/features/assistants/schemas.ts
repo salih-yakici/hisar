@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { k, translate } from "@/lib/i18n"
 import { formatNumber } from "@/lib/format"
+import { DEFAULT_VOICE } from "@/lib/voice"
 
 /** Talimat sınırının varsayılanı; kurumun değeri /tenants/me limits.assistant_prompt_max_chars (sunucu da uygular). */
 export const PROMPT_MAX_DEFAULT = 20000
@@ -11,6 +12,9 @@ const promptField = (max: number) =>
     .trim()
     .min(1, k("Talimat boş olamaz."))
     .max(max, translate("En fazla {{max}} karakter.", { max: formatNumber(max) }))
+
+/** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
+export const CHECKLIST_MAX = 10
 
 /** Backend AssistantCreateIn / AssistantUpdateIn ile hizalı. */
 export const forkSchema = z.object({
@@ -82,7 +86,7 @@ export const wizardSchema = z.object({
     // Kalite kontrol listesi (S6b): satır başına bir madde; görüşme analizinde madde madde değerlendirilir
     checklist: z
       .string()
-      .refine((v) => checklistItems(v).length <= 10, k("En çok 10 madde yaz (satır başına bir madde)."))
+      .refine((v) => checklistItems(v).length <= CHECKLIST_MAX, k("En çok 10 madde yaz (satır başına bir madde)."))
       .refine((v) => checklistItems(v).every((x) => x.length <= 200), k("Her madde en fazla 200 karakter.")),
   }),
   api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
@@ -153,7 +157,7 @@ export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
 /** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
 export const VOICE_OFF: WizardValues["voice"] = {
   enabled: false,
-  voice: "varsayilan",
+  voice: DEFAULT_VOICE,
   greeting: "",
   interruptions: true,
   silence_s: 20,

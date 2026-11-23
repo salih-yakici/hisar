@@ -12,6 +12,7 @@ import type {
   TenantRole,
   User,
 } from "./types"
+import { STALE } from "@/lib/query-timing"
 
 const enc = encodeURIComponent
 /** Grup adı ağaçtaki yolu (YT3): segmentler ayrı kodlanır, `/` kalır (uç yolu `{name:path}`). */
@@ -31,7 +32,7 @@ export const accessKeys = {
 export const permissionsQueryOptions = queryOptions({
   queryKey: accessKeys.permissions,
   queryFn: ({ signal }) => api.get<PermissionInfo[]>("/settings/permissions", { signal }),
-  staleTime: 5 * 60_000, // katalog sürümle değişir
+  staleTime: STALE.catalog, // katalog sürümle değişir
 })
 
 export const rolesQueryOptions = queryOptions({

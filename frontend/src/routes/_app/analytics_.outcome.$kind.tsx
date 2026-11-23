@@ -15,7 +15,7 @@ import { DrillHeader } from "@/features/analytics/components/kit/drill-header"
 import { RankBars } from "@/features/analytics/components/kit/rank-bars"
 import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-health"
 import { usePatterns } from "@/features/analytics/hooks/use-patterns"
-import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
+import { RANGES, rangeFor, type RangeKey, DEFAULT_RANGE } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { dateFormat, formatNumber, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -65,7 +65,7 @@ function OutcomePage() {
   const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const range = search.range ?? "30d"
+  const range = search.range ?? DEFAULT_RANGE
   const health = useAssistantHealth(range, canManage)
   const patterns = usePatterns(range, search.assistant)
   const { start, end } = rangeFor(range)

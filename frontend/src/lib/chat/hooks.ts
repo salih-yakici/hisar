@@ -17,6 +17,7 @@ import {
   turnsOf,
 } from "@/lib/chat/api"
 import type { MessageFeedback, FeedbackInput, ConversationTarget } from "@/lib/chat/api"
+import { POLL } from "@/lib/query-timing"
 
 /** Koşu bitince (`pending` false olunca) yeniden okunur: uyarı güncel kalır. */
 export function useMyUsage(pending: boolean) {
@@ -143,7 +144,7 @@ export function useSecondApproval(actionId: string, enabled: boolean) {
   return useQuery({
     ...secondApprovalQueryOptions(actionId),
     enabled,
-    refetchInterval: (q) => (q.state.data?.state === "pending" ? 10_000 : false),
+    refetchInterval: (q) => (q.state.data?.state === "pending" ? POLL.slow : false),
   })
 }
 

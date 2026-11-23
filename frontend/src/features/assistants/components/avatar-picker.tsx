@@ -6,24 +6,30 @@ import { cn } from "cn"
 import { AssistantAvatar, PRESET_AVATARS } from "@/components/shared/assistant-avatar"
 import { Button } from "@/components/ui/button"
 import { errorMessage } from "@/lib/errors"
-import { k } from "@/lib/i18n"
+import { k, translate } from "@/lib/i18n"
 import { InlineError } from "@/components/shared/inline-error"
 import { blobUrl } from "@/lib/download"
 
-const MAX_BYTES = 1024 * 1024
+const MAX_MB = 1
+const MAX_BYTES = MAX_MB * 1024 * 1024
 const MIN_SIDE = 256
 const MAX_ASPECT = 1.25
 const TYPES = ["image/png", "image/jpeg", "image/webp"]
 
 /** Yükleme standartları (ADR-039) — sunucu da aynı kuralla denetler. */
-export const AVATAR_RULES = k(
-  "PNG, JPEG ya da WebP · en fazla 1 MB · en az 256×256 piksel · kareye yakın. Görsel kare kırpılır."
-)
+const avatarRules = () =>
+  translate(
+    "PNG, JPEG ya da WebP · en fazla {{max}} MB · en az {{min}}×{{min}} piksel · kareye yakın. Görsel kare kırpılır.",
+    {
+      max: MAX_MB,
+      min: MIN_SIDE,
+    }
+  )
 
 /** Seçilen dosyayı sunucuya göndermeden denetler (hızlı geri bildirim); kabul edilirse null. */
 export async function checkAvatarFile(file: File): Promise<string | null> {
   if (!TYPES.includes(file.type)) return k("Yalnızca PNG, JPEG ya da WebP görsel yüklenebilir.")
-  if (file.size > MAX_BYTES) return k("Görsel en fazla 1 MB olabilir.")
+  if (file.size > MAX_BYTES) return translate("Görsel en fazla {{max}} MB olabilir.", { max: MAX_MB })
   const size = await new Promise<{ w: number; h: number } | null>((resolve) => {
     const url = blobUrl(file)
     const img = new Image()
@@ -38,7 +44,8 @@ export async function checkAvatarFile(file: File): Promise<string | null> {
     img.src = url
   })
   if (!size) return k("Görsel okunamadı.")
-  if (Math.min(size.w, size.h) < MIN_SIDE) return k("Görsel en az 256×256 piksel olmalı.")
+  if (Math.min(size.w, size.h) < MIN_SIDE)
+    return translate("Görsel en az {{min}}×{{min}} piksel olmalı.", { min: MIN_SIDE })
   if (Math.max(size.w, size.h) / Math.min(size.w, size.h) > MAX_ASPECT) return k("Görsel kareye yakın olmalı.")
   return null
 }
@@ -136,7 +143,7 @@ export function AvatarPicker({
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">{t(AVATAR_RULES)}</p>
+          <p className="text-xs text-muted-foreground">{avatarRules()}</p>
           {(fileError || error != null) && (
             <InlineError className="text-xs">{fileError ? t(fileError) : errorMessage(error)}</InlineError>
           )}

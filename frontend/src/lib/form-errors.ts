@@ -2,7 +2,8 @@ import type { FieldValues, Path, UseFormReturn } from "react-hook-form"
 
 import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
-import { k } from "@/lib/i18n"
+import { formatNumber } from "@/lib/format"
+import { k, translate } from "@/lib/i18n"
 
 /**
  * Sunucu hatasını forma düşürür: alanla ilgili kodlar o alanın altına, validation_error
@@ -30,3 +31,11 @@ export function applyServerError<T extends FieldValues>(
   }
   form.setError("root", { message: errorMessage(error) })
 }
+
+/**
+ * zod sınır iletisi (S11): sınır metne gömülmez, `{{max}}` / `{{min}}` yer tutucusuyla seçili dilde ve doğrulama
+ * anında çevrilir. Kullanım: `.max(NAME_MAX, limitError(k("En fazla {{max}} karakter."), NAME_MAX))`.
+ */
+export const limitError = (key: string, limit: number) => ({
+  error: () => translate(key, { max: formatNumber(limit), min: formatNumber(limit) }),
+})

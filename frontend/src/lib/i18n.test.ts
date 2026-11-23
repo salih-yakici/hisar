@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/api-error"
 import { errorMessage } from "@/lib/errors"
 import { formatBytes, formatNumber } from "@/lib/format"
 import { currentLanguage, i18next, setLanguage } from "@/lib/i18n"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 describe("dil seçimi (ADR-023)", () => {
   afterEach(async () => {
@@ -19,7 +20,7 @@ describe("dil seçimi (ADR-023)", () => {
 
   it("İngilizcede çeviri, çoğul, biçim ve hata iletisi; seçim hatırlanır", async () => {
     await setLanguage("en")
-    expect(localStorage.getItem("hisar.lang")).toBe("en")
+    expect(localStorage.getItem(STORAGE_KEYS.language)).toBe("en")
     expect(document.documentElement.lang).toBe("en")
     expect(i18next.t("Koleksiyon oluştur")).toBe("Create collection")
     expect(i18next.t("{{count}} koleksiyon", { count: 1 })).toBe("1 collection")

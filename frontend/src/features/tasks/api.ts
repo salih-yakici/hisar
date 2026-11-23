@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { components } from "@/lib/api-types.gen"
+import { STALE } from "@/lib/query-timing"
 
 export type Task = components["schemas"]["TaskOut"]
 export type TaskInput = components["schemas"]["TaskIn"]
@@ -57,7 +58,7 @@ export const taskTranscriptQueryOptions = (id: string, runId: string) =>
 export const taskTemplatesQueryOptions = queryOptions({
   queryKey: ["tasks", "templates"] as const,
   queryFn: ({ signal }) => api.get<{ slug: string; task_prompt?: string }[]>("/catalog/assistants", { signal }),
-  staleTime: 5 * 60_000,
+  staleTime: STALE.catalog,
 })
 
 /** Onay kutusu (OT O2): kendi görevlerinin onay bekleyen işlemleri. */

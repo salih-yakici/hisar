@@ -14,6 +14,7 @@ import { useSynthesize, useVoiceAvailability } from "../hooks/use-voice"
 import type { LexiconEntry, LexiconKind } from "../types"
 import { LexiconEntryForm } from "./lexicon-entry-form"
 import { blobUrl } from "@/lib/download"
+import { DEFAULT_VOICE } from "@/lib/voice"
 
 /** Kurum sözlüğü (SES S3): telaffuz kayıtları ve tanınacak kelimeler; API, stüdyo ve ses ajanında aynı yoldan. */
 export function LexiconPanel({ canManage }: { canManage: boolean }) {
@@ -232,7 +233,7 @@ function ListenButton({ text }: { text: string }) {
       disabled={synth.isPending}
       onClick={() =>
         synth.mutate(
-          { input: text, voice: "varsayilan", speed: 1, normalize: false },
+          { input: text, voice: DEFAULT_VOICE, speed: 1, normalize: false },
           {
             onSuccess: (blob) => {
               audio.current?.pause()

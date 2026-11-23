@@ -35,6 +35,9 @@ import { PublishRulesSettings } from "@/features/tenant/components/publish-rules
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 
+/** Bağlantıyla gelinen bölümün vurgusu. */
+const HIGHLIGHT_MS = 1_600
+
 const SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id) as [SettingsSection, ...SettingsSection[]]
 const searchSchema = z.object({
   // "security": eski Ayarlar › Güvenlik bağlantısı, Koruma sayfasına yönlenir
@@ -98,7 +101,7 @@ function SettingsPage() {
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" })
       el.dataset.vurgu = "1"
-      window.setTimeout(() => delete el.dataset.vurgu, 1600)
+      window.setTimeout(() => delete el.dataset.vurgu, HIGHLIGHT_MS)
     })
     return () => cancelAnimationFrame(frame)
   }, [hash, section, query])

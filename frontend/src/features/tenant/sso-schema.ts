@@ -1,6 +1,12 @@
 import { z } from "zod"
 
 import { k } from "@/lib/i18n"
+import { limitError } from "@/lib/form-errors"
+
+/** Bağlantı alanı sınırları (backend SSO şemasıyla aynı). */
+const URL_MAX = 300
+const FIELD_MAX = 200
+const SECRET_MAX = 500
 
 /** Kurum SSO sihirbazı (ADR-034) — backend SsoIn / domain.sso.clean_draft ile hizalı. */
 export const ssoSchema = z
@@ -11,11 +17,14 @@ export const ssoSchema = z
       .string()
       .trim()
       .min(1, k("Meta veri adresini gir."))
-      .max(300, k("En fazla 300 karakter."))
+      .max(URL_MAX, limitError(k("En fazla {{max}} karakter."), URL_MAX))
       // https ve genel adres kuralı sunucuda (yerel geliştirmede deneme realm'i http olabilir)
       .refine((v) => /^https?:\/\/[^\s/]+\/\S*$/.test(v), k("https:// ile başlayan tam adres gir.")),
-    client_id: z.string().trim().max(200, k("En fazla 200 karakter.")),
-    client_secret: z.string().max(500, k("En fazla 500 karakter.")),
+    client_id: z
+      .string()
+      .trim()
+      .max(FIELD_MAX, limitError(k("En fazla {{max}} karakter."), FIELD_MAX)),
+    client_secret: z.string().max(SECRET_MAX, limitError(k("En fazla {{max}} karakter."), SECRET_MAX)),
     has_secret: z.boolean(),
     domain: z
       .string()
@@ -26,8 +35,14 @@ export const ssoSchema = z
         (v) => /^@?([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\.?$/.test(v),
         k("firma.com.tr biçiminde gir.")
       ),
-    email_claim: z.string().trim().max(200, k("En fazla 200 karakter.")),
-    group_claim: z.string().trim().max(200, k("En fazla 200 karakter.")),
+    email_claim: z
+      .string()
+      .trim()
+      .max(FIELD_MAX, limitError(k("En fazla {{max}} karakter."), FIELD_MAX)),
+    group_claim: z
+      .string()
+      .trim()
+      .max(FIELD_MAX, limitError(k("En fazla {{max}} karakter."), FIELD_MAX)),
   })
   .superRefine((v, ctx) => {
     if (v.protocol !== "oidc") return

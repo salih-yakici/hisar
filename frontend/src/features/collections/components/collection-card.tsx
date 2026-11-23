@@ -5,11 +5,10 @@ import { ProgressMeter } from "@/components/shared/progress-meter"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visual-card"
 import { formatBytes, formatDate, formatNumber } from "@/lib/format"
-import { k } from "@/lib/i18n"
 import type { Collection } from "../types"
+import { accessLabelKey } from "@/lib/access-labels"
 
 /** Kişinin kademesi kartta (kullanan için rozet yok: kartı görmesi kullandığı demek). */
-const ACCESS_LABEL: Record<string, string> = { view: k("Görür"), edit: k("Düzenler"), delete: k("Siler") }
 
 /** Koleksiyon kartı (DNA › Görsel kart ızgarası): hazırlık durumu, doküman/boyut, hazır oranı, gruplar. */
 export function CollectionCard({ collection: c }: { collection: Collection }) {
@@ -75,7 +74,7 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
         ) : (
           <StatusBadge tone="neutral">{t("Kurumdaki herkes")}</StatusBadge>
         )}
-        {c.access !== "use" && <StatusBadge tone="neutral">{t(ACCESS_LABEL[c.access] ?? "")}</StatusBadge>}
+        {c.access !== "use" && <StatusBadge tone="neutral">{t(accessLabelKey(c.access))}</StatusBadge>}
       </div>
     </VisualCard>
   )

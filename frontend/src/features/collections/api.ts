@@ -13,6 +13,7 @@ import type {
   SearchResult,
   Trash,
 } from "./types"
+import { POLL, STALE } from "@/lib/query-timing"
 
 export const collectionKeys = {
   all: ["collections"] as const,
@@ -25,7 +26,6 @@ export const collectionKeys = {
 const path = (id: string) => `/collections/${encodeURIComponent(id)}`
 
 /** İşlenen doküman varken liste kendini yeniler (docs/10: durum canlı, ekran kilitlenmez). */
-export const ACTIVE_POLL_MS = 2000
 
 export const collectionsQueryOptions = queryOptions({
   queryKey: collectionKeys.all,
@@ -38,7 +38,7 @@ export const documentsQueryOptions = (collectionId: string) =>
     queryFn: ({ signal }) =>
       api.get<DocumentItem[]>(`/collections/${encodeURIComponent(collectionId)}/documents`, { signal }),
     refetchInterval: (query) =>
-      query.state.data?.some((d) => d.status === "pending" || d.status === "processing") ? ACTIVE_POLL_MS : false,
+      query.state.data?.some((d) => d.status === "pending" || d.status === "processing") ? POLL.active : false,
     refetchIntervalInBackground: false,
   })
 
@@ -48,7 +48,7 @@ export const documentContentQueryOptions = (documentId: string, version: number)
     queryKey: collectionKeys.content(documentId, version),
     queryFn: ({ signal }) =>
       api.get<DocumentContent>(`/documents/${encodeURIComponent(documentId)}/content`, { signal }),
-    staleTime: 5 * 60_000,
+    staleTime: STALE.catalog,
   })
 
 export const createCollection = (body: CollectionCreateIn) => api.post<Collection>("/collections", body)

@@ -5,6 +5,10 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 
+/** Gerekçe uzunluğu (denetim kaydı; backend ile aynı). */
+const REASON_MIN = 3
+const REASON_MAX = 500
+
 /** Gerekçe isteyen geri dönüşü zor işlem (ret, askıya alma): gerekçe denetim kaydına yazılır (3–500 karakter). */
 export function ReasonDialog({
   trigger,
@@ -34,7 +38,7 @@ export function ReasonDialog({
   const [reason, setReason] = useState("")
   const [touched, setTouched] = useState(false)
   const trimmed = reason.trim()
-  const invalid = trimmed.length < 3 || trimmed.length > 500
+  const invalid = trimmed.length < REASON_MIN || trimmed.length > REASON_MAX
   return (
     <ConfirmDialog
       open={open}
@@ -61,7 +65,7 @@ export function ReasonDialog({
         <Textarea
           id="ops-reason"
           value={reason}
-          maxLength={500}
+          maxLength={REASON_MAX}
           onChange={(e) => setReason(e.target.value)}
           onBlur={() => setTouched(true)}
           aria-invalid={touched && invalid}
@@ -72,7 +76,7 @@ export function ReasonDialog({
           id="ops-reason-help"
           className={touched && invalid ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
         >
-          {t("Denetim kaydına yazılır. En az 3 karakter.")}
+          {t("Denetim kaydına yazılır. En az {{min}} karakter.", { min: REASON_MIN })}
         </p>
       </div>
     </ConfirmDialog>

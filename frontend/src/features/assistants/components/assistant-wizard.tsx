@@ -34,6 +34,7 @@ import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
 import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "./wizard/values"
 import { InlineError } from "@/components/shared/inline-error"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -109,7 +110,7 @@ function WizardBody({
 
   const template = templates.find((x) => x.slug === initialTemplate)
   // Yeni asistan taslağı sekmede kalır: başka sayfaya gidip dönünce form kaldığı yerden (düzenlemede sayfa uyarır)
-  const draftKey = assistant ? undefined : `sihirbaz:yeni:${initialTemplate || "bos"}`
+  const draftKey = assistant ? undefined : `${STORAGE_KEYS.wizardDraft}.${initialTemplate || "blank"}`
   const base: WizardValues = assistant
     ? fromAssistant(assistant)
     : {

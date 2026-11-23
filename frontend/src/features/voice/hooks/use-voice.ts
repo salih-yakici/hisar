@@ -10,6 +10,9 @@ import {
   voicesQueryOptions,
 } from "../api"
 
+/** Yazma durunca istek atılır (her tuşta değil). */
+const SETTLE_MS = 400
+
 export const useVoiceAvailability = () => useQuery(availabilityQueryOptions)
 
 export const useVoices = (enabled: boolean) => useQuery({ ...voicesQueryOptions, enabled })
@@ -18,7 +21,7 @@ export const useVoices = (enabled: boolean) => useQuery({ ...voicesQueryOptions,
 export function useReading(text: string, enabled: boolean) {
   const [settled, setSettled] = useState(text)
   useEffect(() => {
-    const timer = setTimeout(() => setSettled(text), 400)
+    const timer = setTimeout(() => setSettled(text), SETTLE_MS)
     return () => clearTimeout(timer)
   }, [text])
   const trimmed = settled.trim()

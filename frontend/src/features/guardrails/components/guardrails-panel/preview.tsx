@@ -10,6 +10,9 @@ import { usePreviewGuardrails } from "../../hooks/use-guardrails"
 import type { GuardrailPreview, GuardrailsInput } from "../../types"
 import { SAMPLE } from "../guardrails-panel"
 
+/** Yazma durunca önizleme istenir (her tuşta değil). */
+const SETTLE_MS = 400
+
 export function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
   const { t } = useTranslation()
   const [text, setText] = useState(() => t(SAMPLE))
@@ -34,7 +37,7 @@ export function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
         .catch((e: unknown) => {
           if (id === latest.current) setFailed(e)
         })
-    }, 400)
+    }, SETTLE_MS)
     return () => clearTimeout(timer)
   }, [key, text, mutateAsync])
 

@@ -17,11 +17,13 @@ import { useCatalog, useMcpCards } from "../hooks/use-assistants"
 import { TOOLS } from "../tools"
 import type { Template } from "../types"
 import { useSessionState } from "@/lib/session-state"
+import { DAY_MS } from "@/lib/query-timing"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 /** Operatörün yayımladığı şablon (SK) ilk 14 gün "Yeni" rozetiyle görünür; yerleşik şablonda yayım zamanı yok. */
 const NEW_DAYS = 14
 export const isNewTemplate = (tpl: Pick<Template, "published_at">, now = Date.now()) =>
-  !!tpl.published_at && now - Date.parse(tpl.published_at) < NEW_DAYS * 86_400_000
+  !!tpl.published_at && now - Date.parse(tpl.published_at) < NEW_DAYS * DAY_MS
 
 const toolLabel = (name: string) => TOOLS.find((x) => x.name === name)?.label ?? name
 const ALL = ""
@@ -148,10 +150,10 @@ export function TemplateBrowser({
   const { t } = useTranslation()
   const catalog = useCatalog()
   const cards = useMcpCards()
-  const [query, setQuery] = useSessionState("katalog:ara", "")
-  const [category, setCategory] = useSessionState("katalog:kategori", ALL)
-  const [show, setShow] = useSessionState("katalog:goster", ALL)
-  const [sort, setSort] = useSessionState("katalog:sira", "name")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.catalogSearch, "")
+  const [category, setCategory] = useSessionState(STORAGE_KEYS.catalogCategory, ALL)
+  const [show, setShow] = useSessionState(STORAGE_KEYS.catalogShow, ALL)
+  const [sort, setSort] = useSessionState(STORAGE_KEYS.catalogSort, "name")
   const [open, setOpen] = useState<Template | null>(null)
 
   if (catalog.isPending) return <LoadingSkeleton rows={5} />

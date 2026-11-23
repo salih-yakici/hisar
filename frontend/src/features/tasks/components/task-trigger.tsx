@@ -9,6 +9,9 @@ import type { Task, TaskTrigger } from "../api"
 import { useConfigureTrigger } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
 
+/** Olay tetiğinin JSON gövdesinin üst sınırı (KB; sunucu da uygular). */
+const TRIGGER_BODY_MAX_KB = 16
+
 export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecretUrl: boolean }) {
   const { t } = useTranslation()
   const configure = useConfigureTrigger()
@@ -39,7 +42,8 @@ export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecr
           {shown.mode === "signed" && (
             <p className="text-xs text-muted-foreground">
               {t(
-                'POST, JSON gövde (en çok 16 KB). X-Hisar-Signature başlığı: t=<zaman>,v1=<HMAC-SHA256(t + "." + gövde)>, 5 dakika geçerli. Aynı Idempotency-Key ikinci kez çalıştırmaz.'
+                'POST, JSON gövde (en çok {{max}} KB). X-Hisar-Signature başlığı: t=<zaman>,v1=<HMAC-SHA256(t + "." + gövde)>, 5 dakika geçerli. Aynı Idempotency-Key ikinci kez çalıştırmaz.',
+                { max: TRIGGER_BODY_MAX_KB }
               )}
             </p>
           )}

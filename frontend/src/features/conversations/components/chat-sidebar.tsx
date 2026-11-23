@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TargetCombobox, type TargetOption } from "./target-combobox"
 import { GENERAL_VALUE } from "./target-picker"
+import { GENERAL_ASSISTANT, DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
 
 export interface SidebarAssistant {
   id: string
@@ -46,12 +47,12 @@ export function ChatSidebar({
             value: GENERAL_VALUE,
             label: t("Genel asistan"),
             hint: t("Yazı, özet, çeviri; kurum belgelerine bağlı değil"),
-            avatar: <AssistantAvatar seed="general-assistant" name={t("Genel asistan")} size="sm" />,
+            avatar: <AssistantAvatar seed={GENERAL_ASSISTANT} name={t("Genel asistan")} size="sm" />,
           },
         ]
       : []),
     ...(extra
-      ? [{ ...extra, avatar: <AssistantAvatar seed="document-assistant" name={extra.label} size="sm" /> }]
+      ? [{ ...extra, avatar: <AssistantAvatar seed={DOCUMENT_ASSISTANT} name={extra.label} size="sm" /> }]
       : []),
     ...assistants.map((a) => ({
       value: a.id,

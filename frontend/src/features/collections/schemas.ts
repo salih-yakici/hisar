@@ -3,6 +3,11 @@ import { z } from "zod"
 import { isGroupPath } from "@/lib/groups"
 import { k, translate } from "@/lib/i18n"
 import { RESOURCE_GROUPS_MAX_DEFAULT } from "@/lib/tenant-limits/hooks"
+import { limitError } from "@/lib/form-errors"
+
+/** Ad ve açıklama sınırı (backend CollectionCreateIn ile aynı). */
+const NAME_MAX = 80
+const DESCRIPTION_MAX = 500
 
 /** Kademe listesi: grup yolu biçimi ve en çok kurumun `resource_groups_max` kısıtı (sunucu da uygular). */
 const levelGroups = (max: number) =>
@@ -14,11 +19,15 @@ const levelGroups = (max: number) =>
 /** Backend CollectionCreateIn ile hizalı (ad 1–80, açıklama ≤ 500, dört kademe listesi YT3, API erişimi). */
 export const collectionSchemaFor = (groupsMax: number) =>
   z.object({
-    name: z.string().trim().min(1, k("Koleksiyona bir ad ver.")).max(80, k("En fazla 80 karakter.")),
+    name: z
+      .string()
+      .trim()
+      .min(1, k("Koleksiyona bir ad ver."))
+      .max(NAME_MAX, limitError(k("En fazla {{max}} karakter."), NAME_MAX)),
     description: z
       .string()
       .trim()
-      .max(500, k("En fazla 500 karakter."))
+      .max(DESCRIPTION_MAX, limitError(k("En fazla {{max}} karakter."), DESCRIPTION_MAX))
       .transform((v) => v || null),
     allowed_groups: levelGroups(groupsMax),
     view_groups: levelGroups(groupsMax),

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { batchSchema, toBatchBody, type BatchForm } from "../schemas"
 import type { BatchInput } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
+import { QUESTIONS_MAX } from "../schemas"
 
 /** Yeni toplu iş (tek sütun form; DNA › Formlar). Kayıtlar oluşturduktan sonra işin sayfasında eklenir. */
 export function BatchFormView({
@@ -58,7 +59,7 @@ export function BatchFormView({
         id={`${id}-questions`}
         label={t("Her kayıtta sorulacaklar (isteğe bağlı)")}
         error={errors.questions?.message}
-        help={t("Her satıra bir soru, en çok 5. ör. Müşteri iptal istedi mi?")}
+        help={t("Her satıra bir soru, en çok {{max}}. ör. Müşteri iptal istedi mi?", { max: QUESTIONS_MAX })}
       >
         {(aria) => <Textarea id={`${id}-questions`} rows={3} {...aria} {...form.register("questions")} />}
       </FormField>

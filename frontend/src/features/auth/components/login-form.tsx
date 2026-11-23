@@ -9,16 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { loginUrl } from "@/lib/auth-urls"
 import { loginEmailSchema, type LoginEmailForm } from "../schemas"
-
-const LAST_EMAIL = "hisar.login-email"
-
-function readLastEmail(): string {
-  try {
-    return localStorage.getItem(LAST_EMAIL) ?? ""
-  } catch {
-    return ""
-  }
-}
+import { readLocal, STORAGE_KEYS, writeLocal } from "@/lib/storage"
 
 /** Giriş e-posta adımı (YT1, ADR-092): kurum e-postadan bulunur, giriş kurumun kendi Keycloak realm'inde sürer.
  * Kayıtlı değilse sunucu başvuru realm'ine gönderir. Son e-posta bu tarayıcıda hatırlanır (kolaylık). */
@@ -27,17 +18,13 @@ export function LoginForm({ next }: { next: string }) {
   const [leaving, setLeaving] = useState(false)
   const form = useForm<LoginEmailForm>({
     resolver: zodResolver(loginEmailSchema),
-    defaultValues: { email: readLastEmail() },
+    defaultValues: { email: readLocal(STORAGE_KEYS.lastEmail) ?? "" },
     mode: "onSubmit",
   })
   const { errors } = form.formState
 
   const onSubmit = form.handleSubmit(({ email }) => {
-    try {
-      localStorage.setItem(LAST_EMAIL, email)
-    } catch {
-      // tarayıcı depolaması kapalı: hatırlanmaz
-    }
+    writeLocal(STORAGE_KEYS.lastEmail, email)
     setLeaving(true)
     window.location.assign(loginUrl(next, false, email))
   })

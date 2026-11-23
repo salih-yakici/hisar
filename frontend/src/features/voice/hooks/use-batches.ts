@@ -12,6 +12,7 @@ import {
   voiceKeys,
 } from "../api"
 import type { Batch, BatchStatus } from "../types"
+import { POLL } from "@/lib/query-timing"
 
 const ACTIVE: BatchStatus[] = ["waiting_window", "queued", "running"]
 const active = (status: string) => ACTIVE.includes(status as BatchStatus)
@@ -21,13 +22,13 @@ export const useBatches = () =>
   useQuery({
     ...batchesQueryOptions,
     refetchInterval: (query) =>
-      (query.state.data as Batch[] | undefined)?.some((b) => active(b.status)) ? 5000 : false,
+      (query.state.data as Batch[] | undefined)?.some((b) => active(b.status)) ? POLL.running : false,
   })
 
 export const useBatch = (id: string) =>
   useQuery({
     ...batchQueryOptions(id),
-    refetchInterval: (query) => (query.state.data && active(query.state.data.status) ? 5000 : false),
+    refetchInterval: (query) => (query.state.data && active(query.state.data.status) ? POLL.running : false),
   })
 
 export const useTranscript = (batch: string, item: string, enabled: boolean) =>

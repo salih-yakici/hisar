@@ -1,5 +1,6 @@
 import type { Conversation } from "@/lib/chat/api"
 import { k } from "@/lib/i18n"
+import { DAY_MS } from "@/lib/query-timing"
 
 export const GROUP_LABELS = {
   today: k("Bugün"),
@@ -18,7 +19,7 @@ export function groupByDay(
   now = new Date()
 ): { key: GroupKey; items: Conversation[] }[] {
   const today = startOfDay(now)
-  const day = 24 * 60 * 60 * 1000
+  const day = DAY_MS
   const keyOf = (c: Conversation): GroupKey => {
     const t = startOfDay(new Date(c.updated_at))
     if (t >= today) return "today"

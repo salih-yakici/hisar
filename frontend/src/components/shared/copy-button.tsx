@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button"
 
+/** "Kopyalandı" geri bildiriminin süresi. */
+const COPIED_MS = 2_000
+
 /** Panoya kopyala; sonuç ekran okuyucuya bildirilir (aria-live). */
 export function CopyButton({ value, label }: { value: string; label?: string }) {
   const { t } = useTranslation()
@@ -15,7 +18,7 @@ export function CopyButton({ value, label }: { value: string; label?: string }) 
     } catch {
       setState("failed")
     }
-    window.setTimeout(() => setState("idle"), 2000)
+    window.setTimeout(() => setState("idle"), COPIED_MS)
   }
   return (
     <Button type="button" variant="outline" size="sm" onClick={copy}>

@@ -12,7 +12,7 @@ import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { AnalyticsNav } from "@/features/analytics/components/analytics-nav"
-import { RANGES } from "@/features/analytics/range"
+import { RANGES, DEFAULT_RANGE } from "@/features/analytics/range"
 import type { RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { AssistantView } from "./-analytics/assistant-view"
@@ -43,7 +43,7 @@ function AnalyticsPage() {
   const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const range = search.range ?? "30d"
+  const range = search.range ?? DEFAULT_RANGE
   const assistants = useAssistants()
   const pickerId = useId()
   // Sekme / görünüm değişince sayfa başa atlamaz (yalnızca adres güncellenir)

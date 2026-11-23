@@ -42,7 +42,7 @@ export function ToolRulesPanel() {
         <p className="flex max-w-prose items-start gap-3 text-muted-foreground">
           <ScaleIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
           {t(
-            "Kurallar bir araç çağrısının girdisine bakar: “gün en çok 5”, “proje SCRUM”. Yukarıdan aşağı denenir, ilk eşleşen karar verir. Kurallar yalnızca daraltır: kapalı bir aracı açmaz, onayı kaldırmaz."
+            "Kurallar bir araç çağrısının girdisine bakar: “gün ≤ 5”, “proje SCRUM”. Yukarıdan aşağı denenir, ilk eşleşen karar verir. Kurallar yalnızca daraltır: kapalı bir aracı açmaz, onayı kaldırmaz."
           )}
         </p>
         {approved.length > 0 && (

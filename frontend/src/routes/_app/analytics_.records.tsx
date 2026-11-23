@@ -19,7 +19,7 @@ import { UsersPanel } from "@/features/analytics/components/users-panel"
 import { ValuePanel } from "@/features/analytics/components/value-panel"
 import { useAssistantHealth } from "@/features/analytics/hooks/use-assistant-health"
 import { useUsage } from "@/features/analytics/hooks/use-usage"
-import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
+import { RANGES, rangeFor, type RangeKey, DEFAULT_RANGE } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
 
@@ -45,7 +45,7 @@ function RecordsPage() {
   const canManage = can(me, "analytics.view")
   const search = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
-  const range = search.range ?? "30d"
+  const range = search.range ?? DEFAULT_RANGE
   const usage = useUsage(range, canManage)
   const health = useAssistantHealth(range, canManage)
   const { start, end } = rangeFor(range)

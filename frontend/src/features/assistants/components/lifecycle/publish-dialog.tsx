@@ -25,8 +25,8 @@ import { diffDefinitions } from "../../lifecycle"
 import type { Assistant } from "../../types"
 import { DiffView } from "./diff-view"
 import { InlineError } from "@/components/shared/inline-error"
+import { PUBLISH_NOTE_MAX } from "@/lib/publish"
 
-const NOTE_MAX = 500
 export function PublishDialog({
   assistant,
   target,
@@ -133,7 +133,7 @@ export function PublishDialog({
           <Textarea
             id={noteId}
             rows={2}
-            maxLength={NOTE_MAX}
+            maxLength={PUBLISH_NOTE_MAX}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t("ör. Talimat kısaldı, Jira bağlantısı eklendi.")}

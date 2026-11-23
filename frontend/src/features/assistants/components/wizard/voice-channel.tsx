@@ -11,6 +11,8 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useAssistantVoices } from "../../hooks/use-assistants"
 import type { Form } from "./parts"
+import { DEFAULT_VOICE } from "@/lib/voice"
+import { CHECKLIST_MAX } from "../../schemas"
 
 export function VoiceChannelCard({ form }: { form: Form }) {
   const { t } = useTranslation()
@@ -56,7 +58,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="wz-voice-voice">{t("Ses")}</Label>
               <NativeSelect id="wz-voice-voice" {...form.register("voice.voice")}>
-                {list.length === 0 && <option value="varsayilan">{t("Varsayılan")}</option>}
+                {list.length === 0 && <option value={DEFAULT_VOICE}>{t("Varsayılan")}</option>}
                 {list.map((v) => (
                   <option key={v.id} value={v.id}>
                     {v.kind === "clone" ? t("{{name}} (kurum sesi)", { name: v.name }) : v.name}
@@ -213,7 +215,8 @@ export function VoiceChannelCard({ form }: { form: Form }) {
             ) : (
               <p id="wz-voice-checklist-help" className="text-label text-muted-foreground">
                 {t(
-                  "Satır başına bir madde, en çok 10. Görüşme bitince her madde için uydu / uymadı / geçersiz ve kanıt cümlesi çıkarılır; Analitik › Sesli görüşmeler'de görünür."
+                  "Satır başına bir madde, en çok {{max}}. Görüşme bitince her madde için uydu / uymadı / geçersiz ve kanıt cümlesi çıkarılır; Analitik › Sesli görüşmeler'de görünür.",
+                  { max: CHECKLIST_MAX }
                 )}
               </p>
             )}

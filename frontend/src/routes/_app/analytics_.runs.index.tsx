@@ -12,6 +12,7 @@ import { RunsList } from "@/features/analytics/components/runs-list"
 import { RANGES, rangeFor, type RangeKey } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
+import { BUILTIN_ASSISTANTS } from "@/lib/builtin-assistants"
 
 const searchSchema = z.object({
   range: z
@@ -27,11 +28,6 @@ export const Route = createFileRoute("/_app/analytics_/runs/")({
   validateSearch: searchSchema,
   component: RunsPage,
 })
-
-const BUILTIN = [
-  { slug: "general-assistant", key: "Genel asistan" },
-  { slug: "document-assistant", key: "Doküman asistanı" },
-] as const
 
 /** Koşu izi (ADR-050): asistan koşuları ve süzgeçler; süzgeç adreste (paylaşılabilir). Kurum yöneticisine. */
 function RunsPage() {
@@ -70,7 +66,7 @@ function RunsPage() {
     )
   }
   const options = [
-    ...BUILTIN.map((b) => ({ slug: b.slug, name: t(b.key) })),
+    ...BUILTIN_ASSISTANTS.map((b) => ({ slug: b.slug, name: t(b.key) })),
     ...(assistants.data ?? []).map((a) => ({ slug: a.slug, name: a.name })),
   ]
   return (

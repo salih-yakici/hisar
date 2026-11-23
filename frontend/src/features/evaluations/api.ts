@@ -2,9 +2,9 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api, apiUpload } from "@/lib/api-client"
 import type { EvalCandidate, EvalCase, EvalDraft, EvalRecord, EvalRun, EvalRunDetail, EvalTarget } from "./types"
+import { POLL } from "@/lib/query-timing"
 
 /** Çalışan koşu varken liste ve ayrıntı kendini yeniler (arka plan işi, ADR-024). */
-export const ACTIVE_POLL_MS = 3000
 export const isActive = (run: Pick<EvalRun, "status">) => run.status === "queued" || run.status === "running"
 
 const base = (assistantId: string) => `/assistants/${encodeURIComponent(assistantId)}/eval`
@@ -26,7 +26,7 @@ export const runsQueryOptions = (assistantId: string) =>
   queryOptions({
     queryKey: evalKeys.runs(assistantId),
     queryFn: ({ signal }) => api.get<EvalRun[]>(`${base(assistantId)}/runs`, { signal }),
-    refetchInterval: (query) => (query.state.data?.some(isActive) ? ACTIVE_POLL_MS : false),
+    refetchInterval: (query) => (query.state.data?.some(isActive) ? POLL.active : false),
     refetchIntervalInBackground: false,
   })
 
@@ -35,7 +35,7 @@ export const runQueryOptions = (assistantId: string, runId: string) =>
     queryKey: evalKeys.run(assistantId, runId),
     queryFn: ({ signal }) =>
       api.get<EvalRunDetail>(`${base(assistantId)}/runs/${encodeURIComponent(runId)}`, { signal }),
-    refetchInterval: (query) => (query.state.data && isActive(query.state.data.run) ? ACTIVE_POLL_MS : false),
+    refetchInterval: (query) => (query.state.data && isActive(query.state.data.run) ? POLL.active : false),
     refetchIntervalInBackground: false,
   })
 

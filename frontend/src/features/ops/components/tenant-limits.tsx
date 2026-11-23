@@ -11,7 +11,7 @@ import { k } from "@/lib/i18n"
 import { useTenantLimits } from "../hooks"
 import type { OpsLimit } from "../types"
 import { LimitDialog } from "./limit-dialog"
-import { LABELS, show } from "./limit-labels"
+import { formatLimit, limitLabel } from "@/lib/limits/labels"
 
 const GROUPS: Record<string, string> = {
   chat: k("Sohbet ve ajan"),
@@ -53,7 +53,7 @@ export function TenantLimits({ slug }: { slug: string }) {
   const matches = (r: OpsLimit) =>
     (!onlyCustom || r.override != null) &&
     (!term ||
-      [t(LABELS[r.key]?.[0] ?? r.key), r.key, r.hint, t(GROUPS[r.group] ?? r.group)]
+      [limitLabel(r.key), r.key, r.hint, t(GROUPS[r.group] ?? r.group)]
         .join(" ")
         .toLocaleLowerCase("tr")
         .includes(term))
@@ -80,7 +80,7 @@ export function TenantLimits({ slug }: { slug: string }) {
         <p className="text-label text-muted-foreground">
           {t(
             "Kuruma özel değer tek seferde en çok iki katına çıkar; gerekçe denetim kaydına geçer. Platform varsayılanı limits.toml'da, model bağlamı ({{context}}) models.toml'da değişir.",
-            { context: show("chat_history_tokens", model_context) }
+            { context: formatLimit("chat_history_tokens", model_context) }
           )}
         </p>
       </div>
@@ -151,7 +151,7 @@ export function TenantLimits({ slug }: { slug: string }) {
                     {c.key}
                   </span>
                   {": "}
-                  {c.old == null ? "—" : show(c.key, c.old)} → {c.new == null ? "—" : show(c.key, c.new)}
+                  {c.old == null ? "—" : formatLimit(c.key, c.old)} → {c.new == null ? "—" : formatLimit(c.key, c.new)}
                   {c.reset && ` (${t("varsayılana dönüldü")})`}
                 </span>
                 <span className="text-muted-foreground">
@@ -170,7 +170,7 @@ export function TenantLimits({ slug }: { slug: string }) {
 
 function LimitItem({ row: r, onEdit, onReset }: { row: OpsLimit; onEdit: () => void; onReset: () => void }) {
   const { t } = useTranslation()
-  const label = t(LABELS[r.key]?.[0] ?? r.key)
+  const label = limitLabel(r.key)
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3">
       <div className="flex min-w-0 flex-1 basis-72 flex-col gap-0.5">
@@ -186,9 +186,9 @@ function LimitItem({ row: r, onEdit, onReset }: { row: OpsLimit; onEdit: () => v
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
         <dl className="grid min-w-44 grid-cols-[auto_1fr] gap-x-3 text-label tabular-nums">
           <dt className="text-muted-foreground">{t("Bu kurum")}</dt>
-          <dd className="text-right font-semibold">{show(r.key, r.effective)}</dd>
+          <dd className="text-right font-semibold">{formatLimit(r.key, r.effective)}</dd>
           <dt className="text-muted-foreground">{t("Önerilen")}</dt>
-          <dd className="text-right">{show(r.key, r.default)}</dd>
+          <dd className="text-right">{formatLimit(r.key, r.default)}</dd>
         </dl>
         <div className="flex gap-1">
           <Button variant="outline" size="sm" onClick={onEdit} aria-label={t("{{label}}: değiştir", { label })}>

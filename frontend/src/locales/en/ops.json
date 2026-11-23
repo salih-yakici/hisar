@@ -31,7 +31,7 @@
   "Çıkış": "Sign out",
   "Gerekçe": "Reason",
   "Örn. kurum doğrulanamadı": "e.g. organization could not be verified",
-  "Denetim kaydına yazılır. En az 3 karakter.": "Written to the audit log. At least 3 characters.",
+  "Denetim kaydına yazılır. En az {{min}} karakter.": "Written to the audit log. At least {{min}} characters.",
   "{{slug}} · başvuru {{date}} · @{{domain}}": "{{slug}} · applied {{date}} · @{{domain}}",
   "Son etkinlik: {{when}}": "Last activity: {{when}}",
   "Doküman": "Documents",
@@ -83,7 +83,6 @@
   "İndirim gir; liste fiyatı için 0.": "Enter a discount; 0 for list price.",
   "−100 ile 95 arasında olmalı.": "Must be between −100 and 95.",
   "Boş bırak ya da 0 veya üstü gir.": "Leave empty or enter 0 or more.",
-  "En fazla 1.000.000.000.": "At most 1,000,000,000.",
   "Loglar (Grafana, 24 saat)": "Logs (Grafana, 24 hours)",
   "Panolar, loglar, alarmlar — sistem ve kurum ayrıntısı": "Dashboards, logs, alerts — system and per-organization detail",
   "Model geçidi: takımlar, anahtarlar, harcama kayıtları": "Model gateway: teams, keys, spend records",
@@ -115,8 +114,6 @@
   "Girdi {{in}} · Çıktı {{out}}": "Input {{in}} · Output {{out}}",
   "Fiyat gir; ücretsiz için 0.": "Enter a price; 0 for free.",
   "0 ile 1.000.000 arasında olmalı.": "Must be between 0 and 1,000,000.",
-  "Gerekçe en az 3 karakter.": "Reason must be at least 3 characters.",
-  "Gerekçe en fazla 300 karakter.": "Reason can be at most 300 characters.",
   "Modellerin liste fiyatı. Kurumun ödediği = liste fiyatı × kurum indirimi (Kurumlar › kurum › Fiyat ve bütçe).": "List price of the models. An organization pays list price × its discount (Organizations › organization › Price and budget).",
   "Son 24 saat": "Last 24 hours",
   "Son 7 gün": "Last 7 days",
@@ -303,7 +300,6 @@
   "Küçük harf, rakam ve tire; 3–50 karakter (ör. satin-alma).": "Lowercase letters, digits and hyphens; 3–50 characters (e.g. purchasing).",
   "Şablonun adını yaz.": "Enter the template name.",
   "Kartta görünecek kısa açıklamayı yaz.": "Enter the short description shown on the card.",
-  "En fazla 40 karakter.": "At most 40 characters.",
   "Asistanın talimatını yaz.": "Enter the assistant's instructions.",
   "Kurumların kataloğuna şablon yayımla: bütün kurumlara ya da seçtiklerine. Yerleşik şablonlar depodan gelir, burada yalnızca görünür.": "Publish templates to tenant catalogs: to all tenants or selected ones. Built-in templates come from the repository and are only shown here.",
   "Yeni şablon": "New template",
@@ -397,5 +393,7 @@
   "Bütün kurumlarda seslendirmede geçerli okunuşlar: kısaltmalar, kurum adları, finans ve hukuk terimleri, birimler. Değişiklik en geç bir dakikada geçerli olur.": "Readings used in speech for every organization: abbreviations, institution names, finance and legal terms, units. Changes take effect within a minute.",
   "Bekleme ifadeleri": "Wait phrases",
   "Asistan bir araç kullanırken yazı modunda durum satırı görünür, sesli görüşmede ara cümle söylenir. Kurumlar bunları kendi ifadeleriyle değiştirebilir; değişiklik en geç bir dakikada geçerli olur.": "While the assistant uses a tool, a status line appears in text mode and a filler phrase is spoken in voice calls. Organizations can replace these with their own; changes take effect within a minute.",
-  "Asistan çalışırken kullanıcının gördüğü ve duyduğu kısa ifadelerin varsayılanları.": "Defaults for the short phrases users see and hear while the assistant works."
+  "Asistan çalışırken kullanıcının gördüğü ve duyduğu kısa ifadelerin varsayılanları.": "Defaults for the short phrases users see and hear while the assistant works.",
+  "Gerekçe en az {{min}} karakter.": "Reason must be at least {{min}} characters.",
+  "Gerekçe en fazla {{max}} karakter.": "Reason can be at most {{max}} characters."
 }

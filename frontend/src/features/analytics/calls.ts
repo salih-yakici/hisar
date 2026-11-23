@@ -3,6 +3,7 @@ import { k } from "@/lib/i18n"
 import type { VoiceCallStats } from "./types"
 import { numberFormat, formatPercent } from "@/lib/format"
 import { formatClock, lowerLocale } from "@/lib/format"
+import { CHECK_TARGET } from "@/lib/health-thresholds"
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
@@ -51,7 +52,6 @@ export function stageOf(code: string): string {
 }
 
 export const LATENCY_TARGET_MS = 2500 // kullanıcı susunca ilk ses hedefi (TL 2026-11-16; ölçüm: VAD + STT + LLM + TTS)
-export const CHECK_TARGET = 0.9 // kontrol maddesi uyum hedefi
 
 type Stats = VoiceCallStats
 

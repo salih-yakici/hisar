@@ -16,6 +16,7 @@ import { CodeDialog } from "./code-dialog"
 import { ReadingPreview } from "./reading-preview"
 import { InlineError } from "@/components/shared/inline-error"
 import { blobUrl } from "@/lib/download"
+import { DEFAULT_VOICE } from "@/lib/voice"
 
 const GENDERS: Record<string, string> = { kadin: k("kadın"), erkek: k("erkek") }
 
@@ -32,7 +33,7 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
   const { t } = useTranslation()
   const ids = { text: useId(), voice: useId(), speed: useId(), normalize: useId() }
   const [input, setInput] = useState(SAMPLE)
-  const [voice, setVoice] = useState(voices[0]?.id ?? "varsayilan")
+  const [voice, setVoice] = useState(voices[0]?.id ?? DEFAULT_VOICE)
   const [speed, setSpeed] = useState(1)
   const [normalize, setNormalize] = useState(true)
   const [audioUrl, setAudioUrl] = useState<string | null>(null)

@@ -16,13 +16,14 @@ import {
   voiceUsageQueryOptions,
 } from "../api"
 import type { VoiceProfile } from "../types"
+import { POLL } from "@/lib/query-timing"
 
 /** Rıza ya da onay bekleyen ses varken liste 10 sn'de bir yenilenir (ses sahibi kendi cihazında ilerler). */
 export const useLibrary = () =>
   useQuery({
     ...libraryQueryOptions,
     refetchInterval: (query) =>
-      (query.state.data as VoiceProfile[] | undefined)?.some((v) => v.status === "consent_pending") ? 10_000 : false,
+      (query.state.data as VoiceProfile[] | undefined)?.some((v) => v.status === "consent_pending") ? POLL.slow : false,
   })
 
 function useLibraryMutation<TVars, TData>(fn: (vars: TVars) => Promise<TData>) {

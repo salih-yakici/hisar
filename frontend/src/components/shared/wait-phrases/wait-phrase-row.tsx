@@ -149,8 +149,10 @@ export function WaitPhraseRow({
             />
             <p className={tooMany ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
               {fallback
-                ? t("Boş bırakırsan varsayılan kullanılır. En çok 10 cümle; sırayla söylenir.")
-                : t("En çok 10 cümle; sırayla söylenir.")}
+                ? t("Boş bırakırsan varsayılan kullanılır. En çok {{max}} cümle; sırayla söylenir.", {
+                    max: PHRASES_MAX,
+                  })
+                : t("En çok {{max}} cümle; sırayla söylenir.", { max: PHRASES_MAX })}
             </p>
           </div>
           {!!error && (

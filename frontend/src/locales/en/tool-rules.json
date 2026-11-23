@@ -36,7 +36,7 @@
   "Portal sohbeti": "Portal chat",
   "API": "API",
   "Gömülü pencere": "Embedded widget",
-  "Kurallar bir araç çağrısının girdisine bakar: “gün en çok 5”, “proje SCRUM”. Yukarıdan aşağı denenir, ilk eşleşen karar verir. Kurallar yalnızca daraltır: kapalı bir aracı açmaz, onayı kaldırmaz.": "Rules look at a tool call's input: “days at most 5”, “project SCRUM”. They're tried top to bottom; the first match decides. Rules only narrow: they never open a closed tool or remove an approval.",
+  "Kurallar bir araç çağrısının girdisine bakar: “gün ≤ 5”, “proje SCRUM”. Yukarıdan aşağı denenir, ilk eşleşen karar verir. Kurallar yalnızca daraltır: kapalı bir aracı açmaz, onayı kaldırmaz.": "Rules look at a tool call's input: “days at most 5”, “project SCRUM”. They're tried top to bottom; the first match decides. Rules only narrow: they never open a closed tool or remove an approval.",
   "Henüz kural yok. Örneğin izin talebinde 5 günden uzun izinleri engelleyebilir ya da onaya bağlayabilirsin.": "No rules yet. For example, you can block leave requests longer than 5 days or require approval for them.",
   "Kural yazmak için önce onaylı bir bağlantın olmalı.": "You need an approved connection before writing rules.",
   "İlk kuralı ekle": "Add the first rule",

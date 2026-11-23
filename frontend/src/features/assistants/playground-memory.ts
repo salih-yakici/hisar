@@ -3,8 +3,9 @@
  * yoksa kalınan yerden açılır. Sekme kapanınca gider; sunucuya gitmez.
  */
 import { readSession, writeSession } from "@/lib/session-state"
+import { STORAGE_KEYS } from "@/lib/storage"
 
-const KEY = "playground:son"
+const KEY = STORAGE_KEYS.playgroundLast
 
 export interface PlaygroundSelection {
   assistant?: string

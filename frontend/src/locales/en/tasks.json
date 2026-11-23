@@ -102,7 +102,7 @@
   "Dış sistem (ör. kart kapandığında) görevi bir istekle hemen çalıştırır; isteğin gövdesi görevin talimatına veri olarak eklenir. Zamanlama da çalışmaya devam eder.": "An external system (e.g. when a card is closed) runs the task right away with a request; the request body is added to the instruction as data. The schedule keeps running too.",
   "Yalnızca şimdi görünür, sakla:": "Shown only now, keep it safe:",
   "İmza sırrı": "Signing secret",
-  "POST, JSON gövde (en çok 16 KB). X-Hisar-Signature başlığı: t=<zaman>,v1=<HMAC-SHA256(t + \".\" + gövde)>, 5 dakika geçerli. Aynı Idempotency-Key ikinci kez çalıştırmaz.": "POST, JSON body (up to 16 KB). X-Hisar-Signature header: t=<time>,v1=<HMAC-SHA256(t + \".\" + body)>, valid for 5 minutes. The same Idempotency-Key does not run twice.",
+  "POST, JSON gövde (en çok {{max}} KB). X-Hisar-Signature başlığı: t=<zaman>,v1=<HMAC-SHA256(t + \".\" + gövde)>, 5 dakika geçerli. Aynı Idempotency-Key ikinci kez çalıştırmaz.": "POST, JSON body (up to {{max}} KB). X-Hisar-Signature header: t=<time>,v1=<HMAC-SHA256(t + \".\" + body)>, valid for 5 minutes. The same Idempotency-Key does not run twice.",
   "İmza sırrını yenile": "Rotate signing secret",
   "İmzalı tetiği aç": "Enable signed trigger",
   "Gizli adresi yenile": "Rotate secret URL",

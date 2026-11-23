@@ -12,6 +12,9 @@ import { SynthesisList } from "./synthesis-list"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatSeconds } from "@/lib/format"
 
+/** Tespit için gereken en kısa kayıt (saniye; sunucu da uygular). */
+const DETECT_MIN_SECONDS = 2
+
 const ORIGIN: Record<DetectOrigin, { label: string; tone: "success" | "warning" | "neutral"; text: string }> = {
   tenant: {
     label: k("Kurumunuzda üretildi"),
@@ -71,7 +74,9 @@ export function DetectPanel() {
       >
         <FileAudioIcon aria-hidden className="size-8 text-muted-foreground" />
         <p className="text-sm text-muted-foreground">
-          {t("Ses dosyasını buraya bırak ya da seç. WAV, MP3, FLAC ya da OGG; en az 2 saniye.")}
+          {t("Ses dosyasını buraya bırak ya da seç. WAV, MP3, FLAC ya da OGG; en az {{min}} saniye.", {
+            min: DETECT_MIN_SECONDS,
+          })}
         </p>
         <Button
           onClick={() => input.current?.click()}

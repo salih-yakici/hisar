@@ -2,6 +2,13 @@ import { z } from "zod"
 
 import { k } from "@/lib/i18n"
 import type { ApiKeyCreateIn } from "./types"
+import { limitError } from "@/lib/form-errors"
+
+/** Anahtar adı, bütçe ve dakikalık istek sınırları (backend ApiKeyCreateIn ile aynı). */
+const NAME_MAX = 60
+const BUDGET_MAX = 1_000_000
+const RPM_MIN = 1
+const RPM_MAX = 100_000
 
 /** Backend ApiKeyCreateIn ile hizalı (apps/portal_api/api/schemas.py). Boş alan = sınırsız. */
 const optionalNumber = (schema: z.ZodNumber) =>
@@ -24,7 +31,7 @@ export const createKeySchema = z.object({
     .string()
     .trim()
     .min(1, k("Anahtara bir ad ver."))
-    .max(60, k("En fazla 60 karakter."))
+    .max(NAME_MAX, limitError(k("En fazla {{max}} karakter."), NAME_MAX))
     .regex(
       /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/,
       k("Harf veya rakamla başla; yalnızca harf, rakam, boşluk, nokta, - ve _ kullan.")
@@ -33,14 +40,14 @@ export const createKeySchema = z.object({
     z
       .number({ error: k("Sayı gir.") })
       .min(0, k("Negatif olamaz."))
-      .max(1_000_000, k("En fazla 1.000.000."))
+      .max(BUDGET_MAX, limitError(k("En fazla {{max}}."), BUDGET_MAX))
   ),
   rpm_limit: optionalNumber(
     z
       .number({ error: k("Sayı gir.") })
       .int(k("Tam sayı gir."))
-      .min(1, k("En az 1."))
-      .max(100_000, k("En fazla 100.000."))
+      .min(RPM_MIN, limitError(k("En az {{min}}."), RPM_MIN))
+      .max(RPM_MAX, limitError(k("En fazla {{max}}."), RPM_MAX))
   ),
 })
 

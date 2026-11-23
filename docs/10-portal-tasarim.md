@@ -50,6 +50,20 @@ Analitiğe boğulmaz; "bugün ne var, nereye gideyim".
   değerlendirme adayı, servis durumu; "Analitik'te ayrıntı".
 - Altta son etkinlik, kurum ve kısıtlar.
 
+**Sağlık eşikleri** (ürün sabiti, K2; `lib/health-thresholds.ts`; Panel, Analitik, operatör konsolu ve asistan sağlığı aynı
+değeri okur):
+
+| Ölçü | Eşik |
+|---|---|
+| Hata oranı | uyarı > 0,05 · kötü > 0,15 |
+| Bulamadım oranı | işaret > 0,4 |
+| Memnuniyet | iyi ≥ 0,8 · uyarı ≥ 0,6 |
+| Bütçe kullanımı | uyarı > 0,8 |
+| Kapasite kullanımı | uyarı ≥ 0,7 · kritik ≥ 0,9 |
+| Sesli görüşme gecikmesi (p50) | hedef ≤ 1500 ms |
+| En az örnek | 20 çağrı · 10 oy |
+| Kontrol maddesi uyumu | hedef 0,9 (metinde `formatPercent(CHECK_TARGET)`) |
+
 ### Asistan avatarı (ADR-039)
 Asistan formu › Temel: 40 hazır YZ avatarı (ok tuşlarıyla gezilen radyo ızgarası), "Kendi görselini yükle"
 (kurallar yazılı; tarayıcı yüklemeden önce denetler, sunucu yeniden kodlar), "Varsayılana dön". Erişilebilir
@@ -393,6 +407,9 @@ dolan oturum dahil) öncekinin taslağını görmez, öncekinin taslakları sili
 uygulama kökündeki `ChatRunProvider` bağlamında, modül globali yok): başka sayfaya gidip dönünce canlı
 adımlar ve metin kaldığı yerden; kimse bakmazken bittiyse konuşma açılır. Asistan düzenlerken kaydedilmemiş değişiklikle
 başka sayfaya geçmek ya da sekmeyi kapatmak sorar (`UnsavedGuard`). Taslak denemesinin turları sekmede kalır, yenilemede gider.
+Bütün depolama anahtarları `lib/storage.ts` `STORAGE_KEYS`'te (`hisar.<alan>.<ad>`, İngilizce; local ve session tek
+kayıt); kalıcı tercih `readLocal` / `writeLocal` (tema, dil, son e-posta, kılavuzu gizle). Anahtar adı değişince tercih bir
+kez varsayılana döner (DZ5, TL 2026-11-22; geçiş kodu yok): eski anahtarlar okunmaz, silinmez.
 
 ### Playground (1.10.5)
 `/playground?asistan=<id>` — **yalnızca yönetici** (üyeye "Sohbete git" boş durumu). Yalnızca yayındaki asistanlar.

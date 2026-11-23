@@ -17,9 +17,10 @@ import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
 import { type Assistant, hasDefinition } from "../types"
 import { useSessionState } from "@/lib/session-state"
+import { accessLabelKey } from "@/lib/access-labels"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 /** Kişinin kademesi kartta (modül yöneticisi hepsini düzenler; rozet yalnızca kaynak bağlı kademede). */
-const ACCESS_LABEL: Record<string, string> = { view: k("Görür"), edit: k("Düzenler"), delete: k("Siler") }
 
 type SortKey = "updated" | "name"
 const SORTS = [
@@ -58,7 +59,7 @@ export function AssistantsList({
   const assistants = useAssistants()
   const issues = useDependencyIssues(canManage)
   const collections = useCollectionChoices()
-  const [query, setQuery] = useSessionState("asistanlar:ara", "")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.assistantsSearch, "")
   const [sort, setSort] = useState<SortKey>("updated")
   const [archived, setArchived] = useState(false) // AR: arşiv ayrı görünüm
   if (assistants.isPending) return <LoadingSkeleton rows={3} />
@@ -216,7 +217,7 @@ export function AssistantsList({
                           {t("{{groups}} grubuna açık", { groups: a.allowed_groups.join(", ") })}
                         </GlassBadge>
                       )}
-                      {!canManage && <GlassBadge>{t(ACCESS_LABEL[a.access] ?? "")}</GlassBadge>}
+                      {!canManage && <GlassBadge>{t(accessLabelKey(a.access))}</GlassBadge>}
                       {(warnings.get(a.id) ?? 0) > 0 && (
                         <GlassBadge tone="warning">
                           <TriangleAlertIcon aria-hidden className="size-3" />{" "}

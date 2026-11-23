@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isLocalStorageEvent, readLocal, STORAGE_KEYS, writeLocal } from "@/lib/storage"
 
 type Theme = "dark" | "light" | "system"
 type ResolvedTheme = "dark" | "light"
@@ -53,32 +54,15 @@ function disableTransitionsTemporarily() {
   }
 }
 
-/** localStorage gizli pencerede / engelli site verisinde hata fırlatabilir; tema bunsuz da çalışır. */
-function readStored(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function writeStored(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    /* tercih yalnızca bu oturumda geçerli kalır */
-  }
-}
-
 export function ThemeProvider({
   children,
   defaultTheme = "system",
-  storageKey = "theme",
+  storageKey = STORAGE_KEYS.theme,
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(() => {
-    const storedTheme = readStored(storageKey)
+    const storedTheme = readLocal(storageKey)
     if (isTheme(storedTheme)) {
       return storedTheme
     }
@@ -88,7 +72,7 @@ export function ThemeProvider({
 
   const setTheme = React.useCallback(
     (nextTheme: Theme) => {
-      writeStored(storageKey, nextTheme)
+      writeLocal(storageKey, nextTheme)
       setThemeState(nextTheme)
     },
     [storageKey]
@@ -132,7 +116,7 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.storageArea !== localStorage) {
+      if (!isLocalStorageEvent(event)) {
         return
       }
 

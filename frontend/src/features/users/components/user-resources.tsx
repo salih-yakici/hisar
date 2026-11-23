@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { k } from "@/lib/i18n"
 import type { ResourceAccess } from "../types"
+import { ACCESS_LABEL } from "@/lib/access-labels"
 
 const KIND: Record<ResourceAccess["kind"], string> = {
   assistant: k("Asistan"),
@@ -11,12 +12,6 @@ const KIND: Record<ResourceAccess["kind"], string> = {
   installation: k("Kurulu ajan"),
   connection: k("Bağlantı"),
   voice: k("Ses"),
-}
-const LEVEL: Record<ResourceAccess["level"], string> = {
-  use: k("Kullanır"),
-  view: k("Görür"),
-  edit: k("Düzenler"),
-  delete: k("Siler"),
 }
 const LINK = "font-medium break-words text-primary underline-offset-4 hover:underline"
 
@@ -70,7 +65,7 @@ export function UserResources({ resources }: { resources: ResourceAccess[] }) {
                 <span className="text-xs text-muted-foreground">{t(KIND[r.kind])}</span>
               </span>
               <span className="flex flex-wrap items-center gap-1 sm:max-w-[55%] sm:justify-end">
-                <StatusBadge tone="neutral">{t(LEVEL[r.level])}</StatusBadge>
+                <StatusBadge tone="neutral">{t(ACCESS_LABEL[r.level])}</StatusBadge>
                 <span className="text-xs text-muted-foreground">
                   {t("{{groups}} grubu üzerinden", { groups: r.via.join(", ") })}
                 </span>

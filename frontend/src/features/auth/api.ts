@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import type { Me, SignupIn, SignupOut } from "./types"
+import { STALE } from "@/lib/query-timing"
 
 export const authKeys = {
   me: ["auth", "me"] as const,
@@ -10,7 +11,7 @@ export const authKeys = {
 export const meQueryOptions = queryOptions({
   queryKey: authKeys.me,
   queryFn: ({ signal }) => api.get<Me>("/auth/me", { signal }),
-  staleTime: 60_000,
+  staleTime: STALE.short,
   retry: false, // 401 yeniden denenmez: girişe gidilir
 })
 

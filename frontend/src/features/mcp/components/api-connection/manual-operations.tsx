@@ -7,6 +7,9 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { ApiManualOperation } from "../../types"
 
+/** İşlem açıklamasının önerilen en kısa uzunluğu (model aracı açıklamadan seçer). */
+const DESCRIPTION_MIN = 40
+
 const METHODS = ["get", "post", "put", "patch", "delete"] as const
 export const emptyOp = (): ApiManualOperation => ({
   method: "get",
@@ -85,7 +88,9 @@ export function ManualOperations({
               value={op.description}
               rows={2}
               maxLength={1000}
-              placeholder={t("Ne yapar, hangi girdiyle? En az 40 karakter: model aracı buna bakarak seçer.")}
+              placeholder={t("Ne yapar, hangi girdiyle? En az {{min}} karakter: model aracı buna bakarak seçer.", {
+                min: DESCRIPTION_MIN,
+              })}
               onChange={(e) => set(i, { description: e.target.value })}
             />
             <Input

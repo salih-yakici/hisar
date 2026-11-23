@@ -11,6 +11,8 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { useSessionState } from "@/lib/session-state"
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
+import { DOCUMENT_ASSISTANT } from "@/lib/builtin-assistants"
+import { STORAGE_KEYS } from "@/lib/storage"
 
 const EXAMPLES = [k("Bu koleksiyonda hangi dokümanlar var?"), k("En önemli süreleri ve tarihleri özetler misin?")]
 
@@ -41,7 +43,10 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
   const { t } = useTranslation()
   const target = { kind: "collection", id: collectionId } as const
   // Açık konuşma sekmede kalır: başka sayfaya gidip dönünce aynı konuşma açılır
-  const [opened, setOpened] = useSessionState<string | null>(`koleksiyon:${collectionId}:konusma`, null)
+  const [opened, setOpened] = useSessionState<string | null>(
+    `${STORAGE_KEYS.collectionConversation}.${collectionId}`,
+    null
+  )
   const chat = useConversationChat(target, opened)
   const { activeId } = chat
   useEffect(() => setOpened(activeId), [activeId, setOpened])
@@ -75,7 +80,7 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
           onConversation={chat.open}
           speaker={{
             name: t("Doküman asistanı"),
-            avatar: <AssistantAvatar seed="document-assistant" name={t("Doküman asistanı")} size="sm" />,
+            avatar: <AssistantAvatar seed={DOCUMENT_ASSISTANT} name={t("Doküman asistanı")} size="sm" />,
           }}
           onNewChat={chat.startNew}
           pendingLabel={t("Asistan dokümanlarda arıyor…")}

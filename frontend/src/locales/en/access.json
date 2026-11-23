@@ -93,13 +93,9 @@
   "Rolleri düzenleme yetkin yok.": "You don't have permission to edit roles.",
   "Bu rolde senin taşımadığın izinler var; silemezsin.": "This role includes permissions you don't hold; you can't delete it.",
   "Rol anahtarını gir.": "Enter the role key.",
-  "Küçük harf, rakam ve - kullan (en çok 40 karakter, - ile başlayıp bitmez).": "Use lowercase letters, digits and - (up to 40 characters, can't start or end with -).",
   "Rolün adını gir.": "Enter the role name.",
-  "Ad en çok 80 karakter olabilir.": "The name can be at most 80 characters.",
-  "Açıklama en çok 300 karakter olabilir.": "The description can be at most 300 characters.",
   "En az bir izin seç.": "Choose at least one permission.",
   "Grubun adını gir.": "Enter the group name.",
-  "Küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en çok 41 karakter.": "Use lowercase letters, digits, - and _ (no Turkish characters), up to 41 characters.",
   "Bu kişinin hiçbir izni yok. Ona Kullanıcılar ekranından bir sistem rolü ya da Ayarlar › Roller'den kurum rolü ver.": "This person has no permissions. Give them a system role on the Users page or an organization role under Settings › Roles.",
   "Doğrudan roller": "Direct roles",
   "İzin değişikliği kişinin oturumuna en geç 5 dakikada yansır; burada Keycloak'taki güncel durum görünür.": "Permission changes reach the person's session within 5 minutes; this shows the current state in Keycloak.",
@@ -280,5 +276,9 @@
   "Eşitleme, {{target}} kişisinin sistem rolünü {{to}} yaptı": "Sync set {{target}}'s system role to {{to}}",
   "{{target}} kurumsal girişle ilk kez katıldı": "{{target}} joined for the first time via single sign-on",
   "{{target}} kişisinin erişimi değişti ({{why}})": "{{target}}'s access changed ({{why}})",
-  "Kurum ayarlarını değiştir (saat dilimi)": "Change organization settings (time zone)"
+  "Kurum ayarlarını değiştir (saat dilimi)": "Change organization settings (time zone)",
+  "Küçük harf, rakam ve - kullan (en çok {{max}} karakter, - ile başlayıp bitmez).": "Use lowercase letters, digits and - (up to {{max}} characters, can't start or end with -).",
+  "Ad en çok {{max}} karakter olabilir.": "The name can be at most {{max}} characters.",
+  "Açıklama en çok {{max}} karakter olabilir.": "The description can be at most {{max}} characters.",
+  "Küçük harf, rakam, - ve _ kullan (Türkçe karakter yok), en çok {{max}} karakter.": "Use lowercase letters, digits, - and _ (no Turkish characters), up to {{max}} characters."
 }

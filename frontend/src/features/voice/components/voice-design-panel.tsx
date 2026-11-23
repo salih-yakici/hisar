@@ -12,6 +12,9 @@ import { errorMessage } from "@/lib/errors"
 import { designCandidateUrl } from "../api"
 import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-library"
 
+/** Ses adının üst sınırı (backend ile aynı). */
+const NAME_MAX = 60
+
 /** Ses tasarla: model rastgele yapay sesler üretir; dinle, birini seç, ad ve tını ver → kurum sesi (başka bir
  * yönetici onaylar). Tarif kutusu yok: model tarifle ses seçemiyor; adaylar her üretimde farklı. */
 export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
@@ -25,7 +28,7 @@ export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
   const [gender, setGender] = useState<"kadin" | "erkek" | null>(null)
   const [description, setDescription] = useState("")
   const candidates = generate.data ?? []
-  const nameError = name.trim().length > 60 ? t("Ad en fazla 60 karakter.") : null
+  const nameError = name.trim().length > NAME_MAX ? t("Ad en fazla {{max}} karakter.", { max: NAME_MAX }) : null
   const ready = picked && name.trim() && !nameError && gender
 
   const save = () => {
