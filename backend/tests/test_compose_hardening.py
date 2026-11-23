@@ -372,3 +372,18 @@ def test_backend_vault_services_know_their_environment():
         and "HISAR_ENV" not in svc["environment"]
     )
     assert not missing, f"HISAR_ENV eksik: {missing}"
+
+
+BACKEND_IMAGE = "hisar-backend:local"
+BACKEND_SERVICES = sorted(name for name, svc in SERVICES.items() if svc.get("image") == BACKEND_IMAGE)
+
+
+def test_backend_image_services_are_known():
+    assert len(BACKEND_SERVICES) >= 10 and {"agent-service", "runs-worker", "portal-api"} <= set(BACKEND_SERVICES)
+
+
+@pytest.mark.parametrize("name", BACKEND_SERVICES)
+def test_langsmith_tracing_is_off_in_backend_services(name):
+    """DZ4 adım 11 (S9): LangChain bulut izlemesi tek yerde (`x-backend-env`) ve backend imajlı her serviste kapalı."""
+    env = SERVICES[name]["environment"]
+    assert env["LANGSMITH_TRACING"] == "false" and env["LANGCHAIN_TRACING_V2"] == "false"

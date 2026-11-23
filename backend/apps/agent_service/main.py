@@ -1,11 +1,3 @@
-import os
-
-from modules.inference.adapters.toml_catalog import catalog
-
-# LangSmith (LangChain bulut izleme) ZORLA kapalı: langgraph bağımlılığıyla gelir; veri yurt dışına çıkmaz
-os.environ["LANGSMITH_TRACING"] = "false"
-os.environ["LANGCHAIN_TRACING_V2"] = "false"
-
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -33,6 +25,7 @@ from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
 from modules.harness.adapters.catalog_files import load_harness, load_mcp_hints
 from modules.harness.adapters.tenant_checkpointers import TenantCheckpointers, conninfo
+from modules.inference.adapters.toml_catalog import catalog
 from modules.studio.adapters.catalog_files import load_skills
 
 

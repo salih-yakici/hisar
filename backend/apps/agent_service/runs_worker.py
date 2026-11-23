@@ -8,13 +8,6 @@ webhook-worker'da. `/metrics` iç portta (sağlık denetimi de oradan).
 """
 from __future__ import annotations
 
-import os
-
-from modules.inference.adapters.toml_catalog import catalog
-
-os.environ["LANGSMITH_TRACING"] = "false"          # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
-os.environ["LANGCHAIN_TRACING_V2"] = "false"
-
 import asyncio
 from types import SimpleNamespace
 
@@ -48,6 +41,7 @@ from modules.harness.contract import HARNESS_EVENTS_QUEUE, RUNS_QUEUE
 from modules.harness.workflows.events import HarnessEvents
 from modules.harness.workflows.retention import HarnessRetention
 from modules.harness.workflows.runs import RunWorkflows
+from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.studio.adapters.catalog_files import load_skills

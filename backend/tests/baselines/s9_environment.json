@@ -1,8 +1,1 @@
-{
-  "apps/agent_service/main.py": {
-    "<module> os.environ": 2
-  },
-  "apps/agent_service/runs_worker.py": {
-    "<module> os.environ": 2
-  }
-}
+{}

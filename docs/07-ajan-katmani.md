@@ -70,7 +70,8 @@ yer almaz: kökün payından, koşu başına `delegate_parallel_max`. Metrik `hi
 yalnızca kendi kirasını siler ve `anyio.CancelScope(shield=True)` içinde tamamlanır (Redis adaptörü; istemci
 koptuğunda da); çalışmazsa (süreç çöktü) tazelenmeyen kira `LEASE_S` sonra düşer. Kokpitteki yük okuma aynı süreyle
 sayar.
-LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING=false`): veri yurt dışına çıkmaz.
+LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING` ve `LANGCHAIN_TRACING_V2` `"false"`): veri yurt dışına çıkmaz.
+Tek yer `infra/compose.yml` `x-backend-env`: backend imajını kullanan her servis bu bloğu alır; Python ortam yazmaz.
 
 **Ön arama (`prefetch_search`).** Yerel 14B model talimata rağmen aramadan cevap uydurdu
 ("yılda 2,5 gün" — ölçüldü). Bu yüzden döngüden önce kullanıcının sorusuyla arama ajan
