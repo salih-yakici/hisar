@@ -17,7 +17,7 @@ from modules.knowledge.domain.documents.blocks import Block, Heading, Paragraph,
 from modules.knowledge.domain.normalize import join_lines, normalize
 from modules.knowledge.domain.sentences import split_sentences
 
-CHARS_PER_TOKEN = 3.5
+CHUNK_CHARS_PER_TOKEN = 3.5
 MAX_TOKENS, OVERLAP_TOKENS = 800, 100
 
 
@@ -36,7 +36,7 @@ _CLAUSE_BREAKS = (re.compile(r"(?<=;)\s+"), re.compile(r"(?<=:)\s+"), re.compile
 
 
 def estimate_tokens(text: str) -> int:
-    return max(1, round(len(text) / CHARS_PER_TOKEN))
+    return max(1, round(len(text) / CHUNK_CHARS_PER_TOKEN))
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,7 @@ def _split_piece(piece: str, level: int) -> list[str]:
         if len(sub) > 1:
             return _pack(sub, level + 1)
         return _split_piece(piece, level + 1)
-    limit = int(MAX_TOKENS * CHARS_PER_TOKEN)        # son çare: kelime sınırında sert bölme
+    limit = int(MAX_TOKENS * CHUNK_CHARS_PER_TOKEN)        # son çare: kelime sınırında sert bölme
     parts, current = [], ""
     for word in piece.split(" "):
         if current and len(current) + 1 + len(word) > limit:
@@ -118,7 +118,7 @@ def _split_piece(piece: str, level: int) -> list[str]:
 
 def _tail(text: str) -> str:
     """Örtüşme: önceki parçanın son ~100 token'ı, cümle başından (cümle yoksa son kelimeler)."""
-    limit = int(OVERLAP_TOKENS * CHARS_PER_TOKEN)
+    limit = int(OVERLAP_TOKENS * CHUNK_CHARS_PER_TOKEN)
     if len(text) <= limit:
         return text
     tail: list[str] = []

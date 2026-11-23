@@ -124,3 +124,14 @@ async def test_plain_model_over_context_is_rejected_not_truncated(models):
     await svc.run(CALLER, {"model": "hisar-kucuk", "messages": [{"role": "user", "content": "kısa"}]})
     await svc.run(CALLER, {**long, "model": "bilinmeyen"})                # bağlamı bilinmiyor: geçit karar verir
     assert len(models.calls) == 2
+
+
+@pytest.mark.parametrize("message", [{"role": "robot", "content": "x"}, {"content": "rolsüz"},
+                                     {"role": "assistant", "content": "", "tool_calls": [{"function": {}}]}])
+async def test_plain_model_malformed_message_is_validation_error(models, message):
+    """DZ4 adım 7: çerçevenin sayıcısı iletiye çeviremezse 500 değil biçim hatası; modele gitmez."""
+    limits = FakeTenantLimits({CALLER.tenant_id: {Limit.REQUEST_OUTPUT_TOKENS: 1000}})
+    svc = ChatService(models, limits, context_of=lambda name: 4096)
+    with pytest.raises(AppError) as e:
+        await svc.run(CALLER, {"model": "hisar-kucuk", "messages": [message]})
+    assert (e.value.code, e.value.status) == ("validation_error", 422) and models.calls == []

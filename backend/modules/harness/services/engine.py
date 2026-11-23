@@ -6,14 +6,13 @@ Model çağrısı ModelGateway portundan (GatewayChatModel), müşterinin anahta
 """
 from __future__ import annotations
 
-import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
 
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, SystemMessage
 from langgraph.types import Command
 
 from hisar_core.errors import AppError, Shared
@@ -24,16 +23,7 @@ from modules.harness.domain.attachments import Attachment, attachment_message
 from modules.harness.domain.browser import HINT as BROWSER_HINT
 from modules.harness.domain.browser import READ_ONLY_HINT
 from modules.harness.domain.browser import WRITE as WEB_WRITE
-from modules.harness.domain.context import (
-    CHARS_PER_TOKEN,
-    CONTEXT_TOO_LONG_MESSAGE,
-    current_question,
-    estimate_tokens,
-    fit_history,
-    input_budget,
-    message_tokens,
-    total_tokens,
-)
+from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, current_question, input_budget
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import VOICE_HINT, Connection, HarnessPrompt, PromptEnvironment, TenantClock, compose
@@ -54,7 +44,7 @@ from modules.harness.ports import (
     ToolCatalog,
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
-from modules.harness.services.context_summary import new_summary, summary_layer, with_summary
+from modules.harness.services.context_summary import fit_history, new_summary, summary_layer, with_summary
 from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
 from modules.harness.services.harness import (
     AWAITING_APPROVAL,
@@ -77,6 +67,7 @@ from modules.harness.services.run_layers import limit_layer, page_cleanup, plan_
 from modules.harness.services.run_result import add_usage, finish_answer, trace_event
 from modules.harness.services.run_resume import resume_thread, sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool, scoped_browser
+from modules.harness.services.token_budget import TOKEN_CHARS, TOKEN_COUNTER
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, ApprovalScope, ToolRun, restore_trail
 from modules.harness.services.tool_setup import (
@@ -193,7 +184,7 @@ class AgentEngine:
             [subtask_schema(assistant)] if subtasks else []) + (
             [SEARCH_TOOLS_SCHEMA] if spare else []) + (
             long_memory.schemas() if long_memory else [])
-        fixed = message_tokens({"content": system_prompt}) + estimate_tokens(json.dumps(tool_schemas))
+        fixed = TOKEN_COUNTER([SystemMessage(system_prompt)], tools=[*tool_schemas])
         room = budget - fixed
         history_cap = await self._limits.get(tenant, Limit.CHAT_HISTORY_TOKENS)
         # Portal konuşmasında özet kipi (AM2): eski geçmiş düşmez, özetlenir; durumsuz kanallarda bugünkü pencere
@@ -201,7 +192,7 @@ class AgentEngine:
         messages, result.history_dropped = fit_history(
             messages, max(0, room if summarize_history else min(history_cap, room)))
         history_count = len(messages) - 1                  # gelen geçmiş (son soru hariç), ekten önce
-        if total_tokens(messages) > room:
+        if TOKEN_COUNTER(messages) > room:
             raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         if result.history_dropped:
             log.info("agent.history_windowed", extra={"dropped": result.history_dropped})
@@ -210,7 +201,7 @@ class AgentEngine:
             # Ekler son sorudan önce ayrı ileti: kalan bütçeye (araç çıktılarına pay bırakarak) sığacak kadar
             reserve = await self._limits.get(tenant, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS) \
                 if set(assistant.tools) & {"search_documents", "get_document"} else ATTACHMENT_MIN_RESERVE
-            available = max(0, room - total_tokens(messages) - reserve) * CHARS_PER_TOKEN
+            available = max(0, room - TOKEN_COUNTER(messages) - reserve) * TOKEN_CHARS
             text, result.attachments_truncated = attachment_message(attachments, available)
             messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]
             log.info("agent.attachments", extra={"count": len(attachments), "truncated": result.attachments_truncated})

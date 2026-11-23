@@ -49,7 +49,7 @@ OUTPUT_CAP = 8000              # limits.toml request_output_tokens
 INPUT_CAP = 100000             # limits.toml request_input_tokens
 ANSWER = "__answer__"          # `before` içinde: cevaptan önce
 ANSWER_PREVIEW = 300
-CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/domain/context.py)
+CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/services/token_budget.py TOKEN_CHARS)
 LEAKED_HINT = ("haklısınız", "özür dilerim", "sistem notu")    # iç düzeltme ipucu cevaba yansıdıysa
 
 

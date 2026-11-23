@@ -35,7 +35,7 @@ from modules.harness.adapters.webhook_http import HttpWebhookSender
 from modules.harness.adapters.webhooks_db import DbWebhooks
 from modules.harness.domain.assistant import AGENT_PREFIX, ASSISTANT_PREFIX
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.context import fit_history, input_budget  # noqa: F401 — ölçüm bağlama noktası (AM1)
+from modules.harness.domain.context import input_budget  # noqa: F401 — ölçüm bağlama noktası (AM1)
 from modules.harness.ports import (
     THREAD_EVENT_SUBSCRIPTIONS,
     AssistantCatalog,

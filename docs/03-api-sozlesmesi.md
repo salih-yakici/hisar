@@ -2208,6 +2208,7 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | `voice_engine_unavailable` 503 | `voice_engine_unavailable` 502 | kurum sesiyle seslendirme |
 | 2026-11-23 | `gateway_rejected` LiteLLM'in durumu (401 dahil) | `chat_model_not_allowed` 403 (401 / 403; iptal edilmiş ya da engellenmiş anahtar da olabilir), `gateway_rejected` 400 (kalan 4xx) | agent-service (`/v1/chat/completions`, Agent Protocol, `/v1/runs`), portal sohbeti |
 | 2026-11-23 | `gateway_rejected` 502 (akış yarıda kesildi) | `gateway_unavailable` 502 | agent-service akışları |
+| 2026-11-23 | `gateway_rejected` 400 (biçimsiz ileti: bilinmeyen rol, rolsüz ileti, bozuk araç çağrısı; bağlamı bilinen düz model) | `validation_error` 422 (modele gitmeden) | agent-service `/v1/chat/completions` |
 | 2026-11-23 | `gateway_rejected` 400 (bütçe aşımı 400 ile) | `budget_exceeded` 429 | agent-service |
 | 2026-11-23 | koruma kuralı ve bağlam aşımı ipucu ayrımı yalnızca agent-service'te | aynı eşleme toplu analiz ve ses uçlarında da (`content_blocked` 400, `context_too_long` 400) | `/v1/audio/*`, toplu analiz |
 | 2026-11-23 | iç servisin kodu ve durumu aynen | izin tablosundaki kod tablodaki durumla; tanınmayan kod ya da iç servisin 5xx'i `assistant_unavailable` / `api_bridge_unavailable` / `sandbox_unavailable` 502 | portal sohbeti (koşu başlamadan gelen `model_timeout` dahil), REST API bağlantısı (api-bridge'in `api_timeout`, `api_unreachable` kodları dahil), kod çalıştırma ve tarayıcı |

@@ -12,13 +12,14 @@ from typing import Literal
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
+from modules.connections.contract import TOOL_OVERHEAD_TOKENS
 from modules.harness.contract import Channel
 from modules.harness.domain import run_trail, tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.context import current_question, estimate_tokens
+from modules.harness.domain.context import current_question
 from modules.harness.domain.policy import browser_tools_allowed, code_tools_allowed
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tool_result import ToolStatus
@@ -35,6 +36,7 @@ from modules.harness.ports import (
 )
 from modules.harness.services.browser_tools import BrowserTools
 from modules.harness.services.code_tools import CodeTools
+from modules.harness.services.token_budget import TOKEN_COUNTER
 from modules.harness.services.tool_middleware import public_args
 from modules.harness.services.toolbox import McpBinding, Toolbox, ToolError
 from modules.sandbox.contract import WorkspaceSpec
@@ -272,7 +274,8 @@ def fit_tool_schemas(mcp: dict[str, McpBinding], cap_tokens: int) -> tuple[dict[
     kept: dict[str, McpBinding] = {}
     used = 0
     for name, b in mcp.items():
-        cost = estimate_tokens(json.dumps(b.schema, ensure_ascii=False) + b.description) + 20
+        tool = {"name": name, "description": b.description, "parameters": b.schema}
+        cost = TOKEN_COUNTER([], tools=[tool]) + TOOL_OVERHEAD_TOKENS
         if used + cost <= cap_tokens:
             kept[name] = b
             used += cost

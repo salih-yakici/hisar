@@ -109,8 +109,9 @@ istemiyle özetlenir:
 - özet modeli aynı model ve aynı anahtar, tavan `context_summary_tokens` (1500);
 - özet çağrısının metni kullanıcıya akmaz;
 - tur sınırı özetin katladığı turları da sayar (`services/context_summary.py`).
-Token sayısı tahmindir (~3 karakter/token, Türkçe için temkinli). Düz model çağrısında geçmiş sessizce
-kırpılmaz, sığmıyorsa ret. Koşu özetine modele giden en büyük bağlam yazılır (Asistan sağlığı › Ort. bağlam).
+Token sayısı tahmindir: langchain-core `count_tokens_approximately` (~3 karakter/token, Türkçe için temkinli; rol,
+araç çağrıları ve araç şemaları dahil; `services/token_budget.py`). Düz model çağrısında geçmiş sessizce kırpılmaz,
+sığmıyorsa ret. Koşu özetine modele giden en büyük bağlam yazılır (Asistan sağlığı › Ort. bağlam).
 
 **Konuşma geçmişi (ADR-032).** Portal sohbetleri sunucuda (`conversations`): geçmiş istemciden değil
 veritabanından gelir; API ve gömülü pencere OpenAI gibi durumsuz kalır.

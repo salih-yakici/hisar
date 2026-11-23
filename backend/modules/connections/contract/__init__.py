@@ -29,6 +29,9 @@ from modules.connections.contract.values import OperationKind as OperationKind
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
 # (api-bridge) aynı sınırı uygular.
 TOOL_OUTPUT_LIMIT = 8000
+# Araç tanımı başına şablon payı (token): katalogdaki şema maliyeti (connections) ve asistanın şema bütçesi (harness,
+# ADR-048) aynı payı ekler
+TOOL_OVERHEAD_TOKENS = 20
 # MCP aracı hata kodları (araç okuma ve çağırma; harness da kullanır): tek tanım
 MCP_UNREACHABLE = ("mcp_unreachable", 502, "MCP sunucusuna ulaşılamadı ya da araçları okunamadı")
 MCP_USER_AUTH_REQUIRED = ("mcp_user_auth_required", 409, "Bu bağlantı için önce kendi hesabını bağla")

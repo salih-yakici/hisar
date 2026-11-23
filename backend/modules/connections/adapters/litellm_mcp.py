@@ -18,11 +18,12 @@ import httpx
 from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
 
 from hisar_core.errors import AppError, Shared
-from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, McpTool
+from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED, TOOL_OVERHEAD_TOKENS, McpTool
 from modules.connections.domain.oauth import OAuthClient, Tokens
 
 log = logging.getLogger("hisar.mcp")
 ADMIN_TIMEOUT_S = 40          # geçidin MCP yönetim ucu (sunucu kaydı araç listesini çekerken bekler)
+SCHEMA_CHARS_PER_TOKEN = 3    # araç şeması boyutu tahmini: karakter / token
 
 _AUTH_FAILED = ("mcp_auth_failed", 502,
                 "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
@@ -193,6 +194,6 @@ def _status(exc: BaseException) -> int | None:
 
 
 def _tokens(tool: dict) -> int:
-    """Asistanın her istekte modele gönderdiği araç tanımının yaklaşık boyutu (3 karakter ≈ 1 token)."""
+    """Asistanın her istekte modele gönderdiği araç tanımının yaklaşık boyutu."""
     text = json.dumps(tool.get("inputSchema") or {}, ensure_ascii=False) + str(tool.get("description") or "")
-    return len(text) // 3 + 20
+    return len(text) // SCHEMA_CHARS_PER_TOKEN + TOOL_OVERHEAD_TOKENS

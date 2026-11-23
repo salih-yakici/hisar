@@ -1,6 +1,7 @@
 """Bağlam özeti (AM2, ADR-082): çerçevenin `SummarizationMiddleware`'i ve portal konuşmasının saklı özeti.
 
 - Koşu içinde ve thread koşularında konuşma eşiği aşınca eski kısım özetlenir (araç çağrısı / sonucu çifti bölünmez).
+- Durumsuz kanallarda (pencere kipi) geçmiş, son soru korunarak bütçeye sığan bitişik son olarak kalır (`fit_history`).
 - Portal konuşmasında (özet kipi) geçmiş pencereden düşmez; gelen iletiler kimlikli, saklı özet başta çerçevenin özet
   iletisi biçiminde gider. Koşunun son durumunda yeni özet varsa metni ve kapsadığı ileti sayısı konuşmaya döner.
 Özet içerik sayılır: loglanmaz.
@@ -11,11 +12,11 @@ from collections.abc import Sequence
 from typing import Any
 
 from langchain.agents.middleware import SummarizationMiddleware
-from langchain_core.messages import BaseMessage, HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage, trim_messages
 
 from hisar_core.limits import Limit
-from modules.harness.domain.context import total_tokens
-from modules.harness.services.gateway_model import INJECTED_PREFIX, to_openai
+from modules.harness.services.gateway_model import INJECTED_PREFIX
+from modules.harness.services.token_budget import TOKEN_COUNTER
 
 # Özet istemi (AM2): çerçevenin varsayılanının Türkçesi; `{messages}` yer tutucusu çerçevenin sözleşmesi
 SUMMARY_PROMPT = """Görevin aşağıdaki konuşma geçmişinden işe devam etmek için gereken bilgiyi çıkarmak. Bu özet
@@ -55,7 +56,19 @@ def context_summary(model: Any, trigger_tokens: int, room: int, keep: int, summa
     return SummarizationMiddleware(
         model.model_copy(update={"max_tokens": summary_tokens}), trigger=("tokens", trigger_tokens),
         keep=("messages", keep), summary_prompt=SUMMARY_PROMPT, trim_tokens_to_summarize=room,
-        token_counter=lambda messages: total_tokens([to_openai(m) for m in messages]))
+        token_counter=TOKEN_COUNTER)
+
+
+def fit_history(messages: list[dict[str, Any]], budget: int) -> tuple[list[dict[str, Any]], int]:
+    """Son ileti (kullanıcının sorusu) her zaman kalır; geçmiş yeniden eskiye bütçe dolana kadar, bitişik bir son
+    olarak (`trim_messages`; özgün dict'ler indeksle seçilir). Döner: (kalan iletiler, düşen ileti sayısı)."""
+    if not messages:
+        return [], 0
+    rest = budget - TOKEN_COUNTER([messages[-1]])
+    kept = trim_messages(messages[:-1], max_tokens=max(0, rest), token_counter=TOKEN_COUNTER, strategy="last",
+                         allow_partial=False)
+    dropped = len(messages) - 1 - len(kept)
+    return messages[dropped:], dropped
 
 
 # Portal konuşmasının saklı özeti (AM2): gelen geçmişin iletileri kimlikli, özet çerçevenin özet iletisi biçiminde

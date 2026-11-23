@@ -1,21 +1,16 @@
 """Bağlam bütçesi (ADR-032): geçmiş penceresi, eski araç çıktılarının kısaltılması, sığmayan istek reddi."""
-from modules.harness.domain.context import (
-    COMPACTED,
-    compact_tool_results,
-    current_question,
-    estimate_tokens,
-    fit_history,
-    input_budget,
-    total_tokens,
-)
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from modules.harness.domain.context import COMPACTED, current_question, input_budget
+from modules.harness.services.context_summary import fit_history
+from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
 
 def _msg(role, n_chars):
     return {"role": role, "content": "x" * n_chars}
 
 
-def test_estimate_and_budget():
-    assert estimate_tokens("x" * 300) == 100
+def test_budget():
     assert input_budget(context=16384, output_cap=8000, request_input_cap=100000) == 16384 - 8000 - 1024
     assert input_budget(context=65536, output_cap=8000, request_input_cap=20000) == 20000      # kurum tavanı
     assert input_budget(context=4096, output_cap=8000, request_input_cap=100000) == 0
@@ -24,7 +19,7 @@ def test_estimate_and_budget():
 def test_fit_history_keeps_latest_and_drops_oldest():
     history = [_msg("user", 3000), _msg("assistant", 3000), _msg("user", 3000), _msg("assistant", 3000),
                _msg("user", 300)]
-    kept, dropped = fit_history(history, budget=1500)          # soru ~104, her eski ileti ~1004 token
+    kept, dropped = fit_history(history, budget=1500)          # soru 106, her eski ileti 1006 / 1007 token
     assert kept[-1] == history[-1] and dropped == 3 and kept == history[-2:]
     kept, dropped = fit_history(history, budget=10)            # bütçe küçük olsa da soru gider
     assert kept == [history[-1]] and dropped == 4
@@ -32,10 +27,11 @@ def test_fit_history_keeps_latest_and_drops_oldest():
 
 
 def test_compact_tool_results_spares_latest():
-    msgs = [_msg("user", 30), _msg("tool", 6000), _msg("assistant", 30), _msg("tool", 6000), _msg("tool", 6000)]
-    out, n = compact_tool_results(msgs, budget=3000)          # araç çıktısı ~2004 token
-    assert n == 2 and [m["content"] == COMPACTED for m in out] == [False, True, False, True, False]
-    assert total_tokens(out) <= 3000 and msgs[1]["content"] != COMPACTED            # girdi değişmez
+    msgs = [HumanMessage("x" * 30), ToolMessage("x" * 6000, tool_call_id="t1"), AIMessage("x" * 30),
+            ToolMessage("x" * 6000, tool_call_id="t2"), ToolMessage("x" * 6000, tool_call_id="t3")]
+    out, n = compact_tool_results(msgs, budget=3000)          # araç çıktısı 2006 token
+    assert n == 2 and [m.content == COMPACTED for m in out] == [False, True, False, True, False]
+    assert TOKEN_COUNTER(out) <= 3000 and msgs[1].content != COMPACTED              # girdi değişmez
     same, n = compact_tool_results(msgs, budget=100_000)
     assert n == 0 and same == msgs
 
@@ -43,7 +39,6 @@ def test_compact_tool_results_spares_latest():
 def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
     """H20 adım 4: aynı kural çerçevenin ContextEditingMiddleware'i içinde (BudgetEdit)."""
     import pytest
-    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
     from hisar_core.errors import AppError
     from modules.harness.services.harness import BudgetEdit

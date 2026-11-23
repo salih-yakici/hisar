@@ -40,9 +40,10 @@ from langgraph.types import Command, Overwrite
 from pydantic import BaseModel
 
 from hisar_core.errors import AppError, Shared
-from modules.harness.domain.context import COMPACTED, CONTEXT_TOO_LONG_MESSAGE, compact_tool_results, total_tokens
+from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.domain.prompt import time_note
-from modules.harness.services.gateway_model import INJECTED_PREFIX, to_openai
+from modules.harness.services.gateway_model import INJECTED_PREFIX
+from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
 log = logging.getLogger("hisar.agent")
 
@@ -307,16 +308,13 @@ class BudgetEdit:
     on_measure: Callable[[int], None] = lambda used: None
 
     def apply(self, messages: list[BaseMessage], *, count_tokens: Callable[..., int]) -> None:
-        convo, compacted = compact_tool_results([to_openai(m) for m in messages], self.room)
-        used = total_tokens(convo)
+        convo, compacted = compact_tool_results(messages, self.room)
+        used = TOKEN_COUNTER(convo)
         if used > self.room:
             raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
         self.on_measure(used)
         if compacted:
-            for i, (before, after) in enumerate(zip(messages, convo, strict=True)):
-                if isinstance(before, ToolMessage) and after.get("content") == COMPACTED \
-                        and before.content != COMPACTED:
-                    messages[i] = before.model_copy(update={"content": COMPACTED})
+            messages[:] = convo
             log.info("agent.tool_results_compacted", extra={"count": compacted})
 
 
@@ -324,7 +322,7 @@ def context_budget(room: int, on_measure: Callable[[int], None],
                    pages: ClearToolUsesEdit | None = None) -> ContextEditingMiddleware:
     """`pages`: bütçeden önce eski tarayıcı sonuçlarını silen hazır düzenleme."""
     return ContextEditingMiddleware(edits=[*([pages] if pages else []), BudgetEdit(room, on_measure)],
-                                    token_counter=lambda messages: total_tokens([to_openai(m) for m in messages]))
+                                    token_counter=TOKEN_COUNTER)
 
 
 def build_agent(model: Any, tools: Sequence[BaseTool], system_prompt: str,

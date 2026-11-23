@@ -349,9 +349,6 @@
   "modules/harness/services/chat_service.py": {
     "ChatService._passthrough [reportOptionalIterable]": 1
   },
-  "modules/harness/services/context_summary.py": {
-    "context_summary [reportArgumentType]": 1
-  },
   "modules/harness/services/engine.py": {
     "AgentEngine.run [reportArgumentType]": 6,
     "AgentEngine.run [reportAttributeAccessIssue]": 4,
