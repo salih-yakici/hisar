@@ -8,4 +8,4 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://ci:ci@127.0.0.1:9/ba
 
 # Gerçek Postgres fikstürleri (testcontainers) tek yerde: DB testleri ve sözleşme testleri (tests/contracts/, ANAYASA
 # §9) aynı oturum konteynerini paylaşır.
-pytest_plugins = ["tests.fixtures.db", "tests.fixtures.redis"]
+pytest_plugins = ["tests.fixtures.db", "tests.fixtures.redis", "tests.fixtures.rustfs"]

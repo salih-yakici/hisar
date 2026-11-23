@@ -1,4 +1,4 @@
-"""Nesne deposu istemcisinin sözleşmesi — gerçek RustFS'e karşı (compose'taki özetli imaj, testcontainers).
+"""Nesne deposu istemcisinin sözleşmesi — gerçek RustFS'e karşı (oturum konteyneri: tests/fixtures/rustfs.py).
 
 Politika dosyaları da (infra/objectstore) gerçekten uygulanır: kısıtlı kullanıcı yetkisi olmayan kovaya yazamaz.
 """
@@ -6,17 +6,14 @@ import json
 import re
 import secrets
 import time
-import urllib.request
 
 import pytest
-from aiobotocore.session import get_session
 from testcontainers.core.container import DockerContainer
 
 from hisar_core.config import INFRA_DIR
 from hisar_core.objectstore import S3Bucket, S3Config, StorageError
+from tests.fixtures.rustfs import ROOT_SECRET, ROOT_USER
 
-ROOT_USER, ROOT_SECRET = "kok", "k" + secrets.token_urlsafe(16)    # "-" ile başlarsa rc bayrak sanır
-IMAGE = re.search(r"image:\s*(rustfs/rustfs:\S+)", (INFRA_DIR / "compose.yml").read_text()).group(1)
 RC_IMAGE = re.search(r"image:\s*&rc-image\s+(rustfs/rc:\S+)|image:\s*(rustfs/rc:\S+)",
                      (INFRA_DIR / "compose.yml").read_text())
 
@@ -25,36 +22,9 @@ def _rc_image() -> str:
     return next(g for g in RC_IMAGE.groups() if g)
 
 
-@pytest.fixture(scope="module")
-def rustfs():
-    container = (DockerContainer(IMAGE).with_env("RUSTFS_ACCESS_KEY", ROOT_USER)
-                 .with_env("RUSTFS_SECRET_KEY", ROOT_SECRET).with_env("RUSTFS_VOLUMES", "/data")
-                 .with_exposed_ports(9000))
-    with container:
-        endpoint = f"{container.get_container_host_ip()}:{container.get_exposed_port(9000)}"
-        for _ in range(60):
-            try:
-                urllib.request.urlopen(f"http://{endpoint}/health", timeout=1)
-                break
-            except OSError:
-                time.sleep(0.5)
-        yield container, endpoint
-
-
-async def _admin(endpoint: str):
-    return get_session().create_client("s3", endpoint_url=f"http://{endpoint}", region_name="us-east-1",
-                                       aws_access_key_id=ROOT_USER, aws_secret_access_key=ROOT_SECRET)
-
-
 @pytest.fixture
-async def bucket(rustfs):
-    _, endpoint = rustfs
-    name = f"deneme-{secrets.token_hex(4)}"
-    async with await _admin(endpoint) as s3:
-        await s3.create_bucket(Bucket=name)
-    b = S3Bucket(S3Config(endpoint, ROOT_USER, ROOT_SECRET), name)
-    yield b
-    await b.aclose()
+def bucket(fresh_bucket):
+    return fresh_bucket
 
 
 async def test_put_get_and_missing(bucket):
