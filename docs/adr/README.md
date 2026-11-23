@@ -4449,3 +4449,54 @@ adı yazılı değildi: 85 yerde `"hisar.<alan>"`, 9 yerde `getLogger(__name__)`
 taşımıyor. Testlerdeki ölü `.repositories` önekleri adım 10'da silinir. `workflows/` kendi Postgres deposunu DBOS transaction
 oturumundan kurabilir (`knowledge/workflows/ingest.py`; TL 2026-11-23). Logger kuralı adım 10'da AST testiyle sabitlenir. Geri dönüş: depolar ayrı katmana ayrılmak istenirse
 anayasa değişikliği ve bu ADR'ye ek.
+
+---
+
+## ADR-098 — Mühendislik ekibi yapısı: 14 ajan, önyüklemeli ortak skill'ler (AS, 2026-11-23)
+
+**Durum:** kabul (TL: "13 artı dış api rolü agentları oluştur, kod örnekleri ve standartlarla birlikte"; TL kararları
+2026-11-23: "Ortak bilgi skill olsun", "AS'den sonra ayrı plan", "Talimat düzeyinde kalsın", "Evet, onay yetkisi").
+Plan: `docs/planlar/AS.md` sürüm 5 @ `3a69dc09` (denetmen UYGUN: `docs/denetim/2026-11-23-as-v5-tasarim.md`; sürüm 3 ve 4
+ŞARTLI UYGUN: `-as-v3-tasarim.md`, `-as-v4-tasarim.md`).
+
+**Bağlam.** §11'de 9 ajan rolü vardı; platform 11 modül, 11 süreç, ayrı imajlar, k3s sandbox kümesi, GPU sunucusu ve
+izleme yığını taşıyor. `voice`, `marketplace` ve dış API sahipsizdi. Rol dosyaları ince (~40–90 satır) idi: yasakları
+söylüyor, doğru yazımı, ortak yardımcıyı, kapı komutlarını ve dersleri söylemiyordu; DZ1–DZ5'in ~200 commit'lik düzen
+düzeltmesi büyük ölçüde bu boşluktan doğdu. Altı skill bir rolün asıl bilgisini taşıyor ama ajanlara bağlı değildi.
+
+**Karar.**
+1. **14 ajan** (§11 tablosu): `auditor`, `planner`, `platform-engineer`, `public-api-engineer`, `agent-engineer`,
+   `integrations-engineer`, `rag-engineer`, `voice-engineer`, `frontend-engineer`, `devops`, `security`,
+   `test-engineer`, `ai-quality`, `reviewer`. Kaldırılan adlar: `backend`, `ai-engineer`, `frontend`.
+2. **Ortak bilgi önyüklemeli skill'lerde:** `team-workflow` (sahiplik matrisi, akış, görev özeti ve rapor biçimi,
+   paralel çalışma ve göç başı, kayıt ve trailer), `multi-tenancy`, `backend-gates`, `frontend-gates`,
+   `review-format`; ajan dosyasının `skills:` alanı içeriği ajan açılırken bağlama yükler (Claude Code alt ajan
+   belgesi). Role özgü altı skill (`new-endpoint`, `multi-tenant-query`, `portal-screen`, `chunking-strategy`,
+   `evaluation-set`, `setup`) ajan dosyalarına ya da ortak skill'e katılır ve silinir.
+3. **Ajan dosyası şablonu:** sahiplik ve sınır, yazmadan önce (kapı, ortak yardımcı, yığının API'si), standartlar ve
+   örnekler (depodan, satır numarasız çapa: dosyada tek geçen alıntı ya da `dosya::Sembol`), alan bilgisi, rapor.
+4. **Dış API sahipliği** router nesnesi ve şema düzeyinde; karışık dosya modül sahibinin, dış yüzey
+   `public-api-engineer` onayına tabi (§11 Yetki). §17 satır 12'nin sahibi `public-api-engineer`.
+5. **Bağımsızlık** adıyla genişler (`planner`, `security`, `test-engineer`); E2E bakımı `ai-quality`'den
+   `test-engineer`'a geçer; denetmen kaydını yönetici (ana oturum) aynen yazar (§10 › Kayıt).
+6. **Araç kısıtı:** makinece yalnızca araç adı (`tools`); inceleyen roller yazma aracı olmadan; yol düzeyi sınırlar
+   talimatta.
+7. **Eskime koruması:** `backend/tests/test_agent_docs.py` — yol, örnek çapası, içe aktarma, kapı komutları,
+   sahiplik matrisi, önyükleme, kırık skill atfı.
+
+**Reddedilenler.** Yalnızca mevcut 9 rolü yeniden yazmak (AS sürüm 1; platformun büyümesini karşılamıyor). 20 ajan (AS
+sürüm 2; devir maliyeti, yanlış yönlendirme ve eskime ajan sayısıyla artar — `architect`, `api-engineer`,
+`data-engineer`, `ui-engineer`, `sre`, `build-fixer`, `doc-writer` birleştirildi). Skill'leri tamamen silmek (ortak
+bilgi `skills:` önyüklemesiyle "oku" talimatından güçlü). `docs/ekip.md` ortak belgesi (statü boşluğu; `.claude/skills/`
+anayasa düzeyinde korunur). Yol kısıtı için kendi `PreToolUse` hook'umuz (TL "Talimat düzeyinde kalsın"). ECC'yi
+(github.com/affaan-m/ECC) kurmak, hook ya da betiğini almak; yalnızca rol ayrımı, dosya düzeni, araç kısıtı ve inceleme
+biçimi fikir olarak alındı. Dil başına inceleyiciler (tek yığın).
+
+**Sonuçlar.** Ana oturum yöneticidir: işi sahip ajana verir, kod yazmaz. Her ajan açılışta ortak skill'leri bağlamında
+bulur. Rol ya da skill dosyasındaki eski yol, kayan örnek ya da yığın dışı içe aktarma CI'da kırmızıdır. Deneme turu AS
+teslim kapısından sonra ayrı plan (`AS-D`).
+
+**Geri dönüş koşulu.** Bir alan sık hata ya da yoğun iş çıkarırsa (göç, tasarım sistemi, izleme) o alan için ayrı ajan
+açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu rolle birleştirilir. Claude Code `skills:`
+önyüklemesini kaldırırsa ortak bilgi ajan dosyalarına taşınır. Her değişiklik anayasa değişikliğidir (bu ADR'nin eki).
+

@@ -12,6 +12,8 @@ rol dosyaları, skill'ler ve diğer belgeler anayasayla çelişirse anayasa geç
 söyle.
 
 Özet (ayrıntı ve gerekçe anayasada):
+- **Ekip (ADR-098):** ana oturum yöneticidir; plan `planner`, kod sahip ajan (sahiplik: `.claude/skills/team-workflow`),
+  kapılar `auditor`. Kod işi sahip ajana verilir.
 - **Modüler monolit:** platform · inference · knowledge · studio · evaluation · harness · connections · sandbox ·
   conversations · voice · marketplace. Her tablo tek modülün; modüller yalnızca birbirinin `contract`'ını kullanır;
   durum değişikliği outbox olaylarıyla.
@@ -38,7 +40,7 @@ evals/        Değerlendirme setleri ve ölçüm betikleri
 infra/        Compose, LiteLLM, models.toml, limits.toml, dağıtım betikleri
 tools/        Geliştirme / CI araçları, kendi kilidiyle (tools/pyright/: pyright, ADR-094)
 docs/         ANAYASA.md + alan belgeleri + ADR tarihçesi
-.claude/      Ajan rolleri (agents/) ve skill'ler (skills/)
+.claude/      14 ajan (agents/) ve ajanlara önyüklenen ortak bilgi skill'leri (skills/) — ADR-098
 ```
 
 Alan belgeleri: `docs/02` veri modeli · `docs/03` API · `docs/06` RAG hattı · `docs/07` ajan katmanı ·
@@ -55,10 +57,10 @@ cd infra && make init && make up && make migrate   # demo kurumu: docs/04 › Ye
 make up-app          # uygulama konteynerleri (yeni kısıt anahtarında hepsi yeniden kurulur)
 ```
 
-Kaldırma: `make down` (veri korunur) / `make clean` (veri gider). Altyapı akışı: `.claude/skills/setup/SKILL.md`.
+Kaldırma: `make down` (veri korunur) / `make clean` (veri gider). Altyapı akışı: `devops` ajanı (`.claude/agents/devops.md`).
 
 ## Arayüz geliştirme
 
 `frontend-design` taban estetik; görsel doğrulama tarayıcıda (ekran görüntüsü); renk, tipografi ve boşluk
 `docs/design-dna.md`; PR öncesi `docs/vendor/vercel-web-interface-guidelines.md`. İkinci bir stil skill'i kurulmaz.
-Portal ekranı yazarken `.claude/skills/portal-screen` akışı.
+Portal ekranı `frontend-engineer` ajanının akışıyla yazılır (`.claude/agents/frontend-engineer.md`).

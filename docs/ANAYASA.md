@@ -641,13 +641,13 @@ Sıra değişmez:
 
 ```
 1. Görev        (TL)        → kapsam ve kabul ölçütü
-2. Plan         (uygulayan) → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), hazır çözüm notu (§6),
+2. Plan         (planner)   → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), hazır çözüm notu (§6),
                               yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test planı (§9). docs/ altında.
    ── DUR: planı TL'ye sun, cevabı bekle ──
 3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
 4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
    ── DUR: karar UYGUN değilse kod yok ──
-5. Uygulama     (uygulayan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil; adım
+5. Uygulama     (sahip ajan) → yalnızca UYGUN planın kapsamı; küçük, geri alınabilir adımlar; testler yeşil; adım
                               başı commit, tasarım kaydına atıfla (`Denetim:` satırı) main'e girer, push edilmez
 6. Öz-kontrol   (uygulayan) → bitti tanımı (§13)
 7. Kod incelemesi (reviewer) ve veto alanındaysa security / ai-quality (§11)
@@ -657,6 +657,8 @@ Sıra değişmez:
 ```
 
 **Kurallar:**
+- **Yönetici (ana oturum):** işi ajanlara dağıtır (§11 sahiplik), çakışmayı önler, TL'ye raporlar; planı `planner`,
+  kodu sahip ajan yazar. `test-engineer` akışta zorunlu adım değildir, gerektiğinde çağrılır (AS, ADR-098).
 - **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur.
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
@@ -707,8 +709,8 @@ Sıra değişmez:
   DEĞİL derse TL karar verir; değişiklik kalkacaksa TL onaylı geri alma commit'i yapılır ve karar `docs/denetim/`'e
   yazılır. Aradaki sürede yazılan kod, geri alınan kurala göre yeniden denetlenir.
 - **Kayıt:** her denetmen kararı `docs/denetim/` altına bir dosya olarak yazılır (adlandırma `docs/denetim/README.md`): plan sürümü (commit SHA'sı),
-  karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı uygulayan ajan, denetmen çıktısını
-  **değiştirmeden** yazar. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
+  karar, bulgular, şartların durumu. Denetmen dosya yazmadığı için kaydı yönetici (ana oturum), denetmen
+  çıktısını **değiştirmeden** yazar ve commit'ler. Uygulama commit'i bu kayda atıf verir. Teslim kapısı kaydın varlığını ve
   kapsamın kayıtla aynı olduğunu denetler.
 - **Kapsam:** kapı `backend/`, `frontend/`, `infra/` (`*.toml` dahil), `catalog/` (istem, skill, şablon), `evals/`
   (setler dahil), `.github/` (CI), ön yüz çeviri dosyaları, bağımlılık değişikliği ve `docs/` altındaki alan
@@ -736,22 +738,34 @@ Sıra değişmez:
 |---|---|---|---|
 | **TL** | İnsan | Kapsam, öncelik, ADR, birleştirme | Son karar |
 | **SME** | İnsan | Değerlendirme setlerindeki doğru cevaplar | Set onayı |
-| **denetmen** | Ajan, bağımsız | Mimari uygunluk, anayasaya bağlılık, sapma tespiti | Tasarım ve teslim kapısı; **UYGUN DEĞİL = durdurur** |
-| `backend` | Ajan | platform, inference (portal tarafı; LiteLLM ve `models.toml` devops ile), studio, conversations, evaluation (kodu; set, eşik ve veto `ai-quality`'de); göçler; `hisar_core` | — |
-| `ai-engineer` | Ajan | harness, connections, sandbox modülünün kodu | — |
-| `rag-engineer` | Ajan | knowledge (`hisar_core/documents` dahil, taşınana kadar) | — |
-| `frontend` | Ajan | `frontend/` (portal, operatör konsolu) | — |
-| `devops` | Ajan | `infra/`, CI, dağıtım, sandbox altyapısı | — |
+| **denetmen** (`auditor`) | Ajan, bağımsız | Mimari uygunluk, anayasaya bağlılık, sapma tespiti | Tasarım ve teslim kapısı; **UYGUN DEĞİL = durdurur** |
+| `planner` | Ajan | Tasarım ve plan (`docs/planlar/`), ADR taslağı, işin ajanlara bölünmesi | — |
+| `platform-engineer` | Ajan | platform, inference (portal tarafı; LiteLLM ve `models.toml` devops ile), studio, conversations, evaluation (kodu; set, eşik ve veto `ai-quality`'de), marketplace; `hisar_core`; portal / ops sürecinde bu modüllerin bileşimi ve modüle ait olmayan ortak dosyalar; kök asistan şablonları ve `catalog/guardrails`; bu modüllerin göçleri | — |
+| `public-api-engineer` | Ajan | Dış API sözleşmesi: `/v1/chat/completions`, `/v1/runs` (dış kullanım), `/v1` RAG, `/v1/audio`, `/v1/tasks` tetiği, gömülü sohbet (`views/embed.py`, `embed_static/`), LiteLLM'in OpenAI uyumlu model API'si; sürümleme, geriye uyum, değişiklik duyurusu (§17) | **Dış sözleşme onayı:** dış router, dış şema, hata kodu ve HTTP durumu değişikliği onayı olmadan yapılmaz |
+| `agent-engineer` | Ajan | harness, sandbox modülünün kodu (`sandbox-service`, `sandbox-egress`), `catalog/{harness,skills}` | — |
+| `integrations-engineer` | Ajan | connections, `api-bridge`, `catalog/mcp`, `mcp-egress` / `webhook-egress` kodu | — |
+| `rag-engineer` | Ajan | knowledge (`rag-service`, `ingest-worker`) | — |
+| `voice-engineer` | Ajan | voice (`voice-service`, `voice-agent`, `watermark` kodu), `catalog/voices` | — |
+| `frontend-engineer` | Ajan | `frontend/` (portal, operatör konsolu; `frontend/e2e/` hariç), tasarım sistemi, erişilebilirlik | — |
+| `devops` | Ajan | `infra/`, CI (`.github/`), `tools/`, dağıtım, izleme ve alarm, yedek, GPU, sandbox altyapısı; `limits.toml` / `models.toml` / LiteLLM yapılandırması (danışılan: anahtarı ekleyen modül sahibi) | — |
 | `security` | Ajan | Çapraz: RLS, yetki, sır, denetim kaydı, dış erişim | **Veto:** yazma aracı, yeni dış erişim, loglama, kimlik doğrulama değişikliği. Yeni tablo / RLS otomatik korumalarla (RLS ve `hisar_ro` DB testleri); ayrıca tur gerekmez |
-| `ai-quality` | Ajan (test ve kalite) | `evals/` (setler, ölçüm; Langfuse veri seti / deneyi), değerlendirme setleri ve eşikleri, gerileme, yayın kapısının eşiği, E2E senaryolarının bakımı | **Veto:** set ve eşik olmadan şablon/arama değişikliği |
+| `test-engineer` | Ajan (test) | Test altyapısı ve desen (fikstür, sahte taban, testcontainers, ortak test dosyaları), E2E senaryoları (`frontend/e2e/`, tek sahip), kararsız test kök nedeni | — |
+| `ai-quality` | Ajan (kalite) | `evals/` (setler, ölçüm; Langfuse veri seti / deneyi), değerlendirme setleri ve eşikleri, gerileme, yayın kapısının eşiği | **Veto:** set ve eşik olmadan şablon/arama değişikliği |
 | `reviewer` | Ajan | Kod düzeyi inceleme (doğruluk, test, okunabilirlik) | Kod kapısı |
 
 - Bir ajan kendi modülü dışında değişiklik gerektiğini görürse yapmaz, sahibine ve TL'ye söyler.
-- Sözleşme testleri değişikliği yapan rolün işidir; E2E senaryolarının bakımı ai-quality'nin.
+- Sözleşme testleri değişikliği yapan rolün işidir; `test-engineer` test altyapısı ve desenin (fikstür, sahte taban) ve
+  E2E senaryolarının (`frontend/e2e/`) sahibidir.
+- **Dış API rotası olan dosya** modül sahibinindir; dış router nesnesi, dış şemalar, hata kodu ve HTTP durumu
+  `public-api-engineer` onayına tabidir. Sahiplik matrisinin tamamı `.claude/skills/team-workflow`'da; iç içe yolda en
+  özgül yol kazanır.
 - reviewer kodun doğruluğuna bakar; mimari uygunluk (sınır, desen, boyut, çerçeve) yalnızca denetmenin kapısıdır.
-- **Kendi işini denetlememe:** kodu yazan ajan denetmen, reviewer ya da ai-quality rolünü üstlenmez. Denetmen her
-  çağrıda temiz bağlamla başlar.
-- Ajan tanımları `.claude/agents/`, tekrar eden işler `.claude/skills/`.
+- **Kendi işini denetlememe:** kodu yazan ajan denetmen, reviewer ya da ai-quality rolünü üstlenmez; `planner` kendi
+  planını denetlemez; `security` kendi yazdığı testin geçmesine dayanarak veto kararı vermez (veto kararı bağımsız
+  incelemedir); `test-engineer` kendi yazdığı kodu reviewer olarak incelemez. Denetmen her çağrıda temiz bağlamla başlar.
+- Ajan tanımları `.claude/agents/`; ortak bilgi `.claude/skills/` altında ve ajanlara `skills:` alanıyla önyüklenir;
+  role özgü bilgi ajan dosyasındadır (AS, ADR-098). Yol düzeyindeki yazma sınırları talimattadır, makinece zorlanan
+  yalnızca araç adıdır (`tools`); inceleyen roller yazma aracı olmadan kurulur.
 
 ---
 
@@ -1076,5 +1090,5 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
 | 11 | Kapandı (TB5.5): §10 › anayasa değişikliğinin yürürlüğü (ADR-077) | — |
-| 12 | Dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) hata kodu ya da durum değişikliğinin duyurusu ve sürümlenmesi tanımlı değil (B8 yalnızca modül sözleşmelerini düzenler). Geçici uygulama (ADR-095): docs/03 `### Hata kodu değişiklikleri` bölümü sürüm notu sayılır (bölüm DZ4 adım 2 ile açılır); eski kod için eşanlamlı dönüş tutulmaz | DZ4 adım 2; dış HTTP API'yi değiştiren sonraki aşamalar |
+| 12 | Dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) hata kodu ya da durum değişikliğinin duyurusu ve sürümlenmesi tanımlı değil (B8 yalnızca modül sözleşmelerini düzenler). Geçici uygulama (ADR-095): docs/03 `### Hata kodu değişiklikleri` bölümü sürüm notu sayılır (bölüm DZ4 adım 2 ile açılır); eski kod için eşanlamlı dönüş tutulmaz. Sahibi `public-api-engineer` (AS, ADR-098); boşluğun kapatılması DZ6 | DZ4 adım 2; dış HTTP API'yi değiştiren sonraki aşamalar |
 
