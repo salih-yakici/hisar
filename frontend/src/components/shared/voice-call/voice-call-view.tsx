@@ -50,7 +50,7 @@ export function VoiceCallView({
       )}
 
       {phase !== "idle" && (
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-label text-muted-foreground">
           <span className="flex items-center gap-2" aria-live="polite">
             <span
               aria-hidden
@@ -72,7 +72,7 @@ export function VoiceCallView({
             ] as const
           ).map(([key, label]) => (
             <div key={key} className="rounded-md bg-muted/50 p-2">
-              <dt className="text-[12px] text-muted-foreground">{label}</dt>
+              <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="font-mono text-sm tabular-nums">
                 {metrics[key] !== undefined ? t("{{ms}} ms", { ms: metrics[key].toLocaleString("tr-TR") }) : "—"}
               </dd>

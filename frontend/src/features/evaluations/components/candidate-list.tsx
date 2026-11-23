@@ -66,7 +66,7 @@ export function CandidateList({
     )
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t("Kullanıcıların paylaştığı geri bildirimler; kişisel veriler gizlendi. Sete ekle ya da yoksay.")}
       </p>
       <ul className="flex flex-col gap-3">
@@ -108,7 +108,7 @@ function CandidateRow({
   const negative = c.rating === -1
   return (
     <li className="flex flex-col gap-2 rounded-lg border bg-card p-4">
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <div className="flex flex-wrap items-center gap-2 text-label">
         {negative ? (
           <StatusBadge tone="danger">
             <ThumbsDownIcon aria-hidden className="mr-1 size-3" />
@@ -124,16 +124,16 @@ function CandidateRow({
       </div>
       <dl className="flex flex-col gap-2 text-sm">
         <div>
-          <dt className="text-[13px] text-muted-foreground">{t("Soru")}</dt>
+          <dt className="text-label text-muted-foreground">{t("Soru")}</dt>
           <dd className="break-words whitespace-pre-line">{c.question}</dd>
         </div>
         <div>
-          <dt className="text-[13px] text-muted-foreground">{t("Asistanın cevabı")}</dt>
+          <dt className="text-label text-muted-foreground">{t("Asistanın cevabı")}</dt>
           <dd className="line-clamp-4 break-words whitespace-pre-line">{plain(c.answer)}</dd>
         </div>
         {c.note && (
           <div>
-            <dt className="text-[13px] text-muted-foreground">{t("Kullanıcının notu")}</dt>
+            <dt className="text-label text-muted-foreground">{t("Kullanıcının notu")}</dt>
             <dd className="break-words">{c.note}</dd>
           </div>
         )}
@@ -248,7 +248,7 @@ function AcceptDialog({
             />
           </div>
           {negative && (
-            <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-[13px]">
+            <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-label">
               <span className="text-muted-foreground">{t("Asistanın verdiği cevap")}</span>
               <span className="line-clamp-4 break-words whitespace-pre-line">{plain(c.answer)}</span>
             </div>

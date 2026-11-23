@@ -39,7 +39,7 @@ export function UsersPanel({ range }: { range: RangeKey }) {
         <h2 id="users-usage" className="text-base font-semibold">
           {t("Kullanıcılar")}
         </h2>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t(
             "Kim ne kadar kullanıyor: portal sohbeti, önizleme ve görevler kişi başına. Harcama yaklaşıktır (dönemin sohbet modeli token fiyatıyla). Soru ve cevap içeriği yok."
           )}
@@ -102,7 +102,7 @@ function Members({ data }: { data: UsersUsage }) {
             placeholder={t("E-postada ara…")}
             aria-label={t("Kullanıcılarda ara")}
             maxLength={100}
-            className="h-8 pl-8 text-[13px]"
+            className="h-8 pl-8 text-label"
           />
         </div>
         <Button
@@ -158,7 +158,7 @@ function MemberRow({
           <span className="truncate">{user.email ?? t("Üyeliği kalkmış kişi")}</span>
           {user.role && <StatusBadge tone="neutral">{t(ROLES[user.role] ?? user.role)}</StatusBadge>}
         </span>
-        <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-label text-muted-foreground tabular-nums">
           {t("{{tokens}} token · ~{{spend}}", { tokens: formatCompact(user.tokens), spend })}
         </span>
       </div>
@@ -203,8 +203,8 @@ function EndUsers({ rows }: { rows: EndUserUsage[] }) {
     <ul className="flex flex-col divide-y">
       {rows.map((r) => (
         <li key={r.end_user} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2 text-sm">
-          <code className="truncate text-[13px]">{r.end_user}</code>
-          <span className="text-[13px] text-muted-foreground tabular-nums">
+          <code className="truncate text-label">{r.end_user}</code>
+          <span className="text-label text-muted-foreground tabular-nums">
             {t("{{count}} koşu", { count: r.runs })} ·{" "}
             {t("{{tokens}} token", { tokens: formatCompact(r.prompt_tokens + r.completion_tokens) })}
             {r.errors > 0 && ` · ${t("{{count}} hata", { count: r.errors })}`}

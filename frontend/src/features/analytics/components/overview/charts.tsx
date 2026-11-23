@@ -206,7 +206,7 @@ export function ActivityGrid({ cells }: { cells: UsagePatterns["activity"] }) {
     >
       {DAYS.map((d, i) => (
         <div key={d} className="grid grid-cols-[2rem_repeat(24,minmax(0,1fr))] items-center gap-[3px]">
-          <span className="text-[11px] text-muted-foreground">{t(d)}</span>
+          <span className="text-2xs text-muted-foreground">{t(d)}</span>
           {Array.from({ length: 24 }, (_, h) => {
             const n = at.get(`${i + 1}-${h}`) ?? 0
             return (
@@ -220,7 +220,7 @@ export function ActivityGrid({ cells }: { cells: UsagePatterns["activity"] }) {
           })}
         </div>
       ))}
-      <div className="mt-1 grid grid-cols-[2rem_repeat(4,minmax(0,1fr))] text-[11px] text-muted-foreground">
+      <div className="mt-1 grid grid-cols-[2rem_repeat(4,minmax(0,1fr))] text-2xs text-muted-foreground">
         <span />
         <span>00</span>
         <span>06</span>

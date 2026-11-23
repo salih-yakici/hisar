@@ -47,7 +47,7 @@ export function DomainStep({ sso, onNext }: { sso: Sso; onNext: () => void }) {
           }
         )}
       </p>
-      <dl className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-4 text-[13px]">
+      <dl className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-4 text-label">
         <CopyRow label={t("Ad (host)")} value={sso.dns_name ?? ""} />
         <CopyRow label={t("Tür")} value="TXT" />
         <CopyRow label={t("Değer")} value={sso.dns_value ?? ""} />
@@ -82,7 +82,7 @@ export function SubmitStep({ sso, onDone }: { sso: Sso; onDone: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <ConfigSummary sso={sso} />
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "Gönderince platform operatörü bağlantıyı inceler ve kimlik servisine uygular; genellikle bir iş günü içinde. Onaydan sonra bu sayfadan kapatıp açabilirsin."
         )}

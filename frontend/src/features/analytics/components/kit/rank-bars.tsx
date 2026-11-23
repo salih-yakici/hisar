@@ -37,7 +37,7 @@ export function RankBars({
       {rows.map((r) => {
         const inner = (
           <>
-            <span className="truncate text-left text-[13px]">{r.label}</span>
+            <span className="truncate text-left text-label">{r.label}</span>
             <span className="relative block h-5 overflow-hidden rounded-md bg-muted">
               <span
                 className="block h-full rounded-md"
@@ -54,7 +54,7 @@ export function RankBars({
                 />
               )}
             </span>
-            <span className={cn("text-right text-[13px] font-semibold tabular-nums", r.low && "text-warning")}>
+            <span className={cn("text-right text-label font-semibold tabular-nums", r.low && "text-warning")}>
               {r.display}
               {r.low && <span className="sr-only"> {lowLabel ?? t("ortalamanın altında")}</span>}
             </span>

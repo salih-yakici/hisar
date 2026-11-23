@@ -28,6 +28,9 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 | accent / accent-soft | açık mavi tonu | koyu mavi tonu | Üzerine gelme, seçili satır, yumuşak vurgu zemini |
 | chart-1…5 | mavi, camgöbeği, limon, yeşil, mercan | (koyu modda daha parlak) | Grafikler, üretilmiş kart görselleri |
 | success / warning / destructive / info | yeşil / amber / kırmızı / mavi | | **Yalnızca durum** (hazır, işleniyor, hata, bilgi) |
+| on-media / scrim | beyaz / siyah | aynı | Görsel, degrade ya da doygun dolgu üstündeki metin ve kenar (`text-on-media`); görsel üstü karartma (`bg-scrim/35`) |
+| logo-plate / on-light | beyaz / koyu lacivert | aynı | Satıcı logosunun beyaz zemini; açık grafik bloğu üstündeki metin |
+| avatar tonları | `--avatar-navy|teal|purple|graphite-from|to` | aynı | Asistan avatarının degradesi (`assistant-avatar.tsx` `TONES`) |
 | voice / voice-soft | magenta `oklch(0.56 0.24 345)` / açık pembe zemin | `oklch(0.62 0.23 345)` / koyu magenta zemin | **Yalnızca Ses ekranları** (Ses Stüdyosu ve sonraki ses sayfaları): ses eylem butonu, okunuş vurgusu, panel üst çizgisi, kaydırıcı. Birincil mavinin yerine geçmez; diğer ekranlarda kullanılmaz (TL, SES S2) |
 
 ### Tema uyarlamaları (vtron'dan bilinçli sapmalar)
@@ -53,7 +56,8 @@ değişmez.
 | cam yüzey | `rgb(255 255 255 / .035)` + `rgb(255 255 255 / .16)` kenar + bulanıklık | Çip, ikincil düğme |
 
 Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan griye solan
-metin.
+metin. Bölüm bileşenlerinin renkleri de `landing.css`'te (`--lp-ink-1…9` mürekkep ölçeği, `--lp-node`, `lp-*`
+sınıfları); TSX'te renk değişmezi yok (S2).
 
 Keycloak giriş, kayıt ve e-postaları da bu paletle (`infra/keycloak/themes/hisar`): koyu zemin, cam kart, iris birincil
 düğme, Katman-F işareti; değişirse karşılama sayfasıyla birlikte değişir.
@@ -73,6 +77,11 @@ Font: **Open Sans** (kendi sunucumuzdan, `@fontsource-variable/open-sans`). Mono
 | Etiket, yardım | 12–13px | 400–500 |
 | Üst etiket (eyebrow) | 11–12px, mono, `uppercase tracking-widest` | 500 |
 
+Tokenler (`index.css @theme`, keyfi `text-[…px]` yok — S1): `text-2xs` 11px (üst etiket, grafik etiketi; DNA alt
+sınırı), `text-label` 13px (etiket, yardım, tablo), `text-card-title` 15px (kart başlığı), `text-display` 28px (sayfa
+başlığı, büyük sayı), `text-code` 0.9em (satır içi kod, çevresine göre). 12px için `text-xs`. Yeni token
+`lib/utils.ts` `cn` font-size grubuna da yazılır (`lib/utils.test.tsx` denetler).
+
 Kural: 800/900 kullanılmaz. Büyük harf yalnızca kısa üst etiketlerde (kod gibi: `KVKK · TÜRKİYE`);
 cümle, düğme ve rozet cümle düzeninde. `lang="tr"` kökte olduğu için `İ/ı` doğru dönüşür.
 
@@ -89,6 +98,7 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 | Kontrol (buton, input) | `rounded-md` |
 | Rozet | pill |
 | Açılır katman | `shadow-lg` |
+| Diyalog yüksekliği | `max-h-(--dialog-max-height)` (90svh; mobilde adres çubuğu payı) |
 
 ## Ekran kalıpları
 

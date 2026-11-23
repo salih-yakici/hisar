@@ -33,7 +33,7 @@ export function LiveAnswer({
       ) : (
         !stopped && (
           <div role="status" aria-live="polite" className="flex flex-col gap-2">
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-label text-muted-foreground">
               {live.queued
                 ? t(
                     "Şu an kurumunda çok kişi asistan kullanıyor; sıradasın ({{position}}. sıra). Sıran gelince kendiliğinden başlar.",
@@ -51,7 +51,7 @@ export function LiveAnswer({
         )
       )}
       {stopped && (
-        <p role="status" className="rounded-md border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+        <p role="status" className="rounded-md border bg-muted/40 px-3 py-2 text-label text-muted-foreground">
           {t("Durdurdun. Sorun yazı kutusunda; düzeltip yeniden gönderebilirsin. Bu tur konuşmaya kaydedilmedi.")}
         </p>
       )}

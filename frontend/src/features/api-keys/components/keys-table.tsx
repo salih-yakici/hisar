@@ -36,7 +36,7 @@ export function KeysTable({ keys, canManage }: { keys: ApiKey[]; canManage: bool
             {keys.map((k) => (
               <TableRow key={k.id}>
                 <TableCell className="max-w-56 truncate">{k.name}</TableCell>
-                <TableCell className="font-mono text-[13px] text-muted-foreground" translate="no">
+                <TableCell className="font-mono text-label text-muted-foreground" translate="no">
                   {k.masked}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">{formatSpend(k.spend)}</TableCell>
@@ -84,10 +84,10 @@ function KeysList({ keys, canManage }: { keys: ApiKey[]; canManage: boolean }) {
             <span className="min-w-0 truncate">{k.name}</span>
             <KeyStatus status={k.status} />
           </div>
-          <span className="font-mono text-[13px] text-muted-foreground" translate="no">
+          <span className="font-mono text-label text-muted-foreground" translate="no">
             {k.masked}
           </span>
-          <dl className="grid grid-cols-3 gap-2 text-[13px]">
+          <dl className="grid grid-cols-3 gap-2 text-label">
             <div>
               <dt className="text-xs text-muted-foreground">{t("Harcama")}</dt>
               <dd className="tabular-nums">{formatSpend(k.spend)}</dd>

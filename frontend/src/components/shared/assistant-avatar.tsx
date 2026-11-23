@@ -36,16 +36,15 @@ export const ICONS: Record<string, LucideIcon> = {
   scan: ScanSearchIcon,
 }
 
-/** Kurumsal tonlar ve tona bağlı biçim (daire, yuvarlak kare, altıgen, damla). */
-export const TONES: Record<string, { from: string; to: string; shape: string }> = {
-  navy: { from: "#1e3a8a", to: "#3b82f6", shape: "rounded-full" },
-  teal: { from: "#115e59", to: "#14b8a6", shape: "rounded-[28%]" },
+/** Kurumsal tonlar (renk `index.css` `--avatar-<ton>-from|to`, DNA › Renk) ve tona bağlı biçim. */
+export const TONES: Record<string, { gradient: string; shape: string }> = {
+  navy: { gradient: "from-(--avatar-navy-from) to-(--avatar-navy-to)", shape: "rounded-full" },
+  teal: { gradient: "from-(--avatar-teal-from) to-(--avatar-teal-to)", shape: "rounded-[28%]" },
   purple: {
-    from: "#4c1d95",
-    to: "#a855f7",
+    gradient: "from-(--avatar-purple-from) to-(--avatar-purple-to)",
     shape: "[clip-path:polygon(25%_4%,75%_4%,100%_50%,75%_96%,25%_96%,0_50%)]",
   },
-  graphite: { from: "#1f2937", to: "#64748b", shape: "rounded-[50%_50%_50%_14%]" },
+  graphite: { gradient: "from-(--avatar-graphite-from) to-(--avatar-graphite-to)", shape: "rounded-[50%_50%_50%_14%]" },
 }
 
 export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.tones.map((tone) => `${icon}-${tone}`))
@@ -104,8 +103,11 @@ export function AssistantAvatar({
       ) : (
         <span
           aria-hidden
-          className={cn("flex size-full items-center justify-center text-white shadow-sm", colors.shape)}
-          style={{ backgroundImage: `linear-gradient(135deg, ${colors.from}, ${colors.to})` }}
+          className={cn(
+            "flex size-full items-center justify-center bg-linear-135/srgb text-on-media shadow-sm",
+            colors.gradient,
+            colors.shape
+          )}
         >
           <Icon className={cn(s.icon, "drop-shadow-sm")} strokeWidth={1.75} />
         </span>

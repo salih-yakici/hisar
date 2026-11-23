@@ -76,7 +76,7 @@ export function StageTable({ stats }: { stats: VoiceCallStats }) {
   const td = "px-2 py-1.5 text-right tabular-nums"
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[460px] text-[13px]">
+      <table className="w-full min-w-[460px] text-label">
         <caption className="sr-only">{t("Aşama başına süreler")}</caption>
         <thead>
           <tr className="border-b">
@@ -152,7 +152,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
         <h3 id="cm-talk" className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
           {t("Konuşma")}
         </h3>
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+        <div className="flex flex-wrap gap-x-6 gap-y-1 text-label">
           <span>
             <b className="font-semibold tabular-nums">{formatNumber(call.turns)}</b> {t("soru-cevap")}
           </span>
@@ -199,7 +199,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
           <span className={cn("text-2xl font-semibold tabular-nums", slow && "text-warning")}>
             {sec(call.latency_avg_ms)}
           </span>
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-label text-muted-foreground">
             {t("ortalama bekleme · hedef 2,5 sn")}
             {call.latency_p95_ms != null && <> · {t("en yavaş %5: {{v}}", { v: sec(call.latency_p95_ms) })}</>}
           </span>
@@ -219,7 +219,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             ))}
           </div>
         )}
-        <table className="w-full text-[13px]">
+        <table className="w-full text-label">
           <caption className="sr-only">{t("Bu görüşmede aşama süreleri")}</caption>
           <thead>
             <tr className="border-b">
@@ -300,7 +300,7 @@ function LatencyParts({ parts }: { parts: Record<string, number> }) {
   const top = rows.reduce((a, r) => (r.value > a.value ? r : a))
   return (
     <section aria-labelledby="cm-parts" className="mt-2 flex flex-col gap-2.5">
-      <h4 id="cm-parts" className="text-[13px] font-medium">
+      <h4 id="cm-parts" className="text-label font-medium">
         {t("Bekleme nereye gidiyor")}
       </h4>
       <p className="text-xs text-muted-foreground">
@@ -315,7 +315,7 @@ function LatencyParts({ parts }: { parts: Record<string, number> }) {
           <span key={r.key} className="h-full" style={{ width: `${(r.value / total) * 100}%`, background: r.color }} />
         ))}
       </div>
-      <table className="w-full text-[13px]">
+      <table className="w-full text-label">
         <caption className="sr-only">{t("Bekleme kırılımı")}</caption>
         <tbody>
           {rows.map((r) => (

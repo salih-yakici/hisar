@@ -49,7 +49,7 @@ export function TrashPanel({
   const { documents, retention_days: days } = trash.data
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t("Silinen doküman aramada kullanılmaz; {{days}} gün içinde geri alınabilir, sonra kalıcı silinir.", {
           days,
         })}

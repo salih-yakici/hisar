@@ -35,8 +35,8 @@ export function LandingPage({ next }: { next: string }) {
             href="#content"
             className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:gap-2.5"
           >
-            <FabreonMark size={36} className="drop-shadow-[0_6px_18px_rgb(16_91_255/0.55)]" />
-            <span className="text-[19px] font-semibold tracking-[-0.025em] text-[#e9eaf0]">Fabreon</span>
+            <FabreonMark size={36} className="lp-mark-glow" />
+            <span className="text-[19px] font-semibold tracking-[-0.025em] text-(--lp-ink-1)">Fabreon</span>
             <span aria-hidden className="hidden h-4 w-px bg-white/20 sm:block" />
             <BulutparkLogo className="hidden h-2.5 w-auto text-foreground/60 sm:block" />
           </a>
@@ -45,7 +45,7 @@ export function LandingPage({ next }: { next: string }) {
               <a
                 key={n.href}
                 href={n.href}
-                className="rounded-md px-3 py-2 text-[14.5px] whitespace-nowrap text-[#b4b7c4] transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="rounded-md px-3 py-2 text-[14.5px] whitespace-nowrap text-(--lp-ink-5) transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 {t(n.label)}
               </a>
@@ -55,7 +55,7 @@ export function LandingPage({ next }: { next: string }) {
             <LanguageSwitcher />
             <a
               href={login}
-              className="hidden h-10 items-center rounded-full px-4 text-sm font-medium text-[#d5d7e0] transition-[color] duration-150 outline-none hover:text-[var(--iris)] focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline-flex"
+              className="hidden h-10 items-center rounded-full px-4 text-sm font-medium text-(--lp-ink-3) transition-[color] duration-150 outline-none hover:text-[var(--iris)] focus-visible:ring-3 focus-visible:ring-ring/50 sm:inline-flex"
             >
               {t("Oturum aç")}
             </a>
@@ -92,7 +92,7 @@ export function LandingPage({ next }: { next: string }) {
       </main>
 
       <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-[13px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-label text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2">
             <FabreonMark size={16} /> Fabreon · {t("Silikondan otonom agent'a, Türkiye'de")}
           </span>

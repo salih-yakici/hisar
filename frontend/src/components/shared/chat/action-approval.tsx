@@ -81,13 +81,13 @@ export function ActionApproval({
           <span id={titleId} className="text-sm font-medium">
             {open ? t("Onayın gerekiyor") : t("Yazma işlemi")}
           </span>
-          {what && <span className="text-[15px] font-semibold break-words">{what}</span>}
+          {what && <span className="text-card-title font-semibold break-words">{what}</span>}
           {action.via && action.via.length > 0 && (
-            <span className="text-[13px] break-words">
+            <span className="text-label break-words">
               {t("Alt asistan {{name}} bunu yapmak istiyor", { name: action.via.join(" › ") })}
             </span>
           )}
-          <span className="text-[13px] break-words text-muted-foreground">
+          <span className="text-label break-words text-muted-foreground">
             {action.connection} ›{" "}
             <span className="font-mono" translate="no">
               {action.tool}
@@ -98,7 +98,7 @@ export function ActionApproval({
       {plan && <PlanCard items={plan} />}
       {!plan && headline && (
         <p
-          className="text-[15px] font-medium break-words"
+          className="text-card-title font-medium break-words"
           title={fieldLabel(headline[0], action.catalog) ?? headline[0]}
         >
           {String(headline[1])}
@@ -108,14 +108,14 @@ export function ActionApproval({
         rich.map(([key, value]) => (
           <section key={key} aria-label={fieldLabel(key, action.catalog) ?? key} className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">{fieldLabel(key, action.catalog) ?? key}</span>
-            <div className="max-h-72 overflow-y-auto rounded-md border bg-card px-3 py-2 text-[13px]">
+            <div className="max-h-72 overflow-y-auto rounded-md border bg-card px-3 py-2 text-label">
               <RichText text={String(value)} />
             </div>
           </section>
         ))}
       {!plan && rest.length > 0 && <Arguments entries={rest} catalog={action.catalog} />}
       {!plan && technical.length > 0 && (
-        <details className="text-[13px]">
+        <details className="text-label">
           <summary className="w-fit cursor-pointer text-xs text-muted-foreground select-none hover:text-foreground">
             {t("Teknik ayrıntılar")}
           </summary>
@@ -192,7 +192,7 @@ function DecisionNote({ state }: { state: string }) {
   }
   const [Icon, tone, text] = note[state] ?? note.readonly
   return (
-    <span className="flex items-center gap-1.5 text-[13px]">
+    <span className="flex items-center gap-1.5 text-label">
       <Icon aria-hidden className={`size-4 ${tone}`} />
       {text}
     </span>
@@ -207,7 +207,7 @@ function Arguments({
   catalog?: string | null
 }) {
   return (
-    <dl className="grid gap-x-4 gap-y-1.5 text-[13px] sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+    <dl className="grid gap-x-4 gap-y-1.5 text-label sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
       {entries.map(([key, value]) => (
         <ArgumentRow key={key} name={key} value={value} catalog={catalog} />
       ))}

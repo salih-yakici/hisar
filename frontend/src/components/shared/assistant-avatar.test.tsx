@@ -5,11 +5,11 @@ import presets from "@/lib/avatar-presets.json"
 
 import { AssistantAvatar, defaultAvatar, ICONS, PRESET_AVATARS, TONES } from "./assistant-avatar"
 
-/** Çizilen yüzün görünümü: simge sınıfı + ton geçişi. */
+/** Çizilen yüzün görünümü: simge sınıfı + ton geçişi (degrade sınıfları). */
 function look(avatar: string | null, seed = "x"): string {
   const { container, unmount } = render(<AssistantAvatar avatar={avatar} seed={seed} name="A" />)
   const face = container.querySelector("[aria-hidden]") as HTMLElement
-  const result = `${face.querySelector("svg")?.getAttribute("class")}|${face.style.backgroundImage}`
+  const result = `${face.querySelector("svg")?.getAttribute("class")}|${face.className}`
   unmount()
   return result
 }

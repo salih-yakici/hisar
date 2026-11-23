@@ -58,11 +58,11 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
       className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold">{t("Çalışma paneli")}</h2>
+        <h2 className="text-card-title font-semibold">{t("Çalışma paneli")}</h2>
         <Status activity={activity} seconds={seconds} />
       </div>
       {idle ? (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {activity.pending && activity.queued
             ? t(
                 "Kurumunda şu an çok kişi asistan kullanıyor; koşu sırada bekliyor. Sıra gelince adımlar burada görünür."
@@ -75,7 +75,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
         <>
           {plan && plan.length > 0 && <PlanCard items={plan} live={activity.pending} />}
           {steps.length > 0 && (
-            <section aria-label={t("Adımlar")} aria-live="polite" className="flex flex-col gap-1 text-[13px]">
+            <section aria-label={t("Adımlar")} aria-live="polite" className="flex flex-col gap-1 text-label">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-medium">{t("Adımlar ({{count}})", { count: steps.length })}</h3>
                 <RunDetails activity={activity} elapsed={seconds} documents={documents} />
@@ -87,7 +87,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
             </section>
           )}
           {sources.length > 0 && (
-            <section aria-label={t("Kaynaklar")} className="flex flex-col gap-1 border-t pt-3 text-[13px]">
+            <section aria-label={t("Kaynaklar")} className="flex flex-col gap-1 border-t pt-3 text-label">
               <h3 className="font-medium">{t("Kaynaklar ({{count}})", { count: sources.length })}</h3>
               <ol className="flex flex-col gap-1">
                 {sources.map((s) => (
@@ -99,7 +99,7 @@ export function WorkPanel({ activity }: { activity: ChatActivity }) {
             </section>
           )}
           {files.length > 0 && (
-            <section aria-label={t("Dosyalar")} className="flex flex-col gap-2 border-t pt-3 text-[13px]">
+            <section aria-label={t("Dosyalar")} className="flex flex-col gap-2 border-t pt-3 text-label">
               <h3 className="font-medium">{t("Dosyalar")}</h3>
               <GeneratedFiles files={files} />
             </section>

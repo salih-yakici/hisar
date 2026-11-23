@@ -91,7 +91,7 @@ export function ToolsForm({ connection, onDone }: { connection: McpConnection; o
             <ToolGroup
               title={t("Onaylı yazma araçları")}
               note={
-                <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px]">
+                <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-label">
                   <PencilLineIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                   {t(
                     "Asistan bu araçları kendiliğinden çalıştırmaz: önce sohbette ne yapacağını gösterir, kullanıcı onaylarsa çalıştırır. Yalnızca portal sohbetinde ve asistanda “Onaylı yazma” açıksa; API ve gömülü pencerede kapalı."
@@ -114,7 +114,7 @@ export function ToolsForm({ connection, onDone }: { connection: McpConnection; o
         </>
       )}
       {tools.data && tools.data.tools.length > 0 && (
-        <p className="text-[13px] text-muted-foreground" aria-live="polite">
+        <p className="text-label text-muted-foreground" aria-live="polite">
           {t(
             "Seçili araçların tanımı her soruda modele gider: yaklaşık {{tokens}} token. Çok araç açmak modelin bağlamını doldurur; sığmayan araçlar o soruda kullanılmaz. Yalnızca gerekenleri aç.",
             {

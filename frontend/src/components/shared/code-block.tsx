@@ -14,7 +14,7 @@ export function CodeBlock({ code, label, className }: { code: string; label?: st
         <CopyButton value={code} />
       </div>
       <pre
-        className={cn("overflow-x-auto p-3 font-mono text-[13px] leading-[1.5]", className)}
+        className={cn("overflow-x-auto p-3 font-mono text-label leading-[1.5]", className)}
         translate="no"
         aria-label={label}
         tabIndex={0}

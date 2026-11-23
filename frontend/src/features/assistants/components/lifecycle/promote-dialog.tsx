@@ -68,7 +68,7 @@ export function PromoteDialog({
         if (!next) promote.reset()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("v{{version}} üretime al", { version: assistant.test_version })}</DialogTitle>
           <DialogDescription>

@@ -61,7 +61,7 @@ export function ChartCard({
             {title}
           </h2>
           {(takeaway || note) && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {takeaway && <strong className="font-semibold text-foreground">{takeaway}</strong>}
               {takeaway && note ? " " : null}
               {note}

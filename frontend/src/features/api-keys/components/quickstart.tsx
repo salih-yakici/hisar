@@ -24,7 +24,7 @@ export function Quickstart() {
   return (
     <section aria-labelledby="start-title" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <div>
-        <h2 id="start-title" className="text-[15px] font-medium">
+        <h2 id="start-title" className="text-card-title font-medium">
           {t("Başlangıç kılavuzu")}
         </h2>
         <p className="mt-1 text-muted-foreground">
@@ -70,8 +70,8 @@ export function Quickstart() {
       </Tabs>
 
       <div className="flex flex-col gap-2">
-        <h3 className="text-[13px] font-medium">{t("Modeller ve asistanlar")}</h3>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+        <h3 className="text-label font-medium">{t("Modeller ve asistanlar")}</h3>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-label">
           {unique.map((m) => (
             <div key={m.name} className="contents">
               <dt className="font-mono" translate="no">

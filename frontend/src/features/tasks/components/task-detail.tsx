@@ -245,7 +245,7 @@ function RunRow({
             <StatusBadge tone="success">{t("Kendisi yaptı")}</StatusBadge>
             <span className="text-muted-foreground">{t("{{count}} yazma işlemi", { count: run.auto.length })}</span>
           </span>
-          <ul className="flex flex-col gap-0.5 text-[13px] text-muted-foreground">
+          <ul className="flex flex-col gap-0.5 text-label text-muted-foreground">
             {run.auto.map((step, i) => (
               <li key={i} className="font-mono break-all" translate="no">
                 {step}
@@ -259,7 +259,7 @@ function RunRow({
           <span className="font-medium">
             {t("{{count}} önerilen yazma işlemi (yapılmadı)", { count: run.proposed.length })}
           </span>
-          <ul className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          <ul className="flex flex-col gap-1 text-label text-muted-foreground">
             {run.proposed.map((p, i) => (
               <li key={i} className="font-mono break-all" translate="no">
                 {String(p.tool)}

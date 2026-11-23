@@ -99,7 +99,7 @@ export function StepTry({
         <TabsContent value="api">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-label text-muted-foreground">
                 {t("OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.")}
               </p>
               {canManage ? (
@@ -117,7 +117,7 @@ export function StepTry({
               )}
             </div>
             <CodeBlock code={assistant.model_name} label="model" />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {assistant.published_version != null
                 ? t(
                     "Bu ad yayındaki sürümü (v{{version}}) çalıştırır. Belirli bir sürüme sabitlemek için sonuna @v{{version}} ekle.",
@@ -128,7 +128,7 @@ export function StepTry({
                 : t("Asistan yayınlanana kadar bu ad API'de çalışmaz.")}
             </p>
             {assistant.test_version != null && assistant.test_version !== assistant.published_version && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-label text-muted-foreground">
                 {t("Test ortamındaki sürümü (v{{version}}) denemek için: {{model}}@test", {
                   version: assistant.test_version,
                   model: assistant.model_name,
@@ -213,7 +213,7 @@ export function Summary({
       <div className="flex flex-col gap-4 p-5 pt-8 text-sm">
         <div>
           <p className="truncate text-base font-semibold">{values.name || t("Adsız asistan")}</p>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {template ? t("{{name}} şablonundan", { name: template.name }) : t("Şablon seçilmedi")}
           </p>
         </div>

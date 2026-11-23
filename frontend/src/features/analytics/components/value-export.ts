@@ -5,6 +5,7 @@ import type { TFunction } from "i18next"
 import { toCsv } from "@/lib/csv"
 import { numberFormat } from "@/lib/format"
 import type { ValueReport } from "../types"
+import printCss from "../value-print.css?raw"
 
 const num = (v: number) => numberFormat({ maximumFractionDigits: 1 }).format(v)
 
@@ -31,11 +32,7 @@ export function printValue(v: ValueReport, t: TFunction) {
   const d = w.document
   d.title = t("Fabreon değer raporu {{start}} – {{end}}", { start: v.start, end: v.end })
   const style = d.createElement("style")
-  style.textContent =
-    "body{font:14px/1.5 system-ui,sans-serif;color:#111;margin:32px}h1{font-size:20px;margin:0 0 4px}" +
-    "p{margin:0 0 16px;color:#555}.kpi{display:flex;gap:24px;margin:16px 0 24px}.kpi div{border:1px solid #ddd;" +
-    "border-radius:8px;padding:12px 16px}.kpi b{display:block;font-size:20px}table{border-collapse:collapse;width:100%}" +
-    "th,td{border-bottom:1px solid #eee;padding:6px 8px;text-align:right}th:first-child,td:first-child{text-align:left}"
+  style.textContent = printCss
   d.head.append(style)
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) => {
     const node = d.createElement(tag)

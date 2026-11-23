@@ -77,7 +77,7 @@ export function TenantLimits({ slug }: { slug: string }) {
         <h2 id="limits-title" className="text-base font-semibold">
           {t("Kısıtlar")}
         </h2>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t(
             "Kuruma özel değer tek seferde en çok iki katına çıkar; gerekçe denetim kaydına geçer. Platform varsayılanı limits.toml'da, model bağlamı ({{context}}) models.toml'da değişir.",
             { context: show("chat_history_tokens", model_context) }
@@ -105,7 +105,7 @@ export function TenantLimits({ slug }: { slug: string }) {
         >
           {t("Yalnızca kuruma özel ({{count}})", { count: custom })}
         </Button>
-        <span className="text-[13px] text-muted-foreground tabular-nums" aria-live="polite">
+        <span className="text-label text-muted-foreground tabular-nums" aria-live="polite">
           {t("{{shown}} / {{total}} ayar", { shown: visible.length, total: rows.length })}
         </span>
       </div>
@@ -139,7 +139,7 @@ export function TenantLimits({ slug }: { slug: string }) {
           ))
       )}
       {changes.length > 0 && (
-        <details className="text-[13px]">
+        <details className="text-label">
           <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">
             {t("Son değişiklikler ({{count}})", { count: changes.length })}
           </summary>
@@ -178,13 +178,13 @@ function LimitItem({ row: r, onEdit, onReset }: { row: OpsLimit; onEdit: () => v
           {label}
           {r.override != null && <StatusBadge tone="warning">{t("Kuruma özel")}</StatusBadge>}
         </span>
-        {r.hint && <span className="text-[13px] text-muted-foreground">{r.hint}</span>}
+        {r.hint && <span className="text-label text-muted-foreground">{r.hint}</span>}
         <span className="font-mono text-xs text-muted-foreground/80" translate="no">
           {r.key}
         </span>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1">
-        <dl className="grid min-w-44 grid-cols-[auto_1fr] gap-x-3 text-[13px] tabular-nums">
+        <dl className="grid min-w-44 grid-cols-[auto_1fr] gap-x-3 text-label tabular-nums">
           <dt className="text-muted-foreground">{t("Bu kurum")}</dt>
           <dd className="text-right font-semibold">{show(r.key, r.effective)}</dd>
           <dt className="text-muted-foreground">{t("Önerilen")}</dt>

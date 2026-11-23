@@ -173,7 +173,7 @@ function CallsListPage() {
           {search.call ? (
             <SelectedCall id={search.call} names={names} />
           ) : (
-            <div className="rounded-xl border border-dashed bg-card p-6 text-[13px] text-muted-foreground">
+            <div className="rounded-xl border border-dashed bg-card p-6 text-label text-muted-foreground">
               {t("Bir görüşme seç: transkripti, analizi ve kontrol listesi sonucu burada açılır.")}
             </div>
           )}

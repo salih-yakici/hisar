@@ -108,7 +108,7 @@ export function TemplateAudienceDialog({
               aria-invalid={invalid}
               aria-describedby="template-orgs-help"
               placeholder="yazgan, acme"
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
             />
             <p
               id="template-orgs-help"

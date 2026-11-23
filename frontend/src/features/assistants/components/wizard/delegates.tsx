@@ -34,13 +34,13 @@ export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
         name="delegates"
         render={({ field }) => (
           <div className="flex flex-col gap-3">
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t(
                 "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ya da iş verir ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Birden çok asistana aynı anda sorabilir. Alt asistanın yazma işlemleri bu sohbette senin onayına gelir; alt asistan da kendi alt asistanlarına sorabilir (en çok iki seviye). En fazla 3."
               )}
             </p>
             {options.length === 0 ? (
-              <p className="text-[13px] text-muted-foreground">{t("Seçilebilecek yayınlanmış başka asistan yok.")}</p>
+              <p className="text-label text-muted-foreground">{t("Seçilebilecek yayınlanmış başka asistan yok.")}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {options.map((a) => {

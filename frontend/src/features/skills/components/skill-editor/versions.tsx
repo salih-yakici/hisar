@@ -170,7 +170,7 @@ function SkillVersionDetail({ skill, version }: { skill: TenantSkill; version: n
           ))}
       </div>
       {confirming && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t(
             "v{{version}} yeni sürüm olarak hemen yayınlanır ve taslak ona eşitlenir; yayınlanmamış değişiklikler kaybolur.",
             {

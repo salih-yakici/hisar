@@ -24,7 +24,7 @@ export function PendingAttachments({ files, onRemove }: { files: PendingFile[]; 
       {files.map((f) => (
         <li
           key={f.key}
-          className="flex max-w-full items-center gap-2 rounded-md border bg-card py-1 pr-1 pl-2 text-[13px]"
+          className="flex max-w-full items-center gap-2 rounded-md border bg-card py-1 pr-1 pl-2 text-label"
           aria-invalid={f.status === "error" || undefined}
         >
           {f.status === "uploading" ? (

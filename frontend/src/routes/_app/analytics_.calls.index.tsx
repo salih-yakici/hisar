@@ -120,7 +120,7 @@ function CallsPage() {
       {header}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-80">
-          <Label htmlFor={pickerId} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={pickerId} className="text-label text-muted-foreground">
             {t("Asistan")}
           </Label>
           <NativeSelect
@@ -331,7 +331,7 @@ function CallsPage() {
 
           <section className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-dashed bg-card px-5 py-4">
             <h2 className="text-sm font-semibold">{t("Görüşme kayıtları")}</h2>
-            <span className="text-[13px] text-muted-foreground">
+            <span className="text-label text-muted-foreground">
               {t("Liste ve transkriptler; açmak denetim kaydına yazılır. Yazı {{days}} gün saklanır.", {
                 days: s.retention_days,
               })}

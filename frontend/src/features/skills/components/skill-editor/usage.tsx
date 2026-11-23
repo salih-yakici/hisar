@@ -110,7 +110,7 @@ export function DeleteSkillButton({ skill, onDeleted }: { skill: TenantSkill; on
           </AlertDialogDescription>
         </AlertDialogHeader>
         {users > 0 && (
-          <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px] break-words">
+          <p role="status" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-label break-words">
             {t("Etkilenecek asistanlar: {{names}}", { names: (usage.data ?? []).map((u) => u.name).join(", ") })}
           </p>
         )}

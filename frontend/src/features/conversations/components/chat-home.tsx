@@ -141,7 +141,7 @@ export function ChatHome({
     : history.data
   const list =
     words.length && shown?.length === 0 ? (
-      <p className="px-2 py-4 text-[13px] text-muted-foreground">
+      <p className="px-2 py-4 text-label text-muted-foreground">
         {t("“{{query}}” ile eşleşen sohbet yok.", { query: query.trim() })}
       </p>
     ) : (
@@ -193,9 +193,9 @@ export function ChatHome({
           <div className="flex min-w-0 items-center gap-3">
             {speakerAvatar("md")}
             <div className="flex min-w-0 flex-col">
-              <h2 className="truncate text-[15px] font-semibold">{speakerName}</h2>
+              <h2 className="truncate text-card-title font-semibold">{speakerName}</h2>
               {current?.description && (
-                <p className="truncate text-[13px] text-muted-foreground">{current.description}</p>
+                <p className="truncate text-label text-muted-foreground">{current.description}</p>
               )}
             </div>
           </div>

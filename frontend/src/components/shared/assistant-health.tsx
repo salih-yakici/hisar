@@ -91,7 +91,7 @@ export function AssistantHealthPanel({ report, overview }: { report: AssistantHe
         <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
           <div className="flex flex-col gap-0.5">
             <h3 className="text-base font-semibold">{t("Güvenilirlik")}</h3>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Ajan katmanının yakalayıp yeniden denediği model hataları; çoğu kullanıcıya yansımadan düzeldi.")}
             </p>
           </div>
@@ -128,7 +128,7 @@ export function AssistantHealthPanel({ report, overview }: { report: AssistantHe
                     </span>
                   </div>
                   {c.failed > 0 && (
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-label text-muted-foreground">
                       {Object.entries(c.failures_by_reason)
                         .map(([r, n]) => `${translate(REASONS[r] ?? r)}: ${n}`)
                         .join(" · ")}
@@ -288,7 +288,7 @@ function AssistantTable({ rows }: { rows: AssistantHealth[] }) {
           ))}
         </TableBody>
       </Table>
-      <p className="border-t px-4 py-3 text-[13px] text-muted-foreground">
+      <p className="border-t px-4 py-3 text-label text-muted-foreground">
         {t(
           "Bulamadım: asistan dokümanlarda dayanak bulamadı. Oran yüksekse bu konularda doküman eksik olabilir; ilgili dokümanı yükleyip asistana bağla."
         )}
@@ -349,7 +349,7 @@ function RecentErrors({ rows }: { rows: RecentError[] }) {
     <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-semibold">{t("Son hatalar")}</h3>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Destekle görüşürken referans kodunu ver; ekibimiz aynı isteği bu kodla bulur.")}
         </p>
       </div>
@@ -362,7 +362,7 @@ function RecentErrors({ rows }: { rows: RecentError[] }) {
               key={`${e.started_at}-${i}`}
               className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-baseline sm:gap-4"
             >
-              <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums sm:w-36">
+              <span className="shrink-0 text-label text-muted-foreground tabular-nums sm:w-36">
                 {formatDateTime(e.started_at)}
               </span>
               <span className="min-w-0 flex-1 text-sm">

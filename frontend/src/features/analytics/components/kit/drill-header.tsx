@@ -24,7 +24,7 @@ export function DrillHeader({
   return (
     <header className="flex flex-col gap-2">
       <nav aria-label={t("Konum")}>
-        <ol className="flex flex-wrap items-center gap-1.5 text-[13px] text-muted-foreground">
+        <ol className="flex flex-wrap items-center gap-1.5 text-label text-muted-foreground">
           {crumbs.map((c, i) => (
             <li key={`${c.label}-${i}`} className="flex items-center gap-1.5">
               {i > 0 && <span aria-hidden>›</span>}
@@ -54,7 +54,7 @@ export function DrillHeader({
           {chips.map((c) => (
             <span
               key={c.key}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 pr-1 pl-3 text-[13px]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 pr-1 pl-3 text-label"
             >
               {c.label}
               {c.onRemove && (

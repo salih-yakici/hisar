@@ -15,10 +15,10 @@ export function KeysSummary() {
   return (
     <section aria-labelledby="key-summary-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="key-summary-title" className="text-[15px] font-medium">
+        <h2 id="key-summary-title" className="text-card-title font-medium">
           {t("API anahtarları")}
         </h2>
-        <Link to="/api-keys" className="text-[13px] text-primary underline-offset-4 hover:underline">
+        <Link to="/api-keys" className="text-label text-primary underline-offset-4 hover:underline">
           {t("Anahtarları yönet")}
         </Link>
       </div>

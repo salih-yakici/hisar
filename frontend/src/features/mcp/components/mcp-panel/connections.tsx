@@ -148,7 +148,7 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
         ))}
       </ul>
       <Dialog open={credentialsFor !== null} onOpenChange={(open) => !open && setCredentialsFor(null)}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto">
+        <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto">
           {credentialsFor &&
             (credentialsFor.kind === "api" ? (
               <ApiCredentialsForm
@@ -166,12 +166,12 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
         </DialogContent>
       </Dialog>
       <Dialog open={tryFor !== null} onOpenChange={(open) => !open && setTryFor(null)}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-xl">
           {tryFor && <ApiTryForm key={tryFor.id} connection={tryFor} />}
         </DialogContent>
       </Dialog>
       <Dialog open={toolsFor !== null} onOpenChange={(open) => !open && setToolsFor(null)}>
-        <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
+        <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-xl">
           {toolsFor && <ToolsForm key={toolsFor.id} connection={toolsFor} onDone={() => setToolsFor(null)} />}
         </DialogContent>
       </Dialog>

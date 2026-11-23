@@ -20,7 +20,7 @@ export function WelcomeBanner({ tenantName, canManage }: { tenantName: string; c
       />
       <div className="relative flex flex-wrap items-end justify-between gap-6">
         <div className="flex max-w-2xl flex-col gap-2">
-          <span className="font-mono text-[11px] font-medium tracking-widest text-primary uppercase">
+          <span className="font-mono text-2xs font-medium tracking-widest text-primary uppercase">
             {dateFormat({ weekday: "long", day: "numeric", month: "long" }).format(new Date())}
           </span>
           <h1 className="text-2xl leading-tight font-semibold tracking-tight text-balance sm:text-3xl">

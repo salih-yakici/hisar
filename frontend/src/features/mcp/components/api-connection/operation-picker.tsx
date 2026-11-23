@@ -35,7 +35,7 @@ export function OperationPicker({
           : t("{{count}} işlem", { count: preview.operations.length })}
       </h3>
       {preview.warnings.length > 0 && (
-        <ul className="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px]">
+        <ul className="flex flex-col gap-1 rounded-lg border border-warning/30 bg-warning/10 p-3 text-label">
           {preview.warnings.map((w) => (
             <li key={w} className="break-words">
               {w}
@@ -85,7 +85,7 @@ export function OperationPicker({
           )
         })}
       </ul>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "Sınıf yalnızca daraltılabilir (okuma → yazma). Yazma işlemleri asistanda yalnızca kullanıcı onayıyla çalışır; araçları bağlantı onaylandıktan sonra ayrıca açarsın."
         )}

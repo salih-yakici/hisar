@@ -191,7 +191,7 @@ function DomainRow({ domain: d }: { domain: SandboxDomain }) {
   return (
     <li className="flex flex-col gap-1 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px]" translate="no" title={d.domain}>
+        <span className="min-w-0 flex-1 truncate font-mono text-label" translate="no" title={d.domain}>
           {d.domain}
         </span>
         {confirming ? (

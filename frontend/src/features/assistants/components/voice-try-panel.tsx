@@ -20,7 +20,7 @@ export function VoiceTryPanel({ assistant }: { assistant: Assistant }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h3 className="text-sm font-medium">{t("Sesli dene")}</h3>
-          <p className="text-[13px] break-words text-muted-foreground">
+          <p className="text-label break-words text-muted-foreground">
             {published
               ? t(
                   "Mikrofonla yayındaki sürümle konuş. Ses kanalı ayarları (ses, karşılama, sessizlikte kapanma) geçerli. Görüşmenin yazısı denetim için saklanır (Analitik › Sesli görüşmeler); ses saklanmaz."

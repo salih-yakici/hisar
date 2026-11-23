@@ -71,7 +71,7 @@ export function SearchPanel({ collectionId, readyCount }: { collectionId: string
             {search.isPending ? t("Aranıyor…") : t("Ara")}
           </Button>
         </div>
-        <p id={hintId} className="text-[13px] text-muted-foreground">
+        <p id={hintId} className="text-label text-muted-foreground">
           {t("Asistan bu koleksiyondan yanıt verirken bu parçaları kaynak olarak kullanır.")}
         </p>
       </form>
@@ -102,7 +102,7 @@ function Results({ chunks, asked }: { chunks: SearchChunk[]; asked: string }) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <p aria-live="polite" className="text-[13px] text-muted-foreground tabular-nums">
+      <p aria-live="polite" className="text-label text-muted-foreground tabular-nums">
         {t("{{n}} parça bulundu · en ilgili üstte", { n: formatNumber(chunks.length), count: chunks.length })}
       </p>
       <ol className="flex flex-col gap-3">
@@ -124,11 +124,11 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
   const { t } = useTranslation()
   return (
     <li className="flex gap-3 rounded-lg border bg-card p-4">
-      <span aria-hidden className="w-5 shrink-0 pt-px text-right text-[13px] text-muted-foreground tabular-nums">
+      <span aria-hidden className="w-5 shrink-0 pt-px text-right text-label text-muted-foreground tabular-nums">
         {rank}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-[13px] text-muted-foreground">
+        <p className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-label text-muted-foreground">
           <span className="sr-only">{t("{{rank}}. sonuç, kaynak:", { rank })}</span>
           <span className="truncate font-medium text-foreground" title={chunk.filename}>
             {chunk.filename}
@@ -153,7 +153,7 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
           <Button
             variant="link"
             size="sm"
-            className="h-auto w-fit p-0 text-[13px]"
+            className="h-auto w-fit p-0 text-label"
             aria-expanded={expanded}
             aria-controls={contentId}
             onClick={() => setExpanded((v) => !v)}

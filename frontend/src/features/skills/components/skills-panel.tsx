@@ -148,7 +148,7 @@ function SkillCard({ skill, onOpen }: { skill: SkillItem; onOpen: () => void }) 
         <span className="min-w-0 flex-1 truncate font-medium">{skill.name}</span>
         <KindBadge kind={skill.kind} />
       </span>
-      <span className="line-clamp-2 text-[13px] text-muted-foreground">{skill.description}</span>
+      <span className="line-clamp-2 text-label text-muted-foreground">{skill.description}</span>
       <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
         <StatusBadge tone="neutral">{skill.source === "platform" ? t("Platform") : t("Kurumun")}</StatusBadge>
         {skill.category && <span>{skill.category}</span>}
@@ -186,7 +186,7 @@ function WriteOwnCard() {
       <span className="flex items-center gap-1.5 font-medium text-primary">
         <PlusIcon aria-hidden className="size-4" /> {t("Kendi skill'ini yaz")}
       </span>
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-label text-muted-foreground">
         {t("İç süreçlerini, kayıt kurallarını, yazışma kalıplarını yaz; asistanlar gerektiğinde yükleyip uygular.")}
       </span>
     </Link>
@@ -204,7 +204,7 @@ function SkillPreview({ skill, onClose }: { skill: SkillItem | null; onClose: ()
               <SheetTitle>{skill.name}</SheetTitle>
               <SheetDescription>{skill.description}</SheetDescription>
             </SheetHeader>
-            <div className="flex flex-col gap-4 px-4 pb-6 text-[13px]">
+            <div className="flex flex-col gap-4 px-4 pb-6 text-label">
               <div className="flex flex-wrap items-center gap-1.5">
                 <KindBadge kind={skill.kind} />
                 <StatusBadge tone="neutral">{skill.source === "platform" ? t("Platform") : t("Kurumun")}</StatusBadge>

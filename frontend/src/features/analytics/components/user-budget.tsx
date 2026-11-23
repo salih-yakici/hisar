@@ -68,7 +68,7 @@ function BudgetRow({ row }: { row: UsageLimit }) {
           {row.set_by === "operator" && <StatusBadge tone="neutral">{t("Operatör ayarladı")}</StatusBadge>}
         </label>
         {text && (
-          <span id={`${id}-hint`} className="text-[13px] text-muted-foreground">
+          <span id={`${id}-hint`} className="text-label text-muted-foreground">
             {t(text.hint)}
           </span>
         )}

@@ -54,7 +54,7 @@ export function QualityRing({ evals, empty }: { evals: Eval[]; empty: ReactNode 
           >
             <span className="text-2xl font-semibold tabular-nums">{latest ? pct(score) : "—"}</span>
             {latest && (
-              <span className="text-[11px] text-muted-foreground tabular-nums">
+              <span className="text-2xs text-muted-foreground tabular-nums">
                 {latest.passed}/{latest.total}
               </span>
             )}
@@ -65,7 +65,7 @@ export function QualityRing({ evals, empty }: { evals: Eval[]; empty: ReactNode 
             <div className="text-sm text-muted-foreground">{empty}</div>
           ) : (
             <>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-label text-muted-foreground">
                 {t("{{passed}} doğru · {{partial}} kısmi · {{failed}} yanlış · {{when}}", {
                   passed: latest.passed,
                   partial: latest.partial,
@@ -80,7 +80,7 @@ export function QualityRing({ evals, empty }: { evals: Eval[]; empty: ReactNode 
                     const delta = newer.score - e.score
                     const Icon = delta > 0 ? ArrowUpRightIcon : delta < 0 ? ArrowDownRightIcon : MinusIcon
                     return (
-                      <li key={e.run_id} className="flex items-center gap-3 text-[13px]">
+                      <li key={e.run_id} className="flex items-center gap-3 text-label">
                         <span className="w-16 shrink-0 text-muted-foreground tabular-nums">
                           {e.finished_at ? when.format(new Date(e.finished_at)) : "—"}
                         </span>
@@ -100,7 +100,7 @@ export function QualityRing({ evals, empty }: { evals: Eval[]; empty: ReactNode 
                   })}
                 </ol>
               ) : (
-                <p className="text-[13px] text-muted-foreground">{t("Önceki ölçüm yok.")}</p>
+                <p className="text-label text-muted-foreground">{t("Önceki ölçüm yok.")}</p>
               )}
             </>
           )}

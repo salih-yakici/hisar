@@ -217,7 +217,7 @@ function GroupName({ group }: { group: TenantGroup }) {
 
 function GroupRoleBadges({ group, roles }: { group: TenantGroup; roles: TenantRole[] }) {
   const { t } = useTranslation()
-  if (!group.roles.length) return <span className="text-[13px] text-muted-foreground">{t("Rol verilmemiş")}</span>
+  if (!group.roles.length) return <span className="text-label text-muted-foreground">{t("Rol verilmemiş")}</span>
   const byKey = new Map(roles.map((r) => [r.key, r]))
   return group.roles.map((key) => {
     const role = byKey.get(key)

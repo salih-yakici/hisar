@@ -54,7 +54,7 @@ export function TemplateUpdateBanner({
             {t("Farkı gör")}
           </Button>
         </DialogTrigger>
-        <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-2xl">
           {open && (
             <TemplateUpdateDiff
               assistant={assistant}

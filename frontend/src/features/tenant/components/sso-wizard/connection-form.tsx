@@ -85,7 +85,7 @@ export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; 
         </div>
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-4">
           <h3 className="text-sm font-medium">{t("Sağlayıcında bu uygulamayı tanımla")}</h3>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {protocol === "oidc"
               ? t(
                   "Sağlayıcında yeni bir web uygulaması oluştur, yönlendirme adresine aşağıdakini yaz. Uygulamanın istemci kimliğini ve sırrını bir sonraki adımda gireceksin."
@@ -94,7 +94,7 @@ export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; 
                   "Sağlayıcında yeni bir SAML uygulaması (güvenen taraf) oluştur; meta veri adresini ya da varlık kimliği ve ACS adresini aşağıdan al."
                 )}
           </p>
-          <dl className="flex flex-col gap-2 text-[13px]">
+          <dl className="flex flex-col gap-2 text-label">
             {protocol === "oidc" ? (
               <CopyRow label={t("Yönlendirme adresi")} value={sp.redirect_uri} />
             ) : (
@@ -105,7 +105,7 @@ export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; 
               </>
             )}
           </dl>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t("Uygulamanın e-posta ve grup bilgisini göndermesini aç (grup taleplerini gönder).")}
           </p>
         </div>
@@ -194,7 +194,7 @@ export function ConnectionForm({ sso, step, onStep }: { sso: Sso; step: number; 
             />
           )}
         </FormField>
-        <details className="text-[13px]">
+        <details className="text-label">
           <summary className="w-fit cursor-pointer text-muted-foreground hover:text-foreground">
             {t("Gelişmiş: talep adları")}
           </summary>

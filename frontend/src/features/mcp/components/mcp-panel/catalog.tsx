@@ -140,7 +140,7 @@ function SystemCard({ card, connected, onOpen }: { card: McpCard; connected: Mcp
         </span>
         <HostingBadge card={card} />
       </span>
-      <span className="line-clamp-2 text-[13px] text-muted-foreground">{card.description}</span>
+      <span className="line-clamp-2 text-label text-muted-foreground">{card.description}</span>
       <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs">
         {connected.length > 0 && (
           <span className="flex items-center gap-1 text-success">
@@ -165,7 +165,7 @@ function OwnSystemCard({ onOwn, onApi }: { onOwn: () => void; onApi: () => void 
   return (
     <div className="flex w-full flex-col gap-2 rounded-xl border border-dashed border-primary/40 bg-primary/5 p-4">
       <span className="font-medium text-primary">{t("Sistemin listede yok mu?")}</span>
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-label text-muted-foreground">
         {t("HTTPS üzerinden çalışan kendi MCP sunucunu ya da OpenAPI belgesi olan bir REST API'yi bağla.")}
       </span>
       <span className="mt-auto flex flex-wrap gap-2 pt-1">
@@ -218,7 +218,7 @@ function SystemPreview({
               </div>
               <SheetDescription>{card.description}</SheetDescription>
             </SheetHeader>
-            <div className="flex flex-col gap-4 px-4 pb-6 text-[13px]">
+            <div className="flex flex-col gap-4 px-4 pb-6 text-label">
               <div className="flex flex-wrap items-center gap-1.5">
                 <HostingBadge card={card} />
                 <StatusBadge tone="neutral">{auth[card.auth] ?? card.auth}</StatusBadge>
@@ -283,7 +283,7 @@ export function VendorMark({ card }: { card: { vendor: string; logo?: string | n
       </span>
     )
   return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white p-1.5 ring-1 ring-border">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-logo-plate p-1.5 ring-1 ring-border">
       <img
         src={`/mcp-logos/${card.logo}`}
         alt=""

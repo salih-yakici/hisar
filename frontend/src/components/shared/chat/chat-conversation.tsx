@@ -233,7 +233,7 @@ export function ChatConversation({
           {turns.map((turn, i) =>
             turn.role === "user" ? (
               <li key={i} className="flex flex-col gap-1">
-                <span className="text-[13px] text-muted-foreground">{t("Sen")}</span>
+                <span className="text-label text-muted-foreground">{t("Sen")}</span>
                 {turn.attachments && <SentAttachments items={turn.attachments} />}
                 <p className="text-sm break-words whitespace-pre-line">{turn.content}</p>
               </li>

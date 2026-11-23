@@ -36,7 +36,7 @@ export function ForkDialog({
 }) {
   return (
     <Dialog open={template !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto">
         {template && <ForkForm template={template} env={env} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>

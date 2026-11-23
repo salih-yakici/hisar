@@ -24,7 +24,7 @@ export function CollectionPicker({
   const { t } = useTranslation()
   if (collections.length === 0) {
     return (
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         <Trans
           i18nKey="Henüz koleksiyon yok. <link>Koleksiyon oluştur</link> (yeni sekmede açılır) ve dokümanlarını yükle; buraya dönünce listede görünür."
           components={{

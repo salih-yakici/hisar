@@ -103,7 +103,7 @@ function MaskedText({ text }: { text: string }) {
     <>
       {parts.map((p, i) =>
         i % 2 === 1 ? (
-          <mark key={i} className="rounded-sm bg-warning/15 px-1 font-mono text-[12px] text-warning">
+          <mark key={i} className="rounded-sm bg-warning/15 px-1 font-mono text-xs text-warning">
             {p}
           </mark>
         ) : (

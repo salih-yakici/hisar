@@ -128,7 +128,7 @@ function ResultRow({
             </div>
           </div>
           {r.reason && (
-            <p className="rounded-md bg-secondary/60 px-3 py-2 text-[13px]">
+            <p className="rounded-md bg-secondary/60 px-3 py-2 text-label">
               <span className="font-medium">{t("Yargıç")}: </span>
               {r.reason}
             </p>
@@ -145,14 +145,14 @@ function ResultRow({
             </ul>
           )}
           {(r.problems ?? []).length > 0 && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Ajan katmanının yakaladığı sorunlar: {{list}}", {
                 list: (r.problems ?? []).map((p) => problemLabel(p)).join(", "),
               })}
             </p>
           )}
           {steps.length > 0 && (
-            <div className="flex flex-col gap-1 text-[13px] text-muted-foreground">
+            <div className="flex flex-col gap-1 text-label text-muted-foreground">
               <span className="text-xs">{t("Adımlar ({{count}})", { count: r.step_count ?? steps.length })}</span>
               <StepItems steps={steps} />
             </div>

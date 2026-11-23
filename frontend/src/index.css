@@ -23,6 +23,14 @@
   --font-heading: var(--font-sans);
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Yazı ölçeği (DNA › Tipografi). Her ad lib/utils.ts cn font-size grubunda (lib/utils.test.tsx denetler);
+     satır yüksekliği eşi yok, çıktı eski keyfi değerle aynı (DZ5 adım 0 d). */
+  --text-2xs: 11px;
+  --text-label: 13px;
+  --text-card-title: 15px;
+  --text-display: 28px;
+  --text-code: 0.9em;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -57,6 +65,11 @@
   --color-voice: var(--voice);
   --color-voice-foreground: var(--voice-foreground);
   --color-voice-soft: var(--voice-soft);
+  --color-on-media: var(--on-media);
+  --color-scrim: var(--scrim);
+  --color-logo-plate: var(--logo-plate);
+  --color-on-light: var(--on-light);
+  --drop-shadow-brand: 0 4px 12px rgb(16 91 255 / 0.4);
 
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
@@ -83,6 +96,23 @@
 }
 
 :root {
+  /* Diyalog yüksekliği (DNA › Yüzey): svh, mobilde adres çubuğu payı (DZ5 adım 2) */
+  --dialog-max-height: 90svh;
+  /* Asistan avatarı tonları (DNA › Renk; iki temada aynı, components/shared/assistant-avatar.tsx) */
+  --avatar-navy-from: #1e3a8a;
+  --avatar-navy-to: #3b82f6;
+  --avatar-teal-from: #115e59;
+  --avatar-teal-to: #14b8a6;
+  --avatar-purple-from: #4c1d95;
+  --avatar-purple-to: #a855f7;
+  --avatar-graphite-from: #1f2937;
+  --avatar-graphite-to: #64748b;
+  /* Görsel, degrade ya da doygun dolgu üstündeki metin; karartma katmanı; logo zemini; açık blok üstü metin.
+     İki temada aynı (DNA › Renk). */
+  --on-media: oklch(1 0 0);
+  --scrim: oklch(0 0 0);
+  --logo-plate: oklch(1 0 0);
+  --on-light: oklch(0.208 0.042 265.755);
   --background: oklch(0.9911 0 0);
   --foreground: oklch(0.1994 0.047 270.65);
   --card: oklch(1 0 0);

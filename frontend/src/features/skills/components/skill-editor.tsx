@@ -91,13 +91,13 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
       <div className="flex flex-col gap-3">
         <Link
           to="/skills"
-          className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+          className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Skill'ler")}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words sm:text-[28px]">
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words sm:text-display">
               {skill ? skill.title : t("Yeni skill")}
             </h1>
             <p className="mt-1 text-muted-foreground">
@@ -185,7 +185,7 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
             <CheckIcon aria-hidden />
             {pending ? t("Kaydediliyor…") : editing ? t("Taslağı kaydet") : t("Taslak olarak oluştur")}
           </Button>
-          <span className="text-[13px] text-muted-foreground" aria-live="polite">
+          <span className="text-label text-muted-foreground" aria-live="polite">
             {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Taslak kayıtlı.")) : ""}
           </span>
         </div>

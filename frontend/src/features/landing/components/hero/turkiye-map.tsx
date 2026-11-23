@@ -58,7 +58,7 @@ export function TurkiyeMap() {
                 strokeWidth={0.35}
                 style={{ stroke: tone(h.t), animationDelay: h.delay }}
               />
-              <circle cx={h.x} cy={h.y} r={0.95} fill="#fff" />
+              <circle cx={h.x} cy={h.y} r={0.95} fill="var(--foreground)" />
             </g>
           ))}
         </g>
@@ -86,7 +86,7 @@ export function LightBeams() {
         <linearGradient id={grad} x1="0" y1="96" x2="0" y2="56" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="var(--iris-1)" stopOpacity={0.2} />
           <stop offset="0.45" stopColor="var(--iris-1)" stopOpacity={0.9} />
-          <stop offset="0.85" stopColor="#fff" stopOpacity={0.95} />
+          <stop offset="0.85" stopColor="var(--foreground)" stopOpacity={0.95} />
           <stop offset="1" stopColor="var(--iris-2)" stopOpacity={0} />
         </linearGradient>
         <radialGradient id={cone} cx="50" cy="70" r="20" gradientUnits="userSpaceOnUse">

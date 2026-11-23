@@ -18,13 +18,13 @@ export function ApproverPicker({ value, onChange }: { value: string[]; onChange:
       aria-label={t("Onaylayıcılar")}
     >
       <span className="text-sm font-medium">{t("Kim onaylar?")}</span>
-      <span className="text-[13px] text-muted-foreground">
+      <span className="text-label text-muted-foreground">
         {admins.isError
           ? t("Yöneticiler yüklenemedi; liste gelmeden kural kaydedilemez.")
           : t("Seçmezsen işlemi isteyenden başka herhangi bir yönetici onaylar.")}
       </span>
       {admins.isPending ? (
-        <span className="text-[13px] text-muted-foreground">{t("Yöneticiler yükleniyor…")}</span>
+        <span className="text-label text-muted-foreground">{t("Yöneticiler yükleniyor…")}</span>
       ) : admins.isError ? (
         <ErrorState error={admins.error} onRetry={() => void admins.refetch()} />
       ) : (

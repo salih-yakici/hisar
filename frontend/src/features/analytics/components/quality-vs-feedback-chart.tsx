@@ -77,7 +77,7 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
         <h2 id="comparison-title" className="text-base font-semibold">
           {t("Ölçülen kalite ve kullanıcı memnuniyeti")}
         </h2>
-        <p className="text-[13px] text-muted-foreground" aria-live="polite">
+        <p className="text-label text-muted-foreground" aria-live="polite">
           {gap != null
             ? Math.abs(gap) >= 0.15
               ? gap > 0

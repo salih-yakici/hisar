@@ -108,7 +108,7 @@ export function StepCapabilities({
             render={({ field }) => (
               <div className="flex flex-col gap-4">
                 {missing.length > 0 && (
-                  <p role="alert" className="flex flex-wrap items-center gap-2 text-[13px] text-destructive">
+                  <p role="alert" className="flex flex-wrap items-center gap-2 text-label text-destructive">
                     {t("Artık bulunmayan skill seçili: {{names}}.", { names: missing.join(", ") })}
                     <Button
                       type="button"
@@ -125,7 +125,7 @@ export function StepCapabilities({
                   .map((g) => (
                     <div key={g.kind} className="flex flex-col gap-2">
                       <span className="flex flex-wrap items-baseline gap-2">
-                        <span className="font-mono text-[11px] font-medium tracking-widest text-muted-foreground uppercase">
+                        <span className="font-mono text-2xs font-medium tracking-widest text-muted-foreground uppercase">
                           {g.title}
                         </span>
                         <span className="text-xs text-muted-foreground">{g.help}</span>

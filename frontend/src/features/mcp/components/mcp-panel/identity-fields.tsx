@@ -67,7 +67,7 @@ export function OAuthClientFields({
   return (
     <details className="rounded-lg border px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium select-none">{t("OAuth istemci bilgisi (isteğe bağlı)")}</summary>
-      <p className="mt-1 text-[13px] text-muted-foreground">
+      <p className="mt-1 text-label text-muted-foreground">
         {t(
           "Boş bırak: sistem otomatik istemci kaydını destekliyorsa Fabreon kendisi kaydolur. Desteklemiyorsa sistemde bir OAuth uygulaması aç ve bilgilerini buraya gir."
         )}
@@ -108,7 +108,7 @@ export function OAuthClientFields({
             <Input
               id="mcp-permission"
               {...aria}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               placeholder="https://"
               value={value.authorization_endpoint}
               maxLength={500}
@@ -121,7 +121,7 @@ export function OAuthClientFields({
             <Input
               id="mcp-token-address"
               {...aria}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               placeholder="https://"
               value={value.token_endpoint}
               maxLength={500}
@@ -134,7 +134,7 @@ export function OAuthClientFields({
             <Input
               id="mcp-scope"
               {...aria}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               spellCheck={false}
               value={value.scopes}
               maxLength={600}

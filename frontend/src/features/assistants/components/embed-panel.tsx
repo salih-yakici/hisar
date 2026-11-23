@@ -34,7 +34,7 @@ export function EmbedPanel({ assistant }: { assistant: Assistant }) {
           </StatusBadge>
         )}
       </div>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "İK, ERP gibi kendi uygulamana sohbet penceresi olarak koy. API anahtarın tarayıcıya inmez: kendi sunucun 15 dakikalık bir belirteç alır, pencere yalnızca izin verdiğin adreslerde açılır."
         )}
@@ -113,7 +113,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
               id="embed-addresses"
               {...aria}
               rows={3}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               value={origins}
               placeholder="https://ik.firma.com"
               onChange={(e) => setOrigins(e.target.value)}

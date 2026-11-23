@@ -188,7 +188,7 @@ function SsoRow({ row }: { row: OpsSsoRow }) {
         ) : detail.isError ? (
           <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
         ) : cfg ? (
-          <dl className="grid gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3 text-[13px] sm:grid-cols-[max-content_1fr]">
+          <dl className="grid gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3 text-label sm:grid-cols-[max-content_1fr]">
             <dt className="text-muted-foreground">{t("Meta veri adresi")}</dt>
             <dd className="font-mono break-all" translate="no">
               {cfg.metadata_url}

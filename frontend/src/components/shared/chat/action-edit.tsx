@@ -50,14 +50,14 @@ export function ActionEdit({
         const long = typeof original === "object" || String(values[key] ?? "").length > 80
         return (
           <div key={key} className="flex flex-col gap-1">
-            <label htmlFor={id} className="font-mono text-[13px] text-muted-foreground" translate="no">
+            <label htmlFor={id} className="font-mono text-label text-muted-foreground" translate="no">
               {key}
             </label>
             {long ? (
               <Textarea
                 id={id}
                 rows={3}
-                className="font-mono text-[13px]"
+                className="font-mono text-label"
                 value={values[key] ?? ""}
                 onChange={(e) => setValues((v) => ({ ...v, [key]: e.target.value }))}
               />
@@ -72,7 +72,7 @@ export function ActionEdit({
         )
       })}
       {error && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-label text-destructive">
           {error}
         </p>
       )}
@@ -103,7 +103,7 @@ export function ActionNote({
   const [note, setNote] = useState("")
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-label font-medium">
         {t("Asistana not (işlem yapılmaz)")}
       </label>
       <Textarea id={id} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />

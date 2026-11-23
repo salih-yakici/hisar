@@ -30,7 +30,7 @@ export function Satisfaction({ insights, candidates }: { insights: AssistantInsi
     <section className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
         <h3 className="text-base font-semibold">{t("Memnuniyet")}</h3>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Kullanıcıların cevaplara verdiği geri bildirim. Yalnızca sayılar; kimin ne sorduğu görünmez.")}
         </p>
       </div>
@@ -54,7 +54,7 @@ export function Satisfaction({ insights, candidates }: { insights: AssistantInsi
           {reasons.length > 0 && (
             <ul className="flex flex-col gap-1.5" aria-label={t("Beğenmeme nedenleri")}>
               {reasons.map(([reason, n]) => (
-                <li key={reason} className="flex items-center gap-3 text-[13px]">
+                <li key={reason} className="flex items-center gap-3 text-label">
                   <span className="w-56 shrink-0 truncate">{t(REASON_LABELS[reason] ?? reason)}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
                     <span className="block h-full bg-destructive/60" style={{ width: pct(n, s.down) }} />
@@ -67,7 +67,7 @@ export function Satisfaction({ insights, candidates }: { insights: AssistantInsi
         </div>
       )}
       {s.pending_candidates > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-[13px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-label">
           <span>
             {t("{{count}} paylaşılmış geri bildirim değerlendirme setine eklenmeyi bekliyor.", {
               count: s.pending_candidates,
@@ -98,7 +98,7 @@ export function MissingKnowledge({ insights, upload }: { insights: AssistantInsi
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col gap-1">
           <h3 className="text-base font-semibold">{t("Eksik bilgi")}</h3>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t(
               "Asistanın dokümanlarda bulamadığı konular. Bu konularda doküman yüklemek cevapları doğrudan iyileştirir."
             )}
@@ -112,11 +112,11 @@ export function MissingKnowledge({ insights, upload }: { insights: AssistantInsi
         <div className="flex flex-col gap-3">
           <dl className="grid grid-cols-2 gap-3 text-sm sm:max-w-md">
             <div className="flex flex-col">
-              <dt className="text-[13px] text-muted-foreground">{t("Bulamadım oranı")}</dt>
+              <dt className="text-label text-muted-foreground">{t("Bulamadım oranı")}</dt>
               <dd className="tabular-nums">{h ? pct(h.not_found, h.runs) : "—"}</dd>
             </div>
             <div className="flex flex-col">
-              <dt className="text-[13px] text-muted-foreground">{t("Eksik diye işaretlenen")}</dt>
+              <dt className="text-label text-muted-foreground">{t("Eksik diye işaretlenen")}</dt>
               <dd className="tabular-nums">{incomplete}</dd>
             </div>
           </dl>
@@ -125,7 +125,7 @@ export function MissingKnowledge({ insights, upload }: { insights: AssistantInsi
               {topics.map((topic, i) => (
                 <li key={i} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 flex-1">{topic.label}</span>
-                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                  <span className="shrink-0 text-label text-muted-foreground tabular-nums">
                     {t("{{count}} kez bulamadı", { count: topic.not_found })}
                   </span>
                 </li>
@@ -133,7 +133,7 @@ export function MissingKnowledge({ insights, upload }: { insights: AssistantInsi
             </ol>
           ) : (
             !insights.topics_enabled && (
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-label text-muted-foreground">
                 {t("Hangi konularda bulamadığını görmek için soru konularını aç (aşağıda).")}
               </p>
             )

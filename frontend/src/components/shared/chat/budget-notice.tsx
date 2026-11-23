@@ -17,7 +17,7 @@ export function BudgetNotice({ pending }: { pending: boolean }) {
     <p
       role="status"
       className={cn(
-        "flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-[13px]",
+        "flex items-start gap-1.5 rounded-md px-2.5 py-1.5 text-label",
         full ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"
       )}
     >

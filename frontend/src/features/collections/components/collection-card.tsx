@@ -38,7 +38,7 @@ export function CollectionCard({ collection: c }: { collection: Collection }) {
         </Link>
       )}
     >
-      <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">{c.description || t("Açıklama yok")}</p>
+      <p className="line-clamp-2 min-h-[2lh] text-label text-muted-foreground">{c.description || t("Açıklama yok")}</p>
       <ProgressMeter
         label={t("Aramaya hazır")}
         value={c.ready_count}

@@ -69,9 +69,9 @@ export function AppShell({
             to={homeTo}
             className="flex min-w-0 items-center gap-3 rounded-lg p-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <FabreonMark size={36} className="shrink-0 drop-shadow-[0_4px_12px_rgb(16_91_255/0.4)]" />
+            <FabreonMark size={36} className="shrink-0 drop-shadow-brand" />
             <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="text-[15px] font-semibold tracking-[-0.02em]">Fabreon</span>
+              <span className="text-card-title font-semibold tracking-[-0.02em]">Fabreon</span>
               <span className="truncate text-xs text-muted-foreground">{tenantName ?? t("AI-native bulut")}</span>
             </span>
           </Link>
@@ -121,7 +121,7 @@ export function AppShell({
             <ShieldCheckIcon aria-hidden className="size-4 shrink-0 text-success" />
             <span>{footer ?? t("Verin bu veri merkezinden çıkmaz")}</span>
           </div>
-          <span className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
+          <span className="flex items-center justify-center gap-1.5 pt-1 text-2xs text-muted-foreground">
             {t("Powered by")}
             <BulutparkLogo className="h-2.5 w-auto text-foreground/70" />
           </span>

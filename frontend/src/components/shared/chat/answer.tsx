@@ -16,9 +16,9 @@ import { Steps, FailedSystems, EmptySystems, PlanCard, latestPlan } from "./step
 
 /** Yazılmakta olan cevap: atıflar bitince bağlanır (kaynak listesi `done` ile gelir). */
 function SpeakerLabel({ speaker, fallback }: { speaker?: ChatSpeaker; fallback: string }) {
-  if (!speaker) return <span className="text-[13px] text-muted-foreground">{fallback}</span>
+  if (!speaker) return <span className="text-label text-muted-foreground">{fallback}</span>
   return (
-    <span className="flex items-center gap-2 text-[13px] font-medium">
+    <span className="flex items-center gap-2 text-label font-medium">
       {speaker.avatar}
       <span className="truncate">{speaker.name}</span>
       {fallback !== speaker.name && <span className="font-normal text-muted-foreground">{fallback}</span>}
@@ -83,12 +83,12 @@ export function AssistantAnswer({
       </div>
       {sources.length > 0 && (
         <details ref={sourcesRef} className="border-t pt-2">
-          <summary className="w-fit cursor-pointer text-[13px] text-muted-foreground select-none hover:text-foreground">
+          <summary className="w-fit cursor-pointer text-label text-muted-foreground select-none hover:text-foreground">
             {t("Kaynaklar ({{count}})", { count: sources.length })}
           </summary>
           <ol className="mt-1 flex flex-col gap-1">
             {sources.map((s) => (
-              <li key={s.n} id={`${sourceId}-${s.n}`} className="text-[13px] break-words">
+              <li key={s.n} id={`${sourceId}-${s.n}`} className="text-label break-words">
                 <span className="text-muted-foreground tabular-nums">[{s.n}]</span> {sourceLabel(s)}
               </li>
             ))}
@@ -115,7 +115,7 @@ export function RichText({ text }: { text: string }) {
           {p.text}
         </span>
       ) : p.kind === "code" ? (
-        <code key={i} className="rounded bg-muted px-1 py-px font-mono text-[0.9em]" translate="no">
+        <code key={i} className="rounded bg-muted px-1 py-px font-mono text-code" translate="no">
           {p.text}
         </code>
       ) : (
@@ -149,7 +149,7 @@ function AnswerBlock({
         </ul>
       )
     case "heading":
-      return <h3 className="mt-2 text-[15px] font-semibold">{inline(block.parts)}</h3>
+      return <h3 className="mt-2 text-card-title font-semibold">{inline(block.parts)}</h3>
     case "code":
       return (
         <pre
@@ -162,7 +162,7 @@ function AnswerBlock({
     case "table":
       return (
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-[13px]">
+          <table className="w-full text-label">
             <thead className="bg-muted/40 text-left text-muted-foreground">
               <tr>
                 {block.head.map((cell, j) => (
@@ -215,14 +215,14 @@ function InlineParts({
           ) : p.kind === "bold" ? (
             <span className="font-medium">{p.text}</span>
           ) : p.kind === "code" ? (
-            <code className="rounded bg-muted px-1 py-px font-mono text-[0.9em]" translate="no">
+            <code className="rounded bg-muted px-1 py-px font-mono text-code" translate="no">
               {p.text}
             </code>
           ) : !known.has(p.n) ? null : (
             <a
               href={`#${sourceId}-${p.n}`}
               onClick={onCite}
-              className="mx-px align-super text-[12px] text-primary underline-offset-2 hover:underline"
+              className="mx-px align-super text-xs text-primary underline-offset-2 hover:underline"
               aria-label={t("Kaynak {{n}}", { n: p.n })}
             >
               [{p.n}]
@@ -238,7 +238,7 @@ function NotFoundNote({ notFound }: { notFound: NonNullable<ChatReply["not_found
   const { t } = useTranslation()
   if (notFound.collections.length === 0) return null
   return (
-    <p className="text-[13px] text-muted-foreground">
+    <p className="text-label text-muted-foreground">
       {t("Aranan koleksiyonlar: {{names}}", { names: notFound.collections.join(", ") })}
     </p>
   )

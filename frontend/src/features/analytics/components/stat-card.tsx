@@ -26,7 +26,7 @@ export function StatCard({
   const down = change != null && change < 0
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:p-5">
-      <div className="flex min-w-0 items-center gap-2 text-[13px] text-muted-foreground">
+      <div className="flex min-w-0 items-center gap-2 text-label text-muted-foreground">
         <span className="flex size-8 items-center justify-center rounded-md bg-accent text-accent-foreground">
           <Icon aria-hidden className="size-4" />
         </span>
@@ -34,7 +34,7 @@ export function StatCard({
       </div>
       <div className="flex items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="truncate text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-[28px]">
+          <span className="truncate text-2xl leading-none font-semibold tracking-tight tabular-nums sm:text-display">
             {value}
           </span>
           {change !== undefined && (

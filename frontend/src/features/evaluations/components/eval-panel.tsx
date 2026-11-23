@@ -80,7 +80,7 @@ export function EvalPanel({
         <h3 id="evaluation-title" className="text-base font-semibold">
           {t("Değerlendirme")}
         </h3>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t(
             "Kendi sorularını ve beklediğin cevapları ekle; asistan her soruyu cevaplar, bir yargıç model beklenen cevapla karşılaştırır. Talimatı değiştirince yeniden koşup önceki sonuçla karşılaştır."
           )}
@@ -127,7 +127,7 @@ export function EvalPanel({
           {accepted > 0 && (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-[13px]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 p-3 text-label"
             >
               <span>
                 {t("{{count}} soru sete eklendi. Düzelmeyi görmek için değerlendirmeyi yeniden çalıştır.", {

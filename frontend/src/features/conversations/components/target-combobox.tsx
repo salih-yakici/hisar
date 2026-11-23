@@ -117,12 +117,12 @@ export function TargetCombobox({
               }}
               onKeyDown={onKey}
               maxLength={80}
-              className="h-8 pl-7 text-[13px]"
+              className="h-8 pl-7 text-label"
             />
           </div>
           <ul id={listId} role="listbox" aria-label={t("Asistanlar")} className="max-h-72 overflow-y-auto p-1">
             {shown.length === 0 ? (
-              <li className="px-2 py-3 text-[13px] text-muted-foreground">{t("Eşleşen asistan yok.")}</li>
+              <li className="px-2 py-3 text-label text-muted-foreground">{t("Eşleşen asistan yok.")}</li>
             ) : (
               shown.map((o, i) => (
                 <li

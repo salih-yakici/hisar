@@ -221,13 +221,13 @@ function WizardBody({
       <div className="flex flex-col gap-3">
         <Link
           to="/assistants"
-          className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+          className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-[28px]">
+            <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-display">
               {editing ? assistant.name : t("Yeni asistan")}
             </h1>
             <p className="mt-1 text-muted-foreground">
@@ -372,7 +372,7 @@ function WizardBody({
                   {t("Taslağı şimdi kaydet")}
                 </Button>
               )}
-              <span className="text-[13px] text-muted-foreground" aria-live="polite">
+              <span className="text-label text-muted-foreground" aria-live="polite">
                 {editing ? (isDirty ? t("Kaydedilmemiş değişiklik var.") : t("Taslak kayıtlı.")) : ""}
               </span>
             </div>

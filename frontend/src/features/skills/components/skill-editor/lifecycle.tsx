@@ -42,7 +42,7 @@ export function SkillLifecycleStrip({ skill, formDirty }: { skill: TenantSkill; 
       )}
       <div className="ml-auto flex items-center gap-3">
         {formDirty && (
-          <span className="text-[13px] text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
+          <span className="text-label text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
         )}
         <Button
           type="button"
@@ -104,7 +104,7 @@ function PublishSkillDialog({
         if (!next) publish.reset()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t("Skill'i yayınla")}</DialogTitle>
           <DialogDescription>

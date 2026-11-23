@@ -27,7 +27,7 @@ function CatalogPage() {
       <div className="flex flex-col gap-2">
         <Link
           to="/assistants"
-          className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+          className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Asistanlar")}
         </Link>

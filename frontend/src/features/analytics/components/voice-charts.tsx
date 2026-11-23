@@ -43,7 +43,7 @@ export function FunnelBars({ funnel, onStep }: { funnel: VoiceCallStats["funnel"
           {i > 0 && (
             <span
               className={cn(
-                "pl-[11.5rem] text-[11px]",
+                "pl-[11.5rem] text-2xs",
                 i === worst && drops[i] > 0 ? "font-semibold text-warning" : "text-muted-foreground"
               )}
             >
@@ -56,7 +56,7 @@ export function FunnelBars({ funnel, onStep }: { funnel: VoiceCallStats["funnel"
             onClick={() => onStep?.(key)}
             className="grid w-full grid-cols-[11rem_minmax(0,1fr)_5rem] items-center gap-3 rounded-lg px-1 py-0.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:hover:bg-secondary/50"
           >
-            <span className="text-[13px]">{label}</span>
+            <span className="text-label">{label}</span>
             <span className="block h-7 rounded-md bg-muted/60">
               <span
                 className={cn("block h-full rounded-md", i === steps.length - 1 ? "bg-voice/60" : "bg-voice")}
@@ -90,7 +90,7 @@ export function LatencyBudget({ pct: p }: { pct: VoiceCallStats["latency_pct"] }
         const sum = r.parts.reduce((s, x) => s + x.ms, 0)
         return (
           <div key={r.key} className="grid grid-cols-[7.5rem_minmax(0,1fr)_4.5rem] items-center gap-3">
-            <span className="inline-flex items-center gap-0.5 text-[13px] text-muted-foreground">
+            <span className="inline-flex items-center gap-0.5 text-label text-muted-foreground">
               {r.label} <PercentileTip which={r.key} />
             </span>
             <span className="relative flex h-7 gap-0.5">

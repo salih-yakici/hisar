@@ -116,7 +116,7 @@ export function SlabStack() {
                     cx={n.x}
                     cy={n.y}
                     r={3}
-                    fill="#fff"
+                    fill="var(--foreground)"
                     style={{ animationDelay: n.delay }}
                   />
                   <circle cx={n.x} cy={n.y} r={7} fill="none" stroke={iris(n.alt)} strokeWidth={0.8} opacity={0.6} />
@@ -130,15 +130,9 @@ export function SlabStack() {
       <Slab
         i={3}
         face={
-          <div
-            className="hx-face"
-            style={{
-              background:
-                "radial-gradient(circle at 1px 1px, rgb(255 255 255 / .22) 1px, transparent 1.6px) 0 0 / 12px 12px, linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 28%, transparent), color-mix(in oklab, var(--iris-2) 26%, transparent))",
-            }}
-          >
+          <div className="hx-face hx-face-grid">
             <svg className="hx-fsvg" viewBox="0 0 200 200">
-              {["#fff", "var(--iris-1)", "var(--iris-2)"].map((c, n) => (
+              {["var(--foreground)", "var(--iris-1)", "var(--iris-2)"].map((c, n) => (
                 <circle
                   key={c}
                   className="hx-ring"

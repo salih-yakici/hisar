@@ -83,7 +83,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       {card?.url ? (
         <div className="flex flex-col gap-1">
           <span className="text-sm font-medium">{t("Adres")}</span>
-          <code className="rounded-md bg-secondary px-2 py-1.5 font-mono text-[13px] break-all" translate="no">
+          <code className="rounded-md bg-secondary px-2 py-1.5 font-mono text-label break-all" translate="no">
             {card.url}
           </code>
         </div>
@@ -99,7 +99,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
               {...aria}
               value={url}
               maxLength={300}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               placeholder="https://"
               onChange={(e) => setUrl(e.target.value)}
             />
@@ -163,7 +163,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       {mode !== "tenant" && <OAuthClientFields value={client} onChange={setClient} />}
       <ContextField card={card} value={context} onChange={setContext} />
       {needsAck && card && (
-        <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-[13px]">
+        <label className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-label">
           <input
             type="checkbox"
             className="mt-0.5 size-4 accent-[var(--primary)]"

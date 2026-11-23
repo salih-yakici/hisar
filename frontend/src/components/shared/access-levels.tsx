@@ -117,7 +117,7 @@ export function UseGroupsDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto">
         <UseGroupsForm
           title={title}
           description={description}

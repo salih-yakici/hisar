@@ -82,7 +82,7 @@ export function BodyField({ form }: { form: Form }) {
         <Textarea
           id="sk-body"
           rows={kind === "format" ? 4 : 14}
-          className="font-mono text-[13px]"
+          className="font-mono text-label"
           {...aria}
           {...form.register("body")}
           placeholder={
@@ -110,7 +110,7 @@ export function ToolScopeField({ form }: { form: Form }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{t("Alt görevde görebileceği araçlar")}</legend>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "Asistan bu skill'le alt görev açtığında alt ajan yalnızca seçtiğin araç gruplarını görür; asistanda olmayan araç eklenmez. Hiçbiri seçili değilse okuma araçları."
         )}
@@ -181,7 +181,7 @@ export function FilesField({ form }: { form: Form }) {
                 {(aria) => (
                   <Input
                     id={`sk-file-${i}`}
-                    className="font-mono text-[13px]"
+                    className="font-mono text-label"
                     {...aria}
                     {...form.register(`files.${i}.path`)}
                   />
@@ -204,7 +204,7 @@ export function FilesField({ form }: { form: Form }) {
           <Textarea
             id={`sk-file-text-${i}`}
             rows={6}
-            className="font-mono text-[13px]"
+            className="font-mono text-label"
             {...form.register(`files.${i}.text`)}
           />
         </div>

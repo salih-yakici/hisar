@@ -172,7 +172,7 @@ export function AssistantsList({
                     a.definition.voice ? (
                       <span
                         aria-hidden
-                        className="pointer-events-none flex size-8 items-center justify-center rounded-full bg-voice/85 text-white shadow-sm ring-2 ring-white/40 backdrop-blur-sm"
+                        className="pointer-events-none flex size-8 items-center justify-center rounded-full bg-voice/85 text-on-media shadow-sm ring-2 ring-on-media/40 backdrop-blur-sm"
                       >
                         <AudioLinesIcon className="size-4" />
                       </span>
@@ -233,7 +233,7 @@ export function AssistantsList({
                     </Link>
                   )}
                 >
-                  <p className="line-clamp-2 min-h-[2lh] text-[13px] text-muted-foreground">
+                  <p className="line-clamp-2 min-h-[2lh] text-label text-muted-foreground">
                     {a.description || t("Açıklama yok")}
                   </p>
                   <div className="border-t" />

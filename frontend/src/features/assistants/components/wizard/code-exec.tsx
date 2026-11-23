@@ -30,7 +30,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
                 <label htmlFor="wz-code" className="text-sm font-medium">
                   {t("Kod çalıştırma (sandbox)")}
                 </label>
-                <p id="wz-code-description" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-code-description" className="text-label break-words text-muted-foreground">
                   {t(
                     "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
                   )}
@@ -46,7 +46,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
             />
           </div>
           {!available && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t(
                 "Kod çalıştırma bu kurulumda henüz kapalı (yalıtım doğrulaması bekleniyor). Ayar saklanır; açılınca asistan kod çalıştırabilir."
               )}
@@ -54,7 +54,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
           )}
           {available && enabled && <NetworkSwitch form={form} />}
           {!enabled && scripted.length > 0 && (
-            <p role="alert" className="text-[13px] text-warning">
+            <p role="alert" className="text-label text-warning">
               {t("Seçili skill betik içeriyor ({{names}}); betiklerin çalışması için kod çalıştırmayı aç.", {
                 names: scripted.map((s) => s.name).join(", "),
               })}
@@ -78,7 +78,7 @@ function NetworkSwitch({ form }: { form: Form }) {
             <label htmlFor="wz-code-network" className="text-sm font-medium">
               {t("İnternete çıkabilir")}
             </label>
-            <p id="wz-code-network-description" className="text-[13px] break-words text-muted-foreground">
+            <p id="wz-code-network-description" className="text-label break-words text-muted-foreground">
               {t(
                 "Kod yalnızca kurumunun izin verdiği alan adlarına HTTPS ile bağlanabilir (Ayarlar › Güvenlik › İnternet erişimi). Liste boşsa bu ayar etkisizdir."
               )}

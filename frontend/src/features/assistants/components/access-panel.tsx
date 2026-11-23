@@ -68,7 +68,7 @@ function AccessForm({ assistant, onDone }: { assistant: Assistant; onDone: () =>
       </DialogHeader>
       <AccessLevelsFields kind="assistant" value={levels} onChange={setLevels} disabled={save.isPending} />
       {levels.allowed.length === 0 && (
-        <p className="rounded-lg border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+        <p className="rounded-lg border bg-muted/40 px-3 py-2 text-label text-muted-foreground">
           {t(
             "Kullananlar boş: kurumdaki herkes sohbet eder. Görenler ve düzenleyenler yine yalnızca seçtiğin gruplar."
           )}

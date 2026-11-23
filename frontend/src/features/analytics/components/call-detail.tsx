@@ -39,7 +39,7 @@ function Card({ title, children, id }: { title: string; children: ReactNode; id:
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 text-[13px]">
+    <div className="flex items-baseline justify-between gap-3 text-label">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="text-right font-medium tabular-nums">{children}</dd>
     </div>
@@ -61,7 +61,7 @@ export function CallDetail({
   const toTurn = (n: number) => document.getElementById(`turn-${n}`)?.scrollIntoView({ block: "center" })
   return (
     <div className="flex flex-col gap-4">
-      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-label">
         {[
           [t("Asistan"), assistantName],
           [t("Kişi"), call.actor],
@@ -79,11 +79,11 @@ export function CallDetail({
       <div className={cn("grid gap-4", !compact && "lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
         <Card title={t("Transkript")} id="call-transcript">
           {call.purged ? (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Saklama süresi dolduğu için görüşmenin yazısı ve analiz metni silindi; ölçüler kaldı.")}
             </p>
           ) : call.transcript.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">{t("Bu görüşmede konuşma yazıya dökülmedi.")}</p>
+            <p className="text-label text-muted-foreground">{t("Bu görüşmede konuşma yazıya dökülmedi.")}</p>
           ) : (
             <ol className="flex flex-col gap-3" aria-label={t("Görüşmenin yazısı")}>
               {call.transcript.map((turn) => {
@@ -156,7 +156,7 @@ export function CallDetail({
                 )}
               </>
             ) : (
-              <p className="flex items-center gap-2 text-[13px] text-muted-foreground" aria-live="polite">
+              <p className="flex items-center gap-2 text-label text-muted-foreground" aria-live="polite">
                 {call.analysis_status === "pending" && (
                   <LoaderCircleIcon aria-hidden className="size-4 motion-safe:animate-spin" />
                 )}
@@ -182,7 +182,7 @@ export function CallDetail({
                       )}
                     </div>
                     {c.evidence && (
-                      <blockquote className="border-l-2 pl-2 text-[13px] break-words text-muted-foreground">
+                      <blockquote className="border-l-2 pl-2 text-label break-words text-muted-foreground">
                         “{c.evidence}”
                         {c.turn != null && !call.purged && (
                           <button
@@ -205,7 +205,7 @@ export function CallDetail({
             <CallMetrics call={call} />
             {call.errors.length > 0 && (
               <div className="flex flex-col gap-1.5 border-t pt-3">
-                <span className="text-[13px] text-muted-foreground">
+                <span className="text-label text-muted-foreground">
                   {t("Hatalar ({{count}})", { count: call.errors.length })}
                 </span>
                 <ul className="flex flex-wrap gap-1.5">

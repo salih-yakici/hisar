@@ -50,7 +50,7 @@ export function SsoWizard({ isOwner }: { isOwner: boolean }) {
               <h2 className="text-base font-semibold">{t("Durum")}</h2>
               <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
             </div>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t(
                 "Çalışanların kurumunun hesabıyla giriş yapar; ilk girişte kuruma üye olarak eklenir. Zorunlu değil — davet ve parolayla giriş sürer."
               )}
@@ -66,12 +66,12 @@ export function SsoWizard({ isOwner }: { isOwner: boolean }) {
           )}
         </div>
         {data.config?.review_note && ["rejected", "draft", "live_draft"].includes(data.status) && (
-          <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-[13px]">
+          <p role="status" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-label">
             {t("Operatör notu: {{note}}", { note: data.config.review_note })}
           </p>
         )}
         {(data.status === "submitted" || data.status === "live_pending") && data.config?.submitted_at && (
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t("{{who}} {{when}} tarihinde onaya gönderdi. Operatör inceleyince bu sayfada sonucu görürsün.", {
               who: data.config.submitted_by ?? "—",
               when: formatDateTime(data.config.submitted_at),
@@ -85,7 +85,7 @@ export function SsoWizard({ isOwner }: { isOwner: boolean }) {
       )}
       {showWizard && <Wizard sso={data} onDone={() => setEditing(false)} />}
       {data.config && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Sağlayıcının gruplarını Fabreon gruplarına grup başına eşlersin:")}{" "}
           <Link to="/settings" search={{ section: "groups" }} hash="tenant-groups" className="underline">
             {t("Ayarlar › Gruplar")}

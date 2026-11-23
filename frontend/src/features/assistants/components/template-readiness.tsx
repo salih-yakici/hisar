@@ -133,10 +133,10 @@ export function ReadinessList({
   if (items.length === 0) return null
   return (
     <section aria-label={t("Hazırlık")} className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
-      <h3 className="text-[13px] font-medium">{title ?? t("Bu şablonun ihtiyaçları")}</h3>
+      <h3 className="text-label font-medium">{title ?? t("Bu şablonun ihtiyaçları")}</h3>
       <ul className="flex flex-col gap-2">
         {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-2 text-[13px]">
+          <li key={item.id} className="flex items-start gap-2 text-label">
             <StatusIcon status={item.status} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="break-words">{item.title}</span>

@@ -50,7 +50,7 @@ export function TopicBlocks({ blocks, label }: { blocks: TopicBlock[]; label: st
         )
         const box = cn(
           "flex min-h-24 flex-col justify-end gap-0.5 rounded-xl p-3",
-          !other && DARK_TEXT.has(i) ? "text-slate-900" : "text-white",
+          !other && DARK_TEXT.has(i) ? "text-on-light" : "text-on-media",
           "warn" in b && b.warn && "ring-3 ring-warning ring-inset"
         )
         return (

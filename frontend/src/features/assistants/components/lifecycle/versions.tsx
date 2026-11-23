@@ -116,7 +116,7 @@ function VersionDetail({ assistant, version }: { assistant: Assistant; version: 
         ) : null}
       </div>
       {confirming && (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t(
             "v{{version}}'in içeriği yeni bir sürüm olarak hemen yayınlanır ve taslak da ona eşitlenir; yayınlanmamış taslak değişiklikleri kaybolur.",
             { version }

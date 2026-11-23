@@ -38,9 +38,9 @@ export function Hero({ signup }: { signup: string }) {
         >
           <motion.span
             variants={rise}
-            className="lp-glass inline-flex h-[34px] items-center gap-2.5 self-start rounded-full pr-3.5 pl-1.5 text-[13px] text-[#d5d7e0]"
+            className="lp-glass inline-flex h-[34px] items-center gap-2.5 self-start rounded-full pr-3.5 pl-1.5 text-label text-(--lp-ink-3)"
           >
-            <span className="inline-flex h-6 items-center rounded-full bg-[var(--iris)] px-2.5 text-xs font-semibold text-[#14161f]">
+            <span className="inline-flex h-6 items-center rounded-full bg-[var(--iris)] px-2.5 text-xs font-semibold text-(--lp-on-iris)">
               TR
             </span>
             {t("Bulutpark veri merkezinde, Türkiye'de")}
@@ -59,7 +59,7 @@ export function Hero({ signup }: { signup: string }) {
           </h1>
           <motion.p
             variants={rise}
-            className="m-0 max-w-[520px] text-[clamp(16px,1.35vw,19px)] leading-relaxed text-[#c3c6d3]"
+            className="m-0 max-w-[520px] text-[clamp(16px,1.35vw,19px)] leading-relaxed text-(--lp-ink-4)"
           >
             {t(
               "GPU'dan hazır modellere, kurum bilgisiyle konuşan aramadan otonom ve sesli agent'lara kadar her katman tek platformda, Türkiye'deki veri merkezimizde. Veriniz binadan çıkmaz, işletmesi bizde."
@@ -80,14 +80,14 @@ export function Hero({ signup }: { signup: string }) {
             </a>
           </motion.div>
           <motion.div variants={rise} className="mt-2 flex flex-col gap-3">
-            <span className="text-xs tracking-[0.08em] text-[#a7abbb] uppercase">
+            <span className="text-xs tracking-[0.08em] text-(--lp-ink-7) uppercase">
               {t("Tek platform, tek API, tek fatura")}
             </span>
             <ul className="m-0 flex max-w-[560px] list-none flex-wrap gap-2 p-0">
               {CHIPS.map((c) => (
                 <li
                   key={c}
-                  className="lp-glass inline-flex h-[34px] items-center rounded-full px-3.5 text-[13.5px] text-[#e3e5ec]"
+                  className="lp-glass inline-flex h-[34px] items-center rounded-full px-3.5 text-[13.5px] text-(--lp-ink-2)"
                 >
                   {t(c)}
                 </li>

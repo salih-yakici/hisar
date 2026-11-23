@@ -80,7 +80,7 @@ export function ChatSidebar({
             placeholder={t("Geçmişte ara…")}
             aria-label={t("Sohbet geçmişinde ara")}
             maxLength={100}
-            className="h-8 text-[13px]"
+            className="h-8 text-label"
           />
         )}
         <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{history}</div>

@@ -113,7 +113,7 @@ function UsersList({
             <span className="truncate">{u.email}</span>
             {self && <StatusBadge tone="neutral">{t("Sen")}</StatusBadge>}
           </div>
-          <div className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-1 text-label text-muted-foreground">
             <span className="mr-1">{t(roleLabel(u.role))}</span>
             <Groups groups={u.groups} />
           </div>

@@ -18,7 +18,7 @@ export function ProgressMeter({
   const t = tone ?? (pct >= 100 ? "success" : pct >= 50 ? "primary" : pct > 0 ? "warning" : "primary")
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3 text-[13px]">
+      <div className="flex items-baseline justify-between gap-3 text-label">
         <span className="text-muted-foreground">{label}</span>
         {detail && <span className="text-muted-foreground tabular-nums">{detail}</span>}
       </div>

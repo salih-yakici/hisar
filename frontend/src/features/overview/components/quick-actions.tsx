@@ -101,18 +101,18 @@ export function QuickActions({ canManage }: { canManage: boolean }) {
                   seed={`hizli-${a.key}`}
                   className="transition-[scale] duration-500 group-hover:scale-105 motion-reduce:transition-none"
                 />
-                <span className="absolute top-3 left-3 flex size-9 items-center justify-center rounded-lg border border-white/30 bg-white/20 text-white backdrop-blur-md">
+                <span className="absolute top-3 left-3 flex size-9 items-center justify-center rounded-lg border border-on-media/30 bg-on-media/20 text-on-media backdrop-blur-md">
                   <a.icon aria-hidden className="size-5" />
                 </span>
                 <ArrowUpRightIcon
                   aria-hidden
-                  className="absolute top-3 right-3 size-4 text-white/80 transition-[translate] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  className="absolute top-3 right-3 size-4 text-on-media/80 transition-[translate] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                 />
-                <span className="absolute inset-x-0 bottom-0 p-3 text-base font-semibold text-white drop-shadow-sm">
+                <span className="absolute inset-x-0 bottom-0 p-3 text-base font-semibold text-on-media drop-shadow-sm">
                   {t(a.title)}
                 </span>
               </span>
-              <span className="p-3 text-[13px] text-muted-foreground">{t(a.body)}</span>
+              <span className="p-3 text-label text-muted-foreground">{t(a.body)}</span>
             </Link>
           </li>
         ))}

@@ -190,7 +190,7 @@ function History({ template: d }: { template: OpsTemplateDetail }) {
       {d.events.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("Henüz işlem yok.")}</p>
       ) : (
-        <ol className="flex flex-col gap-3 text-[13px]">
+        <ol className="flex flex-col gap-3 text-label">
           {d.events.map((e, i) => (
             <li key={`${e.at}-${i}`} className="flex flex-col gap-0.5">
               <span className="font-medium">

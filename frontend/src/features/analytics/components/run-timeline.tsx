@@ -34,7 +34,7 @@ export function RunTimeline({ run }: { run: RunDetail }) {
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold">{run.assistant_name}</h2>
           <StatusBadge tone={finish.tone}>{t(finish.label)}</StatusBadge>
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-label text-muted-foreground">
             {t(CHANNELS[run.channel] ?? run.channel)} · {formatDateTime(run.started_at)}
           </span>
         </div>
@@ -47,7 +47,7 @@ export function RunTimeline({ run }: { run: RunDetail }) {
           ))}
         </dl>
         {(run.error_code || run.request_id) && (
-          <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-label text-muted-foreground">
             {run.error_code && (
               <span>
                 {t("Hata kodu")}:{" "}
@@ -66,7 +66,7 @@ export function RunTimeline({ run }: { run: RunDetail }) {
           <h2 id="time-schedule" className="text-base font-semibold">
             {t("Zaman çizelgesi")}
           </h2>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t("Soru, cevap ve araç girdileri burada yer almaz; yalnızca adımların adı, süresi ve sonucu.")}
           </p>
         </div>

@@ -122,7 +122,7 @@ export function McpPicker({ form }: { form: Form }) {
                 <label htmlFor="wz-mcp-write" className="text-sm font-medium">
                   {t("Onaylı yazma")}
                 </label>
-                <p id="wz-mcp-write-description" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-mcp-write-description" className="text-label break-words text-muted-foreground">
                   {t(
                     "Asistan şu araçlarla değişiklik yapabilir: {{tools}}. Her işlemden önce sohbette ne yapacağını gösterir; kullanıcı onaylamazsa hiçbir şey yazılmaz. API'de aşağıdaki seçimle, gömülü pencerede Sitene göm ayarıyla açılır.",
                     { tools: writeTools.join(", ") }
@@ -200,14 +200,14 @@ function ApiWritePicker({ form, writeTools }: { form: Form; writeTools: string[]
           name="api_auto_tools"
           render={({ field }) => (
             <div className="flex flex-col gap-1.5">
-              <span className="text-[13px] text-warning">
+              <span className="text-label text-warning">
                 {t(
                   "Otomatik araçlar insan onayı olmadan dış sistemde değişiklik yapar; yalnızca düşük riskli olanları seç."
                 )}
               </span>
               <div className="flex flex-wrap gap-3">
                 {writeTools.map((tool) => (
-                  <label key={tool} className="flex items-center gap-2 font-mono text-[13px]">
+                  <label key={tool} className="flex items-center gap-2 font-mono text-label">
                     <input
                       type="checkbox"
                       className="accent-[var(--primary)]"

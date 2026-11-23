@@ -45,10 +45,10 @@ export function KpiTile({
 }) {
   const body = (
     <>
-      <span className="text-[13px] text-muted-foreground">{label}</span>
+      <span className="text-label text-muted-foreground">{label}</span>
       <span className="flex items-end justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-1.5">
-          <span className="truncate text-[28px] leading-none font-semibold tracking-tight tabular-nums">{value}</span>
+          <span className="truncate text-display leading-none font-semibold tracking-tight tabular-nums">{value}</span>
           {delta && (
             <span
               className={cn(

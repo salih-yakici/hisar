@@ -50,7 +50,7 @@ export function CallsList({
       </h2>
       <div className="flex flex-wrap items-end gap-3" role="group" aria-label={t("Süzgeç")}>
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
-          <Label htmlFor={ids.assistant} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.assistant} className="text-label text-muted-foreground">
             {t("Asistan")}
           </Label>
           <NativeSelect
@@ -67,7 +67,7 @@ export function CallsList({
           </NativeSelect>
         </div>
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5">
-          <Label htmlFor={ids.reason} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.reason} className="text-label text-muted-foreground">
             {t("Bitiş nedeni")}
           </Label>
           <NativeSelect
@@ -84,7 +84,7 @@ export function CallsList({
           </NativeSelect>
         </div>
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5">
-          <Label htmlFor={ids.sentiment} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.sentiment} className="text-label text-muted-foreground">
             {t("Kullanıcının tonu")}
           </Label>
           <NativeSelect
@@ -148,7 +148,7 @@ export function CallsList({
                       selectedId === c.id && "bg-voice-soft"
                     )}
                   >
-                    <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                    <span className="w-36 shrink-0 text-label text-muted-foreground tabular-nums">
                       {formatDateTime(c.created_at)}
                     </span>
                     <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
@@ -178,7 +178,7 @@ export function CallsList({
                     params={{ callId: c.id }}
                     className="flex flex-wrap items-center gap-x-4 gap-y-1.5 p-4 outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                    <span className="w-36 shrink-0 text-label text-muted-foreground tabular-nums">
                       {formatDateTime(c.created_at)}
                     </span>
                     <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
@@ -206,7 +206,7 @@ export function CallsList({
               </li>
             ))}
           </ol>
-          <div className="flex flex-wrap items-center justify-between gap-3 text-[13px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-label text-muted-foreground">
             <span className="tabular-nums">
               {t("{{from}}–{{to}} / {{total}} görüşme", {
                 from: page * CALL_PAGE + 1,

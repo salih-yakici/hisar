@@ -116,13 +116,13 @@ export function RunDetails({
             <Toggle pressed={showPlan} onChange={setShowPlan} label={t("Plan güncellemelerini göster")} />
           </div>
           {activity.steps.length === 0 ? (
-            <p className="rounded-md border border-dashed p-4 text-[13px] text-muted-foreground">
+            <p className="rounded-md border border-dashed p-4 text-label text-muted-foreground">
               {activity.pending
                 ? t("Asistan işe başladı; ilk adım birazdan burada görünür.")
                 : t("Asistanı çalıştırınca her adımın girdisi, sonucu ve süresi burada görünür.")}
             </p>
           ) : steps.length === 0 ? (
-            <p className="rounded-md border border-dashed p-4 text-[13px] text-muted-foreground">
+            <p className="rounded-md border border-dashed p-4 text-label text-muted-foreground">
               {failedOnly ? t("Hatalı adım yok.") : t("Gösterilecek adım yok.")}
             </p>
           ) : (
@@ -142,7 +142,7 @@ function Metric({ label, value, tone }: { label: string; value: string; tone?: "
   return (
     <div className="flex flex-col gap-0.5 rounded-md border bg-muted/30 px-3 py-2">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={`text-[15px] font-semibold tabular-nums${tone === "danger" ? "text-destructive" : ""}`}>
+      <dd className={`text-card-title font-semibold tabular-nums${tone === "danger" ? "text-destructive" : ""}`}>
         {value}
       </dd>
     </div>
@@ -191,7 +191,7 @@ function StepRow({
         aria-expanded={open}
         aria-controls={panel}
         onClick={() => setOpen(!open)}
-        className="flex w-full min-w-0 items-start gap-2.5 rounded-md px-3 py-2 text-left text-[13px] hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="flex w-full min-w-0 items-start gap-2.5 rounded-md px-3 py-2 text-left text-label hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <ChevronRightIcon
           aria-hidden
@@ -226,7 +226,7 @@ function StepRow({
         )}
       </button>
       {open && (
-        <div id={panel} className="flex flex-col gap-2 border-t px-3 py-3 text-[13px]">
+        <div id={panel} className="flex flex-col gap-2 border-t px-3 py-3 text-label">
           {!step.ok && (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-destructive">
               {failureLabel(step.error)}

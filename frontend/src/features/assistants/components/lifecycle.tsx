@@ -64,7 +64,7 @@ export function LifecycleStrip({
       {canPublish && (
         <div className="ml-auto flex items-center gap-3">
           {formDirty && (
-            <span className="text-[13px] text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
+            <span className="text-label text-muted-foreground">{t("Yayınlamak için önce taslağı kaydet.")}</span>
           )}
           {testAhead && (
             <Button type="button" size="sm" variant="outline" onClick={() => setPromoting(true)}>

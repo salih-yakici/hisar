@@ -74,7 +74,7 @@ export function TaskLimits() {
           </div>
         ) : (
           <>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t(
                 "Kurum sahibi değerleri platformun izin verdiği aralıkta değiştirir; her değişiklik denetime yazılır. Platform satırlarını operatör ayarlar."
               )}
@@ -158,7 +158,7 @@ function LimitRow({ row }: { row: TaskLimit }) {
           {row.set_by === "tenant" && <StatusBadge tone="warning">{t("Kurum değiştirdi")}</StatusBadge>}
           {row.set_by === "operator" && <StatusBadge tone="neutral">{t("Operatör ayarladı")}</StatusBadge>}
         </label>
-        <span id={`${id}-range`} className="text-[13px] text-muted-foreground tabular-nums">
+        <span id={`${id}-range`} className="text-label text-muted-foreground tabular-nums">
           {range}
         </span>
       </div>

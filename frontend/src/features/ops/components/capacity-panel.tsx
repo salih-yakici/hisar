@@ -63,7 +63,7 @@ function CapacityRow({ row: r, linked }: { row: OpsCapacity; linked: boolean }) 
         ) : (
           <span className="font-medium">{r.name}</span>
         )}
-        <span className="flex items-center gap-2 text-[13px] text-muted-foreground tabular-nums">
+        <span className="flex items-center gap-2 text-label text-muted-foreground tabular-nums">
           {t("{{active}} / {{limit}} çalışıyor", { active: r.active, limit: r.limit })}
           {r.waiting > 0 && <StatusBadge tone="danger">{t("{{count}} sırada", { count: r.waiting })}</StatusBadge>}
         </span>

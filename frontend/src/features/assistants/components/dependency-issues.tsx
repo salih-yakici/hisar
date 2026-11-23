@@ -62,7 +62,7 @@ export function DependencyList({
         const step = STEP[issue.kind]
         const Icon = issue.severity === "warning" ? TriangleAlertIcon : InfoIcon
         return (
-          <li key={i} className="flex items-start gap-2 text-[13px]">
+          <li key={i} className="flex items-start gap-2 text-label">
             <Icon
               aria-label={issue.severity === "warning" ? t("Uyarı") : t("Bilgi")}
               className={`mt-0.5 size-4 shrink-0 ${issue.severity === "warning" ? "text-warning" : "text-muted-foreground"}`}
@@ -172,7 +172,7 @@ export function DependencySection({
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3">
       <h3 className="text-sm font-medium">{t("Bağımlılık uyarıları")}</h3>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t("Yayını engellemez; ama bu sürüm aşağıdakiler olmadan çalışır.")}
       </p>
       <DependencyList issues={shown} />

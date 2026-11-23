@@ -6,7 +6,7 @@ import { cn } from "cn"
 
 import type { RangeKey } from "../range"
 
-const ITEM = "rounded-md px-3.5 py-1.5 text-[13px] outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+const ITEM = "rounded-md px-3.5 py-1.5 text-label outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
 
 export function AnalyticsNav({
   current,

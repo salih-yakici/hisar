@@ -54,7 +54,7 @@ function ApplicationCard({ app }: { app: OpsTenant }) {
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold">{app.name}</h2>
-          <p className="truncate font-mono text-[13px] text-muted-foreground" translate="no">
+          <p className="truncate font-mono text-label text-muted-foreground" translate="no">
             {app.slug}
           </p>
         </div>

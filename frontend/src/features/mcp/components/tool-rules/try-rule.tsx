@@ -70,12 +70,12 @@ export function TryRule({
   }
   return (
     <section aria-label={t("Kuralı dene")} className="flex flex-col gap-3 rounded-xl border bg-secondary/40 p-3">
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "Örnek bir araç girdisi yaz; kayıtlı kurallar ve bu taslak sırayla denenir. Hiçbir şey kaydedilmez, araç çalışmaz."
         )}
       </p>
-      {!target && <p className="text-[13px] text-warning">{t("Denemek için belirli bir araç seç.")}</p>}
+      {!target && <p className="text-label text-warning">{t("Denemek için belirli bir araç seç.")}</p>}
       <FormField
         id={`${uid}-input`}
         label={t("Araç girdisi (JSON)")}

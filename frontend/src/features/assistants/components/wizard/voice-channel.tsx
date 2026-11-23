@@ -34,7 +34,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 <label htmlFor="wz-voice" className="text-sm font-medium">
                   {t("Ses kanalı")}
                 </label>
-                <p id="wz-voice-description" className="text-[13px] break-words text-muted-foreground">
+                <p id="wz-voice-description" className="text-label break-words text-muted-foreground">
                   {t(
                     "Kullanıcı asistanla sesli konuşur: söylediği yazıya dökülür, cevap seslendirilir. Görüşmede asistan işlem yapmaz (kayıt açma, gönderme yok); kısa ve konuşma diliyle cevap verir."
                   )}
@@ -64,7 +64,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 ))}
               </NativeSelect>
               {voices.isSuccess && list.length === 0 && (
-                <p className="text-[13px] text-muted-foreground">
+                <p className="text-label text-muted-foreground">
                   {t("Ses modelleri bu kurulumda kapalı; ayar saklanır, açılınca kullanılır.")}
                 </p>
               )}
@@ -90,7 +90,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
               placeholder={t("ör. Merhaba, ben Fabreon asistanı. Size nasıl yardımcı olabilirim?")}
               {...form.register("voice.greeting")}
             />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t(
                 "Görüşmenin yazısı denetim için saklanır (ses saklanmaz). Karşılamada bunu söylemen önerilir, ör. “Görüşmemiz kalite ve denetim amacıyla yazıya dökülerek kaydedilmektedir.”"
               )}
@@ -107,7 +107,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 {...form.register("voice.silence_s", { valueAsNumber: true })}
               />
               {errors?.silence_s?.message && (
-                <p className="text-[13px] text-destructive">{t(errors.silence_s.message)}</p>
+                <p className="text-label text-destructive">{t(errors.silence_s.message)}</p>
               )}
             </div>
             <div className="flex flex-col gap-1.5">
@@ -120,7 +120,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 {...form.register("voice.max_minutes", { valueAsNumber: true })}
               />
               {errors?.max_minutes?.message && (
-                <p className="text-[13px] text-destructive">{t(errors.max_minutes.message)}</p>
+                <p className="text-label text-destructive">{t(errors.max_minutes.message)}</p>
               )}
             </div>
           </div>
@@ -132,7 +132,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 <div className="flex items-start justify-between gap-3">
                   <label htmlFor="wz-voice-filler" className="flex flex-col gap-0.5 text-sm">
                     {t("Beklerken ara cümle söyle")}
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-label text-muted-foreground">
                       {t(
                         "Belgelere ya da bir sisteme bakarken, cevap gecikince “Hemen bakıyorum.” gibi kısa bir cümle."
                       )}
@@ -157,9 +157,9 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                   {...form.register("voice.filler_after_s", { valueAsNumber: true })}
                 />
                 {errors?.filler_after_s?.message ? (
-                  <p className="text-[13px] text-destructive">{t(errors.filler_after_s.message)}</p>
+                  <p className="text-label text-destructive">{t(errors.filler_after_s.message)}</p>
                 ) : (
-                  <p id="wz-voice-filler-after-hint" className="text-[13px] text-muted-foreground">
+                  <p id="wz-voice-filler-after-hint" className="text-label text-muted-foreground">
                     {t("Araç başladıktan sonra bu süre içinde cevap gelmezse söylenir; hızlı cevapta duyulmaz.")}
                   </p>
                 )}
@@ -172,7 +172,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 <div className="flex items-start justify-between gap-3">
                   <label htmlFor="wz-voice-silence-check" className="flex flex-col gap-0.5 text-sm">
                     {t("Sessizlikte sor")}
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-label text-muted-foreground">
                       {t(
                         "Kullanıcı sessiz kalınca önce “Orada mısınız?” diye sorar, sessizlik sürerse vedalaşıp kapatır. Kapalıysa doğrudan kapanır."
                       )}
@@ -182,7 +182,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
                 </div>
               )}
             />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Cümleler kurumun bekleme ifadelerinden gelir: Ayarlar › Asistanlar › Bekleme ifadeleri.")}
             </p>
           </div>
@@ -194,7 +194,7 @@ export function VoiceChannelCard({ form }: { form: Form }) {
               placeholder={t("ör. Sizi bir temsilcimize aktarıyorum, lütfen hatta kalın.")}
               {...form.register("voice.handoff")}
             />
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Kullanıcı insanla görüşmek isterse söylenir; santrale aktarma telefon kanalıyla gelecek.")}
             </p>
           </div>
@@ -209,9 +209,9 @@ export function VoiceChannelCard({ form }: { form: Form }) {
               {...form.register("voice.checklist")}
             />
             {errors?.checklist?.message ? (
-              <p className="text-[13px] text-destructive">{t(errors.checklist.message)}</p>
+              <p className="text-label text-destructive">{t(errors.checklist.message)}</p>
             ) : (
-              <p id="wz-voice-checklist-help" className="text-[13px] text-muted-foreground">
+              <p id="wz-voice-checklist-help" className="text-label text-muted-foreground">
                 {t(
                   "Satır başına bir madde, en çok 10. Görüşme bitince her madde için uydu / uymadı / geçersiz ve kanıt cümlesi çıkarılır; Analitik › Sesli görüşmeler'de görünür."
                 )}

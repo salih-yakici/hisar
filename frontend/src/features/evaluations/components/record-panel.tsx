@@ -45,7 +45,7 @@ export function RecordPanel({
       <h4 id="record-title" className="text-sm font-medium">
         {t("Bağlı sistemden kaydet")}
       </h4>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t(
           "Soruyu asistana bir kez sor: bağlı sistemlerden okunan yanıtlar kaydedilir ve senaryoya eklenir. Değerlendirme bundan sonra gerçek sisteme gitmeden aynı yanıtlarla koşar. Yazma işlemleri gerçek sisteme gitmez."
         )}
@@ -77,7 +77,7 @@ export function RecordPanel({
         </p>
       )}
       {last && (
-        <div role="status" className="flex flex-col gap-1 text-[13px]">
+        <div role="status" className="flex flex-col gap-1 text-label">
           <span>
             {t("Senaryo eklendi: {{tools}} beklenen araç, {{mocks}} kayıtlı yanıt. Gözden geçirip kaydet.", {
               tools: last.case.expect_tools?.length ?? 0,

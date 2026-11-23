@@ -18,7 +18,7 @@ export function AuthLayout({
   return (
     <div className="flex min-h-svh flex-col">
       <header className="flex h-14 items-center gap-2 border-b bg-card px-4">
-        <span className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]">
+        <span className="flex items-center gap-2 text-card-title font-semibold tracking-[-0.02em]">
           <FabreonMark size={24} /> Fabreon
         </span>
         <div className="ml-auto flex items-center gap-1">

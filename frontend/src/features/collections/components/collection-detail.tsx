@@ -41,7 +41,7 @@ export function CollectionDetail({
   const back = (
     <Link
       to="/collections"
-      className="inline-flex w-fit items-center gap-1 text-[13px] text-muted-foreground underline-offset-4 hover:underline"
+      className="inline-flex w-fit items-center gap-1 text-label text-muted-foreground underline-offset-4 hover:underline"
     >
       <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Koleksiyonlar")}
     </Link>
@@ -121,7 +121,7 @@ function Detail({
             {t("Bu koleksiyon arşivde: aramada, asistanlarda ve sohbette kullanılmaz; yükleme kapalı.")}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-label text-muted-foreground">
           <span>{t("Kullananlar:")}</span>
           {collection.allowed_groups.length ? (
             collection.allowed_groups.map((g) => (

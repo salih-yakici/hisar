@@ -53,7 +53,7 @@ export function HealthHeatmap({
                 {t("Asistan")}
               </th>
               {days.map((d, i) => (
-                <th key={d} scope="col" className="p-0 text-[10px] font-normal text-muted-foreground">
+                <th key={d} scope="col" className="p-0 text-2xs font-normal text-muted-foreground">
                   {i % 7 === 0 ? (
                     <span className="block w-0 overflow-visible whitespace-nowrap">
                       {short.format(new Date(`${d}T00:00:00`))}
@@ -68,7 +68,7 @@ export function HealthHeatmap({
           <tbody>
             {rows.map((r) => (
               <tr key={r.slug}>
-                <th scope="row" className="max-w-40 pr-2 text-left text-[13px] font-medium whitespace-nowrap">
+                <th scope="row" className="max-w-40 pr-2 text-left text-label font-medium whitespace-nowrap">
                   {onSelect ? (
                     <button
                       type="button"

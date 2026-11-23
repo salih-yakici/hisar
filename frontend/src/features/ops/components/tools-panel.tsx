@@ -33,11 +33,11 @@ const LOGOS: Record<string, string> = {
 function ToolLogo({ toolKey }: { toolKey: string }) {
   const src = LOGOS[toolKey]
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-border">
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-logo-plate p-2 ring-1 ring-border">
       {src ? (
         <img src={src} alt="" width={24} height={24} className="size-6 object-contain" loading="lazy" />
       ) : (
-        <WrenchIcon aria-hidden className="size-5 text-neutral-500" />
+        <WrenchIcon aria-hidden className="size-5 text-muted-foreground" />
       )}
     </span>
   )

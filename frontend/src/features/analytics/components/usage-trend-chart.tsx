@@ -22,7 +22,7 @@ export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: s
           <h2 id="trend-title" className="text-base font-semibold">
             {title ?? t("Kullanım")}
           </h2>
-          <p className="text-[13px] text-muted-foreground tabular-nums">
+          <p className="text-label text-muted-foreground tabular-nums">
             {metric === "requests"
               ? t("{{n}} istek · son {{days}} gün", { n: formatCompact(totalValue), days: daily.length })
               : t("{{n}} token · son {{days}} gün", { n: formatCompact(totalValue), days: daily.length })}

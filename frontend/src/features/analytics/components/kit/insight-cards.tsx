@@ -24,7 +24,7 @@ export function InsightCards({ items, title }: { items: Insight[]; title?: strin
   if (items.length === 0) return null
   return (
     <section aria-labelledby="insights-title" className="flex flex-col gap-3">
-      <h2 id="insights-title" className="text-[15px] font-semibold">
+      <h2 id="insights-title" className="text-card-title font-semibold">
         {title ?? t("Bu dönem ne oldu?")}
       </h2>
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -37,7 +37,7 @@ export function InsightCards({ items, title }: { items: Insight[]; title?: strin
               </span>
               <span className="flex min-w-0 flex-col gap-1 text-left">
                 <span className="font-semibold">{i.title}</span>
-                <span className="text-[13px] text-muted-foreground">{i.text}</span>
+                <span className="text-label text-muted-foreground">{i.text}</span>
                 {i.action && (
                   <span className="flex items-center gap-1 text-xs font-semibold text-primary">
                     {i.action.label} <ArrowRightIcon aria-hidden className="size-3" />

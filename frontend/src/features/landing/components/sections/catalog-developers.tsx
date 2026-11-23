@@ -47,10 +47,10 @@ export function CatalogSection() {
           </div>
         ))}
       </div>
-      <ul className="mx-auto mt-6 flex max-w-[1240px] flex-wrap gap-x-8 gap-y-2.5 px-4 text-[13.5px] text-[#9ea2b4] sm:px-8 lg:px-14">
+      <ul className="mx-auto mt-6 flex max-w-[1240px] flex-wrap gap-x-8 gap-y-2.5 px-4 text-[13.5px] text-(--lp-ink-8) sm:px-8 lg:px-14">
         {CATALOG.map((c) => (
           <li key={c.tier}>
-            <b className="font-medium text-[#e3e5ec]">{t(c.tier)}</b> · {t(c.note)}
+            <b className="font-medium text-(--lp-ink-2)">{t(c.tier)}</b> · {t(c.note)}
           </li>
         ))}
       </ul>
@@ -96,17 +96,17 @@ reply = client.chat.completions.create(
           </div>
           <div
             aria-hidden
-            className="lp-float absolute -right-4 -bottom-9 hidden w-[300px] flex-col gap-2 rounded-[18px] border border-[rgb(124_242_222/0.35)] bg-[rgb(37_40_54/0.92)] px-[18px] py-4 shadow-[0_20px_50px_-20px_rgb(0_0_0/0.7),0_0_40px_-14px_rgb(94_234_212/0.5)] backdrop-blur-md lg:flex"
+            className="lp-float lp-answer-card absolute -right-4 -bottom-9 hidden w-[300px] flex-col gap-2 rounded-[18px] border border-(--iris)/35 bg-(--lp-node)/92 px-[18px] py-4 backdrop-blur-md lg:flex"
           >
-            <Eyebrow className="text-[11px]">{t("Akan cevap")}</Eyebrow>
+            <Eyebrow className="text-2xs">{t("Akan cevap")}</Eyebrow>
             <span className="text-sm leading-normal">
               {t("Yıllık izin, kıdeme göre 14 gündür")}{" "}
-              <span className="rounded-[5px] bg-[var(--iris)] px-1.5 font-mono text-[11px] font-semibold text-[#14161f]">
+              <span className="rounded-[5px] bg-[var(--iris)] px-1.5 font-mono text-2xs font-semibold text-(--lp-on-iris)">
                 1
               </span>
               <span className="lp-caret ml-0.5 inline-block h-[15px] w-[7px] bg-white align-[-2px]" />
             </span>
-            <span className="text-xs text-[#8d91a3]">{t("[1] İzin Yönetmeliği, md. 4")}</span>
+            <span className="text-xs text-subtle">{t("[1] İzin Yönetmeliği, md. 4")}</span>
           </div>
         </Reveal>
       </div>

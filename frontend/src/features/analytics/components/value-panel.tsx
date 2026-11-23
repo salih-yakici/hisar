@@ -40,7 +40,7 @@ export function ValuePanel({ range }: { range: RangeKey }) {
           <h2 id="value-title" className="text-base font-semibold">
             {t("Değer")}
           </h2>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t(
               "Asistanların bu dönemde kurumuna kazandırdığı. Süre tahminidir: tamamlanan iş × bir işin kazandırdığı dakika (asistan başına değiştirebilirsin)."
             )}
@@ -149,7 +149,7 @@ function AssistantRow({ row, share }: { row: AssistantValue; share: number }) {
     <li className="flex flex-col gap-1.5 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <span className="min-w-0 truncate font-medium">{row.name}</span>
-        <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-label text-muted-foreground tabular-nums">
           {t("~{{hours}} saat", { hours: hoursText(row.hours) })}
         </span>
       </div>

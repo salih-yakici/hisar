@@ -50,7 +50,7 @@ export function ConversationList({
   if (error) return <ErrorState error={error} onRetry={onRetry} />
   if (!conversations || conversations.length === 0) {
     return (
-      <p className="px-2 py-4 text-[13px] text-muted-foreground">
+      <p className="px-2 py-4 text-label text-muted-foreground">
         {t("Henüz sohbetin yok. Sorduğun sorular ve cevaplar burada saklanır; yalnızca sen görürsün.")}
       </p>
     )
@@ -70,7 +70,7 @@ export function ConversationList({
                     aria-current={c.id === activeId ? "true" : undefined}
                     className="flex min-w-0 flex-1 flex-col items-start rounded-md px-2 py-1.5 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current]:bg-accent"
                   >
-                    <span className="w-full truncate text-[13px]">{c.title}</span>
+                    <span className="w-full truncate text-label">{c.title}</span>
                     {c.target_name && <span className="sr-only">, </span>}
                     {c.target_name && (
                       <span className="w-full truncate text-xs text-muted-foreground">{c.target_name}</span>

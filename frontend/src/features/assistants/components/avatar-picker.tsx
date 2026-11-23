@@ -107,7 +107,7 @@ export function AvatarPicker({
           <AssistantAvatar avatar={value} seed={seed} name={name || t("Asistan")} assistantId={assistantId} size="xl" />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-label text-muted-foreground">
             {t(
               "Sohbette asistanın cevaplarında ve kartında görünür. Hazır bir avatar seç ya da kendi görselini yükle."
             )}

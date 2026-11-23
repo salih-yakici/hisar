@@ -24,7 +24,7 @@ export function ConfigSummary({ sso }: { sso: Sso }) {
   const c = sso.config
   if (!c) return null
   return (
-    <dl className="grid gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3 text-[13px] sm:grid-cols-[max-content_1fr]">
+    <dl className="grid gap-x-6 gap-y-2 rounded-md bg-muted/50 p-3 text-label sm:grid-cols-[max-content_1fr]">
       <dt className="text-muted-foreground">{t("Sağlayıcı")}</dt>
       <dd>
         {t(SSO_PROVIDERS[c.provider])} · {c.protocol.toUpperCase()}

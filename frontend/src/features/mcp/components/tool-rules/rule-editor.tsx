@@ -162,9 +162,7 @@ export function RuleEditor({
           ))}
         </datalist>
         {conditions.length === 0 && (
-          <p className="text-[13px] text-muted-foreground">
-            {t("Koşul yok: sonuç bu aracın her çağrısına uygulanır.")}
-          </p>
+          <p className="text-label text-muted-foreground">{t("Koşul yok: sonuç bu aracın her çağrısına uygulanır.")}</p>
         )}
         <ul className="flex flex-col gap-2">
           {conditions.map((c, i) => {
@@ -256,7 +254,7 @@ export function RuleEditor({
             )
           })}
         </div>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {effect === "deny"
             ? t("Araç çalışmaz; asistan kullanıcıya kuralın mesajını söyler.")
             : effect === "approve"
@@ -296,7 +294,7 @@ export function RuleEditor({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t("Kapsam")}</legend>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Hiçbirini seçmezsen bütün asistanlara ve kanallara uygulanır.")}
         </p>
         <div className="flex flex-wrap gap-x-4 gap-y-2" aria-label={t("Asistanlar")} role="group">

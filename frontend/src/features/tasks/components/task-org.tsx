@@ -52,7 +52,7 @@ export function TaskOrg({ canToggle, canStop }: { canToggle: boolean; canStop: b
             <label htmlFor="full-autonomy" className="text-sm font-medium">
               {t("Tam otonomiye izin ver")}
             </label>
-            <p id="full-autonomy-description" className="text-[13px] text-muted-foreground">
+            <p id="full-autonomy-description" className="text-label text-muted-foreground">
               {settings.data.platform_allows
                 ? t(
                     "Açıkken şartları tutan görevler, başka bir kurum sahibinin onayıyla onaylı yazma listesindeki bütün işlemleri kendisi yapabilir. Yalnızca kurum sahibi değiştirir."

@@ -20,7 +20,7 @@ export function OnboardingCard({ tenantId, data }: { tenantId: string; data: Onb
     <section aria-labelledby="getting-started-title" className="flex flex-col gap-4 rounded-lg border bg-card p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="getting-started-title" className="text-[15px] font-medium">
+          <h2 id="getting-started-title" className="text-card-title font-medium">
             {t("Başlarken")}
           </h2>
           <p className="mt-1 text-muted-foreground">
@@ -58,7 +58,7 @@ function StepRow({ step, index }: { step: OnboardingStep; index: number }) {
           {t(step.title)}
           {step.status === "done" && <span className="sr-only"> {t("(tamamlandı)")}</span>}
         </span>
-        <span className="text-[13px] text-muted-foreground">{t(step.description)}</span>
+        <span className="text-label text-muted-foreground">{t(step.description)}</span>
       </div>
       <div className="shrink-0">
         {step.status === "soon" && <StatusBadge tone="neutral">{t("Yakında")}</StatusBadge>}

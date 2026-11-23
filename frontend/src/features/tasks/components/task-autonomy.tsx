@@ -116,7 +116,7 @@ export function TaskAutonomySection({ task }: { task: Task }) {
             ))}
           </ul>
           {!gate.data.passed && level < target && (
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {t("Kuralı MCP › Kurallar'dan, ölçümü asistanın Değerlendirme adımından tamamla.")}{" "}
               <Link to="/assistants/$assistantId" params={{ assistantId: task.assistant_id }} className="underline">
                 {t("Asistana git")}

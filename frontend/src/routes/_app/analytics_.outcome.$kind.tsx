@@ -279,7 +279,7 @@ function OutcomePage() {
           )}
           {!search.assistant && ranked.length > 1 && (
             <div className="flex flex-col gap-2 border-t pt-3">
-              <span className="text-[13px] text-muted-foreground">{t("Asistana göre oran")}</span>
+              <span className="text-label text-muted-foreground">{t("Asistana göre oran")}</span>
               <RankBars
                 label={t("Asistana göre oran")}
                 max={1}
@@ -300,13 +300,13 @@ function OutcomePage() {
       <section aria-labelledby="oc-rows" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-0.5">
-            <span className="font-mono text-[11px] tracking-widest text-muted-foreground uppercase">
+            <span className="font-mono text-2xs tracking-widest text-muted-foreground uppercase">
               {t("3. seviye · kayıtlar")}
             </span>
             <h2 id="oc-rows" className="text-base font-semibold">
               {kind === "error" ? t("Hatalı koşular") : t("Konuların temsilci soruları")}
             </h2>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-label text-muted-foreground">
               {kind === "error"
                 ? t("Koşu izinde adımlar ve hata kodu; soru ve cevap içeriği yok.")
                 : t("Kişisel veri maskeli; kimin sorduğu gösterilmez.")}
@@ -327,7 +327,7 @@ function OutcomePage() {
         </div>
         {kind !== "error" && topics.length > 0 && (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[40rem] text-[13px]">
+            <table className="w-full min-w-[40rem] text-label">
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th className="px-2.5 py-2 font-medium">{t("Temsilci soru")}</th>

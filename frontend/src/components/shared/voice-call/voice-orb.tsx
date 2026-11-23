@@ -58,7 +58,7 @@ export function VoiceOrb({
       <span className="voice-orb-spin absolute inset-[6%] rounded-full border-2 border-dashed" />
       <div
         className={cn(
-          "voice-orb-core relative grid place-items-center overflow-hidden rounded-full text-white",
+          "voice-orb-core relative grid place-items-center overflow-hidden rounded-full text-on-media",
           size === "lg" ? "size-24" : "size-11"
         )}
       >

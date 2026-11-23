@@ -62,7 +62,7 @@ export function TaskRunView({ taskId, runId }: { taskId: string; runId: string }
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
       <div className="flex min-w-0 flex-col gap-3">
         {activity.pending && (
-          <p role="status" aria-live="polite" className="text-[13px] text-muted-foreground">
+          <p role="status" aria-live="polite" className="text-label text-muted-foreground">
             {status === "queued"
               ? t("Sırada bekliyor…")
               : active
@@ -71,7 +71,7 @@ export function TaskRunView({ taskId, runId }: { taskId: string; runId: string }
           </p>
         )}
         {activity.pending && (
-          <div className="rounded-lg border border-dashed bg-card p-4 text-[13px] text-muted-foreground">
+          <div className="rounded-lg border border-dashed bg-card p-4 text-label text-muted-foreground">
             {t("Asistanın cevabı koşu bitince burada görünür; adımları yandan izleyebilirsin.")}
           </div>
         )}
@@ -89,7 +89,7 @@ export function TaskRunView({ taskId, runId }: { taskId: string; runId: string }
           </p>
         )}
         {!activity.pending && !worked && (
-          <p className="text-[13px] text-muted-foreground">{t("Bu koşuda araç kullanılmadı.")}</p>
+          <p className="text-label text-muted-foreground">{t("Bu koşuda araç kullanılmadı.")}</p>
         )}
       </div>
       {(activity.pending || worked) && <WorkPanel activity={activity} />}

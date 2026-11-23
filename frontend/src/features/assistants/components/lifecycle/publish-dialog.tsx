@@ -87,7 +87,7 @@ export function PublishDialog({
         if (!next) publish.reset()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{target === "test" ? t("Taslağı teste yayınla") : t("Taslağı yayınla")}</DialogTitle>
           <DialogDescription>

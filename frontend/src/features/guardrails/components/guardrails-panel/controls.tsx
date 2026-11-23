@@ -24,7 +24,7 @@ export function ActionSelect({
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value as GuardrailAction)}
-      className="h-8 w-32 text-[13px]"
+      className="h-8 w-32 text-label"
     >
       {(Object.keys(ACTION_LABELS) as GuardrailAction[]).map((a) => (
         <NativeSelectOption key={a} value={a}>

@@ -82,7 +82,7 @@ export function LimitDialog({
                 aria-invalid={invalid}
               />
               {invalid && (
-                <p className="text-[13px] text-destructive">
+                <p className="text-label text-destructive">
                   {t("0 ile {{max}} arasında tam sayı gir.", { max: numberFormat().format(row.max_allowed) })}
                 </p>
               )}

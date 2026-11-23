@@ -36,7 +36,7 @@ export function RunsList({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3" role="group" aria-label={t("Süzgeç")}>
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1.5">
-          <Label htmlFor={ids.assistant} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.assistant} className="text-label text-muted-foreground">
             {t("Asistan")}
           </Label>
           <NativeSelect
@@ -53,7 +53,7 @@ export function RunsList({
           </NativeSelect>
         </div>
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5">
-          <Label htmlFor={ids.channel} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.channel} className="text-label text-muted-foreground">
             {t("Kanal")}
           </Label>
           <NativeSelect
@@ -70,7 +70,7 @@ export function RunsList({
           </NativeSelect>
         </div>
         <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1.5">
-          <Label htmlFor={ids.finish} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={ids.finish} className="text-label text-muted-foreground">
             {t("Sonuç")}
           </Label>
           <NativeSelect
@@ -110,7 +110,7 @@ export function RunsList({
                     params={{ runId: r.id }}
                     className="flex flex-wrap items-center gap-x-4 gap-y-1.5 p-4 outline-none hover:bg-secondary/40 focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
-                    <span className="w-36 shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                    <span className="w-36 shrink-0 text-label text-muted-foreground tabular-nums">
                       {formatDateTime(r.started_at)}
                     </span>
                     <span className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">

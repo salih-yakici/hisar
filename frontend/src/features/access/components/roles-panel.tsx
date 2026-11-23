@@ -115,8 +115,8 @@ function RolesTable(props: TableProps) {
         {roles.map((r) => (
           <li key={r.key} className="flex flex-col gap-2 p-4">
             <RoleTitle role={r} />
-            {r.description && <p className="text-[13px] text-muted-foreground">{r.description}</p>}
-            <p className="text-[13px] text-muted-foreground tabular-nums">
+            {r.description && <p className="text-label text-muted-foreground">{r.description}</p>}
+            <p className="text-label text-muted-foreground tabular-nums">
               {t("{{count}} izin", { count: r.permissions.length })} · <AssignmentText role={r} counts={counts} />
             </p>
             <div className="-ml-2.5 flex flex-wrap gap-1">

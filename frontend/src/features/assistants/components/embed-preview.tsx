@@ -68,7 +68,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
       </div>
       <p
         role="note"
-        className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[13px]"
+        className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-label"
       >
         <CoinsIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
         {t(
@@ -76,7 +76,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
         )}
       </p>
       {assistant.definition.mcp_write && (
-        <p role="note" className="rounded-md border px-3 py-2 text-[13px] text-muted-foreground">
+        <p role="note" className="rounded-md border px-3 py-2 text-label text-muted-foreground">
           {t(
             "Kuru çalıştırma: önizlemede yazma işlemleri (kayıt açma, güncelleme) gerçek sisteme gitmez; asistan ne yapacağını gösterir. Gerçek işlem Sohbet ekranında, kullanıcı onayıyla yapılır."
           )}
@@ -88,7 +88,7 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
           <span className="size-2.5 rounded-full bg-destructive/60" />
           <span className="size-2.5 rounded-full bg-warning/60" />
           <span className="size-2.5 rounded-full bg-success/60" />
-          <span className="ml-2 truncate rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+          <span className="ml-2 truncate rounded-md bg-muted px-2 py-0.5 font-mono text-2xs text-muted-foreground">
             https://{host}
           </span>
         </div>

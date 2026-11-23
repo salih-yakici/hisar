@@ -168,7 +168,7 @@ export function WaitPhraseRow({
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-1 text-[13px]">
+        <div className="flex flex-col gap-1 text-label">
           {!voice && shownStatus && (
             <p>
               <span className="text-muted-foreground">{t("Yazı:")}</span> {shownStatus}…

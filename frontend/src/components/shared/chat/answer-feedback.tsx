@@ -124,9 +124,9 @@ export function AnswerFeedback({
           }}
         >
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1 text-[13px] font-medium">{t("Neyi beğenmedin?")}</legend>
+            <legend className="mb-1 text-label font-medium">{t("Neyi beğenmedin?")}</legend>
             {REASONS.map((r) => (
-              <label key={r.value} className="flex items-center gap-2 text-[13px]">
+              <label key={r.value} className="flex items-center gap-2 text-label">
                 <input
                   type="radio"
                   name={`${formId}-neden`}
@@ -139,7 +139,7 @@ export function AnswerFeedback({
               </label>
             ))}
           </fieldset>
-          <label className="flex flex-col gap-1 text-[13px]">
+          <label className="flex flex-col gap-1 text-label">
             {t("Not (isteğe bağlı)")}
             <Textarea
               rows={2}
@@ -150,7 +150,7 @@ export function AnswerFeedback({
             />
           </label>
           {canShare && (
-            <label className="flex items-start gap-2 text-[13px]">
+            <label className="flex items-start gap-2 text-label">
               <input
                 type="checkbox"
                 checked={share}

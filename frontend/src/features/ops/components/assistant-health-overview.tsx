@@ -65,7 +65,7 @@ export function AssistantHealthOverview({ days }: { days: number }) {
             className="flex flex-col gap-2 rounded-xl border bg-card p-4"
           >
             <RowName row={r} />
-            <span className="text-[13px] text-muted-foreground tabular-nums">
+            <span className="text-label text-muted-foreground tabular-nums">
               {t("{{runs}} çağrı · hata {{err}} · p95 {{p95}} · bulamadım {{nf}}", {
                 runs: formatCompact(r.runs),
                 err: pct(r.our_errors, r.runs),
@@ -73,7 +73,7 @@ export function AssistantHealthOverview({ days }: { days: number }) {
                 nf: pct(r.not_found, r.runs),
               })}
             </span>
-            <span className="text-[13px] text-muted-foreground tabular-nums">
+            <span className="text-label text-muted-foreground tabular-nums">
               {t("memnuniyet {{rate}} · {{count}} geri bildirim", {
                 rate: satisfaction(r),
                 count: r.liked + r.disliked,

@@ -117,7 +117,7 @@ export function UploadArea({ collectionId }: { collectionId: string }) {
         <ul aria-live="polite" aria-busy={busy} className="flex flex-col gap-2">
           {items.map((i) => (
             <li key={i.key} className="flex flex-col gap-1 rounded-md border bg-card px-3 py-2">
-              <div className="flex min-w-0 items-center justify-between gap-3 text-[13px]">
+              <div className="flex min-w-0 items-center justify-between gap-3 text-label">
                 <span className="min-w-0 truncate">{i.name}</span>
                 <span className={i.state === "error" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>
                   {t(LABEL[i.state])}

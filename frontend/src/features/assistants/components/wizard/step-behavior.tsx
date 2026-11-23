@@ -207,7 +207,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           <Textarea
             id="wz-prompt"
             rows={12}
-            className="font-mono text-[13px]"
+            className="font-mono text-label"
             {...aria}
             {...form.register("system_prompt")}
           />

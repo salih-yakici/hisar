@@ -509,3 +509,72 @@
     box-shadow: 0 0 30px 2px var(--iris-1);
   }
 }
+
+/* Bölüm bileşenlerinin renkleri (DZ5 adım 2, S2: renk değişmezi yalnızca CSS'te). Mürekkep ölçeği açıktan koyuya. */
+.dark.landing-theme {
+  --lp-ink-1: #e9eaf0;
+  --lp-ink-2: #e3e5ec;
+  --lp-ink-3: #d5d7e0;
+  --lp-ink-4: #c3c6d3;
+  --lp-ink-5: #b4b7c4;
+  --lp-ink-6: #aeb2c2;
+  --lp-ink-7: #a7abbb;
+  --lp-ink-8: #9ea2b4;
+  --lp-ink-9: #7d8296;
+  --lp-on-iris: #14161f;
+  --lp-node: #252836;
+  --lp-violet-soft: #c4a7ff;
+  --lp-glow-blue: #7aa8f0;
+  --lp-glow-violet: #a07cf6;
+  --lp-fan-0: rgb(94 234 212 / 0.35);
+  --lp-fan-1: rgb(110 200 230 / 0.32);
+  --lp-fan-2: rgb(124 160 240 / 0.32);
+  --lp-fan-3: rgb(139 120 246 / 0.34);
+  --lp-fan-4: rgb(150 100 240 / 0.34);
+  --lp-fan-5: rgb(94 234 212 / 0.3);
+  --lp-fan-base: rgb(37 40 54 / 0.96);
+}
+.lp-mark-glow {
+  filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
+}
+.lp-glow-violet-corner {
+  background-image: radial-gradient(420px 220px at 80% 0%, rgb(139 92 246 / 0.18), transparent 70%);
+}
+.lp-glow-violet-center {
+  background-image: radial-gradient(500px 240px at 50% 50%, rgb(139 92 246 / 0.14), transparent 70%);
+}
+.lp-closing-glow {
+  background-image: radial-gradient(800px 380px at 50% 130%, rgb(16 91 255 / 0.4), transparent 70%);
+}
+.lp-closing-dots {
+  background-image: radial-gradient(circle, rgb(124 242 222 / 0.55) 1.2px, transparent 1.6px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(60% 55% at 50% 60%, #000, transparent);
+}
+.lp-core-orb {
+  background-image: radial-gradient(circle at 35% 30%, #9ff5e8, #5eead4 40%, #8b5cf6);
+  box-shadow: 0 0 60px rgb(94 234 212 / 0.55);
+}
+.lp-orb-glow {
+  box-shadow: 0 0 24px rgb(94 234 212 / 0.6);
+}
+.lp-hub-glow {
+  box-shadow: 0 0 40px -6px rgb(94 234 212 / 0.5);
+}
+.lp-card-drop {
+  box-shadow: 0 20px 40px -20px rgb(0 0 0 / 0.8);
+}
+.lp-answer-card {
+  box-shadow:
+    0 20px 50px -20px rgb(0 0 0 / 0.7),
+    0 0 40px -14px rgb(94 234 212 / 0.5);
+}
+.hx-face.hx-face-grid {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.22) 1px, transparent 1.6px) 0 0 / 12px 12px,
+    linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--iris-1) 28%, transparent),
+      color-mix(in oklab, var(--iris-2) 26%, transparent)
+    );
+}

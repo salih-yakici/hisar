@@ -39,7 +39,7 @@ export function BillingForm({ tenant, monthSpend }: { tenant: OpsTenant; monthSp
         <h2 id="price-title" className="text-base font-semibold">
           {t("Fiyat ve bütçe")}
         </h2>
-        <span className="text-[13px] text-muted-foreground tabular-nums">
+        <span className="text-label text-muted-foreground tabular-nums">
           {tenant.monthly_budget == null
             ? t("Bu ay {{spent}} · bütçe sınırsız", { spent: formatSpend(monthSpend) })
             : t("Bu ay {{spent}} / {{budget}}", {

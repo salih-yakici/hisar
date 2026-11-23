@@ -91,7 +91,7 @@ function Tile({
 }) {
   const body = (
     <>
-      <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+      <span className="flex items-center gap-2 text-label text-muted-foreground">
         <Icon aria-hidden className="size-4" />
         {label}
       </span>
@@ -183,7 +183,7 @@ function TenantsTable() {
         <h2 id="cockpit-tenants" className="text-base font-semibold">
           {t("Kurumlar")}
         </h2>
-        <Link to="/ops/tenants" className="text-[13px] text-primary underline-offset-4 hover:underline">
+        <Link to="/ops/tenants" className="text-label text-primary underline-offset-4 hover:underline">
           {t("Tümü")}
         </Link>
       </div>

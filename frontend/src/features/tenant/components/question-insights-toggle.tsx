@@ -28,7 +28,7 @@ export function QuestionInsightsToggle({ isOwner }: { isOwner: boolean }) {
   const { enabled, retention_days, min_people } = setting.data
   if (!isOwner) {
     return (
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {enabled ? t("Soru konuları açık.") : t("Açmak için kurum sahibine başvur.")}
       </p>
     )

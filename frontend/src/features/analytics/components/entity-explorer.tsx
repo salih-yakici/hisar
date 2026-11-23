@@ -131,7 +131,7 @@ function EntityList({
                       />
                     )}
                   </span>
-                  <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums">
+                  <span className="shrink-0 text-label text-muted-foreground tabular-nums">
                     {pct(it.metrics.requests / total)} · {formatCompact(it.metrics.requests)} {t("istek")} ·{" "}
                     {formatCompact(it.metrics.tokens)} {t("token")}
                     {it.metrics.spend > 0 && ` · ${formatSpend(it.metrics.spend)}`}

@@ -257,8 +257,8 @@ export function TenantView({
                   onClick={() => setMetric(k)}
                   className={
                     metric === k
-                      ? "rounded-md bg-card px-3 py-1 text-[13px] font-semibold shadow-xs"
-                      : "rounded-md px-3 py-1 text-[13px] text-muted-foreground hover:text-foreground"
+                      ? "rounded-md bg-card px-3 py-1 text-label font-semibold shadow-xs"
+                      : "rounded-md px-3 py-1 text-label text-muted-foreground hover:text-foreground"
                   }
                 >
                   {l}
@@ -375,7 +375,7 @@ export function TenantView({
         <h2 id="ov-records" className="text-sm font-semibold">
           {t("Satır satır kayıtlar")}
         </h2>
-        <span className="text-[13px] text-muted-foreground">
+        <span className="text-label text-muted-foreground">
           {t("Koşular, kişiler, API anahtarları, modeller, değer raporu ve sağlık ayrıntısı.")}
         </span>
         <button

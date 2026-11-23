@@ -50,12 +50,12 @@ export function VisualCard({
         </div>
         {badge && <div className="absolute top-3 left-3">{badge}</div>}
         {actions && <div className="absolute top-3 right-3 z-10">{actions}</div>}
-        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 text-white">
+        <div className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 text-on-media">
           {leading}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             {code && (
-              <span className="flex items-center gap-2 font-mono text-[11px] font-medium tracking-widest uppercase opacity-90">
-                <span className="h-3 w-1 rounded-full bg-white/90" aria-hidden />
+              <span className="flex items-center gap-2 font-mono text-2xs font-medium tracking-widest uppercase opacity-90">
+                <span className="h-3 w-1 rounded-full bg-on-media/90" aria-hidden />
                 <span className="truncate" translate="no">
                   {code}
                 </span>
@@ -93,10 +93,10 @@ export function GlassBadge({
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-white backdrop-blur-md",
+        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-on-media backdrop-blur-md",
         tone === "success" && "bg-success/70",
         tone === "warning" && "bg-warning/75",
-        tone === "neutral" && "bg-black/35",
+        tone === "neutral" && "bg-scrim/35",
         tone === "voice" && "bg-voice/80"
       )}
     >

@@ -20,14 +20,14 @@ export function TenantSummary({ tenant }: { tenant: TenantMe }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_1.4fr]">
       <section aria-labelledby="org-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
-        <h2 id="org-title" className="text-[15px] font-medium">
+        <h2 id="org-title" className="text-card-title font-medium">
           {t("Kurum")}
         </h2>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
           <dt className="text-muted-foreground">{t("Ad")}</dt>
           <dd className="min-w-0 truncate">{tenant.name}</dd>
           <dt className="text-muted-foreground">{t("Kısa ad")}</dt>
-          <dd className="font-mono text-[13px]" translate="no">
+          <dd className="font-mono text-label" translate="no">
             {tenant.slug}
           </dd>
           <dt className="text-muted-foreground">{t("Durum")}</dt>
@@ -38,13 +38,13 @@ export function TenantSummary({ tenant }: { tenant: TenantMe }) {
       </section>
 
       <section aria-labelledby="limit-title" className="flex flex-col gap-3 rounded-lg border bg-card p-5">
-        <h2 id="limit-title" className="text-[15px] font-medium">
+        <h2 id="limit-title" className="text-card-title font-medium">
           {t("Kısıtlar")}
         </h2>
         <p className="text-xs text-muted-foreground">
           {t("Pilot dönemde platform kapasitesine göre belirlenir; artırmak için destekle iletişime geç.")}
         </p>
-        <table className="w-full text-[13px]">
+        <table className="w-full text-label">
           <tbody>
             {visibleLimits(tenant.limits).map((l) => (
               <tr key={l.key} className="border-b last:border-0">

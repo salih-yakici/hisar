@@ -41,7 +41,7 @@ export function RecentActivity() {
                   ) : (
                     <span className="flex-1">{t(label.text)}</span>
                   )}
-                  <time dateTime={a.at} className="text-[13px] text-muted-foreground tabular-nums">
+                  <time dateTime={a.at} className="text-label text-muted-foreground tabular-nums">
                     {formatDateTime(a.at)}
                   </time>
                 </li>

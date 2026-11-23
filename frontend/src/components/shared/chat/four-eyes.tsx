@@ -41,29 +41,29 @@ export function FourEyesControls({
   )
   return (
     <div className="flex w-full flex-col gap-2">
-      <p className="flex items-start gap-1.5 text-[13px] text-muted-foreground">
+      <p className="flex items-start gap-1.5 text-label text-muted-foreground">
         <UsersIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
         {t("Kurum kuralı: bu işlemi başka bir yönetici de onaylamalı.")}
         {who ? " " + t("Onaylayabilecekler: {{who}}", { who }) : ""}
       </p>
       {status.isError && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-label text-destructive">
           {errorMessage(status.error)}
         </p>
       )}
       {send.error && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="text-label text-destructive">
           {errorMessage(send.error)}
         </p>
       )}
       {s?.state === "pending" && (
-        <p role="status" className="flex items-center gap-1.5 text-[13px]">
+        <p role="status" className="flex items-center gap-1.5 text-label">
           <ClockIcon aria-hidden className="size-3.5 text-warning" />
           {t("İkinci onay bekleniyor. Karar gelince burada görünür.")}
         </p>
       )}
       {s?.state === "approved" && (
-        <p role="status" className="flex items-center gap-1.5 text-[13px] text-success">
+        <p role="status" className="flex items-center gap-1.5 text-label text-success">
           <CheckIcon aria-hidden className="size-3.5" />
           {autoResume
             ? t("{{who}} onayladı; görev sürüyor.", { who: s.decided_by ?? t("Yönetici") })
@@ -71,12 +71,12 @@ export function FourEyesControls({
         </p>
       )}
       {s?.state === "rejected" && (
-        <p role="status" className="text-[13px] break-words text-destructive">
+        <p role="status" className="text-label break-words text-destructive">
           {t("{{who}} reddetti: {{note}}", { who: s.decided_by ?? t("Yönetici"), note: s.note ?? "—" })}
         </p>
       )}
       {(s?.state === "withdrawn" || s?.state === "expired" || s?.state === "stale") && (
-        <p role="status" className="text-[13px] text-muted-foreground">
+        <p role="status" className="text-label text-muted-foreground">
           {s.state === "withdrawn"
             ? t("İstek geri çekildi.")
             : s.state === "expired"

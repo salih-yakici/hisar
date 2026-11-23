@@ -41,8 +41,8 @@ function ModelsViz() {
 function InferenceViz() {
   const { t } = useTranslation()
   return (
-    <div className="flex h-full flex-col justify-end gap-1.5 font-mono text-[12.5px] text-[#c3c6d3]">
-      <span className="text-[#7d8296]">POST /v1/chat/completions</span>
+    <div className="flex h-full flex-col justify-end gap-1.5 font-mono text-[12.5px] text-(--lp-ink-4)">
+      <span className="text-(--lp-ink-9)">POST /v1/chat/completions</span>
       <span className="lp-type w-full">
         <span className="text-[var(--iris)]">data:</span> {`{"delta":"${t("Yıllık izniniz 14 gün…")}"}`}
       </span>
@@ -57,13 +57,16 @@ function RagViz() {
         {[80, 92, 70, 86, 60].map((w, i) => (
           <span
             key={w}
-            className={cn("h-[5px] rounded-full", i === 2 ? "bg-linear-90 from-[#5eead4] to-[#8b5cf6]" : "bg-white/15")}
+            className={cn(
+              "h-[5px] rounded-full",
+              i === 2 ? "bg-linear-90 from-(--iris-1) to-(--iris-2)" : "bg-white/15"
+            )}
             style={{ width: `${w}%` }}
           />
         ))}
         <span className="lp-scanline absolute inset-x-0 h-0.5 bg-[var(--iris)] shadow-[0_0_12px_var(--iris)]" />
       </div>
-      <span className="lp-cite absolute right-[4%] bottom-[34px] inline-flex size-[34px] items-center justify-center rounded-[10px] bg-[var(--iris)] font-mono text-sm font-semibold text-[#14161f]">
+      <span className="lp-cite absolute right-[4%] bottom-[34px] inline-flex size-[34px] items-center justify-center rounded-[10px] bg-[var(--iris)] font-mono text-sm font-semibold text-(--lp-on-iris)">
         [1]
       </span>
     </div>
@@ -82,9 +85,9 @@ function AgentsViz() {
         strokeWidth={1.3}
         strokeDasharray="4 6"
       />
-      <circle cx={30} cy={55} r={9} fill="#252836" stroke="var(--iris)" strokeWidth={1.5} />
-      <circle cx={120} cy={20} r={8} fill="#252836" stroke="var(--iris-2)" strokeWidth={1.5} />
-      <circle cx={120} cy={90} r={8} fill="#252836" stroke="var(--iris-2)" strokeWidth={1.5} />
+      <circle cx={30} cy={55} r={9} fill="var(--lp-node)" stroke="var(--iris)" strokeWidth={1.5} />
+      <circle cx={120} cy={20} r={8} fill="var(--lp-node)" stroke="var(--iris-2)" strokeWidth={1.5} />
+      <circle cx={120} cy={90} r={8} fill="var(--lp-node)" stroke="var(--iris-2)" strokeWidth={1.5} />
       <circle className="lp-pulse" cx={210} cy={55} r={11} fill="var(--iris)" />
     </svg>
   )
@@ -96,7 +99,7 @@ function VoiceViz() {
       {WAVE.map((b, i) => (
         <span
           key={i}
-          className="lp-eq w-1 rounded-full bg-linear-0 from-[#5eead4] to-[#8b5cf6]"
+          className="lp-eq w-1 rounded-full bg-linear-0 from-(--iris-1) to-(--iris-2)"
           style={{ height: `${b.h.toFixed(0)}px`, animationDelay: `${b.d.toFixed(2)}s` }}
         />
       ))}
@@ -108,9 +111,9 @@ function FrameViz() {
   return (
     <div className="flex h-full items-center justify-center">
       <div className="relative size-24">
-        <span className="lp-spin absolute inset-0 rounded-full border border-dashed border-[rgb(124_242_222/0.5)]" />
-        <span className="absolute inset-3.5 rounded-full border border-[rgb(139_92_246/0.5)]" />
-        <span className="absolute inset-[30px] rounded-full bg-linear-135 from-[#5eead4] to-[#8b5cf6] shadow-[0_0_24px_rgb(94_234_212/0.6)]" />
+        <span className="lp-spin absolute inset-0 rounded-full border border-dashed border-(--iris)/50" />
+        <span className="absolute inset-3.5 rounded-full border border-(--iris-2)/50" />
+        <span className="lp-orb-glow absolute inset-[30px] rounded-full bg-linear-135 from-(--iris-1) to-(--iris-2)" />
       </div>
     </div>
   )
@@ -131,7 +134,7 @@ export function ServicesSection() {
   const roadmap = [...ROADMAP, ...ROADMAP]
   return (
     <Section id="services" labelledBy="services-title">
-      <div aria-hidden className="lp-glow top-32 -right-52 h-[440px] w-[640px] bg-[rgb(139_92_246/0.1)]" />
+      <div aria-hidden className="lp-glow top-32 -right-52 h-[440px] w-[640px] bg-(--iris-2)/10" />
       <SectionHead
         eyebrow={t("Yapı taşları")}
         id="services-title"
@@ -155,7 +158,7 @@ export function ServicesSection() {
               transition={{ duration: 0.7, delay: (i % 3) * 0.1, ease: EASE }}
             >
               <h3 className="text-[19px] font-medium">{t(s.title)}</h3>
-              <p className="max-w-[340px] text-sm leading-normal text-[#aeb2c2]">{t(s.body)}</p>
+              <p className="max-w-[340px] text-sm leading-normal text-(--lp-ink-6)">{t(s.body)}</p>
               <div aria-hidden className="relative mt-1.5 min-h-[120px] flex-1">
                 <Viz />
               </div>
@@ -170,10 +173,10 @@ export function ServicesSection() {
             <li
               key={`${r.title}-${i}`}
               aria-hidden={i >= ROADMAP.length || undefined}
-              className="inline-flex items-center gap-2.5 text-[14.5px] whitespace-nowrap text-[#c3c6d3]"
+              className="inline-flex items-center gap-2.5 text-[14.5px] whitespace-nowrap text-(--lp-ink-4)"
             >
               <span className="lp-soon">{t("Yakında")}</span>
-              {t(r.title)} <span className="text-[#7d8296]">· {t(r.body)}</span>
+              {t(r.title)} <span className="text-(--lp-ink-9)">· {t(r.body)}</span>
             </li>
           ))}
         </ul>

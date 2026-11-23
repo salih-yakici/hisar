@@ -70,7 +70,7 @@ export function StartChooser({ onBlank, onTemplates }: { onBlank: () => void; on
               <AssistantArt seed={`start-${o.key}`} />
             </span>
             <span className="flex flex-col gap-2 p-5">
-              <span className="flex items-center gap-2 text-[15px] font-semibold">
+              <span className="flex items-center gap-2 text-card-title font-semibold">
                 <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <o.icon aria-hidden className="size-4" />
                 </span>
@@ -80,7 +80,7 @@ export function StartChooser({ onBlank, onTemplates }: { onBlank: () => void; on
                   className="ml-auto size-4 text-muted-foreground transition-[color] duration-150 group-hover:text-primary"
                 />
               </span>
-              <span className="text-[13px] text-muted-foreground">{o.body}</span>
+              <span className="text-label text-muted-foreground">{o.body}</span>
             </span>
           </button>
         ))}
@@ -105,7 +105,7 @@ export function TemplatePicker({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex w-fit items-center gap-1 rounded-md text-[13px] text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Başlangıç seçimi")}
       </button>
@@ -113,7 +113,7 @@ export function TemplatePicker({
         <h2 id="template-title" className="text-base font-semibold">
           {t("Şablon seç")}
         </h2>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Şablon başlangıçtır: sonraki adımlarda koleksiyonunu bağlar, talimatı ve araçları değiştirirsin.")}
         </p>
       </div>
@@ -267,7 +267,7 @@ function TemplateCard({ template: tpl, needs, onOpen }: { template: Template; ne
           {tpl.verified && <StatusBadge tone="success">{t("Doğrulanmış")}</StatusBadge>}
           {isNewTemplate(tpl) && <StatusBadge tone="success">{t("Yeni")}</StatusBadge>}
         </span>
-        <span className="line-clamp-2 text-[13px] text-muted-foreground">{tpl.description}</span>
+        <span className="line-clamp-2 text-label text-muted-foreground">{tpl.description}</span>
         <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1 text-xs text-muted-foreground">
           <StatusBadge tone="neutral">{tpl.category}</StatusBadge>
           {needs.map((n) => (
@@ -296,7 +296,7 @@ export function TemplatePreview({ template: tpl, actions }: { template: Template
       <div className="flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[15px] font-semibold">{tpl.name}</h3>
+            <h3 className="text-card-title font-semibold">{tpl.name}</h3>
             <StatusBadge tone={tpl.verified ? "success" : "neutral"}>
               {tpl.verified ? t("Doğrulanmış") : t("Önizleme")}
             </StatusBadge>
@@ -305,7 +305,7 @@ export function TemplatePreview({ template: tpl, actions }: { template: Template
           </div>
           <p className="text-sm text-muted-foreground">{tpl.description}</p>
         </div>
-        <dl className="grid gap-3 text-[13px] sm:grid-cols-[9rem_minmax(0,1fr)]">
+        <dl className="grid gap-3 text-label sm:grid-cols-[9rem_minmax(0,1fr)]">
           {tools.length > 0 && (
             <>
               <dt className="text-muted-foreground">{t("Araçlar")}</dt>
@@ -333,10 +333,10 @@ export function TemplatePreview({ template: tpl, actions }: { template: Template
         </dl>
         {tpl.example_questions.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] text-muted-foreground">{t("Örnek sorular")}</span>
+            <span className="text-label text-muted-foreground">{t("Örnek sorular")}</span>
             <ul className="flex flex-col gap-1">
               {tpl.example_questions.slice(0, 4).map((q) => (
-                <li key={q} className="rounded-md bg-secondary/60 px-2.5 py-1.5 text-[13px]">
+                <li key={q} className="rounded-md bg-secondary/60 px-2.5 py-1.5 text-label">
                   “{q}”
                 </li>
               ))}

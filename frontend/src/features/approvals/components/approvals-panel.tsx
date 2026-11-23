@@ -126,7 +126,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
         <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
         {r.mine && <StatusBadge tone="neutral">{t("Senin isteğin")}</StatusBadge>}
       </div>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {t("İsteyen: {{who}} · {{date}}", {
           who: r.requester_email ?? r.requested_by,
           date: formatDateTime(r.created_at),
@@ -153,7 +153,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
       ) : (
         r.summary.length > 0 && (
           <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-[13px]">
+            <table className="w-full text-label">
               <caption className="sr-only">{t("Değişiklikler")}</caption>
               <thead className="bg-secondary/50 text-left text-xs text-muted-foreground">
                 <tr>
@@ -186,7 +186,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
         )
       )}
       {r.decision_note && (
-        <p className="text-[13px] text-muted-foreground">{t("Gerekçe: {{note}}", { note: r.decision_note })}</p>
+        <p className="text-label text-muted-foreground">{t("Gerekçe: {{note}}", { note: r.decision_note })}</p>
       )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -196,7 +196,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
       {r.status === "pending" &&
         (r.mine ? (
           <div className="flex flex-wrap items-center gap-2">
-            <p className="flex-1 text-[13px] text-muted-foreground">
+            <p className="flex-1 text-label text-muted-foreground">
               {t("Kendi isteğini onaylayamazsın; başka bir yönetici onaylamalı.")}
             </p>
             <Button

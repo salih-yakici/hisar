@@ -14,7 +14,7 @@ export function AffectedAssistants({
   return (
     <div
       role="status"
-      className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-[13px]"
+      className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-label"
     >
       <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
       <p>

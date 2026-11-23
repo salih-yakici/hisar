@@ -36,7 +36,7 @@ export function TemplateDraftEditor({
         <h2 id="draft-title" className="text-base font-semibold">
           {t("Taslak")}
         </h2>
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("Model, araçlar ve skill'ler YAML sekmesinden değişir. Kaydetmek yayımlamaz.")}
         </p>
       </div>
@@ -112,7 +112,7 @@ function YamlEditor({
           onChange={(e) => setText(e.target.value)}
           spellCheck={false}
           translate="no"
-          className="min-h-72 font-mono text-[13px]"
+          className="min-h-72 font-mono text-label"
           placeholder={"slug: satin-alma\nname: Satın alma asistanı\ndescription: …\nmodel: strong\nsystem_prompt: …"}
         />
       </div>

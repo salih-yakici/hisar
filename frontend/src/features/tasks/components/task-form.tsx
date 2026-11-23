@@ -226,7 +226,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             <Input
               id="task-cron"
               {...aria}
-              className="font-mono text-[13px]"
+              className="font-mono text-label"
               spellCheck={false}
               translate="no"
               value={schedule.cron}
@@ -275,7 +275,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           <label htmlFor="task-result-email" className="text-sm font-medium">
             {t("Sonucu e-postayla gönder")}
           </label>
-          <p id="task-result-email-description" className="text-[13px] text-muted-foreground">
+          <p id="task-result-email-description" className="text-label text-muted-foreground">
             {resultEmailAllowed
               ? t(
                   "Tamamlanan çalışmanın cevabı sana e-postayla gelir; kişisel veriler kurumun koruma kurallarıyla maskelenir. Dosyalar portalda kalır."

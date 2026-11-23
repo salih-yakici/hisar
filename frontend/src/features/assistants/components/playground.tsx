@@ -239,7 +239,7 @@ function AssistantPlayground({
               </div>
             </>
           ) : (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-label">
               <dt className="text-muted-foreground">{t("Model")}</dt>
               <dd>{modelLabel(saved.model)}</dd>
               <dt className="text-muted-foreground">{t("Yaratıcılık")}</dt>

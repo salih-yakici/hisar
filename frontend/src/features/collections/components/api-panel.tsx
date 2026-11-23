@@ -18,9 +18,9 @@ export function ApiPanel({ collection, onEdit }: { collection: Collection; onEdi
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1.5">
-        <span className="text-[13px] font-medium">{t("Koleksiyon kimliği")}</span>
+        <span className="text-label font-medium">{t("Koleksiyon kimliği")}</span>
         <div className="flex min-w-0 items-center gap-1 rounded-md border bg-secondary py-1 pr-1 pl-3">
-          <code className="min-w-0 flex-1 truncate font-mono text-[13px]" translate="no">
+          <code className="min-w-0 flex-1 truncate font-mono text-label" translate="no">
             {collection.id}
           </code>
           <CopyButton value={collection.id} />
@@ -29,7 +29,7 @@ export function ApiPanel({ collection, onEdit }: { collection: Collection; onEdi
 
       {!open ? (
         <div className="flex flex-col items-start gap-3 rounded-lg border bg-card p-4">
-          <p className="text-[13px]">
+          <p className="text-label">
             {grouped && collection.api_access
               ? t(
                   "Bu koleksiyonun erişim grupları var; API anahtarları gruplu koleksiyonu göremez. API için grupları boşalt."
@@ -43,7 +43,7 @@ export function ApiPanel({ collection, onEdit }: { collection: Collection; onEdi
           </Button>
         </div>
       ) : (
-        <p className="text-[13px] text-muted-foreground">
+        <p className="text-label text-muted-foreground">
           {t("API erişimi açık. İsteklerde kurumunun bir API anahtarını kullan;")}{" "}
           <Link to="/api-keys" className="text-foreground underline underline-offset-4">
             {t("anahtar oluştur")}
@@ -53,19 +53,19 @@ export function ApiPanel({ collection, onEdit }: { collection: Collection; onEdi
       )}
 
       <section aria-labelledby="api-search" className="flex flex-col gap-2">
-        <h3 id="api-search" className="text-[13px] font-medium">
+        <h3 id="api-search" className="text-label font-medium">
           {t("Ara")}
         </h3>
         <CodeBlock code={examples.search} label={t("Terminal")} />
       </section>
       <section aria-labelledby="api-upload" className="flex flex-col gap-2">
-        <h3 id="api-upload" className="text-[13px] font-medium">
+        <h3 id="api-upload" className="text-label font-medium">
           {t("Doküman yükle")}
         </h3>
         <CodeBlock code={examples.upload} label={t("Terminal")} />
       </section>
       <section aria-labelledby="api-status" className="flex flex-col gap-2">
-        <h3 id="api-status" className="text-[13px] font-medium">
+        <h3 id="api-status" className="text-label font-medium">
           {t("İşlenme durumunu izle")}
         </h3>
         <CodeBlock code={examples.status} label={t("Terminal")} />

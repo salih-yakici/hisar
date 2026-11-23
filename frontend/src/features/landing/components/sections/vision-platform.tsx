@@ -23,7 +23,7 @@ export function VisionSection() {
   const words = t(VISION).split(" ")
   return (
     <Section labelledBy="vision-title" className="pt-16 lg:pt-20">
-      <div aria-hidden className="lp-glow top-0 -left-40 h-[380px] w-[560px] bg-[rgb(94_234_212/0.08)]" />
+      <div aria-hidden className="lp-glow top-0 -left-40 h-[380px] w-[560px] bg-(--iris-1)/8" />
       <Eyebrow>
         <span id="vision-title">{t("Vizyon")}</span>
       </Eyebrow>
@@ -48,7 +48,7 @@ export function VisionSection() {
             <span aria-hidden className="lp-rail-dot" />
             <span className="font-mono text-[12.5px] text-[var(--iris)]">0{i + 1}</span>
             <h3 className="text-[22px] font-medium tracking-[-0.01em]">{t(p.title)}</h3>
-            <p className="max-w-[340px] text-[15px] leading-relaxed text-[#aeb2c2]">{t(p.body)}</p>
+            <p className="max-w-[340px] text-card-title leading-relaxed text-(--lp-ink-6)">{t(p.body)}</p>
           </motion.li>
         ))}
       </ol>
@@ -70,7 +70,7 @@ export function PlatformSection() {
       />
       <div className="mt-14 grid gap-6 lg:grid-cols-2">
         <Reveal className="relative min-h-[340px] rounded-3xl border border-dashed border-white/12">
-          <h3 className="absolute top-5 left-6 text-[12.5px] tracking-[0.1em] text-[#8d91a3] uppercase">
+          <h3 className="absolute top-5 left-6 text-[12.5px] tracking-[0.1em] text-subtle uppercase">
             {t("Piyasada genelde")}
           </h3>
           <ul>
@@ -80,12 +80,12 @@ export function PlatformSection() {
               </li>
             ))}
           </ul>
-          <p className="absolute right-6 bottom-5 left-6 text-sm leading-relaxed text-[#8d91a3]">
+          <p className="absolute right-6 bottom-5 left-6 text-sm leading-relaxed text-subtle">
             {t("Parça satılır. Veri, agent, güvenlik ve entegrasyonu kurum kendisi kurar; aylar sürer.")}
           </p>
         </Reveal>
         <Reveal className="lp-gb" delay={0.15}>
-          <div className="in flex flex-col gap-5 bg-[radial-gradient(420px_220px_at_80%_0%,rgb(139_92_246/0.18),transparent_70%)] p-6">
+          <div className="in lp-glow-violet-corner flex flex-col gap-5 p-6">
             <h3 className="text-[12.5px] tracking-[0.1em] text-[var(--iris)] uppercase">
               {t("Fabreon: GPU'dan agent'a hepsi bir arada")}
             </h3>
@@ -96,7 +96,7 @@ export function PlatformSection() {
                     <CheckIcon aria-hidden className="size-4 text-[var(--iris)]" />
                     {t(v.title)}
                   </span>
-                  <span className="text-[13.5px] leading-normal text-[#aeb2c2]">{t(v.body)}</span>
+                  <span className="text-[13.5px] leading-normal text-(--lp-ink-6)">{t(v.body)}</span>
                 </li>
               ))}
             </ul>

@@ -77,7 +77,7 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
     <li className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="truncate font-mono text-[15px] font-semibold" translate="no">
+          <h2 className="truncate font-mono text-card-title font-semibold" translate="no">
             {price.model}
           </h2>
           {price.aliases.length > 0 && (
@@ -107,7 +107,7 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
           </>
         )}
       </dl>
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-label text-muted-foreground">
         {change
           ? t("{{when}} · {{who}}: {{reason}}", {
               when: formatDateTime(change.changed_at),
@@ -216,7 +216,7 @@ function HistoryDialog({ price, onClose }: { price: OpsModelPrice; onClose: () =
   const history = usePriceHistory(price.model, true)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("{{model}} fiyat geçmişi", { model: price.model })}</DialogTitle>
           <DialogDescription>
@@ -237,10 +237,10 @@ function HistoryDialog({ price, onClose }: { price: OpsModelPrice; onClose: () =
                 <span className="text-sm font-medium tabular-nums">
                   {t("Girdi {{in}} · Çıktı {{out}}", { in: formatSpend(h.price_in), out: formatSpend(h.price_out) })}
                 </span>
-                <span className="text-[13px] text-muted-foreground">
+                <span className="text-label text-muted-foreground">
                   {formatDateTime(h.changed_at)} · {h.changed_by.replace(/^ops:/, "")}
                 </span>
-                <span className="text-[13px]">{h.reason}</span>
+                <span className="text-label">{h.reason}</span>
               </li>
             ))}
           </ol>

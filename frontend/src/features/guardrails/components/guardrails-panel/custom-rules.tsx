@@ -62,7 +62,7 @@ export function CustomRules({
               <span className="min-w-0 flex-1 basis-40 text-sm break-words">
                 <span className="font-medium">{r.label}</span>
                 <span className="text-muted-foreground"> · </span>
-                <span className="font-mono text-[13px]" translate="no">
+                <span className="font-mono text-label" translate="no">
                   {r.value}
                 </span>
               </span>

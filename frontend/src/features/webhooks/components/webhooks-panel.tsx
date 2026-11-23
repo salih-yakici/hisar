@@ -179,7 +179,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
   return (
     <li className="flex flex-col gap-2 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px]" translate="no" title={w.url}>
+        <span className="min-w-0 flex-1 truncate font-mono text-label" translate="no" title={w.url}>
           {w.url}
         </span>
         <StatusBadge tone={w.status === "active" ? "success" : "danger"}>

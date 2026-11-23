@@ -29,13 +29,13 @@ export function PlanCard({ items, live }: { items: PlanItem[]; live?: boolean })
   const done = items.filter((i) => i.status === "completed").length
   return (
     <section aria-label={t("Plan")} className="flex flex-col gap-1.5 rounded-md border bg-muted/30 px-3 py-2">
-      <span className="flex items-center justify-between text-[13px] font-medium">
+      <span className="flex items-center justify-between text-label font-medium">
         {t("Plan")}
         <span className="font-normal text-muted-foreground tabular-nums">
           {t("{{done}}/{{count}} tamam", { done, count: items.length })}
         </span>
       </span>
-      <ol className="flex flex-col gap-1 text-[13px]">
+      <ol className="flex flex-col gap-1 text-label">
         {items.map((item, i) => (
           <li key={i} className="flex items-start gap-2 break-words">
             {item.status === "completed" ? (
@@ -71,7 +71,7 @@ export type DocumentNames = ReadonlyMap<string, string>
 export function Steps({ steps, documents }: { steps: ChatStepRef[]; documents?: DocumentNames }) {
   const { t } = useTranslation()
   return (
-    <details className="text-[13px] text-muted-foreground">
+    <details className="text-label text-muted-foreground">
       <summary className="w-fit cursor-pointer select-none hover:text-foreground">
         {t("{{count}} adım attı", { count: steps.length })}
       </summary>
@@ -90,7 +90,7 @@ export function StepItems({ steps, documents }: { steps: ChatStepRef[]; document
           className="animate-in list-decimal break-words duration-150 ease-out fade-in-0 slide-in-from-bottom-1 motion-reduce:animate-none"
         >
           {s.dry_run && (
-            <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-[11px] font-semibold tracking-wide text-warning">
+            <span className="mr-1.5 rounded bg-warning/15 px-1.5 py-px text-2xs font-semibold tracking-wide text-warning">
               {t("KURU")}
             </span>
           )}
@@ -166,7 +166,7 @@ export function FailedSystems({ steps }: { steps: ChatStepRef[] }) {
   }
   if (failed.size === 0) return null
   return (
-    <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-[13px]">
+    <ul className="flex flex-col gap-1 rounded-md bg-warning/10 px-3 py-2 text-label">
       {[...failed].map(([name, { error, message, link }]) => (
         <li key={name} className="break-words">
           {error === "auth_required" && link ? (
@@ -225,7 +225,7 @@ export function EmptySystems({ steps }: { steps: ChatStepRef[] }) {
   ]
   if (names.length === 0) return null
   return (
-    <p className="text-[13px] text-muted-foreground">
+    <p className="text-label text-muted-foreground">
       {t("Bağlı sistem boş sonuç döndü: {{names}}. Sorguyu görmek için adımları aç.", { names: names.join(", ") })}
     </p>
   )

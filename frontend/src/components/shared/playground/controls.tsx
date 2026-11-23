@@ -93,7 +93,7 @@ export function CodeDialog({ target, note }: { target: SnippetTarget; note?: str
           <Code2Icon aria-hidden /> {t("Kodu al")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Uygulamandan çağır")}</DialogTitle>
           <DialogDescription>

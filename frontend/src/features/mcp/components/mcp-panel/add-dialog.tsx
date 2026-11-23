@@ -35,7 +35,7 @@ export function AddConnectionDialog({
     <button
       type="button"
       onClick={() => setStep(to)}
-      className="inline-flex w-fit items-center gap-1 rounded-md text-[13px] text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="inline-flex w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ArrowLeftIcon aria-hidden className="size-3.5" /> {label}
     </button>
@@ -93,7 +93,7 @@ export function AddConnectionDialog({
                   </span>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="font-medium">{title}</span>
-                    <span className="text-[13px] text-muted-foreground">{body}</span>
+                    <span className="text-label text-muted-foreground">{body}</span>
                   </span>
                   <ChevronRightIcon aria-hidden className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />
                 </button>
@@ -112,7 +112,7 @@ export function AddConnectionDialog({
             <button
               type="button"
               onClick={onCatalog}
-              className="inline-flex w-fit items-center gap-1 rounded-md text-[13px] text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="inline-flex w-fit items-center gap-1 rounded-md text-label text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <ArrowLeftIcon aria-hidden className="size-3.5" /> {t("Hazır sistemler")}
             </button>

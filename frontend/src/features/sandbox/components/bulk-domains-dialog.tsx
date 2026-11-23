@@ -74,7 +74,7 @@ export function BulkDomainsDialog({ kind }: { kind: DomainKind }) {
           <ListPlusIcon aria-hidden /> {t("Toplu ekle")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85svh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {kind === "allow" ? t("Alan adlarını toplu ekle") : t("Engellenecek alan adlarını toplu ekle")}
@@ -119,7 +119,7 @@ export function BulkDomainsDialog({ kind }: { kind: DomainKind }) {
                 aria-invalid={tooMany}
                 aria-describedby={`${textId}-sayac`}
                 placeholder={"api.firma.com.tr\n*.firma.com.tr\npypi.org"}
-                className="min-h-32 font-mono text-[13px]"
+                className="min-h-32 font-mono text-label"
               />
               <p
                 id={`${textId}-sayac`}
@@ -192,7 +192,7 @@ function BulkResult({ result }: { result: BulkAdded }) {
         <ul className="flex max-h-60 flex-col divide-y overflow-y-auto rounded-lg border" aria-label={t("Atlananlar")}>
           {result.skipped.map((s, i) => (
             <li key={`${s.domain}-${i}`} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="min-w-0 truncate font-mono text-[13px]" translate="no" title={s.domain}>
+              <span className="min-w-0 truncate font-mono text-label" translate="no" title={s.domain}>
                 {s.domain}
               </span>
               <span className="shrink-0 text-xs text-muted-foreground">{t(REASONS[s.reason])}</span>

@@ -82,7 +82,7 @@ function AnalyticsPage() {
       />
       <div id="analytics-view" className="flex scroll-mt-20 flex-wrap items-end gap-3">
         <div className="flex min-w-0 flex-col gap-1.5 sm:w-80">
-          <Label htmlFor={pickerId} className="text-[13px] text-muted-foreground">
+          <Label htmlFor={pickerId} className="text-label text-muted-foreground">
             {t("Görünüm")}
           </Label>
           <NativeSelect
