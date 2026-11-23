@@ -416,9 +416,10 @@ class FakeRunStats:
 
 
 class FakeWebhooks:
-    """`WebhookSettings`: kiracıya süzülü (RLS gibi); başka kurumun ya da olmayan adrese yazım sessizce etkisiz
-    (Postgres'te `WHERE tenant_id AND id`). Liste oluşturma sırasıyla, teslimler en yeni önce; adres silinince
-    teslimleri de gider (FK CASCADE gibi)."""
+    """`WebhookSettings`: kiracıya süzülü (RLS gibi); başka kurumun ya da olmayan adrese silme / sır / etkinleştirme
+    sessizce etkisiz (Postgres'te `WHERE tenant_id AND id`), teslim kaydı ise reddedilir (`LookupError`; Postgres'te
+    bileşik FK hatası, sözleşmede hata türü tanımsız). Liste oluşturma sırasıyla, teslimler en yeni önce; adres
+    silinince teslimleri de gider (FK CASCADE gibi)."""
 
     def __init__(self, world, tenant_id):
         self._w, self._t = world, tenant_id
@@ -459,6 +460,8 @@ class FakeWebhooks:
 
     async def add_delivery(self, webhook_id, event, payload):
         from modules.harness.contract import Delivery
+        if webhook_id not in self._mine():
+            raise LookupError(webhook_id)
         d = Delivery(uuid4(), event, "pending", 0, None, now(), None)
         self._w.webhook_deliveries[d.id] = (self._t, webhook_id, d, payload)
         return d.id

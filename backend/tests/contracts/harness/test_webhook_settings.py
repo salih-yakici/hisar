@@ -7,6 +7,8 @@ Kullanıcı tarafı — portalın webhook ayarı (`WebhooksService`: ekle, sil, 
 - başka kurumun adresi yokmuş gibi: okuma None / boş liste, silme / sır / etkinleştirme sessizce etkisiz (servis önce
   `get` ile 404 verir);
 - etkinleştirme askıdaki adresi `active`'e döndürür, hata sayısını sıfırlar;
+- başka kurumun ya da olmayan adrese teslim kaydı reddedilir, satır yazılmaz (hata türü sözleşmede tanımsız: sahte
+  `LookupError`, Postgres bileşik FK `IntegrityError`; çağıran kimliği kendi kurumunun listesinden alır);
 - teslim `pending`, deneme 0; teslim listesi yalnızca o adresin, en yeni önce, en çok `limit`; adres silinince
   teslimleri de gider;
 - deneme teslimi kayıtla aynı işlemde kuyruğa girer (`harness.deliver_webhook`), askıdaki adres `webhook_suspended`
@@ -18,6 +20,7 @@ from dataclasses import replace
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from hisar_core.errors import AppError
 from modules.harness.contract import WEBHOOK_WORKFLOW, WebhookSettings
@@ -67,6 +70,14 @@ async def test_webhook_settings(scope):
             await t.webhooks.activate(first)
             assert await t.webhooks.deliveries(first, 10) == []
             assert await t.webhooks.get(uuid4()) is None
+        rejected = LookupError if scope.fake else IntegrityError
+        for target in (first, uuid4()):                    # başka kurumun / olmayan adrese teslim reddedilir
+            with pytest.raises(rejected):
+                async with tables(scope, scope.globex) as t:
+                    await t.webhooks.add_delivery(target, "run.completed", {"id": "evt_0"})
+        for tenant in (scope.globex, scope.acme):          # yeni işlemde: satır yazılmadı
+            async with tables(scope, tenant) as t:
+                assert await t.webhooks.deliveries(first, 10) == []
         await _suspend(scope, scope.acme, first)
         async with tables(scope, scope.globex) as t:
             await t.webhooks.activate(first)
