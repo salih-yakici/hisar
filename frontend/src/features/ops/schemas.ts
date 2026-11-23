@@ -146,3 +146,24 @@ export const toCentralBody = (v: CentralLexiconForm) => ({
   stem: v.stem,
   domain: v.domain,
 })
+
+/** Kurum kısıtı (backend OpsLimitIn): değer 0 … `max` tam sayı (tek seferde en çok iki katı), gerekçe zorunlu
+ * (denetim kaydı). Varsayılana dönüşte yalnızca gerekçe. Boş değer 0 sayılır. */
+export const limitSchemaFor = (max: number, reset: boolean) =>
+  z.object({
+    value: reset
+      ? z.string()
+      : z.string().refine(
+          (v) => {
+            const n = Number(v)
+            return Number.isInteger(n) && n >= 0 && n <= max
+          },
+          limitError(k("0 ile {{max}} arasında tam sayı gir."), max)
+        ),
+    reason: z
+      .string()
+      .trim()
+      .min(REASON_MIN, limitError(k("Gerekçe en az {{min}} karakter."), REASON_MIN)),
+  })
+
+export type LimitFormValues = z.input<ReturnType<typeof limitSchemaFor>>

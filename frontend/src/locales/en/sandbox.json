@@ -56,5 +56,6 @@
   "Çıkılan her alan adı kayda geçer; bu değişiklik de denetim kaydına yazılır.": "Every domain reached is logged, and this change is written to the audit log.",
   "İzin listen silinmez; İzin listesi kipine dönünce yeniden geçerli olur.": "Your allow list is not deleted; it applies again when you switch back to Allow list.",
   "Bütün internet açıldı. Engellemek istediklerini listeye ekle.": "The whole internet is open. Add what you want to block to the list.",
-  "Bütün internete aç": "Open to the whole internet"
+  "Bütün internete aç": "Open to the whole internet",
+  "Alan adını gir.": "Enter the domain name."
 }

@@ -20,11 +20,14 @@ export function AuthFields({
   name,
   secret,
   onChange,
+  errors,
 }: {
   auth: ApiAuth
   name: string
   secret: string
   onChange: (next: { auth?: ApiAuth; name?: string; secret?: string }) => void
+  /** Alan hataları (form doğrulaması ya da sunucu). */
+  errors?: { name?: string; secret?: string }
 }) {
   const { t } = useTranslation()
   const uid = useId()
@@ -50,6 +53,7 @@ export function AuthFields({
         <FormField
           id={`${uid}-name`}
           label={auth === "api_key_header" ? t("Başlık adı") : t("Sorgu parametresinin adı")}
+          error={errors?.name}
         >
           {(aria) => (
             <Input
@@ -69,6 +73,7 @@ export function AuthFields({
         <FormField
           id={`${uid}-secret`}
           label={auth === "basic" ? t("kullanici:parola") : t("Anahtar ya da belirteç")}
+          error={errors?.secret}
           help={t("Şifreli saklanır; yalnızca köprü çözer, ekranda ve kayıtlarda görünmez.")}
         >
           {(aria) => (

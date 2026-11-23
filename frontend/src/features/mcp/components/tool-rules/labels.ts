@@ -53,7 +53,3 @@ export function schemaFields(schema: unknown, prefix = "", depth = 0): string[] 
 /** "en çok / en az" koşulunda değer sayı olmalı (ondalık virgül kabul). */
 export const badNumber = (c: ToolRuleCondition) =>
   (c.op === "lte" || c.op === "gte") && Number.isNaN(Number(String(c.value ?? "").replace(",", ".")))
-
-/** Koşul eksik ya da hatalı mı: alan boş, değer isteyen işleçte değer boş, sayı isteyen işleçte sayı değil. */
-export const conditionInvalid = (c: ToolRuleCondition) =>
-  !c.field.trim() || (!NO_VALUE.includes(c.op) && !String(c.value ?? "").trim()) || badNumber(c)

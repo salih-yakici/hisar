@@ -108,5 +108,8 @@
   "İkinci kişi onaylar": "Second person approves",
   "Dört göz: kullanıcı onaylayınca işlem bir de başka bir yöneticinin onayına gider; ikisi onaylamadan çalışmaz ve düzenlenemez. Portal sohbetinde ve görevde geçerli; API ve gömülü pencerede bu işlem yapılmaz.": "Four eyes: after the user approves, the action also goes to another admin; it doesn't run until both approve, and it can't be edited. Applies in portal chat and tasks; in the API and embedded window this action isn't performed.",
   "Sesli görüşme": "Voice call",
-  "Yöneticiler yüklenemedi; liste gelmeden kural kaydedilemez.": "Couldn't load the admins; the rule can't be saved until the list loads."
+  "Yöneticiler yüklenemedi; liste gelmeden kural kaydedilemez.": "Couldn't load the admins; the rule can't be saved until the list loads.",
+  "Alanı yaz.": "Enter the field.",
+  "Değeri yaz.": "Enter the value.",
+  "Bu sonuç seçilen araçta kullanılamaz.": "This result can't be used with the selected tool."
 }

@@ -1,16 +1,20 @@
 import { useId, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { GlobeLockIcon, PlusIcon, Trash2Icon } from "lucide-react"
+import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { FormField } from "@/components/shared/form-field"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { formatDateTime } from "@/lib/format"
+import { applyServerError } from "@/lib/form-errors"
 import type { DomainKind, SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains, useSandboxInternet } from "../hooks"
+import { domainSchema, type DomainFormValues } from "../schemas"
 import { BulkDomainsDialog } from "./bulk-domains-dialog"
 import { InternetModeChooser } from "./internet-mode"
 import { InlineError } from "@/components/shared/inline-error"
@@ -114,64 +118,71 @@ function DomainLists({
 function AddDomain({ kind }: { kind: DomainKind }) {
   const { t } = useTranslation()
   const add = useAddSandboxDomain()
-  const [domain, setDomain] = useState("")
-  const [note, setNote] = useState("")
+  const form = useForm<DomainFormValues>({
+    resolver: zodResolver(domainSchema),
+    defaultValues: { domain: "", note: "" },
+  })
+  const values = useWatch({ control: form.control }) as DomainFormValues
+  const { errors } = form.formState
   const domainId = useId()
   const noteId = useId()
 
-  async function onSubmit() {
-    try {
-      const created = await add.mutateAsync({ domain: domain.trim(), note: note.trim() || undefined, kind })
-      setDomain("")
-      setNote("")
-      toast.success(t("{{domain}} eklendi.", { domain: created.domain }))
-    } catch {
-      // hata aşağıda
-    }
-  }
+  const onSubmit = form.handleSubmit((v) =>
+    add.mutate(
+      { domain: v.domain, note: v.note || undefined, kind },
+      {
+        onSuccess: (created) => {
+          form.reset({ domain: "", note: "" })
+          toast.success(t("{{domain}} eklendi.", { domain: created.domain }))
+        },
+        onError: (error) =>
+          applyServerError(form, error, { sandbox_domain_invalid: "domain", sandbox_domain_exists: "domain" }, [
+            "domain",
+            "note",
+          ]),
+      }
+    )
+  )
 
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void onSubmit()
-      }}
-    >
+    <form className="flex flex-col gap-3" onSubmit={(e) => void onSubmit(e)}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={domainId}>{t("Alan adı")}</Label>
-          <Input
-            id={domainId}
-            inputMode="url"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="api.firma.com.tr"
-            aria-describedby={`${domainId}-ipucu`}
-            value={domain}
-            maxLength={260}
-            onChange={(e) => setDomain(e.target.value)}
-          />
-          <p id={`${domainId}-ipucu`} className="text-xs text-muted-foreground">
-            {t(
-              "Joker: *.firma.com.tr, firma.com.tr'nin bütün alt alanlarını kapsar (ör. api.firma.com.tr, www.firma.com.tr); firma.com.tr'nin kendisini ayrıca ekle."
-            )}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={noteId}>{t("Not (isteğe bağlı)")}</Label>
-          <Input
-            id={noteId}
-            placeholder={t("ör. kur bilgisi servisi")}
-            value={note}
-            maxLength={200}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </div>
+        <FormField
+          id={domainId}
+          label={t("Alan adı")}
+          error={errors.domain?.message}
+          help={t(
+            "Joker: *.firma.com.tr, firma.com.tr'nin bütün alt alanlarını kapsar (ör. api.firma.com.tr, www.firma.com.tr); firma.com.tr'nin kendisini ayrıca ekle."
+          )}
+        >
+          {(aria) => (
+            <Input
+              id={domainId}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="api.firma.com.tr"
+              maxLength={260}
+              {...aria}
+              {...form.register("domain")}
+            />
+          )}
+        </FormField>
+        <FormField id={noteId} label={t("Not (isteğe bağlı)")} error={errors.note?.message}>
+          {(aria) => (
+            <Input
+              id={noteId}
+              placeholder={t("ör. kur bilgisi servisi")}
+              maxLength={200}
+              {...aria}
+              {...form.register("note")}
+            />
+          )}
+        </FormField>
       </div>
-      {add.isError && <InlineError error={add.error} />}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={!domain.trim() || add.isPending}>
+        <Button type="submit" disabled={!domainSchema.safeParse(values).success || add.isPending}>
           <PlusIcon aria-hidden /> {add.isPending ? t("Ekleniyor…") : t("Alan adı ekle")}
         </Button>
         <BulkDomainsDialog kind={kind} />

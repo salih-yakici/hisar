@@ -23,5 +23,7 @@
   "Silinsin mi?": "Delete it?",
   "{{url}} adresini sil": "Delete {{url}}",
   "Henüz teslim yok.": "No deliveries yet.",
-  "{{n}} deneme": "{{n}} attempts"
+  "{{n}} deneme": "{{n}} attempts",
+  "Adresi gir.": "Enter the address.",
+  "En az bir olay seç.": "Select at least one event."
 }

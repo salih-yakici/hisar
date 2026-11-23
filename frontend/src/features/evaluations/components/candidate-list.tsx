@@ -1,8 +1,11 @@
 import { useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
+import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { FormField } from "@/components/shared/form-field"
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
@@ -17,11 +20,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { formatDateTime } from "@/lib/format"
+import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { useAcceptCandidate, useDismissCandidate, useEvalCandidates } from "../hooks/use-evaluations"
+import { candidateSchemaFor, termList, type CandidateFormValues } from "../schemas"
 import type { EvalCandidate } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -180,28 +184,21 @@ function AcceptDialog({
   const { t } = useTranslation()
   const accept = useAcceptCandidate(assistantId)
   const negative = c.rating === -1
-  const [question, setQuestion] = useState(c.question)
-  const [expected, setExpected] = useState(negative ? "" : plain(c.answer))
-  const [terms, setTerms] = useState("")
-  const [tag, setTag] = useState("geri-bildirim")
-  const [touched, setTouched] = useState(false)
-  const missingQuestion = !question.trim()
-  const missingExpected = negative && !expected.trim()
-  const submit = () => {
-    setTouched(true)
-    if (missingQuestion || missingExpected) return
+  const form = useForm<CandidateFormValues>({
+    resolver: zodResolver(candidateSchemaFor(negative)),
+    defaultValues: { question: c.question, expected: negative ? "" : plain(c.answer), terms: "", tag: "geri-bildirim" },
+  })
+  const { errors } = form.formState
+  const submit = form.handleSubmit((v) =>
     accept.mutate(
       {
         assistantId,
         candidateId: c.id,
         evalCase: {
-          question: question.trim(),
-          expected: expected.trim(),
-          must_include: terms
-            .split(",")
-            .map((x) => x.trim())
-            .filter(Boolean),
-          tag: tag.trim() || null,
+          question: v.question,
+          expected: v.expected,
+          must_include: termList(v.terms),
+          tag: v.tag || null,
           refuse: false,
         },
       },
@@ -211,19 +208,15 @@ function AcceptDialog({
           onAccepted?.()
           onClose()
         },
+        onError: (error) =>
+          applyServerError(form, error, { eval_case_duplicate: "question" }, ["question", "expected", "tag"]),
       }
     )
-  }
+  )
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-xl">
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit()
-          }}
-        >
+        <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)} noValidate>
           <DialogHeader>
             <DialogTitle>{t("Değerlendirme setine ekle")}</DialogTitle>
             <DialogDescription>
@@ -232,53 +225,38 @@ function AcceptDialog({
                 : t("Beğenilen cevap beklenen cevap olarak dolduruldu; bu davranışın korunduğu ölçülür.")}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="candidate-question">{t("Soru")}</Label>
-            <Textarea
-              id="candidate-question"
-              rows={2}
-              maxLength={2000}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              aria-invalid={touched && missingQuestion}
-            />
-          </div>
+          <FormField id="candidate-question" label={t("Soru")} error={errors.question?.message}>
+            {(aria) => (
+              <Textarea id="candidate-question" rows={2} maxLength={2000} {...aria} {...form.register("question")} />
+            )}
+          </FormField>
           {negative && (
             <div className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-label">
               <span className="text-muted-foreground">{t("Asistanın verdiği cevap")}</span>
               <span className="line-clamp-4 break-words whitespace-pre-line">{plain(c.answer)}</span>
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="candidate-expected">{t("Beklenen cevap")}</Label>
-            <Textarea
-              id="candidate-expected"
-              rows={4}
-              maxLength={4000}
-              value={expected}
-              onChange={(e) => setExpected(e.target.value)}
-              aria-invalid={touched && missingExpected}
-            />
-            {touched && missingExpected && (
-              <p className="text-xs text-destructive">{t("Beğenilmeyen cevap için doğru cevabı yaz.")}</p>
+          <FormField id="candidate-expected" label={t("Beklenen cevap")} error={errors.expected?.message}>
+            {(aria) => (
+              <Textarea id="candidate-expected" rows={4} maxLength={4000} {...aria} {...form.register("expected")} />
             )}
-          </div>
+          </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="candidate-terms">{t("Geçmesi gereken ifadeler")}</Label>
-              <Input
-                id="candidate-terms"
-                value={terms}
-                onChange={(e) => setTerms(e.target.value)}
-                placeholder={t("virgülle, ör. 20 gün, İK birimi")}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="candidate-label">{t("Etiket")}</Label>
-              <Input id="candidate-label" maxLength={40} value={tag} onChange={(e) => setTag(e.target.value)} />
-            </div>
+            <FormField id="candidate-terms" label={t("Geçmesi gereken ifadeler")} error={errors.terms?.message}>
+              {(aria) => (
+                <Input
+                  id="candidate-terms"
+                  placeholder={t("virgülle, ör. 20 gün, İK birimi")}
+                  {...aria}
+                  {...form.register("terms")}
+                />
+              )}
+            </FormField>
+            <FormField id="candidate-label" label={t("Etiket")} error={errors.tag?.message}>
+              {(aria) => <Input id="candidate-label" maxLength={40} {...aria} {...form.register("tag")} />}
+            </FormField>
           </div>
-          {accept.isError && <InlineError error={accept.error} />}
+          {errors.root && <InlineError>{errors.root.message}</InlineError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("Vazgeç")}

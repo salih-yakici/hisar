@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -87,5 +87,39 @@ describe("SandboxDomainsPanel › alan listesi", () => {
     await userEvent.click(screen.getByRole("button", { name: "Kaldır" }))
     await vi.waitFor(() => expect(writes).toHaveLength(1))
     expect(writes[0]).toMatchObject({ method: "DELETE", url: expect.stringMatching(/sandbox-domains\/d-1$/) })
+  })
+})
+
+describe("SandboxDomainsPanel › form doğrulaması", () => {
+  it("alan adı boşken ya da sınırı aşınca eklenemez", async () => {
+    const writes = stubApi("allowlist", [])
+    renderPanel()
+    const add = await screen.findByRole("button", { name: "Alan adı ekle" })
+    expect(add).toBeDisabled()
+    await userEvent.type(screen.getByLabelText("Alan adı"), "api.kurum.test")
+    expect(add).toBeEnabled()
+    fireEvent.change(screen.getByLabelText("Alan adı"), { target: { value: `${"a".repeat(258)}.tr` } })
+    expect(add).toBeDisabled()
+    expect(writes).toHaveLength(0)
+  })
+
+  it("listede olan alan adında sunucu hatası alan adı alanının altında", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === "POST"
+            ? json(409, { error: { code: "sandbox_domain_exists", message: "raw english", request_id: "r-1" } })
+            : url.endsWith("/tenants/me/sandbox-internet")
+              ? json(200, { mode: "allowlist" })
+              : json(200, [])
+        )
+      )
+    )
+    renderPanel()
+    await userEvent.type(await screen.findByLabelText("Alan adı"), "api.kurum.test")
+    await userEvent.click(screen.getByRole("button", { name: "Alan adı ekle" }))
+    expect(await screen.findByText("Bu alan adı listede zaten var.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Alan adı")).toHaveAttribute("aria-invalid", "true")
   })
 })

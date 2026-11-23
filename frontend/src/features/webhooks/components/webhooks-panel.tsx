@@ -1,16 +1,19 @@
 import { useId, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { BellRingIcon, PlusIcon, RefreshCwIcon, SendIcon, Trash2Icon } from "lucide-react"
+import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
+import { FormField } from "@/components/shared/form-field"
 import { CopyButton } from "@/components/shared/copy-button"
 import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { formatDateTime } from "@/lib/format"
+import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { WEBHOOK_EVENTS, type Webhook, type WebhookEvent } from "../api"
 import {
@@ -22,6 +25,7 @@ import {
   useWebhookDeliveries,
   useWebhooks,
 } from "../hooks"
+import { webhookSchema, type WebhookFormValues } from "../schemas"
 import { InlineError } from "@/components/shared/inline-error"
 import { lookup } from "@/lib/lookup"
 
@@ -106,57 +110,60 @@ export function WebhooksPanel() {
 function AddWebhook({ onCreated }: { onCreated: (url: string, secret: string) => void }) {
   const { t } = useTranslation()
   const create = useCreateWebhook()
-  const [url, setUrl] = useState("")
-  const [events, setEvents] = useState<WebhookEvent[]>(["run.requires_action", "run.completed", "run.failed"])
+  const form = useForm<WebhookFormValues>({
+    resolver: zodResolver(webhookSchema),
+    defaultValues: { url: "", events: ["run.requires_action", "run.completed", "run.failed"] },
+  })
+  const values = useWatch({ control: form.control }) as WebhookFormValues
+  const { errors } = form.formState
   const urlId = useId()
 
-  async function onSubmit() {
-    try {
-      const created = await create.mutateAsync({ url: url.trim(), events })
-      onCreated(created.url, created.secret)
-      setUrl("")
-      toast.success(t("Webhook eklendi."))
-    } catch {
-      // hata aşağıda
-    }
-  }
+  const onSubmit = form.handleSubmit((v) =>
+    create.mutate(
+      { url: v.url, events: v.events },
+      {
+        onSuccess: (created) => {
+          onCreated(created.url, created.secret)
+          form.reset({ ...v, url: "" })
+          toast.success(t("Webhook eklendi."))
+        },
+        onError: (error) =>
+          applyServerError(form, error, { url_not_public: "url", url_unresolvable: "url" }, ["url", "events"]),
+      }
+    )
+  )
 
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void onSubmit()
-      }}
-    >
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={urlId}>{t("Adres")}</Label>
-        <Input
-          id={urlId}
-          type="url"
-          inputMode="url"
-          placeholder="https://uygulama.firma.com/hisar-bildirim"
-          value={url}
-          maxLength={500}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-      </div>
+    <form className="flex flex-col gap-3" onSubmit={(e) => void onSubmit(e)}>
+      <FormField id={urlId} label={t("Adres")} error={errors.url?.message}>
+        {(aria) => (
+          <Input
+            id={urlId}
+            type="url"
+            inputMode="url"
+            placeholder="https://uygulama.firma.com/hisar-bildirim"
+            maxLength={500}
+            {...aria}
+            {...form.register("url")}
+          />
+        )}
+      </FormField>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
         <legend className="mb-1 text-xs text-muted-foreground">{t("Olaylar")}</legend>
         {WEBHOOK_EVENTS.map((e) => (
           <label key={e} className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="size-4 accent-[var(--primary)]"
-              checked={events.includes(e)}
-              onChange={(ev) => setEvents((cur) => (ev.target.checked ? [...cur, e] : cur.filter((x) => x !== e)))}
-            />
+            <input type="checkbox" className="size-4 accent-[var(--primary)]" value={e} {...form.register("events")} />
             {t(EVENT_LABEL[e])}
           </label>
         ))}
       </fieldset>
-      {create.isError && <InlineError error={create.error} />}
-      <Button type="submit" className="self-start" disabled={!url.trim() || !events.length || create.isPending}>
+      {errors.events && <InlineError>{t(errors.events.message ?? "")}</InlineError>}
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
+      <Button
+        type="submit"
+        className="self-start"
+        disabled={!webhookSchema.safeParse(values).success || create.isPending}
+      >
         <PlusIcon aria-hidden /> {create.isPending ? t("Ekleniyor…") : t("Webhook ekle")}
       </Button>
     </form>

@@ -1,22 +1,40 @@
 import { useId, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
+import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
+import { z } from "zod"
 
+import { InlineError } from "@/components/shared/inline-error"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { FeedbackInput, MessageFeedback } from "@/lib/chat/api"
-import { errorMessage } from "@/lib/errors"
+import { applyServerError, limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 
-const REASONS = [
-  { value: "wrong", label: k("Yanlış bilgi") },
-  { value: "incomplete", label: k("Eksik; dokümanlarda olmalıydı") },
-  { value: "bad_source", label: k("Kaynak yanlış ya da ilgisiz") },
-  { value: "irrelevant", label: k("Soruma cevap değil") },
-  { value: "other", label: k("Diğer") },
-] as const
+const REASON_VALUES = ["wrong", "incomplete", "bad_source", "irrelevant", "other"] as const
+type Reason = (typeof REASON_VALUES)[number]
+const REASON_LABELS: Record<Reason, string> = {
+  wrong: k("Yanlış bilgi"),
+  incomplete: k("Eksik; dokümanlarda olmalıydı"),
+  bad_source: k("Kaynak yanlış ya da ilgisiz"),
+  irrelevant: k("Soruma cevap değil"),
+  other: k("Diğer"),
+}
 
-type Reason = (typeof REASONS)[number]["value"]
+/** Not sınırı (backend FeedbackIn ile aynı). */
+const NOTE_MAX = 500
+
+const feedbackSchema = z.object({
+  reason: z.enum(REASON_VALUES),
+  note: z
+    .string()
+    .trim()
+    .max(NOTE_MAX, limitError(k("En fazla {{max}} karakter."), NOTE_MAX)),
+  share: z.boolean(),
+})
+
+type FeedbackForm = z.input<typeof feedbackSchema>
 
 /**
  * Cevaba geri bildirim (ADR-036). 👍 tek tıkla; 👎 neden + isteğe bağlı not + paylaşım. Paylaşılmazsa yöneticiye
@@ -38,24 +56,22 @@ export function AnswerFeedback({
   const { t } = useTranslation()
   const [given, setGiven] = useState<MessageFeedback | null>(initial ?? null)
   const [open, setOpen] = useState(false)
-  const [reason, setReason] = useState<Reason>("wrong")
-  const [note, setNote] = useState("")
-  const [share, setShare] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>(null)
+  const form = useForm<FeedbackForm>({
+    resolver: zodResolver(feedbackSchema),
+    defaultValues: { reason: "wrong", note: "", share: false },
+  })
+  const { errors, isSubmitting: busy } = form.formState
   const formId = useId()
 
-  async function act(fn: () => Promise<void>) {
-    setBusy(true)
-    setError(null)
-    try {
-      await fn()
-    } catch (e) {
-      setError(e)
-    } finally {
-      setBusy(false)
-    }
-  }
+  /** Bütün işlemler (beğen, geri çek, gönder) formun tek gönderim durumundan geçer: aynı anda bir istek. */
+  const act = (fn: (v: FeedbackForm) => Promise<void>, fields: readonly (keyof FeedbackForm)[] = []) =>
+    form.handleSubmit(async (v) => {
+      try {
+        await fn(v)
+      } catch (error) {
+        applyServerError(form, error, {}, fields)
+      }
+    })()
 
   const like = () =>
     act(async () => {
@@ -74,10 +90,13 @@ export function AnswerFeedback({
   }
 
   const submit = () =>
-    act(async () => {
-      setGiven(await onGive({ rating: -1, reason, note: note.trim() || null, share: canShare && share }))
-      setOpen(false)
-    })
+    act(
+      async (v) => {
+        setGiven(await onGive({ rating: -1, reason: v.reason, note: v.note || null, share: canShare && v.share }))
+        setOpen(false)
+      },
+      ["reason", "note", "share"]
+    )
 
   return (
     <div className="flex flex-col gap-2">
@@ -118,6 +137,7 @@ export function AnswerFeedback({
         <form
           id={formId}
           className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             void submit()
@@ -125,38 +145,34 @@ export function AnswerFeedback({
         >
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1 text-label font-medium">{t("Neyi beğenmedin?")}</legend>
-            {REASONS.map((r) => (
-              <label key={r.value} className="flex items-center gap-2 text-label">
-                <input
-                  type="radio"
-                  name={`${formId}-neden`}
-                  value={r.value}
-                  checked={reason === r.value}
-                  onChange={() => setReason(r.value)}
-                  className="size-4 accent-primary"
-                />
-                {t(r.label)}
+            {REASON_VALUES.map((value) => (
+              <label key={value} className="flex items-center gap-2 text-label">
+                <input type="radio" value={value} className="size-4 accent-primary" {...form.register("reason")} />
+                {t(REASON_LABELS[value])}
               </label>
             ))}
           </fieldset>
-          <label className="flex flex-col gap-1 text-label">
-            {t("Not (isteğe bağlı)")}
-            <Textarea
-              rows={2}
-              maxLength={500}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder={t("ör. doğru cevap 20 gün olmalıydı")}
-            />
-          </label>
+          <div className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1 text-label">
+              {t("Not (isteğe bağlı)")}
+              <Textarea
+                rows={2}
+                maxLength={500}
+                placeholder={t("ör. doğru cevap 20 gün olmalıydı")}
+                aria-invalid={!!errors.note}
+                aria-describedby={errors.note ? `${formId}-note-error` : undefined}
+                {...form.register("note")}
+              />
+            </label>
+            {errors.note && (
+              <span id={`${formId}-note-error`} className="text-xs text-destructive">
+                {t(errors.note.message ?? "")}
+              </span>
+            )}
+          </div>
           {canShare && (
             <label className="flex items-start gap-2 text-label">
-              <input
-                type="checkbox"
-                checked={share}
-                onChange={(e) => setShare(e.target.checked)}
-                className="mt-0.5 size-4 accent-primary"
-              />
+              <input type="checkbox" className="mt-0.5 size-4 accent-primary" {...form.register("share")} />
               <span>
                 {t("Soruyu ve cevabı kurum yöneticisiyle paylaş")}
                 <span className="block text-xs text-muted-foreground">
@@ -177,11 +193,7 @@ export function AnswerFeedback({
           </div>
         </form>
       )}
-      {error != null && (
-        <p role="alert" className="text-xs text-destructive">
-          {errorMessage(error)}
-        </p>
-      )}
+      <InlineError className="text-xs">{errors.root?.message}</InlineError>
     </div>
   )
 }

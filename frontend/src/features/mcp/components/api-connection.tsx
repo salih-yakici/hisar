@@ -1,5 +1,6 @@
 import { useId, useState } from "react"
-import type { FormEvent } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useForm, useWatch } from "react-hook-form"
 import { FileUpIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -8,8 +9,10 @@ import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { applyServerError } from "@/lib/form-errors"
 import { useConnectApi, usePreviewApi } from "../hooks/use-mcp"
-import type { ApiAuth, ApiKind, ApiManualOperation, ApiPreview, ApiSourceInput } from "../types"
+import { apiConnectSchema, type ApiConnectFormValues } from "../schemas"
+import type { ApiKind, ApiManualOperation, ApiPreview, ApiSourceInput } from "../types"
 import { AuthFields } from "./api-connection/auth-fields"
 import { emptyOp, ManualOperations } from "./api-connection/manual-operations"
 import { OperationPicker } from "./api-connection/operation-picker"
@@ -18,7 +21,6 @@ import { InlineError } from "@/components/shared/inline-error"
 /** OpenAPI dosyasının üst sınırı. */
 const SPEC_MAX_MB = 2
 
-type Source = "url" | "file" | "text" | "manual"
 /** REST API bağla (ADR-051): OpenAPI (adres, dosya, metin) ya da elle uç → önizleme → seçim → bağla. */
 export function ApiConnectForm({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation()
@@ -26,59 +28,74 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
   const preview = usePreviewApi()
   const connect = useConnectApi()
   const [requestKey] = useState(() => crypto.randomUUID()) // aynı formun tekrarı tek bağlantı (Idempotency-Key)
-  const [name, setName] = useState("")
-  const [baseUrl, setBaseUrl] = useState("")
-  const [auth, setAuth] = useState<{ auth: ApiAuth; name: string; secret: string }>({
-    auth: "api_key_header",
-    name: "",
-    secret: "",
+  const form = useForm<ApiConnectFormValues>({
+    resolver: zodResolver(apiConnectSchema),
+    defaultValues: {
+      name: "",
+      base_url: "",
+      auth: "api_key_header",
+      auth_name: "",
+      secret: "",
+      source: "url",
+      spec_url: "",
+      spec_text: "",
+      context: "",
+      selected: [],
+    },
   })
-  const [source, setSource] = useState<Source>("url")
-  const [specUrl, setSpecUrl] = useState("")
-  const [specText, setSpecText] = useState("")
+  const values = useWatch({ control: form.control }) as ApiConnectFormValues
+  const { errors } = form.formState
+  const { source } = values
   const [manual, setManual] = useState<ApiManualOperation[]>([emptyOp()])
-  const [context, setContext] = useState("")
   const [result, setResult] = useState<ApiPreview | null>(null)
-  const [selected, setSelected] = useState<string[]>([])
   const [kinds, setKinds] = useState<Record<string, ApiKind>>({})
 
-  const sourceBody = (): ApiSourceInput =>
-    source === "manual"
+  const sourceBody = (v: ApiConnectFormValues): ApiSourceInput =>
+    v.source === "manual"
       ? { kind: "manual", operations: manual }
-      : source === "url"
-        ? { kind: "openapi", spec_url: specUrl.trim() }
-        : { kind: "openapi", spec_text: specText }
+      : v.source === "url"
+        ? { kind: "openapi", spec_url: v.spec_url.trim() }
+        : { kind: "openapi", spec_text: v.spec_text }
 
   async function runPreview() {
     try {
-      const r = await preview.mutateAsync(sourceBody())
+      const r = await preview.mutateAsync(sourceBody(form.getValues()))
       setResult(r)
-      setSelected(r.operations.filter((o) => o.kind !== "destructive").map((o) => o.name))
+      form.setValue(
+        "selected",
+        r.operations.filter((o) => o.kind !== "destructive").map((o) => o.name)
+      )
       setKinds({})
-      if (!baseUrl && r.servers.length) setBaseUrl(r.servers[0])
+      if (!form.getValues("base_url") && r.servers.length) form.setValue("base_url", r.servers[0])
     } catch {
       setResult(null)
     }
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  const submit = form.handleSubmit(async (v) => {
     if (!result) return
     let created
     try {
       created = await connect.mutateAsync({
         idempotencyKey: requestKey,
-        name: name.trim(),
-        base_url: baseUrl.trim(),
-        auth: auth.auth,
-        auth_name: auth.name.trim() || null,
-        secret: auth.secret || null,
-        source: sourceBody(),
-        selected,
+        name: v.name,
+        base_url: v.base_url,
+        auth: v.auth,
+        auth_name: v.auth_name || null,
+        secret: v.secret || null,
+        source: sourceBody(v),
+        selected: v.selected,
         kinds,
-        context: context.trim() || null,
+        context: v.context || null,
       })
-    } catch {
+    } catch (error) {
+      applyServerError(form, error, { mcp_connection_exists: "name" }, [
+        "name",
+        "base_url",
+        "auth_name",
+        "secret",
+        "context",
+      ])
       return
     }
     toast.success(
@@ -87,7 +104,10 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         : t("REST API bağlandı; operatör onayından sonra araçlarını açabilirsin.")
     )
     onDone()
-  }
+  })
+
+  /** Kaynak değişince önizleme düşer: seçim yeniden yapılır. */
+  const sourceChanged = () => setResult(null)
 
   const readFile = (file: File | undefined) => {
     if (!file) return
@@ -96,7 +116,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
       return
     }
     void file.text().then((text) => {
-      setSpecText(text)
+      form.setValue("spec_text", text)
       setResult(null)
     })
   }
@@ -112,10 +132,8 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         </DialogDescription>
       </DialogHeader>
 
-      <FormField id={`${uid}-name`} label={t("Bağlantı adı")}>
-        {(aria) => (
-          <Input id={`${uid}-name`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} {...aria} />
-        )}
+      <FormField id={`${uid}-name`} label={t("Bağlantı adı")} error={errors.name?.message}>
+        {(aria) => <Input id={`${uid}-name`} maxLength={60} {...aria} {...form.register("name")} />}
       </FormField>
 
       <fieldset className="flex flex-col gap-3">
@@ -136,8 +154,8 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
                 className="size-4 accent-[var(--primary)]"
                 checked={source === value}
                 onChange={() => {
-                  setSource(value)
-                  setResult(null)
+                  form.setValue("source", value)
+                  sourceChanged()
                 }}
               />
               {label}
@@ -145,20 +163,16 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
           ))}
         </div>
         {source === "url" && (
-          <FormField id={`${uid}-spec-url`} label={t("OpenAPI adresi")}>
+          <FormField id={`${uid}-spec-url`} label={t("OpenAPI adresi")} error={errors.spec_url?.message}>
             {(aria) => (
               <Input
                 id={`${uid}-spec-url`}
-                value={specUrl}
                 placeholder="https://api.firma.com.tr/openapi.json"
                 maxLength={500}
                 className="font-mono"
                 translate="no"
-                onChange={(e) => {
-                  setSpecUrl(e.target.value)
-                  setResult(null)
-                }}
                 {...aria}
+                {...form.register("spec_url", { onChange: sourceChanged })}
               />
             )}
           </FormField>
@@ -166,7 +180,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         {source === "file" && (
           <label className="flex cursor-pointer items-center gap-2 self-start rounded-lg border border-dashed px-3 py-2 text-sm">
             <FileUpIcon aria-hidden className="size-4" />
-            {specText ? t("Dosya yüklendi; değiştirmek için seç") : t("JSON ya da YAML dosyası seç")}
+            {values.spec_text ? t("Dosya yüklendi; değiştirmek için seç") : t("JSON ya da YAML dosyası seç")}
             <input
               type="file"
               accept=".json,.yaml,.yml,application/json,application/yaml"
@@ -180,14 +194,10 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
             {(aria) => (
               <Textarea
                 id={`${uid}-spec`}
-                value={specText}
                 rows={6}
                 className="font-mono text-xs"
-                onChange={(e) => {
-                  setSpecText(e.target.value)
-                  setResult(null)
-                }}
                 {...aria}
+                {...form.register("spec_text", { onChange: sourceChanged })}
               />
             )}
           </FormField>
@@ -216,9 +226,9 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
       {result && (
         <OperationPicker
           preview={result}
-          selected={selected}
+          selected={values.selected}
           kinds={kinds}
-          onSelected={setSelected}
+          onSelected={(next) => form.setValue("selected", next, { shouldValidate: form.formState.isSubmitted })}
           onKind={(op, kind) => setKinds((cur) => ({ ...cur, [op]: kind }))}
         />
       )}
@@ -228,6 +238,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
           <FormField
             id={`${uid}-base`}
             label={t("Temel adres")}
+            error={errors.base_url?.message}
             help={t(
               "İstekler yalnızca bu adrese gider (spec'teki sunucu adresi kullanılmaz). Örnek: https://api.firma.com.tr/v1"
             )}
@@ -235,43 +246,36 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
             {(aria) => (
               <Input
                 id={`${uid}-base`}
-                value={baseUrl}
                 placeholder="https://"
                 maxLength={300}
                 className="font-mono"
                 translate="no"
-                onChange={(e) => setBaseUrl(e.target.value)}
                 {...aria}
+                {...form.register("base_url")}
               />
             )}
           </FormField>
           <AuthFields
-            auth={auth.auth}
-            name={auth.name}
-            secret={auth.secret}
-            onChange={(next) => setAuth((cur) => ({ ...cur, ...next }))}
+            auth={values.auth}
+            name={values.auth_name}
+            secret={values.secret}
+            onChange={(next) => {
+              if (next.auth) form.setValue("auth", next.auth)
+              if (next.name !== undefined) form.setValue("auth_name", next.name)
+              if (next.secret !== undefined) form.setValue("secret", next.secret)
+            }}
+            errors={{ name: errors.auth_name?.message, secret: errors.secret?.message }}
           />
           <FormField
             id={`${uid}-ctx`}
             label={t("Bağlantı bilgisi (isteğe bağlı)")}
+            error={errors.context?.message}
             help={t("Asistanlara verilir: hangi sistem, hangi kurallar. Ör. “Personel numarası 4 hanelidir.”")}
           >
-            {(aria) => (
-              <Textarea
-                id={`${uid}-ctx`}
-                value={context}
-                rows={2}
-                maxLength={1000}
-                onChange={(e) => setContext(e.target.value)}
-                {...aria}
-              />
-            )}
+            {(aria) => <Textarea id={`${uid}-ctx`} rows={2} maxLength={1000} {...aria} {...form.register("context")} />}
           </FormField>
-          {connect.isError && <InlineError error={connect.error} />}
-          <Button
-            type="submit"
-            disabled={connect.isPending || !name.trim() || !baseUrl.trim() || selected.length === 0}
-          >
+          {errors.root && <InlineError>{errors.root.message}</InlineError>}
+          <Button type="submit" disabled={connect.isPending || !apiConnectSchema.safeParse(values).success}>
             {connect.isPending ? t("Bağlanıyor…") : t("Bağla")}
           </Button>
         </>

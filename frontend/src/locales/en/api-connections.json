@@ -60,5 +60,8 @@
   "OpenAPI adresine ulaşılamadı. Adresin https olduğunu ve dışarıdan erişilebildiğini kontrol et; olmuyorsa dosyayı yükle.": "Couldn't reach the OpenAPI URL. Check that it is https and publicly reachable; otherwise upload the file.",
   "Bu bağlantı için işlem sınırını aştın. Gereken işlemleri seçip tekrar dene.": "You exceeded the operation limit for this connection. Select the operations you need and try again.",
   "Bu işlem burada denenemez; yalnızca okuma işlemleri denenebilir ve girdi şemaya uymalı.": "This operation can't be tried here; only read operations can be tried and the input must match the schema.",
-  "REST API köprüsüne şu an ulaşılamıyor. Biraz sonra tekrar dene; sürerse destekle iletişime geç.": "The REST API bridge is unreachable right now. Try again shortly; if it persists, contact support."
+  "REST API köprüsüne şu an ulaşılamıyor. Biraz sonra tekrar dene; sürerse destekle iletişime geç.": "The REST API bridge is unreachable right now. Try again shortly; if it persists, contact support.",
+  "Bağlantıya bir ad ver.": "Give the connection a name.",
+  "Temel adresi gir.": "Enter the base address.",
+  "En az bir işlem seç.": "Select at least one operation."
 }

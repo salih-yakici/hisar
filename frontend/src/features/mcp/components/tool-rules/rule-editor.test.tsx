@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -46,14 +46,17 @@ function json(status: number, body: unknown) {
 const failure = () => json(500, { error: { code: "internal_error", message: "raw english", request_id: "r-1" } })
 
 /** GET uçları + kaydetme; `users` yanıtı sırayla verilebilir (önce hata, yeniden denemede liste). */
-function stubApi({ users = [() => json(200, APPROVERS)] }: { users?: (() => Response)[] } = {}) {
+function stubApi({
+  users = [() => json(200, APPROVERS)],
+  save,
+}: { users?: (() => Response)[]; save?: () => Response } = {}) {
   const saved: ToolRuleInput[] = []
   let userCalls = 0
   const fetch = vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === "POST" || init?.method === "PUT") {
       const body = JSON.parse(String(init.body)) as ToolRuleInput
       saved.push(body)
-      return Promise.resolve(json(200, { ...body, id: "r-1", position: 1 }))
+      return Promise.resolve(save ? save() : json(200, { ...body, id: "r-1", position: 1 }))
     }
     if (url.endsWith("/mcp/connections/c-1/tools")) return Promise.resolve(json(200, TOOLS))
     if (url.endsWith("/assistants")) return Promise.resolve(json(200, []))
@@ -213,5 +216,37 @@ describe("RuleEditor › koşul, etki, kanal", () => {
     await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
     await vi.waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toMatchObject({ effect: "auto", channels: ["task"] })
+  })
+})
+
+describe("RuleEditor › form doğrulaması", () => {
+  it("ad sınırı aşılınca ad alanının altında ileti; kaydedilmez", async () => {
+    const { saved } = stubApi()
+    renderEditor(null)
+    fireEvent.change(screen.getByLabelText("Kural adı"), { target: { value: "x".repeat(81) } })
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    expect(await screen.findByText("En fazla 80 karakter.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Kural adı")).toHaveAttribute("aria-invalid", "true")
+    expect(saved).toHaveLength(0)
+  })
+
+  it("sunucunun alan hatası ilgili alanın altında", async () => {
+    stubApi({
+      save: () =>
+        json(422, {
+          error: {
+            code: "validation_error",
+            message: "raw english",
+            request_id: "r-1",
+            details: [{ field: "message", issue: "too_long" }],
+          },
+        }),
+    })
+    const onDone = renderEditor(null)
+    await userEvent.type(screen.getByLabelText("Kural adı"), "Tutar sınırı")
+    await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
+    expect(await screen.findByText("Geçersiz değer.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Mesaj (isteğe bağlı)")).toHaveAttribute("aria-invalid", "true")
+    expect(onDone).not.toHaveBeenCalled()
   })
 })

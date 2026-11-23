@@ -135,5 +135,10 @@
   "Seçtiğin grupların dışındaki kişilerin sohbetinde, görevinde ve sesli görüşmesinde bu bağlantının araçları asistana verilmez. Gruba açık bağlantı API anahtarıyla kullanılmaz.": "In chats, tasks and voice calls of people outside the selected groups, the agent doesn't get this connection's tools. A connection restricted to groups can't be used with an API key.",
   "Kullananlar: kurumdaki herkes": "Users: everyone in the organization",
   "Kurulamadı": "Setup failed",
-  "Bağlantı kuruluyor; hazır olunca listede durumu güncellenir.": "The connection is being set up; its status updates in the list when ready."
+  "Bağlantı kuruluyor; hazır olunca listede durumu güncellenir.": "The connection is being set up; its status updates in the list when ready.",
+  "Anahtarı ya da belirteci gir.": "Enter the key or token.",
+  "Kullanıcı adını gir (iki nokta ve boşluk olmadan).": "Enter the user name (no colons or spaces).",
+  "MCP adresini gir.": "Enter the MCP address.",
+  "Bu bilgi gerekli.": "This information is required.",
+  "Devam etmek için onay ver.": "Confirm to continue."
 }

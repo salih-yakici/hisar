@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -88,5 +88,36 @@ describe("WebhooksPanel › olay seçimi", () => {
     expect(list).toHaveTextContent("https://app.kurum.test/hook")
     expect(list).toHaveTextContent("Tamamlandı")
     expect(list).not.toHaveTextContent("run.completed")
+  })
+})
+
+describe("WebhooksPanel › form doğrulaması", () => {
+  it("adres sınırı aşılınca eklenemez", async () => {
+    const created = stubApi()
+    renderPanel()
+    const add = await screen.findByRole("button", { name: "Webhook ekle" })
+    fireEvent.change(screen.getByLabelText("Adres"), { target: { value: `https://a.test/${"x".repeat(500)}` } })
+    expect(add).toBeDisabled()
+    expect(created).toHaveLength(0)
+  })
+
+  it("adres genel değilse sunucu hatası adres alanının altında", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) =>
+        Promise.resolve(
+          init?.method === "POST"
+            ? json(422, { error: { code: "url_not_public", message: "raw english", request_id: "r-1" } })
+            : url.endsWith("/tenants/me/webhooks")
+              ? json(200, [])
+              : json(404, {})
+        )
+      )
+    )
+    renderPanel()
+    await userEvent.type(await screen.findByLabelText("Adres"), "https://10.0.0.1/hook")
+    await userEvent.click(screen.getByRole("button", { name: "Webhook ekle" }))
+    expect(await screen.findByText(/Adres genel internetten erişilebilir bir https adresi olmalı/)).toBeInTheDocument()
+    expect(screen.getByLabelText("Adres")).toHaveAttribute("aria-invalid", "true")
   })
 })

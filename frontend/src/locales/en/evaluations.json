@@ -168,5 +168,7 @@
   "deneme {{n}}": "attempt {{n}}",
   "kararsız {{passed}}/{{total}}": "unstable {{passed}}/{{total}}",
   "Ajan katmanının yakaladığı sorunlar: {{list}}": "Issues caught by the agent layer: {{list}}",
-  "Senaryo olarak kaydet": "Record as a scenario"
+  "Senaryo olarak kaydet": "Record as a scenario",
+  "Soruyu yaz.": "Write the question.",
+  "En fazla {{max}} ifade.": "At most {{max}} phrases."
 }

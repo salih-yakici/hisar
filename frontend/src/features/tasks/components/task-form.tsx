@@ -1,7 +1,8 @@
 /** Görev formu (OT O1–O2): ad, yayındaki asistan, talimat, zamanlama kalıbı, kademe (yazma), bildirim, sonuç
  * e-postası (TB3: kurum açtıysa). */
 import { useState } from "react"
-import type { FormEvent } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { FormField } from "@/components/shared/form-field"
@@ -11,12 +12,13 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { useTenantTimezone } from "@/lib/tenant-limits/hooks"
 import type { Task, TaskInput } from "../api"
 import { useCreateTask, useTaskTemplates, useTaskAssistants, useTaskLimits, useUpdateTask } from "../hooks"
 import { DEFAULT_SCHEDULE, fromCron, toCron } from "../schedule"
-import type { Preset, Schedule } from "../schedule"
+import { taskSchema, type TaskFormValues } from "../schemas"
 import { InlineError } from "@/components/shared/inline-error"
 
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const
@@ -34,31 +36,37 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
   const create = useCreateTask()
   const update = useUpdateTask()
   const zone = useTenantTimezone()
-  const [name, setName] = useState(task?.name ?? "")
-  const [assistantId, setAssistantId] = useState(task?.assistant_id ?? "")
-  const [instructions, setInstructions] = useState(task?.instructions ?? "")
-  const [schedule, setSchedule] = useState<Schedule>(task ? fromCron(task.cron) : DEFAULT_SCHEDULE)
-  const [notify, setNotify] = useState<TaskInput["notify"]>(task?.notify ?? "failure")
-  const [level, setLevel] = useState<NonNullable<TaskInput["level"]>>(task?.level ?? 0)
-  const [emailResult, setEmailResult] = useState(task?.email_result ?? false)
+  const form = useForm<TaskFormValues>({
+    resolver: zodResolver(taskSchema),
+    defaultValues: {
+      name: task?.name ?? "",
+      assistant_id: task?.assistant_id ?? "",
+      instructions: task?.instructions ?? "",
+      schedule: task ? fromCron(task.cron) : DEFAULT_SCHEDULE,
+      notify: task?.notify ?? "failure",
+      level: task?.level ?? 0,
+      email_result: task?.email_result ?? false,
+    },
+  })
+  const values = useWatch({ control: form.control }) as TaskFormValues
+  const { errors } = form.formState
+  const schedule = values.schedule
   const limits = useTaskLimits()
   const resultEmailAllowed = limits.data?.limits.find((r) => r.key === "task_result_email")?.value === 1
   const saving = create.isPending || update.isPending
-  const error = create.error ?? update.error
   const templates = useTaskTemplates(!task)
   // Şablonun önerdiği görev metni (GK): yalnızca alan boşken ya da önceki öneri duruyorsa
   const [suggested, setSuggested] = useState("")
   const pickAssistant = (id: string) => {
-    setAssistantId(id)
     if (task) return
     const slug = assistants.data?.find((a) => a.id === id)?.template_slug
     const prompt = templates.data?.find((x) => x.slug === slug)?.task_prompt ?? ""
+    const instructions = form.getValues("instructions")
     if (!instructions.trim() || instructions === suggested) {
-      setInstructions(prompt)
+      form.setValue("instructions", prompt, { shouldDirty: true })
       setSuggested(prompt)
     }
   }
-  const set = (patch: Partial<Schedule>) => setSchedule((s) => ({ ...s, ...patch }))
   const dayLabel: Record<(typeof WEEKDAYS)[number], string> = {
     "1": t("Pazartesi"),
     "2": t("Salı"),
@@ -69,21 +77,25 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
     "7": t("Pazar"),
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
+  const submit = form.handleSubmit(async (v) => {
     const body: TaskInput = {
-      name,
-      assistant_id: assistantId,
-      instructions,
-      cron: toCron(schedule),
-      notify,
-      level,
-      email_result: emailResult && resultEmailAllowed,
+      name: v.name,
+      assistant_id: v.assistant_id,
+      instructions: v.instructions,
+      cron: toCron(v.schedule),
+      notify: v.notify,
+      level: v.level,
+      email_result: v.email_result && resultEmailAllowed,
     }
     try {
       if (task) await update.mutateAsync({ id: task.id, ...body })
       else await create.mutateAsync(body)
-    } catch {
+    } catch (error) {
+      applyServerError(form, error, v.schedule.preset === "custom" ? { task_schedule_invalid: "schedule.cron" } : {}, [
+        "name",
+        "assistant_id",
+        "instructions",
+      ])
       return
     }
     toast.success(
@@ -92,7 +104,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         : t("Görev oluşturuldu. İlk çalışmasını beklemeden “Şimdi çalıştır” ile deneyebilirsin.")
     )
     onDone()
-  }
+  })
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
@@ -104,22 +116,22 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           )}
         </DialogDescription>
       </DialogHeader>
-      <FormField id="task-name" label={t("Görev adı")}>
-        {(aria) => (
-          <Input id="task-name" {...aria} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
-        )}
+      <FormField id="task-name" label={t("Görev adı")} error={errors.name?.message}>
+        {(aria) => <Input id="task-name" {...aria} maxLength={80} {...form.register("name")} />}
       </FormField>
       <FormField
         id="task-assistant"
         label={t("Asistan")}
+        error={errors.assistant_id?.message}
         help={assistants.data?.length === 0 ? t("Yayında asistan yok; önce bir asistanı yayınla.") : undefined}
       >
         {(aria) => (
           <NativeSelect
             id="task-assistant"
             {...aria}
-            value={assistantId}
-            onChange={(e) => pickAssistant(e.target.value)}
+            {...form.register("assistant_id", {
+              onChange: (e: { target: { value: string } }) => pickAssistant(e.target.value),
+            })}
           >
             <NativeSelectOption value="">{t("Seç…")}</NativeSelectOption>
             {(assistants.data ?? []).map((a) => (
@@ -133,19 +145,13 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       <FormField
         id="task-instructions"
         label={t("Görevin işi")}
+        error={errors.instructions?.message}
         help={t(
           "Her çalışmada asistana gönderilir. Asistanın kendi talimatı, skill'leri ve bilgi tabanı zaten uygulanır; burada bu görevde ne yapacağını yaz (ör. “SCRUM projesindeki açık kartları özetle”)."
         )}
       >
         {(aria) => (
-          <Textarea
-            id="task-instructions"
-            {...aria}
-            rows={4}
-            maxLength={4000}
-            value={instructions}
-            onChange={(e) => setInstructions(e.target.value)}
-          />
+          <Textarea id="task-instructions" {...aria} rows={4} maxLength={4000} {...form.register("instructions")} />
         )}
       </FormField>
       <FormField id="task-time" label={t("Ne zaman çalışsın")} help={t("Saatler Türkiye saatiyle.")}>
@@ -153,8 +159,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
           <NativeSelect
             id="task-time"
             {...aria}
-            value={schedule.preset}
-            onChange={(e) => set({ preset: e.target.value as Preset, cron: schedule.cron || toCron(schedule) })}
+            {...form.register("schedule.preset", {
+              // Özel kalıba geçerken önceki kalıbın ifadesi başlangıç olur
+              onChange: () => !schedule.cron && form.setValue("schedule.cron", toCron(schedule)),
+            })}
           >
             <NativeSelectOption value="weekdays">{t("Hafta içi her gün")}</NativeSelectOption>
             <NativeSelectOption value="daily">{t("Her gün")}</NativeSelectOption>
@@ -168,12 +176,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         {schedule.preset === "weekly" && (
           <FormField id="task-day" label={t("Gün")}>
             {(aria) => (
-              <NativeSelect
-                id="task-day"
-                {...aria}
-                value={schedule.weekday}
-                onChange={(e) => set({ weekday: e.target.value })}
-              >
+              <NativeSelect id="task-day" {...aria} {...form.register("schedule.weekday")}>
                 {WEEKDAYS.map((d) => (
                   <NativeSelectOption key={d} value={d}>
                     {dayLabel[d]}
@@ -189,28 +192,29 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             label={t("Saat")}
             help={zone ? t("Kurumun saat diliminde ({{zone}})", { zone }) : undefined}
           >
-            {(aria) => (
-              <Input
-                id="task-hour"
-                {...aria}
-                type="time"
-                value={schedule.time}
-                onChange={(e) => set({ time: e.target.value })}
-              />
-            )}
+            {(aria) => <Input id="task-hour" {...aria} type="time" {...form.register("schedule.time")} />}
           </FormField>
         )}
         {schedule.preset === "hourly" && (
           <FormField id="task-interval" label={t("Kaç saatte bir")}>
             {(aria) => (
-              <Input
-                id="task-interval"
-                {...aria}
-                type="number"
-                min={1}
-                max={24}
-                value={schedule.everyHours}
-                onChange={(e) => set({ everyHours: Math.min(24, Math.max(1, Number(e.target.value) || 1)) })}
+              <Controller
+                control={form.control}
+                name="schedule.everyHours"
+                render={({ field }) => (
+                  <Input
+                    id="task-interval"
+                    {...aria}
+                    type="number"
+                    min={1}
+                    max={24}
+                    ref={field.ref}
+                    name={field.name}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    onChange={(e) => field.onChange(Math.min(24, Math.max(1, Number(e.target.value) || 1)))}
+                  />
+                )}
               />
             )}
           </FormField>
@@ -220,6 +224,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         <FormField
           id="task-cron"
           label={t("Cron ifadesi")}
+          error={errors.schedule?.cron?.message}
           help={t("5 alan: dakika saat gün ay haftanın-günü (ör. “30 8 * * 1-5”). En sık saatte bir.")}
         >
           {(aria) => (
@@ -229,20 +234,21 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
               className="font-mono text-label"
               spellCheck={false}
               translate="no"
-              value={schedule.cron}
               maxLength={100}
-              onChange={(e) => set({ cron: e.target.value })}
+              {...form.register("schedule.cron")}
             />
           )}
         </FormField>
       )}
-      <FormField id="task-level" label={t("Yazma")} help={t(LEVEL_HELP[level])}>
+      <FormField id="task-level" label={t("Yazma")} help={t(LEVEL_HELP[values.level])}>
         {(aria) => (
           <NativeSelect
             id="task-level"
             {...aria}
-            value={String(level)}
-            onChange={(e) => setLevel(Number(e.target.value) as 0 | 1 | 2 | 3 | 4)}
+            value={String(values.level)}
+            onChange={(e) =>
+              form.setValue("level", Number(e.target.value) as TaskFormValues["level"], { shouldDirty: true })
+            }
           >
             <NativeSelectOption value="0">{t("Yalnızca okur")}</NativeSelectOption>
             <NativeSelectOption value="1">{t("Önerir, yazmaz")}</NativeSelectOption>
@@ -258,12 +264,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       </FormField>
       <FormField id="task-notification" label={t("E-posta bildirimi")}>
         {(aria) => (
-          <NativeSelect
-            id="task-notification"
-            {...aria}
-            value={notify}
-            onChange={(e) => setNotify(e.target.value as TaskInput["notify"])}
-          >
+          <NativeSelect id="task-notification" {...aria} {...form.register("notify")}>
             <NativeSelectOption value="failure">{t("Yalnızca başarısız olursa")}</NativeSelectOption>
             <NativeSelectOption value="always">{t("Her çalışmada")}</NativeSelectOption>
             <NativeSelectOption value="none">{t("Gönderme")}</NativeSelectOption>
@@ -286,16 +287,13 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
         <Switch
           id="task-result-email"
           aria-describedby="task-result-email-description"
-          checked={emailResult && resultEmailAllowed}
+          checked={values.email_result && resultEmailAllowed}
           disabled={!resultEmailAllowed}
-          onCheckedChange={setEmailResult}
+          onCheckedChange={(on) => form.setValue("email_result", on, { shouldDirty: true })}
         />
       </div>
-      {error && <InlineError error={error} />}
-      <Button
-        type="submit"
-        disabled={saving || name.trim().length < 2 || !assistantId || !instructions.trim() || !toCron(schedule)}
-      >
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
+      <Button type="submit" disabled={saving || !taskSchema.safeParse(values).success}>
         {saving ? t("Kaydediliyor…") : task ? t("Kaydet") : t("Görevi oluştur")}
       </Button>
     </form>

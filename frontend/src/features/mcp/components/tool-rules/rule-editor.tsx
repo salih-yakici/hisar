@@ -1,7 +1,9 @@
 /** Kural düzenleyici: araç, koşullar (şema alanlarından öneri), etki, asistan ve kanal kapsamı. */
-import { useId, useMemo, useState } from "react"
-import type { FormEvent } from "react"
+import { useId, useMemo } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
 import { PlusIcon, XIcon } from "lucide-react"
+import { useFieldArray, useForm, useWatch } from "react-hook-form"
+import type { Path, PathValue } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { FormField } from "@/components/shared/form-field"
@@ -11,9 +13,11 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
+import { applyServerError } from "@/lib/form-errors"
 import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
-import type { McpConnection, RuleChannel, ToolRule, ToolRuleCondition, ToolRuleInput } from "../../types"
-import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, badNumber, conditionInvalid, schemaFields, valueText } from "./labels"
+import { toolRuleSchemaFor, type ToolRuleFormValues } from "../../schemas"
+import type { McpConnection, RuleChannel, ToolRule, ToolRuleInput } from "../../types"
+import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, schemaFields, valueText } from "./labels"
 import type { Effect, Op } from "./labels"
 import { ApproverPicker } from "./approver-picker"
 import { TryRule } from "./try-rule"
@@ -33,57 +37,69 @@ export function RuleEditor({
   const create = useCreateRule()
   const update = useUpdateRule()
   const assistants = useRuleAssistants()
-  const [name, setName] = useState(rule?.name ?? "")
-  const [connection, setConnection] = useState(rule?.connection ?? connections[0]?.slug ?? "")
-  const [tool, setTool] = useState(rule?.tool ?? ALL)
-  const [conditions, setConditions] = useState<ToolRuleCondition[]>(
-    (rule?.conditions ?? []).map((c) => ({ ...c, value: valueText(c.value) }))
-  )
-  const [effect, setEffect] = useState<Effect>(rule?.effect ?? "deny")
-  const [message, setMessage] = useState(rule?.message ?? "")
-  const [scope, setScope] = useState<string[]>(rule?.assistants ?? [])
-  const [channels, setChannels] = useState<RuleChannel[]>(rule?.channels ?? [])
-  const [approvers, setApprovers] = useState<string[]>(rule?.approvers ?? [])
-  const [touched, setTouched] = useState(false)
-  const conn = connections.find((c) => c.slug === connection) ?? null
+  const form = useForm<ToolRuleFormValues>({
+    defaultValues: {
+      name: rule?.name ?? "",
+      connection: rule?.connection ?? connections[0]?.slug ?? "",
+      tool: rule?.tool ?? ALL,
+      conditions: (rule?.conditions ?? []).map((c) => ({ field: c.field, op: c.op, value: valueText(c.value) })),
+      effect: rule?.effect ?? "deny",
+      message: rule?.message ?? "",
+      assistants: rule?.assistants ?? [],
+      channels: rule?.channels ?? [],
+      approvers: rule?.approvers ?? [],
+    },
+    // Şema araç verisine bağlı (onaylı yazma): her doğrulamada o anki çizimin şeması
+    resolver: (values, context, options) => zodResolver(schema)(values, context, options),
+  })
+  const conditionRows = useFieldArray({ control: form.control, name: "conditions" })
+  const values = useWatch({ control: form.control }) as ToolRuleFormValues
+  const { errors, submitCount } = form.formState
+  const conn = connections.find((c) => c.slug === values.connection) ?? null
   const tools = useMcpTools(conn?.id ?? "")
-  const selected = tools.data?.tools.find((x) => x.name === tool) ?? null
+  const selected = tools.data?.tools.find((x) => x.name === values.tool) ?? null
   const fields = useMemo(() => schemaFields(selected?.input_schema), [selected])
-  const writable = tool === ALL || !!selected?.write_enabled
+  const writable = values.tool === ALL || !!selected?.write_enabled
   // "Görevde kendisi yapsın" (ADR-049 eki): tek onaylı yazma aracı, yalnızca görev kanalı
-  const autoable = tool !== ALL && !!selected?.write_enabled
+  const autoable = values.tool !== ALL && !!selected?.write_enabled
+  const schema = toolRuleSchemaFor({ writable, autoable })
+  const ready = schema.safeParse(values).success
   const save = rule ? update : create
   // Onaylayıcı listesi yüklenemediyse kaydetme engellenir: seçim görünmeden "herkes onaylar"a düşülmez
-  const approverList = useRuleApprovers(effect === "second")
-  const approversMissing = effect === "second" && approverList.isError
+  const approverList = useRuleApprovers(values.effect === "second")
+  const approversMissing = values.effect === "second" && approverList.isError
 
-  const body = (): ToolRuleInput => ({
-    name: name.trim(),
-    connection,
-    tool,
-    conditions: conditions.map((c) => ({ ...c, value: NO_VALUE.includes(c.op) ? null : c.value })),
-    effect,
-    message: message.trim(),
-    assistants: scope,
-    channels: effect === "auto" ? ["task"] : channels,
+  const set = <N extends Path<ToolRuleFormValues>>(name: N, value: PathValue<ToolRuleFormValues, N>) =>
+    form.setValue(name, value, { shouldDirty: true, shouldValidate: submitCount > 0 })
+  const toggle = <N extends "assistants" | "channels" | "approvers">(
+    name: N,
+    value: ToolRuleFormValues[N][number],
+    on: boolean
+  ) => {
+    const cur = values[name] as ToolRuleFormValues[N][number][]
+    set(name, (on ? [...cur, value] : cur.filter((x) => x !== value)) as PathValue<ToolRuleFormValues, N>)
+  }
+
+  const body = (v: ToolRuleFormValues): ToolRuleInput => ({
+    name: v.name.trim(),
+    connection: v.connection,
+    tool: v.tool,
+    conditions: v.conditions.map((c) => ({ ...c, value: NO_VALUE.includes(c.op) ? null : c.value })),
+    effect: v.effect,
+    message: v.message.trim(),
+    assistants: v.assistants,
+    channels: v.effect === "auto" ? ["task"] : (v.channels as RuleChannel[]),
     enabled: rule?.enabled ?? true,
-    approvers: effect === "second" ? approvers : [],
+    approvers: v.effect === "second" ? v.approvers : [],
   })
-  const invalid =
-    !name.trim() ||
-    !connection ||
-    conditions.some(conditionInvalid) ||
-    ((effect === "approve" || effect === "second") && !writable) ||
-    (effect === "auto" && !autoable)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setTouched(true)
-    if (invalid || approversMissing) return
+  const submit = form.handleSubmit(async (v) => {
+    if (approversMissing) return
     let saved: ToolRule
     try {
-      saved = rule ? await update.mutateAsync({ id: rule.id, body: body() }) : await create.mutateAsync(body())
-    } catch {
+      saved = rule ? await update.mutateAsync({ id: rule.id, body: body(v) }) : await create.mutateAsync(body(v))
+    } catch (error) {
+      applyServerError(form, error, {}, ["name", "message"])
       return
     }
     if (isPendingApproval(saved)) {
@@ -94,12 +110,7 @@ export function RuleEditor({
     if (saved.warnings?.length) toast.warning(saved.warnings.join(" · "))
     toast.success(rule ? t("Kural güncellendi.") : t("Kural eklendi."))
     onDone()
-  }
-
-  const setCondition = (i: number, patch: Partial<ToolRuleCondition>) =>
-    setConditions((cur) => cur.map((c, j) => (j === i ? { ...c, ...patch } : c)))
-  const toggle = <T,>(set: (fn: (cur: T[]) => T[]) => void, value: T, on: boolean) =>
-    set((cur) => (on ? [...cur, value] : cur.filter((x) => x !== value)))
+  })
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
@@ -110,14 +121,8 @@ export function RuleEditor({
         </DialogDescription>
       </DialogHeader>
 
-      <FormField
-        id={`${uid}-name`}
-        label={t("Kural adı")}
-        error={touched && !name.trim() ? t("Kurala bir ad ver.") : undefined}
-      >
-        {(aria) => (
-          <Input id={`${uid}-name`} value={name} maxLength={80} onChange={(e) => setName(e.target.value)} {...aria} />
-        )}
+      <FormField id={`${uid}-name`} label={t("Kural adı")} error={errors.name?.message}>
+        {(aria) => <Input id={`${uid}-name`} maxLength={80} {...aria} {...form.register("name")} />}
       </FormField>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -125,12 +130,8 @@ export function RuleEditor({
           {(aria) => (
             <NativeSelect
               id={`${uid}-baglanti`}
-              value={connection}
-              onChange={(e) => {
-                setConnection(e.target.value)
-                setTool(ALL)
-              }}
               {...aria}
+              {...form.register("connection", { onChange: () => set("tool", ALL) })}
             >
               {connections.map((c) => (
                 <NativeSelectOption key={c.id} value={c.slug}>
@@ -142,7 +143,12 @@ export function RuleEditor({
         </FormField>
         <FormField id={`${uid}-tool`} label={t("Araç")}>
           {(aria) => (
-            <NativeSelect id={`${uid}-tool`} value={tool} onChange={(e) => setTool(e.target.value)} {...aria}>
+            <NativeSelect
+              id={`${uid}-tool`}
+              value={values.tool}
+              onChange={(e) => set("tool", e.target.value)}
+              {...aria}
+            >
               <NativeSelectOption value={ALL}>{t("Bütün araçlar")}</NativeSelectOption>
               {(tools.data?.tools ?? []).map((x) => (
                 <NativeSelectOption key={x.name} value={x.name}>
@@ -161,30 +167,30 @@ export function RuleEditor({
             <option key={f} value={f} />
           ))}
         </datalist>
-        {conditions.length === 0 && (
+        {conditionRows.fields.length === 0 && (
           <p className="text-label text-muted-foreground">{t("Koşul yok: sonuç bu aracın her çağrısına uygulanır.")}</p>
         )}
         <ul className="flex flex-col gap-2">
-          {conditions.map((c, i) => {
+          {conditionRows.fields.map((row, i) => {
             const n = i + 1
+            const rowOp = values.conditions[i]?.op ?? row.op
+            const rowErrors = errors.conditions?.[i]
             return (
-              <li key={i} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
+              <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
                 <Input
                   aria-label={t("{{n}}. koşulun alanı", { n })}
                   placeholder={t("alan (ör. gun)")}
                   list={`${uid}-alanlar`}
-                  value={c.field}
                   maxLength={120}
-                  onChange={(e) => setCondition(i, { field: e.target.value })}
-                  aria-invalid={touched && !c.field.trim()}
+                  aria-invalid={!!rowErrors?.field}
                   className="min-w-32 flex-1 font-mono"
                   translate="no"
+                  {...form.register(`conditions.${i}.field`)}
                 />
                 <NativeSelect
                   aria-label={t("{{n}}. koşulun işlemi", { n })}
-                  value={c.op}
-                  onChange={(e) => setCondition(i, { op: e.target.value as Op })}
                   className="w-48"
+                  {...form.register(`conditions.${i}.op`)}
                 >
                   {(Object.keys(OPS) as Op[]).map((op) => (
                     <NativeSelectOption key={op} value={op}>
@@ -192,23 +198,22 @@ export function RuleEditor({
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>
-                {!NO_VALUE.includes(c.op) && (
+                {!NO_VALUE.includes(rowOp) && (
                   <Input
                     aria-label={t("{{n}}. koşulun değeri", { n })}
-                    placeholder={c.op === "in" || c.op === "not_in" ? t("virgülle ayır") : t("değer")}
-                    inputMode={c.op === "lte" || c.op === "gte" ? "decimal" : undefined}
-                    value={String(c.value ?? "")}
-                    maxLength={c.op === "in" || c.op === "not_in" ? 2000 : 200}
-                    onChange={(e) => setCondition(i, { value: e.target.value })}
-                    aria-invalid={touched && (!String(c.value ?? "").trim() || badNumber(c))}
+                    placeholder={rowOp === "in" || rowOp === "not_in" ? t("virgülle ayır") : t("değer")}
+                    inputMode={rowOp === "lte" || rowOp === "gte" ? "decimal" : undefined}
+                    maxLength={rowOp === "in" || rowOp === "not_in" ? 2000 : 200}
+                    aria-invalid={!!rowErrors?.value}
                     className="min-w-32 flex-1"
+                    {...form.register(`conditions.${i}.value`)}
                   />
                 )}
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
-                  onClick={() => setConditions((cur) => cur.filter((_, j) => j !== i))}
+                  onClick={() => conditionRows.remove(i)}
                   aria-label={t("{{n}}. koşulu kaldır", { n })}
                 >
                   <XIcon aria-hidden />
@@ -217,13 +222,15 @@ export function RuleEditor({
             )
           })}
         </ul>
-        {conditions.length < 10 && (
+        {conditionRows.fields.length < 10 && (
           <Button
             type="button"
             size="sm"
             variant="outline"
             className="self-start"
-            onClick={() => setConditions((cur) => [...cur, { field: fields[0] ?? "", op: "eq", value: "" }])}
+            onClick={() =>
+              conditionRows.append({ field: fields[0] ?? "", op: "eq", value: "" }, { shouldFocus: false })
+            }
           >
             <PlusIcon aria-hidden /> {t("Koşul ekle")}
           </Button>
@@ -245,9 +252,9 @@ export function RuleEditor({
                   type="radio"
                   name={`${uid}-result`}
                   className="size-4 accent-[var(--primary)]"
-                  checked={effect === value}
+                  checked={values.effect === value}
                   disabled={disabled}
-                  onChange={() => setEffect(value)}
+                  onChange={() => set("effect", value)}
                 />
                 {t(EFFECTS[value].label)}
               </label>
@@ -255,41 +262,35 @@ export function RuleEditor({
           })}
         </div>
         <p className="text-label text-muted-foreground">
-          {effect === "deny"
+          {values.effect === "deny"
             ? t("Araç çalışmaz; asistan kullanıcıya kuralın mesajını söyler.")
-            : effect === "approve"
+            : values.effect === "approve"
               ? t("Yazma aracı onaysız çalışacak olsa bile (API'de otomatik yazma) önce kullanıcının onayı istenir.")
-              : effect === "second"
+              : values.effect === "second"
                 ? t(
                     "Dört göz: kullanıcı onaylayınca işlem bir de başka bir yöneticinin onayına gider; ikisi onaylamadan çalışmaz ve düzenlenemez. Portal sohbetinde ve görevde geçerli; API ve gömülü pencerede bu işlem yapılmaz."
                   )
-                : effect === "auto"
+                : values.effect === "auto"
                   ? t(
                       "Yalnızca otonom görevlerde ve kademe 3'e onaylanmış görevde: koşula uyan yazma onay beklemeden yapılır. Engelle ve Onay iste kuralları her zaman önce gelir."
                     )
                   : t("Eşleşen çağrı için aşağıdaki kurallara bakılmaz. Olağan izinler (onaylı yazma) değişmez.")}
           {!writable && " " + t("Onay iste yalnızca onaylı yazma için açılmış araçlarda kullanılabilir.")}
         </p>
-        {effect === "second" && <ApproverPicker value={approvers} onChange={setApprovers} />}
+        {values.effect === "second" && (
+          <ApproverPicker value={values.approvers} onChange={(next) => set("approvers", next)} />
+        )}
       </fieldset>
 
       <FormField
         id={`${uid}-mesaj`}
         label={t("Mesaj (isteğe bağlı)")}
+        error={errors.message?.message}
         help={t(
           "Engellenince ya da onay istenirken asistana ve kullanıcıya gösterilir: “5 günden uzun izin için İK'ya yaz.”"
         )}
       >
-        {(aria) => (
-          <Textarea
-            id={`${uid}-mesaj`}
-            value={message}
-            maxLength={300}
-            rows={2}
-            onChange={(e) => setMessage(e.target.value)}
-            {...aria}
-          />
-        )}
+        {(aria) => <Textarea id={`${uid}-mesaj`} maxLength={300} rows={2} {...aria} {...form.register("message")} />}
       </FormField>
 
       <fieldset className="flex flex-col gap-2">
@@ -303,8 +304,8 @@ export function RuleEditor({
               <input
                 type="checkbox"
                 className="size-4 accent-[var(--primary)]"
-                checked={scope.includes(a.slug)}
-                onChange={(e) => toggle(setScope, a.slug, e.target.checked)}
+                checked={values.assistants.includes(a.slug)}
+                onChange={(e) => toggle("assistants", a.slug, e.target.checked)}
               />
               {a.name}
             </label>
@@ -316,9 +317,9 @@ export function RuleEditor({
               <input
                 type="checkbox"
                 className="size-4 accent-[var(--primary)]"
-                checked={effect === "auto" ? c === "task" : channels.includes(c)}
-                disabled={effect === "auto"}
-                onChange={(e) => toggle(setChannels, c, e.target.checked)}
+                checked={values.effect === "auto" ? c === "task" : values.channels.includes(c)}
+                disabled={values.effect === "auto"}
+                onChange={(e) => toggle("channels", c, e.target.checked)}
               />
               {t(CHANNELS[c])}
             </label>
@@ -326,12 +327,18 @@ export function RuleEditor({
         </div>
       </fieldset>
 
-      {!invalid && (
-        <TryRule connection={connection} tool={tool} draft={body()} draftId={rule?.id ?? null} fields={fields} />
+      {ready && (
+        <TryRule
+          connection={values.connection}
+          tool={values.tool}
+          draft={body(values)}
+          draftId={rule?.id ?? null}
+          fields={fields}
+        />
       )}
 
-      {save.isError && <InlineError error={save.error} />}
-      {touched && invalid && (
+      {errors.root && <InlineError>{errors.root.message}</InlineError>}
+      {submitCount > 0 && !ready && (
         <InlineError>{t("Ad, koşul alanları ve değerleri dolu olmalı; “en çok / en az” için sayı gir.")}</InlineError>
       )}
       <Button type="submit" disabled={save.isPending || approversMissing}>

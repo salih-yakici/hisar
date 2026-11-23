@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Controller, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -14,8 +15,9 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { numberFormat } from "@/lib/format"
+import { applyServerError } from "@/lib/form-errors"
 import { useResetTenantLimit, useUpdateTenantLimit } from "../hooks"
+import { limitSchemaFor, type LimitFormValues } from "../schemas"
 import type { OpsLimit } from "../types"
 import { formatLimit, limitLabel } from "@/lib/limits/labels"
 import { InlineError } from "@/components/shared/inline-error"
@@ -35,31 +37,43 @@ export function LimitDialog({
   const { t } = useTranslation()
   const set = useUpdateTenantLimit()
   const back = useResetTenantLimit()
-  const [value, setValue] = useState(String(row.effective))
-  const [reason, setReason] = useState("")
   const mutation = reset ? back : set
-  const parsed = Number(value)
-  const invalid = !reset && (!Number.isInteger(parsed) || parsed < 0 || parsed > row.max_allowed)
-  const short = reason.trim().length < 3
+  const schema = limitSchemaFor(row.max_allowed, reset)
+  const form = useForm<LimitFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { value: String(row.effective), reason: "" },
+  })
+  const values = useWatch({ control: form.control }) as LimitFormValues
+  const live = schema.safeParse(values)
+  const { errors } = form.formState
+  // Değer hatası yazarken görünür (sınır açıklamada); sunucunun alan hatası da aynı yerde
+  const valueError =
+    errors.value?.message ?? (live.success ? undefined : live.error.issues.find((i) => i.path[0] === "value")?.message)
   const label = limitLabel(row.key)
-  const submit = () => {
+  const submit = form.handleSubmit((v) => {
     const done = () => {
       toast.success(t("{{label}} güncellendi.", { label }))
       onClose()
     }
-    if (reset) back.mutate({ slug, key: row.key, reason }, { onSuccess: done })
-    else set.mutate({ slug, key: row.key, value: parsed, reason }, { onSuccess: done })
-  }
+    const onError = (error: unknown) =>
+      applyServerError(
+        form,
+        error,
+        {
+          limit_increase_too_large: "value",
+          limit_above_model_context: "value",
+          limit_invalid_value: "value",
+          limit_reason_required: "reason",
+        },
+        ["value", "reason"]
+      )
+    if (reset) back.mutate({ slug, key: row.key, reason: v.reason }, { onSuccess: done, onError })
+    else set.mutate({ slug, key: row.key, value: Number(v.value), reason: v.reason }, { onSuccess: done, onError })
+  })
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <form
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!invalid && !short) submit()
-          }}
-        >
+        <form className="flex flex-col gap-4" onSubmit={(e) => void submit(e)}>
           <DialogHeader>
             <DialogTitle>{reset ? t("{{label}}: varsayılana dön", { label }) : label}</DialogTitle>
             <DialogDescription>
@@ -74,16 +88,26 @@ export function LimitDialog({
           {!reset && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="limit-value">{t("Yeni değer")}</Label>
-              <Input
-                id="limit-value"
-                inputMode="numeric"
-                value={value}
-                onChange={(e) => setValue(e.target.value.replace(/\D/g, ""))}
-                aria-invalid={invalid}
+              <Controller
+                control={form.control}
+                name="value"
+                render={({ field }) => (
+                  <Input
+                    id="limit-value"
+                    inputMode="numeric"
+                    ref={field.ref}
+                    name={field.name}
+                    value={field.value}
+                    onBlur={field.onBlur}
+                    onChange={(e) => field.onChange(e.target.value.replace(/\D/g, ""))}
+                    aria-invalid={!!valueError}
+                    aria-describedby={valueError ? "limit-value-error" : undefined}
+                  />
+                )}
               />
-              {invalid && (
-                <p className="text-label text-destructive">
-                  {t("0 ile {{max}} arasında tam sayı gir.", { max: numberFormat().format(row.max_allowed) })}
+              {valueError && (
+                <p id="limit-value-error" className="text-label text-destructive">
+                  {valueError}
                 </p>
               )}
             </div>
@@ -93,17 +117,23 @@ export function LimitDialog({
             <Textarea
               id="limit-reason"
               rows={2}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
               placeholder={t("ör. kurum uzun sözleşmelerle çalışıyor, geçmiş kırpılıyor")}
+              aria-invalid={!!errors.reason}
+              aria-describedby={errors.reason ? "limit-reason-error" : undefined}
+              {...form.register("reason")}
             />
+            {errors.reason && (
+              <p id="limit-reason-error" className="text-label text-destructive">
+                {t(errors.reason.message ?? "")}
+              </p>
+            )}
           </div>
-          {mutation.isError && <InlineError error={mutation.error} />}
+          {errors.root && <InlineError>{errors.root.message}</InlineError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("Vazgeç")}
             </Button>
-            <Button type="submit" disabled={invalid || short || mutation.isPending}>
+            <Button type="submit" disabled={!live.success || mutation.isPending}>
               {mutation.isPending ? t("Kaydediliyor…") : t("Kaydet")}
             </Button>
           </DialogFooter>
