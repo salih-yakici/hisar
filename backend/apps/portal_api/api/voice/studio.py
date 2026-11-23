@@ -2,26 +2,30 @@
 API'siyle aynı servisten (`modules/voice`); burada yalnızca portal biçimi. Yetki: kurum üyesi."""
 from __future__ import annotations
 
+from http import HTTPStatus
+
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.wiring.voice import get_speech, get_voice_caller
 from hisar_core.errors import AppError
+from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.contract import DEFAULT_VOICE, Speech, SpeechRequest, TranscriptionRequest, VoiceKind
 
 router = APIRouter(prefix="/voice")
 
 
-class AvailabilityOut(BaseModel):
+class AvailabilityOut(OutModel):
     stt: bool
     tts: bool
 
 
-class VoiceOut(BaseModel):
+class VoiceOut(OutModel):
     id: str
     name: str
     description: str
@@ -35,7 +39,7 @@ class NormalizeIn(BaseModel):
     input: str = Field(min_length=1, max_length=100_000)
 
 
-class ChangeOut(BaseModel):
+class ChangeOut(OutModel):
     start: int
     end: int
     original: str
@@ -43,7 +47,7 @@ class ChangeOut(BaseModel):
     source: str                 # rule · lexicon
 
 
-class NormalizeOut(BaseModel):
+class NormalizeOut(OutModel):
     spoken: str
     changes: list[ChangeOut]
 
@@ -59,23 +63,18 @@ class SpeechIn(BaseModel):
 
 @router.get("/availability", response_model=AvailabilityOut)
 async def availability(_: ApiKeyIdentity = Depends(get_voice_caller), service: Speech = Depends(get_speech)):
-    a = service.availability()
-    return AvailabilityOut(stt=a.stt, tts=a.tts)
+    return AvailabilityOut.model_validate(service.availability())
 
 
 @router.get("/voices", response_model=list[VoiceOut])
 async def voices(caller: ApiKeyIdentity = Depends(get_voice_caller), service: Speech = Depends(get_speech)):
-    return [VoiceOut(id=v.id, name=v.name, description=v.description, tags=list(v.tags), language=v.language,
-                     kind=v.kind, gender=v.gender) for v in await service.voices(caller)]
+    return [VoiceOut.model_validate(v) for v in await service.voices(caller)]
 
 
 @router.post("/normalize", response_model=NormalizeOut)
 async def normalize(body: NormalizeIn, caller: ApiKeyIdentity = Depends(get_voice_caller),
                     service: Speech = Depends(get_speech)):
-    result = await service.normalize(caller, body.input)
-    return NormalizeOut(spoken=result.spoken, changes=[ChangeOut(start=c.start, end=c.end, original=c.original,
-                                                                 spoken=c.spoken, source=c.source)
-                                                       for c in result.changes])
+    return NormalizeOut.model_validate(await service.normalize(caller, body.input))
 
 
 @router.post("/speech", response_class=StreamingResponse, responses={200: {"content": {"audio/wav": {}}}})
@@ -83,7 +82,12 @@ async def speech(body: SpeechIn, caller: ApiKeyIdentity = Depends(get_voice_call
                  service: Speech = Depends(get_speech)):
     audio = await service.synthesize(caller, SpeechRequest(body.input, body.voice, body.response_format, body.speed,
                                                            body.normalize, body.instructions or None))
-    return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose))
+    return audio_response(audio)
+
+
+def audio_response(audio: AudioStream) -> StreamingResponse:
+    """Seslendirme akışı; kaynak akış bitince kapanır."""
+    return StreamingResponse(audio.chunks, HTTPStatus.OK, None, audio.media_type, BackgroundTask(audio.aclose))
 
 
 @router.post(
@@ -109,4 +113,4 @@ async def transcribe(request: Request, caller: ApiKeyIdentity = Depends(get_voic
             prompt=prompt if isinstance(prompt, str) and prompt.strip() else None, timestamps=("segment",)))
     finally:
         await form.close()
-    return Response(transcript.body, media_type=transcript.media_type)
+    return Response(transcript.body, HTTPStatus.OK, None, transcript.media_type)

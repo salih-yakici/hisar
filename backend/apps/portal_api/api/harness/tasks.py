@@ -134,10 +134,9 @@ async def approvals(principal: Principal = Depends(current_principal), svc: Task
         except ValueError:
             continue
         expires = action.get("expires_at")
-        out.append(TaskApprovalOut(run_id=a.run_id, task_id=a.task_id, task_name=a.task_name, action_id=action_id,
-                                   connection=str(action.get("connection") or ""), tool=str(action.get("tool") or ""),
-                                   arguments=action.get("arguments") or {}, expires_at=expires, since=a.since,
-                                   four_eyes=action.get("four_eyes") is True))
+        out.append(TaskApprovalOut.of(a, action_id=action_id, connection=str(action.get("connection") or ""),
+                                      tool=str(action.get("tool") or ""), arguments=action.get("arguments") or {},
+                                      expires_at=expires, four_eyes=action.get("four_eyes") is True))
     return out
 
 

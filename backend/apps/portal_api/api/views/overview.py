@@ -1,9 +1,9 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.dependencies import get_scope, get_service_probe
 from apps.portal_api.views.ports import ServiceProbe
 from apps.portal_api.wiring.transaction import PgTenantScope
@@ -13,13 +13,13 @@ from hisar_core.permissions import Perm
 router = APIRouter()
 
 
-class ServiceStatusOut(BaseModel):
+class ServiceStatusOut(OutModel):
     name: str
     ok: bool
     queue: int | None = None
 
 
-class ActivityOut(BaseModel):
+class ActivityOut(OutModel):
     action: str
     at: datetime
 

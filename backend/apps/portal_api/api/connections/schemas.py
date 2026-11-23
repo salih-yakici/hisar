@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from apps.portal_api.api.schemas import ApiAuth
+from apps.portal_api.api.schemas import ApiAuth, OutModel
 from modules.connections.contract import (
     ApiSourceKind,
     ConnectionKind,
@@ -16,7 +16,7 @@ from modules.connections.contract import (
 )
 
 
-class ToolRuleConditionIO(BaseModel):
+class ToolRuleConditionIO(OutModel):
     field: str = Field(min_length=1, max_length=120)
     op: Literal["eq", "neq", "contains", "not_contains", "starts_with", "in", "not_in", "lte", "gte", "exists",
                 "missing", "matches"]
@@ -38,7 +38,7 @@ class ToolRuleIn(BaseModel):
     approvers: list[UUID] = Field(default_factory=list, max_length=20)
 
 
-class ToolRuleOut(ToolRuleIn):
+class ToolRuleOut(ToolRuleIn, OutModel):
     id: UUID
     position: int
     warnings: list[str] = Field(default_factory=list)   # yalnızca kayıt yanıtında: alan şemada yok vb.
@@ -58,7 +58,7 @@ class ToolRuleTestIn(BaseModel):
     draft_id: UUID | None = None
 
 
-class ToolRuleTestOut(BaseModel):
+class ToolRuleTestOut(OutModel):
     # None: hiçbir kural eşleşmedi (karar değişmez)
     effect: Literal["allow", "approve", "deny", "auto", "second"] | None
     rule_id: UUID | None
@@ -66,7 +66,7 @@ class ToolRuleTestOut(BaseModel):
     message: str | None
 
 
-class McpCatalogOut(BaseModel):
+class McpCatalogOut(OutModel):
     slug: str
     name: str
     vendor: str
@@ -110,11 +110,11 @@ class McpOAuthStartIn(BaseModel):
     return_to: str | None = Field(default=None, max_length=300)
 
 
-class McpOAuthStartOut(BaseModel):
+class McpOAuthStartOut(OutModel):
     authorize_url: str
 
 
-class McpMyLinkOut(BaseModel):
+class McpMyLinkOut(OutModel):
     """Bağlı hesaplarım (KK3): kullanıcı / karma kip bağlantı ve kullanıcının bağlanma zamanı (bağlı değilse boş)."""
     connection_id: UUID
     slug: str
@@ -123,11 +123,11 @@ class McpMyLinkOut(BaseModel):
     linked_at: datetime | None
 
 
-class McpRevokedOut(BaseModel):
+class McpRevokedOut(OutModel):
     count: int
 
 
-class McpConnectionOut(BaseModel):
+class McpConnectionOut(OutModel):
     id: UUID
     slug: str
     name: str
@@ -178,7 +178,7 @@ class ApiSourceIn(BaseModel):
     operations: list[ApiManualOperationIn] = Field(default_factory=list, max_length=200)
 
 
-class ApiOperationOut(BaseModel):
+class ApiOperationOut(OutModel):
     name: str
     method: str
     path: str
@@ -188,7 +188,7 @@ class ApiOperationOut(BaseModel):
     has_body: bool
 
 
-class ApiPreviewOut(BaseModel):
+class ApiPreviewOut(OutModel):
     title: str | None
     version: str | None
     servers: list[str]
@@ -208,7 +208,7 @@ class ApiConnectIn(BaseModel):
     context: str | None = Field(default=None, max_length=1000)
 
 
-class ApiDetailOut(BaseModel):
+class ApiDetailOut(OutModel):
     connection: McpConnectionOut
     auth: ApiAuth
     auth_name: str | None
@@ -229,12 +229,12 @@ class ApiTryIn(BaseModel):
     arguments: dict = Field(default_factory=dict)
 
 
-class ApiTryOut(BaseModel):
+class ApiTryOut(OutModel):
     text: str                   # yanıtın ilk kısmı (loglanmaz)
     is_error: bool
 
 
-class McpToolOut(BaseModel):
+class McpToolOut(OutModel):
     name: str
     title: str | None
     description: str
@@ -246,7 +246,7 @@ class McpToolOut(BaseModel):
     input_schema: dict | None = None  # kural düzenleyicisinde alan önerisi (ADR-049)
 
 
-class McpToolsOut(BaseModel):
+class McpToolsOut(OutModel):
     connection: McpConnectionOut
     tools: list[McpToolOut]
 
@@ -265,23 +265,23 @@ class McpToolsIn(BaseModel):
     write_tools: list[str] | None = Field(default=None, max_length=50)   # yoksa değişmez
 
 
-class LabelTextOut(BaseModel):
+class LabelTextOut(OutModel):
     tr: str
     en: str | None = None
 
 
-class ToolLabelOut(BaseModel):
+class ToolLabelOut(OutModel):
     done: LabelTextOut                    # adım (geçmiş zaman)
     act: LabelTextOut                     # onay kartı başlığı
     arg: str | None = None                # metindeki {{value}} bu bağımsız değişkenden
 
 
-class CardLabelsOut(BaseModel):
+class CardLabelsOut(OutModel):
     tools: dict[str, ToolLabelOut]
     fields: dict[str, LabelTextOut]
 
 
-class ToolLabelsOut(BaseModel):
+class ToolLabelsOut(OutModel):
     """Katalogdaki okunur adlar (adım ve onay kartı); kart anahtarı adımın `catalog` alanı."""
     fields: dict[str, LabelTextOut]       # her sisteme ortak alan adları
     technical: list[str]                  # onay kartında katlanan teknik alanlar

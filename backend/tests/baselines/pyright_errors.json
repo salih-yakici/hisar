@@ -41,9 +41,6 @@
     "HttpServiceProbe.check [reportArgumentType]": 1,
     "HttpServiceProbe.check [reportAssignmentType]": 1
   },
-  "apps/portal_api/api/connections/mcp.py": {
-    "_rule_out [reportArgumentType]": 1
-  },
   "apps/portal_api/api/conversations/chat_io.py": {
     "sse_response.body [reportArgumentType]": 1
   },
@@ -52,9 +49,6 @@
   },
   "apps/portal_api/api/conversations/general_chat.py": {
     "upload_attachment [reportArgumentType]": 1
-  },
-  "apps/portal_api/api/conversations/playground.py": {
-    "models [reportArgumentType]": 1
   },
   "apps/portal_api/api/harness/tasks.py": {
     "autonomy_gate [reportArgumentType]": 2,
@@ -75,7 +69,6 @@
     "me [reportArgumentType]": 1
   },
   "apps/portal_api/api/sandbox/sandbox_domains.py": {
-    "add_many [reportArgumentType]": 1,
     "get_mode [reportArgumentType]": 1,
     "set_mode [reportArgumentType]": 1
   },
@@ -86,14 +79,8 @@
   "apps/portal_api/api/views/overview.py": {
     "activity [reportAttributeAccessIssue]": 1
   },
-  "apps/portal_api/api/views/usage.py": {
-    "value [reportArgumentType]": 3
-  },
   "apps/portal_api/api/voice/batches.py": {
     "add_file [reportArgumentType]": 3
-  },
-  "apps/portal_api/api/voice/calls.py": {
-    "call_detail [reportArgumentType]": 1
   },
   "apps/portal_api/dependencies.py": {
     "get_call_keys [reportArgumentType]": 1,

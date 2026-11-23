@@ -26,7 +26,6 @@ from apps.portal_api.api.connections.schemas import (
     McpToolsIn,
     McpToolsOut,
     ToolLabelsOut,
-    ToolRuleConditionIO,
     ToolRuleIn,
     ToolRuleOut,
     ToolRulesOrderIn,
@@ -64,8 +63,7 @@ router = APIRouter(prefix="/mcp")
 
 def _out(c: McpConnection, linked: int | None = None) -> McpConnectionOut:
     """Sözleşmenin alanları adlarıyla (S10); bağlı kişi sayısı yalnızca kullanıcı / karma kipte."""
-    out = McpConnectionOut.model_validate(c, from_attributes=True)
-    return out.model_copy(update={"linked_users": linked if c.links_users() else None})
+    return McpConnectionOut.of(c, linked_users=linked if c.links_users() else None)
 
 
 def _created(response: Response, c: McpConnection) -> McpConnectionOut:
@@ -77,12 +75,7 @@ def _created(response: Response, c: McpConnection) -> McpConnectionOut:
 
 @router.get("/catalog", response_model=list[McpCatalogOut])
 async def catalog(principal: Principal = Depends(current_principal), svc: McpConnections = Depends(get_mcp_service)):
-    return [McpCatalogOut(slug=c.slug, name=c.name, vendor=c.vendor, category=c.category, hosting=c.hosting,
-                          data_leaves=c.data_leaves, connectable=c.connectable, auth=c.auth,
-                          description=c.description, url=c.url, context_label=c.context_label,
-                          context_placeholder=c.context_placeholder, context_required=c.context_required,
-                          logo=c.logo, skills=list(c.skills))
-            for c in svc.catalog()]
+    return [McpCatalogOut.model_validate(c) for c in svc.catalog()]
 
 
 @router.get("/tool-labels", response_model=ToolLabelsOut)
@@ -105,10 +98,8 @@ async def connect(body: McpConnectIn, response: Response, principal: Principal =
                   svc: McpConnections = Depends(get_mcp_service),
                   idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
     """`Idempotency-Key`: aynı anahtar ve istekle gelen tekrar yeni bağlantı açmaz, ilkinin güncel hâlini döner."""
-    return _created(response, await svc.connect(
-        principal, name=body.name, catalog_slug=body.catalog_slug, url=body.url, auth=body.auth, secret=body.secret,
-        user_id=None, context=body.context, identity_mode=body.identity_mode,
-        oauth_client=body.oauth_client.model_dump() if body.oauth_client else None, idempotency_key=idempotency_key))
+    return _created(response, await svc.connect(principal, **body.model_dump(), user_id=None,
+                                                idempotency_key=idempotency_key))
 
 
 # --- kullanıcı başına OAuth (ADR-072) -------------------------------------------------------------------------
@@ -137,8 +128,7 @@ async def oauth_callback(state: str = "", code: str | None = None, error: str | 
 @router.get("/my-links", response_model=list[McpMyLinkOut])
 async def my_links(principal: Principal = Depends(current_principal), links: McpUserLinks = Depends(get_mcp_links)):
     """Bağlı hesaplarım (KK3, her rol): belirteç ve süresi görünmez."""
-    return [McpMyLinkOut(connection_id=c.id, slug=c.slug, name=c.name, identity_mode=c.identity_mode,
-                         linked_at=at) for c, at in await links.mine(principal)]
+    return [McpMyLinkOut.of(c, connection_id=c.id, linked_at=at) for c, at in await links.mine(principal)]
 
 
 @router.post("/connections/{connection_id}/oauth/revoke-all", response_model=McpRevokedOut)
@@ -161,10 +151,7 @@ async def tools(connection_id: UUID, principal: Principal = Depends(current_prin
     connection, available = await svc.tools(principal, connection_id)
     enabled, writes = set(connection.enabled_tools), set(connection.write_tools)
     return McpToolsOut(connection=_out(connection), tools=[
-        McpToolOut(name=t.name, title=t.title, description=t.description, read_only=t.read_only,
-                   destructive=t.destructive, schema_tokens=t.schema_tokens, enabled=t.name in enabled,
-                   write_enabled=t.name in writes, input_schema=t.input_schema)
-        for t in available])
+        McpToolOut.of(t, enabled=t.name in enabled, write_enabled=t.name in writes) for t in available])
 
 
 @router.put("/connections/{connection_id}/tools", response_model=McpConnectionOut)
@@ -203,12 +190,7 @@ async def delete(connection_id: UUID, principal: Principal = Depends(current_pri
 
 # --- kurum araç kuralları (ADR-049) ---------------------------------------------------------------------------
 def _rule_out(rule: ToolRule, warnings: tuple[str, ...] = ()) -> ToolRuleOut:
-    return ToolRuleOut(id=rule.id, position=rule.position, name=rule.name, connection=rule.connection, tool=rule.tool,
-                       conditions=[ToolRuleConditionIO(field=c.field, op=c.op, value=c.value)  # type: ignore[arg-type]
-                                   for c in rule.conditions],
-                       effect=rule.effect, message=rule.message, assistants=list(rule.assistants),  # type: ignore[arg-type]
-                       channels=list(rule.channels), enabled=rule.enabled,  # type: ignore[arg-type]
-                       approvers=[UUID(a) for a in rule.approvers], warnings=list(warnings))
+    return ToolRuleOut.of(rule, approvers=[UUID(a) for a in rule.approvers], warnings=list(warnings))
 
 
 def _rule_in(body: ToolRuleIn, rule_id: UUID | None = None) -> ToolRule:
@@ -244,8 +226,8 @@ async def test_rules(body: ToolRuleTestIn, principal: Principal = Depends(curren
     """Kaydetmeden dene: örnek girdiyle hangi kural ne der."""
     draft = _rule_in(body.draft, body.draft_id) if body.draft else None
     v = await svc.test(principal, body.connection, body.tool, body.arguments, body.assistant, body.channel, draft)
-    return ToolRuleTestOut(effect=v.effect, rule_id=v.rule.id if v.rule else None,  # type: ignore[arg-type]
-                           rule_name=v.rule.name if v.rule else None, message=v.rule.message if v.rule else None)
+    return ToolRuleTestOut.of(v, rule_id=v.rule.id if v.rule else None, rule_name=v.rule.name if v.rule else None,
+                              message=v.rule.message if v.rule else None)
 
 
 @router.put("/rules/{rule_id}", response_model=ToolRuleOut)
@@ -270,9 +252,7 @@ def _source(body: ApiSourceIn) -> ApiSource:
 
 
 def _op_out(op) -> ApiOperationOut:          # connections'ın işlemi (ApiDetail.operations)
-    return ApiOperationOut(name=op.name, method=op.method, path=op.path, description=op.description,
-                           kind=op.kind, params=[p.name for p in op.params],
-                           has_body=op.body is not None)
+    return ApiOperationOut.of(op, params=[p.name for p in op.params], has_body=op.body is not None)
 
 
 @router.post("/api/preview", response_model=ApiPreviewOut)
@@ -280,8 +260,8 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
                       svc: ApiConnections = Depends(get_api_connections_service)):
     """Kaydetmeden: spec ya da elle uçlardan çıkan işlemler, sınıfları ve uyarılar."""
     r = await svc.preview(principal, _source(body))
-    return ApiPreviewOut(title=r.title, version=r.version, servers=r.servers[:5], warnings=r.warnings[:50],
-                         operations=[_op_out(o) for o in r.operations])
+    return ApiPreviewOut.of(r, servers=r.servers[:5], warnings=r.warnings[:50],
+                            operations=[_op_out(o) for o in r.operations])
 
 
 @router.post("/api/connections", response_model=McpConnectionOut, status_code=201,
@@ -289,19 +269,16 @@ async def api_preview(body: ApiSourceIn, principal: Principal = Depends(current_
 async def api_connect(body: ApiConnectIn, response: Response, principal: Principal = Depends(current_principal),
                       svc: ApiConnections = Depends(get_api_connections_service),
                       idempotency_key: str | None = Header(default=None, min_length=8, max_length=200)):
-    return _created(response, await svc.connect(
-        principal, name=body.name, base_url=body.base_url, auth=body.auth, auth_name=body.auth_name,
-        secret=body.secret, source=_source(body.source), selected=body.selected, kinds=dict(body.kinds),
-        context=body.context, user_id=None, idempotency_key=idempotency_key))
+    return _created(response, await svc.connect(principal, **body.model_dump(exclude={"source"}),
+                                                source=_source(body.source), user_id=None,
+                                                idempotency_key=idempotency_key))
 
 
 @router.get("/api/connections/{connection_id}", response_model=ApiDetailOut)
 async def api_detail(connection_id: UUID, principal: Principal = Depends(current_principal),
                      svc: ApiConnections = Depends(get_api_connections_service)):
     d = await svc.detail(principal, connection_id)
-    return ApiDetailOut(connection=_out(d.connection), auth=d.auth, auth_name=d.auth_name,  # type: ignore[arg-type]
-                        source=d.source, spec_title=d.spec_title, spec_version=d.spec_version,  # type: ignore[arg-type]
-                        operations=[_op_out(o) for o in d.operations])
+    return ApiDetailOut.of(d, connection=_out(d.connection), operations=[_op_out(o) for o in d.operations])
 
 
 @router.put("/api/connections/{connection_id}/credentials", response_model=McpConnectionOut)

@@ -49,8 +49,7 @@ async def upload_attachment(request: Request, raw: bool = False, principal: Prin
     async with single_file(request, ceiling, too_large) as file:
         upload = svc.upload_for_sandbox if raw else svc.upload
         attachment = await upload(principal, file.filename, file.file, file.size)
-    return AttachmentOut(id=attachment.id, filename=attachment.filename, chars=attachment.chars,
-                         truncated=attachment.truncated)
+    return AttachmentOut.model_validate(attachment)
 
 
 @router.delete("/attachments/{attachment_id}", status_code=204)

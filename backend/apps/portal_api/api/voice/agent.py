@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
 from apps.portal_api.api.platform.security import current_principal, current_session, session_id
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
@@ -45,12 +46,12 @@ class RenewIn(BaseModel):
     renew: str
 
 
-class RenewOut(BaseModel):
+class RenewOut(OutModel):
     token: str
     expires_in: int             # sn; voice-agent bitmeden yeniler
 
 
-class SessionOut(BaseModel):
+class SessionOut(OutModel):
     token: str                  # tek kullanımlık bilet (60 sn)
     path: str                   # WebSocket yolu (portal ana makinesinde)
     sample_rate_in: int

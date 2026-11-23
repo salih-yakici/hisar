@@ -8,7 +8,6 @@ from fastapi.responses import JSONResponse
 from apps.portal_api.api.platform.change_schemas import (
     ChangeActionOut,
     ChangeDecisionIn,
-    ChangeItemOut,
     ChangeRequestOut,
 )
 from apps.portal_api.api.platform.security import current_principal
@@ -22,12 +21,8 @@ router = APIRouter(prefix="/change-requests")
 
 
 def change_out(r: ChangeRequest, me: str | None = None) -> ChangeRequestOut:
-    return ChangeRequestOut(id=r.id, kind=r.kind, target=r.target_ref, target_label=r.target_label,
-                            summary=[ChangeItemOut(**c) for c in r.summary], note=r.note,
-                            requested_by=r.requested_by, requester_email=r.requester_email,
-                            status=r.status, decided_by=r.decided_by, decision_note=r.decision_note,
-                            created_at=r.created_at, decided_at=r.decided_at, expires_at=r.expires_at,
-                            mine=me is not None and r.requested_by == me, action=_action(r))
+    # `target_ref` şemada `target` adıyla (alias) okunur
+    return ChangeRequestOut.of(r, target=r.target_ref, mine=me is not None and r.requested_by == me, action=_action(r))
 
 
 def _action(r: ChangeRequest) -> ChangeActionOut | None:

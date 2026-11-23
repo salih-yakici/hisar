@@ -5,12 +5,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.schemas import OutModel
 from modules.studio.contract import SkillKind
 
 ToolScope = Literal["documents", "code", "browser", "browser_write", "connections", "connections_write"]
 
 
-class SkillOut(BaseModel):
+class SkillOut(OutModel):
     """Asistan formunun skill listesi: platform + kurumun yayınlanmış skill'leri (ADR-045)."""
     slug: str
     name: str
@@ -44,7 +45,7 @@ class SkillCreateIn(SkillIn):
     slug: str = Field(min_length=1, max_length=64)
 
 
-class TenantSkillOut(BaseModel):
+class TenantSkillOut(OutModel):
     slug: str
     title: str
     description: str
@@ -61,7 +62,7 @@ class TenantSkillOut(BaseModel):
     changed_at: datetime
 
 
-class SkillVersionOut(BaseModel):
+class SkillVersionOut(OutModel):
     version: int
     note: str
     warnings: int
@@ -80,13 +81,13 @@ class SkillVersionDetailOut(SkillVersionOut):
     tool_scope: list[str] = []
 
 
-class ScanWarningOut(BaseModel):
+class ScanWarningOut(OutModel):
     rule: Literal["override", "role", "hidden", "url", "tools", "secret"]
     where: str
     excerpt: str
 
 
-class SkillUsageOut(BaseModel):
+class SkillUsageOut(OutModel):
     assistant_id: str
     name: str
     in_draft: bool

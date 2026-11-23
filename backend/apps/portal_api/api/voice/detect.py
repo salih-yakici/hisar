@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel
 from starlette.datastructures import UploadFile
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_speech, get_voice_caller
@@ -20,7 +20,7 @@ from modules.voice.contract import Speech, Synthesis, SynthesisChannel
 router = APIRouter(prefix="/voice")
 
 
-class SynthesisOut(BaseModel):
+class SynthesisOut(OutModel):
     id: str
     voice: str
     voice_name: str
@@ -31,7 +31,7 @@ class SynthesisOut(BaseModel):
     created_at: datetime
 
 
-class DetectionOut(BaseModel):
+class DetectionOut(OutModel):
     watermarked: bool
     probability: float
     origin: str                 # tenant · other · unknown · none
@@ -53,8 +53,7 @@ async def people(scope: PgTenantScope, principal: Principal) -> dict[str, str]:
 
 def synthesis_out(s: Synthesis, names: dict[str, str]) -> SynthesisOut:
     actor = names.get(s.actor, s.actor) if s.channel != SynthesisChannel.API else s.actor
-    return SynthesisOut(id=str(s.id), voice=s.voice, voice_name=s.voice_name, channel=s.channel, actor=actor,
-                        chars=s.chars, duration_ms=s.duration_ms, created_at=s.created_at)
+    return SynthesisOut.of(s, id=str(s.id), actor=actor)
 
 
 @router.post(
@@ -76,5 +75,4 @@ async def detect(request: Request, principal: Principal = Depends(current_princi
     finally:
         await form.close()
     names = await people(scope, principal) if result.matches else {}
-    return DetectionOut(watermarked=result.watermarked, probability=result.probability, origin=result.origin,
-                        duration_ms=result.duration_ms, matches=[synthesis_out(m, names) for m in result.matches])
+    return DetectionOut.of(result, matches=[synthesis_out(m, names) for m in result.matches])

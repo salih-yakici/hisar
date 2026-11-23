@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.assistants import assistant_out, definition_out
+from apps.portal_api.api.studio.assistants import assistant_out
 from apps.portal_api.api.studio.schemas import AssistantOut, TemplateUpdateOut, TemplateVersionIn
 from apps.portal_api.wiring.studio import get_assistants_service
 from hisar_core.identity import Principal
@@ -19,9 +19,7 @@ router = APIRouter()
 async def template_update(assistant_id: UUID, principal: Principal = Depends(current_principal),
                           svc: AssistantDefinitions = Depends(get_assistants_service)):
     u = await svc.template_update(principal, assistant_id)
-    return TemplateUpdateOut(template_slug=u.template_slug, template_name=u.template_name,
-                             from_version=u.from_version, to_version=u.to_version,
-                             current=definition_out(u.current), proposed=definition_out(u.proposed))
+    return TemplateUpdateOut.model_validate(u)
 
 
 @router.post("/assistants/{assistant_id}/template-update", response_model=AssistantOut)

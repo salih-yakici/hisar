@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.api.voice.library import VoiceProfileOut, _admin, _out
 from apps.portal_api.wiring.voice import get_design, get_voice_caller
 from hisar_core.identity import Principal
@@ -23,7 +24,7 @@ class CandidatesIn(BaseModel):
     prompt: str | None = Field(default=None, max_length=300)   # deneysel ses tarifi (modele instructions)
 
 
-class CandidateOut(BaseModel):
+class CandidateOut(OutModel):
     id: UUID
     seconds: float
 
@@ -42,7 +43,7 @@ async def candidates(body: CandidatesIn, principal: Principal = Depends(current_
     """Model rastgele sesler üretir (kurumun saatlik sınırı `voice_design_candidates_per_hour`); aday 1 saat geçerli."""
     _admin(principal)
     made = await design.candidates(caller, principal.subject, body.count, body.prompt)
-    return [CandidateOut(id=c.id, seconds=c.seconds) for c in made]
+    return [CandidateOut.model_validate(c) for c in made]
 
 
 @router.get("/candidates/{candidate_id}/audio", response_class=Response,

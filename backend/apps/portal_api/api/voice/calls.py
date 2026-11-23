@@ -8,9 +8,9 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel, Page, offset_page
 from apps.portal_api.api.voice.detect import people, tenant_timezone
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/voice/calls")
 RANGE_MAX_DAYS = 366
 
 
-class CallOut(BaseModel):
+class CallOut(OutModel):
     id: str
     assistant: str
     actor: str
@@ -42,19 +42,19 @@ class CallOut(BaseModel):
     quality_score: float | None
 
 
-class CallPageOut(BaseModel):
+class CallPageOut(OutModel):
     items: list[CallOut]
     total: int
     retention_days: int
 
 
-class PairOut(BaseModel):
+class PairOut(OutModel):
     avg_ms: int | None
     max_ms: int | None
     total_ms: int | None = None  # görüşme boyunca toplam (eski görüşmelerde yok)
 
 
-class TurnOut(BaseModel):
+class TurnOut(OutModel):
     seq: int
     role: Literal["user", "assistant"]
     text: str
@@ -62,7 +62,7 @@ class TurnOut(BaseModel):
     interrupted: bool
 
 
-class CheckOut(BaseModel):
+class CheckOut(OutModel):
     item: str
     result: Literal["uydu", "uymadi", "gecersiz"] | None = None
     evidence: str = ""
@@ -88,21 +88,21 @@ class CallDetailOut(CallOut):
     latency_parts: dict[str, int] | None = None
 
 
-class DayOut(BaseModel):
+class DayOut(OutModel):
     day: date
     calls: int
     errored: int
     left: int = 0                   # hatasız, kullanıcı kapattı
 
 
-class WeekOut(BaseModel):
+class WeekOut(OutModel):
     week: date                      # haftanın pazartesisi
     olumlu: int
     notr: int
     olumsuz: int
 
 
-class FunnelOut(BaseModel):
+class FunnelOut(OutModel):
     started: int
     user_spoke: int
     answered: int
@@ -110,19 +110,19 @@ class FunnelOut(BaseModel):
     positive: int
 
 
-class PctOut(BaseModel):
+class PctOut(OutModel):
     p50_ms: int | None
     p95_ms: int | None
 
 
-class CheckRateOut(BaseModel):
+class CheckRateOut(OutModel):
     item: str
     met: int
     failed: int
     not_applicable: int
 
 
-class CallStatsOut(BaseModel):
+class CallStatsOut(OutModel):
     start: date
     end: date
     calls: int
@@ -174,14 +174,14 @@ async def list_calls(start: date | None = None, end: date | None = None,
                      sentiment: Literal["olumlu", "notr", "olumsuz"] | None = None, errors: bool = False,  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
                      check: str | None = Query(default=None, max_length=200),
                      check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
-                     limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0, le=100_000),
+                     pg: Page = Depends(offset_page(200)),
                      principal: Principal = Depends(current_principal),
                      insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope),
                      limits: TenantLimits = Depends(get_voice_limits)):
     principal.require(Perm.VOICE_CALLS_VIEW)
     s, e = _range(start, end)
     rows, total = await insights.list(principal.tenant_id, CallFilter(
-        s, e, assistant, end_reason, sentiment, errors, check, check_result, limit, offset),
+        s, e, assistant, end_reason, sentiment, errors, check, check_result, pg.limit, pg.offset),
         await tenant_timezone(scope, principal))
     names = await people(scope, principal) if rows else {}
     return CallPageOut(items=[CallOut(**_out(r, names)) for r in rows], total=total,
@@ -200,21 +200,8 @@ async def call_summary(start: date | None = None, end: date | None = None,
     s, e = _range(start, end)
     v = await insights.stats(principal.tenant_id, s, e, await tenant_timezone(scope, principal), assistant, check,
                              check_result)
-    return CallStatsOut(
-        start=s, end=e, calls=v.calls, avg_duration_s=v.avg_duration_s, avg_turns=v.avg_turns,
-        error_rate=v.error_rate, errors_by_stage=v.errors_by_stage, avg_stt_ms=v.avg_stt_ms,
-        avg_llm_ms=v.avg_llm_ms, avg_tts_ms=v.avg_tts_ms, avg_latency_ms=v.avg_latency_ms,
-        avg_interruptions=v.avg_interruptions, talk_user_pct=v.talk_user_pct, talk_bot_pct=v.talk_bot_pct,
-        silence_pct=v.silence_pct, avg_quality=v.avg_quality, analyzed=v.analyzed, end_reasons=v.end_reasons,
-        sentiments=v.sentiments, topics=list(v.topics),
-        checks=[CheckRateOut(item=c.item, met=c.met, failed=c.failed, not_applicable=c.not_applicable)
-                for c in v.checks],
-        daily=[DayOut(day=d.day, calls=d.calls, errored=d.errored, left=d.left) for d in v.daily],
-        funnel=FunnelOut(started=v.funnel.started, user_spoke=v.funnel.user_spoke, answered=v.funnel.answered,
-                         clean=v.funnel.clean, positive=v.funnel.positive),
-        latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
-        weekly=[WeekOut(week=w.week, olumlu=w.olumlu, notr=w.notr, olumsuz=w.olumsuz) for w in v.weekly],
-        avg_totals=v.avg_totals,
+    return CallStatsOut.of(
+        v, start=s, end=e, latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 
@@ -230,11 +217,7 @@ async def call_detail(call_id: UUID, principal: Principal = Depends(current_prin
     checks = [CheckOut(item=str(c.get("item") or ""), result=c.get("result") if c.get("result") in
                        ("uydu", "uymadi", "gecersiz") else None, evidence=str(c.get("evidence") or ""),
                        turn=c.get("turn") if isinstance(c.get("turn"), int) else None) for c in d.checklist]
-    return CallDetailOut(
-        **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1], total_ms=d.totals[0]),
+    return CallDetailOut.of(
+        d, **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1], total_ms=d.totals[0]),
         llm=PairOut(avg_ms=d.llm[0], max_ms=d.llm[1], total_ms=d.totals[1]),
-        tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1], total_ms=d.totals[2]),
-        user_talk_s=d.user_talk_s, bot_talk_s=d.bot_talk_s, latency_p95_ms=d.latency_p95_ms, summary=d.summary,
-        topics=list(d.topics), reason=d.reason, checklist=checks, analysis_error=d.analysis_error, purged=d.purged,
-        transcript=[TurnOut(seq=t.seq, role=t.role, text=t.text, at_ms=t.at_ms, interrupted=t.interrupted)
-                    for t in d.turns], latency_parts=d.latency_parts)
+        tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1], total_ms=d.totals[2]), checklist=checks, transcript=d.turns)

@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.wiring.voice import get_lexicon
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
@@ -25,7 +26,7 @@ class LexiconIn(BaseModel):
     note: str | None = Field(default=None, max_length=400)
 
 
-class LexiconOut(BaseModel):
+class LexiconOut(OutModel):
     id: UUID
     kind: LexiconKind
     term: str
@@ -37,8 +38,7 @@ class LexiconOut(BaseModel):
 
 
 def _out(e: LexiconEntry) -> LexiconOut:
-    return LexiconOut(id=e.id, kind=e.kind, term=e.term, reading=e.reading, case_sensitive=e.case_sensitive,
-                      note=e.note, created_by=e.created_by, updated_at=e.updated_at)
+    return LexiconOut.model_validate(e)
 
 
 def _input(body: LexiconIn) -> LexiconInput:

@@ -21,10 +21,7 @@ from apps.portal_api.api.studio.schemas import (
     AssistantView,
     AvatarPresetIn,
     DefinitionIO,
-    DelegateIO,
-    EvaluationOut,
     TemplateOut,
-    VoiceChannelIO,
 )
 from apps.portal_api.api.uploads import UPLOAD_BODY, single_file
 from apps.portal_api.api.views.usage import insights_out
@@ -48,9 +45,7 @@ from modules.studio.contract import (
     AssistantDefinitions,
     AssistantLevels,
     Definition,
-    Delegate,
     Template,
-    VoiceChannel,
     access_level,
     available_update,
     can_change_access,
@@ -60,56 +55,28 @@ from modules.studio.contract import (
 router = APIRouter()
 
 
-def definition_out(d: Definition) -> DefinitionIO:
-    return DefinitionIO(model=d.model, system_prompt=d.system_prompt, tools=list(d.tools),
-                        temperature=d.temperature, output_format=d.output_format,  # type: ignore[arg-type]
-                        max_tool_calls=d.max_tool_calls, skills=list(d.skills), mcp=list(d.mcp),
-                        stream=d.stream, mcp_write=d.mcp_write, code_exec=d.code_exec,
-                        api_write=d.api_write, api_auto_tools=list(d.api_auto_tools),  # type: ignore[arg-type]
-                        delegates=[DelegateIO(assistant=x.assistant, when=x.when) for x in d.delegates],
-                        code_network=d.code_network, planning=d.planning, task_memory=d.task_memory,
-                        browser=d.browser, browser_read_only=d.browser_read_only, subtasks=d.subtasks,
-                        plan_approval=d.plan_approval, user_memory=d.user_memory, assistant_memory=d.assistant_memory,
-                        voice=VoiceChannelIO(**d.voice.to_dict()) if d.voice else None)
-
-
 def _action(body: AssistantChatIn) -> dict | None:
     """Onay kartındaki karar (ADR-040; OT O4 düzenle / not düş): olduğu gibi, boş alanlar olmadan."""
     return body.action.model_dump(mode="json", exclude_none=True) if body.action else None
 
 
 def _definition_in(d: DefinitionIO) -> Definition:
-    return Definition(d.model, d.system_prompt, tuple(d.tools), d.temperature, d.output_format, d.max_tool_calls,
-                      tuple(d.skills), tuple(d.mcp), d.stream, d.mcp_write, d.code_exec,
-                      d.api_write, tuple(d.api_auto_tools),
-                      tuple(Delegate(x.assistant, x.when) for x in d.delegates), code_network=d.code_network,
-                      planning=d.planning, task_memory=d.task_memory, browser=d.browser,
-                      browser_read_only=d.browser_read_only, subtasks=d.subtasks, plan_approval=d.plan_approval,
-                      user_memory=d.user_memory,
-                      assistant_memory=d.assistant_memory,
-                      voice=VoiceChannel.from_dict(d.voice.model_dump()) if d.voice else None)
+    return Definition.from_dict(d.model_dump())
 
 
 
 
 def template_out(t: Template) -> TemplateOut:
-    return TemplateOut(slug=t.slug, version=t.version, name=t.name, description=t.description,
-                       document_types=list(t.document_types), example_questions=list(t.example_questions),
-                       verified=t.verified, definition=definition_out(t.definition), category=t.category,
-                       task_prompt=t.task_prompt,
-                       evaluation=EvaluationOut(passed=t.evaluation.passed, total=t.evaluation.total,
-                                                date=t.evaluation.date) if t.evaluation else None,
-                       published_at=t.published_at)
+    return TemplateOut.model_validate(t)
 
 
-def _card(a: Assistant, catalog: dict[str, Template]) -> dict:
+def _card(a: Assistant, catalog: dict[str, Template]) -> dict[str, object]:
+    """Vitrinin görünümden adı ya da biçimi değişen alanları (aynı adlılar `from_attributes` ile)."""
     template = catalog.get(a.template_slug or "")
-    return dict(id=a.id, slug=a.slug, model_name=f"assistant:{a.slug}", name=a.name, description=a.description,
-                template_slug=a.template_slug, template_name=template.name if template else None,
-                verified=is_verified(a, catalog), avatar=a.avatar, published_version=a.published_version,
-                published_at=a.published_at, archived_at=a.archived_at, voice=a.published_voice,
-                code_exec=a.published_code_exec,          # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
-                example_questions=list(template.example_questions) if template else [])
+    return {"model_name": f"assistant:{a.slug}", "template_name": template.name if template else None,
+            "verified": is_verified(a, catalog), "voice": a.published_voice,
+            "code_exec": a.published_code_exec,     # vitrin: sohbetin çalıştırdığı yayın sürümü (taslak değil)
+            "example_questions": list(template.example_questions) if template else []}
 
 
 def assistant_view(a: Assistant, catalog: dict[str, Template],
@@ -118,7 +85,7 @@ def assistant_view(a: Assistant, catalog: dict[str, Template],
     level = access_level(principal, a)
     assert level is not None                     # servis yalnızca kullanabildiğini döner
     if level < Level.VIEW:
-        return AssistantShowcaseOut(**_card(a, catalog), access="use")
+        return AssistantShowcaseOut.of(a, **_card(a, catalog), access="use")
     return assistant_out(a, catalog, principal)
 
 
@@ -127,15 +94,11 @@ def assistant_out(a: Assistant, catalog: dict[str, Template], principal: Princip
     level = access_level(principal, a)
     assert level is not None and level >= Level.VIEW
     groups = can_change_access(principal)        # kademe grupları yalnızca erişimi değiştirebilene
-    return AssistantOut(**_card(a, catalog), access=level.name.lower(),  # type: ignore[arg-type]
-                        definition=definition_out(a.definition), collection_ids=list(a.collection_ids),
-                        created_at=a.created_at, updated_at=a.updated_at,
-                        has_unpublished_changes=a.has_unpublished_changes, draft_changed_at=a.draft_changed_at,
-                        test_version=a.test_version, allowed_groups=list(a.allowed_groups),
-                        view_groups=list(a.view_groups) if groups else None,
-                        edit_groups=list(a.edit_groups) if groups else None,
-                        delete_groups=list(a.delete_groups) if groups else None,
-                        template_update=available_update(a, catalog.get(a.template_slug or "")))
+    return AssistantOut.of(a, **_card(a, catalog), access=level.name.lower(),
+                           view_groups=a.view_groups if groups else None,
+                           edit_groups=a.edit_groups if groups else None,
+                           delete_groups=a.delete_groups if groups else None,
+                           template_update=available_update(a, catalog.get(a.template_slug or "")))
 
 
 async def tenant_templates(principal: Principal = Depends(current_principal),
@@ -215,8 +178,7 @@ async def set_access(assistant_id: UUID, body: AssistantAccessIn, principal: Pri
 async def archive_impact(assistant_id: UUID, principal: Principal = Depends(current_principal),
                          svc: AssistantArchiving = Depends(get_archive_service)):
     impact = await svc.impact(principal, assistant_id)
-    return ArchiveImpactOut(busy_runs=impact.busy_runs, tasks=impact.tasks, delegated_by=list(impact.delegated_by),
-                            embed_enabled=impact.embed_enabled, api_calls_30d=impact.api_calls_30d)
+    return ArchiveImpactOut.model_validate(impact)
 
 
 @router.post("/assistants/{assistant_id}/archive", status_code=204)

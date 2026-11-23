@@ -8,9 +8,7 @@ from fastapi import APIRouter, Depends, Response
 from apps.portal_api.api.conversations.schemas import (
     AttachmentOut,
     ChatActionOut,
-    ChatFileOut,
     ChatPendingActionOut,
-    ChatSourceOut,
     ConversationDetailOut,
     ConversationMessageOut,
     ConversationOut,
@@ -38,9 +36,7 @@ router = APIRouter(prefix="/conversations")
 
 def _out(c: Conversation) -> ConversationOut:
     name = GENERAL_NAME if c.target.kind == TargetKind.GENERAL else c.target_name
-    return ConversationOut(id=c.id, target_kind=c.target.kind, target_id=c.target.id, target_name=name,
-                           title=c.title, message_count=c.message_count, created_at=c.created_at,
-                           updated_at=c.updated_at)
+    return ConversationOut.of(c, target_kind=c.target.kind, target_id=c.target.id, target_name=name)
 
 
 @router.get("", response_model=list[ConversationOut])
@@ -59,7 +55,7 @@ async def list_conversations(assistant_id: UUID | None = None, collection_id: UU
 
 
 def _feedback_out(f: Feedback | None) -> FeedbackOut | None:
-    return FeedbackOut(rating=f.rating, reason=f.reason, note=f.note, shared=f.shared) if f else None
+    return FeedbackOut.model_validate(f) if f else None
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetailOut)
@@ -70,14 +66,10 @@ async def get_conversation(conversation_id: UUID, principal: Principal = Depends
     given = await feedback.for_conversation(principal, conversation.id)
     attached: dict[int, list[AttachmentOut]] = {}
     for a in await svc.attachments(principal, conversation.id):
-        attached.setdefault(a.message_seq, []).append(
-            AttachmentOut(id=a.id, filename=a.filename, chars=a.chars, truncated=a.truncated))
+        attached.setdefault(a.message_seq, []).append(AttachmentOut.model_validate(a))
     return ConversationDetailOut(conversation=_out(conversation), messages=[
-        ConversationMessageOut(seq=m.seq, role=m.role, content=m.content, created_at=m.created_at,
-                               sources=[ChatSourceOut(**s) for s in m.sources],
-                               feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
-                               pending_action=_stored_pending(m.action), action=_stored_decision(m.action),
-                               files=[ChatFileOut(**f) for f in m.files])
+        ConversationMessageOut.of(m, feedback=_feedback_out(given.get(m.seq)), attachments=attached.get(m.seq, []),
+                                  pending_action=_stored_pending(m.action), action=_stored_decision(m.action))
         for m in messages])
 
 

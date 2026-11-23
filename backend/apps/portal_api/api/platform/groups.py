@@ -30,7 +30,7 @@ router = APIRouter(prefix="/settings/groups")
 
 
 def group_out(g: TenantGroup) -> GroupOut:
-    return GroupOut(name=g.name, parent=g.parent, roles=[TenantRole(r).key for r in g.roles])
+    return GroupOut.of(g, roles=[TenantRole(r).key for r in g.roles])
 
 
 @router.get("", response_model=list[GroupOut])
@@ -71,9 +71,8 @@ async def set_roles(name: str, body: GroupRolesIn, principal: Principal = Depend
 
 
 def sso_out(s: GroupSso) -> GroupSsoOut:
-    rules = [SsoRuleIO(conditions=[SsoConditionIO(claim=c.claim, value=c.value) for c in r]) for r in s.rules]
-    return GroupSsoOut(available=s.available, claim=s.claim, values=list(s.values), max_values=s.max_values,
-                       rules=rules, max_conditions=s.max_conditions)
+    return GroupSsoOut.of(s, rules=[SsoRuleIO(conditions=[SsoConditionIO.model_validate(c) for c in r])
+                                    for r in s.rules])
 
 
 @router.get("/{name:path}/sso", response_model=GroupSsoOut)
@@ -89,7 +88,7 @@ async def set_sso(name: str, body: GroupSsoIn, principal: Principal = Depends(cu
     """`rules` eşlemenin tamamı olur (boş = eşleme yok); `values` yalnızca grup talebi değerlerini değiştirir. Kişinin
     bir sonraki SSO girişinde uygulanır."""
     rules = [[(c.claim, c.value) for c in r.conditions] for r in body.rules] if body.rules is not None else None
-    return sso_out(await svc.set_sso(principal, name, rules=rules, values=body.values))
+    return sso_out(await svc.set_sso(principal, name, rules, body.values))
 
 
 @router.delete("/{name:path}", status_code=204)

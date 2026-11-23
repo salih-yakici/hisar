@@ -5,13 +5,14 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.schemas import OutModel
 from modules.knowledge.contract import DocumentStatus
 
 Access = Literal["use", "view", "edit", "delete"]
 _GROUPS = Field(default=None, max_length=200)          # kademe başına; sınır resource_groups_max (serviste)
 
 
-class CollectionOut(BaseModel):
+class CollectionOut(OutModel):
     id: UUID
     name: str
     description: str | None
@@ -31,7 +32,7 @@ class CollectionOut(BaseModel):
     updated_at: datetime
 
 
-class CollectionImpactOut(BaseModel):
+class CollectionImpactOut(OutModel):
     """Arşivlemeden / kalıcı silmeden önce etki (YT3 K12 b). `searches_30d` tutulmuyor (arama kaydı yok): null."""
     assistants: list[str]
     documents: int
@@ -65,7 +66,7 @@ class SearchIn(BaseModel):
     top_k: int = Field(default=8, ge=1, le=20)
 
 
-class SearchChunkOut(BaseModel):
+class SearchChunkOut(OutModel):
     content: str
     document_id: UUID
     filename: str
@@ -75,11 +76,11 @@ class SearchChunkOut(BaseModel):
     score: float
 
 
-class SearchOut(BaseModel):
+class SearchOut(OutModel):
     chunks: list[SearchChunkOut]
 
 
-class DocumentOut(BaseModel):
+class DocumentOut(OutModel):
     id: UUID
     collection_id: UUID
     filename: str
@@ -96,26 +97,26 @@ class DocumentOut(BaseModel):
     deleted_at: datetime | None = None   # YT3 K12 c: Silinenler'de (geri alınır)
 
 
-class DocumentSectionOut(BaseModel):
+class DocumentSectionOut(OutModel):
     heading_path: list[str]
     page_from: int | None
     page_to: int | None
     content: str
 
 
-class DocumentContentOut(BaseModel):
+class DocumentContentOut(OutModel):
     document: DocumentOut
     sections: list[DocumentSectionOut]
     truncated: bool         # parça sayısı document_view_max_sections'ı aştı
 
 
-class DocumentUploadOut(BaseModel):
+class DocumentUploadOut(OutModel):
     document: DocumentOut
     replaced: bool
     unchanged: bool
 
 
-class TrashOut(BaseModel):
+class TrashOut(OutModel):
     """Silinenler: süre (`deleted_retention_days`) dolunca süpürücü kalıcı siler."""
     retention_days: int
     documents: list[DocumentOut]

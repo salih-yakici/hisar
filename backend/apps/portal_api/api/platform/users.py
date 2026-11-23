@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
@@ -24,8 +25,7 @@ router = APIRouter(prefix="/users")
 
 
 def user_out(u: User) -> UserOut:
-    return UserOut(id=u.id, email=u.email, role=u.role, groups=list(u.groups),
-                   permissions=sorted(u.effective_permissions))
+    return UserOut.of(u, permissions=sorted(u.effective_permissions))
 
 
 @router.get("", response_model=list[UserOut])
@@ -57,12 +57,10 @@ async def access(user_id: UUID, principal: Principal = Depends(current_principal
                  svc: RolesService = Depends(get_roles_service)):
     """"Neden yetkili" (YT2): kişinin rolleri, grupları ve her iznin kaynağı (Keycloak'tan)."""
     found = await svc.access(principal, user_id)
-    return UserAccessOut(
-        roles=[GrantOut(role=g.role, key=TenantRole(g.role).key, group=g.group, default=g.default)
-               for g in found.roles],
-        groups=list(found.groups),
-        permissions=[PermissionAccessOut(name=name, sources=[
-            PermissionSourceOut(role=s.grant.role, group=s.grant.group, default=s.grant.default,
-                                implied_by=s.implied_by) for s in sources]) for name, sources in found.permissions],
-        resources=[ResourceAccessOut(kind=r.kind, id=r.id, name=r.name, level=r.level.name.lower(), via=list(r.via))  # type: ignore[arg-type]
-                   for r in found.resources])
+    return UserAccessOut.of(
+        found,
+        roles=[GrantOut.of(TenantRole(g.role), **asdict(g)) for g in found.roles],   # anahtar rolden, kalanı Grant'tan
+        # izin kaynağı: rolün geliş yolu (`grant`) + kapsayan izin
+        permissions=[PermissionAccessOut(name=name, sources=[PermissionSourceOut.of(s, **asdict(s.grant))
+                                                             for s in sources]) for name, sources in found.permissions],
+        resources=[ResourceAccessOut.of(r, level=r.level.name.lower()) for r in found.resources])

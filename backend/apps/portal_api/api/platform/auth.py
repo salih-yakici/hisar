@@ -4,7 +4,7 @@ from urllib.parse import parse_qs
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from apps.portal_api.api.platform.schemas import FeaturesOut, MeOut, SignupOut, TenantOut
+from apps.portal_api.api.platform.schemas import MeOut
 from apps.portal_api.api.platform.security import (
     client_ip,
     fresh_session,
@@ -105,14 +105,5 @@ async def backchannel_logout(request: Request, auth: LoginService = Depends(get_
 async def me(session: SessionData = Depends(fresh_session), svc: MeService = Depends(get_me_service),
              features: dict[str, bool] = Depends(get_features)):
     view = await svc.describe(session)
-    return MeOut(
-        email=view.email,
-        email_verified=view.email_verified,
-        tenant=TenantOut(**view.tenant.__dict__) if view.tenant else None,
-        role=view.role,
-        permissions=sorted(expand(session.permissions)),
-        signup=SignupOut(tenant_id=view.signup.tenant_id, slug=view.signup.slug, status=view.signup.status)
-        if view.signup else None,
-        features=FeaturesOut(**features),
-        currency=get_model_catalog().currency,
-    )
+    currency = get_model_catalog().currency
+    return MeOut.of(view, permissions=sorted(expand(session.permissions)), features=features, currency=currency)

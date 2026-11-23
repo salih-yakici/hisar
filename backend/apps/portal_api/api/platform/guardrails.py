@@ -1,10 +1,9 @@
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.platform.schemas import (
-    GuardrailCustomRuleIO,
     GuardrailEntityOut,
-    GuardrailFindingOut,
-    GuardrailPackOut,
     GuardrailPreviewIn,
     GuardrailPreviewOut,
     GuardrailsIn,
@@ -20,22 +19,16 @@ router = APIRouter(prefix="/guardrails")
 
 
 def _settings_in(body: GuardrailsIn) -> GuardrailSettings:
-    return GuardrailSettings(
-        enabled=body.enabled, scan_output=body.scan_output, scan_documents=body.scan_documents,
-        entities={k: EntityRule(v.enabled, v.action) for k, v in body.entities.items()},
-        custom=tuple(CustomRule(c.kind, c.label, c.value, c.action) for c in body.custom))
+    return GuardrailSettings(body.enabled, {k: EntityRule(v.enabled, v.action) for k, v in body.entities.items()},
+                             tuple(CustomRule(c.kind, c.label, c.value, c.action) for c in body.custom),
+                             body.scan_output, body.scan_documents)
 
 
 def _out(state: GuardrailState, pack: Pack) -> GuardrailsOut:
-    s = state.settings
-    return GuardrailsOut(
-        enabled=s.enabled, scan_output=s.scan_output, scan_documents=s.scan_documents,
-        entities=[GuardrailEntityOut(slug=e.slug, name=e.name, label=e.label, description=e.description,
-                                     default_enabled=e.default_enabled, enabled=s.entities[e.slug].enabled,
-                                     action=s.entities[e.slug].action) for e in pack.entities],
-        custom=[GuardrailCustomRuleIO(kind=c.kind, label=c.label, value=c.value, action=c.action) for c in s.custom],
-        pack=GuardrailPackOut(name=pack.name, version=pack.version, description=pack.description),
-        applied_at=state.applied_at, max_rules=state.max_rules)
+    """Ayarlar `state.settings`'ten; varlığın açıklaması paketten, açık / eylem kurumun kuralından."""
+    s, applied_at, max_rules = state.settings, state.applied_at, state.max_rules
+    return GuardrailsOut.of(s, entities=[GuardrailEntityOut.of(e, **asdict(s.entities[e.slug])) for e in pack.entities],
+                            pack=pack, applied_at=applied_at, max_rules=max_rules)
 
 
 @router.get("", response_model=GuardrailsOut)
@@ -54,6 +47,4 @@ async def save(body: GuardrailsIn, principal: Principal = Depends(current_princi
 async def preview(body: GuardrailPreviewIn, principal: Principal = Depends(current_principal),
                   svc: GuardrailsService = Depends(get_guardrails_service)):
     result = await svc.preview(principal, _settings_in(body.settings), body.text)
-    return GuardrailPreviewOut(text=result.text, blocked_by=result.blocked_by,
-                               findings=[GuardrailFindingOut(label=f.label, count=f.count, action=f.action)
-                                         for f in result.findings])
+    return GuardrailPreviewOut.model_validate(result)

@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.schemas import OutModel
 from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStatus
 
 
@@ -13,7 +14,7 @@ class WebhookIn(BaseModel):
     events: list[Literal["run.requires_action", "run.completed", "run.failed"]] = Field(min_length=1, max_length=3)
 
 
-class WebhookOut(BaseModel):
+class WebhookOut(OutModel):
     id: UUID
     url: str
     events: list[str]
@@ -29,11 +30,11 @@ class WebhookCreatedOut(WebhookOut):
     secret: str                     # imza sırrı: yalnızca bir kez döner
 
 
-class WebhookSecretOut(BaseModel):
+class WebhookSecretOut(OutModel):
     secret: str
 
 
-class WebhookDeliveryOut(BaseModel):
+class WebhookDeliveryOut(OutModel):
     id: UUID
     event: str
     status: DeliveryStatus
@@ -55,7 +56,7 @@ class TaskIn(BaseModel):
     email_result: bool = False         # TB3: tamamlanan koşunun cevabı (maskeli) sahibine e-postayla; kurum açmalı
 
 
-class TaskOut(BaseModel):
+class TaskOut(OutModel):
     id: UUID
     name: str
     assistant_id: UUID
@@ -80,7 +81,7 @@ class TaskOut(BaseModel):
     auto_paused: bool = False         # kendiliğinden durdu (elle değil): portal zilinde "Görev durdu"
 
 
-class TaskRunOut(BaseModel):
+class TaskRunOut(OutModel):
     id: UUID
     status: AgentRunStatus
     created_at: datetime
@@ -92,7 +93,7 @@ class TaskRunOut(BaseModel):
     auto: list[str] = []             # kademe 3: görevin kendisi yaptığı yazmalar (adım adı)
 
 
-class TaskTranscriptOut(BaseModel):
+class TaskTranscriptOut(OutModel):
     status: AgentRunStatus
     steps: list[dict] = []           # araç adımları (`arguments`, iç içe `steps`, sürende `running`)
     answer: str | None = None
@@ -101,11 +102,11 @@ class TaskTranscriptOut(BaseModel):
     sources: list[dict] = []         # cevaptaki [n] atıflarının kaynakları (sohbetteki gibi)
 
 
-class TasksStoppedOut(BaseModel):
+class TasksStoppedOut(OutModel):
     count: int
 
 
-class TaskApprovalOut(BaseModel):
+class TaskApprovalOut(OutModel):
     """Onay kutusu (OT O2): görevin onay bekleyen işlemi; argümanlar sahibinin kendi verisi."""
     run_id: UUID
     task_id: UUID
@@ -123,24 +124,24 @@ class TaskTriggerIn(BaseModel):
     mode: Literal["signed", "secret_url", "none"]
 
 
-class TaskTriggerOut(BaseModel):
+class TaskTriggerOut(OutModel):
     """İmza sırrı ya da gizli adres yalnızca bu yanıtta (OT O2)."""
     mode: Literal["signed", "secret_url", "none"]
     url: str | None = None
     secret: str | None = None
 
 
-class TaskEventOut(BaseModel):
+class TaskEventOut(OutModel):
     event_id: UUID
 
 
-class TaskGateCheckOut(BaseModel):
+class TaskGateCheckOut(OutModel):
     key: Literal["rules", "eval", "cases", "identity", "history", "org"]
     ok: bool
     detail: str
 
 
-class TaskAutonomyOut(BaseModel):
+class TaskAutonomyOut(OutModel):
     """Kademe 3'ün kapısı (OT O3): satırlar; hepsi tutarsa sahibi dört göz isteği açabilir."""
     target_level: Literal[3, 4] = 3          # kapının hedefi: görev < 3 ise 3, 3–4 ise 4
     checks: list[TaskGateCheckOut]
@@ -157,14 +158,14 @@ class TaskSettingsIn(BaseModel):
     full_autonomy: bool
 
 
-class TaskSettingsOut(BaseModel):
+class TaskSettingsOut(OutModel):
     """Kurumun görev ayarı (OT O4): tam otonomi izni (yalnızca owner değiştirir) ve platformun izni."""
     full_autonomy: bool
     platform_allows: bool
     lowered: int = 0                          # kapatınca kademe 3'e inen görev sayısı
 
 
-class TaskLimitOut(BaseModel):
+class TaskLimitOut(OutModel):
     """Kurumun görev ayarı (OT O4 §10): değer, varsayılan, platform aralığı, kurum değiştirebilir mi, kimin koyduğu."""
     key: str
     group: Literal["level3", "level4", "guard", "email", "platform"]
@@ -176,7 +177,7 @@ class TaskLimitOut(BaseModel):
     set_by: Literal["tenant", "operator"] | None
 
 
-class TaskLimitsOut(BaseModel):
+class TaskLimitsOut(OutModel):
     limits: list[TaskLimitOut]
     autonomous_tasks: int                    # kademe 3–4'teki görev: eşik sıkılaşınca tetikte inebilir
 
@@ -190,14 +191,14 @@ class TaskLimitResetIn(BaseModel):
     reason: str | None = Field(default=None, max_length=300)
 
 
-class TaskWeeklyOut(BaseModel):
+class TaskWeeklyOut(OutModel):
     """Son 7 gün (OT O4): görevlerin kendisi yaptığı işlem, başarısız, kademe inişi."""
     auto_writes: int
     failed: int
     lowered: int
 
 
-class MemoryOut(BaseModel):
+class MemoryOut(OutModel):
     """Belleğin bir notu (AM5): kullanıcının kendi notu (hangi asistanda) ya da asistan belleği."""
     key: str
     note: str
@@ -213,11 +214,11 @@ class MemorySettingsIn(BaseModel):
     off: bool
 
 
-class MemorySettingsOut(BaseModel):
+class MemorySettingsOut(OutModel):
     off: bool
 
 
-class TaskMemoryOut(BaseModel):
+class TaskMemoryOut(OutModel):
     """Görev belleğinin bir kaydı (OT O4): görevin kendi kaydettiği not."""
     key: str
     note: str
@@ -234,7 +235,7 @@ class SecondApprovalIn(BaseModel):
     note: str | None = Field(default=None, max_length=300)
 
 
-class SecondApprovalOut(BaseModel):
+class SecondApprovalOut(OutModel):
     """Asistan işleminin ikinci onayı (KK-B): isteyenin kartı. `approvers`: onaylayabilecek yöneticilerin e-postası."""
     state: Literal["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"]
     approvers: list[str]

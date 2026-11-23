@@ -1,4 +1,6 @@
 """Skill deposu (ADR-045, docs/03 › Skill'ler): asistan formunun listesi, platform skill'leri, kurum skill'leri."""
+from dataclasses import asdict
+
 from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.platform.security import current_principal
@@ -16,7 +18,7 @@ from apps.portal_api.api.studio.skill_schemas import (
 )
 from apps.portal_api.wiring.studio import get_skills_service
 from hisar_core.identity import Principal
-from modules.studio.contract import Skill, SkillDraft, SkillVersion, TenantSkill, TenantSkills
+from modules.studio.contract import Skill, SkillContent, SkillDraft, SkillVersion, TenantSkill, TenantSkills
 
 router = APIRouter(tags=["skills"])
 
@@ -29,11 +31,13 @@ def _suggestions(request: Request) -> dict[str, list[str]]:
     return out
 
 
+def _skill_changes(k: Skill, suggested: dict[str, list[str]]) -> dict[str, object]:
+    """Skill'in görünümden biçimi değişen alanları (aynı adlılar `from_attributes` ile)."""
+    return {"files": [p for p, _ in k.files], "suggested_for": suggested.get(k.slug, [])}
+
+
 def _skill_out(k: Skill, suggested: dict[str, list[str]]) -> SkillOut:
-    return SkillOut(slug=k.slug, name=k.name, category=k.category, description=k.description,
-                    kind=k.kind, source=k.source, version=k.version,  # type: ignore[arg-type]
-                    allowed_tools=list(k.allowed_tools), tool_scope=list(k.tool_scope), files=[p for p, _ in k.files],
-                    suggested_for=suggested.get(k.slug, []))
+    return SkillOut.of(k, **_skill_changes(k, suggested))
 
 
 @router.get("/catalog/skills", response_model=list[SkillOut])
@@ -49,17 +53,16 @@ async def platform(request: Request, principal: Principal = Depends(current_prin
                    svc: TenantSkills = Depends(get_skills_service)):
     """Platform deposu (salt okunur): gövdesiyle — Skill'ler ekranında okunur."""
     suggested = _suggestions(request)
-    return [PlatformSkillOut(**_skill_out(k, suggested).model_dump(), body=k.instruction, scripts=list(k.scripts))
-            for k in svc.platform()]
+    return [PlatformSkillOut.of(k, **_skill_changes(k, suggested), body=k.instruction) for k in svc.platform()]
+
+
+def _content(c: SkillContent) -> dict[str, object]:
+    """Sürümlenen içeriğin alanları (ayrı nesnede): aynı adlarla, dosyalar sözlük olarak."""
+    return {**asdict(c), "files": dict(c.files)}
 
 
 def _tenant_out(s: TenantSkill) -> TenantSkillOut:
-    c = s.content
-    return TenantSkillOut(slug=s.slug, title=c.title, description=c.description, kind=c.kind,  # type: ignore[arg-type]
-                          category=c.category, body=c.body, files=dict(c.files), tool_scope=list(c.tool_scope),
-                          published_version=s.published_version, has_unpublished_changes=s.has_unpublished_changes,
-                          created_by=s.created_by, created_at=s.created_at, changed_by=s.changed_by,
-                          changed_at=s.changed_at)
+    return TenantSkillOut.of(s, **_content(s.content))
 
 
 def _draft(body: SkillIn) -> SkillDraft:
@@ -68,8 +71,7 @@ def _draft(body: SkillIn) -> SkillDraft:
 
 
 def _version_out(v: SkillVersion, active: int | None) -> SkillVersionOut:
-    return SkillVersionOut(version=v.version, note=v.note, warnings=v.warnings, published_by=v.published_by,
-                           published_at=v.published_at, active=v.version == active)
+    return SkillVersionOut.of(v, active=v.version == active)
 
 
 @router.get("/skills", response_model=list[TenantSkillOut])
@@ -108,15 +110,13 @@ async def delete(slug: str, principal: Principal = Depends(current_principal),
 async def scan(slug: str, principal: Principal = Depends(current_principal),
                svc: TenantSkills = Depends(get_skills_service)):
     """İstem enjeksiyonu işaretleri (uyarı, engel değil)."""
-    return [ScanWarningOut(rule=w.rule, where=w.where, excerpt=w.excerpt)  # type: ignore[arg-type]
-            for w in await svc.scan(principal, slug)]
+    return [ScanWarningOut.model_validate(w) for w in await svc.scan(principal, slug)]
 
 
 @router.get("/skills/{slug}/usage", response_model=list[SkillUsageOut])
 async def usage(slug: str, principal: Principal = Depends(current_principal),
                 svc: TenantSkills = Depends(get_skills_service)):
-    return [SkillUsageOut(assistant_id=u.assistant_id, name=u.name, in_draft=u.in_draft,
-                          published_skill_version=u.published_skill_version) for u in await svc.usage(principal, slug)]
+    return [SkillUsageOut.model_validate(u) for u in await svc.usage(principal, slug)]
 
 
 @router.post("/skills/{slug}/publish", response_model=TenantSkillOut)
@@ -138,10 +138,7 @@ async def versions(slug: str, principal: Principal = Depends(current_principal),
 async def version(slug: str, version: int, principal: Principal = Depends(current_principal),
                   svc: TenantSkills = Depends(get_skills_service)):
     v = await svc.version(principal, slug, version)
-    c = v.content
-    return SkillVersionDetailOut(**_version_out(v, None).model_dump(), title=c.title, description=c.description,
-                                 kind=c.kind, category=c.category, body=c.body,  # type: ignore[arg-type]
-                                 files=dict(c.files), tool_scope=list(c.tool_scope))
+    return SkillVersionDetailOut.of(v, active=False, **_content(v.content))
 
 
 @router.post("/skills/{slug}/versions/{version}/restore", response_model=TenantSkillOut)

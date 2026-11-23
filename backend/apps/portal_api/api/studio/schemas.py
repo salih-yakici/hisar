@@ -11,6 +11,7 @@ from apps.portal_api.api.conversations.schemas import (
     ChatIn,
     PortalChatIn,
 )
+from apps.portal_api.api.schemas import OutModel
 from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 
@@ -23,20 +24,20 @@ class AgentSettingsIn(BaseModel):
     instructions: str = Field(default="", max_length=4000)
 
 
-class AgentSettingsOut(BaseModel):
+class AgentSettingsOut(OutModel):
     instructions: str                 # kurumun bütün asistanlarına (katmanlı talimat, docs/19 §3.1)
     changed_by: str | None
     changed_at: datetime | None
 
 
-class GeneralAssistantOut(BaseModel):
+class GeneralAssistantOut(OutModel):
     enabled: bool
     instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
     changed_by: str | None
     changed_at: datetime | None
 
 
-class DefinitionIO(BaseModel):
+class DefinitionIO(OutModel):
     model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
     system_prompt: str = Field(min_length=1)    # üst sınır kurumun kısıtı (assistant_prompt_max_chars), serviste
     tools: list[str] = Field(max_length=10)
@@ -63,7 +64,7 @@ class DefinitionIO(BaseModel):
     voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
 
 
-class VoiceChannelIO(BaseModel):
+class VoiceChannelIO(OutModel):
     """Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma."""
     voice: str = Field(default="varsayilan", min_length=1, max_length=40)   # hazır ses ya da kurum sesinin UUID'si
     greeting: str = Field(default="", max_length=300)
@@ -77,19 +78,19 @@ class VoiceChannelIO(BaseModel):
     filler_after_s: float = Field(default=2.0, ge=0, le=10, multiple_of=0.5)   # ara cümle bu süre cevap yoksa
 
 
-class DelegateIO(BaseModel):
+class DelegateIO(OutModel):
     """Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler."""
     assistant: str = Field(min_length=3, max_length=50)
     when: str = Field(min_length=1, max_length=300)
 
 
-class EvaluationOut(BaseModel):
+class EvaluationOut(OutModel):
     passed: int
     total: int
     date: str
 
 
-class TemplateOut(BaseModel):
+class TemplateOut(OutModel):
     slug: str
     version: int
     name: str
@@ -104,7 +105,7 @@ class TemplateOut(BaseModel):
     published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
 
 
-class _AssistantCard(BaseModel):
+class _AssistantCard(OutModel):
     """Asistanın vitrini (YT3 K7): kullanan da görür — ad, açıklama, görünüm, sohbet ekranının ihtiyacı."""
     id: UUID
     slug: str
@@ -161,7 +162,7 @@ class RestoreIn(BaseModel):
     note: str | None = Field(default=None, max_length=500)
 
 
-class AssistantVersionOut(BaseModel):
+class AssistantVersionOut(OutModel):
     version: int
     note: str
     published_by: str | None
@@ -171,7 +172,7 @@ class AssistantVersionOut(BaseModel):
     test: bool = False                       # test ortamının sürümü (ADR-047)
 
 
-class VersionSkillOut(BaseModel):
+class VersionSkillOut(OutModel):
     slug: str
     name: str
     version: int
@@ -184,26 +185,26 @@ class AssistantVersionDetailOut(AssistantVersionOut):
     collection_ids: list[UUID]
 
 
-class LastEvalOut(BaseModel):
+class LastEvalOut(OutModel):
     score: int                      # 0–100
     finished_at: datetime | None
     matches_draft: bool             # bu taslakla mı koştu
 
 
-class RuleResultOut(BaseModel):
+class RuleResultOut(OutModel):
     rule: Literal["min_eval_score", "require_eval"]
     ok: bool
     detail: str
 
 
-class SkillUpdateOut(BaseModel):
+class SkillUpdateOut(OutModel):
     slug: str
     name: str
     published_version: int | None
     current_version: int
 
 
-class PublishCheckOut(BaseModel):
+class PublishCheckOut(OutModel):
     has_changes: bool
     last_eval: LastEvalOut | None
     rules: list[RuleResultOut]
@@ -260,7 +261,7 @@ class AssistantDraftIn(BaseModel):
     collection_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
 
-class DependencyIssueOut(BaseModel):
+class DependencyIssueOut(OutModel):
     """Bağımlılık sorunu (ADR-049): çalışan asistanı durdurmaz, görünür kılar."""
     kind: IssueKind
     severity: Literal["warning", "info"]
@@ -271,7 +272,7 @@ class DependencyIssueOut(BaseModel):
     case: int | None = None
 
 
-class AssistantIssuesOut(BaseModel):
+class AssistantIssuesOut(OutModel):
     assistant_id: UUID
     slug: str
     name: str
@@ -279,7 +280,7 @@ class AssistantIssuesOut(BaseModel):
     infos: int
 
 
-class AffectedAssistantOut(BaseModel):
+class AffectedAssistantOut(OutModel):
     id: UUID
     slug: str
     name: str
@@ -292,7 +293,7 @@ class EmbedSettingsIn(BaseModel):
     environment: Environment = Environment.PRODUCTION   # ADR-047: pencerenin varsayılan ortamı
 
 
-class EmbedSettingsOut(BaseModel):
+class EmbedSettingsOut(OutModel):
     enabled: bool
     allowed_origins: list[str]
     write_enabled: bool = False
@@ -320,7 +321,7 @@ class ArchiveIn(BaseModel):
     cancel_runs: bool = False                # süren koşuları iptal edip arşivle
 
 
-class ArchiveImpactOut(BaseModel):
+class ArchiveImpactOut(OutModel):
     """Arşivlemeden / silmeden önce (AR): yalnızca `busy_runs` arşivi engeller; diğerleri uyarı."""
     busy_runs: int
     tasks: int
@@ -329,7 +330,7 @@ class ArchiveImpactOut(BaseModel):
     api_calls_30d: int
 
 
-class TemplateUpdateOut(BaseModel):
+class TemplateUpdateOut(OutModel):
     """Şablonun yeni sürümü (SK): bugünkü taslak ↔ uygulanınca olacak tanım; fark ön yüzde hesaplanır."""
     template_slug: str
     template_name: str

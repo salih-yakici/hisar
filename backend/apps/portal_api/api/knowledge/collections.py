@@ -36,14 +36,8 @@ def collection_out(c: Collection, principal: Principal) -> CollectionOut:
     level = access_level(principal, c)
     assert level is not None                     # servis yalnızca kullanabildiğini döner
     groups = can_change_access(principal)        # kademe grupları yalnızca erişimi değiştirebilene
-    return CollectionOut(id=c.id, name=c.name, description=c.description, allowed_groups=list(c.allowed_groups),
-                         access=level.name.lower(),  # type: ignore[arg-type]
-                         view_groups=list(c.view_groups) if groups else None,
-                         edit_groups=list(c.edit_groups) if groups else None,
-                         delete_groups=list(c.delete_groups) if groups else None,
-                         document_count=c.document_count, ready_count=c.ready_count, failed_count=c.failed_count,
-                         total_bytes=c.total_bytes, api_access=c.api_access, archived_at=c.archived_at,
-                         created_at=c.created_at, updated_at=c.updated_at)
+    hidden = {} if groups else {"view_groups": None, "edit_groups": None, "delete_groups": None}
+    return CollectionOut.of(c, access=level.name.lower(), **hidden)
 
 
 def _levels(body: CollectionCreateIn | CollectionUpdateIn) -> LevelGroups:
@@ -69,7 +63,8 @@ async def update(collection_id: UUID, body: CollectionUpdateIn, principal: Princ
     """Ad / açıklama `düzenler` kademesiyle; kademe grupları ve genel API yalnızca modül izniyle (YT3)."""
     return collection_out(await svc.update(
         principal, collection_id, body.name, body.description, body.allowed_groups,
-        description_set="description" in body.model_fields_set, api_access=body.api_access, levels=_levels(body),
+        description_set="description" in body.model_fields_set, levels=_levels(body),
+        **body.model_dump(include={"api_access"}),
     ), principal)
 
 
@@ -78,8 +73,7 @@ async def update(collection_id: UUID, body: CollectionUpdateIn, principal: Princ
 async def archive_impact(collection_id: UUID, principal: Principal = Depends(current_principal),
                          svc: CollectionArchiving = Depends(get_collection_archive)):
     i = await svc.impact(principal, collection_id)
-    return CollectionImpactOut(assistants=list(i.assistants), documents=i.documents, busy_documents=i.busy_documents,
-                               trashed_documents=i.trashed_documents, searches_30d=i.searches_30d)
+    return CollectionImpactOut.model_validate(i)
 
 
 @router.post("/{collection_id}/archive", status_code=204)
@@ -110,9 +104,7 @@ async def delete(collection_id: UUID, principal: Principal = Depends(current_pri
 async def search(collection_id: UUID, body: SearchIn, principal: Principal = Depends(current_principal),
                  svc: CollectionSearch = Depends(get_search_service)):
     hits = await svc.search(principal, collection_id, body.query, body.top_k)
-    return SearchOut(chunks=[SearchChunkOut(content=h.content, document_id=h.document_id, filename=h.filename,
-                                            heading_path=list(h.heading_path), page_from=h.page_from,
-                                            page_to=h.page_to, score=h.score) for h in hits])
+    return SearchOut(chunks=[SearchChunkOut.model_validate(h) for h in hits])
 
 
 @router.post("/{collection_id}/chat", response_model=ChatOut)

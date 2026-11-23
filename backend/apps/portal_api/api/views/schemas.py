@@ -9,12 +9,12 @@ from apps.portal_api.api.conversations.schemas import (
     ChatActionOut,
     ChatPendingActionOut,
 )
-from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, UsageDayOut
+from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, OutModel, UsageDayOut
 from modules.harness.contract import Channel, RunOutcome
 from modules.studio.contract import Environment
 
 
-class UsageOut(BaseModel):
+class UsageOut(OutModel):
     start: date
     end: date
     totals: MetricsOut
@@ -44,34 +44,34 @@ class EmbedVisitorIn(BaseModel):
     name: str | None = Field(default=None, max_length=80)
 
 
-class EmbedSessionOut(BaseModel):
+class EmbedSessionOut(OutModel):
     token: str
     expires_at: datetime
     frame_url: str
     assistant: str
 
 
-class EmbedPreviewOut(BaseModel):
+class EmbedPreviewOut(OutModel):
     """Portal önizlemesi: pencere adresi (kısa ömürlü belirteç içerir; yalnızca portalda çerçevelenir)."""
     frame_url: str
     expires_at: datetime
 
 
-class EmbedSessionInfoOut(BaseModel):
+class EmbedSessionInfoOut(OutModel):
     assistant_name: str
     expires_at: datetime
     allowed_origins: list[str]
     avatar: str | None = None      # data URL: yüklenmiş WebP ya da hazır avatar SVG (ADR-039)
 
 
-class EmbedSourceOut(BaseModel):
+class EmbedSourceOut(OutModel):
     n: int
     filename: str
     heading_path: list[str]
     page_from: int | None
 
 
-class EmbedChatOut(BaseModel):
+class EmbedChatOut(OutModel):
     answer: str
     sources: list[EmbedSourceOut]
     pending_action: "ChatPendingActionOut | None" = None   # pencerede onay kartı (ADR-046)
@@ -79,20 +79,20 @@ class EmbedChatOut(BaseModel):
     files: list["EmbedFileOut"] = Field(default_factory=list)
 
 
-class EmbedFileOut(BaseModel):
+class EmbedFileOut(OutModel):
     """Pencerede indirme: GET /embed/v1/files/{id} (oturum belirteciyle)."""
     id: UUID
     name: str
     size: int
 
 
-class RunToolOut(BaseModel):
+class RunToolOut(OutModel):
     tool: str
     ok: bool
     error: str | None = None
 
 
-class EndUserUsageOut(BaseModel):
+class EndUserUsageOut(OutModel):
     end_user: str
     runs: int
     prompt_tokens: int
@@ -101,7 +101,7 @@ class EndUserUsageOut(BaseModel):
     last_at: datetime | None = None
 
 
-class UserUsageOut(BaseModel):
+class UserUsageOut(OutModel):
     """Portal üyesi başına kullanım (KK). `email` boşsa kimlik üyelerde yok (ör. silinmekte olan üye)."""
     user_id: UUID | None = None
     email: str | None = None
@@ -117,7 +117,7 @@ class UserUsageOut(BaseModel):
     month_tokens: int               # bu takvim ayı (kurumun saat dilimi): bütçe çubuğu
 
 
-class UsersUsageOut(BaseModel):
+class UsersUsageOut(OutModel):
     start: date
     end: date
     users: list[UserUsageOut]
@@ -126,14 +126,14 @@ class UsersUsageOut(BaseModel):
     warn_pct: int
 
 
-class MyUsageOut(BaseModel):
+class MyUsageOut(OutModel):
     """Kişinin kendi bu ayki kullanımı (KK): sohbette sınıra yaklaşınca uyarı."""
     month_tokens: int
     monthly_tokens: int
     warn_pct: int
 
 
-class UsageLimitOut(BaseModel):
+class UsageLimitOut(OutModel):
     key: str
     group: Literal["user_budget", "platform"]
     value: int
@@ -144,7 +144,7 @@ class UsageLimitOut(BaseModel):
     set_by: Literal["tenant", "operator"] | None
 
 
-class ValueTotalsOut(BaseModel):
+class ValueTotalsOut(OutModel):
     hours: float                    # tahmini kazanılan süre: iş × dakika / 60
     done: int                       # tamamlanan iş (cevaplanan koşu; değerlendirme / önizleme hariç)
     writes: int                     # bağlı sistemlere yazılan (onaylanıp çalışan) işlem
@@ -155,7 +155,7 @@ class ValueTotalsOut(BaseModel):
     disliked: int
 
 
-class AssistantValueOut(BaseModel):
+class AssistantValueOut(OutModel):
     slug: str
     name: str
     assistant_id: UUID | None = None    # yerleşik asistanda yok (dakika düzenlenmez)
@@ -171,7 +171,7 @@ class AssistantValueOut(BaseModel):
     hours: float
 
 
-class ValueOut(BaseModel):
+class ValueOut(OutModel):
     """Değer raporu (KK-C): asistanların kuruma kazandırdığı; süre tahminidir."""
     start: date
     end: date
@@ -185,7 +185,7 @@ class ValueMinutesIn(BaseModel):
     minutes: int | None = Field(default=None, ge=0, le=600)   # None: önerilen varsayılana dön
 
 
-class RunSummaryOut(BaseModel):
+class RunSummaryOut(OutModel):
     """Koşu izi (ADR-050): içeriksiz koşu satırı."""
     id: UUID
     assistant_slug: str
@@ -208,7 +208,7 @@ class RunSummaryOut(BaseModel):
     tool_calls: list[RunToolOut]
 
 
-class RunEventOut(BaseModel):
+class RunEventOut(OutModel):
     """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok."""
     k: Literal["model", "tool", "retry", "fallback"]
     ms: int | None = None
@@ -231,19 +231,19 @@ class RunDetailOut(RunSummaryOut):
     api_run_id: UUID | None
 
 
-class ActivityCellOut(BaseModel):
+class ActivityCellOut(OutModel):
     dow: int                        # 1 Pazartesi – 7 Pazar (kurumun saat dilimi)
     hour: int                       # 0–23
     runs: int
 
 
-class ChannelDayOut(BaseModel):
+class ChannelDayOut(OutModel):
     day: date
     channel: Channel
     runs: int
 
 
-class PatternTopicOut(BaseModel):
+class PatternTopicOut(OutModel):
     assistant_slug: str
     assistant_name: str
     label: str                      # konunun temsilci sorusu (maskeli)
@@ -252,14 +252,14 @@ class PatternTopicOut(BaseModel):
     not_found: int
 
 
-class PatternEventOut(BaseModel):
+class PatternEventOut(OutModel):
     day: date
     kind: Literal["publish"]
     label: str
     ref: str
 
 
-class UsagePatternsOut(BaseModel):
+class UsagePatternsOut(OutModel):
     """Analitik genel bakış desenleri (yeniden tasarım): yoğunluk, kanal, konu, olay işaretleri; içerik yok."""
     start: date
     end: date

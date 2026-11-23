@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.api.studio.schemas import (
     AgentSettingsIn,
     AgentSettingsOut,
@@ -87,7 +88,7 @@ class WaitPhraseIn(BaseModel):
     phrases: list[str] | None = Field(default=None, max_length=20)    # boş: merkezi varsayılan
 
 
-class WaitPhraseOut(BaseModel):
+class WaitPhraseOut(OutModel):
     kind: WaitKind
     default_status: str | None
     default_phrases: list[str]
@@ -97,8 +98,7 @@ class WaitPhraseOut(BaseModel):
 
 
 def _phrase_out(p: TenantWaitPhrase) -> WaitPhraseOut:
-    return WaitPhraseOut(kind=p.kind, default_status=p.default_status, default_phrases=list(p.default_phrases),
-                         status=p.status_line, phrases=list(p.phrases) if p.phrases else None, updated_at=p.updated_at)
+    return WaitPhraseOut.of(p, status=p.status_line, phrases=p.phrases or None)
 
 
 @router.get("/me/wait-phrases", response_model=list[WaitPhraseOut])

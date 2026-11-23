@@ -7,14 +7,14 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
-from starlette.background import BackgroundTask
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.schemas import UseAccessIn
+from apps.portal_api.api.schemas import OutModel, Page, UseAccessIn, page
 from apps.portal_api.api.voice.detect import SynthesisOut, people, synthesis_out
+from apps.portal_api.api.voice.studio import audio_response
 from apps.portal_api.dependencies import get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import get_library, get_speech, get_voice_caller, voice_identity
@@ -44,14 +44,14 @@ class VoiceIn(BaseModel):
     allowed_keys: list[str] = Field(default_factory=list, max_length=40)
 
 
-class ConsentOut(BaseModel):
+class ConsentOut(OutModel):
     status: ConsentStatus
     expires_at: datetime
     score: float | None
     decided_at: datetime | None
 
 
-class VoiceProfileOut(BaseModel):
+class VoiceProfileOut(OutModel):
     id: UUID
     name: str
     description: str
@@ -72,7 +72,7 @@ class VoiceProfileOut(BaseModel):
     allowed_groups: list[str] = Field(default_factory=list)   # portalda kullanabilen gruplar (YT3 K9); boş = herkes
 
 
-class LinkOut(BaseModel):
+class LinkOut(OutModel):
     token: str                  # bağlantının sırrı: yalnızca bir kez döner; portal /voice-consent#<token> kurar
     expires_at: datetime
 
@@ -82,14 +82,7 @@ class PreviewIn(BaseModel):
 
 
 def _out(v: VoiceProfile, principal: Principal) -> VoiceProfileOut:
-    consent = ConsentOut(status=v.consent.status, expires_at=v.consent.expires_at, score=v.consent.score,
-                         decided_at=v.consent.decided_at) if v.consent else None
-    return VoiceProfileOut(id=v.id, name=v.name, description=v.description, owner_name=v.owner_name, status=v.status,
-                           allowed_keys=list(v.allowed_keys), requested_by=v.requested_by, approved_by=v.approved_by,
-                           sample_seconds=v.sample_seconds, created_at=v.created_at, updated_at=v.updated_at,
-                           approved_at=v.approved_at, revoked_at=v.revoked_at, consent=consent,
-                           requested_by_me=v.requested_by == principal.subject, kind=v.kind, gender=v.gender,
-                           allowed_groups=list(v.allowed_groups))
+    return VoiceProfileOut.of(v, requested_by_me=v.requested_by == principal.subject)
 
 
 def _draft(body: VoiceIn) -> VoiceDraft:
@@ -146,7 +139,7 @@ async def set_access(voice_id: UUID, body: UseAccessIn, principal: Principal = D
 async def invite(voice_id: UUID, principal: Principal = Depends(current_principal),
                  library: VoiceLibrary = Depends(get_library)):
     link = await library.invite(_admin(principal).tenant_id, voice_id, principal.subject)
-    return LinkOut(token=link.token, expires_at=link.expires_at)
+    return LinkOut.model_validate(link)
 
 
 @router.post("/{voice_id}/approve", response_model=VoiceProfileOut)
@@ -183,11 +176,11 @@ async def delete(voice_id: UUID, principal: Principal = Depends(current_principa
 
 
 @router.get("/{voice_id}/usage", response_model=list[SynthesisOut])
-async def usage(voice_id: UUID, limit: int = Query(default=50, ge=1, le=200),
+async def usage(voice_id: UUID, pg: Page = Depends(page(200)),
                 principal: Principal = Depends(current_principal), library: VoiceLibrary = Depends(get_library),
                 scope: PgTenantScope = Depends(get_scope)):
     """Sesin son seslendirmeleri (S4b; kim, kanal, karakter, süre — metin yok). owner/admin."""
-    rows = await library.usage(_admin(principal).tenant_id, voice_id, limit)
+    rows = await library.usage(_admin(principal).tenant_id, voice_id, pg.limit)
     names = await people(scope, principal) if rows else {}
     return [synthesis_out(r, names) for r in rows]
 
@@ -197,4 +190,4 @@ async def preview(voice_id: UUID, body: PreviewIn, principal: Principal = Depend
                   caller: ApiKeyIdentity = Depends(get_voice_caller), service: Speech = Depends(get_speech)):
     _admin(principal)
     audio = await service.synthesize(caller, SpeechRequest(body.input, str(voice_id)), preview=True)
-    return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose))
+    return audio_response(audio)

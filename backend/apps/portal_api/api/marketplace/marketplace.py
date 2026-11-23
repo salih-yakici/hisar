@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.schemas import UseAccessIn
+from apps.portal_api.api.schemas import OutModel, UseAccessIn
 from apps.portal_api.dependencies import get_marketplace
 from hisar_core.identity import Principal
 from modules.marketplace.contract import Installation, InstallStatus, Marketplace, PackageCard, PackageKind
@@ -19,7 +19,7 @@ from modules.marketplace.contract import Installation, InstallStatus, Marketplac
 router = APIRouter(prefix="/marketplace")
 
 
-class PackageOut(BaseModel):
+class PackageOut(OutModel):
     slug: str
     publisher: str
     kind: PackageKind
@@ -32,7 +32,7 @@ class PackageOut(BaseModel):
     published_at: datetime
 
 
-class InstallationOut(BaseModel):
+class InstallationOut(OutModel):
     id: UUID
     slug: str
     assistant_id: str = Field(description="Çağrı kimliği: `agent:<kısa ad>` (sohbet, /v1/runs, Agent Protocol)")
@@ -61,16 +61,11 @@ class UpgradeIn(BaseModel):
 
 
 def _package(c: PackageCard) -> PackageOut:
-    return PackageOut(slug=c.slug, publisher=c.publisher, kind=c.kind, version=c.version, name=c.name,
-                      description=c.description, category=c.category, release_note=c.release_note,
-                      config_schema={"fields": [asdict(f) for f in c.config_schema.fields]},
-                      published_at=c.published_at)
+    return PackageOut.of(c, config_schema={"fields": [asdict(f) for f in c.config_schema.fields]})
 
 
 def _installation(i: Installation) -> InstallationOut:
-    return InstallationOut(id=i.id, slug=i.slug, assistant_id=f"agent:{i.slug}", package=i.package,
-                           version=i.version, config=dict(i.config), status=i.status, installed_by=i.installed_by,
-                           created_at=i.created_at, updated_at=i.updated_at, allowed_groups=list(i.allowed_groups))
+    return InstallationOut.of(i, assistant_id=f"agent:{i.slug}")
 
 
 @router.get("/packages", response_model=list[PackageOut])

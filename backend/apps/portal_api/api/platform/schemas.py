@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps.portal_api.api.schemas import GuardrailAction, SsoConfigOut
+from apps.portal_api.api.schemas import GuardrailAction, OutModel, SsoConfigOut
 from hisar_core.identity import Role
 from modules.platform.contract import (
     GROUP_PATH_MAX,
@@ -23,27 +23,27 @@ class SignupIn(BaseModel):
     slug: str = Field(pattern=SLUG_PATTERN)
 
 
-class TenantOut(BaseModel):
+class TenantOut(OutModel):
     id: UUID
     name: str
     slug: str
     status: TenantStatus
 
 
-class SignupOut(BaseModel):
+class SignupOut(OutModel):
     tenant_id: UUID
     slug: str | None
     status: TenantStatus
 
 
-class FeaturesOut(BaseModel):
+class FeaturesOut(OutModel):
     chat_streaming: bool = True
     code_exec: bool = True          # kod çalıştırma bu kurulumda açık mı (DP; sunucuda gVisor doğrulanana kadar kapalı)
     browser: bool = False           # web tarayıcısı (TA, ADR-078): sandbox + BROWSER_ENABLED
     semantic_guard: bool = False    # anlamsal koruyucu bu kurulumda çalışıyor mu (AK; yalnızca GPU sunucusunda)
 
 
-class MeOut(BaseModel):
+class MeOut(OutModel):
     email: str
     email_verified: bool
     tenant: TenantOut | None
@@ -54,7 +54,7 @@ class MeOut(BaseModel):
     currency: str = "TRY"             # fiyat, bütçe ve harcama birimi (models.toml [pricing], ADR-030)
 
 
-class TenantLimitsOut(BaseModel):
+class TenantLimitsOut(OutModel):
     """Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu
     kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan."""
     model_config = ConfigDict(extra="allow")
@@ -77,11 +77,11 @@ class TimezoneIn(BaseModel):
                                  description="IANA adı (Bölge/Şehir); boş → kurulum varsayılanı")
 
 
-class TimezoneOut(BaseModel):
+class TimezoneOut(OutModel):
     timezone: str
 
 
-class UserOut(BaseModel):
+class UserOut(OutModel):
     id: UUID
     email: str
     role: Role
@@ -100,7 +100,7 @@ class UserUpdateIn(BaseModel):
     groups: list[str] | None = Field(default=None, max_length=20)
 
 
-class ApiKeyOut(BaseModel):
+class ApiKeyOut(OutModel):
     id: str
     name: str
     masked: str
@@ -127,7 +127,7 @@ class GuardrailEntityRuleIn(BaseModel):
     action: GuardrailAction
 
 
-class GuardrailCustomRuleIO(BaseModel):
+class GuardrailCustomRuleIO(OutModel):
     kind: Literal["kelime", "kalip"]
     label: str = Field(min_length=1, max_length=40)
     value: str = Field(min_length=1, max_length=120)
@@ -142,7 +142,7 @@ class GuardrailsIn(BaseModel):
     custom: list[GuardrailCustomRuleIO] = Field(default_factory=list, max_length=200)   # sınır serviste
 
 
-class GuardrailEntityOut(BaseModel):
+class GuardrailEntityOut(OutModel):
     slug: str
     name: str
     label: str
@@ -152,13 +152,13 @@ class GuardrailEntityOut(BaseModel):
     action: GuardrailAction
 
 
-class GuardrailPackOut(BaseModel):
+class GuardrailPackOut(OutModel):
     name: str
     version: int
     description: str
 
 
-class GuardrailsOut(BaseModel):
+class GuardrailsOut(OutModel):
     enabled: bool
     scan_output: bool
     scan_documents: bool
@@ -174,25 +174,25 @@ class GuardrailPreviewIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
-class GuardrailFindingOut(BaseModel):
+class GuardrailFindingOut(OutModel):
     label: str
     count: int
     action: GuardrailAction
 
 
-class GuardrailPreviewOut(BaseModel):
+class GuardrailPreviewOut(OutModel):
     text: str
     blocked_by: str | None
     findings: list[GuardrailFindingOut]
 
 
-class SsoServiceProviderOut(BaseModel):
+class SsoServiceProviderOut(OutModel):
     redirect_uri: str
     saml_entity_id: str
     saml_metadata_url: str
 
 
-class SsoOut(BaseModel):
+class SsoOut(OutModel):
     status: SsoLabel
     config: SsoConfigOut | None
     service_provider: SsoServiceProviderOut
@@ -221,14 +221,14 @@ ROLE_KEY = r"^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$"
 GROUP_NAME = rf"^{GROUP_SEGMENT}$"
 
 
-class PermissionOut(BaseModel):
+class PermissionOut(OutModel):
     name: str
     module: str = Field(description="İznin modülü (adın ilk parçası); ekranda gruplama")
     description: str = Field(description="Türkçe açıklama; arayüzde çeviri anahtarı")
     system_roles: list[str] = Field(description="Bu izni varsayılan olarak taşıyan sistem rolleri")
 
 
-class RoleOut(BaseModel):
+class RoleOut(OutModel):
     key: str = Field(description="Sistem rolünde owner | admin | member, kurum rolünde anahtar")
     name: str = Field(description="Keycloak adı: rol:owner, rol:k-<anahtar>")
     display_name: str
@@ -250,12 +250,12 @@ class RoleUpdateIn(BaseModel):
     permissions: list[str] = Field(default_factory=list, max_length=200)
 
 
-class AccessPersonOut(BaseModel):
+class AccessPersonOut(OutModel):
     id: UUID
     email: str | None = Field(description="Kurumdan çıkmış kişide boş")
 
 
-class AccessEventOut(BaseModel):
+class AccessEventOut(OutModel):
     """Erişim geçmişi satırı (EG). `action` olay adı; `user.access_changed`'de `cause` nedeni (role.granted, login,
     sso_login, reconcile …), izin / grup farkı. `via` rol (`rol:…`) ya da grup adı."""
     id: int
@@ -275,12 +275,12 @@ class AccessEventOut(BaseModel):
     from_role: str | None = None
 
 
-class RoleAssignmentsOut(BaseModel):
+class RoleAssignmentsOut(OutModel):
     users: list[UserOut]
     groups: list[str]
 
 
-class GroupOut(BaseModel):
+class GroupOut(OutModel):
     name: str = Field(description="Grubun ağaçtaki yolu (departman/finans); kök grupta adı")
     parent: str | None = Field(description="Üst grubun yolu; kök grupta yok")
     roles: list[str] = Field(description="Gruba verilen kurum rollerinin anahtarları (üst grubun rolleri de iner)")
@@ -296,18 +296,18 @@ class GroupRolesIn(BaseModel):
     roles: list[str] = Field(max_length=100, description="Kurum rolü anahtarları; grubun rolleri bunlar olur")
 
 
-class SsoConditionIO(BaseModel):
+class SsoConditionIO(OutModel):
     claim: str = Field(min_length=1, max_length=200, description=(
         "Sağlayıcının talebi / özniteliği (department, title, onaylı grup talebi …); OIDC'de `.` iç içe talep"))
     value: str = Field(min_length=1, max_length=200, description="Tam eşleşme; `*` joker (Finans*, *@kurum.com)")
 
 
-class SsoRuleIO(BaseModel):
+class SsoRuleIO(OutModel):
     conditions: list[SsoConditionIO] = Field(min_length=1, max_length=20, description=(
         "Hepsi uymalı (VE); en çok group_sso_rules_max"))
 
 
-class GroupSsoOut(BaseModel):
+class GroupSsoOut(OutModel):
     available: bool = Field(description="Kurumun canlı SSO'su Keycloak'ta; değilse eşleme yazılamaz")
     claim: str | None = Field(description="Sağlayıcının onaylı grup talebi (eşleşen değerin arandığı talep)")
     values: list[str] = Field(description="Onaylı grup talebinde tek koşullu, jokersiz kuralların değerleri (YT2)")
@@ -323,26 +323,26 @@ class GroupSsoIn(BaseModel):
     values: list[str] | None = Field(default=None, max_length=200, description="Sağlayıcının grup değerleri (YT2)")
 
 
-class GrantOut(BaseModel):
+class GrantOut(OutModel):
     role: str = Field(description="Bileşik rolün Keycloak adı")
     key: str
     group: str | None = Field(description="Grup üzerinden geldiyse grubun adı")
     default: bool = Field(description="Realm'in varsayılan rolünden")
 
 
-class PermissionSourceOut(BaseModel):
+class PermissionSourceOut(OutModel):
     role: str = Field(description="İzni veren rol (ya da doğrudan verilmiş izin rolü)")
     group: str | None
     default: bool
     implied_by: str | None = Field(description="Kapsayan izin (ör. x.manage → x.view)")
 
 
-class PermissionAccessOut(BaseModel):
+class PermissionAccessOut(OutModel):
     name: str
     sources: list[PermissionSourceOut]
 
 
-class ResourceAccessOut(BaseModel):
+class ResourceAccessOut(OutModel):
     kind: Literal["assistant", "collection", "installation", "connection", "voice"]
     id: str = Field(description="Kaydın kimliği (kurulu ajanda kısa ad)")
     name: str
@@ -350,7 +350,7 @@ class ResourceAccessOut(BaseModel):
     via: list[str] = Field(description="Kademeyi veren gruplar (kişinin etkin grupları; üst grup alt gruba iner)")
 
 
-class UserAccessOut(BaseModel):
+class UserAccessOut(OutModel):
     roles: list[GrantOut]
     groups: list[str]
     permissions: list[PermissionAccessOut]

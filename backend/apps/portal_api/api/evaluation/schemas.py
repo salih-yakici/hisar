@@ -9,12 +9,13 @@ from apps.portal_api.api.conversations.schemas import (
     ChatSourceOut,
     ChatStepOut,
 )
+from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.api.studio.schemas import AssistantDraftIn
 from modules.evaluation.contract import EvalTarget, RunStatus
 
 
 # --- asistan değerlendirmesi (ADR-024) ---
-class EvalToolIO(BaseModel):
+class EvalToolIO(OutModel):
     """Beklenen araç (ADR-047): ad + alan → örüntü (`metin` içerir · `=metin` eşit · `re:ifade`)."""
     tool: str = Field(min_length=1, max_length=160)
     args: dict[str, str] = Field(default_factory=dict)
@@ -22,7 +23,7 @@ class EvalToolIO(BaseModel):
     max: int | None = Field(default=None, ge=0, le=50)
 
 
-class EvalMockIO(BaseModel):
+class EvalMockIO(OutModel):
     """Kayıtlı bağlı sistem yanıtı: araç, isteğe bağlı argüman örüntüleri, yanıt metni."""
     tool: str = Field(min_length=1, max_length=160)
     args: dict[str, str] = Field(default_factory=dict)
@@ -30,7 +31,7 @@ class EvalMockIO(BaseModel):
     is_error: bool = False
 
 
-class EvalCaseIO(BaseModel):
+class EvalCaseIO(OutModel):
     id: UUID | None = None
     question: str = Field(max_length=2000)
     expected: str = Field(default="", max_length=4000)
@@ -66,20 +67,20 @@ class EvalRecordIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
 
-class EvalMockToolOut(BaseModel):
+class EvalMockToolOut(OutModel):
     connection: str
     tool: str
     recorded_at: datetime
 
 
-class EvalRecordOut(BaseModel):
+class EvalRecordOut(OutModel):
     case: EvalCaseIO                 # önerilen senaryo (KAYDEDİLMEDİ): beklenen araçlar + kayıtlı yanıtlar
     answer: str
     steps: list[ChatStepOut]
     truncated: bool = False          # bir yanıt kayıt sınırına sığmadı, kırpıldı
 
 
-class EvalRunOut(BaseModel):
+class EvalRunOut(OutModel):
     id: UUID
     status: RunStatus
     draft: bool
@@ -98,14 +99,14 @@ class EvalRunOut(BaseModel):
     unstable: int = 0                      # denemelerinde hem geçen hem kalan soru sayısı
 
 
-class EvalSourceOut(BaseModel):
+class EvalSourceOut(OutModel):
     n: int
     filename: str
     heading_path: list[str]
     page_from: int | None
 
 
-class EvalResultOut(BaseModel):
+class EvalResultOut(OutModel):
     position: int
     case_id: UUID | None
     question: str
@@ -132,12 +133,12 @@ class EvalResultOut(BaseModel):
     problems: list[str] = Field(default_factory=list)   # ajan katmanının yakaladığı sorunlar (neden adı)
 
 
-class EvalRunDetailOut(BaseModel):
+class EvalRunDetailOut(OutModel):
     run: EvalRunOut
     results: list[EvalResultOut]
 
 
-class EvalCandidateOut(BaseModel):
+class EvalCandidateOut(OutModel):
     id: UUID
     rating: int
     reason: str | None

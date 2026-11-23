@@ -1,13 +1,58 @@
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from fastapi import Query
+from pydantic import BaseModel, ConfigDict, Field
 
 from modules.platform.contract import UsageKind
 
 
-class EvalScoreOut(BaseModel):
+class OutModel(BaseModel):
+    """Çıkış şemalarının tabanı (kod standardı 4): görünümden `Model.model_validate(view)`; aynı adlı alanlar
+    pydantic `from_attributes` ile okunur. Yalnızca adı ya da biçimi değişen alan açık yazılır:
+    `Model.of(view, alan=...)`."""
+    model_config = ConfigDict(from_attributes=True)
+
+    @classmethod
+    def of(cls, view: object, /, **changed: object) -> Self:
+        return cls.model_validate(_Changed(view, changed))
+
+
+class _Changed:
+    """`from_attributes` okumasında açık yazılan alanlar görünümün önüne geçer."""
+    __slots__ = ("_changed", "_view")
+
+    def __init__(self, view: object, changed: Mapping[str, object]) -> None:
+        self._view, self._changed = view, changed
+
+    def __getattr__(self, name: str) -> object:
+        return self._changed[name] if name in self._changed else getattr(self._view, name)
+
+
+@dataclass(frozen=True, slots=True)
+class Page:
+    limit: int
+    offset: int = 0
+
+
+def page(max_limit: int = 100) -> Callable[..., Page]:
+    """Sayfalama bağımlılığı (yalnızca `limit`); üst sınır uç başına."""
+    def dependency(limit: int = Query(50, ge=1, le=max_limit)) -> Page:
+        return Page(limit)
+    return dependency
+
+
+def offset_page(max_limit: int = 100) -> Callable[..., Page]:
+    """`limit` + `offset` alan uçlar için sayfalama bağımlılığı."""
+    def dependency(limit: int = Query(50, ge=1, le=max_limit), offset: int = Query(0, ge=0, le=100_000)) -> Page:
+        return Page(limit, offset)
+    return dependency
+
+
+class EvalScoreOut(OutModel):
     run_id: UUID
     finished_at: datetime | None
     total: int
@@ -17,18 +62,18 @@ class EvalScoreOut(BaseModel):
     score: float                      # geçen / toplam
 
 
-class QuestionTopicOut(BaseModel):
+class QuestionTopicOut(OutModel):
     label: str                        # konunun temsilci sorusu (maskeli)
     questions: int
     people: int
     not_found: int
 
 
-class LogoutOut(BaseModel):
+class LogoutOut(OutModel):
     logout_url: str
 
 
-class MetricsOut(BaseModel):
+class MetricsOut(OutModel):
     requests: int
     failed: int
     prompt_tokens: int
@@ -37,14 +82,14 @@ class MetricsOut(BaseModel):
     spend: float
 
 
-class UsageDayOut(BaseModel):
+class UsageDayOut(OutModel):
     day: date
     metrics: MetricsOut
     by_model: dict[str, int]          # model takma adı → istek sayısı
     by_key: dict[str, int] = {}       # anahtar adı → istek sayısı (portal sohbet / gömme birer satır)
 
 
-class NamedUsageOut(BaseModel):
+class NamedUsageOut(OutModel):
     name: str
     kind: UsageKind
     metrics: MetricsOut
@@ -63,7 +108,7 @@ ApiAuth = Literal["none", "bearer", "api_key_header", "api_key_query", "basic"]
 
 # --- asistan sağlığı (ADR-031) --------------------------------------------------------------------------
 
-class AssistantHealthOut(BaseModel):
+class AssistantHealthOut(OutModel):
     slug: str
     name: str
     runs: int
@@ -79,24 +124,24 @@ class AssistantHealthOut(BaseModel):
     disliked: int = 0
 
 
-class ReliabilityOut(BaseModel):
+class ReliabilityOut(OutModel):
     reason: str                       # DG: ajan katmanının yakaladığı sorun (empty, fabricated_approval, …)
     count: int                        # bu nedenle yeniden denenen model turu
 
 
-class GuardBlocksOut(BaseModel):
+class GuardBlocksOut(OutModel):
     rule: str                         # TCKN, IBAN… ya da "word" (kelime listesi; kelime asla)
     count: int
 
 
-class ConnectionHealthOut(BaseModel):
+class ConnectionHealthOut(OutModel):
     connection: str
     calls: int
     failed: int
     failures_by_reason: dict[str, int]   # unreachable | tool_error | timeout
 
 
-class RecentErrorOut(BaseModel):
+class RecentErrorOut(OutModel):
     started_at: datetime
     assistant_slug: str
     assistant_name: str
@@ -107,7 +152,7 @@ class RecentErrorOut(BaseModel):
     run_id: UUID | None = None        # koşu izi (ADR-050)
 
 
-class HealthDayOut(BaseModel):
+class HealthDayOut(OutModel):
     slug: str
     day: date
     runs: int
@@ -116,7 +161,7 @@ class HealthDayOut(BaseModel):
     p95_ms: int
 
 
-class AssistantHealthReportOut(BaseModel):
+class AssistantHealthReportOut(OutModel):
     start: date
     end: date
     retention_days: int
@@ -129,13 +174,13 @@ class AssistantHealthReportOut(BaseModel):
     reliability: list[ReliabilityOut] = []   # DG: yakalanıp yeniden denenen sorunlar (neden başına)
 
 
-class RatingDayOut(BaseModel):
+class RatingDayOut(OutModel):
     day: date
     up: int
     down: int
 
 
-class AssistantInsightsOut(BaseModel):
+class AssistantInsightsOut(OutModel):
     assistant_id: UUID | None                 # yerleşik asistanda yok
     slug: str
     name: str
@@ -162,7 +207,7 @@ class AssistantInsightsOut(BaseModel):
 # --- Kendini iyileştiren döngü (ADR-036) ----------------------------------------------------------------
 
 
-class SatisfactionOut(BaseModel):
+class SatisfactionOut(OutModel):
     up: int
     down: int
     reasons: dict[str, int]           # yalnızca olumsuz geri bildirim nedenleri, sayı
@@ -171,7 +216,7 @@ class SatisfactionOut(BaseModel):
 
 # --- Kurum SSO'su (ADR-034) ------------------------------------------------------------------------------
 
-class SsoConfigOut(BaseModel):
+class SsoConfigOut(OutModel):
     protocol: Literal["oidc", "saml"]
     provider: Literal["entra", "adfs", "google", "okta", "other"]
     metadata_url: str

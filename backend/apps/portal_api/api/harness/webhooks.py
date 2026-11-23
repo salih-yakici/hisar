@@ -20,13 +20,11 @@ router = APIRouter(prefix="/tenants/me/webhooks")
 
 
 def _out(w: Webhook) -> WebhookOut:
-    return WebhookOut(id=w.id, url=w.url, events=list(w.events), status=w.status, failures=w.failures,
-                      last_status=w.last_status, last_error=w.last_error, last_at=w.last_at, created_at=w.created_at)
+    return WebhookOut.model_validate(w)
 
 
 def _delivery(d: Delivery) -> WebhookDeliveryOut:
-    return WebhookDeliveryOut(id=d.id, event=d.event, status=d.status, attempts=d.attempts, last_error=d.last_error,
-                              created_at=d.created_at, delivered_at=d.delivered_at)
+    return WebhookDeliveryOut.model_validate(d)
 
 
 @router.get("", response_model=list[WebhookOut])

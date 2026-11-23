@@ -13,14 +13,9 @@ from collections.abc import AsyncIterator
 from fastapi.responses import StreamingResponse
 
 from apps.portal_api.api.conversations.schemas import (
-    ChatActionOut,
-    ChatFileOut,
-    ChatNotFoundOut,
     ChatOut,
     ChatPendingActionOut,
-    ChatSourceOut,
     ChatStepOut,
-    ChatUsageOut,
 )
 from hisar_core.errors import AppError
 from modules.conversations.contract import (
@@ -37,39 +32,16 @@ log = logging.getLogger("hisar.chat")
 
 
 def chat_out(result) -> ChatOut:
-    return ChatOut(
-        answer=result.answer,
-        sources=[ChatSourceOut(n=s.n, document_id=s.document_id, filename=s.filename,
-                               heading_path=list(s.heading_path), page_from=s.page_from) for s in result.sources],
-        steps=[step_out(s) for s in result.steps],
-        usage=ChatUsageOut(prompt_tokens=result.usage.prompt_tokens,
-                           completion_tokens=result.usage.completion_tokens) if result.usage else None,
-        duration_ms=result.duration_ms,
-        not_found=ChatNotFoundOut(reason=result.not_found.reason, collections=list(result.not_found.collections))
-        if getattr(result, "not_found", None) else None,
-        conversation_id=getattr(result, "conversation_id", None),
-        message_seq=getattr(result, "message_seq", None),
-        pending_action=pending_out(getattr(result, "pending_action", None)),
-        action=ChatActionOut(id=a.id, status=a.status) if (a := getattr(result, "action", None)) else None,
-        files=[ChatFileOut(id=f.id, name=f.name, size=f.size, content_type=f.content_type)
-               for f in getattr(result, "files", ())],
-    )
+    """Cevabın alanları adlarıyla (S10); yalnızca adımlar `step_out` ile (alt adımlar `children` → `steps`)."""
+    return ChatOut.of(result, steps=[step_out(s) for s in result.steps])
 
 
 def pending_out(p) -> ChatPendingActionOut | None:
-    if p is None:
-        return None
-    return ChatPendingActionOut(id=p.id, connection=p.connection, tool=p.tool, arguments=p.arguments,
-                                expires_at=p.expires_at, via=list(getattr(p, "via", ())),
-                                catalog=getattr(p, "catalog", None), title=getattr(p, "title", None),
-                                four_eyes=bool(getattr(p, "four_eyes", False)))
+    return None if p is None else ChatPendingActionOut.model_validate(p)
 
 
 def step_out(s: ChatStep) -> ChatStepOut:
-    return ChatStepOut(tool=s.tool, arguments=s.arguments, ok=s.ok, error=s.error, pending=s.pending,
-                       message=s.message, count=s.count, empty=s.empty, dry_run=s.dry_run, output=s.output,
-                       steps=[step_out(c) for c in s.children], link=s.link, duration_ms=s.duration_ms,
-                       catalog=s.catalog, title=s.title)
+    return ChatStepOut.of(s, steps=[step_out(c) for c in s.children])
 
 
 _HEADERS = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"}

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+from apps.portal_api.api.schemas import OutModel
 from modules.conversations.contract import ActionOutcome, TargetKind
 
 
@@ -16,7 +17,7 @@ class GeneralChatIn(BaseModel):
     attachment_ids: list[UUID] = Field(default_factory=list, max_length=10)   # ADR-038; sınır kısıtlardan
 
 
-class AttachmentOut(BaseModel):
+class AttachmentOut(OutModel):
     """Sohbete eklenen dosya (ADR-038): yalnızca ad ve boyut; metin dönmez."""
     id: UUID
     filename: str
@@ -63,7 +64,7 @@ class ChatActionIn(BaseModel):
     message: str | None = Field(default=None, max_length=500)  # respond (OT O4)
 
 
-class ChatSourceOut(BaseModel):
+class ChatSourceOut(OutModel):
     n: int
     document_id: UUID
     filename: str
@@ -71,7 +72,7 @@ class ChatSourceOut(BaseModel):
     page_from: int | None
 
 
-class ChatStepOut(BaseModel):
+class ChatStepOut(OutModel):
     tool: str
     arguments: dict
     ok: bool
@@ -89,7 +90,7 @@ class ChatStepOut(BaseModel):
     title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
 
 
-class ChatFileOut(BaseModel):
+class ChatFileOut(OutModel):
     """Sandbox'ın teslim ettiği dosya (ADR-042): indirme GET /files/{id}."""
     id: UUID
     name: str
@@ -97,7 +98,7 @@ class ChatFileOut(BaseModel):
     content_type: str
 
 
-class ChatPendingActionOut(BaseModel):
+class ChatPendingActionOut(OutModel):
     """Onay kartı (ADR-040)."""
     id: UUID
     connection: str
@@ -110,22 +111,22 @@ class ChatPendingActionOut(BaseModel):
     four_eyes: bool = False                          # ikinci kişi onaylar (KK-B): kart istek akışına geçer
 
 
-class ChatActionOut(BaseModel):
+class ChatActionOut(OutModel):
     id: UUID
     status: ActionOutcome
 
 
-class ChatNotFoundOut(BaseModel):
+class ChatNotFoundOut(OutModel):
     reason: str                       # no_match | no_collections
     collections: list[str]            # aranan koleksiyonlar (kullanıcının zaten erişebildikleri)
 
 
-class ChatUsageOut(BaseModel):
+class ChatUsageOut(OutModel):
     prompt_tokens: int
     completion_tokens: int
 
 
-class ChatOut(BaseModel):
+class ChatOut(OutModel):
     answer: str
     sources: list[ChatSourceOut]
     steps: list[ChatStepOut]
@@ -139,7 +140,7 @@ class ChatOut(BaseModel):
     files: list[ChatFileOut] = Field(default_factory=list)   # kod çalıştırmasının teslim ettiği dosyalar
 
 
-class ConversationOut(BaseModel):
+class ConversationOut(OutModel):
     id: UUID
     target_kind: TargetKind
     target_id: UUID | None            # general'de yok
@@ -150,7 +151,7 @@ class ConversationOut(BaseModel):
     updated_at: datetime
 
 
-class ConversationMessageOut(BaseModel):
+class ConversationMessageOut(OutModel):
     seq: int
     role: str
     content: str
@@ -163,12 +164,12 @@ class ConversationMessageOut(BaseModel):
     files: list[ChatFileOut] = Field(default_factory=list)   # cevapla teslim edilen dosyalar (ADR-042)
 
 
-class ConversationDetailOut(BaseModel):
+class ConversationDetailOut(OutModel):
     conversation: ConversationOut
     messages: list[ConversationMessageOut]
 
 
-class ConversationsDeletedOut(BaseModel):
+class ConversationsDeletedOut(OutModel):
     deleted: int
 
 
@@ -182,7 +183,7 @@ class FeedbackIn(BaseModel):
     share: bool = False               # soru + cevap maskeli olarak yöneticiyle paylaşılsın (değerlendirme adayı)
 
 
-class FeedbackOut(BaseModel):
+class FeedbackOut(OutModel):
     rating: int
     reason: str | None
     note: str | None
@@ -194,7 +195,7 @@ for _model in (ChatIn, PortalChatIn, ChatStepOut, ConversationMessageOut):
     _model.model_rebuild()
 
 
-class QuestionInsightsOut(BaseModel):
+class QuestionInsightsOut(OutModel):
     enabled: bool
     changed_by: str | None
     changed_at: datetime | None
@@ -206,7 +207,7 @@ class QuestionInsightsIn(BaseModel):
     enabled: bool
 
 
-class ModelOut(BaseModel):
+class ModelOut(OutModel):
     """Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026)."""
     role: Literal["strong", "medium", "embedding"]
     name: str

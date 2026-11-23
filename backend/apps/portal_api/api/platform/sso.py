@@ -2,7 +2,7 @@
 uygular. Grup eşlemesi grup başına: `/settings/groups/{name}/sso` (YT2 K7)."""
 from fastapi import APIRouter, Depends, Response
 
-from apps.portal_api.api.platform.schemas import SsoEnabledIn, SsoIn, SsoOut, SsoServiceProviderOut
+from apps.portal_api.api.platform.schemas import SsoEnabledIn, SsoIn, SsoOut
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import SsoConfigOut
 from apps.portal_api.wiring.platform import get_sso_service
@@ -16,19 +16,13 @@ router = APIRouter(prefix="/tenants/me/sso")
 def config_out(cfg: SsoConfig | None) -> SsoConfigOut | None:
     if cfg is None:
         return None
-    return SsoConfigOut(protocol=cfg.protocol.value, provider=cfg.provider.value, metadata_url=cfg.metadata_url,
-                        client_id=cfg.client_id, has_secret=cfg.has_secret, domain=cfg.domain,
-                        domain_verified=cfg.domain_verified, email_claim=cfg.email_claim,
-                        group_claim=cfg.group_claim, submitted_by=cfg.submitted_by,
-                        submitted_at=cfg.submitted_at, reviewed_at=cfg.reviewed_at, review_note=cfg.review_note)
+    return SsoConfigOut.model_validate(cfg)
 
 
 def _out(view: SsoView) -> SsoOut:
-    return SsoOut(status=status_label(view.config), config=config_out(view.config),
-                  service_provider=SsoServiceProviderOut(**view.sp.__dict__),
-                  dns_name=view.dns_name, dns_value=view.dns_value,
-                  claim_defaults={f"{p.value}/{v.value}": {"email": e, "group": g}
-                                  for (p, v), (e, g) in CLAIM_DEFAULTS.items()})
+    return SsoOut.of(view, status=status_label(view.config), config=config_out(view.config), service_provider=view.sp,
+                     claim_defaults={f"{p.value}/{v.value}": {"email": e, "group": g}
+                                     for (p, v), (e, g) in CLAIM_DEFAULTS.items()})
 
 
 @router.get("", response_model=SsoOut)

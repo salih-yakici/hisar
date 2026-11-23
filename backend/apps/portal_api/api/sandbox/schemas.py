@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.schemas import OutModel
 from modules.sandbox.contract import DomainKind
 
 
@@ -23,7 +24,7 @@ class SandboxDomainsBulkIn(BaseModel):
     kind: DomainKind = DomainKind.ALLOW
 
 
-class SandboxDomainOut(BaseModel):
+class SandboxDomainOut(OutModel):
     id: UUID
     domain: str
     note: str | None
@@ -32,17 +33,17 @@ class SandboxDomainOut(BaseModel):
     kind: DomainKind
 
 
-class SkippedDomainOut(BaseModel):
+class SkippedDomainOut(OutModel):
     domain: str
     reason: Literal["invalid", "exists", "duplicate"]
 
 
-class SandboxDomainsBulkOut(BaseModel):
+class SandboxDomainsBulkOut(OutModel):
     added: list[SandboxDomainOut]
     skipped: list[SkippedDomainOut]
 
 
-class SandboxInternetIO(BaseModel):
+class SandboxInternetIO(OutModel):
     """Kurumun internet kipi (IE, ADR-081): `allowlist` yalnızca izin listesi, `open` engel listesi dışında bütün genel
     internet (yalnızca HTTPS, iç adresler her kipte kapalı)."""
     mode: Literal["allowlist", "open"]

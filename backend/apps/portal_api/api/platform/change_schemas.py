@@ -5,16 +5,17 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.schemas import OutModel
 from modules.platform.contract import ChangeKind, ChangeStatus
 
 
-class ChangeItemOut(BaseModel):
+class ChangeItemOut(OutModel):
     field: str
     before: str
     after: str
 
 
-class ChangeActionOut(BaseModel):
+class ChangeActionOut(OutModel):
     """`agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu)."""
     assistant: str
     connection: str
@@ -24,7 +25,7 @@ class ChangeActionOut(BaseModel):
     arguments: dict[str, Any]
 
 
-class ChangeRequestOut(BaseModel):
+class ChangeRequestOut(OutModel):
     """Dört göz isteği (ADR-052). Dondurulmuş içerik (payload) dönmez; özet döner — asistan işleminde (KK-B)
     onaylanacak işlemin kendisi `action`'da (onaylayan neyi onayladığını tam görmeli)."""
     id: UUID

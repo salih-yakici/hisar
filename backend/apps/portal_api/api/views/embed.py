@@ -12,17 +12,15 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.responses import HTMLResponse, StreamingResponse
 
 from apps.portal_api.api.conversations.chat_io import pending_out
-from apps.portal_api.api.conversations.schemas import ChatActionOut, ChatIn
+from apps.portal_api.api.conversations.schemas import ChatIn
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.schemas import EmbedSettingsIn, EmbedSettingsOut
 from apps.portal_api.api.views.schemas import (
     EmbedChatOut,
-    EmbedFileOut,
     EmbedPreviewOut,
     EmbedSessionIn,
     EmbedSessionInfoOut,
     EmbedSessionOut,
-    EmbedSourceOut,
 )
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.embed import frame_ancestors
@@ -51,10 +49,9 @@ FRAME_TEXT = {
 
 
 def _settings_out(s: EmbedSettings, svc: EmbedService) -> EmbedSettingsOut:
-    base = svc.public_url
-    return EmbedSettingsOut(enabled=s.enabled, allowed_origins=list(s.origins), widget_url=f"{base}/embed/v1/widget.js",
-                            sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=svc.max_ttl_s,
-                            write_enabled=s.write_enabled, environment=s.environment)
+    base, ttl = svc.public_url, svc.max_ttl_s
+    return EmbedSettingsOut.of(s, allowed_origins=s.origins, widget_url=f"{base}/embed/v1/widget.js",
+                               sessions_url=f"{base}/v1/embed/sessions", max_ttl_s=ttl)
 
 
 def _bearer(authorization: str | None) -> str:
@@ -85,7 +82,7 @@ async def preview(assistant_id: UUID, principal: Principal = Depends(current_pri
     yalnızca portalın adresinde çerçevelenir. Gömme kapalıyken de açılır."""
     origin = urlsplit(get_portal_settings().portal_url)
     token, session = await svc.create_preview(principal, assistant_id, f"{origin.scheme}://{origin.netloc}")
-    return EmbedPreviewOut(frame_url=f"{svc.public_url}/embed/v1/frame?t={token}", expires_at=session.expires_at)
+    return EmbedPreviewOut.of(session, frame_url=f"{svc.public_url}/embed/v1/frame?t={token}")
 
 
 @router.post("/v1/embed/sessions", response_model=EmbedSessionOut, status_code=201)
@@ -95,9 +92,8 @@ async def create_session(body: EmbedSessionIn, authorization: str | None = Heade
     token, session = await svc.create_session(_bearer(authorization), body.assistant.removeprefix("assistant:"),
                                               body.user_groups, body.ttl_s, body.user.id if body.user else None,
                                               body.user.name if body.user else None, body.environment)
-    return EmbedSessionOut(token=token, expires_at=session.expires_at,
-                           frame_url=f"{svc.public_url}/embed/v1/frame?t={token}",
-                           assistant=session.model)
+    return EmbedSessionOut.of(session, token=token, frame_url=f"{svc.public_url}/embed/v1/frame?t={token}",
+                              assistant=session.model)
 
 
 @router.get("/embed/v1/frame", response_class=HTMLResponse, include_in_schema=False)
@@ -128,8 +124,7 @@ async def frame(t: str = Query(default="", max_length=100), theme: str = Query(d
 async def session_info(authorization: str | None = Header(default=None),
                        svc: EmbedService = Depends(get_embed_service)):
     s = await svc.session(_bearer(authorization))
-    return EmbedSessionInfoOut(assistant_name=s.assistant_name, expires_at=s.expires_at,
-                               allowed_origins=list(s.origins), avatar=await svc.avatar(s))
+    return EmbedSessionInfoOut.of(s, allowed_origins=s.origins, avatar=await svc.avatar(s))
 
 
 @router.post("/embed/v1/chat", response_model=EmbedChatOut)
@@ -137,11 +132,7 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
                svc: EmbedService = Depends(get_embed_service)):
     result = await svc.chat(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
                             _action(body))
-    return EmbedChatOut(answer=result.answer, sources=[
-        EmbedSourceOut(n=s.n, filename=s.filename, heading_path=list(s.heading_path), page_from=s.page_from)
-        for s in result.sources], pending_action=pending_out(result.pending_action),
-        action=ChatActionOut(id=a.id, status=a.status) if (a := result.action) else None,
-        files=[EmbedFileOut(id=f.id, name=f.name, size=f.size) for f in result.files])
+    return EmbedChatOut.of(result, pending_action=pending_out(result.pending_action))
 
 
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,

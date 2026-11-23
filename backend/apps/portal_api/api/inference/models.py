@@ -14,5 +14,4 @@ router = APIRouter(prefix="/models")
 @router.get("", response_model=list[AvailableModelOut])
 async def available(principal: Principal = Depends(current_principal),
                     catalog: ModelCatalog = Depends(get_model_catalog)):
-    return [AvailableModelOut(role=m.role, name=m.name, context=m.context)
-            for m in catalog.available_models(principal.tenant_id)]
+    return [AvailableModelOut.model_validate(m) for m in catalog.available_models(principal.tenant_id)]

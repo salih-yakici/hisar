@@ -9,7 +9,6 @@ from fastapi.responses import JSONResponse
 from apps.portal_api.api.knowledge.schemas import (
     DocumentContentOut,
     DocumentOut,
-    DocumentSectionOut,
     DocumentUploadOut,
     TrashOut,
 )
@@ -47,8 +46,7 @@ async def upload(collection_id: UUID, request: Request, principal: Principal = D
     too_large = AppError("document_too_large", 413, f"Dosya en fazla {ceiling} bayt")
     async with single_file(request, ceiling, too_large) as file:
         result = await svc.upload(principal, collection_id, file.filename, file.file, file.size, idempotency_key)
-    body = DocumentUploadOut(document=document_out(ListedDocument(result.document, None)),
-                             replaced=result.replaced, unchanged=result.unchanged)
+    body = DocumentUploadOut.of(result, document=document_out(ListedDocument(result.document, None)))
     return JSONResponse(body.model_dump(mode="json"), status_code=200 if result.unchanged else 202)
 
 
@@ -57,10 +55,7 @@ async def content(document_id: UUID, principal: Principal = Depends(current_prin
                   svc: Documents = Depends(get_documents_service)):
     """İndekslenmiş metin, başlık ve sayfasıyla (aramanın ve asistanın gördüğü hâli)."""
     result = await svc.content(principal, document_id)
-    return DocumentContentOut(
-        document=document_out(ListedDocument(result.document, None)), truncated=result.truncated,
-        sections=[DocumentSectionOut(heading_path=list(s.heading_path), page_from=s.page_from, page_to=s.page_to,
-                                     content=s.content) for s in result.sections])
+    return DocumentContentOut.of(result, document=document_out(ListedDocument(result.document, None)))
 
 
 @router.delete("/documents/{document_id}", status_code=204)

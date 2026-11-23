@@ -15,4 +15,4 @@ CUSTOMER_ROLES = ("strong", "medium", "embedding")
 @router.get("/models", response_model=list[ModelOut])
 async def models(_: Principal = Depends(current_principal), catalog: ModelCatalog = Depends(get_model_catalog)):
     """Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir."""
-    return [ModelOut(role=r, name=catalog.name(r), kind=catalog.model(r).kind) for r in CUSTOMER_ROLES]
+    return [ModelOut.of(catalog.model(r), role=r, name=catalog.name(r)) for r in CUSTOMER_ROLES]

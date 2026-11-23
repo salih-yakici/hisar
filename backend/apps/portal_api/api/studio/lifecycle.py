@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.studio.assistants import assistant_out, definition_out, tenant_templates
+from apps.portal_api.api.studio.assistants import assistant_out, tenant_templates
 from apps.portal_api.api.studio.schemas import (
     AssistantOut,
     AssistantVersionDetailOut,
@@ -14,13 +14,11 @@ from apps.portal_api.api.studio.schemas import (
     PublishCheckOut,
     PublishIn,
     RestoreIn,
-    RuleResultOut,
-    SkillUpdateOut,
     VersionSkillOut,
 )
 from apps.portal_api.wiring.studio import get_publishing_service
 from hisar_core.identity import Principal
-from modules.studio.contract import AssistantPublishing, Template, from_snapshot
+from modules.studio.contract import AssistantPublishing, PublishCheck, Template, from_snapshot
 
 router = APIRouter()
 
@@ -30,14 +28,7 @@ async def publish_check(assistant_id: UUID, principal: Principal = Depends(curre
                         svc: AssistantPublishing = Depends(get_publishing_service)):
     """Yayın penceresi: değişiklik, son değerlendirme (bu taslakla mı), kurumun kuralları."""
     c = await svc.publish_check(principal, assistant_id)
-    return PublishCheckOut(
-        has_changes=c.has_changes, can_publish=c.can_publish,
-        last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
-                              matches_draft=c.eval_matches_draft) if c.last_eval else None,
-        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
-        skill_updates=[SkillUpdateOut(slug=u.slug, name=u.name, published_version=u.published_version,
-                                      current_version=u.current_version) for u in c.skill_updates],
-        needs_approval=c.needs_approval)
+    return PublishCheckOut.of(c, last_eval=_last_eval(c))
 
 
 @router.post("/assistants/{assistant_id}/publish", response_model=AssistantOut)
@@ -54,12 +45,7 @@ async def promote_check(assistant_id: UUID, principal: Principal = Depends(curre
                         svc: AssistantPublishing = Depends(get_publishing_service)):
     """"Üretime al" penceresi (ADR-047): test sürümü ve kurumun kuralları (test sürümüyle)."""
     c = await svc.promote_check(principal, assistant_id)
-    return PublishCheckOut(
-        has_changes=c.has_changes, can_publish=c.can_publish,
-        last_eval=LastEvalOut(score=c.last_eval.score, finished_at=c.last_eval.finished_at,
-                              matches_draft=c.eval_matches_draft) if c.last_eval else None,
-        rules=[RuleResultOut(rule=r.rule, ok=r.ok, detail=r.detail) for r in c.rules],  # type: ignore[arg-type]
-        skill_updates=[], needs_approval=c.needs_approval)
+    return PublishCheckOut.of(c, last_eval=_last_eval(c), skill_updates=[])
 
 
 @router.post("/assistants/{assistant_id}/promote", response_model=AssistantOut)
@@ -81,11 +67,10 @@ async def versions(assistant_id: UUID, principal: Principal = Depends(current_pr
 async def version(assistant_id: UUID, version: int, principal: Principal = Depends(current_principal),
                   svc: AssistantPublishing = Depends(get_publishing_service)):
     v = await svc.version(principal, assistant_id, version)
-    skills = [VersionSkillOut(slug=k.slug, name=k.name, version=k.version, source=k.source)  # type: ignore[arg-type]
+    skills = [VersionSkillOut.model_validate(k)
               for k in (from_snapshot(slug, e) for slug, e in (v.skills_snapshot or {}).items()
                         if not isinstance(e, str)) if k is not None]
-    return AssistantVersionDetailOut(**_version_out(v, None).model_dump(), skills=skills,
-                                     definition=definition_out(v.definition), collection_ids=list(v.collection_ids))
+    return AssistantVersionDetailOut.of(v, active=False, test=False, skills=skills)
 
 
 @router.post("/assistants/{assistant_id}/versions/{version}/restore", response_model=AssistantOut)
@@ -97,6 +82,8 @@ async def restore(assistant_id: UUID, version: int, body: RestoreIn, principal: 
 
 
 def _version_out(v, active: int | None, test: int | None = None) -> AssistantVersionOut:
-    return AssistantVersionOut(version=v.version, note=v.note, published_by=v.published_by,
-                               published_at=v.published_at, fingerprint=v.fingerprint, active=v.version == active,
-                               test=v.version == test)
+    return AssistantVersionOut.of(v, active=v.version == active, test=v.version == test)
+
+
+def _last_eval(c: PublishCheck) -> LastEvalOut | None:
+    return LastEvalOut.of(c.last_eval, matches_draft=c.eval_matches_draft) if c.last_eval else None

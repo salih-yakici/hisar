@@ -1,18 +1,15 @@
 """Asistan değerlendirmesi uçları (ADR-024, docs/03 › Değerlendirme). Hepsi /assistants/{id}/eval altında:
 ters vekilde yeni yol açılmaz (/api/assistants/ öneki zaten izinli)."""
-from dataclasses import replace
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 
 from apps.portal_api.api.conversations.chat_io import step_out
-from apps.portal_api.api.conversations.schemas import ChatSourceOut
 from apps.portal_api.api.evaluation.schemas import (
     EvalCandidateOut,
     EvalCaseIO,
     EvalCasesIn,
-    EvalMockIO,
     EvalMockToolOut,
     EvalRecordIn,
     EvalRecordOut,
@@ -20,9 +17,7 @@ from apps.portal_api.api.evaluation.schemas import (
     EvalRunDetailOut,
     EvalRunIn,
     EvalRunOut,
-    EvalSourceOut,
     EvalSuggestIn,
-    EvalToolIO,
 )
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.studio.assistants import _definition_in
@@ -39,13 +34,7 @@ IMPORT_MAX_BYTES = 2 * 1024 * 1024
 
 
 def case_out(c: EvalCase) -> EvalCaseIO:
-    return EvalCaseIO(id=c.id, question=c.question, expected=c.expected, must_include=list(c.must_include),
-                      source=c.source, refuse=c.refuse, tag=c.tag,
-                      expect_tools=[EvalToolIO(tool=e.tool, args=e.args, min=e.min, max=e.max) for e in c.expect_tools],
-                      forbid_tools=list(c.forbid_tools), behavior=c.behavior,  # type: ignore[arg-type]
-                      max_steps=c.max_steps, max_tokens=c.max_tokens,
-                      mocks=[EvalMockIO(tool=m.tool, args=m.args, response=m.response, is_error=m.is_error)
-                             for m in c.mocks])
+    return EvalCaseIO.model_validate(c)
 
 
 def case_in(c: EvalCaseIO, with_id: bool = True) -> EvalCase:  # noqa: FBT001, FBT002 DZ2 taban (ADR-094)
@@ -58,17 +47,11 @@ def case_in(c: EvalCaseIO, with_id: bool = True) -> EvalCase:  # noqa: FBT001, F
 
 def run_out(r: EvalRun) -> EvalRunOut:
     """Sözleşmenin alanları adlarıyla (S10); `draft` yalnızca taslağın varlığı."""
-    return EvalRunOut.model_validate(replace(r, draft=r.draft is not None), from_attributes=True)
+    return EvalRunOut.of(r, draft=r.draft is not None)
 
 
 def result_out(r: CaseResult) -> EvalResultOut:
-    return EvalResultOut(position=r.position, case_id=r.case_id, question=r.question, expected=r.expected,
-                         refuse=r.refuse, answer=r.answer, verdict=r.verdict.value, reason=r.reason,
-                         must_include_ok=r.must_include_ok, source_ok=r.source_ok, refuse_ok=r.refuse_ok,
-                         passed=r.passed, sources=[EvalSourceOut(**s) for s in r.sources], duration_ms=r.duration_ms,
-                         tokens=r.tokens, steps=[step_out(_step(s)) for s in r.steps], tools_ok=r.tools_ok,
-                         behavior_ok=r.behavior_ok, budget_ok=r.budget_ok, step_count=r.step_count,
-                         notes=list(r.notes), attempt=r.attempt, problems=list(r.problems))
+    return EvalResultOut.of(r, verdict=r.verdict.value, steps=[step_out(_step(s)) for s in r.steps])
 
 
 def _step(d: dict) -> ChatStep:
@@ -131,8 +114,7 @@ async def record(assistant_id: UUID, body: EvalRecordIn, principal: Principal = 
     """Kayıt (ADR-047): soruyu kayıtlı taslakla bir kez çalıştırır — bağlı sistem OKUMALARI canlı, yazma kuru —
     ve okunan yanıtlarla senaryo önerir. Senaryo KAYDEDİLMEZ (düzenleyiciye eklenir); araç şemaları kaydedilir."""
     r = await svc.record(principal, assistant_id, body.question)
-    return EvalRecordOut(case=case_out(r.case), answer=r.answer, steps=[step_out(_step(s)) for s in r.steps],
-                         truncated=r.truncated)
+    return EvalRecordOut.of(r, steps=[step_out(_step(s)) for s in r.steps])
 
 
 @router.get("/mock-tools", response_model=list[EvalMockToolOut])
@@ -162,9 +144,7 @@ async def cancel(assistant_id: UUID, run_id: UUID, principal: Principal = Depend
 async def candidates(assistant_id: UUID, principal: Principal = Depends(current_principal),
                      svc: FeedbackLoop = Depends(get_feedback_service)):
     """Owner/admin: kullanıcıların açıkça paylaştığı, maskeli soru + cevaplar; önce beğenilmeyenler."""
-    return [EvalCandidateOut(id=c.id, rating=c.rating, reason=c.reason, note=c.note, question=c.question,
-                             answer=c.answer, sources=[ChatSourceOut(**s) for s in c.sources], created_at=c.created_at)
-            for c in await svc.candidates(principal, assistant_id)]
+    return [EvalCandidateOut.model_validate(c) for c in await svc.candidates(principal, assistant_id)]
 
 
 @router.post("/candidates/{candidate_id}/accept", response_model=list[EvalCaseIO])

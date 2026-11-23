@@ -23,8 +23,7 @@ internet_router = APIRouter(prefix="/tenants/me/sandbox-internet")
 
 
 def _out(d: SandboxDomain) -> SandboxDomainOut:
-    return SandboxDomainOut(id=d.id, domain=d.domain, note=d.note, created_by=d.created_by, created_at=d.created_at,
-                            kind=d.kind)
+    return SandboxDomainOut.model_validate(d)
 
 
 @router.get("", response_model=list[SandboxDomainOut])
@@ -46,7 +45,7 @@ async def add_many(body: SandboxDomainsBulkIn, principal: Principal = Depends(cu
     done = await domains.add_many(principal.tenant_id, [d[:260] for d in body.domains], body.note,
                                   principal.subject, body.kind)
     return SandboxDomainsBulkOut(added=[_out(d) for d in done.added],
-                                 skipped=[SkippedDomainOut(domain=s.domain[:260], reason=s.reason)
+                                 skipped=[SkippedDomainOut.of(s, domain=s.domain[:260])
                                           for s in done.skipped])
 
 
