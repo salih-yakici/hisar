@@ -44,18 +44,6 @@
   "apps/litellm_admin/main.py": {
     "standart": 1
   },
-  "apps/rag_service/__init__.py": {
-    "standart": 1
-  },
-  "apps/rag_service/config.py": {
-    "standart": 1
-  },
-  "apps/rag_service/dependencies.py": {
-    "standart": 1
-  },
-  "apps/rag_service/main.py": {
-    "standart": 1
-  },
   "apps/sandbox_egress/__init__.py": {
     "standart": 1
   },

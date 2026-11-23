@@ -1,11 +1,11 @@
 """rag-service süreci (knowledge; M2: `apps/` bileşimi): arama uçları `modules/knowledge`'da."""
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 import httpx
 from fastapi import FastAPI
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.rag_service.config import get_rag_settings
@@ -17,6 +17,7 @@ from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.org_token import OrgTokenVerifier
+from hisar_core.redis_client import redis_from_url
 from modules.knowledge.api import health, public, search
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
@@ -30,7 +31,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     settings = get_rag_settings()
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         if not all(settings.service_tokens().values()):
             raise RuntimeError("RAG_TOKEN_PORTAL / RAG_TOKEN_AGENT / RAG_TOKEN_RUNS tanımlı değil (make env-sync)")
         app.state.limit_defaults = load_defaults(settings.limits_file)
@@ -39,13 +40,13 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         engine = make_engine()
         app.state.sessions = async_sessionmaker(engine, expire_on_commit=False)
         app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
-        app.state.redis = Redis.from_url(settings.rag_redis_url, decode_responses=True)
+        app.state.redis = redis_from_url(settings.rag_redis_url, decode_responses=True)
         app.state.documents_bucket = S3Bucket(S3Config(settings.objectstore_endpoint, settings.documents_store_user,
                                                        settings.documents_store_secret, settings.objectstore_secure),
                                               settings.documents_bucket)
         limits = PgTenantLimits(app.state.sessions, app.state.limit_defaults)
 
-        async def upload_ceiling(tenant_id):
+        async def upload_ceiling(tenant_id: UUID) -> int:
             return await limits.get(tenant_id, Limit.DOCUMENT_MAX_BYTES)
         try:
             async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_short_timeout_s,

@@ -1,9 +1,13 @@
 """rag-service süreci (knowledge): bağlama, port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
+from uuid import UUID
 
+import httpx
 from fastapi import Request
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.datastructures import State
 
-from apps.rag_service.config import get_rag_settings
+from apps.rag_service.config import RagSettings, get_rag_settings
 from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
@@ -18,7 +22,7 @@ from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.api.deps import caller_key
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
-from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
+from modules.knowledge.domain.search import ALL_LISTS, Hit, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
@@ -36,7 +40,7 @@ RERANKERS = ("none", "litellm")
 RerankerFor = Callable[[str], Reranker]
 
 
-def build_reranker(settings, http) -> RerankerFor:
+def build_reranker(settings: RagSettings, http: httpx.AsyncClient) -> RerankerFor:
     """Çağıranın anahtarı → yeniden sıralayıcı (RR K1: kurum anahtarı, ADR-009). Açılışta bir kez: `litellm` kipinde
     `reranker` rolü katalogda yoksa süreç açılmaz (yapılandırma hatası)."""
     if settings.reranker not in RERANKERS:
@@ -64,7 +68,7 @@ def build_search_service(request: Request) -> SearchService:
                          limits, s.candidates_per_list, s.fts_weight)
 
 
-def build_public_api(state, settings) -> RagApi:
+def build_public_api(state: State, settings: RagSettings) -> RagApi:
     """Genel RAG API'si (M2 adım 6): knowledge'ın kendi kiracı işlemi, kurallar portalla aynı servislerde."""
     scope = PgKnowledgeScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                              idempotency=PgIdempotency)
@@ -88,14 +92,15 @@ def build_public_api(state, settings) -> RagApi:
 
 
 class _NoLimit:
-    async def get(self, tenant_id, limit):
+    async def get(self, tenant_id: UUID, limit: Limit) -> int:
         return 50
 
-    async def effective(self, tenant_id):
+    async def effective(self, tenant_id: UUID) -> Mapping[Limit, int]:
         return dict.fromkeys(Limit, 50)
 
 
-def eval_search(sessions, http, key: str, settings, reranker: Reranker | None = None) -> Callable[..., Awaitable[list]]:
+def eval_search(sessions: async_sessionmaker[AsyncSession], http: httpx.AsyncClient, key: str, settings: RagSettings,
+                reranker: Reranker | None = None) -> Callable[..., Awaitable[list[Hit]]]:
     """`await search(tenant, collection_ids, metin, lists=("vector", "turkish", "simple"), top_k=8)` → Hit listesi.
     `reranker`: yoksa RRF sırası (ölçüm betikleri yeniden sıralayıcıyı ayrıca verir, RR K3)."""
     cat = catalog(settings.models_file, settings.model_backend)
@@ -104,7 +109,8 @@ def eval_search(sessions, http, key: str, settings, reranker: Reranker | None = 
                             LiteLLMQueryEmbedder(LiteLLMEmbeddings(http, key, model, dims)),
                             reranker or NoReranker(), _NoLimit(), settings.candidates_per_list, settings.fts_weight)
 
-    async def search(tenant, collection_ids, text, lists=tuple(ALL_LISTS), top_k=8):
+    async def search(tenant: UUID, collection_ids: Iterable[UUID], text: str, lists: Iterable[str] = tuple(ALL_LISTS),
+                     top_k: int = 8) -> list[Hit]:
         return await service.search(SearchQuery(tenant, tuple(collection_ids), text, (), top_k,
                                                 tuple(RankList(n) for n in lists)))
     return search
