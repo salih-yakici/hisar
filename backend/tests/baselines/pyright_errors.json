@@ -199,8 +199,8 @@
     "team_sync_job [reportArgumentType]": 1
   },
   "modules/connections/domain/api_tools.py": {
-    "parse_spec [reportArgumentType]": 2,
-    "parse_spec [reportAttributeAccessIssue]": 1
+    "_params [reportArgumentType]": 1,
+    "_request_body [reportAttributeAccessIssue]": 1
   },
   "modules/connections/domain/tool_labels.py": {
     "parse_tool_labels [reportOptionalMemberAccess]": 3,
@@ -334,8 +334,7 @@
     "ActionApprovalsService.request [reportArgumentType]": 1
   },
   "modules/harness/services/agent_runner.py": {
-    "AgentRunner._stream_events [reportAttributeAccessIssue]": 1,
-    "AgentRunner._stream_events [reportOptionalIterable]": 1
+    "AgentRunner._stream_events [reportAttributeAccessIssue]": 1
   },
   "modules/harness/services/browser_tools.py": {
     "BrowserTools._ensure [reportArgumentType]": 1
@@ -347,12 +346,8 @@
     "ChatService._passthrough [reportOptionalIterable]": 1
   },
   "modules/harness/services/engine.py": {
-    "AgentEngine.run [reportArgumentType]": 6,
-    "AgentEngine.run [reportAttributeAccessIssue]": 4,
-    "AgentEngine.run [reportOptionalMemberAccess]": 1,
-    "AgentEngine.run [reportOptionalSubscript]": 3,
-    "AgentEngine.run.grounded [reportOptionalMemberAccess]": 2,
-    "AgentEngine.run.measured [reportOptionalMemberAccess]": 2
+    "AgentEngine._graph [reportArgumentType]": 1,
+    "AgentEngine._tools [reportOptionalSubscript]": 2
   },
   "modules/harness/services/gateway_model.py": {
     "GatewayChatModel._body [reportArgumentType]": 1
@@ -473,8 +468,7 @@
   },
   "modules/platform/services/notification.py": {
     "NotificationService._task_result [reportOptionalMemberAccess]": 1,
-    "NotificationService.send [reportArgumentType]": 1,
-    "NotificationService.send [reportOptionalMemberAccess]": 1
+    "NotificationService._tenant_notice [reportArgumentType]": 1
   },
   "modules/platform/services/ops_console.py": {
     "OpsConsoleService.mcp_review [reportArgumentType]": 1

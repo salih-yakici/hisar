@@ -44,7 +44,7 @@ from apps.ops_api.dependencies import (
 )
 from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.api.studio.template_export import render
-from apps.portal_api.config import get_ops_settings, get_portal_settings
+from apps.portal_api.config import OpsSettings, get_ops_settings, get_portal_settings
 from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
 from apps.portal_api.views.eval_setup_service import EvalSetupService
 from apps.portal_api.wiring.jobs import build_model_reconciler
@@ -243,7 +243,7 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-async def _run(args: argparse.Namespace) -> int:  # noqa: C901 DZ2 taban (ADR-094)
+async def _run(args: argparse.Namespace) -> int:
     if args.command == "assistant-export":
         return await assistant_export(args.slug, args.assistant, args.reason, args.version,
                                       Path(args.out), operator_identity())
@@ -262,74 +262,84 @@ async def _run(args: argparse.Namespace) -> int:  # noqa: C901 DZ2 taban (ADR-09
         if args.command.startswith("mcp-"):
             return await _mcp(args, app_engine, ro_engine)
         if args.command in ("pending", "list"):
-            status = TenantStatus.PENDING_APPROVAL if args.command == "pending" else args.status
-            rows = await PgOpsDirectory(ro_engine).list(TenantStatus(status) if status else None)
-            # Taklidi yakalamak için: kısa ad + kurum adı + başvuranın e-posta alan adı (Z10)
-            for r in rows:
-                print(f"{r['slug']:<28} {r['status']:<17} {r['created_at']:%Y-%m-%d %H:%M}  "
-                      f"{(r['name'] or '')[:30]:<30} @{r['requester_email_domain'] or '?':<22} {r['tenant_id']}")
-            print(f"\n{len(rows)} kayıt")
-            return 0
-
+            return await _tenant_list(args, ro_engine)
         async with httpx.AsyncClient(timeout=MODELS_HTTP_TIMEOUT_S) as http:
             admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                                  models=catalog(s.models_file, s.model_backend))
-            if args.command == "models-sync":
-                # Uzlaştırıcıyla aynı iş (H18): LiteLLM = katalog + güncel fiyat, katalog dışı model silinir,
-                # kurum takımlarının izni ve indeksleme anahtarı katalogdaki adlara
-                changes = await build_model_reconciler(http, app_engine, s).run()
-                names = catalog(s.models_file, s.model_backend).customer_names()
-                print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
-                      f"{', '.join(names)}")
-                return 0
-            if args.command == "guardrails-sync":
-                done = await build_guardrail_sync(http, app_engine).run()
-                print(f"koruma uzlaştırması: {done.applied} kurum yeniden uygulandı, {done.removed} kurumun "
-                      f"koruyucusu silindi, {done.not_loaded} kurumun koruması yüklenemedi")
-                return 1 if done.not_loaded else 0
-            if args.command == "ingest-key":
-                key = await admin.create_system_ingest_key()
-                # Yalnızca kasaya (make ingest-key boruyla `bao_admin.py set SYSTEM_INGEST_KEY`'e verir; ADR-009
-                # istisnası, docs/05); ekrana basılmaz
-                if sys.stdout.isatty():
-                    print("HATA: anahtar ekrana basılmaz; make ingest-key kullan", file=sys.stderr)
-                    return 2
-                sys.stdout.write(key)
-                return 0
-            svc = build_provisioning(http, app_engine)
-            actor = operator_identity()
-            if args.command in REALM_COMMANDS:
-                return await run_realm_command(args, http, app_engine, ro_engine)
-            if args.command == "limits-sync":
-                # Kurumların team_tpm / team_rpm kısıtları → LiteLLM takımları (Y12); tek kurum ya da hepsi
-                ids = [uuid.UUID(args.tenant)] if args.tenant else [
-                    r["tenant_id"] for r in await PgOpsDirectory(ro_engine).list()
-                    if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)]
-                done = [i for i in ids if await svc.sync_team_limits(i)]
-                print(f"{len(done)} kurum takımının hız sınırı eşitlendi (team_tpm, team_rpm)")
-                return 0
-            if args.command == "approve":
-                t = await svc.approve(args.slug, actor)
-                print(f"{t.slug}: {t.status} (kurum realm'i + LiteLLM takımı hazır, sahibe parola e-postası)")
-            elif args.command == "resume":
-                t = await svc.resume(args.slug, actor)
-                print(f"{t.slug}: {t.status}")
-            elif args.command == "suspend":
-                n = await svc.suspend(args.slug, actor, args.reason)
-                print(f"{args.slug}: suspended ({n} anahtar anında engellendi)")
-            elif args.command == "reactivate":
-                n = await svc.reactivate(args.slug, actor)
-                print(f"{args.slug}: active ({n} anahtarın engeli kalktı)")
-            elif args.command == "reject":
-                await svc.reject(args.slug, actor, args.reason)
-                print(f"{args.slug}: rejected")
-        return 0
+            if (done := await _gateway_command(args, http, app_engine, s, admin)) is not None:
+                return done
+            return await (run_realm_command if args.command in REALM_COMMANDS else _tenant_command)(
+                args, http, app_engine, ro_engine)
     except AppError as exc:
         print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
         return 1
     finally:
         await app_engine.dispose()
         await ro_engine.dispose()
+
+
+async def _tenant_list(args: argparse.Namespace, ro_engine: AsyncEngine) -> int:
+    status = TenantStatus.PENDING_APPROVAL if args.command == "pending" else args.status
+    rows = await PgOpsDirectory(ro_engine).list(TenantStatus(status) if status else None)
+    # Taklidi yakalamak için: kısa ad + kurum adı + başvuranın e-posta alan adı (Z10)
+    for r in rows:
+        print(f"{r['slug']:<28} {r['status']:<17} {r['created_at']:%Y-%m-%d %H:%M}  "
+              f"{(r['name'] or '')[:30]:<30} @{r['requester_email_domain'] or '?':<22} {r['tenant_id']}")
+    print(f"\n{len(rows)} kayıt")
+    return 0
+
+
+async def _gateway_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
+                           s: OpsSettings, admin: LiteLLMAdmin) -> int | None:   # LiteLLM işleri; değilse None
+    if args.command == "models-sync":
+        # Uzlaştırıcıyla aynı iş (H18): LiteLLM = katalog + güncel fiyat, katalog dışı model silinir,
+        # kurum takımlarının izni ve indeksleme anahtarı katalogdaki adlara
+        changes = await build_model_reconciler(http, app_engine, s).run()
+        print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
+              f"{', '.join(catalog(s.models_file, s.model_backend).customer_names())}")
+        return 0
+    if args.command == "guardrails-sync":
+        done = await build_guardrail_sync(http, app_engine).run()
+        print(f"koruma uzlaştırması: {done.applied} kurum yeniden uygulandı, {done.removed} kurumun "
+              f"koruyucusu silindi, {done.not_loaded} kurumun koruması yüklenemedi")
+        return 1 if done.not_loaded else 0
+    if args.command == "ingest-key":
+        key = await admin.create_system_ingest_key()
+        # Yalnızca kasaya (make ingest-key boruyla `bao_admin.py set SYSTEM_INGEST_KEY`'e verir; ADR-009
+        # istisnası, docs/05); ekrana basılmaz
+        if sys.stdout.isatty():
+            print("HATA: anahtar ekrana basılmaz; make ingest-key kullan", file=sys.stderr)
+            return 2
+        sys.stdout.write(key)
+        return 0
+    return None
+
+
+async def _tenant_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
+                          ro_engine: AsyncEngine) -> int:
+    svc, actor = build_provisioning(http, app_engine), operator_identity()
+    if args.command == "limits-sync":
+        # Kurumların team_tpm / team_rpm kısıtları → LiteLLM takımları (Y12); tek kurum ya da hepsi
+        ids = [uuid.UUID(args.tenant)] if args.tenant else [
+            r["tenant_id"] for r in await PgOpsDirectory(ro_engine).list()
+            if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)]
+        done = [i for i in ids if await svc.sync_team_limits(i)]
+        print(f"{len(done)} kurum takımının hız sınırı eşitlendi (team_tpm, team_rpm)")
+        return 0
+    if args.command in ("approve", "resume"):
+        t = await (svc.approve if args.command == "approve" else svc.resume)(args.slug, actor)
+        note = " (kurum realm'i + LiteLLM takımı hazır, sahibe parola e-postası)" if args.command == "approve" else ""
+        print(f"{t.slug}: {t.status}{note}")
+    elif args.command == "suspend":
+        n = await svc.suspend(args.slug, actor, args.reason)
+        print(f"{args.slug}: suspended ({n} anahtar anında engellendi)")
+    elif args.command == "reactivate":
+        n = await svc.reactivate(args.slug, actor)
+        print(f"{args.slug}: active ({n} anahtarın engeli kalktı)")
+    elif args.command == "reject":
+        await svc.reject(args.slug, actor, args.reason)
+        print(f"{args.slug}: rejected")
+    return 0
 
 
 def main() -> int:

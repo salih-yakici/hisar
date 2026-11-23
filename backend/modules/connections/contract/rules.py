@@ -87,7 +87,7 @@ def _lookup(arguments: dict, path: str) -> object:
     return current
 
 
-def condition_holds(c: Condition, arguments: dict) -> bool:  # noqa: C901 DZ2 taban (ADR-094)
+def condition_holds(c: Condition, arguments: dict) -> bool:
     value = _lookup(arguments, c.field)
     if c.op == "exists":
         return value is not _MISSING and value not in (None, "", [], {})
@@ -95,6 +95,11 @@ def condition_holds(c: Condition, arguments: dict) -> bool:  # noqa: C901 DZ2 ta
         return value is _MISSING or value in (None, "", [], {})
     if value is _MISSING:
         return c.op in ("neq", "not_contains", "not_in")          # olmayan alan "eşit değil"
+    return _compare(c, value)
+
+
+def _compare(c: Condition, value: object) -> bool:
+    """Var olan alanın değeri koşulun işleciyle."""
     match c.op:
         case "eq":
             return _norm(value) == _norm(c.value)

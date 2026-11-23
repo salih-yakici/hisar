@@ -68,7 +68,7 @@ class DocumentsService:
         async with self._scope(actor.tenant_id) as uow:
             return (await uow.effective_limits())[Limit.DOCUMENT_MAX_BYTES]
 
-    async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,  # noqa: C901 DZ2 taban (ADR-094)
+    async def upload(self, actor: Principal, collection_id: UUID, raw_filename: str | None, file: BinaryIO,
                      size: int, idempotency_key: str | None) -> UploadResult:
         filename = clean_filename(raw_filename)
         doc_type = detect(filename, file)
@@ -94,23 +94,11 @@ class DocumentsService:
                 raise AppError("document_limit_reached", 409,
                                f"Koleksiyon doküman sınırı ({limits[Limit.DOCUMENTS_PER_COLLECTION]}) dolu")
             if idempotency_key:
-                fingerprint = hashlib.sha256(f"{collection_id}|{filename}|{digest}".encode()).hexdigest()
-                stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
-                if stored is not None:
-                    replayed = await uow.documents.get(UUID(stored["document_id"]))
-                    if replayed is None:
-                        raise AppError("not_found", 404, "Doküman bulunamadı")
-                    return UploadResult(replayed, stored["replaced"], unchanged=False)
+                replayed = await _replay(uow, idempotency_key, f"{collection_id}|{filename}|{digest}")
+                if replayed is not None:
+                    return replayed
 
-        try:
-            allowed = await self._limiter.hit(UPLOAD_BUCKET.key(actor.tenant_id), limits[Limit.UPLOAD_PER_HOUR],
-                                              UPLOAD_BUCKET.window_s)
-        except Exception:
-            await self._release(actor, idempotency_key)        # sayaç yoksa anahtar "sürüyor"da kalmasın
-            raise
-        if not allowed:
-            await self._release(actor, idempotency_key)
-            raise AppError("rate_limited", 429, "Saatlik yükleme sınırı doldu")
+        await self._throttle(actor, idempotency_key, limits[Limit.UPLOAD_PER_HOUR])
 
         document_id = existing.id if existing else uuid4()
         version = existing.version + 1 if existing else 1
@@ -141,6 +129,16 @@ class DocumentsService:
             raise
         assert document is not None
         return UploadResult(document, replaced=existing is not None, unchanged=False)
+
+    async def _throttle(self, actor: Principal, idempotency_key: str | None, per_hour: int) -> None:
+        try:
+            allowed = await self._limiter.hit(UPLOAD_BUCKET.key(actor.tenant_id), per_hour, UPLOAD_BUCKET.window_s)
+        except Exception:
+            await self._release(actor, idempotency_key)        # sayaç yoksa anahtar "sürüyor"da kalmasın
+            raise
+        if not allowed:
+            await self._release(actor, idempotency_key)
+            raise AppError("rate_limited", 429, "Saatlik yükleme sınırı doldu")
 
     async def content(self, actor: Principal, document_id: UUID) -> DocumentContent:
         """İndekslenmiş metin (başlık + sayfa): `görür` kademesi (YT3). Doküman düzeyi ACL yok — parçalar
@@ -227,3 +225,15 @@ def _check_archive(file: BinaryIO, limits) -> None:
         raise AppError("archive_too_large", 413, f"Dosya açıldığında çok büyük: {exc.detail}") from None
     finally:
         file.seek(0)
+
+
+async def _replay(uow, idempotency_key: str, request: str) -> UploadResult | None:
+    """Aynı `Idempotency-Key`: anahtar ayrılır; daha önce tamamlanmışsa kaydedilen sonuç döner."""
+    fingerprint = hashlib.sha256(request.encode()).hexdigest()
+    stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
+    if stored is None:
+        return None
+    replayed = await uow.documents.get(UUID(stored["document_id"]))
+    if replayed is None:
+        raise AppError("not_found", 404, "Doküman bulunamadı")
+    return UploadResult(replayed, stored["replaced"], unchanged=False)

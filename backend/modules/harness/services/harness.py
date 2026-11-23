@@ -231,7 +231,7 @@ class HisarMiddleware(AgentMiddleware):
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
         return {"hisar_rounds": 0, "hisar_fallback": False, "hisar_opened": Overwrite([])}
 
-    async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]  # noqa: C901 DZ2 taban (ADR-094)
+    async def awrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
                                ) -> ExtendedModelResponse:
         """Durum (`HisarState`) çağrının girdisinden okunur, güncellemesi `Command` ile döner (Ç3)."""
         state = request.state
@@ -261,17 +261,7 @@ class HisarMiddleware(AgentMiddleware):
                     self._on_event("fallback", {"reason": exc.code})
                     continue
                 raise
-            last = next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
-            for message in response.result:
-                if isinstance(message, AIMessage):
-                    self._on_response(message)            # yeniden denemelerin token'ı da sayılır
-            usage = (last.usage_metadata or {}) if last is not None else {}
-            problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
-                                       proposed=self._proposed())
-            self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
-                                     "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
-                                     "tools": len(last.tool_calls) if last is not None else 0,
-                                     **({"problem": problem} if problem else {})})
+            last, problem = self._observe(response, request, started, limited=limited, fallback_used=fallback_used)
             if problem is None:
                 if last is not None and last.tool_calls and not limited:
                     seen = rounds + 1
@@ -285,18 +275,40 @@ class HisarMiddleware(AgentMiddleware):
             else:
                 break                                     # çağıran boş cevabı dürüstçe hata sayar
             hint = _HINTS[problem]
-        out: list[BaseMessage] = []
-        for message in response.result:
-            if isinstance(message, AIMessage) and problem in _HONEST and message is last:
-                # denemeler tükendi: sahte bağlantı / sahte onay isteği kullanıcıya gitmez, dürüst ileti gider
-                message = AIMessage(content=_HONEST[problem], usage_metadata=message.usage_metadata)
-            elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
-                # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
-                message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
-                                    tool_calls=[] if limited else message.tool_calls)
-            out.append(message)
+        out = _cleaned(response.result, last, problem, limited=limited)
         return ExtendedModelResponse(ModelResponse(result=out, structured_response=response.structured_response),
                                      Command(update={"hisar_rounds": seen, "hisar_fallback": fallback_used}))
+
+    def _observe(self, response: ModelResponse, request: ModelRequest, started: float, *, limited: bool,
+                 fallback_used: bool) -> tuple[AIMessage | None, str | None]:
+        """Kullanım ve olay kaydı; cevabın sorunu (yoksa None)."""
+        last = next((m for m in reversed(response.result) if isinstance(m, AIMessage)), None)
+        for message in response.result:
+            if isinstance(message, AIMessage):
+                self._on_response(message)            # yeniden denemelerin token'ı da sayılır
+        usage = (last.usage_metadata or {}) if last is not None else {}
+        problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
+                                   proposed=self._proposed())
+        self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
+                                 "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
+                                 "tools": len(last.tool_calls) if last is not None else 0,
+                                 **({"problem": problem} if problem else {})})
+        return last, problem
+
+
+def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | None, *,
+             limited: bool) -> list[BaseMessage]:
+    out: list[BaseMessage] = []
+    for message in result:
+        if isinstance(message, AIMessage) and problem in _HONEST and message is last:
+            # denemeler tükendi: sahte bağlantı / sahte onay isteği kullanıcıya gitmez, dürüst ileti gider
+            message = AIMessage(content=_HONEST[problem], usage_metadata=message.usage_metadata)
+        elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
+            # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
+            message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
+                                tool_calls=[] if limited else message.tool_calls)
+        out.append(message)
+    return out
 
 
 @dataclass

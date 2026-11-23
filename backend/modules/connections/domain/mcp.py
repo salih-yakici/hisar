@@ -6,6 +6,7 @@ ayrı listede, yalnızca kullanıcı onayıyla çalışır (ANAYASA §7.8, ADR-0
 """
 from __future__ import annotations
 
+import re
 from uuid import UUID, uuid5
 
 from hisar_core.errors import AppError
@@ -89,3 +90,36 @@ def auto_approvable(card: CatalogServer | None) -> bool:
     adresler ve bulut sunucuları (veri dışarı çıkar). Katalogdaki kurum içi sunucu (kurumun kendi veri merkezi)
     onaysız açılır; iç adres koruması (çıkış vekili + adres denetimi) her durumda geçerli."""
     return card is not None and card.hosting == "on-prem" and not card.data_leaves
+
+
+AUTHS = ("none", "bearer", "api_key", "basic")
+
+
+def clean_secret(auth: str, secret: str | None) -> str | None:
+    """Yapıştırırken gelen boşluk ve satır sonu atılır (Atlassian anahtarında 401 sebebiydi); basic'te iki parça
+    ayrı ayrı kırpılır."""
+    if secret is None:
+        return None
+    if auth == "basic" and ":" in secret:
+        user, _, key = secret.partition(":")
+        return f"{user.strip()}:{key.strip()}"
+    return secret.strip()
+
+
+def check_credentials(auth: str, secret: str | None) -> None:
+    """Kurum kimliğinin türü ve belirteci (bağlantı açarken)."""
+    if auth not in AUTHS:
+        raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
+    if auth != "none" and not (secret or "").strip():
+        raise AppError("validation_error", 422, "Belirteç gerekli")
+    if auth == "basic" and not re.fullmatch(r"[^:\s]+:\S+", secret or ""):
+        raise AppError("validation_error", 422, "Kullanıcı adı (e-posta) ve API anahtarı gerekli")
+
+
+def connection_name(raw: str) -> tuple[str, str]:
+    """Görünen ad (boşluklar sadeleşir, en çok 60) ve kısa adı; çok kısaysa 422."""
+    name = " ".join(raw.split())[:60]
+    slug = connection_slug(name)
+    if len(name) < CONNECTION_NAME_MIN or len(slug) < CONNECTION_SLUG_MIN:
+        raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
+    return name, slug

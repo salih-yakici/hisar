@@ -144,16 +144,11 @@ class Toolbox:
         """`search_tools` ile açılan araçlar (ADR-048): bu çalıştırmada çağrılabilir."""
         self._mcp.update(bindings)
 
-    async def run(self, name: str, args: dict, *, confirmed: bool = False) -> str:  # noqa: C901 DZ2 taban (ADR-094)
+    async def run(self, name: str, args: dict, *, confirmed: bool = False) -> str:
         if name in self._mcp and self._mcp[name].write and not confirmed:
             raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")     # emniyet: ajan önce önerir
         if name in self._mcp and self._mcp_client is not None:
-            binding = self._mcp[name]
-            text, failed = await self._mcp_client.call(self._caller, binding.litellm_name, args,
-                                                       per_user=binding.per_user)
-            if failed:
-                raise ToolError(text[:300] or "bağlı sistem hata döndü")
-            return text or "Sonuç boş."
+            return await self._run_mcp(self._mcp_client, name, args)
         if name in self._web and self._browser is not None:
             if self._web[name].write and not confirmed:
                 raise ToolError("yazma aracı yalnızca kullanıcı onayıyla çalışır")
@@ -171,6 +166,17 @@ class Toolbox:
             return text
         if name not in self._names or name not in SCHEMAS:
             raise ToolError(f"Bilinmeyen araç: {name}")
+        return await self._run_builtin(name, args)
+
+    async def _run_mcp(self, client: McpTools, name: str, args: dict) -> str:
+        binding = self._mcp[name]
+        text, failed = await client.call(self._caller, binding.litellm_name, args,
+                                                   per_user=binding.per_user)
+        if failed:
+            raise ToolError(text[:300] or "bağlı sistem hata döndü")
+        return text or "Sonuç boş."
+
+    async def _run_builtin(self, name: str, args: dict) -> str:
         match name:
             case "search_documents":
                 return await self._search_documents(args)

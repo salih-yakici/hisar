@@ -132,7 +132,7 @@ class _Section:
         self.items: list[tuple[str, int | None, int | None, bool]] = []     # (metin, sayfa, son sayfa, tablo mu)
 
 
-def chunk(blocks: list[Block], max_tokens: int = MAX_TOKENS) -> list[Chunk]:  # noqa: C901 DZ2 taban (ADR-094)
+def chunk(blocks: list[Block], max_tokens: int = MAX_TOKENS) -> list[Chunk]:  # noqa: C901 izin (ADR-094): tek geçişli tarayıcı
     """`max_tokens`: parça üst sınırı; yalnızca ölçüm deneyi değiştirir (evals/search/run_long.py --max-token)."""
     overlap = overlap_tokens(max_tokens)
     sections: list[_Section] = []

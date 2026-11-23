@@ -7,6 +7,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from http import HTTPStatus
+from typing import Any, NoReturn
 
 import httpx
 
@@ -134,7 +135,34 @@ async def _relay(head: bytes, rest: AsyncIterator[bytes], r: httpx.Response) -> 
         await r.aclose()
 
 
-async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:  # noqa: C901 DZ2 taban (ADR-094)
+_DONE = object()          # SSE akışının sonu (`data: [DONE]`)
+
+
+def _sse_data(line: bytes) -> Any:
+    """Tek SSE satırı → JSON parça, akış sonu (`_DONE`) ya da atlanacak satır (None)."""
+    line = line.strip()
+    if not line.startswith(b"data:"):
+        return None
+    data = line[5:].strip()
+    if data == b"[DONE]":
+        return _DONE
+    try:
+        return json.loads(data)
+    except ValueError:
+        return None
+
+
+def _raise_stream_error(error: object) -> NoReturn:
+    message = str((error or {}).get("message", "")) if isinstance(error, dict) else ""
+    if message.startswith("Content blocked"):
+        m = _SYNTHETIC.match(message)
+        raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
+    if CONTEXT_HINT.search(message):
+        raise AppError.shared(Shared.CONTEXT_TOO_LONG)
+    raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
+
+
+async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:
     """SSE baytları → JSON parçalar. Akış ortasındaki hata (ör. çıktı koruma kuralı) AppError olur."""
     # İlk içerik işaretse bitişe kadar tutulur (sentetik engel); değilse parçalar aynen akar
     buffer, marked, first, held = b"", None, True, []
@@ -142,24 +170,13 @@ async def _chunks(stream: AsyncIterator[bytes]) -> AsyncIterator[dict]:  # noqa:
         buffer += raw
         while b"\n" in buffer:
             line, buffer = buffer.split(b"\n", 1)
-            line = line.strip()
-            if not line.startswith(b"data:"):
-                continue
-            data = line[5:].strip()
-            if data == b"[DONE]":
+            chunk = _sse_data(line)
+            if chunk is _DONE:
                 return
-            try:
-                chunk = json.loads(data)
-            except ValueError:
+            if chunk is None:
                 continue
             if isinstance(chunk, dict) and chunk.get("error"):
-                message = str((chunk["error"] or {}).get("message", "")) if isinstance(chunk["error"], dict) else ""
-                if message.startswith("Content blocked"):
-                    m = _SYNTHETIC.match(message)
-                    raise block_error(m.group(1)) if m else AppError.shared(Shared.CONTENT_BLOCKED)
-                if CONTEXT_HINT.search(message):
-                    raise AppError.shared(Shared.CONTEXT_TOO_LONG)
-                raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, "Model akışı yarıda kesildi")
+                _raise_stream_error(chunk["error"])
             choice = ((chunk.get("choices") or [{}])[0] if isinstance(chunk, dict) else {}) or {}
             content = str((choice.get("delta") or {}).get("content") or "")
             if content:

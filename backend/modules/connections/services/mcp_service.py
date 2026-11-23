@@ -23,12 +23,12 @@ from modules.connections.contract import (
     team_sync_job,
 )
 from modules.connections.domain.mcp import (
-    CONNECTION_NAME_MIN,
-    CONNECTION_SLUG_MIN,
     auto_approvable,
+    check_credentials,
     check_tools,
     clean_context,
-    connection_slug,
+    clean_secret,
+    connection_name,
     server_name,
     team_permissions,
 )
@@ -78,7 +78,7 @@ class McpService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.mcp.list()
 
-    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,  # noqa: C901 DZ2 taban (ADR-094)
+    async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
                       auth: str, secret: str | None, user_id: UUID | None,
                       context: str | None = None, identity_mode: IdentityMode = IdentityMode.TENANT,
                       oauth_client: dict | None = None, idempotency_key: str | None = None) -> McpConnection:
@@ -87,34 +87,18 @@ class McpService:
         `oauth_client` ile (yönetici girer: client_id, client_secret, gerekirse yetki ve belirteç adresleri)."""
         actor.require(Perm.CONNECTIONS_MANAGE)
         mode = check_mode(identity_mode)
-        card = None
-        if catalog_slug is not None:
-            card = next((c for c in self.catalog() if c.slug == catalog_slug), None)
-            if card is None:
-                raise AppError("not_found", 404, "Katalog kartı bulunamadı")
-            if not card.connectable:
-                raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
+        card = self._card(catalog_slug)
+        if card is not None:
             url, auth = card.url or url, card.auth
         if not mode.tenant_credentials:         # kurum kimliği yok: her çağrı kullanıcının kendi belirteciyle
             auth, secret = "none", None
         context = clean_context(context)
-        secret = _clean_secret(auth, secret)
+        secret = clean_secret(auth, secret)
         if card is not None and card.context_required and not context:
             raise AppError("validation_error", 422, f"{card.context_label or 'Bağlam'} gerekli")
-        if auth not in ("none", "bearer", "api_key", "basic"):
-            raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
-        if auth != "none" and not (secret or "").strip():
-            raise AppError("validation_error", 422, "Belirteç gerekli")
-        if auth == "basic" and not re.fullmatch(r"[^:\s]+:\S+", secret or ""):
-            raise AppError("validation_error", 422, "Kullanıcı adı (e-posta) ve API anahtarı gerekli")
-        clean = clean_url(url or "", self._dev_hosts)
-        host = urlsplit(clean).hostname or ""
-        if host not in self._dev_hosts:
-            check_resolved(await self._resolver.resolve(host))
-        name = " ".join(name.split())[:60]
-        slug = connection_slug(name)
-        if len(name) < CONNECTION_NAME_MIN or len(slug) < CONNECTION_SLUG_MIN:
-            raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
+        check_credentials(auth, secret)
+        clean, host = await self._checked_url(url)
+        name, slug = connection_name(name)
         hosting = card.hosting if card else "on-prem"
         if secret and self._box is None:
             raise AppError("secret_store_unavailable", 503, "Bağlantı sırrı bu kurulumda saklanamıyor")
@@ -132,6 +116,24 @@ class McpService:
             raise
         return await await_provisioning(self._scope, self._need_results(), actor.tenant_id, connection_id,
                                         idempotency_key)
+
+    def _card(self, slug: str | None) -> CatalogServer | None:
+        if slug is None:
+            return None
+        card = next((c for c in self.catalog() if c.slug == slug), None)
+        if card is None:
+            raise AppError("not_found", 404, "Katalog kartı bulunamadı")
+        if not card.connectable:
+            raise AppError("mcp_not_connectable", 409, "Bu bağlantı henüz desteklenmiyor (yakında)")
+        return card
+
+    async def _checked_url(self, url: str | None) -> tuple[str, str]:
+        """Adres denetimi (SSRF): geliştirme ana makinesi dışında çözülen adresler iç ağda olamaz."""
+        clean = clean_url(url or "", self._dev_hosts)
+        host = urlsplit(clean).hostname or ""
+        if host not in self._dev_hosts:
+            check_resolved(await self._resolver.resolve(host))
+        return clean, host
 
     async def _request(self, actor: Principal, *, slug: str, name: str, card: CatalogServer | None, url: str,
                        host: str, hosting: str, auth: str, secret: str | None, user_id: UUID | None,
@@ -260,7 +262,7 @@ class McpService:
         kind = card.auth if card is not None else (auth or "bearer")
         if kind not in ("none", "bearer", "api_key", "basic"):
             raise AppError("validation_error", 422, "Kimlik doğrulama: none, bearer, api_key ya da basic")
-        secret = _clean_secret(kind, secret)
+        secret = clean_secret(kind, secret)
         if kind != "none" and not secret:
             raise AppError("validation_error", 422, "Belirteç gerekli")
         if kind == "basic" and not re.fullmatch(r"[^:\s]+:\S+", secret or ""):
@@ -387,14 +389,3 @@ def _found(connection: McpConnection | None) -> McpConnection:
     if connection is None:
         raise AppError("not_found", 404, "Bağlantı bulunamadı")
     return connection
-
-
-def _clean_secret(auth: str, secret: str | None) -> str | None:
-    """Yapıştırırken gelen boşluk ve satır sonu atılır (Atlassian anahtarında 401 sebebiydi); basic'te iki parça
-    ayrı ayrı kırpılır."""
-    if secret is None:
-        return None
-    if auth == "basic" and ":" in secret:
-        user, _, key = secret.partition(":")
-        return f"{user.strip()}:{key.strip()}"
-    return secret.strip()

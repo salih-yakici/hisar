@@ -13,9 +13,10 @@ import secrets
 import time
 import uuid
 from collections import defaultdict
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Any
 
 from hisar_core import metrics
@@ -59,7 +60,7 @@ from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.engine import AgentEngine
 from modules.harness.services.gate_lease import GateLease, run_limit_s
 from modules.harness.services.gate_queue import enter, new_ticket, turns
-from modules.harness.services.run_result import as_sse, completion, finish
+from modules.harness.services.run_result import as_sse, completion, error_body, final_events, finish
 from modules.harness.services.tenant_clock import TenantClockSource
 from modules.harness.services.tool_setup import ToolSetup
 from modules.platform.contract import TenantTimezones
@@ -307,7 +308,7 @@ class AgentRunner:
         except Exception:
             log.warning("agent.run_record_failed", exc_info=True)
 
-    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],  # noqa: C901, PLR0915 DZ2 taban (ADR-094)
+    async def _stream_events(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict],
                              collections: tuple[uuid.UUID, ...], max_tokens: int | None,
                              started: float | None = None,
                              attachments: list[Attachment] | None = None, write: Decision = "deny",
@@ -319,27 +320,10 @@ class AgentRunner:
         `turn`, `lease`: kurum kapısına sıra (ADR-087) ve girilince tutulan kira (DZ3 A2); verilmezse kapı çağıranda
         alınmıştır."""
         queue: asyncio.Queue = asyncio.Queue()
-        model = agent_id(assistant.slug)
+        model, begun = agent_id(assistant.slug), started if started is not None else time.monotonic()
         out = encoder or OpenAIChunks(model)
-
-        begun = started if started is not None else time.monotonic()
-
-        async def work() -> None:
-            try:
-                result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put,
-                                                attachments=attachments, write=write, action=action)
-            except asyncio.CancelledError:
-                # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
-                await self._record(ctx, assistant, begun, None, None, cancelled=True)
-                raise
-            except Exception as exc:
-                log.warning("agent.stream_failed", exc_info=True)
-                await self._record(ctx, assistant, begun, None, exc)
-                await queue.put(("error", exc))
-                return
-            await self._record(ctx, assistant, begun, result, None)
-            await queue.put(("done", result))
-
+        work = partial(self._stream_work, queue, begun, ctx, assistant, messages, collections, max_tokens,
+                       attachments=attachments, write=write, action=action)
         task: asyncio.Task | None = None
         # Yer boşsa koşu hemen başlar; kapı doluysa akış sıradaki yeri bildirir, sıra gelince başlar
         position = 0 if turn is None else await anext(turn)
@@ -348,11 +332,9 @@ class AgentRunner:
             await turn.aclose()
         try:
             if entered:
-                if lease is not None:
-                    lease.start()
-                task = asyncio.create_task(work())
+                task = _started(work, lease)
             yield out.start()
-            if not entered:
+            if not entered and turn is not None:
                 try:
                     yield out.step({"type": "queued", "position": position})
                     async for position in turn:
@@ -360,39 +342,44 @@ class AgentRunner:
                             yield out.step({"type": "queued", "position": position})
                 except AppError as exc:                 # sıra gelmedi: koşu başlamadan biter
                     await self._record(ctx, assistant, begun, None, exc)
-                    yield out.error({"code": exc.code, "message": exc.message,
-                                     "request_id": request_id_var.get() or ""})
+                    yield out.error(error_body(exc))
                     yield out.end()
                     return
                 entered = True
-                if lease is not None:
-                    lease.start()
-                task = asyncio.create_task(work())
-            while True:
-                item = await queue.get()
-                if isinstance(item, tuple):
-                    kind, value = item
-                    if kind == "done":
-                        if assistant.canary and value.answer:    # mühürlü: denetimden geçen cevap tek parça
-                            yield out.delta(value.answer)
-                        yield out.done(completion(model, value), value.answer)
-                    else:
-                        code, message = (value.code, value.message) if isinstance(value, AppError) else \
-                            ("internal_error", "Beklenmeyen hata")
-                        if not isinstance(value, AppError):
-                            log.exception("agent.stream_failed", exc_info=value)
-                        error: dict = {"code": code, "message": message, "request_id": request_id_var.get() or ""}
-                        if isinstance(value, AppError) and value.details:
-                            error["details"] = value.details
-                        yield out.error(error)
-                    break
+                task = _started(work, lease)
+            while not isinstance(item := await queue.get(), tuple):
                 yield out.delta(item["text"]) if item["type"] == "delta" else out.step(item)
+            for chunk in final_events(out, model, assistant, *item):
+                yield chunk
             yield out.end()
         finally:
             if task is not None and not task.done():
                 task.cancel()                            # istemci koptu: model turu yarıda bırakılır
             if entered and lease is not None:
                 await lease.release()                    # iptalde de bırakılır (ADR-050)
+
+    async def _stream_work(self, queue: asyncio.Queue, begun: float, ctx: RunContext, assistant: AssistantDefinition,
+                           messages: list[dict], collections: tuple[uuid.UUID, ...], max_tokens: int | None,
+                           **run: Any) -> None:
+        try:
+            result = await self._engine.run(ctx, assistant, messages, collections, max_tokens, sink=queue.put, **run)
+        except asyncio.CancelledError:
+            # İstemci durdurdu ya da koptu: koşu özeti `cancelled` (hata sayılmaz), iptal sürer
+            await self._record(ctx, assistant, begun, None, None, cancelled=True)
+            raise
+        except Exception as exc:
+            log.warning("agent.stream_failed", exc_info=True)
+            await self._record(ctx, assistant, begun, None, exc)
+            await queue.put(("error", exc))
+            return
+        await self._record(ctx, assistant, begun, result, None)
+        await queue.put(("done", result))
+
+
+def _started(work: Callable[[], Coroutine[Any, Any, None]], lease: GateLease | None) -> asyncio.Task:
+    if lease is not None:
+        lease.start()
+    return asyncio.create_task(work())
 
 
 def _wall(started: float) -> datetime:

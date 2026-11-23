@@ -68,6 +68,9 @@ def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
                                                     for c in m.tool_calls) for m in request.state["messages"])
 
 
+_NOT_CARD = object()          # kart akışına girmeyen araç (WriteGate._card_tool)
+
+
 class WriteGate(AgentMiddleware):
     """Yazma araçlarının bu kanaldaki kaderi (ADR-040/044/046): kuru, otomatik ya da onay için durma."""
 
@@ -76,19 +79,11 @@ class WriteGate(AgentMiddleware):
         super().__init__()
         self._run, self._rules, self._confirmed = run, rules, confirmed
 
-    async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:  # noqa: C901 DZ2 taban (ADR-094)
+    async def awrap_tool_call(self, request: ToolCallRequest, handler: Handler) -> Any:
         run, binding = self._run, self._run.binding(request)
-        if request.tool_call["name"] == PLAN_TOOL and needs_plan_approval(request, run):
-            return await self._card_approval(PLAN_BINDING, request, handler)
-        if request.tool_call["name"] == PROPOSE_MEMORY:
-            if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
-                return _message(request, NOT_ALLOWED)
-            return await self._card_approval(MEMORY_BINDING, request, handler)
-        if request.tool_call["name"] == REMEMBER_USER and request.tool is not None \
-                and untrusted_seen(request.state["messages"]):
-            if not _ctx(request).approvals_ready or run.pending is None or run.thread is None:
-                return _message(request, NOT_ALLOWED)
-            return await self._card_approval(USER_MEMORY_BINDING, request, handler)
+        special = await self._card_tool(request, handler)
+        if special is not _NOT_CARD:
+            return special
         if binding is None or not binding.write:
             return await handler(request)
         args, call_id, ctx = _args(request), str(request.tool_call.get("id") or ""), _ctx(request)
@@ -118,6 +113,29 @@ class WriteGate(AgentMiddleware):
                     return _message(request, blocked)
                 request = request.override(tool_call={**request.tool_call, "args": edited})
         response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
+        await self._settle(response, ctx, auto_write, action_id)
+        return response
+
+    async def _card_tool(self, request: ToolCallRequest, handler: Handler) -> Any:
+        """Plan, asistan belleği ve güvenilmeyen içerik sonrası kullanıcı belleği: kartla onay; başka araçta
+        `_NOT_CARD`."""
+        run, name = self._run, request.tool_call["name"]
+        if name == PLAN_TOOL and needs_plan_approval(request, run):
+            return await self._card_approval(PLAN_BINDING, request, handler)
+        if name == PROPOSE_MEMORY:
+            if request.tool is None:        # yetkisi yok ya da onaya kadar düştü: kart açılmaz, yazılmaz
+                return _message(request, NOT_ALLOWED)
+            return await self._card_approval(MEMORY_BINDING, request, handler)
+        if name == REMEMBER_USER and request.tool is not None and untrusted_seen(request.state["messages"]):
+            if not _ctx(request).approvals_ready or run.pending is None or run.thread is None:
+                return _message(request, NOT_ALLOWED)
+            return await self._card_approval(USER_MEMORY_BINDING, request, handler)
+        return _NOT_CARD
+
+    async def _settle(self, response: Any, ctx: RunContext, auto_write: uuid.UUID | None,
+                      action_id: uuid.UUID | None) -> None:
+        """Yürütülen yazmanın sonucu: görevin onaysız yazma kaydı ve onaylı işlemin kararı."""
+        run = self._run
         if auto_write is not None and run.autonomy is not None:
             ok = not (isinstance(response, ToolMessage) and response.status == "error")
             limit = await run.limits.get(ctx.caller.tenant_id, Limit.TASK_AUTO_FAILURES_TO_LOWER)
@@ -129,7 +147,6 @@ class WriteGate(AgentMiddleware):
             run.result.decision = ActionDecision(action_id, ActionStatus.APPROVED if ok else ActionStatus.FAILED)
             if not ok and run.pending is not None:
                 await run.pending.failed(ctx.caller.tenant_id, action_id)
-        return response
 
     async def _card_approval(self, binding: McpBinding, request: ToolCallRequest, handler: Handler) -> Any:
         """İlk plan (AM3) ve asistan belleği (AM5) kullanıcıya sorulur: kart, düzenle, reddet; onay kodu yazma aracıyla

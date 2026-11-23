@@ -29,7 +29,15 @@ from apps.portal_api.wiring.studio import get_appearance_service
 from apps.portal_api.wiring.views import get_embed_service
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
-from modules.conversations.contract import ChatDelta, ChatEvent, ChatMessage, ChatProgress, ChatQueued, ChatStatus
+from modules.conversations.contract import (
+    ChatAnswer,
+    ChatDelta,
+    ChatEvent,
+    ChatMessage,
+    ChatProgress,
+    ChatQueued,
+    ChatStatus,
+)
 from modules.studio.contract import AssistantAppearance, EmbedSettings
 
 router = APIRouter()
@@ -135,49 +143,55 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None),
     return EmbedChatOut.of(result, pending_action=pending_out(result.pending_action))
 
 
+def _encode_event(event: ChatEvent) -> bytes:
+    if isinstance(event, ChatDelta):
+        payload: dict = {"type": "delta", "text": event.text}
+    elif isinstance(event, ChatProgress):
+        payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
+    elif isinstance(event, ChatQueued):
+        payload = {"type": "queued", "position": event.position}
+    elif isinstance(event, ChatStatus):
+        payload = {"type": "status", "text": event.text}
+    else:
+        payload = _done_payload(event)
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
+
+
+def _done_payload(event: ChatAnswer) -> dict:
+    payload: dict = {"type": "done", "answer": event.answer, "sources": [
+        {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}
+        for s in event.sources]}
+    # Kuru çalıştırma (yalnızca asistan önizlemesi, ADR-044): hangi yazma aracı gerçek sisteme gitmedi
+    dry = [s.tool.rsplit("/", 1)[-1] for s in event.steps if s.dry_run]
+    if dry:
+        payload["dry_run"] = dry
+    # Onay kartı ve dosyalar (ADR-046): pencerede ziyaretçi onaylar / indirir
+    if event.pending_action is not None:
+        p = event.pending_action
+        payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
+                                     "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
+                                     **({"via": list(p.via)} if p.via else {})}
+    if event.action is not None:
+        payload["action"] = {"id": str(event.action.id), "status": event.action.status}
+    if event.files:
+        payload["files"] = [{"id": str(f.id), "name": f.name, "size": f.size} for f in event.files]
+    return payload
+
+
 @router.post("/embed/v1/chat/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}}})
-async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),  # noqa: C901 DZ2 taban (ADR-094)
+async def chat_stream(body: ChatIn, authorization: str | None = Header(default=None),
                       svc: EmbedService = Depends(get_embed_service)):
     """Akışlı pencere sohbeti (SSE, ADR-022): delta / step / status / done / error. `done` iç kimlik taşımaz."""
     events = await svc.chat_stream(_bearer(authorization), [ChatMessage(m.role, m.content) for m in body.messages],
                                    _action(body))
     first = await anext(events)
 
-    def encode(event: ChatEvent) -> bytes:
-        if isinstance(event, ChatDelta):
-            payload: dict = {"type": "delta", "text": event.text}
-        elif isinstance(event, ChatProgress):
-            payload = {"type": "step", "tool": event.step.tool, "ok": event.step.ok}
-        elif isinstance(event, ChatQueued):
-            payload = {"type": "queued", "position": event.position}
-        elif isinstance(event, ChatStatus):
-            payload = {"type": "status", "text": event.text}
-        else:
-            payload = {"type": "done", "answer": event.answer, "sources": [
-                {"n": s.n, "filename": s.filename, "heading_path": list(s.heading_path), "page_from": s.page_from}
-                for s in event.sources]}
-            # Kuru çalıştırma (yalnızca asistan önizlemesi, ADR-044): hangi yazma aracı gerçek sisteme gitmedi
-            dry = [s.tool.rsplit("/", 1)[-1] for s in event.steps if s.dry_run]
-            if dry:
-                payload["dry_run"] = dry
-            # Onay kartı ve dosyalar (ADR-046): pencerede ziyaretçi onaylar / indirir
-            if event.pending_action is not None:
-                p = event.pending_action
-                payload["pending_action"] = {"id": str(p.id), "connection": p.connection, "tool": p.tool,
-                                             "arguments": p.arguments, "expires_at": p.expires_at.isoformat(),
-                                             **({"via": list(p.via)} if p.via else {})}
-            if event.action is not None:
-                payload["action"] = {"id": str(event.action.id), "status": event.action.status}
-            if event.files:
-                payload["files"] = [{"id": str(f.id), "name": f.name, "size": f.size} for f in event.files]
-        return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n".encode()
-
     async def stream():
-        yield encode(first)
+        yield _encode_event(first)
         try:
             async for event in events:
-                yield encode(event)
+                yield _encode_event(event)
         except AppError as exc:
             yield f"data: {json.dumps({'type': 'error', 'code': exc.code}, ensure_ascii=False)}\n\n".encode()
 

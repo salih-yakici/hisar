@@ -12,6 +12,7 @@ from typing import Any
 
 from hisar_core import metrics
 from hisar_core.errors import AppError
+from hisar_core.log import request_id_var
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import (
     GROUNDED_WITHOUT_SOURCES,
@@ -23,6 +24,7 @@ from modules.harness.domain.assistant import (
 )
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.citations import repair_citations
+from modules.harness.domain.run_stream import Encoder
 from modules.harness.ports import Library
 
 log = logging.getLogger("hisar.agent")
@@ -180,3 +182,23 @@ def trace_event(result: AgentResult, kind: str, data: dict) -> None:
         result.turn_limited = True
     if len(result.trace) < TRACE_MAX:
         result.trace.append({"k": kind, **data})
+
+
+def error_body(exc: AppError) -> dict[str, Any]:
+    """Akışın hata olayı: kod, ileti, istek kimliği (ayrıntı varsa)."""
+    body: dict[str, Any] = {"code": exc.code, "message": exc.message, "request_id": request_id_var.get() or ""}
+    if exc.details:
+        body["details"] = exc.details
+    return body
+
+
+def final_events(out: Encoder, model: str, assistant: AssistantDefinition, kind: str, value: Any) -> list[bytes]:
+    """Akış kuyruğunun son öğesi: yetkili cevap (mühürlüde denetimden geçen cevap tek parça) ya da hata."""
+    if kind == "done":
+        head = [out.delta(value.answer)] if assistant.canary and value.answer else []
+        return [*head, out.done(completion(model, value), value.answer)]
+    if isinstance(value, AppError):
+        return [out.error(error_body(value))]
+    log.exception("agent.stream_failed", exc_info=value)
+    return [out.error({"code": "internal_error", "message": "Beklenmeyen hata",
+                       "request_id": request_id_var.get() or ""})]

@@ -138,7 +138,7 @@ def _change(m: re.Match, spoken: str, source: str) -> Change:
     return Change(m.start(), m.end(), m.group(0), spoken, source)
 
 
-def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 DZ2 taban (ADR-094)
+def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 izin (ADR-094): tek geçişli tarayıcı
     """None: dokunma (ör. okunabilen kısaltma, geçersiz tarih)."""
     match kind:
         case "ip":

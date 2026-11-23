@@ -23,7 +23,7 @@ from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import search_tool
 from modules.harness.services.run_result import delegate_output
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
+from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
 from modules.harness.services.tool_setup import SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding, Toolbox
 
@@ -72,7 +72,7 @@ async def reopened(agent: Any, config: dict, toolbox: Toolbox, spare: dict[str, 
     return snapshot
 
 
-SubRun = Callable[..., Awaitable[AgentResult]]
+SubRunner = Callable[..., Awaitable[AgentResult]]
 
 
 @dataclass
@@ -85,7 +85,7 @@ class DelegateTool:
     delegates: dict[str, str]
     resolver: AssistantResolver
     limits: TenantLimits
-    sub_run: SubRun                             # motorun `run`'ı (alt asistan aynı motorla)
+    sub_run: SubRunner                          # motorun `run`'ı (alt asistan aynı motorla)
     pausable: bool                              # kök durdurulabilir (checkpointer var): alt asistan onay isteyebilir
     depth: int
     chain: tuple[str, ...]
@@ -128,9 +128,9 @@ class DelegateTool:
                         replace(ctx, caller=sub_caller), sub_assistant,
                         [{"role": "user", "content": question}], sub_collections, None,
                         write=self.resolver.sub_write(ctx, sub_assistant, approvals=sub_scope is not None),
-                        depth=self.depth + 1, chain=(*self.chain, assistant.slug),
-                        deadline=time.monotonic() + limit, scope=sub_scope, result=child,
-                        resuming=self.resuming), timeout=limit)
+                        sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
+                                   deadline=time.monotonic() + limit, scope=sub_scope, result=child,
+                                   resuming=self.resuming)), timeout=limit)
                 for key in result.usage:                  # harcama ve kullanım üst çalıştırmaya
                     result.usage[key] += sub.usage.get(key, 0)
                 output, ok = delegate_output(sub), not sub.not_found

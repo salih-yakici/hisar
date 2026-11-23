@@ -54,6 +54,51 @@ class _Bytes(httpx.AsyncByteStream):
         yield self._data
 
 
+def _completion(key: str, request: httpx.Request) -> httpx.Response:
+    if key == "sk-kotasiz":       # LiteLLM 1.103 biçimi (ölçüldü): tip budget_exceeded, mesajda takım kimliği
+        return httpx.Response(429, json={"error": {"message": f"Budget has been exceeded! Team={TEAM}",
+                                                   "type": "budget_exceeded", "code": "429"}})
+    if key == "sk-hizli":
+        return httpx.Response(429, json={"error": {"message": "Rate limit exceeded", "code": "429"}})
+    body = json.loads(request.content)
+    text = json.dumps(body["messages"], ensure_ascii=False)
+    refused = _refusal(text)
+    if refused is not None:
+        return refused
+    if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
+        return _synthetic_block(body)
+    if body["model"] not in ("strong", "medium"):
+        return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
+    if body.get("stream"):
+        return httpx.Response(200, stream=_SSEStream(), headers={"content-type": "text/event-stream"})
+    return httpx.Response(200, json=COMPLETION)
+
+
+def _refusal(text: str) -> httpx.Response | None:
+    if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
+        kind = {"pattern": "tckn"} if "10000000146" in text else {}
+        return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
+                                                   "provider_specific_fields": kind}})
+    if "çok uzun belge" in text:                   # vLLM bağlam aşımı (LiteLLM sarmalar)
+        return httpx.Response(400, json={"error": {"type": "ContextWindowExceededError", "message":
+                              "This model's maximum context length is 32768 tokens. iç ayrıntı"}})
+    if "yavaş soru" in text:
+        return httpx.Response(408, json={"error": {"message": "Request timed out. iç ayrıntı"}})
+    return None
+
+
+def _synthetic_block(body: dict) -> httpx.Response:
+    synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
+                              "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
+    if body.get("stream"):                   # LiteLLM'in gerçek biçimi: içerik ve bitiş ayrı olaylarda
+        events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "Content blocked: IBAN"},
+                                "finish_reason": None}]},
+                  {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]          # akışta "stop" (ölçüldü)
+        body_bytes = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + b"data: [DONE]\n\n"
+        return httpx.Response(200, stream=_Bytes(body_bytes), headers={"content-type": "text/event-stream"})
+    return httpx.Response(200, json=synthetic)
+
+
 class FakeLiteLLM:
     """Gelen her isteği (yol, anahtar) olarak kaydeder."""
 
@@ -61,7 +106,7 @@ class FakeLiteLLM:
         self.calls: list[tuple[str, str]] = []
         self.down = down
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: C901 DZ2 taban (ADR-094)
+    def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.down:
             raise httpx.ConnectError("bağlantı reddedildi")
         key = request.headers.get("authorization", "").removeprefix("Bearer ")
@@ -71,37 +116,7 @@ class FakeLiteLLM:
         if request.url.path == "/key/info":
             return httpx.Response(200, json={"key": "hash", "info": KEYS[key]})
         if request.url.path == "/v1/chat/completions":
-            if key == "sk-kotasiz":       # LiteLLM 1.103 biçimi (ölçüldü): tip budget_exceeded, mesajda takım kimliği
-                return httpx.Response(429, json={"error": {"message": f"Budget has been exceeded! Team={TEAM}",
-                                                           "type": "budget_exceeded", "code": "429"}})
-            if key == "sk-hizli":
-                return httpx.Response(429, json={"error": {"message": "Rate limit exceeded", "code": "429"}})
-            body = json.loads(request.content)
-            text = json.dumps(body["messages"], ensure_ascii=False)
-            if "10000000146" in text or "gizli proje" in text:          # koruma kuralı engeli (ADR-019)
-                kind = {"pattern": "tckn"} if "10000000146" in text else {}
-                return httpx.Response(400, json={"error": {"message": "Content blocked: x detected", "code": "400",
-                                                           "provider_specific_fields": kind}})
-            if "çok uzun belge" in text:                   # vLLM bağlam aşımı (LiteLLM sarmalar)
-                return httpx.Response(400, json={"error": {"type": "ContextWindowExceededError", "message":
-                                      "This model's maximum context length is 32768 tokens. iç ayrıntı"}})
-            if "yavaş soru" in text:
-                return httpx.Response(408, json={"error": {"message": "Request timed out. iç ayrıntı"}})
-            if "TR330006100519786457841326" in text:      # sağlama koruyucusu: 200 + sentetik cevap (ADR-025)
-                synthetic = {"choices": [{"index": 0, "finish_reason": "content_filter",
-                                          "message": {"role": "assistant", "content": "Content blocked: IBAN"}}]}
-                if body.get("stream"):                   # LiteLLM'in gerçek biçimi: içerik ve bitiş ayrı olaylarda
-                    events = [{"choices": [{"index": 0, "delta": {"role": "assistant", "content": "Content blocked: IBAN"},
-                                            "finish_reason": None}]},
-                              {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}]          # akışta "stop" (ölçüldü)
-                    body_bytes = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events) + b"data: [DONE]\n\n"
-                    return httpx.Response(200, stream=_Bytes(body_bytes), headers={"content-type": "text/event-stream"})
-                return httpx.Response(200, json=synthetic)
-            if body["model"] not in ("strong", "medium"):
-                return httpx.Response(400, json={"error": {"message": "Invalid model name"}})
-            if body.get("stream"):
-                return httpx.Response(200, stream=_SSEStream(), headers={"content-type": "text/event-stream"})
-            return httpx.Response(200, json=COMPLETION)
+            return _completion(key, request)
         return httpx.Response(404)
 
     def keys_used_for(self, path: str) -> set[str]:

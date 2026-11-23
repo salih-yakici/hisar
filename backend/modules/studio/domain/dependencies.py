@@ -5,6 +5,7 @@ yalnızca görünür kılar. Yayındaki sürüm skill'i kendi kopyasıyla çalı
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from hisar_core.digest import canonical_digest
@@ -46,7 +47,7 @@ def mock_hash(description: str | None, schema: dict | None) -> str:
     return canonical_digest({"d": description or "", "s": schema or {}})[:32]
 
 
-def definition_issues(own_slug: str, d: Definition, state: TenantState, target: IssueTarget,  # noqa: C901 DZ2 taban (ADR-094)
+def definition_issues(own_slug: str, d: Definition, state: TenantState, target: IssueTarget,
                       version: int | None = None, own_groups: tuple[str, ...] = ()) -> list[Issue]:
     """`own_groups`: bu asistanı kullanabilen gruplar (AY; YT3 kademe birleşimi) — alt asistan, bağlantı ya da ses
     daha dar gruba açıksa uyarı (K3, K9; engel değil: çalışmada kural son kullanıcıya uygulanır)."""
@@ -55,6 +56,17 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
     def add(kind: IssueKind, subject: str, message: str, severity: str = WARNING) -> None:
         out.append(Issue(kind, severity, target, subject, message, version))
 
+    _connection_issues(add, d, state, own_groups)
+    _write_issues(add, d, state)
+    _skill_issues(add, d, state, target)
+    _delegate_issues(add, own_slug, d, state, own_groups)
+    return out
+
+
+_Add = Callable[..., None]
+
+
+def _connection_issues(add: _Add, d: Definition, state: TenantState, own_groups: tuple[str, ...]) -> None:
     for slug in d.mcp:
         conn = state.connections.get(slug)
         if conn is None:
@@ -70,6 +82,9 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
         add(IssueKind.VOICE_NARROWER_ACCESS, voice,
             f"Asistanın sesi yalnızca {', '.join(state.voices[voice])} grubuna açık; diğer kişiler sesli görüşme "
             "başlatamaz")
+
+
+def _write_issues(add: _Add, d: Definition, state: TenantState) -> None:
     live = [state.connections[s] for s in d.mcp if s in state.connections and
             state.connections[s].status == ConnectionStatus.APPROVED]
     writable = {t for c in live for t in c.write_tools}
@@ -81,6 +96,9 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
             if tool not in writable:
                 add(IssueKind.AUTO_TOOL_STALE, tool,
                     f"API otomatik yazma listesindeki “{tool}” artık açık yazma aracı değil")
+
+
+def _skill_issues(add: _Add, d: Definition, state: TenantState, target: IssueTarget) -> None:
     for skill in d.skills:
         if skill not in state.skills:
             if target == IssueTarget.DRAFT:
@@ -89,6 +107,10 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
                 add(IssueKind.SKILL_MISSING, skill,
                     f"“{skill}” skill'i kaldırılmış; bu sürüm yayın anındaki kopyasıyla "
                     "çalışıyor", INFO)
+
+
+def _delegate_issues(add: _Add, own_slug: str, d: Definition, state: TenantState,
+                     own_groups: tuple[str, ...]) -> None:
     for delegate in d.delegates:
         peer = state.assistants.get(delegate.assistant)
         if peer is None:
@@ -103,7 +125,6 @@ def definition_issues(own_slug: str, d: Definition, state: TenantState, target: 
             add(IssueKind.DELEGATE_NARROWER_ACCESS, delegate.assistant,
                 f"Alt asistan “{delegate.assistant}” yalnızca {', '.join(peer.allowed_groups)} grubuna açık; bu "
                 "asistanı kullanan diğer kişiler ona soramaz")
-    return out
 
 
 def narrower(own: tuple[str, ...], peer: tuple[str, ...]) -> bool:

@@ -79,7 +79,7 @@ class _Builder:
         return self.blocks
 
     # --- satır ---------------------------------------------------------------------------------
-    def _line(self, line: Line) -> None:  # noqa: C901 DZ2 taban (ADR-094)
+    def _line(self, line: Line) -> None:  # noqa: C901 izin (ADR-094): tek geçişli tarayıcı
         text = line.text.strip()
 
         if _ORDINAL_SECTION.match(text) or line.font_level == 1 or heading_level(text) == 1:

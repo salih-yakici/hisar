@@ -67,7 +67,7 @@ class FakeKeycloak:
             out |= self.composites.get(n, set())
         return out
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:     # noqa: C901, PLR0915 DZ2 taban (ADR-094) — tek yönlendirme tablosu
+    def __call__(self, request: httpx.Request) -> httpx.Response:     # tek yönlendirme tablosu, bölüm başına yardımcı
         method, path = request.method, request.url.path
         self.calls.append((method, path))
         if path.endswith("/token"):
@@ -76,6 +76,13 @@ class FakeKeycloak:
         body = json.loads(request.content) if request.content else None
         base = f"/admin/realms/{REALM}"
         rest = path.removeprefix(base)
+        for route in (self._role_routes, self._group_routes, self._user_routes, self._idp_routes):
+            response = route(method, rest, body, params, request)
+            if response is not None:
+                return response
+        return httpx.Response(500, json={"error": f"beklenmeyen çağrı {method} {rest}"})
+
+    def _role_routes(self, method: str, rest: str, body, params, request: httpx.Request) -> httpx.Response | None:
         if rest == "/clients":
             return httpx.Response(200, json=[{"id": CID, "clientId": params["clientId"]}])
         roles = f"/clients/{CID}/roles"
@@ -90,29 +97,36 @@ class FakeKeycloak:
             return httpx.Response(201, headers={"Location": f"{request.url}/{body['name']}"})
         if rest.startswith(roles + "/"):
             name, _, tail = rest.removeprefix(roles + "/").partition("/")
-            if name not in self.roles:
-                return httpx.Response(404, json={"error": "Could not find role"})
-            if tail == "" and method == "GET":
-                return httpx.Response(200, json=self.roles[name])
-            if tail == "" and method == "PUT":
-                self.roles[name] |= {"description": body["description"], "attributes": body["attributes"]}
-                return httpx.Response(204)
-            if tail == "" and method == "DELETE":
-                del self.roles[name]
-                return httpx.Response(204)
-            if tail == "composites":
-                have = self.composites.setdefault(name, set())
-                if method == "GET":
-                    return httpx.Response(200, json=[self._brief(n) for n in sorted(have)])
-                names = {r["name"] for r in body}
-                have.update(names) if method == "POST" else have.difference_update(names)
-                return httpx.Response(204)
-            if tail == "users":
-                holders = [u for u, rs in self.user_roles.items() if name in rs]
-                return httpx.Response(200, json=[{"id": u, "username": u} for u in holders])
-            if tail == "groups":
-                return httpx.Response(200, json=[self._group_rep(g, False) for g, rs in self.group_roles.items()
-                                                 if name in rs])
+            return self._role_item(method, name, tail, body)
+        return None
+
+    def _role_item(self, method: str, name: str, tail: str, body) -> httpx.Response | None:
+        if name not in self.roles:
+            return httpx.Response(404, json={"error": "Could not find role"})
+        if tail == "" and method == "GET":
+            return httpx.Response(200, json=self.roles[name])
+        if tail == "" and method == "PUT":
+            self.roles[name] |= {"description": body["description"], "attributes": body["attributes"]}
+            return httpx.Response(204)
+        if tail == "" and method == "DELETE":
+            del self.roles[name]
+            return httpx.Response(204)
+        if tail == "composites":
+            have = self.composites.setdefault(name, set())
+            if method == "GET":
+                return httpx.Response(200, json=[self._brief(n) for n in sorted(have)])
+            names = {r["name"] for r in body}
+            have.update(names) if method == "POST" else have.difference_update(names)
+            return httpx.Response(204)
+        if tail == "users":
+            holders = [u for u, rs in self.user_roles.items() if name in rs]
+            return httpx.Response(200, json=[{"id": u, "username": u} for u in holders])
+        if tail == "groups":
+            return httpx.Response(200, json=[self._group_rep(g, False) for g, rs in self.group_roles.items()
+                                             if name in rs])
+        return None
+
+    def _group_routes(self, method: str, rest: str, body, params, request: httpx.Request) -> httpx.Response | None:
         if rest.startswith("/group-by-path/"):
             wanted = "/" + rest.removeprefix("/group-by-path/")
             found = next((g for g in self.groups if self._path(g) == wanted), None)
@@ -126,27 +140,34 @@ class FakeKeycloak:
             return self._create_group(None, body["name"], request)
         if rest.startswith("/groups/"):
             gid, _, tail = rest.removeprefix("/groups/").partition("/")
-            if tail == "children" and method == "GET":
-                return httpx.Response(200, json=[self._group_rep(g, True) for g in self._children(gid)])
-            if tail == "children" and method == "POST":
-                return self._create_group(gid, body["name"], request)
-            if tail == "" and method == "DELETE":                # alt gruplarıyla birlikte (Keycloak)
-                doomed = [g for g in self.groups if self._path(g).startswith(self._path(gid) + "/")] + [gid]
-                for g in doomed:
-                    self.groups.pop(g), self.members.pop(g, None), self.group_roles.pop(g, None)
-                return httpx.Response(204)
-            if tail == "members":
-                return httpx.Response(200, json=[{"id": u, "username": u} for u in sorted(self.members.get(gid, ()))])
-            if tail == f"role-mappings/clients/{CID}":
-                have = self.group_roles.setdefault(gid, set())
-                if method == "GET":
-                    return httpx.Response(200, json=[self._brief(n) for n in sorted(have)])
-                names = {r["name"] for r in body}
-                have.update(names) if method == "POST" else have.difference_update(names)
-                return httpx.Response(204)
-            if tail == f"role-mappings/clients/{CID}/composite":
-                eff = self._effective(self.group_roles.get(gid, set()))
-                return httpx.Response(200, json=[self._brief(n) for n in sorted(eff)])
+            return self._group_item(method, gid, tail, body, request)
+        return None
+
+    def _group_item(self, method: str, gid: str, tail: str, body, request: httpx.Request) -> httpx.Response | None:
+        if tail == "children" and method == "GET":
+            return httpx.Response(200, json=[self._group_rep(g, True) for g in self._children(gid)])
+        if tail == "children" and method == "POST":
+            return self._create_group(gid, body["name"], request)
+        if tail == "" and method == "DELETE":                # alt gruplarıyla birlikte (Keycloak)
+            doomed = [g for g in self.groups if self._path(g).startswith(self._path(gid) + "/")] + [gid]
+            for g in doomed:
+                self.groups.pop(g), self.members.pop(g, None), self.group_roles.pop(g, None)
+            return httpx.Response(204)
+        if tail == "members":
+            return httpx.Response(200, json=[{"id": u, "username": u} for u in sorted(self.members.get(gid, ()))])
+        if tail == f"role-mappings/clients/{CID}":
+            have = self.group_roles.setdefault(gid, set())
+            if method == "GET":
+                return httpx.Response(200, json=[self._brief(n) for n in sorted(have)])
+            names = {r["name"] for r in body}
+            have.update(names) if method == "POST" else have.difference_update(names)
+            return httpx.Response(204)
+        if tail == f"role-mappings/clients/{CID}/composite":
+            eff = self._effective(self.group_roles.get(gid, set()))
+            return httpx.Response(200, json=[self._brief(n) for n in sorted(eff)])
+        return None
+
+    def _user_routes(self, method: str, rest: str, body, params, request: httpx.Request) -> httpx.Response | None:
         if rest.startswith("/users/"):
             sub, _, tail = rest.removeprefix("/users/").partition("/")
             if tail == "logout":
@@ -172,12 +193,15 @@ class FakeKeycloak:
                     if sub in m:
                         names |= self.group_roles.get(gid, set())
                 return httpx.Response(200, json=[self._brief(n) for n in sorted(self._effective(names))])
+        return None
+
+    def _idp_routes(self, method: str, rest: str, body, params, request: httpx.Request) -> httpx.Response | None:
         if rest == "/identity-provider/instances" and method == "POST":
             self.idp = body
             return httpx.Response(201)
         if rest.startswith("/identity-provider/instances/sso-acme"):
             return self._idp(method, rest.removeprefix("/identity-provider/instances/sso-acme"), body)
-        return httpx.Response(500, json={"error": f"beklenmeyen çağrı {method} {rest}"})
+        return None
 
     def _create_group(self, parent: str | None, name: str, request: httpx.Request) -> httpx.Response:
         if any(self.groups[g]["name"] == name for g in self._children(parent)):

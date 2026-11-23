@@ -185,12 +185,30 @@ class Definition:
                    assistant_memory=bool(d.get("assistant_memory", False)),
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None)
 
-    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,  # noqa: C901 DZ2 taban (ADR-094)
+    def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
                   max_skills: int = MAX_SKILLS) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
         `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
+        prompt, tools = self._basics(max_tools, models, max_prompt)
+        skills, mcp, auto = self._links(known_skills, known_mcp, max_mcp, max_skills)
+        delegates = self._delegates()
+        write = bool(self.mcp_write) and bool(mcp)
+        api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
+        return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
+                          self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
+                          api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
+                          code_network=bool(self.code_network) and bool(self.code_exec),
+                          planning=bool(self.planning), task_memory=bool(self.task_memory),
+                          browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
+                          subtasks=bool(self.subtasks),
+                          plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
+                          assistant_memory=bool(self.assistant_memory),
+                          voice=self.voice.validated() if self.voice else None)
+
+    def _basics(self, max_tools: int, models: frozenset[str] | None, max_prompt: int) -> tuple[str, tuple[str, ...]]:
+        """Talimat, model, çıktı biçimi, yerleşik araçlar, sıcaklık, tur sayısı."""
         prompt = unicodedata.normalize("NFC", self.system_prompt).strip()
         if not prompt or len(prompt) > max_prompt:
             raise AppError("validation_error", 422, f"Sistem promptu 1–{max_prompt} karakter olmalı",
@@ -210,6 +228,11 @@ class Definition:
             raise AppError("validation_error", 422, "Sıcaklık 0–1 arası olmalı")
         if not 1 <= self.max_tool_calls <= MAX_TOOL_CALLS:
             raise AppError("validation_error", 422, f"Araç turu 1–{MAX_TOOL_CALLS} arası olmalı")
+        return prompt, tools
+
+    def _links(self, known_skills: frozenset[str] | set[str] | None, known_mcp: frozenset[str] | set[str] | None,
+               max_mcp: int, max_skills: int) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+        """Skill'ler, bağlı sistemler, API yazma kipi ve otomatik araçlar."""
         skills = tuple(dict.fromkeys(self.skills))
         if len(skills) > min(max_skills, MAX_SKILLS):
             raise AppError("validation_error", 422, f"En fazla {min(max_skills, MAX_SKILLS)} skill")
@@ -226,6 +249,9 @@ class Definition:
         auto = tuple(dict.fromkeys(self.api_auto_tools))
         if len(auto) > MAX_AUTO_TOOLS or not all(TOOL_NAME.fullmatch(t) for t in auto):
             raise AppError("validation_error", 422, f"Otomatik araç listesi en çok {MAX_AUTO_TOOLS} geçerli ad")
+        return skills, mcp, auto
+
+    def _delegates(self) -> dict[str, Delegate]:
         delegates: dict[str, Delegate] = {}
         for x in self.delegates:
             slug = x.assistant.strip()
@@ -235,18 +261,7 @@ class Definition:
             delegates.setdefault(slug, Delegate(slug, when))
         if len(delegates) > MAX_DELEGATES:
             raise AppError("validation_error", 422, f"En fazla {MAX_DELEGATES} alt asistan")
-        write = bool(self.mcp_write) and bool(mcp)
-        api_write = self.api_write if write else "off"          # onaylı yazma kapalıysa API'de de yok
-        return Definition(self.model, prompt, tools, round(self.temperature, 2), self.output_format,
-                          self.max_tool_calls, skills, mcp, bool(self.stream), write, bool(self.code_exec),
-                          api_write, auto if api_write == "auto" else (), tuple(delegates.values()),
-                          code_network=bool(self.code_network) and bool(self.code_exec),
-                          planning=bool(self.planning), task_memory=bool(self.task_memory),
-                          browser=bool(self.browser), browser_read_only=bool(self.browser_read_only),
-                          subtasks=bool(self.subtasks),
-                          plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
-                          assistant_memory=bool(self.assistant_memory),
-                          voice=self.voice.validated() if self.voice else None)
+        return delegates
 
 
 def fingerprint(definition: Definition, collection_ids: Iterable[UUID | str]) -> str:

@@ -33,7 +33,7 @@ from modules.harness.domain.subtask import (
 )
 from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
-from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, step_detail
+from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
 
 log = logging.getLogger("hisar.agent")
 TASK_MAX = 8000
@@ -46,7 +46,7 @@ class SubTaskResult(BaseModel):
     files: list[str] = Field(default_factory=list, description="Üretilen dosyaların yolları")
     status: Literal["done", "partial", "needs_user"] = Field(default="done")
 
-SubRun = Callable[..., Awaitable[AgentResult]]
+SubRunner = Callable[..., Awaitable[AgentResult]]
 
 
 def output_text(sub: AgentResult, limit: int) -> str:
@@ -76,7 +76,7 @@ class SubTaskTool:
     collections: tuple[uuid.UUID, ...]
     resolver: AssistantResolver
     limits: TenantLimits
-    sub_run: SubRun                             # motorun `run`'ı
+    sub_run: SubRunner                          # motorun `run`'ı
     pausable: bool
     chain: tuple[str, ...]
     deadline: float | None
@@ -142,10 +142,11 @@ class SubTaskTool:
                 async with self._slots:
                     sub = await asyncio.wait_for(self.sub_run(
                         ctx, scoped, [{"role": "user", "content": content}], self.collections, None,
-                        write=write, depth=1, chain=(*self.chain, assistant.slug),
-                        deadline=time.monotonic() + limit, scope=scope, result=child, resuming=self.resuming,
-                        shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
-                        response_format=SubTaskResult), timeout=limit)
+                        write=write, sub=SubRun(
+                            depth=1, chain=(*self.chain, assistant.slug), deadline=time.monotonic() + limit,
+                            scope=scope, result=child, resuming=self.resuming,
+                            shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
+                            response_format=SubTaskResult)), timeout=limit)
                 for key in result.usage:
                     result.usage[key] += sub.usage.get(key, 0)
                 chars = await self.limits.get(tenant, Limit.SUBTASK_OUTPUT_CHARS)

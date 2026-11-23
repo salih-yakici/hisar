@@ -1,8 +1,12 @@
 """Koşunun çerçeve ara katmanları (AM): plan aracı, koşu başına araç çağrısı ve tarayıcı adımı sınırı. Mekanizma
-LangChain'in (ara katman kancaları, durum şeması)."""
+LangChain'in (ara katman kancaları, durum şeması). Motorun adımları arasında paylaşılan koşu durumu (`RunState`),
+akış döngüsü ve ortam ipuçları da burada (engine.py)."""
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+import uuid
+from collections.abc import Awaitable, Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, NotRequired
 
 from langchain.agents.middleware import (
@@ -12,13 +16,21 @@ from langchain.agents.middleware import (
     TodoListMiddleware,
     ToolCallLimitMiddleware,
 )
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
 from langgraph.runtime import Runtime
 
 from hisar_core.limits import Limit
-from modules.harness.domain.browser import PAGE_CLEARED, SCHEMAS
-from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION
-from modules.harness.services.tool_middleware import PLAN_TOOL
+from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition
+from modules.harness.domain.browser import HINT as BROWSER_HINT
+from modules.harness.domain.browser import PAGE_CLEARED, READ_ONLY_HINT, SCHEMAS
+from modules.harness.domain.policy import Decision
+from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION, VOICE_HINT
+from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.services.tool_middleware import PLAN_TOOL, SubRun
+from modules.harness.services.tool_setup import CODE_ENVIRONMENT
+from modules.harness.services.toolbox import McpBinding, Toolbox
 
 
 def plan_layer(*, enabled: bool) -> list[AgentMiddleware]:
@@ -90,3 +102,101 @@ class BrowserStepLimit(AgentMiddleware):
                 used += 1
         return {"hisar_browser_steps": used, **({"messages": blocked} if blocked else {})}
 
+
+DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
+                "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
+Sink = Callable[[dict], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
+
+
+@dataclass
+class RunState:
+    """Bir çalıştırmanın adımlar arasında paylaşılan durumu (kurulum, araçlar, talimat, bağlam, checkpoint)."""
+    ctx: RunContext
+    assistant: AssistantDefinition
+    collections: tuple[uuid.UUID, ...]
+    max_tokens: int | None
+    write: Decision
+    sub: SubRun
+    timezone: str
+    now: Callable[[], datetime]
+    max_turns: int
+    timeout_s: int
+    budget: int
+    result: AgentResult
+    mcp: dict[str, McpBinding] = field(default_factory=dict)
+    spare: dict[str, McpBinding] = field(default_factory=dict)
+    blocked: str = "none"
+    code: Any = None
+    own_browser: Any = None
+    browser: Any = None
+    toolbox: Any = None
+    web_write: bool = False
+    delegates: dict[str, str] = field(default_factory=dict)
+    subtasks: bool = False
+    long_memory: Any = None
+    plan_on: bool = False
+    system_prompt: str = ""
+    tool_schemas: list[dict] = field(default_factory=list)
+    fixed: int = 0
+    room: int = 0
+    history_cap: int = 0
+    summarize_history: bool = False
+    history_count: int = 0
+    attached: bool = False
+    saver: Any = None
+    thread: str | None = None
+    approvals: Any = None
+    resumed: bool = False
+    recovered: bool = False
+    tool_run: Any = None
+    model: Any = None
+
+    def measured(self, used: int) -> None:
+        """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
+        self.result.context_tokens = max(self.result.context_tokens, used + self.fixed)
+
+    def grounded(self) -> bool:
+        # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
+        result = self.result
+        return not self.assistant.require_sources or self.attached or bool(self.toolbox.sources) or (
+            result.decision is not None) or any(
+            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES
+                         or step.tool.startswith(("mcp:", "assistant:", SUB_TASK_STEP)))
+            for step in result.steps)
+
+
+async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict, sink: Sink) -> dict:
+    """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması)."""
+    final: dict = {}
+    async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
+                                             stream_mode=["messages", "values", "custom"]):
+        if mode == "values":
+            final = payload
+            continue
+        if mode == "custom":                 # araç adımı (tool_middleware, get_stream_writer)
+            await sink(payload)
+            continue
+        chunk, meta = payload
+        if (meta or {}).get("lc_source") == "summarization":    # özet çağrısı kullanıcıya akmaz (AM2)
+            continue
+        # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
+        # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
+        if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
+                and not r.assistant.canary and r.grounded():
+            await sink({"type": "delta", "text": chunk.content})
+    return final
+
+
+def execute_tool(toolbox: Toolbox, name: str, *, confirmed: bool = False) -> Callable[[dict], Awaitable[str]]:
+    async def call(args: dict) -> str:
+        return await toolbox.run(name, args, confirmed=confirmed)
+    return call
+
+
+def prompt_hints(r: RunState) -> tuple[str, ...]:
+    """Ortam ipuçları: kuru çalıştırma, kod, tarayıcı (salt okunur), ses kanalı."""
+    dry = r.write == "dry_run" and (any(b.write for b in r.mcp.values()) or r.web_write)
+    return ((DRY_RUN_HINT,) if dry else ()) + ((CODE_ENVIRONMENT,) if r.code is not None else ()) + (
+        (BROWSER_HINT,) if r.browser is not None else ()) + (
+        (READ_ONLY_HINT,) if r.browser is not None and r.assistant.browser_read_only else ()) + (
+        (VOICE_HINT,) if r.ctx.channel == "voice" else ())

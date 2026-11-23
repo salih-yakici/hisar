@@ -94,29 +94,43 @@ def _is_write(step: dict) -> bool:
     return bool(step.get("pending") or step.get("dry_run"))
 
 
-def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,  # noqa: C901 DZ2 taban (ADR-094)
+def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: str,
                  tokens: int | None) -> AgentChecks:
     """Adımlar ve cevap üzerinden: beklenen / yasak araçlar, davranış, bütçe. Tanımsız kontrol None."""
     flat, notes = flat_steps(steps), []
-    tools_ok = None
-    if case.expect_tools or case.forbid_tools:
-        tools_ok = True
-        for e in case.expect_tools:
-            hits = [s for s in flat if _matches(e.tool, s)
-                    and args_match(e.args, s.get("arguments") or {})]
-            if len(hits) < e.min or (e.max is not None and len(hits) > e.max):
-                tools_ok = False
-                called = [s for s in flat if _matches(e.tool, s)]
-                if not called:
-                    notes.append(f"{e.tool} çağrılmadı")
-                elif len(hits) < e.min:
-                    notes.append(f"{e.tool} beklenen argümanlarla çağrılmadı")
-                else:
-                    notes.append(f"{e.tool} {len(hits)} kez çağrıldı (en çok {e.max})")
-        for f in case.forbid_tools:
-            if any(_matches(f, s) for s in flat):
-                tools_ok = False
-                notes.append(f"yasak araç çağrıldı: {f}")
+    tools_ok = _tools_ok(case, flat, notes)
+    behavior_ok = _behavior_ok(case, flat, answer, notes)
+    budget_ok = _budget_ok(case, flat, tokens, notes)
+    missing = sorted({str(s.get("tool")) for s in flat if str(s.get("message") or "").startswith("Kayıtlı yanıt yok")})
+    if missing:
+        notes.append("kayıtlı yanıt yok: " + ", ".join(missing))
+    return AgentChecks(tools_ok, behavior_ok, budget_ok, len(flat), tuple(notes))
+
+
+def _tools_ok(case: EvalCase, flat: list[dict], notes: list[str]) -> bool | None:
+    if not (case.expect_tools or case.forbid_tools):
+        return None
+    tools_ok = True
+    for e in case.expect_tools:
+        hits = [s for s in flat if _matches(e.tool, s)
+                and args_match(e.args, s.get("arguments") or {})]
+        if len(hits) < e.min or (e.max is not None and len(hits) > e.max):
+            tools_ok = False
+            called = [s for s in flat if _matches(e.tool, s)]
+            if not called:
+                notes.append(f"{e.tool} çağrılmadı")
+            elif len(hits) < e.min:
+                notes.append(f"{e.tool} beklenen argümanlarla çağrılmadı")
+            else:
+                notes.append(f"{e.tool} {len(hits)} kez çağrıldı (en çok {e.max})")
+    for f in case.forbid_tools:
+        if any(_matches(f, s) for s in flat):
+            tools_ok = False
+            notes.append(f"yasak araç çağrıldı: {f}")
+    return tools_ok
+
+
+def _behavior_ok(case: EvalCase, flat: list[dict], answer: str, notes: list[str]) -> bool | None:
     behavior_ok = None
     if case.behavior:
         a = norm(answer)
@@ -139,16 +153,17 @@ def agent_checks(case: EvalCase, steps: list[dict] | tuple[dict, ...], answer: s
                                   for i, s in enumerate(flat))
                 if not behavior_ok:
                     notes.append("boş sonuçtan sonra yeniden denemedi")
-    budget_ok = None
-    if case.max_steps is not None or case.max_tokens is not None:
-        budget_ok = True
-        if case.max_steps is not None and len(flat) > case.max_steps:
-            budget_ok = False
-            notes.append(f"{len(flat)} adım (sınır {case.max_steps})")
-        if case.max_tokens is not None and tokens is not None and tokens > case.max_tokens:
-            budget_ok = False
-            notes.append(f"{tokens} token (sınır {case.max_tokens})")
-    missing = sorted({str(s.get("tool")) for s in flat if str(s.get("message") or "").startswith("Kayıtlı yanıt yok")})
-    if missing:
-        notes.append("kayıtlı yanıt yok: " + ", ".join(missing))
-    return AgentChecks(tools_ok, behavior_ok, budget_ok, len(flat), tuple(notes))
+    return behavior_ok
+
+
+def _budget_ok(case: EvalCase, flat: list[dict], tokens: int | None, notes: list[str]) -> bool | None:
+    if case.max_steps is None and case.max_tokens is None:
+        return None
+    budget_ok = True
+    if case.max_steps is not None and len(flat) > case.max_steps:
+        budget_ok = False
+        notes.append(f"{len(flat)} adım (sınır {case.max_steps})")
+    if case.max_tokens is not None and tokens is not None and tokens > case.max_tokens:
+        budget_ok = False
+        notes.append(f"{tokens} token (sınır {case.max_tokens})")
+    return budget_ok

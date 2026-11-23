@@ -10,6 +10,7 @@ import json
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from typing import Any
 from uuid import UUID
 
 from hisar_core import metrics
@@ -55,7 +56,7 @@ class TaskFire:
             await self._scheduler.replace(tenant_id, task.id, task.cron, enabled=task.enabled, timezone=timezone)
         return len(tasks)
 
-    async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,  # noqa: C901 DZ2 taban (ADR-094)
+    async def fire(self, tenant_id: UUID, task_id: UUID, level: int | None = None,
                    event_id: UUID | None = None) -> str:
         """Sonuç: started | paused | skipped | missing (iş akışı adımının dönüşü; içerik yok). `level`: tek seferlik
         kademe ("Uygula": kademe 1 önerilerini onaylı çalıştırma); `event_id`: olay tetiği."""
@@ -66,33 +67,13 @@ class TaskFire:
                 return "missing"
             if not task.enabled:
                 return "skipped"
-            limits = await uow.effective_limits()
-            if limits[Limit.TASKS_PER_TENANT] == 0:
-                return await self._pause(uow, task, "Otonom görevler bu kurumda kapalı", "disabled")
-            if await uow.tasks.runs_today(await uow.tenants.timezone()) >= limits[Limit.TASK_RUNS_PER_DAY]:
-                log.warning("task.daily_limit")
-                return "skipped"                    # yarın yeniden; görev durmaz
-            failures = limits[Limit.TASK_FAILURES_TO_PAUSE]     # kurum değeri; platform aralığı 1–5
-            recent = await uow.tasks.recent_statuses(task_id, failures)
-            if len(recent) == failures and all(s == "error" for s in recent):
-                return await self._pause(uow, task, f"Üst üste {failures} koşu başarısız oldu",
-                                         "failures")
-            owner = await uow.users.get_by_subject(task.owner_subject)
-            if owner is None:
-                return await self._pause(uow, task, "Görevin sahibi artık kurumda değil", "owner_left")
-            assistant = await uow.assistants.get(task.assistant_id)
-            if assistant is None or assistant.published_version is None:
-                return await self._pause(uow, task, "Asistan silinmiş ya da yayında değil",
-                                         "assistant_unpublished")
-            if assistant.archived_at is not None:
-                return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
-            if not can_use(manager=owner.can(Perm.CONTENT_VIEW_ALL), groups=owner.access_groups,
-                           grants=assistant.grants):
-                return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
-                                         "access_lost")
-            if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:
-                log.info("task.awaiting")            # görevin thread'i onayda: karar gelmeden yeni koşu yok (K5)
-                return "skipped"
+            stopped = await self._limits_stop(uow, task)
+            if stopped is not None:
+                return stopped
+            allowed = await self._access(uow, task)
+            if isinstance(allowed, str):
+                return allowed
+            owner, assistant = allowed
             run_level = task.level if level is None else level
             if level is None and task.level >= AUTONOMOUS:
                 run_level = await self._recheck(uow, tenant_id, task)
@@ -110,6 +91,41 @@ class TaskFire:
             await uow.tasks.record_fire(task_id, run_id)
         log.info("task.started")
         return "started"
+
+    async def _limits_stop(self, uow, task: AgentTask) -> str | None:
+        """Kurum kısıtları: kapalı, günlük sınır, üst üste hata (sonuç dizesi) ya da koşabilir (None)."""
+        limits = await uow.effective_limits()
+        if limits[Limit.TASKS_PER_TENANT] == 0:
+            return await self._pause(uow, task, "Otonom görevler bu kurumda kapalı", "disabled")
+        if await uow.tasks.runs_today(await uow.tenants.timezone()) >= limits[Limit.TASK_RUNS_PER_DAY]:
+            log.warning("task.daily_limit")
+            return "skipped"                    # yarın yeniden; görev durmaz
+        failures = limits[Limit.TASK_FAILURES_TO_PAUSE]     # kurum değeri; platform aralığı 1–5
+        recent = await uow.tasks.recent_statuses(task.id, failures)
+        if len(recent) == failures and all(s == "error" for s in recent):
+            return await self._pause(uow, task, f"Üst üste {failures} koşu başarısız oldu",
+                                     "failures")
+        return None
+
+    async def _access(self, uow, task: AgentTask) -> str | tuple[Any, Any]:
+        """Sahip, asistan ve onay durumu: (sahip, asistan) ya da sonuç dizesi."""
+        owner = await uow.users.get_by_subject(task.owner_subject)
+        if owner is None:
+            return await self._pause(uow, task, "Görevin sahibi artık kurumda değil", "owner_left")
+        assistant = await uow.assistants.get(task.assistant_id)
+        if assistant is None or assistant.published_version is None:
+            return await self._pause(uow, task, "Asistan silinmiş ya da yayında değil",
+                                     "assistant_unpublished")
+        if assistant.archived_at is not None:
+            return await self._pause(uow, task, "Asistan arşivde", "assistant_archived")
+        if not can_use(manager=owner.can(Perm.CONTENT_VIEW_ALL), groups=owner.access_groups,
+                       grants=assistant.grants):
+            return await self._pause(uow, task, "Görevin sahibi bu asistanı artık kullanamıyor",
+                                     "access_lost")
+        if [a for a in await uow.tasks.awaiting(task.owner_subject) if a.task_id == task.id]:
+            log.info("task.awaiting")            # görevin thread'i onayda: karar gelmeden yeni koşu yok (K5)
+            return "skipped"
+        return owner, assistant
 
     async def _recheck(self, uow, tenant_id: UUID, task: AgentTask) -> int:
         """Kademe 3–4'ün kapısı tetikte yeniden (OT O3–O4): tutmazsa bir alt kademenin kapısına bakılır; kalınan

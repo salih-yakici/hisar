@@ -37,6 +37,7 @@ from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.subtask import SharedSessions
 from modules.harness.domain.tool_result import ToolStatus
 from modules.harness.domain.wait import wait_kind
 from modules.harness.ports import PendingActions, TaskAutonomy, ToolCatalog
@@ -61,6 +62,25 @@ class ApprovalScope:
     prefix: str
     slug: str
     claimed: list[str]
+
+
+@dataclass(frozen=True)
+class SubRun:
+    """Alt asistan / alt görev çalıştırmasının zincir bilgisi (ADR-047, ADR-054, AM3): `depth` zincirdeki yeri,
+    `chain` üstteki asistanlar (döngü), `deadline` zincirin ortak süresi (monotonic), `scope` kökün onay kapsamı
+    (bekleyen işlem kaydının anahtarı), `result` biriken sonuç (alt asistan durursa üstü onu okur), `resuming` kök
+    kararla sürüyor; `shared`, `response_format`: alt görev kökün oturumlarını kullanır, tipli sonuç. Kök: `ROOT`."""
+    depth: int = 0
+    chain: tuple[str, ...] = ()
+    deadline: float | None = None
+    scope: ApprovalScope | None = None
+    result: AgentResult | None = None
+    resuming: bool = False
+    shared: SharedSessions | None = None
+    response_format: Any = None
+
+
+ROOT = SubRun()
 
 
 @dataclass

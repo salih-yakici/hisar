@@ -100,16 +100,11 @@ def _model_write(body: Any, rules: GateRules, *, update: bool) -> None:
         raise DeniedError("model kaydı katalogdaki dağıtımla aynı değil")
 
 
-def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa: C901 DZ2 taban (ADR-094)
+def check(method: str, path: str, body: Any, rules: GateRules) -> None:
     """Portalın isteği geçer mi; geçmezse `DeniedError`."""
     method = method.upper()
     if MCP_PATH.match(path):
-        if method == "POST":
-            calls = body if isinstance(body, list) else [body]
-            if not all(isinstance(c, dict) and c.get("method") in MCP_READ_METHODS for c in calls):
-                raise DeniedError("MCP ucunda yalnızca araç listeleme")
-        elif method not in ("GET", "DELETE"):
-            raise DeniedError("izinsiz MCP isteği")
+        _check_mcp(method, body)
         return
     if method == "GET":
         if path in READ or any(p.match(path) for p in READ_PATTERNS):
@@ -117,29 +112,41 @@ def check(method: str, path: str, body: Any, rules: GateRules) -> None:  # noqa:
         raise DeniedError("izinsiz okuma")
     if any(m == method and p.match(path) for m, p in FREE_WRITES):
         return
-    if method == "POST" and path == "/key/generate":
-        return _key_generate(body)
-    if method == "POST" and path == "/team/new":
-        _models(_fields(body, {"team_alias", "metadata", "models"}, {"team_alias"}), rules.customer_models)
-        return None
-    if method == "POST" and path == "/team/update":
-        _models(_fields(body, {"team_id", "models", "max_budget", "tpm_limit", "rpm_limit", "object_permission"},
-                        {"team_id"}), rules.customer_models)
-        return None
-    if method == "POST" and path in ("/team/block", "/team/unblock"):
-        _fields(body, {"team_id"}, {"team_id"})
-        return None
-    if method == "POST" and path in ("/key/block", "/key/unblock"):
-        _fields(body, {"key"}, {"key"})
-        return None
-    if method == "POST" and path == "/key/delete":
-        _fields(body, {"keys"}, {"keys"})
-        return None
-    if method == "POST" and path == "/key/update":
-        _models(_fields(body, {"key", "models"}, {"key"}), rules.models)
-        return None
-    if method == "POST" and path == "/model/new":
-        return _model_write(body, rules, update=False)
+    if method == "POST" and _check_post(path, body, rules):
+        return
     if method == "PATCH" and re.fullmatch(r"/model/[^/]+/update", path):
         return _model_write(body, rules, update=True)
     raise DeniedError("izinsiz işlem")
+
+
+def _check_mcp(method: str, body: Any) -> None:
+    if method == "POST":
+        calls = body if isinstance(body, list) else [body]
+        if not all(isinstance(c, dict) and c.get("method") in MCP_READ_METHODS for c in calls):
+            raise DeniedError("MCP ucunda yalnızca araç listeleme")
+    elif method not in ("GET", "DELETE"):
+        raise DeniedError("izinsiz MCP isteği")
+
+
+_ID_ONLY = {"/team/block": "team_id", "/team/unblock": "team_id", "/key/block": "key", "/key/unblock": "key",
+            "/key/delete": "keys"}
+
+
+def _check_post(path: str, body: Any, rules: GateRules) -> bool:
+    """Bilinen POST ucu: gövde denetlenir (geçmezse `DeniedError`), True. Bilinmeyen uç: False."""
+    if path == "/key/generate":
+        _key_generate(body)
+    elif path == "/team/new":
+        _models(_fields(body, {"team_alias", "metadata", "models"}, {"team_alias"}), rules.customer_models)
+    elif path == "/team/update":
+        _models(_fields(body, {"team_id", "models", "max_budget", "tpm_limit", "rpm_limit", "object_permission"},
+                        {"team_id"}), rules.customer_models)
+    elif path in _ID_ONLY:
+        _fields(body, {_ID_ONLY[path]}, {_ID_ONLY[path]})
+    elif path == "/key/update":
+        _models(_fields(body, {"key", "models"}, {"key"}), rules.models)
+    elif path == "/model/new":
+        _model_write(body, rules, update=False)
+    else:
+        return False
+    return True

@@ -33,7 +33,7 @@ class AssistantResolver:
         self._store, self._library, self._limits, self._skills = store, library, limits, skills
         self._sources, self._assistant_models = sources, assistant_models
 
-    async def resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",  # noqa: C901 DZ2 taban (ADR-094)
+    async def resolve(self, caller: CallerKey, slug: str, body: dict, channel: str = "api",
                       *, delegate: bool = False, environment: Environment = Environment.PRODUCTION
                       ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
         """Asistan + çağıranın bu çalıştırmadaki erişimi (docs/03 › Asistan isteği):
@@ -46,33 +46,12 @@ class AssistantResolver:
         if delegate and (slug in BUILTIN_ASSISTANTS or slug in (GENERAL_ASSISTANT.slug, DRAFT_SLUG) or "@" in slug):
             raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
         if slug == GENERAL_ASSISTANT.slug:
-            # Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere asistana bağlıdır, burada yok.
-            if caller.is_embed:
-                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-            enabled, instructions = await self._store.general(tenant)
-            if not enabled:
-                raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
-            return general_assistant(instructions), caller, ()
+            return await self._general(caller)
         builtin = BUILTIN_ASSISTANTS.get(slug)
         if builtin is not None:
             return builtin, caller, await self._library.visible_collections(tenant, caller.user_groups, requested)
         if slug == DRAFT_SLUG:
-            if not caller.is_portal_chat:
-                raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
-            draft = (body.get("metadata") or {}).get("draft") if isinstance(body.get("metadata"), dict) else None
-            if not isinstance(draft, dict) or not isinstance(draft.get("definition"), dict):
-                raise AppError("validation_error", 422, "Taslak tanımı eksik")
-            try:
-                raw = Definition.from_dict(draft["definition"])
-                available = await self.available_skills(tenant, raw.skills)
-                definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
-                                           frozenset(available), models=self._assistant_models,
-                                           max_prompt=await self._limits.get(tenant, Limit.ASSISTANT_PROMPT_MAX_CHARS))
-            except (TypeError, ValueError):
-                raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
-            bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
-            assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
-            return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
+            return await self._draft(caller, body)
         if slug.startswith(AGENT_PREFIX):
             # Kurulu ajan (MP adım 4): tam kimlikle çözülür (D2); kurulu sürüm çalışır, sürüm eki yok. Önizleme,
             # değerlendirme ve gömme bu adımda kapalı (D4)
@@ -97,6 +76,35 @@ class AssistantResolver:
             return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
         granted, groups = await self._library.collection_grants(tenant, bound)
         return assistant, replace(caller, user_groups=tuple(dict.fromkeys((*caller.user_groups, *groups)))), granted
+
+    async def _general(self, caller: CallerKey) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+        """Genel asistan (ADR-037): dokümansız, koleksiyon yok. Gömülü pencere asistana bağlıdır, burada yok."""
+        if caller.is_embed:
+            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+        enabled, instructions = await self._store.general(caller.tenant_id)
+        if not enabled:
+            raise AppError("general_assistant_disabled", 403, "Genel asistan kurumunda kapalı")
+        return general_assistant(instructions), caller, ()
+
+    async def _draft(self, caller: CallerKey, body: dict
+                     ) -> tuple[AssistantDefinition, CallerKey, tuple[uuid.UUID, ...]]:
+        tenant = caller.tenant_id
+        if not caller.is_portal_chat:
+            raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
+        draft = (body.get("metadata") or {}).get("draft") if isinstance(body.get("metadata"), dict) else None
+        if not isinstance(draft, dict) or not isinstance(draft.get("definition"), dict):
+            raise AppError("validation_error", 422, "Taslak tanımı eksik")
+        try:
+            raw = Definition.from_dict(draft["definition"])
+            available = await self.available_skills(tenant, raw.skills)
+            definition = raw.validated(await self._limits.get(tenant, Limit.TOOLS_PER_ASSISTANT),
+                                       frozenset(available), models=self._assistant_models,
+                                       max_prompt=await self._limits.get(tenant, Limit.ASSISTANT_PROMPT_MAX_CHARS))
+        except (TypeError, ValueError):
+            raise AppError("validation_error", 422, "Taslak tanımı geçersiz") from None
+        bound = requested_collections({"metadata": {"collection_ids": draft.get("collection_ids") or []}}) or ()
+        assistant = AssistantDefinition.from_definition(DRAFT_SLUG, "Taslak", definition, available)
+        return assistant, caller, await self._library.visible_collections(tenant, caller.user_groups, bound)
 
     async def _studio(self, tenant: uuid.UUID, slug: str, channel: str, *, delegate: bool,
                       environment: Environment) -> ResolvedAgent | None:

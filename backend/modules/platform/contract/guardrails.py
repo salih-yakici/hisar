@@ -325,25 +325,37 @@ class Preview:
     findings: tuple[Finding, ...]
 
 
-def preview(settings: GuardrailSettings, pack: Pack, text: str) -> Preview:  # noqa: C901 DZ2 taban (ADR-094)
+def preview(settings: GuardrailSettings, pack: Pack, text: str) -> Preview:
     """LiteLLM içerik filtresinin sırası: desenler (paket sırası, sonra kalıplar), sonra kelimeler.
     BLOCK eşleşmesi metni değiştirmez, ilk engelleyen kural döner. Kapalıysa metin aynen."""
     if len(text) > PREVIEW_MAX:
         raise AppError("validation_error", 422, f"Metin en fazla {PREVIEW_MAX} karakter")
     findings: list[Finding] = []
+    text, blocked = _checksum_stage(settings, pack, text, findings)
+    if blocked is not None:
+        return blocked
+    params = litellm_params(settings, pack)
+    if params is None:
+        return Preview(text, None, tuple(findings))
+    return _litellm_stage(params, text, findings)
+
+
+def _checksum_stage(settings: GuardrailSettings, pack: Pack, text: str,
+                    findings: list[Finding]) -> tuple[str, Preview | None]:
     for label, pattern, kind, act in checksum_rules(settings, pack):
         regex = re.compile(pattern, re.IGNORECASE)
         found = [m for m in regex.findall(text) if CHECKS[kind](m)]
         if not found:
             continue
         if act == "BLOCK":
-            return Preview(text, label, (*findings, Finding(label, len(found), "BLOCK")))
+            return text, Preview(text, label, (*findings, Finding(label, len(found), "BLOCK")))
         for m in found:
             text = text.replace(m, LABEL_FORMAT.format(pattern_name=label))
         findings.append(Finding(label, len(found), "MASK"))
-    params = litellm_params(settings, pack)
-    if params is None:
-        return Preview(text, None, tuple(findings))
+    return text, None
+
+
+def _litellm_stage(params: dict, text: str, findings: list[Finding]) -> Preview:
     for p in params["patterns"] or ():
         regex = re.compile(p["pattern"], re.IGNORECASE)
         count = len(regex.findall(text))

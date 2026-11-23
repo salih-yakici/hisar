@@ -89,14 +89,25 @@ class RunRequest:
     end_user: str | None = None
 
 
-def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunRequest:  # noqa: C901 DZ2 taban (ADR-094)
+def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunRequest:
     """`POST /v1/runs` gövdesi. `input`: dize (tek kullanıcı iletisi) ya da [{role, content}]."""
     if not isinstance(body, dict):
         raise AppError("validation_error", 422, "Gövde JSON nesnesi olmalı")
     model = str(body.get("model") or "")
     if not model.startswith(AGENT_ID_PREFIXES) or len(model) > AGENT_ID_MAX:
         raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN] ya da agent:<kurulum>")
-    raw = body.get("input")
+    messages = _messages(body.get("input"))
+    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
+    collections = meta.get("collection_ids") if isinstance(meta.get("collection_ids"), list) else None
+    files = _files(body.get("attachments") or [], files_max, file_max_bytes)
+    max_tokens = body.get("max_tokens")
+    return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,
+                      body.get("stream") is True, body.get("background") is True,
+                      max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None,
+                      end_user_of(body.get("user")))
+
+
+def _messages(raw: object) -> list[dict]:
     if isinstance(raw, str):
         raw = [{"role": "user", "content": raw}]
     if not isinstance(raw, list) or not raw or len(raw) > MESSAGES_MAX:
@@ -111,10 +122,11 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
         messages.append({"role": m["role"], "content": m["content"]})
     if messages[-1]["role"] != "user":
         raise AppError("validation_error", 422, "Son ileti kullanıcıdan gelmeli")
-    meta = body.get("metadata") if isinstance(body.get("metadata"), dict) else {}
-    collections = meta.get("collection_ids") if isinstance(meta.get("collection_ids"), list) else None
+    return messages
+
+
+def _files(attachments: object, files_max: int, file_max_bytes: int) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
-    attachments = body.get("attachments") or []
     if not isinstance(attachments, list) or len(attachments) > files_max:
         raise AppError("validation_error", 422, f"En çok {files_max} dosya")
     for a in attachments:
@@ -127,11 +139,7 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
         if len(data) > file_max_bytes:
             raise AppError("payload_too_large", 413, f"Dosya en çok {file_max_bytes} bayt")
         files[a["name"][:120]] = data
-    max_tokens = body.get("max_tokens")
-    return RunRequest(model, messages, [str(c) for c in collections] if collections else None, files,
-                      body.get("stream") is True, body.get("background") is True,
-                      max_tokens if isinstance(max_tokens, int) and not isinstance(max_tokens, bool) else None,
-                      end_user_of(body.get("user")))
+    return files
 
 
 def outcome_of(completion_metadata: dict, answer: str) -> tuple[str, dict, dict | None]:
