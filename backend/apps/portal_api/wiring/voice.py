@@ -44,7 +44,6 @@ from modules.voice.services.library_service import VoiceLibraryService
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
-SPEECH_TIMEOUT_S = 120.0
 CONSENT_SUBJECT = "ses-rizasi"          # rıza cümlesini yazıya döken çağrının kimliği (harcama kuruma)
 
 
@@ -89,7 +88,7 @@ def get_speech(request: Request) -> Speech:
     if getattr(state, "speech", None) is None:
         s = get_portal_settings()
         engines = build_engines(catalog(s.models_file, s.model_backend),
-                                LiteLLMAudio(state.http, SPEECH_TIMEOUT_S, base_url=s.litellm_base_url))
+                                LiteLLMAudio(state.http, s.speech_timeout_s, base_url=s.litellm_base_url))
         state.speech = SpeechService(*engines, load_voices(s.catalog_dir / "voices"), _limits(state),
                                      CachedLexicon(PgLexiconStore(state.sessions, PgAuditLog)),
                                      PgVoiceStore(state.sessions, PgAuditLog), _speakers(state),

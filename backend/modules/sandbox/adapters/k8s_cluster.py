@@ -28,6 +28,7 @@ from hisar_core.errors import AppError
 log = logging.getLogger("hisar.sandbox")
 GROUP, VERSION = "extensions.agents.x-k8s.io", "v1beta1"
 CORE_GROUP = "agents.x-k8s.io"
+FILE_IO_TIMEOUT_S = 120                          # sandbox'a dosya yazma / okuma (büyük çıktı dosyası)
 _MERGE = "application/merge-patch+json"          # istemci aksi hâlde JSON-Patch seçer (gövde liste ister)
 _PLURALS = {"SandboxTemplate": "sandboxtemplates", "SandboxWarmPool": "sandboxwarmpools"}
 _UNAVAILABLE = ("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı")
@@ -122,14 +123,14 @@ class K8sSandboxCluster:
     async def write(self, namespace: str, name: str, path: str, data: bytes) -> None:
         handle = await self._handle(namespace, name)
         try:
-            await handle.files.write(path, data, timeout=120)
+            await handle.files.write(path, data, timeout=FILE_IO_TIMEOUT_S)
         except SandboxError:
             raise AppError("sandbox_write_failed", 422, "Dosya yazılamadı (alan dolu olabilir)") from None
 
     async def read(self, namespace: str, name: str, path: str) -> bytes | None:
         handle = await self._handle(namespace, name)
         try:
-            return await handle.files.read(path, timeout=120)
+            return await handle.files.read(path, timeout=FILE_IO_TIMEOUT_S)
         except SandboxRequestError as exc:
             if exc.status_code == HTTPStatus.NOT_FOUND:
                 return None

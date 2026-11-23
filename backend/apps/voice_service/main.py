@@ -36,7 +36,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         async def stt_ceiling(tenant_id):
             return await limits.get(tenant_id, Limit.STT_FILE_MAX_BYTES)
         try:
-            async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
+            async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_short_timeout_s,
                                          transport=transport) as client:
                 app.state.api_keys = LiteLLMApiKeys(client, PgTenantGuard(sessions))
                 app.state.org_tokens = OrgTokenVerifier(        # SG F2: sesli görüşmede kişinin belirteci

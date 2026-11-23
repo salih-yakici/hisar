@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import httpx
 
+from hisar_core.metrics import PROBE_TIMEOUT_S
+
 
 class VllmQueueGauge:
     def __init__(self, http: httpx.AsyncClient, url: str) -> None:
@@ -10,7 +12,7 @@ class VllmQueueGauge:
 
     async def queue_depth(self) -> int | None:
         try:
-            text = (await self._http.get(self._url, timeout=3.0)).text
+            text = (await self._http.get(self._url, timeout=PROBE_TIMEOUT_S)).text
         except httpx.HTTPError:
             return None                      # ölçülemiyorsa beklemeden devam (sohbet kendi sınırlarıyla korunur)
         total = 0.0

@@ -107,7 +107,10 @@ Veritabanı kullanıcıları): kasadaki `DATABASE_URL`'de kullanıcı yoktur, `D
 parolayı kasa `db_rotation_period`'da bir döndürür (24 sa), kimse bilmez. **`hisar_app` giriş yapmaz**
 (NOLOGIN, parolasız): yalnızca uygulamanın yetki şablonu (göçler ona verir, modül rolleri ondan kopyalar).
 Operatör komutları (`make tenant-*`, `limits*`, `mcp-*`, `ingest-key`, `package-publish`, `assistant-export` …)
-ops-api kapsayıcısında çalışır; denetim kaydına makinedeki kullanıcı yazılır. `hisar_vault`'un parolası `.env`'de
+ops-api kapsayıcısında çalışır; denetim kaydına makinedeki kullanıcı yazılır. Biçim tek:
+`operator:<kullanıcı>@<makine>` (`apps/ops_api/cli.py operator_identity`; `make` `HISAR_OPERATOR`'ı ops-api ayarına
+verir, yoksa kapsayıcının kullanıcısı ve makine adı). DZ4 adım 6'dan önce `limits-set` / `limits-reset` `make`
+dışında yalnızca kullanıcı adını yazıyordu; eski `audit_log` satırları geçmiş kayıt olarak yeniden yazılmaz. `hisar_vault`'un parolası `.env`'de
 **yoktur**: kasa kurar ve döndürür.
 
 ---

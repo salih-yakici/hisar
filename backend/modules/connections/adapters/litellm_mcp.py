@@ -22,6 +22,7 @@ from modules.connections.contract import MCP_UNREACHABLE, MCP_USER_AUTH_REQUIRED
 from modules.connections.domain.oauth import OAuthClient, Tokens
 
 log = logging.getLogger("hisar.mcp")
+ADMIN_TIMEOUT_S = 40          # geçidin MCP yönetim ucu (sunucu kaydı araç listesini çekerken bekler)
 
 _AUTH_FAILED = ("mcp_auth_failed", 502,
                 "Bağlı sistem kimlik bilgisini reddetti; kullanıcı adı / anahtarı kontrol edip güncelle")
@@ -179,7 +180,7 @@ class LiteLLMMcp:
     async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
         kwargs.setdefault("headers", self._headers)
         try:
-            return await self._client.request(method, f"{self._base}{path}", timeout=40, **kwargs)
+            return await self._client.request(method, f"{self._base}{path}", timeout=ADMIN_TIMEOUT_S, **kwargs)
         except httpx.HTTPError:
             raise AppError(*MCP_UNREACHABLE) from None
 

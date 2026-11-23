@@ -4,14 +4,5 @@
   },
   "apps/agent_service/runs_worker.py": {
     "<module> os.environ": 2
-  },
-  "apps/ops_api/cli.py": {
-    "operator_identity os.environ": 1
-  },
-  "apps/ops_api/commands/limits.py": {
-    "_operator os.environ": 1
-  },
-  "hisar_core/log.py": {
-    "configure_logging os.environ": 1
   }
 }

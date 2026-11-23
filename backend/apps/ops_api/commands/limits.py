@@ -10,13 +10,12 @@ infra/limits.toml üzerinden PR ile.
 """
 import argparse
 import asyncio
-import getpass
-import os
 import sys
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from apps.ops_api.cli import operator_identity
 from hisar_core.config import get_settings
 from hisar_core.db import make_engine, tenant_session
 from hisar_core.errors import AppError
@@ -51,10 +50,6 @@ async def _run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _operator() -> str:
-    return os.environ.get("HISAR_OPERATOR") or getpass.getuser()      # kapsayıcıda makinedeki kullanıcı (make)
-
-
 def main() -> int:
     p = argparse.ArgumentParser(prog="limits", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -66,12 +61,12 @@ def main() -> int:
     set_.add_argument("key", choices=[lim.value for lim in Limit])
     set_.add_argument("value", type=int)
     set_.add_argument("--reason", required=True, help="metrik kanıtı (zorunlu)")
-    set_.add_argument("--by", default=_operator())
+    set_.add_argument("--by", default=operator_identity())
     reset = sub.add_parser("reset", help="kiracı değerini kaldır, platform varsayılanına dön")
     reset.add_argument("tenant_id", type=UUID)
     reset.add_argument("key", choices=[lim.value for lim in Limit])
     reset.add_argument("--reason", required=True)
-    reset.add_argument("--by", default=_operator())
+    reset.add_argument("--by", default=operator_identity())
     return asyncio.run(_run(p.parse_args()))
 
 

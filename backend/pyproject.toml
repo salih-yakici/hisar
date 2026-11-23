@@ -81,7 +81,8 @@ strict = ["hisar_core/vault_files.py", "hisar_core/processes.py", "hisar_core/he
           "modules/platform/domain/timezones.py", "modules/platform/adapters/pg_tenant_timezones.py",
           "modules/harness/services/tenant_clock.py", "modules/connections/contract/values.py",
           "apps/portal_api/api/platform/change_schemas.py",
-          "modules/voice/contract/values.py", "hisar_core/group_refs_sql.py"]
+          "modules/voice/contract/values.py", "hisar_core/group_refs_sql.py",
+          "apps/ops_api/config.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

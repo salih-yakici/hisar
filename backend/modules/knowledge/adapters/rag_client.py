@@ -13,8 +13,8 @@ from modules.knowledge.contract import SearchHit
 
 
 class RagServiceClient:
-    def __init__(self, http: httpx.AsyncClient, base_url: str, token: str) -> None:
-        self._http, self._url, self._token = http, base_url.rstrip("/"), token
+    def __init__(self, http: httpx.AsyncClient, base_url: str, token: str, *, timeout_s: float) -> None:
+        self._http, self._url, self._token, self._timeout = http, base_url.rstrip("/"), token, timeout_s
 
     async def search(self, collection_ids: list[UUID], query: str, top_k: int, caller_key: str) -> list[SearchHit]:
         try:
@@ -25,7 +25,7 @@ class RagServiceClient:
                          **(await org_token_headers())},          # kurum ve gruplar belirteçten (SG F2)
                 # Kurum ve gruplar rag-service'te anahtardan çözülür (SG F0): anahtar bu grup kümesiyle basılır
                 json={"collection_ids": [str(c) for c in collection_ids], "query": query, "top_k": top_k},
-                timeout=30.0,
+                timeout=self._timeout,
             )
         except httpx.HTTPError as exc:
             raise AppError("search_unavailable", 502, f"Arama servisine ulaşılamadı: {type(exc).__name__}") from None

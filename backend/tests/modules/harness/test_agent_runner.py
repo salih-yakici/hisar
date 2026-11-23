@@ -1366,7 +1366,7 @@ def test_sandbox_switch_off_gives_no_code_tools(monkeypatch):
 
     monkeypatch.setattr(dependencies, "make_signer", lambda key: SimpleNamespace(sign_jwt=None))   # kasa var
     on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://sandbox-k8s:30840",
-                         sandbox_service_token="t")
+                         sandbox_service_token="t", internal_http_timeout_s=30.0, sandbox_open_timeout_s=180.0)
     assert dependencies.build_sandbox(on, None) is not None
     assert dependencies.build_sandbox(SimpleNamespace(**{**vars(on), "sandbox_enabled": False}), None) is None
 

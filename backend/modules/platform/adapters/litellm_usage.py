@@ -20,6 +20,9 @@ def _metrics(m: dict) -> Metrics:
                    spend=float(m.get("spend") or 0.0))
 
 
+USAGE_TIMEOUT_S = 20.0        # geçidin harcama raporu sayfası
+
+
 class LiteLLMUsage:
     def __init__(self, http: httpx.AsyncClient, base_url: str, master_key: str) -> None:
         self._http, self._url, self._key = http, base_url.rstrip("/"), master_key
@@ -30,7 +33,8 @@ class LiteLLMUsage:
             try:
                 r = await self._http.get(f"{self._url}{path}",
                                          params={**params, "page": page, "page_size": LITELLM_PAGE},
-                                         headers={"Authorization": f"Bearer {self._key}"}, timeout=20.0)
+                                         headers={"Authorization": f"Bearer {self._key}"},
+                                         timeout=USAGE_TIMEOUT_S)
             except httpx.HTTPError as exc:
                 raise AppError.shared(Shared.GATEWAY_UNAVAILABLE,
                                       f"Kullanım verisi alınamadı: {type(exc).__name__}") from None

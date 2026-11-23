@@ -14,11 +14,12 @@ BRIDGE_ERRORS = {"not_found": 404, "validation_error": 422, "api_call_invalid": 
                  "api_spec_invalid": 422, "mcp_destructive_tool_blocked": 422}
 
 class HttpApiBridge:
-    def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str, service_token: str) -> None:
+    def __init__(self, client: httpx.AsyncClient, base_url: str, secret: str, service_token: str, *,
+                 timeout_s: float) -> None:
         """`secret`: bağlantı belirteçlerinin türetme anahtarı (LiteLLM'e verilir); `service_token`: portal → köprü
         çağrılarının kendi belirteci (SG F1.4)."""
         self._client, self._base, self._secret = client, base_url.rstrip("/"), secret
-        self._service_token = service_token
+        self._service_token, self._timeout = service_token, timeout_s
 
     def connection_url(self, tenant_id: UUID, connection_id: UUID) -> str:
         return f"{self._base}/t/{tenant_id}/c/{connection_id}/mcp"
@@ -28,7 +29,7 @@ class HttpApiBridge:
 
     async def _post(self, path: str, body: dict) -> dict:
         try:
-            r = await self._client.post(f"{self._base}{path}", json=body, timeout=30.0,
+            r = await self._client.post(f"{self._base}{path}", json=body, timeout=self._timeout,
                                         headers={SERVICE_TOKEN_HEADER: self._service_token})
         except httpx.HTTPError:
             raise AppError("api_bridge_unavailable", 502, "API köprüsüne ulaşılamadı") from None

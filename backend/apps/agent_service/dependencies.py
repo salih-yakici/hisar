@@ -93,7 +93,7 @@ def get_tenant_limits(request: Request) -> TenantLimits:
 
 def get_document_search(client: httpx.AsyncClient = Depends(get_http_client)) -> DocumentSearch:
     s = get_agent_settings()
-    return RagSearch(client, s.rag_service_url, s.rag_service_token or "")
+    return RagSearch(client, s.rag_service_url, s.rag_service_token or "", timeout_s=s.internal_http_timeout_s)
 
 
 def get_document_library(request: Request) -> Library:
@@ -136,7 +136,8 @@ def build_runner(state, *, models: ModelGateway | None = None, limits: TenantLim
     store = store or PgAssistantCatalog(state.sessions)
     limits = limits or PgTenantLimits(state.sessions, state.limit_defaults)
     return AgentRunner(models or LiteLLMGateway(state.http), limits,
-                       search or RagSearch(state.http, s.rag_service_url, s.rag_service_token or ""),
+                       search or RagSearch(state.http, s.rag_service_url, s.rag_service_token or "",
+                                           timeout_s=s.internal_http_timeout_s),
                        library or PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
@@ -266,7 +267,8 @@ def build_sandbox(settings, client: httpx.AsyncClient, job_key: str = "sandbox-a
     if not (settings.sandbox_enabled and settings.sandbox_service_url and settings.sandbox_service_token and signer):
         return None
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token,
-                         JobTokens(signer.sign_jwt, job_key, JOB_TOKEN_AUDIENCE))
+                         JobTokens(signer.sign_jwt, job_key, JOB_TOKEN_AUDIENCE),
+                         timeout_s=settings.internal_http_timeout_s, open_timeout_s=settings.sandbox_open_timeout_s)
 
 
 def build_browser(settings, sandbox) -> HttpBrowserMcp | None:

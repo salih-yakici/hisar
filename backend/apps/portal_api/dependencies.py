@@ -219,7 +219,8 @@ def get_ingest_queue(request: Request) -> IngestQueue:
 
 def get_search_gateway(request: Request) -> SearchGateway:
     s = get_portal_settings()
-    return RagServiceClient(request.app.state.http, s.rag_service_url, s.rag_service_token or "")
+    return RagServiceClient(request.app.state.http, s.rag_service_url, s.rag_service_token or "",
+                            timeout_s=s.internal_http_timeout_s)
 
 
 def get_assistant_gateway(request: Request) -> AssistantGateway:
@@ -308,7 +309,8 @@ def api_bridge(state) -> ApiBridge | None:
     s = get_portal_settings()
     if not (s.api_bridge_secret and s.api_bridge_token):
         return None
-    return HttpApiBridge(state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token)
+    return HttpApiBridge(state.http, s.api_bridge_url, s.api_bridge_secret, s.api_bridge_token,
+                         timeout_s=s.internal_http_timeout_s)
 
 
 def get_api_bridge(request: Request) -> ApiBridge:

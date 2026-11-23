@@ -21,6 +21,7 @@ from typing import Protocol
 import hvac
 from hvac import exceptions as hvac_errors
 
+LOGIN_TIMEOUT_S = 10          # kasaya giriş isteği
 RENEW_BEFORE_S = 300          # belirteç bitmeden bu kadar önce yeniden giriş
 log = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ class OpenBaoSecrets:
         except (OSError, ValueError, KeyError) as exc:
             raise VaultError(f"kasa kimlik dosyası okunamadı ({self._config.approle_file})") from exc
         try:
-            client = self._factory(url=self._config.addr, timeout=10)
+            client = self._factory(url=self._config.addr, timeout=LOGIN_TIMEOUT_S)
             auth = client.auth.approle.login(role_id=role_id, secret_id=secret_id)["auth"]
         except hvac_errors.VaultError as exc:
             raise VaultError(f"kasaya giriş reddedildi ({type(exc).__name__})") from exc

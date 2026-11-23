@@ -5,6 +5,8 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 
+SMTP_TIMEOUT_S = 10              # SMTP bağlantısı ve komutları (bildirim adımı yeniden dener)
+
 
 @dataclass(frozen=True)
 class SmtpSecurity:
@@ -124,9 +126,9 @@ class SmtpNotifier:
     def _send(self, msg: EmailMessage) -> None:
         sec, context = self._security, ssl.create_default_context()      # sertifika ve ana makine adı doğrulanır
         if sec.ssl:
-            client = smtplib.SMTP_SSL(self._host, self._port, timeout=10, context=context)
+            client = smtplib.SMTP_SSL(self._host, self._port, timeout=SMTP_TIMEOUT_S, context=context)
         else:
-            client = smtplib.SMTP(self._host, self._port, timeout=10)
+            client = smtplib.SMTP(self._host, self._port, timeout=SMTP_TIMEOUT_S)
         with client as smtp:
             if sec.starttls and not sec.ssl:
                 smtp.starttls(context=context)

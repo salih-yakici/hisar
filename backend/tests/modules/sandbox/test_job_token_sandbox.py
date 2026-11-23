@@ -75,7 +75,7 @@ async def test_client_sends_job_token_of_each_tenant():
         return httpx.Response(200, json={"exit_code": 0, "stdout": "", "stderr": "", "duration_ms": 1,
                                          "timed_out": False, "truncated": False})
     sandboxes = HttpSandboxes(httpx.AsyncClient(transport=httpx.MockTransport(server)), "http://s", "t" * 32,
-                              jobs())
+                              jobs(), timeout_s=30.0, open_timeout_s=180.0)
     await sandboxes.exec(TENANT, "s1", ["ls"])
     (req,) = seen
     assert req.headers[SERVICE_TOKEN_HEADER] == "t" * 32

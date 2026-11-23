@@ -15,6 +15,8 @@ from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest, start_http_server
 
 METRICS_PATH = "/metrics"
+PROBE_TIMEOUT_S = 3.0          # sağlık ve kuyruk yoklaması: yavaş servis beklenmez, "ulaşılamıyor" sayılır
+_SHUTDOWN_WAIT_S = 5           # metrik sunucusunun iş parçacığı kapanırken en çok bu kadar beklenir
 
 REQUEST_DURATION = Histogram(
     "hisar_http_request_duration_seconds",
@@ -176,7 +178,7 @@ def serve(port: int | None) -> Iterator[None]:
     finally:
         server.shutdown()
         server.server_close()
-        thread.join(timeout=5)
+        thread.join(timeout=_SHUTDOWN_WAIT_S)
 
 
 def observe_reconciled(changes) -> None:

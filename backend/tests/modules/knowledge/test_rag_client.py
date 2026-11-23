@@ -12,7 +12,8 @@ C, D = uuid.uuid4(), uuid.uuid4()
 
 
 def _client(handler):
-    return RagServiceClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://rag:8200/", "tok")
+    return RagServiceClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://rag:8200/", "tok",
+                            timeout_s=30.0)
 
 
 async def test_sends_contract_and_token():

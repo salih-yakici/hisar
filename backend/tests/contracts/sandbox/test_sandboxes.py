@@ -88,7 +88,8 @@ async def side(request):
             await claim(namespace, pool, name, ttl_s, labels, env)
         cluster.claim = no_workspace
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
-        yield Side("sandbox-service", HttpSandboxes(client, "http://sandbox-service", TOKEN, jobs()), reply, fill)
+        yield Side("sandbox-service", HttpSandboxes(client, "http://sandbox-service", TOKEN, jobs(), timeout_s=30.0,
+                                                     open_timeout_s=180.0), reply, fill)
 
 
 async def fails(call, code: str, status: int) -> None:

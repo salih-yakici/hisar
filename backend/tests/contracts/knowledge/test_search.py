@@ -145,7 +145,7 @@ async def search(base, monkeypatch):
     team = await set_team(side, "team-acme")
     try:
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as http:
-            svc = CollectionSearchService(side.scope, RagServiceClient(http, "http://rag", TOKEN), limiter,
+            svc = CollectionSearchService(side.scope, RagServiceClient(http, "http://rag", TOKEN, timeout_s=30.0), limiter,
                                           PortalSearchKeys(side.scope, keys))
 
             def down(on):

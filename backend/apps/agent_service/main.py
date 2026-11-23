@@ -62,7 +62,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
             ) as client:
                 app.state.http = client
                 # sandbox-service: komutlar uzun sürebilir; ayrı istemci (zaman aşımı istek başına)
-                async with httpx.AsyncClient(timeout=60.0) as sandbox_client:
+                async with httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s) as sandbox_client:
                     app.state.sandbox = build_sandbox(settings, sandbox_client)
                     with metrics.serve(settings.metrics_port):
                         yield

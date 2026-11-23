@@ -68,7 +68,7 @@ async def main() -> None:
     state.file_store = build_file_store(settings, state.sessions)
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)
-    state.sandbox_http = httpx.AsyncClient(timeout=60.0)
+    state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     build_scaling(state, settings)
     state.jobs_client = durable.make_client()          # webhook teslim işleri kayıtla aynı transaction'da (H17)
@@ -84,7 +84,8 @@ async def main() -> None:
         # Bölüm = koşunun thread'i: aynı thread'de koşular sırayla (Agent Protocol `enqueue`, adım 8)
         await durable.launch(RUNS_APP, engine, [Queue(RUNS_QUEUE, worker_concurrency=settings.runs_worker_concurrency,
                                                       partition_concurrency=1),
-                                                Queue(HARNESS_EVENTS_QUEUE, worker_concurrency=2)],
+                                                Queue(HARNESS_EVENTS_QUEUE,
+                                                      worker_concurrency=settings.harness_events_worker_jobs)],
                              [Schedule("harness.retention", "*/5 * * * *", retention.run)])
         try:
             await stop.wait()

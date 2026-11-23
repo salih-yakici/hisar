@@ -12,6 +12,7 @@ from fastapi import Depends, FastAPI
 from redis.asyncio import Redis
 
 from apps.ops_api.api import ops, templates, voice_lexicon, wait_phrases
+from apps.ops_api.config import get_operator_settings
 from apps.ops_api.dependencies import build_pricing
 from apps.portal_api.api import health
 from apps.portal_api.api.platform.security import require_csrf
@@ -59,7 +60,8 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, sync_
         app.state.redis = Redis.from_url(settings.ops_redis_url, decode_responses=True)
         app.state.ops_oidc = None
         try:
-            async with httpx.AsyncClient(timeout=60.0, transport=http_transport) as client:
+            async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s,
+                                         transport=http_transport) as client:
                 app.state.http = client
                 if sync_models:
                     await _sync_models(client, app.state.ops_engine)

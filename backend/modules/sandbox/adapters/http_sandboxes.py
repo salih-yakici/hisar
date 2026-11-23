@@ -20,17 +20,21 @@ SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_s
 
 
 class HttpSandboxes:
-    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, jobs: JobTokens) -> None:
+    def __init__(self, client: httpx.AsyncClient, base_url: str, token: str, jobs: JobTokens, *, timeout_s: float,
+                 open_timeout_s: float) -> None:
+        """`timeout_s`: çağrının varsayılan süresi; `open_timeout_s`: oturum açılışı (hazır olma beklemesi dahil)."""
         self._c, self._base, self._token, self._jobs = client, base_url.rstrip("/"), token, jobs
+        self._timeout, self._open_timeout = timeout_s, open_timeout_s
 
     async def _headers(self, tenant_id: UUID) -> dict[str, str]:
         """Servis belirteci + o kurumun kasada imzalı iş belirteci (süresince önbellekte, bitmeden yenilenir)."""
         return {SERVICE_TOKEN_HEADER: self._token, JOB_TOKEN_HEADER: await self._jobs.for_tenant(tenant_id)}
 
-    async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float = 30.0, **kw) -> httpx.Response:
+    async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float | None = None,
+                    **kw) -> httpx.Response:
         try:
-            r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id), timeout=wait_s,
-                                      **kw)
+            r = await self._c.request(method, self._base + path, headers=await self._headers(tenant_id),
+                                      timeout=wait_s or self._timeout, **kw)
         except httpx.HTTPError:
             raise AppError("sandbox_unavailable", 502, "Kod çalıştırma ortamına ulaşılamadı") from None
         if r.is_error:
@@ -45,7 +49,7 @@ class HttpSandboxes:
         if workspace is not None:
             payload["workspace"] = {"id": str(workspace.id), "max_mb": workspace.max_mb, "ttl_s": workspace.ttl_s,
                                     "max_count": workspace.max_count}
-        body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=180.0, json=payload)).json()
+        body = (await self._call("POST", "/v1/sessions", tenant_id, wait_s=self._open_timeout, json=payload)).json()
         return SandboxSession(body["id"], body["isolation"], bool(body.get("persistent")), bool(body.get("resumed")))
 
     async def browser_endpoint(self, tenant_id: UUID, session_id: str) -> tuple[str, dict[str, str]]:

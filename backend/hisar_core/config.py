@@ -60,8 +60,15 @@ class OpenBaoSettingsSource(PydanticBaseSettingsSource):
         return {name: values[name.upper()] for name in self.settings_cls.model_fields if name.upper() in values}
 
 
-class CoreSettings(BaseSettings):
+class LogSettings(BaseSettings):
+    """Log ayarı: kasa kaynağı olmadan okunur (`configure_logging` kasadan ve ayar önbelleğinden önce koşar; kasa
+    okuyucu yan konteyner de kullanır)."""
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    log_level: str = "INFO"
+
+
+class CoreSettings(LogSettings):
 
     @classmethod
     def settings_customise_sources(cls, settings_cls: type[BaseSettings], init_settings: PydanticBaseSettingsSource,
@@ -91,6 +98,17 @@ class CoreSettings(BaseSettings):
     # anahtarını aşağıya geçirir (ADR-009).
     litellm_base_url: str = "http://localhost:4000"
     litellm_timeout_s: float = 120.0
+    # Kısa geçit çağrıları (rag-service gömme / sıralama, voice-service yönetim): uzun sohbet süresini beklemez
+    litellm_short_timeout_s: float = 30.0
+    # Ses modeli çağrısı (sn): 25 MB'lık kaydın transkripsiyonu ya da 4000 karakterin seslendirmesi (portal, voice)
+    speech_timeout_s: float = 120.0
+
+    # Servisler arası HTTP (sn): rag-service araması, API köprüsü, sandbox-service çağrısı
+    internal_http_timeout_s: float = 30.0
+    # sandbox-service oturum açılışı (sn): görüntü çekme ve hazır olma beklemesi dahil
+    sandbox_open_timeout_s: float = 180.0
+    # sandbox-service istemcisinin varsayılan süresi (sn; komut çağrısı süreyi istek başına uzatır)
+    sandbox_http_timeout_s: float = 60.0
 
     # 3. tur Z1 (ikinci savunma hattı): konteynerde ters proxy yapılandırması bozulsa bile
     # /metrics ve API belgeleri dışarıdan ulaşılamaz. metrics_port verilirse /metrics ana

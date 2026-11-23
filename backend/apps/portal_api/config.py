@@ -79,6 +79,12 @@ class PortalSettings(CoreSettings):
     # Asistan değerlendirmesi (ADR-024): işçi portal-api sürecinde; testlerde kapalı, compose'da açık
     eval_worker_enabled: bool = False
     eval_worker_jobs: int = 2
+    # Süreç içi işçinin eşzamanlılığı: e-posta (SMTP bağlantısı başına bir) ve olay / görev / ekip eşitleme kuyrukları
+    notify_worker_jobs: int = 4
+    event_worker_jobs: int = 4
+    # Genel HTTP istemcisi ve çıkış vekili üzerinden dış istek (kişi başına OAuth) süresi (sn)
+    http_timeout_s: float = 10.0
+    egress_timeout_s: float = 15.0
     eval_suggest_batch: int = 5        # "Soru öner" başına aday soru (tek model çağrısı; yerelde ~40 sn)
 
     # Doküman okuma görünümünde en çok kaç parça döner (fazlası "kısaltıldı" diye işaretlenir)

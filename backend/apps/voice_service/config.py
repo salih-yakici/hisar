@@ -7,8 +7,6 @@ from hisar_core.config import INFRA_DIR, CoreSettings
 
 class VoiceSettings(CoreSettings):
     voice_catalog_dir: Path = INFRA_DIR.parent / "catalog" / "voices"    # ADR-088: ses kataloğu
-    # Ses modeli çağrısının süresi (sn): 25 MB'lık kaydın transkripsiyonu ya da 4000 karakterin seslendirmesi
-    speech_timeout_s: float = 120.0
     # Kurum seslerinin örnekleri (SES S4a): yalnızca okuma; sır yoksa kurum sesi seslendirilemez
     objectstore_endpoint: str = "localhost:9000"
     objectstore_secure: bool = False

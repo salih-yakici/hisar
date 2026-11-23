@@ -87,7 +87,7 @@ async def world(scope):
                                          PgTenantLimits(scope.sessions, DEFAULTS))
         app.state.bridge_secret, app.state.service_tokens = SECRET, {"portal-api": (PORTAL_TOKEN, None)}
         http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app))
-        bridge = HttpApiBridge(http, "http://api-bridge:8500", SECRET, PORTAL_TOKEN)
+        bridge = HttpApiBridge(http, "http://api-bridge:8500", SECRET, PORTAL_TOKEN, timeout_s=30.0)
     provisioning = ConnectionProvisioning(scope.scope, gateway, {}, BOX, bridge)
     service = ApiConnectionsService(scope.scope, bridge, FakeResolver(), BOX, StepResults(scope, provisioning))
     yield World(service, gateway, bridge, seen)

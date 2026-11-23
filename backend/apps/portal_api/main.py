@@ -73,8 +73,6 @@ from modules.platform.workflows import notify as notify_workflow
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.workflows import events as _studio_events  # noqa: F401 — tüketici kaydı
 
-NOTIFY_JOBS = 4          # aynı anda gönderilen e-posta (SMTP bağlantısı başına bir)
-EVENT_JOBS = 4           # aynı anda koşan olay tüketicisi (kısa DB transaction'ları)
 # Göstergesi izlenen kuyruklar (bütün süreçlerinki; ad sözleşmedir)
 JOB_QUEUES = (INGEST_QUEUE, EVAL_QUEUE, NOTIFY_QUEUE, EVENTS_QUEUE, WEBHOOK_QUEUE, TEAM_SYNC_QUEUE, TASK_QUEUE)
 
@@ -110,13 +108,14 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
         app.state.documents_bucket = None     # nesne deposu: ilk kullanımda kurulur (dependencies.get_object_store)
         app.state.sandbox_bucket = None
         try:
-            async with httpx.AsyncClient(timeout=10.0, transport=http_transport) as client, \
+            async with httpx.AsyncClient(timeout=settings.http_timeout_s, transport=http_transport) as client, \
                     httpx.AsyncClient(base_url=settings.agent_service_url, timeout=settings.agent_timeout_s,
                                       transport=http_transport) as agent_http:
                 app.state.http = client
                 app.state.agent_http = agent_http      # asistan koşusu: Agent Protocol istemcisi (HS 4c)
                 # Kullanıcı başına OAuth (ADR-072): dış istekler yalnızca çıkış vekilinden; ortama güvenilmez
-                app.state.egress_http = httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False, timeout=15.0) \
+                app.state.egress_http = httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False,
+                                                    timeout=settings.egress_timeout_s) \
                     if settings.egress_proxy else None
                 app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
                 with metrics.serve(settings.metrics_port):
@@ -133,13 +132,13 @@ def create_app(http_transport: httpx.AsyncBaseTransport | None = None) -> FastAP
                         await durable.launch(PORTAL_APP, engine,
                                              [Queue(EVAL_QUEUE, worker_concurrency=settings.eval_worker_jobs,
                                                     partition_concurrency=1),
-                                              Queue(NOTIFY_QUEUE, worker_concurrency=NOTIFY_JOBS),
-                                              Queue(EVENTS_QUEUE, worker_concurrency=EVENT_JOBS),
+                                              Queue(NOTIFY_QUEUE, worker_concurrency=settings.notify_worker_jobs),
+                                              Queue(EVENTS_QUEUE, worker_concurrency=settings.event_worker_jobs),
                                               # takım izni: kurum başına sıralı (M3 adım 5)
-                                              Queue(TEAM_SYNC_QUEUE, worker_concurrency=EVENT_JOBS,
+                                              Queue(TEAM_SYNC_QUEUE, worker_concurrency=settings.event_worker_jobs,
                                                     partition_concurrency=1),
                                               # otonom görev tetikleri (OT O1): kısa adım, koşu agent-service'te
-                                              Queue(TASK_QUEUE, worker_concurrency=EVENT_JOBS)],
+                                              Queue(TASK_QUEUE, worker_concurrency=settings.event_worker_jobs)],
                                              build_schedules(app.state))
                         try:
                             yield

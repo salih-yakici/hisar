@@ -48,7 +48,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         async def upload_ceiling(tenant_id):
             return await limits.get(tenant_id, Limit.DOCUMENT_MAX_BYTES)
         try:
-            async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=30.0,
+            async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_short_timeout_s,
                                          transport=transport) as client:
                 app.state.http = client
                 app.state.reranker = build_reranker(settings, client)

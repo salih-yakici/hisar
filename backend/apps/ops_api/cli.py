@@ -17,7 +17,6 @@ Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (ANAY
 import argparse
 import asyncio
 import getpass
-import os
 import socket
 import sys
 import tarfile
@@ -30,6 +29,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
+from apps.ops_api.config import get_operator_settings
 from apps.ops_api.dependencies import (
     build_guardrail_sync,
     build_mcp,
@@ -68,6 +68,8 @@ from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
 
+MODELS_HTTP_TIMEOUT_S = 20.0      # models-* komutları: LiteLLM yönetim ucu (kısa çağrılar)
+
 
 def operator_identity() -> str:
     """Denetim kaydı için operatör: işletim sistemi kullanıcısı @ makine.
@@ -75,8 +77,8 @@ def operator_identity() -> str:
     Bilinen sınır (security Z12): bu kimlik makineye erişimi olan biri tarafından
     taklit edilebilir; güçlü kimlik 1.9'da yönetim makinesi + SSH/bastion kaydıyla.
     """
-    # Kapsayıcıda (make, SG F1): makinedeki kullanıcı ve makine adı ortamdan gelir
-    return os.environ.get("HISAR_OPERATOR") or f"operator:{getpass.getuser()}@{socket.gethostname()}"
+    # Kapsayıcıda (make, SG F1): makinedeki kullanıcı ve makine adı ayardan (HISAR_OPERATOR) gelir
+    return get_operator_settings().hisar_operator or f"operator:{getpass.getuser()}@{socket.gethostname()}"
 
 
 async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:
@@ -93,7 +95,7 @@ async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: Asy
     if tenant_id is None:
         print("HATA: bağlantı bulunamadı", file=sys.stderr)
         return 1
-    async with httpx.AsyncClient(timeout=60.0) as http:
+    async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
         reviewed = await build_mcp(http, app_engine).review(
             tenant_id, args.connection_id, args.command == "mcp-approve", operator_identity(),
             getattr(args, "reason", None))
@@ -125,7 +127,7 @@ async def _eval_setup(args: argparse.Namespace) -> int:
                                s.objectstore_secure), s.documents_bucket)
     state = SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=jobs)
     try:
-        async with httpx.AsyncClient(timeout=60.0) as http:
+        async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
             scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
             skills = load_skills(s.catalog_dir / "skills")
             admin = LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=get_model_catalog())   # geçitten (F1.8)
@@ -260,7 +262,7 @@ async def _run(args: argparse.Namespace) -> int:  # noqa: C901 DZ2 taban (ADR-09
             print(f"\n{len(rows)} kayıt")
             return 0
 
-        async with httpx.AsyncClient(timeout=20.0) as http:
+        async with httpx.AsyncClient(timeout=MODELS_HTTP_TIMEOUT_S) as http:
             admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
                                  models=catalog(s.models_file, s.model_backend))
             if args.command == "models-sync":

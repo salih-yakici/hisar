@@ -14,6 +14,7 @@ from modules.connections.domain.api_tools import Request
 from modules.connections.ports import ApiResponse, ApiTarget
 
 USER_AGENT = "Hisar-API-Bridge/1"
+SPEC_FETCH_TIMEOUT_S = 20.0       # OpenAPI belgesinin adresten indirilmesi
 
 
 def _allowed(url: str, dev_hosts: frozenset[str]) -> bool:
@@ -52,7 +53,7 @@ class HttpApiCaller:
         if not _allowed(url, self._dev):
             raise AppError("api_spec_fetch_failed", 422, "Spec adresi https olmalı")
         try:
-            async with self._client.stream("GET", url, headers={"User-Agent": USER_AGENT}, timeout=20.0,
+            async with self._client.stream("GET", url, headers={"User-Agent": USER_AGENT}, timeout=SPEC_FETCH_TIMEOUT_S,
                                            follow_redirects=False) as r:
                 if r.status_code != HTTPStatus.OK:
                     raise AppError("api_spec_fetch_failed", 422, f"Spec indirilemedi (HTTP {r.status_code})")

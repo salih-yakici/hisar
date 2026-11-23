@@ -10,6 +10,7 @@ import httpx
 from dbos import DBOSClient
 
 from hisar_core.durable import QUEUE_SCAN_MAX
+from hisar_core.metrics import PROBE_TIMEOUT_S
 from modules.knowledge.contract import INGEST_QUEUE
 
 log = logging.getLogger("hisar.status")
@@ -21,7 +22,7 @@ class HttpServiceProbe:
 
     async def _ok(self, url: str) -> bool:
         try:
-            r = await self._http.get(url, timeout=3.0)
+            r = await self._http.get(url, timeout=PROBE_TIMEOUT_S)
             return r.status_code < HTTPStatus.BAD_REQUEST
         except httpx.HTTPError:
             return False

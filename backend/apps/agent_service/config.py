@@ -48,6 +48,9 @@ class AgentSettings(CoreSettings):
     assistant_run_retention_days: int = Field(default=90, ge=1, le=730)
     # Bu runs-worker kopyasında aynı anda yürüyen arka plan koşusu (kurumun sınırı ayrıca ortak kapıda, ADR-050)
     runs_worker_concurrency: int = Field(default=10, ge=1, le=64)
+    # Harness olay tüketicisi (runs-worker) ve webhook teslimi (webhook-worker): süreç içi eşzamanlılık
+    harness_events_worker_jobs: int = Field(default=2, ge=1, le=64)
+    webhook_worker_jobs: int = Field(default=10, ge=1, le=64)
 
 
 @lru_cache
