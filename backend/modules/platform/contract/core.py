@@ -276,9 +276,6 @@ class PendingApprovalError(Exception):
         self.request = request
 
 
-PendingApproval = PendingApprovalError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
-
-
 def digest(value: object) -> str:
     """Hedefin parmak izi: onay anında yeniden hesaplanır, değiştiyse istek geçersiz."""
     return canonical_digest(value, default=str)[:32]

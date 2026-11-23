@@ -53,9 +53,6 @@ class DocumentUnreadableError(Exception):
         self.code = code
 
 
-DocumentUnreadable = DocumentUnreadableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
-
-
 class DocumentReader(Protocol):
     """Doküman türünü tanır (uzantı + imza) ve ayrıştırıp düz metne çevirir (başlıklar `#`, tablolar `|`). Zip bombası
     denetimi çağıranın (`hisar_core.archive`); ayrıştırma CPU işi, çağıran iş parçacığında ve süre sınırıyla koşar."""
@@ -240,7 +237,6 @@ class Collections(Protocol):
                      levels: LevelGroups | None = None) -> Collection:
         """Ad / açıklama `düzenler`; kademe grupları ve genel API yalnızca modül izni (değişiyorsa)."""
         ...
-
 
 
 @dataclass(frozen=True)

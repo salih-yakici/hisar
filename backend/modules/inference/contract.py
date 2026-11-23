@@ -130,9 +130,6 @@ class EmbeddingUnavailableError(Exception):
     """Geçici: model yanıt vermedi / zaman aşımı. Yeniden denenebilir."""
 
 
-EmbeddingUnavailable = EmbeddingUnavailableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
-
-
 class EmbeddingGateway(Protocol):
     """Gömme (`embedding` rolü). Anahtar, model ve boyut kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
 
@@ -145,16 +142,12 @@ class RerankUnavailableError(Exception):
     """Yeniden sıralayıcı yanıt vermedi / zaman aşımı / beklenmeyen cevap. Arama RRF sırasıyla sürer (RR K2)."""
 
 
-RerankUnavailable = RerankUnavailableError  # B8: eski ad; kullanıcılar taşınınca silinir (DZ4 adım 10)
-
-
 class RerankGateway(Protocol):
     """Yeniden sıralama (`reranker` rolü). Anahtar ve model kurulumda bağlıdır; içerik loglanmaz (ADR-005)."""
 
     async def rerank(self, query: str, documents: list[str]) -> list[float]:
         """Her dokümanın ilgililik puanı, girdiyle aynı sırada. Hata: RerankUnavailableError."""
         ...
-
 
 
 # --- Ses (ADR-088): stt / tts rolleri için model geçidi ----------------------------------------------------------
