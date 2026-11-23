@@ -146,7 +146,8 @@ describe("RuleEditor › koşul, etki, kanal", () => {
     await userEvent.selectOptions(screen.getByLabelText("1. koşulun işlemi"), "gte")
     await userEvent.type(screen.getByLabelText("1. koşulun değeri"), "beş")
     await userEvent.click(screen.getByRole("button", { name: "Kuralı ekle" }))
-    expect(screen.getByLabelText("1. koşulun değeri")).toHaveAttribute("aria-invalid", "true")
+    // doğrulama zodResolver ile eşzamansız: sonucu bekle (yükte yarış)
+    await vi.waitFor(() => expect(screen.getByLabelText("1. koşulun değeri")).toHaveAttribute("aria-invalid", "true"))
     expect(saved).toHaveLength(0)
 
     await userEvent.clear(screen.getByLabelText("1. koşulun değeri"))

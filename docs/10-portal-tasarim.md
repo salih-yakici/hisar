@@ -283,6 +283,9 @@ kurumlar), **Hedefi değiştir**, **Geri çek** (gerekçeyle), geçmiş (kim, ne
 iletiye neden eklenir ("Neden: Bilinmeyen araç: rm").
 
 ### Asistanlar
+Sihirbazın ve skill düzenleyicinin sınırları (talimat, araç, skill, bağlı sistem, alt asistan, skill gövdesi ve ek
+dosya) kurumdan: `useTenantLimits()` (`/tenants/me` limits; yüklenene kadar `lib/tenant-limits/defaults.ts`), şema
+fabrikası `wizardSchemaFor(limits)` / `skillSchemaFor(limits)`. Ad 80, açıklama 500, koleksiyon 20 ürün sabiti.
 Liste ekranı; başlıkta (owner/admin) **Asistan ayarları** bağlantısı → Ayarlar › Asistanlar (MA): kurumdaki bütün
 asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel asistan kartları. Eski adres
 `?tab=settings` oraya yönlenir.

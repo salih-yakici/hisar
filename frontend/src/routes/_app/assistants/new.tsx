@@ -11,7 +11,6 @@ import { GuardrailSummary } from "@/features/guardrails/components/guardrail-sum
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
-import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
 
@@ -32,7 +31,6 @@ function NewAssistantPage() {
   const { t } = useTranslation()
   useDocumentTitle(t("Yeni asistan"))
   const me = useMe()
-  const tenant = useTenant()
   const canManage = can(me, "studio.assistants.manage")
   // Tarayıcı izin listesi (TA): yalnızca yönetici okur; boşsa sihirbaz uyarır
   const networkClosed = useNetworkClosed(canManage && (me.features?.browser ?? false))
@@ -70,7 +68,6 @@ function NewAssistantPage() {
       codeExecAvailable={me.features?.code_exec ?? true}
       browserAvailable={me.features?.browser ?? false}
       browserNoDomains={networkClosed}
-      promptMax={tenant.data?.limits.assistant_prompt_max_chars}
       initialTemplate={template}
       onChangeStart={() => start({ from: template ? "template" : undefined })}
       step={stepIndex}

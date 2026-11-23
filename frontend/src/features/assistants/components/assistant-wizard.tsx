@@ -23,7 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { PROMPT_MAX_DEFAULT, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
@@ -35,6 +35,7 @@ import { StepTry, Summary } from "./wizard/step-try"
 import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -66,8 +67,6 @@ type WizardProps = {
   browserAvailable?: boolean
   /** Kurumun tarayıcı izin listesi boş (rota okur; yalnızca yönetici görür) */
   browserNoDomains?: boolean
-  /** Kurumun talimat sınırı (/tenants/me limits.assistant_prompt_max_chars; rota verir) */
-  promptMax?: number
 }
 export function AssistantWizard(props: WizardProps) {
   // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
@@ -89,7 +88,6 @@ function WizardBody({
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
-  promptMax = PROMPT_MAX_DEFAULT,
   templates,
   onChangeStart,
 }: WizardProps & { templates: Template[] }) {
@@ -147,7 +145,9 @@ function WizardBody({
   const defaults: WizardValues = draftKey
     ? { ...base, ...readSession<Partial<WizardValues>>(draftKey, {}, sessionOwner) }
     : base
-  const resolver = useMemo(() => zodResolver(wizardSchemaFor(promptMax)), [promptMax])
+  // Seçim ve talimat sınırları kurumdan (/tenants/me); yüklenince şema yeniden kurulur (DZ5 adım 1)
+  const limits = useTenantLimits()
+  const resolver = useMemo(() => zodResolver(wizardSchemaFor(limits)), [limits])
   const form = useForm<WizardValues>({
     resolver,
     defaultValues: defaults,

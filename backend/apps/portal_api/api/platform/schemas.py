@@ -55,14 +55,22 @@ class MeOut(OutModel):
 
 
 class TenantLimitsOut(OutModel):
-    """Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu
-    kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan."""
+    """Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası). Anahtar = kısıt adı; tek türetilmiş alan
+    `skill_format_body_max_chars`. Ön yüzün okuduğu kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan."""
     model_config = ConfigDict(extra="allow")
     __pydantic_extra__: dict[str, int]
     assistant_prompt_max_chars: int     # asistan sihirbazının talimat sınırı
     resource_groups_max: int            # YT3 K11: kaynak başına kademe başına grup (grup seçici)
     group_depth_max: int                # YT3 K11: grup ağacının derinliği (Ayarlar › Gruplar)
     group_sso_rules_max: int            # YT3 K11: grubun SSO kuralında koşul (VE)
+    tools_per_assistant: int            # asistan sihirbazı: yerleşik araç seçimi
+    delegates_per_assistant: int        # asistan sihirbazı: alt asistan
+    skills_per_assistant: int           # asistan sihirbazı: skill seçimi
+    mcp_per_assistant: int              # asistan sihirbazı: bağlı sistem seçimi
+    skill_body_max_chars: int           # skill düzenleyici: görev skill'i gövdesi
+    skill_files_max: int                # skill düzenleyici: ek dosya
+    skill_format_body_max_chars: int = Field(
+        description="Türetilmiş: biçim skill'i gövdesinin etkin sınırı, min(skill_body_max_chars, FORMAT_BODY_MAX)")
 
 
 class TenantMeOut(TenantOut):

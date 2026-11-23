@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, within, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
@@ -183,6 +183,8 @@ describe("Ayarlar › Gruplar", () => {
       expect(await screen.findByRole("heading", { name: "“finans” altında grup aç" })).toBeInTheDocument()
       await user.type(screen.getByLabelText("Ad"), "butce")
       await user.click(screen.getByRole("button", { name: "Grubu aç" }))
+      // gönderim zodResolver doğrulamasından sonra (eşzamansız): istek gelene kadar bekle
+      await waitFor(() => expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(true))
       const post = fetch.mock.calls.find(([, init]) => init?.method === "POST")
       expect(JSON.parse(String(post?.[1]?.body))).toEqual({ name: "butce", parent: "finans" })
     } finally {

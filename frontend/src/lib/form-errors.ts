@@ -39,3 +39,8 @@ export function applyServerError<T extends FieldValues>(
 export const limitError = (key: string, limit: number) => ({
   error: () => translate(key, { max: formatNumber(limit), min: formatNumber(limit) }),
 })
+
+/** Aralık iletisi: `{{min}} ile {{max}} arasında …` doğrulama anında çevrilir (sınır metne gömülmez, S11). */
+export const rangeError = (key: string, min: number, max: number) => ({
+  error: () => translate(key, { min: formatNumber(min), max: formatNumber(max) }),
+})

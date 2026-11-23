@@ -2,7 +2,7 @@ import { z } from "zod"
 
 import { isGroupPath } from "@/lib/groups"
 import { k, translate } from "@/lib/i18n"
-import { RESOURCE_GROUPS_MAX_DEFAULT } from "@/lib/tenant-limits/hooks"
+import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 import { limitError } from "@/lib/form-errors"
 
 /** Ad ve açıklama sınırı (backend CollectionCreateIn ile aynı). */
@@ -37,7 +37,7 @@ export const collectionSchemaFor = (groupsMax: number) =>
   })
 
 /** Varsayılan sınırla şema (tip ve testler); form kurumun sınırıyla `collectionSchemaFor` kullanır. */
-export const collectionSchema = collectionSchemaFor(RESOURCE_GROUPS_MAX_DEFAULT)
+export const collectionSchema = collectionSchemaFor(TENANT_LIMITS_DEFAULT.resource_groups_max)
 
 export type CollectionFormInput = z.input<typeof collectionSchema>
 export type CollectionFormValues = z.output<typeof collectionSchema>

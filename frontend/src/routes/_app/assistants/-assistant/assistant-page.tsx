@@ -18,7 +18,6 @@ import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { AssistantMemory } from "@/features/memory/components/assistant-memory"
 import { useNetworkClosed } from "@/features/sandbox/hooks"
-import { useTenant } from "@/features/tenant/hooks/use-tenant"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { ApiError } from "@/lib/api-error"
 import { can } from "@/lib/permissions"
@@ -32,7 +31,6 @@ export function AssistantPage() {
   const { step, tab } = route.useSearch()
   const navigate = route.useNavigate()
   const me = useMe()
-  const tenant = useTenant()
   const assistant = useAssistant(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
   // Modül yöneticisi: kurum geneli ayarlar (tarayıcı izin listesi, koruma kuralları, bellek); asistanın düğmeleri
@@ -103,7 +101,6 @@ export function AssistantPage() {
         codeExecAvailable={me.features?.code_exec ?? true}
         browserAvailable={me.features?.browser ?? false}
         browserNoDomains={networkClosed}
-        promptMax={tenant.data?.limits.assistant_prompt_max_chars}
         evaluation={(draft) => (
           <EvalPanel
             assistantId={current.id}

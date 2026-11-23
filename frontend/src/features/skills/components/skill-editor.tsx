@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import type { TenantSkill } from "../api"
 import { useCreateSkill, useUpdateSkill } from "../hooks/use-skills"
-import { skillSchema, slugify } from "@/features/skills/schemas"
+import { skillSchemaFor, slugify } from "@/features/skills/schemas"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
 import {
   KindPicker,
@@ -56,8 +57,11 @@ export function SkillEditor({ skill }: { skill?: TenantSkill }) {
   const editing = !!skill
   const create = useCreateSkill()
   const update = useUpdateSkill()
+  // Gövde ve ek dosya sınırları kurumdan; yüklenince şema yeniden kurulur
+  const limits = useTenantLimits()
+  const resolver = useMemo(() => zodResolver(skillSchemaFor(limits)), [limits])
   const form = useForm<SkillValues>({
-    resolver: zodResolver(skillSchema),
+    resolver,
     defaultValues: skill ? valuesOf(skill) : EMPTY,
     mode: "onSubmit",
     reValidateMode: "onChange",

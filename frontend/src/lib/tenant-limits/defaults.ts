@@ -1,0 +1,21 @@
+/**
+ * Önerilen varsayılan kısıtlar (`infra/limits.toml`): kurumun değeri `/tenants/me` yüklenene kadar kullanılır; asıl
+ * denetim sunucuda. Tek dosya (DZ5 adım 1).
+ */
+import type { components } from "@/lib/api-types.gen"
+
+export type TenantLimits = components["schemas"]["TenantLimitsOut"]
+
+export const TENANT_LIMITS_DEFAULT: TenantLimits = {
+  assistant_prompt_max_chars: 20000,
+  resource_groups_max: 20,
+  group_depth_max: 4,
+  group_sso_rules_max: 5,
+  tools_per_assistant: 6,
+  delegates_per_assistant: 3,
+  skills_per_assistant: 20,
+  mcp_per_assistant: 25,
+  skill_body_max_chars: 20000,
+  skill_files_max: 10,
+  skill_format_body_max_chars: 1500,
+}

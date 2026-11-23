@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { FORMAT_BODY_MAX, skillSchema, slugify } from "@/features/skills/schemas"
+import { skillSchema, skillSchemaFor, slugify } from "@/features/skills/schemas"
+import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
 const base = {
   slug: "kurum-jql",
@@ -26,7 +27,11 @@ describe("skillSchema", () => {
   })
 
   it("biçim skill'inde ek dosyayı ve uzun yönergeyi reddeder", () => {
-    const r = skillSchema.safeParse({ ...base, kind: "format", body: "x".repeat(FORMAT_BODY_MAX + 1) })
+    const r = skillSchema.safeParse({
+      ...base,
+      kind: "format",
+      body: "x".repeat(TENANT_LIMITS_DEFAULT.skill_format_body_max_chars + 1),
+    })
     expect(r.success).toBe(false)
     const paths = r.error!.issues.map((i) => i.path.join("."))
     expect(paths).toEqual(expect.arrayContaining(["body", "files"]))
@@ -43,5 +48,14 @@ describe("skillSchema", () => {
     ]) {
       expect(skillSchema.safeParse({ ...base, files }).success).toBe(false)
     }
+  })
+})
+
+describe("skillSchemaFor (kurum kısıtları, DZ5 adım 1)", () => {
+  it("biçim skill'inde türetilmiş skill_format_body_max_chars sınırı uygulanır", () => {
+    const schema = skillSchemaFor({ ...TENANT_LIMITS_DEFAULT, skill_format_body_max_chars: 10 })
+    expect(schema.safeParse({ ...base, kind: "format", files: [], body: "x".repeat(10) }).success).toBe(true)
+    expect(schema.safeParse({ ...base, kind: "format", files: [], body: "x".repeat(11) }).success).toBe(false)
+    expect(schema.safeParse({ ...base, kind: "task", body: "x".repeat(11) }).success).toBe(true)
   })
 })

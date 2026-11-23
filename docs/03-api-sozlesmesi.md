@@ -95,8 +95,12 @@ Doğrulama hataları dahil tüm hatalar standart biçimdedir (`validation_error`
 
 ```
 GET    /tenants/me                      → {id, name, slug, status, limits, timezone}   (limits: etkin kısıtların
-                                          tamamı; adıyla: assistant_prompt_max_chars, resource_groups_max,
-                                          group_depth_max, group_sso_rules_max; timezone: kurumun saat dilimi)
+                                          tamamı, anahtar = kısıt adı; adıyla: assistant_prompt_max_chars,
+                                          resource_groups_max, group_depth_max, group_sso_rules_max,
+                                          tools_per_assistant, delegates_per_assistant, skills_per_assistant,
+                                          mcp_per_assistant, skill_body_max_chars, skill_files_max; tek türetilmiş
+                                          alan skill_format_body_max_chars = min(skill_body_max_chars,
+                                          FORMAT_BODY_MAX); timezone: kurumun saat dilimi)
 PUT    /tenants/me/timezone {timezone: IANA adı | null}   (platform.settings.manage) → {timezone}
 
 - **Saat dilimi (DZ3 A5):** `timezone` IANA adıdır (`zoneinfo.available_timezones()`; değilse `validation_error`

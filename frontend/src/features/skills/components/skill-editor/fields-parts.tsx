@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { FORMAT_BODY_MAX, TASK_BODY_MAX, TOOL_SCOPES } from "@/features/skills/schemas"
+import { TOOL_SCOPES, bodyMaxOf } from "@/features/skills/schemas"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatNumber } from "@/lib/format"
@@ -17,6 +18,7 @@ import { formatNumber } from "@/lib/format"
 type Form = UseFormReturn<SkillValues>
 export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
   const { t } = useTranslation()
+  const limits = useTenantLimits()
   const kind = useWatch({ control: form.control, name: "kind" })
   const options = [
     {
@@ -28,7 +30,7 @@ export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
       value: "format" as const,
       label: t("Biçim"),
       help: t("Kısa üslup yönergesi. Talimata her zaman eklenir; en çok {{max}} karakter, ek dosya yok.", {
-        max: formatNumber(FORMAT_BODY_MAX),
+        max: formatNumber(limits.skill_format_body_max_chars),
       }),
     },
   ]
@@ -67,7 +69,7 @@ export function BodyField({ form }: { form: Form }) {
   const { t } = useTranslation()
   const kind = useWatch({ control: form.control, name: "kind" })
   const body = useWatch({ control: form.control, name: "body" }) ?? ""
-  const max = kind === "format" ? FORMAT_BODY_MAX : TASK_BODY_MAX
+  const max = bodyMaxOf(kind, useTenantLimits())
   return (
     <FormField
       id="sk-body"
@@ -145,6 +147,7 @@ export function ToolScopeField({ form }: { form: Form }) {
 }
 export function FilesField({ form }: { form: Form }) {
   const { t } = useTranslation()
+  const limits = useTenantLimits()
   const kind = useWatch({ control: form.control, name: "kind" })
   const files = useFieldArray({ control: form.control, name: "files" })
   const errors = form.formState.errors.files
@@ -166,7 +169,7 @@ export function FilesField({ form }: { form: Form }) {
           type="button"
           variant="outline"
           size="sm"
-          disabled={kind === "format" || files.fields.length >= 10}
+          disabled={kind === "format" || files.fields.length >= limits.skill_files_max}
           onClick={() => files.append({ path: `references/dosya-${files.fields.length + 1}.md`, text: "" })}
         >
           <PlusIcon aria-hidden /> {t("Dosya ekle")}

@@ -85,7 +85,6 @@
   "Kurumsal giriş kapatılsın mı?": "Turn off company sign-in?",
   "Sağlayıcınızla gelen girişler kuruma bağlanmaz; SSO ile eklenen kişiler parola belirleyene kadar giremez. İstediğin zaman yeniden açabilirsin.": "Sign-ins from your provider won't be linked to the organization; people added through SSO can't sign in until they set a password. You can turn it back on any time.",
   "Meta veri adresini gir.": "Enter the metadata URL.",
-  "En fazla 300 karakter.": "At most 300 characters.",
   "https:// ile başlayan tam adres gir.": "Enter a full URL starting with https://.",
   "Kurumunun e-posta alan adını gir.": "Enter your organization's email domain.",
   "firma.com.tr biçiminde gir.": "Use the format company.com.",

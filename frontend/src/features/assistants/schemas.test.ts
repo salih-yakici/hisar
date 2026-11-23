@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
+
 import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {
@@ -68,11 +70,19 @@ describe("adım adım form", () => {
   })
 })
 
-describe("wizardSchemaFor", () => {
+describe("wizardSchemaFor (kurum kısıtları, DZ5 adım 1)", () => {
   it("talimat sınırı kurumun değerinden gelir", () => {
     const prompt = "x".repeat(9000)
-    expect(wizardSchemaFor(20000).shape.system_prompt.safeParse(prompt).success).toBe(true)
-    expect(wizardSchemaFor(8000).shape.system_prompt.safeParse(prompt).success).toBe(false)
+    const at = (n: number) => wizardSchemaFor({ ...TENANT_LIMITS_DEFAULT, assistant_prompt_max_chars: n })
+    expect(at(20000).shape.system_prompt.safeParse(prompt).success).toBe(true)
+    expect(at(8000).shape.system_prompt.safeParse(prompt).success).toBe(false)
+  })
+
+  it("seçim sınırı kurumdan: üç araç 'En fazla 2 araç.' ile reddedilir", () => {
+    const tools = wizardSchemaFor({ ...TENANT_LIMITS_DEFAULT, tools_per_assistant: 2 }).shape.tools
+    const r = tools.safeParse(["a", "b", "c"])
+    expect(r.success).toBe(false)
+    expect(r.error?.issues[0].message).toBe("En fazla 2 araç.")
   })
 })
 

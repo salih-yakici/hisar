@@ -128,12 +128,18 @@ async def test_tenants_me_for_active_tenant(client, idp, world):
     limits = body["limits"]
     assert (limits["assistant_prompt_max_chars"], limits["resource_groups_max"], limits["group_depth_max"],
             limits["group_sso_rules_max"]) == (20000, 20, 4, 5)
+    # Asistan sihirbazı ve skill düzenleyici sınırları (DZ5 adım 1); biçim skill'i türetilmiş: min(gövde, 1500)
+    assert (limits["tools_per_assistant"], limits["delegates_per_assistant"], limits["skills_per_assistant"],
+            limits["mcp_per_assistant"], limits["skill_body_max_chars"], limits["skill_files_max"],
+            limits["skill_format_body_max_chars"]) == (6, 3, 20, 25, 20000, 10, 1500)
 
 
 def test_tenants_me_limits_named_in_openapi():
     from scripts.openapi import schema
     out = schema("portal")["components"]["schemas"]["TenantLimitsOut"]
-    named = {"assistant_prompt_max_chars", "resource_groups_max", "group_depth_max", "group_sso_rules_max"}
+    named = {"assistant_prompt_max_chars", "resource_groups_max", "group_depth_max", "group_sso_rules_max",
+             "tools_per_assistant", "delegates_per_assistant", "skills_per_assistant", "mcp_per_assistant",
+             "skill_body_max_chars", "skill_files_max", "skill_format_body_max_chars"}
     assert named <= set(out["required"]) and out["additionalProperties"] == {"type": "integer"}
 
 

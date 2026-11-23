@@ -1,124 +1,151 @@
 import { z } from "zod"
 
-import { k, translate } from "@/lib/i18n"
-import { formatNumber } from "@/lib/format"
+import { k } from "@/lib/i18n"
 import { DEFAULT_VOICE } from "@/lib/voice"
-import { limitError } from "@/lib/form-errors"
+import { limitError, rangeError } from "@/lib/form-errors"
+import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 
-/** Talimat sınırının varsayılanı; kurumun değeri /tenants/me limits.assistant_prompt_max_chars (sunucu da uygular). */
-export const PROMPT_MAX_DEFAULT = 20000
+/**
+ * Asistan formları (backend AssistantCreateIn / AssistantUpdateIn ile hizalı). Kurum kısıtları (talimat, araç, skill,
+ * bağlı sistem, alt asistan) `/tenants/me` limits'ten şema fabrikasına gelir (`…SchemaFor(limits)`); ürün sabitleri
+ * aşağıda adlı alan parçaları (DZ5 adım 1).
+ */
+const NAME_MAX = 80
+const DESCRIPTION_MAX = 500
+const COLLECTIONS_MAX = 20
+const TEXT_MAX = 300
+const VOICE_ID_MAX = 40
+const SILENCE = { min: 5, max: 120 } as const
+const CALL_MINUTES = { min: 1, max: 30 } as const
+const FILLER_AFTER = { min: 0, max: 10, step: 0.5 } as const
+const CHECKLIST_ITEM_MAX = 200
+const API_AUTO_TOOLS_MAX = 20
+const TEMPERATURE_MAX = 1
+const TOOL_CALLS = { min: 1, max: 64 } as const
+
+/** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
+export const CHECKLIST_MAX = 10
+
+const nameField = z
+  .string()
+  .trim()
+  .min(1, k("Asistana bir ad ver."))
+  .max(NAME_MAX, limitError(k("En fazla {{max}} karakter."), NAME_MAX))
+const descriptionField = z
+  .string()
+  .trim()
+  .max(DESCRIPTION_MAX, limitError(k("En fazla {{max}} karakter."), DESCRIPTION_MAX))
+const collectionsField = z
+  .array(z.string())
+  .max(COLLECTIONS_MAX, limitError(k("En fazla {{max}} koleksiyon."), COLLECTIONS_MAX))
+const textField = z.string().max(TEXT_MAX, limitError(k("En fazla {{max}} karakter."), TEXT_MAX))
 const promptField = (max: number) =>
   z
     .string()
     .trim()
     .min(1, k("Talimat boş olamaz."))
-    .max(max, translate("En fazla {{max}} karakter.", { max: formatNumber(max) }))
+    .max(max, limitError(k("En fazla {{max}} karakter."), max))
+const toolsField = (max: number) => z.array(z.string()).max(max, limitError(k("En fazla {{max}} araç."), max))
+const rangeField = (key: string, { min, max }: { min: number; max: number }) =>
+  z
+    .number(rangeError(key, min, max))
+    .min(min, rangeError(key, min, max))
+    .max(max, rangeError(key, min, max))
 
-/** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
-export const CHECKLIST_MAX = 10
-
-/** Asistan başına alt asistan (kurumun sınırı sunucuda: delegates_per_assistant; DZ5 adım 1 kurumdan okur). */
-export const DELEGATES_MAX = 3
-
-/** Backend AssistantCreateIn / AssistantUpdateIn ile hizalı. */
-export const forkSchema = z.object({
-  name: z.string().trim().min(1, k("Asistana bir ad ver.")).max(80, k("En fazla 80 karakter.")),
-  collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
-})
+export const forkSchema = z.object({ name: nameField, collection_ids: collectionsField })
 export type ForkValues = z.infer<typeof forkSchema>
 
-export const editorSchema = z.object({
-  name: z.string().trim().min(1, k("Asistana bir ad ver.")).max(80, k("En fazla 80 karakter.")),
-  description: z
-    .string()
-    .trim()
-    .max(500, k("En fazla 500 karakter."))
-    .transform((v) => v || null),
-  model: z.string().min(1),
-  system_prompt: promptField(PROMPT_MAX_DEFAULT),
-  tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
-  collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
-})
+/** Düzenleme formu (kurumun talimat ve araç sınırıyla). */
+export const assistantSchemaFor = (limits: TenantLimits) =>
+  z.object({
+    name: nameField,
+    description: descriptionField.transform((v) => v || null),
+    model: z.string().min(1),
+    system_prompt: promptField(limits.assistant_prompt_max_chars),
+    tools: toolsField(limits.tools_per_assistant),
+    collection_ids: collectionsField,
+  })
+export const editorSchema = assistantSchemaFor(TENANT_LIMITS_DEFAULT)
 export type EditorInput = z.input<typeof editorSchema>
 export type EditorValues = z.output<typeof editorSchema>
 
-/** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema. */
-export const wizardSchema = z.object({
-  template_slug: z.string(), // "" = boş asistan (şablonsuz)
-  name: z.string().trim().min(1, k("Asistana bir ad ver.")).max(80, k("En fazla 80 karakter.")),
-  description: z.string().trim().max(500, k("En fazla 500 karakter.")),
-  collection_ids: z.array(z.string()).max(20, k("En fazla 20 koleksiyon.")),
-  tools: z.array(z.string()).max(6, k("En fazla 6 araç.")),
-  skills: z.array(z.string()).max(100, k("En fazla 100 skill.")), // kurumun sınırı sunucuda (skills_per_assistant)
-  mcp: z.array(z.string()).max(100, k("En fazla 100 bağlı sistem.")), // kurumun sınırı sunucuda (mcp_per_assistant)
-  mcp_write: z.boolean(), // onaylı yazma (ADR-040)
-  code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
-  code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
-  planning: z.boolean(), // otonom görevde uzun işte plan (OT O4)
-  user_memory: z.boolean(), // kullanıcı belleği (AM5)
-  assistant_memory: z.boolean(), // asistan belleği, onay kartıyla (AM5)
-  subtasks: z.boolean(), // işi skill kapsamlı alt görevlere böl (AM3)
-  plan_approval: z.boolean(), // ilk plan kullanıcı onayına düşer (AM3)
-  task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
-  browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
-  browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
-  // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
-  voice: z.object({
-    enabled: z.boolean(),
-    voice: z.string().min(1).max(40),
-    greeting: z.string().max(300, k("En fazla 300 karakter.")),
-    interruptions: z.boolean(),
-    silence_s: z
-      .number({ message: k("5 ile 120 arasında bir sayı yaz.") })
-      .int(k("5 ile 120 arasında bir sayı yaz."))
-      .min(5, k("5 ile 120 arasında bir sayı yaz."))
-      .max(120, k("5 ile 120 arasında bir sayı yaz.")),
-    max_minutes: z
-      .number({ message: k("1 ile 30 arasında bir sayı yaz.") })
-      .int(k("1 ile 30 arasında bir sayı yaz."))
-      .min(1, k("1 ile 30 arasında bir sayı yaz."))
-      .max(30, k("1 ile 30 arasında bir sayı yaz.")),
-    handoff: z.string().max(300, k("En fazla 300 karakter.")),
-    filler: z.boolean(), // beklerken ara cümle (bekleme ifadeleri)
-    // araç başlayınca ara cümle bu süre içinde cevap gelmezse (0–10 sn, 0,5 adım)
-    filler_after_s: z
-      .number({ message: k("0 ile 10 arasında, 0,5'lik adımla bir sayı yaz.") })
-      .min(0, k("0 ile 10 arasında, 0,5'lik adımla bir sayı yaz."))
-      .max(10, k("0 ile 10 arasında, 0,5'lik adımla bir sayı yaz."))
-      .multipleOf(0.5, k("0 ile 10 arasında, 0,5'lik adımla bir sayı yaz.")),
-    silence_check: z.boolean(), // sessizlikte önce sor, sürerse vedalaşıp kapat
-    // Kalite kontrol listesi (S6b): satır başına bir madde; görüşme analizinde madde madde değerlendirilir
-    checklist: z
-      .string()
-      .refine((v) => checklistItems(v).length <= CHECKLIST_MAX, k("En çok 10 madde yaz (satır başına bir madde)."))
-      .refine((v) => checklistItems(v).every((x) => x.length <= 200), k("Her madde en fazla 200 karakter.")),
-  }),
-  api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
-  api_auto_tools: z.array(z.string()).max(20),
-  // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
-  delegates: z
-    .array(
-      z.object({
-        assistant: z.string(),
-        when: z.string().trim().min(1, k("Ne zaman sorulacağını yaz.")).max(300, k("En fazla 300 karakter.")),
-      })
-    )
-    .max(DELEGATES_MAX, limitError(k("En fazla {{max}} alt asistan."), DELEGATES_MAX)),
-  stream: z.boolean(),
-  model: z.string().min(1),
-  temperature: z.number().min(0).max(1),
-  max_tool_calls: z
-    .number({ message: k("1 ile 64 arasında bir sayı yaz.") })
-    .int(k("1 ile 64 arasında bir sayı yaz."))
-    .min(1, k("1 ile 64 arasında bir sayı yaz."))
-    .max(64, k("1 ile 64 arasında bir sayı yaz.")),
-  output_format: z.enum(["markdown", "text"]),
-  system_prompt: promptField(PROMPT_MAX_DEFAULT),
-})
-export type WizardValues = z.infer<typeof wizardSchema>
+const SILENCE_MSG = k("{{min}} ile {{max}} arasında bir sayı yaz.")
+const FILLER_MSG = k("{{min}} ile {{max}} arasında, 0,5'lik adımla bir sayı yaz.")
 
-/** Kurumun talimat sınırıyla sihirbaz şeması. */
-export const wizardSchemaFor = (promptMax: number) => wizardSchema.extend({ system_prompt: promptField(promptMax) })
+/** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema; seçim sınırları kurumdan (sunucuyla aynı). */
+export const wizardSchemaFor = (limits: TenantLimits) =>
+  z.object({
+    template_slug: z.string(), // "" = boş asistan (şablonsuz)
+    name: nameField,
+    description: descriptionField,
+    collection_ids: collectionsField,
+    tools: toolsField(limits.tools_per_assistant),
+    skills: z
+      .array(z.string())
+      .max(limits.skills_per_assistant, limitError(k("En fazla {{max}} skill."), limits.skills_per_assistant)),
+    mcp: z
+      .array(z.string())
+      .max(limits.mcp_per_assistant, limitError(k("En fazla {{max}} bağlı sistem."), limits.mcp_per_assistant)),
+    mcp_write: z.boolean(), // onaylı yazma (ADR-040)
+    code_exec: z.boolean(), // kod çalıştırma, sandbox (ADR-042)
+    code_network: z.boolean(), // sandbox'tan kurumun izin listesine HTTPS (ADR-053)
+    planning: z.boolean(), // otonom görevde uzun işte plan (OT O4)
+    user_memory: z.boolean(), // kullanıcı belleği (AM5)
+    assistant_memory: z.boolean(), // asistan belleği, onay kartıyla (AM5)
+    subtasks: z.boolean(), // işi skill kapsamlı alt görevlere böl (AM3)
+    plan_approval: z.boolean(), // ilk plan kullanıcı onayına düşer (AM3)
+    task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
+    browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
+    browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
+    // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
+    voice: z.object({
+      enabled: z.boolean(),
+      voice: z.string().min(1).max(VOICE_ID_MAX),
+      greeting: textField,
+      interruptions: z.boolean(),
+      silence_s: rangeField(SILENCE_MSG, SILENCE).int(rangeError(SILENCE_MSG, SILENCE.min, SILENCE.max)),
+      max_minutes: rangeField(SILENCE_MSG, CALL_MINUTES).int(
+        rangeError(SILENCE_MSG, CALL_MINUTES.min, CALL_MINUTES.max)
+      ),
+      handoff: textField,
+      filler: z.boolean(), // beklerken ara cümle (bekleme ifadeleri)
+      // araç başlayınca ara cümle bu süre içinde cevap gelmezse (0–10 sn, 0,5 adım)
+      filler_after_s: rangeField(FILLER_MSG, FILLER_AFTER).multipleOf(
+        FILLER_AFTER.step,
+        rangeError(FILLER_MSG, FILLER_AFTER.min, FILLER_AFTER.max)
+      ),
+      silence_check: z.boolean(), // sessizlikte önce sor, sürerse vedalaşıp kapat
+      // Kalite kontrol listesi (S6b): satır başına bir madde; görüşme analizinde madde madde değerlendirilir
+      checklist: z
+        .string()
+        .refine(
+          (v) => checklistItems(v).length <= CHECKLIST_MAX,
+          limitError(k("En çok {{max}} madde yaz (satır başına bir madde)."), CHECKLIST_MAX)
+        )
+        .refine(
+          (v) => checklistItems(v).every((x) => x.length <= CHECKLIST_ITEM_MAX),
+          limitError(k("Her madde en fazla {{max}} karakter."), CHECKLIST_ITEM_MAX)
+        ),
+    }),
+    api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
+    api_auto_tools: z.array(z.string()).max(API_AUTO_TOOLS_MAX),
+    // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
+    delegates: z
+      .array(z.object({ assistant: z.string(), when: textField.trim().min(1, k("Ne zaman sorulacağını yaz.")) }))
+      .max(
+        limits.delegates_per_assistant,
+        limitError(k("En fazla {{max}} alt asistan."), limits.delegates_per_assistant)
+      ),
+    stream: z.boolean(),
+    model: z.string().min(1),
+    temperature: z.number().min(0).max(TEMPERATURE_MAX),
+    max_tool_calls: rangeField(SILENCE_MSG, TOOL_CALLS).int(rangeError(SILENCE_MSG, TOOL_CALLS.min, TOOL_CALLS.max)),
+    output_format: z.enum(["markdown", "text"]),
+    system_prompt: promptField(limits.assistant_prompt_max_chars),
+  })
+/** Varsayılan kısıtlarla şema: alan adları, adımlar ve tip (sınır her çizimde kurumdan, `wizardSchemaFor`). */
+export const wizardSchema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
+export type WizardValues = z.infer<typeof wizardSchema>
 
 export const WIZARD_STEPS = [
   { id: "basics", label: k("Temel"), fields: ["template_slug", "name", "description"] },

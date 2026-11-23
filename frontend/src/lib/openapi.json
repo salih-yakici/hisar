@@ -13617,10 +13617,14 @@
         "additionalProperties": {
           "type": "integer"
         },
-        "description": "Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu\nkısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.",
+        "description": "Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası). Anahtar = kısıt adı; tek türetilmiş alan\n`skill_format_body_max_chars`. Ön yüzün okuduğu kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.",
         "properties": {
           "assistant_prompt_max_chars": {
             "title": "Assistant Prompt Max Chars",
+            "type": "integer"
+          },
+          "delegates_per_assistant": {
+            "title": "Delegates Per Assistant",
             "type": "integer"
           },
           "group_depth_max": {
@@ -13631,8 +13635,33 @@
             "title": "Group Sso Rules Max",
             "type": "integer"
           },
+          "mcp_per_assistant": {
+            "title": "Mcp Per Assistant",
+            "type": "integer"
+          },
           "resource_groups_max": {
             "title": "Resource Groups Max",
+            "type": "integer"
+          },
+          "skill_body_max_chars": {
+            "title": "Skill Body Max Chars",
+            "type": "integer"
+          },
+          "skill_files_max": {
+            "title": "Skill Files Max",
+            "type": "integer"
+          },
+          "skill_format_body_max_chars": {
+            "description": "Türetilmiş: biçim skill'i gövdesinin etkin sınırı, min(skill_body_max_chars, FORMAT_BODY_MAX)",
+            "title": "Skill Format Body Max Chars",
+            "type": "integer"
+          },
+          "skills_per_assistant": {
+            "title": "Skills Per Assistant",
+            "type": "integer"
+          },
+          "tools_per_assistant": {
+            "title": "Tools Per Assistant",
             "type": "integer"
           }
         },
@@ -13640,7 +13669,14 @@
           "assistant_prompt_max_chars",
           "resource_groups_max",
           "group_depth_max",
-          "group_sso_rules_max"
+          "group_sso_rules_max",
+          "tools_per_assistant",
+          "delegates_per_assistant",
+          "skills_per_assistant",
+          "mcp_per_assistant",
+          "skill_body_max_chars",
+          "skill_files_max",
+          "skill_format_body_max_chars"
         ],
         "title": "TenantLimitsOut",
         "type": "object"

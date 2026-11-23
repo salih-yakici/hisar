@@ -105,6 +105,7 @@ from modules.studio.contract.skills import (  # noqa: F401
     Skill,
     SkillIndex,
     SkillKind,
+    body_max_for,
     check_fields,
     check_files,
     check_tool_scope,

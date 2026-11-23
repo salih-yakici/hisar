@@ -28,8 +28,5 @@
   },
   "lib/permissions.ts": {
     "<module> PERMISSIONS": 1
-  },
-  "lib/tenant-limits/hooks.ts": {
-    "<module> groupLimitsOf": 1
   }
 }

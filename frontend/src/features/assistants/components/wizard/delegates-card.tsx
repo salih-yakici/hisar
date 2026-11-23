@@ -7,7 +7,7 @@ import { useAssistants } from "@/features/assistants/hooks/use-assistants"
 import { type Definition, hasDefinition } from "@/features/assistants/types"
 import { CapabilitySection } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
-import { DELEGATES_MAX } from "../../schemas"
+import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 /**
  * Diğer asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanlarına soru sorar ya da iş verir (asistan
@@ -16,6 +16,7 @@ import { DELEGATES_MAX } from "../../schemas"
  */
 export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
   const { t } = useTranslation()
+  const limits = useTenantLimits()
   const assistants = useAssistants()
   const chosen = useWatch({ control: form.control, name: "delegates" })
   const options = (assistants.data ?? []).filter((a) => a.slug !== self && a.published_version != null)
@@ -38,7 +39,7 @@ export function DelegatesCard({ form, self }: { form: Form; self?: string }) {
             <p className="text-label text-muted-foreground">
               {t(
                 "Asistan, gerektiğinde kurumunun başka bir asistanına soru sorar ya da iş verir ve cevabını kullanır (ör. İK asistanı politika sorularını Politika asistanına sorar). Birden çok asistana aynı anda sorabilir. Alt asistanın yazma işlemleri bu sohbette senin onayına gelir; alt asistan da kendi alt asistanlarına sorabilir (en çok iki seviye). En fazla {{max}}.",
-                { max: DELEGATES_MAX }
+                { max: limits.delegates_per_assistant }
               )}
             </p>
             {options.length === 0 ? (

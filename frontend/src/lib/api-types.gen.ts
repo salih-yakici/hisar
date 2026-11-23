@@ -9644,18 +9644,35 @@ export interface components {
         };
         /**
          * TenantLimitsOut
-         * @description Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası; anahtar = kısıt adı). Ön yüzün okuduğu
-         *     kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.
+         * @description Kurumun etkin kısıtlarının tamamı (`limits.toml` + kurum istisnası). Anahtar = kısıt adı; tek türetilmiş alan
+         *     `skill_format_body_max_chars`. Ön yüzün okuduğu kısıtlar adıyla sözleşmede; kalanlar aynı nesnede ek alan.
          */
         TenantLimitsOut: {
             /** Assistant Prompt Max Chars */
             assistant_prompt_max_chars: number;
+            /** Delegates Per Assistant */
+            delegates_per_assistant: number;
             /** Group Depth Max */
             group_depth_max: number;
             /** Group Sso Rules Max */
             group_sso_rules_max: number;
+            /** Mcp Per Assistant */
+            mcp_per_assistant: number;
             /** Resource Groups Max */
             resource_groups_max: number;
+            /** Skill Body Max Chars */
+            skill_body_max_chars: number;
+            /** Skill Files Max */
+            skill_files_max: number;
+            /**
+             * Skill Format Body Max Chars
+             * @description Türetilmiş: biçim skill'i gövdesinin etkin sınırı, min(skill_body_max_chars, FORMAT_BODY_MAX)
+             */
+            skill_format_body_max_chars: number;
+            /** Skills Per Assistant */
+            skills_per_assistant: number;
+            /** Tools Per Assistant */
+            tools_per_assistant: number;
         } & {
             [key: string]: number;
         };

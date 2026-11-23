@@ -104,6 +104,12 @@ def _clean(text: object) -> str:
     return unicodedata.normalize("NFC", str(text or "")).replace("\r\n", "\n").strip()
 
 
+def body_max_for(kind: str, body_max: int) -> int:
+    """Skill gövdesinin etkin sınırı: biçim skill'i her turda talimata girer, kurumun sınırı FORMAT_BODY_MAX'ı aşamaz
+    (ürün sabiti). Sunucu denetimi ve `/tenants/me` türetilmiş alanı aynı kuralı buradan okur."""
+    return min(body_max, FORMAT_BODY_MAX) if kind == SkillKind.FORMAT else body_max
+
+
 def check_fields(slug: str, title: str, kind: str, category: str, description: str, body: str,
                  body_max: int) -> None:
     """Ortak alan kuralları; ihlal → AppError(validation_error). Portal (kurum skill'i) ve katalog kullanır."""
@@ -117,7 +123,7 @@ def check_fields(slug: str, title: str, kind: str, category: str, description: s
         raise AppError("validation_error", 422, f"Kategori en çok {CATEGORY_MAX} karakter")
     if not 1 <= len(description) <= SKILL_DESCRIPTION_MAX:
         raise AppError("validation_error", 422, f"Açıklama 1–{SKILL_DESCRIPTION_MAX} karakter olmalı")
-    limit = min(body_max, FORMAT_BODY_MAX) if kind == SkillKind.FORMAT else body_max
+    limit = body_max_for(kind, body_max)
     if not 1 <= len(body) <= limit:
         raise AppError("validation_error", 422, f"Yönerge 1–{limit} karakter olmalı")
 

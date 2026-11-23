@@ -39,11 +39,18 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe("Sihirbazda koruma kuralları", () => {
   it("yan panelde düzenlenir; sayfadan çıkılmaz, yazılanlar kalır", async () => {
-    const fetch = vi.fn((_url: string, init?: RequestInit) =>
+    // Önizleme isteği kendi biçimiyle döner; yoksa panel önizlemesi tanımsız alana düşer.
+    const fetch = vi.fn((url: string, init?: RequestInit) =>
       Promise.resolve(
-        init?.method === "PUT"
-          ? json(200, { ...GUARD, enabled: JSON.parse(String(init.body)).enabled, applied_at: "2026-10-20T10:00:00Z" })
-          : json(200, GUARD)
+        url.endsWith("/guardrails/preview")
+          ? json(200, { text: "", blocked_by: null, findings: [] })
+          : init?.method === "PUT"
+            ? json(200, {
+                ...GUARD,
+                enabled: JSON.parse(String(init.body)).enabled,
+                applied_at: "2026-10-20T10:00:00Z",
+              })
+            : json(200, GUARD)
       )
     )
     vi.stubGlobal("fetch", fetch)
@@ -57,7 +64,7 @@ describe("Sihirbazda koruma kuralları", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Koruma kurallarını yönet" }))
     const panel = await screen.findByRole("dialog", { name: "Koruma kuralları" })
     await userEvent.click(await screen.findByRole("switch", { name: "Koruma kuralları" }))
-    await userEvent.click(screen.getByRole("button", { name: "Kaydet ve uygula" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Kaydet ve uygula" }))
     await waitFor(() => expect(panel).not.toBeInTheDocument())
     expect(fetch.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(true)
     expect(screen.getByLabelText("Asistan adı")).toHaveValue("İK asistanı")
