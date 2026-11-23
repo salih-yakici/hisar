@@ -4,7 +4,7 @@ Zamanlanmış iş (apps.ingest_worker.main): portal-api'nin yazdığı araçlar�
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from uuid import UUID
 
@@ -46,6 +46,6 @@ class PgToolCatalogScope:
         self._sessions = sessions
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgToolCatalog]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgToolCatalog]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgToolCatalog(s, tenant_id)

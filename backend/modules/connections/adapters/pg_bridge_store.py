@@ -3,6 +3,7 @@ bellekte çözülür (AES-GCM, bağlam bağlantı kimliği: bir bağlantının �
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -24,8 +25,9 @@ _OPS = text("""
      WHERE tenant_id = :t AND connection_id = :c ORDER BY position, name""")
 
 
-def _json(v):
-    return v if v is None or isinstance(v, dict | list) else json.loads(v)
+def _json(v: Any) -> Any:
+    """JSONB sütunu: psycopg çözülmüş değer ya da metin verir."""
+    return json.loads(v) if isinstance(v, str | bytes | bytearray) else v
 
 
 class PgApiStore:
@@ -46,5 +48,5 @@ class PgApiStore:
     async def operations(self, tenant_id: UUID, connection_id: UUID) -> list[Operation]:
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(_OPS, {"t": tenant_id, "c": connection_id})
-            return [api_tools.from_row({**r._mapping, "params": _json(r.params), "body": _json(r.body)})
-                    for r in rows]
+            return [api_tools.from_row({**r, "params": _json(r["params"]), "body": _json(r["body"])})
+                    for r in rows.mappings()]

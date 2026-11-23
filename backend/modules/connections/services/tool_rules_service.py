@@ -7,6 +7,7 @@ sonucu; koşul değerleri değil (kurumun iç bilgisi olabilir).
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -16,11 +17,12 @@ from hisar_core.permissions import Perm
 from modules.connections.contract import Condition, SavedRule, ToolRule, Verdict
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.connections.domain.tool_rules import clean_rule, schema_warnings
-from modules.connections.ports import ConnectionsScope
+from modules.connections.ports import ConnectionsScope, ConnectionsUnit
 from modules.platform.contract import (
     FOUR_EYES_MIN_REVIEWERS,
     ChangeKind,
     ChangeRequest,
+    PendingApprovalError,
     Proposal,
     change,
     decided_audit,
@@ -37,7 +39,7 @@ class ToolRulesService:
         async with self._scope(actor.tenant_id) as uow:
             return await uow.tool_rules.list()
 
-    async def _resolve(self, uow, rule: ToolRule) -> tuple[ToolRule, UUID, tuple[str, ...]]:
+    async def _resolve(self, uow: ConnectionsUnit, rule: ToolRule) -> tuple[ToolRule, UUID, tuple[str, ...]]:
         connection = next((c for c in await uow.mcp.list() if c.slug == rule.connection), None)
         if connection is None:
             raise AppError("tool_rule_invalid", 422, "Bağlantı bulunamadı")
@@ -57,8 +59,9 @@ class ToolRulesService:
         schema = catalog[clean.tool].input_schema if clean.tool in catalog else None
         return clean, connection.id, schema_warnings(clean, schema)
 
-    async def _gate(self, uow, actor: Principal, approved: ChangeRequest | None, op: str, target: str,
-                    label: str, payload: dict, summary: list[dict]):
+    async def _gate(self, uow: ConnectionsUnit, actor: Principal, approved: ChangeRequest | None, op: str,
+                    target: str, label: str, payload: dict[str, Any],
+                    summary: list[dict[str, Any]]) -> PendingApprovalError | None:
         """Dört göz (ADR-052): `four_eyes_rules` açıksa istek; onaylı istekte kurallar istekten sonra değiştiyse
         geçersiz (parmak izi bütün kural listesi)."""
         state = digest([rule_to_dict(r) | {"id": str(r.id), "position": r.position}
@@ -72,7 +75,7 @@ class ToolRulesService:
         return await uow.approvals.propose(actor.subject, Proposal(ChangeKind.TOOL_RULES, target, label,
                                                                    {"op": op, **payload}, state, summary))
 
-    def _by(self, actor: Principal, approved: ChangeRequest | None) -> dict:
+    def _by(self, actor: Principal, approved: ChangeRequest | None) -> dict[str, Any]:
         return decided_audit(actor, approved) if approved else {"by": actor.subject}
 
     async def create(self, actor: Principal, rule: ToolRule, approved: ChangeRequest | None = None) -> SavedRule:
@@ -164,9 +167,10 @@ class ToolRulesService:
                 return await self.delete(actor, UUID(p["rule_id"]), approved=request)
             case "reorder":
                 return await self.reorder(actor, [UUID(i) for i in p["ids"]], approved=request)
-        raise AppError("validation_error", 422, "Bilinmeyen kural işlemi")
+            case _:
+                raise AppError("validation_error", 422, "Bilinmeyen kural işlemi")
 
-    async def test(self, actor: Principal, connection: str, tool: str, arguments: dict,
+    async def test(self, actor: Principal, connection: str, tool: str, arguments: dict[str, Any],
                    assistant: str = "", channel: str = "portal", draft: ToolRule | None = None) -> Verdict:
         """Kaydetmeden dene: kayıtlı kurallar (ve verilmişse düzenlenen taslak kural, sırası korunarak)."""
         actor.require(Perm.TOOL_RULES_MANAGE)
@@ -189,7 +193,7 @@ def _found(rule: ToolRule | None) -> ToolRule:
     return rule
 
 
-def rule_to_dict(rule: ToolRule) -> dict:
+def rule_to_dict(rule: ToolRule) -> dict[str, Any]:
     return {"name": rule.name, "connection": rule.connection, "tool": rule.tool,
             "conditions": [{"field": c.field, "op": c.op, "value": c.value} for c in rule.conditions],
             "effect": rule.effect, "message": rule.message, "assistants": list(rule.assistants),
@@ -197,7 +201,7 @@ def rule_to_dict(rule: ToolRule) -> dict:
             **({"approvers": list(rule.approvers)} if rule.approvers else {})}
 
 
-def rule_from_dict(d: dict, rule_id: UUID | None = None) -> ToolRule:
+def rule_from_dict(d: dict[str, Any], rule_id: UUID | None = None) -> ToolRule:
     return ToolRule(rule_id, d["name"], d["connection"], d["tool"],
                     tuple(Condition(c["field"], c["op"], c.get("value")) for c in d["conditions"]),
                     d["effect"], d.get("message", ""), tuple(d.get("assistants") or ()),
@@ -205,7 +209,7 @@ def rule_from_dict(d: dict, rule_id: UUID | None = None) -> ToolRule:
                     approvers=tuple(d.get("approvers") or ()))
 
 
-def _rule_changes(before: ToolRule | None, after: ToolRule) -> list[dict]:
+def _rule_changes(before: ToolRule | None, after: ToolRule) -> list[dict[str, Any]]:
     old = rule_to_dict(before) if before else {}
     new = rule_to_dict(after)
     return [change(k, old.get(k, "—"), v) for k, v in new.items() if old.get(k) != v]

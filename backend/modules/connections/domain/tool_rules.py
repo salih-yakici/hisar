@@ -1,6 +1,7 @@
 """Kurum kurallarının doğrulaması (ADR-049): portalda kayıt öncesi. Biçim ve değerlendirme sözleşmede."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -21,6 +22,7 @@ from modules.connections.contract import (
     Condition,
     ToolRule,
 )
+from modules.connections.domain.json_shapes import is_array, is_object
 from modules.evaluation.contract import pattern_check
 
 
@@ -40,7 +42,7 @@ def clean_condition(c: Condition) -> Condition:
     if c.op in ("exists", "missing"):
         return Condition(path, c.op, None)
     if c.op in ("in", "not_in"):
-        items = c.value if isinstance(c.value, list) else [x for x in str(c.value or "").split(",")]
+        items = c.value if is_array(c.value) else [x for x in str(c.value or "").split(",")]
         values = [v for v in (_text(x, VALUE_MAX, "Değer") for x in items) if v]
         if not values or len(values) > LIST_MAX:
             raise AppError("tool_rule_invalid", 422, f"Liste 1–{LIST_MAX} değer olmalı")
@@ -110,16 +112,16 @@ def _approvers(rule: ToolRule) -> tuple[str, ...]:
 # --- değerlendirme ---------------------------------------------------------------------------------------------
 
 
-def schema_warnings(rule: ToolRule, schema: dict | None) -> tuple[str, ...]:
+def schema_warnings(rule: ToolRule, schema: dict[str, Any] | None) -> tuple[str, ...]:
     """Koşuldaki alan aracın girdi şemasında yoksa uyarı (engel değil: şema eksik olabilir)."""
     if not schema or rule.tool == ALL_TOOLS:
         return ()
-    out = []
+    out: list[str] = []
     for c in rule.conditions:
         node: object = schema
         for part in c.field.split("."):
-            props = node.get("properties") if isinstance(node, dict) else None
-            if not isinstance(props, dict) or part not in props:
+            props = node.get("properties") if is_object(node) else None
+            if not is_object(props) or part not in props:
                 out.append(f"“{c.field}” aracın girdi şemasında yok")
                 break
             node = props[part]

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import replace
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -163,8 +164,8 @@ class ApiConnectionsService:
                                    detail={"by": actor.subject, "kind": "api", "auth": auth})
         return connection
 
-    async def try_operation(self, actor: Principal, connection_id: UUID, name: str, arguments: dict
-                            ) -> tuple[str, bool]:
+    async def try_operation(self, actor: Principal, connection_id: UUID, name: str,
+                            arguments: dict[str, Any]) -> tuple[str, bool]:
         """Yalnızca okuma işlemi: gerçek sisteme gider (köprü ve çıkış vekiliyle). Yanıt loglanmaz (ANAYASA §7.7)."""
         detail = await self.detail(actor, connection_id)
         op = next((o for o in detail.operations if o.name == name), None)

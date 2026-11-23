@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +25,7 @@ _COLS = ("id, slug, name, catalog_slug, url, hosting, status, review_note, serve
          "catalog_subject, allowed_groups, provision_status")
 
 
-def _row(r) -> McpConnection:
+def _row(r: Row[Any]) -> McpConnection:
     return McpConnection(r.id, r.slug, r.name, r.catalog_slug, r.url, r.hosting, ConnectionStatus(r.status),
                          r.review_note,
                          r.server_id, r.server_name, tuple(r.enabled_tools), r.created_at, r.reviewed_at,

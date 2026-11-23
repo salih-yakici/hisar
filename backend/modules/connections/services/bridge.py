@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -24,10 +25,11 @@ class BridgeService:
     def __init__(self, store: ApiStore, caller: ApiCaller, limits: TenantLimits) -> None:
         self._store, self._caller, self._limits = store, caller, limits
 
-    async def tools(self, tenant_id: UUID, connection_id: UUID) -> list[dict]:
+    async def tools(self, tenant_id: UUID, connection_id: UUID) -> list[dict[str, Any]]:
         return [api_tools.mcp_tool(op) for op in await self._store.operations(tenant_id, connection_id)]
 
-    async def call(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict) -> tuple[str, bool]:
+    async def call(self, tenant_id: UUID, connection_id: UUID, name: str,
+                   arguments: dict[str, Any]) -> tuple[str, bool]:
         """(metin, hata mı). Bağlı sistemin hatası modele metin olarak gider; bizim hatamız AppError."""
         target = await self._store.target(tenant_id, connection_id)
         op = next((o for o in await self._store.operations(tenant_id, connection_id) if o.name == name), None)

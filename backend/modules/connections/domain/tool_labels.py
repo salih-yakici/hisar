@@ -7,6 +7,7 @@ gösterir). Dosya düzeyi `labels` her sisteme ortak alan adları, katlanacak te
 from __future__ import annotations
 
 import re
+from typing import Any, TypeGuard
 
 NAME = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 LANGS = ("tr", "en")
@@ -14,11 +15,17 @@ TEXT_MAX = 120
 BROWSER = "browser"
 
 
+def _is_object(value: object) -> TypeGuard[dict[object, Any]]:
+    """YAML eşlemesi (dış belge; anahtar metin olmayabilir, aşağıda denetlenir). `isinstance` öğe türünü bilinmez
+    bırakır, `hisar_core.json_values` domain açık listesinde değil (§4)."""
+    return isinstance(value, dict)
+
+
 def _text(raw: object, issues: list[str], where: str) -> dict[str, str] | None:
-    if not isinstance(raw, dict) or not isinstance(raw.get("tr"), str) or not raw["tr"].strip():
+    if not _is_object(raw) or not isinstance(raw.get("tr"), str) or not raw["tr"].strip():
         issues.append(f"{where}: tr gerekli")
         return None
-    out = {}
+    out: dict[str, str] = {}
     for lang in LANGS:
         value = raw.get(lang)
         if value is None:
@@ -30,11 +37,11 @@ def _text(raw: object, issues: list[str], where: str) -> dict[str, str] | None:
     return out
 
 
-def _tools(raw: object, issues: list[str], where: str) -> dict[str, dict]:
-    out: dict[str, dict] = {}
-    for name, spec in (raw or {}).items() if isinstance(raw, dict) else ():
+def _tools(raw: object, issues: list[str], where: str) -> dict[str, dict[str, Any]]:
+    out: dict[str, dict[str, Any]] = {}
+    for name, spec in raw.items() if _is_object(raw) else ():
         at = f"{where}.tools.{name}"
-        if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(spec, dict):
+        if not isinstance(name, str) or not NAME.fullmatch(name) or not _is_object(spec):
             issues.append(f"{at}: geçersiz araç")
             continue
         done, act = _text(spec.get("done"), issues, f"{at}.done"), _text(spec.get("act"), issues, f"{at}.act")
@@ -53,7 +60,7 @@ def _tools(raw: object, issues: list[str], where: str) -> dict[str, dict]:
 
 def _fields(raw: object, issues: list[str], where: str) -> dict[str, dict[str, str]]:
     out: dict[str, dict[str, str]] = {}
-    for name, spec in (raw or {}).items() if isinstance(raw, dict) else ():
+    for name, spec in raw.items() if _is_object(raw) else ():
         if not isinstance(name, str) or not NAME.fullmatch(name):
             issues.append(f"{where}.fields.{name}: geçersiz alan")
             continue
@@ -62,18 +69,18 @@ def _fields(raw: object, issues: list[str], where: str) -> dict[str, dict[str, s
     return out
 
 
-def parse_tool_labels(catalog: dict) -> tuple[dict, list[str]]:
+def parse_tool_labels(catalog: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """Katalog → ({fields, technical, cards: {slug: {tools, fields}}}, sorunlar). Kartı olmayan sistemde ön yüz
     sunucunun başlığına, o da yoksa ham ada düşer."""
     issues: list[str] = []
-    common = labels if isinstance(labels := catalog.get("labels"), dict) else {}
+    common = labels if _is_object(labels := catalog.get("labels")) else {}
     technical = [t for t in common.get("technical") or () if isinstance(t, str) and NAME.fullmatch(t)]
-    cards: dict[str, dict] = {}
-    if isinstance(common.get(BROWSER), dict):
+    cards: dict[str, dict[str, Any]] = {}
+    if _is_object(common.get(BROWSER)):
         cards[BROWSER] = {"tools": _tools(common[BROWSER].get("tools"), issues, f"labels.{BROWSER}"), "fields": {}}
     for card in catalog.get("servers") or ():
-        labels = card.get("labels") if isinstance(card, dict) else None
-        if not isinstance(labels, dict):
+        labels = card.get("labels") if _is_object(card) else None
+        if not _is_object(labels):
             continue
         slug = str(card["slug"])
         tools, fields = _tools(labels.get("tools"), issues, slug), _fields(labels.get("fields"), issues, slug)

@@ -12,7 +12,7 @@ import logging
 import secrets
 from contextlib import asynccontextmanager
 from http import HTTPStatus
-from typing import Any
+from typing import Any, TypeGuard
 
 import httpx
 from langchain_mcp_adapters.sessions import StreamableHttpConnection, create_session
@@ -40,14 +40,14 @@ class LiteLLMMcp:
 
     async def create_server(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
                             description: str) -> None:
-        body: dict = {"server_id": server_id, "server_name": server_name, "alias": server_name,
+        body: dict[str, Any] = {"server_id": server_id, "server_name": server_name, "alias": server_name,
                       "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
                       "allow_all_keys": False, "timeout": 30}          # hiçbir anahtara açık değil
         if auth != "none":
             body["credentials"] = {"auth_value": secret or ""}
         await self._create(server_id, body)
 
-    async def _create(self, server_id: str, body: dict) -> None:
+    async def _create(self, server_id: str, body: dict[str, Any]) -> None:
         """Çağıranın kimliğiyle kayıt (DZ3 A3). LiteLLM v1.103.4 var olan kimlikte 400 döner (ölçüldü); 400 başka
         doğrulama hatasında da döndüğü için ileti okunmaz, sunucunun varlığı ayrıca sorulur."""
         r = await self._call("POST", "/v1/mcp/server", json=body)
@@ -62,7 +62,7 @@ class LiteLLMMcp:
     async def update_credentials(self, server_id: str, server_name: str, url: str, auth: str, secret: str | None,
                                  description: str) -> None:
         """Kimlik bilgisini değiştir (bağlantı silinmeden). Sunucu yine hiçbir anahtara açık değil."""
-        body: dict = {"server_id": server_id, "server_name": server_name, "alias": server_name,
+        body: dict[str, Any] = {"server_id": server_id, "server_name": server_name, "alias": server_name,
                       "description": description[:200], "transport": "http", "url": url, "auth_type": _AUTH[auth],
                       "allow_all_keys": False, "timeout": 30}
         if auth != "none":
@@ -75,7 +75,7 @@ class LiteLLMMcp:
                                   secret: str | None, description: str) -> None:
         """Kullanıcı başına OAuth sunucusu (ADR-072): belirteci geçit kullanıcının `user_id`'sine bağlı saklar ve
         süresi dolunca bu istemciyle yeniler (KK0 ölçümü). Sunucu yine hiçbir anahtara açık değil."""
-        credentials: dict = {"client_id": client.client_id, "scopes": list(client.scopes)}
+        credentials: dict[str, Any] = {"client_id": client.client_id, "scopes": list(client.scopes)}
         if secret:
             credentials["client_secret"] = secret
         await self._create(server_id, {
@@ -87,7 +87,7 @@ class LiteLLMMcp:
     async def store_user_token(self, server_id: str, subject: str, tokens: Tokens) -> None:
         """Belirteç kullanıcının adına geçide (uç yalnızca çağıranın kendi kimliğine yazar: kısa ömürlü anahtar)."""
         async with self._user_key(subject, server_id) as key:
-            body: dict = {"access_token": tokens.access_token, "refresh_token": tokens.refresh_token,
+            body: dict[str, Any] = {"access_token": tokens.access_token, "refresh_token": tokens.refresh_token,
                           "expires_in": tokens.expires_in}
             if tokens.scopes:
                 body["scopes"] = list(tokens.scopes)
@@ -135,7 +135,7 @@ class LiteLLMMcp:
     async def list_tools(self, server_name: str) -> list[McpTool]:
         return await self._list(server_name, dict(self._headers))
 
-    async def _list(self, server_name: str, headers: dict, *, user: bool = False) -> list[McpTool]:
+    async def _list(self, server_name: str, headers: dict[str, Any], *, user: bool = False) -> list[McpTool]:
         connection: StreamableHttpConnection = {
             "transport": "streamable_http", "url": f"{self._base}/{server_name}/mcp", "headers": headers,
             "timeout": 40}
@@ -154,12 +154,14 @@ class LiteLLMMcp:
             raise AppError(*MCP_UNREACHABLE) from exc
         prefix = f"{server_name}-"
         # LiteLLM sunucu hatasını boş araç listesiyle bildirir (_meta.server_outcomes): 401 ayrı ve anlaşılır hata
-        outcome = ((listed.meta or {}).get("litellm.ai/server_outcomes") or {}).get(server_name) or {}
+        meta: dict[str, Any] = listed.meta or {}
+        outcomes: dict[str, Any] = meta.get("litellm.ai/server_outcomes") or {}
+        outcome: dict[str, Any] = outcomes.get(server_name) or {}
         if outcome.get("status") == "auth_required" or outcome.get("http_status") in (401, 403):
             raise AppError(*_AUTH_FAILED)
         if outcome.get("status") not in (None, "ok", "success") and not listed.tools:
             raise AppError(*MCP_UNREACHABLE)
-        tools = []
+        tools: list[McpTool] = []
         for t in listed.tools:
             annotations = t.annotations
             raw = t.model_dump(by_alias=True, exclude_none=True)
@@ -169,7 +171,7 @@ class LiteLLMMcp:
                                  read_only=bool(annotations and annotations.readOnlyHint is True),
                                  destructive=bool(annotations and annotations.destructiveHint is True),
                                  schema_tokens=_tokens(raw),
-                                 input_schema=t.inputSchema if isinstance(t.inputSchema, dict) else {"type": "object"}))
+                                 input_schema=t.inputSchema))
         return tools
 
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
@@ -178,7 +180,7 @@ class LiteLLMMcp:
         if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
-    async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         kwargs.setdefault("headers", self._headers)
         try:
             return await self._client.request(method, f"{self._base}{path}", timeout=ADMIN_TIMEOUT_S, **kwargs)
@@ -186,14 +188,19 @@ class LiteLLMMcp:
             raise AppError(*MCP_UNREACHABLE) from None
 
 
+def _is_group(exc: BaseException) -> TypeGuard[BaseExceptionGroup[BaseException]]:
+    """`isinstance` istisna grubunun öğe türünü bilinmez bırakır; öğeler her zaman `BaseException`."""
+    return isinstance(exc, BaseExceptionGroup)
+
+
 def _status(exc: BaseException) -> int | None:
     """İstisna ağacındaki (anyio görev grubu iç içe sarar) ilk HTTP durumu."""
-    if isinstance(exc, BaseExceptionGroup):
+    if _is_group(exc):
         return next((s for e in exc.exceptions if (s := _status(e)) is not None), None)
     return getattr(getattr(exc, "response", None), "status_code", None)
 
 
-def _tokens(tool: dict) -> int:
+def _tokens(tool: dict[str, Any]) -> int:
     """Asistanın her istekte modele gönderdiği araç tanımının yaklaşık boyutu."""
     text = json.dumps(tool.get("inputSchema") or {}, ensure_ascii=False) + str(tool.get("description") or "")
     return len(text) // SCHEMA_CHARS_PER_TOKEN + TOOL_OVERHEAD_TOKENS

@@ -1,14 +1,14 @@
 """McpDirectory'nin Postgres uygulaması: yalnızca onaylı bağlantılar, tenant_session (RLS) + açık tenant_id."""
 from __future__ import annotations
 
-import json
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from modules.connections.contract import CatalogTool, Condition, IdentityMode, McpServer, ToolRule
+from modules.connections.adapters.pg_tool_rules import conditions_of
+from modules.connections.contract import CatalogTool, IdentityMode, McpServer, ToolRule
 from modules.platform.contract import AuditLogFor
 
 _APPROVED = text("""
@@ -74,11 +74,9 @@ class PgToolCatalog:
             return []
         async with tenant_session(self._sessions, tenant_id) as s:
             rows = await s.execute(_RULES, {"t": tenant_id, "slugs": list(slugs)})
-        out = []
+        out: list[ToolRule] = []
         for r in rows:
-            conditions = r.conditions if isinstance(r.conditions, list) else json.loads(r.conditions)
-            out.append(ToolRule(r.id, r.name, r.slug, r.tool,
-                                tuple(Condition(c["field"], c["op"], c.get("value")) for c in conditions),
+            out.append(ToolRule(r.id, r.name, r.slug, r.tool, conditions_of(r.conditions),
                                 r.effect, r.message, tuple(r.assistants), tuple(r.channels), True, r.position,
                                 tuple(r.approvers or ())))
         return out

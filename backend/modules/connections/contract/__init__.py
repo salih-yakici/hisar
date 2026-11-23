@@ -2,8 +2,9 @@
 
 Okuma sözleşmesi `ToolCatalog`: harness'in bağlantıları, araçları ve kurum kurallarını okuduğu tek yol (HS 4a).
 
-M3: kurum kurallarının biçimi + değerlendirmesi (ADR-049; harness çalışma anında) burada, saf; argüman örüntüleri
-evaluation sözleşmesinde (ADR-047). Kural doğrulaması modülün domain'inde.
+M3: kurum kurallarının biçimi + değerlendirmesi (ADR-049; harness çalışma anında) `rules.py`'de, saf; buradan
+`X as X` importuyla dışa açık (yeniden dışa aktarım). Argüman örüntüleri evaluation sözleşmesinde (ADR-047).
+Kural doğrulaması modülün domain'inde.
 """
 from __future__ import annotations
 
@@ -16,6 +17,24 @@ from uuid import UUID
 from hisar_core.digest import canonical_digest
 from hisar_core.jobs import Job
 from hisar_core.processes import PORTAL_APP
+from modules.connections.contract.rules import ALL_TOOLS as ALL_TOOLS
+from modules.connections.contract.rules import APPROVERS_MAX as APPROVERS_MAX
+from modules.connections.contract.rules import AUTO_CHANNELS as AUTO_CHANNELS
+from modules.connections.contract.rules import CHANNELS as CHANNELS
+from modules.connections.contract.rules import CONDITIONS_MAX as CONDITIONS_MAX
+from modules.connections.contract.rules import EFFECTS as EFFECTS
+from modules.connections.contract.rules import FIELD_MAX as FIELD_MAX
+from modules.connections.contract.rules import LIST_MAX as LIST_MAX
+from modules.connections.contract.rules import MESSAGE_MAX as MESSAGE_MAX
+from modules.connections.contract.rules import OPS as OPS
+from modules.connections.contract.rules import RULE_NAME_MAX as RULE_NAME_MAX
+from modules.connections.contract.rules import SECOND_CHANNELS as SECOND_CHANNELS
+from modules.connections.contract.rules import VALUE_MAX as VALUE_MAX
+from modules.connections.contract.rules import Condition as Condition
+from modules.connections.contract.rules import ToolRule, Verdict
+from modules.connections.contract.rules import applies as applies
+from modules.connections.contract.rules import condition_holds as condition_holds
+from modules.connections.contract.rules import evaluate as evaluate
 from modules.connections.contract.values import (
     ApiSourceKind,
     ConnectionKind,
@@ -70,7 +89,7 @@ class CatalogTool:
     connection: str           # bağlantı kısa adı
     name: str                 # sunucudaki ad (önek yok)
     description: str
-    input_schema: dict
+    input_schema: dict[str, Any]
     embedded: bool = True     # gömmesi var mı (yoksa sıralanamaz, yine verilir)
     title: str | None = None  # sunucunun verdiği okunur ad (MCP `title`); adımda katalog etiketi yoksa
 
@@ -104,29 +123,6 @@ def tool_text(connection: str, title: str, description: str, context: str | None
     where = f"{connection} ({' '.join(context.split())[:300]})" if context else connection
     return f"{where} · {title}: {description}"[:2000]
 
-
-# --- Kurum kuralları (ADR-049): biçim ve değerlendirme `rules.py`'de (saf), buradan dışa açık ------------------
-from modules.connections.contract.rules import (  # noqa: E402, F401
-    ALL_TOOLS,
-    APPROVERS_MAX,
-    AUTO_CHANNELS,
-    CHANNELS,
-    CONDITIONS_MAX,
-    EFFECTS,
-    FIELD_MAX,
-    LIST_MAX,
-    MESSAGE_MAX,
-    OPS,
-    RULE_NAME_MAX,
-    SECOND_CHANNELS,
-    VALUE_MAX,
-    Condition,
-    ToolRule,
-    Verdict,
-    applies,
-    condition_holds,
-    evaluate,
-)
 
 # --- Bağlantılar (ADR-021 MCP, ADR-051 REST API): portal ve ops-api router'larının kullandığı tipler ve servisler ---
 
@@ -207,7 +203,7 @@ class McpTool:
     read_only: bool           # yalnızca sunucu readOnlyHint: true dediyse
     destructive: bool = False  # sunucu destructiveHint: true dediyse (silme vb.) — hiç açılamaz
     schema_tokens: int = 0     # tanımın (açıklama + girdi şeması) modele maliyeti, yaklaşık token
-    input_schema: dict | None = None   # girdi şeması (araç kataloğu, ADR-048)
+    input_schema: dict[str, Any] | None = None   # girdi şeması (araç kataloğu, ADR-048)
 
     @property
     def schema_hash(self) -> str:
@@ -220,7 +216,7 @@ class ApiSource:
     kind: ApiSourceKind
     spec_text: str | None = None
     spec_url: str | None = None
-    manual: tuple[dict, ...] = ()
+    manual: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -286,7 +282,7 @@ class McpConnections(Protocol):
 
     async def connect(self, actor: Any, *, name: str, catalog_slug: str | None, url: str | None, auth: str,
                       secret: str | None, user_id: UUID | None, context: str | None = None,
-                      identity_mode: IdentityMode = IdentityMode.TENANT, oauth_client: dict | None = None,
+                      identity_mode: IdentityMode = IdentityMode.TENANT, oauth_client: dict[str, Any] | None = None,
                       idempotency_key: str | None = None) -> McpConnection:
         """Açılış iş akışını başlatır ve sonucunu bekler; süre dolarsa `provision_status="provisioning"` döner
         (DZ3 A3). `idempotency_key`: aynı anahtar ve istek → aynı bağlantı."""
@@ -359,7 +355,8 @@ class ApiConnections(Protocol):
     async def update_credentials(self, actor: Any, connection_id: UUID, auth: str, auth_name: str | None,
                                  secret: str | None) -> McpConnection: ...
 
-    async def try_operation(self, actor: Any, connection_id: UUID, name: str, arguments: dict) -> tuple[str, bool]: ...
+    async def try_operation(self, actor: Any, connection_id: UUID, name: str,
+                            arguments: dict[str, Any]) -> tuple[str, bool]: ...
 
 
 class ToolRules(Protocol):
@@ -377,7 +374,7 @@ class ToolRules(Protocol):
 
     async def apply_change(self, actor: Any, request: Any) -> object: ...
 
-    async def test(self, actor: Any, connection: str, tool: str, arguments: dict, assistant: str = "",
+    async def test(self, actor: Any, connection: str, tool: str, arguments: dict[str, Any], assistant: str = "",
                    channel: str = "portal", draft: ToolRule | None = None) -> Verdict: ...
 
 

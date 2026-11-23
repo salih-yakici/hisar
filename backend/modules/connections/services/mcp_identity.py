@@ -5,6 +5,7 @@ da yapılır (çıkış vekili yine reddeder). İstemci sırrı yalnızca şifre
 """
 from __future__ import annotations
 
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -17,7 +18,7 @@ from modules.connections.ports import HostResolver, OAuthServer
 
 async def resolve_client(oauth: OAuthServer | None, *, can_seal: bool, redirect_uri: str, resolver: HostResolver,
                          dev_hosts: frozenset[str], url: str, name: str,
-                         manual: dict) -> tuple[OAuthClient, str | None]:
+                         manual: dict[str, Any]) -> tuple[OAuthClient, str | None]:
     """(istemci, sır ya da None). `manual`: client_id, client_secret, authorization_endpoint, token_endpoint,
     scopes — adresler boşsa keşiften."""
     if oauth is None or not can_seal or not redirect_uri:

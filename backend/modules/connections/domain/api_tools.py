@@ -21,6 +21,7 @@ from urllib.parse import quote
 
 from hisar_core.errors import AppError
 from modules.connections.contract import OperationKind
+from modules.connections.domain.json_shapes import is_array, is_object
 
 METHODS = ("get", "head", "post", "put", "patch", "delete")
 KINDS = tuple(OperationKind)          # daraltma sırası
@@ -42,7 +43,7 @@ class Param:
     name: str
     location: str                    # path | query
     required: bool
-    schema: dict
+    schema: dict[str, Any]
     description: str = ""
 
 
@@ -53,7 +54,7 @@ class Operation:
     path: str                        # /izinler/{personel_no}
     description: str
     params: tuple[Param, ...] = ()
-    body: dict | None = None         # istek gövdesinin şeması
+    body: dict[str, Any] | None = None         # istek gövdesinin şeması
     body_required: bool = False
     kind: OperationKind = OperationKind.READ
 
@@ -61,8 +62,8 @@ class Operation:
     def body_key(self) -> str:
         return "istek_govdesi" if any(p.name == "body" for p in self.params) else "body"
 
-    def input_schema(self) -> dict:
-        props: dict = {}
+    def input_schema(self) -> dict[str, Any]:
+        props: dict[str, Any] = {}
         required: list[str] = []
         for p in self.params:
             props[p.name] = {**p.schema, **({"description": p.description[:300]} if p.description else {})}
@@ -78,11 +79,11 @@ class Operation:
 
 @dataclass
 class ParseResult:
-    operations: list[Operation] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    operations: list[Operation] = field(default_factory=list[Operation])
+    warnings: list[str] = field(default_factory=list[str])
     title: str | None = None
     version: str | None = None
-    servers: list[str] = field(default_factory=list)       # öneri: kurum temel adresi girer
+    servers: list[str] = field(default_factory=list[str])  # öneri: kurum temel adresi girer
 
 
 def default_kind(method: str) -> OperationKind:
@@ -110,9 +111,9 @@ def tool_name(raw: str) -> str:
 
 # --- spec ayrıştırma -------------------------------------------------------------------------------------------
 
-def check_document(doc: object) -> dict:
+def check_document(doc: object) -> dict[str, Any]:
     """Okunmuş belge (JSON / YAML okuma adaptörde: `adapters/openapi_reader.py`) OpenAPI 3.x ya da Swagger 2.0 mı."""
-    if not isinstance(doc, dict) or not isinstance(doc.get("paths"), dict):
+    if not is_object(doc) or not is_object(doc.get("paths")):
         raise AppError("api_spec_invalid", 422, "OpenAPI / Swagger belgesi değil (paths yok)")
     if not (str(doc.get("openapi", "")).startswith("3") or str(doc.get("swagger", "")) == "2.0"):
         raise AppError("api_spec_invalid", 422, "Yalnızca OpenAPI 3.x ve Swagger 2.0 desteklenir")
@@ -120,7 +121,7 @@ def check_document(doc: object) -> dict:
 
 
 class _Refs:
-    def __init__(self, doc: dict) -> None:
+    def __init__(self, doc: dict[str, Any]) -> None:
         self._doc, self.broken = doc, 0
 
     def resolve(self, node: Any, depth: int = 0, seen: frozenset[str] = frozenset()) -> Any:
@@ -128,7 +129,7 @@ class _Refs:
         zinciri (döngü ve REF_DEPTH)."""
         if depth > STRUCTURE_DEPTH:
             return {}
-        if isinstance(node, dict):
+        if is_object(node):
             ref = node.get("$ref")
             if isinstance(ref, str):
                 if not ref.startswith("#/") or ref in seen or len(seen) >= REF_DEPTH:
@@ -137,21 +138,21 @@ class _Refs:
                 target = self._doc
                 for part in ref[2:].split("/"):
                     part = part.replace("~1", "/").replace("~0", "~")
-                    target = target.get(part) if isinstance(target, dict) else None
+                    target = target.get(part) if is_object(target) else None
                 if target is None:
                     self.broken += 1
                     return {}
                 return self.resolve(target, depth + 1, seen | {ref})
             return {k: self.resolve(v, depth + 1, seen) for k, v in node.items()
                     if k not in ("example", "examples", "xml", "externalDocs")}
-        if isinstance(node, list):
+        if is_array(node):
             return [self.resolve(v, depth + 1, seen) for v in node[:100]]
         return node
 
 
-def _schema_of(param: dict) -> dict:
+def _schema_of(param: dict[str, Any]) -> dict[str, Any]:
     """OpenAPI 3 `schema` ya da Swagger 2 düz tür alanları."""
-    if isinstance(param.get("schema"), dict):
+    if is_object(param.get("schema")):
         return param["schema"]
     return {k: param[k] for k in ("type", "format", "enum", "items", "default", "minimum", "maximum") if k in param}
 
@@ -159,18 +160,19 @@ def _schema_of(param: dict) -> dict:
 def parse_spec(document: object) -> ParseResult:
     doc = check_document(document)
     refs = _Refs(doc)
-    out = ParseResult(title=str((doc.get("info") or {}).get("title") or "")[:120] or None,
-                      version=str((doc.get("info") or {}).get("version") or "")[:40] or None)
+    info: dict[str, Any] = doc.get("info") or {}
+    out = ParseResult(title=str(info.get("title") or "")[:120] or None,
+                      version=str(info.get("version") or "")[:40] or None)
     out.servers += _servers(doc)
     names: set[str] = set()
     skipped = {"header": 0, "form": 0}
     for path, item in doc["paths"].items():
-        if not isinstance(item, dict) or not isinstance(path, str):
+        if not is_object(item) or not isinstance(path, str):
             continue
-        shared = [refs.resolve(p) for p in item.get("parameters") or []]
+        shared = [refs.resolve(p) for p in item.get("parameters") or ()]
         for method in METHODS:
             op = item.get(method)
-            if not isinstance(op, dict):
+            if not is_object(op):
                 continue
             if len(out.operations) >= OPERATIONS_MAX:
                 out.warnings.append(f"İlk {OPERATIONS_MAX} işlem alındı; spec daha büyük")
@@ -187,21 +189,21 @@ def parse_spec(document: object) -> ParseResult:
     return out
 
 
-def _servers(doc: dict) -> list[str]:
+def _servers(doc: dict[str, Any]) -> list[str]:
     if doc.get("swagger") == "2.0":
         host, base = doc.get("host"), doc.get("basePath") or ""
         return [f"{(doc.get('schemes') or ['https'])[0]}://{host}{base}"] if host else []
-    return [str(s.get("url")) for s in doc.get("servers") or [] if isinstance(s, dict) and s.get("url")]
+    return [str(s.get("url")) for s in doc.get("servers") or () if is_object(s) and s.get("url")]
 
 
-def _params(refs: _Refs, skipped: dict[str, int], op: dict,
-            shared: list) -> tuple[list[Param], Any, bool]:
+def _params(refs: _Refs, skipped: dict[str, int], op: dict[str, Any],
+            shared: list[Any]) -> tuple[list[Param], Any, bool]:
     """Bildirilen parametreler (yol düzeyi + işlem düzeyi) ve Swagger 2 gövdesi; başlık / form sayılır."""
     params: list[Param] = []
     body, body_required = None, False
-    declared = {(p.get("name"), p.get("in")): p for p in shared if isinstance(p, dict)}
+    declared = {(p.get("name"), p.get("in")): p for p in shared if is_object(p)}
     declared |= {(p.get("name"), p.get("in")): p
-                 for p in (refs.resolve(x) for x in op.get("parameters") or []) if isinstance(p, dict)}
+                 for p in (refs.resolve(x) for x in op.get("parameters") or ()) if is_object(p)}
     for (pname, loc), p in declared.items():
         if not isinstance(pname, str):
             continue
@@ -218,22 +220,22 @@ def _params(refs: _Refs, skipped: dict[str, int], op: dict,
     return params, body, body_required
 
 
-def _request_body(refs: _Refs, skipped: dict[str, int], op: dict,
+def _request_body(refs: _Refs, skipped: dict[str, int], op: dict[str, Any],
                   swagger_body: tuple[Any, bool]) -> tuple[Any, bool]:
     """OpenAPI 3 `requestBody`: JSON gövde varsa onu alır; JSON olmayan içerik sayılır."""
     request = refs.resolve(op.get("requestBody") or {})
-    content = request.get("content") if isinstance(request, dict) else None
-    if isinstance(content, dict):
+    content = request.get("content") if is_object(request) else None
+    if is_object(content):
         media = content.get("application/json") or next(
             (v for k, v in content.items() if "json" in k), None)
-        if isinstance(media, dict):
+        if is_object(media):
             return media.get("schema") or {"type": "object"}, bool(request.get("required"))
         if content:
             skipped["form"] += 1
     return swagger_body
 
 
-def _unique_name(names: set[str], method: str, path: str, op: dict) -> str:
+def _unique_name(names: set[str], method: str, path: str, op: dict[str, Any]) -> str:
     base_name = tool_name(str(op.get("operationId") or f"{method}_{path}"))
     name, n = base_name, 2
     while name in names:
@@ -243,7 +245,7 @@ def _unique_name(names: set[str], method: str, path: str, op: dict) -> str:
 
 
 def _operation(refs: _Refs, out: ParseResult, names: set[str], skipped: dict[str, int], path: str, method: str,
-               op: dict, shared: list) -> Operation:
+               op: dict[str, Any], shared: list[Any]) -> Operation:
     params, body, body_required = _params(refs, skipped, op, shared)
     body, body_required = _request_body(refs, skipped, op, (body, body_required))
     for missing in set(_PATH_PARAM.findall(path)) - {p.name for p in params if p.location == "path"}:
@@ -266,7 +268,7 @@ def _operation(refs: _Refs, out: ParseResult, names: set[str], skipped: dict[str
 
 # --- elle uç ---------------------------------------------------------------------------------------------------
 
-def manual_operation(raw: dict) -> Operation:
+def manual_operation(raw: dict[str, Any]) -> Operation:
     """Formdan uç: yöntem, yol, ad, açıklama (≥ 40), parametreler [{name, in, type, required, description}],
     gövde (isteğe bağlı JSON şeması ya da serbest nesne)."""
     method = str(raw.get("method") or "").lower()
@@ -280,7 +282,7 @@ def manual_operation(raw: dict) -> Operation:
         raise AppError("api_spec_invalid", 422,
                        f"Açıklama {DESCRIPTION_MIN}–{DESCRIPTION_MAX} karakter: model aracı açıklamadan seçer")
     params: list[Param] = []
-    for p in raw.get("params") or []:
+    for p in raw.get("params") or ():
         pname, loc = str(p.get("name") or "").strip(), p.get("in")
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.\-]{0,63}", pname) or loc not in PARAM_LOCATIONS:
             raise AppError("api_spec_invalid", 422, f"Parametre adı ya da yeri geçersiz: {pname[:40]}")
@@ -295,7 +297,7 @@ def manual_operation(raw: dict) -> Operation:
     if len({(p.name, p.location) for p in params}) != len(params):
         raise AppError("api_spec_invalid", 422, "Aynı parametre iki kez")
     body = raw.get("body")
-    if body is not None and not isinstance(body, dict):
+    if body is not None and not is_object(body):
         raise AppError("api_spec_invalid", 422, "Gövde şeması JSON nesnesi olmalı")
     if body is not None and len(json.dumps(body)) > SCHEMA_MAX_BYTES:
         raise AppError("api_spec_invalid", 422, "Gövde şeması çok büyük")
@@ -314,10 +316,10 @@ class Request:
     json: object | None
 
 
-def build_request(op: Operation, args: dict, base_url: str) -> Request:
+def build_request(op: Operation, args: dict[str, Any], base_url: str) -> Request:
     """Modelin argümanlarından istek. Yalnızca şemadaki parametreler; yol parametreleri tek parça olarak kodlanır
     (`../` ile yol kaçışı yok); adres her zaman kurumun temel adresi + işlemin yolu."""
-    if not isinstance(args, dict):
+    if not is_object(args):
         raise AppError("api_call_invalid", 422, "Argüman nesne olmalı")
     path = op.path
     query: list[tuple[str, str]] = []
@@ -330,7 +332,7 @@ def build_request(op: Operation, args: dict, base_url: str) -> Request:
         if p.location == "path":
             path = path.replace("{" + p.name + "}", quote(_scalar(value), safe=""))
         else:
-            values = value if isinstance(value, list) else [value]
+            values = value if is_array(value) else [value]
             query += [(p.name, _scalar(v)) for v in values[:50]]
     body = args.get(op.body_key) if op.body is not None else None
     if op.body_required and body is None:
@@ -369,21 +371,21 @@ def render_response(status: int, content_type: str, body: bytes, max_chars: int 
 
 # --- saklama ve köprü ------------------------------------------------------------------------------------------
 
-def to_row(op: Operation) -> dict:
+def to_row(op: Operation) -> dict[str, Any]:
     return {"name": op.name, "method": op.method, "path": op.path, "description": op.description,
             "params": [{"name": p.name, "in": p.location, "required": p.required, "schema": p.schema,
                         "description": p.description} for p in op.params],
             "body": op.body, "body_required": op.body_required, "kind": op.kind}
 
 
-def from_row(row: dict) -> Operation:
+def from_row(row: dict[str, Any]) -> Operation:
     return Operation(row["name"], row["method"], row["path"], row["description"],
                      tuple(Param(p["name"], p["in"], bool(p.get("required")), p.get("schema") or {"type": "string"},
-                                 p.get("description") or "") for p in row.get("params") or []),
+                                 p.get("description") or "") for p in row.get("params") or ()),
                      row.get("body"), bool(row.get("body_required")), OperationKind(row["kind"]))
 
 
-def mcp_tool(op: Operation) -> dict:
+def mcp_tool(op: Operation) -> dict[str, Any]:
     """MCP `tools/list` biçimi; ipuçları sınıftan (okuma → readOnlyHint, yıkıcı → destructiveHint)."""
     return {"name": op.name, "description": op.description, "inputSchema": op.input_schema(),
             "annotations": {"title": f"{op.method.upper()} {op.path}"[:120],

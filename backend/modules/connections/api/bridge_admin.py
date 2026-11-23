@@ -1,4 +1,5 @@
 """Portal-api'nin köprü uçları (servis belirteciyle): spec indirme ve bağlantıyı deneme — ikisi de çıkış vekilinden."""
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -16,7 +17,7 @@ class SpecFetchIn(BaseModel):
 
 class TryIn(BaseModel):
     name: str = Field(min_length=1, max_length=64)
-    arguments: dict = Field(default_factory=dict)
+    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 @router.post("/spec/fetch")

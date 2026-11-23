@@ -1,6 +1,7 @@
 """ApiBridge'in httpx uygulaması (ADR-051): portal-api → api-bridge (iç ağ, servis belirteci)."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
 import httpx
@@ -27,7 +28,7 @@ class HttpApiBridge:
     def connection_token(self, tenant_id: UUID, connection_id: UUID) -> str:
         return bridge_token(self._secret, tenant_id, connection_id)
 
-    async def _post(self, path: str, body: dict) -> dict:
+    async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         try:
             r = await self._client.post(f"{self._base}{path}", json=body, timeout=self._timeout,
                                         headers={SERVICE_TOKEN_HEADER: self._service_token})
@@ -40,7 +41,7 @@ class HttpApiBridge:
     async def fetch_spec(self, url: str) -> str:
         return str((await self._post("/spec/fetch", {"url": url}))["text"])
 
-    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict
+    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict[str, Any]
                             ) -> tuple[str, bool]:
         out = await self._post(f"/t/{tenant_id}/c/{connection_id}/try", {"name": name, "arguments": arguments})
         return str(out["text"]), bool(out["is_error"])

@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.connections.contract import Condition, ToolRule
@@ -16,9 +17,14 @@ _SELECT = """
      WHERE r.tenant_id = :t {where} ORDER BY r.position, r.updated_at"""
 
 
-def _rule(r) -> ToolRule:
-    conds = r.conditions if isinstance(r.conditions, list) else json.loads(r.conditions)
-    return ToolRule(r.id, r.name, r.slug, r.tool, tuple(Condition(c["field"], c["op"], c.get("value")) for c in conds),
+def conditions_of(raw: Any) -> tuple[Condition, ...]:
+    """JSONB koşul listesi (psycopg çözülmüş ya da metin verir) → koşullar."""
+    conds: list[dict[str, Any]] = json.loads(raw) if isinstance(raw, str | bytes | bytearray) else raw
+    return tuple(Condition(c["field"], c["op"], c.get("value")) for c in conds)
+
+
+def _rule(r: Row[Any]) -> ToolRule:
+    return ToolRule(r.id, r.name, r.slug, r.tool, conditions_of(r.conditions),
                     r.effect, r.message, tuple(r.assistants), tuple(r.channels), r.enabled, r.position,
                     tuple(r.approvers or ()))
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from contextvars import ContextVar
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter
@@ -37,7 +38,7 @@ def _server() -> Server:
         return [types.Tool(**tool) for tool in await svc.tools(tenant_id, connection_id)]
 
     @server.call_tool(validate_input=False)
-    async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+    async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
         tenant_id, connection_id, svc = _TARGET.get()
         try:
             text, error = await svc.call(tenant_id, connection_id, name, arguments or {})

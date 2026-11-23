@@ -6,6 +6,8 @@ import hashlib
 import json
 from dataclasses import asdict
 
+from redis.asyncio import Redis
+
 from modules.connections.domain.oauth import FlowState
 
 PREFIX = "oauth:"
@@ -16,7 +18,7 @@ def _key(state: str) -> str:
 
 
 class RedisOAuthFlows:
-    def __init__(self, redis) -> None:
+    def __init__(self, redis: Redis) -> None:
         self._r = redis
 
     async def put(self, state: str, flow: FlowState, ttl_s: int) -> None:

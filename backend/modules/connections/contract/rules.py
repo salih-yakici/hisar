@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import unicodedata
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import UUID
 
+from hisar_core.json_values import is_array, is_object
 from modules.evaluation.contract import pattern_matches, pattern_text  # argüman örüntüleri evaluation'da (ADR-047)
 
 # Kural = araç (ya da bağlantının bütün araçları) + koşullar (hepsi sağlanmalı) + sonuç. Sıraya göre ilk eşleşen karar
@@ -75,19 +77,19 @@ def _number(value: object) -> float | None:
         return None
 
 
-def _lookup(arguments: dict, path: str) -> object:
+def _lookup(arguments: dict[str, Any], path: str) -> object:
     current: object = arguments
     for part in path.split("."):
-        if isinstance(current, dict) and part in current:
+        if is_object(current) and part in current:
             current = current[part]
-        elif isinstance(current, list) and part.isdigit() and int(part) < len(current):
+        elif is_array(current) and part.isdigit() and int(part) < len(current):
             current = current[int(part)]
         else:
             return _MISSING
     return current
 
 
-def condition_holds(c: Condition, arguments: dict) -> bool:
+def condition_holds(c: Condition, arguments: dict[str, Any]) -> bool:
     value = _lookup(arguments, c.field)
     if c.op == "exists":
         return value is not _MISSING and value not in (None, "", [], {})
@@ -122,7 +124,8 @@ def _compare(c: Condition, value: object) -> bool:
             return left <= right if c.op == "lte" else left >= right
         case "matches":
             return pattern_matches("re:" + str(c.value), value)
-    return False
+        case _:
+            return False
 
 
 def applies(rule: ToolRule, connection: str, tool: str, assistant: str, channel: str) -> bool:
@@ -137,7 +140,7 @@ def _second_in(channel: str) -> str:
     return "approve" if channel in ("preview", "eval") else "deny"
 
 
-def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict,
+def evaluate(rules: list[ToolRule] | tuple[ToolRule, ...], connection: str, tool: str, arguments: dict[str, Any],
              assistant: str, channel: str, *, write: bool) -> Verdict:
     """Sıraya göre ilk eşleşen kural. Okuma aracında `approve` / `second` (onay akışı yok) `deny` sayılmaz, atlanır;
     `second` kanala göre (`_second_in`). `auto`

@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -39,7 +40,7 @@ def load_mcp_catalog(path: Path) -> dict[str, CatalogServer]:
     return out
 
 
-def load_tool_labels(path: Path) -> dict:
+def load_tool_labels(path: Path) -> dict[str, Any]:
     """Araçların okunur adları (adım, onay kartı). Bozuk etiket atlanır ve loglanır; servis yine açılır."""
     labels, issues = parse_tool_labels(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
     for issue in issues:

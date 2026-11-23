@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import Any
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -81,7 +82,7 @@ class McpService:
     async def connect(self, actor: Principal, *, name: str, catalog_slug: str | None, url: str | None,
                       auth: str, secret: str | None, user_id: UUID | None,
                       context: str | None = None, identity_mode: IdentityMode = IdentityMode.TENANT,
-                      oauth_client: dict | None = None, idempotency_key: str | None = None) -> McpConnection:
+                      oauth_client: dict[str, Any] | None = None, idempotency_key: str | None = None) -> McpConnection:
         """`identity_mode` (ADR-072): tenant (kurumun tek kimliği) | user (her kullanıcı kendi hesabı, OAuth) |
         mixed (okuma kurum, yazma kullanıcı). Kullanıcı / karma kipte OAuth istemcisi keşif + DCR ile ya da
         `oauth_client` ile (yönetici girer: client_id, client_secret, gerekirse yetki ve belirteç adresleri)."""
@@ -137,7 +138,7 @@ class McpService:
 
     async def _request(self, actor: Principal, *, slug: str, name: str, card: CatalogServer | None, url: str,
                        host: str, hosting: str, auth: str, secret: str | None, user_id: UUID | None,
-                       context: str | None, mode: IdentityMode, oauth_client: dict) -> UUID:
+                       context: str | None, mode: IdentityMode, oauth_client: dict[str, Any]) -> UUID:
         """Saga'nın ilk adımı (DZ3 A3): satır (tekillik ve sınır aynı işlemde), şifreli sır ve açılış işi tek
         transaction'da. LiteLLM'e burada gidilmez."""
         client, client_secret = (await resolve_client(self._oauth, can_seal=self._box is not None,
@@ -281,7 +282,7 @@ class McpService:
         hatası diğerini durdurmaz; katalog o sunucu için eski hâliyle kalır. (yenilenen, başarısız) sayısı döner."""
         async with self._scope(tenant_id) as uow:
             every_h = (await uow.effective_limits())[Limit.MCP_CATALOG_REFRESH_H]
-            connections = []
+            connections: list[McpConnection] = []
             for c in await uow.mcp.list():
                 age = await uow.mcp.catalog_age_h(c.id) if c.status == ConnectionStatus.APPROVED else 0
                 if c.status == ConnectionStatus.APPROVED and (age is None or age >= every_h):

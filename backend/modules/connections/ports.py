@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Jobs
@@ -18,6 +18,7 @@ from modules.connections.contract import (
     McpConnection,
     McpTool,
     ProvisionStatus,
+    ToolRule,
 )
 from modules.connections.domain.api_tools import Operation, ParseResult, Request
 from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
@@ -64,6 +65,7 @@ class McpRepository(Protocol):
                         write_tools: tuple[str, ...] = ()) -> None: ...
     async def set_context(self, connection_id: UUID, context: str | None) -> None: ...
     async def save_catalog(self, connection_id: UUID, tools: list[McpTool]) -> int: ...
+    async def catalog(self, connection_id: UUID) -> list[McpTool]: ...
     async def reset_embeddings(self, connection_id: UUID) -> None:
         """Bağlantı bilgisi değişti: araç metni değişir, ingest-worker yeniden gömer (ADR-048)."""
         ...
@@ -80,28 +82,41 @@ class McpRepository(Protocol):
 class ToolRuleRepository(Protocol):
     """Kurum araç kuralları (göç 0042, ADR-049)."""
 
-    async def list(self) -> list: ...
+    async def list(self) -> list[ToolRule]: ...
 
-    async def get(self, rule_id: UUID): ...
+    async def get(self, rule_id: UUID) -> ToolRule | None: ...
 
-    async def create(self, rule, connection_id: UUID, actor: str) -> UUID: ...
+    async def create(self, rule: ToolRule, connection_id: UUID, actor: str) -> UUID: ...
 
-    async def update(self, rule_id: UUID, rule, connection_id: UUID) -> None: ...
+    async def update(self, rule_id: UUID, rule: ToolRule, connection_id: UUID) -> None: ...
 
     async def delete(self, rule_id: UUID) -> None: ...
 
     async def reorder(self, ids: list[UUID]) -> None: ...
 
 
+@dataclass(frozen=True)
+class ApiConnectionInfo:
+    """REST API bağlantısının ayarı (sır yalnızca var / yok)."""
+
+    connection_id: UUID
+    auth: str
+    auth_name: str | None
+    has_secret: bool
+    source: str
+    spec_title: str | None
+    spec_version: str | None
+
+
 class ApiConnectionRepository(Protocol):
     """REST API bağlantıları (göç 0044, ADR-051)."""
 
     async def create(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None,
-                     source: str, title: str | None, version: str | None, operations: list) -> None: ...
+                     source: str, title: str | None, version: str | None, operations: list[Operation]) -> None: ...
 
-    async def get(self, connection_id: UUID): ...
+    async def get(self, connection_id: UUID) -> ApiConnectionInfo | None: ...
 
-    async def operations(self, connection_id: UUID) -> list: ...
+    async def operations(self, connection_id: UUID) -> list[Operation]: ...
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None,
                          secret_enc: str | None) -> None: ...
@@ -146,8 +161,8 @@ class ApiBridge(Protocol):
 
     async def fetch_spec(self, url: str) -> str: ...
 
-    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str, arguments: dict
-                            ) -> tuple[str, bool]: ...
+    async def try_operation(self, tenant_id: UUID, connection_id: UUID, name: str,
+                            arguments: dict[str, Any]) -> tuple[str, bool]: ...
 
 
 class McpGateway(Protocol):

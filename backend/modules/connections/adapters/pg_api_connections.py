@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -10,21 +10,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation
+from modules.connections.ports import ApiConnectionInfo
 
 
-@dataclass(frozen=True)
-class PgApiConnectionInfo:
-    connection_id: UUID
-    auth: str
-    auth_name: str | None
-    has_secret: bool
-    source: str
-    spec_title: str | None
-    spec_version: str | None
-
-
-def _json(v):
-    return v if v is None or isinstance(v, dict | list) else json.loads(v)
+def _json(v: Any) -> Any:
+    """JSONB sütunu: psycopg çözülmüş değer ya da metin verir."""
+    return json.loads(v) if isinstance(v, str | bytes | bytearray) else v
 
 
 class PgApiConnectionRepository:
@@ -50,19 +41,20 @@ class PgApiConnectionRepository:
                  "body": json.dumps(row["body"], ensure_ascii=False) if row["body"] is not None else None,
                  "br": row["body_required"], "k": row["kind"], "pos": i})
 
-    async def get(self, connection_id: UUID) -> PgApiConnectionInfo | None:
+    async def get(self, connection_id: UUID) -> ApiConnectionInfo | None:
         row = (await self._s.execute(text("""
             SELECT connection_id, auth, auth_name, secret_enc IS NOT NULL AS has_secret, source, spec_title,
                    spec_version FROM api_connections WHERE tenant_id = :t AND connection_id = :c"""),
             {"t": self._t, "c": connection_id})).first()
-        return PgApiConnectionInfo(*row) if row else None
+        return ApiConnectionInfo(*row) if row else None
 
     async def operations(self, connection_id: UUID) -> list[Operation]:
         rows = await self._s.execute(text("""
             SELECT name, method, path, description, params, body, body_required, kind FROM api_operations
              WHERE tenant_id = :t AND connection_id = :c ORDER BY position, name"""),
             {"t": self._t, "c": connection_id})
-        return [api_tools.from_row({**r._mapping, "params": _json(r.params), "body": _json(r.body)}) for r in rows]
+        return [api_tools.from_row({**r, "params": _json(r["params"]), "body": _json(r["body"])})
+                for r in rows.mappings()]
 
     async def set_secret(self, connection_id: UUID, auth: str, auth_name: str | None, secret_enc: str | None) -> None:
         await self._s.execute(text("""
