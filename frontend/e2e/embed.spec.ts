@@ -89,7 +89,8 @@ test("gömme: ayar → sunucuda belirteç → izinli sayfada sohbet; izinsiz say
   // İzinsiz adres: aynı belirteçle bile iframe içeriği yüklenmez (CSP frame-ancestors)
   await page.goto(`${denied.origin}/`)
   await expect(page.locator('iframe[title="Asistan"]')).toBeAttached()
-  await page.waitForTimeout(1500)
+  // Sayfanın load olayı alt çerçevelerin yüklenmesini (engellenen dahil) bekler: sabit bekleme yok
+  await page.waitForLoadState("load")
   await expect(page.frameLocator('iframe[title="Asistan"]').getByLabel("Sorunu yaz")).toHaveCount(0)
   allowed.server.close()
   denied.server.close()

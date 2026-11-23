@@ -66,14 +66,13 @@ function GuardrailsForm({
   const activeCount = Object.values(entities).filter((e) => e.enabled).length + custom.length
   const set = (patch: Partial<GuardrailsInput>) => setInput((cur) => ({ ...cur, ...patch }))
 
-  async function onSave() {
-    try {
-      await save.mutateAsync(input)
-      toast.success(input.enabled ? t("Koruma kuralları uygulandı.") : t("Koruma kuralları kapatıldı."))
-      onSaved?.()
-    } catch {
-      // hata aşağıda gösterilir
-    }
+  function onSave() {
+    save.mutate(input, {
+      onSuccess: () => {
+        toast.success(input.enabled ? t("Koruma kuralları uygulandı.") : t("Koruma kuralları kapatıldı."))
+        onSaved?.()
+      },
+    })
   }
 
   return (

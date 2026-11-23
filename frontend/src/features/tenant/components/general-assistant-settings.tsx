@@ -35,13 +35,15 @@ function GeneralAssistantForm({ data }: { data: GeneralAssistant }) {
   const textId = useId()
   const dirty = enabled !== data.enabled || instructions.trim() !== data.instructions
 
-  async function onSave() {
-    try {
-      await save.mutateAsync({ enabled, instructions: instructions.trim() })
-      toast.success(enabled ? t("Genel asistan ayarı kaydedildi.") : t("Genel asistan kapatıldı."))
-    } catch {
-      // hata aşağıda
-    }
+  function onSave() {
+    save.mutate(
+      { enabled, instructions: instructions.trim() },
+      {
+        onSuccess: () => {
+          toast.success(enabled ? t("Genel asistan ayarı kaydedildi.") : t("Genel asistan kapatıldı."))
+        },
+      }
+    )
   }
 
   return (

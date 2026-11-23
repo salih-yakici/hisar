@@ -33,6 +33,7 @@ import { PublishRulesSettings } from "@/features/tenant/components/publish-rules
 import { SsoWizard } from "@/features/tenant/components/sso-wizard"
 import { TimezoneSettings } from "@/features/tenant/components/timezone-settings"
 import { getRouteApi } from "@tanstack/react-router"
+import { useFocusShortcut } from "./use-focus-shortcut"
 
 const route = getRouteApi("/_app/settings")
 
@@ -59,17 +60,7 @@ export function SettingsPage() {
   const results = searchSettings(query, perms)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")
-      // Ctrl/⌘+K (WCAG 2.1.4: tek tuş değil); tarayıcının adres çubuğu araması preventDefault ile açılmaz
-      if (e.key.toLowerCase() !== "k" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || typing) return
-      e.preventDefault()
-      searchRef.current?.focus()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [])
+  useFocusShortcut(searchRef)
 
   useEffect(() => {
     if (!hash || query) return

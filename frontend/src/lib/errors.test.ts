@@ -55,3 +55,31 @@ describe("şablon kataloğu nedeni (SK)", () => {
     expect(errorMessage(e)).toMatch(/katalog kurallarına uymuyor.*Neden: Bilinmeyen araç: rm/)
   })
 })
+
+describe("ayrıntıdan ileti kayıt defteri (DZ5 adım 11)", () => {
+  const detail = (field: string, issue: string) => ({ field, issue })
+  it("dört eski dal aynı iletiyi verir", () => {
+    expect(errorMessage(new ApiError(429, "key_create_limit", "r", [detail("limit", "5")]))).toContain("(5 anahtar)")
+    expect(errorMessage(new ApiError(400, "content_blocked", "r", [detail("rule", "IBAN")]))).toBe(
+      "Mesajın kurumun koruma kuralına takıldı: IBAN. Bu bilgiyi çıkarıp tekrar dene."
+    )
+    expect(errorMessage(new ApiError(400, "content_blocked", "r", [detail("rule", "GUARD_TEHDIT")]))).toContain(
+      "(tehdit içeriği)"
+    )
+    expect(
+      errorMessage(
+        new ApiError(409, "sandbox_domain_limit_reached", "r", [
+          detail("limit", "100"),
+          detail("current", "99"),
+          detail("adding", "3"),
+        ])
+      )
+    ).toContain("İzin listesi sınırı 100 alan adı; listede 99 var, 3 yeni")
+    expect(errorMessage(new ApiError(422, "template_invalid", "r", [detail("reason", "x")]))).toContain("Neden: x")
+  })
+
+  it("avatar sınırları sabitten, ayrıntısız kodda düz ileti", () => {
+    expect(errorMessage(new ApiError(413, "avatar_too_large", "r"))).toBe("Görsel çok büyük. En fazla 1 MB yükle.")
+    expect(errorMessage(new ApiError(409, "key_create_limit", "r"))).toBe(ERROR_MESSAGES.key_create_limit)
+  })
+})

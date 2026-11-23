@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, useEffectEvent } from "react"
 import { HistoryIcon, PlusIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -310,17 +310,19 @@ function TargetChat({
   const { activeId, open, startNew } = chat
 
   // URL → sohbet: geçmişten başka konuşma seçildi ya da "Yeni sohbet"
-  useEffect(() => {
-    if (conversationId === activeId) return
-    if (conversationId === null) startNew()
-    else open(conversationId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca URL değişince
-  }, [conversationId])
-  // Sohbet → URL: ilk gönderimde açılan konuşma
-  useEffect(() => {
-    if (activeId !== null && activeId !== conversationId) onActive(activeId)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca yeni konuşma açılınca
-  }, [activeId])
+  // Tepkisel girdi yalnızca URL'deki konuşma: activeId, open ve startNew olayın içinde son hâliyle okunur
+  // (open / startNew her çizimde yeni fonksiyon; bağımlılık olsalar konuşma her çizimde yeniden açılırdı)
+  const followUrl = useEffectEvent((id: string | null) => {
+    if (id === activeId) return
+    if (id === null) startNew()
+    else open(id)
+  })
+  useEffect(() => followUrl(conversationId), [conversationId])
+  // Sohbet → URL: ilk gönderimde açılan konuşma; tepkisel girdi yalnızca açık konuşma
+  const writeUrl = useEffectEvent((id: string | null) => {
+    if (id !== null && id !== conversationId) onActive(id)
+  })
+  useEffect(() => writeUrl(activeId), [activeId])
 
   if (chat.initialTurns === undefined) {
     return chat.detail.isError ? (

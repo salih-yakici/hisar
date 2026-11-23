@@ -59,15 +59,17 @@ export function EvalPanel({
   const [repeats, setRepeats] = useState(1)
   const [recordQuestion, setRecordQuestion] = useState<string | undefined>()
 
-  async function startRun() {
-    try {
-      const run = await start.mutateAsync({ assistantId, draft, target, repeats })
-      setSelected(run.id)
-      setTab("results")
-      setAccepted(0)
-    } catch {
-      // hata RunBar'da
-    }
+  function startRun() {
+    start.mutate(
+      { assistantId, draft, target, repeats },
+      {
+        onSuccess: (run) => {
+          setSelected(run.id)
+          setTab("results")
+          setAccepted(0)
+        },
+      }
+    )
   }
 
   if (cases.isPending || runs.isPending) return <LoadingSkeleton rows={3} />

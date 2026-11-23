@@ -71,16 +71,15 @@ function PublishRulesForm({ data }: { data: PublishRules }) {
     setFlags(flagsOf(data))
   }
 
-  async function onSave() {
-    try {
-      const saved = await save.mutateAsync(next)
-      if (isPendingApproval(saved)) {
-        toast.info(pendingApprovalMessage())
-        reset()
-      } else toast.success(t("Yayın kuralları kaydedildi."))
-    } catch {
-      // hata aşağıda
-    }
+  function onSave() {
+    save.mutate(next, {
+      onSuccess: (saved) => {
+        if (isPendingApproval(saved)) {
+          toast.info(pendingApprovalMessage())
+          reset()
+        } else toast.success(t("Yayın kuralları kaydedildi."))
+      },
+    })
   }
 
   return (

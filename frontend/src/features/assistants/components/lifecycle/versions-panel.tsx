@@ -73,16 +73,21 @@ function VersionDetail({ assistant, version }: { assistant: Assistant; version: 
     collection_ids: assistant.collection_ids,
   })
 
-  async function onRestore() {
-    try {
-      const saved = await restore.mutateAsync({ id: assistant.id, version })
-      toast.success(
-        t("v{{from}} geri yüklendi; v{{version}} olarak yayında.", { from: version, version: saved.published_version })
-      )
-      setConfirming(false)
-    } catch {
-      // hata aşağıda
-    }
+  function onRestore() {
+    restore.mutate(
+      { id: assistant.id, version },
+      {
+        onSuccess: (saved) => {
+          toast.success(
+            t("v{{from}} geri yüklendi; v{{version}} olarak yayında.", {
+              from: version,
+              version: saved.published_version,
+            })
+          )
+          setConfirming(false)
+        },
+      }
+    )
   }
 
   return (

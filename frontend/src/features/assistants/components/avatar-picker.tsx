@@ -9,10 +9,11 @@ import { errorMessage } from "@/lib/errors"
 import { k, translate } from "@/lib/i18n"
 import { InlineError } from "@/components/shared/inline-error"
 import { blobUrl } from "@/lib/download"
+import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
 
-const MAX_MB = 1
+const MAX_MB = AVATAR_MAX_MB
 const MAX_BYTES = MAX_MB * 1024 * 1024
-const MIN_SIDE = 256
+const MIN_SIDE = AVATAR_MIN_SIDE
 const MAX_ASPECT = 1.25
 const TYPES = ["image/png", "image/jpeg", "image/webp"]
 

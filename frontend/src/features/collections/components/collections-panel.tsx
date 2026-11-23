@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useEffectEvent } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
@@ -47,10 +47,11 @@ export function CollectionsPanel({
   const [archived, setArchived] = useState(false) // YT3: arşivdekiler ayrı görünüm (yalnızca düzenleyen görür)
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const openDialog = () => setDialog((d) => ({ open: true, session: d.session + 1 }))
-  useEffect(() => {
+  // Adresteki ?create bir kez okunur (diyalog durumu başlatıcıda kuruldu); rota bildirimi olay, son hâliyle
+  const createOpened = useEffectEvent(() => {
     if (openCreate) onCreateOpened?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ilk çizimde (açılış bildirimi bir kez)
-  }, [])
+  })
+  useEffect(() => createOpened(), [])
 
   let content
   if (collections.isPending) content = <LoadingSkeleton rows={3} />

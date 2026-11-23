@@ -29,13 +29,12 @@ function TimezoneForm({ current }: { current: string }) {
   const [zone, setZone] = useState(current)
   const selectId = useId()
 
-  async function onSave() {
-    try {
-      await save.mutateAsync(zone)
-      toast.success(t("Saat dilimi kaydedildi; görevler yeni dilimle yeniden kuruluyor."))
-    } catch {
-      // hata aşağıda
-    }
+  function onSave() {
+    save.mutate(zone, {
+      onSuccess: () => {
+        toast.success(t("Saat dilimi kaydedildi; görevler yeni dilimle yeniden kuruluyor."))
+      },
+    })
   }
 
   return (

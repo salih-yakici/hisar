@@ -26,14 +26,16 @@ export function SuggestionPanel({
   const [items, setItems] = useState<EvalCase[] | null>(null)
   const [picked, setPicked] = useState<Set<number>>(new Set())
 
-  async function run() {
-    try {
-      const found = await suggest.mutateAsync({ assistantId, existing })
-      setItems(found)
-      setPicked(new Set(found.map((_, i) => i)))
-    } catch {
-      // hata aşağıda
-    }
+  function run() {
+    suggest.mutate(
+      { assistantId, existing },
+      {
+        onSuccess: (found) => {
+          setItems(found)
+          setPicked(new Set(found.map((_, i) => i)))
+        },
+      }
+    )
   }
 
   function add() {

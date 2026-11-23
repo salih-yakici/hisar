@@ -183,7 +183,15 @@ export async function signInInvited(page: Page, email: string, password: string,
       await page.goto("/welcome")
       await page.getByRole("link", { name: "Giriş yap" }).first().click()
     } else {
-      await page.waitForTimeout(1_000)
+      // Keycloak sayfası henüz çizilmedi: bilinen bir alan ya da portal görünene kadar koşullu bekle
+      await expect
+        .poll(
+          async () =>
+            (await onApp.isVisible()) ||
+            (await page.locator("#password-new, #firstName, #password, #username").first().isVisible()),
+          { timeout: 10_000 }
+        )
+        .toBe(true)
     }
   }
   await expect(onApp).toBeVisible({ timeout: 30_000 })

@@ -21,8 +21,5 @@
     "wizardSchema .max(64)": 1,
     "wizardSchema .max(80)": 1,
     "wizardSchema k(\"…\") rakam": 11
-  },
-  "lib/errors.ts": {
-    "ERROR_MESSAGES k(\"…\") rakam": 3
   }
 }

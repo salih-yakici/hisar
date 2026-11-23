@@ -67,26 +67,30 @@ export function CaseEditor({
     setDirty(true)
   }
 
-  async function onSave() {
-    try {
-      const saved = await save.mutateAsync({ assistantId, cases: rows.map(fromRow) })
-      setRows(saved.map(toRow))
-      setDirty(false)
-      toast.success(t("Soru seti kaydedildi ({{count}} soru).", { count: saved.length }))
-    } catch {
-      // hata aşağıda
-    }
+  function onSave() {
+    save.mutate(
+      { assistantId, cases: rows.map(fromRow) },
+      {
+        onSuccess: (saved) => {
+          setRows(saved.map(toRow))
+          setDirty(false)
+          toast.success(t("Soru seti kaydedildi ({{count}} soru).", { count: saved.length }))
+        },
+      }
+    )
   }
 
-  async function onImport(file: File) {
-    try {
-      const imported = await importer.mutateAsync({ assistantId, file })
-      setRows((cur) => [...cur, ...imported.map((c, i) => toRow(c, cur.length + i))])
-      setDirty(true)
-      toast.success(t("{{count}} soru eklendi; gözden geçirip kaydet.", { count: imported.length }))
-    } catch {
-      // hata aşağıda
-    }
+  function onImport(file: File) {
+    importer.mutate(
+      { assistantId, file },
+      {
+        onSuccess: (imported) => {
+          setRows((cur) => [...cur, ...imported.map((c, i) => toRow(c, cur.length + i))])
+          setDirty(true)
+          toast.success(t("{{count}} soru eklendi; gözden geçirip kaydet.", { count: imported.length }))
+        },
+      }
+    )
   }
 
   function downloadTemplate() {

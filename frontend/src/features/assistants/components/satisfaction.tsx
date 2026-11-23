@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 
 import { formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
@@ -36,7 +36,13 @@ export function Satisfaction({ insights, candidates }: { insights: AssistantInsi
       </div>
       {total === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {t("Bu dönemde geri bildirim yok. Kullanıcılar sohbette cevabın altındaki 👍 / 👎 ile verir.")}
+          <Trans
+            i18nKey="Bu dönemde geri bildirim yok. Kullanıcılar sohbette cevabın altındaki <up/> / <down/> ile verir."
+            components={{
+              up: <ThumbsUpIcon aria-label={t("Beğendim")} className="inline size-3.5 align-[-2px]" />,
+              down: <ThumbsDownIcon aria-label={t("Beğenmedim")} className="inline size-3.5 align-[-2px]" />,
+            }}
+          />
         </p>
       ) : (
         <div className="flex flex-col gap-3">

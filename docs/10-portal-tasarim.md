@@ -792,7 +792,9 @@ Pazaryeri kurulu ajanının erişimi yalnızca API'de (`PUT /marketplace/install
 
 1. **Anahtar bir kez gösterilir.** Sonra maskeli. Kullanıcıya açıkça söyle.
 2. **Uzun işler engellemez.** Yükleme sonrası durum pollanır, ekran kilitlenmez.
-3. **Hata kodu → mesaj.** Eşleme tek dosyada (`lib/errors.ts`, seçili dile çevrilir), ham kod gösterilmez.
+3. **Hata kodu → mesaj.** Eşleme `lib/errors.ts` kayıt defterinde (seçili dile çevrilir), alan mesajları `lib/errors-*.ts`;
+   ayrıntıdan ileti kuran kodlar `code → (ayrıntı) => ileti` kaydıyla (`lib/error-details.ts`, alan dosyaları kendi kaydını katar).
+   Ham kod gösterilmez.
 4. **Boş durumlar yönlendirir.** "Koleksiyon yok" değil, "İlk koleksiyonunu
    oluştur" + buton + ne işe yaradığının bir cümlelik açıklaması.
 5. **Doğrulanmış / özel ayrımı görünür.** Rozet ile; sorumluluk sınırını çizer.

@@ -5,9 +5,11 @@
  */
 import { ApiError } from "@/lib/api-error"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
-import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
+import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
+import { type DetailMessage, readDetail } from "@/lib/error-details"
+import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
 
 export const ERROR_MESSAGES: Record<string, string> = {
   // oturum ve kimlik
@@ -118,7 +120,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   eval_no_documents: k("Asistanın bağlı koleksiyonlarında hazır doküman yok. Önce doküman yükle ve asistana bağla."),
   eval_suggestion_failed: k("Soru önerisi üretilemedi. Biraz sonra tekrar dene."),
   unsupported_eval_file: k("Dosya okunamadı. Excel (.xlsx) ya da CSV yükle; şablonu indirip kullanabilirsin."),
-  tool_limit_reached: k("Bir asistana en fazla 6 araç verilebilir. Birkaç aracı kaldır."),
+  tool_limit_reached: k("Asistanın araç sınırına ulaştın. Birkaç aracı kaldır."),
   template_not_found: k("Bu şablon artık katalogda yok. Sayfayı yenileyip başka bir şablon seç."),
   collection_not_found: k(
     "Seçtiğin koleksiyonlardan biri bulunamadı; silinmiş olabilir. Listeyi yenileyip tekrar seç."
@@ -132,8 +134,8 @@ export const ERROR_MESSAGES: Record<string, string> = {
   model_not_allowed: k("Bu anahtar yalnızca bağlı olduğu gömülü asistanı çağırabilir."),
   eval_candidate_closed: k("Bu aday zaten değerlendirildi. Listeyi yenile."),
   attachment_budget_full: k("Bu sohbetteki dosyalar sınıra ulaştı. Dosyayı yeni bir sohbette ekle."),
-  avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; en az 256×256, kareye yakın bir görsel seç."),
-  avatar_too_large: k("Görsel çok büyük. En fazla 1 MB yükle."),
+  avatar_invalid: k("Avatar geçersiz. PNG, JPEG ya da WebP; büyük ve kareye yakın bir görsel seç."),
+  avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
   // kurum SSO'su (ADR-034)
@@ -341,51 +343,53 @@ export function guardRuleLabel(rule: string): string {
   return GUARD_RULES[rule] ? translate(GUARD_RULES[rule]) : rule
 }
 
-export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.code === "key_create_limit") {
-    const limit = error.details.find((d) => d.field === "limit")?.issue
-    if (limit)
-      return translate(
-        "Günlük API anahtarı oluşturma sınırını ({{limit}} anahtar) aştın. Sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.",
-        { limit }
-      )
-  }
-  if (error instanceof ApiError && error.code === "content_blocked") {
-    const rule = error.details.find((d) => d.field === "rule")?.issue
-    if (rule?.startsWith("GUARD_")) {
+/** Ayrıntıdan ileti kuran kodlar: çekirdek kayıtlar + alan dosyalarının kayıtları (tek kayıt defteri). */
+const DETAIL_MESSAGES: Record<string, DetailMessage> = {
+  key_create_limit: (detail) => {
+    const limit = detail("limit")
+    return limit
+      ? translate(
+          "Günlük API anahtarı oluşturma sınırını ({{limit}} anahtar) aştın. Sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste.",
+          { limit }
+        )
+      : null
+  },
+  content_blocked: (detail) => {
+    const rule = detail("rule")
+    if (rule?.startsWith("GUARD_"))
       return translate(
         "Asistanın cevabı koruma kuralına takıldı ({{rule}}) ve gösterilmedi. Soruyu farklı biçimde sor.",
         {
           rule: guardRuleLabel(rule),
         }
       )
-    }
-    if (rule) {
-      return translate("Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.", {
-        rule: guardRuleLabel(rule),
-      })
-    }
-  }
-  // İzin listesi sınırı (IE): toplam uzunluk ya da sayı (listedeki ve eklenmek istenen)
-  if (error instanceof ApiError && error.code === "sandbox_domain_limit_reached") {
-    const get = (field: string) => error.details.find((d) => d.field === field)?.issue
-    if (get("reason") === "size")
-      return translate(
-        "İzin listesi çok uzun: alan adlarının toplam uzunluğu sınırı aşıyor. Uzun adlar yerine joker kullan (*.firma.com.tr) ya da kullanılmayanları kaldır."
-      )
-    const [limit, current, adding] = [get("limit"), get("current"), get("adding")]
-    if (limit && current && adding)
-      return translate(
-        "İzin listesi sınırı {{limit}} alan adı; listede {{current}} var, {{adding}} yeni alan adı eklenmek istendi. Hiçbiri eklenmedi: listeyi kısalt ya da kullanılmayanları kaldır.",
-        { limit, current, adding }
-      )
-  }
+    return rule
+      ? translate("Mesajın kurumun koruma kuralına takıldı: {{rule}}. Bu bilgiyi çıkarıp tekrar dene.", {
+          rule: guardRuleLabel(rule),
+        })
+      : null
+  },
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
-  if (error instanceof ApiError && (error.code === "template_invalid" || error.code === "template_audience_invalid")) {
-    const reason = error.details.find((d) => d.field === "reason")?.issue
-    if (reason) return translate("{{message}} Neden: {{reason}}", { message: messageForCode(error.code), reason })
+  template_invalid: templateReason("template_invalid"),
+  template_audience_invalid: templateReason("template_audience_invalid"),
+  avatar_too_large: () => translate("Görsel çok büyük. En fazla {{max}} MB yükle.", { max: AVATAR_MAX_MB }),
+  avatar_invalid: () =>
+    translate("Avatar geçersiz. PNG, JPEG ya da WebP; en az {{min}}×{{min}}, kareye yakın bir görsel seç.", {
+      min: AVATAR_MIN_SIDE,
+    }),
+  ...SANDBOX_DETAIL_MESSAGES,
+}
+
+function templateReason(code: string): DetailMessage {
+  return (detail) => {
+    const reason = detail("reason")
+    return reason ? translate("{{message}} Neden: {{reason}}", { message: messageForCode(code), reason }) : null
   }
-  return messageForCode(error instanceof ApiError ? error.code : "unexpected_error")
+}
+
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return messageForCode("unexpected_error")
+  return DETAIL_MESSAGES[error.code]?.(readDetail(error), error) ?? messageForCode(error.code)
 }
 
 /** Destek talebinde verilecek iz: kullanıcıya küçük yazıyla gösterilir. */

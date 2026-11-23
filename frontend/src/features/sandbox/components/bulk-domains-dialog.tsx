@@ -50,14 +50,16 @@ export function BulkDomainsDialog({ kind }: { kind: DomainKind }) {
     add.reset()
   }
 
-  async function onSubmit() {
-    try {
-      const done = await add.mutateAsync({ domains, note: note.trim() || undefined, kind })
-      setResult(done)
-      if (done.added.length > 0) toast.success(t("{{count}} alan adı eklendi.", { count: done.added.length }))
-    } catch {
-      // hata pencerede
-    }
+  function onSubmit() {
+    add.mutate(
+      { domains, note: note.trim() || undefined, kind },
+      {
+        onSuccess: (done) => {
+          setResult(done)
+          if (done.added.length > 0) toast.success(t("{{count}} alan adı eklendi.", { count: done.added.length }))
+        },
+      }
+    )
   }
 
   return (

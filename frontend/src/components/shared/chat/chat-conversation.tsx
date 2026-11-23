@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
 import type { FormEvent, KeyboardEvent, ReactNode } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
@@ -150,14 +150,16 @@ export function ChatConversation({
       restore(last.attachments ?? [])
     }
   }
+  // Esc, süren koşuyu durdurur: dinleyici yalnızca koşu sürerken; durdurma olayı son hâliyle okunur
+  const onEscape = useEffectEvent(() => stop())
   useEffect(() => {
     if (!pending) return
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") stop()
+      if (e.key === "Escape") onEscape()
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  })
+  }, [pending])
   /** Durdurulan turun sorusu geçmişte kalmaz (cevabı yok): yeni gönderim onun yerine geçer. */
   const settled = () => (stopped && turns[turns.length - 1]?.role === "user" ? turns.slice(0, -1) : turns)
 

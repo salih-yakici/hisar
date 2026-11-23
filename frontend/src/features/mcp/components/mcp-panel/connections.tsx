@@ -99,7 +99,7 @@ export function Connections({ onAdd }: { onAdd: () => void }) {
                       : t("Başvuru: {{date}}", { date: formatDate(c.created_at) })}
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {c.status === "approved" && (
                 <Button
                   size="sm"

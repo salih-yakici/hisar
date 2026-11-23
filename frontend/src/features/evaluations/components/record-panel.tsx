@@ -29,15 +29,17 @@ export function RecordPanel({
   const [last, setLast] = useState<EvalRecord | null>(null)
   const record = useRecordEvalCase()
 
-  async function run() {
-    try {
-      const r = await record.mutateAsync({ assistantId, question })
-      setLast(r)
-      onAdd(r.case)
-      setQuestion("")
-    } catch {
-      // hata aşağıda
-    }
+  function run() {
+    record.mutate(
+      { assistantId, question },
+      {
+        onSuccess: (r) => {
+          setLast(r)
+          onAdd(r.case)
+          setQuestion("")
+        },
+      }
+    )
   }
 
   return (

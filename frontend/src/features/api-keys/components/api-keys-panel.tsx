@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useEffectEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
@@ -22,10 +22,11 @@ export function ApiKeysPanel({
 }) {
   const keys = useApiKeys()
   const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
-  useEffect(() => {
+  // Adresteki ?create bir kez okunur (diyalog durumu başlatıcıda kuruldu); rota bildirimi olay, son hâliyle
+  const createOpened = useEffectEvent(() => {
     if (openCreate) onCreateOpened?.()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ilk çizimde (açılış bildirimi bir kez)
-  }, [])
+  })
+  useEffect(() => createOpened(), [])
   const createButtonRef = useRef<HTMLButtonElement>(null)
   const openDialog = () => setDialog((d) => ({ open: true, session: d.session + 1 }))
 

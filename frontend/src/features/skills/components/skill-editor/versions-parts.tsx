@@ -131,16 +131,21 @@ function SkillVersionDetail({ skill, version }: { skill: TenantSkill; version: n
   if (detail.isPending) return <LoadingSkeleton rows={3} />
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
 
-  async function onRestore() {
-    try {
-      const saved = await restore.mutateAsync({ slug: skill.slug, version })
-      toast.success(
-        t("v{{from}} geri yüklendi; v{{version}} olarak yayında.", { from: version, version: saved.published_version })
-      )
-      setConfirming(false)
-    } catch {
-      // hata aşağıda
-    }
+  function onRestore() {
+    restore.mutate(
+      { slug: skill.slug, version },
+      {
+        onSuccess: (saved) => {
+          toast.success(
+            t("v{{from}} geri yüklendi; v{{version}} olarak yayında.", {
+              from: version,
+              version: saved.published_version,
+            })
+          )
+          setConfirming(false)
+        },
+      }
+    )
   }
 
   return (

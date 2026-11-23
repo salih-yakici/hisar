@@ -73,26 +73,28 @@ function PublishSkillDialog({
   const [note, setNote] = useState("")
   const noteId = useId()
 
-  async function onPublish() {
-    try {
-      const saved = await publish.mutateAsync({ slug: skill.slug, note: note.trim() })
-      if (isPendingApproval(saved)) {
-        toast.info(pendingApprovalMessage())
-        setNote("")
-        onOpenChange(false)
-        return
+  function onPublish() {
+    publish.mutate(
+      { slug: skill.slug, note: note.trim() },
+      {
+        onSuccess: (saved) => {
+          if (isPendingApproval(saved)) {
+            toast.info(pendingApprovalMessage())
+            setNote("")
+            onOpenChange(false)
+            return
+          }
+          toast.success(
+            t("“{{name}}” v{{version}} yayında. Bu skill'i kullanan asistanlar yeniden yayınlanınca bu sürüme geçer.", {
+              name: saved.title,
+              version: saved.published_version,
+            })
+          )
+          setNote("")
+          onOpenChange(false)
+        },
       }
-      toast.success(
-        t("“{{name}}” v{{version}} yayında. Bu skill'i kullanan asistanlar yeniden yayınlanınca bu sürüme geçer.", {
-          name: saved.title,
-          version: saved.published_version,
-        })
-      )
-      setNote("")
-      onOpenChange(false)
-    } catch {
-      // hata aşağıda
-    }
+    )
   }
 
   return (

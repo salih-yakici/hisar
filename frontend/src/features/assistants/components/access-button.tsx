@@ -47,15 +47,16 @@ function AccessForm({ assistant, onDone }: { assistant: Assistant; onDone: () =>
   const initial = levelsOf(assistant)
   const [levels, setLevels] = useState<AccessLevels>(initial)
   const dirty = (Object.keys(initial) as (keyof AccessLevels)[]).some((key) => !sameGroups(levels[key], initial[key]))
-  const submit = async () => {
-    try {
-      await save.mutateAsync({ id: assistant.id, levels })
-    } catch {
-      return
-    }
-    toast.success(t("“{{name}}” erişimi kaydedildi; hemen geçerli.", { name: assistant.name }))
-    onDone()
-  }
+  const submit = () =>
+    save.mutate(
+      { id: assistant.id, levels },
+      {
+        onSuccess: () => {
+          toast.success(t("“{{name}}” erişimi kaydedildi; hemen geçerli.", { name: assistant.name }))
+          onDone()
+        },
+      }
+    )
   return (
     <div className="flex flex-col gap-5">
       <DialogHeader>

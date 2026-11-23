@@ -1,4 +1,4 @@
-import { useTranslation } from "react-i18next"
+import { Trans, useTranslation } from "react-i18next"
 import {
   Bar,
   CartesianGrid,
@@ -17,6 +17,7 @@ import { daysBetween } from "@/lib/dates"
 import { bucketKey } from "@/lib/series"
 import type { AssistantInsights } from "../api"
 import { AXIS_TICK, GRID, TOOLTIP_STYLE } from "@/features/analytics/chart-theme"
+import { ThumbsDownIcon, ThumbsUpIcon } from "lucide-react"
 
 const pct = (v: number) => formatPercent(v)
 
@@ -80,32 +81,42 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
           {t("Ölçülen kalite ve kullanıcı memnuniyeti")}
         </h2>
         <p className="text-label text-muted-foreground" aria-live="polite">
-          {gap != null
-            ? Math.abs(gap) >= 0.15
-              ? gap > 0
-                ? t(
-                    "Ölçüm {{quality}}, kullanıcı memnuniyeti {{rate}}: {{gap}} puan fark. Değerlendirme seti kullanıcıların gerçek sorularını yansıtmıyor olabilir; paylaşılan geri bildirimleri sete ekle.",
-                    { quality: pct(quality!), rate: pct(rate!), gap: Math.round(Math.abs(gap) * 100) }
-                  )
-                : t(
-                    "Kullanıcı memnuniyeti {{rate}}, ölçüm {{quality}}: kullanıcılar ölçümden daha memnun. Değerlendirme seti gereğinden zor olabilir.",
-                    { quality: pct(quality!), rate: pct(rate!) }
-                  )
-              : t("Ölçüm {{quality}} ve kullanıcı memnuniyeti {{rate}} uyumlu.", {
-                  quality: pct(quality!),
-                  rate: pct(rate!),
-                })
-            : hasFeedback
-              ? insights.builtin
-                ? t("Bu yerleşik asistanın değerlendirme seti yok; yalnızca kullanıcı geri bildirimi gösteriliyor.")
-                : t(
-                    "Henüz ölçüm yok. Değerlendirmeyi çalıştırınca skor burada kullanıcı memnuniyetiyle karşılaştırılır."
-                  )
-              : hasQuality
-                ? t(
-                    "Bu dönemde kullanıcı geri bildirimi yok. Sohbette 👍/👎 verildikçe burada ölçümle karşılaştırılır."
-                  )
-                : t("Bu dönemde ne ölçüm ne de kullanıcı geri bildirimi var.")}
+          {gap != null ? (
+            Math.abs(gap) >= 0.15 ? (
+              gap > 0 ? (
+                t(
+                  "Ölçüm {{quality}}, kullanıcı memnuniyeti {{rate}}: {{gap}} puan fark. Değerlendirme seti kullanıcıların gerçek sorularını yansıtmıyor olabilir; paylaşılan geri bildirimleri sete ekle.",
+                  { quality: pct(quality!), rate: pct(rate!), gap: Math.round(Math.abs(gap) * 100) }
+                )
+              ) : (
+                t(
+                  "Kullanıcı memnuniyeti {{rate}}, ölçüm {{quality}}: kullanıcılar ölçümden daha memnun. Değerlendirme seti gereğinden zor olabilir.",
+                  { quality: pct(quality!), rate: pct(rate!) }
+                )
+              )
+            ) : (
+              t("Ölçüm {{quality}} ve kullanıcı memnuniyeti {{rate}} uyumlu.", {
+                quality: pct(quality!),
+                rate: pct(rate!),
+              })
+            )
+          ) : hasFeedback ? (
+            insights.builtin ? (
+              t("Bu yerleşik asistanın değerlendirme seti yok; yalnızca kullanıcı geri bildirimi gösteriliyor.")
+            ) : (
+              t("Henüz ölçüm yok. Değerlendirmeyi çalıştırınca skor burada kullanıcı memnuniyetiyle karşılaştırılır.")
+            )
+          ) : hasQuality ? (
+            <Trans
+              i18nKey="Bu dönemde kullanıcı geri bildirimi yok. Sohbette <up/>/<down/> verildikçe burada ölçümle karşılaştırılır."
+              components={{
+                up: <ThumbsUpIcon aria-label={t("Beğendim")} className="inline size-3.5 align-[-2px]" />,
+                down: <ThumbsDownIcon aria-label={t("Beğenmedim")} className="inline size-3.5 align-[-2px]" />,
+              }}
+            />
+          ) : (
+            t("Bu dönemde ne ölçüm ne de kullanıcı geri bildirimi var.")
+          )}
         </p>
       </div>
       {(hasFeedback || hasQuality) && (

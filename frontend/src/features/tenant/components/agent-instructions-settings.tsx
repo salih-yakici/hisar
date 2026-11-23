@@ -33,13 +33,12 @@ function AgentInstructionsForm({ data }: { data: AgentSettings }) {
   const helpId = useId()
   const dirty = instructions.trim() !== data.instructions
 
-  async function onSave() {
-    try {
-      await save.mutateAsync(instructions.trim())
-      toast.success(t("Kurum talimatı kaydedildi; bütün asistanlarına uygulanır."))
-    } catch {
-      // hata aşağıda
-    }
+  function onSave() {
+    save.mutate(instructions.trim(), {
+      onSuccess: () => {
+        toast.success(t("Kurum talimatı kaydedildi; bütün asistanlarına uygulanır."))
+      },
+    })
   }
 
   return (
