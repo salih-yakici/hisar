@@ -24,6 +24,7 @@ from modules.harness.contract import WEBHOOK_QUEUE
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.harness.workflows.events import HarnessEvents
 from modules.harness.workflows.webhook import WebhookWorkflows
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.contract import INGEST_QUEUE, ingest_job, ingest_job_id
@@ -125,7 +126,8 @@ async def test_ingest_workflow_indexes_or_fails_without_content_in_dbos(app_engi
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     workflow = fresh(IngestWorkflows, IngestService(PgTenantJobScope(sessions, PgAuditLog), _Store(fail), _Embedder(),
-                                                    _Gauge(), PgTenantLimits(sessions, DEFAULTS), Throttle(32, 0, 20)),
+                                                    _Gauge(), PgTenantLimits(sessions, DEFAULTS), Throttle(32, 0, 20),
+                                                    parse),
                      PgAuditLog)
     async with running(INGEST_APP, app_engine, INGEST_QUEUE, workflow):
         did = await _upload(sessions, client, acme)

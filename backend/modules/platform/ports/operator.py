@@ -18,6 +18,10 @@ from modules.platform.domain.sso_groups import SsoLink, SsoRule
 class TenantRealms(Protocol):
     """Kurum başına Keycloak realm'i (YT1, ADR-092) — hepsi idempotent (saga adımları)."""
 
+    def realm_name(self, slug: str) -> str:
+        """Kurumun realm adı (denetim ayrıntısı için)."""
+        ...
+
     async def ensure(self, slug: str, tenant_id: UUID, display_name: str) -> list[str]:
         """Realm yoksa şablondan açar, her durumda eşitler; değişiklik listesi (değer yok)."""
         ...

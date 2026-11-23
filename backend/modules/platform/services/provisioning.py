@@ -5,7 +5,6 @@ from uuid import UUID
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
-from hisar_core.org_token import realm_of_slug
 from modules.platform.contract import Notice, Tenant, TenantStatus, notify_job
 from modules.platform.ports import PlatformScope, ProvisioningLock, TeamAdmin, TenantDirectory, TenantRealms
 from modules.platform.services.realm_members import seed_default_roles
@@ -109,7 +108,7 @@ class ProvisioningService:
             if not await uow.tenants.transition({TenantStatus.PROVISIONING}, TenantStatus.ACTIVE):
                 raise AppError("invalid_tenant_status", 409, "Kurulum sırasında kiracı durumu değişti")
             await uow.audit.append("tenant.activated", resource=tenant.slug,
-                                   detail={"by": actor, "realm": realm_of_slug(tenant.slug),
+                                   detail={"by": actor, "realm": self._realms.realm_name(tenant.slug),
                                            "litellm_team_id": team_id})
             for owner in owners:   # onay e-postası etkinleşmeyle aynı transaction'da kuyrukta (H17)
                 await uow.jobs.enqueue(notify_job(tenant_id, Notice.TENANT_APPROVED, str(tenant_id), owner.id))

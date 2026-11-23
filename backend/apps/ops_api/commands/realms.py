@@ -7,19 +7,19 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from apps.ops_api.dependencies import (
     build_default_roles,
     build_group_projection,
+    build_ops_directory,
     build_realms,
     build_role_projection,
     build_setup_emails,
     build_sso_group_migration,
 )
-from modules.platform.adapters.pg_ops import PgOpsDirectory
 from modules.platform.contract import TenantStatus
 
 REALM_COMMANDS = ("realms-sync", "realms-setup-email")
 
 
 async def _tenants(ro_engine: AsyncEngine, tenant: str | None) -> list[dict]:
-    return [r for r in await PgOpsDirectory(ro_engine).list()
+    return [r for r in await build_ops_directory(ro_engine).list()
             if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)
             and (not tenant or str(r["tenant_id"]) == tenant or r["slug"] == tenant)]
 

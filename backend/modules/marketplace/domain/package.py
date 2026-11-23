@@ -6,15 +6,15 @@ istemez (MP §14). Mühürlenen içerik `SealedContent` (tanım + paketin skill'
 Kurallar: paketin bağlı sistem gereksinimi (`mcp`), kurumun kurulumda seçeceği `connection` türü şema alanlarıyla
 birebir (alan anahtarı = bağlantı adı); alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı).
 Talimattaki yer tutucular (MP adım 4 D1, mustache): değer `{{&alan}}`, koşullu blok `{{#alan}}…{{/alan}}` ya da
-`{{^alan}}…{{/alan}}`; anahtar şemada olmalı, HTML kaçışlı `{{alan}}` ve parça (`{{>…}}`) yok.
+`{{^alan}}…{{/alan}}`; anahtar şemada olmalı, HTML kaçışlı `{{alan}}` ve parça (`{{>…}}`) yok. Şablon okuma (mustache
+kütüphanesi) adaptörde (`adapters/mustache_tags.py`); domain yalnızca etiket listesini denetler (ANAYASA §4).
 """
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
-
-from langchain_core.utils.mustache import ChevronError, tokenize
 
 from hisar_core.errors import AppError
 from modules.harness.contract import ConfigField, ConfigSchema
@@ -26,6 +26,8 @@ MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kur
 FILE_MAX = 200_000                 # skill dosyası başına karakter
 PACKAGE_SLUG_MIN, PACKAGE_SLUG_MAX = 2, 63         # DNS etiketi
 CARD_NAME_MAX, CARD_DESCRIPTION_MAX = 120, 2000
+# Şablon metni → (etiket türü, anahtar) listesi; düz metin ve yorum dahil. Bozuk şablon ValueError.
+TagReader = Callable[[str], list[tuple[str, str]]]
 
 
 @dataclass(frozen=True)
@@ -90,9 +92,9 @@ def schema_from(raw: object) -> ConfigSchema:
 
 
 def build_package(folder_name: str, meta: dict, instructions: str | None, skills: dict[str, dict],
-                  platform_skills: frozenset[str]) -> PackageSource:
+                  platform_skills: frozenset[str], tags: TagReader) -> PackageSource:
     """Okunmuş paket → doğrulanmış kaynak. Hata `AppError(validation_error)`, nedeniyle. `skills`: ad →
-    {"md": SKILL.md, "files": {yol: metin}}."""
+    {"md": SKILL.md, "files": {yol: metin}}. `tags`: talimattaki yer tutucuları okuyan (adaptör)."""
     slug = str(meta.get("slug") or "")
     if slug != folder_name or not PACKAGE_SLUG_MIN <= len(slug) <= PACKAGE_SLUG_MAX or set(slug) - SLUG_CHARS \
             or slug[0] == "-":
@@ -124,19 +126,21 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
             skill_from_md(name, skill["md"], skill["files"], source=f"marketplace:{slug}")
         except ValueError as exc:
             raise _bad(f"skills/{name}: {exc}") from None
-    definition = _definition(meta.get("definition") or {}, instructions, schema, platform_skills | frozenset(skills))
+    definition = _definition(meta.get("definition") or {}, instructions, schema, platform_skills | frozenset(skills),
+                             tags)
     return PackageSource(slug, publisher, visibility, PackageKind(kind), bool(meta.get("hide_tools", False)), version,
                          card, schema, audience, {"definition": definition.to_dict(), "skills": skills})
 
 
-def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str]) -> Definition:
+def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str],
+                tags: TagReader) -> Definition:
     if not isinstance(raw, dict) or "system_prompt" in raw:
         raise _bad("definition nesne; talimat instructions.md'de")
     if raw.get("delegates"):
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
     if instructions is None:
         raise _bad("instructions.md yok")
-    _check_placeholders(instructions, schema)
+    _check_placeholders(instructions, schema, tags)
     connections = frozenset(f.key for f in schema.fields if f.type == "connection")
     definition = Definition.from_dict({**raw, "system_prompt": instructions})
     validated = definition.validated(MAX_TOOLS, known_skills, connections)
@@ -148,11 +152,11 @@ def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known
 _PLACEHOLDER_TAGS = {"no escape", "section", "inverted section", "end"}
 
 
-def _check_placeholders(instructions: str, schema: ConfigSchema) -> None:
+def _check_placeholders(instructions: str, schema: ConfigSchema, read_tags: TagReader) -> None:
     keys = {f.key for f in schema.fields}
     try:
-        tags = [(kind, key) for kind, key in tokenize(instructions) if kind not in ("literal", "comment")]
-    except ChevronError as exc:
+        tags = [(kind, key) for kind, key in read_tags(instructions) if kind not in ("literal", "comment")]
+    except ValueError as exc:
         raise _bad(f"instructions.md yer tutucusu bozuk: {exc}") from None
     for kind, key in tags:
         if kind == "variable":

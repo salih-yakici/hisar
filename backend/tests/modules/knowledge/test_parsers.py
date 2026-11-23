@@ -3,8 +3,8 @@ import io
 
 import pytest
 
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.domain.documents.blocks import Heading, Paragraph, ParseError, Table
-from modules.knowledge.domain.documents.parsers import parse
 from modules.knowledge.domain.documents.types import DocType
 from tests.modules.knowledge.pdf_builder import scanned_pdf, text_pdf
 

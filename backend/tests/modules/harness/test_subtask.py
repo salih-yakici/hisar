@@ -5,10 +5,10 @@ import uuid
 from dataclasses import replace
 
 from modules.harness.domain.assistant import AssistantDefinition
-from modules.harness.domain.subtask import SubTaskResult, narrowed
+from modules.harness.domain.subtask import narrowed
 from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
-from modules.harness.services.subtask_tool import output_text
+from modules.harness.services.subtask_tool import SubTaskResult, output_text
 from modules.studio.contract import Definition, Skill
 from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call

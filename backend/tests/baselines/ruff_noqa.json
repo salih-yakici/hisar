@@ -41,9 +41,6 @@
   "backend/apps/portal_api/cli.py": {
     "crypto_rewrap [FBT001]": 1
   },
-  "backend/apps/portal_api/main.py": {
-    "create_app [PLR0915]": 1
-  },
   "backend/apps/portal_api/views/embed_service.py": {
     "_meta [FBT001]": 1,
     "_meta [FBT002]": 1
@@ -368,6 +365,14 @@
   "backend/modules/knowledge/adapters/dbos_ingest_queue.py": {
     "DbosIngestQueue.positions [BLE001]": 1
   },
+  "backend/modules/knowledge/adapters/parsers/office.py": {
+    "parse_docx [BLE001]": 1,
+    "parse_pptx [BLE001]": 1,
+    "parse_xlsx [BLE001]": 1
+  },
+  "backend/modules/knowledge/adapters/parsers/pdf.py": {
+    "_open [BLE001]": 1
+  },
   "backend/modules/knowledge/adapters/pg_collections.py": {
     "PgCollectionRepository.create [FBT001]": 1,
     "PgCollectionRepository.create [FBT002]": 1,
@@ -390,14 +395,6 @@
   },
   "backend/modules/knowledge/domain/chunking.py": {
     "chunk [C901]": 1
-  },
-  "backend/modules/knowledge/domain/documents/parsers/office.py": {
-    "parse_docx [BLE001]": 1,
-    "parse_pptx [BLE001]": 1,
-    "parse_xlsx [BLE001]": 1
-  },
-  "backend/modules/knowledge/domain/documents/parsers/pdf.py": {
-    "_open [BLE001]": 1
   },
   "backend/modules/knowledge/domain/documents/parsers/structure.py": {
     "_Builder._flush_footnotes [FBT001]": 1,

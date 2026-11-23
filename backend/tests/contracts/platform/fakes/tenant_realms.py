@@ -12,6 +12,9 @@ class FakeTenantRealms:
         self.roles: dict[str, dict] = {}            # slug → ad → TenantRole (hazır roller, RS)
         self.markers: dict[str, dict] = {}          # slug → realm öznitelikleri
 
+    def realm_name(self, slug):
+        return f"t-{slug}"
+
     async def list_roles(self, slug):
         return list(self.roles.setdefault(slug, {}).values())
 

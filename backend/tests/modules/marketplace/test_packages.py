@@ -9,6 +9,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.sealedbox import SealedBox, SealedBoxOpener, public_key_of
+from modules.marketplace.adapters.mustache_tags import mustache_tags
 from modules.marketplace.adapters.package_files import load_package
 from modules.marketplace.domain.package import build_package
 from modules.marketplace.ports import PackageState
@@ -25,7 +26,7 @@ META = {"slug": "deneme", "publisher": {"slug": "hisar", "name": "Hisar", "kind"
 
 
 def _build(meta=None, instructions="Talimat.", skills=None):
-    return build_package("deneme", meta or META, instructions, skills or {}, PLATFORM_SKILLS)
+    return build_package("deneme", meta or META, instructions, skills or {}, PLATFORM_SKILLS, mustache_tags)
 
 
 def test_template_package_loads_and_seals_content_only():

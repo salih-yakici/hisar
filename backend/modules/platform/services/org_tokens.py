@@ -14,8 +14,6 @@ import secrets
 import time
 from dataclasses import replace
 
-import jwt
-
 from hisar_core.errors import AppError, Shared
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import IdentityProviders, SessionStore
@@ -75,8 +73,7 @@ class OrgTokens:
         token = await self.for_session(session_id, session) if session_id and session else None
         if token is None:
             raise AppError("not_authenticated", 401, "Oturum sona erdi")
-        exp = jwt.decode(token, options={"verify_signature": False}).get("exp", 0)   # kendi aldığımız belirteç
-        return token, max(0, int(exp - self._clock()))
+        return token, max(0, int(self._idps.token_expiry(token) - self._clock()))
 
 
 def _tenant_realm(session: SessionData) -> bool:

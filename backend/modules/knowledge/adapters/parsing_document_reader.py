@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import BinaryIO
 
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.contract import DocumentUnreadable
 from modules.knowledge.domain import chunking
 from modules.knowledge.domain.documents.blocks import ParseError
-from modules.knowledge.domain.documents.parsers import parse
 from modules.knowledge.domain.documents.plain_text import to_text
 from modules.knowledge.domain.documents.types import MIME, DocType, detect
 

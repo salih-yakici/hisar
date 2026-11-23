@@ -19,7 +19,7 @@ from modules.connections.contract import (
     McpTool,
     ProvisionStatus,
 )
-from modules.connections.domain.api_tools import Operation, Request
+from modules.connections.domain.api_tools import Operation, ParseResult, Request
 from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
 from modules.platform.contract import Approvals, AuditLog, Idempotency, TenantAccount
 from modules.studio.contract import AssistantSlugs
@@ -200,6 +200,12 @@ class OAuthFlows(Protocol):
 class HostResolver(Protocol):
     async def resolve(self, host: str) -> list[str]:
         """Adın IP adresleri; çözülemezse boş liste."""
+        ...
+
+
+class SpecReader(Protocol):
+    def parse(self, text: str) -> ParseResult:
+        """OpenAPI / Swagger metni (JSON ya da YAML) → işlemler; okunamazsa `api_spec_invalid` (ADR-051)."""
         ...
 
 

@@ -1,7 +1,4 @@
 {
-  "apps/ops_api/commands/realms.py": {
-    "<module> → modules.platform.adapters.pg_ops": 1
-  },
   "apps/portal_api/api/platform/security.py": {
     "<module> → modules.platform.ports": 1
   }

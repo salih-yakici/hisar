@@ -15,7 +15,7 @@ import jwt
 
 from hisar_core.errors import AppError, Shared
 from hisar_core.jwks import JwksCache
-from hisar_core.org_token import JWT_ALGORITHMS, is_tenant_realm, issuer_realm
+from hisar_core.org_token import JWT_ALGORITHMS, is_tenant_realm, issuer_realm, realm_of_slug
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
@@ -232,4 +232,10 @@ class KeycloakIdentityProviders:
         if not self.allowed(realm):
             raise AppError(*_INVALID)
         return realm
+
+    def realm_of_slug(self, slug: str) -> str:
+        return realm_of_slug(slug)
+
+    def token_expiry(self, token: str) -> int:
+        return int(jwt.decode(token, options={"verify_signature": False}).get("exp", 0))
 

@@ -32,6 +32,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Role
 from modules.connections.adapters.http_api_bridge import HttpApiBridge
 from modules.connections.adapters.http_caller import HttpApiCaller
+from modules.connections.adapters.openapi_reader import OpenApiSpecReader
 from modules.connections.adapters.pg_bridge_store import PgApiStore
 from modules.connections.contract import ApiConnections, ApiSource
 from modules.connections.services.api_connections_service import ApiConnectionsService
@@ -89,7 +90,8 @@ async def world(scope):
         http = httpx.AsyncClient(transport=httpx.ASGITransport(app=app))
         bridge = HttpApiBridge(http, "http://api-bridge:8500", SECRET, PORTAL_TOKEN, timeout_s=30.0)
     provisioning = ConnectionProvisioning(scope.scope, gateway, {}, BOX, bridge)
-    service = ApiConnectionsService(scope.scope, bridge, FakeResolver(), BOX, StepResults(scope, provisioning))
+    service = ApiConnectionsService(scope.scope, bridge, FakeResolver(), BOX, StepResults(scope, provisioning),
+                                    OpenApiSpecReader())
     yield World(service, gateway, bridge, seen)
     if http is not None:
         await http.aclose()

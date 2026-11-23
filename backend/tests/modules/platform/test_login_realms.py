@@ -25,6 +25,9 @@ class Providers:
     def realm_of_token(self, token):
         return "hisar"
 
+    def realm_of_slug(self, slug):
+        return f"t-{slug}"
+
 
 @pytest.fixture
 def setup():

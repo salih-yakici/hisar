@@ -18,10 +18,10 @@ from hisar_core.archive import ArchiveTooLarge, bounds_from, check_archive
 from hisar_core.limits import Limit
 from modules.knowledge.domain.chunking import chunk, embedding_input
 from modules.knowledge.domain.documents.blocks import ParseError
-from modules.knowledge.domain.documents.parsers import parse
 from modules.knowledge.domain.documents.types import detect
 from modules.knowledge.ports import (
     ClaimedDocument,
+    DocumentParser,
     Embedder,
     LoadGauge,
     ObjectStore,
@@ -50,9 +50,9 @@ class Throttle:
 
 class IngestService:
     def __init__(self, scope: TenantJobScope, store: ObjectStore, embedder: Embedder, gauge: LoadGauge,
-                 limits: TenantLimits, throttle: Throttle) -> None:
+                 limits: TenantLimits, throttle: Throttle, parse: DocumentParser) -> None:
         self._scope, self._store, self._embedder, self._gauge = scope, store, embedder, gauge
-        self._limits, self._throttle = limits, throttle
+        self._limits, self._throttle, self._parse = limits, throttle, parse
 
     async def index(self, tenant_id: UUID, document_id: UUID, version: int) -> Outcome:
         """Sahiplenilmiş (processing) sürümü indeksler. Gömme yanıtsızsa `EmbeddingUnavailable` yükselir."""
@@ -79,7 +79,7 @@ class IngestService:
             check_archive(data, bounds_from(limits))                     # zip bombası: açmadan önce
         except ArchiveTooLarge as exc:
             raise ParseError("archive_too_large", exc.detail) from None
-        parsed = await asyncio.to_thread(parse, doc_type, data)        # CPU işi: döngüyü kilitlemesin
+        parsed = await asyncio.to_thread(self._parse, doc_type, data)        # CPU işi: döngüyü kilitlemesin
         chunks = chunk(parsed.blocks)
         if not chunks:
             raise ParseError("empty_document")

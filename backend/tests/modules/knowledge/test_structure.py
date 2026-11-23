@@ -1,9 +1,9 @@
 """Uzun/karmaşık doküman ayrıştırma (docs/06 › Ayrıştırma): Türkçe cümle bölme, mevzuat yapısı, PDF düzeni."""
 import pytest
 
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.domain.chunking import MAX_TOKENS, chunk, estimate_tokens
 from modules.knowledge.domain.documents.blocks import Heading, Paragraph, Table
-from modules.knowledge.domain.documents.parsers import parse
 from modules.knowledge.domain.documents.parsers.structure import Line, structure
 from modules.knowledge.domain.documents.types import DocType
 from modules.knowledge.domain.sentences import split_sentences

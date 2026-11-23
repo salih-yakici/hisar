@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from hisar_core.errors import AppError
-from hisar_core.org_token import realm_of_slug
 from hisar_core.ratelimit import PER_MINUTE, RateBucket
 from modules.platform.domain.client_ip import rate_bucket
 from modules.platform.domain.login import IdentityClaims, LoginState
@@ -36,6 +35,12 @@ class SingleRealm:
 
     def realm_of_token(self, token: str) -> str:
         return ""
+
+    def realm_of_slug(self, slug: str) -> str:
+        return ""
+
+    def token_expiry(self, token: str) -> int:
+        return 0
 
 
 @dataclass(frozen=True)
@@ -76,7 +81,7 @@ class LoginService:
             address = email.strip().lower()
             slug = await self._resolve(address)
             if slug:
-                realm = realm_of_slug(slug)
+                realm = self._idps.realm_of_slug(slug)
                 # Alan adı kurumun canlı SSO'suysa doğrudan kurumun sağlayıcısına (kurum realm'inde, kc_idp_hint)
                 if self._resolve_sso is not None and await self._resolve_sso(address) == slug:
                     idp_hint = idp_alias(slug)

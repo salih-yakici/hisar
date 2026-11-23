@@ -18,3 +18,10 @@ def parse_spec_text(text: str) -> ParseResult:
     except (json.JSONDecodeError, yaml.YAMLError):
         raise AppError("api_spec_invalid", 422, "Spec JSON ya da YAML olarak okunamadı") from None
     return parse_spec(doc)
+
+
+class OpenApiSpecReader:
+    """`SpecReader` (ports): servis bağlamada alır (ANAYASA §4, services → adapters yok)."""
+
+    def parse(self, text: str) -> ParseResult:
+        return parse_spec_text(text)

@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from hisar_core.limits import Limit
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.ports import ClaimedDocument, EmbeddingUnavailable, LockedDocument
 from modules.knowledge.services.ingest_service import IngestService, Outcome, Throttle
 from tests.modules.knowledge.pdf_builder import scanned_pdf
@@ -112,7 +113,7 @@ def _svc(jobs, store, embedder=None, gauge=None, limits=None, batch=32):
     async def scope(tenant_id):
         yield jobs
     return IngestService(scope, store, embedder or FakeEmbedder(), gauge or FakeGauge(), limits or FakeLimits(),
-                         Throttle(batch, 0, 20, max_waits=3, wait_s=0))
+                         Throttle(batch, 0, 20, max_waits=3, wait_s=0), parse)
 
 
 async def _process(svc, jobs, doc, version=1):

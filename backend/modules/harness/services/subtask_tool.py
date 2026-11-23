@@ -13,9 +13,10 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, Literal
 
 from langgraph.errors import GraphInterrupt
+from pydantic import BaseModel, Field
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
@@ -27,7 +28,6 @@ from modules.harness.domain.subtask import (
     GENERAL,
     SUB_TASK_STEP,
     SharedSessions,
-    SubTaskResult,
     browser_write_scope,
     narrowed,
 )
@@ -37,6 +37,14 @@ from modules.harness.services.tool_middleware import ApprovalScope, ToolRun, ste
 
 log = logging.getLogger("hisar.agent")
 TASK_MAX = 8000
+
+
+class SubTaskResult(BaseModel):
+    """Alt görevin tipli sonucu (çerçevenin `response_format`'ı)."""
+    summary: str = Field(description="Sonucun kısa özeti")
+    findings: list[str] = Field(default_factory=list, description="Bulgular: sayılar, adlar, kaynaklar")
+    files: list[str] = Field(default_factory=list, description="Üretilen dosyaların yolları")
+    status: Literal["done", "partial", "needs_user"] = Field(default="done")
 
 SubRun = Callable[..., Awaitable[AgentResult]]
 

@@ -23,6 +23,7 @@ from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobResults
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
+from modules.connections.adapters.openapi_reader import OpenApiSpecReader
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.connections.services.api_connections_service import ApiConnectionsService
 from modules.connections.services.connection_access import ConnectionAccessService
@@ -83,7 +84,8 @@ def get_api_connections_service(scope: PgTenantScope = Depends(get_scope),
                                 resolver: HostResolver = Depends(get_host_resolver),
                                 box: Crypto = Depends(get_api_secret_box),
                                 results: JobResults = Depends(get_job_results)) -> ApiConnectionsService:
-    return ApiConnectionsService(scope, bridge, resolver, box, results, get_portal_settings().mcp_dev_host_set)
+    return ApiConnectionsService(scope, bridge, resolver, box, results, OpenApiSpecReader(),
+                                 get_portal_settings().mcp_dev_host_set)
 
 
 def get_mcp_service(request: Request, scope: PgTenantScope = Depends(get_scope),

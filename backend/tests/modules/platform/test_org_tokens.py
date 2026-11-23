@@ -126,6 +126,9 @@ class Idps:
     def __init__(self, perms=("conversations.chat.use",)):
         self.calls, self.perms, self.ended, self.down = [], perms, False, False
 
+    def token_expiry(self, token):
+        return jwt.decode(token, options={"verify_signature": False}).get("exp", 0)
+
     def for_realm(self, realm):
         idps = self
 

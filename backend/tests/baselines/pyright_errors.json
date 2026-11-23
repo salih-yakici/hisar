@@ -87,9 +87,7 @@
     "tenant_scope [reportArgumentType]": 2
   },
   "apps/portal_api/main.py": {
-    "create_app.lifespan [reportArgumentType]": 1,
-    "create_app.lifespan [reportGeneralTypeIssues]": 1,
-    "create_app.lifespan [reportOptionalMemberAccess]": 1
+    "_open_state [reportArgumentType]": 1
   },
   "apps/portal_api/views/embed_service.py": {
     "EmbedService._prepare [reportOptionalMemberAccess]": 1,
@@ -406,6 +404,12 @@
   "modules/harness/workflows/retention.py": {
     "PgHarnessRetention._delete [reportAttributeAccessIssue]": 1
   },
+  "modules/knowledge/adapters/parsers/office.py": {
+    "parse_docx [reportArgumentType]": 1,
+    "parse_docx [reportCallIssue]": 1,
+    "parse_docx [reportOptionalMemberAccess]": 1,
+    "parse_pptx [reportAttributeAccessIssue]": 2
+  },
   "modules/knowledge/adapters/pg_documents.py": {
     "PgDocumentRepository.new_version [reportAttributeAccessIssue]": 1
   },
@@ -414,12 +418,6 @@
   },
   "modules/knowledge/contract/core.py": {
     "ingest_job [reportArgumentType]": 1
-  },
-  "modules/knowledge/domain/documents/parsers/office.py": {
-    "parse_docx [reportArgumentType]": 1,
-    "parse_docx [reportCallIssue]": 1,
-    "parse_docx [reportOptionalMemberAccess]": 1,
-    "parse_pptx [reportAttributeAccessIssue]": 2
   },
   "modules/knowledge/domain/documents/parsers/text.py": {
     "_paragraphs [reportArgumentType]": 1

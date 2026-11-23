@@ -121,6 +121,11 @@ def build_provisioning(http: httpx.AsyncClient, app_engine: AsyncEngine) -> Prov
     )
 
 
+def build_ops_directory(engine: AsyncEngine) -> PgOpsDirectory:
+    """Kiracılar arası dizin (salt okur bağlantıyla da kurulur: CLI realm komutları)."""
+    return PgOpsDirectory(engine)
+
+
 def build_realms(http: httpx.AsyncClient) -> KeycloakRealms:
     """Kurum realm'leri (YT1): master'daki hisar-provisioner kimliği kasada imzalı (ops-provisioner); portalın açık
     anahtarı (portal-client) realm istemcilerine yazılır."""

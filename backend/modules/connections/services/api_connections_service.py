@@ -20,7 +20,6 @@ from hisar_core.jobs import JobResults
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import check_resolved, clean_url
-from modules.connections.adapters.openapi_reader import parse_spec_text
 from modules.connections.contract import (
     ApiDetail,
     ApiSource,
@@ -39,7 +38,7 @@ from modules.connections.domain.mcp import (
     connection_slug,
     server_name,
 )
-from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver
+from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver, SpecReader
 from modules.connections.services.provisioning import await_provisioning, release, request_hash, reserve
 
 AUTHS = ("none", "bearer", "api_key_header", "api_key_query", "basic")
@@ -50,10 +49,11 @@ MANUAL_MAX = 200
 
 class ApiConnectionsService:
     def __init__(self, scope: ConnectionsScope, bridge: ApiBridge, resolver: HostResolver, box: Crypto,
-                 results: JobResults, dev_hosts: frozenset[str] = frozenset()) -> None:
-        """`results`: açılış iş akışının sonucunu bekleyen (DZ3 A3); köprüden deneme iş akışının adımı."""
+                 results: JobResults, specs: SpecReader, dev_hosts: frozenset[str] = frozenset()) -> None:
+        """`results`: açılış iş akışının sonucunu bekleyen (DZ3 A3); köprüden deneme iş akışının adımı. `specs`:
+        OpenAPI / Swagger okuyucu (adaptör)."""
         self._scope, self._bridge, self._resolver = scope, bridge, resolver
-        self._box, self._results, self._dev = box, results, dev_hosts
+        self._box, self._results, self._specs, self._dev = box, results, specs, dev_hosts
 
     async def _parse(self, source: ApiSource) -> ParseResult:
         if source.kind == ApiSourceKind.MANUAL:
@@ -74,7 +74,7 @@ class ApiConnectionsService:
             if host not in self._dev:
                 check_resolved(await self._resolver.resolve(host))
             text = await self._bridge.fetch_spec(url)
-        return parse_spec_text(text)
+        return self._specs.parse(text)
 
     async def preview(self, actor: Principal, source: ApiSource) -> ParseResult:
         """Kaydetmeden: işlemler (ad, yöntem, yol, sınıf), uyarılar, spec'teki sunucu adresleri (öneri)."""

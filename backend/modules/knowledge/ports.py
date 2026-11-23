@@ -14,6 +14,8 @@ from hisar_core.limits import Limit
 from modules.inference.contract import EmbeddingUnavailable  # noqa: F401 — port sözleşmesinin parçası
 from modules.knowledge.contract import CollectionRepository, DocumentRepository
 from modules.knowledge.domain.chunking import Chunk
+from modules.knowledge.domain.documents.blocks import ParsedDocument
+from modules.knowledge.domain.documents.types import DocType
 from modules.knowledge.domain.search import Hit, RankList, SearchQuery
 from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi (HS)
     Approvals,
@@ -22,6 +24,13 @@ from modules.platform.contract import (  # noqa: F401 — platform sözleşmesi 
     TenantDirectory,
     TenantLimits,
 )
+
+
+class DocumentParser(Protocol):
+    """Tür → ayrıştırılmış belge (kayıt defteri `adapters/parsers`; dış kütüphaneler adaptörde, ANAYASA §4, §8).
+    Hata `ParseError`."""
+
+    def __call__(self, doc_type: DocType, data: bytes, /) -> ParsedDocument: ...
 
 
 class QueryEmbedder(Protocol):

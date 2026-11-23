@@ -28,6 +28,7 @@ from modules.conversations.services.retention import ConversationRetention
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.adapters.parsers import parse
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.s3_documents import S3ObjectStore
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
@@ -84,7 +85,8 @@ def wire(settings: IngestSettings) -> Wired:
     embedder = LiteLLMEmbedder(LiteLLMEmbeddings(http, settings.system_ingest_key, model.name,
                                                  models.dimensions()), model)
     directory, limits = PgTenantIds(sessions), PgTenantLimits(sessions, defaults)
-    ingest = IngestService(PgTenantJobScope(sessions, PgAuditLog), store, embedder, gauge, limits, throttle)
+    ingest = IngestService(PgTenantJobScope(sessions, PgAuditLog), store, embedder, gauge, limits, throttle,
+                           parse)
     topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
         settings.question_topic_similarity, embed_batch=defaults[Limit.EMBED_BATCH_SIZE]))

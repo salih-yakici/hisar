@@ -148,6 +148,9 @@ class KeycloakRealms(KeycloakRealmGroupOps, KeycloakRealmRoleOps):
         changes += await self._sync_profile(realm)
         return changes
 
+    def realm_name(self, slug: str) -> str:
+        return realm_of(slug)
+
     async def realm_attribute(self, slug: str, key: str) -> str | None:
         attributes = (await self._call("GET", f"/realms/{realm_of(slug)}")).json().get("attributes") or {}
         return attributes.get(key)

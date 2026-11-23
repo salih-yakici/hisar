@@ -1334,6 +1334,12 @@
   "modules/knowledge/adapters/litellm_query_embedder.py": {
     "standart": 1
   },
+  "modules/knowledge/adapters/parsers/office.py": {
+    "standart": 1
+  },
+  "modules/knowledge/adapters/parsers/pdf.py": {
+    "standart": 1
+  },
   "modules/knowledge/adapters/parsing_document_reader.py": {
     "standart": 1
   },
@@ -1419,12 +1425,6 @@
     "standart": 1
   },
   "modules/knowledge/domain/documents/parsers/headings.py": {
-    "standart": 1
-  },
-  "modules/knowledge/domain/documents/parsers/office.py": {
-    "standart": 1
-  },
-  "modules/knowledge/domain/documents/parsers/pdf.py": {
     "standart": 1
   },
   "modules/knowledge/domain/documents/parsers/structure.py": {

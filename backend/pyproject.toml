@@ -87,7 +87,8 @@ strict = ["hisar_core/vault_files.py", "hisar_core/processes.py", "hisar_core/he
           "modules/platform/adapters/keycloak_admin.py", "modules/conversations/services/actors.py",
           "apps/ops_api/commands/jobs.py", "hisar_core/drain.py", "apps/ingest_worker/adapters/no_gauge.py",
           "modules/knowledge/adapters/no_reranker.py", "modules/studio/adapters/cached_wait_phrases.py",
-          "modules/voice/adapters/whisper_transcriber.py", "modules/voice/adapters/voxcpm_synthesizer.py"]
+          "modules/voice/adapters/whisper_transcriber.py", "modules/voice/adapters/voxcpm_synthesizer.py",
+          "modules/marketplace/adapters/mustache_tags.py", "modules/knowledge/adapters/parsers/__init__.py"]
 reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.ruff]

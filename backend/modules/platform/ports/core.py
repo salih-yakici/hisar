@@ -42,15 +42,11 @@ class IdentityProvider(Protocol):
         idp_hint: kurumun SSO sağlayıcısı (Keycloak doğrudan ona yönlendirir; YT1)."""
         ...
 
-    async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims:
-        """Kodu token'a çevirir, ID token'ı (imza, iss, aud, exp, nonce) doğrular."""
-        ...
+    async def exchange_code(self, code: str, login: LoginState) -> IdentityClaims: ...  # ID token doğrulanır
 
     def logout_url(self, id_token_hint: str | None) -> str: ...
 
-    async def verify_logout_token(self, token: str) -> LogoutClaims:
-        """Arka kanal çıkış token'ı: imza, iss, aud, iat, events, nonce YOK. Geçersizse AppError."""
-        ...
+    async def verify_logout_token(self, token: str) -> LogoutClaims: ...  # arka kanal çıkışı; geçersizse AppError
 
     async def session_token(self, refresh_token: str) -> SessionToken: ...   # SG F2 §10; bitmiş oturum 401
 
@@ -67,6 +63,10 @@ class IdentityProviders(Protocol):
     def realm_of_token(self, token: str) -> str:
         """İmzası henüz doğrulanmamış belirtecin `iss`'inden izinli realm; değilse AppError."""
         ...
+
+    def realm_of_slug(self, slug: str) -> str: ...      # kurumun realm adı (`t-<kısa ad>`)
+
+    def token_expiry(self, token: str) -> int: ...      # kendi aldığımız belirtecin `exp`'i (imzasız okuma; yoksa 0)
 
 
 class SessionStore(Protocol):
