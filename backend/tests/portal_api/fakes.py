@@ -18,7 +18,6 @@ from tests.contracts.conversations.fakes import FakeAttachments, FakeConversatio
 from tests.contracts.core.fakes import (
     FakeJobs,
     FakeLimitStore,
-    queued,
 )
 from tests.contracts.evaluation.fakes import FakeEvalStore
 from tests.contracts.harness.fakes import (
@@ -334,17 +333,6 @@ class _FakeSandboxDomains:
             return None
         del self._w.sandbox_domains[domain_id]
         return entry[1].domain
-
-
-class FakeEvalQueue:
-    """Değerlendirme işleri (`world.jobs` üzerinde görünüm)."""
-
-    def __init__(self, world: FakeWorld) -> None:
-        self._w = world
-
-    @property
-    def jobs(self) -> list[tuple[UUID, UUID]]:
-        return queued(self._w, "studio.eval", UUID, UUID)
 
 
 class FakeServiceProbe:

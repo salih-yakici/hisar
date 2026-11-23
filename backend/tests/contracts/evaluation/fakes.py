@@ -3,11 +3,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
-from modules.evaluation.contract import ACTIVE, EvalRun, LastEval, RunStatus
+from modules.evaluation.contract import ACTIVE, EVAL_WORKFLOW, EvalRun, LastEval, RunStatus
 from modules.evaluation.domain.cases import clean_cases, norm
+from tests.contracts.core.fakes import queued
+
+if TYPE_CHECKING:
+    from tests.portal_api.fakes import FakeWorld
 
 
 @dataclass
@@ -117,10 +122,21 @@ class FakeEvalStore:
         self._w.eval_runs[run_id] = (entry[0], run, entry[2])
 
     async def mock_tools(self, assistant_id):
-        return [t for (tid, aid), items in self._w.__dict__.get("mock_tools", {}).items()
-                if tid == self._t and aid == assistant_id for t in items.values()]
+        items = self._w.__dict__.get("mock_tools", {}).get((self._t, assistant_id), {})
+        return [items[k] for k in sorted(items)]                                   # PgEvalStore: ORDER BY
 
     async def save_mock_tools(self, assistant_id, tools):
         store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
         for t in tools:
             store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
+
+
+class FakeEvalQueue:
+    """Değerlendirme işleri (`world.jobs` üzerinde görünüm)."""
+
+    def __init__(self, world: FakeWorld) -> None:
+        self._w = world
+
+    @property
+    def jobs(self) -> list[tuple[UUID, UUID]]:
+        return queued(self._w, EVAL_WORKFLOW, UUID, UUID)
