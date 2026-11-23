@@ -9,6 +9,7 @@ katalog dışı her modeli siler.
 import hashlib
 import json
 from collections.abc import Mapping
+from http import HTTPStatus
 
 import httpx
 
@@ -87,6 +88,6 @@ class LiteLLMModels:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return r

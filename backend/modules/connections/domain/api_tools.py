@@ -15,6 +15,7 @@ import hmac
 import json
 import re
 from dataclasses import dataclass, field
+from http import HTTPStatus
 from urllib.parse import quote
 
 from hisar_core.errors import AppError
@@ -316,7 +317,7 @@ def _scalar(value: object) -> str:
 
 def render_response(status: int, content_type: str, body: bytes, max_chars: int = 8000) -> tuple[str, bool]:
     """Yanıt → modele giden metin. 2xx değilse hata. JSON düzenlenir; ikili içerik yalnızca türü ve boyutuyla."""
-    error = not 200 <= status < 300  # noqa: PLR2004 DZ2 taban (ADR-094)
+    error = not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES
     head = f"HTTP {status}" if error else ""
     ctype = (content_type or "").split(";")[0].strip().lower()
     if "json" in ctype or (not ctype and body[:1] in (b"{", b"[")):

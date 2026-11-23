@@ -6,9 +6,6 @@
     "create_ops_app [FBT001]": 1,
     "create_ops_app [FBT002]": 1
   },
-  "backend/apps/portal_api/adapters/status_probe.py": {
-    "HttpServiceProbe._ok [PLR2004]": 1
-  },
   "backend/apps/portal_api/api/conversations/general_chat.py": {
     "upload_attachment [FBT001]": 1,
     "upload_attachment [FBT002]": 1
@@ -87,9 +84,6 @@
   "backend/hisar_core/objectstore.py": {
     "_Missing [N818]": 1
   },
-  "backend/hisar_core/org_token.py": {
-    "OrgTokenVerifier._fetch [PLR2004]": 2
-  },
   "backend/hisar_core/sealedbox.py": {
     "_private [PLR2004]": 1
   },
@@ -109,20 +103,11 @@
     "_guard [FBT001]": 1,
     "_sync [FBT001]": 1
   },
-  "backend/modules/connections/adapters/http_caller.py": {
-    "HttpApiCaller.fetch [PLR2004]": 1
-  },
   "backend/modules/connections/adapters/litellm_mcp.py": {
     "LiteLLMMcp._list [FBT001]": 1,
-    "LiteLLMMcp._list [FBT002]": 1,
-    "LiteLLMMcp._list [PLR2004]": 1,
-    "LiteLLMMcp._user_key [PLR2004]": 1,
-    "LiteLLMMcp.set_team_permissions [PLR2004]": 1,
-    "LiteLLMMcp.store_user_token [PLR2004]": 1
+    "LiteLLMMcp._list [FBT002]": 1
   },
   "backend/modules/connections/adapters/oauth_http.py": {
-    "HttpOAuthServer.discover [PLR2004]": 1,
-    "HttpOAuthServer.exchange [PLR2004]": 1,
     "HttpOAuthServer.register [BLE001]": 1
   },
   "backend/modules/connections/adapters/pg_crypto_rewrap.py": {
@@ -140,8 +125,7 @@
   "backend/modules/connections/domain/api_tools.py": {
     "manual_operation [PLR2004]": 1,
     "parse_spec [C901]": 1,
-    "parse_spec [PLR0915]": 1,
-    "render_response [PLR2004]": 1
+    "parse_spec [PLR0915]": 1
   },
   "backend/modules/connections/domain/mcp.py": {
     "connection_slug [PLR2004]": 1
@@ -243,9 +227,6 @@
   "backend/modules/harness/adapters/dbos_task_scheduler.py": {
     "DbosTaskScheduler.replace [FBT001]": 1
   },
-  "backend/modules/harness/adapters/http_task_runs.py": {
-    "HttpTaskRuns.start [PLR2004]": 1
-  },
   "backend/modules/harness/adapters/litellm.py": {
     "_chunks [C901]": 1,
     "_scan [FBT001]": 1
@@ -270,15 +251,9 @@
     "PgTaskRepository.set_enabled [FBT001]": 1,
     "PgTaskRepository.set_full_autonomy [FBT001]": 1
   },
-  "backend/modules/harness/adapters/rag_search.py": {
-    "RagSearch.search [PLR2004]": 1
-  },
   "backend/modules/harness/adapters/task_autonomy_db.py": {
     "DbTaskAutonomy.finish [FBT001]": 1,
     "DbTaskAutonomy.finish [PLR2004]": 1
-  },
-  "backend/modules/harness/adapters/webhook_http.py": {
-    "HttpWebhookSender.post [PLR2004]": 1
   },
   "backend/modules/harness/adapters/webhooks_db.py": {
     "DbWebhooks.record [FBT001]": 2
@@ -450,22 +425,9 @@
   "backend/modules/harness/workflows/webhook.py": {
     "bind [PLW0603]": 1
   },
-  "backend/modules/inference/adapters/litellm_embeddings.py": {
-    "LiteLLMEmbeddings.embed [PLR2004]": 1
-  },
-  "backend/modules/inference/adapters/litellm_models.py": {
-    "LiteLLMModels._call [PLR2004]": 1
-  },
-  "backend/modules/inference/adapters/litellm_rerank.py": {
-    "LiteLLMRerank.rerank [PLR2004]": 1
-  },
   "backend/modules/inference/adapters/omni_speakers.py": {
     "OmniSpeakers._call [FBT001]": 1,
-    "OmniSpeakers._call [FBT002]": 1,
-    "OmniSpeakers._call [PLR2004]": 2
-  },
-  "backend/modules/inference/adapters/omni_stream.py": {
-    "OmniSpeechStream.stream [PLR2004]": 1
+    "OmniSpeakers._call [FBT002]": 1
   },
   "backend/modules/inference/contract.py": {
     "EmbeddingUnavailable [N818]": 1,
@@ -492,9 +454,6 @@
     "PgVectorIndex.replace [FBT001]": 1,
     "PgVectorIndex.replace [FBT002]": 1,
     "PgVectorIndex.set_active [FBT001]": 1
-  },
-  "backend/modules/knowledge/adapters/rag_client.py": {
-    "RagServiceClient.search [PLR2004]": 2
   },
   "backend/modules/knowledge/adapters/s3_documents.py": {
     "S3ObjectStore.document_objects [PLR2004]": 1
@@ -560,59 +519,17 @@
     "PlatformCallKeys.task_key [FBT001]": 1
   },
   "backend/modules/platform/adapters/keycloak_oidc.py": {
-    "KeycloakOIDC._fetch_jwks [PLR2004]": 1,
-    "KeycloakOIDC.authorization_url [FBT001]": 1,
-    "KeycloakOIDC.exchange_code [PLR2004]": 2,
-    "KeycloakOIDC.session_token [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_realm_admin.py": {
-    "KeycloakRealmUsers._token [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_realm_groups.py": {
-    "RealmGroupOps._find_group [PLR2004]": 1,
-    "RealmGroupOps._idp_mappers [PLR2004]": 1,
-    "RealmGroupOps.create_group [PLR2004]": 1,
-    "RealmGroupOps.sso_link [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_realm_roles.py": {
-    "RealmRoleOps.create_role [PLR2004]": 1,
-    "RealmRoleOps.role [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/keycloak_realm_sso.py": {
-    "KeycloakRealmSso.ensure_idp [PLR2004]": 2,
-    "KeycloakRealmSso.import_idp_config [PLR2004]": 1,
-    "KeycloakRealmSso.migrate_group_map [PLR2004]": 1
+    "KeycloakOIDC.authorization_url [FBT001]": 1
   },
   "backend/modules/platform/adapters/keycloak_realm_users.py": {
-    "RealmUserOps.effective_permissions [PLR2004]": 1,
     "RealmUserOps.ensure_user [FBT001]": 1,
     "RealmUserOps.ensure_user [FBT002]": 1,
-    "RealmUserOps.has_user [PLR2004]": 1,
-    "RealmUserOps.system_roles [PLR2004]": 2
-  },
-  "backend/modules/platform/adapters/keycloak_realms.py": {
-    "KeycloakRealms._access_token [PLR2004]": 1,
-    "KeycloakRealms.exists [PLR2004]": 1
+    "RealmUserOps.system_roles [PLR2004]": 1
   },
   "backend/modules/platform/adapters/litellm_admin.py": {
-    "LiteLLMAdmin._find_team [PLR2004]": 1,
-    "LiteLLMAdmin._ok [PLR2004]": 1,
     "LiteLLMAdmin.create_chat_key [FBT001]": 1,
     "LiteLLMAdmin.create_chat_key [FBT002]": 1,
-    "LiteLLMAdmin.create_embed_key [FBT001]": 1,
-    "LiteLLMAdmin.create_key [PLR2004]": 1,
-    "LiteLLMAdmin.create_system_ingest_key [PLR2004]": 1,
-    "LiteLLMAdmin.ensure_team [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/litellm_guardrails.py": {
-    "LiteLLMGuardrails._call [PLR2004]": 1,
-    "LiteLLMGuardrails.missing [PLR2004]": 2
-  },
-  "backend/modules/platform/adapters/litellm_keys.py": {
-    "LiteLLMApiKeys.authenticate [PLR2004]": 1
-  },
-  "backend/modules/platform/adapters/litellm_usage.py": {
-    "LiteLLMUsage._pages [PLR2004]": 1
+    "LiteLLMAdmin.create_embed_key [FBT001]": 1
   },
   "backend/modules/platform/adapters/pg_approvals.py": {
     "PgApprovals.list [FBT001]": 1,
@@ -711,12 +628,6 @@
     "HttpSandboxes.open [FBT001]": 1,
     "HttpSandboxes.open [FBT002]": 1
   },
-  "backend/modules/sandbox/adapters/k8s_cluster.py": {
-    "K8sSandboxCluster._apply [PLR2004]": 1,
-    "K8sSandboxCluster._claim_and_box [PLR2004]": 1,
-    "K8sSandboxCluster.active [PLR2004]": 1,
-    "K8sSandboxCluster.read [PLR2004]": 1
-  },
   "backend/modules/sandbox/contract.py": {
     "Sandboxes.open [FBT001]": 1,
     "Sandboxes.open [FBT002]": 1,
@@ -804,9 +715,6 @@
   },
   "backend/modules/studio/services/settings.py": {
     "GeneralAssistantService.save [FBT001]": 1
-  },
-  "backend/modules/voice/adapters/http_watermark.py": {
-    "HttpWatermarker._call [PLR2004]": 3
   },
   "backend/modules/voice/adapters/pg_call_insights.py": {
     "_where [FBT001]": 1,

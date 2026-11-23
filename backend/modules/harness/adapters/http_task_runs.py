@@ -2,6 +2,7 @@
 sıradan bir çağıranıdır — tek kod yolu (kuyruk, işçi, kurtarma, koşu izi, webhook). Kimlik görev anahtarı."""
 from __future__ import annotations
 
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -22,7 +23,7 @@ class HttpTaskRuns:
         except httpx.HTTPError as exc:
             raise AppError("assistant_unavailable", 502, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") \
                 from None
-        if r.status_code != 202:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.ACCEPTED:
             raise _error(r.status_code, _json(r))
         return UUID(r.json()["id"])
 

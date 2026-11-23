@@ -4,6 +4,7 @@ TeamAdmin (operatör: takım kurma, askıya alma) ve ApiKeyGateway (web: anahtar
 """
 import secrets
 from datetime import datetime
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -54,7 +55,7 @@ class LiteLLMAdmin:
         if self._models:
             body["models"] = self._models.customer_names()
         r = await self._request("POST", "/team/new", json=body)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return r.json()["team_id"]
 
@@ -88,7 +89,7 @@ class LiteLLMAdmin:
 
     async def _find_team(self, tenant_id: UUID) -> str | None:
         r = await self._request("GET", "/team/list")
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         return next((t["team_id"] for t in r.json()
                      if (t.get("metadata") or {}).get("tenant_id") == str(tenant_id)), None)
@@ -165,7 +166,7 @@ class LiteLLMAdmin:
             "key_alias": SYSTEM_INGEST_ALIAS, "models": [self._embedding_name()],
             "metadata": {"purpose": "system-ingest"},
         })
-        if r.status_code == 400 and "already exists" in r.text:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.BAD_REQUEST and "already exists" in r.text:
             raise AppError("key_name_taken", 409, f"{SYSTEM_INGEST_ALIAS} zaten var; döndürmek için önce eskisini sil")
         await self._ok(r)
         return r.json()["key"]
@@ -177,7 +178,7 @@ class LiteLLMAdmin:
             "max_budget": max_budget, "rpm_limit": rpm_limit,
             "metadata": {"tenant_id": str(tenant_id)},      # yalnızca raporlama; bağ team_id (Z9)
         })
-        if r.status_code == 400 and "already exists" in r.text:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.BAD_REQUEST and "already exists" in r.text:
             raise AppError("key_name_taken", 409, "Bu adla bir anahtar zaten var")
         await self._ok(r)
         body = r.json()
@@ -244,5 +245,5 @@ class LiteLLMAdmin:
 
     @staticmethod
     async def _ok(r: httpx.Response) -> None:
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from http import HTTPStatus
 
 import httpx
 from dbos import DBOSClient
@@ -21,7 +22,7 @@ class HttpServiceProbe:
     async def _ok(self, url: str) -> bool:
         try:
             r = await self._http.get(url, timeout=3.0)
-            return r.status_code < 400  # noqa: PLR2004 DZ2 taban (ADR-094)
+            return r.status_code < HTTPStatus.BAD_REQUEST
         except httpx.HTTPError:
             return False
 

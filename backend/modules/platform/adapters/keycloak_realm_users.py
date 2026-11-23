@@ -8,6 +8,8 @@ realm'inde kendi kendine kayıt kapalı: hesabı yalnızca kurulum ve davet aça
 """
 from __future__ import annotations
 
+from http import HTTPStatus
+
 import httpx
 
 from hisar_core.errors import AppError, Shared
@@ -98,7 +100,7 @@ class RealmUserOps:
         cid = await self._portal_client(realm)
         page = await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}/role-mappings/clients/{cid}/composite",
                                  ok=(200, 404))
-        names = {r["name"] for r in page.json()} if page.status_code == 200 else set()  # noqa: PLR2004 DZ2 taban (ADR-094)
+        names = {r["name"] for r in page.json()} if page.status_code == HTTPStatus.OK else set()
         return frozenset(names & ALL)
 
     async def logout(self, slug: str, subject: str) -> None:
@@ -124,7 +126,7 @@ class RealmUserOps:
                                           f"/realms/{realm}/clients/{cid}/roles/{SYSTEM_ROLE_PREFIX}{role}/users",
                                           ok=(200, 404), params={"first": first, "max": 200,
                                                                  "briefRepresentation": "true"}))
-                users = page.json() if page.status_code == 200 else []  # noqa: PLR2004 DZ2 taban (ADR-094)
+                users = page.json() if page.status_code == HTTPStatus.OK else []
                 out.update({u["id"]: role for u in users})
                 if len(users) < 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
                     break
@@ -133,7 +135,8 @@ class RealmUserOps:
 
     async def has_user(self, slug: str, subject: str) -> bool:
         realm = realm_of(slug)
-        return (await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))).status_code == 200  # noqa: PLR2004 DZ2 taban (ADR-094)
+        r = await self._admin(realm, "GET", f"/realms/{realm}/users/{subject}", ok=(200, 404))
+        return r.status_code == HTTPStatus.OK
 
     async def remove(self, slug: str, subject: str) -> None:
         """Kurumdan çıkarma: hesap yalnızca bu kurumun realm'inde olduğu için silinir (oturumlar da kapanır)."""

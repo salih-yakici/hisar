@@ -4,6 +4,7 @@ yalnızca iç ağda (`watermark`), servis belirteciyle (SG F0.4), veri tutmaz. �
 from __future__ import annotations
 
 import logging
+from http import HTTPStatus
 
 import httpx
 
@@ -43,11 +44,11 @@ class HttpWatermarker:
         except httpx.HTTPError as exc:
             log.warning("voice.watermark_error", extra={"operation": path, "error_code": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code == 422:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:
             raise AppError(*_UNREADABLE)
-        if r.status_code == 413:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.REQUEST_ENTITY_TOO_LARGE:
             raise AppError(*_TOO_LARGE)
-        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code >= HTTPStatus.BAD_REQUEST:
             log.warning("voice.watermark_error", extra={"operation": path, "status": r.status_code})
             raise AppError(*_UNAVAILABLE)
         return r

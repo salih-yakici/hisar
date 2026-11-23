@@ -3,6 +3,7 @@
 agent-service (asistan API'si) ve rag-service (genel RAG API'si, M2) ortak kullanır."""
 from __future__ import annotations
 
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -24,7 +25,7 @@ class LiteLLMApiKeys:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE) from exc
         if r.status_code in (401, 403, 404):
             raise AppError.shared(Shared.INVALID_API_KEY)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         info = r.json().get("info") or {}
         if info.get("blocked"):

@@ -92,7 +92,7 @@ class LiteLLMMcp:
             r = await self._call("POST", f"/v1/mcp/server/{server_id}/oauth-user-credential",
                                  json={k: v for k, v in body.items() if v is not None},
                                  headers={"Authorization": f"Bearer {key}"})
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def delete_user_token(self, server_id: str, subject: str) -> None:
@@ -112,7 +112,7 @@ class LiteLLMMcp:
         r = await self._call("POST", "/key/generate", json={
             "user_id": subject, "duration": "120s", "key_alias": f"hisar-mcp-oauth-{secrets.token_hex(4)}",
             "object_permission": {"mcp_servers": [server_id]}, "metadata": {"purpose": "mcp-oauth"}})
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
         body = r.json()
         try:
@@ -147,7 +147,7 @@ class LiteLLMMcp:
             raise
         except Exception as exc:
             # kullanıcı belirteci yok / iptal edilmiş (KK2 ölçümü)
-            if user and _status(exc) == 401:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if user and _status(exc) == HTTPStatus.UNAUTHORIZED:
                 raise AppError(*MCP_USER_AUTH_REQUIRED) from exc
             raise AppError(*MCP_UNREACHABLE) from exc
         prefix = f"{server_name}-"
@@ -173,7 +173,7 @@ class LiteLLMMcp:
     async def set_team_permissions(self, team_id: str, permissions: dict[str, list[str]]) -> None:
         r = await self._call("POST", "/team/update", json={"team_id": team_id, "object_permission": {
             "mcp_servers": list(permissions), "mcp_tool_permissions": permissions}})
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.GATEWAY_UNAVAILABLE)
 
     async def _call(self, method: str, path: str, **kwargs) -> httpx.Response:

@@ -5,6 +5,8 @@ kendi rol açıklamasında. Kişiye rol verme / alma ve "neden yetkili" okuması
 """
 from __future__ import annotations
 
+from http import HTTPStatus
+
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
 from modules.platform.adapters.keycloak_realm_users import RealmUserOps, realm_of
@@ -47,7 +49,7 @@ class RealmRoleOps(RealmUserOps):
         realm = realm_of(slug)
         path = await self._roles_path(realm)
         found = await self._admin(realm, "GET", f"{path}/{name}", ok=(200, 404))
-        if found.status_code == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if found.status_code == HTTPStatus.NOT_FOUND:
             return None
         return _role(found.json(), await self._composites(realm, path, name))
 
@@ -55,7 +57,7 @@ class RealmRoleOps(RealmUserOps):
         realm = realm_of(slug)
         path = await self._roles_path(realm)
         created = await self._admin(realm, "POST", path, ok=(201, 409), json=_representation(role))
-        if created.status_code == 409:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if created.status_code == HTTPStatus.CONFLICT:
             raise AppError("role_exists", 409, "Bu anahtarla bir rol zaten var")
         await self._set_composites(realm, path, role.name, role.permissions)
 

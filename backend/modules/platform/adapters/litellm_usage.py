@@ -4,6 +4,7 @@ burada; yanıt ham aktarılmaz — iç model adı (`models` kırılımı) okunma
 from __future__ import annotations
 
 from datetime import date
+from http import HTTPStatus
 
 import httpx
 
@@ -33,7 +34,7 @@ class LiteLLMUsage:
             except httpx.HTTPError as exc:
                 raise AppError.shared(Shared.GATEWAY_UNAVAILABLE,
                                       f"Kullanım verisi alınamadı: {type(exc).__name__}") from None
-            if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if r.status_code >= HTTPStatus.BAD_REQUEST:
                 raise AppError.shared(Shared.GATEWAY_UNAVAILABLE, f"Kullanım verisi HTTP {r.status_code}")
             body = r.json()
             out += body.get("results", [])

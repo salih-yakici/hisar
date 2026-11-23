@@ -2,6 +2,8 @@
 rag-service kullanır; anahtar çağırandan gelir (kurum anahtarı, RR K1); içerik loglanmaz."""
 from __future__ import annotations
 
+from http import HTTPStatus
+
 import httpx
 
 from modules.inference.contract import RerankUnavailable
@@ -27,7 +29,7 @@ class LiteLLMRerank:
             )
         except httpx.HTTPError as exc:
             raise RerankUnavailable(type(exc).__name__) from None
-        if response.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if response.status_code >= HTTPStatus.BAD_REQUEST:
             raise RerankUnavailable(f"HTTP {response.status_code}")
         scores: list[float | None] = [None] * len(documents)
         try:

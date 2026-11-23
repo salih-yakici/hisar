@@ -8,6 +8,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from http import HTTPStatus
 
 import httpx
 
@@ -47,7 +48,7 @@ class KeycloakRealmUsers(RealmRoleOps, RealmGroupOps):
                 "client_assertion": assertion})
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             log.warning("keycloak.realm_admin_token_failed", extra={"realm": realm, "status": r.status_code})
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()

@@ -16,6 +16,7 @@ import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
 from dataclasses import dataclass
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -133,9 +134,9 @@ class OrgTokenVerifier:
             r = await self._client.get(f"{self._internal}/realms/{realm}/protocol/openid-connect/certs")
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code == 404:          # realm yok (silinmiş kurum)  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.NOT_FOUND:  # realm yok (silinmiş kurum)
             raise AppError(*_INVALID)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 

@@ -14,6 +14,7 @@ import logging
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -104,7 +105,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
                 "client_assertion": assertion})
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             log.warning("keycloak.provisioner_token_failed", extra={"status": r.status_code})
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
@@ -148,7 +149,7 @@ class KeycloakRealms(RealmGroupOps, RealmRoleOps):
 
     async def exists(self, slug: str) -> bool:
         r = await self._call("GET", f"/realms/{realm_of(slug)}", ok=(200, 404, 403))
-        return r.status_code == 200  # noqa: PLR2004 DZ2 taban (ADR-094)
+        return r.status_code == HTTPStatus.OK
 
     async def ensure(self, slug: str, tenant_id: UUID, display_name: str) -> list[str]:
         """Realm yoksa açar; her durumda eşitler. Yapılan değişikliklerin listesi döner (değer yok)."""

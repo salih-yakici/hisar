@@ -12,6 +12,7 @@ import binascii
 import json
 import logging
 from collections.abc import AsyncIterator
+from http import HTTPStatus
 
 import httpx
 
@@ -40,7 +41,7 @@ class OmniSpeechStream:
         try:
             async with self._http.stream("POST", f"{self._base}/v1/audio/speech", json=body, headers=self._auth,
                                          timeout=self._timeout) as r:
-                if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+                if r.status_code >= HTTPStatus.BAD_REQUEST:
                     log.warning("voice.stream_error", extra={"status": r.status_code})
                     raise AppError(*_UNAVAILABLE)
                 async for line in r.aiter_lines():

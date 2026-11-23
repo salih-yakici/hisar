@@ -14,6 +14,7 @@ serbest kalır) ve uzlaştırıcı (`GuardrailReconciler`) etkin olmayan kurumla
 """
 from __future__ import annotations
 
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -71,9 +72,9 @@ class LiteLLMGuardrails:
                                             json=body)
             except httpx.HTTPError:
                 raise AppError(*_UNAVAILABLE) from None
-            if r.status_code == 404:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if r.status_code == HTTPStatus.NOT_FOUND:
                 out.append(suffix)
-            elif r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            elif r.status_code != HTTPStatus.OK:
                 raise AppError(*_UNAVAILABLE)
         return out
 
@@ -130,6 +131,6 @@ class LiteLLMGuardrails:
             r = await self._client.request(method, f"{self._base}{path}", headers=self._headers, **kwargs)
         except httpx.HTTPError:
             raise AppError(*_UNAVAILABLE) from None
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError(*_UNAVAILABLE)
         return r

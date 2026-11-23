@@ -1,6 +1,7 @@
 """SearchGateway'in rag-service HTTP uygulaması (iç ağ, servis belirteci; gömme çağıranın anahtarıyla)."""
 from __future__ import annotations
 
+from http import HTTPStatus
 from uuid import UUID
 
 import httpx
@@ -28,9 +29,9 @@ class RagServiceClient:
             )
         except httpx.HTTPError as exc:
             raise AppError("search_unavailable", 502, f"Arama servisine ulaşılamadı: {type(exc).__name__}") from None
-        if r.status_code == 422:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.UNPROCESSABLE_ENTITY:
             raise AppError("validation_error", 422, "Arama metni geçersiz")
-        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code >= HTTPStatus.BAD_REQUEST:
             # Gömme modeli düştü (embedding_unavailable) dahil: kullanıcıya tek anlam — arama şu an yok
             raise AppError("search_unavailable", 502, f"Arama servisi HTTP {r.status_code}")
         return [SearchHit(c["content"], UUID(c["document_id"]), c["filename"], tuple(c["heading_path"]),

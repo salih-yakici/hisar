@@ -2,6 +2,8 @@
 ingest-worker ve rag-service ortak kullanır; anahtar çağırandan gelir (sistem anahtarı, docs/05); içerik loglanmaz."""
 from __future__ import annotations
 
+from http import HTTPStatus
+
 import httpx
 
 from modules.inference.contract import EmbeddingUnavailable
@@ -22,7 +24,7 @@ class LiteLLMEmbeddings:
             )
         except httpx.HTTPError as exc:
             raise EmbeddingUnavailable(type(exc).__name__) from None
-        if response.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if response.status_code >= HTTPStatus.BAD_REQUEST:
             raise EmbeddingUnavailable(f"HTTP {response.status_code}")
         data = sorted(response.json()["data"], key=lambda d: d["index"])
         vectors = [d["embedding"] for d in data]

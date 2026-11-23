@@ -7,6 +7,7 @@ vLLM'de kimlik yok, erişim güvenlik duvarıyla (docs/08). İçerik loglanmaz."
 from __future__ import annotations
 
 import logging
+from http import HTTPStatus
 
 import httpx
 
@@ -42,9 +43,9 @@ class OmniSpeakers:
         except httpx.HTTPError as exc:
             log.warning("voice.registry_error", extra={"operation": method, "error_code": type(exc).__name__})
             raise AppError(*_UNAVAILABLE) from exc
-        if r.status_code == 404 and missing_ok:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.NOT_FOUND and missing_ok:
             return r
-        if r.status_code >= 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code >= HTTPStatus.BAD_REQUEST:
             log.warning("voice.registry_error", extra={"operation": method, "status": r.status_code})
             raise AppError(*_UNAVAILABLE)
         return r

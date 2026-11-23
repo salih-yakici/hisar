@@ -7,6 +7,7 @@ realm'inde istemci sırrı. Kurum realm'inin belirteci kurumu (`tenant_id`) ve i
 import time
 import uuid
 from collections.abc import Awaitable, Callable
+from http import HTTPStatus
 from urllib.parse import urlencode
 
 import httpx
@@ -111,9 +112,9 @@ class KeycloakOIDC:
             **(await self._client_auth()),
         })
         # invalid_grant: kod kullanılmış/süresi geçmiş/verifier yanlış
-        if r.status_code == 400:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code == HTTPStatus.BAD_REQUEST:
             raise AppError(*_INVALID)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         id_token = body.get("id_token", "")
@@ -150,7 +151,7 @@ class KeycloakOIDC:
                                     **(await self._client_auth())})
         if r.status_code in (400, 401):       # invalid_grant: oturum kapandı, kullanıcı çıkarıldı / devre dışı
             raise AppError(*_SESSION_ENDED)
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         body = r.json()
         access = body.get("access_token", "")
@@ -202,7 +203,7 @@ class KeycloakOIDC:
             r = await self._client.get(f"{self._oidc_internal}/certs")
         except httpx.HTTPError as exc:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE) from exc
-        if r.status_code != 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if r.status_code != HTTPStatus.OK:
             raise AppError.shared(Shared.IDENTITY_UNAVAILABLE)
         return jwt.PyJWKSet.from_dict(r.json())
 
