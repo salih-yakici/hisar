@@ -16,15 +16,16 @@ import { k } from "@/lib/i18n"
 import type { Task } from "../api"
 import { useRequestAutonomy, useTaskAutonomy, useWithdrawAutonomy } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
+import { lookup } from "@/lib/lookup"
 
-const LABELS: Record<string, string> = {
+const LABELS = {
   rules: k("Kural"),
   eval: k("Ölçüm"),
   cases: k("Araç başına soru"),
   identity: k("Kullanıcı kimliği"),
   history: k("Kademe 3 geçmişi"),
   org: k("Kurum izni"),
-}
+} as const
 
 export function TaskAutonomySection({ task }: { task: Task }) {
   const { t } = useTranslation()
@@ -106,7 +107,7 @@ export function TaskAutonomySection({ task }: { task: Task }) {
                   <XIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
                 )}
                 <span className="min-w-0 break-words">
-                  <span className="font-medium">{t(LABELS[c.key] ?? c.key)}</span>
+                  <span className="font-medium">{t(lookup(LABELS, c.key) ?? c.key)}</span>
                   <span className="sr-only"> ({c.ok ? t("tutuyor") : t("tutmuyor")})</span>
                   {": "}
                   <span className="text-muted-foreground">{c.detail}</span>

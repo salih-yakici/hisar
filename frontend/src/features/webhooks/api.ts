@@ -32,6 +32,6 @@ export const deliveriesQueryOptions = (id: string) =>
 /** İmza sırrı yalnızca bu yanıtta (ADR-048). */
 export const createWebhook = (body: { url: string; events: WebhookEvent[] }) => api.post<WebhookCreated>(base, body)
 export const deleteWebhook = (id: string) => api.delete<void>(one(id))
-export const rotateWebhook = (id: string) => api.post<{ secret: string }>(`${one(id)}/rotate`)
+export const rotateWebhook = (id: string) => api.post<components["schemas"]["WebhookSecretOut"]>(`${one(id)}/rotate`)
 export const activateWebhook = (id: string) => api.post<Webhook>(`${one(id)}/activate`)
 export const testWebhook = (id: string) => api.post<WebhookDelivery>(`${one(id)}/test`)

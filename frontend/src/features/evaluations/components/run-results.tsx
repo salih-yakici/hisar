@@ -11,13 +11,14 @@ import { problemLabel } from "@/lib/problems"
 import type { Change } from "../report"
 import type { EvalResult } from "../types"
 import { formatSeconds } from "@/lib/format"
+import { lookup } from "@/lib/lookup"
 
-const VERDICT: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+const VERDICT = {
   correct: { label: k("Doğru"), tone: "success" },
   partial: { label: k("Kısmen"), tone: "warning" },
   incorrect: { label: k("Yanlış"), tone: "danger" },
   error: { label: k("Hata"), tone: "neutral" },
-}
+} as const
 
 /** Soru başına sonuç: karar, önceki koşuya göre değişim; açılınca beklenen ↔ verilen, gerekçe, kontroller. */
 export function RunResults({ results, changes }: { results: EvalResult[]; changes: Map<number, Change> }) {
@@ -64,7 +65,7 @@ function ResultRow({
   rate?: { passed: number; total: number }
 }) {
   const { t } = useTranslation()
-  const verdict = VERDICT[r.verdict] ?? VERDICT.error
+  const verdict = lookup(VERDICT, r.verdict) ?? VERDICT.error
   const checks = [
     r.must_include_ok != null && { ok: r.must_include_ok, label: k("Olmazsa olmaz ifadeler") },
     r.source_ok != null && { ok: r.source_ok, label: k("Beklenen kaynağa atıf") },

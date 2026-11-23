@@ -84,7 +84,7 @@ function Notifications({
     return [
       ...tasks.map((a) => ({
         id: TASK + a.action_id,
-        kind: t("Görevin onayını bekliyor"),
+        heading: t("Görevin onayını bekliyor"),
         title: a.task_name,
         detail: `${a.connection} · ${action(a)}`,
         since: a.since,
@@ -92,14 +92,14 @@ function Notifications({
       ...paused.map((x) => ({
         // her durma ayrı bildirim: son koşu kimliğiyle (yeniden başlatılıp yine durursa yeni madde)
         id: `${PAUSED}${x.id}:${x.last_run_id ?? ""}`,
-        kind: t("Görev durdu"),
+        heading: t("Görev durdu"),
         title: x.name,
         detail: x.paused_reason ?? "",
         since: x.last_run_at ?? x.created_at,
       })),
       ...requests.map((r) => ({
         id: REQUEST + r.id,
-        kind: t("Onayını bekleyen istek"),
+        heading: t("Onayını bekleyen istek"),
         title: r.target_label,
         detail: t("{{who}} istedi", { who: r.requester_email ?? r.requested_by }),
         since: r.created_at,
@@ -117,7 +117,7 @@ function Notifications({
     [tasks, paused, navigate]
   )
   // Masaüstü bildiriminde içerik yok: yalnızca ne beklediği ve görevin / isteğin adı
-  const notices = useMemo(() => items?.map((x) => ({ id: x.id, title: x.kind, body: x.title })), [items])
+  const notices = useMemo(() => items?.map((x) => ({ id: x.id, title: x.heading, body: x.title })), [items])
   const browser = useBrowserNotifications(notices, open)
   return (
     <NotificationBell

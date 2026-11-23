@@ -4,8 +4,9 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Progress } from "@/components/ui/progress"
 import { k } from "@/lib/i18n"
 import type { Batch, BatchStatus, Sentiment } from "../types"
+import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<BatchStatus, [string, "success" | "warning" | "danger" | "neutral"]> = {
+const STATUS: Record<BatchStatus, [string, StatusTone]> = {
   draft: [k("Taslak"), "neutral"],
   waiting_window: [k("Gece bekliyor"), "warning"],
   queued: [k("Sırada"), "warning"],
@@ -21,9 +22,9 @@ export const SENTIMENT: Record<Sentiment, [string, "success" | "neutral" | "dang
   olumsuz: [k("Olumsuz"), "danger"],
 }
 
-export function BatchStatusBadge({ status }: { status: string }) {
+export function BatchStatusBadge({ status }: { status: BatchStatus }) {
   const { t } = useTranslation()
-  const [label, tone] = STATUS[status as BatchStatus] ?? [status, "neutral"]
+  const [label, tone] = STATUS[status]
   return <StatusBadge tone={tone}>{t(label)}</StatusBadge>
 }
 

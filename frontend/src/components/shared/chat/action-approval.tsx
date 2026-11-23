@@ -182,9 +182,11 @@ export function ActionApproval({
   )
 }
 
-function DecisionNote({ state }: { state: string }) {
+type DecisionState = ChatActionResult["status"] | "deciding-approve" | "deciding-reject" | "expired" | "readonly"
+
+function DecisionNote({ state }: { state: DecisionState }) {
   const { t } = useTranslation()
-  const note: Record<string, [typeof CheckIcon, string, string]> = {
+  const note: Record<DecisionState, [typeof CheckIcon, string, string]> = {
     approved: [CheckIcon, "text-success", t("Onaylandı ve çalıştırıldı.")],
     failed: [TriangleAlertIcon, "text-destructive", t("Onaylandı ama sistem işlemi tamamlayamadı.")],
     rejected: [CircleSlashIcon, "text-muted-foreground", t("Vazgeçildi; hiçbir şey yazılmadı.")],

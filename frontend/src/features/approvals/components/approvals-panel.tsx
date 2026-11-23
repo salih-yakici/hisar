@@ -17,6 +17,7 @@ import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useApprovals, useApprove, useReject, useWithdraw } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
+import type { StatusTone } from "@/components/shared/status-badge"
 
 const KINDS: Record<ChangeRequest["kind"], string> = {
   assistant_publish: k("Asistan yayını"),
@@ -29,15 +30,14 @@ const KINDS: Record<ChangeRequest["kind"], string> = {
   agent_action: k("Asistan işlemi (ikinci onay)"),
   resource_delete: k("Kalıcı silme (kaynak yetkisiyle)"),
 }
-const STATUSES: Record<ChangeRequest["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> =
-  {
-    pending: { label: k("Onay bekliyor"), tone: "warning" },
-    approved: { label: k("Onaylandı"), tone: "success" },
-    rejected: { label: k("Reddedildi"), tone: "danger" },
-    stale: { label: k("Geçersiz (hedef değişti)"), tone: "neutral" },
-    withdrawn: { label: k("Geri çekildi"), tone: "neutral" },
-    expired: { label: k("Süresi doldu"), tone: "neutral" },
-  }
+const STATUSES: Record<ChangeRequest["status"], { label: string; tone: StatusTone }> = {
+  pending: { label: k("Onay bekliyor"), tone: "warning" },
+  approved: { label: k("Onaylandı"), tone: "success" },
+  rejected: { label: k("Reddedildi"), tone: "danger" },
+  stale: { label: k("Geçersiz (hedef değişti)"), tone: "neutral" },
+  withdrawn: { label: k("Geri çekildi"), tone: "neutral" },
+  expired: { label: k("Süresi doldu"), tone: "neutral" },
+}
 
 /** Dört göz (ADR-052): bekleyen ve sonuçlanan değişiklik istekleri. Kendi isteğini onaylayamazsın; geri çekebilirsin. */
 export function ApprovalsPanel() {
@@ -148,6 +148,7 @@ function RequestCard({ request: r }: { request: ChangeRequest }) {
             arguments: r.action.arguments,
             expires_at: r.expires_at,
             catalog: r.action.catalog,
+            four_eyes: false, // ikinci onaylayıcının kartı: onay doğrudan işler
           }}
         />
       ) : (

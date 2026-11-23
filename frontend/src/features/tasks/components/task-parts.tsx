@@ -10,6 +10,8 @@ import { k } from "@/lib/i18n"
 import type { Task } from "../api"
 import { usePauseTask, useResumeTask, useRunTask } from "../hooks"
 import { fromCron } from "../schedule"
+import type { StatusTone } from "@/components/shared/status-badge"
+import type { components } from "@/lib/api-types.gen"
 
 /** Kademe (OT O2): 0 salt okunur · 1 öneri (yazma kuru) · 2 sahibinin onayıyla. */
 export const LEVELS = {
@@ -21,17 +23,20 @@ export const LEVELS = {
 } as const
 
 /** Koşu durumu (geçmiş ve listedeki son koşu aynı rozetle). */
-export const RUN_STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+type AgentRunStatus = components["schemas"]["AgentRunStatus"]
+
+export const RUN_STATUS = {
   queued: { label: k("Sırada"), tone: "neutral" },
   running: { label: k("Çalışıyor"), tone: "warning" },
   completed: { label: k("Tamamlandı"), tone: "success" },
   failed: { label: k("Başarısız"), tone: "danger" },
   requires_action: { label: k("Onay bekliyor"), tone: "warning" },
-}
+  cancelled: { label: k("Durduruldu"), tone: "neutral" },
+} satisfies Record<AgentRunStatus, { label: string; tone: StatusTone }>
 
-export function RunStatus({ status }: { status: string }) {
+export function RunStatus({ status }: { status: AgentRunStatus }) {
   const { t } = useTranslation()
-  const s = RUN_STATUS[status] ?? { label: status, tone: "neutral" as const }
+  const s = RUN_STATUS[status]
   return <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>
 }
 

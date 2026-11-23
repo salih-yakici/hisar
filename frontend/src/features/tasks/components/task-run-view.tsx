@@ -12,6 +12,7 @@ import type { ChatFileRef, ChatPendingAction, ChatReply, ChatSourceRef, ChatStep
 import type { TaskApproval, TaskTranscript } from "../api"
 import { useTaskApprovals, useTaskTranscript } from "../hooks"
 import { ApprovalItem } from "./task-approvals"
+import { isLive } from "../status"
 
 const lastActive = (steps: ChatStepRef[]): ChatStepRef | undefined => {
   const last = steps[steps.length - 1]
@@ -25,19 +26,20 @@ const pendingAction = (a: TaskApproval | undefined): ChatPendingAction => ({
   tool: a?.tool ?? "",
   arguments: a?.arguments ?? {},
   expires_at: a?.expires_at ?? "",
-  four_eyes: a?.four_eyes,
+  four_eyes: a?.four_eyes ?? false,
 })
 
 /** Döküm → sohbetin cevap / etkinlik biçimi (Playground'un bileşenleri aynen kullanılır). */
 export function toActivity(transcript: TaskTranscript, waiting: TaskApproval[]): ChatActivity {
   const { status } = transcript
   const steps = (transcript.steps ?? []) as unknown as ChatStepRef[]
-  const pending = status === "queued" || status === "running"
+  const pending = isLive(status)
   const reply: ChatReply | null =
     pending || status === "failed"
       ? null
       : {
           answer: transcript.answer ?? "",
+          duration_ms: 0, // görev dökümünde süre yok; ölçü satırı atlar
           sources: (transcript.sources ?? []) as unknown as ChatSourceRef[],
           steps,
           files: (transcript.files ?? []) as unknown as ChatFileRef[],

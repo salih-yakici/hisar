@@ -15,7 +15,7 @@ import type { Batch, BatchStatus } from "../types"
 import { POLL } from "@/lib/query-timing"
 
 const ACTIVE: BatchStatus[] = ["waiting_window", "queued", "running"]
-const active = (status: string) => ACTIVE.includes(status as BatchStatus)
+const active = (status: BatchStatus) => ACTIVE.includes(status)
 
 /** İşlenen iş varken liste 5 sn'de bir yenilenir (ekran kilitlenmez; başka sayfaya geçilebilir). */
 export const useBatches = () =>

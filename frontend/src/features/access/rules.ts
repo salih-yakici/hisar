@@ -6,18 +6,19 @@
  */
 import { k } from "@/lib/i18n"
 import type { TenantGroup, TenantRole } from "./types"
+import { hasPerm } from "@/lib/permissions"
 
 type Perms = readonly string[]
 
-export const canViewRoles = (actor: Perms) => actor.includes("platform.roles.view")
-export const canManageRoles = (actor: Perms) => actor.includes("platform.roles.manage")
-export const canManageGroups = (actor: Perms) => actor.includes("platform.groups.manage")
+export const canViewRoles = (actor: Perms) => hasPerm(actor, "platform.roles.view")
+export const canManageRoles = (actor: Perms) => hasPerm(actor, "platform.roles.manage")
+export const canManageGroups = (actor: Perms) => hasPerm(actor, "platform.groups.manage")
 /** Grubun SSO eşlemesi (YT2 K7): görmek SSO ayarını görmeyi, yazmak SSO grup eşlemesini ve grup yönetimini ister. */
-export const canViewGroupSso = (actor: Perms) => actor.includes("platform.sso.view")
+export const canViewGroupSso = (actor: Perms) => hasPerm(actor, "platform.sso.view")
 export const canMapGroupSso = (actor: Perms) =>
-  actor.includes("platform.sso.groups") && actor.includes("platform.groups.manage")
+  hasPerm(actor, "platform.sso.groups") && hasPerm(actor, "platform.groups.manage")
 /** Kişiye kurum rolü vermek kullanıcı yönetimi ister (docs/03). */
-export const canGrantToUsers = (actor: Perms) => actor.includes("platform.users.manage")
+export const canGrantToUsers = (actor: Perms) => hasPerm(actor, "platform.users.manage")
 
 /** Kişinin taşımadığı izinler (sıralı). */
 export function missingPermissions(actor: Perms, permissions: Iterable<string>): string[] {

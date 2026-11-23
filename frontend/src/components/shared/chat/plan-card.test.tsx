@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest"
 
 import type { ChatStepRef } from "@/lib/chat/types"
 import { PlanCard, latestPlan, stepLabel } from "./steps"
+import { chatStep } from "@/test/fixtures/chat"
 
-const plan = (todos: unknown) => ({ tool: "write_todos", ok: true, arguments: { todos } }) as ChatStepRef
-const search = { tool: "search_documents", ok: true, arguments: { query: "x" } } as ChatStepRef
+const plan = (todos: unknown): ChatStepRef => chatStep({ tool: "write_todos", arguments: { todos } })
+const search = chatStep({ tool: "search_documents", arguments: { query: "x" } })
 
 describe("plan (AM2)", () => {
   const first = [{ content: "Bülteni oku", status: "in_progress" }]

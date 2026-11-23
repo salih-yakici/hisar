@@ -15,6 +15,7 @@ import {
 import { useTenantRoles, useUserAccess } from "../hooks/use-users"
 import type { PermissionSource, TenantRole } from "../types"
 import { UserResources } from "./user-resources"
+import { lookup } from "@/lib/lookup"
 
 /**
  * Kişinin Erişim sekmesi (YT2 "neden yetkili"): her izin ve kaynağı — doğrudan rol, grup üzerinden ya da realm'in
@@ -114,7 +115,7 @@ type T = (key: string, options?: Record<string, unknown>) => string
 function roleDisplay(name: string, roles: TenantRole[], t: T): string {
   const parsed = parseRoleName(name)
   if (!parsed) return t("Doğrudan izin")
-  if (parsed.system) return t(SYSTEM_ROLE_LABELS[parsed.key] ?? parsed.key)
+  if (parsed.system) return t(lookup(SYSTEM_ROLE_LABELS, parsed.key) ?? parsed.key)
   return roles.find((r) => r.key === parsed.key)?.display_name || parsed.key
 }
 

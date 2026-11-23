@@ -1,6 +1,7 @@
 /** Kullanıcının kendi hesabını bağlı sisteme bağlaması (ADR-072): portal yetki adresini kurar, tarayıcı sağlayıcıya
  * gider; dönüşte portal sonucu sorguya yazar (`hesap=baglandi` | `hesap=hata&kod=…`). */
 import { api } from "@/lib/api-client"
+import type { components } from "@/lib/api-types.gen"
 
 export const RESULT_KEYS = ["hesap", "kod"] as const
 
@@ -13,7 +14,7 @@ export function currentPath(): string {
 
 /** Bağlantı ekranı ve sohbetteki "hesabını bağla" kartı aynı yolu kullanır. */
 export async function startAccountLink(target: { connection_id: string } | { connection_slug: string }) {
-  const { authorize_url } = await api.post<{ authorize_url: string }>("/mcp/oauth/start", {
+  const { authorize_url } = await api.post<components["schemas"]["McpOAuthStartOut"]>("/mcp/oauth/start", {
     ...target,
     return_to: currentPath(),
   })

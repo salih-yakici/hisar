@@ -18,6 +18,7 @@ import {
 } from "@/lib/chat/api"
 import type { MessageFeedback, FeedbackInput, ConversationTarget } from "@/lib/chat/api"
 import { POLL } from "@/lib/query-timing"
+import type { components } from "@/lib/api-types.gen"
 
 /** Koşu bitince (`pending` false olunca) yeniden okunur: uyarı güncel kalır. */
 export function useMyUsage(pending: boolean) {
@@ -131,7 +132,7 @@ export function useDeleteConversation() {
 export function useDeleteAllConversations() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.delete<{ deleted: number }>("/conversations"),
+    mutationFn: () => api.delete<components["schemas"]["ConversationsDeletedOut"]>("/conversations"),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["conversations"] }),
   })
 }

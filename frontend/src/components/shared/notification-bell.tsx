@@ -22,7 +22,7 @@ import { formatDateTime } from "@/lib/format"
 export interface BellItem {
   id: string
   /** Üst satır: "Görevin onayını bekliyor" / "Onayını bekleyen istek" */
-  kind: string
+  heading: string
   title: string
   detail: string
   since: string
@@ -78,7 +78,7 @@ export function NotificationBell({
                 onSelect={() => onOpen(item.id)}
                 className="flex flex-col items-start gap-0.5"
               >
-                <span className="text-xs text-muted-foreground">{item.kind}</span>
+                <span className="text-xs text-muted-foreground">{item.heading}</span>
                 <span className="w-full truncate text-sm font-medium">{item.title}</span>
                 <span className="w-full truncate text-xs text-muted-foreground">{item.detail}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{formatDateTime(item.since)}</span>

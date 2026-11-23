@@ -29,8 +29,9 @@ import { VoiceDesignPanel } from "./voice-design-panel"
 import { VoiceProfileFormView } from "./voice-profile-form"
 import { VoiceUsage } from "./voice-usage"
 import { blobUrl } from "@/lib/download"
+import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<VoiceStatus, [string, "success" | "warning" | "danger" | "neutral"]> = {
+const STATUS: Record<VoiceStatus, [string, StatusTone]> = {
   draft: [k("Taslak"), "neutral"],
   consent_pending: [k("Rıza bekliyor"), "warning"],
   approval_pending: [k("Onay bekliyor"), "warning"],

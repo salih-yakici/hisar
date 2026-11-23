@@ -4,8 +4,9 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { k } from "@/lib/i18n"
 import { customerLimits } from "@/lib/limits/labels"
 import type { TenantMe } from "../types"
+import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<TenantMe["status"], { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+const STATUS: Record<TenantMe["status"], { label: string; tone: StatusTone }> = {
   active: { label: k("Etkin"), tone: "success" },
   provisioning: { label: k("Kuruluyor"), tone: "warning" },
   pending_approval: { label: k("Onay bekliyor"), tone: "warning" },

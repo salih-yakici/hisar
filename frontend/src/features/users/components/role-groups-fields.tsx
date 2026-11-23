@@ -22,7 +22,7 @@ export function RoleGroupsFields({
   role: Role
   roleField: UseFormRegisterReturn
   groupsField: UseFormRegisterReturn
-  errors: { role?: string; groups?: string }
+  errors: Partial<Record<"role" | "groups", string>>
 }) {
   const { t } = useTranslation()
   const options = assignableRoles(actorPerms)

@@ -11,7 +11,10 @@ const TONES = {
   neutral: "border-border bg-secondary text-muted-foreground",
 } as const
 
-export function StatusBadge({ tone, children }: { tone: keyof typeof TONES; children: React.ReactNode }) {
+/** Rozet tonu: ton haritaları bu tipi kullanır (yeniden bildirilmez). */
+export type StatusTone = keyof typeof TONES
+
+export function StatusBadge({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
   return (
     <span
       className={cn("inline-flex h-5 items-center rounded-full border px-2 text-xs whitespace-nowrap", TONES[tone])}

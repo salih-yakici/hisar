@@ -7,7 +7,7 @@ export type AccessPerson = components["schemas"]["AccessPersonOut"]
 /** Süzgeçler (EG): kişi kimliği, rol anahtarı, grup yolu, başlangıç tarihi (YYYY-AA-GG). */
 export interface AccessHistoryFilters {
   user?: string
-  role?: string
+  role?: components["schemas"]["RoleOut"]["key"]
   group?: string
   since?: string
 }

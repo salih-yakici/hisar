@@ -11,6 +11,7 @@ import {
   serviceErrorCode,
   VOICE_RUN_IDLE,
 } from "./state"
+import { chatStep } from "@/test/fixtures/chat"
 
 describe("sesli dene", () => {
   it("asistanın cümleleri tek satırda birleşir, kullanıcı her sözde yeni satır", () => {
@@ -72,7 +73,7 @@ describe("sesli dene", () => {
 
 describe("sesli koşunun çalışma paneli", () => {
   it("başta sıfırlanır, adımlar canlı eklenir, sonda cevabın adımları ve kaynakları; başka ileti yok sayılır", () => {
-    const step = { tool: "search_documents", arguments: {}, ok: true }
+    const step = chatStep({ tool: "search_documents" })
     let run = nextVoiceRun({ ...VOICE_RUN_IDLE, steps: [step] }, { type: "hisar-run", event: "start" })!
     expect(run).toEqual({ pending: true, failed: false, steps: [], reply: null })
     run = nextVoiceRun(run, { type: "hisar-run", event: "step", step })!

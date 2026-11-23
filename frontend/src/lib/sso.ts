@@ -1,11 +1,11 @@
 /** Kurum SSO'su (ADR-034): durum ve sağlayıcı etiketleri — portal sihirbazı ve operatör konsolu ortak. */
 import { k } from "@/lib/i18n"
+import type { StatusTone } from "@/components/shared/status-badge"
 
 export type SsoStatus =
   "none" | "draft" | "submitted" | "rejected" | "approved" | "live" | "live_pending" | "live_draft" | "disabled"
-export type SsoTone = "success" | "warning" | "danger" | "neutral"
 
-export const SSO_STATUS: Record<SsoStatus, { label: string; tone: SsoTone }> = {
+export const SSO_STATUS: Record<SsoStatus, { label: string; tone: StatusTone }> = {
   none: { label: k("Kurulmadı"), tone: "neutral" },
   draft: { label: k("Taslak"), tone: "neutral" },
   submitted: { label: k("Onay bekliyor"), tone: "warning" },
@@ -27,6 +27,6 @@ export const SSO_PROVIDERS = {
 
 export type SsoProvider = keyof typeof SSO_PROVIDERS
 
-export function ssoStatus(value: string): { label: string; tone: SsoTone } {
+export function ssoStatus(value: string): { label: string; tone: StatusTone } {
   return SSO_STATUS[value as SsoStatus] ?? SSO_STATUS.none
 }

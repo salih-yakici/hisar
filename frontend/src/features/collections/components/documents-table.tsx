@@ -6,8 +6,9 @@ import type { DocumentItem } from "../types"
 import { DeleteDocumentButton } from "./delete-document-dialog"
 import { DocumentStatus } from "./document-status"
 import { DocumentViewerButton } from "./document-viewer"
+import { lookup } from "@/lib/lookup"
 
-const TYPE_LABEL: Record<string, string> = {
+const TYPE_LABEL = {
   "application/pdf": "PDF",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "DOCX",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "XLSX",
@@ -15,9 +16,9 @@ const TYPE_LABEL: Record<string, string> = {
   "text/html": "HTML",
   "text/markdown": "MD",
   "text/plain": "TXT",
-}
+} as const
 
-const typeLabel = (mime: string) => TYPE_LABEL[mime] ?? mime
+const typeLabel = (mime: string) => lookup(TYPE_LABEL, mime) ?? mime
 
 /** docs/10: ad, tip, sayfa, durum, tarih. Dar ekranda kart listesi (işlem butonları görünür kalır). */
 export function DocumentsTable({ documents, canManage }: { documents: DocumentItem[]; canManage: boolean }) {

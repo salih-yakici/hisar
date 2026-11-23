@@ -34,14 +34,14 @@ import {
   updateTask,
 } from "./api"
 import { POLL } from "@/lib/query-timing"
+import { isLive } from "./status"
 
-const LIVE = new Set(["queued", "running"])
 /** Liste: bir görevin son koşusu sürerken 5 sn'de bir yenilenir (rozet kendiliğinden değişir); `idleMs` verilirse
  * boştayken de (portal zili: kendiliğinden duran görev). */
 export const useTasks = (idleMs: number | false = false) =>
   useQuery({
     ...tasksQueryOptions,
-    refetchInterval: (q) => (q.state.data?.some((x) => LIVE.has(x.last_run_status ?? "")) ? POLL.running : idleMs),
+    refetchInterval: (q) => (q.state.data?.some((x) => isLive(x.last_run_status)) ? POLL.running : idleMs),
   })
 export const useTask = (id: string) => useQuery(taskQueryOptions(id))
 /** Görevi yeniden okur (tetik görevi durdurduysa nedeni görünsün). */
@@ -57,7 +57,7 @@ export const useTaskRuns = (id: string, waiting = false) =>
     refetchInterval: (q) => {
       if (waiting) return POLL.active
       const runs = q.state.data
-      return !runs?.length || runs.some((r) => LIVE.has(r.status)) ? POLL.running : false
+      return !runs?.length || runs.some((r) => isLive(r.status)) ? POLL.running : false
     },
   })
 /** Koşu sürerken 3 sn'de bir; onay beklerken 15 sn; bitince durur. */
@@ -66,7 +66,7 @@ export const useTaskTranscript = (id: string, runId: string) =>
     ...taskTranscriptQueryOptions(id, runId),
     refetchInterval: (q) => {
       const status = q.state.data?.status
-      if (status === "queued" || status === "running" || !status) return POLL.active
+      if (isLive(status) || !status) return POLL.active
       return status === "requires_action" ? POLL.slow : false
     },
   })

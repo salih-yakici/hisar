@@ -11,8 +11,9 @@ import { k } from "@/lib/i18n"
 import { useResetUsageLimit, useSaveUsageLimit, useUsageLimits } from "../hooks/use-user-usage"
 import type { UsageLimit } from "../types"
 import { formatNumber } from "@/lib/format"
+import { lookup } from "@/lib/lookup"
 
-const LABELS: Record<string, { label: string; hint: string }> = {
+const LABELS = {
   user_monthly_tokens: {
     label: k("Kişi başına aylık token"),
     hint: k("Dolunca kişi yeni soru soramaz; onay bekleyen işi tamamlanır. 0 = sınırsız."),
@@ -21,7 +22,7 @@ const LABELS: Record<string, { label: string; hint: string }> = {
     label: k("Uyarı eşiği (%)"),
     hint: k("Kişi bu orana gelince sohbette uyarı görür."),
   },
-}
+} as const
 
 export function UserBudget() {
   const { t } = useTranslation()
@@ -49,7 +50,7 @@ function BudgetRow({ row }: { row: UsageLimit }) {
     (row.min == null || value >= row.min) &&
     (row.max == null || value <= row.max)
   const busy = save.isPending || reset.isPending
-  const text = LABELS[row.key]
+  const text = lookup(LABELS, row.key)
   const label = text ? t(text.label) : row.key
   const run = async (fn: () => Promise<void>, done: string) => {
     try {

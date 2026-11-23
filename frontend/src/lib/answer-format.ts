@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/shared/status-badge"
 /**
  * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, başlık, tablo, kod, **kalın**, [n] atıf.
  * HTML üretmez; React düğümlerini bileşen kurar (enjeksiyon yok).
@@ -14,17 +15,16 @@ export type Block =
   | { kind: "table"; head: Inline[][]; rows: Inline[][][] }
   | { kind: "code"; text: string }
 
-export type SummaryTone = "danger" | "warning" | "success" | "neutral"
 export interface SummaryCard {
   label: string
   value: number | string
-  tone: SummaryTone
+  tone: StatusTone
 }
 const SUMMARY_FENCE = "hisar-summary"
 const NEXT_FENCE = "hisar-next"
 const MAX_NEXT = 3
 const NEXT_CHARS = 120
-const TONES: readonly SummaryTone[] = ["danger", "warning", "success", "neutral"]
+const TONES: readonly StatusTone[] = ["danger", "warning", "success", "neutral"]
 const MAX_CARDS = 6
 
 const INLINE = /\*\*([^*]+)\*\*|\[(\d{1,3})\]|`([^`\n]+)`/g
@@ -147,7 +147,7 @@ export function parseSummary(text: string | null | undefined): SummaryCard[] | n
       if (!Array.isArray(raw)) return null
       const cards = raw.flatMap((c: Partial<SummaryCard>) =>
         typeof c?.label === "string" && (typeof c.value === "number" || typeof c.value === "string")
-          ? [{ label: c.label, value: c.value, tone: TONES.includes(c.tone as SummaryTone) ? c.tone! : "neutral" }]
+          ? [{ label: c.label, value: c.value, tone: TONES.includes(c.tone as StatusTone) ? c.tone! : "neutral" }]
           : []
       )
       return cards.length ? cards.slice(0, MAX_CARDS) : null

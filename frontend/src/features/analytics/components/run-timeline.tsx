@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { formatDateTime, numberFormat } from "@/lib/format"
 import { CHANNELS, FINISHES, PROBLEMS, TOOL_ERRORS, finishOf } from "../runs"
 import type { RunDetail, RunEvent } from "../types"
+import { lookup } from "@/lib/lookup"
 
 const seconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000)
 
@@ -15,7 +16,7 @@ const seconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).forma
  */
 export function RunTimeline({ run }: { run: RunDetail }) {
   const { t } = useTranslation()
-  const finish = FINISHES[finishOf(run)] ?? FINISHES.error
+  const finish = lookup(FINISHES, finishOf(run)) ?? FINISHES.error
   const longest = Math.max(1, ...run.timeline.map((e) => e.ms ?? 0))
   const facts: [string, string][] = [
     [t("Süre"), t("{{n}} sn", { n: seconds(run.duration_ms) })],

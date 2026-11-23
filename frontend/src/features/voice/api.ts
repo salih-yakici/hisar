@@ -25,6 +25,7 @@ import type {
   VoiceProfileInput,
 } from "./types"
 import { STALE } from "@/lib/query-timing"
+import type { components } from "@/lib/api-types.gen"
 
 export const voiceKeys = {
   availability: ["voice", "availability"] as const,
@@ -90,8 +91,8 @@ export const libraryQueryOptions = queryOptions({
 /** Sesi kullanabilecek API anahtarlarının adları (kurumun anahtar listesi; portalda görünen ad). */
 export const apiKeyNamesQueryOptions = queryOptions({
   queryKey: voiceKeys.apiKeys,
-  queryFn: ({ signal }) => api.get<{ name: string }[]>("/api-keys", { signal }),
-  select: (keys: { name: string }[]) => [...new Set(keys.map((k) => k.name))].sort(),
+  queryFn: ({ signal }) => api.get<components["schemas"]["ApiKeyOut"][]>("/api-keys", { signal }),
+  select: (keys: components["schemas"]["ApiKeyOut"][]) => [...new Set(keys.map((k) => k.name))].sort(),
 })
 
 const voicePath = (id: string) => `/voice/library/${encodeURIComponent(id)}`
@@ -186,7 +187,7 @@ export const batchCsvUrl = (id: string) => `${API_BASE}${batchPath(id)}/results.
 
 /** Ses tasarlama: model rastgele aday üretir (1 saat geçerli); seçilen aday tasarlanmış kurum sesi olur. */
 export const designCandidates = ({ count, prompt }: { count: number; prompt: string }) =>
-  api.post<{ id: string; seconds: number }[]>("/voice/design/candidates", {
+  api.post<components["schemas"]["CandidateOut"][]>("/voice/design/candidates", {
     count,
     ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
   })

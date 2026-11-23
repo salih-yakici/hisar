@@ -25,6 +25,7 @@ import type {
   TenantStatus,
 } from "./types"
 import { POLL, STALE } from "@/lib/query-timing"
+import type { components as opsComponents } from "@/lib/ops-api-types.gen"
 
 /** ops-api (ADR-029): ops ana makinesinde /api → ops-api; aynı istemci, CSRF başlığı aynı. */
 export const opsKeys = {
@@ -81,12 +82,12 @@ export const approveApplication = (slug: string) => api.post<OpsTenant>(`/ops/ap
 export const rejectApplication = ({ slug, reason }: { slug: string; reason: string }) =>
   api.post<void>(`/ops/applications/${slugPath(slug)}/reject`, { reason })
 export const suspendTenant = ({ slug, reason }: { slug: string; reason: string }) =>
-  api.post<{ keys_changed: number }>(`/ops/tenants/${slugPath(slug)}/suspend`, { reason })
+  api.post<opsComponents["schemas"]["OpsSuspendOut"]>(`/ops/tenants/${slugPath(slug)}/suspend`, { reason })
 export const reactivateTenant = (slug: string) =>
-  api.post<{ keys_changed: number }>(`/ops/tenants/${slugPath(slug)}/reactivate`)
+  api.post<opsComponents["schemas"]["OpsSuspendOut"]>(`/ops/tenants/${slugPath(slug)}/reactivate`)
 export const reviewMcp = ({ id, approve, reason }: { id: string; approve: boolean; reason?: string }) =>
   api.post<void>(`/ops/mcp/${encodeURIComponent(id)}/review`, { approve, reason: reason ?? null })
-export const opsLogout = () => api.post<{ logout_url: string }>("/auth/logout")
+export const opsLogout = () => api.post<opsComponents["schemas"]["LogoutOut"]>("/auth/logout")
 
 /** Şablon kataloğu (SK, ADR-080): platform-operator ya da catalog-editor. */
 export const templatesQueryOptions = queryOptions({
@@ -255,7 +256,7 @@ export const updateWaitPhrase = ({
   status,
   phrases,
 }: {
-  kind: string
-  status: string | null
+  kind: OpsWaitPhrase["kind"]
+  status: OpsWaitPhrase["status"]
   phrases: string[]
 }) => api.put<OpsWaitPhrase>(`/ops/wait-phrases/${encodeURIComponent(kind)}`, { status, phrases })

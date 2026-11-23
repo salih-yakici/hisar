@@ -65,7 +65,10 @@ export const PERMISSIONS = [
 
 export type Perm = (typeof PERMISSIONS)[number]
 
+/** İzin listesinde bu izin var mı (yazım hatalı izin derlemede yakalanır: `p: Perm`). */
+export const hasPerm = (perms: readonly string[] | null | undefined, p: Perm): boolean => !!perms?.includes(p)
+
 /** `me.permissions` (GET /auth/me) genişletilmiş gelir: yönetme okumayı kapsar. */
 export function can(me: { permissions?: readonly string[] | null }, perm: Perm): boolean {
-  return !!me.permissions?.includes(perm)
+  return hasPerm(me.permissions, perm)
 }

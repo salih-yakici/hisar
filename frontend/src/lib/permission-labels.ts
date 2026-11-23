@@ -6,6 +6,7 @@
  */
 import { k } from "@/lib/i18n"
 import type { Perm } from "@/lib/permissions"
+import { lookup } from "@/lib/lookup"
 
 export const PERMISSION_LABELS: Record<Perm, string> = {
   "platform.users.view": k("Kullanıcıları ve rollerini gör"),
@@ -70,7 +71,7 @@ export const PERMISSION_LABELS: Record<Perm, string> = {
 }
 
 /** Modül (iznin ilk parçası) → ekrandaki grup başlığı. Sıra ekrandaki sıradır. */
-export const MODULE_LABELS: Record<string, string> = {
+export const MODULE_LABELS = {
   platform: k("Kurum ve erişim"),
   content: k("Kurum içeriği"),
   studio: k("Asistanlar ve skill'ler"),
@@ -83,7 +84,7 @@ export const MODULE_LABELS: Record<string, string> = {
   voice: k("Ses"),
   marketplace: k("Pazaryeri"),
   sandbox: k("Kod çalıştırma"),
-}
+} as const
 
 const MODULE_ORDER = Object.keys(MODULE_LABELS)
 
@@ -93,7 +94,7 @@ export function permissionLabel(name: string, fallback?: string): string {
 }
 
 export function moduleLabel(module: string): string {
-  return MODULE_LABELS[module] ?? module
+  return lookup(MODULE_LABELS, module) ?? module
 }
 
 /** Modüle göre gruplar (bilinen modüller önce, kendi sırasıyla; bilinmeyenler sonda, ada göre). */
@@ -111,11 +112,11 @@ export function groupByModule<T>(items: readonly T[], moduleOf: (item: T) => str
 export const moduleOf = (name: string) => name.split(".")[0] ?? name
 
 /** Sistem rolleri (`rol:owner|admin|member`) ekranda bu adla; kurum rolü kendi görünen adıyla. */
-export const SYSTEM_ROLE_LABELS: Record<string, string> = {
+export const SYSTEM_ROLE_LABELS = {
   owner: k("Sahip"),
   admin: k("Yönetici"),
   member: k("Üye"),
-}
+} as const
 
 /** Keycloak rol adı → API anahtarı ve türü (`rol:owner` → owner, `rol:k-finans` → finans); rol değilse null. */
 export function parseRoleName(name: string): { key: string; system: boolean } | null {

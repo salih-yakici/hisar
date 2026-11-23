@@ -57,7 +57,7 @@ export const taskTranscriptQueryOptions = (id: string, runId: string) =>
 /** Şablonların önerdiği görev metni (GK): asistan seçilince form dolar. */
 export const taskTemplatesQueryOptions = queryOptions({
   queryKey: ["tasks", "templates"] as const,
-  queryFn: ({ signal }) => api.get<{ slug: string; task_prompt?: string }[]>("/catalog/assistants", { signal }),
+  queryFn: ({ signal }) => api.get<components["schemas"]["TemplateOut"][]>("/catalog/assistants", { signal }),
   staleTime: STALE.catalog,
 })
 
@@ -80,7 +80,7 @@ export const deleteTask = (id: string) => api.delete<void>(one(id))
 export const pauseTask = (id: string) => api.post<Task>(`${one(id)}/pause`)
 export const resumeTask = (id: string) => api.post<Task>(`${one(id)}/resume`)
 export const runTask = (id: string) => api.post<void>(`${one(id)}/run`)
-export const stopAllTasks = () => api.post<{ count: number }>("/tasks/stop-all")
+export const stopAllTasks = () => api.post<components["schemas"]["TasksStoppedOut"]>("/tasks/stop-all")
 export const applyTask = (id: string) => api.post<void>(`${one(id)}/apply`)
 export const configureTrigger = ({ id, mode }: { id: string; mode: TaskTrigger["mode"] }) =>
   api.post<TaskTrigger>(`${one(id)}/trigger`, { mode })
@@ -111,7 +111,7 @@ export const taskMemoryQueryOptions = (id: string) =>
   })
 export const saveTaskSettings = (fullAutonomy: boolean) =>
   api.put<TaskSettings>("/tasks/settings", { full_autonomy: fullAutonomy })
-export const stopFullAutonomy = () => api.post<{ count: number }>("/tasks/full-autonomy/stop")
+export const stopFullAutonomy = () => api.post<components["schemas"]["TasksStoppedOut"]>("/tasks/full-autonomy/stop")
 export const forgetMemory = ({ id, key }: { id: string; key: string }) =>
   api.delete<void>(`${one(id)}/memory/${encodeURIComponent(key)}`)
 export type TaskLimits = components["schemas"]["TaskLimitsOut"]

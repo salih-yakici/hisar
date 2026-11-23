@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { useCollectionChoices, useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import type { DefinitionDiff, ListChange } from "../../lifecycle"
 import { TOOLS } from "../../tools"
+import { lookup } from "@/lib/lookup"
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
 export function DiffView({ diff }: { diff: DefinitionDiff }) {
@@ -22,7 +23,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
   const skillName = (s: string) => skills.data?.find((x) => x.slug === s)?.name ?? s
   const mcpName = (s: string) => mcp.data?.find((x) => x.slug === s)?.name ?? s
   const collectionName = (id: string) => collections.data?.find((x) => x.id === id)?.name ?? t("Silinmiş koleksiyon")
-  const settingLabel: Record<string, string> = {
+  const settingLabel = {
     model: t("Model"),
     temperature: t("Yaratıcılık"),
     output_format: t("Çıktı biçimi"),
@@ -40,7 +41,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     browser_read_only: t("Tarayıcıda yalnızca okuma"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
-  }
+  } as const
   const settingValue = (field: string, v: string) => {
     if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
@@ -58,7 +59,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
       <ListDiff label={t("Bilgi tabanı")} change={diff.collections} name={collectionName} />
       {diff.settings.map((s) => (
         <p key={s.field}>
-          <span className="text-muted-foreground">{settingLabel[s.field]}: </span>
+          <span className="text-muted-foreground">{lookup(settingLabel, s.field)}: </span>
           <span className="line-through decoration-destructive/60">{settingValue(s.field, s.from)}</span> →{" "}
           <span className="font-medium">{settingValue(s.field, s.to)}</span>
         </p>

@@ -5,14 +5,15 @@ import { useTranslation } from "react-i18next"
 import { formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { AssistantInsights } from "../api"
+import { lookup } from "@/lib/lookup"
 
-const REASON_LABELS: Record<string, string> = {
+const REASON_LABELS = {
   wrong: k("Yanlış bilgi"),
   incomplete: k("Eksik; dokümanlarda olmalıydı"),
   bad_source: k("Kaynak yanlış ya da ilgisiz"),
   irrelevant: k("Soruma cevap değil"),
   other: k("Diğer"),
-}
+} as const
 
 const pct = (part: number, whole: number) => formatPercent(part, whole)
 
@@ -54,7 +55,7 @@ export function Satisfaction({ insights, candidates }: { insights: AssistantInsi
             <ul className="flex flex-col gap-1.5" aria-label={t("Beğenmeme nedenleri")}>
               {reasons.map(([reason, n]) => (
                 <li key={reason} className="flex items-center gap-3 text-label">
-                  <span className="w-56 shrink-0 truncate">{t(REASON_LABELS[reason] ?? reason)}</span>
+                  <span className="w-56 shrink-0 truncate">{t(lookup(REASON_LABELS, reason) ?? reason)}</span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
                     <span className="block h-full bg-destructive/60" style={{ width: pct(n, s.down) }} />
                   </span>

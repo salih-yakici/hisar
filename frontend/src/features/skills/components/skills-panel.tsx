@@ -19,12 +19,14 @@ import { matches } from "@/lib/text-search"
 import type { PlatformSkill, TenantSkill } from "../api"
 import { usePlatformSkills, useTenantSkills } from "../hooks/use-skills"
 import { KindBadge } from "./kind-badge"
+import type { components } from "@/lib/api-types.gen"
 
 export type SkillSource = "platform" | "org" | "all"
 export interface SkillsQuery {
   q: string
   source: SkillSource
-  kind: string
+  /** "" = bütün türler */
+  kind: components["schemas"]["SkillKind"] | ""
   category: string
 }
 
@@ -119,7 +121,13 @@ export function SkillsPanel({ query, onQuery }: { query: SkillsQuery; onQuery: (
             value: query.source,
             onChange: (v) => onQuery({ source: v as SkillSource }),
           },
-          { id: "kind", label: t("Tür"), options: kinds, value: query.kind, onChange: (kind) => onQuery({ kind }) },
+          {
+            id: "kind",
+            label: t("Tür"),
+            options: kinds,
+            value: query.kind,
+            onChange: (kind) => onQuery({ kind: kind === "task" || kind === "format" ? kind : "" }),
+          },
           {
             id: "category",
             label: t("Kategori"),

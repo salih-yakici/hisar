@@ -7,7 +7,7 @@ import { NotificationBell, type BellItem } from "./notification-bell"
 const items: BellItem[] = [
   {
     id: "task:1",
-    kind: "Görevin onayını bekliyor",
+    heading: "Görevin onayını bekliyor",
     title: "Sabah zafiyet taraması",
     detail: "Atlassian Cloud · Kayıt aç",
     since: "2026-11-04T09:00:00Z",

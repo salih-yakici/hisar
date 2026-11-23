@@ -11,9 +11,9 @@ import type { ChatTurn } from "@/lib/chat/api"
 import type { ChatDecision, ChatProgress, ChatReply, ChatStepRef } from "@/lib/chat/types"
 
 type Turn = ChatTurn
-/** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). `status`: çalışan aracın durum
+/** `queued`: kurumun kapısı doluyken sıradaki yer; koşu başlayınca kalkar (ADR-087). `statusLine`: çalışan aracın durum
  * satırı (bekleme ifadesi, göç 0096); araç bitince kalkar. */
-export type Live = { text: string; steps: ChatStepRef[]; queued?: number; status?: string }
+export type Live = { text: string; steps: ChatStepRef[]; queued?: number; statusLine?: string }
 
 export interface RunState {
   turns: Turn[]
@@ -79,8 +79,8 @@ class RunStore {
             : p.kind === "delta"
               ? { ...s.live, queued: undefined, text: s.live.text + p.text }
               : p.kind === "status"
-                ? { ...s.live, queued: undefined, status: p.text }
-                : { ...s.live, queued: undefined, status: undefined, steps: [...s.live.steps, p.step] },
+                ? { ...s.live, queued: undefined, statusLine: p.text }
+                : { ...s.live, queued: undefined, statusLine: undefined, steps: [...s.live.steps, p.step] },
       }))
     try {
       const result = await send(onProgress, controller.signal)

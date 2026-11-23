@@ -14,6 +14,7 @@ import { formatDateTime, numberFormat } from "@/lib/format"
 import type { RunFilters } from "../api"
 import { useRuns } from "../hooks/use-runs"
 import { CHANNELS, FINISHES, finishOf } from "../runs"
+import { lookup } from "@/lib/lookup"
 
 const seconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000)
 
@@ -102,7 +103,7 @@ export function RunsList({
         <>
           <ol className="flex flex-col divide-y rounded-xl border bg-card shadow-xs" aria-label={t("Koşular")}>
             {rows.map((r) => {
-              const finish = FINISHES[finishOf(r)] ?? FINISHES.error
+              const finish = lookup(FINISHES, finishOf(r)) ?? FINISHES.error
               return (
                 <li key={r.id}>
                   <Link

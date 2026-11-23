@@ -24,7 +24,7 @@ describe("canlı cevap", () => {
   it("araç çalışırken kurumun bekleme ifadesinden durum satırı (göç 0096)", () => {
     render(
       <LiveAnswer
-        live={{ text: "", steps: [], status: "Belgelerde arıyor" }}
+        live={{ text: "", steps: [], statusLine: "Belgelerde arıyor" }}
         stopped={false}
         showPlan={false}
         pendingLabel="Düşünüyor…"

@@ -19,14 +19,15 @@ import { CaseEditor } from "./case-editor"
 import { RunBar } from "./run-bar"
 import { RunResults } from "./run-results"
 import { InlineError } from "@/components/shared/inline-error"
+import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+const STATUS = {
   queued: { label: k("Sırada"), tone: "neutral" },
   running: { label: k("Sürüyor"), tone: "warning" },
   done: { label: k("Bitti"), tone: "success" },
   failed: { label: k("Hata"), tone: "danger" },
   cancelled: { label: k("İptal edildi"), tone: "neutral" },
-}
+} satisfies Record<EvalRun["status"], { label: string; tone: StatusTone }>
 
 /**
  * Asistan değerlendirmesi (ADR-024): kurumun kendi soru seti (altın cevaplar), arka planda koşu, rapor ve
@@ -177,7 +178,7 @@ function RunReport({ assistantId, run, runs }: { assistantId: string; run: EvalR
   if (detail.isError) return <ErrorState error={detail.error} onRetry={() => detail.refetch()} />
   const d = detail.data
   const delta = previous && d.run.status === "done" ? score(d.run) - score(previous) : null
-  const status = STATUS[d.run.status] ?? STATUS.failed
+  const status = STATUS[d.run.status]
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -250,7 +251,7 @@ function RunHistory({
   return (
     <ul className="flex flex-col divide-y rounded-lg border bg-card" aria-label={t("Geçmiş")}>
       {runs.map((r) => {
-        const status = STATUS[r.status] ?? STATUS.failed
+        const status = STATUS[r.status]
         return (
           <li key={r.id}>
             <button

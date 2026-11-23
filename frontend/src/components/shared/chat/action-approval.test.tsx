@@ -6,14 +6,15 @@ import { setLanguage } from "@/lib/i18n"
 import { setToolLabels } from "@/lib/tool-labels"
 import { TOOL_LABELS } from "@/lib/tool-labels.fixture"
 import { ActionApproval } from "./action-approval"
+import { pendingAction } from "@/test/fixtures/chat"
 
-const action = {
+const action = pendingAction({
   id: "a1",
   connection: "Atlassian Cloud",
   tool: "createJiraIssue",
   arguments: { projectKey: "SCRUM", summary: "Hisar deneme" },
   expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
-}
+})
 
 describe("ActionApproval (ADR-040)", () => {
   it("işlemi alanlarıyla gösterir, karar düğmeleri çağırır", async () => {
@@ -72,7 +73,7 @@ describe("ActionApproval (ADR-040)", () => {
 
   it("okunur başlık, biçimli açıklama, etiketli alan; teknik alan katlanır; İngilizcede çevrilir", async () => {
     setToolLabels(TOOL_LABELS)
-    const jira = {
+    const jira = pendingAction({
       ...action,
       catalog: "atlassian-cloud",
       arguments: {
@@ -82,7 +83,7 @@ describe("ActionApproval (ADR-040)", () => {
         description: "## Etki\n- **ANK-FW01** açık",
         additional_fields: { priority: { name: "Highest" } },
       },
-    }
+    })
     const { unmount } = render(<ActionApproval action={jira} onDecide={vi.fn()} />)
     const card = screen.getByRole("group", { name: "Onayın gerekiyor" })
     expect(card).toHaveTextContent("Jira'da kayıt açma")

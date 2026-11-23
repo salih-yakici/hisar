@@ -102,8 +102,7 @@
   },
   "lib/sso.ts": {
     "<module> SSO_STATUS": 1,
-    "<module> SsoStatus": 1,
-    "<module> SsoTone": 1
+    "<module> SsoStatus": 1
   },
   "lib/tenant-limits/hooks.ts": {
     "<module> GROUP_DEPTH_MAX_DEFAULT": 1,

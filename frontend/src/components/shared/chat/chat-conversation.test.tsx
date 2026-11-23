@@ -7,6 +7,7 @@ import type { ChatTurn } from "@/lib/chat/api"
 import { SessionOwnerProvider } from "@/lib/session-state"
 import { ChatConversation } from "./chat-conversation"
 import { ChatRunProvider } from "./use-chat-run"
+import { chatReply, chatStep, pendingAction } from "@/test/fixtures/chat"
 
 /** Uygulama kökü gibi: koşu deposu ve taslak sahibi kalır, ekran gidip gelir (başka sayfaya gidip dönme). */
 function renderInApp(ui: ReactNode) {
@@ -24,11 +25,10 @@ const SAVED: ChatTurn[] = [
   {
     role: "assistant",
     content: "On dört gün [1].",
-    result: {
+    result: chatReply({
       answer: "On dört gün [1].",
       sources: [{ n: 1, document_id: "d", filename: "izin.md", heading_path: ["Madde 2"], page_from: 3 }],
-      steps: [],
-    },
+    }),
   },
 ]
 
@@ -65,7 +65,7 @@ describe("ChatConversation (ADR-038 dosya ekleme)", () => {
       file.name === "bozuk.pdf" ? Promise.reject(new Error("bozuk")) : Promise.resolve(ref)
     )
     const remove = vi.fn(() => Promise.resolve())
-    const send = vi.fn(() => Promise.resolve({ answer: "Özet hazır.", sources: [], steps: [] }))
+    const send = vi.fn(() => Promise.resolve(chatReply({ answer: "Özet hazır." })))
     const { container } = render(
       <ChatConversation send={send} intro="giriş" attachments={{ upload, remove, max: 3 }} />
     )
@@ -95,18 +95,18 @@ describe("ChatConversation (ADR-040 onaylı yazma)", () => {
     {
       role: "assistant",
       content: "Onayını bekliyorum.",
-      result: {
+      result: chatReply({
         answer: "Onayını bekliyorum.",
         sources: [],
         steps: [],
-        pending_action: {
+        pending_action: pendingAction({
           id: "a1",
           connection: "Atlassian Cloud",
           tool: "createJiraIssue",
           arguments: { summary: "Hisar deneme" },
           expires_at: new Date(Date.now() + 600_000).toISOString(),
-        },
-      },
+        }),
+      }),
     },
   ]
 
@@ -149,19 +149,19 @@ describe("ChatConversation (bağlı sistem hatası)", () => {
       {
         role: "assistant",
         content: "Jira hata döndü.",
-        result: {
+        result: chatReply({
           answer: "Jira hata döndü.",
           sources: [],
           steps: [
-            {
+            chatStep({
               tool: "mcp:Atlassian Cloud/searchJiraIssuesUsingJql",
               arguments: {},
               ok: false,
               error: "tool_error",
               message: "Cloud id isn't explicitly granted by the user.",
-            },
+            }),
           ],
-        },
+        }),
       },
     ]
     render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
@@ -177,19 +177,19 @@ describe("ChatConversation (adım şeffaflığı, H1)", () => {
       {
         role: "assistant",
         content: "Kayıt bulunamadı.",
-        result: {
+        result: chatReply({
           answer: "Kayıt bulunamadı.",
           sources: [],
           steps: [
-            {
+            chatStep({
               tool: "mcp:Atlassian Cloud/searchJiraIssuesUsingJql",
               arguments: { jql: "project = SCRUM AND status = Open" },
               ok: true,
               empty: true,
               count: 0,
-            },
+            }),
           ],
-        },
+        }),
       },
     ]
     render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)
@@ -207,12 +207,12 @@ describe("ChatConversation (ADR-042 kod çalıştırma)", () => {
       {
         role: "assistant",
         content: "Rapor hazır.",
-        result: {
+        result: chatReply({
           answer: "Rapor hazır.",
           sources: [],
-          steps: [{ tool: "run_code", arguments: { language: "python", code: "print(42)" }, ok: true, output: "42" }],
+          steps: [chatStep({ tool: "run_code", arguments: { language: "python", code: "print(42)" }, output: "42" })],
           files: [{ id: "f1", name: "Bölge raporu.xlsx", size: 8395, content_type: "application/vnd.ms-excel" }],
-        },
+        }),
       },
     ]
     render(<ChatConversation send={vi.fn()} intro="giriş" initialTurns={turns} />)

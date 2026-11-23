@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { AccessHistoryFilters } from "@/lib/access-history/api"
 import { SYSTEM_ROLE_LABELS } from "@/lib/permission-labels"
 import { useAccessUsers, useGroups, useRoles } from "../hooks/use-access"
+import { lookup } from "@/lib/lookup"
 
 /**
  * Ayarlar › Erişim geçmişi (EG): kim kime hangi rolü / grubu verdi, kişinin etkin erişimi nasıl değişti (giriş ve
@@ -56,7 +57,7 @@ export function AccessHistoryPanel({
             <NativeSelectOption value="">{t("Bütün roller")}</NativeSelectOption>
             {(roles.data ?? []).map((r) => (
               <NativeSelectOption key={r.key} value={r.key}>
-                {r.system ? t(SYSTEM_ROLE_LABELS[r.key] ?? r.key) : r.display_name}
+                {r.system ? t(lookup(SYSTEM_ROLE_LABELS, r.key) ?? r.key) : r.display_name}
               </NativeSelectOption>
             ))}
           </NativeSelect>

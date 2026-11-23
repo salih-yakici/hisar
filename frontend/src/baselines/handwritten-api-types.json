@@ -1,44 +1,5 @@
 {
-  "features/assistants/api.ts": {
-    "assistantVoicesQueryOptions api.get<{…}>": 1,
-    "chatWithAssistant api.post<ChatReply> (lib/chat/types.ts)": 1
-  },
-  "features/auth/api.ts": {
-    "logout api.post<{…}>": 1
-  },
-  "features/mcp/api.ts": {
-    "approversQueryOptions api.get<RuleApprover> (features/mcp/api.ts)": 1,
-    "revokeAllLinks api.post<{…}>": 1
-  },
-  "features/ops/api.ts": {
-    "opsLogout api.post<{…}>": 1,
-    "reactivateTenant api.post<{…}>": 1,
-    "suspendTenant api.post<{…}>": 1
-  },
-  "features/sandbox/api.ts": {
-    "sandboxInternetQueryOptions api.get<{…}>": 1,
-    "setSandboxInternet api.put<{…}>": 1
-  },
-  "features/tasks/api.ts": {
-    "stopAllTasks api.post<{…}>": 1,
-    "stopFullAutonomy api.post<{…}>": 1,
-    "taskTemplatesQueryOptions api.get<{…}>": 1
-  },
   "features/voice/api.ts": {
-    "apiKeyNamesQueryOptions api.get<{…}>": 1,
-    "designCandidates api.post<{…}>": 1,
     "transcriptQueryOptions api.get<BatchTranscript> (features/voice/types.ts)": 1
-  },
-  "features/webhooks/api.ts": {
-    "rotateWebhook api.post<{…}>": 1
-  },
-  "lib/account-link/api.ts": {
-    "startAccountLink api.post<{…}>": 1
-  },
-  "lib/chat/api.ts": {
-    "sendConversationMessage api.post<ChatReply> (lib/chat/types.ts)": 1
-  },
-  "lib/chat/hooks.ts": {
-    "useDeleteAllConversations api.delete<{…}>": 1
   }
 }

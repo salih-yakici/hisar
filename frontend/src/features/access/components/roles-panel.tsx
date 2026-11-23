@@ -16,6 +16,7 @@ import { DeleteRoleDialog } from "./delete-role-dialog"
 import { RoleAssignmentsSheet } from "./role-assignments-sheet"
 import { AccessChangeNote, RoleName } from "./role-name"
 import { RoleSheet } from "./role-sheet"
+import { lookup } from "@/lib/lookup"
 
 type Counts = Record<string, { users: number; groups: number } | undefined>
 
@@ -194,7 +195,7 @@ function AssignmentText({ role, counts }: { role: TenantRole; counts: Counts }) 
 
 function RowActions({ role, actorPerms, onOpen, onAssign, onDelete }: TableProps & { role: TenantRole }) {
   const { t } = useTranslation()
-  const name = role.system ? t(SYSTEM_ROLE_LABELS[role.key] ?? role.key) : role.display_name
+  const name = role.system ? t(lookup(SYSTEM_ROLE_LABELS, role.key) ?? role.key) : role.display_name
   const editable = !roleEditBlock(actorPerms, role)
   const deletable = !roleDeleteBlock(actorPerms, role)
   return (

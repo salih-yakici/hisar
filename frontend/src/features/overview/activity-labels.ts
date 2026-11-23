@@ -25,9 +25,9 @@ export const ACTIVITY: Record<string, { text: string; to?: string }> = {
   "sso.removed": { text: k("Kurumsal giriş kaldırıldı"), to: "/sso" },
 }
 
-export const SERVICE_LABEL: Record<string, string> = {
+export const SERVICE_LABEL = {
   gateway: k("Model geçidi"),
   search: k("Doküman arama (RAG)"),
   agent: k("Asistan servisi"),
   ingest: k("Doküman işleme"),
-}
+} as const

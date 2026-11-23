@@ -94,6 +94,7 @@ export function nextVoiceRun(prev: VoiceRun, data: unknown): VoiceRun | null {
       const reply: ChatReply = {
         ...r,
         answer: typeof r.answer === "string" ? r.answer : "",
+        duration_ms: typeof r.duration_ms === "number" ? r.duration_ms : 0,
         sources: Array.isArray(r.sources) ? r.sources : [],
         steps: Array.isArray(r.steps) ? r.steps : prev.steps,
       }

@@ -3,8 +3,10 @@ import { stepLabel } from "@/components/shared/chat/steps"
 import { setLanguage } from "@/lib/i18n"
 import { TOOL_LABELS } from "./tool-labels.fixture"
 import { fieldLabel, setToolLabels, splitTool, toolText } from "./tool-labels"
+import { chatStep } from "@/test/fixtures/chat"
+import type { ChatStepRef } from "@/lib/chat/types"
 
-const step = (tool: string, extra: Record<string, unknown> = {}) => ({ tool, arguments: {}, ok: true, ...extra })
+const step = (tool: string, extra: Partial<ChatStepRef> = {}) => chatStep({ tool, ...extra })
 const jira = { catalog: "atlassian-cloud" }
 
 describe("araç adları (katalogdan)", () => {

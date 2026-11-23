@@ -1,7 +1,7 @@
 import { k } from "@/lib/i18n"
 
 /** Koşunun nasıl bittiği (ADR-050). */
-export const FINISHES: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+export const FINISHES = {
   answered: { label: k("Cevaplandı"), tone: "success" },
   not_found: { label: k("Bulunamadı"), tone: "neutral" },
   approval: { label: k("Onay bekliyor"), tone: "neutral" },
@@ -9,7 +9,7 @@ export const FINISHES: Record<string, { label: string; tone: "success" | "warnin
   empty: { label: k("Boş cevap"), tone: "danger" },
   error: { label: k("Hata"), tone: "danger" },
   cancelled: { label: k("Durduruldu"), tone: "neutral" },
-}
+} as const
 
 export const CHANNELS: Record<string, string> = {
   portal: k("Portal sohbeti"),

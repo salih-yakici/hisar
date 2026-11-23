@@ -18,11 +18,12 @@ export const sandboxDomainsQueryOptions = queryOptions({
 
 export const sandboxInternetQueryOptions = queryOptions({
   queryKey: sandboxDomainKeys.mode,
-  queryFn: ({ signal }) => api.get<{ mode: InternetMode }>("/tenants/me/sandbox-internet", { signal }),
+  queryFn: ({ signal }) =>
+    api.get<components["schemas"]["SandboxInternetIO"]>("/tenants/me/sandbox-internet", { signal }),
 })
 
 export const setSandboxInternet = (mode: InternetMode) =>
-  api.put<{ mode: InternetMode }>("/tenants/me/sandbox-internet", { mode })
+  api.put<components["schemas"]["SandboxInternetIO"]>("/tenants/me/sandbox-internet", { mode })
 export const addSandboxDomain = (body: { domain: string; note?: string; kind: DomainKind }) =>
   api.post<SandboxDomain>(base, body)
 export const deleteSandboxDomain = (id: string) => api.delete<void>(`${base}/${encodeURIComponent(id)}`)

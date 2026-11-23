@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 import type { Me, SignupIn, SignupOut } from "./types"
 import { STALE } from "@/lib/query-timing"
+import type { components } from "@/lib/api-types.gen"
 
 export const authKeys = {
   me: ["auth", "me"] as const,
@@ -17,4 +18,4 @@ export const meQueryOptions = queryOptions({
 
 export const submitSignup = (body: SignupIn) => api.post<SignupOut>("/signup", body)
 
-export const logout = () => api.post<{ logout_url: string }>("/auth/logout")
+export const logout = () => api.post<components["schemas"]["LogoutOut"]>("/auth/logout")

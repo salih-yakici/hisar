@@ -24,6 +24,7 @@ import { LEVELS, RunStatus, TaskActions, TaskStatus, useOpenNewRun, useScheduleT
 import { TaskAutonomySection } from "./task-autonomy"
 import { TaskMemorySection } from "./task-memory"
 import { TaskTriggerSection } from "./task-trigger"
+import { isUnfinished } from "../status"
 
 const WAIT_MS = 60_000
 
@@ -174,7 +175,7 @@ function RunRow({
   onToggle: (open: boolean) => void
 }) {
   const { t } = useTranslation()
-  const active = run.status === "queued" || run.status === "running" || run.status === "requires_action"
+  const active = isUnfinished(run.status)
   // Adresteki koşu (bildirim, listedeki "Sonucu gör", yeni çalıştırma) açık ve görünür; gerisi elle açılır
   const [toggled, setToggled] = useState<boolean>()
   const open = focused || (toggled ?? (active && task.mine))

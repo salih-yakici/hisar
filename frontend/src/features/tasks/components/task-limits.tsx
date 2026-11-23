@@ -15,6 +15,7 @@ import type { TaskLimit } from "../api"
 import { useResetTaskLimit, useSaveTaskLimit, useTaskLimits } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatNumber } from "@/lib/format"
+import { lookup } from "@/lib/lookup"
 
 const GROUPS: { key: TaskLimit["group"]; title: string }[] = [
   { key: "level3", title: k("Kademe 3 şartları") },
@@ -24,7 +25,7 @@ const GROUPS: { key: TaskLimit["group"]; title: string }[] = [
   { key: "platform", title: k("Platform (operatör)") },
 ]
 
-const LABELS: Record<string, string> = {
+const LABELS = {
   task_autonomy_min_score: k("Değerlendirmede en az geçme (%)"),
   task_autonomy_max_unstable_pct: k("Kararsız soru en çok (%)"),
   task_autonomy_min_repeats: k("Değerlendirme en az tekrar"),
@@ -53,7 +54,7 @@ const LABELS: Record<string, string> = {
   task_full_autonomy_allowed: k("Tam otonomi platformca açık (1/0)"),
   task_tpm: k("Dakikada token (0 = sınırsız)"),
   task_run_max_spend_cents: k("Harcama sınırı (kuruş, 0 = yok)"),
-}
+} as const
 
 export function TaskLimits() {
   const { t } = useTranslation()
@@ -123,7 +124,7 @@ function LimitRow({ row }: { row: TaskLimit }) {
     (row.min == null || value >= row.min) &&
     (row.max == null || value <= row.max)
   const busy = save.isPending || reset.isPending
-  const label = t(LABELS[row.key] ?? row.key)
+  const label = t(lookup(LABELS, row.key) ?? row.key)
   const range =
     row.min != null && row.max != null
       ? t("aralık {{min}}–{{max}} · varsayılan {{default}}", {

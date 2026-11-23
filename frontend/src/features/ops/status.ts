@@ -1,7 +1,8 @@
 import { k } from "@/lib/i18n"
 import type { TenantStatus } from "./types"
+import type { StatusTone } from "@/components/shared/status-badge"
 
-export const STATUS: Record<TenantStatus, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+export const STATUS: Record<TenantStatus, { label: string; tone: StatusTone }> = {
   pending_approval: { label: k("Onay bekliyor"), tone: "warning" },
   provisioning: { label: k("Kurulum yarıda"), tone: "warning" },
   active: { label: k("Etkin"), tone: "success" },

@@ -5,11 +5,12 @@
 import { k } from "@/lib/i18n"
 import { SYSTEM_ROLE_LABELS, parseRoleName } from "@/lib/permission-labels"
 import type { AccessEvent, AccessPerson } from "./api"
+import { lookup } from "@/lib/lookup"
 
 type T = (key: string, values?: Record<string, unknown>) => string
 
 /** `user.access_changed` nedeni: tetikleyen olay ya da giriş / eşitleme */
-export const CAUSE_LABELS: Record<string, string> = {
+export const CAUSE_LABELS = {
   "role.granted": k("rol verildi"),
   "role.revoked": k("rol alındı"),
   "role.updated": k("rolün izinleri değişti"),
@@ -23,7 +24,7 @@ export const CAUSE_LABELS: Record<string, string> = {
   login: k("girişte fark"),
   sso_login: k("kurumsal girişte fark"),
   reconcile: k("eşitleme"),
-}
+} as const
 
 export interface DescribeContext {
   t: T
@@ -34,8 +35,8 @@ export interface DescribeContext {
 export function roleText(name: string | null | undefined, ctx: DescribeContext): string {
   if (!name) return "—"
   const parsed = parseRoleName(name)
-  if (!parsed) return ctx.t(SYSTEM_ROLE_LABELS[name] ?? name)
-  if (parsed.system) return ctx.t(SYSTEM_ROLE_LABELS[parsed.key] ?? parsed.key)
+  if (!parsed) return ctx.t(lookup(SYSTEM_ROLE_LABELS, name) ?? name)
+  if (parsed.system) return ctx.t(lookup(SYSTEM_ROLE_LABELS, parsed.key) ?? parsed.key)
   return ctx.roleName(parsed.key) || parsed.key
 }
 
@@ -95,7 +96,7 @@ export function describeAccessEvent(e: AccessEvent, ctx: DescribeContext): strin
     case "user.sso_joined":
       return t("{{target}} kurumsal girişle ilk kez katıldı", { target })
     case "user.access_changed": {
-      const cause = e.cause ? t(CAUSE_LABELS[e.cause] ?? e.cause) : ""
+      const cause = e.cause ? t(lookup(CAUSE_LABELS, e.cause) ?? e.cause) : ""
       const via = e.via ? (parseRoleName(e.via) ? roleText(e.via, ctx) : e.via) : ""
       return t("{{target}} kişisinin erişimi değişti ({{why}})", {
         target,

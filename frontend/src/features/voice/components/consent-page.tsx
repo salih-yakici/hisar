@@ -9,12 +9,13 @@ import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useConsentView, useDeclineConsent, useSubmitSample, useVerifyPhrase } from "../hooks/use-consent"
-import { useRecorder } from "../hooks/use-recorder"
+import { type RecorderState, useRecorder } from "../hooks/use-recorder"
 import type { PhraseCheck } from "../types"
 import { judgeLevel, recordingToWavWithQuality, type RecordingQuality } from "../wav"
 import { InlineError } from "@/components/shared/inline-error"
 import { AuthHeading } from "@/components/shared/auth-heading"
 import { blobUrl } from "@/lib/download"
+import { ApiError } from "@/lib/api-error"
 
 /** Doğrulandı işareti görünsün diye sonraki adıma geçmeden önceki bekleme. */
 const VERIFIED_PAUSE_MS = 1_200
@@ -50,7 +51,7 @@ export function ConsentPage({ token }: { token: string }) {
   if (view.isError)
     return (
       <Frame>
-        {(view.error as { code?: string }).code === "consent_link_invalid" ? (
+        {view.error instanceof ApiError && view.error.code === "consent_link_invalid" ? (
           <InvalidLink />
         ) : (
           <ErrorState error={view.error} onRetry={() => void view.refetch()} />
@@ -207,7 +208,7 @@ function RecordButton({
   )
 }
 
-function MicProblem({ state }: { state: string }) {
+function MicProblem({ state }: { state: RecorderState }) {
   const { t } = useTranslation()
   if (state === "denied")
     return (

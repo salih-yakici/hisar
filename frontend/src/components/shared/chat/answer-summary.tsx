@@ -4,11 +4,12 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { parseNextSteps, parseSummary } from "@/lib/answer-format"
-import type { SummaryCard, SummaryTone } from "@/lib/answer-format"
+import type { SummaryCard } from "@/lib/answer-format"
+import type { StatusTone } from "@/components/shared/status-badge"
 import type { ChatReply } from "@/lib/chat/types"
 import { cn } from "cn"
 
-const CARD: Record<SummaryTone, string> = {
+const CARD: Record<StatusTone, string> = {
   danger: "border-destructive/30 bg-destructive/10 text-destructive",
   warning: "border-warning/30 bg-warning/10 text-warning",
   success: "border-success/30 bg-success/10 text-success",

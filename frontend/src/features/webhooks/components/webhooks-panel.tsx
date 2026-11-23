@@ -23,6 +23,7 @@ import {
   useWebhooks,
 } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
+import { lookup } from "@/lib/lookup"
 
 const EVENT_LABEL: Record<WebhookEvent, string> = {
   "run.requires_action": k("Onay bekliyor"),
@@ -30,11 +31,11 @@ const EVENT_LABEL: Record<WebhookEvent, string> = {
   "run.failed": k("Başarısız"),
 }
 
-const DELIVERY: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+const DELIVERY = {
   delivered: { label: k("Teslim edildi"), tone: "success" },
   pending: { label: k("Bekliyor"), tone: "warning" },
   failed: { label: k("Teslim edilemedi"), tone: "danger" },
-}
+} as const
 
 /**
  * Webhook (ADR-048): çalıştırma API'sinde onay bekleyen, biten ya da düşen çalıştırma için uygulamana imzalı bildirim.
@@ -187,7 +188,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
         {w.last_at &&
           ` · ${t("Son teslim: {{date}} ({{status}})", {
             date: formatDateTime(w.last_at),
-            status: t(DELIVERY[w.last_status ?? ""]?.label ?? w.last_status ?? ""),
+            status: t(lookup(DELIVERY, w.last_status ?? "")?.label ?? w.last_status ?? ""),
           })}`}
         {w.last_error && ` · ${w.last_error}`}
       </p>
@@ -264,7 +265,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
         ) : (
           <ul className="flex flex-col gap-1 text-xs" aria-label={t("Son teslimler")}>
             {deliveries.data.map((d) => {
-              const s = DELIVERY[d.status] ?? DELIVERY.pending
+              const s = lookup(DELIVERY, d.status) ?? DELIVERY.pending
               return (
                 <li key={d.id} className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>

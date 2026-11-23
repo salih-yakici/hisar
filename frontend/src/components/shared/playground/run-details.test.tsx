@@ -3,13 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { RunDetails } from "./run-details"
 import { argumentsText, durationText, filterSteps, runSummary, stepKind, stepOutcome } from "./run-details-model"
+import { chatStep } from "@/test/fixtures/chat"
 
-const step = (tool: string, extra: Partial<ChatStepRef> = {}): ChatStepRef => ({
-  tool,
-  arguments: {},
-  ok: true,
-  ...extra,
-})
+const step = (tool: string, extra: Partial<ChatStepRef> = {}): ChatStepRef => chatStep({ tool, ...extra })
 const plan = step("write_todos", { arguments: { todos: [] } })
 const kev = step("mcp:Web tarayıcısı/browser_navigate", { arguments: { url: "https://kev" }, duration_ms: 2400 })
 const jira = step("mcp:Atlassian Cloud/createJiraIssue", { pending: true })

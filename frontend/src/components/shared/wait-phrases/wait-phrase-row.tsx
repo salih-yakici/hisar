@@ -42,6 +42,8 @@ export const WAIT_KIND_LABELS: Record<WaitKind, { name: string; hint: string }> 
 }
 
 const PHRASES_MAX = 10
+/** Bekleme ifadesinin durum satırı metni (değer kümesi değil, serbest metin; boş = varsayılan). */
+type StatusLine = string | null
 
 /** Bir türün satırı: görünümde durum satırı ve cümleler, düzenlemede alanlar. `fallback` (kurum ekranı): merkezi
  * varsayılan — boş alan onu kullanır; `custom` kurumun kendi ifadesi var mı. */
@@ -58,14 +60,14 @@ export function WaitPhraseRow({
   onReset,
 }: {
   kind: WaitKind
-  status: string | null
+  status: StatusLine
   phrases: string[] | null
-  fallback?: { status: string | null; phrases: string[] }
+  fallback?: { status: StatusLine; phrases: string[] }
   custom?: boolean
   canEdit: boolean
   pending: boolean
   error: unknown
-  onSave: (status: string | null, phrases: string[] | null) => Promise<unknown>
+  onSave: (status: StatusLine, phrases: string[] | null) => Promise<unknown>
   onReset?: () => Promise<unknown>
 }) {
   const { t } = useTranslation()

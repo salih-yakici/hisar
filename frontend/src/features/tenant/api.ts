@@ -58,12 +58,12 @@ export const saveWaitPhrase = ({
   status,
   phrases,
 }: {
-  kind: string
-  status: string | null
+  kind: TenantWaitPhrase["kind"]
+  status: TenantWaitPhrase["status"]
   phrases: string[] | null
 }) => api.put<TenantWaitPhrase>(`/tenants/me/wait-phrases/${encodeURIComponent(kind)}`, { status, phrases })
 
-export const resetWaitPhrase = (kind: string) =>
+export const resetWaitPhrase = (kind: TenantWaitPhrase["kind"]) =>
   api.delete<TenantWaitPhrase>(`/tenants/me/wait-phrases/${encodeURIComponent(kind)}`)
 
 /** Kurum SSO sihirbazı (ADR-034): owner/admin görür; sahibi kurar ve gönderir. Sır hiç dönmez. */

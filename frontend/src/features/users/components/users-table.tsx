@@ -9,6 +9,7 @@ import type { User } from "../types"
 import { EditUserButton } from "./edit-user-dialog"
 import { RemoveUserButton } from "./remove-user-dialog"
 import { UserDetailSheet } from "./user-detail-sheet"
+import { hasPerm } from "@/lib/permissions"
 
 /** Sunum. Kişi kendini çıkaramaz (kilitlenmeyi önler); rol/grup düzenleyebilir. `platform.roles.view` taşıyan kişi
  * ayrıntısında Erişim sekmesini görür (izin → kaynak, YT2). */
@@ -23,7 +24,7 @@ export function UsersTable({
 }) {
   const { t } = useTranslation()
   const manage = canManageUsers(actorPerms)
-  const canViewAccess = actorPerms.includes("platform.roles.view")
+  const canViewAccess = hasPerm(actorPerms, "platform.roles.view")
   const actions = manage || canViewAccess
   const [detail, setDetail] = useState<User | null>(null)
   const detailButton = (u: User) =>

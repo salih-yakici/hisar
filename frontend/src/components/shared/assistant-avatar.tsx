@@ -37,7 +37,7 @@ export const ICONS: Record<string, LucideIcon> = {
 }
 
 /** Kurumsal tonlar (renk `index.css` `--avatar-<ton>-from|to`, DNA › Renk) ve tona bağlı biçim. */
-export const TONES: Record<string, { gradient: string; shape: string }> = {
+export const TONES = {
   navy: { gradient: "from-(--avatar-navy-from) to-(--avatar-navy-to)", shape: "rounded-full" },
   teal: { gradient: "from-(--avatar-teal-from) to-(--avatar-teal-to)", shape: "rounded-[28%]" },
   purple: {
@@ -45,7 +45,8 @@ export const TONES: Record<string, { gradient: string; shape: string }> = {
     shape: "[clip-path:polygon(25%_4%,75%_4%,100%_50%,75%_96%,25%_96%,0_50%)]",
   },
   graphite: { gradient: "from-(--avatar-graphite-from) to-(--avatar-graphite-to)", shape: "rounded-[50%_50%_50%_14%]" },
-}
+} as const
+type Tone = keyof typeof TONES
 
 export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.tones.map((tone) => `${icon}-${tone}`))
 const BUILTIN: Record<string, string> = presets.builtin
@@ -117,7 +118,7 @@ export function AssistantAvatar({
 }
 
 /** Yalnızca `PRESET_AVATARS` üyesiyle çağrılır; ton her zaman bulunur. */
-function splitPreset(preset: string): [string, string] {
-  const tone = presets.tones.find((x) => preset.endsWith(`-${x}`))!
+function splitPreset(preset: string): [string, Tone] {
+  const tone = (Object.keys(TONES) as Tone[]).find((x) => preset.endsWith(`-${x}`))!
   return [preset.slice(0, preset.length - tone.length - 1), tone]
 }

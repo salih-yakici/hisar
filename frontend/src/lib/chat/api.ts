@@ -114,6 +114,7 @@ export function turnsOf(detail: ConversationDetail): ChatTurn[] {
           content: m.content,
           result: {
             answer: m.content,
+            duration_ms: 0, // saklanan iletide süre yok; ölçü satırı atlar
             sources: m.sources as ChatSourceRef[],
             steps: [],
             message_seq: m.seq,

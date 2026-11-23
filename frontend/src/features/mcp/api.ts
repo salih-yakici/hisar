@@ -20,6 +20,8 @@ import type {
   ToolRuleTestResult,
 } from "./types"
 import { POLL, STALE } from "@/lib/query-timing"
+import { hasPerm } from "@/lib/permissions"
+import type { components } from "@/lib/api-types.gen"
 
 export const mcpKeys = {
   catalog: ["mcp", "catalog"] as const,
@@ -39,7 +41,7 @@ export const myLinksQueryOptions = queryOptions({
 })
 export const unlinkAccount = (id: string) => api.delete<void>(`/mcp/connections/${encodeURIComponent(id)}/oauth`)
 export const revokeAllLinks = (id: string) =>
-  api.post<{ count: number }>(`/mcp/connections/${encodeURIComponent(id)}/oauth/revoke-all`, {})
+  api.post<components["schemas"]["McpRevokedOut"]>(`/mcp/connections/${encodeURIComponent(id)}/oauth/revoke-all`, {})
 
 // --- REST API bağlantısı (ADR-051) ---
 export const previewApi = (body: ApiSourceInput) => api.post<ApiPreview>("/mcp/api/preview", body)
@@ -118,12 +120,11 @@ export const assistantsQueryOptions = queryOptions({
 })
 
 /** "İkinci kişi onaylar" (KK-B) onaylayıcıları: onay isteklerini inceleme izni olanlar (rol adı değil, YT). */
-export type RuleApprover = { id: string; email: string; role: string; permissions: string[] }
 export const approversQueryOptions = queryOptions({
   queryKey: ["users", "approvers"] as const,
   queryFn: async ({ signal }) =>
-    (await api.get<RuleApprover[]>("/users", { signal })).filter((u) =>
-      u.permissions.includes("platform.approvals.review")
+    (await api.get<components["schemas"]["UserOut"][]>("/users", { signal })).filter((u) =>
+      hasPerm(u.permissions, "platform.approvals.review")
     ),
 })
 
