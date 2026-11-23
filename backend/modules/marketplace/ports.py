@@ -23,7 +23,7 @@ class Sealer(Protocol):
 @dataclass(frozen=True)
 class PackageState:
     """Katalogdaki paketin yayım durumu: sürüm → içerik özeti."""
-    versions: dict[int, str] = field(default_factory=dict)
+    versions: dict[int, str] = field(default_factory=dict[int, str])
 
 
 class CatalogWriter(Protocol):
@@ -61,12 +61,13 @@ class MarketplaceStore(Protocol):
     async def count_installations(self, tenant_id: UUID) -> int: ...
 
     async def add_installation(self, tenant_id: UUID, package_id: UUID, version: int, slug: str,
-                               config: dict, actor: str) -> Installation:
+                               config: dict[str, object], actor: str) -> Installation:
         """Kısa ad kurumda varsa AppError(installation_exists, 409)."""
         ...
 
     async def update_installation(self, tenant_id: UUID, slug: str, *, version: int | None = None,
-                                  config: dict | None = None, status: str | None = None) -> Installation: ...
+                                  config: dict[str, object] | None = None,
+                                  status: str | None = None) -> Installation: ...
 
     async def remove_installation(self, tenant_id: UUID, slug: str) -> bool: ...
 

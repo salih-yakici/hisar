@@ -5,15 +5,17 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.jobs import Events
+from hisar_core.json_values import is_object
 from modules.harness.contract import ConfigSchema
 from modules.marketplace.contract import (
     Installation,
@@ -54,22 +56,23 @@ _CATALOG = " AND cardinality(i.allowed_groups) = 0"
 _AGENT_SORT = {"name": "v.name", "created_at": "i.created_at", "updated_at": "i.updated_at"}
 
 
-def _json(v):
-    return v if isinstance(v, dict) else json.loads(v)
+def _json(v: Any) -> dict[str, Any]:
+    """jsonb sütunu: sözlük gelir; metin gelirse çözülür."""
+    return v if is_object(v) else json.loads(v)
 
 
-def _row(r) -> CatalogRow:
+def _row(r: Row[Any]) -> CatalogRow:
     card = PackageCard(r.slug, r.publisher, PackageKind(r.kind), r.version, r.name, r.description, r.category,
                        r.release_note, schema_from(_json(r.config_schema)), r.published_at)
     return CatalogRow(r.id, r.visibility, bool(r.in_audience), card)
 
 
-def _installation(r) -> Installation:
+def _installation(r: Row[Any]) -> Installation:
     return Installation(r.id, r.slug, r.package, r.version, _json(r.config), InstallStatus(r.status), r.installed_by,
                         r.created_at, r.updated_at, tuple(r.allowed_groups))
 
 
-def _agent(r) -> InstalledAgent:
+def _agent(r: Row[Any]) -> InstalledAgent:
     return InstalledAgent(r.id, r.slug, r.name, r.description, r.package, r.version, PackageKind(r.kind),
                           bool(r.hide_tools), _json(r.config), InstallStatus(r.status),
                           schema_from(_json(r.config_schema)), r.sealed_content, r.created_at, r.updated_at,
@@ -127,7 +130,7 @@ class PgMarketplaceStore:
         return found
 
     async def add_installation(self, tenant_id: UUID, package_id: UUID, version: int, slug: str,
-                               config: dict, actor: str) -> Installation:
+                               config: dict[str, object], actor: str) -> Installation:
         try:
             async with tenant_session(self._sessions, tenant_id) as s:
                 await s.execute(text("""
@@ -140,7 +143,7 @@ class PgMarketplaceStore:
         return await self._installed(tenant_id, slug)
 
     async def update_installation(self, tenant_id: UUID, slug: str, *, version: int | None = None,
-                                  config: dict | None = None, status: str | None = None) -> Installation:
+                                  config: dict[str, object] | None = None, status: str | None = None) -> Installation:
         async with tenant_session(self._sessions, tenant_id) as s:
             await s.execute(text("""
                 UPDATE installations SET version = coalesce(:v, version),

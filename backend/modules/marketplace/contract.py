@@ -67,7 +67,7 @@ class Installation:
     slug: str
     package: str
     version: int
-    config: Mapping[str, object] = field(default_factory=dict)
+    config: Mapping[str, object] = field(default_factory=dict[str, object])
     status: InstallStatus = InstallStatus.ACTIVE
     installed_by: str = ""
     created_at: datetime | None = None

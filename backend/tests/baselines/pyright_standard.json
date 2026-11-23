@@ -596,45 +596,6 @@
   "modules/inference/services/reconciler.py": {
     "standart": 1
   },
-  "modules/marketplace/__init__.py": {
-    "standart": 1
-  },
-  "modules/marketplace/adapters/__init__.py": {
-    "standart": 1
-  },
-  "modules/marketplace/adapters/package_files.py": {
-    "standart": 1
-  },
-  "modules/marketplace/adapters/pg_catalog_writer.py": {
-    "standart": 1
-  },
-  "modules/marketplace/adapters/pg_marketplace.py": {
-    "standart": 1
-  },
-  "modules/marketplace/adapters/pg_tables.py": {
-    "standart": 1
-  },
-  "modules/marketplace/contract.py": {
-    "standart": 1
-  },
-  "modules/marketplace/domain/__init__.py": {
-    "standart": 1
-  },
-  "modules/marketplace/domain/package.py": {
-    "standart": 1
-  },
-  "modules/marketplace/ports.py": {
-    "standart": 1
-  },
-  "modules/marketplace/services/__init__.py": {
-    "standart": 1
-  },
-  "modules/marketplace/services/catalog.py": {
-    "standart": 1
-  },
-  "modules/marketplace/services/publishing.py": {
-    "standart": 1
-  },
   "modules/sandbox/__init__.py": {
     "standart": 1
   },

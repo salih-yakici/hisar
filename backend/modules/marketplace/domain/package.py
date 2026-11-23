@@ -13,8 +13,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
+from typing import Any, TypeGuard
 
 from hisar_core.errors import AppError
 from modules.harness.contract import ConfigField, ConfigSchema
@@ -56,7 +57,7 @@ class PackageSource:
     card: Card
     config_schema: ConfigSchema
     audience: tuple[str, ...]          # private / internal: görebilen kurumların kısa adları
-    content: dict                      # mühürlenecek: {"definition": {...}, "skills": {ad: {"md", "files"}}}
+    content: dict[str, Any]            # mühürlenecek: {"definition": {...}, "skills": {ad: {"md", "files"}}}
 
     @property
     def sealed_bytes(self) -> bytes:
@@ -73,33 +74,52 @@ class PackageSource:
         return f"{self.slug}:{self.version}"
 
 
-def schema_dict(schema: ConfigSchema) -> dict:
+def schema_dict(schema: ConfigSchema) -> dict[str, Any]:
     """Şema → JSON (`package_versions.config_schema`); boş alanlar yazılmaz."""
-    return {"fields": [{k: list(v) if isinstance(v, tuple) else v for k, v in asdict(f).items()
-                        if v not in (None, "", ())} for f in schema.fields]}
+    return {"fields": [_field_dict(f) for f in schema.fields]}
+
+
+def _field_dict(f: ConfigField) -> dict[str, Any]:
+    raw: dict[str, Any] = {**asdict(f), "options": list(f.options)}
+    return {k: v for k, v in raw.items() if v not in (None, "", [])}
+
+
+def _is_mapping(value: object) -> TypeGuard[Mapping[str, Any]]:
+    """Paket YAML'ı ya da jsonb nesnesi (dış veri; değerler kullanıldıkları yerde denetlenir)."""
+    return isinstance(value, dict)
+
+
+def _is_list(value: object) -> TypeGuard[list[Any]]:
+    """Paket YAML'ı ya da jsonb dizisi (dış veri; öğeler `ConfigField` kurucusunda denetlenir)."""
+    return isinstance(value, list)
+
+
+def _field(raw: Any) -> ConfigField:
+    values: dict[str, Any] = {**raw, "options": tuple(raw.get("options") or ())}
+    return ConfigField(**values)
 
 
 def schema_from(raw: object) -> ConfigSchema:
-    fields = (raw or {}).get("fields") if isinstance(raw, dict) else None
+    fields = raw.get("fields") if _is_mapping(raw) else None
     if fields is None:
         return ConfigSchema()
-    if not isinstance(fields, list):
+    if not _is_list(fields):
         raise _bad("config_schema.fields liste olmalı")
     try:
-        return ConfigSchema(tuple(ConfigField(**{**f, "options": tuple(f.get("options") or ())}) for f in fields))
+        return ConfigSchema(tuple(_field(f) for f in fields))
     except (TypeError, ValueError) as exc:
         raise _bad(f"config_schema: {exc}") from None
 
 
-def build_package(folder_name: str, meta: dict, instructions: str | None, skills: dict[str, dict],
-                  platform_skills: frozenset[str], tags: TagReader) -> PackageSource:
+def build_package(folder_name: str, meta: Mapping[str, Any], instructions: str | None,
+                  skills: dict[str, dict[str, Any]], platform_skills: frozenset[str], tags: TagReader) -> PackageSource:
     """Okunmuş paket → doğrulanmış kaynak. Hata `AppError(validation_error)`, nedeniyle. `skills`: ad →
     {"md": SKILL.md, "files": {yol: metin}}. `tags`: talimattaki yer tutucuları okuyan (adaptör)."""
     slug = str(meta.get("slug") or "")
     if slug != folder_name or not PACKAGE_SLUG_MIN <= len(slug) <= PACKAGE_SLUG_MAX or set(slug) - SLUG_CHARS \
             or slug[0] == "-":
         raise _bad("slug klasör adıyla aynı olmalı: küçük harf, rakam, tire")
-    pub = meta.get("publisher") or {}
+    pub: Mapping[str, Any] = meta.get("publisher") or {}
     pub_slug, pub_name, pub_kind = str(pub.get("slug") or ""), str(pub.get("name") or ""), str(pub.get("kind") or "")
     if not pub_slug or not pub_name or pub_kind not in PUBLISHER_KINDS:
         raise _bad("publisher: {slug, name, kind: hisar | partner}")
@@ -110,7 +130,7 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     version = meta.get("version")
     if not isinstance(version, int) or isinstance(version, bool) or version < 1:
         raise _bad("version ≥ 1 tamsayı")
-    card_raw = meta.get("card") or {}
+    card_raw: Mapping[str, Any] = meta.get("card") or {}
     card = Card(str(card_raw.get("name") or ""), str(card_raw.get("description") or ""),
                 card_raw.get("category"), card_raw.get("release_note"))
     if not 1 <= len(card.name) <= CARD_NAME_MAX or not 1 <= len(card.description) <= CARD_DESCRIPTION_MAX:
@@ -132,9 +152,9 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
                          card, schema, audience, {"definition": definition.to_dict(), "skills": skills})
 
 
-def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str],
+def _definition(raw: object, instructions: str | None, schema: ConfigSchema, known_skills: frozenset[str],
                 tags: TagReader) -> Definition:
-    if not isinstance(raw, dict) or "system_prompt" in raw:
+    if not _is_mapping(raw) or "system_prompt" in raw:
         raise _bad("definition nesne; talimat instructions.md'de")
     if raw.get("delegates"):
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
@@ -144,7 +164,7 @@ def _definition(raw: dict, instructions: str | None, schema: ConfigSchema, known
     connections = frozenset(f.key for f in schema.fields if f.type == "connection")
     definition = Definition.from_dict({**raw, "system_prompt": instructions})
     validated = definition.validated(MAX_TOOLS, known_skills, connections)
-    if set(validated.mcp) != connections:
+    if frozenset(validated.mcp) != connections:
         raise _bad("mcp gereksinimleri connection türü şema alanlarıyla birebir olmalı")
     return validated
 
