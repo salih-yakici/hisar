@@ -2,7 +2,7 @@
 Agent Protocol thread'i silinince `conversations.thread_deleted` aynı transaction'da (H20 adım 8c)."""
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from uuid import UUID
@@ -45,6 +45,6 @@ class PgConversationRetentionScope:
         self._sessions, self._events = sessions, events
 
     @asynccontextmanager
-    async def __call__(self, tenant_id: UUID) -> AsyncIterator[PgConversationRetention]:
+    async def __call__(self, tenant_id: UUID) -> AsyncGenerator[PgConversationRetention]:
         async with tenant_session(self._sessions, tenant_id) as s:
             yield PgConversationRetention(s, tenant_id, self._events(s))

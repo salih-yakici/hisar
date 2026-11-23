@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
+from hisar_core.json_values import is_array, is_object
 from modules.conversations.contract import Conversation, StoredMessage, Target, TargetKind
 
 _COLUMNS = "id, target_kind, assistant_id, collection_id, title, message_count, created_at, updated_at"
@@ -15,10 +17,15 @@ _TARGET_IDS = {"assistant": "assistant_id", "collection": "collection_id"}
 SUMMARY_MAX_CHARS = 20000          # göç 0075 CHECK ile aynı
 
 
-def _conversation(r) -> Conversation:
-    target_id = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
+def _conversation(r: Row[Any]) -> Conversation:
+    target_id: UUID | None = {"assistant": r.assistant_id, "collection": r.collection_id}.get(r.target_kind)
     return Conversation(r.id, Target(TargetKind(r.target_kind), target_id), r.title, r.message_count, r.created_at,
                         r.updated_at)
+
+
+def _cards(value: Any) -> list[Any]:
+    """JSONB dizisi (kaynaklar, dosya kartları): sürücüden liste gelir; metin gelirse çözülür."""
+    return value if is_array(value) else json.loads(value or "[]")
 
 
 class PgConversationRepository:
@@ -35,7 +42,8 @@ class PgConversationRepository:
     async def list(self, user_id: UUID, target: Target | None, limit: int) -> list[Conversation]:
         """`target` yoksa bütün konuşmalar (Sohbet ekranının geçmişi, ADR-037). Hedef adı servis doldurur (studio /
         knowledge verisi; tabloya JOIN yok, B1)."""
-        where, params = "", {"t": self._t, "u": user_id, "n": limit}
+        where = ""
+        params: dict[str, object] = {"t": self._t, "u": user_id, "n": limit}
         if target is not None:
             where = " AND c.target_kind = :k"
             params["k"] = target.kind
@@ -61,11 +69,9 @@ class PgConversationRepository:
               SELECT * FROM conversation_messages WHERE tenant_id = :t AND conversation_id = :c
                ORDER BY seq DESC LIMIT :n) m ORDER BY seq"""),
             {"t": self._t, "c": conversation_id, "n": last if last is not None else 1_000_000})
-        return [StoredMessage(r.seq, r.role, r.content,
-                              r.sources if isinstance(r.sources, list) else json.loads(r.sources or "[]"),
-                              r.created_at,
-                              r.action if isinstance(r.action, dict) or r.action is None else json.loads(r.action),
-                              r.files if isinstance(r.files, list) else json.loads(r.files or "[]"))
+        return [StoredMessage(r.seq, r.role, r.content, _cards(r.sources), r.created_at,
+                              r.action if is_object(r.action) or r.action is None else json.loads(r.action),
+                              _cards(r.files))
                 for r in rows]
 
     async def create(self, user_id: UUID, target: Target, title: str,

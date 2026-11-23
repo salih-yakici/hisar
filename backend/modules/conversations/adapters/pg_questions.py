@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
@@ -43,17 +44,18 @@ class PgQuestionInsightRepository:
             VALUES (:t, :a, :p, :q, :nf)"""),
             {"t": self._t, "a": assistant_slug[:80], "p": person, "q": question, "nf": not_found})
 
-    async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]:
-        rows = [dict(r._mapping) for r in await self._s.execute(text("""
+    async def topics(self, assistant_slug: str) -> tuple[list[dict[str, Any]], datetime | None]:
+        result = await self._s.execute(text("""
             SELECT label, questions, people, not_found, computed_at FROM question_topics
-             WHERE tenant_id = :t AND assistant_slug = :a ORDER BY rank"""), {"t": self._t, "a": assistant_slug})]
+             WHERE tenant_id = :t AND assistant_slug = :a ORDER BY rank"""), {"t": self._t, "a": assistant_slug})
+        rows = [dict(m) for m in result.mappings()]
         return rows, (rows[0]["computed_at"] if rows else None)
 
-    async def all_topics(self, limit: int = 30) -> list[dict]:
+    async def all_topics(self, limit: int = 30) -> list[dict[str, Any]]:
         """Kurumun bütün asistanlarının konuları (Analitik genel bakış): en çok sorulan önce; asistanlar arası
         birleştirme yok (konu asistan başına kümelenir)."""
         rows = await self._s.execute(text("""
             SELECT assistant_slug, label, questions, people, not_found FROM question_topics
              WHERE tenant_id = :t ORDER BY questions DESC, assistant_slug, rank LIMIT :n"""),
             {"t": self._t, "n": limit})
-        return [dict(r._mapping) for r in rows]
+        return [dict(m) for m in rows.mappings()]

@@ -25,7 +25,7 @@ from modules.conversations.domain.feedback import (
     SHARED_QUESTION_MAX,
     clean_feedback,
 )
-from modules.conversations.ports import ConversationsScope
+from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 from modules.evaluation.contract import EvalCase
 from modules.studio.contract import require_level
@@ -112,7 +112,7 @@ class FeedbackService:
             await uow.audit.append("eval_candidate.dismissed", resource=str(assistant_id), actor_type="user")
 
     @staticmethod
-    async def _open_candidate(uow, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None:
+    async def _open_candidate(uow: ConversationsUnit, actor: Principal, assistant_id: UUID, candidate_id: UUID) -> None:
         await _assistant(uow, actor, assistant_id)
         found = await uow.feedback.candidate(candidate_id, lock=True)
         if found is None or found[0] != assistant_id:
@@ -125,6 +125,6 @@ def _mask(mask: Callable[[str, int], str] | None, text: str, limit: int) -> str:
     return mask(text, limit) if mask is not None else text[:limit]     # maskesiz: yalnızca not (paylaşım kapalı)
 
 
-async def _assistant(uow, actor: Principal, assistant_id: UUID) -> None:
+async def _assistant(uow: ConversationsUnit, actor: Principal, assistant_id: UUID) -> None:
     """Aday uçları modül izninde (YT3 kapsam dışı) ama kullanamadığı asistan kişiye yok (404)."""
     require_level(actor, await uow.assistants.get(assistant_id), Level.USE)

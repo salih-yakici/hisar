@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 # --- konuşma (ADR-032, ADR-037) ---------------------------------------------------------------------------
@@ -53,10 +53,11 @@ class StoredMessage:
     seq: int
     role: str
     content: str
-    sources: list[dict] = field(default_factory=list)
+    sources: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     created_at: datetime | None = None
-    action: dict | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
-    files: list[dict] = field(default_factory=list)   # teslim edilen dosya kartları (ADR-042); içerik değil
+    action: dict[str, Any] | None = None        # {"pending": {...}} | {"decision": {"id", "status"}} (ADR-040)
+    # teslim edilen dosya kartları (ADR-042); içerik değil
+    files: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
 
 
 # --- sohbet eki (ADR-038, ADR-042) ---------------------------------------------------------------------
@@ -114,7 +115,7 @@ class Candidate:
     note: str | None
     question: str
     answer: str
-    sources: list[dict] = field(default_factory=list)
+    sources: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
     status: CandidateStatus = CandidateStatus.PENDING
     created_at: datetime | None = None
 
@@ -125,7 +126,7 @@ class Satisfaction:
 
     up: int = 0
     down: int = 0
-    reasons: dict[str, int] = field(default_factory=dict)
+    reasons: dict[str, int] = field(default_factory=dict[str, int])
     pending_candidates: int = 0
 
     @property

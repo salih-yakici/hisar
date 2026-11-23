@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from contextlib import AbstractAsyncContextManager
 from datetime import date, datetime, timedelta
-from typing import Protocol
+from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
@@ -37,9 +37,9 @@ class QuestionInsightRepository(Protocol):
 
     async def capture(self, assistant_slug: str, person: str, question: str, *, not_found: bool) -> None: ...
 
-    async def topics(self, assistant_slug: str) -> tuple[list[dict], datetime | None]: ...
+    async def topics(self, assistant_slug: str) -> tuple[list[dict[str, Any]], datetime | None]: ...
 
-    async def all_topics(self, limit: int = 30) -> list[dict]:
+    async def all_topics(self, limit: int = 30) -> list[dict[str, Any]]:
         """Bütün asistanların konuları, en çok sorulan önce (assistant_slug, label, questions, people, not_found)."""
         ...
 
@@ -50,7 +50,7 @@ class FeedbackRepository(Protocol):
     async def target_ids(self) -> tuple[set[UUID], set[UUID]]: ...
 
     async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
-                     question: str | None, answer: str | None, sources: list[dict]) -> None: ...
+                     question: str | None, answer: str | None, sources: list[dict[str, Any]]) -> None: ...
 
     async def delete(self, user_id: UUID, conversation_id: UUID, seq: int) -> bool: ...
 
@@ -132,11 +132,18 @@ class RateLimiter(Protocol):
         ...
 
 
+class PublishedSkills(Protocol):
+    """Kurumun yayınlanmış skill'leri (studio tablosu; bileşim studio'nun deposunu bağlar): taslak doğrulamasında
+    yalnızca adları okunur."""
+
+    async def published(self) -> Mapping[str, object]: ...
+
+
 class ConversationsUnit(Protocol):
     """Kiracı bağlamlı tek transaction: conversations tabloları + denetim (platform) + kısıtlar. Bileşimin kiracı
     işlemi sağlar (M6 K3). Diğer modüllerin verisi sahiplerinin dar okuma sözleşmeleriyle: `users`, `tenants`
-    (platform), `assistants`, `general_assistant` (studio), `collections` (knowledge), `mcp` (connections), `evals`
-    (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
+    (platform), `assistants`, `general_assistant`, `skills` (studio), `collections` (knowledge), `mcp` (connections),
+    `evals` (evaluation; aday sete eklenir). Maskeleme portunun uygulaması kendi verisini aynı işlemden okur."""
     @property
     def conversations(self) -> ConversationRepository: ...
     @property
@@ -155,6 +162,8 @@ class ConversationsUnit(Protocol):
     def assistants(self) -> AssistantLookup: ...
     @property
     def general_assistant(self) -> GeneralAssistantLookup: ...
+    @property
+    def skills(self) -> PublishedSkills: ...
     @property
     def collections(self) -> CollectionLookup: ...
     @property
@@ -182,11 +191,11 @@ class QuestionStore(Protocol):
 
     async def assistants(self) -> list[str]: ...
 
-    async def recent(self, slug: str, limit: int) -> list[dict]: ...
+    async def recent(self, slug: str, limit: int) -> list[dict[str, Any]]: ...
 
     async def neighbours(self, slug: str, question_id: UUID, max_distance: float, limit: int) -> list[UUID]: ...
 
-    async def replace_topics(self, slug: str, topics: list[dict]) -> None: ...
+    async def replace_topics(self, slug: str, topics: list[dict[str, Any]]) -> None: ...
 
 
 class QuestionScope(Protocol):

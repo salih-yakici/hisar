@@ -2,7 +2,7 @@
 ek, geri bildirim, soru konuları ve servis sözleşmeleri. Sözleşme paketi (M4 emsali): alt dosyalar aynı kurala
 tabidir; diğer modüller yalnızca `modules.conversations.contract` import eder.
 """
-from modules.conversations.contract.chat import (  # noqa: F401
+from modules.conversations.contract.chat import (
     MAX_CONTENT,
     MAX_MESSAGES,
     PORTAL_ASSISTANT,
@@ -25,7 +25,7 @@ from modules.conversations.contract.chat import (  # noqa: F401
     PendingActionInfo,
     clean_messages,
 )
-from modules.conversations.contract.records import (  # noqa: F401
+from modules.conversations.contract.records import (
     EVENTS_CLASS,
     GENERAL,
     ON_ASSISTANT_DELETED,
@@ -46,7 +46,7 @@ from modules.conversations.contract.records import (  # noqa: F401
     Target,
     TargetKind,
 )
-from modules.conversations.contract.services import (  # noqa: F401
+from modules.conversations.contract.services import (
     Attachments,
     Chat,
     Conversations,
@@ -55,7 +55,7 @@ from modules.conversations.contract.services import (  # noqa: F401
     QuestionInsights,
     StorageMasker,
 )
-from modules.conversations.contract.threads import (  # noqa: F401
+from modules.conversations.contract.threads import (
     METADATA_MAX_CHARS,
     THREAD_SORTS,
     Thread,
@@ -63,3 +63,59 @@ from modules.conversations.contract.threads import (  # noqa: F401
     Threads,
     clean_metadata,
 )
+
+__all__ = [
+    "EVENTS_CLASS",
+    "GENERAL",
+    "MAX_CONTENT",
+    "MAX_MESSAGES",
+    "METADATA_MAX_CHARS",
+    "ON_ASSISTANT_DELETED",
+    "ON_COLLECTION_DELETED",
+    "PORTAL_ASSISTANT",
+    "REASONS",
+    "TARGETS",
+    "THREAD_SORTS",
+    "WORKFLOW_CLASSES",
+    "ActionOutcome",
+    "ActionResult",
+    "AssistantGateway",
+    "Attachment",
+    "Attachments",
+    "Candidate",
+    "CandidateStatus",
+    "Chat",
+    "ChatAnswer",
+    "ChatDelta",
+    "ChatEvent",
+    "ChatFile",
+    "ChatMessage",
+    "ChatProgress",
+    "ChatQueued",
+    "ChatSource",
+    "ChatStatus",
+    "ChatStep",
+    "ChatUsage",
+    "Conversation",
+    "Conversations",
+    "ConversationsTablesFor",
+    "Feedback",
+    "FeedbackInput",
+    "FeedbackLoop",
+    "ModelGateway",
+    "NotFound",
+    "PendingActionInfo",
+    "QuestionInsights",
+    "QuestionInsightsView",
+    "QuestionSettings",
+    "Satisfaction",
+    "StorageMasker",
+    "StoredMessage",
+    "Target",
+    "TargetKind",
+    "Thread",
+    "ThreadDeleted",
+    "Threads",
+    "clean_messages",
+    "clean_metadata",
+]

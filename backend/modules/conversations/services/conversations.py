@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError, Shared
@@ -35,7 +36,7 @@ from modules.conversations.domain.conversation import (
     title_of,
 )
 from modules.conversations.domain.question_insights import QUESTION_MAX, person_key
-from modules.conversations.ports import ConversationsScope
+from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.conversations.services.actors import current_user_id
 
 _NOT_FOUND = "Konuşma bulunamadı"
@@ -77,7 +78,7 @@ class ConversationService:
 
     # --- sohbet -------------------------------------------------------------------------------------------
     async def ask(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
-                  attachment_ids: list[UUID] | None = None, action: dict | None = None) -> ChatAnswer:
+                  attachment_ids: list[UUID] | None = None, action: dict[str, Any] | None = None) -> ChatAnswer:
         """`attachment_ids`: bu iletiye eklenen (henüz gönderilmemiş) dosyalar (ADR-038). `action`: onay kartındaki
         karar (ADR-040) — yalnızca asistan konuşmasında; doğrulama ve yürütme agent-service'te."""
         _check_action(target, action)
@@ -99,7 +100,7 @@ class ConversationService:
 
     async def stream(self, actor: Principal, target: Target, conversation_id: UUID | None,
                      message: str, attachment_ids: list[UUID] | None = None,
-                     action: dict | None = None) -> AsyncIterator[ChatEvent]:
+                     action: dict[str, Any] | None = None) -> AsyncIterator[ChatEvent]:
         _check_action(target, action)
         question, history, attachments, new, summary = await self._prepare(actor, target, conversation_id, message,
                                                                            attachment_ids or [])
@@ -130,7 +131,7 @@ class ConversationService:
                 raise AppError.shared(Shared.NOT_FOUND, _NOT_FOUND)
             return await uow.attachments.for_conversation(conversation.id)
 
-    async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict]:
+    async def draft_attachments(self, actor: Principal, attachment_ids: list[UUID]) -> list[dict[str, Any]]:
         if not attachment_ids:
             return []
         async with self._scope(actor.tenant_id) as uow:
@@ -145,7 +146,7 @@ class ConversationService:
 
     async def _prepare(self, actor: Principal, target: Target, conversation_id: UUID | None, message: str,
                        attachment_ids: list[UUID]
-                       ) -> tuple[str, list[StoredMessage], list[dict], list[Attachment], str]:
+                       ) -> tuple[str, list[StoredMessage], list[dict[str, Any]], list[Attachment], str]:
         """(soru, geçmiş, modele gidecek bütün ekler, bu iletinin yeni ekleri, saklı özet). Özet varsa geçmiş
         özete giren son iletiden sonrasıdır (AM2); "" → henüz özet yok (kip açık)."""
         question = clean_message(message)
@@ -215,7 +216,7 @@ class ConversationService:
             await self._capture_question(uow, actor, target, question, answer)
             return conversation.id, conversation.message_count + 1
 
-    async def _capture_question(self, uow, actor: Principal, target: Target, question: str,
+    async def _capture_question(self, uow: ConversationsUnit, actor: Principal, target: Target, question: str,
                                 answer: ChatAnswer) -> None:
         """Soru konuları (ADR-033): yalnızca kurum açtıysa; maskeli soru + kurum tuzlu kişi anahtarı."""
         if target.kind == TargetKind.GENERAL:    # genel asistanın soru konuları yok (ADR-037; asistan istatistiği yok)
@@ -225,7 +226,7 @@ class ConversationService:
             return
         mask = await self._masker.for_tenant(uow)
         if target.kind == TargetKind.ASSISTANT:
-            assistant = await uow.assistants.get(target.id)
+            assistant = await uow.assistants.get(target.ref)
             slug = assistant.slug if assistant else None
         else:
             slug = PORTAL_ASSISTANT.removeprefix("assistant:")
@@ -234,33 +235,33 @@ class ConversationService:
                                         mask(question, QUESTION_MAX), not_found=answer.not_found is not None)
 
 
-def _check_action(target: Target, action: dict | None) -> None:
+def _check_action(target: Target, action: dict[str, Any] | None) -> None:
     if action is not None and target.kind != TargetKind.ASSISTANT:
         raise AppError("validation_error", 422, "Onay kararı yalnızca asistan sohbetinde")
 
 
-async def _target_name(uow, target: Target) -> str | None:
+async def _target_name(uow: ConversationsUnit, target: Target) -> str | None:
     """Liste için hedefin adı (asistan: studio, koleksiyon: knowledge; aynı işlemde). Silinmişse yok."""
     if target.kind not in (TargetKind.ASSISTANT, TargetKind.COLLECTION):
         return None
     assistant = target.kind == TargetKind.ASSISTANT
-    found = await (uow.assistants.get(target.id) if assistant else uow.collections.get(target.id))
+    found = await (uow.assistants.get(target.ref) if assistant else uow.collections.get(target.ref))
     return found.name if found else None
 
 
-async def _require_target(uow, target) -> None:
+async def _require_target(uow: ConversationsUnit, target: Target) -> None:
     """Konuşmanın hedefi (asistan / koleksiyon) bu işlemde hâlâ var (FK yerine yazarken denetim, HS): sahibin
     silmesiyle yarışta yetim konuşma açılmaz."""
     if target.kind not in (TargetKind.ASSISTANT, TargetKind.COLLECTION):
         return                                         # genel sohbet: başka modülde kaydı yok
     assistant = target.kind == TargetKind.ASSISTANT
-    found = await (uow.assistants.get(target.id) if assistant else uow.collections.get(target.id))
+    found = await (uow.assistants.get(target.ref) if assistant else uow.collections.get(target.ref))
     if found is None:
         what = "Asistan" if target.kind == TargetKind.ASSISTANT else "Koleksiyon"
         raise AppError("not_found", 404, f"{what} bulunamadı")
 
 
-def _model_attachments(attachments: list[Attachment]) -> list[dict]:
+def _model_attachments(attachments: list[Attachment]) -> list[dict[str, Any]]:
     """Modele gidecek ekler. Ham dosya (ADR-042) yalnızca süresi dolmamışsa; agent-service kiracı önekini ayrıca
     denetler."""
     now = datetime.now(UTC)

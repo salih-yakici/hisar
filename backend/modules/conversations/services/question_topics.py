@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 from uuid import UUID
 
 from modules.conversations.domain.question_insights import TOPIC_LIMIT
@@ -34,13 +35,13 @@ class TopicReport:
     purged: int = 0
     embedded: int = 0
     topics: int = 0
-    errors: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list[str])
 
 
 def cluster(order: list[UUID], neighbours: dict[UUID, list[UUID]]) -> list[list[UUID]]:
     """Açgözlü tek geçiş: sırayla, henüz atanmamış her soru kendi komşularıyla (atanmamış olanlar) küme olur."""
     assigned: set[UUID] = set()
-    clusters = []
+    clusters: list[list[UUID]] = []
     for qid in order:
         if qid in assigned:
             continue
@@ -90,7 +91,7 @@ class QuestionTopicsJob:
                 neighbours = {r["id"]: [n for n in await store.neighbours(slug, r["id"], 1 - self._s.similarity,
                                                                           self._s.sample) if n in by_id]
                               for r in rows}
-                topics = []
+                topics: list[dict[str, Any]] = []
                 for members in cluster([r["id"] for r in rows], neighbours):
                     people = {by_id[m]["person"] for m in members}
                     if len(people) < self._s.min_people:

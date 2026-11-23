@@ -15,6 +15,7 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import REQUEST_ID_HEADER, AppError, relay
+from hisar_core.json_values import is_array, is_object
 from hisar_core.log import request_id_var
 from hisar_core.org_token import org_token_headers
 from modules.conversations.contract import (
@@ -43,7 +44,8 @@ class AgentServiceClient:
     def __init__(self, runs: Runs) -> None:
         self._runs = runs
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage],
+                  metadata: dict[str, Any]) -> ChatAnswer:
         context, command = _context(metadata)
         try:
             out = await self._runs.wait(api_key, assistant, _wire(messages), context, command)
@@ -52,28 +54,32 @@ class AgentServiceClient:
         return _answer(out)
 
     async def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
-                     metadata: dict) -> AsyncIterator[ChatEvent]:
+                     metadata: dict[str, Any]) -> AsyncIterator[ChatEvent]:
         """Gerçek akış: metin parçaları, araç başladı (durum satırı) ve araç adımları, sonda yetkili cevap
         (`values`). Hata akış başlamadan `AppError`, akış ortasında `error` parçası — ikisi de `AppError`."""
         context, command = _context(metadata)
-        final = None
+        final: dict[str, Any] | None = None
         try:
             async for part in self._runs.stream(api_key, assistant, _wire(messages), context, command):
+                # SDK alanı `data: dict` (öğe türü bilinmez; `messages-tuple` parçası liste gelir): NamedTuple'ın
+                # `_asdict` değeri dış veri olarak okunur, biçim aşağıda daraltılır
+                data: object = part._asdict()["data"]
+                payload = _object(data)
                 if part.event == "messages":
-                    chunk = part.data[0] if isinstance(part.data, list) and part.data else {}
-                    if isinstance(chunk, dict) and chunk.get("content"):
+                    chunk: object = data[0] if is_array(data) and data else {}
+                    if is_object(chunk) and chunk.get("content"):
                         yield ChatDelta(str(chunk["content"]))
-                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "step":
-                    yield ChatProgress(_step(part.data, str(part.data.get("tool", ""))))
-                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "queued":
-                    yield ChatQueued(int(part.data.get("position") or 1))
-                elif part.event == "custom" and isinstance(part.data, dict) and part.data.get("type") == "step_started":
-                    if isinstance(part.data.get("status"), str) and part.data["status"].strip():
-                        yield ChatStatus(part.data["status"].strip())
-                elif part.event == "values" and isinstance(part.data, dict):
-                    final = part.data
+                elif part.event == "custom" and payload is not None and payload.get("type") == "step":
+                    yield ChatProgress(_step(payload, str(payload.get("tool", ""))))
+                elif part.event == "custom" and payload is not None and payload.get("type") == "queued":
+                    yield ChatQueued(int(payload.get("position") or 1))
+                elif part.event == "custom" and payload is not None and payload.get("type") == "step_started":
+                    if isinstance(payload.get("status"), str) and payload["status"].strip():
+                        yield ChatStatus(payload["status"].strip())
+                elif part.event == "values" and payload is not None:
+                    final = payload
                 elif part.event == "error":       # akış ortası: yanıt 200 ile başlamıştı
-                    err = part.data if isinstance(part.data, dict) else {}
+                    err = _obj(data)
                     raise _mapped(HTTPStatus.OK, str(err.get("error") or ""), str(err.get("message") or ""),
                                   err.get("details"))
         except AppError as exc:
@@ -83,26 +89,27 @@ class AgentServiceClient:
         yield _answer(final)
 
 
-def _context(metadata: dict) -> tuple[RunContext, Command | None]:
+def _context(metadata: dict[str, Any]) -> tuple[RunContext, Command | None]:
     """Portalın kurduğu bağlam; onay kartındaki karar LangGraph'ın devam komutu olur."""
     context = dict(metadata)
-    action = context.pop("hisar_action", None)
+    action: object = context.pop("hisar_action", None)
     command: Command | None = None
-    if isinstance(action, dict):
+    if is_object(action):
         command = {"resume": {"action_id": action.get("id"), "decision": action.get("decision"),
                               **{k: action[k] for k in ("args", "message") if k in action}}}
     return RunContext(**context), command
 
 
-def _wire(messages: list[ChatMessage]) -> list[dict]:
+def _wire(messages: list[ChatMessage]) -> list[dict[str, Any]]:
     return [{"role": m.role, "content": m.content} for m in messages]
 
 
 def _answer(values: Mapping[str, Any]) -> ChatAnswer:
-    meta = meta if isinstance(meta := values.get("hisar"), dict) else {}
-    last = (values.get("messages") or [{}])[-1]
+    meta = _obj(values.get("hisar"))
+    messages: list[Any] = values.get("messages") or [{}]
+    last: object = messages[-1]
     return ChatAnswer(
-        answer=str(last.get("content") or "") if isinstance(last, dict) else "",
+        answer=str(last.get("content") or "") if is_object(last) else "",
         sources=tuple(ChatSource(s["n"], UUID(s["document_id"]), s["filename"], tuple(s["heading_path"]),
                                  s.get("page_from")) for s in meta.get("sources", [])),
         steps=_steps(meta),
@@ -111,26 +118,38 @@ def _answer(values: Mapping[str, Any]) -> ChatAnswer:
         pending_action=_pending(meta),
         action=_action(meta),
         files=_files(meta),
-        recorded=tuple(r for r in meta.get("recorded") or () if isinstance(r, dict)),
+        recorded=tuple(r for r in meta.get("recorded") or () if is_object(r)),
         problems=_problems(meta),
         **_summary(meta),
     )
 
 
-def _summary(meta: dict) -> dict:
+def _summary(meta: dict[str, Any]) -> dict[str, Any]:
     """AM2: harness'in yenilediği konuşma özeti (metadata.context.summary = {text, covered})."""
-    context = context if isinstance(context := meta.get("context"), dict) else {}
-    raw = raw if isinstance(raw := context.get("summary"), dict) else {}
-    text, covered = raw.get("text"), raw.get("covered")
+    raw = _obj(_obj(meta.get("context")).get("summary"))
+    text: object = raw.get("text")
+    covered: object = raw.get("covered")
     if not isinstance(text, str) or not text.strip() or not isinstance(covered, int) or covered <= 0:
         return {}
     return {"summary": text, "summary_covered": covered}
 
 
-def _problems(meta: dict) -> tuple[str, ...]:
-    context = context if isinstance(context := meta.get("context"), dict) else {}
-    raw = raw if isinstance(raw := context.get("problems"), list) else []
+def _problems(meta: dict[str, Any]) -> tuple[str, ...]:
+    raw = _arr(_obj(meta.get("context")).get("problems"))
     return tuple(str(p)[:40] for p in raw[:50] if isinstance(p, str))
+
+
+def _object(value: object) -> dict[str, Any] | None:
+    """Dış JSON nesnesi (koşu sonucu, akış parçası, model yanıtı): alanları dış veri (`Any`); nesne değilse None."""
+    return value if is_object(value) else None
+
+
+def _obj(value: object) -> dict[str, Any]:
+    return value if is_object(value) else {}
+
+
+def _arr(value: object) -> list[Any]:
+    return value if is_array(value) else []
 
 
 def _portal_error(exc: AppError) -> AppError:
@@ -156,7 +175,7 @@ class AgentModelChatClient:
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") from None
         _raise_for(r)
-        body = r.json()
+        body: dict[str, Any] = r.json()
         return ChatAnswer(answer=body["choices"][0]["message"].get("content") or "", sources=(), steps=(),
                           usage=_usage(body.get("usage")))
 
@@ -171,7 +190,7 @@ class AgentModelChatClient:
         except httpx.HTTPError as exc:
             raise AppError(*_UNAVAILABLE, f"Asistan servisine ulaşılamadı: {type(exc).__name__}") from None
         text: list[str] = []
-        usage = None
+        usage: ChatUsage | None = None
         try:
             if r.status_code != HTTPStatus.OK:
                 await r.aread()
@@ -181,15 +200,17 @@ class AgentModelChatClient:
                 if not line.startswith("data:") or line[5:].strip() == "[DONE]":
                     continue
                 try:
-                    chunk = json.loads(line[5:])
+                    chunk: dict[str, Any] = json.loads(line[5:])
                 except ValueError:
                     continue
                 if chunk.get("error"):        # akış ortası: yanıt 200 ile başlamıştı
-                    err = chunk["error"] if isinstance(chunk["error"], dict) else {}
+                    err = _obj(chunk["error"])
                     raise _mapped(HTTPStatus.OK, str(err.get("code", "")), str(err.get("message") or ""),
                                   err.get("details"))
-                for choice in chunk.get("choices") or []:
-                    if delta := (choice.get("delta") or {}).get("content"):
+                choices: list[dict[str, Any]] = chunk.get("choices") or []
+                for choice in choices:
+                    change: dict[str, Any] = choice.get("delta") or {}
+                    if delta := change.get("content"):
                         text.append(delta)
                         yield ChatDelta(delta)
                 usage = _usage(chunk.get("usage")) or usage
@@ -200,11 +221,12 @@ class AgentModelChatClient:
         yield ChatAnswer(answer="".join(text), sources=(), steps=(), usage=usage)
 
 
-def _body(model: str, messages: list[ChatMessage], metadata: dict, system: str | None,
-          temperature: float | None) -> dict:
+def _body(model: str, messages: list[ChatMessage], metadata: dict[str, Any], system: str | None,
+          temperature: float | None) -> dict[str, Any]:
     wire = [{"role": m.role, "content": m.content} for m in messages]
-    body: dict = {"model": model, "messages": [{"role": "system", "content": system}, *wire] if system else wire,
-                  "metadata": metadata}
+    body: dict[str, Any] = {"model": model,
+                            "messages": [{"role": "system", "content": system}, *wire] if system else wire,
+                            "metadata": metadata}
     if temperature is not None:
         body["temperature"] = temperature
     return body
@@ -241,21 +263,21 @@ def _raise_for(r: httpx.Response) -> None:
         raise AppError("invalid_api_key", 401, "Sohbet anahtarı geçersiz")
     if r.is_error:
         try:
-            err = r.json().get("error") or {}
+            err: object = r.json().get("error") or {}
         except ValueError:
             err = {}
-        err = err if isinstance(err, dict) else {}
-        raise _mapped(r.status_code, _error_code(r), str(err.get("message") or ""), err.get("details"))
+        fields = _obj(err)
+        raise _mapped(r.status_code, _error_code(r), str(fields.get("message") or ""), fields.get("details"))
 
 
 def _usage(raw: object) -> ChatUsage | None:
-    if not isinstance(raw, dict):
+    fields = _object(raw)
+    if fields is None:
         return None
     try:
-        return ChatUsage(int(raw.get("prompt_tokens") or 0), int(raw.get("completion_tokens") or 0))
+        return ChatUsage(int(fields.get("prompt_tokens") or 0), int(fields.get("completion_tokens") or 0))
     except (TypeError, ValueError):
         return None
-
 
 
 def _error_code(r: httpx.Response) -> str:
@@ -265,8 +287,8 @@ def _error_code(r: httpx.Response) -> str:
         return ""
 
 
-def _step(d: dict, tool: str) -> ChatStep:
-    error = d.get("error")
+def _step(d: dict[str, Any], tool: str) -> ChatStep:
+    error: object = d.get("error")
     return ChatStep(tool, d.get("arguments") or {}, bool(d.get("ok")),
                     error if error in ("unreachable", "tool_error", "timeout", "failed", "rejected",
                                        "policy_denied", "auth_required") else None,
@@ -275,7 +297,7 @@ def _step(d: dict, tool: str) -> ChatStep:
                     d["count"] if isinstance(d.get("count"), int) and not isinstance(d.get("count"), bool) else None,
                     d.get("empty") is True, d.get("dry_run") is True,
                     d["output"][:4000] if isinstance(d.get("output"), str) else None,
-                    tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if isinstance(c, dict)),
+                    tuple(_step(c, str(c.get("tool", ""))) for c in d.get("steps") or () if is_object(c)),
                     d["link"][:40] if isinstance(d.get("link"), str) else None,
                     _ms(d.get("duration_ms")), _label(d.get("catalog")), _label(d.get("title")))
 
@@ -288,9 +310,10 @@ def _ms(v: object) -> int | None:
     return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
 
 
-def _files(meta: dict) -> tuple[ChatFile, ...]:
+def _files(meta: dict[str, Any]) -> tuple[ChatFile, ...]:
     out: list[ChatFile] = []
-    for f in meta.get("files") or []:
+    files: list[Any] = meta.get("files") or []
+    for f in files:
         try:
             out.append(ChatFile(UUID(str(f["id"])), str(f["name"])[:255], int(f["size"]),
                                 str(f.get("content_type") or "application/octet-stream")[:100]))
@@ -299,14 +322,14 @@ def _files(meta: dict) -> tuple[ChatFile, ...]:
     return tuple(out[:10])
 
 
-def _pending(meta: dict) -> PendingActionInfo | None:
-    raw = meta.get("pending_action")
-    if not isinstance(raw, dict):
+def _pending(meta: dict[str, Any]) -> PendingActionInfo | None:
+    raw = _object(meta.get("pending_action"))
+    if raw is None:
         return None
     try:
         return PendingActionInfo(UUID(str(raw["id"])), str(raw.get("connection") or "")[:120],
                                  str(raw.get("tool") or "")[:120],
-                                 raw["arguments"] if isinstance(raw.get("arguments"), dict) else {},
+                                 raw["arguments"] if is_object(raw.get("arguments")) else {},
                                  datetime.fromisoformat(str(raw["expires_at"])),
                                  tuple(str(v)[:80] for v in raw.get("via") or () if isinstance(v, str))[:3],
                                  _label(raw.get("catalog")), _label(raw.get("title")), raw.get("four_eyes") is True)
@@ -314,9 +337,9 @@ def _pending(meta: dict) -> PendingActionInfo | None:
         return None
 
 
-def _action(meta: dict) -> ActionResult | None:
-    raw = meta.get("action")
-    if not isinstance(raw, dict) or raw.get("status") not in ("approved", "rejected", "failed"):
+def _action(meta: dict[str, Any]) -> ActionResult | None:
+    raw = _object(meta.get("action"))
+    if raw is None or raw.get("status") not in ("approved", "rejected", "failed"):
         return None
     try:
         return ActionResult(UUID(str(raw["id"])), ActionOutcome(raw["status"]))
@@ -324,13 +347,14 @@ def _action(meta: dict) -> ActionResult | None:
         return None
 
 
-def _not_found(meta: dict) -> NotFound | None:
-    raw = meta.get("not_found")
-    if not isinstance(raw, dict) or raw.get("reason") not in ("no_match", "no_collections"):
+def _not_found(meta: dict[str, Any]) -> NotFound | None:
+    raw = _object(meta.get("not_found"))
+    if raw is None or raw.get("reason") not in ("no_match", "no_collections"):
         return None
-    names = names if isinstance(names := raw.get("collections"), list) else []
+    names = _arr(raw.get("collections"))
     return NotFound(raw["reason"], tuple(str(n)[:120] for n in names[:20]))
 
 
-def _steps(meta: dict) -> tuple[ChatStep, ...]:
-    return tuple(_step(s, s["tool"]) for s in meta.get("steps", []))
+def _steps(meta: dict[str, Any]) -> tuple[ChatStep, ...]:
+    steps: list[dict[str, Any]] = meta.get("steps", [])
+    return tuple(_step(s, s["tool"]) for s in steps)

@@ -65,7 +65,7 @@ class PendingActionInfo:
     id: UUID
     connection: str
     tool: str
-    arguments: dict
+    arguments: dict[str, Any]
     expires_at: datetime
     via: tuple[str, ...] = ()      # öneriyi yapan alt asistan zinciri (ADR-054), üstten alta kısa adlar
     catalog: str | None = None     # katalog kartı ve sunucu başlığı (kartın okunur adı)
@@ -112,7 +112,7 @@ class ChatAnswer:
     pending_action: PendingActionInfo | None = None   # onay bekleyen yazma (ADR-040)
     action: ActionResult | None = None                # bu turda uygulanan karar
     files: tuple[ChatFile, ...] = ()                  # kod çalıştırmasının teslim ettiği dosyalar (ADR-042)
-    recorded: tuple[dict, ...] = ()                   # kayıt kipi: okunan bağlı sistem yanıtları (ADR-047)
+    recorded: tuple[dict[str, Any], ...] = ()         # kayıt kipi: okunan bağlı sistem yanıtları (ADR-047)
     problems: tuple[str, ...] = ()                    # DG: ajan katmanının yakaladığı sorunlar (neden adı, içeriksiz)
     summary: str | None = None                        # AM2: yenilenen konuşma özeti (konuşma saklar); içerik
     summary_covered: int = 0                          # özetin kapsadığı, gönderilen geçmişin baştan ileti sayısı
@@ -148,7 +148,7 @@ ChatEvent = ChatDelta | ChatProgress | ChatQueued | ChatStatus | ChatAnswer   # 
 def clean_messages(messages: list[ChatMessage]) -> list[ChatMessage]:
     if not messages or len(messages) > MAX_MESSAGES:
         raise AppError("validation_error", 422, f"1–{MAX_MESSAGES} ileti gönderilmeli")
-    out = []
+    out: list[ChatMessage] = []
     for m in messages:
         content = m.content.strip()
         if m.role not in ("user", "assistant") or not content or len(content) > MAX_CONTENT:
@@ -164,13 +164,14 @@ class AssistantGateway(Protocol):
     """Asistan koşusu (agent-service, harness `Runs` sözleşmesi; HS 4c). Anahtar kiracının portal sohbet ya da
     gömme anahtarıdır (ADR-009). Onay kararı `metadata.hisar_action` ile gelir (devam komutu olarak gider)."""
 
-    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage], metadata: dict) -> ChatAnswer:
+    async def ask(self, api_key: str, assistant: str, messages: list[ChatMessage],
+                  metadata: dict[str, Any]) -> ChatAnswer:
         """`assistant`: `assistant:<slug>`. Ulaşılamazsa AppError(assistant_unavailable); geçersiz anahtar
         AppError(invalid_api_key)."""
         ...
 
     def stream(self, api_key: str, assistant: str, messages: list[ChatMessage],
-               metadata: dict) -> AsyncIterator[ChatEvent]:
+               metadata: dict[str, Any]) -> AsyncIterator[ChatEvent]:
         """Akış: ChatDelta / ChatProgress olayları, sonda ChatAnswer. Hatalar `ask` ile aynı AppError'lar."""
         ...
 

@@ -1,9 +1,10 @@
 """Sohbet ekleri (göç 0030, ADR-038): RLS + açık tenant_id (ANAYASA §7.1) + her sorguda `user_id` (yalnızca sahibi)."""
 from __future__ import annotations
 
+from typing import Any
 from uuid import UUID
 
-from sqlalchemy import text
+from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.conversations.contract import Attachment
@@ -12,7 +13,7 @@ _COLUMNS = ("id, filename, doc_type, chars, truncated, content, conversation_id,
             "raw_expires_at")
 
 
-def _row(r) -> Attachment:
+def _row(r: Row[Any]) -> Attachment:
     return Attachment(r.id, r.filename, r.doc_type, r.chars, r.truncated, r.content, r.conversation_id,
                       r.message_seq, r.created_at, r.raw_key, r.raw_expires_at)
 

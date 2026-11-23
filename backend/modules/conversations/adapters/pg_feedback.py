@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from datetime import date, datetime
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from hisar_core.db import affected
+from hisar_core.json_values import is_array
 from modules.conversations.contract import (
     PORTAL_ASSISTANT,
     Candidate,
@@ -23,8 +25,9 @@ from modules.conversations.contract import (
 from modules.studio.contract import GENERAL_SLUG
 
 
-def _sources(raw) -> list[dict]:
-    return raw if isinstance(raw, list) else json.loads(raw or "[]")
+def _sources(raw: Any) -> list[Any]:
+    """JSONB dizisi: sürücüden liste gelir; metin gelirse çözülür."""
+    return raw if is_array(raw) else json.loads(raw or "[]")
 
 
 DOCUMENT_SLUG = PORTAL_ASSISTANT.removeprefix("assistant:")
@@ -55,7 +58,7 @@ class PgFeedbackRepository:
         return {r.assistant_id for r in rows if r.assistant_id}, {r.collection_id for r in rows if r.collection_id}
 
     async def upsert(self, user_id: UUID, conversation_id: UUID, seq: int, target: Target, fb: FeedbackInput,
-                     question: str | None, answer: str | None, sources: list[dict]) -> None:
+                     question: str | None, answer: str | None, sources: list[dict[str, Any]]) -> None:
         """Paylaşım kapatılırsa içerik silinir ve aday düşer; değerlendirme setine alınmış aday 'accepted' kalır."""
         await self._s.execute(text("""
             INSERT INTO message_feedback (tenant_id, conversation_id, seq, user_id, assistant_id, collection_id,

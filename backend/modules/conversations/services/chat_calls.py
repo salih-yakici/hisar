@@ -11,6 +11,7 @@ from __future__ import annotations
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field, replace
+from typing import Any
 from uuid import UUID
 
 from hisar_core.errors import AppError
@@ -27,9 +28,9 @@ from modules.conversations.contract import (
     ModelGateway,
     clean_messages,
 )
-from modules.conversations.ports import ConversationsScope
+from modules.conversations.ports import ConversationsScope, ConversationsUnit
 from modules.knowledge.contract import Collection, can_view, is_manager, require_active, search_groups
-from modules.platform.contract import CallKeys
+from modules.platform.contract import CallKeys, current_tenant
 from modules.studio.contract import DRAFT_SLUG, GENERAL_MODEL, Definition, can_use, clean_collection_ids
 
 
@@ -43,7 +44,7 @@ class Call:
     groups: tuple[str, ...]
     model: str
     messages: list[ChatMessage]
-    metadata: dict = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict[str, Any])
     system: str | None = None
     temperature: float | None = None
     stream: bool = True           # asistan başına `stream` (düz modelde hep açık); platform anahtarı ayrıca
@@ -53,13 +54,17 @@ class Call:
         return self.model.startswith("assistant:")
 
 
+def _no_roles(_tenant_id: UUID) -> frozenset[str] | None:
+    return None
+
+
 class ChatCalls:
     def __init__(self, scope: ConversationsScope, known_skills: frozenset[str] | None = None,
                  model_name: Callable[[str], str] = str,
                  assistant_models: Callable[[UUID], frozenset[str]] | None = None) -> None:
         """`model_name`: rol (strong, medium, judge) → LiteLLM'deki model adı (models.toml, ANAYASA §7.5)."""
         self._scope, self._skills, self._model_name = scope, known_skills, model_name
-        self._roles = assistant_models or (lambda tenant_id: None)   # kiracı → seçebileceği roller (H18)
+        self._roles = assistant_models or _no_roles                 # kiracı → seçebileceği roller (H18)
 
     async def collection(self, actor: Principal, collection_id: UUID, messages: list[ChatMessage]) -> Call:
         messages = clean_messages(messages)
@@ -108,7 +113,7 @@ class ChatCalls:
 
     async def evaluation(self, actor: Principal, assistant_id: UUID, question: str,
                          draft: tuple[Definition, list[UUID]] | None = None, version: int | None = None,
-                         eval_data: dict | None = None, *, record: bool = False) -> Call:
+                         eval_data: dict[str, Any] | None = None, *, record: bool = False) -> Call:
         """Değerlendirme koşusu (ADR-047): asistan sağlığına girmez; `version` o yayın sürümü, `eval_data` kayıtlı
         bağlı sistem yanıtları (dış sisteme gidilmez), `record` kayıt kipi (okumalar canlı, yanıtlar döner)."""
         call = await self.assistant(actor, assistant_id, [ChatMessage("user", question)], draft, published_only=False)
@@ -149,14 +154,14 @@ class ChatCalls:
         return Call(actor, team, slug, per_minute, (), self._model_name(role), [ChatMessage("user", prompt)], {},
                     system=system, temperature=temperature, stream=False)
 
-    async def _validated(self, uow, actor: Principal, definition: Definition) -> Definition:
+    async def _validated(self, uow: ConversationsUnit, actor: Principal, definition: Definition) -> Definition:
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT], await self._known_skills(uow),
                                     await uow.mcp.approved_slugs(), limits[Limit.MCP_PER_ASSISTANT],
                                     self._roles(actor.tenant_id), max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
                                     max_skills=limits[Limit.SKILLS_PER_ASSISTANT])
 
-    async def _known_skills(self, uow) -> frozenset[str] | None:
+    async def _known_skills(self, uow: ConversationsUnit) -> frozenset[str] | None:
         """Taslakta seçilebilen skill'ler: platform + kurumun yayınlanmış skill'leri (ADR-045)."""
         if self._skills is None:
             return None
@@ -220,7 +225,7 @@ class CallSender:
                                     manager=is_manager(call.actor))
 
 
-def with_extras(call: Call, attachments: list[dict] | None = None, action: dict | None = None,
+def with_extras(call: Call, attachments: list[dict[str, Any]] | None = None, action: dict[str, Any] | None = None,
                 workspace: UUID | None = None, summary: str | None = None) -> Call:
     """Yalnızca portal sohbet anahtarından okunan ekler: dosya metni (ADR-038), onay kararı (ADR-040), kalıcı
     çalışma alanı = konuşma kimliği (ADR-053), konuşmanın saklı özeti (AM2; "" → kip açık, henüz özet yok)."""
@@ -247,11 +252,11 @@ def _timed(event: ChatEvent, started: float) -> ChatEvent:
     return event
 
 
-async def _tenant_context(uow) -> tuple[str, str, int]:
-    tenant, team = await uow.tenants.get(), await uow.tenants.litellm_team()
+async def _tenant_context(uow: ConversationsUnit) -> tuple[str, str, int]:
+    team = await uow.tenants.litellm_team()
     if team is None:
         raise AppError("tenant_not_active", 403, "Kurum hesabı henüz hazır değil")
-    return team, tenant.slug, (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
+    return team, (await current_tenant(uow.tenants)).slug, (await uow.effective_limits())[Limit.AGENT_CALLS_PER_MINUTE]
 
 
 def _assistant_groups(actor: Principal, collections: list[Collection]) -> tuple[str, ...]:
