@@ -1,6 +1,6 @@
 # DZ3 — Düzenli denetim düzeltmeleri, 3. dalga: güvenlik ve sağlamlık
 
-**Durum: sürüm 5 — sürüm 4 @ 23b20e1f ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz3-v4-tasarim.md`), dört şart §H'ye işlendi. Sürüm 4: teslim düzeltmesi (§H; sürüm 3 @ e6de006 UYGUN, uygulandı; teslim kapısı ŞARTLI UYGUN:
+**Durum: tamamlandı (2026-11-23) — teslim kapısı ikinci tur UYGUN: `docs/denetim/2026-11-23-dz3-teslim-2.md` (son commit b4dadb25). Sürüm 5 — sürüm 4 @ 23b20e1f ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz3-v4-tasarim.md`), dört şart §H'ye işlendi. Sürüm 4: teslim düzeltmesi (§H; sürüm 3 @ e6de006 UYGUN, uygulandı; teslim kapısı ŞARTLI UYGUN:
 `docs/denetim/2026-11-23-dz3-teslim.md`). Sürüm 3: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ beb26070, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz3-tasarim.md`, `-dz3-v2-tasarim.md`). TL onayı: 2026-11-22 — "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı
 uygula ." TL kararları (2026-11-22): A3 saga ve A5 saat dilimi kapsama girer ("İkisi de girsin"); C8 kasa erişim yolu
