@@ -1,18 +1,13 @@
-"""evaluation sözleşmesinin sahteleri (ANAYASA §9): bellek içi, Postgres uygulamasının anlamıyla aynı."""
+"""evaluation sözleşme sahtesi: `FakeEvalStore` (paket: `tests/contracts/evaluation/fakes/__init__.py`)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from hisar_core.errors import AppError
-from modules.evaluation.contract import ACTIVE, EVAL_WORKFLOW, EvalRun, LastEval, RunStatus
+from modules.evaluation.contract import ACTIVE, EvalRun, LastEval, RunStatus
 from modules.evaluation.domain.cases import clean_cases, norm
-from tests.contracts.core.fakes import queued
-
-if TYPE_CHECKING:
-    from tests.contracts.world import FakeWorld
 
 
 @dataclass
@@ -129,14 +124,3 @@ class FakeEvalStore:
         store = self._w.__dict__.setdefault("mock_tools", {}).setdefault((self._t, assistant_id), {})
         for t in tools:
             store[(t["connection"], t["tool"])] = {**t, "recorded_at": datetime.now(UTC)}
-
-
-class FakeEvalQueue:
-    """Değerlendirme işleri (`world.jobs` üzerinde görünüm)."""
-
-    def __init__(self, world: FakeWorld) -> None:
-        self._w = world
-
-    @property
-    def jobs(self) -> list[tuple[UUID, UUID]]:
-        return queued(self._w, EVAL_WORKFLOW, UUID, UUID)
