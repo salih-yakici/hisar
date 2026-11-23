@@ -1,6 +1,6 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 13 — DZ3 teslim kaydından ertelenen üç madde (adım 10 sözleşme imzası ve docstring, §0.1 pyright taşıma kuralı; `docs/denetim/2026-11-23-dz3-teslim.md`; sürüm 12 @ b0b65134 UYGUN). Sürüm 12: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 14 — DZ3 sürüm 4 tasarım kaydının şart 4'ü (§15.32 metni daraltıldı) ve sahte yolu `fakes/` (`docs/denetim/2026-11-23-dz3-v4-tasarim.md`). Sürüm 13: DZ3 teslim kaydından ertelenen üç madde (adım 10 sözleşme imzası ve docstring, §0.1 pyright taşıma kuralı; `docs/denetim/2026-11-23-dz3-teslim.md`; sürüm 12 @ b0b65134 UYGUN). Sürüm 12: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
@@ -36,7 +36,7 @@ satırlar yeniden okunup doğrulandı).
   dosya düzeyi `ruff: noqa`, `per-file-ignores`); "boşalır" hedefleri buna göre ölçülür: o kuralın hiçbir biçimde
   bastırması ve liste öğesi kalmaz, kural tam yasaktır. Bastırmayı bir biçimden ötekine taşımak boşaltma sayılmaz. ADR-094 (taban listeli kod standardı) DZ2'nindir; DZ4 kural eklemez, yalnızca tabanı boşaltır.
 - DZ3 önce gelir. DZ4'ün değiştirdiği sözleşmeler (adım 4 enum'ları, `approved_slugs`, `SearchGateway.org_token`)
-  DZ3'ün `tests/contracts/<modül>/fakes.py` sahtelerinde ve sözleşme testlerinde aynı commit'te güncellenir. DZ3 A3'ün
+  DZ3'ün `tests/contracts/<modül>/fakes/` sahtelerinde ve sözleşme testlerinde aynı commit'te güncellenir. DZ3 A3'ün
   bağlantı `status` alanı (`provisioning | ready | failed`) adım 5'te enum'a girer. DZ3 A2'nin `LEASE_S` /
   `HEARTBEAT_S` / `JOIN_MAX_S` sabitlerine ve A5'in saat dilimine dokunulmaz.
 - DZ5 sonra gelir. Bakım penceresi mekanizması (`PLAN_MAINTENANCE`, `maintenance-required`, `--maintenance`,
@@ -57,7 +57,7 @@ Beş metin değişikliği tek commit'te, **bütün kod adımlarından önce** ya
 
 | madde | ADR | metin taslağı |
 |---|---|---|
-| §15.32 pyright tabanı (taşınan öğe; DZ3 teslim kaydı öneri 1, TL 2026-11-23 "DZ4'te kural yazılsın") | ADR-094 | "Taban anahtarı kapsayan işlevin adıdır. Yeniden düzenlemede aynı dosyada toplam sayısı değişmeden bir işlevden ötekine geçen hata yeni ihlal sayılmaz; commit iletisinde `Taban taşıma: <dosya> <eski işlev> → <yeni işlev> [kural]` satırıyla yazılır. Dosyanın toplamı artarsa yeni ihlaldir." Mekanizma değişmez: tam eşitlikli taban zaten `pyright_errors.json`'un güncellenmesini zorlar (eski anahtar çıkar, yeni girer); kural yalnızca bunun ne zaman yeni ihlal sayılmadığını ve iletide nasıl yazılacağını tanımlar, teslim kapısında denetmen bakar. |
+| §15.32 pyright tabanı (taşınan öğe; DZ3 teslim kaydı öneri 1, TL 2026-11-23 "DZ4'te kural yazılsın"; DZ3 v4 kaydı şart 4) | ADR-094 | "Taban anahtarı kapsayan tanımın adıdır (§15). Taşıma yalnızca eski tanımın kodu yeni tanıma taşındığında (yeniden adlandırma ya da çıkarma) sayılır: aynı kural, aynı pyright iletisi, (dosya, kural) toplamı değişmez. Bu, §1.1 madde 5 anlamında taban satırı eklemek sayılmaz. Commit iletisinde `Taban taşıma: <dosya> <eski tanım> → <yeni tanım> [kural] "<pyright iletisi>"` satırı yazılır. Kod taşınmadan bir tanımda düzeltilen hatanın yerine başka tanımda doğan hata taşıma değildir: düzeltilen öğe tabandan silinir, yeni öğe yeni ihlaldir." Mekanizma değişmez: tam eşitlikli taban (`tests/baseline.py` `assert_baseline`) zaten `pyright_errors.json`'un güncellenmesini zorlar; kural yalnızca bunun ne zaman yeni ihlal sayılmadığını ve iletide nasıl yazılacağını tanımlar, teslim kapısında denetmen bakar. Aynı kural `type_ignore.json` ve ruff tabanı için ayrıca TL'ye sorulur (DZ3 v4 öneri 5). |
 | §4 modül iç yapısı (`repositories/`, K5) | ADR-097 | Dizin ağacındaki `repositories/` satırı kalkar. Katman tablosundaki "`adapters/`, `repositories/`" satırı "`adapters/` (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work)" olur. `workflows/` satırındaki "repositories" ibaresi "adapters (yalnızca bağlamadan enjekte edilen)" olur. Gerekçe: 76 depo dosyası `adapters/` altında; taşımak değer katmaz. |
 | §4.3 sistem logları (logger adı, adım 10) | ADR-097 | "Logger adı `hisar.<alan>` biçimindedir (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST testi denetler." |
 | §8 teknoloji yığını, DBOS satırı (adım 9) | ADR-096 | Mevcut "iş akışı değişikliği `DBOS.patch_async`" cümlesinin ardına: "Kuyruktaki satırın çözümlenmesini değiştiren değişiklik (sınıf / örnek adı, kuyruk ya da iş akışı adı) `patch_async` ile yapılamaz; kuyruk boşaltılarak dağıtılır (`update.sh` boşaltma adımı, `infra/host/drain-required`)." |
@@ -571,7 +571,7 @@ parametresine geçer; `limits()` bağlam yöneticisi kalkar.
     (`HttpSandboxes`) ve tüketici (`BrowserTools`) async: imza `async def` olur, sahte
     (`tests/contracts/sandbox/fakes/`) aynı commit'te (B8; tek tüketici olduğu için takma ad gerekmez).
   - `modules/connections/adapters/pg_mcp.py:172` `save_catalog` docstring'i "değişen araç sayısı" diyor, kod yeni
-    eklenen araç sayısını dönüyor: docstring koda uydurulur (dönüşü kullanan yok; davranış değişmez).
+    eklenen araç sayısını dönüyor: docstring koda uydurulur, `changed` değişkeni `inserted` olur (dönüşü kullanan yok; davranış değişmez).
 - **FBT (kod standardı 12):** konumsal bool parametreleri anahtar-sözcüğe (`*,`) çevrilir. Bu, veri taşıyan bool'ları
   da kapsar; anahtar-sözcük biçimi FBT001 / FBT002'yi karşılar. FastAPI uçlarında da `*` kullanılır.
 - **C901 / PLR0915** hedefi §E'de.
