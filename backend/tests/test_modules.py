@@ -209,8 +209,9 @@ def test_apps_layer_rule_catches_an_example(tmp_path):
 
 
 def test_files_stay_under_size_limit():
-    large = {_rel(f) for root in code_roots() for f in root.rglob("*.py")
-             if sum(1 for _ in f.open(encoding="utf-8")) > MAX_LINES}
+    """Ürün kodu ve sözleşme sahteleri (`tests/contracts/<modül>/fakes/`, DZ3 H2: sahte sınıf başına dosya)."""
+    files = [f for root in code_roots() for f in root.rglob("*.py")] + list(TESTS_DIR.glob("contracts/**/fakes/*.py"))
+    large = {_rel(f) for f in files if sum(1 for _ in f.open(encoding="utf-8")) > MAX_LINES}
     new, shrunk = large - BASELINE_LARGE_FILES, BASELINE_LARGE_FILES - large
     assert not new, f"{MAX_LINES} satırı aşan yeni dosya (§4): {sorted(new)}"
     assert not shrunk, f"Küçülen dosya taban listesinden silinmeli: {sorted(shrunk)}"
