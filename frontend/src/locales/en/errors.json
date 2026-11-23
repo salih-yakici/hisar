@@ -72,8 +72,6 @@
   "Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene.": "Many agents are running in your organization right now. Wait a moment and try again.",
   "Kurumunun doküman kapasitesi doldu. Eski dokümanları sil veya destekle iletişime geç.": "Your organization's document capacity is full. Delete old documents or contact support.",
   "Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir.": "Your organization's model gateway record could not be verified. Report it to support.",
-  "MCP adresi genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz).": "The MCP address must be an https address reachable from the public internet (internal network addresses can't be used).",
-  "MCP adresinin alan adı çözülemedi. Adresi kontrol et.": "The MCP address's domain could not be resolved. Check the address.",
   "MCP bağlantı sınırına ulaştın. Kullanmadığın bir bağlantıyı sil.": "You've reached the MCP connection limit. Delete a connection you don't use.",
   "MCP sunucusuna ulaşılamadı. Adresi ve belirteci kontrol et.": "The MCP server could not be reached. Check the address and token.",
   "İstek çok büyük. Daha kısa bir mesajla ya da daha küçük bir dosyayla tekrar dene.": "The request is too large. Try again with a shorter message or a smaller file.",
@@ -254,5 +252,7 @@
   "Bu işlem bağlantının kimlik türüne uymuyor. Kurum hesabıyla çalışan bağlantıda kişisel hesap bağlanmaz; REST API bağlantısının kimliği kendi ekranından değişir.": "This action does not fit the connection's identity type. A connection that runs on the organization account takes no personal account; a REST API connection's identity is changed on its own screen.",
   "Bu arka plan işi bu kurulumda kapalı. Açılması için operatöre başvur.": "This background job is off in this installation. Ask the operator to enable it.",
   "Tarayıcı bu kurulumda kapalı. Açılması için operatöre başvur.": "The browser is off in this installation. Ask the operator to enable it.",
-  "Tarayıcıya şu an ulaşılamıyor. Biraz bekleyip tekrar dene.": "The browser is unreachable right now. Wait a moment and try again."
+  "Tarayıcıya şu an ulaşılamıyor. Biraz bekleyip tekrar dene.": "The browser is unreachable right now. Wait a moment and try again.",
+  "Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz).": "The address must be an https address reachable from the public internet (internal network addresses are not allowed).",
+  "Adresin alan adı çözülemedi. Adresi kontrol et.": "The address's domain name could not be resolved. Check the address."
 }

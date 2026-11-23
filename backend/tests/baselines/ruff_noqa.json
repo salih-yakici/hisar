@@ -90,9 +90,6 @@
   "backend/hisar_core/secretbox.py": {
     "SecretBox.__init__ [PLR2004]": 1
   },
-  "backend/hisar_core/urls.py": {
-    "clean_url [PLR2004]": 1
-  },
   "backend/migrations/versions/0018_tenant_billing.py": {
     "_stats [FBT001]": 1
   },

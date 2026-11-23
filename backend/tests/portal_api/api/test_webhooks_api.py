@@ -11,10 +11,12 @@ URL = "https://uygulama.firma.com/hisar"
 
 async def test_create_validates_and_returns_secret_once(client, idp, world):
     await _setup(client, idp, world)
-    for bad in ("http://uygulama.firma.com/x", "https://10.0.0.5/x", "https://intranet.local/x",
-                "https://kullanici:sir@firma.com/x", "https://localhost/x"):
+    for bad, code in (("http://uygulama.firma.com/x", "validation_error"), ("https://10.0.0.5/x", "url_not_public"),
+                      ("https://intranet.local/x", "url_not_public"),
+                      ("https://kullanici:sir@firma.com/x", "validation_error"),
+                      ("https://localhost/x", "url_not_public")):
         r = await client.post("/tenants/me/webhooks", json={"url": bad, "events": ["run.completed"]}, headers=CSRF)
-        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error"), bad
+        assert (r.status_code, r.json()["error"]["code"]) == (422, code), bad
     r = await client.post("/tenants/me/webhooks", json={"url": URL, "events": ["run.completed", "run.failed"]},
                           headers=CSRF)
     assert r.status_code == 201, r.text

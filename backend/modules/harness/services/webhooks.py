@@ -15,8 +15,9 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
+from hisar_core.urls import clean_url
 from modules.harness.contract import Delivery, Webhook, webhook_job
-from modules.harness.domain.webhook import clean_events, clean_url, new_secret, secret_context
+from modules.harness.domain.webhook import URL_POLICY, clean_events, new_secret, secret_context
 from modules.harness.ports import HarnessScope
 
 DELIVERY_HISTORY = 20
@@ -38,7 +39,7 @@ class WebhooksService:
 
     async def create(self, actor: Principal, url: str, events: list[str]) -> tuple[Webhook, str]:
         actor.require(Perm.WEBHOOKS_MANAGE)
-        url, chosen, secret = clean_url(url, self._dev_hosts), clean_events(events), new_secret()
+        url, chosen, secret = clean_url(url, self._dev_hosts, URL_POLICY), clean_events(events), new_secret()
         async with self._scope(actor.tenant_id) as uow:
             if len(await uow.webhooks.list()) >= (await uow.effective_limits())[Limit.WEBHOOKS_PER_TENANT]:
                 raise AppError("webhook_limit_reached", 409, "Webhook adresi sınırı doldu")

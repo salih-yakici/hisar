@@ -76,8 +76,8 @@ async def test_connect_validations(client, idp, world, resolver, mcp_gw):
     await _setup(client, idp, world)
     cases = [
         ({**CUSTOM, "url": "http://mcp.firma.com/"}, (422, "validation_error")),
-        ({**CUSTOM, "url": "https://keycloak:8080/"}, (422, "mcp_url_not_public")),
-        ({**CUSTOM, "url": "https://10.0.0.5/"}, (422, "mcp_url_not_public")),
+        ({**CUSTOM, "url": "https://keycloak:8080/"}, (422, "url_not_public")),
+        ({**CUSTOM, "url": "https://10.0.0.5/"}, (422, "url_not_public")),
         ({**CUSTOM, "secret": ""}, (422, "validation_error")),
         ({"name": "GitHub", "catalog_slug": "microsoft-365", "auth": "none"}, (409, "mcp_not_connectable")),
         ({"name": "Xyz", "catalog_slug": "yok", "auth": "none"}, (404, "not_found")),
@@ -87,7 +87,7 @@ async def test_connect_validations(client, idp, world, resolver, mcp_gw):
         assert (r.status_code, r.json()["error"]["code"]) == expected, body
     resolver.answers["ic.firma.com.tr"] = ["192.168.1.10"]                    # genel ad, iç adrese çözülüyor
     r = await client.post("/mcp/connections", json={**CUSTOM, "url": "https://ic.firma.com.tr/"}, headers=CSRF)
-    assert r.json()["error"]["code"] == "mcp_url_not_public"
+    assert r.json()["error"]["code"] == "url_not_public"
     assert mcp_gw.servers == {}
 
 

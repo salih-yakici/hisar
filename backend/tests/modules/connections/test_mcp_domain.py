@@ -1,53 +1,13 @@
-"""MCP alanı (ADR-021): adres kuralları, salt okunur araç zorunluluğu, takım izni."""
+"""MCP alanı (ADR-021): salt okunur araç zorunluluğu, takım izni. Adres kuralları tek SSRF denetiminde
+(`tests/core/test_urls.py`)."""
 import uuid
 from datetime import UTC, datetime
 
 import pytest
 
 from hisar_core.errors import AppError
-from hisar_core.urls import check_resolved, clean_url
 from modules.connections.contract import McpConnection, McpTool
 from modules.connections.domain.mcp import check_tools, server_name, team_permissions
-
-
-@pytest.mark.parametrize("url", ["https://mcp.firma.com.tr/", "https://api.githubcopilot.com/mcp/",
-                                 "https://mcp.firma.com:8443/v1/mcp", "https://93.184.216.34/mcp"])
-def test_public_https_urls(url):
-    assert clean_url(url) == url
-
-
-@pytest.mark.parametrize("url,code", [
-    ("http://mcp.firma.com/", "validation_error"),              # düz http yok
-    ("https://localhost/mcp", "mcp_url_not_public"),
-    ("https://postgres/", "mcp_url_not_public"),                # tek etiketli iç ad
-    ("https://host.docker.internal:11434/", "mcp_url_not_public"),   # LiteLLM'in NO_PROXY adı
-    ("https://jira.firma.local/", "mcp_url_not_public"),
-    ("https://10.0.10.21/mcp", "mcp_url_not_public"),
-    ("https://169.254.169.254/", "mcp_url_not_public"),
-    ("https://[::1]/", "mcp_url_not_public"),
-    ("https://user:pw@mcp.firma.com/", "validation_error"),
-    ("https://mcp.firma.com/?token=x", "validation_error"),
-    ("https://mcp.firma.com:5432/", "validation_error"),
-    ("ftp://mcp.firma.com/", "validation_error"),
-])
-def test_rejected_urls(url, code):
-    with pytest.raises(AppError) as e:
-        clean_url(url)
-    assert e.value.code == code
-
-
-def test_dev_host_exception_only_when_configured():
-    assert clean_url("http://mcp-demo:8000/", frozenset({"mcp-demo"})) == "http://mcp-demo:8000/"
-    with pytest.raises(AppError):
-        clean_url("http://mcp-demo:8000/")
-
-
-def test_resolution_must_be_public():
-    check_resolved(["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"])
-    for bad in ([], ["93.184.216.34", "127.0.0.1"], ["10.1.2.3"], ["fd00::1"]):
-        with pytest.raises(AppError):
-            check_resolved(bad)
-
 
 TOOLS = [McpTool("oku", None, "", True), McpTool("yaz", None, "", False), McpTool("sil", None, "", False, True)]
 

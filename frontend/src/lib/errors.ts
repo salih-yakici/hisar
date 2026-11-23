@@ -157,10 +157,11 @@ export const ERROR_MESSAGES: Record<string, string> = {
   ),
   sso_not_submitted: k("Onay bekleyen SSO isteği yok. Listeyi yenile."),
   sso_changed: k("Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele."),
-  mcp_url_not_public: k(
-    "MCP adresi genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."
-  ),
-  mcp_url_unresolvable: k("MCP adresinin alan adı çözülemedi. Adresi kontrol et."),
+  url_not_public: k("Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."),
+  url_unresolvable: k("Adresin alan adı çözülemedi. Adresi kontrol et."),
+  // eski adlar (DZ4 adım 3, docs/03 › Hata kodu değişiklikleri): bir sürüm eşanlamlı, sonra silinir
+  mcp_url_not_public: k("Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."),
+  mcp_url_unresolvable: k("Adresin alan adı çözülemedi. Adresi kontrol et."),
   mcp_not_connectable: k("Bu bağlantı henüz desteklenmiyor."),
   mcp_connection_exists: k("Bu adla bir bağlantı zaten var. Başka bir ad seç."),
   mcp_connection_limit_reached: k("MCP bağlantı sınırına ulaştın. Kullanmadığın bir bağlantıyı sil."),

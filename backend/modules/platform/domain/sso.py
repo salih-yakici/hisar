@@ -185,7 +185,7 @@ def _public_url(raw: str, dev_hosts: frozenset[str]) -> str:
         clean_url(base, dev_hosts)
         return value
     except AppError as exc:
-        if exc.code.startswith("mcp_url"):
+        if exc.code == "url_not_public":
             raise AppError("sso_url_not_public", 422,
                            "Meta veri adresi genel internetten erişilebilir olmalı") from None
         raise

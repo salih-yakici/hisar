@@ -898,7 +898,7 @@ POST   /mcp/connections/{id}/oauth/revoke-all → {count} herkesin bağlı hesab
 - **`Idempotency-Key`** (8–200 karakter, MCP ve REST API bağlantısı): aynı anahtar ve aynı istek (sır özetlenmez) yeni
   bağlantı açmaz, ilkinin güncel hâlini döner (201 / 202); farklı istek `idempotency_key_reused` (422), ilk istek
   sürüyorsa `idempotency_in_progress` (409). Başarısız istek anahtarı boşaltır. 24 saat.
-- Hepsi owner/admin. Adres https ve genel olmalı (`mcp_url_not_public`, `mcp_url_unresolvable`); karttaki
+- Hepsi owner/admin. Adres https ve genel olmalı (`url_not_public`, `url_unresolvable`); karttaki
   sabit adres ve kimlik türü kullanılır. Belirteç yanıtta ve denetim kaydında yok.
 - Katalogdaki kurum içi kart ulaşılabilirse yanıt hemen `status: approved` (ADR-021 eki). Özel adres, bulut kartı
   ya da ulaşılamayan sunucu `pending` kalır; onay operatör konsolunda (`/ops/mcp`, ya da `make mcp-approve id=…`).
@@ -977,7 +977,10 @@ POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `
 GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
 ```
 
-- Adres https ve genel ad (iç / özel IP, `.local` vb. reddedilir; asıl koruma çıkış vekilinde). Geliştirme ana
+- Adres tek SSRF denetiminden geçer (bağlantı adresleriyle aynı kural, DZ4 adım 3): https ve genel ad; iç / özel
+  IP ve kurum içi ad son ekleri (`.local`, `.localhost`, `.internal`, `.lan`, `.home`, `.intranet`, `.corp`, `.test`,
+  `.invalid`, `.example`, `.arpa`) `url_not_public` (422); biçim hatası (kullanıcı bilgisi, parça, 500 karakterden
+  uzun, https değil) `validation_error` (422). Sorgu ve port serbest. Asıl koruma çıkış vekilinde. Geliştirme ana
   makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
   deneme `webhook_suspended`.
 
@@ -1345,8 +1348,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
 | `guardrail_not_loaded` | 502 | Koruyucu LiteLLM'e yazıldı ama belleğe yüklenmedi; istek korumasız geçerdi (kaydedilmedi; KR) |
 | `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
-| `mcp_url_not_public` | 422 | MCP adresi https/genel değil ya da iç adrese çözülüyor |
-| `mcp_url_unresolvable` | 422 | MCP alan adı çözülemedi |
+| `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
+| `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |
 | `mcp_connection_exists` | 409 | Kurumda aynı kısa adlı bağlantı var |
 | `mcp_connection_limit_reached` | 409 | Kurumun MCP bağlantı sınırı dolu |
@@ -2204,6 +2207,10 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | koruma kuralı ve bağlam aşımı ipucu ayrımı yalnızca agent-service'te | aynı eşleme toplu analiz ve ses uçlarında da (`content_blocked` 400, `context_too_long` 400) | `/v1/audio/*`, toplu analiz |
 | 2026-11-23 | iç servisin kodu ve durumu aynen | izin tablosundaki kod tablodaki durumla; tanınmayan kod ya da iç servisin 5xx'i `assistant_unavailable` / `api_bridge_unavailable` / `sandbox_unavailable` 502 | portal sohbeti (koşu başlamadan gelen `model_timeout` dahil), REST API bağlantısı (api-bridge'in `api_timeout`, `api_unreachable` kodları dahil), kod çalıştırma ve tarayıcı |
 | 2026-11-23 | litellm-admin elle gövde (`request_id` yok), bozuk JSON 400 | ortak hata biçimi, bozuk JSON `validation_error` 422 | litellm-admin (yalnızca portal-api'nin iç çağrısı) |
+| 2026-11-23 | `mcp_url_not_public` 422 | `url_not_public` 422 | `POST /mcp/connections`, API bağlantısı, OAuth istemcisi uçları |
+| 2026-11-23 | `mcp_url_unresolvable` 422 | `url_unresolvable` 422 | aynı uçlar |
+| 2026-11-23 | `validation_error` 422 (webhook adresi iç / özel ağda ya da genel ad değil) | `url_not_public` 422 | `POST /tenants/me/webhooks` |
+| 2026-11-23 | webhook adresinde `.home`, `.intranet`, `.corp`, `.test`, `.invalid`, `.example`, `.arpa` son ekleri ve geçersiz ad biçimi (ör. rakamlı üst düzey ad) kabul | `url_not_public` 422 (yeni ret) | `POST /tenants/me/webhooks` |
 
 ## Bellek (AM5, ADR-084)
 
