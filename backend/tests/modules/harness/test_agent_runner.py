@@ -87,6 +87,7 @@ class Limits:
                        Limit.REQUEST_OUTPUT_TOKENS: 8000, Limit.REQUEST_INPUT_TOKENS: 100000,
                        Limit.CHAT_HISTORY_TOKENS: 12000,
                        Limit.TOOLS_PER_ASSISTANT: 6, Limit.TOOLS_SELECTED_PER_RUN: 8,
+                       Limit.DOCUMENT_RESULT_CHARS: 8000, Limit.CODE_OUTPUT_CHARS: 6000, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS: 4000, Limit.MCP_SCHEMA_BUDGET_PCT: 50, Limit.SEARCH_TOOLS_RESULTS: 5,
                        Limit.ASSISTANT_PROMPT_MAX_CHARS: 20000,
                        Limit.TOOL_SELECT_MIN_SCORE: 30,
                        Limit.AGENT_EMPTY_RETRIES: 0, Limit.AGENT_FALLBACK_ENABLED: 0,

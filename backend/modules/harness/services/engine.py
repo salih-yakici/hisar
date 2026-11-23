@@ -92,8 +92,7 @@ from modules.harness.services.toolbox import Toolbox
 from modules.studio.contract import WaitPhraseSource
 
 log = logging.getLogger("hisar.agent")
-ATTACHMENT_TOOL_RESERVE = 4000      # ekli dosya varken doküman araması çıktısına bırakılan pay (token)
-MCP_SCHEMA_SHARE = 0.5              # bağlı sistem araç şemalarına ayrılan en çok pay (girdi bütçesinin)
+ATTACHMENT_MIN_RESERVE = 500        # doküman aracı olmayan asistanda ek varken model cevabı dışında bırakılan pay
 
 
 class AgentEngine:
@@ -143,13 +142,12 @@ class AgentEngine:
         output_cap = max_tokens or await self._limits.get(tenant, Limit.REQUEST_OUTPUT_TOKENS)
         budget = input_budget(self._model_context(assistant.model), output_cap,
                               await self._limits.get(tenant, Limit.REQUEST_INPUT_TOKENS))
-        # Bağlı sistemlerin araç şemaları büyük olabilir (Atlassian: araç başına 1–6 bin karakter): bütçenin
-        # en çok yarısı; sığmayan araç bu koşuda verilmez, istek düşmez
         # Araç kataloğu ve anlamsal seçim (ADR-048): soruya en yakın araçlar verilir, kalanlar `search_tools` ile açılır
         chosen, spare, blocked = await self._setup.mcp_bindings(ctx, assistant, write != "deny" and assistant.mcp_write
                                                                 and not assistant.subtasks,
                                                                 current_question(messages))
-        mcp, result.mcp_tools_dropped = fit_tool_schemas(chosen, int(budget * MCP_SCHEMA_SHARE))
+        mcp, result.mcp_tools_dropped = fit_tool_schemas(  # şemalar büyük olabilir; sığmayan araç verilmez
+            chosen, budget * await self._limits.get(tenant, Limit.MCP_SCHEMA_BUDGET_PCT) // 100)
         spare = {**spare, **{k: v for k, v in chosen.items() if k not in mcp}}
         if result.mcp_tools_dropped:
             log.info("agent.mcp_tools_trimmed", extra={"dropped": result.mcp_tools_dropped, "kept": len(mcp)})
@@ -160,7 +158,8 @@ class AgentEngine:
                                                       and not assistant.browser_read_only) if depth == 0 else None
         browser = scoped_browser(own_browser, shared, assistant, write)
         toolbox = Toolbox(caller, assistant.tools, collections, self._search, self._library, mcp,
-                          self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser)
+                          self._mcp_tools, assistant.skills, code, calculator=self._calculator, browser=browser,
+                          document_chars=await self._limits.get(tenant, Limit.DOCUMENT_RESULT_CHARS))
         web_write = browser is not None and any(n in WEB_WRITE for n in browser.tools())
         delegates = await self._resolver.delegates(tenant, assistant, depth, chain)
         subtasks = assistant.subtasks and depth == 0
@@ -209,7 +208,8 @@ class AgentEngine:
         attached = bool(attachments)
         if attachments:
             # Ekler son sorudan önce ayrı ileti: kalan bütçeye (araç çıktılarına pay bırakarak) sığacak kadar
-            reserve = ATTACHMENT_TOOL_RESERVE if set(assistant.tools) & {"search_documents", "get_document"} else 500
+            reserve = await self._limits.get(tenant, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS) \
+                if set(assistant.tools) & {"search_documents", "get_document"} else ATTACHMENT_MIN_RESERVE
             available = max(0, room - total_tokens(messages) - reserve) * CHARS_PER_TOKEN
             text, result.attachments_truncated = attachment_message(attachments, available)
             messages = [*messages[:-1], {"role": "user", "content": text}, messages[-1]]

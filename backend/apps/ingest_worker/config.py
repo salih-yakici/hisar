@@ -15,7 +15,6 @@ class IngestSettings(CoreSettings):
     sandbox_bucket: str = "sandbox"                       # ADR-042: süresi dolan ham ek ve üretilen dosyalar silinir
     # ADR-009 istisnası: indeksleme gömmesi platform maliyeti, sistem anahtarıyla (docs/05)
     system_ingest_key: str | None = None
-    embedding_dimensions: int = 1024
     # Sunucuda vLLM /metrics: kuyruk derinliği eşiği aşılınca gömme bekler (docs/11). Yerelde boş.
     vllm_metrics_url: str | None = None
     # Soru konuları (ADR-033): portal ile aynı değerler (QUESTION_RETENTION_DAYS, QUESTION_TOPIC_MIN_PEOPLE)

@@ -28,7 +28,8 @@ import httpx  # noqa: E402
 import jsonschema  # noqa: E402
 import run_eval  # noqa: E402
 
-from apps.agent_service.dependencies import MCP_SCHEMA_SHARE, input_budget  # noqa: E402
+from apps.agent_service.dependencies import input_budget  # noqa: E402
+from hisar_core.limits import Limit, load_defaults  # noqa: E402
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = ("Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver. Jira sitesi: firma.atlassian.net (cloudId "
@@ -201,7 +202,8 @@ async def main() -> int:
         return 2
     cat = catalog(s.models_file, s.model_backend)
     model, context = cat.name("strong"), cat.model("strong").context
-    budget = int(input_budget(context, run_eval.OUTPUT_CAP, run_eval.INPUT_CAP) * MCP_SCHEMA_SHARE)
+    schema_pct = load_defaults(s.limits_file)[Limit.MCP_SCHEMA_BUDGET_PCT]       # önerilen varsayılan (limits.toml)
+    budget = input_budget(context, run_eval.OUTPUT_CAP, run_eval.INPUT_CAP) * schema_pct // 100
     results: list[list[dict]] = []
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as http:
         r = await http.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={

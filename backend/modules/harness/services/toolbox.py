@@ -18,7 +18,6 @@ from modules.harness.services.browser_tools import BrowserToolError, BrowserTool
 from modules.harness.services.code_tools import CODE_TOOLS, CodeToolError, CodeTools
 from modules.studio.contract import Skill
 
-DOCUMENT_CHAR_BUDGET = 8000
 SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".ts")   # H5'e (sandbox) kadar çalıştırılmaz
 SEARCH_TOP_K_MAX = 8
 
@@ -95,9 +94,11 @@ class Toolbox:
                  search: DocumentSearch, library: Library,
                  mcp: dict[str, McpBinding] | None = None, mcp_client: McpTools | None = None,
                  skills: tuple[Skill, ...] = (), code: CodeTools | None = None,
-                 calculator: Calculator | None = None, browser: BrowserTools | None = None) -> None:
+                 calculator: Calculator | None = None, browser: BrowserTools | None = None,
+                 *, document_chars: int) -> None:
+        """`document_chars`: get_document sonucunun modele giden metni (kısıt `document_result_chars`)."""
         self._caller, self._names, self._collections = caller, tools, collection_ids
-        self._calculator = calculator
+        self._calculator, self._document_chars = calculator, document_chars
         self._code = code
         self._browser = browser
         # Tarayıcı araçları (TA): yazanlar WriteGate'e yazma bağlaması olarak görünür (onay kartı, görev kademesi)
@@ -260,7 +261,7 @@ class Toolbox:
         for heading_path, page, content in doc.sections:
             n = self._cite(doc.info.id, doc.info.filename, heading_path, page)
             block = f"[{n}] {' › '.join(heading_path) or doc.info.filename}\n{content}"
-            if used + len(block) > DOCUMENT_CHAR_BUDGET:
+            if used + len(block) > self._document_chars:
                 parts.append("(kısaltıldı: sayfa aralığı vererek devamını iste)")
                 break
             parts.append(block)

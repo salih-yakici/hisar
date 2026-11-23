@@ -316,4 +316,4 @@ async def test_run_state_lives_in_graph_state_and_survives_approval():
 
     layer = HisarMiddleware(allowed=["x"], max_turns=1, on_response=lambda message: None)
     assert not {"fallback_used", "_rounds_seen"} & set(vars(layer)) and not hasattr(layer, "allow")
-    assert "last_exec" not in vars(Toolbox(PORTAL, (), (), Search(), Library()))
+    assert "last_exec" not in vars(Toolbox(PORTAL, (), (), Search(), Library(), document_chars=8000))

@@ -18,7 +18,6 @@ class RagSettings(CoreSettings):
         return {"portal-api": (self.rag_token_portal, self.rag_token_portal_previous),
                 "agent-service": (self.rag_token_agent, self.rag_token_agent_previous),
                 "runs-worker": (self.rag_token_runs, self.rag_token_runs_previous)}
-    embedding_dimensions: int = 1024
     # none: yerel (Ollama'da yeniden sıralayıcı yok, docs/04); litellm: sunucu, `reranker` rolü (RR)
     reranker: str = "none"
     rerank_timeout_s: float = 5.0          # aşılırsa arama RRF sırasıyla döner (RR K2)

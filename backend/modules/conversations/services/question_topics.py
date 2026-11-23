@@ -16,7 +16,6 @@ from modules.conversations.ports import QuestionEmbedder, QuestionScope
 from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.question_topics")
-EMBED_BATCH = 32
 
 
 @dataclass(frozen=True)
@@ -26,6 +25,7 @@ class TopicSettings:
     similarity: float = 0.80          # kosinüs benzerliği; uzaklık eşiği = 1 − benzerlik
     sample: int = 1000                # asistan başına en son N soru (gece işinin süresi sınırlı)
     embed_per_run: int = 2000
+    embed_batch: int = field(kw_only=True)       # kısıt embed_batch_size (_GLOBAL)
 
 
 @dataclass
@@ -76,8 +76,8 @@ class QuestionTopicsJob:
             report.tenants += 1
             report.purged += await store.purge(self._s.retention)
             pending = await store.unembedded(self._s.embed_per_run)
-        for i in range(0, len(pending), EMBED_BATCH):
-            batch = pending[i:i + EMBED_BATCH]
+        for i in range(0, len(pending), self._s.embed_batch):
+            batch = pending[i:i + self._s.embed_batch]
             vectors = await self._embedder.embed_questions([q for _, q in batch], tenant_id)
             async with self._scope(tenant_id) as store:
                 for (qid, _), vector in zip(batch, vectors, strict=True):

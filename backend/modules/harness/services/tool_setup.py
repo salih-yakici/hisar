@@ -47,7 +47,6 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (run_code; Python ya da bash) —
                     "da hesap istendiğinde run_code'ı çağırmadan cevap verme; dosyayı üretmeden bağlantı yazma.")
 DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
 SEARCH_TOOLS = "search_tools"           # araç kataloğunda arama (ADR-048)
-SEARCH_TOOLS_LIMIT = 5
 SEARCH_WORD_MIN = 2                     # gömmesiz aramada bundan kısa kelime eşleşmez
 Blocked = Literal["none", "some", "all"]   # erişimle (YT3 K9) düşen bağlantı: hiçbiri · bir kısmı · hepsi
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
@@ -114,7 +113,8 @@ class ToolSetup:
                                       60 * await get(tenant, Limit.SANDBOX_WORKSPACE_TTL_MIN),
                                       await get(tenant, Limit.SANDBOX_WORKSPACES_PER_TENANT))
         return CodeTools(self._sandbox, tenant, limits, await get(tenant, Limit.SANDBOX_CONCURRENCY), inputs,
-                         limits["exec_timeout_s"], domains, workspace)
+                         limits["exec_timeout_s"], domains, workspace,
+                         output_chars=await get(tenant, Limit.CODE_OUTPUT_CHARS))
 
     async def browser_tools(self, ctx: RunContext, assistant: AssistantDefinition,
                             write: bool) -> BrowserTools | None:  # noqa: FBT001 DZ2 taban (ADR-094)
@@ -226,12 +226,13 @@ class ToolSetup:
     async def search_reserve(self, caller: CallerKey, assistant: AssistantDefinition,
                               reserve: dict[str, McpBinding], query: str) -> list[str]:
         """`search_tools`: yedekteki araçlar içinde anlamsal arama; gömme yoksa ad / açıklama eşleşmesi."""
-        found = await self.rank(caller, assistant, reserve, query, SEARCH_TOOLS_LIMIT, floor=False)
+        top = await self._limits.get(caller.tenant_id, Limit.SEARCH_TOOLS_RESULTS)
+        found = await self.rank(caller, assistant, reserve, query, top, floor=False)
         if found:
             return found
         words = [w for w in re.split(r"\W+", query.lower()) if len(w) > SEARCH_WORD_MIN]
         hits = [k for k, b in reserve.items() if any(w in f"{b.tool} {b.description}".lower() for w in words)]
-        return hits[:SEARCH_TOOLS_LIMIT]
+        return hits[:top]
 
     def hint(self, binding: McpBinding | None, name: str, status: str) -> str | None:
         """Boş sonuç / hata ipucu: bağlı sistemde katalog kartından, yerleşik araçta sabit."""

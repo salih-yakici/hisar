@@ -56,7 +56,7 @@ async def main() -> int:
         harness.migrate(pg, passwords)
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=120) as http:
             tenant, collection, total = await harness.ingest(harness.url(pg, "owner", passwords), http,
-                                                      key, settings.embedding_dimensions)
+                                                      key, harness.embedding_dimensions())
             docs = len(list((HERE / "corpus").glob("*.md")))
             print(f"Derlem: {docs} doküman, {total} parça; {len(questions)} soru\n")
             engine = make_engine(harness.url(pg, "app", passwords))              # arama uygulama rolüyle (ADR-010)

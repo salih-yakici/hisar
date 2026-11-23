@@ -26,7 +26,6 @@ log = logging.getLogger("hisar.agent")
 REMEMBER_USER, PROPOSE_MEMORY = "remember_user", "propose_memory"
 REMEMBER, RECALL = "remember", "recall"          # görev kapsamı (OT O4 araç adları korunur: şablon talimatları)
 KEY_MAX, RECALL_MAX = 80, 50
-DIMS = 1024                                 # gömme rolü (göç 0080)
 SETTINGS_KEY = "settings"
 NOT_ALLOWED = "Araç başarısız: bu koşuda bu belleğe yazılamaz. İşlem YAPILMADI."
 
@@ -226,10 +225,11 @@ class LongMemory:
 
 
 def memory_index(embed: Callable[[str], Awaitable[list[float]]]) -> dict:
-    """Store'un anlamsal dizini; gömme çağıranın anahtarıyla."""
+    """Store'un anlamsal dizini; gömme çağıranın anahtarıyla. Vektör boyunu (`dims`) store fabrikası ekler (bağlamada
+    models.toml'dan)."""
     async def many(texts: list[str]) -> list[list[float]]:
         return [await embed(t) for t in texts]
-    return {"dims": DIMS, "embed": many, "fields": ["note"], "distance_type": "cosine"}
+    return {"embed": many, "fields": ["note"], "distance_type": "cosine"}
 
 
 async def open_memory(ctx: Any, assistant: Any, limits: Any, stores: Any, embed: Any,

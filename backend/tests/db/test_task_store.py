@@ -16,7 +16,7 @@ def _engine(urls):
 
 @pytest.fixture
 async def pools(urls):
-    p = TenantCheckpointers(conninfo(urls["app"]))
+    p = TenantCheckpointers(conninfo(urls["app"]), embedding_dims=1024)
     yield p
     await p.close()
 

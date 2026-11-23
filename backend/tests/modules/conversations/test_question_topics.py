@@ -70,7 +70,7 @@ async def test_only_topics_with_enough_people_are_written():
     async def scope(tenant_id):
         yield stores[tenant_id]
 
-    report = await QuestionTopicsJob(Directory(["acik", "kapali"]), scope, Embedder(), TopicSettings()).run()
+    report = await QuestionTopicsJob(Directory(["acik", "kapali"]), scope, Embedder(), TopicSettings(embed_batch=32)).run()
     (topic,) = stores["acik"].written["ik"]
     assert (topic["label"], topic["questions"], topic["people"], topic["not_found"]) == (
         "Yıllık izin kaç gün?", 6, 5, 2)

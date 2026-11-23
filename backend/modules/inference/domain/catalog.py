@@ -45,6 +45,7 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
             raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
         customer = bool(spec.get("customer", False))
         audio = spec["kind"] in AUDIO_KINDS
+        _dimensions(key, spec)
         prices = [spec.get("price_in"), spec.get("price_out")]
         if audio:
             _audio_spec(key, spec, customer)
@@ -105,6 +106,16 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
             raise ModelCatalogError(f"{role} rolü {expected[role]} türünde model ister ({model.key}: {model.kind})")
     PROVIDERS[backend].validate(models)
     return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(previous))
+
+
+def _dimensions(key: str, spec: dict) -> None:
+    """Gömme modelinin vektör boyu (`dimensions`): tek kaynak, göçlerdeki `vector(N)` buna eşit (DZ4 adım 6)."""
+    dims = spec.get("dimensions")
+    if spec["kind"] != ModelKind.EMBEDDING:
+        if dims is not None:
+            raise ModelCatalogError(f"{key}: dimensions yalnızca gömme modelinde")
+    elif isinstance(dims, bool) or not isinstance(dims, int) or dims < 1:
+        raise ModelCatalogError(f"{key}: gömme modeli dimensions (vektör boyu, pozitif tam sayı) ister")
 
 
 def _audio_spec(key: str, spec: dict, customer: bool) -> None:  # noqa: FBT001 DZ2 taban (ADR-094)

@@ -63,6 +63,7 @@ args = ["--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "2
 
 [vllm.models."bge-m3"]
 kind = "embedding"
+dimensions = 1024               # vektör boyu: göçlerdeki vector(1024) ile aynı (değişirse yeni göç + yeniden gömme, docs/06)
 customer = true
 price_in = 2.0                 # 1M girdi tokeni
 price_out = 0.0
@@ -153,6 +154,7 @@ context = 16384                 # Ollama num_ctx buradan (ADR-032)
 
 [ollama.models."bge-m3"]
 kind = "embedding"
+dimensions = 1024               # sunucuyla aynı (vektörler aynı uzayda)
 customer = true
 price_in = 2.0                 # 1M girdi tokeni
 price_out = 0.0

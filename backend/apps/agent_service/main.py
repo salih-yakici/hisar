@@ -1,5 +1,7 @@
 import os
 
+from modules.inference.adapters.toml_catalog import catalog
+
 # LangSmith (LangChain bulut izleme) ZORLA kapalı: langgraph bağımlılığıyla gelir; veri yurt dışına çıkmaz
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
@@ -50,7 +52,9 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
         # ADR-064
         app.state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
                                                       get_settings().checkpoint_pool_max,
-                                                      vault_credentials(get_settings().database_url))
+                                                      vault_credentials(get_settings().database_url),
+                                                      embedding_dims=catalog(settings.models_file,
+                                                                             settings.model_backend).dimensions())
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
         app.state.jobs_client = durable.make_client()  # webhook teslim işi kayıtla aynı transaction'da (H17)

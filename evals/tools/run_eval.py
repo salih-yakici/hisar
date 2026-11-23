@@ -42,7 +42,7 @@ async def main() -> int:
     questions = json.loads((HERE / "questions.json").read_text())["questions"]
     model, meta = harness.embedding_model(), {"purpose": "eval_tools"}
     async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=120) as http:
-        embeddings = harness.embeddings(http, settings.system_ingest_key, settings.embedding_dimensions)
+        embeddings = harness.embeddings(http, settings.system_ingest_key, harness.embedding_dimensions())
         vectors: list[list[float]] = []
         for i in range(0, len(tools), 32):
             vectors += await embeddings.embed([t for _, _, t in tools[i:i + 32]], meta)

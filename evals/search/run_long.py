@@ -115,7 +115,7 @@ async def search_eval(path: Path, questions: list[dict]) -> int:
         async with httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=300) as http:
             tenant, collection, total = await harness.ingest(harness.url(pg, "owner", passwords), http,
                                                              key,
-                                                             settings.embedding_dimensions, files=[path])
+                                                             harness.embedding_dimensions(), files=[path])
             engine = make_engine(harness.url(pg, "app", passwords))
             sessions = async_sessionmaker(engine, expire_on_commit=False)
             search = eval_search(sessions, http, key, settings)

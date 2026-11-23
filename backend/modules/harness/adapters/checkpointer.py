@@ -41,11 +41,14 @@ _KWARGS = {"autocommit": True, "row_factory": dict_row, "prepare_threshold": 0}
 
 
 class TenantCheckpointers:
-    def __init__(self, conninfo: str, pool_max: int = 5, credentials: DbCredentials | None = None) -> None:
+    def __init__(self, conninfo: str, pool_max: int = 5, credentials: DbCredentials | None = None, *,
+                 embedding_dims: int | None = None) -> None:
         """`pool_max`: kiracı başına bağlantı (checkpoint işlemleri kısa; eşzamanlılık kapısı ayrıca sınırlar).
         `credentials`: kasadaki güncel parola (SR; adres kullanıcısız), yeni bağlantı başına okunur; verilmezse
-        adresteki kimlik."""
+        adresteki kimlik. `embedding_dims`: anlamsal dizinli store'un vektör boyu (models.toml gömme modeli; göç 0080
+        `vector(N)`); verilmezse store dizinsiz açılabilir, dizinli açılış hata."""
         self._conninfo, self._pool_max, self._creds = conninfo, pool_max, credentials
+        self._dims = embedding_dims
         self._pools: dict[UUID, AsyncConnectionPool] = {}
         self._lock = asyncio.Lock()
 
@@ -54,6 +57,10 @@ class TenantCheckpointers:
 
     async def store(self, tenant_id: UUID, index: dict | None = None) -> AsyncPostgresStore:
         """Uzun süreli bellek (OT O4 görev belleği): aynı kiracı havuzu; paketin `setup()`'ı çağrılmaz (göç 0068)."""
+        if index is not None:
+            if self._dims is None:
+                raise RuntimeError("TenantCheckpointers: anlamsal dizin için embedding_dims gerekli (models.toml)")
+            index = {**index, "dims": self._dims}
         return AsyncPostgresStore(await self._pool(tenant_id), index=index,
                                   ttl={"omit_expired": True, "refresh_on_read": False} if index else None)
 

@@ -279,6 +279,7 @@ class _FakeUoW:
                 Limit.DELEGATES_PER_ASSISTANT: 3,
                 Limit.MCP_PER_ASSISTANT: getattr(self._w, "mcp_per_assistant", 25), Limit.WEBHOOKS_PER_TENANT: 3, Limit.SANDBOX_DOMAINS_PER_TENANT: getattr(self._w, "sandbox_domains_max", 50),
                 Limit.WEBHOOK_RETRIES: 6, Limit.TOOLS_SELECTED_PER_RUN: 8, Limit.TOOL_SELECT_MIN_SCORE: 30,
+                Limit.DOCUMENT_RESULT_CHARS: 8000, Limit.CODE_OUTPUT_CHARS: 6000, Limit.ATTACHMENT_TOOL_RESERVE_TOKENS: 4000, Limit.MCP_SCHEMA_BUDGET_PCT: 50, Limit.SEARCH_TOOLS_RESULTS: 5,
                 Limit.MCP_CATALOG_REFRESH_H: 24, Limit.TOOL_RULES_PER_TENANT: getattr(self._w, "tool_rules_max", 100),
                 Limit.AGENT_TOOL_CALLS_PER_RUN: 15, Limit.AGENT_CALLS_PER_TOOL: 6, Limit.AGENT_EMPTY_RETRIES: 2, Limit.AGENT_FALLBACK_ENABLED: 1,
                 Limit.CONTEXT_SUMMARY_TRIGGER_PCT: 70, Limit.CONTEXT_SUMMARY_KEEP: 8, Limit.CONTEXT_SUMMARY_TOKENS: 1500,

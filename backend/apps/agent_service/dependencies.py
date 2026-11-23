@@ -52,7 +52,6 @@ from modules.harness.services.agent_sources import AgentSources, MarketplaceAgen
 from modules.harness.services.assistant_directory import AssistantDirectory
 from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
-from modules.harness.services.engine import MCP_SCHEMA_SHARE  # noqa: F401 — ölçüm bağlama noktası (AM4)
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.long_memory import assistant_namespace, user_namespace  # noqa: F401 — evals (AM5)

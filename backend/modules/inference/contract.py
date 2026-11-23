@@ -93,6 +93,10 @@ class ModelCatalog:
         self.name(role)                 # tanımsızsa aynı hata
         return self.roles[role]
 
+    def dimensions(self, role: str = "embedding") -> int:
+        """Gömme rolünün vektör boyu (models.toml `dimensions`; göçlerdeki `vector(N)` buna eşit)."""
+        return int(self.model(role).spec["dimensions"])
+
     def has(self, role: str) -> bool:
         return role in self.roles
 

@@ -33,6 +33,14 @@ def embedding_model() -> str:
     from modules.inference.adapters.toml_catalog import catalog
     s = CoreSettings()
     return catalog(s.models_file, s.model_backend).name("embedding")
+
+
+def embedding_dimensions() -> int:
+    """Gömme modelinin vektör boyu (models.toml `dimensions`; göçlerdeki `vector(N)` ile aynı)."""
+    from hisar_core.config import CoreSettings
+    from modules.inference.adapters.toml_catalog import catalog
+    s = CoreSettings()
+    return catalog(s.models_file, s.model_backend).dimensions()
 def tunnel_rerankers(http: httpx.AsyncClient) -> dict:
     """RR K3: `RERANK_URL` (GPU'daki vLLM, ör. http://172.16.225.20:8004 ya da tünelle 127.0.0.1:8004) üzerinden
     yeniden sıralayıcı, üretimdeki adaptör ve models.toml biçimiyle; karşılaştırma için ham biçim de. vLLM'de kimlik

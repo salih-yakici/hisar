@@ -110,6 +110,11 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `browser_result_chars` | tenant | 12000 | Tarayıcı aracının modele dönen metni (sayfa ağacı kısaltılır; ADR-078) | **TA — uygulanıyor** |
 | `browser_history_tokens` | tenant | 30000 | Konuşma bunu aşınca son üç araç sonucu dışındaki tarayıcı sonuçları modele gitmez (`ClearToolUsesEdit`); kayıtta durur | **TA — uygulanıyor** |
 | `browser_steps_per_run` | tenant | 30 | Bir koşuda en çok tarayıcı aracı çağrısı (aşan çağrı modele hata) | **TA — uygulanıyor** |
+| `document_result_chars` | tenant | 8000 | `get_document` sonucunun modele giden metni; fazlası "sayfa aralığı vererek devamını iste" der. Önerilen varsayılan (eski sabit `DOCUMENT_CHAR_BUDGET`); **platform aralığı 1000–100000** | **DZ4 adım 6 — uygulanıyor** |
+| `code_output_chars` | tenant | 6000 | `run_code` stdout'unun modele giden son kısmı (stderr bunun yarısı). Önerilen varsayılan (eski `OUTPUT_TO_MODEL`); **aralık 1000–100000** | **DZ4 adım 6 — uygulanıyor** |
+| `attachment_tool_reserve_tokens` | tenant | 4000 | Sohbet eki varken doküman araması / okuması çıktısına bırakılan pay (token); doküman aracı olmayan asistanda sabit 500. Önerilen varsayılan; **aralık 500–32000** | **DZ4 adım 6 — uygulanıyor** |
+| `mcp_schema_budget_pct` | tenant | 50 | Bağlı sistem araç şemalarına girdi bütçesinden en çok pay (yüzde); sığmayan araç bu koşuda verilmez, `search_tools` ile açılır. Önerilen varsayılan (eski `MCP_SCHEMA_SHARE` 0,5); **aralık 10–90** | **DZ4 adım 6 — uygulanıyor** |
+| `search_tools_results` | tenant | 5 | `search_tools` aramasının açtığı en çok araç. Önerilen varsayılan; **aralık 1–20** | **DZ4 adım 6 — uygulanıyor** |
 | `sandbox_workspace_mb` | tenant | 100 | Konuşmanın kalıcı çalışma alanı (kümede claim'in diski, çalıştırma sonunda ölçülür); üstü saklanmaz | **H13 — uygulanıyor** |
 | `sandbox_workspace_ttl_min` | tenant | 1 440 | Çalışma alanı son kullanımdan sonra saklama; claim'in `shutdownTime`'ı (her kullanımda yenilenir), denetleyici disk dahil siler | **H13 — uygulanıyor** |
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |

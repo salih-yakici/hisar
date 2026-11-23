@@ -105,6 +105,12 @@ class Limit(StrEnum):
     API_CALL_TIMEOUT_S = "api_call_timeout_s"             # ADR-051: tek REST çağrısı
     SANDBOX_DOMAINS_PER_TENANT = "sandbox_domains_per_tenant"   # ADR-053: sandbox ağ izin listesi
     BROWSER_RESULT_CHARS = "browser_result_chars"               # TA: tarayıcı aracı sonucu (sayfa ağacı) modele
+    # DZ4 adım 6 (K2): modelin bağlamına göre ayarlanan araç sonucu ve bağlam payları
+    DOCUMENT_RESULT_CHARS = "document_result_chars"             # get_document sonucunun modele giden metni
+    CODE_OUTPUT_CHARS = "code_output_chars"                     # run_code stdout'unun modele giden kısmı (stderr: yarı)
+    ATTACHMENT_TOOL_RESERVE_TOKENS = "attachment_tool_reserve_tokens"   # ek varken doküman aracı çıktısına pay
+    MCP_SCHEMA_BUDGET_PCT = "mcp_schema_budget_pct"             # bağlı sistem araç şemalarına girdi bütçesinden pay
+    SEARCH_TOOLS_RESULTS = "search_tools_results"               # search_tools aramasının açtığı en çok araç
     BROWSER_STEPS_PER_RUN = "browser_steps_per_run"             # TA: bir koşuda en çok tarayıcı aracı çağrısı
     BROWSER_HISTORY_TOKENS = "browser_history_tokens"           # TA: konuşma bunu aşınca eski sayfa sonuçları silinir
     SANDBOX_WORKSPACE_MB = "sandbox_workspace_mb"         # ADR-053: konuşmanın kalıcı çalışma alanı (sıkıştırılmış)
@@ -249,6 +255,10 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.RESOURCE_GROUPS_MAX: (0, 200), Limit.GROUP_DEPTH_MAX: (1, 8), Limit.GROUP_SSO_RULES_MAX: (0, 20),
     Limit.DELETED_RETENTION_DAYS: (1, 365),
     Limit.ROLE_PERMISSIONS_MAX: (1, len(Perm)),
+    # DZ4 adım 6: bağlam payları — 0 aracı / eki işlevsiz bırakırdı; üst sınır bağlam penceresinin makul payı
+    Limit.DOCUMENT_RESULT_CHARS: (1000, 100_000), Limit.CODE_OUTPUT_CHARS: (1000, 100_000),
+    Limit.ATTACHMENT_TOOL_RESERVE_TOKENS: (500, 32_000), Limit.MCP_SCHEMA_BUDGET_PCT: (10, 90),
+    Limit.SEARCH_TOOLS_RESULTS: (1, 20),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

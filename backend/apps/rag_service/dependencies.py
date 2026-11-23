@@ -49,8 +49,9 @@ def build_search_service(request: Request) -> SearchService:
     M2 adım 5 — sistem anahtarına düşüş yok). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
     s = get_rag_settings()
     key = caller_key(request)
-    model = catalog(s.models_file, s.model_backend).name("embedding")
-    embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
+    cat = catalog(s.models_file, s.model_backend)
+    embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, cat.name("embedding"),
+                                                      cat.dimensions()))
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)
     return SearchService(PgVectorIndexScope(request.app.state.sessions), embedder, request.app.state.reranker(key),
                          limits, s.candidates_per_list, s.fts_weight)
@@ -61,11 +62,12 @@ def build_public_api(state, settings) -> RagApi:
     scope = PgKnowledgeScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
                              idempotency=PgIdempotency)
     store, limiter = S3ObjectStore(state.documents_bucket), RedisRateLimiter(state.redis, "rag:")
-    model = catalog(settings.models_file, settings.model_backend).name("embedding")
+    cat = catalog(settings.models_file, settings.model_backend)
+    model, dims = cat.name("embedding"), cat.dimensions()
     limits = PgTenantLimits(state.sessions, state.limit_defaults)
 
     def search(key: str) -> SearchService:
-        embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(state.http, key, model, settings.embedding_dimensions))
+        embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(state.http, key, model, dims))
         return SearchService(PgVectorIndexScope(state.sessions), embedder, state.reranker(key), limits,
                              settings.candidates_per_list, settings.fts_weight)
 
@@ -86,9 +88,10 @@ class _NoLimit:
 def eval_search(sessions, http, key: str, settings, reranker: Reranker | None = None) -> Callable[..., Awaitable[list]]:
     """`await search(tenant, collection_ids, metin, lists=("vector", "turkish", "simple"), top_k=8)` → Hit listesi.
     `reranker`: yoksa RRF sırası (ölçüm betikleri yeniden sıralayıcıyı ayrıca verir, RR K3)."""
-    model = catalog(settings.models_file, settings.model_backend).name("embedding")
+    cat = catalog(settings.models_file, settings.model_backend)
+    model, dims = cat.name("embedding"), cat.dimensions()
     service = SearchService(PgVectorIndexScope(sessions),
-                            LiteLLMQueryEmbedder(LiteLLMEmbeddings(http, key, model, settings.embedding_dimensions)),
+                            LiteLLMQueryEmbedder(LiteLLMEmbeddings(http, key, model, dims)),
                             reranker or NoReranker(), _NoLimit(), settings.candidates_per_list, settings.fts_weight)
 
     async def search(tenant, collection_ids, text, lists=tuple(ALL_LISTS), top_k=8):

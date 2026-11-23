@@ -38,7 +38,7 @@ def _catalog(prefix: str):
         "aliases": {"judge": "judge"},
         "models": {"sohbet": chat,
                    "gomme": {"kind": "embedding", "customer": True, "price_in": 2.0, "price_out": 0.0,
-                             "ollama": "b", "context": 8192},
+                             "ollama": "b", "context": 8192, "dimensions": 1024},
                    "koruma": {"kind": "chat", "customer": False, "ollama": "g", "context": 4096}}}}, "ollama")
 
 

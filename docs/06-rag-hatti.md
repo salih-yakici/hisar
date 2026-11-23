@@ -72,6 +72,12 @@ hangi bölümde olduğu bilinmeden yorumlanamaz.
 - Model: `embedding` takma adı (yerel bge-m3, sunucuda vLLM)
 - Toplu çağrı: 32-64 parça/istek
 - Boyut şemada sabit (`vector(1024)`); model değişirse yeniden indeksleme gerekir
+- **Gömme boyutu (DZ4 adım 6):** tek kaynak `infra/models.toml` gömme modelinin `dimensions` alanı (iki arka uçta
+  aynı; rag-service, ingest-worker ve uzun süreli bellek store'u bağlamada buradan okur). Göçlerdeki her
+  `vector(N)` (0001 `chunks`, 0024 soru içgörüleri, 0041 araç kataloğu, 0080 bellek store'u) buna eşit
+  (`tests/test_embedding_dimensions.py`). **Göç notu:** boyut değişirse eski göçler değiştirilmez; sütunları yeni
+  boyuta çeviren yeni göç yazılır, `dimensions` aynı değişiklikte güncellenir ve bütün dokümanlar, sorular, araç
+  kataloğu ve bellek notları yeniden gömülür (eski vektörler yeni modelle aynı uzayda değildir)
 - Her parçanın gömme girdisi: `heading_path` + içerik (başlık bağlamı kaliteyi artırır)
 
 ## Arama

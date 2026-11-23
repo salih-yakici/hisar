@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import os
 
+from modules.inference.adapters.toml_catalog import catalog
+
 os.environ["LANGSMITH_TRACING"] = "false"          # LangChain bulut izleme ASLA (veri yurt dışına çıkmaz)
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
@@ -64,7 +66,9 @@ async def main() -> None:
     # ADR-064
     state.checkpointers = TenantCheckpointers(conninfo(get_settings().database_url),
                                               get_settings().checkpoint_pool_max,
-                                              vault_credentials(get_settings().database_url))
+                                              vault_credentials(get_settings().database_url),
+                                              embedding_dims=catalog(settings.models_file,
+                                                                     settings.model_backend).dimensions())
     state.file_store = build_file_store(settings, state.sessions)
     state.marketplace_source = build_marketplace_source(settings, state)
     state.http = httpx.AsyncClient(base_url=settings.litellm_base_url, timeout=settings.litellm_timeout_s)

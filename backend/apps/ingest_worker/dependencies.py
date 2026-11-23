@@ -72,14 +72,15 @@ def wire(settings: IngestSettings) -> Wired:
     gauge = VllmQueueGauge(http, settings.vllm_metrics_url) if settings.vllm_metrics_url else NoGauge()
     throttle = Throttle(batch_size=defaults[Limit.EMBED_BATCH_SIZE], pause_ms=defaults[Limit.EMBED_BATCH_PAUSE_MS],
                         pause_queue_depth=defaults[Limit.INGEST_PAUSE_QUEUE_DEPTH])
-    model = catalog(settings.models_file, settings.model_backend).model("embedding")
+    models = catalog(settings.models_file, settings.model_backend)
+    model = models.model("embedding")
     embedder = LiteLLMEmbedder(LiteLLMEmbeddings(http, settings.system_ingest_key, model.name,
-                                                 settings.embedding_dimensions), model)
+                                                 models.dimensions()), model)
     directory, limits = PgTenantIds(sessions), PgTenantLimits(sessions, defaults)
     ingest = IngestService(PgTenantJobScope(sessions, PgAuditLog), store, embedder, gauge, limits, throttle)
     topics = QuestionTopicsJob(directory, PgQuestionScope(sessions), embedder, TopicSettings(
         timedelta(days=settings.question_retention_days), settings.question_topic_min_people,
-        settings.question_topic_similarity))
+        settings.question_topic_similarity, embed_batch=defaults[Limit.EMBED_BATCH_SIZE]))
     schedules = [
         Schedule("knowledge.sweep_objects", "*/5 * * * *",
                  DocumentObjectSweep(directory, PgTenantJobScope(sessions, PgAuditLog), store).run),

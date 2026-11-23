@@ -31,7 +31,6 @@ KIB = 1024
 CODE_MAX = 40_000
 READ_TEXT_MAX = 20_000
 WRITE_MAX = 2_000_000
-OUTPUT_TO_MODEL = 6_000
 
 # reportlab'in yerleşik Helvetica'sı ğ, ş, ı, İ basmaz (sunucudaki ilk PDF raporunda görüldü); matplotlib'in
 # getirdiği DejaVu imajda hazır
@@ -87,10 +86,11 @@ TIDY_ARGV = ["rm", "-rf", "/workspace/.hisar", "/workspace/skills", "/workspace/
 class CodeTools:
     def __init__(self, sandbox: Sandbox, tenant_id: UUID, limits: dict[str, int], concurrency: int,
                  inputs: Callable[[], Awaitable[dict[str, bytes]]], exec_timeout_s: int,
-                 domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None) -> None:
+                 domains: tuple[str, ...] = (), workspace: WorkspaceSpec | None = None, *, output_chars: int) -> None:
+        """`output_chars`: stdout'un modele giden kısmı, stderr'in yarısı (kısıt `code_output_chars`)."""
         self._sandbox, self._t, self._limits, self._concurrency = sandbox, tenant_id, limits, concurrency
         self._inputs, self._timeout = inputs, exec_timeout_s
-        self._domains, self._workspace = domains, workspace
+        self._domains, self._workspace, self._output_chars = domains, workspace, output_chars
         self._session: str | None = None
         self._persistent = False
         self.isolation: str | None = None
@@ -166,9 +166,9 @@ class CodeTools:
                                      self._timeout)
         parts = [f"çıkış kodu: {r.exit_code}" + (" (süre doldu)" if r.timed_out else "")]
         if r.stdout.strip():
-            parts.append("stdout:\n" + r.stdout[-OUTPUT_TO_MODEL:])
+            parts.append("stdout:\n" + r.stdout[-self._output_chars:])
         if r.stderr.strip():
-            parts.append("stderr:\n" + r.stderr[-OUTPUT_TO_MODEL // 2:])
+            parts.append("stderr:\n" + r.stderr[-self._output_chars // 2:])
         text = "\n".join(parts)
         if r.exit_code != 0:
             raise CodeToolError(text)
