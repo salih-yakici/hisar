@@ -7,7 +7,7 @@ from modules.platform.contract import CustomRule, EntityRule, GuardrailSettings
 async def test_save_upserts_and_reads_back_only_own_row(app_sessions, tenants):
     t = tenants["acme"]["tenant"]
     first = GuardrailSettings(enabled=True, entities={"tckn": EntityRule(True, "BLOCK")},
-                              custom=(CustomRule("kalip", "Kod", "AB-##", "MASK"),))
+                              custom=(CustomRule("pattern", "Kod", "AB-##", "MASK"),))
     async with tenant_session(app_sessions, t) as s:
         repo = PgGuardrailRepository(s, t)
         applied = await repo.save(first, 1, None)

@@ -203,7 +203,7 @@ eval-tool-design: ## Araç tasarımı ölçümü (AM4): şemaya uymayan argüman
 eval-tool-catalog: ## Araç kataloğu özeti (AM4): sistem başına araç ve şema jetonu; kurum ve içerik yazmaz, yalnızca okur
 	@$(COMPOSE) exec -T postgres psql -U hisar -d hisar -c "SELECT coalesce(c.catalog_slug, 'ozel') AS sistem, count(DISTINCT c.id) AS baglanti, count(*) AS arac, round(avg(t.schema_tokens)) AS ort_jeton, max(t.schema_tokens) AS en_buyuk, sum(t.schema_tokens) / count(DISTINCT c.id) AS baglanti_basi_toplam FROM mcp_tools t JOIN mcp_connections c ON c.tenant_id = t.tenant_id AND c.id = t.connection_id WHERE c.status = 'approved' AND t.name = ANY(c.enabled_tools || c.write_tools) GROUP BY 1 ORDER BY 6 DESC"
 
-eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=kelime | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
+eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=keyword | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
 	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 
 traefik-config: ## Üretim: .env'den traefik/traefik.prod.yml (TLS + Let's Encrypt + öndeki cihaza güven; ADR-035)

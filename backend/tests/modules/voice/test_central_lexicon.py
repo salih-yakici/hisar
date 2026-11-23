@@ -71,20 +71,26 @@ def test_case_sensitive_pair_with_different_letters_is_allowed():
 
 
 def test_clean_central_rules():
-    assert clean_central(CentralInput("  Ltd.   Şti. ", " limitet  şirketi ", domain="kisaltma")) == \
-        CentralInput("Ltd. Şti.", "limitet şirketi", True, False, "kisaltma")
+    assert clean_central(CentralInput("  Ltd.   Şti. ", " limitet  şirketi ", domain="abbreviation")) == \
+        CentralInput("Ltd. Şti.", "limitet şirketi", True, False, "abbreviation")
     for bad in (CentralInput("-x", "y"), CentralInput("x", " "), CentralInput("x", "y", domain="spor")):
         with pytest.raises(AppError) as e:
             clean_central(bad)
         assert e.value.code == "validation_error"
 
 
-def _seed() -> list[tuple]:
-    path = INFRA_DIR.parent / "backend" / "migrations" / "versions" / "0094_voice_central_lexicon.py"
-    spec = importlib.util.spec_from_file_location("m0094", path)
+def _migration(name: str):
+    path = INFRA_DIR.parent / "backend" / "migrations" / "versions" / name
+    spec = importlib.util.spec_from_file_location(name.removesuffix(".py"), path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return list(module.SEED)
+    return module
+
+
+def _seed() -> list[tuple]:
+    """0094'ün ilk içeriği, alanı 0108'in çevirisiyle (bugünkü veritabanındaki hâli)."""
+    domains = _migration("0108_english_values_widen.py").DOMAINS
+    return [(*row[:4], domains[row[4]]) for row in _migration("0094_voice_central_lexicon.py").SEED]
 
 
 SEED = _seed()
@@ -117,12 +123,12 @@ def test_seed_samples(text, spoken):
 async def test_service_cleans_rejects_clashes_and_lets_an_entry_keep_its_own_term():
     store = FakeCentralLexiconStore([CentralInput("Sn.", "sayın")])
     svc = CentralLexiconService(store)
-    added = await svc.add(CentralInput(" sn. ", "saniye", domain="birim"), "ops:ali")
+    added = await svc.add(CentralInput(" sn. ", "saniye", domain="unit"), "ops:ali")
     assert (added.term, added.updated_by) == ("sn.", "ops:ali")
     with pytest.raises(AppError) as e:
         await svc.add(CentralInput("SN.", "x", case_sensitive=False), "ops:ali")
     assert e.value.code == "central_term_exists"
-    updated = await svc.update(added.id, CentralInput("sn.", "saniye", domain="birim", stem=False), "ops:ayse")
+    updated = await svc.update(added.id, CentralInput("sn.", "saniye", domain="unit", stem=False), "ops:ayse")
     assert updated.updated_by == "ops:ayse"
     await svc.delete(added.id, "ops:ali")
     assert [x[0] for x in store.events] == ["added", "updated", "removed"]

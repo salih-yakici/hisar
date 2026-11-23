@@ -233,7 +233,7 @@ async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     assert (await client.get("/ops/voice/lexicon")).status_code == 401
     await _login(client, idp, _operator(roles=("catalog-editor",)))
     assert [e["term"] for e in (await client.get("/ops/voice/lexicon")).json()] == ["POS"]
-    body = {"term": "rica", "reading": "ridja", "case_sensitive": False, "stem": True, "domain": "kelime"}
+    body = {"term": "rica", "reading": "ridja", "case_sensitive": False, "stem": True, "domain": "word"}
     assert (await client.post("/ops/voice/lexicon", json=body)).status_code == 403             # CSRF
     r = await client.post("/ops/voice/lexicon", json=body, headers=CSRF)
     assert r.status_code == 201, r.text
@@ -243,6 +243,8 @@ async def test_catalog_editor_manages_the_central_lexicon(client, parts):
     assert (r.status_code, r.json()["error"]["code"]) == (409, "central_term_exists")
     r = await client.post("/ops/voice/lexicon", json={**body, "term": "x", "domain": "spor"}, headers=CSRF)
     assert r.status_code == 422
+    r = await client.post("/ops/voice/lexicon", json={**body, "term": "y", "domain": "kelime"}, headers=CSRF)
+    assert r.status_code == 422                                                     # eski Türkçe değer (DZ5 12a-2)
     r = await client.put(f"/ops/voice/lexicon/{created['id']}", json={**body, "reading": "ridca"}, headers=CSRF)
     assert r.json()["reading"] == "ridca"
     assert (await client.delete(f"/ops/voice/lexicon/{created['id']}", headers=CSRF)).status_code == 204

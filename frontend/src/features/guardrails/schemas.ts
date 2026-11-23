@@ -32,7 +32,7 @@ export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: Cus
   if (label.length < 2 || label.length > 24 || !/[\p{L}\p{N}]/u.test(label)) {
     return { error: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") }
   }
-  if (rule.kind === "kelime") {
+  if (rule.kind === "keyword") {
     if (value.length < 2 || value.length > 80) return { error: k("Kelime ya da ifade 2–80 karakter olmalı.") }
     if (value.includes("*")) return { error: k("Kelime * içeremez.") }
   } else {

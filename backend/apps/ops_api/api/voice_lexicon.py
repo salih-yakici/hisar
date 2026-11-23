@@ -17,7 +17,7 @@ from modules.voice.contract import CentralEntry, CentralInput, CentralLexiconAdm
 
 router = APIRouter(prefix="/ops/voice/lexicon")
 
-Domain = Literal["kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime"]
+Domain = Literal["abbreviation", "organization", "finance", "law", "unit", "technology", "word"]
 
 
 class OpsCentralLexiconIn(BaseModel):
@@ -25,7 +25,7 @@ class OpsCentralLexiconIn(BaseModel):
     reading: str = Field(min_length=1, max_length=200)
     case_sensitive: bool = True
     stem: bool = False
-    domain: Domain = "kisaltma"
+    domain: Domain = "abbreviation"
 
 
 class OpsCentralLexiconOut(BaseModel):

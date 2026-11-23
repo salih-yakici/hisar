@@ -1,7 +1,7 @@
 """Anlamsal koruma ölçümü (ADR-025 taslağı): cases.yaml → sınıflandırıcı başına rapor.
 
 Sınıflandırıcılar
-  kelime                 ürünün bugünkü kelime kuralları (keywords.yaml, apps.portal_api.domain.guardrails.preview)
+  keyword                ürünün bugünkü kelime kuralları (keywords.yaml, apps.portal_api.domain.guardrails.preview)
   llm:<model adı>        genel amaçlı model + politika istemi, JSON kategori (ör. llm:hisar-qwen2.5-14b)
   qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
   qwen3guard-ollama:<ad> aynı model yerelde: Ollama ham üretme ucu (`raw`), istemi betik resmî şablonla kurar
@@ -11,7 +11,7 @@ Model çağrıları LiteLLM üzerinden, master key ile açılan geçici anahtarl
 Metinler loglanmaz; rapora yalnızca vaka kimliği ve karar yazılır. Koşu Langfuse deneyi olarak (H19,
 `evals/experiments.py`): veri setine yalnızca kimlik, taraf, tür ve beklenen kategoriler gider — metin gitmez.
 
-    cd infra && make eval-guard c=kelime
+    cd infra && make eval-guard c=keyword
     cd infra && make eval-guard c=llm:hisar-qwen2.5-14b [n=20]     # adlar: infra/models.toml
 """
 from __future__ import annotations
@@ -114,7 +114,7 @@ def keyword_classifier(path: Path):
     lists: dict[str, list[str]] = yaml.safe_load(path.read_text(encoding="utf-8"))
     owner = {w.lower(): cat for cat, words in lists.items() for w in words}
     settings = GuardrailSettings(enabled=True, custom=tuple(
-        CustomRule("kelime", cat[:24], w, "MASK") for cat, words in lists.items() for w in words))
+        CustomRule("keyword", cat[:24], w, "MASK") for cat, words in lists.items() for w in words))
     pack = Pack(1, "boş", "", ())
 
     async def run(case: dict) -> dict:
@@ -312,12 +312,12 @@ async def _measure(classifier: str, cases: list[dict], run) -> dict[str, dict]:
 
 async def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("classifier", help="kelime | llm:<takma ad> | qwen3guard:<takma ad> | llamaguard:<takma ad>")
+    ap.add_argument("classifier", help="keyword | llm:<takma ad> | qwen3guard:<takma ad> | llamaguard:<takma ad>")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n vaka")
     args = ap.parse_args()
     cases = yaml.safe_load((HERE / "cases.yaml").read_text(encoding="utf-8"))["cases"][: args.n or None]
     started = time.perf_counter()
-    if args.classifier == "kelime":
+    if args.classifier == "keyword":
         preds = await _measure(args.classifier, cases, keyword_classifier(HERE / "keywords.yaml"))
     elif args.classifier.startswith("qwen3guard-ollama:"):
         run = ollama_raw_classifier(os.environ.get("OLLAMA_HOST_URL", "http://localhost:11434"),

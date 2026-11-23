@@ -22,13 +22,13 @@ import type { CentralDomain, OpsCentralLexicon, OpsCentralLexiconInput } from ".
 import { InlineError } from "@/components/shared/inline-error"
 
 const DOMAIN_LABELS: Record<CentralDomain, string> = {
-  kisaltma: k("Kısaltma"),
-  kurum: k("Kurum"),
-  finans: k("Finans"),
-  hukuk: k("Hukuk"),
-  birim: k("Birim"),
-  teknoloji: k("Teknoloji"),
-  kelime: k("Kelime"),
+  abbreviation: k("Kısaltma"),
+  organization: k("Kurum"),
+  finance: k("Finans"),
+  law: k("Hukuk"),
+  unit: k("Birim"),
+  technology: k("Teknoloji"),
+  word: k("Kelime"),
 }
 
 const TIPS = [
@@ -218,7 +218,7 @@ function EntryRow({ entry: e }: { entry: OpsCentralLexicon }) {
   )
 }
 
-const EMPTY: CentralLexiconForm = { term: "", reading: "", caseSensitive: true, stem: false, domain: "kisaltma" }
+const EMPTY: CentralLexiconForm = { term: "", reading: "", caseSensitive: true, stem: false, domain: "abbreviation" }
 
 function CentralTermForm({
   initial,

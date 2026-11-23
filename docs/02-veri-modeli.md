@@ -302,6 +302,7 @@ modelin aracı yanlış kullanmasına yol açar. Uygulama katmanında asgari uzu
 CREATE TABLE tenant_guardrails (
   tenant_id    uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
   settings     jsonb NOT NULL,   -- {enabled, scan_output, scan_documents, entities{slug: {enabled, action}}, custom[]}
+                                 -- custom[] = {kind: keyword | pattern, label, value, action} (göç 0108 çevirdi)
   pack_version int NOT NULL,     -- catalog/guardrails/kvkk.yaml sürümü
   applied_at   timestamptz,      -- LiteLLM'e son başarılı uygulama
   updated_by   uuid,
@@ -852,7 +853,7 @@ dökmede Whisper ipucu metnine (kullanıcının ipucundan önce, 600 karakter pa
 ```sql
 CREATE TABLE voice_central_lexicon (                   -- voice modülü; kiracısız: yazan hisar_ops (ops-api),
   id, term (1–80), reading (1–200), case_sensitive (varsayılan true), stem, -- hisar_app okur, hisar_ro görmez
-  domain (kisaltma | kurum | finans | hukuk | birim | teknoloji | kelime),
+  domain (abbreviation | organization | finance | law | unit | technology | word),   -- CHECK, göç 0108 / 0109
   created_by, updated_by, created_at, updated_at,
   UNIQUE INDEX (term)
 );

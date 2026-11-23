@@ -736,15 +736,15 @@
             "type": "boolean"
           },
           "domain": {
-            "default": "kisaltma",
+            "default": "abbreviation",
             "enum": [
-              "kisaltma",
-              "kurum",
-              "finans",
-              "hukuk",
-              "birim",
-              "teknoloji",
-              "kelime"
+              "abbreviation",
+              "organization",
+              "finance",
+              "law",
+              "unit",
+              "technology",
+              "word"
             ],
             "title": "Domain",
             "type": "string"
@@ -782,13 +782,13 @@
           },
           "domain": {
             "enum": [
-              "kisaltma",
-              "kurum",
-              "finans",
-              "hukuk",
-              "birim",
-              "teknoloji",
-              "kelime"
+              "abbreviation",
+              "organization",
+              "finance",
+              "law",
+              "unit",
+              "technology",
+              "word"
             ],
             "title": "Domain",
             "type": "string"

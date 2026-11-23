@@ -1080,10 +1080,10 @@ export interface components {
             case_sensitive: boolean;
             /**
              * Domain
-             * @default kisaltma
+             * @default abbreviation
              * @enum {string}
              */
-            domain: "kisaltma" | "kurum" | "finans" | "hukuk" | "birim" | "teknoloji" | "kelime";
+            domain: "abbreviation" | "organization" | "finance" | "law" | "unit" | "technology" | "word";
             /** Reading */
             reading: string;
             /**
@@ -1102,7 +1102,7 @@ export interface components {
              * Domain
              * @enum {string}
              */
-            domain: "kisaltma" | "kurum" | "finans" | "hukuk" | "birim" | "teknoloji" | "kelime";
+            domain: "abbreviation" | "organization" | "finance" | "law" | "unit" | "technology" | "word";
             /**
              * Id
              * Format: uuid

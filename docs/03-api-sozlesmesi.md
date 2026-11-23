@@ -783,7 +783,7 @@ POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_b
 - Herkes görür (şeffaflık), owner/admin değiştirir ve önizler. Hiç kaydedilmemişse paket varsayılanları, kapalı.
 - `action`: `MASK` (etiketle değiştir: `[TCKN_REDACTED]`, kelimede `[KEYWORD_REDACTED]`) ya da `BLOCK` (istek
   reddedilir; agent-service `content_blocked` 400). Kural kurum genelinde: tüm asistanlar, API, portal sohbeti.
-- `custom.kind`: `kelime` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `kalip` (3–40, en az bir `#` rakam /
+- `custom.kind`: `keyword` (2–80, `*` yok, büyük/küçük harf duyarsız) veya `pattern` (3–40, en az bir `#` rakam /
   `?` harf). Ham regex kabul edilmez. Etiket 2–24. Sınır `guardrail_rules_per_tenant` (`guardrail_rule_limit_reached`).
 - Kaydetme LiteLLM'e uygulanamazsa `guardrail_unavailable` (502) ve hiçbir şey yazılmaz; takım doğrulanamazsa
   `guardrail_conflict` (409). Koruyucu geçidin belleğine yüklenmediyse (geri çağrı sınırı dolu) `guardrail_not_loaded`
@@ -1307,8 +1307,8 @@ taslak yeniden yayımlanmaz (`template_unchanged`); hedef ve geri çekme yalnız
 `template_audience_invalid` nedeni `details: [{field: "reason", issue}]` ile döner (konsol iletiye ekler). Kullanım
 (`tenants`, `assistants`) yalnızca sayı.
 
-Merkezi sözlük kaydı (ADR-088 ek) = `{id, term, reading, case_sensitive (varsayılan true), stem, domain: kisaltma |
-kurum | finans | hukuk | birim | teknoloji | kelime, updated_by, updated_at}`. Bütün kurumlarda seslendirmede geçerli
+Merkezi sözlük kaydı (ADR-088 ek) = `{id, term, reading, case_sensitive (varsayılan true), stem, domain: abbreviation |
+organization | finance | law | unit | technology | word, updated_by, updated_at}`. Bütün kurumlarda seslendirmede geçerli
 (en geç bir dakikada), kurum görmez; kurumun aynı yazılıştaki kaydı ezer. Aynı yazılış (harf duyarsız) bir kez —
 yalnızca ikisi de harf duyarlı ve harfleri farklıysa iki kayıt (`central_term_exists`); en çok 3000 kayıt
 (`lexicon_limit_reached`). Her yazma işlem kaydına (`ops:<e-posta>`).
@@ -2226,6 +2226,7 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | webhook adresinde `.home`, `.intranet`, `.corp`, `.test`, `.invalid`, `.example`, `.arpa` son ekleri ve geçersiz ad biçimi (ör. rakamlı üst düzey ad) kabul | `url_not_public` 422 (yeni ret) | `POST /tenants/me/webhooks` |
 | 2026-11-23 | `Idempotency-Key` doğrulanmadan kabul (8 karakterden kısa da) | `validation_error` 422 (8–200 karakter dışı) | `POST /v1/tasks/{tenant_id}/{task_id}/trigger`, `…/trigger/{token}` |
 | 2026-11-23 | `search_unavailable` 502 (rag-service arama metnini reddetti, 422) | `validation_error` 422 (adımın `error`'u yine `failed`; modele giden ileti "Arama metni geçersiz") | `search_documents` aracı (agent-service iç hatası; harness tek rag istemcisine geçti) |
+| 2026-11-23 | koruma kuralı türü `kelime` / `kalip`, merkezi sözlük alanı `kisaltma` … `kelime` kabul | `validation_error` 422; yeni değerler `keyword` / `pattern` ve `abbreviation`, `organization`, `finance`, `law`, `unit`, `technology`, `word` (kayıtlı veri göç 0108'de çevrildi) | `PUT /guardrails`, `POST /guardrails/preview`, ops `POST` / `PUT /ops/voice/lexicon` |
 
 ## Bellek (AM5, ADR-084)
 

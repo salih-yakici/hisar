@@ -274,7 +274,7 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                  "now() + interval '1 hour')"), {"t": ids["tenant"]})
         await s.execute(
             text("INSERT INTO tenant_guardrails (tenant_id, settings, pack_version) VALUES (:t, :s, 1)"),
-            {"t": ids["tenant"], "s": '{"enabled": true, "custom": [{"kind": "kelime", "label": "Gizli", '
+            {"t": ids["tenant"], "s": '{"enabled": true, "custom": [{"kind": "keyword", "label": "Gizli", '
                                       f'"value": "{slug} gizli proje", "action": "MASK"}}]}}'})
         await s.execute(
             text("INSERT INTO audit_log (tenant_id, user_id, actor_type, action) "

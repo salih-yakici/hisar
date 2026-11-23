@@ -22,7 +22,7 @@ export function CustomRules({
   onChange: (next: CustomRule[]) => void
   canManage: boolean
 }) {
-  const [draft, setDraft] = useState<CustomRule>({ kind: "kelime", label: "", value: "", action: "MASK" })
+  const [draft, setDraft] = useState<CustomRule>({ kind: "keyword", label: "", value: "", action: "MASK" })
   const [error, setError] = useState<string | null>(null)
   const { t } = useTranslation()
   const full = rules.length >= max
@@ -58,7 +58,7 @@ export function CustomRules({
         <ul className="flex flex-col divide-y rounded-lg border" aria-label={t("Kurallar")}>
           {rules.map((r, i) => (
             <li key={`${r.kind}-${r.value}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-              <StatusBadge tone="neutral">{r.kind === "kelime" ? t("Kelime") : t("Kalıp")}</StatusBadge>
+              <StatusBadge tone="neutral">{r.kind === "keyword" ? t("Kelime") : t("Kalıp")}</StatusBadge>
               <span className="min-w-0 flex-1 basis-40 text-sm break-words">
                 <span className="font-medium">{r.label}</span>
                 <span className="text-muted-foreground"> · </span>
@@ -88,7 +88,7 @@ export function CustomRules({
       {canManage && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary/50 p-4">
           <div role="group" aria-label={t("Kural türü")} className="flex gap-1 self-start rounded-lg bg-secondary p-1">
-            {(["kelime", "kalip"] as const).map((kind) => (
+            {(["keyword", "pattern"] as const).map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -99,7 +99,7 @@ export function CustomRules({
                   draft.kind === kind ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {kind === "kelime" ? t("Kelime / ifade") : t("Kalıp")}
+                {kind === "keyword" ? t("Kelime / ifade") : t("Kalıp")}
               </button>
             ))}
           </div>
@@ -111,17 +111,17 @@ export function CustomRules({
                   {...aria}
                   value={draft.label}
                   maxLength={24}
-                  placeholder={draft.kind === "kelime" ? t("Gizli proje") : t("Müşteri kodu")}
+                  placeholder={draft.kind === "keyword" ? t("Gizli proje") : t("Müşteri kodu")}
                   onChange={(e) => setDraft({ ...draft, label: e.target.value })}
                 />
               )}
             </FormField>
             <FormField
               id="rule-value"
-              label={draft.kind === "kelime" ? t("Kelime ya da ifade") : t("Kalıp")}
+              label={draft.kind === "keyword" ? t("Kelime ya da ifade") : t("Kalıp")}
               error={error ?? undefined}
               help={
-                draft.kind === "kelime"
+                draft.kind === "keyword"
                   ? t("Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır.")
                   : t("# rakam, ? harf. Örnek: {{example}}", {
                       example: draft.value.trim()
@@ -135,9 +135,9 @@ export function CustomRules({
                   id="rule-value"
                   {...aria}
                   value={draft.value}
-                  maxLength={draft.kind === "kelime" ? 80 : 40}
-                  className={cn(draft.kind === "kalip" && "font-mono")}
-                  placeholder={draft.kind === "kelime" ? t("Proje Kartal") : "MÜŞ-####"}
+                  maxLength={draft.kind === "keyword" ? 80 : 40}
+                  className={cn(draft.kind === "pattern" && "font-mono")}
+                  placeholder={draft.kind === "keyword" ? t("Proje Kartal") : "MÜŞ-####"}
                   onChange={(e) => setDraft({ ...draft, value: e.target.value })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {

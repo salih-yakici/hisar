@@ -22,10 +22,10 @@ const row = (term: string, reading: string, domain: OpsCentralLexicon["domain"],
   updated_at: "2026-11-15T10:00:00Z",
 })
 
-const ROWS = [row("EFT", "E F T", "finans"), row("rica", "ridja", "kelime", true), row("Dr.", "doktor", "kisaltma")]
+const ROWS = [row("EFT", "E F T", "finance"), row("rica", "ridja", "word", true), row("Dr.", "doktor", "abbreviation")]
 
 /** GET → liste, POST → verilen yanıt; gönderilen gövdeler döner. */
-function withApi(post: () => Response = () => json(201, row("POS", "pos", "finans"))) {
+function withApi(post: () => Response = () => json(201, row("POS", "pos", "finance"))) {
   const fetch = vi.fn((_url: string, init?: RequestInit) =>
     Promise.resolve(init?.method === "POST" ? post() : json(200, ROWS))
   )
@@ -65,7 +65,7 @@ describe("merkezi sözlük paneli", () => {
     expect(await screen.findByText("ridja")).toBeInTheDocument()
     expect(screen.getByText(/c sesi için dj yaz/)).toBeInTheDocument()
     expect(screen.getByText("3 kayıt")).toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText("Alan", { selector: "select:not([id])" }), "finans")
+    await userEvent.selectOptions(screen.getByLabelText("Alan", { selector: "select:not([id])" }), "finance")
     expect(screen.getByText("E F T")).toBeInTheDocument()
     expect(screen.queryByText("ridja")).not.toBeInTheDocument()
     await userEvent.type(screen.getByLabelText("Yazılış ya da okunuş ara"), "zzz")
@@ -85,7 +85,9 @@ describe("merkezi sözlük paneli", () => {
     await userEvent.type(screen.getByLabelText("Okunuş"), "pos")
     await userEvent.click(screen.getByRole("button", { name: "Ekle" }))
     await waitFor(() =>
-      expect(sent()).toEqual([{ term: "POS", reading: "pos", case_sensitive: true, stem: false, domain: "kisaltma" }])
+      expect(sent()).toEqual([
+        { term: "POS", reading: "pos", case_sensitive: true, stem: false, domain: "abbreviation" },
+      ])
     )
     expect(await screen.findByRole("alert")).toHaveTextContent("merkezi sözlükte zaten var")
   })

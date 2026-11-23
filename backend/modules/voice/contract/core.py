@@ -155,7 +155,7 @@ class Lexicon(Protocol):
     async def delete(self, tenant_id: UUID, entry_id: UUID, actor: str) -> None: ...
 
 
-CENTRAL_DOMAINS = ("kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime")
+CENTRAL_DOMAINS = ("abbreviation", "organization", "finance", "law", "unit", "technology", "word")
 
 
 @dataclass(frozen=True)
@@ -178,7 +178,7 @@ class CentralInput:
     reading: str
     case_sensitive: bool = True
     stem: bool = False
-    domain: str = "kisaltma"
+    domain: str = "abbreviation"
 
 
 class CentralLexiconAdmin(Protocol):

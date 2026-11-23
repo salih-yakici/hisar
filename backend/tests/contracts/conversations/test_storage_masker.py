@@ -23,7 +23,7 @@ from tests.contracts.conftest import Side, fake_side, pg_scope
 from tests.contracts.conversations.fakes import FakeStorageMasker
 
 PACK = load_pack(INFRA_DIR.parent / "catalog" / "guardrails" / "kvkk.yaml")
-RULE = GuardrailSettings(custom=(CustomRule("kelime", "Proje", "gizli proje", "BLOCK"),))
+RULE = GuardrailSettings(custom=(CustomRule("keyword", "Proje", "gizli proje", "BLOCK"),))
 
 
 class RollbackError(Exception):

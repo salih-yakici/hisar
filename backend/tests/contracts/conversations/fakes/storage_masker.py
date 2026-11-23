@@ -20,7 +20,7 @@ class FakeStorageMasker:
     async def for_tenant(self, uow) -> Callable[[str, int], str]:
         self.calls += 1
         stored = await uow.guardrails.get()
-        words = [c.value for c in (stored[0].custom if stored else ()) if c.kind == "kelime"]
+        words = [c.value for c in (stored[0].custom if stored else ()) if c.kind == "keyword"]
 
         def mask(text: str, limit: int) -> str:
             out = text[:limit]

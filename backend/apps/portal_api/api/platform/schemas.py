@@ -136,7 +136,7 @@ class GuardrailEntityRuleIn(BaseModel):
 
 
 class GuardrailCustomRuleIO(OutModel):
-    kind: Literal["kelime", "kalip"]
+    kind: Literal["keyword", "pattern"]
     label: str = Field(min_length=1, max_length=40)
     value: str = Field(min_length=1, max_length=120)
     action: GuardrailAction

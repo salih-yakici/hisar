@@ -6,13 +6,16 @@ Langfuse deneyinde (veri seti `hisar-eval/guardrails`, metinsiz; `evals/experime
 
 | Sınıflandırıcı | Ne |
 |---|---|
-| `kelime` | Bugün kurumun yazabildiği kelime kuralları (`keywords.yaml`), ürünle aynı eşleştirme |
+| `keyword` | Bugün kurumun yazabildiği kelime kuralları (`keywords.yaml`), ürünle aynı eşleştirme |
 | `llm:<model adı>` | Genel amaçlı model + politika istemi (ör. `llm:hisar-qwen2.5-14b`; adlar `infra/models.toml`) |
 | `qwen3guard:<takma ad>` | Qwen3Guard-Gen; şablonu sunucu uygular (vLLM) |
 | `qwen3guard-ollama:<ollama adı>` | Aynı model yerelde: Ollama ham ucu, istemi betik kurar (ör. `qwen3guard-ollama:qwen3guard-gen:4b`) |
 | `llamaguard:<takma ad>` | Llama Guard 3 |
 
 Koruma modelinin çıktı biçimi ve kategori eşlemesi `run_eval.py`'de.
+
+Sınıflandırıcı adı 2026-11-23'te `kelime` → `keyword` oldu (DZ5 adım 12a-2): rapor dosyası ve Langfuse deney adı
+(`experiments.run_name`) bu adla kurulur; önceki koşularda `kelime` geçer, karşılaştırmada ad farkını rapora yaz.
 
 **Yerelde Qwen3Guard** (Ollama kütüphanesinde resmî kopya yok; topluluk yüklemeleri kullanılmaz):
 `Qwen/Qwen3Guard-Gen-0.6B` dosyaları Hugging Face'ten indirilir (Apache-2.0, ~1,5 GB), klasörde

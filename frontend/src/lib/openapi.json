@@ -7332,8 +7332,8 @@
           },
           "kind": {
             "enum": [
-              "kelime",
-              "kalip"
+              "keyword",
+              "pattern"
             ],
             "title": "Kind",
             "type": "string"

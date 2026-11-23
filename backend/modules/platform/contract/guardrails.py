@@ -15,7 +15,7 @@ from typing import Literal
 from hisar_core.errors import AppError
 
 Action = Literal["MASK", "BLOCK"]
-RuleKind = Literal["kelime", "kalip"]
+RuleKind = Literal["keyword", "pattern"]
 Checksum = Literal["tckn", "iban"]
 ACTIONS = ("MASK", "BLOCK")
 # LiteLLM 1.103'ün varsayılan etiketleri: içerik filtresi başlatıcısı `pattern_redaction_format` ve
@@ -65,7 +65,7 @@ class EntityRule:
 
 @dataclass(frozen=True)
 class CustomRule:
-    """Kurumun kuralı. `kelime`: sözcük/ifade (büyük/küçük harf duyarsız). `kalip`: `#` rakam, `?` harf,
+    """Kurumun kuralı. `keyword`: sözcük/ifade (büyük/küçük harf duyarsız). `pattern`: `#` rakam, `?` harf,
     diğer karakterler aynen — ör. `PRJ-####`. Ham regex yok: tek bir hatalı desen paylaşılan geçidi
     kilitleyebilir (ReDoS); kalıptan üretilen desen iç içe niceleyici içermez."""
     kind: RuleKind
@@ -129,8 +129,8 @@ class GuardrailSettings:
 
 
 def _clean_rule(c: CustomRule) -> CustomRule:
-    if c.kind not in ("kelime", "kalip"):
-        raise AppError("validation_error", 422, "Kural türü kelime ya da kalip olmalı")
+    if c.kind not in ("keyword", "pattern"):
+        raise AppError("validation_error", 422, "Kural türü keyword ya da pattern olmalı")
     if c.action not in ACTIONS:
         raise AppError("validation_error", 422, "Eylem MASK ya da BLOCK olmalı")
     label = " ".join(c.label.split())
@@ -138,7 +138,7 @@ def _clean_rule(c: CustomRule) -> CustomRule:
         raise AppError("validation_error", 422,
                        f"Etiket {LABEL_MIN}–{LABEL_MAX} karakter, en az bir harf ya da rakam içermeli")
     value = " ".join(c.value.split())
-    if c.kind == "kelime":
+    if c.kind == "keyword":
         if not KEYWORD_MIN <= len(value) <= KEYWORD_MAX or "*" in value:
             raise AppError("validation_error", 422, f"Kelime {KEYWORD_MIN}–{KEYWORD_MAX} karakter olmalı, * içeremez")
     else:
@@ -169,8 +169,8 @@ def litellm_params(settings: GuardrailSettings, pack: Pack) -> dict | None:
                  "action": settings.entities[e.slug].action}
                 for e in _enabled(settings, pack) if e.checksum is None]
     patterns += [{"pattern_type": "regex", "name": pattern_name(c.label), "pattern": template_regex(c.value),
-                  "action": c.action} for c in settings.custom if c.kind == "kalip"]
-    words = [{"keyword": c.value.lower(), "action": c.action} for c in settings.custom if c.kind == "kelime"]
+                  "action": c.action} for c in settings.custom if c.kind == "pattern"]
+    words = [{"keyword": c.value.lower(), "action": c.action} for c in settings.custom if c.kind == "keyword"]
     if not patterns and not words:
         return None
     return {

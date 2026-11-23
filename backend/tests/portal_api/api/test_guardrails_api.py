@@ -9,8 +9,8 @@ from .test_chat_api import _setup
 def _body(**over):
     body = {"enabled": True, "scan_output": False, "scan_documents": True,
             "entities": {"tckn": {"enabled": True, "action": "BLOCK"}, "plaka": {"enabled": True, "action": "MASK"}},
-            "custom": [{"kind": "kelime", "label": "Gizli proje", "value": "  Proje   Kartal ", "action": "MASK"},
-                       {"kind": "kalip", "label": "Proje kodu", "value": "PRJ-####", "action": "MASK"}]}
+            "custom": [{"kind": "keyword", "label": "Gizli proje", "value": "  Proje   Kartal ", "action": "MASK"},
+                       {"kind": "pattern", "label": "Proje kodu", "value": "PRJ-####", "action": "MASK"}]}
     return body | over
 
 
@@ -74,9 +74,11 @@ async def test_not_loaded_in_gateway_fails_closed(client, idp, world, guardrail_
 async def test_validation_and_rule_limit(client, idp, world, guardrail_gw):
     await _setup(client, idp, world)
     bad = [_body(entities={"ehliyet": {"enabled": True, "action": "MASK"}}),
-           _body(custom=[{"kind": "kalip", "label": "Kod", "value": "PRJ", "action": "MASK"}]),
+           _body(custom=[{"kind": "pattern", "label": "Kod", "value": "PRJ", "action": "MASK"}]),
            _body(custom=[{"kind": "regex", "label": "Kod", "value": "(a+)+", "action": "MASK"}]),
-           _body(entities={"tckn": {"enabled": True, "action": "LOG"}})]
+           _body(entities={"tckn": {"enabled": True, "action": "LOG"}}),
+           _body(custom=[{"kind": "kelime", "label": "Gizli", "value": "Proje", "action": "MASK"}]),   # eski değer
+           _body(custom=[{"kind": "kalip", "label": "Kod", "value": "PRJ-##", "action": "MASK"}])]     # (DZ5 12a-2)
     for body in bad:
         r = await client.put("/guardrails", json=body, headers=CSRF)
         assert r.json()["error"]["code"] == "validation_error", body

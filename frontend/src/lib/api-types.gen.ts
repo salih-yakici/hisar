@@ -7247,7 +7247,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "kelime" | "kalip";
+            kind: "keyword" | "pattern";
             /** Label */
             label: string;
             /** Value */

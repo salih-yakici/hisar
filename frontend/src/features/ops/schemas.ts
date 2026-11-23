@@ -119,7 +119,7 @@ export function toTemplateDocument(
 }
 
 /** Merkezi sözlük kaydı (backend `clean_central` ile hizalı: yazılış 1–80, okunuş 1–200, alan listeden). */
-export const CENTRAL_DOMAINS = ["kisaltma", "kurum", "finans", "hukuk", "birim", "teknoloji", "kelime"] as const
+export const CENTRAL_DOMAINS = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"] as const
 
 export const centralLexiconSchema = z.object({
   term: z

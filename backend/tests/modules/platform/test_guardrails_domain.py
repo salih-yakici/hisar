@@ -58,8 +58,8 @@ def test_block_returns_rule_and_keeps_text():
 
 def test_custom_keyword_and_template():
     settings = GuardrailSettings(enabled=True, custom=(
-        CustomRule("kelime", "Proje", "Proje Kartal", "MASK"),
-        CustomRule("kalip", "Proje kodu", "PRJ-####", "MASK")))
+        CustomRule("keyword", "Proje", "Proje Kartal", "MASK"),
+        CustomRule("pattern", "Proje kodu", "PRJ-####", "MASK")))
     out = preview(settings.validated(PACK, 30), PACK, "proje kartal PRJ-2024 ve PRJ-20245, XPRJ-2024")
     assert out.text == "[KEYWORD_REDACTED] [PROJE_KODU_REDACTED] ve PRJ-20245, XPRJ-2024"
 
@@ -81,12 +81,12 @@ def test_pattern_name():
 
 
 @pytest.mark.parametrize("rule,message", [
-    (CustomRule("kalip", "Kod", "PRJ", "MASK"), "en az bir #"),
-    (CustomRule("kelime", "Gizli", "pro*je", "MASK"), "* içeremez"),
-    (CustomRule("kelime", "x", "proje", "MASK"), "Etiket"),
-    (CustomRule("kelime", "--", "proje", "MASK"), "Etiket"),
+    (CustomRule("pattern", "Kod", "PRJ", "MASK"), "en az bir #"),
+    (CustomRule("keyword", "Gizli", "pro*je", "MASK"), "* içeremez"),
+    (CustomRule("keyword", "x", "proje", "MASK"), "Etiket"),
+    (CustomRule("keyword", "--", "proje", "MASK"), "Etiket"),
     (CustomRule("regex", "Kod", "a+", "MASK"), "Kural türü"),                         # ham regex yok
-    (CustomRule("kelime", "Gizli", "proje", "LOG"), "Eylem"),
+    (CustomRule("keyword", "Gizli", "proje", "LOG"), "Eylem"),
 ])
 def test_invalid_custom_rules(rule, message):
     with pytest.raises(AppError) as e:
@@ -95,11 +95,11 @@ def test_invalid_custom_rules(rule, message):
 
 
 def test_limits_duplicates_and_unknown_entities():
-    rules = tuple(CustomRule("kelime", "Kelime", f"kelime {i}", "MASK") for i in range(3))
+    rules = tuple(CustomRule("keyword", "Kelime", f"kelime {i}", "MASK") for i in range(3))
     with pytest.raises(AppError) as e:
         GuardrailSettings(enabled=True, custom=rules).validated(PACK, 2)
     assert e.value.code == "guardrail_rule_limit_reached"
-    dup = (CustomRule("kelime", "A1", "Proje", "MASK"), CustomRule("kelime", "B1", "proje", "BLOCK"))
+    dup = (CustomRule("keyword", "A1", "Proje", "MASK"), CustomRule("keyword", "B1", "proje", "BLOCK"))
     with pytest.raises(AppError, match="validation_error"):
         GuardrailSettings(enabled=True, custom=dup).validated(PACK, 30)
     with pytest.raises(AppError) as e:
@@ -117,7 +117,7 @@ def test_with_pack_fills_new_entities_with_defaults():
 def test_litellm_params():
     settings = GuardrailSettings(enabled=True, scan_output=True, scan_documents=False, entities={
         e.slug: EntityRule(e.slug in ("iban", "eposta"), "BLOCK") for e in PACK.entities},
-        custom=(CustomRule("kelime", "Gizli", "Proje Kartal", "MASK"),)).validated(PACK, 30)
+        custom=(CustomRule("keyword", "Gizli", "Proje Kartal", "MASK"),)).validated(PACK, 30)
     params = litellm_params(settings, PACK)
     assert params["guardrail"] == "litellm_content_filter" and params["default_on"] is False
     assert params["mode"] == ["pre_call", "post_call"]
@@ -138,7 +138,7 @@ def test_preview_text_limit():
 
 def test_settings_round_trip():
     s = GuardrailSettings(enabled=True, scan_output=True, entities={"tckn": EntityRule(True, "BLOCK")},
-                          custom=(CustomRule("kalip", "Kod", "AB-##", "MASK"),))
+                          custom=(CustomRule("pattern", "Kod", "AB-##", "MASK"),))
     assert GuardrailSettings.from_dict(s.to_dict()) == s
 
 

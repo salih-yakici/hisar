@@ -27,7 +27,7 @@ const G: Guardrails = {
       action: "BLOCK",
     },
   ],
-  custom: [{ kind: "kelime", label: "Gizli", value: "Proje Kartal", action: "MASK" }],
+  custom: [{ kind: "keyword", label: "Gizli", value: "Proje Kartal", action: "MASK" }],
   pack: { name: "KVKK", version: 1, description: "" },
   applied_at: null,
   max_rules: 30,
@@ -46,13 +46,13 @@ describe("koruma formu", () => {
   })
 
   it("kuralı sadeleştirir ve sunucu kurallarıyla doğrular", () => {
-    expect(checkRule({ kind: "kalip", label: " Proje  kodu ", value: " PRJ-#### ", action: "MASK" }, [])).toEqual({
-      rule: { kind: "kalip", label: "Proje kodu", value: "PRJ-####", action: "MASK" },
+    expect(checkRule({ kind: "pattern", label: " Proje  kodu ", value: " PRJ-#### ", action: "MASK" }, [])).toEqual({
+      rule: { kind: "pattern", label: "Proje kodu", value: "PRJ-####", action: "MASK" },
     })
-    expect(checkRule({ kind: "kalip", label: "Kod", value: "PRJ", action: "MASK" }, [])).toHaveProperty("error")
-    expect(checkRule({ kind: "kelime", label: "Gizli", value: "pro*je", action: "MASK" }, [])).toHaveProperty("error")
-    expect(checkRule({ kind: "kelime", label: "x", value: "proje", action: "MASK" }, [])).toHaveProperty("error")
-    expect(checkRule({ kind: "kelime", label: "Başka", value: "PROJE KARTAL", action: "BLOCK" }, G.custom)).toEqual({
+    expect(checkRule({ kind: "pattern", label: "Kod", value: "PRJ", action: "MASK" }, [])).toHaveProperty("error")
+    expect(checkRule({ kind: "keyword", label: "Gizli", value: "pro*je", action: "MASK" }, [])).toHaveProperty("error")
+    expect(checkRule({ kind: "keyword", label: "x", value: "proje", action: "MASK" }, [])).toHaveProperty("error")
+    expect(checkRule({ kind: "keyword", label: "Başka", value: "PROJE KARTAL", action: "BLOCK" }, G.custom)).toEqual({
       error: "Bu kural zaten ekli.",
     })
   })

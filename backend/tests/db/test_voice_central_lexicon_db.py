@@ -22,12 +22,12 @@ async def test_ops_writes_with_events_app_reads_debug_role_blind(ops_engine, app
     term, renamed = f"ZQ{uuid.uuid4().hex[:6].upper()}", f"ZR{uuid.uuid4().hex[:6].upper()}"
     store = PgCentralLexiconStore(ops_engine)
     try:
-        added = await store.add(CentralInput(term, "z q", domain="kisaltma"), "ops:ali")
+        added = await store.add(CentralInput(term, "z q", domain="abbreviation"), "ops:ali")
         with pytest.raises(AppError) as e:                                   # tam yazılış veritabanında tekil
             await store.add(CentralInput(term, "başka"), "ops:ali")
         assert e.value.code == "central_term_exists"
-        updated = await store.update(added.id, CentralInput(renamed, "z r", stem=True, domain="finans"), "ops:ayse")
-        assert (updated.term, updated.stem, updated.domain, updated.updated_by) == (renamed, True, "finans",
+        updated = await store.update(added.id, CentralInput(renamed, "z r", stem=True, domain="finance"), "ops:ayse")
+        assert (updated.term, updated.stem, updated.domain, updated.updated_by) == (renamed, True, "finance",
                                                                                      "ops:ayse")
         assert any(x.id == added.id for x in await store.list())
         await store.delete(added.id, "ops:ali")

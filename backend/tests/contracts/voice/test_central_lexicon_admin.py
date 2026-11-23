@@ -61,22 +61,22 @@ async def _fails(call, expected: tuple[str, int]) -> None:
 async def test_add_update_delete_with_events(admin):
     s: CentralLexiconAdmin = admin.svc
     zq, zr, zs = admin.terms
-    added = await s.add(CentralInput(f"  {zq} ", " z  q ", domain="kisaltma"), "ops:ali")
+    added = await s.add(CentralInput(f"  {zq} ", " z  q ", domain="abbreviation"), "ops:ali")
     assert (added.term, added.reading, added.case_sensitive, added.stem, added.domain, added.updated_by) == (
-        zq, "z q", True, False, "kisaltma", "ops:ali") and added.updated_at is not None
-    other = await s.add(CentralInput(zs, "z s", case_sensitive=False, domain="birim"), "ops:ali")
+        zq, "z q", True, False, "abbreviation", "ops:ali") and added.updated_at is not None
+    other = await s.add(CentralInput(zs, "z s", case_sensitive=False, domain="unit"), "ops:ali")
     mine = [e for e in await s.list() if e.term in admin.terms]
-    assert [(e.id, e.domain) for e in mine] == [(other.id, "birim"), (added.id, "kisaltma")]   # alan, yazılış
+    assert [(e.id, e.domain) for e in mine] == [(added.id, "abbreviation"), (other.id, "unit")]   # alan, yazılış
 
     await _fails(s.add(CentralInput(zq, "başka"), "ops:ali"), ("central_term_exists", 409))
     await _fails(s.add(CentralInput(zs.upper(), "x"), "ops:ali"), ("central_term_exists", 409))   # duyarsız kayıt
     await _fails(s.add(CentralInput("-x", "y"), "ops:ali"), ("validation_error", 422))
     await _fails(s.add(CentralInput(zr, "y", domain="spor"), "ops:ali"), ("validation_error", 422))
 
-    kept = await s.update(added.id, CentralInput(zq, "z q", stem=True, domain="kisaltma"), "ops:ayse")
+    kept = await s.update(added.id, CentralInput(zq, "z q", stem=True, domain="abbreviation"), "ops:ayse")
     assert (kept.id, kept.stem, kept.updated_by) == (added.id, True, "ops:ayse")
-    renamed = await s.update(added.id, CentralInput(zr, "z r", domain="finans"), "ops:ayse")
-    assert (renamed.term, renamed.domain) == (zr, "finans")
+    renamed = await s.update(added.id, CentralInput(zr, "z r", domain="finance"), "ops:ayse")
+    assert (renamed.term, renamed.domain) == (zr, "finance")
     await _fails(s.update(added.id, CentralInput(zs, "x", case_sensitive=False), "ops:ali"),
                  ("central_term_exists", 409))
     await _fails(s.update(uuid4(), CentralInput(f"ZZ{zq}", "x"), "ops:ali"), ("not_found", 404))
