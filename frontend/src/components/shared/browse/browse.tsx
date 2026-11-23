@@ -26,7 +26,7 @@ interface BrowseFilter {
   onChange: (value: string) => void
 }
 
-export const PAGE = 24
+const PAGE = 24
 
 export function Browse<T>({
   items,

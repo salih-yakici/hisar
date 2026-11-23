@@ -21,9 +21,10 @@ import { API_BASE } from "@/lib/auth-urls"
 /**
  * Asistan avatarı (ADR-039): 40 hazır YZ avatarı (ikon × ton; biçim tona bağlı) ya da kurumun yüklediği görsel.
  * Erişilebilir ad her zaman "<ad> (yapay zekâ asistanı)"; hazır avatarların hepsi YZ ikonu taşır. Liste backend'deki `modules/studio/contract/avatar.py` ile aynı (test denetler).
- * ICONS / TONES anahtarları `avatar-presets.json` ile birebir aynıdır (test denetler; JSON içe aktarımı tipi daraltmaz).
+ * ICONS / TONES `avatar-presets.json`'daki her simge ve tonu karşılar (test her hazır avatarı çizer; JSON içe aktarımı
+ * tipi daraltmaz).
  */
-export const ICONS: Record<string, LucideIcon> = {
+const ICONS: Record<string, LucideIcon> = {
   bot: BotIcon,
   "bot-message": BotMessageSquareIcon,
   spark: SparklesIcon,
@@ -37,7 +38,7 @@ export const ICONS: Record<string, LucideIcon> = {
 }
 
 /** Kurumsal tonlar (renk `index.css` `--avatar-<ton>-from|to`, DNA › Renk) ve tona bağlı biçim. */
-export const TONES = {
+const TONES = {
   navy: { gradient: "from-(--avatar-navy-from) to-(--avatar-navy-to)", shape: "rounded-full" },
   teal: { gradient: "from-(--avatar-teal-from) to-(--avatar-teal-to)", shape: "rounded-[28%]" },
   purple: {
@@ -52,7 +53,7 @@ export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.
 const BUILTIN: Record<string, string> = presets.builtin
 
 /** Avatar yoksa addan / kimlikten türetilen sabit hazır avatar (her asistanın baştan bir yüzü olur). */
-export function defaultAvatar(seed: string): string {
+function defaultAvatar(seed: string): string {
   return BUILTIN[seed] ?? PRESET_AVATARS[hashSeed(seed) % PRESET_AVATARS.length]
 }
 

@@ -30,7 +30,7 @@ const MAX_CARDS = 6
 const INLINE = /\*\*([^*]+)\*\*|\[(\d{1,3})\]|`([^`\n]+)`/g
 const BULLET = /^\s*(?:[-*•]|\d+[.)])\s+/
 
-export function parseInline(text: string): Inline[] {
+function parseInline(text: string): Inline[] {
   const parts: Inline[] = []
   let last = 0
   for (const m of text.matchAll(INLINE)) {

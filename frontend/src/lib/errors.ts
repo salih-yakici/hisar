@@ -11,7 +11,7 @@ import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
 import { AVATAR_MAX_MB, AVATAR_MIN_SIDE } from "@/lib/avatar-limits"
 
-export const ERROR_MESSAGES: Record<string, string> = {
+const ERROR_MESSAGES: Record<string, string> = {
   // oturum ve kimlik
   not_authenticated: k("Oturumun sona erdi. Devam etmek için yeniden giriş yap."),
   invalid_org_token: k("Oturumun sona erdi. Devam etmek için yeniden giriş yap."), // iç uç (SG F2); kullanıcıya oturum düşmüş gibi

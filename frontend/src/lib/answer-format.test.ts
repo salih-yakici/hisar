@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest"
 
-import { citedNumbers, parseAnswer, parseInline, parseNextSteps, parseSummary, withoutSummary } from "./answer-format"
+import { citedNumbers, parseAnswer, parseNextSteps, parseSummary, withoutSummary } from "./answer-format"
 
 describe("cevap biçimi", () => {
   it("atıf ve kalın metni ayırır, HTML'i metin olarak bırakır", () => {
-    expect(parseInline("**On dört** gün [1][2] <b>x</b>")).toEqual([
-      { kind: "bold", text: "On dört" },
-      { kind: "text", text: " gün " },
-      { kind: "cite", n: 1 },
-      { kind: "cite", n: 2 },
-      { kind: "text", text: " <b>x</b>" },
+    expect(parseAnswer("**On dört** gün [1][2] <b>x</b>")).toEqual([
+      {
+        kind: "paragraph",
+        parts: [
+          { kind: "bold", text: "On dört" },
+          { kind: "text", text: " gün " },
+          { kind: "cite", n: 1 },
+          { kind: "cite", n: 2 },
+          { kind: "text", text: " <b>x</b>" },
+        ],
+      },
     ])
   })
 

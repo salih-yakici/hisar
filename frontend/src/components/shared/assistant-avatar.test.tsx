@@ -1,9 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
-import presets from "@/lib/avatar-presets.json"
-
-import { AssistantAvatar, defaultAvatar, ICONS, PRESET_AVATARS, TONES } from "./assistant-avatar"
+import { AssistantAvatar, PRESET_AVATARS } from "./assistant-avatar"
 
 /** Çizilen yüzün görünümü: simge sınıfı + ton geçişi (degrade sınıfları). */
 function look(avatar: string | null, seed = "x"): string {
@@ -18,14 +16,12 @@ describe("asistan avatarı (ADR-039)", () => {
   it("40 hazır avatar; varsayılan addan sabit, yerleşikler sabit", () => {
     expect(PRESET_AVATARS).toHaveLength(40)
     expect(new Set(PRESET_AVATARS).size).toBe(40)
-    expect(defaultAvatar("ik-asistani")).toBe(defaultAvatar("ik-asistani"))
-    expect(defaultAvatar("general-assistant")).toBe("spark-navy")
+    expect(look(null, "ik-asistani")).toBe(look(null, "ik-asistani"))
+    expect(look(null, "general-assistant")).toBe(look("preset:spark-navy"))
     // Sunucu (gömülü pencere) aynı değerleri seçer: tests/portal_api/api/test_avatars_api.py
-    expect(["ik-politika-asistani", "sözleşme-ğüş", "hukuk"].map(defaultAvatar)).toEqual([
-      "spark-purple",
-      "atom-teal",
-      "atom-graphite",
-    ])
+    expect(look(null, "ik-politika-asistani")).toBe(look("preset:spark-purple"))
+    expect(look(null, "sözleşme-ğüş")).toBe(look("preset:atom-teal"))
+    expect(look(null, "hukuk")).toBe(look("preset:atom-graphite"))
   })
 
   it("erişilebilir ad 'yapay zekâ asistanı'; yüklenen görsel sürümlü adresle", () => {
@@ -36,18 +32,14 @@ describe("asistan avatarı (ADR-039)", () => {
     expect(screen.getByRole("img", { name: "İK (yapay zekâ asistanı)" })).not.toHaveTextContent("YZ")
   })
 
-  it("simge ve ton sözlükleri avatar-presets.json ile birebir aynı", () => {
-    expect(new Set(Object.keys(ICONS))).toEqual(new Set(presets.icons))
-    expect(new Set(Object.keys(TONES))).toEqual(new Set(presets.tones))
-  })
-
-  it("her hazır avatar ayrı çizilir (simge × ton)", () => {
+  it("avatar-presets.json'daki her simge × ton ayrı çizilir (simge ve ton sözlüğü her birini karşılar)", () => {
     const looks = PRESET_AVATARS.map((preset) => look(`preset:${preset}`))
+    expect(looks.every((x) => !x.startsWith("undefined|") && x.includes("from-(--avatar-"))).toBe(true)
     expect(new Set(looks).size).toBe(PRESET_AVATARS.length)
   })
 
   it("alan dışı preset varsayılan avatara düşer", () => {
     expect(look("preset:kivilcim-lacivert", "hukuk")).toBe(look(null, "hukuk"))
-    expect(look("preset:yok", "hukuk")).toBe(look(`preset:${defaultAvatar("hukuk")}`, "hukuk"))
+    expect(look("preset:yok", "hukuk")).toBe(look("preset:atom-graphite", "hukuk"))
   })
 })

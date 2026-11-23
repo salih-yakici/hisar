@@ -2,8 +2,10 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { matches } from "@/lib/text-search"
-import { Browse, PAGE, optionsOf } from "./browse"
+import { Browse, optionsOf } from "./browse"
 
+/** İlk sayfadaki kart sayısı; "daha fazla göster" bir sayfa daha açar. */
+const PAGE = 24
 const items = Array.from({ length: PAGE + 3 }, (_, i) => ({ id: `s${i}`, name: `Skill ${i}` }))
 
 describe("göz atma düzeni", () => {

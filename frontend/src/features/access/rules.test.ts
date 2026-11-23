@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import { groupByModule, moduleOf, parseRoleName, permissionLabel } from "@/lib/permission-labels"
-import { PERMISSIONS } from "@/lib/permissions"
 import { canToggle, grantBlock, groupPermissions, missingPermissions, roleDeleteBlock, roleEditBlock } from "./rules"
 import { roleSchema, suggestRoleKey } from "./schemas"
 import type { TenantRole } from "./types"
@@ -61,8 +60,10 @@ describe("rol formu", () => {
 })
 
 describe("izin adları", () => {
-  it("katalogdaki her iznin çeviri anahtarı var; bilinmeyen sunucu açıklamasıyla", () => {
-    for (const p of PERMISSIONS) expect(permissionLabel(p)).not.toBe(p)
+  // Katalogdaki her iznin çeviri anahtarı derlemede denetlenir (`Record<Perm, string>`)
+  it("bilinen izin çeviri anahtarıyla, bilinmeyen sunucu açıklamasıyla", () => {
+    expect(permissionLabel("voice.use")).not.toBe("voice.use")
+    expect(permissionLabel("platform.users.view")).toBe("Kullanıcıları ve rollerini gör")
     expect(permissionLabel("yeni.izin", "Sunucu metni")).toBe("Sunucu metni")
   })
 

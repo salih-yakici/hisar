@@ -1,7 +1,9 @@
 import { renderHook } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { newItems, useBrowserNotifications, type NoticeItem } from "./browser-notifications"
+import { useBrowserNotifications } from "./browser-notifications"
+
+type NoticeItem = NonNullable<Parameters<typeof useBrowserNotifications>[0]>[number]
 
 const item = (id: string): NoticeItem => ({ id, title: "Görevin onayını bekliyor", body: "Sabah taraması" })
 
@@ -23,9 +25,15 @@ function fakeNotification(permission: NotificationPermission) {
 describe("tarayıcı bildirimi", () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it("ilk liste taban: sayfa açılınca eskiler için bildirim yok", () => {
-    expect(newItems(null, [item("a")])).toEqual([])
-    expect(newItems(new Set(["a"]), [item("a"), item("b")]).map((x) => x.id)).toEqual(["b"])
+  it("ilk liste taban: veri gelmeden taban kurulmaz, sayfa açılınca eskiler için bildirim yok", () => {
+    const shown = fakeNotification("granted")
+    const { rerender } = renderHook(({ items }) => useBrowserNotifications(items, () => {}), {
+      initialProps: { items: undefined as NoticeItem[] | undefined },
+    })
+    rerender({ items: [item("a")] })
+    expect(shown).toHaveLength(0)
+    rerender({ items: [item("a"), item("b")] })
+    expect(shown.map((x) => x.options?.tag)).toEqual(["b"])
   })
 
   it("izin varsa yalnızca yeni onay için bir kez bildirim, içerik yok", () => {

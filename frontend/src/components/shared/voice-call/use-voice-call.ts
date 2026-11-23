@@ -25,7 +25,7 @@ type VoiceSpeaker = "none" | "user" | "bot"
 
 /** Anlık ses seviyeleri (0…1): kullanıcının mikrofonu ve çalan asistan sesi. Ref: saniyede onlarca güncelleme
  * React'i yeniden çizdirmez; animasyon kendi karesinde okur. */
-export type VoiceLevels = { user: number; bot: number }
+type VoiceLevels = { user: number; bot: number }
 
 export type VoiceCall = {
   phase: VoicePhase

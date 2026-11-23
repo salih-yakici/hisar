@@ -3,25 +3,39 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { ApiError } from "@/lib/api-error"
-import { ERROR_MESSAGES, errorMessage, errorReference } from "@/lib/errors"
+import { ACCESS_ERRORS } from "@/lib/errors-access"
+import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
+import { VOICE_ERRORS } from "@/lib/errors-voice"
+import { errorMessage, errorReference, messageForCode } from "@/lib/errors"
 
 const CONTRACT = readFileSync(join(import.meta.dirname, "../../../docs/03-api-sozlesmesi.md"), "utf8")
+const CODES = [...CONTRACT.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1])
+/** docs/03 tablosunda olmayan kodlar: istemcide oluşanlar ve alan dosyalarının kayıtları. */
+const OTHER_CODES = [
+  "network_error",
+  "service_unavailable",
+  "unexpected_error",
+  "mcp_url_not_public",
+  "mcp_url_unresolvable",
+  ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS }),
+]
+const UNEXPECTED = messageForCode("unexpected_error")
 
 describe("hata kodu eşlemesi", () => {
   it("docs/03'teki her hata kodunun Türkçe karşılığı var (sözleşme ile arayüz ayrışmaz)", () => {
-    const codes = [...CONTRACT.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1])
-    expect(codes.length).toBeGreaterThan(20)
-    expect(codes.filter((c) => !(c in ERROR_MESSAGES))).toEqual([])
+    expect(CODES.length).toBeGreaterThan(20)
+    expect(CODES.filter((c) => c !== "unexpected_error" && messageForCode(c) === UNEXPECTED)).toEqual([])
   })
 
   it("bilinmeyen kod genel mesaja düşer, ham kod gösterilmez", () => {
     const msg = errorMessage(new ApiError(500, "yeni_bir_hata", "rid-1"))
-    expect(msg).toBe(ERROR_MESSAGES.unexpected_error)
+    expect(msg).toBe(UNEXPECTED)
     expect(msg).not.toContain("yeni_bir_hata")
   })
 
   it("mesajlar Türkçe ve ne yapılacağını söyler (nokta ile biten cümle)", () => {
-    for (const [code, msg] of Object.entries(ERROR_MESSAGES)) {
+    for (const code of new Set([...CODES, ...OTHER_CODES])) {
+      const msg = messageForCode(code)
       expect(msg, code).toMatch(/[.]$/)
       expect(msg, code).not.toMatch(/\b(error|failed|invalid|please)\b/i)
     }
@@ -32,7 +46,7 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(blocked("TCKN"))).toContain("TC kimlik numarası")
     expect(errorMessage(blocked("PROJE_KODU"))).toContain("PROJE_KODU") // kurumun kendi kalıbının adı
     expect(errorMessage(blocked("word"))).toContain("gizli ifade listesi")
-    expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(ERROR_MESSAGES.content_blocked)
+    expect(errorMessage(new ApiError(400, "content_blocked", "r"))).toBe(messageForCode("content_blocked"))
     // Günlük anahtar oluşturma sınırı: genel "çok fazla deneme" değil, sınır ve ne yapılacağı
     expect(errorMessage(new ApiError(429, "key_create_limit", "r", [{ field: "limit", issue: "10" }]))).toContain(
       "sınırını (10 anahtar) aştın"
@@ -80,6 +94,6 @@ describe("ayrıntıdan ileti kayıt defteri (DZ5 adım 11)", () => {
 
   it("avatar sınırları sabitten, ayrıntısız kodda düz ileti", () => {
     expect(errorMessage(new ApiError(413, "avatar_too_large", "r"))).toBe("Görsel çok büyük. En fazla 1 MB yükle.")
-    expect(errorMessage(new ApiError(409, "key_create_limit", "r"))).toBe(ERROR_MESSAGES.key_create_limit)
+    expect(errorMessage(new ApiError(409, "key_create_limit", "r"))).toBe(messageForCode("key_create_limit"))
   })
 })

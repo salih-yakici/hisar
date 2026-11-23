@@ -8,7 +8,7 @@ import type { VoiceCall } from "./use-voice-call"
 
 type OrbState = "idle" | "connecting" | "waiting" | "listening" | "speaking" | "ended"
 
-export function orbState(call: Pick<VoiceCall, "phase" | "speaker">): OrbState {
+function orbState(call: Pick<VoiceCall, "phase" | "speaker">): OrbState {
   if (call.phase === "connecting") return "connecting"
   if (call.phase === "ended") return "ended"
   if (call.phase !== "live") return "idle"

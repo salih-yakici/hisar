@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react"
 
-export interface NoticeItem {
+interface NoticeItem {
   id: string
   title: string
   body: string
@@ -16,7 +16,7 @@ export type NoticePermission = NotificationPermission | "unsupported"
 const supported = () => typeof window !== "undefined" && "Notification" in window
 
 /** İlk görülen liste taban sayılır (sayfa açılınca eskiler için bildirim yok); sonra yalnızca yeni kimlikler. */
-export function newItems<T extends { id: string }>(seen: Set<string> | null, items: T[]): T[] {
+function newItems<T extends { id: string }>(seen: Set<string> | null, items: T[]): T[] {
   return seen === null ? [] : items.filter((x) => !seen.has(x.id))
 }
 

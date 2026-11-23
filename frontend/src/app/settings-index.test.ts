@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { PERMISSIONS } from "@/lib/permissions"
 import { SETTINGS, SETTINGS_SECTIONS, fold, searchSettings, visibleSections } from "./settings-index"
 
 // Sistem üye rolünün varsayılan izinleri (backend katalog, `_M`)
@@ -16,7 +15,9 @@ const MEMBER = [
   "voice.use",
   "connections.links.own",
 ]
-const ids = (q: string, perms: readonly string[] = PERMISSIONS) => searchSettings(q, perms).map((e) => e.id)
+/** Dizindeki girdilerin istediği izinlerin hepsi: her şeyi gören hesap. */
+const ALL = SETTINGS.flatMap((e) => (e.perm ? [e.perm] : []))
+const ids = (q: string, perms: readonly string[] = ALL) => searchSettings(q, perms).map((e) => e.id)
 
 describe("ayar dizini (MA)", () => {
   it("Türkçe büyük / küçük harf ve aksan duyarsız, sözcüklerin hepsi geçmeli", () => {
@@ -37,7 +38,7 @@ describe("ayar dizini (MA)", () => {
   })
   it("bölüm, içinde görünen ayar varsa görünür", () => {
     expect(visibleSections(MEMBER).map((s) => s.id)).toEqual(["memory", "tasks"])
-    expect(visibleSections(PERMISSIONS).map((s) => s.id)).toEqual(SETTINGS_SECTIONS.map((s) => s.id))
+    expect(visibleSections(ALL).map((s) => s.id)).toEqual(SETTINGS_SECTIONS.map((s) => s.id))
   })
   it("her girdi gerçek bir bölüme ya da sayfaya gider; kimlikler tekil", () => {
     const page = readFileSync(join(import.meta.dirname, "../routes/_app/-settings/settings-page.tsx"), "utf8")

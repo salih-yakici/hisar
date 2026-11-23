@@ -21,7 +21,7 @@ export const isGroupPath = (name: string) => name.length <= GROUP_PATH_MAX && GR
 export const canAddSubgroup = (path: string, depthMax: number) => path.split("/").length + 1 <= depthMax
 
 /** "Finans, ik ,  finans" → ["finans", "ik"]: virgülle ayrılır, küçük harfe çevrilir, tekrar atılır. */
-export function parseGroups(text: string): string[] {
+function parseGroups(text: string): string[] {
   const seen = new Set<string>()
   for (const raw of text.split(",")) {
     // Yerelden bağımsız: grup adı ASCII tanımlayıcı. tr-TR kuralı "IK" → "ık" yapardı ve desen reddederdi

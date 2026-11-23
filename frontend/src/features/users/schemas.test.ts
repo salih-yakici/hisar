@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest"
 
 import { assignableRoles, canEditUser } from "./roles"
-import { parseGroups } from "@/lib/groups"
 
 import { inviteSchema } from "./schemas"
 
 describe("gruplar", () => {
   it("virgülle ayrılır, kırpılır, küçültülür, tekrar atılır", () => {
-    expect(parseGroups(" Finans, ik ,finans,, ")).toEqual(["finans", "ik"])
-    expect(parseGroups("IK, HUKUK")).toEqual(["ik", "hukuk"]) // tr-TR'de "IK" → "ık" olurdu
+    const groups = (text: string) => {
+      const r = inviteSchema.safeParse({ email: "a@b.co", role: "member", groups: text })
+      return r.success ? r.data.groups : r.error.issues
+    }
+    expect(groups(" Finans, ik ,finans,, ")).toEqual(["finans", "ik"])
+    expect(groups("IK, HUKUK")).toEqual(["ik", "hukuk"]) // tr-TR'de "IK" → "ık" olurdu
   })
 
   it("Türkçe karakter ve boşluk reddedilir; boş metin = grup yok", () => {
