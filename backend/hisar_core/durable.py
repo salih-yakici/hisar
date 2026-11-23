@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from datetime import UTC, datetime, timedelta
 from functools import wraps
-from typing import Any, TypeVar
+from typing import Any, Literal, TypedDict, TypeVar
 from uuid import UUID
 
 from dbos import DBOS, AsyncSQLAlchemyDatasource, DBOSClient, DBOSConfig, DBOSPortableJSONSerializer, EnqueueOptions
@@ -35,6 +35,31 @@ SCHEMA = "dbos"
 APP_ROLE = "hisar_app"
 SERIALIZER = DBOSPortableJSONSerializer()
 RESULT_POLLING_S = 0.5               # iş sonucunu bekleyen istek kaydı bu aralıkla yoklar (DbosJobResults)
+QUEUE_SCAN_MAX = 10_000              # kuyruk okumasında en çok iş (derinlik ve sıra bilgisi bu değerde kesilir)
+RECOVERY_MAX = 3                     # çöküşten sonra iş akışı en çok bu kadar kurtarılır (max_recovery_attempts)
+
+
+class StepRetry(TypedDict):
+    """`@DBOS.step(**RETRY_…)` yeniden deneme politikası (dayanıklılık sabiti, DZ4 adım 6): bekleme
+    `interval_seconds × backoff_rate^(deneme-1)`."""
+    retries_allowed: Literal[True]
+    max_attempts: int
+    interval_seconds: float
+    backoff_rate: float
+
+
+RETRY_OUTBOX: StepRetry = {"retries_allowed": True, "max_attempts": 6, "interval_seconds": 10, "backoff_rate": 2}
+"""Olay kutusu tüketicisi ve ekip eşitleme (connections): geçici hata ~5 dakikaya yayılır."""
+RETRY_SMTP: StepRetry = {"retries_allowed": True, "max_attempts": 6, "interval_seconds": 30, "backoff_rate": 2}
+"""E-posta bildirimi (platform): SMTP kesintisi ~15 dakikaya yayılır."""
+RETRY_GPU: StepRetry = {"retries_allowed": True, "max_attempts": 4, "interval_seconds": 30, "backoff_rate": 2}
+"""GPU'lu ses işi (voice toplu iş ve görüşme kaydı)."""
+RETRY_EMBEDDING: StepRetry = {"retries_allowed": True, "max_attempts": 5, "interval_seconds": 15, "backoff_rate": 2}
+"""Gömme kesintisi (knowledge alma hattı)."""
+RETRY_PROVISION: StepRetry = {"retries_allowed": True, "max_attempts": 5, "interval_seconds": 3, "backoff_rate": 2}
+"""Kısa ömürlü dış kurulum çağrısı (connections bağlantı kurulumu)."""
+RETRY_TASK: StepRetry = {"retries_allowed": True, "max_attempts": 5, "interval_seconds": 5, "backoff_rate": 2}
+"""Zamanlanmış görev koşusunun başlatılması (harness)."""
 
 log = logging.getLogger("hisar.jobs")
 _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
@@ -258,7 +283,6 @@ class DbosRetention:
         return deleted
 
 
-_SCAN = 10_000                         # gösterge başına okunan en çok iş (derinlik bu değerde kesilir)
 _FAILED_WINDOW_S = 3600
 
 
@@ -280,7 +304,7 @@ class JobsCollector:
         now_ms = datetime.now(UTC).timestamp() * 1000
         try:
             for name in self._queues:
-                rows = self._client.list_queued_workflows(queue_name=name, status="ENQUEUED", limit=_SCAN,
+                rows = self._client.list_queued_workflows(queue_name=name, status="ENQUEUED", limit=QUEUE_SCAN_MAX,
                                                           load_input=False, load_output=False)
                 ages = sorted((now_ms - (w.created_at or now_ms)) / 1000 for w in rows)
                 queued.add_metric([name], len(rows))
@@ -288,7 +312,7 @@ class JobsCollector:
             since = datetime.fromtimestamp(now_ms / 1000 - _FAILED_WINDOW_S, UTC).isoformat()
             counts: dict[str, int] = {}
             for w in self._client.list_workflows(status=["ERROR", "MAX_RECOVERY_ATTEMPTS_EXCEEDED"],
-                                                 completed_after=since, limit=_SCAN, load_input=False,
+                                                 completed_after=since, limit=QUEUE_SCAN_MAX, load_input=False,
                                                  load_output=False):
                 counts[w.name] = counts.get(w.name, 0) + 1
             for name, n in counts.items():

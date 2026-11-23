@@ -9,10 +9,10 @@ from http import HTTPStatus
 import httpx
 from dbos import DBOSClient
 
+from hisar_core.durable import QUEUE_SCAN_MAX
 from modules.knowledge.contract import INGEST_QUEUE
 
 log = logging.getLogger("hisar.status")
-_SCAN = 10_000          # bekleyen iş sayısı bu değerde kesilir
 
 
 class HttpServiceProbe:
@@ -29,7 +29,7 @@ class HttpServiceProbe:
     async def _queue(self) -> tuple[bool, int | None]:
         try:
             queued = await self._jobs.list_queued_workflows_async(
-                queue_name=INGEST_QUEUE, status="ENQUEUED", limit=_SCAN, load_input=False, load_output=False)
+                queue_name=INGEST_QUEUE, status="ENQUEUED", limit=QUEUE_SCAN_MAX, load_input=False, load_output=False)
             return True, len(queued)
         except Exception:                              # kuyruk okunamıyorsa durum "çalışmıyor"
             log.warning("status.queue_probe_failed", exc_info=True)

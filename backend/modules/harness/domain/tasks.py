@@ -19,7 +19,8 @@ NOTIFY = ("none", "failure", "always")
 LEVELS = (0, 1, 2)          # formdan seçilen; kademe 3 yalnızca dört gözle (OT O3, `task_autonomy` isteği)
 AUTONOMOUS = 3              # kurala uyan yazma onaysız (OT O3)
 FULL = 4                    # onaylı yazma listesindeki bütün araçlar onaysız (OT O4; kurum izni + dört göz)
-NAME_MIN, NAME_MAX, INSTRUCTIONS_MAX = 2, 80, 4000
+NAME_MIN, TASK_NAME_MAX, TASK_INSTRUCTIONS_MAX = 2, 80, 4000
+CRON_FIELDS = 5             # dakika saat gün ay haftanın günü (saniye yok)
 
 
 @dataclass(frozen=True)
@@ -110,14 +111,14 @@ def schedule_name(task_id: UUID) -> str:
 
 def clean(draft: TaskDraft) -> TaskDraft:
     name = " ".join(draft.name.split())
-    if not NAME_MIN <= len(name) <= NAME_MAX:
-        raise AppError("validation_error", 422, f"Ad {NAME_MIN}–{NAME_MAX} karakter olmalı")
+    if not NAME_MIN <= len(name) <= TASK_NAME_MAX:
+        raise AppError("validation_error", 422, f"Ad {NAME_MIN}–{TASK_NAME_MAX} karakter olmalı")
     text = draft.instructions.strip()
-    if not text or len(text) > INSTRUCTIONS_MAX:
-        raise AppError("validation_error", 422, f"Talimat 1–{INSTRUCTIONS_MAX} karakter olmalı")
+    if not text or len(text) > TASK_INSTRUCTIONS_MAX:
+        raise AppError("validation_error", 422, f"Talimat 1–{TASK_INSTRUCTIONS_MAX} karakter olmalı")
     fields = draft.cron.split()
     # 5 alan (saniye yok) ve dakika tek sayı: en sık saatte bir. Alanların geri kalanını DBOS doğrular.
-    if len(fields) != 5 or not _MINUTE.fullmatch(fields[0]):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(fields) != CRON_FIELDS or not _MINUTE.fullmatch(fields[0]):
         raise AppError("task_schedule_invalid", 422,
                        "Zamanlama en sık saatte bir olabilir (dakika tek sayı, ör. “30 8 * * 1-5”)")
     if draft.notify not in NOTIFY:

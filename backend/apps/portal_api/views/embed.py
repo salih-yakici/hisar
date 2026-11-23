@@ -18,6 +18,9 @@ from hisar_core.resource_access import effective_groups
 from modules.platform.contract import is_group_path
 
 TOKEN_PREFIX = "hes_"
+TOKEN_LEN_MIN, TOKEN_LEN_MAX = 40, 80     # önek + token_urlsafe(32) (43); biçimsiz belirteç özetlenmez
+GROUPS_MAX = 20
+TTL_MIN_S = 60
 
 
 @dataclass(frozen=True)
@@ -61,16 +64,17 @@ def clean_groups(groups: list[str] | None) -> tuple[tuple[str, ...], bool]:
     if groups is None:
         return (), False
     cleaned = tuple(dict.fromkeys(g.strip().lower().strip("/") for g in groups))
-    if len(cleaned) > 20 or not all(is_group_path(g) for g in cleaned):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(cleaned) > GROUPS_MAX or not all(is_group_path(g) for g in cleaned):
         raise AppError("validation_error", 422,
-                       "Gruplar küçük harf, rakam, - ve _ ile; alt grup / ile (departman/finans); en fazla 20")
+                       "Gruplar küçük harf, rakam, - ve _ ile; alt grup / ile (departman/finans); "
+                       f"en fazla {GROUPS_MAX}")
     return effective_groups(cleaned), True
 
 
 def clean_ttl(ttl_s: int | None, max_ttl_s: int) -> int:
     ttl = ttl_s or max_ttl_s
-    if not 60 <= ttl <= max_ttl_s:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, f"Süre 60–{max_ttl_s} saniye olmalı")
+    if not TTL_MIN_S <= ttl <= max_ttl_s:
+        raise AppError("validation_error", 422, f"Süre {TTL_MIN_S}–{max_ttl_s} saniye olmalı")
     return ttl
 
 
@@ -80,7 +84,7 @@ def new_token() -> str:
 
 def token_digest(token: str) -> str | None:
     """Saklanan yalnızca özet: Redis dökümü belirteci vermez. Biçimsiz belirteç → None."""
-    if not token.startswith(TOKEN_PREFIX) or not 40 <= len(token) <= 80:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not token.startswith(TOKEN_PREFIX) or not TOKEN_LEN_MIN <= len(token) <= TOKEN_LEN_MAX:
         return None
     return hashlib.sha256(token.encode()).hexdigest()
 

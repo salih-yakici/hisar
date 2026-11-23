@@ -8,16 +8,15 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.group_refs_sql import ALL_GROUP_COLUMNS, IN_TREE
 from hisar_core.resource_access import GrantedRecord, Grants, use_groups
 from modules.knowledge.adapters.pg_vector_index import PgVectorIndex
 
-_IN_TREE = "(g = :p OR starts_with(g, :pre))"
-_ALL = "allowed_groups || view_groups || edit_groups || delete_groups"
-_ANY = f"EXISTS (SELECT 1 FROM unnest({_ALL}) g WHERE {_IN_TREE})"
+_ANY = f"EXISTS (SELECT 1 FROM unnest({ALL_GROUP_COLUMNS}) g WHERE {IN_TREE})"
 
 
 def _drop(column: str) -> str:
-    return f"{column} = ARRAY(SELECT g FROM unnest({column}) g WHERE NOT {_IN_TREE})"
+    return f"{column} = ARRAY(SELECT g FROM unnest({column}) g WHERE NOT {IN_TREE})"
 
 
 class PgCollectionGroupRefs:
@@ -37,7 +36,7 @@ class PgCollectionGroupRefs:
         return (await self._s.execute(text(f"""
             SELECT count(*) FROM collections
              WHERE tenant_id = :t AND cardinality(allowed_groups) > 0
-               AND NOT EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE NOT {_IN_TREE})"""),
+               AND NOT EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE NOT {IN_TREE})"""),
                                       self._params(path))).scalar_one()
 
     async def remove(self, path: str) -> int:

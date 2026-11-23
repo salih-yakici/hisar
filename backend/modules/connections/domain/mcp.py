@@ -13,12 +13,13 @@ from hisar_core.text import slugify
 from modules.connections.contract import CatalogServer, ConnectionStatus, McpConnection, McpTool
 
 MAX_TOOLS_PER_CONNECTION = 200     # göç 0041 CHECK ile aynı; modele gideni seçim sınırlar (ADR-048)
+CONNECTION_NAME_MIN, CONNECTION_SLUG_MIN = 2, 3     # bağlantı adı ve kısa adı (MCP ve REST bağlantısı)
 
 
 def connection_slug(name: str) -> str:
     """Bağlantının kısa adı: addan, en çok 32 karakter; çok kısaysa önekli."""
     slug = slugify(name)[:32].strip("-")
-    return slug if len(slug) >= 3 else f"baglanti-{slug}".strip("-")  # noqa: PLR2004 DZ2 taban (ADR-094)
+    return slug if len(slug) >= CONNECTION_SLUG_MIN else f"baglanti-{slug}".strip("-")
 
 
 CONTEXT_MAX = 1000

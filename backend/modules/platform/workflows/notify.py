@@ -11,6 +11,7 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RETRY_SMTP
 from modules.platform.contract import NOTIFY_WORKFLOW
 from modules.platform.services.notification import NoticeUndelivered, NotificationService
 
@@ -24,8 +25,7 @@ def bind(service: NotificationService) -> None:
     _service = service
 
 
-@DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=30, backoff_rate=2,
-           should_retry=lambda exc: isinstance(exc, NoticeUndelivered))
+@DBOS.step(**RETRY_SMTP, should_retry=lambda exc: isinstance(exc, NoticeUndelivered))
 async def _send(tenant_id: str, kind: str, ref: str, user_id: str) -> bool:
     if _service is None:
         raise RuntimeError("bildirim iş akışı bağlanmadı (apps.portal_api.main)")

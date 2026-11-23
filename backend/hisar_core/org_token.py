@@ -49,7 +49,7 @@ def issuer_realm(token: str) -> str:
     except jwt.PyJWTError as exc:
         raise AppError(*_INVALID) from exc
     return iss.rstrip("/").rsplit("/realms/", 1)[-1] if "/realms/" in iss else ""
-_ALGORITHMS = ["RS256"]
+JWT_ALGORITHMS = ["RS256"]     # Keycloak / kasa imzalı belirteçlerde kabul edilen tek algoritma
 _JWKS_MIN_REFRESH_S = 30
 _INVALID = ("invalid_org_token", 401, "Kurum belirteci geçersiz")
 
@@ -105,7 +105,7 @@ class OrgTokenVerifier:
         realm = realm_of(token)
         try:
             key = await self._key(realm, jwt.get_unverified_header(token).get("kid"))
-            claims = jwt.decode(token, key, algorithms=_ALGORITHMS, audience=AUDIENCE,
+            claims = jwt.decode(token, key, algorithms=JWT_ALGORITHMS, audience=AUDIENCE,
                                 issuer=f"{self._public}/realms/{realm}",
                                 options={"require": ["exp", "iat", "sub", "iss", "aud", "azp", "tenant_id"]})
             tenant_id = UUID(str(claims["tenant_id"]))

@@ -8,10 +8,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from hisar_core.group_refs_sql import IN_TREE
 from hisar_core.resource_access import GrantedRecord, Grants
 
-_IN_TREE = "(g = :p OR starts_with(g, :pre))"
-_ANY = f"EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE {_IN_TREE})"
+_ANY = f"EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE {IN_TREE})"
 
 
 class PgConnectionGroupRefs:
@@ -31,13 +31,13 @@ class PgConnectionGroupRefs:
         return (await self._s.execute(text(f"""
             SELECT count(*) FROM mcp_connections
              WHERE tenant_id = :t AND cardinality(allowed_groups) > 0
-               AND NOT EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE NOT {_IN_TREE})"""),
+               AND NOT EXISTS (SELECT 1 FROM unnest(allowed_groups) g WHERE NOT {IN_TREE})"""),
                                       self._params(path))).scalar_one()
 
     async def remove(self, path: str) -> int:
         result = await self._s.execute(text(f"""
             UPDATE mcp_connections
-               SET allowed_groups = ARRAY(SELECT g FROM unnest(allowed_groups) g WHERE NOT {_IN_TREE})
+               SET allowed_groups = ARRAY(SELECT g FROM unnest(allowed_groups) g WHERE NOT {IN_TREE})
              WHERE tenant_id = :t AND {_ANY}"""), self._params(path))
         return result.rowcount
 

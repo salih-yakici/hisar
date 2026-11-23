@@ -188,6 +188,7 @@ KINDS = ("assistant_publish", "assistant_promote", "mcp_write_tools", "skill_pub
 STATUSES = ("pending", "approved", "rejected", "stale", "withdrawn", "expired")
 TTL_DAYS = 7
 SUMMARY_MAX = 40
+FOUR_EYES_MIN_REVIEWERS = 2      # isteyen kendini onaylayamaz: onay yetkili en az iki kişi (four_eyes_needs_two_admins)
 VALUE_MAX = 300
 
 

@@ -15,8 +15,8 @@ from modules.connections.contract import (
     FIELD_MAX,
     LIST_MAX,
     MESSAGE_MAX,
-    NAME_MAX,
     OPS,
+    RULE_NAME_MAX,
     VALUE_MAX,
     Condition,
     ToolRule,
@@ -64,7 +64,7 @@ def clean_condition(c: Condition) -> Condition:
 def clean_rule(rule: ToolRule, write_tools: frozenset[str], known_tools: frozenset[str] | None) -> ToolRule:
     """`write_tools`: bağlantıda onaylı yazma için açık araçlar; `known_tools`: katalogdaki araçlar
     (None: denetlenmez)."""
-    name = _text(rule.name, NAME_MAX, "Ad")
+    name = _text(rule.name, RULE_NAME_MAX, "Ad")
     if not name:
         raise AppError("tool_rule_invalid", 422, "Kurala bir ad ver")
     tool = _text(rule.tool, 200, "Araç") or ALL_TOOLS

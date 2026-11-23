@@ -9,6 +9,7 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RETRY_OUTBOX
 from hisar_core.errors import AppError
 from modules.connections.contract import TEAM_SYNC_WORKFLOW
 from modules.connections.services.mcp_service import McpService
@@ -38,8 +39,7 @@ def provisioning() -> ConnectionProvisioning:
     return _provisioning
 
 
-@DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=10, backoff_rate=2,
-           should_retry=lambda exc: isinstance(exc, AppError))
+@DBOS.step(**RETRY_OUTBOX, should_retry=lambda exc: isinstance(exc, AppError))
 async def _sync(tenant_id: str) -> bool:
     return await bound().sync_team(UUID(tenant_id))
 

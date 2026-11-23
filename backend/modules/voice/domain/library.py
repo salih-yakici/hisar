@@ -35,6 +35,9 @@ ACTIONS: dict[str, tuple[str, ...]] = {          # eylem → izinli başlangıç
     "delete": ("draft", "consent_pending", "revoked"),
 }
 ACTIVE = ("draft", "consent_pending", "approval_pending", "approved", "suspended")   # kurum sınırına sayılır
+VOICE_NAME_MAX, OWNER_NAME_MAX, VOICE_DESCRIPTION_MAX = 60, 80, 200
+ALLOWED_KEYS_MAX, ALLOWED_KEY_CHARS = 20, 120
+TOKEN_BYTES = 64              # bağlantı belirteci: kurum (16) + rıza (16) + sır (32)
 PASS_SCORE = 0.8              # duyulan / beklenen cümle kelime benzerliği eşiği
 MAX_ATTEMPTS = 5              # bağlantı başına doğrulama denemesi; dolunca bağlantı geçersiz
 PREFIX = "Sesimin kopyalanmasına izin veriyorum"
@@ -58,13 +61,13 @@ def clean_draft(draft: VoiceDraft) -> VoiceDraft:
     description = " ".join(draft.description.split())
     keys = tuple(dict.fromkeys(k.strip() for k in draft.allowed_keys if k.strip()))
     problems = []
-    if not 1 <= len(name) <= 60:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not 1 <= len(name) <= VOICE_NAME_MAX:
         problems.append({"field": "name", "issue": "length"})
-    if not 1 <= len(owner) <= 80:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not 1 <= len(owner) <= OWNER_NAME_MAX:
         problems.append({"field": "owner_name", "issue": "length"})
-    if len(description) > 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(description) > VOICE_DESCRIPTION_MAX:
         problems.append({"field": "description", "issue": "length"})
-    if len(keys) > 20 or any(len(k) > 120 for k in keys):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(keys) > ALLOWED_KEYS_MAX or any(len(k) > ALLOWED_KEY_CHARS for k in keys):
         problems.append({"field": "allowed_keys", "issue": "length"})
     if problems:
         raise AppError("validation_error", 422, "Ses bilgileri geçersiz", details=problems)
@@ -125,7 +128,7 @@ def parse_token(token: str) -> tuple[UUID, UUID, bytes]:
         raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4))
     except (ValueError, TypeError):
         raise AppError(*_INVALID) from None
-    if len(raw) != 64:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(raw) != TOKEN_BYTES:
         raise AppError(*_INVALID)
     return UUID(bytes=raw[:16]), UUID(bytes=raw[16:32]), hashlib.sha256(raw[32:]).digest()
 

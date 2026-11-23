@@ -24,6 +24,9 @@ ACTIONS = ("MASK", "BLOCK")
 KEYWORD_TAG = "[KEYWORD_REDACTED]"
 LABEL_FORMAT = "[{pattern_name}_REDACTED]"
 PREVIEW_MAX = 4000
+LABEL_MIN, LABEL_MAX = 2, 24
+KEYWORD_MIN, KEYWORD_MAX = 2, 80
+PATTERN_MIN, PATTERN_MAX = 3, 40
 _LETTER = "[A-Za-zÇĞİÖŞÜçğıöşü]"
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
@@ -131,16 +134,18 @@ def _clean_rule(c: CustomRule) -> CustomRule:
     if c.action not in ACTIONS:
         raise AppError("validation_error", 422, "Eylem MASK ya da BLOCK olmalı")
     label = " ".join(c.label.split())
-    if not 2 <= len(label) <= 24 or not pattern_name(label):  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, "Etiket 2–24 karakter, en az bir harf ya da rakam içermeli")
+    if not LABEL_MIN <= len(label) <= LABEL_MAX or not pattern_name(label):
+        raise AppError("validation_error", 422,
+                       f"Etiket {LABEL_MIN}–{LABEL_MAX} karakter, en az bir harf ya da rakam içermeli")
     value = " ".join(c.value.split())
     if c.kind == "kelime":
-        if not 2 <= len(value) <= 80 or "*" in value:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError("validation_error", 422, "Kelime 2–80 karakter olmalı, * içeremez")
+        if not KEYWORD_MIN <= len(value) <= KEYWORD_MAX or "*" in value:
+            raise AppError("validation_error", 422, f"Kelime {KEYWORD_MIN}–{KEYWORD_MAX} karakter olmalı, * içeremez")
     else:
-        if not 3 <= len(value) <= 40 or not any(ch in "#?" for ch in value):  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if not PATTERN_MIN <= len(value) <= PATTERN_MAX or not any(ch in "#?" for ch in value):
             raise AppError("validation_error", 422,
-                           "Kalıp 3–40 karakter olmalı ve en az bir # (rakam) ya da ? (harf) içermeli")
+                           f"Kalıp {PATTERN_MIN}–{PATTERN_MAX} karakter olmalı ve en az bir # (rakam) "
+                           "ya da ? (harf) içermeli")
     return CustomRule(c.kind, label, value, c.action)
 
 
@@ -183,10 +188,13 @@ def _enabled(settings: GuardrailSettings, pack: Pack) -> list[Entity]:
     return [e for e in pack.entities if settings.entities.get(e.slug, EntityRule(False, "MASK")).enabled]
 
 
+TCKN_DIGITS = 11
+
+
 def tckn_valid(digits: str) -> bool:
     """T.C. kimlik no algoritması: 10. hane tek/çift hane toplamlarından, 11. hane ilk onun toplamından."""
     d = [int(c) for c in digits]
-    if len(d) != 11 or d[0] == 0:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(d) != TCKN_DIGITS or d[0] == 0:
         return False
     if ((d[0] + d[2] + d[4] + d[6] + d[8]) * 7 - (d[1] + d[3] + d[5] + d[7])) % 10 != d[9]:
         return False
@@ -194,17 +202,18 @@ def tckn_valid(digits: str) -> bool:
 
 
 _IBAN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+IBAN_MIN_CHARS, IBAN_MOD, DECIMAL = 5, 97, 10      # ülke (2) + kontrol (2) + en az bir hane; mod-97
 
 
 def iban_valid(iban: str) -> bool:
     """ISO 13616 mod-97: ilk dört karakter sona, harf → 10..35, kalan 1 olmalı (parça parça, büyük sayı yok)."""
     s = iban.replace(" ", "").upper()
-    if len(s) < 5 or any(c not in _IBAN_ALPHABET for c in s):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(s) < IBAN_MIN_CHARS or any(c not in _IBAN_ALPHABET for c in s):
         return False
     n = 0
     for c in s[4:] + s[:4]:
         v = _IBAN_ALPHABET.index(c)
-        n = (n * 100 + v) % 97 if v > 9 else (n * 10 + v) % 97  # noqa: PLR2004 DZ2 taban (ADR-094)
+        n = (n * 100 + v) % IBAN_MOD if v >= DECIMAL else (n * DECIMAL + v) % IBAN_MOD
     return n == 1
 
 
@@ -216,6 +225,9 @@ CHECKS = {"tckn": tckn_valid, "iban": iban_valid}
 # Değer ileti/kayda yazılmaz, yalnızca etiket.
 _CHECKSUM_CODE = """ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 RULES = __RULES__
+
+
+TCKN_DIGITS = 11
 
 
 def tckn_valid(digits):

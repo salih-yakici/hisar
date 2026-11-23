@@ -6,8 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from modules.harness.domain.four_eyes import ActionStatus
-
-MAX_COLLECTIONS = 20
+from modules.knowledge.contract import MAX_COLLECTIONS
 
 
 @dataclass(frozen=True)

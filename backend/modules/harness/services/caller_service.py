@@ -4,6 +4,7 @@ import uuid
 
 from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
+from modules.harness.domain.tasks import FULL
 from modules.platform.contract import ApiKeys
 
 
@@ -31,8 +32,11 @@ class CallerService:
                          background=background)
 
 
+END_USER_MAX = 200          # meta verideki son kullanıcı kimliği
+
+
 def _user(raw: object) -> str | None:
-    return raw if isinstance(raw, str) and 0 < len(raw) <= 200 else None  # noqa: PLR2004 DZ2 taban (ADR-094)
+    return raw if isinstance(raw, str) and 0 < len(raw) <= END_USER_MAX else None
 
 
 def _purpose(raw: object) -> str | None:
@@ -40,7 +44,7 @@ def _purpose(raw: object) -> str | None:
 
 
 def _level(raw: object) -> int:
-    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= 4 else 0  # noqa: PLR2004 DZ2 taban (ADR-094)
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and 0 <= raw <= FULL else 0
 
 
 def _task(raw: object) -> str | None:

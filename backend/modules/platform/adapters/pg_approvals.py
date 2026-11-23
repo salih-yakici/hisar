@@ -17,6 +17,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import Jobs
 from hisar_core.permissions import Perm
 from modules.platform.contract import (
+    FOUR_EYES_MIN_REVIEWERS,
     TTL_DAYS,
     ApprovalRules,
     AuditLog,
@@ -60,7 +61,7 @@ class PgApprovals:
     async def save_rules(self, flags: Mapping[str, bool], actor: str) -> ApprovalRules:
         current = await self.rules()
         new = current.flags() | {k: bool(v) for k, v in flags.items() if k in current.flags()}
-        if any(new.values()) and not current.any and len(await self._admins()) < 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if any(new.values()) and not current.any and len(await self._admins()) < FOUR_EYES_MIN_REVIEWERS:
             raise AppError("four_eyes_needs_two_admins", 409,
                            "Dört göz için kurumda onay yetkisi olan en az iki kişi olmalı")
         await self._s.execute(text("""

@@ -17,6 +17,7 @@ from modules.platform.domain.sso import (
     resolved_public,
 )
 from modules.platform.ports import HostResolver, OpsDirectory, PlatformScope, SsoIdentityAdmin
+from modules.platform.services.ops_limits import OPS_NOTE_MAX, OPS_NOTE_MIN
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,6 @@ def _note(note: str | None) -> str | None:
     text = " ".join((note or "").split())
     if not text:
         return None
-    if not 3 <= len(text) <= 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, "Not 3–300 karakter olmalı")
+    if not OPS_NOTE_MIN <= len(text) <= OPS_NOTE_MAX:
+        raise AppError("validation_error", 422, f"Not {OPS_NOTE_MIN}–{OPS_NOTE_MAX} karakter olmalı")
     return text

@@ -1,6 +1,8 @@
 """Nesne deposu (RustFS) anahtarları (docs/02 › Göç 0008). Dosya adı anahtarda YOK: kullanıcı girdisi yol olmasın."""
 from uuid import UUID
 
+OBJECT_KEY_PARTS = 7         # t/<t>/c/<c>/d/<d>/v<n> (`object_key`)
+
 
 def tenant_prefix(tenant_id: UUID) -> str:
     return f"t/{tenant_id}/c/"

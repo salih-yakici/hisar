@@ -35,6 +35,7 @@ from modules.knowledge.contract.core import (  # noqa: F401
 )
 from modules.knowledge.contract.records import (  # noqa: F401
     FILENAME_MAX,
+    MAX_COLLECTIONS,
     Collection,
     Document,
     DocumentContent,

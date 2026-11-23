@@ -9,11 +9,11 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RECOVERY_MAX, RETRY_GPU
 from modules.voice.contract import CALL_WORKFLOW
 from modules.voice.services.call_service import CallAnalyzer, TransientCallError
 
 log = logging.getLogger("hisar.voice")
-RECOVERY_MAX = 3
 _analyzer: CallAnalyzer | None = None
 
 
@@ -29,8 +29,7 @@ def _get() -> CallAnalyzer:
     return _analyzer
 
 
-@DBOS.step(retries_allowed=True, max_attempts=4, interval_seconds=30, backoff_rate=2,
-           should_retry=lambda exc: isinstance(exc, TransientCallError))
+@DBOS.step(**RETRY_GPU, should_retry=lambda exc: isinstance(exc, TransientCallError))
 async def _analyze(tenant_id: str, call_id: str) -> str:
     try:
         return await _get().analyze(UUID(tenant_id), UUID(call_id))

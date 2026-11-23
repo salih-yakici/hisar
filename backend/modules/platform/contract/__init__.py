@@ -5,6 +5,7 @@ from modules.platform.contract.core import (  # noqa: F401
     BATCH_KEY_TTL_S,
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,
+    FOUR_EYES_MIN_REVIEWERS,
     GROUP_PATH_MAX,
     GROUP_PATTERN,
     GROUP_SEGMENT,

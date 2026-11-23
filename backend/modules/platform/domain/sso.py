@@ -13,6 +13,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from hisar_core.errors import AppError
+from hisar_core.text import ASCII_SPACE
 from hisar_core.urls import check_resolved, clean_url
 
 ALIAS_PREFIX = "sso-"
@@ -21,6 +22,7 @@ DNS_LABEL = "_hisar-sso"
 # Onaylı (Keycloak'a uygulanmış) grup talebi sağlayıcının kendi ayarında: eşleme ekranı, kurumun henüz onaylanmamış
 # taslağıyla değil Keycloak'ta çalışan ayarla yazar; onayda (ops-api) yenilenir
 GROUP_CLAIM_KEY = "hisar.groupClaim"
+CLAIM_MAX, CLIENT_ID_MAX, CLIENT_SECRET_MAX, METADATA_URL_MAX = 200, 200, 500, 300
 _DOMAIN = re.compile(r"^(?=.{3,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 # Herkese açık e-posta alanları kurum alanı olamaz (bir kurum gmail.com'u sahiplenip herkesi yönlendirmesin)
 _PUBLIC_MAIL = frozenset({
@@ -157,8 +159,8 @@ def clean_domain(raw: str) -> str:
 
 def _claim(raw: str, label: str) -> str:
     value = raw.strip()
-    if not 1 <= len(value) <= 200 or any(ord(c) < 0x21 for c in value):  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, f"{label} 1–200 karakter, boşluksuz olmalı")
+    if not 1 <= len(value) <= CLAIM_MAX or any(ord(c) <= ASCII_SPACE for c in value):
+        raise AppError("validation_error", 422, f"{label} 1–{CLAIM_MAX} karakter, boşluksuz olmalı")
     return value
 
 
@@ -174,11 +176,11 @@ def clean_draft(*, protocol: str, provider: str, metadata_url: str, client_id: s
     cid = (client_id or "").strip() or None
     secret = client_secret.strip() if client_secret and client_secret.strip() else None
     if proto is Protocol.OIDC:
-        if not cid or len(cid) > 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if not cid or len(cid) > CLIENT_ID_MAX:
             raise AppError("validation_error", 422, "OIDC için istemci kimliği (client ID) gerekli")
         if secret is None and not had_secret:
             raise AppError("validation_error", 422, "OIDC için istemci sırrı (client secret) gerekli")
-        if secret is not None and len(secret) > 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if secret is not None and len(secret) > CLIENT_SECRET_MAX:
             raise AppError("validation_error", 422, "İstemci sırrı çok uzun")
     else:
         cid, secret = None, None
@@ -192,7 +194,7 @@ def _public_url(raw: str, dev_hosts: frozenset[str]) -> str:
     serbest — Entra SAML meta verisi `?appid=` taşır; parça ve kullanıcı bilgisi yine yasak."""
     value = raw.strip()
     base, _, query = value.partition("?")
-    if len(value) > 300 or any(c in query for c in "# \t\n"):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(value) > METADATA_URL_MAX or any(c in query for c in "# \t\n"):
         raise AppError("validation_error", 422, "Meta veri adresi geçersiz")
     try:
         clean_url(base, dev_hosts)

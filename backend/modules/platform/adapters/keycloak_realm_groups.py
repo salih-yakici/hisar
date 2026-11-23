@@ -13,7 +13,7 @@ from http import HTTPStatus
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
-from modules.platform.adapters.keycloak_realm_users import PORTAL_CLIENT, RealmUserOps, realm_of
+from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, PORTAL_CLIENT, RealmUserOps, realm_of
 from modules.platform.domain.roles import GROUP_NOT_FOUND, TenantGroup, is_role
 from modules.platform.domain.sso import idp_alias
 from modules.platform.domain.sso_groups import (
@@ -25,8 +25,6 @@ from modules.platform.domain.sso_groups import (
     mapper_group,
     sso_link,
 )
-
-PAGE = 200
 
 
 class RealmGroupOps(RealmUserOps):
@@ -58,11 +56,11 @@ class RealmGroupOps(RealmUserOps):
         out, first = [], 0
         while True:
             page = (await self._admin(realm, "GET", path, params={
-                "first": first, "max": PAGE, "briefRepresentation": "false"})).json()
+                "first": first, "max": KEYCLOAK_PAGE, "briefRepresentation": "false"})).json()
             out += page
-            if len(page) < PAGE:
+            if len(page) < KEYCLOAK_PAGE:
                 return out
-            first += PAGE
+            first += KEYCLOAK_PAGE
 
     async def group(self, slug: str, name: str) -> TenantGroup | None:
         found = await self._find_group(realm_of(slug), name)
@@ -94,11 +92,11 @@ class RealmGroupOps(RealmUserOps):
         gid = await self._group_id(realm, name)
         while True:
             page = (await self._admin(realm, "GET", f"/realms/{realm}/groups/{gid}/members", params={
-                "first": first, "max": PAGE, "briefRepresentation": "true"})).json()
+                "first": first, "max": KEYCLOAK_PAGE, "briefRepresentation": "true"})).json()
             out += [u["id"] for u in page]
-            if len(page) < PAGE:
+            if len(page) < KEYCLOAK_PAGE:
                 return out
-            first += PAGE
+            first += KEYCLOAK_PAGE
 
     async def add_member(self, slug: str, name: str, subject: str) -> None:
         realm = realm_of(slug)

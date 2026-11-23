@@ -15,6 +15,8 @@ from uuid import UUID
 
 import jwt
 
+from hisar_core.org_token import JWT_ALGORITHMS
+
 JOB_TOKEN_HEADER = "x-hisar-job-token"
 TTL_S = 300
 REUSE_MARGIN_S = 60          # bitmesine bundan az kalan belirteç yeniden imzalanır (yolda düşmesin)
@@ -58,7 +60,7 @@ class JobTokenVerifier:
             key = self._keys.get(kid)
             if key is None:
                 return None
-            claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=self._audience,
+            claims = jwt.decode(token, key.key, algorithms=JWT_ALGORITHMS, audience=self._audience,
                                 options={"require": ["exp", "iat", "iss", "tid"]})
             if claims["iss"] not in self._issuers or kid.rsplit("-v", 1)[0] != claims["iss"]:
                 return None

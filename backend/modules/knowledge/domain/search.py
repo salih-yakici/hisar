@@ -9,7 +9,6 @@ from uuid import UUID
 from hisar_core.errors import AppError
 
 QUERY_MAX_CHARS = 500
-MAX_COLLECTIONS = 20
 
 
 class RankList(StrEnum):

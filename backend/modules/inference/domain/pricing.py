@@ -12,6 +12,7 @@ from modules.inference.contract import ModelCatalog, ModelPrice, PriceChange
 
 MAX_PRICE = 1_000_000.0          # 1M token başına; yazım hatasını (fazladan sıfır) yakalamak için üst sınır
 HISTORY_LIMIT = 50
+PRICE_REASON_MIN, PRICE_REASON_MAX = 3, 300
 
 
 def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, float, str]:
@@ -19,8 +20,8 @@ def clean_price(price_in: float, price_out: float, reason: str) -> tuple[float, 
         if not 0 <= value <= MAX_PRICE:
             raise AppError("validation_error", 422, f"Fiyat 0 ile {MAX_PRICE:,.0f} arasında olmalı (1M token)")
     reason = " ".join((reason or "").split())
-    if not 3 <= len(reason) <= 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, "Gerekçe 3–300 karakter olmalı")
+    if not PRICE_REASON_MIN <= len(reason) <= PRICE_REASON_MAX:
+        raise AppError("validation_error", 422, f"Gerekçe {PRICE_REASON_MIN}–{PRICE_REASON_MAX} karakter olmalı")
     return round(price_in, 4), round(price_out, 4), reason
 
 

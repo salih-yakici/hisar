@@ -4,6 +4,8 @@ import hashlib
 import secrets
 from dataclasses import dataclass, field
 
+from hisar_core.text import has_control_chars
+
 DEFAULT_NEXT = "/"
 
 
@@ -79,6 +81,6 @@ def safe_next(path: str | None) -> str:
     if not path or not path.startswith("/") or path.startswith("//") or "\\" in path:
         return DEFAULT_NEXT
     # kontrol karakterleri (Ö8)
-    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in path) or "://" in path:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if has_control_chars(path) or "://" in path:
         return DEFAULT_NEXT
     return path

@@ -35,6 +35,11 @@ LIST_SCRIPT = ["find", "{path}", "-maxdepth", "4", "-type", "f", "-not", "-path"
 
 WORKSPACE_PREFIX = "w-"                                   # konuşmanın kalıcı alanı: w-<konuşma kimliği>
 BROWSER_PREFIX = "b-"                                     # konuşmaya bağlı tarayıcı: b-<24 onaltılık anahtar> (TA)
+TRANSIENT_PREFIX = "s-"                                   # geçici oturum: s-<24 onaltılık>
+TRANSIENT_ID_BYTES = 12
+TRANSIENT_ID_LEN = len(TRANSIENT_PREFIX) + 2 * TRANSIENT_ID_BYTES       # geçici ve tarayıcı oturumu (26)
+PERSISTENT_ID_LEN = len(WORKSPACE_PREFIX) + 32                          # w-<UUID onaltılık> (34)
+OOM_KILLED_EXIT = 137                                     # 128 + SIGKILL: çekirdek bellek sınırında öldürdü
 MCP_SESSION = "hisar.io/mcp-session"                      # claim üst verisi: tarayıcının MCP oturumu (TA)
 WORKSPACE_MB_LABEL = "hisar.io/workspace-mb"             # claim etiketi: kapanışta ölçülecek sınır
 WORKSPACE_TTL_LABEL = "hisar.io/workspace-ttl"            # claim etiketi: askıda kalma süresi (saniye)
@@ -116,7 +121,7 @@ class AgentSandboxSessions:
                                       name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
             opened = Opened(name, network)
         if opened is None:
-            name = "s-" + secrets.token_hex(12)
+            name = TRANSIENT_PREFIX + secrets.token_hex(TRANSIENT_ID_BYTES)
             await self._cluster.claim(namespace, k8s.template_name(clamped, self._images, network, browser=browser),
                                       name, clamped.ttl_s, {k8s.TENANT_LABEL: tenant}, env)
             opened = Opened(name, network)
@@ -206,7 +211,7 @@ class AgentSandboxSessions:
                                                             shlex.join(argv), timeout)
         stdout, cut1 = clip(out.encode(), self._max_output)
         stderr, cut2 = clip(err.encode(), self._max_output // 2)
-        if code == 137 and not timed_out:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if code == OOM_KILLED_EXIT and not timed_out:
             stderr += "\n(süreç öldürüldü: büyük olasılıkla bellek sınırı aşıldı)"
         duration = int((time.monotonic() - started) * 1000)
         log.info("sandbox.exec", extra={"exit_code": code, "duration_ms": duration, "timed_out": timed_out})
@@ -270,8 +275,8 @@ class AgentSandboxSessions:
 
     @staticmethod
     def _ns(tenant_id: UUID, session_id: str) -> str:
-        transient = session_id.startswith(("s-", BROWSER_PREFIX)) and len(session_id) == 26  # noqa: PLR2004 DZ2 taban (ADR-094)
-        persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == 34  # noqa: PLR2004 DZ2 taban (ADR-094)
+        transient = session_id.startswith((TRANSIENT_PREFIX, BROWSER_PREFIX)) and len(session_id) == TRANSIENT_ID_LEN
+        persistent = session_id.startswith(WORKSPACE_PREFIX) and len(session_id) == PERSISTENT_ID_LEN
         if not (transient or persistent) or not session_id[2:].isalnum():
             raise AppError("sandbox_session_not_found", 404, "Sandbox oturumu yok ya da süresi doldu")
         return k8s.namespace_of(str(tenant_id))                 # başka kurumun oturumu kendi alanında aranır: yok

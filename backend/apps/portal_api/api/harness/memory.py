@@ -15,7 +15,9 @@ router = APIRouter()
 
 
 def _out(rows) -> list[MemoryOut]:
-    return [MemoryOut(key=r[0], note=r[1], updated_at=r[2], assistant=r[3] if len(r) > 3 else None) for r in rows]  # noqa: PLR2004 DZ2 taban (ADR-094)
+    """Satır (anahtar, not, güncelleme[, asistan]): kişisel bellekte asistan sütunu yok."""
+    return [MemoryOut(key=key, note=note, updated_at=updated_at, assistant=next(iter(rest), None))
+            for key, note, updated_at, *rest in rows]
 
 
 @router.get("/memory", response_model=list[MemoryOut])

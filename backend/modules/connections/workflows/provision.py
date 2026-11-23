@@ -13,6 +13,7 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RETRY_PROVISION
 from hisar_core.errors import AppError
 from modules.connections.contract import PROVISION_WORKFLOW
 from modules.connections.services.provisioning import PROVISIONED
@@ -26,7 +27,7 @@ def _transient(exc: BaseException) -> bool:
     return isinstance(exc, AppError) and exc.code in TRANSIENT
 
 
-@DBOS.step(retries_allowed=True, max_attempts=5, interval_seconds=3, backoff_rate=2, should_retry=_transient)
+@DBOS.step(**RETRY_PROVISION, should_retry=_transient)
 async def _create(tenant_id: str, connection_id: str) -> None:
     await team.provisioning().create_servers(UUID(tenant_id), UUID(connection_id))
 
@@ -36,7 +37,7 @@ async def _check(tenant_id: str, connection_id: str) -> None:
     await team.provisioning().check(UUID(tenant_id), UUID(connection_id))
 
 
-@DBOS.step(retries_allowed=True, max_attempts=5, interval_seconds=3, backoff_rate=2, should_retry=_transient)
+@DBOS.step(**RETRY_PROVISION, should_retry=_transient)
 async def _compensate(tenant_id: str, connection_id: str, error_code: str) -> None:
     await team.provisioning().fail(UUID(tenant_id), UUID(connection_id), error_code)
 

@@ -15,7 +15,7 @@ from uuid import UUID
 
 from hisar_core.errors import AppError
 from modules.harness.contract import AgentRunStatus
-from modules.harness.domain.assistant import AGENT_ID_PREFIXES
+from modules.harness.domain.assistant import AGENT_ID_MAX, AGENT_ID_PREFIXES
 
 STATUSES = tuple(AgentRunStatus)
 ACTIVE = frozenset({AgentRunStatus.QUEUED, AgentRunStatus.RUNNING})
@@ -94,7 +94,7 @@ def parse_request(body: object, files_max: int, file_max_bytes: int) -> RunReque
     if not isinstance(body, dict):
         raise AppError("validation_error", 422, "Gövde JSON nesnesi olmalı")
     model = str(body.get("model") or "")
-    if not model.startswith(AGENT_ID_PREFIXES) or len(model) > 120:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not model.startswith(AGENT_ID_PREFIXES) or len(model) > AGENT_ID_MAX:
         raise AppError("validation_error", 422, "model: assistant:<kısa ad>[@vN] ya da agent:<kurulum>")
     raw = body.get("input")
     if isinstance(raw, str):

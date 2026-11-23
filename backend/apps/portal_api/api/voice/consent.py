@@ -12,12 +12,11 @@ from starlette.datastructures import UploadFile
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.wiring.voice import get_consent
 from hisar_core.errors import AppError
+from modules.voice.api.public import FILE_UPLOAD_OPENAPI
 from modules.voice.contract import Consent, ConsentStatus
 
 router = APIRouter(prefix="/voice/consent")
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024        # 60 sn 16 kHz tek kanal WAV ≈ 1,9 MB
-_UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-    "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}}}}}}
 
 
 class ConsentViewOut(OutModel):
@@ -66,12 +65,12 @@ async def view(token: str = Depends(_token), consent: Consent = Depends(get_cons
     return ConsentViewOut.model_validate(await consent.view(token))
 
 
-@router.post("/phrase", response_model=PhraseCheckOut, openapi_extra=_UPLOAD)
+@router.post("/phrase", response_model=PhraseCheckOut, openapi_extra=FILE_UPLOAD_OPENAPI)
 async def phrase(request: Request, token: str = Depends(_token), consent: Consent = Depends(get_consent)):
     return PhraseCheckOut.model_validate(await consent.verify(token, await _audio(request)))
 
 
-@router.post("/sample", status_code=204, openapi_extra=_UPLOAD)
+@router.post("/sample", status_code=204, openapi_extra=FILE_UPLOAD_OPENAPI)
 async def sample(request: Request, token: str = Depends(_token), consent: Consent = Depends(get_consent)):
     await consent.complete(token, await _audio(request))
     return Response(status_code=204)

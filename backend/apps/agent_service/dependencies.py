@@ -74,6 +74,7 @@ from modules.platform.adapters.pg_users import PgMemberCheck
 from modules.platform.contract import ApiKeys
 from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.adapters.pg_sandbox_policy import PgSandboxPolicy
+from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 from modules.studio.adapters.pg_wait_phrases import CachedWaitPhrases, PgTenantWaitPhrases
 
@@ -265,7 +266,7 @@ def build_sandbox(settings, client: httpx.AsyncClient, job_key: str = "sandbox-a
     if not (settings.sandbox_enabled and settings.sandbox_service_url and settings.sandbox_service_token and signer):
         return None
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token,
-                         JobTokens(signer.sign_jwt, job_key, "sandbox-service"))
+                         JobTokens(signer.sign_jwt, job_key, JOB_TOKEN_AUDIENCE))
 
 
 def build_browser(settings, sandbox) -> HttpBrowserMcp | None:

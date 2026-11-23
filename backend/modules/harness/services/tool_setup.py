@@ -48,6 +48,7 @@ CODE_ENVIRONMENT = ("Kod çalıştırabilirsin (run_code; Python ya da bash) —
 DELEGATE_TOOL = "ask_assistant"      # alt asistan (ADR-047)
 SEARCH_TOOLS = "search_tools"           # araç kataloğunda arama (ADR-048)
 SEARCH_TOOLS_LIMIT = 5
+SEARCH_WORD_MIN = 2                     # gömmesiz aramada bundan kısa kelime eşleşmez
 Blocked = Literal["none", "some", "all"]   # erişimle (YT3 K9) düşen bağlantı: hiçbiri · bir kısmı · hepsi
 SEARCH_TOOLS_SCHEMA = {"type": "function", "function": {
     "name": SEARCH_TOOLS,
@@ -228,7 +229,7 @@ class ToolSetup:
         found = await self.rank(caller, assistant, reserve, query, SEARCH_TOOLS_LIMIT, floor=False)
         if found:
             return found
-        words = [w for w in re.split(r"\W+", query.lower()) if len(w) > 2]  # noqa: PLR2004 DZ2 taban (ADR-094)
+        words = [w for w in re.split(r"\W+", query.lower()) if len(w) > SEARCH_WORD_MIN]
         hits = [k for k, b in reserve.items() if any(w in f"{b.tool} {b.description}".lower() for w in words)]
         return hits[:SEARCH_TOOLS_LIMIT]
 

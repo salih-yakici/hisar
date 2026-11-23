@@ -25,6 +25,8 @@ SUPERSCRIPT_RATIO = 0.8      # gövdenin %80'inden küçük karakter: üst simge
 EDGE_ZONE = 0.07             # sayfanın üst/alt %7'si: üst/alt bilgi bölgesi
 INDENT_PT = 6
 PARAGRAPH_GAP_RATIO = 1.6
+SAME_LINE_PT = 4             # üst ya da alt kenarı bu kadar yakın karakter aynı satırda
+FOOTNOTE_MARK_PT = 6         # dipnot işareti satırla bu kadar hizalı
 _PAGE_NUMBER = re.compile(r"^(?:sayfa|page|s\.)?\s*[-–(]?\s*\d{1,4}"
                           r"\s*(?:[/]\s*\d{1,4}|(?:de|den|of)\s*\d{1,4})?\s*[-–)]?$",
                           re.IGNORECASE)
@@ -108,7 +110,8 @@ def _page_lines(page, number: int, body: float) -> list[_Line]:
     markers: list[tuple[float, str]] = []
     refs: list[tuple[float, str]] = []
     for c in digits:
-        on_line = [n for n in normal if abs(n["top"] - c["top"]) < 4 or abs(n["bottom"] - c["bottom"]) < 4]  # noqa: PLR2004 DZ2 taban (ADR-094)
+        on_line = [n for n in normal if abs(n["top"] - c["top"]) < SAME_LINE_PT
+                   or abs(n["bottom"] - c["bottom"]) < SAME_LINE_PT]
         (refs if any(n["x1"] <= c["x0"] + 0.5 for n in on_line) else markers).append((c["top"], c["text"]))
     clean = page.filter(lambda o: o.get("object_type") != "char" or o.get("size", body) >= small)
     out: list[_Line] = []
@@ -125,7 +128,7 @@ def _page_lines(page, number: int, body: float) -> list[_Line]:
         for ln in out:
             if ln.top >= first - 4:
                 ln.footnote = True
-                mark = next((d for top, d in markers if abs(ln.top - top) < 6), None)  # noqa: PLR2004 DZ2 taban (ADR-094)
+                mark = next((d for top, d in markers if abs(ln.top - top) < FOOTNOTE_MARK_PT), None)
                 ln.footnote_start, ln.footnote_id = mark is not None, mark
     return out
 

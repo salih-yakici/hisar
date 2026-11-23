@@ -21,6 +21,8 @@ from typing import Protocol
 from uuid import UUID
 
 MODES = ("allowlist", "open")
+DOMAIN_LABELS_MIN = 2                     # tek etiketli (iç) ad reddedilir
+JOB_TOKEN_AUDIENCE = "sandbox-service"    # iş belirtecinin (kasada imzalı) sandbox-service hedef kitlesi
 
 
 class DomainKind(StrEnum):
@@ -195,7 +197,7 @@ def clean_domain(raw: str) -> str:
     except UnicodeError:
         raise DomainError("Alan adı geçersiz") from None
     labels = host.split(".")
-    if len(labels) < 2 or not all(_LABEL.match(x) for x in labels) or labels[-1].isdigit():  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(labels) < DOMAIN_LABELS_MIN or not all(_LABEL.match(x) for x in labels) or labels[-1].isdigit():
         raise DomainError("Alan adı geçersiz (ör. api.firma.com.tr)")
     if len(host) > MAX_DOMAIN:
         raise DomainError("Alan adı çok uzun")

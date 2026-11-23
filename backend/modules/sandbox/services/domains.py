@@ -24,7 +24,7 @@ from modules.sandbox.contract import (
 from modules.sandbox.domain.egress import HEADER_BUDGET, header_size
 from modules.sandbox.ports import DomainStore
 
-NOTE_MAX = 200
+DOMAIN_NOTE_MAX = 200
 
 
 class SandboxDomainsService:
@@ -41,7 +41,7 @@ class SandboxDomainsService:
             clean = clean_domain(domain)
         except DomainError as exc:
             raise AppError("sandbox_domain_invalid", 422, str(exc)) from None
-        note = " ".join((note or "").split())[:NOTE_MAX] or None
+        note = " ".join((note or "").split())[:DOMAIN_NOTE_MAX] or None
         current = await self._domains(tenant_id, kind)
         if len(current) >= await self._limits.get(tenant_id, Limit.SANDBOX_DOMAINS_PER_TENANT):
             raise AppError("sandbox_domain_limit_reached", 409, "İzin listesi sınırı doldu")
@@ -51,7 +51,7 @@ class SandboxDomainsService:
     async def add_many(self, tenant_id: UUID, domains: list[str], note: str | None, actor: str,
                        kind: str = "allow") -> BulkAdded:
         _kind(kind)
-        note = " ".join((note or "").split())[:NOTE_MAX] or None
+        note = " ".join((note or "").split())[:DOMAIN_NOTE_MAX] or None
         current = set(await self._domains(tenant_id, kind))
         fresh: list[str] = []
         skipped: list[SkippedDomain] = []

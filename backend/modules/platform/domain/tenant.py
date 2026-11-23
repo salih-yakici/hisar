@@ -2,6 +2,7 @@ import unicodedata
 
 # kurumun Keycloak realm'i `t-<kısa ad>` olur; ikisi de değişmez (YT1, docs/03)
 SLUG_PATTERN = r"^[a-z][a-z0-9-]{2,30}$"
+COMPANY_NAME_MIN, COMPANY_NAME_MAX = 2, 120
 
 
 # Altyapı ve marka adları: kayıtla alınamaz (security Z10). Alt alan adı / yol çakışması.
@@ -22,7 +23,7 @@ def normalize_company_name(raw: str) -> str:
     name = " ".join(unicodedata.normalize("NFKC", raw).split())
     if any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co") for c in name):
         raise ValueError("kontrol karakteri")
-    if not 2 <= len(name) <= 120:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not COMPANY_NAME_MIN <= len(name) <= COMPANY_NAME_MAX:
         raise ValueError("uzunluk")
     return name
 

@@ -21,7 +21,7 @@ class DecisionKind(StrEnum):
 
 DECISIONS = tuple(DecisionKind)
 ARGS_MAX_BYTES = 16_000
-NOTE_MAX = 500
+DECISION_NOTE_MAX = 500
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,7 @@ def parse(raw: object, action_id: object | None = None) -> Decision:
             raise AppError("validation_error", 422, "Düzenle: argümanlar nesne olmalı (en çok 16 KB)")
         return Decision(ident, kind, args)
     if kind == DecisionKind.RESPOND:
-        note = " ".join(str(message or "").split())[:NOTE_MAX]
+        note = " ".join(str(message or "").split())[:DECISION_NOTE_MAX]
         if not note:
             raise AppError("validation_error", 422, "Not düş: not boş olamaz")
         return Decision(ident, kind, message=note)

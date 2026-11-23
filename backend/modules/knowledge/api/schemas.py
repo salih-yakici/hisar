@@ -2,7 +2,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from modules.knowledge.domain.search import ALL_LISTS, MAX_COLLECTIONS, QUERY_MAX_CHARS, RankList
+from modules.knowledge.contract import MAX_COLLECTIONS
+from modules.knowledge.domain.search import ALL_LISTS, QUERY_MAX_CHARS, RankList
 
 GROUP_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,40}$"
 

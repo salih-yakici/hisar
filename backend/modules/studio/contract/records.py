@@ -12,13 +12,12 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level, level
+from modules.knowledge.contract import MAX_COLLECTIONS
 from modules.studio.contract.definition import Definition, fingerprint
 from modules.studio.contract.templates import Template
 
 if TYPE_CHECKING:                       # evaluation sözleşmesi studio'yu import eder (döngü olmasın)
     from modules.evaluation.contract import LastEval
-
-MAX_COLLECTIONS = 20
 
 
 @dataclass(frozen=True)

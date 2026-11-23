@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
-from modules.knowledge.contract import Collection, Document, DocumentStatus
-from modules.knowledge.domain.search import MAX_COLLECTIONS, QUERY_MAX_CHARS
+from modules.knowledge.contract import MAX_COLLECTIONS, Collection, Document, DocumentStatus
+from modules.knowledge.domain.search import QUERY_MAX_CHARS
 from modules.knowledge.services.public_api import RagApi
 from modules.platform.contract import ApiKeyIdentity
 

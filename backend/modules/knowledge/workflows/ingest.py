@@ -17,7 +17,7 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
-from hisar_core.durable import datasource
+from hisar_core.durable import RETRY_EMBEDDING, datasource
 from modules.inference.contract import EmbeddingUnavailable
 from modules.knowledge.adapters.pg_jobs import PgDocumentJobs
 from modules.knowledge.contract import INGEST_WORKFLOW
@@ -26,7 +26,6 @@ from modules.platform.contract import AuditLogFor
 
 log = logging.getLogger("hisar.ingest")
 EMBEDDING_FAILED, PROCESSING_FAILED = "embedding_failed", "processing_failed"   # dokümanın hata kodu (docs/03)
-MAX_ATTEMPTS = 5                                  # gömme kesintisinde DBOS adımının deneme sayısı
 _service: IngestService | None = None
 _audit: AuditLogFor | None = None
 
@@ -53,8 +52,7 @@ async def _fail(tenant_id: str, document_id: str, version: int, code: str) -> No
     await _jobs(tenant_id).fail(UUID(document_id), version, code)
 
 
-@DBOS.step(retries_allowed=True, max_attempts=MAX_ATTEMPTS, interval_seconds=15,
-           backoff_rate=2, should_retry=lambda exc: isinstance(exc, EmbeddingUnavailable))
+@DBOS.step(**RETRY_EMBEDDING, should_retry=lambda exc: isinstance(exc, EmbeddingUnavailable))
 async def _index(tenant_id: str, document_id: str, version: int) -> str:
     if _service is None:
         raise RuntimeError("ingest iş akışı bağlanmadı (apps.ingest_worker.main)")

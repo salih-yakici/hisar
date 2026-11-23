@@ -15,11 +15,11 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RECOVERY_MAX, RETRY_GPU
 from modules.voice.contract import BATCH_WORKFLOW
 from modules.voice.services.batch_service import BatchRunner, TransientBatchError
 
 log = logging.getLogger("hisar.voice")
-RECOVERY_MAX = 3
 _runner: BatchRunner | None = None
 
 
@@ -41,8 +41,7 @@ async def _claim(tenant_id: str, batch_id: str) -> list:
     return await _get().claim(UUID(tenant_id), UUID(batch_id))
 
 
-@DBOS.step(retries_allowed=True, max_attempts=4, interval_seconds=30, backoff_rate=2,
-           should_retry=lambda exc: isinstance(exc, TransientBatchError))
+@DBOS.step(**RETRY_GPU, should_retry=lambda exc: isinstance(exc, TransientBatchError))
 async def _process(tenant_id: str, batch_id: str, item_id: str) -> str:
     try:
         return await _get().process(UUID(tenant_id), UUID(batch_id), UUID(item_id))

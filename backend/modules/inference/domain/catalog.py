@@ -17,6 +17,7 @@ from modules.inference.contract import (
 )
 from modules.inference.domain.providers import PROVIDERS, reject_external
 
+CONTEXT_MIN, CONTEXT_MAX = 512, 1_048_576        # modelin bağlam penceresi (token)
 _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
 _KEY = re.compile(r"[a-z0-9][a-z0-9.\-]{0,47}")
 
@@ -53,8 +54,9 @@ def parse(raw: dict, backend: str) -> ModelCatalog:  # noqa: C901, PLR0915 DZ2 t
         if any(v is not None and (isinstance(v, bool) or not isinstance(v, int | float) or v < 0) for v in prices):
             raise ModelCatalogError(f"{key}: fiyat negatif olmayan sayı olmalı")
         context = 0 if audio else spec.get("context")
-        if not audio and (isinstance(context, bool) or not isinstance(context, int) or not 512 <= context <= 1_048_576):  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise ModelCatalogError(f"{key}: context (bağlam, token) 512–1048576 tam sayı olmalı")
+        if not audio and (isinstance(context, bool) or not isinstance(context, int)
+                          or not CONTEXT_MIN <= context <= CONTEXT_MAX):
+            raise ModelCatalogError(f"{key}: context (bağlam, token) {CONTEXT_MIN}–{CONTEXT_MAX} tam sayı olmalı")
         if "--max-model-len" in [str(a) for a in spec.get("args", [])]:
             raise ModelCatalogError(f"{key}: --max-model-len args'ta değil, context alanında (tek kaynak)")
         for field, slot in (("rerank_query", "{query}"), ("rerank_document", "{document}")):

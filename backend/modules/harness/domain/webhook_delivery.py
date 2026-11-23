@@ -11,7 +11,6 @@ import json
 import time
 import uuid
 
-EVENTS = ("run.requires_action", "run.completed", "run.failed")
 _STATUS_EVENT = {"requires_action": "run.requires_action", "completed": "run.completed", "failed": "run.failed"}
 SUSPEND_AFTER = 5            # art arda başarısız teslim (son denemesi de düşen) → adres askıya alınır
 

@@ -14,12 +14,11 @@ import httpx
 import jwt
 
 from hisar_core.errors import AppError, Shared
-from hisar_core.org_token import is_tenant_realm, issuer_realm
+from hisar_core.org_token import JWT_ALGORITHMS, is_tenant_realm, issuer_realm
 from modules.platform.domain.login import IdentityClaims, LoginState, LogoutClaims, SessionToken
 
 _INVALID = ("invalid_login_state", 400, "Giriş doğrulanamadı; yeniden dene")
 _SESSION_ENDED = ("not_authenticated", 401, "Oturumun süresi doldu; yeniden giriş yap")
-_ALGORITHMS = ["RS256"]
 _JWKS_MIN_REFRESH_S = 30.0     # bilinmeyen kid ile Keycloak'a yük bindirilmesin (security Y6)
 _BACKCHANNEL_EVENT = "http://schemas.openid.net/event/backchannel-logout"
 
@@ -165,7 +164,7 @@ class KeycloakOIDC:
             return ()
         try:
             key = await self._key(jwt.get_unverified_header(access_token).get("kid"))
-            claims = jwt.decode(access_token, key, algorithms=_ALGORITHMS, issuer=self._issuer,
+            claims = jwt.decode(access_token, key, algorithms=JWT_ALGORITHMS, issuer=self._issuer,
                                 options={"verify_aud": False, "require": ["exp", "iss"]})
         except jwt.PyJWTError as exc:
             raise AppError(*_INVALID) from exc
@@ -180,7 +179,7 @@ class KeycloakOIDC:
             kid = jwt.get_unverified_header(token).get("kid")
             key = await self._key(kid)
             return jwt.decode(
-                token, key, algorithms=_ALGORITHMS, audience=self._client_id, issuer=self._issuer,
+                token, key, algorithms=JWT_ALGORITHMS, audience=self._client_id, issuer=self._issuer,
                 options={"require": list(require)},
             )
         except jwt.PyJWTError as exc:

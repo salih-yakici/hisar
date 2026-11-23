@@ -9,9 +9,8 @@ from http import HTTPStatus
 import httpx
 
 from hisar_core.errors import AppError, Shared
+from modules.platform.adapters.litellm_admin import LITELLM_PAGE
 from modules.platform.contract import DayUsage, Metrics
-
-_PAGE = 100
 
 
 def _metrics(m: dict) -> Metrics:
@@ -29,7 +28,8 @@ class LiteLLMUsage:
         out, page = [], 1
         while True:
             try:
-                r = await self._http.get(f"{self._url}{path}", params={**params, "page": page, "page_size": _PAGE},
+                r = await self._http.get(f"{self._url}{path}",
+                                         params={**params, "page": page, "page_size": LITELLM_PAGE},
                                          headers={"Authorization": f"Bearer {self._key}"}, timeout=20.0)
             except httpx.HTTPError as exc:
                 raise AppError.shared(Shared.GATEWAY_UNAVAILABLE,

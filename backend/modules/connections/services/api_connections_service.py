@@ -32,7 +32,13 @@ from modules.connections.contract import (
 )
 from modules.connections.domain import api_tools
 from modules.connections.domain.api_tools import Operation, ParseResult
-from modules.connections.domain.mcp import clean_context, connection_slug, server_name
+from modules.connections.domain.mcp import (
+    CONNECTION_NAME_MIN,
+    CONNECTION_SLUG_MIN,
+    clean_context,
+    connection_slug,
+    server_name,
+)
 from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver
 from modules.connections.services.provisioning import await_provisioning, release, request_hash, reserve
 
@@ -99,7 +105,7 @@ class ApiConnectionsService:
             check_resolved(await self._resolver.resolve(host))
         name = " ".join(name.split())[:60]
         slug = connection_slug(name)
-        if len(name) < 2 or len(slug) < 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if len(name) < CONNECTION_NAME_MIN or len(slug) < CONNECTION_SLUG_MIN:
             raise AppError("validation_error", 422, "Ad en az 3 harf ya da rakam içermeli")
         context = clean_context(context)
         digest = request_hash({"kind": "api", "name": name, "url": clean, "auth": auth, "auth_name": auth_name,

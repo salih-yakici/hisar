@@ -16,11 +16,13 @@ from modules.platform.contract import Metrics, TenantStatus, by_model, fill_days
 from modules.platform.domain.billing import clean_billing
 from modules.platform.domain.operator import TenantDetail, TenantSummary
 from modules.platform.ports import ApiKeyGateway, McpReviewQueue, OpsDirectory, TeamAdmin, UsageSource
+from modules.platform.services.ops_limits import OPS_NOTE_MIN
 from modules.platform.services.provisioning import ProvisioningService
 
 USAGE_DAYS = 30
 _WITH_TEAM = {TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value}
 _USAGE_CONCURRENCY = 8
+CONSOLE_REASON_MAX = 500
 
 
 class OpsConsoleService:
@@ -133,8 +135,8 @@ class OpsConsoleService:
 
 def _reason(reason: str) -> str:
     reason = " ".join((reason or "").split())
-    if not 3 <= len(reason) <= 500:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("validation_error", 422, "Gerekçe 3–500 karakter olmalı")
+    if not OPS_NOTE_MIN <= len(reason) <= CONSOLE_REASON_MAX:
+        raise AppError("validation_error", 422, f"Gerekçe {OPS_NOTE_MIN}–{CONSOLE_REASON_MAX} karakter olmalı")
     return reason
 
 

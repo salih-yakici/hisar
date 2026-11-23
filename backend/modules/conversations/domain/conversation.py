@@ -9,7 +9,7 @@ from hisar_core.errors import AppError
 from modules.conversations.contract import MAX_CONTENT, MAX_MESSAGES, ChatMessage, StoredMessage
 
 HISTORY_SENT = MAX_MESSAGES - 1      # + yeni soru = portal sohbet sınırı
-TITLE_MAX = 80
+CONVERSATION_TITLE_MAX = 80
 LIST_LIMIT = 50
 
 
@@ -22,7 +22,7 @@ def clean_message(text: str) -> str:
 
 def title_of(question: str) -> str:
     line = " ".join(question.split())
-    return line if len(line) <= TITLE_MAX else line[: TITLE_MAX - 1].rstrip() + "…"
+    return line if len(line) <= CONVERSATION_TITLE_MAX else line[: CONVERSATION_TITLE_MAX - 1].rstrip() + "…"
 
 
 def history_for_model(history: list[StoredMessage], question: str) -> list[ChatMessage]:

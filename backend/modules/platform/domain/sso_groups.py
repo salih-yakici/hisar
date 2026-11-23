@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 
 from hisar_core.errors import AppError
+from hisar_core.text import ASCII_SPACE, has_control_chars
 from modules.platform.domain.sso import GROUP_CLAIM_KEY, Protocol
 
 # --- SSO grup eşlemesi (YT2 K7): Keycloak'ın kendi IdP eşleyicisi ------------------------------------------------
@@ -80,7 +81,7 @@ def sso_link(idp: dict) -> SsoLink | None:
 
 def _clean_text(raw: str, label: str) -> str:
     text = raw.strip()
-    if not text or len(text) > SSO_TEXT_MAX or any(ord(c) < 0x20 or ord(c) == 0x7F for c in text):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not text or len(text) > SSO_TEXT_MAX or has_control_chars(text):
         raise AppError("validation_error", 422, f"SSO {label} 1–{SSO_TEXT_MAX} karakter olmalı")
     return text
 
@@ -91,7 +92,7 @@ def clean_group_values(raw: list[str], max_values: int) -> tuple[str, ...]:
     values = tuple(sorted({v.strip() for v in raw if v.strip()}))
     if len(values) > max_values:
         raise AppError("validation_error", 422, f"Grup başına en fazla {max_values} SSO değeri")
-    if any(len(v) > SSO_TEXT_MAX or any(ord(c) < 0x20 for c in v) for v in values):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if any(len(v) > SSO_TEXT_MAX or any(ord(c) < ASCII_SPACE for c in v) for v in values):
         raise AppError("validation_error", 422, "SSO değeri en fazla 200 karakter olmalı")
     return values
 

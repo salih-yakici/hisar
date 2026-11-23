@@ -9,10 +9,9 @@ from http import HTTPStatus
 
 from hisar_core.errors import AppError
 from hisar_core.permissions import ALL
-from modules.platform.adapters.keycloak_realm_users import RealmUserOps, realm_of
+from modules.platform.adapters.keycloak_realm_users import KEYCLOAK_PAGE, RealmUserOps, realm_of
 from modules.platform.domain.roles import AccessSources, TenantGroup, TenantRole, is_role
 
-PAGE = 200
 DISPLAY_NAME = "display_name"
 
 
@@ -94,11 +93,11 @@ class RealmRoleOps(RealmUserOps):
         out, first = [], 0
         while True:
             page = (await self._admin(realm, "GET", path, params={
-                "first": first, "max": PAGE, "briefRepresentation": "true"})).json()
+                "first": first, "max": KEYCLOAK_PAGE, "briefRepresentation": "true"})).json()
             out += page
-            if len(page) < PAGE:
+            if len(page) < KEYCLOAK_PAGE:
                 return out
-            first += PAGE
+            first += KEYCLOAK_PAGE
 
     async def user_roles(self, slug: str, subject: str) -> frozenset[str]:
         """Kişiye doğrudan verilmiş bileşik roller (sistem ve kurum)."""

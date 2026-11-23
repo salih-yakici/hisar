@@ -29,6 +29,8 @@ LETTERS = {"A": "a", "B": "be", "C": "ce", "Ç": "çe", "D": "de", "E": "e", "F"
            "P": "pe", "Q": "kü", "R": "re", "S": "se", "Ş": "şe", "T": "te", "U": "u", "Ü": "ü", "V": "ve",
            "W": "çift ve", "X": "iks", "Y": "ye", "Z": "ze"}
 VOWELS = set("AEIİOÖUÜ")
+SPELLED_MAX = 3                         # bundan uzun, ünlülü kısaltma kelime gibi okunur
+DAYS_MAX = 31
 READINGS = {"IP": "ay pi"}             # harf harf okunmayan yaygın kısaltmalar (genel; kuruma özgüsü sözlükte, S3)
 
 _L = "a-zçğıöşüâîû"                    # küçük harf (ek ve sıra sayısından sonraki kelime)
@@ -163,7 +165,7 @@ def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 DZ2 taban (ADR-094)
         case "abbr":
             if raw in READINGS:
                 return READINGS[raw]
-            if len(raw) > 3 and VOWELS & set(raw):  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if len(raw) > SPELLED_MAX and VOWELS & set(raw):
                 return None             # NATO, TÜBİTAK: kelime gibi okunur
             return " ".join(raw)        # büyük harf, boşluklu: model harfi kendisi doğru okur ("E F T")
     return None
@@ -171,7 +173,7 @@ def _speak(kind: str, raw: str) -> str | None:  # noqa: C901 DZ2 taban (ADR-094)
 
 def _date(day: str, month: str, year: str) -> str | None:
     d, m = int(day), int(month)
-    if not (1 <= m <= 12 and 1 <= d <= 31):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not (1 <= m <= len(MONTHS) and 1 <= d <= DAYS_MAX):
         return None
     return f"{cardinal(d)} {MONTHS[m - 1]} {cardinal(int(year))}"
 

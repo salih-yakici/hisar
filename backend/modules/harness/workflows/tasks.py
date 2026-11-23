@@ -12,6 +12,7 @@ from uuid import UUID
 
 from dbos import DBOS
 
+from hisar_core.durable import RETRY_TASK
 from hisar_core.errors import AppError
 from hisar_core.log import tenant_id_var
 from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED, TASK_ONCE_WORKFLOW, TASK_WORKFLOW
@@ -55,7 +56,7 @@ async def run_task(scheduled_at: datetime, context: Any) -> str:
                       str(ctx.get("event_id") or ""))
 
 
-@DBOS.step(retries_allowed=True, max_attempts=5, interval_seconds=5, backoff_rate=2)
+@DBOS.step(**RETRY_TASK)
 async def _reschedule(tenant_id: str) -> int:
     if _fire is None:
         raise RuntimeError("görev iş akışı bağlanmadı (apps.portal_api.main)")

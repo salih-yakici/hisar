@@ -14,9 +14,6 @@
     "case_in [FBT001]": 1,
     "case_in [FBT002]": 1
   },
-  "backend/apps/portal_api/api/harness/memory.py": {
-    "_out [PLR2004]": 1
-  },
   "backend/apps/portal_api/api/knowledge/documents.py": {
     "delete [FBT001]": 1,
     "delete [FBT002]": 1
@@ -46,11 +43,6 @@
   },
   "backend/apps/portal_api/main.py": {
     "create_app [PLR0915]": 1
-  },
-  "backend/apps/portal_api/views/embed.py": {
-    "clean_groups [PLR2004]": 1,
-    "clean_ttl [PLR2004]": 1,
-    "token_digest [PLR2004]": 1
   },
   "backend/apps/portal_api/views/embed_service.py": {
     "_meta [FBT001]": 1,
@@ -84,12 +76,6 @@
   "backend/hisar_core/objectstore.py": {
     "_Missing [N818]": 1
   },
-  "backend/hisar_core/sealedbox.py": {
-    "_private [PLR2004]": 1
-  },
-  "backend/hisar_core/secretbox.py": {
-    "SecretBox.__init__ [PLR2004]": 1
-  },
   "backend/migrations/versions/0018_tenant_billing.py": {
     "_stats [FBT001]": 1
   },
@@ -120,30 +106,15 @@
     "evaluate [FBT001]": 1
   },
   "backend/modules/connections/domain/api_tools.py": {
-    "manual_operation [PLR2004]": 1,
     "parse_spec [C901]": 1,
     "parse_spec [PLR0915]": 1
-  },
-  "backend/modules/connections/domain/mcp.py": {
-    "connection_slug [PLR2004]": 1
-  },
-  "backend/modules/connections/domain/oauth.py": {
-    "clean_scopes [PLR2004]": 1,
-    "safe_return [PLR2004]": 1
-  },
-  "backend/modules/connections/services/api_connections_service.py": {
-    "ApiConnectionsService.connect [PLR2004]": 1
   },
   "backend/modules/connections/services/mcp_identity.py": {
     "resolve_client [FBT001]": 1
   },
   "backend/modules/connections/services/mcp_service.py": {
     "McpService.connect [C901]": 1,
-    "McpService.connect [PLR2004]": 1,
     "McpService.review [FBT001]": 1
-  },
-  "backend/modules/connections/services/tool_rules_service.py": {
-    "ToolRulesService._resolve [PLR2004]": 1
   },
   "backend/modules/connections/workflows/team.py": {
     "bind [PLW0603]": 1
@@ -165,9 +136,6 @@
   "backend/modules/conversations/contract/services.py": {
     "FeedbackLoop.give [FBT001]": 1,
     "QuestionInsights.set [FBT001]": 1
-  },
-  "backend/modules/conversations/contract/threads.py": {
-    "clean_metadata [PLR2004]": 1
   },
   "backend/modules/conversations/domain/feedback.py": {
     "clean_feedback [FBT001]": 1
@@ -215,9 +183,6 @@
     "agent_checks [C901]": 1,
     "passed [FBT001]": 1
   },
-  "backend/modules/evaluation/domain/suggest.py": {
-    "_arg_patterns [PLR2004]": 1
-  },
   "backend/modules/evaluation/workflows/eval.py": {
     "bind [PLW0603]": 1
   },
@@ -249,8 +214,7 @@
     "PgTaskRepository.set_full_autonomy [FBT001]": 1
   },
   "backend/modules/harness/adapters/task_autonomy_db.py": {
-    "DbTaskAutonomy.finish [FBT001]": 1,
-    "DbTaskAutonomy.finish [PLR2004]": 1
+    "DbTaskAutonomy.finish [FBT001]": 1
   },
   "backend/modules/harness/adapters/webhooks_db.py": {
     "DbWebhooks.record [FBT001]": 2
@@ -262,14 +226,12 @@
   "backend/modules/harness/domain/autonomy.py": {
     "check [FBT001]": 1,
     "check [FBT002]": 1,
-    "check_full [FBT001]": 1,
-    "check_full [PLR2004]": 1
+    "check_full [FBT001]": 1
   },
   "backend/modules/harness/domain/policy.py": {
     "browser_tools_allowed [FBT001]": 1,
     "code_tools_allowed [FBT001]": 1,
     "task_auto [FBT001]": 1,
-    "task_auto [PLR2004]": 1,
     "write_mode [FBT001]": 2,
     "write_mode [FBT002]": 1
   },
@@ -278,8 +240,7 @@
     "compose [FBT002]": 1
   },
   "backend/modules/harness/domain/run.py": {
-    "parse_request [C901]": 1,
-    "parse_request [PLR2004]": 1
+    "parse_request [C901]": 1
   },
   "backend/modules/harness/domain/run_stream.py": {
     "chat_body [FBT001]": 1
@@ -288,14 +249,7 @@
     "seal_step [FBT001]": 1,
     "seal_step [FBT002]": 1
   },
-  "backend/modules/harness/domain/tasks.py": {
-    "clean [PLR2004]": 1
-  },
-  "backend/modules/harness/domain/thread_run.py": {
-    "parse_thread_run [PLR2004]": 2
-  },
   "backend/modules/harness/domain/tool_result.py": {
-    "_list_length [PLR2004]": 1,
     "classify [FBT001]": 1,
     "classify [FBT002]": 1
   },
@@ -340,13 +294,6 @@
     "BrowserTools.finish [FBT002]": 1,
     "BrowserTools.scoped [FBT001]": 1,
     "ScopedBrowser.__init__ [FBT001]": 1
-  },
-  "backend/modules/harness/services/caller_service.py": {
-    "_level [PLR2004]": 1,
-    "_user [PLR2004]": 1
-  },
-  "backend/modules/harness/services/code_tools.py": {
-    "_size [PLR2004]": 1
   },
   "backend/modules/harness/services/engine.py": {
     "AgentEngine.run [C901]": 1,
@@ -401,8 +348,7 @@
     "ToolSetup.mcp_bindings [FBT001]": 1,
     "ToolSetup.mcp_bindings [FBT002]": 1,
     "ToolSetup.rank [FBT001]": 1,
-    "ToolSetup.rank [FBT002]": 1,
-    "ToolSetup.search_reserve [PLR2004]": 1
+    "ToolSetup.rank [FBT002]": 1
   },
   "backend/modules/harness/services/toolbox.py": {
     "Toolbox.run [C901]": 1,
@@ -410,8 +356,7 @@
     "Toolbox.run [FBT002]": 1
   },
   "backend/modules/harness/services/write_gate.py": {
-    "WriteGate.awrap_tool_call [C901]": 1,
-    "needs_plan_approval [PLR2004]": 1
+    "WriteGate.awrap_tool_call [C901]": 1
   },
   "backend/modules/harness/workflows/runs.py": {
     "bind [PLW0603]": 1
@@ -433,11 +378,7 @@
   "backend/modules/inference/domain/catalog.py": {
     "_audio_spec [FBT001]": 1,
     "parse [C901]": 1,
-    "parse [PLR0915]": 1,
-    "parse [PLR2004]": 1
-  },
-  "backend/modules/inference/domain/pricing.py": {
-    "clean_price [PLR2004]": 1
+    "parse [PLR0915]": 1
   },
   "backend/modules/knowledge/adapters/dbos_ingest_queue.py": {
     "DbosIngestQueue.positions [BLE001]": 1
@@ -452,9 +393,6 @@
     "PgVectorIndex.replace [FBT002]": 1,
     "PgVectorIndex.set_active [FBT001]": 1
   },
-  "backend/modules/knowledge/adapters/s3_documents.py": {
-    "S3ObjectStore.document_objects [PLR2004]": 1
-  },
   "backend/modules/knowledge/contract/core.py": {
     "CollectionRepository.create [FBT001]": 1,
     "CollectionRepository.create [FBT002]": 1,
@@ -468,22 +406,17 @@
   "backend/modules/knowledge/domain/chunking.py": {
     "chunk [C901]": 1
   },
-  "backend/modules/knowledge/domain/documents/parsers/headings.py": {
-    "heading_level [PLR2004]": 1
-  },
   "backend/modules/knowledge/domain/documents/parsers/office.py": {
     "parse_docx [BLE001]": 1,
     "parse_pptx [BLE001]": 1,
     "parse_xlsx [BLE001]": 1
   },
   "backend/modules/knowledge/domain/documents/parsers/pdf.py": {
-    "_open [BLE001]": 1,
-    "_page_lines [PLR2004]": 2
+    "_open [BLE001]": 1
   },
   "backend/modules/knowledge/domain/documents/parsers/structure.py": {
     "_Builder._flush_footnotes [FBT001]": 1,
     "_Builder._flush_footnotes [FBT002]": 1,
-    "_Builder._inline_title [PLR2004]": 1,
     "_Builder._line [C901]": 1
   },
   "backend/modules/knowledge/ports.py": {
@@ -499,9 +432,6 @@
     "DocumentsService.delete [FBT001]": 1,
     "DocumentsService.delete [FBT002]": 1,
     "DocumentsService.upload [C901]": 1
-  },
-  "backend/modules/marketplace/domain/package.py": {
-    "build_package [PLR2004]": 2
   },
   "backend/modules/platform/adapters/call_keys.py": {
     "KeyIssuer.create_chat_key [FBT001]": 1,
@@ -520,8 +450,7 @@
   },
   "backend/modules/platform/adapters/keycloak_realm_users.py": {
     "RealmUserOps.ensure_user [FBT001]": 1,
-    "RealmUserOps.ensure_user [FBT002]": 1,
-    "RealmUserOps.system_roles [PLR2004]": 1
+    "RealmUserOps.ensure_user [FBT002]": 1
   },
   "backend/modules/platform/adapters/litellm_admin.py": {
     "LiteLLMAdmin.create_chat_key [FBT001]": 1,
@@ -529,8 +458,7 @@
     "LiteLLMAdmin.create_embed_key [FBT001]": 1
   },
   "backend/modules/platform/adapters/pg_approvals.py": {
-    "PgApprovals.list [FBT001]": 1,
-    "PgApprovals.save_rules [PLR2004]": 1
+    "PgApprovals.list [FBT001]": 1
   },
   "backend/modules/platform/adapters/pg_sso.py": {
     "PgSsoRepository.review [FBT001]": 1,
@@ -552,30 +480,12 @@
     "PendingApproval [N818]": 1
   },
   "backend/modules/platform/contract/guardrails.py": {
-    "_clean_rule [PLR2004]": 3,
-    "iban_valid [PLR2004]": 2,
-    "preview [C901]": 1,
-    "tckn_valid [PLR2004]": 1
+    "preview [C901]": 1
   },
   "backend/modules/platform/domain/litellm_gate.py": {
     "Denied [N818]": 1,
     "_model_write [FBT001]": 1,
     "check [C901]": 1
-  },
-  "backend/modules/platform/domain/login.py": {
-    "safe_next [PLR2004]": 1
-  },
-  "backend/modules/platform/domain/sso.py": {
-    "_claim [PLR2004]": 1,
-    "_public_url [PLR2004]": 1,
-    "clean_draft [PLR2004]": 2
-  },
-  "backend/modules/platform/domain/sso_groups.py": {
-    "_clean_text [PLR2004]": 1,
-    "clean_group_values [PLR2004]": 1
-  },
-  "backend/modules/platform/domain/tenant.py": {
-    "normalize_company_name [PLR2004]": 1
   },
   "backend/modules/platform/ports/core.py": {
     "ApiKeyGateway.create_chat_key [FBT001]": 1,
@@ -603,14 +513,7 @@
     "NotificationService.send [C901]": 1
   },
   "backend/modules/platform/services/ops_console.py": {
-    "OpsConsoleService.mcp_review [FBT001]": 1,
-    "_reason [PLR2004]": 1
-  },
-  "backend/modules/platform/services/ops_limits.py": {
-    "_reason [PLR2004]": 1
-  },
-  "backend/modules/platform/services/ops_sso.py": {
-    "_note [PLR2004]": 1
+    "OpsConsoleService.mcp_review [FBT001]": 1
   },
   "backend/modules/platform/services/roles.py": {
     "RolesService.delete [FBT001]": 1
@@ -627,11 +530,7 @@
   },
   "backend/modules/sandbox/contract.py": {
     "Sandboxes.open [FBT001]": 1,
-    "Sandboxes.open [FBT002]": 1,
-    "clean_domain [PLR2004]": 1
-  },
-  "backend/modules/sandbox/domain/egress.py": {
-    "connect_target [PLR2004]": 1
+    "Sandboxes.open [FBT002]": 1
   },
   "backend/modules/sandbox/domain/k8s.py": {
     "template [FBT001]": 2,
@@ -642,14 +541,9 @@
     "warm_pool [FBT001]": 2,
     "warm_pool [FBT002]": 2
   },
-  "backend/modules/sandbox/domain/spec.py": {
-    "workspace_path [PLR2004]": 1
-  },
   "backend/modules/sandbox/services/agent_sessions.py": {
-    "AgentSandboxSessions._ns [PLR2004]": 2,
     "AgentSandboxSessions._resume_browser [FBT001]": 1,
     "AgentSandboxSessions._workspace [FBT001]": 1,
-    "AgentSandboxSessions.exec [PLR2004]": 1,
     "AgentSandboxSessions.open [FBT001]": 1,
     "AgentSandboxSessions.open [FBT002]": 1
   },
@@ -660,8 +554,7 @@
     "PgPublishRulesRepository.save [FBT001]": 1
   },
   "backend/modules/studio/contract/definition.py": {
-    "Definition.validated [C901]": 1,
-    "VoiceChannel.validated [PLR2004]": 2
+    "Definition.validated [C901]": 1
   },
   "backend/modules/studio/contract/embeds.py": {
     "clean_settings [FBT001]": 1,
@@ -678,15 +571,11 @@
     "AssistantPublishing.save_publish_rules [FBT001]": 1,
     "GeneralAssistant.save [FBT001]": 1
   },
-  "backend/modules/studio/domain/assistant.py": {
-    "slug_base [PLR2004]": 1
-  },
   "backend/modules/studio/domain/dependencies.py": {
     "definition_issues [C901]": 1
   },
   "backend/modules/studio/domain/publish.py": {
-    "clean_rules [FBT001]": 1,
-    "clean_rules [PLR2004]": 1
+    "clean_rules [FBT001]": 1
   },
   "backend/modules/studio/domain/wait_phrases.py": {
     "clean_phrases [FBT001]": 1,
@@ -728,22 +617,9 @@
     "Speech.synthesize [FBT001]": 1,
     "Speech.synthesize [FBT002]": 1
   },
-  "backend/modules/voice/domain/calls.py": {
-    "_pair.ms [PLR2004]": 1,
-    "_total [PLR2004]": 1,
-    "parse_latency_parts [PLR2004]": 1,
-    "parse_summary [PLR2004]": 2,
-    "parse_turns [PLR2004]": 1
-  },
-  "backend/modules/voice/domain/library.py": {
-    "clean_draft [PLR2004]": 4,
-    "parse_token [PLR2004]": 1
-  },
   "backend/modules/voice/domain/normalize.py": {
-    "_date [PLR2004]": 1,
     "_lexicon_pattern.alt [FBT001]": 1,
-    "_speak [C901]": 1,
-    "_speak [PLR2004]": 1
+    "_speak [C901]": 1
   },
   "backend/modules/voice/domain/watermark.py": {
     "channel [FBT001]": 1
@@ -755,17 +631,13 @@
     "SpeechService._clone_record [FBT001]": 1,
     "SpeechService._prepare [FBT001]": 1,
     "SpeechService.synthesize [FBT001]": 1,
-    "SpeechService.synthesize [FBT002]": 1,
-    "rechunk [PLR2004]": 1
+    "SpeechService.synthesize [FBT002]": 1
   },
   "backend/modules/voice/workflows/batch.py": {
     "bind [PLW0603]": 1
   },
   "backend/modules/voice/workflows/call.py": {
     "bind [PLW0603]": 1
-  },
-  "backend/scripts/db_roles.py": {
-    "modules_of [PLR2004]": 1
   },
   "backend/tests/agent_service/api/test_chat_api.py": {
     "FakeLiteLLM.__call__ [C901]": 1

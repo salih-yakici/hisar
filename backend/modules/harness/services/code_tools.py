@@ -27,6 +27,7 @@ log = logging.getLogger("hisar.agent")
 
 CODE_TOOLS = ("run_code", "write_file", "read_file", "list_files")
 OUTPUT_DIR = "output"
+KIB = 1024
 CODE_MAX = 40_000
 READ_TEXT_MAX = 20_000
 WRITE_MAX = 2_000_000
@@ -259,4 +260,4 @@ def _rel(path: object) -> str:
 
 
 def _size(n: int) -> str:
-    return f"{n} B" if n < 1024 else f"{n / 1024:.1f} KB" if n < 1024 * 1024 else f"{n / 1024 / 1024:.1f} MB"  # noqa: PLR2004 DZ2 taban (ADR-094)
+    return f"{n} B" if n < KIB else f"{n / KIB:.1f} KB" if n < KIB * KIB else f"{n / KIB / KIB:.1f} MB"

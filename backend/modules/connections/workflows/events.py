@@ -9,6 +9,7 @@ from uuid import UUID
 from dbos import DBOS
 from dbos._error import DBOSMaxStepRetriesExceeded
 
+from hisar_core.durable import RETRY_OUTBOX
 from hisar_core.errors import AppError
 from modules.connections.contract import ON_USER_REMOVED
 from modules.connections.workflows import team
@@ -16,8 +17,7 @@ from modules.connections.workflows import team
 log = logging.getLogger("hisar.connections")
 
 
-@DBOS.step(retries_allowed=True, max_attempts=6, interval_seconds=10, backoff_rate=2,
-           should_retry=lambda exc: isinstance(exc, AppError))
+@DBOS.step(**RETRY_OUTBOX, should_retry=lambda exc: isinstance(exc, AppError))
 async def _forget(tenant_id: str, subject: str) -> int:
     service = team.bound()
     return await service.forget_user(UUID(tenant_id), subject)

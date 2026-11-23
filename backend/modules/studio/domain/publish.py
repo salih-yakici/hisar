@@ -13,6 +13,7 @@ from modules.platform.contract import ChangeRequest
 from modules.studio.contract import PublishRules, RuleResult, Skill, SkillUpdate, from_snapshot
 
 NOTE_MAX = 500
+SCORE_MAX = 100             # değerlendirme skoru yüzde
 
 
 def skill_updates(selected: tuple[str, ...], available: Mapping[str, Skill],
@@ -63,7 +64,7 @@ def clean_note(raw: str | None) -> str:
 
 
 def clean_rules(min_eval_score: int | None, require_eval: bool) -> tuple[int | None, bool]:  # noqa: FBT001 DZ2 taban (ADR-094)
-    if min_eval_score is not None and not 0 <= min_eval_score <= 100:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if min_eval_score is not None and not 0 <= min_eval_score <= SCORE_MAX:
         raise AppError("validation_error", 422, "Asgari skor 0–100 arası olmalı")
     return min_eval_score, bool(require_eval)
 

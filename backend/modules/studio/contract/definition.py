@@ -21,6 +21,8 @@ SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$")
 PROMPT_MAX = 20000
 NAME_MAX = 80
 DESCRIPTION_MAX = 500
+VOICE_ID_MAX, VOICE_LINE_MAX = 40, 300                        # ses kanalı: ses kimliği, açılış / devir cümlesi
+SILENCE_MIN_S, SILENCE_MAX_S, CALL_MAX_MINUTES = 5, 120, 30
 MAX_TOOL_CALLS = 64                # tavan; koşuda kurumun agent_max_turns kısıtı da ayrıca keser (TB1.3)
 DEFAULT_TOOL_CALLS = 8             # kayıtlı tanımların varsayılanı (parmak izi değişmesin)
 MAX_SKILLS = 100                   # tavan (şablon, paket, koşu); kurumun sınırı `skills_per_assistant` (KA)
@@ -83,10 +85,12 @@ class VoiceChannel:
         gecikmesi 0–10 sn (0,5'lik adım)."""
         voice = self.voice.strip()
         greeting, handoff = (" ".join(unicodedata.normalize("NFC", x).split()) for x in (self.greeting, self.handoff))
-        if not 1 <= len(voice) <= 40 or len(greeting) > 300 or len(handoff) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError("validation_error", 422, "Ses kanalı: ses 1–40, cümleler en çok 300 karakter")
-        if not 5 <= self.silence_s <= 120 or not 1 <= self.max_minutes <= 30:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise AppError("validation_error", 422, "Ses kanalı: sessizlik 5–120 sn, süre 1–30 dk")
+        if not 1 <= len(voice) <= VOICE_ID_MAX or len(greeting) > VOICE_LINE_MAX or len(handoff) > VOICE_LINE_MAX:
+            raise AppError("validation_error", 422,
+                           f"Ses kanalı: ses 1–{VOICE_ID_MAX}, cümleler en çok {VOICE_LINE_MAX} karakter")
+        if not SILENCE_MIN_S <= self.silence_s <= SILENCE_MAX_S or not 1 <= self.max_minutes <= CALL_MAX_MINUTES:
+            raise AppError("validation_error", 422, f"Ses kanalı: sessizlik {SILENCE_MIN_S}–{SILENCE_MAX_S} sn, "
+                                                    f"süre 1–{CALL_MAX_MINUTES} dk")
         if not 0 <= self.filler_after_s <= FILLER_AFTER_MAX or (self.filler_after_s * 2) % 1:
             raise AppError("validation_error", 422, "Ses kanalı: ara cümle gecikmesi 0–10 sn, 0,5 sn adımla")
         items = tuple(dict.fromkeys(x for x in (" ".join(unicodedata.normalize("NFC", c).split())

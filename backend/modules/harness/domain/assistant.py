@@ -10,6 +10,7 @@ from modules.studio.contract import Definition, Delegate, Skill, compose_system_
 ASSISTANT_PREFIX = "assistant:"
 AGENT_PREFIX = "agent:"                       # pazaryerinden kurulu ajan (MP MK5); içeride tam kimlikle (adım 4 D2)
 AGENT_ID_PREFIXES = (ASSISTANT_PREFIX, AGENT_PREFIX)
+AGENT_ID_MAX = 120                            # `assistant:<kısa ad>[@vN]` / `agent:<kurulum>` dizesi
 
 
 def agent_id(slug: str) -> str:

@@ -46,10 +46,13 @@ class PathError(ValueError):
     pass
 
 
+WORKSPACE_PATH_MAX = 300
+
+
 def workspace_path(path: str) -> str:
     """Kullanıcı / model yolu → /workspace altında mutlak yol. Dışarı çıkış (.., mutlak başka yer) reddedilir."""
     raw = (path or "").strip()
-    if not raw or "\x00" in raw or len(raw) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not raw or "\x00" in raw or len(raw) > WORKSPACE_PATH_MAX:
         raise PathError("Geçersiz yol")
     joined = raw if raw.startswith("/") else posixpath.join(WORKSPACE, raw)
     norm = posixpath.normpath(joined)

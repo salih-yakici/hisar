@@ -11,6 +11,7 @@ _PATTERNS = [
     (re.compile(r"^\d+\.\d+(\.\d+)*\.?\s+\S"), 3),
 ]
 MAX_HEADING_CHARS = 120
+NUMBERED_LEVEL = 3          # `1.2.3` biçimi: düzey noktaların sayısından (2 + nokta)
 
 
 def heading_level(line: str) -> int | None:
@@ -19,7 +20,7 @@ def heading_level(line: str) -> int | None:
         return None
     for pattern, level in _PATTERNS:
         if pattern.match(line):
-            if level == 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if level == NUMBERED_LEVEL:
                 return 2 + line.split()[0].rstrip(".").count(".")
             return level
     return None

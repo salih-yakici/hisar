@@ -11,12 +11,13 @@ import uuid
 from dataclasses import dataclass, field
 
 from hisar_core.errors import AppError
-from modules.harness.domain.assistant import AGENT_ID_PREFIXES
+from modules.harness.domain.assistant import AGENT_ID_MAX, AGENT_ID_PREFIXES
 from modules.harness.domain.decision import parse as parse_decision
 from modules.harness.domain.decision import wire
 from modules.harness.domain.run import CONTENT_MAX, MESSAGES_MAX, Run, end_user_of
 
 STRATEGIES = ("reject", "enqueue")
+WEBHOOK_URL_MAX = 2000      # koşu başına webhook adresi (biçimi webhook kuralı denetler)
 _ACCEPTED = frozenset({"assistant_id", "input", "command", "metadata", "context", "stream_mode", "multitask_strategy",
                        "webhook"})
 _OFF_BY_DEFAULT = frozenset({"stream_subgraphs", "stream_resumable"})
@@ -45,7 +46,7 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
     if unsupported:
         raise AppError("validation_error", 422, f"Desteklenmeyen alan: {sorted(unsupported)[0]}")
     assistant = payload.get("assistant_id")
-    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES) or len(assistant) > 120:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not isinstance(assistant, str) or not assistant.startswith(AGENT_ID_PREFIXES) or len(assistant) > AGENT_ID_MAX:
         raise AppError("assistant_not_found", 404, "Asistan bulunamadı")
     strategy = payload.get("multitask_strategy") or "reject"
     if strategy not in STRATEGIES:
@@ -55,7 +56,7 @@ def parse_thread_run(payload: object) -> ThreadRunRequest:
         raise AppError("validation_error", 422, "metadata ve context nesne olmalı")
     end_user = end_user_of(metadata.get("user_id"))
     webhook = payload.get("webhook")
-    if webhook is not None and (not isinstance(webhook, str) or not 0 < len(webhook) <= 2000):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if webhook is not None and (not isinstance(webhook, str) or not 0 < len(webhook) <= WEBHOOK_URL_MAX):
         raise AppError("validation_error", 422, "webhook: adres")
     command = payload.get("command")
     decision = _decision(command) if command is not None else None

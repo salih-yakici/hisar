@@ -19,6 +19,7 @@ from modules.evaluation.domain.cases import (
 from modules.evaluation.domain.checks import flat_steps
 
 SUGGEST_ROLE = "strong"          # model rolü (kural 3)
+PATTERN_FIELDS_MAX = 3           # araç çağrısından önerilen en çok argüman örüntüsü
 SUGGEST_MIN_CHARS = 120          # bundan kısası tek başına soru taşımaz (başlık, tek satır); kısa madde yeter
 
 
@@ -114,7 +115,7 @@ def _arg_patterns(args: dict, limit: int) -> dict[str, str]:
     sayısını geçmesin); en çok 3 alan."""
     out: dict[str, str] = {}
     for key, value in args.items():
-        if len(out) >= 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
+        if len(out) >= PATTERN_FIELDS_MAX:
             break
         if isinstance(value, bool):
             out[str(key)[:60]] = f"mantıksal:={str(value).lower()}"

@@ -26,13 +26,11 @@ from modules.voice.api.batch_schemas import (
     detail_out,
     item_out,
 )
-from modules.voice.api.public import read_upload
+from modules.voice.api.public import FILE_UPLOAD_OPENAPI, read_upload
 from modules.voice.contract import Batch, BatchChannel, Batches, BatchStatus
 from modules.voice.domain.batches import results_csv
 
 router = APIRouter(prefix="/voice/batches")
-_UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-    "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}}}}}}
 
 
 class PortalBatchOut(BatchOut):
@@ -81,7 +79,7 @@ async def get(batch_id: UUID, principal: Principal = Depends(current_principal),
     return _named(out, b, principal, await people(scope, principal))
 
 
-@router.post("/{batch_id}/files", response_model=BatchItemOut, status_code=201, openapi_extra=_UPLOAD)
+@router.post("/{batch_id}/files", response_model=BatchItemOut, status_code=201, openapi_extra=FILE_UPLOAD_OPENAPI)
 async def add_file(batch_id: UUID, request: Request, principal: Principal = Depends(current_principal),
                    service: Batches = Depends(get_batches), limits: TenantLimits = Depends(get_voice_limits)):
     """Dosya sınırı kurum kısıtı `stt_file_max_bytes` (gövde okunmadan Content-Length ile)."""

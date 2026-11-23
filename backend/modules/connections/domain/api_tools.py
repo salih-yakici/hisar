@@ -28,6 +28,7 @@ OPERATIONS_MAX = 500                 # ayrıştırmada; kayıtta kısıt (api_op
 DESCRIPTION_MIN = 40                 # docs/07: uç yolu modele bir şey söylemez
 DESCRIPTION_MAX = 1000
 SCHEMA_MAX_BYTES = 20_000            # tek aracın girdi şeması (modele giden)
+PATH_MAX = 300                       # uç yolu (sorgusuz)
 REF_DEPTH = 6                        # iç içe $ref zinciri
 STRUCTURE_DEPTH = 30
 PARAM_LOCATIONS = ("path", "query")
@@ -244,8 +245,8 @@ def manual_operation(raw: dict) -> Operation:
     if method not in METHODS:
         raise AppError("api_spec_invalid", 422, f"Yöntem: {', '.join(m.upper() for m in METHODS)}")
     path = str(raw.get("path") or "").strip()
-    if not path.startswith("/") or len(path) > 300 or any(c in path for c in "?# \\"):  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise AppError("api_spec_invalid", 422, "Yol / ile başlamalı; sorgu ve boşluk içermemeli (≤ 300)")
+    if not path.startswith("/") or len(path) > PATH_MAX or any(c in path for c in "?# \\"):
+        raise AppError("api_spec_invalid", 422, f"Yol / ile başlamalı; sorgu ve boşluk içermemeli (≤ {PATH_MAX})")
     description = " ".join(str(raw.get("description") or "").split())
     if not DESCRIPTION_MIN <= len(description) <= DESCRIPTION_MAX:
         raise AppError("api_spec_invalid", 422,

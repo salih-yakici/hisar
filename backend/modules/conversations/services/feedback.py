@@ -20,7 +20,7 @@ from modules.conversations.contract import Candidate, CandidateStatus, Feedback,
 from modules.conversations.domain.feedback import (
     CANDIDATE_TAG,
     CANDIDATES_LIMIT,
-    NOTE_MAX,
+    FEEDBACK_NOTE_MAX,
     SHARED_ANSWER_MAX,
     SHARED_QUESTION_MAX,
     clean_feedback,
@@ -63,7 +63,7 @@ class FeedbackService:
                 asked = messages.get(seq - 1)
                 question = _mask(mask, asked.content if asked else "", SHARED_QUESTION_MAX)
                 answer = _mask(mask, message.content, SHARED_ANSWER_MAX)
-            fb = replace(fb, note=_mask(mask, fb.note, NOTE_MAX) if fb.note else None)
+            fb = replace(fb, note=_mask(mask, fb.note, FEEDBACK_NOTE_MAX) if fb.note else None)
             await uow.feedback.upsert(user_id, conversation.id, seq, conversation.target, fb, question, answer,
                                       message.sources)
             if fb.share:

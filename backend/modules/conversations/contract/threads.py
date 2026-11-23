@@ -14,6 +14,7 @@ from uuid import UUID
 
 THREAD_SORTS = ("created_at", "updated_at")
 METADATA_MAX_CHARS = 4096                 # göç 0050 CHECK ile aynı
+METADATA_KEY_MAX = 64
 
 
 @dataclass(frozen=True)
@@ -77,7 +78,7 @@ def clean_metadata(raw: object) -> dict:
     ≤ METADATA_MAX_CHARS. Uymazsa ValueError (çağıran 422'ye çevirir)."""
     if raw is None:
         return {}
-    if not isinstance(raw, dict) or any(not isinstance(k, str) or not 0 < len(k) <= 64 for k in raw):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not isinstance(raw, dict) or any(not isinstance(k, str) or not 0 < len(k) <= METADATA_KEY_MAX for k in raw):
         raise ValueError("metadata düz bir nesne olmalı")
     if any(v is not None and not isinstance(v, str | int | float | bool) for v in raw.values()):
         raise ValueError("metadata değerleri metin, sayı ya da mantıksal olmalı")

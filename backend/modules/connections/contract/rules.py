@@ -25,7 +25,7 @@ AUTO_CHANNELS = ("task",)          # `auto` yalnızca otonom görevde
 CHANNELS = ("portal", "api", "embed", "preview", "eval", "task", "voice")
 ALL_TOOLS = "*"
 CONDITIONS_MAX = 10
-NAME_MAX, MESSAGE_MAX, FIELD_MAX, VALUE_MAX, LIST_MAX = 80, 300, 120, 200, 50
+RULE_NAME_MAX, MESSAGE_MAX, FIELD_MAX, VALUE_MAX, LIST_MAX = 80, 300, 120, 200, 50
 _MISSING = object()
 
 

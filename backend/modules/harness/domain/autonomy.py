@@ -6,6 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from modules.harness.domain.tasks import AUTONOMOUS
+
 
 @dataclass(frozen=True)
 class AutoTool:
@@ -98,7 +100,7 @@ def check(tools: list[AutoTool], facts: EvalFacts | None, limits: Thresholds, no
 def check_full(history: History, limits: FullThresholds, org_on: bool, platform_on: bool,  # noqa: FBT001 DZ2 taban (ADR-094)
                now: datetime) -> list[GateCheck]:
     """Kademe 4'ün ek satırları: kademe 3'teki gerçek geçmiş ve kurumun izni."""
-    if history.level < 3 or history.since is None:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if history.level < AUTONOMOUS or history.since is None:
         past = GateCheck("history", False, "Görev kademe 3'te değil")
     else:
         days = (now - history.since).days

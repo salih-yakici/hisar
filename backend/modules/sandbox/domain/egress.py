@@ -79,10 +79,13 @@ def proxy_token(header: str | None) -> str | None:
     return password if user == PROXY_USER and password else None
 
 
+REQUEST_LINE_PARTS = 3      # yöntem, hedef, sürüm
+
+
 def connect_target(request_line: str) -> tuple[str, int] | None:
     """`CONNECT host:443 HTTP/1.1` → (host, port). Başka yöntem ya da biçim → None."""
     parts = request_line.strip().split(" ")
-    if len(parts) != 3 or parts[0] != "CONNECT" or not parts[2].startswith("HTTP/1."):  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(parts) != REQUEST_LINE_PARTS or parts[0] != "CONNECT" or not parts[2].startswith("HTTP/1."):
         return None
     host, sep, port = parts[1].rpartition(":")
     if not sep or not port.isdigit() or not host or host.startswith("["):

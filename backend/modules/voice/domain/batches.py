@@ -8,9 +8,10 @@ from zoneinfo import ZoneInfo
 
 from hisar_core.errors import AppError
 from modules.voice.contract import BATCH_QUESTIONS_MAX, SENTIMENTS, BatchDraft
+from modules.voice.domain.call_analysis import SUMMARY_MAX
 
-NAME_MAX, QUESTION_MAX = 80, 200
-TOPICS_MAX, SUMMARY_MAX, ANSWER_MAX = 5, 1200, 400
+BATCH_NAME_MAX, QUESTION_MAX = 80, 200
+TOPICS_MAX, ANSWER_MAX = 5, 400
 LANGUAGES = ("tr", "en")
 
 
@@ -18,8 +19,8 @@ def clean_draft(draft: BatchDraft) -> BatchDraft:
     name = " ".join(draft.name.split())
     questions = tuple(q for q in (" ".join(q.split()) for q in draft.questions) if q)
     issues = []
-    if not 1 <= len(name) <= NAME_MAX:
-        issues.append({"field": "name", "issue": f"1–{NAME_MAX} karakter"})
+    if not 1 <= len(name) <= BATCH_NAME_MAX:
+        issues.append({"field": "name", "issue": f"1–{BATCH_NAME_MAX} karakter"})
     if len(questions) > BATCH_QUESTIONS_MAX:
         issues.append({"field": "questions", "issue": f"en çok {BATCH_QUESTIONS_MAX} soru"})
     if any(len(q) > QUESTION_MAX for q in questions):

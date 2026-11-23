@@ -21,6 +21,8 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from hisar_core.secretbox import SECRET_MIN_CHARS
+
 _INFO = b"hisar-sealedbox-v1"
 _RAW = serialization.Encoding.Raw
 
@@ -38,8 +40,8 @@ def _unb64(text: str) -> bytes:
 
 
 def _private(secret: str) -> X25519PrivateKey:
-    if len(secret) < 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise ValueError("mühür sırrı en az 32 karakter olmalı")
+    if len(secret) < SECRET_MIN_CHARS:
+        raise ValueError(f"mühür sırrı en az {SECRET_MIN_CHARS} karakter olmalı")
     return X25519PrivateKey.from_private_bytes(hashlib.sha256(secret.encode()).digest())
 
 

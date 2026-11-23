@@ -28,6 +28,7 @@ _CLAUSE_END = re.compile(r"[.,;:!?…]['’”\")]*$")
 _SENTENCE_END = re.compile(r"[.!?…:]['’”\")]*$")
 TITLE_MAX_CHARS = 120
 TITLE_MAX_LINES = 3
+INLINE_TITLE_MAX = 80        # madde numarasıyla aynı satırdaki başlık
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,7 @@ class _Builder:
 
     @staticmethod
     def _inline_title(rest: str) -> bool:
-        return len(rest) <= 80 and not rest.startswith("(") and not _CLAUSE_END.search(rest)  # noqa: PLR2004 DZ2 taban (ADR-094)
+        return len(rest) <= INLINE_TITLE_MAX and not rest.startswith("(") and not _CLAUSE_END.search(rest)
 
     def _only_annotations(self) -> bool:
         return all(_ANNOTATION.match(p.text.strip()) for p in self.pending)

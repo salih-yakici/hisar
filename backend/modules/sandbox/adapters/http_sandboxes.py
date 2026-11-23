@@ -13,7 +13,6 @@ from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
-AUDIENCE = "sandbox-service"
 # sandbox-service'in aktarılan kodları (ADR-095 aktarım kuralı); gerisi sandbox_unavailable 502
 SANDBOX_ERRORS = {"sandbox_busy": 429, "browser_not_configured": 409, "sandbox_session_not_found": 404,
                   "sandbox_file_not_found": 404, "sandbox_file_too_large": 413, "sandbox_write_failed": 422,

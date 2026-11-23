@@ -13,6 +13,7 @@ from enum import StrEnum
 # Yerleşik araçların boş sonuç metinleri (toolbox.py)
 BUILTIN_EMPTY = frozenset({"Sonuç yok.", "Hazır doküman yok.", "Erişilebilir koleksiyon yok.", "Sonuç boş.",
                            "Doküman boş."})
+LIST_SEARCH_DEPTH = 3       # liste alanı en çok bu derinlikte aranır
 _LIST_KEYS = ("issues", "results", "items", "values", "records", "rows", "nodes", "pages", "documents", "entries",
               "data", "resources")
 
@@ -64,7 +65,7 @@ def _list_length(value: object, depth: int) -> int | None:
     """Bilinen liste alanı (issues, results…) ya da üst düzey liste → uzunluk; tanınmazsa None."""
     if isinstance(value, list):
         return len(value)
-    if not isinstance(value, dict) or depth > 3:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not isinstance(value, dict) or depth > LIST_SEARCH_DEPTH:
         return None
     for key in _LIST_KEYS:
         if key in value:

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from modules.harness.contract import Channel
+from modules.harness.domain.tasks import AUTONOMOUS, FULL
 
 Decision = Literal["allow", "approve", "dry_run", "deny"]
 ToolKind = Literal["read", "write"]
@@ -69,7 +70,7 @@ def task_auto(channel: Channel, task_level: int, rule_auto: bool, per_user: bool
     `deny` / `approve` kuralı eşleştiyse buraya gelinmez (çağıran). Bütçe ve tekrar koruması çağıranda."""
     if channel != Channel.TASK or not per_user:
         return False
-    return task_level == 4 or (task_level == 3 and rule_auto)  # noqa: PLR2004 DZ2 taban (ADR-094)
+    return task_level == FULL or (task_level == AUTONOMOUS and rule_auto)
 
 
 def auto_approved(channel: Channel, api_write: str, auto_tools: tuple[str, ...], tool: str) -> bool:

@@ -8,10 +8,12 @@ from hisar_core.errors import AppError
 from hisar_core.text import slugify
 from modules.studio.contract import DESCRIPTION_MAX, NAME_MAX, RESERVED_SLUGS, Assistant
 
+ASSISTANT_SLUG_MIN = 3
+
 
 def slug_base(name: str) -> str:
     slug = slugify(name)[:44].strip("-")
-    slug = slug if len(slug) >= 3 else f"asistan-{slug}".strip("-")  # noqa: PLR2004 DZ2 taban (ADR-094)
+    slug = slug if len(slug) >= ASSISTANT_SLUG_MIN else f"asistan-{slug}".strip("-")
     return f"{slug}-1" if slug in RESERVED_SLUGS else slug
 
 

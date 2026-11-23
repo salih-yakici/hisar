@@ -18,10 +18,13 @@ class SecretBoxError(Exception):
     """Çözülemedi: yanlış anahtar, bozuk ya da başka işe ait metin."""
 
 
+SECRET_MIN_CHARS = 32         # sır SHA-256 ile anahtara iner; kısa sır kaba kuvvete açık
+
+
 class SecretBox:
     def __init__(self, secret: str) -> None:
-        if len(secret) < 32:  # noqa: PLR2004 DZ2 taban (ADR-094)
-            raise ValueError("RUNS_KEY_SECRET en az 32 karakter olmalı")
+        if len(secret) < SECRET_MIN_CHARS:
+            raise ValueError(f"RUNS_KEY_SECRET en az {SECRET_MIN_CHARS} karakter olmalı")
         self._aead = AESGCM(hashlib.sha256(secret.encode()).digest())
 
     def seal(self, plain: str, aad: str) -> str:

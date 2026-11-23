@@ -216,6 +216,7 @@ async def _collect(stream: AudioStream) -> bytes:
 
 # Akış parçası: ilki kısa (ilk ses hemen; ~0,2 sn), sonrakiler ~0,5 sn (filigran parça başına; çalan sesten hızlı)
 FIRST_S, NEXT_S = 0.2, 0.5
+SAMPLE_BYTES = 2            # 16 bit PCM örneği
 
 
 async def rechunk(parts: AsyncIterator[bytes], rate: int, first_s: float = FIRST_S,
@@ -228,12 +229,12 @@ async def rechunk(parts: AsyncIterator[bytes], rate: int, first_s: float = FIRST
             yield bytes(buf[:target])
             del buf[:target]
             target = _bytes(next_s, rate)
-    if len(buf) >= 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        yield bytes(buf[: len(buf) - len(buf) % 2])
+    if len(buf) >= SAMPLE_BYTES:
+        yield bytes(buf[: len(buf) - len(buf) % SAMPLE_BYTES])
 
 
 def _bytes(seconds: float, rate: int) -> int:
-    return int(seconds * rate) * 2
+    return int(seconds * rate) * SAMPLE_BYTES
 
 
 async def _once(data: bytes) -> AsyncIterator[bytes]:

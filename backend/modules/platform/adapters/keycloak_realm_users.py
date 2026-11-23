@@ -19,6 +19,7 @@ from modules.platform.domain.roles import SYSTEM_ROLE_NAMES
 
 PORTAL_CLIENT = REQUESTER         # kurum realm'indeki portal istemcisi (tek tanım: hisar_core.org_token)
 SYSTEM_ROLE_PREFIX = "rol:"
+KEYCLOAK_PAGE = 200               # Keycloak yönetim API'sinde sayfa boyu (first / max)
 SETUP_LIFESPAN_S = 7 * 86400
 
 
@@ -124,13 +125,13 @@ class RealmUserOps:
             while True:
                 page = (await self._admin(realm, "GET",
                                           f"/realms/{realm}/clients/{cid}/roles/{SYSTEM_ROLE_PREFIX}{role}/users",
-                                          ok=(200, 404), params={"first": first, "max": 200,
+                                          ok=(200, 404), params={"first": first, "max": KEYCLOAK_PAGE,
                                                                  "briefRepresentation": "true"}))
                 users = page.json() if page.status_code == HTTPStatus.OK else []
                 out.update({u["id"]: role for u in users})
-                if len(users) < 200:  # noqa: PLR2004 DZ2 taban (ADR-094)
+                if len(users) < KEYCLOAK_PAGE:
                     break
-                first += 200
+                first += KEYCLOAK_PAGE
         return out
 
     async def has_user(self, slug: str, subject: str) -> bool:

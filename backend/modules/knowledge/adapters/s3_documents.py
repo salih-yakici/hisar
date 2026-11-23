@@ -5,7 +5,7 @@ from __future__ import annotations
 from uuid import UUID
 
 from hisar_core.objectstore import S3Bucket
-from modules.knowledge.domain.documents.keys import tenant_prefix
+from modules.knowledge.domain.documents.keys import OBJECT_KEY_PARTS, tenant_prefix
 
 
 class S3ObjectStore:
@@ -22,7 +22,7 @@ class S3ObjectStore:
         found: dict[UUID, tuple[UUID, list[str]]] = {}
         async for obj in self._docs.list(tenant_prefix(tenant_id)):
             parts = obj.key.split("/")                          # t/<t>/c/<c>/d/<d>/v<n>
-            if len(parts) != 7 or parts[4] != "d":  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if len(parts) != OBJECT_KEY_PARTS or parts[4] != "d":
                 continue
             try:
                 collection_id, document_id = UUID(parts[3]), UUID(parts[5])

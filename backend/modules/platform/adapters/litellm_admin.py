@@ -15,7 +15,7 @@ from modules.platform.contract import EMBED_PURPOSE, PORTAL_CHAT_PURPOSE, TASK_P
 from modules.platform.domain.api_key import ApiKey, VerifiedKey
 from modules.platform.domain.billing import BUDGET_DURATION
 
-_PAGE = 100
+LITELLM_PAGE = 100          # LiteLLM yönetim API'sinde sayfa boyu
 
 
 def _key(d: dict) -> ApiKey:
@@ -143,7 +143,7 @@ class LiteLLMAdmin:
         keys, page = [], 1
         while True:
             r = await self._request("GET", "/key/list", params={
-                "team_id": team_id, "return_full_object": "true", "size": _PAGE, "page": page})
+                "team_id": team_id, "return_full_object": "true", "size": LITELLM_PAGE, "page": page})
             await self._ok(r)
             body = r.json()
             keys += [_key(k) for k in body.get("keys", []) if k.get("team_id") == team_id]

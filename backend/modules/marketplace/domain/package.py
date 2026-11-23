@@ -24,6 +24,8 @@ from modules.studio.contract import Definition, skill_from_md
 SLUG_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-")
 MAX_TOOLS = 20                     # paket başına araç (kurumun kısıtı kurulumda ayrıca)
 FILE_MAX = 200_000                 # skill dosyası başına karakter
+PACKAGE_SLUG_MIN, PACKAGE_SLUG_MAX = 2, 63         # DNS etiketi
+CARD_NAME_MAX, CARD_DESCRIPTION_MAX = 120, 2000
 
 
 @dataclass(frozen=True)
@@ -92,7 +94,8 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     """Okunmuş paket → doğrulanmış kaynak. Hata `AppError(validation_error)`, nedeniyle. `skills`: ad →
     {"md": SKILL.md, "files": {yol: metin}}."""
     slug = str(meta.get("slug") or "")
-    if slug != folder_name or not 2 <= len(slug) <= 63 or set(slug) - SLUG_CHARS or slug[0] == "-":  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if slug != folder_name or not PACKAGE_SLUG_MIN <= len(slug) <= PACKAGE_SLUG_MAX or set(slug) - SLUG_CHARS \
+            or slug[0] == "-":
         raise _bad("slug klasör adıyla aynı olmalı: küçük harf, rakam, tire")
     pub = meta.get("publisher") or {}
     pub_slug, pub_name, pub_kind = str(pub.get("slug") or ""), str(pub.get("name") or ""), str(pub.get("kind") or "")
@@ -108,8 +111,8 @@ def build_package(folder_name: str, meta: dict, instructions: str | None, skills
     card_raw = meta.get("card") or {}
     card = Card(str(card_raw.get("name") or ""), str(card_raw.get("description") or ""),
                 card_raw.get("category"), card_raw.get("release_note"))
-    if not 1 <= len(card.name) <= 120 or not 1 <= len(card.description) <= 2000:  # noqa: PLR2004 DZ2 taban (ADR-094)
-        raise _bad("card: name 1–120, description 1–2000 karakter")
+    if not 1 <= len(card.name) <= CARD_NAME_MAX or not 1 <= len(card.description) <= CARD_DESCRIPTION_MAX:
+        raise _bad(f"card: name 1–{CARD_NAME_MAX}, description 1–{CARD_DESCRIPTION_MAX} karakter")
     audience = tuple(str(a) for a in meta.get("audience") or ())
     if audience and visibility == "public":
         raise _bad("audience yalnızca private / internal pakette (public herkese açık)")

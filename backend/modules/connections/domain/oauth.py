@@ -18,6 +18,8 @@ from modules.connections.contract import IdentityMode
 
 FLOW_TTL_S = 600                 # başlat → geri dönüş arası en çok 10 dk
 SCOPES_MAX = 30
+SCOPE_MAX_CHARS = 200
+RETURN_PATH_MAX = 300
 
 
 @dataclass(frozen=True)
@@ -105,14 +107,14 @@ _RETURN = re.compile(r"^/[A-Za-z0-9\-._~/?=&%]*$")
 def safe_return(path: str | None) -> str:
     """Akış sonrası dönülecek portal yolu: yalnızca göreli yol (açık yönlendirme yok)."""
     value = (path or "").strip()
-    if not value or not _RETURN.fullmatch(value) or value.startswith("//") or len(value) > 300:  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if not value or not _RETURN.fullmatch(value) or value.startswith("//") or len(value) > RETURN_PATH_MAX:
         return "/"
     return value
 
 
 def clean_scopes(raw: list[str] | tuple[str, ...] | None) -> tuple[str, ...]:
     scopes = tuple(dict.fromkeys(s.strip() for s in (raw or ()) if s and s.strip()))
-    if len(scopes) > SCOPES_MAX or any(len(s) > 200 or not re.fullmatch(r"[\x21\x23-\x5b\x5d-\x7e]+", s)  # noqa: PLR2004 DZ2 taban (ADR-094)
+    if len(scopes) > SCOPES_MAX or any(len(s) > SCOPE_MAX_CHARS or not re.fullmatch(r"[\x21\x23-\x5b\x5d-\x7e]+", s)
                                        for s in scopes):
         raise AppError("validation_error", 422, "Kapsamlar geçersiz")
     return scopes

@@ -15,6 +15,7 @@ from hisar_core.resource_access import Grants, Level, level, use_groups
 
 # --- Koleksiyon ve doküman (docs/03 › Koleksiyonlar ve dokümanlar) ---------------------------------------------
 FILENAME_MAX = 200
+MAX_COLLECTIONS = 20      # tek aramada / asistanda en çok koleksiyon (OpenAPI max_length; studio ve harness da okur)
 
 
 class DocumentStatus(StrEnum):

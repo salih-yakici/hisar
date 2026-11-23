@@ -18,14 +18,12 @@ from modules.voice.api.batch_schemas import (
     detail_out,
     item_out,
 )
-from modules.voice.api.public import api_key, read_upload
+from modules.voice.api.public import FILE_UPLOAD_OPENAPI, api_key, read_upload
 from modules.voice.contract import Batch, BatchChannel, Batches
 from modules.voice.domain.batches import results_csv
 from modules.voice.domain.watermark import actor
 
 router = APIRouter(prefix="/v1/audio/batches")
-_UPLOAD = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
-    "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}}}}}}
 
 
 def batches(request: Request) -> Batches:
@@ -59,7 +57,7 @@ async def get(batch_id: UUID, identity: ApiKeyIdentity = Depends(api_key), servi
     return detail_out(*await _own(service, identity, batch_id))
 
 
-@router.post("/{batch_id}/files", response_model=BatchItemOut, status_code=201, openapi_extra=_UPLOAD)
+@router.post("/{batch_id}/files", response_model=BatchItemOut, status_code=201, openapi_extra=FILE_UPLOAD_OPENAPI)
 async def add_file(batch_id: UUID, request: Request, identity: ApiKeyIdentity = Depends(api_key),
                    service: Batches = Depends(batches)):
     """Dosya sınırı kurum kısıtı `stt_file_max_bytes`; işte en çok `voice_batch_files_max` kayıt."""

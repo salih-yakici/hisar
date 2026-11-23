@@ -8,7 +8,7 @@ from hisar_core.errors import AppError
 from modules.knowledge.contract import DocumentSection
 from modules.platform.contract import normalize_groups
 
-NAME_MAX, DESCRIPTION_MAX = 80, 500
+COLLECTION_NAME_MAX, COLLECTION_DESCRIPTION_MAX = 80, 500
 
 
 def without_overlap(sections: list[DocumentSection]) -> list[DocumentSection]:
@@ -33,8 +33,8 @@ def without_overlap(sections: list[DocumentSection]) -> list[DocumentSection]:
 
 def clean_name(raw: str) -> str:
     name = " ".join(unicodedata.normalize("NFC", raw).split())
-    if not 1 <= len(name) <= NAME_MAX:
-        raise AppError("validation_error", 422, f"Ad 1–{NAME_MAX} karakter olmalı")
+    if not 1 <= len(name) <= COLLECTION_NAME_MAX:
+        raise AppError("validation_error", 422, f"Ad 1–{COLLECTION_NAME_MAX} karakter olmalı")
     return name
 
 
@@ -42,8 +42,8 @@ def clean_description(raw: str | None) -> str | None:
     if raw is None:
         return None
     text = unicodedata.normalize("NFC", raw).strip()
-    if len(text) > DESCRIPTION_MAX:
-        raise AppError("validation_error", 422, f"Açıklama en fazla {DESCRIPTION_MAX} karakter")
+    if len(text) > COLLECTION_DESCRIPTION_MAX:
+        raise AppError("validation_error", 422, f"Açıklama en fazla {COLLECTION_DESCRIPTION_MAX} karakter")
     return text or None
 
 

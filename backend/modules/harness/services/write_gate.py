@@ -25,7 +25,7 @@ from modules.harness.domain.decision import DecisionKind, kind_of
 from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
-from modules.harness.domain.tasks import write_digest
+from modules.harness.domain.tasks import AUTONOMOUS, write_digest
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
@@ -61,7 +61,7 @@ def needs_plan_approval(request: ToolCallRequest, run: ToolRun) -> bool:
     """Asistan ayarı açık, bu kanalda onay mümkün ve bu koşunun ilk planı (ilerleme güncellemeleri sorulmaz)."""
     ctx = _ctx(request)
     if not run.assistant.plan_approval or not ctx.approvals_ready or run.pending is None or run.thread is None \
-            or (ctx.channel == Channel.TASK and ctx.caller.task_level >= 3):  # noqa: PLR2004 DZ2 taban (ADR-094)
+            or (ctx.channel == Channel.TASK and ctx.caller.task_level >= AUTONOMOUS):
         return False
     this = request.tool_call.get("id")
     return not any(isinstance(m, AIMessage) and any(c["name"] == PLAN_TOOL and c.get("id") != this

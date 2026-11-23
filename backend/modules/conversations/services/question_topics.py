@@ -11,12 +11,12 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from uuid import UUID
 
+from modules.conversations.domain.question_insights import TOPIC_LIMIT
 from modules.conversations.ports import QuestionEmbedder, QuestionScope
 from modules.platform.contract import TenantDirectory
 
 log = logging.getLogger("hisar.question_topics")
 EMBED_BATCH = 32
-TOPIC_LIMIT = 20
 
 
 @dataclass(frozen=True)

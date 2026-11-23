@@ -17,7 +17,6 @@ async def require_service(request: Request) -> None:
     await require_service_token(lambda: request.app.state.service_tokens)(request)
 
 
-AUDIENCE = "sandbox-service"
 # Çağıran (servis belirteci) → imzalayabildiği kasa anahtarı: bir servisin belirteci başkasının imzasıyla geçmez
 SIGNER_OF = {"agent-service": "sandbox-agent", "runs-worker": "sandbox-runs"}
 JOB_ISSUERS = frozenset(SIGNER_OF.values())

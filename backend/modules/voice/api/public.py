@@ -24,6 +24,9 @@ from modules.voice.contract import (
 
 router = APIRouter(prefix="/v1/audio")
 MULTIPART_OVERHEAD = 64 * 1024
+# Tek dosyalı multipart gövdenin OpenAPI tanımı (gövde elle okunur; toplu iş dosyası, rıza örneği)
+FILE_UPLOAD_OPENAPI = {"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+    "type": "object", "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"}}}}}}}
 FORM_FIELDS = ("model", "language", "prompt", "response_format", "temperature", "timestamp_granularities[]")
 
 

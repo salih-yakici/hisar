@@ -9,7 +9,7 @@ from __future__ import annotations
 from hisar_core.errors import AppError
 from modules.conversations.contract import REASONS, FeedbackInput
 
-NOTE_MAX = 500
+FEEDBACK_NOTE_MAX = 500
 SHARED_QUESTION_MAX = 2000         # eval_cases.question ile aynı
 SHARED_ANSWER_MAX = 4000           # eval_cases.expected ile aynı
 CANDIDATE_TAG = "geri-bildirim"
@@ -25,6 +25,6 @@ def clean_feedback(rating: int, reason: str | None, note: str | None, share: boo
     elif reason is not None and reason not in REASONS:
         raise AppError("validation_error", 422, f"Neden şunlardan biri olmalı: {', '.join(REASONS)}")
     note = " ".join((note or "").split()) or None
-    if note is not None and len(note) > NOTE_MAX:
-        raise AppError("validation_error", 422, f"Not en fazla {NOTE_MAX} karakter")
+    if note is not None and len(note) > FEEDBACK_NOTE_MAX:
+        raise AppError("validation_error", 422, f"Not en fazla {FEEDBACK_NOTE_MAX} karakter")
     return FeedbackInput(rating, reason, note, bool(share))

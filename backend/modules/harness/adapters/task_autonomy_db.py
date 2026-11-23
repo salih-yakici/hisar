@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from hisar_core import metrics
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
+from modules.harness.domain.tasks import AUTONOMOUS
 from modules.platform.contract import AuditLogFor, Notice, notify_job
 
 LOWERED = "Otomatik yazmalar üst üste başarısız oldu"
@@ -70,7 +71,7 @@ class DbTaskAutonomy:
             row = (await s.execute(text("""
                 SELECT level, owner_subject FROM agent_tasks WHERE tenant_id = :t AND id = :i FOR UPDATE"""),
                 {"t": tenant_id, "i": task_id})).first()
-            if row is None or row.level < 3:       # zaten inmiş  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if row is None or row.level < AUTONOMOUS:       # zaten inmiş
                 return False
             owner = row.owner_subject
             await s.execute(text("""

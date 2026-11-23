@@ -17,7 +17,15 @@ from modules.connections.contract import Condition, SavedRule, ToolRule, Verdict
 from modules.connections.contract import evaluate as evaluate_rules
 from modules.connections.domain.tool_rules import clean_rule, schema_warnings
 from modules.connections.ports import ConnectionsScope
-from modules.platform.contract import ChangeKind, ChangeRequest, Proposal, change, decided_audit, digest
+from modules.platform.contract import (
+    FOUR_EYES_MIN_REVIEWERS,
+    ChangeKind,
+    ChangeRequest,
+    Proposal,
+    change,
+    decided_audit,
+    digest,
+)
 
 
 class ToolRulesService:
@@ -41,7 +49,7 @@ class ToolRulesService:
             raise AppError("tool_rule_invalid", 422, f"Bilinmeyen asistan: {', '.join(unknown)}")
         if clean.effect == "second":                 # dört göz (KK-B): onaylayıcı isteyenden başka bir yönetici
             admins = {str(a[0]) for a in await uow.approvals.admins()}
-            if len(admins) < 2:  # noqa: PLR2004 DZ2 taban (ADR-094)
+            if len(admins) < FOUR_EYES_MIN_REVIEWERS:
                 raise AppError("four_eyes_needs_two_admins", 409,
                                "İkinci kişi onaylar için kurumda onay yetkisi olan en az iki kişi olmalı")
             if any(a not in admins for a in clean.approvers):
