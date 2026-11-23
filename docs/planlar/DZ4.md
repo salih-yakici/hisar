@@ -1,6 +1,6 @@
 # DZ4 — Düzenli denetim düzeltmeleri, 4. dalga: backend kod düzeni (sabitler, tekrar, soyutlama)
 
-**Durum: sürüm 16 — sürüm 15 @ e0dc9a4c ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz4-v15-tasarim.md`): taşıma kuralında taban başına "aynı ileti" tanımı; infra E501 / E741 doğrulaması düzeltildi. Sürüm 15 — TL kararları (2026-11-23): §15.32 taşıma kuralı üç taban listesine (pyright, type_ignore, ruff); infra E501 16 / E741 1 adım 10'a. Sürüm 14 — DZ3 sürüm 4 tasarım kaydının şart 4'ü (§15.32 metni daraltıldı) ve sahte yolu `fakes/` (`docs/denetim/2026-11-23-dz3-v4-tasarim.md`). Sürüm 13: DZ3 teslim kaydından ertelenen üç madde (adım 10 sözleşme imzası ve docstring, §0.1 pyright taşıma kuralı; `docs/denetim/2026-11-23-dz3-teslim.md`; sürüm 12 @ b0b65134 UYGUN). Sürüm 12: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
+**Durum: sürüm 17 — adım 0a (watermark kilidinde opentelemetry-api CVE-2026-126360, CI pip-audit kırmızı; TL 2026-11-23 "Evet, DZ4 adım 0a"). Sürüm 16 — sürüm 15 @ e0dc9a4c ŞARTLI UYGUN (`docs/denetim/2026-11-23-dz4-v15-tasarim.md`): taşıma kuralında taban başına "aynı ileti" tanımı; infra E501 / E741 doğrulaması düzeltildi. Sürüm 15 — TL kararları (2026-11-23): §15.32 taşıma kuralı üç taban listesine (pyright, type_ignore, ruff); infra E501 16 / E741 1 adım 10'a. Sürüm 14 — DZ3 sürüm 4 tasarım kaydının şart 4'ü (§15.32 metni daraltıldı) ve sahte yolu `fakes/` (`docs/denetim/2026-11-23-dz3-v4-tasarim.md`). Sürüm 13: DZ3 teslim kaydından ertelenen üç madde (adım 10 sözleşme imzası ve docstring, §0.1 pyright taşıma kuralı; `docs/denetim/2026-11-23-dz3-teslim.md`; sürüm 12 @ b0b65134 UYGUN). Sürüm 12: denetmen şartları işlendi (sürüm 1 @ 7e1bc911, sürüm 2 @ d71a1af0, ikisi ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-tasarim.md`, `docs/denetim/2026-11-22-dz4-v2-tasarim.md`; sürüm 3 @ dce8a99a ŞARTLI UYGUN:
 `docs/denetim/2026-11-22-dz4-v3-tasarim.md`; sürüm 4 @ 4d9ad785 UYGUN, `-dz4-v4-tasarim.md`, sürüm 5 @ 8f308a37
 ŞARTLI UYGUN ve sürüm 4 kararını düşürdü: `-dz4-v5-tasarim.md`; sürüm 6 @ d0907573 ve sürüm 7 @ 2c1057ce ŞARTLI UYGUN:
@@ -77,9 +77,19 @@ sözleşmesindedir.
 
 ## Adımlar (adım başı commit)
 
-**Uygulama sırası:** 0 (anayasa commit'i + denetmen anayasa incelemesi, §0.1) → 1 → 2 → 3 → **5 → 4** → 6 → 7 → 8 → 9 → 10 → 11. Adım 5 (enum) adım 4'ten (`from_attributes`)
+**Uygulama sırası:** 0a → 0 (anayasa commit'i + denetmen anayasa incelemesi, §0.1) → 1 → 2 → 3 → **5 → 4** → 6 → 7 → 8 → 9 → 10 → 11. Adım 5 (enum) adım 4'ten (`from_attributes`)
 önce yapılır. Böylece `model_validate(view)` alan dışı değerle karşılaştığında şema zaten sözleşmenin enum'unu kullanır,
 500 riski oluşmaz (bulgu 4). Adım numaraları DZ1 §E eşlemesini korumak için değişmedi.
+
+### 0a. watermark kilidi: opentelemetry-api 1.45.2 (CI pip-audit, DZ3 C9)
+
+DZ3 C9 her pip-audit bulgusunda CI'ı kırmızıya çeviriyor. 2026-11-23 push'unda (d81e1362) yeni bulgu:
+`infra/watermark/uv.lock` `opentelemetry-api 1.45.1` CVE-2026-126360, düzeltme 1.45.2 (backend ve voice-agent kilitleri
+zaten 1.45.2). Yalnızca kilit: `cd infra/watermark && uv lock --upgrade-package opentelemetry-api` (gerekirse aynı
+ailenin `opentelemetry-*` paketleri sürüm uyumu için birlikte); `pyproject.toml` değişmez, yeni paket yok, istisna
+dosyasına girdi yok. **Test:** `infra/security/pip-audit.sh` yerelde temiz (yerel açık veritabanı eskiyse CI sonucu
+esas), watermark imajı `make up-app` ile kurulur ve sağlık kontrolü yeşil, ayrı servis CI işi yeşil. **Belge:**
+gerekmez. Tek commit, push edilir ve CI'ın güvenlik işi yeşillenir.
 
 ### 1. Süreçler arası adlar (kod standardı 1)
 
