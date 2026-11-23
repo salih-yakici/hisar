@@ -13,6 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from hisar_core.errors import AppError
+from hisar_core.headers import REF_SCHEMA_KEY
 from modules.connections.contract import ToolCatalog
 from modules.harness.contract import ConfigField, ConfigSchema
 from modules.knowledge.contract import Library
@@ -40,8 +41,8 @@ FIELD_BUILDERS: dict[str, Callable[[ConfigField], tuple[Any, dict]]] = {
     "number": _number,
     "boolean": lambda f: (bool, {}),
     "select": _select,
-    "collection": lambda f: (UUID, {"json_schema_extra": {"x-hisar-ref": "collection"}}),
-    "connection": lambda f: (str, {"json_schema_extra": {"x-hisar-ref": "connection"}}),
+    "collection": lambda f: (UUID, {"json_schema_extra": {REF_SCHEMA_KEY: "collection"}}),
+    "connection": lambda f: (str, {"json_schema_extra": {REF_SCHEMA_KEY: "connection"}}),
 }
 
 

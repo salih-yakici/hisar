@@ -10,9 +10,9 @@ import httpx
 
 from hisar_core.errors import AppError
 from hisar_core.job_token import JOB_TOKEN_HEADER, JobTokens
+from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.sandbox.contract import ExecOutcome, SandboxSession, WorkspaceSpec
 
-TOKEN_HEADER = "x-hisar-service-token"
 AUDIENCE = "sandbox-service"
 
 
@@ -22,7 +22,7 @@ class HttpSandboxes:
 
     async def _headers(self, tenant_id: UUID) -> dict[str, str]:
         """Servis belirteci + o kurumun kasada imzalı iş belirteci (süresince önbellekte, bitmeden yenilenir)."""
-        return {TOKEN_HEADER: self._token, JOB_TOKEN_HEADER: await self._jobs.for_tenant(tenant_id)}
+        return {SERVICE_TOKEN_HEADER: self._token, JOB_TOKEN_HEADER: await self._jobs.for_tenant(tenant_id)}
 
     async def _call(self, method: str, path: str, tenant_id: UUID, wait_s: float = 30.0, **kw) -> httpx.Response:
         try:

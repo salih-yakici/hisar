@@ -18,7 +18,8 @@ from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
 from hisar_core.limits import load_defaults
 from hisar_core.log import configure_logging
-from modules.harness.contract import WEBHOOK_APP, WEBHOOK_QUEUE
+from hisar_core.processes import WEBHOOK_APP
+from modules.harness.contract import WEBHOOK_QUEUE
 from modules.harness.workflows import webhook
 
 WORKER_JOBS = 10          # aynı anda teslim (G/Ç beklemesi)

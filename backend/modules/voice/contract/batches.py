@@ -6,8 +6,10 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from hisar_core.processes import VOICE_APP
+
 # --- Toplu transkripsiyon ve analiz (S5) --------------------------------------------------------------------------
-BATCH_APP = "hisar-voice"                      # DBOS uygulaması (voice-worker)
+BATCH_APP = VOICE_APP                          # DBOS uygulaması (voice-worker)
 BATCH_QUEUE = "voice-batch"
 BATCH_WORKFLOW = "voice.batch"
 BATCH_STATUSES = ("draft", "waiting_window", "queued", "running", "done", "failed", "canceled")

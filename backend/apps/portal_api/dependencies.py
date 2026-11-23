@@ -15,6 +15,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import JobEvents, JobResults
 from hisar_core.limits.catalog import Limit
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.org_token import REQUESTER
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.connections.adapters.bridge_client import HttpApiBridge
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
@@ -104,7 +105,7 @@ def build_identity_providers(http) -> RealmIdentityProviders:
         if signer is None:
             raise AppError("identity_unavailable", 502, "Kurum realm'i girişi kasa ister (portal-client anahtarı)")
         return KeycloakOIDC(http, public_url=s.keycloak_public_url, internal_url=s.keycloak_backchannel_url,
-                            realm=realm, client_id="hisar-portal", client_secret="",
+                            realm=realm, client_id=REQUESTER, client_secret="",
                             redirect_uri=f"{s.portal_api_url}/auth/callback", post_logout_uri=f"{s.portal_url}/",
                             scope="openid email profile", client_assertion=signer.sign_jwt)
     return RealmIdentityProviders(build_identity_provider(http), tenant_realm)

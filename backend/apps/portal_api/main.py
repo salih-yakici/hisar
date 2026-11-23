@@ -42,7 +42,7 @@ from apps.portal_api.api.voice import studio as voice_studio
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring.connections import build_provisioning, build_team_sync
 from apps.portal_api.wiring.evaluation import build_eval_runner
-from apps.portal_api.wiring.events import EVENTS_QUEUE, PORTAL_APP
+from apps.portal_api.wiring.events import EVENTS_QUEUE
 from apps.portal_api.wiring.jobs import build_schedules
 from apps.portal_api.wiring.platform import build_notifications
 from apps.portal_api.wiring.tasks import build_task_fire
@@ -53,6 +53,7 @@ from hisar_core.db import make_engine, vault_credentials
 from hisar_core.jobs import Queue
 from hisar_core.limits import Limit, load_defaults
 from hisar_core.log import configure_logging
+from hisar_core.processes import PORTAL_APP
 from modules.connections.adapters.mcp_catalog import load_mcp_catalog, load_tool_labels
 from modules.connections.contract import TEAM_SYNC_QUEUE
 from modules.connections.workflows import events as _connection_events  # noqa: F401 — tüketici kaydı

@@ -123,7 +123,7 @@ class FakeSandboxes:
 
     async def browser_endpoint(self, tenant_id, session_id):
         from hisar_core.job_token import JOB_TOKEN_HEADER
-        from modules.sandbox.adapters.http_sandboxes import TOKEN_HEADER
+        from hisar_core.service_token import SERVICE_TOKEN_HEADER as TOKEN_HEADER
         return (f"http://sandbox-service/v1/sessions/{session_id}/mcp?tenant_id={tenant_id}",
                 {TOKEN_HEADER: "servis", JOB_TOKEN_HEADER: f"is-{tenant_id}"})
 

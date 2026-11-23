@@ -14,10 +14,10 @@ from apps.portal_api.dependencies import (
     tenant_scope,
 )
 from apps.portal_api.wiring.conversations import chat_calls
-from apps.portal_api.wiring.events import PORTAL_APP
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core.archive import bounds_from
 from hisar_core.crypto import make_crypto
+from hisar_core.processes import PORTAL_APP
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.conversations.adapters.agent_client import AgentServiceClient, ModelChatClient
 from modules.conversations.contract import AssistantGateway, ModelGateway

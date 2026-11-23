@@ -14,7 +14,8 @@ from apps.ingest_worker.dependencies import max_jobs, wire
 from hisar_core import durable, metrics
 from hisar_core.jobs import Queue
 from hisar_core.log import configure_logging
-from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE
+from hisar_core.processes import INGEST_APP
+from modules.knowledge.contract import INGEST_QUEUE
 from modules.knowledge.workflows import ingest
 
 

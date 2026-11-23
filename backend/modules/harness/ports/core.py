@@ -9,8 +9,17 @@ from uuid import UUID
 
 from hisar_core.jobs import Job, Jobs, Subscription
 from hisar_core.limits import Limit
+from hisar_core.processes import RUNS_APP
 from modules.connections.contract import CatalogTool, McpServer, ToolCatalog  # noqa: F401 — sözleşmeler (HS 4a)
-from modules.harness.contract import GeneratedFiles, WebhookSettings
+from modules.conversations.contract import ThreadDeleted
+from modules.harness.contract import (
+    HARNESS_EVENTS_QUEUE,
+    ON_THREAD_DELETED,
+    RUN_WORKFLOW,
+    RUNS_QUEUE,
+    GeneratedFiles,
+    WebhookSettings,
+)
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
@@ -289,9 +298,8 @@ class RunIdempotency(Protocol):
     async def release(self, tenant_id: UUID, scope: str, key: str) -> None: ...
 
 
-# Arka plan koşusu (H20 adım 7b, §15.13): runs-worker yürütür. DBOS'ta yalnızca kimlikler (§2); bölüm = koşunun
-# thread'i. İş kimliği dağıtım başına tekil.
-RUNS_APP, RUNS_QUEUE, RUN_WORKFLOW = "hisar-runs", "agent-runs", "harness.run_background"
+# Arka plan koşusu (H20 adım 7b, §15.13): runs-worker (`RUNS_APP`) yürütür. DBOS'ta yalnızca kimlikler (§2); bölüm =
+# koşunun thread'i. İş kimliği dağıtım başına tekil. Kuyruk ve iş akışı adları harness sözleşmesinde.
 
 
 def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: UUID | None = None,
@@ -304,12 +312,8 @@ def run_job(tenant_id: UUID, run_id: UUID, dispatch: str = "start", thread_id: U
 
 # Thread silme olayı (H20 adım 8c): harness tüketicisi runs-worker'da. Yayımcılar agent-service (thread silme ucu) ve
 # ingest-worker (konuşma saklaması); apps.ingest_worker.ports'taki liste bununla aynı (servisler birbirini import etmez)
-HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED = "harness-events", "harness.on_thread_deleted"
-ON_USER_REMOVED = "harness.on_user_removed"                     # AM5: üyenin kişisel belleği silinir
-ON_ASSISTANT_SLUG_RETIRED = "harness.on_assistant_slug_retired"  # AM5: silinen asistanın belleği
-ON_INSTALLATION_REMOVED = "harness.on_installation_removed"     # MP adım 4b; yayımcı portal-api (EVENT_SUBSCRIPTIONS)
 THREAD_EVENT_SUBSCRIPTIONS = (
-    Subscription("conversations.thread_deleted", RUNS_APP, HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED),
+    Subscription(ThreadDeleted.NAME, RUNS_APP, HARNESS_EVENTS_QUEUE, ON_THREAD_DELETED),
 )
 
 

@@ -14,6 +14,7 @@ from fastapi import Request
 from hisar_core.errors import AppError
 
 SERVICE_TOKEN_HEADER = "x-hisar-service-token"
+CALLER_KEY_HEADER = "x-hisar-caller-key"       # çağıranın müşteri anahtarı: sorgu gömmesi onunla (ADR-009)
 
 
 def match_service_token(given: str, tokens: Mapping[str, str | None | tuple[str | None, ...]]) -> str | None:

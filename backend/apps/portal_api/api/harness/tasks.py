@@ -27,6 +27,7 @@ from apps.portal_api.api.harness.schemas import (
 )
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.tasks import get_task_autonomy, get_task_limits, get_task_service, get_task_triggers
+from hisar_core.headers import SIGNATURE_HEADER
 from hisar_core.identity import Principal
 from modules.harness.domain.autonomy import passed
 from modules.harness.domain.tasks import AgentTask, TaskDraft
@@ -222,7 +223,7 @@ async def _receive(request: Request, tenant_id: UUID, task_id: UUID, token: str 
                    triggers: TaskTriggers) -> TaskEventOut:
     raw = await request.body()
     return TaskEventOut(event_id=await triggers.receive(
-        tenant_id, task_id, raw, request.headers.get("x-hisar-signature"), token,
+        tenant_id, task_id, raw, request.headers.get(SIGNATURE_HEADER), token,
         request.headers.get("idempotency-key")))
 
 

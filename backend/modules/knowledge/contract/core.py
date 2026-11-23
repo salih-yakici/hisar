@@ -8,6 +8,7 @@ from uuid import UUID
 
 from hisar_core.identity import Principal
 from hisar_core.jobs import Job
+from hisar_core.processes import INGEST_APP
 from hisar_core.resource_access import GroupReferences
 from modules.knowledge.contract.records import (
     Collection,
@@ -22,7 +23,6 @@ from modules.knowledge.contract.records import (
 # --- İndeksleme işi (ANAYASA §5, §8; H17): portal-api kuyruğa koyar, ingest-worker yürütür ----------------------
 # İş kimliği deterministik: aynı sürüm iki kez kuyruğa girmez. Kuyruk kiracı başına bölümlü: bir kurumun toplu
 # yüklemesi diğerlerini bekletmez.
-INGEST_APP = "hisar-ingest"
 INGEST_QUEUE = "ingest"
 INGEST_WORKFLOW = "knowledge.ingest"
 

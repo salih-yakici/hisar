@@ -7,6 +7,7 @@ import httpx
 
 from hisar_core.errors import AppError
 from hisar_core.org_token import org_token_headers
+from hisar_core.service_token import CALLER_KEY_HEADER, SERVICE_TOKEN_HEADER
 from modules.knowledge.contract import SearchHit
 
 
@@ -19,7 +20,7 @@ class RagServiceClient:
             r = await self._http.post(
                 f"{self._url}/search",
                 # Sorgu gömmesi kurumun anahtarıyla: harcama kurumun takımına (ADR-009, M2 adım 5)
-                headers={"x-hisar-service-token": self._token, "x-hisar-caller-key": caller_key,
+                headers={SERVICE_TOKEN_HEADER: self._token, CALLER_KEY_HEADER: caller_key,
                          **(await org_token_headers())},          # kurum ve gruplar belirteçten (SG F2)
                 # Kurum ve gruplar rag-service'te anahtardan çözülür (SG F0): anahtar bu grup kümesiyle basılır
                 json={"collection_ids": [str(c) for c in collection_ids], "query": query, "top_k": top_k},

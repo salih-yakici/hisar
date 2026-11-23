@@ -15,12 +15,6 @@
   "hisar_core/org_token.py": {
     "_ALGORITHMS = ['RS256']": 1
   },
-  "hisar_core/service_token.py": {
-    "SERVICE_TOKEN_HEADER = 'x-hisar-service-token'": 1
-  },
-  "modules/connections/adapters/bridge_client.py": {
-    "SERVICE_TOKEN_HEADER = 'x-hisar-service-token'": 1
-  },
   "modules/connections/adapters/litellm_mcp.py": {
     "_USER_AUTH = ('mcp_user_auth_required', 409, 'Bu bağlantı için önce kendi hesabını bağla')": 1
   },

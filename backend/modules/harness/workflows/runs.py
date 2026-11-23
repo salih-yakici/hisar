@@ -17,7 +17,7 @@ from uuid import UUID
 from dbos import DBOS
 
 from hisar_core.log import request_id_var, tenant_id_var
-from modules.harness.ports import RUN_WORKFLOW
+from modules.harness.contract import RUN_WORKFLOW
 from modules.harness.services.run_service import RunService
 
 RECOVERY_MAX = 3

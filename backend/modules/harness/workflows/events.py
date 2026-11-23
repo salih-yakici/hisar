@@ -20,7 +20,7 @@ from dbos import DBOS
 from sqlalchemy import text
 
 from hisar_core.durable import datasource
-from modules.harness.ports import (
+from modules.harness.contract import (
     ON_ASSISTANT_SLUG_RETIRED,
     ON_INSTALLATION_REMOVED,
     ON_THREAD_DELETED,

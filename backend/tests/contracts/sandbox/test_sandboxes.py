@@ -30,7 +30,8 @@ import pytest
 from apps.sandbox_service.main import create_app
 from hisar_core.errors import AppError
 from hisar_core.job_token import JOB_TOKEN_HEADER
-from modules.sandbox.adapters.http_sandboxes import TOKEN_HEADER, HttpSandboxes
+from hisar_core.service_token import SERVICE_TOKEN_HEADER as TOKEN_HEADER
+from modules.sandbox.adapters.http_sandboxes import HttpSandboxes
 from modules.sandbox.contract import ExecOutcome, Sandboxes, WorkspaceSpec
 from modules.sandbox.domain import k8s
 from modules.sandbox.domain.spec import Limits

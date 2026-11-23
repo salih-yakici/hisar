@@ -16,6 +16,7 @@ from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.jobs import Job
+from hisar_core.processes import PORTAL_APP
 
 # Bağlı sistemin araç çıktısından modele giden en çok metin (karakter). MCP istemcisi (harness) ve REST köprüsü
 # (api-bridge) aynı sınırı uygular.
@@ -211,7 +212,8 @@ class SavedRule:
 
 # --- LiteLLM takım izni (M3 adım 5): bağlantı değişikliğiyle aynı transaction'da kuyruğa, portal-api'nin DBOS işçisi
 # kurumun güncel onaylı bağlantılarından izni yazar (idempotent; kurum başına sıralı, yanıt yoksa yeniden dener).
-TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW = "hisar-portal", "connections", "connections.sync_team"
+TEAM_SYNC_APP = PORTAL_APP
+TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW = "connections", "connections.sync_team"
 ON_USER_REMOVED = "connections.on_user_removed"       # platform.user_removed tüketicisi (ADR-072)
 # Bağlantı açma saga'sı (DZ3 A3, ANAYASA §5): satırla aynı transaction'da kuyruğa; iş kimliği bağlantı kimliğinden
 # (aynı bağlantı iki kez açılmaz), kurum başına sıralı (takım izniyle aynı kuyruk).

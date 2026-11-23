@@ -21,6 +21,7 @@ from uuid import UUID
 from langgraph_sdk.schema import Command, StreamPart
 
 from hisar_core.jobs import Job
+from hisar_core.processes import PORTAL_APP, WEBHOOK_APP
 from modules.studio.contract import Definition
 
 # --- Yapılandırma şeması (kurumun ajanı kendi bilgileriyle ayarlaması) ------------------------------------------
@@ -340,9 +341,18 @@ class HarnessTables(Protocol):
 
 
 # --- Otonom görevler (OT O1): zamanlanmış iş akışı portal-api'de (görev anahtarını yalnızca o basar) ---------
-TASK_APP, TASK_QUEUE, TASK_WORKFLOW = "hisar-portal", "tasks", "harness.run_task"
+TASK_APP = PORTAL_APP
+TASK_QUEUE, TASK_WORKFLOW = "tasks", "harness.run_task"
 ON_TENANT_TIMEZONE_CHANGED = "harness.on_tenant_timezone_changed"   # platform olayı: cron kayıtları (DZ3 A5)
 TASK_ONCE_WORKFLOW = "harness.run_task_once"     # tek seferlik tetik (Uygula, olay; OT O2): argümanlar yalnızca kimlik
+
+# --- Arka plan koşusu ve harness olayları (H20 adım 7b, 8c; AM5; MP adım 4b): runs-worker (`processes.RUNS_APP`) ----
+RUNS_QUEUE, RUN_WORKFLOW = "agent-runs", "harness.run_background"
+HARNESS_EVENTS_QUEUE = "harness-events"
+ON_THREAD_DELETED = "harness.on_thread_deleted"                 # conversations.thread_deleted tüketicisi
+ON_USER_REMOVED = "harness.on_user_removed"                     # AM5: üyenin kişisel belleği silinir
+ON_ASSISTANT_SLUG_RETIRED = "harness.on_assistant_slug_retired"  # AM5: silinen asistanın belleği
+ON_INSTALLATION_REMOVED = "harness.on_installation_removed"     # MP adım 4b; yayımcı portal-api (EVENT_SUBSCRIPTIONS)
 
 
 # (açık transaction, kiracı) → HarnessTables
@@ -350,7 +360,7 @@ HarnessTablesFor = Callable[[Any, UUID], HarnessTables]
 
 
 # --- Webhook teslimi (ADR-048): iş agent-service'in webhook-worker'ında; portalın "deneme" teslimi bu işi kuyruğa koyar
-WEBHOOK_APP, WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "hisar-webhook", "webhook", "harness.deliver_webhook"
+WEBHOOK_QUEUE, WEBHOOK_WORKFLOW = "webhook", "harness.deliver_webhook"
 
 
 def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:

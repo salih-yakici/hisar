@@ -6,9 +6,8 @@ from uuid import UUID
 import httpx
 
 from hisar_core.errors import AppError
+from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.connections.domain.api_tools import bridge_token
-
-SERVICE_TOKEN_HEADER = "x-hisar-service-token"
 
 
 class HttpApiBridge:

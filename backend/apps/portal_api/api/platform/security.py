@@ -8,6 +8,7 @@ from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_org_tokens, get_session_store
 from apps.portal_api.wiring.platform import get_access_service
 from hisar_core.errors import AppError, bind_tenant
+from hisar_core.headers import CSRF_HEADER
 from hisar_core.identity import Principal
 from hisar_core.org_token import provide_org_token
 from modules.platform.domain.session import SessionData
@@ -18,7 +19,6 @@ from modules.platform.services.org_tokens import OrgTokens
 _SESSION = "hisar_session"
 log = logging.getLogger(__name__)
 _LOGIN = "hisar_login"      # girişi başlatan tarayıcıya bağlar (security Z1)
-CSRF_HEADER = "x-hisar-csrf"
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Tarayıcıdan değil Keycloak'tan gelir; imzalı logout_token ile doğrulanır
 # Çerezsiz uçlar (ADR-020): kimlik Authorization başlığında (API anahtarı / gömme belirteci), çerez okunmaz

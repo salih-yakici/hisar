@@ -19,6 +19,7 @@ from hisar_core.errors import AppError
 from hisar_core.jobs import Job, Jobs
 from hisar_core.limits import Limit
 from hisar_core.org_token import OrgToken
+from hisar_core.processes import PORTAL_APP
 from hisar_core.resource_access import effective_groups
 
 
@@ -298,7 +299,8 @@ ApprovalsFor = Callable[[Any, UUID, Jobs, AuditLog], Approvals]
 
 
 # --- Bildirim işi (e-posta; platform.notify iş akışı, H17) -------------------------------------------------------
-NOTIFY_APP, NOTIFY_QUEUE, NOTIFY_WORKFLOW = "hisar-portal", "notify", "platform.notify"
+NOTIFY_APP = PORTAL_APP
+NOTIFY_QUEUE, NOTIFY_WORKFLOW = "notify", "platform.notify"
 
 
 class Notice:

@@ -10,7 +10,6 @@ Okuma sözleşmesi `Library`: harness'in koleksiyon ve dokümanları okuduğu te
 önerisi pasajları (H19).
 """
 from modules.knowledge.contract.core import (  # noqa: F401
-    INGEST_APP,
     INGEST_QUEUE,
     INGEST_WORKFLOW,
     CollectionArchiving,

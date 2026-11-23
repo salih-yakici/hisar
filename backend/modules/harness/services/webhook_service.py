@@ -14,6 +14,7 @@ from uuid import UUID
 from hisar_core.crypto import PREFIX as CRYPTO_PREFIX
 from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
+from hisar_core.headers import EVENT_HEADER, SIGNATURE_HEADER
 from hisar_core.limits import Limit
 from modules.harness.domain import webhook_delivery as webhook
 from modules.harness.domain.webhook import secret_context
@@ -67,8 +68,8 @@ class WebhookDeliverer:
         attempt = d["attempts"] + 1
         ok, error = await self._sender.post(d["url"], raw, {
             "Content-Type": "application/json", "User-Agent": "Hisar-Webhook/1",
-            "X-Hisar-Event": d["event"],
-            "X-Hisar-Signature": webhook.sign(await self._secret(d["secret"], d["webhook_id"]), raw),
+            EVENT_HEADER: d["event"],
+            SIGNATURE_HEADER: webhook.sign(await self._secret(d["secret"], d["webhook_id"]), raw),
             "Idempotency-Key": str(d["payload"].get("id", delivery_id))})
         retries = await self._limits.get(tenant_id, Limit.WEBHOOK_RETRIES)
         final = ok or attempt >= retries

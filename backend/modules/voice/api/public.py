@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 from starlette.datastructures import UploadFile
 
 from hisar_core.errors import AppError, bind_tenant
+from hisar_core.headers import MODEL_HEADER
 from hisar_core.org_token import ORG_TOKEN_HEADER
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.contract import DEFAULT_VOICE, Detection, Speech, SpeechRequest, TranscriptionRequest
@@ -121,7 +122,7 @@ async def synthesize(body: SpeechIn, request: Request, identity: ApiKeyIdentity 
                         body.instructions or None)
     audio = await (service.synthesize_stream(identity, req) if body.stream else service.synthesize(identity, req))
     return StreamingResponse(audio.chunks, media_type=audio.media_type, background=BackgroundTask(audio.aclose),
-                             headers={"X-Hisar-Model": request.app.state.models.get("tts", "")})
+                             headers={MODEL_HEADER: request.app.state.models.get("tts", "")})
 
 
 @router.post("/normalize", response_model=NormalizeOut)
@@ -169,7 +170,7 @@ async def transcribe(request: Request, identity: ApiKeyIdentity = Depends(api_ke
     finally:
         await form.close()
     return Response(transcript.body, media_type=transcript.media_type,
-                    headers={"X-Hisar-Model": request.app.state.models.get("stt", "")})
+                    headers={MODEL_HEADER: request.app.state.models.get("stt", "")})
 
 
 @router.post(

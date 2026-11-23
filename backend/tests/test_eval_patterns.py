@@ -99,7 +99,7 @@ async def test_meter_records_reply_shape_for_diagnosis():
 
 def test_user_removed_subscription_matches_the_harness_workflow():
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
-    from modules.harness.ports import ON_USER_REMOVED
+    from modules.harness.contract import ON_USER_REMOVED
     assert any(s.workflow == ON_USER_REMOVED and s.queue == "harness-events" for s in EVENT_SUBSCRIPTIONS)
 
 

@@ -4,7 +4,6 @@ from collections.abc import Awaitable, Callable
 from fastapi import Request
 
 from apps.rag_service.config import get_rag_settings
-from hisar_core.errors import AppError
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
 from modules.inference.adapters.litellm_rerank import LiteLLMRerank
@@ -15,7 +14,7 @@ from modules.knowledge.adapters.pg_vector_index import PgVectorIndexScope
 from modules.knowledge.adapters.query_embedder import LiteLLMQueryEmbedder
 from modules.knowledge.adapters.rerankers import GatewayReranker, NoReranker
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
-from modules.knowledge.api.deps import CALLER_KEY_HEADER
+from modules.knowledge.api.deps import caller_key
 from modules.knowledge.domain.search import ALL_LISTS, RankList, SearchQuery
 from modules.knowledge.ports import Reranker
 from modules.knowledge.services.collections_service import CollectionsService
@@ -49,9 +48,7 @@ def build_search_service(request: Request) -> SearchService:
     """Her istek için: sorgu gömmesi çağıranın müşteri anahtarıyla (ADR-009; agent-service ve portal "Arama dene",
     M2 adım 5 — sistem anahtarına düşüş yok). Başlık yalnızca servis belirteci doğrulanmış isteklerde okunur."""
     s = get_rag_settings()
-    key = request.headers.get(CALLER_KEY_HEADER, "").strip()
-    if not key:
-        raise AppError("validation_error", 422, "Sorgu gömmesi için çağıranın anahtarı (X-Hisar-Caller-Key) gerekli")
+    key = caller_key(request)
     model = catalog(s.models_file, s.model_backend).name("embedding")
     embedder = LiteLLMQueryEmbedder(LiteLLMEmbeddings(request.app.state.http, key, model, s.embedding_dimensions))
     limits = PgTenantLimits(request.app.state.sessions, request.app.state.limit_defaults)

@@ -11,11 +11,11 @@ from __future__ import annotations
 import httpx
 
 from hisar_core.errors import AppError
-from hisar_core.org_token import realm_of_slug
+from hisar_core.org_token import REQUESTER, realm_of_slug
 from hisar_core.permissions import ALL
 from modules.platform.domain.roles import SYSTEM_ROLE_NAMES
 
-PORTAL_CLIENT = "hisar-portal"
+PORTAL_CLIENT = REQUESTER         # kurum realm'indeki portal istemcisi (tek tanım: hisar_core.org_token)
 SYSTEM_ROLE_PREFIX = "rol:"
 _UNAVAILABLE = ("identity_unavailable", 502, "Kimlik sağlayıcıya ulaşılamıyor")
 SETUP_LIFESPAN_S = 7 * 86400

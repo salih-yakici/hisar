@@ -8,23 +8,23 @@ from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.wiring.events import PORTAL_APP
 from apps.portal_api.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.jobs import Queue
 from hisar_core.limits import load_defaults
+from hisar_core.processes import INGEST_APP, PORTAL_APP, RUNS_APP, WEBHOOK_APP
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.webhooks_db import DbWebhooks
-from modules.harness.contract import WEBHOOK_APP, WEBHOOK_QUEUE
+from modules.harness.contract import WEBHOOK_QUEUE
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from modules.harness.workflows import webhook as webhook_workflow
 from modules.knowledge.adapters.pg_jobs import PgTenantJobScope
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
-from modules.knowledge.contract import INGEST_APP, INGEST_QUEUE, ingest_job, ingest_job_id
+from modules.knowledge.contract import INGEST_QUEUE, ingest_job, ingest_job_id
 from modules.knowledge.services.ingest_service import IngestService, Throttle
 from modules.knowledge.workflows import ingest as ingest_workflow
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -180,7 +180,8 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.conversations.adapters.pg_threads import PgThreads
-    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP, THREAD_EVENT_SUBSCRIPTIONS
+    from modules.harness.contract import HARNESS_EVENTS_QUEUE
+    from modules.harness.ports import THREAD_EVENT_SUBSCRIPTIONS
     from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
 
     acme = tenants["acme"]["tenant"]
@@ -220,7 +221,7 @@ async def test_installation_removed_event_drops_pending_approvals(app_engine, op
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
-    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
     from tests.db.test_marketplace_schema import _package
@@ -258,8 +259,8 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.harness.adapters.run_log_db import DbRunLog
+    from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.domain.run_record import RunRecord
-    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
     from modules.harness.services.long_memory import settings_namespace, user_namespace
     from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.platform.contract import UserRemoved
@@ -316,7 +317,7 @@ async def test_assistant_slug_retired_clears_its_notes_only(app_engine, client, 
     from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
-    from modules.harness.ports import HARNESS_EVENTS_QUEUE, RUNS_APP
+    from modules.harness.contract import HARNESS_EVENTS_QUEUE
     from modules.harness.services.long_memory import assistant_namespace, user_namespace
     from modules.harness.workflows import events as harness_events  # noqa: F401 — tüketici kaydolur
     from modules.studio.contract import AssistantSlugRetired
