@@ -26,6 +26,9 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "cn": [
+        "./src/lib/utils.ts"
       ]
     }
   },

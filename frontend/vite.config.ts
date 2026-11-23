@@ -16,7 +16,12 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
-    alias: { "@": resolve(import.meta.dirname, "./src") },
+    // Dizi biçimi: nesne anahtarı "cn" önekini de eşler ve "cn/config"'i bozardı. /^cn$/ yalnızca tam adı
+    // yapılandırılmış cn'e (src/lib/utils.ts, createCn) çözer; vitest aynı resolve'u kullanır (DZ5 adım 0).
+    alias: [
+      { find: /^cn$/, replacement: resolve(import.meta.dirname, "./src/lib/utils.ts") },
+      { find: "@", replacement: resolve(import.meta.dirname, "./src") },
+    ],
   },
   server: {
     port: 5173,

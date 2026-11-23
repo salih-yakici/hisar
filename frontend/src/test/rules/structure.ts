@@ -80,8 +80,12 @@ export function featureLayout(root: string): Hit[] {
   return hits
 }
 
-/** İçe aktarma kaynağını dosyaya çözer (`@/…`, göreli; uzantısız ya da `/index`). */
+/**
+ * İçe aktarma kaynağını dosyaya çözer (`@/…`, göreli; uzantısız ya da `/index`). Tam `"cn"` adı Vite / tsconfig
+ * takma adıyla `lib/utils.ts`'tir (DZ5 adım 0).
+ */
 function resolveImport(root: string, from: Source, spec: string): string | undefined {
+  if (spec === "cn") return join(root, "lib/utils.ts")
   const base = spec.startsWith("@/")
     ? join(root, spec.slice(2))
     : spec.startsWith(".")

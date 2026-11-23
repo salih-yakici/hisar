@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { useDetectWatermark } from "../hooks/use-voice"

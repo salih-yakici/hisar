@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { parseNextSteps, parseSummary } from "@/lib/answer-format"
 import type { SummaryCard, SummaryTone } from "@/lib/answer-format"
 import type { ChatReply } from "@/lib/chat/types"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 
 const CARD: Record<SummaryTone, string> = {
   danger: "border-destructive/30 bg-destructive/10 text-destructive",

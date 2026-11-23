@@ -2,7 +2,7 @@
  * nabız atar, kullanıcı konuşunca birincil renkle onun sesine göre büyür, beklerken nefes alır, bağlanırken döner.
  * Seviye her karede ref'ten okunur (React yeniden çizilmez). Azaltılmış harekette küre durur; durum renk ve yazıyla. */
 import { useEffect, useRef, type ReactNode } from "react"
-import { cn } from "@/lib/utils"
+import { cn } from "cn"
 import { smoothLevel } from "@/lib/voice-call/level"
 import type { VoiceCall } from "./use-voice-call"
 
