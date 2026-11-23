@@ -3,16 +3,16 @@ kaynağıyla işaretlenir; kök kaydı çekimli biçimi yakalar; operatör yöne
 ilk içeriği geçerli ve örnek cümleleri doğru okutur."""
 import importlib.util
 import uuid
-from datetime import UTC, datetime
 
 import pytest
 
 from hisar_core.config import INFRA_DIR
 from hisar_core.errors import AppError
-from modules.voice.contract import CENTRAL_DOMAINS, CentralEntry, CentralInput, LexiconEntry
+from modules.voice.contract import CENTRAL_DOMAINS, CentralInput, LexiconEntry
 from modules.voice.domain.lexicon import CentralTerm, central_clash, clean_central
 from modules.voice.domain.normalize import CURRENCIES, normalize
 from modules.voice.services.central_lexicon_service import CentralLexiconService
+from tests.contracts.voice.fakes import FakeCentralLexiconStore
 
 CENTRAL = [CentralTerm("POS", "pos"), CentralTerm("vb.", "ve benzeri"), CentralTerm("Ltd. Şti.", "limitet şirketi"),
            CentralTerm("Ltd.", "limitet"), CentralTerm("rica", "ricâ", case_sensitive=False, stem=True),
@@ -113,44 +113,8 @@ def test_seed_samples(text, spoken):
     assert normalize(text, central=CATALOG).spoken == spoken
 
 
-class FakeCentralStore:
-    """Bellekte merkezi sözlük (servis ve ops-api testleri)."""
-
-    def __init__(self, entries=()):
-        self.rows: dict[uuid.UUID, CentralEntry] = {}
-        self.events: list[tuple[str, str, str]] = []
-        for e in entries:
-            self._put(uuid.uuid4(), e, "seed")
-
-    def _put(self, i, e: CentralInput, actor):
-        self.rows[i] = CentralEntry(i, e.term, e.reading, e.case_sensitive, e.stem, e.domain, actor,
-                                    datetime.now(UTC))
-        return self.rows[i]
-
-    async def list(self):
-        return sorted(self.rows.values(), key=lambda e: (e.domain, e.term.casefold()))
-
-    async def add(self, e, actor):
-        if any(r.term == e.term for r in self.rows.values()):
-            raise AppError("central_term_exists", 409, "var")
-        self.events.append(("added", e.term, actor))
-        return self._put(uuid.uuid4(), e, actor)
-
-    async def update(self, i, e, actor):
-        if i not in self.rows:
-            raise AppError("not_found", 404, "yok")
-        self.events.append(("updated", e.term, actor))
-        return self._put(i, e, actor)
-
-    async def delete(self, i, actor):
-        row = self.rows.pop(i, None)
-        if row is None:
-            raise AppError("not_found", 404, "yok")
-        self.events.append(("removed", row.term, actor))
-
-
 async def test_service_cleans_rejects_clashes_and_lets_an_entry_keep_its_own_term():
-    store = FakeCentralStore([CentralInput("Sn.", "sayın")])
+    store = FakeCentralLexiconStore([CentralInput("Sn.", "sayın")])
     svc = CentralLexiconService(store)
     added = await svc.add(CentralInput(" sn. ", "saniye", domain="birim"), "ops:ali")
     assert (added.term, added.updated_by) == ("sn.", "ops:ali")
@@ -167,7 +131,7 @@ async def test_service_cleans_rejects_clashes_and_lets_an_entry_keep_its_own_ter
 async def test_service_refuses_beyond_the_ceiling(monkeypatch):
     from modules.voice.services import central_lexicon_service as mod
     monkeypatch.setattr(mod, "CENTRAL_MAX", 1)
-    svc = CentralLexiconService(FakeCentralStore([CentralInput("POS", "pos")]))
+    svc = CentralLexiconService(FakeCentralLexiconStore([CentralInput("POS", "pos")]))
     with pytest.raises(AppError) as e:
         await svc.add(CentralInput("BES", "bes"), "ops:ali")
     assert e.value.code == "lexicon_limit_reached"

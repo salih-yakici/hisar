@@ -51,6 +51,7 @@ from tests.contracts.studio.fakes import (
     FakePublishRules,
     FakeSkills,
 )
+from tests.contracts.voice.fakes import FakeVoiceAccess
 
 PLATFORM_LIMITS = {Limit.LOGIN_PER_MINUTE_PER_IP: 10, Limit.REQUEST_OUTPUT_TOKENS: 8000,
                    Limit.ARCHIVE_MAX_UNPACKED_BYTES: 1 << 20, Limit.ARCHIVE_MAX_MEMBERS: 100,
@@ -191,7 +192,7 @@ class _FakeUoW:
         self.assistants = FakeAssistants(world, tenant_id)
         self.group_references = (FakeAssistantGroupRefs(world, tenant_id), FakeCollectionGroupRefs(world, tenant_id),
                                  FakeConnectionGroupRefs(world, tenant_id))
-        self.voices = _FakeVoiceAccess(world, tenant_id)
+        self.voices = FakeVoiceAccess(world, tenant_id)
         self.guardrails = FakeGuardrails(world, tenant_id)
         self.embeds = FakeEmbeds(world, tenant_id)
         self.catalog_templates = FakeCatalogTemplates(world, tenant_id)
@@ -297,16 +298,6 @@ class FakeEmbedSessionStore:
     async def get(self, digest):
         hit = self.sessions.get(digest)
         return hit[0] if hit else None
-
-
-class _FakeVoiceAccess:
-    """VoiceAccess (YT3 K9): testin koyduğu gruba kısıtlı sesler (`world.voice_groups`: kimlik → gruplar)."""
-
-    def __init__(self, world: FakeWorld, tenant_id: UUID) -> None:
-        self._w, self._t = world, tenant_id
-
-    async def groups(self):
-        return dict(self._w.__dict__.get("voice_groups", {}).get(self._t, {}))
 
 
 class _FakeSandboxDomains:

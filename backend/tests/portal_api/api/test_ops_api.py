@@ -160,8 +160,8 @@ async def client(parts, monkeypatch):
         lambda: TemplateCatalogService(catalog_store, BUILTIN, frozenset(), 6, catalog_store.tenant_map)
     from modules.voice.contract import CentralInput
     from modules.voice.services.central_lexicon_service import CentralLexiconService
-    from tests.modules.voice.test_central_lexicon import FakeCentralStore
-    app.state.test_central = central = FakeCentralStore([CentralInput("POS", "pos")])
+    from tests.contracts.voice.fakes import FakeCentralLexiconStore
+    app.state.test_central = central = FakeCentralLexiconStore([CentralInput("POS", "pos")])
     from modules.studio.services.wait_phrases import CentralWaitPhrasesService
     from tests.contracts.studio.fakes import FakeCentralWaitPhrases
     app.state.test_wait = wait = FakeCentralWaitPhrases()
