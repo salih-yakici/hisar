@@ -17,7 +17,7 @@ değişiklik gerekiyorsa yapma; sahibine ve yöneticiye söyle (§11).
 | Yol | Sahip | Danışılan / onay |
 |---|---|---|
 | `backend/modules/{platform,inference,studio,conversations,evaluation,marketplace}` | platform-engineer | evaluation: set, eşik ve veto `ai-quality`; inference: LiteLLM ve `models.toml` `devops` ile |
-| `backend/hisar_core` | platform-engineer | — |
+| `backend/hisar_core`, `backend/{modules,apps}/__init__.py` | platform-engineer | — |
 | `backend/modules/{harness,sandbox}` | agent-engineer | sandbox altyapısı `devops`, veto `security` |
 | `backend/modules/connections` | integrations-engineer | — |
 | `backend/modules/knowledge` | rag-engineer | `backend/modules/knowledge/api/public.py` dış şeması: public-api-engineer onayı |
@@ -39,7 +39,7 @@ değişiklik gerekiyorsa yapma; sahibine ve yöneticiye söyle (§11).
 | `evals/` | ai-quality | — |
 | `frontend/` | frontend-engineer | — |
 | `frontend/e2e/`, `frontend/src/test/` | test-engineer | frontend-engineer |
-| `backend/tests/{conftest,baseline,arch_rules,code_standard_rules,workflow_instances}.py`, kök `test_*.py`, `backend/tests/{baselines,fixtures,db,live,conformance}` | test-engineer | korunan dosyanın sahibi |
+| `backend/tests/{conftest,baseline,arch_rules,code_standard_rules,workflow_instances}.py`, kök `__init__.py` ve `test_*.py`, `backend/tests/{baselines,fixtures,db,live,conformance}` | test-engineer | korunan dosyanın sahibi |
 | `docs/planlar/` | planner | — |
 | docs/03 dış API bölümleri, örnek istemciler | public-api-engineer | yüzeyin sahibi |
 
