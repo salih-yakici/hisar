@@ -7,9 +7,9 @@ from hisar_core.config import get_settings
 from hisar_core.identity import Role
 from modules.harness.contract import ON_TENANT_TIMEZONE_CHANGED
 from modules.harness.services.tasks import TaskFire
+from tests.contracts.harness.fakes import FakeTaskScheduler
 from tests.contracts.platform.fakes import claims
 
-from ..fakes import FakeTaskScheduler
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 from .test_tasks_api import _body, _Keys, _Runs

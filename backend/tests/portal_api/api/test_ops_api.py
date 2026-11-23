@@ -17,6 +17,7 @@ from modules.platform.services.login_policies import OperatorOnly
 from modules.platform.services.ops_console import OpsConsoleService
 from modules.platform.services.provisioning import ProvisioningService
 from tests.contracts.connections.fakes import FakeResolver
+from tests.contracts.harness.fakes import FakeGateProbe
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
     FakeIdP,
@@ -170,15 +171,6 @@ async def client(parts, monkeypatch):
             httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://ops.test") as c:
         yield c
     get_ops_settings.cache_clear()
-
-
-class FakeGateProbe:
-    def __init__(self):
-        self.loads = {}
-
-    async def load(self, tenant_ids):
-        from modules.harness.contract import GateLoad
-        return {t: self.loads.get(t, GateLoad(0, 0)) for t in tenant_ids}
 
 
 def _operator(roles=("platform-operator",), amr=("pwd", "otp")) -> IdentityClaims:

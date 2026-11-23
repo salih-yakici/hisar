@@ -14,9 +14,9 @@ from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
 from modules.harness.services.tasks import TaskFire
 from modules.platform.contract import Notice
+from tests.contracts.harness.fakes import FakeTaskScheduler
 from tests.contracts.platform.fakes import claims
 
-from ..fakes import FakeTaskScheduler
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
 

@@ -10,6 +10,7 @@ from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.platform.services.login import SingleRealm
 from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
+from tests.contracts.harness.fakes import FakeWebhookQueue
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, FakeSearchGateway
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
@@ -31,7 +32,6 @@ from ..fakes import (
     FakeEvalQueue,
     FakeModelGateway,
     FakeServiceProbe,
-    FakeWebhookQueue,
     FakeWorld,
 )
 
