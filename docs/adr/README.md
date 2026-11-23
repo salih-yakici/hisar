@@ -4417,7 +4417,8 @@ adı yazılı değildi: 85 yerde `"hisar.<alan>"`, 9 yerde `getLogger(__name__)`
 **Karar.**
 1. **§4 metni koda uyar (K5):** dizin ağacındaki `repositories/` satırı kalkar; katman tablosunda satır "`adapters/`
    (Postgres depoları dahil: `pg_*.py`, modül başına Unit of Work)" olur; `workflows/` satırındaki "repositories"
-   "adapters (yalnızca bağlamadan enjekte edilen)" olur. Aynı tutarlılıkla `services` / `api` yasaklarındaki
+   "adapters (bağlamadan enjekte edilen ya da DBOS transaction oturumundan kurulan, modülün kendi Postgres deposu; TL
+   2026-11-23)" olur. Aynı tutarlılıkla `services` / `api` yasaklarındaki
    "repository" ve `apps/` alt katman tablosundaki `repositories` atfı düşer. Depo adları adım 10'daki S11 kuralına
    uyar (`Db*` → `Pg*`).
 2. **Logger adı (§4.3):** `hisar.<alan>` (ör. `hisar.agent`, `hisar.jobs`); `getLogger(__name__)` kullanılmaz. AST
