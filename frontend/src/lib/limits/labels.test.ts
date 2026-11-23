@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { customerLimits, formatLimit } from "./labels"
+import { customerLimits, formatLimit, limitLabel } from "./labels"
 
 describe("kısıt etiketi ve biçimi", () => {
   it("birimler seçili dilde; 0 sınırsız; bayt formatBytes", () => {
@@ -19,5 +19,21 @@ describe("kısıt etiketi ve biçimi", () => {
       yeni: 1,
     })
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
+  })
+
+  // DZ4 adım 6d kısıtları ve tarayıcı sonucu (teslim şartı 5)
+  it("araç sonucu ve bütçe kısıtlarının panel adı ve birimi var", () => {
+    for (const key of [
+      "browser_result_chars",
+      "document_result_chars",
+      "code_output_chars",
+      "attachment_tool_reserve_tokens",
+      "mcp_schema_budget_pct",
+      "search_tools_results",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(limitLabel("search_tools_results")).toBe("Araç aramasının açtığı en çok araç")
+    expect(formatLimit("attachment_tool_reserve_tokens", 4000)).toBe("4.000 token")
+    expect(formatLimit("document_result_chars", 8000)).toBe("8.000")
   })
 })
