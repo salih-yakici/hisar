@@ -9521,6 +9521,64 @@ export interface components {
             /** Platform Allows */
             platform_allows: boolean;
         };
+        /**
+         * TaskStepOut
+         * @description Görev koşusunun adımı: sohbet adımının alanları + görevde doğan iki alan; iç içe adımlar da bu tiple
+         *     (DZ5 adım 5).
+         */
+        TaskStepOut: {
+            /** Arguments */
+            arguments: {
+                [key: string]: unknown;
+            };
+            /**
+             * Auto
+             * @default false
+             */
+            auto: boolean;
+            /** Catalog */
+            catalog?: string | null;
+            /** Count */
+            count?: number | null;
+            /**
+             * Dry Run
+             * @default false
+             */
+            dry_run: boolean;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /**
+             * Empty
+             * @default false
+             */
+            empty: boolean;
+            /** Error */
+            error?: string | null;
+            /** Link */
+            link?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Ok */
+            ok: boolean;
+            /** Output */
+            output?: string | null;
+            /**
+             * Pending
+             * @default false
+             */
+            pending: boolean;
+            /**
+             * Running
+             * @default false
+             */
+            running: boolean;
+            /** Steps */
+            steps?: components["schemas"]["TaskStepOut"][];
+            /** Title */
+            title?: string | null;
+            /** Tool */
+            tool: string;
+        };
         /** TaskTranscriptOut */
         TaskTranscriptOut: {
             /** Answer */
@@ -9531,24 +9589,18 @@ export interface components {
              * Files
              * @default []
              */
-            files: {
-                [key: string]: unknown;
-            }[];
+            files: components["schemas"]["ChatFileOut"][];
             /**
              * Sources
              * @default []
              */
-            sources: {
-                [key: string]: unknown;
-            }[];
+            sources: components["schemas"]["ChatSourceOut"][];
             status: components["schemas"]["AgentRunStatus"];
             /**
              * Steps
              * @default []
              */
-            steps: {
-                [key: string]: unknown;
-            }[];
+            steps: components["schemas"]["TaskStepOut"][];
         };
         /** TaskTriggerIn */
         TaskTriggerIn: {
@@ -10657,7 +10709,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "Idempotency-Key"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -13135,7 +13187,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "Idempotency-Key"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path: {
                 collection_id: string;
@@ -14084,7 +14136,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "Idempotency-Key"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -14302,7 +14354,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "Idempotency-Key"?: string | null;
+                "idempotency-key"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -18263,9 +18315,7 @@ export interface operations {
     trigger_v1_tasks__tenant_id___task_id__trigger_post: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: string | null;
-            };
+            header?: never;
             path: {
                 tenant_id: string;
                 task_id: string;
@@ -18297,9 +18347,7 @@ export interface operations {
     trigger_by_url_v1_tasks__tenant_id___task_id__trigger__token__post: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: string | null;
-            };
+            header?: never;
             path: {
                 tenant_id: string;
                 task_id: string;

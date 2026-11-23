@@ -8,7 +8,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { WorkPanel } from "@/components/shared/playground/work-panel"
 import { messageForCode } from "@/lib/errors"
-import type { ChatFileRef, ChatPendingAction, ChatReply, ChatSourceRef, ChatStepRef } from "@/lib/chat/types"
+import type { ChatPendingAction, ChatReply, ChatStepRef, TaskStepRef } from "@/lib/chat/types"
 import type { TaskApproval, TaskTranscript } from "../api"
 import { useTaskApprovals, useTaskTranscript } from "../hooks"
 import { ApprovalItem } from "./task-approvals"
@@ -32,7 +32,7 @@ const pendingAction = (a: TaskApproval | undefined): ChatPendingAction => ({
 /** Döküm → sohbetin cevap / etkinlik biçimi (Playground'un bileşenleri aynen kullanılır). */
 export function toActivity(transcript: TaskTranscript, waiting: TaskApproval[]): ChatActivity {
   const { status } = transcript
-  const steps = (transcript.steps ?? []) as unknown as ChatStepRef[]
+  const steps: TaskStepRef[] = transcript.steps ?? []
   const pending = isLive(status)
   const reply: ChatReply | null =
     pending || status === "failed"
@@ -40,9 +40,9 @@ export function toActivity(transcript: TaskTranscript, waiting: TaskApproval[]):
       : {
           answer: transcript.answer ?? "",
           duration_ms: 0, // görev dökümünde süre yok; ölçü satırı atlar
-          sources: (transcript.sources ?? []) as unknown as ChatSourceRef[],
+          sources: transcript.sources ?? [],
           steps,
-          files: (transcript.files ?? []) as unknown as ChatFileRef[],
+          files: transcript.files ?? [],
           pending_action: status === "requires_action" ? pendingAction(waiting[0]) : null,
         }
   return { pending, failed: status === "failed", steps, reply }

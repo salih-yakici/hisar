@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+from apps.portal_api.api.conversations.schemas import ChatFileOut, ChatSourceOut, StepFieldsOut
 from apps.portal_api.api.schemas import OutModel
 from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStatus
 
@@ -93,13 +94,21 @@ class TaskRunOut(OutModel):
     auto: list[str] = []             # kademe 3: görevin kendisi yaptığı yazmalar (adım adı)
 
 
+class TaskStepOut(StepFieldsOut):
+    """Görev koşusunun adımı: sohbet adımının alanları + görevde doğan iki alan; iç içe adımlar da bu tiple
+    (DZ5 adım 5)."""
+    running: bool = False            # süren alt görev (task_transcript); `pending` (onay bekleyen yazma) değil
+    auto: bool = False               # görevin kendisi yaptığı, kurala uyan onaysız yazma (OT O3, kademe 3)
+    steps: list["TaskStepOut"] = Field(default_factory=list)
+
+
 class TaskTranscriptOut(OutModel):
     status: AgentRunStatus
-    steps: list[dict] = []           # araç adımları (`arguments`, iç içe `steps`, sürende `running`)
+    steps: list[TaskStepOut] = []    # araç adımları (`arguments`, iç içe `steps`, sürende `running`)
     answer: str | None = None
-    files: list[dict] = []
+    files: list[ChatFileOut] = []
     error_code: str | None = None
-    sources: list[dict] = []         # cevaptaki [n] atıflarının kaynakları (sohbetteki gibi)
+    sources: list[ChatSourceOut] = []   # cevaptaki [n] atıflarının kaynakları (sohbetteki gibi)
 
 
 class TasksStoppedOut(OutModel):

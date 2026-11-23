@@ -72,7 +72,9 @@ class ChatSourceOut(OutModel):
     page_from: int | None
 
 
-class ChatStepOut(OutModel):
+class StepFieldsOut(OutModel):
+    """Sohbet ve görev adımının ortak alanları. İç içe `steps` her alt sınıfta kendi tipiyle tanımlanır: `list`
+    türü değişmez (invariant), alt sınıfta daraltılamaz (DZ5 adım 5, `TaskStepOut`)."""
     tool: str
     arguments: dict
     ok: bool
@@ -83,11 +85,14 @@ class ChatStepOut(OutModel):
     empty: bool = False               # araç boş sonuç döndü
     dry_run: bool = False             # kuru çalıştırma (önizleme, değerlendirme): dış sisteme gitmedi
     output: str | None = None         # araç sonucu / kod çıktısı (kısaltılmış; yalnızca kullanıcının kendi cevabı)
-    steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
     link: str | None = None           # auth_required: kullanıcının bağlaması gereken bağlantı (ADR-072)
     duration_ms: int | None = None    # aracın çalışma süresi
     catalog: str | None = None        # bağlı sistemin katalog kartı (okunur ad: GET /mcp/tool-labels)
     title: str | None = None          # sunucunun verdiği araç adı (katalogda etiket yoksa)
+
+
+class ChatStepOut(StepFieldsOut):
+    steps: list["ChatStepOut"] = Field(default_factory=list)   # alt asistanın adımları (ADR-047)
 
 
 class ChatFileOut(OutModel):

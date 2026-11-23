@@ -287,6 +287,9 @@ async def test_approval_inbox_is_owners_and_decision_uses_fresh_task_key(client,
     assert (await client.get("/tasks/approvals")).json() == []                # başkasının onayı görünmez
 
 
+SOURCE = {"n": 1, "document_id": str(uuid.UUID(int=1)), "filename": "rapor.pdf", "heading_path": [], "page_from": None}
+
+
 async def test_transcript_only_for_owner_with_steps_and_answer(client, idp, world, scheduler):
     """GK: koşu dökümü görevin sahibine; bilinmeyen koşu ve başkasının görevi 404."""
     from modules.harness.domain.tasks import TaskRunRecord
@@ -294,11 +297,42 @@ async def test_transcript_only_for_owner_with_steps_and_answer(client, idp, worl
     tid, rid = uuid.UUID(task["id"]), uuid.uuid4()
     world.task_run_records = {(tid, rid): TaskRunRecord("completed", None, {
         "text": "Bitti.", "steps": [{"tool": "write_todos", "ok": True, "arguments": {"todos": []}}],
-        "files": [], "sources": [{"n": 1, "filename": "rapor.pdf"}]}, None)}
+        "files": [], "sources": [SOURCE]}, None)}
     r = await client.get(f"/tasks/{tid}/runs/{rid}/transcript")
     assert r.status_code == 200 and r.json()["answer"] == "Bitti." and r.json()["steps"][0]["tool"] == "write_todos"
-    assert r.json()["sources"] == [{"n": 1, "filename": "rapor.pdf"}]           # atıflar sohbetteki gibi
+    assert r.json()["sources"] == [SOURCE]                                       # atıflar sohbetteki gibi
     assert (await client.get(f"/tasks/{tid}/runs/{uuid.uuid4()}/transcript")).status_code == 404
     tenant, row = world.agent_tasks[tid]
     world.agent_tasks[tid] = (tenant, replace(row, owner_subject="baskasi"))       # yönetici de olsa başkasının
     assert (await client.get(f"/tasks/{tid}/runs/{rid}/transcript")).status_code == 404
+
+
+async def test_transcript_steps_typed_running_nested_and_auto(client, idp, world, scheduler):
+    """DZ5 adım 5: süren koşuda iç içe ve `running` adımlı, biten koşuda `auto` adımlı döküm şemaya uyar."""
+    from modules.harness.domain.tasks import TaskRunRecord
+    _, _, task = await _task(client, world, idp, scheduler)
+    tid, rid = uuid.UUID(task["id"]), uuid.uuid4()
+    nested = {"tool": "sub_task:rapor", "ok": True, "arguments": {}, "running": True,
+              "steps": [{"tool": "run_code", "ok": True, "arguments": {"code": "1"}, "duration_ms": 9}]}
+    auto = {"tool": "mcp:crm/update", "ok": True, "arguments": {"id": 1}, "auto": True}
+    world.task_run_records = {(tid, rid): TaskRunRecord("completed", None, {
+        "text": "Bitti.", "steps": [nested, auto],
+        "files": [{"id": str(uuid.UUID(int=2)), "name": "r.xlsx", "size": 3, "content_type": "x"}],
+        "sources": []}, None)}
+    body = (await client.get(f"/tasks/{tid}/runs/{rid}/transcript")).json()
+    assert body["steps"][0]["running"] is True and body["steps"][0]["steps"][0]["duration_ms"] == 9
+    assert body["steps"][0]["steps"][0]["running"] is False and body["steps"][1]["auto"] is True
+    assert body["files"][0]["name"] == "r.xlsx"
+
+
+def test_task_step_carries_every_step_out_key():
+    """`step_out()`'un üretebildiği her anahtar TaskStepOut'ta: Pydantic eksik alanı sessizce düşürürdü."""
+    from apps.portal_api.api.harness.schemas import TaskStepOut
+    from modules.harness.domain.agent import Step
+    from modules.harness.services.run_result import step_out
+    child = Step(tool="c", arguments={}, ok=True)
+    full = Step(tool="t", arguments={"a": 1}, ok=False, error="timeout", pending=True, dry_run=True, auto=True,
+                count=2, empty=True, message="m", link="l", duration_ms=5, catalog="k", title="T", children=(child,))
+    keys = set(step_out(full))
+    assert keys <= set(TaskStepOut.model_fields), keys - set(TaskStepOut.model_fields)
+    assert TaskStepOut.model_validate(step_out(full)).model_dump(exclude_unset=True) == step_out(full)

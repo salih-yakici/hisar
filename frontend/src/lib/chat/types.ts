@@ -9,6 +9,8 @@ type Schemas = components["schemas"]
 export type ChatSourceRef = Schemas["ChatSourceOut"]
 /** Araç adımı; `steps`: alt asistanın adımları, `pending`: yazma önerildi, onay bekliyor (ADR-040). */
 export type ChatStepRef = Schemas["ChatStepOut"]
+/** Görev koşusunun adımı: sohbet adımı + `running` (süren alt görev) ve `auto` (onaysız yazma, kademe 3). */
+export type TaskStepRef = Schemas["TaskStepOut"]
 /** Sandbox'ın teslim ettiği dosya (ADR-042): indirme /api/files/{id} */
 export type ChatFileRef = Schemas["ChatFileOut"]
 /** Onay kartı (ADR-040): asistanın yapmak istediği yazma işlemi. */
