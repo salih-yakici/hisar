@@ -4339,9 +4339,20 @@ tüketimi**:
   taban yalnızca küçülür ve EN2 3a–3f'te boşalır (§15 madde 32). Kural ihlalli örnekle kırmızıyı da ölçer.
 - **Süre:** tam `tsc -b` ≈ 13 sn; S18 ayrı `frontend/src/enum-maps.test.ts`'te açık zaman aşımıyla (yerelde ve CI'da
   ölçülür), `code-standard.test.ts` hızlı koşusu bozulmaz.
+- **Test dosyasındaki bekleyen satır:** test dosyalarındaki `enumMap` çağrılarının bekleyen satırı S18b'de raporlanmaz;
+  enum değeri kaldıran plan bunu kaldırma denemesinin iş listesine yazar (EN2 › Sıra kuralları, kaldırma adımı 3) ve
+  teslim kapısı o listeyi denetler.
+- **Karar 6 ile ilişki:** ADR-094 karar 6'daki ön yüz kural aralığı S1–S18, denetleyenler `code-standard.test.ts` +
+  `enum-maps.test.ts` olarak okunur (§4.1 son cümlesi de iki dosyayı sayar).
+Gerekçe: ADR-098 ek 2 düzeltme 2'nin geri dönüş koşulu ("ön yüzde üretilen enum'a anahtarlı eşlemeler tek bir desene
+bağlanır ve yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar") ancak yeni değerin kırabileceği
+tek yerin `enumMap` satırı olduğu makineyle ölçülürse sağlanır; S18a bu ölçümdür, S18b fazla (bekleyen) satırı görünür
+tutar.
 Reddedilenler: sözdizimsel kural (EN2 sürüm 1; `as const` / form / parametre kaçtı); kuralı `code-standard.test.ts`
-içine koymak (her koşu yavaşlar). Geri dönüş: openapi-typescript `--enum-values` kalkarsa ya da derleyici API'si
-değişirse S18a yeniden tasarlanır (anayasa değişikliği).
+içine koymak (her koşu yavaşlar); yalnızca teslimde koşan betik (mekanik koruma zayıflar, K7); tip düzeyli
+`enumMap<E,V>` (form ve süzgeç çalışma anında değer listesi ister, K1); bayrak yerine elle değer listeleri (yeni elle
+kopya, K1). Geri dönüş: openapi-typescript `--enum-values` kalkarsa ya da derleyici API'si değişirse S18a yeniden
+tasarlanır (anayasa değişikliği).
 
 ## ADR-095 — Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23)
 

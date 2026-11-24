@@ -266,8 +266,8 @@ frontend/src/
 8. **400 satır sınırdır** (arka uçtaki gibi). Hariç: üretilmiş tipler (`*.gen.ts`) ve `components/ui/`. Aşan dosya
    yok (F1, §15.17 kapandı).
 
-`frontend/src/architecture.test.ts`, `frontend/src/i18n-keys.test.ts` ve `frontend/src/code-standard.test.ts`
-(§4.2 › Kod standardı, ADR-094) bunları denetler.
+`frontend/src/architecture.test.ts`, `frontend/src/i18n-keys.test.ts`, `frontend/src/code-standard.test.ts` ve
+`frontend/src/enum-maps.test.ts` (S18) (§4.2 › Kod standardı, ADR-094) bunları denetler.
 
 ### §4.2 Temiz kod
 

@@ -1,0 +1,42 @@
+PLAN SÜRÜMÜ: `9f901cfb846dccfe9e243018a226fb3794579761` — `docs/planlar/EN2.md` (sürüm 3); incelenen anayasa commit'i `6b2b84e1415fbba1629a27e91b23f28603a508e3` (EN2 adım 7a), taban `634fc540`
+KARAR: ŞARTLI UYGUN
+ÖZET: ADR-094 ek 8, §4.2 ön yüz satırı ve §15.32 satırı, planın "S18 kuralı (ADR-094 ek 8 taslağı, 7a)" bölümü ve adım 7a ile içerikte aynı. Plan sürümüne ve tasarım kaydına atıf doğru; TL onay satırı var; ADR biçimi (TL kararları, reddedilenler, geri dönüş) mevcut. Anayasanın kendi içinde iki tutarsızlık kalıyor: §4.1'in son cümlesi ve ADR-094 karar 6'daki "S1–S17". Ayrıca ek 8 planın iki bağlayıcı cümlesini taşımıyor: test dosyasındaki bekleyen satırın raporlanmaması ve kuralın gerekçesi. Bunlar küçük ama bağlayıcı metin açısından gerekli. Değişiklik yürürlükte (§10). Şartlar yeni bir TL onaylı commit'le karşılanıp anayasa incelemesi UYGUN verilene kadar adım 5'e başlanmaz (plan adım 7a "Yürürlük", tasarım kaydı "Uygulamada dikkat" 1). Adım 1 ve 2 7a'ya bağlı değil.
+
+BULGULAR (önem sırasıyla):
+1. [ANAYASA §10 Kapsam / anayasa incelemesi madde 2 (iç çelişki); ADR-094 karar 6] docs/ANAYASA.md:269 ve docs/adr/README.md:4132. Sorun: ek 8 yeni denetleyici olarak `frontend/src/enum-maps.test.ts`'i §4.2 tablosuna ekledi (ANAYASA.md:314). Ama §4.1'in son cümlesi ön yüz kurallarını denetleyen dosyaları hâlâ yalnızca `architecture.test.ts`, `i18n-keys.test.ts` ve `code-standard.test.ts` olarak sayıyor. ADR-094 karar 6 da "`code-standard.test.ts` S1–S17" ve "§4.1 son cümlesi `code-standard.test.ts`'i sayar" diyor. S18'in gerekçe sütununda §4.1 var (ANAYASA.md:314); yani S18 bir §4.1 kuralını denetliyor, ama §4.1 onu denetleyenleri sayarken yeni dosyayı anmıyor. Kanıt: `grep -n "code-standard.test.ts" docs/ANAYASA.md` → 269 ve 314; 269'da `enum-maps.test.ts` yok. Ek 8'de karar 6'yı genişleten bir cümle de yok. Emsal: ek 2'de "Madde 7 ve §15'teki … ifadesi bu ekle bu yönteme göre okunur" cümlesi var. Düzeltme: §4.1:269'a `frontend/src/enum-maps.test.ts (S18)` eklensin. Ek 8'e de şu cümle girsin: "ADR-094 karar 6'daki ön yüz kural aralığı S1–S18, denetleyenler `code-standard.test.ts` + `enum-maps.test.ts` olarak okunur."
+2. [ANAYASA §12 / anayasa incelemesi madde 1 ve 5 (bağlayıcı metinde açık bırakma, eksik gerekçe)] docs/adr/README.md:4335-4344. Sorun: (a) Plan şunu açıkça yazıyor: "Testteki `enumMap`'in bekleyen satırı raporlanmaz. Bu satır kaldırma adımı 3'te planın iş listesine yazılır" (EN2.md @9f901cfb, S18 › Test dosyaları). Ek 8 S18b'yi test dosyalarının dışında bırakıyor, ama bu sonucu ve onu kapatan yolu yazmıyor. Bağlayıcı metinde "teslimde bekleyen 0" ölçütü, test fikstüründe kalan ölü satırı görmüyor (K4, §4.2.8). Bu satırın yalnızca planda kalması kapı daralmasına yorum boşluğu açar. (b) Ek 8'in gerekçesi yok: kuralın amacı olan ADR-098 ek 2 düzeltme 2'nin geri dönüş koşulu ("yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar") anılmıyor. Ek 7 emsalinde gerekçe ayrı yazılı. (c) Reddedilenler eksik. K1'in reddettikleri (tip düzeyli `enumMap<E,V>`, elle değer listeleri) yazılmamış. K7'nin "yalnızca teslimde koşan betik" seçeneği de yazılmamış. Düzeltme: ek 8'e eklensin: (a) bir cümle: "test dosyasındaki `enumMap` bekleyen satırı S18b'de raporlanmaz; enum kaldıran plan bunu kaldırma denemesinin iş listesine yazar (EN2 Sıra kuralları, adım 3)"; (b) bir gerekçe cümlesi, ADR-098 ek 2 düzeltme 2'ye atıfla; (c) reddedilenlere K1 ve K7'nin reddettikleri.
+3. [ANAYASA §10 "Uygulamada plan dışına çıkmak gerekirse durulur"; plan adım 7a "Taslak"] Sorun: adım 7a "Taslak: planner, `docs/planlar/EN2-anayasa-7a.md`" diyor. Bu dosya yok (`ls docs/planlar | grep -i en2` → yalnızca `EN2.md`). Metin yönetici commit'iyle doğrudan girmiş. İçerik planın taslak bölümüyle aynı olduğu için anlamca kayıp yok. Ama plan adımı yazıldığı gibi yapılmadı. Düzeltme: sapma TL'ye raporlansın ve teslim kapısında görünür olsun. Şart 1–2'nin düzeltmesi de aynı yoldan (planner taslağı ya da TL'nin açık kararı) gelsin.
+4. [ANAYASA §10 (planlanan sıra), teslim kapısı madde 1] Sorun: plan sırası "1 → 2 → 7a → 5 …" (EN2.md @9f901cfb, Adımlar). 7a, 1 ve 2'den önce commit'lendi. Değerlendirme: bu bir anayasa ihlali değil ve kararı etkilemiyor. Plan dosyası değişmedi (`git diff 9f901cfb HEAD -- docs/planlar/EN2.md` boş), yani tasarım kaydı geçerli. Sırayı gerekçesiyle bağlayan tek kısıt "7a adım 5'ten önce" (v1 bulgu 3, "Anayasa / ADR etkisi") ve bu tutuyor. 7a'nın metni adım 1 ve 2'nin çıktısına dayanmıyor. Kuralı tanımlıyor; `<ad>Values` ve `enum-maps.test.ts` planlanan sırada da 7a anında henüz yoktu (`enum-maps.test.ts` adım 6'da gelir). Ters yönde bir risk de yok: 1 ve 2 S18'e bağlı değil. Düzeltme: yeni commit gerekmiyor. Sapma TL'ye bildirilsin ve teslim kapısı raporunda adım sırası olarak yazılsın.
+
+Doğrulanan eşleşmeler (bulgu değil):
+- S18a: `tsconfig.app.json` + `tsconfig.test.json` programları, bellekte değiştirilen iki `*.gen.ts`, çok değerli birleşim + tek değerli adlı şema + `<ad>Values` dizilerine `"zz__"`, tanının yalnızca `enumMap(…)(rows)` içinde olması, biçimden bağımsızlık, taban anahtarı `dosya` + kapsayan tanım + tanı kodu. Hepsi planla aynı; anahtar §15 girişindeki "kapsayan tanımın adı + kural" ile de tutarlı.
+- S18b: `it.todo("bekleyen: …")`, çıkış 0, K4 teslim ölçütü aynı.
+- Kapsam: S18a test programını da derler; S18b ve kalıp kuralları test dosyalarını dışarıda bırakır. Aynı.
+- Taban ve boşaltma: adım 6'da açılır, yalnızca küçülür, EN2 3a–3f'te boşalır, kırmızı örnek var. Aynı. Yeni kuralın ilk tabanı §4.2 ("Her kural bugünkü ihlalleri bir taban listesine yazar") gereğidir; mevcut tabana satır eklemek değildir. `rows` muafiyeti izin listesi değil kuralın tanımıdır. §1.1 madde 5 ile çelişki yok.
+- Süre: ≈13 sn, ayrı test dosyası, açık zaman aşımı, yerelde ve CI'da ölçüm (K7). Aynı.
+- §4.2 satırı "S1–S18", "üretilen değer kümesi tüketimi `enumMap` / `xValues` ile" ve denetleyen sütununda `frontend/src/enum-maps.test.ts (S18)`. Plandakiyle aynı; "yeni değer yalnızca `enumMap` satırını kırar" eki S18a'nın sonuç tanımıyla aynı anlamda.
+- §15.32: "S18 (`s18-enum-trial.json`) → EN2 3a–3f (`docs/planlar/EN2.md`)". Plandakiyle aynı; dosya adı ek 8 ile aynı.
+- Kapsam doğru: docs/10 bu commit'te yok (v2 şartı 1); yalnızca `docs/ANAYASA.md` ve `docs/adr/README.md` değişti.
+- ADR-094 ek 2–7 ile çelişki yok. Ek 8, ek 7'den sonra ve ADR-095'ten önce, doğru yerde. Ek 6'daki taşıma kuralı S18 tabanına da uygulanır.
+- Yetenek iddiası birincil kaynaktan doğrulandı: openapi-typescript CLI'da `--enum-values` var, "Export enum values as arrays." diye tanımlı (https://openapi-ts.dev/cli). `CompilerHost.readFile` geçersiz kılma, TypeScript derleyici API'sinin belgelenmiş yoludur.
+
+Şartlar (UYGUN için):
+- Ş1: Bulgu 1 düzeltmesi: §4.1:269'a `enum-maps.test.ts` eklenir; ek 8'e ADR-094 karar 6'yı genişleten cümle eklenir.
+- Ş2: Bulgu 2 düzeltmesi: ek 8'e test dosyasındaki bekleyen satırın sonucu, ADR-098 ek 2 düzeltme 2'ye atıflı gerekçe ve K1 / K7'nin reddettikleri eklenir.
+- Her ikisi tek bir TL onaylı anayasa commit'iyle girer. Ardından yeni bir anayasa incelemesi yapılır (yeni kayıt dosyası). Adım 5 bu inceleme UYGUN olana kadar başlamaz.
+
+Şartların durumu (önceki kayıt varsa): ilk inceleme, önceki kayıt yok. Tasarım kaydı (`docs/denetim/2026-11-24-en2-v3-tasarim.md`) "Uygulamada dikkat" 1, yani "7a anayasa incelemesi UYGUN, adım 5'ten önce", henüz karşılanmadı.
+
+ÖNERİLER (karar etkilemez):
+1. Çalışma ağacında adım 1'in commit'lenmemiş dosyaları var (`frontend/package.json`, iki `*.gen.ts`, `docs/10-portal-tasarim.md`). Adım 1 commit'inde `Denetim:` satırı ve ortak kapı çıkış kodları olsun. Üretilen dosyalar commit'ten hemen önce HEAD'den yeniden üretilsin (`team-workflow` › Paralel çalışma).
+2. Plan satır 28'deki "S9 metni 7a'da değişir" cümlesi v2 şartı 1'den sonra eskidi: S9 adım 3a'da docs/10'da değişiyor. Bir sonraki plan sürümünde düzeltilsin. Bu tek başına plan değişikliği gerektirmez.
+
+Koşulan ölçümler:
+- `git show HEAD`: 2 dosya, +24 / −3.
+- `git diff 9f901cfb HEAD -- docs/planlar/EN2.md` boş.
+- `cd backend && uv run pytest tests/test_agent_docs.py -q` → 19 passed.
+- `python3 .github/scripts/tl_approval.py origin/main HEAD` → çıkış 0, "8 commit denetlendi, 0 sorunlu".
+- `grep` ile S1–S17 / `code-standard.test.ts` geçişleri: ANAYASA.md:269, 314, 903; adr/README.md:4132.
+- Depoya ve git durumuna dokunulmadı.
+
+Doğrulanamayan risk: S18a'nın bugünkü ağaçtaki ihlal sayısı ve süresi adım 5 / 6'da ölçülecek. Ek 8'deki "≈13 sn" plan ölçüm kopyasının değeri; yeniden koşmadım.
