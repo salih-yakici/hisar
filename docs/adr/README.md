@@ -4500,3 +4500,13 @@ teslim kapısından sonra ayrı plan (`AS-D`).
 açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu rolle birleştirilir. Claude Code `skills:`
 önyüklemesini kaldırırsa ortak bilgi ajan dosyalarına taşınır. Her değişiklik anayasa değişikliğidir (bu ADR'nin eki).
 
+**ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`).** TL kararı
+(2026-11-24): "Evet, kalıcı kural (Önerilen)". Kaynak değişikliğinin ürettiği dosyalar (`frontend/src/lib/openapi.json`,
+`api-types.gen.ts`, docs/03 üretilen bölümleri) ve kaynağa bağlı tek anahtar satırı (`infra/limits.toml`'daki yeni kısıt
+anahtarı) testler gereği kaynağı değiştiren commit'te olmak zorunda; bu dosyalar başka sahibin yolunda. Kural
+(`.claude/skills/team-workflow` › Paralel çalışma): bu dosyalar kaynağı değiştiren sahibin commit'ine girer, dosyanın
+sahibi danışılandır; "yalnızca kendi yolların" kuralının tek istisnası; commit iletisi bağlı dosyayı ve sahibini anar.
+`devops.md` ve `platform-engineer.md`'deki çelişen ifadeler bu kurala çekildi. Denetmen teslim kapısında "her commit
+yalnızca sahibinin yollarına mı dokunuyor" sorusunu bu istisnayla birlikte uygular. Reddedilen: her planda ayrı TL
+kararı (emsal birikir, tutarsızlık). Geri dönüş: üretilen dosyalar commit dışı (derleme adımı) olursa istisna kalkar.
+

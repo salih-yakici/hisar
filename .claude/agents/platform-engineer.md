@@ -179,7 +179,8 @@ mesajda gömülü sayı yok. `backend/hisar_core/limits/catalog.py`:
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
 ```
 
-`infra/limits.toml` (anahtarın sahibi `devops`, sen danışılansın):
+`infra/limits.toml` (dosyanın sahibi `devops`; yeni anahtar satırı kaynağa bağlı satır kuralıyla senin commit'ine
+girer, devops danışılan — team-workflow, ADR-098 ek 1):
 
 ```toml
 skills_per_tenant = 30               # kurumun kendi skill'leri (ADR-045)

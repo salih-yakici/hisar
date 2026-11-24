@@ -121,6 +121,10 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 - Yalnızca kendi yolların: `git add <yollar> && git commit -F <ileti> -- <yollar>`. Başkasının açık dosyasına dokunma.
 - Üretilen dosyalar (`frontend/src/lib/openapi.json`, `frontend/src/lib/api-types.gen.ts`, docs/03 üretilen
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
+- **Kaynağa bağlı dosyalar (ADR-098 ek 1, TL 2026-11-24):** kaynak değişikliğinin ürettiği dosyalar (OpenAPI ve tip
+  dosyaları, docs/03 üretilen bölümleri) ve kaynağa bağlı tek anahtar satırı (`infra/limits.toml`'daki yeni kısıt
+  anahtarı) kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır (satırı o yazabilir ya da
+  onaylar). Bu, "yalnızca kendi yolların" kuralının tek istisnasıdır; commit iletisi bağlı dosyayı ve sahibini anar.
 - **Göç başı:** bir aşamada aynı anda tek ajan göç yazar (yönetici atar). Commit'ten önce `down_revision` güncel HEAD'in
   başına bağlanır ve `cd backend && uv run alembic heads` tek baş gösterir; iki baş varsa commit atılmaz.
 

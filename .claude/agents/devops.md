@@ -113,7 +113,8 @@ okunarak. `infra/voice-agent/pyproject.toml`:
 exclude-newer = "2026-11-09T00:00:00Z"
 ```
 
-**6. Kısıt anahtarı (§7.10):** `infra/limits.toml` + `backend/hisar_core/limits/catalog.py` birlikte; ölçülen değer
+**6. Kısıt anahtarı (§7.10):** `infra/limits.toml` (senin) ile `backend/hisar_core/limits/catalog.py` (platform-engineer) aynı
+commit'te — kaynağa bağlı satır kuralı (team-workflow, ADR-098 ek 1): anahtarı ekleyen sahip commit'ler, sen danışılansın; ölçülen değer
 "önerilen varsayılan", kuruma göre panelden ayarlanır. Dosya bağlı olduğundan eski imajlı servis yeni anahtarı reddedip
 açılış döngüsüne girer: anahtar eklenince **`make up-app`** (bütün uygulama servisleri) ve `docker compose ps` ile
 `healthy` doğrulanır. `team_tpm` / `team_rpm` değişince `make limits-sync`.
