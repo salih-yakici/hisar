@@ -87,6 +87,9 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
 - Aynı aşamada aynı dosya iki ajana verilmez; göç yazan tek ajan (göç başı); ayrı aşamalar paralel değildir.
 - Testi değişikliği yapan sahip yazar; fikstür / desen değişikliği `test-engineer` adımıdır.
 - Adım sırası: sözleşme ve göç önce, tüketici sonra; geriye uyumlu (ekle → dağıt → kaldır, §7.9).
+- **Üretilen tip başka sahibin kodunu kırmasın (ADR-098 ek 2):** API şemasına eklenen alan, tüketicisi (ör. ön yüz)
+  ayrı adımdaysa ilk adımda **isteğe bağlı** çıkar (OpenAPI'de zorunlu olmaz); tüketici adımı uyumu yazdıktan sonra
+  gerekirse ayrı adımda daraltılır. Böylece her commit'te bütün kapılar yeşil kalır (RM'de adım 1–7 ön yüz kırığı dersi).
 - Kural kapsamı değişikliği (`backend/tests/arch_rules.py`, taban izin listesi) anayasa değişikliğidir: ayrı adım,
   ADR eki, TL.
 

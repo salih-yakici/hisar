@@ -122,6 +122,8 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 - Yalnızca kendi yolların: `git add <yollar> && git commit -F <ileti> -- <yollar>`. Başkasının açık dosyasına dokunma.
 - Üretilen dosyalar (`frontend/src/lib/openapi.json`, `frontend/src/lib/api-types.gen.ts`, docs/03 üretilen
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
+- **Üretilen tip tüketiciyi kırmaz (ADR-098 ek 2):** şemaya yeni alan ekleyen sahip, tüketicisi başka sahipteyse alanı
+  önce isteğe bağlı çıkarır; daraltma tüketici uyumundan sonra ayrı adımdır. Her commit'te kapılar yeşil kalır.
 - **Kaynağa bağlı dosyalar (ADR-098 ek 1, TL 2026-11-24) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma. Bunlar testler gereği
   kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
   `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca
