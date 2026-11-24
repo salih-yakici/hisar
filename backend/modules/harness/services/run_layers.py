@@ -21,13 +21,14 @@ from langgraph.runtime import Runtime
 
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
-from modules.harness.domain.assistant import GROUNDED_WITHOUT_SOURCES, AssistantDefinition
+from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.browser import HINT as BROWSER_HINT
 from modules.harness.domain.browser import PAGE_CLEARED, READ_ONLY_HINT, SCHEMAS
+from modules.harness.domain.grounding import undecided, ungrounded
 from modules.harness.domain.policy import Decision
 from modules.harness.domain.prompt import PLAN_PROMPT, PLAN_TOOL_DESCRIPTION, VOICE_HINT
 from modules.harness.domain.run_context import RunContext
-from modules.harness.domain.subtask import SUB_TASK_STEP
+from modules.harness.domain.wait import GENERAL_WAIT
 from modules.harness.services.harness import Layer
 from modules.harness.services.tool_middleware import PLAN_TOOL, SubRun
 from modules.harness.services.tool_setup import CODE_ENVIRONMENT
@@ -158,18 +159,27 @@ class RunState:
         self.result.context_tokens = max(self.result.context_tokens, used + self.fixed)
 
     def grounded(self) -> bool:
-        # Onay turu (ADR-040) dayanaklıdır: model kararın sonucunu anlatır
-        result = self.result
-        return not self.assistant.require_sources or self.attached or bool(self.toolbox.sources) or (
-            result.decision is not None) or any(
-            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES
-                         or step.tool.startswith(("mcp:", "assistant:", SUB_TASK_STEP)))
-            for step in result.steps)
+        """Akışın kaynak koruması, son cevapla aynı kural (`domain/grounding.py`)."""
+        return not ungrounded(self.assistant, self.result.steps, self.toolbox.sources, attached=self.attached,
+                              decided=self.result.decision is not None)
+
+    def holds_text(self) -> bool:
+        """Koruma henüz karar veremez (doküman okuma aracı var, arama koşmadı): ileti bitene kadar metin tutulur."""
+        return undecided(self.assistant, self.result.steps, self.toolbox.sources, attached=self.attached,
+                         decided=self.result.decision is not None)
 
 
 async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[str, Any], sink: Sink) -> dict[str, Any]:
-    """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması)."""
+    """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması).
+
+    İlk araç turu bitene kadar metin tutulur (RM): arama henüz koşmadıysa iletinin metni ileti bitene kadar (çerçevenin
+    `chunk_position="last"` parçası) bekler. Araç çağrısıyla biten iletinin metni akmaz (cevap değil, araç öncesi söz;
+    arama kaynaksız dönerse sabit cevap gelir); araçsız biten ileti tek parça akar. Tutma başlarken bir kez `general`
+    bekleme olayı. Böylece akış ile son cevap (`finish_answer`) aynı kararı verir; kurtarılan koşu ve alt görev devamı
+    da aynı kurala girer (adımlar koşunun kendi adımları, geri yüklenenler dahil)."""
     final: dict[str, Any] = {}
+    held: dict[str, list[str]] = {}          # ileti kimliği → tutulan metin
+    announced = False
     async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
                                              stream_mode=["messages", "values", "custom"]):
         if mode == "values":
@@ -180,13 +190,23 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
             continue
         chunk, meta = payload
         info: dict[str, Any] = meta or {}
-        if info.get("lc_source") == "summarization":    # özet çağrısı kullanıcıya akmaz (AM2)
+        # Özet çağrısı kullanıcıya akmaz (AM2). Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek
+        # parça gider (MP adım 5)
+        if info.get("lc_source") == "summarization" or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
             continue
-        # Kaynak koruması devreye girecekse (dayanak yok) metin akıtılmaz: yerine sabit cevap gelir.
-        # Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
-        if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content \
-                and not r.assistant.canary and r.grounded():
-            await sink({"type": "delta", "text": chunk.content})
+        key, text = chunk.id or "", chunk.content if isinstance(chunk.content, str) else ""
+        if key in held or (text and r.holds_text()):
+            if not announced and (event := r.tool_run.wait_event(GENERAL_WAIT)) is not None:
+                await sink(event)
+            announced = True
+            held.setdefault(key, []).append(text)
+            if chunk.chunk_position == "last" and (said := "".join(held.pop(key))) \
+                    and not chunk.tool_call_chunks and r.grounded():
+                await sink({"type": "delta", "text": said})
+            continue
+        # Kaynak koruması devreye girecekse (arama koştu, dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
+        if text and r.grounded():
+            await sink({"type": "delta", "text": text})
     return final
 
 

@@ -100,8 +100,6 @@ NOT_FOUND_ANSWER = (
     "Dokümanlarda bu soruya cevap bulamadım. Soruyu farklı kelimelerle sormayı deneyebilir ya da ilgili "
     "dokümanın koleksiyona yüklendiğini kontrol edebilirsin."
 )
-# Kaynak üretmeden de dayanaklı cevap verebilen araçlar: başarılıysa koruma devreye girmez
-GROUNDED_WITHOUT_SOURCES = ("list_documents", "calculate")
 
 
 DOCUMENT_ASSISTANT = AssistantDefinition(

@@ -15,7 +15,6 @@ from hisar_core.errors import AppError
 from hisar_core.log import request_id_var
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.assistant import (
-    GROUNDED_WITHOUT_SOURCES,
     NO_COLLECTIONS_ANSWER,
     NOT_FOUND_ANSWER,
     SEALED_ANSWER,
@@ -24,6 +23,7 @@ from modules.harness.domain.assistant import (
 )
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.citations import repair_citations
+from modules.harness.domain.grounding import ungrounded
 from modules.harness.domain.run_stream import Encoder
 from modules.harness.ports import Library
 
@@ -136,18 +136,16 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
 async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list[Any],
                         collections: tuple[uuid.UUID, ...], *, attached: bool, caller: CallerKey,
                         library: Library) -> AgentResult:
-    """Cevabın son hâli: atıf onarımı, kaynak koruması (dayanak yoksa sabit "bulunamadı"), boş cevapta dürüst hata
-    (ADR-050)."""
+    """Cevabın son hâli: atıf onarımı, kaynak koruması (arama koştu ve dayanak yoksa sabit "bulunamadı";
+    `domain/grounding.py`, akışla aynı kural), boş cevapta dürüst hata (ADR-050)."""
     result.sources = sources
     result.answer = repair_citations(answer, result.sources)
     if assistant.canary and canary_leaked(result.answer, assistant.canary):
         # Mühürlü talimat cevaba sızdı (MP adım 5): metin kullanıcıya gitmez, koşu koruma kategorisinde; içerik yok
         result.answer, result.guarded = SEALED_ANSWER, "sealed"
         log.warning("agent.sealed_leak_blocked")
-    if assistant.require_sources and not attached and not result.sources and result.decision is None and not any(
-            step.ok and (step.tool in GROUNDED_WITHOUT_SOURCES or step.tool.startswith(("mcp:", "sub_task:")))
-            for step in result.steps):
-        # Dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
+    if ungrounded(assistant, result.steps, result.sources, attached=attached, decided=result.decision is not None):
+        # Arama koştu, dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
         result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
         result.not_found = "no_match" if collections else "no_collections"
         if caller.is_portal_chat:     # aranan koleksiyonların adı: yalnızca portal kullanıcısına (zaten görür)

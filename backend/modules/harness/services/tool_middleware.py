@@ -121,7 +121,11 @@ class ToolRun:
         """Araç başladı olayı (göç 0096): türü, yazı modu durum satırı ve sıradaki sesli cümle — araç adı yok (mühürlü
         ajanda da sızmaz). İfadesi olmayan tür (plan aracı) ya da akışsız koşu: yok. Ön arama da bunu kullanır."""
         kind = wait_kind(tool)
-        phrase = self.wait.get(kind) if kind else None
+        return self.wait_event(kind) if kind else None
+
+    def wait_event(self, kind: str) -> dict[str, Any] | None:
+        """Bekleme olayı türüyle (araçsız bekleme, ör. akışın metni tuttuğu ilk tur: `general`, RM)."""
+        phrase = self.wait.get(kind)
         if phrase is None:
             return None
         say = phrase.phrases[self._said[0] % len(phrase.phrases)] if phrase.phrases else None

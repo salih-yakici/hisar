@@ -7,6 +7,7 @@ _CODE = frozenset({"run_code", "write_file", "read_file", "list_files"})
 _MEMORY = frozenset({"remember", "recall", "remember_user", "propose_memory", "memory"})
 _DELEGATE = frozenset({"ask_assistant", "sub_task"})
 _SKIP = frozenset({"write_todos"})
+GENERAL_WAIT = "general"    # araçsız bekleme de (akışın metni tuttuğu tur, RM)
 
 
 def wait_kind(tool: str) -> str | None:
@@ -27,4 +28,4 @@ def wait_kind(tool: str) -> str | None:
         return "delegate"
     if tool in _MEMORY:
         return "memory"
-    return "general"
+    return GENERAL_WAIT

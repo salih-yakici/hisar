@@ -79,10 +79,24 @@ tarafından yapılır ve sonuç modele bir araç çağrısı gibi verilir; model
 Kaynağı olmayan `[n]` atıfları portal göstermez.
 
 **Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
-uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırma hiçbir kaynak üretmediyse
-ve kaynaksız dayanaklı bir araç (`list_documents`, `calculate`) başarılı olmadıysa modelin metni
-yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir koleksiyon hiç yoksa
-nedeni söylenir (API anahtarları yalnızca grupsuz koleksiyonları görür).
+uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırmada doküman araması ya da okuması
+(`search_documents`, `get_document`; başarısızı da sayılır) koştuysa, hiçbir kaynak üretilmediyse ve kaynaksız
+dayanaklı bir adım (`list_documents`, `calculate`, `mcp:`, `assistant:`, `sub_task:`) başarılı olmadıysa modelin metni
+yerine sabit "Dokümanlarda bu soruya cevap bulamadım" döner; erişilebilir koleksiyon hiç yoksa nedeni söylenir (API
+anahtarları yalnızca grupsuz koleksiyonları görür). Ek ve onay turu dayanaklıdır. Aramanın koşmadığı turda (selam,
+sohbet) korunacak doküman iddiası yoktur, model metni gider (RM, 2026-11-24; öncesinde aracı olan asistanda kaynaksız
+her cevap sabit metne dönüyordu). Kural tek yerde (`domain/grounding.py`): akış ve son cevap aynı kararı verir;
+kurtarılan koşuda geri yüklenen adımlar sayılır.
+**Akışta tutma (RM).** Doküman okuma aracı olan asistanda bu koşuda henüz arama / okuma koşmadıysa model iletisinin
+metni ileti bitene kadar (son parça `chunk_position="last"`) akıtılmaz: ileti araç çağrısıyla biterse metin hiç akmaz
+(araç öncesi söz; arama kaynaksız dönerse sabit cevap gelir), araçsız biterse tek parça akar. Arama koştuktan sonra
+bugünkü kapı (kaynak koruması devreye girecekse akış yok). Tutma başlarken akışa bir kez `step_started`
+(`kind: "general"`, kurumun bekleme ifadesi; araç adı yok). Bedeli: aramasız cevap akarak değil tek parça gelir.
+Kurtarılan koşu ve alt görev / alt asistan devamı aynı kurala girer; mühürlü ajan zaten hiç akıtmaz.
+Açık risk: iletinin bittiğini yalnızca `GatewayChatModel` son parçasında `chunk_position="last"` ile bildiriyor
+(çerçeve, işaret yoksa kendi boş son parçasını ekler). Yeni bir model sağlayıcısı ya da sohbet modeli sınıfı
+eklenirken bu koşul aranmalı: son parça işaretsiz ya da araç çağrısını taşımıyorsa tutulan metin yanlış karar alır
+(`test_agent_runner.py` (a)–(h) bu sınıfla ölçer).
 
 İlk şablon kodda: `document-assistant` — `strong`, dört araç, kaynak gösterme talimatı.
 

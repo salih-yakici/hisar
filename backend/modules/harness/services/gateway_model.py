@@ -107,11 +107,13 @@ class GatewayChatModel(BaseChatModel):
                 yield piece
         final = acc.message()
         calls: list[dict[str, Any]] = final.get("tool_calls") or []
+        # İletinin son parçası çerçevenin alanıyla işaretli (`chunk_position="last"`): akış iletinin bittiğini ve araç
+        # çağrısıyla bitip bitmediğini buradan okur (RM, ilk araç turunda metni tutma)
         yield ChatGenerationChunk(message=AIMessageChunk(
             content="",
             tool_call_chunks=[{"name": c["function"]["name"], "args": c["function"].get("arguments") or "",
                                "id": c.get("id") or f"call_{i}", "index": i} for i, c in enumerate(calls)],
-            usage_metadata=_usage(acc.usage)))
+            usage_metadata=_usage(acc.usage), chunk_position="last"))
 
 
 # --- dönüşümler (OpenAI sohbet biçimi ⇄ LangChain) ----------------------------------------------------------
