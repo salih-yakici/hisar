@@ -91,3 +91,20 @@ def test_parse_template_reads_the_field():
     raw = {"slug": "belge-kip", "name": "Belge", "description": "Açıklama", "model": "strong",
            "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": "routed"}
     assert parse_template(raw, max_tools=6, known_skills=set()).definition.retrieval_mode is RetrievalMode.ROUTED
+
+
+@pytest.mark.parametrize("value", ["rooted", "", None, 3, ["auto"]])
+def test_parse_template_rejects_unknown_mode(value):
+    """Şablonda yanlış yazılmış kip yükleme hatasıdır; saklı veride bilinmeyen değer varsayılana döner (yukarıda)."""
+    raw = {"slug": "belge-kip", "name": "Belge", "description": "Açıklama", "model": "strong",
+           "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": value}
+    with pytest.raises(AppError) as e:
+        parse_template(raw, max_tools=6, known_skills=set())
+    assert (e.value.code, e.value.status) == ("template_invalid", 422)
+
+
+@pytest.mark.parametrize("value", [m.value for m in RetrievalMode])
+def test_parse_template_accepts_known_modes(value):
+    raw = {"slug": "belge-kip", "name": "Belge", "description": "Açıklama", "model": "strong",
+           "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": value}
+    assert parse_template(raw, max_tools=6, known_skills=set()).definition.retrieval_mode is RetrievalMode(value)
