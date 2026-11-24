@@ -1,6 +1,6 @@
 # AS — Mühendislik ekibi: 14 ajan, ortak bilgi önyüklemeli skill'lerde, kod örnekleri ve standartlarla
 
-**Durum: sürüm 5 (2026-11-23). Sürüm 4 @ 778860d9 ŞARTLI UYGUN (`docs/denetim/2026-11-23-as-v4-tasarim.md`); dört şart
+**Durum: tamamlandı (2026-11-24) — teslim kapısı 2. tur UYGUN (`docs/denetim/2026-11-24-as-teslim-2.md`); 1. tur UYGUN DEĞİL (`docs/denetim/2026-11-24-as-teslim.md`), TL "Plan kapsamında düzelt". Sürüm 5 (2026-11-23). Sürüm 4 @ 778860d9 ŞARTLI UYGUN (`docs/denetim/2026-11-23-as-v4-tasarim.md`); dört şart
 (§ "Şart → madde (sürüm 4 kaydı)") işlendi; denetmen tasarım kapısı (3. tur) bekliyor. Sürüm 3 @ 7a78fc3f ŞARTLI UYGUN
 (`docs/denetim/2026-11-23-as-v3-tasarim.md`); 12 şart ve TL kararları sürüm 4'te işlendi.** TL onayı: 2026-11-23 — "13 artı dış api rolü
 agentları oluştur, kod örnekleri ve standartlarla birlikte". TL kararları (2026-11-23, sürüm 3 şartları üzerine):
