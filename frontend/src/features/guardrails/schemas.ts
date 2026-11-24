@@ -1,8 +1,13 @@
 /** Koruma kuralları formu: sunucu yanıtı ↔ kaydetme gövdesi, kural doğrulaması (sunucuyla aynı kurallar). */
+import { guardrailCustomRuleIOActionValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { CustomRule, Guardrails, GuardrailsInput } from "@/features/guardrails/types"
 
-export const ACTION_LABELS = { MASK: k("Maskele"), BLOCK: k("Engelle") } as const
+export const ACTION_LABELS = enumMap(guardrailCustomRuleIOActionValues)<string>({
+  MASK: k("Maskele"),
+  BLOCK: k("Engelle"),
+})
 
 export function toInput(g: Guardrails): GuardrailsInput {
   return {

@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { skillKindValues, type components } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
@@ -24,7 +25,7 @@ export const TOOL_SCOPES = [
 ] as const
 
 /** Skill gövdesinin kurumdaki sınırı (biçim skill'i türetilmiş alan; ön yüz sabiti kopyalamaz). */
-export const bodyMaxOf = (kind: "format" | "task", limits: TenantLimits) =>
+export const bodyMaxOf = (kind: components["schemas"]["SkillKind"], limits: TenantLimits) =>
   kind === "format" ? limits.skill_format_body_max_chars : limits.skill_body_max_chars
 
 /** Kurum skill'i formu (ADR-045): gövde ve ek dosya sınırları kurumdan (`/tenants/me`, sunucu da uygular). */
@@ -39,7 +40,7 @@ export const skillSchemaFor = (limits: TenantLimits) =>
         .trim()
         .min(1, k("Ad gerekli."))
         .max(TITLE_MAX, limitError(k("Ad en çok {{max}} karakter."), TITLE_MAX)),
-      kind: z.enum(["format", "task"]),
+      kind: z.enum(skillKindValues),
       category: z
         .string()
         .trim()

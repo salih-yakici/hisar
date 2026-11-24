@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { ACTION_LABELS } from "@/features/guardrails/schemas"
+import { guardrailCustomRuleIOActionValues } from "@/lib/api-types.gen"
 import type { GuardrailAction } from "@/features/guardrails/types"
 
 export function ActionSelect({
@@ -26,7 +27,7 @@ export function ActionSelect({
       onChange={(e) => onChange(e.target.value as GuardrailAction)}
       className="h-8 w-32 text-label"
     >
-      {(Object.keys(ACTION_LABELS) as GuardrailAction[]).map((a) => (
+      {guardrailCustomRuleIOActionValues.map((a) => (
         <NativeSelectOption key={a} value={a}>
           {t(ACTION_LABELS[a])}
         </NativeSelectOption>

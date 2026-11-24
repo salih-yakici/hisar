@@ -23,6 +23,8 @@ import { usePublishSkill, useSkillScan, useSkillVersion } from "@/features/skill
 import { SkillDiff } from "@/features/skills/components/skill-editor/versions-parts"
 import { InlineError } from "@/components/shared/inline-error"
 import { PUBLISH_NOTE_MAX } from "@/lib/publish"
+import { scanWarningOutRuleValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
 // --- yaşam döngüsü --------------------------------------------------------------------------------------------
 export function SkillLifecycleStrip({ skill, formDirty }: { skill: TenantSkill; formDirty: boolean }) {
@@ -166,14 +168,14 @@ function PublishSkillDialog({
 }
 function ScanWarnings({ warnings }: { warnings: ScanWarning[] }) {
   const { t } = useTranslation()
-  const labels: Record<ScanWarning["rule"], string> = {
+  const labels = enumMap(scanWarningOutRuleValues)<string>({
     override: t("Önceki talimatları geçersiz kılmaya çalışan ifade"),
     role: t("Asistanın rolünü değiştirmeye ya da talimatını açığa çıkarmaya yönelik ifade"),
     tools: t("Onay ya da kullanıcı bilgisi olmadan işlem yaptırmaya yönelik ifade"),
     secret: t("Parola, anahtar ya da belirteç gibi görünen değer"),
     url: t("Dış adres"),
     hidden: t("Görünmeyen karakter"),
-  }
+  })
   if (warnings.length === 0) {
     return (
       <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">

@@ -21,7 +21,7 @@ import { usePlatformSkills, useTenantSkills } from "../hooks/use-skills"
 import { KindBadge } from "./kind-badge"
 import type { components } from "@/lib/api-types.gen"
 
-export type SkillSource = "platform" | "org" | "all"
+export type SkillSource = components["schemas"]["SkillOut"]["source"] | "all"
 export interface SkillsQuery {
   q: string
   source: SkillSource
@@ -33,11 +33,11 @@ export interface SkillsQuery {
 /** Platform ve kurum skill'leri tek biçimde (kart, önizleme, süzgeç). */
 interface SkillItem {
   key: string
-  source: "platform" | "org"
+  source: components["schemas"]["SkillOut"]["source"]
   slug: string
   name: string
   description: string
-  kind: "task" | "format"
+  kind: components["schemas"]["SkillKind"]
   category: string
   body: string
   files: string[]

@@ -8,15 +8,19 @@ import { PageHeader } from "@/components/shared/page-header"
 import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { SkillsPanel, type SkillsQuery } from "@/features/skills/components/skills-panel"
+import { skillKindValues, skillOutSourceValues } from "@/lib/api-types.gen"
 import { can } from "@/lib/permissions"
 
 // Arama ve süzgeç adreste (paylaşılabilir, geri tuşu çalışır); eski `?tab=` bağlantıları kaynağa çevrilir
 const searchSchema = z.object({
   q: z.string().max(100).optional().catch(undefined),
-  source: z.enum(["platform", "org", "all"]).optional().catch(undefined),
-  kind: z.enum(["task", "format"]).optional().catch(undefined),
+  source: z
+    .enum([...skillOutSourceValues, "all"])
+    .optional()
+    .catch(undefined),
+  kind: z.enum(skillKindValues).optional().catch(undefined),
   category: z.string().max(60).optional().catch(undefined),
-  tab: z.enum(["org", "platform"]).optional().catch(undefined),
+  tab: z.enum(skillOutSourceValues).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/_app/skills/")({

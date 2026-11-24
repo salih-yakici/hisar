@@ -8,6 +8,8 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { messageForCode } from "@/lib/errors"
+import { runStatusValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { formatDateTime, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { isActive } from "../api"
@@ -21,13 +23,13 @@ import { RunResults } from "./run-results"
 import { InlineError } from "@/components/shared/inline-error"
 import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS = {
+const STATUS = enumMap(runStatusValues)<{ label: string; tone: StatusTone }>({
   queued: { label: k("Sırada"), tone: "neutral" },
   running: { label: k("Sürüyor"), tone: "warning" },
   done: { label: k("Bitti"), tone: "success" },
   failed: { label: k("Hata"), tone: "danger" },
   cancelled: { label: k("İptal edildi"), tone: "neutral" },
-} satisfies Record<EvalRun["status"], { label: string; tone: StatusTone }>
+})
 
 /**
  * Asistan değerlendirmesi (ADR-024): kurumun kendi soru seti (altın cevaplar), arka planda koşu, rapor ve

@@ -2,13 +2,6 @@
   "features/analytics/components/call-detail.tsx": {
     "CallDetail TS7053": 1
   },
-  "features/evaluations/components/eval-panel.tsx": {
-    "STATUS TS1360": 1,
-    "status TS7053": 2
-  },
-  "features/guardrails/components/guardrails-panel/controls-parts.tsx": {
-    "ActionSelect TS7053": 1
-  },
   "features/ops/components/central-lexicon-panel.tsx": {
     "DOMAIN_LABELS TS2741": 1,
     "EntryRow TS2322": 1
@@ -20,16 +13,6 @@
   },
   "features/ops/components/templates-panel.tsx": {
     "s TS7053": 1
-  },
-  "features/skills/components/skill-editor.tsx": {
-    "valuesOf TS2322": 1
-  },
-  "features/skills/components/skill-editor/skill-lifecycle-strip.tsx": {
-    "labels TS2741": 1
-  },
-  "features/skills/components/skills-panel.tsx": {
-    "fromPlatform TS2322": 1,
-    "fromTenant TS2322": 1
   },
   "features/voice/components/batch-detail-panel.tsx": {
     "Loaded TS2322": 1
