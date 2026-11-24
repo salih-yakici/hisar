@@ -23,20 +23,21 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useFormatSpend } from "@/lib/currency-provider"
 import { formatDateTime } from "@/lib/format"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { modelKindValues } from "@/lib/ops-api-types.gen"
 import { usePriceHistory, usePrices, useUpdatePrice } from "../hooks"
 import { priceSchema, toPriceBody, type PriceInput } from "../schemas"
 import type { OpsModelPrice } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
-import { lookup } from "@/lib/lookup"
 
-const KIND = {
+const KIND = enumMap(modelKindValues)<string>({
   chat: k("Sohbet"),
   embedding: k("Gömme"),
   rerank: k("Yeniden sıralama"),
   transcription: k("Konuşmadan yazıya"),
   speech: k("Yazıdan sese"),
-} as const
+})
 /** Ses modellerinde tek fiyat (ADR-088): transkripsiyon dakika, seslendirme 1M karakter; çıktı fiyatı yok. */
 const AUDIO_UNIT: Record<string, string> = { transcription: k("1 dakika ses"), speech: k("1M karakter") }
 
@@ -87,7 +88,7 @@ function PriceCard({ price, onEdit, onHistory }: { price: OpsModelPrice; onEdit:
             </p>
           )}
         </div>
-        <Badge variant="secondary">{t(lookup(KIND, price.kind) ?? price.kind)}</Badge>
+        <Badge variant="secondary">{t(KIND[price.kind])}</Badge>
       </div>
       <dl className="grid grid-cols-2 gap-3">
         {unit ? (

@@ -15,13 +15,15 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { errorMessage } from "@/lib/errors"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { opsCentralLexiconInDomainValues, opsCentralLexiconOutDomainValues } from "@/lib/ops-api-types.gen"
 import { useAddCentralTerm, useCentralLexicon, useDeleteCentralTerm, useUpdateCentralTerm } from "../hooks"
-import { CENTRAL_DOMAINS, centralLexiconSchema, type CentralLexiconForm, toCentralBody } from "../schemas"
+import { centralLexiconSchema, type CentralLexiconForm, toCentralBody } from "../schemas"
 import type { CentralDomain, OpsCentralLexicon, OpsCentralLexiconInput } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
-const DOMAIN_LABELS: Record<CentralDomain, string> = {
+const DOMAIN_LABELS = enumMap(opsCentralLexiconOutDomainValues)<string>({
   abbreviation: k("Kısaltma"),
   organization: k("Kurum"),
   finance: k("Finans"),
@@ -29,7 +31,7 @@ const DOMAIN_LABELS: Record<CentralDomain, string> = {
   unit: k("Birim"),
   technology: k("Teknoloji"),
   word: k("Kelime"),
-}
+})
 
 const TIPS = [
   k("Kurumlar bu listeyi görmez; kurumun aynı yazılıştaki kendi kaydı bunu ezer."),
@@ -108,7 +110,7 @@ export function CentralLexiconPanel() {
             onChange={(e) => setDomain(e.target.value as CentralDomain | "")}
           >
             <option value="">{t("Bütün alanlar")}</option>
-            {CENTRAL_DOMAINS.map((d) => (
+            {opsCentralLexiconInDomainValues.map((d) => (
               <option key={d} value={d}>
                 {t(DOMAIN_LABELS[d])}
               </option>
@@ -267,7 +269,7 @@ function CentralTermForm({
         <FormField id={`${id}-domain`} label={t("Alan")}>
           {(aria) => (
             <NativeSelect id={`${id}-domain`} {...aria} {...form.register("domain")}>
-              {CENTRAL_DOMAINS.map((d) => (
+              {opsCentralLexiconInDomainValues.map((d) => (
                 <option key={d} value={d}>
                   {t(DOMAIN_LABELS[d])}
                 </option>

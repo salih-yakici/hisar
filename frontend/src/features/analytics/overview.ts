@@ -2,17 +2,23 @@
  * çeviri anahtarı; `t` çağırandan. Yorum yalnızca veride gerçekten olan bir şeyi söyler; eşik altında susar. */
 import type { AssistantHealth, AssistantHealthReport, Usage, UsagePatterns } from "./types"
 import { BUDGET_WARN, ERROR_RATE, MIN_SAMPLE, SATISFACTION } from "@/lib/health-thresholds"
+import { channelValues, type components } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
 type T = (key: string, options?: Record<string, unknown>) => string
 
-export const CHANNEL_ORDER = ["portal", "api", "task", "voice", "embed"] as const
-export const CHANNEL_COLORS: Record<string, string> = {
+// Grafik kanalları: sıra ve renk satır sırasından; değerlendirme ve önizleme grafikte yok; yeni kanal renk satırı ister
+export const CHANNEL_COLORS = enumMap(channelValues)<
+  string,
+  Exclude<components["schemas"]["Channel"], "eval" | "preview">
+>({
   portal: "var(--chart-1)",
   api: "var(--chart-2)",
   task: "var(--chart-3)",
   voice: "var(--chart-5)",
   embed: "var(--chart-4)",
-}
+})
+export const CHANNEL_ORDER = Object.keys(CHANNEL_COLORS)
 
 const share = (part: number, whole: number) => (whole > 0 ? part / whole : 0)
 const pct = (v: number) => Math.round(v * 100)
@@ -41,7 +47,7 @@ export function channelRows(p: UsagePatterns, days: string[]) {
   }
   const keys = [...totals.keys()].sort(
     (a, b) =>
-      (CHANNEL_ORDER.indexOf(a as never) + 1 || 99) - (CHANNEL_ORDER.indexOf(b as never) + 1 || 99) ||
+      (CHANNEL_ORDER.indexOf(a) + 1 || 99) - (CHANNEL_ORDER.indexOf(b) + 1 || 99) ||
       (totals.get(b) ?? 0) - (totals.get(a) ?? 0)
   )
   const rows = days.map((day) => ({ day, ...Object.fromEntries(keys.map((k) => [k, byDay.get(day)?.[k] ?? 0])) }))

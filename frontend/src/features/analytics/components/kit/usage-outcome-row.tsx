@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 import { EmptyState } from "@/components/shared/empty-state"
 import { formatPercent } from "@/lib/format"
 import { CHANNEL_COLORS, type channelRows } from "../../overview"
+import { lookup } from "@/lib/lookup"
 import type { UsagePatterns } from "../../types"
 import { ChannelChart } from "@/features/analytics/components/overview/charts-parts"
 import { ChartCard } from "./chart-card"
@@ -51,7 +52,7 @@ export function UsageOutcomeRow({
         takeaway={channelTake}
         legend={channel?.keys.map((k) => ({
           label: channelLabel(k),
-          color: CHANNEL_COLORS[k] ?? "var(--muted-foreground)",
+          color: lookup(CHANNEL_COLORS, k) ?? "var(--muted-foreground)",
         }))}
         footnote={t("Asistan çağrıları; kesik çizgi asistan yayını.")}
       >

@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { lexiconKindValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
 
@@ -15,7 +16,7 @@ export const QUESTIONS_MAX = 5
 /** Sözlük kaydı formu (backend `clean_entry` ile hizalı: yazılış 1–80, okunuş telaffuzda zorunlu ≤ 200, not ≤ 200). */
 export const lexiconSchema = z
   .object({
-    kind: z.enum(["tts", "stt"]),
+    kind: z.enum(lexiconKindValues),
     term: z
       .string()
       .trim()

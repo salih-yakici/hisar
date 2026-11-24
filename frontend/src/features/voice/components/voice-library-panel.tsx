@@ -30,15 +30,17 @@ import { VoiceProfileFormView } from "@/features/voice/components/voice-profile-
 import { VoiceUsage } from "./voice-usage"
 import { blobUrl } from "@/lib/download"
 import type { StatusTone } from "@/components/shared/status-badge"
+import { voiceStatusValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
-const STATUS: Record<VoiceStatus, [string, StatusTone]> = {
+const STATUS = enumMap(voiceStatusValues)<[string, StatusTone]>({
   draft: [k("Taslak"), "neutral"],
   consent_pending: [k("Rıza bekliyor"), "warning"],
   approval_pending: [k("Onay bekliyor"), "warning"],
   approved: [k("Onaylı"), "success"],
   suspended: [k("Askıda"), "neutral"],
   revoked: [k("Geri çekildi"), "danger"],
-}
+})
 
 /** Kurum sesleri (SES S4a): ses sahibinin rızası, ikinci yönetici onayı, askı ve geri çekme. */
 export function VoiceLibraryPanel({ canManage }: { canManage: boolean }) {

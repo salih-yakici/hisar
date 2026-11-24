@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/shared/page-header"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { opsTemplateEventOutActionValues } from "@/lib/ops-api-types.gen"
 import { usePublishTemplate, useUpdateTemplateAudience, useTemplate, useWithdrawTemplate } from "../hooks"
 import type { OpsTemplateCard, OpsTemplateDetail } from "../types"
 import { ReasonDialog } from "./reason-dialog"
@@ -17,12 +19,12 @@ import { TemplateDraftEditor } from "./template-draft-editor"
 import { TEMPLATE_STATUS } from "./templates-panel"
 import { InlineError } from "@/components/shared/inline-error"
 
-const ACTIONS = {
+const ACTIONS = enumMap(opsTemplateEventOutActionValues)<string>({
   draft_saved: k("Taslak kaydedildi"),
   published: k("Yayımlandı"),
   audience_changed: k("Hedef değişti"),
   withdrawn: k("Geri çekildi"),
-} as const
+})
 
 /** Şablon ayrıntısı (SK): durum, kart önizlemesi (rotadan: özellikler birbirini içe aktarmaz), taslak, yayım, hedef,
  * geri çekme, sürümler ve işlem kaydı. Yayımlanan sürüm değişmez; geri çekilen şablondan yeni kurulum yapılmaz. */

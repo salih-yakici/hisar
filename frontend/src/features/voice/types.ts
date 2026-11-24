@@ -21,7 +21,7 @@ export type Batch = S["PortalBatchOut"]
 export type BatchDetail = S["PortalBatchDetailOut"]
 export type BatchItem = S["BatchItemOut"]
 export type BatchInput = S["BatchIn"]
-export type BatchStatus = "draft" | "waiting_window" | "queued" | "running" | "done" | "failed" | "canceled"
+export type BatchStatus = S["BatchStatus"]
 export type Sentiment = "olumlu" | "notr" | "olumsuz"
 
 /** Kaydın transkripti (verbose_json). */
@@ -30,7 +30,7 @@ export interface BatchTranscript {
   duration?: number | null
   segments?: { id: number; start: number; end: number; text: string }[] | null
 }
-export type VoiceStatus = "draft" | "consent_pending" | "approval_pending" | "approved" | "suspended" | "revoked"
+export type VoiceStatus = S["VoiceStatus"]
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 
 /** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */

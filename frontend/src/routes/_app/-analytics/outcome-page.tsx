@@ -16,6 +16,8 @@ import { usePatterns } from "@/features/analytics/hooks/use-patterns"
 import { RANGES, rangeFor, DEFAULT_RANGE } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { dateFormat, formatNumber, formatPercent } from "@/lib/format"
+import { runOutcomeValues, type components } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
@@ -23,13 +25,15 @@ import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 const route = getRouteApi("/_app/analytics_/outcome/$kind")
 
-const KINDS = ["answered", "not_found", "error"] as const
+type RunOutcome = components["schemas"]["RunOutcome"]
+// İptal edilen koşunun sonuç sayfası yok; yeni sonuç türü kendiliğinden sayfa kümesine girer (etiket satırı ister)
+const KINDS = runOutcomeValues.filter((o): o is Exclude<RunOutcome, "cancelled"> => o !== "cancelled")
 type Kind = (typeof KINDS)[number]
-const LABELS: Record<Kind, { chip: string; color: string }> = {
+const LABELS = enumMap(runOutcomeValues)<{ chip: string; color: string }, Kind>({
   answered: { chip: k("Sonuç: cevaplandı"), color: "var(--success)" },
   not_found: { chip: k("Sonuç: kaynak bulunamadı"), color: "var(--warning)" },
   error: { chip: k("Sonuç: hata"), color: "var(--destructive)" },
-}
+})
 const CATEGORIES: Record<string, string> = {
   limit: k("Kısıt"),
   guard: k("Koruma"),
@@ -102,11 +106,11 @@ export function OutcomePage() {
     .sort((a, b) => (kind === "not_found" ? b.not_found - a.not_found : b.questions - a.questions))
   const topicTotal = topics.reduce((s, x) => s + (kind === "not_found" ? x.not_found : x.questions), 0)
 
-  const titles: Record<Kind, string> = {
+  const titles = enumMap(runOutcomeValues)<string, Kind>({
     answered: t("{{n}} soru kaynaklı cevap aldı", { n: formatNumber(count) }),
     not_found: t("{{n}} soru kaynak bulamadı", { n: formatNumber(count) }),
     error: t("{{n}} çağrı hatayla bitti", { n: formatNumber(count) }),
-  }
+  })
   return (
     <div className="flex flex-col gap-6">
       <DrillHeader

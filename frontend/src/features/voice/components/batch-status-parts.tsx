@@ -2,11 +2,13 @@ import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Progress } from "@/components/ui/progress"
+import { batchStatusValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { Batch, BatchStatus, Sentiment } from "@/features/voice/types"
 import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<BatchStatus, [string, StatusTone]> = {
+const STATUS = enumMap(batchStatusValues)<[string, StatusTone]>({
   draft: [k("Taslak"), "neutral"],
   waiting_window: [k("Gece bekliyor"), "warning"],
   queued: [k("Sırada"), "warning"],
@@ -14,7 +16,7 @@ const STATUS: Record<BatchStatus, [string, StatusTone]> = {
   done: [k("Bitti"), "success"],
   failed: [k("Durdu"), "danger"],
   canceled: [k("İptal edildi"), "neutral"],
-}
+})
 
 export const SENTIMENT: Record<Sentiment, [string, "success" | "neutral" | "danger"]> = {
   olumlu: [k("Olumlu"), "success"],

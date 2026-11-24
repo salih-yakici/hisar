@@ -17,6 +17,7 @@ import {
 import { dateFormat } from "@/lib/format"
 import { formatCompact } from "@/features/analytics/metrics"
 import { CHANNEL_COLORS } from "@/features/analytics/overview"
+import { lookup } from "@/lib/lookup"
 import type { UsagePatterns } from "@/features/analytics/types"
 import { ChartTooltip } from "@/features/analytics/components/chart-tooltip"
 import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
@@ -60,7 +61,7 @@ export function ChannelChart({
                 stackId="c"
                 stroke="var(--card)"
                 strokeWidth={1.5}
-                fill={CHANNEL_COLORS[k] ?? "var(--muted-foreground)"}
+                fill={lookup(CHANNEL_COLORS, k) ?? "var(--muted-foreground)"}
                 fillOpacity={0.88}
                 isAnimationActive={false}
               />

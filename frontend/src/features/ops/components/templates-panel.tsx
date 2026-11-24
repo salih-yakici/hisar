@@ -8,15 +8,18 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDateTime } from "@/lib/format"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { opsTemplateDetailOutStatusValues } from "@/lib/ops-api-types.gen"
+import type { StatusTone } from "@/components/shared/status-badge"
 import { useTemplates } from "../hooks"
 import type { OpsTemplateRow } from "../types"
 
-export const TEMPLATE_STATUS = {
+export const TEMPLATE_STATUS = enumMap(opsTemplateDetailOutStatusValues)<{ label: string; tone: StatusTone }>({
   draft: { label: k("Taslak"), tone: "warning" },
   published: { label: k("Yayında"), tone: "success" },
   withdrawn: { label: k("Geri çekildi"), tone: "neutral" },
-} as const
+})
 
 /** Şablon kataloğu (SK): konsoldan yayımlananlar önce, yerleşik (dosya) şablonlar salt okunur; kullanım yalnızca sayı. */
 export function TemplatesPanel() {

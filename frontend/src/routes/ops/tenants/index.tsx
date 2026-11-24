@@ -4,8 +4,7 @@ import { useTranslation } from "react-i18next"
 import { PageHeader } from "@/components/shared/page-header"
 import { TenantsPanel } from "@/features/ops/components/tenants-panel"
 import { z } from "zod"
-
-const STATUSES = ["active", "suspended", "pending_approval", "provisioning", "rejected"] as const
+import { tenantStatusValues } from "@/lib/ops-api-types.gen"
 
 export const Route = createFileRoute("/ops/tenants/")({
   validateSearch: z.object({
@@ -14,7 +13,7 @@ export const Route = createFileRoute("/ops/tenants/")({
       .transform((v) => v.slice(0, 100) || undefined)
       .optional()
       .catch(undefined),
-    status: z.enum(STATUSES).optional().catch(undefined),
+    status: z.enum(tenantStatusValues).optional().catch(undefined),
   }),
   component: TenantsPage,
 })

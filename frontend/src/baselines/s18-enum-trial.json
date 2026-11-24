@@ -1,27 +1,5 @@
 {
   "features/analytics/components/call-detail.tsx": {
     "CallDetail TS7053": 1
-  },
-  "features/ops/components/central-lexicon-panel.tsx": {
-    "DOMAIN_LABELS TS2741": 1,
-    "EntryRow TS2322": 1
-  },
-  "features/ops/components/template-detail.tsx": {
-    "History TS7053": 1,
-    "s TS7053": 1,
-    "TemplateActions TS2322": 2
-  },
-  "features/ops/components/templates-panel.tsx": {
-    "s TS7053": 1
-  },
-  "features/voice/components/batch-detail-panel.tsx": {
-    "Loaded TS2322": 1
-  },
-  "features/voice/components/batches-panel.tsx": {
-    "BatchesPanel TS2322": 1
-  },
-  "features/voice/hooks/use-batches.ts": {
-    "useBatch TS2345": 1,
-    "useBatches TS2345": 1
   }
 }

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { k } from "@/lib/i18n"
+import { opsCentralLexiconInDomainValues } from "@/lib/ops-api-types.gen"
 import { limitError } from "@/lib/form-errors"
 
 /** Kurum bütçesi, gerekçe, kategori ve merkezi sözlük sınırları (backend ile aynı). */
@@ -119,8 +120,6 @@ export function toTemplateDocument(
 }
 
 /** Merkezi sözlük kaydı (backend `clean_central` ile hizalı: yazılış 1–80, okunuş 1–200, alan listeden). */
-export const CENTRAL_DOMAINS = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"] as const
-
 export const centralLexiconSchema = z.object({
   term: z
     .string()
@@ -134,7 +133,7 @@ export const centralLexiconSchema = z.object({
     .max(READING_MAX, limitError(k("Okunuş en fazla {{max}} karakter."), READING_MAX)),
   caseSensitive: z.boolean(),
   stem: z.boolean(),
-  domain: z.enum(CENTRAL_DOMAINS),
+  domain: z.enum(opsCentralLexiconInDomainValues),
 })
 
 export type CentralLexiconForm = z.input<typeof centralLexiconSchema>
