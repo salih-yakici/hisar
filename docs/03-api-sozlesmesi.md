@@ -512,6 +512,9 @@ değiştikçe yeniden gelir, sıra gelince koşu kendiliğinden başlar. Müşte
 adı taşımaz; araç bitince `step` gelir. Müşteri API'sinde ve sesli görüşmede aynı bilgi `hisar` parçasında
 `{"type": "step_started", "kind", "status" (ses türlerinde null), "say"}` (`say`: sıradaki sesli ara cümle), Agent
 Protocol'de `custom` olayında. Gömülü pencere (`/embed/v1/chat/stream`) de `status` alır.
+Doküman araçlı asistanda arama koşmadan önceki ilk model iletisi tutulurken bir kez `step_started` (`kind:
+"general"`) gelir; ardından `step` gelmeyebilir. Bu iletinin metni araç çağrısıyla biterse akmaz, araçsız biterse
+tek parça akar; yetkili cevap `metadata.answer`.
 `done.answer` yetkili cevaptır (atıf onarımı / kaynak koruması sonrası). Akış öncesi hatalar normal HTTP hata
 yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında aynı uç `delta` + `done` döner.
 `GET /auth/me` → `features.chat_streaming`. Müşteri API'sinde `stream: true` artık gerçek akış (son parçada
@@ -2154,8 +2157,11 @@ ya da kurumun kendi kalıbının adı; kelime listesinde yalnızca `"word"` — 
 geçirir (agent-service 32 onaltılık biçimdeki gelen kimliği korur), iki servisin logu ve koşu özeti aynı kodu taşır.
 Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`unreachable` | `tool_error` | `timeout` |
 `failed` | `policy_denied` — kurum kuralı engelledi, `message`: kural adı ve mesajı, gömülü pencerede yok; bağlı
-sistemin ham hatası aktarılmaz) ve dayanak bulunamadığında `metadata.not_found = {reason:
-no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet anahtarında).
+sistemin ham hatası aktarılmaz) ve doküman araması ya da okuması bu koşuda koştuğu hâlde dayanak bulunamadığında
+`metadata.not_found = {reason: no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet
+anahtarında). Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir; `metadata.not_found` gelmez, modelin
+cevabı döner. Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir: `/v1/chat/completions`,
+Agent Protocol ve `/v1/runs` istek ve yanıt şemasına yeni alan eklenmez.
 
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı
 tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda
@@ -2223,6 +2229,7 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | `voice_engine_unavailable` 503 | `voice_engine_unavailable` 502 | kurum sesiyle seslendirme |
 | 2026-11-23 | `gateway_rejected` LiteLLM'in durumu (401 dahil) | `chat_model_not_allowed` 403 (401 / 403; iptal edilmiş ya da engellenmiş anahtar da olabilir), `gateway_rejected` 400 (kalan 4xx) | agent-service (`/v1/chat/completions`, Agent Protocol, `/v1/runs`), portal sohbeti |
 | 2026-11-23 | `gateway_rejected` 502 (akış yarıda kesildi) | `gateway_unavailable` 502 | agent-service akışları |
+| 2026-11-24 | `metadata.not_found` dayanak bulunamayan her turda; aramasız turda da sabit "bulunamadı" cevabı | `metadata.not_found` yalnızca doküman araması / okuması koşmuş turda; aramasız turda modelin cevabı döner. Akışta, arama öncesi ilk ileti tutulurken bir kez `step_started` (`kind: "general"`, ardından `step` gelmeyebilir); araç çağrısıyla biten iletinin metni akmaz | `POST /v1/chat/completions` (akışlı ve akışsız), Agent Protocol `/runs/wait` · `/runs/stream`, `POST /v1/runs` |
 | 2026-11-23 | `gateway_rejected` 400 (biçimsiz ileti: bilinmeyen rol, rolsüz ileti, bozuk araç çağrısı; bağlamı bilinen düz model) | `validation_error` 422 (modele gitmeden) | agent-service `/v1/chat/completions` |
 | 2026-11-23 | `gateway_rejected` 400 (bütçe aşımı 400 ile) | `budget_exceeded` 429 | agent-service |
 | 2026-11-23 | koruma kuralı ve bağlam aşımı ipucu ayrımı yalnızca agent-service'te | aynı eşleme toplu analiz ve ses uçlarında da (`content_blocked` 400, `context_too_long` 400) | `/v1/audio/*`, toplu analiz |
