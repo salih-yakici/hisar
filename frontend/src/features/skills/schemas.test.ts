@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { skillSchema, skillSchemaFor, slugify } from "@/features/skills/schemas"
+import { TOOL_SCOPES, isToolScope, skillSchema, skillSchemaFor, slugify } from "@/features/skills/schemas"
+import { skillInTool_scopeValues } from "@/lib/api-types.gen"
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
 const base = {
@@ -57,5 +58,19 @@ describe("skillSchemaFor (kurum kısıtları, DZ5 adım 1)", () => {
     expect(schema.safeParse({ ...base, kind: "format", files: [], body: "x".repeat(10) }).success).toBe(true)
     expect(schema.safeParse({ ...base, kind: "format", files: [], body: "x".repeat(11) }).success).toBe(false)
     expect(schema.safeParse({ ...base, kind: "task", body: "x".repeat(11) }).success).toBe(true)
+  })
+})
+
+describe("araç kapsamı (EN2 3i)", () => {
+  it("TOOL_SCOPES üretilen SkillIn kümesiyle aynı; form her değeri kabul eder", () => {
+    expect(new Set(TOOL_SCOPES)).toEqual(new Set(skillInTool_scopeValues))
+    expect(skillSchema.safeParse({ ...base, tool_scope: [...skillInTool_scopeValues] }).success).toBe(true)
+  })
+
+  it("isToolScope kümedeki değeri kabul eder, kümede olmayanı süzer", () => {
+    const unknown = "kumede-olmayan-kapsam"
+    expect(skillInTool_scopeValues.every(isToolScope)).toBe(true)
+    expect(isToolScope(unknown)).toBe(false)
+    expect([...skillInTool_scopeValues, unknown].filter(isToolScope)).toEqual([...skillInTool_scopeValues])
   })
 })

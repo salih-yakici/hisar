@@ -1,6 +1,12 @@
 import { z } from "zod"
 
-import { apiConnectInAuthValues, identityModeValues, mcpConnectInAuthValues } from "@/lib/api-types.gen"
+import {
+  apiConnectInAuthValues,
+  identityModeValues,
+  mcpConnectInAuthValues,
+  mcpCredentialsInAuthAnyOf0Values,
+} from "@/lib/api-types.gen"
+import { nonNullValues } from "@/lib/enum-map"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import type { McpCard, McpConnectInput, RuleChannel } from "./types"
@@ -88,7 +94,8 @@ export type McpConnectForm = z.input<ReturnType<typeof mcpConnectSchemaFor>>
 export const mcpCredentialsSchemaFor = (fixed: McpAuth | null) =>
   z
     .object({
-      auth: z.enum(mcpConnectInAuthValues),
+      // Uç McpCredentialsIn alır; null (katalog kartında tür karttan gelir) formda seçenek değil (K9)
+      auth: z.enum(nonNullValues(mcpCredentialsInAuthAnyOf0Values)),
       user: z.string().max(MCP_USER_MAX, maxText(MCP_USER_MAX)),
       secret: z.string(),
     })

@@ -15,8 +15,13 @@ import { useTenants } from "../hooks"
 import { STATUS, statusOf } from "../status"
 import type { OpsTenant, TenantStatus } from "../types"
 import { useFormatSpend } from "@/lib/currency-provider"
+import { tenantStatusValues } from "@/lib/ops-api-types.gen"
 
-const FILTERS: (TenantStatus | "")[] = ["", "active", "suspended", "pending_approval", "provisioning", "rejected"]
+/** Durum süzgeci: "Tümü" ve üretilen kümenin bütün durumları, `STATUS` satırındaki `rank` sırasıyla. */
+export const FILTERS: (TenantStatus | "")[] = [
+  "",
+  ...[...tenantStatusValues].sort((a, b) => STATUS[a].rank - STATUS[b].rank),
+]
 
 /** Tüm kurumlar: durum, sayılar, son 30 gün kullanım. Arama ve süzgeç URL'de (bağlantı paylaşılabilir). */
 export function TenantsPanel({

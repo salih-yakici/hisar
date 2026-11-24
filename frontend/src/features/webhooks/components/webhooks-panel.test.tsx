@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { webhookInEventsValues } from "@/lib/api-types.gen"
 import type { Webhook } from "../api"
 import { WebhooksPanel } from "./webhooks-panel"
 
@@ -51,18 +52,21 @@ function renderPanel() {
 afterEach(() => vi.unstubAllGlobals())
 
 describe("WebhooksPanel › olay seçimi", () => {
-  it("üç olay varsayılan seçili; seçimden çıkarılan olay gövdeye girmez; imza sırrı bir kez görünür", async () => {
+  it("bütün olaylar varsayılan seçili; seçimden çıkarılan olay gövdeye girmez; imza sırrı bir kez görünür", async () => {
     const created = stubApi()
     renderPanel()
     const events = await screen.findByRole("group", { name: "Olaylar" })
-    expect(events).toBeInTheDocument()
-    for (const name of ["Onay bekliyor", "Tamamlandı", "Başarısız"])
-      expect(screen.getByRole("checkbox", { name })).toBeChecked()
+    const boxes = within(events).getAllByRole<HTMLInputElement>("checkbox")
+    expect(new Set(boxes.map((b) => b.value))).toEqual(new Set(webhookInEventsValues))
+    for (const box of boxes) expect(box).toBeChecked()
     await userEvent.type(screen.getByLabelText("Adres"), "https://app.kurum.test/yeni")
     await userEvent.click(screen.getByRole("checkbox", { name: "Tamamlandı" }))
     await userEvent.click(screen.getByRole("button", { name: "Webhook ekle" }))
     await vi.waitFor(() => expect(created).toHaveLength(1))
-    expect(created[0]).toEqual({ url: "https://app.kurum.test/yeni", events: ["run.requires_action", "run.failed"] })
+    expect(created[0]).toEqual({
+      url: "https://app.kurum.test/yeni",
+      events: webhookInEventsValues.filter((e) => e !== "run.completed"),
+    })
     expect(await screen.findByText("whsec_tek_sefer")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Kaydettim" }))
     expect(screen.queryByText("whsec_tek_sefer")).not.toBeInTheDocument()
@@ -75,8 +79,8 @@ describe("WebhooksPanel › olay seçimi", () => {
     expect(add).toBeDisabled()
     await userEvent.type(screen.getByLabelText("Adres"), "https://app.kurum.test/yeni")
     expect(add).toBeEnabled()
-    for (const name of ["Onay bekliyor", "Tamamlandı", "Başarısız"])
-      await userEvent.click(screen.getByRole("checkbox", { name }))
+    for (const box of within(screen.getByRole("group", { name: "Olaylar" })).getAllByRole("checkbox"))
+      await userEvent.click(box)
     expect(add).toBeDisabled()
     expect(created).toHaveLength(0)
   })

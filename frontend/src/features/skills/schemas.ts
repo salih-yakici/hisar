@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { skillKindValues, type components } from "@/lib/api-types.gen"
+import { skillInTool_scopeValues, skillKindValues, type components } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
@@ -15,14 +15,17 @@ const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
 const FILE_PATH = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}(?:\/[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}){0,2}$/
 const FILE_EXT = /\.(md|txt|json|ya?ml|csv|xml|html|sql|py|sh|js|ts)$/i
 
-export const TOOL_SCOPES = [
-  "documents",
-  "code",
-  "browser",
-  "browser_write",
-  "connections",
-  "connections_write",
-] as const
+/** Alt görevin görebileceği araç grupları: üretilen küme (`SkillIn`), sıra üretilen sıra. */
+export const TOOL_SCOPES = skillInTool_scopeValues
+export type ToolScope = (typeof TOOL_SCOPES)[number]
+
+const TOOL_SCOPE_SET = new Set<string>(skillInTool_scopeValues)
+/**
+ * Saklanan kapsamı (`TenantSkillOut.tool_scope`, üretilen tipte `string[]`) form kümesine süzer. Kümede olmayan
+ * kapsam yalnızca kümeden kaldırılmış bir kapsamdır; düzenlemede bilinçli olarak düşer (sunucu `SkillIn`'de zaten
+ * reddeder; yön daha az araç yetkisi). EN2 adım 3i.
+ */
+export const isToolScope = (v: string): v is ToolScope => TOOL_SCOPE_SET.has(v)
 
 /** Skill gövdesinin kurumdaki sınırı (biçim skill'i türetilmiş alan; ön yüz sabiti kopyalamaz). */
 export const bodyMaxOf = (kind: components["schemas"]["SkillKind"], limits: TenantLimits) =>

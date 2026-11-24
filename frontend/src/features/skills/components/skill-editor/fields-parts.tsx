@@ -14,8 +14,19 @@ import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatNumber } from "@/lib/format"
+import { skillInTool_scopeValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
+import { k } from "@/lib/i18n"
 
 type Form = UseFormReturn<SkillValues>
+const SCOPE_LABELS = enumMap(skillInTool_scopeValues)<string>({
+  documents: k("Belgeler"),
+  code: k("Kod çalıştırma"),
+  browser: k("Web tarayıcısı (okuma)"),
+  browser_write: k("Web tarayıcısı (onaylı yazma)"),
+  connections: k("Bağlı sistemler (okuma)"),
+  connections_write: k("Bağlı sistemler (onaylı yazma)"),
+})
 export function KindPicker({ form, locked }: { form: Form; locked: boolean }) {
   const { t } = useTranslation()
   const limits = useTenantLimits()
@@ -105,14 +116,6 @@ export function ToolScopeField({ form }: { form: Form }) {
   const { t } = useTranslation()
   const kind = useWatch({ control: form.control, name: "kind" })
   if (kind === "format") return null
-  const labels: Record<(typeof TOOL_SCOPES)[number], string> = {
-    documents: t("Belgeler"),
-    code: t("Kod çalıştırma"),
-    browser: t("Web tarayıcısı (okuma)"),
-    browser_write: t("Web tarayıcısı (onaylı yazma)"),
-    connections: t("Bağlı sistemler (okuma)"),
-    connections_write: t("Bağlı sistemler (onaylı yazma)"),
-  }
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium">{t("Alt görevde görebileceği araçlar")}</legend>
@@ -136,7 +139,7 @@ export function ToolScopeField({ form }: { form: Form }) {
                     field.onChange(e.target.checked ? [...field.value, scope] : field.value.filter((v) => v !== scope))
                   }
                 />
-                {labels[scope]}
+                {t(SCOPE_LABELS[scope])}
               </label>
             ))}
           </div>

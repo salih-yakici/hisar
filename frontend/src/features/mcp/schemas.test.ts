@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { mcpConnectSchemaFor, toolRuleSchemaFor, type ToolRuleFormValues } from "./schemas"
+import { mcpCredentialsInAuthAnyOf0Values } from "@/lib/api-types.gen"
+import { nonNullValues } from "@/lib/enum-map"
+import { mcpConnectSchemaFor, mcpCredentialsSchemaFor, toolRuleSchemaFor, type ToolRuleFormValues } from "./schemas"
 import type { McpCard } from "./types"
 
 const RULE: ToolRuleFormValues = {
@@ -68,5 +70,18 @@ describe("mcpConnectSchemaFor", () => {
     expect(schema.safeParse({ ...base, mode: "user" }).success).toBe(true)
     expect(schema.safeParse({ ...base, auth: "basic", user: "a:b", secret: "k" }).success).toBe(false)
     expect(schema.safeParse({ ...base, auth: "basic", user: "a@b.test", secret: "k" }).success).toBe(true)
+  })
+})
+
+describe("mcpCredentialsSchemaFor (EN2 3i)", () => {
+  const schema = mcpCredentialsSchemaFor(null)
+
+  it("kimlik türü McpCredentialsIn kümesinden: her değer kabul", () => {
+    for (const auth of nonNullValues(mcpCredentialsInAuthAnyOf0Values))
+      expect(schema.safeParse({ auth, user: "kullanici", secret: "anahtar" }).success).toBe(true)
+  })
+
+  it("null kimlik türü formda reddedilir", () => {
+    expect(schema.safeParse({ auth: null, user: "kullanici", secret: "anahtar" }).success).toBe(false)
   })
 })

@@ -7,7 +7,7 @@ import { FormField } from "@/components/shared/form-field"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { checkRule, templateExample } from "@/features/guardrails/schemas"
+import { RULE_KIND, RULE_KINDS, checkRule } from "@/features/guardrails/schemas"
 import type { CustomRule } from "../../types"
 import { ActionSelect } from "@/features/guardrails/components/guardrails-panel/controls-parts"
 
@@ -26,6 +26,7 @@ export function CustomRules({
   const [error, setError] = useState<string | null>(null)
   const { t } = useTranslation()
   const full = rules.length >= max
+  const row = RULE_KIND[draft.kind]
 
   function add() {
     const checked = checkRule(draft, rules)
@@ -58,7 +59,7 @@ export function CustomRules({
         <ul className="flex flex-col divide-y rounded-lg border" aria-label={t("Kurallar")}>
           {rules.map((r, i) => (
             <li key={`${r.kind}-${r.value}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
-              <StatusBadge tone="neutral">{r.kind === "keyword" ? t("Kelime") : t("Kalıp")}</StatusBadge>
+              <StatusBadge tone="neutral">{t(RULE_KIND[r.kind].badge)}</StatusBadge>
               <span className="min-w-0 flex-1 basis-40 text-sm break-words">
                 <span className="font-medium">{r.label}</span>
                 <span className="text-muted-foreground"> · </span>
@@ -88,7 +89,7 @@ export function CustomRules({
       {canManage && (
         <div className="flex flex-col gap-3 rounded-lg bg-secondary/50 p-4">
           <div role="group" aria-label={t("Kural türü")} className="flex gap-1 self-start rounded-lg bg-secondary p-1">
-            {(["keyword", "pattern"] as const).map((kind) => (
+            {RULE_KINDS.map((kind) => (
               <button
                 key={kind}
                 type="button"
@@ -99,7 +100,7 @@ export function CustomRules({
                   draft.kind === kind ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {kind === "keyword" ? t("Kelime / ifade") : t("Kalıp")}
+                {t(RULE_KIND[kind].button)}
               </button>
             ))}
           </div>
@@ -111,33 +112,25 @@ export function CustomRules({
                   {...aria}
                   value={draft.label}
                   maxLength={24}
-                  placeholder={draft.kind === "keyword" ? t("Gizli proje") : t("Müşteri kodu")}
+                  placeholder={t(row.labelPlaceholder)}
                   onChange={(e) => setDraft({ ...draft, label: e.target.value })}
                 />
               )}
             </FormField>
             <FormField
               id="rule-value"
-              label={draft.kind === "keyword" ? t("Kelime ya da ifade") : t("Kalıp")}
+              label={t(row.valueLabel)}
               error={error ?? undefined}
-              help={
-                draft.kind === "keyword"
-                  ? t("Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır.")
-                  : t("# rakam, ? harf. Örnek: {{example}}", {
-                      example: draft.value.trim()
-                        ? `${draft.value.trim()} → ${templateExample(draft.value.trim())}`
-                        : "MÜŞ-#### → MÜŞ-7777",
-                    })
-              }
+              help={t(row.help, { example: row.example?.(draft.value.trim()) })}
             >
               {(aria) => (
                 <Input
                   id="rule-value"
                   {...aria}
                   value={draft.value}
-                  maxLength={draft.kind === "keyword" ? 80 : 40}
-                  className={cn(draft.kind === "pattern" && "font-mono")}
-                  placeholder={draft.kind === "keyword" ? t("Proje Kartal") : "MÜŞ-####"}
+                  maxLength={row.maxLength}
+                  className={cn(row.mono && "font-mono")}
+                  placeholder={t(row.valuePlaceholder)}
                   onChange={(e) => setDraft({ ...draft, value: e.target.value })}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {

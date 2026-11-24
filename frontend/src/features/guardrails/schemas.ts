@@ -1,5 +1,5 @@
 /** Koruma kuralları formu: sunucu yanıtı ↔ kaydetme gövdesi, kural doğrulaması (sunucuyla aynı kurallar). */
-import { guardrailCustomRuleIOActionValues } from "@/lib/api-types.gen"
+import { guardrailCustomRuleIOActionValues, guardrailCustomRuleIOKindValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { CustomRule, Guardrails, GuardrailsInput } from "@/features/guardrails/types"
@@ -30,6 +30,67 @@ function normalize(i: GuardrailsInput) {
 
 const squash = (s: string) => s.trim().split(/\s+/).filter(Boolean).join(" ")
 
+/** Değer uzunluğu üst sınırı (sunucuyla aynı). */
+const KEYWORD_MAX = 80
+const PATTERN_MAX = 40
+
+/** Özel kural türünün satırı: metinler çeviri anahtarı; değer sınırı ve doğrulaması sunucuyla aynı. */
+type RuleKindRow = {
+  /** Tür düğmesi */
+  button: string
+  /** Kural listesindeki rozet */
+  badge: string
+  valueLabel: string
+  labelPlaceholder: string
+  valuePlaceholder: string
+  /** Değer alanı yardımı; `{{example}}` varsa `example` doldurur */
+  help: string
+  example?: (value: string) => string
+  maxLength: number
+  mono: boolean
+  /** Sadeleştirilmiş değerin hatası (çeviri anahtarı) ya da null */
+  check: (value: string) => string | null
+}
+
+/** Özel kural türleri: üretilen küme, sıra üretilen sıra. Yeni tür `RULE_KIND` satırı ister. */
+export const RULE_KINDS = guardrailCustomRuleIOKindValues
+
+export const RULE_KIND = enumMap(guardrailCustomRuleIOKindValues)<RuleKindRow>({
+  keyword: {
+    button: k("Kelime / ifade"),
+    badge: k("Kelime"),
+    valueLabel: k("Kelime ya da ifade"),
+    labelPlaceholder: k("Gizli proje"),
+    valuePlaceholder: k("Proje Kartal"),
+    help: k("Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır."),
+    maxLength: KEYWORD_MAX,
+    mono: false,
+    check: (value) =>
+      value.length < 2 || value.length > KEYWORD_MAX
+        ? k("Kelime ya da ifade 2–80 karakter olmalı.")
+        : value.includes("*")
+          ? k("Kelime * içeremez.")
+          : null,
+  },
+  pattern: {
+    button: k("Kalıp"),
+    badge: k("Kalıp"),
+    valueLabel: k("Kalıp"),
+    labelPlaceholder: k("Müşteri kodu"),
+    valuePlaceholder: k("MÜŞ-####"),
+    help: k("# rakam, ? harf. Örnek: {{example}}"),
+    example: (value) => (value ? `${value} → ${templateExample(value)}` : "MÜŞ-#### → MÜŞ-7777"),
+    maxLength: PATTERN_MAX,
+    mono: true,
+    check: (value) =>
+      value.length < 3 || value.length > PATTERN_MAX
+        ? k("Kalıp 3–40 karakter olmalı.")
+        : !/[#?]/.test(value)
+          ? k("Kalıpta en az bir # (rakam) ya da ? (harf) olmalı.")
+          : null,
+  },
+})
+
 /** Kuralı sadeleştirir ve doğrular; hata varsa ileti (çeviri anahtarı) döner. */
 export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: CustomRule } | { error: string } {
   const label = squash(rule.label)
@@ -37,13 +98,8 @@ export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: Cus
   if (label.length < 2 || label.length > 24 || !/[\p{L}\p{N}]/u.test(label)) {
     return { error: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") }
   }
-  if (rule.kind === "keyword") {
-    if (value.length < 2 || value.length > 80) return { error: k("Kelime ya da ifade 2–80 karakter olmalı.") }
-    if (value.includes("*")) return { error: k("Kelime * içeremez.") }
-  } else {
-    if (value.length < 3 || value.length > 40) return { error: k("Kalıp 3–40 karakter olmalı.") }
-    if (!/[#?]/.test(value)) return { error: k("Kalıpta en az bir # (rakam) ya da ? (harf) olmalı.") }
-  }
+  const error = RULE_KIND[rule.kind].check(value)
+  if (error) return { error }
   const dup = existing.some(
     (c) => c.kind === rule.kind && c.value.toLocaleLowerCase("tr") === value.toLocaleLowerCase("tr")
   )

@@ -7,12 +7,20 @@ import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { ApiKind, ApiOperation, ApiPreview } from "../../types"
 
-const KINDS = enumMap(operationKindValues)<{ label: string; tone: "success" | "warning" | "danger" }>({
-  read: { label: k("Okuma"), tone: "success" },
-  write: { label: k("Yazma · onaylı"), tone: "warning" },
-  destructive: { label: k("Yıkıcı · açılamaz"), tone: "danger" },
+/** İşlem sınıfı: etiket, ton ve `rank` (büyüdükçe daha yetkili; sınıf yalnızca yükseltilebilir). */
+export const KINDS = enumMap(operationKindValues)<{
+  label: string
+  tone: "success" | "warning" | "danger"
+  rank: number
+}>({
+  read: { label: k("Okuma"), tone: "success", rank: 1 },
+  write: { label: k("Yazma · onaylı"), tone: "warning", rank: 2 },
+  destructive: { label: k("Yıkıcı · açılamaz"), tone: "danger", rank: 3 },
 })
-const ORDER: ApiKind[] = ["read", "write", "destructive"]
+
+/** Özgün sınıfı `kind` olan işlemin seçilebilir sınıfları: `rank`'ı küçük olmayanlar, `rank` sırasıyla. */
+export const kindOptions = (kind: ApiKind): ApiKind[] =>
+  operationKindValues.filter((kk) => KINDS[kk].rank >= KINDS[kind].rank).sort((a, b) => KINDS[a].rank - KINDS[b].rank)
 export function OperationPicker({
   preview,
   selected,
@@ -76,7 +84,7 @@ export function OperationPicker({
                   onChange={(e) => onKind(op.name, e.target.value as ApiKind)}
                   className="w-full sm:w-36"
                 >
-                  {ORDER.slice(ORDER.indexOf(op.kind)).map((kk) => (
+                  {kindOptions(op.kind).map((kk) => (
                     <NativeSelectOption key={kk} value={kk}>
                       {t(KINDS[kk].label)}
                     </NativeSelectOption>

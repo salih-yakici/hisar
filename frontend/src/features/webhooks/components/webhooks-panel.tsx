@@ -115,7 +115,8 @@ function AddWebhook({ onCreated }: { onCreated: (url: string, secret: string) =>
   const create = useCreateWebhook()
   const form = useForm<WebhookFormValues>({
     resolver: zodResolver(webhookSchema),
-    defaultValues: { url: "", events: ["run.requires_action", "run.completed", "run.failed"] },
+    // Varsayılan: bütün olaylar seçili (K12); yeni olay da seçili gelir
+    defaultValues: { url: "", events: [...webhookInEventsValues] },
   })
   const values = useWatch({ control: form.control }) as WebhookFormValues
   const { errors } = form.formState

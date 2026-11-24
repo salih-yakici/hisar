@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { checkRule, sameInput, templateExample, toInput } from "@/features/guardrails/schemas"
+import { RULE_KIND, RULE_KINDS, checkRule, sameInput, templateExample, toInput } from "@/features/guardrails/schemas"
+import { guardrailCustomRuleIOKindValues } from "@/lib/api-types.gen"
 import type { Guardrails } from "@/features/guardrails/types"
 
 const G: Guardrails = {
@@ -59,5 +60,35 @@ describe("koruma formu", () => {
 
   it("kalıp örneği", () => {
     expect(templateExample("SN-??-###")).toBe("SN-AA-777")
+  })
+})
+
+describe("özel kural türleri (EN2 3i)", () => {
+  it("tür düğmeleri üretilen kümeden; her türün satırı var", () => {
+    expect(new Set(RULE_KINDS)).toEqual(new Set(guardrailCustomRuleIOKindValues))
+    for (const kind of RULE_KINDS) expect(RULE_KIND[kind]).toBeDefined()
+  })
+
+  it("bilinen türlerin göreli sırası korunur", () => {
+    expect(RULE_KINDS.filter((kind) => kind === "keyword" || kind === "pattern")).toEqual(["keyword", "pattern"])
+  })
+
+  it("doğrulama tür satırından: değer sınırı satırın maxLength'i (bilinen türler)", () => {
+    const fill = { keyword: (n: number) => "a".repeat(n), pattern: (n: number) => `#${"A".repeat(n - 1)}` }
+    for (const kind of ["keyword", "pattern"] as const) {
+      const { maxLength } = RULE_KIND[kind]
+      const rule = (value: string) => checkRule({ kind, label: "Etiket", value, action: "MASK" }, [])
+      expect(rule(fill[kind](maxLength))).toHaveProperty("rule")
+      expect(rule(fill[kind](maxLength + 1))).toHaveProperty("error")
+    }
+  })
+
+  it("bugünkü iletiler aynı", () => {
+    const err = (kind: "keyword" | "pattern", value: string) =>
+      checkRule({ kind, label: "Etiket", value, action: "MASK" }, [])
+    expect(err("keyword", "a")).toEqual({ error: "Kelime ya da ifade 2–80 karakter olmalı." })
+    expect(err("keyword", "pro*je")).toEqual({ error: "Kelime * içeremez." })
+    expect(err("pattern", "AB")).toEqual({ error: "Kalıp 3–40 karakter olmalı." })
+    expect(err("pattern", "ABC")).toEqual({ error: "Kalıpta en az bir # (rakam) ya da ? (harf) olmalı." })
   })
 })

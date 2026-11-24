@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { applyServerError } from "@/lib/form-errors"
 import type { TenantSkill } from "../api"
 import { useCreateSkill, useUpdateSkill } from "../hooks/use-skills"
-import { skillSchemaFor, slugify } from "@/features/skills/schemas"
+import { isToolScope, skillSchemaFor, slugify } from "@/features/skills/schemas"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import type { SkillValues } from "@/features/skills/schemas"
 import {
@@ -36,7 +36,7 @@ function valuesOf(s: TenantSkill): SkillValues {
     category: s.category,
     description: s.description,
     body: s.body,
-    tool_scope: (s.tool_scope ?? []) as SkillValues["tool_scope"],
+    tool_scope: (s.tool_scope ?? []).filter(isToolScope),
     files: Object.entries(s.files).map(([path, text]) => ({ path, text })),
   }
 }
