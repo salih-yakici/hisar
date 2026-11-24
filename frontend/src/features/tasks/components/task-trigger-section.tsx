@@ -6,6 +6,8 @@ import { CopyButton } from "@/components/shared/copy-button"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import type { Task, TaskTrigger } from "@/features/tasks/api"
+import { taskOutTriggerValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { useConfigureTrigger } from "@/features/tasks/hooks"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -18,11 +20,12 @@ export function TaskTriggerSection({ task, canSecretUrl }: { task: Task; canSecr
   const [shown, setShown] = useState<TaskTrigger | null>(null)
   const set = (mode: TaskTrigger["mode"]) =>
     configure.mutate({ id: task.id, mode }, { onSuccess: (r) => setShown(r.mode === "none" ? null : r) })
-  const label = {
+  const labels = enumMap(taskOutTriggerValues)<string>({
     none: t("Kapalı"),
     signed: t("İmzalı istek"),
     secret_url: t("Gizli adres"),
-  }[task.trigger]
+  })
+  const label = labels[task.trigger]
   return (
     <section aria-labelledby="task-trigger" className="flex flex-col gap-3 rounded-xl border bg-card p-5 shadow-xs">
       <h2 id="task-trigger" className="flex flex-wrap items-center gap-2 text-base font-semibold">

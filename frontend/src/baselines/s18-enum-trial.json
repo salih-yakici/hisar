@@ -6,13 +6,6 @@
     "KINDS TS2741": 1,
     "STATUSES TS2741": 1
   },
-  "features/assistants/components/assistant-wizard.tsx": {
-    "base TS2719": 1
-  },
-  "features/assistants/wizard-values.ts": {
-    "fromAssistant TS2322": 3,
-    "fromTemplate TS2322": 2
-  },
   "features/evaluations/components/eval-panel.tsx": {
     "STATUS TS1360": 1,
     "status TS7053": 2
@@ -47,16 +40,6 @@
   "features/skills/components/skills-panel.tsx": {
     "fromPlatform TS2322": 1,
     "fromTenant TS2322": 1
-  },
-  "features/tasks/components/task-form.tsx": {
-    "form TS2322": 1
-  },
-  "features/tasks/components/task-parts.tsx": {
-    "RUN_STATUS TS1360": 1,
-    "s TS7053": 1
-  },
-  "features/tasks/components/task-trigger-section.tsx": {
-    "label TS2339": 1
   },
   "features/tenant/components/sso-wizard/connection-form.tsx": {
     "form TS2322": 2

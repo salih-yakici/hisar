@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { definitionIOApi_writeValues, definitionIOOutput_formatValues, retrievalModeValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { DEFAULT_VOICE } from "@/lib/voice"
 import { limitError, rangeError } from "@/lib/form-errors"
@@ -97,7 +98,7 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
     browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
     browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
-    retrieval_mode: z.enum(["auto", "routed", "always"]), // doküman araması kipi (RM)
+    retrieval_mode: z.enum(retrievalModeValues), // doküman araması kipi (RM)
     // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
     voice: z.object({
       enabled: z.boolean(),
@@ -128,7 +129,7 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
           limitError(k("Her madde en fazla {{max}} karakter."), CHECKLIST_ITEM_MAX)
         ),
     }),
-    api_write: z.enum(["off", "approve", "auto"]), // API'de yazma (ADR-046)
+    api_write: z.enum(definitionIOApi_writeValues), // API'de yazma (ADR-046)
     api_auto_tools: z.array(z.string()).max(API_AUTO_TOOLS_MAX),
     // Alt asistanlar (ADR-047, ADR-054): kurumun yayınlanmış başka asistanları; en çok iki seviye, yazma onaylı
     delegates: z
@@ -141,7 +142,7 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     model: z.string().min(1),
     temperature: z.number().min(0).max(TEMPERATURE_MAX),
     max_tool_calls: rangeField(SILENCE_MSG, TOOL_CALLS).int(rangeError(SILENCE_MSG, TOOL_CALLS.min, TOOL_CALLS.max)),
-    output_format: z.enum(["markdown", "text"]),
+    output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
   })
 /** Varsayılan kısıtlarla şema: alan adları, adımlar ve tip (sınır her çizimde kurumdan, `wizardSchemaFor`). */

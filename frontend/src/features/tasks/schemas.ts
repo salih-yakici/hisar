@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { taskInNotifyValues } from "@/lib/api-types.gen"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 import { toCron } from "./schedule"
@@ -35,7 +36,7 @@ export const taskSchema = z.object({
     .min(1, k("Görevin işini yaz."))
     .max(INSTRUCTIONS_MAX, limitError(k("En fazla {{max}} karakter."), INSTRUCTIONS_MAX)),
   schedule,
-  notify: z.enum(["failure", "always", "none"]),
+  notify: z.enum(taskInNotifyValues),
   level: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   email_result: z.boolean(),
 })

@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next"
 
 import type { DependencyIssue } from "@/features/assistants/api"
 import { useAssistantDependencies } from "@/features/assistants/hooks/use-assistants"
+import { issueKindValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { WizardStepId } from "@/features/assistants/schemas"
 
@@ -22,7 +24,7 @@ function where(issue: DependencyIssue, t: (key: string, o?: Record<string, unkno
   }
 }
 
-const STEP: Partial<Record<DependencyIssue["kind"], WizardStepId>> = {
+const STEP = enumMap(issueKindValues)<WizardStepId>({
   connection_missing: "capabilities",
   connection_unapproved: "capabilities",
   write_tools_gone: "capabilities",
@@ -36,7 +38,7 @@ const STEP: Partial<Record<DependencyIssue["kind"], WizardStepId>> = {
   voice_narrower_access: "capabilities",
   eval_tool_missing: "try",
   eval_schema_changed: "try",
-}
+})
 
 /** Erişim daralması uyarıları (YT3 K9) arayüz dilinde; diğer türlerde sunucunun iletisi. */
 const MESSAGE: Partial<Record<string, string>> = {

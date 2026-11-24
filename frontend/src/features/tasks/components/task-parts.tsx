@@ -11,7 +11,8 @@ import type { Task } from "../api"
 import { usePauseTask, useResumeTask, useRunTask } from "../hooks"
 import { fromCron } from "../schedule"
 import type { StatusTone } from "@/components/shared/status-badge"
-import type { components } from "@/lib/api-types.gen"
+import { agentRunStatusValues, type components } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
 /** Kademe (OT O2): 0 salt okunur · 1 öneri (yazma kuru) · 2 sahibinin onayıyla. */
 export const LEVELS = {
@@ -25,14 +26,14 @@ export const LEVELS = {
 /** Koşu durumu (geçmiş ve listedeki son koşu aynı rozetle). */
 type AgentRunStatus = components["schemas"]["AgentRunStatus"]
 
-export const RUN_STATUS = {
+export const RUN_STATUS = enumMap(agentRunStatusValues)<{ label: string; tone: StatusTone }>({
   queued: { label: k("Sırada"), tone: "neutral" },
   running: { label: k("Çalışıyor"), tone: "warning" },
   completed: { label: k("Tamamlandı"), tone: "success" },
   failed: { label: k("Başarısız"), tone: "danger" },
   requires_action: { label: k("Onay bekliyor"), tone: "warning" },
   cancelled: { label: k("Durduruldu"), tone: "neutral" },
-} satisfies Record<AgentRunStatus, { label: string; tone: StatusTone }>
+})
 
 export function RunStatus({ status }: { status: AgentRunStatus }) {
   const { t } = useTranslation()
