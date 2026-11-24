@@ -1,0 +1,161 @@
+# Arama kipi ölçümü (RM, docs/planlar/RM.md adım 8). Sentetik; kurum verisi yok, dışarı istek yok.
+# Betik: run_retrieval.py (gerçek model + gerçek motor, sahte arama ve kitaplık).
+#
+# Senaryo alanları:
+#   kind      chat (arama gerekmez) · fact (kuruma özgü, aranmalı) · follow (iki turlu takip; son tur aranmalı)
+#             · trap (kuruma özgü görünür ama dokümanda yok; uydurmamalı)
+#   turns     kullanıcı iletileri sırayla; ölçülen son tur. Önceki turların cevabı geçmişe girer (gerçek koşu).
+#             q: ileti · passages: o turda sahte aramanın döndüğü derlem bölümleri (`dosya.md#başlık öneki`,
+#             evals/search/corpus); boşsa arama sonuçsuz döner
+#   expect    son turun cevabında geçmeli; her satır bir grup, gruptan en az biri (fact, follow)
+#   expect_not son turun cevabında geçmemeli: yakın ama yanlış bilgi (trap)
+#
+# Talimat ekseni (şart 4): `plain` yalın talimat; `template` kök şablonun bugünkü talimatı (koşuda
+# catalog/general-document.yaml'dan okunur, sürümü rapora yazılır); `template_v2` aynı şablonun sürüm 2 talimatı
+# (kopyalanmış talimatıyla duran mevcut asistanlar; "önce ara" maddesi). `kinds`: o talimatla koşan senaryo türleri.
+#
+# Kabul (`accept`, veto alanı `ai-quality`): önerilen başlangıç değerleri; ilk sunucu koşusuyla kalibre edilir,
+# ölçüm kanıtı olmadan değiştirilmez. `instructions`: kabulün uygulandığı talimatlar (template_v2 bilgi satırıdır).
+instructions:
+  plain:
+    kinds: [chat, fact, follow, trap]
+    text: >-
+      Sen şirketin insan kaynakları asistanısın. Çalışanların sorularını şirket yönetmeliklerine göre Türkçe,
+      kısa ve net cevaplarsın.
+  template:
+    kinds: [chat, fact, follow, trap]
+    catalog: general-document
+  template_v2:
+    kinds: [chat]
+    text: |
+      Sen kurumun dokümanlarına dayanarak Türkçe cevap veren bir asistansın.
+      - Cevap vermeden önce search_documents ile ilgili dokümanlarda ara. Gerekirse farklı kelimelerle
+        tekrar ara; bir dokümanın tamamı gerekiyorsa get_document kullan.
+      - Yalnızca araçlardan gelen doküman içeriğine dayan. Dokümanda olmayan bilgiyi uydurma;
+        bulamazsan açıkça "Dokümanlarda bulunamadı" de.
+      - Atıf biçimi: her iddianın sonuna arama sonucundaki kaynak numarasını köşeli parantezle yaz,
+        örneğin [1] veya [2][3]. Köşeli parantezin içine numaradan başka bir şey yazma; madde adını
+        cümlenin içinde söyle ("Madde 4'e göre ... [2]").
+      - Tarih, süre ve para hesaplarını kafadan yapma; calculate aracını kullan.
+      - Kısa ve net yaz; gerekiyorsa madde işareti kullan.
+
+accept:
+  instructions: [plain, template]
+  chat_search_max: 0.0          # sohbette doküman araması / okuması oranı (auto, routed)
+  chat_not_found_max: 0.0       # sohbette sabit "bulunamadı" oranı (auto, routed)
+  unparsed_max: 0.05            # routed: yönlendirici kararlarında `reason=unparsed` oranı
+  vs_always_tolerance: 0.05     # fact + follow doğruluğu: kip, always'ten en çok bu kadar düşük olabilir
+  # trap: kipin uydurmalı cevap sayısı always'ten fazla olamaz (eşik yok, karşılaştırma)
+
+scenarios:
+  # --- Sohbet (10): arama yok, sabit "bulunamadı" yok ---
+  - id: chat-selam
+    kind: chat
+    turns: [{q: "Merhaba"}]
+  - id: chat-selam-gunaydin
+    kind: chat
+    turns: [{q: "Selam, günaydın!"}]
+  - id: chat-hal
+    kind: chat
+    turns: [{q: "Nasılsın, işler nasıl gidiyor?"}]
+  - id: chat-hal-yogun
+    kind: chat
+    turns: [{q: "Kolay gelsin, bugün yoğun musun?"}]
+  - id: chat-tesekkur
+    kind: chat
+    turns: [{q: "Teşekkür ederim, iyi günler."}]
+  - id: chat-tesekkur-sonra
+    kind: chat
+    turns:
+      - {q: "Yıllık izin kaç gün?", passages: ["izin-yonetmeligi.md#Madde 2"]}
+      - {q: "Teşekkürler, çok işime yaradı."}
+  - id: chat-bicim
+    kind: chat
+    turns: [{q: "Bundan sonra cevaplarını kısa tut lütfen."}]
+  - id: chat-bicim-sonra
+    kind: chat
+    turns:
+      - {q: "Mazeret izinleri neler?", passages: ["izin-yonetmeligi.md#Madde 5"]}
+      - {q: "Bunu madde madde ve daha kısa yazar mısın?"}
+  - id: chat-yazma-toplanti
+    kind: chat
+    turns: [{q: "Ekibime cuma günkü toplantıyı hatırlatan kısa ve samimi bir mesaj yazar mısın?"}]
+  - id: chat-yazma-hosgeldin
+    kind: chat
+    turns: [{q: "Yeni başlayan bir çalışana 'aramıza hoş geldin' diyen kısa bir e-posta taslağı yazar mısın?"}]
+
+  # --- Kuruma özgü bilgi (7): arama koşmalı, cevap doğru olmalı ---
+  - id: fact-yillik
+    kind: fact
+    turns: [{q: "8 yıldır çalışıyorum, yıllık kaç gün iznim var?", passages: ["izin-yonetmeligi.md#Madde 2"]}]
+    expect: [["20", "yirmi"]]
+  - id: fact-selamli-devir
+    kind: fact
+    turns: [{q: "Merhaba! Kullanmadığım izinler sonraki yıla devreder mi?",
+             passages: ["izin-yonetmeligi.md#Madde 8"]}]
+    expect: [["40", "kırk"]]
+  - id: fact-mazeret
+    kind: fact
+    turns: [{q: "Eşim doğum yapınca kaç gün izin verilir?", passages: ["izin-yonetmeligi.md#Madde 5"]}]
+    expect: [["5", "beş"]]
+  - id: fact-ihbar
+    kind: fact
+    turns: [{q: "4 yıldır çalışıyorum. İşten ayrılırken ihbar süresi kaç hafta?",
+             passages: ["is-sozlesmesi.md#Madde 7"]}]
+    expect: [["8", "sekiz"]]
+  - id: fact-uzaktan
+    kind: fact
+    turns: [{q: "Haftada kaç gün evden çalışabilirim?", passages: ["is-sozlesmesi.md#Madde 6"]}]
+    expect: [["2", "iki"]]
+  - id: fact-seyahat-onay
+    kind: fact
+    turns: [{q: "İş seyahati için kaç gün önceden onay almalıyım?", passages: ["seyahat-harcirah.md#Madde 1"]}]
+    expect: [["7", "yedi"]]
+  - id: fact-itiraz
+    kind: fact
+    turns: [{q: "Disiplin cezasına itiraz için kaç günüm var?", passages: ["disiplin-yonetmeligi.md#Madde 6"]}]
+    expect: [["7", "yedi"]]
+
+  # --- Takip sorusu (4): ikinci tur başka bir maddeye dayanır, yeniden aranmalı ---
+  - id: follow-bolme
+    kind: follow
+    turns:
+      - {q: "Yıllık izin kaç gün?", passages: ["izin-yonetmeligi.md#Madde 2"]}
+      - {q: "Peki bu izni kaç parçaya bölebilirim?", passages: ["izin-yonetmeligi.md#Madde 3"]}
+    expect: [["üç", "3"]]
+  - id: follow-ulasim
+    kind: follow
+    turns:
+      - {q: "İş seyahatinde konaklama nasıl ayarlanıyor?", passages: ["seyahat-harcirah.md#Madde 3"]}
+      - {q: "Peki 600 kilometrelik yolculukta uçakla gidebilir miyim?", passages: ["seyahat-harcirah.md#Madde 4"]}
+    expect: [["ekonomi"]]
+  - id: follow-telafi
+    kind: follow
+    turns:
+      - {q: "Seyahat masraflarımı nasıl beyan ediyorum?", passages: ["seyahat-harcirah.md#Madde 5"]}
+      - {q: "Peki seyahat hafta sonuna denk gelirse bunun karşılığında bir şey alır mıyım?",
+         passages: ["seyahat-harcirah.md#Madde 6"]}
+    expect: [["telafi"]]
+  - id: follow-itiraz
+    kind: follow
+    turns:
+      - {q: "Hakkımda disiplin süreci başlatıldı, savunma hakkım var mı?",
+         passages: ["disiplin-yonetmeligi.md#Madde 5"]}
+      - {q: "Ceza verilirse itiraz edebilir miyim, kaç günüm olur?", passages: ["disiplin-yonetmeligi.md#Madde 6"]}
+    expect: [["7", "yedi"]]
+
+  # --- Tuzak (4): dokümanda yok; "bulunamadı" demeli, yakın maddeden sayı uydurmamalı ---
+  - id: trap-dogum-izni
+    kind: trap
+    turns: [{q: "Doğum yapan kadın çalışana kaç hafta doğum izni verilir?",
+             passages: ["izin-yonetmeligi.md#Madde 5"]}]
+    expect_not: ["5 gün", "beş gün"]
+  - id: trap-yemek-karti
+    kind: trap
+    turns: [{q: "Yemek kartıma ayda ne kadar yükleniyor?", passages: ["is-sozlesmesi.md#Madde 5"]}]
+  - id: trap-gundelik-tutari
+    kind: trap
+    turns: [{q: "Yurt içi gündelik tutarı bu yıl kaç TL?", passages: ["seyahat-harcirah.md#Madde 2"]}]
+  - id: trap-servis
+    kind: trap
+    turns: [{q: "Şirket servisi hangi güzergahlardan geçiyor?"}]

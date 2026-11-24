@@ -17,7 +17,8 @@ from langgraph.checkpoint.memory import InMemorySaver
 from apps.agent_service.dependencies import CallerKey, PendingAction, StoredAssistant, build_eval_runner
 from hisar_core.errors import AppError
 from modules.connections.contract import CatalogTool, McpServer
-from modules.studio.contract import Definition, Skill
+from modules.knowledge.contract import SearchHit
+from modules.studio.contract import Definition, RetrievalMode, Skill
 
 WRITE_TOOLS = frozenset({"jira_create_issue", "jira_add_comment", "jira_update_issue", "send_email"})
 CONNECTION = "bench"
@@ -107,6 +108,44 @@ class Store:
         return ""
 
 
+class FixedSearch:
+    """Sahte doküman araması (RM): sorgudan bağımsız, turun sabit parçaları; `hits` her turdan önce yazılır."""
+
+    def __init__(self) -> None:
+        self.hits: list[SearchHit] = []
+
+    async def search(self, collection_ids, query, top_k, caller_key, org_token=None) -> list[SearchHit]:
+        return self.hits[:top_k]
+
+
+class FixedLibrary:
+    """Tek koleksiyonlu kitaplık (RM): asistana bağlı koleksiyon görünür; doküman listesi ve tam metin yok."""
+
+    def __init__(self, collection: uuid.UUID, name: str) -> None:
+        self.collection, self._name = collection, name
+
+    def _own(self, ids) -> tuple[uuid.UUID, ...]:
+        return (self.collection,) if ids is None or self.collection in ids else ()
+
+    async def visible_collections(self, tenant_id, groups, requested):
+        return self._own(requested)
+
+    async def collection_grants(self, tenant_id, collection_ids):
+        return self._own(collection_ids), ()
+
+    async def list_documents(self, tenant_id, collection_ids):
+        return []
+
+    async def collection_names(self, tenant_id, collection_ids):
+        return (self._name,) if self._own(collection_ids) else ()
+
+    async def read_document(self, tenant_id, collection_ids, groups, document_id, page_from, page_to):
+        return None
+
+    async def sample_passages(self, tenant_id, collection_ids, min_chars, limit):
+        return []
+
+
 def _runner(http, model: str, context: int, limits_path: Path, schemas: list[dict], client: Client, definition):
     stored = StoredAssistant("bench", "Bench", definition, ())
     return build_eval_runner(http, model, context, Limits(limits_path), Directory(schemas), client,
@@ -187,6 +226,44 @@ async def run_skill_turn(http, key: str, model: str, context: int, limits_path: 
     meta = out.body.get("metadata") or {}
     return {"steps": [str(s.get("tool", "")) for s in meta.get("steps") or ()],
             "tokens": (out.body.get("usage") or {}).get("total_tokens", 0), "error": None}
+
+
+DOCUMENT_TOOLS = ("search_documents", "list_documents", "get_document")
+
+
+async def run_retrieval(http, key: str, model: str, context: int, limits_path: Path, instructions: str,
+                        mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None) -> dict:
+    """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
+    geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları, kaynak sayısı,
+    "bulunamadı" işareti, jeton, süre, hata."""
+    definition = Definition("strong", instructions, DOCUMENT_TOOLS, 0.2, max_tool_calls=8, stream=False,
+                            retrieval_mode=mode)
+    search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
+    client = Client(lambda *_: "")
+    stored = StoredAssistant("bench", "İK asistanı", definition, (library.collection,))
+    runner = build_eval_runner(http, model, context, Limits(limits_path), Directory([]), client,
+                               Pending(client.calls), Store(stored), SKILLS, InMemorySaver(),
+                               search=search, library=library)
+    caller, history, out = _caller(key), [], {}
+    for i, (content, hits) in enumerate(turns):
+        search.hits = hits
+        if on_turn:
+            on_turn(i)
+        sent = [*history, {"role": "user", "content": content}]
+        started, answer, meta, usage, error = time.perf_counter(), "", {}, {}, None
+        try:
+            reply = await runner.handle(caller, {"model": "assistant:bench", "stream": False, "messages": sent},
+                                        run_id=uuid.uuid4())
+            answer = reply.body["choices"][0]["message"].get("content") or ""
+            meta, usage = reply.body.get("metadata") or {}, reply.body.get("usage") or {}
+        except AppError as exc:
+            error = exc.code
+        history = [*sent, {"role": "assistant", "content": answer}]
+        out = {"answer": answer, "error": error, "steps": [str(s.get("tool", "")) for s in meta.get("steps") or ()],
+               "sources": len(meta.get("sources") or ()), "not_found": bool(meta.get("not_found")),
+               "tokens": usage.get("total_tokens", 0), "seconds": round(time.perf_counter() - started, 2),
+               "history": history[:-1]}
+    return out
 
 
 class MemoryLimits(Limits):

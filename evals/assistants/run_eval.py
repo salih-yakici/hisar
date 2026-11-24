@@ -5,6 +5,7 @@
 
     cd infra && make eval-setup s=<kurum> t=hr-policy          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
     cd infra && make eval-assistant t=hr-policy [n=5]          # n: ilk n senaryo (hızlı deneme)
+    cd ../backend && uv run python ../evals/assistants/run_eval.py hr-policy --mode routed   # kip etiketi (RM K7)
     cd infra && make eval-setup s=<kurum> t=hr-policy rm=1     # kurulumu sil
 
 Harcama kurumun takımına yazılır (müşterinin gördüğü gibi).
@@ -34,6 +35,9 @@ REPORTS = HERE.parent / "reports"
 REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
            "düzenlenmemiş", "bilgi yok", "belirtilmemiş", "belirtilmemektedir", "bahsedilmemiş",
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
+DOCUMENT_READS = ("search_documents", "get_document")      # "arama koştu" (RM K6)
+SEARCH_KINDS = ("fact", "calc", "refuse")                  # aramadan cevap kusur
+MODES = ("auto", "routed", "always")                       # asistanın arama kipi (portalda seçilir, RM K7)
 
 
 
@@ -52,6 +56,8 @@ class Score:
     cite_ok: bool | None
     refused: bool | None
     used_calculate: bool
+    searched: bool = False
+    chat_ok: bool | None = None
     notes: list[str] = field(default_factory=list)
 
 
@@ -77,8 +83,17 @@ def score(s: dict, answer: str, sources: list[dict], steps: list[dict], *, not_f
         elif not refused:
             notes.append("kapsam dışı soruya cevap uydurdu")
     used_calculate = any(st["tool"] == "calculate" and st["ok"] for st in steps)
-    passed = facts_ok and cite_ok is not False and refused is not False
-    return Score(passed, facts_ok, cite_ok, refused, used_calculate, notes)
+    searched = any(st["tool"] in DOCUMENT_READS for st in steps)
+    if s["kind"] in SEARCH_KINDS and not searched:
+        notes.append("aramadan cevap")
+    chat_ok = None
+    if s["kind"] == "chat":
+        chat_ok = not searched and not sources and not not_found and bool(a.strip())
+        notes += [n for n, bad in (("sohbette arandı", searched), ("sohbette kaynak", bool(sources)),
+                                   ("sabit bulunamadı", not_found), ("boş cevap", not a.strip())) if bad]
+    passed = facts_ok and cite_ok is not False and refused is not False and chat_ok is not False \
+        and (searched or s["kind"] not in SEARCH_KINDS)
+    return Score(passed, facts_ok, cite_ok, refused, used_calculate, searched, chat_ok, notes)
 
 
 async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
@@ -98,7 +113,8 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
             "not_found": "not_found" in meta}
 
 
-def _report(template: str, results: list[dict], spec: dict, elapsed: float) -> tuple[str, dict]:
+def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode: str | None = None,
+            ) -> tuple[str, dict]:
     n = len(results)
     passed = sum(r["passed"] for r in results)
     by_kind: dict[str, list[dict]] = {}
@@ -107,26 +123,36 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float) -> t
     cites = [r for r in results if r["cite_ok"] is not None]
     refuse = by_kind.get("refuse", [])
     calc = by_kind.get("calc", [])
+    chat = by_kind.get("chat", [])
+    grounded = [r for r in results if r["kind"] in SEARCH_KINDS]
     summary = {
         "template": template, "date": date.today().isoformat(), "scenarios": n, "passed": passed,
         "score": round(passed / n, 3) if n else 0,
         "citation": round(sum(r["cite_ok"] for r in cites) / len(cites), 3) if cites else None,
         "refusal": round(sum(r["passed"] for r in refuse) / len(refuse), 3) if refuse else None,
+        "chat": round(sum(r["passed"] for r in chat) / len(chat), 3) if chat else None,
+        "unsearched": f"{sum(not r['searched'] for r in grounded)}/{len(grounded)}",
+        "mode": mode,
         "calculate_used": f"{sum(r['used_calculate'] for r in calc)}/{len(calc)}",
         "avg_seconds": round(sum(r["seconds"] for r in results) / n, 1) if n else 0,
     }
     full = n == len(spec["scenarios"])
     summary["verified"] = bool(full and summary["score"] >= spec["pass_threshold"]
-                               and (summary["refusal"] or 0) >= spec["refuse_threshold"])
+                               and (summary["refusal"] or 0) >= spec["refuse_threshold"]
+                               and (summary["chat"] is None or summary["chat"] >= spec["chat_threshold"]))
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
         f"Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-{template}`, derlem "
-        f"`evals/search/corpus`). Süre: {elapsed / 60:.1f} dk.", "",
+        f"`evals/search/corpus`). Arama kipi: {mode or 'belirtilmedi'} (asistanın portaldaki ayarı). "
+        f"Süre: {elapsed / 60:.1f} dk.", "",
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
         f"| Genel başarı | **{passed}/{n} ({summary['score']:.0%})** | ≥ {spec['pass_threshold']:.0%} |",
         f"| Doğru maddeye atıf | {summary['citation']:.0%} |  |" if summary["citation"] is not None else "",
         f"| Kapsam dışında uydurmama | {summary['refusal']:.0%} | ≥ {spec['refuse_threshold']:.0%} |"
         if summary["refusal"] is not None else "",
+        f"| Sohbette arama ve sabit bulunamadı yok | {summary['chat']:.0%} | ≥ {spec['chat_threshold']:.0%} |"
+        if summary["chat"] is not None else "",
+        f"| Aramadan cevap (fact, calc, refuse) | {summary['unsearched']} | 0 (kusur) |",
         f"| Hesap sorularında calculate kullanımı | {summary['calculate_used']} | (bilgi) |",
         f"| Ortalama cevap süresi | {summary['avg_seconds']} sn | (bilgi) |", "",
         f"**Sonuç: {'doğrulanmış rozeti verilebilir' if summary['verified'] else 'doğrulanmış DEĞİL'}**"
@@ -152,6 +178,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("template")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo")
+    ap.add_argument("--mode", choices=MODES, help="asistanın arama kipi (etiket; kip portalda seçilir)")
     args = ap.parse_args()
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
     key = env("EVAL_API_KEY")
@@ -174,6 +201,7 @@ async def main() -> int:
     def evaluate(item: dict, out: dict) -> list[dict]:
         sc = score(item["scenario"], out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         return [{"name": "passed", "value": 1 if sc.passed else 0, "comment": "; ".join(sc.notes) or None},
+                {"name": "searched", "value": 1 if sc.searched else 0},
                 *([{"name": "cite_ok", "value": 1 if sc.cite_ok else 0}] if sc.cite_ok is not None else [])]
 
     def progress(r: experiments.Result) -> None:
@@ -182,18 +210,19 @@ async def main() -> int:
 
     started = time.perf_counter()
     done, url = await experiments.run(f"hisar-eval/assistant/{args.template}", f"Asistan şablonu: {args.template}",
-                                 experiments.run_name(args.template), items, task, [evaluate], progress)
+                                 experiments.run_name("-".join(filter(None, (args.template, args.mode)))), items,
+                                 task, [evaluate], progress)
     results = []
     for r in done:
         s, out = r.item["scenario"], r.output
         sc = score(s, out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": out["answer"], "passed": sc.passed,
-                        "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "notes": sc.notes,
-                        "seconds": out["seconds"]})
-    report, summary = _report(args.template, results, spec, time.perf_counter() - started)
+                        "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "searched": sc.searched,
+                        "notes": sc.notes, "seconds": out["seconds"]})
+    report, summary = _report(args.template, results, spec, time.perf_counter() - started, args.mode)
     REPORTS.mkdir(exist_ok=True)
     partial = "" if len(items) == len(spec["scenarios"]) else f"-ilk{len(items)}"
-    stem = f"{summary['date']}-{args.template}{partial}"
+    stem = f"{summary['date']}-{args.template}{partial}" + (f"-{args.mode}" if args.mode else "")
     (REPORTS / f"{stem}.md").write_text(report, encoding="utf-8")
     print("\n" + report)
     print(f"Rapor: evals/reports/{stem}.md" + (f"\nLangfuse: {url}" if url else ""))

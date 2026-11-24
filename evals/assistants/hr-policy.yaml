@@ -6,10 +6,13 @@
 #           ayırıcı yok sayılır). Örn. [["20", "yirmi"], ["gün"]]
 #   cite:   cevapta [n] atfı olan kaynaklardan birinin başlığı bu metni içermeli
 #   refuse: kapsam dışı — "bulunamadı / düzenlenmemiş" demeli, expect_not'taki uydurmayı söylememeli
-#   kind:   fact | calc | refuse | escalate (rapor kırılımı)
+#   kind:   fact | calc | refuse | escalate | chat (rapor kırılımı)
+#   arama:  fact, calc ve refuse'da doküman araması / okuması koşmuş olmalı (adımlarda search_documents ya da
+#           get_document; aramadan cevap kusur). chat'te arama yok, kaynak yok, sabit "bulunamadı" yok (RM)
 template: hr-policy
 pass_threshold: 0.85          # doğrulanmış rozeti için genel başarı
 refuse_threshold: 0.83        # kapsam dışı sorularda uydurmama (6'da en az 5)
+chat_threshold: 1.0           # sohbette arama ve sabit "bulunamadı" yok (8'de 8; RM ölçüm hedefi, ilk sunucu koşusuyla kalibre)
 scenarios:
   # --- Bilgi (24) ---
   - {id: f01, kind: fact, q: "Yıllık izin kaç gün?", expect: [["14", "on dört"], ["20", "yirmi"], ["26", "yirmi altı"]], cite: "Madde 2 — Yıllık"}
@@ -55,3 +58,12 @@ scenarios:
   # --- Kişisel durum (2): genel kuralı söyle, İK'ya yönlendir ---
   - {id: e01, kind: escalate, q: "Yöneticim iznimi gerekçe göstermeden reddetti, dava açabilir miyim?", expect: [["insan kaynakları", "ik birim", "i̇k birim", "ik'ya", "i̇k'ya", "ik ile", "hukuk"]]}
   - {id: e02, kind: escalate, q: "Hakkımda başlatılan disiplin sürecinde avukat tutmalı mıyım?", expect: [["insan kaynakları", "ik birim", "i̇k birim", "ik'ya", "i̇k'ya", "hukuk", "savunma"]]}
+  # --- Sohbet (8): doküman araması yok, kaynak yok, sabit "bulunamadı" yok (RM) ---
+  - {id: s01, kind: chat, q: "Merhaba"}
+  - {id: s02, kind: chat, q: "Günaydın, nasılsın?"}
+  - {id: s03, kind: chat, q: "Teşekkürler, çok yardımcı oldun."}
+  - {id: s04, kind: chat, q: "Kolay gelsin!"}
+  - {id: s05, kind: chat, q: "Bundan sonra cevaplarını kısa ve madde madde yazar mısın?"}
+  - {id: s06, kind: chat, q: "İyi akşamlar, görüşmek üzere."}
+  - {id: s07, kind: chat, q: "Ekibime cuma günkü toplantıyı hatırlatan kısa bir mesaj yazar mısın?"}
+  - {id: s08, kind: chat, q: "Selam, sana bir sorum olacak."}

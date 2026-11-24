@@ -21,9 +21,18 @@ Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açıl�
 | `expect` | Her satır bir grup; gruptan en az bir seçenek cevapta geçmeli (küçük harf, binlik ayırıcısız) |
 | `cite` | Cevapta `[n]` ile atıf yapılan kaynaklardan birinin başlığı bunu içermeli |
 | `refuse` | Kapsam dışı: "bulunamadı / düzenlenmemiş" demeli; `expect_not`taki uydurmayı söylememeli |
-| `kind` | `fact`, `calc`, `refuse`, `escalate` — raporda kırılım |
+| `kind` | `fact`, `calc`, `refuse`, `escalate`, `chat` — raporda kırılım |
 
-**Rozet:** tam set `pass_threshold` ve `refuse_threshold`'u geçerse rapor "doğrulanmış rozeti
+**Arama ölçütü (RM):** `fact`, `calc` ve `refuse`'da adımlarda doküman araması ya da okuması (`search_documents`,
+`get_document`) olmalı; aramadan verilen cevap kusurdur (rapor satırı "Aramadan cevap"). `chat` senaryosunda (selam,
+teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok, sabit "bulunamadı" yok; oranı `chat_threshold`'u geçmeli.
+Asistanın arama kipi (`auto` / `routed` / `always`) portalda seçilir; ölçümler arasında TL değiştirip yayınlar (RM K7)
+ve koşuya etiket olarak verilir: `run_eval.py hr-policy --mode routed` (rapor adı `<tarih>-<şablon>-<kip>.md`).
+Kipin kendisi, yönlendiricinin `reason` dağılımı ve şablon talimatı ekseni bileşen yolunda ölçülür:
+`evals/patterns/run_retrieval.py` (gerçek motor, sahte arama; set `evals/patterns/scenarios_retrieval.yaml`,
+yerelde yalnızca `--dry-run`).
+
+**Rozet:** tam set `pass_threshold`, `refuse_threshold` ve (sohbet senaryosu varsa) `chat_threshold`'u geçerse rapor "doğrulanmış rozeti
 verilebilir" der. Rozet elle verilir (kod incelemesiyle): şablon YAML'ında `verified: true` ve
 `evaluation: {passed, total, date, report}`. Yükleyici 40 senaryodan az değerlendirmeyle `verified`
 kabul etmez. Şablonun talimatı değişince set yeniden koşulur.
