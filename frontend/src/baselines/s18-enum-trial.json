@@ -1,13 +1,4 @@
 {
-  "components/shared/chat/action-approval.tsx": {
-    "note TS2741": 1
-  },
-  "components/shared/chat/chat-conversation.tsx": {
-    "ChatConversation TS2345": 1
-  },
-  "components/shared/wait-phrases/wait-phrase-row.tsx": {
-    "WAIT_KIND_LABELS TS2741": 1
-  },
   "features/analytics/components/call-detail.tsx": {
     "CallDetail TS7053": 1
   },
@@ -21,9 +12,6 @@
   "features/assistants/wizard-values.ts": {
     "fromAssistant TS2322": 3,
     "fromTemplate TS2322": 2
-  },
-  "features/auth/components/user-menu.tsx": {
-    "UserMenu TS7053": 1
   },
   "features/evaluations/components/eval-panel.tsx": {
     "STATUS TS1360": 1,
@@ -102,21 +90,8 @@
   "features/tenant/components/sso-wizard/connection-form.tsx": {
     "form TS2322": 2
   },
-  "features/tenant/components/sso-wizard/summary-parts.tsx": {
-    "ConfigSummary TS7053": 1
-  },
   "features/tenant/components/tenant-summary.tsx": {
     "STATUS TS2741": 1
-  },
-  "features/users/components/edit-user-dialog.tsx": {
-    "form TS2322": 1
-  },
-  "features/users/components/user-resources.tsx": {
-    "KIND TS2741": 1,
-    "UserResources TS7053": 1
-  },
-  "features/users/components/users-panel.test.tsx": {
-    "PERMS TS2741": 1
   },
   "features/voice/components/batch-detail-panel.tsx": {
     "Loaded TS2322": 1

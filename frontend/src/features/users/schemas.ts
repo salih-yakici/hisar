@@ -1,12 +1,13 @@
 import { z } from "zod"
 
+import { roleValues } from "@/lib/api-types.gen"
 import { groupsField } from "@/lib/groups"
 import { k } from "@/lib/i18n"
 
 /** E-posta adresinin üst sınırı (RFC 5321). */
 const EMAIL_MAX = 254
 
-const roleField = z.enum(["owner", "admin", "member"])
+const roleField = z.enum(roleValues)
 
 export const inviteSchema = z.object({
   email: z

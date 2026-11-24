@@ -11,11 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { roleValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import { useLogout } from "../hooks/use-logout"
 import { useMe } from "../hooks/use-me"
 
-const ROLE_LABEL = { owner: k("Sahip"), admin: k("Yönetici"), member: k("Üye") } as const
+const ROLE_LABEL = enumMap(roleValues)<string>({ owner: k("Sahip"), admin: k("Yönetici"), member: k("Üye") })
 
 export function UserMenu() {
   const me = useMe()

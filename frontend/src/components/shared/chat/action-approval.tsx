@@ -14,7 +14,9 @@ import { PLAN_TOOL, PlanCard } from "./steps"
 import type { PlanItem } from "./steps"
 
 import { Button } from "@/components/ui/button"
+import { actionOutcomeValues } from "@/lib/api-types.gen"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
+import { enumMap } from "@/lib/enum-map"
 import { fieldLabel, HEADLINE_FIELDS, isTechnicalField, RICH_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
 import { FourEyesControls } from "@/components/shared/chat/four-eyes-controls"
@@ -182,11 +184,13 @@ export function ActionApproval({
   )
 }
 
-type DecisionState = ChatActionResult["status"] | "deciding-approve" | "deciding-reject" | "expired" | "readonly"
+/** Kartın yerel durumları (karar sonucuna ek): karar gönderiliyor, süre doldu, salt okunur. */
+const LOCAL_STATES = ["deciding-approve", "deciding-reject", "expired", "readonly"] as const
+type DecisionState = ChatActionResult["status"] | (typeof LOCAL_STATES)[number]
 
 function DecisionNote({ state }: { state: DecisionState }) {
   const { t } = useTranslation()
-  const note: Record<DecisionState, [typeof CheckIcon, string, string]> = {
+  const note = enumMap([...actionOutcomeValues, ...LOCAL_STATES])<[typeof CheckIcon, string, string]>({
     approved: [CheckIcon, "text-success", t("Onaylandı ve çalıştırıldı.")],
     failed: [TriangleAlertIcon, "text-destructive", t("Onaylandı ama sistem işlemi tamamlayamadı.")],
     rejected: [CircleSlashIcon, "text-muted-foreground", t("Vazgeçildi; hiçbir şey yazılmadı.")],
@@ -194,7 +198,7 @@ function DecisionNote({ state }: { state: DecisionState }) {
     "deciding-approve": [ClockIcon, "text-muted-foreground", t("Onaylandı, çalıştırılıyor…")],
     "deciding-reject": [ClockIcon, "text-muted-foreground", t("Vazgeçiliyor…")],
     readonly: [ClockIcon, "text-muted-foreground", t("Onay bekliyor.")],
-  }
+  })
   const [Icon, tone, text] = note[state] ?? note.readonly
   return (
     <span className="flex items-center gap-1.5 text-label">

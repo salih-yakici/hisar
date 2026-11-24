@@ -8,14 +8,15 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
-import type { components } from "@/lib/api-types.gen"
+import { waitKindValues, type components } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
 /** Bekleme ifadeleri (göç 0096): araç türleri yazı modunda durum satırı + seste ara cümle; ses türleri yalnızca cümle. */
 export type WaitKind = components["schemas"]["WaitKind"]
 const VOICE_ONLY: WaitKind[] = ["waiting", "silence", "farewell"]
 const isVoiceOnly = (kind: WaitKind) => VOICE_ONLY.includes(kind)
 
-const WAIT_KIND_LABELS: Record<WaitKind, { name: string; hint: string }> = {
+const WAIT_KIND_LABELS = enumMap(waitKindValues)<{ name: string; hint: string }>({
   documents: { name: k("Belge arama"), hint: k("Asistan belgelerde ararken") },
   system: { name: k("Bağlı sistem"), hint: k("Asistan bağlı bir sisteme (MCP) başvururken") },
   calculation: { name: k("Hesaplama"), hint: k("Asistan hesap yaparken") },
@@ -27,7 +28,7 @@ const WAIT_KIND_LABELS: Record<WaitKind, { name: string; hint: string }> = {
   waiting: { name: k("Uzun bekleme"), hint: k("Sesli görüşmede cevap birkaç saniye gecikirse") },
   silence: { name: k("Kullanıcı sessiz kalınca"), hint: k("Sesli görüşmede kullanıcı uzun süre konuşmazsa") },
   farewell: { name: k("Veda"), hint: k("Sessizlik sürerse görüşme kapanmadan önce") },
-}
+})
 
 const PHRASES_MAX = 10
 /** Bekleme ifadesinin durum satırı metni (değer kümesi değil, serbest metin; boş = varsayılan). */

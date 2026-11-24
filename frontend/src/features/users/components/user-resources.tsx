@@ -2,17 +2,19 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { resourceAccessOutKindValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { ResourceAccess } from "../types"
 import { ACCESS_LABEL } from "@/lib/access-labels"
 
-const KIND: Record<ResourceAccess["kind"], string> = {
+const KIND = enumMap(resourceAccessOutKindValues)<string>({
   assistant: k("Asistan"),
   collection: k("Koleksiyon"),
   installation: k("Kurulu ajan"),
   connection: k("Bağlantı"),
   voice: k("Ses"),
-}
+})
 const LINK = "font-medium break-words text-primary underline-offset-4 hover:underline"
 
 function ResourceName({ r }: { r: ResourceAccess }) {

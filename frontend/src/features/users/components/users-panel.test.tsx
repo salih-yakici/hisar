@@ -3,6 +3,8 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { roleValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import type { Role, User } from "../types"
 import { UsersPanel } from "./users-panel"
 
@@ -37,11 +39,11 @@ function stubApi(write: (init: RequestInit, url: string) => Response = () => jso
 }
 
 // İşlemi yapanın izinleri (rol adı değil, YT): sistem rollerinin varsayılanı
-const PERMS: Record<Role, string[]> = {
+const PERMS = enumMap(roleValues)<string[]>({
   owner: ["platform.users.view", "platform.users.manage", "platform.users.owner"],
   admin: ["platform.users.view", "platform.users.manage"],
   member: [],
-}
+})
 
 function renderPanel(role: Role, email: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })

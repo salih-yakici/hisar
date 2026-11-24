@@ -10,7 +10,7 @@ import { ErrorState } from "@/components/shared/error-state"
 import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
-import type { ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
+import type { ChatActionResult, ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
 import { useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
@@ -181,7 +181,7 @@ export function ChatConversation({
   }
 
   // Bir işlem için sonraki cevaplarda uygulanan karar (kart kilitlenir)
-  const decisions = new Map<string, "approved" | "rejected" | "failed">()
+  const decisions = new Map<string, ChatActionResult["status"]>()
   for (const turn of turns) {
     if (turn.role === "assistant" && turn.result.action) decisions.set(turn.result.action.id, turn.result.action.status)
   }
