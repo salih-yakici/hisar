@@ -549,5 +549,14 @@
   "Sana açık {{count}} asistan var; onları Sohbet ekranından kullanırsın. Burada yalnızca ayarlarını görebildiğin asistanlar listelenir._one": "{{count}} agent is available to you; you use it from the Chat screen. Only agents whose settings you can view are listed here.",
   "Sana açık {{count}} asistan var; onları Sohbet ekranından kullanırsın. Burada yalnızca ayarlarını görebildiğin asistanlar listelenir._other": "{{count}} agents are available to you; you use them from the Chat screen. Only agents whose settings you can view are listed here.",
   "“{{subject}}” bağlantısı bu asistandan daha dar bir gruba açık; bağlantının grubu dışındaki kişilerin sohbetinde bu sistemin araçları olmaz.": "The “{{subject}}” connection is open to a narrower group than this agent; people outside the connection's group won't get this system's tools in their chats.",
-  "Asistanın sesi bu asistandan daha dar bir gruba açık; sesin grubu dışındaki kişiler sesli görüşme başlatamaz.": "The agent's voice is open to a narrower group than this agent; people outside the voice's group can't start a voice call."
+  "Asistanın sesi bu asistandan daha dar bir gruba açık; sesin grubu dışındaki kişiler sesli görüşme başlatamaz.": "The agent's voice is open to a narrower group than this agent; people outside the voice's group can't start a voice call.",
+  "Arama kipi": "Search mode",
+  "Asistanın dokümanlarda ne zaman arayacağı.": "When the agent searches your documents.",
+  "“Gerektiğinde ara” önerilen kiptir ama ölçümle doğrulanana kadar varsayılan değildir; yeni asistan “Her soruda ara” ile başlar.": "“Search when needed” is the recommended mode but is not the default until it is verified by measurement; new agents start with “Search on every question”.",
+  "Gerektiğinde ara": "Search when needed",
+  "Kısa bir ön kontrol, sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz.": "A quick pre-check decides whether the question needs a document search. Greetings and small talk are answered without searching.",
+  "Model karar versin": "Let the model decide",
+  "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük modelde aramadan cevap verebilir.": "The model decides on its own whether to search. Fast with a strong model; a small model may answer without searching.",
+  "Her soruda ara": "Search on every question",
+  "Her soruda önce dokümanlarda arar; selamlaşmada da.": "Searches the documents first on every question, greetings included."
 }

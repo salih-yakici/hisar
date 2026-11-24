@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { useCollectionChoices, useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import type { DefinitionDiff, ListChange } from "../../lifecycle"
 import { TOOLS } from "../../tools"
+import { retrievalLabel } from "../../retrieval"
 import { lookup } from "@/lib/lookup"
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
@@ -39,12 +40,14 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     task_memory: t("Görev belleği"),
     browser: t("Web tarayıcısı"),
     browser_read_only: t("Tarayıcıda yalnızca okuma"),
+    retrieval_mode: t("Arama kipi"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
   } as const
   const settingValue = (field: string, v: string) => {
     if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
+    if (field === "retrieval_mode") return t(retrievalLabel(v))
     if (v === "true") return t("Açık")
     if (v === "false") return t("Kapalı")
     return v

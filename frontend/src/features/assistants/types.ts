@@ -8,6 +8,7 @@ export type AssistantCard = Assistant | AssistantShowcase
 /** Tanım görünür mü (`görür` ve üstü): Studio ekranları yalnızca bunları açar; vitrin sohbet ekranında */
 export const hasDefinition = (a: AssistantCard): a is Assistant => a.access !== "use"
 export type Definition = components["schemas"]["DefinitionIO"]
+export type RetrievalMode = components["schemas"]["RetrievalMode"]
 export type AssistantCreateIn = components["schemas"]["AssistantCreateIn"]
 export type AssistantUpdateIn = components["schemas"]["AssistantUpdateIn"]
 export type AssistantDraft = components["schemas"]["AssistantDraftIn"]

@@ -1,5 +1,6 @@
 import { lineDiff, type PromptLine } from "@/lib/line-diff"
 
+import { DEFAULT_RETRIEVAL_MODE } from "./retrieval"
 import type { Definition } from "./types"
 
 export { lineDiff, type PromptLine }
@@ -17,6 +18,7 @@ export type SettingChange = {
     | "code_network"
     | "browser"
     | "browser_read_only"
+    | "retrieval_mode"
     | "planning"
     | "task_memory"
     | "api_write"
@@ -54,6 +56,7 @@ const SETTINGS: SettingChange["field"][] = [
   "task_memory",
   "browser",
   "browser_read_only",
+  "retrieval_mode",
   "api_write",
   "max_tool_calls",
 ]
@@ -66,10 +69,13 @@ export function diffDefinitions(
   const b = after.definition
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
-    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053)
-    const fallback = ["code_network", "planning", "task_memory", "browser", "browser_read_only"].includes(field)
-      ? false
-      : ""
+    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4)
+    const fallback =
+      field === "retrieval_mode"
+        ? DEFAULT_RETRIEVAL_MODE
+        : ["code_network", "planning", "task_memory", "browser", "browser_read_only"].includes(field)
+          ? false
+          : ""
     const from = String(a[field] ?? fallback)
     const to = String(b[field] ?? fallback)
     return from === to ? [] : [{ field, from, to }]

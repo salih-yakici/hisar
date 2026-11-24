@@ -2,6 +2,7 @@
 import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
+import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 
 export const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
@@ -30,6 +31,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     temperature: d.temperature ?? 0.2,
     max_tool_calls: d.max_tool_calls ?? 8,
     output_format: d.output_format ?? "markdown",
+    retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
     system_prompt: d.system_prompt,
   }
 }
@@ -54,6 +56,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     task_memory: d.task_memory ?? false,
     browser: d.browser ?? false,
     browser_read_only: d.browser_read_only ?? false,
+    retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
     voice: d.voice
       ? {
           ...d.voice,
@@ -94,6 +97,8 @@ export function definitionOf(v: WizardValues): Definition {
     task_memory: v.task_memory,
     browser: v.browser,
     browser_read_only: v.browser_read_only,
+    // Doküman araması yokken kip anlamsız: varsayılan gider (backend de varsayılana indirir)
+    retrieval_mode: v.tools.includes(RETRIEVAL_TOOL) ? v.retrieval_mode : DEFAULT_RETRIEVAL_MODE,
     voice: v.voice.enabled
       ? {
           voice: v.voice.voice,

@@ -7,6 +7,8 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { useMcpConnections, useSkills } from "../../hooks/use-assistants"
 import { TOOLS } from "../../tools"
+import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
 import { VoiceChannelCard } from "@/features/assistants/components/wizard/voice-channel-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
@@ -91,6 +93,11 @@ export function StepCapabilities({
             </div>
           )}
         />
+        {tools.includes(RETRIEVAL_TOOL) && (
+          <div className="mt-3">
+            <RetrievalCard form={form} />
+          </div>
+        )}
       </CapabilitySection>
       <CapabilitySection
         id="capability-skill"

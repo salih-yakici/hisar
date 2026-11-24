@@ -97,6 +97,7 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     task_memory: z.boolean(), // otonom görevde görev belleği (OT O4)
     browser: z.boolean(), // web tarayıcısı (TA, ADR-078)
     browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
+    retrieval_mode: z.enum(["auto", "routed", "always"]), // doküman araması kipi (RM)
     // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
     voice: z.object({
       enabled: z.boolean(),
@@ -168,6 +169,7 @@ export const WIZARD_STEPS = [
       "task_memory",
       "browser",
       "browser_read_only",
+      "retrieval_mode",
       "voice",
       "api_write",
       "api_auto_tools",

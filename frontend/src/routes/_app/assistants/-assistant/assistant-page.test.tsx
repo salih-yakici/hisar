@@ -28,6 +28,7 @@ const ASSISTANT: Assistant = {
     output_format: "markdown",
     plan_approval: false,
     planning: false,
+    retrieval_mode: "routed",
     stream: true,
     subtasks: false,
     system_prompt: "Kısa cevap ver.",

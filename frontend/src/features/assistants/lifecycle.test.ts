@@ -19,6 +19,7 @@ const base: Definition = {
   task_memory: false,
   browser: false,
   browser_read_only: false,
+  retrieval_mode: "always",
   api_write: "off",
   max_tool_calls: 4,
   system_prompt: "Kısa cevap ver.\nKaynak göster.",
@@ -76,5 +77,22 @@ describe("diffDefinitions › internet erişimi (ADR-053)", () => {
       { definition: { ...base, code_exec: true, code_network: true }, collection_ids: [] }
     )
     expect(on.settings.map((s) => s.field)).toEqual(["code_exec", "code_network"])
+  })
+})
+
+describe("diffDefinitions › arama kipi (RM)", () => {
+  it("eski tanımda kip yok = varsayılan (always); başka kipe geçiş fark satırı olur", () => {
+    const old = { ...base } as Partial<Definition>
+    delete old.retrieval_mode
+    const same = diffDefinitions(
+      { definition: old as Definition, collection_ids: [] },
+      { definition: base, collection_ids: [] }
+    )
+    expect(same.empty).toBe(true)
+    const changed = diffDefinitions(
+      { definition: old as Definition, collection_ids: [] },
+      { definition: { ...base, retrieval_mode: "routed" }, collection_ids: [] }
+    )
+    expect(changed.settings).toEqual([{ field: "retrieval_mode", from: "always", to: "routed" }])
   })
 })

@@ -545,6 +545,17 @@ ne yaptığı, yazanların onaylı olduğu, giriş gerektiren sitelerin olmadı�
 devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde liste boş) uyarı + Koruma › İnternet erişimi bağlantısı. Özet
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
+**Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
+`components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`, "Önerilen" rozeti, K10) — "Kısa
+bir ön kontrol, sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama
+yapılmaz."; **Model karar versin** (`auto`) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük modelde
+aramadan cevap verebilir."; **Her soruda ara** (`always`) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
+Varsayılan `always` (K4; ön yüzde tek sabit `DEFAULT_RETRIEVAL_MODE`, `openapi.json` varsayılanıyla testte eşit): yeni
+asistan, şablonda ya da saklı tanımda anahtarı olmayan asistan ve araç seçili değilken tanım bu kipi taşır; `routed`
+sunucuda ölçülünce varsayılan olur (RM adım 10). Kart açıklaması önerilen kipin ölçümle doğrulanana kadar varsayılan
+olmadığını söyler. Yaşam döngüsü farkında "Arama kipi" satırı (anahtar yok = `always`). Ön kontrolün iki kısıtı
+(`retrieval_router_timeout_s`, `retrieval_router_history_messages`) yalnızca operatör konsolunda (docs/11).
+
 **API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de
 yazma" seçimi — Kapalı (varsayılan) / Onaylı / Listede otomatik (yazma araçlarından çoklu seçim + uyarı); sürüm
 farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay döngüsü). ⑥ › Sitene göm: "Yazmaya izin

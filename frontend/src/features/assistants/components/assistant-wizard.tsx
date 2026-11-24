@@ -33,6 +33,7 @@ import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
 import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
+import { DEFAULT_RETRIEVAL_MODE } from "@/features/assistants/retrieval"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -130,6 +131,7 @@ function WizardBody({
         task_memory: false,
         browser: false,
         browser_read_only: false,
+        retrieval_mode: DEFAULT_RETRIEVAL_MODE,
         voice: VOICE_OFF,
         api_write: "off",
         api_auto_tools: [],

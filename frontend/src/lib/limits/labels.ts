@@ -28,6 +28,8 @@ const LIMIT_LABELS = {
   agent_queue_wait_s: { label: k("Sırada bekleme (sohbet)"), unit: "seconds" },
   agent_queue_wait_background_s: { label: k("Sırada bekleme (arka plan)"), unit: "seconds" },
   tool_call_timeout_s: { label: k("Araç zaman aşımı"), unit: "seconds" },
+  retrieval_router_timeout_s: { label: k("Arama kipi ön kontrolünün üst süresi"), unit: "seconds" },
+  retrieval_router_history_messages: { label: k("Arama kipi ön kontrolünün gördüğü son ileti"), unit: "count" },
   context_chunks: { label: k("Aramada en çok parça"), unit: "count" },
   conversation_messages_max: { label: k("Konuşma başına ileti"), unit: "count" },
   conversation_retention_days: { label: k("Konuşma saklama"), unit: "days" },

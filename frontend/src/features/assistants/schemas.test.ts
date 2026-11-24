@@ -47,6 +47,7 @@ describe("adım adım form", () => {
       task_memory: false,
       browser: false,
       browser_read_only: false,
+      retrieval_mode: "routed",
       voice: {
         enabled: false,
         voice: "varsayilan",
@@ -67,6 +68,15 @@ describe("adım adım form", () => {
     })
     expect(r.success).toBe(false)
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
+  })
+})
+
+describe("arama kipi (RM)", () => {
+  it("üç kip kabul edilir, değer kümesi dışı reddedilir; alan Yetenekler adımında", async () => {
+    const { WIZARD_STEPS, wizardSchema } = await import("./schemas")
+    for (const mode of ["auto", "routed", "always"]) expect(wizardSchema.shape.retrieval_mode.parse(mode)).toBe(mode)
+    expect(wizardSchema.shape.retrieval_mode.safeParse("never").success).toBe(false)
+    expect(WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields).toContain("retrieval_mode")
   })
 })
 

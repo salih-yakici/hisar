@@ -149,6 +149,8 @@
   "Bellek benzerlik eşiği (%)": "Memory similarity threshold (%)",
   "Notun saklama süresi": "Note retention",
   "Araç zaman aşımı": "Tool timeout",
+  "Arama kipi ön kontrolünün üst süresi": "Search mode pre-check timeout",
+  "Arama kipi ön kontrolünün gördüğü son ileti": "Recent messages seen by the search mode pre-check",
   "Aramada en çok parça": "Max chunks per search",
   "Konuşma başına ileti": "Messages per conversation",
   "Konuşma saklama": "Conversation retention",

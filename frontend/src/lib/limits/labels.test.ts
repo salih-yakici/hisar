@@ -36,4 +36,11 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("attachment_tool_reserve_tokens", 4000)).toBe("4.000 token")
     expect(formatLimit("document_result_chars", 8000)).toBe("8.000")
   })
+
+  it("arama kipi ön kontrolünün iki kısıtının panel adı ve birimi var (RM)", () => {
+    expect(limitLabel("retrieval_router_timeout_s")).toBe("Arama kipi ön kontrolünün üst süresi")
+    expect(limitLabel("retrieval_router_history_messages")).toBe("Arama kipi ön kontrolünün gördüğü son ileti")
+    expect(formatLimit("retrieval_router_timeout_s", 5)).toBe(formatLimit("tool_call_timeout_s", 5))
+    expect(formatLimit("retrieval_router_history_messages", 4)).toBe("4")
+  })
 })
