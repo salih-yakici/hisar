@@ -268,3 +268,14 @@ def test_hr_policy_refusal_rate_counts_refusals_not_search():
     assert summary["verified"] and "(bilgi: always her ilk turda arar)" in text
     _, gated = product._report("hr-policy", results, spec, 1.0, "routed")
     assert not gated["verified"]                                          # routed'da sohbet kapısı geçerli
+
+
+def test_hr_policy_without_mode_label_counts_as_always_and_warns():
+    """TL 2026-11-24 ("Etiket yoksa always say"): etiket yoksa kip always, sohbet kapısı kapalı, uyarı satırı."""
+    spec = {"scenarios": [{}] * 3, "pass_threshold": 0.5, "refuse_threshold": 0.5, "chat_threshold": 1.0}
+    results = [_result("fact"), _result("refuse", refused=True), _result("chat", passed=False, searched=True)]
+    text, summary = product._report("hr-policy", results, spec, 1.0)
+    assert summary["mode"] == "always" and not summary["mode_labelled"] and summary["verified"]
+    assert product.NO_LABEL_WARNING in text and "(bilgi: always her ilk turda arar)" in text
+    labelled, _ = product._report("hr-policy", results, spec, 1.0, "always")
+    assert product.NO_LABEL_WARNING not in labelled

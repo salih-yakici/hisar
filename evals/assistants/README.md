@@ -26,11 +26,12 @@ Harcama kurumun takımına yazılır. (Agent Protocol uçları dışarı açıl�
 **Arama ölçütü (RM):** `fact`, `calc` ve `refuse`'da adımlarda doküman araması ya da okuması (`search_documents`,
 `get_document`) olmalı; aramadan verilen cevap kusurdur (rapor satırı "Aramadan cevap"). `chat` senaryosunda (selam,
 teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok, sabit "bulunamadı" yok; oranı `chat_threshold`'u geçmeli
-(rozet kapısı yalnızca `auto` / `routed`'da ya da kip etiketi yoksa; `always` her ilk turda aradığı için orada bilgi
+(rozet kapısı yalnızca `auto` / `routed`'da; `always` ve etiketsiz koşuda — always sayılır — her ilk turda arandığı için bilgi
 satırı). Genel başarı sohbet senaryoları hariç hesaplanır; "Kapsam dışında uydurmama" yalnızca reddi ölçer, arama şartı
 "Aramadan cevap" satırındadır.
 Asistanın arama kipi (`auto` / `routed` / `always`) portalda seçilir; ölçümler arasında TL değiştirip yayınlar (RM K7)
 ve koşuya etiket olarak verilir: `run_eval.py hr-policy --mode routed` (rapor adı `<tarih>-<şablon>-<kip>.md`).
+Etiket yoksa kip `always` sayılır, sohbet kapısı kapanır ve rapora uyarı satırı girer (TL 2026-11-24).
 Kipin kendisi, yönlendiricinin `reason` dağılımı ve şablon talimatı ekseni bileşen yolunda ölçülür:
 `evals/patterns/run_retrieval.py` (gerçek motor, sahte arama; set `evals/patterns/scenarios_retrieval.yaml`,
 yerelde yalnızca `--dry-run`).

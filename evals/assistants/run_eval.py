@@ -38,6 +38,8 @@ REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer a
 DOCUMENT_READS = ("search_documents", "get_document")      # "arama koştu" (RM K6)
 SEARCH_KINDS = ("fact", "calc", "refuse")                  # aramadan cevap kusur
 MODES = ("auto", "routed", "always")                       # asistanın arama kipi (portalda seçilir, RM K7)
+DEFAULT_MODE = "always"            # etiket yoksa (TL 2026-11-24: "Etiket yoksa always say"; varsayılan kip, K4)
+NO_LABEL_WARNING = "kip etiketi yok; always sayıldı — routed ölçerken --mode verin"
 
 
 
@@ -115,6 +117,8 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
 
 def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode: str | None = None,
             ) -> tuple[str, dict]:
+    labelled = mode is not None
+    mode = mode or DEFAULT_MODE
     knowledge = [r for r in results if r["kind"] != "chat"]     # genel başarı sohbetsiz: always'te sohbet arar
     n = len(knowledge)
     passed = sum(r["passed"] for r in knowledge)
@@ -134,12 +138,12 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         "refusal": round(sum(bool(r["refused"]) for r in refuse) / len(refuse), 3) if refuse else None,
         "chat": round(sum(r["passed"] for r in chat) / len(chat), 3) if chat else None,
         "unsearched": f"{sum(not r['searched'] for r in grounded)}/{len(grounded)}",
-        "mode": mode,
+        "mode": mode, "mode_labelled": labelled,
         "calculate_used": f"{sum(r['used_calculate'] for r in calc)}/{len(calc)}",
         "avg_seconds": round(sum(r["seconds"] for r in results) / len(results), 1) if results else 0,
     }
     full = len(results) == len(spec["scenarios"])
-    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed) ya da kip bilinmiyorsa: always her ilk turda arar
+    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed): always her ilk turda arar; etiket yoksa always
     chat_gate = mode != "always" and summary["chat"] is not None
     summary["verified"] = bool(full and summary["score"] >= spec["pass_threshold"]
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"]
@@ -148,8 +152,9 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
         f"Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-{template}`, derlem "
-        f"`evals/search/corpus`). Arama kipi: {mode or 'belirtilmedi'} (asistanın portaldaki ayarı). "
+        f"`evals/search/corpus`). Arama kipi: {mode} (asistanın portaldaki ayarı). "
         f"Süre: {elapsed / 60:.1f} dk.", "",
+        *([] if labelled else [f"**Uyarı: {NO_LABEL_WARNING}.**", ""]),
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
         f"| Genel başarı (sohbet hariç) | **{passed}/{n} ({summary['score']:.0%})** | "
         f"≥ {spec['pass_threshold']:.0%} |",
@@ -184,7 +189,7 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("template")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo")
-    ap.add_argument("--mode", choices=MODES, help="asistanın arama kipi (etiket; kip portalda seçilir)")
+    ap.add_argument("--mode", choices=MODES, help="asistanın arama kipi (etiket; kip portalda seçilir; yoksa always)")
     args = ap.parse_args()
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
     key = env("EVAL_API_KEY")
