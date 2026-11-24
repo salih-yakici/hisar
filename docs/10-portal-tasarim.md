@@ -894,6 +894,17 @@ kaynak tanıma dönüştür (ADR-094 ek 2, ek 3).
 **S12 izin girdileri kalktı** (DZ5 adım 11): `voice-chart-parts.tsx` ve karşılama bölümleri `*-sections.tsx` /
 `kit-parts.tsx` kaynak ad kalıbında; S12 izin listesi ve YAMA işaretleri yok (ANAYASA §15.34 kapandı).
 
+### Üretilen değer kümesi tüketimi (`enum-maps.test.ts`)
+
+| Kural | Gerekçe | Taban |
+|---|---|---|
+| **S18a** ekleme denemesi: iki `*.gen.ts`'teki her çok değerli dize birleşimine, tek değerli adlı şemaya ve karşılık gelen `<ad>Values` dizisine bellekte `"zz__"` eklenir; `tsconfig.app.json` ve `tsconfig.test.json` programlarında (test dosyaları dahil) çıkan tanı yalnızca bir `enumMap(…)(rows)` satır argümanında olabilir. Anahtar dosya + kapsayan tanım + tanı kodu | yeni enum değerinin kırabileceği tek yer `enumMap` satırı (ADR-094 ek 8, ADR-098 ek 2); tespit sözdizimiyle değil tür denetleyicisiyle (`typescript` derleyici API'si), bu yüzden `Record`, `satisfies`, `as const` indeksleme, form `z.enum`, dar parametre ve elle kopya tip biçimden bağımsız yakalanır | `s18-enum-trial`; yalnızca küçülür, EN2 3a–3f'te boşalır |
+| **S18b** bekleyen raporu: `enumMap(values)<…>({…})` çağrısında değer kümesinde olmayan satır anahtarı `it.todo("bekleyen: …")`, çıkış 0. Test dosyaları `scan.ts` hariç tutmalarıyla dışarıda; testteki bekleyen satır kaldırma planının iş listesinde | fazla (eski değerin) satırı görünür kalır; teslim kapısında bekleyen 0 ya da planda değer adıyla ve gerekçeyle yazılı (K4) | yok (rapor) |
+
+Deneme iki tam program kurar (≈ `tsc -b` süresi), bu yüzden `code-standard.test.ts`'ten ayrı dosyada, adlı zaman aşımı
+sabitiyle koşar. Enum değeri kaldıran plan iş listesini `npm run enum-trial -- --remove <Şema>=<değer>` ile çıkarır
+(kural değil, planlayıcı aracı): aynı sunucu kümesinin api ve ops kopyaları birlikte daralır.
+
 ### S11 inceleme listesi (reviewer ve denetmen teslim kapısı)
 
 Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil incelemede bakılır:

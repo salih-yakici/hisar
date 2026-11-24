@@ -1,0 +1,134 @@
+{
+  "components/shared/chat/action-approval.tsx": {
+    "note TS2741": 1
+  },
+  "components/shared/chat/chat-conversation.tsx": {
+    "ChatConversation TS2345": 1
+  },
+  "components/shared/wait-phrases/wait-phrase-row.tsx": {
+    "WAIT_KIND_LABELS TS2741": 1
+  },
+  "features/analytics/components/call-detail.tsx": {
+    "CallDetail TS7053": 1
+  },
+  "features/approvals/components/approvals-panel.tsx": {
+    "KINDS TS2741": 1,
+    "STATUSES TS2741": 1
+  },
+  "features/assistants/components/assistant-wizard.tsx": {
+    "base TS2719": 1
+  },
+  "features/assistants/wizard-values.ts": {
+    "fromAssistant TS2322": 3,
+    "fromTemplate TS2322": 2
+  },
+  "features/auth/components/user-menu.tsx": {
+    "UserMenu TS7053": 1
+  },
+  "features/evaluations/components/eval-panel.tsx": {
+    "STATUS TS1360": 1,
+    "status TS7053": 2
+  },
+  "features/guardrails/components/guardrails-panel/controls-parts.tsx": {
+    "ActionSelect TS7053": 1
+  },
+  "features/mcp/components/api-connect-form.tsx": {
+    "ApiConnectForm TS2345": 1
+  },
+  "features/mcp/components/api-connection/auth-fields.tsx": {
+    "AUTHS TS2741": 1
+  },
+  "features/mcp/components/api-connection/credentials-parts.tsx": {
+    "ApiCredentialsForm TS2345": 1,
+    "form TS2322": 1
+  },
+  "features/mcp/components/api-connection/operation-picker.tsx": {
+    "KINDS TS2741": 1
+  },
+  "features/mcp/components/mcp-panel/connect-form.tsx": {
+    "form TS2322": 1
+  },
+  "features/mcp/components/mcp-panel/credentials-form.tsx": {
+    "schema TS2345": 1,
+    "submit TS2345": 1
+  },
+  "features/mcp/connection-status.ts": {
+    "PROVISION TS2741": 1,
+    "STATUS TS2741": 1
+  },
+  "features/mcp/tool-rule-labels.ts": {
+    "CHANNELS TS2741": 1,
+    "EFFECTS TS2741": 1,
+    "OPS TS2741": 1
+  },
+  "features/ops/components/central-lexicon-panel.tsx": {
+    "DOMAIN_LABELS TS2741": 1,
+    "EntryRow TS2322": 1
+  },
+  "features/ops/components/template-detail.tsx": {
+    "History TS7053": 1,
+    "s TS7053": 1,
+    "TemplateActions TS2322": 2
+  },
+  "features/ops/components/templates-panel.tsx": {
+    "s TS7053": 1
+  },
+  "features/sandbox/components/bulk-domains-dialog.tsx": {
+    "REASONS TS2741": 1
+  },
+  "features/sandbox/components/sandbox-domains-panel.tsx": {
+    "SandboxDomainsPanel TS2322": 1
+  },
+  "features/skills/components/skill-editor.tsx": {
+    "valuesOf TS2322": 1
+  },
+  "features/skills/components/skill-editor/skill-lifecycle-strip.tsx": {
+    "labels TS2741": 1
+  },
+  "features/skills/components/skills-panel.tsx": {
+    "fromPlatform TS2322": 1,
+    "fromTenant TS2322": 1
+  },
+  "features/tasks/components/task-form.tsx": {
+    "form TS2322": 1
+  },
+  "features/tasks/components/task-parts.tsx": {
+    "RUN_STATUS TS1360": 1,
+    "s TS7053": 1
+  },
+  "features/tasks/components/task-trigger-section.tsx": {
+    "label TS2339": 1
+  },
+  "features/tenant/components/sso-wizard/connection-form.tsx": {
+    "form TS2322": 2
+  },
+  "features/tenant/components/sso-wizard/summary-parts.tsx": {
+    "ConfigSummary TS7053": 1
+  },
+  "features/tenant/components/tenant-summary.tsx": {
+    "STATUS TS2741": 1
+  },
+  "features/users/components/edit-user-dialog.tsx": {
+    "form TS2322": 1
+  },
+  "features/users/components/user-resources.tsx": {
+    "KIND TS2741": 1,
+    "UserResources TS7053": 1
+  },
+  "features/users/components/users-panel.test.tsx": {
+    "PERMS TS2741": 1
+  },
+  "features/voice/components/batch-detail-panel.tsx": {
+    "Loaded TS2322": 1
+  },
+  "features/voice/components/batches-panel.tsx": {
+    "BatchesPanel TS2322": 1
+  },
+  "features/voice/hooks/use-batches.ts": {
+    "useBatch TS2345": 1,
+    "useBatches TS2345": 1
+  },
+  "features/webhooks/components/webhooks-panel.tsx": {
+    "EVENT_LABEL TS2741": 1
+  }
+}
