@@ -1,6 +1,16 @@
 # EN2 — Ön yüzde üretilen değer kümesine bağlı her tüketici tek desende: yeni değer yalnızca harita satırı ister, bütünlük derleyicide kalır
 
-**Durum: sürüm 3 (2026-11-24). TL onaylı ("Hepsi onay (Önerilen)", K1–K8); denetmen tasarım kapısı (3. tur) bekliyor.**
+**Durum: sürüm 4 (2026-11-24). Uygulama sırasında çıkan null durumu ve sapmalar işlendi; TL kararı K9 ("Yardımcı null
+satırı istemesin (Önerilen)"). TL'ye gösterilecek, denetmen tasarım kapısı (4. tur) bekliyor. Adım 3g ve 7b bu sürümün
+UYGUN kararını bekler.**
+- **Uygulama durumu:**
+  - 7a @ 6b2b84e1; düzeltmesi @ 50f9b01f; anayasa incelemesi 2. tur UYGUN @ 16d4e5f6.
+  - Adım 1 @ 5f5b8296, adım 2 @ a42210e1, adım 5 @ 264ae452, adım 6 @ 0bafeeb0.
+  - Adım 3a–3f @ fce46b6f, 97d40655, e915258c, d52a3ddb, 09b946a7, bff09793. 3f kısmi.
+  - S18 tabanı 54 anahtardan 1'e indi (`call-detail.tsx` `CallDetail TS7053`).
+  - Kalan dört yer yeni adım 3g'de (§ "Null kuralı"). 7b bekliyor.
+- Sürüm 3 @ 9f901cfb UYGUN (`docs/denetim/2026-11-24-en2-v3-tasarim.md`). TL onayı: 2026-11-24 — "Onaylıyorum
+  (Önerilen)".
 - Sürüm 2 @ f688f91c ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v2-tasarim.md`). Dört şart ve iki öneri işlendi
   (§ "Şart → madde (sürüm 2 kaydı)"). Şartlar mekanik; yeni TL kararı gerekmedi.
 - Sürüm 1 @ d7c21b5c UYGUN DEĞİL (`docs/denetim/2026-11-24-en2-tasarim.md`). Dört bulgu ve iki öneri işlendi (§ "Şart →
@@ -223,13 +233,21 @@ Kural işlevi `frontend/src/test/rules/enum-trial.ts`'de. Sözleşme, göç, ola
  * (bekleyen) satır derlenir ama dönen haritaya girmez; sıra satırların yazıldığı sıradır.
  * `values`: üretilen `<ad>Values` dizisi (openapi-typescript `--enum-values`), elle liste değil.
  */
-export function enumMap<A extends string>(values: ReadonlyArray<A>) {
-  const known = new Set<string>(values)
+export function enumMap<A extends string>(values: ReadonlyArray<A | null>) {
+  const known = new Set<string>(nonNullValues(values))
   return <V, E extends A = A>(rows: Record<E, V> & Record<string, V>): Record<E, V> =>
     // Tek tip dönüşümü: rows E'nin bütün anahtarlarını içerir (derleyici denetledi); süzgeç yalnızca fazlayı atar
     Object.fromEntries(Object.entries(rows).filter(([key]) => known.has(key))) as Record<E, V>
 }
+
+/** Üretilen dizideki null üyeyi atar (satır içi `(…) | null` alanlarının `*AnyOf0Values` dizisi); `as` yok. */
+export function nonNullValues<A extends string>(values: ReadonlyArray<A | null>): A[] {
+  return values.filter((v): v is A => v !== null)
+}
 ```
+
+Sürüm 4'te `values` `ReadonlyArray<A | null>` oldu ve `nonNullValues` eklendi (K9; § "Null kuralı"). Null'sız
+dizilerde davranış aynıdır: `A` aynı çıkarılır, süzgeç hiçbir şey atmaz.
 
 Bu metin, ölçüm kopyasında `--strict --noUnusedLocals --noUnusedParameters --erasableSyntaxOnly` ile `tsc -b` çıkış 0
 verdi. `as` sayısı birdir: `Object.fromEntries` sonucunun `Record<E, V>`'ye daraltılması. Gerekçesi şu: eksik satırı
@@ -245,6 +263,8 @@ Biçimler:
 
 **2) Form ve liste: üretilen dizi.**
 - `z.enum(xValues)`; URL arama parametresinde `z.enum(xValues).optional().catch(undefined)`.
+- Dizi null içeriyorsa (`*AnyOf0Values`): `z.enum(nonNullValues(xValues))`. Null, `as` ile değil, tip yüklemli
+  süzgeçle atılır (K9).
 - Seçenek listeleri ve `WEBHOOK_EVENTS` gibi değer listeleri doğrudan `xValues` kullanır.
 
 **3) Alt küme: tip yüklemli süzgeç ve gerekçe yorumu** (sürüm 2 örneği yanlıştı; aşağıdakiler gerçek alt küme).
@@ -276,6 +296,73 @@ satırı derleme zamanında istenir.
 
 **5) Yedekli arama (F):** `DELIVERY[d.status]`, `KIND[price.kind]`. `w.last_status` (`string | null`) `lookup`'la
 kalır.
+
+### Null kuralı (K9, sürüm 4)
+
+**Durum (3f'te ölçüldü).** Dört yer desene girmedi:
+- `CheckOut.result`: `features/analytics/components/call-detail.tsx` `RESULT_TONE` ve `features/analytics/calls.ts`
+  `CHECK_RESULTS`. S18 tabanında kalan tek satır budur.
+- URL parametreleri: `routes/_app/-analytics/calls-list-page.tsx:28,29,32` (`reason`, `sentiment`, `check_result`) ve
+  `routes/_app/voice_.batches.$batchId.tsx:14` (`sentiment`).
+- `features/voice/types.ts:25` `Sentiment` ve `features/voice/components/batch-status-parts.tsx:21` `SENTIMENT`.
+- `components/shared/chat/answer-feedback.tsx:15` `REASON_VALUES`.
+
+Dördünde de arka uç alanı satır içi `("a" | "b") | null` birleşimi. Üretici bunun için yalnızca `*AnyOf0Values` adlı bir
+dizi veriyor ve tipi null içeriyor (`api-types.gen.ts:19804` `checkOutResultAnyOf0Values`, `:19819`, `:19783`).
+Sürüm 3 imzası `ReadonlyArray<A>` bunu reddediyor. Ölçüldü: `TS2345 … readonly ("uydu" | "uymadi" | "gecersiz" |
+null)[]' is not assignable to parameter of type 'readonly string[]'`. `z.enum` de reddediyor (`TS2769`).
+
+**Kural (TL kararı K9, 2026-11-24: "Yardımcı null satırı istemesin (Önerilen)"):**
+- `enumMap(values: ReadonlyArray<A | null>)` null üyeyi eşleme anahtarı saymaz. Harita null için satır istemez ve
+  null ile indekslenemez.
+- Form ve seçenek listesi null'ı `nonNullValues` ile, tip yüklemli süzgeçle atar (`as` yok).
+- **Alanın kendi tipi null'ı taşımaya devam eder.** Her kullanım yerinde boş durum, derleyicinin zorladığı bir
+  denetimle ele alınır.
+
+**Gerekçe (TL'nin sorusu: "null değeri neden atlıyoruz, sonradan nullpointer gibi hatalar olmasın"):**
+1. Null bir küme üyesi değil, "değer yok" durumudur. Arayüzdeki karşılığı bir etiket değil, ayrı bir boş durum
+   dalıdır; ör. `call-detail.tsx:177-181` bugün `c.result ? … : "Değerlendirilmedi"` yazıyor. Haritaya `null` satırı
+   koymak bu dalı haritaya gömerdi. Ayrıca `Record` anahtarı `null` olamaz; bir dize vekili (`"null"`) gerekirdi ve bu
+   yeni bir sihirli değer olurdu.
+2. **Null atlanmıyor, derleyiciye devrediliyor.** Harita null'ı anahtar saymadığı için `MAP[alan]` yazımı, alan
+   denetlenmeden derlenmez. Ölçüldü (ölçüm kopyası, gerçek `api-types.gen.ts`, `tsconfig.app.json`):
+   - `TONE[c.result]` → `TS2538: Type 'null' cannot be used as an index type` ve
+     `TS2538: Type 'undefined' cannot be used as an index type`;
+   - `c.result ? TONE[c.result] : "neutral"` tanısız derlenir.
+
+   Yani "boş alana haritadan bakıp `undefined` almak" (nullpointer'ın karşılığı) derleme hatasıdır. Bunu yapmanın tek
+   yolu, yasak olan bir tip dönüşümüdür.
+3. Form tarafında `z.enum(nonNullValues(x))` çıktısının tipinde null yok. Ölçüldü: null ataması `@ts-expect-error`
+   ile reddedildi. Alanın boş olabilmesi formda `.optional()` / `.nullable()` ile **açıkça** yazılır, sessizce değil.
+4. Geçicidir: DZ6 bu kümeleri adlı enum'a aldığında üretici null'sız `<ad>Values` verir, çağrı yeri yalnızca dizi
+   adını değiştirir. `nonNullValues` null'sız dizide hiçbir şey atmaz.
+
+**Test** (`frontend/src/lib/enum-map.test.ts`, adım 3g; `tsc -b` test dosyalarını derlediği için tip denetimleri
+`// @ts-expect-error` ile kalıcıdır, hata kaybolursa test kırılır):
+- (a) null'lı diziyle `enumMap`: yalnızca null olmayan değerlerin satırları yeterli, null satırı istenmez (derlenir).
+- (b) **boş alan denetlenmeden haritaya bakmak derleme hatası:** `T | null | undefined` tipli alanla
+  `MAP[alan]` → `@ts-expect-error` (TS2538).
+- (c) denetimle (`alan ? MAP[alan] : …`) derlenir ve doğru değeri verir.
+- (d) eksik satır hâlâ hata (`@ts-expect-error`).
+- (e) `nonNullValues` çalışma anında null'ı atar, sırayı korur. `z.enum(nonNullValues(x))` null'ı reddeder: hem
+  `safeParse(null).success === false` hem tipte `@ts-expect-error`.
+
+Ön ölçüm: (a)–(e)'nin tip kısmı ölçüm kopyasında `tsconfig.app.json` ile tanısız derlendi; bütün `@ts-expect-error`
+satırları gerçekten hata verdi.
+
+### Mevcut davranış / görünür değişiklik
+
+| Yer | Önce | Sonra | Ne zaman görünür |
+|---|---|---|---|
+| `webhooks-panel.tsx:278` `DELIVERY[d.status]` (K3) | Bilinmeyen durumda yedek "Bekliyor" rozeti (`?? DELIVERY.pending`) | Tip `d.status: DeliveryStatus`; bilinmeyen değer tipte yok. Çalışma anında gelirse `DELIVERY[x]` `undefined`, `s.tone` okuması hata verir ve rota hata ekranı (`__root.tsx` `errorComponent: RouteError`) görünür | Yalnızca sürüm kayması: açık sekmede eski ön yüz paketi, yeni değeri gönderen yeni arka uç. Aynı dağıtımda üretilen tip ile arka uç aynı olduğu için olmaz |
+| `prices-panel.tsx:91` `t(KIND[price.kind])` (K3) | Bilinmeyen türde ham değer (`?? price.kind`) | Tip `ModelKind`; çalışma anında bilinmeyen değerde `t(undefined)` ve rozet boş kalır | Aynı (sürüm kayması) |
+| Bütün `enumMap` haritaları (A, B) | EN2'den önce de `Record<E,V>` aramalarında aynıydı | Değişmez | Aynı |
+
+- Değerlendirme: bu davranış A grubundaki 20 `Record` haritasının EN2'den önceki davranışıyla aynıdır. K3 yalnızca iki
+  istisnayı genel desene çekti. Tip bilinmeyen değeri yasaklıyor: sessiz yedek kalktı.
+- Sürüm kaymasındaki çökme riski TL'ye açıkça yazılır. EN2 bunu çözmez. Paket önbelleği ve sürüm uyarısı ayrı bir
+  dağıtım konusudur; EN2 kapsamı genişlemez.
+- Arayüzde görünür değişiklik normal kullanımda yok. Sıra ve etiketler 3a–3f'te korundu (görsel duman denetimi).
 
 **Yama değildir, çünkü:**
 - Bütünlük gevşemez. Eksik satır derleme hatasıdır; yedek değer ve `undefined` dönüşü yok.
@@ -354,11 +441,12 @@ Gerekçe (§7.9):
 | `frontend/src/test/rules/enum-trial.ts`, gerekirse `sample.ts` | S18a / S18b / kaldırma işlevi | 5 |
 | `frontend/src/enum-maps.test.ts`, `frontend/src/baselines/s18-enum-trial.json`, `frontend/scripts/enum-trial.ts` | kayıt, taban, araç | 6 |
 | `frontend/src/lib/enum-map.ts` (+ test) ve A–F'nin dosyaları | desen | 3a–3f |
+| `enum-map.ts` null kuralı (+ test), null'lı dört yer, taban silinir, docs/10 S9 | null kuralı | 3g |
 | ADR-098 ek 3, `team-workflow`, `planner.md`, `auditor.md`, `backend-gates`, `frontend-gates` | kalem çıkışı, sıra | 7b |
 
 ## Adımlar (adım başı commit)
 
-**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 7b.
+**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 3g → 7b. Uygulanan sıra için bkz. § "Uygulamadaki sapmalar".
 
 S18 önce gelir: bugünkü ihlaller tabana yazılır, her grup kendi satırlarını siler (§15, taban yalnızca küçülür).
 Böylece her grup commit'inin ilerlemesi makineyle ölçülür. Sürüm 1'deki adım 4 (B / C) gruplara katıldı.
@@ -500,13 +588,40 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   - `features/ops/{schemas.ts, types.ts, status.ts, components/central-lexicon-panel.tsx, components/template-detail.tsx, components/templates-panel.tsx, components/prices-panel.tsx}`, `routes/ops/tenants/index.tsx`;
   - `features/voice/{types.ts, schemas.ts, hooks/use-batches.ts, components/batch-status-parts.tsx, components/voice-library-panel.tsx, components/batches-panel.tsx, components/batch-detail-panel.tsx}`, `routes/_app/voice_.batches.$batchId.tsx`;
   - `features/analytics/{calls.ts, overview.ts, components/call-detail.tsx}`, `routes/_app/-analytics/{calls-list-page,outcome-page}.tsx`;
-  - taban dosyası boşalır ve silinir (S18a tam yasak).
+  - taban dosyası boşalır ve silinir (S18a tam yasak). **Uygulamada kısmi kaldı:** 1 anahtar ve 4 yer 3g'ye geçti.
 - Rota değişikliği için `npx vite build` önce.
 - Test: `npx vitest run src/features/{ops,voice,analytics} src/routes/ops src/routes/_app`; `src/enum-maps.test.ts` →
   taban yok, 0 ihlal, 0 todo.
 - Görsel: şablon ayrıntısı, ses kayıt listesi, çağrı ayrıntısı.
 
-**Adım 7b — kapalı listenin daralması (anayasa değişikliği, adım 3f'ten sonra).**
+**Adım 3g — null'lı satır içi kümeler (sürüm 4).** Sahip: frontend-engineer.
+- Dosyalar:
+  - `frontend/src/lib/enum-map.ts`: `values: ReadonlyArray<A | null>`, `nonNullValues`.
+  - `frontend/src/lib/enum-map.test.ts`: § "Null kuralı" testi (a)–(e).
+  - `features/analytics/components/call-detail.tsx` (`RESULT_TONE` → `enumMap(checkOutResultAnyOf0Values)`; boş dal
+    aynı kalır).
+  - `features/analytics/calls.ts` (`CHECK_RESULTS: Record<string, string>` → `enumMap`).
+  - `routes/_app/-analytics/calls-list-page.tsx:28,29,32` ve `routes/_app/voice_.batches.$batchId.tsx:14`:
+    `z.enum(nonNullValues(<…AnyOf0Values>)).optional().catch(undefined)`.
+  - `features/voice/types.ts:25` `Sentiment` → `NonNullable<…["query"]["sentiment"]>` takma adı;
+    `features/voice/components/batch-status-parts.tsx:21` `SENTIMENT` → `enumMap`.
+
+    Yanıt alanı `sentiment: string | null` (adlı enum değil). Bu yüzden yanıttan gelen değerin `SENTIMENT`'te
+    araması `lookup`'la kalır (docs/10 S9 "serbest anahtar").
+  - `components/shared/chat/answer-feedback.tsx:15` `REASON_VALUES` → `nonNullValues(feedbackInReasonAnyOf0Values)`.
+  - `frontend/src/baselines/s18-enum-trial.json`: son satır silinir, dosya silinir (S18a tam yasak).
+  - `docs/10-portal-tasarim.md` › Kod standardı S9: null kuralı ("satır içi `(…) | null` kümesinde `enumMap` null
+    satırı istemez, form listesi `nonNullValues`; boş durum kullanım yerinde derleyicinin zorladığı denetimle") ve
+    "taşınmamış yerler S18 tabanında" ifadesinin kaldırılması. Aynı commit, `Denetim:` satırıyla.
+- Rota arama parametresi değiştiği için önce `npx vite build`, sonra `tsc -b`.
+- Test:
+  - `npx vitest run src/lib/enum-map.test.ts src/features/{analytics,voice} src/components/shared/chat src/routes/_app`;
+  - `src/enum-maps.test.ts` → taban yok, 0 ihlal, 0 todo;
+  - ortak kapı.
+- Görsel: çağrı ayrıntısı (kalite listesi; "Değerlendirilmedi" dalı), çağrı listesi süzgeçleri, kayıt ayrıntısı
+  duygu süzgeci.
+
+**Adım 7b — kapalı listenin daralması (anayasa değişikliği, adım 3g'den sonra).**
 - Taslak: planner, `docs/planlar/EN2-anayasa-7b.md`.
 - Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi.
 - İçerik:
@@ -541,7 +656,7 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 - **7a (adım 5'ten önce):** ADR-094 ek 8 (S18), ANAYASA §4.2 › Kod standardı tablosu, §15.32 satırı. docs/10 bu
   adımda yok; frontend-engineer adım 1 / 6 / 3a commit'lerinde yazar (sürüm 2 şartı 1).
-- **7b (adım 3f'ten sonra):**
+- **7b (adım 3g'den sonra):**
   - ADR-098 ek 3: kapalı liste daralır; enum ekleme / kaldırma sırası; B1.
   - Ek 1 ile ek 2 düzeltme, düzeltme 2 ve düzeltme 3'teki ilgili cümleler "ek 3 ile daraldı" işaretini alır.
   - Süreç metinleri güncellenir.
@@ -563,7 +678,7 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   npx tsc -b --noEmit
   npm run lint
   npx prettier --check src e2e
-  npx vitest run            # enum-maps: 0 ihlal (3f sonrası taban yok), 0 todo
+  npx vitest run            # enum-maps: 0 ihlal (3g sonrası taban yok), 0 todo
   npm audit --omit=dev --audit-level=high
   ```
 
@@ -585,6 +700,35 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 - Görsel doğrulama: 3a–3f'teki ekranlar (ekran görüntüsü). E2E yok (TL istemedikçe). Ölçüm (RAG / asistan) yok.
 - Teslim kapısı: denetmen, aşama sonunda push'tan önce. 7a ve 7b ayrı anayasa incelemesiyle.
 
+## Uygulamadaki sapmalar (sürüm 4 kaydı)
+
+| Sapma | Plan | Uygulanan | Değerlendirme |
+|---|---|---|---|
+| 7a'nın yeri | 1 → 2 → 7a | 7a @ 6b2b84e1, adım 1 (5f5b8296) ve 2'den (a42210e1) önce commit'lendi | Etkisiz. 7a yalnızca anayasa / ADR metni, kod içermez. Kuralın amacı (S18 tanımı adım 5'ten önce yürürlükte) korundu; 7a anayasa incelemesi 2. tur UYGUN @ 16d4e5f6, adım 5'ten önce |
+| 7a taslak dosyası | `docs/planlar/EN2-anayasa-7a.md` (planner taslağı) | Taslak dosyası yazılmadı; metin doğrudan ADR / ANAYASA'ya, anayasa incelemesiyle (2 tur) girdi | Süreç sapması; kayıt olarak yazılır. 7b'de taslak dosyası yazılır (`docs/planlar/EN2-anayasa-7b.md`) |
+| Kaldırma anlambilimi | Ön ölçüm dosya başına (api ve ops ayrı) | `enumRemovalBreaks`, aynı kümenin üretilen her kopyasını (api + ops, birleşim ve `<ad>Values`, küme eşitliğiyle) birlikte değiştirir (yönetici kararı, 0bafeeb0) | Doğru olan budur: aynı sunucu enum'u iki dosyayı da besler. Sonuç: `Role=member` + `RetrievalMode=routed` 14 değil 13 + 5 yer; ör. `routes/ops/templates/$slug.tsx` iki kopya birlikte daraldığı için kırılmaz. 7b'deki planlayıcı maddesi bu anlambilimle yazılır |
+| `features/assistants/retrieval.ts` | 3c dosya listesinde | Dokunulmadı | `RETRIEVAL_MODES` seçenek listesinin openapi eşitliği `retrieval.test.ts`'te denetleniyor; S18a kırmıyor. E sınıfında elle kopya olarak kalır; aşağıdaki "İleride" notuna eklendi |
+| 3f kısmi | taban 3f'te silinir | 1 anahtar ve 4 yer kaldı (null'lı satır içi kümeler) | Yeni adım 3g; K9 |
+
+## İleride (ayrı iş; EN2 kapsamı genişlemez)
+
+- **Envanter dışı elle kopyalar** (3a–3f sırasında görüldü). S18a bunları görmez, çünkü yeni değerde derleme
+  kırılmaz:
+  - `features/mcp/components/api-connection/operation-picker.tsx` `ORDER`;
+  - `CollectionAccess` tipi;
+  - skills araç kapsamı listesi;
+  - `features/ops/components/tenants-panel.tsx` `FILTERS`;
+  - ayrıca `features/assistants/retrieval.ts` `RETRIEVAL_MODES` (test eşitliğiyle korunuyor).
+
+  Bunlar "elle kopya kümesi" kural adayıyla (S18 › İleride) birlikte ayrı plan konusudur.
+- **`frontend/tsconfig.node.json` strict değil.** `scripts/` ve `vite.config.ts` / `e2e` bu projede derleniyor;
+  `strict` açık değil (`noUnused*` açık). `scripts/enum-trial.ts`, `src/test/rules/enum-trial.ts`'i içe aktarır; o
+  dosya `tsconfig.test.json`'da strict derlendiği için bugünkü risk düşüktür. `strict` açma ayrı bir frontend /
+  test-engineer işidir (e2e etkilenir).
+- **Sürüm kayması** (§ "Mevcut davranış"): eski paketin yeni değeri görmesi; dağıtım ve önbellek konusu.
+- **DZ6:** satır içi kümeler adlı enum olunca `*AnyOf0Values` yerine `<ad>Values` gelir, `nonNullValues` çağrıları
+  sadeleşir.
+
 ## TL kararları / soruları
 
 **Verilen kararlar** (TL 2026-11-24: K5 "Kapsamı genişlet (Önerilen)"; K1–K4, K6–K8 "Hepsi onay (Önerilen)"; her
@@ -599,6 +743,7 @@ biri önerilen seçenekle):
 | K5 | Form `z.enum`, dar parametre, üretilen değerle indekslenen `as const` haritalar | kapsama girer | kapsam dışı (kalem çıkarılamazdı, §17 / ADR boşluk satırı gerekirdi) |
 | K6 | Ara önlem | EN2 kapanana kadar enum değeri ekleyen ya da kaldıran her plan TL'ye sorulur; yönetici görev özetinde yazar | §17'ye açık boşluk satırı |
 | K7 | S18'in yeri ve süresi | ayrı `src/enum-maps.test.ts`, tam `vitest run` ve CI içinde; zaman aşımı yerelde ve CI'da ölçülür (adım 6) | `code-standard.test.ts` içinde (her kural koşusu yavaşlar); yalnızca teslimde koşan betik (mekanik koruma zayıflar) |
+| K9 | Satır içi `(…) \| null` kümeleri (`*AnyOf0Values`) | TL (2026-11-24): "Yardımcı null satırı istemesin (Önerilen)". `enumMap` null'ı anahtar saymaz, form listesi `nonNullValues` (tip yüklemli); alan tipi null'ı taşır, boş durum kullanım yerinde derleyicinin zorladığı denetimle (§ "Null kuralı") | haritada null satırı (dize vekili, sihirli değer); bu dört yeri kapsam dışı bırakmak (taban silinmez, desen tek olmaz) |
 | K8 | Bilinçli alt kümeler | dışlananı adıyla yazan `Exclude` süzgeci ve gerekçe yorumu; sıra korunacaksa `enumMap` satır sırası. Kapsam ölçümle düzeltildi (sürüm 3): `outcome-page.tsx` `KINDS`, `manual-operations.tsx` `METHODS`, `overview.ts` `CHANNEL_ORDER` / `CHANNEL_COLORS`. `API_AUTHS` alt küme değil, doğrudan üretilen dizi | dahil edilenleri sayan liste (yeni değer sessizce dışarıda kalır) |
 
 ## İzleme
@@ -642,3 +787,16 @@ biri önerilen seçenekle):
 | Şart 4: "TL onayı: —" satırı kalkar; K1–K8 "Verilen kararlar"a | Satır kaldırıldı; TL kararları tablosu (K1–K8, önerilen seçenek ve reddedilen) |
 | Öneri 1: tek değerli ayrımcı şema ölçümü adım 5 raporunda | Adım 5 › Test (tek değerli şemalar ayrı sayılır, ayrımcı mı) |
 | Öneri 2: `enum-maps.test.ts` zaman aşımı CI'da da ölçülür | Adım 6 › Test (ilk CI koşusunda ölçüm, adlı sabit); K7 |
+
+## Sürüm 3 → 4 değişiklikleri
+
+| Değişiklik | Neden | Madde |
+|---|---|---|
+| `enumMap(values: ReadonlyArray<A \| null>)` ve `nonNullValues` | 3f'te satır içi `(…) \| null` kümelerinin `*AnyOf0Values` dizisi yardımcıya ve `z.enum`'a girmedi (TS2345 / TS2769); TL kararı K9 | Desen 1, Desen 2, § "Null kuralı", K9 |
+| Null kuralının gerekçesi ve testi (boş alan denetlenmeden haritaya bakmak derleme hatası, TS2538) | TL'nin sorusu: "null değeri neden atlıyoruz, sonradan nullpointer gibi hatalar olmasın" | § "Null kuralı" › Gerekçe ve Test |
+| Yeni adım 3g (dört yer, taban silinir, docs/10 S9) | 3f kısmi kaldı | Adımlar › 3g; Sıra; Dosya listesi; 7b "3g'den sonra" |
+| "Mevcut davranış / görünür değişiklik" | K3'te `DELIVERY` / `KIND` yedeklerinin kalkmasının etkisi | § "Mevcut davranış / görünür değişiklik" |
+| Envanter dışı dört elle kopya ve `retrieval.ts` | 3a–3f'te görüldü; kapsam genişlemez | § "İleride" |
+| `tsconfig.node.json` strict değil | 6'da araç bu projeye girdi | § "İleride" |
+| Uygulamadaki sapmalar (7a yeri ve taslak dosyası, kaldırma anlambilimi api + ops, `retrieval.ts`, 3f kısmi) | Kayıt | § "Uygulamadaki sapmalar" |
+| Durum satırı: sürüm 3 kaydı ve uygulama durumu | Kayıt | Durum |
