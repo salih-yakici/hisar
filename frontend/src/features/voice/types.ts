@@ -1,4 +1,4 @@
-import type { components } from "@/lib/api-types.gen"
+import type { components, paths } from "@/lib/api-types.gen"
 
 type S = components["schemas"]
 
@@ -22,7 +22,8 @@ export type BatchDetail = S["PortalBatchDetailOut"]
 export type BatchItem = S["BatchItemOut"]
 export type BatchInput = S["BatchIn"]
 export type BatchStatus = S["BatchStatus"]
-export type Sentiment = "olumlu" | "notr" | "olumsuz"
+/** Ton (yanıtta serbest dize; değer kümesi `/voice/calls` sorgu parametresinin satır içi `(…) | null` birleşiminden). */
+export type Sentiment = NonNullable<NonNullable<paths["/voice/calls"]["get"]["parameters"]["query"]>["sentiment"]>
 
 /** Kaydın transkripti (verbose_json). */
 export interface BatchTranscript {

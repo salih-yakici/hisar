@@ -8,10 +8,12 @@ import { Button } from "@/components/ui/button"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { BatchDetailPanel, type BatchFilter } from "@/features/voice/components/batch-detail-panel"
 import { useBatch } from "@/features/voice/hooks/use-batches"
+import { pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values } from "@/lib/api-types.gen"
+import { nonNullValues } from "@/lib/enum-map"
 import { can } from "@/lib/permissions"
 
 const searchSchema = z.object({
-  sentiment: z.enum(["olumlu", "notr", "olumsuz"]).optional().catch(undefined),
+  sentiment: z.enum(nonNullValues(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values)).optional().catch(undefined),
   topic: z.string().max(60).optional().catch(undefined),
 })
 

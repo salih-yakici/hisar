@@ -1,4 +1,6 @@
 /** Sesli görüşmeler (SES S6b): etiketler ve biçimler. Saf işlevler (test). Etiketler çeviri anahtarı (`t()` ile). */
+import { checkOutResultAnyOf0Values } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { VoiceCallStats } from "./types"
 import { numberFormat, formatPercent } from "@/lib/format"
@@ -14,7 +16,11 @@ export const END_REASONS: Record<string, string> = {
   error: k("Hata"),
 }
 export const SENTIMENTS: Record<string, string> = { olumlu: k("Olumlu"), notr: k("Nötr"), olumsuz: k("Olumsuz") }
-export const CHECK_RESULTS: Record<string, string> = { uydu: k("Uydu"), uymadi: k("Uymadı"), gecersiz: k("Geçersiz") }
+export const CHECK_RESULTS = enumMap(checkOutResultAnyOf0Values)<string>({
+  uydu: k("Uydu"),
+  uymadi: k("Uymadı"),
+  gecersiz: k("Geçersiz"),
+})
 export const STAGES: Record<string, string> = {
   stt: k("Yazıya dökme"),
   llm: k("Yanıt"),

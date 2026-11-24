@@ -6,7 +6,9 @@ import { BotIcon, LoaderCircleIcon, UserIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
-import { StatusBadge } from "@/components/shared/status-badge"
+import { StatusBadge, type StatusTone } from "@/components/shared/status-badge"
+import { checkOutResultAnyOf0Values } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { messageForCode } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
 import {
@@ -23,7 +25,11 @@ import {
 import type { VoiceCallDetail } from "../types"
 import { CallMetrics } from "./call-metrics"
 
-const RESULT_TONE = { uydu: "success", uymadi: "danger", gecersiz: "neutral" } as const
+const RESULT_TONE = enumMap(checkOutResultAnyOf0Values)<StatusTone>({
+  uydu: "success",
+  uymadi: "danger",
+  gecersiz: "neutral",
+})
 const MOOD_TONE = { olumlu: "success", notr: "neutral", olumsuz: "danger" } as const
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id: string }) {

@@ -16,6 +16,12 @@ import { RankBars } from "@/features/analytics/components/kit/rank-bars"
 import { useCall, useCallStats } from "@/features/analytics/hooks/use-calls"
 import { RANGES, rangeFor, DEFAULT_RANGE, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
+import {
+  pathsVoiceCallsGetParametersQueryCheck_resultAnyOf0Values,
+  pathsVoiceCallsGetParametersQueryEnd_reasonAnyOf0Values,
+  pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values,
+} from "@/lib/api-types.gen"
+import { nonNullValues } from "@/lib/enum-map"
 import { formatNumber } from "@/lib/format"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
@@ -25,11 +31,14 @@ const route = getRouteApi("/_app/analytics_/calls/list")
 export const searchSchema = z.object({
   range: rangeSearch,
   assistant: z.string().max(80).optional().catch(undefined),
-  reason: z.enum(["client_left", "silence", "max_duration", "error"]).optional().catch(undefined),
-  sentiment: z.enum(["olumlu", "notr", "olumsuz"]).optional().catch(undefined),
+  reason: z.enum(nonNullValues(pathsVoiceCallsGetParametersQueryEnd_reasonAnyOf0Values)).optional().catch(undefined),
+  sentiment: z.enum(nonNullValues(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values)).optional().catch(undefined),
   errors: z.boolean().optional().catch(undefined),
   check: z.string().max(200).optional().catch(undefined),
-  check_result: z.enum(["uydu", "uymadi", "gecersiz"]).optional().catch(undefined),
+  check_result: z
+    .enum(nonNullValues(pathsVoiceCallsGetParametersQueryCheck_resultAnyOf0Values))
+    .optional()
+    .catch(undefined),
   page: z.number().int().min(0).max(4000).optional().catch(undefined),
   call: z.string().uuid().optional().catch(undefined),
 })

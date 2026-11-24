@@ -8,19 +8,20 @@ import { z } from "zod"
 import { InlineError } from "@/components/shared/inline-error"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
+import { feedbackInReasonAnyOf0Values } from "@/lib/api-types.gen"
 import type { FeedbackInput, MessageFeedback } from "@/lib/chat/api"
+import { enumMap, nonNullValues } from "@/lib/enum-map"
 import { applyServerError, limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
 
-const REASON_VALUES = ["wrong", "incomplete", "bad_source", "irrelevant", "other"] as const
-type Reason = (typeof REASON_VALUES)[number]
-const REASON_LABELS: Record<Reason, string> = {
+const REASON_VALUES = nonNullValues(feedbackInReasonAnyOf0Values)
+const REASON_LABELS = enumMap(feedbackInReasonAnyOf0Values)<string>({
   wrong: k("Yanlış bilgi"),
   incomplete: k("Eksik; dokümanlarda olmalıydı"),
   bad_source: k("Kaynak yanlış ya da ilgisiz"),
   irrelevant: k("Soruma cevap değil"),
   other: k("Diğer"),
-}
+})
 
 /** Not sınırı (backend FeedbackIn ile aynı). */
 const NOTE_MAX = 500

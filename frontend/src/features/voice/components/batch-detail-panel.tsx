@@ -22,6 +22,8 @@ import {
 import type { BatchDetail, Sentiment } from "@/features/voice/types"
 import { BatchItems } from "@/features/voice/components/batch-items"
 import { BatchProgress, BatchStatusBadge, SENTIMENT } from "@/features/voice/components/batch-status-parts"
+import { pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values } from "@/lib/api-types.gen"
+import { nonNullValues } from "@/lib/enum-map"
 import { InlineError } from "@/components/shared/inline-error"
 
 const OPEN = ["waiting_window", "queued", "running"]
@@ -100,7 +102,10 @@ function Loaded({
             label={t("Duygu")}
             value={filter.sentiment ?? ""}
             onChange={(v) => onFilter({ ...filter, sentiment: (v || undefined) as Sentiment | undefined })}
-            options={(Object.keys(SENTIMENT) as Sentiment[]).map((s) => [s, t(SENTIMENT[s][0])])}
+            options={nonNullValues(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values).map((s) => [
+              s,
+              t(SENTIMENT[s][0]),
+            ])}
           />
           {topics.length > 0 && (
             <FilterSelect

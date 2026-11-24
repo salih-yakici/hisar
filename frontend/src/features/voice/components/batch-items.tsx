@@ -6,8 +6,9 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { messageForCode } from "@/lib/errors"
 import { useTranscript } from "../hooks/use-batches"
-import type { BatchItem, Sentiment } from "../types"
+import type { BatchItem } from "../types"
 import { SENTIMENT } from "@/features/voice/components/batch-status-parts"
+import { lookup } from "@/lib/lookup"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatClock } from "@/lib/format"
 
@@ -26,7 +27,8 @@ function ItemRow({ batchId, item }: { batchId: string; item: BatchItem }) {
   const { t } = useTranslation()
   const id = useId()
   const [open, setOpen] = useState(false)
-  const sentiment = item.sentiment ? SENTIMENT[item.sentiment as Sentiment] : null
+  // Yanıt alanı serbest dize (adlı enum değil): arama lookup ile, bilinmeyen ton rozetsiz
+  const sentiment = lookup(SENTIMENT, item.sentiment)
   const hasTranscript = item.status === "done" || (item.status === "failed" && item.duration_s != null)
   return (
     <li className="flex flex-col gap-2 p-4">

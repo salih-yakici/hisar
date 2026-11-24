@@ -3,8 +3,7 @@
  * S18 — üretilen değer kümesi tüketimi (ANAYASA §4.2 › Kod standardı, ADR-094 ek 8; EN2 adım 6).
  *
  * - S18a: iki üretilen tip dosyasındaki her değer kümesine bellekte `"zz__"` eklenir; çıkan tanı yalnızca bir
- *   `enumMap(…)(rows)` satır argümanında olabilir. Bulunan küme `src/baselines/s18-enum-trial.json` ile tam eşit
- *   (§15); taban yalnızca küçülür, EN2 3a–3f'te boşalır.
+ *   `enumMap(…)(rows)` satır argümanında olabilir. Taban yok (EN2 3g'de boşalıp silindi): her bulgu ihlaldir.
  * - S18b: `enumMap` çağrısında değer kümesinde olmayan satır her biri bir `it.todo("bekleyen: …")`; çıkış 0. Teslim
  *   kapısında bekleyen 0 ya da planda değer adıyla yazılı (K4).
  *
@@ -14,7 +13,6 @@
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
-import { baselineDiff } from "@/baselines/check"
 import { enumAdditionViolations, pendingEnumRows } from "@/test/rules/enum-trial"
 import { inSample } from "@/test/rules/sample"
 
@@ -80,9 +78,9 @@ const RED: Record<string, string> = {
 
 describe("S18 üretilen değer kümesi tüketimi (ADR-094 ek 8)", () => {
   it(
-    "S18a ekleme denemesi: bulunan küme tabanla tam eşit",
+    "S18a ekleme denemesi: enumMap satırı dışında kırılan yer yok",
     () => {
-      expect(baselineDiff("s18-enum-trial", enumAdditionViolations(ROOT))).toEqual([])
+      expect(enumAdditionViolations(ROOT).map(({ file, item, message }) => `${file} › ${item}: ${message}`)).toEqual([])
     },
     TRIAL_TIMEOUT_MS
   )
