@@ -4536,7 +4536,7 @@ açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu
 **ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`; anayasa
 incelemesi ŞARTLI UYGUN `docs/denetim/2026-11-24-k9-anayasa-incelemesi.md`, şartları bu metinde).** TL kararı (2026-11-24):
 "Evet, kalıcı kural (Önerilen)". Bazı dosyalar testler gereği kaynağı değiştiren commit'te olmak zorunda ama başka sahibin
-yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları ve bu satırların getirdiği çeviri anahtarlarının `frontend/src/locales/en/*.json` karşılıkları (ADR-098 ek 2) — kaynağı değiştiren sahibin commit'ine
+yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları ve bu satırların getirdiği çeviri anahtarlarının `frontend/src/locales/en/*.json` karşılıkları (ADR-098 ek 2) [**ek 3 ile daraldı:** bu kalem ADR-098 ek 3 madde 1 ile listeden çıktı; geçerli liste ek 3'tedir.] — kaynağı değiştiren sahibin commit'ine
 girer; dosyanın sahibi danışılandır; commit iletisinde her biri için `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`
 satırı. Listeye ekleme ADR ekidir. ANAYASA §11 madde 1'e istisna atfı, `team-workflow` › Paralel çalışma'ya liste,
 `auditor.md` teslim kapısı madde 10'a istisna koşulu yazıldı; `devops.md` ve `platform-engineer.md`'deki çelişen ifadeler
@@ -4545,7 +4545,7 @@ dosyalar" sınıfı (genişlemeye açık); "kuralla belirlenen sahip" (üretilen
 matrisin yol başına tek sahip ilkesini ve eskime testindeki matris denetimini bulanıklaştırır). **Geri dönüş:** üretilen
 dosyalar commit dışı (derleme adımı) olursa ya da taban mekanizması değişirse ilgili kalem listeden çıkar.
 
-**ADR-098 ek 2 (2026-11-24, RM teslim kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-teslim.md`; düzeltme 1–3 ile güncellendi, geçerli ölçüt düzeltmelerde).** TL kararı
+**ADR-098 ek 2 (2026-11-24, RM teslim kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-teslim.md`; düzeltme 1–3 ile güncellendi, ek 3 ile daraldı; geçerli ölçüt düzeltmelerde ve ek 3'te).** TL kararı
 (2026-11-24): "Şema önce isteğe bağlı (Önerilen)". Kaynağa bağlı dosya kuralı (ek 1) üretilen tipi kaynağın sahibine
 verir; üretilen tip başka sahibin kodunu derleme dışı bırakınca (RM: zorunlu `retrieval_mode`, ön yüz adım 1–7 kırmızı)
 kurala uygun çıkış yoktu. **Karar:** şemaya eklenen alan, tüketicisi ayrı adımda ve başka sahipteyse ilk adımda isteğe
@@ -4562,6 +4562,9 @@ zorunlu çıktı. **Düzeltilmiş karar (genel ilke):** kaynak adımı başka sa
 sıralanır; ölçüt kaynak adımın commit'inde ön yüz `tsc -b` yeşil. Durumlar: yeni alan → varsayılan değersiz
 `T | None = None` (üretilen tipte `?:`), daraltma ayrı adım ya da planda gerekçeli "daraltılmayacak" notu; mevcut alana
 yeni enum değeri → önce tüketici uyumu; kaldırma / yeniden adlandırma / daraltma → önce tüketici, sonra sözleşme (§7.9).
+[**ek 3 ile daraldı:** enum değeri için yeni değer iki adım (önce ön yüz satırı ve çeviri, sonra kaynak), kaldırma üç
+adım (değişmez başvurular → kaynak → satır ve çeviri); alan kaldırma, tip daraltma ve yeniden adlandırma için bu cümle
+geçerli.]
 Dış şemada daraltma `public-api-engineer` onayı ve docs/03 duyurusu ister. Mekanik koruma: `backend-gates` üretilen tip
 değişince ön yüz `tsc -b` koşturur; `auditor` tasarım kapısı madde 11. Üreticinin `--default-non-nullable` ayarını
 değiştirmek bu ekin konusu değil (ayrı devops / frontend kararı).
@@ -4576,6 +4579,8 @@ Yeniden adlandırma "ekle (yeni alan kuralı) → tüketici geçer → eski adı
 eşlemeleri bilinmeyen değere dayanıklı yapmak (derleme zamanı bütünlük denetimi gevşer, yeni değer sessizce yedekle
 görünür, §4.2.6); her seferinde TL'ye sormak (emsal birikir). **Geri dönüş:** ön yüzde üretilen enum'a anahtarlı eşlemeler
 tek bir desene bağlanır ve yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar.
+[**ek 3 ile daraldı:** geri dönüş koşulu sağlandı (EN2, S18); "yeni değer satırları kaynak commit'ine" kararı ve kapalı
+liste kalemi ek 3 madde 1–2 ile geçersiz.]
 
 **ADR-098 ek 2 düzeltme 3 (2026-11-24, anayasa incelemesi 3. tur ŞARTLI UYGUN `docs/denetim/2026-11-24-ek2-anayasa-incelemesi-3.md`).**
 TL'nin "Aynı commit'te uyum" kararının kapsamı: yeni enum değerinin `Record` eşleme satırı yeni çeviri anahtarı getirir;
@@ -4583,3 +4588,54 @@ TL'nin "Aynı commit'te uyum" kararının kapsamı: yeni enum değerinin `Record
 `frontend/src/locales/en/*.json` karşılıklarını da kapsar (liste ek 1 metninde ve `team-workflow`'da aynı; ek 1'in listesi
 ek 2 düzeltme 2 ve 3 ile genişledi). Ölçüt: kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve
 `npx vitest run src/i18n-keys.test.ts` yeşil (`backend-gates`, `planner`, `auditor` madde 11).
+[**ek 3 ile daraldı:** kalemin çeviri kapsamı kalemle birlikte çıktı; ölçüt ek 3 madde 2'de `enum-maps.test.ts` ile
+genişledi.]
+
+**ADR-098 ek 3 (2026-11-24, EN2 adım 7b — `docs/planlar/EN2.md` sürüm 6 @ `ff679b3a` (adım 3h dahil), denetmen
+UYGUN; taslak `docs/planlar/EN2-anayasa-7b.md`; anayasa incelemesi ŞARTLI UYGUN
+`docs/denetim/2026-11-24-en2-7b-anayasa-incelemesi.md`, şartları bu metinde).** TL kararları (2026-11-24): K1 desen `--enum-values` + `enumMap` +
+`z.enum(xValues)`, K4 teslimde bekleyen 0, K5 "Kapsamı genişlet", K9 "Yardımcı null satırı istemesin", K10 "Lint kuralı,
+ayrı iş". Ek 2 düzeltme 2'nin geri dönüş koşulu sağlandı; kapalı liste daralır ve enum değeri ekleme / kaldırma sırası
+yazılır. **Karar:**
+1. **Kapalı listeden kalem çıkar:** ek 1 listesindeki "mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o
+   üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları ve bu satırların getirdiği çeviri
+   anahtarlarının `frontend/src/locales/en/*.json` karşılıkları" kalemi (ek 2 düzeltme 2 ve 3) listeden çıkar. Kaynağa
+   bağlı dosyalar yeniden yalnızca üretilen dosyalar, docs/03 üretilen bölümleri, yeni kısıt anahtarı satırı ve taban
+   silme / taşımadır.
+2. **Yeni enum değeri (iki adım, aynı aşama):** (1) frontend-engineer `enumMap` satırını ve `locales/en` karşılığını
+   yazar (satır fazla sayılır, S18b'de bekleyen); (2) kaynağın sahibi değeri ekler, kaynak commit'inde ön yüz yalnızca
+   üretilen dosyaları içerir. Ölçüt her iki commit'te ön yüz `npx tsc -b --noEmit` ve
+   `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` yeşil.
+3. **Enum değeri kaldırma (üç adım, aynı aşama):** (1) tüketici değerin harita dışı değişmez başvurularını kaldırır
+   (karşılaştırma, `case`, varsayılan, test fikstürü, alt küme süzgecindeki ad; değer tipte durduğu için yeşil); iş
+   listesi plan zamanında `npm run enum-trial -- --remove <Şema>=<değer>` ile çıkar ve plana yazılır; (2) kaynağın
+   sahibi değeri kaldırır (harita satırı bekleyen olur; değer `<ad>Values`'tan düştüğü için form ve seçenek listelerinden
+   kendiliğinden kalkar); (3) tüketici `enumMap` satırını ve kullanılmayan çevirisini siler (test dosyalarındaki
+   `enumMap` satırları S18b ve `enum-trial` tarafından raporlanmaz; plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır). Aynı sunucu kümesi api ve ops üretilen
+   dosyalarını birlikte besler; araç ikisini birlikte daraltır.
+4. **Teslim kapısı:** S18b bekleyen 0, ya da her bekleyen planda değer adıyla ve gerekçeyle yazılı (K4).
+5. **B1 kapanır:** EN2'de bulunan "enum değeri eklemenin ve kaldırmanın kurala uygun yolu yok" boşluğu madde 2 ve 3 ile
+   kapanır;
+   EN2 süresince geçerli ara önlem (enum değeri ekleyen ya da kaldıran her plan TL'ye sorulur, K6) bu ekle kalkar.
+Ek 2 düzeltmedeki "kaldırma / yeniden adlandırma / daraltma → önce tüketici, sonra sözleşme" ilkesi alan kaldırma, tip
+daraltma ve yeniden adlandırma için geçerli kalır; enum değeri için madde 3'e daralır. §7.9 ile uyum: geriye uyum
+tüketicinin üreticiden geniş olmasıdır — eklemede tüketici önce genişler, kaldırmada tüketici önce değişmez başvuruyu
+bırakır, üretici sonra daralır. Harita satırı en son silinir, çünkü değer kümede durdukça satır zorunludur; kaynak
+değeri kaldırınca satır bekleyen olur ve bekleyen satır çalışma anında haritaya girmez. Eski değerin veride kalması
+kaynağın göç / veri dönüşümü işidir (§7.9).
+**Gerekçe:** ek 2 düzeltme 2'nin geri dönüş koşulu ("ön yüzde üretilen enum'a anahtarlı eşlemeler tek bir desene
+bağlanır ve yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar") sağlandı. Tek desen: `enumMap`
+/ `z.enum(xValues)` / `nonNullValues` (ADR-094 ek 8, S18). Kanıt: (a) S18a sonuç denemesi — her üretilen kümeye bellekte
+değer eklenince `tsconfig.app.json` ve `tsconfig.test.json` programlarında `enumMap` satırı dışında tanı yok; taban HEAD
+8002faa8'de silindi; HEAD 2265b183'te 0 ihlal, 0 bekleyen; (b) kanıt denemesi (`docs/planlar/EN2-anayasa-7b.md` § 0; adım 3h
+ve düzeltmesinden sonra HEAD `2265b183`'te yeniden koşuldu — (A) `tsc -b` 2 yalnızca `enumMap` satırlarında, vitest 0; (B) 0 / 0, 2 bekleyen; (C) 0 / 0; kaldırma 1 / 2 / 3 her biri 0 / 0): `Role`
+(`as const` haritası ve test fikstürü) ve `RetrievalMode` (form) eklemesinde (B) önce ön yüz ve (C) ardından kaynak
+commit'lerinde `tsc -b` 0 ve vitest 0; `DocumentStatus` kaldırmasında üç adımın her birinde `tsc -b` 0 ve vitest 0, adım 1
+atlanınca kırmızı (`TS2367`).
+**Reddedilenler:** kalemi tutmak (desen yerindeyken sahiplik istisnası gereksiz kalır, ek 1'in "dar liste" amacına
+aykırı); eşlemeleri bilinmeyen değere dayanıklı yapmak (ek 2 düzeltme 2'de reddedildi, §4.2.6); `Partial` + testte
+bekleyen (EN2 sürüm 1; sessiz yedek ya da kırmızı kaynak commit'i); kaldırmada "önce kaynak" iki adım (EN2 sürüm 1;
+harita dışı değişmez başvurular kırılır, ölçüldü); her enum değişikliğinde TL'ye sormak (emsal birikir).
+**Geri dönüş:** S18a kaldırılır ya da openapi-typescript `--enum-values` ile değer dizisi üretimi kalkarsa (ADR-094 ek 8
+geri dönüşü), ya da üretilen enum'a bağlı bir tüketici deseni S18a dışına çıkarsa, kalem ek 2 düzeltme 2 biçimiyle listeye
+geri döner (yeni ADR eki).

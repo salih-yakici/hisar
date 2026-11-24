@@ -122,15 +122,19 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 - Yalnızca kendi yolların: `git add <yollar> && git commit -F <ileti> -- <yollar>`. Başkasının açık dosyasına dokunma.
 - Üretilen dosyalar (`frontend/src/lib/openapi.json`, `frontend/src/lib/api-types.gen.ts`, docs/03 üretilen
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
-- **Kaynak adımı tüketicinin derlemesini kırmaz (ADR-098 ek 2):** başka sahipli tüketicisi olan şema değişikliğinde
-  kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve `npx vitest run src/i18n-keys.test.ts` de yeşil olmalı. Yeni alan varsayılan değersiz
-  `T | None = None` (üretilen tipte `?:`); yeni enum değerinde ön yüz eşleme satırları ve çeviri karşılıkları kaynak commit'ine (aşağıdaki
-  kapalı liste); kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle → geç → kaldır. Ayrıntı:
-  `.claude/agents/planner.md` › İş bölümü.
-- **Kaynağa bağlı dosyalar (ADR-098 ek 1, TL 2026-11-24) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları ve bu satırların getirdiği çeviri anahtarlarının `frontend/src/locales/en/*.json` karşılıkları (ADR-098 ek 2). Bunlar testler gereği
+- **Kaynak adımı tüketicinin derlemesini kırmaz (ADR-098 ek 2, ek 3):** başka sahipli tüketicisi olan şema
+  değişikliğinde kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve
+  `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` de yeşil olmalı. Yeni alan varsayılan değersiz
+  `T | None = None` (üretilen tipte `?:`); yeni enum değerinde önce frontend-engineer `enumMap` satırını ve
+  `locales/en` karşılığını yazar, sonra kaynak değeri ekler; enum değeri kaldırmada üç adım: tüketici değişmez
+  başvuruları kaldırır → kaynak değeri kaldırır → tüketici satırı ve çevirisini siler (iş listesi
+  `npm run enum-trial -- --remove <Şema>=<değer>`); alan kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle →
+  geç → kaldır. Ayrıntı: `.claude/agents/planner.md` › İş bölümü.
+- **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma. Bunlar testler gereği
   kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
   `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca
-  kendi yolların" kuralı geçerlidir.
+  kendi yolların" kuralı geçerlidir. Yeni enum değerinin ön yüz satırları listede değildir: frontend-engineer kendi
+  adımında, kaynaktan önce yazar (ADR-098 ek 3).
 - **Göç başı:** bir aşamada aynı anda tek ajan göç yazar (yönetici atar). Commit'ten önce `down_revision` güncel HEAD'in
   başına bağlanır ve `cd backend && uv run alembic heads` tek baş gösterir; iki baş varsa commit atılmaz.
 

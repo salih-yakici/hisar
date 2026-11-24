@@ -45,7 +45,8 @@ skills:
 2. **Gizlilik ve model kullanımı** — `review-format` › Gizlilik ve model kullanımı (§7.4, §7.5, §7.7, §7.8).
 3. **Yetki** — izin serviste `actor.require(Perm.X)`, uç erişim haritasında, rol adıyla karar yok (§7.18); araç
    yazma kuralı `backend/modules/connections/contract/rules.py::Verdict` ile; kaynak kademesi `use_groups` ile.
-4. **Sessiz hata, tip tasarımı** — `review-format` dar listeleri.
+4. **Sessiz hata, tip tasarımı** — `review-format` dar listeleri; `enumMap` haritasında boş alan `!` ya da `as` ile
+   atlatılarak aranıyor mu (EN2 K10; `no-non-null-assertion` lint planına kadar).
 5. **Değişen yüzeyin listesi** — FastAPI, React, dış API sözleşmesi, göç (`review-format`).
 6. **Test** — değişen kısım test edilmiş mi (§9 tablosu); uçta dört test; testler davranışı ölçüyor, iç fonksiyonu
    mock'lamıyor (sahte port uygular); gerçek Postgres; `.env`'e yaslanmıyor; RAG değişikliğinde değerlendirme seti

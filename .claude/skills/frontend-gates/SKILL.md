@@ -7,7 +7,8 @@ description: Ön yüz kapı komutları (CI ile aynı; tsc -b, vitest, prettier s
 
 Kurallar `docs/ANAYASA.md` §4.1 (düzen ve yedi kural), §4.2 (temiz kod, kod standardı), §13 Ekran; tasarım
 `docs/design-dna.md`; ayrıntılı ön yüz kod standardı `docs/10-portal-tasarim.md` › Kod standardı. Denetleyen testler
-`frontend/src/architecture.test.ts`, `frontend/src/code-standard.test.ts`, `frontend/src/i18n-keys.test.ts`.
+`frontend/src/architecture.test.ts`, `frontend/src/code-standard.test.ts`, `frontend/src/i18n-keys.test.ts`,
+`frontend/src/enum-maps.test.ts`.
 
 ## Kapı komutları (`.github/workflows/ci.yml` ile aynı)
 
@@ -16,8 +17,7 @@ set -o pipefail
 cd frontend
 npm ci --no-audit --no-fund
 # API tipleri openapi.json ile aynı mı
-npx -y openapi-typescript@7.13.0 src/lib/openapi.json -o src/lib/api-types.gen.ts
-npx -y openapi-typescript@7.13.0 src/lib/ops-openapi.json -o src/lib/ops-api-types.gen.ts
+npm run gen:types                    # iki *.gen.ts, openapi-typescript 7.13.0 --enum-values (CI ile aynı)
 git diff --exit-code -- src/lib/api-types.gen.ts src/lib/ops-api-types.gen.ts
 npx tsc -b --noEmit                  # test dosyaları dahil (tsc --noEmit tek başına yetmez)
 npm run lint                         # eslint .
@@ -31,7 +31,9 @@ npm audit --omit=dev --audit-level=high
 - **Rota dosyası ya da arama parametresi değiştiyse:** önce `npx vite build` (`frontend/src/routeTree.gen.ts` yalnızca
   `vite build` / `vite dev` ile yenilenir), sonra `npx tsc -b --noEmit`; eski parametre adını `src` genelinde ara.
 - **Geliştirirken:** `npx vitest run src/features/<özellik>` ve kural testleri
-  `npx vitest run src/architecture.test.ts src/code-standard.test.ts src/i18n-keys.test.ts`.
+  `npx vitest run src/architecture.test.ts src/code-standard.test.ts src/i18n-keys.test.ts`; üretilen değer kümesine
+  dokunduysan `npx vitest run src/enum-maps.test.ts` (S18, ≈ 15 sn). Enum değeri kaldıran planın iş listesi:
+  `npm run enum-trial -- --remove <Şema>=<değer>`.
 - **Çıkış kodu:** her komut 0 değilse kapı kırmızıdır; `| tail` ile zincirleyip commit etme. `git diff --exit-code` 1
   ise üretilmiş tip eskimiş demektir.
 - E2E (`npm run e2e`, Playwright) yalnızca TL isteyince ve `test-engineer` sahipliğinde.
@@ -50,6 +52,8 @@ npm audit --omit=dev --audit-level=high
 | `frontend/src/lib/tenant-limits/hooks.ts::useTenantLimits` | Kısıt kaynaklı sayı; yüklenene kadar önerilen varsayılan |
 | `frontend/src/lib/tenant-limits/hooks.ts::useTenantTimezone` | Kurumun saat dilimi; kodda saat dilimi sabiti yok |
 | `frontend/src/components/shared/status-badge.tsx::StatusTone` | Durum rozeti tonu; ton haritaları bu tipi kullanır |
+| `frontend/src/lib/enum-map.ts::enumMap` | Üretilen değer kümesine anahtarlı harita: `enumMap(xValues)<V>({…})`; eksik satır derleme hatası, fazla (bekleyen) satır haritaya girmez (S18) |
+| `frontend/src/lib/enum-map.ts::nonNullValues` | `*AnyOf0Values` dizisinden null'ı atar; form `z.enum(nonNullValues(x))`; boş alan kullanım yerinde denetlenir (K9) |
 | `frontend/src/features/tasks/status.ts::isLive` | Görev koşusu durum kuralının tek tanımı (yoklama, döküm, geçmiş) |
 | `frontend/src/components/shared/empty-state.tsx::EmptyState`, `frontend/src/components/shared/error-state.tsx::ErrorState`, `frontend/src/components/shared/loading-skeleton.tsx::LoadingSkeleton` | Dört durumun üçü (§4.1.3) |
 | `frontend/src/components/shared/inline-error.tsx::InlineError`, `frontend/src/components/shared/confirm-dialog.tsx::ConfirmDialog` | Uyarı ve onay diyaloğu tek bileşende |
@@ -104,15 +108,21 @@ alana:
   const canReview = can(me, "platform.approvals.review")
 ```
 
-`frontend/src/features/collections/status.ts` — değer kümesi tipli, ton `StatusTone`:
+`frontend/src/features/collections/status.ts` — üretilen değer kümesine anahtarlı harita `enumMap` ile, ton `StatusTone`:
 
 ```ts
-export const STATUS: Record<DocumentStatus, { label: string; tone: StatusTone }> = {
+export const STATUS = enumMap(documentStatusValues)<{ label: string; tone: StatusTone }>({
   pending: { label: k("Sırada"), tone: "neutral" },
   processing: { label: k("İşleniyor"), tone: "warning" },
   ready: { label: k("Hazır"), tone: "success" },
   failed: { label: k("İşlenemedi"), tone: "danger" },
-}
+})
+```
+
+Form listesi üretilen diziden (`frontend/src/features/users/schemas.ts`):
+
+```ts
+const roleField = z.enum(roleValues)
 ```
 
 `frontend/src/features/tasks/hooks.ts` — yoklama kuralı `isLive`'dan:

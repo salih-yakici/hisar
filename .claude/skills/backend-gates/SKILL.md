@@ -36,8 +36,13 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
 - `make lint` yalnızca `backend` ve `../evals`'i denetler; CI `../infra`'yı da denetler — push öncesi yukarıdaki iki
   ruff komutunu koş.
 - Uç ya da şema değişince ön yüz tiplerini üret (`frontend-gates` › `npm run gen:api`); yoksa
-  `backend/tests/test_openapi_contract.py` kırılır. Üretilen tip değiştiyse commit'ten önce `cd frontend && npx tsc -b
-  --noEmit && npx vitest run src/i18n-keys.test.ts` da koş: kırılırsa başka sahipli tüketici bozulmuş demektir (ADR-098 ek 2) — commit'leme, yöneticiye bildir.
+  `backend/tests/test_openapi_contract.py` kırılır. Üretilen tip değiştiyse commit'ten önce
+  `cd frontend && npx tsc -b --noEmit && npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` da koş: kırılırsa
+  başka sahipli tüketici bozulmuş demektir (ADR-098 ek 2, ek 3) — commit'leme, yöneticiye bildir. Enum değeri
+  ekliyorsan ön yüz satırı senden önce gelmiş olmalı; kaldırıyorsan adım 1 (değişmez başvurular) bitmiş olmalı. Enum
+  değeri ekleyen ya da kaldıran kaynak adımında tüketici özelliğin vitest dizinini de koş
+  (`npx vitest run src/features/<özellik>`; özellikler plandaki `enumMap` / `xValues` kullanım yerlerinden): test düzeyindeki
+  kırılmayı S18a görmez (EN2 3h, `retrieval.test.ts`).
 - Canlı yığın testleri (`make test-live`) ve E2E yalnızca TL isteyince.
 
 ## Çıkış kodu okuma

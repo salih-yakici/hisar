@@ -87,14 +87,20 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
 - Aynı aşamada aynı dosya iki ajana verilmez; göç yazan tek ajan (göç başı); ayrı aşamalar paralel değildir.
 - Testi değişikliği yapan sahip yazar; fikstür / desen değişikliği `test-engineer` adımıdır.
 - Adım sırası: ekleme ise sözleşme ve göç önce, tüketici sonra; kaldırma / daraltma ise tüketici önce (ekle → dağıt →
-  kaldır, §7.9; ayrıntı aşağıdaki madde).
-- **Kaynak adımı başka sahipli tüketicinin derlemesini kırmaz (ADR-098 ek 2):** ölçüt, kaynak adımın commit'inde ön
-  yüz `npx tsc -b --noEmit` ve `npx vitest run src/i18n-keys.test.ts` yeşil. Durumlar:
+  kaldır, §7.9). İstisna: üretilen değer kümesine (enum) yeni değerde ön yüz satırı önce gelir, enum değeri kaldırmada
+  üç adım (ayrıntı aşağıdaki madde, ADR-098 ek 3).
+- **Kaynak adımı başka sahipli tüketicinin derlemesini kırmaz (ADR-098 ek 2, ek 3):** ölçüt, kaynak adımın commit'inde
+  ön yüz `npx tsc -b --noEmit` ve `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts` yeşil. Durumlar:
   - yeni alan → ilk adımda **varsayılan değersiz** `T | None = None` (openapi-typescript 7 `defaultNonNullable` varsayılanı
     `true`: varsayılan değerli alan üretilen tipte zorunlu çıkar — RM `retrieval_mode` kırığı); yeniden üretilen
     `*.gen.ts`'te alan `?:` olmalı. Daraltma ayrı adım ya da planda "daraltılmayacak, çünkü …" notu (zorunlu);
-  - mevcut değer kümesine yeni enum değeri → ön yüzdeki `Record<Enum, …>` eşleme satırları ve getirdikleri çeviri
-    anahtarlarının `locales/en/*.json` karşılıkları **kaynak commit'ine** girer (kaynağa bağlı dosya, `Bağlı dosya:` satırı, danışılan frontend-engineer — ADR-098 ek 2 düzeltme 2);
+  - mevcut değer kümesine yeni enum değeri → iki adım: önce frontend-engineer `enumMap` satırını ve `locales/en`
+    karşılığını yazar (S18b'de bekleyen), sonra kaynağın sahibi değeri ekler; kaynak commit'inde ön yüz yalnızca
+    üretilen dosyalar;
+  - enum değeri kaldırma → üç adım: (1) tüketici harita dışı değişmez başvuruları kaldırır, (2) kaynak değeri kaldırır,
+    (3) tüketici `enumMap` satırını ve kullanılmayan çevirisini siler. Adım 1'in iş listesi plan zamanında
+    `cd frontend && npm run enum-trial -- --remove <Şema>=<değer>` ile ölçülür ve "Bugün (ölçüldü)"ye yazılır; test
+    dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz) plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır;
   - alan kaldırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır);
   - yeniden adlandırma → yeni adı ekle (yeni alan kuralı) → tüketici geçer → eski adı kaldır.
   Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Hata kodu değişiklikleri duyurusu ister.
