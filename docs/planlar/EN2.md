@@ -1,13 +1,13 @@
 # EN2 — Ön yüzde üretilen değer kümesine bağlı her tüketici tek desende: yeni değer yalnızca harita satırı ister, bütünlük derleyicide kalır
 
-**Durum: sürüm 2 (2026-11-24). TL onaylı ("Hepsi onay (Önerilen)", K1–K8); denetmen tasarım kapısı (2. tur) bekliyor.**
+**Durum: sürüm 3 (2026-11-24). TL onaylı ("Hepsi onay (Önerilen)", K1–K8); denetmen tasarım kapısı (3. tur) bekliyor.**
+- Sürüm 2 @ f688f91c ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v2-tasarim.md`). Dört şart ve iki öneri işlendi
+  (§ "Şart → madde (sürüm 2 kaydı)"). Şartlar mekanik; yeni TL kararı gerekmedi.
 - Sürüm 1 @ d7c21b5c UYGUN DEĞİL (`docs/denetim/2026-11-24-en2-tasarim.md`). Dört bulgu ve iki öneri işlendi (§ "Şart →
   madde (sürüm 1 kaydı)").
 - TL kararı (2026-11-24): "Kapsamı genişlet (Önerilen)". Form `z.enum` listeleri, dar parametre tipleri ve üretilen
   değerle indekslenen `as const` haritalar kapsama girer. Sürüm 1'deki K5'in öncülü ("E yeni değerde kırılmaz")
   ölçümle düştü; K5 kapandı.
-
-TL onayı: —.
 
 **Kaynak / TL isteği (aynen):**
 - "frontend-engineer bunu da yap": denetmen önerisi "ön yüzde üretilen enum'u anahtar alan eşlemeleri tek bir desene
@@ -113,7 +113,7 @@ Sütunlar: yer (`src/` altında, satır), kırılma kodu, kaynak üretilen küme
 | `features/tenant/schemas.ts:17-18` `protocol`, `provider` | `tenant/components/sso-wizard/connection-form.tsx:27-28` | `ssoConfigOutProtocolValues`, `ssoConfigOutProviderValues` |
 | `features/users/schemas.ts:9` `roleField` | `users/components/edit-user-dialog.tsx:49` | `roleValues` |
 | `features/skills/schemas.ts:42` `kind` | `skills/components/skill-editor.tsx:35` | `skillKindValues` |
-| `features/mcp/schemas.ts:35` `MCP_AUTHS`, `:37` `IDENTITY_MODES`, `:100` `API_AUTHS` (alt küme) | `mcp/components/mcp-panel/connect-form.tsx:29`, `api-connection/credentials-parts.tsx:33` | `mcpConnectInAuthValues`, `identityModeValues`, `apiConnectInAuthValues` süzgeçli |
+| `features/mcp/schemas.ts:35` `MCP_AUTHS`, `:37` `IDENTITY_MODES`, `:100` `API_AUTHS` | `mcp/components/mcp-panel/connect-form.tsx:29`, `api-connection/credentials-parts.tsx:33` | `mcpConnectInAuthValues`, `identityModeValues`, `apiConnectInAuthValues` (üçü de eşit küme; `API_AUTHS` beş değerin beşini içerir, alt küme değil — sürüm 2 şartı 3) |
 | `features/ops/schemas.ts:122` `CENTRAL_DOMAINS` | `ops/components/central-lexicon-panel.tsx:152` | `opsCentralLexiconInDomainValues` |
 | ops şablon `audience` form tipi | `ops/components/template-detail.tsx:112,161` | ops `audience` dizisi |
 | `features/voice/schemas.ts:18` `kind` | kırılmaz (sessiz) | `lexiconKindValues` |
@@ -140,9 +140,18 @@ kapsamda; hepsi üretilen dizi ya da takma ada geçer.
   `routes/_app/-analytics/calls-list-page.tsx:28,29,32`, `routes/_app/voice_.batches.$batchId.tsx:14`.
 - Yöntem: `git grep` ile bulunan değişmez listelerin değer kümesi, üretilen dizilerle küme eşitliği ya da alt kümesi
   olarak karşılaştırıldı.
-- Bilinçli alt kümeler (Tasarım › Alt küme): `features/analytics/overview.ts:8` (kanallar),
-  `features/mcp/components/api-connection/manual-operations.tsx:13` (HTTP yöntemleri),
-  `routes/_app/-analytics/outcome-page.tsx:26` (sonuçlar), `features/mcp/schemas.ts:100` `API_AUTHS`.
+- Bilinçli alt kümeler (Tasarım › Desen 3). Ölçüm kopyasında yeniden doğrulandı: üretilen diziyle karşılaştırıldı ve
+  derlendi.
+  - `routes/_app/-analytics/outcome-page.tsx:26` `KINDS` = `runOutcomeValues` eksi `cancelled`. Sıra üretilen sırayla
+    aynı.
+  - `features/mcp/components/api-connection/manual-operations.tsx:13` `METHODS` = `apiManualOperationInMethodValues`
+    eksi `head`. Sıra aynı.
+  - `features/analytics/overview.ts:8` `CHANNEL_ORDER` (+ `:9` `CHANNEL_COLORS: Record<string, string>`) =
+    `channelValues` eksi `eval`, `preview`. Sıra farklı (portal, api, task, voice, embed); grafik sırası ve rengi
+    korunmalı.
+  - `features/mcp/schemas.ts:100` `API_AUTHS` alt küme değil. Ölçüldü: `apiConnectInAuthValues` =
+    `["none","bearer","api_key_header","api_key_query","basic"]`, `API_AUTHS` bu beşini içerir; hiçbir üretilen auth
+    kümesinde `"oauth"` yok. Doğrudan `apiConnectInAuthValues` olur.
 
 **F. Yedekli arama (`lookup(…) ?? …`) — 2.** `features/webhooks/components/webhooks-panel.tsx:275` (`DELIVERY`,
 `d.status`: `DeliveryStatus`) ve `features/ops/components/prices-panel.tsx:90` (`KIND`, `price.kind`: ops `ModelKind`).
@@ -200,7 +209,8 @@ kapsamda; hepsi üretilen dizi ya da takma ada geçer.
 ## Tasarım
 
 ### Modül ve sınır (§2, §4.1)
-Yalnızca ön yüz. Yardımcı `frontend/src/lib/enum-map.ts`'de. Planlayıcı aracı `frontend/scripts/enum-trial.mts`'de.
+Yalnızca ön yüz. Yardımcı `frontend/src/lib/enum-map.ts`'de. Planlayıcı aracı `frontend/scripts/enum-trial.ts`'de
+(`tsconfig.node.json` ve eslint kapsamında).
 Kural işlevi `frontend/src/test/rules/enum-trial.ts`'de. Sözleşme, göç, olay ve dış API değişikliği yok.
 
 ### Desen
@@ -237,15 +247,29 @@ Biçimler:
 - `z.enum(xValues)`; URL arama parametresinde `z.enum(xValues).optional().catch(undefined)`.
 - Seçenek listeleri ve `WEBHOOK_EVENTS` gibi değer listeleri doğrudan `xValues` kullanır.
 
-**3) Alt küme: tip yüklemli süzgeç ve gerekçe yorumu.**
+**3) Alt küme: tip yüklemli süzgeç ve gerekçe yorumu** (sürüm 2 örneği yanlıştı; aşağıdakiler gerçek alt küme).
 
 ```ts
-// API bağlantısında OAuth yok (ADR-…): katalogdaki "oauth" form kümesinden dışlanır; yeni yöntem kendiliğinden girer
-export const API_AUTHS = apiConnectInAuthValues.filter((a): a is Exclude<ApiAuth, "oauth"> => a !== "oauth")
+// İptal edilen koşunun sonuç sayfası yok; yeni sonuç türü kendiliğinden sayfa kümesine girer
+const KINDS = runOutcomeValues.filter((o): o is Exclude<RunOutcome, "cancelled"> => o !== "cancelled")
+// Elle işlem formunda HEAD sunulmaz
+const METHODS = apiManualOperationInMethodValues.filter((m): m is Exclude<Method, "head"> => m !== "head")
+// Grafik kanalları: sıra ve renk satır sırasından; değerlendirme ve önizleme grafikte yok; yeni kanal renk satırı ister
+export const CHANNEL_COLORS = enumMap(channelValues)<string, Exclude<Channel, "eval" | "preview">>({
+  portal: "var(--chart-1)", api: "var(--chart-2)", task: "var(--chart-3)", voice: "var(--chart-5)", embed: "var(--chart-4)",
+})
 ```
 
-`Exclude` anlamı açıktır: dışlanan adla yazılır, yeni değer kendiliğinden kümeye girer ve sessizce düşmez. Kapsama
-alınış biçimi E listesindeki dört alt küme için K8'de soruluyor.
+Ölçüm kopyasında `tsconfig.app.json` ile denendi (gerçek `--enum-values` çıktısı, `enumMap`):
+- üç biçim tanısız derlendi;
+- `(typeof KINDS)[number]`'a `"cancelled"` ataması `@ts-expect-error` ile reddedildi;
+- `API_AUTHS: ReadonlyArray<ApiAuth> = apiConnectInAuthValues` tanısız derlendi;
+- sürüm 2 örneği (`apiConnectInAuthValues.filter((a) => a !== "oauth")`) `TS2367 … have no overlap` verdi; bu,
+  denetmenin bulgusunu doğruluyor.
+
+`Exclude` anlamı açıktır: dışlanan adla yazılır, yeni değer kendiliğinden kümeye girer ve sessizce düşmez (K8).
+`CHANNEL_ORDER` `CHANNEL_COLORS`'ın satır sırasından türetilir. `enumMap` satır sırasını korur, yeni kanal için de renk
+satırı derleme zamanında istenir.
 
 **4) Dar tip → üretilen takma ad.** D ve E'deki yerel birleşimler ve elle kopyalar
 `components["schemas"][…]` takma adına geçer. Ölçüldü: değerler birebir aynı, davranış değişmez.
@@ -297,8 +321,19 @@ Gerekçe (§7.9):
   üretilen değerden atanır: 1 ihlal. Öbüründe `enumMap`: 0 ihlal, 1 bekleyen.
 - **Süre:** ölçüm kopyasında tam `tsc -b` ≈ 13 sn. S18 ayrı test dosyasındadır (`src/enum-maps.test.ts`), açık zaman
   aşımıyla; `code-standard.test.ts`'in hızlı koşusu bozulmaz (K7).
-- **Kaldırma denemesi aracı (planlayıcı için, kural değil):** `npm run enum-trial -- --remove <Şema>=<değer>`
-  (`frontend/scripts/enum-trial.mts`, Node 24 tip ayıklama; CI Node 24, `ci.yml:120`). Aynı işlev
+- **Kaldırma denemesi aracı (planlayıcı için, kural değil):** `npm run enum-trial -- --remove <Şema>=<değer>`.
+  - Dosya `frontend/scripts/enum-trial.ts`; Node 24 `.ts` dosyasını tip ayıklamayla doğrudan koşar (CI Node 24,
+    `ci.yml:120`).
+  - **Denetim kapsamı (sürüm 2 şartı 2):** `frontend/tsconfig.node.json` `include`'a `"scripts"` eklenir, böylece
+    `tsc -b` görür. eslint `files: ['**/*.{ts,tsx}']` `.ts`'i zaten kapsar.
+  - Ölçüm kopyasında denendi: `include`'a `"scripts"` eklenip `scripts/enum-trial.ts`, `src/test/rules/…` modülünü
+    `.ts` uzantısıyla içe aktardı. Sonuçlar:
+    - `tsc -b` çıkış 0;
+    - geçici `scripts/bad.ts` (`const x: number = "a"`) `TS2322` ve `TS6133` verdi, yani kapsamda;
+    - eslint çıkış 0; kullanılmayan değişkenli dosyada 2 hata, yani kapsamda;
+    - `node scripts/enum-trial.ts` çıkış 0.
+
+  Aynı işlev
   (`src/test/rules/enum-trial.ts`) değeri bellekte çıkarır ve kaldırma adımı 1'in iş listesini yazdırır. `enumMap`
   `rows` içinde tanı çıkarsa bunu ayrıca bildirir (beklenmez). Planlayıcı enum değeri kaldıran her planda bu listeyi
   "Bugün (ölçüldü)"ye yazar. 7b'de `planner.md`'ye eklenir.
@@ -313,9 +348,11 @@ Gerekçe (§7.9):
 | `frontend/package.json` | `gen:types` (iki `openapi-typescript@7.13.0 … --enum-values`), `gen:api` onu çağırır; `enum-trial` betiği (6) | 1, 6 |
 | `frontend/src/lib/{api-types,ops-api-types}.gen.ts` | yeniden üretim (yalnızca ekleme) | 1 |
 | `.github/workflows/ci.yml:126-127` | `npm run gen:types` | 2 |
-| `docs/adr/README.md`, `docs/ANAYASA.md` §4.2 ve §15.32, `docs/10-portal-tasarim.md` S9 / S18 | S18 kuralı | 7a |
+| `docs/adr/README.md` (ADR-094 ek 8), `docs/ANAYASA.md` §4.2 ve §15.32 | S18 kuralı | 7a |
+| `docs/10-portal-tasarim.md` | Yığın › API tipleri (1); S18 satırı ve taban (6); S9 desen metni (3a) — frontend-engineer, kodla aynı commit'te, `Denetim:` satırıyla | 1, 6, 3a |
+| `frontend/tsconfig.node.json` | `include`'a `"scripts"` | 6 |
 | `frontend/src/test/rules/enum-trial.ts`, gerekirse `sample.ts` | S18a / S18b / kaldırma işlevi | 5 |
-| `frontend/src/enum-maps.test.ts`, `frontend/src/baselines/s18-enum-trial.json`, `frontend/scripts/enum-trial.mts` | kayıt, taban, araç | 6 |
+| `frontend/src/enum-maps.test.ts`, `frontend/src/baselines/s18-enum-trial.json`, `frontend/scripts/enum-trial.ts` | kayıt, taban, araç | 6 |
 | `frontend/src/lib/enum-map.ts` (+ test) ve A–F'nin dosyaları | desen | 3a–3f |
 | ADR-098 ek 3, `team-workflow`, `planner.md`, `auditor.md`, `backend-gates`, `frontend-gates` | kalem çıkışı, sıra | 7b |
 
@@ -339,7 +376,8 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 - Dosyalar: `frontend/package.json` (`gen:types`), iki `*.gen.ts`.
 - Test: `npm run gen:types && git diff --exit-code -- src/lib/api-types.gen.ts src/lib/ops-api-types.gen.ts` → 0;
   ortak kapı.
-- Belge: docs/10 Yığın › API tipleri satırı 7a'da.
+- Belge (aynı commit, `Denetim:` satırıyla): `docs/10-portal-tasarim.md` Yığın › API tipleri: "`--enum-values`:
+  değer kümeleri `<ad>Values` dizisi; form `z.enum(xValues)`".
 - Not: adım 2'ye kadar `ci.yml` eski komutu taşır. Push aşama sonunda olduğu için zararsız (denetmen doğruladı).
 
 **Adım 2 — CI aynı betiği koşar.** Sahip: devops.
@@ -348,18 +386,15 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 **Adım 7a — S18'in anayasa metni (anayasa değişikliği, koddan önce; bulgu 3).**
 - Taslak: planner, `docs/planlar/EN2-anayasa-7a.md` (plan onayından sonra).
-- Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi UYGUN. Commit'i yönetici atar; docs/10 için
-  frontend-engineer danışılır.
+- Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi UYGUN; commit'i yönetici atar. Yalnızca anayasa / ADR
+  yollarına dokunur, docs/10 içermez (sürüm 2 şartı 1). docs/10 frontend-engineer'ın alan belgesidir ve kodla aynı
+  commit'lerde değişir: Yığın adım 1'de, S18 adım 6'da, S9 adım 3a'da.
 - İçerik:
   - **ADR-094 ek 8:** S18a / S18b tanımı, tür denetleyicili tespit, test dosyası kapsamı, taban ve boşaltma
     (`EN2 3a–3f`), süre.
   - **ANAYASA §4.2 › Kod standardı tablosu**, ön yüz satırı: "S1–S17" → "S1–S18", "üretilen değer kümesi tüketimi
     `enumMap` / `xValues` ile (S18)"; denetleyen sütununa `frontend/src/enum-maps.test.ts`.
   - **§15.32** ön yüz listesine "S18 → EN2 3a–3f".
-  - **docs/10 › Kod standardı:** S9 satırı ("üretilen kümeye anahtarlı harita `enumMap(xValues)<V>({…})`;
-    `satisfies Record<…>` yalnızca yerel `as const` kümelerde; `lookup` yalnızca `string` anahtarda"), S18 satırı
-    (tanım, bekleyen, taban `s18-enum-trial`), Yığın › API tipleri ("`--enum-values`: değer kümeleri `<ad>Values`
-    dizisi; form `z.enum(xValues)`").
 - Test: `cd backend && uv run pytest tests/test_agent_docs.py -q`; `python3 .github/scripts/tl_approval.py origin/main HEAD`.
 
 **Adım 5 — S18 işlevleri.** Sahip: test-engineer (danışılan frontend-engineer).
@@ -372,6 +407,10 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   Gerekirse `src/test/rules/sample.ts`'e sahte `*.gen.ts` desteği.
 - Test: işlevler bu commit'te kayıtlı değil. test-engineer ölçümü commit'lenmeyen bir koşuyla raporuna yazar:
   - bugünkü ağaçta S18a ihlal listesi (planlayıcının 60 yerlik listesiyle karşılaştırma);
+  - **tek değerli adlı şemalar ayrı sayılır (denetmen önerisi 1):** ayrımcı (discriminator) olarak kullanılan tek
+    değerli şemaya `zz__` eklemek daralmayı kırıp yanlış ihlal üretebilir. Rapor tek değerli şemalardan gelen ihlalleri
+    ayrı listeler, her birinin ayrımcı olup olmadığını söyler. Ayrımcıysa kapsamdan çıkarılması ADR-094 ek 8
+    tanımına göre yapılır ve gerekçesi yazılır;
   - kırmızı örnek;
   - süre.
 
@@ -379,10 +418,20 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 - Dosyalar:
   - `frontend/src/enum-maps.test.ts`: S18a taban eşitliği ve kırmızı örnek; S18b `it.todo` bloğu; açık zaman aşımı.
   - `frontend/src/baselines/s18-enum-trial.json`: adım 5'te ölçülen bugünkü ihlaller.
-  - `frontend/scripts/enum-trial.mts` ve `package.json` `enum-trial` betiği.
+  - `frontend/scripts/enum-trial.ts`, `frontend/tsconfig.node.json` (`include`'a `"scripts"`) ve `package.json`
+    `enum-trial` betiği (`node scripts/enum-trial.ts`).
+  - `docs/10-portal-tasarim.md` › Kod standardı: S18 satırı (tanım, bekleyen, test dosyası kapsamı, taban
+    `s18-enum-trial`) ve tespitin tür denetleyicisiyle yapıldığı notu. Aynı commit, `Denetim:` satırıyla.
 - Test:
-  - `npx vitest run src/enum-maps.test.ts` → yeşil, 0 todo.
+  - `npx vitest run src/enum-maps.test.ts` → yeşil, 0 todo. Süre ve açık zaman aşımı yerelde ölçülür. **CI'daki süre
+    teslim kapısından önce ilk CI koşusunda ölçülür (denetmen önerisi 2).** Zaman aşımı ölçülen değerin üstünde pay
+    bırakacak biçimde ayarlanır, sayı adlı sabittir. Gerekirse ayar teslimden önce aynı aşamada düzeltilir.
   - Elle: bir haritaya fazla satır ekle → 1 todo, çıkış 0; geri al.
+  - **Aracın denetim kapsamı (sürüm 2 şartı 2):**
+    - `npx tsc -b --noEmit` çıkış 0;
+    - `npm run lint` çıkış 0;
+    - geçici olarak `scripts/enum-trial.ts`'e tip hatası koy → `tsc -b` kırmızı; kullanılmayan değişken koy →
+      `npm run lint` kırmızı; geri al. Sonuçlar rapora yazılır.
   - `npm run enum-trial -- --remove Role=member` → planlayıcının ölçtüğü listeyle aynı.
 
 **Adım 3a — yardımcı, paylaşılan bileşenler, kimlik ve kullanıcılar.** Sahip: frontend-engineer.
@@ -393,7 +442,11 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   - `lib/access-labels.ts` (B7), `lib/sso.ts` (B5);
   - `features/auth/components/user-menu.tsx` (B1);
   - `features/users/{schemas.ts, components/edit-user-dialog.tsx, components/user-resources.tsx, components/users-panel.test.tsx}` (C, A16, A21);
-  - `src/baselines/s18-enum-trial.json` (bu dosyaların satırları silinir).
+  - `src/baselines/s18-enum-trial.json` (bu dosyaların satırları silinir);
+  - `docs/10-portal-tasarim.md` › Kod standardı S9 satırı: "üretilen kümeye anahtarlı harita `enumMap(xValues)<V>({…})`;
+    `satisfies Record<…>` yalnızca yerel `as const` kümelerde; `lookup` yalnızca `string` anahtarda; taşınmamış yerler
+    S18 tabanında (3f'te boşalır)". `Denetim:` satırıyla. Desen ilk kez bu commit'te kullanıldığı için belge koddan
+    önce gelmez.
 - Test:
   - `enum-map.test.ts`, davranış: eksik satır `// @ts-expect-error` (tsc -b test dosyalarını derler, hata kaybolursa
     kırılır); bekleyen satır derlenir ve dönen haritada yok; alt küme; sıra korunur.
@@ -404,7 +457,8 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 **Adım 3b — bağlantılar (MCP / API).** Sahip: frontend-engineer.
 - Dosyalar:
   - `features/mcp/tool-rule-labels.ts` (A8–A10), `features/mcp/connection-status.ts` (A13, A14);
-  - `features/mcp/schemas.ts` (`MCP_AUTHS`, `IDENTITY_MODES` → dizi; `API_AUTHS` süzgeçli alt küme);
+  - `features/mcp/schemas.ts` (`MCP_AUTHS`, `IDENTITY_MODES`, `API_AUTHS` → doğrudan üretilen dizi);
+  - `features/mcp/components/api-connection/manual-operations.tsx` `METHODS` → `Exclude<…, "head">` süzgeci (Desen 3);
   - `features/mcp/components/api-connect-form.tsx`;
   - `features/mcp/components/api-connection/{auth-fields,operation-picker,credentials-parts,manual-operations}.tsx`;
   - `features/mcp/components/mcp-panel/{connect-form,credentials-form,identity-fields}.tsx` (`IdentityMode`, E);
@@ -485,8 +539,8 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 ## Anayasa / ADR etkisi
 
-- **7a (adım 5'ten önce):** ADR-094 ek 8 (S18), ANAYASA §4.2 › Kod standardı tablosu, §15.32 satırı, docs/10 S9 /
-  S18 / Yığın metni.
+- **7a (adım 5'ten önce):** ADR-094 ek 8 (S18), ANAYASA §4.2 › Kod standardı tablosu, §15.32 satırı. docs/10 bu
+  adımda yok; frontend-engineer adım 1 / 6 / 3a commit'lerinde yazar (sürüm 2 şartı 1).
 - **7b (adım 3f'ten sonra):**
   - ADR-098 ek 3: kapalı liste daralır; enum ekleme / kaldırma sırası; B1.
   - Ek 1 ile ek 2 düzeltme, düzeltme 2 ve düzeltme 3'teki ilgili cümleler "ek 3 ile daraldı" işaretini alır.
@@ -533,35 +587,19 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 ## TL kararları / soruları
 
-**Verilen kararlar:**
+**Verilen kararlar** (TL 2026-11-24: K5 "Kapsamı genişlet (Önerilen)"; K1–K4, K6–K8 "Hepsi onay (Önerilen)"; her
+biri önerilen seçenekle):
 
-| No | Konu | Karar |
-|---|---|---|
-| K5 | Form `z.enum`, dar parametre, üretilen değerle indekslenen `as const` haritalar | TL (2026-11-24): "Kapsamı genişlet (Önerilen)". Kapsama girer. Reddedilen: kapsam dışı bırakmak (kalem çıkarılamazdı, kalanlar için §17 / ADR boşluk satırı gerekirdi) |
-
-**Açık sorular:**
-
-- **K1 — Desen.** Öneri: `--enum-values` + `enumMap(xValues)` + `z.enum(xValues)`. Sürüm 2'de tip düzeyli
-  alternatif (B) elendi, çünkü form doğrulaması ve süzgeç çalışma anında değer listesi ister. Alternatif: bayrak yerine
-  elle değer listeleri. Önermiyorum: yeni elle kopya kümesi olur ve E'nin sorunu geri gelir.
-- **K2 — E'deki elle kopyalar (tipler, değer listeleri, URL arama parametreleri).** Öneri: K5 kararının kapsamında
-  sayılsın ve hepsi geçsin (3a–3f). Alternatif: yalnızca derlemeyi kıranlar (B–D) geçsin, E ayrı plana kalsın. O zaman
-  yeni değer bu yerlerde sessizce düşmeye devam eder.
-- **K3 — F'deki iki yedekli arama.** Öneri: kalksın (`DELIVERY[d.status]`, `KIND[price.kind]`). Alternatif: dokunma.
-  Yeni teslim durumu "Bekliyor" görünür.
-- **K4 — Teslim kapısında bekleyen satır.** Öneri: aşama sonunda S18b bekleyen 0. Yalnızca planda değer adıyla ve
-  gerekçeyle yazılı bekleyene izin verilir. 7b'de denetmen teslim maddesi olur. Alternatif: yalnızca görünür kalsın
-  (ölü satır birikebilir, §4.2.8).
-- **K6 — Ara önlem.** Öneri: EN2 kapanana kadar enum değeri ekleyen ya da kaldıran her plan TL'ye sorulur. Yönetici
-  görev özetinde yazar (denetmen önerisi 1). Alternatif: §17'ye açık boşluk satırı (anayasa değişikliği; EN2 süresince
-  gereksiz).
-- **K7 — S18'in yeri ve süresi.** Öneri: ayrı `src/enum-maps.test.ts` (≈ 13 sn tür denetimi), tam `vitest run` ve CI
-  içinde. Geliştirirken kural testleri hızlı kalır. Alternatif: `code-standard.test.ts` içinde (her kural koşusu
-  yavaşlar) ya da yalnızca teslimde koşan betik (mekanik koruma zayıflar).
-- **K8 — Bilinçli alt kümeler** (`analytics/overview.ts` kanallar, `manual-operations.tsx` HTTP yöntemleri,
-  `outcome-page.tsx` sonuçlar, `mcp/schemas.ts` `API_AUTHS`). Öneri: dışlananı adıyla yazan `Exclude` süzgeci ve
-  gerekçe yorumu. Yeni değer kendiliğinden görünür, sessiz düşmez. Alternatif: dahil edilenleri sayan liste
-  (`as const satisfies readonly X[]`). Yeni değer sessizce dışarıda kalır, kaldırmada adım 1'in işine girer.
+| No | Konu | Karar | Reddedilen |
+|---|---|---|---|
+| K1 | Desen | `--enum-values` + `enumMap(xValues)` + `z.enum(xValues)` | tip düzeyli `enumMap<E,V>` (form ve süzgeç çalışma anında değer listesi ister); bayrak yerine elle değer listeleri (yeni elle kopya) |
+| K2 | E'deki elle kopyalar (tipler, değer listeleri, URL arama parametreleri) | K5 kapsamında; hepsi üretilen dizi ya da takma ada geçer (3a–3f) | yalnızca derlemeyi kıranlar (B–D); E'de yeni değer sessizce düşerdi |
+| K3 | F'deki iki yedekli arama | kalkar: `DELIVERY[d.status]`, `KIND[price.kind]` | dokunmamak (yeni teslim durumu "Bekliyor" görünürdü) |
+| K4 | Teslimde bekleyen satır | aşama sonunda S18b bekleyen 0; yalnızca planda değer adıyla ve gerekçeyle yazılı bekleyene izin; 7b'de denetmen teslim maddesi | yalnızca görünür kalması (ölü satır birikir, §4.2.8) |
+| K5 | Form `z.enum`, dar parametre, üretilen değerle indekslenen `as const` haritalar | kapsama girer | kapsam dışı (kalem çıkarılamazdı, §17 / ADR boşluk satırı gerekirdi) |
+| K6 | Ara önlem | EN2 kapanana kadar enum değeri ekleyen ya da kaldıran her plan TL'ye sorulur; yönetici görev özetinde yazar | §17'ye açık boşluk satırı |
+| K7 | S18'in yeri ve süresi | ayrı `src/enum-maps.test.ts`, tam `vitest run` ve CI içinde; zaman aşımı yerelde ve CI'da ölçülür (adım 6) | `code-standard.test.ts` içinde (her kural koşusu yavaşlar); yalnızca teslimde koşan betik (mekanik koruma zayıflar) |
+| K8 | Bilinçli alt kümeler | dışlananı adıyla yazan `Exclude` süzgeci ve gerekçe yorumu; sıra korunacaksa `enumMap` satır sırası. Kapsam ölçümle düzeltildi (sürüm 3): `outcome-page.tsx` `KINDS`, `manual-operations.tsx` `METHODS`, `overview.ts` `CHANNEL_ORDER` / `CHANNEL_COLORS`. `API_AUTHS` alt küme değil, doğrudan üretilen dizi | dahil edilenleri sayan liste (yeni değer sessizce dışarıda kalır) |
 
 ## İzleme
 
@@ -574,7 +612,7 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 | "Önce TS, zod, openapi-typescript; iddia kaynaktan" | Hazır çözüm notu (TS, `--enum` / `--enum-values`, zod `z.enum` tip + çalışma anı ölçümü, vitest todo) |
 | "Envanter: hepsini listele" | Bugün › yöntem (ekleme / kaldırma denemesi) ve A–F |
 | "Sahipler; anayasa ayrı adım" | 1, 3a–3f, 6 frontend-engineer; 5 test-engineer; 2 devops; 7a, 7b anayasa |
-| "Belge: docs/10 ve ön yüz kod standardı" | 7a (docs/10 S9 / S18 / Yığın, ANAYASA §4.2); 7b (`frontend-gates`) |
+| "Belge: docs/10 ve ön yüz kod standardı" | docs/10: adım 1 (Yığın), 6 (S18), 3a (S9), frontend-engineer, kodla aynı commit; 7a (ADR-094 ek 8, ANAYASA §4.2, §15.32); 7b (`frontend-gates`) |
 | "Adımları alan / özellik grubu başına böl; her commit yeşil" | Adımlar › Sıra; 3a–3f, her biri taban satırlarını siler |
 
 ## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-24-en2-tasarim.md`)
@@ -593,3 +631,14 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 | Öneri 2: test dosyaları ve S18a açıkça | S18 › Test dosyaları (S18a test programını derler; S18b ve kalıp kuralları dışarıda) |
 | Öneri 3: elle kopya için ileride kural | S18 › İleride (not; ayrı ADR-094 eki) |
 | Öneri 4: `--check` bayrağı | Değişiklik yok (mevcut `git diff --exit-code` yeterli; denetmen de değişiklik istemedi) |
+
+## Şart → madde (sürüm 2 kaydı, `docs/denetim/2026-11-24-en2-v2-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart 1: docs/10 7a'dan çıkar; frontend-engineer `Denetim:` satırıyla kodla aynı commit'te yazar | Adım 7a (yalnızca ADR-094 ek 8, §4.2, §15.32; "docs/10 içermez"); Adım 1 (Yığın › API tipleri); Adım 6 (S18 satırı ve taban); Adım 3a (S9); Dosya listesi; Anayasa / ADR etkisi; İzleme |
+| Şart 2: `enum-trial` aracı `tsc -b` ve eslint kapsamında | Araç `frontend/scripts/enum-trial.ts` (`.mts` değil); `tsconfig.node.json` `include`'a `"scripts"`; ölçüm kopyasında `tsc -b` / eslint kırmızı ve yeşil denendi (S18 › Kaldırma denemesi aracı); Adım 6 testi kapsamı gösterir |
+| Şart 3: `API_AUTHS` doğrudan `apiConnectInAuthValues`; K8'in öteki üç alt kümesi yeniden doğrulanır; Desen 3 gerçek alt kümeyle derlenerek | Envanter C ve E (`API_AUTHS` eşit küme; üç alt küme ölçümle); Desen 3 (`KINDS`, `METHODS`, `CHANNEL_COLORS`; kopyada derlendi; sürüm 2 örneği `TS2367`); Adım 3b; K8 |
+| Şart 4: "TL onayı: —" satırı kalkar; K1–K8 "Verilen kararlar"a | Satır kaldırıldı; TL kararları tablosu (K1–K8, önerilen seçenek ve reddedilen) |
+| Öneri 1: tek değerli ayrımcı şema ölçümü adım 5 raporunda | Adım 5 › Test (tek değerli şemalar ayrı sayılır, ayrımcı mı) |
+| Öneri 2: `enum-maps.test.ts` zaman aşımı CI'da da ölçülür | Adım 6 › Test (ilk CI koşusunda ölçüm, adlı sabit); K7 |
