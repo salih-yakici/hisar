@@ -38,6 +38,8 @@ class Limit(StrEnum):
     AGENT_QUEUE_WAIT_S = "agent_queue_wait_s"                       # ADR-087: kapı doluysa sohbet / API sırada bekler
     AGENT_QUEUE_WAIT_BACKGROUND_S = "agent_queue_wait_background_s"   # ADR-087: arka plan / görev koşusu sırada bekler
     TOOL_CALL_TIMEOUT_S = "tool_call_timeout_s"
+    RETRIEVAL_ROUTER_TIMEOUT_S = "retrieval_router_timeout_s"     # RM: arama kipi ön kararının üst süresi
+    RETRIEVAL_ROUTER_HISTORY_MESSAGES = "retrieval_router_history_messages"   # RM: ön kararın gördüğü son ileti
     CONTEXT_CHUNKS = "context_chunks"
     TOOLS_PER_ASSISTANT = "tools_per_assistant"
     SKILLS_PER_ASSISTANT = "skills_per_assistant"           # KA: kayıtta denetlenir; düşürmek asistanı bozmaz
@@ -259,6 +261,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.DOCUMENT_RESULT_CHARS: (1000, 100_000), Limit.CODE_OUTPUT_CHARS: (1000, 100_000),
     Limit.ATTACHMENT_TOOL_RESERVE_TOKENS: (500, 32_000), Limit.MCP_SCHEMA_BUDGET_PCT: (10, 90),
     Limit.SEARCH_TOOLS_RESULTS: (1, 20),
+    # RM: ön karar süresi 0 olursa hep aşılır (her turda arama), uzunu her turu bekletir; en az son ileti görülür
+    Limit.RETRIEVAL_ROUTER_TIMEOUT_S: (1, 30), Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: (1, 20),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)

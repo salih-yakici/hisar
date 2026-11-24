@@ -448,6 +448,8 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert "active_tenants" not in rows
     assert all(r["hint"] for r in body["rows"])                                    # her kısıtın ipucu var
     assert rows["agent_queue_wait_s"]["hint"].startswith("Kapı doluysa")            # iç etiket (ADR-087:) yok
+    for key, default in (("retrieval_router_timeout_s", 5), ("retrieval_router_history_messages", 4)):   # RM
+        assert (rows[key]["group"], rows[key]["default"]) == ("chat", default) and not rows[key]["hint"].startswith("RM")
 
     put = lambda key, value, reason="büyük dokümanlarla çalışıyorlar": client.put(  # noqa: E731
         f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)

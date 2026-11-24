@@ -61,6 +61,8 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `agent_queue_wait_background_s` | tenant | 600 | ADR-087: arka plan ve görev koşusu sırada bekler (sn) | **uygulanıyor** |
 | `agent_concurrency` | tenant | 10 | Kurumun ortak kapısı (Redis; kopyalar arası): aynı anda kök koşu; alt görev / alt asistan koşunun payından (`delegate_parallel_max`) | **1.5 — uygulanıyor** |
 | `tool_call_timeout_s` | tenant | 30 | agent-service | **1.5 — uygulanıyor** |
+| `retrieval_router_timeout_s` | tenant | 5 (önerilen varsayılan; sunucuda yönlendirici p95'iyle güncellenir) | agent-service `harness/services/retrieval_router.py`: `routed` kipte arama ön kararının üst süresi (sn), 1–30; aşılırsa arama yapılır | **RM — anahtar var, uygulama adım 4** |
+| `retrieval_router_history_messages` | tenant | 4 (önerilen varsayılan) | agent-service `harness/services/retrieval_router.py`: ön kararın gördüğü son kullanıcı / asistan iletisi, 1–20 | **RM — anahtar var, uygulama adım 4** |
 | `context_chunks` | tenant | 8 | rag-service `top_k` tavanı | **1.4 — uygulanıyor** |
 | `tools_per_assistant` | tenant | 6 | portal-api asistan formu | **1.6 — uygulanıyor** |
 | `skills_per_assistant` | tenant | 20 | asistan formu, taslak deneme (kayıtta; düşürmek var olan asistanı bozmaz); ölçümle netleşir | **KA — uygulanıyor** |
