@@ -2,6 +2,19 @@
 
 **Durum: sürüm 5 (2026-11-24). Sürüm 4'ün iki şartı ve iki önerisi işlendi; TL kararı K10. TL'ye gösterilecek,
 denetmen tasarım kapısı (5. tur) bekliyor. Adım 3g ve 7b bu sürümün UYGUN kararını bekler.**
+- **Sürüm 7 (2026-11-24), taslak.** TL kararı (2026-11-24): "EN2'de adım 3i (Önerilen)".
+  - Yeni adım 3i: reviewer'ın EN2 1–3g incelemesinde bulduğu elle kopya değer listeleri ve In / Out karışıklıkları.
+    Bunlar yeni değerde derlemeyi kırmadığı için S18a'nın dışında kalıyor ve yeni değer sessizce görünmüyor.
+  - Yeni adım 7c: ADR-098 ek 3 ve ADR-094 ek 8'in S18a kanıt ve kapsam cümlelerine kapsam notu (anayasa değişikliği).
+    Denetmen notu: "S18a 0 ihlal" kanıtı enum haritası satırları için doğru, değer listeleri için eksik.
+  - Uygulama durumu:
+    - 3h @ 2be668dd, düzeltmesi @ 2265b183; 7b yürürlük @ 64ddff35.
+    - Sürüm 6 kaydıyla iki düzeltme commit'i atıldı: 88ab6808 (frontend-engineer, as-lookup'lar) ve ba729d60
+      (test-engineer, S18 araçları).
+    - 3i'nin satır numaraları HEAD ba729d60'ta yeniden ölçülür; aşağıdaki tablo HEAD 64ddff35 ölçümüdür.
+  - TL kararı K12 (2026-11-24): "Hepsi, üretilen diziden (Önerilen)".
+  - Sürüm 6 @ ff679b3a UYGUN (`docs/denetim/2026-11-24-en2-v6-tasarim.md`). Denetmen tasarım kapısı (7. tur) bekliyor;
+    adım 3i ve 7c bu sürümün UYGUN kararını bekler.
 - **Sürüm 6 (2026-11-24).** TL kararı (2026-11-24): "Adım 3h ekle (Önerilen)".
   - Yeni adım 3h: `features/assistants/retrieval.ts` `RETRIEVAL_MODES` → `enumMap`. Sebep: 7b kanıt denemesi
     (`docs/planlar/EN2-anayasa-7b.md` § 1) ekleme senaryosu (C)'de `retrieval.test.ts`'in kırmızı olduğunu gösterdi.
@@ -476,7 +489,7 @@ Gerekçe (§7.9):
 
 ## Adımlar (adım başı commit)
 
-**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 3g → 3h → 7b. Uygulanan sıra için bkz. § "Uygulamadaki sapmalar".
+**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 3g → 3h → 7b → 3i → 7c (sürüm 7). Uygulanan sıra için bkz. § "Uygulamadaki sapmalar".
 
 S18 önce gelir: bugünkü ihlaller tabana yazılır, her grup kendi satırlarını siler (§15, taban yalnızca küçülür).
 Böylece her grup commit'inin ilerlemesi makineyle ölçülür. Sürüm 1'deki adım 4 (B / C) gruplara katıldı.
@@ -723,6 +736,118 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
     - geliştirme komutuna `src/enum-maps.test.ts`.
 - Test: eskime testi, `tl_approval.py`.
 
+**Adım 3i — elle kopya değer listeleri ve In / Out dizileri (sürüm 7; TL kararı "EN2'de adım 3i (Önerilen)").** Sahip:
+frontend-engineer.
+
+**Neden.** reviewer'ın EN2 1–3g incelemesi (ORTA / DÜŞÜK) elle yazılmış değer listeleri buldu. Bu listeler yeni
+değerde derlemeyi kırmaz; S18a bu yüzden onları görmez ve yeni değer seçeneklerde sessizce görünmez (§4.2.6). Ayrıca
+iki form, Out şemasının dizisini kullanıyor. 3h dersi: hedef üretilen dizi ya da `Exclude` alt kümesidir; sıra
+korunacaksa `rank` / `enumMap` satır sırası kullanılır; testte sabit tam dizi yoktur.
+
+**Yerler ve hedef** (HEAD 64ddff35'te ölçüldü; uygulamada HEAD ba729d60'ta, yani 88ab6808 ve ba729d60 düzeltme commit'lerinden sonra, yeniden ölçülür):
+
+| Yer | Bugün | Hedef | Görünen davranış |
+|---|---|---|---|
+| `frontend/src/features/ops/components/tenants-panel.tsx:19` `FILTERS` | `(TenantStatus \| "")[]` değişmez listesi (ops) | `["", ...tenantStatusValues sıralı]`; sıra `FILTER_RANK = enumMap(tenantStatusValues)<number>({ active: 1, suspended: 2, pending_approval: 3, provisioning: 4, rejected: 5 })` satırlarından | Sıra korunur (etkin, askıda, onay bekliyor, kuruluyor, reddedildi). Yeni durum `FILTER_RANK` satırı ister (önce ön yüz) |
+| `frontend/src/features/mcp/components/api-connection/operation-picker.tsx:15` `ORDER` (`:79` `ORDER.slice(ORDER.indexOf(op.kind))`) | `ApiKind[]` değişmez listesi. Yeni türde `indexOf` → −1, `slice(-1)` yalnızca `destructive` döner (yanlış) | `KINDS` satırına `rank`; seçenekler `operationKindValues.filter((kk) => KINDS[kk].rank >= KINDS[kind].rank)`, `rank`'a göre sıralı | Sınıf yalnızca yükseltilebilir kuralı korunur; yeni tür `KINDS` satırı (`rank`, etiket, ton) ister; −1 hatası kalkar |
+| `frontend/src/features/skills/schemas.ts:18` `TOOL_SCOPES` (+ `skill-editor/fields-parts.tsx:108` `Record<(typeof TOOL_SCOPES)[number], string>`, `skill-editor.tsx:39` `as SkillValues["tool_scope"]`) | Değişmez `as const` liste; etiketler `Record`; Out değerleri (`string[]`) `as` ile daraltılıyor | `TOOL_SCOPES = skillInTool_scopeValues` (sıra aynı); etiketler `enumMap(skillInTool_scopeValues)<string>`; `as` yerine tip yüklemli süzgeç `isToolScope` (`schemas.ts`, `new Set<string>(skillInTool_scopeValues)`) | Sıra aynı. `TenantSkillOut.tool_scope` üretilen tipte `string[]`; saklanan değer `SkillIn` ile doğrulandığı için kümededir. Kümeden çıkarılan bir değer kaldırma adım 1'in işidir |
+| `frontend/src/features/guardrails/components/guardrails-panel/custom-rules.tsx:91` `["keyword","pattern"]` (+ `:61`, `:102`, `:114`, `:121`, `:124`, `:138-140` ikili üçlü ifadeler; `features/guardrails/schemas.ts:40` `if (rule.kind === "keyword") … else`) | Değişmez liste; tür başına metin ve doğrulama `keyword ? … : …` ile. Yeni tür sessizce "kalıp" gibi davranır | `RULE_KINDS = guardrailCustomRuleIOKindValues`; tür başına satır `enumMap(guardrailCustomRuleIOKindValues)<{ button; badge; valueLabel; help; placeholder; maxLength; mono; check }>` (doğrulama işlevi satırda) | Sıra aynı (keyword, pattern). Yeni tür satır ister: metin, sınır ve doğrulama açıkça yazılır |
+| `frontend/src/features/webhooks/components/webhooks-panel.tsx:118` varsayılan olaylar | Değişmez üç olay | `events: [...webhookInEventsValues]` (K12, TL kararı "Hepsi, üretilen diziden (Önerilen)") | Bugünkü davranışla aynı (üç olayın hepsi seçili). Yeni olay varsayılan seçili gelir |
+| `frontend/src/features/tenant/schemas.ts:18-19` | `z.enum(ssoConfigOutProtocolValues / ssoConfigOutProviderValues)` (Out) | `ssoInProtocolValues`, `ssoInProviderValues` (form `SsoIn` gönderir) | Değerler bugün aynı; In / Out ayrışırsa form doğru kümeyi kullanır |
+| `frontend/src/features/mcp/schemas.ts:91` kimlik yenileme formu | `z.enum(mcpConnectInAuthValues)`; uç `McpCredentialsIn` alır | `z.enum(nonNullValues(mcpCredentialsInAuthAnyOf0Values))` (K9 null kuralı) | Değerler bugün aynı; null formda yok |
+
+**K12 — webhook varsayılan olayları.** TL kararı (2026-11-24): "Hepsi, üretilen diziden (Önerilen)". Bugün de bütün
+olaylar varsayılan seçili; yeni olay da seçili gelir ve kullanıcı formda çıkarabilir. Reddedilen: bilinçli alt küme
+(`Exclude` ve gerekçe).
+
+**Kanıt (oturum kopyasında, HEAD 64ddff35 + yukarıdaki değişiklikler).**
+
+Yöntem 7b kanıt denemesiyle aynı. Ön yüz kopyası kuruldu. `openapi.json` / `ops-openapi.json`'da aynı değer kümesini
+taşıyan her `enum` listesine yeni değer eklendi, ardından `--enum-values` ile yeniden üretildi. Eklenen değerler:
+
+| Küme | Yeni değer |
+|---|---|
+| `TenantStatus` (api ve ops) | `archived` |
+| `OperationKind` | `admin` |
+| skill `tool_scope` | `memory` |
+| guardrail özel kural türü | `regex` |
+| webhook olayları | `run.cancelled` |
+| SSO sağlayıcı (api ve ops) | `keycloak` |
+| MCP kimlik türü | `oauth2` |
+
+Kapı: `tsc -b`, ardından vitest. vitest kümesi: `i18n-keys`, `enum-maps`, ops / mcp / skills / guardrails / webhooks /
+tenant özellik testleri ve bir sonda testi. Sonda şunları denetler:
+- `FILTERS`, `kindOptions("read")`, `TOOL_SCOPES`, `RULE_KINDS` ve webhook dizisinde yeni değer var mı;
+- `z.enum(ssoInProviderValues)` ve `mcpCredentialsSchemaFor(null)` yeni değeri kabul ediyor mu.
+
+Sonuçlar:
+
+| Senaryo | `tsc -b` | vitest | Ayrıntı |
+|---|---|---|---|
+| 3i tabanı | 0 | 0 | `18 passed`, `61 passed` |
+| (A) önce kaynak, ön yüz satırı yok | 2 | 1 | `tsc` yalnızca yedi `enumMap` `rows` argümanında `TS2345` (`operation-picker.tsx`, `tenants-panel.tsx`, `ops/status.ts`, `fields-parts.tsx`, `tenant-summary.tsx`, `webhooks-panel.tsx`, `lib/sso.ts`). Beklenen: sıra "önce ön yüz" |
+| (B) önce ön yüz: yedi haritaya satır + `locales/en` çevirileri | **0** | **0** | `61 passed`, 7 todo (bekleyen satırlar); sonda: yeni değerler henüz seçeneklerde yok |
+| (C) ardından kaynak | **0** | **0** | `61 passed`, 0 todo; **sonda: yeni değerler seçeneklerde görünüyor** (`FILTERS` `archived`, `kindOptions("read")` `admin`, `TOOL_SCOPES` `memory`, `RULE_KINDS` `regex`, varsayılan olaylarda `run.cancelled`, SSO `keycloak` ve MCP `oauth2` form doğrulamasında kabul) |
+
+Ölçümde çıkan test dersi (3h dersinin tekrarı): `features/webhooks/components/webhooks-panel.test.tsx` iki yerde sabit
+tam liste kullanıyor, bu yüzden (C)'de kırmızı:
+- `:65` gövde `["run.requires_action", "run.failed"]`;
+- `:78-79` üç adın tek tek seçimden çıkarılması.
+
+Kopyada şöyle düzeltildi ve yeşil oldu:
+- gövde `webhookInEventsValues.filter((e) => e !== "run.completed")`;
+- grup içindeki bütün onay kutuları `within(group).getAllByRole("checkbox")` ile.
+
+Bu iki düzeltme 3i'nin parçasıdır. Guardrail tür satırı (metin ve doğrulama) kanıtta yalnızca `RULE_KINDS` görünürlüğüyle
+denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
+
+**Test planı** (§9 birim; değişikliği yapan sahip yazar):
+- Değer listesi denetimleri sabit tam liste kullanmaz: küme eşitliği üretilen diziyle, göreli sıra bilinen değerlerle
+  yapılır, `rank` farklı ve artan olur (3h biçimi).
+- `features/ops`: `FILTERS` ilk öğe `""`; kalan küme `tenantStatusValues` ile eşit; bilinen beşin göreli sırası
+  korunuyor.
+- `features/mcp`: `kindOptions(kind)` her türde mevcut tür ve üstünü `rank` sırasıyla verir; `destructive` için tek
+  seçenek. Bugünkü −1 hatasının regresyon testi bilinmeyen tür yerine `rank` kuralıyla yazılır.
+- `features/skills`: `TOOL_SCOPES` küme eşitliği; `isToolScope` kümedeki değeri kabul eder, kümede olmayanı süzer;
+  `skill-editor` formuna yükleme `as` olmadan derlenir.
+- `features/guardrails`: `checkRule` tür satırıyla; `keyword` ve `pattern` için bugünkü iletiler ve sınırlar aynı
+  (mevcut `schemas.test.ts` yeşil kalır); tür düğmeleri `RULE_KINDS`'tan.
+- `features/webhooks`: yukarıdaki iki test düzeltmesi; varsayılan seçili olaylar `webhookInEventsValues` ile eşit.
+- `features/tenant`, `features/mcp/schemas.test.ts`: form şeması In dizileriyle; null kimlik türü formda reddedilir.
+- Kapılar: `npx tsc -b --noEmit`; `npx vitest run src/enum-maps.test.ts src/i18n-keys.test.ts src/features/{ops,mcp,skills,guardrails,webhooks,tenant}`;
+  ortak kapı; `src/enum-maps.test.ts` 0 ihlal, 0 todo.
+- Görsel: kurum süzgeci, işlem sınıfı seçimi, skill araç kapsamı, özel kural türleri, webhook ekleme formu (ekran
+  görüntüsü). Sıra ve metin değişmemeli.
+- Belge (aynı commit, `Denetim:` satırıyla): `docs/10-portal-tasarim.md` S18a satırındaki "elle kopya tip … yakalanır"
+  ifadesi daraltılır: S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi yakalar; değer listeleri `xValues`'tan
+  türetilir (S9 / S18 deseni) ve kalan elle kopyalar "İleride" kural adayıdır.
+
+**Adım 7c — ek 3 ve ADR-094 ek 8 kapsam notu (anayasa değişikliği, 3i'den sonra; ayrı taslak dosyası yok, metin burada).**
+- Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi.
+- `docs/adr/README.md`, ADR-098 ek 3 › Gerekçe, "(a) S18a sonuç denemesi …" cümlesinin ardına:
+
+  ```markdown
+  [**kapsam notu (EN2 sürüm 7, adım 3i):** S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi ölçer. Yeni değerde
+  derlemeyi kırmayan elle kopya değer listeleri (değişmez dizi, ikili üçlü ifade) S18a'nın dışındadır; EN2 3i bilinen
+  yerleri üretilen diziye (`<ad>Values`) ya da `Exclude` alt kümesine çekti. Ek 3'ün kararı (kalem çıkışı, sıra
+  kuralları) değişmez; yeni elle kopya için kural adayı EN2 › İleride'dedir.]
+  ```
+
+- `docs/adr/README.md`, ADR-094 ek 8 › S18a maddesindeki "Biçimden bağımsızdır (`Record`, `satisfies`, `as const` +
+  indeksleme, form `z.enum`, dar parametre, elle kopya tip)." cümlesinin ardına:
+
+  ```markdown
+  [**kapsam notu (EN2 sürüm 7):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
+  değerde kırılmayan elle kopya değer listesini S18a görmez (ADR-098 ek 3 kapsam notu).]
+  ```
+
+- Gerekçe: denetmen notu ve reviewer bulguları. Ek 3'ün geri dönüş koşulu ("yeni değer derlemeyi kırmadan
+  eklenebilir") hâlâ sağlanıyor. Eksik olan, "tek desen" iddiasının kapsamının yazılmamış olmasıydı.
+- Reddedilenler:
+  - ek 3 kararını geri almak: kalem çıkışı derleme kırılmasıyla ilgili, o hâlâ yok;
+  - kural adayını şimdi eklemek: kapsam genişler, ayrı plan.
+- Eskime: `cd backend && uv run pytest tests/test_agent_docs.py -q`; `python3 .github/scripts/tl_approval.py origin/main HEAD`.
+
 ## Anayasa / ADR etkisi
 
 - **7a (adım 5'ten önce):** ADR-094 ek 8 (S18), ANAYASA §4.2 › Kod standardı tablosu, §15.32 satırı. docs/10 bu
@@ -785,10 +910,9 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 - **Envanter dışı elle kopyalar** (3a–3f sırasında görüldü). S18a bunları görmez, çünkü yeni değerde derleme
   kırılmaz:
-  - `features/mcp/components/api-connection/operation-picker.tsx` `ORDER`;
   - `CollectionAccess` tipi;
-  - skills araç kapsamı listesi;
-  - `features/ops/components/tenants-panel.tsx` `FILTERS`;
+  - (`operation-picker.tsx` `ORDER`, skills araç kapsamı listesi ve `tenants-panel.tsx` `FILTERS` sürüm 7'de adım 3i'ye
+    alındı.)
   - `features/users/roles.ts` `ROLES` (`{ value: Role; … }[]`): yeni rolde test kırılmıyor ama rol sessizce
     listede yok (sürüm 6, 7b kanıt denemesinde görüldü).
   - `features/assistants/retrieval.ts` `RETRIEVAL_MODES` bu listeden çıktı: sürüm 6'da adım 3h ile desene alındı.
@@ -823,6 +947,8 @@ biri önerilen seçenekle):
 | K7 | S18'in yeri ve süresi | ayrı `src/enum-maps.test.ts`, tam `vitest run` ve CI içinde; zaman aşımı yerelde ve CI'da ölçülür (adım 6) | `code-standard.test.ts` içinde (her kural koşusu yavaşlar); yalnızca teslimde koşan betik (mekanik koruma zayıflar) |
 | K9 | Satır içi `(…) \| null` kümeleri (`*AnyOf0Values`) | TL (2026-11-24): "Yardımcı null satırı istemesin (Önerilen)". `enumMap` null'ı anahtar saymaz, form listesi `nonNullValues` (tip yüklemli); alan tipi null'ı taşır, boş durum kullanım yerinde derleyicinin zorladığı denetimle (§ "Null kuralı") | haritada null satırı (dize vekili, sihirli değer); bu dört yeri kapsam dışı bırakmak (taban silinmez, desen tek olmaz) |
 | K10 | Null kuralında kalan risk: `MAP[alan!]` / `as` tanısız derlenir | TL (2026-11-24): "Lint kuralı, ayrı iş (Önerilen)". EN2'den hemen sonra `@typescript-eslint/no-non-null-assertion` (ADR-094 eki) ve bugünkü 8 yer; o zamana kadar `enumMap` aramasında `!` / `as` inceleme maddesi (reviewer, teslim) | yalnızca kabul ve inceleme, kural yok; kuralı EN2'ye eklemek (kapsam genişler) |
+| K11 | reviewer'ın EN2 1–3g bulguları (elle kopya değer listeleri, In / Out) | TL (2026-11-24): "EN2'de adım 3i (Önerilen)"; anayasa kapsam notu adım 7c | ayrı plan (bulgular EN2 kapanışından sonra kalırdı) |
+| K12 | Webhook varsayılan olayları | TL (2026-11-24): "Hepsi, üretilen diziden (Önerilen)": `events: [...webhookInEventsValues]` (bugünkü davranış; yeni olay seçili gelir) | bilinçli alt küme (`Exclude` + gerekçe) |
 | K8 | Bilinçli alt kümeler | dışlananı adıyla yazan `Exclude` süzgeci ve gerekçe yorumu; sıra korunacaksa `enumMap` satır sırası. Kapsam ölçümle düzeltildi (sürüm 3): `outcome-page.tsx` `KINDS`, `manual-operations.tsx` `METHODS`, `overview.ts` `CHANNEL_ORDER` / `CHANNEL_COLORS`. `API_AUTHS` alt küme değil, doğrudan üretilen dizi | dahil edilenleri sayan liste (yeni değer sessizce dışarıda kalır) |
 
 ## İzleme
@@ -899,3 +1025,15 @@ biri önerilen seçenekle):
 | `roles.ts` `ROLES` "İleride"ye; `retrieval.ts` oradan çıktı | Aynı sınıftan elle kopya, sessiz düşme; kapsam genişlemez | § "İleride" |
 | Sapma satırı (`retrieval.ts`) sürüm 6 notu | Kayıt | § "Uygulamadaki sapmalar" |
 | Durum: sürüm 6 satırı ve TL kararı (çapalı satırlar değişmedi) | Kayıt | Durum |
+
+## Sürüm 6 → 7 değişiklikleri (taslak)
+
+| Değişiklik | Neden | Madde |
+|---|---|---|
+| Yeni adım 3i: yedi yer (üç elle kopya liste, guardrail tür listesi ve dalları, webhook varsayılanı, iki In / Out dizisi); hedef üretilen dizi ya da `Exclude`; sıra `rank` / `enumMap`; sabit tam liste testi yok | reviewer bulguları (EN2 1–3g); TL kararı "EN2'de adım 3i (Önerilen)" | Adımlar › 3i (yer tablosu, kanıt, test planı) |
+| Yeni adım 7c: ADR-098 ek 3 ve ADR-094 ek 8 kapsam notları (metin planda) | Denetmen notu: "S18a 0 ihlal" kanıtı değer listeleri için eksik; docs/10 S18a satırı da daraltılır (3i commit'inde) | Adımlar › 7c; 3i › Belge |
+| Kanıt: kopyada ekleme denemesi (A / B / C); (C)'de yeni değerler seçeneklerde görünüyor | Yöntem 7b ile aynı | 3i › Kanıt |
+| `webhooks-panel.test.tsx`'teki sabit tam liste bulgusu ve düzeltmesi | 3h dersinin tekrarı; kopyada ölçüldü | 3i › Kanıt, Test planı |
+| K11 ve K12 verilen kararlar (K12: "Hepsi, üretilen diziden (Önerilen)") | Kayıt | TL kararları; 3i webhook satırı |
+| İleride listesinden üç yer çıktı | 3i'ye alındı | § "İleride" |
+| Sıra: … 7b → 3i → 7c; Durum: sürüm 7 satırı (düzeltme commit'leri 88ab6808, ba729d60; 3i yeniden ölçümü HEAD ba729d60'ta) | Kayıt | Sıra; Durum; 3i › Yerler |
