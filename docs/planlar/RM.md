@@ -1,8 +1,12 @@
 # RM — Asistan başına arama kipi (`auto` / `routed`): selamlaşmada doküman araması yok
 
-**Durum: sürüm 1 (2026-11-24). TL onaylı; denetmen tasarım kapısı bekliyor.** TL kararları (2026-11-24, soru kartı):
-K1 "Kalsın (Önerilen)", K2 "Kısa model çağrısı (Önerilen)", K4 "routed (Önerilen)", K9 "Kaynağı değiştiren commit'ler
-(Önerilen)"; K3, K5, K6, K7, K8 "Hepsi kabul (Önerilen)".
+**Durum: sürüm 2 (2026-11-24). Sürüm 1 @ 533cc2c1 ŞARTLI UYGUN (`docs/denetim/2026-11-24-rm-tasarim.md`); yedi şart
+(§ "Şart → madde (sürüm 1 kaydı)") ve denetmenin dört önerisi işlendi; TL'ye gösterilecek, denetmen tasarım kapısı (2.
+tur) bekliyor.** TL kararları — sürüm 1 (2026-11-24, soru kartı): K1 "Kalsın (Önerilen)", K2 "Kısa model çağrısı
+(Önerilen)", K4 "routed (Önerilen)", K9 "Kaynağı değiştiren commit'ler (Önerilen)"; K3, K5, K6, K7, K8 "Hepsi kabul
+(Önerilen)". Sürüm 1 kaydının şartlarına (2026-11-24): şart 1 "İlk araç turu bitene kadar metni tut (Önerilen)"; şart 4
+"Şablon talimatını düzelt (Önerilen)"; K9 "Evet, kalıcı kural (Önerilen)" (kural `team-workflow`'a yöneticiden ayrı
+anayasa değişikliği olarak girer). TL onayı (sürüm 2): —
 
 - **Kaynak / TL isteği (aynen):** "ben bir agent'a merhaba dediğimde bile rag yapıyor neden?" · "bu konu da langchain
   kullanıyoruz zaten, ona uygun şekikde auto, routed, şeklinde ayıralım bence."
@@ -34,7 +38,17 @@ K1 "Kalsın (Önerilen)", K2 "Kısa model çağrısı (Önerilen)", K4 "routed (
 - `backend/modules/harness/domain/subtask.py::narrowed`: alt görevde `prefetch_search=False, require_sources=False`.
 - `GENERAL_ASSISTANT` (yalnızca `calculate`) `prefetch_search=False`; `DOCUMENT_ASSISTANT` varsayılanla (açık).
 - Arama aracının açıklaması `backend/modules/harness/services/toolbox.py` `search_documents`: "... Her soruda önce bunu
-  kullan." `DOCUMENT_ASSISTANT` talimatı: "Cevap vermeden önce search_documents ile ilgili dokümanlarda ara."
+  kullan." `DOCUMENT_ASSISTANT` talimatı: "Cevap vermeden önce search_documents ile ilgili dokümanlarda ara." Aynı cümle
+  kök şablonda: `catalog/general-document.yaml` (sürüm 2) talimatının ilk maddesi; katalogdaki öteki şablonlarda ve
+  `catalog/harness/system.md`'de "önce ara" yok (`system.md`: "Bilgi bir araçtan … gelebiliyorsa önce aracı çağır").
+  Şablondan kurulan asistan talimatı kopyalar; şablonun yeni sürümü yalnızca `available_update` bildirimi doğurur,
+  uygulanması kurumun kararıdır ve sonuç taslaktır (`studio/domain/template_update.py`, SK, ADR-080).
+- Akış kapısı: `run_layers.py::stream_graph` metin parçasını yalnızca `r.grounded()` doğruyken akıtır; ön arama
+  atlanan turlar `r.recovered` (DBOS kurtarması; önceki adımlar `restore_trail` ile araç iletilerinden geri yüklenir) ve
+  `r.sub.resuming` (alt görev / alt asistan devamı) (`engine.py::_prefetch` koşulu).
+- Sihirbazda radyo grubu bileşeni yok: `frontend/src/components/ui/` altında `radio-group.tsx` yok; üçlü seçim elle
+  yazılmış (`features/assistants/components/wizard/mcp-picker.tsx` `role="radiogroup"`; benzerleri
+  `avatar-picker.tsx`, `api-connect-form.tsx`). `radix-ui` (`frontend/package.json`) ve `shadcn` CLI kurulu.
 
 **Kaynak koruması iki yerde, iki farklı kuralla (ölçülen tutarsızlık):**
 - Akış: `backend/modules/harness/services/run_layers.py::RunState.grounded` — dayanaklı sayılan adım önekleri
@@ -89,7 +103,8 @@ Emsal (TA): kapalı / varsayılan bayrak `to_dict`'e girmez (`code_network`, `br
 test_code_network_needs_code_exec_and_keeps_old_fingerprints`, `tests/modules/studio/test_voice_channel.py`.
 Alanın dokunduğu yerler (browser emsaliyle sayıldı): `studio/contract/definition.py` (alan, `to_dict`, `from_dict`,
 `validated`), `studio/domain/template_export.py`, `apps/portal_api/api/studio/schemas.py::DefinitionIO`, şablon
-yükleyicisi `studio/adapters/catalog_files.py` (`parse_template`, `from_dict` yolu), ön yüz `features/assistants`
+kuralı `studio/domain/template_rules.py::parse_template` (`Definition.from_dict(raw).validated(...)`; dosyaları
+`studio/adapters/catalog_files.py::load_catalog` okuyup ona verir), ön yüz `features/assistants`
 (`schemas.ts`, `wizard-values.ts`, `lifecycle.ts`, `components/lifecycle/diff-view.tsx`, `assistant-wizard.tsx`).
 Dış API (`apps/agent_service/api/*`) tanım alanı göstermez (aranıp bulunmadı).
 
@@ -100,9 +115,9 @@ olmasını ister (eksik ya da bilinmeyen anahtarda servis açılmaz).
 
 ## Hazır çözüm notu (§6, §6.1)
 
-Web belgelerine bu oturumda erişim yoktu; aşağıdaki LangChain / LangGraph belge iddiaları görev özetindeki önceki
-araştırmadandır ve **denetmen birincil kaynaktan (WebFetch) doğrular**. Kurulu paketten doğrulananlar dosya adıyla
-yazıldı.
+Sürüm 1'de web belgelerine erişim yoktu; LangChain / LangGraph belge iddialarını (agentic RAG, routing deseni) ve
+Ollama uyumluluk sayfasını denetmen birincil kaynaktan doğruladı (`docs/denetim/2026-11-24-rm-tasarim.md` › Birincil
+kaynaktan doğrulanan yetenek iddiaları). Kurulu paketten doğrulananlar dosya adıyla yazıldı.
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
@@ -110,6 +125,7 @@ yazıldı.
 | `routed`: aramanın gerekip gerekmediğine ucuz ön karar | (a) `LLMToolSelectorMiddleware` (`langchain/agents/middleware/tool_selection.py`); (b) koşullu arama için hazır ara katman; (c) anlamsal yönlendirici paketi (semantic-router vb.); (d) gömme benzerliği + eşik (bilgi katmanının arama puanı ya da örnek cümleler); (e) aynı modelle kısa EVET / HAYIR sınıflaması (LangGraph "routing" iş akışı deseni) | **(e), K2'de seçenekleriyle.** (a) reddedildi: her model çağrısından önce koşar (`wrap_model_call` / `awrap_model_call`), seçimi `model.with_structured_output(schema)` ile ister (satır 409, 476) — `GatewayChatModel.bind_tools` `tool_choice`'u düşürdüğü için yapısal çıktı zorlanamaz; yalnızca **süzer, zorlamaz**: arama aracı seçilse de küçük model çağırmayabilir, yani uydurma riskini (ön aramanın varlık sebebi) kapatmaz; ayrıca bağlı sistem araçlarının ADR-048 seçimine karışır. (b) yok: kurulu `langchain/agents/middleware/` listesinde koşullu arama ara katmanı yok (`context_editing`, `file_search`, `human_in_the_loop`, `model_call_limit`, `model_fallback`, `model_retry`, `pii`, `provider_tool_search`, `shell_tool`, `summarization`, `todo`, `tool_call_limit`, `tool_emulator`, `tool_error`, `tool_retry`, `tool_selection`). (c) §8'de yok, yeni bağımlılık TL onayı ister; (e) aynı işi yığınla yapıyor → önerilmez. (d) K2 alternatifi: arama puanının anlamı yerelde (yeniden sıralayıcı yok, RRF) ve sunucuda (yeniden sıralayıcı) farklı, takip sorusunu ("peki 10 yıl için?") bağlamsız ölçer, bilgi katmanı sözleşmesi değişir. (e): mevcut model geçidi, müşterinin anahtarı, rol adı; yerel denemede 12/12, ~0,6 sn. |
 | `routed`'da arama eylemi: ön arama mı, ilk turda zorunlu araç mı | `ModelRequest.tool_choice` + `request.override(tool_choice=...)` ile `wrap_model_call` (kurulu: `langchain/agents/middleware/types.py` `ModelRequest.tool_choice`, `override`); bugünkü `ToolSetup.prefetch` | **Bugünkü ön arama (K3).** Zorunlu araç yerelde çalışmaz (Ollama `tool_choice`'u yok sayıyor, yukarıdaki deneme); sunucuda adlı araç desteği ölçülmedi; `GatewayChatModel`'in `tool_choice` politikasını değiştirmek (2026-10-31 `"any"` reddi) ayrı risk. Ön arama iki arka uçta da aynı çalışan, onaylı yapı. |
 | Yönlendirici cevabının ayrıştırılması | `with_structured_output` (zorlanamaz, yukarıda); `langchain_core.output_parsers` (`json`, `pydantic`, `string`, `list`, `xml` — boolean ayrıştırıcı kurulu değil; `BooleanOutputParser` yalnızca `base.py` belge örneğinde); `PydanticOutputParser` + biçim talimatı | **Tek kelime (EVET / HAYIR) ve katı karşılaştırma, kendi kodumuz (§6 adım 3, en küçük hâli).** JSON biçim talimatı 3 jetonluk cevabı 20+ jetona çıkarır ve aynı belirsizliği taşır; ayrıştırılamayan her cevap "ara" sayılır (güvenli yön). |
+| Yönlendirici cevabının sağlayıcı tarafında kısıtlanması | `response_format` (JSON kipi / `json_schema`) ile kısıtlı çözümleme; Ollama OpenAI uyumluluk sayfası `response_format`'ı destekliyor (denetmen doğruladı) | **Reddedildi.** `GatewayChatModel._body` `response_format`'ı gövdeye koymuyor (`gateway_model.py`; yalnızca `model`, `temperature`, `messages`, `max_tokens`, `metadata`, `user`, `tools`); Ç1'e göre bu sınıf çerçevenin bilmediği iki şeyi ekler (müşteri anahtarı, geçit hatası eşlemesi), onu yeni gövde alanıyla genişletmek ayrı iştir; sunucuda vLLM + LiteLLM üzerinden `json_schema` desteği bu depoda ölçülmedi; iki arka uçta farklı davranış riski. Tek kelime + katı karşılaştırma + belirsizde ara aynı güvenli yönü sağlar. |
 | Kipin değer kümesi | çıplak `str`; sözleşmede `StrEnum` | `modules/studio/contract` içinde `RetrievalMode(StrEnum)` (backend-gates: değer kümesi sözleşmede; harness studio sözleşmesinden alır, B2). |
 | Eşikler | kod sabiti; `infra/limits.toml` + `Limit` | `limits.toml` + `hisar_core.limits.Limit` + operatör konsolu ("chat" grubu): `retrieval_router_timeout_s`, `retrieval_router_history_messages` (Tasarım › Kısıtlar). |
 | Değerlendirme | yeni araç; `evals/engine_bench.py` + `evals/patterns/` (gerçek motor, sahte araç; UY emsali `run_fabrication.py`); `evals/assistants/hr-policy.yaml` (ürün yolu) | Mevcut iki altyapı; yeni bağımlılık yok. |
@@ -138,17 +154,22 @@ class Definition:
     sonrası okuma bozulmasın).
   - `validated`: değer kümesi dışı → `validation_error` 422; `search_documents` yoksa varsayılana indirgenir (anlamsız
     ayar saklanmaz ve parmak izini değiştirmez; `code_network` yalnızca `code_exec` iken emsali).
-  - `template_export`: varsayılan değilse şablona yazılır; şablon yükleyicisi `from_dict` yolundan okur.
-  - Portal şeması `DefinitionIO.retrieval_mode: Literal["auto", "routed", "always"] = <varsayılan>`; OpenAPI ve ön yüz
-    tipleri yeniden üretilir. Yeni hata kodu yok.
+  - `template_export`: varsayılan değilse şablona yazılır; şablon kuralı `template_rules.py::parse_template`
+    `from_dict` yolundan okur (şablon YAML'ı alanı taşıyabilir).
+  - Portal şeması `DefinitionIO.retrieval_mode: RetrievalMode = RetrievalMode.ROUTED` — sözleşmedeki enum doğrudan
+    (değer kümesi tek yerde; Pydantic enum'u OpenAPI'de `enum` olarak yazar); OpenAPI ve ön yüz tipleri yeniden
+    üretilir. Yeni hata kodu yok.
 - **harness** (`agent-engineer`): kip yürütmesi, yönlendirici, kaynak koruması. Studio sözleşmesinden `RetrievalMode`.
 - **platform (hisar_core)** + **infra** (`platform-engineer` + `devops`): iki kısıt anahtarı.
 - **knowledge** değişmez (`rag-engineer` danışılan: arama aracı ve sözleşmesi aynı).
 - **Dış API** (`/v1/chat/completions`, Agent Protocol, `/v1/runs`): alan ve şema değişmez. Değişen anlam:
   `metadata.not_found` yalnızca arama (ya da doküman okuma) koşmuş turda; aramasız turda `metadata.steps`'te
-  `search_documents`, `metadata.sources`'ta kaynak olmayabilir (bugün de geçerli değerler). docs/03 cümlesi
-  `public-api-engineer` onayıyla (adım 5). Yeni dış alan (ör. `metadata.retrieval`) **önerilmez**; ölçüm adım listesinden
-  okunur.
+  `search_documents`, `metadata.sources`'ta kaynak olmayabilir (bugün de geçerli değerler); aramasız turda sabit cevap
+  yerine model metni dış istemciye gider. Bu, dış alanın anlamını daraltır: **`public-api-engineer` onayı adım 3'ün
+  commit'inden önce** alınır (§11 Yetki); docs/03 › "Hata kodu değişiklikleri" (dış API sürüm notu, §17 madde 12)
+  tablosuna satır eklenip eklenmeyeceğine plan önceden karar vermez, onayda `public-api-engineer` karar verir; satır
+  eklenmezse gerekçesi onay raporunda yazılır ve yönetici kayda geçirir (adım 6). Yeni dış alan (ör.
+  `metadata.retrieval`) **önerilmez**; ölçüm adım listesinden okunur.
 
 ### Veri akışı (motor, `AgentEngine.run` sırası değişmez)
 
@@ -171,7 +192,11 @@ _start → _select_tools → _prompt → _fit_context → _checkpoint → _prefe
   "unparsed"])`.
   - Model: asistanın kendi rolü (`assistant.model`) — koşu zaten bu rolü kullandığı için kurumun takım izni garantidir;
     ayrı rol (`medium`) izinli olmayabilir. `GatewayChatModel`, müşterinin anahtarı (§7.6), aynı ADR-018 etiketi ve
-    Langfuse oturumu; `temperature 0`, `max_tokens` adlı sabit (`ROUTER_MAX_TOKENS = 3`), araçsız.
+    Langfuse oturumu; `temperature 0`, `max_tokens` adlı sabit (`ROUTER_MAX_TOKENS = 3`), araçsız. **Bağımlılık:**
+    3 jeton, modelin düşünme kipinin kapalı olmasına dayanır (sunucu `infra/models.toml` Qwen3.8 `--default-chat-
+    template-kwargs '{"enable_thinking": false}'`); düşünme açılırsa cevap kesilir, her karar `unparsed` → arama olur
+    (güvenli yön ama yönlendirici etkisizleşir). docs/07'ye yazılır; ölçüm raporu `reason` dağılımını, özellikle
+    `unparsed` oranını ayrı verir.
   - Girdi: yönlendirici talimatı (`ROUTER_PROMPT`, adlı sabit, emsal `context_summary.py::SUMMARY_PROMPT`; asistanın
     adı geçer, **asistan talimatı geçmez** — mühürlü ajanda sızma yolu yok) + son `retrieval_router_history_messages`
     kullanıcı / asistan iletisi (araç iletileri hariç, her biri `ROUTER_MESSAGE_CHARS = 500`, ön aramanın `[-500:]`
@@ -197,11 +222,34 @@ def ungrounded(assistant, steps, sources, *, attached: bool, decided: bool) -> b
   `RunState.grounded()` ve `finish_answer` bunu kullanır; iki kopya ve önek farkı kalkar (`assistant:` iki yerde de
   dayanaklı — bugünkü akış kuralı). `get_document` dahil: aramasız ama doküman okumaya çalışıp kaynaksız kalan cevap da
   uydurma riskidir; TL kararındaki "arama" bu ikisini kapsar (K6). `ALWAYS`'te arama her ilk turda koştuğu için davranış
-  bugünküyle aynı kalır.
+  bugünküyle aynı kalır. "Koştu" adımlardan okunur; kurtarılan koşuda önceki adımlar `restore_trail` ile geri geldiği
+  için ön arama bu koşuda tekrar koşmasa da sayılır.
+- **Akış: ilk araç turu bitene kadar metin tutulur (şart 1, TL kararı).** Tek kurala geçince koşuda henüz doküman
+  araması yokken `grounded()` doğru döner; `auto`'da model aynı iletide metin + `search_documents` çağrısı üretir, arama
+  kaynaksız dönerse akmış parçalar geri alınamazken son cevap `NOT_FOUND_ANSWER` olur. Kural (`RunState`, tek yer):
+  asistanda doküman okuma aracı (`DOCUMENT_READS`) varsa ve bu koşuda henüz doküman araması / okuması adımı yoksa,
+  **ilk model iletisinin metni o ileti bitene kadar akıtılmaz**:
+  - ileti araç çağrısıyla biterse tutulan metin akıtılmaz (cevap değil, araç öncesi söz); araç turu bitince sonraki
+    metin bugünkü `grounded()` kapısıyla akar (arama kaynaksızsa hiç akmaz, sabit cevap gelir);
+  - ileti araçsız biterse (selam) tutulan metin tek parça akıtılır (arama koşmadı → dayanak kuralı engellemez);
+  - koşuda doküman araması zaten varsa (`ALWAYS`, `routed` + EVET, geri yüklenen adımlar) tutma yok — bugünkü akış.
+  Tutma başlarken akışa bir kez mevcut `step_started` olayı `kind: "general"` ile yazılır (kurumun bekleme ifadesi,
+  `domain/wait.py` türü; yeni olay türü yok, araç adı yok); araç başlarsa bugünkü araç olayı. Ses kanalında ara cümle
+  bugünkü kuralla (`filler_after_s` içinde cevap gelmezse) söylenir. Kapsam: her kanal ve kip; kurtarılan koşu ve alt
+  görev / alt asistan devamı turları da aynı kurala girer (tutma koşuda henüz doküman araması yoksa). Mühürlü ajan
+  bugün de hiç akıtmaz (kanarya), değişmez. Bedeli: aramasız cevap akarak değil tek parça gelir (docs/07'ye yazılır).
 - **Arama aracı açıklaması ve yerleşik talimat** (`ai-quality` veto): `toolbox.py` "Her soruda önce bunu kullan." →
   "Kuruma özgü bilgi gerektiren her soruda önce bunu kullan; selamlaşma ve sohbet için gerekmez."; `DOCUMENT_ASSISTANT`
   talimatındaki "Cevap vermeden önce ... ara." aynı yönde. Kip bağımsız tek metin (açıklama kipe göre değişmez; aksi kip
   başına istem dalı olurdu). `auto`'da modelin karar yüzeyi budur; `ALWAYS` / `routed`'da ön arama zaten koşar.
+- **Kök şablon talimatı (şart 4, TL kararı; sahibi `platform-engineer`, veto `ai-quality`):** `catalog/general-document.yaml`
+  ilk maddesi "Cevap vermeden önce search_documents ile ilgili dokümanlarda ara." → "Bilgi soran her soruda cevap
+  vermeden önce search_documents ile ilgili dokümanlarda ara; selamlaşma ve sohbette arama." (son metin `ai-quality`
+  incelemesinde); `version: 2` → `3`. Aksi hâlde güçlü model yönlendirici HAYIR dese de aracı talimatla "merhaba"da
+  kendisi çağırabilir ve arama kaynaksız dönerse sabit "bulunamadı" geri gelir. **Mevcut asistanların kopyalanmış
+  talimatı değişmez:** şablondan kurulmuş asistanlar yalnızca `available_update` bildirimi görür; uygulamak kurumun
+  kararıdır, sonuç taslaktır ve yayın kurumun kuralıyla (değerlendirme şartı dahil). Bu, ölçüm setinde "şablon talimatlı
+  asistan × chat" senaryosuyla ayrıca ölçülür (adım 8).
 
 ### Kısıtlar (`infra/limits.toml`, `[tenant]`; panel: operatör konsolu "chat")
 
@@ -217,13 +265,17 @@ seçilirse bunlara ek `retrieval_route_min_score` (yüzde, ölçülen değer ön
 
 ③ Yetenekler › yerleşik araçlarda **Doküman araması** seçiliyken altında "Arama kipi" kartı (yeni
 `frontend/src/features/assistants/components/wizard/retrieval-card.tsx`; `step-behavior.tsx` 247 satır, büyütülmez):
-radyo grubu (shadcn `RadioGroup`, react-hook-form):
+radyo grubu — yeni `frontend/src/components/ui/radio-group.tsx` (shadcn CLI `npx shadcn add radio-group`, kurulu
+`shadcn` ve `radix-ui` ile; **yeni bağımlılık yok**, `package.json` / kilit değişmez; `cn` içe aktarımı proje kuralına
+göre `"cn"`), react-hook-form ile:
 - **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol, sorunun dokümanlarda arama gerektirip gerektirmediğine karar
   verir. Selamlaşma ve sohbette arama yapılmaz."
 - **Model karar versin** (`auto`) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük modelde aramadan
   cevap verebilir."
 - **Her soruda ara** (`always`, K1 kalırsa) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
-Önerilen seçenek varsayılan kipe göre etiketlenir (K4). Yaşam döngüsü farkında "Arama kipi" satırı. Operatör konsolunda
+Önerilen seçenek varsayılan kipe göre etiketlenir (K4). Yaşam döngüsü farkında "Arama kipi" satırı. Elle yazılmış
+radyo kopyaları (`mcp-picker.tsx`, `avatar-picker.tsx`, `api-connect-form.tsx`) bu planda taşınmaz (kapsam; yeni kart
+dördüncü kopya olmaz, ortak bileşeni kullanır). Operatör konsolunda
 iki kısıtın etiketi (`labels.ts`).
 
 ### Desen (§5) ve yerleşim
@@ -250,6 +302,8 @@ iki kısıtın etiketi (`labels.ts`).
 - **Kaynak korumasının değişmesi (madde 4 şüphesi, "testi / korumayı gevşetmek"):** koruma kaldırılmıyor; yalnızca
   aramanın koşmadığı turda, korunacak bir doküman iddiası olmadığı için uygulanmıyor (TL kararı). Aramasız turda uydurma
   riski ayrıca ölçülür (`ai-quality`, veto). İki kopya tek kurala iner (kopya ölçüsü §4.2.7).
+- **İlk araç turunda metni tutmak (madde 3 şüphesi):** kanal / asistan özel durumu değil, bugünkü akış kapısının
+  (`grounded()`) yeni kuralla tutarlı kalması için tek yerde koşul; son cevap ile akışın aynı kararı vermesi kök nedendir.
 - **Zaman aşımı (madde 4 şüphesi):** büyütme değil, dış çağrının zorunlu sınırı ("zaman aşımısız dış çağrı yok"),
   kısıt anahtarı; aşımda bugünkü davranışa düşülür.
 
@@ -258,8 +312,13 @@ iki kısıtın etiketi (`labels.ts`).
 - **Varsayılan kip (K4):** öneri `routed`. Saklı tanımlarda anahtar yok → `routed` okunur; `to_dict` varsayılanı yazmaz →
   **hiçbir sürümün parmak izi değişmez**, değerlendirme "eskidi" görünmez. Davranış değişir: yeniden yayın gerekmeden
   bütün belgeli asistanlar selama aramasız cevap verir. Bu bir platform davranış değişikliğidir (harness sürümü gibi
-  parmak izinde değildir); docs/07'ye tarihle yazılır. `always` (K1) isteyen asistan açıkça seçer (anahtar yazılır,
-  o asistanın parmak izi değişir — bilinçli değişiklik).
+  parmak izinde değildir). `always` (K1) isteyen asistan açıkça seçer (anahtar yazılır, o asistanın parmak izi değişir —
+  bilinçli değişiklik).
+- **Sonucun açık kaydı (denetmen önerisi):** TA emsalinde varsayılan eski davranışa eşitti; burada değil. Parmak izi
+  eşitliği artık "aynı çalışan içerik" demek değildir: `require_eval` / `min_eval_score` kuralı olan kurumlarda son
+  değerlendirme `always` davranışıyla koşmuş olduğu hâlde güncel görünür (ADR-043'ün amacı). TL bunu K4'te bilerek seçti.
+  docs/07 › Arama kipi tarihli kayıtta bu sonuç açıkça yazılır; docs/03 › Asistan tanımı alanlarında "anahtar yok =
+  `routed` (2026-11-24'ten; öncesi her ilk turda arama)" belirtilir.
 - **Göç:** yok. Veri değişmiyor; JSONB'deki eksik anahtar varsayılan demektir. Geri alma: eski kod bilinmeyen anahtarı
   okumaz (`from_dict` yok sayar), açıkça seçilmiş kip yeniden kaydedilene kadar sözlükte kalır.
 - **Yerel 14B ile sunucu güçlü modeli:** `auto` küçük modelde uydurma riskini taşır (docs/07 "yılda 2,5 gün"); `routed`
@@ -273,106 +332,147 @@ iki kısıtın etiketi (`labels.ts`).
 |---|---|---|
 | `backend/modules/studio/contract/definition.py`, `contract/__init__.py` | `RetrievalMode`, alan, `to_dict` / `from_dict` / `validated` | 1 |
 | `backend/modules/studio/domain/template_export.py` | alanın şablona aktarımı | 1 |
-| `backend/apps/portal_api/api/studio/schemas.py` | `DefinitionIO.retrieval_mode` | 1 |
-| `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` | `npm run gen:api` (üretilen, K9) | 1 |
-| `backend/tests/modules/studio/test_retrieval_mode.py` (yeni), `backend/tests/portal_api/api/` studio testi | birim + API | 1 |
+| `backend/apps/portal_api/api/studio/schemas.py` | `DefinitionIO.retrieval_mode: RetrievalMode` | 1 |
+| `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` | `npm run gen:api` (üretilen; K9 kuralı) | 1 |
+| `backend/tests/modules/studio/test_retrieval_mode.py` (yeni), `backend/tests/contracts/studio/test_definitions.py`, `backend/tests/portal_api/api/` studio testi | birim, kullanıcı tarafı sözleşme, API | 1 |
 | `backend/hisar_core/limits/catalog.py`, `backend/modules/platform/domain/limits_admin.py` | iki `Limit`, `BOUNDS`, "chat" grubu | 2 |
-| `infra/limits.toml` | iki satır, yorumlu | 2 |
-| `backend/modules/harness/domain/grounding.py` (yeni), `services/run_layers.py`, `services/run_result.py` | tek kural + "arama koştuysa" | 3 |
+| `infra/limits.toml` | iki satır, yorumlu (K9 kuralı) | 2 |
+| `backend/modules/harness/domain/grounding.py` (yeni), `services/run_layers.py`, `services/run_result.py` | tek kural, "arama koştuysa", ilk araç turunda metni tutma | 3 |
 | `backend/modules/harness/domain/assistant.py`, `domain/subtask.py`, `services/engine.py`, `services/retrieval_router.py` (yeni), `services/toolbox.py` | kip, yönlendirici, açıklama | 4 |
-| `backend/tests/modules/harness/test_grounding.py`, `test_retrieval_router.py` (yeni), `test_agent_runner.py`, `test_subtask.py` | birim, motor | 3, 4 |
-| `frontend/src/features/assistants/**`, `frontend/src/lib/limits/labels.ts`, `frontend/src/locales/en/*.json` | kart, şema, değerler, fark, etiket | 6 |
-| `evals/patterns/run_retrieval.py` (yeni), `evals/patterns/scenarios_retrieval.yaml` (yeni), `evals/assistants/{hr-policy.yaml,run_eval.py,README.md}` | ölçüm seti | 7 |
-| `infra/Makefile` | `eval-retrieval` hedefi | 8 |
-| docs/03, docs/07, docs/10, docs/11 | belge | 1, 2, 3, 4, 5, 6 |
+| `backend/tests/modules/harness/test_grounding.py`, `test_retrieval_router.py` (yeni), `test_agent_runner.py`, `test_subtask.py` | birim, motor, akış | 3, 4 |
+| `catalog/general-document.yaml` | talimat maddesi, `version: 3` | 5 |
+| docs/03 › dış API `metadata.not_found` paragrafı (ve onaya göre sürüm notu satırı) | dış anlam | 6 |
+| `frontend/src/components/ui/radio-group.tsx` (yeni, shadcn CLI), `frontend/src/features/assistants/**`, `frontend/src/lib/limits/labels.ts`, `frontend/src/locales/en/*.json` | radyo bileşeni, kart, şema, değerler, fark, etiket | 7 |
+| `evals/patterns/run_retrieval.py` (yeni), `evals/patterns/scenarios_retrieval.yaml` (yeni), `evals/assistants/{hr-policy.yaml,run_eval.py,README.md}` | ölçüm seti | 8 |
+| `infra/Makefile` | `eval-retrieval` hedefi | 9 |
+| docs/03 (portal), docs/07, docs/10, docs/11 | belge | 1, 2, 3, 4, 7 |
 
 ## Adımlar (adım başı commit)
 
-Sıra: sözleşme ve kısıt önce, tüketici sonra. Adım 6, adım 1'den sonra 3–5 ile aynı aşamada paralel yürüyebilir (dosya
-kesişmesi yok). Göç yok (göç başı ataması gerekmez).
+Sıra: sözleşme ve kısıt önce, tüketici sonra. Adım 7, adım 1'den sonra 3–6 ile aynı aşamada paralel yürüyebilir (dosya
+kesişmesi yok). Göç yok (göç başı ataması gerekmez). Commit sahipliği K9 kuralına göre (üretilen dosya ve bağlı anahtar
+satırı, kaynağı değiştiren sahibin commit'inde).
 
 1. **studio sözleşmesi ve portal şeması — `platform-engineer`** (danışılan: `agent-engineer` tüketici;
    `frontend-engineer` üretilen tipler).
    - Dosyalar: tablo › adım 1. `RetrievalMode` sözleşmeden dışa açılır.
-   - Test (birim, API): `test_retrieval_mode.py` — varsayılan sözlüğe girmez; saklı anahtarsız sözlük → `from_dict` →
+   - Test (birim): `test_retrieval_mode.py` — varsayılan sözlüğe girmez; saklı anahtarsız sözlük → `from_dict` →
      `to_dict` aynı sözlük ve aynı `fingerprint` (sabit özet değeriyle); `catalog/*.yaml` şablonlarının hepsi için
      parmak izi değişmez; açık `auto` / `always` gidip gelir ve parmak izi değişir; değer kümesi dışı → 422;
-     `search_documents` yokken varsayılana iner; `template_export` varsayılan dışını yazar. Portal API: taslak kaydı alanı
-     kabul eder ve döner, geçersiz değer 422, mutlu yol + yetkisiz + çapraz kiracı mevcut studio API testlerinin
-     deseniyle. `test_openapi_contract` yeşil (gen:api).
-   - Belge: docs/03 › Asistan tanımı alanları (`browser` maddesinin yanına `retrieval_mode` maddesi: değerler,
-     varsayılan, sözlükte yokken anlamı).
+     `search_documents` yokken varsayılana iner; `template_export` varsayılan dışını yazar; `parse_template` YAML'daki
+     alanı okur.
+   - Test (sözleşme, kullanıcı tarafı — şart 3): `tests/contracts/studio/test_definitions.py` modül belgesindeki
+     "Kullanıcı tarafı" listesine harness maddesi ve testi: harness `Definition.retrieval_mode`'a ve `RetrievalMode`
+     değerlerine (`auto`, `routed`, `always`) dayanır; anahtar yokken `ROUTED`; saklı bilinmeyen değerde `ROUTED`;
+     `search_documents` yokken doğrulanmış tanımda varsayılan. Sahte ve Postgres kapsamında aynı test (dizinin deseni).
+   - Test (API): taslak kaydı alanı kabul eder ve döner, geçersiz değer 422, mutlu yol + yetkisiz + çapraz kiracı mevcut
+     studio API testlerinin deseniyle. `test_openapi_contract` yeşil (gen:api).
+   - Belge: docs/03 › Asistan tanımı alanları (`browser` maddesinin yanına `retrieval_mode`: değerler, varsayılan,
+     "anahtar yok = `routed` (2026-11-24'ten; öncesi her ilk turda arama)").
    - Koşan testler: studio + studio sözleşme + harness (sözleşme kullanıcısı) + mimari (§9 "Sözleşmenin kendisi").
-2. **Kısıt anahtarları — `platform-engineer` (`Limit`, `BOUNDS`, `GROUPS`, docs/11) + `devops` (`infra/limits.toml`);
-   tek commit (K9).**
+2. **Kısıt anahtarları — `platform-engineer` (`Limit`, `BOUNDS`, `GROUPS`, docs/11; commit) + `devops`
+   (`infra/limits.toml` satırları); tek commit, K9 kuralı.**
    - Test: `tests/core/test_limits_defaults.py` yeşil (katalog = dosya); operatör konsolu API testinde iki anahtar
      "chat" grubunda.
    - Belge: docs/11 (iki satır: kapsam `tenant`, önerilen varsayılan, anlam, uygulama noktası `harness/services/
      retrieval_router.py`).
    - İşletim: yeni kısıt anahtarı → `make up-app` (bütün uygulama servisleri yeniden kurulur, §7.10).
-3. **Kaynak koruması tek kural + "yalnızca arama koştuysa" — `agent-engineer`** (veto: `ai-quality`; danışılan:
-   `rag-engineer`).
-   - Dosyalar: `domain/grounding.py`, `run_layers.py::RunState.grounded`, `run_result.py::finish_answer`.
+3. **Kaynak koruması tek kural, "yalnızca arama koştuysa", ilk araç turunda metni tutma — `agent-engineer`** (veto:
+   `ai-quality`; danışılan: `rag-engineer`). **Commit'ten önce `public-api-engineer` onayı** (şart 2): dış
+   `metadata.not_found` anlamının daralması ve aramasız turda model metninin dışarı gitmesi; onay raporu sürüm notu
+   satırı kararını da içerir (adım 6 uygular).
+   - Dosyalar: `domain/grounding.py`, `run_layers.py` (`RunState.grounded`, tutma durumu, `stream_graph`),
+     `run_result.py::finish_answer`.
    - Test (birim): `test_grounding.py` — arama koşmadı + kaynak yok → sabit cevap yok; arama koştu + kaynak yok →
      `NOT_FOUND_ANSWER` / `NO_COLLECTIONS_ANSWER`; başarısız arama → sabit cevap; yalnızca `get_document` başarısız →
      sabit cevap; `list_documents` / `calculate` / `mcp:` / `assistant:` / `sub_task:` başarılı → yok; ek ve onay turu
-     → yok. Motor testi (`test_agent_runner.py`): akış ile son cevap aynı kararı verir (alt asistan cevabı akışta akıp
-     sonda değişmez — bugünkü tutarsızlığın testi). Mevcut `test_prefetch_search_grounds_model_before_first_call`
-     (`NOT_FOUND_ANSWER` beklentisi) yeşil kalır: o testte arama koşuyor.
-   - Belge: docs/07 › "Kaynaksız cevap" (koşul: arama / doküman okuması koşmuşsa).
-   - Bu adım tek başına görünür davranışı değiştirmez: kip yokken ön arama her ilk turda koşmaya devam eder.
+     → yok.
+   - Test (motor ve akış, `test_agent_runner.py`; şart 1): akış ile son cevap her durumda aynı kararı verir:
+     (a) **aynı iletide metin + `search_documents` çağrısı, arama kaynaksız** → hiçbir `delta` olayı akmaz, `done`
+     cevabı `NOT_FOUND_ANSWER`; (b) aynı iletide metin + arama, kaynaklı → araç öncesi metin akmaz, sonraki cevap akar;
+     (c) araçsız ilk ileti (selam) → metin tek parça akar, `done` ile aynı, sabit cevap yok; (d) tutma başlarken bir
+     `step_started` (`kind: "general"`) olayı, araç adı yok; (e) **kurtarılan koşu** (`recovering`, checkpoint'te ön
+     arama adımı var) → geri yüklenen adımla arama "koştu" sayılır, kaynaksızsa akış ve son cevap sabit "bulunamadı";
+     checkpoint'te arama yoksa tutma kuralı uygulanır; (f) **alt görev / alt asistan devamı** (`sub.resuming`) aynı iki
+     durum; (g) alt asistan cevabı akışta akıp sonda değişmez (bugünkü önek tutarsızlığı); (h) mühürlü ajanda akış
+     yok (değişmez). Mevcut `test_prefetch_search_grounds_model_before_first_call` (`NOT_FOUND_ANSWER`) yeşil kalır: o
+     testte arama koşuyor.
+   - Belge: docs/07 › "Kaynaksız cevap" (koşul: arama / doküman okuması koşmuşsa) ve akış kuralı (ilk araç turu bitene
+     kadar tutma, aramasız cevabın tek parça gelmesi, bekleme ifadesi).
+   - **Görünür değişiklik:** bu adımla, kip gelmeden de (ön arama her ilk turda koşarken) şunlar değişir: (1) aramanın
+     koşmadığı turlarda sabit "bulunamadı" uygulanmaz — kurtarılan koşu ve alt görev / alt asistan devamında
+     checkpoint'te arama adımı yoksa bugün sabit cevap gelirken artık model metni gider; (2) doküman araçlı asistanda
+     koşuda arama yokken ilk model iletisi akmaz, tek parça gelir; (3) alt asistandan gelen cevap sonda "bulunamadı" ile
+     değişmez. Bunlar yukarıdaki (e)–(g) testleriyle sabitlenir.
 4. **Arama kipi ve yönlendirici — `agent-engineer`** (veto: `ai-quality` — `ROUTER_PROMPT`, araç açıklaması, yerleşik
-   talimat; danışılan: `rag-engineer`; dış yüz değişmediği `public-api-engineer`'a bildirilir).
+   talimat; danışılan: `rag-engineer`; `public-api-engineer`'a dış şemanın değişmediği bildirilir).
    - Dosyalar: tablo › adım 4.
    - Test (birim, sahte port; iç fonksiyon mock'lanmaz, `ScriptedModel` / sahte `ModelGateway`):
-     `test_retrieval_router.py` — HAYIR → arama yok; EVET → ön arama; boş / anlaşılmaz → arama; zaman aşımı (kısıtla
-     küçük değer) → arama, `reason=timeout`; geçit `AppError` → arama, `reason=error`; yalnızca son N kullanıcı /
-     asistan iletisi ve 500 karakter gider, araç iletisi gitmez; mühürlü asistanda asistan talimatı gövdede yok;
-     kullanım `usage`'a eklenir; log satırında içerik yok (caplog). Motor (`test_agent_runner.py`): `auto` → ilk model
-     çağrısından önce arama yok, adım listesinde `search_documents` yok, "merhaba" cevabı aynen döner (sabit
-     "bulunamadı" değil); `auto` + model aracı çağırır + kaynak yok → `NOT_FOUND_ANSWER`; `routed` + HAYIR → aynı
-     `auto` sonucu, yönlendirici çağrısı tek; `routed` + EVET → bugünkü ön arama dizisi (`prefetch-` çağrısı, akış
-     olayları); `always` → bugünkü davranış (mevcut ön arama testleri bu kiple); onay devamı / kurtarmada yönlendirici
-     çağrılmaz; alt görev (`narrowed`) `AUTO`. `test_subtask.py` beklentisi aynı. Varsayılan kip değiştiği için
-     `DOCUMENT_ASSISTANT` kullanan mevcut motor testleri, ön aramayı beklediği yerde kipi açıkça `ALWAYS` verir ya da
-     sahte modele yönlendirici cevabı eklenir (test gevşetilmez; beklenti kipe bağlanır).
-   - Belge: docs/07 › "Ön arama" bölümü "Arama kipi" olur (üç kip, yönlendirici, güvenli yön, iki kısıt, 14B notu,
-     tarih); satır 293 ("ön arama da aynı olayı yazar") kipe bağlanır; Yerleşik asistanlar tablosuna kip sütunu.
-5. **Dış API belgesi — `public-api-engineer`** (yüzeyin sahibi `agent-engineer`).
+     `test_retrieval_router.py` — HAYIR → arama yok; EVET → ön arama; boş / anlaşılmaz / kesik ("HAY") → arama,
+     `reason=unparsed`; zaman aşımı (kısıtla küçük değer) → arama, `reason=timeout`; geçit `AppError` → arama,
+     `reason=error`; yalnızca son N kullanıcı / asistan iletisi ve 500 karakter gider, araç iletisi gitmez; mühürlü
+     asistanda asistan talimatı gövdede yok; `max_tokens` = `ROUTER_MAX_TOKENS`; kullanım `usage`'a eklenir; log
+     satırında içerik yok (caplog). Motor (`test_agent_runner.py`): `auto` → ilk model çağrısından önce arama yok,
+     adım listesinde `search_documents` yok, "merhaba" cevabı aynen döner; `auto` + model aracı çağırır + kaynak yok →
+     `NOT_FOUND_ANSWER`; `routed` + HAYIR → aynı `auto` sonucu, yönlendirici çağrısı tek; `routed` + EVET → bugünkü ön
+     arama dizisi (`prefetch-` çağrısı, akış olayları, tutma yok); `always` → bugünkü davranış (mevcut ön arama testleri
+     bu kiple); onay devamı / kurtarmada yönlendirici çağrılmaz; alt görev (`narrowed`) `AUTO`. `test_subtask.py`
+     beklentisi aynı. Varsayılan kip değiştiği için `DOCUMENT_ASSISTANT` kullanan mevcut motor testleri, ön aramayı
+     beklediği yerde kipi açıkça `ALWAYS` verir ya da sahte modele yönlendirici cevabı eklenir (test gevşetilmez;
+     beklenti kipe bağlanır).
+   - Belge: docs/07 › "Ön arama" bölümü "Arama kipi" olur (üç kip, yönlendirici, güvenli yön, iki kısıt,
+     `ROUTER_MAX_TOKENS` ↔ `enable_thinking: false` bağımlılığı, 14B notu, K4'ün tarihli sonucu ve ADR-043 etkisi);
+     satır 293 ("ön arama da aynı olayı yazar") kipe bağlanır; Yerleşik asistanlar tablosuna kip sütunu.
+5. **Kök şablon talimatı — `platform-engineer`** (veto: `ai-quality`; şart 4).
+   - Dosya: `catalog/general-document.yaml` (talimatın ilk maddesi, `version: 3`).
+   - Test: şablon kataloğu testleri yeşil (`load_catalog` / `parse_template`); adım 1'in "şablonların parmak izi"
+     testi bu şablonda sürüm artışıyla güncellenmez: test tanım sözlüğünün eski / yeni kod arasında aynı olduğunu
+     ölçer, talimat değişikliği şablonun kendi yeni içeriğidir; `available_update` bildirimi sözleşme testinde
+     (`test_definitions.py` şablon güncellemesi maddesi) mevcut davranışla.
+   - Belge: `catalog/README.md` gerekiyorsa (şablon sürümü notu); docs/07 › Arama kipi'nde "mevcut asistanların
+     kopyalanmış talimatı değişmez; şablon güncellemesi kurumun kararı" cümlesi (adım 4 belgesine eklenir, adım 5
+     commit'inde).
+6. **Dış API belgesi — `public-api-engineer`** (yüzeyin sahibi `agent-engineer`; onay adım 3'ten önce alındı).
    - docs/03 › agent-service hata / `metadata` paragrafı: "dayanak bulunamadığında `metadata.not_found`" → "doküman
      araması ya da okuması koştuğu hâlde dayanak bulunamadığında"; aramasız turda `steps` / `sources` boş olabilir notu.
-     Şema, alan, hata kodu ve HTTP durumu değişmez → "Hata kodu değişiklikleri" tablosuna satır yok.
-   - Test: dış sözleşme testi gerekmez (şema aynı); adım 4'ün motor testleri yanıt gövdesini (`completion`) doğrular.
-6. **Sihirbaz ve panel etiketi — `frontend-engineer`** (adım 1'den sonra).
-   - Dosyalar: `retrieval-card.tsx` (yeni), `step-capabilities.tsx` (kartı yerleştirme), `schemas.ts` (zod enum),
-     `wizard-values.ts`, `assistant-wizard.tsx` (yeni asistan varsayılanı), `lifecycle.ts` + `diff-view.tsx` (fark
-     satırı), `lib/limits/labels.ts` (iki kısıt), çeviri. Ortak yardımcılar: `FormField`, `t()` / `k()`; tasarım
-     `docs/design-dna.md` tokenleri.
+     "Hata kodu değişiklikleri" (sürüm notu) satırı: onaydaki karara göre eklenir; eklenmezse gerekçe onay raporunda
+     ve kayıtta.
+   - Test: dış sözleşme testi gerekmez (şema aynı); adım 3 ve 4'ün motor testleri yanıt gövdesini (`completion`)
+     doğrular.
+7. **Sihirbaz, radyo bileşeni ve panel etiketi — `frontend-engineer`** (adım 1'den sonra).
+   - Dosyalar: `components/ui/radio-group.tsx` (yeni; shadcn CLI, kurulu `radix-ui`; `git diff package.json
+     package-lock.json` boş — şart 5), `retrieval-card.tsx` (yeni), `step-capabilities.tsx` (kartı yerleştirme),
+     `schemas.ts` (zod enum), `wizard-values.ts`, `assistant-wizard.tsx` (yeni asistan varsayılanı), `lifecycle.ts` +
+     `diff-view.tsx` (fark satırı), `lib/limits/labels.ts` (iki kısıt), çeviri. Ortak yardımcılar: `FormField`,
+     `t()` / `k()`; tasarım `docs/design-dna.md` tokenleri.
    - Test (vitest): kart yalnızca Doküman araması seçiliyken görünür; seçim forma yazılır ve gövdeye gider; eski taslak
-     (alan yok) varsayılanla açılır; fark görünümünde satır; şema testleri. `architecture.test.ts`,
-     `code-standard.test.ts`, `i18n-keys.test.ts` yeşil.
+     (alan yok) varsayılanla açılır; klavyeyle seçim (radyo grubu ok tuşları); fark görünümünde satır; şema testleri.
+     `architecture.test.ts`, `code-standard.test.ts`, `i18n-keys.test.ts` yeşil.
    - Görsel doğrulama: tarayıcıda sihirbaz ③ Yetenekler, masaüstü + mobil ekran görüntüsü; operatör konsolu kısıt
      satırları.
    - Belge: docs/10 › ③ Yetenekler (Arama kipi kartı, metinleri, varsayılan).
-7. **Ölçüm seti — `ai-quality`** (adım 4'ten sonra; koşmaz, yalnızca hazırlar).
+8. **Ölçüm seti — `ai-quality`** (adım 4 ve 5'ten sonra; koşmaz, yalnızca hazırlar; **inceleme `reviewer`**, şart 7).
    - `evals/patterns/run_retrieval.py` (UY emsali, `engine_bench`): gerçek model + gerçek motor, sahte arama aracı
      (`evals/search/corpus`'tan sabit parçalar), kip × senaryo × tekrar. Senaryo türleri: `chat` (selam, hal hatır,
      teşekkür, biçim isteği, genel yazma isteği), `fact` (kuruma özgü, aranmalı), `follow` (iki turlu takip sorusu),
-     `trap` (kuruma özgü görünen ama dokümanda olmayan; uydurmamalı). Ölçülenler: `chat`'te arama oranı ve sabit
-     "bulunamadı" oranı (hedef 0), `fact` / `follow`'da arama oranı (aramadan cevap = kusur), aramasız cevaplarda
-     uydurma (yargıç güçlü model; UY gibi gerekçeli), süre (yönlendirici payı ayrı), jeton. Rapor
-     `evals/reports/<tarih>-patterns-retrieval.md`, içerik loglanmaz.
+     `trap` (kuruma özgü görünen ama dokümanda olmayan; uydurmamalı). Talimat ekseni: yalın talimat ve **şablon
+     talimatı** (`catalog/general-document.yaml`'ın yeni sürümü ile sürüm 2'si) — "şablon talimatlı asistan × chat"
+     senaryoları (şart 4) her kipte. Ölçülenler: `chat`'te arama oranı ve sabit "bulunamadı" oranı (hedef 0), `fact` /
+     `follow`'da arama oranı (aramadan cevap = kusur), aramasız cevaplarda uydurma (yargıç güçlü model; UY gibi
+     gerekçeli), süre (yönlendirici payı ayrı), jeton, yönlendirici `reason` dağılımı (`unparsed` oranı ayrı satır).
+     Rapor `evals/reports/<tarih>-patterns-retrieval.md`, içerik loglanmaz.
    - `evals/assistants/hr-policy.yaml`: `kind: chat` senaryoları (en az 8; beklenen: adımlarda `search_documents` yok,
      `metadata.sources` boş, `not_found` yok); var olan `fact` / `calc` / `refuse` senaryolarına "arama koştu" ölçütü
      (`run_eval.py` `metadata.steps`'ten okur). Eşikler (veto alanı) `ai-quality` tarafından sette yazılır.
    - `evals/assistants/README.md` ve `evals/` belge satırları.
-   - Test: `backend/tests/test_eval_patterns.py` deseni (set biçimi, betik içe aktarılabilir) — dosya `test-engineer`'ın
-     ise ekleme onunla (danışılan).
-8. **Ölçüm hedefi — `devops`.** `infra/Makefile` `eval-retrieval: ## Arama kipi ölçümü (RM) ... [r=3] [mode=auto|routed|always]`.
+   - Test: `backend/tests/test_eval_patterns.py` deseni (set biçimi, betik içe aktarılabilir) — dosya `test-engineer`'ın;
+     ekleme onunla (danışılan).
+9. **Ölçüm hedefi — `devops`.** `infra/Makefile` `eval-retrieval: ## Arama kipi ölçümü (RM) ... [r=3] [mode=auto|routed|always]`.
    Test: `make help` satırı; CI ruff `../infra` temiz.
 
-Sonra: `reviewer` (bütün adımlar), `ai-quality` incelemesi (adım 3, 4, 7 — veto), `public-api-engineer` onayı (adım 4'ün
-dış yüze etkisizliği ve adım 5), öz-kontrol (§13), `auditor` teslim kapısı. E2E planlanmadı (TL istemedikçe).
+Sonra: `reviewer` (bütün adımlar, adım 8 dahil), `ai-quality` veto incelemesi (adım 3, 4, 5 — kendi yazdığı adım 8 hariç,
+şart 7), `public-api-engineer` onayı (adım 3'ün commit'inden önce; adım 6), öz-kontrol (§13), `auditor` teslim kapısı.
+E2E planlanmadı (TL istemedikçe).
 
 ## Anayasa / ADR etkisi
 
@@ -392,13 +492,15 @@ dış yüze etkisizliği ve adım 5), öz-kontrol (§13), `auditor` teslim kapı
 - **Ön yüz (`frontend-gates`):** `npm run gen:api` sonrası `git diff --exit-code` üretilen tipler; `npx tsc -b
   --noEmit`; `npm run lint`; `npx prettier --check src e2e`; `npx vitest run`; `npm audit --omit=dev --audit-level=high`.
 - **Yerel elle doğrulama (ölçüm değil, işlev):** `make up-app` sonrası portal API'si ile İK asistanında "merhaba"
-  (`routed`) → `steps` boş, `sources` boş, cevap selam; "yıllık izin kaç gün?" → `search_documents` adımı ve kaynak;
+  (`routed`) → `steps` boş, `sources` boş, cevap selam (akışta tek parça, öncesinde bekleme ifadesi); "yıllık izin kaç gün?" → `search_documents` adımı ve kaynak;
   `always` seçilince bugünkü davranış. Sihirbaz ekran görüntüsü.
 - **Ölçüm (TL, sunucuda güçlü modelle, push ve dağıtımdan sonra; yerelde yok):** `make eval-retrieval r=3` üç kip;
   `make eval-assistant t=hr-policy` varsayılan kipte (ve K7'ye göre `auto` / `always`). Kabul (öneri, `ai-quality`
   kesinleştirir): `chat`'te arama ve sabit "bulunamadı" 0; `fact` / `follow`'da varsayılan kipin arama oranı ve doğruluk
   `always`'ten kötü değil; `trap`'te uydurma artmıyor; yönlendirici p95 ölçülür. Sonuca göre: kısıtların önerilen
-  varsayılanı, varsayılan kip ve talimat metni ayrı küçük planla güncellenir ("düzeltme sonra").
+  varsayılanı, varsayılan kip ve talimat metni ayrı küçük planla güncellenir ("düzeltme sonra"). Rapor yönlendirici
+  `reason` dağılımını ve `unparsed` oranını ayrı verir (yüksekse `ROUTER_MAX_TOKENS` / düşünme kipi incelenir); "şablon
+  talimatlı asistan × chat" sonucu ayrı satır.
 - **Teslim kapısı:** `auditor`, aşama sonunda, push'tan önce; `git diff <plan-sha> -- docs/planlar/RM.md` boş.
 
 ## TL kararları / soruları
@@ -440,10 +542,14 @@ dış yüze etkisizliği ve adım 5), öz-kontrol (§13), `auditor` teslim kapı
 - **K9 — İki sahipli tek commit (süreç boşluğu).** Adım 1'de üretilen OpenAPI / tip dosyaları `frontend/` altında
   (`frontend-engineer` yolu) ama `test_openapi_contract` şemayla aynı commit'te olmalarını istiyor; adım 2'de
   `infra/limits.toml` (`devops`) ile `Limit` kataloğu (`platform-engineer`) `test_limits_defaults` yüzünden aynı commit'te
-  olmalı. Öneri: **şemayı / anahtarı değiştiren sahip üretilen dosyaları yeniden üretir ve commit'i atar; `limits.toml`
-  satırını `devops` yazar, commit'i `platform-engineer` her iki yolu adıyla vererek atar; ikisi de raporda plan maddesi
-  olarak görünür.** Alternatif: `team-workflow` matrisine "üretilen dosya ve tek anahtar satırı, kaynağı değiştiren
-  sahibin commit'inde" kuralı (`.claude/` değişikliği: TL onayı + anayasa değişikliği incelemesi, ayrı iş).
+  olmalı. **TL kararı (sürüm 1: "Kaynağı değiştiren commit'ler (Önerilen)"; şart kaydının boşluk notuna: "Evet, kalıcı
+  kural (Önerilen)"):** kural `.claude/skills/team-workflow` › üretilen dosya ve bağlı anahtar satırı maddesi olarak
+  yöneticiden ayrı anayasa değişikliğiyle (TL onayı + anayasa değişikliği incelemesi) girer; bu plan o kurala uyar —
+  şemayı / anahtarı değiştiren sahip üretilen dosyaları yeniden üretir ve commit'i atar; `limits.toml` satırını `devops`
+  yazar, commit'i `platform-engineer` iki yolu adıyla vererek atar. Kural yürürlüğe girmeden adım 1 ve 2'nin commit'i
+  atılmaz (teslim kapısı commit sahipliğini bu kurala göre ölçer). Rol dosyalarındaki çelişki
+  (`.claude/agents/devops.md` "`limits.toml` + `catalog.py` birlikte", `.claude/agents/platform-engineer.md`
+  `limits.toml`'u devops'a veriyor) aynı anayasa değişikliğinde giderilir; bu planın kapsamı değildir.
 
 ## İzleme
 
@@ -454,17 +560,39 @@ dış yüze etkisizliği ve adım 5), öz-kontrol (§13), `auditor` teslim kapı
 | `auto`: model araç çağrısıyla karar verir | Veri akışı › AUTO; araç açıklaması; adım 4 testleri |
 | `routed`: ucuz ön süzgeç, gerekiyorsa ön arama ya da zorunlu araç | `RetrievalRouter`; K2, K3; adım 4 |
 | `always` kalır mı — TL sorusu, öneriyle | K1 |
-| Sabit "bulunamadı" yalnızca arama koşmuş turda | Tasarım › kaynak koruması tek kural; adım 3; adım 5 (docs/03); K6 |
-| Eşikler parametrik, panel, ölçülen değer önerilen varsayılan | Tasarım › Kısıtlar; adım 2, 6 (etiket); Doğrulama › ölçüm sonrası güncelleme |
-| Ölçüm sunucuda güçlü modelle, sonda; yerelde yok | Doğrulama › Ölçüm; adım 7 (yalnızca hazırlar), 8 |
+| Sabit "bulunamadı" yalnızca arama koşmuş turda | Tasarım › kaynak koruması tek kural; adım 3; adım 6 (docs/03); K6 |
+| Eşikler parametrik, panel, ölçülen değer önerilen varsayılan | Tasarım › Kısıtlar; adım 2, 7 (etiket); Doğrulama › ölçüm sonrası güncelleme |
+| Ölçüm sunucuda güçlü modelle, sonda; yerelde yok | Doğrulama › Ölçüm; adım 8 (yalnızca hazırlar), 9 |
 | Yeni kütüphane yok; anlamsal yönlendirici §8'de yok | Hazır çözüm notu (c); K2 |
 | Hazır çözüm notu, kurulu sürümler ve kaynakta doğrulama | Hazır çözüm notu; Bugün › kurulu sürümler, yetenek denemesi |
 | Yama şüphesi | Tasarım › "Yama değildir, çünkü …" |
 | Test planı (§9) | Adımlar › her adımın Test satırı; Doğrulama |
-| Belgeler: docs/07, docs/03 (dış yanıt), docs/10, docs/11 | Adım 1, 3, 4 (docs/07, docs/03 portal), 5 (docs/03 dış), 6 (docs/10), 2 (docs/11) |
+| Belgeler: docs/07, docs/03 (dış yanıt), docs/10, docs/11 | Adım 1 (docs/03 portal), 3, 4, 5 (docs/07), 6 (docs/03 dış), 7 (docs/10), 2 (docs/11) |
 | Göç ve parmak izi; varsayılan değer parmak izini değiştirmesin (TA `Definition.browser` emsali) | Tasarım › Mevcut asistanlar, parmak izi; adım 1 testleri |
 | Mevcut asistanlar hangi kipte | K4 |
 | Yerel 14B ile sunucu güçlü model farkı | Bugün › yetenek denemesi; Tasarım › 14B / güçlü model |
 | İş sahiplere göre bölünsün | Adımlar (sahip başına); K9 |
-| `public-api-engineer` onayı (dış yanıt / `sources`) | Tasarım › Dış API; adım 5 |
-| `ai-quality` veto (aramayı atlayıp uydurmama seti) | Adım 3, 4 (veto), 7 |
+| `public-api-engineer` onayı (dış yanıt / `sources`) | Tasarım › Dış API; adım 3 (commit öncesi onay); adım 6 |
+| `ai-quality` veto (aramayı atlayıp uydurmama seti) | Adım 3, 4, 5 (veto), 8 (yazar; inceleme `reviewer`) |
+| TL (şart 1): "İlk araç turu bitene kadar metni tut (Önerilen)" | Tasarım › Akış: ilk araç turu; adım 3 testleri (a)–(h), "Görünür değişiklik" |
+| TL (şart 4): "Şablon talimatını düzelt (Önerilen)" | Tasarım › Kök şablon talimatı; adım 5; adım 8 talimat ekseni |
+| TL (K9): "Evet, kalıcı kural (Önerilen)" | K9; Adımlar giriş paragrafı; adım 1, 2 |
+
+## Şart → madde (sürüm 1 kaydı)
+
+Kayıt: `docs/denetim/2026-11-24-rm-tasarim.md` (sürüm 1 @ 533cc2c1, ŞARTLI UYGUN).
+
+| Şart / öneri | Karşılayan madde |
+|---|---|
+| 1 — `auto`'da akış ile son cevap tutarlılığı; kurtarılan / alt görev devamı; adım 3 cümlesi | TL kararı "metni tut": Tasarım › "Akış: ilk araç turu bitene kadar metin tutulur"; adım 3 Test (motor ve akış) (a)–(h); adım 3 "Görünür değişiklik" (eski "görünür davranışı değiştirmez" cümlesi kaldırıldı); docs/07 belge satırı |
+| 2 — `public-api-engineer` onayının zamanı ve sürüm notu | Tasarım › Dış API (onay adım 3 commit'inden önce, sürüm notu kararı onayda); adım 3 başlığı; adım 6; "Sonra" paragrafı |
+| 3 — kullanıcı tarafı sözleşme testi | Adım 1 › Test (sözleşme, kullanıcı tarafı) `tests/contracts/studio/test_definitions.py`; dosya listesi |
+| 4 — şablondaki "önce ara" talimatı | TL kararı (a): Tasarım › Kök şablon talimatı; adım 5 (`platform-engineer`, veto `ai-quality`, `version: 3`, kopyalanmış talimat değişmez); adım 8 "şablon talimatlı asistan × chat"; Bugün › şablon satırı |
+| 5 — radyo grubu bileşeni | Tasarım › Sihirbaz (`components/ui/radio-group.tsx`, shadcn CLI, kurulu `radix-ui`, yeni bağımlılık yok); dosya listesi; adım 7; Bugün › radyo satırı |
+| 6 — hazır çözüm notunda `response_format` | Hazır çözüm notu › "Yönlendirici cevabının sağlayıcı tarafında kısıtlanması" satırı |
+| 7 — `ai-quality` kendi adımını incelemesin | Adım 8 başlığı (inceleme `reviewer`); "Sonra" paragrafı (veto 3, 4, 5); İzleme |
+| Öneri — K4 sonucu docs/07 ve docs/03'e | Tasarım › "Sonucun açık kaydı"; adım 1 belge (docs/03); adım 4 belge (docs/07) |
+| Öneri — `DefinitionIO`'da `RetrievalMode` | Tasarım › Modüller (`DefinitionIO.retrieval_mode: RetrievalMode`); dosya listesi |
+| Öneri — `parse_template` yolu | Bugün › tanımın saklanması (`studio/domain/template_rules.py::parse_template`); Tasarım › `template_export` satırı; adım 1 testi |
+| Öneri — `ROUTER_MAX_TOKENS` ↔ `enable_thinking`, `unparsed` oranı | Tasarım › `RetrievalRouter` › Model (bağımlılık); adım 4 Test (`unparsed`, kesik cevap) ve belge; adım 8 ölçülenler; Doğrulama › Ölçüm |
+| Boşluk — K9 iki sahipli commit | K9 (TL kararı, `team-workflow` kuralı yöneticiden ayrı anayasa değişikliğiyle) |
