@@ -4321,6 +4321,28 @@ dosyaya taşınır; `digest` ya da `json_values` stdlib dışı ya da IO taşıy
 
 ---
 
+**ADR-094 ek 8 (2026-11-24, EN2 adım 7a — `docs/planlar/EN2.md` sürüm 3 @ `9f901cfb`, denetmen UYGUN:
+`docs/denetim/2026-11-24-en2-v3-tasarim.md`).** TL kararları (2026-11-24): K1 desen `--enum-values` + `enumMap` +
+`z.enum(xValues)`, K5 "Kapsamı genişlet", K7 S18 ayrı dosyada. Yeni ön yüz kuralı **S18 — üretilen değer kümesi
+tüketimi**:
+- **S18a (sonuç denemesi):** `typescript` derleyici API'siyle `tsconfig.app.json` ve `tsconfig.test.json` programları
+  kurulur; özel `CompilerHost` iki `*.gen.ts`'i bellekte değiştirir (her çok değerli dize birleşimine ve tek değerli adlı
+  şemaya `"zz__"`, `<ad>Values` dizilerine aynısı). Ortaya çıkan her tanı yalnızca bir `enumMap(…)(rows)` çağrısının
+  `rows` argümanında olabilir; dışarıdaki her tanı ihlaldir. Biçimden bağımsızdır (`Record`, `satisfies`, `as const` +
+  indeksleme, form `z.enum`, dar parametre, elle kopya tip). Taban anahtarı `dosya` + kapsayan tanım adı + tanı kodu.
+- **S18b (bekleyen raporu):** her `enumMap(values)<…>({…})` çağrısında değer kümesinde olmayan satır anahtarı
+  `it.todo("bekleyen: …")` olarak raporlanır (çıkış 0); teslim kapısında bekleyen 0 ya da planda değer adıyla ve
+  gerekçeyle yazılı (K4).
+- **Kapsam:** S18a test programını da derler (kaynak commit ölçütü `tsc -b` testleri derler); S18b ve sözdizimsel
+  kurallar test dosyalarını `scan.ts` hariç tutmalarıyla dışarıda bırakır.
+- **Taban ve boşaltma:** S18 kodu taşınmadan önce tabanla açılır (`frontend/src/baselines/s18-enum-trial.json`, adım 6);
+  taban yalnızca küçülür ve EN2 3a–3f'te boşalır (§15 madde 32). Kural ihlalli örnekle kırmızıyı da ölçer.
+- **Süre:** tam `tsc -b` ≈ 13 sn; S18 ayrı `frontend/src/enum-maps.test.ts`'te açık zaman aşımıyla (yerelde ve CI'da
+  ölçülür), `code-standard.test.ts` hızlı koşusu bozulmaz.
+Reddedilenler: sözdizimsel kural (EN2 sürüm 1; `as const` / form / parametre kaçtı); kuralı `code-standard.test.ts`
+içine koymak (her koşu yavaşlar). Geri dönüş: openapi-typescript `--enum-values` kalkarsa ya da derleyici API'si
+değişirse S18a yeniden tasarlanır (anayasa değişikliği).
+
 ## ADR-095 — Hata kodu kuralı: 502 / 503 / 504, değişiklik notu, dış API duyurusu boşluğu (DZ4, 2026-11-23)
 
 **Durum:** kabul (TL: "Hepsini yap sonra denetmene kontrol ettir . Bitene kadar tüm planı uygula ."; TL kararları
@@ -4550,4 +4572,3 @@ TL'nin "Aynı commit'te uyum" kararının kapsamı: yeni enum değerinin `Record
 `frontend/src/locales/en/*.json` karşılıklarını da kapsar (liste ek 1 metninde ve `team-workflow`'da aynı; ek 1'in listesi
 ek 2 düzeltme 2 ve 3 ile genişledi). Ölçüt: kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve
 `npx vitest run src/i18n-keys.test.ts` yeşil (`backend-gates`, `planner`, `auditor` madde 11).
-
