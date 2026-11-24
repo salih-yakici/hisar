@@ -41,9 +41,9 @@ const RETRIEVAL_MODE_ROWS = enumMap(retrievalModeValues)<{ rank: number; label: 
 })
 
 /** Sihirbazdaki seçenekler: değerlerden türer, `rank` sırasıyla (routed, auto, always). */
-export const RETRIEVAL_MODES = retrievalModeValues
-  .map((value) => ({ value, ...RETRIEVAL_MODE_ROWS[value] }))
-  .sort((a, b) => a.rank - b.rank)
+export const RETRIEVAL_MODES = Object.freeze(
+  retrievalModeValues.map((value) => ({ value, ...RETRIEVAL_MODE_ROWS[value] })).sort((a, b) => a.rank - b.rank)
+)
 
 /** Kipin okunur adı (fark görünümü); bilinmeyen değer olduğu gibi. */
 export const retrievalLabel = (mode: string) => RETRIEVAL_MODES.find((m) => m.value === mode)?.label ?? mode
