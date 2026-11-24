@@ -88,11 +88,11 @@ async def test_update_rebinds_collections_and_edits_definition(client, idp, worl
 
 
 async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
-    """RM: `definition.retrieval_mode` kaydedilir ve döner; anahtarsız tanım `routed`; küme dışı 422; üye
+    """RM: `definition.retrieval_mode` kaydedilir ve döner; anahtarsız tanım `always`; küme dışı 422; üye
     düzenleyemez (403), başka kurum göremez (404)."""
     t = await _setup(client, idp, world)
     a = await _create(client, [], publish=False)
-    assert a["definition"]["retrieval_mode"] == "routed"                     # şablonda anahtar yok
+    assert a["definition"]["retrieval_mode"] == "always"                     # şablonda anahtar yok
     d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "auto"}
     body = {"name": "x", "definition": d, "collection_ids": []}
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)

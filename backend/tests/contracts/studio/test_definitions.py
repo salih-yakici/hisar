@@ -16,8 +16,8 @@ Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve 
 
 Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
 - `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `routed`, `always`); anahtar yokken ve saklı değer
-  bilinmeyenken `ROUTED`; `search_documents` araçsız doğrulanmış tanımda varsayılan (`ROUTED`); açık kip kaydedilip
-  okunduğunda aynen döner.
+  bilinmeyenken `ALWAYS` (bugünkü davranış, K4); `search_documents` araçsız doğrulanmış tanımda varsayılan
+  (`ALWAYS`); açık `routed` / `auto` kaydedilip okunduğunda aynen döner.
 """
 from uuid import uuid4
 
@@ -153,15 +153,18 @@ async def test_retrieval_mode_for_harness(scope):
     owner = scope.actor()
     assert {m.value for m in RetrievalMode} == {"auto", "routed", "always"}
     assert Definition.from_dict({"model": "strong", "system_prompt": "x", "retrieval_mode": "gelecek"}).retrieval_mode \
-        is RetrievalMode.ROUTED                                             # saklı bilinmeyen değer
+        is RetrievalMode.ALWAYS                                             # saklı bilinmeyen değer
     async with made(scope) as m:
         a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
         m.track(scope.acme, a.id)
-        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED   # anahtar yok
+        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ALWAYS   # anahtar yok
         auto = Definition("strong", "Ara ve cevapla.", ("search_documents",), retrieval_mode=RetrievalMode.AUTO)
         await svc.update(owner, a.id, a.name, None, auto, [])
         assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.AUTO
-        no_search = Definition("strong", "Hesapla.", ("calculate",), retrieval_mode=RetrievalMode.ALWAYS)
-        u = await svc.update(owner, a.id, a.name, None, no_search, [])
-        assert u.definition.retrieval_mode is RetrievalMode.ROUTED
+        routed = Definition("strong", "Ara ve cevapla.", ("search_documents",), retrieval_mode=RetrievalMode.ROUTED)
+        await svc.update(owner, a.id, a.name, None, routed, [])
         assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED
+        no_search = Definition("strong", "Hesapla.", ("calculate",), retrieval_mode=RetrievalMode.AUTO)
+        u = await svc.update(owner, a.id, a.name, None, no_search, [])
+        assert u.definition.retrieval_mode is RetrievalMode.ALWAYS
+        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ALWAYS

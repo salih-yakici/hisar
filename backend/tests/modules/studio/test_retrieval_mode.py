@@ -1,5 +1,5 @@
-"""RM adım 1: asistan tanımında doküman araması kipi (`retrieval_mode`). Varsayılan (`routed`) sözlüğe yazılmaz;
-kayıtlı sürümlerin ve katalog şablonlarının parmak izi değişmez (TA `browser` deseni)."""
+"""RM adım 1: asistan tanımında doküman araması kipi (`retrieval_mode`). Varsayılan (`always`, bugünkü davranış;
+K4) sözlüğe yazılmaz; kayıtlı sürümlerin ve katalog şablonlarının parmak izi değişmez (TA `browser` deseni)."""
 from typing import cast
 
 import pytest
@@ -23,21 +23,27 @@ STORED_FINGERPRINT = "3a70c469f26f042e05b275f4e40192ed05311d2fc378bbb074c4bee1ca
 DOC = Definition("strong", "Dokümanlardan cevap ver.", ("search_documents",))
 
 
-def test_default_is_routed_and_not_written():
-    assert DEFAULT_RETRIEVAL_MODE is RetrievalMode.ROUTED
-    assert DOC.retrieval_mode is RetrievalMode.ROUTED
+def test_default_is_always_and_not_written():
+    assert DEFAULT_RETRIEVAL_MODE is RetrievalMode.ALWAYS
+    assert DOC.retrieval_mode is RetrievalMode.ALWAYS
     assert "retrieval_mode" not in DOC.to_dict()
     assert {m.value for m in RetrievalMode} == {"auto", "routed", "always"}
 
 
 def test_stored_definition_round_trips_with_same_fingerprint():
     d = Definition.from_dict(STORED)
-    assert d.retrieval_mode is RetrievalMode.ROUTED
+    assert d.retrieval_mode is RetrievalMode.ALWAYS
     assert d.to_dict() == STORED
     assert fingerprint(d, [COLLECTION]) == STORED_FINGERPRINT
 
 
-@pytest.mark.parametrize("mode", [RetrievalMode.AUTO, RetrievalMode.ALWAYS])
+def test_explicit_always_is_the_default_and_not_written():
+    d = Definition.from_dict({**STORED, "retrieval_mode": "always"}).validated(6)
+    assert d.retrieval_mode is RetrievalMode.ALWAYS and "retrieval_mode" not in d.to_dict()
+    assert fingerprint(d, [COLLECTION]) == STORED_FINGERPRINT
+
+
+@pytest.mark.parametrize("mode", [RetrievalMode.ROUTED, RetrievalMode.AUTO])
 def test_explicit_mode_round_trips_and_changes_fingerprint(mode):
     d = Definition.from_dict({**STORED, "retrieval_mode": mode.value}).validated(6)
     assert d.retrieval_mode is mode and d.to_dict()["retrieval_mode"] == mode.value
@@ -47,7 +53,7 @@ def test_explicit_mode_round_trips_and_changes_fingerprint(mode):
 
 @pytest.mark.parametrize("value", ["gelecek", "", None, 3])
 def test_unknown_stored_value_reads_as_default(value):
-    assert Definition.from_dict({**STORED, "retrieval_mode": value}).retrieval_mode is RetrievalMode.ROUTED
+    assert Definition.from_dict({**STORED, "retrieval_mode": value}).retrieval_mode is RetrievalMode.ALWAYS
 
 
 def test_value_outside_the_set_is_rejected():
@@ -58,8 +64,8 @@ def test_value_outside_the_set_is_rejected():
 
 
 def test_without_search_documents_mode_falls_back_to_default():
-    d = Definition("strong", "Talimat", ("calculate",), retrieval_mode=RetrievalMode.ALWAYS).validated(6)
-    assert d.retrieval_mode is RetrievalMode.ROUTED and "retrieval_mode" not in d.to_dict()
+    d = Definition("strong", "Talimat", ("calculate",), retrieval_mode=RetrievalMode.AUTO).validated(6)
+    assert d.retrieval_mode is RetrievalMode.ALWAYS and "retrieval_mode" not in d.to_dict()
 
 
 def test_catalog_templates_keep_their_definition_dict():
@@ -69,7 +75,7 @@ def test_catalog_templates_keep_their_definition_dict():
     for slug, t in templates.items():
         raw = yaml.safe_load((CATALOG / f"{slug}.yaml").read_text(encoding="utf-8"))
         assert "retrieval_mode" not in raw, slug
-        assert t.definition.retrieval_mode is RetrievalMode.ROUTED
+        assert t.definition.retrieval_mode is RetrievalMode.ALWAYS
         assert "retrieval_mode" not in t.definition.to_dict(), slug
 
 
@@ -83,5 +89,5 @@ def test_template_export_writes_only_non_default():
 
 def test_parse_template_reads_the_field():
     raw = {"slug": "belge-kip", "name": "Belge", "description": "Açıklama", "model": "strong",
-           "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": "always"}
-    assert parse_template(raw, max_tools=6, known_skills=set()).definition.retrieval_mode is RetrievalMode.ALWAYS
+           "tools": ["search_documents"], "system_prompt": "Talimat", "retrieval_mode": "routed"}
+    assert parse_template(raw, max_tools=6, known_skills=set()).definition.retrieval_mode is RetrievalMode.ROUTED

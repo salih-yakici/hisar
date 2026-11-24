@@ -6387,7 +6387,7 @@ export interface components {
              * @default false
              */
             planning: boolean;
-            /** @default routed */
+            /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Skills */
             skills?: string[];

@@ -5088,7 +5088,7 @@
           },
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
-            "default": "routed"
+            "default": "always"
           },
           "skills": {
             "items": {
