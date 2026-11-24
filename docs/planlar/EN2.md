@@ -2,6 +2,13 @@
 
 **Durum: sürüm 5 (2026-11-24). Sürüm 4'ün iki şartı ve iki önerisi işlendi; TL kararı K10. TL'ye gösterilecek,
 denetmen tasarım kapısı (5. tur) bekliyor. Adım 3g ve 7b bu sürümün UYGUN kararını bekler.**
+- **Sürüm 6 (2026-11-24).** TL kararı (2026-11-24): "Adım 3h ekle (Önerilen)".
+  - Yeni adım 3h: `features/assistants/retrieval.ts` `RETRIEVAL_MODES` → `enumMap`. Sebep: 7b kanıt denemesi
+    (`docs/planlar/EN2-anayasa-7b.md` § 1) ekleme senaryosu (C)'de `retrieval.test.ts`'in kırmızı olduğunu gösterdi.
+  - "İleride" listesine `features/users/roles.ts` `ROLES` eklendi.
+  - Sürüm 5 @ 46998d0d UYGUN (`docs/denetim/2026-11-24-en2-v5-tasarim.md`, kayıt baaa0f22). Adım 3g @ 8002faa8:
+    S18 tabanı silindi, `enum-maps.test.ts` 0 ihlal / 0 todo.
+  - Denetmen tasarım kapısı (6. tur) bekliyor. Adım 3h ve 7b bu sürümün UYGUN kararını bekler.
 - Sürüm 4 @ de679a2e ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v4-tasarim.md`). İki şart: null gerekçesi
   düzeltilecekti, `tsconfig.node.json` strict olacaktı. İşlendikleri yer: § "Sürüm 4 → 5". Sürüm 4'ün kendi kararı
   K9: "Yardımcı null satırı istemesin (Önerilen)".
@@ -469,7 +476,7 @@ Gerekçe (§7.9):
 
 ## Adımlar (adım başı commit)
 
-**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 3g → 7b. Uygulanan sıra için bkz. § "Uygulamadaki sapmalar".
+**Sıra:** 1 → 2 → 7a → 5 → 6 → 3a → 3b → 3c → 3d → 3e → 3f → 3g → 3h → 7b. Uygulanan sıra için bkz. § "Uygulamadaki sapmalar".
 
 S18 önce gelir: bugünkü ihlaller tabana yazılır, her grup kendi satırlarını siler (§15, taban yalnızca küçülür).
 Böylece her grup commit'inin ilerlemesi makineyle ölçülür. Sürüm 1'deki adım 4 (B / C) gruplara katıldı.
@@ -647,7 +654,45 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 - Görsel: çağrı ayrıntısı (kalite listesi; "Değerlendirilmedi" dalı), çağrı listesi süzgeçleri, kayıt ayrıntısı
   duygu süzgeci.
 
-**Adım 7b — kapalı listenin daralması (anayasa değişikliği, adım 3g'den sonra).**
+**Adım 3h — arama kipi seçenekleri desende (sürüm 6; TL kararı "Adım 3h ekle (Önerilen)").** Sahip: frontend-engineer.
+- **Neden:** 7b kanıt denemesi (HEAD 8002faa8 kopyası) `RetrievalMode`'a değer eklenince kaynak commit'inde (C) şunu
+  gösterdi:
+  - `tsc -b`, `i18n-keys` ve `enum-maps` yeşil;
+  - ama `features/assistants/retrieval.test.ts` kırmızı.
+
+  `RETRIEVAL_MODES: readonly { value: RetrievalMode; … }[]` elle yazılmış bir değer listesidir; testi `openapi.json` ile
+  küme eşitliği ister. Ön yüz önce davranamaz (yeni değer listede `TS2322`), kaynak önce davranınca test kırılır. Bu,
+  ek 2 düzeltme 2'nin `Record` çıkmazının test düzeyindeki karşılığıdır. S18a görmez, çünkü kırılma derlemede değil
+  (`docs/planlar/EN2-anayasa-7b.md` § 1).
+- **Dosyalar:**
+  - `frontend/src/features/assistants/retrieval.ts`:
+    - `RETRIEVAL_MODE_ROWS = enumMap(retrievalModeValues)<{ rank: number; label: string; help: string }>({ routed, auto, always })`;
+    - `RETRIEVAL_MODES = retrievalModeValues.map((value) => ({ value, ...RETRIEVAL_MODE_ROWS[value] })).sort((a, b) => a.rank - b.rank)`.
+    - Sihirbaz sırası (`routed`, `auto`, `always`) `rank`'la korunur.
+    - `DEFAULT_RETRIEVAL_MODE`, `RECOMMENDED_RETRIEVAL_MODE` ve `retrievalLabel` aynı kalır.
+  - `frontend/src/features/assistants/retrieval.test.ts`: `openapi.json` küme eşitliği yerine desen testi. Seçenekler
+    `retrievalModeValues` ile aynı, sıra `rank`'tan. Varsayılan / önerilen denetimleri ve `DefinitionIO.retrieval_mode`
+    varsayılan eşitliği kalır. Ölçümde test değiştirilmeden de yeşildi; desen testi, kaynağı dosyadan okumak yerine
+    üretilen diziye bağlar.
+  - `docs/10-portal-tasarim.md`: değişiklik gerekmez (S9 metni `enumMap` desenini zaten anlatıyor).
+- **Kanıt** (oturum kopyasında ön ölçüm, HEAD 8002faa8 + yukarıdaki değişiklik; kapı `tsc -b` +
+  `vitest run src/i18n-keys.test.ts src/enum-maps.test.ts src/features/{assistants,users,auth}`; kaynak değişikliği
+  `openapi.json` / `ops-openapi.json` + `--enum-values` ile yeniden üretim):
+
+  | Senaryo | `tsc -b` | vitest |
+  |---|---|---|
+  | 3h tabanı (değer değişikliği yok) | 0 | 0 (85 passed; `retrieval-card.test.tsx` klavye sırası testi yeşil) |
+  | (A) önce kaynak (`RetrievalMode` += `hybrid`, `Role` += `auditor`), satır yok | 2: yalnızca `enumMap` satırları `TS2345` (`retrieval.ts`, `user-menu.tsx`, `users-panel.test.tsx`) | 0 |
+  | (B) önce ön yüz (satırlar + `locales/en` çevirileri), kaynak değişmeden | 0 | 0, 2 todo (`RETRIEVAL_MODE_ROWS.hybrid`, `ROLE_LABEL.auditor`) |
+  | (C) ardından kaynak | 0 | 0, 0 todo |
+
+- **Test:**
+  - `npx tsc -b --noEmit` → 0;
+  - `npx vitest run src/features/assistants src/enum-maps.test.ts src/i18n-keys.test.ts` → 0, 0 todo;
+  - ortak kapı.
+- **Görsel:** asistan sihirbazı › arama kipi kartı (sıra, "Önerilen" rozeti, klavyeyle seçim).
+
+**Adım 7b — kapalı listenin daralması (anayasa değişikliği, adım 3h'den sonra).**
 - Taslak: planner, `docs/planlar/EN2-anayasa-7b.md`.
 - Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi.
 - İçerik:
@@ -682,7 +727,7 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 
 - **7a (adım 5'ten önce):** ADR-094 ek 8 (S18), ANAYASA §4.2 › Kod standardı tablosu, §15.32 satırı. docs/10 bu
   adımda yok; frontend-engineer adım 1 / 6 / 3a commit'lerinde yazar (sürüm 2 şartı 1).
-- **7b (adım 3g'den sonra):**
+- **7b (adım 3h'den sonra):**
   - ADR-098 ek 3: kapalı liste daralır; enum ekleme / kaldırma sırası; B1.
   - Ek 1 ile ek 2 düzeltme, düzeltme 2 ve düzeltme 3'teki ilgili cümleler "ek 3 ile daraldı" işaretini alır.
   - Süreç metinleri güncellenir.
@@ -733,7 +778,7 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
 | 7a'nın yeri | 1 → 2 → 7a | 7a @ 6b2b84e1, adım 1 (5f5b8296) ve 2'den (a42210e1) önce commit'lendi | Etkisiz. 7a yalnızca anayasa / ADR metni, kod içermez. Kuralın amacı (S18 tanımı adım 5'ten önce yürürlükte) korundu; 7a anayasa incelemesi 2. tur UYGUN @ 16d4e5f6, adım 5'ten önce |
 | 7a taslak dosyası | `docs/planlar/EN2-anayasa-7a.md` (planner taslağı) | Taslak dosyası yazılmadı; metin doğrudan ADR / ANAYASA'ya, anayasa incelemesiyle (2 tur) girdi | Süreç sapması; kayıt olarak yazılır. 7b'de taslak dosyası yazılır (`docs/planlar/EN2-anayasa-7b.md`) |
 | Kaldırma anlambilimi | Ön ölçüm dosya başına (api ve ops ayrı) | `enumRemovalBreaks`, aynı kümenin üretilen her kopyasını (api + ops, birleşim ve `<ad>Values`, küme eşitliğiyle) birlikte değiştirir (yönetici kararı, 0bafeeb0) | Doğru olan budur: aynı sunucu enum'u iki dosyayı da besler. Sonuç: `Role=member` + `RetrievalMode=routed` 14 değil 13 + 5 yer; ör. `routes/ops/templates/$slug.tsx` iki kopya birlikte daraldığı için kırılmaz. 7b'deki planlayıcı maddesi bu anlambilimle yazılır |
-| `features/assistants/retrieval.ts` | 3c dosya listesinde | Dokunulmadı | `RETRIEVAL_MODES` seçenek listesinin openapi eşitliği `retrieval.test.ts`'te denetleniyor; S18a kırmıyor. E sınıfında elle kopya olarak kalır; aşağıdaki "İleride" notuna eklendi |
+| `features/assistants/retrieval.ts` | 3c dosya listesinde | Dokunulmadı | `RETRIEVAL_MODES` seçenek listesinin openapi eşitliği `retrieval.test.ts`'te denetleniyor; S18a kırmıyor. E sınıfında elle kopya olarak kalır; aşağıdaki "İleride" notuna eklendi. **Sürüm 6:** kanıt denemesi ekleme (C)'de testin kırmızı olduğunu gösterdi; adım 3h ile kapanır |
 | 3f kısmi | taban 3f'te silinir | 1 anahtar ve 4 yer kaldı (null'lı satır içi kümeler) | Yeni adım 3g; K9 |
 
 ## İleride (ayrı iş; EN2 kapsamı genişlemez)
@@ -744,7 +789,9 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   - `CollectionAccess` tipi;
   - skills araç kapsamı listesi;
   - `features/ops/components/tenants-panel.tsx` `FILTERS`;
-  - ayrıca `features/assistants/retrieval.ts` `RETRIEVAL_MODES` (test eşitliğiyle korunuyor).
+  - `features/users/roles.ts` `ROLES` (`{ value: Role; … }[]`): yeni rolde test kırılmıyor ama rol sessizce
+    listede yok (sürüm 6, 7b kanıt denemesinde görüldü).
+  - `features/assistants/retrieval.ts` `RETRIEVAL_MODES` bu listeden çıktı: sürüm 6'da adım 3h ile desene alındı.
 
   Bunlar "elle kopya kümesi" kural adayıyla (S18 › İleride) birlikte ayrı plan konusudur.
 - **`!` / `as` lint kuralı (TL kararı K10, EN2'den hemen sonra, ayrı küçük plan):**
@@ -843,3 +890,12 @@ biri önerilen seçenekle):
 | Öneri 1: test (b) yanında `MAP[alan!]` bilgi satırı | § "Null kuralı" › Test (b) |
 | Öneri 2: `Sentiment`'ın sorgu parametresinden türetilmesi DZ6'ya kadar geçici | § "İleride" › DZ6 |
 | Durum satırı: sürüm 4 kaydı ve K10 | Durum |
+
+## Sürüm 5 → 6 değişiklikleri
+
+| Değişiklik | Neden | Madde |
+|---|---|---|
+| Yeni adım 3h: `RETRIEVAL_MODES` → `enumMap(retrievalModeValues)<{ rank; label; help }>`, `rank` sıralı; `retrieval.test.ts` desen testine | 7b kanıt denemesi: `RetrievalMode` eklemesinde kaynak commit'i (C) `retrieval.test.ts` ile kırmızı; TL kararı "Adım 3h ekle (Önerilen)" | Adımlar › 3h (kanıt tablosu); Sıra; 7b "3h'den sonra" |
+| `roles.ts` `ROLES` "İleride"ye; `retrieval.ts` oradan çıktı | Aynı sınıftan elle kopya, sessiz düşme; kapsam genişlemez | § "İleride" |
+| Sapma satırı (`retrieval.ts`) sürüm 6 notu | Kayıt | § "Uygulamadaki sapmalar" |
+| Durum: sürüm 6 satırı ve TL kararı (çapalı satırlar değişmedi) | Kayıt | Durum |
