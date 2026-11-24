@@ -1,6 +1,8 @@
 # RM — Asistan başına arama kipi (`auto` / `routed`): selamlaşmada doküman araması yok
 
-**Durum: sürüm 2 (2026-11-24). Sürüm 1 @ 533cc2c1 ŞARTLI UYGUN (`docs/denetim/2026-11-24-rm-tasarim.md`); yedi şart
+**Durum: sürüm 3 (2026-11-24) — adım 4'e değerlendirme fabrikası maddesi eklendi (adım 8'de bulunan engel; TL "fabrika
+düzeltmesini plana ekle"); sürüm 2 @ d0115916 UYGUN (`docs/denetim/2026-11-24-rm-v2-tasarim.md`), denetmen tasarım kapısı
+(3. tur) bekliyor. Sürüm 2 (2026-11-24). Sürüm 1 @ 533cc2c1 ŞARTLI UYGUN (`docs/denetim/2026-11-24-rm-tasarim.md`); yedi şart
 (§ "Şart → madde (sürüm 1 kaydı)") ve denetmenin dört önerisi işlendi; TL'ye gösterilecek, denetmen tasarım kapısı (2.
 tur) bekliyor.** TL kararları — sürüm 1 (2026-11-24, soru kartı): K1 "Kalsın (Önerilen)", K2 "Kısa model çağrısı
 (Önerilen)", K4 "routed (Önerilen)", K9 "Kaynağı değiştiren commit'ler (Önerilen)"; K3, K5, K6, K7, K8 "Hepsi kabul
@@ -339,6 +341,7 @@ iki kısıtın etiketi (`labels.ts`).
 | `infra/limits.toml` | iki satır, yorumlu (K9 kuralı) | 2 |
 | `backend/modules/harness/domain/grounding.py` (yeni), `services/run_layers.py`, `services/run_result.py` | tek kural, "arama koştuysa", ilk araç turunda metni tutma | 3 |
 | `backend/modules/harness/domain/assistant.py`, `domain/subtask.py`, `services/engine.py`, `services/retrieval_router.py` (yeni), `services/toolbox.py` | kip, yönlendirici, açıklama | 4 |
+| `backend/apps/agent_service/dependencies.py` (`build_eval_runner`), `backend/tests/agent_service/` ilgili test | değerlendirme fabrikasına isteğe bağlı `search=` / `library=` (sürüm 3) | 4 |
 | `backend/tests/modules/harness/test_grounding.py`, `test_retrieval_router.py` (yeni), `test_agent_runner.py`, `test_subtask.py` | birim, motor, akış | 3, 4 |
 | `catalog/general-document.yaml` | talimat maddesi, `version: 3` | 5 |
 | docs/03 › dış API `metadata.not_found` paragrafı (ve onaya göre sürüm notu satırı) | dış anlam | 6 |
@@ -407,6 +410,12 @@ satırı, kaynağı değiştiren sahibin commit'inde).
 4. **Arama kipi ve yönlendirici — `agent-engineer`** (veto: `ai-quality` — `ROUTER_PROMPT`, araç açıklaması, yerleşik
    talimat; danışılan: `rag-engineer`; `public-api-engineer`'a dış şemanın değişmediği bildirilir).
    - Dosyalar: tablo › adım 4.
+   - **Değerlendirme fabrikası (sürüm 3; adım 8'de bulunan engel):** `backend/apps/agent_service/dependencies.py`
+     `build_eval_runner` bugün `_NoSearch` / `_NoLibrary`'yi sabit kurar; belgeli asistan "koleksiyon yok" der ve
+     `routed` / `always` ölçülemez. İsteğe bağlı `search=` ve `library=` anahtar-sözcük parametreleri eklenir; verilmezse
+     bugünkü sahteler (varsayılan davranış değişmez). `evals/engine_bench.py::run_retrieval` bunları zaten geçiriyor.
+     Test: verilen sahte arama motorda kullanılır (ön arama adımı kaynak üretir); verilmeyince bugünkü "koleksiyon yok"
+     davranışı aynen kalır. CI bu bağı bugün yakalamıyor (içe aktarma testi yalnızca modülü yükler); test bunu kapatır.
    - Test (birim, sahte port; iç fonksiyon mock'lanmaz, `ScriptedModel` / sahte `ModelGateway`):
      `test_retrieval_router.py` — HAYIR → arama yok; EVET → ön arama; boş / anlaşılmaz / kesik ("HAY") → arama,
      `reason=unparsed`; zaman aşımı (kısıtla küçük değer) → arama, `reason=timeout`; geçit `AppError` → arama,
