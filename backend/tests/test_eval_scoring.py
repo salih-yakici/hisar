@@ -5,8 +5,11 @@ import sys
 from pathlib import Path
 
 EVALS = Path(__file__).resolve().parents[2] / "evals"
-sys.path.insert(0, str(EVALS))                       # run_eval → experiments
-_spec = importlib.util.spec_from_file_location("evals_assistants_run_eval", EVALS / "assistants" / "run_eval.py")
+if str(EVALS) not in sys.path:
+    sys.path.insert(0, str(EVALS))                   # run_eval → experiments
+# Ayırt edici sonek: test_evals_import aynı dosyayı "evals_assistants_run_eval" adıyla yükler
+_spec = importlib.util.spec_from_file_location("evals_assistants_run_eval_scoring",
+                                               EVALS / "assistants" / "run_eval.py")
 _module = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = _module                    # dataclass modülü sys.modules'ta arar
 _spec.loader.exec_module(_module)
