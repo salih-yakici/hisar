@@ -91,6 +91,10 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   gerektiren her soruda"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
 Onay devamı, kurtarma ve alt görev / alt asistan devamında kip sorulmaz (ön arama koşmaz); alt görev (`narrowed`) her
 zaman `auto`. Kaynağı olmayan `[n]` atıfları portal göstermez.
+Kök şablon `general-document` sürüm 3'te talimatın "önce ara" maddesi bilgi sorusuyla sınırlandı (selamlaşma ve
+sohbette arama yok; RM adım 5). Mevcut asistanların kopyalanmış talimatı değişmez; şablondan kurulmuş asistan yalnızca
+güncelleme bildirimi (`available_update`) görür, şablon güncellemesi kurumun kararıdır (sonuç taslak, yayın kurumun
+kuralıyla).
 
 **Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
 uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırmada doküman araması ya da okuması
