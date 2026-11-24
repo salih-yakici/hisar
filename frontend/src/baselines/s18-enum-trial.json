@@ -2,10 +2,6 @@
   "features/analytics/components/call-detail.tsx": {
     "CallDetail TS7053": 1
   },
-  "features/approvals/components/approvals-panel.tsx": {
-    "KINDS TS2741": 1,
-    "STATUSES TS2741": 1
-  },
   "features/evaluations/components/eval-panel.tsx": {
     "STATUS TS1360": 1,
     "status TS7053": 2
@@ -25,12 +21,6 @@
   "features/ops/components/templates-panel.tsx": {
     "s TS7053": 1
   },
-  "features/sandbox/components/bulk-domains-dialog.tsx": {
-    "REASONS TS2741": 1
-  },
-  "features/sandbox/components/sandbox-domains-panel.tsx": {
-    "SandboxDomainsPanel TS2322": 1
-  },
   "features/skills/components/skill-editor.tsx": {
     "valuesOf TS2322": 1
   },
@@ -41,12 +31,6 @@
     "fromPlatform TS2322": 1,
     "fromTenant TS2322": 1
   },
-  "features/tenant/components/sso-wizard/connection-form.tsx": {
-    "form TS2322": 2
-  },
-  "features/tenant/components/tenant-summary.tsx": {
-    "STATUS TS2741": 1
-  },
   "features/voice/components/batch-detail-panel.tsx": {
     "Loaded TS2322": 1
   },
@@ -56,8 +40,5 @@
   "features/voice/hooks/use-batches.ts": {
     "useBatch TS2345": 1,
     "useBatches TS2345": 1
-  },
-  "features/webhooks/components/webhooks-panel.tsx": {
-    "EVENT_LABEL TS2741": 1
   }
 }

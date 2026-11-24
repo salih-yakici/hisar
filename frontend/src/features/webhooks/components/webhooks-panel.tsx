@@ -12,10 +12,12 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { deliveryStatusValues, webhookInEventsValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { formatDateTime } from "@/lib/format"
 import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
-import { WEBHOOK_EVENTS, type Webhook, type WebhookEvent } from "../api"
+import type { Webhook, WebhookEvent } from "../api"
 import {
   useActivateWebhook,
   useCreateWebhook,
@@ -27,19 +29,20 @@ import {
 } from "../hooks"
 import { webhookSchema, type WebhookFormValues } from "../schemas"
 import { InlineError } from "@/components/shared/inline-error"
+import type { StatusTone } from "@/components/shared/status-badge"
 import { lookup } from "@/lib/lookup"
 
-const EVENT_LABEL: Record<WebhookEvent, string> = {
+const EVENT_LABEL = enumMap(webhookInEventsValues)<string>({
   "run.requires_action": k("Onay bekliyor"),
   "run.completed": k("Tamamlandı"),
   "run.failed": k("Başarısız"),
-}
+})
 
-const DELIVERY = {
+const DELIVERY = enumMap(deliveryStatusValues)<{ label: string; tone: StatusTone }>({
   delivered: { label: k("Teslim edildi"), tone: "success" },
   pending: { label: k("Bekliyor"), tone: "warning" },
   failed: { label: k("Teslim edilemedi"), tone: "danger" },
-} as const
+})
 
 /**
  * Webhook (ADR-048): çalıştırma API'sinde onay bekleyen, biten ya da düşen çalıştırma için uygulamana imzalı bildirim.
@@ -150,7 +153,7 @@ function AddWebhook({ onCreated }: { onCreated: (url: string, secret: string) =>
       </FormField>
       <fieldset className="flex flex-wrap gap-x-4 gap-y-2">
         <legend className="mb-1 text-xs text-muted-foreground">{t("Olaylar")}</legend>
-        {WEBHOOK_EVENTS.map((e) => (
+        {webhookInEventsValues.map((e) => (
           <label key={e} className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[var(--primary)]" value={e} {...form.register("events")} />
             {t(EVENT_LABEL[e])}
@@ -272,7 +275,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
         ) : (
           <ul className="flex flex-col gap-1 text-xs" aria-label={t("Son teslimler")}>
             {deliveries.data.map((d) => {
-              const s = lookup(DELIVERY, d.status) ?? DELIVERY.pending
+              const s = DELIVERY[d.status]
               return (
                 <li key={d.id} className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>

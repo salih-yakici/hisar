@@ -16,17 +16,19 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { skippedDomainOutReasonValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { BulkAdded, DomainKind } from "../api"
 import { useAddSandboxDomains } from "../hooks"
 import { BULK_MAX, parseDomainList } from "../parse"
 import { InlineError } from "@/components/shared/inline-error"
 
-const REASONS: Record<BulkAdded["skipped"][number]["reason"], string> = {
+const REASONS = enumMap(skippedDomainOutReasonValues)<string>({
   invalid: k("Geçersiz biçim"),
   exists: k("Listede zaten var"),
   duplicate: k("Girdide yinelenen"),
-}
+})
 
 /** Toplu ekleme (IE): yapıştırma ya da .txt / .csv dosyası (dosya tarayıcıda okunur, sunucuya yalnızca liste gider).
  * Sonuçta eklenenler ve atlananlar nedeniyle; sınırı aşan istekte hiçbiri eklenmez. */

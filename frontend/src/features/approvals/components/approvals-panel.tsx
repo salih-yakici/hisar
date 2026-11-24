@@ -13,13 +13,15 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChangeRequest } from "@/lib/change-request"
+import { changeKindValues, changeStatusValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { formatDateTime } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useApprovals, useApprove, useReject, useWithdraw } from "../hooks"
 import { InlineError } from "@/components/shared/inline-error"
 import type { StatusTone } from "@/components/shared/status-badge"
 
-const KINDS: Record<ChangeRequest["kind"], string> = {
+const KINDS = enumMap(changeKindValues)<string>({
   assistant_publish: k("Asistan yayını"),
   assistant_promote: k("Üretime alma"),
   mcp_write_tools: k("Onaylı yazma aracı"),
@@ -29,15 +31,15 @@ const KINDS: Record<ChangeRequest["kind"], string> = {
   task_autonomy: k("Görev kendisi yapsın (kademe 3–4)"),
   agent_action: k("Asistan işlemi (ikinci onay)"),
   resource_delete: k("Kalıcı silme (kaynak yetkisiyle)"),
-}
-const STATUSES: Record<ChangeRequest["status"], { label: string; tone: StatusTone }> = {
+})
+const STATUSES = enumMap(changeStatusValues)<{ label: string; tone: StatusTone }>({
   pending: { label: k("Onay bekliyor"), tone: "warning" },
   approved: { label: k("Onaylandı"), tone: "success" },
   rejected: { label: k("Reddedildi"), tone: "danger" },
   stale: { label: k("Geçersiz (hedef değişti)"), tone: "neutral" },
   withdrawn: { label: k("Geri çekildi"), tone: "neutral" },
   expired: { label: k("Süresi doldu"), tone: "neutral" },
-}
+})
 
 /** Dört göz (ADR-052): bekleyen ve sonuçlanan değişiklik istekleri. Kendi isteğini onaylayamazsın; geri çekebilirsin. */
 export function ApprovalsPanel() {

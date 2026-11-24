@@ -1,5 +1,6 @@
 /** Kurum ayarı formlarının şemaları ve ortak sınırları (sunucu şemasıyla aynı ürün sabitleri). */
 import { z } from "zod"
+import { ssoConfigOutProtocolValues, ssoConfigOutProviderValues } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { limitError } from "@/lib/form-errors"
 
@@ -14,8 +15,8 @@ const SECRET_MAX = 500
 /** Kurum SSO sihirbazı (ADR-034) — backend SsoIn / domain.sso.clean_draft ile hizalı. */
 export const ssoSchema = z
   .object({
-    protocol: z.enum(["oidc", "saml"]),
-    provider: z.enum(["entra", "adfs", "google", "okta", "other"]),
+    protocol: z.enum(ssoConfigOutProtocolValues),
+    provider: z.enum(ssoConfigOutProviderValues),
     metadata_url: z
       .string()
       .trim()

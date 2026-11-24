@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDateTime } from "@/lib/format"
 import { applyServerError } from "@/lib/form-errors"
-import type { DomainKind, SandboxDomain } from "../api"
+import type { DomainKind, InternetMode, SandboxDomain } from "../api"
 import { useAddSandboxDomain, useDeleteSandboxDomain, useSandboxDomains, useSandboxInternet } from "../hooks"
 import { domainSchema, type DomainFormValues } from "../schemas"
 import { BulkDomainsDialog } from "./bulk-domains-dialog"
@@ -67,15 +67,7 @@ export function SandboxDomainsPanel() {
   )
 }
 
-function DomainLists({
-  mode,
-  kind,
-  domains,
-}: {
-  mode: "allowlist" | "open"
-  kind: DomainKind
-  domains: SandboxDomain[]
-}) {
+function DomainLists({ mode, kind, domains }: { mode: InternetMode; kind: DomainKind; domains: SandboxDomain[] }) {
   const { t } = useTranslation()
   const shown = domains.filter((d) => d.kind === kind)
   const kept = domains.length - shown.length

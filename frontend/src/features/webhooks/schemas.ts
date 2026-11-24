@@ -1,8 +1,8 @@
 import { z } from "zod"
 
+import { webhookInEventsValues } from "@/lib/api-types.gen"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
-import { WEBHOOK_EVENTS } from "./api"
 
 /** Adres sınırı (backend WebhookIn ile aynı). */
 const URL_MAX = 500
@@ -14,7 +14,7 @@ export const webhookSchema = z.object({
     .trim()
     .min(1, k("Adresi gir."))
     .max(URL_MAX, limitError(k("En fazla {{max}} karakter."), URL_MAX)),
-  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1, k("En az bir olay seç.")),
+  events: z.array(z.enum(webhookInEventsValues)).min(1, k("En az bir olay seç.")),
 })
 
 export type WebhookFormValues = z.input<typeof webhookSchema>

@@ -8,8 +8,6 @@ export type WebhookCreated = components["schemas"]["WebhookCreatedOut"]
 export type WebhookDelivery = components["schemas"]["WebhookDeliveryOut"]
 export type WebhookEvent = components["schemas"]["WebhookIn"]["events"][number]
 
-export const WEBHOOK_EVENTS: WebhookEvent[] = ["run.requires_action", "run.completed", "run.failed"]
-
 const base = "/tenants/me/webhooks"
 const one = (id: string) => `${base}/${encodeURIComponent(id)}`
 

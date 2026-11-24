@@ -1,18 +1,20 @@
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { tenantStatusValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import { customerLimits } from "@/lib/limits/labels"
 import type { TenantMe } from "../types"
 import type { StatusTone } from "@/components/shared/status-badge"
 
-const STATUS: Record<TenantMe["status"], { label: string; tone: StatusTone }> = {
+const STATUS = enumMap(tenantStatusValues)<{ label: string; tone: StatusTone }>({
   active: { label: k("Etkin"), tone: "success" },
   provisioning: { label: k("Kuruluyor"), tone: "warning" },
   pending_approval: { label: k("Onay bekliyor"), tone: "warning" },
   suspended: { label: k("Askıda"), tone: "danger" },
   rejected: { label: k("Reddedildi"), tone: "danger" },
-}
+})
 
 /** Kurum kartı + kısıtlar tablosu. Sunum bileşeni: veri prop olarak gelir. */
 export function TenantSummary({ tenant }: { tenant: TenantMe }) {
