@@ -2,14 +2,16 @@
 import { useTranslation } from "react-i18next"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { operationKindValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { ApiKind, ApiOperation, ApiPreview } from "../../types"
 
-const KINDS: Record<ApiKind, { label: string; tone: "success" | "warning" | "danger" }> = {
+const KINDS = enumMap(operationKindValues)<{ label: string; tone: "success" | "warning" | "danger" }>({
   read: { label: k("Okuma"), tone: "success" },
   write: { label: k("Yazma · onaylı"), tone: "warning" },
   destructive: { label: k("Yıkıcı · açılamaz"), tone: "danger" },
-}
+})
 const ORDER: ApiKind[] = ["read", "write", "destructive"]
 export function OperationPicker({
   preview,

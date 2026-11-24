@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
+import { apiManualOperationInMethodValues } from "@/lib/api-types.gen"
 import type { ApiManualOperation } from "../../types"
 
 /** İşlem açıklamasının önerilen en kısa uzunluğu (model aracı açıklamadan seçer). */
 const DESCRIPTION_MIN = 40
 
-const METHODS = ["get", "post", "put", "patch", "delete"] as const
+type Method = ApiManualOperation["method"]
+// Elle işlem formunda HEAD sunulmaz; yeni yöntem kendiliğinden listeye girer
+const METHODS = apiManualOperationInMethodValues.filter((m): m is Exclude<Method, "head"> => m !== "head")
 export const emptyOp = (): ApiManualOperation => ({
   method: "get",
   path: "/",

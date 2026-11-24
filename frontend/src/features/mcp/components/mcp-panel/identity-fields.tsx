@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { identityModeValues, type components } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 
-export type IdentityMode = "tenant" | "user" | "mixed"
+export type IdentityMode = components["schemas"]["IdentityMode"]
 
 export interface OAuthClientDraft {
   client_id: string
@@ -36,11 +38,11 @@ export function clientBody(d: OAuthClientDraft) {
 
 export function IdentityModeField({ value, onChange }: { value: IdentityMode; onChange: (v: IdentityMode) => void }) {
   const { t } = useTranslation()
-  const help: Record<IdentityMode, string> = {
+  const help = enumMap(identityModeValues)<string>({
     tenant: t("Bütün kullanıcılar kurumun tek hesabıyla çalışır; kayıtlarda o hesap görünür."),
     user: t("Her kullanıcı kendi hesabını bir kez bağlar; işlemler onun yetkisiyle ve onun adına yapılır."),
     mixed: t("Okuma kurumun hesabıyla herkese açık; yazma işlemleri kullanıcının kendi hesabıyla yapılır."),
-  }
+  })
   return (
     <FormField id="mcp-mode" label={t("Kimin hesabıyla çalışsın")} help={help[value]}>
       {(aria) => (

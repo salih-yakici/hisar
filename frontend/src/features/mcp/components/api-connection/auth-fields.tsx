@@ -4,16 +4,18 @@ import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { apiConnectInAuthValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { ApiAuth } from "../../types"
 
-const AUTHS: Record<ApiAuth, string> = {
+const AUTHS = enumMap(apiConnectInAuthValues)<string>({
   none: k("Kimlik yok"),
   bearer: k("Bearer belirteci"),
   api_key_header: k("API anahtarı (başlıkta)"),
   api_key_query: k("API anahtarı (sorguda)"),
   basic: k("Kullanıcı adı ve parola (basic)"),
-}
+})
 /** Kimlik alanları: bağlarken ve kimliği yenilerken ortak. */
 export function AuthFields({
   auth,
@@ -41,7 +43,7 @@ export function AuthFields({
             onChange={(e) => onChange({ auth: e.target.value as ApiAuth })}
             {...aria}
           >
-            {(Object.keys(AUTHS) as ApiAuth[]).map((a) => (
+            {apiConnectInAuthValues.map((a) => (
               <NativeSelectOption key={a} value={a}>
                 {t(AUTHS[a])}
               </NativeSelectOption>

@@ -1,8 +1,9 @@
 import { z } from "zod"
 
+import { apiConnectInAuthValues, identityModeValues, mcpConnectInAuthValues } from "@/lib/api-types.gen"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
-import type { ApiAuth, McpCard, RuleChannel } from "./types"
+import type { McpCard, McpConnectInput, RuleChannel } from "./types"
 import { NO_VALUE, badNumber } from "@/features/mcp/tool-rule-labels"
 import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
 
@@ -32,9 +33,7 @@ const maxText = (max: number) => limitError(k("En fazla {{max}} karakter."), max
 /** Basic kimlikte kullanıcı adı: iki nokta ve boşluk içermez (sır `kullanici:anahtar` olarak gider). */
 const BASIC_USER = /^[^:\s]+$/
 
-export const MCP_AUTHS = ["none", "bearer", "api_key", "basic"] as const
-export type McpAuth = (typeof MCP_AUTHS)[number]
-export const IDENTITY_MODES = ["tenant", "user", "mixed"] as const
+export type McpAuth = McpConnectInput["auth"]
 
 /** Gönderilen sır: kimlik yoksa `null`, basic'te `kullanici:anahtar`. */
 export const secretOf = (auth: McpAuth, user: string, secret: string) =>
@@ -66,8 +65,8 @@ export const mcpConnectSchemaFor = (card: McpCard | null) =>
         .min(MCP_NAME_MIN, limitError(k("En az {{min}} karakter."), MCP_NAME_MIN))
         .max(MCP_NAME_MAX, maxText(MCP_NAME_MAX)),
       url: z.string().trim().max(MCP_URL_MAX, maxText(MCP_URL_MAX)),
-      mode: z.enum(IDENTITY_MODES),
-      auth: z.enum(MCP_AUTHS),
+      mode: z.enum(identityModeValues),
+      auth: z.enum(mcpConnectInAuthValues),
       user: z.string().max(MCP_USER_MAX, maxText(MCP_USER_MAX)),
       secret: z.string(),
       context: z.string().trim().max(CONTEXT_MAX, maxText(CONTEXT_MAX)),
@@ -89,7 +88,7 @@ export type McpConnectForm = z.input<ReturnType<typeof mcpConnectSchemaFor>>
 export const mcpCredentialsSchemaFor = (fixed: McpAuth | null) =>
   z
     .object({
-      auth: z.enum(MCP_AUTHS),
+      auth: z.enum(mcpConnectInAuthValues),
       user: z.string().max(MCP_USER_MAX, maxText(MCP_USER_MAX)),
       secret: z.string(),
     })
@@ -97,17 +96,9 @@ export const mcpCredentialsSchemaFor = (fixed: McpAuth | null) =>
 
 export type McpCredentialsForm = z.input<ReturnType<typeof mcpCredentialsSchemaFor>>
 
-export const API_AUTHS = [
-  "none",
-  "bearer",
-  "api_key_header",
-  "api_key_query",
-  "basic",
-] as const satisfies readonly ApiAuth[]
-
 /** REST kimlik alanları (bağlarken ve yenilerken ortak; API alan adlarıyla). */
 const apiAuthFields = {
-  auth: z.enum(API_AUTHS),
+  auth: z.enum(apiConnectInAuthValues),
   auth_name: z.string().trim().max(API_AUTH_NAME_MAX, maxText(API_AUTH_NAME_MAX)),
   secret: z.string().max(API_SECRET_MAX, maxText(API_SECRET_MAX)),
 }

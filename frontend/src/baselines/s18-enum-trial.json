@@ -20,35 +20,6 @@
   "features/guardrails/components/guardrails-panel/controls-parts.tsx": {
     "ActionSelect TS7053": 1
   },
-  "features/mcp/components/api-connect-form.tsx": {
-    "ApiConnectForm TS2345": 1
-  },
-  "features/mcp/components/api-connection/auth-fields.tsx": {
-    "AUTHS TS2741": 1
-  },
-  "features/mcp/components/api-connection/credentials-parts.tsx": {
-    "ApiCredentialsForm TS2345": 1,
-    "form TS2322": 1
-  },
-  "features/mcp/components/api-connection/operation-picker.tsx": {
-    "KINDS TS2741": 1
-  },
-  "features/mcp/components/mcp-panel/connect-form.tsx": {
-    "form TS2322": 1
-  },
-  "features/mcp/components/mcp-panel/credentials-form.tsx": {
-    "schema TS2345": 1,
-    "submit TS2345": 1
-  },
-  "features/mcp/connection-status.ts": {
-    "PROVISION TS2741": 1,
-    "STATUS TS2741": 1
-  },
-  "features/mcp/tool-rule-labels.ts": {
-    "CHANNELS TS2741": 1,
-    "EFFECTS TS2741": 1,
-    "OPS TS2741": 1
-  },
   "features/ops/components/central-lexicon-panel.tsx": {
     "DOMAIN_LABELS TS2741": 1,
     "EntryRow TS2322": 1

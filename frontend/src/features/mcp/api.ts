@@ -11,6 +11,7 @@ import type {
   AssistantSummary,
   McpConnectInput,
   McpConnection,
+  McpCredentialsInput,
   McpMyLink,
   McpTools,
   ToolRule,
@@ -88,7 +89,7 @@ export const saveCredentials = ({
   secret,
 }: {
   id: string
-  auth?: "none" | "bearer" | "api_key" | "basic"
+  auth?: McpCredentialsInput["auth"]
   secret: string | null
 }) => api.put<McpConnection>(`/mcp/connections/${encodeURIComponent(id)}/credentials`, { auth, secret })
 

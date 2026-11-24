@@ -2,6 +2,7 @@ import type { components } from "@/lib/api-types.gen"
 
 export type { McpCard, McpConnection } from "@/lib/mcp-connections/types"
 export type McpConnectInput = components["schemas"]["McpConnectIn"]
+export type McpCredentialsInput = components["schemas"]["McpCredentialsIn"]
 export type McpMyLink = components["schemas"]["McpMyLinkOut"] // Bağlı hesaplarım (ADR-072)
 export type McpTools = components["schemas"]["McpToolsOut"]
 export type ToolRule = components["schemas"]["ToolRuleOut"]
