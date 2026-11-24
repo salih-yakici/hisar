@@ -88,13 +88,13 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
 - Testi değişikliği yapan sahip yazar; fikstür / desen değişikliği `test-engineer` adımıdır.
 - Adım sırası: ekleme ise sözleşme ve göç önce, tüketici sonra; kaldırma / daraltma ise tüketici önce (ekle → dağıt →
   kaldır, §7.9; ayrıntı aşağıdaki madde).
-- **Kaynak adımı başka sahipli tüketicinin derlemesini kırmaz (ADR-098 ek 2):** ölçüt, kaynak adımın commit'inde
-  `npx tsc -b --noEmit` yeşil. Durumlar:
+- **Kaynak adımı başka sahipli tüketicinin derlemesini kırmaz (ADR-098 ek 2):** ölçüt, kaynak adımın commit'inde ön
+  yüz `npx tsc -b --noEmit` ve `npx vitest run src/i18n-keys.test.ts` yeşil. Durumlar:
   - yeni alan → ilk adımda **varsayılan değersiz** `T | None = None` (openapi-typescript 7 `defaultNonNullable` varsayılanı
     `true`: varsayılan değerli alan üretilen tipte zorunlu çıkar — RM `retrieval_mode` kırığı); yeniden üretilen
     `*.gen.ts`'te alan `?:` olmalı. Daraltma ayrı adım ya da planda "daraltılmayacak, çünkü …" notu (zorunlu);
-  - mevcut değer kümesine yeni enum değeri → ön yüzdeki `Record<Enum, …>` eşleme satırları **kaynak commit'ine** girer
-    (kaynağa bağlı dosya, `Bağlı dosya:` satırı, danışılan frontend-engineer — ADR-098 ek 2 düzeltme 2);
+  - mevcut değer kümesine yeni enum değeri → ön yüzdeki `Record<Enum, …>` eşleme satırları ve getirdikleri çeviri
+    anahtarlarının `locales/en/*.json` karşılıkları **kaynak commit'ine** girer (kaynağa bağlı dosya, `Bağlı dosya:` satırı, danışılan frontend-engineer — ADR-098 ek 2 düzeltme 2);
   - alan kaldırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır);
   - yeniden adlandırma → yeni adı ekle (yeni alan kuralı) → tüketici geçer → eski adı kaldır.
   Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Hata kodu değişiklikleri duyurusu ister.

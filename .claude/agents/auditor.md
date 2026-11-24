@@ -70,7 +70,7 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
     listesine taşımak §1.1 madde 5'tir (kuralı görünmez kılmak).
 11. **Başka sahipli tüketicisi olan şema değişikliği** (üretilen tip, dış şema): adım sırası tüketici derlemesini
     kırmıyor mu (ADR-098 ek 2: yeni alan varsayılan değersiz `T | None = None`; yeni enum değerinde ön yüz eşleme
-    satırları kaynak commit'inde, `Bağlı dosya:` ile; kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle → geç →
+    satırları ve çeviri karşılıkları kaynak commit'inde, `Bağlı dosya:` ile; ölçüt ön yüz `tsc -b` + `i18n-keys` testi; kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle → geç →
     kaldır; daraltma adımı ya da "daraltılmayacak" notu)?
 
 ### Teslim kapısı (aşama sonu, push öncesi)

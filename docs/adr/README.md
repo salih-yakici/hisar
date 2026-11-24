@@ -4503,7 +4503,7 @@ açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu
 **ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`; anayasa
 incelemesi ŞARTLI UYGUN `docs/denetim/2026-11-24-k9-anayasa-incelemesi.md`, şartları bu metinde).** TL kararı (2026-11-24):
 "Evet, kalıcı kural (Önerilen)". Bazı dosyalar testler gereği kaynağı değiştiren commit'te olmak zorunda ama başka sahibin
-yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları (ADR-098 ek 2) — kaynağı değiştiren sahibin commit'ine
+yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları ve bu satırların getirdiği çeviri anahtarlarının `frontend/src/locales/en/*.json` karşılıkları (ADR-098 ek 2) — kaynağı değiştiren sahibin commit'ine
 girer; dosyanın sahibi danışılandır; commit iletisinde her biri için `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`
 satırı. Listeye ekleme ADR ekidir. ANAYASA §11 madde 1'e istisna atfı, `team-workflow` › Paralel çalışma'ya liste,
 `auditor.md` teslim kapısı madde 10'a istisna koşulu yazıldı; `devops.md` ve `platform-engineer.md`'deki çelişen ifadeler
@@ -4543,4 +4543,11 @@ Yeniden adlandırma "ekle (yeni alan kuralı) → tüketici geçer → eski adı
 eşlemeleri bilinmeyen değere dayanıklı yapmak (derleme zamanı bütünlük denetimi gevşer, yeni değer sessizce yedekle
 görünür, §4.2.6); her seferinde TL'ye sormak (emsal birikir). **Geri dönüş:** ön yüzde üretilen enum'a anahtarlı eşlemeler
 tek bir desene bağlanır ve yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar.
+
+**ADR-098 ek 2 düzeltme 3 (2026-11-24, anayasa incelemesi 3. tur ŞARTLI UYGUN `docs/denetim/2026-11-24-ek2-anayasa-incelemesi-3.md`).**
+TL'nin "Aynı commit'te uyum" kararının kapsamı: yeni enum değerinin `Record` eşleme satırı yeni çeviri anahtarı getirir;
+`frontend/src/i18n-keys.test.ts` İngilizce karşılığını ister (ADR-023). Ek 1 kapalı listesindeki kalem bu satırların
+`frontend/src/locales/en/*.json` karşılıklarını da kapsar (liste ek 1 metninde ve `team-workflow`'da aynı; ek 1'in listesi
+ek 2 düzeltme 2 ve 3 ile genişledi). Ölçüt: kaynak adımın commit'inde ön yüz `npx tsc -b --noEmit` ve
+`npx vitest run src/i18n-keys.test.ts` yeşil (`backend-gates`, `planner`, `auditor` madde 11).
 
