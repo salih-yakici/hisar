@@ -4512,7 +4512,7 @@ dosyalar" sınıfı (genişlemeye açık); "kuralla belirlenen sahip" (üretilen
 matrisin yol başına tek sahip ilkesini ve eskime testindeki matris denetimini bulanıklaştırır). **Geri dönüş:** üretilen
 dosyalar commit dışı (derleme adımı) olursa ya da taban mekanizması değişirse ilgili kalem listeden çıkar.
 
-**ADR-098 ek 2 (2026-11-24, RM teslim kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-teslim.md`).** TL kararı
+**ADR-098 ek 2 (2026-11-24, RM teslim kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-teslim.md`; düzeltme 1–3 ile güncellendi, geçerli ölçüt düzeltmelerde).** TL kararı
 (2026-11-24): "Şema önce isteğe bağlı (Önerilen)". Kaynağa bağlı dosya kuralı (ek 1) üretilen tipi kaynağın sahibine
 verir; üretilen tip başka sahibin kodunu derleme dışı bırakınca (RM: zorunlu `retrieval_mode`, ön yüz adım 1–7 kırmızı)
 kurala uygun çıkış yoktu. **Karar:** şemaya eklenen alan, tüketicisi ayrı adımda ve başka sahipteyse ilk adımda isteğe
