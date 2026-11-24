@@ -75,6 +75,8 @@ NON_AGENT = "**Ajan dışı:**"
 REQUIRED = ("backend/modules/*", "backend/apps/*", "infra/*", "catalog/*", "evals/", "frontend/", "frontend/e2e/",
             "backend/migrations", "backend/tests", "backend/scripts", "tools/", ".github/")
 OWNER_NAME = re.compile(r"[a-z]+(?:-[a-z]+)*")
+# İhlalli örneklerdeki sahte skill yolu parçalı kurulur: bu dosya izlenir, kural 8 kendi metnini de tarar
+SAMPLE_SKILL = ".claude/skills/" + "s" + "/SKILL.md"
 
 
 # --- Ortak ayrıştırma -------------------------------------------------------------------------------------------------
@@ -282,7 +284,7 @@ def test_anchors_catch_drift(tmp_path: Path) -> None:
             "`backend/m.py::A.run`, `backend/m.py::LIMIT`, `backend/m.py::A.stop`, `backend/m.py::run`",
             "`frontend/src/a.ts::useThing`, `frontend/src/a.ts::hidden`",
         ]) + "\n",
-        ".claude/skills/s/SKILL.md": "```python\nimport os\n```\n",               # yolu olmayan çit
+        SAMPLE_SKILL: "```python\nimport os\n```\n",               # yolu olmayan çit
     })
     assert broken_anchors(root) == [
         ".claude/agents/x.md:5: backend/m.py içinde 2 kez: x = 1",
@@ -290,7 +292,7 @@ def test_anchors_catch_drift(tmp_path: Path) -> None:
         ".claude/agents/x.md:22: sembol yok: backend/m.py::A.stop",
         ".claude/agents/x.md:22: sembol yok: backend/m.py::run",
         ".claude/agents/x.md:23: sembol yok: frontend/src/a.ts::hidden",
-        ".claude/skills/s/SKILL.md:1: çapasız örnek çiti",
+        f"{SAMPLE_SKILL}:1: çapasız örnek çiti",
     ]
 
 
@@ -321,11 +323,11 @@ def test_dotted_helpers_resolve() -> None:
 
 
 def test_dotted_helpers_catch_missing(tmp_path: Path) -> None:
-    root = _write(tmp_path, {".claude/skills/s/SKILL.md": (
+    root = _write(tmp_path, {SAMPLE_SKILL: (
         "`hisar_core.errors.AppError`, `hisar_core.errors.NoSuchThing`, `hisar_core.nosuchmodule.X`\n")})
     assert broken_helpers(root) == [
-        ".claude/skills/s/SKILL.md:1: çözülmeyen ad: hisar_core.errors.NoSuchThing",
-        ".claude/skills/s/SKILL.md:1: çözülmeyen ad: hisar_core.nosuchmodule.X",
+        f"{SAMPLE_SKILL}:1: çözülmeyen ad: hisar_core.errors.NoSuchThing",
+        f"{SAMPLE_SKILL}:1: çözülmeyen ad: hisar_core.nosuchmodule.X",
     ]
 
 
@@ -450,11 +452,11 @@ def test_commands_catch_missing(tmp_path: Path) -> None:
     root = _write(tmp_path, {
         "frontend/package.json": '{"scripts": {"lint": "eslint ."}}\n',
         "infra/Makefile": "up: check-env ## Çekirdek\n\t@true\n",
-        ".claude/skills/s/SKILL.md": "`npm run lint`, `npm run gone`\n\n```bash\nmake up && make gone\n```\n",
+        SAMPLE_SKILL: "`npm run lint`, `npm run gone`\n\n```bash\nmake up && make gone\n```\n",
     })
     assert missing_commands(root) == [
-        ".claude/skills/s/SKILL.md:1: npm run gone yok",
-        ".claude/skills/s/SKILL.md:4: make gone yok",
+        f"{SAMPLE_SKILL}:1: npm run gone yok",
+        f"{SAMPLE_SKILL}:4: make gone yok",
     ]
 
 
