@@ -311,3 +311,13 @@ Sonraki adımlara bağlı şartlar:
 Koşulan testler: `uv run pytest -q tests/modules/harness/test_retrieval_router.py tests/modules/harness/test_agent_runner.py tests/modules/harness/test_grounding.py tests/agent_service/test_eval_runner.py` → çıkış kodu 0, 133 test geçti. Çıktı dosyaya yazıldı, çıkış kodu doğrudan okundu.
 
 Doğrulanamayan risk (DÜŞÜK): `router_messages` yalnızca metin (`str`) içerikli iletileri alıyor. Son kullanıcı iletisi ekli ya da çok parçalıysa (liste) yönlendirici yalnızca önceki iletilere bakarak karar verir. Önceki ileti selamsa HAYIR çıkabilir. Ekli turda kaynak koruması zaten uygulanmıyor, bu yüzden uydurma riski ekin varlığına bağlı. Ölçüm setinde böyle bir senaryo yok.
+
+## Yönetici notları (teslim kaydı öneri 5)
+
+- Adım 8 düzeltmesi 3 (96ce1d76): TL kararı (2026-11-24, soru kartı) — "Etiket yoksa always say (Önerilen)": `--mode`
+  verilmezse hr-policy koşusu `always` sayılır, sohbet kapısı kapanır, raporda uyarı; Makefile etiket parametresi adım 10
+  planına bırakıldı.
+- Adım 4 (1065cc2a): public-api-engineer'a dış şemanın değişmediği yönetici tarafından bildirildi (adım 4'te yeni dış alan,
+  hata kodu ya da HTTP durumu yok; adım 6 docs/03'te "arama kipi dış alan değil" cümlesini yazdı).
+- K10 (rozet): ai-quality adım 4 incelemesinde rozetin ölçümsüz öneri olduğunu not etti; TL (2026-11-24): "Rozet kalsın
+  (K10 aynen)".
