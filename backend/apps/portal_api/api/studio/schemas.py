@@ -12,7 +12,7 @@ from apps.portal_api.api.conversations.schemas import (
     PortalChatIn,
 )
 from apps.portal_api.api.schemas import OutModel
-from modules.studio.contract import Environment, IssueKind, IssueTarget
+from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, Environment, IssueKind, IssueTarget, RetrievalMode
 
 
 class GeneralAssistantIn(BaseModel):
@@ -62,6 +62,7 @@ class DefinitionIO(OutModel):
     browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
     browser_read_only: bool = False                               # tarayıcıda yalnızca adres açma ve okuma
     voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
+    retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE        # doküman araması kipi (RM)
 
 
 class VoiceChannelIO(OutModel):

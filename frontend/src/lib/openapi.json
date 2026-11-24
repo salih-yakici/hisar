@@ -5086,6 +5086,10 @@
             "title": "Planning",
             "type": "boolean"
           },
+          "retrieval_mode": {
+            "$ref": "#/components/schemas/RetrievalMode",
+            "default": "routed"
+          },
           "skills": {
             "items": {
               "type": "string"
@@ -10400,6 +10404,16 @@
         },
         "title": "RestoreIn",
         "type": "object"
+      },
+      "RetrievalMode": {
+        "description": "Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir.",
+        "enum": [
+          "auto",
+          "routed",
+          "always"
+        ],
+        "title": "RetrievalMode",
+        "type": "string"
       },
       "Role": {
         "enum": [

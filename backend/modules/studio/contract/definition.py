@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
+from enum import StrEnum
 from typing import Any
 from uuid import UUID
 
@@ -38,6 +39,25 @@ TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 MCP_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")
 MAX_DELEGATES = 5                                 # üst sınır; kurumun sınırı `delegates_per_assistant` (ADR-047)
 DELEGATE_WHEN_MAX = 300
+
+
+class RetrievalMode(StrEnum):
+    """Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir."""
+    AUTO = "auto"            # model karar verir (araç çağrısı; LangGraph agentic RAG)
+    ROUTED = "routed"        # kısa ön karar; gerekiyorsa ön arama
+    ALWAYS = "always"        # her ilk turda ön arama
+
+
+# Anahtarı olmayan tanımın kipi (RM K4, 2026-11-24'ten; öncesi her ilk turda arama). Varsayılan sözlüğe yazılmaz:
+# kayıtlı sürümlerin parmak izi değişmez
+DEFAULT_RETRIEVAL_MODE = RetrievalMode.ROUTED
+_RETRIEVAL_VALUES = frozenset(m.value for m in RetrievalMode)
+
+
+def _retrieval_mode(value: object) -> RetrievalMode:
+    """Saklı değer: bilinmeyen ya da eksik → varsayılan (saklanan veri zaten doğrulanmış; geri alma sonrası okuma
+    bozulmasın)."""
+    return RetrievalMode(value) if isinstance(value, str) and value in _RETRIEVAL_VALUES else DEFAULT_RETRIEVAL_MODE
 
 
 @dataclass(frozen=True)
@@ -152,6 +172,8 @@ class Definition:
     assistant_memory: bool = False
     # Ses kanalı (SES S6, ADR-089): None → kapalı, sözlükte yok (eski tanımların parmak izi değişmesin)
     voice: VoiceChannel | None = None
+    # Doküman araması kipi (RM): varsayılanken sözlükte yok; yalnızca `search_documents` araçlı tanımda anlamlı
+    retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -165,6 +187,10 @@ class Definition:
             d.pop("voice")
         else:
             d["voice"] = self.voice.to_dict()
+        if self.retrieval_mode == DEFAULT_RETRIEVAL_MODE:
+            d.pop("retrieval_mode")
+        else:
+            d["retrieval_mode"] = str(self.retrieval_mode)
         return d
 
     @classmethod
@@ -185,7 +211,8 @@ class Definition:
                    subtasks=bool(d.get("subtasks", False)), plan_approval=bool(d.get("plan_approval", False)),
                    user_memory=bool(d.get("user_memory", False)),
                    assistant_memory=bool(d.get("assistant_memory", False)),
-                   voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None)
+                   voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None,
+                   retrieval_mode=_retrieval_mode(d.get("retrieval_mode")))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -207,7 +234,8 @@ class Definition:
                           subtasks=bool(self.subtasks),
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
                           assistant_memory=bool(self.assistant_memory),
-                          voice=self.voice.validated() if self.voice else None)
+                          voice=self.voice.validated() if self.voice else None,
+                          retrieval_mode=self._retrieval(tools))
 
     def _basics(self, max_tools: int, models: frozenset[str] | None, max_prompt: int) -> tuple[str, tuple[str, ...]]:
         """Talimat, model, çıktı biçimi, yerleşik araçlar, sıcaklık, tur sayısı."""
@@ -231,6 +259,13 @@ class Definition:
         if not 1 <= self.max_tool_calls <= MAX_TOOL_CALLS:
             raise AppError("validation_error", 422, f"Araç turu 1–{MAX_TOOL_CALLS} arası olmalı")
         return prompt, tools
+
+    def _retrieval(self, tools: tuple[str, ...]) -> RetrievalMode:
+        """Değer kümesi dışı → 422; `search_documents` yoksa varsayılana iner (anlamsız ayar saklanmaz)."""
+        value = str(self.retrieval_mode)
+        if value not in _RETRIEVAL_VALUES:
+            raise AppError("validation_error", 422, f"Arama kipi: {', '.join(sorted(_RETRIEVAL_VALUES))}")
+        return RetrievalMode(value) if "search_documents" in tools else DEFAULT_RETRIEVAL_MODE
 
     def _links(self, known_skills: frozenset[str] | set[str] | None, known_mcp: frozenset[str] | set[str] | None,
                max_mcp: int, max_skills: int) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:

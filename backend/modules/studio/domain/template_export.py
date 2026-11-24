@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hisar_core.errors import AppError
-from modules.studio.contract import SLUG_PATTERN, Definition
+from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, SLUG_PATTERN, Definition
 
 DESCRIPTION_TODO = "Açıklama yazılacak (dışa aktarılan asistanın açıklaması boştu)."
 
@@ -40,7 +40,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
                        task_memory=d.task_memory, browser=d.browser, browser_read_only=d.browser_read_only,
                        subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
-                       assistant_memory=d.assistant_memory, voice=d.voice)
+                       assistant_memory=d.assistant_memory, voice=d.voice, retrieval_mode=d.retrieval_mode)
     try:
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:
@@ -57,5 +57,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
                  "user_memory", "assistant_memory"):
         if getattr(clean, flag):
             doc[flag] = True
+    if clean.retrieval_mode != DEFAULT_RETRIEVAL_MODE:          # varsayılan yazılmaz (tanım sözlüğüyle aynı)
+        doc["retrieval_mode"] = str(clean.retrieval_mode)
     doc["system_prompt"] = clean.system_prompt
     return TemplateExport(doc, dropped, tuple(dict.fromkeys(c for c in cards if c)))

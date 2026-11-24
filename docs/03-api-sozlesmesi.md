@@ -569,6 +569,13 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
   ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
+- **Arama kipi** (`definition.retrieval_mode`, RM; docs/07 › Arama kipi): `auto` (model araç çağrısıyla karar
+  verir) | `routed` (kısa ön karar, gerekiyorsa ön arama) | `always` (her ilk turda ön arama). Varsayılan `routed`;
+  varsayılan tanım sözlüğüne yazılmaz, bu yüzden kayıtlı sürümlerin parmak izi değişmez. **Anahtar yok = `routed`
+  (2026-11-24'ten; öncesi her ilk turda arama).** Sonucu: anahtarsız asistanlar yeniden yayın gerekmeden yeni kiple
+  çalışır; değerlendirmesi bu tarihten önce koşmuş sürüm parmak izi aynı olduğu için güncel görünür (ADR-043,
+  `require_eval` / `min_eval_score`). Küme dışı değer `validation_error` (422); tanımda `search_documents` yoksa
+  varsayılana iner (saklanmaz). Şablon YAML'ı alanı taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).

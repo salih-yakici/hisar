@@ -13,6 +13,11 @@ Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve 
 - erişim (kademe grupları) hemen geçerli: kullanır grubu dışındaki üye için asistan yok (404);
 - şablon güncellemesi: yeni sürüm yoksa `template_update_none` (404), eski sürüm numarasıyla
   `template_update_stale` (409); uygulanınca taslak ve şablon sürümü değişir, "şimdilik değil" o sürümü kapatır.
+
+Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
+- `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `routed`, `always`); anahtar yokken ve saklı değer
+  bilinmeyenken `ROUTED`; `search_documents` araçsız doğrulanmış tanımda varsayılan (`ROUTED`); açık kip kaydedilip
+  okunduğunda aynen döner.
 """
 from uuid import uuid4
 
@@ -20,7 +25,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.studio.contract import AssistantDefinitions, AssistantLevels, Definition
+from modules.studio.contract import AssistantDefinitions, AssistantLevels, Definition, RetrievalMode
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.services.definitions import AssistantDefinitionsService
 from tests.contracts.studio.support import made
@@ -141,3 +146,22 @@ async def test_template_update_apply_and_dismiss(scope):
         assert _code(e) == ("template_update_none", 404)
         current = await new.get(owner, b.id)
         assert (current.template_version, current.template_dismissed_version) == (1, 2)
+
+
+async def test_retrieval_mode_for_harness(scope):
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
+    owner = scope.actor()
+    assert {m.value for m in RetrievalMode} == {"auto", "routed", "always"}
+    assert Definition.from_dict({"model": "strong", "system_prompt": "x", "retrieval_mode": "gelecek"}).retrieval_mode \
+        is RetrievalMode.ROUTED                                             # saklı bilinmeyen değer
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED   # anahtar yok
+        auto = Definition("strong", "Ara ve cevapla.", ("search_documents",), retrieval_mode=RetrievalMode.AUTO)
+        await svc.update(owner, a.id, a.name, None, auto, [])
+        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.AUTO
+        no_search = Definition("strong", "Hesapla.", ("calculate",), retrieval_mode=RetrievalMode.ALWAYS)
+        u = await svc.update(owner, a.id, a.name, None, no_search, [])
+        assert u.definition.retrieval_mode is RetrievalMode.ROUTED
+        assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED

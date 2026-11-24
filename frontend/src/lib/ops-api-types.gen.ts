@@ -893,6 +893,8 @@ export interface components {
              * @default false
              */
             planning: boolean;
+            /** @default routed */
+            retrieval_mode: components["schemas"]["RetrievalMode"];
             /** Skills */
             skills?: string[];
             /**
@@ -1584,6 +1586,12 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * RetrievalMode
+         * @description Doküman araması kipi (RM, docs/07 › Arama kipi): ilk turda aramaya kim karar verir.
+         * @enum {string}
+         */
+        RetrievalMode: "auto" | "routed" | "always";
         /** SsoConfigOut */
         SsoConfigOut: {
             /** Client Id */

@@ -87,6 +87,30 @@ async def test_update_rebinds_collections_and_edits_definition(client, idp, worl
 
 
 
+async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
+    """RM: `definition.retrieval_mode` kaydedilir ve döner; anahtarsız tanım `routed`; küme dışı 422; üye
+    düzenleyemez (403), başka kurum göremez (404)."""
+    t = await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    assert a["definition"]["retrieval_mode"] == "routed"                     # şablonda anahtar yok
+    d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "auto"}
+    body = {"name": "x", "definition": d, "collection_ids": []}
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["retrieval_mode"] == "auto"
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": "her-zaman"}},
+                         headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": "always"}},
+                         headers=CSRF)
+    assert r.json()["error"]["code"] == "forbidden"
+    await _setup(client, idp, world, "rakip")
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
+
+
 async def test_prompt_limit_comes_from_tenant_limit_not_a_fixed_cap(client, idp, world):
     """Talimat sınırı kurum kısıtından (assistant_prompt_max_chars, 20000): 8000'i aşan talimat kaydedilir."""
     await _setup(client, idp, world)
