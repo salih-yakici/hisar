@@ -3007,3 +3007,33 @@ export interface operations {
         };
     };
 }
+type FlattenedDeepRequired<T> = {
+    [K in keyof T]-?: FlattenedDeepRequired<T[K] extends unknown[] | undefined | null ? Extract<T[K], unknown[]>[number] : T[K]>;
+};
+type ReadonlyArray<T> = [
+    Exclude<T, undefined>
+] extends [
+    unknown[]
+] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const pathsOpsTenantsGetParametersQueryStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/ops/tenants"]["get"]["parameters"]["query"]["status"]> = ["pending_approval", "provisioning", "active", "suspended", "rejected"];
+export const definitionIOApi_writeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["api_write"]> = ["off", "approve", "auto"];
+export const definitionIOOutput_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["output_format"]> = ["markdown", "text"];
+export const modelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelKind"]> = ["chat", "embedding", "rerank", "transcription", "speech"];
+export const opsCentralLexiconInDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconIn"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];
+export const opsCentralLexiconOutDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconOut"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];
+export const opsTemplateAudienceInAudienceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateAudienceIn"]["audience"]> = ["all", "selected"];
+export const opsTemplateDetailOutAudienceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateDetailOut"]["audience"]> = ["all", "selected"];
+export const opsTemplateDetailOutStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateDetailOut"]["status"]> = ["draft", "published", "withdrawn"];
+export const opsTemplateEventOutActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateEventOut"]["action"]> = ["draft_saved", "published", "audience_changed", "withdrawn"];
+export const opsTemplateEventOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateEventOut"]["audience"]> = ["all", "selected"];
+export const opsTemplateRowOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["audience"]> = ["all", "selected"];
+export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["source"]> = ["builtin", "console"];
+export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
+export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
+export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];
+export const ssoConfigOutProviderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["provider"]> = ["entra", "adfs", "google", "okta", "other"];
+export const ssoLabelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoLabel"]> = ["none", "draft", "submitted", "approved", "rejected", "live", "live_pending", "live_draft", "disabled"];
+export const ssoStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoStatus"]> = ["draft", "submitted", "approved", "rejected"];
+export const tenantStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TenantStatus"]> = ["pending_approval", "provisioning", "active", "suspended", "rejected"];
+export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageKind"]> = ["", "customer", "portal", "embed"];
+export const waitKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WaitKind"]> = ["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting", "silence", "farewell"];

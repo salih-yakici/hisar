@@ -18,7 +18,7 @@ açılmaz; portal onun API'sini çağırır ve kendi yüzünü gösterir.
 | Bildirim | Sonner |
 | Sınıf birleştirme | `cn` yalnızca `"cn"`'den; `"cn"` Vite / tsconfig takma adıyla `src/lib/utils.ts`'e (`createCn`, font-size grubu `index.css` tokenleriyle aynı) çözülür, shadcn bileşenleri dahil (DZ5 adım 0) |
 | Yazı tipi | @fontsource (Inter, JetBrains Mono) — kendi sunucumuzdan; Google Fonts'a kullanıcı IP'si gitmez (ADR-005, KVKK) |
-| API tipleri | openapi-typescript — portal-api `openapi.json`'dan üretilir, elle yazılmaz |
+| API tipleri | openapi-typescript — portal-api `openapi.json`'dan üretilir, elle yazılmaz (`npm run gen:types`). `--enum-values`: değer kümeleri `<ad>Values` dizisi; form `z.enum(xValues)` |
 | Test | Vitest + Testing Library (birim/bileşen), Playwright (uçtan uca, gerçek yığın) |
 
 ## Hazır kaynaklar
