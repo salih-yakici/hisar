@@ -2,6 +2,9 @@
 
 **Durum: sürüm 5 (2026-11-24). Sürüm 4'ün iki şartı ve iki önerisi işlendi; TL kararı K10. TL'ye gösterilecek,
 denetmen tasarım kapısı (5. tur) bekliyor. Adım 3g ve 7b bu sürümün UYGUN kararını bekler.**
+- **Sürüm 8 (2026-11-24).** Sürüm 7 @ 14329308 ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v7-tasarim.md`, kayıt 479a0ff0).
+  - Üç şart ve dört öneri işlendi (§ "Sürüm 7 → 8").
+  - Denetmen tasarım kapısı (8. tur) bekliyor; adım 3i ve 7c bu sürümün UYGUN kararını bekler.
 - **Sürüm 7 (2026-11-24), taslak.** TL kararı (2026-11-24): "EN2'de adım 3i (Önerilen)".
   - Yeni adım 3i: reviewer'ın EN2 1–3g incelemesinde bulduğu elle kopya değer listeleri ve In / Out karışıklıkları.
     Bunlar yeni değerde derlemeyi kırmadığı için S18a'nın dışında kalıyor ve yeni değer sessizce görünmüyor.
@@ -482,6 +485,7 @@ Gerekçe (§7.9):
 | `docs/10-portal-tasarim.md` | Yığın › API tipleri (1); S18 satırı ve taban (6); S9 desen metni (3a) — frontend-engineer, kodla aynı commit'te, `Denetim:` satırıyla | 1, 6, 3a |
 | `frontend/tsconfig.node.json` | `include`'a `"scripts"` | 6 |
 | `frontend/src/test/rules/enum-trial.ts`, gerekirse `sample.ts` | S18a / S18b / kaldırma işlevi | 5 |
+| `frontend/src/test/rules/enum-removal.ts` (sürüm 8 kaydı; ba729d60) | kaldırma denemesi ayrı modülde | 5 düzeltmesi |
 | `frontend/src/enum-maps.test.ts`, `frontend/src/baselines/s18-enum-trial.json`, `frontend/scripts/enum-trial.ts` | kayıt, taban, araç | 6 |
 | `frontend/src/lib/enum-map.ts` (+ test) ve A–F'nin dosyaları | desen | 3a–3f |
 | `enum-map.ts` null kuralı (+ test), null'lı dört yer, taban silinir, docs/10 S9 | null kuralı | 3g |
@@ -748,9 +752,9 @@ korunacaksa `rank` / `enumMap` satır sırası kullanılır; testte sabit tam di
 
 | Yer | Bugün | Hedef | Görünen davranış |
 |---|---|---|---|
-| `frontend/src/features/ops/components/tenants-panel.tsx:19` `FILTERS` | `(TenantStatus \| "")[]` değişmez listesi (ops) | `["", ...tenantStatusValues sıralı]`; sıra `FILTER_RANK = enumMap(tenantStatusValues)<number>({ active: 1, suspended: 2, pending_approval: 3, provisioning: 4, rejected: 5 })` satırlarından | Sıra korunur (etkin, askıda, onay bekliyor, kuruluyor, reddedildi). Yeni durum `FILTER_RANK` satırı ister (önce ön yüz) |
+| `frontend/src/features/ops/components/tenants-panel.tsx:19` `FILTERS` (+ `frontend/src/features/ops/status.ts` `STATUS`) | `(TenantStatus \| "")[]` değişmez listesi (ops) | `["", ...tenantStatusValues sıralı]`; sıra mevcut `ops/status.ts` `STATUS` satırlarına eklenen `rank` alanından (`active` 1, `suspended` 2, `pending_approval` 3, `provisioning` 4, `rejected` 5). Ayrı bir `FILTER_RANK` haritası yok (sürüm 7 önerisi 1) | Sıra korunur (etkin, askıda, onay bekliyor, kuruluyor, reddedildi). Yeni durum tek satır ister: `STATUS` satırı (etiket, ton, `rank`), önce ön yüz |
 | `frontend/src/features/mcp/components/api-connection/operation-picker.tsx:15` `ORDER` (`:79` `ORDER.slice(ORDER.indexOf(op.kind))`) | `ApiKind[]` değişmez listesi. Yeni türde `indexOf` → −1, `slice(-1)` yalnızca `destructive` döner (yanlış) | `KINDS` satırına `rank`; seçenekler `operationKindValues.filter((kk) => KINDS[kk].rank >= KINDS[kind].rank)`, `rank`'a göre sıralı | Sınıf yalnızca yükseltilebilir kuralı korunur; yeni tür `KINDS` satırı (`rank`, etiket, ton) ister; −1 hatası kalkar |
-| `frontend/src/features/skills/schemas.ts:18` `TOOL_SCOPES` (+ `skill-editor/fields-parts.tsx:108` `Record<(typeof TOOL_SCOPES)[number], string>`, `skill-editor.tsx:39` `as SkillValues["tool_scope"]`) | Değişmez `as const` liste; etiketler `Record`; Out değerleri (`string[]`) `as` ile daraltılıyor | `TOOL_SCOPES = skillInTool_scopeValues` (sıra aynı); etiketler `enumMap(skillInTool_scopeValues)<string>`; `as` yerine tip yüklemli süzgeç `isToolScope` (`schemas.ts`, `new Set<string>(skillInTool_scopeValues)`) | Sıra aynı. `TenantSkillOut.tool_scope` üretilen tipte `string[]`; saklanan değer `SkillIn` ile doğrulandığı için kümededir. Kümeden çıkarılan bir değer kaldırma adım 1'in işidir |
+| `frontend/src/features/skills/schemas.ts:18` `TOOL_SCOPES` (+ `skill-editor/fields-parts.tsx:108` `Record<(typeof TOOL_SCOPES)[number], string>`, `skill-editor.tsx:39` `as SkillValues["tool_scope"]`) | Değişmez `as const` liste; etiketler `Record`; Out değerleri (`string[]`) `as` ile daraltılıyor | `TOOL_SCOPES = skillInTool_scopeValues` (sıra aynı); etiketler `enumMap(skillInTool_scopeValues)<string>`; `as` yerine tip yüklemli süzgeç `isToolScope` (`schemas.ts`, `new Set<string>(skillInTool_scopeValues)`) | Sıra aynı. `TenantSkillOut.tool_scope` üretilen tipte `string[]`; saklanan değer `SkillIn` ile doğrulandığı için kümededir. **Kümede olmayan kapsamın düzenlemede düşmesi bilinçlidir, uyarı konmaz** (sürüm 7 önerisi 2). Gerekçe: böyle bir değer yalnızca kümeden kaldırılmış bir kapsamdır. Kaldırma, ek 3 madde 3'ün planlı akışıdır ve adım 1'i bu durumu iş listesine yazar. Sunucu `SkillIn` doğrulamasında kümede olmayan kapsamı zaten reddeder; tutmak kaydı kırar, düşürmek sunucunun yeni kümesiyle tutarlıdır. Yön de güvenlidir: daha az araç yetkisi |
 | `frontend/src/features/guardrails/components/guardrails-panel/custom-rules.tsx:91` `["keyword","pattern"]` (+ `:61`, `:102`, `:114`, `:121`, `:124`, `:138-140` ikili üçlü ifadeler; `features/guardrails/schemas.ts:40` `if (rule.kind === "keyword") … else`) | Değişmez liste; tür başına metin ve doğrulama `keyword ? … : …` ile. Yeni tür sessizce "kalıp" gibi davranır | `RULE_KINDS = guardrailCustomRuleIOKindValues`; tür başına satır `enumMap(guardrailCustomRuleIOKindValues)<{ button; badge; valueLabel; help; placeholder; maxLength; mono; check }>` (doğrulama işlevi satırda) | Sıra aynı (keyword, pattern). Yeni tür satır ister: metin, sınır ve doğrulama açıkça yazılır |
 | `frontend/src/features/webhooks/components/webhooks-panel.tsx:118` varsayılan olaylar | Değişmez üç olay | `events: [...webhookInEventsValues]` (K12, TL kararı "Hepsi, üretilen diziden (Önerilen)") | Bugünkü davranışla aynı (üç olayın hepsi seçili). Yeni olay varsayılan seçili gelir |
 | `frontend/src/features/tenant/schemas.ts:18-19` | `z.enum(ssoConfigOutProtocolValues / ssoConfigOutProviderValues)` (Out) | `ssoInProtocolValues`, `ssoInProviderValues` (form `SsoIn` gönderir) | Değerler bugün aynı; In / Out ayrışırsa form doğru kümeyi kullanır |
@@ -798,16 +802,20 @@ Kopyada şöyle düzeltildi ve yeşil oldu:
 - gövde `webhookInEventsValues.filter((e) => e !== "run.completed")`;
 - grup içindeki bütün onay kutuları `within(group).getAllByRole("checkbox")` ile.
 
-Bu iki düzeltme 3i'nin parçasıdır. Guardrail tür satırı (metin ve doğrulama) kanıtta yalnızca `RULE_KINDS` görünürlüğüyle
+Bu iki düzeltme 3i'nin parçasıdır. Kanıt sürüm 7 tasarımıyla ölçüldü (ayrı `FILTER_RANK` haritası). Sürüm 8'de `rank` `ops/status.ts` `STATUS` satırına taşındı; bu yüzden (A)'da `tenants-panel.tsx` ile `ops/status.ts` ayrı ayrı değil, tek satır kırılır. Uygulamada HEAD ba729d60 üzerindeki yeniden ölçüm bunu gösterecek. Guardrail tür satırı (metin ve doğrulama) kanıtta yalnızca `RULE_KINDS` görünürlüğüyle
 denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
 
 **Test planı** (§9 birim; değişikliği yapan sahip yazar):
+- Sürüm 8 taraması: test planındaki bütün beklentiler küme eşitliği, göreli sıra ya da `rank` kuralıyla yazıldı. Tek
+  sabit beklenti ("`destructive` için tek seçenek") `rank` kuralına çevrildi.
 - Değer listesi denetimleri sabit tam liste kullanmaz: küme eşitliği üretilen diziyle, göreli sıra bilinen değerlerle
   yapılır, `rank` farklı ve artan olur (3h biçimi).
-- `features/ops`: `FILTERS` ilk öğe `""`; kalan küme `tenantStatusValues` ile eşit; bilinen beşin göreli sırası
-  korunuyor.
-- `features/mcp`: `kindOptions(kind)` her türde mevcut tür ve üstünü `rank` sırasıyla verir; `destructive` için tek
-  seçenek. Bugünkü −1 hatasının regresyon testi bilinmeyen tür yerine `rank` kuralıyla yazılır.
+- `features/ops`: `FILTERS` ilk öğe `""`; kalan küme `tenantStatusValues` ile eşit; sıra `STATUS[x].rank` artan; bilinen
+  beşin göreli sırası korunuyor.
+- `features/mcp`: `kindOptions(kind)` her tür için, `rank`'ı o türünkinden küçük olmayan türleri `rank` sırasıyla verir;
+  en yüksek `rank`'lı tür yalnızca kendisini verir. Test türleri `operationKindValues` ve `KINDS` satırlarından türetir,
+  `destructive` adı yalnızca bilinen türlerin göreli sırasında geçer (sabit beklenti yok, 3h dersi; sürüm 7 şartı 2).
+  Bugünkü −1 hatasının regresyon testi bilinmeyen tür yerine `rank` kuralıyla yazılır.
 - `features/skills`: `TOOL_SCOPES` küme eşitliği; `isToolScope` kümedeki değeri kabul eder, kümede olmayanı süzer;
   `skill-editor` formuna yükleme `as` olmadan derlenir.
 - `features/guardrails`: `checkRule` tür satırıyla; `keyword` ve `pattern` için bugünkü iletiler ve sınırlar aynı
@@ -828,17 +836,20 @@ denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
 
   ```markdown
   [**kapsam notu (EN2 sürüm 7, adım 3i):** S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi ölçer. Yeni değerde
-  derlemeyi kırmayan elle kopya değer listeleri (değişmez dizi, ikili üçlü ifade) S18a'nın dışındadır; EN2 3i bilinen
-  yerleri üretilen diziye (`<ad>Values`) ya da `Exclude` alt kümesine çekti. Ek 3'ün kararı (kalem çıkışı, sıra
-  kuralları) değişmez; yeni elle kopya için kural adayı EN2 › İleride'dedir.]
+  derlemeyi kırmayan elle kopya değer listeleri (değişmez dizi, ikili üçlü ifade) S18a'nın dışındadır. EN2 3i'deki yedi
+  yeri üretilen diziye (`<ad>Values`) ya da `Exclude` alt kümesine çekti; kalan bilinen elle kopyalar (`ROLES`,
+  `CollectionAccess`) EN2 › İleride'de. Ek 3'ün kararı (kalem çıkışı, sıra kuralları) değişmez; yeni elle kopya için
+  kural adayı EN2 › İleride'dedir.]
   ```
 
 - `docs/adr/README.md`, ADR-094 ek 8 › S18a maddesindeki "Biçimden bağımsızdır (`Record`, `satisfies`, `as const` +
   indeksleme, form `z.enum`, dar parametre, elle kopya tip)." cümlesinin ardına:
 
   ```markdown
-  [**kapsam notu (EN2 sürüm 7):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
-  değerde kırılmayan elle kopya değer listesini S18a görmez (ADR-098 ek 3 kapsam notu).]
+  [**kapsam notu (EN2 sürüm 7–8):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
+  değerde kırılmayan elle kopya değer listesini S18a görmez (ADR-098 ek 3 kapsam notu). S18a, denemenin değer eklemediği
+  `enumMap` çağrısını da ihlal sayar (değer dizisi üretilen `<ad>Values` olmalı); üretilen dosya eksikse ya da aynı
+  adlı dizi iki dosyada farklıysa S18 hata verir (EN2 ba729d60, reviewer düzeltmesi).]
   ```
 
 - Gerekçe: denetmen notu ve reviewer bulguları. Ek 3'ün geri dönüş koşulu ("yeni değer derlemeyi kırmadan
@@ -905,6 +916,9 @@ denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
 | Kaldırma anlambilimi | Ön ölçüm dosya başına (api ve ops ayrı) | `enumRemovalBreaks`, aynı kümenin üretilen her kopyasını (api + ops, birleşim ve `<ad>Values`, küme eşitliğiyle) birlikte değiştirir (yönetici kararı, 0bafeeb0) | Doğru olan budur: aynı sunucu enum'u iki dosyayı da besler. Sonuç: `Role=member` + `RetrievalMode=routed` 14 değil 13 + 5 yer; ör. `routes/ops/templates/$slug.tsx` iki kopya birlikte daraldığı için kırılmaz. 7b'deki planlayıcı maddesi bu anlambilimle yazılır |
 | `features/assistants/retrieval.ts` | 3c dosya listesinde | Dokunulmadı | `RETRIEVAL_MODES` seçenek listesinin openapi eşitliği `retrieval.test.ts`'te denetleniyor; S18a kırmıyor. E sınıfında elle kopya olarak kalır; aşağıdaki "İleride" notuna eklendi. **Sürüm 6:** kanıt denemesi ekleme (C)'de testin kırmızı olduğunu gösterdi; adım 3h ile kapanır |
 | 3f kısmi | taban 3f'te silinir | 1 anahtar ve 4 yer kaldı (null'lı satır içi kümeler) | Yeni adım 3g; K9 |
+| reviewer incelemesi 1–3g (sürüm 8 kaydı) | team-workflow › Akış md. 7: her adım ya da aşama sonunda `reviewer` incelemesi | 1–3g için reviewer incelemesi yönetici tarafından atlandı, sonradan yapıldı; sonuç DÜZELTİLMELİ. Düzeltmeler 88ab6808 (frontend-engineer, `as` ile arama yerine `lookup`) ve ba729d60 (test-engineer, S18 araçları); ikisinin incelemesi GEÇER | Süreç sapması kayda geçti. Bulguların kalanı adım 3i'de (K11). Teslim kapısı bu satıra bakar |
+| ba729d60'ın frontend-engineer yollarına dokunması (sürüm 8 kaydı) | Sahiplik matrisi: `frontend/src/enum-maps.test.ts` (adım 6'da frontend-engineer) ve `frontend/scripts/enum-trial.ts` frontend-engineer'ın; kapalı listede yok | test-engineer'ın düzeltme commit'i ba729d60 bu iki yola dokundu; yollar yöneticinin görev özetiyle verildi; commit'te `Bağlı dosya:` satırı yok | Sahiplik sapması. Sonradan frontend-engineer'a danışıldı, yanıtı aynen: "ONAY: ba729d60'ta frontend/src/enum-maps.test.ts ve frontend/scripts/enum-trial.ts kendi kod standardıma uygun; S18a gerçek ağaç testindeki enumMapCalls > 0, silent = [] ve rowDiagnostics ≥ enumMapCalls koşulları denemenin değeri gerçekten eklediğini kanıtlıyor; kırmızı örnek artık gerçek enum-map.ts'i okuduğu için örnek gerçek imzadan kopamaz; kaldırma testi değişmez başvurunun kırıldığını, enumMap satırının kırılmadığını, null'lı satır içi alanı ve iki hata yolunu ölçüyor; script yalnızca import yolunu değiştirdi (enum-removal.ts), davranışı değişmedi; HEAD 479a0ff0'da npx vitest run src/enum-maps.test.ts 5/5 geçti, npx tsc -b --noEmit çıkış kodu 0." |
+| Yeni dosya `frontend/src/test/rules/enum-removal.ts` (sürüm 8 kaydı) | Dosya tablosu: `frontend/src/test/rules/enum-trial.ts`, gerekirse `sample.ts` (adım 5) | ba729d60 kaldırma denemesini ayrı modüle aldı (`enum-removal.ts`, test-engineer yolu); `scripts/enum-trial.ts` yalnızca içe aktarma yolunu değiştirdi | Sahiplik uygun (`frontend/src/test/` test-engineer). Planın dosya tablosunda yoktu, kayda geçti. Davranış ve S18 kapsamı 7c'deki ADR-094 ek 8 notunda |
 
 ## İleride (ayrı iş; EN2 kapsamı genişlemez)
 
@@ -914,10 +928,18 @@ denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
   - (`operation-picker.tsx` `ORDER`, skills araç kapsamı listesi ve `tenants-panel.tsx` `FILTERS` sürüm 7'de adım 3i'ye
     alındı.)
   - `features/users/roles.ts` `ROLES` (`{ value: Role; … }[]`): yeni rolde test kırılmıyor ama rol sessizce
-    listede yok (sürüm 6, 7b kanıt denemesinde görüldü).
+    listede yok (sürüm 6, 7b kanıt denemesinde görüldü). **3i'ye alınmama gerekçesi (sürüm 7 önerisi 3):** rol
+    değerleri §7.18 gereği yalnızca bu dosyada duruyor. Yeni rol sistem rolleri, izin varsayılanları ve davet / düzenleme
+    akışıyla birlikte gelen bir yetki tasarımı kararıdır; satırı (ad, açıklama, sıra) yetki planı yazar. Değer
+    listesinin `enumMap(roleValues)`'a çekilmesi o planın ilk adımı olur. 3i'nin "yalnızca ön yüz, davranış değişmez"
+    kapsamına sığmaz.
   - `features/assistants/retrieval.ts` `RETRIEVAL_MODES` bu listeden çıktı: sürüm 6'da adım 3h ile desene alındı.
 
   Bunlar "elle kopya kümesi" kural adayıyla (S18 › İleride) birlikte ayrı plan konusudur.
+- **Guardrail özel kural sınırları (sürüm 7 önerisi 4):** `custom-rules.tsx` (`maxLength` 80 / 40) ve
+  `guardrails/schemas.ts` `checkRule` (2–80, 3–40 karakter) ön yüzde gömülü. 3i bu sayıları tür satırına taşır,
+  değerlerini değiştirmez. Arka uçla aynı kaynaktan gelip gelmedikleri ve kurumdan kuruma değişip değişmedikleri
+  (§7.10, `limits.toml` + panel) ayrı bir iştir.
 - **`!` / `as` lint kuralı (TL kararı K10, EN2'den hemen sonra, ayrı küçük plan):**
   - `@typescript-eslint/no-non-null-assertion` kuralı eklenir. Bu bir kod standardı değişikliğidir, ADR-094 eki
     ister.
@@ -1037,3 +1059,18 @@ biri önerilen seçenekle):
 | K11 ve K12 verilen kararlar (K12: "Hepsi, üretilen diziden (Önerilen)") | Kayıt | TL kararları; 3i webhook satırı |
 | İleride listesinden üç yer çıktı | 3i'ye alındı | § "İleride" |
 | Sıra: … 7b → 3i → 7c; Durum: sürüm 7 satırı (düzeltme commit'leri 88ab6808, ba729d60; 3i yeniden ölçümü HEAD ba729d60'ta) | Kayıt | Sıra; Durum; 3i › Yerler |
+
+## Sürüm 7 → 8 değişiklikleri (`docs/denetim/2026-11-24-en2-v7-tasarim.md`, ŞARTLI UYGUN)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart 1: 7c ADR-094 ek 8 notuna ba729d60'ın S18 koşulları; ek 3 notunda kalan elle kopyalar | Adım 7c: ek 8 notu ("denemenin değer eklemediği `enumMap` çağrısı ihlal; eksik üretilen dosya ya da iki dosyada farklı aynı adlı dizi hata"); ek 3 notu ("3i'deki yedi yeri …; kalan bilinen elle kopyalar (`ROLES`, `CollectionAccess`) EN2 › İleride'de") |
+| Şart 2: mcp test planında sabit beklenti | 3i › Test planı › `features/mcp`: `rank` kuralı (en yüksek `rank` yalnızca kendisi; seçenekler `rank`'ı küçük olmayanlar). Plan taraması: başka sabit beklenti yok (madde başına not) |
+| Şart 3 (a): reviewer incelemesi 1–3g atlandı | Uygulamadaki sapmalar: satır (DÜZELTİLMELİ → 88ab6808, ba729d60, ikisi GEÇER) |
+| Şart 3 (b): ba729d60'ın frontend-engineer yolları | Uygulamadaki sapmalar: satır; frontend-engineer'ın sonradan danışma yanıtı aynen |
+| Şart 3 (c): yeni `enum-removal.ts` | Uygulamadaki sapmalar: satır; dosya tablosu satırı |
+| Öneri 1: tenants `rank` mevcut `STATUS`'a | 3i yer tablosu: `ops/status.ts` `STATUS` satırına `rank`; ayrı `FILTER_RANK` yok; test planı `STATUS[x].rank` |
+| Öneri 2: `isToolScope` sessiz düşme | 3i yer tablosu: bilinçli, uyarı yok; gerekçe (yalnızca kaldırma akışında; sunucu zaten reddeder; daha az yetki) |
+| Öneri 3: `ROLES` gerekçesi | İleride › `ROLES`: yetki tasarımı kararı (§7.18), ayrı plan |
+| Öneri 4: guardrail 80 / 40 | İleride › Guardrail özel kural sınırları (§7.10) |
+| Durum | Sürüm 8 maddesi |
