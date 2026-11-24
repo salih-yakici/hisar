@@ -21,9 +21,11 @@ import ast
 import importlib
 import itertools
 import json
+import posixpath
 import re
 import subprocess
 import sys
+import textwrap
 import tomllib
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
@@ -39,16 +41,17 @@ PREFIXES = ("backend/", "frontend/", "infra/", "docs/", "evals/", "catalog/", "t
 SPAN = re.compile(r"`([^`\n]+)`")
 BRACES = re.compile(r"\{([^{}]*)\}")
 WRONG_MARK = "<!-- yanlış -->"
-# Alıntı çiti dilleri (biçim A). `bash` / `text` çitleri komut ya da şablon bloğudur (ör. gates skill'lerindeki kapı
-# komutları), alıntı değildir; kapı komutları kural 5'te ayrıca denetlenir.
-QUOTE_LANGS = frozenset({"python", "py", "ts", "tsx", "js", "jsx", "sql", "yaml", "yml", "toml", "markdown", "md",
-                         "json", "make"})
+# Çapa istemeyen çitler (biçim A, kapalı liste): `bash` komut bloğu (ör. gates skill'lerindeki kapı komutları; kural
+# 5'te ayrıca denetlenir), `text` şablon. Etiketsiz dahil öteki her çit alıntıdır ve çapa ister.
+COMMAND_LANGS = frozenset({"text", "bash"})
 PY_LANGS = frozenset({"python", "py"})
 TS_LANGS = frozenset({"ts", "tsx", "js", "jsx"})
 DOTTED_HELPER = re.compile(r"hisar_core(?:\.[A-Za-z_][A-Za-z0-9_]*)+")
 PY_FROM = re.compile(r"^\s*from\s+([\w.]+)\s+import\b")
-PY_IMPORT = re.compile(r"^\s*import\s+([\w.]+(?:\s*,\s*[\w.]+)*)")
-TS_IMPORT = re.compile(r"""^\s*(?:import\s+(?:[^'"]*?\s+from\s+)?|export\s+[^'"]*?\s+from\s+)["']([^"']+)["']""")
+PY_IMPORT = re.compile(r"^\s*import\s+(.+)$")
+# `import … from "x"` / `export … from "x"` (çok satırlı), `import "x"`, `import("x")`
+TS_IMPORT = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?\bfrom\s*["']([^"']+)["']"""
+                       r"""|^\s*import\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)""", re.M)
 NPM_RUN = re.compile(r"\bnpm run ([A-Za-z0-9:_-]+)")
 MAKE = re.compile(r"\bmake ([a-z][a-z0-9-]*)")
 GATE_TOOL = re.compile(r"\b(pytest|ruff|pyright|tsc|vitest|eslint|prettier|tl_approval\.py|pip-audit|npm audit)\b")
@@ -165,32 +168,43 @@ def spans(doc: Doc) -> Iterator[tuple[int, str]]:
 
 
 def tracked(root: Path) -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True)
-    return out.stdout.splitlines()
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True)
+    return [f for f in out.stdout.split("\0") if f]
+
+
+def known_paths(files: list[str]) -> set[str]:
+    """İzlenen dosyalar ve onların bütün üst dizinleri (CI çalışma kopyasıyla aynı küme)."""
+    known = set(files)
+    for f in files:
+        known.update(p.as_posix() for p in Path(f).parents if p.as_posix() != ".")
+    return known
 
 
 # --- 1. Yol -----------------------------------------------------------------------------------------------------------
 
-def missing_paths(root: Path) -> list[str]:
+# İzlenmeyen ama belgede adıyla anılması gereken yerel dosyalar (her girdi gerekçeli)
+LOCAL_ONLY = {
+    "infra/.env": "make init üretir, sır taşır (.gitignore); belgeler 'taranmaz, yazdırılmaz' diye adıyla anar",
+}
+
+
+def missing_paths(root: Path, files: list[str]) -> list[str]:
+    known = known_paths(files)
     bad: list[str] = []
     for doc in docs(root):
         for no, token in spans(doc):
             path, _ = split_symbol(token)
             if not is_path_token(path):
                 continue
-            bad += [f"{doc.rel}:{no}: yol yok: {p}" for p in expand(path)
-                    if not (root / p.rstrip("/")).exists() and not ignored(root, p)]
+            for p in expand(path):
+                q = p.rstrip("/")
+                if q not in known and q not in LOCAL_ONLY:
+                    bad.append(f"{doc.rel}:{no}: yol yok: {p}")
     return bad
 
 
-def ignored(root: Path, path: str) -> bool:
-    """`.gitignore`'daki yerel dosya (ör. `infra/.env`): CI çalışma kopyasında yoktur ama depo onu tanımlar."""
-    out = subprocess.run(["git", "check-ignore", "-q", "--", path], cwd=root, capture_output=True, check=False)
-    return out.returncode == 0
-
-
 def test_paths_exist() -> None:
-    assert missing_paths(ROOT) == []
+    assert missing_paths(ROOT, tracked(ROOT)) == []
 
 
 def _write(root: Path, files: dict[str, str]) -> Path:
@@ -203,13 +217,16 @@ def _write(root: Path, files: dict[str, str]) -> Path:
 def test_paths_catches_missing(tmp_path: Path) -> None:
     root = _write(tmp_path, {
         "backend/a.py": "x = 1\n",
-        ".gitignore": ".env\n",
+        "backend/local.py": "x = 1\n",                    # diskte var ama izlenmiyor
         ".claude/agents/x.md": ("`backend/{a,b}.py`, `backend/<m>/x.py`, `backend/*.py`, `/v1/runs`, "
-                                "`hisar_core.x.Y`, `https://example.org`, `infra/.env`, `infra/.envx`\n"),
+                                "`hisar_core.x.Y`, `https://example.org`, `infra/.env`, `infra/.envx`, "
+                                "`backend/local.py`, `backend/`\n"),
     })
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-    assert missing_paths(root) == [".claude/agents/x.md:1: yol yok: backend/b.py",
-                                   ".claude/agents/x.md:1: yol yok: infra/.envx"]
+    assert missing_paths(root, ["backend/a.py", ".claude/agents/x.md"]) == [
+        ".claude/agents/x.md:1: yol yok: backend/b.py",
+        ".claude/agents/x.md:1: yol yok: infra/.envx",
+        ".claude/agents/x.md:1: yol yok: backend/local.py",
+    ]
 
 
 # --- 2. Örnek çapası --------------------------------------------------------------------------------------------------
@@ -221,8 +238,11 @@ def py_symbol(path: Path, symbol: str) -> bool:
         for node in body:
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) and node.name == part:
                 found = node
-            targets = node.targets if isinstance(node, ast.Assign) else \
-                [node.target] if isinstance(node, ast.AnnAssign) else []
+            targets: list[ast.expr] = []
+            if isinstance(node, ast.Assign):
+                targets = node.targets
+            elif isinstance(node, ast.AnnAssign):
+                targets = [node.target]
             if any(isinstance(t, ast.Name) and t.id == part for t in targets):
                 found = node
         if found is None:
@@ -244,7 +264,7 @@ def broken_anchors(root: Path) -> list[str]:
     bad: list[str] = []
     for doc in docs(root):
         for fence in doc.fences:
-            if fence.exempt or fence.lang not in QUOTE_LANGS:
+            if fence.exempt or fence.lang in COMMAND_LANGS:
                 continue
             first = next((line.strip() for line in fence.body if line.strip()), None)
             if fence.anchor is None or first is None:
@@ -255,14 +275,20 @@ def broken_anchors(root: Path) -> list[str]:
                 bad.append(f"{doc.rel}:{fence.line}: {fence.anchor} içinde {n} kez: {first[:80]}")
         for no, token in spans(doc):
             path, symbol = split_symbol(token)
-            if symbol is None or not is_path_token(path) or not (root / path).is_file():
-                continue                      # olmayan yol kural 1'de
-            target = root / path
-            ok = py_symbol(target, symbol) if target.suffix == ".py" else \
-                ts_symbol(target, symbol) if target.suffix in {".ts", ".tsx"} else False
-            if not ok:
-                bad.append(f"{doc.rel}:{no}: sembol yok: {path}::{symbol}")
+            if symbol is None or not is_path_token(path):
+                continue
+            for p in expand(path):
+                if (root / p).is_file() and not has_symbol(root / p, symbol):   # olmayan yol kural 1'de
+                    bad.append(f"{doc.rel}:{no}: sembol yok: {p}::{symbol}")
     return bad
+
+
+def has_symbol(target: Path, symbol: str) -> bool:
+    if target.suffix == ".py":
+        return py_symbol(target, symbol)
+    if target.suffix in {".ts", ".tsx"}:
+        return ts_symbol(target, symbol)
+    return False
 
 
 def test_example_anchors_resolve() -> None:
@@ -274,6 +300,7 @@ def test_anchors_catch_drift(tmp_path: Path) -> None:
         "backend/m.py": "class A:\n    def run(self):\n        x = 1\n        x = 1\nLIMIT = 3\n",
         "frontend/src/a.ts": "export function useThing() {}\nconst hidden = 1\nexport { hidden as other }\n",
         "docs/p.md": "| İstek | Madde |\n",
+        "backend/n.py": "y = 1\n",
         ".claude/agents/x.md": "\n".join([
             "`backend/m.py`:", "```python", "    def run(self):", "```",       # tekil: geçer
             "```python", "        x = 1", "```",                                  # iki kez
@@ -283,15 +310,19 @@ def test_anchors_catch_drift(tmp_path: Path) -> None:
             WRONG_MARK, "```python", "def gone():", "```",                        # işaretli: denetim dışı
             "`backend/m.py::A.run`, `backend/m.py::LIMIT`, `backend/m.py::A.stop`, `backend/m.py::run`",
             "`frontend/src/a.ts::useThing`, `frontend/src/a.ts::hidden`",
+            "```", "zzz absent", "```",                                           # etiketsiz: çapa ister
+            "`backend/{m,n}.py::LIMIT`",                                          # sembol her açılımda
         ]) + "\n",
         SAMPLE_SKILL: "```python\nimport os\n```\n",               # yolu olmayan çit
     })
     assert broken_anchors(root) == [
         ".claude/agents/x.md:5: backend/m.py içinde 2 kez: x = 1",
         ".claude/agents/x.md:8: backend/m.py içinde 0 kez: def gone():",
+        ".claude/agents/x.md:24: frontend/src/a.ts içinde 0 kez: zzz absent",
         ".claude/agents/x.md:22: sembol yok: backend/m.py::A.stop",
         ".claude/agents/x.md:22: sembol yok: backend/m.py::run",
         ".claude/agents/x.md:23: sembol yok: frontend/src/a.ts::hidden",
+        ".claude/agents/x.md:27: sembol yok: backend/n.py::LIMIT",
         f"{SAMPLE_SKILL}:1: çapasız örnek çiti",
     ]
 
@@ -347,86 +378,126 @@ def declared(pyproject: Path) -> set[str]:
     return requirement_names([*data.get("project", {}).get("dependencies", []), *itertools.chain(*groups.values())])
 
 
-def local_python(root: Path) -> set[str]:
+@dataclass(frozen=True)
+class Allowed:
+    """İzin verilen içe aktarma adları; kök başına bir kez kurulur."""
+    python: frozenset[str]          # stdlib, depo içi ve backend'de kurulu bağımlılıkların içe aktarma adları
+    uninstalled: frozenset[str]     # kurulu olmayan kilitlerin PEP 503 dağıtım adları
+    npm: frozenset[str]
+
+    @classmethod
+    def of(cls, root: Path, files: list[str]) -> Allowed:
+        backend = declared(root / "backend" / "pyproject.toml")
+        installed = {name for name, dists in packages_distributions().items()
+                     if any(pep503(d) in backend for d in dists)}
+        uninstalled: set[str] = set()
+        for lock in UNINSTALLED_LOCKS:
+            if (root / lock).is_file():
+                uninstalled |= declared(root / lock)
+        data = json.loads((root / "frontend" / "package.json").read_text(encoding="utf-8"))
+        npm = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
+        return cls(frozenset({*sys.stdlib_module_names, *local_python(files), *installed}), frozenset(uninstalled),
+                   frozenset(npm))
+
+    def python_ok(self, name: str) -> bool:
+        if name in self.python:
+            return True
+        wanted = pep503(name)
+        if any(dist == wanted or dist.split("-")[0] == wanted for dist in self.uninstalled):
+            return True
+        return name in UNINSTALLED_IMPORT_NAMES and pep503(UNINSTALLED_IMPORT_NAMES[name]) in self.uninstalled
+
+    def ts_ok(self, spec: str) -> bool:
+        if spec.startswith(("@/", ".", "node:")):
+            return True
+        package = "/".join(spec.split("/")[:2]) if spec.startswith("@") else spec.split("/")[0]
+        return package in self.npm
+
+
+def local_python(files: list[str]) -> set[str]:
+    """İzlenen dosyalardan depo içi üst düzey paket ve modül adları."""
     names = {"evals"}
-    for base in PY_ROOTS:
-        if not (root / base).is_dir():
-            continue
-        for child in (root / base).iterdir():
-            if child.suffix == ".py" or (child.is_dir() and any(child.rglob("*.py"))):
-                names.add(child.stem)
+    for f in files:
+        for base in PY_ROOTS:
+            if f.startswith(base + "/") and f.endswith(".py"):
+                names.add(f[len(base) + 1:].split("/")[0].removesuffix(".py"))
     return names
 
 
-def python_allowed(root: Path, name: str) -> bool:
-    if name in sys.stdlib_module_names or name in local_python(root):
-        return True
-    backend = declared(root / "backend" / "pyproject.toml")
-    if any(pep503(dist) in backend for dist in packages_distributions().get(name, [])):
-        return True
-    uninstalled: set[str] = set()
-    for lock in UNINSTALLED_LOCKS:
-        uninstalled |= declared(root / lock) if (root / lock).is_file() else set()
-    wanted = pep503(name)
-    return any(dist == wanted or dist.split("-")[0] == wanted for dist in uninstalled) or \
-        pep503(UNINSTALLED_IMPORT_NAMES.get(name, "-")) in uninstalled
-
-
-def ts_allowed(root: Path, spec: str) -> bool:
-    if spec.startswith(("@/", ".", "node:")):
-        return True
-    package = "/".join(spec.split("/")[:2]) if spec.startswith("@") else spec.split("/")[0]
-    data = json.loads((root / "frontend" / "package.json").read_text(encoding="utf-8"))
-    return package in {**data.get("dependencies", {}), **data.get("devDependencies", {})}
-
-
-def python_imports(body: Iterable[str]) -> Iterator[str]:
-    for line in body:
+def python_imports(body: tuple[str, ...]) -> Iterator[tuple[int, str]]:
+    """(çit içi satır, üst ad); `ast` ile, alıntı ayrıştırılamazsa satır satır regex'le."""
+    try:
+        tree = ast.parse(textwrap.dedent("\n".join(body)))
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                yield from ((node.lineno, a.name.split(".")[0]) for a in node.names)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                yield node.lineno, node.module.split(".")[0]
+        return
+    for no, line in enumerate(body, 1):
         if m := PY_FROM.match(line):
             if not m.group(1).startswith("."):
-                yield m.group(1).split(".")[0]
+                yield no, m.group(1).split(".")[0]
         elif m := PY_IMPORT.match(line):
-            yield from (part.strip().split(".")[0] for part in m.group(1).split(","))
+            yield from ((no, part.split()[0].split(".")[0]) for part in m.group(1).split(",") if part.split())
 
 
-def unknown_imports(root: Path) -> list[str]:
+def ts_imports(body: tuple[str, ...]) -> Iterator[tuple[int, str]]:
+    """(çit içi satır, belirteç); birleşik metinde, çok satırlı `import {…} from` ve `import("x")` dahil."""
+    text = "\n".join(body)
+    for m in TS_IMPORT.finditer(text):
+        group = next(g for g in (1, 2, 3) if m.group(g) is not None)
+        yield text.count("\n", 0, m.start(group)) + 1, m.group(group)
+
+
+def unknown_imports(root: Path, files: list[str]) -> list[str]:
+    allowed = Allowed.of(root, files)
     bad: list[str] = []
     for doc in docs(root):
         for fence in (f for f in doc.fences if not f.exempt):
             if fence.lang in PY_LANGS:
-                bad += [f"{doc.rel}:{fence.line}: bilinmeyen içe aktarma: {n}" for n in python_imports(fence.body)
-                        if not python_allowed(root, n)]
+                found = [(no, n) for no, n in python_imports(fence.body) if not allowed.python_ok(n)]
             elif fence.lang in TS_LANGS:
-                specs = (m.group(1) for line in fence.body if (m := TS_IMPORT.match(line)))
-                bad += [f"{doc.rel}:{fence.line}: bilinmeyen içe aktarma: {s}" for s in specs
-                        if not ts_allowed(root, s)]
+                found = [(no, s) for no, s in ts_imports(fence.body) if not allowed.ts_ok(s)]
+            else:
+                continue
+            bad += [f"{doc.rel}:{fence.line + no}: bilinmeyen içe aktarma: {n}" for no, n in found]
     return bad
 
 
 def test_fence_imports_are_known() -> None:
-    assert unknown_imports(ROOT) == []
+    assert unknown_imports(ROOT, tracked(ROOT)) == []
 
 
 def test_imports_catch_unknown(tmp_path: Path) -> None:
     root = _write(tmp_path, {
         "backend/pyproject.toml": '[project]\ndependencies = ["PyYAML>=6"]\n[dependency-groups]\ndev = ["pytest"]\n',
-        "backend/hisar_core/__init__.py": "",
         "infra/voice-agent/pyproject.toml": '[project]\ndependencies = ["pipecat-ai[websocket]==1", "sherpa-onnx"]\n',
         "infra/watermark/pyproject.toml": '[project]\ndependencies = ["audioseal==0.2.0"]\n',
         "frontend/package.json": '{"dependencies": {"react": "1", "@tanstack/react-query": "1"}}\n',
         ".claude/agents/x.md": "\n".join([
             "```python", "import os, yaml", "from hisar_core.errors import AppError", "from . import sibling",
             "import pytest", "from pipecat.frames import Frame", "import sherpa_onnx", "from audioseal import A",
-            "import leftpadlib", "from torch import nn", "```",
-            "```tsx", 'import { useQuery } from "@tanstack/react-query"', 'import { api } from "@/lib/api-client"',
-            'import x from "./x"', 'import React from "react"', 'import { z } from "zod"', "```",
+            "import os as o, leftpadlib", "from torch import nn", "```",
+            "```python", "    def f():", "        import leftpad2", "  broken(", "```",          # ayrıştırılamaz
+            "```tsx", "import {", "  useQuery,", '} from "@tanstack/react-query"',
+            'import { api } from "@/lib/api-client"', 'import x from "./x"', 'import React from "react"',
+            'import {', '  z,', '} from "zod"', 'const m = await import("left-pad")', 'import "side-effect-pkg"',
+            "```",
             "```text yanlış", "import leftpadlib", "```",
         ]) + "\n",
     })
-    assert unknown_imports(root) == [
-        ".claude/agents/x.md:1: bilinmeyen içe aktarma: leftpadlib",
-        ".claude/agents/x.md:1: bilinmeyen içe aktarma: torch",          # torch watermark kilidinde değil (örnekte)
-        ".claude/agents/x.md:12: bilinmeyen içe aktarma: zod",
+    files = ["backend/hisar_core/__init__.py", "backend/pyproject.toml"]
+    assert unknown_imports(root, files) == [
+        ".claude/agents/x.md:9: bilinmeyen içe aktarma: leftpadlib",
+        ".claude/agents/x.md:10: bilinmeyen içe aktarma: torch",          # torch watermark kilidinde değil (örnekte)
+        ".claude/agents/x.md:14: bilinmeyen içe aktarma: leftpad2",       # ayrıştırılamayan çitte regex'le
+        ".claude/agents/x.md:26: bilinmeyen içe aktarma: zod",
+        ".claude/agents/x.md:27: bilinmeyen içe aktarma: left-pad",
+        ".claude/agents/x.md:28: bilinmeyen içe aktarma: side-effect-pkg",
     ]
 
 
@@ -466,9 +537,23 @@ def _normalize(command: str) -> str:
 
 def _commands(text: str) -> Iterator[str]:
     for line in text.split("\n"):
+        if line.lstrip().startswith("#"):
+            continue
         for part in line.split("&&"):
-            if command := _normalize(part.split(" #")[0] if not part.lstrip().startswith("#") else ""):
+            command = _normalize(part.split(" #")[0])
+            if command:
                 yield command
+
+
+def located(text: str) -> Iterator[tuple[str, str]]:
+    """(dizin, komut): her komut çitte kendinden önceki son `cd`'nin dizininde; çit depo kökünde başlar."""
+    where = "."
+    for command in _commands(text):
+        words = command.split()
+        if words[0] == "cd" and len(words) > 1:
+            where = posixpath.normpath(posixpath.join(where, words[1]))
+        else:
+            yield where, command
 
 
 def gate_steps(root: Path) -> list[tuple[str | None, str]]:
@@ -491,18 +576,15 @@ def gate_steps(root: Path) -> list[tuple[str | None, str]]:
 
 
 def ungated_steps(root: Path) -> list[str]:
-    blocks: list[tuple[set[str], list[str]]] = []
+    documented: list[tuple[str, list[str]]] = []
     for name in GATE_SKILLS:
-        doc = parse(root, root / ".claude" / "skills" / name / "SKILL.md")
-        for fence in doc.fences:
-            commands = list(_commands("\n".join(fence.body)))
-            dirs = {Path(c.split()[1]).name for c in commands if c.startswith("cd ") and len(c.split()) > 1}
-            blocks.append((dirs, commands))
+        for fence in parse(root, root / ".claude" / "skills" / name / "SKILL.md").fences:
+            documented += [(where, command.split()) for where, command in located("\n".join(fence.body))]
     bad: list[str] = []
     for workdir, command in gate_steps(root):
-        where = Path(workdir).name if workdir else None
-        if not any((where is None or where in dirs) and any(c.startswith(command) for c in commands)
-                   for dirs, commands in blocks):
+        where, words = posixpath.normpath(workdir or "."), command.split()
+        # Birebir eşit ya da CI jetonları skill komutunun tam-jeton öneki (ör. tl_approval.py'nin CI değişkenleri)
+        if not any(d == where and w[:len(words)] == words for d, w in documented):
             bad.append(f"ci.yml: kapı adımı gates skill'lerinde yok: [{workdir or '.'}] {command}")
     return bad
 
@@ -522,7 +604,12 @@ jobs:
       - run: uv sync --frozen
       - run: npm ci --prefix ../tools/pyright --no-audit --no-fund
       - run: uv run --frozen ruff check . && uv run --frozen ruff check ../newdir
+      - run: uv run --frozen ruff check ../evals
       - run: uv run --frozen pytest -q
+  services:
+    steps:
+      - working-directory: infra/voice-agent
+        run: uv sync --frozen && uv run --frozen ruff check . && uv run --frozen pytest -q
   approval:
     steps:
       - run: python3 .github/scripts/tl_approval.py "$BASE" "$HEAD"
@@ -532,17 +619,21 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
 """
+    backend_gates = "\n".join([
+        "```bash", "cd backend", "uv run --frozen ruff check .   # yorum", "uv run --frozen ruff check ../evalsx",
+        "uv run --frozen pytest -q", "cd ../infra/voice-agent && uv sync --frozen",   # voice-agent kapısı yazılmamış
+        "cd ../.. && python3 .github/scripts/tl_approval.py origin/main HEAD", "```"])
     root = _write(tmp_path, {
         ".github/workflows/ci.yml": ci,
         "frontend/package.json": '{"scripts": {"lint": "eslint ."}}\n',
-        ".claude/skills/backend-gates/SKILL.md": ("```bash\ncd backend\nuv run --frozen ruff check .   # yorum\n"
-                                                  "cd ../.. && python3 .github/scripts/tl_approval.py origin/main HEAD"
-                                                  "\n```\n"),
-        ".claude/skills/frontend-gates/SKILL.md": "```bash\nnpm run lint\nuv run --frozen pytest -q\n```\n",
+        ".claude/skills/backend-gates/SKILL.md": backend_gates + "\n",
+        ".claude/skills/frontend-gates/SKILL.md": "```bash\nnpm run lint\n```\n",
     })
     assert ungated_steps(root) == [
         "ci.yml: kapı adımı gates skill'lerinde yok: [backend] uv run --frozen ruff check ../newdir",
-        "ci.yml: kapı adımı gates skill'lerinde yok: [backend] uv run --frozen pytest -q",   # hedef dizin yanlış
+        "ci.yml: kapı adımı gates skill'lerinde yok: [backend] uv run --frozen ruff check ../evals",  # jeton eşit değil
+        "ci.yml: kapı adımı gates skill'lerinde yok: [infra/voice-agent] uv run --frozen ruff check .",
+        "ci.yml: kapı adımı gates skill'lerinde yok: [infra/voice-agent] uv run --frozen pytest -q",
         "ci.yml: kapı adımı gates skill'lerinde yok: [frontend] npm run lint",               # cd frontend yok
     ]
 
@@ -679,7 +770,8 @@ def test_matrix_most_specific_path_wins(tmp_path: Path) -> None:
             "| `backend/tests/{conftest,baseline}.py`, kök `test_*.py` | b-engineer | — |\n")
     files = ["frontend/src/a.ts", "frontend/e2e/x.spec.ts", "backend/tests/conftest.py", "backend/tests/test_x.py",
              "backend/tests/modules/voice/test_a.py", "backend/migrations/versions/0001.py"]
-    entries, _ = matrix((_matrix_root(tmp_path, rows) / ".claude/skills/team-workflow/SKILL.md").read_text())
+    entries, _ = matrix((_matrix_root(tmp_path, rows) / ".claude/skills/team-workflow/SKILL.md").read_text(
+        encoding="utf-8"))
     assert [getattr(owner_of(entries, f), "owner", None) for f in files] == [
         "a-engineer", "b-engineer", "b-engineer", "b-engineer", "kural: modül sahibi", "kural: göçü yazan modül sahibi"]
 
