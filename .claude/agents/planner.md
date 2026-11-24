@@ -93,8 +93,10 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
   - yeni alan → ilk adımda **varsayılan değersiz** `T | None = None` (openapi-typescript 7 `defaultNonNullable` varsayılanı
     `true`: varsayılan değerli alan üretilen tipte zorunlu çıkar — RM `retrieval_mode` kırığı); yeniden üretilen
     `*.gen.ts`'te alan `?:` olmalı. Daraltma ayrı adım ya da planda "daraltılmayacak, çünkü …" notu (zorunlu);
-  - mevcut alana yeni enum değeri → önce tüketici uyumu (tüketici adımı aynı aşamada önce gelir);
-  - alan kaldırma / yeniden adlandırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır).
+  - mevcut değer kümesine yeni enum değeri → ön yüzdeki `Record<Enum, …>` eşleme satırları **kaynak commit'ine** girer
+    (kaynağa bağlı dosya, `Bağlı dosya:` satırı, danışılan frontend-engineer — ADR-098 ek 2 düzeltme 2);
+  - alan kaldırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır);
+  - yeniden adlandırma → yeni adı ekle (yeni alan kuralı) → tüketici geçer → eski adı kaldır.
   Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Hata kodu değişiklikleri duyurusu ister.
 - Kural kapsamı değişikliği (`backend/tests/arch_rules.py`, taban izin listesi) anayasa değişikliğidir: ayrı adım,
   ADR eki, TL.

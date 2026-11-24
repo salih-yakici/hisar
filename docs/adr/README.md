@@ -4503,7 +4503,7 @@ açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu
 **ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`; anayasa
 incelemesi ŞARTLI UYGUN `docs/denetim/2026-11-24-k9-anayasa-incelemesi.md`, şartları bu metinde).** TL kararı (2026-11-24):
 "Evet, kalıcı kural (Önerilen)". Bazı dosyalar testler gereği kaynağı değiştiren commit'te olmak zorunda ama başka sahibin
-yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma — kaynağı değiştiren sahibin commit'ine
+yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; mevcut değer kümesine (enum) yeni değer eklendiğinde ön yüzde o üretilen tipe anahtarlı eşlemelerin (`Record<Enum, …>`) yeni değer satırları (ADR-098 ek 2) — kaynağı değiştiren sahibin commit'ine
 girer; dosyanın sahibi danışılandır; commit iletisinde her biri için `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`
 satırı. Listeye ekleme ADR ekidir. ANAYASA §11 madde 1'e istisna atfı, `team-workflow` › Paralel çalışma'ya liste,
 `auditor.md` teslim kapısı madde 10'a istisna koşulu yazıldı; `devops.md` ve `platform-engineer.md`'deki çelişen ifadeler
@@ -4532,4 +4532,15 @@ yeni enum değeri → önce tüketici uyumu; kaldırma / yeniden adlandırma / d
 Dış şemada daraltma `public-api-engineer` onayı ve docs/03 duyurusu ister. Mekanik koruma: `backend-gates` üretilen tip
 değişince ön yüz `tsc -b` koşturur; `auditor` tasarım kapısı madde 11. Üreticinin `--default-non-nullable` ayarını
 değiştirmek bu ekin konusu değil (ayrı devops / frontend kararı).
+
+**ADR-098 ek 2 düzeltme 2 (2026-11-24, anayasa incelemesi 2. tur ŞARTLI UYGUN `docs/denetim/2026-11-24-ek2-anayasa-incelemesi-2.md`).**
+TL kararı (2026-11-24): "Aynı commit'te uyum (Önerilen)". Mevcut değer kümesine (enum) yeni değer eklenmesinde "önce
+tüketici" uygulanamıyor: ön yüzdeki `Record<ÜretilenEnum, …>` eşlemesi tür henüz yeni değeri içermezken yeni anahtarı
+reddeder (TS2353), içerince eksik anahtarı reddeder (TS2741) — denetmen denemesiyle gösterildi. **Karar:** bu tek durumda
+ön yüzde o üretilen tipe anahtarlı eşlemelerin yeni değer satırları kaynak commit'ine girer; ek 1'in kapalı listesine bu
+kalem eklendi (`team-workflow` ve ek 1 metni aynı), commit iletisinde `Bağlı dosya:` satırı, danışılan `frontend-engineer`.
+Yeniden adlandırma "ekle (yeni alan kuralı) → tüketici geçer → eski adı kaldır" olarak ayrışır. **Reddedilenler:**
+eşlemeleri bilinmeyen değere dayanıklı yapmak (derleme zamanı bütünlük denetimi gevşer, yeni değer sessizce yedekle
+görünür, §4.2.6); her seferinde TL'ye sormak (emsal birikir). **Geri dönüş:** ön yüzde üretilen enum'a anahtarlı eşlemeler
+tek bir desene bağlanır ve yeni değer derlemeyi kırmadan eklenebilir hâle gelirse kalem listeden çıkar.
 
