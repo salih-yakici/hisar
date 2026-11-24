@@ -1,5 +1,8 @@
 # RM — Asistan başına arama kipi (`auto` / `routed`): selamlaşmada doküman araması yok
 
+**Tamamlandı (2026-11-24, adım 1–9):** teslim kapısı 2. tur UYGUN (`docs/denetim/2026-11-24-rm-teslim-2.md`); 1. tur
+ŞARTLI UYGUN (`docs/denetim/2026-11-24-rm-teslim.md`). Adım 10 ölçümden sonra ayrı küçük planla (`docs/denetim/2026-11-24-tl-karar-rm-adim10.md`).
+
 **Durum: sürüm 4 (2026-11-24). Sürüm 3 @ 2ce9580d UYGUN (`docs/denetim/2026-11-24-rm-v3-tasarim.md`); sürüm 4 TL'nin
 K4 kararını değiştirir (varsayılan `always`, `routed`'a geçiş yeni adım 10, ölçüm koşuluyla), adım 5 metnini sabitler ve
 sahip onaylarını / incelemelerini (`docs/denetim/2026-11-24-rm-onaylar.md`) işler (§ "Şart → madde (sürüm 4 kaydı)");
