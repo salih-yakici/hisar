@@ -1,8 +1,13 @@
 # EN2 — Ön yüzde üretilen değer kümesine bağlı her tüketici tek desende: yeni değer yalnızca harita satırı ister, bütünlük derleyicide kalır
 
-**Durum: sürüm 4 (2026-11-24). Uygulama sırasında çıkan null durumu ve sapmalar işlendi; TL kararı K9 ("Yardımcı null
-satırı istemesin (Önerilen)"). TL'ye gösterilecek, denetmen tasarım kapısı (4. tur) bekliyor. Adım 3g ve 7b bu sürümün
-UYGUN kararını bekler.**
+**Durum: sürüm 5 (2026-11-24). Sürüm 4'ün iki şartı ve iki önerisi işlendi; TL kararı K10. TL'ye gösterilecek,
+denetmen tasarım kapısı (5. tur) bekliyor. Adım 3g ve 7b bu sürümün UYGUN kararını bekler.**
+- Sürüm 4 @ de679a2e ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v4-tasarim.md`). İki şart: null gerekçesi
+  düzeltilecekti, `tsconfig.node.json` strict olacaktı. İşlendikleri yer: § "Sürüm 4 → 5". Sürüm 4'ün kendi kararı
+  K9: "Yardımcı null satırı istemesin (Önerilen)".
+- TL kararı K10 (2026-11-24): "Lint kuralı, ayrı iş (Önerilen)". EN2'den hemen sonra ayrı küçük bir plan açılır:
+  `@typescript-eslint/no-non-null-assertion` (ADR-094 eki) ve bugünkü 8 `!` yeri. O plan yürürlüğe girene kadar
+  `enumMap` aramasında `!` / `as` kullanımı bir inceleme maddesidir (reviewer ve teslim kapısı).
 - **Uygulama durumu:**
   - 7a @ 6b2b84e1; düzeltmesi @ 50f9b01f; anayasa incelemesi 2. tur UYGUN @ 16d4e5f6.
   - Adım 1 @ 5f5b8296, adım 2 @ a42210e1, adım 5 @ 264ae452, adım 6 @ 0bafeeb0.
@@ -330,8 +335,18 @@ null)[]' is not assignable to parameter of type 'readonly string[]'`. `z.enum` d
      `TS2538: Type 'undefined' cannot be used as an index type`;
    - `c.result ? TONE[c.result] : "neutral"` tanısız derlenir.
 
-   Yani "boş alana haritadan bakıp `undefined` almak" (nullpointer'ın karşılığı) derleme hatasıdır. Bunu yapmanın tek
-   yolu, yasak olan bir tip dönüşümüdür.
+   Yani boş alanı denetlemeden haritaya bakmak derleme hatasıdır (TS2538). Bu, "boş alana haritadan bakıp `undefined`
+   almak"tır; TL'nin sorduğu nullpointer'ın karşılığı. **Bu hata yalnızca `!` ya da `as` ile atlatılabilir.** Denetmen
+   ölçtü: `TONE[c.result!]` ve `TONE[c.result as R]` tanısız derleniyor, alan boşsa çalışma anında `undefined`
+   dönüyor. **Bu iki yazım bugün kuralla yasak değil:**
+   - `eslint.config.js` yalnızca `tseslint.configs.recommended` kullanıyor, `no-non-null-assertion` kuralı yok;
+   - üretim kodunda 8 `!` kullanımı var.
+
+   Kalan risk TL kararı K10 ile kapanır:
+   - EN2'den hemen sonra ayrı bir plan `@typescript-eslint/no-non-null-assertion` kuralını (ADR-094 eki) ve bugünkü
+     8 yeri ele alır (§ "İleride").
+   - O plan yürürlüğe girene kadar `enumMap` aramasında `!` / `as` bir inceleme maddesidir. reviewer her incelemede,
+     denetmen teslim kapısında bakar.
 3. Form tarafında `z.enum(nonNullValues(x))` çıktısının tipinde null yok. Ölçüldü: null ataması `@ts-expect-error`
    ile reddedildi. Alanın boş olabilmesi formda `.optional()` / `.nullable()` ile **açıkça** yazılır, sessizce değil.
 4. Geçicidir: DZ6 bu kümeleri adlı enum'a aldığında üretici null'sız `<ad>Values` verir, çağrı yeri yalnızca dizi
@@ -342,10 +357,18 @@ null)[]' is not assignable to parameter of type 'readonly string[]'`. `z.enum` d
 - (a) null'lı diziyle `enumMap`: yalnızca null olmayan değerlerin satırları yeterli, null satırı istenmez (derlenir).
 - (b) **boş alan denetlenmeden haritaya bakmak derleme hatası:** `T | null | undefined` tipli alanla
   `MAP[alan]` → `@ts-expect-error` (TS2538).
+  - Bilgi satırı (testte yorum olarak): `MAP[alan!]` derlenir. Bu yazım kuralla değil incelemeyle yakalanır (K10);
+    lint planı yürürlüğe girince eslint yakalar.
 - (c) denetimle (`alan ? MAP[alan] : …`) derlenir ve doğru değeri verir.
 - (d) eksik satır hâlâ hata (`@ts-expect-error`).
-- (e) `nonNullValues` çalışma anında null'ı atar, sırayı korur. `z.enum(nonNullValues(x))` null'ı reddeder: hem
-  `safeParse(null).success === false` hem tipte `@ts-expect-error`.
+- (e) **null içeren sentetik bir diziyle** (ör. `const values: ReadonlyArray<"a" | "b" | null> = ["a", null, "b"]`):
+  - `nonNullValues(values)` çalışma anında null'ı atar ve sırayı korur (`["a", "b"]`);
+  - `z.enum(nonNullValues(values))` null'ı reddeder: hem `safeParse(null).success === false`, hem tipte
+    `@ts-expect-error`.
+
+  Not: üretilen `*AnyOf0Values` dizilerinde null çalışma anında yoktur, yalnızca tiptedir. Ör.
+  `checkOutResultAnyOf0Values` değeri `["uydu","uymadi","gecersiz"]`. `nonNullValues` orada yalnızca tipi daraltır,
+  bir şey atmaz. Çalışma anı davranışı bu yüzden sentetik diziyle sınanır.
 
 Ön ölçüm: (a)–(e)'nin tip kısmı ölçüm kopyasında `tsconfig.app.json` ile tanısız derlendi; bütün `@ts-expect-error`
 satırları gerçekten hata verdi.
@@ -610,11 +633,14 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
     araması `lookup`'la kalır (docs/10 S9 "serbest anahtar").
   - `components/shared/chat/answer-feedback.tsx:15` `REASON_VALUES` → `nonNullValues(feedbackInReasonAnyOf0Values)`.
   - `frontend/src/baselines/s18-enum-trial.json`: son satır silinir, dosya silinir (S18a tam yasak).
+  - `frontend/tsconfig.node.json`: `"strict": true` (sürüm 4 şartı 2). Denetmen ölçtü:
+    `tsc --noEmit -p tsconfig.node.json --strict` 0 hata (`vite.config.ts`, `playwright.config.ts`, `e2e`, `scripts`).
   - `docs/10-portal-tasarim.md` › Kod standardı S9: null kuralı ("satır içi `(…) | null` kümesinde `enumMap` null
     satırı istemez, form listesi `nonNullValues`; boş durum kullanım yerinde derleyicinin zorladığı denetimle") ve
     "taşınmamış yerler S18 tabanında" ifadesinin kaldırılması. Aynı commit, `Denetim:` satırıyla.
 - Rota arama parametresi değiştiği için önce `npx vite build`, sonra `tsc -b`.
 - Test:
+  - `npx tsc -b --noEmit` → 0 (`tsconfig.node.json` strict dahil);
   - `npx vitest run src/lib/enum-map.test.ts src/features/{analytics,voice} src/components/shared/chat src/routes/_app`;
   - `src/enum-maps.test.ts` → taban yok, 0 ihlal, 0 todo;
   - ortak kapı.
@@ -721,13 +747,18 @@ Hepsi çıkış 0 olmalı. Tabandan silinmemiş giderilmiş ihlal testi kırar (
   - ayrıca `features/assistants/retrieval.ts` `RETRIEVAL_MODES` (test eşitliğiyle korunuyor).
 
   Bunlar "elle kopya kümesi" kural adayıyla (S18 › İleride) birlikte ayrı plan konusudur.
-- **`frontend/tsconfig.node.json` strict değil.** `scripts/` ve `vite.config.ts` / `e2e` bu projede derleniyor;
-  `strict` açık değil (`noUnused*` açık). `scripts/enum-trial.ts`, `src/test/rules/enum-trial.ts`'i içe aktarır; o
-  dosya `tsconfig.test.json`'da strict derlendiği için bugünkü risk düşüktür. `strict` açma ayrı bir frontend /
-  test-engineer işidir (e2e etkilenir).
+- **`!` / `as` lint kuralı (TL kararı K10, EN2'den hemen sonra, ayrı küçük plan):**
+  - `@typescript-eslint/no-non-null-assertion` kuralı eklenir. Bu bir kod standardı değişikliğidir, ADR-094 eki
+    ister.
+  - Bugünkü 8 `!` yeri düzeltilir ya da tabana yazılır (ör. `components/shared/assistant-avatar.tsx:99`,
+    `features/analytics/components/quality-vs-feedback-chart.tsx:89`).
+  - Bu plan, § "Null kuralı" › Gerekçe 2'deki kalan riski kapatır.
+  - Yürürlüğe girene kadar `enumMap` aramasında `!` / `as` bir inceleme maddesidir (reviewer, denetmen teslim
+    kapısı).
 - **Sürüm kayması** (§ "Mevcut davranış"): eski paketin yeni değeri görmesi; dağıtım ve önbellek konusu.
 - **DZ6:** satır içi kümeler adlı enum olunca `*AnyOf0Values` yerine `<ad>Values` gelir, `nonNullValues` çağrıları
-  sadeleşir.
+  sadeleşir. `Sentiment` tipinin sorgu parametresi yolundan (`paths["/voice/calls"]["get"]["parameters"]["query"]["sentiment"]`)
+  türetilmesi (3g) DZ6'ya kadar geçicidir. Adlı enum gelince takma ad ona geçer (denetmen önerisi 2).
 
 ## TL kararları / soruları
 
@@ -744,6 +775,7 @@ biri önerilen seçenekle):
 | K6 | Ara önlem | EN2 kapanana kadar enum değeri ekleyen ya da kaldıran her plan TL'ye sorulur; yönetici görev özetinde yazar | §17'ye açık boşluk satırı |
 | K7 | S18'in yeri ve süresi | ayrı `src/enum-maps.test.ts`, tam `vitest run` ve CI içinde; zaman aşımı yerelde ve CI'da ölçülür (adım 6) | `code-standard.test.ts` içinde (her kural koşusu yavaşlar); yalnızca teslimde koşan betik (mekanik koruma zayıflar) |
 | K9 | Satır içi `(…) \| null` kümeleri (`*AnyOf0Values`) | TL (2026-11-24): "Yardımcı null satırı istemesin (Önerilen)". `enumMap` null'ı anahtar saymaz, form listesi `nonNullValues` (tip yüklemli); alan tipi null'ı taşır, boş durum kullanım yerinde derleyicinin zorladığı denetimle (§ "Null kuralı") | haritada null satırı (dize vekili, sihirli değer); bu dört yeri kapsam dışı bırakmak (taban silinmez, desen tek olmaz) |
+| K10 | Null kuralında kalan risk: `MAP[alan!]` / `as` tanısız derlenir | TL (2026-11-24): "Lint kuralı, ayrı iş (Önerilen)". EN2'den hemen sonra `@typescript-eslint/no-non-null-assertion` (ADR-094 eki) ve bugünkü 8 yer; o zamana kadar `enumMap` aramasında `!` / `as` inceleme maddesi (reviewer, teslim) | yalnızca kabul ve inceleme, kural yok; kuralı EN2'ye eklemek (kapsam genişler) |
 | K8 | Bilinçli alt kümeler | dışlananı adıyla yazan `Exclude` süzgeci ve gerekçe yorumu; sıra korunacaksa `enumMap` satır sırası. Kapsam ölçümle düzeltildi (sürüm 3): `outcome-page.tsx` `KINDS`, `manual-operations.tsx` `METHODS`, `overview.ts` `CHANNEL_ORDER` / `CHANNEL_COLORS`. `API_AUTHS` alt küme değil, doğrudan üretilen dizi | dahil edilenleri sayan liste (yeni değer sessizce dışarıda kalır) |
 
 ## İzleme
@@ -800,3 +832,14 @@ biri önerilen seçenekle):
 | `tsconfig.node.json` strict değil | 6'da araç bu projeye girdi | § "İleride" |
 | Uygulamadaki sapmalar (7a yeri ve taslak dosyası, kaldırma anlambilimi api + ops, `retrieval.ts`, 3f kısmi) | Kayıt | § "Uygulamadaki sapmalar" |
 | Durum satırı: sürüm 3 kaydı ve uygulama durumu | Kayıt | Durum |
+
+## Sürüm 4 → 5 değişiklikleri (`docs/denetim/2026-11-24-en2-v4-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart 1: Gerekçe 2 yanlıştı ("tek yol yasak tip dönüşümü"). Doğrusu: TS2538; yalnızca `!` / `as` ile atlatılır; bunlar bugün yasak değil | § "Null kuralı" › Gerekçe 2 düzeltildi; TL kararı K10 ("Lint kuralı, ayrı iş (Önerilen)"); § "İleride" › `!` / `as` lint kuralı; ara dönemde inceleme maddesi (reviewer, teslim) |
+| Şart 1 (test): (e) sentetik null'lı diziyle; null yalnızca tipte notu | § "Null kuralı" › Test (e) |
+| Şart 2: `tsconfig.node.json` `"strict": true` | Adım 3g › Dosyalar ve Test (`tsc -b --noEmit` 0); § "İleride"deki strict maddesi kaldırıldı |
+| Öneri 1: test (b) yanında `MAP[alan!]` bilgi satırı | § "Null kuralı" › Test (b) |
+| Öneri 2: `Sentiment`'ın sorgu parametresinden türetilmesi DZ6'ya kadar geçici | § "İleride" › DZ6 |
+| Durum satırı: sürüm 4 kaydı ve K10 | Durum |
