@@ -123,8 +123,7 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: API tipleri openapi.json ile aynı
         run: |
-          npx -y openapi-typescript@7.13.0 src/lib/openapi.json -o src/lib/api-types.gen.ts
-          npx -y openapi-typescript@7.13.0 src/lib/ops-openapi.json -o src/lib/ops-api-types.gen.ts
+          npm run gen:types
           git diff --exit-code -- src/lib/api-types.gen.ts src/lib/ops-api-types.gen.ts
       - run: npx tsc -b --noEmit
       - run: npm run lint
