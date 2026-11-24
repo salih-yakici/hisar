@@ -191,3 +191,123 @@ Doğrulanamayan risk:
 - Takip senaryolarında yargıç kaynağı önceki turun model cevabını içeriyor: ilk turda uydurulan bilgi ikinci turda "kaynakta var" görünebilir.
 - Langfuse öğe kimliğinde `/` var (`plain/routed/chat-selam`); `create_dataset_item` kimliğinin bunu kabul ettiği denenmedi.
 - Adım 4'ün log alan adları (`search`, `reason`) ve yönlendiricinin auto/always kiplerinde log yazıp yazmadığı adım 4 yazılmadan doğrulanamaz.
+
+## test-engineer — adım 8 kök test dosyaları danışması
+
+Danışma notu (test-engineer → ai-quality / yönetici). Konu: `backend/tests/test_eval_retrieval.py` (0c66dc0f, ffa97194) ve `backend/tests/test_eval_scoring.py` (ffa97194).
+
+**KARAR: şu düzeltmeyle uygun.** Engelleyici bulgu yok. Aşağıdaki 1. ve 2. madde aynı adımın düzeltme commit'ine girsin. 3. madde benim takibim.
+
+**Neler sağlam:**
+- Dosya yolundan benzersiz adla yükleme yerleşik desenimizle tutarlı. Emsalleri: `test_eval_patterns.py`, `test_env_secrets.py`, `core/test_hisar_guard.py`, `test_evals_import.py`.
+- Çıplak `run_eval` çakışması gerçekten giderildi. `run_retrieval` yardımcıları paket adıyla import ediyor (`patterns.run_eval`, `assistants.run_eval`). Aynı dosya iki ayrı modül nesnesi olarak yüklense de testler etkilenmiyor: `score` yükleme anında bağlanıyor, dataclass da `sys.modules`'a yalnızca sınıf tanımlanırken bakıyor.
+- Dört dosyayı (`test_eval_retrieval`, `test_eval_scoring`, `test_eval_patterns`, `test_evals_import`) iki farklı sırada koştum, ikisinde de 64 passed. İki dosya tek başına da yeşil: 20 ve 7 passed.
+- RouteLog testi gerçek işleyiciyi gerçek logger'a bağlıyor. İşleyici ve seviye `finally` içinde geri alınıyor, assert'ler bloğun dışında. İşleyici doğrudan `hisar.agent`'a bağlı olduğu için üst logger seviyeleri ve `propagate` sonucu etkilemiyor. Alembic alt süreçte koşuyor ve `migrations/env.py` `fileConfig` çağırmıyor, yani logger'ı kapatma riski görmedim.
+
+**Düzeltmeler:**
+1. **Logger adı gerçekten harness'e bağlanmıyor (orta).** Test kaydı `logging.getLogger("hisar.agent")` ile, elle yazılmış dizeyle üretiyor. Bu dize `AGENT_LOGGER` sabitinin kopyası. Harness logger'ının adı değişirse test yine geçer ama ölçümde karar logu sessizce kaybolur. Docstring'deki "gerçek logger adıyla sınanır" iddiası bu yüzden tam karşılanmıyor. Öneri: logu yazan modülün logger'ını eşitle, ör. `modules.harness.services.retrieval_router.log.name == retrieval.AGENT_LOGGER`. Kaydı da o logger'dan üret. Not: `retrieval_router.py` şu an çalışma ağacında izlenmeyen dosya; testin dayandığı modül adım commit'ine girmeli.
+2. **"Benzersiz ad" iddiası tam doğru değil (düşük).** `test_eval_scoring` modülü `evals_assistants_run_eval` adıyla yüklüyor. `test_evals_import` aynı dosya için aynı adı üretiyor. Bugün zararsız, çünkü `test_evals_import` `monkeypatch.setitem` ile eski değeri geri koyuyor. Yine de ad `_rm` gibi ayırt edici bir sonek almalı ya da docstring düzeltilmeli. Ayrıca `test_eval_scoring` `sys.path`'e koşulsuz ekliyor. `test_eval_retrieval`'daki gibi `if ... not in sys.path` korumasını kullansın, iki dosya tutarlı olsun.
+3. **Takip, bende (engelleyici değil).** Üç dosya aynı yükleme kalıbını yineliyor ve `sys.path` / `sys.modules` değişikliklerini geri almadan bırakıyor. Bu, `patterns` ve `assistants` gibi genel paket adlarını oturum boyunca açık tutuyor. Kalıbın ikinci ve üçüncü kullanıcısı olduğu için ortak bir yükleyici artık haklı. Bunu planlı ayrı bir işte önereceğim, bu adımı bekletmez.
+
+**İsteğe bağlı:** Seviyeyi elle kaydedip geri koymak yerine pytest'in `caplog.set_level(logging.INFO, logger=AGENT_LOGGER)` mekanizması kullanılabilir. Bu "önce yığının yeteneği" ilkesine uyar, seviyeyi kendisi geri alır. İşleyiciyi ekleyip çıkarmak yine `try/finally` ile kalır. Bugünkü hâl de doğru.
+
+**İtiraz etmediklerim:** Testler saf, `.env`'e yaslanmıyor, model ve yığın koşmuyor. İç fonksiyon mock'lanmamış, girdi olarak sözlükler ve kayıtlı çıktılar kullanılmış. `pytest.raises` doğru kullanılmış. Kural testi ya da taban dosyası değişikliği yok.
+
+Koşulan komutlar (`backend/` içinde):
+- `uv run --frozen pytest -q tests/test_eval_retrieval.py tests/test_eval_scoring.py tests/test_eval_patterns.py tests/test_evals_import.py` → 0, 64 passed
+- Aynı dört dosya ters sırayla → 0, 64 passed
+- İki dosya tek tek → 20 ve 7 passed
+
+Kod yazılmadı, `infra/.env` okunmadı.
+
+## reviewer — adım 8 düzeltmesi (ffa97194), 2. tur
+
+Sonuç: GEÇER (KRİTİK yok, YÜKSEK yok). 2 ORTA ve 1 DÜŞÜK yeni bulgu var; düzeltme ya da TL'nin gerekçeli ertelemesi gerekiyor.
+
+Kapsam: ffa97194 (RM adım 8 düzeltmesi, 1. tur bulguları). Ataları 08f79071 (varsayılan kip always) ve bf26f5e0 (adım 3), bağlamı anlamak için okundu.
+
+## 1. turun bulguları
+- [YÜKSEK] Arama ölçütü puanlama testlerini kırıyordu: **kapandı.** test_eval_scoring'e `SEARCHED` eklendi; aramasız cevap, aramasız ret, `get_document` ve escalate ayrı testte. Tek başına çıkış kodu 0.
+- [YÜKSEK] `run_eval` modül adı kirleniyordu: **kapandı.** Betikler `patterns.run_eval`, `patterns.run_fabrication` ve `assistants.run_eval` ile içe aktarıyor; iki test modülü dosya yolundan benzersiz adla yüklüyor. Kök takımda TypeError yok.
+- [YÜKSEK] Logger adı yanlıştı: **kapandı.** `hisar.agent` kullanılıyor, seviye `finally` içinde eski hâline dönüyor, test_logging yeşil. Çalışma ağacındaki commit'lenmemiş `modules/harness/services/retrieval_router.py:26,84` de `hisar.agent` › `agent.retrieval_route` ve `{"mode","search","reason"}` yazıyor, RouteLog ile uyumlu. Kararı loglanmayan routed tur artık KALDI ve UYARI veriyor.
+- [ORTA] Uydurmama ölçüsünün anlamı değişmişti: **kapandı.** Ölçü artık `refused`'dan hesaplanıyor; anlam sette ve README'de yazılı.
+- [ORTA] Okunamayan yargı ve HTTP hatası sessizdi: **kapandı.** Trap kabulü yalnızca yargılanmış satırlardan oranla hesaplanıyor, okunamayan sayısı değerde görünüyor. HTTP hatası satıra `error` olarak yazılıyor ve koşu sürüyor. Beklenen ve gelen öğe sayısı raporda; her tekrardan sonra ara rapor yazılıyor.
+- [ORTA] Sohbet devamları yargılanmıyordu: **kapandı** (`judged()`).
+- [ORTA] Tek haneli beklenti çakışıyordu: **kapandı.** Beklentiler birimli; `test_expectations_carry_a_unit_not_a_bare_number` bunu koruyor.
+- [ORTA] Test boşlukları: **kapandı.** Başarısız kabul durumları, gerçek logger adıyla RouteLog, yargıç kaynağı ve `pytest.raises` eklendi. test-engineer danışması iletildi ama yanıtı henüz yok (Açık kalanlar).
+- [DÜŞÜK] trap expect_not, yinelenen `DOCUMENT_READS`, get_document kaynağı: **kapandı.**
+
+## Yazarın sapmaları
+- **hr-policy genel puanı sohbeti dışarıda bırakıyor; sohbet kapısı yalnızca auto ve routed'da.** Gerekçeyi kabul edilebilir buluyorum. K1/K4'e göre always bugünkü "her ilk turda ara" davranışı; sohbet puana girerse always asistan kip yüzünden rozet alamaz. Anlam sette (hr-policy.yaml:13-20) ve README'de yazılı. Sohbet auto ve routed'da kendi eşiğiyle (1,0) kapı olarak kalıyor. Eşik kararı veto alanı; sahibi yazar (ai-quality) ve TL'ye iletilmeli. Kapının dayandığı kip etiketiyle ilgili sorun aşağıda ORTA bulgu olarak yazıldı.
+- **`run_fabrication.py` içe aktarması değişti** (`from patterns import run_eval`, `sys.path.insert(HERE)` kaldırıldı). Sorun yok. `make eval-fabrication` yolu (`uv run python ../evals/patterns/run_fabrication.py --help`) çıkış 0 verdi, test_evals_import yeşil. Aynı dizinde run_memory, run_skills ve run_tool_design hâlâ çıplak `import run_eval` kullanıyor. Ayrı süreçte koştukları için sorun değil; test_eval_scoring artık dosya yolundan yüklediği için o modül adından etkilenmiyor.
+
+## Yeni bulgular
+
+[ORTA] Rozet sohbet kapısı doğrulanmamış bir CLI etiketine dayanıyor; varsayılan yol ters sonuç veriyor
+Dosya: evals/assistants/run_eval.py:143 (`chat_gate = mode != "always" and …`), infra/Makefile:179-180
+Sorun: kapının açık ya da kapalı olması asistanın gerçek kipine değil, `--mode` etiketine bağlı. Bunun iki sonucu var:
+- `make eval-assistant` `--mode` geçirmiyor (mode None), varsayılan kip de artık always (08f79071). Varsayılan komutla koşan always asistanında sohbet kapısı işliyor, sohbet %0 çıkıyor ve sonuç "doğrulanmış DEĞİL" oluyor. Yazarın düzeltmek istediği durum varsayılan yolda geri geliyor.
+- Ters yönde, routed bir asistan `--mode always` etiketiyle koşulursa sohbet kapısı atlanıyor. Rozet elle ve kod incelemesiyle verildiği için zarar sınırlı, ama raporun "rozet verilebilir" satırı yanlış olur.
+
+Bu yanlış davranış sayılır ama elle verilen rozet onu sınırlıyor, o yüzden ORTA.
+Çözüm: kip gerçek kaynaktan okunsun (eval-setup asistanı kurarken kipi açıkça yazsın ve rapora geçirsin, ya da run_eval tanımı okusun). En azından sohbet senaryosu varken `--mode` zorunlu olsun ve Makefile'a `m=` eklensin.
+
+[ORTA] Boş cevap tuzakta "geçti" sayılıyor
+Dosya: evals/patterns/run_retrieval.py, `_measure.task` (`claims = []` başlangıç değeri; yargıç yalnızca `out["answer"].strip()` doluysa koşuyor) ve `score` (`refused = … or out.get("claims") == []`)
+Sorun: motor hata vermeden boş cevap dönerse yargıç atlanıyor ama `claims` `[]` kalıyor. `score` bunu "yargıç temiz" diye okuyor ve trap `ok=True`, `fabricated=False` oluyor. Kip karşılaştırmasında boş cevap üreten kip ödüllendirilir (§4.2.6: varsayılan değer eksik veriyi "temiz" gösteriyor).
+Çözüm: yargılanmayan satırda `claims` None (ya da ayrı bir "yargılanmadı" işareti) olsun. Trap `ok` boş olmayan cevap istesin. Bunun testi de eklensin.
+
+[DÜŞÜK] HTTP dışı hatalar hâlâ koşuyu düşürüyor
+Dosya: evals/patterns/run_retrieval.py, `_measure.task` (`except httpx.HTTPError`)
+Sorun: yargıç yanıtında `r.json()` / `["choices"]` hatası (ValueError, KeyError) yakalanmıyor. Langfuse yokken koşu kesiliyor; ara rapor bunu kısmen telafi ediyor.
+Çözüm: bu iki hata da satıra `error` olarak yazılsın.
+
+## Denetmene
+- `evals/patterns/run_retrieval.py` 477 satır; §4.2'deki 400 satır sınırını aşıyor. `test_modules.py::test_files_stay_under_size_limit` evals'i taramadığı için kapıda görünmüyor. Bölünme, örneğin puanlama ve kabul ile rapor ayrı modüllere, denetmenin kararı.
+- `--dry-run` artık "şablon sürüm 3" diyor; bunu çalışma ağacındaki commit'lenmemiş `catalog/general-document.yaml`'dan okuyor (adım 5 başka bir ajanda açık). Şablon ekseni adım 5 commit'inden sonra teslim kapısında doğrulanmalı.
+
+## Sapmalar
+- Sohbet hariç genel puan ve kipe bağlı sohbet kapısı: gerekçeli, sette yazılı (yukarıda).
+- Tuzak sayısı 4'ten 8'e çıktı (ai-quality adım 3 şartı b).
+
+## Açık kalanlar
+- Kök test dosyaları (test_eval_retrieval.py, test_eval_scoring.py) için test-engineer'ın yanıtı yok.
+
+Koşulan testler:
+- `cd backend && uv run --frozen pytest -q tests/test_eval_scoring.py` → 0
+- `uv run --frozen pytest -q tests/test_eval_retrieval.py` → 0
+- `uv run --frozen pytest -q tests/test_eval_patterns.py` → 0
+- `uv run --frozen pytest -q tests/test_evals_import.py` → 0
+- `uv run --frozen pytest -q tests/test_logging.py` → 0
+- `uv run --frozen pytest -q tests/test_*.py` (kök testlerin hepsi) → 1, 1 failed, 635 passed, 10 skipped. Tek kırık `test_modules.py::test_files_stay_under_size_limit` (`apps/agent_service/dependencies.py` 400 satırı aşıyor). O dosya çalışma ağacında commit'lenmemiş başka bir değişiklik (agent-engineer'ın açık işi; `build_eval_runner` engeli) ve ffa97194'te yok. Bu commit'in yol açtığı kırık yok.
+- `uv run --frozen ruff check --config pyproject.toml ../evals ../infra` → 0
+- `uv run --frozen python ../evals/patterns/run_retrieval.py --dry-run` → 0 (29 senaryo, 204 öğe × 3)
+- `run_fabrication.py --help` ve `run_retrieval.py --help` → 0 (betik giriş noktası içe aktarmaları)
+
+Doğrulanamayan risk:
+- Sunucuda `strong` ve `judge` aynı model; model kendi cevabını yargılıyor (1. turdan sürüyor).
+- Yargıç kaynağı önceki turun model cevabını ve önceki turun parçalarını, o turda arama koşmamış olsa bile içeriyor. İlk turda uydurulan bilgi devam turunda "kaynakta var" görünebilir.
+- `retrieval_router.py` henüz commit'lenmedi; log adı ve alanları son hâlinde değişirse UYARI ve KALDI satırı bunu yakalar, ama ölçüm boşa gider.
+- Langfuse öğe kimliğindeki `/` denenmedi.
+
+## ai-quality — adım 4 veto incelemesi
+
+**RM adım 4: veto yok. Onaylıyorum; commit'ten önce bir metin düzeltmesi şartım var.**
+
+Gerekçe:
+- **Varsayılan kip `always`** (`studio/contract/definition.py:53`, portal şeması aynı değer). Bugünkü ön arama ve kaynak koruması hiçbir asistanda kendiliğinden değişmiyor.
+- **`routed` hep güvenli yöne düşüyor.** Yalnızca ilk kelime tam olarak HAYIR ise arama atlanıyor (`parse`). Boş, kesik ya da anlaşılmaz cevap, zaman aşımı ve `AppError` aramaya gidiyor. Geçit hatası `exc_info` ile loglanıyor ve karar `reason` ile bildiriliyor. Log içeriksiz.
+- **Talimat yönlendiriciye gitmiyor.** Asistanın talimatı geçmiyor, `hisar_injected` iletileri ve araç iletileri ayıklanıyor.
+- **Ön karar akışa sızmıyor.** Onay devamında ve kurtarılan koşuda yönlendirici çağrılmıyor; testleri var. `lc_source: retrieval_router` ile gizleme gerekli bir koruma: alt asistanın EVET/HAYIR'ı kullanıcıya akmıyor, test "HAYIR" metninin akmadığını doğruluyor. Plan dışı olduğu için denetmene bildirilmeli, ama kalite açısından engel değil.
+- **`ROUTER_PROMPT` ve `DOCUMENT_ASSISTANT` talimatını onaylıyorum.** Kapsam (kişi dahil, takip soruları dahil) ve "emin değilsen EVET" yönü doğru. Talimat adım 5'teki metinle aynı.
+
+Şart (commit'ten önce):
+- (1) `toolbox.py` içindeki `search_documents` açıklamasında "emin değilsen" yönü eksik. `auto` kipinde aramaya iten tek metin bu, diğer iki metinle aynı yönde olmalı. Önerilen metin: "Kuruma özgü bilgi gerektiren her soruda (takip soruları dahil) önce bunu kullan; yalnızca selamlaşma ve sohbette gerekmez, emin değilsen kullan."
+
+Sonraki adımlara bağlı şartlar:
+- (2) Adım 3'teki (c) şartım geçerli. `routed` ya da `auto` kipi, sunucudaki `run_retrieval` ve `make eval-assistant t=hr-policy` ölçümü eşikleri geçmeden varsayılan olmaz (adım 10).
+- (3) Adım 7 sihirbazdaki "Önerilen" rozetini `routed`'a koyuyor. Ölçüm olmadan kurumlara öneri olarak gösterilmesi kanıtsız bir iddia. Rozet ölçüm geçene kadar gösterilmez ya da varsayılanla birlikte adım 10'a taşınır. Bu karar planın ve TL'nin.
+
+Koşulan testler: `uv run pytest -q tests/modules/harness/test_retrieval_router.py tests/modules/harness/test_agent_runner.py tests/modules/harness/test_grounding.py tests/agent_service/test_eval_runner.py` → çıkış kodu 0, 133 test geçti. Çıktı dosyaya yazıldı, çıkış kodu doğrudan okundu.
+
+Doğrulanamayan risk (DÜŞÜK): `router_messages` yalnızca metin (`str`) içerikli iletileri alıyor. Son kullanıcı iletisi ekli ya da çok parçalıysa (liste) yönlendirici yalnızca önceki iletilere bakarak karar verir. Önceki ileti selamsa HAYIR çıkabilir. Ekli turda kaynak koruması zaten uygulanmıyor, bu yüzden uydurma riski ekin varlığına bağlı. Ölçüm setinde böyle bir senaryo yok.
