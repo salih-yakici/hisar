@@ -433,3 +433,89 @@ Doğrulanamayan risk:
 - /Users/salihyakici/Documents/hisar/evals/retrieval_scoring.py
 - /Users/salihyakici/Documents/hisar/evals/retrieval_report.py
 - /Users/salihyakici/Documents/hisar/backend/tests/test_eval_retrieval.py
+
+## reviewer — teslim şartı 1 düzeltmeleri (964663ea, f727fef7, 5242dd09), 2. tur
+
+Sonuç: GEÇER (KRİTİK yok, YÜKSEK yok)
+
+Kapsam: 2. tur. 964663ea (agent-engineer), f727fef7 (ai-quality), 5242dd09 (platform-engineer), 1. tur bulgularına karşı. Frontend değişmedi (`git diff 0e317eca..HEAD -- frontend` boş).
+
+## 1. turun bulguları
+
+[YÜKSEK] `QUIET_SOURCES` testsizdi → **kapandı.**
+- Yeni test: `test_agent_runner.py::test_sub_assistants_routing_call_never_reaches_the_parents_stream`. Üst asistan kaynaklı arama yapıyor ve akışı açık; alt asistan `routed`. Test, alt asistanın ön kararının gerçekten koştuğunu doğruluyor (tek yönlendirici çağrısı), sonra deltalarda "HAYIR" olmadığını ve son cevabın aktığını.
+- Hiçbir koşulda kırılamayan eski "HAYIR" assert'i kaldırıldı.
+- Korumanın kanıtı:
+  - Aynı depo dışı eklentiyle (`QUIET_SOURCES = ("summarization",)`) değişiklik denemesi yaptım: `pytest -q tests/modules/harness tests/agent_service` → RC 1, `1 failed, 528 passed`. Kırılan test yukarıdaki yeni test. 1. turda aynı deneme RC 0 vermişti.
+  - Önceki deneme dosyası yeniden koşuldu → RC 0. Filtre açıkken deltalar `['Hukuk ', 'selam ', 'diyor. ']`, kapalıyken `['HAYIR ', 'Hukuk ', 'selam ', 'diyor. ']`. Filtre gerekli ve artık bir testle korunuyor.
+
+[ORTA] Tutma kararı yalnızca son parçaya bakıyordu → **kapandı.**
+- `run_layers.py` içinde `held` artık (parçalar, araç_görüldü) tutuyor. Bayrak her parçada `tool_call_chunks` ile güncelleniyor, karar son parçada veriliyor.
+- Yalnızca araç parçasıyla başlayan ileti de tutuluyor (`(text or calls) and holds_text()`). Bekleme olayı yalnızca metin geldiğinde yazılıyor.
+- Test `test_tool_call_seen_before_the_last_chunk_still_drops_held_text`: araç çağrısı ortadaki parçada, son parça boş ve işaretli. Eski kod bu durumda "Bakıyorum." metnini akıtırdı; okuyarak doğruladım, `sent` eşitliği kırılırdı.
+- docs/07'deki açık risk notu doğru yöne çevrildi.
+
+[ORTA] Çok turlu senaryoda motor hatası kayboluyordu → **kapandı.**
+- `engine_bench.run_retrieval` hatalı turda duruyor; hata `turnN:kod` biçiminde dönüyor.
+- `run_retrieval.py`'de hatalı satır yargıca gitmiyor.
+- Test `test_engine_error_stops_the_scenario_at_that_turn`: tek çağrı, `turn1:model_timeout`, satır puan almıyor.
+
+[ORTA] "Okunamayan" iki ayrı tanımla sayılıyordu; boş ve hatalı satırlar paydadan düşüyordu → **kapandı.**
+- `scoring.unread` tek tanım, rapor da bunu kullanıyor.
+- `_trap_verdict` yargısız satırları türüne göre (hata, boş, okunamayan) iki tarafta da sayıyor. Böyle satır varsa sonuç KALDI.
+- Testler: `test_unreadable_judgement_is_left_out_of_trap_comparison`, `test_empty_and_errored_trap_rows_are_counted_apart_and_fail_the_comparison`.
+
+[ORTA] Olay adı testi kaynak metnini okuyordu → **kapandı.**
+- Kaynak okuyan test silindi.
+- Yerine `test_router_decision_reaches_route_log_through_the_real_call` geldi: gerçek `RetrievalRouter.wants_search` sahte geçitle koşuyor, `RouteLog` `retrieval_router.log`'a bağlı ve `search=False, reason=model` yakalanıyor.
+
+[DÜŞÜK] Sihirli `3` → **kapandı** (`ROUTER_MAX_TOKENS`).
+[DÜŞÜK] Zaman aşımında kullanım yazılmıyor → **kapandı** (docs/07 notu).
+[DÜŞÜK] Test (g) gevşekti → **kapandı** (eşitlik).
+[DÜŞÜK] Koşul içinde yan etki (walrus + pop) → **kapandı** (iki adıma bölündü).
+[DÜŞÜK] Şablondaki yanlış kip sessizce varsayılana dönüyordu → **kapandı.**
+- `parse_template` küme dışı değeri `template_invalid` 422 ile reddediyor; `rooted`, boş dize, `None`, sayı ve liste parametreli olarak sınanıyor.
+- Saklı veride `from_dict` kuralı değişmedi.
+- `template_invalid` zaten var olan bir kod, yeni hata kodu yok.
+
+## Yeni bulgular
+
+[DÜŞÜK] docs/07'de girintisiz devam satırı
+Dosya: docs/07-ajan-katmani.md:87 ("(zaman aşımında kesilen çağrının kullanımı yazılmaz …")
+Sorun: Madde içindeki satır girintisiz başlıyor. Markdown bunu tembel devam satırı sayıp doğru gösterir, ama komşu satırların iki boşluklu girintisine uymuyor.
+Çözüm: iki boşluk girinti.
+
+[DÜŞÜK] `_gaps` ile `unread` aynı kuralı iki yerde yazıyor
+Dosya: evals/retrieval_scoring.py (`_gaps`)
+Sorun: "okunamayan" dalı `unread` ile eşdeğer, çünkü tuzak satırları her zaman yargılanıyor. Yine de kural ayrıca yazılmış (§4.2.7). Bugün sonuç aynı.
+Çözüm: dal `unread(r)` ile seçilsin.
+
+Not (bulgu değil): tuzak karşılaştırmasında tek bir hatalı satır bile bütün sonucu KALDI yapıyor. Sunucuda üç tekrarlık bir koşuda tek bir geçit zaman aşımı adım 10 koşulunu düşürür. Bu güvenli yönde ve ai-quality'nin veto alanında; TL bu katılığı bilerek kabul etmeli.
+
+## Denetmene
+- `ROUTER_SOURCE` yeri: sabitin gerekçesi artık kodda tek satır yorum olarak duruyor (döngüsel içe aktarma). Karar sizin.
+
+## Sapmalar
+Yok. Üç commit de yalnızca bulguların kapsamında. Sahiplik: agent-engineer harness'e, ai-quality `evals/` ve kök test dosyasına (danışılan test-engineer), platform-engineer studio'ya dokunmuş.
+
+Koşulan testler:
+- `cd backend && uv run --frozen pytest -q tests/modules/harness tests/modules/studio tests/contracts/studio tests/agent_service tests/core/test_limits_defaults.py tests/test_eval_retrieval.py tests/test_eval_scoring.py tests/test_eval_patterns.py tests/test_evals_import.py tests/test_logging.py tests/test_architecture.py tests/test_modules.py tests/test_code_standard.py tests/test_type_checking.py` (çıktı dosyaya yazıldı, tail yok) → RC 0, 901 passed, 10 skipped
+- Değişiklik denemesi (`QUIET_SOURCES` filtresi kapalı, depo dışı eklenti): `pytest -q tests/modules/harness tests/agent_service` → RC 1, 1 failed (yeni QUIET testi), 528 passed
+- Deneme dosyası /private/tmp/claude-501/-Users-salihyakici-Documents-hisar/18c1d11e-ba88-45b5-b229-45c1ab26da1f/scratchpad/probe/test_probe_rm.py → RC 0 (deltalar yukarıda)
+- `uv run --frozen ruff check .` → 0; `uv run --frozen ruff check --config pyproject.toml ../evals ../infra` → 0
+- `python3 .github/scripts/tl_approval.py origin/main HEAD` → RC 0, "35 commit denetlendi, 0 sorunlu"
+- Koşmadıklarım: tam backend takımı (değişiklik harness, studio, evals ve kök testlerle sınırlı; ilgili alt küme ve pyright / kod standardı testleri koşuldu), ön yüz kapıları (ön yüz değişmedi), E2E (istenmedi).
+
+Doğrulanamayan risk:
+- Araç parçasının son parçadan önce geldiği yol yalnızca sahte akışla sınandı; böyle davranan gerçek bir sağlayıcı bugün yok.
+- `held` her parçada listeyi kopyalıyor. Uzun ve aramasız bir cevapta bu karesel kopyalama demek; bugünkü boyutlarda önemsiz, ölçülmedi.
+- Sunucu ölçümünde KALDI kuralının katılığı (yukarıdaki not).
+
+İlgili dosyalar:
+- /Users/salihyakici/Documents/hisar/backend/modules/harness/services/run_layers.py
+- /Users/salihyakici/Documents/hisar/backend/tests/modules/harness/test_agent_runner.py
+- /Users/salihyakici/Documents/hisar/evals/engine_bench.py
+- /Users/salihyakici/Documents/hisar/evals/retrieval_scoring.py
+- /Users/salihyakici/Documents/hisar/backend/tests/test_eval_retrieval.py
+- /Users/salihyakici/Documents/hisar/backend/modules/studio/domain/template_rules.py
+- /Users/salihyakici/Documents/hisar/docs/07-ajan-katmani.md
