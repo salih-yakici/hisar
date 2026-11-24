@@ -321,3 +321,115 @@ Doğrulanamayan risk (DÜŞÜK): `router_messages` yalnızca metin (`str`) içer
   hata kodu ya da HTTP durumu yok; adım 6 docs/03'te "arama kipi dış alan değil" cümlesini yazdı).
 - K10 (rozet): ai-quality adım 4 incelemesinde rozetin ölçümsüz öneri olduğunu not etti; TL (2026-11-24): "Rozet kalsın
   (K10 aynen)".
+
+## reviewer — adım 1–7, 9 ve adım 8 düzeltmeleri 2–4 (teslim şartı 1)
+
+Sonuç: DÜZELTİLMELİ (YÜKSEK var: 1)
+
+Kapsam: bf26f5e0, 1065cc2a, 9181fbb7, 08f79071, afecb58a, 73902b17, 7bfa3ab8, 631a44b7, dd047576, 96ce1d76, dcf644f1. Ölçüt plan docs/planlar/RM.md sürüm 4 @ ca606a84 ve ANAYASA. ai-quality ile public-api-engineer'ın onay kaydında yazdıklarını tekrar etmedim. HEAD artık 0e317eca; bu commit yalnızca belge değiştiriyor (teslim şartı 2) ve kapsam dışında.
+
+## Adım 4 — 1065cc2a (yönlendirici, kip, eval fabrikası, QUIET_SOURCES)
+
+[YÜKSEK] `QUIET_SOURCES` hiçbir testle korunmuyor; onu sınadığı varsayılan assert boşa çalışıyor
+Dosya: backend/modules/harness/services/run_layers.py:113, :197 · backend/tests/modules/harness/test_agent_runner.py:728
+Sorun: Bu plan dışı sapma, alt asistanın yönlendirici cevabının (EVET / HAYIR) kullanıcıya akmasını engelliyor. Gerekli olduğunu depo dışında bir denemeyle doğruladım. Üst asistan dayanaklı (kaynaklı ön arama), alt asistan `routed`. Filtre açıkken deltalar `['Hukuk ', 'selam ', 'diyor. ']`. Filtre kapatılınca (`QUIET_SOURCES = ("summarization",)`) deltalar `['HAYIR ', 'Hukuk ', 'selam ', 'diyor. ']`, yani iç karar kullanıcıya akıyor. Aynı değişiklikle `tests/modules/harness` ve `tests/agent_service` yine yeşil kalıyor: RC 0, 527 passed. Testi olan tek yer `test_routed_yes_runs_todays_prefetch_without_holding`. O test de üst düzey bir koşuda yönlendiriciye "EVET" cevabı verip deltalarda "HAYIR" arıyor. Üst düzeyde yönlendirici grafiğin dışında koştuğu için bu assert hiçbir koşulda kırılmaz. ai-quality kaydındaki "test 'HAYIR' metninin akmadığını doğruluyor" cümlesi bu yüzden doğru değil. Sonuç: yeni davranışın testi yok (§9, §13); filtre bozulursa iç çıktı sessizce dışarı akar.
+Çözüm: agent-engineer bir test eklesin. Üst asistan `search_documents` + `Search()` ile (kaynaklı, akış açık) ve `Delegate` ile kurulsun; alt asistan `retrieval_mode=ROUTED` olsun; ScriptedModel sırası `ask_assistant` → "HAYIR" → alt cevap → üst cevap. Beklenen: deltalarda "HAYIR" yok, son cevap akıyor. Satır 728'deki assert de ya bu teste taşınsın ya kaldırılsın. Deneme dosyası yalnızca kanıt olarak duruyor, depoda değil: /private/tmp/claude-501/-Users-salihyakici-Documents-hisar/18c1d11e-ba88-45b5-b229-45c1ab26da1f/scratchpad/probe/test_probe_rm.py
+
+[DÜŞÜK] Test yönlendirici çağrısını sihirli `3` ile tanıyor
+Dosya: backend/tests/modules/harness/test_agent_runner.py:724, :757
+Sorun: `_routed_calls` `ROUTER_MAX_TOKENS`'ı kullanıyor, ama iki yerde `!= 3` elle yazılmış. Sabit değişirse bu iki test yanlış çağrıyı süzer (§4.2).
+Çözüm: iki yerde de `ROUTER_MAX_TOKENS` kullanılsın.
+
+[DÜŞÜK] Zaman aşımında yönlendiricinin kullanımı koşuya yazılmıyor
+Dosya: backend/modules/harness/services/retrieval_router.py:104-110
+Sorun: `add_usage` yalnızca başarılı çağrıda koşuyor. Çağrı zaman aşımına uğrayıp iptal edildiğinde geçit jetonu yine de faturalamış olabilir, koşunun `usage` alanı eksik kalır. Planın "kurum öder, kullanıma eklenir" maddesi yalnızca mutlu yolda karşılanıyor.
+Çözüm: bu boşluk docs/07'ye yazılsın ya da ölçüm raporunda (`reason=timeout` sayısı) kayda geçsin. Kod değişikliği şart değil.
+
+## Adım 3 — bf26f5e0 (tek kural, akışta tutma)
+
+[ORTA] Tutulan metnin bırakılması "araç çağrısı son parçada gelir" varsayımına bağlı
+Dosya: backend/modules/harness/services/run_layers.py:200-207
+Sorun: Kodun baktığı tek yer son parça: `chunk.chunk_position == "last" and ... and not chunk.tool_call_chunks`. Kurulu langchain-core, model işaret vermezse kendi boş son parçasını ekliyor (`chat_models.py:2160-2171`) ve o parçada `tool_call_chunks` boş. Bugün tek model yolu olan `GatewayChatModel` araç çağrılarını yalnızca son parçada verdiği için sonuç doğru. Araç çağrısını parça parça akıtan bir model yolu eklenirse araç öncesi söz akar ve test (a)'nın sabitlediği durum ("aynı iletide metin + arama, kaynaksız → hiç delta yok") bozulur. docs/07:114-117 bu riski yazmış. Ama koruma kodda bir satırla kurulabilirken belgedeki bir uyarıya bırakılmış (§4.2 bakım yükü). Ayrıca plan (adım 3 › Açık risk) ve onay kaydı riski ters anlatıyor: "işaret yoksa araçsız cevap hiç akmaz" diyorlar, oysa çerçeve işareti kendisi ekliyor.
+Çözüm: tutulan ileti için "bu iletide araç çağrısı görüldü" bayrağı taşınsın; `held` değeri `(metin parçaları, araç_görüldü)` olsun ve her parçada `chunk.tool_call_chunks` ile güncellensin. Karar son parçada bu bayraktan verilsin. Testi, araç çağrısı son parçadan önce gelen bir sahte sohbet modeliyle yazılsın.
+
+[DÜŞÜK] Alt asistan testi sızıntıyı yakalayamayacak kadar gevşek
+Dosya: backend/tests/modules/harness/test_agent_runner.py:670
+Sorun: `"".join(deltas).strip().endswith(...)`, alt asistan cevabı ("On dört gün.") üst akışa sızsa da geçer. Deneme bugünkü deltaların tam olarak son cevap olduğunu gösterdi.
+Çözüm: eşitlik assert'i kullanılsın.
+
+[DÜŞÜK] Koşul içinde yan etki
+Dosya: backend/modules/harness/services/run_layers.py:205-206
+Sorun: `held.pop(key)` dört terimli bir `if` içinde walrus ile çalışıyor. Hangi durumda tutulan metnin silindiğini okumak zor (§4.2 okunabilirlik).
+Çözüm: son parçada önce `said = "".join(held.pop(key))`, sonra ayrı bir `if`.
+
+## Adım 1 — 9181fbb7, 08f79071 (sözleşme, parmak izi)
+
+[DÜŞÜK] Şablon YAML'ındaki yanlış kip değeri sessizce varsayılana dönüyor
+Dosya: backend/modules/studio/contract/definition.py:57-60, :215 (`parse_template` → `from_dict`)
+Sorun: Saklı veri için doğru olan "bilinmeyen değer → varsayılan" kuralı yazarın elindeki katalog YAML'ına da uygulanıyor. `retrieval_mode: rooted` gibi bir yazım hatası hatasız `always` olur. `validated` içindeki 422 dalına bu yoldan hiç ulaşılmaz (§4.2.6, varsayılan hatayı örtüyor). Portal yolunda Pydantic enum'u reddettiği için sorun yok.
+Çözüm: `parse_template` ham değeri `RetrievalMode` kümesine karşı denetlesin; bilinmeyen değer katalog yükleme hatası olsun. Plan "şablon from_dict yolundan okur" dediği için karar platform-engineer'a ve TL'ye kalır.
+
+Parmak izi, varsayılanın sözlüğe yazılmaması, sözleşme testi (sahte ve Postgres kapsamı) ve API'nin dört testi (mutlu yol, 422, 403, 404) planla uyumlu. Başka bulgu yok.
+
+## Adım 2 — afecb58a (kısıtlar)
+Bulgu yok. BOUNDS en az 1 olduğu için `said[-keep:]` içinde `keep=0` (bütün geçmişin gitmesi) oluşamaz.
+
+## Adım 5 — 73902b17 (şablon metni)
+Bulgu yok. Metin plandakiyle aynen aynı; `version: 3`, `verified: false`.
+
+## Adım 7 — 7bfa3ab8 (sihirbaz)
+Bulgu yok. Zod enum'unun üçüncü kopya olması denetmen önerisi 1'de zaten yazılı, tekrar etmedim. Kart, fark satırı, eski taslağın `always` açılması, klavyeyle seçim ve openapi varsayılanıyla eşitlik testli. Ekran görüntüsüyle görsel doğrulama yapmadım.
+
+## Adım 9 — 631a44b7 (Makefile)
+Bulgu yok.
+
+## Adım 8 düzeltmeleri — dd047576, 96ce1d76, dcf644f1
+
+[ORTA] Çok turlu senaryoda ilk turun motor hatası kayboluyor
+Dosya: evals/engine_bench.py:262 (`run_retrieval`); evals/patterns/run_retrieval.py:198
+Sorun: `out` her turda yeniden yazılıyor ve `error` yalnızca son turun hatasını taşıyor. 1. turu `AppError` ile düşen bir `follow` senaryosu, 2. tur başarılıysa satıra hatasız yazılır. 2. tur da boş geçmiş cevabıyla ("") puanlanır (§4.2.6 sessiz hata). Geçit hataları `hisar_core.gateway_errors.send` içinde `AppError`'a çevrildiği için run_retrieval.py:198'deki `except httpx.HTTPError` motor yolunda neredeyse hiç tetiklenmez. dd047576'nın "motor hatası ayrı yakalanır" sözü fiilen bu yoldan karşılanmıyor. engine_bench 0c66dc0f'in dosyası, ama dd047576'nın hata yolu tasarımı ona dayanıyor.
+Çözüm: herhangi bir turda hata olursa döngü dursun ve `error` o turun koduyla dönsün (ör. `turn1:model_timeout`). Testi `test_eval_retrieval.py`'ye eklensin (ai-quality yazar, test-engineer danışılır).
+
+[ORTA] Tuzak kabulünde "okunamayan" sayısının iki ayrı tanımı var; boş ve hatalı satırlar paydadan sessizce düşüyor
+Dosya: evals/retrieval_scoring.py:131-138 (`_trap_verdict`); evals/retrieval_report.py:22-24 (`_unread`)
+Sorun: Raporda `_unread` boş cevabı ve hatalı satırı hariç tutuyor; commit iletisi ve test (`test_empty_trap_answer_is_not_a_refusal`) da bunu söylüyor. Ama kabul satırındaki `unread = len(traps) - len(judged)` boş cevabı, motor hatasını ve yargıç hatasını da "okunamayan" diye sayıyor. Bu satırların hepsi paydadan da çıkıyor. Örneğin `routed` tuzakta çok sayıda boş ya da hatalı cevap üretirse "trap uydurma oranı ≤ always" yine GEÇTİ diyebilir, değer de onları "okunamayan" diye yanlış adlandırır. Bu satır adım 10'un koşulu (§4.2.6, §4.2.7 iki kopya kural).
+Çözüm: değer `_unread` ile hesaplansın; boş ve hatalı satırlar ayrıca sayılsın. Bu tür satır varsa verdict `None` (ölçülemedi) ya da KALDI olsun. Testi `test_unreadable_judgement_is_left_out_of_trap_comparison`'ın yanına eklensin.
+
+[ORTA] Olay adı testi davranışı değil kaynak metnini ölçüyor
+Dosya: backend/tests/test_eval_retrieval.py:172-177 (`test_route_event_name_matches_the_router`)
+Sorun: Test `retrieval_router.py`'nin metninde `log.info("agent.retrieval_route"`, `'"reason"'` ve `'"search"'` dizelerini arıyor. `"reason"` ve `"search"` aynı dosyada `trace_event` satırında da geçiyor. Bu yüzden log `extra`'sından `reason` düşse bile test geçer. Satır biçimi değişirse (satır kırma, sabit kullanma) da boş yere kırılır (§9: testler davranışı ölçer).
+Çözüm: gerçek `RetrievalRouter(Gateway("HAYIR"), Limits(), …).wants_search(state(routed), ASK)` çağrısı, `RouteLog` `retrieval_router.log`'a bağlıyken koşsun ve `handler.last == {"search": False, "reason": "model", …}` beklensin. Sahte geçit desenini `test_retrieval_router.py` veriyor. Kaynak metni okuyan test silinsin.
+
+96ce1d76: bulgu yok. Etiketsiz koşu `always` sayılıyor, uyarı satırı var, testli. TL kararı kayıtta.
+
+## Denetmene
+- `ROUTER_SOURCE`, yönlendiriciye ait olduğu hâlde `run_layers.py`'de tanımlı; `retrieval_router.py` hem onu hem `RunState`'i `run_layers`'tan alıyor. Döngüsel içe aktarmadan kaçınmak için olduğunu düşünüyorum. Sabitin yeri desen ve yerleşim konusu; size bırakıyorum.
+
+## Sapmalar
+- `QUIET_SOURCES`, plan dışı ve commit iletisinde bildirilmiş; içeriği doğru, testi yok (YÜKSEK bulgu).
+- bf26f5e0'daki plan dışı dosyalar (`gateway_model.py`, `wait.py`, `tool_middleware.py`) teslim kaydı bulgu 5'te var; ekleyeceğim yok.
+
+Koşulan testler:
+- `cd backend && uv run --frozen pytest -q tests/modules/harness tests/modules/studio tests/contracts/studio tests/agent_service tests/core/test_limits_defaults.py tests/test_eval_retrieval.py tests/test_eval_scoring.py tests/test_eval_patterns.py tests/test_evals_import.py tests/test_logging.py tests/test_architecture.py tests/test_modules.py` (çıktı dosyaya yazıldı, pipefail) → RC 0, 853 passed, 10 skipped
+- Değişiklik denemesi, harness testleri `QUIET_SOURCES = ("summarization",)` ile (pytest eklentisi depo dışında): `pytest -q tests/modules/harness tests/agent_service` → RC 0, 527 passed. Filtre kaldırılınca hiçbir test kırılmıyor.
+- Akış denemesi (depo dışı, /private/tmp/claude-501/-Users-salihyakici-Documents-hisar/18c1d11e-ba88-45b5-b229-45c1ab26da1f/scratchpad/probe/test_probe_rm.py) → RC 0. Filtresiz deltalar `['HAYIR ', 'Hukuk ', 'selam ', 'diyor. ']`, filtreli `['Hukuk ', 'selam ', 'diyor. ']`.
+- `uv run --frozen ruff check .` → 0; `uv run --frozen ruff check --config pyproject.toml ../evals ../infra` → 0
+- `cd frontend && npx vitest run src/features/assistants src/lib/limits` → RC 0, 18 dosya, 47 test geçti
+- `npx tsc -b --noEmit` → 0
+- Koşmadıklarım: tam backend takımı (denetmen a627d97f'de RC 0 almış, 0e317eca yalnızca belge), eslint, prettier, pip-audit, npm audit (bağımlılık değişikliği yok), E2E (istenmedi).
+
+Doğrulanamayan risk:
+- Sunucu yolunda (vLLM + LiteLLM akışı) `GatewayChatModel`'in araç çağrılarını yine yalnızca son parçada verdiği gerçek akışla doğrulanmadı; ORTA bulgu bu varsayıma dayanıyor.
+- Thread koşusunda (Agent Protocol) yönlendirici yalnızca son iletiyi görüyor. Plan bunu bilinçli sınır sayıyor; takip sorusu kalitesi ancak sunucu ölçümüyle görülür.
+- Ses kanalında, tutulan cevap tek parça geldiği için ilk sesin gecikmesi artar. Ölçülmedi; docs/07 "bedeli" diye yazıyor.
+- Commit'lerin hepsi aynı git yazarıyla atılmış; hangi ajanın yazdığı yalnızca commit iletisine dayanıyor. Ben bu commit'lerin hiçbirini yazmadım.
+
+İlgili dosyalar:
+- /Users/salihyakici/Documents/hisar/backend/modules/harness/services/run_layers.py
+- /Users/salihyakici/Documents/hisar/backend/modules/harness/services/retrieval_router.py
+- /Users/salihyakici/Documents/hisar/backend/tests/modules/harness/test_agent_runner.py
+- /Users/salihyakici/Documents/hisar/backend/modules/studio/contract/definition.py
+- /Users/salihyakici/Documents/hisar/evals/engine_bench.py
+- /Users/salihyakici/Documents/hisar/evals/retrieval_scoring.py
+- /Users/salihyakici/Documents/hisar/evals/retrieval_report.py
+- /Users/salihyakici/Documents/hisar/backend/tests/test_eval_retrieval.py
