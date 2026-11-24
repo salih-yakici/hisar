@@ -148,22 +148,33 @@ def test_chat_continuations_are_judged_single_chat_is_not():
 # --- yönlendirici logu ---
 
 def test_route_log_reads_the_harness_logger():
-    """Adım 4'ün kaydı `hisar.agent`'a düşer; işleyici gerçek logger adıyla sınanır."""
-    handler, logger = retrieval.RouteLog(), logging.getLogger(scoring.AGENT_LOGGER)
+    """Adım 4'ün kararı harness'in gerçek logger'ından (`retrieval_router.log`) ve aynı olay adıyla düşer; işleyici o
+    logger'dan üretilen kayıtla sınanır (ad değişirse bu test kırılır, ölçüm sessizce boş kalmaz)."""
+    from modules.harness.services import retrieval_router
+
+    assert retrieval_router.log.name == scoring.AGENT_LOGGER
+    handler, logger = retrieval.RouteLog(), retrieval_router.log
     level = logger.level
     logger.setLevel(logging.INFO)
     logger.addHandler(handler)
     try:
         handler.turn(0)
-        logging.getLogger("hisar.agent").info(scoring.ROUTE_EVENT,
-                                              extra={"mode": "routed", "search": False, "reason": "model"})
-        logging.getLogger("hisar.agent").info("agent.other", extra={"search": True})
+        logger.info(scoring.ROUTE_EVENT, extra={"mode": "routed", "search": False, "reason": "model"})
+        logger.info("agent.other", extra={"search": True})
     finally:
         logger.removeHandler(handler)
         logger.setLevel(level)
     assert handler.last["search"] is False and handler.last["reason"] == "model" and handler.last["seconds"] >= 0
     handler.turn(1)
     assert handler.last is None                                          # yeni tur: önceki karar taşınmaz
+
+
+def test_route_event_name_matches_the_router():
+    """Yönlendiricinin logladığı olay adı RouteLog'un beklediğiyle aynı (kaynakta sabit metin)."""
+    from modules.harness.services import retrieval_router
+
+    text = Path(retrieval_router.__file__).read_text(encoding="utf-8")
+    assert f'log.info("{scoring.ROUTE_EVENT}"' in text and '"reason"' in text and '"search"' in text
 
 
 def test_route_summary_reports_unparsed_share_and_undecided_turns():
