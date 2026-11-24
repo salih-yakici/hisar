@@ -109,6 +109,7 @@ class BrowserStepLimit(AgentMiddleware):
 DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                 "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
 Sink = Callable[[dict[str, Any]], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
+# Burada, retrieval_router'da değil: o modül RunState için bunu içe aktarır (tersi döngüsel içe aktarma olurdu)
 ROUTER_SOURCE = "retrieval_router"          # arama kipi ön kararı (RM): çağrının akış işareti, kullanıcıya akmaz
 QUIET_SOURCES = ("summarization", ROUTER_SOURCE)             # özet (AM2, çerçevenin işareti) ve ön karar
 
@@ -175,12 +176,12 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
     """Akışlı koşu: değerler son durum, özel olaylar araç adımı, metin parçaları dayanak varsa (kaynak koruması).
 
     İlk araç turu bitene kadar metin tutulur (RM): arama henüz koşmadıysa iletinin metni ileti bitene kadar (çerçevenin
-    `chunk_position="last"` parçası) bekler. Araç çağrısıyla biten iletinin metni akmaz (cevap değil, araç öncesi söz;
-    arama kaynaksız dönerse sabit cevap gelir); araçsız biten ileti tek parça akar. Tutma başlarken bir kez `general`
-    bekleme olayı. Böylece akış ile son cevap (`finish_answer`) aynı kararı verir; kurtarılan koşu ve alt görev devamı
-    da aynı kurala girer (adımlar koşunun kendi adımları, geri yüklenenler dahil)."""
+    `chunk_position="last"` parçası) bekler. İletinin herhangi bir parçasında araç çağrısı görüldüyse metin akmaz
+    (cevap değil, araç öncesi söz; arama kaynaksız dönerse sabit cevap gelir); araçsız biten ileti tek parça akar.
+    Tutma başlarken bir kez `general` bekleme olayı. Böylece akış ile son cevap (`finish_answer`) aynı kararı verir;
+    kurtarılan koşu ve alt görev devamı da aynı kurala girer (koşunun kendi adımları, geri yüklenenler dahil)."""
     final: dict[str, Any] = {}
-    held: dict[str, list[str]] = {}          # ileti kimliği → tutulan metin
+    held: dict[str, tuple[list[str], bool]] = {}     # ileti kimliği → (tutulan metin, araç çağrısı görüldü)
     announced = False
     async for mode, payload in agent.astream(graph_input, config=config, context=r.ctx,
                                              stream_mode=["messages", "values", "custom"]):
@@ -197,14 +198,19 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
         if info.get("lc_source") in QUIET_SOURCES or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
             continue
         key, text = chunk.id or "", chunk.content if isinstance(chunk.content, str) else ""
-        if key in held or (text and r.holds_text()):
-            if not announced and (event := r.tool_run.wait_event(GENERAL_WAIT)) is not None:
-                await sink(event)
-            announced = True
-            held.setdefault(key, []).append(text)
-            if chunk.chunk_position == "last" and (said := "".join(held.pop(key))) \
-                    and not chunk.tool_call_chunks and r.grounded():
-                await sink({"type": "delta", "text": said})
+        calls = bool(chunk.tool_call_chunks)
+        if key in held or ((text or calls) and r.holds_text()):
+            if text and not announced:
+                announced = True
+                if (event := r.tool_run.wait_event(GENERAL_WAIT)) is not None:
+                    await sink(event)
+            parts, tooled = held.get(key, ([], False))
+            held[key] = ([*parts, text] if text else parts, tooled or calls)   # araç iletinin herhangi bir parçasında
+            if chunk.chunk_position == "last":
+                parts, tooled = held.pop(key)
+                said = "".join(parts)
+                if said and not tooled and r.grounded():
+                    await sink({"type": "delta", "text": said})
             continue
         # Kaynak koruması devreye girecekse (arama koştu, dayanak yok) metin akıtılmaz: yerine sabit cevap gelir
         if text and r.grounded():

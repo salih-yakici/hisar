@@ -83,7 +83,8 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   anahtarıyla, araçsız, `temperature 0`, `ROUTER_MAX_TOKENS = 3`; girdi `ROUTER_PROMPT` (asistanın adı; asistan
   talimatı geçmez) ve son `retrieval_router_history_messages` kullanıcı / asistan iletisi (her biri son 500 karakter,
   araç iletileri yok). İlk kelime tam `HAYIR` ise arama yok; `EVET` ön arama; başka her şey (boş, kesik), zaman aşımı
-  (`retrieval_router_timeout_s`) ve geçit hatası aramaya düşer (güvenli yön). Kullanım koşunun `usage`'ına eklenir,
+  (`retrieval_router_timeout_s`) ve geçit hatası aramaya düşer (güvenli yön). Kullanım koşunun `usage`'ına eklenir
+(zaman aşımında kesilen çağrının kullanımı yazılmaz: yanıt gelmeden iptal edilir, geçitte harcanmış olabilir),
   karar koşu izine (`k: "route"`) ve `hisar.agent` › `agent.retrieval_route` loguna (`mode`, `search`, `reason`;
   içeriksiz). Çağrı akışa düşmez (`lc_source: retrieval_router`). **Bağımlılık:** 3 jeton modelin düşünme kipinin
   kapalı olmasına dayanır (sunucu `enable_thinking: false`); açılırsa her karar `unparsed` → arama olur.
@@ -111,10 +112,13 @@ metni ileti bitene kadar (son parça `chunk_position="last"`) akıtılmaz: ileti
 bugünkü kapı (kaynak koruması devreye girecekse akış yok). Tutma başlarken akışa bir kez `step_started`
 (`kind: "general"`, kurumun bekleme ifadesi; araç adı yok). Bedeli: aramasız cevap akarak değil tek parça gelir.
 Kurtarılan koşu ve alt görev / alt asistan devamı aynı kurala girer; mühürlü ajan zaten hiç akıtmaz.
-Açık risk: iletinin bittiğini yalnızca `GatewayChatModel` son parçasında `chunk_position="last"` ile bildiriyor
-(çerçeve, işaret yoksa kendi boş son parçasını ekler). Yeni bir model sağlayıcısı ya da sohbet modeli sınıfı
-eklenirken bu koşul aranmalı: son parça işaretsiz ya da araç çağrısını taşımıyorsa tutulan metin yanlış karar alır
-(`test_agent_runner.py` (a)–(h) bu sınıfla ölçer).
+Açık risk: karar iletinin son parçasında verilir; araç çağrısı iletinin herhangi bir parçasında `tool_call_chunks`
+olarak görüldüyse metin akmaz. Son parçayı `GatewayChatModel` `chunk_position="last"` ile işaretler; işaretsiz
+sağlayıcıda çerçevenin akış yolu kendi boş son parçasını ekler. İşaretli son parça hiç gelmezse tutulan metin hiç akmaz
+(cevap yine `done` olayında tek parça gelir). Yeni bir model sağlayıcısı ya da sohbet modeli sınıfı eklenirken aranacak
+koşullar: araç çağrısını akışta `tool_call_chunks` olarak vermesi (yalnızca toplanmış iletide veren sağlayıcıda araç
+öncesi söz akabilir) ve son parçanın işaretlenmesi (`test_agent_runner.py` (a)–(h) `GatewayChatModel` ile, son parçadan
+önce araç veren akış ayrı testle ölçülür).
 
 İlk şablon kodda: `document-assistant` — `strong`, dört araç, kaynak gösterme talimatı.
 

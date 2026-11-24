@@ -16,6 +16,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
 from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
 from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.platform.fakes import FakeTenantTimezones
@@ -667,7 +668,7 @@ async def test_sub_assistant_answer_streams_and_is_not_replaced_at_the_end():
     final = events[-1]["metadata"]
     assert [s["tool"] for s in final["steps"]] == ["search_documents", "assistant:hukuk"]
     assert final["answer"].strip() == "Hukuk asistanına göre on dört gündür." and "not_found" not in final
-    assert "".join(_deltas(events)).strip().endswith("Hukuk asistanına göre on dört gündür.")
+    assert "".join(_deltas(events)).strip() == "Hukuk asistanına göre on dört gündür."
 
 
 async def test_sealed_agent_never_streams_and_does_not_hold(monkeypatch):
@@ -687,7 +688,6 @@ def _mode(mode):
 
 def _routed_calls(model):
     """Yönlendirici çağrıları: kısa, araçsız gövde (`ROUTER_MAX_TOKENS`)."""
-    from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
     return [b for _, b in model.calls if b.get("max_tokens") == ROUTER_MAX_TOKENS]
 
 
@@ -721,11 +721,11 @@ async def test_routed_yes_runs_todays_prefetch_without_holding(monkeypatch):
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ROUTED))
     model = ScriptedModel(answer("EVET"), answer("Yıllık izin on dört gündür [1]."))
     events = await _stream(model, waits=Waits())
-    main = [b for _, b in model.calls if b.get("max_tokens") != 3][0]["messages"]
+    main = [b for _, b in model.calls if b.get("max_tokens") != ROUTER_MAX_TOKENS][0]["messages"]
     assert main[-2]["tool_calls"][0]["id"].startswith("prefetch-") and main[-1]["role"] == "tool"
     items = [e["hisar"] for e in events if "hisar" in e]
     assert [i.get("kind") or i["type"] for i in items] == ["documents", "step"]          # tutma yok (general yok)
-    assert len(_deltas(events)) > 1 and "HAYIR" not in "".join(_deltas(events))
+    assert len(_deltas(events)) > 1
     assert events[-1]["metadata"]["steps"][0]["tool"] == "search_documents"
 
 
@@ -754,7 +754,7 @@ async def test_router_is_not_called_when_a_run_is_recovered(monkeypatch):
     complete = model.complete
 
     async def stall_main(caller, body):                     # ön karar geçer, ana model çağrısında süreç düşer
-        if body.get("max_tokens") != 3 and not stuck.is_set():
+        if body.get("max_tokens") != ROUTER_MAX_TOKENS and not stuck.is_set():
             stuck.set()
             await asyncio.sleep(3600)
         return await complete(caller, body)
@@ -1727,3 +1727,65 @@ async def test_without_summary_key_history_is_windowed_as_before():
         messages=[*history, {"role": "user", "content": "Soru?"}]))
     ctx = out.body["metadata"]["context"]
     assert ctx["history_dropped"] > 0 and "summary" not in ctx
+
+
+async def test_sub_assistants_routing_call_never_reaches_the_parents_stream():
+    """Plan dışı koruma (`QUIET_SOURCES`): `routed` alt asistanın ön kararı (EVET / HAYIR) üst koşunun akışına düşse de
+    kullanıcıya akmaz; üst asistanın cevabı akar."""
+    from modules.studio.contract import Delegate
+    boss = StoredAssistant("yonetici", "Yönetici", Definition("medium", "Yönetici.", ("search_documents",), 0.1,
+                                                               delegates=(Delegate("hukuk", "Hukuk sorusu"),)), (COL,))
+    legal = StoredAssistant("hukuk", "Hukuk", Definition("medium", "Hukuk.", ("search_documents",), 0.1,
+                                                         retrieval_mode=RetrievalMode.ROUTED), (COL,))
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "hukuk", "question": "Merhaba de"}),
+                          answer("HAYIR"), answer("Merhaba."), answer("Hukuk asistanı selam söyledi [1]."))
+    events = await _stream(model, Search(), store=Store(boss, legal), model_name="assistant:yonetici")
+    assert len(_routed_calls(model)) == 1                       # alt asistanın ön kararı gerçekten koştu
+    assert not any("HAYIR" in d for d in _deltas(events))
+    assert "".join(_deltas(events)).strip().endswith("Hukuk asistanı selam söyledi [1].")
+    assert events[-1]["metadata"]["answer"].strip() == "Hukuk asistanı selam söyledi [1]."
+
+
+async def test_tool_call_seen_before_the_last_chunk_still_drops_held_text():
+    """Tutma kararı iletinin bütününe bakar: araç çağrısı son parçadan önce gelse de (son parça boş ve araçsız) araç
+    öncesi söz akmaz; araçsız ileti tek parça akar."""
+    from langchain_core.messages import AIMessageChunk
+
+    from modules.harness.domain.agent import AgentResult
+    from modules.harness.domain.run_context import RunContext
+    from modules.harness.services.run_layers import RunState, stream_graph
+    from modules.harness.services.tool_middleware import ROOT
+
+    call = [{"name": "search_documents", "args": "{}", "id": "c1", "index": 0}]
+
+    class Agent:
+        """Çerçevenin akışı (`messages` kipi): sağlayıcı aracı ortadaki parçada verir."""
+
+        def __init__(self, *messages):
+            self.messages = messages
+
+        async def astream(self, graph_input, *, config, context, stream_mode):
+            for key, chunks in self.messages:
+                for chunk in chunks:
+                    yield "messages", (AIMessageChunk(id=key, **chunk), {})
+
+    class Box:
+        sources: list = []
+
+    class Waits:
+        def wait_event(self, kind):
+            return None
+
+    r = RunState(RunContext(caller=CALLER), NO_PREFETCH_DOC, (COL,), None, "deny", ROOT, "Europe/Istanbul",
+                 lambda: datetime.now(UTC), 8, 30, 10000, AgentResult(answer=""))
+    r.toolbox, r.tool_run = Box(), Waits()
+    sent: list[dict] = []
+
+    async def sink(event):
+        sent.append(event)
+    await stream_graph(r, Agent(
+        ("m1", [{"content": "Bakıyorum. "}, {"content": "", "tool_call_chunks": call},
+                {"content": "", "chunk_position": "last"}]),
+        ("m2", [{"content": "Merhaba "}, {"content": "dünya."}, {"content": "", "chunk_position": "last"}])),
+        None, {}, sink)
+    assert sent == [{"type": "delta", "text": "Merhaba dünya."}]
