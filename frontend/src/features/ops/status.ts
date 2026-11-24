@@ -1,7 +1,7 @@
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { lookup } from "@/lib/lookup"
 import { tenantStatusValues } from "@/lib/ops-api-types.gen"
-import type { TenantStatus } from "./types"
 import type { StatusTone } from "@/components/shared/status-badge"
 
 export const STATUS = enumMap(tenantStatusValues)<{ label: string; tone: StatusTone }>({
@@ -12,4 +12,4 @@ export const STATUS = enumMap(tenantStatusValues)<{ label: string; tone: StatusT
   rejected: { label: k("Reddedildi"), tone: "neutral" },
 })
 
-export const statusOf = (s: string) => STATUS[s as TenantStatus] ?? { label: s, tone: "neutral" as const }
+export const statusOf = (s: string) => lookup(STATUS, s) ?? { label: s, tone: "neutral" as const }

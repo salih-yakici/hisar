@@ -2,6 +2,7 @@
 import { resourceAccessOutLevelValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { lookup } from "@/lib/lookup"
 
 export const ACCESS_LABEL = enumMap(resourceAccessOutLevelValues)<string>({
   use: k("Kullanır"),
@@ -11,5 +12,4 @@ export const ACCESS_LABEL = enumMap(resourceAccessOutLevelValues)<string>({
 })
 
 /** Kart rozeti için çeviri anahtarı; en dar düzeyde (`use`) rozet yok, boş. */
-export const accessLabelKey = (access: string): string =>
-  access !== "use" && access in ACCESS_LABEL ? ACCESS_LABEL[access as keyof typeof ACCESS_LABEL] : ""
+export const accessLabelKey = (access: string): string => (access !== "use" ? (lookup(ACCESS_LABEL, access) ?? "") : "")

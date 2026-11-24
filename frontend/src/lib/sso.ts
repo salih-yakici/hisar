@@ -27,8 +27,6 @@ export const SSO_PROVIDERS = enumMap(ssoConfigOutProviderValues)<string>({
   other: k("Diğer"),
 })
 
-export type SsoProvider = keyof typeof SSO_PROVIDERS
-
 export function ssoStatus(value: string): { label: string; tone: StatusTone } {
   return SSO_STATUS[value as SsoStatus] ?? SSO_STATUS.none
 }

@@ -17,7 +17,7 @@ import { enumMap } from "@/lib/enum-map"
 import { formatDateTime } from "@/lib/format"
 import { applyServerError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
-import type { Webhook, WebhookEvent } from "../api"
+import type { Webhook } from "../api"
 import {
   useActivateWebhook,
   useCreateWebhook,
@@ -194,7 +194,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
         </StatusBadge>
       </div>
       <p className="text-xs text-muted-foreground">
-        {w.events.map((e) => t(EVENT_LABEL[e as WebhookEvent] ?? e)).join(" · ")}
+        {w.events.map((e) => t(lookup(EVENT_LABEL, e) ?? e)).join(" · ")}
         {w.last_at &&
           ` · ${t("Son teslim: {{date}} ({{status}})", {
             date: formatDateTime(w.last_at),
@@ -279,7 +279,7 @@ function WebhookRow({ webhook: w, onSecret }: { webhook: Webhook; onSecret: (sec
               return (
                 <li key={d.id} className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={s.tone}>{t(s.label)}</StatusBadge>
-                  <span>{t(EVENT_LABEL[d.event as WebhookEvent] ?? d.event)}</span>
+                  <span>{t(lookup(EVENT_LABEL, d.event) ?? d.event)}</span>
                   <span className="text-muted-foreground tabular-nums">{formatDateTime(d.created_at)}</span>
                   <span className="text-muted-foreground">{t("{{n}} deneme", { n: d.attempts })}</span>
                   {d.last_error && <span className="text-destructive">{d.last_error}</span>}

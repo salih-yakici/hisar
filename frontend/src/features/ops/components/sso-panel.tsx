@@ -9,7 +9,8 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
-import { SSO_PROVIDERS, ssoStatus, type SsoProvider } from "@/lib/sso"
+import { lookup } from "@/lib/lookup"
+import { SSO_PROVIDERS, ssoStatus } from "@/lib/sso"
 import { useApproveSso, useRejectSso, useRemoveSso, useSsoQueue, useTenantSso } from "../hooks"
 import type { OpsSsoRow } from "../types"
 import { ReasonDialog } from "./reason-dialog"
@@ -65,7 +66,7 @@ function SsoRow({ row }: { row: OpsSsoRow }) {
             <span className="font-medium">{row.tenant_name}</span>
             <StatusBadge tone={status.tone}>{t(status.label)}</StatusBadge>
             <StatusBadge tone="neutral">
-              {t(SSO_PROVIDERS[row.provider as SsoProvider] ?? row.provider)} · {row.protocol.toUpperCase()}
+              {t(lookup(SSO_PROVIDERS, row.provider) ?? row.provider)} · {row.protocol.toUpperCase()}
             </StatusBadge>
           </div>
           <span className="font-mono text-xs text-muted-foreground" translate="no">
