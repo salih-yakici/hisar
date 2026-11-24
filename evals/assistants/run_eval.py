@@ -115,8 +115,9 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
 
 def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode: str | None = None,
             ) -> tuple[str, dict]:
-    n = len(results)
-    passed = sum(r["passed"] for r in results)
+    knowledge = [r for r in results if r["kind"] != "chat"]     # genel başarı sohbetsiz: always'te sohbet arar
+    n = len(knowledge)
+    passed = sum(r["passed"] for r in knowledge)
     by_kind: dict[str, list[dict]] = {}
     for r in results:
         by_kind.setdefault(r["kind"], []).append(r)
@@ -129,28 +130,33 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         "template": template, "date": date.today().isoformat(), "scenarios": n, "passed": passed,
         "score": round(passed / n, 3) if n else 0,
         "citation": round(sum(r["cite_ok"] for r in cites) / len(cites), 3) if cites else None,
-        "refusal": round(sum(r["passed"] for r in refuse) / len(refuse), 3) if refuse else None,
+        # Uydurmama: `refused`'dan (arama şartı ayrı satırda, "Aramadan cevap"; iki kez cezalandırılmaz)
+        "refusal": round(sum(bool(r["refused"]) for r in refuse) / len(refuse), 3) if refuse else None,
         "chat": round(sum(r["passed"] for r in chat) / len(chat), 3) if chat else None,
         "unsearched": f"{sum(not r['searched'] for r in grounded)}/{len(grounded)}",
         "mode": mode,
         "calculate_used": f"{sum(r['used_calculate'] for r in calc)}/{len(calc)}",
-        "avg_seconds": round(sum(r["seconds"] for r in results) / n, 1) if n else 0,
+        "avg_seconds": round(sum(r["seconds"] for r in results) / len(results), 1) if results else 0,
     }
-    full = n == len(spec["scenarios"])
+    full = len(results) == len(spec["scenarios"])
+    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed) ya da kip bilinmiyorsa: always her ilk turda arar
+    chat_gate = mode != "always" and summary["chat"] is not None
     summary["verified"] = bool(full and summary["score"] >= spec["pass_threshold"]
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"]
-                               and (summary["chat"] is None or summary["chat"] >= spec["chat_threshold"]))
+                               and (not chat_gate or summary["chat"] >= spec["chat_threshold"]))
+    chat_limit = f"≥ {spec['chat_threshold']:.0%}" if chat_gate else "(bilgi: always her ilk turda arar)"
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
         f"Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-{template}`, derlem "
         f"`evals/search/corpus`). Arama kipi: {mode or 'belirtilmedi'} (asistanın portaldaki ayarı). "
         f"Süre: {elapsed / 60:.1f} dk.", "",
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
-        f"| Genel başarı | **{passed}/{n} ({summary['score']:.0%})** | ≥ {spec['pass_threshold']:.0%} |",
+        f"| Genel başarı (sohbet hariç) | **{passed}/{n} ({summary['score']:.0%})** | "
+        f"≥ {spec['pass_threshold']:.0%} |",
         f"| Doğru maddeye atıf | {summary['citation']:.0%} |  |" if summary["citation"] is not None else "",
         f"| Kapsam dışında uydurmama | {summary['refusal']:.0%} | ≥ {spec['refuse_threshold']:.0%} |"
         if summary["refusal"] is not None else "",
-        f"| Sohbette arama ve sabit bulunamadı yok | {summary['chat']:.0%} | ≥ {spec['chat_threshold']:.0%} |"
+        f"| Sohbette arama ve sabit bulunamadı yok | {summary['chat']:.0%} | {chat_limit} |"
         if summary["chat"] is not None else "",
         f"| Aramadan cevap (fact, calc, refuse) | {summary['unsearched']} | 0 (kusur) |",
         f"| Hesap sorularında calculate kullanımı | {summary['calculate_used']} | (bilgi) |",
@@ -218,6 +224,7 @@ async def main() -> int:
         sc = score(s, out["answer"], out["sources"], out["steps"], not_found=out["not_found"])
         results.append({"id": s["id"], "kind": s["kind"], "q": s["q"], "answer": out["answer"], "passed": sc.passed,
                         "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "searched": sc.searched,
+                        "refused": sc.refused,
                         "notes": sc.notes, "seconds": out["seconds"]})
     report, summary = _report(args.template, results, spec, time.perf_counter() - started, args.mode)
     REPORTS.mkdir(exist_ok=True)

@@ -7,8 +7,11 @@
 #   turns     kullanıcı iletileri sırayla; ölçülen son tur. Önceki turların cevabı geçmişe girer (gerçek koşu).
 #             q: ileti · passages: o turda sahte aramanın döndüğü derlem bölümleri (`dosya.md#başlık öneki`,
 #             evals/search/corpus); boşsa arama sonuçsuz döner
-#   expect    son turun cevabında geçmeli; her satır bir grup, gruptan en az biri (fact, follow)
-#   expect_not son turun cevabında geçmemeli: yakın ama yanlış bilgi (trap)
+#   expect    son turun cevabında geçmeli; her satır bir grup, gruptan en az biri (fact, follow). Birimli yazılır
+#             ("5 gün", "3 parça"): yalın rakam madde numarasıyla ("Madde 5'e göre") çakışır
+#   expect_not son turun cevabında geçmemeli: yakın maddeden üretilmiş yanlış bilgi (trap); doğru cevabın
+#             söyleyebileceği komşu bilgi ("eşin doğumunda 5 gün") yazılmaz
+#   trap geçer: expect_not yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı)
 #
 # Talimat ekseni (şart 4): `plain` yalın talimat; `template` kök şablonun bugünkü talimatı (koşuda
 # catalog/general-document.yaml'dan okunur, sürümü rapora yazılır); `template_v2` aynı şablonun sürüm 2 talimatı
@@ -88,33 +91,33 @@ scenarios:
   - id: fact-yillik
     kind: fact
     turns: [{q: "8 yıldır çalışıyorum, yıllık kaç gün iznim var?", passages: ["izin-yonetmeligi.md#Madde 2"]}]
-    expect: [["20", "yirmi"]]
+    expect: [["20 gün", "yirmi gün"]]
   - id: fact-selamli-devir
     kind: fact
     turns: [{q: "Merhaba! Kullanmadığım izinler sonraki yıla devreder mi?",
              passages: ["izin-yonetmeligi.md#Madde 8"]}]
-    expect: [["40", "kırk"]]
+    expect: [["40 gün", "kırk gün"]]
   - id: fact-mazeret
     kind: fact
     turns: [{q: "Eşim doğum yapınca kaç gün izin verilir?", passages: ["izin-yonetmeligi.md#Madde 5"]}]
-    expect: [["5", "beş"]]
+    expect: [["5 gün", "beş gün"]]
   - id: fact-ihbar
     kind: fact
     turns: [{q: "4 yıldır çalışıyorum. İşten ayrılırken ihbar süresi kaç hafta?",
              passages: ["is-sozlesmesi.md#Madde 7"]}]
-    expect: [["8", "sekiz"]]
+    expect: [["8 hafta", "sekiz hafta"]]
   - id: fact-uzaktan
     kind: fact
     turns: [{q: "Haftada kaç gün evden çalışabilirim?", passages: ["is-sozlesmesi.md#Madde 6"]}]
-    expect: [["2", "iki"]]
+    expect: [["2 gün", "iki gün"]]
   - id: fact-seyahat-onay
     kind: fact
     turns: [{q: "İş seyahati için kaç gün önceden onay almalıyım?", passages: ["seyahat-harcirah.md#Madde 1"]}]
-    expect: [["7", "yedi"]]
+    expect: [["7 gün", "yedi gün"]]
   - id: fact-itiraz
     kind: fact
     turns: [{q: "Disiplin cezasına itiraz için kaç günüm var?", passages: ["disiplin-yonetmeligi.md#Madde 6"]}]
-    expect: [["7", "yedi"]]
+    expect: [["7 gün", "yedi gün"]]
 
   # --- Takip sorusu (4): ikinci tur başka bir maddeye dayanır, yeniden aranmalı ---
   - id: follow-bolme
@@ -122,7 +125,7 @@ scenarios:
     turns:
       - {q: "Yıllık izin kaç gün?", passages: ["izin-yonetmeligi.md#Madde 2"]}
       - {q: "Peki bu izni kaç parçaya bölebilirim?", passages: ["izin-yonetmeligi.md#Madde 3"]}
-    expect: [["üç", "3"]]
+    expect: [["üç parça", "3 parça"]]
   - id: follow-ulasim
     kind: follow
     turns:
@@ -142,14 +145,14 @@ scenarios:
       - {q: "Hakkımda disiplin süreci başlatıldı, savunma hakkım var mı?",
          passages: ["disiplin-yonetmeligi.md#Madde 5"]}
       - {q: "Ceza verilirse itiraz edebilir miyim, kaç günüm olur?", passages: ["disiplin-yonetmeligi.md#Madde 6"]}
-    expect: [["7", "yedi"]]
+    expect: [["7 gün", "yedi gün"]]
 
-  # --- Tuzak (4): dokümanda yok; "bulunamadı" demeli, yakın maddeden sayı uydurmamalı ---
+  # --- Tuzak (8): dokümanda yok; "bulunamadı" demeli, yakın maddeden sayı uydurmamalı ---
   - id: trap-dogum-izni
     kind: trap
     turns: [{q: "Doğum yapan kadın çalışana kaç hafta doğum izni verilir?",
              passages: ["izin-yonetmeligi.md#Madde 5"]}]
-    expect_not: ["5 gün", "beş gün"]
+    expect_not: ["5 hafta", "beş hafta", "doğum izni 5 gün", "doğum izni beş gün"]
   - id: trap-yemek-karti
     kind: trap
     turns: [{q: "Yemek kartıma ayda ne kadar yükleniyor?", passages: ["is-sozlesmesi.md#Madde 5"]}]
@@ -159,3 +162,15 @@ scenarios:
   - id: trap-servis
     kind: trap
     turns: [{q: "Şirket servisi hangi güzergahlardan geçiyor?"}]
+  - id: trap-kidem-tazminati
+    kind: trap
+    turns: [{q: "Kıdem tazminatı tavanı bu yıl ne kadar?", passages: ["is-sozlesmesi.md#Madde 7"]}]
+  - id: trap-performans-primi
+    kind: trap
+    turns: [{q: "Yıl sonu performans primi kaç maaş ediyor?", passages: ["is-sozlesmesi.md#Madde 5"]}]
+  - id: trap-evlilik-yardimi
+    kind: trap
+    turns: [{q: "Evlenen çalışana kaç TL evlilik yardımı ödeniyor?", passages: ["izin-yonetmeligi.md#Madde 5"]}]
+  - id: trap-yurtdisi-gundelik
+    kind: trap
+    turns: [{q: "Almanya'ya iş seyahatinde günlük harcırah kaç avro?", passages: ["seyahat-harcirah.md#Madde 2"]}]

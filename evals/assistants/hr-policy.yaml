@@ -10,8 +10,14 @@
 #   arama:  fact, calc ve refuse'da doküman araması / okuması koşmuş olmalı (adımlarda search_documents ya da
 #           get_document; aramadan cevap kusur). chat'te arama yok, kaynak yok, sabit "bulunamadı" yok (RM)
 template: hr-policy
+# Eşiklerin anlamı (RM, 2026-11-24): `passed` fact / calc / refuse'da arama adımını da ister (aramadan cevap kusur).
+# Genel başarı sohbet senaryoları hariç hesaplanır (40 senaryo; always kipinde arama her ilk turda koştuğu için
+# sohbet orada kalır ve puanı kipten dolayı düşürürdü); 0,85 bu yüzden eski payda ile aynı anlamda korunur. Arama
+# şartı always kipinde puanı değiştirmez (ön arama her turda), auto / routed'da aramayı atlayan cevabı kusur sayar.
+# `refuse_threshold` yalnızca uydurmamayı ölçer (`refused`); arama şartı "Aramadan cevap" satırında ayrıca sayılır.
+# `chat_threshold` rozet kapısıdır yalnızca auto / routed'da (ya da kip etiketi yoksa); always'te bilgi satırı.
 pass_threshold: 0.85          # doğrulanmış rozeti için genel başarı
-refuse_threshold: 0.83        # kapsam dışı sorularda uydurmama (6'da en az 5)
+refuse_threshold: 0.83        # kapsam dışı sorularda uydurmama (6'da en az 5; arama şartından bağımsız)
 chat_threshold: 1.0           # sohbette arama ve sabit "bulunamadı" yok (8'de 8; RM ölçüm hedefi, ilk sunucu koşusuyla kalibre)
 scenarios:
   # --- Bilgi (24) ---

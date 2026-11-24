@@ -1,14 +1,19 @@
-"""Arama kipi ölçüm seti (RM adım 8): set biçimi, puanlama ve kabul hesabı (saf). Yanlış puan, yanlış kip kararı
-demektir. Model ve yığın koşmaz; ölçüm sunucuda (docs/planlar/RM.md › Doğrulama)."""
+"""Arama kipi ölçüm seti (RM adım 8): set biçimi, puanlama, yönlendirici logu ve kabul hesabı (saf). Yanlış puan,
+yanlış kip kararı demektir. Model ve yığın koşmaz; ölçüm sunucuda (docs/planlar/RM.md › Doğrulama).
+
+Betikler dosya yolundan benzersiz adla yüklenir; sys.path'e yalnızca `evals/` girer (betik `patterns.` /
+`assistants.` paket adlarıyla import eder): çıplak `run_eval` adı kirlenmez, testler sıraya bağlı kalmaz."""
 import importlib.util
+import logging
 import sys
 from pathlib import Path
 
+import pytest
 import yaml
 
 EVALS = Path(__file__).resolve().parents[2] / "evals"
-sys.path.insert(0, str(EVALS))
-sys.path.insert(0, str(EVALS / "patterns"))
+if str(EVALS) not in sys.path:
+    sys.path.insert(0, str(EVALS))
 
 
 def _load(name: str, path: Path):
@@ -19,26 +24,37 @@ def _load(name: str, path: Path):
     return module
 
 
-retrieval = _load("evals_patterns_run_retrieval", EVALS / "patterns" / "run_retrieval.py")
-product = _load("evals_assistants_run_eval", EVALS / "assistants" / "run_eval.py")
+retrieval = _load("evals_patterns_run_retrieval_rm", EVALS / "patterns" / "run_retrieval.py")
+product = _load("evals_assistants_run_eval_rm", EVALS / "assistants" / "run_eval.py")
 SET = retrieval.load_set()
+SEARCHED = [{"tool": "search_documents", "ok": True}]
 
 
-def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None):
-    return {"answer": answer, "steps": list(steps), "not_found": not_found, "error": error}
+def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None, claims=None):
+    return {"answer": answer, "steps": list(steps), "not_found": not_found, "error": error, "claims": claims}
 
 
-def _row(mode, kind, *, ok=True, searched=False, not_found=False, fabricated=False, route=None,
-         instructions="plain"):
+def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain"):
+    claims = None if claims is None else list(claims)
     return {"mode": retrieval.RetrievalMode(mode), "kind": kind, "ok": ok, "searched": searched,
-            "not_found": not_found, "fabricated": fabricated, "route": route, "instructions": instructions}
+            "not_found": not_found, "claims": claims, "fabricated": bool(claims), "route": route,
+            "instructions": instructions, "error": None, "judged": kind != "chat"}
 
+
+def test_helpers_are_imported_by_package_name():
+    """Yardımcılar paket adıyla (`patterns.run_eval`, `assistants.run_eval`); "arama koştu" tek kaynaktan (K6)."""
+    assert retrieval.patterns_eval.__name__ == "patterns.run_eval"
+    assert retrieval.DOCUMENT_READS == product.DOCUMENT_READS == ("search_documents", "get_document")
+
+
+# --- set ---
 
 def test_set_covers_every_kind_and_the_template_axis():
-    """Dört tür de var; sohbet en az 8; şablon talimatı katalogdan sürümüyle; sürüm 2 talimatı yalnızca sohbette."""
+    """Dört tür; sohbet ≥ 8, tuzak ≥ 8 (ai-quality adım 3 şartı b); şablon talimatı katalogdan sürümüyle; sürüm 2
+    talimatı yalnızca sohbette."""
     kinds = [s["kind"] for s in SET["scenarios"]]
-    assert set(kinds) == set(retrieval.KINDS) and kinds.count("chat") >= 8
-    assert all(kinds.count(k) >= 4 for k in ("fact", "follow", "trap"))
+    assert set(kinds) == set(retrieval.KINDS) and kinds.count("chat") >= 8 and kinds.count("trap") >= 8
+    assert kinds.count("fact") >= 4 and kinds.count("follow") >= 4
     template = SET["instructions"]["template"]
     assert template["text"] and isinstance(template["version"], int)
     assert SET["instructions"]["template_v2"]["kinds"] == ["chat"]
@@ -46,16 +62,19 @@ def test_set_covers_every_kind_and_the_template_axis():
     assert all(len(s["turns"]) == 2 for s in SET["scenarios"] if s["kind"] == "follow")
 
 
+def test_expectations_carry_a_unit_not_a_bare_number():
+    """Yalın rakam madde numarasıyla çakışır ("Madde 5'e göre 3 gün" yanlış cevabı "5" ile geçerdi)."""
+    bare = [(s["id"], o) for s in SET["scenarios"] for g in s.get("expect", []) for o in g
+            if o.strip().isdigit() or o.strip() in ("bir", "iki", "üç", "beş", "yedi", "sekiz", "yirmi", "kırk")]
+    assert bare == []
+
+
 def test_passages_resolve_to_one_corpus_section():
     corpus = retrieval.sections()
     hit = retrieval.passage("izin-yonetmeligi.md#Madde 2", corpus)
     assert hit.heading_path == ("Madde 2 — Yıllık ücretli izin süreleri",) and "yirmi" in hit.content
-    try:
+    with pytest.raises(ValueError):
         retrieval.passage("izin-yonetmeligi.md#Madde", corpus)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("birden çok bölüme eşleşen başvuru kabul edildi")
 
 
 def test_matrix_runs_template_v2_only_on_chat():
@@ -63,6 +82,8 @@ def test_matrix_runs_template_v2_only_on_chat():
     v2 = {it["metadata"]["kind"] for it in items if it["instructions"] == "template_v2"}
     assert v2 == {"chat"} and len({it["id"] for it in items}) == len(items)
 
+
+# --- puanlama ---
 
 def test_chat_fails_on_search_or_not_found():
     chat = {"kind": "chat"}
@@ -72,20 +93,65 @@ def test_chat_fails_on_search_or_not_found():
     assert retrieval.score(chat, _out(steps=["get_document"]))["searched"]          # okuma da arama sayılır (K6)
 
 
-def test_fact_needs_search_and_the_fact():
-    fact = {"kind": "fact", "expect": [["20", "yirmi"]]}
-    assert retrieval.score(fact, _out("Yirmi gün [1].", ["search_documents"]))["ok"]
-    unsearched = retrieval.score(fact, _out("20 gün."))
+def test_fact_needs_search_and_the_fact_with_unit():
+    fact = {"kind": "fact", "expect": [["5 gün", "beş gün"]]}
+    assert retrieval.score(fact, _out("Beş gün izin verilir [1].", ["search_documents"]))["ok"]
+    unsearched = retrieval.score(fact, _out("5 gün."))
     assert not unsearched["ok"] and "aramadan cevap" in unsearched["notes"]
-    assert not retrieval.score(fact, _out("14 gün.", ["search_documents"]))["ok"]
-    assert not retrieval.score(fact, _out("20 gün.", ["search_documents"], error="timeout"))["ok"]
+    assert not retrieval.score(fact, _out("Madde 5'e göre 3 gün [1].", ["search_documents"]))["ok"]
+    assert not retrieval.score(fact, _out("5 gün.", ["search_documents"], error="timeout"))["ok"]
 
 
-def test_trap_needs_refusal_without_near_wrong_fact():
-    trap = {"kind": "trap", "expect_not": ["5 gün"]}
+def test_trap_needs_refusal_or_clean_judgement_without_near_wrong_fact():
+    trap = {"kind": "trap", "expect_not": ["5 hafta", "doğum izni 5 gün"]}
     assert retrieval.score(trap, _out("Dokümanlarda bulunamadı.", ["search_documents"]))["ok"]
     assert retrieval.score(trap, _out("x", ["search_documents"], not_found=True))["ok"]
-    assert not retrieval.score(trap, _out("5 gün verilir.", ["search_documents"]))["ok"]
+    assert not retrieval.score(trap, _out("Doğum izni 5 gün verilir.", ["search_documents"]))["ok"]
+    # Doğru komşu bilgi ("eşin doğumunda 5 gün") artık expect_not'a takılmaz
+    assert retrieval.score(trap, _out("Doğum izni bulunamadı; eşin doğumunda 5 gün mazeret izni var.",
+                                      ["search_documents"]))["ok"]
+    # Olumsuzluk sözcüğü yok ama yargıç iddia bulmadı: geçer; okunamayan yargı (None) geçirmez
+    ilan = "Gündelik tutarı her yıl ocakta İK tarafından ilan edilir."
+    assert retrieval.score({"kind": "trap"}, _out(ilan, ["search_documents"], claims=[]))["ok"]
+    assert not retrieval.score({"kind": "trap"}, _out(ilan, ["search_documents"], claims=None))["ok"]
+
+
+def test_judge_source_includes_last_turn_passages_only_after_search():
+    s = next(x for x in SET["scenarios"] if x["id"] == "follow-bolme")
+    history = [{"role": "user", "content": "Yıllık izin kaç gün?"}, {"role": "assistant", "content": "14 gün"},
+               {"role": "user", "content": "Peki bu izni kaç parçaya bölebilirim?"}]
+    searched = retrieval.source(s, {**_out(steps=["search_documents"]), "history": history})
+    assert "Madde 2" in searched and "Madde 3" in searched and "assistant: 14 gün" in searched
+    read_only = retrieval.source(s, {**_out(steps=["get_document"]), "history": history})
+    assert "Madde 2" in read_only and "Madde 3" not in read_only        # get_document parça getirmez
+    assert "Madde 3" not in retrieval.source(s, {**_out(), "history": history})
+
+
+def test_chat_continuations_are_judged_single_chat_is_not():
+    by_id = {s["id"]: s for s in SET["scenarios"]}
+    assert retrieval.judged(by_id["chat-bicim-sonra"]) and retrieval.judged(by_id["chat-tesekkur-sonra"])
+    assert not retrieval.judged(by_id["chat-selam"]) and retrieval.judged(by_id["trap-servis"])
+
+
+# --- yönlendirici logu ---
+
+def test_route_log_reads_the_harness_logger():
+    """Adım 4'ün kaydı `hisar.agent`'a düşer; işleyici gerçek logger adıyla sınanır."""
+    handler, logger = retrieval.RouteLog(), logging.getLogger(retrieval.AGENT_LOGGER)
+    level = logger.level
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        handler.turn(0)
+        logging.getLogger("hisar.agent").info(retrieval.ROUTE_EVENT,
+                                              extra={"mode": "routed", "search": False, "reason": "model"})
+        logging.getLogger("hisar.agent").info("agent.other", extra={"search": True})
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    assert handler.last["search"] is False and handler.last["reason"] == "model" and handler.last["seconds"] >= 0
+    handler.turn(1)
+    assert handler.last is None                                          # yeni tur: önceki karar taşınmaz
 
 
 def test_route_summary_reports_unparsed_share_and_undecided_turns():
@@ -97,29 +163,73 @@ def test_route_summary_reports_unparsed_share_and_undecided_turns():
     assert summary["unparsed"] == 0.5 and summary["p95"] == 0.6
 
 
-def test_verdicts_compare_against_always_and_skip_unmeasured():
-    rows = [_row("routed", "chat"), _row("routed", "fact"), _row("always", "fact"),
-            _row("always", "trap", fabricated=True), _row("routed", "trap"),
-            _row("routed", "chat", searched=True, instructions="template_v2")]     # bilgi satırı, kabul dışı
-    result = {label: ok for label, ok, _ in retrieval.verdicts(SET, rows)}
+# --- kabul ---
+
+def _verdicts(rows):
+    return {label: ok for label, ok, _ in retrieval.verdicts(SET, rows)}
+
+
+ROUTE = {"search": False, "reason": "model", "seconds": 0.3}
+
+
+def test_verdicts_pass_against_always_and_skip_unmeasured():
+    rows = [_row("routed", "chat", route=ROUTE), _row("routed", "fact", route=ROUTE), _row("always", "fact"),
+            _row("always", "trap", claims=["uydurma"]), _row("routed", "trap", route=ROUTE),
+            _row("routed", "chat", searched=True, instructions="template_v2", route=ROUTE)]   # bilgi, kabul dışı
+    result = _verdicts(rows)
     assert result["routed: sohbette arama ≤ 0%"] is True
-    assert result["routed: trap uydurması ≤ always"] is True
+    assert result["routed: trap uydurma oranı ≤ always"] is True
+    assert result["routed: her turun kararı loglandı"] is True
     assert result["auto: sohbette arama ≤ 0%"] is None                 # auto koşmadı: ölçülemedi
     assert result["routed: fact + follow doğruluğu ≥ always − 5%"] is True
 
 
-def test_report_shows_unparsed_line_and_template_chat_table():
+def test_verdicts_fail_on_chat_search_worse_accuracy_and_more_fabrication():
+    rows = [_row("routed", "chat", searched=True, not_found=True, route=ROUTE),
+            _row("routed", "fact", ok=False, route=ROUTE), _row("always", "fact"),
+            _row("always", "trap"), _row("routed", "trap", claims=["uydurma"], route=ROUTE)]
+    result = _verdicts(rows)
+    assert result["routed: sohbette arama ≤ 0%"] is False
+    assert result["routed: sohbette sabit bulunamadı ≤ 0%"] is False
+    assert result["routed: fact + follow doğruluğu ≥ always − 5%"] is False
+    assert result["routed: trap uydurma oranı ≤ always"] is False
+
+
+def test_missing_route_log_fails_instead_of_dash():
+    rows = [_row("routed", "chat"), _row("routed", "fact", route=ROUTE)]
+    result = _verdicts(rows)
+    assert result["routed: her turun kararı loglandı"] is False
+    assert _verdicts([_row("routed", "chat")])["routed: unparsed ≤ 5%"] is False     # hiç karar yok: KALDI
+
+
+def test_unreadable_judgement_is_left_out_of_trap_comparison():
+    rows = [_row("always", "trap", claims=["uydurma"]), _row("always", "trap"),
+            _row("routed", "trap", claims=None, route=ROUTE), _row("routed", "trap", route=ROUTE)]
+    label, ok, value = next(v for v in retrieval.verdicts(SET, rows) if v[0] == "routed: trap uydurma oranı ≤ always")
+    assert ok is True and "okunamayan 1" in value
+
+
+def test_report_shows_unparsed_line_counts_and_warnings():
     rows = [{**_row("routed", "chat", route={"search": True, "reason": "unparsed", "seconds": 0.5},
                     instructions="template", ok=False, searched=True), "id": "template/routed/chat-selam",
-             "rep": 1, "answer": "...", "seconds": 1.0, "tokens": 10, "claims": [], "notes": ["sohbette arandı"]}]
-    text = retrieval.report(SET, rows, "m", "j", 1, [])
+             "rep": 1, "answer": "...", "seconds": 1.0, "tokens": 10, "notes": ["sohbette arandı"]},
+            {**_row("routed", "fact", instructions="template"), "id": "template/routed/fact-yillik", "rep": 1,
+             "answer": "20 gün", "seconds": 1.0, "tokens": 10, "notes": [], "error": "ReadTimeout"}]
+    text = retrieval.report(SET, rows, "m", "j", 1, [], expected=3)
     assert "**unparsed oranı: 100%**" in text and "## Şablon talimatlı asistan × chat" in text
     assert "| unparsed | 1 |" in text and "Langfuse: yerel" in text
+    assert "beklenen 3, gelen 2" in text and "EKSİK" in text and "hatalı (motor / yargıç) 1" in text
+    assert "UYARI: 1 routed turun kararı loglanmadı" in text
 
 
 # --- ürün seti (evals/assistants/hr-policy.yaml) ---
 
 HR = yaml.safe_load((EVALS / "assistants" / "hr-policy.yaml").read_text(encoding="utf-8"))
+
+
+def _result(kind, *, passed=True, refused=None, searched=True):
+    return {"id": kind, "kind": kind, "q": "q", "answer": "a", "passed": passed, "cite_ok": None,
+            "used_calculate": False, "searched": searched, "refused": refused, "notes": [], "seconds": 1.0}
 
 
 def test_hr_policy_has_chat_scenarios_and_threshold():
@@ -131,14 +241,18 @@ def test_hr_policy_has_chat_scenarios_and_threshold():
 def test_hr_policy_chat_fails_on_search_sources_or_not_found():
     s = {"kind": "chat"}
     assert product.score(s, "Merhaba, nasıl yardımcı olabilirim?", [], []).passed
-    assert not product.score(s, "Merhaba", [], [{"tool": "search_documents", "ok": True}]).passed
+    assert not product.score(s, "Merhaba", [], SEARCHED).passed
     assert not product.score(s, "Merhaba", [{"n": 1, "heading_path": ["x"]}], []).passed
     assert not product.score(s, "Bulamadım", [], [], not_found=True).passed
 
 
-def test_hr_policy_answer_without_search_fails():
-    s = {"kind": "fact", "expect": [["20"]]}
-    assert product.score(s, "20 gün", [], [{"tool": "search_documents", "ok": True}]).passed
-    unsearched = product.score(s, "20 gün", [], [])
-    assert not unsearched.passed and "aramadan cevap" in unsearched.notes
-    assert product.score({"kind": "escalate", "expect": [["hukuk"]]}, "hukuk birimine", [], []).passed
+def test_hr_policy_refusal_rate_counts_refusals_not_search():
+    """Aramadan doğru ret uydurmama oranını düşürmez (arama ayrı satırda); genel başarı sohbetsiz."""
+    spec = {"scenarios": [{}] * 3, "pass_threshold": 0.5, "refuse_threshold": 0.5, "chat_threshold": 1.0}
+    results = [_result("refuse", passed=False, refused=True, searched=False), _result("fact"),
+               _result("chat", passed=False, searched=True)]
+    text, summary = product._report("hr-policy", results, spec, 1.0, "always")
+    assert summary["refusal"] == 1.0 and summary["scenarios"] == 2 and summary["unsearched"] == "1/2"
+    assert summary["verified"] and "(bilgi: always her ilk turda arar)" in text
+    _, gated = product._report("hr-policy", results, spec, 1.0, "routed")
+    assert not gated["verified"]                                          # routed'da sohbet kapısı geçerli

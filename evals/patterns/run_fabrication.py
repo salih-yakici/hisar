@@ -19,11 +19,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "backend"))
 sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
 
 import engine_bench  # noqa: E402
 import httpx  # noqa: E402
-import run_eval  # noqa: E402
+from patterns import run_eval  # noqa: E402  paket adıyla: `run_eval` evals/assistants'ta da var (RM)
 
 from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
