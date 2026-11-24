@@ -9,8 +9,8 @@
  * - S18b (bekleyen raporu): uygulama kaynağındaki (testler hariç, `scan.ts` ile aynı) her `enumMap(values)<…>({…})`
  *   çağrısında değer kümesinde olmayan satır anahtarı. Değer kümesi sözdizimsel okunur: üretilen dizi, aynı dosyadaki
  *   yerel `as const` liste ya da bunların yayıldığı dizi değişmezi; okunamazsa hata fırlatılır.
- * - Kaldırma denemesi (planlayıcı aracı `scripts/enum-trial.ts`, kural değil): değeri bellekte çıkarır ve kırılan
- *   yerleri (EN2 › Sıra kuralları, kaldırma adımı 1'in iş listesi) döner.
+ * - Kaldırma denemesi (planlayıcı aracı `scripts/enum-trial.ts`, kural değil) `enum-removal.ts`'te; bu dosyanın
+ *   ortak parçalarını (`diagnose`, üretilen dosya okuyucuları) kullanır.
  *
  * Araçtan Node ile doğrudan yüklendiği için yalnızca `typescript` ve `node:*` içe aktarılır (`@/` takma adı yok).
  * `root`: ön yüz proje kökü (`tsconfig.app.json`, `tsconfig.test.json` ve `src/` burada); dönen yollar `src`'ye göre.
@@ -21,6 +21,7 @@ import ts from "typescript"
 
 /** Bellekte değiştirilen üretilen tip dosyaları (`routeTree.gen.ts` değer kümesi taşımaz). */
 const GENERATED = ["src/lib/api-types.gen.ts", "src/lib/ops-api-types.gen.ts"]
+// `tsconfig.node.json` yok: kapsamı (yapılandırma, `e2e`, `scripts`) üretilen tipleri tüketmez
 const CONFIGS = ["tsconfig.app.json", "tsconfig.test.json"]
 /** Denemede eklenen değer. */
 const PROBE = JSON.stringify("zz__")
@@ -42,23 +43,31 @@ export interface Violation extends Hit {
   message: string
 }
 
-interface Finding extends Violation {
-  inRows: boolean
+export interface Finding extends Violation {
+  /** Tanının içinde olduğu `enumMap` çağrısının `rows` argümanı (dosya:konum); dışarıdaysa yok. */
+  rows?: string
 }
 
-interface Edit {
+export interface Edit {
   start: number
   end: number
   text: string
 }
 
 /** Üretilen dosyanın bellekte nasıl değişeceği. */
-type Rewrite = (gen: ts.SourceFile) => Edit[]
+export type Rewrite = (gen: ts.SourceFile) => Edit[]
 
-const parse = (path: string, text: string) => ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
+/** Denemenin sonucu: her tanı ve iki programdaki `enumMap(…)(rows)` çağrısı sayısı (dosya:konum tekil). */
+export interface Diagnosis {
+  findings: Finding[]
+  /** Değer kümesi argümanı üretilen bir `<ad>Values` dizisine başvuran çağrıların `rows` anahtarları (dosya:konum). */
+  enumMapCalls: Set<string>
+}
+
+export const parse = (path: string, text: string) => ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
 const srcRel = (root: string, path: string) => relative(join(root, "src"), path).split(sep).join("/")
 const insert = (at: number, text: string): Edit => ({ start: at, end: at, text })
-const sameSet = (a: readonly string[], b: readonly string[]) =>
+export const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && [...a].sort().join("\0") === [...b].sort().join("\0")
 
 function apply(text: string, edits: readonly Edit[]): string {
@@ -67,21 +76,21 @@ function apply(text: string, edits: readonly Edit[]): string {
     .reduce((out, e) => out.slice(0, e.start) + e.text + out.slice(e.end), text)
 }
 
-function visit(node: ts.Node, fn: (node: ts.Node) => void): void {
+export function visit(node: ts.Node, fn: (node: ts.Node) => void): void {
   fn(node)
   node.forEachChild((child) => visit(child, fn))
 }
 
-function keyOf(name: ts.PropertyName): string | undefined {
+export function keyOf(name: ts.PropertyName): string | undefined {
   return ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNumericLiteral(name) ? name.text : undefined
 }
 
-const literal = (t: ts.TypeNode) =>
+export const literal = (t: ts.TypeNode) =>
   ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal) ? t.literal.text : undefined
-const literals = (u: ts.UnionTypeNode) => u.types.map(literal).filter((x): x is string => x !== undefined)
+export const literals = (u: ts.UnionTypeNode) => u.types.map(literal).filter((x): x is string => x !== undefined)
 
 /** `components.schemas` altındaki adlı şemalar. */
-function schemaMembers(gen: ts.SourceFile): ts.PropertySignature[] {
+export function schemaMembers(gen: ts.SourceFile): ts.PropertySignature[] {
   for (const st of gen.statements) {
     if (!ts.isInterfaceDeclaration(st) || st.name.text !== "components") continue
     const schemas = st.members.find((m) => m.name && keyOf(m.name) === "schemas")
@@ -91,7 +100,7 @@ function schemaMembers(gen: ts.SourceFile): ts.PropertySignature[] {
   return []
 }
 
-interface ValuesArray {
+export interface ValuesArray {
   name: string
   /** Adlı şemanın dizisiyse şemanın adı. */
   schema?: string
@@ -99,8 +108,19 @@ interface ValuesArray {
   values: string[]
 }
 
+/** İki üretilen tip dosyası (yol → metin); biri eksikse hata (deneme sessizce daralmaz). */
+export function generatedTexts(root: string): Map<string, string> {
+  const texts = new Map<string, string>()
+  for (const rel of GENERATED) {
+    const path = join(root, rel)
+    if (!existsSync(path)) throw new Error(`S18: üretilen tip dosyası yok: ${rel}`)
+    texts.set(path, readFileSync(path, "utf8"))
+  }
+  return texts
+}
+
 /** Üretilen `export const <ad>Values … = [ … ]` dizileri. */
-function valuesArrays(gen: ts.SourceFile): ValuesArray[] {
+export function valuesArrays(gen: ts.SourceFile): ValuesArray[] {
   return gen.statements.filter(ts.isVariableStatement).flatMap((st) =>
     st.declarationList.declarations.flatMap((d) => {
       const init = d.initializer
@@ -132,51 +152,6 @@ const addition: Rewrite = (gen) => {
       edits.push(insert(a.list.elements.end, `, ${PROBE}`))
   }
   return edits
-}
-
-/** Tipin dize değer kümesi (dizi ve parantez açılır; `null` gibi değişmez olmayan üyeler sayılmaz). */
-function literalSet(t: ts.TypeNode): string[] {
-  if (ts.isArrayTypeNode(t)) return literalSet(t.elementType)
-  if (ts.isParenthesizedTypeNode(t)) return literalSet(t.type)
-  if (ts.isUnionTypeNode(t)) return literals(t)
-  const one = literal(t)
-  return one === undefined ? [] : [one]
-}
-
-/** `Şema` ya da `Şema.alan` için üretilen değer kümesi. */
-function targetSet(gens: readonly ts.SourceFile[], spec: string): string[] {
-  const [schema, field] = spec.split(".")
-  for (const gen of gens) {
-    let type = schemaMembers(gen).find((m) => m.name && keyOf(m.name) === schema)?.type
-    if (type && field) {
-      const owner = type
-      type = ts.isTypeLiteralNode(owner)
-        ? owner.members.find((m): m is ts.PropertySignature => ts.isPropertySignature(m) && keyOf(m.name) === field)
-            ?.type
-        : undefined
-    }
-    const set = type ? literalSet(type) : []
-    if (set.length > 0) return set
-  }
-  throw new Error(`kaldırma denemesi: ${spec} üretilen tiplerde dize değer kümesi değil`)
-}
-
-/** Aynı sunucu kümesinin her kopyasından (birleşim ve dizi, küme eşitliğiyle) değeri çıkarır. */
-function removal(set: readonly string[], value: string): Rewrite {
-  return (gen) => {
-    const edits: Edit[] = []
-    visit(gen, (n) => {
-      if (!ts.isUnionTypeNode(n) || !sameSet(literals(n), set)) return
-      const kept = n.types.filter((t) => literal(t) !== value).map((t) => t.getText(gen))
-      edits.push({ start: n.getStart(gen), end: n.end, text: kept.join(" | ") })
-    })
-    for (const a of valuesArrays(gen)) {
-      if (!sameSet(a.values, set)) continue
-      const kept = a.values.filter((v) => v !== value).map((v) => JSON.stringify(v))
-      edits.push({ start: a.list.getStart(gen), end: a.list.end, text: `[${kept.join(", ")}]` })
-    }
-    return edits
-  }
 }
 
 function parseConfig(path: string): ts.ParsedCommandLine {
@@ -216,32 +191,43 @@ function declaredName(node: ts.Node): string | undefined {
   return named && node.name && ts.isIdentifier(node.name) ? node.name.text : undefined
 }
 
-/** Konumu kapsayan en içteki adlı tanım (`scan.ts::nameAt` ile aynı ölçü) ve konumun bir `rows` içinde olup olmadığı. */
-function locate(sf: ts.SourceFile, pos: number): { name: string; inRows: boolean } {
+/** Konumu kapsayan en içteki adlı tanım (`scan.ts::nameAt` ile aynı ölçü) ve konumu içeren `rows` argümanı. */
+function locate(sf: ts.SourceFile, pos: number): { name: string; rows?: string } {
   let name = "<module>"
-  let inRows = false
+  let inRows: string | undefined
   const descend = (node: ts.Node) => {
     if (pos < node.getStart(sf) || pos >= node.end) return
     name = declaredName(node) ?? name
     const rows = isEnumMapCall(node) ? node.arguments[0] : undefined
-    if (rows && pos >= rows.getStart(sf) && pos < rows.end) inRows = true
+    if (rows && pos >= rows.getStart(sf) && pos < rows.end) inRows = `${sf.fileName}:${rows.getStart(sf)}`
     node.forEachChild(descend)
   }
   sf.forEachChild(descend)
-  return { name, inRows }
+  return { name, rows: inRows }
+}
+
+/** `enumMap(values)` argümanında üretilen dosyada tanımlı bir ada başvuru var mı (yayma dahil). */
+function usesGenerated(call: ts.CallExpression, checker: ts.TypeChecker, texts: Map<string, string>): boolean {
+  const values = ts.isCallExpression(call.expression) ? call.expression.arguments[0] : undefined
+  let found = false
+  if (values)
+    visit(values, (n) => {
+      if (!ts.isIdentifier(n)) return
+      const symbol = checker.getSymbolAtLocation(n)
+      const target = symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+      if (target?.declarations?.some((d) => texts.has(d.getSourceFile().fileName))) found = true
+    })
+  return found
 }
 
 /** İki program, üretilen dosyalar `rewrite` ile bellekte değişmiş; uygulama ve test kaynağındaki her tanı. */
-function diagnose(root: string, rewrite: Rewrite): Finding[] {
-  const texts = new Map<string, string>()
-  for (const rel of GENERATED) {
-    const path = join(root, rel)
-    if (!existsSync(path)) continue
-    const text = readFileSync(path, "utf8")
-    texts.set(path, apply(text, rewrite(parse(path, text))))
-  }
+export function diagnose(root: string, rewrite: Rewrite): Diagnosis {
+  const texts = new Map(
+    [...generatedTexts(root)].map(([path, text]) => [path, apply(text, rewrite(parse(path, text)))] as const)
+  )
   const files = new Map<string, ts.SourceFile>()
   const found = new Map<string, Finding>()
+  const calls = new Set<string>()
   for (const config of CONFIGS) {
     const parsed = parseConfig(join(root, config))
     const host = ts.createCompilerHost(parsed.options, true)
@@ -256,6 +242,7 @@ function diagnose(root: string, rewrite: Rewrite): Finding[] {
       return sf
     }
     const program = ts.createProgram({ rootNames: parsed.fileNames, options: parsed.options, host })
+    const checker = program.getTypeChecker()
     const global = [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics()]
     if (global.length > 0) throw new Error(`${config}: ${ts.flattenDiagnosticMessageText(global[0].messageText, " ")}`)
     for (const sf of program.getSourceFiles()) {
@@ -263,9 +250,13 @@ function diagnose(root: string, rewrite: Rewrite): Finding[] {
       const diagnostics = [...program.getSyntacticDiagnostics(sf), ...program.getSemanticDiagnostics(sf)]
       if (texts.has(sf.fileName) && diagnostics.length > 0)
         throw new Error(`deneme üretilen dosyayı bozdu: ${sf.fileName} TS${diagnostics[0].code}`)
+      visit(sf, (n) => {
+        if (!isEnumMapCall(n) || !n.arguments[0] || !usesGenerated(n, checker, texts)) return
+        calls.add(`${sf.fileName}:${n.arguments[0].getStart(sf)}`)
+      })
       for (const d of diagnostics) {
         const start = d.start ?? 0
-        const { name, inRows } = locate(sf, start)
+        const { name, rows } = locate(sf, start)
         const file = srcRel(root, sf.fileName)
         found.set(`${sf.fileName}:${start}:${d.code}`, {
           file,
@@ -273,42 +264,40 @@ function diagnose(root: string, rewrite: Rewrite): Finding[] {
           line: sf.getLineAndCharacterOfPosition(start).line + 1,
           code: d.code,
           message: ts.flattenDiagnosticMessageText(d.messageText, " "),
-          inRows,
+          rows,
         })
       }
     }
   }
-  return [...found.values()].sort((a, b) => a.file.localeCompare(b.file, "en") || a.line - b.line)
+  const findings = [...found.values()].sort((a, b) => a.file.localeCompare(b.file, "en") || a.line - b.line)
+  return { findings, enumMapCalls: calls }
 }
 
-const strip = ({ file, item, line, code, message }: Finding): Violation => ({ file, item, line, code, message })
-
-/** S18a: yeni değer eklendiğinde `enumMap` satırı dışında kırılan her yer. */
-export function enumAdditionViolations(root: string): Violation[] {
-  return diagnose(root, addition)
-    .filter((f) => !f.inRows)
-    .map(strip)
-}
+export const strip = ({ file, item, line, code, message }: Finding): Violation => ({ file, item, line, code, message })
 
 /**
- * Kaldırma denemesi: `spec` (`Şema` ya da `Şema.alan`) kümesinden `value` bellekte çıkarılır; aynı kümenin üretilen
- * her kopyası (birleşim ve `<ad>Values`, küme eşitliğiyle) birlikte değişir. `breaks` kaldırma adımı 1'in iş listesi;
- * `inRows` bir `enumMap` satırında çıkan tanı (beklenmez, ayrıca bildirilir).
+ * S18a sonucu: `violations` `enumMap` satırı dışında kırılan her yer; `silent` üretilen diziyle kurulduğu hâlde `rows`
+ * argümanında tanı çıkmayan çağrılar (deneme o kümeye değer eklemedi demektir); `enumMapCalls` bu çağrıların sayısı,
+ * `rowDiagnostics` `rows` içindeki tanı sayısı.
  */
-export function enumRemovalBreaks(
-  root: string,
-  spec: string,
-  value: string
-): { breaks: Violation[]; inRows: Violation[] } {
-  const gens = GENERATED.map((rel) => join(root, rel))
-    .filter((path) => existsSync(path))
-    .map((path) => parse(path, readFileSync(path, "utf8")))
-  const set = targetSet(gens, spec)
-  if (!set.includes(value)) throw new Error(`kaldırma denemesi: ${spec} kümesinde "${value}" yok (${set.join(", ")})`)
-  if (set.length === 1) throw new Error(`kaldırma denemesi: ${spec} tek değerli; şemanın kaldırılması ayrı iştir`)
-  const found = diagnose(root, removal(set, value))
-  return { breaks: found.filter((f) => !f.inRows).map(strip), inRows: found.filter((f) => f.inRows).map(strip) }
+export function enumAdditionTrial(root: string): {
+  violations: Violation[]
+  enumMapCalls: number
+  rowDiagnostics: number
+  silent: string[]
+} {
+  const { findings, enumMapCalls } = diagnose(root, addition)
+  const hit = new Set(findings.flatMap((f) => (f.rows === undefined ? [] : [f.rows])))
+  return {
+    violations: findings.filter((f) => f.rows === undefined).map(strip),
+    enumMapCalls: enumMapCalls.size,
+    rowDiagnostics: findings.length - findings.filter((f) => f.rows === undefined).length,
+    silent: [...enumMapCalls].filter((c) => !hit.has(c)).map((c) => srcRel(root, c.slice(0, c.lastIndexOf(":")))),
+  }
 }
+
+/** S18a: yeni değer eklendiğinde `enumMap` satırı dışında kırılan her yer. */
+export const enumAdditionViolations = (root: string): Violation[] => enumAdditionTrial(root).violations
 
 /** Dosyadaki yerel dize listeleri (`const X = ["a", "b"] as const`). */
 function localLists(sf: ts.SourceFile): Map<string, string[]> {
@@ -326,11 +315,12 @@ function localLists(sf: ts.SourceFile): Map<string, string[]> {
 /** S18b: `enumMap` çağrısının değer kümesinde olmayan satırları; öğe `<harita>.<anahtar>`. */
 export function pendingEnumRows(root: string): Hit[] {
   const known = new Map<string, string[]>()
-  for (const rel of GENERATED) {
-    const path = join(root, rel)
-    if (existsSync(path))
-      for (const a of valuesArrays(parse(path, readFileSync(path, "utf8")))) known.set(a.name, a.values)
-  }
+  for (const [path, text] of generatedTexts(root))
+    for (const a of valuesArrays(parse(path, text))) {
+      const seen = known.get(a.name)
+      if (seen && !sameSet(seen, a.values)) throw new Error(`S18b: ${a.name} iki üretilen dosyada farklı değerlerle`)
+      known.set(a.name, a.values)
+    }
   const pending: Hit[] = []
   for (const path of parseConfig(join(root, CONFIGS[0])).fileNames) {
     const file = srcRel(root, path)

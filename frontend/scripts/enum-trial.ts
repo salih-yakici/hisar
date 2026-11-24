@@ -10,7 +10,8 @@
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { type Violation, enumRemovalBreaks } from "../src/test/rules/enum-trial.ts"
+import { enumRemovalBreaks } from "../src/test/rules/enum-removal.ts"
+import type { Violation } from "../src/test/rules/enum-trial.ts"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const USAGE = "kullanım: npm run enum-trial -- --remove <Şema>=<değer>"
