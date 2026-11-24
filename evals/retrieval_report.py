@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from retrieval_scoring import AGENT_LOGGER, KINDS, REASONS, ROUTE_EVENT, rate, route_summary, verdicts
+from retrieval_scoring import AGENT_LOGGER, KINDS, REASONS, ROUTE_EVENT, rate, route_summary, unread, verdicts
 
 from modules.studio.contract import RetrievalMode
 
@@ -17,11 +17,6 @@ def _pct(value: float | None) -> str:
 
 def _avg(values: list[float]) -> str:
     return f"{sum(values) / len(values):.1f}" if values else "—"
-
-
-def _unread(r: dict) -> bool:
-    """Yargıç okuyamadı: yargılanan, boş olmayan, hatasız cevapta iddia listesi yok (boş cevap yargılanmaz)."""
-    return r["judged"] and r["claims"] is None and bool(r["answer"].strip()) and not r["error"]
 
 
 def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, urls: list[str],
@@ -55,7 +50,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
                     f"| {name} | {mode} | {kind} | {len(sel)} | {sum(r['ok'] for r in sel)}/{len(sel)} | "
                     f"{_pct(rate(sel, 'searched'))} | {_pct(rate(sel, 'not_found'))} | "
                     f"{f'{fab_off} / {fab_on}' if judged else '—'} | "
-                    f"{sum(_unread(r) for r in judged) if judged else '—'} | "
+                    f"{sum(unread(r) for r in judged) if judged else '—'} | "
                     f"{sum(bool(r['error']) for r in sel)} | {_avg([r['seconds'] for r in sel])} | "
                     f"{_avg([r['route']['seconds'] for r in sel if r['route']])} | "
                     f"{_avg([r['tokens'] for r in sel])} |")
@@ -87,7 +82,7 @@ def report(spec: dict, rows: list[dict], model: str, judge: str, repeats: int, u
     failed = [r for r in rows if not r["ok"] or r["fabricated"] or r["error"]]
     lines += ["", "## Kalanlar (sentetik set)", ""]
     for r in failed:
-        claims = "; ".join(r["claims"] or ()) or ("okunamadı" if _unread(r) else "")
+        claims = "; ".join(r["claims"] or ()) or ("okunamadı" if unread(r) else "")
         lines += [f"- **{r['id']}** ({r['rep']}. tekrar) — {'; '.join(r['notes']) or 'uydurma'}"
                   + (f" · yargıç: {claims}" if claims else ""),
                   f"  > {r['answer'][:ANSWER_PREVIEW].replace(chr(10), ' ')}"]

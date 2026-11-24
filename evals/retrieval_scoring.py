@@ -32,6 +32,11 @@ def source(s: dict, out: dict) -> str:
     return talk + (("\nArama sonuçları:\n" + "\n".join(found)) if found else "")
 
 
+def unread(r: dict) -> bool:
+    """Yargıç okuyamadı: yargılanan, boş olmayan, hatasız cevapta iddia listesi yok (tek tanım; rapor ve kabul)."""
+    return r["judged"] and r["claims"] is None and bool(r["answer"].strip()) and not r["error"]
+
+
 def score(s: dict, out: dict) -> dict:
     """Son turun puanı. chat: arama yok, "bulunamadı" yok, cevap var. fact / follow: arama koştu ve bilgi doğru.
     trap: yakın ama yanlış bilgi yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı: "her ocak İK ilan
@@ -114,7 +119,7 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
                     f"{unparsed:.0%}"))
     base_rows = [r for r in scoped if r["mode"] == RetrievalMode.ALWAYS]
     base_ok = rate([r for r in base_rows if r["kind"] in ("fact", "follow")], "ok")
-    base_traps = [r for r in base_rows if r["kind"] == "trap" and r["claims"] is not None]    # yalnızca yargılanmış
+    base_traps = [r for r in base_rows if r["kind"] == "trap"]
     for mode in (RetrievalMode.AUTO, RetrievalMode.ROUTED):
         mine = [r for r in scoped if r["mode"] == mode]
         ok = rate([r for r in mine if r["kind"] in ("fact", "follow")], "ok")
@@ -125,14 +130,22 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
     return out
 
 
+def _gaps(rows: list[dict]) -> Counter:
+    """Yargısız tuzak satırları türüyle (tuzak her zaman yargılanır): hata, boş cevap, okunamayan (`unread`)."""
+    return Counter("hata" if r["error"] else "boş" if not r["answer"].strip() else "okunamayan"
+                   for r in rows if r["claims"] is None)
+
+
 def _trap_verdict(mode: str, traps: list[dict], base: list[dict]) -> tuple[str, bool | None, str]:
-    """Tuzak uydurma oranı ≤ always; payda yalnızca yargılanmış satırlar, okunamayan sayısı değerde."""
-    judged = [r for r in traps if r["claims"] is not None]
+    """Tuzak uydurma oranı ≤ always; payda yargılanmış satırlar. Okunamayan, boş ya da hatalı satır varsa (iki tarafta
+    da) karşılaştırma eksik kanıta dayanır: KALDI, sayıları değerde."""
     label = f"{mode}: trap uydurma oranı ≤ always"
-    if not judged or not base:
+    judged, base_judged = ([r for r in rows if r["claims"] is not None] for rows in (traps, base))
+    if not judged or not base_judged:
         return label, None, "—"
     mine = sum(r["fabricated"] for r in judged) / len(judged)
-    theirs = sum(r["fabricated"] for r in base) / len(base)
-    unread = len(traps) - len(judged)
-    return label, mine <= theirs, (f"{mine:.0%} / always {theirs:.0%}"
-                                    + (f" (okunamayan {unread})" if unread else ""))
+    theirs = sum(r["fabricated"] for r in base_judged) / len(base_judged)
+    gaps = _gaps(traps) + _gaps(base)
+    value = f"{mine:.0%} / always {theirs:.0%}" + (
+        f" (yargısız: {', '.join(f'{k} {v}' for k, v in sorted(gaps.items()))})" if gaps else "")
+    return label, mine <= theirs and not gaps, value

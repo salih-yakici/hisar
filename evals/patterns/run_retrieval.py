@@ -195,8 +195,10 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
                     spec["instructions"][item["instructions"]]["text"], item["mode"],
                     [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn)
                 route = route_log.last
-            except httpx.HTTPError as exc:          # bir öğe düşerse deney sürer; satırda görünür
+            except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
                 return {**out, "error": type(exc).__name__, "route": route, "claims": None}
+            if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
+                return {**out, "route": route, "claims": None}
             if judged(sc) and out["answer"].strip():
                 try:
                     claims = await _judge(http, key, judge, source(sc, out), out["answer"])

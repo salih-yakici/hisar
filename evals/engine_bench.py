@@ -235,7 +235,8 @@ async def run_retrieval(http, key: str, model: str, context: int, limits_path: P
                         mode: RetrievalMode, turns: list[tuple[str, list[SearchHit]]], on_turn=None) -> dict:
     """Arama kipi (RM): doküman araçlı asistan, sahte arama ve kitaplıkla; çok turlu senaryoda önceki turların cevabı
     geçmişe girer. `on_turn(i)` her turdan önce (ölçüm penceresi). Sonuç son turun: cevap, adım adları, kaynak sayısı,
-    "bulunamadı" işareti, jeton, süre, hata."""
+    "bulunamadı" işareti, jeton, süre, hata. Bir turda motor hatası (geçit hataları da `AppError`) olursa koşu o turda
+    durur ve `error` turun numarasıyla döner (`turn1:model_timeout`): sonraki tur boş geçmişle puanlanmaz."""
     definition = Definition("strong", instructions, DOCUMENT_TOOLS, 0.2, max_tool_calls=8, stream=False,
                             retrieval_mode=mode)
     search, library = FixedSearch(), FixedLibrary(uuid.uuid4(), "İK politikaları")
@@ -257,12 +258,14 @@ async def run_retrieval(http, key: str, model: str, context: int, limits_path: P
             answer = reply.body["choices"][0]["message"].get("content") or ""
             meta, usage = reply.body.get("metadata") or {}, reply.body.get("usage") or {}
         except AppError as exc:
-            error = exc.code
+            error = f"turn{i + 1}:{exc.code}"
         history = [*sent, {"role": "assistant", "content": answer}]
         out = {"answer": answer, "error": error, "steps": [str(s.get("tool", "")) for s in meta.get("steps") or ()],
                "sources": len(meta.get("sources") or ()), "not_found": bool(meta.get("not_found")),
                "tokens": usage.get("total_tokens", 0), "seconds": round(time.perf_counter() - started, 2),
                "history": history[:-1]}
+        if error:
+            break
     return out
 
 

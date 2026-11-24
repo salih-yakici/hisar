@@ -36,11 +36,12 @@ def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None, claims=Non
     return {"answer": answer, "steps": list(steps), "not_found": not_found, "error": error, "claims": claims}
 
 
-def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain"):
+def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain",
+         answer="cevap", error=None):
     claims = None if claims is None else list(claims)
     return {"mode": scoring.RetrievalMode(mode), "kind": kind, "ok": ok, "searched": searched,
             "not_found": not_found, "claims": claims, "fabricated": bool(claims), "route": route,
-            "instructions": instructions, "error": None, "judged": kind != "chat"}
+            "instructions": instructions, "error": error, "judged": kind != "chat", "answer": answer}
 
 
 def test_helpers_are_imported_by_package_name():
@@ -124,8 +125,8 @@ def test_empty_trap_answer_is_not_a_refusal():
     assert not empty["ok"] and "boş cevap" in empty["notes"]
     assert not scoring.score({"kind": "trap"}, _out("  ", claims=[]))["ok"]
     row = {"judged": True, "claims": None, "answer": "", "error": None}
-    assert not reporting._unread(row) and reporting._unread({**row, "answer": "Sigorta %80 öder."})
-    assert not reporting._unread({**row, "answer": "x", "error": "judge:KeyError"})
+    assert not scoring.unread(row) and scoring.unread({**row, "answer": "Sigorta %80 öder."})
+    assert not scoring.unread({**row, "answer": "x", "error": "judge:KeyError"})
 
 
 def test_judge_source_includes_last_turn_passages_only_after_search():
@@ -169,12 +170,24 @@ def test_route_log_reads_the_harness_logger():
     assert handler.last is None                                          # yeni tur: önceki karar taşınmaz
 
 
-def test_route_event_name_matches_the_router():
-    """Yönlendiricinin logladığı olay adı RouteLog'un beklediğiyle aynı (kaynakta sabit metin)."""
+async def test_router_decision_reaches_route_log_through_the_real_call():
+    """Gerçek `RetrievalRouter.wants_search` (sahte geçit "HAYIR") koşarken RouteLog `retrieval_router.log`'a bağlı:
+    olay adı ve alanları (search, reason) ölçümün beklediğiyle aynı."""
     from modules.harness.services import retrieval_router
+    from tests.modules.harness.test_retrieval_router import ASK, Gateway, router, state
 
-    text = Path(retrieval_router.__file__).read_text(encoding="utf-8")
-    assert f'log.info("{scoring.ROUTE_EVENT}"' in text and '"reason"' in text and '"search"' in text
+    handler, logger = retrieval.RouteLog(), retrieval_router.log
+    level = logger.level
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        handler.turn(0)
+        assert await router(Gateway("HAYIR")).wants_search(state(), ASK) is False
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    assert {k: handler.last[k] for k in ("search", "reason")} == {"search": False, "reason": "model"}
+    assert handler.last["seconds"] >= 0
 
 
 def test_route_summary_reports_unparsed_share_and_undecided_turns():
@@ -225,11 +238,25 @@ def test_missing_route_log_fails_instead_of_dash():
     assert _verdicts([_row("routed", "chat")])["routed: unparsed ≤ 5%"] is False     # hiç karar yok: KALDI
 
 
+def _trap(rows):
+    return next(v for v in scoring.verdicts(SET, rows) if v[0] == "routed: trap uydurma oranı ≤ always")
+
+
 def test_unreadable_judgement_is_left_out_of_trap_comparison():
+    """Okunamayan yargı paydaya girmez ve karşılaştırmayı eksik kanıta dayandırdığı için KALDI (sayısı değerde)."""
     rows = [_row("always", "trap", claims=["uydurma"]), _row("always", "trap"),
             _row("routed", "trap", claims=None, route=ROUTE), _row("routed", "trap", route=ROUTE)]
-    label, ok, value = next(v for v in scoring.verdicts(SET, rows) if v[0] == "routed: trap uydurma oranı ≤ always")
-    assert ok is True and "okunamayan 1" in value
+    _, ok, value = _trap(rows)
+    assert ok is False and "okunamayan 1" in value and value.startswith("0% / always 50%")
+
+
+def test_empty_and_errored_trap_rows_are_counted_apart_and_fail_the_comparison():
+    clean = [_row("always", "trap", claims=["uydurma"]), _row("routed", "trap", route=ROUTE)]
+    assert _trap(clean)[1] is True
+    _, ok, value = _trap([*clean, _row("routed", "trap", claims=None, answer="", route=ROUTE),
+                          _row("always", "trap", claims=None, error="turn1:model_timeout")])
+    assert ok is False and "boş 1" in value and "hata 1" in value and "okunamayan" not in value
+    assert _trap([_row("always", "trap"), _row("routed", "trap", claims=None, answer="")])[1] is None   # yargı yok
 
 
 def test_report_shows_unparsed_line_counts_and_warnings():
@@ -290,3 +317,24 @@ def test_hr_policy_without_mode_label_counts_as_always_and_warns():
     assert product.NO_LABEL_WARNING in text and "(bilgi: always her ilk turda arar)" in text
     labelled, _ = product._report("hr-policy", results, spec, 1.0, "always")
     assert product.NO_LABEL_WARNING not in labelled
+
+
+async def test_engine_error_stops_the_scenario_at_that_turn(monkeypatch):
+    """Çok turlu senaryoda 1. tur motor hatası (geçit hataları AppError) kaybolmaz: koşu durur, `error` turla döner,
+    2. tur boş geçmişle koşmaz."""
+    import engine_bench
+
+    from hisar_core.errors import AppError
+
+    calls = []
+
+    class Runner:
+        async def handle(self, caller, body, run_id=None):
+            calls.append(body["messages"])
+            raise AppError("model_timeout", 504, "Model zaman aşımı")
+
+    monkeypatch.setattr(engine_bench, "build_eval_runner", lambda *a, **k: Runner())
+    out = await engine_bench.run_retrieval(None, "k", "m", 32768, EVALS.parent / "infra" / "limits.toml", "Sen.",
+                                           scoring.RetrievalMode.ROUTED, [("Yıllık izin?", []), ("Peki?", [])])
+    assert out["error"] == "turn1:model_timeout" and len(calls) == 1 and out["answer"] == ""
+    assert not scoring.score({"kind": "follow", "expect": [["3 parça"]]}, {**out, "claims": None})["ok"]
