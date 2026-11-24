@@ -5,7 +5,15 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from modules.studio.contract import Definition, Delegate, Skill, compose_system_prompt, select
+from modules.studio.contract import (
+    DEFAULT_RETRIEVAL_MODE,
+    Definition,
+    Delegate,
+    RetrievalMode,
+    Skill,
+    compose_system_prompt,
+    select,
+)
 
 ASSISTANT_PREFIX = "assistant:"
 AGENT_PREFIX = "agent:"                       # pazaryerinden kurulu ajan (MP MK5); içeride tam kimlikle (adım 4 D2)
@@ -30,9 +38,10 @@ class AssistantDefinition:
     tools: tuple[str, ...]
     temperature: float = 0.2
     max_tool_calls: int = 8
-    # Döngüden önce kullanıcının sorusuyla arama yapılır ve sonuç modele hazır verilir. Küçük modeller
-    # talimata rağmen aramadan "bilgiden" cevap uydurur (1.5'te yerel 14B'de ölçüldü, docs/07).
-    prefetch_search: bool = True
+    # Arama kipi (RM, docs/07 › Arama kipi): `always` döngüden önce kullanıcının sorusuyla arama (küçük modeller
+    # talimata rağmen aramadan "bilgiden" cevap uydurur, 1.5'te yerel 14B'de ölçüldü), `routed` kısa ön kararla,
+    # `auto` model araç çağrısıyla karar verir. Arama aracı yoksa etkisiz.
+    retrieval: RetrievalMode = DEFAULT_RETRIEVAL_MODE
     # Hiç kaynak bulunmadıysa modelin metni yerine sabit "bulunamadı" cevabı (docs/07 › Kaynaksız cevap).
     # Model, boş arama sonucuna rağmen genel bilgiden cevap uydurdu (1.5'te API üzerinden ölçüldü).
     require_sources: bool = True
@@ -64,12 +73,12 @@ class AssistantDefinition:
                         *, sealed: bool = False, hide_tools: bool = False,
                         canary: str | None = None) -> AssistantDefinition:
         """Kiracının asistanı (tablo) veya taslak → çalıştırılabilir tanım. Talimat + seçili skill
-        yönergeleri; ön arama yalnızca arama aracı verilmişse; kaynak koruması her zaman (docs/07)."""
+        yönergeleri; arama kipi tanımdan (arama aracı yoksa etkisiz); kaynak koruması doküman aracında (docs/07)."""
         return cls(slug=slug, name=name, model=d.model,
                    system_prompt=compose_system_prompt(d, skills or {}, skills_snapshot),
                    tools=d.tools,
                    temperature=d.temperature, max_tool_calls=d.max_tool_calls,
-                   prefetch_search="search_documents" in d.tools,
+                   retrieval=d.retrieval_mode,
                    # Kaynak koruması yalnızca doküman aracı olan asistanda: dokümansız (ör. yalnızca bağlı sistem)
                    # asistanda "koleksiyon yok" cevabı selamlaşmayı bile engellerdi
                    require_sources=bool(set(d.tools) & DOCUMENT_TOOLS), mcp=d.mcp,
@@ -109,7 +118,9 @@ DOCUMENT_ASSISTANT = AssistantDefinition(
     tools=("search_documents", "list_documents", "get_document", "calculate"),
     system_prompt=(
         "Sen kurumun dokümanlarına dayanarak Türkçe cevap veren bir asistansın.\n"
-        "- Cevap vermeden önce search_documents ile ilgili dokümanlarda ara. Gerekirse farklı "
+        "- Kurum, kural, süre, tutar, süreç ya da bir doküman hakkında bilgi isteyen her soruda (önceki "
+        "cevaba dayanan takip soruları dahil) cevap vermeden önce search_documents ile ara. Yalnızca "
+        "selamlaşma, teşekkür ve bilgi istemeyen kısa sohbette arama; emin değilsen ara. Gerekirse farklı "
         "kelimelerle tekrar ara; bir dokümanın tamamı gerekiyorsa get_document kullan.\n"
         "- Yalnızca araçlardan gelen doküman içeriğine dayan. Dokümanda olmayan bilgiyi uydurma; "
         "bulamazsan açıkça \"Dokümanlarda bulunamadı\" de.\n"
@@ -128,7 +139,6 @@ GENERAL_ASSISTANT = AssistantDefinition(
     model="strong",
     tools=("calculate",),
     temperature=0.5,
-    prefetch_search=False,
     require_sources=False,
     system_prompt=(
         "Sen kurum çalışanlarına yardım eden genel amaçlı bir asistansın; yazma, özetleme, çeviri, fikir "

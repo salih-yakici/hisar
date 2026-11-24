@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from modules.harness.domain.assistant import DOCUMENT_TOOLS, AssistantDefinition
-from modules.studio.contract import Skill
+from modules.studio.contract import RetrievalMode, Skill
 
 SUB_TASK_TOOL = "sub_task"
 SUB_TASK_STEP = "sub_task:"
@@ -36,7 +36,7 @@ def narrowed(assistant: AssistantDefinition, skill: Skill | None) -> AssistantDe
     tools = tuple(t for t in assistant.tools
                   if (t in DOCUMENT_TOOLS and "documents" in scope) or (t == "calculate" and "code" in scope))
     return replace(
-        assistant, system_prompt=prompt, tools=tools, prefetch_search=False, require_sources=False,
+        assistant, system_prompt=prompt, tools=tools, retrieval=RetrievalMode.AUTO, require_sources=False,
         mcp=assistant.mcp if connections_write or "connections" in scope else (),
         mcp_write=assistant.mcp_write and connections_write,
         api_write=assistant.api_write if connections_write else "off",

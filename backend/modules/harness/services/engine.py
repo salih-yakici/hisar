@@ -62,6 +62,7 @@ from modules.harness.services.long_memory import (
     memory_context,
     open_memory,
 )
+from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
@@ -112,6 +113,7 @@ class AgentEngine:
         self._model_name, self._model_context, self._model_fallback = model_name, model_context, model_fallback
         self._calculator, self._autonomy, self._stores = calculator, autonomy, stores
         self._wait_phrases, self._members = wait_phrases, members
+        self._router = RetrievalRouter(models, limits, model_name)          # arama kipi (RM)
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, *, sink: Sink | None = None,
@@ -190,8 +192,7 @@ class AgentEngine:
                                   sealed=assistant.sealed)
         r.result.harness_version = self._harness.version if self._harness else None
         r.tool_schemas = r.toolbox.schemas() + ([delegate_schema(r.delegates)] if r.delegates else []) + (
-            [subtask_schema(assistant)] if r.subtasks else []) + (
-            [SEARCH_TOOLS_SCHEMA] if r.spare else []) + (
+            [subtask_schema(assistant)] if r.subtasks else []) + ([SEARCH_TOOLS_SCHEMA] if r.spare else []) + (
             r.long_memory.schemas() if r.long_memory else [])
         r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
         r.room = r.budget - r.fixed
@@ -253,18 +254,17 @@ class AgentEngine:
 
     async def _prefetch(self, r: RunState, messages: list[dict[str, Any]], action: ApprovalDecision | None,
                         sink: Sink | None) -> list[dict[str, Any]]:
-        """Araç katmanlarının ortak durumu (H20 adım 2) ve asistan ayarıyla ön arama (ilk turda, sürmeyen koşuda)."""
+        """Araç katmanlarının ortak durumu (H20 adım 2) ve arama kipiyle ön arama (ilk turda, sürmeyen koşuda)."""
         assistant, tenant = r.assistant, r.ctx.caller.tenant_id
         r.tool_run = ToolRun(assistant, r.write, r.toolbox, r.result, r.timeout_s, self._limits, r.approvals,
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
                              hint=self._setup.hint,
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
-                                                      REMEMBER_USER, PROPOSE_MEMORY}),
-                             autonomy=self._autonomy,
+                                                      REMEMBER_USER, PROPOSE_MEMORY}), autonomy=self._autonomy,
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})
-        if action is not None or not assistant.prefetch_search or "search_documents" not in assistant.tools \
-                or r.sub.resuming or r.recovered:
+        if action is not None or "search_documents" not in assistant.tools or r.sub.resuming or r.recovered \
+                or not await self._router.wants_search(r, messages):       # arama kipi (RM): tek karar yeri
             return messages
         if sink is not None and (event := r.tool_run.started_event("search_documents")):   # ön arama da duyurulur
             await sink(event)

@@ -25,7 +25,9 @@ SEARCH_TOP_K_MAX = 8
 SCHEMAS: dict[str, dict[str, Any]] = {
     "search_documents": {
         "description": "Kurumun dokümanlarında anlamsal ve kelime araması yapar; en ilgili parçaları kaynak "
-                       "numarası, dosya adı, bölüm ve sayfa bilgisiyle döner. Her soruda önce bunu kullan.",
+                       "numarası, dosya adı, bölüm ve sayfa bilgisiyle döner. Kuruma özgü bilgi gerektiren her "
+                       "soruda (takip soruları dahil) önce bunu kullan; yalnızca selamlaşma ve sohbette gerekmez, "
+                       "emin değilsen kullan.",
         "parameters": {"type": "object", "properties": {
             "query": {"type": "string", "description": "Aranacak soru veya anahtar kelimeler (Türkçe)"},
             "top_k": {"type": "integer", "description": "Kaç parça (1-8, varsayılan 6)"},

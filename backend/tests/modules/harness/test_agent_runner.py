@@ -17,7 +17,7 @@ from modules.harness.domain.chat import Completion, Stream
 from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
-from modules.studio.contract import Definition
+from modules.studio.contract import Definition, RetrievalMode
 from tests.contracts.platform.fakes import FakeTenantTimezones
 from tests.contracts.sandbox.fakes import FakeSandboxes
 
@@ -33,7 +33,7 @@ ISTANBUL = ZoneInfo("Europe/Istanbul")                 # kurulum varsayılanı (
 def no_prefetch(monkeypatch):
     """Döngü mekaniği testleri ön aramasız ve kaynak korumasız varyantla; ikisi ayrı testlerde."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
-                        replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False, require_sources=False))
+                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO, require_sources=False))
 
 
 def tool_call(name, args, cid="c1"):
@@ -103,7 +103,8 @@ class Limits:
                        Limit.SUBTASK_OUTPUT_CHARS: 6000, Limit.DELEGATE_TIMEOUT_S: 60,
                        Limit.DELEGATE_DEPTH_MAX: 2, Limit.DELEGATE_PARALLEL_MAX: 3, Limit.TASK_APPROVAL_TTL_S: 86400,
                        Limit.TASK_AUTO_WRITES_PER_RUN: 5, Limit.TASK_AUTO_WRITES_PER_DAY: 50, Limit.TASK_AUTO_DEDUPE_H: 24,
-                       Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100} | {
+                       Limit.TASK_AUTO_FAILURES_TO_LOWER: 3, Limit.TASK_MEMORY_ITEMS: 100,
+                       Limit.RETRIEVAL_ROUTER_TIMEOUT_S: 5, Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: 4} | {
             Limit(k): v for k, v in over.items()}
 
     async def get(self, tenant_id, limit):
@@ -399,7 +400,7 @@ async def test_ungrounded_text_is_not_streamed(monkeypatch):
     """Kaynak koruması devreye girecekse (arama koştu, dayanak yok) model metni akmaz; yalnızca yetkili sabit cevap
     gelir."""
     monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant",
-                        replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False))
+                        replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO))
     model = ScriptedModel(said_and_called("Bakıyorum.", "search_documents", {"query": "izin"}),
                           answer("Genel bilgiden uydurma bir cevap"))
     library = Library()
@@ -507,7 +508,7 @@ async def test_calculate_only_answer_is_kept(monkeypatch):
 
 
 # --- RM adım 3: akış ile son cevap aynı kararı verir (ilk araç turu bitene kadar metin tutulur) -------------------
-NO_PREFETCH_DOC = replace(assistants.DOCUMENT_ASSISTANT, prefetch_search=False)       # koruma açık, ön arama yok
+NO_PREFETCH_DOC = replace(assistants.DOCUMENT_ASSISTANT, retrieval=RetrievalMode.AUTO)       # koruma açık, ön arama yok
 
 
 class Waits:
@@ -677,6 +678,98 @@ async def test_sealed_agent_never_streams_and_does_not_hold(monkeypatch):
                                          answer("Merhaba, buyurun.")), waits=Waits())
     assert _deltas(events) == [events[-1]["metadata"]["answer"]]         # yalnızca yetkili cevap, tek parça
     assert not any(e.get("hisar", {}).get("kind") == "general" for e in events)
+
+
+# --- RM adım 4: arama kipi (auto / routed / always) motorda -------------------------------------------------------
+def _mode(mode):
+    return replace(assistants.DOCUMENT_ASSISTANT, retrieval=mode)
+
+
+def _routed_calls(model):
+    """Yönlendirici çağrıları: kısa, araçsız gövde (`ROUTER_MAX_TOKENS`)."""
+    from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
+    return [b for _, b in model.calls if b.get("max_tokens") == ROUTER_MAX_TOKENS]
+
+
+async def test_auto_mode_does_not_search_before_the_model_and_keeps_a_greeting(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.AUTO))
+    model, search = ScriptedModel(answer("Merhaba! Nasıl yardımcı olabilirim?")), Search()
+    out = await runner(model, search=search).handle(CALLER, body(messages=[{"role": "user", "content": "merhaba"}]))
+    assert search.calls == [] and _routed_calls(model) == []
+    assert [m["role"] for m in model.calls[0][1]["messages"]] == ["system", "user"]       # ön arama yok
+    assert out.body["metadata"]["steps"] == [] and out.body["metadata"]["sources"] == []
+    assert out.body["choices"][0]["message"]["content"] == "Merhaba! Nasıl yardımcı olabilirim?"
+
+
+async def test_auto_mode_model_search_without_source_is_not_found(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.AUTO))
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Genellikle yirmi gün."))
+    out = await runner(model, search=EmptySearch()).handle(CALLER, body())
+    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
+
+
+async def test_routed_no_behaves_like_auto_with_a_single_router_call(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ROUTED))
+    model, search = ScriptedModel(answer("HAYIR"), answer("Merhaba!")), Search()
+    out = await runner(model, search=search).handle(CALLER, body(messages=[{"role": "user", "content": "merhaba"}]))
+    assert len(_routed_calls(model)) == 1 and len(model.calls) == 2 and search.calls == []
+    assert out.body["metadata"]["steps"] == [] and out.body["choices"][0]["message"]["content"] == "Merhaba!"
+    assert out.body["usage"]["total_tokens"] == 30                 # ön karar da koşunun kullanımında
+
+
+async def test_routed_yes_runs_todays_prefetch_without_holding(monkeypatch):
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ROUTED))
+    model = ScriptedModel(answer("EVET"), answer("Yıllık izin on dört gündür [1]."))
+    events = await _stream(model, waits=Waits())
+    main = [b for _, b in model.calls if b.get("max_tokens") != 3][0]["messages"]
+    assert main[-2]["tool_calls"][0]["id"].startswith("prefetch-") and main[-1]["role"] == "tool"
+    items = [e["hisar"] for e in events if "hisar" in e]
+    assert [i.get("kind") or i["type"] for i in items] == ["documents", "step"]          # tutma yok (general yok)
+    assert len(_deltas(events)) > 1 and "HAYIR" not in "".join(_deltas(events))
+    assert events[-1]["metadata"]["steps"][0]["tool"] == "search_documents"
+
+
+async def test_router_is_not_called_on_approval_resume():
+    from tests.modules.harness.test_mcp_write import ARGS, PORTAL, WRITE_DEF, Client, Pending, ask
+    from tests.modules.harness.test_mcp_write import runner as write_runner
+    routed = replace(WRITE_DEF, tools=("search_documents",), retrieval_mode=RetrievalMode.ROUTED)
+    pending, client = Pending(), Client()
+    first = ScriptedModel(answer("HAYIR"), tool_call("jira__createJiraIssue", ARGS))
+    out = await write_runner(first, routed, client, pending).handle(PORTAL, ask())
+    action_id = out.body["metadata"]["pending_action"]["id"]
+    assert len(_routed_calls(first)) == 1
+    resumed = ScriptedModel(answer("SCRUM-12 açıldı."))
+    done = await write_runner(resumed, routed, client, pending).handle(
+        PORTAL, ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
+    assert _routed_calls(resumed) == [] and done.body["choices"][0]["message"]["content"] == "SCRUM-12 açıldı."
+
+
+async def test_router_is_not_called_when_a_run_is_recovered(monkeypatch):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from tests.agent_service.fakes import checkpoints_of
+    monkeypatch.setitem(assistants.BUILTIN_ASSISTANTS, "document-assistant", _mode(RetrievalMode.ROUTED))
+    model, stuck, saver, rid = ScriptedModel(answer("HAYIR"), answer("Merhaba!")), asyncio.Event(), InMemorySaver(), \
+        uuid.uuid4()
+    complete = model.complete
+
+    async def stall_main(caller, body):                     # ön karar geçer, ana model çağrısında süreç düşer
+        if body.get("max_tokens") != 3 and not stuck.is_set():
+            stuck.set()
+            await asyncio.sleep(3600)
+        return await complete(caller, body)
+    model.complete = stall_main
+
+    def make():
+        return AgentRunner(model, Limits(), Search(), Library(), ConcurrencyGate(), Store(),
+                           checkpoints=checkpoints_of(saver), model_context=lambda role: 16384)
+    work = asyncio.create_task(make().handle(CALLER, body(), run_id=rid, durable=True))
+    await stuck.wait()
+    work.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await work
+    out = await make().handle(CALLER, body(), run_id=rid, durable=True, recovering=True)
+    assert len(_routed_calls(model)) == 1 and out.body["choices"][0]["message"]["content"] == "Merhaba!"
 
 
 DEF = Definition("medium", "Sen İK asistanısın.", ("search_documents",), 0.1)

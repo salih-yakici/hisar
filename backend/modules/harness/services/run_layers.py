@@ -109,6 +109,8 @@ class BrowserStepLimit(AgentMiddleware):
 DRY_RUN_HINT = ("Bu çalıştırma kuru: yazma araçları çağrılabilir ama gerçek sisteme gitmez; sonucu "
                 "\"[kuru çalıştırma]\" etiketiyle gelir. Değişikliğin yapıldığını söyleme.")
 Sink = Callable[[dict[str, Any]], Awaitable[None]]          # akış olayları (agent_runner kuyruğu)
+ROUTER_SOURCE = "retrieval_router"          # arama kipi ön kararı (RM): çağrının akış işareti, kullanıcıya akmaz
+QUIET_SOURCES = ("summarization", ROUTER_SOURCE)             # özet (AM2, çerçevenin işareti) ve ön karar
 
 
 @dataclass
@@ -190,9 +192,9 @@ async def stream_graph(r: RunState, agent: Any, graph_input: Any, config: dict[s
             continue
         chunk, meta = payload
         info: dict[str, Any] = meta or {}
-        # Özet çağrısı kullanıcıya akmaz (AM2). Mühürlü ajanda hiç akıtılmaz: cevap kanarya denetiminden sonra tek
-        # parça gider (MP adım 5)
-        if info.get("lc_source") == "summarization" or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
+        # Özet çağrısı ve arama kipi ön kararı (alt asistanınki de) kullanıcıya akmaz. Mühürlü ajanda hiç akıtılmaz:
+        # cevap kanarya denetiminden sonra tek parça gider (MP adım 5)
+        if info.get("lc_source") in QUIET_SOURCES or not isinstance(chunk, AIMessageChunk) or r.assistant.canary:
             continue
         key, text = chunk.id or "", chunk.content if isinstance(chunk.content, str) else ""
         if key in held or (text and r.holds_text()):

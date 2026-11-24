@@ -73,10 +73,24 @@ sayar.
 LangSmith izleme **zorla kapalı** (`LANGSMITH_TRACING` ve `LANGCHAIN_TRACING_V2` `"false"`): veri yurt dışına çıkmaz.
 Tek yer `infra/compose.yml` `x-backend-env`: backend imajını kullanan her servis bu bloğu alır; Python ortam yazmaz.
 
-**Ön arama (`prefetch_search`).** Yerel 14B model talimata rağmen aramadan cevap uydurdu
-("yılda 2,5 gün" — ölçüldü). Bu yüzden döngüden önce kullanıcının sorusuyla arama ajan
-tarafından yapılır ve sonuç modele bir araç çağrısı gibi verilir; model ek arama yapabilir.
-Kaynağı olmayan `[n]` atıfları portal göstermez.
+**Arama kipi (`retrieval_mode`, RM 2026-11-24; önceki "ön arama" kararının yerine).** Yerel 14B model talimata
+rağmen aramadan cevap uydurdu ("yılda 2,5 gün" — ölçüldü); bu yüzden ön arama vardı: döngüden önce kullanıcının
+sorusuyla arama ajan tarafından yapılır, sonuç modele bir araç çağrısı gibi verilir, model ek arama yapabilir. Ama
+selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama aracı olan asistanda anlamlıdır:
+- `always` — her ilk turda ön arama (eski davranış). **Varsayılan:** anahtarı olmayan tanım `always` okunur, sözlüğe
+  yazılmaz (parmak izi ve davranış değişmez). `routed`'a geçiş sunucuda güçlü modelle ölçümden sonra, ayrı planla.
+- `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin
+  anahtarıyla, araçsız, `temperature 0`, `ROUTER_MAX_TOKENS = 3`; girdi `ROUTER_PROMPT` (asistanın adı; asistan
+  talimatı geçmez) ve son `retrieval_router_history_messages` kullanıcı / asistan iletisi (her biri son 500 karakter,
+  araç iletileri yok). İlk kelime tam `HAYIR` ise arama yok; `EVET` ön arama; başka her şey (boş, kesik), zaman aşımı
+  (`retrieval_router_timeout_s`) ve geçit hatası aramaya düşer (güvenli yön). Kullanım koşunun `usage`'ına eklenir,
+  karar koşu izine (`k: "route"`) ve `hisar.agent` › `agent.retrieval_route` loguna (`mode`, `search`, `reason`;
+  içeriksiz). Çağrı akışa düşmez (`lc_source: retrieval_router`). **Bağımlılık:** 3 jeton modelin düşünme kipinin
+  kapalı olmasına dayanır (sunucu `enable_thinking: false`); açılırsa her karar `unparsed` → arama olur.
+- `auto` — ön arama yok; model araç çağrısıyla karar verir (LangGraph agentic RAG; araç açıklaması "kuruma özgü bilgi
+  gerektiren her soruda"). Küçük modelde aramadan cevap verebilir (14B notu yukarıda).
+Onay devamı, kurtarma ve alt görev / alt asistan devamında kip sorulmaz (ön arama koşmaz); alt görev (`narrowed`) her
+zaman `auto`. Kaynağı olmayan `[n]` atıfları portal göstermez.
 
 **Kaynaksız cevap (`require_sources`).** Arama boş döndüğü halde model genel bilgiden cevap
 uydurdu ("genellikle 20–30 gün" — API üzerinden ölçüldü). Çalıştırmada doküman araması ya da okuması
@@ -102,10 +116,10 @@ eklenirken bu koşul aranmalı: son parça işaretsiz ya da araç çağrısını
 
 **Yerleşik asistanlar** (kodda, `modules/harness/domain/assistant.py`; slug'ları kuruma ayrılmış):
 
-| Slug | Nerede | Araç | Kaynak koruması |
-|---|---|---|---|
-| `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | açık |
-| `general-assistant` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
+| Slug | Nerede | Araç | Arama kipi | Kaynak koruması |
+|---|---|---|---|---|
+| `document-assistant` | koleksiyon sohbeti | arama, liste, oku, hesap | varsayılan (`always`) | açık |
+| `general-assistant` (ADR-037) | Sohbet ekranı | yalnızca `calculate` | — (arama aracı yok) | **kapalı** — doküman iddiası yok; kurum bilgisini bilmediğini söyler |
 
 Genel asistanı kurum kapatabilir ve talimat ekleyebilir (`tenant_general_assistant`); talimat temel
 talimatın ardına eklenir, güvenlik yönergelerinin yerine geçmez. Gömülü pencerede yok.
@@ -304,7 +318,8 @@ ve insana aktarmayı söyle). Kanalı yalnızca portal sohbet anahtarı işaretl
 **Araç başladı (göç 0096):** akışlı koşuda adım katmanı (`ToolSteps`) her araç çalışmaya başlarken LangGraph akış
 yazıcısıyla `{"type": "step_started", "kind", "status", "say"}` yazar: tür araçtan (`domain/wait.py`; plan aracı
 hariç), durum satırı ve sıradaki sesli cümle kurumun bekleme ifadesinden (studio `WaitPhraseSource`, 60 sn önbellek).
-Ön arama (belgeli asistanda döngüden önceki `search_documents`) da aynı olayı arama adımından önce yazar.
+Ön arama (arama kipi `always` ya da `routed` + EVET iken döngüden önceki `search_documents`) da aynı olayı arama
+adımından önce yazar; ön kararın kendisi olay yazmaz.
 Araç adı taşımaz (mühürlü ajanda da sızmaz). Yazı modu durum satırını, sesli görüşme cümleyi kullanır; prompt yalnızca
 akışı yönlendirir, ara cümle deterministik katalogdan gelir.
 Asistan ayarı `browser_read_only`: yazan araçlar verilmez, alt görev kapsamı da açamaz. Sayfa içeriği güvenilmez
