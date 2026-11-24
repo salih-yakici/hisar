@@ -4521,3 +4521,15 @@ bağlı çıkar; tüketici uyumundan sonra gerekirse ayrı adımda daraltılır.
 iki sahipli tek commit sıralaması (devir maliyeti, sahiplik bulanıklaşır). **Geri dönüş:** şema üretimi tüketiciyle tek
 derleme adımına alınırsa kural kalkar.
 
+**ADR-098 ek 2 düzeltme (2026-11-24, anayasa incelemesi ŞARTLI UYGUN `docs/denetim/2026-11-24-ek2-anayasa-incelemesi.md`,
+şartları bu metinde).** Ek 2'nin "OpenAPI'de zorunlu olmaz" ölçütü RM kırığını önleyemezdi: `retrieval_mode` OpenAPI'de
+zaten isteğe bağlıydı; openapi-typescript 7.13.0'ın `--default-non-nullable` varsayılanı `true` olduğundan (openapi-ts.dev
+CLI belgesi: "Treat schema objects with default values as non-nullable") varsayılan değerli alan üretilen TS tipinde
+zorunlu çıktı. **Düzeltilmiş karar (genel ilke):** kaynak adımı başka sahipli tüketicinin derlemesini kırmayacak biçimde
+sıralanır; ölçüt kaynak adımın commit'inde ön yüz `tsc -b` yeşil. Durumlar: yeni alan → varsayılan değersiz
+`T | None = None` (üretilen tipte `?:`), daraltma ayrı adım ya da planda gerekçeli "daraltılmayacak" notu; mevcut alana
+yeni enum değeri → önce tüketici uyumu; kaldırma / yeniden adlandırma / daraltma → önce tüketici, sonra sözleşme (§7.9).
+Dış şemada daraltma `public-api-engineer` onayı ve docs/03 duyurusu ister. Mekanik koruma: `backend-gates` üretilen tip
+değişince ön yüz `tsc -b` koşturur; `auditor` tasarım kapısı madde 11. Üreticinin `--default-non-nullable` ayarını
+değiştirmek bu ekin konusu değil (ayrı devops / frontend kararı).
+

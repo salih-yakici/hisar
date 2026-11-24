@@ -36,7 +36,8 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
 - `make lint` yalnızca `backend` ve `../evals`'i denetler; CI `../infra`'yı da denetler — push öncesi yukarıdaki iki
   ruff komutunu koş.
 - Uç ya da şema değişince ön yüz tiplerini üret (`frontend-gates` › `npm run gen:api`); yoksa
-  `backend/tests/test_openapi_contract.py` kırılır.
+  `backend/tests/test_openapi_contract.py` kırılır. Üretilen tip değiştiyse commit'ten önce `cd frontend && npx tsc -b
+  --noEmit` da koş: kırılırsa başka sahipli tüketici bozulmuş demektir (ADR-098 ek 2) — commit'leme, yöneticiye bildir.
 - Canlı yığın testleri (`make test-live`) ve E2E yalnızca TL isteyince.
 
 ## Çıkış kodu okuma

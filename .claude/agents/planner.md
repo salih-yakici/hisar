@@ -86,10 +86,16 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
   `public-api-engineer` onayı, veto alanındaysa `security` / `ai-quality` adımda yazılır.
 - Aynı aşamada aynı dosya iki ajana verilmez; göç yazan tek ajan (göç başı); ayrı aşamalar paralel değildir.
 - Testi değişikliği yapan sahip yazar; fikstür / desen değişikliği `test-engineer` adımıdır.
-- Adım sırası: sözleşme ve göç önce, tüketici sonra; geriye uyumlu (ekle → dağıt → kaldır, §7.9).
-- **Üretilen tip başka sahibin kodunu kırmasın (ADR-098 ek 2):** API şemasına eklenen alan, tüketicisi (ör. ön yüz)
-  ayrı adımdaysa ilk adımda **isteğe bağlı** çıkar (OpenAPI'de zorunlu olmaz); tüketici adımı uyumu yazdıktan sonra
-  gerekirse ayrı adımda daraltılır. Böylece her commit'te bütün kapılar yeşil kalır (RM'de adım 1–7 ön yüz kırığı dersi).
+- Adım sırası: ekleme ise sözleşme ve göç önce, tüketici sonra; kaldırma / daraltma ise tüketici önce (ekle → dağıt →
+  kaldır, §7.9; ayrıntı aşağıdaki madde).
+- **Kaynak adımı başka sahipli tüketicinin derlemesini kırmaz (ADR-098 ek 2):** ölçüt, kaynak adımın commit'inde
+  `npx tsc -b --noEmit` yeşil. Durumlar:
+  - yeni alan → ilk adımda **varsayılan değersiz** `T | None = None` (openapi-typescript 7 `defaultNonNullable` varsayılanı
+    `true`: varsayılan değerli alan üretilen tipte zorunlu çıkar — RM `retrieval_mode` kırığı); yeniden üretilen
+    `*.gen.ts`'te alan `?:` olmalı. Daraltma ayrı adım ya da planda "daraltılmayacak, çünkü …" notu (zorunlu);
+  - mevcut alana yeni enum değeri → önce tüketici uyumu (tüketici adımı aynı aşamada önce gelir);
+  - alan kaldırma / yeniden adlandırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır).
+  Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Hata kodu değişiklikleri duyurusu ister.
 - Kural kapsamı değişikliği (`backend/tests/arch_rules.py`, taban izin listesi) anayasa değişikliğidir: ayrı adım,
   ADR eki, TL.
 

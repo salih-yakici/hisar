@@ -68,6 +68,9 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
     `frontend/src/architecture.test.ts`, `frontend/src/code-standard.test.ts`) değiştiriyorsa bu bir **anayasa
     değişikliğidir**: ADR eki, TL onayı ve anayasa değişikliği incelemesi olmadan UYGUN verilmez. Taban girdisini izin
     listesine taşımak §1.1 madde 5'tir (kuralı görünmez kılmak).
+11. **Başka sahipli tüketicisi olan şema değişikliği** (üretilen tip, dış şema): adım sırası tüketici derlemesini
+    kırmıyor mu (ADR-098 ek 2: yeni alan varsayılan değersiz `T | None = None`; yeni enum değeri ve kaldırma / daraltmada
+    önce tüketici; daraltma adımı ya da "daraltılmayacak" notu)?
 
 ### Teslim kapısı (aşama sonu, push öncesi)
 Girdi: aşamanın planı, `docs/denetim/` altındaki tasarım kapısı kaydı ve değişiklik (`git diff` / dal). Kayıt yoksa,
