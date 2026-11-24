@@ -103,7 +103,8 @@ Bak:
 8. Sözleşme değişti mi; sözleşme testi ve belge (`docs/03-api-sozlesmesi.md`) güncel mi? Dış yüzeyse
    `public-api-engineer` onayı var mı (§11 Yetki)?
 9. Testler davranışı mı ölçüyor, yoksa uygulamayı mı taklit ediyor?
-10. Her commit yalnızca sahibinin yollarına mı dokunuyor (`team-workflow` sahiplik matrisi); göç başı tek mi?
+10. Her commit yalnızca sahibinin yollarına mı dokunuyor (`team-workflow` sahiplik matrisi; istisna yalnızca
+    `team-workflow` › Kaynağa bağlı dosyalar kapalı listesi ve commit iletisinde `Bağlı dosya:` satırı varsa); göç başı tek mi?
 
 ### Düzenli denetim
 Bütün kod tabanında sapma taraması: tablo erişim haritası, modüller arası import'lar, `hisar_core`'daki iş kavramları,

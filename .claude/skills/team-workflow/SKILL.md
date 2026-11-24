@@ -12,7 +12,8 @@ görürsen anayasa geçerlidir, çelişkiyi sessizce kodla çözme, söyle.
 
 **En özgül yol kazanır:** iç içe yolda daha uzun (daha özgül) yolun sahibi geçerlidir; ör. `frontend/e2e/`
 `test-engineer`'ın, `frontend/` geri kalanı `frontend-engineer`'ın. Bir yolun tek sahibi vardır. Kendi yolun dışında
-değişiklik gerekiyorsa yapma; sahibine ve yöneticiye söyle (§11).
+değişiklik gerekiyorsa yapma; sahibine ve yöneticiye söyle (§11). İstisna yalnızca aşağıdaki "Kaynağa bağlı dosyalar"
+kapalı listesi.
 
 | Yol | Sahip | Danışılan / onay |
 |---|---|---|
@@ -29,7 +30,7 @@ değişiklik gerekiyorsa yapma; sahibine ve yöneticiye söyle (§11).
 | `backend/apps/litellm_admin` | platform-engineer | — |
 | `infra/{mcp-egress,webhook-egress,mcp-demo}` | integrations-engineer | imaj, compose, ağ `devops` |
 | `infra/{voice-agent,watermark}` | voice-engineer | imaj, compose, ağ `devops` |
-| `infra/{limits.toml,models.toml,litellm}` | devops | anahtarı ekleyen modül sahibi; `infra/litellm` dış sözleşmesi public-api-engineer |
+| `infra/{limits.toml,models.toml,litellm}` | devops | anahtarı ekleyen modül sahibi (yeni kısıt anahtarı satırı: Kaynağa bağlı dosyalar); `infra/litellm` dış sözleşmesi public-api-engineer |
 | `infra/` (geri kalanı, `infra/host/update.sh` dahil), `.github/`, `tools/` | devops | — |
 | `catalog/*.yaml`, `catalog/README.md` | platform-engineer | danışılan ve veto `ai-quality` |
 | `catalog/{guardrails,marketplace}` | platform-engineer | guardrails: `ai-quality` |
@@ -121,10 +122,10 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 - Yalnızca kendi yolların: `git add <yollar> && git commit -F <ileti> -- <yollar>`. Başkasının açık dosyasına dokunma.
 - Üretilen dosyalar (`frontend/src/lib/openapi.json`, `frontend/src/lib/api-types.gen.ts`, docs/03 üretilen
   bölümleri) commit'ten hemen önce güncel HEAD'den yeniden üretilir.
-- **Kaynağa bağlı dosyalar (ADR-098 ek 1, TL 2026-11-24):** kaynak değişikliğinin ürettiği dosyalar (OpenAPI ve tip
-  dosyaları, docs/03 üretilen bölümleri) ve kaynağa bağlı tek anahtar satırı (`infra/limits.toml`'daki yeni kısıt
-  anahtarı) kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır (satırı o yazabilir ya da
-  onaylar). Bu, "yalnızca kendi yolların" kuralının tek istisnasıdır; commit iletisi bağlı dosyayı ve sahibini anar.
+- **Kaynağa bağlı dosyalar (ADR-098 ek 1, TL 2026-11-24) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma. Bunlar testler gereği
+  kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
+  `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca
+  kendi yolların" kuralı geçerlidir.
 - **Göç başı:** bir aşamada aynı anda tek ajan göç yazar (yönetici atar). Commit'ten önce `down_revision` güncel HEAD'in
   başına bağlanır ve `cd backend && uv run alembic heads` tek baş gösterir; iki baş varsa commit atılmaz.
 

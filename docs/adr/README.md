@@ -4500,13 +4500,14 @@ teslim kapısından sonra ayrı plan (`AS-D`).
 açılır; bir ajan AS-D deneme turunda ve ilk üç işinde boş kalırsa komşu rolle birleştirilir. Claude Code `skills:`
 önyüklemesini kaldırırsa ortak bilgi ajan dosyalarına taşınır. Her değişiklik anayasa değişikliğidir (bu ADR'nin eki).
 
-**ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`).** TL kararı
-(2026-11-24): "Evet, kalıcı kural (Önerilen)". Kaynak değişikliğinin ürettiği dosyalar (`frontend/src/lib/openapi.json`,
-`api-types.gen.ts`, docs/03 üretilen bölümleri) ve kaynağa bağlı tek anahtar satırı (`infra/limits.toml`'daki yeni kısıt
-anahtarı) testler gereği kaynağı değiştiren commit'te olmak zorunda; bu dosyalar başka sahibin yolunda. Kural
-(`.claude/skills/team-workflow` › Paralel çalışma): bu dosyalar kaynağı değiştiren sahibin commit'ine girer, dosyanın
-sahibi danışılandır; "yalnızca kendi yolların" kuralının tek istisnası; commit iletisi bağlı dosyayı ve sahibini anar.
-`devops.md` ve `platform-engineer.md`'deki çelişen ifadeler bu kurala çekildi. Denetmen teslim kapısında "her commit
-yalnızca sahibinin yollarına mı dokunuyor" sorusunu bu istisnayla birlikte uygular. Reddedilen: her planda ayrı TL
-kararı (emsal birikir, tutarsızlık). Geri dönüş: üretilen dosyalar commit dışı (derleme adımı) olursa istisna kalkar.
-
+**ADR-098 ek 1 (2026-11-24, RM tasarım kapısı anayasa boşluğu — `docs/denetim/2026-11-24-rm-tasarim.md`; anayasa
+incelemesi ŞARTLI UYGUN `docs/denetim/2026-11-24-k9-anayasa-incelemesi.md`, şartları bu metinde).** TL kararı (2026-11-24):
+"Evet, kalıcı kural (Önerilen)". Bazı dosyalar testler gereği kaynağı değiştiren commit'te olmak zorunda ama başka sahibin
+yolunda. **Karar:** kaynağa bağlı dosyaların kapalı listesi — yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma — kaynağı değiştiren sahibin commit'ine
+girer; dosyanın sahibi danışılandır; commit iletisinde her biri için `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`
+satırı. Listeye ekleme ADR ekidir. ANAYASA §11 madde 1'e istisna atfı, `team-workflow` › Paralel çalışma'ya liste,
+`auditor.md` teslim kapısı madde 10'a istisna koşulu yazıldı; `devops.md` ve `platform-engineer.md`'deki çelişen ifadeler
+bu kurala çekildi. **Reddedilenler:** her planda ayrı TL kararı (emsal birikir, tutarsızlık); açık uçlu "üretilen
+dosyalar" sınıfı (genişlemeye açık); "kuralla belirlenen sahip" (üretilen dosyanın sahibini değişikliğe göre kaydırmak —
+matrisin yol başına tek sahip ilkesini ve eskime testindeki matris denetimini bulanıklaştırır). **Geri dönüş:** üretilen
+dosyalar commit dışı (derleme adımı) olursa ya da taban mekanizması değişirse ilgili kalem listeden çıkar.
