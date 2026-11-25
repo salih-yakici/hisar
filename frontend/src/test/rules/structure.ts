@@ -132,14 +132,22 @@ export const DUPLICATE_MIN_PLACES = 3
 
 const TRIVIAL = new Set([")", "}", "})", "]", "),", "},", "</div>", ")}", "/>", ">", "<>", "</>", "];", ");"])
 
-/** Karşılaştırılan satırlar: boşluk sadeleşir; boş, içe aktarma, yorum ve tek ayraç satırı atlanır. */
+/**
+ * Karşılaştırılan satırlar: boşluk sadeleşir; boş, yorum ve tek ayraç satırı atlanır. İçe aktarma bildirimleri
+ * (`ts.ImportDeclaration` aralığı, çok satırlı ad listesi dahil) sayılmaz (ADR-094 ek 9).
+ */
 function significantLines(source: Source): { text: string; offset: number }[] {
+  const imports = source.ast.statements
+    .filter(ts.isImportDeclaration)
+    .map((d) => [d.getStart(source.ast), d.getEnd()] as const)
+  const inImport = (at: number) => imports.some(([start, end]) => at >= start && at < end)
   const out: { text: string; offset: number }[] = []
   let offset = 0
   for (const raw of source.text.split("\n")) {
     const text = raw.trim().replace(/\s+/g, " ")
-    const skip = text.length < 4 || TRIVIAL.has(text) || /^(import |export \{|\/\/|\/\*|\*)/.test(text)
-    if (!skip) out.push({ text, offset: offset + raw.indexOf(raw.trim()) })
+    const at = offset + raw.indexOf(raw.trim())
+    const skip = text.length < 4 || TRIVIAL.has(text) || /^(export \{|\/\/|\/\*|\*)/.test(text) || inImport(at)
+    if (!skip) out.push({ text, offset: at })
     offset += raw.length + 1
   }
   return out

@@ -1,14 +1,1 @@
-{
-  "features/assistants/components/lifecycle/template-update.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/ops/components/template-audience-dialog.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/sandbox/components/bulk-domains-dialog.tsx": {
-    "<module> kopya blok": 1
-  },
-  "features/users/components/edit-user-dialog.tsx": {
-    "<module> kopya blok": 1
-  }
-}
+{}
