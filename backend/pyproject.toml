@@ -147,8 +147,10 @@ extend-exclude = ["../infra/voice-agent"]
 # seçilmez: tanım düzeltilince çağrı da değişir, iki kez sayılmasın), sihirli değer (PLR2004), global durum
 # (PLW0603), adlandırma (N), geniş yakalama (BLE), karmaşıklık (C901) ve uzunluk (PLR0915); kullanılmayan bastırma
 # yasak (RUF100: cırcır). Bugünkü ihlaller satırda `noqa: <kod> DZ2 taban (ADR-094)` (tests/test_ruff_baseline.py).
+# Süreç saatinden gün ve dilimsiz zaman (DTZ, flake8-datetimez; ADR-094 ek 11, SON P6): gün kurum diliminden
+# (`tenant_today`) ya da açıkça UTC'den (`datetime.now(UTC)`); `date.today()` / dilimsiz `datetime.now()` CI'da kırılır.
 select = ["E", "W", "F", "I", "UP", "B", "ASYNC", "SIM",
-          "PLR2004", "FBT001", "FBT002", "PLW0603", "N", "BLE", "C901", "PLR0915", "RUF100"]
+          "PLR2004", "FBT001", "FBT002", "PLW0603", "N", "BLE", "C901", "PLR0915", "RUF100", "DTZ"]
 ignore = ["B008"]
 
 [tool.ruff.lint.mccabe]
