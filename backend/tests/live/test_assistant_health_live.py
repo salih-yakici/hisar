@@ -2,7 +2,7 @@
 içerik tutmaz; portalın sağlık sorgusu kendi kurumunun satırını görür. `make test-live`."""
 import json
 import uuid
-from datetime import date
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -34,7 +34,7 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
         assert r.headers["x-request-id"] == rid
         assert r.json()["metadata"]["not_found"] == {"reason": "no_collections", "collections": []}
 
-    tid = uuid.UUID(tenant_id)
+    tid, today = uuid.UUID(tenant_id), datetime.now(UTC).date()      # kurumun günü dilimli çağrıyla (BK D3)
     engine = make_engine()                     # uygulama kullanıcısı (RLS'e tabi), kiracı bağlamında
     try:
         async with tenant_session(async_sessionmaker(engine), tid) as s:
@@ -44,7 +44,7 @@ async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_ke
             assert (row["assistant_slug"], row["outcome"], row["channel"], row["request_id"]) == (
                 "document-assistant", "not_found", "api", rid)
             assert "gizli-soru-izi" not in json.dumps({k: str(v) for k, v in row.items()})    # içerik yok
-            (stats,) = await PgAssistantRunRepository(s, tid).per_assistant(date.today(), date.today())
+            (stats,) = await PgAssistantRunRepository(s, tid).per_assistant(today, today, timezone="UTC")
         assert (stats["runs"], stats["not_found"]) == (1, 1)
     finally:
         await engine.dispose()

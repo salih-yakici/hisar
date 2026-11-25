@@ -69,45 +69,58 @@ class GateProbe(Protocol):
 
 
 class RunStats(Protocol):
-    """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma."""
+    """Asistan koşu özetleri ve koşu izi (ADR-031, ADR-050; `runs`): içeriksiz, yalnızca okuma. Tarih aralıklı
+    yöntemlerde gün kurumun günüdür (`timezone`, IANA; BK D3): aralık sınırı ve günlük gruplama o dilimde. `timezone`
+    verilmezse UTC günü (geçiş; BK adım 15'te zorunlu olur)."""
 
-    async def per_assistant(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def per_assistant(self, start: date, end: date, slug: str | None = None, *,
+                            timezone: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def daily(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def daily(self, start: date, end: date, slug: str | None = None, *,
+                    timezone: str | None = None) -> list[dict[str, Any]]: ...
 
     async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict[str, Any]]:
-        """Haftanın günü × saat, kurumun saat diliminde (`timezone`, IANA; DZ3 A5): dow 1–7, hour 0–23, runs."""
+        """Haftanın günü × saat, kurumun saat diliminde (`timezone`, IANA; DZ3 A5; aralık da o dilimde, BK D3): dow
+        1–7, hour 0–23, runs."""
         ...
 
-    async def channels_daily(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]:
+    async def channels_daily(self, start: date, end: date, slug: str | None = None, *,
+                             timezone: str | None = None) -> list[dict[str, Any]]:
         """Gün × kanal: day, channel, runs."""
         ...
 
-    async def errors_by_category(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def errors_by_category(self, start: date, end: date, slug: str | None = None, *,
+                                 timezone: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def guard_blocks(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def guard_blocks(self, start: date, end: date, slug: str | None = None, *,
+                           timezone: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def reliability(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def reliability(self, start: date, end: date, slug: str | None = None, *,
+                          timezone: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def connections(self, start: date, end: date, slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def connections(self, start: date, end: date, slug: str | None = None, *,
+                          timezone: str | None = None) -> list[dict[str, Any]]: ...
 
-    async def recent_errors(self, start: date, end: date, limit: int,
-                            slug: str | None = None) -> list[dict[str, Any]]: ...
+    async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None, *,
+                            timezone: str | None = None) -> list[dict[str, Any]]: ...
 
     async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
-                        limit: int, before: datetime | None = None) -> list[dict[str, Any]]: ...
+                        limit: int, before: datetime | None = None, *,
+                        timezone: str | None = None) -> list[dict[str, Any]]: ...
 
     async def get_run(self, run_id: UUID) -> dict[str, Any] | None: ...
 
-    async def end_users(self, start: date, end: date, limit: int) -> list[dict[str, Any]]:
+    async def end_users(self, start: date, end: date, limit: int, *,
+                        timezone: str | None = None) -> list[dict[str, Any]]:
         """Son kullanıcı kırılımı (API koşuları): end_user, runs, prompt_tokens, completion_tokens, errors, last_at."""
         ...
 
-    async def users(self, start: date, end: date, limit: int) -> list[dict[str, Any]]:
+    async def users(self, start: date, end: date, limit: int, *,
+                    timezone: str | None = None) -> list[dict[str, Any]]:
         """Portal üyesi (KK): user_subject, runs, prompt_tokens, completion_tokens, errors, assistants, last_at."""
         ...
 
-    async def value(self, start: date, end: date) -> list[dict[str, Any]]:
+    async def value(self, start: date, end: date, *, timezone: str | None = None) -> list[dict[str, Any]]:
         """Değer raporu (KK-C): assistant_slug, done, task_runs, people (değerlendirme / önizleme hariç)."""
         ...
 

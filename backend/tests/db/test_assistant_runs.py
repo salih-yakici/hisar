@@ -16,6 +16,7 @@ from modules.harness.workflows.retention import PgHarnessRetentionScope
 
 NOW = datetime.now(UTC)
 TODAY = NOW.date()
+TZ = "UTC"            # kayıtlar ve TODAY UTC'de; kurumun günü dilimli çağrıyla (BK D3)
 
 
 def _run(slug="ik", ms=1000, outcome="answered", channel="portal", started=NOW, **kw):
@@ -27,9 +28,9 @@ def _run(slug="ik", ms=1000, outcome="answered", channel="portal", started=NOW, 
 async def _stats(app_engine, tenant, start=TODAY - timedelta(days=1), end=TODAY):
     async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
         repo = PgAssistantRunRepository(s, tenant)
-        return (await repo.per_assistant(start, end), await repo.errors_by_category(start, end),
-                await repo.guard_blocks(start, end), await repo.connections(start, end),
-                await repo.recent_errors(start, end, 10))
+        return (await repo.per_assistant(start, end, timezone=TZ), await repo.errors_by_category(start, end, timezone=TZ),
+                await repo.guard_blocks(start, end, timezone=TZ), await repo.connections(start, end, timezone=TZ),
+                await repo.recent_errors(start, end, 10, timezone=TZ))
 
 
 async def test_runs_are_aggregated_per_tenant_without_eval(app_engine, tenants):
@@ -96,7 +97,7 @@ async def test_member_usage_month_tokens_and_forgetting(app_engine, tenants):
     assert await log.month_tokens(acme, subject, NOW - timedelta(days=1)) == 1100
     async with tenant_session(sessions, acme) as s:
         repo = PgAssistantRunRepository(s, acme)
-        (row,) = [r for r in await repo.users(TODAY - timedelta(days=1), TODAY, 500) if r["user_subject"] == subject]
+        (row,) = [r for r in await repo.users(TODAY - timedelta(days=1), TODAY, 500, timezone=TZ) if r["user_subject"] == subject]
         assert (row["runs"], row["prompt_tokens"], row["completion_tokens"], row["errors"], row["assistants"]) == \
             (2, 800, 300, 1, 2)
         assert (await repo.tokens_since(NOW - timedelta(days=1), subject)) == {subject: 1100}
@@ -162,14 +163,14 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
                                    turns=1, timeline=({"k": "model", "ms": 400, "tokens": 50},)))
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         repo = PgAssistantRunRepository(s, acme)
-        rows = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, None, 50)
+        rows = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, None, 50, timezone=TZ)
         assert [r["finish"] for r in rows] == ["empty", "answered"]
-        only = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "empty", 50)
+        only = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "empty", 50, timezone=TZ)
         assert len(only) == 1 and only[0]["retries"] == 2 and only[0]["fallback_used"]
         detail = await repo.get_run(only[0]["id"])
         assert [e["k"] for e in detail["timeline"]] == ["model", "tool", "model", "retry"]
         assert detail["model_role"] == "strong" and detail["turns"] == 4
-        recent = await repo.recent_errors(TODAY - timedelta(days=1), TODAY, 10, "iz")
+        recent = await repo.recent_errors(TODAY - timedelta(days=1), TODAY, 10, "iz", timezone=TZ)
         assert recent[0]["id"] == only[0]["id"]
         run_id = only[0]["id"]
     async with tenant_session(async_sessionmaker(app_engine), globex) as s:
@@ -178,7 +179,7 @@ async def test_run_trace_is_written_listed_and_isolated(app_engine, tenants):
     await log.record(acme, replace(_run(slug="iz", outcome="cancelled"), finish="cancelled"))
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
         repo = PgAssistantRunRepository(s, acme)
-        stopped = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "cancelled", 50)
+        stopped = await repo.list_runs(TODAY - timedelta(days=1), TODAY, "iz", None, "cancelled", 50, timezone=TZ)
         assert len(stopped) == 1 and stopped[0]["error_code"] is None
 
 
@@ -247,7 +248,7 @@ async def test_end_user_is_recorded_and_broken_down_per_tenant(app_engine, tenan
         await log.record(tenant, replace(_run(channel="api", outcome=outcome, code=code), end_user=user,
                                          prompt_tokens=100, completion_tokens=10))
     async with tenant_session(async_sessionmaker(app_engine), acme) as s:
-        rows = {r["end_user"]: r for r in await PgAssistantRunRepository(s, acme).end_users(TODAY, TODAY, 500)}
+        rows = {r["end_user"]: r for r in await PgAssistantRunRepository(s, acme).end_users(TODAY, TODAY, 500, timezone=TZ)}
     assert (rows[a]["runs"], rows[a]["prompt_tokens"], rows[a]["completion_tokens"], rows[a]["errors"]) == (
         2, 200, 20, 1)
     assert rows[b]["runs"] == 1                                       # globex'in aynı kimlikli kullanıcısı karışmaz
@@ -266,7 +267,8 @@ async def test_reliability_counts_retry_reasons_without_eval(app_engine, tenants
     await log.record(tenant, replace(_run(slug="jira", channel="eval"),
                                      timeline=({"k": "retry", "reason": "empty"},)))
     async with tenant_session(async_sessionmaker(app_engine), tenant) as s:
-        rows = await PgAssistantRunRepository(s, tenant).reliability(TODAY - timedelta(days=1), TODAY, "jira")
+        rows = await PgAssistantRunRepository(s, tenant).reliability(TODAY - timedelta(days=1), TODAY, "jira",
+                                                                timezone=TZ)
     assert [(r["reason"], r["n"]) for r in rows] == [("announced_action", 2), ("fabricated_approval", 1)]
 
 
@@ -292,7 +294,7 @@ async def test_value_counts_done_work_and_writes(app_engine, tenants):
         action = await pending.propose(acme, "u-1", "kd-a", "jira", "createJiraIssue", {}, 900)
         await pending.decide(acme, action.id, "u-1", "kd-a", approve=approve)
     async with tenant_session(sessions, acme) as s:
-        (row,) = [r for r in await PgAssistantRunRepository(s, acme).value(TODAY - timedelta(days=1), TODAY)
+        (row,) = [r for r in await PgAssistantRunRepository(s, acme).value(TODAY - timedelta(days=1), TODAY, timezone=TZ)
                   if r["assistant_slug"] == "kd-a"]
         writes, auto = await PgActionApprovals(s, acme).write_counts(NOW - timedelta(days=1), NOW + timedelta(days=1))
     assert (row["done"], row["task_runs"], row["people"]) == (2, 1, 2)
@@ -314,7 +316,7 @@ async def test_activity_and_channels_are_grouped_per_tenant(app_engine, tenants)
         repo = PgAssistantRunRepository(s, acme)
         activity = await repo.activity(TODAY, TODAY, "Europe/Istanbul", "desen")
         in_utc = await repo.activity(TODAY, TODAY, "UTC", "desen")          # kurumun dilimiyle (DZ3 A5)
-        channels = await repo.channels_daily(TODAY, TODAY, "desen")
+        channels = await repo.channels_daily(TODAY, TODAY, "desen", timezone=TZ)
     assert activity == [{"dow": at.isoweekday(), "hour": 10, "runs": 3}]
     assert in_utc == [{"dow": at.isoweekday(), "hour": 7, "runs": 3}]
     assert {(c["channel"], c["runs"]) for c in channels} == {("portal", 2), ("api", 1)}

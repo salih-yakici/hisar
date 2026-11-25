@@ -19,8 +19,9 @@ Kullanıcı tarafı — portal kullanım / içgörü / koşu izi / değer raporu
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -204,3 +205,74 @@ async def test_run_list_and_trace(seeded):
     async with tables(side, side.globex) as t:
         assert [r["id"] for r in await t.runs.list_runs(START, END, s, None, None, 10)] == ids["globex"]
         assert await t.runs.get_run(i1) is None
+
+
+# --- Kurumun günü (BK D3): aralık sınırı ve günlük gruplama kurumun diliminde -----------------------------------------
+def _midnight() -> tuple[date, datetime, datetime]:
+    """Kurum saatiyle D 23:30 ve D+1 00:30 (UTC'de ikisi de D günü) → (D, geç koşu, erken koşu)."""
+    zone, day = ZoneInfo(TZ), TODAY - timedelta(days=3)
+    late = datetime.combine(day, time(23, 30), zone).astimezone(UTC)
+    early = datetime.combine(day + timedelta(days=1), time(0, 30), zone).astimezone(UTC)
+    return day, late, early
+
+
+@pytest.fixture
+async def midnight(scope):
+    """Postgres tarafı: iki koşu kayıt yoluyla yazılır. Sahte gün süzmez (dosya başı): gün sınırı orada ölçülemez."""
+    if scope.fake:
+        pytest.skip("sahte tarih aralığına ve güne göre süzmez; gün sınırı yalnızca Postgres tarafında ölçülür")
+    slug = f"gy-{uuid4().hex[:8]}"
+    day, late, early = _midnight()
+    log = PgRunLog(scope.sessions)
+    for at in (late, early):
+        await log.record(scope.acme, RunRecord(slug, "portal", at, 100, "answered", finish="answered"))
+    try:
+        yield scope, slug, day, late
+    finally:
+        await sql(scope, scope.acme, "DELETE FROM runs WHERE tenant_id = :t AND assistant_slug = :a", a=slug)
+
+
+async def test_tenant_day_is_consistent_across_midnight(midnight):
+    """[D, D] penceresinde yalnızca D 23:30 sayılır; günlük döküm özetle, kanal dökümü ve değer raporu aynı sayıyı
+    verir; gün `zoneinfo` ile hesaplanan kurum günü."""
+    side, slug, day, late = midnight
+    async with tables(side, side.acme) as t:
+        runs: RunStats = t.runs
+        per = await runs.per_assistant(day, day, slug, timezone=TZ)
+        daily = await runs.daily(day, day, slug, timezone=TZ)
+        channels = await runs.channels_daily(day, day, slug, timezone=TZ)
+        value = _ours(await runs.value(day, day, timezone=TZ), slug)
+        listed = await runs.list_runs(day, day, slug, None, None, 10, timezone=TZ)
+    assert sum(r["runs"] for r in daily) == sum(r["runs"] for r in per) == 1
+    assert [r["day"] for r in daily] == [late.astimezone(ZoneInfo(TZ)).date()]
+    assert sum(r["runs"] for r in channels) == 1 and [r["day"] for r in channels] == [day]
+    assert [r["done"] for r in value] == [1]
+    assert [r["started_at"] for r in listed] == [late]
+
+
+# BK adım 15'te silinir
+async def test_without_timezone_the_day_is_utc(midnight):
+    """Geçiş (B8 genişlet): dilim verilmezse UTC günü — iki koşu da D'de; sonuç `timezone="UTC"` ile aynı."""
+    side, slug, day, _late = midnight
+    async with tables(side, side.acme) as t:
+        runs: RunStats = t.runs
+        assert await runs.per_assistant(day, day, slug) == await runs.per_assistant(day, day, slug, timezone="UTC")
+        assert sum(r["runs"] for r in await runs.daily(day, day, slug)) == 2
+
+
+async def test_dated_methods_accept_timezone(scope):
+    """Sözleşme imzası (sahte ve Postgres): tarih aralıklı yöntemler `timezone` anahtar sözcüğüyle çağrılır."""
+    day, slug = TODAY, f"tz-{uuid4().hex[:8]}"
+    async with tables(scope, scope.acme) as t:
+        runs: RunStats = t.runs
+        for found in (await runs.per_assistant(day, day, slug, timezone=TZ), await runs.daily(day, day, slug, timezone=TZ),
+                      await runs.channels_daily(day, day, slug, timezone=TZ),
+                      await runs.errors_by_category(day, day, slug, timezone=TZ),
+                      await runs.guard_blocks(day, day, slug, timezone=TZ),
+                      await runs.reliability(day, day, slug, timezone=TZ),
+                      await runs.connections(day, day, slug, timezone=TZ),
+                      await runs.recent_errors(day, day, 10, slug, timezone=TZ),
+                      await runs.list_runs(day, day, slug, None, None, 10, timezone=TZ),
+                      await runs.end_users(day, day, 10, timezone=TZ), await runs.users(day, day, 10, timezone=TZ),
+                      await runs.value(day, day, timezone=TZ)):
+            assert isinstance(found, list)
