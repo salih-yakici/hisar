@@ -4,9 +4,13 @@ import { describe, expect, it } from "vitest"
 
 import { ApiError } from "@/lib/api-error"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
+import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
+import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { SANDBOX_ERRORS } from "@/lib/errors-sandbox"
+import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { errorMessage, errorReference, messageForCode } from "@/lib/errors"
+import { translate } from "@/lib/i18n"
 
 const CONTRACT = readFileSync(join(import.meta.dirname, "../../../docs/03-api-sozlesmesi.md"), "utf8")
 const CODES = [...CONTRACT.matchAll(/^\| `([a-z_]+)` \|/gm)].map((m) => m[1])
@@ -19,6 +23,15 @@ const OTHER_CODES = [
   "mcp_url_unresolvable",
   ...Object.keys({ ...VOICE_ERRORS, ...ACCESS_ERRORS, ...SANDBOX_ERRORS }),
 ]
+/** `errors.ts`'deki tek tabloya katılan alan dosyaları. */
+const DOMAIN_TABLES = {
+  VOICE_ERRORS,
+  ACCESS_ERRORS,
+  SANDBOX_ERRORS,
+  CONNECTION_ERRORS,
+  AGENT_API_ERRORS,
+  SSO_ERRORS,
+}
 const UNEXPECTED = messageForCode("unexpected_error")
 
 describe("hata kodu eşlemesi", () => {
@@ -55,6 +68,17 @@ describe("hata kodu eşlemesi", () => {
     expect(errorMessage(blocked("GUARD_TEHDIT"))).toBe(
       "Asistanın cevabı koruma kuralına takıldı (tehdit içeriği) ve gösterilmedi. Soruyu farklı biçimde sor."
     )
+  })
+
+  it("alan dosyalarındaki her kod kendi iletisini verir (bir kod tek tabloda; ezilen satır yok)", () => {
+    const seen = new Map<string, string>()
+    for (const [table, codes] of Object.entries(DOMAIN_TABLES)) {
+      for (const [code, message] of Object.entries(codes)) {
+        expect(seen.get(code), `${code}: ${table}`).toBeUndefined()
+        seen.set(code, table)
+        expect(messageForCode(code), code).toBe(translate(message))
+      }
+    }
   })
 
   it("destek için istek kimliği taşınır", () => {

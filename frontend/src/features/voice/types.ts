@@ -25,12 +25,8 @@ export type BatchStatus = S["BatchStatus"]
 /** Ton (yanıtta serbest dize; değer kümesi `/voice/calls` sorgu parametresinin satır içi `(…) | null` birleşiminden). */
 export type Sentiment = NonNullable<NonNullable<paths["/voice/calls"]["get"]["parameters"]["query"]>["sentiment"]>
 
-/** Kaydın transkripti (verbose_json). */
-export interface BatchTranscript {
-  text: string
-  duration?: number | null
-  segments?: { id: number; start: number; end: number; text: string }[] | null
-}
+/** Kaydın transkripti (verbose_json; saklı nesnede yoksa `duration` / `segments` null). */
+export type BatchTranscript = S["BatchTranscriptOut"]
 export type VoiceStatus = S["VoiceStatus"]
 export type VoiceAction = "approve" | "suspend" | "resume" | "revoke"
 

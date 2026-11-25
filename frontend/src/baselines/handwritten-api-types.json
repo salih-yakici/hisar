@@ -1,5 +1,0 @@
-{
-  "features/voice/api.ts": {
-    "transcriptQueryOptions api.get<BatchTranscript> (features/voice/types.ts)": 1
-  }
-}

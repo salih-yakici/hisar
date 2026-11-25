@@ -30,9 +30,8 @@ function normalize(i: GuardrailsInput) {
 
 const squash = (s: string) => s.trim().split(/\s+/).filter(Boolean).join(" ")
 
-/** Değer uzunluğu üst sınırı (sunucuyla aynı). */
-const KEYWORD_MAX = 80
-const PATTERN_MAX = 40
+/** Doğrulama iletisi: çeviri anahtarı ve yer tutucu değerleri (gösterirken `t(key, values)`). */
+export type RuleError = { key: string; values?: { min: number; max: number } }
 
 /** Özel kural türünün satırı: metinler çeviri anahtarı; değer sınırı ve doğrulaması sunucuyla aynı. */
 type RuleKindRow = {
@@ -46,11 +45,20 @@ type RuleKindRow = {
   /** Değer alanı yardımı; `{{example}}` varsa `example` doldurur */
   help: string
   example?: (value: string) => string
+  /** Değer uzunluğu sınırları: biçim kuralı, kısıt değil; sunucuyla aynı
+   * (`backend/modules/platform/contract/guardrails.py` `KEYWORD_MIN, KEYWORD_MAX`, `PATTERN_MIN, PATTERN_MAX`) */
+  minLength: number
   maxLength: number
   mono: boolean
-  /** Sadeleştirilmiş değerin hatası (çeviri anahtarı) ya da null */
-  check: (value: string) => string | null
+  /** Sadeleştirilmiş değerin hatası ya da null */
+  check: (value: string, row: { minLength: number; maxLength: number }) => RuleError | null
 }
+
+/** Uzunluk sınırı dışındaysa satırın sınırlarıyla ileti. */
+const lengthError = (value: string, row: { minLength: number; maxLength: number }, key: string): RuleError | null =>
+  value.length < row.minLength || value.length > row.maxLength
+    ? { key, values: { min: row.minLength, max: row.maxLength } }
+    : null
 
 /** Özel kural türleri: üretilen küme, sıra üretilen sıra. Yeni tür `RULE_KIND` satırı ister. */
 export const RULE_KINDS = guardrailCustomRuleIOKindValues
@@ -63,14 +71,12 @@ export const RULE_KIND = enumMap(guardrailCustomRuleIOKindValues)<RuleKindRow>({
     labelPlaceholder: k("Gizli proje"),
     valuePlaceholder: k("Proje Kartal"),
     help: k("Büyük/küçük harf fark etmez; geçtiği her yerde yakalanır."),
-    maxLength: KEYWORD_MAX,
+    minLength: 2,
+    maxLength: 80,
     mono: false,
-    check: (value) =>
-      value.length < 2 || value.length > KEYWORD_MAX
-        ? k("Kelime ya da ifade 2–80 karakter olmalı.")
-        : value.includes("*")
-          ? k("Kelime * içeremez.")
-          : null,
+    check: (value, row) =>
+      lengthError(value, row, k("Kelime ya da ifade {{min}}–{{max}} karakter olmalı.")) ??
+      (value.includes("*") ? { key: k("Kelime * içeremez.") } : null),
   },
   pattern: {
     button: k("Kalıp"),
@@ -80,30 +86,29 @@ export const RULE_KIND = enumMap(guardrailCustomRuleIOKindValues)<RuleKindRow>({
     valuePlaceholder: k("MÜŞ-####"),
     help: k("# rakam, ? harf. Örnek: {{example}}"),
     example: (value) => (value ? `${value} → ${templateExample(value)}` : "MÜŞ-#### → MÜŞ-7777"),
-    maxLength: PATTERN_MAX,
+    minLength: 3,
+    maxLength: 40,
     mono: true,
-    check: (value) =>
-      value.length < 3 || value.length > PATTERN_MAX
-        ? k("Kalıp 3–40 karakter olmalı.")
-        : !/[#?]/.test(value)
-          ? k("Kalıpta en az bir # (rakam) ya da ? (harf) olmalı.")
-          : null,
+    check: (value, row) =>
+      lengthError(value, row, k("Kalıp {{min}}–{{max}} karakter olmalı.")) ??
+      (/[#?]/.test(value) ? null : { key: k("Kalıpta en az bir # (rakam) ya da ? (harf) olmalı.") }),
   },
 })
 
-/** Kuralı sadeleştirir ve doğrular; hata varsa ileti (çeviri anahtarı) döner. */
-export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: CustomRule } | { error: string } {
+/** Kuralı sadeleştirir ve doğrular; hata varsa ileti döner. */
+export function checkRule(rule: CustomRule, existing: CustomRule[]): { rule: CustomRule } | { error: RuleError } {
   const label = squash(rule.label)
   const value = squash(rule.value)
   if (label.length < 2 || label.length > 24 || !/[\p{L}\p{N}]/u.test(label)) {
-    return { error: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") }
+    return { error: { key: k("Etiket 2–24 karakter olmalı ve harf ya da rakam içermeli.") } }
   }
-  const error = RULE_KIND[rule.kind].check(value)
+  const row = RULE_KIND[rule.kind]
+  const error = row.check(value, row)
   if (error) return { error }
   const dup = existing.some(
     (c) => c.kind === rule.kind && c.value.toLocaleLowerCase("tr") === value.toLocaleLowerCase("tr")
   )
-  if (dup) return { error: k("Bu kural zaten ekli.") }
+  if (dup) return { error: { key: k("Bu kural zaten ekli.") } }
   return { rule: { ...rule, label, value } }
 }
 

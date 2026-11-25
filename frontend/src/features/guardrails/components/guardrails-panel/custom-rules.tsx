@@ -7,7 +7,7 @@ import { FormField } from "@/components/shared/form-field"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { RULE_KIND, RULE_KINDS, checkRule } from "@/features/guardrails/schemas"
+import { RULE_KIND, RULE_KINDS, checkRule, type RuleError } from "@/features/guardrails/schemas"
 import type { CustomRule } from "../../types"
 import { ActionSelect } from "@/features/guardrails/components/guardrails-panel/controls-parts"
 
@@ -23,7 +23,7 @@ export function CustomRules({
   canManage: boolean
 }) {
   const [draft, setDraft] = useState<CustomRule>({ kind: "keyword", label: "", value: "", action: "MASK" })
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<RuleError | null>(null)
   const { t } = useTranslation()
   const full = rules.length >= max
   const row = RULE_KIND[draft.kind]
@@ -120,7 +120,7 @@ export function CustomRules({
             <FormField
               id="rule-value"
               label={t(row.valueLabel)}
-              error={error ?? undefined}
+              error={error ? t(error.key, error.values) : undefined}
               help={t(row.help, { example: row.example?.(draft.value.trim()) })}
             >
               {(aria) => (

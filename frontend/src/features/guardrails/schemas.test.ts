@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { RULE_KIND, RULE_KINDS, checkRule, sameInput, templateExample, toInput } from "@/features/guardrails/schemas"
 import { guardrailCustomRuleIOKindValues } from "@/lib/api-types.gen"
+import { translate } from "@/lib/i18n"
 import type { Guardrails } from "@/features/guardrails/types"
 
 const G: Guardrails = {
@@ -54,7 +55,7 @@ describe("koruma formu", () => {
     expect(checkRule({ kind: "keyword", label: "Gizli", value: "pro*je", action: "MASK" }, [])).toHaveProperty("error")
     expect(checkRule({ kind: "keyword", label: "x", value: "proje", action: "MASK" }, [])).toHaveProperty("error")
     expect(checkRule({ kind: "keyword", label: "Başka", value: "PROJE KARTAL", action: "BLOCK" }, G.custom)).toEqual({
-      error: "Bu kural zaten ekli.",
+      error: { key: "Bu kural zaten ekli." },
     })
   })
 
@@ -83,12 +84,25 @@ describe("özel kural türleri (EN2 3i)", () => {
     }
   })
 
-  it("bugünkü iletiler aynı", () => {
-    const err = (kind: "keyword" | "pattern", value: string) =>
-      checkRule({ kind, label: "Etiket", value, action: "MASK" }, [])
-    expect(err("keyword", "a")).toEqual({ error: "Kelime ya da ifade 2–80 karakter olmalı." })
-    expect(err("keyword", "pro*je")).toEqual({ error: "Kelime * içeremez." })
-    expect(err("pattern", "AB")).toEqual({ error: "Kalıp 3–40 karakter olmalı." })
-    expect(err("pattern", "ABC")).toEqual({ error: "Kalıpta en az bir # (rakam) ya da ? (harf) olmalı." })
+  it("iletiler aynı; sınır sayısı tür satırından yer tutucuya", () => {
+    const shown = (kind: "keyword" | "pattern", value: string) => {
+      const checked = checkRule({ kind, label: "Etiket", value, action: "MASK" }, [])
+      return "error" in checked ? translate(checked.error.key, checked.error.values) : null
+    }
+    const range = (kind: "keyword" | "pattern") => `${RULE_KIND[kind].minLength}–${RULE_KIND[kind].maxLength}`
+    expect(shown("keyword", "a")).toBe(`Kelime ya da ifade ${range("keyword")} karakter olmalı.`)
+    expect(shown("keyword", "pro*je")).toBe("Kelime * içeremez.")
+    expect(shown("pattern", "AB")).toBe(`Kalıp ${range("pattern")} karakter olmalı.`)
+    expect(shown("pattern", "ABC")).toBe("Kalıpta en az bir # (rakam) ya da ? (harf) olmalı.")
+  })
+
+  it("alt sınır da tür satırından", () => {
+    const fill = { keyword: (n: number) => "a".repeat(n), pattern: (n: number) => `#${"A".repeat(n - 1)}` }
+    for (const kind of ["keyword", "pattern"] as const) {
+      const { minLength } = RULE_KIND[kind]
+      const rule = (value: string) => checkRule({ kind, label: "Etiket", value, action: "MASK" }, [])
+      expect(rule(fill[kind](minLength))).toHaveProperty("rule")
+      expect(rule(fill[kind](minLength - 1))).toHaveProperty("error")
+    }
   })
 })

@@ -5,7 +5,10 @@
  */
 import { ApiError } from "@/lib/api-error"
 import { ACCESS_ERRORS } from "@/lib/errors-access"
+import { AGENT_API_ERRORS } from "@/lib/errors-agent-api"
+import { CONNECTION_ERRORS } from "@/lib/errors-connections"
 import { SANDBOX_DETAIL_MESSAGES, SANDBOX_ERRORS } from "@/lib/errors-sandbox"
+import { SSO_ERRORS } from "@/lib/errors-sso"
 import { VOICE_ERRORS } from "@/lib/errors-voice"
 import { k, translate } from "@/lib/i18n"
 import { type DetailMessage, readDetail } from "@/lib/error-details"
@@ -59,6 +62,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   ...VOICE_ERRORS,
   ...ACCESS_ERRORS,
   ...SANDBOX_ERRORS,
+  ...CONNECTION_ERRORS,
+  ...AGENT_API_ERRORS,
+  ...SSO_ERRORS,
   unsupported_document_type: k("Bu dosya türü desteklenmiyor. PDF, DOCX, XLSX, PPTX, HTML, MD veya TXT yükle."),
   document_conflict: k("Doküman aynı anda değişti. Birkaç saniye sonra tekrar dene."),
   storage_unavailable: k("Dosya deposuna şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -95,19 +101,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   change_request_exists: k("Bu hedef için bekleyen bir onay isteği var. Önce o sonuçlansın ya da geri çek."),
   change_request_stale: k("Hedef istekten sonra değişti; istek geçersiz oldu. Güncel hâliyle yeniden gönder."),
   change_request_closed: k("Bu istek zaten sonuçlanmış. Listeyi yenile."),
-  // REST API bağlantısı (ADR-051)
-  api_spec_invalid: k(
-    "API tanımı okunamadı ya da geçersiz. OpenAPI 3 / Swagger 2 belgesini ve uç açıklamalarını kontrol et."
-  ),
-  api_spec_fetch_failed: k(
-    "OpenAPI adresine ulaşılamadı. Adresin https olduğunu ve dışarıdan erişilebildiğini kontrol et; olmuyorsa dosyayı yükle."
-  ),
-  api_operation_limit_reached: k("Bu bağlantı için işlem sınırını aştın. Gereken işlemleri seçip tekrar dene."),
-  api_call_invalid: k("Bu işlem burada denenemez; yalnızca okuma işlemleri denenebilir ve girdi şemaya uymalı."),
-  api_bridge_unavailable: k(
-    "REST API köprüsüne şu an ulaşılamıyor. Biraz sonra tekrar dene; sürerse destekle iletişime geç."
-  ),
-  api_bridge_disabled: k("REST API bağlantıları bu kurulumda kapalı. Açılması için operatöre başvur."),
   // kurum araç kuralları (ADR-049)
   tool_rule_invalid: k(
     "Kural geçersiz: aracın bağlantıda olduğunu, sayı koşullarına sayı girdiğini ve “Onay iste”yi yalnızca yazma aracında kullandığını kontrol et."
@@ -138,52 +131,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   avatar_too_large: k("Görsel çok büyük. Daha küçük bir görsel yükle."),
   general_assistant_disabled: k("Genel asistan kurumunda kapalı. Listeden bir asistan seç."),
   eval_case_duplicate: k("Bu soru sette zaten var. Soruyu değiştir ya da adayı yoksay."),
-  // kurum SSO'su (ADR-034)
-  sso_public_domain: k("Herkese açık e-posta alanı (gmail.com vb.) kullanılamaz. Kurumunun kendi alan adını gir."),
-  sso_url_not_public: k(
-    "Meta veri adresi genel internetten erişilebilir bir https adresi olmalı. Sağlayıcının yayımladığı adresi gir."
-  ),
-  sso_domain_taken: k("Bu alan adı başka bir kurumda kayıtlı. Doğru alan adını gir ya da destekle iletişime geç."),
-  sso_dns_not_found: k(
-    "DNS kaydı henüz görünmüyor. Kaydı eklediysen yayılması birkaç dakika sürebilir; biraz sonra yeniden doğrula."
-  ),
-  sso_domain_unverified: k("Önce alan adını DNS kaydıyla doğrula, sonra onaya gönder."),
-  sso_already_submitted: k("İstek zaten onayda. Operatör inceleyince burada sonucu görürsün."),
-  sso_not_configured: k("Önce bağlantı bilgilerini kaydet."),
-  sso_not_live: k("SSO henüz etkin değil. Onaylandıktan sonra açıp kapatabilirsin."),
-  sso_live: k(
-    "Etkin SSO bağlantısı buradan silinmez. Kapatabilir ya da kaldırma için destekle iletişime geçebilirsin."
-  ),
-  sso_metadata_unreadable: k(
-    "Sağlayıcının meta veri adresi okunamadı. Adresi ve sağlayıcının dışarıdan erişime açık olduğunu kontrol et."
-  ),
-  sso_not_submitted: k("Onay bekleyen SSO isteği yok. Listeyi yenile."),
-  sso_changed: k("Kurum isteği inceleme sırasında değiştirdi. Listeyi yenileyip yeniden incele."),
-  url_not_public: k("Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."),
-  url_unresolvable: k("Adresin alan adı çözülemedi. Adresi kontrol et."),
-  // eski adlar (DZ4 adım 3, docs/03 › Hata kodu değişiklikleri): bir sürüm eşanlamlı, sonra silinir
-  mcp_url_not_public: k("Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."),
-  mcp_url_unresolvable: k("Adresin alan adı çözülemedi. Adresi kontrol et."),
-  mcp_not_connectable: k("Bu bağlantı henüz desteklenmiyor."),
-  mcp_connection_exists: k("Bu adla bir bağlantı zaten var. Başka bir ad seç."),
-  mcp_connection_limit_reached: k("MCP bağlantı sınırına ulaştın. Kullanmadığın bir bağlantıyı sil."),
-  mcp_write_tool_blocked: k("Yazma yapan araçlar okuma listesinde açılamaz; onaylı yazma olarak aç."),
-  mcp_auth_failed: k("Bağlı sistem kimlik bilgisini reddetti. Bağlantıda “Kimlik bilgisi”ni güncelle."),
-  mcp_server_rejected: k("Model geçidi bağlantı kaydını kabul etmedi. Adresi kontrol edip yeniden dene."),
-  secret_store_unavailable: k("Bağlantı sırrı bu kurulumda saklanamıyor. Sistem yöneticisine bildir."),
-  mcp_user_auth_required: k("Bu bağlantı için önce kendi hesabını bağla."),
-  mcp_identity_mode_mismatch: k(
-    "Bu işlem bağlantının kimlik türüne uymuyor. Kurum hesabıyla çalışan bağlantıda kişisel hesap bağlanmaz; REST API bağlantısının kimliği kendi ekranından değişir."
-  ),
-  mcp_oauth_unsupported: k(
-    "Bu sistem kullanıcı başına girişi desteklemiyor. OAuth istemci bilgisini elle gir ya da kurum hesabıyla bağla."
-  ),
-  mcp_oauth_registration_failed: k(
-    "Sistem otomatik istemci kaydını kabul etmedi. OAuth istemci kimliğini ve sırrını elle gir."
-  ),
-  mcp_oauth_exchange_failed: k("Bağlı sistem girişi tamamlamadı. Yeniden dene."),
-  mcp_oauth_state_invalid: k("Hesap bağlama isteğinin süresi doldu. Yeniden bağla."),
-  mcp_oauth_denied: k("Bağlı sistemde giriş onaylanmadı. Hesabı bağlamak için yeniden dene."),
   task_schedule_invalid: k("Zamanlama geçersiz ya da saatte birden sık. Hazır kalıplardan birini seç."),
   task_limit_reached: k("Kurumun görev sınırı doldu. Kullanmadığın bir görevi sil."),
   tasks_disabled: k("Otonom görevler bu kurumda kapalı."),
@@ -218,13 +165,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   collection_not_archived: k("Kalıcı silme yalnızca arşivdeki koleksiyonda. Önce arşivle."),
   collection_delete_blocked: k("Koleksiyonda işlenen doküman var. İşlem bitince kalıcı silebilirsin."),
   document_in_trash: k("Bu adla bir doküman Silinenler'de. Önce geri al ya da kalıcı sil."),
-  mcp_destructive_tool_blocked: k("Silme gibi geri alınamaz işlem yapan araçlar açılamaz."),
-  mcp_action_not_found: k("Onay bekleyen işlem bulunamadı."),
-  mcp_action_expired: k("İşlemin onay süresi doldu; asistandan yeniden iste."),
-  mcp_action_decided: k("Bu işlem için zaten karar verildi."),
-  mcp_not_approved: k("Bağlantı henüz onaylanmadı. Onaydan sonra araçları seçebilirsin."),
-  mcp_unreachable: k("MCP sunucusuna ulaşılamadı. Adresi ve belirteci kontrol et."),
-  mcp_already_reviewed: k("Bağlantı zaten değerlendirilmiş."),
   guardrail_unavailable: k("Koruma kuralları model geçidine uygulanamadı. Değişikliklerin kaydedilmedi; tekrar dene."),
   guardrail_not_loaded: k(
     "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir."
@@ -243,9 +183,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   idempotency_key_reused: k("Bu istek farklı bilgilerle zaten gönderildi. Sayfayı yenileyip tekrar dene."),
   idempotency_in_progress: k("Aynı istek hâlâ işleniyor. Birkaç saniye bekleyip listeyi yenile."),
   // H11, H13 ve servis hataları (portal ve sohbet adımlarında görünür)
-  api_secret_unreadable: k("Bağlantının kimlik bilgisi okunamadı. Bağlantıyı açıp kimlik bilgisini yeniden kaydet."),
-  api_timeout: k("Bağlı API zamanında yanıt vermedi. Biraz sonra tekrar dene; sürerse API sahibine haber ver."),
-  api_unreachable: k("Bağlı API'ye ulaşılamadı. Adresi ve API'nin açık olduğunu kontrol et."),
   assistant_conflict: k("Aynı anda aynı adla bir asistan oluşturuldu. Sayfayı yenileyip tekrar dene."),
   capacity_full: k("Platform kapasitesi şu an dolu. Kapasite açılınca onay verilebilir."),
   embedding_unavailable: k("Arama şu an yapılamıyor. Birkaç dakika sonra tekrar dene."),
@@ -259,46 +196,6 @@ const ERROR_MESSAGES: Record<string, string> = {
     "Günlük API anahtarı oluşturma sınırını aştın. Sayaç, ilk anahtardan 24 saat sonra sıfırlanır; daha fazlası gerekiyorsa destek ekibinden sınırı artırmasını iste."
   ),
   gateway_unavailable: k("Model servisine şu an ulaşılamıyor. Birkaç dakika sonra tekrar dene."),
-  // agent-service / API anahtarıyla gelen hatalar (portal göstermez ama kılavuzda geçer)
-  missing_api_key: k("İstekte API anahtarı yok. Authorization: Bearer <anahtar> başlığını ekle."),
-  invalid_api_key: k("API anahtarı geçersiz ya da silinmiş. Portaldan yeni bir anahtar oluştur."),
-  key_not_bound_to_tenant: k("Bu anahtar bir kuruma bağlı değil. Portaldan oluşturulan bir anahtar kullan."),
-  assistant_not_found: k("Asistan bulunamadı. Adını kontrol et ya da katalogdan bir asistan seç."),
-  thread_exists: k("Bu kimlikle bir thread zaten var. Yeni bir kimlik kullan ya da mevcut thread'i aç."),
-  thread_limit_reached: k(
-    "Anahtar başına thread sınırına ulaşıldı. Eski thread'leri sil ya da yöneticinden sınırı artırmasını iste."
-  ),
-  thread_busy: k("Bu thread'de süren bir koşu var. Bitmesini bekle ya da koşuyu sıraya al."),
-  thread_interrupted: k("Thread onay bekliyor. Önce bekleyen işlemi onayla ya da reddet."),
-  thread_not_interrupted: k("Thread onay beklemiyor; durumunu yeniden sorgula."),
-  run_active: k("Süren koşu silinemez. Önce iptal et, sonra sil."),
-  webhook_not_registered: k(
-    "Webhook adresi kurumun kayıtlı ve etkin adreslerinden biri olmalı. Adresi portalda Webhook'lar sayfasından ekle."
-  ),
-  installation_exists: k("Bu kısa adla kurulu bir ajan var. Başka bir kısa ad seç."),
-  installation_needs_config: k(
-    "Kurulu ajanın yapılandırması artık geçersiz. Yönetici Ajanlar sayfasında değerleri yeniden kaydetmeli."
-  ),
-  installation_limit_reached: k(
-    "Kurumun kurulu ajan sınırına ulaşıldı. Kullanmadığın bir kurulumu kaldır ya da yöneticinden sınırı artırmasını iste."
-  ),
-  package_version_exists: k("Paketin içeriği değişti; yayımlamak için sürüm numarasını artır."),
-  background_run_limit: k(
-    "Kurumun arka plan koşusu sınırı dolu. Biri bitince yeniden dene ya da yöneticinden sınırı artırmasını iste."
-  ),
-  config_invalid: k("Ajan ayarlarından bazıları geçersiz. İşaretli alanları düzeltip yeniden kaydet."),
-  request_token_limit_exceeded: k("İstenen yanıt uzunluğu kurum sınırını aşıyor. max_tokens değerini düşür."),
-  budget_exceeded: k("Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş."),
-  quota_exceeded: k("Bütçe ya da hız sınırına ulaşıldı. Sınır yenilenene kadar bekle ya da bütçeyi artır."),
-  gateway_rejected: k("İstek model servisi tarafından reddedildi. Model adını ve parametreleri kontrol et."),
-  chat_model_not_allowed: k(
-    "Kurumunun bu modele erişimi yok ya da anahtar engellenmiş. Operatörden model iznini güncellemesini iste."
-  ),
-  context_too_long: k(
-    "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene."
-  ),
-  model_timeout: k("Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç."),
-  conversation_full: k("Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır."),
   limit_not_tenant_scoped: k(
     "Bu kısıt platform genelinde; kurum bazında değiştirilemez (limits.toml, kod incelemesiyle)."
   ),
