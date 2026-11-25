@@ -1,17 +1,25 @@
 # SON — Son kapanış: kalan refactor borcunun tamamı tek planda (DZ6 dahil)
 
-**Durum: sürüm 2 (2026-11-25). Sürüm 1 TL'ye sunuldu; TL kararları (2026-11-25, aynen): K1 "Tek paket geçiş
-(Önerilen)"; K2 "Sıfırla (Önerilen)"; K3–K5 "Hepsi kabul (Önerilen)"; K6 "sunumda güncelleme yapmadım." (sunucu
-güncellenmedi: F5 düştü, § "İleride"de koşullu iş). Kararlar § "TL kararları"nda. Anayasa taslağı
-`docs/planlar/SON-anayasa.md` (A1, A2) bu planın tasarım kapısıyla aynı turda incelenir. Denetmen tasarım kapısı
-bekliyor.** TL onayı: — (plan commit'inde yazılır).
+**Durum: sürüm 3 (2026-11-25). Sürüm 2 @ 46ac1301 (TL onayı: 2026-11-25 — "Onaylıyorum (Önerilen)") ŞARTLI UYGUN:
+tasarım kaydı `docs/denetim/2026-11-25-son-tasarim.md` (7 bulgu), anayasa incelemesi
+`docs/denetim/2026-11-25-son-anayasa-incelemesi.md` (8 bulgu); şartlar ve öneriler işlendi (§ "Sürüm 2 → 3"). Anayasa
+taslağı `docs/planlar/SON-anayasa.md` sürüm 2. Plan değiştiği için sürüm 2'nin kararı düştü (§10); TL'ye gösterilir,
+yeni TL onaylı commit, denetmen tasarım kapısı ve anayasa incelemesi (2. tur) bekliyor. TL kararları (2026-11-25, aynen):
+K1 "Tek paket geçiş (Önerilen)"; K2 "Sıfırla (Önerilen)"; K3–K5 "Hepsi kabul (Önerilen)"; K6 "sunumda güncelleme
+yapmadım."; K7 "Özetleri de yenile (Önerilen)"; K8 "T1'i plandan çıkar (Önerilen)"; K9 "ADR'de dış sınır istisnası
+(Önerilen)" (§ "TL kararları"). Önceki sürüm: sürüm 1 TL'ye sunuldu, commit'lenmedi.** TL onayı (sürüm 3): — (plan
+commit'inde yazılır).
 
 - **TL isteği (aynen, 2026-11-25):** "Hepsini tek planda topla ve tamamen kapatalım."
-- **Yönetici notu (aynen aktarılan kurallar):** tek plan, tek tasarım kapısı, adım başı commit; hatlar paralel. TL kararı
-  (2026-11-25): davranışı değiştirmeyen kapanış kararlarını yönetici verir; reviewer hat sonunda toplu inceler.
+- **Süreç kuralları (yöneticinin aktardığı):** tek plan, tek tasarım kapısı, adım başı commit; hatlar paralel.
+- **Yönetici kapanış yetkisinin kaynağı:** TL'nin sözüyle `docs/denetim/2026-11-25-tl-karar-son-kapanis.md` kaydı
+  (yönetici yazar ve A1'den önce commit'ler; taslak § "Ek: TL karar kaydı taslağı"). Yetki ADR-098 ek 5 madde 1'in
+  sınırlarıyla ve **yalnızca A1 commit'inden sonra** kullanılır. Plan metnindeki aktarım tek başına yetki kaynağı
+  değildir.
 - **Plan adı:** görev `docs/planlar/SK.md` dedi. `SK.md` kapanmış bir plandır (şablon kataloğu, 2026-10-28; son commit
   ec21b8d7). Kapanmış plan tarihçedir, üzerine yazılmaz; bu plan `SON` (son kapanış) adını taşır.
-- **Boyut:** XL. 2 anayasa adımı, 33 kod / belge adımı (K3: bölme yok; K6: F5 düştü), 1 commit'siz temizlik adımı.
+- **Boyut:** XL. 2 anayasa adımı, 33 kod / belge adımı (K3: bölme yok; K6: F5 düştü; K8: T1 düştü; sürüm 3: T4
+  eklendi), 1 commit'siz temizlik adımı.
   10 sahip: platform, agent, voice, integrations, rag, test, frontend, ai-quality, devops, public-api.
   İki sahibin göçü (voice, platform; sırayla). Yeni bağımlılık yok (K4: saplama paketi eklenmez). Dış API değişir (DZ6).
 - **Sıra ve çakışma:** BK kapandı ve push edildi (HEAD feb5c6a3, `docs/denetim/2026-11-25-bk-teslim-2.md`). Bu plan
@@ -50,19 +58,41 @@ dize sabitindeki yol dahil; `backend`, `evals`, `infra` altındaki bütün `*.py
   `=gecersiz` → 1 (`calls-page.tsx:63`). Duygu kümesi adlı şema değil (yalnızca sorgu parametresi kopyası), deneme
   uygulanamaz; iş listesi yukarıdaki `git grep`. Test dosyalarında bu kümelere `enumMap` satırı yok
   (`git grep -n "enumMap(checkOutResultAnyOf0Values\|enumMap(pathsVoiceCalls" -- 'frontend/src/**/*.test.*'` → 0).
-- **Parmak izi etkisi (ölçüldü):** `studio/contract/definition.py:304` `fingerprint` tanımın `to_dict()`'inden
-  hesaplanır; `VoiceChannel.to_dict` `voice` alanını her zaman yazar. Taslağın parmak izi okumada hesaplanır
-  (`contract/records.py:63`), son değerlendirmeninki `eval_runs.fingerprint`'te saklıdır
-  (`evaluation/adapters/pg_evals.py:142,234`). Ses kimliği yeniden yazılınca ses kanallı asistanların taslak parmak izi
-  değişir, saklı değerlendirme eşleşmez: yayın kuralı "değerlendirme gerekli" olan kurumda yayın yeni değerlendirme ister
-  (`studio/domain/publish.py:46`). K1 bunu ele alır.
+- **Parmak izi kapsamı (sürüm 3'te plan zamanında ölçüldü; tasarım kaydı bulgu 1).** `studio/contract/definition.py:304`
+  `fingerprint` = `canonical_digest({"definition": to_dict(), "collections": …})`; `VoiceChannel.to_dict` `voice`
+  anahtarını her zaman yazar. Tanımdaki ses kimliği değişince aşağıdaki her kopya ve özet etkilenir:
+
+  | Kopya / özet | Yer | Okuyan | Göç (P5) |
+  |---|---|---|---|
+  | Taslak tanımı | `assistants.definition` (0011) | taslak parmak izi okumada hesaplanır (`contract/records.py:63`) | `voice.voice` yeniden yazılır |
+  | Sürüm tanımı | `assistant_versions.definition` (0036; `assistant_versions_immutable`) | çalışma, vitrin, `widens_write` | tetikleyici kapalıyken yeniden yazılır |
+  | **Sürüm parmak izi sütunu** | `assistant_versions.fingerprint text NOT NULL` (0036:48); `pv.fingerprint AS published_fingerprint` (`studio/adapters/pg_assistants.py:20`) | `records.py:68` `has_unpublished_changes` (`published_fingerprint != draft_fingerprint`); `publishing.py:133,137,152` (`tested.fingerprint`); `evaluation_service.py:151` (`version_fingerprint`); `harness/services/task_gate.py:56` (`latest_done_matching(published_fingerprint)`), `:66` (`frozen["version"]`) | saklı değer eski tanımdan hesaplanana **tam eşitse** yeni tanımdan yeniden hesaplanır |
+  | Değerlendirme özeti | `eval_runs.fingerprint` (0036:67; `pg_evals.py:142,234`) | yayın kuralı (`studio/domain/publish.py:46`), `task_gate.py:56` | eski taslak / sürüm özetine tam eşitse yenisine |
+  | Değerlendirme taslak kopyası | `eval_runs.draft` jsonb `{"definition", "collection_ids"}` (`evaluation_service.py:145–146`) | koşu ayrıntısı | `definition.voice.voice` yeniden yazılır; satırın `fingerprint`'i bu kopyadan hesaplanana eşitse yenisine |
+  | Bekleyen dört göz: yayın | `change_requests` (`assistant_publish`, `fingerprint` = taslak özeti, `publishing.py:107`; `require_fresh` `domain/publish.py:77–80`) | onay anı | **K7:** `status = 'pending'` satırında saklı özet eski taslak özetine tam eşitse yenisine |
+  | Bekleyen dört göz: görev otonomisi | `change_requests` (`task_autonomy`, `fingerprint = digest(frozen)`, `frozen["version"]` = yayın özeti; `harness/services/task_autonomy.py:71–72,85`) | onay anı (`change_request_stale` 409) | **K7:** `payload.version` eski yayın özetine eşitse yenisine; `fingerprint` yeniden kurulan `frozen`'ın `digest`'ine (yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse) |
+  | Etkilenmeyenler | `assistant_promote` (`fingerprint` = `"<test>:<prod>"` işaretçisi, `publishing.py:157–160`); arşiv isteği (`archive.py:111–113`, tanım içermez); `mcp_write_tools`, `skill_publish`, `tool_rules`, `publish_rules` (tanım içermez); `catalog_template_versions.document` (şablon belgesi `voice` yazmaz: `studio/domain/template_export.py:48–66`; yine de göç `document->'voice'->>'voice'` varsa aynı kuralla çevirir) | — | — |
+
+  Tablolar RLS + FORCE: göç kurum kurum `tenant_directory`'den yürür (emsal `0076_english_tool_names.py:7–8`).
+  0076 yayınlı sürümlere dokunmamış ve "yayınlanmamış değişiklik" görünmesini kabul etmişti; SON K1 / K7 bunu istemiyor.
 - **Değişmez sürüm emsali:** `migrations/versions/0081_run_cancelled.py:31–34` göç içinde
   `DISABLE TRIGGER runs_finished_immutable` → `UPDATE` → `ENABLE`. Göçte uygulama kodu içe aktarma emsali:
   `0036_assistant_versions.py:20` (`from modules.studio.contract import Definition, fingerprint`).
 - **Dış sözleşme kuralı bugün:** §17 satır 12 açık; ADR-095 geçici uygulaması: docs/03 `### Hata kodu değişiklikleri`
   (docs/03:2210) sürüm notu sayılır, eski kod için eşanlamlı dönüş tutulmaz. Değer değişikliği için kural yok.
-- **`.claude` başvurusu:** `.claude/agents/public-api-engineer.md:161–166` DZ6'yı "geçmedi" diye anlatır; DZ6
-  bitince metin eskir (A2).
+- **`.claude` başvuruları (sürüm 3 taraması):** `public-api-engineer.md:163` `catalog/voices/varsayilan.yaml` yolu
+  (`test_paths_exist` denetler; V3 yeniden adlandırınca yol aynı commit'te güncellenir); `public-api-engineer.md:161–168`
+  ve `voice-engineer.md:126–128` DZ6'yı "geçmedi / DZ6 planı olmadan değiştirme" diye anlatır (A2);
+  "Hata kodu değişiklikleri" adı: `planner.md:106`, `public-api-engineer.md:32,111,123`, `review-format/SKILL.md:87`
+  (X1'de, metin A1'de onaylı).
+- **Backend test tüketicileri, sahibiyle (tasarım kaydı bulgu 5; `git grep` değerler):**
+
+  | Sahip | Dosyalar | Adım |
+  |---|---|---|
+  | voice-engineer | `tests/contracts/voice/{fakes/call_insights,test_batches,test_call_insights,test_calls,test_design,test_syntheses}.py`, `tests/modules/voice/{test_batch_rules,test_call_analysis,test_engines,test_library_use,test_preset_voices,test_speech_api,test_voice_domain,test_watermark_use}.py`, `tests/portal_api/api/test_voice_{calls,design,detect,studio}_api.py` | V3, V4 |
+  | platform-engineer | `tests/modules/studio/test_dependencies.py:105`, `tests/portal_api/api/test_assistant_levels_api.py:210` | P5 (V3 bunları kırmaz: studio yalnızca kurum seslerinin kitlesini denetler, `domain/dependencies.py:82–85`; bilinmeyen kimlik uyarı üretmez) |
+  | test-engineer | `tests/fixtures/db.py:233` (`voice_syntheses` tohum satırı `'varsayilan'`; sütunda CHECK yok) | T4 |
+  | (DZ6 dışı) | `tests/portal_api/api/test_auth_api.py:216`, `test_users_api.py:84` (`"gecersiz"` geçersiz girdi örneği, değer kümesi değil) | — |
 
 ### 2. `features/users/roles.ts` `ROLES`
 
@@ -149,7 +179,7 @@ Strict ölçümü (pyright 1.1.414, `tools/pyright`, oturum geçici dizininde ya
 | harness contract `__all__` kayması | Bugün kayma yok (yedi sözleşme paketinde `__all__` = içe aktarılan adlar, `ast` ölçümü). İki yön de kurulu araçlarla yakalanıyor (geçici dizinde denendi): içe aktarılıp `__all__`'da olmayan ad → ruff F401 ("consider adding to `__all__`"); `__all__`'da olup modülde olmayan ad → pyright strict `reportUnsupportedDunderAll` (hata; bütün `modules/*/contract` strict). Ruff F822 `__init__.py`'de bu yönü raporlamıyor (`ruff rule F822`: önizleme). **Kod gerekmez** |
 | `build_webhook_deliverer` | `apps/agent_service/wiring/infra.py:111`; `webhook_worker.py:14` bu dosyayı içe aktardığı için webhook-worker'ın import grafiği sandbox, pazaryeri, studio bağdaştırıcılarını da yürüyor. Türetme bugün `webhook-worker = ["harness", "marketplace", "platform", "studio"]`; teslimci ayrı dosyaya inince `["harness", "platform"]` (bellekte `scripts.db_roles.reachable` + `modules_of` ile ölçüldü). `AppState` de `infra.py`'de: yeni dosya onu içe aktarırsa grafik geri gelir |
 | `scripts/db_roles` ops-api | `ENTRIES["ops-api"] = "apps.ops_api.main"`; CLI (`apps.ops_api.cli`) aynı kullanıcıyla koşar. `main ∪ cli` türetmesi bugün `main`'le aynı küme (ölçüldü): `db-roles.toml` değişmez, kural ileriye dönük |
-| `tables_in` tek algılayıcı | B2 için iki algılayıcı: `tests/test_modules.py:122` `tables_in` (tablo adı + `DYNAMIC_SQL`) ve `tests/arch_rules.py:62` `SHARED_SQL = ("text(", "SELECT ")` dize araması (`shared_sql`, `test_architecture.py:363`). Üçüncü kopya `scripts/db_roles.py:98` (`SQL.findall` + `DYNAMIC_SQL`, `tables_in`'in `DYNAMIC` iddiası olmadan). Denetmen önerisi: `docs/denetim/2026-11-25-bk-v5-tasarim.md:26` |
+| `tables_in` tek algılayıcı (**K8: plandan çıktı**) | B2 için iki algılayıcı: `tests/test_modules.py:122` `tables_in` (tablo adı + `DYNAMIC_SQL`) ve `tests/arch_rules.py:62` `SHARED_SQL = ("text(", "SELECT ")` dize araması (`shared_sql`, `test_architecture.py:363`). Üçüncü kopya `scripts/db_roles.py:98` (`SQL.findall` + `DYNAMIC_SQL`, `tables_in`'in `DYNAMIC` iddiası olmadan). Denetmen önerisi: `docs/denetim/2026-11-25-bk-v5-tasarim.md:26` |
 | Birlikte koşunca kırılan iki test | `uv run pytest -q tests/db tests/contracts/conversations` → 2 başarısız (yeniden üretildi): `test_question_insights.py::test_settings_enabled_per_tenant[postgres]` (`enabled()` False bekliyor), `test_tables.py::test_feedback_counts[postgres]` (`general-assistant` (1, 2) ≠ (1, 1)). Kök neden: sözleşme testinin Postgres tarafı `tests/db` ile aynı oturum kurumlarını (`tenants` fikstürü, acme / globex) kullanıyor; `tests/db` acme'de geri bildirim ve soru içgörüsü ayarı bırakıyor (`tests/db/test_general_assistant.py:63–130` …) |
 | Eski hata kodu adları | `frontend/src/lib/errors-connections.ts:53–54`, `errors.test.ts:22–23` (`OTHER_CODES`), `features/mcp/components/mcp-panel/connect-form.tsx:70–71`, `connect-form.test.tsx:84`. Silme koşulu: sunucu DZ4'lü sürümle güncellendi (K6) |
 
@@ -200,7 +230,7 @@ kopyasını silmiş; bu kalmış.
 | Webhook işçisinin rol daralması | elle `db-roles.toml`; import grafiğini daraltmak | Grafiği daraltmak (teslimci ayrı dosya, açık parametreler); dosya türetilir |
 | Kurum sözleşme testlerinin yalıtımı | test sırasını sabitlemek (`pytest-order`, yığında yok); `tests/db`'ye temizlik; sözleşme Postgres tarafına kendi kurumları | Kendi kurumları (`tests/contracts/conftest.py`): iki takımın verisi ayrışır, sıraya bağlı değil |
 | DZ6 değer göçü | okumada eşleme (eski → yeni, kalıcı geçiş kodu); veriyi göçle yeniden yazmak (DZ5 12a emsali, bakım penceresi ADR-096) | Göçle yeniden yazmak; okumada kalıcı eşleme yok. Dış istekteki eski ses kimliği bir sürüm eşanlamlı (§15 kaydıyla; K1) |
-| Göçte parmak izi | değerlendirmeyi geçersiz bırakmak; göçte yeniden hesaplamak (`modules.studio.contract.fingerprint`, emsal 0036) | Yeniden hesaplamak, yalnızca tam eşleşen eski özeti değiştirerek (K1) |
+| Göçte parmak izi ve bağlı özetler | değerlendirmeyi / bekleyen istekleri bayat bırakmak (0076 emsali); göçte yeniden hesaplamak (`modules.studio.contract.fingerprint`, `hisar_core.digest`, emsal 0036) | Yeniden hesaplamak; sürüm sütunu, değerlendirme özeti, değerlendirme taslağı ve bekleyen dört göz özetleri, yalnızca saklı değer eski tanımdan hesaplanana tam eşitse (K1, K7) |
 
 ## Tasarım
 
@@ -219,7 +249,13 @@ kopyasını silmiş; bu kalmış.
 - **A1 önce gelir (§10).** Yönetici kapanış kararı ve hat sonu toplu reviewer kuralı yalnızca A1'in TL onaylı
   commit'iyle yürürlüğe girer. **A1 commit'lenmeden yönetici kapanış kararı kullanılamaz;** o zamana kadar her karar
   TL'ye sorulur ve reviewer her commit'i inceler (bugünkü team-workflow). `TL istisnası:` satırı ve db-roles kapalı liste
-  kalemi de A1'den önce kullanılamaz; bu yüzden G1 A1'e bağlıdır.
+  kalemi de A1'den önce kullanılamaz; bu yüzden G1 A1'e bağlıdır. Yetkinin kaynağı TL karar kaydıdır
+  (`docs/denetim/2026-11-25-tl-karar-son-kapanis.md`); her kararı uygulayan commit `Yönetici kararı:` satırı taşır.
+- **Sahipler arası zincirde reviewer (tasarım kaydı bulgu 4; ADR-098 ek 5 madde 2).** Başka sahibin adımının girdisi
+  olan commit'te hat o noktada kapanır; reviewer o commit'i bağımlı adım başlamadan inceler, bulgu varsa aynı sahip
+  düzeltme commit'i atar, bağımlı adım sonra başlar. SON'daki noktalar: **V3 → (reviewer) → P5, F2, O2**;
+  **P5 → (reviewer) → F2**; **V4 → (reviewer) → F3, X1**; **F1 → (reviewer) → V3**; **O1 → (reviewer) → Q1**;
+  **T3 → (reviewer) → G3**; **A1** (anayasa incelemesi) → A1'e bağlı adımlar.
 - **Yama değildir:** planda geçiş kodu yalnızca DZ6'daki dış ses kimliği eşanlamlısıdır; §15'e kaldırma koşuluyla A1'de
   yazılır, kod ondan sonra gelir (§1.1).
 
@@ -237,12 +273,21 @@ kopyasını silmiş; bu kalmış.
    `voice_calls` `sentiment`; `voice_profiles.gender`), veri `UPDATE … CASE`, `voice_calls.checklist` JSONB `result`
    eşlemesi, `voice_syntheses.voice` `varsayilan` → `default`. N+1 (daralt): CHECK yalnızca yeni küme. İkisi aynı bakım
    penceresinde (DZ5 12a ve göç 0108 / 0109 emsali); downgrade ters eşler.
-4. **Göç (platform-engineer, voice'tan sonra):** `assistants.definition` ve `assistant_versions.definition` içinde
-   `voice.voice = 'varsayilan'` → `'default'`; sürüm tablosunda tetikleyici göç süresince kapatılır (0081 emsali).
-   Aynı göçte parmak izi eşlemesi: her etkilenen taslak / sürüm için eski ve yeni parmak izi
-   (`modules.studio.contract.fingerprint`, aynı koleksiyon kümesiyle) hesaplanır; `eval_runs.fingerprint` yalnızca eski
-   özete **tam eşitse** yenisine çevrilir. Katalog şablon sürümlerinde (`catalog_template_versions`) aynı alan varsa
-   aynı kural (adımın ilk işi ölçmek). Downgrade ters eşler.
+4. **Göç (platform-engineer, voice'tan sonra; kapsam Bugün § 1 "Parmak izi kapsamı" tablosu):** kurum kurum
+   (`tenant_directory`, RLS + FORCE):
+   - `assistants.definition` ve `assistant_versions.definition` içinde `voice.voice = 'varsayilan'` → `'default'`; sürüm
+     tablosunda tetikleyici göç süresince kapatılır, sonunda açılır (0081 emsali);
+   - eşleme `{eski özet → yeni özet}`: her etkilenen taslak ve sürüm için eski ve yeni parmak izi
+     (`modules.studio.contract.fingerprint`, aynı koleksiyon kümesiyle; emsal 0036) hesaplanır;
+   - `assistant_versions.fingerprint` saklı değer eski özete **tam eşitse** yeni özete; eşit değilse dokunulmaz ve
+     göç sayısını loglar (içeriksiz);
+   - `eval_runs.fingerprint` eşlemeye göre; `eval_runs.draft.definition.voice.voice` yeniden yazılır;
+   - **K7:** bekleyen (`status = 'pending'`) `assistant_publish` isteklerinin `fingerprint`'i eşlemeye göre;
+     `task_autonomy` isteklerinde `payload.version` eşlemeye göre ve `fingerprint` yeniden kurulan `frozen`'ın
+     `hisar_core.digest` özetine — yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse;
+   - `catalog_template_versions.document->'voice'->>'voice'` varsa aynı çeviri (bugün yazan kod yok);
+   - `audit_log` (iş kanıtı) **dokunulmaz** (ADR-099 madde 5);
+   - downgrade ters eşler (aynı kurallarla).
 5. **Dış geriye uyum (K1):** istek tarafında `voice="varsayilan"` bir sürüm boyunca `default` olarak kabul edilir
    (`voice/domain` tek eşleme, §15 madde 35, kaldırma koşulu: sunucu SON'lu sürümle güncellendikten sonraki ilk plan).
    Yanıtlar yalnızca yeni değeri döner (ADR-095 ilkesi). `/v1/audio/batches` `results.csv` sütun değerleri yeni.
@@ -277,14 +322,11 @@ işlev silinir (tek tüketici, ölçüldü). Türetilen `db-roles.toml` satırı
 Sunucu: `make db-module-roles` (`hisar_svc_webhook_worker`'dan `hisar_m_marketplace`, `hisar_m_studio` düşer) ve
 sonraki 15 dakikada `permission denied` taraması (BK teslim önerisi).
 
-### D4 — Tek tablo algılayıcısı
+### D4 — (K8: düştü)
 
-`tests/test_modules.py` içine `test_shared_package_touches_no_table`: `apps/shared/**/*.py` için `tables_in` boş küme;
-kırmızı örnek geçici dizinde (`apps/shared/wiring/x.py` içinde `SELECT … FROM tenants` yakalanır). `arch_rules.SHARED_SQL`,
-`shared_sql` ve `test_architecture.py::test_shared_package_carries_no_sql` silinir; `test_shared_rules_catch_examples`
-içindeki SQL örneği yeni teste taşınır. `scripts/db_roles.py:98` kopyası `tables_in`'i çağırır (platform, P2). Kural
-metni (A1'de BK'nin yazdığı "apps/shared SQL taşımaz") değişmez; yalnızca algılayıcı tekleşir. Döngü yok:
-`test_modules` → `arch_rules`; `scripts/db_roles` → `test_modules` (bugünkü gibi).
+TL kararı K8 "T1'i plandan çıkar (Önerilen)": tek tablo algılayıcısı önerisi (`tables_in`) düşer; `arch_rules.SHARED_SQL`,
+`test_architecture.py::test_shared_package_carries_no_sql` ve `scripts/db_roles.py:98` bugünkü hâliyle kalır. Kural
+kapsamı değişmez (tasarım kaydı bulgu 2, anayasa kaydı bulgu 3).
 
 ### D5 — `as` sıfırlama (K2 önerisiyle)
 
@@ -293,7 +335,7 @@ Dört kod adımı (dosya grubuna göre) + yapılandırma adımı. Her adım kend
 yeniden budanır, adımlar sırayla commit'lenir. Kalan genel sınır yerleri satır içi
 `// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- izin (ADR-094 ek 10): <gerekçe>`; tavan ve
 dosya listesi ADR-094 ek 10'da, `src/code-standard.test.ts` sayar (gerekçesiz ya da tavanı aşan bastırma kırmızı;
-`reportUnusedDisableDirectives: 'error'` zaten açık). Sonunda `eslint-suppressions.json` boş (`{}`) ya da silinir;
+`reportUnusedDisableDirectives: 'error'` zaten açık). Sonunda `eslint-suppressions.json` **silinir** (F4e; tek yol), `frontend/eslint.config.js:32–33` yorumu aynı commit'te güncellenir;
 §15.32 ve ADR-094 ek 9'un "boşaltma planı yok" cümlesi güncellenir (A1).
 
 ### D6 — Sözleşme testlerinin yalıtımı
@@ -321,25 +363,29 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 - Her commit: `TL onayı:` ve `Denetim:` satırı; commit öncesi `python3 .github/scripts/tl_approval.py origin/main HEAD`
   tek başına. Bağlı dosya satırı dosyanın gerçek sahibiyle: `backend/tests/baselines/*` → test-engineer;
   `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` → frontend-engineer;
-  `infra/openbao/db-roles.toml` → devops (ADR-098 ek 5, A1'den sonra).
+  `infra/openbao/db-roles.toml` → devops (ADR-098 ek 5, A1'den sonra; rol genişleten satırda ayrıca `security`
+  danışması iletide).
+- **Yönetici kararı uygulanan commit (A1'den sonra):** `Yönetici kararı: docs/denetim/<kayıt>.md` satırı.
+- **Reviewer:** sahipler arası zincir noktalarında bağımlı adım başlamadan (İlke); öteki commit'ler hat sonunda.
 - **`backend/pyproject.toml`'a dokunan adımlar:** P3, P6. Aynı sahip (platform), sırayla.
 
 ### Hat A — anayasa
 
 | # | Sahip | İş | Dosyalar | Kabul |
 |---|---|---|---|---|
-| A1 | planner taslağı → TL commit'i | § "Anayasa / ADR etkisi" madde 1–9 (`SON-anayasa.md` § 1–10; § 10e / 10f'nin `lib/roles.ts` cümleleri F0'da) | `docs/planlar/SON-anayasa.md` (taslak), `docs/ANAYASA.md`, `docs/adr/README.md` (ADR-099, ADR-094 ek 10–11, ADR-098 ek 5), `.claude/skills/team-workflow/SKILL.md`, `.claude/skills/frontend-gates/SKILL.md`, `.claude/skills/review-format/SKILL.md` | TL onaylı commit; denetmen anayasa incelemesi UYGUN (tasarım kapısıyla aynı tur) |
-| A2 | planner taslağı → TL commit'i | Kapanış metinleri: §17 satır 12 "Kapandı (SON, ADR-099)", §15.32 taban hedefleri gerçekleşen sayılarla, `.claude/agents/public-api-engineer.md:161–166` DZ6 paragrafı geçmiş zamana | aynı taslağın § "A2" bölümü (A1'le birlikte onaylı metin) | Hatlar bittikten sonra, teslim kapısından önce; metin A1'de onaylananla harfiyen aynı |
+| A0 | yönetici | TL karar kaydı (yönetici kapanış yetkisi, TL'nin sözüyle) | `docs/denetim/2026-11-25-tl-karar-son-kapanis.md` (taslak § "Ek: TL karar kaydı taslağı"; metni yönetici yazar) | A1'den önce commit'li; A1 bu kayda atıf verir |
+| A1 | planner taslağı → TL commit'i | § "Anayasa / ADR etkisi" (`SON-anayasa.md` sürüm 2, § 1–12; § 10e / 10f'nin `lib/roles.ts` cümleleri F0'da, § 10g X1'de) | `docs/ANAYASA.md`, `docs/adr/README.md` (ADR-099, ADR-095 notu, ADR-094 ek 10–11, ADR-098 ek 5), `.claude/skills/team-workflow/SKILL.md`, `.claude/skills/frontend-gates/SKILL.md`, `.claude/agents/auditor.md`, `docs/denetim/README.md` (adlandırma; yönetici uygular) | TL onaylı commit; denetmen anayasa incelemesi UYGUN (tasarım kapısıyla aynı tur). **A1'den önce yönetici kapanış kararı, hat sonu reviewer, `TL istisnası:` ve db-roles kalemi kullanılmaz** |
+| A2 | planner taslağı → TL commit'i | Kapanış metinleri (`SON-anayasa.md` § A2): §15 giriş paragrafı ve §15.32 sayıları, `public-api-engineer.md:161–168`, `voice-engineer.md:126–128`, ADR-094 ek 10 kapanış notu | aynı taslağın § "A2" bölümü (A1'le birlikte onaylı metin) | Hatlar bittikten sonra, teslim kapısından önce; metin A1'de onaylananla harfiyen aynı (yalnızca ölçülen sayılar doldurulur) |
 
 ### Hat P — platform-engineer
 
 | # | İş | Dosyalar | Kabul ve test (§9) | Belge |
 |---|---|---|---|---|
 | P1 | `default_timezone` doğrulaması; ayar sınıfları belge dizesi | `hisar_core/config.py`, `tests/core/test_config.py` (yoksa yeni) | `field_validator`: IANA adı değilse `ValidationError`; geçerli ad kabul. Test: geçersiz ad (`"Mars/Olympus"`) reddedilir, `zoneinfo.available_timezones()`'tan seçilen ad kabul edilir (sabit liste yok). Belge dizesi `litellm-admin` belirtecini ve süreç başına `apps/<süreç>/config.py` ilkesini söyler (sınıf listesi kalkar ya da 11 sınıfla) | — |
-| P2 | ops günleri UTC; `db_roles` ops-api `main ∪ cli`; `tables_in` (T1'den sonra) | `apps/ops_api/api/ops.py`, `scripts/db_roles.py`, `tests/test_openbao_config.py` ya da `tests/db/test_module_roles.py` (yeni test) | `ops.py`'de `date.today()` 0, yerine `datetime.now(UTC).date()`. `ENTRIES` değeri giriş noktası demeti; ops-api `("apps.ops_api.main", "apps.ops_api.cli")`; test: türetilen ops-api kümesi iki girişin `reachable` birleşiminin `modules_of`'u (kodla hesaplanır). `db-roles.toml` değişmez (`test_db_roles_file_matches_code`). `db_roles.py:98` `tables_in` çağırır | docs/08 (varsa db rolleri paragrafı) |
+| P2 | ops günleri UTC; `db_roles` ops-api `main ∪ cli` | `apps/ops_api/api/ops.py`, `scripts/db_roles.py`, `tests/test_openbao_config.py` ya da `tests/db/test_module_roles.py` (yeni test) | `ops.py`'de `date.today()` 0, yerine `datetime.now(UTC).date()`. `ENTRIES` değeri giriş noktası demeti; ops-api `("apps.ops_api.main", "apps.ops_api.cli")`; test: türetilen ops-api kümesi iki girişin `reachable` birleşiminin `modules_of`'u (kodla hesaplanır). `db-roles.toml` değişmez (`test_db_roles_file_matches_code`); değişseydi ve bir sürece rol eklense `security` danışılırdı (ek 5 madde 3) | docs/08 (varsa db rolleri paragrafı) |
 | P3 | `avatar_image.py` strict: `ImageOps.fit` | `modules/studio/adapters/avatar_image.py`, `backend/pyproject.toml` (strict satırı + yorumdaki dosya listesi 4 → 3), `backend/tests/baselines/pyright_standard.json` (bağlı, test-engineer), avatar testi (`tests/modules/studio/`) | strict'te 0 hata (`test_type_checking`, `test_every_file_is_standard_baseline_or_strict`). Davranış testi: en / boy oranı farklı, iki renkli görsel → çıktı `OUTPUT_SIDE`², WebP, ortadan kırpılmış (kenar piksel renkleri), meta veri yok | — |
 | P4 | Platform testlerinin `noqa`'ları | `tests/contracts/{platform,studio,conversations,evaluation,inference,marketplace,core}/fakes/__init__.py` (`X as X`, 62 satır), `tests/modules/conversations/test_agent_client.py:135,144`, `tests/portal_api/api/test_ops_api.py:411,466` (E731, DTZ011), `modules/studio/adapters/avatar_icons.py:1` (dosya düzeyi E501'e gerekçe: SVG yol verisi) | ilgili `tests/contracts/<m>`; `git grep -n "noqa: F401$" -- backend/tests/contracts/{platform,studio,conversations,evaluation,inference,marketplace,core}` 0 | — |
-| P5 | DZ6 studio göçü ve varsayılanlar (V3'ten sonra) | `migrations/versions/<n>_dz6_voice_id.py`, `modules/studio/contract/definition.py:80,129`, `apps/shared/api/templates.py:45`, `modules/inference/adapters/litellm_deployments.py:15`, `tests/db/test_dz6_voice_id_migration.py`, `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` (bağlı) | Göç testi: ses kanallı taslak + sürüm + eşleşen `eval_runs` satırı → yükseltmeden sonra tanım `default`, sürüm satırı değişmez tetikleyicisi yeniden açık (`UPDATE` reddedilir), son değerlendirme taslakla hâlâ eşleşir (`fingerprint` yeniden hesaplanarak karşılaştırılır); eşleşmeyen özet değişmez; downgrade geri; upgrade → downgrade → upgrade (fikstür). Göç başı: `alembic heads` tek baş. SG | docs/02 (tanım JSON notu) |
+| P5 | DZ6 studio göçü ve varsayılanlar (V3 ve V3'ün reviewer incelemesinden sonra; K1, K7; D1 madde 4) | `migrations/versions/<n>_dz6_voice_id.py`, `modules/studio/contract/definition.py:80,129`, `apps/shared/api/templates.py:45`, `modules/inference/adapters/litellm_deployments.py:15`, `tests/db/test_dz6_voice_id_migration.py`, `tests/modules/studio/test_dependencies.py:105`, `tests/portal_api/api/test_assistant_levels_api.py:210`, `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` (bağlı) | Göç testleri (her biri yükseltme öncesi ve sonrası, beklenen özetler testte `fingerprint` / `digest` ile hesaplanır): **(i)** yayındaki ses kanallı asistanda göçten sonra `has_unpublished_changes` False kalır (sürüm sütunu yeniden hesaplandı); **(ii)** görev otonomi kapısı (`task_gate`) göçten önce ve sonra aynı değerlendirmeyi bulur (`latest_done_matching(published_fingerprint)`); **(iii)** bekleyen `assistant_publish` ve `task_autonomy` istekleri göçten sonra onaylanabilir (`change_request_stale` yok; K7); **(iv)** saklı değeri eski tanımdan hesaplanana eşit olmayan özet değişmez; **(v)** `eval_runs.draft` kopyası yeni değerde; **(vi)** saklı JSON'unda `voice` anahtarı olmayan tanım örneği dokunulmadan kalır (denetmen önerisi); **(vii)** sürüm satırının değişmez tetikleyicisi göçten sonra açık (`UPDATE` reddedilir); **(viii)** `audit_log` satır sayısı ve içeriği değişmez; downgrade geri; upgrade → downgrade → upgrade (fikstür). Göç başı: `alembic heads` tek baş. SG | docs/02 (tanım JSON ve göç notu) |
 | P6 | Ruff `DTZ` (K5 b; bütün DTZ düzeltmelerinden sonra: P2, P4, V2, G2, Q1, O1, T3) | `backend/pyproject.toml` (`select`'e `DTZ`) | BG; `ruff check --select DTZ` üç kapsamda 0 | — |
 
 ### Hat G — agent-engineer
@@ -347,7 +393,7 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 | # | İş | Dosyalar | Kabul ve test | Belge |
 |---|---|---|---|---|
 | G1 | Webhook teslimcisi ayrı dosya (A1'den sonra) | `apps/agent_service/{webhook_worker.py,wiring/infra.py,wiring/webhooks.py}`, `infra/openbao/db-roles.toml` (bağlı, devops; ADR-098 ek 5) | İlk iş: tüketici taraması HEAD'de (`build_webhook_deliverer` tek tüketici). `python -m scripts.db_roles toml` farkı yalnızca `webhook-worker` satırı ve değeri `derive()`'ın çıktısı (`test_db_roles_file_matches_code`); `tests/modules/harness` webhook testleri, `tests/agent_service`. `webhooks.py` `infra.py`'yi içe aktarmaz (testte `reachable("apps.agent_service.webhook_worker")` `wiring/infra.py`'yi içermez) | docs/08 › webhook-worker satırına sunucu notu yok (dağıtım notu teslimde) |
-| G2 | Agent `noqa` / DTZ | `modules/harness/services/run_service.py:374` (E501), `catalog/skills/pdf-report/scripts/report.py` (`plt.switch_backend("Agg")`, içe aktarmalar başta), `tests/modules/harness/{test_agent_runner.py,test_runs.py}` (E402: içe aktarma başa), `tests/contracts/sandbox/test_sandbox_domains.py:119`, `tests/modules/harness/test_long_memory.py:173`, `tests/portal_api/api/test_tasks_api.py:168` (E731), `tests/contracts/{harness,sandbox}/fakes/__init__.py` (`X as X`), `tests/modules/harness/{test_harness.py:205,test_prompt_layers.py:43}` (DTZ001: dilimli `datetime`) | `tests/modules/{harness,sandbox}`, `tests/contracts/{harness,sandbox}`; `report.py`: adımın ilk işi depo dışında (oturumun geçici dizininde) matplotlib ile ekransız ortamda `switch_backend("Agg")` sonrası PNG üretimini denemek, sonuç rapora; `uv run --frozen ruff check --config pyproject.toml ../catalog/skills/pdf-report` 0 | — |
+| G2 | Agent `noqa` / DTZ | `modules/harness/services/run_service.py:374` (E501), `catalog/skills/pdf-report/scripts/report.py` (`plt.switch_backend("Agg")`, içe aktarmalar başta; `:108` DTZ011 → `datetime.now(UTC).date()`, denetmen önerisi), `tests/modules/harness/{test_agent_runner.py,test_runs.py}` (E402: içe aktarma başa), `tests/contracts/sandbox/test_sandbox_domains.py:119`, `tests/modules/harness/test_long_memory.py:173`, `tests/portal_api/api/test_tasks_api.py:168` (E731), `tests/contracts/{harness,sandbox}/fakes/__init__.py` (`X as X`), `tests/modules/harness/{test_harness.py:205,test_prompt_layers.py:43}` (DTZ001: dilimli `datetime`) | `tests/modules/{harness,sandbox}`, `tests/contracts/{harness,sandbox}`; `report.py`: adımın ilk işi depo dışında (oturumun geçici dizininde) matplotlib ile ekransız ortamda `switch_backend("Agg")` sonrası PNG üretimini denemek, sonuç rapora; `uv run --frozen ruff check --config pyproject.toml ../catalog/skills/pdf-report` 0 | — |
 | G3 | Görev testlerinde fikstür içe aktarmaları (T3'ten sonra) | `tests/portal_api/api/test_task_{autonomy,full_autonomy,triggers,result_email}_api.py`, `test_action_approvals_api.py`, `test_tasks_api.py` (`scheduler` tanımı kalkar) | F811 0, gerekçeli F401 fikstür satırları 0 (bu dosyalarda); testler yeşil | — |
 
 ### Hat V — voice-engineer
@@ -356,8 +402,8 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 |---|---|---|---|---|
 | V1 | `voice/contract` açık liste + `__all__` (F403) | `modules/voice/contract/__init__.py` | İlk iş: dışarıdan içe aktarılan 70 adın HEAD ölçümü (Bugün yöntemiyle). Açık liste: alt dosyaların kendi tanımları + `values` enum'ları; düşen yalnızca başka modülden / stdlib'den gelen adlar (rapora liste). 70 ad içe aktarılabilir (tam takım); ruff F401 / pyright strict temiz | — |
 | V2 | Ses çağrı listesi kurum günü; voice-agent bastırması; voice testleri | `apps/portal_api/api/voice/calls.py`, `apps/portal_api/wiring/voice.py` (saat sağlayıcısı), `tests/portal_api/api/test_voice_calls_api.py`, `tests/contracts/voice/{test_calls.py,fakes/__init__.py,fakes/call_insights.py}`, `infra/voice-agent/{pyproject.toml,agent/services.py}` | `_range` varsayılan bitişi `tenant_today(tz, now())`. Test: saat UTC 21:30 sabit, kurum dilimi `Europe/Istanbul` → varsayılan bitiş `zoneinfo` ile hesaplanan ertesi gün (beklenen testte hesaplanır). voice-agent `select`'e `BLE`, `RUF100`; `services.py:332` bastırması gerekçesiyle kalır ya da §4.2.6'ya göre ele alınır (`noqa` ölü değil: kaldırınca VG kırmızı olmalı). Voice sahteleri `X as X`, E731, DTZ011 ×6 | — |
-| V3 | DZ6 genişlet (F1, O3, A1'den sonra; ai-quality danışılır; public-api-engineer onayı) | `modules/voice/{contract/values.py,contract/core.py,contract/batches.py,contract/calls.py,domain/batches.py,domain/call_analysis.py,domain/voices.py,adapters/pg_call_insights.py,services/batch_service.py,services/design_service.py,api/public.py,api/batch_schemas.py}`, `apps/portal_api/api/voice/{calls,design,studio,library}.py`, `catalog/voices/*.yaml` (`varsayilan.yaml` → `default.yaml`), `infra/voice-agent/agent/session.py`, göç N, göç testi, voice testleri, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı) | Enum'lar eski ∪ yeni değer (`Literal` / şema genişler), kod yalnızca yeniyi yazar ve döner; `WeekOut` yeni alanlar `int | None = None`, eski alanlar kalır; dış istekte `voice="varsayilan"` → `default` (§15 madde 35). Göç N testi: eski değerli satırlar yeni değere, CHECK ikisini de kabul eder, downgrade geri. Model ayrıştırma testi: yeni değerler kabul, tanınmayan → `not_applicable`. Beklenen değer kümeleri enum üyelerinden. SG + VG | docs/02 (CHECK) |
-| V4 | DZ6 daralt (F2'den sonra) | aynı sözleşme / şema dosyaları, göç N+1, göç testi, bağlı üretilen dosyalar | Enum'lar yalnızca yeni; `WeekOut` eski alanlar kalkar, yeni alanlar `int`; göç N+1: eski değer eklenemez, downgrade genişletir. SG | docs/02 |
+| V3 | DZ6 genişlet (F1 ve F1'in reviewer incelemesinden, O3 ve A1'den sonra; ai-quality danışılır; public-api-engineer onayı; commit'ten sonra bağımlı adımlardan önce reviewer) | `.claude/agents/public-api-engineer.md:163` (yalnızca yol `catalog/voices/varsayilan.yaml` → `catalog/voices/default.yaml`; ADR-098 ek 5 madde 5, iletide `Anayasa metni:` satırı), `modules/voice/{contract/values.py,contract/core.py,contract/batches.py,contract/calls.py,domain/batches.py,domain/call_analysis.py,domain/voices.py,adapters/pg_call_insights.py,services/batch_service.py,services/design_service.py,api/public.py,api/batch_schemas.py}`, `apps/portal_api/api/voice/{calls,design,studio,library}.py`, `catalog/voices/*.yaml` (`varsayilan.yaml` → `default.yaml`), `infra/voice-agent/agent/session.py`, göç N, göç testi, voice testleri, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı) | Enum'lar eski ∪ yeni değer (`Literal` / şema genişler), kod yalnızca yeniyi yazar ve döner; `WeekOut` yeni alanlar `int | None = None`, eski alanlar kalır; dış istekte `voice="varsayilan"` → `default` (§15 madde 35). Göç N testi: eski değerli satırlar yeni değere, CHECK ikisini de kabul eder, downgrade geri. Model ayrıştırma testi: yeni değerler kabul, tanınmayan → `not_applicable`. Beklenen değer kümeleri enum üyelerinden. SG + VG | docs/02 (CHECK) |
+| V4 | DZ6 daralt (F2'den sonra; commit'ten sonra F3 ve X1'den önce reviewer) | aynı sözleşme / şema dosyaları, göç N+1, göç testi, bağlı üretilen dosyalar | Enum'lar yalnızca yeni; `WeekOut` eski alanlar kalkar, yeni alanlar `int`; göç N+1: eski değer eklenemez, downgrade genişletir. SG | docs/02 |
 
 ### Hat I, R — integrations-engineer, rag-engineer
 
@@ -370,15 +416,15 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 
 | # | İş | Dosyalar | Kabul |
 |---|---|---|---|
-| T1 | Tek tablo algılayıcısı (D4) | `backend/tests/{test_modules.py,arch_rules.py,test_architecture.py}` | Yeni test yeşil; kırmızı örnek `tables_in` ile yakalanır (yorumdaki `SELECT ` yanlış pozitif vermez, örnek ayrıca ölçer); `git grep -n "SHARED_SQL\|shared_sql" -- backend` 0 |
 | T2 | Sözleşme testlerinin yalıtımı (D6) | `backend/tests/contracts/conftest.py` (gerekirse `world.py`) | `uv run pytest -q tests/db tests/contracts/conversations` 0 başarısız; iki dizin ayrı ayrı da yeşil; tam takım yeşil |
-| T3 | Paylaşılan fikstürler `conftest.py`'ye; kalan test `noqa`'ları | `tests/portal_api/api/conftest.py` (`scheduler`; platform-engineer danışılır), `tests/live/{conftest.py,test_assistant_health_live.py,test_agent_spend_live.py}` (`tenant_key`), `tests/db/test_ingest_jobs.py:83` (E731), `tests/contracts/world.py:46`, `tests/test_pip_audit_ignore.py` (DTZ) | Fikstür conftest'te; aynı adlı modül fikstürü varken testler yeşil (G3 sonra siler); `uv run pytest --collect-only -q tests/live` 0 |
+| T3 | Paylaşılan fikstürler `conftest.py`'ye; kalan test `noqa`'ları (commit'ten sonra G3'ten önce reviewer) | `tests/portal_api/api/conftest.py` (`scheduler`; platform-engineer danışılır), `tests/live/{conftest.py,test_assistant_health_live.py,test_agent_spend_live.py}` (`tenant_key`), `tests/db/test_ingest_jobs.py:83` (E731), `tests/contracts/world.py:46`, `tests/test_pip_audit_ignore.py` (DTZ) | Fikstür conftest'te; aynı adlı modül fikstürü varken testler yeşil (G3 sonra siler); `uv run pytest --collect-only -q tests/live` 0 |
+| T4 | DZ6 ortak fikstür satırı (V3'ten sonra) | `backend/tests/fixtures/db.py:233` (`voice_syntheses` tohumu `'varsayilan'` → `'default'`) | Tohum satırını okuyan testler (`tests/portal_api/api/test_voice_detect_api.py` vb.) yeşil; `git grep -n varsayilan -- backend/tests/fixtures` 0 |
 
 ### Hat F — frontend-engineer
 
 | # | İş | Dosyalar | Kabul | Görsel |
 |---|---|---|---|---|
-| F0 | Rol etiketleri (D2; K5 c; A1'den sonra) | `src/lib/roles.ts` (yeni), `src/features/users/roles.ts`, `src/features/analytics/components/users-panel.tsx`, ilgili testler, `.claude/skills/{frontend-gates,review-format}/SKILL.md` (yalnızca `lib/roles.ts` geçen cümleler; metin `SON-anayasa.md` § 10e, § 10f'te onaylı, iletide `Anayasa metni:` satırı; `test_paths_exist` yolun doğduğu commit'i ister) | `ROLE_INFO` `enumMap(roleValues)`; `users-panel.tsx`'te rol anahtarı 0; davranış testi: kullanıcı tablosu ve analitik kullanıcı paneli aynı etiketi gösterir (etiket `ROLE_INFO`'dan okunur). FG | analitik kullanıcı paneli ve kullanıcılar sayfası 1440×900 |
+| F0 | Rol etiketleri (D2; K5 c; **A1'e bağlı**: A1 commit'inden sonra başlar) | `src/lib/roles.ts` (yeni), `src/features/users/roles.ts`, `src/features/analytics/components/users-panel.tsx`, ilgili testler, `.claude/skills/{frontend-gates,review-format}/SKILL.md` (yalnızca `lib/roles.ts` geçen cümleler; metin `SON-anayasa.md` § 10e, § 10f'te onaylı, iletide `Anayasa metni:` satırı; `test_paths_exist` yolun doğduğu commit'i ister) | `ROLE_INFO` `enumMap(roleValues)`; `users-panel.tsx`'te rol anahtarı 0; davranış testi: kullanıcı tablosu ve analitik kullanıcı paneli aynı etiketi gösterir (etiket `ROLE_INFO`'dan okunur). FG | analitik kullanıcı paneli ve kullanıcılar sayfası 1440×900 |
 | F1 | DZ6 yeni değer satırları (ek 3 adım 1) | `features/analytics/{calls.ts,components/call-detail.tsx,components/calls-list.tsx}`, `features/voice/components/{batch-status-parts,tts-panel,voice-design-panel,voice-library-panel}.tsx`, `src/locales/en/*` | `enumMap` satırları ve elle haritalara yeni anahtarlar (bekleyen satır; S18b raporu beklenen); çeviri karşılıkları. FG | — |
 | F2 | DZ6 değişmez başvurular yeniye (V3'ten sonra; ek 3 kaldırma adım 1) | `routes/_app/-analytics/{calls-page,calls-list-page}.tsx`, `features/analytics/calls.ts` (`weekly` yeni alanlar), `components/voice-chart-parts.tsx`, `features/voice/{api.ts,components/voice-design-panel.tsx}`, `lib/voice.ts`, testler (`calls.test.ts`, `calls.test.tsx`, `schemas.test.ts`, `examples.test.ts`) | enum-trial listesi (Bugün § 1) ve duygu `git grep` listesi kapanır; elle `"kadin" \| "erkek"` tipi üretilen tipe bağlanır. FG | çağrı analitiği sayfası, görüşme listesi, ses tasarımı 1440×900 ve 390×844 |
 | F3 | DZ6 eski satırları sil (V4'ten sonra; ek 3 adım 3) | F1 dosyaları, `src/locales/en/*`, `lib/enum-map.test.ts` (örnek değerler İngilizce) | `git grep` Türkçe değer listesi (Bugün § 1) `frontend/src`'de 0 (çeviri anahtarları hariç); `MOOD_TONE` `enumMap` + `lookup`, 3 `as` kalkar. FG | — |
@@ -386,7 +432,7 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 | F4b | `as`: `lib/`, `components/` (ui hariç), `app/` | 23 + 11 + 1 yer | ilgili vitest; kalan izinler gerekçeli. FG | sohbet, avatar, tema / dil seçici 1440×900 |
 | F4c | `as`: `features/mcp` | 19 yer | `vitest run src/features/mcp`; FG | MCP bağlantı formu, araç kuralı düzenleyici 1440×900 ve 390×844 |
 | F4d | `as`: `features/analytics`, `routes/` (F3'ten sonra) | 11 + 13 yer | FG | analitik, ayarlar, operatör kurum sayfası 1440×900 |
-| F4e | `as`: kalan özellikler (F3'ten sonra) | 27 yer | FG; sonunda `eslint-suppressions.json` boş | görev formu, değerlendirme, koruma kuralları 1440×900 |
+| F4e | `as`: kalan özellikler (F3'ten sonra); bastırma dosyasının kaldırılması | 27 yer, `frontend/eslint-suppressions.json` (silinir), `frontend/eslint.config.js:32–33` (yorum: taban yok, ADR-094 ek 10) | FG; dosya yok (`test -e frontend/eslint-suppressions.json` 1); `npm run lint` dosyasız 0 | görev formu, değerlendirme, koruma kuralları 1440×900 |
 
 ### Hat Q, O, X — ai-quality, devops, public-api-engineer
 
@@ -398,7 +444,7 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 | O3 | devops | Bakım penceresi işareti (V3'ten önce) | `infra/host/maintenance-required` | Tek satır gerekçe ("SON/DZ6 değer göçleri"); `tests/test_update_plan.py` yeşil |
 | O4 | devops | Arq belge düzeltmesi (Bugün § 9) | `docs/01-mimari.md`, `docs/04-yerel-gelistirme.md`, `docs/11-kisitlar.md`, `docs/18-hesaplar-ve-parolalar.md`, `docs/03-api-sozlesmesi.md:760–763` (platform-engineer danışılır: değerlendirme paragrafı) | Her düzeltilen cümlenin kaynağı (dosya:satır) commit iletisinde; `git grep -n -i "\barq\b" -- docs/0*.md docs/1[18]*.md` yalnızca tarihçe satırları |
 | O5 | devops | Çalışma kopyası ve dal (commit'siz, O4'ten sonra; TL "dalı sonra") | `git worktree remove .claude/worktrees/silly-goldstine-f7e11f`, `git branch -D claude/silly-goldstine-f7e11f` | Rapor (girmemiş commit a0aa388b'nin içeriği O4'e alındı) → silme; `git worktree list` yalnızca ana kopya. İzlenmeyen `evals/reports/2026-10-16-harness.md`, `hazir-sesler/` dokunulmaz |
-| X1 | public-api-engineer | DZ6 duyurusu (V4'ten sonra) | docs/03 › `### Dış sözleşme değişiklikleri` (bölüm adı ve DZ6 satırları), `/v1/audio/*` bölümleri, örnek istemci (`voice="default"`) | Her değişen dış değer tabloda (eski → yeni, uç, geçiş: "istekte bir sürüm eşanlamlı" / "yanıtta hemen"); örnek istemci yeni değerle |
+| X1 | public-api-engineer | DZ6 duyurusu (V4 ve V4'ün reviewer incelemesinden sonra) | docs/03 › `### Dış sözleşme değişiklikleri` (bölüm adı ve DZ6 satırları), `/v1/audio/*` bölümleri, örnek istemci (`voice="default"`); bölüm adını anan `.claude` satırları: `planner.md:106`, `public-api-engineer.md:32,111,123`, `review-format/SKILL.md:87` (metin `SON-anayasa.md` § 10g'de onaylı; iletide `Anayasa metni:` satırı) | Her değişen dış değer tabloda (eski → yeni, uç, geçiş: "istekte bir sürüm eşanlamlı" / "yanıtta hemen"); örnek istemci yeni değerle |
 
 ### K3 kararı (bölme yok)
 
@@ -408,13 +454,13 @@ koşullu bölme tasarımı (V5, G4, G5, I2, T4 → P7 → T5) plandan çıktı; 
 ## Sıra ve paralellik (tek aşama)
 
 ```text
-Tasarım kapısı UYGUN ─┬─► A1 ─┬─► G1, F4a, P6, V3 (A1'e bağlı olanlar)
-                      │       └─► yönetici kapanış kararı ve hat sonu reviewer YALNIZCA A1 commit'inden sonra
-                      ├─► P1 ─► T1 ─► P2 ─► P3 ─► P4 ──────────────┐
+Tasarım kapısı UYGUN ─┬─► A0 ─► A1 ─┬─► G1, F0, F4a, P6, V3 (A1'e bağlı olanlar)
+                      │             └─► yönetici kapanış kararı ve hat sonu reviewer YALNIZCA A1 commit'inden sonra
+                      ├─► P1 ─► P2 ─► P3 ─► P4 ────────────────────┐
                       ├─► G2 ─► G3 (T3'ten sonra); G1 (A1'den sonra) │
                       ├─► V1 ─► V2 ─┐                              │
-                      ├─► F0 ─► F1 ─┼─► O3 ─► V3 ─► P5 ─► F2 ─► V4 ─► F3 ─► F4d, F4e ─► X1
-                      │             │          └─► O2               │
+                      ├─► F1 ─[r]──┼─► O3 ─► V3 ─[r]─► P5 ─[r]─► F2 ─► V4 ─[r]─► F3 ─► F4d, F4e ─► X1
+                      │             │          └─[r]─► O2, T4       │
                       ├─► T2, T3                                   ├─► P6 (bütün DTZ düzeltmelerinden sonra)
                       ├─► I1, R1                                   │
                       ├─► O1 ─► Q1 ────────────────────────────────┘
@@ -442,6 +488,8 @@ Hatlar bitince ─► A2 ─► reviewer toplu (hat başına) ─► teslim kap�
   | `docs/03-api-sozlesmesi.md` | O4 (:760–763), X1 (ses ve değişiklik bölümleri) | farklı bölümler; O4 önce |
   | `docs/02-veri-modeli.md` | V3, V4, P5 | sırayla (göç sırası) |
   | `infra/voice-agent/*` | V2, V3 | aynı sahip, sırayla |
+  | `.claude/agents/public-api-engineer.md` | V3 (:163 yol), X1 (:32,111,123 bölüm adı), A2 (:161–168 paragraf) | sırayla; her biri yalnızca kendi satırları |
+  | `.claude/skills/review-format/SKILL.md` | F0 (:77), X1 (:87) | farklı satırlar; sırayla |
 
 - **Göç başı:** önce voice-engineer (V3: N, V4: N+1), sonra platform-engineer (P5) — P5 V3'ten sonra yazılır ama V4'ten
   önce commit'lenirse `down_revision` V3'ün göçüne bağlanır, V4'ün göçü P5'inkine. Her göç commit'inde
@@ -449,49 +497,39 @@ Hatlar bitince ─► A2 ─► reviewer toplu (hat başına) ─► teslim kap�
 - **Türetilen dosyalar (önceden sayıldı):** `db-roles.toml` yalnızca G1'de değişir (bir satır); P2 değiştirmez.
   OpenAPI / üretilen tipler: V3, P5, V4 (portal; P5'te ops da). Öteki adımlar `gen:api` sonrası farkın 0 olduğunu
   gösterir, commit'e koymaz. `pyright_standard.json` yalnızca P3. `eslint-suppressions.json` F3, F4a–F4e.
-- **Reviewer:** hat sonunda toplu (A1 kuralı). DZ6 hattında ayrıca public-api-engineer onayı (V3, V4, X1), ai-quality
+- **Reviewer:** hat sonunda toplu (A1 kuralı); sahipler arası zincir noktalarında (`[r]`) bağımlı adımdan önce. DZ6 hattında ayrıca public-api-engineer onayı (V3, V4, X1), ai-quality
   danışması (V3 talimat), security danışması G1 (rol daralması; BK'de security `cli ⊆ ops-api`'yi ölçmüştü).
 - **Teslim kapısı:** A1–A2 ve bütün kod adımları bitince tek kapı. O5 kapıdan bağımsız.
 - **A1 öncesi:** A1 commit'lenene kadar yönetici kapanış kararı verilemez, reviewer commit başına inceler; A1'e bağlı
-  adımlar (G1, F4a, P6, V3) başlamaz.
+  adımlar (G1, F0, F4a, P6, V3) başlamaz. `[r]` = sahipler arası zincir noktası: reviewer bağımlı adım başlamadan
+  inceler (İlke).
 
-## Anayasa / ADR etkisi (metin `docs/planlar/SON-anayasa.md`, sürüm 1)
+## Anayasa / ADR etkisi (metin `docs/planlar/SON-anayasa.md`, sürüm 2)
 
-1. **ADR-098 ek 5 — kapalı listeye kalem:** `infra/openbao/db-roles.toml`'da `python -m scripts.db_roles toml`'un
-   koddan türettiği satırlar; kaynağı değiştiren sahibin commit'ine girer, sahip devops danışılır, ileti satırı
-   `Bağlı dosya: infra/openbao/db-roles.toml (sahip: devops, danışıldı)`. team-workflow › Kaynağa bağlı dosyalar.
-2. **ADR-098 ek 5 — `TL istisnası:` satırı:** kapalı listede olmayan başka sahipli dosyaya TL'nin tek seferlik yazılı
-   kararıyla dokunulduğunda `TL istisnası: <YYYY-AA-GG> — "<söz>" — <yol> (sahip: <rol>, danışıldı; kayıt
-   docs/denetim/<kayıt>.md)`. "Bağlı dosya" etiketi yalnızca kapalı liste için. team-workflow › Kayıt ve trailer.
-3. **ADR-098 ek 5 + ANAYASA §10 — yönetici kapanış kararı (TL 2026-11-25):** TL yazılı olarak bir plan için yetki
-   verirse yönetici, planın kapsamı içinde, dış yüzeyi, davranışı, veriyi, bağımlılığı ve anayasayı değiştirmeyen
-   kapanış kararlarını (ör. iç dosya / yardımcı adı, hat içi sıra, planın izin verdiği eşdeğer seçenekler arasında
-   seçim) verir; her karar `docs/denetim/<tarih>-yonetici-karar-<kod>.md`'ye yazılır ve TL'ye raporlanır. Plan dışına
-   çıkmayı, kapı atlatmayı ve denetmen kararını yorumlamayı yetkilendirmez. §10 "yetki devri yoktur" cümlesine bu
-   sınırlı istisna eklenir.
-4. **ADR-098 ek 5 — hat sonu toplu reviewer (TL 2026-11-25):** team-workflow › Akış madde 7: reviewer her commit'te
-   değil, hattın (aynı sahibin paralel iş kolu) sonunda o hattın commit'lerini birlikte inceler; veto alanı ve dış
-   yüzey onayı commit başına kalır. §10 adım 7 metni zaten commit başı demiyor; değişmez.
-5. **ADR-098 ek 5 — K19 kalıcı:** kodu taşıyan / bölen her commit `.claude` yol ve çapa başvurusunu aynı commit'te
-   günceller (BK A1 eki § 0 metni, "BK'de" sınırı kalkar). team-workflow.
-6. **ADR-099 — dış HTTP API değişiklik kuralı (K1; §17 satır 12'yi kapatır):** (a) her dış hata kodu, durum ya da değer
-   değişikliği docs/03 `### Dış sözleşme değişiklikleri` tablosuna satır; (b) yanıt tarafında yeni değer hemen (ADR-095
-   ilkesi); (c) istek tarafında kaldırılan / yeniden adlandırılan değer bir sürüm eşanlamlı kabul edilir, §15'e
-   kaldırma koşuluyla geçiş kodu olarak yazılır; (d) gövde biçimi değişikliği yol sürümü (`/v2`) ister, ayrı ADR;
-   sahibi public-api-engineer. Geri dönüş koşulu: dış istemci sayısı / sözleşmesi (SLA) sürüm başlığı isterse.
-   ANAYASA §15'e madde 35 (DZ6 ses kimliği eşanlamlısı, kaldırma koşulu).
-7. **ADR-094 ek 10 (K2):** `no-unsafe-type-assertion` `components/ui/**`'da kapalı (shadcn); satır içi izin
-   bastırması `izin (ADR-094 ek 10): <gerekçe>` etiketiyle, tavan ≤ 8 ve dosya listesi (`lib/api-client.ts`,
-   `lib/enum-map.ts`, `lib/i18n.ts`, `lib/voice-call/transport.ts` … F4b sonunda kesinleşir; tavan aşılamaz);
-   `eslint-suppressions.json` boşalır. §15.32 ve ADR-094 ek 9 madde 1–2 notu.
-8. **ADR-094 ek 11 (K5 b):** ruff `DTZ` seçimi, §4.2 tablosunda "saat dilimi değişmezi" satırına "süreç saatinden gün
-   yok (`DTZ`)" eklenir.
-9. **Metin netleştirmeleri:** §4.2 tablosu "Rol adıyla karar yok" satırı ve `frontend-gates`:148, `review-format`:77:
-   "rol adı değişmeziyle **karşılaştırma** yalnızca `features/users/roles.ts`'te; etiket haritası `lib/roles.ts`'te"
-   (K5 c). `pyright_standard` için §15.32 cümlesi (4 → 3, K4).
+A1 (TL onaylı tek commit; A0 kaydından sonra):
+1. **ADR-098 ek 5** — (1) yönetici kapanış kararı: TL'nin sözüyle yazılı yetki, tanım, sınırlar (§6 hazır çözüm seçimi,
+   kabul ölçütü ve test planı, sahiplik ve istisnaları, anayasa / `.claude` metninde geçen ad ve yol dahil dışarıda),
+   kayıt ve commit iletisinde `Yönetici kararı:` satırı; (2) hat sonu toplu reviewer, sahipler arası zincirde bağımlı
+   adımdan önce; (3) `db-roles.toml` kapalı listede, rol genişleten satırda `security` danışması; (4) `TL istisnası:`
+   satırı; (5) K19 kalıcı.
+2. **ANAYASA §10:** "yetki devri yoktur" cümlesine sınırlı istisna; §10 › Kapsam'a `.claude` yol güncellemesi atfı.
+3. **ANAYASA §11 madde 1** ve **`.claude/agents/auditor.md`** teslim kapısı madde 10: `TL istisnası:` ve ek 4–5 atfı.
+4. **ADR-099** (dış HTTP API değişiklik kuralı; gömülü sohbet dahil "dış" tanımı; değişmez kayıt yeniden yazımı her
+   planda TL kararıyla, `audit_log` hariç, bağlı özetlerin tamamı); **ADR-095** madde 5 ve sonuçlarına "[ADR-099 ile
+   değişti]" notu; kural gövdeye **§13 › Uç nokta**'ya; **§17 satır 12** A1'de "Kapandı (SON A1): §13, ADR-099";
+   **§15 madde 35** (DZ6 eşanlamlısı).
+5. **ADR-094 ek 10** (K2, K9): taban sıfırlanır ve dosya silinir; `components/ui` kural dışı; tavan 8 dış sınır izin
+   listesi; "Yama değildir, çünkü …" maddesi; **§4.2 › Kod standardı** "taban girdisini izin listesine taşımak"
+   cümlesine dış sınır istisnası ayrımı.
+6. **ADR-094 ek 11** (K5 b): ruff `DTZ`.
+7. **§4.2 tablo satırları** (backend DTZ, ön yüz `as`, rol karşılaştırması) ve **§15.32**.
+8. **`.claude`**: team-workflow (Akış 7, yönetici paragrafı, kapalı liste, Kayıt ve trailer), frontend-gates (`as`
+   paragrafı), auditor.md; `lib/roles.ts` cümleleri F0'da (§ 10e / 10f), docs/03 bölüm adı cümleleri X1'de (§ 10g).
+9. **`docs/denetim/README.md`**: `-tl-karar-`, `-yonetici-karar-` adlandırmaları ve `TL istisnası:` kaydı (yönetici
+   uygular, metin taslakta).
 
-A2 (kapanış): §17 satır 12 "Kapandı (SON, ADR-099)"; §15.32'de taban hedefleri; `public-api-engineer.md:161–166`.
-`docs/mimari-harita.md`: değişiklik yok (yeni modül / süreç yok; webhook-worker'ın modül rolü haritada yazmıyor).
+A2 (kapanış): §15 giriş paragrafı ve §15.32 sayıları; `public-api-engineer.md:161–168`; `voice-engineer.md:126–128`;
+ADR-094 ek 10 kapanış notu. `docs/mimari-harita.md`: değişiklik yok.
 
 ## Doğrulama
 
@@ -503,7 +541,7 @@ A2 (kapanış): §17 satır 12 "Kapandı (SON, ADR-099)"; §15.32'de taban hedef
   | Ölçüm | Önce | Sonra |
   |---|---|---|
   | Çıplak / izsiz `noqa` (Bugün § 3, kapsam K5 a'ya göre) | 87 (+ 158 test / katalog) | 0; kalanlar yalnızca gerekçeli (`avatar_icons.py` E501, voice-agent BLE001, test `B017`, `test_mcp_provision_api.py` fikstürü) |
-  | `eslint-suppressions.json` | 107 | 0 (K2); izin satırı ≤ 8 |
+  | `eslint-suppressions.json` | 107 | dosya silindi (K2); dış sınır izin satırı ≤ 8 (K9) |
   | `pyright_standard.json` | 4 | 3 (K4 önerisi) |
   | `date.today()` ürün kodu | 3 | 0; `ruff --select DTZ` 0 (K5 b) |
   | `webhook-worker` modül rolleri | 4 | 2 |
@@ -531,6 +569,9 @@ A2 (kapanış): §17 satır 12 "Kapandı (SON, ADR-099)"; §15.32'de taban hedef
 | K4 | `pyright_standard` | "Hepsi kabul (Önerilen)" | `avatar_image.py` `ImageOps.fit` ile strict (4 → 3, P3); kalan üçü standart | tip saplama bağımlılığı; hiçbirini değiştirmemek |
 | K5 | Ölçümde çıkan ekler | "Hepsi kabul (Önerilen)" | (a) test / katalog `noqa`, (b) ruff `DTZ` (ADR-094 ek 11, P6), (c) `lib/roles.ts` (F0), (d) ek Arq satırları (O4) | yalnızca görevdeki liste |
 | K6 | Eski hata kodu adları | "sunumda güncelleme yapmadım." | Sunucu DZ4'lü sürümle güncellenmedi: F5 düştü, § "İleride"de koşullu iş | bu planda silmek |
+| K7 | Bekleyen dört göz özetleri (tasarım kaydı bulgu 1) | "Özetleri de yenile (Önerilen)" | Göç bekleyen isteklerin saklı özetini de aynı kuralla yeniden hesaplar; yalnızca eski tanımdan hesaplanan değere tam eşitse (D1 madde 4, P5 testi iii) | istekleri bayat bırakmak (`change_request_stale`, yeniden istenir) |
+| K8 | T1 (tek tablo algılayıcısı; tasarım kaydı bulgu 2) | "T1'i plandan çıkar (Önerilen)" | T1 ve `tables_in` önerisi düşer; kural ve algılayıcılar bugünkü gibi (D4) | ADR ekiyle kuralı "tablo yok"a çevirmek |
+| K9 | Dış sınır izinleri (en çok 8; anayasa kaydı bulgu 2) | "ADR'de dış sınır istisnası (Önerilen)" | ADR-094 ek 10'a "Yama değildir, çünkü …" maddesi; §4.2 "taban girdisini izin listesine taşımak" cümlesine dış sınır istisnası ayrımı açıkça (`SON-anayasa.md` § 6, § 8d) | yama izni kaydıyla (kaldırma koşullu) almak |
 
 Aşağıdaki sorular gerekçe kaydı olarak kalır.
 
@@ -567,9 +608,11 @@ Aşağıdaki sorular gerekçe kaydı olarak kalır.
 - **K6 — Eski hata kodu adları.** Soru: sunucu DZ4'lü sürümle güncellendi mi? Öneri: güncellendiyse F5 bu planda;
   güncellenmediyse F5 düşer ve kalem K12 (BK) kaydıyla İleride'de kalır.
 
-**Yönetici kapanış kararına bırakılanlar (yalnızca A1 commit'inden sonra; öncesinde TL'ye sorulur; davranış değiştirmez):** yeni dosya ve yardımcı
-adları (`webhooks.py`, `lib/roles.ts`, değer kümesi yüklemi), hat içi sıra, sözleşme testi kurumlarının kısa adları,
-`format.ts` önbellek biçimi.
+**Yönetici kapanış kararına bırakılanlar (yalnızca A1 commit'inden ve A0 kaydından sonra; öncesinde TL'ye sorulur;
+davranış değiştirmez; her biri kayıt ve `Yönetici kararı:` satırıyla):** plan metninde adı verilmemiş yeni yardımcı
+adları (ör. değer kümesi yüklemi, anahtar yürüyücüsü), hat içi sıra (zincir noktaları hariç), sözleşme testi
+kurumlarının kısa adları, `format.ts` önbellek biçimi. `lib/roles.ts` ve `wiring/webhooks.py` plan ve anayasa metninde
+sabit adlardır; listeye girmez.
 
 ## İleride (koşullu; plan kapsamı genişlemez)
 
@@ -597,12 +640,67 @@ adları (`webhooks.py`, `lib/roles.ts`, değer kümesi yüklemi), hat içi sıra
 | harness `__all__` kayması | Bugün § 7 (kodsuz kapanış, kanıtlı) |
 | `build_webhook_deliverer` + db-roles türetimi | D3, G1, ADR-098 ek 5 madde 1 |
 | `db_roles` ops-api `main ∪ cli` (security önerisi) | P2 |
-| `tables_in` tek algılayıcı | D4, T1, P2 |
+| `tables_in` tek algılayıcı | K8: plandan çıktı (D4) |
 | Birlikte kırılan iki test | Bugün § 7, D6, T2 |
 | Eski iki hata kodu adı (koşullu) | K6, § "İleride" |
 | db-roles kapalı listeye; `TL istisnası:`; hat sonu reviewer ve yönetici kararı | A1 madde 1–4 |
 | Arq belge düzeltmesi + dal silme | Bugün § 9, O4, O5 |
 | BK dersleri: kapanış ölçümü, döngü, `.claude` taraması, türetilen dosyalar, plan genişlemesin | Bugün yöntemi, İlke, D2–D4 döngü notları, adım kabullerinde "ilk iş HEAD ölçümü", Sıra › türetilen dosyalar |
 | TL kararı 2026-11-25 (yönetici kapanış kararı, hat sonu reviewer) | A1 (ADR-098 ek 5, §10 istisnası); İlke › "A1 önce gelir"; Sıra › "A1 öncesi" |
-| TL kararları K1–K6 (sürüm 2) | § "TL kararları" tablosu; Durum satırı |
+| TL kararları K1–K6 (sürüm 2), K7–K9 (sürüm 3) | § "TL kararları" tablosu; Durum satırı |
 | BK teslim önerisi: `permission denied` taraması | D3, Doğrulama › Sunucu notu |
+
+## Sürüm 2 → 3
+
+### Şart → madde: tasarım kaydı (`docs/denetim/2026-11-25-son-tasarim.md`, sürüm 2 @ 46ac1301, ŞARTLI UYGUN)
+
+| Bulgu / öneri | Plandaki karşılığı |
+|---|---|
+| 1. DZ6 parmak izi kapsamı (sürüm sütunu, `records.py:68`, `task_gate`, `evaluation_service:151`, `change_requests`, `eval_runs.draft`, `catalog_template_versions`) | Bugün § 1 "Parmak izi kapsamı" tablosu (plan zamanında ölçüldü); D1 madde 4; P5 kabul testleri (i)–(viii); K7 (bekleyen istekler); ADR-099 madde 5 |
+| 2. T1 kural kapsamını ADR'siz değiştiriyor | K8: T1 çıktı (D4, Hat T, P2, İzleme) |
+| 3. V3 `.claude` yolunu kırıyor; `voice-engineer.md:126` | V3 dosya listesi (`public-api-engineer.md:163` yalnızca yol, ek 5 madde 5); A2 (`voice-engineer.md:126–128`; `SON-anayasa.md` § A2) |
+| 4. Hat sonu reviewer DZ6 zincirinde geç kalıyor | İlke › "Sahipler arası zincirde reviewer"; adım satırları (V3, V4, F1, T3, O1 → bağımlıdan önce); sıra şeması `[r]`; ek 5 madde 2 |
+| 5. Backend test tüketicileri sahibiyle | Bugün § 1 "Backend test tüketicileri, sahibiyle" tablosu; P5 (iki platform testi), T4 (ortak fikstür), V3 / V4 (voice testleri) |
+| 6. Yönetici yetkisinin kaynağı ve kapsamı | Üst bilgi "Yönetici kapanış yetkisinin kaynağı"; A0 (TL karar kaydı, § "Ek: TL karar kaydı taslağı"); bırakılanlar listesinden `lib/roles.ts` ve `webhooks.py` çıktı |
+| 7. F0 A1'e bağlı değil | F0 satırı "A1'e bağlı"; sıra şeması (A1 → F0); "A1 öncesi" listesi |
+| 8. "boş ya da silinir"; §15 girişi, `eslint.config.js` yorumu | D5 ve F4e "silinir" (tek yol), F4e'de `eslint.config.js:32–33`; A2'de §15 giriş paragrafı (`SON-anayasa.md` § 12) |
+| Öneri: `report.py:108` DTZ011 | G2 |
+| Öneri: anahtarsız tanım örneği | P5 testi (vi) |
+| Öneri: BK kapanış kararları ve §10 | Bilgi; A1 bundan sonrasını bağlar |
+
+### Şart → madde: anayasa incelemesi (`docs/denetim/2026-11-25-son-anayasa-incelemesi.md`, taslak sürüm 1, ŞARTLI UYGUN)
+
+| Bulgu / öneri | Taslak sürüm 2'deki karşılığı |
+|---|---|
+| 1. `TL istisnası:` §11 ve `auditor.md` ile çelişiyor | `SON-anayasa.md` § 2b (§11 madde 1), § 10h (`auditor.md` madde 10) |
+| 2. Ek 10 ve §4.2 "taban → izin" cümlesi | K9: ek 10 madde 4 "Yama değildir, çünkü …"; § 8d (§4.2 cümlesine ayrım) |
+| 3. T1 için ADR | K8: T1 çıktı; taslakta madde yok |
+| 4. ADR-099 çevresi (`.claude` başvuruları, ADR-095 notu, gövdedeki yer, `audit_log`, bağlı özetler, TL kararı) | § 3 madde 5 (değişmez kayıt: her planda TL kararı, `audit_log` hariç, bağlı özetler tamamı); § 3a (ADR-095 notu); § 4 (§13 › Uç nokta gövde kuralı; §17 satır 12 A1'de "Kapandı"); § 10g (`.claude` bölüm adı, X1'de); § A2 (`voice-engineer.md`) |
+| 5. Yönetici istisnasının dört açıklığı | § 1 madde 1 (c) genişletildi (§6, kabul / test planı, sahiplik, anayasa / `.claude` adları), (d) `Yönetici kararı:` ileti satırı; § 10i (`docs/denetim/README.md` adlandırma) |
+| 6. "Hat" tanımı sahipler arası bağımlılığı görmüyor | § 1 madde 2 (zincir noktasında hat kapanır; geri dönüş koşulu "bulgunun başka sahibin commit'ine taşınması") |
+| 7. db-roles kalemi rolü sessizce genişletebilir | § 1 madde 3 (genişleten satırda `security` danışması, yalnızca komut çıktısı) |
+| 8. §10 › Kapsam koşulsuz | § 2c (§10 › Kapsam'a ek 5 madde 5 atfı) |
+| Öneri: gömülü sohbet "dış" tanımında | § 3 ADR-099 bağlam / madde 1 |
+| Öneri: README `tl-karar-*` | § 10i |
+
+## Ek: TL karar kaydı taslağı (yönetici yazar ve commit'ler; planner `docs/denetim/` yazmaz)
+
+Dosya: `docs/denetim/2026-11-25-tl-karar-son-kapanis.md`. Önerilen iskelet (TL'nin sözü yönetici tarafından aynen
+doldurulur):
+
+```markdown
+# TL kararı — SON: yönetici kapanış yetkisi ve hat sonu reviewer (2026-11-25)
+
+- Plan: `docs/planlar/SON.md` (sürüm 3 ve onu izleyen TL onaylı sürümler); kural: ADR-098 ek 5 madde 1–2
+  (`docs/planlar/SON-anayasa.md` sürüm 2, A1).
+- TL'nin sözü (aynen): "<TL'nin 2026-11-25 sözü: davranışı değiştirmeyen kapanış kararlarını yönetici verir; reviewer
+  hat sonunda toplu inceler>"
+- Kapsam: yalnızca SON planı. Yürürlük: A1 commit'inden sonra; öncesinde kullanılmaz.
+- Sınırlar: ADR-098 ek 5 madde 1 (a)–(e) aynen; plan dışı, kapı, denetmen kararı, dış yüzey, veri, bağımlılık, güvenlik,
+  §6 hazır çözüm seçimi, kabul ölçütü ve test planı, sahiplik ve istisnaları, anayasa ya da `.claude` metninde geçen
+  ad ve yol yetkiye girmez.
+- Kayıt: her karar `docs/denetim/<YYYY-AA-GG>-yonetici-karar-son-<konu>.md`; uygulayan commit iletisinde
+  `Yönetici kararı: docs/denetim/<kayıt>.md`.
+- Reviewer: hat sonunda toplu; sahipler arası zincir noktalarında (SON › İlke) bağımlı adımdan önce.
+```
+
