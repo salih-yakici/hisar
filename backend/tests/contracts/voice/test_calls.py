@@ -1,6 +1,9 @@
 """voice `PgCallLog` (SES S6, S6b; göç 0091, 0092): üst veri, konuşma ölçüleri ve turlar aynı transaction'da; satır ve
 turlar kendi kurumunda görünür (RLS), bitiş nedeni kısıtlı. Saklama: süresi dolan görüşmenin turları ve analiz metni
 silinir, üst veri ve puan kalır; yeni görüşmeye dokunulmaz."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -11,6 +14,13 @@ from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.domain.calls import CallSummary, Turn
 
 TZ = "Europe/Istanbul"            # kurumun saat dilimi: günler bu dilimle (DZ3 A5)
+
+
+def _today() -> date:
+    """Kurumun bugünü (sürecin günü değil): kayıtlar şimdi yazılır, günler kurum diliminde sayılır."""
+    return datetime.now(ZoneInfo(TZ)).date()
+
+
 CALL = CallSummary("destek", 42.4, 3, (210, 400), (900, None), (None, None), "silence", ("budget_exceeded",))
 
 
@@ -129,7 +139,6 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
     """Liste filtrelenir ve sayfalanır, ayrıntı turlarla gelir ve denetim kaydı yazar, özet sayıları doğru; başka
     kurum görmez."""
     import uuid
-    from datetime import date
 
     from modules.platform.adapters.pg_audit import PgAuditLog
     from modules.voice.adapters.pg_call_insights import PgCallInsights
@@ -137,7 +146,7 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
     a, b = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     log, insights = PgCallLog(sessions), PgCallInsights(sessions, PgAuditLog)
-    today = date.today()
+    today = _today()
 
     def call(assistant, duration, errors, user_s, bot_s):
         return CallSummary(assistant, duration, 2, (200, 300), (800, 900), (500, 600), "silence", errors, user_s,
@@ -198,7 +207,6 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
 
 async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
     """S6b öncesi görüşme (tur ve konuşma süresi yok) asistan cevap verdiyse kullanıcı konuşmuş sayılır: huni iç içe."""
-    from datetime import date
 
     from modules.platform.adapters.pg_audit import PgAuditLog
     from modules.voice.adapters.pg_call_insights import PgCallInsights
@@ -208,7 +216,7 @@ async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
     try:
         await log.record(a, "u-5", CallSummary("huni", 9.0, 2, (None, None), (None, None), (None, None), "silence", ()))
         await log.record(a, "u-5", CallSummary("huni", 3.0, 0, (None, None), (None, None), (None, None), "silence", ()))
-        f = (await PgCallInsights(sessions, PgAuditLog).stats(a, date.today(), date.today(), TZ, "huni")).funnel
+        f = (await PgCallInsights(sessions, PgAuditLog).stats(a, _today(), _today(), TZ, "huni")).funnel
         assert (f.started, f.user_spoke, f.answered) == (2, 1, 1)
     finally:
         async with tenant_session(sessions, a) as s:
@@ -218,7 +226,6 @@ async def test_funnel_is_nested_for_calls_without_turns(app_engine, tenants):
 async def test_stage_totals_are_stored_shown_and_averaged(app_engine, tenants):
     """Aşama toplamları (göç 0093): görüşme detayında o görüşmenin toplamı, özette görüşme başına ortalama; toplamı
     olmayan eski görüşme ortalamaya girmez."""
-    from datetime import date
 
     from modules.platform.adapters.pg_audit import PgAuditLog
     from modules.voice.adapters.pg_call_insights import PgCallInsights
@@ -235,7 +242,7 @@ async def test_stage_totals_are_stored_shown_and_averaged(app_engine, tenants):
         assert d.latency_parts == {"endpointing_wait": 300, "pipeline": 40}          # bekleme kırılımı (göç 0095)
         old = await log.record(a, "u-6", base)
         assert (await insights.get(a, old, "denetci")).latency_parts is None
-        v = await insights.stats(a, date.today(), date.today(), TZ, "toplam")
+        v = await insights.stats(a, _today(), _today(), TZ, "toplam")
         assert v.avg_totals == {"stt": 800, "llm": 2000, "tts": 1200}
     finally:
         async with tenant_session(sessions, a) as s:

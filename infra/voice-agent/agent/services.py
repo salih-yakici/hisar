@@ -329,8 +329,8 @@ class DenoiseFilter(BaseAudioFilter):
                     dpdfnet=sherpa_onnx.OfflineSpeechDenoiserDpdfNetModelConfig(model=self._model),
                     num_threads=1, provider="cpu"))
             self._denoiser = sherpa_onnx.OnlineSpeechDenoiser(config)
-        except Exception as exc:  # noqa: BLE001 — filtre yoksa ses filtresiz geçer (görüşme kesilmez)
-            logger.warning(f"voice.denoise_unavailable {type(exc).__name__}")
+        except Exception as exc:  # noqa: BLE001 — filtre yoksa ses filtresiz geçer (görüşme kesilmez; §4.2.6)
+            logger.opt(exception=exc).warning("voice.denoise_unavailable")
             self._denoiser = None
 
     async def stop(self) -> None:

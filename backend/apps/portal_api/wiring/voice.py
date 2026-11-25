@@ -3,6 +3,8 @@ kullanıcının kısa ömürlü portal anahtarıyla (platform `CallKeys`, portal
 Kurum sesleri (S4a): kütüphane yönetimi ve girişsiz rıza akışı; örnekler `voice` kovasında (portal-voice kullanıcısı),
 modelin kayıt defteri `SpeakerRegistry`'den (vLLM-Omni; yerelde yok). Filigran ve seslendirme kaydı (S4b): stüdyo ve
 önizleme de genel API ile aynı servisten geçer."""
+from datetime import UTC, datetime
+from functools import partial
 from uuid import UUID
 
 from fastapi import Depends, Request
@@ -12,6 +14,7 @@ from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.shared.views.days import Clock
 from apps.shared.wiring.transaction import AppState, PgTenantScope
 from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
@@ -203,3 +206,8 @@ def get_voice_limits(request: Request) -> PgTenantLimits:
 def get_call_insights(request: Request) -> CallInsights:
     """Analitik › Sesli görüşmeler (SES S6b): okuma; ayrıntı denetim kaydıyla."""
     return PgCallInsights(request.app.state.sessions, PgAuditLog)
+
+
+def get_call_clock() -> Clock:
+    """Görüşme raporunun saati (BK D3, ANAYASA §7.15): varsayılan bitiş günü bu andan, kurumun diliminde."""
+    return partial(datetime.now, UTC)

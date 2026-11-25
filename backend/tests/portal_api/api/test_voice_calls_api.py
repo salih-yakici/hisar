@@ -2,7 +2,8 @@
 Yalnızca owner / admin; üye 403; başka kurumun görüşmesi 404; ayrıntıyı açan kişi denetime gider; tarih aralığı
 sınırlı; saklama süresi yanıtta."""
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
@@ -13,7 +14,7 @@ from tests.contracts.voice.fakes import FakeCallInsights
 from .conftest import sign_in
 from .test_chat_api import _setup
 
-DAY = date.today() - timedelta(days=2)
+DAY = datetime.now(UTC).date() - timedelta(days=2)
 CALL = CallSummary("destek", 42.0, 3, (200, 300), (800, None), (None, None), "silence", ("stt:x",), 10.0, 20.0, 1,
                    (1200, 1900), (Turn("assistant", "Adınız?", 0), Turn("user", "Ali", 1500)),
                    latency_parts={"endpointing_wait": 300, "sentence_aggregation": 650})
@@ -34,12 +35,29 @@ class Limits:
         return {Limit.VOICE_CALL_RETENTION_DAYS: 30}[limit]
 
 
-def _wire(client):
-    from apps.portal_api.wiring.voice import get_call_insights, get_voice_limits
+def _wire(client, now=None):
+    from apps.portal_api.wiring.voice import get_call_clock, get_call_insights, get_voice_limits
     insights = FakeCallInsights()
     client._transport.app.dependency_overrides[get_call_insights] = lambda: insights
     client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()
+    if now is not None:
+        client._transport.app.dependency_overrides[get_call_clock] = lambda: lambda: now
     return insights
+
+
+async def test_default_end_is_the_tenant_day_not_the_process_day(client, idp, world):
+    """Bitiş verilmezse aralık kurumun bugününde biter: UTC 21:30, İstanbul'da ertesi gündür (BK D3, §7.15)."""
+    tz, now = "Europe/Istanbul", datetime(2026, 3, 9, 21, 30, tzinfo=UTC)
+    insights = _wire(client, now)
+    t = await _setup(client, idp, world)
+    async with world(t.id) as uow:
+        await uow.tenants.set_timezone(tz)
+    tenant_day = now.astimezone(ZoneInfo(tz)).date()
+    assert tenant_day != now.date()
+    assert (await client.get("/voice/calls")).status_code == 200
+    assert (insights.filters[-1].start, insights.filters[-1].end) == (tenant_day - timedelta(days=29), tenant_day)
+    summary = (await client.get("/voice/calls/summary")).json()
+    assert (summary["start"], summary["end"]) == ((tenant_day - timedelta(days=29)).isoformat(), tenant_day.isoformat())
 
 
 async def test_admin_reads_calls_member_cannot(client, idp, world):

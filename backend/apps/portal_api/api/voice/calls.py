@@ -13,7 +13,8 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel, Page, offset_page
 from apps.portal_api.api.voice.detect import people, tenant_timezone
 from apps.portal_api.dependencies import get_scope
-from apps.portal_api.wiring.voice import get_call_insights, get_voice_limits
+from apps.portal_api.wiring.voice import get_call_clock, get_call_insights, get_voice_limits
+from apps.shared.views.days import Clock, tenant_today
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -152,8 +153,9 @@ class CallStatsOut(OutModel):
     retention_days: int
 
 
-def _range(start: date | None, end: date | None) -> tuple[date, date]:
-    end = end or date.today()
+def _range(start: date | None, end: date | None, today: date) -> tuple[date, date]:
+    """Varsayılan bitiş kurumun bugünü (sürecin günü değil); aralık en çok `RANGE_MAX_DAYS` gün."""
+    end = end or today
     start = start or end - timedelta(days=29)
     if start > end or (end - start).days >= RANGE_MAX_DAYS:
         raise AppError("validation_error", 422, f"Tarih aralığı en çok {RANGE_MAX_DAYS} gün, başlangıç bitişten önce")
@@ -177,12 +179,12 @@ async def list_calls(start: date | None = None, end: date | None = None,
                      pg: Page = Depends(offset_page(200)),
                      principal: Principal = Depends(current_principal),
                      insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope),
-                     limits: TenantLimits = Depends(get_voice_limits)):
+                     limits: TenantLimits = Depends(get_voice_limits), now: Clock = Depends(get_call_clock)):
     principal.require(Perm.VOICE_CALLS_VIEW)
-    s, e = _range(start, end)
+    tz = await tenant_timezone(scope, principal)
+    s, e = _range(start, end, tenant_today(tz, now()))
     rows, total = await insights.list(principal.tenant_id, CallFilter(
-        s, e, assistant, end_reason, sentiment, errors, check, check_result, pg.limit, pg.offset),
-        await tenant_timezone(scope, principal))
+        s, e, assistant, end_reason, sentiment, errors, check, check_result, pg.limit, pg.offset), tz)
     names = await people(scope, principal) if rows else {}
     return CallPageOut(items=[CallOut(**_out(r, names)) for r in rows], total=total,
                        retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
@@ -195,11 +197,12 @@ async def call_summary(start: date | None = None, end: date | None = None,
                        check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
                        principal: Principal = Depends(current_principal),
                        insights: CallInsights = Depends(get_call_insights),
-                       limits: TenantLimits = Depends(get_voice_limits), scope: PgTenantScope = Depends(get_scope)):
+                       limits: TenantLimits = Depends(get_voice_limits), scope: PgTenantScope = Depends(get_scope),
+                       now: Clock = Depends(get_call_clock)):
     principal.require(Perm.VOICE_CALLS_VIEW)
-    s, e = _range(start, end)
-    v = await insights.stats(principal.tenant_id, s, e, await tenant_timezone(scope, principal), assistant, check,
-                             check_result)
+    tz = await tenant_timezone(scope, principal)
+    s, e = _range(start, end, tenant_today(tz, now()))
+    v = await insights.stats(principal.tenant_id, s, e, tz, assistant, check, check_result)
     return CallStatsOut.of(
         v, start=s, end=e, latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))

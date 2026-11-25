@@ -189,7 +189,9 @@ class FakeCallInsights:
                  or any(t.role == "user" for t in c["transcript"])]
         answered = [c for c in rows if c["turns"] > 0]
         clean = [c for c in answered if not c["errors"]]
-        avg = (lambda key, i: _avg([c[key][i] for c in rows]))   # noqa: E731
+
+        def avg(key, i):
+            return _avg([c[key][i] for c in rows])
         return CallStatsView(
             calls=len(rows), avg_duration_s=_round(_avg([c["duration_s"] for c in rows])),
             avg_turns=_round(_avg([c["turns"] for c in rows])),
