@@ -1,4 +1,5 @@
 import * as React from "react"
+import { oneOf } from "@/lib/lookup"
 import { isLocalStorageEvent, readLocal, STORAGE_KEYS, writeLocal } from "@/lib/storage"
 
 type Theme = "dark" | "light" | "system"
@@ -21,12 +22,12 @@ const THEME_VALUES: Theme[] = ["dark", "light", "system"]
 
 const ThemeProviderContext = React.createContext<ThemeProviderState | undefined>(undefined)
 
-function isTheme(value: string | null): value is Theme {
+export function isTheme(value: string | null): value is Theme {
   if (value === null) {
     return false
   }
 
-  return THEME_VALUES.includes(value as Theme)
+  return oneOf(THEME_VALUES, value)
 }
 
 function getSystemTheme(): ResolvedTheme {

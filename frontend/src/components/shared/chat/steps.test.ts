@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { ChatStepRef } from "@/lib/chat/types"
-import { stepLabel } from "./steps"
+import { planItems, stepLabel } from "./steps"
 
 const read = (args: Record<string, unknown>) => ({ tool: "get_document", ok: true, arguments: args }) as ChatStepRef
 
@@ -25,5 +25,24 @@ describe("stepLabel", () => {
   it("ad bilinmiyorsa eski etikete düşer", () => {
     expect(stepLabel(read({ document_id: "yok" }), names)).toBe("Bir dokümanın tamamını okudu")
     expect(stepLabel(read({ document_id: "d1" }))).toBe("Bir dokümanın tamamını okudu")
+  })
+})
+
+describe("planItems", () => {
+  it("bilinmeyen JSON'dan plan: dizi değilse null, biçimsiz madde atlanır", () => {
+    expect(planItems(undefined)).toBeNull()
+    expect(planItems({ content: "x" })).toBeNull()
+    expect(
+      planItems([
+        { content: "Ara", status: "completed" },
+        { content: "Yaz", status: "bitti" },
+        { status: "pending" },
+        "metin",
+        { content: "Gönder", status: "pending" },
+      ])
+    ).toEqual([
+      { content: "Ara", status: "completed" },
+      { content: "Gönder", status: "pending" },
+    ])
   })
 })

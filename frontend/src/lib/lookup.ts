@@ -1,7 +1,21 @@
 /**
- * Sunucudan gelen anahtarla etiket / ton haritası araması (S9): harita `as const` ve anahtar kümesi tipli kalır;
+ * Sunucudan ya da tarayıcıdan gelen değerin tipli denetimi (S9; ADR-094 ek 10): `as` yerine tip yüklemi.
+ */
+
+/**
+ * Sunucudan gelen anahtarla etiket / ton haritası araması: harita `as const` ve anahtar kümesi tipli kalır;
  * bilinmeyen anahtar (yeni sunucu değeri) `undefined` döner, çağıran yedeğe düşer.
  */
-export function lookup<M extends object>(map: M, key: string | null | undefined): M[keyof M] | undefined {
-  return key != null && Object.hasOwn(map, key) ? map[key as keyof M] : undefined
+export function lookup<V>(map: Readonly<Record<string, V>>, key: string | null | undefined): V | undefined {
+  return key != null && Object.hasOwn(map, key) ? map[key] : undefined
+}
+
+/** Değer, verilen değer kümesinin bir üyesi mi (seçim / giriş değeri → birleşim tipi). */
+export function oneOf<A extends string>(values: readonly A[], value: string | null | undefined): value is A {
+  return values.some((v) => v === value)
+}
+
+/** Düz nesne mi (dizi ve null değil): bilinmeyen JSON'da alan okumadan önce. */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

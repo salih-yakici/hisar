@@ -6,8 +6,10 @@
  * - Hata gövdesi standart biçimden ApiError'a çevrilir; ham mesaj kullanıcıya gösterilmez,
  *   Türkçe karşılık lib/errors.ts'ten gelir.
  */
+import { z } from "zod"
+
 import { API_BASE } from "@/lib/auth-urls"
-import { ApiError, type ApiErrorBody } from "@/lib/api-error"
+import { ApiError } from "@/lib/api-error"
 
 type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE"
 
@@ -15,6 +17,35 @@ interface RequestOptions {
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
+}
+
+/**
+ * Yanıt gövdesinin çağıranın verdiği (üretilen) tipe bağlandığı tek yer: tip bilgisi derleyiciye sunucu
+ * sözleşmesinden (OpenAPI) gelir, burada doğrulanmaz (ADR-094 ek 10 dış sınır).
+ */
+function fromServer<T>(payload: unknown): T {
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- izin (ADR-094 ek 10): yanıt gövdesi üretilen tipe yalnızca burada bağlanır
+  return payload as T
+}
+
+/** Standart hata gövdesi (docs/03 › Hata biçimi); eksik ya da bozuk alan yok sayılır. */
+const errorBody = z.object({
+  error: z.object({
+    code: z.string().optional().catch(undefined),
+    request_id: z.string().nullable().optional().catch(undefined),
+    details: z
+      .array(z.object({ field: z.string(), issue: z.string() }))
+      .optional()
+      .catch(undefined),
+  }),
+})
+
+/** Başarısız yanıtın gövdesinden ApiError; gövdesiz 502/503/504 proxy arka uca ulaşamadı demektir. */
+function errorFrom(status: number, payload: unknown, requestId: string | null): ApiError {
+  const error = errorBody.safeParse(payload).data?.error
+  // Gövdesiz 502/503/504: proxy arka uca ulaşamadı (servis kapalı / yeniden başlıyor)
+  const fallback = status >= 502 && status <= 504 ? "service_unavailable" : "unexpected_error"
+  return new ApiError(status, error?.code ?? fallback, error?.request_id ?? requestId, error?.details ?? [])
 }
 
 async function apiRequest<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
@@ -36,20 +67,10 @@ async function apiRequest<T>(method: Method, path: string, options: RequestOptio
     throw new ApiError(0, "network_error", null)
   }
 
-  if (response.status === 204) return undefined as T
+  if (response.status === 204) return fromServer<T>(undefined)
   const payload: unknown = await response.json().catch(() => null)
-  if (!response.ok) {
-    const body = payload as Partial<ApiErrorBody> | null
-    // Gövdesiz 502/503/504: proxy arka uca ulaşamadı (servis kapalı / yeniden başlıyor)
-    const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
-    throw new ApiError(
-      response.status,
-      body?.error?.code ?? fallback,
-      body?.error?.request_id ?? response.headers.get("x-request-id"),
-      body?.error?.details ?? []
-    )
-  }
-  return payload as T
+  if (!response.ok) throw errorFrom(response.status, payload, response.headers.get("x-request-id"))
+  return fromServer<T>(payload)
 }
 
 /** Metin dönen GET (ör. YAML indirme): başarıda gövde metni; hata apiRequest ile aynı biçimde ApiError. */
@@ -61,13 +82,7 @@ export async function apiText(path: string): Promise<string> {
     throw new ApiError(0, "network_error", null)
   }
   if (response.ok) return response.text()
-  const body = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
-  throw new ApiError(
-    response.status,
-    body?.error?.code ?? "unexpected_error",
-    body?.error?.request_id ?? response.headers.get("x-request-id"),
-    body?.error?.details ?? []
-  )
+  throw errorFrom(response.status, await response.json().catch(() => null), response.headers.get("x-request-id"))
 }
 
 /** İkili yanıt dönen POST (ör. seslendirme): başarıda gövde Blob; hata apiRequest ile aynı biçimde ApiError. */
@@ -86,14 +101,7 @@ export async function apiBlob(path: string, body: unknown, signal?: AbortSignal)
     throw new ApiError(0, "network_error", null)
   }
   if (response.ok) return response.blob()
-  const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
-  const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
-  throw new ApiError(
-    response.status,
-    payload?.error?.code ?? fallback,
-    payload?.error?.request_id ?? response.headers.get("x-request-id"),
-    payload?.error?.details ?? []
-  )
+  throw errorFrom(response.status, await response.json().catch(() => null), response.headers.get("x-request-id"))
 }
 
 export const api = {
@@ -138,17 +146,8 @@ export function apiUpload<T>(
       } catch {
         payload = null
       }
-      if (xhr.status >= 200 && xhr.status < 300) return resolve(payload as T)
-      const body = payload as Partial<ApiErrorBody> | null
-      const fallback = xhr.status >= 502 && xhr.status <= 504 ? "service_unavailable" : "unexpected_error"
-      reject(
-        new ApiError(
-          xhr.status,
-          body?.error?.code ?? fallback,
-          body?.error?.request_id ?? null,
-          body?.error?.details ?? []
-        )
-      )
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(fromServer<T>(payload))
+      reject(errorFrom(xhr.status, payload, null))
     }
     options.signal?.addEventListener("abort", () => xhr.abort(), { once: true })
     const form = new FormData()
@@ -206,16 +205,8 @@ export async function apiStream<T>(
     if (cause instanceof DOMException && cause.name === "AbortError") throw cause
     throw new ApiError(0, "network_error", null)
   }
-  if (!response.ok || !response.body) {
-    const payload = (await response.json().catch(() => null)) as Partial<ApiErrorBody> | null
-    const fallback = response.status >= 502 && response.status <= 504 ? "service_unavailable" : "unexpected_error"
-    throw new ApiError(
-      response.status,
-      payload?.error?.code ?? fallback,
-      payload?.error?.request_id ?? response.headers.get("x-request-id"),
-      payload?.error?.details ?? []
-    )
-  }
+  if (!response.ok || !response.body)
+    throw errorFrom(response.status, await response.json().catch(() => null), response.headers.get("x-request-id"))
   const requestId = response.headers.get("x-request-id")
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ""
@@ -228,10 +219,10 @@ export async function apiStream<T>(
       const block = buffer.slice(0, cut)
       buffer = buffer.slice(cut + 2)
       if (!block.startsWith("data: ")) continue
-      const event = JSON.parse(block.slice(6)) as StreamEvent
+      const event = fromServer<StreamEvent>(JSON.parse(block.slice(6)))
       if (event.type === "error") throw new ApiError(502, event.code, requestId, event.details ?? [])
       onEvent(event)
-      if (event.type === "done") return event as unknown as T // `type` alanı ChatOut'ta yok sayılır
+      if (event.type === "done") return fromServer<T>(event) // `type` alanı ChatOut'ta yok sayılır
     }
   }
   throw new ApiError(502, "assistant_unavailable", requestId)

@@ -22,7 +22,7 @@ export function applyServerError<T extends FieldValues>(
       return
     }
     if (error.code === "validation_error") {
-      const hit = error.details.map((d) => d.field).filter((f): f is Path<T> => fields.includes(f as Path<T>))
+      const hit = error.details.map((d) => d.field).filter((f): f is Path<T> => fields.some((p) => p === f))
       if (hit.length) {
         hit.forEach((f, i) => form.setError(f, { message: k("Geçersiz değer.") }, { shouldFocus: i === 0 }))
         return

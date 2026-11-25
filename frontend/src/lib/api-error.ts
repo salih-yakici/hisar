@@ -1,8 +1,4 @@
 /** API hatası — veri çekmez; bileşenler güvenle import edebilir (ANAYASA §4.1 kural 2). */
-export interface ApiErrorBody {
-  error: { code: string; message: string; request_id: string; details?: { field: string; issue: string }[] }
-}
-
 export class ApiError extends Error {
   readonly code: string
   readonly status: number

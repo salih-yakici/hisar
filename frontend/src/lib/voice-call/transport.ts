@@ -13,6 +13,7 @@ import type { MediaSupport, Participant, PipecatClientOptions, Tracks, Transport
 import { decodeFrame, encodeAudio, encodeMessage } from "./frames"
 import { levelOf } from "./level"
 import { pcmToFloat } from "./pcm"
+import { isRecord } from "@/lib/lookup"
 import { SPEECH_SAMPLE_RATE } from "@/lib/voice"
 
 const WORKLET_URL = "/voice-call/mic-worklet.js"
@@ -129,17 +130,20 @@ export class HisarVoiceTransport extends Transport {
     }
     const track = this.stream.getAudioTracks()[0]
     const deviceId = track?.getSettings().deviceId ?? ""
-    this._callbacks.onMicUpdated?.({
+    const label = track?.label ?? ""
+    const mic: MediaDeviceInfo = {
       deviceId,
       groupId: "",
       kind: "audioinput",
-      label: track?.label ?? "",
-    } as MediaDeviceInfo)
+      label,
+      toJSON: () => ({ deviceId, groupId: "", kind: "audioinput", label }),
+    }
+    this._callbacks.onMicUpdated?.(mic)
     this.state = "initialized"
   }
 
   _validateConnectionParams(connectParams?: unknown): VoiceConnectParams {
-    const url = (connectParams as Partial<VoiceConnectParams> | undefined)?.url
+    const url = isRecord(connectParams) ? connectParams.url : undefined
     if (typeof url !== "string" || !/^wss?:\/\//.test(url)) throw new RTVIError("Geçersiz bağlantı adresi")
     return { url }
   }
@@ -272,13 +276,14 @@ export class HisarVoiceTransport extends Transport {
       }
     } else if (frame.kind === "interruption") this.player.flush()
     else if (frame.kind === "message") {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- izin (ADR-094 ek 10): pipecat RTVI iletisi, etiket aşağıda denetlenir
       const msg = frame.message as RTVIMessage
       if (msg && msg.label === "rtvi-ai") this._onMessage(msg)
     }
   }
 
   private send(bytes: Uint8Array) {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(bytes as Uint8Array<ArrayBuffer>)
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array(bytes))
   }
 
   private async closed(code: number) {

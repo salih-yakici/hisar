@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useEffectEvent } from "react"
 import { cn } from "cn"
-import type { FormEvent, KeyboardEvent, ReactNode } from "react"
+import type { ComponentProps, FormEvent, KeyboardEvent, ReactNode } from "react"
 import { PaperclipIcon, SendIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { ActionApproval } from "@/components/shared/chat/action-approval"
@@ -270,14 +270,7 @@ export function ChatConversation({
                     }
                   />
                 )}
-                {feedback && turn.result.message_seq != null && (
-                  <AnswerFeedback
-                    initial={turn.feedback}
-                    canShare={feedback.canShare}
-                    onGive={(input) => feedback.give(turn.result.message_seq as number, input)}
-                    onWithdraw={() => feedback.withdraw(turn.result.message_seq as number)}
-                  />
-                )}
+                {feedback && <TurnFeedback seq={turn.result.message_seq} initial={turn.feedback} feedback={feedback} />}
               </li>
             )
           )}
@@ -376,5 +369,26 @@ export function ChatConversation({
       </form>
       <div ref={endRef} />
     </section>
+  )
+}
+
+/** Cevaba geri bildirim yalnızca kaydedilmiş mesajda (sıra numarası olan). */
+function TurnFeedback({
+  seq,
+  initial,
+  feedback,
+}: {
+  seq: number | null | undefined
+  initial: ComponentProps<typeof AnswerFeedback>["initial"]
+  feedback: ChatFeedback
+}) {
+  if (seq == null) return null
+  return (
+    <AnswerFeedback
+      initial={initial}
+      canShare={feedback.canShare}
+      onGive={(input) => feedback.give(seq, input)}
+      onWithdraw={() => feedback.withdraw(seq)}
+    />
   )
 }

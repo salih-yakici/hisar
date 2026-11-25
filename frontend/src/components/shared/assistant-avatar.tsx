@@ -48,6 +48,7 @@ const TONES = {
   graphite: { gradient: "from-(--avatar-graphite-from) to-(--avatar-graphite-to)", shape: "rounded-[50%_50%_50%_14%]" },
 } as const
 type Tone = keyof typeof TONES
+const TONE_NAMES = Object.keys(TONES).filter((x): x is Tone => Object.hasOwn(TONES, x))
 
 export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.tones.map((tone) => `${icon}-${tone}`))
 const BUILTIN: Record<string, string> = presets.builtin
@@ -123,7 +124,7 @@ export function AssistantAvatar({
 
 /** Yalnızca `PRESET_AVATARS` üyesiyle çağrılır; ton her zaman bulunur. */
 function splitPreset(preset: string): [string, Tone] {
-  const tone = (Object.keys(TONES) as Tone[]).find((x) => preset.endsWith(`-${x}`))
+  const tone = TONE_NAMES.find((x) => preset.endsWith(`-${x}`))
   if (!tone) throw new Error(`Avatar tonu bulunamadı: ${preset}`)
   return [preset.slice(0, preset.length - tone.length - 1), tone]
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 import { useTranslation } from "react-i18next"
 import { PipecatClient } from "@pipecat-ai/client-js"
 import { errorMessage, messageForCode } from "@/lib/errors"
+import { isRecord } from "@/lib/lookup"
 import {
   appendLine,
   botSegmentText,
@@ -102,7 +103,7 @@ export function useVoiceCall(startSession: () => Promise<VoiceTicket>, onRun?: (
             runListener.current?.(next)
           },
           onError: (m) => {
-            const raw = (m.data as { error?: string } | undefined)?.error
+            const raw = isRecord(m.data) && typeof m.data.error === "string" ? m.data.error : undefined
             const code = closeCodeOf(raw)
             const service = serviceErrorCode(raw)
             if (code !== undefined) setError(t(closeMessage(code)))

@@ -50,7 +50,10 @@ export function GridToolbar<S extends string>({
         <NativeSelect
           aria-label={t("Sıralama")}
           value={sort}
-          onChange={(e) => onSort(e.target.value as S)}
+          onChange={(e) => {
+            const next = sorts.find((s) => s.value === e.target.value)
+            if (next) onSort(next.value)
+          }}
           className="sm:w-48"
         >
           {sorts.map((s) => (

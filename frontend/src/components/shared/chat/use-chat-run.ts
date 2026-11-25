@@ -119,7 +119,10 @@ class ChatRuns {
     }
     const fresh = new RunStore(initialTurns)
     this.stores.set(key, fresh)
-    while (this.stores.size > KEEP) this.stores.delete(this.stores.keys().next().value as string)
+    for (const oldest of this.stores.keys()) {
+      if (this.stores.size <= KEEP) break
+      this.stores.delete(oldest)
+    }
     return fresh
   }
 }

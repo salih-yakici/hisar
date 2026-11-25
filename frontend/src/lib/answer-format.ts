@@ -1,4 +1,5 @@
 import type { StatusTone } from "@/components/shared/status-badge"
+import { isRecord } from "@/lib/lookup"
 /**
  * Asistan cevabını güvenli parçalara ayırır: paragraf, madde listesi, başlık, tablo, kod, **kalın**, [n] atıf.
  * HTML üretmez; React düğümlerini bileşen kurar (enjeksiyon yok).
@@ -126,7 +127,8 @@ export function parseNextSteps(text: string): string[] {
   for (const m of text.matchAll(FENCE)) {
     if (m[1] !== NEXT_FENCE) continue
     try {
-      const raw = (JSON.parse(m[2]) as { next?: unknown }).next
+      const parsed: unknown = JSON.parse(m[2])
+      const raw = isRecord(parsed) ? parsed.next : undefined
       if (!Array.isArray(raw)) return []
       const steps = raw.flatMap((s) => (typeof s === "string" && s.trim() ? [s.trim().slice(0, NEXT_CHARS)] : []))
       return [...new Set(steps)].slice(0, MAX_NEXT)
@@ -143,7 +145,8 @@ export function parseSummary(text: string | null | undefined): SummaryCard[] | n
   for (const m of text.matchAll(FENCE)) {
     if (m[1] !== SUMMARY_FENCE) continue
     try {
-      const raw = (JSON.parse(m[2]) as { cards?: unknown }).cards
+      const parsed: unknown = JSON.parse(m[2])
+      const raw = isRecord(parsed) ? parsed.cards : undefined
       if (!Array.isArray(raw)) return null
       const cards = raw.flatMap((c: Partial<SummaryCard>) =>
         typeof c?.label === "string" && (typeof c.value === "number" || typeof c.value === "string")

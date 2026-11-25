@@ -10,13 +10,13 @@ import {
   XIcon,
 } from "lucide-react"
 import { useTranslation } from "react-i18next"
-import { PLAN_TOOL, PlanCard } from "./steps"
-import type { PlanItem } from "./steps"
+import { PLAN_TOOL, PlanCard, planItems } from "./steps"
 
 import { Button } from "@/components/ui/button"
 import { actionOutcomeValues } from "@/lib/api-types.gen"
 import type { ChatActionResult, ChatDecision, ChatPendingAction } from "@/lib/chat/types"
 import { enumMap } from "@/lib/enum-map"
+import { isRecord } from "@/lib/lookup"
 import { fieldLabel, HEADLINE_FIELDS, isTechnicalField, RICH_FIELDS, toolText } from "@/lib/tool-labels"
 import { ActionEdit, ActionNote } from "./action-edit"
 import { FourEyesControls } from "@/components/shared/chat/four-eyes-controls"
@@ -27,8 +27,6 @@ const CLOCK_REFRESH_MS = 30_000
 
 const LONG = 280 // bundan uzun alan değeri katlanır
 const EXPANDED = ["additional_fields"] // iç içe alanlar ayrı satırda (Jira: öncelik, etiket)
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
 
 /**
  * Onay kartı (ADR-040): asistanın bağlı sistemde yapmak istediği yazma işlemi. Kullanıcı onaylamadan hiçbir şey
@@ -70,8 +68,7 @@ export function ActionApproval({
       isRecord(value) && typeof value.name === "string" ? value.name : value,
     ])
   const what = toolText(action.tool, action.arguments, "act", action.catalog, action.title)
-  const plan =
-    action.tool === PLAN_TOOL && Array.isArray(action.arguments.todos) ? (action.arguments.todos as PlanItem[]) : null
+  const plan = action.tool === PLAN_TOOL ? planItems(action.arguments.todos) : null
   const open = !decided && !expired && onDecide
   const [mode, setMode] = useState<"card" | "edit" | "note">("card")
   return (

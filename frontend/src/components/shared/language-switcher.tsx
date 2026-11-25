@@ -9,7 +9,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { LANGUAGES, LANGUAGE_LABEL, currentLanguage, setLanguage, type Language } from "@/lib/i18n"
+import { LANGUAGES, LANGUAGE_LABEL, currentLanguage, setLanguage } from "@/lib/i18n"
+import { oneOf } from "@/lib/lookup"
 
 /** Dil seçimi (ADR-023): tarayıcıda hatırlanır; kabukta ve karşılama sayfasında. */
 export function LanguageSwitcher() {
@@ -24,7 +25,12 @@ export function LanguageSwitcher() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={lang} onValueChange={(v) => void setLanguage(v as Language)}>
+        <DropdownMenuRadioGroup
+          value={lang}
+          onValueChange={(v) => {
+            if (oneOf(LANGUAGES, v)) void setLanguage(v)
+          }}
+        >
           {LANGUAGES.map((l) => (
             <DropdownMenuRadioItem key={l} value={l} lang={l}>
               {LANGUAGE_LABEL[l]}

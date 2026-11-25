@@ -58,6 +58,11 @@ describe("api-client", () => {
     await expect(api.get("/x")).rejects.toMatchObject({ code: "network_error", status: 0 })
   })
 
+  it("hata gövdesinde biçimsiz alan yok sayılır: kod yedeğe, istek kimliği başlığa düşer", async () => {
+    mockFetch(503, { error: { code: 7, request_id: ["x"], details: "y" } }, { "x-request-id": "r7" })
+    await expect(api.get("/x")).rejects.toMatchObject({ code: "service_unavailable", requestId: "r7", details: [] })
+  })
+
   it("204 gövdesiz yanıt", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })))
     await expect(api.delete("/users/1")).resolves.toBeUndefined()

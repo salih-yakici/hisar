@@ -11,10 +11,11 @@ export const LANGUAGES = ["tr", "en"] as const
 export type Language = (typeof LANGUAGES)[number]
 export const LANGUAGE_LABEL: Record<Language, string> = { tr: "Türkçe", en: "English" }
 
-const en = Object.assign(
-  {},
-  ...Object.values(import.meta.glob<Record<string, string>>("../locales/en/*.json", { eager: true, import: "default" }))
-) as Record<string, string>
+const en: Record<string, string> = Object.fromEntries(
+  Object.values(
+    import.meta.glob<Record<string, string>>("../locales/en/*.json", { eager: true, import: "default" })
+  ).flatMap((file) => Object.entries(file))
+)
 
 function stored(): Language {
   return readLocal(STORAGE_KEYS.language) === "en" ? "en" : "tr"

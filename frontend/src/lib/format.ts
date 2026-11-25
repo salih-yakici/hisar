@@ -9,21 +9,22 @@ const INTL_LOCALE: Record<Language, string> = { tr: "tr-TR", en: "en-US" }
 /** Seçili dilin `Intl` yerel ayarı. */
 const intlLocale = () => INTL_LOCALE[currentLanguage()]
 
-const cache = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>()
+const dateCache = new Map<string, Intl.DateTimeFormat>()
+const numberCache = new Map<string, Intl.NumberFormat>()
 
 /** Yerel ayar + seçenek başına tek biçimlendirici (dil değişince yenisi kurulur). */
 export function dateFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `d|${intlLocale()}|${JSON.stringify(options)}`
-  let f = cache.get(key)
-  if (!f) cache.set(key, (f = new Intl.DateTimeFormat(intlLocale(), options)))
-  return f as Intl.DateTimeFormat
+  let f = dateCache.get(key)
+  if (!f) dateCache.set(key, (f = new Intl.DateTimeFormat(intlLocale(), options)))
+  return f
 }
 
 export function numberFormat(options: Intl.NumberFormatOptions = {}): Intl.NumberFormat {
   const key = `n|${intlLocale()}|${JSON.stringify(options)}`
-  let f = cache.get(key)
-  if (!f) cache.set(key, (f = new Intl.NumberFormat(intlLocale(), options)))
-  return f as Intl.NumberFormat
+  let f = numberCache.get(key)
+  if (!f) numberCache.set(key, (f = new Intl.NumberFormat(intlLocale(), options)))
+  return f
 }
 
 export const formatDateTime = (v: string | Date | null | undefined) =>

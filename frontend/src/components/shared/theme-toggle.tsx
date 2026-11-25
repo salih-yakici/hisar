@@ -2,7 +2,7 @@ import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { useTranslation } from "react-i18next"
 
-import { useTheme } from "@/app/theme-provider"
+import { isTheme, useTheme } from "@/app/theme-provider"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -24,7 +24,12 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={theme} onValueChange={(v) => setTheme(v as typeof theme)}>
+        <DropdownMenuRadioGroup
+          value={theme}
+          onValueChange={(v) => {
+            if (isTheme(v)) setTheme(v)
+          }}
+        >
           <DropdownMenuRadioItem value="light">
             <SunIcon aria-hidden /> {t("Açık")}
           </DropdownMenuRadioItem>

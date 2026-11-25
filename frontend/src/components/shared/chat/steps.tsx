@@ -9,17 +9,30 @@ import { withoutSummary } from "@/lib/answer-format"
 import type { ChatStepRef } from "@/lib/chat/types"
 import { errorMessage } from "@/lib/errors"
 import { translate } from "@/lib/i18n"
+import { isRecord, oneOf } from "@/lib/lookup"
 import { splitTool, toolText } from "@/lib/tool-labels"
 
 /** Plan aracı (TodoListMiddleware, AM2): modelin yapılacaklar listesi; her güncelleme listenin tamamını taşır. */
 export const PLAN_TOOL = "write_todos"
-export type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" }
+type PlanItem = { content: string; status: "pending" | "in_progress" | "completed" }
+
+const PLAN_STATUSES = ["pending", "in_progress", "completed"] as const
+
+/** Araç argümanındaki plan (`write_todos.todos`, bilinmeyen JSON); dizi değilse null, bozuk madde atlanır. */
+export function planItems(todos: unknown): PlanItem[] | null {
+  if (!Array.isArray(todos)) return null
+  return todos.flatMap((x: unknown) =>
+    isRecord(x) && typeof x.content === "string" && typeof x.status === "string" && oneOf(PLAN_STATUSES, x.status)
+      ? [{ content: x.content, status: x.status }]
+      : []
+  )
+}
 
 /** Adımlardaki son plan (yoksa null): plan güncellendikçe aynı kart yenilenir. */
 export function latestPlan(steps: ChatStepRef[]): PlanItem[] | null {
   for (let i = steps.length - 1; i >= 0; i--) {
-    const todos = steps[i].tool === PLAN_TOOL ? steps[i].arguments.todos : undefined
-    if (Array.isArray(todos)) return todos as PlanItem[]
+    const plan = steps[i].tool === PLAN_TOOL ? planItems(steps[i].arguments.todos) : null
+    if (plan) return plan
   }
   return null
 }
@@ -261,7 +274,7 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
   const a = s.arguments
   switch (s.tool) {
     case PLAN_TOOL: {
-      const items = Array.isArray(a.todos) ? (a.todos as PlanItem[]) : []
+      const items = planItems(a.todos) ?? []
       return translate("Planı güncelledi ({{done}}/{{count}} tamam)", {
         done: items.filter((i) => i.status === "completed").length,
         count: items.length,
