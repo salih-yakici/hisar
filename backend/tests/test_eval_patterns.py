@@ -156,7 +156,8 @@ async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
 
     def with_gateway(http, *a, **k):
         runner = original(http, *a, **k)
-        runner._engine._models = Gateway()
+        assert hasattr(runner._engine._graph, "_models")     # yanlış yere atama sessizce yeni öznitelik açar
+        runner._engine._graph._models = Gateway()
         return runner
     engine_bench.build_eval_runner = with_gateway
     try:
@@ -177,7 +178,8 @@ def _gateway_runner(monkeypatch, engine_bench, gateway):
 
     def with_gateway(http, *a, **k):
         runner = original(http, *a, **k)
-        runner._engine._models = gateway
+        assert hasattr(runner._engine._graph, "_models")     # yanlış yere atama sessizce yeni öznitelik açar
+        runner._engine._graph._models = gateway
         return runner
     monkeypatch.setattr(engine_bench, "build_eval_runner", with_gateway)
 

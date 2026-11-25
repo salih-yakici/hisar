@@ -67,7 +67,7 @@ def router_messages(name: str, messages: list[dict[str, Any]], keep: int) -> lis
 
 
 class RetrievalRouter:
-    """Kipin yürütmesi tek yerde: motorun ön arama aşaması (`AgentEngine._prefetch`) buradan sorar."""
+    """Kipin yürütmesi tek yerde: motorun ön arama aşaması (`RunPreparation.prefetch`) buradan sorar."""
 
     def __init__(self, models: ModelGateway, limits: TenantLimits, model_name: Callable[[str], str]) -> None:
         self._models, self._limits, self._model_name = models, limits, model_name

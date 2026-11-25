@@ -20,7 +20,7 @@ def _state():
 def _wiring(runner: AgentRunner) -> dict:
     engine = runner._engine
     return {"context": runner._model_context("strong"), "stores": engine._stores,
-            "members": type(engine._members).__name__, "autonomy": type(engine._autonomy).__name__}
+            "members": type(engine._members).__name__, "autonomy": type(engine._prepare._autonomy).__name__}
 
 
 def test_chat_and_worker_share_one_wiring_with_model_context():

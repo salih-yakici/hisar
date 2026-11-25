@@ -1,0 +1,156 @@
+"""Koşunun grafiği (harness, ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çalıştırma ve oturum
+kapatma. Hazırlık `run_prepare.py`'de, kesintili çalıştırma ve bitiş `run_resume.py`'de."""
+from __future__ import annotations
+
+import uuid
+from collections.abc import Awaitable, Callable
+from functools import partial
+from typing import Any
+
+from langgraph.types import Command
+
+from hisar_core.limits import Limit
+from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.assistant import agent_id
+from modules.harness.domain.decision import Decision as ApprovalDecision
+from modules.harness.domain.run_context import RunContext
+from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY
+from modules.harness.domain.subtask import SUB_TASK_TOOL, SharedSessions
+from modules.harness.ports import ModelGateway, TenantLimits
+from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.context_summary import summary_layer, with_summary
+from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
+from modules.harness.services.harness import (
+    HisarMiddleware,
+    build_agent,
+    context_budget,
+    delegate_tool,
+    hisar_tool,
+    tool_schema,
+)
+from modules.harness.services.harness_tools import DelegateTool, SearchTool, reopened
+from modules.harness.services.run_layers import (
+    RunState,
+    Sink,
+    execute_tool,
+    limit_layer,
+    page_cleanup,
+    plan_layer,
+    recursion_limit,
+    stream_graph,
+)
+from modules.harness.services.run_result import add_usage, trace_event
+from modules.harness.services.run_resume import sealed_thread
+from modules.harness.services.subtask_tool import SubTaskTool
+from modules.harness.services.tool_layers import tool_layers
+from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
+from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
+
+Run = Callable[..., Awaitable[AgentResult]]     # motorun `run`'ı: alt asistan ve alt görev aynı yoldan (Ç4)
+
+
+class RunGraph:
+    def __init__(self, *, models: ModelGateway, limits: TenantLimits, setup: ToolSetup, resolver: AssistantResolver,
+                 model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run) -> None:
+        self._models, self._limits, self._setup, self._resolver = models, limits, setup, resolver
+        self._model_name, self._model_fallback, self._run = model_name, model_fallback, run
+
+    async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
+        """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
+        ctx, assistant, tenant = r.ctx, r.assistant, r.ctx.caller.tenant_id
+        r.model = GatewayChatModel(gateway=self._models, caller=ctx.caller,
+                                   model_name=self._model_name(assistant.model), temperature=assistant.temperature,
+                                   max_tokens=r.max_tokens,
+                                   tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
+                                   session_id=str(ctx.run_id or uuid.uuid4()),     # Langfuse: izler koşuya göre
+                                   # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
+                                   end_user=f"t:{tenant}:{ctx.end_user}" if ctx.end_user else None)
+        fallback_name = self._model_fallback(assistant.model) if await self._limits.get(
+            tenant, Limit.AGENT_FALLBACK_ENABLED) else None
+        allowed = [x["function"]["name"] for x in r.tool_schemas] + ([PLAN_TOOL] if r.plan_on else [])
+        middleware = HisarMiddleware(allowed=allowed, max_turns=r.max_turns,
+                                     on_response=partial(add_usage, r.result),
+                                     retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
+                                     fallback=r.model.model_copy(update={"model_name": fallback_name})
+                                     if fallback_name else None, on_event=partial(trace_event, r.result),
+                                     proposed=lambda: r.result.pending_action is not None, now=r.now)
+        tools = self.tools(r)
+        layers = tool_layers(r.tool_run, lambda name: hisar_tool(tool_schema(tools[name]),
+                                                                 execute_tool(r.toolbox, name, confirmed=True)))
+        # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
+        summary = await summary_layer(r.model, self._limits, tenant, r.room,
+                                      r.history_cap if r.summarize_history else None)
+        pages = await page_cleanup(self._limits, tenant, tools) if r.browser is not None else None
+        agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
+            middleware, *([summary] if summary else []), context_budget(r.room, r.measured, pages),
+            *plan_layer(enabled=r.plan_on),
+            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
+            checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
+        config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
+        if r.saver is not None:                # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
+            config["configurable"] = {"thread_id": r.thread}
+            if ctx.run_id is not None:         # checkpoint'in hangi koşuya ait olduğu (kurtarma)
+                config["metadata"] = {RUN_KEY: str(ctx.run_id)}
+            if ctx.thread is not None:         # thread'in durumu kalıcı: saklama işi süpürmez (H20 adım 8a)
+                config.setdefault("metadata", {})[THREAD_KEY] = True
+            # Mühürlü ajan koştuysa thread'in durumu dışarı içeriksiz (MP D3); işaret thread'de kalır: sonraki
+            # mühürsüz koşunun checkpoint'i de öncekilerin araç iletilerini taşır
+            if assistant.sealed or (ctx.thread is not None and await sealed_thread(r.saver, r.thread)):
+                config.setdefault("metadata", {})[SEALED_KEY] = True
+        return agent, config
+
+    def tools(self, r: RunState) -> dict[str, Any]:
+        """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""
+        ctx, sub, durable = r.ctx, r.sub, r.sub.resuming or r.resumed or r.recovered
+        hidden = [{"type": "function", "function": {
+            "name": n, "description": f"[{b.connection}] {b.description}"[:1000], "parameters": b.schema}}
+            for n, b in r.spare.items()]
+        tools = {x["function"]["name"]: hisar_tool(x, execute_tool(r.toolbox, x["function"]["name"]))
+                 for x in r.tool_schemas + hidden}
+        if r.delegates:
+            tools[DELEGATE_TOOL] = delegate_tool(tool_schema(tools[DELEGATE_TOOL]), DelegateTool(
+                ctx, r.tool_run, r.delegates, self._resolver, self._limits, self._run,
+                r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
+                durable))
+        if r.subtasks:
+            tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(
+                ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
+                r.saver is not None, sub.chain, sub.deadline, durable,
+                SharedSessions(r.code, r.own_browser)), subtask=True)
+        if r.spare:
+            tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
+        if r.long_memory is not None:
+            r.long_memory.add_step = r.tool_run.add_step
+            tools.update({n: hisar_tool(schema, call) for n, (schema, call) in r.long_memory.tools().items()})
+        return tools
+
+    async def invoke(self, r: RunState, agent: Any, config: dict[str, Any], messages: list[dict[str, Any]],
+                     resume: Command[Any] | None, action: ApprovalDecision | None,
+                     sink: Sink | None) -> dict[str, Any]:
+        """Grafiği koşturur (akışlıysa olaylarla); koşu bitince tarayıcı ve kod oturumu kapanır, çıktılar teslim."""
+        history = to_langchain(messages)
+        if r.summarize_history:                # özet kipi (AM2): gelen geçmiş kimlikli, saklı özet başta
+            history = with_summary(history, r.history_count, r.ctx.summary)
+        graph_input: Any = resume if resume is not None else {"messages": history}
+        snapshot = await reopened(agent, config, r.toolbox, r.spare, resumed=resume is not None or r.recovered)
+        if r.recovered and snapshot is not None:
+            # Karar uygulanmadan düştüyse onay hâlâ bekliyor: karar yeniden verilir; yoksa son süper adımdan sürer
+            graph_input = resume if resume is not None and snapshot.interrupts else None
+            if action is None:     # ilk çalıştırma: düşmeden önceki adımlar ve kaynaklar araç iletilerinden
+                restore_trail(snapshot.values.get("messages") or [], r.result, r.toolbox, str(r.ctx.run_id))
+        try:
+            if sink is None:
+                return await agent.ainvoke(graph_input, config=config, context=r.ctx)
+            return await stream_graph(r, agent, graph_input, config, sink)
+        finally:
+            await self.close_sessions(r)
+
+    async def close_sessions(self, r: RunState) -> None:
+        if r.own_browser is not None:     # koşu bitince kapanır; onayda durduysa karar gelene kadar açık kalır
+            await r.own_browser.finish(keep=r.result.pending_action is not None)
+        if r.code is not None and r.sub.shared is None:   # oturum her durumda kapanır; çıktılar teslim edilir
+            tenant = r.ctx.caller.tenant_id
+            r.result.files = await r.code.finish(self._setup.saver(r.ctx, r.assistant),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_FILES_MAX),
+                                                 await self._limits.get(tenant, Limit.SANDBOX_OUTPUT_MAX_BYTES))
+            r.result.sandbox = r.code.isolation

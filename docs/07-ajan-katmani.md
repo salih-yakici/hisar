@@ -22,9 +22,10 @@
 - `domain/run_context.py` — `RunContext`: isteğin tipli, değişmez bağlamı (çağıran, kanal, ortam, koşu, sahip,
   çalışma alanı, değerlendirme kaydı); ajana `runtime.context` olarak gider (§6.1 Ç3, H20).
 - `services/agent_runner.py` — giriş noktası: bağlam, asistan çözme, izin katmanı, eşzamanlılık kapısı, akış ve koşu
-  özeti. `services/engine.py` — motor: araçlar, katmanlı talimat, bağlam bütçesi, harness (akışta
-  `stream_mode=["messages","values","custom"]`), sonuç. Asistan çözme `assistant_resolver.py`, araç kurulumu
-  `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
+  özeti. `services/engine.py` — motor: aşama sırası; hazırlık (araç seçimi, katmanlı talimat, bağlam bütçesi, ön
+  arama) `run_prepare.py`, harness grafiği ve çalıştırma (akışta `stream_mode=["messages","values","custom"]`)
+  `run_graph.py`, kesintili çalıştırma ve bitiş (sonuç) `run_resume.py`. Asistan çözme `assistant_resolver.py`, araç
+  kurulumu `tool_setup.py`, alt asistan ve `search_tools` `harness_tools.py`, araç katmanları `tool_middleware.py`, cevabın son
   hâli `run_result.py`. Bütün kanallar ve alt asistan aynı motordan geçer (Ç4).
 - **Koşu ve kalıcılık (H20, ADR-059):** tek koşu tablosu `runs`; arka plan koşusu DBOS'ta (`harness.runs`,
   runs-worker), düşerse grafik checkpointer'dan sürer (birikimler `ToolMessage.artifact`'ta). Agent Protocol

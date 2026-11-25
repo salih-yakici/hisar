@@ -1,15 +1,29 @@
-"""Thread'de süren koşu: onay kararıyla devam (ADR-044) ve mühürlü thread işareti (MP D3)."""
+"""Kesintili çalıştırma ve bitiş (ADR-044): checkpoint ve onay kararıyla devam, mühürlü thread işareti (MP D3), son
+durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir."""
 from __future__ import annotations
 
+import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
+from langchain_core.messages import AIMessage
+from langgraph.types import Command
+
 from hisar_core.errors import AppError
+from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.decision import DecisionKind
 from modules.harness.domain.run_context import RunContext
-from modules.harness.domain.run_trail import SEALED_KEY
-from modules.harness.ports import PendingActions
+from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
+from modules.harness.ports import Library, PendingActions
+from modules.harness.services.context_summary import new_summary
+from modules.harness.services.harness import AWAITING_APPROVAL
+from modules.harness.services.run_layers import RunState
+from modules.harness.services.run_result import finish_answer
+from modules.harness.services.tool_middleware import ApprovalScope
+
+Checkpoints = Callable[[uuid.UUID], Awaitable[Any]]      # kiracı → checkpointer (ADR-044)
 
 
 async def resume_thread(pending_actions: PendingActions | None, ctx: RunContext, assistant: AssistantDefinition,
@@ -35,3 +49,61 @@ async def sealed_thread(saver: Any, thread: str | None) -> bool:
     last = await saver.aget_tuple({"configurable": {"thread_id": thread}})
     meta: dict[str, Any] = (last.metadata or {}) if last is not None else {}
     return bool(meta.get(SEALED_KEY))
+
+
+async def checkpoint(r: RunState, action: ApprovalDecision | None, checkpoints: Checkpoints | None,
+                     pending: PendingActions | None) -> Command[Any] | None:
+    """Kesintili çalıştırma (ADR-044, arka plan koşusu H20 7b): durum checkpointer'da; alt asistan kökünkini iç içe
+    kullanır. Kurtarma (DBOS): thread'in son checkpoint'i bu koşununsa grafik oradan sürer."""
+    ctx, nested, scope = r.ctx, r.sub.depth > 0, r.sub.scope
+    pausable = (r.write == "approve" and (any(b.write for b in r.mcp.values()) or r.web_write)) or (
+        (bool(r.delegates) or r.subtasks or r.assistant.plan_approval) and ctx.approvals_ready
+        and ctx.channel in ("portal", "api", "embed")) \
+        or ctx.durable \
+        or ctx.thread is not None or (r.long_memory is not None and ctx.approvals_ready)
+    r.saver = await checkpoints(ctx.caller.tenant_id) \
+        if pausable and not nested and checkpoints is not None else None
+    if ctx.thread is not None and not nested and r.saver is None:
+        raise AppError("internal_error", 500, "Thread koşusu checkpointer olmadan yürütülemez")
+    # Thread koşusu kendi thread'inde (8a); arka plan koşusunun thread'i koşu kimliği (7b); yoksa geçici
+    r.thread = scope.thread if nested and scope is not None else (
+        (ctx.thread or (str(ctx.run_id) if ctx.durable else str(uuid.uuid4()))) if r.saver is not None else None)
+    # Öneriler kökün thread'ine bağlanır; bu çalıştırmada öneri hakkı tek (paralel çağrılarda ve alt asistanlarda)
+    r.approvals = scope or ApprovalScope(r.thread or "", "", r.assistant.slug, [])
+    resume: Command[Any] | None = None
+    r.resumed = action is not None
+    if action is not None:
+        r.thread = await resume_thread(pending, ctx, r.assistant, action, r.saver)
+        resume = Command(resume=action.resume())
+        r.approvals.thread = r.thread              # kök: öneriler devam edilen thread'e bağlı
+    if r.own_browser is not None:
+        r.own_browser.bind(r.thread)        # onayla duran koşu sürünce aynı tarayıcı (aynı sayfa) bulunur
+    if ctx.recovering and not nested and r.saver is not None and r.thread is not None:
+        last = await r.saver.aget_tuple({"configurable": {"thread_id": r.thread}})
+        r.recovered = last is not None and last.metadata.get(RUN_KEY) == str(ctx.run_id)
+    return resume
+
+
+async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[str, Any],
+                 library: Library) -> AgentResult:
+    """Son durumdan cevap; onayda durduysa durum saklanır, değilse thread silinir; `finish_answer`."""
+    result, saver, ctx = r.result, r.saver, r.ctx
+    if r.summarize_history:
+        result.summary, result.summary_covered = new_summary(final.get("messages") or [], r.history_count)
+    result.fallback_used = bool(final.get("hisar_fallback"))   # son durumdan (Ç3)
+    last = (final.get("messages") or [None])[-1]
+    answer = last.content if isinstance(last, AIMessage) and isinstance(last.content, str) else ""
+    result.structured = final.get("structured_response")
+    answer = getattr(result.structured, "summary", None) or answer
+    if saver is not None and r.thread is not None:
+        if result.pending_action is not None:
+            # Onayda durdu: durum karar ya da süre dolana kadar saklanır (süpürücü siler)
+            answer = answer.strip() or AWAITING_APPROVAL
+        elif ctx.thread is None:
+            await saver.adelete_thread(r.thread)          # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
+    result = await finish_answer(result, answer, r.assistant, r.toolbox.sources, r.collections,
+                                 attached=r.attached, caller=ctx.caller, library=library)
+    if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
+        # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
+        await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})
+    return result
