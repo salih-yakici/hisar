@@ -203,6 +203,27 @@ def test_db_roles_file_matches_code():
     assert ROLES_FILE.read_text(encoding="utf-8") == render_toml(derive()), "python -m scripts.db_roles toml"
 
 
+def test_ops_api_roles_cover_its_cli_entry():
+    """SON P2: ops-api'nin aracı (`apps.ops_api.cli`) web süreciyle aynı kullanıcıda koşar; türetilen küme iki girişin
+    birleşimidir."""
+    from scripts.db_roles import derive, modules_of, reachable
+    from tests.test_modules import table_owners
+    files = reachable("apps.ops_api.main") | reachable("apps.ops_api.cli")
+    assert derive()["ops-api"] == sorted(modules_of(files, table_owners()))
+
+
+def test_module_reached_only_from_ops_cli_gets_its_role(monkeypatch):
+    """Yalnızca araçtan ulaşılan modül de ops-api'nin rolüne girer (örnek: araç portal-api grafiğini yürür)."""
+    import scripts.db_roles as db_roles
+    from tests.test_modules import table_owners
+    walk, owners = db_roles.reachable, table_owners()
+    portal = db_roles.modules_of(walk("apps.portal_api.main"), owners)
+    assert portal - db_roles.modules_of(walk("apps.ops_api.main"), owners)      # web sürecinde olmayan modül var
+    monkeypatch.setattr(db_roles, "reachable",
+                        lambda entry: walk("apps.portal_api.main" if entry == "apps.ops_api.cli" else entry))
+    assert portal <= set(db_roles.derive()["ops-api"])
+
+
 def test_app_secrets_live_only_in_the_vault_and_are_never_regenerated():
     """TL 2026-11-17: uygulama sırları .env.example'da yok; eksik olan bir kez üretilir (ilk geçişte .env'deki değer
     alınır), var olan değere dokunulmaz."""

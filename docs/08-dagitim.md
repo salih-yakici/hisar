@@ -455,7 +455,8 @@ konteyner açılışta yeniden yazar, servis dosya gelene kadar yeniden başlar.
 
 **Veritabanı kullanıcıları (F1.6, SR; ADR-091 eki).** Uygulama servisleri Postgres'e statik `hisar_app` ile değil,
 kendi kalıcı kullanıcılarıyla bağlanır: `hisar_svc_<servis>` (`make db-module-roles` kurar; yalnızca sürecin modül
-rolleri `hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan türetilir, CI denetler; RLS aynen).
+rolleri `hisar_m_<modül>` + `hisar_m_core`, `infra/openbao/db-roles.toml`; koddan türetilir, CI denetler; aynı
+kullanıcıyla koşan her giriş noktası sayılır, ör. ops-api için web süreci ve aracı `apps.ops_api.cli`; RLS aynen).
 Parolayı kasanın veritabanı motoru sabit rolle (`database/static-roles/<servis>`) `db_rotation_period`'da bir
 döndürür (24 sa, `infra/openbao/services.toml`); kullanıcı silinmez, açık bağlantılar düşmez. Servis güncel parolayı
 `database/static-creds/<servis>`'ten okur, döndürme zamanına kadar önbellekte tutar, hemen sonra yeniden okur;

@@ -1,6 +1,6 @@
 """Operatör konsolu uçları (ADR-029). Yalnızca ops ana makinesindeki ops-api süreci yükler (apps.ops_api.main);
 müşteri portal-api'sinde bu yollar yoktur. Her değişiklik denetim kaydında `ops:<e-posta>` ile görünür."""
-from datetime import date
+from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlencode
 from uuid import UUID
@@ -183,13 +183,14 @@ async def reject(slug: str, body: OpsReasonIn, op: SessionData = Depends(platfor
 @router.get("/tenants", response_model=list[OpsTenantOut])
 async def tenants(status: Literal["pending_approval", "provisioning", "active", "suspended", "rejected"] | None = None,
                   _: SessionData = Depends(platform_operator), svc: OpsConsoleService = Depends(get_ops_console)):
-    return [_tenant(t) for t in await svc.tenants(TenantStatus(status) if status else None, date.today())]
+    today = datetime.now(UTC).date()          # LiteLLM takım günleri UTC (BK K2); süreç saatine bağlı değil
+    return [_tenant(t) for t in await svc.tenants(TenantStatus(status) if status else None, today)]
 
 
 @router.get("/tenants/{slug}", response_model=OpsTenantDetailOut)
 async def tenant(slug: str, _: SessionData = Depends(platform_operator),
                  svc: OpsConsoleService = Depends(get_ops_console)):
-    d = await svc.tenant(slug, date.today())
+    d = await svc.tenant(slug, datetime.now(UTC).date())     # LiteLLM takım günleri UTC (BK K2)
     return OpsTenantDetailOut(
         tenant=_tenant(d.summary),
         daily=[UsageDayOut(day=x.day, metrics=metrics_out(x.metrics),

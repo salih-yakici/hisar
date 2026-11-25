@@ -28,18 +28,20 @@ FIRST_PARTY = ("apps", "modules", "hisar_core")
 VAULT_ROLE = "hisar_vault"     # kasanın veritabanı motoru: süreç kullanıcılarının parolasını döndürür, veri okuyamaz
 CORE = "core"
 LAYER_INDEX = 2                # modules/<modül>/<katman>/…
-# Veritabanına bağlanan süreçler (compose servisi → giriş modülü). sandbox-service ve sandbox-egress DB kullanmaz.
-ENTRIES = {
-    "portal-api": "apps.portal_api.main",
-    "ops-api": "apps.ops_api.main",
-    "agent-service": "apps.agent_service.main",
-    "runs-worker": "apps.agent_service.runs_worker",
-    "webhook-worker": "apps.agent_service.webhook_worker",
-    "rag-service": "apps.rag_service.main",
-    "ingest-worker": "apps.ingest_worker.main",
-    "api-bridge": "apps.api_bridge.main",
-    "voice-service": "apps.voice_service.main",
-    "voice-worker": "apps.voice_service.worker",
+# Veritabanına bağlanan süreçler (compose servisi → giriş modülleri). Aynı kullanıcıyla koşan her giriş sayılır:
+# ops-api'nin aracı (`apps.ops_api.cli`) web süreciyle aynı kullanıcıdadır. sandbox-service ve sandbox-egress DB
+# kullanmaz.
+ENTRIES: dict[str, tuple[str, ...]] = {
+    "portal-api": ("apps.portal_api.main",),
+    "ops-api": ("apps.ops_api.main", "apps.ops_api.cli"),
+    "agent-service": ("apps.agent_service.main",),
+    "runs-worker": ("apps.agent_service.runs_worker",),
+    "webhook-worker": ("apps.agent_service.webhook_worker",),
+    "rag-service": ("apps.rag_service.main",),
+    "ingest-worker": ("apps.ingest_worker.main",),
+    "api-bridge": ("apps.api_bridge.main",),
+    "voice-service": ("apps.voice_service.main",),
+    "voice-worker": ("apps.voice_service.worker",),
 }
 DATA_LAYERS = ("adapters", "workflows")
 # Veri katmanındaki dosya veritabanı kullanıyor mu (SQL'siz ORM / LangGraph Postgres saklayıcısı dahil); model,
@@ -102,7 +104,8 @@ def modules_of(files: set[Path], owners: dict[str, str]) -> set[str]:
 
 def derive() -> dict[str, list[str]]:
     owners = table_owners()
-    return {proc: sorted(modules_of(reachable(entry), owners)) for proc, entry in ENTRIES.items()}
+    return {proc: sorted(modules_of({f for entry in entries for f in reachable(entry)}, owners))
+            for proc, entries in ENTRIES.items()}
 
 
 def render_toml(processes: dict[str, list[str]]) -> str:
