@@ -1,11 +1,11 @@
 # BK — Borç kapanışı: refactor tarafında kalan taban, sınır dosyası, lint ve ekran borçları tek planda kapanır
 
-**Durum: sürüm 1 (2026-11-25). TL kararları verildi, denetmen tasarım kapısı bekliyor.** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)" (§ "TL kararları"). TL onayı: — (plan commit'inde yazılır)
+**Durum: sürüm 2 (2026-11-25). Sürüm 1 @ 13a129db ŞARTLI UYGUN (`docs/denetim/2026-11-25-bk-tasarim.md`); dokuz bulgu ve dört öneri § "Sürüm 1 → 2" tablosunda işlendi; anayasa boşluğu K16 olarak TL'ye soruldu. TL'ye gösterilecek, ardından denetmen tasarım kapısı (2. tur).** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)" (§ "TL kararları"). Sürüm 2 TL onayı: "Onaylıyorum (Önerilen)". TL onayı: — (plan commit'inde yazılır)
 
 - **Kaynak / TL isteği (aynen, 2026-11-25):** "refactor tarafında kalan eksikleri bitir" (RM ölçümü hariç). Yönetici
   notu: TL süreden şikâyetçi. Tek plan, tek tasarım kapısı ve adım başı commit isteniyor. TL'nin ek sorusu (aynen):
   "engine için 400 satır istisnası mı, mimari bölme mi" (K3).
-- **Boyut:** M–L. 1 anayasa adımı, 21 kod adımı (adım başı commit) ve 1 commit'siz temizlik adımı. Kod adımları 8 sahip ajana dağılır (voice, test, platform, rag, agent, integrations, frontend, devops). Göç yok, yeni bağımlılık yok.
+- **Boyut:** L. 1 anayasa adımı, 28 kod adımı (adım başı commit) ve 1 commit'siz temizlik adımı. Kod adımları 8 sahip ajana dağılır (voice, test, platform, rag, agent, integrations, frontend, devops). Göç yok, yeni bağımlılık yok.
   Dış API değişmez.
 - **Sıra ve çakışma:** EN2 kapandı (2026-11-25, push edildi). Bu plan şunları devralır:
   - `docs/planlar/BS.md`: ertelenmişti (TL 2026-10-15). Tetikleyicisini beklemeden kapanır, K1.
@@ -72,7 +72,7 @@ Boş tabanlar: domain / services, ruff `noqa` (DZ2 kuralları), `type_ignore`, S
 `eslint.config.js` yalnızca `tseslint.configs.recommended` kullanıyor. Sayımlar ESLint 10.11.0 ve typescript-eslint
 8.71.0 ile, kural komut satırından açılarak yapıldı:
 
-- **`@typescript-eslint/no-non-null-assertion`:** ürün kodunda 17 bildirim, 15 satır, 12 dosya. EN2 "8 yer"
+- **`@typescript-eslint/no-non-null-assertion`:** ürün kodunda 17 bildirim, 15 satır, 10 dosya. EN2 "8 yer"
   demişti; ölçüm büyüdü. Yerler:
   - `components/shared/assistant-avatar.tsx:99,123`
   - `components/shared/chat/chat-conversation.tsx:265`
@@ -140,7 +140,7 @@ Boş tabanlar: domain / services, ruff `noqa` (DZ2 kuralları), `type_ignore`, S
 | `!` / `as` lint kuralı | typescript-eslint 8.71.0 (kurulu): `no-non-null-assertion`, `no-unsafe-type-assertion`, `consistent-type-assertions`; taban için ESLint 10 toplu bastırma (`eslint-suppressions.json`) ya da `frontend/src/baselines` + elle sayım | Kurulu paketin kuralları ve ESLint'in kendi cırcırı (kaynakta doğrulandı, Bugün § 3). Kendi sayım kodumuzu yazmayız. Tip bilgili lint için ek paket gerekmez, `typescript-eslint`'in `projectService`'i yeter (K4) |
 | S17 yanlış pozitifi | Kodu yeniden biçimlemek; kuralda içe aktarma bildirimlerini saymamak | Kural düzeltilir. Kod atlatması yama olur. `structure.ts` zaten TypeScript AST'si kullanıyor (`ts.ImportDeclaration` aralığı) |
 | Elle `BatchTranscript` | Portal ucuna yanıt şeması (FastAPI `response_model`) → `gen:api` | Yığının mekanizması. Dış `/v1` ucu ve şeması dokunulmaz, `public-api-engineer` onayı gerekmez |
-| Operatör ekranı tarayıcı doğrulaması | (a) yerel sınırlı test operatörü + TOTP kodu; (b) Playwright e2e senaryosu; (c) TL kendisi bakar (bugün) | (a) önerilir (K10). TOTP kodu RFC 6238 ve stdlib `hmac` ile üretilir (10 satır, `tools/`). `pyotp` yığında yok; tek kullanımlık geliştirme aracı için bağımlılık eklenmez (§6, `file-saver` emsali). (b) e2e yalnızca TL isteyince koşar, her ekranda kullanılamaz |
+| Operatör ekranı tarayıcı doğrulaması | (a) yerel sınırlı test operatörü + TOTP kodu; (b) Playwright e2e senaryosu; (c) TL kendisi bakar (bugün) | (a) seçildi (K10). TOTP kodu RFC 6238 ve stdlib `hmac` ile üretilir (`infra/totp_code.py`, testi `backend/tests/test_totp_code.py`, CI'da koşar; sürüm 2). Hesap Keycloak'un kendi `partialImport`'uyla `otp` kimlik bilgisiyle kurulur. `pyotp` yığında yok; tek kullanımlık geliştirme aracı için bağımlılık eklenmez (§6, `file-saver` emsali). (b) e2e yalnızca TL isteyince koşar, her ekranda kullanılamaz |
 | Çalışma kopyası temizliği | `git worktree remove`, `git branch -d` | Git'in kendi komutu; TL onayıyla (K15) |
 
 ## Tasarım
@@ -181,7 +181,7 @@ Taşıma haritası (25 satırın her biri):
 
 | Bugün (`apps.portal_api…`) | Hedef | Kullanan ops dosyaları (satır) |
 |---|---|---|
-| `config.PortalSettings`, `get_portal_settings` | `apps/shared/config.py` (`PortalSettings` adı aynı). `get_portal_settings` portal'da kalır | ops: `main`, `dependencies`, `cli`, `api/ops` (5) |
+| `config.PortalSettings`, `get_portal_settings` | `apps/shared/config.py` (`PortalSettings` adı aynı). `get_portal_settings` portal'da kalır; ops `cli.py:121,199` `get_portal_settings()` yerine `get_ops_settings()` kullanır (`OpsSettings`, `PortalSettings`'in alt sınıfı; ops kapsayıcısı aynı ortamı okur, portal alanlarının değeri aynı) | ops: `main`, `dependencies`, `cli`, `api/ops` (5) |
 | `config.OpsSettings`, `get_ops_settings` | `apps/ops_api/config.py`. Böylece portal paketinde `get_ops_settings` hiç geçmez; `_OPS_FILES` boşalır, test sıkılaşır | ↑ |
 | `api.platform.security.{cookie_name, client_ip, require_csrf}` | `apps/shared/http.py`. CSRF muaf yolları parametre olur: `csrf_guard(exempt, prefixes)`. Portal kendi listesini verir, ops boş liste. Ölçüldü: ops'ta muaf listesindeki yollardan hiçbiri yok, davranış aynı | `api/ops` (1), `main` (1) |
 | `api.health.router` | `apps/shared/api/health.py` | `main` (1) |
@@ -191,17 +191,53 @@ Taşıma haritası (25 satırın her biri):
 | `api.studio.schemas.TemplateOut`, `api.studio.assistants.template_out`, `api.studio.template_export.render` | `apps/shared/api/templates.py` | `api/schemas`, `api/templates`, `cli` (3) |
 | `views.assistant_health`, `views.assistant_health_service` | `apps/shared/views/` | `dependencies`, `views/health` (4) |
 | `views.eval_setup_service` | `apps/ops_api/views/eval_setup_service.py` (yalnızca ops CLI kullanıyor) | `cli` (1) |
-| `adapters.studio_collection_usage` | `apps/shared/adapters/`. Eski yerde geçici yeniden dışa aktarım; tüketicisi rag-engineer'ın `wiring/knowledge.py` dosyası (geçiş adım 4, silme adım 5) | `cli` (1) |
+| `adapters.studio_collection_usage` | `apps/shared/adapters/` | `cli` (1) |
 | `wiring.transaction.PgTenantScope`, `wiring.jobs.{build_model_reconciler, build_guardrail_reconciler}`, `dependencies.{assistant_roles, get_model_catalog, tenant_scope, usage_model_label}` | `apps/shared/wiring/{transaction,jobs,catalog}.py` | `cli`, `dependencies` (6) |
 
-Notlar:
-- Portal tarafındaki her içe aktarma yeni yola geçer. Kullanıcıların hepsi platform-engineer dosyası; tek istisna
-  `wiring/knowledge.py` (rag-engineer).
-- Testler: `tests/portal_api/api/test_eval_setup.py` ve `test_ops_api.py` test edilen kodun sahibine aittir
-  (platform-engineer). `tests/contracts/knowledge/test_collections.py` rag-engineer'ındır (adım 3).
-- Kesin sembol listesi adımda HEAD'den yeniden ölçülür. Ölçüt: `cross_service` boş, OpenAPI farkı yok.
+#### Tüketici haritası (sürüm 2, bulgu 1; ölçüldü `git grep`, sembol düzeyinde, `backend`, `evals`, `infra`)
 
-**`apps_layers` (1 → 0):** `current_session` (`SessionStore` imzalı tek fonksiyon) `apps/portal_api/wiring/platform.py`'ye
+Taşınan sembolü ops dışında içe aktaran her dosya, sahibine göre. `apps/ops_api/**` dosyalarının hepsi platform-engineer'ın,
+adım 3'te geçer.
+
+| Sahip | Dosya → taşınan sembol | Adım |
+|---|---|---|
+| platform-engineer | `apps/portal_api/{main.py, dependencies.py}` (`PortalSettings`, `require_csrf`, `health`, `PgTenantScope`); `adapters/{evaluation,portal_search_keys,studio_collection_usage}.py`, `api/views/overview.py`, `wiring/{conversations,evaluation,jobs,platform,studio,views}.py` (`PgTenantScope`, `tenant_scope`, `get_model_catalog`, `assistant_roles`, `usage_model_label`); `api/{conversations/playground,inference/models,platform/auth}.py` (`get_model_catalog`, `client_ip`, `LogoutOut`); `api/platform/{signup,schemas,sso}.py`, `api/views/{schemas,usage}.py`, `api/studio/assistants.py` (şemalar, `client_ip`); `views/{assistant_health_service,assistant_insights,assistant_insights_service,run_trace_service,usage_patterns,usage_service,value_service}.py` (sağlık görünümü); testler `tests/portal_api/api/{test_auth_api,test_eval_setup,test_evaluations_api,test_ops_api,test_playground_models_api,test_usage_api}.py`, `tests/contracts/{inference/live.py,platform/test_api_keys.py}`, `tests/core/test_vault.py` | 3 |
+| voice-engineer | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` (`PgTenantScope`) | 4a |
+| integrations-engineer | `apps/portal_api/wiring/connections.py` (`PgTenantScope`, `tenant_scope`) | 4b |
+| agent-engineer | `apps/portal_api/wiring/{harness,tasks}.py` (`PgTenantScope`, `tenant_scope`, `get_model_catalog`) | 4c |
+| rag-engineer | `apps/portal_api/wiring/knowledge.py` (`PgTenantScope`, `StudioCollectionUsage`); `tests/contracts/knowledge/{test_collections,test_library}.py`; `backend/scripts/load_documents.py` (betiğin modülü knowledge; `StudioCollectionUsage`, `tenant_scope`) | 4d |
+| test-engineer | `tests/db/{test_assistant_repository,test_collection_levels_db,test_connection_provision,test_cross_tenant_fk,test_document_repositories,test_idempotency,test_ingest_jobs,test_integrity,test_portal_repositories,test_provisioning_repositories,test_search_index,test_tenant_members,test_workflows}.py` (13, `PgTenantScope`); `tests/contracts/conftest.py` (`PgTenantScope`; sahibi K16); `tests/live/{conftest,keycloak_helpers,test_billing_live,test_mcp_server_idempotent_live,test_signup_flow_live}.py` (`get_ops_settings`); `tests/{test_architecture,test_openbao_config}.py` (`PortalSettings`); `tests/{test_openapi_contract,test_proxy_allowlist}.py` (`get_ops_settings`) | 4e |
+| devops | `infra/drill/drill_run.py` (`get_model_catalog`) | 4f |
+
+Ölçümün yöntemi: `from apps.portal_api.<modül> import …` satırları sembol düzeyinde süzüldü (yalnızca taşınan adlar).
+`from apps.portal_api import dependencies as deps` biçimindeki test başvuruları taşınan sembole dokunmuyor
+(`deps.get_identity_provider` vb. adım 7'nin konusu, aşağıda). `tests/test_workflow_wiring.py:22` dize olarak
+`apps.portal_api.wiring.jobs` modülünü gösteriyor; modül yerinde kalır, yalnızca iki uzlaştırıcı kurucusu taşınır.
+Adım 3 ilk iş olarak bu ölçümü HEAD'de yeniden koşar. Fark varsa durur ve yöneticiye bildirir; plan dışı tüketici
+sessizce eklenmez.
+
+#### Ekle → tüketiciler geçer → kaldır (B8, sahip başına)
+
+1. **Adım 3 (ekle, platform-engineer):** tanımlar `apps/shared/`'e taşınır. Başka sahipli tüketicisi olan
+   sembollerin eski yerinde **açık yeniden dışa aktarım** bulunur (`X as X`, satır üstünde
+   `# BK adım 5'te silinir` yorumu): `wiring/transaction.py` (`PgTenantScope`), `dependencies.py` (`tenant_scope`,
+   `get_model_catalog`), `config.py` (`PortalSettings`, `OpsSettings`, `get_ops_settings`),
+   `adapters/studio_collection_usage.py` (`StudioCollectionUsage`). Platform-engineer'ın kendi tüketicileri ve
+   `apps/ops_api/**` aynı adımda yeni yola geçer; `cross_service` 0 olur.
+2. **Adım 4a–4f (tüketiciler geçer):** her sahip yalnızca kendi dosyalarını yeni yola alır. Adımlar birbirinden
+   bağımsızdır, paralel yürür.
+3. **Adım 5 (kaldır, platform-engineer):** yeniden dışa aktarımlar silinir. Kabul:
+   `git grep -nE "from apps\.portal_api\.(wiring\.transaction import .*PgTenantScope|adapters\.studio_collection_usage|config import .*(PortalSettings|OpsSettings|get_ops_settings)|dependencies import .*(tenant_scope|get_model_catalog|assistant_roles|usage_model_label))" -- backend infra evals`
+   0 satır ve `git grep -n "apps.portal_api" -- backend/apps/ops_api` 0 satır. Çok satırlı içe aktarmada ad ayrı satırda
+   olabileceği için aynı ölçüm adım 3'teki Python süzgeciyle de koşulur, 0. `git grep -n "BK adım 5'te silinir"` 0.
+4. **Adım 5b (test-engineer):** `tests/test_architecture.py:133` `_OPS_FILES` boşaltılır (bulgu 5). Adım 5'ten sonra
+   portal paketinde `get_ops_settings` geçmez; girdi ölüdür. Kabul: `_OPS_FILES` boş küme;
+   `test_only_operator_processes_load_ops_settings` yeşil.
+
+Testler: değişikliği yapan sahip yazar (team-workflow). `tests/db`, `tests/live` ve kök `test_*.py` içe aktarma satırları
+test-engineer'ın adımı 4e'dir.
+
+**`apps_layers` (1 → 0, adım 5):** `current_session` (`SessionStore` imzalı tek fonksiyon) `apps/portal_api/wiring/platform.py`'ye
 taşınır. Bağlama "hepsi" iznindedir. `security.py` onu oradan içe aktarır; `api/` → `wiring/` içe aktarması zaten var
 (`security.py:8`). Yönlendiriciler `current_principal`'ı yine `security.py`'den alır.
 
@@ -220,27 +256,56 @@ taşınır. Bağlama "hepsi" iznindedir. `security.py` onu oradan içe aktarır;
 
 390–395 arası beş dosya K3'e bağlı. Öneri kabul edilirse bu sürümde kapsam dışı ve izlemededir.
 
-### D3 — Saat dilimi tabanı (3 → 0, K2)
+### D3 — Saat dilimi: analitik raporların günü kurumdan (taban 3 → 0, K2 "Kurum saat dilimi")
 
-`RunStats.daily` ve `channels_daily` (harness sözleşmesi) ile `FeedbackRepository.ratings_daily` (conversations
-portu) günü UTC'ye göre grupluyor. Aynı depodaki `activity` ise kurumun dilimini parametre alıyor
-(`pg_run_stats.py:62`). K2 önerisiyle (a):
-- gün gruplaması kurumun diliminde: `AT TIME ZONE :tz`, değer `TenantAccount.timezone`'dan
-  (`await uow.tenants.timezone()`, `usage_patterns.py:62` emsali);
-- aralık sınırı da kurum gününde: `_p` yerine dilimli sınır kuran `_local_range(start, end, tz)`.
+**Bugün (ölçüldü, bulgu 2).** Aynı raporun sorguları farklı gün tanımı kullanıyor:
+- `RunStats.daily`, `channels_daily` (harness sözleşmesi) ve `FeedbackRepository.ratings_daily` (conversations portu)
+  günü `AT TIME ZONE 'UTC'` ile grupluyor (taban).
+- Aynı raporun öteki sorguları aralığı `_p` ile UTC gece yarısından kuruyor (`pg_run_stats.py:29–33`):
+  `per_assistant`, `errors_by_category`, `guard_blocks`, `reliability`, `connections`, `recent_errors`, `list_runs`,
+  `end_users`, `users`, `value`, `activity`.
+- Görünümler sohbet / memnuniyet aralığını `datetime.combine(…, UTC)` ile kuruyor:
+  - `assistant_health_service.py:49–51` `counts_by_slug`;
+  - `assistant_insights_service.py:43` `satisfaction`, `satisfaction_by_slug`, `ratings_daily`;
+  - `value_service.py:65` `write_counts`, `counts_by_slug`.
+- `activity` gruplamayı kurum diliminde, aralığı UTC'de yapıyor.
+- `today` her uçta süreç saatinden: `date.today()`.
+  - `apps/portal_api/api/views/usage.py:72,90,99,107,114,130,170,182,214`;
+  - `api/studio/assistants.py:298`;
+  - `apps/ops_api/api/ops.py` (kurumlar arası sağlık).
 
-Görünür değişiklik: analitik ısı haritası, kanal grafiği ve memnuniyet günleri kurum gece yarısında bölünür.
-LiteLLM'den gelen maliyet günleri (`litellm_usage.py:72` `/tag/daily/activity`) UTC kalır; satıcı API'si dilim almıyor.
-Bu fark docs/11'e not edilir.
+**Hedef (K2).** Analitik görünüm servislerinin bütün sorguları için gün kurumun diliminde. Gün sınırı, aralık sınırı ve
+`today` aynı kaynaktan gelir. Böylece aynı rapordaki toplamlar günlük dökümle tutar.
 
-Sözleşme değişikliği B8 ile yapılır:
-1. agent-engineer, `daily` / `channels_daily`'e anahtar sözcüklü `timezone: str | None = None` ekler. `None` iken
-   bugünkü UTC davranışı sürer, taban satırı yerinde kalır.
-2. platform-engineer görünümlerden dilimi geçirir; `ratings_daily` aynı adımda daralır, çünkü port, adaptör ve
-   çağıranı aynı sahipte.
-3. agent-engineer parametreyi zorunlu yapar, `None` dalını ve iki taban satırını siler.
+| Kapsam | Değişiklik |
+|---|---|
+| `RunStats` (harness sözleşmesi), tarih aralıklı 12 yöntem: `per_assistant`, `daily`, `channels_daily`, `errors_by_category`, `guard_blocks`, `reliability`, `connections`, `recent_errors`, `list_runs`, `end_users`, `users`, `value` | Anahtar sözcüklü `timezone` parametresi (B8: önce `str \| None = None`, sonra zorunlu). `activity`'nin `timezone`'u zaten var, aralığı da ona göre kurulur. Adaptörde tek yer `_p(start, end, slug, timezone)`: `datetime.combine(start, time.min, ZoneInfo(timezone))` ve ertesi günün başı; gruplama `AT TIME ZONE :tz`. `tokens_since` zaten dilimli bir an alıyor, değişmez |
+| `FeedbackRepository.ratings_daily` (conversations portu) | `timezone` zorunlu (port, adaptör ve tek çağıranı platform-engineer'ın; tek adımda). Gruplama `AT TIME ZONE :tz` |
+| `counts_by_slug`, `satisfaction`, `satisfaction_by_slug`, `ActionWriteCounts.write_counts` | İmza değişmez (an alıyorlar); görünüm sınırları kurum gününden kurar |
+| `today` | Görünüm servisi kurumun gününü kendisi hesaplar: `uow.tenants.timezone()` + bağlamadan verilen saat (`now: Callable[[], datetime]`, wiring'de `datetime.now(UTC)`). Yönlendiriciler `date.today()` geçirmez (`api/views/usage.py`, `api/studio/assistants.py:298`, ops `api/ops.py`); servis imzalarından `today` kalkar (bileşim içi görünüm servisleri, modül sözleşmesi değil) |
+| Ortak yardımcı | `apps/shared/views/days.py`: `tenant_today(timezone, now)`, `day_bounds(start, end, timezone) -> tuple[datetime, datetime]`. Kullanıcıları sağlık, içgörü, değer, kullanım ve ops görünümleri (üçlü kuralı sağlanıyor) |
+| Kapsam dışı | Kullanım raporunun maliyet günleri (`usage_service.report` → LiteLLM `/tag/daily/activity`, UTC; satıcı API'si dilim almıyor) docs/11'e not. `apps/portal_api/api/voice/calls.py` `date.today()` analitik raporu değil, ses çağrı listesi (voice-engineer): § "İleride" |
 
-Yama değildir, çünkü B8'in genişlet → taşı → daralt sırasıdır ve 3. adımda kalkar.
+**Görünür değişiklik.** Analitik ısı haritası, kanal grafiği, memnuniyet ve sağlık raporu günleri kurum gece yarısında
+bölünür. "Bugün" kurumun bugünüdür.
+
+**B8 sırası.**
+1. **Adım 13 (agent-engineer):** 12 yönteme `timezone: str | None = None`. `None` iken bugünkü UTC davranışı sürer;
+   taban satırları yerinde kalır. Kendi test çağıranlarını dilimli çağrıya geçirir.
+2. **Adım 14 (platform-engineer):** bütün görünüm çağrıları dilim ve kurum gününü geçirir; `ratings_daily` daralır.
+3. **Adım 15 (agent-engineer):** `timezone` zorunlu olur, `None` dalı ve iki taban satırı silinir.
+
+Yama değildir, çünkü genişlet → taşı → daralt sırasıdır ve 3. adımda kalkar.
+
+**Test (davranış; beklenen gün testte `zoneinfo` ile hesaplanır, tarih listesi yazılmaz).**
+- **Gece yarısı tutarlılığı (sözleşme testi, sahte + Postgres):** kurum dilimi `Europe/Istanbul`. Kayıtlar kurum
+  saatiyle D günü 23:30 ve D+1 günü 00:30. Pencere [D, D] için:
+  - `sum(daily.runs) == sum(per_assistant.runs) == 1`;
+  - `daily` günü `datetime(…, tzinfo=UTC).astimezone(ZoneInfo(tz)).date()` ile hesaplanan güne eşit;
+  - `channels_daily` ve `value` aynı pencerede aynı sayıyı verir.
+- **Görünüm testi (sağlık raporu):** aynı kurgu. Rapordaki asistan özetlerinin toplamı günlük dökümün toplamına eşit;
+  memnuniyet sayıları (`counts_by_slug`) `ratings_daily` toplamına eşit.
+- **`today`:** saat kurum gününün ilk saatine (UTC'de önceki gün) sabitlenir. Raporun `end` değeri kurumun günü olur.
 
 ### D4 — Ön yüz
 
@@ -250,8 +315,13 @@ Yama değildir, çünkü B8'in genişlet → taşı → daralt sırasıdır ve 3
   - `duration: float | None`;
   - `segments: list[TranscriptSegmentOut] | None`.
 
-  Alanların varsayılan değeri olmaz (`T | None = None` yok; üretilen tipte `number | null`, zorunlu anahtar). Bugünkü
-  `dict` dönüşü ek alan taşıyorsa portalda düşer. Ön yüz yalnızca bu üç alanı okuyor (`types.ts:29–33`).
+  Saklı nesnede iki anahtar bulunmayabilir; vLLM `verbose_json` çıktısının ikisini hep taşıdığı kanıtlanmadı (denetmen
+  önerisi). Bu yüzden `duration` ve `segments` `None` varsayılanlıdır. Eksik anahtar 500 değil `null` döner.
+
+  Üretilen tipte iki alan zorunlu anahtar ve `number | null` olarak çıkar (openapi-typescript `defaultNonNullable`).
+  Bu yeni bir yanıt şeması, var olan şemaya alan eklemek değil. Tüketici (adım 18) `null`'ı ele alır. Bugünkü `dict`
+  dönüşü ek alan taşıyorsa portalda düşer. Ön yüz yalnızca bu üç alanı okuyor (`types.ts:29–33`). Şema yeni dosyada:
+  `apps/portal_api/api/voice/schemas.py` bugün yok.
 
   Dış `/v1` ucu (`modules/voice/api/batches.py:77`) dokunulmaz. Ardından frontend-engineer üretilen tipe geçer,
   `BatchTranscript`'i siler ve taban satırını siler.
@@ -265,8 +335,11 @@ Yama değildir, çünkü B8'in genişlet → taşı → daralt sırasıdır ve 3
   - `lib/sso.ts:31` `SSO_STATUS[value as SsoStatus]` → `ssoStatusValues.includes(value)` tip yüklemiyle arama
     (EN2'deki `lookup` emsali, 88ab6808).
   - Kalan 108 tip dönüşümü `eslint-suppressions.json`'a yazılır (ESLint'in cırcırı).
-  - Kural testi: `frontend/src/code-standard.test.ts`'e ESLint `Linter` ile kırmızı örnek (`x!` ve güvensiz `as`
-    hata verir, `as const` vermez).
+  - Kural testi (denetmen önerisi): `new ESLint({ cwd: frontend })` ile `calculateConfigForFile` iki şeyi ölçer:
+    - bir ürün dosyasında (`src/lib/sso.ts`) iki kural `error` (önem 2);
+    - bir test dosyasında (`src/lib/sso.test.ts`) ve `e2e/` altında kapalı (K5).
+
+    Bu yapılandırmayı ölçer, kütüphanenin kendisini test etmez. Tip bilgili `Linter` programı kurulmaz.
 - **S17 kuralı:** `structure.ts` `significantLines`, `ts.ImportDeclaration` aralığındaki satırları saymaz. Kırmızı
   örnek iki şeyi ölçer: aynı içe aktarma listesi 3 dosyada → 0 ihlal; gerçek 8 satırlık kopya hâlâ 3. Taban 4 → 0.
 - **Elle kopyalar:** `CollectionAccess` silinir (kullanılmıyor). Guardrail (K9 önerisi):
@@ -283,25 +356,38 @@ Yama değildir, çünkü B8'in genişlet → taşı → daralt sırasıdır ve 3
 ### D5 — Anayasa adımı (A1, tek taslak, tek inceleme)
 
 Taslağı planner yazar: `docs/planlar/BK-anayasa.md`. Yürürlük TL onaylı commit'le olur, ardından denetmenin anayasa
-incelemesi gelir. Kod adımlarından 2, 8 ve 10'un ön koşuludur.
+incelemesi gelir. Ön koşulu olduğu kod adımları:
+- adım 2 (`arch_rules`);
+- adım 3 (`apps/shared` matris satırı, `pyproject.toml` sahibi);
+- adım 8 ve 16 (bağlı dosya);
+- adım 19 ve 20 (kod standardı);
+- adım 21 (§13).
 1. **ADR-069 eki + ANAYASA §4 ve §15.9:**
    - `apps/shared/` bileşim düzenine girer (D1 kuralı);
-   - §15.9 "Kalan taban" satırı adım 4'ten sonra kapanır;
+   - §15.9 "Kalan taban" satırı adım 5'ten sonra kapanır;
    - `BS.md` bu planla kapanır.
-   - `ENTRY_POINTS` / §4'teki ölü `ops_main`, `ops_dependencies` adları kalkar. İzin listesi daralır, ama yine de
-     kural kapsamı değişikliği sayılır.
+   - `ENTRY_POINTS` / `WIRING` ve §4'teki ölü `ops_main`, `ops_dependencies` adları kalkar. İzin listesi daralır, ama
+     yine de kural kapsamı değişikliği sayılır.
+   - `tests/test_architecture.py` `_OPS_FILES` ölü girdisi kalkar (adım 5b).
 2. **ADR-094 eki + ANAYASA §4.2 › Kod standardı tablosu ve §15:**
-   - ön yüz satırına "`!` yok, güvensiz tip dönüşümü yok (typescript-eslint, tip bilgili)" eklenir;
-   - §15 taban yerlerine `frontend/eslint-suppressions.json` eklenir (ESLint toplu bastırma, tam eşitlik:
-     artık oluşmayan bastırma çıkış 2);
+   - ön yüz satırına "`!` yok, güvensiz tip dönüşümü yok (typescript-eslint, tip bilgili; test dosyaları hariç, K5)"
+     eklenir;
+   - §15 taban yerlerine `frontend/eslint-suppressions.json` eklenir (ESLint toplu bastırma, tam eşitlik: artık
+     oluşmayan bastırma çıkış 2);
    - S17'de içe aktarma bildirimleri sayılmaz.
-3. **ADR-098 eki + `.claude/skills/team-workflow`:**
-   - matrise `backend/apps/shared` → platform-engineer eklenir;
-   - `backend/pyproject.toml` → platform-engineer;
-   - "Kaynağa bağlı dosyalar" kapalı listesine `backend/pyproject.toml` `[tool.pyright] strict` listesinde taşınan
-     ya da bölünen dosyanın yol satırı eklenir.
-4. **ANAYASA §13 Ekran + docs/18 (K10):** erişimi TL'de olan hesabın arkasındaki ekran yerel sınırlı test operatörüyle
-   doğrulanır (devops aracı; hesap yalnızca yerel yığında, sunucuda açılmaz).
+3. **ADR-098 eki + `.claude/skills/team-workflow` (bulgu 4, 6; K16):**
+   - matrise eklenir: `backend/apps/shared` → platform-engineer; `backend/pyproject.toml` → platform-engineer;
+     `backend/tests/contracts/{conftest,world,deletion_support}.py` → test-engineer (K16, TL kararı "test-engineer (Önerilen)").
+   - "Kaynağa bağlı dosyalar" kapalı listesine iki kalem eklenir:
+     - (a) `backend/pyproject.toml` `[tool.pyright] strict` listesinde **strict listesine alınan, taşınan ya da
+       bölünen dosyanın yol satırı** (adım 3: `apps/shared`; adım 8: `modules/harness/contract`; adım 16:
+       `apps/sandbox_service/dependencies.py`);
+     - (b) taban dosyalarında **kural düzeltmesiyle kalkan (yanlış pozitif) taban satırının silinmesi**. Kuralı
+       düzelten sahibin commit'ine girer; tabanın tam eşitlik denetimi aynı commit'i zorunlu kılar (adım 20:
+       `frontend/src/baselines/s17-duplicate-blocks.json`, sahibi frontend-engineer).
+4. **ANAYASA §13 Ekran + docs/18 (K10):**
+   - Erişimi TL'de olan hesabın arkasındaki ekran yerel sınırlı test operatörüyle doğrulanır (adım 21).
+   - Hesap yalnızca `HISAR_ENV=local` yığında açılır; sunucuda açılmaz.
 
 ## Adımlar (adım başı commit)
 
@@ -313,69 +399,114 @@ Ortak kapılar:
 - **Şema dokunan arka uç adımı:** ek olarak `npm run gen:api` ve `npx tsc -b --noEmit && npx vitest run
   src/i18n-keys.test.ts src/enum-maps.test.ts` (ADR-098 ek 2).
 
-Her commit'te `TL onayı:` ve `Denetim:` satırları; taban satırı silinen her commit'te
-`Bağlı dosya: <yol> (sahip: test-engineer, danışıldı)`.
+Her commit'te `TL onayı:` ve `Denetim:` satırları bulunur. Bağlı dosya satırı (bulgu 6) dosyanın **gerçek sahibiyle**
+yazılır:
+- `backend/tests/baselines/*` → `(sahip: test-engineer, danışıldı)`;
+- `frontend/src/baselines/*` ve `frontend/eslint-suppressions.json` → `(sahip: frontend-engineer, danışıldı)`;
+- `frontend/src/lib/{openapi.json,api-types.gen.ts}` → `(sahip: frontend-engineer, danışıldı)`;
+- `backend/pyproject.toml` strict satırı → `(sahip: platform-engineer, danışıldı)` (A1 sonrası; platform-engineer'ın
+  kendi adımında bağlı satır yazılmaz).
+
+`pyproject.toml`'a üç adım dokunur (3, 8, 16). Satır commit'ten hemen önce güncel HEAD üzerinde düzenlenir; bu üç adımın
+commit'leri aynı anda atılmaz.
 
 | # | Sahip | İş | Dosyalar | Kabul ve test (§9) | Belge |
 |---|---|---|---|---|---|
 | A1 | planner taslağı → TL commit'i | D5 (1–4) | `docs/ANAYASA.md`, `docs/adr/` (ADR-069, -094, -098 ekleri), `.claude/skills/team-workflow/SKILL.md`, `docs/planlar/BK-anayasa.md` | TL onaylı commit; denetmen anayasa incelemesi UYGUN | — |
-| 1 | voice-engineer | D4: portal döküm ucuna `BatchTranscriptOut` | `apps/portal_api/api/voice/{batches,schemas}.py`, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı) | API testi, `tests/portal_api/api/` döküm ucu: mutlu yol alanları, yetkisiz, çapraz kiracı 404 (var olanlar geçer, şema eklenir); `test_openapi_contract.py`; ön yüz `tsc -b` + S18 yeşil | docs/03 portal ses bölümü (üretilen) |
-| 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` ölü adlar | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest. A1'den sonra | — |
-| 3 | platform-engineer | D1 taşıma (yeniden dışa aktarım yalnızca `adapters/studio_collection_usage.py`) | `backend/apps/shared/**` (yeni), `backend/apps/{ops_api,portal_api}/**` (platform-engineer satırları), `tests/portal_api/api/{test_eval_setup,test_ops_api}.py`, `backend/tests/baselines/cross_service.json` (bağlı) | Kabul ölçütleri aşağıda (D1 kabul) | docs/08 › ops-api bölümü (ortak paket cümlesi) |
-| 4 | rag-engineer | `wiring/knowledge.py` ve sözleşme testi yeni yola | `backend/apps/portal_api/wiring/knowledge.py`, `backend/tests/contracts/knowledge/test_collections.py` | `tests/contracts/knowledge`, `tests/modules/knowledge` yeşil | — |
-| 5 | platform-engineer | Yeniden dışa aktarımı sil; `current_session` → `wiring/platform.py` (apps_layers) | `apps/portal_api/adapters/studio_collection_usage.py` (silinir), `api/platform/security.py`, `wiring/platform.py`, `backend/tests/baselines/apps_layers.json` (bağlı) | Tam takım; `apps_layers` boş; `git grep "portal_api.adapters.studio_collection_usage"` 0 | — |
-| 6 | platform-engineer | D2 `ops_api/cli.py` | `apps/ops_api/{cli.py,wiring/**,commands/**}` | Komut testleri (`tests/portal_api/…ops…`, `test_logging` `print`); `cli.py` ≤ 300 | — |
-| 7 | platform-engineer | D2 `portal_api/dependencies.py` | `apps/portal_api/{dependencies.py,wiring/platform.py,main.py}` | Tam takım; dosya ≤ 300 | — |
-| 8 | agent-engineer | D2 `harness/contract` paketi | `modules/harness/contract/**` (yeni), `modules/harness/contract.py` (silinir), `backend/pyproject.toml` strict satırı (bağlı, A1) | Genel ad kümesi önce = sonra (tek seferlik ölçüm, rapora); `tests/contracts/harness`, `tests/test_modules.py` (sözleşme paketi kuralı), pyright testi | — |
+| 1 | voice-engineer | D4: portal döküm ucuna `BatchTranscriptOut` | `apps/portal_api/api/voice/batches.py`, `apps/portal_api/api/voice/schemas.py` (**yeni dosya**), `tests/portal_api/api/` döküm ucu testi, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı, sahip frontend-engineer) | API testi: mutlu yol alanları; **saklı nesnede `duration` / `segments` anahtarı yokken 200 ve iki alan `null`** (denetmen önerisi); yetkisiz; çapraz kiracı 404. `test_openapi_contract.py`; ön yüz `tsc -b` + S18 yeşil | docs/03 portal ses bölümü (üretilen) |
+| 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` / `WIRING` ölü adlar (A1'den sonra) | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest | — |
+| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası), haritadaki platform-engineer testleri, `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/cross_service.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek. `cross_service` boş. `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
+| 4a | voice-engineer | D1 tüketici: `PgTenantScope` yeni yoldan (1'den sonra; aynı sahip, `batches.py` ortak) | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` | `tests/modules/voice`, `tests/portal_api/api` ses testleri | — |
+| 4b | integrations-engineer | D1 tüketici | `apps/portal_api/wiring/connections.py` | `tests/modules/connections`, `tests/contracts/connections` | — |
+| 4c | agent-engineer | D1 tüketici | `apps/portal_api/wiring/{harness,tasks}.py` | `tests/portal_api/api` görev / harness testleri | — |
+| 4d | rag-engineer | D1 tüketici | `apps/portal_api/wiring/knowledge.py`, `tests/contracts/knowledge/{test_collections,test_library}.py`, `backend/scripts/load_documents.py` | `tests/contracts/knowledge`, `tests/modules/knowledge` | — |
+| 4e | test-engineer | D1 tüketici | `tests/db/` 13 dosya, `tests/contracts/conftest.py` (K16), `tests/live/` 5 dosya, `tests/{test_architecture,test_openbao_config,test_openapi_contract,test_proxy_allowlist}.py` (haritadaki satırlar) | Tam takım (canlı testler toplanır, koşulmaz: `uv run pytest --collect-only -q tests/live` çıkış 0) | — |
+| 4f | devops | D1 tüketici | `infra/drill/drill_run.py` | `uv run --frozen ruff check --config pyproject.toml ../infra`; `python -c "import …"` ile içe aktarma kontrolü (betik yığın ister, koşulmaz) | — |
+| 5 | platform-engineer | D1 kaldır: yeniden dışa aktarımlar silinir; `current_session` → `wiring/platform.py` (apps_layers) | `apps/portal_api/{wiring/transaction.py,dependencies.py,config.py,adapters/studio_collection_usage.py}` (dışa aktarım satırları; boşalan dosya silinir), `api/platform/security.py`, `wiring/platform.py`, `backend/tests/baselines/apps_layers.json` (bağlı, sahip test-engineer) | D1 › "kaldır" `git grep` ölçütleri 0; tam takım; `apps_layers` boş | — |
+| 5b | test-engineer | `_OPS_FILES` ölü girdisi (bulgu 5) | `backend/tests/test_architecture.py` | `_OPS_FILES` boş; `test_only_operator_processes_load_ops_settings` yeşil | — |
+| 6 | platform-engineer | D2 `ops_api/cli.py` | `apps/ops_api/{cli.py,wiring/**,commands/**}` | Komut testleri (`tests/portal_api/api/test_ops_api.py`, CLI testleri), `test_logging` `print` kuralı; `cli.py` ≤ 300 | — |
+| 7 | platform-engineer | D2 `portal_api/dependencies.py` | `apps/portal_api/{dependencies.py,wiring/platform.py,main.py}`, `tests/portal_api/api/{conftest,test_auth_api}.py` (`deps.get_identity_provider` vb. başvurular yeni modüle) | Tam takım; dosya ≤ 300 | — |
+| 8 | agent-engineer | D2 `harness/contract` paketi | `modules/harness/contract/**` (yeni), `modules/harness/contract.py` (silinir), `backend/pyproject.toml` strict satırı (bağlı, sahip platform-engineer; A1 D5-3 a) | Genel ad kümesi önce = sonra (tek seferlik ölçüm, rapora); `tests/contracts/harness`, `tests/test_modules.py` (sözleşme paketi kuralı), pyright testi | — |
 | 9 | agent-engineer | D2 `engine.py` | `modules/harness/services/{engine,run_prepare,run_graph,run_resume}.py` | `tests/modules/harness` (koşu, onay, sürdürme, alt asistan, akış: davranış testleri değişmeden geçer); dört dosya ≤ 300; C901 / PLR0915 yeni `noqa` yok | `docs/07` motor bölümü dosya adları (varsa) |
 | 10 | agent-engineer | D2 `agent_service/dependencies.py` | `apps/agent_service/{dependencies.py,main.py,runs_worker.py,webhook_worker.py,wiring/infra.py}`, `tests/modules/{harness,sandbox}` içindeki `build_sandbox` başvuruları | `tests/agent_service`, `tests/modules/{harness,sandbox}`, `tests/test_evals_import.py` (evals'in içe aktardıkları yerinde) | — |
 | 11 | integrations-engineer | D2 `api_tools.py` → `openapi_spec.py` | `modules/connections/{domain,adapters,services,ports}`, `tests/modules/connections/test_api_tools.py` | `tests/modules/connections`, `tests/contracts/connections`; iki dosya ≤ 300 | — |
 | 12 | integrations-engineer | D2 `connections/contract` | `modules/connections/contract/{__init__,services,jobs}.py` | Genel ad kümesi önce = sonra; `tests/contracts/connections` | — |
-| 13 | agent-engineer | D3 genişlet (`timezone` anahtar sözcüklü, isteğe bağlı) | `modules/harness/contract/tables.py`, `modules/harness/adapters/pg_run_stats.py`, `tests/contracts/harness` sahtesi (`fakes/`, desen test-engineer) | Sözleşme testi gerçek Postgres + sahte: aynı kayıt kümesinde dilim verilince gün `zoneinfo` ile testte hesaplanan güne eşit (gece yarısı sınırının iki yanında birer kayıt); verilmeyince bugünkü sonuç | — |
-| 14 | platform-engineer | D3 tüketici: görünümler dilimi geçirir; `ratings_daily` dilimli (port, adaptör, görünüm) | `apps/portal_api/views/{assistant_health_service,assistant_insights_service,usage_patterns}.py`, `modules/conversations/{ports.py,adapters/pg_feedback.py}`, `tests/contracts/conversations`, `backend/tests/baselines/timezone_literals.json` (bağlı, `pg_feedback` satırı) | Görünüm testi: kurum dilimi `Europe/Istanbul` iken 21:30 UTC kaydı ertesi güne düşer (beklenen gün testte `zoneinfo`'dan); `ratings_daily` sözleşme testi aynı yöntem | docs/11 (gün sınırı kurumdan, maliyet günleri UTC) |
-| 15 | agent-engineer | D3 daralt: `timezone` zorunlu, `None` dalı silinir | `modules/harness/contract/tables.py`, `adapters/pg_run_stats.py`, sahte, `timezone_literals.json` (bağlı) | `timezone_literals` boş; `test_code_standard` saat dilimi kuralı yeşil | — |
-| 16 | agent-engineer | `pyright_standard` 5 → 4 (K6): kubernetes istemcisi kurulumu `k8s_cluster.py`'de `in_cluster()` bağlam yöneticisine | `modules/sandbox/adapters/k8s_cluster.py`, `apps/sandbox_service/dependencies.py`, `backend/pyproject.toml` strict satırı (bağlı), `pyright_standard.json` (bağlı) | Adımın ilk işi ölçüm: dosya strict'e alınınca pyright 0 hata. Değilse adım durur, yöneticiye. `tests/modules/sandbox` | — |
+| 13 | agent-engineer | D3 genişlet: 12 `RunStats` yöntemine `timezone: str \| None = None`; `_p` dilimli; `activity` aralığı dilimli | `modules/harness/contract/tables.py`, `modules/harness/adapters/pg_run_stats.py`, `tests/contracts/harness/{test_run_stats.py,fakes/run_stats.py}` (sahte deseni test-engineer'a danışılır), `tests/db/test_assistant_runs.py`, `tests/live/test_assistant_health_live.py` (çağrılar dilimli) | D3 › gece yarısı tutarlılığı (sahte + Postgres); `timezone` verilmeyince bugünkü sonuç (geçiş testi, adım 15'te silinir) | — |
+| 14 | platform-engineer | D3 tüketici: görünümler dilim, kurum günü sınırı ve `today`'i kurumdan; `ratings_daily` dilimli; yönlendiriciler `date.today()` geçirmez | `apps/shared/views/{assistant_health_service.py,days.py}` (yol düzeltmesi, bulgu 3), `apps/portal_api/views/{assistant_insights_service,usage_patterns,run_trace_service,usage_service,value_service}.py`, `apps/portal_api/api/views/usage.py`, `apps/portal_api/api/studio/assistants.py`, `apps/portal_api/wiring/views.py` (saat), `apps/ops_api/{views/health.py,api/ops.py,dependencies.py}`, `modules/conversations/{ports.py,adapters/pg_feedback.py}`, `tests/contracts/conversations/{test_tables.py,fakes/feedback.py}`, `tests/db/test_general_assistant.py` (`:123` `daily` ve `:132` `ratings_daily` dilimli), `tests/portal_api/api/{test_usage_api,test_general_chat_api,test_ops_api}.py`, `backend/tests/baselines/timezone_literals.json` (bağlı, sahip test-engineer; `pg_feedback` satırı) | D3 › görünüm testi ve `today` testi; `ratings_daily` sözleşme testi aynı yöntem. **Görsel spot kontrol (denetmen önerisi):** analitik ısı haritası ve kanal grafiği 1440×900 ekran görüntüsü, görsel doğrulama kaydına | docs/11 (gün sınırı kurumdan, maliyet günleri UTC) |
+| 15 | agent-engineer | D3 daralt: `timezone` zorunlu, `None` dalı ve geçiş testi silinir | `modules/harness/contract/tables.py`, `adapters/pg_run_stats.py`, `tests/contracts/harness/{test_run_stats.py,fakes/run_stats.py}`, `backend/tests/baselines/timezone_literals.json` (bağlı, sahip test-engineer) | `timezone_literals` boş; `test_code_standard` saat dilimi kuralı yeşil; `git grep -n "timezone: str | None = None" -- backend/modules/harness` 0 | — |
+| 16 | agent-engineer | `pyright_standard` 5 → 4 (K6): kubernetes istemcisi kurulumu `k8s_cluster.py`'de `in_cluster()` bağlam yöneticisine | `modules/sandbox/adapters/k8s_cluster.py`, `apps/sandbox_service/dependencies.py`, `backend/pyproject.toml` strict satırı (bağlı, sahip platform-engineer; D5-3 a "strict listesine alınan"), `backend/tests/baselines/pyright_standard.json` (bağlı, sahip test-engineer) | Adımın ilk işi ölçüm: dosya strict'e alınınca pyright 0 hata. Değilse adım durur, yöneticiye. `tests/modules/sandbox` | — |
 | 17 | frontend-engineer | D4 ekran: `api-connect-form` taşması; analitik çağrı listesi 390 ölçümü; MCP bağlantı satırı yeniden bakış | `features/mcp/components/api-connect-form.tsx`, gerekirse `features/analytics/components/calls-list.tsx` | **Görsel doğrulama:** 1440×900 ve 390×844, açık / koyu, klavye; yatay kaydırma yok (`document.documentElement.scrollWidth <= innerWidth`, tarayıcıda ölçülür); kayıt `docs/denetim/<tarih>-bk-gorsel-dogrulama.md` (yönetici) | — |
-| 18 | frontend-engineer | D4 ses dökümü tipi (1'den sonra); `CollectionAccess` silinir; guardrail yer tutucuları (K9); docs/10:901 atfı; `errors.ts` bölme; iki eski ad (`mcp_url_not_public`, `mcp_url_unresolvable`) **silinmez** (K12), "eski adlar" yorumu yalnızca bu iki satırın üstüne taşınır | `features/voice/{api,types}.ts`, `features/collections/types.ts`, `features/guardrails/{schemas.ts,components/guardrails-panel/custom-rules.tsx}`, `lib/errors*.ts`, `lib/errors.test.ts`, `locales/en/*`, `docs/10-portal-tasarim.md`, `frontend/src/baselines/handwritten-api-types.json` (bağlı) | `vitest run src/features/{voice,guardrails,collections} src/lib`; kural testleri; `errors.ts` ≤ 300; guardrail testi sınırı `RULE_KIND` satırından okur (`schemas.test.ts:76` deseni), sayı yazmaz | docs/10:901 |
-| 19 | frontend-engineer | D4 K10 lint (A1'den sonra): kurallar, 15 `!`, `sso.ts`, `eslint-suppressions.json`, kural testi | `frontend/eslint.config.js`, `frontend/eslint-suppressions.json` (yeni), 12 dosya (Bugün § 3), `lib/sso.ts`, `src/code-standard.test.ts` | `npm run lint` 0; kırmızı örnek; **görsel spot kontrol:** avatar, kalite-geri bildirim grafiği, rol atama sayfası 1440×900 (davranış aynı) | docs/10 › Kod standardı |
-| 20 | test-engineer | D4 S17 kuralı (A1'den sonra) | `frontend/src/test/rules/structure.ts`, `frontend/src/baselines/s17-duplicate-blocks.json` | Kırmızı örnek (D4); taban boş | — |
-| 21 | devops | Yerel test operatörü (K10, A1'den sonra) | `infra/Makefile` (`kc-operator-test`), `tools/totp/` (stdlib RFC 6238), docs/18 | Yalnızca yerel yığında çalışır, `MODEL_BACKEND` / sunucu ortamında reddeder; TOTP aracının RFC 6238 ek B test vektörleri (`tools/` testi); operatör konsolu bu hesapla tarayıcıda açılır (ekran görüntüsü, kayıt) | docs/18 |
+| 18 | frontend-engineer | D4 ses dökümü tipi (1'den sonra; `null` ele alınır); `CollectionAccess` silinir; guardrail yer tutucuları (K9); docs/10:901 atfı; `errors.ts` bölme; iki eski ad (`mcp_url_not_public`, `mcp_url_unresolvable`) **silinmez** (K12), "eski adlar" yorumu yalnızca bu iki satırın üstüne taşınır | `features/voice/{api,types}.ts` ve döküm bileşeni, `features/collections/types.ts`, `features/guardrails/{schemas.ts,components/guardrails-panel/custom-rules.tsx}`, `lib/errors*.ts`, `lib/errors.test.ts`, `locales/en/*`, `docs/10-portal-tasarim.md`, `frontend/src/baselines/handwritten-api-types.json` (kendi dosyası) | `vitest run src/features/{voice,guardrails,collections} src/lib`; döküm bileşeni `duration: null` ve `segments: null` ile çizilir (davranış testi); kural testleri; `errors.ts` ≤ 300; guardrail testi sınırı `RULE_KIND` satırından okur (`schemas.test.ts:76` deseni), sayı yazmaz | docs/10:901 |
+| 19 | frontend-engineer | D4 K10 lint (A1'den sonra): kurallar, 15 `!`, `sso.ts`, `eslint-suppressions.json`, yapılandırma testi | `frontend/eslint.config.js`, `frontend/eslint-suppressions.json` (yeni), 10 dosya (Bugün § 3), `lib/sso.ts`, `src/code-standard.test.ts` | `npm run lint` 0; `calculateConfigForFile` ölçümü (D4); **görsel spot kontrol:** avatar, kalite-geri bildirim grafiği, rol atama sayfası 1440×900 (davranış aynı) | docs/10 › Kod standardı |
+| 20 | test-engineer | D4 S17 kuralı (A1'den sonra) | `frontend/src/test/rules/structure.ts`, `frontend/src/baselines/s17-duplicate-blocks.json` (bağlı, sahip frontend-engineer; D5-3 b "kural düzeltmesiyle kalkan taban satırı") | Kırmızı örnek (D4); taban boş | — |
+| 21 | devops | Yerel test operatörü (K10, A1'den sonra; **`security` danışılır**, denetmen önerisi) | `infra/Makefile` (`kc-operator-test`), `infra/totp_code.py` (stdlib RFC 6238; CI'da ruff `../infra` kapsamında), `backend/tests/test_totp_code.py` (yeni; değişikliği yapan sahip yazar, desen test-engineer; emsal `tests/test_gpu_targets.py` `infra/` betiğini sınar), docs/18 | Kabul ölçütleri aşağıda (adım 21 kabulü) | docs/18 |
 | 22 | devops | Çalışma kopyası temizliği (K15 "Rapordan sonra sil"): önce rapor (her çalışma kopyasının ve `claude/silly-goldstine-f7e11f` dalının `main`'e girmemiş commit'leri, `git log main..<ref>`; kirli dosyaları) yöneticiye, sonra silme (commit yok). İzlenmeyen `evals/reports/2026-10-16-harness.md`, `hazir-sesler/` dokunulmaz | `git worktree remove`, `git branch -d claude/silly-goldstine-f7e11f` | `git worktree list` yalnızca ana kopya | — |
 
-**D1 kabul (adım 3):**
-- `cross_service` boş.
-- `test_customer_portal_does_not_import_operator_modules` ve `test_only_operator_processes_load_ops_settings` yeşil.
-  İkincisinde `_OPS_FILES` boşalır.
-- `gen:api` sonrası OpenAPI farkı yok.
-- `apps/shared` dosyaları ≤ 300.
+**Adım 21 kabulü:**
+- **TOTP testi (bulgu 7):** RFC 6238 ek B test vektörleri (SHA-1, 8 hane; aracın 6 haneli kipi aynı HMAC'ten) ve
+  pencere sınırı.
+  - Komut: `cd backend && uv run --frozen pytest -q tests/test_totp_code.py`.
+  - **CI'da koşar:** `backend/tests` altında, `.github/workflows/ci.yml`'nin tam `pytest -q` adımına girer; yeni CI
+    adımı yok, `.github/` değişmez.
+- **Yalnızca yerel:** komut `HISAR_ENV` `local` değilse ve Keycloak adresi `localhost` / compose iç adı değilse
+  reddeder. İki koşul birlikte; `MODEL_BACKEND` ayırt edici olarak kullanılmaz. `security`'nin danışma notu adım
+  raporuna yazılır; ret durumunda adım durur.
+- **TOTP kurulum yolu:** Keycloak'un kendi içe aktarması (`POST /admin/realms/hisar-ops/partialImport`).
+  - Kullanıcı kalıcı parola ve `otp` kimlik bilgisiyle gelir: `credentialData` `{"subType":"totp","digits":6,"period":30,"algorithm":"HmacSHA1"}`,
+    tohum yerelde üretilir.
+  - Tohum `infra/.env`'e yazılır; dosya taranmaz ve basılmaz.
+  - CONFIGURE_TOTP ekranından gizli anahtar okunmaz.
+  - Adımın ilk işi, yerel Keycloak sürümünde `partialImport`'un `otp` kimlik bilgisini kabul ettiğini depo dışı
+    denemeyle göstermek. Kabul etmiyorsa adım durur, TL'ye seçenek gider.
+- **Tarayıcı:** operatör konsolu bu hesapla açılır; ekran görüntüsü görsel doğrulama kaydına.
 
 ## Sıra ve paralellik (tek aşama)
 
 ```text
-A1 ──┬─► 2 ─► 3 ─► 4 ─► 5 ─► 6 ─► 7            (platform hattı; 3–7 sıralı, 6–7 aynı dosyalara dokunur)
-     ├─► 8 ─► 9 ─► 10 ─► 13 ─► [14] ─► 15 ─► 16  (agent hattı; 14 platform-engineer, 7'den sonra)
-     ├─► 19, 20, 21
+A1 ─► 2 ─► 3 ─┬─► 4a* ─┐
+              ├─► 4b ──┤
+              ├─► 4c ──┼─► 5 ─► 5b
+              ├─► 4d ──┤      └─► 6 ─► 7 ─► 14
+              ├─► 4e ──┤
+              └─► 4f ──┘
+1 ─► 4a* (aynı sahip: voice-engineer önce 1'i, sonra 4a'yı commit'ler; ikisi de `api/voice/batches.py`'ye dokunur)
 1 ─► 18
-11 ─► 12            (connections hattı; A1'e bağlı değil)
+A1 ─► 8 ─► 9 ─► 10 ─► 13 ─► 14 ─► 15 ─► 16      (13 agent; 14 platform, 7'den ve 13'ten sonra; 15 agent)
+A1 ─► 19, 20, 21
+11 ─► 12            (connections hattı; A1'e bağlı değil; 4b ile aynı sahip, farklı dosya; sırayla commit'lenir)
 17                  (bağımsız)
 ```
 
-- **Paralel yürüyebilir** (farklı sahip, ortak dosya yok): platform hattı (3–7), agent hattı (8–10), connections
-  (11–12), 1, 17, 20, 21.
-- **Üretilen dosyalar:** yalnızca adım 1 OpenAPI üretir. Adım 3 ve 7 üretip farkın sıfır olduğunu gösterir, commit'e
-  koymaz. Paralel commit sırasında üretilen dosya çakışmaz.
-- **Bekleyen bağımlılıklar:**
-  - Adım 14, 7'yi bekler (`apps/portal_api/views/*` D1'de `apps/shared/views`'e taşınan sağlık görünümünü içe
-    aktarıyor).
-  - 13, 8'i bekler (`contract/tables.py`).
-- **Teslim kapısı:** 1–21 bitince tek kapı. Adım 22 (rapor → silme) kapıdan bağımsız.
+**Çakışma çözümü (bulgu 1).** `apps/portal_api/api/voice/batches.py` adım 1 ile 4a'ya düşer. İkisi de voice-engineer'ın
+olduğu için tek ajanda sıralanır: önce 1 (şema; 3'ten bağımsız), 3'ten sonra 4a. Aynı dosya iki ajana verilmez.
+
+Öteki çakışma noktaları:
+
+| Dosya | Adımlar | Çözüm |
+|---|---|---|
+| `tests/db/test_general_assistant.py` | yalnızca 14 (platform-engineer) | 13 bu dosyaya dokunmaz. 14, isteğe bağlı parametre varken iki çağrıyı da dilimli yapar; 15 dokunmaz |
+| `tests/db/test_assistant_runs.py` | yalnızca 13 (agent-engineer) | — |
+| `apps/shared/views/assistant_health_service.py` | 3 (taşıma), 14 (dilim) | Aynı sahip (platform-engineer); 14, 3'ten sonra |
+| `apps/portal_api/wiring/platform.py` | 3, 5, 7 | Aynı sahip, sıralı |
+| `tests/test_architecture.py` | 2, 4e, 5b | Aynı sahip (test-engineer), sıralı |
+| `backend/pyproject.toml` | 3, 8, 16 | Bağlı satır; commit anında güncel HEAD'den, sırayla |
+
+- **Paralel yürüyebilir** (farklı sahip, ortak dosya yok):
+  - 4a–4f birbirine göre;
+  - agent hattı 8–10 platform hattıyla;
+  - 11–12;
+  - 17, 19, 20, 21.
+- **Üretilen dosyalar:** yalnızca adım 1 OpenAPI üretir. Adım 3, 7 ve 14 üretip farkın sıfır olduğunu gösterir,
+  commit'e koymaz. Adım 14 görünüm şemalarını değiştirmez; `today` parametresi uçta yoktu.
+- **Teslim kapısı:** A1 ve 1–21 bitince tek kapı. Adım 22 (rapor → silme) kapıdan bağımsız.
 
 ## Anayasa / ADR etkisi
 
 - A1: ADR-069 eki, ADR-094 eki, ADR-098 eki; ANAYASA §4, §4.2 tablosu, §13, §15 (giriş paragrafı taban yerleri,
   §15.9 kapanış); `.claude/skills/team-workflow`; docs/18.
-- `docs/mimari-harita.md` ve etkileşimli harita: `apps/shared` girdiği için adım 3'le aynı aşamada güncellenir. Harita
-  artifact'i yöneticinin; `docs/mimari-harita.md` alan belgesi olarak adım 3'ün commit'ine girer (platform-engineer).
+- `docs/mimari-harita.md`: adım 3'ün dosya listesinde, aynı commit'te (platform-engineer). Etkileşimli harita
+  artifact'i yöneticinin; adım 3'ten sonra güncellenir.
+- K16 (tests/contracts kök dosyalarının sahibi) A1'deki ADR-098 ekine girer.
 
 ## Doğrulama
 
@@ -396,7 +527,8 @@ A1 ──┬─► 2 ─► 3 ─► 4 ─► 5 ─► 6 ─► 7            (pl
   | `eslint-suppressions.json` (yeni kural) | — | 108 |
 
 - **Sınır:** 400'e ≥ 395 satırla yaklaşan dosya kalmaz (K3 önerisi). Ölçüm: `git ls-files … | xargs wc -l`.
-- **Görsel doğrulama:** adım 17 ve 19 (ekran görüntülü kayıt), adım 21 (operatör konsolu). E2E yok (TL istemedikçe).
+- **Görsel doğrulama:** adım 17 ve 19 (ekran görüntülü kayıt), adım 14 (ısı haritası ve kanal grafiği spot), adım 21
+  (operatör konsolu). E2E yok (TL istemedikçe).
 - **Ölçüm (RAG / asistan):** yok. Motor bölmesi davranışı değiştirmiyor; kanıt `tests/modules/harness`.
 
 ## TL kararları / soruları
@@ -481,7 +613,20 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
   `evals/reports/2026-10-16-harness.md` ve `hazir-sesler/` silinmez, TL söyler.
   - Alternatif: hiçbirine dokunulmaz.
 
+- **K16 — `backend/tests/contracts/{conftest,world,deletion_support}.py` kimin? (sürüm 1 tasarım kaydı, anayasa
+  boşluğu).** Sahiplik matrisi `backend/tests/contracts/<m>` alt dizinlerini (modül sahibi) ve kök
+  `backend/tests/conftest.py`'yi (test-engineer) sayıyor. Bu üç kök dosya ise ortak sözleşme altyapısı ve sahipsiz.
+  BK'de adım 4e `tests/contracts/conftest.py`'ye dokunuyor. Öneri: **sahibi test-engineer olur, A1'deki ADR-098 ekine
+  girer** (D5-3). Gerekçe: üçü de modül değil ortak fikstür ve desen (`scope` fikstürü sahte ve Postgres kapsamı); bu
+  zaten test-engineer'ın işi (team-workflow "dizin sahibi ortak fikstür, sahte taban ve deseni tutar"). Alternatif:
+  platform-engineer (çekirdek fikstürü olarak); reddedilir, desen sahibiyle fikstür sahibi ayrışır.
+  **TL kararı (2026-11-25, aynen): "test-engineer (Önerilen)".**
+
 ## İleride (ayrı iş; BK kapsamı genişlemez)
+
+- **Ses çağrı listesinde `today` (sürüm 2):** `apps/portal_api/api/voice/calls.py` `date.today()` süreç saatinden.
+  Analitik raporu değil, D3 kapsamı dışında. voice-engineer'ın sonraki planında kurum gününe alınır (`apps/shared/views/days.py`
+  yardımcısıyla).
 
 - **Eski hata kodu eşanlamlılarının silinmesi (K12, TL 2026-11-25: "Hayır, güncellenmedi"):** `frontend/src/lib/errors.ts`
   `mcp_url_not_public`, `mcp_url_unresolvable` ve `errors.test.ts` `OTHER_CODES`'taki iki satır, sunucu DZ4'lü
@@ -492,6 +637,25 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
 - **390–394 satır arası beş dosya (K3):** `voice/contract/core.py`, `harness/services/tool_middleware.py`,
   `connections/services/mcp_service.py`, `hisar_core/durable.py`, `harness/services/harness.py`; dokunan plan böler.
 - **DZ6 (K11)** ve **`ROLES` (K7):** ayrı planlar.
+
+## Sürüm 1 → 2 (`docs/denetim/2026-11-25-bk-tasarim.md`, ŞARTLI UYGUN @ 13a129db)
+
+| Bulgu / öneri | Plandaki karşılığı |
+|---|---|
+| 1. Tüketici haritası yanlış ("tek istisna `wiring/knowledge.py`"); sahip başına ekle → geç → kaldır; `git grep` 0; adım 1 çakışması; `tests/contracts/conftest.py` sahibi | D1 › "Tüketici haritası" (sembol düzeyinde ölçüm, 7 sahip) ve "Ekle → tüketiciler geçer → kaldır"; adım 3 (ekle, açık yeniden dışa aktarım), 4a–4f (sahip başına), 5 (kaldır, `git grep` ve Python süzgeci 0); Sıra › çakışma çözümü (1 → 4a aynı ajanda); K16 |
+| 2. Saat dilimi kapsamı yarım; `today` süreçten | D3 yeniden yazıldı: 12 `RunStats` yöntemi + `activity` aralığı, `ratings_daily`, görünüm sınırları (`counts_by_slug`, `satisfaction*`, `write_counts`), `today` kurumdan (`apps/shared/views/days.py`, bağlamadan saat); gece yarısı tutarlılık testi (günlük toplam = özet toplam, `zoneinfo`); adım 13–15 |
+| 3. Adım 14 / 15 test dosyaları ve yol | Adım 13: `tests/db/test_assistant_runs.py`, `tests/live/test_assistant_health_live.py`, `tests/contracts/harness/*`; adım 14: `tests/db/test_general_assistant.py` (`:123`, `:132`), yol `apps/shared/views/assistant_health_service.py`; adım 15 yalnızca harness dosyaları. Aynı dosya iki ajana düşmez (Sıra tablosu) |
+| 4. `pyproject.toml` strict satırı; D5-3 metni | Adım 3 dosya listesinde `backend/pyproject.toml` (`apps/shared`); D5-3 (a) "strict listesine alınan, taşınan ya da bölünen dosyanın yol satırı" |
+| 5. `_OPS_FILES` sahipsiz | Adım 5b (test-engineer); D5-1 |
+| 6. Bağlı dosya sahipleri; kural düzeltmesiyle kalkan taban satırı | "Adımlar" giriş paragrafı: dosya başına gerçek sahip; adım 1, 3, 5, 8, 14, 15, 16, 20 satırları düzeltildi; D5-3 (b) yeni kalem (A1) |
+| 7. TOTP testinin yeri | Adım 21 kabulü: `infra/totp_code.py` + `backend/tests/test_totp_code.py`, komut yazılı, CI'nın tam `pytest` adımında koşar, `.github/` değişmez |
+| 8. "12 dosya" → 10 | Bugün § 3 ve adım 19 |
+| 9. `docs/mimari-harita.md`, `api/voice/schemas.py` | Adım 3 dosya ve belge sütunu; adım 1'de "yeni dosya" |
+| Öneri: adım 1 eksik anahtarlı saklı nesne | D4: `duration` / `segments` `None` varsayılanlı; adım 1 testi (anahtar yokken 200 ve `null`); adım 18 `null` çizimi |
+| Öneri: adım 19 `calculateConfigForFile` | D4 › kural testi; adım 19 kabul |
+| Öneri: adım 21 `security` danışması, TOTP kurulum yolu | Adım 21: `security` danışılır; `HISAR_ENV=local` + yerel Keycloak adresi; `partialImport` ile `otp` kimlik bilgisi, ön deneme |
+| Öneri: adım 14 spot ekran görüntüsü | Adım 14 kabul; Doğrulama › görsel doğrulama |
+| Anayasa boşluğu: `tests/contracts` kök dosyaları | K16 (öneri test-engineer, ADR-098 eki, D5-3) |
 
 ## İzleme
 
@@ -510,3 +674,4 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
 | Eski çalışma kopyaları | adım 22; K15 |
 | "Testler davranış ölçsün, sabit tam dizi yok" | Tasarım › İlke; adım 13–14 (`zoneinfo`), 8 / 12 (tek seferlik ad kümesi ölçümü), 18 (sınır satırdan) |
 | TL kararları 2026-11-25 (K1–K15) | § "TL kararları" › Verilen kararlar; adım 18 (K12), 22 (K15); § "İleride" (K12, K14) |
+| Tasarım kaydı sürüm 1 (dokuz bulgu, dört öneri, anayasa boşluğu) | § "Sürüm 1 → 2"; K16 |
