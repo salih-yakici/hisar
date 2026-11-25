@@ -132,7 +132,8 @@ async def test_plain_model_sends_system_and_temperature_and_reads_usage():
 
 
 async def test_missing_or_bad_usage_is_none():
-    handler = lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "x"}}], "usage": "?"})  # noqa: E731
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"choices": [{"message": {"content": "x"}}], "usage": "?"})
     assert (await _model(handler).ask("sk", "strong", MSGS)).usage is None
 
 
@@ -141,9 +142,11 @@ def _sse(*payloads):
 
 
 async def test_stream_plain_model_without_metadata_uses_collected_text():
-    handler = lambda r: httpx.Response(200, text=_sse(  # noqa: E731
-        {"choices": [{"index": 0, "delta": {"content": "Mer"}}]}, {"choices": [{"index": 0, "delta": {"content": "haba"}}]},
-        {"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 2}}))
+    def handler(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=_sse(
+            {"choices": [{"index": 0, "delta": {"content": "Mer"}}]},
+            {"choices": [{"index": 0, "delta": {"content": "haba"}}]},
+            {"choices": [], "usage": {"prompt_tokens": 2, "completion_tokens": 2}}))
     events = [e async for e in _model(handler).stream("sk", "strong", MSGS, system="Kısa", temperature=0.5)]
     assert events[-1].answer == "Merhaba" and events[-1].usage.prompt_tokens == 2
 

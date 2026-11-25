@@ -1,4 +1,4 @@
-# ruff: noqa: E501
+# ruff: noqa: E501 — SVG yol verisi: lucide çizimleri tek satırlık dizedir, bölünmez
 """Hazır avatar ikonlarının SVG içeriği (lucide, ISC lisansı — ön yüzdeki lucide-react ile aynı çizimler).
 Gömülü pencere için sunucuda avatar çizmekte kullanılır (ADR-039). Elle düzenlenmez: frontend'deki
 lucide-react sürümünden üretilir."""

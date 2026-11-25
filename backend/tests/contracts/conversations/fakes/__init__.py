@@ -1,9 +1,9 @@
 """conversations sözleşmesinin sahteleri (ANAYASA §9): bellek içi, Postgres uygulamasının anlamıyla aynı."""
-from tests.contracts.conversations.fakes.assistant_gateway import FakeAssistantGateway  # noqa: F401
-from tests.contracts.conversations.fakes.attachments import FakeAttachments  # noqa: F401
-from tests.contracts.conversations.fakes.conversations import FakeConversations  # noqa: F401
-from tests.contracts.conversations.fakes.feedback import FakeFeedback  # noqa: F401
-from tests.contracts.conversations.fakes.model_gateway import FakeModelGateway  # noqa: F401
-from tests.contracts.conversations.fakes.questions import FakeQuestions  # noqa: F401
-from tests.contracts.conversations.fakes.storage_masker import FakeStorageMasker  # noqa: F401
-from tests.contracts.conversations.fakes.threads import FakeThreads  # noqa: F401
+from tests.contracts.conversations.fakes.assistant_gateway import FakeAssistantGateway as FakeAssistantGateway
+from tests.contracts.conversations.fakes.attachments import FakeAttachments as FakeAttachments
+from tests.contracts.conversations.fakes.conversations import FakeConversations as FakeConversations
+from tests.contracts.conversations.fakes.feedback import FakeFeedback as FakeFeedback
+from tests.contracts.conversations.fakes.model_gateway import FakeModelGateway as FakeModelGateway
+from tests.contracts.conversations.fakes.questions import FakeQuestions as FakeQuestions
+from tests.contracts.conversations.fakes.storage_masker import FakeStorageMasker as FakeStorageMasker
+from tests.contracts.conversations.fakes.threads import FakeThreads as FakeThreads

@@ -1,6 +1,6 @@
 """Operatör konsolu HTTP sözleşmesi (ADR-029, Y2): giriş rol + ikinci etken ister, işlemler CLI ile aynı
 sağlama servisinden geçer, denetim kaydında kişiye bağlı operatör görünür, müşteri portalında bu yollar yok."""
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -408,7 +408,8 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
 
 # Kurum raporunun saati (BK D3): kurum gününün ilk saati; UTC'de bir önceki gün. Beklenen gün zoneinfo ile hesaplanır.
 TENANT_TZ = "Europe/Istanbul"
-CLOCK = datetime.combine(date.today(), time(0, 30), ZoneInfo(TENANT_TZ)).astimezone(UTC)
+ZONE = ZoneInfo(TENANT_TZ)
+CLOCK = datetime.combine(datetime.now(ZONE).date(), time(0, 30), ZONE).astimezone(UTC)
 
 
 async def test_assistant_health_across_tenants_flags_and_tenant_report(client, parts):
@@ -463,8 +464,8 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for key, default in (("retrieval_router_timeout_s", 5), ("retrieval_router_history_messages", 4)):   # RM
         assert (rows[key]["group"], rows[key]["default"]) == ("chat", default) and not rows[key]["hint"].startswith("RM")
 
-    put = lambda key, value, reason="büyük dokümanlarla çalışıyorlar": client.put(  # noqa: E731
-        f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
+    def put(key: str, value: int, reason: str = "büyük dokümanlarla çalışıyorlar"):
+        return client.put(f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
     assert (await put("chat_history_tokens", 16000)).status_code == 204
     assert (await put("chat_history_tokens", 20000)).json()["error"]["code"] == "limit_above_model_context"
     assert (await put("agent_max_turns", 200)).json()["error"]["code"] == "limit_increase_too_large"   # 64 → 200
