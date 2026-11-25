@@ -10,6 +10,7 @@ from pydantic import Field
 from apps.shared.api.schemas import OutModel
 from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, RetrievalMode, Template
 from modules.studio.domain.template_export import TemplateExport
+from modules.voice.contract import DEFAULT_VOICE
 
 
 class DefinitionIO(OutModel):
@@ -42,7 +43,7 @@ class DefinitionIO(OutModel):
 
 class VoiceChannelIO(OutModel):
     """Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma."""
-    voice: str = Field(default="varsayilan", min_length=1, max_length=40)   # hazır ses ya da kurum sesinin UUID'si
+    voice: str = Field(default=DEFAULT_VOICE, min_length=1, max_length=40)   # hazır ses ya da kurum sesinin UUID'si
     greeting: str = Field(default="", max_length=300)
     interruptions: bool = True
     silence_s: int = Field(default=20, ge=5, le=120)

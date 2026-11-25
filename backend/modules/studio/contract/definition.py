@@ -14,6 +14,7 @@ from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.text import clean_text
 from modules.studio.contract.skills import Skill, select
+from modules.voice.contract import DEFAULT_VOICE
 
 # --- Asistan tanımı (docs/03 › Asistan tanımı şeması, docs/07) ------------------------------------------------
 BUILTIN_TOOLS = ("search_documents", "list_documents", "get_document", "calculate")
@@ -77,7 +78,7 @@ class VoiceChannel:
     UUID'si); `interruptions`: kullanıcı söze girince asistan susar; `silence_s`: sessizlikte görüşme kapanır;
     `max_minutes`: en uzun görüşme; `handoff`: insana aktarma istenince söylenecek cümle (aktarma S7'de santralle);
     `checklist`: kalite kontrol listesi (S6b; görüşme analizinde madde madde değerlendirilir)."""
-    voice: str = "varsayilan"
+    voice: str = DEFAULT_VOICE
     greeting: str = ""
     interruptions: bool = True
     silence_s: int = 20
@@ -126,7 +127,7 @@ class VoiceChannel:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> VoiceChannel:
-        return cls(voice=str(d.get("voice") or "varsayilan"), greeting=str(d.get("greeting") or ""),
+        return cls(voice=str(d.get("voice") or DEFAULT_VOICE), greeting=str(d.get("greeting") or ""),
                    interruptions=bool(d.get("interruptions", True)), silence_s=int(d.get("silence_s", 20)),
                    max_minutes=int(d.get("max_minutes", 10)), handoff=str(d.get("handoff") or ""),
                    checklist=tuple(str(x) for x in d.get("checklist") or () if isinstance(x, str)),

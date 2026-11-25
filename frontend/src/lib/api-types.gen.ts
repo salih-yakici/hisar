@@ -10396,7 +10396,7 @@ export interface components {
             silence_s: number;
             /**
              * Voice
-             * @default varsayilan
+             * @default default
              */
             voice: string;
         };

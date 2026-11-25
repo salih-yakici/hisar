@@ -96,11 +96,12 @@ def test_connection_and_voice_narrower_than_audience_warn_not_block():
     from dataclasses import replace
 
     from modules.studio.contract import VoiceChannel
+    from modules.voice.contract import DEFAULT_VOICE
     state = replace(STATE, connections={**STATE.connections, "crm": Connection("approved", (), {}, ("satis",))},
                     voices={"7f0e": ("satis",)})
     d = _d(mcp=("crm",), voice=VoiceChannel(voice="7f0e"))
     assert _kinds(definition_issues("ana", d, state, "draft")) == [
         ("connection_narrower_access", "warning", "crm"), ("voice_narrower_access", "warning", "7f0e")]
     assert definition_issues("ana", d, state, "draft", own_groups=("satis/bolge",)) == []    # alt grup kitlesi
-    assert definition_issues("ana", _d(mcp=("crm",), voice=VoiceChannel(voice="varsayilan")), state, "draft",
+    assert definition_issues("ana", _d(mcp=("crm",), voice=VoiceChannel(voice=DEFAULT_VOICE)), state, "draft",
                              own_groups=("satis",)) == []

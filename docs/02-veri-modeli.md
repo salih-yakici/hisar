@@ -708,6 +708,14 @@ CREATE TABLE tenant_publish_rules (                       -- RLS + FORCE; satır
 Göç her mevcut asistana `v1` yazdı ("İlk sürüm (göç)", tanım + koleksiyonlar + o anki skill metni) ve
 `published_version = 1` yaptı: davranış değişmedi. Ad, açıklama ve avatar sürümlenmez.
 
+**Ses kimliği (göç 0111, DZ6, SON P5).** Tanımın ses kanalı `voice: {voice, greeting, …}`; `voice.voice` hazır ses
+(`default`, `catalog/voices/`) ya da kurum sesinin UUID'si, boşsa `default` (`modules.voice.contract.DEFAULT_VOICE`).
+Göç 0111 taslak ve sürüm tanımlarında `varsayilan` → `default` çevirdi (sürüm satırının tetikleyicisi yalnızca göç
+süresince kapalı) ve parmak izine bağlı saklı özetleri yeniledi: `assistant_versions.fingerprint` ve `eval_runs.fingerprint`
+(+ `eval_runs.draft` kopyası) ve bekleyen `assistant_publish` / `task_autonomy` dört göz isteklerinin özeti — yalnızca
+saklı değer eski tanımdan hesaplanana tam eşitse. Yayındaki asistan "yayınlanmamış değişiklik" göstermez; `audit_log`
+dokunulmadı. Downgrade ters eşler.
+
 ## Kurum skill'leri (göç 0037, ADR-045)
 
 ```sql

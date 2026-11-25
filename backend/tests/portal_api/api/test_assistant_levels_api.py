@@ -7,6 +7,7 @@ from uuid import UUID
 from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
 from modules.platform.contract import ApprovalRules
+from modules.voice.contract import DEFAULT_VOICE
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -207,7 +208,7 @@ async def test_showcase_buttons_follow_published_version_not_draft(client, idp, 
     """YT3 adım 8a: vitrinin `voice` / `code_exec`'i sohbetin çalıştırdığı yayın sürümünden."""
     t = await _setup(client, idp, world)
     a = await _leveled(client)
-    voice = {"voice": "varsayilan", "greeting": "Merhaba", "interruptions": True, "silence_s": 15}
+    voice = {"voice": DEFAULT_VOICE, "greeting": "Merhaba", "interruptions": True, "silence_s": 15}
     body = _definition(a)
     body["definition"] = body["definition"] | {"voice": voice}
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)

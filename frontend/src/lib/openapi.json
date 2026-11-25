@@ -15482,7 +15482,7 @@
             "type": "integer"
           },
           "voice": {
-            "default": "varsayilan",
+            "default": "default",
             "maxLength": 40,
             "minLength": 1,
             "title": "Voice",

@@ -12,7 +12,7 @@ DEPLOYMENT_PREFIX = "hisar-"      # LiteLLM veritabanındaki model kimliği: his
 MODES = {ModelKind.EMBEDDING: "embedding", ModelKind.RERANK: "rerank", ModelKind.TRANSCRIPTION: "audio_transcription",
          ModelKind.SPEECH: "audio_speech"}
 # Ses modelinin sağlık sınaması (model_info.health_check_voice): verilmezse LiteLLM "alloy" ister, modelde yok.
-# Aile → modelin kayıt gerektirmeyen kendi sesi (catalog/voices/varsayilan.yaml ile aynı)
+# Aile → modelin kayıt gerektirmeyen kendi sesi (catalog/voices/default.yaml ile aynı)
 HEALTH_CHECK_VOICES = {"voxcpm": "default"}
 
 
