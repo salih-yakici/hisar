@@ -7,7 +7,6 @@ from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
-    AppState,
     api_bridge,
     get_api_bridge,
     get_api_secret_box,
@@ -18,9 +17,8 @@ from apps.portal_api.dependencies import (
     get_mcp_oauth_server,
     get_oauth_secret_box,
     get_scope,
-    tenant_scope,
 )
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
 from hisar_core.crypto import Crypto
 from hisar_core.errors import AppError
 from hisar_core.jobs import JobResults
