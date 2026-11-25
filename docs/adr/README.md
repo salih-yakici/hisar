@@ -4329,7 +4329,14 @@ tüketimi**:
   kurulur; özel `CompilerHost` iki `*.gen.ts`'i bellekte değiştirir (her çok değerli dize birleşimine ve tek değerli adlı
   şemaya `"zz__"`, `<ad>Values` dizilerine aynısı). Ortaya çıkan her tanı yalnızca bir `enumMap(…)(rows)` çağrısının
   `rows` argümanında olabilir; dışarıdaki her tanı ihlaldir. Biçimden bağımsızdır (`Record`, `satisfies`, `as const` +
-  indeksleme, form `z.enum`, dar parametre, elle kopya tip). Taban anahtarı `dosya` + kapsayan tanım adı + tanı kodu.
+  indeksleme, form `z.enum`, dar parametre, elle kopya tip).
+  [**kapsam notu (EN2 adım 7c):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
+  değerde kırılmayan elle kopya değer listesini S18a görmez (ADR-098 ek 3 kapsam notu). S18a, denemenin değer eklemediği
+  `enumMap` çağrısını da ihlal sayar: üretilen `<ad>Values`'a başvuran (yayma dahil) her `enumMap` çağrısının `rows`'unda
+  deneme tanı üretmelidir, üretmeyen çağrı ihlaldir; tamamen elle değer dizisiyle kurulan çağrıyı S18a görmez
+  (`enum-map.ts` belge yorumundaki "elle liste değil" koşulu inceleme maddesidir). Üretilen dosya eksikse ya da aynı
+  adlı dizi iki dosyada farklıysa S18 hata verir (EN2 ba729d60, reviewer düzeltmesi).]
+  Taban anahtarı `dosya` + kapsayan tanım adı + tanı kodu.
 - **S18b (bekleyen raporu):** her `enumMap(values)<…>({…})` çağrısında değer kümesinde olmayan satır anahtarı
   `it.todo("bekleyen: …")` olarak raporlanır (çıkış 0); teslim kapısında bekleyen 0 ya da planda değer adıyla ve
   gerekçeyle yazılı (K4).
@@ -4632,6 +4639,12 @@ ve düzeltmesinden sonra HEAD `2265b183`'te yeniden koşuldu — (A) `tsc -b` 2 
 (`as const` haritası ve test fikstürü) ve `RetrievalMode` (form) eklemesinde (B) önce ön yüz ve (C) ardından kaynak
 commit'lerinde `tsc -b` 0 ve vitest 0; `DocumentStatus` kaldırmasında üç adımın her birinde `tsc -b` 0 ve vitest 0, adım 1
 atlanınca kırmızı (`TS2367`).
+[**kapsam notu (EN2 adım 7c):** S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi ölçer. Yeni değerde
+derlemeyi kırmayan elle kopya değer listeleri (değişmez dizi, ikili üçlü ifade) S18a'nın dışındadır. EN2 3i'deki yedi
+yeri üretilen diziye (`<ad>Values`) ya da `Exclude` alt kümesine çekti; kalan bilinen elle kopyalar (`ROLES`,
+`CollectionAccess`) EN2 › İleride'de. Ek 3'ün kararı (kalem çıkışı, sıra kuralları) değişmez; yeni elle kopya için
+kural adayı EN2 › İleride'dedir. Geri dönüş koşulundaki "S18a dışına çıkan tüketici deseni" yeni değerde derlemeyi
+kıran desendir; derlemeyi kırmayan elle kopya kaynak commit'ini kırmadığı için kalemin geri dönüşünü gerektirmez.]
 **Reddedilenler:** kalemi tutmak (desen yerindeyken sahiplik istisnası gereksiz kalır, ek 1'in "dar liste" amacına
 aykırı); eşlemeleri bilinmeyen değere dayanıklı yapmak (ek 2 düzeltme 2'de reddedildi, §4.2.6); `Partial` + testte
 bekleyen (EN2 sürüm 1; sessiz yedek ya da kırmızı kaynak commit'i); kaldırmada "önce kaynak" iki adım (EN2 sürüm 1;
