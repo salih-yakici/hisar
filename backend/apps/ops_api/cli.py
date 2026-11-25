@@ -16,7 +16,8 @@ Kuyruk boşaltma (ADR-096; make jobs-drain / jobs-resume, yeni imajdan tek sefer
 Şablon değerlendirmesi kurulumu (H19): portal-api konteynerinde, derlem stdin'den tar olarak (make eval-setup):
   python -m apps.ops_api.cli eval-setup <kurum> <şablon> [--new-key | --remove]
 
-Bağlama main.py gibi burada: somut adaptörleri bilen bir giriş noktası (ANAYASA §4).
+Giriş noktası: komut satırı, yönlendirme ve çıktı burada; komutların servis kurulumu `apps/ops_api/wiring/`
+(sonuç döner, yazdırmaz), servis sağlayıcıları `apps/ops_api/dependencies.py` (ANAYASA §4).
 """
 import argparse
 import asyncio
@@ -26,54 +27,24 @@ import sys
 import tarfile
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 import httpx
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
-from apps.ops_api.dependencies import (
-    WORKFLOW_CLASSES,
-    build_guardrail_sync,
-    build_mcp,
-    build_package_publisher,
-    build_provisioning,
-)
-from apps.ops_api.views.eval_setup_service import EvalSetupService
-from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
-from apps.shared.api.templates import render
-from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
-from apps.shared.wiring.jobs import build_model_reconciler
-from apps.shared.wiring.transaction import tenant_scope
-from hisar_core import durable
+from apps.ops_api.dependencies import build_guardrail_sync, build_provisioning
+from apps.ops_api.wiring.eval_setup import eval_setup_service
+from apps.ops_api.wiring.templates import export_assistant, list_assistants, publish_package, write_template
+from apps.ops_api.wiring.tenants import gateway_admin, review_mcp, sync_models, sync_team_limits
 from hisar_core.db import make_engine
 from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
 from hisar_core.errors import AppError
-from hisar_core.identity import Actor, Principal, Role
-from hisar_core.limits import Limit, load_defaults
-from hisar_core.objectstore import S3Bucket, S3Config
-from hisar_core.ratelimit import RedisRateLimiter
-from hisar_core.redis_client import redis_from_url
 from modules.connections.adapters.pg_review_queue import PgOpsMcpQueue
-from modules.inference.adapters.toml_catalog import catalog
-from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
-from modules.knowledge.adapters.s3_raw import S3ObjectStore
-from modules.knowledge.services.collection_archive import CollectionArchive
-from modules.knowledge.services.collections_service import CollectionsService
-from modules.knowledge.services.documents_service import DocumentsService
-from modules.marketplace.adapters.package_files import load_package
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.pg_ops import PgOpsDirectory
-from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.contract import TenantStatus
-from modules.platform.services.api_keys import ApiKeysService
-from modules.studio.adapters.catalog_files import load_catalog, load_skills
-from modules.studio.domain.template_export import export_template
-from modules.studio.services.archive import AssistantArchive
-from modules.studio.services.definitions import AssistantDefinitionsService
-from modules.studio.services.publishing import AssistantPublishingService
 
 MODELS_HTTP_TIMEOUT_S = 20.0      # models-* komutları: LiteLLM yönetim ucu (kısa çağrılar)
 
@@ -90,23 +61,19 @@ def operator_identity() -> str:
 
 async def _mcp(args: argparse.Namespace, app_engine: AsyncEngine, ro_engine: AsyncEngine) -> int:
     """MCP bağlantı onayı (ADR-021): adresi ve kartı gözden geçir — bulut kartında veri dışarı çıkar."""
-    queue = PgOpsMcpQueue(ro_engine)
     if args.command == "mcp-pending":
-        rows = await queue.pending()
+        rows = await PgOpsMcpQueue(ro_engine).pending()
         for r in rows:
             print(f"{r['connection_id']}  {r['tenant_id']}  {r['created_at']:%Y-%m-%d %H:%M}  "
                   f"{r['hosting']:<9} {(r['catalog_slug'] or 'özel'):<14} {r['name'][:28]:<28} {r['url']}")
         print(f"\n{len(rows)} bekleyen bağlantı")
         return 0
-    tenant_id = await queue.tenant_of(args.connection_id)
-    if tenant_id is None:
+    reviewed = await review_mcp(app_engine, ro_engine, args.connection_id, approve=args.command == "mcp-approve",
+                                actor=operator_identity(), note=getattr(args, "reason", None))
+    if reviewed is None:
         print("HATA: bağlantı bulunamadı", file=sys.stderr)
         return 1
-    async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
-        reviewed = await build_mcp(http, app_engine).review(
-            tenant_id, args.connection_id, approve=args.command == "mcp-approve", actor=operator_identity(),
-            note=getattr(args, "reason", None))
-    print(f"{reviewed.id}: {reviewed.status}")
+    print(f"{reviewed[0]}: {reviewed[1]}")
     return 0
 
 
@@ -117,130 +84,69 @@ def _corpus() -> list[tuple[str, bytes]]:
 
 
 async def _eval_setup(args: argparse.Namespace) -> int:
-    """Portalın kendi servisleriyle (bağlama burada, main.py gibi); portal-api konteynerinin ortamıyla."""
-    s = get_ops_settings()
-    engine = make_engine()
-    sessions = async_sessionmaker(engine, expire_on_commit=False)
-    entry = await PgTenantDirectory(sessions).by_org_alias(args.slug)
-    if entry is None:
-        await engine.dispose()
-        print(f"HATA: kurum bulunamadı: {args.slug}", file=sys.stderr)
-        return 1
-    files = [] if args.remove else _corpus()
-    defaults = load_defaults(s.limits_file)
-    jobs = durable.make_client(instances=WORKFLOW_CLASSES)
-    redis = redis_from_url(s.redis_url, decode_responses=True)
-    bucket = S3Bucket(S3Config(s.objectstore_endpoint, s.documents_store_user, s.documents_store_secret or "",
-                               s.objectstore_secure), s.documents_bucket)
-    state = SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=jobs)
+    """Portalın kendi servisleriyle (bağlama `wiring/eval_setup.py`); portal-api konteynerinin ortamıyla."""
     try:
-        async with httpx.AsyncClient(timeout=get_operator_settings().ops_http_timeout_s) as http:
-            scope, store, limiter = tenant_scope(state), S3ObjectStore(bucket), RedisRateLimiter(redis)
-            skills = load_skills(s.catalog_dir / "skills")
-            admin = LiteLLMAdmin(http, **s.litellm_admin_kwargs(), models=get_model_catalog())   # geçitten (F1.8)
-            svc = EvalSetupService(
-                CollectionsService(scope), DocumentsService(scope, store, DbosIngestQueue(jobs), limiter),
-                AssistantDefinitionsService(scope, load_catalog(s.catalog_dir, defaults[Limit.TOOLS_PER_ASSISTANT]),
-                                            skills, assistant_models=assistant_roles(get_model_catalog())),
-                AssistantPublishingService(scope, skills),
-                ApiKeysService(scope, admin, limiter), AssistantArchive(scope),
-                CollectionArchive(scope, store, StudioCollectionUsage(scope)))
-            actor = Principal(entry.tenant_id, Actor.USER, operator_identity(), Role.OWNER, ())
+        async with eval_setup_service(args.slug, operator_identity()) as found:
+            if found is None:
+                print(f"HATA: kurum bulunamadı: {args.slug}", file=sys.stderr)
+                return 1
+            svc, actor = found
             if args.remove:
                 print(f"{await svc.remove(actor, args.template)} kayıt silindi")
                 return 0
-            done = await svc.setup(actor, args.template, files, new_key=args.new_key)
-        print(f"asistan: {done.assistant}  dokümanlar: {done.documents} hazır, {done.failed} başarısız")
-        if done.key:
-            print("EVAL_API_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz):")
-            print(done.key)
-        else:
-            print("Anahtar zaten var (infra/.env EVAL_API_KEY); yenisi için --new-key")
-        return 0
+            done = await svc.setup(actor, args.template, _corpus(), new_key=args.new_key)
     except AppError as exc:
         print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
         return 1
     except TimeoutError as exc:
         print(f"HATA: {exc}; ingest-worker çalışıyor mu? Aynı komutla yeniden dene", file=sys.stderr)
         return 1
-    finally:
-        await bucket.aclose()
-        await redis.aclose()
-        jobs.destroy()
-        await engine.dispose()
+    print(f"asistan: {done.assistant}  dokümanlar: {done.documents} hazır, {done.failed} başarısız")
+    if done.key:
+        print("EVAL_API_KEY (yalnızca bir kez gösterilir; infra/.env'e yaz):")
+        print(done.key)
+    else:
+        print("Anahtar zaten var (infra/.env EVAL_API_KEY); yenisi için --new-key")
+    return 0
 
 
 async def _package_publish(args: argparse.Namespace) -> int:
     """Depodaki ajan paketini yayımla (MP adım 2): doğrula → açık anahtarla mühürle → katalog (`hisar_ops`)."""
-    s = get_ops_settings()
-    if not s.ops_database_url:
+    if not get_ops_settings().ops_database_url:
         print("HATA: OPS_DATABASE_URL gerekli (infra/.env)", file=sys.stderr)
         return 2
-    folder = s.catalog_dir / "marketplace" / args.package
-    ops_engine = make_engine(s.ops_database_url)
     try:
-        source = load_package(folder, frozenset(load_skills(s.catalog_dir / "skills")))
-        done = await build_package_publisher(ops_engine).publish(source, f"ops:{getpass.getuser()}")
-        print(f">> {done.slug} v{done.version}: {'yayımlandı' if done.status == 'published' else 'içerik aynı'}"
-              f" ({source.visibility}, {source.kind})")
-        return 0
+        done = await publish_package(args.package, f"ops:{getpass.getuser()}")
     except AppError as exc:
         print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
         return 1
-    finally:
-        await ops_engine.dispose()
+    print(f">> {done.slug} v{done.version}: {'yayımlandı' if done.published else 'içerik aynı'}"
+          f" ({done.visibility}, {done.kind})")
+    return 0
 
 
 # --- kurum asistanını şablon olarak dışa aktarma (SD eki, TL 2026-10-25): kurumun izniyle, gerekçe zorunlu ----------
-# Portaldaki dışa aktarmayla aynı dönüşüm ve YAML; okuma kurumun kendi kapsamında (RLS), denetim kaydı kurumun kaydına
-# operatör kimliği ve gerekçeyle. Asistan verilmezse kurumun asistanları listelenir.
+# Asistan verilmezse kurumun asistanları listelenir; bağlama `wiring/templates.py`.
 async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason: str, version: int | None,
                            out_dir: Path, operator: str) -> int:
-    s = get_ops_settings()
-    engine = make_engine()
     try:
-        sessions = async_sessionmaker(engine, expire_on_commit=False)
-        entry = await PgTenantDirectory(sessions).by_org_alias(tenant_slug)
-        if entry is None:
-            print(f"HATA: kurum bulunamadı: {tenant_slug}")
-            return 1
-        defaults = load_defaults(s.limits_file)
-        scope = tenant_scope(SimpleNamespace(sessions=sessions, limit_defaults=defaults, jobs_client=None))
-        async with scope(entry.tenant_id) as uow:
-            assistants = [a for a in await uow.assistants.list() if not getattr(a, "archived_at", None)]
-            connections = await uow.mcp.list()
         if assistant_slug is None:
-            for a in assistants:
+            for a in await list_assistants(tenant_slug):
                 print(f"{a.slug:40} v{a.published_version or '-':<4} {a.name}")
             return 0
-        found = next((a for a in assistants if a.slug == assistant_slug), None)
-        if found is None:
-            print(f"HATA: asistan bulunamadı: {assistant_slug}")
-            return 1
-        skills = frozenset(load_skills(s.catalog_dir / "skills"))
-        actor = Principal(entry.tenant_id, Actor.USER, operator, Role.OWNER, ())
-        assistant, definition, chosen = await AssistantPublishingService(scope, {}).export_source(
-            actor, found.id, version, reason)
-        cards = tuple(c.catalog_slug for c in connections if c.slug in definition.mcp and c.catalog_slug)
-        out = export_template(assistant.slug, assistant.name, assistant.description, definition,
-                              catalog_skills=skills, cards=cards, collections=len(assistant.collection_ids),
-                              groups=len(assistant.allowed_groups), max_tools=defaults[Limit.TOOLS_PER_ASSISTANT])
-        if str(out_dir) == "-":                  # kapsayıcıda: make çıktıyı makinedeki dosyaya yazar
-            sys.stdout.write(render(out))
-            print(f">> {assistant.slug}.yaml (sürüm {chosen or 'draft'}); kurumun denetim kaydına yazıldı",
-                  file=sys.stderr)
-            return 0
-        path = out_dir / f"{assistant.slug}.yaml"
-        await asyncio.to_thread(_write, path, render(out))
-        print(f">> {path} (sürüm {chosen or 'draft'}); kurumun denetim kaydına yazıldı")
+        done = await export_assistant(tenant_slug, assistant_slug, reason, version, operator)
+    except LookupError as exc:
+        print(f"HATA: {exc.args[0]}")
+        return 1
+    if str(out_dir) == "-":                  # kapsayıcıda: make çıktıyı makinedeki dosyaya yazar
+        sys.stdout.write(done.text)
+        print(f">> {done.slug}.yaml (sürüm {done.version or 'draft'}); kurumun denetim kaydına yazıldı",
+              file=sys.stderr)
         return 0
-    finally:
-        await engine.dispose()
-
-
-def _write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+    path = out_dir / f"{done.slug}.yaml"
+    await asyncio.to_thread(write_template, path, done.text)
+    print(f">> {path} (sürüm {done.version or 'draft'}); kurumun denetim kaydına yazıldı")
+    return 0
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -264,8 +170,7 @@ async def _run(args: argparse.Namespace) -> int:
         if args.command in ("pending", "list"):
             return await _tenant_list(args, ro_engine)
         async with httpx.AsyncClient(timeout=MODELS_HTTP_TIMEOUT_S) as http:
-            admin = LiteLLMAdmin(http, base_url=s.litellm_base_url, master_key=s.litellm_master_key,
-                                 models=catalog(s.models_file, s.model_backend))
+            admin = gateway_admin(http, s)
             if (done := await _gateway_command(args, http, app_engine, s, admin)) is not None:
                 return done
             return await (run_realm_command if args.command in REALM_COMMANDS else _tenant_command)(
@@ -292,11 +197,8 @@ async def _tenant_list(args: argparse.Namespace, ro_engine: AsyncEngine) -> int:
 async def _gateway_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
                            s: OpsSettings, admin: LiteLLMAdmin) -> int | None:   # LiteLLM işleri; değilse None
     if args.command == "models-sync":
-        # Uzlaştırıcıyla aynı iş (H18): LiteLLM = katalog + güncel fiyat, katalog dışı model silinir,
-        # kurum takımlarının izni ve indeksleme anahtarı katalogdaki adlara
-        changes = await build_model_reconciler(http, app_engine, s).run()
-        print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → "
-              f"{', '.join(catalog(s.models_file, s.model_backend).customer_names())}")
+        changes, names = await sync_models(http, app_engine, s)
+        print(f"uzlaştırma: {changes} değişiklik (ayrıntı: model_reconcile_log); kurum modelleri → {', '.join(names)}")
         return 0
     if args.command == "guardrails-sync":
         done = await build_guardrail_sync(http, app_engine).run()
@@ -317,15 +219,11 @@ async def _gateway_command(args: argparse.Namespace, http: httpx.AsyncClient, ap
 
 async def _tenant_command(args: argparse.Namespace, http: httpx.AsyncClient, app_engine: AsyncEngine,
                           ro_engine: AsyncEngine) -> int:
-    svc, actor = build_provisioning(http, app_engine), operator_identity()
     if args.command == "limits-sync":
-        # Kurumların team_tpm / team_rpm kısıtları → LiteLLM takımları (Y12); tek kurum ya da hepsi
-        ids = [uuid.UUID(args.tenant)] if args.tenant else [
-            r["tenant_id"] for r in await PgOpsDirectory(ro_engine).list()
-            if r["status"] in (TenantStatus.ACTIVE.value, TenantStatus.SUSPENDED.value)]
-        done = [i for i in ids if await svc.sync_team_limits(i)]
-        print(f"{len(done)} kurum takımının hız sınırı eşitlendi (team_tpm, team_rpm)")
+        done = await sync_team_limits(http, app_engine, ro_engine, args.tenant)
+        print(f"{done} kurum takımının hız sınırı eşitlendi (team_tpm, team_rpm)")
         return 0
+    svc, actor = build_provisioning(http, app_engine), operator_identity()
     if args.command in ("approve", "resume"):
         t = await (svc.approve if args.command == "approve" else svc.resume)(args.slug, actor)
         note = " (kurum realm'i + LiteLLM takımı hazır, sahibe parola e-postası)" if args.command == "approve" else ""
