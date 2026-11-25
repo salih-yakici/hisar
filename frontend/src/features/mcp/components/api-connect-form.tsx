@@ -136,7 +136,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
         {(aria) => <Input id={`${uid}-name`} maxLength={60} {...aria} {...form.register("name")} />}
       </FormField>
 
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="flex min-w-0 flex-col gap-3">
         <legend className="mb-1 text-sm font-medium">{t("İşlemlerin kaynağı")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("İşlemlerin kaynağı")}>
           {(

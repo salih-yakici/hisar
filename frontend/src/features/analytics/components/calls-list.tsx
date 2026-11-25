@@ -44,7 +44,7 @@ export function CallsList({
   const filtered = !!(filters.assistant || filters.end_reason || filters.sentiment || filters.errors || filters.check)
 
   return (
-    <section aria-labelledby="calls-list" className="flex flex-col gap-4">
+    <section aria-labelledby="calls-list" className="flex min-w-0 flex-col gap-4">
       <h2 id="calls-list" className="text-base font-semibold">
         {t("Görüşmeler")}
       </h2>
