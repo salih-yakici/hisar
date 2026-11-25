@@ -6,6 +6,7 @@ import { Switch } from "@/components/ui/switch"
 import { ACTION_LABELS } from "@/features/guardrails/schemas"
 import { guardrailCustomRuleIOActionValues } from "@/lib/api-types.gen"
 import type { GuardrailAction } from "@/features/guardrails/types"
+import { oneOf } from "@/lib/lookup"
 
 export function ActionSelect({
   value,
@@ -24,7 +25,10 @@ export function ActionSelect({
       aria-label={label}
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value as GuardrailAction)}
+      onChange={(e) => {
+        const next = e.target.value
+        if (oneOf(guardrailCustomRuleIOActionValues, next)) onChange(next)
+      }}
       className="h-8 w-32 text-label"
     >
       {guardrailCustomRuleIOActionValues.map((a) => (

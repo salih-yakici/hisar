@@ -114,7 +114,7 @@ function AddDomain({ kind }: { kind: DomainKind }) {
     resolver: zodResolver(domainSchema),
     defaultValues: { domain: "", note: "" },
   })
-  const values = useWatch({ control: form.control }) as DomainFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const domainId = useId()
   const noteId = useId()

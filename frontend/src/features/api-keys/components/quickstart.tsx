@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelNames } from "@/lib/models/hooks"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { ragExamples } from "@/lib/rag-examples"
-import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_USES, quickstartExamples } from "../quickstart"
+import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_ROLES, MODEL_USES, quickstartExamples } from "../quickstart"
 
 /** OpenAI uyumlu uç; müşteri hazır SDK'sını yalnızca base_url değiştirerek kullanır. */
 export function Quickstart() {
@@ -14,9 +14,7 @@ export function Quickstart() {
   const rag = ragExamples(PUBLIC_API_URL, "<collection-id>")
   const { t } = useTranslation()
   const rows = [
-    ...(Object.keys(MODEL_USES) as (keyof typeof MODEL_USES)[]).flatMap((role) =>
-      names[role] ? [{ name: names[role], use: MODEL_USES[role] }] : []
-    ),
+    ...MODEL_ROLES.flatMap((role) => (names[role] ? [{ name: names[role], use: MODEL_USES[role] }] : [])),
     { name: ASSISTANT_MODEL, use: ASSISTANT_USE },
   ]
   // Tek GPU'da güçlü ve hızlı aynı model olabilir: aynı ad iki kez yazılmaz

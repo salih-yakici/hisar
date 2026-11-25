@@ -16,7 +16,7 @@ import type { ChatDecision, ChatMessageIn, ChatProgress } from "@/lib/chat/types
 import { useConversationChat, useDeleteAllConversations, useDeleteConversation } from "@/lib/chat/hooks"
 import { deleteAttachment, uploadAttachment } from "@/lib/chat/api"
 import type { PlaygroundModel } from "@/lib/models/api"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import {
   useAssistantChat,
   useAssistants,
@@ -32,6 +32,15 @@ import { PlaygroundLayout } from "@/components/shared/playground/playground-layo
 import { WorkPanel } from "@/components/shared/playground/work-panel"
 import { numberFormat } from "@/lib/format"
 import { STORAGE_KEYS } from "@/lib/storage"
+
+const asNumber = (raw: unknown) => (typeof raw === "number" ? raw : undefined)
+/** Koleksiyon kimlikleri: dizi ve her öğe metin değilse varsayılana düşer. */
+function asStrings(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const items: unknown[] = raw
+  const strings = items.filter((x): x is string => typeof x === "string")
+  return strings.length === items.length ? strings : undefined
+}
 
 export function AssistantMode({
   assistantId,
@@ -127,11 +136,12 @@ function AssistantPlayground({
   // Kaydedilmemiş deneme ayarları sekmede kalır (başka sayfaya gidip dönünce)
   const settingsKey = (name: string) =>
     `${STORAGE_KEYS.playgroundSettings}.${assistant.id}.${assistant.updated_at}.${name}`
-  const [model, setModel] = useSessionState<PlaygroundModel>(settingsKey("model"), saved.model)
-  const [temperature, setTemperature] = useSessionState(settingsKey("temperature"), saved.temperature)
-  const [collectionIds, setCollectionIds] = useSessionState<string[]>(
+  const [model, setModel] = useSessionState<PlaygroundModel>(settingsKey("model"), saved.model, asString)
+  const [temperature, setTemperature] = useSessionState(settingsKey("temperature"), saved.temperature, asNumber)
+  const [collectionIds, setCollectionIds] = useSessionState(
     settingsKey("collections"),
-    assistant.collection_ids
+    assistant.collection_ids,
+    asStrings
   )
   const catalog = useCatalog()
   const collections = useCollectionChoices()

@@ -16,7 +16,7 @@ import type { McpCard } from "@/lib/mcp-connections/types"
 import { useCatalog, useMcpCards } from "../hooks/use-assistants"
 import { TOOLS } from "../tools"
 import type { Template } from "../types"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import { DAY_MS } from "@/lib/query-timing"
 import { STORAGE_KEYS } from "@/lib/storage"
 
@@ -150,10 +150,10 @@ export function TemplateBrowser({
   const { t } = useTranslation()
   const catalog = useCatalog()
   const cards = useMcpCards()
-  const [query, setQuery] = useSessionState(STORAGE_KEYS.catalogSearch, "")
-  const [category, setCategory] = useSessionState(STORAGE_KEYS.catalogCategory, ALL)
-  const [show, setShow] = useSessionState(STORAGE_KEYS.catalogShow, ALL)
-  const [sort, setSort] = useSessionState(STORAGE_KEYS.catalogSort, "name")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.catalogSearch, "", asString)
+  const [category, setCategory] = useSessionState(STORAGE_KEYS.catalogCategory, ALL, asString)
+  const [show, setShow] = useSessionState(STORAGE_KEYS.catalogShow, ALL, asString)
+  const [sort, setSort] = useSessionState(STORAGE_KEYS.catalogSort, "name", asString)
   const [open, setOpen] = useState<Template | null>(null)
 
   if (catalog.isPending) return <LoadingSkeleton rows={5} />

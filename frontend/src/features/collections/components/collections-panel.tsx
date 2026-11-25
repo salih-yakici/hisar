@@ -13,7 +13,7 @@ import { useCollections } from "../hooks/use-collections"
 import type { Collection } from "../types"
 import { CollectionCard } from "./collection-card"
 import { CollectionFormDialog } from "./collection-form-dialog"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import { STORAGE_KEYS } from "@/lib/storage"
 
 type SortKey = "updated" | "name" | "documents"
@@ -42,7 +42,7 @@ export function CollectionsPanel({
   const collections = useCollections()
   const navigate = useNavigate()
   const [dialog, setDialog] = useState(() => ({ open: openCreate && canManage, session: 0 }))
-  const [query, setQuery] = useSessionState(STORAGE_KEYS.collectionsSearch, "")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.collectionsSearch, "", asString)
   const [sort, setSort] = useState<SortKey>("updated")
   const [archived, setArchived] = useState(false) // YT3: arşivdekiler ayrı görünüm (yalnızca düzenleyen görür)
   const createButtonRef = useRef<HTMLButtonElement>(null)

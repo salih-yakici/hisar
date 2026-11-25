@@ -22,6 +22,7 @@ import { taskSchema, type TaskFormValues } from "../schemas"
 import { InlineError } from "@/components/shared/inline-error"
 
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const
+const LEVELS = [0, 1, 2, 3, 4] as const satisfies readonly TaskFormValues["level"][]
 const LEVEL_HELP = {
   0: k("Görev bağlı sistemlere hiç yazmaz."),
   1: k("Yazma işlemleri yapılmaz, öneri olarak geçmişe düşer; “Uygula” ile onaylı çalıştırabilirsin."),
@@ -48,7 +49,7 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
       email_result: task?.email_result ?? false,
     },
   })
-  const values = useWatch({ control: form.control }) as TaskFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const schedule = values.schedule
   const limits = useTaskLimits()
@@ -246,9 +247,10 @@ export function TaskForm({ task, onDone }: { task?: Task; onDone: () => void }) 
             id="task-level"
             {...aria}
             value={String(values.level)}
-            onChange={(e) =>
-              form.setValue("level", Number(e.target.value) as TaskFormValues["level"], { shouldDirty: true })
-            }
+            onChange={(e) => {
+              const level = LEVELS.find((l) => String(l) === e.target.value)
+              if (level !== undefined) form.setValue("level", level, { shouldDirty: true })
+            }}
           >
             <NativeSelectOption value="0">{t("Yalnızca okur")}</NativeSelectOption>
             <NativeSelectOption value="1">{t("Önerir, yazmaz")}</NativeSelectOption>

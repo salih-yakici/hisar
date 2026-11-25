@@ -7,7 +7,7 @@ import { AccessLevelsFields, sameGroups } from "@/components/shared/access-level
 import { SidePanel } from "@/components/shared/side-panel"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import type { AccessLevels } from "@/lib/groups"
+import { ACCESS_LEVELS, type AccessLevels } from "@/lib/groups"
 import { useUpdateAssistantAccess } from "@/features/assistants/hooks/use-assistants"
 import type { Assistant } from "@/features/assistants/types"
 import { InlineError } from "@/components/shared/inline-error"
@@ -46,7 +46,7 @@ function AccessForm({ assistant, onDone }: { assistant: Assistant; onDone: () =>
   const save = useUpdateAssistantAccess()
   const initial = levelsOf(assistant)
   const [levels, setLevels] = useState<AccessLevels>(initial)
-  const dirty = (Object.keys(initial) as (keyof AccessLevels)[]).some((key) => !sameGroups(levels[key], initial[key]))
+  const dirty = ACCESS_LEVELS.some((key) => !sameGroups(levels[key], initial[key]))
   const submit = () =>
     save.mutate(
       { id: assistant.id, levels },

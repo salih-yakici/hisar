@@ -9,8 +9,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { dateFormat } from "@/lib/format"
 import { useEmbed, useEmbedPreview } from "../hooks/use-assistants"
 import type { Assistant } from "../types"
+import { oneOf } from "@/lib/lookup"
 
-type Theme = "light" | "dark"
+const THEMES = ["light", "dark"] as const
+type Theme = (typeof THEMES)[number]
 
 /**
  * Gömülü pencere önizlemesi: müşterinin sitesinde görünecek pencerenin aynısı, örnek bir sayfanın içinde.
@@ -48,7 +50,12 @@ export function EmbedPreview({ assistant }: { assistant: Assistant }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Tabs value={theme} onValueChange={(v) => setTheme(v as Theme)}>
+          <Tabs
+            value={theme}
+            onValueChange={(v) => {
+              if (oneOf(THEMES, v)) setTheme(v)
+            }}
+          >
             <TabsList aria-label={t("Tema")}>
               <TabsTrigger value="light">{t("Açık")}</TabsTrigger>
               <TabsTrigger value="dark">{t("Koyu")}</TabsTrigger>

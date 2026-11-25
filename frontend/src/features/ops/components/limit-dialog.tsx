@@ -43,7 +43,7 @@ export function LimitDialog({
     resolver: zodResolver(schema),
     defaultValues: { value: String(row.effective), reason: "" },
   })
-  const values = useWatch({ control: form.control }) as LimitFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const live = schema.safeParse(values)
   const { errors } = form.formState
   // Değer hatası yazarken görünür (sınır açıklamada); sunucunun alan hatası da aynı yerde

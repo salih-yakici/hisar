@@ -3,14 +3,14 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { SessionOwnerProvider, useSessionState } from "@/lib/session-state"
+import { SessionOwnerProvider, asString, useSessionState } from "@/lib/session-state"
 import { useLogout } from "./use-logout"
 
 const AYSE = "t1/ayse@example.com"
 const MEHMET = "t1/mehmet@example.com"
 
 function Screen() {
-  const [draft, setDraft] = useSessionState("draft:chat", "")
+  const [draft, setDraft] = useSessionState("draft:chat", "", asString)
   const logout = useLogout()
   return (
     <>

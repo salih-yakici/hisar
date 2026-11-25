@@ -11,7 +11,7 @@ import { useChatVoice } from "@/components/shared/voice-call/use-chat-voice"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import type { ChatActionResult, ChatDecision, ChatMessageIn, ChatProgress, ChatReply } from "@/lib/chat/types"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import type { ChatTurn } from "@/lib/chat/api"
 import { AssistantAnswer } from "@/components/shared/chat/answer-parts"
 import { NextSteps } from "@/components/shared/chat/answer-summary-parts"
@@ -104,7 +104,7 @@ export function ChatConversation({
   pendingLabel ??= t("Asistan çalışıyor…")
   const chat = useChatRun({ runKey, initialTurns, keepTurns, onConversation })
   const { turns, pending, live, error, stopped, deciding } = chat
-  const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "")
+  const [draft, setDraft] = useSessionState(runKey ? `${STORAGE_KEYS.chatDraft}.${runKey}` : undefined, "", asString)
   const fileInput = useRef<HTMLInputElement>(null)
   const { files, uploading, ready, dragging, dropProps, onPick, remove, clear, restore } = usePendingFiles(attachments)
   const inputId = useId()

@@ -49,7 +49,7 @@ export const CONNECTION_ERRORS: Record<string, string> = {
   api_secret_unreadable: k("Bağlantının kimlik bilgisi okunamadı. Bağlantıyı açıp kimlik bilgisini yeniden kaydet."),
   api_timeout: k("Bağlı API zamanında yanıt vermedi. Biraz sonra tekrar dene; sürerse API sahibine haber ver."),
   api_unreachable: k("Bağlı API'ye ulaşılamadı. Adresi ve API'nin açık olduğunu kontrol et."),
-  // eski adlar (DZ4 adım 3, docs/03 › Hata kodu değişiklikleri): bir sürüm eşanlamlı, sonra silinir
+  // eski adlar (DZ4 adım 3, docs/03 › Dış sözleşme değişiklikleri): bir sürüm eşanlamlı, sonra silinir
   mcp_url_not_public: k("Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz)."),
   mcp_url_unresolvable: k("Adresin alan adı çözülemedi. Adresi kontrol et."),
 }

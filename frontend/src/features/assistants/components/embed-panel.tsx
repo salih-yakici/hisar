@@ -127,7 +127,7 @@ function EmbedForm({ assistant, data }: { assistant: Assistant; data: EmbedSetti
             <select
               className="h-9 w-fit rounded-md border bg-background px-2 text-sm"
               value={environment}
-              onChange={(e) => setEnvironment(e.target.value as "test" | "production")}
+              onChange={(e) => setEnvironment(e.target.value === "test" ? "test" : "production")}
             >
               <option value="production">{t("Üretim (v{{v}})", { v: assistant.published_version ?? "—" })}</option>
               <option value="test" disabled={!hasTest}>

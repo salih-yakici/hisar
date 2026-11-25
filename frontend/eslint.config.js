@@ -29,8 +29,8 @@ export default defineConfig([
       'react-refresh/only-export-components': 'off',
     },
   },
-  // Ürün kodu: `!` yok, güvensiz tip dönüşümü yok (ADR-094 ek 9, BK K4). Tip bilgili; taban
-  // eslint-suppressions.json (ESLint toplu bastırma, yalnızca küçülür; yeni girdi yazılmaz).
+  // Ürün kodu: `!` yok, güvensiz tip dönüşümü yok (ADR-094 ek 9, BK K4). Tip bilgili; taban yok (ADR-094 ek 10):
+  // toplu bastırma dosyası yazılmaz, dış sınırda yalnızca izinli ve gerekçeli satır içi bastırma (code-standard.test).
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: TEST_FILES,

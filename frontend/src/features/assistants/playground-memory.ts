@@ -3,6 +3,7 @@
  * yoksa kalınan yerden açılır. Sekme kapanınca gider; sunucuya gitmez.
  */
 import { readSession, writeSession } from "@/lib/session-state"
+import { isRecord } from "@/lib/lookup"
 import { STORAGE_KEYS } from "@/lib/storage"
 
 const KEY = STORAGE_KEYS.playgroundLast
@@ -20,8 +21,10 @@ export function rememberPlayground(selection: PlaygroundSelection, owner: string
 /** Adreste asistan yoksa son seçim; varsa adres olduğu gibi (yeni konuşma da bir seçimdir). */
 export function restorePlayground(search: PlaygroundSelection, owner: string | undefined): PlaygroundSelection | null {
   if (search.assistant) return null
-  const last = readSession<PlaygroundSelection>(KEY, {}, owner)
-  return typeof last.assistant === "string"
-    ? { assistant: last.assistant, conversation: typeof last.conversation === "string" ? last.conversation : undefined }
-    : null
+  const last = readSession<PlaygroundSelection>(KEY, {}, owner, (raw) =>
+    isRecord(raw) && typeof raw.assistant === "string"
+      ? { assistant: raw.assistant, conversation: typeof raw.conversation === "string" ? raw.conversation : undefined }
+      : undefined
+  )
+  return last.assistant ? last : null
 }

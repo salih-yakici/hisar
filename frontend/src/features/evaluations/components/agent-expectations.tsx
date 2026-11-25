@@ -109,7 +109,10 @@ export function AgentExpectations({ value, onChange }: { value: Agent; onChange:
               id={`${id}-b`}
               className="h-9 rounded-md border bg-background px-2 text-sm"
               value={value.behavior ?? ""}
-              onChange={(e) => onChange({ behavior: (e.target.value || null) as Agent["behavior"] })}
+              onChange={(e) => {
+                const next = BEHAVIORS.find((b) => b.value === e.target.value)
+                if (next) onChange({ behavior: next.value || null })
+              }}
             >
               {BEHAVIORS.map((b) => (
                 <option key={b.value} value={b.value}>

@@ -36,9 +36,9 @@ function fromRow(row: Row): EvalCase {
 
 /** Satırın arayüz anahtarı sunucuya gitmez. */
 function withoutKey<T extends { key: string }>(row: T): Omit<T, "key"> {
-  const copy: Partial<T> = { ...row }
-  delete copy.key
-  return copy as Omit<T, "key">
+  const { key, ...rest } = row
+  void key
+  return rest
 }
 
 /**

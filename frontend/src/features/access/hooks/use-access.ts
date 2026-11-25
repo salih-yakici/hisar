@@ -40,9 +40,9 @@ export function useAssignmentCounts(keys: string[]) {
       Object.fromEntries(
         keys.map((key, i) => {
           const data = results[i]?.data
-          return [key, data ? { users: data.users.length, groups: data.groups.length } : undefined]
+          return [key, data ? { users: data.users.length, groups: data.groups.length } : undefined] as const
         })
-      ) as Record<string, { users: number; groups: number } | undefined>,
+      ),
   })
 }
 

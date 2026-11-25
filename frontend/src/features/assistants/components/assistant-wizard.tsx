@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/shared/page-header"
 import { UnsavedGuard } from "@/components/shared/unsaved-guard"
 import { Button } from "@/components/ui/button"
 import { applyServerError } from "@/lib/form-errors"
-import { clearSession, readSession, useSessionOwner, writeSession } from "@/lib/session-state"
+import { clearSession, draftOver, readSession, useSessionOwner, writeSession } from "@/lib/session-state"
 import {
   useCatalog,
   useCreateAssistant,
@@ -144,8 +144,9 @@ function WizardBody({
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
       }
+  // Yarım taslak alan alan korunur: tabandaki alan ve JS tipi tutan her saklı değer (doğrulama göndermede)
   const defaults: WizardValues = draftKey
-    ? { ...base, ...readSession<Partial<WizardValues>>(draftKey, {}, sessionOwner) }
+    ? readSession(draftKey, base, sessionOwner, (raw) => draftOver(base, raw))
     : base
   // Seçim ve talimat sınırları kurumdan (/tenants/me); yüklenince şema yeniden kurulur (DZ5 adım 1)
   const limits = useTenantLimits()
@@ -156,7 +157,7 @@ function WizardBody({
     mode: "onSubmit",
     reValidateMode: "onChange",
   })
-  const values = useWatch({ control: form.control }) as WizardValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { isDirty } = form.formState
   const pending = create.isPending || update.isPending
   useEffect(() => {

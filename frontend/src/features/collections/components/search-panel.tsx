@@ -136,7 +136,9 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
           {chunk.heading_path.length > 0 && (
             <span className="min-w-0 break-words">· {chunk.heading_path.join(" › ")}</span>
           )}
-          {chunk.page_from != null && <span className="tabular-nums">· {pageLabel(chunk)}</span>}
+          {chunk.page_from != null && (
+            <span className="tabular-nums">· {pageLabel(chunk.page_from, chunk.page_to)}</span>
+          )}
         </p>
         <p id={contentId} className="text-sm leading-relaxed break-words whitespace-pre-line">
           {highlight(shown, prefixes).map((s, i) =>
@@ -166,9 +168,8 @@ function ResultCard({ chunk, rank, prefixes }: { chunk: SearchChunk; rank: numbe
   )
 }
 
-function pageLabel(chunk: SearchChunk): string {
-  const from = chunk.page_from as number
-  return chunk.page_to != null && chunk.page_to !== from
-    ? translate("s.{{from}}–{{to}}", { from, to: chunk.page_to })
+function pageLabel(from: number, to: number | null | undefined): string {
+  return to != null && to !== from
+    ? translate("s.{{from}}–{{to}}", { from, to })
     : translate("s.{{page}}", { page: from })
 }

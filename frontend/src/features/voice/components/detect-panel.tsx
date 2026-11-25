@@ -11,6 +11,7 @@ import type { Detection, DetectOrigin } from "../types"
 import { SynthesisList } from "./synthesis-list"
 import { InlineError } from "@/components/shared/inline-error"
 import { formatSeconds } from "@/lib/format"
+import { lookup } from "@/lib/lookup"
 
 /** Tespit için gereken en kısa kayıt (saniye; sunucu da uygular). */
 const DETECT_MIN_SECONDS = 2
@@ -118,7 +119,7 @@ export function DetectPanel() {
 
 function Result({ value, fileName }: { value: Detection; fileName: string | null }) {
   const { t } = useTranslation()
-  const origin = ORIGIN[value.origin as DetectOrigin] ?? ORIGIN.none
+  const origin = lookup(ORIGIN, value.origin) ?? ORIGIN.none
   return (
     <div className="flex flex-col gap-3">
       <p className="flex flex-wrap items-center gap-2">

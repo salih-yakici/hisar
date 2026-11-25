@@ -23,7 +23,7 @@ import {
   useMyConversations,
 } from "@/lib/chat/hooks"
 import { k } from "@/lib/i18n"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import type { VoiceTicket } from "@/lib/voice-call/transport"
 import { ConversationList } from "./conversation-list"
 import { ChatSidebar } from "./chat-sidebar"
@@ -133,7 +133,7 @@ export function ChatHome({
       ? (history.data?.find((c) => c.target_kind === "collection" && c.target_id === target.id)?.target_name ?? null)
       : null
 
-  const [query, setQuery] = useSessionState(STORAGE_KEYS.chatHistorySearch, "")
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.chatHistorySearch, "", asString)
   const words = fold(query).split(/\s+/).filter(Boolean)
   const shown = words.length
     ? history.data?.filter((c) => {

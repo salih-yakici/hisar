@@ -118,7 +118,7 @@ function AddWebhook({ onCreated }: { onCreated: (url: string, secret: string) =>
     // Varsayılan: bütün olaylar seçili (K12); yeni olay da seçili gelir
     defaultValues: { url: "", events: [...webhookInEventsValues] },
   })
-  const values = useWatch({ control: form.control }) as WebhookFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const urlId = useId()
 

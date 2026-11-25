@@ -12,7 +12,7 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from "@/components/shared/side-panel"
-import { useSessionState } from "@/lib/session-state"
+import { asString, useSessionState } from "@/lib/session-state"
 import { matches } from "@/lib/text-search"
 import { useMcpCatalog, useMcpConnections } from "@/features/mcp/hooks/use-mcp"
 import type { McpCard, McpConnection } from "@/features/mcp/types"
@@ -35,10 +35,10 @@ export function McpCatalog({
   const { t } = useTranslation()
   const catalog = useMcpCatalog()
   const connections = useMcpConnections()
-  const [query, setQuery] = useSessionState(STORAGE_KEYS.mcpSearch, "")
-  const [category, setCategory] = useSessionState(STORAGE_KEYS.mcpCategory, ALL)
-  const [hosting, setHosting] = useSessionState(STORAGE_KEYS.mcpHosting, ALL)
-  const [state, setState] = useSessionState(STORAGE_KEYS.mcpState, ALL)
+  const [query, setQuery] = useSessionState(STORAGE_KEYS.mcpSearch, "", asString)
+  const [category, setCategory] = useSessionState(STORAGE_KEYS.mcpCategory, ALL, asString)
+  const [hosting, setHosting] = useSessionState(STORAGE_KEYS.mcpHosting, ALL, asString)
+  const [state, setState] = useSessionState(STORAGE_KEYS.mcpState, ALL, asString)
   const [open, setOpen] = useState<McpCard | null>(null)
   if (catalog.isPending) return <LoadingSkeleton rows={4} />
   if (catalog.isError) return <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />

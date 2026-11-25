@@ -43,9 +43,8 @@ function CollectionChat({ collectionId, notice }: { collectionId: string; notice
   const { t } = useTranslation()
   const target = { kind: "collection", id: collectionId } as const
   // Açık konuşma sekmede kalır: başka sayfaya gidip dönünce aynı konuşma açılır
-  const [opened, setOpened] = useSessionState<string | null>(
-    `${STORAGE_KEYS.collectionConversation}.${collectionId}`,
-    null
+  const [opened, setOpened] = useSessionState(`${STORAGE_KEYS.collectionConversation}.${collectionId}`, null, (raw) =>
+    raw === null || typeof raw === "string" ? raw : undefined
   )
   const chat = useConversationChat(target, opened)
   const { activeId } = chat

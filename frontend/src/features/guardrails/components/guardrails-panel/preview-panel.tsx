@@ -1,5 +1,5 @@
 /** Önizleme: örnek metinde maskeleme ve engel. */
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useEffectEvent, useRef, useState } from "react"
 import { EyeIcon } from "lucide-react"
 import { Trans, useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
@@ -23,23 +23,25 @@ export function PreviewPanel({ settings }: { settings: GuardrailsInput }) {
   const { mutateAsync } = preview
   const key = JSON.stringify(settings)
 
+  // İstek o anki ayarlarla; etki ayarların içeriği (key) ya da metin değişince yeniden kurulur
+  const request = useEffectEvent((id: number) => {
+    if (!text.trim()) return
+    mutateAsync({ settings, text })
+      .then((r) => {
+        if (id === latest.current) {
+          setResult(r)
+          setFailed(null)
+        }
+      })
+      .catch((e: unknown) => {
+        if (id === latest.current) setFailed(e)
+      })
+  })
   useEffect(() => {
     const id = ++latest.current
-    const timer = setTimeout(() => {
-      if (!text.trim()) return
-      mutateAsync({ settings: JSON.parse(key) as GuardrailsInput, text })
-        .then((r) => {
-          if (id === latest.current) {
-            setResult(r)
-            setFailed(null)
-          }
-        })
-        .catch((e: unknown) => {
-          if (id === latest.current) setFailed(e)
-        })
-    }, SETTLE_MS)
+    const timer = setTimeout(() => request(id), SETTLE_MS)
     return () => clearTimeout(timer)
-  }, [key, text, mutateAsync])
+  }, [key, text])
 
   return (
     <aside

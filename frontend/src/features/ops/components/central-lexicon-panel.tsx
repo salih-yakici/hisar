@@ -22,6 +22,7 @@ import { useAddCentralTerm, useCentralLexicon, useDeleteCentralTerm, useUpdateCe
 import { centralLexiconSchema, type CentralLexiconForm, toCentralBody } from "../schemas"
 import type { CentralDomain, OpsCentralLexicon, OpsCentralLexiconInput } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
+import { oneOf } from "@/lib/lookup"
 
 const DOMAIN_LABELS = enumMap(opsCentralLexiconOutDomainValues)<string>({
   abbreviation: k("Kısaltma"),
@@ -107,7 +108,10 @@ export function CentralLexiconPanel() {
             className="w-auto min-w-40"
             aria-label={t("Alan")}
             value={domain}
-            onChange={(e) => setDomain(e.target.value as CentralDomain | "")}
+            onChange={(e) => {
+              const next = e.target.value
+              setDomain(oneOf(opsCentralLexiconInDomainValues, next) ? next : "")
+            }}
           >
             <option value="">{t("Bütün alanlar")}</option>
             {opsCentralLexiconInDomainValues.map((d) => (

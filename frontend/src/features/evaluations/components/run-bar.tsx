@@ -7,8 +7,11 @@ import { isActive } from "../api"
 import { useCancelEvalRun, type useStartEvalRun } from "../hooks/use-evaluations"
 import type { EvalDraft, EvalRun, EvalTarget } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
+import { oneOf } from "@/lib/lookup"
 
 /** Koşu çubuğu: başlat (hedef, tekrar) ya da süren koşunun ilerlemesi ve durdurma. */
+const EVAL_TARGETS = ["draft", "test", "production"] as const satisfies readonly EvalTarget[]
+
 export function RunBar({
   assistantId,
   draft,
@@ -77,7 +80,10 @@ export function RunBar({
               <select
                 className="h-8 rounded-md border bg-background px-2 text-sm text-foreground"
                 value={target}
-                onChange={(e) => onTarget(e.target.value as EvalTarget)}
+                onChange={(e) => {
+                  const next = e.target.value
+                  if (oneOf(EVAL_TARGETS, next)) onTarget(next)
+                }}
               >
                 <option value="draft">{t("Taslak")}</option>
                 {environments.test != null && (

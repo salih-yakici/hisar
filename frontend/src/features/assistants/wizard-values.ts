@@ -4,7 +4,7 @@ import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 
-export const FIELD_NAMES = Object.keys(wizardSchema.shape) as (keyof WizardValues)[]
+export const FIELD_NAMES = wizardSchema.keyof().options
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
 export const BLANK: Partial<WizardValues> = {
   template_slug: "",

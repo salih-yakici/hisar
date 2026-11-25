@@ -31,8 +31,12 @@ const FLAGS: [Flag, string, string][] = [
   ["four_eyes_skills", k("Kurum skill'i yayını"), k("Kurumun yazdığı skill'in yeni sürümü.")],
   ["four_eyes_rules", k("Kurum kuralları"), k("Bağlı sistem araç kuralı ekleme, değiştirme, silme, sıralama.")],
 ]
-const flagsOf = (d: PublishRules): Record<Flag, boolean> =>
-  Object.fromEntries(FLAGS.map(([f]) => [f, Boolean(d[f])])) as Record<Flag, boolean>
+const flagsOf = (d: PublishRules): Record<Flag, boolean> => ({
+  four_eyes_publish: Boolean(d.four_eyes_publish),
+  four_eyes_write: Boolean(d.four_eyes_write),
+  four_eyes_skills: Boolean(d.four_eyes_skills),
+  four_eyes_rules: Boolean(d.four_eyes_rules),
+})
 
 /**
  * Yayın kuralları (ADR-043): platform yayına kapı koymaz; kurum isterse koyar. Kural yokken her yönetici taslağı

@@ -10,16 +10,41 @@
 import { createContext, createElement, useContext, useEffect, useState } from "react"
 import type { ReactNode } from "react"
 
+import { isRecord } from "@/lib/lookup"
+
 const PREFIX = "hisar."
 const OWNER_END = "/"
 
 const ownerPrefix = (owner: string) => PREFIX + encodeURIComponent(owner) + OWNER_END
 
-export function readSession<T>(key: string, fallback: T, owner: string | undefined): T {
+/** Saklı değerin ayrıştırıcısı: depo tarayıcıdadır, okunan değer denetlenir; uymazsa `undefined` (varsayılana düşer). */
+type SessionParse<T> = (raw: unknown) => T | undefined
+
+/** Metin taslağı (arama kutusu, mesaj, seçili süzgeç). */
+export const asString: SessionParse<string> = (raw) => (typeof raw === "string" ? raw : undefined)
+
+/** Değer adı; JS tipi (dizi ve null ayrı) alan alan karşılaştırmak için. */
+const kindOf = (v: unknown) => (v === null ? "null" : Array.isArray(v) ? "array" : typeof v)
+
+/**
+ * Saklı taslağı tabanın üstüne alan alan yazar (yarım ve henüz geçersiz taslak korunur): yalnızca tabanda olan ve JS
+ * tipi tabandakiyle aynı alan alınır (tabanda boş alan her değeri alır); öteki alanlar tabandan gelir.
+ */
+export function draftOver<T extends object>(base: T, raw: unknown): T {
+  if (!isRecord(raw)) return base
+  const kinds = new Map(Object.entries(base).map(([k, v]) => [k, kindOf(v)]))
+  const fields = Object.entries(raw).filter(([k, v]) => {
+    const kind = kinds.get(k)
+    return kind !== undefined && (kind === "null" || kind === "undefined" || kind === kindOf(v))
+  })
+  return Object.assign({}, base, Object.fromEntries(fields))
+}
+
+export function readSession<T>(key: string, fallback: T, owner: string | undefined, parse: SessionParse<T>): T {
   if (!owner) return fallback
   try {
     const raw = sessionStorage.getItem(ownerPrefix(owner) + key)
-    return raw === null ? fallback : (JSON.parse(raw) as T)
+    return raw === null ? fallback : (parse(JSON.parse(raw)) ?? fallback)
   } catch {
     return fallback
   }
@@ -74,9 +99,9 @@ export function useSessionOwner(): string | undefined {
 }
 
 /** useState gibi; `key` verilirse değer sekme belleğinde de tutulur (anahtar değişirse o anahtarın değeri okunur). */
-export function useSessionState<T>(key: string | undefined, initial: T) {
+export function useSessionState<T>(key: string | undefined, initial: T, parse: SessionParse<T>) {
   const owner = useSessionOwner()
-  const [value, setValue] = useState<T>(() => (key ? readSession(key, initial, owner) : initial))
+  const [value, setValue] = useState<T>(() => (key ? readSession(key, initial, owner, parse) : initial))
   useEffect(() => {
     if (key) writeSession(key, value, owner)
   }, [key, value, owner])

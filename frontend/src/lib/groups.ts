@@ -13,7 +13,8 @@ const GROUP_PATH_MAX = 200
 const USER_GROUPS_MAX = 20
 
 /** Kaynak kademeleri (YT3 K1): kullanır ⊂ görür ⊂ düzenler ⊂ siler; her biri grup yolu listesi. */
-export type AccessLevels = { allowed: string[]; view: string[]; edit: string[]; delete: string[] }
+export const ACCESS_LEVELS = ["allowed", "view", "edit", "delete"] as const
+export type AccessLevels = Record<(typeof ACCESS_LEVELS)[number], string[]>
 
 export const isGroupPath = (name: string) => name.length <= GROUP_PATH_MAX && GROUP_PATTERN.test(name)
 

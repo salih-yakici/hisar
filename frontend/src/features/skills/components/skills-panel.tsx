@@ -19,7 +19,8 @@ import { matches } from "@/lib/text-search"
 import type { PlatformSkill, TenantSkill } from "../api"
 import { usePlatformSkills, useTenantSkills } from "../hooks/use-skills"
 import { KindBadge } from "./kind-badge"
-import type { components } from "@/lib/api-types.gen"
+import { skillOutSourceValues, type components } from "@/lib/api-types.gen"
+import { oneOf } from "@/lib/lookup"
 
 export type SkillSource = components["schemas"]["SkillOut"]["source"] | "all"
 export interface SkillsQuery {
@@ -119,7 +120,9 @@ export function SkillsPanel({ query, onQuery }: { query: SkillsQuery; onQuery: (
             label: t("Kaynak"),
             options: sources,
             value: query.source,
-            onChange: (v) => onQuery({ source: v as SkillSource }),
+            onChange: (v) => {
+              if (v === "all" || oneOf(skillOutSourceValues, v)) onQuery({ source: v })
+            },
           },
           {
             id: "kind",

@@ -67,13 +67,13 @@ function ResultRow({
   const { t } = useTranslation()
   const verdict = lookup(VERDICT, r.verdict) ?? VERDICT.error
   const checks = [
-    r.must_include_ok != null && { ok: r.must_include_ok, label: k("Olmazsa olmaz ifadeler") },
-    r.source_ok != null && { ok: r.source_ok, label: k("Beklenen kaynağa atıf") },
-    r.refuse_ok != null && { ok: r.refuse_ok, label: k("Bulunamadı dedi") },
-    r.tools_ok != null && { ok: r.tools_ok, label: k("Beklenen araçlar") },
-    r.behavior_ok != null && { ok: r.behavior_ok, label: k("Beklenen davranış") },
-    r.budget_ok != null && { ok: r.budget_ok, label: k("Adım / token sınırı") },
-  ].filter(Boolean) as { ok: boolean; label: string }[]
+    { ok: r.must_include_ok, label: k("Olmazsa olmaz ifadeler") },
+    { ok: r.source_ok, label: k("Beklenen kaynağa atıf") },
+    { ok: r.refuse_ok, label: k("Bulunamadı dedi") },
+    { ok: r.tools_ok, label: k("Beklenen araçlar") },
+    { ok: r.behavior_ok, label: k("Beklenen davranış") },
+    { ok: r.budget_ok, label: k("Adım / token sınırı") },
+  ].flatMap(({ ok, label }) => (ok == null ? [] : [{ ok, label }]))
   const steps = r.steps ?? []
   return (
     <li>

@@ -16,6 +16,7 @@ import { STATUS, statusOf } from "../status"
 import type { OpsTenant, TenantStatus } from "../types"
 import { useFormatSpend } from "@/lib/currency-provider"
 import { tenantStatusValues } from "@/lib/ops-api-types.gen"
+import { oneOf } from "@/lib/lookup"
 
 /** Durum süzgeci: "Tümü" ve üretilen kümenin bütün durumları, `STATUS` satırındaki `rank` sırasıyla. */
 export const FILTERS: (TenantStatus | "")[] = [
@@ -61,7 +62,10 @@ export function TenantsPanel({
           <NativeSelect
             id="ops-status"
             value={status}
-            onChange={(e) => onChange({ status: e.target.value as TenantStatus | "" })}
+            onChange={(e) => {
+              const next = e.target.value
+              onChange({ status: oneOf(tenantStatusValues, next) ? next : "" })
+            }}
           >
             {FILTERS.map((f) => (
               <option key={f || "all"} value={f}>
