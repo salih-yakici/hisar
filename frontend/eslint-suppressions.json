@@ -119,66 +119,6 @@
       "count": 1
     }
   },
-  "src/features/mcp/components/api-connect-form.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/api-connection/auth-fields.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/api-connection/credentials-parts.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "src/features/mcp/components/api-connection/manual-operations.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/api-connection/operation-picker.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/mcp-panel/connect-form.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/mcp-panel/credentials-form.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/mcp-panel/identity-fields.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/components/tool-rules/rule-editor.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
-    }
-  },
-  "src/features/mcp/components/tool-rules/try-rule.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
-    }
-  },
-  "src/features/mcp/schemas.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/mcp/tool-rule-labels.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "src/features/ops/components/central-lexicon-panel.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

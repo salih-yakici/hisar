@@ -33,7 +33,7 @@ export function ApiCredentialsForm({ connection, onDone }: { connection: McpConn
     values: detail.data && { auth: detail.data.auth, auth_name: detail.data.auth_name ?? "", secret: "" },
     resetOptions: { keepDirtyValues: true },
   })
-  const current = useWatch({ control: form.control }) as ApiCredentialsFormValues
+  const current = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const submit = form.handleSubmit(async (v) => {
     try {
@@ -88,7 +88,7 @@ export function ApiTryForm({ connection }: { connection: McpConnection }) {
     defaultValues: { name: "", args: "{}" },
     mode: "onChange",
   })
-  const values = useWatch({ control: form.control }) as ApiTryFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const op = reads.find((o) => o.name === (values.name || reads[0]?.name))
   const ready = apiTrySchema.safeParse(values).success

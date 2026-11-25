@@ -2,6 +2,7 @@
 import { toolRuleConditionIOOpValues, toolRuleInChannelsValues, toolRuleInEffectValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { isRecord, keysOf } from "@/lib/lookup"
 import type { ToolRuleCondition, ToolRuleInput } from "@/features/mcp/types"
 
 export type Effect = ToolRuleInput["effect"]
@@ -37,6 +38,8 @@ export const CHANNELS = enumMap(toolRuleInChannelsValues)<string>({
   task: k("Otonom görev"),
   voice: k("Sesli görüşme"),
 })
+/** Kanallar, gösterim sırasıyla. */
+export const CHANNEL_NAMES = keysOf(CHANNELS)
 export const ALL = "*"
 export const valueText = (v: ToolRuleCondition["value"]) => (Array.isArray(v) ? v.join(", ") : (v ?? ""))
 
@@ -44,8 +47,8 @@ const SCHEMA_DEPTH = 3 // koşul alanı önerisinde en çok iç içe düzey
 
 /** Girdi şemasındaki alanlar (iç içe olanlar noktayla): koşul alanına öneri. */
 export function schemaFields(schema: unknown, prefix = "", depth = 0): string[] {
-  const props = (schema as { properties?: Record<string, unknown> } | null)?.properties
-  if (!props || typeof props !== "object" || depth > SCHEMA_DEPTH) return []
+  const props = isRecord(schema) ? schema.properties : undefined
+  if (!isRecord(props) || depth > SCHEMA_DEPTH) return []
   return Object.entries(props).flatMap(([name, sub]) => [
     prefix + name,
     ...schemaFields(sub, `${prefix}${name}.`, depth + 1),

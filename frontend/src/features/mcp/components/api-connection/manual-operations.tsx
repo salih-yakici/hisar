@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { apiManualOperationInMethodValues } from "@/lib/api-types.gen"
+import { oneOf } from "@/lib/lookup"
 import type { ApiManualOperation } from "../../types"
 
 /** İşlem açıklamasının önerilen en kısa uzunluğu (model aracı açıklamadan seçer). */
@@ -42,7 +43,10 @@ export function ManualOperations({
               <NativeSelect
                 aria-label={t("{{n}}. ucun yöntemi", { n })}
                 value={op.method}
-                onChange={(e) => set(i, { method: e.target.value as ApiManualOperation["method"] })}
+                onChange={(e) => {
+                  const method = e.target.value
+                  if (oneOf(apiManualOperationInMethodValues, method)) set(i, { method })
+                }}
                 className="w-28"
               >
                 {METHODS.map((m) => (

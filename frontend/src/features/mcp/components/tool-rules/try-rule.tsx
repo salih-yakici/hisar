@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { errorMessage } from "@/lib/errors"
+import { isRecord, oneOf } from "@/lib/lookup"
 import { useTestRules } from "../../hooks/use-mcp"
 import type { RuleChannel, ToolRuleInput, ToolRuleTestResult } from "../../types"
-import { EFFECTS, CHANNELS, ALL } from "@/features/mcp/tool-rule-labels"
+import { EFFECTS, CHANNELS, CHANNEL_NAMES, ALL } from "@/features/mcp/tool-rule-labels"
 
 /** Kaydetmeden dene: örnek girdiyle kayıtlı kurallar + düzenlenen kural ne der. */
 export function TryRule({
@@ -40,7 +41,7 @@ export function TryRule({
   let parsed: Record<string, unknown> | null = null
   try {
     const value: unknown = JSON.parse(args || "{}")
-    parsed = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+    parsed = isRecord(value) ? value : null
   } catch {
     parsed = null
   }
@@ -101,10 +102,13 @@ export function TryRule({
             <NativeSelect
               id={`${uid}-kanal`}
               value={channel}
-              onChange={(e) => setChannel(e.target.value as RuleChannel)}
+              onChange={(e) => {
+                const next = e.target.value
+                if (oneOf(CHANNEL_NAMES, next)) setChannel(next)
+              }}
               {...aria}
             >
-              {(Object.keys(CHANNELS) as RuleChannel[]).map((c) => (
+              {CHANNEL_NAMES.map((c) => (
                 <NativeSelectOption key={c} value={c}>
                   {t(CHANNELS[c])}
                 </NativeSelectOption>

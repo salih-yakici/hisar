@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { identityModeValues, type components } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
+import { oneOf } from "@/lib/lookup"
 
 export type IdentityMode = components["schemas"]["IdentityMode"]
 
@@ -46,7 +47,15 @@ export function IdentityModeField({ value, onChange }: { value: IdentityMode; on
   return (
     <FormField id="mcp-mode" label={t("Kimin hesabıyla çalışsın")} help={help[value]}>
       {(aria) => (
-        <NativeSelect id="mcp-mode" {...aria} value={value} onChange={(e) => onChange(e.target.value as IdentityMode)}>
+        <NativeSelect
+          id="mcp-mode"
+          {...aria}
+          value={value}
+          onChange={(e) => {
+            const mode = e.target.value
+            if (oneOf(identityModeValues, mode)) onChange(mode)
+          }}
+        >
           <NativeSelectOption value="tenant">{t("Kurum hesabı")}</NativeSelectOption>
           <NativeSelectOption value="user">{t("Her kullanıcı kendi hesabı")}</NativeSelectOption>
           <NativeSelectOption value="mixed">{t("Karma: okuma kurum, yazma kullanıcı")}</NativeSelectOption>

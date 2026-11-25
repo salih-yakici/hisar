@@ -9,6 +9,7 @@ import {
 import { nonNullValues } from "@/lib/enum-map"
 import { limitError } from "@/lib/form-errors"
 import { k } from "@/lib/i18n"
+import { isRecord } from "@/lib/lookup"
 import type { McpCard, McpConnectInput, RuleChannel } from "./types"
 import { NO_VALUE, badNumber } from "@/features/mcp/tool-rule-labels"
 import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
@@ -138,7 +139,7 @@ export type ApiTryFormValues = z.input<typeof apiTrySchema>
 export function jsonObject(text: string): Record<string, unknown> | null {
   try {
     const v: unknown = JSON.parse(text || "{}")
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null
+    return isRecord(v) ? v : null
   } catch {
     return null
   }

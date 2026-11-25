@@ -14,11 +14,20 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { applyServerError } from "@/lib/form-errors"
+import { keysOf } from "@/lib/lookup"
 import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
 import { toolRuleSchemaFor, type ToolRuleFormValues } from "../../schemas"
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleInput } from "../../types"
-import { EFFECTS, OPS, NO_VALUE, CHANNELS, ALL, schemaFields, valueText } from "@/features/mcp/tool-rule-labels"
-import type { Effect, Op } from "@/features/mcp/tool-rule-labels"
+import {
+  EFFECTS,
+  OPS,
+  NO_VALUE,
+  CHANNELS,
+  CHANNEL_NAMES,
+  ALL,
+  schemaFields,
+  valueText,
+} from "@/features/mcp/tool-rule-labels"
 import { ApproverPicker } from "./approver-picker"
 import { TryRule } from "./try-rule"
 import { InlineError } from "@/components/shared/inline-error"
@@ -53,7 +62,7 @@ export function RuleEditor({
     resolver: (values, context, options) => zodResolver(schema)(values, context, options),
   })
   const conditionRows = useFieldArray({ control: form.control, name: "conditions" })
-  const values = useWatch({ control: form.control }) as ToolRuleFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors, submitCount } = form.formState
   const conn = connections.find((c) => c.slug === values.connection) ?? null
   const tools = useMcpTools(conn?.id ?? "")
@@ -71,14 +80,8 @@ export function RuleEditor({
 
   const set = <N extends Path<ToolRuleFormValues>>(name: N, value: PathValue<ToolRuleFormValues, N>) =>
     form.setValue(name, value, { shouldDirty: true, shouldValidate: submitCount > 0 })
-  const toggle = <N extends "assistants" | "channels" | "approvers">(
-    name: N,
-    value: ToolRuleFormValues[N][number],
-    on: boolean
-  ) => {
-    const cur = values[name] as ToolRuleFormValues[N][number][]
-    set(name, (on ? [...cur, value] : cur.filter((x) => x !== value)) as PathValue<ToolRuleFormValues, N>)
-  }
+  const toggled = <V,>(cur: readonly V[], value: V, on: boolean) =>
+    on ? [...cur, value] : cur.filter((x) => x !== value)
 
   const body = (v: ToolRuleFormValues): ToolRuleInput => ({
     name: v.name.trim(),
@@ -192,7 +195,7 @@ export function RuleEditor({
                   className="w-48"
                   {...form.register(`conditions.${i}.op`)}
                 >
-                  {(Object.keys(OPS) as Op[]).map((op) => (
+                  {keysOf(OPS).map((op) => (
                     <NativeSelectOption key={op} value={op}>
                       {t(OPS[op])}
                     </NativeSelectOption>
@@ -240,7 +243,7 @@ export function RuleEditor({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t("Sonuç")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
-          {(Object.keys(EFFECTS) as Effect[]).map((value) => {
+          {keysOf(EFFECTS).map((value) => {
             const disabled =
               ((value === "approve" || value === "second") && !writable) || (value === "auto" && !autoable)
             return (
@@ -305,21 +308,21 @@ export function RuleEditor({
                 type="checkbox"
                 className="size-4 accent-[var(--primary)]"
                 checked={values.assistants.includes(a.slug)}
-                onChange={(e) => toggle("assistants", a.slug, e.target.checked)}
+                onChange={(e) => set("assistants", toggled(values.assistants, a.slug, e.target.checked))}
               />
               {a.name}
             </label>
           ))}
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-2" aria-label={t("Kanallar")} role="group">
-          {(Object.keys(CHANNELS) as RuleChannel[]).map((c) => (
+          {CHANNEL_NAMES.map((c) => (
             <label key={c} className="flex cursor-pointer items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 className="size-4 accent-[var(--primary)]"
                 checked={values.effect === "auto" ? c === "task" : values.channels.includes(c)}
                 disabled={values.effect === "auto"}
-                onChange={(e) => toggle("channels", c, e.target.checked)}
+                onChange={(e) => set("channels", toggled(values.channels, c, e.target.checked))}
               />
               {t(CHANNELS[c])}
             </label>

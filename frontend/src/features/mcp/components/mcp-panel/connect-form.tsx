@@ -34,7 +34,7 @@ export function ConnectForm({ target, onDone }: { target: McpCard | "ozel"; onDo
       client: EMPTY_CLIENT,
     },
   })
-  const values = useWatch({ control: form.control }) as McpConnectForm
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const { mode, auth } = values
   const shared = mode !== "user" // kurum kimliği var mı (kurum / karma kip)

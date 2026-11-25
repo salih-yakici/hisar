@@ -7,6 +7,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { apiConnectInAuthValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { oneOf } from "@/lib/lookup"
 import type { ApiAuth } from "../../types"
 
 const AUTHS = enumMap(apiConnectInAuthValues)<string>({
@@ -40,7 +41,10 @@ export function AuthFields({
           <NativeSelect
             id={`${uid}-auth`}
             value={auth}
-            onChange={(e) => onChange({ auth: e.target.value as ApiAuth })}
+            onChange={(e) => {
+              const auth = e.target.value
+              if (oneOf(apiConnectInAuthValues, auth)) onChange({ auth })
+            }}
             {...aria}
           >
             {apiConnectInAuthValues.map((a) => (

@@ -25,7 +25,7 @@ export function CredentialsForm({ connection, onDone }: { connection: McpConnect
     resolver: zodResolver(schema),
     defaultValues: { auth: "bearer", user: "", secret: "" },
   })
-  const values = useWatch({ control: form.control }) as McpCredentialsForm
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const kind = fixed ?? values.auth
   const save = useUpdateCredentials()

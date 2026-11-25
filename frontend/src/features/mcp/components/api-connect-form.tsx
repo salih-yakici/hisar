@@ -43,7 +43,7 @@ export function ApiConnectForm({ onDone }: { onDone: () => void }) {
       selected: [],
     },
   })
-  const values = useWatch({ control: form.control }) as ApiConnectFormValues
+  const values = useWatch({ control: form.control, compute: (v) => v })
   const { errors } = form.formState
   const { source } = values
   const [manual, setManual] = useState<ApiManualOperation[]>([emptyOp()])

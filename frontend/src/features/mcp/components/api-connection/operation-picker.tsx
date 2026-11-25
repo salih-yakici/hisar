@@ -5,6 +5,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { operationKindValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { oneOf } from "@/lib/lookup"
 import type { ApiKind, ApiOperation, ApiPreview } from "../../types"
 
 /** İşlem sınıfı: etiket, ton ve `rank` (büyüdükçe daha yetkili; sınıf yalnızca yükseltilebilir). */
@@ -81,7 +82,10 @@ export function OperationPicker({
                 <NativeSelect
                   aria-label={t("{{name}} sınıfı", { name: op.name })}
                   value={kind}
-                  onChange={(e) => onKind(op.name, e.target.value as ApiKind)}
+                  onChange={(e) => {
+                    const next = e.target.value
+                    if (oneOf(operationKindValues, next)) onKind(op.name, next)
+                  }}
                   className="w-full sm:w-36"
                 >
                   {kindOptions(op.kind).map((kk) => (
