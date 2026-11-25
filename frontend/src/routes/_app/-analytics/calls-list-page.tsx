@@ -90,7 +90,7 @@ export function CallsListPage() {
       : []),
   ]
   const title = search.check
-    ? search.check_result === "uymadi"
+    ? search.check_result === "not_met"
       ? t("“{{item}}” maddesine uyulmayan görüşmeler", { item: search.check })
       : t("“{{item}}” maddesi", { item: search.check })
     : search.errors

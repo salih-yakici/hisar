@@ -173,7 +173,7 @@ function VoiceRow({
             {[
               v.kind === "designed"
                 ? t("Tasarlanmış ses · {{gender}}", {
-                    gender: v.gender === "erkek" || v.gender === "male" ? t("Erkek") : t("Kadın"),
+                    gender: v.gender === "male" ? t("Erkek") : t("Kadın"),
                   })
                 : t("Ses sahibi: {{name}}", { name: v.owner_name }),
               v.description,

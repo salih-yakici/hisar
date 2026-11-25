@@ -191,6 +191,6 @@ export const designCandidateUrl = (id: string) => `${API_BASE}/voice/design/cand
 export const createDesignedVoice = (body: {
   candidate_id: string
   name: string
-  gender: "kadin" | "erkek"
+  gender: components["schemas"]["DesignIn"]["gender"]
   description: string
 }) => api.post<VoiceProfile>("/voice/design", body)

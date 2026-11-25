@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { cn } from "cn"
 
 import { dateFormat, formatNumber, numberFormat, formatPercent } from "@/lib/format"
-import { LATENCY_TARGET_MS } from "@/features/analytics/calls"
+import { LATENCY_TARGET_MS, weekMoods } from "@/features/analytics/calls"
 import type { VoiceCallStats } from "@/features/analytics/types"
 import { PercentileTip } from "@/features/analytics/components/call-metrics"
 import { ChartTooltip } from "@/features/analytics/components/chart-tooltip"
@@ -185,19 +185,20 @@ export function WeeklyMood({ weekly }: { weekly: VoiceCallStats["weekly"] }) {
   return (
     <ul className="flex flex-col gap-2.5">
       {weekly.map((w) => {
-        const total = w.olumlu + w.notr + w.olumsuz || 1
+        const m = weekMoods(w)
+        const total = m.total || 1
         return (
           <li key={w.week} className="grid grid-cols-[4.5rem_minmax(0,1fr)_3rem] items-center gap-3">
             <span className="text-xs text-muted-foreground">{short.format(new Date(`${w.week}T00:00:00`))}</span>
             <span
               className="flex h-5 gap-0.5"
-              title={t("Olumlu {{a}} · nötr {{b}} · olumsuz {{c}}", { a: w.olumlu, b: w.notr, c: w.olumsuz })}
+              title={t("Olumlu {{a}} · nötr {{b}} · olumsuz {{c}}", { a: m.positive, b: m.neutral, c: m.negative })}
             >
-              <span className="h-full rounded-l-md bg-success" style={{ flex: `${w.olumlu} 1 0` }} />
-              <span className="h-full bg-muted-foreground/30" style={{ flex: `${w.notr} 1 0` }} />
-              <span className="h-full rounded-r-md bg-destructive" style={{ flex: `${w.olumsuz} 1 0` }} />
+              <span className="h-full rounded-l-md bg-success" style={{ flex: `${m.positive} 1 0` }} />
+              <span className="h-full bg-muted-foreground/30" style={{ flex: `${m.neutral} 1 0` }} />
+              <span className="h-full rounded-r-md bg-destructive" style={{ flex: `${m.negative} 1 0` }} />
             </span>
-            <span className="text-right text-xs text-destructive tabular-nums">{pct(w.olumsuz / total)}</span>
+            <span className="text-right text-xs text-destructive tabular-nums">{pct(m.negative / total)}</span>
           </li>
         )
       })}

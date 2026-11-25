@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest"
 
 import { clock, formatSeconds, percent, stageOf } from "./calls"
 
+/** Eski hafta alanları V4'e dek tipte zorunlu; okunmaz. Yayılımla verilir: V4 alanları kaldırınca derleme kırılmaz. */
+const LEGACY_WEEK = { olumlu: 0, notr: 0, olumsuz: 0 }
+
 describe("sesli görüşme biçimleri", () => {
   it("süre ve an", () => {
     const t = (key: string, o: Record<string, unknown> = {}) => key.replace(/\{\{(\w+)\}\}/g, (_, n) => String(o[n]))
@@ -46,8 +49,8 @@ describe("sesli görüşme bulguları", () => {
           { item: "Yasak?", met: 95, failed: 5, not_applicable: 3 },
         ],
         weekly: [
-          { week: "2026-10-12", olumlu: 6, notr: 2, olumsuz: 2 },
-          { week: "2026-11-02", olumlu: 9, notr: 1, olumsuz: 0 },
+          { week: "2026-10-12", positive: 6, neutral: 2, negative: 2, ...LEGACY_WEEK },
+          { week: "2026-11-02", positive: 9, neutral: 1, negative: 0, ...LEGACY_WEEK },
         ],
       },
       t

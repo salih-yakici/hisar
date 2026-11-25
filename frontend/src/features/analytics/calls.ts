@@ -1,5 +1,5 @@
 /** Sesli görüşmeler (SES S6b): etiketler ve biçimler. Saf işlevler (test). Etiketler çeviri anahtarı (`t()` ile). */
-import { checkOutResultAnyOf0Values } from "@/lib/api-types.gen"
+import { checkOutResultAnyOf0Values, type components } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { VoiceCallStats } from "./types"
@@ -24,8 +24,21 @@ export const SENTIMENTS: Record<string, string> = {
   neutral: k("Nötr"),
   negative: k("Olumsuz"),
 }
-/** Ton süzgecinin seçenekleri: sunucunun bugün kabul ettiği değerler (SENTIMENTS'in anahtarları değil) */
-export const SENTIMENT_FILTERS = ["olumlu", "notr", "olumsuz"] as const
+/** Ton süzgecinin seçenekleri: sunucunun yazdığı değerler (SENTIMENTS'in anahtarları değil), üretilen tipe bağlı */
+export const SENTIMENT_FILTERS = [
+  "positive",
+  "neutral",
+  "negative",
+] as const satisfies readonly components["schemas"]["Sentiment"][]
+
+type Week = VoiceCallStats["weekly"][number]
+/** Haftanın ton sayıları (DZ6 yeni alanlar; V4'te zorunlu olur, o zamana dek boş alan 0). */
+export const weekMoods = (w: Week) => {
+  const positive = w.positive ?? 0
+  const neutral = w.neutral ?? 0
+  const negative = w.negative ?? 0
+  return { positive, neutral, negative, total: positive + neutral + negative }
+}
 export const CHECK_RESULTS = enumMap(checkOutResultAnyOf0Values)<string>({
   uydu: k("Uydu"),
   uymadi: k("Uymadı"),
@@ -127,9 +140,9 @@ export function voiceInsights(s: Stats, t: T): VoiceInsight[] {
       }),
     })
   }
-  const w = s.weekly.filter((x) => x.olumlu + x.notr + x.olumsuz >= 5)
+  const w = s.weekly.filter((x) => weekMoods(x).total >= 5)
   if (w.length >= 2) {
-    const neg = (x: Stats["weekly"][number]) => x.olumsuz / (x.olumlu + x.notr + x.olumsuz)
+    const neg = (x: Stats["weekly"][number]) => weekMoods(x).negative / weekMoods(x).total
     const a = neg(w[0])
     const b = neg(w[w.length - 1])
     if (Math.abs(b - a) >= 0.05) {

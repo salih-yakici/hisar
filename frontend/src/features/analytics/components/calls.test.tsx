@@ -19,7 +19,7 @@ const DETAIL: VoiceCallDetail = {
   interruptions: 1,
   latency_avg_ms: 1200,
   analysis_status: "done",
-  sentiment: "olumlu",
+  sentiment: "positive",
   quality_score: 0.5,
   stt: { avg_ms: 200, max_ms: 300 },
   llm: { avg_ms: 800, max_ms: null },
@@ -31,8 +31,8 @@ const DETAIL: VoiceCallDetail = {
   topics: ["izin"],
   reason: "İzin hakkı",
   checklist: [
-    { item: "Ad soruldu mu?", result: "uydu", evidence: "Adınız?", turn: 0 },
-    { item: "Yasak ifade?", result: "uymadi", evidence: "", turn: null },
+    { item: "Ad soruldu mu?", result: "met", evidence: "Adınız?", turn: 0 },
+    { item: "Yasak ifade?", result: "not_met", evidence: "", turn: null },
   ],
   analysis_error: null,
   purged: false,
@@ -42,6 +42,9 @@ const DETAIL: VoiceCallDetail = {
     { seq: 2, role: "assistant", text: "On dört", at_ms: 9000, interrupted: true },
   ],
 }
+
+/** Eski hafta alanları V4'e dek tipte zorunlu; okunmaz. Yayılımla verilir: V4 alanları kaldırınca derleme kırılmaz. */
+const LEGACY_WEEK = { olumlu: 0, notr: 0, olumsuz: 0 }
 
 describe("sesli görüşme ayrıntısı", () => {
   it("konuşmacılar, an, kesilen cümle, kontrol listesi", () => {
@@ -78,7 +81,7 @@ describe("sesli görüşme grafikleri", () => {
             total: { p50_ms: 1300, p95_ms: 2700 },
           }}
         />
-        <WeeklyMood weekly={[{ week: "2026-11-02", olumlu: 6, notr: 2, olumsuz: 2 }]} />
+        <WeeklyMood weekly={[{ week: "2026-11-02", positive: 6, neutral: 2, negative: 2, ...LEGACY_WEEK }]} />
         <DailyOutcome daily={[{ day: "2026-11-01", calls: 3, errored: 1, left: 1 }]} />
       </>
     )

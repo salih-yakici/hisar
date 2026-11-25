@@ -50,7 +50,7 @@ describe("adım adım form", () => {
       retrieval_mode: "routed",
       voice: {
         enabled: false,
-        voice: "varsayilan",
+        voice: "default",
         greeting: "",
         interruptions: true,
         silence_s: 20,
@@ -103,7 +103,7 @@ describe("ses kanalı kontrol listesi", () => {
     const voice = wizardSchema.shape.voice
     const base = {
       enabled: true,
-      voice: "varsayilan",
+      voice: "default",
       greeting: "",
       interruptions: true,
       silence_s: 20,

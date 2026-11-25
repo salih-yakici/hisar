@@ -11,11 +11,15 @@ import { cn } from "cn"
 import { errorMessage } from "@/lib/errors"
 import { k } from "@/lib/i18n"
 import { designCandidateUrl } from "../api"
+import type { components } from "@/lib/api-types.gen"
 import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-library"
 
 /** Ses adının üst sınırı (backend ile aynı). */
 const NAME_MAX = 60
 // DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
+type DesignGender = components["schemas"]["DesignIn"]["gender"]
+/** Tasarlanan sesin tını seçenekleri: sunucunun kabul ettiği değerler (DZ6). */
+const GENDER_CHOICES = ["female", "male"] as const satisfies readonly DesignGender[]
 const GENDER_LABEL = { kadin: k("Kadın"), erkek: k("Erkek"), female: k("Kadın"), male: k("Erkek") } as const
 
 /** Ses tasarla: model rastgele yapay sesler üretir; dinle, birini seç, ad ve tını ver → kurum sesi (başka bir
@@ -28,7 +32,7 @@ export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
   const create = useCreateDesignedVoice()
   const [picked, setPicked] = useState<string | null>(null)
   const [name, setName] = useState("")
-  const [gender, setGender] = useState<"kadin" | "erkek" | null>(null)
+  const [gender, setGender] = useState<DesignGender | null>(null)
   const [description, setDescription] = useState("")
   const candidates = generate.data ?? []
   const nameError = name.trim().length > NAME_MAX ? t("Ad en fazla {{max}} karakter.", { max: NAME_MAX }) : null
@@ -132,7 +136,7 @@ export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
             <fieldset className="flex flex-col gap-1.5">
               <legend className="text-sm font-medium">{t("Tını")}</legend>
               <div className="flex min-h-9 items-center gap-4">
-                {(["kadin", "erkek"] as const).map((g) => (
+                {GENDER_CHOICES.map((g) => (
                   <label key={g} className="flex items-center gap-2 text-sm">
                     <input
                       type="radio"

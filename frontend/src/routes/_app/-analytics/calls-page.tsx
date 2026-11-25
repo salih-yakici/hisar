@@ -22,6 +22,7 @@ import { RangeTabs } from "@/features/analytics/components/range-tabs"
 import { StageTable } from "@/features/analytics/components/call-metrics"
 import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-chart-parts"
 import { useCallStats } from "@/features/analytics/hooks/use-calls"
+import type { components } from "@/lib/api-types.gen"
 import { rangeFor, DEFAULT_RANGE, rangeSearch } from "@/features/analytics/range"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { formatNumber, numberFormat, formatPercent } from "@/lib/format"
@@ -56,9 +57,9 @@ export function CallsPage() {
   const list = (
     extra: {
       check?: string
-      check_result?: "uydu" | "uymadi" | "gecersiz"
+      check_result?: NonNullable<components["schemas"]["CheckOut"]["result"]>
       errors?: boolean
-      sentiment?: "olumlu" | "notr" | "olumsuz"
+      sentiment?: components["schemas"]["Sentiment"]
     } = {}
   ) => void navigate({ to: "/analytics/calls/list", search: { range, assistant: search.assistant, ...extra } })
   const voiceAssistants = (assistants.data ?? []).filter((a) => a.voice || a.slug === search.assistant)
@@ -92,7 +93,7 @@ export function CallsPage() {
         ...i,
         action:
           i.id === "check" && i.check
-            ? { label: t("Bu görüşmeleri aç"), onSelect: () => list({ check: i.check, check_result: "uymadi" }) }
+            ? { label: t("Bu görüşmeleri aç"), onSelect: () => list({ check: i.check, check_result: "not_met" }) }
             : i.id === "errors"
               ? { label: t("Hatalı görüşmeler"), onSelect: () => list({ errors: true }) }
               : undefined,
@@ -206,7 +207,7 @@ export function CallsPage() {
               <FunnelBars
                 funnel={s.funnel}
                 onStep={(step) =>
-                  list(step === "clean" ? { errors: true } : step === "positive" ? { sentiment: "olumlu" } : {})
+                  list(step === "clean" ? { errors: true } : step === "positive" ? { sentiment: "positive" } : {})
                 }
               />
             </ChartCard>
@@ -249,7 +250,7 @@ export function CallsPage() {
               title={t("Kullanıcının tonu, haftalık")}
               takeaway={
                 moods
-                  ? t("Olumsuz ton genel olarak {{p}}.", { p: percent((s.sentiments.olumsuz ?? 0) / moods) })
+                  ? t("Olumsuz ton genel olarak {{p}}.", { p: percent((s.sentiments.negative ?? 0) / moods) })
                   : undefined
               }
               legend={[
@@ -294,7 +295,7 @@ export function CallsPage() {
                     value: rate as number,
                     display: percent(rate),
                     low: (rate as number) < CHECK_TARGET,
-                    onSelect: () => list({ check: c.item, check_result: "uymadi" }),
+                    onSelect: () => list({ check: c.item, check_result: "not_met" }),
                   }))}
                 />
               ) : (
