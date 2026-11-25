@@ -18,13 +18,9 @@ import { InlineError } from "@/components/shared/inline-error"
 import { blobUrl } from "@/lib/download"
 import { DEFAULT_VOICE } from "@/lib/voice"
 
-// DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
-const GENDERS: Record<string, string> = { kadin: k("kadın"), erkek: k("erkek"), female: k("kadın"), male: k("erkek") }
+const GENDERS: Record<string, string> = { female: k("kadın"), male: k("erkek") }
 
 const TAGS: Record<string, string> = {
-  cagri_merkezi: k("Çağrı merkezi"),
-  duyuru: k("Duyuru"),
-  anlatim: k("Anlatım"),
   call_center: k("Çağrı merkezi"),
   announcement: k("Duyuru"),
   narration: k("Anlatım"),

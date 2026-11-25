@@ -21,9 +21,6 @@ const STATUS = enumMap(batchStatusValues)<[string, StatusTone]>({
 export const SENTIMENT = enumMap(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values)<
   [string, "success" | "neutral" | "danger"]
 >({
-  olumlu: [k("Olumlu"), "success"],
-  notr: [k("Nötr"), "neutral"],
-  olumsuz: [k("Olumsuz"), "danger"],
   positive: [k("Olumlu"), "success"],
   neutral: [k("Nötr"), "neutral"],
   negative: [k("Olumsuz"), "danger"],

@@ -37,17 +37,17 @@ describe("enumMap", () => {
 })
 
 /** Satır içi `(…) | null` alanının `*AnyOf0Values` dizisinin biçimi (null yalnızca tipte). */
-type Result = "uydu" | "uymadi"
-const resultValues: ReadonlyArray<Result | null> = ["uydu", "uymadi"]
+type Result = "met" | "not_met"
+const resultValues: ReadonlyArray<Result | null> = ["met", "not_met"]
 
 describe("null kuralı (K9)", () => {
   it("(a) null'lı diziyle enumMap: yalnızca null olmayan değerlerin satırı yeterli", () => {
-    const map = enumMap(resultValues)<string>({ uydu: "U", uymadi: "M" })
-    expect(map).toEqual({ uydu: "U", uymadi: "M" })
+    const map = enumMap(resultValues)<string>({ met: "U", not_met: "M" })
+    expect(map).toEqual({ met: "U", not_met: "M" })
   })
 
   it("(b) boş alan denetlenmeden haritaya bakmak derleme hatası (TS2538)", () => {
-    const map = enumMap(resultValues)<string>({ uydu: "U", uymadi: "M" })
+    const map = enumMap(resultValues)<string>({ met: "U", not_met: "M" })
     // @ts-expect-error null / undefined indeks olamaz: boş durum kullanım yerinde denetlenmeli
     const look = (field: Result | null | undefined) => map[field]
     expect(look(null)).toBeUndefined()
@@ -55,16 +55,16 @@ describe("null kuralı (K9)", () => {
   })
 
   it("(c) denetimle derlenir ve doğru değeri verir", () => {
-    const map = enumMap(resultValues)<string>({ uydu: "U", uymadi: "M" })
+    const map = enumMap(resultValues)<string>({ met: "U", not_met: "M" })
     const label = (field: Result | null | undefined) => (field ? map[field] : "boş")
-    expect(label("uymadi")).toBe("M")
+    expect(label("not_met")).toBe("M")
     expect(label(null)).toBe("boş")
   })
 
   it("(d) eksik satır hâlâ hata", () => {
-    // @ts-expect-error `uymadi` satırı yok
-    const map = enumMap(resultValues)<string>({ uydu: "U" })
-    expect(map).toEqual({ uydu: "U" })
+    // @ts-expect-error `not_met` satırı yok
+    const map = enumMap(resultValues)<string>({ met: "U" })
+    expect(map).toEqual({ met: "U" })
   })
 
   it("(e) sentetik null'lı dizi: nonNullValues null'ı atar ve sırayı korur; z.enum null'ı reddeder", () => {

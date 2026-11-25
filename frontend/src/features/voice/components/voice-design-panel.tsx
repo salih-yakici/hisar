@@ -16,11 +16,10 @@ import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-librar
 
 /** Ses adının üst sınırı (backend ile aynı). */
 const NAME_MAX = 60
-// DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
 type DesignGender = components["schemas"]["DesignIn"]["gender"]
 /** Tasarlanan sesin tını seçenekleri: sunucunun kabul ettiği değerler (DZ6). */
 const GENDER_CHOICES = ["female", "male"] as const satisfies readonly DesignGender[]
-const GENDER_LABEL = { kadin: k("Kadın"), erkek: k("Erkek"), female: k("Kadın"), male: k("Erkek") } as const
+const GENDER_LABEL = { female: k("Kadın"), male: k("Erkek") } as const
 
 /** Ses tasarla: model rastgele yapay sesler üretir; dinle, birini seç, ad ve tını ver → kurum sesi (başka bir
  * yönetici onaylar). Tarif kutusu yok: model tarifle ses seçemiyor; adaylar her üretimde farklı. */

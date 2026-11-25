@@ -16,17 +16,8 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { formatDateTime } from "@/lib/format"
 import { CALL_PAGE, type CallFilters } from "../api"
-import { END_REASONS, SENTIMENTS, SENTIMENT_FILTERS, formatSeconds, percent } from "../calls"
+import { END_REASONS, MOOD_TONE, SENTIMENTS, SENTIMENT_FILTERS, formatSeconds, percent } from "../calls"
 import { useCalls } from "../hooks/use-calls"
-
-const MOOD_TONE = {
-  olumlu: "success",
-  notr: "neutral",
-  olumsuz: "danger",
-  positive: "success",
-  neutral: "neutral",
-  negative: "danger",
-} as const
 
 export function CallsList({
   filters,
@@ -102,7 +93,7 @@ export function CallsList({
             <NativeSelectOption value="">{t("Hepsi")}</NativeSelectOption>
             {SENTIMENT_FILTERS.map((value) => (
               <NativeSelectOption key={value} value={value}>
-                {t(SENTIMENTS[value] ?? value)}
+                {t(SENTIMENTS[value])}
               </NativeSelectOption>
             ))}
           </NativeSelect>
@@ -165,9 +156,7 @@ export function CallsList({
                           <StatusBadge tone="danger">{t("{{count}} hata", { count: c.errors.length })}</StatusBadge>
                         )}
                         {c.sentiment && (
-                          <StatusBadge tone={MOOD_TONE[c.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
-                            {t(SENTIMENTS[c.sentiment] ?? c.sentiment)}
-                          </StatusBadge>
+                          <StatusBadge tone={MOOD_TONE[c.sentiment]}>{t(SENTIMENTS[c.sentiment])}</StatusBadge>
                         )}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">
@@ -195,9 +184,7 @@ export function CallsList({
                           <StatusBadge tone="danger">{t("{{count}} hata", { count: c.errors.length })}</StatusBadge>
                         )}
                         {c.sentiment && (
-                          <StatusBadge tone={MOOD_TONE[c.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
-                            {t(SENTIMENTS[c.sentiment] ?? c.sentiment)}
-                          </StatusBadge>
+                          <StatusBadge tone={MOOD_TONE[c.sentiment]}>{t(SENTIMENTS[c.sentiment])}</StatusBadge>
                         )}
                       </span>
                       <span className="truncate text-xs text-muted-foreground">

@@ -43,9 +43,6 @@ const DETAIL: VoiceCallDetail = {
   ],
 }
 
-/** Eski hafta alanları V4'e dek tipte zorunlu; okunmaz. Yayılımla verilir: V4 alanları kaldırınca derleme kırılmaz. */
-const LEGACY_WEEK = { olumlu: 0, notr: 0, olumsuz: 0 }
-
 describe("sesli görüşme ayrıntısı", () => {
   it("konuşmacılar, an, kesilen cümle, kontrol listesi", () => {
     render(<CallDetail call={DETAIL} assistantName="Destek" />)
@@ -81,7 +78,7 @@ describe("sesli görüşme grafikleri", () => {
             total: { p50_ms: 1300, p95_ms: 2700 },
           }}
         />
-        <WeeklyMood weekly={[{ week: "2026-11-02", positive: 6, neutral: 2, negative: 2, ...LEGACY_WEEK }]} />
+        <WeeklyMood weekly={[{ week: "2026-11-02", positive: 6, neutral: 2, negative: 2 }]} />
         <DailyOutcome daily={[{ day: "2026-11-01", calls: 3, errored: 1, left: 1 }]} />
       </>
     )

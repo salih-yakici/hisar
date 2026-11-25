@@ -15,6 +15,7 @@ import {
   ANALYSIS,
   CHECK_RESULTS,
   END_REASONS,
+  MOOD_TONE,
   SENTIMENTS,
   STAGES,
   clock,
@@ -26,21 +27,10 @@ import type { VoiceCallDetail } from "../types"
 import { CallMetrics } from "./call-metrics"
 
 const RESULT_TONE = enumMap(checkOutResultAnyOf0Values)<StatusTone>({
-  uydu: "success",
-  uymadi: "danger",
-  gecersiz: "neutral",
   met: "success",
   not_met: "danger",
   not_applicable: "neutral",
 })
-const MOOD_TONE = {
-  olumlu: "success",
-  notr: "neutral",
-  olumsuz: "danger",
-  positive: "success",
-  neutral: "neutral",
-  negative: "danger",
-} as const
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
@@ -154,9 +144,7 @@ export function CallDetail({
                   {call.reason && <Row label={t("Arama nedeni")}>{call.reason}</Row>}
                   {call.sentiment && (
                     <Row label={t("Kullanıcının tonu")}>
-                      <StatusBadge tone={MOOD_TONE[call.sentiment as keyof typeof MOOD_TONE] ?? "neutral"}>
-                        {t(SENTIMENTS[call.sentiment] ?? call.sentiment)}
-                      </StatusBadge>
+                      <StatusBadge tone={MOOD_TONE[call.sentiment]}>{t(SENTIMENTS[call.sentiment])}</StatusBadge>
                     </Row>
                   )}
                   {call.quality_score != null && <Row label={t("Kalite puanı")}>{percent(call.quality_score)}</Row>}

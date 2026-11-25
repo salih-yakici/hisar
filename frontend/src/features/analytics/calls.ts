@@ -1,6 +1,7 @@
 /** Sesli görüşmeler (SES S6b): etiketler ve biçimler. Saf işlevler (test). Etiketler çeviri anahtarı (`t()` ile). */
-import { checkOutResultAnyOf0Values, type components } from "@/lib/api-types.gen"
-import { enumMap } from "@/lib/enum-map"
+import type { StatusTone } from "@/components/shared/status-badge"
+import { checkOutResultAnyOf0Values, sentimentValues } from "@/lib/api-types.gen"
+import { enumMap, nonNullValues } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
 import type { VoiceCallStats } from "./types"
 import { numberFormat, formatPercent } from "@/lib/format"
@@ -15,34 +16,29 @@ export const END_REASONS: Record<string, string> = {
   max_duration: k("Süre doldu"),
   error: k("Hata"),
 }
-// DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
-export const SENTIMENTS: Record<string, string> = {
-  olumlu: k("Olumlu"),
-  notr: k("Nötr"),
-  olumsuz: k("Olumsuz"),
+export const SENTIMENTS = enumMap(sentimentValues)<string>({
   positive: k("Olumlu"),
   neutral: k("Nötr"),
   negative: k("Olumsuz"),
-}
-/** Ton süzgecinin seçenekleri: sunucunun yazdığı değerler (SENTIMENTS'in anahtarları değil), üretilen tipe bağlı */
-export const SENTIMENT_FILTERS = [
-  "positive",
-  "neutral",
-  "negative",
-] as const satisfies readonly components["schemas"]["Sentiment"][]
+})
+/** Kullanıcının tonuna göre rozet tonu (liste ve ayrıntı aynı). */
+export const MOOD_TONE = enumMap(sentimentValues)<StatusTone>({
+  positive: "success",
+  neutral: "neutral",
+  negative: "danger",
+})
+/** Ton süzgecinin seçenekleri: üretilen değer kümesi. */
+export const SENTIMENT_FILTERS = nonNullValues(sentimentValues)
 
 type Week = VoiceCallStats["weekly"][number]
-/** Haftanın ton sayıları (DZ6 yeni alanlar; V4'te zorunlu olur, o zamana dek boş alan 0). */
-export const weekMoods = (w: Week) => {
-  const positive = w.positive ?? 0
-  const neutral = w.neutral ?? 0
-  const negative = w.negative ?? 0
-  return { positive, neutral, negative, total: positive + neutral + negative }
-}
+/** Haftanın ton sayıları ve toplamı. */
+export const weekMoods = ({ positive, neutral, negative }: Week) => ({
+  positive,
+  neutral,
+  negative,
+  total: positive + neutral + negative,
+})
 export const CHECK_RESULTS = enumMap(checkOutResultAnyOf0Values)<string>({
-  uydu: k("Uydu"),
-  uymadi: k("Uymadı"),
-  gecersiz: k("Geçersiz"),
   met: k("Uydu"),
   not_met: k("Uymadı"),
   not_applicable: k("Geçersiz"),
