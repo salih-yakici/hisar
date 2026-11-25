@@ -9,11 +9,14 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "cn"
 import { errorMessage } from "@/lib/errors"
+import { k } from "@/lib/i18n"
 import { designCandidateUrl } from "../api"
 import { useCreateDesignedVoice, useDesignCandidates } from "../hooks/use-library"
 
 /** Ses adının üst sınırı (backend ile aynı). */
 const NAME_MAX = 60
+// DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
+const GENDER_LABEL = { kadin: k("Kadın"), erkek: k("Erkek"), female: k("Kadın"), male: k("Erkek") } as const
 
 /** Ses tasarla: model rastgele yapay sesler üretir; dinle, birini seç, ad ve tını ver → kurum sesi (başka bir
  * yönetici onaylar). Tarif kutusu yok: model tarifle ses seçemiyor; adaylar her üretimde farklı. */
@@ -138,7 +141,7 @@ export function VoiceDesignPanel({ onDone }: { onDone: () => void }) {
                       checked={gender === g}
                       onChange={() => setGender(g)}
                     />
-                    {g === "kadin" ? t("Kadın") : t("Erkek")}
+                    {t(GENDER_LABEL[g])}
                   </label>
                 ))}
               </div>

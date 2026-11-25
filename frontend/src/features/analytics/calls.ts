@@ -15,11 +15,24 @@ export const END_REASONS: Record<string, string> = {
   max_duration: k("Süre doldu"),
   error: k("Hata"),
 }
-export const SENTIMENTS: Record<string, string> = { olumlu: k("Olumlu"), notr: k("Nötr"), olumsuz: k("Olumsuz") }
+// DZ6 (SON F1): İngilizce değer satırları eski değerlerin yanında; eski satırlar F3'te silinir
+export const SENTIMENTS: Record<string, string> = {
+  olumlu: k("Olumlu"),
+  notr: k("Nötr"),
+  olumsuz: k("Olumsuz"),
+  positive: k("Olumlu"),
+  neutral: k("Nötr"),
+  negative: k("Olumsuz"),
+}
+/** Ton süzgecinin seçenekleri: sunucunun bugün kabul ettiği değerler (SENTIMENTS'in anahtarları değil) */
+export const SENTIMENT_FILTERS = ["olumlu", "notr", "olumsuz"] as const
 export const CHECK_RESULTS = enumMap(checkOutResultAnyOf0Values)<string>({
   uydu: k("Uydu"),
   uymadi: k("Uymadı"),
   gecersiz: k("Geçersiz"),
+  met: k("Uydu"),
+  not_met: k("Uymadı"),
+  not_applicable: k("Geçersiz"),
 })
 export const STAGES: Record<string, string> = {
   stt: k("Yazıya dökme"),

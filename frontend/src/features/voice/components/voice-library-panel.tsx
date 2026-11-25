@@ -172,7 +172,9 @@ function VoiceRow({
           <p className="text-sm break-words text-muted-foreground">
             {[
               v.kind === "designed"
-                ? t("Tasarlanmış ses · {{gender}}", { gender: v.gender === "erkek" ? t("Erkek") : t("Kadın") })
+                ? t("Tasarlanmış ses · {{gender}}", {
+                    gender: v.gender === "erkek" || v.gender === "male" ? t("Erkek") : t("Kadın"),
+                  })
                 : t("Ses sahibi: {{name}}", { name: v.owner_name }),
               v.description,
             ]

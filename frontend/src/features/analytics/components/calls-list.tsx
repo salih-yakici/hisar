@@ -16,10 +16,17 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { formatDateTime } from "@/lib/format"
 import { CALL_PAGE, type CallFilters } from "../api"
-import { END_REASONS, SENTIMENTS, formatSeconds, percent } from "../calls"
+import { END_REASONS, SENTIMENTS, SENTIMENT_FILTERS, formatSeconds, percent } from "../calls"
 import { useCalls } from "../hooks/use-calls"
 
-const MOOD_TONE = { olumlu: "success", notr: "neutral", olumsuz: "danger" } as const
+const MOOD_TONE = {
+  olumlu: "success",
+  notr: "neutral",
+  olumsuz: "danger",
+  positive: "success",
+  neutral: "neutral",
+  negative: "danger",
+} as const
 
 export function CallsList({
   filters,
@@ -93,9 +100,9 @@ export function CallsList({
             onChange={(e) => onFilters({ sentiment: e.target.value || undefined, page: 0 })}
           >
             <NativeSelectOption value="">{t("Hepsi")}</NativeSelectOption>
-            {Object.entries(SENTIMENTS).map(([value, label]) => (
+            {SENTIMENT_FILTERS.map((value) => (
               <NativeSelectOption key={value} value={value}>
-                {t(label)}
+                {t(SENTIMENTS[value] ?? value)}
               </NativeSelectOption>
             ))}
           </NativeSelect>

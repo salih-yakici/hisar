@@ -29,8 +29,18 @@ const RESULT_TONE = enumMap(checkOutResultAnyOf0Values)<StatusTone>({
   uydu: "success",
   uymadi: "danger",
   gecersiz: "neutral",
+  met: "success",
+  not_met: "danger",
+  not_applicable: "neutral",
 })
-const MOOD_TONE = { olumlu: "success", notr: "neutral", olumsuz: "danger" } as const
+const MOOD_TONE = {
+  olumlu: "success",
+  notr: "neutral",
+  olumsuz: "danger",
+  positive: "success",
+  neutral: "neutral",
+  negative: "danger",
+} as const
 
 function Card({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (

@@ -24,6 +24,9 @@ export const SENTIMENT = enumMap(pathsVoiceCallsGetParametersQuerySentimentAnyOf
   olumlu: [k("Olumlu"), "success"],
   notr: [k("Nötr"), "neutral"],
   olumsuz: [k("Olumsuz"), "danger"],
+  positive: [k("Olumlu"), "success"],
+  neutral: [k("Nötr"), "neutral"],
+  negative: [k("Olumsuz"), "danger"],
 })
 
 export function BatchStatusBadge({ status }: { status: BatchStatus }) {
