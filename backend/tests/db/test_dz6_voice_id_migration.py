@@ -75,21 +75,31 @@ async def _seed(engine, tenant, collection, tag: str) -> dict:
                total, done, passed, fingerprint, finished_at) VALUES (:r, :t, :a, 'done', CAST(:d AS jsonb), '[]',
                '{"subject": "kc-dz6", "role": "owner"}', 1, 1, 1, :f, now())""", r=run, a=ids["voiced"], f=published,
                d=json.dumps({"definition": Definition.from_dict(voiced).to_dict(), "collection_ids": [str(collection)]}))
+    # Taslak kopyasız koşu (sürüm hedefli ya da kayıtlı taslakla): özeti yalnızca eşlemeden yenilenir
+    run_without_draft = uuid.uuid4()
+    await _run(engine, tenant, """INSERT INTO eval_runs (id, tenant_id, assistant_id, status, draft, cases, actor,
+               total, done, passed, fingerprint, finished_at) VALUES (:r, :t, :a, 'done', NULL, '[]',
+               '{"subject": "kc-dz6", "role": "owner"}', 1, 1, 1, :f, now())""",
+               r=run_without_draft, a=ids["keyless"], f=_old_print(keyless, []))
     frozen = {"assistant": str(ids["voiced"]), "version": published, "rules": [], "instructions": "Rapor yaz"}
-    requests = {"publish": uuid.uuid4(), "autonomy": uuid.uuid4(), "done": uuid.uuid4()}
+    full = {**frozen, "level": 4, "tools": []}                         # kademe 4: `level` dondurulmuş hâlde de
+    requests = {"publish": uuid.uuid4(), "autonomy": uuid.uuid4(), "full": uuid.uuid4(), "done": uuid.uuid4()}
     for key, kind, status, payload, print_ in (
             ("publish", "assistant_publish", "pending", {"note": "Sesli"}, published),
             ("autonomy", "task_autonomy", "pending", {"task_id": str(uuid.uuid4()), "level": 3, **frozen},
              digest(frozen)),
+            ("full", "task_autonomy", "pending", {"task_id": str(uuid.uuid4()), **full}, digest(full)),
             ("done", "assistant_publish", "approved", {"note": "Eski"}, published)):
         await _run(engine, tenant, """INSERT INTO change_requests (tenant_id, id, kind, target, target_label, payload,
                    fingerprint, requested_by, status, expires_at) VALUES (:t, :i, :k, :g, 'Asistan', CAST(:p AS jsonb),
                    :f, 'kc-dz6', :st, now() + interval '7 days')""",
-                   i=requests[key], k=kind, g=str(ids["voiced"]), p=json.dumps(payload), f=print_, st=status)
+                   i=requests[key], k=kind, g=payload.get("task_id", str(ids["voiced"])), p=json.dumps(payload), f=print_,
+                   st=status)                           # görev isteğinin hedefi görev
     await _run(engine, tenant, """INSERT INTO audit_log (tenant_id, actor_type, action, resource, detail)
                VALUES (:t, 'user', 'assistant.published', :r, CAST(:d AS jsonb))""",
                r=str(ids["voiced"]), d=json.dumps({"voice": OLD}))
-    return {"assistants": ids, "run": run, "requests": requests, "collection": collection}
+    return {"assistants": ids, "run": run, "run_without_draft": run_without_draft, "requests": requests,
+            "collection": collection}
 
 
 async def _snapshot(engine, tenant, seeded) -> dict:
@@ -100,8 +110,9 @@ async def _snapshot(engine, tenant, seeded) -> dict:
         "versions": sorted(map(tuple, await _run(engine, tenant, """SELECT assistant_id::text, definition::text,
                                                   fingerprint FROM assistant_versions
                                                   WHERE tenant_id = :t AND assistant_id = ANY(:a)""", a=a))),
-        "runs": [tuple(r) for r in await _run(engine, tenant, "SELECT draft::text, fingerprint FROM eval_runs "
-                                                              "WHERE tenant_id = :t AND id = :r", r=seeded["run"])],
+        "runs": [tuple(r) for key in ("run", "run_without_draft") for r in await _run(
+            engine, tenant, "SELECT draft::text, fingerprint FROM eval_runs WHERE tenant_id = :t AND id = :r",
+            r=seeded[key])],
         "requests": sorted(map(tuple, await _run(engine, tenant, """SELECT id::text, payload::text, fingerprint
                                                   FROM change_requests WHERE tenant_id = :t AND id = ANY(:i)""",
                                                  i=list(seeded["requests"].values())))),
@@ -170,6 +181,8 @@ async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, o
             assert d.published_fingerprint == STALE and d.has_unpublished_changes                         # (iv)
             run = await _gate_run(app_engine, tenant, ids["voiced"], a.published_fingerprint)             # (ii)
             assert run is not None and run.id == s["run"]
+            alone = await _gate_run(app_engine, tenant, ids["keyless"], b.published_fingerprint)       # (ii)
+            assert alone is not None and alone.id == s["run_without_draft"] and after["runs"][1][0] is None
             draft = json.loads(after["runs"][0][0])                                                      # (v)
             assert draft["definition"]["voice"]["voice"] == DEFAULT_VOICE
             assert after["runs"][0][1] == fingerprint(Definition.from_dict(draft["definition"]), [s["collection"]])
@@ -178,6 +191,10 @@ async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, o
             payload, print_ = requests[str(s["requests"]["autonomy"])]
             frozen = {k: v for k, v in payload.items() if k not in ("task_id", "level")}
             assert frozen["version"] == a.published_fingerprint and print_ == digest(frozen)
+            payload, print_ = requests[str(s["requests"]["full"])]                                       # kademe 4
+            frozen = {k: v for k, v in payload.items() if k != "task_id"}
+            assert frozen["level"] == 4 and frozen["version"] == a.published_fingerprint
+            assert print_ == digest(frozen)
             old_requests = {r[0]: r for r in before[tenant]["requests"]}
             done = str(s["requests"]["done"])
             assert requests[done][1] == old_requests[done][2]                                   # yalnızca bekleyenler

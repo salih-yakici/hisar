@@ -42,7 +42,7 @@ branch_labels = None
 depends_on = None
 
 OLD, NEW = "varsayilan", "default"
-log = logging.getLogger("alembic.runtime.migration")
+log = logging.getLogger("hisar.migrations")
 
 
 def _as_dict(value: Any) -> Any:
@@ -126,6 +126,7 @@ def _eval_runs(bind: Connection, tenant: Any, source: str, target: str, mapping:
                 new_draft = {**draft, "definition": changed}
             if stored == old:
                 stored = new
+        # sürüm hedefli koşu ya da kayıtlı taslakla koşu: özet eşlemeden
         if stored == r.fingerprint and stored in mapping:
             stored = mapping[stored]
         if new_draft is None and stored == r.fingerprint:
@@ -183,7 +184,7 @@ def _translate(source: str, target: str) -> None:
                       SET document = jsonb_set(document, '{{voice,voice}}', to_jsonb('{target}'::text))
                     WHERE document->'voice'->>'voice' = '{source}'""")
     if kept:
-        log.info("dz6 ses kimliği: %d sürümün saklı özeti eski tanımdan hesaplanana eşit değil, dokunulmadı", kept)
+        log.info("studio.dz6_voice_prints_kept", extra={"count": kept})   # eski tanımdan hesaplanmamış sürüm özeti
 
 
 def upgrade() -> None:
