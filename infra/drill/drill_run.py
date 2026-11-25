@@ -18,7 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_model_catalog
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.db import make_engine, tenant_session
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 
