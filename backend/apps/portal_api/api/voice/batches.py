@@ -3,13 +3,13 @@ yetki ve kişi adı. Okuma ve oluşturma kurum üyesi; kayıt ekleme, başlatma,
 Başlatınca iş kişi adına basılan 24 saatlik anahtarla yürür (harcama kuruma, kişiyle)."""
 from __future__ import annotations
 
-from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.voice.detect import people
+from apps.portal_api.api.voice.schemas import BatchTranscriptOut
 from apps.portal_api.dependencies import get_call_keys, get_scope
 from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import batch_key, get_batches, get_voice_limits
@@ -101,10 +101,11 @@ async def start(batch_id: UUID, principal: Principal = Depends(current_principal
     return PortalBatchOut(**batch_out(b).model_dump(), mine=b.created_by == principal.subject)
 
 
-@router.get("/{batch_id}/items/{item_id}/transcript")
+@router.get("/{batch_id}/items/{item_id}/transcript", response_model=BatchTranscriptOut)
 async def transcript(batch_id: UUID, item_id: UUID, principal: Principal = Depends(current_principal),
-                     service: Batches = Depends(get_batches)) -> dict[str, Any]:
-    return await service.transcript(principal.tenant_id, batch_id, item_id)
+                     service: Batches = Depends(get_batches)):
+    """Saklı nesnede olmayan `duration` / `segments` `null`; ek alanlar portalda düşer."""
+    return BatchTranscriptOut.model_validate(await service.transcript(principal.tenant_id, batch_id, item_id))
 
 
 @router.get("/{batch_id}/results.csv", response_class=Response, responses={200: {"content": {"text/csv": {}}}})

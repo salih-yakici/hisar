@@ -4066,7 +4066,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Transcript */
+        /**
+         * Transcript
+         * @description Saklı nesnede olmayan `duration` / `segments` `null`; ek alanlar portalda düşer.
+         */
         get: operations["transcript_voice_batches__batch_id__items__item_id__transcript_get"];
         put?: never;
         post?: never;
@@ -5522,6 +5525,15 @@ export interface components {
          * @enum {string}
          */
         BatchStatus: "draft" | "waiting_window" | "queued" | "running" | "done" | "failed" | "canceled";
+        /** BatchTranscriptOut */
+        BatchTranscriptOut: {
+            /** Duration */
+            duration?: number | null;
+            /** Segments */
+            segments?: components["schemas"]["TranscriptSegmentOut"][] | null;
+            /** Text */
+            text: string;
+        };
         /** CallDetailOut */
         CallDetailOut: {
             /** Actor */
@@ -10000,6 +10012,17 @@ export interface components {
         ToolRulesOrderIn: {
             /** Ids */
             ids: string[];
+        };
+        /** TranscriptSegmentOut */
+        TranscriptSegmentOut: {
+            /** End */
+            end: number;
+            /** Id */
+            id: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
         };
         /**
          * TrashOut
@@ -18677,9 +18700,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["BatchTranscriptOut"];
                 };
             };
             /** @description Validation Error */

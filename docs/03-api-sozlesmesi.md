@@ -1755,6 +1755,9 @@ BatchItem = {id, filename, size, status (ItemStatus: pending | done | failed | c
 Portal (`/api/voice/batches`, aynı biçim + `mine`; `created_by` portal işinde e-posta): liste, ayrıntı, transkript,
 CSV kurum üyesi; oluşturma üye; kayıt ekleme, başlatma, iptal, silme işi açan ya da owner/admin (`forbidden` 403).
 Portal işi kişi adına basılan 24 saatlik anahtarla (`CallKeys.batch_key`) yürür.
+Portal transkripti (`GET /api/voice/batches/{id}/items/{item}/transcript`) yalnızca `{text, duration, segments: [{id,
+start, end, text}]}` döner (`BatchTranscriptOut`); saklı nesnede olmayan `duration` / `segments` `null`, öteki alanlar
+düşer. Dış ucun `verbose_json` biçimi değişmez.
 
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
 

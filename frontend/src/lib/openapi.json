@@ -2602,6 +2602,44 @@
         "title": "BatchStatus",
         "type": "string"
       },
+      "BatchTranscriptOut": {
+        "properties": {
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "segments": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TranscriptSegmentOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segments"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BatchTranscriptOut",
+        "type": "object"
+      },
       "CallDetailOut": {
         "properties": {
           "actor": {
@@ -14535,6 +14573,34 @@
           "ids"
         ],
         "title": "ToolRulesOrderIn",
+        "type": "object"
+      },
+      "TranscriptSegmentOut": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "TranscriptSegmentOut",
         "type": "object"
       },
       "TrashOut": {
@@ -27125,6 +27191,7 @@
     },
     "/voice/batches/{batch_id}/items/{item_id}/transcript": {
       "get": {
+        "description": "Saklı nesnede olmayan `duration` / `segments` `null`; ek alanlar portalda düşer.",
         "operationId": "transcript_voice_batches__batch_id__items__item_id__transcript_get",
         "parameters": [
           {
@@ -27153,9 +27220,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Transcript Voice Batches  Batch Id  Items  Item Id  Transcript Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/BatchTranscriptOut"
                 }
               }
             },
