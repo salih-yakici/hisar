@@ -5,6 +5,9 @@ Her süreç paketinde (`apps/*/main.py`'den türer):
 - api/ adaptör veya repository'yi doğrudan import edemez (bağlama dependencies.py'de)
 - bir süreç başka bir sürecin paketini import edemez (taban `baselines/cross_service.json`, §15.9)
 - çöplük modül (utils/helpers/common) yok
+
+Ortak bileşim paketi `apps/shared/` (süreç değil, ADR-069 ek 1): süreç paketini import etmez, kökte yalnızca
+`__init__` / `config` / `http`, SQL taşımaz; alt katman tablosu (`tests/test_modules.py`) ona da uygulanır.
 """
 import ast
 import sys
@@ -189,12 +192,20 @@ def test_ports_import_only_domain_core_and_stdlib(service):
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_config_imports_only_settings(service):
-    allowed = ("hisar_core.config", "pydantic", "pydantic_settings")
     if not (BACKEND / service / "config.py").exists():
         pytest.skip("config.py yok")
-    bad = _violations([BACKEND / service / "config.py"],
-                      lambda n: n.split(".")[0] not in _STDLIB and not n.startswith(allowed))
+    bad = _violations([BACKEND / service / "config.py"], lambda n: not arch_rules.config_allows(n))
     assert bad == []
+
+
+def test_config_rule_catches_an_example(tmp_path):
+    """Kırmızı ölçülür: başka sürecin config'i ve `apps.shared.wiring` yakalanır; `apps.shared.config` serbest."""
+    config = tmp_path / "config.py"
+    config.write_text("import os\nfrom pydantic_settings import BaseSettings\nfrom hisar_core.config import X\n"
+                      "from apps.shared.config import PortalSettings\nfrom apps.portal_api.config import Y\n"
+                      "from apps.shared.wiring.catalog import Z\nfrom apps.shared.configs import W\n")
+    assert sorted(n for n in _imports(config) if not arch_rules.config_allows(n)) == [
+        "apps.portal_api.config", "apps.shared.configs", "apps.shared.wiring.catalog"]
 
 
 # --- evals/ iki katman (H19, ANAYASA §15.18) ------------------------------------------------------------------
@@ -335,3 +346,46 @@ def test_ek7_domain_core_rule_catches_an_example(tmp_path):
     (core / "json_values.py").write_text("from typing import TypeGuard\nimport httpx\nfrom hisar_core import db\n")
     (core / "db.py").write_text("")
     assert _ek7_violations(tmp_path) == ["hisar_core.json_values → httpx", "hisar_core.json_values → hisar_core.db"]
+
+
+# --- Ortak bileşim paketi `apps/shared/` (ADR-069 ek 1) ------------------------------------------------------------
+
+def test_shared_package_imports_no_process():
+    assert arch_rules.shared_imports_of_processes(BACKEND) == Counter()
+
+
+def test_shared_root_holds_only_its_files():
+    assert arch_rules.shared_root_extras(BACKEND) == [], "apps/shared kökünde yalnızca __init__, config, http (§4)"
+
+
+def test_shared_package_carries_no_sql():
+    """Tablo sahipliği yalnızca süreç dizinlerinde denetlenir (`tests/test_modules.py`); `apps/shared` SQL taşımaz."""
+    assert arch_rules.shared_sql(BACKEND) == []
+
+
+def _tree(root: Path, files: dict[str, str]) -> None:
+    for rel, body in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(body)
+
+
+def test_shared_rules_catch_examples(tmp_path):
+    """Kırmızı ölçülür: `apps/shared` → süreç yakalanır, süreç → `apps/shared` serbest ve süreç sayılmaz; kökte fazla
+    dosya ve SQL yakalanır; alt katman tablosu `apps/shared/api`'ye de uygulanır."""
+    _tree(tmp_path, {
+        "apps/p/main.py": "from apps.shared.http import csrf_guard\nfrom apps.shared.wiring import jobs\n",
+        "apps/shared/__init__.py": "",
+        "apps/shared/config.py": "from pydantic_settings import BaseSettings\n",
+        "apps/shared/http.py": "def f():\n    from apps.p import main\n",
+        "apps/shared/wiring/jobs.py": 'from sqlalchemy import text\nQ = text("SELECT 1")\n',
+        "apps/shared/api/schemas.py": "import modules.m.adapters.x\nimport modules.m.services.s\n",
+        "apps/shared/views/v.py": "import modules.m.ports\n",
+    })
+    assert arch_rules.processes(tmp_path) == ["apps/p"]
+    assert arch_rules.cross_service_imports(tmp_path) == Counter()
+    assert arch_rules.shared_imports_of_processes(tmp_path) == Counter({("apps/shared/http.py", "f → apps.p.main"): 1})
+    assert arch_rules.shared_sql(tmp_path) == ["apps/shared/wiring/jobs.py"]
+    assert arch_rules.apps_layer_violations(tmp_path) == Counter(
+        {("apps/shared/api/schemas.py", "<module> → modules.m.adapters.x"): 1})
+    _tree(tmp_path, {"apps/shared/main.py": "", "apps/shared/ortak.py": ""})    # `main.py` paketi sürece çevirirdi
+    assert arch_rules.shared_root_extras(tmp_path) == ["apps/shared/main.py", "apps/shared/ortak.py"]

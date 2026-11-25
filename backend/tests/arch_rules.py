@@ -2,8 +2,9 @@
 
 Bağlayıcı liste anayasa §4 katman tablosu ve `apps/` alt katman tablosudur; bu dosya onun makine kopyasıdır. Listeyi
 değiştirmek (`DOMAIN_CORE`'a ekleme, `DOMAIN_CORE_NAMES`, `SERVICES_DENIED_CORE`'dan çıkarma, `SERVICES_CORE_NAMES`,
-`SERVICES_EXTRA`, `APPS_LAYERS`) anayasa değişikliğidir (ADR-094 eki). Kural işlevleri kök dizini parametre alır;
-testler bir de geçici dizinde ihlalli örnekle kırmızıyı ölçer.
+`SERVICES_EXTRA`, `APPS_LAYERS`, `CONFIG_IMPORTS`, `SHARED_ROOT_FILES`) anayasa değişikliğidir (ADR-094 eki; ortak
+bileşim paketi ADR-069 ek 1). Kural işlevleri kök dizini parametre alır; testler bir de geçici dizinde ihlalli
+örnekle kırmızıyı ölçer.
 """
 from __future__ import annotations
 
@@ -39,11 +40,10 @@ SERVICES_OWN_LAYERS = frozenset({"domain", "ports", "services"})
 SERVICES_EXTRA = {"harness": frozenset({"langchain", "langchain_core", "langgraph", "pydantic"})}
 
 # --- §4 süreç kökü ve `apps/` alt katman tablosu -------------------------------------------------------------------
-ENTRY_POINTS = frozenset({"cli", "ops_main", "ops_dependencies", "runs_worker", "webhook_worker", "worker", "egress"})
+ENTRY_POINTS = frozenset({"cli", "runs_worker", "webhook_worker", "worker", "egress"})
 ROOT_FILES = frozenset({"__init__", "main", "config", "dependencies", "ports"}) | ENTRY_POINTS
 # Bağlama ("hepsi"): kökteki bağlama dosyaları ve giriş noktaları, `wiring/` paketi
-WIRING = frozenset({"dependencies", "ops_dependencies", "main", "cli", "ops_main", "runs_worker", "webhook_worker",
-                    "worker"})
+WIRING = frozenset({"dependencies", "main", "cli", "runs_worker", "webhook_worker", "worker"})
 WIRING_DIRS = frozenset({"wiring"})
 # Alt paket → izinli `modules.<m>.<katman>`; tabloda olmayan her dosya (`None`) yalnızca sözleşme
 APPS_LAYERS: dict[str | None, frozenset[str]] = {
@@ -52,6 +52,14 @@ APPS_LAYERS: dict[str | None, frozenset[str]] = {
     "adapters": frozenset({"contract", "ports", "domain"}),
     None: frozenset({"contract"}),
 }
+
+# Süreç `config.py`'si: yalnızca ayar kütüphanesi, `hisar_core.config` ve ortak ayar sınıfı (ADR-069 ek 1)
+CONFIG_IMPORTS = ("hisar_core.config", "pydantic", "pydantic_settings", "apps.shared.config")
+
+# --- Ortak bileşim paketi `apps/shared/` (ADR-069 ek 1): süreç değil, `main.py` yok -------------------------------
+SHARED = "apps/shared"
+SHARED_ROOT_FILES = frozenset({"__init__", "config", "http"})
+SHARED_SQL = ("text(", "SELECT ")    # tablo sahipliği yalnızca süreç dizinlerinde denetlenir; `apps/shared` SQL taşımaz
 
 CONTRACT = re.compile(r"modules\.\w+\.contract(\..+)?")
 
@@ -144,7 +152,8 @@ def layer_violations(root: Path, layer: str) -> Counter[tuple[str, str]]:
 
 
 def apps_sublayer(rel: Path) -> str | None:
-    """`apps/<süreç>/...` dosyasının alt katmanı: bağlama `"*"`, tablodaki alt paket ya da `None` (öteki dosya)."""
+    """`apps/<süreç>/...` ya da `apps/shared/...` dosyasının alt katmanı: bağlama `"*"`, tablodaki alt paket ya da
+    `None` (öteki dosya)."""
     parts = rel.parts[2:]
     if len(parts) == 1:
         return "*" if Path(parts[0]).stem in WIRING else None
@@ -184,3 +193,30 @@ def cross_service_imports(root: Path) -> Counter[tuple[str, str]]:
                 if _under(imp.module, others):
                     found[(str(f.relative_to(root)), f"{imp.scope} → {imp.module}")] += 1
     return found
+
+
+def config_allows(module: str) -> bool:
+    """Süreç `config.py`'sinin içe aktarabildikleri: stdlib ve `CONFIG_IMPORTS`."""
+    return module.split(".")[0] in STDLIB or _under(module, CONFIG_IMPORTS)
+
+
+def shared_imports_of_processes(root: Path) -> Counter[tuple[str, str]]:
+    """`apps/shared` hiçbir süreç paketini import etmez: (dosya, "kapsayan → import"). Süreç → `apps.shared` serbest."""
+    procs = [p.replace("/", ".") for p in processes(root)]
+    found: Counter[tuple[str, str]] = Counter()
+    for f in sorted((root / SHARED).rglob("*.py")):
+        for imp in imports(root, f):
+            if _under(imp.module, procs):
+                found[(str(f.relative_to(root)), f"{imp.scope} → {imp.module}")] += 1
+    return found
+
+
+def shared_root_extras(root: Path) -> list[str]:
+    """`apps/shared` kökünde `SHARED_ROOT_FILES` dışındaki dosyalar (ör. `main.py` onu sürece çevirirdi)."""
+    return sorted(str(f.relative_to(root)) for f in (root / SHARED).glob("*.py") if f.stem not in SHARED_ROOT_FILES)
+
+
+def shared_sql(root: Path) -> list[str]:
+    """`apps/shared` altında SQL taşıyan dosyalar (`SHARED_SQL` dizelerinden biri geçen)."""
+    return sorted(str(f.relative_to(root)) for f in (root / SHARED).rglob("*.py")
+                  if any(s in f.read_text(encoding="utf-8") for s in SHARED_SQL))
