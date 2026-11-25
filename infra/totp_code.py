@@ -37,14 +37,14 @@ ENV_KEYS = {"password": "KC_OPERATOR_TEST_PASSWORD", "code": "KC_OPERATOR_TEST_T
 ENV_FILE = Path(__file__).resolve().parent / ".env"
 REFUSED = 3
 
-# Keycloak konteynerinde: yönetici kimliği konteynerin ortamından (makinede okunmaz), içe aktarma gövdesi stdin'den
+# Keycloak konteynerinde: yönetici kimliği konteynerin ortamından (makinede okunmaz); içe aktarma gövdesi kcadm'ye
+# doğrudan stdin'den (`-f -`), konteynerde dosyaya yazılmaz (süreç öldürülse de geride parola / tohum kalmaz)
 _IMPORT = """set -euo pipefail
-K=/opt/keycloak/bin/kcadm.sh; C=(--config /tmp/kcadm-operator-test.config); F=$(mktemp)
-trap 'rm -f "$F" /tmp/kcadm-operator-test.config' EXIT
+K=/opt/keycloak/bin/kcadm.sh; C=(--config /tmp/kcadm-operator-test.config)
+trap 'rm -f /tmp/kcadm-operator-test.config' EXIT
 "$K" config credentials "${C[@]}" --server http://localhost:8080 --realm master \
-  --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" >/dev/null 2>&1
-cat > "$F"
-"$K" create partialImport "${C[@]}" -r hisar-ops -f "$F" >/dev/null
+  --user "$KC_BOOTSTRAP_ADMIN_USERNAME" --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" </dev/null >/dev/null 2>&1
+"$K" create partialImport "${C[@]}" -r hisar-ops -f - >/dev/null
 """
 
 

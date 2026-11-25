@@ -93,14 +93,16 @@ def test_write_env_failure_leaves_env_untouched(tmp_path, monkeypatch):
     assert [p.name for p in tmp_path.iterdir()] == [".env"]
 
 
-def _fake_compose(tmp_path, monkeypatch, hisar_env: str, kc_hostname: str):
-    """`docker compose exec -T keycloak bash -c <betik>` yerine: ortam sorusuna yanıt, içe aktarma gövdesini kaydeder."""
+def _fake_compose(tmp_path, monkeypatch, hisar_env: str, kc_hostname: str, import_exit: int = 0):
+    """`docker compose exec -T keycloak bash -c <betik>` yerine: ortam sorusuna yanıt, içe aktarma gövdesini kaydeder.
+    `import_exit` ≠ 0: kcadm hatası gibi gövdeyi stderr'e yazar ve o kodla çıkar."""
     received = tmp_path / "import.json"
     fake = tmp_path / "compose"
+    on_import = f"tee '{received}' >&2; exit {import_exit}" if import_exit else f"cat > '{received}'"
     fake.write_text(f"""#!/bin/sh
 case "$6" in
   *KC_HOSTNAME*) printf '%s\\n%s\\n' '{hisar_env}' '{kc_hostname}' ;;
-  *partialImport*) cat > '{received}' ;;
+  *partialImport*) {on_import} ;;
   *) exit 9 ;;
 esac
 """, encoding="utf-8")
@@ -130,6 +132,16 @@ def test_provision_imports_and_writes_env_without_printing(tmp_path, monkeypatch
     out = capsys.readouterr()
     assert password and seed
     assert password not in out.out + out.err and seed not in out.out + out.err
+
+
+def test_failed_import_writes_nothing_and_prints_no_credentials(tmp_path, monkeypatch, capsys):
+    received = _fake_compose(tmp_path, monkeypatch, "local", "http://localhost:8180", import_exit=1)
+    assert totp_code.main(["totp_code.py", "provision"]) == 1
+    assert not (tmp_path / ".env").exists()
+    user = json.loads(received.read_text(encoding="utf-8"))["users"][0]
+    secrets_sent = [c.get("value") or json.loads(c["secretData"])["value"] for c in user["credentials"]]
+    out = capsys.readouterr()
+    assert all(v and v not in out.out + out.err for v in secrets_sent)
 
 
 def test_each_run_regenerates_credentials(tmp_path, monkeypatch):

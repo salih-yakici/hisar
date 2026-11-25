@@ -179,8 +179,11 @@ python3 totp_code.py copy code           # o anki 6 haneli kod panoya; ekranda y
 2. Parola ve 20 karakterlik tohum yerelde üretilir. Hesap `POST /admin/realms/hisar-ops/partialImport` ile kalıcı
    parola ve `otp` kimlik bilgisiyle kurulur (`ifResourceExists: OVERWRITE`: var olan test hesabının yerine; gerekli
    eylem yok, CONFIGURE_TOTP ekranı açılmaz). Yönetici kimliği konteynerin ortamında kalır, makinede okunmaz.
+   İçe aktarma gövdesi kcadm'ye stdin'den verilir (`-f -`); konteynerde dosyaya yazılmaz.
 3. İçe aktarma başarılıysa `infra/.env`'e `KC_OPERATOR_TEST_PASSWORD` ve `KC_OPERATOR_TEST_TOTP_SECRET` yazılır
-   (izin 600). Değerler ekrana basılmaz; `env_secrets.py value` ikisini de reddeder.
+   (izin 600). Değerler ekrana basılmaz; `env_secrets.py value` ikisini de reddeder. Yazım atomiktir (aynı dizinde
+   geçici dosya + `os.replace`): `.env`'in izni 600'e çekilir; `.env` sembolik bağlantıysa bağlantının yerine düz dosya
+   yazılır.
 4. Girişte kullanıcı adı yazılır, parola ve kod panodan yapıştırılır. Kod 30 sn geçerlidir; kalan süre azsa
    yeniden kopyala. Pano aracı yoksa komut değer basmadan durur. İş bitince panoyu boşalt (`printf '' | pbcopy`).
    **Pano uyarısı:** pano geçmişi tutan uygulamalar (Raycast, Alfred, Maccy vb.) kopyalanan parolayı saklar; bu
