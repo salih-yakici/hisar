@@ -167,7 +167,27 @@ yığında açılan bir test operatörüyle görülür:
   koşuldan biri sağlanmazsa komut reddeder. Sunucuda test operatörü yoktur.
 - Parola ve TOTP tohumu yerelde üretilir ve `infra/.env`'e yazılır (taranmaz, yazdırılmaz). TOTP kodu yerel araçla
   üretilir; hesap Keycloak'un kendi içe aktarmasıyla `otp` kimlik bilgisiyle kurulur.
-- Komut ve kullanım: BK adım 21 (devops) bu bölüme ekler.
+
+```bash
+cd infra && make kc-operator-test        # hesap: operator-test@hisar.local (platform-operator); her koşu yeniden üretir
+python3 totp_code.py copy password       # parola panoya (pbcopy)
+python3 totp_code.py copy code           # o anki 6 haneli kod panoya; ekranda yalnızca kalan saniye
+```
+
+1. Komut Keycloak konteynerinin kendi ortamına bakar: `HISAR_ENV` ve `KC_HOSTNAME`'in ana makinesi. Koşul
+   sağlanmazsa `RET` yazar, çıkış 3; ne Keycloak'a ne `.env`'e dokunur.
+2. Parola ve 20 karakterlik tohum yerelde üretilir. Hesap `POST /admin/realms/hisar-ops/partialImport` ile kalıcı
+   parola ve `otp` kimlik bilgisiyle kurulur (`ifResourceExists: OVERWRITE`: var olan test hesabının yerine; gerekli
+   eylem yok, CONFIGURE_TOTP ekranı açılmaz). Yönetici kimliği konteynerin ortamında kalır, makinede okunmaz.
+3. İçe aktarma başarılıysa `infra/.env`'e `KC_OPERATOR_TEST_PASSWORD` ve `KC_OPERATOR_TEST_TOTP_SECRET` yazılır
+   (izin 600). Değerler ekrana basılmaz; `env_secrets.py value` ikisini de reddeder.
+4. Girişte kullanıcı adı yazılır, parola ve kod panodan yapıştırılır. Kod 30 sn geçerlidir; kalan süre azsa
+   yeniden kopyala. Pano aracı yoksa komut değer basmadan durur. İş bitince panoyu boşalt (`printf '' | pbcopy`).
+   **Pano uyarısı:** pano geçmişi tutan uygulamalar (Raycast, Alfred, Maccy vb.) kopyalanan parolayı saklar; bu
+   uygulamalarda pano geçmişini kapat ya da hariç tut. macOS Universal Clipboard (Handoff) panoyu aynı Apple
+   hesabındaki diğer cihazlara taşır; kopyalamadan önce Handoff'u kapat. Hesap yalnızca 127.0.0.1 bağında kullanılır.
+5. Hesabı kaldırmak: Keycloak yönetiminde (`hisar-ops` › Users) silinir; `.env`'deki iki satır elle silinir.
+
 
 ### Kurum (müşteri) açma
 
