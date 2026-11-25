@@ -5,8 +5,7 @@ from fastapi import Depends, Request
 
 from apps.portal_api.api.platform.access_map import ACCESS
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_org_tokens
-from apps.portal_api.wiring.platform import current_session, get_access_service, session_id
+from apps.portal_api.wiring.platform import current_session, get_access_service, get_org_tokens, session_id
 from apps.shared.http import cookie_name, csrf_guard
 from hisar_core.errors import AppError, bind_tenant
 from hisar_core.identity import Principal

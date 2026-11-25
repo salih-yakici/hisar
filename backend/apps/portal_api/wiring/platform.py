@@ -3,38 +3,42 @@
 from collections.abc import Awaitable
 from uuid import UUID
 
+import httpx
 from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_api_key_gateway,
-    get_directory,
     get_guardrail_gateway,
     get_host_resolver,
-    get_identity_provider,
-    get_identity_users,
-    get_login_state_store,
-    get_notifier,
     get_rate_limiter,
     get_scope,
     get_session_store,
-    get_txt_resolver,
 )
 from apps.portal_api.wiring.connections import get_mcp_service, get_tool_rules_service
 from apps.portal_api.wiring.knowledge import get_collection_archive
 from apps.portal_api.wiring.studio import get_archive_service, get_publishing_service, get_skills_service
 from apps.portal_api.wiring.tasks import get_action_approvals, get_task_autonomy
+from apps.shared.config import PortalSettings
 from apps.shared.http import cookie_name
 from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
-from hisar_core.errors import AppError
+from hisar_core.crypto import make_signer
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
+from hisar_core.org_token import REQUESTER
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
+from modules.platform.adapters.keycloak_oidc import KeycloakIdentityProviders, KeycloakOIDC
+from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
+from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.adapters.redis_sessions import RedisLoginStateStore
+from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
+from modules.platform.adapters.system_txt_resolver import SystemTxtResolver
 from modules.platform.contract import ChangeRequest, Pack
 from modules.platform.domain.session import SessionData
 from modules.platform.ports import (
@@ -43,6 +47,7 @@ from modules.platform.ports import (
     HostResolver,
     IdentityProviders,
     LoginStateStore,
+    Notifier,
     RateLimiter,
     RealmAdmin,
     SessionStore,
@@ -59,6 +64,7 @@ from modules.platform.services.login import LoginService
 from modules.platform.services.login_policies import TenantMembership
 from modules.platform.services.me import MeService
 from modules.platform.services.notification import NotificationService
+from modules.platform.services.org_tokens import OrgTokens
 from modules.platform.services.roles import RolesService
 from modules.platform.services.signup import SignupService
 from modules.platform.services.sso import SsoService
@@ -85,6 +91,84 @@ async def current_session(request: Request, store: SessionStore = Depends(get_se
     if data is None:
         raise AppError("not_authenticated", 401, "Giriş yapman gerekiyor")
     return data
+
+
+# --- kimlik, oturum ve bildirim sağlayıcıları ------------------------------------------------------------------------
+def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
+    """Uygulama ömrü boyunca tek nesne: realm başına sağlayıcı ve JWKS önbelleği korunur (Ö7, YT1)."""
+    if getattr(request.app.state, "oidc", None) is None:
+        request.app.state.oidc = build_identity_providers(request.app.state.http)
+    return request.app.state.oidc
+
+
+def build_identity_providers(http: httpx.AsyncClient) -> KeycloakIdentityProviders:
+    """Başvuru realm'i (istemci sırrı) + kurum realm'leri (kasada imzalı istemci kimliği; YT1, ADR-092)."""
+    s = get_portal_settings()
+    signer = make_signer("portal-client")
+
+    def tenant_realm(realm: str) -> KeycloakOIDC:
+        if signer is None:
+            raise AppError.shared(Shared.IDENTITY_UNAVAILABLE,
+                                  "Kurum realm'i girişi kasa ister (portal-client anahtarı)")
+        return KeycloakOIDC(http, public_url=s.keycloak_public_url, internal_url=s.keycloak_backchannel_url,
+                            realm=realm, client_id=REQUESTER, client_secret="",
+                            redirect_uri=f"{s.portal_api_url}/auth/callback", post_logout_uri=f"{s.portal_url}/",
+                            scope="openid email profile", client_assertion=signer.sign_jwt)
+    return KeycloakIdentityProviders(build_identity_provider(http), tenant_realm)
+
+
+def build_identity_provider(http: httpx.AsyncClient) -> KeycloakOIDC:
+    s = get_portal_settings()
+    return KeycloakOIDC(
+        http,
+        public_url=s.keycloak_public_url,
+        internal_url=s.keycloak_backchannel_url,
+        realm=s.keycloak_realm,
+        client_id=s.kc_portal_client_id,
+        client_secret=s.kc_portal_client_secret or "",
+        redirect_uri=f"{s.portal_api_url}/auth/callback",
+        post_logout_uri=f"{s.portal_url}/",
+    )
+
+
+def get_org_tokens(request: Request) -> OrgTokens:
+    """Oturumdan kurum belirteci (SG F2, ADR-092): iç servislere giden kullanıcı trafiği taşır."""
+    return OrgTokens(get_session_store(request), get_identity_provider(request),
+                     request.app.state.limit_defaults[Limit.IDENTITY_OUTAGE_GRACE_S])
+
+
+def get_login_state_store(request: Request) -> LoginStateStore:
+    return RedisLoginStateStore(request.app.state.redis, get_portal_settings().login_state_ttl_s)
+
+
+def get_directory(request: Request) -> TenantDirectory:
+    return PgTenantDirectory(request.app.state.sessions)
+
+
+def smtp_security(s: PortalSettings) -> SmtpSecurity:
+    return SmtpSecurity(s.smtp_starttls, s.smtp_ssl, s.smtp_user, s.smtp_password)
+
+
+def get_notifier() -> Notifier:
+    """SMTP: yalnızca bildirim iş akışı kullanır (workflows/platform/notify); servisler işi kuyruğa koyar."""
+    s = get_portal_settings()
+    return SmtpNotifier(s.smtp_host, s.smtp_port, s.smtp_from, s.portal_url, s.ops_console_url, smtp_security(s))
+
+
+def get_identity_users(request: Request) -> RealmAdmin:
+    """Kurum realm'inin kullanıcıları (YT1): uygulama ömrü boyunca tek nesne, realm başına belirteç önbelleği."""
+    if getattr(request.app.state, "realm_users", None) is None:
+        s = get_portal_settings()
+        signer = make_signer("portal-client")
+        request.app.state.realm_users = KeycloakRealmUsers(
+            request.app.state.http, internal_url=s.keycloak_backchannel_url, public_url=s.keycloak_public_url,
+            portal_url=s.portal_url, sign_assertion=signer.sign_jwt if signer else None)
+    return request.app.state.realm_users
+
+
+def get_txt_resolver() -> TxtResolver:
+    return SystemTxtResolver()
+
 
 
 def get_auth_service(

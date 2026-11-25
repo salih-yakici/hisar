@@ -17,8 +17,8 @@ from pydantic import BaseModel
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
-from apps.portal_api.wiring.platform import current_session, session_id
+from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.portal_api.wiring.platform import current_session, get_org_tokens, session_id
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.portal_api.wiring.voice import (
     RedisVoiceTickets,

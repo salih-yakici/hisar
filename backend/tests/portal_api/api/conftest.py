@@ -6,6 +6,7 @@ import pytest
 
 from apps.portal_api import dependencies as deps
 from apps.portal_api.main import create_app
+from apps.portal_api.wiring import platform as platform_wiring
 from hisar_core.crypto import LocalCrypto
 from hisar_core.secretbox import SecretBox
 from modules.platform.services.login import SingleRealm
@@ -194,14 +195,14 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
     app = create_app()
     login_states = FakeLoginStateStore()
     app.dependency_overrides.update({
-        deps.get_identity_provider: lambda: SingleRealm(idp),        # portalda realm başına; testte tek sahte realm
+        platform_wiring.get_identity_provider: lambda: SingleRealm(idp),        # portalda realm başına; testte tek sahte realm
         deps.get_session_store: lambda: sessions,
-        deps.get_login_state_store: lambda: login_states,
+        platform_wiring.get_login_state_store: lambda: login_states,
         deps.get_rate_limiter: lambda: limiter,
-        deps.get_directory: lambda: world,
+        platform_wiring.get_directory: lambda: world,
         deps.get_scope: lambda: world,
         deps.get_library: lambda: world,
-        deps.get_identity_users: lambda: identities,
+        platform_wiring.get_identity_users: lambda: identities,
         deps.get_api_key_gateway: lambda: gateway,
         deps.get_object_store: lambda: store,
         deps.get_ingest_queue: lambda: queue,
@@ -215,8 +216,8 @@ async def client(world, idp, sessions, identities, gateway, store, queue, search
         deps.get_embed_session_store: lambda: embed_sessions,
         deps.get_mcp_gateway: lambda: mcp_gw,
         deps.get_host_resolver: lambda: resolver,
-        deps.get_notifier: lambda: notifier,
-        deps.get_txt_resolver: lambda: txt,
+        platform_wiring.get_notifier: lambda: notifier,
+        platform_wiring.get_txt_resolver: lambda: txt,
         deps.get_sandbox_files: lambda: sandbox_files,
         deps.get_api_bridge: lambda: api_bridge,
         deps.get_api_secret_box: lambda: SECRET_BOX,

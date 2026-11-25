@@ -66,14 +66,15 @@ async def test_login_csrf_callback_from_other_browser_rejected(world, idp, sessi
 
     from apps.portal_api import dependencies as deps
     from apps.portal_api.main import create_app
+    from apps.portal_api.wiring import platform as platform_wiring
     from tests.contracts.platform.fakes import FakeLoginStateStore, FakeRateLimiter
 
     app = create_app()
     states = FakeLoginStateStore()
     app.dependency_overrides.update({
-        deps.get_identity_provider: lambda: SingleRealm(idp), deps.get_session_store: lambda: sessions,
-        deps.get_login_state_store: lambda: states, deps.get_rate_limiter: lambda: FakeRateLimiter(),
-        deps.get_directory: lambda: world, deps.get_scope: lambda: world,
+        platform_wiring.get_identity_provider: lambda: SingleRealm(idp), deps.get_session_store: lambda: sessions,
+        platform_wiring.get_login_state_store: lambda: states, deps.get_rate_limiter: lambda: FakeRateLimiter(),
+        platform_wiring.get_directory: lambda: world, deps.get_scope: lambda: world,
     })
     world.add_tenant("saldirgan-kiracisi")
     async with app.router.lifespan_context(app):
@@ -236,8 +237,8 @@ def test_https_portal_requires_secure_cookie(monkeypatch):
 async def test_identity_provider_is_one_instance_per_app():
     """Ö7: JWKS önbelleği istekler arasında korunsun diye tek nesne."""
 
-    from apps.portal_api.dependencies import get_identity_provider
     from apps.portal_api.main import create_app
+    from apps.portal_api.wiring.platform import get_identity_provider
 
     app = create_app()
     async with app.router.lifespan_context(app):
