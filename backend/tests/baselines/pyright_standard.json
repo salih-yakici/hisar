@@ -7,8 +7,5 @@
   },
   "modules/sandbox/adapters/k8s_cluster.py": {
     "standart": 1
-  },
-  "modules/studio/adapters/avatar_image.py": {
-    "standart": 1
   }
 }

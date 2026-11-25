@@ -7,7 +7,7 @@ import hashlib
 import io
 import warnings
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from hisar_core.errors import AppError
 from modules.studio.contract.avatar import FORMATS, MAX_ASPECT, MIN_SIDE, OUTPUT_SIDE, STORED_MAX_BYTES
@@ -33,10 +33,7 @@ def normalize_avatar(data: bytes) -> tuple[bytes, str]:
                 frame = img.convert("RGBA")
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError):
         raise AppError("avatar_invalid", 422, "Görsel okunamadı; PNG, JPEG ya da WebP yükle") from None
-    side = min(frame.size)
-    left, top = (frame.width - side) // 2, (frame.height - side) // 2
-    square = frame.crop((left, top, left + side, top + side)).resize((OUTPUT_SIDE, OUTPUT_SIDE),
-                                                                     Image.Resampling.LANCZOS)
+    square = ImageOps.fit(frame, (OUTPUT_SIDE, OUTPUT_SIDE), Image.Resampling.LANCZOS)     # ortadan kare kırp, boyutla
     out = io.BytesIO()
     for quality in (85, 70, 55):
         out.seek(0)

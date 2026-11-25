@@ -70,10 +70,9 @@ addopts = "-m 'not live'"
 # tests ve migrations dışarıda (§15.33). Eski dosyalar standart kipte (`tests/baselines/pyright_standard.json`),
 # bugünkü hataları `pyright_errors.json` tabanında; yeni dosya `strict` listesindeki bir yolun altında olmalı.
 # Tek CI kapısı `tests/test_type_checking.py` (satır bastırma ve `# pyright: basic` yok; TL 2026-11-23). hisar_core,
-# modüller ve süreçler (`apps/`) dizin girdisiyle strict. Standart kipte kalan dört dosya (hata tabanı 0; tip saplama
-# bağımlılığı eklenmez, §8): TL kararı "Standart kipte kalsın", docs/denetim/2026-11-23-tl-karar-dz45-teslim.md.
-# `hisar_core/objectstore.py` (aiobotocore / botocore), `studio/adapters/avatar_image.py` (Pillow `resize` boyut tipi
-# numpy'ye dayanır, numpy kurulu değil), `harness/adapters/simple_eval_calculator.py` (`simpleeval`),
+# modüller ve süreçler (`apps/`) dizin girdisiyle strict. Standart kipte kalan üç dosya (hata tabanı 0; tip saplama
+# bağımlılığı eklenmez, §8): TL kararı "Standart kipte kalsın", docs/denetim/2026-11-23-tl-karar-dz45-teslim.md; SON K4.
+# `hisar_core/objectstore.py` (aiobotocore / botocore), `harness/adapters/simple_eval_calculator.py` (`simpleeval`),
 # `sandbox/adapters/k8s_cluster.py` (`kubernetes_asyncio`; küme istemcisi kurulumu da burada, `in_cluster`): kütüphaneler tip
 # tanımı yayımlamıyor. Dosya strict'e ancak kütüphane tip tanımı yayımlarsa ya da dış sınır ayrı adaptöre alınırsa girer.
 include = ["hisar_core", "modules", "apps", "scripts"]
@@ -92,8 +91,9 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "hisar_core/service_token.py", "hisar_core/text.py", "hisar_core/urls.py", "hisar_core/vault.py",
           "hisar_core/vault_files.py", "hisar_core/limits", "modules/platform", "modules/studio/__init__.py",
           "modules/studio/adapters/__init__.py", "modules/studio/adapters/assistant_facts.py",
-          "modules/studio/adapters/avatar_icons.py", "modules/studio/adapters/avatar_svg.py",
-          "modules/studio/adapters/cached_wait_phrases.py", "modules/studio/adapters/catalog_files.py",
+          "modules/studio/adapters/avatar_image.py", "modules/studio/adapters/avatar_icons.py",
+          "modules/studio/adapters/avatar_svg.py", "modules/studio/adapters/cached_wait_phrases.py",
+          "modules/studio/adapters/catalog_files.py",
           "modules/studio/adapters/pg_agent_settings.py", "modules/studio/adapters/pg_assistant_catalog.py",
           "modules/studio/adapters/pg_assistants.py", "modules/studio/adapters/pg_catalog_store.py",
           "modules/studio/adapters/pg_catalog_templates.py", "modules/studio/adapters/pg_embeds.py",
