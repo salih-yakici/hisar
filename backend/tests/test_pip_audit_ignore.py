@@ -17,7 +17,7 @@ spec.loader.exec_module(ignore)
 
 def test_no_exemption_is_past_its_end_date():
     exemptions = ignore.parse(ignore.IGNORE_FILE.read_text(encoding="utf-8"))
-    assert ignore.expired(exemptions, dt.date.today()) == [], "istisnayı kapat (bulguyu düzelt) ya da TL uzatsın"
+    assert ignore.expired(exemptions, dt.datetime.now(dt.UTC).date()) == [], "istisnayı kapat (bulguyu düzelt) ya da TL uzatsın"
 
 
 def test_expired_and_malformed_lines_are_caught():

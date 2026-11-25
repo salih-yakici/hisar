@@ -13,13 +13,11 @@ from apps.agent_service.main import create_app
 from hisar_core.db import make_engine, tenant_session
 from modules.harness.adapters.pg_run_stats import PgAssistantRunRepository
 
-from .test_agent_spend_live import tenant_key  # noqa: F401 — fixture
-
 pytestmark = pytest.mark.live
 QUESTION = "Yıllık izin kaç gün gizli-soru-izi?"
 
 
-async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_key):  # noqa: F811
+async def test_assistant_run_is_recorded_with_reference_and_no_content(tenant_key):
     key, tenant_id, _ = tenant_key
     rid = uuid.uuid4().hex
     app = create_app()

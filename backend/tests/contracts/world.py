@@ -43,7 +43,6 @@ from tests.contracts.platform.fakes import (
     FakeTenants,
     FakeUsers,
 )
-from tests.contracts.sandbox.fakes import FakeSandboxFiles  # noqa: F401
 from tests.contracts.studio.fakes import (
     FakeAgentSettings,
     FakeAssistantGroupRefs,

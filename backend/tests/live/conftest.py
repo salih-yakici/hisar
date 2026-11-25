@@ -21,7 +21,7 @@ from urllib.parse import urlparse
 import httpx
 import pytest
 
-from hisar_core.config import INFRA_DIR
+from hisar_core.config import INFRA_DIR, get_settings
 from hisar_core.permissions import permissions_for_role
 
 from .db_helpers import drop_tenant, owner_exec
@@ -244,3 +244,45 @@ async def provisioned_tenant(portal_limits):
     finally:
         await llm.aclose()
         await purge(made)
+
+
+def _master_key() -> str:
+    from dotenv import dotenv_values  # pydantic-settings bağımlılığı
+
+    from hisar_core.config import ENV_FILE
+
+    return os.environ.get("LITELLM_MASTER_KEY") or dotenv_values(ENV_FILE).get("LITELLM_MASTER_KEY", "")
+
+
+@pytest.fixture
+async def tenant_key():
+    """Canlı LiteLLM takımı ve ona bağlı müşteri anahtarı + kiracı satırı: (anahtar, kiracı kimliği, yönetici istemcisi)."""
+    base, master = get_settings().litellm_base_url, _master_key()
+    tenant_id = str(uuid.uuid4())
+    slug = f"canli-h-{tenant_id[:8]}"                  # canlı test öneki: yarıda kalırsa oturum başında silinir
+    async with httpx.AsyncClient(base_url=base, headers={"Authorization": f"Bearer {master}"}) as admin:
+        try:
+            r = await admin.post("/team/new", json={"team_alias": slug,
+                                                    "metadata": {"tenant_id": tenant_id}})
+        except httpx.ConnectError:
+            pytest.skip("LiteLLM yerelde çalışmıyor (make up)")
+        r.raise_for_status()
+        team_id = r.json()["team_id"]
+        try:
+            yield await _seed(admin, team_id, tenant_id, slug)
+        finally:
+            await purge([{"slug": slug, "tenant_id": tenant_id, "realm": False}])
+
+
+async def _seed(admin: httpx.AsyncClient, team_id: str, tenant_id: str, slug: str):
+    # Z9: anahtar kiracının takımına bağlı olmalı; agent-service takımı kiracıyla eşler
+    r = await admin.post("/key/generate", json={
+        "team_id": team_id, "key_alias": f"test-0.3-{tenant_id[:8]}", "max_budget": 1,
+        "metadata": {"tenant_id": tenant_id},
+    })
+    r.raise_for_status()
+    key = r.json()["key"]
+    await owner_exec(uuid.UUID(tenant_id), "INSERT INTO tenants (id, name, slug, status, litellm_team_id) "
+                     "VALUES (:t, 'Harcama', :s, 'active', :team)",
+                     {"s": slug, "team": team_id})
+    return key, tenant_id, admin

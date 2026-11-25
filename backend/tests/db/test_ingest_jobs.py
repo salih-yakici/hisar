@@ -80,7 +80,11 @@ async def test_claim_complete_replaces_versions_atomically(jobs, app_engine, ten
         await uow.documents.new_version(did, 1, "text/plain", f"k/{did}/v2", 11, "h2", None)
     async with jobs(acme) as j:
         doc2 = await j.claim(did, 2)
-        count = lambda: j._s.execute(text("SELECT count(*), max(document_version) FROM chunks WHERE tenant_id = :t AND document_id = :d"), {"t": acme, "d": did})  # noqa: E731
+
+        def count():
+            return j._s.execute(text("SELECT count(*), max(document_version) FROM chunks "
+                                     "WHERE tenant_id = :t AND document_id = :d"), {"t": acme, "d": did})
+
         assert tuple((await count()).one()) == (2, 1)                # eski sürüm hâlâ aranabilir
         assert await _complete(j, doc2, [Chunk("yeni", (), None, None)], [VEC], None, "bge-m3")
         assert tuple((await count()).one()) == (1, 2)

@@ -13,7 +13,7 @@ from modules.platform.services.login import SingleRealm
 from tests.contracts.connections.fakes import FakeJobResults, FakeMcpGateway, FakeResolver
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway
 from tests.contracts.evaluation.fakes import FakeEvalQueue
-from tests.contracts.harness.fakes import FakeWebhookQueue
+from tests.contracts.harness.fakes import FakeTaskScheduler, FakeWebhookQueue
 from tests.contracts.knowledge.fakes import FakeIngestQueue, FakeObjectStore, FakeSearchGateway
 from tests.contracts.platform.fakes import (
     FakeApiKeyGateway,
@@ -242,3 +242,9 @@ async def sign_in(client, idp, who, next_path="/panel"):
     return await client.get("/auth/callback", params={"code": idp.issue(who, login.nonce), "state": state})
 
 
+@pytest.fixture
+def scheduler(client):
+    """Görev zamanlayıcısı sahtesi (görev, otonomi, tetik, sonuç e-postası ve eylem onayı testleri)."""
+    fake = FakeTaskScheduler()
+    client._transport.app.dependency_overrides[deps.get_task_scheduler] = lambda: fake  # type: ignore[attr-defined]
+    return fake
