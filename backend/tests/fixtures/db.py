@@ -230,7 +230,7 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                              "created_by, expires_at) VALUES (:t, :v, '\\x00', 'tohum', 'tohum', 'tohum', now())"),
                         {"t": ids["tenant"], "v": voice})
         await s.execute(text("INSERT INTO voice_syntheses (tenant_id, voice, voice_name, channel, actor, chars, "
-                             "duration_ms) VALUES (:t, 'varsayilan', 'Varsayılan', 'api', 'tohum', 5, 777)"),
+                             "duration_ms) VALUES (:t, 'default', 'Varsayılan', 'api', 'tohum', 5, 777)"),
                         {"t": ids["tenant"]})
         batch = (await s.execute(text("INSERT INTO voice_batches (tenant_id, name, channel, status, created_by, "
                                       "finished_at) VALUES (:t, 'Tohum işi', 'api', 'done', 'tohum', now()) "
