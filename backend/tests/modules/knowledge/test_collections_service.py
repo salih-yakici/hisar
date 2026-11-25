@@ -35,7 +35,10 @@ async def test_admin_creates_and_member_sees_only_allowed(svc, acme):
     admin = _as(acme, Role.ADMIN)
     await svc.create(admin, "Genel", None, [])
     await svc.create(admin, "Hukuk", "Sözleşmeler", ["hukuk"])
-    names = lambda cs: sorted(c.name for c in cs)  # noqa: E731
+
+    def names(cs):
+        return sorted(c.name for c in cs)
+
     assert names(await svc.list(_as(acme, Role.MEMBER))) == ["Genel"]
     assert names(await svc.list(_as(acme, Role.MEMBER, ["hukuk"]))) == ["Genel", "Hukuk"]
     assert names(await svc.list(admin)) == ["Genel", "Hukuk"]

@@ -42,7 +42,10 @@ def _scope(value):
 async def test_orphan_objects():
     c = uuid.uuid4()
     gone, ready, processing = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    key = lambda d, v: f"t/{T}/c/{c}/d/{d}/v{v}"  # noqa: E731
+
+    def key(d, v):
+        return f"t/{T}/c/{c}/d/{d}/v{v}"
+
     store = Store({
         gone: (c, [key(gone, 1)]),                                      # doküman silinmiş
         ready: (c, [key(ready, 1), key(ready, 2), key(ready, 3)]),      # v3 yarım yükleme, v1 eski
