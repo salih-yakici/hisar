@@ -11,7 +11,7 @@ from modules.harness.services.tasks import TaskFire
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
-from .test_tasks_api import _body, _Keys, _Runs, scheduler  # noqa: F401 (fikstür)
+from .test_tasks_api import _body, _Keys, _Runs
 from .test_tool_rules_api import _ready
 
 TOOL = "izin_talebi_olustur"
@@ -52,7 +52,7 @@ async def _gate(client, task):
     return (await client.get(f"/tasks/{task['id']}/autonomy")).json()
 
 
-async def test_gate_lists_each_condition(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_gate_lists_each_condition(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     gate = await _gate(client, task)
     assert not gate["passed"] and {c["key"]: c["ok"] for c in gate["checks"]} == {
@@ -67,14 +67,14 @@ async def test_gate_lists_each_condition(client, idp, world, mcp_gw, resolver, s
     assert (await _gate(client, task))["passed"] is True
 
 
-async def test_org_identity_blocks(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_org_identity_blocks(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver, identity="tenant")
     _eval(world, t, assistant)
     gate = await _gate(client, task)
     assert not gate["passed"] and not next(c for c in gate["checks"] if c["key"] == "identity")["ok"]
 
 
-async def test_request_four_eyes_and_apply(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_request_four_eyes_and_apply(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     _eval(world, t, assistant)
     body = {**_body(assistant["id"]), "level": 3}
@@ -95,7 +95,7 @@ async def test_request_four_eyes_and_apply(client, idp, world, mcp_gw, resolver,
     assert any(a == "task.level_raised" for tid_, a, _, _ in world.audit if tid_ == t.id)
 
 
-async def test_request_goes_stale_when_task_changes(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_request_goes_stale_when_task_changes(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     _eval(world, t, assistant)
     world.add_user(t, "u-ikinci", role=Role.ADMIN)
@@ -109,7 +109,7 @@ async def test_request_goes_stale_when_task_changes(client, idp, world, mcp_gw, 
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 2
 
 
-async def test_fire_lowers_when_gate_fails_and_still_runs(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_fire_lowers_when_gate_fails_and_still_runs(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     tid = uuid.UUID(task["id"])
     tenant_id, record = world.agent_tasks[tid]
@@ -122,7 +122,7 @@ async def test_fire_lowers_when_gate_fails_and_still_runs(client, idp, world, mc
     assert any(j.workflow == "platform.notify" and ":lowered:" in j.job_id for j in world.jobs)
 
 
-async def test_fire_skips_while_task_awaits_approval(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_fire_skips_while_task_awaits_approval(client, idp, world, mcp_gw, resolver, scheduler):
     """K5: görevin thread'i onayda dururken yeni koşu başlamaz (karar gelince aynı thread sürer)."""
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     tid = uuid.UUID(task["id"])
@@ -133,7 +133,7 @@ async def test_fire_skips_while_task_awaits_approval(client, idp, world, mcp_gw,
     assert await TaskFire(world, scheduler, _Keys(), runs).fire(t.id, tid) == "skipped" and runs.started == []
 
 
-async def test_gate_uses_published_connections_not_draft(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_gate_uses_published_connections_not_draft(client, idp, world, mcp_gw, resolver, scheduler):
     """Taslakta bağlantı çıkarılsa da yayındaki sürüm bağlıysa kural sayılır (kanal yayındaki sürümü çalıştırır)."""
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     _eval(world, t, assistant)
@@ -143,7 +143,7 @@ async def test_gate_uses_published_connections_not_draft(client, idp, world, mcp
     assert (await _gate(client, task))["passed"] is True
 
 
-async def test_member_requests_and_withdraws_own_request(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_member_requests_and_withdraws_own_request(client, idp, world, mcp_gw, resolver, scheduler):
     """Üye kendi görevi için kademe 3 ister ve kendi isteğini geri çeker; başka üyenin isteğini göremez (404)."""
     t, assistant, _ = await _setup(client, idp, world, mcp_gw, resolver)
     _eval(world, t, assistant)

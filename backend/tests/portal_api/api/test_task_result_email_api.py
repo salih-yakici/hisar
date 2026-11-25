@@ -12,7 +12,7 @@ from modules.platform.contract import Notice, notify_job
 from tests.contracts.core.fakes import deliver_notices
 
 from .conftest import CSRF
-from .test_tasks_api import _body, _task, scheduler  # noqa: F401 — fikstür
+from .test_tasks_api import _body, _task
 
 PACK = load_pack(INFRA_DIR.parent / "catalog" / "guardrails" / "kvkk.yaml")
 ANSWER = "Müşteri Ayşe, TC kimlik numaram 10000000146, telefon 0532 123 45 67. Üç açık kart var."
@@ -22,7 +22,7 @@ def _allow(world, tenant, on=1):
     world.__dict__.setdefault("limit_overrides", {}).setdefault(tenant.id, {})[Limit.TASK_RESULT_EMAIL] = on
 
 
-async def _emailing_task(client, world, idp, scheduler):  # noqa: F811
+async def _emailing_task(client, world, idp, scheduler):
     t, assistant, task = await _task(client, world, idp, scheduler)
     _allow(world, t)
     r = await client.put(f"/tasks/{task['id']}", json=_body(assistant["id"], email_result=True), headers=CSRF)
@@ -36,7 +36,7 @@ async def _emailing_task(client, world, idp, scheduler):  # noqa: F811
     return t, task, run_id
 
 
-async def test_tenant_must_allow_before_task_can_choose(client, idp, world, scheduler):  # noqa: F811
+async def test_tenant_must_allow_before_task_can_choose(client, idp, world, scheduler):
     t, assistant, task = await _task(client, world, idp, scheduler)
     assert task["email_result"] is False                                  # varsayılan kapalı
     r = await client.put(f"/tasks/{task['id']}", json=_body(assistant["id"], email_result=True), headers=CSRF)
@@ -45,7 +45,7 @@ async def test_tenant_must_allow_before_task_can_choose(client, idp, world, sche
     assert r.status_code == 409
 
 
-async def test_result_goes_masked_and_is_audited(client, idp, world, scheduler, notifier):  # noqa: F811
+async def test_result_goes_masked_and_is_audited(client, idp, world, scheduler, notifier):
     t, task, run_id = await _emailing_task(client, world, idp, scheduler)
     assert await deliver_notices(world, notifier, masker=GuardrailStorageMasker(PACK)) == [True]
     (to, task_id, text, truncated), = notifier.results
@@ -58,7 +58,7 @@ async def test_result_goes_masked_and_is_audited(client, idp, world, scheduler, 
 
 
 @pytest.mark.parametrize("masker", [None, "pack"])
-async def test_no_text_when_tenant_turned_it_off_or_no_pack(client, idp, world, scheduler, notifier,  # noqa: F811
+async def test_no_text_when_tenant_turned_it_off_or_no_pack(client, idp, world, scheduler, notifier,
                                                             masker):
     t, task, _ = await _emailing_task(client, world, idp, scheduler)
     if masker:

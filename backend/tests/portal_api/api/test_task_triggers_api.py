@@ -9,14 +9,14 @@ from modules.harness.domain.webhook_delivery import sign
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
-from .test_tasks_api import _task, scheduler  # noqa: F401 (fikstür)
+from .test_tasks_api import _task
 
 
 def _url(t, task):
     return f"/v1/tasks/{t.id}/{task['id']}/trigger"
 
 
-async def _signed(client, world, idp, scheduler):  # noqa: F811
+async def _signed(client, world, idp, scheduler):
     t, _, task = await _task(client, world, idp, scheduler)
     r = await client.post(f"/tasks/{task['id']}/trigger", json={"mode": "signed"}, headers=CSRF)
     assert r.status_code == 200, r.text
@@ -36,7 +36,7 @@ def _once(world):
     return [j for j in world.jobs if j.workflow == "harness.run_task_once"]
 
 
-async def test_signed_event_records_body_and_enqueues_once(client, idp, world, scheduler):  # noqa: F811
+async def test_signed_event_records_body_and_enqueues_once(client, idp, world, scheduler):
     t, task, secret = await _signed(client, world, idp, scheduler)
     raw = json.dumps({"issue": "DEV-42", "status": "Done"}).encode()
     r = await _post(client, _url(t, task), raw, secret)
@@ -49,7 +49,7 @@ async def test_signed_event_records_body_and_enqueues_once(client, idp, world, s
     assert (await client.get(f"/tasks/{task['id']}")).json()["trigger"] == "signed"
 
 
-async def test_bad_old_or_missing_signature_is_uniform_401(client, idp, world, scheduler):  # noqa: F811
+async def test_bad_old_or_missing_signature_is_uniform_401(client, idp, world, scheduler):
     t, task, secret = await _signed(client, world, idp, scheduler)
     raw = b'{"a": 1}'
     for r in (await _post(client, _url(t, task), raw, "whsec_baska"),
@@ -61,7 +61,7 @@ async def test_bad_old_or_missing_signature_is_uniform_401(client, idp, world, s
     assert _once(world) == []
 
 
-async def test_idempotency_key_runs_once(client, idp, world, scheduler):  # noqa: F811
+async def test_idempotency_key_runs_once(client, idp, world, scheduler):
     t, task, secret = await _signed(client, world, idp, scheduler)
     raw = b'{"a": 1}'
     first = await _post(client, _url(t, task), raw, secret, **{"Idempotency-Key": "olay-0001"})
@@ -72,7 +72,7 @@ async def test_idempotency_key_runs_once(client, idp, world, scheduler):  # noqa
     assert len(_once(world)) == 1
 
 
-async def test_paused_size_json_and_rate_limit(client, idp, world, scheduler):  # noqa: F811
+async def test_paused_size_json_and_rate_limit(client, idp, world, scheduler):
     t, task, secret = await _signed(client, world, idp, scheduler)
     big = json.dumps({"x": "a" * 17000}).encode()
     assert (await _post(client, _url(t, task), big, secret)).status_code == 413
@@ -87,7 +87,7 @@ async def test_paused_size_json_and_rate_limit(client, idp, world, scheduler):  
     assert r.status_code == 409 and r.json()["error"]["code"] == "task_paused"
 
 
-async def test_secret_url_manager_only_and_disable(client, idp, world, scheduler):  # noqa: F811
+async def test_secret_url_manager_only_and_disable(client, idp, world, scheduler):
     t, _, task = await _task(client, world, idp, scheduler)
     r = await client.post(f"/tasks/{task['id']}/trigger", json={"mode": "secret_url"}, headers=CSRF)
     url = r.json()["url"]

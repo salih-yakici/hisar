@@ -11,7 +11,6 @@ from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _setup
-from .test_tasks_api import scheduler  # noqa: F401 — görev zamanlayıcısı sahtesi
 
 ARGS = {"projectKey": "SCRUM", "summary": "CVE-2024-21762 acil yama", "priority": {"name": "Highest"}}
 
@@ -92,7 +91,7 @@ async def test_needs_another_admin(client, idp, world):
     assert (await client.get(f"/actions/{plain.id}/second-approval")).status_code == 404
 
 
-async def test_task_run_resumes_itself_once_second_admin_approves(client, idp, world, scheduler):  # noqa: F811
+async def test_task_run_resumes_itself_once_second_admin_approves(client, idp, world, scheduler):
     """Görev kanalında (OT): ikinci onay gelince koşu, sahibinin yeni görev anahtarıyla kendiliğinden onay ucuna gider."""
     import uuid
 

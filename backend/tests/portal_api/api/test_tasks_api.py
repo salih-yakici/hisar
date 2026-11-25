@@ -14,18 +14,10 @@ from hisar_core.identity import Role
 from hisar_core.permissions import permissions_for_role
 from modules.harness.services.tasks import TaskFire
 from modules.platform.contract import Notice
-from tests.contracts.harness.fakes import FakeTaskScheduler
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
 from .test_assistants_api import _create, _setup
-
-
-@pytest.fixture
-def scheduler(client):
-    fake = FakeTaskScheduler()
-    client._transport.app.dependency_overrides[deps.get_task_scheduler] = lambda: fake  # type: ignore[attr-defined]
-    return fake
 
 
 def _body(assistant_id, **kw):

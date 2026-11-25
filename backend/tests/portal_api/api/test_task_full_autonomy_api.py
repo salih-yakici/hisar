@@ -11,7 +11,7 @@ from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
 from .test_task_autonomy_api import _eval, _gate, _setup
-from .test_tasks_api import _Keys, _Runs, scheduler  # noqa: F401 (fikstür)
+from .test_tasks_api import _Keys, _Runs
 
 
 def _level(world, task, level):
@@ -33,14 +33,14 @@ async def _ready(client, idp, world, mcp_gw, resolver):
     return t, assistant, task
 
 
-async def test_settings_owner_only(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_settings_owner_only(client, idp, world, mcp_gw, resolver, scheduler):
     await _setup(client, idp, world, mcp_gw, resolver)
     assert (await client.get("/tasks/settings")).json() == {"full_autonomy": False, "platform_allows": True,
                                                             "lowered": 0}
     assert (await client.put("/tasks/settings", json={"full_autonomy": True}, headers=CSRF)).status_code == 403
 
 
-async def test_full_gate_history_org_and_pilot_thresholds(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_full_gate_history_org_and_pilot_thresholds(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _ready(client, idp, world, mcp_gw, resolver)
     gate = await _gate(client, task)
     assert gate["target_level"] == 4 and gate["passed"], gate
@@ -57,7 +57,7 @@ async def test_full_gate_history_org_and_pilot_thresholds(client, idp, world, mc
     assert not org["ok"] and "platformca" in org["detail"]
 
 
-async def test_request_needs_owner_approval(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_request_needs_owner_approval(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _ready(client, idp, world, mcp_gw, resolver)
     world.add_user(t, "u-yonetici", role=Role.ADMIN)
     r = await client.post(f"/tasks/{task['id']}/autonomy", json={"level": 4}, headers=CSRF)
@@ -71,7 +71,7 @@ async def test_request_needs_owner_approval(client, idp, world, mcp_gw, resolver
     assert (await client.get(f"/tasks/{task['id']}")).json()["level"] == 4
 
 
-async def test_owner_turning_off_and_stop_lower_to_three(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_owner_turning_off_and_stop_lower_to_three(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _ready(client, idp, world, mcp_gw, resolver)
     _level(world, task, 4)
     assert (await client.post("/tasks/full-autonomy/stop", headers=CSRF)).json() == {"count": 1}
@@ -82,7 +82,7 @@ async def test_owner_turning_off_and_stop_lower_to_three(client, idp, world, mcp
     assert r.json()["lowered"] == 1 and (await client.get(f"/tasks/{task['id']}")).json()["level"] == 3
 
 
-async def test_fire_lowers_one_level_when_full_gate_fails(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_fire_lowers_one_level_when_full_gate_fails(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _ready(client, idp, world, mcp_gw, resolver)
     _level(world, task, 4)
     world.full_autonomy = {}                                                              # kurum izni kalktı
@@ -92,7 +92,7 @@ async def test_fire_lowers_one_level_when_full_gate_fails(client, idp, world, mc
     assert keys.levels == [3] and got["level"] == 3 and got["lowered_reason"].startswith("Kurum izni kapalı")
 
 
-async def test_memory_list_and_forget(client, idp, world, mcp_gw, resolver, scheduler):  # noqa: F811
+async def test_memory_list_and_forget(client, idp, world, mcp_gw, resolver, scheduler):
     t, assistant, task = await _setup(client, idp, world, mcp_gw, resolver)
     tid = uuid.UUID(task["id"])
     world.task_memory = {tid: [("SCRUM-1", "kapatıldı", datetime.now(UTC))]}
@@ -102,7 +102,7 @@ async def test_memory_list_and_forget(client, idp, world, mcp_gw, resolver, sche
     assert (await client.delete(f"/tasks/{tid}/memory/yok", headers=CSRF)).status_code == 404
 
 
-async def test_weekly_digest_numbers_only_and_summary(client, idp, world, mcp_gw, resolver, scheduler,  # noqa: F811
+async def test_weekly_digest_numbers_only_and_summary(client, idp, world, mcp_gw, resolver, scheduler,
                                                       notifier):
     """Haftalık özet (OT O4): sahibine yalnızca sayılar; işi olmayan sahibe gitmez; portal özeti rolüne göre."""
     from modules.harness.services.task_digest import TaskDigest
