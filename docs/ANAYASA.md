@@ -942,16 +942,17 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
 6. **Kapandı (M2 adım 3, ADR-061):** parça arama ve yazımı `VectorIndex` portunda (`PgVectorIndex`); `chunks`'a
    yazan SQL yalnızca adaptörde (`tests/test_modules.py`).
 7. **Kapandı (M6, ADR-069; K3 a):** tek dev `TenantUnitOfWork` tipi kalktı. Bileşim tek transaction oturumunu tutar
-   (`apps/portal_api/wiring/transaction.py`); her modül yalnızca kendi `*Unit`'ini görür, başka modülün verisi dar
+   (`apps/shared/wiring/transaction.py`); her modül yalnızca kendi `*Unit`'ini görür, başka modülün verisi dar
    okuma sözleşmeleriyle (`CollectionLookup`, `McpLookup`, `AssistantLookup`, `Members`, `TenantAccount`…).
 8. **Kapandı (H20, ADR-059):** ajan çalıştırıcısı çerçevenin üzerinde — motor, tipli bağlam (`RunContext`), araç
    katmanları (`wrap_tool_call`), bağlam bütçesi (`ContextEditingMiddleware`), iç içe grafik onayı, akış olayları
    (`get_stream_writer`); tek koşu tablosu (`runs`), DBOS'ta dayanıklı arka plan koşusu ve kurtarma; Agent Protocol
    thread koşuları. Eski `api_runs` / `assistant_runs` tabloları silindi (madde 25, göç 0069).
-9. **Kapandı (M1–M7, ADR-069, ADR-070):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde (`apps/`), kökte süreç
-   paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de `modules/harness`'a).
-   Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor; kaldırma `docs/planlar/BK.md` adım 3–5 ile
-   (ADR-069 ek 1; BS bu planla kapanır).
+9. **Kapandı (M1–M7, ADR-069, ADR-070; BK, ADR-069 ek 1):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde
+   (`apps/`), kökte süreç paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de
+   `modules/harness`'a). ops-api'nin portal bileşimine bağı BK ile kalktı: iki bileşimin ortak kodu `apps/shared/`'te
+   (süreç değil), operatöre özgü olan `apps/ops_api`'de; `backend/tests/baselines/cross_service.json` boş, süreçler
+   arası içe aktarma tam yasak.
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
