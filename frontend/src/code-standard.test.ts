@@ -56,22 +56,39 @@ const FORM_ALLOWLIST: { file: string; component?: string; reason: string }[] = [
  */
 const CAST_ALLOWLIST = ["lib/api-client.ts", "lib/enum-map.ts", "lib/i18n.ts", "lib/voice-call/transport.ts"]
 const CAST_CEILING = 8
-const CAST_SUPPRESSION = /\/[/*]\s*eslint-disable[^\n]*@typescript-eslint\/no-unsafe-type-assertion[^\n]*/g
+/** Her ESLint bastırma yorumu; grup 1 yönergeden sonrası (kural adları ve gerekçe). */
+const SUPPRESSION = /\/[/*]\s*eslint-disable(?:-next-line|-line)?(?![\w-])([^\n]*)/g
+const CAST_RULE = "@typescript-eslint/no-unsafe-type-assertion"
 const CAST_PERMIT =
   /^\/\/ eslint-disable-next-line @typescript-eslint\/no-unsafe-type-assertion -- izin \(ADR-094 ek 10\): \S/
 
-/** İzin biçimine uymayan ya da izinli dosya dışındaki bastırma; tavanı aşan toplam ayrıca bir ihlal. */
+/**
+ * Kural adı yazılmamış bastırma (her kuralı kapatır, tavandan ve izin listesinden kaçar) her yerde ihlal; tip dönüşümü
+ * bastırması izin biçimine uymuyorsa ya da izinli dosya dışındaysa ihlal; tavanı aşan toplam ayrıca bir ihlal.
+ * Kapsam `sources()`: testler ve üretilen dosyalar hariç.
+ */
 function castSuppressions(root: string): Hit[] {
-  const found = sources(root).flatMap((s) =>
-    [...s.text.matchAll(CAST_SUPPRESSION)].map((m) => ({ file: s.rel, text: m[0] }))
+  const all = sources(root).flatMap((s) =>
+    [...s.text.matchAll(SUPPRESSION)].map((m) => ({
+      file: s.rel,
+      text: m[0].replace(/\s*\*\/\s*$/, ""),
+      rules: (m[1] ?? "")
+        .split("--")[0]
+        .replace(/\*\/.*$/, "")
+        .trim(),
+    }))
   )
+  const unnamed: Hit[] = all
+    .filter((x) => x.rules === "")
+    .map(({ file, text }) => ({ file, item: `kural adı yazılmamış: ${text}` }))
+  const found = all.filter((x) => x.rules.split(/[\s,]+/).includes(CAST_RULE))
   const hits: Hit[] = found.flatMap(({ file, text }) => {
     if (!CAST_ALLOWLIST.includes(file)) return [{ file, item: `izinli dosya dışında: ${text}` }]
     return CAST_PERMIT.test(text) ? [] : [{ file, item: `gerekçesiz ya da biçim dışı: ${text}` }]
   })
   if (found.length > CAST_CEILING)
     hits.push({ file: "<toplam>", item: `tavan ${CAST_CEILING} aşıldı: ${found.length}` })
-  return hits
+  return [...unnamed, ...hits]
 }
 
 const allowedForm = (h: Hit) =>
@@ -273,8 +290,16 @@ const CASES: Record<string, Case> = {
       "lib/enum-map.ts": "const b = x as T // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion\n",
       // izinli dosya dışında, biçime uysa da: 1
       "features/x/a.ts": `${PERMIT}\nconst c = x as T\n`,
+      // kural adı yazılmamış üç biçim (her kuralı kapatır): 3; adı yazılmış başka kural sayılmaz
+      "features/y/b.ts": [
+        "// eslint-disable-next-line",
+        "const d = x as T",
+        "const e = x as T // eslint-disable-line -- gerekçe",
+        "/* eslint-disable */",
+        "// eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ilk çizimde",
+      ].join("\n"),
     },
-    redCount: 4,
+    redCount: 7,
   },
   "sıralanan tablo TanStack Table ile": {
     rule: structure.handSortedTables,

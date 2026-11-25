@@ -19,8 +19,3 @@ export function oneOf<A extends string>(values: readonly A[], value: string | nu
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
-
-/** Tipli haritanın (`enumMap` ya da `as const`) anahtarları, yazıldığı sırayla: anahtar kümesi haritanın tipidir. */
-export function keysOf<K extends string>(map: Readonly<Record<K, unknown>>): K[] {
-  return Object.keys(map).filter((key): key is K => Object.hasOwn(map, key))
-}

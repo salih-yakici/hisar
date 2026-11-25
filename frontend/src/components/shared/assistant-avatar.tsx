@@ -38,6 +38,8 @@ const ICONS: Record<string, LucideIcon> = {
 }
 
 /** Kurumsal tonlar (renk `index.css` `--avatar-<ton>-from|to`, DNA › Renk) ve tona bağlı biçim. */
+const TONE_NAMES = ["navy", "teal", "purple", "graphite"] as const
+type Tone = (typeof TONE_NAMES)[number]
 const TONES = {
   navy: { gradient: "from-(--avatar-navy-from) to-(--avatar-navy-to)", shape: "rounded-full" },
   teal: { gradient: "from-(--avatar-teal-from) to-(--avatar-teal-to)", shape: "rounded-[28%]" },
@@ -46,9 +48,7 @@ const TONES = {
     shape: "[clip-path:polygon(25%_4%,75%_4%,100%_50%,75%_96%,25%_96%,0_50%)]",
   },
   graphite: { gradient: "from-(--avatar-graphite-from) to-(--avatar-graphite-to)", shape: "rounded-[50%_50%_50%_14%]" },
-} as const
-type Tone = keyof typeof TONES
-const TONE_NAMES = Object.keys(TONES).filter((x): x is Tone => Object.hasOwn(TONES, x))
+} as const satisfies Record<Tone, { gradient: string; shape: string }>
 
 export const PRESET_AVATARS: string[] = presets.icons.flatMap((icon) => presets.tones.map((tone) => `${icon}-${tone}`))
 const BUILTIN: Record<string, string> = presets.builtin

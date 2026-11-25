@@ -14,13 +14,14 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { isPendingApproval, pendingApprovalMessage } from "@/lib/change-request"
 import { applyServerError } from "@/lib/form-errors"
-import { keysOf } from "@/lib/lookup"
 import { useCreateRule, useMcpTools, useRuleApprovers, useRuleAssistants, useUpdateRule } from "../../hooks/use-mcp"
 import { toolRuleSchemaFor, type ToolRuleFormValues } from "../../schemas"
 import type { McpConnection, RuleChannel, ToolRule, ToolRuleInput } from "../../types"
 import {
   EFFECTS,
+  EFFECT_NAMES,
   OPS,
+  OP_NAMES,
   NO_VALUE,
   CHANNELS,
   CHANNEL_NAMES,
@@ -195,7 +196,7 @@ export function RuleEditor({
                   className="w-48"
                   {...form.register(`conditions.${i}.op`)}
                 >
-                  {keysOf(OPS).map((op) => (
+                  {OP_NAMES.map((op) => (
                     <NativeSelectOption key={op} value={op}>
                       {t(OPS[op])}
                     </NativeSelectOption>
@@ -243,7 +244,7 @@ export function RuleEditor({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">{t("Sonuç")}</legend>
         <div className="flex flex-wrap gap-2" role="radiogroup">
-          {keysOf(EFFECTS).map((value) => {
+          {EFFECT_NAMES.map((value) => {
             const disabled =
               ((value === "approve" || value === "second") && !writable) || (value === "auto" && !autoable)
             return (

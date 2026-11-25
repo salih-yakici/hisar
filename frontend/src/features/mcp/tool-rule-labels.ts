@@ -1,8 +1,8 @@
 /** Kurum kuralı etiketleri (ADR-049): etki, koşul işleci, kanal. */
 import { toolRuleConditionIOOpValues, toolRuleInChannelsValues, toolRuleInEffectValues } from "@/lib/api-types.gen"
-import { enumMap } from "@/lib/enum-map"
+import { enumMap, nonNullValues } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
-import { isRecord, keysOf } from "@/lib/lookup"
+import { isRecord, oneOf } from "@/lib/lookup"
 import type { ToolRuleCondition, ToolRuleInput } from "@/features/mcp/types"
 
 export type Effect = ToolRuleInput["effect"]
@@ -38,8 +38,12 @@ export const CHANNELS = enumMap(toolRuleInChannelsValues)<string>({
   task: k("Otonom görev"),
   voice: k("Sesli görüşme"),
 })
-/** Kanallar, gösterim sırasıyla. */
-export const CHANNEL_NAMES = keysOf(CHANNELS)
+/** Seçim listeleri, gösterim sırasıyla: işlem ve kanal üretilen değer kümesinin sırasıyla; sonuç EFFECTS satır
+ * sırasıyla, her anahtar üretilen değer kümesinde denetlenir. */
+export const OP_NAMES = nonNullValues(toolRuleConditionIOOpValues)
+export const CHANNEL_NAMES = nonNullValues(toolRuleInChannelsValues)
+const effectValues = nonNullValues(toolRuleInEffectValues)
+export const EFFECT_NAMES = Object.keys(EFFECTS).filter((key): key is Effect => oneOf(effectValues, key))
 export const ALL = "*"
 export const valueText = (v: ToolRuleCondition["value"]) => (Array.isArray(v) ? v.join(", ") : (v ?? ""))
 
