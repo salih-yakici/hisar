@@ -884,7 +884,7 @@ güncel, sır yok.
 ## §15 Geçiş durumu
 
 Mevcut kod bu anayasadan önce yazıldı. Bilinen ihlaller **taban listesi** olarak durur: `backend/tests/baselines/*.json`,
-`frontend/src/baselines/*.json`, `frontend/eslint-suppressions.json` (ESLint toplu bastırma; yalnızca kuralın açıldığı commit'te yazılır, sonra yalnızca küçülür — ADR-094 ek 9), ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright tabanı
+`frontend/src/baselines/*.json`, ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright tabanı
 (`backend/tests/baselines/pyright_errors.json`: dosya → kapsayan tanımın adı + kural → hata sayısı; standart kip dosya
 listesi `pyright_standard.json`; yeni dosyanın girdiği `strict` yol listesi `[tool.pyright]`'ta); hepsi tam eşitlikle
 denetlenir. Taban yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen
@@ -923,16 +923,16 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       PLR0915 (ürün kodu) → 10. `tests/test_code_standard.py`: S2, S3 → 1; S4 → 2; S5 → 6 (ve 4: `PAGE`); S6 → 5;
       S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright `pyright_errors.json` ve standart kip dosya
       listesi → 11 (dosyalar düzeltildikçe ve modül modül `strict` listesine alındıkça boşalır); `type: ignore` → 4, 5, 11. Saat dilimi değişmezi → DZ3 adım 5.
-      Standart kip dosya listesi 4 → 3: SON P3 (`avatar_image.py`, Pillow `ImageOps.fit`); kalan üç dosya TL 2026-11-23
-      ve SON K4 kararıyla standart kipte. Ruff `DTZ` (ADR-094 ek 11) tabansız: SON P6.
+      standart kip 3 dosya (SON P3) (`avatar_image.py`, Pillow `ImageOps.fit`); kalan üç dosya TL 2026-11-23
+      ve SON K4 kararıyla standart kipte. ruff DTZ: tam yasak (SON P6).
     - **Ön yüz** (`frontend/src/baselines/*.json`; `docs/planlar/DZ5.md`): `cn` tek yol → DZ5 adım 0; S11 → 1, 6;
       S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
       S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
       tek tuş kısayolu, `exhaustive-deps` bastırması → 11. S18 (`s18-enum-trial.json`) → EN2 3a–3f (`docs/planlar/EN2.md`).
       S17 içe aktarma yanlış pozitifleri (4) → BK adım 20 (kural düzeltmesi, ADR-094 ek 9). `!` ve güvensiz tip
       dönüşümü (ADR-094 ek 9): `!` tabana girmez, BK adım 19'da düzeltilir; güvensiz tip dönüşümü tabanı
-      `frontend/eslint-suppressions.json` (107) → SON F4a–F4e, dosya silinir (ADR-094 ek 10; dış sınırda tavanlı izin
-      listesi).
+      `frontend/eslint-suppressions.json` (107) → kapandı (SON F4e; dosya silindi; dış sınır izin satırı
+      3 / tavan 3).
     - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
       tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
       infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.

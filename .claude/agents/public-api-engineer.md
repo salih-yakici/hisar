@@ -158,14 +158,12 @@ Denetleyen: `backend/tests/portal_api/api/test_embed_api.py::test_key_of_other_t
   agent-service'te servis anahtarı yoktur. Kimlik doğrulama gövdeden önce (`test_auth_is_checked_before_body`).
 - **Üretilen dosyalar:** uç ya da şema değişince `npm run gen:api`; `frontend/src/lib/openapi.json` ve
   `frontend/src/lib/api-types.gen.ts` commit'ten hemen önce güncel HEAD'den (`team-workflow` › Paralel çalışma).
-- **DZ6 kapsamı** (`docs/planlar/DZ5.md` adım 12b, K4; ayrı plan, TL kararı): dış `/v1` API'ye ya da model çıktısına
-  değen Türkçe değerler İngilizceye geçmedi. Ses kimliği `varsayilan` (`backend/modules/voice/contract/core.py`
-  `DEFAULT_VOICE`, `catalog/voices/default.yaml`, değişmez asistan sürümlerinin tanımı); duygu
-  `olumlu` / `notr` / `olumsuz` (`backend/modules/voice/contract/batches.py` `SENTIMENTS`, `/v1/audio/batches`);
-  kontrol sonucu `uydu` / `uymadi` / `gecersiz` (`backend/modules/voice/contract/calls.py` `CHECK_RESULTS`). Bu
-  değerleri DZ6 planı olmadan değiştirme; DZ6'da değişiklik notu ve geçiş yolu senin işin, kod modül sahiplerinin.
-- **Açık boşluk:** dış API sürümleme kararı §17 satır 12'de açık; o karar verilene kadar docs/03 değişiklik notu sürüm
-  notu sayılır. Kalıcı kural önerisi `planner` ile ADR taslağı olarak gelir.
+- **Dış sözleşme değişikliği (ADR-099, ANAYASA §13 › Uç nokta):** her dış hata kodu / durum / değer değişikliği docs/03
+  `### Dış sözleşme değişiklikleri` tablosunda; yanıtta yeni değer hemen, istekte bir sürüm eşanlamlı (ANAYASA §15'e
+  kaldırma koşuluyla), biçim değişikliği `/v2` ve ayrı ADR. Duyuru satırı ve geçiş yolu senin işin, kod modül
+  sahiplerinin. İlk uygulama DZ6 (SON): ses kimliği `default`, duygu `positive / neutral / negative`, kontrol sonucu
+  `met / not_met / not_applicable`, tını `female / male`, ses etiketi `call_center / announcement / narration`
+  (`backend/modules/voice/contract/values.py`); `voice="varsayilan"` eşanlamlısı §15 madde 35.
 - Belgeler: `docs/03-api-sozlesmesi.md`, `docs/05-litellm-gateway.md`, `docs/07-ajan-katmani.md`.
 
 ## Rapor

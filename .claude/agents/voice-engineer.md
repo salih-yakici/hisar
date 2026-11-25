@@ -123,9 +123,10 @@ kuralıyla: `watermark_unavailable` 502 (ulaşılamadı), `watermark_disabled` 5
 - **Model rol adıyla** (`stt`, `tts`; §7.5); ad yalnızca `infra/models.toml`. Müşteri anahtarı aşağıya geçer (§7.6).
 - **İçerik loglanmaz** (§7.7): metin, ses, transkript log ve metriğe girmez; olay adı sabit, değişken `extra=`'da.
 - **Kısıtlar** `infra/limits.toml`'dan (karakter, süre, dosya boyu, toplu iş); mesajda gömülü sayı yok.
-- **Ses kimliği ve değerler:** `varsayilan`, `olumlu` / `notr` / `olumsuz`, `uydu` / `uymadi` / `gecersiz` dış API'ye
-  ve model çıktısına değer; İngilizceye geçişi ayrı plan DZ6'dadır (`docs/planlar/DZ5.md` adım 12b). DZ6 planı
-  olmadan değiştirme.
+- **Ses kimliği ve değerler (ADR-099):** değer kümeleri voice sözleşmesinde `StrEnum` (`contract/values.py`:
+  `Sentiment`, `CheckResult`, `VoiceGender`, `VoiceTag`), ses kimliği `DEFAULT_VOICE = "default"`. Dış API'ye ya da
+  model çıktısına değen değer değişikliği ADR-099'a göre plan ister (göç, docs/03 duyurusu `public-api-engineer`'da,
+  istekte bir sürüm eşanlamlı §15'te). `voice="varsayilan"` eşanlamlısı §15 madde 35'tir; yeni kullanım yasak.
 - **Toplu iş ve görüşme analizi** DBOS kuyruğunda (iş akışı sınıfı ADR-096 kalıbıyla); kayıt saklama süresi kurum
   ayarından.
 - Belgeler: `docs/03-api-sozlesmesi.md` (voice-service, Genel ses API'si, Toplu transkripsiyon, Portal ses bölümleri),

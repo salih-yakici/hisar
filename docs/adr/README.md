@@ -4395,7 +4395,7 @@ ESLint toplu bastırmayı kaldırırsa taban `frontend/src/baselines/`'e taşın
    **Tavan 8**, izinli dosyalar: `src/lib/api-client.ts`, `src/lib/enum-map.ts`, `src/lib/i18n.ts`,
    `src/lib/voice-call/transport.ts`. Liste ve tavan yalnızca küçülür; SON F4b'de ölçülen kesin liste bu ekin
    kapanış notuna yazılır (A2). `src/code-standard.test.ts` sayar: gerekçesiz, etiketsiz, izinli dosya dışında ya da
-   tavanı aşan bastırma kırmızı (kırmızı örnekle). `reportUnusedDisableDirectives: 'error'` açık kalır.
+   tavanı aşan bastırma kırmızı (kırmızı örnekle). `reportUnusedDisableDirectives: 'error'` açık kalır. [Kapanış notu (SON F4e): izinli dosyalar `src/lib/api-client.ts`, `src/lib/enum-map.ts`, `src/lib/voice-call/transport.ts`, izin satırı 3; tavan 3'e iner.]
 4. **Yama değildir, çünkü** (K9; §4.2 "taban girdisini izin listesine taşımak §1.1 madde 5 sayılır" cümlesiyle ilişki):
    bu girdiler kuralın görmezden geldiği ihlaller değil, kural tanımının eksik kalan **dış sınır istisnasıdır**. Ek 9
    kuralı açarken, tip bilgisinin derleyiciye dışarıdan geldiği sınırı (HTTP yanıt gövdesinin üretilen tipe bağlandığı
