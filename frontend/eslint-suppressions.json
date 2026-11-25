@@ -49,16 +49,6 @@
       "count": 1
     }
   },
-  "src/components/ui/sidebar.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "src/components/ui/sonner.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "src/features/access/hooks/use-access.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1

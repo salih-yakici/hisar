@@ -45,4 +45,11 @@ export default defineConfig([
       '@typescript-eslint/no-unsafe-type-assertion': 'error',
     },
   },
+  // shadcn üretimi elle düzenlenmez: güvensiz tip dönüşümü kuralı dışı (ADR-094 ek 10 madde 2)
+  {
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-unsafe-type-assertion': 'off',
+    },
+  },
 ])

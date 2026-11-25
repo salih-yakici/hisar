@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest"
 
 import { type Hit, baselineDiff } from "@/baselines/check"
 import { inSample } from "@/test/rules/sample"
+import { sources } from "@/test/rules/scan"
 import * as structure from "@/test/rules/structure"
 import * as style from "@/test/rules/style"
 
@@ -49,6 +50,30 @@ const FORM_ALLOWLIST: { file: string; component?: string; reason: string }[] = [
   { file: "components/shared/chat/action-edit.tsx", component: "ActionNote", reason: "tek alanlı not, tek düğme" },
 ]
 
+/**
+ * Güvensiz tip dönüşümü izinleri (ADR-094 ek 10 madde 3; kuralın parçası, taban değil): yalnızca tipin derleyiciye
+ * dışarıdan geldiği sınırda, satır içi ve gerekçeli. Liste ve tavan yalnızca küçülür.
+ */
+const CAST_ALLOWLIST = ["lib/api-client.ts", "lib/enum-map.ts", "lib/i18n.ts", "lib/voice-call/transport.ts"]
+const CAST_CEILING = 8
+const CAST_SUPPRESSION = /\/[/*]\s*eslint-disable[^\n]*@typescript-eslint\/no-unsafe-type-assertion[^\n]*/g
+const CAST_PERMIT =
+  /^\/\/ eslint-disable-next-line @typescript-eslint\/no-unsafe-type-assertion -- izin \(ADR-094 ek 10\): \S/
+
+/** İzin biçimine uymayan ya da izinli dosya dışındaki bastırma; tavanı aşan toplam ayrıca bir ihlal. */
+function castSuppressions(root: string): Hit[] {
+  const found = sources(root).flatMap((s) =>
+    [...s.text.matchAll(CAST_SUPPRESSION)].map((m) => ({ file: s.rel, text: m[0] }))
+  )
+  const hits: Hit[] = found.flatMap(({ file, text }) => {
+    if (!CAST_ALLOWLIST.includes(file)) return [{ file, item: `izinli dosya dışında: ${text}` }]
+    return CAST_PERMIT.test(text) ? [] : [{ file, item: `gerekçesiz ya da biçim dışı: ${text}` }]
+  })
+  if (found.length > CAST_CEILING)
+    hits.push({ file: "<toplam>", item: `tavan ${CAST_CEILING} aşıldı: ${found.length}` })
+  return hits
+}
+
 const allowedForm = (h: Hit) =>
   FORM_ALLOWLIST.some((a) => a.file === h.file && (!a.component || h.item.startsWith(`${a.component} `)))
 
@@ -61,6 +86,10 @@ interface Case {
   red: Record<string, string>
   redCount: number
 }
+
+/** Kırmızı örnekte izin biçimine uyan bastırma satırı. */
+const PERMIT =
+  "// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- izin (ADR-094 ek 10): yanıt gövdesi"
 
 const dup = Array.from({ length: structure.DUPLICATE_WINDOW }, (_, i) => `  const value${i} = compute(${i}, input)`)
 const dupFile = `export function f(input: number) {\n${dup.join("\n")}\n}\n`
@@ -233,6 +262,20 @@ const CASES: Record<string, Case> = {
     red: { "features/x/a.ts": '// Europe/Istanbul yorumda sayılmaz\nexport const tz = "Europe/Istanbul"\n' },
     redCount: 1,
   },
+  "güvensiz tip dönüşümü bastırması yalnızca izinli dış sınırda, gerekçeli ve tavanlı (ADR-094 ek 10)": {
+    rule: castSuppressions,
+    red: {
+      // izinli dosyada biçime uyan 6 satır (ihlal yok); öteki dosyalarla toplam 9 > tavan 8: 1
+      "lib/api-client.ts": Array.from({ length: 6 }, (_, i) => `${PERMIT}\nconst v${i} = x as T`).join("\n"),
+      // izinli dosyada gerekçesiz: 1
+      "lib/i18n.ts": "// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion\nconst a = x as T\n",
+      // izinli dosyada satır sonu biçimi: 1
+      "lib/enum-map.ts": "const b = x as T // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion\n",
+      // izinli dosya dışında, biçime uysa da: 1
+      "features/x/a.ts": `${PERMIT}\nconst c = x as T\n`,
+    },
+    redCount: 4,
+  },
   "sıralanan tablo TanStack Table ile": {
     rule: structure.handSortedTables,
     baseline: "sorted-tables",
@@ -268,7 +311,9 @@ describe("ön yüz kod standardı ve taban listeleri (DZ2 C2, ADR-094)", () => {
     expect(DIALOG_ALLOWLIST.length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => !a.component).length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => a.component).map((a) => a.component)).toEqual(["ActionNote"])
-    const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file)]
+    expect(CAST_ALLOWLIST.length).toBeLessThanOrEqual(4)
+    expect(CAST_CEILING).toBeLessThanOrEqual(8)
+    const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file), ...CAST_ALLOWLIST]
     expect(files.filter((f) => !existsSync(join(SRC, f)))).toEqual([])
   })
 })
@@ -286,6 +331,14 @@ describe("ESLint yapılandırması: `!` ve tip dönüşümü kuralları (ADR-094
 
   it("ürün dosyasında iki kural hata", async () => {
     for (const rule of PRODUCT_RULES) expect(await severity("src/lib/sso.ts", rule), rule).toBe(2)
+  })
+
+  it("components/ui (shadcn) dosyasında tip dönüşümü kuralı kapalı, `!` kuralı açık (ADR-094 ek 10 madde 2)", async () => {
+    expect(await severity("src/components/ui/sidebar.tsx", "@typescript-eslint/no-unsafe-type-assertion")).toBe(0)
+    expect(await severity("src/components/ui/sidebar.tsx", "@typescript-eslint/no-non-null-assertion")).toBe(2)
+    expect(
+      await severity("src/components/shared/status-badge.tsx", "@typescript-eslint/no-unsafe-type-assertion")
+    ).toBe(2)
   })
 
   it("test dosyalarında ve e2e altında kapalı (K5)", async () => {
