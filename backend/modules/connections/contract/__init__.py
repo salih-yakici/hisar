@@ -5,18 +5,31 @@ Okuma sözleşmesi `ToolCatalog`: harness'in bağlantıları, araçları ve kuru
 M3: kurum kurallarının biçimi + değerlendirmesi (ADR-049; harness çalışma anında) `rules.py`'de, saf; buradan
 `X as X` importuyla dışa açık (yeniden dışa aktarım). Argüman örüntüleri evaluation sözleşmesinde (ADR-047).
 Kural doğrulaması modülün domain'inde.
+
+Sözleşme paketi (M4 emsali): servis Protocol'leri `services.py`, iş akışı / kuyruk adları ve iş kurucuları `jobs.py`;
+hepsi buradan `X as X` ile dışa açık, diğer modüller yalnızca `modules.connections.contract` import eder.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
 from hisar_core.digest import canonical_digest
-from hisar_core.jobs import Job
-from hisar_core.processes import PORTAL_APP
+from modules.connections.contract.jobs import EVENTS_CLASS as EVENTS_CLASS
+from modules.connections.contract.jobs import ON_USER_REMOVED as ON_USER_REMOVED
+from modules.connections.contract.jobs import PROVISION_CLASS as PROVISION_CLASS
+from modules.connections.contract.jobs import PROVISION_WORKFLOW as PROVISION_WORKFLOW
+from modules.connections.contract.jobs import TEAM_CLASS as TEAM_CLASS
+from modules.connections.contract.jobs import TEAM_SYNC_APP as TEAM_SYNC_APP
+from modules.connections.contract.jobs import TEAM_SYNC_QUEUE as TEAM_SYNC_QUEUE
+from modules.connections.contract.jobs import TEAM_SYNC_WORKFLOW as TEAM_SYNC_WORKFLOW
+from modules.connections.contract.jobs import WORKFLOW_CLASSES as WORKFLOW_CLASSES
+from modules.connections.contract.jobs import provision_job as provision_job
+from modules.connections.contract.jobs import provision_job_id as provision_job_id
+from modules.connections.contract.jobs import team_sync_job as team_sync_job
 from modules.connections.contract.rules import ALL_TOOLS as ALL_TOOLS
 from modules.connections.contract.rules import APPROVERS_MAX as APPROVERS_MAX
 from modules.connections.contract.rules import AUTO_CHANNELS as AUTO_CHANNELS
@@ -31,10 +44,19 @@ from modules.connections.contract.rules import RULE_NAME_MAX as RULE_NAME_MAX
 from modules.connections.contract.rules import SECOND_CHANNELS as SECOND_CHANNELS
 from modules.connections.contract.rules import VALUE_MAX as VALUE_MAX
 from modules.connections.contract.rules import Condition as Condition
-from modules.connections.contract.rules import ToolRule, Verdict
+from modules.connections.contract.rules import ToolRule
+from modules.connections.contract.rules import Verdict as Verdict
 from modules.connections.contract.rules import applies as applies
 from modules.connections.contract.rules import condition_holds as condition_holds
 from modules.connections.contract.rules import evaluate as evaluate
+from modules.connections.contract.services import ApiConnections as ApiConnections
+from modules.connections.contract.services import ConnectionAccess as ConnectionAccess
+from modules.connections.contract.services import McpConnections as McpConnections
+from modules.connections.contract.services import McpLookup as McpLookup
+from modules.connections.contract.services import McpOAuthLinks as McpOAuthLinks
+from modules.connections.contract.services import McpUserLinks as McpUserLinks
+from modules.connections.contract.services import ToolRuleLookup as ToolRuleLookup
+from modules.connections.contract.services import ToolRules as ToolRules
 from modules.connections.contract.values import (
     ApiSourceKind,
     ConnectionKind,
@@ -236,162 +258,5 @@ class SavedRule:
     warnings: tuple[str, ...]
 
 
-# --- LiteLLM takım izni (M3 adım 5): bağlantı değişikliğiyle aynı transaction'da kuyruğa, portal-api'nin DBOS işçisi
-# kurumun güncel onaylı bağlantılarından izni yazar (idempotent; kurum başına sıralı, yanıt yoksa yeniden dener).
-TEAM_SYNC_APP = PORTAL_APP
-TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW = "connections.team", "connections.sync_team"
-ON_USER_REMOVED = "connections.on_user_removed"       # platform.user_removed tüketicisi (ADR-072)
-# Bağlantı açma saga'sı (DZ3 A3, ANAYASA §5): satırla aynı transaction'da kuyruğa; iş kimliği bağlantı kimliğinden
-# (aynı bağlantı iki kez açılmaz), kurum başına sıralı (takım izniyle aynı kuyruk).
-PROVISION_WORKFLOW = "connections.provision"
-
-
-def team_sync_job(tenant_id: UUID, change_id: str) -> Job:
-    """`change_id`: değişikliğin kimliği (her değişiklik ayrı iş; hepsi o anki güncel durumu yazar)."""
-    return Job(TEAM_SYNC_APP, TEAM_SYNC_QUEUE, TEAM_SYNC_WORKFLOW, f"team-sync:{tenant_id}:{change_id}", (tenant_id,),
-               partition=str(tenant_id))
-
-
-def provision_job(tenant_id: UUID, connection_id: UUID) -> Job:
-    return Job(TEAM_SYNC_APP, TEAM_SYNC_QUEUE, PROVISION_WORKFLOW, provision_job_id(connection_id),
-               (str(tenant_id), str(connection_id)), partition=str(tenant_id))
-
-
-def provision_job_id(connection_id: UUID) -> str:
-    return f"provision:{connection_id}"
-
-
-# İş akışı sınıfları (ADR-096): DBOS sınıf adı; üretici istemci iş akışı adını bununla sınıfa ve örneğe çözer
-TEAM_CLASS = "connections.team"
-PROVISION_CLASS = "connections.provision"
-EVENTS_CLASS = "connections.events"
-WORKFLOW_CLASSES: Mapping[str, str] = {TEAM_SYNC_WORKFLOW: TEAM_CLASS, PROVISION_WORKFLOW: PROVISION_CLASS,
-                                       ON_USER_REMOVED: EVENTS_CLASS}
-
-
 # (açık transaction, kiracı) → ConnectionsTables (.mcp, .api_connections, .tool_rules). SQL modülün adaptörlerinde.
 ConnectionsTablesFor = Callable[[Any, UUID], Any]
-
-
-class McpConnections(Protocol):
-    """MCP bağlantıları (ADR-021): başvuru, araç açma, kimlik, operatör onayı. `approved`: dört göz isteği."""
-
-    def catalog(self) -> list[CatalogServer]: ...
-
-    async def list(self, actor: Any) -> list[McpConnection]: ...
-
-    async def connect(self, actor: Any, *, name: str, catalog_slug: str | None, url: str | None, auth: str,
-                      secret: str | None, user_id: UUID | None, context: str | None = None,
-                      identity_mode: IdentityMode = IdentityMode.TENANT, oauth_client: dict[str, Any] | None = None,
-                      idempotency_key: str | None = None) -> McpConnection:
-        """Açılış iş akışını başlatır ve sonucunu bekler; süre dolarsa `provision_status="provisioning"` döner
-        (DZ3 A3). `idempotency_key`: aynı anahtar ve istek → aynı bağlantı."""
-        ...
-
-    async def tools(self, actor: Any, connection_id: UUID) -> tuple[McpConnection, list[McpTool]]: ...
-
-    async def set_tools(self, actor: Any, connection_id: UUID, tools: list[str], write_tools: list[str] | None = None,
-                        approved: Any = None) -> McpConnection: ...
-
-    async def set_context(self, actor: Any, connection_id: UUID, context: str | None) -> McpConnection: ...
-
-    async def update_credentials(self, actor: Any, connection_id: UUID, auth: str | None,
-                                 secret: str | None) -> McpConnection: ...
-
-    async def refresh_catalog(self, tenant_id: UUID) -> tuple[int, int]: ...
-
-    async def delete(self, actor: Any, connection_id: UUID) -> None: ...
-
-    async def review(self, tenant_id: UUID, connection_id: UUID, *, approve: bool, actor: str,
-                     note: str | None = None) -> McpConnection: ...
-
-
-class ConnectionAccess(Protocol):
-    """Bağlantının kullanır grupları (YT3 K9): yalnızca `connections.manage`; boş = kurumdaki herkes. Grubu dışındaki
-    kişinin koşusunda bağlantının araçları ajana verilmez (harness); API anahtarı kanalında gruplu bağlantı kapalı."""
-
-    async def set_access(self, actor: Any, connection_id: UUID, groups: list[str]) -> McpConnection: ...
-
-
-class McpOAuthLinks(Protocol):
-    """Kullanıcı başına OAuth (ADR-072): kullanıcının kendi hesabını bağlantıya bağlaması."""
-
-    async def start(self, actor: Any, connection_id: UUID | None, return_to: str | None,
-                    slug: str | None = None) -> str:
-        """Yetki adresi (tarayıcı oraya gider)."""
-        ...
-
-    async def callback(self, actor: Any, state: str, code: str | None, error: str | None) -> tuple[str, str | None]:
-        """(dönülecek portal yolu, hata kodu ya da None)."""
-        ...
-
-    async def unlink(self, actor: Any, connection_id: UUID) -> None: ...
-
-
-class McpUserLinks(Protocol):
-    """Kullanıcıların bağlı hesapları (ADR-072, KK3): belirteç görünmez, yalnızca kayıt."""
-
-    async def mine(self, actor: Any) -> list[tuple[McpConnection, datetime | None]]:
-        """Bağlı hesaplarım: onaylı kullanıcı / karma kip bağlantılar ve bağlanma zamanı."""
-        ...
-
-    async def counts(self, actor: Any) -> dict[UUID, int]: ...
-
-    async def revoke_all(self, actor: Any, connection_id: UUID) -> int: ...
-
-
-class ApiConnections(Protocol):
-    """REST API bağlantıları (ADR-051): önizleme, bağlama, ayrıntı, kimlik, işlem deneme."""
-
-    async def preview(self, actor: Any, source: ApiSource) -> Any: ...    # domain/api_tools.ParseResult
-
-    async def connect(self, actor: Any, *, name: str, base_url: str, auth: str, auth_name: str | None,
-                      secret: str | None, source: ApiSource, selected: list[str] | None, kinds: dict[str, str],
-                      context: str | None, user_id: UUID | None,
-                      idempotency_key: str | None = None) -> McpConnection: ...
-
-    async def detail(self, actor: Any, connection_id: UUID) -> ApiDetail: ...
-
-    async def update_credentials(self, actor: Any, connection_id: UUID, auth: str, auth_name: str | None,
-                                 secret: str | None) -> McpConnection: ...
-
-    async def try_operation(self, actor: Any, connection_id: UUID, name: str,
-                            arguments: dict[str, Any]) -> tuple[str, bool]: ...
-
-
-class ToolRules(Protocol):
-    """Kurum kuralları (ADR-049); değişiklik dört gözdeyse istek oluşur, `apply_change` onaylananı uygular."""
-
-    async def list(self, actor: Any) -> list[ToolRule]: ...
-
-    async def create(self, actor: Any, rule: ToolRule, approved: Any = None) -> SavedRule: ...
-
-    async def update(self, actor: Any, rule_id: UUID, rule: ToolRule, approved: Any = None) -> SavedRule: ...
-
-    async def delete(self, actor: Any, rule_id: UUID, approved: Any = None) -> None: ...
-
-    async def reorder(self, actor: Any, ids: list[UUID], approved: Any = None) -> list[ToolRule]: ...
-
-    async def apply_change(self, actor: Any, request: Any) -> object: ...
-
-    async def test(self, actor: Any, connection: str, tool: str, arguments: dict[str, Any], assistant: str = "",
-                   channel: str = "portal", draft: ToolRule | None = None) -> Verdict: ...
-
-
-class ToolRuleLookup(Protocol):
-    """Aynı işlemde kurum kuralları (ADR-049): harness (görevin `auto` kuralları, OT O3 kapısı)."""
-
-    async def list(self) -> list[ToolRule]: ...
-
-
-class McpLookup(Protocol):
-    """Aynı işlemde kurumun MCP bağlantıları ve katalogları (M6 K3): studio (onaylı bağlantı, yazma araçları, bağımlılık
-    uyarısı), conversations (çağrı planı)."""
-
-    async def list(self) -> list[McpConnection]: ...
-
-    async def approved_slugs(self) -> frozenset[str]:
-        """Onaylı bağlantıların kısa adları: asistana yalnızca bunlar verilebilir (ADR-021)."""
-        ...
-
-    async def catalog(self, connection_id: UUID) -> list[McpTool]: ...
