@@ -26,6 +26,10 @@ from modules.studio.domain.template_export import export_template
 from modules.studio.services.publishing import AssistantPublishingService
 
 
+class NotFoundError(LookupError):
+    """Kurum ya da asistan bulunamadı; ileti operatöre gösterilir (beklenmeyen KeyError / IndexError bundan ayrı)."""
+
+
 @dataclass(frozen=True, slots=True)
 class AssistantRow:
     slug: str
@@ -51,14 +55,14 @@ class PublishedPackage:
 
 @asynccontextmanager
 async def _tenant(tenant_slug: str) -> AsyncGenerator[tuple[UUID, PgTenantScope, Mapping[Limit, int]]]:
-    """Kurumun kimliği, kiracı kapsamı (iş kuyruğusuz) ve kısıt varsayılanları; kurum yoksa LookupError."""
+    """Kurumun kimliği, kiracı kapsamı (iş kuyruğusuz) ve kısıt varsayılanları; kurum yoksa NotFoundError."""
     s = get_ops_settings()
     engine = make_engine()
     try:
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         entry = await PgTenantDirectory(sessions).by_org_alias(tenant_slug)
         if entry is None:
-            raise LookupError(f"kurum bulunamadı: {tenant_slug}")
+            raise NotFoundError(f"kurum bulunamadı: {tenant_slug}")
         defaults = load_defaults(s.limits_file)
         yield entry.tenant_id, tenant_scope(SimpleNamespace(sessions=sessions, limit_defaults=defaults,
                                                             jobs_client=None)), defaults
@@ -75,7 +79,7 @@ async def list_assistants(tenant_slug: str) -> list[AssistantRow]:
 
 async def export_assistant(tenant_slug: str, assistant_slug: str, reason: str, version: int | None,
                            operator: str) -> ExportedTemplate:
-    """Asistanı katalog şablonu olarak (YAML); asistan yoksa LookupError. Okuma kurumun denetim kaydına yazılır."""
+    """Asistanı katalog şablonu olarak (YAML); asistan yoksa NotFoundError. Okuma kurumun denetim kaydına yazılır."""
     s = get_ops_settings()
     async with _tenant(tenant_slug) as (tenant_id, scope, defaults):
         async with scope(tenant_id) as uow:
@@ -83,7 +87,7 @@ async def export_assistant(tenant_slug: str, assistant_slug: str, reason: str, v
             connections = await uow.mcp.list()
         found = next((a for a in assistants if a.slug == assistant_slug), None)
         if found is None:
-            raise LookupError(f"asistan bulunamadı: {assistant_slug}")
+            raise NotFoundError(f"asistan bulunamadı: {assistant_slug}")
         skills = frozenset(load_skills(s.catalog_dir / "skills"))
         actor = Principal(tenant_id, Actor.USER, operator, Role.OWNER, ())
         assistant, definition, chosen = await AssistantPublishingService(scope, {}).export_source(

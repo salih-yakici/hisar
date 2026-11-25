@@ -170,7 +170,7 @@ def _open_clients(app: FastAPI, settings: PortalSettings, client: httpx.AsyncCli
     # Kullanıcı başına OAuth (ADR-072): dış istekler yalnızca çıkış vekilinden; ortama güvenilmez
     app.state.egress_http = httpx.AsyncClient(proxy=settings.egress_proxy, trust_env=False,
                                               timeout=settings.egress_timeout_s) if settings.egress_proxy else None
-    app.state.oidc = None          # ilk istekte kurulur (dependencies.get_identity_provider)
+    app.state.oidc = None          # ilk istekte kurulur (wiring.platform.get_identity_provider)
 
 
 @asynccontextmanager

@@ -170,7 +170,6 @@ def get_txt_resolver() -> TxtResolver:
     return SystemTxtResolver()
 
 
-
 def get_auth_service(
     request: Request,
     idp: IdentityProviders = Depends(get_identity_provider),

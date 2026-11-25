@@ -35,8 +35,8 @@ from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import build_guardrail_sync, build_provisioning
+from apps.ops_api.wiring import templates
 from apps.ops_api.wiring.eval_setup import eval_setup_service
-from apps.ops_api.wiring.templates import export_assistant, list_assistants, publish_package, write_template
 from apps.ops_api.wiring.tenants import gateway_admin, review_mcp, sync_models, sync_team_limits
 from hisar_core.db import make_engine
 from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
@@ -116,7 +116,7 @@ async def _package_publish(args: argparse.Namespace) -> int:
         print("HATA: OPS_DATABASE_URL gerekli (infra/.env)", file=sys.stderr)
         return 2
     try:
-        done = await publish_package(args.package, f"ops:{getpass.getuser()}")
+        done = await templates.publish_package(args.package, f"ops:{getpass.getuser()}")
     except AppError as exc:
         print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
         return 1
@@ -131,11 +131,11 @@ async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason:
                            out_dir: Path, operator: str) -> int:
     try:
         if assistant_slug is None:
-            for a in await list_assistants(tenant_slug):
+            for a in await templates.list_assistants(tenant_slug):
                 print(f"{a.slug:40} v{a.published_version or '-':<4} {a.name}")
             return 0
-        done = await export_assistant(tenant_slug, assistant_slug, reason, version, operator)
-    except LookupError as exc:
+        done = await templates.export_assistant(tenant_slug, assistant_slug, reason, version, operator)
+    except templates.NotFoundError as exc:
         print(f"HATA: {exc.args[0]}")
         return 1
     if str(out_dir) == "-":                  # kapsayıcıda: make çıktıyı makinedeki dosyaya yazar
@@ -144,7 +144,7 @@ async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason:
               file=sys.stderr)
         return 0
     path = out_dir / f"{done.slug}.yaml"
-    await asyncio.to_thread(write_template, path, done.text)
+    await asyncio.to_thread(templates.write_template, path, done.text)
     print(f">> {path} (sürüm {done.version or 'draft'}); kurumun denetim kaydına yazıldı")
     return 0
 
