@@ -4,7 +4,7 @@ from fastapi import Depends
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_sandbox_files, get_scope
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.crypto import make_crypto
 from modules.harness.services.files import FilesService
 from modules.harness.services.memory import MemoryService

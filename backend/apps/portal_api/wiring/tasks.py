@@ -9,17 +9,15 @@ from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
-    AppState,
     get_api_secret_box,
     get_call_keys,
-    get_model_catalog,
     get_rate_limiter,
     get_scope,
     get_task_runs,
     get_task_scheduler,
-    tenant_scope,
 )
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.catalog import get_model_catalog
+from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
 from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
