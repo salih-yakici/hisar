@@ -1,8 +1,12 @@
 """Sözleşme testlerinin ortak kapsamı (ANAYASA §9): aynı test sahte kapsama (`FakeWorld`, portal testlerinin bellek
 içi dünyası) ve gerçek kapsama (`PgTenantScope`, portalın bileşimi; gerçek Postgres, RLS) karşı koşar.
 
-`scope` fikstürü → `Side(kind, scope, acme, globex)`. İki kurumun da sahibi `kc-<kısa ad>`, acme'nin bir koleksiyonu
-(`collection`); sahte dünyada da aynı tohum kurulur (tests/fixtures/db.py). Kuyruğa giren işler (`queued`): sahte
+`scope` fikstürü → `Side(kind, scope, acme, globex)`. Sözleşme testleri kendi iki kurumunu kurar (`acme-c`, `globex-c`;
+SON D6): `tests/db`'nin oturum kurumlarına (`tenants`) bağlı değildir, onların bıraktığı durum sözleşme testini
+etkilemez. İki kurumun da sahibi `kc-<kısa ad>` (`admin@<kısa ad>.test`), acme'nin bir koleksiyonu (`collection`);
+sahte dünyada da aynı kurumlar ve tohum kurulur (tests/fixtures/db.py). Kurumun kısa adı, sahibinin öznesi ve
+e-postası testte sabit değil `slug()`, `subject()`, `email()` ile okunur; `actor()`'ün varsayılan öznesi
+sabittir (`kc-acme`), kurum sahibi gereken test öznesini `subject()` ile verir. Kuyruğa giren işler (`queued`): sahte
 tarafta dünyanın iş listesi, Postgres tarafında `PgTenantScope`'a verilen kaydedici DBOS istemcisi. Kapsamdan açılan birimde modüllerin depoları aynı adla bulunur
 (`uow.users`, `uow.tenants`, `uow.assistants`, ...): sağlayıcı tarafı depo sözleşmeleri böyle karşılaştırılır.
 """
@@ -33,8 +37,10 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.studio.adapters.pg_tables import PgStudioTables
 from modules.voice.adapters.pg_tables import PgVoiceTables
+from tests.fixtures.db import _seed_tenant
 
 DEFAULTS = load_defaults(get_settings().limits_file)
+SLUGS = ("acme-c", "globex-c")         # sözleşme kurumları; tests/db kurumlarıyla (acme, globex) çakışmaz
 
 
 class RecordingDbos:
@@ -59,15 +65,29 @@ class Side:
     world: Any = None            # sahte dünya (yalnızca sahte tarafta)
     sessions: Any = None         # oturum fabrikası (yalnızca Postgres tarafında)
     collection: UUID | None = None   # acme'nin koleksiyonu
+    slugs: dict[UUID, str] = field(default_factory=dict)    # kurum → kısa ad
     dbos: RecordingDbos = field(default_factory=RecordingDbos)
 
     @property
     def fake(self) -> bool:
         return self.kind == "sahte"
 
+    def slug(self, tenant: UUID | None = None) -> str:
+        """Kurumun kısa adı; varsayılan acme."""
+        return self.slugs[tenant or self.acme]
+
+    def subject(self, tenant: UUID | None = None) -> str:
+        """Kurum sahibinin öznesi (`kc-<kısa ad>`); varsayılan acme."""
+        return f"kc-{self.slug(tenant)}"
+
+    def email(self, tenant: UUID | None = None) -> str:
+        """Kurum sahibinin e-postası (`admin@<kısa ad>.test`); varsayılan acme."""
+        return f"admin@{self.slug(tenant)}.test"
+
     def actor(self, tenant: UUID | None = None, role: Role = Role.OWNER, subject: str | None = None,
               groups: tuple[str, ...] = ()) -> Principal:
-        """Kurumun kişisi; varsayılan acme'nin sahibi (`kc-acme`)."""
+        """Kurumun kişisi; varsayılan özne sabit `kc-acme` / `kc-globex` (Postgres tarafında kurumda böyle bir kişi
+        yoktur; kurumun gerçek sahibi gerekiyorsa `subject=self.subject()`)."""
         tenant = tenant or self.acme
         return Principal(tenant, Actor.USER, subject or ("kc-acme" if tenant == self.acme else "kc-globex"), role,
                          groups)
@@ -84,14 +104,14 @@ def fake_side() -> Side:
 
     world = FakeWorld()
     ids = []
-    for slug in ("acme", "globex"):
+    for slug in SLUGS:
         t = world.add_tenant(slug)
         world.add_user(t, f"kc-{slug}", Role.OWNER, email=f"admin@{slug}.test")
         ids.append(t.id)
     collection = uuid4()
     world.collections[collection] = Collection(collection, ids[0], "Belgeler", None, (), datetime.now(UTC),
                                                datetime.now(UTC))
-    return Side("sahte", world, ids[0], ids[1], world=world, collection=collection)
+    return Side("sahte", world, ids[0], ids[1], world=world, collection=collection, slugs=dict(zip(ids, SLUGS, strict=True)))
 
 
 def pg_scope(app_engine, jobs_client: Any = None) -> tuple[PgTenantScope, async_sessionmaker]:
@@ -102,12 +122,23 @@ def pg_scope(app_engine, jobs_client: Any = None) -> tuple[PgTenantScope, async_
                          marketplace=PgMarketplaceTables, voice=PgVoiceTables), sessions
 
 
-@pytest.fixture(params=["sahte", "postgres"])
-def scope(request) -> Side:
-    if request.param == "sahte":
-        return fake_side()
-    tenants = request.getfixturevalue("tenants")
+@pytest.fixture(scope="session")
+async def contract_tenants(owner_engine) -> tuple[dict, dict]:
+    """Sözleşme testlerinin iki Postgres kurumu (oturumda bir kez; `tests/db` ile aynı tohum, ayrı kurum)."""
+    sessions = async_sessionmaker(owner_engine)
+    acme, globex = SLUGS
+    return await _seed_tenant(sessions, acme), await _seed_tenant(sessions, globex)
+
+
+def pg_side(request) -> Side:
+    """Gerçek kapsam: sözleşme kurumları (`contract_tenants`) ve kaydedici DBOS istemcisiyle `PgTenantScope`."""
+    acme, globex = request.getfixturevalue("contract_tenants")
     dbos = RecordingDbos()
     pg, sessions = pg_scope(request.getfixturevalue("app_engine"), dbos)
-    return Side("postgres", pg, tenants["acme"]["tenant"], tenants["globex"]["tenant"], sessions=sessions,
-                collection=tenants["acme"]["collection"], dbos=dbos)
+    return Side("postgres", pg, acme["tenant"], globex["tenant"], sessions=sessions, collection=acme["collection"],
+                dbos=dbos, slugs=dict(zip((acme["tenant"], globex["tenant"]), SLUGS, strict=True)))
+
+
+@pytest.fixture(params=["sahte", "postgres"])
+def scope(request) -> Side:
+    return fake_side() if request.param == "sahte" else pg_side(request)

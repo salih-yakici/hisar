@@ -29,11 +29,11 @@ class _RollbackError(Exception):
 async def test_members_are_tenant_scoped(scope):
     async with scope.scope(scope.acme) as uow:
         members: Members = uow.users
-        owner = await members.get_by_subject("kc-acme")
-        assert owner is not None and owner.tenant_id == scope.acme and owner.email == "admin@acme.test"
-        assert await members.get_by_subject("kc-globex") is None             # başka kurumun kişisi
+        owner = await members.get_by_subject(scope.subject())
+        assert owner is not None and owner.tenant_id == scope.acme and owner.email == scope.email()
+        assert await members.get_by_subject(scope.subject(scope.globex)) is None   # başka kurumun kişisi
         assert await members.get_by_subject(f"yok-{uuid4()}") is None
-        assert "kc-acme" in {u.subject for u in await members.list()}
+        assert scope.subject() in {u.subject for u in await members.list()}
         assert all(u.tenant_id == scope.acme for u in await members.list())
 
 
@@ -41,7 +41,7 @@ async def test_tenant_account_reads_own_record_and_writes_roll_back(scope):
     async with scope.scope(scope.acme) as uow:
         account: TenantAccount = uow.tenants
         tenant = await account.get()
-        assert tenant is not None and (tenant.id, tenant.slug) == (scope.acme, "acme")
+        assert tenant is not None and (tenant.id, tenant.slug) == (scope.acme, scope.slug())
         assert isinstance(tenant.status, TenantStatus)
         team, zone = await account.litellm_team(), await account.timezone()
         assert team is None or isinstance(team, str)
@@ -53,7 +53,7 @@ async def test_tenant_account_reads_own_record_and_writes_roll_back(scope):
     async with scope.scope(scope.acme) as uow:
         assert await uow.tenants.timezone() == zone                          # işlemle geri alındı
     async with scope.scope(scope.globex) as uow:
-        assert (await uow.tenants.get()).slug == "globex"
+        assert (await uow.tenants.get()).slug == scope.slug(scope.globex)
 
 
 async def test_idempotency_reserve_complete_release(scope):

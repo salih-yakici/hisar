@@ -1,9 +1,9 @@
 """conversations sözleşme testlerinin ortak yardımcıları: teste özel kurum kullanıcısı, konuşma ve ek kurma (kurum
 işleminde, modülün depolarıyla), kurumun model geçidi takımı, yakalanan sorular ve Postgres tarafında temizlik.
 
-Paylaşılan veritabanında tohum kullanıcılara (`kc-acme`) konuşma yazılmaz: her test kendi kullanıcılarını kurar;
-sonunda kullanıcı silinir ve konuşmalar, iletiler, ekler, geri bildirim CASCADE ile gider (göç 0022, 0026, 0030).
-Soru konuları ayarı açılan kurumun satırı ve takım bağı da geri alınır."""
+Paylaşılan veritabanında sözleşme kurumlarının tohum kullanıcılarına (acme-c'de `kc-acme-c`) konuşma yazılmaz: her
+test kendi kullanıcılarını kurar; sonunda kullanıcı silinir ve konuşmalar, iletiler, ekler, geri bildirim CASCADE ile
+gider (göç 0022, 0026, 0030). Soru konuları ayarı açılan kurumun satırı ve takım bağı da geri alınır."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -18,7 +18,7 @@ from hisar_core.db import tenant_session
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal, Role
 from modules.conversations.contract import Attachment, Conversation, StoredMessage, Target
-from tests.contracts.conftest import Side, fake_side, pg_scope
+from tests.contracts.conftest import Side, fake_side, pg_side
 
 
 def code(e: pytest.ExceptionInfo) -> tuple[str, int]:
@@ -35,10 +35,7 @@ def make_side(request) -> Side:
     """Sahte dünya ya da gerçek kapsam (Postgres tarafında sahip rolünün oturumu takım bağı için)."""
     if request.param == "sahte":
         return fake_side()
-    tenants = request.getfixturevalue("tenants")
-    pg, sessions = pg_scope(request.getfixturevalue("app_engine"))
-    side = Side("postgres", pg, tenants["acme"]["tenant"], tenants["globex"]["tenant"], sessions=sessions,
-                collection=tenants["acme"]["collection"])
+    side = pg_side(request)
     side.owner_sessions = async_sessionmaker(request.getfixturevalue("owner_engine"))
     return side
 

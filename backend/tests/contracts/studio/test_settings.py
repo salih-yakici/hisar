@@ -20,12 +20,12 @@ from modules.studio.services.settings import AgentSettingsService, GeneralAssist
 
 async def test_general_assistant_read_write_and_permission(scope):
     svc: GeneralAssistant = GeneralAssistantService(scope.scope)
-    owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
     other_before = await svc.get(scope.actor(scope.globex))
     try:
         saved = await svc.save(owner, enabled=False, instructions="  Kısa ve resmi yaz.  ")
         assert (saved.enabled, saved.instructions, saved.changed_by) == (False, "Kısa ve resmi yaz.",
-                                                                          "admin@acme.test")
+                                                                          scope.email())
         assert saved.changed_at is not None
         assert await svc.get(member) == saved                            # üye okur
         assert await svc.get(scope.actor(scope.globex)) == other_before  # kurum başına
@@ -40,11 +40,11 @@ async def test_general_assistant_read_write_and_permission(scope):
 
 async def test_agent_instructions_read_write_and_permission(scope):
     svc: AgentInstructions = AgentSettingsService(scope.scope)
-    owner, member = scope.actor(), scope.actor(role=Role.MEMBER, subject="kc-uye")
+    owner, member = scope.actor(subject=scope.subject()), scope.actor(role=Role.MEMBER, subject="kc-uye")
     other_before = await svc.get(scope.actor(scope.globex))
     try:
         saved = await svc.save(owner, "\nKurum dili Türkçe.\n")
-        assert (saved.instructions, saved.changed_by) == ("Kurum dili Türkçe.", "admin@acme.test")
+        assert (saved.instructions, saved.changed_by) == ("Kurum dili Türkçe.", scope.email())
         assert await svc.get(member) == saved
         assert await svc.get(scope.actor(scope.globex)) == other_before
         with pytest.raises(AppError) as e:
