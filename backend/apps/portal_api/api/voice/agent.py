@@ -14,12 +14,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 
-from apps.portal_api.api.platform.security import current_principal, current_session, session_id
+from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_org_tokens, get_scope
+from apps.portal_api.wiring.platform import current_session, session_id
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
-from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import (
     RedisVoiceTickets,
     get_speech,
@@ -27,6 +27,7 @@ from apps.portal_api.wiring.voice import (
     get_voice_tickets,
     voice_identity,
 )
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit

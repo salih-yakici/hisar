@@ -11,8 +11,8 @@ from redis.asyncio import Redis
 from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import AppState, get_call_keys, get_scope
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.shared.wiring.transaction import AppState, PgTenantScope
 from hisar_core.crypto import make_crypto
 from hisar_core.durable import DbosJobs
 from hisar_core.errors import AppError

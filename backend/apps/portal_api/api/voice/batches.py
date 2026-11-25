@@ -11,8 +11,8 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.voice.detect import people
 from apps.portal_api.api.voice.schemas import BatchTranscriptOut
 from apps.portal_api.dependencies import get_call_keys, get_scope
-from apps.portal_api.wiring.transaction import PgTenantScope
 from apps.portal_api.wiring.voice import batch_key, get_batches, get_voice_limits
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
