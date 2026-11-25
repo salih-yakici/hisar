@@ -14,7 +14,16 @@ from modules.harness.adapters.simple_eval_calculator import SimpleEvalCalculator
 from modules.harness.domain import assistant as assistants
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
-from modules.harness.ports import DocumentInfo, DocumentText, SearchHit, StoredAssistant
+from modules.harness.ports import (
+    CatalogTool,
+    DocumentInfo,
+    DocumentText,
+    ExecOutcome,
+    GeneratedFile,
+    McpServer,
+    SearchHit,
+    StoredAssistant,
+)
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS
 from modules.harness.services.tool_middleware import STEP_RESULT_PREVIEW
@@ -856,7 +865,6 @@ async def test_skills_are_appended_to_system_prompt():
 
 
 # --- MCP araçları (ADR-021) -----------------------------------------------------------------------------
-from modules.harness.ports import CatalogTool, McpServer  # noqa: E402
 
 MCP_DEF = Definition("medium", "Sen İK asistanısın.", (), 0.1, mcp=("ik-sistemi",))
 MCP_STORED = StoredAssistant("ik", "İK", MCP_DEF, ())
@@ -1445,7 +1453,6 @@ async def test_tenant_skill_for_draft_comes_from_store_published_from_snapshot()
 
 
 # --- sandbox: kod çalıştırma (ADR-042) ----------------------------------------------------------------------------
-from modules.harness.ports import ExecOutcome, GeneratedFile  # noqa: E402
 
 
 def code_sandbox(exit_code=0):

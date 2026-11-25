@@ -13,9 +13,11 @@ from langgraph.checkpoint.memory import InMemorySaver
 from hisar_core.crypto import LocalCrypto
 from hisar_core.errors import AppError
 from hisar_core.secretbox import SecretBox
+from modules.harness.domain import webhook_delivery as webhook
 from modules.harness.domain.run import ACTIVE, Claimed, Run, key_ref, outcome_of, parse_request
 from modules.harness.ports import run_job
 from modules.harness.services.run_service import Accepted, Done, Events, RunService
+from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 from tests.contracts.sandbox.fakes import FakeSandboxFiles
 from tests.modules.harness.test_agent_runner import ScriptedModel, answer, tool_call
 from tests.modules.harness.test_mcp_write import API, ARGS, PORTAL, WRITE_DEF, Client, Pending, ask, runner, tool_names
@@ -518,8 +520,6 @@ async def test_embed_write_needs_tenant_switch_and_visitor_identity():
 
 
 # --- çok kopyalı yürütücü ve webhook (ADR-048) ----------------------------------------------------------------
-from modules.harness.domain import webhook_delivery as webhook  # noqa: E402
-from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier  # noqa: E402
 
 
 class Hooks:

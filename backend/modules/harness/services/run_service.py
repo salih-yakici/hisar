@@ -371,4 +371,6 @@ def _payloads(raw: bytes) -> list[dict[str, Any]]:
 async def _single(outcome: ChatOutcome) -> AsyncIterator[bytes]:
     if isinstance(outcome, Completion):
         body = outcome.body
-        yield f"data: {json.dumps({'choices': [{'delta': {'content': body['choices'][0]['message']['content']}}], 'metadata': body.get('metadata')}, ensure_ascii=False)}\n\n".encode()  # noqa: E501
+        chunk = {"choices": [{"delta": {"content": body["choices"][0]["message"]["content"]}}],
+                 "metadata": body.get("metadata")}
+        yield f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()

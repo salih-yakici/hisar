@@ -116,7 +116,10 @@ async def test_list_must_fit_the_session_token(app_engine, tenants):
             return 10_000
     svc = SandboxDomainsService(FakeDomainStore(), Many())
     t = tenants["acme"]["tenant"]
-    long = lambda i: f"{i:04d}" + "a" * 59 + "." + "b" * 63 + "." + "c" * 63 + ".com"          # noqa: E731
+
+    def long(i: int) -> str:
+        return f"{i:04d}" + "a" * 59 + "." + "b" * 63 + "." + "c" * 63 + ".com"
+
     names = []
     while header_size([*names, long(len(names))]) <= HEADER_BUDGET:
         names.append(long(len(names)))

@@ -198,11 +198,11 @@ async def test_context_budget_runs_inside_framework_context_editing():
 
 async def test_time_note_goes_last_each_call_and_stays_out_of_state():
     """Saat önek önbelleğini bozmaz: yalnızca son ileti, sonraki çağrıda yerinde kalmaz, duruma yazılmaz."""
-    from datetime import datetime
+    from datetime import UTC, datetime
 
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": "bitti"})
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    times = iter([datetime(2026, 11, 1, 14, 5), datetime(2026, 11, 1, 14, 6)])
+    times = iter([datetime(2026, 11, 1, 14, 5, tzinfo=UTC), datetime(2026, 11, 1, 14, 6, tzinfo=UTC)])
     middleware = HisarMiddleware(allowed=["calculate"], max_turns=8, on_response=lambda m: None, now=lambda: next(times))
 
     async def tool(args):

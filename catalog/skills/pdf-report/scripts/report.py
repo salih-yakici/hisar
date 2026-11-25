@@ -14,22 +14,21 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
 import matplotlib
+import matplotlib.pyplot as plt
+import matplotlib.ticker
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import matplotlib.ticker  # noqa: E402
-from reportlab.lib import colors  # noqa: E402
-from reportlab.lib.pagesizes import A4  # noqa: E402
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet  # noqa: E402
-from reportlab.lib.units import cm  # noqa: E402
-from reportlab.pdfbase import pdfmetrics  # noqa: E402
-from reportlab.pdfbase.ttfonts import TTFont  # noqa: E402
-from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle  # noqa: E402
-
+plt.switch_backend("Agg")                     # ekransız sandbox: ilk çizimden önce dosyaya çizen arka uç
 FONTS = os.path.join(matplotlib.get_data_path(), "fonts/ttf")
 pdfmetrics.registerFont(TTFont("DejaVu", os.path.join(FONTS, "DejaVuSans.ttf")))      # Helvetica ğ, ş, ı, İ basmaz
 pdfmetrics.registerFont(TTFont("DejaVu-Bold", os.path.join(FONTS, "DejaVuSans-Bold.ttf")))
@@ -94,9 +93,11 @@ def build_chart(g: dict, input_path: Path) -> Path:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:
-        sys.exit("Kullanım: python report.py <tanım.json> <çıktı.pdf>")
-    spec, output_path = Path(sys.argv[1]), Path(sys.argv[2])
+    match sys.argv[1:]:
+        case [spec_arg, output_arg]:
+            spec, output_path = Path(spec_arg), Path(output_arg)
+        case _:
+            sys.exit("Kullanım: python report.py <tanım.json> <çıktı.pdf>")
     if not spec.is_file():
         sys.exit(f"Tanım dosyası yok: {spec}")
     r = json.loads(spec.read_text(encoding="utf-8"))
@@ -104,8 +105,8 @@ def main() -> None:
         sys.exit("JSON'da 'baslik' gerekli")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     st, story = build_styles(), []
-    story += [Paragraph(r["title"], st["title"]),
-             Paragraph(r.get("subtitle") or date.today().strftime("%d.%m.%Y"), st["subtitle"]), Spacer(1, 10)]
+    subtitle = r.get("subtitle") or datetime.now(UTC).date().strftime("%d.%m.%Y")
+    story += [Paragraph(r["title"], st["title"]), Paragraph(subtitle, st["subtitle"]), Spacer(1, 10)]
     if r.get("summary"):
         story += [Paragraph("Yönetici özeti", st["h2"]), Paragraph(r["summary"], st["body"])]
     for t in r.get("tables", []):

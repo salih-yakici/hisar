@@ -165,8 +165,10 @@ async def test_resume_resets_the_failure_streak(client, idp, world, scheduler):
     açılıştan sonra yine üst üste hata gelirse durur. Portal sayaç ve eşiği görür."""
     t, _, task = await _task(client, world, idp, scheduler)
     tid = uuid.UUID(task["id"])
-    errors = lambda n: [{"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None}  # noqa: E731
-                        for _ in range(n)]
+
+    def errors(n):
+        return [{"tenant": t.id, "task": tid, "status": "error", "id": uuid.uuid4(), "at": None} for _ in range(n)]
+
     world.__dict__.setdefault("task_runs", []).extend(errors(3))
     fire = TaskFire(world, scheduler, _Keys(), _Runs())
     assert await fire.fire(t.id, tid) == "paused"

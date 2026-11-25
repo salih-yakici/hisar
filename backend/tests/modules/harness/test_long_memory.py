@@ -170,7 +170,9 @@ def test_namespaces_carry_tenant_and_no_separator():
 
 
 def test_only_editors_get_the_proposal_tool():
-    names = lambda m: [s["function"]["name"] for s in m.schemas()]  # noqa: E731
+    def names(m):
+        return [s["function"]["name"] for s in m.schemas()]
+
     assert names(_memory(_store())) == ["remember_user", "propose_memory"]
     assert names(_memory(_store(), can_propose=False)) == ["remember_user"]
     assert names(_memory(_store(), user_on=False, can_propose=False)) == []

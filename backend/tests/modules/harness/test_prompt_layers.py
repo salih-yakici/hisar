@@ -1,6 +1,6 @@
 """H1 (docs/19 §3.1, §3.3): katmanlı talimat, harness dosyası, araç sonucu sözleşmesi, adım şeffaflığı."""
 import json
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -40,7 +40,7 @@ def test_upcoming_days_cross_year_with_correct_weekdays():
 
 
 def test_time_note_names_day_and_minute():
-    assert time_note(datetime(2026, 11, 2, 9, 5)).endswith("Şu an: 2 Kasım 2026 Pazartesi, 09:05.")
+    assert time_note(datetime(2026, 11, 2, 9, 5, tzinfo=UTC)).endswith("Şu an: 2 Kasım 2026 Pazartesi, 09:05.")
 
 
 def test_channel_limits_and_unreachable_are_environment_facts():
