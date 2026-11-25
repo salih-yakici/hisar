@@ -10,7 +10,7 @@ Revises: 0109
   alanlar ve sıra aynen.
 - `voice_syntheses.voice`: ses kimliği varsayilan → default (sütunda CHECK yok).
 - Tablolar RLS + FORCE: çeviri bütün kurumlarda olduğu için güncelleme süresince FORCE kalkar, sonunda geri gelir
-  (0108 emsali). 0111 CHECK'leri yalnızca yeni kümeye daraltır; ikisi aynı bakım penceresinde uygulanır
+  (0108 emsali). 0112 CHECK'leri yalnızca yeni kümeye daraltır; ikisi aynı bakım penceresinde uygulanır
   (infra/host/maintenance-required, ADR-096). Downgrade veriyi ters eşler, CHECK'leri eski kümeye daraltır.
 """
 from collections.abc import Callable
