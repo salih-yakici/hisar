@@ -1,8 +1,8 @@
 # SON — Anayasa taslağı (A1, A2)
 
-**Durum: taslak sürüm 2 (2026-11-25), planner. Sürüm 1 @ 46ac1301 anayasa incelemesi ŞARTLI UYGUN
+**Durum: taslak sürüm 3 (2026-11-25), planner. Sürüm 2 anayasa incelemesi 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-25-son-anayasa-incelemesi-2.md`); tek şart (§ 10g `public-api-engineer.md:3`) işlendi (§ "Sürüm 2 → 3"). Kaynak plan `docs/planlar/SON.md` sürüm 4. Sürüm 1 @ 46ac1301 anayasa incelemesi ŞARTLI UYGUN
 (`docs/denetim/2026-11-25-son-anayasa-incelemesi.md`, 8 bulgu); şartlar ve öneriler işlendi (§ "Sürüm 1 → 2").** Kaynak
-plan: `docs/planlar/SON.md` sürüm 3. TL kararları (2026-11-25, aynen): K1 "Tek paket geçiş (Önerilen)"; K2 "Sıfırla
+plan: `docs/planlar/SON.md` sürüm 4. TL kararları (2026-11-25, aynen): K1 "Tek paket geçiş (Önerilen)"; K2 "Sıfırla
 (Önerilen)"; K3–K5 "Hepsi kabul (Önerilen)"; K6 "sunumda güncelleme yapmadım."; K7 "Özetleri de yenile (Önerilen)"; K8
 "T1'i plandan çıkar (Önerilen)"; K9 "ADR'de dış sınır istisnası (Önerilen)". Yönetici kapanış yetkisi ve hat sonu
 reviewer için TL'nin sözü `docs/denetim/2026-11-25-tl-karar-son-kapanis.md` kaydındadır (yönetici yazar, A1'den önce).
@@ -24,8 +24,8 @@ reviewer için TL'nin sözü `docs/denetim/2026-11-25-tl-karar-son-kapanis.md` k
 ### 1. ADR-098 ek 5 (`docs/adr/README.md`, ADR-098 ek 4'ün ardına ekle)
 
 ```markdown
-**ADR-098 ek 5 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 3 @ <plan-sha>, denetmen: <tasarım kaydı>; taslak
-`docs/planlar/SON-anayasa.md` sürüm 2 @ <plan-sha>, anayasa incelemesi: <kayıt>).** TL kararı (2026-11-25; sözü
+**ADR-098 ek 5 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ <plan-sha>, denetmen: <tasarım kaydı>; taslak
+`docs/planlar/SON-anayasa.md` sürüm 3 @ <plan-sha>, anayasa incelemesi: <kayıt>).** TL kararı (2026-11-25; sözü
 `docs/denetim/2026-11-25-tl-karar-son-kapanis.md`): yönetici kapanış kararı ve hat sonu reviewer; BK teslim kaydı
 (`docs/denetim/2026-11-25-bk-teslim.md`) bulgu 2. **Karar:**
 1. **Yönetici kapanış kararı (§10'a sınırlı istisna).** TL bir plan için yetkiyi kendi sözüyle bir `docs/denetim/`
@@ -219,7 +219,7 @@ Yeni:
 ### 6. ADR-094 ek 10 (`docs/adr/README.md`, ADR-094 ek 9'un ardına ekle)
 
 ```markdown
-**ADR-094 ek 10 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 3 @ <plan-sha>).** TL kararları (2026-11-25): K2
+**ADR-094 ek 10 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ <plan-sha>).** TL kararları (2026-11-25): K2
 "Sıfırla (Önerilen)", K9 "ADR'de dış sınır istisnası (Önerilen)". **Karar:**
 1. **Güvensiz tip dönüşümü tabanı sıfırlanır ve dosya silinir.** `frontend/eslint-suppressions.json`'daki girdiler (107)
    kodla düzeltilir: react-hook-form `useWatch({ control, compute })`, zod şeması, tip yüklemli değer kümesi denetimi
@@ -256,7 +256,7 @@ dosyada dış sınır dışı bir dönüşümün izinle bırakıldığı bir tes
 ### 7. ADR-094 ek 11 (`docs/adr/README.md`, ek 10'un ardına ekle)
 
 ```markdown
-**ADR-094 ek 11 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 3 @ <plan-sha>).** TL kararı K5 (2026-11-25):
+**ADR-094 ek 11 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ <plan-sha>).** TL kararı K5 (2026-11-25):
 "Hepsi kabul (Önerilen)". **Karar:** ruff `DTZ` (flake8-datetimez; kurulu ruff 0.16.10) `select`'e girer; kapsam
 backend, `evals/`, `infra/` (CI ruff kapsamı). Ürün kodunda gün ya da an süreç saatinden alınmaz: kurum günü
 `apps/shared/views/days.py` `tenant_today`, UTC gün `datetime.now(UTC).date()`. Taban ve izin listesi yok: SON
@@ -419,8 +419,9 @@ yalnızca bölüm adı değişir: "Hata kodu değişiklikleri" → "Dış sözle
 - `.claude/agents/public-api-engineer.md:123` — "› Hata kodu değişiklikleri:" → "› Dış sözleşme değişiklikleri:";
 - `.claude/skills/review-format/SKILL.md:87` — "docs/03 › Hata biçimi › Hata kodu değişiklikleri satırı" → "docs/03 ›
   Hata biçimi › Dış sözleşme değişiklikleri satırı (ADR-099)".
-- (`public-api-engineer.md:3` açıklama satırı bölüm adını anmıyor; değişmez — X1'de `git grep -n "Hata kodu
-  değişiklikleri" -- .claude` 0 olmalı.)
+- `.claude/agents/public-api-engineer.md:3` (açıklama satırı) — "docs/03 › Hata kodu değişiklikleri" → "docs/03 ›
+  Dış sözleşme değişiklikleri".
+- X1'de `git grep -n "Hata kodu değişiklikleri" -- .claude` 0 olmalı.
 
 **10h. `.claude/agents/auditor.md` › Teslim kapısı madde 10 (:110–111; A1).** Eski:
 ```markdown
@@ -534,3 +535,10 @@ Ek 10 madde 3'ün sonuna: `[Kapanış notu (SON F4e): izinli dosyalar <ölçüle
 | Öneri: gömülü sohbet "dış" tanımında | ADR-099 madde 1, § 4a |
 | Öneri: README `tl-karar-*` | § 10i |
 | SON tasarım kaydı bulgu 1 (bağlı özetler), bulgu 3 (`voice-engineer.md`), bulgu 4 (zincir), bulgu 6 (yetki kaynağı), bulgu 8 (§15 girişi) | ADR-099 madde 5; § 14; § 1 madde 2; § 1 madde 1 ve üst bilgi; § 12 |
+
+## Sürüm 2 → 3 (`docs/denetim/2026-11-25-son-anayasa-incelemesi-2.md`, ŞARTLI UYGUN)
+
+| Şart | Karşılayan madde |
+|---|---|
+| `public-api-engineer.md:3` "docs/03 › Hata kodu değişiklikleri" satırı § 10g'ye girsin, "değişmez" cümlesi silinsin | § 10g yeni madde (X1 commit'inde); "değişmez" cümlesi silindi |
+

@@ -1,6 +1,6 @@
 # SON — Son kapanış: kalan refactor borcunun tamamı tek planda (DZ6 dahil)
 
-**Durum: sürüm 3 (2026-11-25). Sürüm 2 @ 46ac1301 (TL onayı: 2026-11-25 — "Onaylıyorum (Önerilen)") ŞARTLI UYGUN:
+**Durum: sürüm 4 (2026-11-25). Sürüm 3 2. turda ŞARTLI UYGUN (`docs/denetim/2026-11-25-son-v3-tasarim.md`, anayasa incelemesi `docs/denetim/2026-11-25-son-anayasa-incelemesi-2.md`); iki tek satırlık şart işlendi (§ "Sürüm 3 → 4"), taslak `docs/planlar/SON-anayasa.md` sürüm 3; plan değiştiği için sürüm 3'ün kararı düştü, TL'ye gösterilir, yeni TL onaylı commit ve denetmen 3. tur bekliyor. Sürüm 2 @ 46ac1301 (TL onayı: 2026-11-25 — "Onaylıyorum (Önerilen)") ŞARTLI UYGUN:
 tasarım kaydı `docs/denetim/2026-11-25-son-tasarim.md` (7 bulgu), anayasa incelemesi
 `docs/denetim/2026-11-25-son-anayasa-incelemesi.md` (8 bulgu); şartlar ve öneriler işlendi (§ "Sürüm 2 → 3"). Anayasa
 taslağı `docs/planlar/SON-anayasa.md` sürüm 2. Plan değiştiği için sürüm 2'nin kararı düştü (§10); TL'ye gösterilir,
@@ -70,7 +70,7 @@ dize sabitindeki yol dahil; `backend`, `evals`, `infra` altındaki bütün `*.py
   | Değerlendirme özeti | `eval_runs.fingerprint` (0036:67; `pg_evals.py:142,234`) | yayın kuralı (`studio/domain/publish.py:46`), `task_gate.py:56` | eski taslak / sürüm özetine tam eşitse yenisine |
   | Değerlendirme taslak kopyası | `eval_runs.draft` jsonb `{"definition", "collection_ids"}` (`evaluation_service.py:145–146`) | koşu ayrıntısı | `definition.voice.voice` yeniden yazılır; satırın `fingerprint`'i bu kopyadan hesaplanana eşitse yenisine |
   | Bekleyen dört göz: yayın | `change_requests` (`assistant_publish`, `fingerprint` = taslak özeti, `publishing.py:107`; `require_fresh` `domain/publish.py:77–80`) | onay anı | **K7:** `status = 'pending'` satırında saklı özet eski taslak özetine tam eşitse yenisine |
-  | Bekleyen dört göz: görev otonomisi | `change_requests` (`task_autonomy`, `fingerprint = digest(frozen)`, `frozen["version"]` = yayın özeti; `harness/services/task_autonomy.py:71–72,85`) | onay anı (`change_request_stale` 409) | **K7:** `payload.version` eski yayın özetine eşitse yenisine; `fingerprint` yeniden kurulan `frozen`'ın `digest`'ine (yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse) |
+  | Bekleyen dört göz: görev otonomisi | `change_requests` (`task_autonomy`, `fingerprint = digest(frozen)` — işlev `modules.platform.contract.digest` (`platform/contract/core.py:280`), `frozen["version"]` = yayın özeti; `harness/services/task_autonomy.py:71–72,85`) | onay anı (`change_request_stale` 409) | **K7:** `payload.version` eski yayın özetine eşitse yenisine; `fingerprint` yeniden kurulan `frozen`'ın `digest`'ine (yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse) |
   | Etkilenmeyenler | `assistant_promote` (`fingerprint` = `"<test>:<prod>"` işaretçisi, `publishing.py:157–160`); arşiv isteği (`archive.py:111–113`, tanım içermez); `mcp_write_tools`, `skill_publish`, `tool_rules`, `publish_rules` (tanım içermez); `catalog_template_versions.document` (şablon belgesi `voice` yazmaz: `studio/domain/template_export.py:48–66`; yine de göç `document->'voice'->>'voice'` varsa aynı kuralla çevirir) | — | — |
 
   Tablolar RLS + FORCE: göç kurum kurum `tenant_directory`'den yürür (emsal `0076_english_tool_names.py:7–8`).
@@ -83,7 +83,7 @@ dize sabitindeki yol dahil; `backend`, `evals`, `infra` altındaki bütün `*.py
 - **`.claude` başvuruları (sürüm 3 taraması):** `public-api-engineer.md:163` `catalog/voices/varsayilan.yaml` yolu
   (`test_paths_exist` denetler; V3 yeniden adlandırınca yol aynı commit'te güncellenir); `public-api-engineer.md:161–168`
   ve `voice-engineer.md:126–128` DZ6'yı "geçmedi / DZ6 planı olmadan değiştirme" diye anlatır (A2);
-  "Hata kodu değişiklikleri" adı: `planner.md:106`, `public-api-engineer.md:32,111,123`, `review-format/SKILL.md:87`
+  "Hata kodu değişiklikleri" adı: `planner.md:106`, `public-api-engineer.md:3,32,111,123`, `review-format/SKILL.md:87`
   (X1'de, metin A1'de onaylı).
 - **Backend test tüketicileri, sahibiyle (tasarım kaydı bulgu 5; `git grep` değerler):**
 
@@ -230,7 +230,7 @@ kopyasını silmiş; bu kalmış.
 | Webhook işçisinin rol daralması | elle `db-roles.toml`; import grafiğini daraltmak | Grafiği daraltmak (teslimci ayrı dosya, açık parametreler); dosya türetilir |
 | Kurum sözleşme testlerinin yalıtımı | test sırasını sabitlemek (`pytest-order`, yığında yok); `tests/db`'ye temizlik; sözleşme Postgres tarafına kendi kurumları | Kendi kurumları (`tests/contracts/conftest.py`): iki takımın verisi ayrışır, sıraya bağlı değil |
 | DZ6 değer göçü | okumada eşleme (eski → yeni, kalıcı geçiş kodu); veriyi göçle yeniden yazmak (DZ5 12a emsali, bakım penceresi ADR-096) | Göçle yeniden yazmak; okumada kalıcı eşleme yok. Dış istekteki eski ses kimliği bir sürüm eşanlamlı (§15 kaydıyla; K1) |
-| Göçte parmak izi ve bağlı özetler | değerlendirmeyi / bekleyen istekleri bayat bırakmak (0076 emsali); göçte yeniden hesaplamak (`modules.studio.contract.fingerprint`, `hisar_core.digest`, emsal 0036) | Yeniden hesaplamak; sürüm sütunu, değerlendirme özeti, değerlendirme taslağı ve bekleyen dört göz özetleri, yalnızca saklı değer eski tanımdan hesaplanana tam eşitse (K1, K7) |
+| Göçte parmak izi ve bağlı özetler | değerlendirmeyi / bekleyen istekleri bayat bırakmak (0076 emsali); göçte yeniden hesaplamak (`modules.studio.contract.fingerprint`, `modules.platform.contract.digest`, emsal 0036) | Yeniden hesaplamak; sürüm sütunu, değerlendirme özeti, değerlendirme taslağı ve bekleyen dört göz özetleri, yalnızca saklı değer eski tanımdan hesaplanana tam eşitse (K1, K7) |
 
 ## Tasarım
 
@@ -284,7 +284,7 @@ kopyasını silmiş; bu kalmış.
    - `eval_runs.fingerprint` eşlemeye göre; `eval_runs.draft.definition.voice.voice` yeniden yazılır;
    - **K7:** bekleyen (`status = 'pending'`) `assistant_publish` isteklerinin `fingerprint`'i eşlemeye göre;
      `task_autonomy` isteklerinde `payload.version` eşlemeye göre ve `fingerprint` yeniden kurulan `frozen`'ın
-     `hisar_core.digest` özetine — yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse;
+     `modules.platform.contract.digest` özetine (`task_autonomy.py`'nin kullandığı işlev) — yalnızca saklı değer eski `frozen`'dan hesaplanana tam eşitse;
    - `catalog_template_versions.document->'voice'->>'voice'` varsa aynı çeviri (bugün yazan kod yok);
    - `audit_log` (iş kanıtı) **dokunulmaz** (ADR-099 madde 5);
    - downgrade ters eşler (aynı kurallarla).
@@ -374,7 +374,7 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 | # | Sahip | İş | Dosyalar | Kabul |
 |---|---|---|---|---|
 | A0 | yönetici | TL karar kaydı (yönetici kapanış yetkisi, TL'nin sözüyle) | `docs/denetim/2026-11-25-tl-karar-son-kapanis.md` (taslak § "Ek: TL karar kaydı taslağı"; metni yönetici yazar) | A1'den önce commit'li; A1 bu kayda atıf verir |
-| A1 | planner taslağı → TL commit'i | § "Anayasa / ADR etkisi" (`SON-anayasa.md` sürüm 2, § 1–12; § 10e / 10f'nin `lib/roles.ts` cümleleri F0'da, § 10g X1'de) | `docs/ANAYASA.md`, `docs/adr/README.md` (ADR-099, ADR-095 notu, ADR-094 ek 10–11, ADR-098 ek 5), `.claude/skills/team-workflow/SKILL.md`, `.claude/skills/frontend-gates/SKILL.md`, `.claude/agents/auditor.md`, `docs/denetim/README.md` (adlandırma; yönetici uygular) | TL onaylı commit; denetmen anayasa incelemesi UYGUN (tasarım kapısıyla aynı tur). **A1'den önce yönetici kapanış kararı, hat sonu reviewer, `TL istisnası:` ve db-roles kalemi kullanılmaz** |
+| A1 | planner taslağı → TL commit'i | § "Anayasa / ADR etkisi" (`SON-anayasa.md` sürüm 3, § 1–12; § 10e / 10f'nin `lib/roles.ts` cümleleri F0'da, § 10g X1'de) | `docs/ANAYASA.md`, `docs/adr/README.md` (ADR-099, ADR-095 notu, ADR-094 ek 10–11, ADR-098 ek 5), `.claude/skills/team-workflow/SKILL.md`, `.claude/skills/frontend-gates/SKILL.md`, `.claude/agents/auditor.md`, `docs/denetim/README.md` (adlandırma; yönetici uygular) | TL onaylı commit; denetmen anayasa incelemesi UYGUN (tasarım kapısıyla aynı tur). **A1'den önce yönetici kapanış kararı, hat sonu reviewer, `TL istisnası:` ve db-roles kalemi kullanılmaz** |
 | A2 | planner taslağı → TL commit'i | Kapanış metinleri (`SON-anayasa.md` § A2): §15 giriş paragrafı ve §15.32 sayıları, `public-api-engineer.md:161–168`, `voice-engineer.md:126–128`, ADR-094 ek 10 kapanış notu | aynı taslağın § "A2" bölümü (A1'le birlikte onaylı metin) | Hatlar bittikten sonra, teslim kapısından önce; metin A1'de onaylananla harfiyen aynı (yalnızca ölçülen sayılar doldurulur) |
 
 ### Hat P — platform-engineer
@@ -444,7 +444,7 @@ K3 kararıyla bölme yok (390–394 satırlık beş dosya yerinde kalır).
 | O3 | devops | Bakım penceresi işareti (V3'ten önce) | `infra/host/maintenance-required` | Tek satır gerekçe ("SON/DZ6 değer göçleri"); `tests/test_update_plan.py` yeşil |
 | O4 | devops | Arq belge düzeltmesi (Bugün § 9) | `docs/01-mimari.md`, `docs/04-yerel-gelistirme.md`, `docs/11-kisitlar.md`, `docs/18-hesaplar-ve-parolalar.md`, `docs/03-api-sozlesmesi.md:760–763` (platform-engineer danışılır: değerlendirme paragrafı) | Her düzeltilen cümlenin kaynağı (dosya:satır) commit iletisinde; `git grep -n -i "\barq\b" -- docs/0*.md docs/1[18]*.md` yalnızca tarihçe satırları |
 | O5 | devops | Çalışma kopyası ve dal (commit'siz, O4'ten sonra; TL "dalı sonra") | `git worktree remove .claude/worktrees/silly-goldstine-f7e11f`, `git branch -D claude/silly-goldstine-f7e11f` | Rapor (girmemiş commit a0aa388b'nin içeriği O4'e alındı) → silme; `git worktree list` yalnızca ana kopya. İzlenmeyen `evals/reports/2026-10-16-harness.md`, `hazir-sesler/` dokunulmaz |
-| X1 | public-api-engineer | DZ6 duyurusu (V4 ve V4'ün reviewer incelemesinden sonra) | docs/03 › `### Dış sözleşme değişiklikleri` (bölüm adı ve DZ6 satırları), `/v1/audio/*` bölümleri, örnek istemci (`voice="default"`); bölüm adını anan `.claude` satırları: `planner.md:106`, `public-api-engineer.md:32,111,123`, `review-format/SKILL.md:87` (metin `SON-anayasa.md` § 10g'de onaylı; iletide `Anayasa metni:` satırı) | Her değişen dış değer tabloda (eski → yeni, uç, geçiş: "istekte bir sürüm eşanlamlı" / "yanıtta hemen"); örnek istemci yeni değerle |
+| X1 | public-api-engineer | DZ6 duyurusu (V4 ve V4'ün reviewer incelemesinden sonra) | docs/03 › `### Dış sözleşme değişiklikleri` (bölüm adı ve DZ6 satırları), `/v1/audio/*` bölümleri, örnek istemci (`voice="default"`); bölüm adını anan `.claude` satırları: `planner.md:106`, `public-api-engineer.md:3,32,111,123`, `review-format/SKILL.md:87` (metin `SON-anayasa.md` § 10g'de onaylı; iletide `Anayasa metni:` satırı) | Her değişen dış değer tabloda (eski → yeni, uç, geçiş: "istekte bir sürüm eşanlamlı" / "yanıtta hemen"); örnek istemci yeni değerle |
 
 ### K3 kararı (bölme yok)
 
@@ -504,7 +504,7 @@ Hatlar bitince ─► A2 ─► reviewer toplu (hat başına) ─► teslim kap�
   adımlar (G1, F0, F4a, P6, V3) başlamaz. `[r]` = sahipler arası zincir noktası: reviewer bağımlı adım başlamadan
   inceler (İlke).
 
-## Anayasa / ADR etkisi (metin `docs/planlar/SON-anayasa.md`, sürüm 2)
+## Anayasa / ADR etkisi (metin `docs/planlar/SON-anayasa.md`, sürüm 3)
 
 A1 (TL onaylı tek commit; A0 kaydından sonra):
 1. **ADR-098 ek 5** — (1) yönetici kapanış kararı: TL'nin sözüyle yazılı yetki, tanım, sınırlar (§6 hazır çözüm seçimi,
@@ -691,8 +691,8 @@ doldurulur):
 ```markdown
 # TL kararı — SON: yönetici kapanış yetkisi ve hat sonu reviewer (2026-11-25)
 
-- Plan: `docs/planlar/SON.md` (sürüm 3 ve onu izleyen TL onaylı sürümler); kural: ADR-098 ek 5 madde 1–2
-  (`docs/planlar/SON-anayasa.md` sürüm 2, A1).
+- Plan: `docs/planlar/SON.md` (sürüm 4 ve onu izleyen TL onaylı sürümler); kural: ADR-098 ek 5 madde 1–2
+  (`docs/planlar/SON-anayasa.md` sürüm 3, A1).
 - TL'nin sözü (aynen): "<TL'nin 2026-11-25 sözü: davranışı değiştirmeyen kapanış kararlarını yönetici verir; reviewer
   hat sonunda toplu inceler>"
 - Kapsam: yalnızca SON planı. Yürürlük: A1 commit'inden sonra; öncesinde kullanılmaz.
@@ -703,4 +703,14 @@ doldurulur):
   `Yönetici kararı: docs/denetim/<kayıt>.md`.
 - Reviewer: hat sonunda toplu; sahipler arası zincir noktalarında (SON › İlke) bağımlı adımdan önce.
 ```
+
+## Sürüm 3 → 4
+
+2. tur kayıtları (`docs/denetim/2026-11-25-son-v3-tasarim.md`, `docs/denetim/2026-11-25-son-anayasa-incelemesi-2.md`,
+ikisi de ŞARTLI UYGUN) iki tek satırlık şart bıraktı:
+
+| Şart | Karşılığı |
+|---|---|
+| `.claude/agents/public-api-engineer.md:3` ("docs/03 › Hata kodu değişiklikleri") X1'e ve § 10g'ye girsin | Bugün § 1 `.claude` başvuruları ve X1 dosya listesi `public-api-engineer.md:3,32,111,123`; `SON-anayasa.md` § 10g yeni madde, "değişmez" cümlesi silindi |
+| Görev otonomisi özetinin işlevi `modules.platform.contract.digest` | Bugün § 1 "Parmak izi kapsamı" tablosu (görev otonomisi satırı), D1 madde 4, Hazır çözüm notu satırı |
 
