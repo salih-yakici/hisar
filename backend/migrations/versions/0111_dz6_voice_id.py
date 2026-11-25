@@ -184,7 +184,7 @@ def _translate(source: str, target: str) -> None:
                       SET document = jsonb_set(document, '{{voice,voice}}', to_jsonb('{target}'::text))
                     WHERE document->'voice'->>'voice' = '{source}'""")
     if kept:
-        log.info("studio.dz6_voice_prints_kept", extra={"count": kept})   # eski tanımdan hesaplanmamış sürüm özeti
+        log.warning("studio.dz6_voice_prints_kept", extra={"count": kept})   # eski tanımdan hesaplanmamış özet
 
 
 def upgrade() -> None:

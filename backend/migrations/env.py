@@ -4,8 +4,12 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from hisar_core.config import get_settings
+from hisar_core.log import configure_logging
 
 config = context.config
+# Göçlerin kendi kayıtları (ör. 0111 sayıları) servislerle aynı JSON biçiminde stdout'a (§4.3); alembic.ini'deki
+# [loggers] bölümü kullanılmaz (fileConfig çağrılmıyor)
+configure_logging("migrations")
 
 
 def _url() -> str:

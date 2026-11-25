@@ -6,6 +6,7 @@ değerlendirme araması aynı koşuyu bulur (ii), bekleyen yayın ve görev oton
 ses kimliği açıkça `varsayilan` yazılmış tanımdan (göçten önceki kod varsayılanı). Test sonunda şema head'de, satırlar
 silinir."""
 import json
+import subprocess
 import uuid
 
 import pytest
@@ -19,7 +20,7 @@ from modules.platform.contract import digest
 from modules.studio.adapters.pg_assistants import PgAssistantRepository
 from modules.studio.contract import Definition, fingerprint
 from modules.voice.contract import DEFAULT_VOICE
-from tests.fixtures.db import _alembic
+from tests.fixtures.db import BACKEND, _alembic, _url
 
 OLD = "varsayilan"                       # göçten önceki ses kimliği (kod varsayılanı)
 CUSTOM = "7f0e2c1a"                      # kurum sesi kimliği: göç dokunmaz
@@ -36,6 +37,13 @@ def _old_print(definition: dict, collections: list) -> str:
     """Göçten önceki kodun hesapladığı özet: ses kimliği boşsa ya da yoksa kod varsayılanı `varsayilan`."""
     voice = {**definition["voice"], "voice": definition["voice"].get("voice") or OLD}
     return fingerprint(Definition.from_dict({**definition, "voice": voice}), collections)
+
+
+def _upgrade_events(pg) -> list[dict]:
+    """0110 → 0111, göç sürecinin stdout'undaki JSON kayıtları (env.py servislerle aynı log kurulumunu yapar)."""
+    out = subprocess.run(["uv", "run", "alembic", "-x", f"url={_url(pg, 'owner')}", "upgrade", "0111"], cwd=BACKEND,
+                         check=True, capture_output=True, text=True).stdout
+    return [json.loads(line) for line in out.splitlines() if line.startswith("{")]
 
 
 async def _run(engine, tenant, sql: str, **params):
@@ -171,7 +179,10 @@ async def test_voice_id_and_dependent_prints_migrated_and_downgraded(migrated, o
         await owner_engine.dispose()
         await app_engine.dispose()
 
-        _alembic(migrated, "upgrade", "0111")
+        events = _upgrade_events(migrated)
+        kept = [e for e in events if e["event"] == "studio.dz6_voice_prints_kept"]               # (iv) sayı loglanır
+        assert len(kept) == 1 and kept[0]["level"] == "warning" and kept[0]["count"] >= len(seeded)
+        assert kept[0]["service"] == "migrations" and set(kept[0]) >= {"ts", "logger"}
         for tenant, s in seeded.items():                                         # bütün kurumlarda (RLS + FORCE)
             ids, after = s["assistants"], await _snapshot(owner_engine, tenant, s)
             a, b, c, d = [await _record(app_engine, tenant, ids[k]) for k in ("voiced", "keyless", "custom", "stale")]

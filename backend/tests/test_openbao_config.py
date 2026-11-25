@@ -203,13 +203,11 @@ def test_db_roles_file_matches_code():
     assert ROLES_FILE.read_text(encoding="utf-8") == render_toml(derive()), "python -m scripts.db_roles toml"
 
 
-def test_ops_api_roles_cover_its_cli_entry():
-    """SON P2: ops-api'nin aracı (`apps.ops_api.cli`) web süreciyle aynı kullanıcıda koşar; türetilen küme iki girişin
-    birleşimidir."""
-    from scripts.db_roles import derive, modules_of, reachable
-    from tests.test_modules import table_owners
-    files = reachable("apps.ops_api.main") | reachable("apps.ops_api.cli")
-    assert derive()["ops-api"] == sorted(modules_of(files, table_owners()))
+def test_ops_api_derivation_walks_its_cli_entry():
+    """SON P2: ops-api'nin aracı (`apps.ops_api.cli`) web süreciyle aynı kullanıcıda koşar; türetme ikisini de yürür
+    (birleşim kuralı aşağıdaki testte)."""
+    from scripts.db_roles import ENTRIES
+    assert {"apps.ops_api.main", "apps.ops_api.cli"} <= set(ENTRIES["ops-api"])
 
 
 def test_process_modules_are_the_union_of_its_entries():
