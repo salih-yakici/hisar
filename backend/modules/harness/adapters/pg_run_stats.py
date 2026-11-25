@@ -3,7 +3,7 @@
 önizleme koşuları (channel = 'eval' / 'preview') sağlık ölçülerine girmez."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -25,17 +25,16 @@ class PgAssistantRunRepository:
     def __init__(self, session: AsyncSession, tenant_id: UUID) -> None:
         self._s, self._t = session, tenant_id
 
-    def _p(self, start: date, end: date, slug: str | None = None, timezone: str | None = None,
-           **extra: object) -> dict[str, Any]:
-        """Gün = kurumun günü (`timezone`, IANA; BK D3); verilmezse UTC günü (geçiş, BK adım 15'te kalkar). Sınırlar
-        saat dilimli zaman olarak gider: düz `date` verilirse sürücü onu sürecin yerel saat dilimine göre çevirir ve
-        aralık makineye göre kayar."""
-        zone = ZoneInfo(timezone) if timezone else UTC
+    def _p(self, start: date, end: date, slug: str | None = None, *, timezone: str, **extra: object) -> dict[str, Any]:
+        """Gün = kurumun günü (`timezone`, IANA; BK D3): aralık sınırı ve günlük gruplama aynı dilimde. Sınırlar saat
+        dilimli zaman olarak gider: düz `date` verilirse sürücü onu sürecin yerel saat dilimine göre çevirir ve aralık
+        makineye göre kayar."""
+        zone = ZoneInfo(timezone)
         return {"t": self._t, "s": datetime.combine(start, time.min, zone),
                 "e": datetime.combine(end + timedelta(days=1), time.min, zone), "a": slug, **extra}
 
     async def per_assistant(self, start: date, end: date, slug: str | None = None, *,
-                            timezone: str | None = None) -> list[dict[str, Any]]:
+                            timezone: str) -> list[dict[str, Any]]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, count(*) AS runs,
                    count(*) FILTER (WHERE outcome = 'answered') AS answered,
@@ -46,20 +45,19 @@ class PgAssistantRunRepository:
                    round(avg(context_tokens) FILTER (WHERE context_tokens > 0))::int AS avg_context_tokens,
                    count(*) FILTER (WHERE history_dropped > 0) AS windowed
               FROM runs WHERE {_RANGE}
-             GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end, slug, timezone))
+             GROUP BY assistant_slug ORDER BY runs DESC"""), self._p(start, end, slug, timezone=timezone))
         return [dict(m) for m in rows.mappings()]
 
     async def daily(self, start: date, end: date, slug: str | None = None, *,
-                    timezone: str | None = None) -> list[dict[str, Any]]:
+                    timezone: str) -> list[dict[str, Any]]:
         """Asistan × gün (Analitik ısı haritası, ADR-038 eki): çağrı, hata, bulamadım, p95."""
-        day = "(started_at AT TIME ZONE :tz)::date" if timezone else "(started_at AT TIME ZONE 'UTC')::date"
         rows = await self._s.execute(text(f"""
-            SELECT assistant_slug, {day} AS day, count(*) AS runs,
+            SELECT assistant_slug, (started_at AT TIME ZONE :tz)::date AS day, count(*) AS runs,
                    count(*) FILTER (WHERE outcome = 'error') AS errors,
                    count(*) FILTER (WHERE outcome = 'not_found') AS not_found,
                    round(percentile_cont(0.95) WITHIN GROUP (ORDER BY duration_ms))::int AS p95_ms
               FROM runs WHERE {_RANGE}
-             GROUP BY 1, 2 ORDER BY 1, 2"""), {**self._p(start, end, slug, timezone), "tz": timezone})
+             GROUP BY 1, 2 ORDER BY 1, 2"""), {**self._p(start, end, slug, timezone=timezone), "tz": timezone})
         return [dict(m) for m in rows.mappings()]
 
     async def activity(self, start: date, end: date, timezone: str, slug: str | None = None) -> list[dict[str, Any]]:
@@ -69,46 +67,45 @@ class PgAssistantRunRepository:
             SELECT extract(isodow FROM started_at AT TIME ZONE :tz)::int AS dow,
                    extract(hour FROM started_at AT TIME ZONE :tz)::int AS hour, count(*) AS runs
               FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""),
-            {**self._p(start, end, slug, timezone), "tz": timezone})
+            {**self._p(start, end, slug, timezone=timezone), "tz": timezone})
         return [dict(m) for m in rows.mappings()]
 
     async def channels_daily(self, start: date, end: date, slug: str | None = None, *,
-                             timezone: str | None = None) -> list[dict[str, Any]]:
+                             timezone: str) -> list[dict[str, Any]]:
         """Gün × kanal (portal, api, task, voice, embed …): Analitik "kullanım nereden geliyor"."""
-        day = "(started_at AT TIME ZONE :tz)::date" if timezone else "(started_at AT TIME ZONE 'UTC')::date"
         rows = await self._s.execute(text(f"""
-            SELECT {day} AS day, channel, count(*) AS runs
+            SELECT (started_at AT TIME ZONE :tz)::date AS day, channel, count(*) AS runs
               FROM runs WHERE {_RANGE} GROUP BY 1, 2 ORDER BY 1, 2"""),
-            {**self._p(start, end, slug, timezone), "tz": timezone})
+            {**self._p(start, end, slug, timezone=timezone), "tz": timezone})
         return [dict(m) for m in rows.mappings()]
 
     async def errors_by_category(self, start: date, end: date, slug: str | None = None, *,
-                                 timezone: str | None = None) -> list[dict[str, Any]]:
+                                 timezone: str) -> list[dict[str, Any]]:
         rows = await self._s.execute(text(f"""
             SELECT assistant_slug, error_category, count(*) AS n FROM runs
              WHERE {_RANGE} AND outcome = 'error' GROUP BY assistant_slug, error_category"""),
-            self._p(start, end, slug, timezone))
+            self._p(start, end, slug, timezone=timezone))
         return [dict(m) for m in rows.mappings()]
 
     async def guard_blocks(self, start: date, end: date, slug: str | None = None, *,
-                           timezone: str | None = None) -> list[dict[str, Any]]:
+                           timezone: str) -> list[dict[str, Any]]:
         rows = await self._s.execute(text(f"""
             SELECT coalesce(guard_rule, 'word') AS rule, count(*) AS n FROM runs
              WHERE {_RANGE} AND error_category = 'guard' GROUP BY 1 ORDER BY n DESC"""),
-            self._p(start, end, slug, timezone))
+            self._p(start, end, slug, timezone=timezone))
         return [dict(m) for m in rows.mappings()]
 
     async def reliability(self, start: date, end: date, slug: str | None = None, *,
-                          timezone: str | None = None) -> list[dict[str, Any]]:
+                          timezone: str) -> list[dict[str, Any]]:
         """DG: ajan katmanının yakalayıp yeniden denediği sorunlar (koşu izindeki `retry` olayları, neden başına)."""
         rows = await self._s.execute(text(f"""
             SELECT e->>'reason' AS reason, count(*) AS n FROM runs, jsonb_array_elements(timeline) e
              WHERE {_RANGE} AND e->>'k' = 'retry' AND e ? 'reason' GROUP BY 1 ORDER BY n DESC"""),
-            self._p(start, end, slug, timezone))
+            self._p(start, end, slug, timezone=timezone))
         return [dict(m) for m in rows.mappings()]
 
     async def connections(self, start: date, end: date, slug: str | None = None, *,
-                          timezone: str | None = None) -> list[dict[str, Any]]:
+                          timezone: str) -> list[dict[str, Any]]:
         """MCP adımları: bağlantı adı = 'mcp:' ile '/' arası (araç adı ayrılır)."""
         rows = await self._s.execute(text(f"""
             SELECT split_part(substr(c->>'tool', 5), '/', 1) AS connection,
@@ -119,19 +116,19 @@ class PgAssistantRunRepository:
                    count(*) FILTER (WHERE c->>'error' = 'timeout') AS timeout
               FROM runs r, jsonb_array_elements(r.tool_calls) AS c
              WHERE {_RANGE.replace('tenant_id', 'r.tenant_id')} AND c->>'tool' LIKE 'mcp:%'
-             GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end, slug, timezone))
+             GROUP BY 1 ORDER BY calls DESC"""), self._p(start, end, slug, timezone=timezone))
         return [dict(m) for m in rows.mappings()]
 
     async def recent_errors(self, start: date, end: date, limit: int, slug: str | None = None, *,
-                            timezone: str | None = None) -> list[dict[str, Any]]:
+                            timezone: str) -> list[dict[str, Any]]:
         rows = await self._s.execute(text(f"""
             SELECT id, started_at, assistant_slug, error_code, error_category, guard_rule, request_id
               FROM runs WHERE {_RANGE} AND outcome = 'error'
-             ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, timezone, n=limit))
+             ORDER BY started_at DESC LIMIT :n"""), self._p(start, end, slug, timezone=timezone, n=limit))
         return [dict(m) for m in rows.mappings()]
 
     async def end_users(self, start: date, end: date, limit: int, *,
-                        timezone: str | None = None) -> list[dict[str, Any]]:
+                        timezone: str) -> list[dict[str, Any]]:
         """Son kullanıcı kırılımı (H20 adım 8d): API koşuları, kimlik başına koşu ve token; en çok kullanan önce."""
         rows = await self._s.execute(text("""
             SELECT end_user, count(*) AS runs, sum(prompt_tokens)::int AS prompt_tokens,
@@ -144,7 +141,7 @@ class PgAssistantRunRepository:
         return [dict(m) for m in rows.mappings()]
 
     async def users(self, start: date, end: date, limit: int, *,
-                    timezone: str | None = None) -> list[dict[str, Any]]:
+                    timezone: str) -> list[dict[str, Any]]:
         """Portal üyesi kırılımı (KK): kişi başına koşu, token, hata, asistan sayısı; en çok kullanan önce."""
         rows = await self._s.execute(text("""
             SELECT user_subject, count(*) AS runs, sum(prompt_tokens)::int AS prompt_tokens,
@@ -157,7 +154,7 @@ class PgAssistantRunRepository:
             self._p(start, end, timezone=timezone, n=limit))
         return [dict(m) for m in rows.mappings()]
 
-    async def value(self, start: date, end: date, *, timezone: str | None = None) -> list[dict[str, Any]]:
+    async def value(self, start: date, end: date, *, timezone: str) -> list[dict[str, Any]]:
         """Değer raporu (KK-C): asistan başına tamamlanan iş (cevaplanan koşu; onaya duran ilk yarı sayılmaz, devamı
         sayılır), görev koşusu ve kullanan kişi. Değerlendirme ve önizleme iş değildir."""
         rows = await self._s.execute(text(f"""
@@ -180,7 +177,7 @@ class PgAssistantRunRepository:
     # --- koşu izi (ADR-050) ---------------------------------------------------------------------------------
     async def list_runs(self, start: date, end: date, slug: str | None, channel: str | None, finish: str | None,
                         limit: int, before: datetime | None = None, *,
-                        timezone: str | None = None) -> list[dict[str, Any]]:
+                        timezone: str) -> list[dict[str, Any]]:
         """Koşu listesi (değerlendirme ve önizleme dahil; kanal süzgeciyle). İçerik yok."""
         rows = await self._s.execute(text(f"""
             SELECT {_RUN_COLS} FROM runs
@@ -191,7 +188,7 @@ class PgAssistantRunRepository:
                                                                 ELSE outcome END) = :f)
                AND (CAST(:b AS timestamptz) IS NULL OR started_at < :b)
              ORDER BY started_at DESC LIMIT :n"""),
-            self._p(start, end, slug, timezone, c=channel, f=finish, b=before, n=limit))
+            self._p(start, end, slug, timezone=timezone, c=channel, f=finish, b=before, n=limit))
         return [dict(m) for m in rows.mappings()]
 
     async def get_run(self, run_id: UUID) -> dict[str, Any] | None:

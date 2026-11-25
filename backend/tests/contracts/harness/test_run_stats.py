@@ -142,26 +142,26 @@ async def test_summaries(seeded):
     e = exp["acme"]
     async with tables(side, side.acme) as t:
         runs: RunStats = t.runs
-        assert _ours(await runs.per_assistant(START, END), s, s2) == e["per_assistant"]      # en çok koşan önce
-        assert await runs.per_assistant(START, END, s) == e["per_assistant"][:1]
-        assert _ours(await runs.daily(START, END), s, s2) == e["daily"]
-        assert await runs.daily(START, END, s2) == e["daily"][1:]
+        assert _ours(await runs.per_assistant(START, END, timezone=TZ), s, s2) == e["per_assistant"]      # en çok koşan önce
+        assert await runs.per_assistant(START, END, s, timezone=TZ) == e["per_assistant"][:1]
+        assert _ours(await runs.daily(START, END, timezone=TZ), s, s2) == e["daily"]
+        assert await runs.daily(START, END, s2, timezone=TZ) == e["daily"][1:]
         assert await runs.activity(START, END, TZ, s) == e["activity"]
-        assert await runs.channels_daily(START, END, s) == e["channels"]
-        assert _ours(await runs.errors_by_category(START, END), s, s2) == e["categories"]
-        assert await runs.errors_by_category(START, END, s2) == []
-        assert await runs.guard_blocks(START, END, s) == e["guards"]
-        assert await runs.reliability(START, END, s) == e["reliability"]
-        assert await runs.connections(START, END, s) == e["connections"]
-        assert await runs.recent_errors(START, END, 10, s) == e["recent"]
-        assert await runs.recent_errors(START, END, 10, s2) == []
-        value = sorted(_ours(await runs.value(START, END), s, s2), key=lambda r: r["assistant_slug"])
+        assert await runs.channels_daily(START, END, s, timezone=TZ) == e["channels"]
+        assert _ours(await runs.errors_by_category(START, END, timezone=TZ), s, s2) == e["categories"]
+        assert await runs.errors_by_category(START, END, s2, timezone=TZ) == []
+        assert await runs.guard_blocks(START, END, s, timezone=TZ) == e["guards"]
+        assert await runs.reliability(START, END, s, timezone=TZ) == e["reliability"]
+        assert await runs.connections(START, END, s, timezone=TZ) == e["connections"]
+        assert await runs.recent_errors(START, END, 10, s, timezone=TZ) == e["recent"]
+        assert await runs.recent_errors(START, END, 10, s2, timezone=TZ) == []
+        value = sorted(_ours(await runs.value(START, END, timezone=TZ), s, s2), key=lambda r: r["assistant_slug"])
         assert value == sorted(e["value"], key=lambda r: r["assistant_slug"])
         if not side.fake:                                     # sahte hazır satırı süzmez (bkz. dosya başı)
             yesterday = TODAY - timedelta(days=1)
-            assert _ours(await runs.per_assistant(yesterday, yesterday), s, s2) == []
+            assert _ours(await runs.per_assistant(yesterday, yesterday, timezone=TZ), s, s2) == []
             assert await runs.activity(START, END, TZ, s2) == [{"dow": TODAY.isoweekday(), "hour": 15, "runs": 1}]
-            assert await runs.guard_blocks(START, END, s2) == []
+            assert await runs.guard_blocks(START, END, s2, timezone=TZ) == []
             assert await runs.activity(START, END, "UTC", s) == [{"dow": TODAY.isoweekday(), "hour": 12, "runs": 2}]
 
 
@@ -169,8 +169,8 @@ async def test_people_and_tokens(seeded):
     side, exp, _s, _s2, user, end_user, _ids = seeded
     e = exp["acme"]
     async with tables(side, side.acme) as t:
-        assert [r for r in await t.runs.end_users(START, END, 500) if r["end_user"] == end_user] == e["end_users"]
-        assert [r for r in await t.runs.users(START, END, 500) if r["user_subject"] == user] == e["users"]
+        assert [r for r in await t.runs.end_users(START, END, 500, timezone=TZ) if r["end_user"] == end_user] == e["end_users"]
+        assert [r for r in await t.runs.users(START, END, 500, timezone=TZ) if r["user_subject"] == user] == e["users"]
         assert await t.runs.tokens_since(BASE - timedelta(hours=1), user) == {user: 17}
         assert (await t.runs.tokens_since(BASE - timedelta(hours=1)))[user] == 17
         assert await t.runs.tokens_since(BASE - timedelta(hours=1), f"yok-{user}") == {}
@@ -189,21 +189,21 @@ async def test_run_list_and_trace(seeded):
 
     async with tables(side, side.acme) as t:
         runs: RunStats = t.runs
-        listed = await runs.list_runs(START, END, s, None, None, 10)
+        listed = await runs.list_runs(START, END, s, None, None, 10, timezone=TZ)
         assert [r["id"] for r in listed] == [i4, i2, i1]                    # değerlendirme dahil, en yeni önce
         assert cols(listed) == cols([rows[i4], rows[i2], rows[i1]])
         if not side.fake:
             assert set(listed[0]) == set(RUN_COLS)
-        assert [r["id"] for r in await runs.list_runs(START, END, s, "api", None, 10)] == [i2]
-        assert [r["id"] for r in await runs.list_runs(START, END, s, None, "error", 10)] == [i2]
-        assert [r["id"] for r in await runs.list_runs(START, END, s, None, None, 1)] == [i4]
+        assert [r["id"] for r in await runs.list_runs(START, END, s, "api", None, 10, timezone=TZ)] == [i2]
+        assert [r["id"] for r in await runs.list_runs(START, END, s, None, "error", 10, timezone=TZ)] == [i2]
+        assert [r["id"] for r in await runs.list_runs(START, END, s, None, None, 1, timezone=TZ)] == [i4]
         assert [r["id"] for r in await runs.list_runs(START, END, s, None, None, 10, before=BASE + timedelta(
-            minutes=1))] == [i1]
-        assert [r["id"] for r in await runs.list_runs(START, END, s2, None, None, 10)] == [i3]
+            minutes=1), timezone=TZ)] == [i1]
+        assert [r["id"] for r in await runs.list_runs(START, END, s2, None, None, 10, timezone=TZ)] == [i3]
         assert await runs.get_run(i1) == rows[i1]
         assert await runs.get_run(uuid4()) is None
     async with tables(side, side.globex) as t:
-        assert [r["id"] for r in await t.runs.list_runs(START, END, s, None, None, 10)] == ids["globex"]
+        assert [r["id"] for r in await t.runs.list_runs(START, END, s, None, None, 10, timezone=TZ)] == ids["globex"]
         assert await t.runs.get_run(i1) is None
 
 
@@ -248,16 +248,6 @@ async def test_tenant_day_is_consistent_across_midnight(midnight):
     assert sum(r["runs"] for r in channels) == 1 and [r["day"] for r in channels] == [day]
     assert [r["done"] for r in value] == [1]
     assert [r["started_at"] for r in listed] == [late]
-
-
-# BK adım 15'te silinir
-async def test_without_timezone_the_day_is_utc(midnight):
-    """Geçiş (B8 genişlet): dilim verilmezse UTC günü — iki koşu da D'de; sonuç `timezone="UTC"` ile aynı."""
-    side, slug, day, _late = midnight
-    async with tables(side, side.acme) as t:
-        runs: RunStats = t.runs
-        assert await runs.per_assistant(day, day, slug) == await runs.per_assistant(day, day, slug, timezone="UTC")
-        assert sum(r["runs"] for r in await runs.daily(day, day, slug)) == 2
 
 
 async def test_dated_methods_accept_timezone(scope):

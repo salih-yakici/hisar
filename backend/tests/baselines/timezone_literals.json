@@ -1,6 +1,1 @@
-{
-  "modules/harness/adapters/pg_run_stats.py": {
-    "PgAssistantRunRepository.channels_daily \"AT TIME ZONE 'UTC'\"": 1,
-    "PgAssistantRunRepository.daily \"AT TIME ZONE 'UTC'\"": 1
-  }
-}
+{}
