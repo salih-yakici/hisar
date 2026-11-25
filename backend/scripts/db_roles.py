@@ -17,6 +17,7 @@ from __future__ import annotations
 import ast
 import re
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 from hisar_core.durable import APP_ROLE
@@ -102,10 +103,11 @@ def modules_of(files: set[Path], owners: dict[str, str]) -> set[str]:
     return used
 
 
-def derive() -> dict[str, list[str]]:
+def derive(processes: Mapping[str, tuple[str, ...]] = ENTRIES) -> dict[str, list[str]]:
+    """Süreç → modül kümesi; sürecin bütün giriş noktalarından ulaşılan dosyaların birleşimi."""
     owners = table_owners()
     return {proc: sorted(modules_of({f for entry in entries for f in reachable(entry)}, owners))
-            for proc, entries in ENTRIES.items()}
+            for proc, entries in processes.items()}
 
 
 def render_toml(processes: dict[str, list[str]]) -> str:

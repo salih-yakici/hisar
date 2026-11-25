@@ -212,16 +212,15 @@ def test_ops_api_roles_cover_its_cli_entry():
     assert derive()["ops-api"] == sorted(modules_of(files, table_owners()))
 
 
-def test_module_reached_only_from_ops_cli_gets_its_role(monkeypatch):
-    """Yalnızca araçtan ulaşılan modül de ops-api'nin rolüne girer (örnek: araç portal-api grafiğini yürür)."""
-    import scripts.db_roles as db_roles
+def test_process_modules_are_the_union_of_its_entries():
+    """Sürecin rolü bütün giriş noktalarından ulaşılan modülleri kapsar (ops-api web süreci + araç deseni)."""
+    from scripts.db_roles import derive, modules_of, reachable
     from tests.test_modules import table_owners
-    walk, owners = db_roles.reachable, table_owners()
-    portal = db_roles.modules_of(walk("apps.portal_api.main"), owners)
-    assert portal - db_roles.modules_of(walk("apps.ops_api.main"), owners)      # web sürecinde olmayan modül var
-    monkeypatch.setattr(db_roles, "reachable",
-                        lambda entry: walk("apps.portal_api.main" if entry == "apps.ops_api.cli" else entry))
-    assert portal <= set(db_roles.derive()["ops-api"])
+    owners = table_owners()
+    first, second = (modules_of(reachable(e), owners) for e in ("apps.ops_api.main", "apps.portal_api.main"))
+    assert second - first                                 # ikinci giriş ilkinde olmayan modül getirir
+    union = derive({"x": ("apps.ops_api.main", "apps.portal_api.main")})["x"]
+    assert union == sorted(first | second)
 
 
 def test_app_secrets_live_only_in_the_vault_and_are_never_regenerated():
