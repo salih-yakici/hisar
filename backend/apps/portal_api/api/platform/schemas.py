@@ -5,7 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps.portal_api.api.schemas import GuardrailAction, OutModel, SsoConfigOut
+from apps.portal_api.api.schemas import GuardrailAction, OutModel
+from apps.shared.api.schemas import SsoConfigOut
 from hisar_core.identity import Role
 from modules.platform.contract import (
     GROUP_PATH_MAX,

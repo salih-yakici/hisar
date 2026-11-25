@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, Request
 
 from apps.portal_api.api.platform.schemas import SignupIn, SignupOut
-from apps.portal_api.api.platform.security import client_ip, current_session
+from apps.portal_api.api.platform.security import current_session
 from apps.portal_api.wiring.platform import get_signup_service
+from apps.shared.http import client_ip
 from modules.platform.domain.session import SessionData
 from modules.platform.services.signup import SignupService
 

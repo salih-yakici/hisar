@@ -43,7 +43,7 @@ sonraki isteğe sızar. Değeri SQL metnine gömmek enjeksiyondur.
 _SET_TENANT = text("SELECT set_config('app.tenant_id', :t, true)")
 ```
 
-Oturumu kendin açma: portal bileşimi `backend/apps/portal_api/wiring/transaction.py::PgTenantScope` tek
+Oturumu kendin açma: bileşim (portal-api, ops-api) `backend/apps/shared/wiring/transaction.py::PgTenantScope` tek
 `tenant_session` içinde modül birimlerini kurar; servis `async with self._scope(actor.tenant_id) as uow:` ile girer.
 
 ## Hat 2 — uygulama süzgeci

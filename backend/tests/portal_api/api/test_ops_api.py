@@ -87,7 +87,7 @@ def parts():
 @pytest.fixture
 async def client(parts, monkeypatch):
     from apps.ops_api import dependencies as deps
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "test")
@@ -109,8 +109,8 @@ async def client(parts, monkeypatch):
     pricing = PricingService(catalog(INFRA_DIR / "models.toml", "ollama"), FakeModelPriceLog(), FakeModelDeployments())
     app.state.test_pricing = pricing
     from apps.ops_api.views.health import OpsHealthService
-    from apps.portal_api.views.assistant_health import HealthThresholds
-    from apps.portal_api.views.assistant_health_service import AssistantHealthService
+    from apps.shared.views.assistant_health import HealthThresholds
+    from apps.shared.views.assistant_health_service import AssistantHealthService
     health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
     from hisar_core.limits import load_defaults, load_hints
     from modules.platform.services.ops_limits import OpsLimitsService
@@ -353,7 +353,7 @@ async def test_billing_sets_customer_price_and_list_unit_team_budget(client, par
 
 
 async def test_tools_come_from_config_and_only_http(client, parts, monkeypatch):
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     _, _, idp, _ = parts
     assert (await client.get("/ops/tools")).status_code == 401

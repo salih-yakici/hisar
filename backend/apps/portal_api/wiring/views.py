@@ -8,14 +8,11 @@ from apps.portal_api.dependencies import (
     get_assistant_gateway,
     get_chat_key_store,
     get_embed_session_store,
-    get_model_catalog,
     get_rate_limiter,
     get_sandbox_files,
     get_scope,
     get_usage_source,
-    usage_model_label,
 )
-from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.embed_service import EmbedService
 from apps.portal_api.views.ports import EmbedSessionStore
@@ -23,7 +20,9 @@ from apps.portal_api.views.run_trace_service import RunTraceService
 from apps.portal_api.views.usage_patterns import UsagePatternsService
 from apps.portal_api.views.usage_service import UsageService
 from apps.portal_api.views.value_service import ValueService
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.views.assistant_health_service import AssistantHealthService
+from apps.shared.wiring.catalog import get_model_catalog, usage_model_label
+from apps.shared.wiring.transaction import PgTenantScope
 from modules.conversations.contract import AssistantGateway
 from modules.platform.ports import (
     ApiKeyGateway,

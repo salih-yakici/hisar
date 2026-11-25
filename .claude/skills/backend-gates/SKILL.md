@@ -91,7 +91,7 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
 | `hisar_core.crypto.Crypto`, `hisar_core.vault.Secrets` | Şifreleme ve sır kasası portları (§7.4, §7.16) |
 | `hisar_core.text.slugify`, `hisar_core.json_values.as_object`, `hisar_core.digest.canonical_digest` | Kısa ad, tipli JSON daraltma, kanonik özet |
 | `hisar_core.headers`, `hisar_core.processes` | `x-hisar-*` başlıkları ve DBOS süreç adları tek yerde |
-| `backend/apps/portal_api/api/schemas.py::OutModel.of` | Çıkış şeması: görünümden `from_attributes`; yalnızca değişen alan açık |
+| `backend/apps/shared/api/schemas.py::OutModel.of` | Çıkış şeması: görünümden `from_attributes`; yalnızca değişen alan açık (portal yönlendiricileri `apps/portal_api/api/schemas.py`'den alır; o modül kalıcı yeniden dışa aktarır, BK İlke › tek istisna) |
 | `backend/apps/portal_api/api/schemas.py::Page`, `backend/apps/portal_api/api/schemas.py::page` | Sayfalama bağımlılığı |
 | `modules.<m>.contract` | Başka modüle tek yol (B2): Protocol, veri tipi, olay, değer kümesi `StrEnum`'u |
 

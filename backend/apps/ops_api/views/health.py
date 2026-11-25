@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
-from apps.portal_api.views.assistant_health import (
+from apps.shared.views.assistant_health import (
     HealthReport,
     HealthThresholds,
     OpsAssistantHealth,
@@ -12,7 +12,7 @@ from apps.portal_api.views.assistant_health import (
     name_of,
     ops_sort_key,
 )
-from apps.portal_api.views.assistant_health_service import AssistantHealthService
+from apps.shared.views.assistant_health_service import AssistantHealthService
 from hisar_core.errors import AppError
 from modules.platform.ports import OpsDirectory
 

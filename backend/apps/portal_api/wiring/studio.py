@@ -2,8 +2,9 @@
 `apps/portal_api/dependencies.py`'de."""
 from fastapi import Depends, Request
 
-from apps.portal_api.dependencies import assistant_roles, get_model_catalog, get_scope
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.portal_api.dependencies import get_scope
+from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.studio.adapters.avatar_image import normalize_avatar

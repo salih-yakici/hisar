@@ -34,6 +34,7 @@ from apps.ops_api.api.schemas import (
     OpsTenantOut,
     OpsToolOut,
 )
+from apps.ops_api.config import get_ops_settings
 from apps.ops_api.dependencies import (
     get_ops_auth_service,
     get_ops_capacity,
@@ -45,11 +46,10 @@ from apps.ops_api.dependencies import (
 )
 from apps.ops_api.views.capacity import OpsCapacityService
 from apps.ops_api.views.health import PERIODS, OpsHealthService
-from apps.portal_api.api.platform.security import client_ip, cookie_name
-from apps.portal_api.api.platform.sso import config_out
-from apps.portal_api.api.schemas import AssistantHealthReportOut, LogoutOut, NamedUsageOut, UsageDayOut
-from apps.portal_api.api.views.usage import health_report_out, metrics_out
-from apps.portal_api.config import get_ops_settings
+from apps.shared.api.schemas import AssistantHealthReportOut, LogoutOut, NamedUsageOut, UsageDayOut
+from apps.shared.api.sso import config_out
+from apps.shared.api.usage import health_report_out, metrics_out
+from apps.shared.http import client_ip, cookie_name
 from hisar_core.errors import AppError
 from modules.inference.contract import ModelPrice, PriceChange, Pricing
 from modules.platform.contract import TenantStatus

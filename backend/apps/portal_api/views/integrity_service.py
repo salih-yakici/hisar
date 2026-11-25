@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from apps.portal_api.views.ports import ViewScope
+from apps.shared.views.ports import ViewScope
 from hisar_core import metrics
 from modules.platform.ports import TenantDirectory
 

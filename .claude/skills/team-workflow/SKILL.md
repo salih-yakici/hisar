@@ -46,7 +46,7 @@ kapalı listesi.
 | `docs/planlar/` | planner | — |
 | docs/03 dış API bölümleri, örnek istemciler | public-api-engineer | yüzeyin sahibi |
 
-**`apps/portal_api` ve `apps/ops_api` (dosya düzeyinde):**
+**`apps/portal_api`, `apps/ops_api` ve `apps/shared`:**
 
 | Yol | Sahip | Danışılan / onay |
 |---|---|---|
@@ -57,9 +57,10 @@ kapalı listesi.
 | `backend/apps/portal_api/api/voice`, `backend/apps/portal_api/wiring/voice.py` | voice-engineer | — |
 | `backend/apps/portal_api/api/views/embed.py`, `backend/apps/portal_api/embed_static` | public-api-engineer | platform-engineer |
 | Süreç kökü `backend/apps/portal_api/{__init__,main,config,dependencies,cli}.py` | platform-engineer | — |
-| Ortak `backend/apps/portal_api/api/{__init__,health,schemas,uploads}.py`, `backend/apps/portal_api/api/views/{__init__,overview,schemas,usage}.py`, `backend/apps/portal_api/wiring/{__init__,events,jobs,transaction,views}.py` | platform-engineer | ilgili modül sahibi |
+| Ortak `backend/apps/portal_api/api/{__init__,schemas,uploads}.py`, `backend/apps/portal_api/api/views/{__init__,overview,schemas,usage}.py`, `backend/apps/portal_api/wiring/{__init__,events,jobs,transaction,views}.py` | platform-engineer | ilgili modül sahibi |
 | Bileşim görünümleri ve adaptörleri `backend/apps/portal_api/{views,adapters}` | platform-engineer | ilgili modül sahibi; `views/embed.py`, `views/embed_service.py` için public-api-engineer |
 | `backend/apps/ops_api/{__init__,main,config,dependencies,cli}.py`, `backend/apps/ops_api/{api,commands,views}` | platform-engineer | ilgili modül sahibi (ör. `api/voice_lexicon.py` → voice-engineer) |
+| Ortak bileşim paketi `backend/apps/shared` (süreç değil, ADR-069 ek 1) | platform-engineer | ilgili modül sahibi |
 
 **Kuralla belirlenen sahip:** `backend/migrations` → göçü yazan modül sahibi (aşağıda göç başı); `backend/scripts` →
 betiğin modülünün sahibi; `backend/tests/modules/<m>` ve `backend/tests/contracts/<m>` → modül sahibi;

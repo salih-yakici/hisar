@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
 from apps.ops_api.commands.jobs import run_jobs_command
 from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
-from apps.ops_api.config import get_operator_settings
+from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import (
     WORKFLOW_CLASSES,
     build_guardrail_sync,
@@ -41,12 +41,12 @@ from apps.ops_api.dependencies import (
     build_package_publisher,
     build_provisioning,
 )
-from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
-from apps.portal_api.api.studio.template_export import render
-from apps.portal_api.config import OpsSettings, get_ops_settings, get_portal_settings
-from apps.portal_api.dependencies import assistant_roles, get_model_catalog, tenant_scope
-from apps.portal_api.views.eval_setup_service import EvalSetupService
-from apps.portal_api.wiring.jobs import build_model_reconciler
+from apps.ops_api.views.eval_setup_service import EvalSetupService
+from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
+from apps.shared.api.templates import render
+from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
+from apps.shared.wiring.jobs import build_model_reconciler
+from apps.shared.wiring.transaction import tenant_scope
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
@@ -118,7 +118,7 @@ def _corpus() -> list[tuple[str, bytes]]:
 
 async def _eval_setup(args: argparse.Namespace) -> int:
     """Portalın kendi servisleriyle (bağlama burada, main.py gibi); portal-api konteynerinin ortamıyla."""
-    s = get_portal_settings()
+    s = get_ops_settings()
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     entry = await PgTenantDirectory(sessions).by_org_alias(args.slug)
@@ -196,7 +196,7 @@ async def _package_publish(args: argparse.Namespace) -> int:
 # operatör kimliği ve gerekçeyle. Asistan verilmezse kurumun asistanları listelenir.
 async def assistant_export(tenant_slug: str, assistant_slug: str | None, reason: str, version: int | None,
                            out_dir: Path, operator: str) -> int:
-    s = get_portal_settings()
+    s = get_ops_settings()
     engine = make_engine()
     try:
         sessions = async_sessionmaker(engine, expire_on_commit=False)

@@ -12,7 +12,8 @@ from apps.portal_api.api.conversations.schemas import (
     PortalChatIn,
 )
 from apps.portal_api.api.schemas import OutModel
-from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, Environment, IssueKind, IssueTarget, RetrievalMode
+from apps.shared.api.templates import DefinitionIO
+from modules.studio.contract import Environment, IssueKind, IssueTarget
 
 
 class GeneralAssistantIn(BaseModel):
@@ -35,75 +36,6 @@ class GeneralAssistantOut(OutModel):
     instructions: str                 # kurumun talimatı (temel talimatın ardına eklenir)
     changed_by: str | None
     changed_at: datetime | None
-
-
-class DefinitionIO(OutModel):
-    model: str = Field(min_length=1, max_length=40)        # rol; izinli olanlar GET /models (H18)
-    system_prompt: str = Field(min_length=1)    # üst sınır kurumun kısıtı (assistant_prompt_max_chars), serviste
-    tools: list[str] = Field(max_length=10)
-    temperature: float = Field(default=0.2, ge=0, le=1)
-    output_format: Literal["markdown", "text"] = "markdown"
-    max_tool_calls: int = Field(default=8, ge=1, le=64)
-    skills: list[str] = Field(default_factory=list[str], max_length=100)    # kurumun sınırı `skills_per_assistant`
-    mcp: list[str] = Field(default_factory=list[str], max_length=100)   # bağlantı kısa adları; sınır mcp_per_assistant
-    stream: bool = True                                           # cevap yazıldıkça aksın
-    mcp_write: bool = False                                       # onaylı yazma (ADR-040)
-    code_exec: bool = False                                       # kod çalıştırma, sandbox (ADR-042)
-    api_write: Literal["off", "approve", "auto"] = "off"           # API'de yazma (ADR-046)
-    api_auto_tools: list[str] = Field(default_factory=list[str])       # auto: onaysız çalışan yazma araçları
-    delegates: list["DelegateIO"] = Field(default_factory=list["DelegateIO"], max_length=5)   # alt asistanlar (ADR-047)
-    code_network: bool = False                                    # sandbox'tan izin listesine HTTPS (ADR-053)
-    planning: bool = False                                        # otonom görevde uzun işte plan (OT O4)
-    subtasks: bool = False
-    plan_approval: bool = False
-    user_memory: bool = False                                     # kullanıcı belleği (AM5)
-    assistant_memory: bool = False                                # asistan belleği (AM5)
-    task_memory: bool = False                                     # otonom görevde görev belleği (OT O4)
-    browser: bool = False                                         # web tarayıcısı (TA, ADR-078)
-    browser_read_only: bool = False                               # tarayıcıda yalnızca adres açma ve okuma
-    voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
-    retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE        # doküman araması kipi (RM)
-
-
-class VoiceChannelIO(OutModel):
-    """Ses kanalı (SES S6, ADR-089): sesli görüşmede ses, karşılama, araya girme, sessizlik, süre, insana aktarma."""
-    voice: str = Field(default="varsayilan", min_length=1, max_length=40)   # hazır ses ya da kurum sesinin UUID'si
-    greeting: str = Field(default="", max_length=300)
-    interruptions: bool = True
-    silence_s: int = Field(default=20, ge=5, le=120)
-    max_minutes: int = Field(default=10, ge=1, le=30)
-    handoff: str = Field(default="", max_length=300)
-    checklist: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=10)  # S6b
-    filler: bool = True             # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri)
-    silence_check: bool = True      # sessizlikte önce sor, sürerse vedalaşıp kapat
-    filler_after_s: float = Field(default=2.0, ge=0, le=10, multiple_of=0.5)   # ara cümle bu süre cevap yoksa
-
-
-class DelegateIO(OutModel):
-    """Alt asistan: kurumun yayınlanmış başka bir asistanı; `when` modele ne zaman soracağını söyler."""
-    assistant: str = Field(min_length=3, max_length=50)
-    when: str = Field(min_length=1, max_length=300)
-
-
-class EvaluationOut(OutModel):
-    passed: int
-    total: int
-    date: str
-
-
-class TemplateOut(OutModel):
-    slug: str
-    version: int
-    name: str
-    description: str
-    document_types: list[str]
-    example_questions: list[str]
-    verified: bool
-    evaluation: EvaluationOut | None
-    definition: DefinitionIO
-    category: str = "Genel"         # şablon seçiminde süzgeç
-    task_prompt: str = ""           # görev oluşturulurken önerilen istek (GK)
-    published_at: datetime | None = None    # operatörün yayımladığı şablon (SK): "yeni" rozeti
 
 
 class _AssistantCard(OutModel):
@@ -182,7 +114,7 @@ class VersionSkillOut(OutModel):
 
 class AssistantVersionDetailOut(AssistantVersionOut):
     skills: list[VersionSkillOut] = []          # sürüme kopyalanmış skill'ler (ADR-045)
-    definition: "DefinitionIO"
+    definition: DefinitionIO
     collection_ids: list[UUID]
 
 

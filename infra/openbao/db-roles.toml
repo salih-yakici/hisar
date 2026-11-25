@@ -4,7 +4,7 @@
 
 [processes]
 portal-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
-ops-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
+ops-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "studio", "voice"]
 agent-service = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
 runs-worker = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
 webhook-worker = ["harness", "marketplace", "platform", "studio"]

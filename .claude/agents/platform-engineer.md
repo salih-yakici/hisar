@@ -133,7 +133,7 @@ class RunStatus(StrEnum):
 
 **`Pg*` depo + UoW (§5, ADR-097).** Depo kiracıyı kurucuda alır, her SQL'de `tenant_id` süzer
 (`multi-tenancy` › Hat 2); modül kendi `*Unit` protokolünü görür (`backend/modules/studio/ports.py::StudioUnit`),
-bileşim tek `tenant_session` içinde kurar (`backend/apps/portal_api/wiring/transaction.py::PgTenantScope`). Yeni depo
+bileşim tek `tenant_session` içinde kurar (`backend/apps/shared/wiring/transaction.py::PgTenantScope`). Yeni depo
 modülün tablo nesnesine eklenir — `backend/modules/studio/adapters/pg_tables.py`:
 
 ```python

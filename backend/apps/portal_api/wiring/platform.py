@@ -7,7 +7,6 @@ from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
-    AppState,
     get_api_key_gateway,
     get_directory,
     get_guardrail_gateway,
@@ -20,13 +19,14 @@ from apps.portal_api.dependencies import (
     get_scope,
     get_session_store,
     get_txt_resolver,
-    tenant_scope,
 )
 from apps.portal_api.wiring.connections import get_mcp_service, get_tool_rules_service
 from apps.portal_api.wiring.knowledge import get_collection_archive
 from apps.portal_api.wiring.studio import get_archive_service, get_publishing_service, get_skills_service
 from apps.portal_api.wiring.tasks import get_action_approvals, get_task_autonomy
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.http import cookie_name
+from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
+from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.connections.services.mcp_service import McpService
@@ -36,6 +36,7 @@ from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.platform.contract import ChangeRequest, Pack
+from modules.platform.domain.session import SessionData
 from modules.platform.ports import (
     ApiKeyGateway,
     GuardrailGateway,
@@ -66,6 +67,24 @@ from modules.platform.services.users import UsersService
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.publishing import AssistantPublishingService
 from modules.studio.services.skills import SkillsService
+
+_SESSION = "hisar_session"
+
+
+def session_cookie() -> str:
+    return cookie_name(_SESSION, secure=get_portal_settings().session_cookie_secure)
+
+
+def session_id(request: Request) -> str | None:
+    return request.cookies.get(session_cookie())
+
+
+async def current_session(request: Request, store: SessionStore = Depends(get_session_store)) -> SessionData:
+    sid = session_id(request)
+    data = await store.get(sid) if sid else None
+    if data is None:
+        raise AppError("not_authenticated", 401, "Giriş yapman gerekiyor")
+    return data
 
 
 def get_auth_service(

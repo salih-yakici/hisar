@@ -8,7 +8,8 @@ from typing import Any
 from uuid import UUID
 
 from apps.portal_api.views.embed import EmbedSession, clean_groups, clean_ttl, clean_visitor, new_token, token_digest
-from apps.portal_api.views.ports import EmbedSessionStore, ViewScope
+from apps.portal_api.views.ports import EmbedSessionStore
+from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit

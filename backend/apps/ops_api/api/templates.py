@@ -20,7 +20,7 @@ from apps.ops_api.api.schemas import (
     OpsTemplateWithdrawIn,
 )
 from apps.ops_api.dependencies import get_template_catalog
-from apps.portal_api.api.studio.assistants import template_out
+from apps.shared.api.templates import template_out
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from modules.platform.domain.session import SessionData

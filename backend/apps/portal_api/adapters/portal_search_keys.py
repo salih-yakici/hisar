@@ -3,7 +3,7 @@ anahtarıyla (platform `CallKeys`; portal sohbetiyle aynı anahtar, kullanıcı 
 takımına yazılır; sistem anahtarı kullanılmaz (K7a)."""
 from __future__ import annotations
 
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from modules.platform.contract import CallKeys, current_tenant

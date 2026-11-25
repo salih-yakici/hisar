@@ -9,7 +9,8 @@ from apps.portal_api.api.conversations.schemas import (
     ChatActionOut,
     ChatPendingActionOut,
 )
-from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, OutModel, UsageDayOut
+from apps.portal_api.api.schemas import OutModel
+from apps.shared.api.schemas import MetricsOut, NamedUsageOut, UsageDayOut
 from modules.harness.contract import Channel, RunOutcome
 from modules.studio.contract import Environment
 

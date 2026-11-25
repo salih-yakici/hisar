@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from apps.portal_api.api.conversations.schemas import ModelOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.dependencies import get_model_catalog
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.identity import Principal
 from modules.inference.contract import ModelCatalog
 

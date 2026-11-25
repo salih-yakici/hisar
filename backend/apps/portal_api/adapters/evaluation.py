@@ -7,7 +7,7 @@ from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.wiring.transaction import PgTenantScope, PgTenantUnitOfWork
+from apps.shared.wiring.transaction import PgTenantScope, PgTenantUnitOfWork
 from hisar_core.limits import Limit
 from modules.evaluation.contract import AssistantFacts
 

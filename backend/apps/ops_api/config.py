@@ -1,7 +1,12 @@
 """ops-api süreç ayarları (DZ4 adım 6): operatör kimliği ve operatör aracının HTTP istemcisi. Konsolun sırları
-`apps.portal_api.config.OpsSettings`'te."""
+`OpsSettings`'te (tanım BK adım 5'e kadar `apps.shared.config`'te)."""
 from functools import lru_cache
 
+# BK adım 5'te silinir
+from apps.shared.config import OpsSettings as OpsSettings
+
+# BK adım 5'te silinir
+from apps.shared.config import get_ops_settings as get_ops_settings
 from hisar_core.config import CoreSettings
 
 

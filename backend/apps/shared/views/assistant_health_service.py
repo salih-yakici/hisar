@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
-from apps.portal_api.views.assistant_health import (
+from apps.shared.views.assistant_health import (
     RECENT_ERRORS,
     AssistantHealth,
     ConnectionHealth,
@@ -15,7 +15,7 @@ from apps.portal_api.views.assistant_health import (
     Reliability,
     name_of,
 )
-from apps.portal_api.views.ports import ViewScope
+from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from modules.platform.contract import clean_range

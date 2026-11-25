@@ -3,17 +3,17 @@ Bileşim burada: kaynak sürüm studio'dan, bağlantıların katalog kartı adla
 studio domain'inde (saf), YAML'a çevirme bu katmanda (iç katmanlarda yaml yok)."""
 from uuid import UUID
 
-import yaml
 from fastapi import APIRouter, Depends, Request, Response
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.wiring.connections import get_mcp_service
 from apps.portal_api.wiring.studio import get_publishing_service
+from apps.shared.api.templates import render
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from modules.connections.contract import McpConnections
 from modules.studio.contract import AssistantPublishing
-from modules.studio.domain.template_export import TemplateExport, export_template
+from modules.studio.domain.template_export import export_template
 
 router = APIRouter()
 
@@ -35,13 +35,3 @@ async def template_export(assistant_id: UUID, request: Request, version: int | N
                              "Cache-Control": "no-store"})
 
 
-def render(out: TemplateExport) -> str:
-    head = ["# Hisar asistanından dışa aktarılan şablon. Kataloğa eklemeden önce gözden geçir (catalog/README.md):",
-            "#   talimatta kuruma özgü bilgi, açıklama, kategori, örnek sorular."]
-    if out.dropped:
-        head.append("# Dosyaya girmeyenler (kuruma özgü): "
-                    + ", ".join(f"{n} {kind}" for kind, n in out.dropped.items()))
-    if out.cards:
-        head.append("# önerilen bağlantılar: " + ", ".join(out.cards))
-    body = yaml.safe_dump(out.document, allow_unicode=True, sort_keys=False, width=110)
-    return "\n".join(head) + "\n" + body

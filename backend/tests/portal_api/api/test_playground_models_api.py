@@ -1,5 +1,5 @@
 """HTTP sözleşmesi: kurumun model listeleri (docs/03 › Playground modelleri, H18). Düz model sohbeti UX1'de kalktı."""
-from apps.portal_api.dependencies import get_model_catalog
+from apps.shared.wiring.catalog import get_model_catalog
 
 from .test_chat_api import _setup
 

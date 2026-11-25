@@ -1,22 +1,12 @@
 from dataclasses import asdict
 from datetime import date, datetime
-from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from apps.portal_api.api.harness.schemas import TaskLimitIn, TaskLimitResetIn
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.schemas import (
-    AssistantHealthReportOut,
-    AssistantInsightsOut,
-    EvalScoreOut,
-    HealthDayOut,
-    MetricsOut,
-    NamedUsageOut,
-    RatingDayOut,
-    UsageDayOut,
-)
+from apps.portal_api.api.schemas import AssistantInsightsOut, EvalScoreOut, RatingDayOut
 from apps.portal_api.api.views.schemas import (
     ActivityCellOut,
     ChannelDayOut,
@@ -34,8 +24,6 @@ from apps.portal_api.api.views.schemas import (
     ValueOut,
 )
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.views.assistant_health import HealthReport
-from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights import AssistantInsights
 from apps.portal_api.views.assistant_insights_service import AssistantInsightsService
 from apps.portal_api.views.run_trace_service import RunTraceService
@@ -51,19 +39,16 @@ from apps.portal_api.wiring.views import (
     get_usage_service,
     get_value_service,
 )
+from apps.shared.api.schemas import AssistantHealthReportOut, NamedUsageOut, UsageDayOut
+from apps.shared.api.usage import health_day, health_report_out, metrics_out
+from apps.shared.views.assistant_health_service import AssistantHealthService
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from modules.harness.services.task_limits import TaskLimitsService
-from modules.platform.contract import Metrics
 
 router = APIRouter()
-
-
-def metrics_out(m: Metrics) -> MetricsOut:
-    return MetricsOut.of(m, spend=round(m.spend, 4))
-
-
 _m = metrics_out
+
 
 
 @router.get("/usage", response_model=UsageOut)
@@ -182,17 +167,6 @@ async def assistant_health(start: date | None = None, end: date | None = None,
     return health_report_out(await svc.report(principal, start, end, date.today()))
 
 
-def health_report_out(r: HealthReport) -> AssistantHealthReportOut:
-    """Kurum yöneticisinin ve operatör konsolunun gördüğü aynı rapor (ADR-031/032)."""
-    return AssistantHealthReportOut.of(r, daily=[_health_day(d["assistant_slug"], d) for d in r.daily])
-
-
-def _health_day(slug: str, d: dict[str, Any]) -> HealthDayOut:
-    """Asistan × gün satırı (sorgu satırı; toplamlar sayıya)."""
-    return HealthDayOut(slug=slug, day=d["day"], runs=int(d["runs"]), errors=int(d["errors"]),
-                        not_found=int(d["not_found"]), p95_ms=int(d.get("p95_ms") or 0))
-
-
 def insights_out(r: AssistantInsights) -> AssistantInsightsOut:
     """Asistan detayı: `/assistants/{id}/insights` ve Analitik'in asistan görünümü (`/usage/assistants/{slug}`)."""
     return AssistantInsightsOut.of(
@@ -201,7 +175,7 @@ def insights_out(r: AssistantInsights) -> AssistantInsightsOut:
         evals=[EvalScoreOut.of(e, score=round(e.score, 4)) for e in r.evals],
         retention_days=get_portal_settings().assistant_run_retention_days,
         satisfaction_daily=[RatingDayOut(day=d, up=u, down=n) for d, u, n in r.ratings_daily],
-        health_daily=[_health_day(r.slug, d) for d in r.health_daily],
+        health_daily=[health_day(r.slug, d) for d in r.health_daily],
     )
 
 

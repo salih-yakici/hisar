@@ -6,8 +6,8 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from apps.portal_api.views.assistant_health import BUILTIN_NAMES
-from apps.portal_api.views.ports import ViewScope
+from apps.shared.views.assistant_health import BUILTIN_NAMES
+from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm

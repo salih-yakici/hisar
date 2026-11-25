@@ -7,11 +7,11 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.views.assistant_health import BUILTIN_NAMES
-from apps.portal_api.views.assistant_health_service import AssistantHealthService
 from apps.portal_api.views.assistant_insights import EVAL_HISTORY, AssistantInsights, EvalScore, QuestionTopic
-from apps.portal_api.views.ports import ViewScope
 from apps.portal_api.views.usage_service import assistant_tag
+from apps.shared.views.assistant_health import BUILTIN_NAMES
+from apps.shared.views.assistant_health_service import AssistantHealthService
+from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm

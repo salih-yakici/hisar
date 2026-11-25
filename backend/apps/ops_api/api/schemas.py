@@ -1,12 +1,12 @@
-"""ops router'larının şemaları (M6 adım 6; ortak olanlar `apps/portal_api/api/schemas.py`)."""
+"""ops router'larının şemaları (M6 adım 6; ortak olanlar `apps/shared/api/`)."""
 from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from apps.portal_api.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut
-from apps.portal_api.api.studio.schemas import TemplateOut
+from apps.shared.api.schemas import MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut
+from apps.shared.api.templates import TemplateOut
 from modules.inference.contract import ModelKind
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.sso import SsoLabel, SsoStatus

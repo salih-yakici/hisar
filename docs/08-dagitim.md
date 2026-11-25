@@ -140,7 +140,9 @@ Alt alan adları: `api.` → litellm + agent-service + gömme, `portal.` → por
 | (sandbox pod'ları) | `hisar-sandbox:2` + `hisar-sandboxd:v1.0.6` | kurumun namespace'inde, agent-sandbox şablonundan; gVisor (sunucu), ağ yok (izin listesi varsa yalnızca vekil), kök değil, salt okunur kök, CPU / bellek sınırı, süre claim'in ömrü |
 
 **Süreç paketleri (M6, ADR-069).** portal-api `apps/portal_api`, ops-api ve operatör CLI'ı `apps/ops_api`
-(`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri).
+(`python -m apps.ops_api.cli`, `infra/Makefile` hedefleri). İki bileşimin ortak kodu (ayar sınıfı, kiracı işlemi,
+model kataloğu, ortak şemalar, asistan sağlığı görünümü) `apps/shared` paketinde; süreç değildir, süreç paketini içe
+aktarmaz, imaj aynı (ADR-069 ek 1).
 
 **Operatör konsolu (ADR-029).** `ops-api` (aynı imaj, `uvicorn apps.ops_api.main:app`) yalnızca `OPS_HOST`
 üzerinden: `/` portal SPA'sı (`/ops`), `/api/ops/*` ve giriş uçları ops-api'ye; geri kalan `/api` 403.

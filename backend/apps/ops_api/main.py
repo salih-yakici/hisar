@@ -12,11 +12,10 @@ from fastapi import Depends, FastAPI
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from apps.ops_api.api import ops, templates, voice_lexicon, wait_phrases
-from apps.ops_api.config import get_operator_settings
+from apps.ops_api.config import get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import build_pricing
-from apps.portal_api.api import health
-from apps.portal_api.api.platform.security import require_csrf
-from apps.portal_api.config import get_ops_settings
+from apps.shared.api import health
+from apps.shared.http import csrf_guard
 from hisar_core import errors, metrics
 from hisar_core.config import docs_urls, required
 from hisar_core.db import make_engine
@@ -73,7 +72,7 @@ def create_ops_app(http_transport: httpx.AsyncBaseTransport | None = None, *, sy
             await app.state.app_engine.dispose()
             await app.state.ops_engine.dispose()
 
-    app = FastAPI(title="Hisar ops-api", lifespan=lifespan, dependencies=[Depends(require_csrf)],
+    app = FastAPI(title="Hisar ops-api", lifespan=lifespan, dependencies=[Depends(csrf_guard(frozenset[str](), ()))],
                   **docs_urls(expose=settings.expose_api_docs))
     errors.install(app, "ops-api", settings.metrics_port)
     app.include_router(health.router)

@@ -4,18 +4,10 @@ from fastapi import Depends, Request
 
 from apps.portal_api.adapters.evaluation import eval_scope
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import (
-    AppState,
-    get_assistant_gateway,
-    get_call_keys,
-    get_library,
-    get_model_catalog,
-    get_model_gateway,
-    get_scope,
-    tenant_scope,
-)
+from apps.portal_api.dependencies import get_assistant_gateway, get_call_keys, get_library, get_model_gateway, get_scope
 from apps.portal_api.wiring.conversations import chat_calls
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.catalog import get_model_catalog
+from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
 from hisar_core.archive import bounds_from
 from hisar_core.crypto import make_crypto
 from hisar_core.processes import PORTAL_APP

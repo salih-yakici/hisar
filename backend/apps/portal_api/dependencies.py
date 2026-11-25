@@ -1,20 +1,23 @@
 """Bağlama: port → adaptör. Somut sınıfları bilen tek yer (ANAYASA §4)."""
 import logging
-from collections.abc import Callable
-from types import SimpleNamespace
-from uuid import UUID
 
 import httpx
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from starlette.datastructures import State
 
 from apps.portal_api.adapters.http_service_probe import HttpServiceProbe
 from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
-from apps.portal_api.config import PortalSettings, get_portal_settings
+from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
-from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.config import PortalSettings
+
+# BK adım 5'te silinir
+from apps.shared.wiring.catalog import get_model_catalog as get_model_catalog
+from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
+from apps.shared.wiring.transaction import AppState, PgTenantScope
+
+# BK adım 5'te silinir
+from apps.shared.wiring.transaction import tenant_scope as tenant_scope
 from hisar_core.crypto import Crypto, make_crypto, make_signer
 from hisar_core.durable import DbosJobResults, DbosJobs
 from hisar_core.errors import AppError, Shared
@@ -26,31 +29,24 @@ from hisar_core.ratelimit import RedisRateLimiter
 from modules.connections.adapters.http_api_bridge import HttpApiBridge
 from modules.connections.adapters.http_oauth_server import HttpOAuthServer
 from modules.connections.adapters.litellm_mcp import LiteLLMMcp
-from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.connections.adapters.pg_tool_catalog import PgToolCatalog
 from modules.connections.adapters.redis_oauth_flows import RedisOAuthFlows
 from modules.connections.ports import ApiBridge, McpGateway, OAuthFlows, OAuthServer
 from modules.conversations.adapters.agent_client import AgentModelChatClient, AgentServiceClient
-from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import AssistantGateway, ModelGateway
-from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.harness.adapters.dbos_task_scheduler import DbosTaskScheduler
 from modules.harness.adapters.http_runs import HttpRuns
 from modules.harness.adapters.http_task_runs import HttpTaskRuns
-from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.adapters.pydantic_context_validator import PydanticContextValidator
 from modules.harness.ports import TaskRunStarter, TaskScheduler
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.dbos_ingest_queue import DbosIngestQueue
 from modules.knowledge.adapters.pg_library import PgLibrary
-from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.adapters.s3_raw import S3ObjectStore
 from modules.knowledge.contract import Library, SearchGateway
 from modules.knowledge.ports import IngestQueue, RawDocuments
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
-from modules.marketplace.adapters.pg_tables import PgMarketplaceTables
 from modules.marketplace.contract import Marketplace
 from modules.marketplace.services.catalog import MarketplaceService
 from modules.platform.adapters.call_keys import CallKeysAdapter
@@ -59,9 +55,7 @@ from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_guardrails import LiteLLMGuardrails
 from modules.platform.adapters.litellm_usage import LiteLLMUsage
-from modules.platform.adapters.pg_approvals import PgApprovals
 from modules.platform.adapters.pg_audit import PgAuditLog
-from modules.platform.adapters.pg_idempotency import PgIdempotency
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
@@ -69,7 +63,7 @@ from modules.platform.adapters.redis_sessions import RedisLoginStateStore, Redis
 from modules.platform.adapters.smtp_notifier import SmtpNotifier, SmtpSecurity
 from modules.platform.adapters.system_resolver import SystemResolver
 from modules.platform.adapters.system_txt_resolver import SystemTxtResolver
-from modules.platform.contract import CallKeys, model_labeler
+from modules.platform.contract import CallKeys
 from modules.platform.ports import (
     ApiKeyGateway,
     ChatKeyStore,
@@ -89,12 +83,8 @@ from modules.sandbox.adapters.pg_domains import PgDomainStore
 from modules.sandbox.adapters.s3_files import S3SandboxFiles
 from modules.sandbox.contract import SandboxDomains, SandboxFiles
 from modules.sandbox.services.domains import SandboxDomainsService
-from modules.studio.adapters.pg_tables import PgStudioTables
-from modules.voice.adapters.pg_tables import PgVoiceTables
 
 log = logging.getLogger("hisar.portal")
-# Süreç durumu: portal `app.state`; ops CLI ve betiklerde aynı adlı öznitelikler (SimpleNamespace)
-AppState = State | SimpleNamespace
 
 
 def get_identity_provider(request: Request) -> KeycloakIdentityProviders:
@@ -157,26 +147,6 @@ def get_rate_limiter(request: Request) -> RateLimiter:
 
 def get_directory(request: Request) -> TenantDirectory:
     return PgTenantDirectory(request.app.state.sessions)
-
-
-def assistant_roles(cat: ModelCatalog) -> Callable[[UUID], frozenset[str]]:
-    """Kiracı → asistanda / playground'da seçebileceği roller (inference `available_models`, H18)."""
-    return lambda tenant_id: frozenset(m.role for m in cat.available_models(tenant_id))
-
-
-def get_model_catalog() -> ModelCatalog:
-    """Rol → model adı (models.toml, ortamın arka ucu; ADR-026). Süreç başına bir kez okunur."""
-    s = get_portal_settings()
-    return catalog(s.models_file, s.model_backend)
-
-
-def tenant_scope(state: AppState) -> PgTenantScope:
-    """Portal'ın kiracı kapsamı: iş kuyruğu, denetim kaydı ve onay platform sözleşmesinden (HS) enjekte edilir."""
-    return PgTenantScope(state.sessions, state.limit_defaults, state.jobs_client, audit=PgAuditLog,
-                         approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
-                         knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
-                         conversations=PgConversationsTables, evals=PgEvalStore, marketplace=PgMarketplaceTables,
-                         voice=PgVoiceTables)
 
 
 def get_scope(request: Request) -> PgTenantScope:
@@ -370,14 +340,6 @@ def get_usage_source(request: Request) -> UsageSource:
 
 def get_txt_resolver() -> TxtResolver:
     return SystemTxtResolver()
-
-
-def usage_model_label(catalog: ModelCatalog):
-    """Bugünkü adlar (modeller + takma adlar) aynen; eski rol adı → rolün güncel adı (ADR-026 öncesi kayıtlar);
-    eski önekli ad → güncel ad (H18: bp → hisar)."""
-    current = {m.name for m in catalog.models.values()} | set(catalog.aliases.values())
-    roles = {role: catalog.name(role) for role in catalog.roles}
-    return model_labeler(current, roles, catalog.legacy_names())
 
 
 def get_service_probe(request: Request) -> ServiceProbe:

@@ -11,13 +11,7 @@ from datetime import date, datetime
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.views.assistant_health import (
-    AssistantHealth,
-    ConnectionHealth,
-    GuardBlocks,
-    RecentError,
-    Reliability,
-)
+from apps.shared.views.assistant_health import AssistantHealth, ConnectionHealth, GuardBlocks, RecentError, Reliability
 from modules.conversations.contract import Satisfaction
 from modules.platform.contract import DayUsage, Metrics
 

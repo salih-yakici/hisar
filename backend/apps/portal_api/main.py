@@ -6,7 +6,6 @@ from fastapi import Depends, FastAPI
 from prometheus_client import REGISTRY
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker
 
-from apps.portal_api.api import health
 from apps.portal_api.api.connections import mcp
 from apps.portal_api.api.conversations import conversations, general_chat, playground, question_insights
 from apps.portal_api.api.evaluation import evaluations
@@ -38,13 +37,15 @@ from apps.portal_api.api.voice import detect as voice_detect
 from apps.portal_api.api.voice import lexicon as voice_lexicon
 from apps.portal_api.api.voice import library as voice_library
 from apps.portal_api.api.voice import studio as voice_studio
-from apps.portal_api.config import PortalSettings, get_portal_settings
+from apps.portal_api.config import get_portal_settings
 from apps.portal_api.wiring.connections import build_provisioning, build_team_sync
 from apps.portal_api.wiring.evaluation import build_eval_runner
-from apps.portal_api.wiring.events import EVENTS_QUEUE
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES, build_schedules
 from apps.portal_api.wiring.platform import build_notifications
 from apps.portal_api.wiring.tasks import build_task_fire
+from apps.shared.api import health
+from apps.shared.config import PortalSettings
+from apps.shared.wiring.events import EVENTS_QUEUE
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls, required

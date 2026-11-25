@@ -9,8 +9,8 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from apps.portal_api.views.assistant_health import name_of
-from apps.portal_api.views.ports import ViewScope
+from apps.shared.views.assistant_health import name_of
+from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm

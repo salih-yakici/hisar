@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from apps.portal_api.adapters.evaluation import eval_scope
-from apps.portal_api.dependencies import get_model_catalog
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.identity import Role
 from modules.conversations.services.chat_calls import CallSender, ChatCalls
 from modules.evaluation.adapters.runs_assistant_probe import RunsAssistantProbe

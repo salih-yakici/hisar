@@ -19,7 +19,7 @@ DEAD = "http://127.0.0.1:9"                 # dinleyen yok: bağlantı hatası (
 
 
 def ops_settings():
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
     return get_ops_settings()
 
 

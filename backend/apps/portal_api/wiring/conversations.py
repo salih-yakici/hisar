@@ -6,17 +6,16 @@ from fastapi import Depends, Request
 
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
-    assistant_roles,
     get_assistant_gateway,
     get_call_keys,
-    get_model_catalog,
     get_model_gateway,
     get_rate_limiter,
     get_sandbox_files,
     get_scope,
 )
 from apps.portal_api.wiring.platform import storage_masker
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
+from apps.shared.wiring.transaction import PgTenantScope
 from modules.conversations.contract import AssistantGateway, ModelGateway
 from modules.conversations.services.attachments import AttachmentService
 from modules.conversations.services.chat import ChatService

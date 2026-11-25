@@ -18,7 +18,7 @@ async def test_usage_report_for_own_team_and_assistant_tags(client, idp, world, 
     assert usage.tag_calls == [[f"t:{t.id}:assistant:{s}" for s in ("document-assistant", "general-assistant",
                                                                     "ik-asistani")]]   # yalnızca kendi etiketleri
     assert len(body["daily"]) == 4 and body["totals"]["requests"] == 4 and body["totals"]["tokens"] == 50
-    from apps.portal_api.dependencies import get_model_catalog
+    from apps.shared.wiring.catalog import get_model_catalog
     assert body["by_model"][0]["name"] == get_model_catalog().name("strong")   # eski rol adı → güncel hisar- adı
     assert sorted((a["name"], a["ref"]) for a in body["by_assistant"]) == [
         ("Doküman asistanı", "document-assistant"), ("Genel asistan", "general-assistant"), ("İK Asistanı", "ik-asistani")]

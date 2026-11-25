@@ -64,7 +64,7 @@ class _Keys:
 
 @asynccontextmanager
 async def _live() -> AsyncIterator[httpx.AsyncClient]:
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     s = get_ops_settings()
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=30,

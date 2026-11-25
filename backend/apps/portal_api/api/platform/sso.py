@@ -4,19 +4,13 @@ from fastapi import APIRouter, Depends, Response
 
 from apps.portal_api.api.platform.schemas import SsoEnabledIn, SsoIn, SsoOut
 from apps.portal_api.api.platform.security import current_principal
-from apps.portal_api.api.schemas import SsoConfigOut
 from apps.portal_api.wiring.platform import get_sso_service
+from apps.shared.api.sso import config_out
 from hisar_core.identity import Principal
-from modules.platform.domain.sso import CLAIM_DEFAULTS, SsoConfig, status_label
+from modules.platform.domain.sso import CLAIM_DEFAULTS, status_label
 from modules.platform.services.sso import SsoService, SsoView
 
 router = APIRouter(prefix="/tenants/me/sso")
-
-
-def config_out(cfg: SsoConfig | None) -> SsoConfigOut | None:
-    if cfg is None:
-        return None
-    return SsoConfigOut.model_validate(cfg)
 
 
 def _out(view: SsoView) -> SsoOut:

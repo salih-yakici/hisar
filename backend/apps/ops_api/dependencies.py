@@ -14,14 +14,14 @@ from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.datastructures import State
 
+from apps.ops_api.config import get_ops_settings
 from apps.ops_api.views.capacity import OpsCapacityService
 from apps.ops_api.views.health import OpsHealthService
-from apps.portal_api.config import get_ops_settings
-from apps.portal_api.dependencies import usage_model_label
-from apps.portal_api.views.assistant_health import HealthThresholds
-from apps.portal_api.views.assistant_health_service import AssistantHealthService
-from apps.portal_api.wiring.jobs import build_guardrail_reconciler
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.views.assistant_health import HealthThresholds
+from apps.shared.views.assistant_health_service import AssistantHealthService
+from apps.shared.wiring.catalog import usage_model_label
+from apps.shared.wiring.jobs import build_guardrail_reconciler
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import required
 from hisar_core.crypto import make_signer

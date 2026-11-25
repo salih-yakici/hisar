@@ -5,17 +5,13 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 
 from apps.portal_api.api.platform.schemas import MeOut
-from apps.portal_api.api.platform.security import (
-    client_ip,
-    fresh_session,
-    login_cookie,
-    session_cookie,
-    session_id,
-)
-from apps.portal_api.api.schemas import LogoutOut
+from apps.portal_api.api.platform.security import fresh_session, login_cookie
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import get_features, get_model_catalog
-from apps.portal_api.wiring.platform import get_auth_service, get_me_service
+from apps.portal_api.dependencies import get_features
+from apps.portal_api.wiring.platform import get_auth_service, get_me_service, session_cookie, session_id
+from apps.shared.api.schemas import LogoutOut
+from apps.shared.http import client_ip
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.errors import AppError
 from hisar_core.permissions import expand
 from modules.platform.domain.session import SessionData

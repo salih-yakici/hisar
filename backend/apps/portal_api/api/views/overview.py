@@ -6,7 +6,7 @@ from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel
 from apps.portal_api.dependencies import get_scope, get_service_probe
 from apps.portal_api.views.ports import ServiceProbe
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 
