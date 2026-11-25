@@ -1,6 +1,6 @@
 # BK — Borç kapanışı: refactor tarafında kalan taban, sınır dosyası, lint ve ekran borçları tek planda kapanır
 
-**Durum: sürüm 5 (2026-11-25). Sürüm 4 @ 25a04139 UYGUN (`docs/denetim/2026-11-25-bk-v4-tasarim.md`). A1 taslağı (`docs/planlar/BK-anayasa-A1.md`) yazılırken plan dışı üç bulgu (B1–B3) çıktı; TL kararı K17 (2026-11-25): "Hepsi onay, tek tur (Önerilen)". Bulgular § "Sürüm 4 → 5" tablosunda işlendi; plan değiştiği için sürüm 4'ün kararı düştü (§10), denetmen tasarım kapısı (5. tur) bekliyor. Önceki sürümler: § "Sürüm 3 → 4", § "Sürüm 2 → 3", § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)"; K17 "Hepsi onay, tek tur (Önerilen)" (§ "TL kararları"). TL onayı (sürüm 5): — (plan commit'inde yazılır)
+**Durum: sürüm 6 (2026-11-25). Sürüm 5 @ 5d64ba53 UYGUN (`docs/denetim/2026-11-25-bk-v5-tasarim.md`); A1 anayasa incelemesi UYGUN (`docs/denetim/2026-11-25-bk-a1-anayasa-incelemesi.md`). Adım 3'te platform-engineer durdu: tüketici ölçümü planla birebir uyuştu, ama plan taşınan tanımların portal içi bağımlılıklarını (kapanış) saymamıştı. TL kararı K18 (2026-11-25): "Önerilerle sürüm 6 (Önerilen)". Kapanış § D1 › "Taşınan tanımların kapanışı" ve § "Sürüm 5 → 6"; TL kararı K19 (2026-11-25): "Evet, genel kural (Önerilen)" — kodu taşıyan / bölen her commit `.claude` örnek yolunu aynı commit'te günceller (A1 eki § 0); `.claude` çapa değişiklikleri A1 ekinde (`docs/planlar/BK-anayasa-A1-ek1.md`), anayasa incelemesi aynı turda. Plan değiştiği için sürüm 5'in kararı düşer (§10); denetmen tasarım kapısı (6. tur) bekliyor. Commit zamanlaması yöneticide (öteki hatlar sürüm 5 kaydıyla commit atıyor). Önceki sürümler: § "Sürüm 4 → 5" … § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)"; K17 "Hepsi onay, tek tur (Önerilen)"; K18 "Önerilerle sürüm 6 (Önerilen)"; K19 "Evet, genel kural (Önerilen)" (§ "TL kararları"). TL onayı (sürüm 6): — (plan commit'inde yazılır)
 
 - **Kaynak / TL isteği (aynen, 2026-11-25):** "refactor tarafında kalan eksikleri bitir" (RM ölçümü hariç). Yönetici
   notu: TL süreden şikâyetçi. Tek plan, tek tasarım kapısı ve adım başı commit isteniyor. TL'nin ek sorusu (aynen):
@@ -161,6 +161,25 @@ Boş tabanlar: domain / services, ruff `noqa` (DZ2 kuralları), `type_ignore`, S
 
   Aşama sonunda yeniden dışa aktarım kalmaz. **Yama değildir, çünkü** B8'in "ekle → taşı → kaldır" sırasıdır ve aynı
   aşamanın son adımında silinir; teslim kapısı bakar.
+
+  **Tek istisna (sürüm 6, K18): `OutModel` kalıcı yeniden dışa aktarım.**
+  - Tanım `apps/shared/api/schemas.py`'ye taşınır. `_Changed` da taşınır; yalnızca `OutModel.of` kullanıyor, tüketicisi
+    yok.
+  - `apps/portal_api/api/schemas.py` `OutModel`'i kalıcı olarak, açıkça yeniden dışa aktarır (`OutModel as OutModel`).
+    Yorum: `# portal API şemalarının ortak tabanı; tanım apps/shared (ADR-069 ek 1)`. "Silinir" işareti taşımaz.
+  - 23 tüketici değişmez (6 sahip: platform, integrations, agent, rag, voice; ölçüldü).
+
+  Gerekçe ve **yama değildir, çünkü:**
+  - `apps/portal_api/api/schemas.py` portal yönlendiricilerinin belgelenmiş ortak şema modülüdür (`Page`, `page`
+    orada kalır; `backend-gates` › Ortak yardımcılar). `OutModel` bu tabanın parçasıdır. Tanımın `apps/shared`'e
+    inmesinin tek nedeni ops-api'nin de aynı tabanı kullanmasıdır.
+  - Portal modülü kendi yönlendiricilerine bu tabanı vermeyi sürdürür. Bu bir geçiş kalıntısı değil, modülün kalıcı
+    yüzüdür.
+  - Hiçbir kuralı görünmez kılmaz: portaldan `apps.shared`'e içe aktarma süreçler arası sayılmaz (`arch_rules.py`
+    `processes()`). Taban ya da izin listesi değişmez. `tests/arch_rules.py` ve `test_architecture.py` aynı şeyi ölçmeye
+    devam eder.
+  - Alternatif: 23 dosyayı 6 sahibe dağıtıp yeni yola almak. Davranış ve kural kazancı yok, 6 adım daha. Reddedilir.
+  - Öteki taşımalardaki geçici dışa aktarımlar (`# BK adım 5'te silinir`) bu istisnaya girmez.
 - **Sınır dosyası hedefi:** bölünen her dosya ≤ 300 satır (bölünme sinyalinin altı). Yeni dosya da ≤ 300.
 - **Test:** davranış ölçülür, sabit tam dizi yok (EN2 3h dersi).
   - Taşıma adımlarında mevcut testler kanıttır.
@@ -186,16 +205,50 @@ Taşıma haritası (25 satırın her biri):
 |---|---|---|
 | `config.PortalSettings`, `get_portal_settings` | `apps/shared/config.py` (`PortalSettings` adı aynı). `get_portal_settings` portal'da kalır; ops `cli.py:121,199` `get_portal_settings()` yerine `get_ops_settings()` kullanır (`OpsSettings`, `PortalSettings`'in alt sınıfı; ops kapsayıcısı aynı ortamı okur, portal alanlarının değeri aynı) | ops: `main`, `dependencies`, `cli`, `api/ops` (5) |
 | `config.OpsSettings`, `get_ops_settings` | Son yer `apps/ops_api/config.py` (adım 5). Geçiş (sürüm 3–4): adım 3'te tanım `PortalSettings`'in yanına, `apps/shared/config.py`'ye geçer; `apps/ops_api/config.py` ve (4e'ye kadar test-engineer tüketicileri için) `apps/portal_api/config.py` onu açıkça yeniden dışa aktarır; tüketiciler adım 3 / 4e'de `apps.ops_api.config`'ten alır. Portal paketinde `get_ops_settings` adım 5'ten itibaren geçmez; `_OPS_FILES` boşalır (5b) | ↑ |
-| `api.platform.security.{cookie_name, client_ip, require_csrf}` | `apps/shared/http.py`. CSRF muaf yolları parametre olur: `csrf_guard(exempt, prefixes)`. Portal kendi listesini verir, ops boş liste. Ölçüldü: ops'ta muaf listesindeki yollardan hiçbiri yok, davranış aynı | `api/ops` (1), `main` (1) |
+| `api.platform.security.{cookie_name, client_ip, require_csrf, _SAFE_METHODS}` | `apps/shared/http.py` (sürüm 6 kapanışı: `_SAFE_METHODS` da; `_CSRF_EXEMPT` ve `_CSRF_EXEMPT_PREFIXES` portalda kalır, `csrf_guard`'a parametre). CSRF muaf yolları parametre olur: `csrf_guard(exempt, prefixes)`. Portal kendi listesini verir, ops boş liste. Ölçüldü: ops'ta muaf listesindeki yollardan hiçbiri yok, davranış aynı | `api/ops` (1), `main` (1) |
 | `api.health.router` | `apps/shared/api/health.py` | `main` (1) |
-| `api.schemas.{MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut, AssistantHealthReportOut, LogoutOut}` | `apps/shared/api/schemas.py` (yalnızca bu altı şema ve bağımlıları; portal `api/schemas.py` geri kalanı tutar ve buradan içe aktarır) | `api/ops`, `api/schemas` (2) |
-| `api.views.usage.{health_report_out, metrics_out}` | `apps/shared/api/usage.py` | `api/ops` (1) |
+| `api.schemas.{MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut, AssistantHealthReportOut, LogoutOut}`; kapanış (sürüm 6): `AssistantHealthOut`, `ConnectionHealthOut`, `GuardBlocksOut`, `HealthDayOut`, `RecentErrorOut`, `ReliabilityOut`, `OutModel`, `_Changed` | `apps/shared/api/schemas.py`. Portal `api/schemas.py` geri kalanı (`Page`, `page` …) tutar, `OutModel`'i kalıcı yeniden dışa aktarır (İlke › tek istisna). OpenAPI bileşen adları değişmez | `api/ops`, `api/schemas` (2) |
+| `api.views.usage.{health_report_out, metrics_out}` ve yardımcısı `_health_day` (sürüm 6) | `apps/shared/api/usage.py` | `api/ops` (1) |
 | `api.platform.sso.config_out` | `apps/shared/api/sso.py` | `api/ops` (1) |
-| `api.studio.schemas.TemplateOut`, `api.studio.assistants.template_out`, `api.studio.template_export.render` | `apps/shared/api/templates.py` | `api/schemas`, `api/templates`, `cli` (3) |
-| `views.assistant_health`, `views.assistant_health_service` | `apps/shared/views/` | `dependencies`, `views/health` (4) |
+| `api.studio.schemas.TemplateOut` ve kapanışı `DefinitionIO`, `VoiceChannelIO`, `DelegateIO`, `EvaluationOut` (sürüm 6), `api.studio.assistants.template_out`, `api.studio.template_export.render` | `apps/shared/api/templates.py`. Portal `api/studio/schemas.py`'nin kalan şemaları bunları oradan içe aktarır; OpenAPI bileşen adları değişmez | `api/schemas`, `api/templates`, `cli` (3) |
+| `views.assistant_health`, `views.assistant_health_service`; `views.ports.{ViewUnit, ViewScope}` (sürüm 6) | `apps/shared/views/` (`ports.py`: `ViewUnit`, `ViewScope`; `EmbedSessionStore`, `ServiceProbe` portal `views/ports.py`'de kalır) | `dependencies`, `views/health` (4) |
 | `views.eval_setup_service` | `apps/ops_api/views/eval_setup_service.py` (yalnızca ops CLI kullanıyor) | `cli` (1) |
 | `adapters.studio_collection_usage` | `apps/shared/adapters/` | `cli` (1) |
-| `wiring.transaction.PgTenantScope`, `wiring.jobs.{build_model_reconciler, build_guardrail_reconciler}`, `dependencies.{assistant_roles, get_model_catalog, tenant_scope, usage_model_label}` | `apps/shared/wiring/{transaction,jobs,catalog}.py` | `cli`, `dependencies` (6) |
+| `wiring.transaction` (bütün modül, sürüm 6 kapanışı: `PgTenantScope`, `PgTenantUnitOfWork`, `AuditFor`, `EvalStoreFor`, `_NoJobs`, `_NoVoices`) ve `dependencies.AppState`; `wiring.events` (bütün modül: `EVENT_SUBSCRIPTIONS`, `EVENTS_QUEUE`); `wiring.jobs.{build_model_reconciler, build_guardrail_reconciler}`; `dependencies.{assistant_roles, get_model_catalog, tenant_scope, usage_model_label}` | `apps/shared/wiring/{transaction,events,jobs,catalog}.py`. `AppState` `transaction.py`'ye. Shared `get_model_catalog` `hisar_core.config.get_settings()`'ten okur (`models_file`, `model_backend` `CoreSettings`'te). İki uzlaştırıcıda `s` zorunlu olur; portal `wiring/jobs.py` `get_portal_settings()`'i, ops `get_ops_settings()`'i geçirir | `cli`, `dependencies` (6) |
+
+#### Taşınan tanımların kapanışı (sürüm 6, K18)
+
+`apps/shared` süreç paketini içe aktaramaz. Bu yüzden taşınan her tanımın kullandığı portal adı da ya taşınır ya
+parametreye döner. Ölçüm: taşınan her tanımın gövdesinde `ast.walk` ile `ast.Name` ve fonksiyon içi `ImportFrom`
+düğümleri tarandı. Her ad için iki şeye bakıldı: portal içe aktarması mı, aynı dosyada tanımlı ama taşınmayan ad mı.
+Bulunanlar kapanışa eklendi ve ölçüm yinelendi. Betik oturum geçici dizininde (`scratchpad/bk6/closure2.py`), HEAD
+`5b585fbb`.
+
+| Taşınan tanım | Kullandığı portal adı (ölçüldü) | Karar |
+|---|---|---|
+| `require_csrf` | `_SAFE_METHODS`, `_CSRF_EXEMPT`, `_CSRF_EXEMPT_PREFIXES` (aynı dosya) | `_SAFE_METHODS` shared `http.py`'ye; muaf listeleri portalda kalır, `csrf_guard(exempt, prefixes)` parametresi (D1 tablosu, sürüm 1 tasarımı) |
+| `AssistantHealthReportOut` | `AssistantHealthOut`, `ConnectionHealthOut`, `GuardBlocksOut`, `HealthDayOut`, `RecentErrorOut`, `ReliabilityOut` (aynı dosya) | Altısı da shared `api/schemas.py`'ye. Tek dış tüketici `api/views/usage.py` (`HealthDayOut`), platform, adım 3 |
+| `health_report_out` | `_health_day` (aynı dosya) → `HealthDayOut` | `_health_day` da taşınır |
+| `TemplateOut` | `DefinitionIO`, `VoiceChannelIO`, `DelegateIO`, `EvaluationOut` (aynı dosya) | Dördü shared `api/templates.py`'ye; tek dış tüketici `api/studio/assistants.py` (`DefinitionIO`), adım 3 |
+| `PgTenantScope` | `PgTenantUnitOfWork`, `AuditFor`, `EvalStoreFor`, `_NoJobs`, `_NoVoices` (aynı dosya); `EVENT_SUBSCRIPTIONS` (`wiring/events.py`) | `wiring/transaction.py` bütünüyle, `wiring/events.py` bütünüyle shared'e. `PgTenantUnitOfWork`'ün tek dış tüketicisi `adapters/evaluation.py`, adım 3 |
+| `tenant_scope` | `AppState` (`dependencies.py`) | `AppState` shared `wiring/transaction.py`'ye. Tüketicileri: platform 3 dosya (adım 3), voice / integrations / agent birer dosya (4a / 4b / 4c; bu dosyalar zaten o adımlarda). Portal `dependencies.py` `AppState`'i kendi kullanımı için içe aktarır; işaretli dışa aktarım gerekmez, çünkü bütün dış tüketiciler geçer |
+| `assistant_health_service` (bütün modül) | `ViewScope` (`views/ports.py`) | `ViewUnit`, `ViewScope` shared `views/ports.py`'ye; `EmbedSessionStore`, `ServiceProbe` portalda kalır. Portal tüketicileri adım 3 (`embed_service.py` için public-api-engineer danışılır) |
+| `OutModel` (şemaların tabanı) | `_Changed` (aynı dosya) | İkisi shared'e; portal `OutModel`'i kalıcı yeniden dışa aktarır (İlke › tek istisna) |
+| `get_model_catalog` | `get_portal_settings` | Shared sürüm `hisar_core.config.get_settings()`'ten okur |
+| `build_model_reconciler`, `build_guardrail_reconciler` | `get_portal_settings` (varsayılan) | `s` zorunlu; çağıranlar geçirir (portal `wiring/jobs.py:50,53`; ops `cli.py:297` ve `dependencies.py:195` zaten geçiriyor) |
+
+**Yineleme sonucu:**
+- Kapanış eklenince kalan portal adları yalnızca üç tane:
+  - `require_csrf` → muaf listeleri;
+  - `get_model_catalog` → `get_portal_settings`;
+  - iki uzlaştırıcı → `get_portal_settings`.
+- Üçü de tabloda tasarımla çözülüyor: parametre, `get_settings()`, zorunlu `s`.
+- Bütünüyle taşınan modüllerde (`views/assistant_health*`, `views/eval_setup_service`, `adapters/studio_collection_usage`,
+  `api/health`, `wiring/transaction`, `wiring/events`) taşınmayan portal adı yok.
+- `apps/ops_api/views/eval_setup_service.py` için de 0 (ops portalı içe aktarmaz).
+
+**Adım 3 kabulüne eklenir:** aynı kapanış ölçümü HEAD'de yeniden koşulur. Taşınan her tanım için içe aktardığı
+taşınmayan portal adı 0 olmalı; parametreye dönen üç ad bu sayımda yer almaz.
 
 #### Tüketici haritası (sürüm 2, bulgu 1; ölçüldü `git grep`, sembol düzeyinde, `backend`, `evals`, `infra`)
 
@@ -205,12 +258,14 @@ adım 3'te geçer.
 | Sahip | Dosya → taşınan sembol | Adım |
 |---|---|---|
 | platform-engineer | `apps/portal_api/{main.py, dependencies.py}` (`PortalSettings`, `require_csrf`, `health`, `PgTenantScope`); `adapters/{evaluation,portal_search_keys,studio_collection_usage}.py`, `api/views/overview.py`, `wiring/{conversations,evaluation,jobs,platform,studio,views}.py` (`PgTenantScope`, `tenant_scope`, `get_model_catalog`, `assistant_roles`, `usage_model_label`); `api/{conversations/playground,inference/models,platform/auth}.py` (`get_model_catalog`, `client_ip`, `LogoutOut`); `api/platform/{signup,schemas,sso}.py`, `api/views/{schemas,usage}.py`, `api/studio/assistants.py` (şemalar, `client_ip`); `views/{assistant_health_service,assistant_insights,assistant_insights_service,run_trace_service,usage_patterns,usage_service,value_service}.py` (sağlık görünümü); testler `tests/portal_api/api/{test_auth_api,test_eval_setup,test_evaluations_api,test_ops_api,test_playground_models_api,test_usage_api}.py`, `tests/contracts/{inference/live.py,platform/test_api_keys.py}`, `tests/core/test_vault.py` | 3 |
-| voice-engineer | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` (`PgTenantScope`) | 4a |
-| integrations-engineer | `apps/portal_api/wiring/connections.py` (`PgTenantScope`, `tenant_scope`) | 4b |
-| agent-engineer | `apps/portal_api/wiring/{harness,tasks}.py` (`PgTenantScope`, `tenant_scope`, `get_model_catalog`) | 4c |
+| voice-engineer | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` (`PgTenantScope`; `wiring/voice.py` ayrıca `AppState`, sürüm 6) | 4a |
+| integrations-engineer | `apps/portal_api/wiring/connections.py` (`PgTenantScope`, `tenant_scope`, `AppState`) | 4b |
+| agent-engineer | `apps/portal_api/wiring/{harness,tasks}.py` (`PgTenantScope`, `tenant_scope`, `get_model_catalog`; `tasks.py` ayrıca `AppState`) | 4c |
 | rag-engineer | `apps/portal_api/wiring/knowledge.py` (`PgTenantScope`, `StudioCollectionUsage`); `tests/contracts/knowledge/{test_collections,test_library}.py`; `backend/scripts/load_documents.py` (betiğin modülü knowledge; `StudioCollectionUsage`, `tenant_scope`) | 4d |
 | test-engineer | `tests/db/{test_assistant_repository,test_collection_levels_db,test_connection_provision,test_cross_tenant_fk,test_document_repositories,test_idempotency,test_ingest_jobs,test_integrity,test_portal_repositories,test_provisioning_repositories,test_search_index,test_tenant_members,test_workflows}.py` (13, `PgTenantScope`); `tests/contracts/conftest.py` (`PgTenantScope`; sahibi K16); `tests/live/{conftest,keycloak_helpers,test_billing_live,test_mcp_server_idempotent_live,test_signup_flow_live}.py` (`get_ops_settings`); `tests/{test_architecture,test_openbao_config}.py` (`PortalSettings`); `tests/{test_openapi_contract,test_proxy_allowlist}.py` (`get_ops_settings`) | 4e |
 | devops | `infra/drill/drill_run.py` (`get_model_catalog`) | 4f |
+| test-engineer (sürüm 6) | `tests/contracts/{world,deletion_support}.py` (`EVENT_SUBSCRIPTIONS`, `EVENTS_QUEUE`; sahibi K16), `tests/db/test_workflows.py` (`EVENT_SUBSCRIPTIONS`, fonksiyon içinde 3 yer: `:227`, `:263`, `:321`), `tests/test_eval_patterns.py:101` (`EVENT_SUBSCRIPTIONS`, fonksiyon içinde) | 4e |
+| platform-engineer (sürüm 6) | `apps/portal_api/{dependencies,main}.py` (`EVENT_SUBSCRIPTIONS`, `EVENTS_QUEUE`), `wiring/{evaluation,jobs,platform}.py` (`AppState`), `adapters/evaluation.py` (`PgTenantUnitOfWork`), `views/{assistant_insights_service,embed_service,integrity_service,run_trace_service,usage_patterns,usage_service,value_service}.py` (`ViewScope`, `ViewUnit`; `embed_service.py` için public-api-engineer danışılır), `api/views/usage.py` (`HealthDayOut`), `api/studio/assistants.py` (`DefinitionIO`) | 3 |
 
 Ölçümün yöntemi: `from apps.portal_api.<modül> import …` satırları sembol düzeyinde süzüldü (yalnızca taşınan adlar).
 `from apps.portal_api import dependencies as deps` biçimindeki test başvuruları taşınan sembole dokunmuyor
@@ -225,7 +280,8 @@ sessizce eklenmez.
    sembollerin eski yerinde **açık yeniden dışa aktarım** bulunur (`X as X`, satır üstünde
    `# BK adım 5'te silinir` yorumu): `wiring/transaction.py` (`PgTenantScope`), `dependencies.py` (`tenant_scope`,
    `get_model_catalog`), `config.py` (`PortalSettings`, `OpsSettings`, `get_ops_settings`; kaynak `apps.shared.config`),
-   `adapters/studio_collection_usage.py` (`StudioCollectionUsage`). Platform-engineer'ın kendi tüketicileri ve
+   `adapters/studio_collection_usage.py` (`StudioCollectionUsage`), `wiring/events.py` (`EVENT_SUBSCRIPTIONS`,
+   `EVENTS_QUEUE`; sürüm 6). Platform-engineer'ın kendi tüketicileri ve
    `apps/ops_api/**` aynı adımda yeni yola geçer.
 
    **`OpsSettings` / `get_ops_settings` (sürüm 2 şartı):** yeniden dışa aktarım hiçbir adımda portaldan ops'a
@@ -269,6 +325,9 @@ sessizce eklenmez.
    olabileceği için aynı ölçüm adım 3'teki Python süzgeciyle de koşulur, 0. `git grep -n "BK adım 5'te silinir"` 0.
    `git grep -nE "OpsSettings|get_ops_settings" -- backend/apps/shared backend/apps/portal_api` 0 satır.
    `cross_service` 0, `apps_layers` 0.
+   Sürüm 6 ekleri:
+   - `apps/portal_api/wiring/{transaction,events}.py` silinir; `git grep -nE "apps\.portal_api\.wiring\.(transaction|events)|apps\.portal_api\.wiring import (transaction|events)" -- backend infra evals` 0 satır.
+   - Silinen iki dosya `.claude/skills/team-workflow/SKILL.md`'nin "Ortak" satırından çıkar (A1 eki, `docs/planlar/BK-anayasa-A1-ek1.md` § 2 b); `test_agent_docs` yeşil.
 4. **Adım 5b (test-engineer):** `tests/test_architecture.py:133` `_OPS_FILES` boşaltılır (bulgu 5). Adım 5'ten sonra
    portal paketinde `get_ops_settings` geçmez; girdi ölüdür. Kabul: `_OPS_FILES` boş küme;
    `test_only_operator_processes_load_ops_settings` yeşil.
@@ -458,19 +517,19 @@ commit'leri aynı anda atılmaz.
 | A1 | planner taslağı → TL commit'i | D5 (1–4) | `docs/ANAYASA.md`, `docs/adr/` (ADR-069, -094, -098 ekleri), `.claude/skills/team-workflow/SKILL.md`, `docs/planlar/BK-anayasa.md` | TL onaylı commit; denetmen anayasa incelemesi UYGUN | — |
 | 1 | voice-engineer | D4: portal döküm ucuna `BatchTranscriptOut` | `apps/portal_api/api/voice/batches.py`, `apps/portal_api/api/voice/schemas.py` (**yeni dosya**), `tests/portal_api/api/` döküm ucu testi, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı, sahip frontend-engineer) | API testi: mutlu yol alanları; **saklı nesnede `duration` / `segments` anahtarı yokken 200 ve iki alan `null`** (denetmen önerisi); yetkisiz; çapraz kiracı 404. `test_openapi_contract.py`; ön yüz `tsc -b` + S18 yeşil | docs/03 portal ses bölümü (üretilen) |
 | 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` / `WIRING` ölü adlar; süreç `config.py`'sine `apps.shared.config` izni (B1); `apps/shared` SQL taşımaz testi (B2) (A1'den sonra) | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te ya da kural işlevine verilen örnek dosyayla: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest. **Config (B1):** `test_config_imports_only_settings` izinli listesine yalnızca `apps.shared.config`; kırmızı örnek: süreç `config.py`'si `apps.<başka süreç>.config`'i ya da `apps.shared.wiring`'i içe aktarınca yakalanır; `apps.shared.config` serbest. **SQL (B2):** `apps/shared/**/*.py` içinde `text(` ya da `SELECT ` yok (bugün dizin yok, test boş kümede yeşil ve kırmızı örnekle ölçülür); kırmızı örnek: `apps/shared/wiring/x.py` içinde `text("SELECT 1")` yakalanır | — |
-| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/{ops_api,portal_api}/config.py` (açık yeniden dışa aktarım; portal'da `PortalSettings`, `OpsSettings`, `get_ops_settings`), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9), `.claude/skills/team-workflow/SKILL.md` (yalnızca `backend/apps/shared` matris satırı ve paragraf başlığı; metin A1'de onaylı, `docs/planlar/BK-anayasa-A1.md` § 4.1; K17, B3) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek: AST taraması `ast.walk` ile, fonksiyon içi `ImportFrom` düğümleri dahil, `backend` / `evals` / `infra` altındaki bütün `*.py` (sürüm 4 önerisi). Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `apps/portal_api/config.py`'de `OpsSettings` / `get_ops_settings` yalnızca `# BK adım 5'te silinir` işaretli yeniden dışa aktarım satırında ("portal paketinde 0" ölçütü adım 5'te). `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil. `test_agent_docs` (`test_ownership_matrix`, `test_paths_exist`) yeşil: dizin ve matris satırı aynı commit'te. Commit iletisinde ek satır: `Anayasa metni: docs/planlar/BK-anayasa-A1.md § 4.1 (A1 anayasa incelemesi docs/denetim/<kayıt>.md)`; `.claude/` değişikliği yalnızca bu satırla sınırlı (`git diff --stat` ile) | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
-| 4a | voice-engineer | D1 tüketici: `PgTenantScope` yeni yoldan; `api/voice/agent.py` `current_session`'ı `wiring/platform.py`'den alır (1'den sonra; aynı sahip, `batches.py` ortak) | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` | `tests/modules/voice`, `tests/portal_api/api` ses testleri | — |
-| 4b | integrations-engineer | D1 tüketici | `apps/portal_api/wiring/connections.py` | `tests/modules/connections`, `tests/contracts/connections` | — |
-| 4c | agent-engineer | D1 tüketici | `apps/portal_api/wiring/{harness,tasks}.py` | `tests/portal_api/api` görev / harness testleri | — |
+| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/{ops_api,portal_api}/config.py` (açık yeniden dışa aktarım; portal'da `PortalSettings`, `OpsSettings`, `get_ops_settings`), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9), `.claude/skills/team-workflow/SKILL.md` (yalnızca `backend/apps/shared` matris satırı ve paragraf başlığı; metin A1'de onaylı, `docs/planlar/BK-anayasa-A1.md` § 4.1; K17, B3; ayrıca "Ortak" satırından `health`, A1 eki § 2 a), `.claude/agents/platform-engineer.md`, `.claude/skills/multi-tenancy/SKILL.md`, `.claude/skills/backend-gates/SKILL.md` (çapa yolları `apps/shared`'e; A1 eki § 1, K18), `docs/02-veri-modeli.md:1202` (`wiring/transaction.py` yolu), D1 › kapanış dosyaları | İlk iş tüketici haritasını HEAD'de yeniden ölçmek: AST taraması `ast.walk` ile, fonksiyon içi `ImportFrom` düğümleri dahil, `backend` / `evals` / `infra` altındaki bütün `*.py` (sürüm 4 önerisi). Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `apps/portal_api/config.py`'de `OpsSettings` / `get_ops_settings` yalnızca `# BK adım 5'te silinir` işaretli yeniden dışa aktarım satırında ("portal paketinde 0" ölçütü adım 5'te). `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil. `test_agent_docs` (`test_ownership_matrix`, `test_paths_exist`) yeşil: dizin ve matris satırı aynı commit'te. Commit iletisinde ek satırlar: `Anayasa metni: docs/planlar/BK-anayasa-A1.md § 4.1 (A1 anayasa incelemesi docs/denetim/<kayıt>.md)` ve `Anayasa metni: docs/planlar/BK-anayasa-A1-ek1.md § 1, § 2 a (inceleme docs/denetim/<kayıt>.md)`; `.claude/` değişikliği yalnızca bu satırlarla sınırlı (`git diff` ile). D1 › kapanış ölçümü 0 | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
+| 4a | voice-engineer | D1 tüketici: `PgTenantScope` yeni yoldan (`wiring/voice.py` ayrıca `AppState`); `api/voice/agent.py` `current_session`'ı `wiring/platform.py`'den alır (1'den sonra; aynı sahip, `batches.py` ortak) | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` | `tests/modules/voice`, `tests/portal_api/api` ses testleri | — |
+| 4b | integrations-engineer | D1 tüketici (`PgTenantScope`, `tenant_scope`, `AppState`) | `apps/portal_api/wiring/connections.py` | `tests/modules/connections`, `tests/contracts/connections` | — |
+| 4c | agent-engineer | D1 tüketici (`PgTenantScope`, `tenant_scope`, `get_model_catalog`; `tasks.py` `AppState`) | `apps/portal_api/wiring/{harness,tasks}.py` | `tests/portal_api/api` görev / harness testleri | — |
 | 4d | rag-engineer | D1 tüketici | `apps/portal_api/wiring/knowledge.py`, `tests/contracts/knowledge/{test_collections,test_library}.py`, `backend/scripts/load_documents.py` | `tests/contracts/knowledge`, `tests/modules/knowledge` | — |
-| 4e | test-engineer | D1 tüketici | `tests/db/` 13 dosya, `tests/contracts/conftest.py` (K16), `tests/live/` 5 dosya, `tests/{test_architecture,test_openbao_config,test_openapi_contract,test_proxy_allowlist}.py` (haritadaki satırlar; `get_ops_settings` / `OpsSettings` → `apps.ops_api.config`) | Tam takım (canlı testler toplanır, koşulmaz: `uv run pytest --collect-only -q tests/live` çıkış 0) | — |
+| 4e | test-engineer | D1 tüketici | `tests/db/` 13 dosya, `tests/contracts/conftest.py` (K16), `tests/live/` 5 dosya, `tests/{test_architecture,test_openbao_config,test_openapi_contract,test_proxy_allowlist}.py` (haritadaki satırlar; `get_ops_settings` / `OpsSettings` → `apps.ops_api.config`); sürüm 6: `tests/contracts/{world,deletion_support}.py`, `tests/db/test_workflows.py` (fonksiyon içinde 3 yer), `tests/test_eval_patterns.py:101` (`EVENT_SUBSCRIPTIONS` / `EVENTS_QUEUE` → `apps.shared.wiring.events`) | Tam takım (canlı testler toplanır, koşulmaz: `uv run pytest --collect-only -q tests/live` çıkış 0) | — |
 | 4f | devops | D1 tüketici | `infra/drill/drill_run.py` | `uv run --frozen ruff check --config pyproject.toml ../infra`; `python -c "import …"` ile içe aktarma kontrolü (betik yığın ister, koşulmaz) | — |
-| 5 | platform-engineer | D1 kaldır: yeniden dışa aktarımlar silinir; `OpsSettings` / `get_ops_settings` tanımı ops config'e; `signup.py` `current_session`'ı `wiring/platform.py`'den alır | `apps/portal_api/{wiring/transaction.py,dependencies.py,config.py,adapters/studio_collection_usage.py}` (dışa aktarım satırları; boşalan dosya silinir), `apps/shared/config.py`, `apps/ops_api/config.py`, `apps/portal_api/api/platform/signup.py`, `backend/hisar_core/config.py` (belge dizesi) | D1 › "kaldır" `git grep` ölçütleri 0; `cross_service` 0, `apps_layers` 0; tam takım | — |
+| 5 | platform-engineer | D1 kaldır: yeniden dışa aktarımlar silinir (sürüm 6: `wiring/{transaction,events}.py` silinir; team-workflow "Ortak" satırı, A1 eki § 2 b); `OpsSettings` / `get_ops_settings` tanımı ops config'e; `signup.py` `current_session`'ı `wiring/platform.py`'den alır | `apps/portal_api/{wiring/transaction.py,dependencies.py,config.py,adapters/studio_collection_usage.py}` (dışa aktarım satırları; boşalan dosya silinir), `apps/shared/config.py`, `apps/ops_api/config.py`, `apps/portal_api/api/platform/signup.py`, `backend/hisar_core/config.py` (belge dizesi) | D1 › "kaldır" `git grep` ölçütleri 0; `cross_service` 0, `apps_layers` 0; tam takım | — |
 | 5b | test-engineer | `_OPS_FILES` ölü girdisi (bulgu 5) | `backend/tests/test_architecture.py` | `_OPS_FILES` boş; `test_only_operator_processes_load_ops_settings` yeşil | — |
-| 6 | platform-engineer | D2 `ops_api/cli.py` | `apps/ops_api/{cli.py,wiring/**,commands/**}` | Komut testleri (`tests/portal_api/api/test_ops_api.py`, CLI testleri), `test_logging` `print` kuralı; `cli.py` ≤ 300 | — |
+| 6 | platform-engineer | D2 `ops_api/cli.py` | `apps/ops_api/{cli.py,wiring/**,commands/**}`, `.claude/skills/team-workflow/SKILL.md` (ops satırına `wiring`: yeni `apps/ops_api/wiring/` dizini sahipsiz kalmasın; K19, A1 eki § 4.2) | Komut testleri (`tests/portal_api/api/test_ops_api.py`, CLI testleri), `test_logging` `print` kuralı; `cli.py` ≤ 300 | — |
 | 7 | platform-engineer | D2 `portal_api/dependencies.py` | `apps/portal_api/{dependencies.py,wiring/platform.py,main.py}`, `tests/portal_api/api/{conftest,test_auth_api}.py` (`deps.get_identity_provider` vb. başvurular yeni modüle) | Tam takım; dosya ≤ 300 | — |
 | 8 | agent-engineer | D2 `harness/contract` paketi | `modules/harness/contract/**` (yeni), `modules/harness/contract.py` (silinir), `backend/pyproject.toml` strict satırı (bağlı, sahip platform-engineer; A1 D5-3 a) | Genel ad kümesi önce = sonra (tek seferlik ölçüm, rapora); `tests/contracts/harness`, `tests/test_modules.py` (sözleşme paketi kuralı), pyright testi | — |
-| 9 | agent-engineer | D2 `engine.py` | `modules/harness/services/{engine,run_prepare,run_graph,run_resume}.py`, `tests/modules/harness/conftest.py` (`monkeypatch.setattr(engine, "HisarMiddleware", …)` hedefi `run_graph`'a; sürüm 4 taraması) | `tests/modules/harness` (koşu, onay, sürdürme, alt asistan, akış: davranış testleri değişmeden geçer); dört dosya ≤ 300; C901 / PLR0915 yeni `noqa` yok | `docs/07` motor bölümü dosya adları (varsa) |
+| 9 | agent-engineer | D2 `engine.py` | `modules/harness/services/{engine,run_prepare,run_graph,run_resume}.py`, `tests/modules/harness/conftest.py` (`monkeypatch.setattr(engine, "HisarMiddleware", …)` hedefi `run_graph`'a; sürüm 4 taraması), `tests/test_eval_patterns.py` (iki satır: `runner._engine._models` → `runner._engine._graph._models`; sahibi test-engineer, danışıldı, ONAY), `.claude/agents/agent-engineer.md:151` (çapa atfı `engine.py` → `run_graph.py`; K19, A1 eki § 4.1) | `tests/modules/harness` (koşu, onay, sürdürme, alt asistan, akış: davranış testleri değişmeden geçer); dört dosya ≤ 300; C901 / PLR0915 yeni `noqa` yok | `docs/07` motor bölümü dosya adları (varsa) |
 | 10 | agent-engineer | D2 `agent_service/dependencies.py` | `apps/agent_service/{dependencies.py,main.py,runs_worker.py,webhook_worker.py,wiring/infra.py}`, `tests/modules/{harness,sandbox}` içindeki `build_sandbox` başvuruları | `tests/agent_service`, `tests/modules/{harness,sandbox}`, `tests/test_evals_import.py` (evals'in içe aktardıkları yerinde) | — |
 | 11 | integrations-engineer | D2 `api_tools.py` → `openapi_spec.py` | `modules/connections/{domain,adapters,services,ports}`, `tests/modules/connections/test_api_tools.py` | `tests/modules/connections`, `tests/contracts/connections`; iki dosya ≤ 300 | — |
 | 12 | integrations-engineer | D2 `connections/contract` | `modules/connections/contract/{__init__,services,jobs}.py` | Genel ad kümesi önce = sonra; `tests/contracts/connections` | — |
@@ -538,6 +597,8 @@ olduğu için tek ajanda sıralanır: önce 1 (şema; 3'ten bağımsız), 3'ten 
 | `apps/shared/config.py`, `apps/ops_api/config.py` | 3, 5 | Aynı sahip (platform-engineer), sıralı; 4e arada yalnızca tüketici satırlarını değiştirir |
 | `tests/test_architecture.py` | 2, 4e, 5b | Aynı sahip (test-engineer), sıralı |
 | `backend/pyproject.toml` | 3, 8, 16 | Bağlı satır; commit anında güncel HEAD'den, sırayla |
+| `tests/test_eval_patterns.py` | 9 (agent-engineer; iki satır, test-engineer danışması ONAY), 4e (test-engineer) | Önce adım 9'un commit'i; 4e bu commit'ten sonra gelir. Aynı anda iki ajana açık olmaz |
+| `.claude/skills/team-workflow/SKILL.md` "Ortak" satırı | 3 (`health`), 5 (`events`, `transaction`) | Aynı sahip (platform-engineer), A1 eki metniyle |
 
 - **Paralel yürüyebilir** (farklı sahip, ortak dosya yok):
   - 4a–4f birbirine göre;
@@ -600,6 +661,8 @@ olduğu için tek ajanda sıralanır: önce 1 (şema; 3'ten bağımsız), 3'ten 
 | K14 | İzsiz eski `noqa` girdileri | "Hepsi kabul (Önerilen)" | BK'ye girmez; sahipleriyle ayrı küçük plan (§ "İleride") | BK'ye eklemek |
 | K16 | `backend/tests/contracts/{conftest,world,deletion_support}.py` sahibi | "test-engineer (Önerilen)" | test-engineer; A1'deki ADR-098 ekine girer | platform-engineer |
 | K17 | A1 taslağı bulguları B1–B3 (plan sürüm 5) | "Hepsi onay, tek tur (Önerilen)" | B1, B2: adım 2'ye config izin genişletmesi ve "apps/shared SQL taşımaz" testi, kırmızı örnekleriyle; B3: `backend/apps/shared` matris satırı adım 3'ün kod commit'inde `.claude/skills/team-workflow/SKILL.md`'ye girer, metni A1'de onaylı, commit iletisinde ek satır; tek tasarım kapısı turu | A1 incelemesini önce yapıp planı sonra değiştirmek; joker yolla (`backend/apps/shared*`) satırı A1'de eklemek (yama, §1.1 madde 5) |
+| K18 | Adım 3'te bulunan kapanış eksikleri (portal içi bağımlılıklar) ve `.claude` çapaları | "Önerilerle sürüm 6 (Önerilen)" | D1 › kapanış: `.claude` çapaları adım 3 / 5 commit'lerinde `apps/shared`'e (A1 eki); `wiring/events.py` shared'e, işaretli yeniden dışa aktarım ve 4e tüketicileri; `ViewUnit` / `ViewScope` shared'e (`embed_service.py` için public-api-engineer danışılır); `OutModel` / `_Changed` shared'e, portal `OutModel`'i kalıcı yeniden dışa aktarır; `TemplateOut` kapanışı shared'e; `get_model_catalog` `get_settings()`'ten, uzlaştırıcılarda `s` zorunlu, `AppState` shared `transaction.py`'ye | `OutModel`'in 23 tüketicisini yeni yola almak; shared'in portal paketini içe aktarabilmesi (kural gevşetme) |
+| K19 | Kodu taşıyan / bölen commit'te `.claude` örnek yolları | "Evet, genel kural (Önerilen)" | BK'de kodu taşıyan ya da bölen her commit, `.claude` dosyalarındaki ilgili yol ve çapa başvurusunu aynı commit'te günceller; yalnızca yol (ve gerekirse `::Sembol`) değişir, metin değişmez. Kural ve bulgu listesi A1 ekinde (`docs/planlar/BK-anayasa-A1-ek1.md` § 0, § 4); ilk örnek adım 9 (`agent-engineer.md:151`) | yol düzeltmesini ayrı anayasa commit'ine bırakmak (ara commit'te `test_agent_docs` kırmızı) |
 | K15 | Eski çalışma kopyaları ve izlenmeyen dosyalar | "Rapordan sonra sil (Önerilen)" | Önce rapor (girmemiş commit, kirli dosya), sonra üç çalışma kopyası ve dal silinir (adım 22); izlenmeyen iki yol dokunulmaz | hiçbirine dokunmamak |
 
 Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
@@ -688,6 +751,21 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
   `connections/services/mcp_service.py`, `hisar_core/durable.py`, `harness/services/harness.py`; dokunan plan böler.
 - **DZ6 (K11)** ve **`ROLES` (K7):** ayrı planlar.
 
+## Sürüm 5 → 6 (adım 3 durması; TL kararı K18, 2026-11-25: "Önerilerle sürüm 6 (Önerilen)")
+
+| Konu | Plandaki karşılığı |
+|---|---|
+| Plan taşınan tanımların portal içi bağımlılıklarını saymamıştı | D1 › "Taşınan tanımların kapanışı" (ölçüm yöntemi, tablo, yineleme sonucu 0); adım 3 kabulüne kapanış ölçümü |
+| 1. `.claude` çapaları (`platform-engineer.md:136`, `multi-tenancy:46`, `backend-gates:94`, `team-workflow:60`) | A1 eki `docs/planlar/BK-anayasa-A1-ek1.md`; adım 3 (§ 1, § 2 a) ve adım 5 (§ 2 b) dosya listeleri ve ileti satırları |
+| 2. `wiring/events.py` | D1 tablosu; Ekle madde 1 (işaretli yeniden dışa aktarım); tüketici haritası (platform 3, test-engineer 4e); Kaldır (dosya silinir) |
+| 3. `views/ports.py` | D1 tablosu (`ViewUnit`, `ViewScope` shared; ötekiler portal); harita (platform 3, `embed_service.py` public-api-engineer danışma) |
+| 4. `OutModel` / `_Changed` | İlke › tek istisna (kalıcı yeniden dışa aktarım, gerekçe ve "yama değildir"); D1 tablosu |
+| 5. `TemplateOut` kapanışı | D1 tablosu; OpenAPI bileşen adları değişmez (adım 3 OpenAPI fark ölçütü) |
+| 6. `get_model_catalog`, uzlaştırıcılarda `s`, `AppState` | D1 tablosu; kapanış tablosu; harita (`AppState` 4a / 4b / 4c ve platform 3) |
+| Planner taraması: ek kapanış | `AssistantHealthReportOut`'un altı alt şeması, `_health_day`, `_SAFE_METHODS`, `wiring/transaction.py`'nin kalan dört adı (`PgTenantUnitOfWork` tüketicisi `adapters/evaluation.py`); `docs/02-veri-modeli.md:1202` ve ANAYASA §15.7 yol atfı (A1 eki § 3) |
+| Çakışma: `tests/test_eval_patterns.py` | Sıra tablosu: adım 9 (test-engineer ONAY, iki satır) → 4e |
+| K19 "Evet, genel kural (Önerilen)": `.claude` örnek yolları taşıyan commit'te | A1 eki § 0 (kural), § 4 (tam tarama ve bulgular); adım 6, 9 satırları |
+
 ## Sürüm 4 → 5 (A1 taslağı bulguları; TL kararı K17, 2026-11-25: "Hepsi onay, tek tur (Önerilen)")
 
 | Bulgu | Plandaki karşılığı |
@@ -755,3 +833,5 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
 | Tasarım kaydı sürüm 2 (tek şart, üç öneri) | § "Sürüm 2 → 3"; D1; adım 3, 4a, 4e, 5, 21 |
 | Tasarım kaydı sürüm 3 (tek şart, bir öneri) ve planner taraması | § "Sürüm 3 → 4"; D1; adım 3, 9 |
 | TL kararı K17 "Hepsi onay, tek tur (Önerilen)" (A1 taslağı B1–B3) | § "Sürüm 4 → 5"; D1; D5-3; adım 2, 3 |
+| TL kararı K18 "Önerilerle sürüm 6 (Önerilen)" (adım 3 kapanış eksikleri) | § "Sürüm 5 → 6"; D1 › kapanış; İlke › tek istisna; adım 3, 4a–4c, 4e, 5; A1 eki |
+| TL kararı K19 "Evet, genel kural (Önerilen)" | A1 eki § 0, § 4; adım 6, 9; Sıra tablosu |
