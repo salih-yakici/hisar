@@ -54,8 +54,8 @@ const FORM_ALLOWLIST: { file: string; component?: string; reason: string }[] = [
  * Güvensiz tip dönüşümü izinleri (ADR-094 ek 10 madde 3; kuralın parçası, taban değil): yalnızca tipin derleyiciye
  * dışarıdan geldiği sınırda, satır içi ve gerekçeli. Liste ve tavan yalnızca küçülür.
  */
-const CAST_ALLOWLIST = ["lib/api-client.ts", "lib/enum-map.ts", "lib/i18n.ts", "lib/voice-call/transport.ts"]
-const CAST_CEILING = 8
+const CAST_ALLOWLIST = ["lib/api-client.ts", "lib/enum-map.ts", "lib/voice-call/transport.ts"]
+const CAST_CEILING = 3
 /** Her ESLint bastırma yorumu; grup 1 yönergeden sonrası (kural adları ve gerekçe). */
 const SUPPRESSION = /\/[/*]\s*eslint-disable(?:-next-line|-line)?(?![\w-])([^\n]*)/g
 const CAST_RULE = "@typescript-eslint/no-unsafe-type-assertion"
@@ -282,10 +282,13 @@ const CASES: Record<string, Case> = {
   "güvensiz tip dönüşümü bastırması yalnızca izinli dış sınırda, gerekçeli ve tavanlı (ADR-094 ek 10)": {
     rule: castSuppressions,
     red: {
-      // izinli dosyada biçime uyan 6 satır (ihlal yok); öteki dosyalarla toplam 9 > tavan 8: 1
-      "lib/api-client.ts": Array.from({ length: 6 }, (_, i) => `${PERMIT}\nconst v${i} = x as T`).join("\n"),
+      // izinli dosyada biçime uyan 2 satır (ihlal yok); öteki dosyalarla toplam 6 > tavan 3: 1
+      "lib/api-client.ts": Array.from({ length: 2 }, (_, i) => `${PERMIT}\nconst v${i} = x as T`).join("\n"),
       // izinli dosyada gerekçesiz: 1
-      "lib/i18n.ts": "// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion\nconst a = x as T\n",
+      "lib/voice-call/transport.ts":
+        "// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion\nconst a = x as T\n",
+      // listeden çıkarılan dosya (i18n), biçime uysa da: 1
+      "lib/i18n.ts": `${PERMIT}\nconst f = x as T\n`,
       // izinli dosyada satır sonu biçimi: 1
       "lib/enum-map.ts": "const b = x as T // eslint-disable-line @typescript-eslint/no-unsafe-type-assertion\n",
       // izinli dosya dışında, biçime uysa da: 1
@@ -299,7 +302,7 @@ const CASES: Record<string, Case> = {
         "// eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca ilk çizimde",
       ].join("\n"),
     },
-    redCount: 7,
+    redCount: 8,
   },
   "sıralanan tablo TanStack Table ile": {
     rule: structure.handSortedTables,
@@ -336,8 +339,8 @@ describe("ön yüz kod standardı ve taban listeleri (DZ2 C2, ADR-094)", () => {
     expect(DIALOG_ALLOWLIST.length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => !a.component).length).toBeLessThanOrEqual(3)
     expect(FORM_ALLOWLIST.filter((a) => a.component).map((a) => a.component)).toEqual(["ActionNote"])
-    expect(CAST_ALLOWLIST.length).toBeLessThanOrEqual(4)
-    expect(CAST_CEILING).toBeLessThanOrEqual(8)
+    expect(CAST_ALLOWLIST.length).toBeLessThanOrEqual(3)
+    expect(CAST_CEILING).toBeLessThanOrEqual(3)
     const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file), ...CAST_ALLOWLIST]
     expect(files.filter((f) => !existsSync(join(SRC, f)))).toEqual([])
   })
