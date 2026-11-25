@@ -1,18 +1,19 @@
-"""Ayarlar: servis başına ayrı sınıf, yalnızca ihtiyaç duyulan alanlar (security Z4).
+"""Ayarlar: süreç başına ayrı sınıf, yalnızca ihtiyaç duyulan alanlar (security Z4).
 
-Bir sırrın alanı bir serviste tanımlı değilse o servis onu yüklemez — ortak .env
-dosyasında dursa bile. Sunucuda her servise yalnızca kendi değişkenleri verilir
-(docs/08-dagitim.md › Sırlar).
+Bir sırrın alanı bir süreçte tanımlı değilse o süreç onu yüklemez — ortak .env dosyasında dursa bile. Sunucuda her
+sürece yalnızca kendi değişkenleri verilir (docs/08-dagitim.md › Sırlar).
 
-  CoreSettings     tüm servisler: DB, kısıtlar, gateway adresi
-  AgentSettings    apps.agent_service/config.py — çekirdekten fazlası YOK (master key yok)
-  PortalSettings   apps/shared/config.py — oturum, Keycloak portal istemcisi, LiteLLM master key
-  OpsSettings      apps/ops_api/config.py — operatör aracı: Keycloak yönetim sırrı, hisar_ro, SMTP
+`CoreSettings` her sürecin ortak tabanıdır (veritabanı, kısıtlar, geçit adresi; geçit anahtarı yok, ADR-009). Her
+süreç kendi sınıfını `apps/<süreç>/config.py`'de bu tabandan türetir ve yalnızca kendi alanlarını ekler; portal-api ile
+ops-api'nin ortak sınıfı `apps/shared/config.py`'dedir (ADR-069 ek 1). LiteLLM ana anahtarı yalnızca litellm-admin
+sürecinin ayarındadır (SG F1.8).
 """
 from functools import lru_cache
 from pathlib import Path
 from typing import TypedDict
+from zoneinfo import available_timezones
 
+from pydantic import field_validator
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
@@ -123,6 +124,14 @@ class CoreSettings(LogSettings):
     # Kurulumun varsayılan saat dilimi (IANA; DEFAULT_TIMEZONE ile değişir): saat dilimi ayarlamamış kurumlar için
     # (ANAYASA §7.15, DZ3 A5). Saat dilimi değişmezi kodda yalnızca burada (tests/test_code_standard.py).
     default_timezone: str = "Europe/Istanbul"
+
+    @field_validator("default_timezone")
+    @classmethod
+    def _iana_timezone(cls, value: str) -> str:
+        """IANA'da olmayan ad süreci açılışta durdurur (yoksa ilk saat dilimi kullanımında `ZoneInfoNotFoundError`)."""
+        if value not in available_timezones():
+            raise ValueError("DEFAULT_TIMEZONE IANA saat dilimi adı olmalı (Bölge/Şehir)")
+        return value
 
     # Platform varsayılan kısıtları (docs/11-kisitlar.md)
     limits_file: Path = INFRA_DIR / "limits.toml"
