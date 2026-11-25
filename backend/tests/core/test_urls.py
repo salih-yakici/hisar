@@ -34,7 +34,7 @@ CASES = [
     ("https://169.254.169.254/", "url_not_public", "url_not_public"),
     ("https://[::1]/", "url_not_public", "url_not_public"),
 ]
-# Webhook'un yeni retleri (DZ4 adım 3; docs/03 › Hata kodu değişiklikleri): eskiden kabul edilen iç ad son ekleri
+# Webhook'un yeni retleri (DZ4 adım 3; docs/03 › Dış sözleşme değişiklikleri): eskiden kabul edilen iç ad son ekleri
 WEBHOOK_NEW = ["https://nas.home/h", "https://wiki.intranet/h", "https://erp.corp/h", "https://alici.test/h",
                "https://x.invalid/h", "https://alici.example/h", "https://1.0.0.10.in-addr.arpa/h"]
 
