@@ -65,7 +65,7 @@ export function TenantView({
     ...i,
     action:
       i.id === "usage" && i.ref
-        ? { label: t("Asistana bak"), onSelect: () => onAssistant(i.ref as string) }
+        ? { label: t("Asistana bak"), onSelect: () => i.ref && onAssistant(i.ref) }
         : i.id === "not_found"
           ? { label: t("Cevapsız sorular"), onSelect: () => onOutcome("not_found") }
           : i.id === "errors"

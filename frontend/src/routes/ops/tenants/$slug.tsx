@@ -15,8 +15,9 @@ import { StatCard } from "@/features/analytics/components/stat-card"
 import { UsageBreakdown } from "@/features/analytics/components/usage-breakdown"
 import { UsageTrendChart } from "@/features/analytics/components/usage-trend-chart"
 import { formatCompact } from "@/lib/format"
+import { oneOf } from "@/lib/lookup"
 import { useFormatSpend } from "@/lib/currency-provider"
-import { type Tab, tenantSearchSchema } from "./-tenant-search"
+import { TENANT_TABS, tenantSearchSchema } from "./-tenant-search"
 
 export const Route = createFileRoute("/ops/tenants/$slug")({
   component: TenantPage,
@@ -34,7 +35,12 @@ function TenantPage() {
     <TenantDetail
       slug={slug}
       body={(d, billing) => (
-        <Tabs value={tab} onValueChange={(v) => void navigate({ search: { tab: v as Tab }, replace: true })}>
+        <Tabs
+          value={tab}
+          onValueChange={(v) => {
+            if (oneOf(TENANT_TABS, v)) void navigate({ search: { tab: v }, replace: true })
+          }}
+        >
           <TabsList className="max-w-full justify-start overflow-x-auto">
             <TabsTrigger value="overview">{t("Özet")}</TabsTrigger>
             <TabsTrigger value="health">{t("Sağlık")}</TabsTrigger>

@@ -14,7 +14,7 @@ export type RangeKey = (typeof RANGES)[number]["key"]
 
 /** Adresteki dönem (`?range=`): geçersiz değer varsayılana düşer (çağıran `?? DEFAULT_RANGE`). */
 export const rangeSearch = z
-  .enum(RANGES.map((r) => r.key) as [RangeKey, ...RangeKey[]])
+  .enum(RANGES.map((r) => r.key))
   .optional()
   .catch(undefined)
 

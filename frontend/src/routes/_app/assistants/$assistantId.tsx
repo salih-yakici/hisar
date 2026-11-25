@@ -3,7 +3,7 @@ import { z } from "zod"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { AssistantPage } from "./-assistant/assistant-page"
 
-const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
+const STEP_IDS = WIZARD_STEPS.map((s) => s.id)
 const searchSchema = z.object({
   step: z.enum(STEP_IDS).optional().catch(undefined),
   /** Değerlendirme panelinde açılacak sekme (istatistikten "Adaylara bak", ADR-036) */

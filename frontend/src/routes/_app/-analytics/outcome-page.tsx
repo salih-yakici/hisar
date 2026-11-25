@@ -19,6 +19,7 @@ import { dateFormat, formatNumber, formatPercent } from "@/lib/format"
 import { runOutcomeValues, type components } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { oneOf } from "@/lib/lookup"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
 import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
@@ -50,7 +51,7 @@ const percent = (v: number | null) => (v == null ? "—" : formatPercent(v))
 export function OutcomePage() {
   const { t } = useTranslation()
   const params = route.useParams()
-  const kind: Kind = (KINDS as readonly string[]).includes(params.kind) ? (params.kind as Kind) : "not_found"
+  const kind: Kind = oneOf(KINDS, params.kind) ? params.kind : "not_found"
   useDocumentTitle(t("Soru sonucu"))
   const me = useMe()
   const canManage = can(me, "analytics.view")

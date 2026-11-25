@@ -1,7 +1,9 @@
 import type { AssistantHealth } from "./types"
 import { ERROR_RATE, MIN_SAMPLE, NOT_FOUND_RATE } from "@/lib/health-thresholds"
 
-export type HealthState = "idle" | "ok" | "not_found" | "errors"
+/** Hücre durumları, lejant sırasıyla. */
+export const HEALTH_STATES = ["idle", "ok", "not_found", "errors"] as const
+export type HealthState = (typeof HEALTH_STATES)[number]
 
 /** Bir gün / dönem hücresinin durumu: çağrı yok, sorunsuz, çok bulamadım, hata yüksek (önce hata). */
 export function healthState(runs: number, errors: number, notFound: number, minRuns = 1): HealthState {

@@ -4,7 +4,7 @@ import { cn } from "cn"
 import { dateFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { daysBetween } from "@/lib/dates"
-import { healthState, type HealthState } from "../health"
+import { HEALTH_STATES, healthState, type HealthState } from "../health"
 import type { AssistantHealthReport } from "../types"
 
 type HealthDay = AssistantHealthReport["daily"][number]
@@ -106,7 +106,7 @@ export function HealthHeatmap({
         </table>
       </div>
       <ul className="flex flex-wrap gap-4 text-xs text-muted-foreground" aria-label={t("Lejant")}>
-        {(Object.keys(STATE_STYLE) as HealthState[]).map((s) => (
+        {HEALTH_STATES.map((s) => (
           <li key={s} className="flex items-center gap-1.5">
             <span aria-hidden className={cn("size-3 rounded-[3px]", STATE_STYLE[s].className)} />
             {t(STATE_STYLE[s].label)}

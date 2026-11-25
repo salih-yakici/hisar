@@ -14,7 +14,7 @@ import { useNetworkClosed } from "@/features/sandbox/hooks"
 import { useDocumentTitle } from "@/hooks/use-document-title"
 import { can } from "@/lib/permissions"
 
-const STEP_IDS = WIZARD_STEPS.map((s) => s.id) as [string, ...string[]]
+const STEP_IDS = WIZARD_STEPS.map((s) => s.id)
 const searchSchema = z.object({
   // Başlangıç: önce sıfırdan / şablondan seçimi; şablon seçilince sihirbaz o şablonla açılır
   from: z.enum(["blank", "template"]).optional().catch(undefined),

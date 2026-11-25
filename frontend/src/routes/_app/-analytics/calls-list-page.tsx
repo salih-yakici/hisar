@@ -22,17 +22,24 @@ import {
   pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values,
 } from "@/lib/api-types.gen"
 import { nonNullValues } from "@/lib/enum-map"
+import { oneOf } from "@/lib/lookup"
 import { formatNumber } from "@/lib/format"
 import { can } from "@/lib/permissions"
 import { getRouteApi } from "@tanstack/react-router"
 
 const route = getRouteApi("/_app/analytics_/calls/list")
 
+const REASONS = nonNullValues(pathsVoiceCallsGetParametersQueryEnd_reasonAnyOf0Values)
+const MOODS = nonNullValues(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values)
+/** Liste süzgecinden adrese: değer kümesinde değilse süzgeç kalkar. */
+const reasonOf = (v: string | undefined) => (oneOf(REASONS, v) ? v : undefined)
+const sentimentOf = (v: string | undefined) => (oneOf(MOODS, v) ? v : undefined)
+
 export const searchSchema = z.object({
   range: rangeSearch,
   assistant: z.string().max(80).optional().catch(undefined),
-  reason: z.enum(nonNullValues(pathsVoiceCallsGetParametersQueryEnd_reasonAnyOf0Values)).optional().catch(undefined),
-  sentiment: z.enum(nonNullValues(pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values)).optional().catch(undefined),
+  reason: z.enum(REASONS).optional().catch(undefined),
+  sentiment: z.enum(MOODS).optional().catch(undefined),
   errors: z.boolean().optional().catch(undefined),
   check: z.string().max(200).optional().catch(undefined),
   check_result: z
@@ -163,10 +170,8 @@ export function CallsListPage() {
           onFilters={(next) =>
             set({
               ...("assistant" in next ? { assistant: next.assistant } : {}),
-              ...("end_reason" in next ? { reason: next.end_reason as z.infer<typeof searchSchema>["reason"] } : {}),
-              ...("sentiment" in next
-                ? { sentiment: next.sentiment as z.infer<typeof searchSchema>["sentiment"] }
-                : {}),
+              ...("end_reason" in next ? { reason: reasonOf(next.end_reason) } : {}),
+              ...("sentiment" in next ? { sentiment: sentimentOf(next.sentiment) } : {}),
               ...("errors" in next ? { errors: next.errors } : {}),
               ...("page" in next ? { page: next.page || undefined } : {}),
             })

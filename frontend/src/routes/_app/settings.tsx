@@ -1,9 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 import { SettingsPage } from "./-settings/settings-page"
-import { SETTINGS_SECTIONS, type SettingsSection } from "@/app/settings-index"
+import { SETTINGS_SECTIONS } from "@/app/settings-index"
 
-const SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id) as [SettingsSection, ...SettingsSection[]]
+const SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id)
 const searchSchema = z.object({
   // "security": eski Ayarlar › Güvenlik bağlantısı, Koruma sayfasına yönlenir
   section: z

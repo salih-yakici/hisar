@@ -4,16 +4,19 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { dateFormat } from "@/lib/format"
+import { oneOf } from "@/lib/lookup"
 import { formatCompact } from "../metrics"
 import type { UsageDay } from "../types"
 import { ChartTooltip } from "./chart-tooltip"
 import { AXIS_TICK, GRID } from "@/features/analytics/chart-theme"
 
 /** Günlük istek / token eğrisi (DNA › Grafikler: yalnızca --chart-*, eksen muted, ızgara border). */
+const METRICS = ["requests", "tokens"] as const
+
 export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: string }) {
   const { t } = useTranslation()
   const shortDate = dateFormat({ day: "numeric", month: "short" })
-  const [metric, setMetric] = useState<"requests" | "tokens">("requests")
+  const [metric, setMetric] = useState<(typeof METRICS)[number]>("requests")
   const data = daily.map((d) => ({ day: d.day, value: metric === "requests" ? d.metrics.requests : d.metrics.tokens }))
   const totalValue = data.reduce((s, d) => s + d.value, 0)
   return (
@@ -29,7 +32,12 @@ export function UsageTrendChart({ daily, title }: { daily: UsageDay[]; title?: s
               : t("{{n}} token · son {{days}} gün", { n: formatCompact(totalValue), days: daily.length })}
           </p>
         </div>
-        <Tabs value={metric} onValueChange={(v) => setMetric(v as typeof metric)}>
+        <Tabs
+          value={metric}
+          onValueChange={(v) => {
+            if (oneOf(METRICS, v)) setMetric(v)
+          }}
+        >
           <TabsList>
             <TabsTrigger value="requests">{t("İstek")}</TabsTrigger>
             <TabsTrigger value="tokens">{t("Token")}</TabsTrigger>

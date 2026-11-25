@@ -116,7 +116,10 @@ export function SettingsPage() {
               aria-label={t("Ayar bölümü")}
               className="max-w-xs xl:hidden"
               value={section}
-              onChange={(e) => void navigate({ search: { section: e.target.value as SettingsSection } })}
+              onChange={(e) => {
+                const next = SETTINGS_SECTIONS.find((s) => s.id === e.target.value)
+                if (next) void navigate({ search: { section: next.id } })
+              }}
             >
               {sections.map((s) => (
                 <option key={s.id} value={s.id}>

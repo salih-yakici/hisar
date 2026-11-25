@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toCsv } from "@/lib/csv"
 import { useFormatSpend } from "@/lib/currency-provider"
 import { formatDateTime } from "@/lib/format"
+import { oneOf } from "@/lib/lookup"
 import { isRole, roleLabel } from "@/lib/roles"
 import { matches } from "@/lib/text-search"
 import { useEndUsers, useUsersUsage } from "../hooks/use-user-usage"
@@ -26,10 +27,11 @@ import { downloadCsv } from "@/lib/csv"
 import { UserBudget } from "./user-budget"
 
 const VISIBLE = 20
+const TABS = ["members", "api"] as const
 
 export function UsersPanel({ range }: { range: RangeKey }) {
   const { t } = useTranslation()
-  const [tab, setTab] = useState<"members" | "api">("members")
+  const [tab, setTab] = useState<(typeof TABS)[number]>("members")
   const users = useUsersUsage(range)
   const endUsers = useEndUsers(range, tab === "api")
   return (
@@ -44,7 +46,12 @@ export function UsersPanel({ range }: { range: RangeKey }) {
           )}
         </p>
       </div>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as "members" | "api")}>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          if (oneOf(TABS, v)) setTab(v)
+        }}
+      >
         <TabsList>
           <TabsTrigger value="members">{t("Portal üyeleri")}</TabsTrigger>
           <TabsTrigger value="api">{t("API son kullanıcıları")}</TabsTrigger>

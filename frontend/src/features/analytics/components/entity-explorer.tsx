@@ -49,7 +49,14 @@ export function EntityExplorer({
   const lists: Record<ExplorerTab, NamedUsage[]> = { assistants, keys, models: models }
   return (
     <section aria-labelledby="breakdown-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
-      <Tabs value={tab} onValueChange={(v) => onTab(v as ExplorerTab)} className="gap-4">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          const next = TABS.find((x) => x.value === v)
+          if (next) onTab(next.value)
+        }}
+        className="gap-4"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="breakdown-title" className="text-base font-semibold">
             {t("Kırılım")}

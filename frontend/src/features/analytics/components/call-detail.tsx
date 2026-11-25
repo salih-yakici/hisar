@@ -192,7 +192,7 @@ export function CallDetail({
                           <button
                             type="button"
                             className="ml-1 text-primary underline-offset-2 hover:underline focus-visible:underline"
-                            onClick={() => toTurn(c.turn as number)}
+                            onClick={() => c.turn != null && toTurn(c.turn)}
                           >
                             {t("transkriptte gör")}
                           </button>

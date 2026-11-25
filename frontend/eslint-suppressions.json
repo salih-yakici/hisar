@@ -4,46 +4,6 @@
       "count": 1
     }
   },
-  "src/features/analytics/components/call-detail.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/entity-explorer.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/health-heatmap.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/range-tabs.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/tenant-view.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/usage-trend-chart.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/components/users-panel.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/features/analytics/range.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
   "src/features/api-keys/components/quickstart.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
@@ -165,46 +125,6 @@
     }
   },
   "src/lib/session-state.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/_app/-analytics/calls-list-page.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
-  "src/routes/_app/-analytics/calls-page.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 5
-    }
-  },
-  "src/routes/_app/-analytics/outcome-page.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/_app/-settings/settings-page.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/_app/assistants/$assistantId.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/_app/assistants/new.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/_app/settings.tsx": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    }
-  },
-  "src/routes/ops/tenants/$slug.tsx": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     }

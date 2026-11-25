@@ -105,10 +105,9 @@ export function CallsPage() {
         .join(" · ")
     : ""
   const checks = (s?.checks ?? [])
-    .map((c) => ({ c, rate: c.met + c.failed ? c.met / (c.met + c.failed) : null }))
-    .filter((x) => x.rate != null)
-    .sort((a, b) => (a.rate as number) - (b.rate as number))
-  const under = checks.filter((x) => (x.rate as number) < CHECK_TARGET).length
+    .flatMap((c) => (c.met + c.failed ? [{ c, rate: c.met / (c.met + c.failed) }] : []))
+    .sort((a, b) => a.rate - b.rate)
+  const under = checks.filter((x) => x.rate < CHECK_TARGET).length
   const moods = s ? Object.values(s.sentiments).reduce((a, b) => a + b, 0) : 0
 
   return (
@@ -292,9 +291,9 @@ export function CallsPage() {
                   rows={checks.map(({ c, rate }) => ({
                     key: c.item,
                     label: c.item,
-                    value: rate as number,
+                    value: rate,
                     display: percent(rate),
-                    low: (rate as number) < CHECK_TARGET,
+                    low: rate < CHECK_TARGET,
                     onSelect: () => list({ check: c.item, check_result: "not_met" }),
                   }))}
                 />
