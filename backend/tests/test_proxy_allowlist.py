@@ -91,7 +91,7 @@ def _ops_rules() -> tuple[set[str], set[str]]:
 
 def test_ops_console_routes_match_ops_app_and_stay_narrow(monkeypatch):
     """ops.* (ADR-029): ops-api'nin her ucu yönlendirilir; iç yollar ve müşteri uçları kapalı; IP izin listesi var."""
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     for name in ("KC_OPS_CLIENT_SECRET", "LITELLM_MASTER_KEY"):
         monkeypatch.setenv(name, "x")

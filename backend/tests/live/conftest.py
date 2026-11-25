@@ -55,7 +55,7 @@ def pytest_collection_modifyitems(config, items):
     HISAR_ENV=local yığına ve yerel adreslere karşı (security Y15); uygulama kullanıcısı kasadan gelmeli."""
     if not any(item.get_closest_marker("live") for item in items):
         return
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     if ENV.get("HISAR_ENV") != "local":
         pytest.exit("Canlı testler yalnızca HISAR_ENV=local yığına karşı koşar (infra/.env)", returncode=2)
@@ -81,7 +81,7 @@ async def ops_cli(*args: str) -> str:
 
 
 def _llm() -> httpx.AsyncClient:
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     s = get_ops_settings()
     return httpx.AsyncClient(base_url=s.litellm_base_url, headers={"Authorization": f"Bearer {s.litellm_master_key}"},
@@ -142,7 +142,7 @@ async def _sweep_leftovers():
     hesabı. Yığının bir kısmı kapalıysa (yalnızca Redis testleri) sessizce geçer."""
     from sqlalchemy.exc import OperationalError
 
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
     from hisar_core.db import make_engine
     from hisar_core.org_token import realm_of_slug
     from modules.platform.adapters.pg_ops import PgOpsDirectory

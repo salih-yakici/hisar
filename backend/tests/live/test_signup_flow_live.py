@@ -12,7 +12,7 @@ import secrets
 import httpx
 import pytest
 
-from apps.portal_api.config import get_ops_settings as get_settings
+from apps.ops_api.config import get_ops_settings as get_settings
 from hisar_core.org_token import realm_of_slug
 
 from .conftest import ops_cli, purge

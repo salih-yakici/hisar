@@ -6,7 +6,7 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.db import tenant_session
 from hisar_core.resource_access import effective_groups
 from modules.connections.adapters.pg_tables import PgConnectionsTables

@@ -127,7 +127,7 @@ def test_agent_settings_ignore_secrets_present_in_env(monkeypatch):
 
 
 def test_portal_web_settings_have_no_ops_secrets():
-    from apps.portal_api.config import PortalSettings
+    from apps.shared.config import PortalSettings
 
     assert _SECRETS_FORBIDDEN_IN_PORTAL_WEB.isdisjoint(PortalSettings.model_fields)
 

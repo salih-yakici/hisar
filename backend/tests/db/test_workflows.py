@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
@@ -224,7 +224,7 @@ async def test_thread_deleted_event_is_queued_with_delete_and_harness_cleans_up(
 async def test_installation_removed_event_drops_pending_approvals(app_engine, ops_engine, client, tenants):
     """MP adım 4b: kurulum kaldırılınca olay silmeyle aynı transaction'da (portal-api); harness tüketicisi
     (runs-worker) kurulu ajanın karar bekleyen onaylarını siler, karar verilmişler ve başka ajanınkiler kalır."""
-    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+    from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.harness.contract import HARNESS_EVENTS_QUEUE
@@ -260,7 +260,7 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
     Geri eklenip yeniden çıkarılan kişi için iş yeniden üretilir (üyelik kimliği anahtarda)."""
     from datetime import UTC, datetime
 
-    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+    from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.harness.adapters.pg_run_log import PgRunLog
@@ -318,7 +318,7 @@ async def test_user_removed_twice_clears_memory_and_pending_each_time(app_engine
 
 async def test_assistant_slug_retired_clears_its_notes_only(app_engine, client, tenants):
     """AM5: asistan silinince ortak belleği ve kullanıcıların o asistandaki notları gider, başka asistanınki kalır."""
-    from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+    from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
     from hisar_core.durable import DbosJobs
     from hisar_core.jobs import JobEvents
     from modules.harness.contract import HARNESS_EVENTS_QUEUE

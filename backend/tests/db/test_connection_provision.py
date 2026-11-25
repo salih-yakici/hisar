@@ -12,7 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core import durable
 from hisar_core.crypto import LocalCrypto
 from hisar_core.db import tenant_session

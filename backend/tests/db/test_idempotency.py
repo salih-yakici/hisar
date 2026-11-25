@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.errors import AppError
 from hisar_core.limits import load_defaults

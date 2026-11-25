@@ -61,7 +61,7 @@ async def test_assistant_cannot_bind_or_read_other_tenants_collection(app_sessio
     import pytest
     from sqlalchemy import text
 
-    from apps.portal_api.wiring.transaction import PgTenantScope
+    from apps.shared.wiring.transaction import PgTenantScope
     from hisar_core.config import get_settings
     from hisar_core.db import tenant_session
     from hisar_core.errors import AppError

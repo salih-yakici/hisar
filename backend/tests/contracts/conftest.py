@@ -17,7 +17,7 @@ import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.config import get_settings
 from hisar_core.identity import Actor, Principal, Role
 from hisar_core.limits import load_defaults

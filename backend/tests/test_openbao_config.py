@@ -218,7 +218,7 @@ def test_app_secrets_live_only_in_the_vault_and_are_never_regenerated():
 
 def test_master_key_only_in_litellm_admin_and_ops():
     """SG F1.8: LiteLLM ana anahtarı yalnızca litellm-admin ve ops-api'de; portal-api geçide kendi belirteciyle."""
-    from apps.portal_api.config import PortalSettings
+    from apps.shared.config import PortalSettings
     _, services = bao_admin.load_services()
     holders = sorted(n for n, s in services.items() if "LITELLM_MASTER_KEY" in s.get("env", {}))
     assert holders == ["litellm-admin", "ops-api"]

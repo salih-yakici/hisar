@@ -14,7 +14,7 @@ pytestmark = pytest.mark.live
 
 
 async def test_create_twice_with_same_id_and_delete_twice():
-    from apps.portal_api.config import get_ops_settings
+    from apps.ops_api.config import get_ops_settings
 
     s = get_ops_settings()
     server_id = str(uuid.uuid4())

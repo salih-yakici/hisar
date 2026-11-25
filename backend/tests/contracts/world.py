@@ -1,4 +1,4 @@
-"""Sahte kurum kapsamı (`PgTenantScope` karşılığı; apps/portal_api/wiring/transaction.py): `FakeWorld` bütün
+"""Sahte kurum kapsamı (`PgTenantScope` karşılığı; apps/shared/wiring/transaction.py): `FakeWorld` bütün
 modüllerin bellek içi durumunu tutar ve `TenantDirectory` + `TenantScope`'u sağlar; `_FakeUoW` kapsamın birimi,
 depoları modüllerin sözleşme sahtelerinden (`tests/contracts/<modül>/fakes/`, ANAYASA §9 — sözleşme testleri bunları
 gerçek uygulamayla yan yana koşar; ortak fikstür `tests/contracts/conftest.py`). Ayrıca portal uygulamasının kendi
@@ -8,7 +8,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
-from apps.portal_api.wiring.events import EVENT_SUBSCRIPTIONS
+from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
 from hisar_core.identity import Role
 from hisar_core.jobs import JobEvents
 from hisar_core.limits import Limit
