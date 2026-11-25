@@ -1,6 +1,6 @@
 # BK — Borç kapanışı: refactor tarafında kalan taban, sınır dosyası, lint ve ekran borçları tek planda kapanır
 
-**Durum: sürüm 4 (2026-11-25). Sürüm 3 @ c3a2671e ŞARTLI UYGUN (`docs/denetim/2026-11-25-bk-v3-tasarim.md`): denetmen sürüm 3'teki sapmayı doğruladı ve 2. tur örnek sırasını geri çekti; tek şart (adım 3'te portal config'in `OpsSettings` / `get_ops_settings`'i de yeniden dışa aktarması) ve bir öneri (`ast.walk` ölçümü) § "Sürüm 3 → 4" tablosunda işlendi; planın tamamında "kaldırma tüketiciden önce" taraması yapıldı (bir bulgu: adım 9 `tests/modules/harness/conftest.py`). TL'ye gösterilecek, ardından denetmen tasarım kapısı (4. tur). Önceki sürümler: § "Sürüm 2 → 3", § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)" (§ "TL kararları"). TL onayı (sürüm 4): — (plan commit'inde yazılır)
+**Durum: sürüm 5 (2026-11-25). Sürüm 4 @ 25a04139 UYGUN (`docs/denetim/2026-11-25-bk-v4-tasarim.md`). A1 taslağı (`docs/planlar/BK-anayasa-A1.md`) yazılırken plan dışı üç bulgu (B1–B3) çıktı; TL kararı K17 (2026-11-25): "Hepsi onay, tek tur (Önerilen)". Bulgular § "Sürüm 4 → 5" tablosunda işlendi; plan değiştiği için sürüm 4'ün kararı düştü (§10), denetmen tasarım kapısı (5. tur) bekliyor. Önceki sürümler: § "Sürüm 3 → 4", § "Sürüm 2 → 3", § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)"; K17 "Hepsi onay, tek tur (Önerilen)" (§ "TL kararları"). TL onayı (sürüm 5): — (plan commit'inde yazılır)
 
 - **Kaynak / TL isteği (aynen, 2026-11-25):** "refactor tarafında kalan eksikleri bitir" (RM ölçümü hariç). Yönetici
   notu: TL süreden şikâyetçi. Tek plan, tek tasarım kapısı ve adım başı commit isteniyor. TL'nin ek sorusu (aynen):
@@ -175,7 +175,10 @@ Süreç değildir: `main.py` yok, `processes()` onu görmez. İki bileşimin ort
 - `apps.shared` hiçbir süreç paketini import etmez;
 - alt katman tablosu (`APPS_LAYERS`) `apps/shared/<alt>` için de geçerli: `wiring/` "hepsi", `api/`, `views/`,
   `adapters/` tablodaki gibi;
-- kökte yalnızca `__init__`, `config`, `http`.
+- kökte yalnızca `__init__`, `config`, `http`;
+- süreç `config.py`'si `apps.shared.config`'i içe aktarabilir (`test_config_imports_only_settings`; sürüm 5, B1);
+- `apps/shared/` SQL taşımaz (`text(` / `SELECT ` yok; tablo sahipliği yalnızca süreç dizinlerinde denetlendiği için;
+  sürüm 5, B2).
 
 Taşıma haritası (25 satırın her biri):
 
@@ -416,6 +419,8 @@ incelemesi gelir. Ön koşulu olduğu kod adımları:
 3. **ADR-098 eki + `.claude/skills/team-workflow` (bulgu 4, 6; K16):**
    - matrise eklenir: `backend/apps/shared` → platform-engineer; `backend/pyproject.toml` → platform-engineer;
      `backend/tests/contracts/{conftest,world,deletion_support}.py` → test-engineer (K16, TL kararı "test-engineer (Önerilen)").
+     `backend/apps/shared` satırının metni A1'de onaylanır, dosyaya adım 3'ün commit'inde girer (K17, B3:
+     `test_agent_docs` yolun var olmasını ve `backend/apps/*`'in sahipli olmasını birlikte istiyor).
    - "Kaynağa bağlı dosyalar" kapalı listesine iki kalem eklenir:
      - (a) `backend/pyproject.toml` `[tool.pyright] strict` listesinde **strict listesine alınan, taşınan ya da
        bölünen dosyanın yol satırı** (adım 3: `apps/shared`; adım 8: `modules/harness/contract`; adım 16:
@@ -452,8 +457,8 @@ commit'leri aynı anda atılmaz.
 |---|---|---|---|---|---|
 | A1 | planner taslağı → TL commit'i | D5 (1–4) | `docs/ANAYASA.md`, `docs/adr/` (ADR-069, -094, -098 ekleri), `.claude/skills/team-workflow/SKILL.md`, `docs/planlar/BK-anayasa.md` | TL onaylı commit; denetmen anayasa incelemesi UYGUN | — |
 | 1 | voice-engineer | D4: portal döküm ucuna `BatchTranscriptOut` | `apps/portal_api/api/voice/batches.py`, `apps/portal_api/api/voice/schemas.py` (**yeni dosya**), `tests/portal_api/api/` döküm ucu testi, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı, sahip frontend-engineer) | API testi: mutlu yol alanları; **saklı nesnede `duration` / `segments` anahtarı yokken 200 ve iki alan `null`** (denetmen önerisi); yetkisiz; çapraz kiracı 404. `test_openapi_contract.py`; ön yüz `tsc -b` + S18 yeşil | docs/03 portal ses bölümü (üretilen) |
-| 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` / `WIRING` ölü adlar (A1'den sonra) | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest | — |
-| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/{ops_api,portal_api}/config.py` (açık yeniden dışa aktarım; portal'da `PortalSettings`, `OpsSettings`, `get_ops_settings`), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek: AST taraması `ast.walk` ile, fonksiyon içi `ImportFrom` düğümleri dahil, `backend` / `evals` / `infra` altındaki bütün `*.py` (sürüm 4 önerisi). Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `apps/portal_api/config.py`'de `OpsSettings` / `get_ops_settings` yalnızca `# BK adım 5'te silinir` işaretli yeniden dışa aktarım satırında ("portal paketinde 0" ölçütü adım 5'te). `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
+| 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` / `WIRING` ölü adlar; süreç `config.py`'sine `apps.shared.config` izni (B1); `apps/shared` SQL taşımaz testi (B2) (A1'den sonra) | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te ya da kural işlevine verilen örnek dosyayla: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest. **Config (B1):** `test_config_imports_only_settings` izinli listesine yalnızca `apps.shared.config`; kırmızı örnek: süreç `config.py`'si `apps.<başka süreç>.config`'i ya da `apps.shared.wiring`'i içe aktarınca yakalanır; `apps.shared.config` serbest. **SQL (B2):** `apps/shared/**/*.py` içinde `text(` ya da `SELECT ` yok (bugün dizin yok, test boş kümede yeşil ve kırmızı örnekle ölçülür); kırmızı örnek: `apps/shared/wiring/x.py` içinde `text("SELECT 1")` yakalanır | — |
+| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/{ops_api,portal_api}/config.py` (açık yeniden dışa aktarım; portal'da `PortalSettings`, `OpsSettings`, `get_ops_settings`), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9), `.claude/skills/team-workflow/SKILL.md` (yalnızca `backend/apps/shared` matris satırı ve paragraf başlığı; metin A1'de onaylı, `docs/planlar/BK-anayasa-A1.md` § 4.1; K17, B3) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek: AST taraması `ast.walk` ile, fonksiyon içi `ImportFrom` düğümleri dahil, `backend` / `evals` / `infra` altındaki bütün `*.py` (sürüm 4 önerisi). Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `apps/portal_api/config.py`'de `OpsSettings` / `get_ops_settings` yalnızca `# BK adım 5'te silinir` işaretli yeniden dışa aktarım satırında ("portal paketinde 0" ölçütü adım 5'te). `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil. `test_agent_docs` (`test_ownership_matrix`, `test_paths_exist`) yeşil: dizin ve matris satırı aynı commit'te. Commit iletisinde ek satır: `Anayasa metni: docs/planlar/BK-anayasa-A1.md § 4.1 (A1 anayasa incelemesi docs/denetim/<kayıt>.md)`; `.claude/` değişikliği yalnızca bu satırla sınırlı (`git diff --stat` ile) | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
 | 4a | voice-engineer | D1 tüketici: `PgTenantScope` yeni yoldan; `api/voice/agent.py` `current_session`'ı `wiring/platform.py`'den alır (1'den sonra; aynı sahip, `batches.py` ortak) | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` | `tests/modules/voice`, `tests/portal_api/api` ses testleri | — |
 | 4b | integrations-engineer | D1 tüketici | `apps/portal_api/wiring/connections.py` | `tests/modules/connections`, `tests/contracts/connections` | — |
 | 4c | agent-engineer | D1 tüketici | `apps/portal_api/wiring/{harness,tasks}.py` | `tests/portal_api/api` görev / harness testleri | — |
@@ -593,6 +598,8 @@ olduğu için tek ajanda sıralanır: önce 1 (şema; 3'ten bağımsız), 3'ten 
 | K11 | DZ6 | "Hepsi kabul (Önerilen)" | Ayrı plan, BK'den sonra | BK'ye eklemek |
 | K12 | Eski hata kodu eşanlamlıları | "Hayır, güncellenmedi" | Sunucu DZ4 sonrası güncellenmedi: `mcp_url_not_public`, `mcp_url_unresolvable` bu planda silinmez; yorum bu iki satırın üstüne taşınır (adım 18). Silme § "İleride"de | BK'de silmek |
 | K14 | İzsiz eski `noqa` girdileri | "Hepsi kabul (Önerilen)" | BK'ye girmez; sahipleriyle ayrı küçük plan (§ "İleride") | BK'ye eklemek |
+| K16 | `backend/tests/contracts/{conftest,world,deletion_support}.py` sahibi | "test-engineer (Önerilen)" | test-engineer; A1'deki ADR-098 ekine girer | platform-engineer |
+| K17 | A1 taslağı bulguları B1–B3 (plan sürüm 5) | "Hepsi onay, tek tur (Önerilen)" | B1, B2: adım 2'ye config izin genişletmesi ve "apps/shared SQL taşımaz" testi, kırmızı örnekleriyle; B3: `backend/apps/shared` matris satırı adım 3'ün kod commit'inde `.claude/skills/team-workflow/SKILL.md`'ye girer, metni A1'de onaylı, commit iletisinde ek satır; tek tasarım kapısı turu | A1 incelemesini önce yapıp planı sonra değiştirmek; joker yolla (`backend/apps/shared*`) satırı A1'de eklemek (yama, §1.1 madde 5) |
 | K15 | Eski çalışma kopyaları ve izlenmeyen dosyalar | "Rapordan sonra sil (Önerilen)" | Önce rapor (girmemiş commit, kirli dosya), sonra üç çalışma kopyası ve dal silinir (adım 22); izlenmeyen iki yol dokunulmaz | hiçbirine dokunmamak |
 
 Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
@@ -681,6 +688,14 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
   `connections/services/mcp_service.py`, `hisar_core/durable.py`, `harness/services/harness.py`; dokunan plan böler.
 - **DZ6 (K11)** ve **`ROLES` (K7):** ayrı planlar.
 
+## Sürüm 4 → 5 (A1 taslağı bulguları; TL kararı K17, 2026-11-25: "Hepsi onay, tek tur (Önerilen)")
+
+| Bulgu | Plandaki karşılığı |
+|---|---|
+| B1: `test_config_imports_only_settings` süreç `config.py`'sine `apps.shared.config` izni vermiyor; adım 3 kırmızı olurdu | D1 kural listesi; adım 2 (iş ve kabul: izinli listeye yalnızca `apps.shared.config`, kırmızı örnek); A1 taslağı § 2.1 (c) |
+| B2: tablo sahipliği yalnızca süreç dizinlerinde denetleniyor; `apps/shared` dışında kalırdı | D1 kural listesi ("SQL taşımaz"); adım 2 (test ve kırmızı örnek); A1 taslağı § 2.1 (c), ADR-069 ek 1 madde 2 |
+| B3: `backend/apps/shared` matris satırı dizinden önce yazılamaz (`test_paths_exist`), sonra da yazılamaz (`test_ownership_matrix`) | Adım 3 dosya listesi (`.claude/skills/team-workflow/SKILL.md`, yalnızca o satır) ve kabul (commit iletisinde `Anayasa metni:` satırı); D5-3; A1 taslağı § 4.1, § 7 |
+
 ## Sürüm 3 → 4 (`docs/denetim/2026-11-25-bk-v3-tasarim.md`, ŞARTLI UYGUN @ c3a2671e)
 
 | Şart / öneri / tarama | Plandaki karşılığı |
@@ -739,3 +754,4 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
 | Tasarım kaydı sürüm 1 (dokuz bulgu, dört öneri, anayasa boşluğu) | § "Sürüm 1 → 2"; K16 |
 | Tasarım kaydı sürüm 2 (tek şart, üç öneri) | § "Sürüm 2 → 3"; D1; adım 3, 4a, 4e, 5, 21 |
 | Tasarım kaydı sürüm 3 (tek şart, bir öneri) ve planner taraması | § "Sürüm 3 → 4"; D1; adım 3, 9 |
+| TL kararı K17 "Hepsi onay, tek tur (Önerilen)" (A1 taslağı B1–B3) | § "Sürüm 4 → 5"; D1; D5-3; adım 2, 3 |
