@@ -213,7 +213,7 @@ dilimin sınırına göre kayar; değişiklik pratikte bir sonraki gün / ay sı
 yazılmaz, telafi yok). Görevlerin cron kayıtları değişiklikte yeni dilimle yeniden kurulur.
 
 **Analitik raporların günü (BK D3):** Analitik raporlarında (asistan sağlığı, içgörü, değer, kullanım örüntüleri, koşu
-listesi, kişi kırılımı; operatörün kurum ayrıntısı) gün sınırı, aralık sınırı ve "bugün" kurumun saat dilimindendir;
+listesi, kişi kırılımı; operatörün kurum sağlığı raporu) gün sınırı, aralık sınırı ve "bugün" kurumun saat dilimindendir;
 aynı rapordaki toplamlar günlük dökümle tutar. İstisna: kullanım raporunun günlük maliyeti LiteLLM'in günleriyle (UTC)
 gelir, satıcı API'si dilim almaz.
 
