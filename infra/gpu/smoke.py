@@ -115,7 +115,9 @@ def test_embedding(port: int, name: str) -> None:
         out, dt = call(port, "/v1/embeddings", {"model": name, "input": texts})
         v = [d["embedding"] for d in out["data"]]
         assert len(v[0]) == EMBEDDING_DIMENSIONS, f"boyut {len(v[0])} (pgvector {EMBEDDING_DIMENSIONS} bekler)"
-        cos = lambda a, b: sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))  # noqa: E731
+        def cos(a: list[float], b: list[float]) -> float:
+            return sum(x * y for x, y in zip(a, b, strict=True)) / (math.hypot(*a) * math.hypot(*b))
+
         near, far = cos(v[0], v[1]), cos(v[0], v[2])
         assert near > far, f"benzerlik sırası yanlış ({near:.3f} ≤ {far:.3f})"
         return f"{dt:.2f} sn, 1024 boyut, ilgili {near:.3f} > ilgisiz {far:.3f}"

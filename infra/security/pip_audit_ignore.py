@@ -44,7 +44,7 @@ def expired(exemptions: list[Exemption], today: dt.date) -> list[str]:
 
 def main() -> int:
     exemptions = parse(IGNORE_FILE.read_text(encoding="utf-8"))
-    late = expired(exemptions, dt.date.today())
+    late = expired(exemptions, dt.datetime.now(dt.UTC).date())
     if late:
         print(f"HATA: bitiş tarihi geçmiş pip-audit istisnası: {', '.join(late)}", file=sys.stderr)
         return 1

@@ -63,13 +63,16 @@ def _vault_problems(approles_missing: list[str]) -> list[str]:
     return [f"kasa kimliği yok: {', '.join(approles_missing)} (make bao-bootstrap)"] if approles_missing else []
 
 
+def _on(values: dict[str, str], key: str) -> bool:
+    return values.get(key, "").lower() == "true"
+
+
 def production_problems(values: dict[str, str], approles_missing: list[str] | None = None) -> list[str]:
     """`approles_missing`: kasa kimliği yazılmamış servisler. Kasasız üretim yok (ANAYASA §7.16, DZ3 A5): süreç
     açılışta (`hisar_core.crypto.make_crypto`) aynı ölçütle durur; burada kurulum öncesi yakalanır."""
     if values.get("HISAR_ENV", "local") in RELAXED_ENVS:
         return []
-    on = lambda k: values.get(k, "").lower() == "true"          # noqa: E731
-    problems = [k for k in SECURE_IN_PRODUCTION if not on(k)] + _vault_problems(approles_missing or [])
+    problems = [k for k in SECURE_IN_PRODUCTION if not _on(values, k)] + _vault_problems(approles_missing or [])
     # TLS Traefik'te (ADR-035): dış adresler https, üretim statik ayarı, Keycloak üretim kipi
     problems += [f"{k}=https://…" for k in ORIGINS if not values.get(k, "").startswith("https://")]
     # GEÇİCİ (DP, 2026-10-16): WAF arka uç SSL'i kapalıyken wafhttp — yalnızca güvenilen WAF tanımlıysa
@@ -97,11 +100,11 @@ def production_problems(values: dict[str, str], approles_missing: list[str] | No
     if not values.get("BACKUP_PASSPHRASE"):
         problems.append("BACKUP_PASSPHRASE")
     # E-posta (davet, onay, alarm) bağlantı ve kişisel veri taşır: sunucuda TLS (1. tur Ö10)
-    if not (on("SMTP_STARTTLS") or on("SMTP_SSL")):
+    if not (_on(values, "SMTP_STARTTLS") or _on(values, "SMTP_SSL")):
         problems.append("SMTP_STARTTLS ya da SMTP_SSL")
-    if not on("ALERT_SMTP_TLS"):
+    if not _on(values, "ALERT_SMTP_TLS"):
         problems.append("ALERT_SMTP_TLS")
-    if on("SMTP_AUTH") and not (values.get("SMTP_USER") and values.get("SMTP_PASSWORD")):
+    if _on(values, "SMTP_AUTH") and not (values.get("SMTP_USER") and values.get("SMTP_PASSWORD")):
         problems.append("SMTP_USER ve SMTP_PASSWORD (SMTP_AUTH=true)")
     return problems
 

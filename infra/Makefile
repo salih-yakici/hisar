@@ -14,6 +14,9 @@ OPS_LIMITS = $(OPS_EXEC) apps.ops_api.commands.limits
 # Kuyruk boşaltma (ADR-096): çalışan ops-api eski kod olabilir; komut YENİ imajdan tek seferlik konteynerde (ops-api'nin
 # ağı, AppRole'ü ve kasa kimliğiyle). update.sh önce `dc build ops-api` ile hisar-backend:local'i kurar.
 OPS_RUN = $(COMPOSE) run --rm --no-deps -T -e HISAR_OPERATOR="operator:$$(id -un)@$$(hostname -s)" ops-api python -m
+# Değerlendirme betikleri (`cd ../backend` içinden): backend paketleri ve evals/ ortak modülleri içe aktarma yolunda;
+# betikler sys.path'e dokunmaz (SON O1 / Q1)
+EVAL_PY = PYTHONPATH=.:../evals uv run python
 
 .PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
@@ -170,47 +173,47 @@ sandbox-init: ## SUNUCU: gVisor (runsc, sabit sürüm) /opt/hisar/gvisor'a; k3s'
 	sudo sh scripts/sandbox-init.sh
 
 eval-search: ## Arama değerlendirmesi: Recall@8 / MRR (geçici Postgres + gerçek gömme; make up gerekir)
-	cd ../backend && uv run python ../evals/search/run_eval.py
+	cd ../backend && $(EVAL_PY) ../evals/search/run_eval.py
 
 eval-long: ## Uzun doküman: parça kalitesi + Recall@8 / MRR (kanıtla; make up gerekir)
-	cd ../backend && uv run python ../evals/search/run_long.py
+	cd ../backend && $(EVAL_PY) ../evals/search/run_long.py
 
 eval-setup: ## Şablon değerlendirmesi kurulumu (H19): make eval-setup s=<kurum> t=hr-policy [new=1 | rm=1]; anahtar → .env EVAL_API_KEY
 	cd ../evals/search/corpus && COPYFILE_DISABLE=1 tar -cf - *.md | (cd $(CURDIR) && $(COMPOSE) exec -T portal-api \
 		python -m apps.ops_api.cli eval-setup $(s) $(t) $(if $(new),--new-key,) $(if $(rm),--remove,))
 
 eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval-setup): make eval-assistant t=hr-policy [n=5] → evals/reports/
-	cd ../backend && uv run python ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
+	cd ../backend && $(EVAL_PY) ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
 
 eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → evals/reports/ (make up gerekir)
-	cd ../backend && uv run python ../evals/tools/run_eval.py
+	cd ../backend && $(EVAL_PY) ../evals/tools/run_eval.py
 
 eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz argüman, sahte dosya, yedek model; make eval-harness [r=3] [n=45] [k=file]
-	cd ../backend && uv run python ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),) $(if $(k),-k $(k),)
+	cd ../backend && $(EVAL_PY) ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),) $(if $(k),-k $(k),)
 
 eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=engine|orchestrator]
-	cd ../backend && uv run python ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),)
 
 eval-retrieval: ## Arama kipi ölçümü (RM): sohbette arama, bilgi sorusunda arama, tuzakta uydurma; make eval-retrieval [r=3] [mode=auto|routed|always] (virgülle birden çok)
-	cd ../backend && uv run python ../evals/patterns/run_retrieval.py $(if $(r),-r $(r),) $(if $(mode),--mode $(mode),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_retrieval.py $(if $(r),-r $(r),) $(if $(mode),--mode $(mode),)
 
 eval-memory: ## Bellek ölçümü (AM5): hatırlama, kişi ayrımı, hassas veri, sayfa talimatı, silme; make eval-memory [r=3]
-	cd ../backend && uv run python ../evals/patterns/run_memory.py $(if $(r),-r $(r),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_memory.py $(if $(r),-r $(r),)
 
 eval-fabrication: ## Bilgi uydurma ölçümü (UY): uydurma, bilgi korunması, taslak; make eval-fabrication [r=3]
-	cd ../backend && uv run python ../evals/patterns/run_fabrication.py $(if $(r),-r $(r),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_fabrication.py $(if $(r),-r $(r),)
 
 eval-skills: ## Skill seçimi ölçümü (KA): 20 ve 6 skill'li asistan, doğru seçim, jeton; make eval-skills [r=3]
-	cd ../backend && uv run python ../evals/patterns/run_skills.py $(if $(r),-r $(r),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_skills.py $(if $(r),-r $(r),)
 
 eval-tool-design: ## Araç tasarımı ölçümü (AM4): şemaya uymayan argüman, hatadan toparlanma; make eval-tool-design [r=3]
-	cd ../backend && uv run python ../evals/patterns/run_tool_design.py $(if $(r),-r $(r),)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_tool_design.py $(if $(r),-r $(r),)
 
 eval-tool-catalog: ## Araç kataloğu özeti (AM4): sistem başına araç ve şema jetonu; kurum ve içerik yazmaz, yalnızca okur
 	@$(COMPOSE) exec -T postgres psql -U hisar -d hisar -c "SELECT coalesce(c.catalog_slug, 'ozel') AS sistem, count(DISTINCT c.id) AS baglanti, count(*) AS arac, round(avg(t.schema_tokens)) AS ort_jeton, max(t.schema_tokens) AS en_buyuk, sum(t.schema_tokens) / count(DISTINCT c.id) AS baglanti_basi_toplam FROM mcp_tools t JOIN mcp_connections c ON c.tenant_id = t.tenant_id AND c.id = t.connection_id WHERE c.status = 'approved' AND t.name = ANY(c.enabled_tools || c.write_tools) GROUP BY 1 ORDER BY 6 DESC"
 
 eval-guard: ## Anlamsal koruma ölçümü: make eval-guard c=keyword | c=llm:hisar-qwen2.5-14b [n=20] → evals/reports/
-	cd ../backend && uv run python ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
+	cd ../backend && $(EVAL_PY) ../evals/guardrails/run_eval.py $(c) $(if $(n),-n $(n),)
 
 traefik-config: ## Üretim: .env'den traefik/traefik.prod.yml (TLS + Let's Encrypt + öndeki cihaza güven; ADR-035)
 	@python3 traefik/render_prod.py
