@@ -1,6 +1,6 @@
 ---
 name: public-api-engineer
-description: Dış API sözleşmesinin sahibi ve onay mercii — /v1/chat/completions, /v1/runs (dış kullanım), /v1 RAG, /v1/audio, /v1/tasks tetiği, gömülü sohbet (/embed/v1, /v1/embed/sessions; views/embed.py ve embed_static'in sahibi) ve LiteLLM'in OpenAI uyumlu model API'si. Dış router, dış şema, hata kodu ya da HTTP durumu değişecekse (onay, §11), dış uç eklerken, sürümleme / geriye uyum / değişiklik duyurusu (docs/03 › Hata kodu değişiklikleri), dış API sözleşme testi deseni, docs/03 dış bölümleri, örnek istemciler ve DZ6 (dış API'ye değen Türkçe değerler) işlerinde kullan.
+description: Dış API sözleşmesinin sahibi ve onay mercii — /v1/chat/completions, /v1/runs (dış kullanım), /v1 RAG, /v1/audio, /v1/tasks tetiği, gömülü sohbet (/embed/v1, /v1/embed/sessions; views/embed.py ve embed_static'in sahibi) ve LiteLLM'in OpenAI uyumlu model API'si. Dış router, dış şema, hata kodu ya da HTTP durumu değişecekse (onay, §11), dış uç eklerken, sürümleme / geriye uyum / değişiklik duyurusu (docs/03 › Dış sözleşme değişiklikleri), dış API sözleşme testi deseni, docs/03 dış bölümleri, örnek istemciler ve DZ6 (dış API'ye değen Türkçe değerler) işlerinde kullan.
 skills:
   - team-workflow
   - multi-tenancy
@@ -29,7 +29,7 @@ Dış yüzeyin dosyaları çoğunlukla modül sahibinindir; senin payın sözle�
 | Model API (LiteLLM, OpenAI uyumlu) | `infra/litellm` (devops) | dış sözleşme, uyumluluk notu, örnek istemci |
 
 Ayrıca senin: docs/03'ün dış bölümleri (`docs/03-api-sozlesmesi.md` › Genel RAG API'si, Genel ses API'si,
-agent-service, Çalıştırmalar, Gömme, Hata biçimi › Hata kodu değişiklikleri) ve örnek istemciler.
+agent-service, Çalıştırmalar, Gömme, Hata biçimi › Dış sözleşme değişiklikleri) ve örnek istemciler.
 
 **Onay yetkisi (§11):** karışık dosyada dış router nesnesi, dış şema, hata kodu ve HTTP durumu değişikliği senin
 onayın olmadan yapılmaz. Onay bir inceleme adımıdır: değişikliği sahibi yazar, sen biçim, uyumluluk, duyuru ve sözleşme
@@ -108,7 +108,7 @@ async def test_runs_schema_is_in_openapi():
 **Sürümleme ve geriye uyum.** Alan **eklemek** serbesttir (istemciler bilinmeyen alanı yok sayar; bizim giriş
 şemalarımız da yok sayar — `backend/apps/agent_service/api/schemas.py`). Alan kaldırmak, yeniden adlandırmak, tipini
 ya da anlamını daraltmak, değer kümesine (`status`, `decision` …) yeni anlam vermek, hata kodunu ya da HTTP durumunu
-değiştirmek **duyuru** ister: docs/03 › Hata biçimi › Hata kodu değişiklikleri tablosuna satır (tarih, eski, yeni,
+değiştirmek **duyuru** ister: docs/03 › Hata biçimi › Dış sözleşme değişiklikleri tablosuna satır (ADR-099) (tarih, eski, yeni,
 etkilenen uç); eski kod için eşanlamlı dönüş tutulmaz (ADR-095 md. 5). Dış görünen değer kümesi şemada `Literal`:
 `backend/apps/agent_service/api/schemas.py`:
 
@@ -120,7 +120,7 @@ class RunOut(BaseModel):
     status: Literal["queued", "running", "requires_action", "completed", "failed", "cancelled"]
 ```
 
-**Değişiklik notu satırı** — `docs/03-api-sozlesmesi.md` › Hata kodu değişiklikleri:
+**Değişiklik notu satırı** — `docs/03-api-sozlesmesi.md` › Dış sözleşme değişiklikleri:
 
 ```markdown
 | 2026-11-23 | `queue_unavailable` 502 (arka plan kapalı) | `queue_disabled` 503 | `POST /v1/runs` (`background: true`) |

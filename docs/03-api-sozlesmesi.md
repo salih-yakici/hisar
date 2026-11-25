@@ -1667,7 +1667,7 @@ POST /v1/audio/transcriptions   multipart: file, model?, language? (ISO 639-1), 
                                 timestamp_granularities[]? (segment; verbose_json her zaman segment zamanlı, kelime
                                 zamanı yok)
                                 → istenen biçimde (json: {"text": …})
-POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format? (wav | pcm | flac | mp3 | opus;
+POST /v1/audio/speech {input, voice? (varsayılan "default"), response_format? (wav | pcm | flac | mp3 | opus;
                        varsayılan wav), speed? (0.25–4.0), normalize? (varsayılan true), instructions? (≤ 500;
                        ses tarifi / üslup, modele iletilir — VoxCPM2'de etkisi denenmekte), model?,
                        stream? (varsayılan false; true yalnızca pcm — ADR-089 ek 4)}
@@ -1675,14 +1675,15 @@ POST /v1/audio/speech {input, voice? (varsayılan "varsayilan"), response_format
                                   (ilk parça hemen, ~0,2 sn; sonra ~0,5 sn), kayıt akış bitince;
                                   akış kapalıysa 409 streaming_unavailable, anahtar bütçesi dolmuşsa 429
 POST /v1/audio/normalize {input} → {input, spoken, changes: [{start, end, original, spoken}]}  (model çağrısı yok)
-GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type, gender}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse); gender: hazır seste kadin · erkek
+GET  /v1/audio/voices           → {voices: [{id, name, description, tags, language, type, gender}]}   # type: preset · clone (kurum sesi, id = UUID; anahtar izinliyse); tags: call_center · announcement · narration; gender: hazır seste female · male
 POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
                                 → {watermarked, probability, origin, duration_ms, matches: [Synthesis]}
 ```
 
 ```bash
 curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $HISAR_API_KEY" \
-  -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?"}' -o merhaba.wav
+  -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?", "voice": "default"}' \
+  -o merhaba.wav
 curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $HISAR_API_KEY" \
   -F file=@kayit.wav -F language=tr
 ```
@@ -1690,7 +1691,7 @@ curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $HISAR
 ```python
 from openai import OpenAI
 client = OpenAI(base_url="https://api.<alan>/v1", api_key=HISAR_API_KEY)
-client.audio.speech.create(model="tts", voice="varsayilan", input="Merhaba").write_to_file("merhaba.wav")
+client.audio.speech.create(model="tts", voice="default", input="Merhaba").write_to_file("merhaba.wav")
 print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb"), language="tr").text)
 ```
 
@@ -1698,6 +1699,9 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   "bin iki yüz elli dört lira on beş kuruş"), tarih, saat, yüzde, sıra sayısı, telefon, IP ve harf harf okunan
   kısaltma (büyük harf, boşluklu: KVKK → "K V K K") okunuşa çevrilir; kesme işaretli ek okunuşa uyar ("3'te" → "üçte"). `normalize`
   ucu aynı okunuşu ve değişen parçaları (özgün metindeki yeriyle) döner: önizleme için. Kurum sözlüğü S3'te.
+- **Değerler (DZ6, ADR-099):** ses kimliği, tını (`gender`), ses etiketi (`tags`) ve toplu işteki duygu (`sentiment`)
+  İngilizce değerlerdir. Eski Türkçe ses kimliği `voice="varsayilan"` istekte bir sürüm `default` olarak kabul edilir
+  (ANAYASA §15 madde 35); yanıtlar yalnızca yeni değeri döner. Ayrıntı: Hata biçimi › Dış sözleşme değişiklikleri.
 - Kısıtlar: `stt_file_max_bytes` (25 MB; gövde okunmadan Content-Length ile), `tts_input_chars` (4000, özgün metne;
   normalize ucunda da; uzun metin parçalara bölünür). Ses kataloğu `catalog/voices/*.yaml` (S1: modelin varsayılan sesi).
 - **Kurum sesleri** (S4a, ADR-088 eki): onaylı klon ses `voices` listesinde `type: clone`, `id` sesin UUID'si;
@@ -1741,7 +1745,7 @@ Batch = {id, name, channel (BatchChannel: api | portal), status (BatchStatus: dr
          running | done | failed | canceled), language, questions, night, created_by, files, done, failed, error_code,
          created_at, started_at, finished_at, not_before}
 BatchItem = {id, filename, size, status (ItemStatus: pending | done | failed | canceled), error_code, duration_s, summary,
-             sentiment (olumlu | notr | olumsuz), topics[], answers: [{question, answer}], truncated, processed_at}
+             sentiment (positive | neutral | negative), topics[], answers: [{question, answer}], truncated, processed_at}
 ```
 
 - Başlatınca işin çağrıları (yazıya dökme, analiz) bu anahtarla yapılır; anahtar şifreli saklanır, iş bitince silinir.
@@ -2208,13 +2212,16 @@ Kural (ADR-095): **502** üst servise ulaşılamadı ya da bozuk yanıt (`<servi
 kurulumda kapalı ya da yapılandırılmamış (`<servis>_disabled`), **504** üst servis zaman aşımı (`model_timeout`,
 `api_timeout`). Her kod tek HTTP durumu taşır; iki anlam taşıyan kod ikiye bölünür.
 
-### Hata kodu değişiklikleri
+### Dış sözleşme değişiklikleri
 
-Dış API'nin (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) sürüm notu bu bölümdür (ANAYASA §17, K8);
-eski kod için eşanlamlı dönüş tutulmaz.
+Dış API'nin (API anahtarıyla ya da gömme belirteciyle çağrılan uçlar: genel ses / RAG API'si, `/v1/*`, Agent
+Protocol, gömülü sohbet) sürüm notu bu bölümdür (ADR-099; kural ANAYASA §13 › Uç nokta). Hata kodu, HTTP durumu, değer
+kümesi ve alan adı değişiklikleri aynı tabloda. Yanıtta yeni değer hemen döner, eski değer için eşanlamlı dönüş
+tutulmaz; kaldırılan ya da yeniden adlandırılan istek değeri bir sürüm eşanlamlı kabul edilir (ANAYASA §15'te kaldırma
+koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar ADR-095 kuralındadır (eşanlamlı dönüş yok).
 
-| Tarih | Eski kod / durum | Yeni kod / durum | Etkilenen uç |
-|---|---|---|---|
+| Tarih | Eski kod / durum / değer | Yeni kod / durum / değer | Etkilenen uç | Geçiş |
+|---|---|---|---|---|
 | 2026-11-23 | `queue_unavailable` 503 (kurulumda kapalı) | `queue_disabled` 503 | `POST /v1/audio/batches` ve toplu iş uçları, portal toplu iş uçları |
 | 2026-11-23 | `queue_unavailable` 502 (arka plan kapalı) | `queue_disabled` 503 | `POST /v1/runs` (`background: true`) |
 | 2026-11-23 | `queue_unavailable` 503 (görüşme kaydı kapalı) | `call_records_disabled` 503 | voice-service iç ucu `POST /internal/voice/calls` |
@@ -2246,6 +2253,16 @@ eski kod için eşanlamlı dönüş tutulmaz.
 | 2026-11-23 | `Idempotency-Key` doğrulanmadan kabul (8 karakterden kısa da) | `validation_error` 422 (8–200 karakter dışı) | `POST /v1/tasks/{tenant_id}/{task_id}/trigger`, `…/trigger/{token}` |
 | 2026-11-23 | `search_unavailable` 502 (rag-service arama metnini reddetti, 422) | `validation_error` 422 (adımın `error`'u yine `failed`; modele giden ileti "Arama metni geçersiz") | `search_documents` aracı (agent-service iç hatası; harness tek rag istemcisine geçti) |
 | 2026-11-23 | koruma kuralı türü `kelime` / `kalip`, merkezi sözlük alanı `kisaltma` … `kelime` kabul | `validation_error` 422; yeni değerler `keyword` / `pattern` ve `abbreviation`, `organization`, `finance`, `law`, `unit`, `technology`, `word` (kayıtlı veri göç 0108'de çevrildi) | `PUT /guardrails`, `POST /guardrails/preview`, ops `POST` / `PUT /ops/voice/lexicon` |
+| SON sürümü | ses kimliği `varsayilan` | `default` | `POST /v1/audio/speech` `voice` (istek; alan boşken kullanılan varsayılan da), `GET /v1/audio/voices` `voices[].id`, `POST /v1/audio/detect` `matches[].voice` | istekte bir sürüm eşanlamlı (`voice="varsayilan"` `default` olarak kabul edilir; ANAYASA §15 madde 35); yanıtta hemen |
+| SON sürümü | duygu `olumlu` / `notr` / `olumsuz` | `positive` / `neutral` / `negative` | `GET /v1/audio/batches/{id}` `items[].sentiment`, `GET /v1/audio/batches/{id}/results.csv` `duygu` sütunu | yanıtta hemen (kayıtlı veri göçle çevrildi) |
+| SON sürümü | tını `kadin` / `erkek` | `female` / `male` | `GET /v1/audio/voices` `voices[].gender` | yanıtta hemen |
+| SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
+
+DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
+pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
+sabit listeyle karşılaştıran ya da bu alanlar için katı enum üreten istemcidir (değer listesini güncellemesi yeter).
+Ses kimliğinde eski değeri gönderen istemci bir sürüm çalışmaya devam eder; `default`'a geçmesi gerekir. Görüşme
+kontrol sonucu (`met` / `not_met` / `not_applicable`) yalnızca portal yüzeyindedir, bu tabloya girmez.
 
 ## Bellek (AM5, ADR-084)
 

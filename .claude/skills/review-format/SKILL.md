@@ -84,7 +84,7 @@ tarafından okunur); bulgularını bu biçimde yazar.
 
 - [ ] Dış router, dış şema, hata kodu ya da HTTP durumu değiştiyse `public-api-engineer` onayı var.
 - [ ] Alan **eklemek** serbest; alan kaldırmak, yeniden adlandırmak, tipini ya da anlamını daraltmak, durum kodunu
-      değiştirmek duyuru ister: docs/03 › Hata biçimi › Hata kodu değişiklikleri satırı (tarih, eski, yeni, uç).
+      değiştirmek duyuru ister: docs/03 › Hata biçimi › Dış sözleşme değişiklikleri satırı (ADR-099) (tarih, eski, yeni, uç).
 - [ ] Sohbet ucu OpenAI uyumlu gövde ve hata biçimini koruyor; koşu API'si Agent Protocol biçimini izliyor.
 - [ ] Dış API sözleşme testi değişikliği kapsıyor (dış alan, kod, durum).
 - [ ] Dış istemciye iç ayrıntı (iç servis adı, yığın izi, içerik) sızmıyor; müşteri anahtarı aşağıya geçiyor (§7.6).

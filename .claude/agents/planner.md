@@ -103,7 +103,7 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
     dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz) plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır;
   - alan kaldırma / tip daraltma → önce tüketici, sonra sözleşme (§7.9 ekle → dağıt → kaldır);
   - yeniden adlandırma → yeni adı ekle (yeni alan kuralı) → tüketici geçer → eski adı kaldır.
-  Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Hata kodu değişiklikleri duyurusu ister.
+  Dış şemada daraltma `public-api-engineer` onayı ve docs/03 › Dış sözleşme değişiklikleri duyurusu (ADR-099) ister.
 - Kural kapsamı değişikliği (`backend/tests/arch_rules.py`, taban izin listesi) anayasa değişikliğidir: ayrı adım,
   ADR eki, TL.
 
