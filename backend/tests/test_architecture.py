@@ -3,7 +3,7 @@
 Her süreç paketinde (`apps/*/main.py`'den türer):
 - domain/ ve services/ yalnızca açık listeyi import eder (`tests/arch_rules.py`, ADR-094)
 - api/ adaptör veya repository'yi doğrudan import edemez (bağlama dependencies.py'de)
-- bir süreç başka bir sürecin paketini import edemez (taban `baselines/cross_service.json`, §15.9)
+- bir süreç başka bir sürecin paketini import edemez (taban `baselines/cross_service.json` boş, BK adım 5)
 - çöplük modül (utils/helpers/common) yok
 
 Ortak bileşim paketi `apps/shared/` (süreç değil, ADR-069 ek 1): süreç paketini import etmez, kökte yalnızca
@@ -80,7 +80,8 @@ def test_api_does_not_reach_adapters(service):
 
 
 def test_no_cross_service_imports():
-    """Taban (dosya, import) düzeyinde: bugün yalnızca `apps/ops_api → apps/portal_api` (§15.9, kaldırma BS)."""
+    """Taban (dosya, import) düzeyinde; BK adım 5'ten beri boş: ops-api ortak kodu `apps/shared`'den alır (ADR-069
+    ek 1). Yeni satır eklenmez (§15)."""
     assert_baseline("cross_service", arch_rules.cross_service_imports(BACKEND))
 
 
@@ -133,7 +134,8 @@ def test_portal_web_settings_have_no_ops_secrets():
 
 
 # Operatör süreçleri (CLI ve konsol, ADR-029): Keycloak yönetim sırrı, hisar_ops rolü yalnızca bunlarda
-_OPS_FILES = {"apps/portal_api/config.py"}          # ayar sınıfı; operatör süreci `apps/ops_api` (M6)
+# Ayar sınıfı `OpsSettings` / `get_ops_settings` `apps/ops_api/config.py`'de (BK adım 5); portal paketinde istisna yok
+_OPS_FILES: set[str] = set()
 
 
 def test_only_operator_processes_load_ops_settings():
