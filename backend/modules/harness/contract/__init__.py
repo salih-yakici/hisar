@@ -1,0 +1,127 @@
+"""harness sözleşmesi (ANAYASA §2, B2; HS): asistan koşusu, Agent Protocol biçiminde (HS adım 4). Sözleşme paketi
+(M4 emsali): alt dosyalar aynı kurala tabidir; diğer modüller yalnızca `modules.harness.contract` import eder.
+
+- `values`: değer kümeleri (kanal, çalıştırma durumu, koşu sonucu, webhook / teslim), alan türleri, dosya türleri;
+- `agents`: ajan tanımı ve kaynağı (pazaryeri genişleme noktaları, MP adım 4b; Agent Protocol `Assistant` alan adları);
+- `runs`: koşu (Agent Protocol; tipler `langgraph_sdk.schema`'dan, adlar aynı);
+- `tables`: portalın harness tablolarına erişimi (H20 adım 10, §15.3; SQL harness'in adaptörlerinde);
+- `jobs`: iş akışı / kuyruk adları ve iş akışı → DBOS sınıfı (ADR-096).
+"""
+from langgraph_sdk.schema import Command, StreamMode, StreamPart
+
+from modules.harness.contract.agents import (
+    AgentInfo,
+    AgentSource,
+    ConfigField,
+    ConfigSchema,
+    ContextValidator,
+    ResolvedAgent,
+    fold_name,
+)
+from modules.harness.contract.jobs import (
+    EVENTS_CLASS,
+    HARNESS_EVENTS_QUEUE,
+    ON_ASSISTANT_SLUG_RETIRED,
+    ON_INSTALLATION_REMOVED,
+    ON_TENANT_TIMEZONE_CHANGED,
+    ON_THREAD_DELETED,
+    ON_USER_REMOVED,
+    RUN_WORKFLOW,
+    RUNS_CLASS,
+    RUNS_QUEUE,
+    TASK_APP,
+    TASK_ONCE_WORKFLOW,
+    TASK_QUEUE,
+    TASK_WORKFLOW,
+    TASKS_CLASS,
+    WEBHOOK_CLASS,
+    WEBHOOK_QUEUE,
+    WEBHOOK_WORKFLOW,
+    WORKFLOW_CLASSES,
+    webhook_job,
+)
+from modules.harness.contract.runs import (
+    STREAM_MODES,
+    RunContext,
+    Runs,
+    RunValues,
+)
+from modules.harness.contract.tables import (
+    ActionWriteCounts,
+    Delivery,
+    GateLoad,
+    GateProbe,
+    GeneratedFile,
+    GeneratedFiles,
+    HarnessTables,
+    HarnessTablesFor,
+    RunStats,
+    Webhook,
+    WebhookSettings,
+)
+from modules.harness.contract.values import (
+    AGENT_SORTS,
+    FIELD_TYPES,
+    SAFE_TYPES,
+    AgentRunStatus,
+    Channel,
+    DeliveryStatus,
+    RunOutcome,
+    WebhookStatus,
+)
+
+__all__ = [
+    "AGENT_SORTS",
+    "ActionWriteCounts",
+    "AgentInfo",
+    "AgentRunStatus",
+    "AgentSource",
+    "Channel",
+    "Command",
+    "ConfigField",
+    "ConfigSchema",
+    "ContextValidator",
+    "Delivery",
+    "DeliveryStatus",
+    "EVENTS_CLASS",
+    "FIELD_TYPES",
+    "GateLoad",
+    "GateProbe",
+    "GeneratedFile",
+    "GeneratedFiles",
+    "HARNESS_EVENTS_QUEUE",
+    "HarnessTables",
+    "HarnessTablesFor",
+    "ON_ASSISTANT_SLUG_RETIRED",
+    "ON_INSTALLATION_REMOVED",
+    "ON_TENANT_TIMEZONE_CHANGED",
+    "ON_THREAD_DELETED",
+    "ON_USER_REMOVED",
+    "RUNS_CLASS",
+    "RUNS_QUEUE",
+    "RUN_WORKFLOW",
+    "ResolvedAgent",
+    "RunContext",
+    "RunOutcome",
+    "RunStats",
+    "RunValues",
+    "Runs",
+    "SAFE_TYPES",
+    "STREAM_MODES",
+    "StreamMode",
+    "StreamPart",
+    "TASKS_CLASS",
+    "TASK_APP",
+    "TASK_ONCE_WORKFLOW",
+    "TASK_QUEUE",
+    "TASK_WORKFLOW",
+    "WEBHOOK_CLASS",
+    "WEBHOOK_QUEUE",
+    "WEBHOOK_WORKFLOW",
+    "WORKFLOW_CLASSES",
+    "Webhook",
+    "WebhookSettings",
+    "WebhookStatus",
+    "fold_name",
+    "webhook_job",
+]
