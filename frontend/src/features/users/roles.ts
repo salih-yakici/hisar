@@ -2,21 +2,16 @@
  * Rol adları ve kim neyi atayabilir (docs/03 › Kullanıcılar, ADR-015). Arayüz kolaylığı; yetkiyi backend denetler
  * (require_can_assign, last_owner). Karar işlemi yapanın izinleriyle (rol adı değil, YT; TL 2026-11-18).
  */
-import { k } from "@/lib/i18n"
-import type { Role } from "./types"
 import { hasPerm } from "@/lib/permissions"
+import { ROLE_INFO, isRole } from "@/lib/roles"
+import type { Role } from "./types"
 
-export const ROLES: { value: Role; label: string; description: string }[] = [
-  { value: "member", label: k("Üye"), description: k("Asistanları ve dokümanları kullanır; ayarları değiştiremez.") },
-  { value: "admin", label: k("Yönetici"), description: k("Anahtar, kişi ve koleksiyonları yönetir.") },
-  {
-    value: "owner",
-    label: k("Sahip"),
-    description: k("Yönetici yetkileri + sahip atama. Kurumda en az bir sahip kalır."),
-  },
-]
+export { roleLabel } from "@/lib/roles"
 
-export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)?.label ?? role
+/** Atanabilir roller, gösterim sırasıyla; etiket ve açıklama `lib/roles.ts`'ten. */
+export const ROLES: { value: Role; label: string; description: string }[] = Object.entries(ROLE_INFO).flatMap(
+  ([value, info]) => (isRole(value) ? [{ value, ...info }] : [])
+)
 
 export const canManageUsers = (actor: readonly string[]) => hasPerm(actor, "platform.users.manage")
 

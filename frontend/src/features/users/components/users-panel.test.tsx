@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { roleValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
+import { ROLE_INFO } from "@/lib/roles"
 import type { Role, User } from "../types"
 import { UsersPanel } from "./users-panel"
 
@@ -74,6 +75,12 @@ describe("Kullanıcılar", () => {
     expect(within(self).queryByRole("button", { name: /çıkar/ })).toBeNull()
     const member = await row("uye@kurum.test")
     expect(within(member).getByRole("button", { name: "uye@kurum.test kişisini kurumdan çıkar" })).toBeInTheDocument()
+  })
+
+  it("rol etiketi lib/roles.ts'ten: her satır kendi rolünün ROLE_INFO etiketini gösterir", async () => {
+    stubApi()
+    renderPanel("owner", "sahip@kurum.test")
+    for (const u of USERS) expect(within(await row(u.email)).getByText(ROLE_INFO[u.role].label)).toBeInTheDocument()
   })
 
   it("üye: davet ve işlem butonu görmez", async () => {

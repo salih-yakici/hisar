@@ -74,7 +74,7 @@ tarafından okunur); bulgularını bu biçimde yazar.
 - [ ] Dört durum (yükleniyor, boş, hata, dolu) paylaşılan bileşenlerle; boş durum ne yapılacağını söylüyor.
 - [ ] Bileşen veri çekmiyor, hook çağırıyor; sorgu anahtarı `api.ts`'te; `mutate` sonrası ilgili sorgu yenileniyor.
 - [ ] Görünen metin `t("…")`; kısıt sayısı `useTenantLimits()`'ten, mesajda gömülü sayı yok.
-- [ ] İzin `can()` ile; rol adı değişmezi yalnızca `frontend/src/features/users/roles.ts`'te.
+- [ ] İzin `can()` ile; rol adı değişmeziyle karşılaştırma yalnızca `frontend/src/features/users/roles.ts`'te, etiket `frontend/src/lib/roles.ts`'ten.
 - [ ] Form react-hook-form + zod; sunucu hatası `applyServerError`; her alanın `label`'ı var.
 - [ ] Klavyeyle gezilebilir, odak görünür; tek tuş kısayolu yok; `transition-all` yok.
 - [ ] `useEffect` bağımlılıkları doğru; `exhaustive-deps` bastırması gerekçeli.

@@ -145,8 +145,8 @@ const roleField = z.enum(roleValues)
 - **Görünen her metin `t("…")`'den;** kısıt mesajına sayı gömülmez (`{{max}}` yer tutucu, değer `useTenantLimits()`).
 - **Biçim yalnızca `frontend/src/lib/format.ts`;** depolama yalnızca `frontend/src/lib/storage.ts`; zamanlayıcı süresi
   adlı sabit; sihirli sayı yok.
-- **Rol adı değişmezi** (`"owner"`, `"admin"`, `"member"`) yalnızca `frontend/src/features/users/roles.ts`'te; öteki
-  yerde izin `can()` ile.
+- **Rol adı değişmeziyle karşılaştırma** (`"owner"`, `"admin"`, `"member"`) yalnızca `frontend/src/features/users/roles.ts`'te;
+  rol etiketi `frontend/src/lib/roles.ts`'ten (`enumMap(roleValues)`); öteki yerde izin `can()` ile.
 - **Tasarım:** renk, boşluk, tipografi `docs/design-dna.md` tokenlerinden; `transition-all` yok; tek tuş kısayolu yok
   (WCAG 2.1.4); `components/ui/` elle düzenlenmez; `cn` yalnızca `"cn"` adından içe aktarılır.
 - **Dosya 400 satırı aşmaz** (`*.gen.ts` ve `components/ui/` hariç); dosya adı bileşen adıyla aynı.

@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toCsv } from "@/lib/csv"
 import { useFormatSpend } from "@/lib/currency-provider"
 import { formatDateTime } from "@/lib/format"
-import { k } from "@/lib/i18n"
+import { isRole, roleLabel } from "@/lib/roles"
 import { matches } from "@/lib/text-search"
 import { useEndUsers, useUsersUsage } from "../hooks/use-user-usage"
 import { formatCompact } from "../metrics"
@@ -26,7 +26,6 @@ import { downloadCsv } from "@/lib/csv"
 import { UserBudget } from "./user-budget"
 
 const VISIBLE = 20
-const ROLES: Record<string, string> = { owner: k("Sahip"), admin: k("Yönetici"), member: k("Üye") }
 
 export function UsersPanel({ range }: { range: RangeKey }) {
   const { t } = useTranslation()
@@ -156,7 +155,9 @@ function MemberRow({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{user.email ?? t("Üyeliği kalkmış kişi")}</span>
-          {user.role && <StatusBadge tone="neutral">{t(ROLES[user.role] ?? user.role)}</StatusBadge>}
+          {user.role && (
+            <StatusBadge tone="neutral">{isRole(user.role) ? t(roleLabel(user.role)) : user.role}</StatusBadge>
+          )}
         </span>
         <span className="shrink-0 text-label text-muted-foreground tabular-nums">
           {t("{{tokens}} token · ~{{spend}}", { tokens: formatCompact(user.tokens), spend })}
