@@ -932,7 +932,8 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       S17 içe aktarma yanlış pozitifleri (4) → BK adım 20 (kural düzeltmesi, ADR-094 ek 9). `!` ve güvensiz tip
       dönüşümü (ADR-094 ek 9): `!` tabana girmez, BK adım 19'da düzeltilir; güvensiz tip dönüşümü tabanı
       `frontend/eslint-suppressions.json` (107) → kapandı (SON F4e; dosya silindi; dış sınır izin satırı
-      3 / tavan 3).
+      3 / tavan 3) (ADR-094 ek 10; dış sınırda tavanlı izin
+      listesi).
     - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
       tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
       infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.
