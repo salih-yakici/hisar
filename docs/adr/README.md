@@ -2955,6 +2955,33 @@ sağlama düzeni modüle taşınırdı); modül başına ayrı transaction (K3 b
 **Önceki ADR'lere ek.** ADR-013 / ADR-029 (giriş tek serviste, politika ayrımı), ADR-034 (DNS kanıtı dnspython'la),
 ADR-052 (değişiklik istekleri platform modülünde), ADR-061–068 (modül taşımalarının bileşimi).
 
+**ADR-069 ek 1 (2026-11-25, BK A1 — `docs/planlar/BK.md` sürüm 5 @ `5d64ba53`, denetmen UYGUN:
+`docs/denetim/2026-11-25-bk-v5-tasarim.md`; taslak `docs/planlar/BK-anayasa-A1.md` @ `5d64ba53`, anayasa incelemesi UYGUN:
+`docs/denetim/2026-11-25-bk-a1-anayasa-incelemesi.md`).** TL kararı (2026-11-25): K1
+"Hepsi kabul (Önerilen)". **Kalan** paragrafındaki "ops-api portal bileşiminin ortak parçalarını kullanıyor … ortak
+bileşim paketine ayırmak ayrı iş" kapanır (BS bu planla kapanır). **Karar:**
+1. **`apps/shared/` — ortak bileşim paketi.** Süreç değildir (`main.py` yok; `tests/arch_rules.py` `processes()` onu
+   saymaz). İki ya da daha çok bileşimin (bugün portal-api ve ops-api) ortak kodunu taşır: ayar sınıfı
+   (`config.py`), HTTP yardımcıları (`http.py`), ortak şemalar ve dönüştürücüler (`api/`), görünümler (`views/`),
+   adaptörler (`adapters/`), bağlama (`wiring/`: kiracı işlemi, model kataloğu, uzlaştırıcılar).
+2. **Kurallar (test):**
+   - süreçler `apps.shared`'i içe aktarabilir;
+   - `apps.shared` hiçbir süreç paketini içe aktarmaz;
+   - `apps/shared/<alt>` aynı alt katman tablosuna tabidir (§4, `APPS_LAYERS`);
+   - kökte yalnızca `__init__`, `config`, `http`;
+   - süreç `config.py`'si `apps.shared.config`'i içe aktarabilir;
+   - `apps/shared/` SQL taşımaz.
+3. **Yerleşim:** operatöre özgü olan `apps/ops_api`'de kalır (`OpsSettings`, değerlendirme kurulumu); ortak olmayan
+   kod `apps/shared`'e girmez. Bir parça yalnızca tek süreçte kullanılıyorsa o sürecin paketindedir.
+4. **Kapanış:** `backend/tests/baselines/cross_service.json` boşalınca (BK adım 5) §15.9 "Kalan taban" satırı kalkar;
+   süreçler arası içe aktarma tam yasaktır (taban yok).
+Gerekçe: BS K1 a (TL 2026-10-15'te ertelemişti); ops-api ayrı imaja / ağ bölgesine alınabilmeli; müşteri portalı
+operatör kodunu yüklememeli (`test_customer_portal_does_not_import_operator_modules`).
+Reddedilenler: `hisar_core`'a taşımak (B6: ayar, şema, sağlık görünümü iş kavramı taşır); ops-api'yi portal paketinin
+ikinci giriş noktası yapmak (güvenlik ayrımı geri alınır); kopyalamak (§4.2.7).
+Geri dönüş: `apps/shared` bir sürecin iç kodunu toplamaya başlarsa (yalnızca tek süreçte kullanılan dosya) o dosya sürecine
+döner; ortak kod kalmazsa paket silinir.
+
 ---
 
 ## ADR-070 — Anayasa uyumu: harness modülde, bütün süreçler bileşimde (M7, 2026-10-15)
@@ -4319,6 +4346,39 @@ aktarma alırsa (bugün `redis` yalnızca `TYPE_CHECKING` altında) `SERVICES_CO
 dosyaya taşınır; `digest` ya da `json_values` stdlib dışı ya da IO taşıyan bir içe aktarma alırsa `DOMAIN_CORE`'dan
 çıkar. Değişiklik yine anayasa değişikliğidir (bu ek).
 
+**ADR-094 ek 9 (2026-11-25, BK A1 — `docs/planlar/BK.md` sürüm 5 @ `5d64ba53`, denetmen UYGUN:
+`docs/denetim/2026-11-25-bk-v5-tasarim.md`; taslak `docs/planlar/BK-anayasa-A1.md` @ `5d64ba53`, anayasa incelemesi UYGUN:
+`docs/denetim/2026-11-25-bk-a1-anayasa-incelemesi.md`).** TL kararları (2026-11-25): K4,
+K5 "Hepsi kabul (Önerilen)" (EN2 K10 "Lint kuralı, ayrı iş"). **Karar:**
+1. **`!` ve güvensiz tip dönüşümü (ön yüz, ürün kodu):** `@typescript-eslint/no-non-null-assertion` ve tip bilgili
+   (`parserOptions.projectService`) `@typescript-eslint/no-unsafe-type-assertion` `error`. Kapsam ürün kodudur; test
+   dosyaları (`*.test.*`, `src/test/**`, `e2e/**`) dışarıda (K5).
+   - Bugünkü `!` yerleri (17 bildirim, 15 satır, 10 dosya) BK adım 19'da düzeltilir, tabana girmez.
+   - Güvensiz tip dönüşümü (ölçüm 109; `lib/sso.ts` düzeltilince 108) ESLint'in kendi toplu bastırma dosyasına yazılır:
+     `frontend/eslint-suppressions.json`.
+   - Kuralın kendisi `calculateConfigForFile` ile ölçülür: ürün dosyasında `error`, test dosyasında kapalı.
+2. **Bastırma dosyası tabandır (§15):** tam eşitliklidir. ESLint 10, artık oluşmayan bastırmada çıkış 2 verir
+   (`lib/cli.js`). Sayıyı aşan dosyada bütün iletileri raporlar (`suppressions-service.js`).
+   - Dosyaya **yalnızca kuralın açıldığı commit'te** `--suppress-rule` ile yazılır. Sonra yalnızca `--prune-suppressions`
+     ile ya da kod düzeltilerek küçülür.
+   - Sonradan `--suppress-rule` / `--suppress-all` ile girdi ya da sayı eklemek §15'e göre yeni ihlaldir ve yasaktır.
+   - ESLint eklemeyi kendisi engellemez. Bu yüzden dosyanın diff'i yalnızca silme / azaltma olmalıdır; reviewer her
+     incelemede, denetmen teslim kapısında `git diff <taban> -- frontend/eslint-suppressions.json` ile bakar.
+3. **S17 (kopya blok):** içe aktarma bildirimlerinin (`ts.ImportDeclaration`) satırları pencereye girmez.
+   - Bugünkü 4 taban girdisinin hepsi 7 üyeli `@/components/ui/dialog` içe aktarma listesidir; gerçek kopya değil,
+     yanlış pozitiftir.
+   - Kırmızı örnek iki şeyi ölçer: aynı içe aktarma listesi 3 dosyada → 0 ihlal; gerçek 8 satırlık kopya hâlâ 3 ihlal.
+   - Taban girdileri kuralı düzelten commit'te silinir (ADR-098 ek 4 madde 2 b).
+Gerekçe: EN2 null kuralının kalan riski: `MAP[alan!]` / `MAP[alan as A]` TS2538'i susturur, alan boşsa `undefined`
+döner. Kural bunu derleme yerine lint'te yakalar. S17'de kodu yeniden biçimleyerek atlatmak kuralı görünmez kılardı
+(§1.1 madde 5); düzeltme kuraldadır.
+Reddedilenler: yalnızca `!` kuralı (`as` inceleme maddesi kalırdı); `consistent-type-assertions: never` (132 taban,
+güvenli dönüşümü de yasaklar); kendi sayım kodumuzla `frontend/src/baselines/` tabanı (ESLint'in kendi cırcırı var,
+§6); testleri kapsama (37 + 90 yer; testte boş değer testi zaten kırar).
+Geri dönüş: typescript-eslint tip bilgili kuralı kaldırır ya da lint süresi CI'da ölçülen bütçeyi (bugün tip bilgisiz
+9,8 sn, tip bilgili 12,8 sn) iki katından fazla aşarsa `no-unsafe-type-assertion` inceleme maddesine döner (yeni ek);
+ESLint toplu bastırmayı kaldırırsa taban `frontend/src/baselines/`'e taşınır.
+
 ---
 
 **ADR-094 ek 8 (2026-11-24, EN2 adım 7a — `docs/planlar/EN2.md` sürüm 3 @ `9f901cfb`, denetmen UYGUN:
@@ -4652,3 +4712,49 @@ harita dışı değişmez başvurular kırılır, ölçüldü); her enum değiş
 **Geri dönüş:** S18a kaldırılır ya da openapi-typescript `--enum-values` ile değer dizisi üretimi kalkarsa (ADR-094 ek 8
 geri dönüşü), ya da üretilen enum'a bağlı bir tüketici deseni S18a dışına çıkarsa, kalem ek 2 düzeltme 2 biçimiyle listeye
 geri döner (yeni ADR eki).
+
+**ADR-098 ek 4 (2026-11-25, BK A1 — `docs/planlar/BK.md` sürüm 5 @ `5d64ba53`, denetmen UYGUN:
+`docs/denetim/2026-11-25-bk-v5-tasarim.md`; taslak `docs/planlar/BK-anayasa-A1.md` @ `5d64ba53`, anayasa incelemesi UYGUN:
+`docs/denetim/2026-11-25-bk-a1-anayasa-incelemesi.md`).** TL kararları (2026-11-25):
+K1 "Hepsi kabul (Önerilen)", K16 "test-engineer (Önerilen)". **Karar:**
+1. **Sahiplik matrisi:**
+   - (a) `backend/apps/shared` → platform-engineer, danışılan ilgili modül sahibi. Satır, dizinin doğduğu commit'te
+     (BK adım 3) matrise girer: `test_agent_docs` hem yolun var olmasını hem `backend/apps/*`'in sahipli olmasını
+     ister.
+   - (b) `backend/pyproject.toml` → platform-engineer. Bağımlılık değişikliği TL onayıyla (§6, §8);
+     `[tool.pyright] strict` yol satırı madde 2 a'ya göre.
+   - (c) `backend/tests/contracts/{conftest,world,deletion_support}.py` → test-engineer (ortak sözleşme fikstürü ve
+     desen; `backend/tests/contracts/<m>` modül sahibinde kalır).
+2. **Kaynağa bağlı dosyalar kapalı listesine iki kalem:**
+   - (a) **`backend/pyproject.toml` `[tool.pyright] strict` listesinde, strict listesine alınan, taşınan ya da
+     bölünen dosyanın yol satırı.** Bu kalem yalnızca listeye ekleme ya da yolun yeni adına değiştirilmesi içindir.
+     Listeden çıkarma (bir yolu standart kipe düşürme) gevşetmedir ve bu kaleme girmez; ADR eki ister (§15). Gerekçe:
+     yeni ya da taşınan dosya strict listede yolu olmadan standart kipe düşer ve
+     `tests/test_type_checking.py::test_every_file_is_standard_baseline_or_strict` kırılır. Satır kaynağın commit'inde
+     olmak zorundadır.
+   - (b) **Taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, `frontend/eslint-suppressions.json`,
+     ruff `noqa` tabanı) kural düzeltmesiyle kalkan (yanlış pozitif) taban satırının silinmesi.** Kuralı düzelten
+     sahibin commit'ine girer; tabanın tam eşitlik denetimi aynı commit'i zorunlu kılar. Dört koşulun hepsi aranır:
+     - (i) kural düzeltmesi önceden ADR ekiyle ve TL onayıyla kabul edilmiştir (kural kapsamı değişikliği anayasa
+       değişikliğidir; §4.2 › Kod standardı);
+     - (ii) silinen her satırın kodu o commit'te değişmez, satırı yalnızca kural değişikliği düşürür;
+     - (iii) aynı commit'te kuralın kırmızı örneği gerçek ihlali hâlâ yakalar;
+     - (iv) commit iletisinde her satır için
+       `Bağlı dosya: <yol> (sahip: <rol>, danışıldı; kural düzeltmesi: ADR-<n> ek <m>) <öğe>` yazılır. Denetmen teslim kapısında her silinen öğenin bu dört koşulu sağladığına bakar.
+3. Mevcut kalemler (ek 1, ek 3) değişmez.
+Gerekçe: (a) dosya taşıyan ve bölen her adım pyproject satırına dokunmak zorunda; kapalı listede olmayan yol "yalnızca
+kendi yolların" kuralına takılırdı (BK tasarım kaydı bulgu 4). (b) yanlış pozitif satır kod düzeltilmeden kalkar;
+mevcut kalem yalnızca "kodu düzeltilen ihlal"i kapsar (BK tasarım kaydı bulgu 6). Satırın ayrı adımda dosya sahibince
+silinmesi mümkün değil: tam eşitlik denetimi kural commit'inde kırılır.
+**Kapı atlatma riski ve sınırı (b):** Kalem, bir kuralı körleştirip tabanı "yanlış pozitif" diye boşaltmaya yol
+açabilir (§1.1 madde 5). Sınırlar:
+- kuralın kendisi bu kalemden önce ayrı bir ADR ekiyle onaylanmış olmalı; kalem kural değişikliğini yetkilendirmez,
+  yalnızca onun zorunlu sonucunu sahiplik açısından düzenler;
+- kodu değişen satır bu kaleme giremez (eski kalem, kodu düzeltilen ihlal);
+- kırmızı örnek gerçek ihlali yakalamaya devam etmeli;
+- silinen öğeler iletide adıyla yazılır ve teslim kapısında tek tek denetlenir.
+Reddedilenler: (a) için her pyproject satırında platform-engineer'a ayrı adım (taşıyan adım kendi commit'inde kırmızı
+kalır); (b) için silmeyi dosya sahibine ayrı adım olarak vermek (tam eşitlik yüzünden kural commit'i kırmızı); (b) için
+kalemi geniş yazmak ("tabandan satır silme serbest", koşulsuz) — kural körleştirme riski.
+Geri dönüş: kalem (b)'nin koşul (i)–(iv) dışında kullanıldığı bir teslim kapısı bulgusu çıkarsa kalem listeden çıkar,
+yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.

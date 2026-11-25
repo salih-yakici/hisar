@@ -159,6 +159,16 @@ Komut var olan hesapta parolayı sıfırlamaz ("operatör zaten var" der).
 yalnızca Şablonlar; kurum, kısıt, fiyat ve Grafana yok. Var olan hesaba rol ekler; rol değişikliği sonraki girişte
 geçerli.
 
+### Yerel test operatörü (yalnızca yerel; ANAYASA §13 › Ekran)
+
+Operatör konsolu gibi erişimi yalnızca TL'de olan bir hesabın arkasındaki ekranlar, tarayıcı doğrulaması için yerel
+yığında açılan bir test operatörüyle görülür:
+- Hesap yalnızca `HISAR_ENV=local` olan ve Keycloak yönetim adresi `localhost` / `127.0.0.1` olan yığında açılır. İki
+  koşuldan biri sağlanmazsa komut reddeder. Sunucuda test operatörü yoktur.
+- Parola ve TOTP tohumu yerelde üretilir ve `infra/.env`'e yazılır (taranmaz, yazdırılmaz). TOTP kodu yerel araçla
+  üretilir; hesap Keycloak'un kendi içe aktarmasıyla `otp` kimlik bilgisiyle kurulur.
+- Komut ve kullanım: BK adım 21 (devops) bu bölüme ekler.
+
 ### Kurum (müşteri) açma
 
 1. Portalda **Kayıt ol** → Keycloak kayıt formu (e-posta = kullanıcı adı).

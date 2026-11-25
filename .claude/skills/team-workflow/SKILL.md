@@ -19,6 +19,7 @@ kapalı listesi.
 |---|---|---|
 | `backend/modules/{platform,inference,studio,conversations,evaluation,marketplace}` | platform-engineer | evaluation: set, eşik ve veto `ai-quality`; inference: LiteLLM ve `models.toml` `devops` ile |
 | `backend/hisar_core`, `backend/{modules,apps}/__init__.py` | platform-engineer | — |
+| `backend/pyproject.toml` | platform-engineer | bağımlılık değişikliği TL onayıyla (§6, §8); `[tool.pyright] strict` yol satırı: Kaynağa bağlı dosyalar |
 | `backend/modules/{harness,sandbox}` | agent-engineer | sandbox altyapısı `devops`, veto `security` |
 | `backend/modules/connections` | integrations-engineer | — |
 | `backend/modules/knowledge` | rag-engineer | `backend/modules/knowledge/api/public.py` dış şeması: public-api-engineer onayı |
@@ -41,6 +42,7 @@ kapalı listesi.
 | `frontend/` | frontend-engineer | — |
 | `frontend/e2e/`, `frontend/src/test/` | test-engineer | frontend-engineer |
 | `backend/tests/{conftest,baseline,arch_rules,code_standard_rules,workflow_instances}.py`, kök `__init__.py` ve `test_*.py`, `backend/tests/{baselines,fixtures,db,live,conformance}` | test-engineer | korunan dosyanın sahibi |
+| `backend/tests/contracts/{conftest,world,deletion_support}.py` (ortak sözleşme fikstürü ve deseni) | test-engineer | sözleşmesi kullanılan modül sahibi |
 | `docs/planlar/` | planner | — |
 | docs/03 dış API bölümleri, örnek istemciler | public-api-engineer | yüzeyin sahibi |
 
@@ -130,7 +132,7 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
   başvuruları kaldırır → kaynak değeri kaldırır → tüketici satırı ve çevirisini siler (iş listesi
   `npm run enum-trial -- --remove <Şema>=<değer>`); alan kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle →
   geç → kaldır. Ayrıntı: `.claude/agents/planner.md` › İş bölümü.
-- **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma. Bunlar testler gereği
+- **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3, ek 4) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ESLint toplu bastırma dosyası, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; taban dosyalarında kural düzeltmesiyle kalkan (yanlış pozitif) satırı silme — kural düzeltmesi önceden ADR ekiyle onaylı, satırın kodu değişmeden, kırmızı örnek gerçek ihlali yakalarken, iletide öğe adıyla (ADR-098 ek 4 madde 2 b); `backend/pyproject.toml` `[tool.pyright] strict` listesinde strict'e alınan, taşınan ya da bölünen dosyanın yol satırı (listeden çıkarma hariç; ADR-098 ek 4 madde 2 a). Bunlar testler gereği
   kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
   `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca
   kendi yolların" kuralı geçerlidir. Yeni enum değerinin ön yüz satırları listede değildir: frontend-engineer kendi

@@ -153,3 +153,6 @@ const roleField = z.enum(roleValues)
 - **Hata gösterimi:** ham API hatası ya da İngilizce mesaj gösterilmez; yeni hata kodu `frontend/src/lib/errors.ts`'e.
 - **Taban listesine yeni ihlal eklenmez** (`frontend/src/baselines/`); giderdiğin ihlali tabandan sil.
 - **Push öncesi** `npx tsc -b --noEmit` ve `npx prettier --check src e2e` yerelde koşulur (CI ikisini de koşar).
+- **`!` ve güvensiz `as` yok** (ürün kodu; ADR-094 ek 9): boş alan daraltma, erken dönüş ya da `?.` ile ele alınır;
+  değer kümesinde arama tip yüklemli denetimle (`lib/sso.ts` deseni). Güvensiz tip dönüşümü tabanı ESLint'in toplu
+  bastırma dosyasıdır; dosyaya yeni girdi yazılmaz (`--suppress-rule` / `--suppress-all` yok), yalnızca küçülür.

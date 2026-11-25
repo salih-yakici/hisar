@@ -175,6 +175,8 @@ backend/
     workflows/                  dayanıklı iş akışları ve DB transaction'ları (DBOS, §8); yalnızca gerekince
   apps/<süreç>/                 yalnızca bileşim: hangi modüllerin router'ı / işçisi bu süreçte; `api/<modül>/`
                                 (router + şema), `wiring/` (bağlama, kiracı işlemi, olay abonelikleri), `views/`
+  apps/shared/                  süreç değil: iki ya da daha çok bileşimin ortak kodu (`config.py`, `http.py`, `api/`,
+                                `views/`, `adapters/`, `wiring/`); süreç paketini import etmez, SQL taşımaz (ADR-069 ek 1)
 ```
 
 Katman yönü (modül içi):
@@ -220,11 +222,10 @@ Kurallar:
   tablo sahipliği denetlenemez.
 - Protocol yalnızca sınırda (ağ, veritabanı, dosya, başka modül ya da gerçekten ikinci uygulama).
 - **Süreç kökü ve `apps/` alt katmanları (ADR-094):** süreç paketinin kökünde yalnızca `__init__`, `main`, `config`,
-  `dependencies`, `ports` ve adıyla listelenmiş giriş noktaları (`cli`, `ops_main`, `ops_dependencies`,
-  `runs_worker`, `webhook_worker`, `worker`, `egress`) bulunur. **Bağlama** (katman tablosundaki "hepsi") yalnızca
-  `dependencies`, `ops_dependencies`, giriş noktaları (`main`, `cli`, `ops_main`, `runs_worker`, `webhook_worker`,
-  `worker`) ve `wiring/` paketidir. Öteki alt paketler modül iç paketlerini şu tabloya göre import eder
-  (`tests/arch_rules.py` `APPS_LAYERS`):
+  `dependencies`, `ports` ve adıyla listelenmiş giriş noktaları (`cli`, `runs_worker`, `webhook_worker`, `worker`,
+  `egress`) bulunur. **Bağlama** (katman tablosundaki "hepsi") yalnızca `dependencies`, giriş noktaları (`main`, `cli`,
+  `runs_worker`, `webhook_worker`, `worker`) ve `wiring/` paketidir. Öteki alt paketler modül iç paketlerini şu tabloya
+  göre import eder (`tests/arch_rules.py` `APPS_LAYERS`):
 
   | `apps/<süreç>/` altı | İzinli `modules.*` | Yasak |
   |---|---|---|
@@ -234,9 +235,15 @@ Kurallar:
   | `adapters/` | `contract`, `ports`, `domain` | geri kalanı |
   | öteki her dosya (ör. `ops_api/commands/`) | yalnızca `contract` | geri kalanı |
 
-  Gerekçe: §2 "router modülün servisini çağırır" der; `api/` satırı bunu yazar. Bugünkü ihlaller taban listesindedir
-  (§15). `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve sözleşmeleri; `config.py` yalnızca ayar
-  kütüphanesini ve `hisar_core.config`'i import eder (`tests/test_architecture.py`).
+  Tablo `apps/shared/<alt>` için de geçerlidir. Gerekçe: §2 "router modülün servisini çağırır" der; `api/` satırı bunu
+  yazar. Bugünkü ihlaller taban listesindedir (§15). `ports.py` yalnızca stdlib, kendi `domain`'i, `hisar_core` ve
+  sözleşmeleri; `config.py` yalnızca ayar kütüphanesini, `hisar_core.config`'i ve `apps.shared.config`'i import eder
+  (`tests/test_architecture.py`).
+- **Ortak bileşim paketi `apps/shared/` (ADR-069 ek 1):** süreç değildir (`main.py` yok). İki ya da daha çok sürecin
+  ortak bileşim kodunu taşır; yalnızca tek süreçte kullanılan kod o sürecin paketindedir. Süreçler `apps.shared`'i import
+  edebilir; `apps.shared` hiçbir süreç paketini import etmez. Kökte yalnızca `__init__`, `config`, `http`. Alt
+  paketleri yukarıdaki tabloya tabidir. SQL taşımaz: tablo sahipliği süreç dizinlerinde denetlenir (`tests/test_modules.py`),
+  `apps/shared` bu denetimin dışında kalmasın diye SQL yasaktır (`tests/test_architecture.py`).
 
 ### §4.1 Ön yüz
 
@@ -310,8 +317,8 @@ görünmez kılmak) sayılır. Ruff'ta izin listesi girdisi taban etiketinden ay
 | Backend | Tipler zorunlu: pyright standart kip, yeni dosya `strict`; gereksiz `type: ignore` yasak | §4.2.10 | tek CI kapısı `tests/test_type_checking.py` (pyright `--outputjson`, `pyright_errors.json` ile tam eşitlik; pyright çıkış kodu 2–4'te kırmızı); yapılandırma `[tool.pyright]` |
 | Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py` |
 | Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
-| Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan | §4.1 | `frontend/src/architecture.test.ts`, eslint |
-| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok, veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile, üretilen değer kümesi tüketimi `enumMap` / `xValues` ile — yeni değer yalnızca `enumMap` satırını kırar (S1–S18) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts`, `frontend/src/enum-maps.test.ts` (S18) |
+| Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan; ürün kodunda `!` yok (`no-non-null-assertion`) ve güvensiz tip dönüşümü yok (`no-unsafe-type-assertion`, tip bilgili; test dosyaları hariç, taban ESLint toplu bastırma dosyası — ADR-094 ek 9) | §4.1, §4.2.10 | `frontend/src/architecture.test.ts`, eslint (`frontend/eslint.config.js`; yapılandırma `src/code-standard.test.ts`'te `calculateConfigForFile` ile ölçülür) |
+| Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok (içe aktarma bildirimleri sayılmaz, ADR-094 ek 9), veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile, üretilen değer kümesi tüketimi `enumMap` / `xValues` ile — yeni değer yalnızca `enumMap` satırını kırar (S1–S18) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts`, `frontend/src/enum-maps.test.ts` (S18) |
 | Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeri ön yüzde yalnızca `features/users/roles.ts`'te, arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
@@ -821,6 +828,10 @@ yazıldı ya da neden yazılamadığı not edildi.
 
 **Ekran:** dört durum (yükleniyor, boş, hata, dolu); tarayıcıda 1440×900 ve 390×844 görüldü; klavyeyle gezilebilir;
 `docs/design-dna.md` ve Vercel kontrol listesi.
+Erişimi yalnızca TL'de olan bir hesabın arkasındaki ekran (ör. operatör konsolu: parola + TOTP) da tarayıcıda görülür:
+yerel yığında açılan, yalnızca yerelde geçerli test operatörüyle (docs/18 › Yerel test operatörü; komut
+`HISAR_ENV=local` ve yerel Keycloak adresi dışında çalışmaz). Sunucuda test hesabı açılmaz; bu ekranlar için §13 şartından
+vazgeçmek TL'nin yazılı kararıyla olur ve kayda geçer.
 
 **RAG değişikliği:** değerlendirme seti koşuldu; Recall@8 %3'ten fazla düşmedi; Türkçe normalizasyon korundu.
 
@@ -860,7 +871,7 @@ güncel, sır yok.
 ## §15 Geçiş durumu
 
 Mevcut kod bu anayasadan önce yazıldı. Bilinen ihlaller **taban listesi** olarak durur: `backend/tests/baselines/*.json`,
-`frontend/src/baselines/*.json`, ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright tabanı
+`frontend/src/baselines/*.json`, `frontend/eslint-suppressions.json` (ESLint toplu bastırma; yalnızca kuralın açıldığı commit'te yazılır, sonra yalnızca küçülür — ADR-094 ek 9), ruff `noqa` yorumları (`DZ2 taban (ADR-094)` gerekçeli) ve pyright tabanı
 (`backend/tests/baselines/pyright_errors.json`: dosya → kapsayan tanımın adı + kural → hata sayısı; standart kip dosya
 listesi `pyright_standard.json`; yeni dosyanın girdiği `strict` yol listesi `[tool.pyright]`'ta); hepsi tam eşitlikle
 denetlenir. Taban yalnızca küçülebilir (cırcır kuralı): yeni ihlal testi kırar; giderilen
@@ -894,7 +905,7 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     **boşalınca kural, izin listesi (§4.2 › Kod standardı; tavanlar ADR-094'te) dışında tam yasaktır**. Taban
     dosyalarının ilk hâli ve sayıları DZ2 teslim raporunda.
     - **Backend mimari** (`tests/arch_rules.py`): domain açık listesi, services açık listesi, `apps/` alt katman
-      tablosu → DZ4 adım 10 (`docs/planlar/DZ4.md` §E); süreçler arası `apps/ops_api → apps/portal_api` → madde 9.
+      tablosu → DZ4 adım 10 (`docs/planlar/DZ4.md` §E); süreçler arası `apps/ops_api → apps/portal_api` → madde 9 (BK adım 3–5).
     - **Backend kod standardı** (DZ4 §E): ruff PLR2004 → DZ4 adım 2, 6; PLW0603 → 9; FBT001 / FBT002 → 10; C901 /
       PLR0915 (ürün kodu) → 10. `tests/test_code_standard.py`: S2, S3 → 1; S4 → 2; S5 → 6 (ve 4: `PAGE`); S6 → 5;
       S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright `pyright_errors.json` ve standart kip dosya
@@ -903,6 +914,9 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
       S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
       tek tuş kısayolu, `exhaustive-deps` bastırması → 11. S18 (`s18-enum-trial.json`) → EN2 3a–3f (`docs/planlar/EN2.md`).
+      S17 içe aktarma yanlış pozitifleri (4) → BK adım 20 (kural düzeltmesi, ADR-094 ek 9). `!` ve güvensiz tip
+      dönüşümü (ADR-094 ek 9): `!` tabana girmez, BK adım 19'da düzeltilir; güvensiz tip dönüşümü tabanı
+      `frontend/eslint-suppressions.json` (108) yalnızca küçülür, boşaltma planı yok (dokunulan dosyada düzeltilir).
     - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
       tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
       infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.
@@ -936,11 +950,8 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
    thread koşuları. Eski `api_runs` / `assistant_runs` tabloları silindi (madde 25, göç 0069).
 9. **Kapandı (M1–M7, ADR-069, ADR-070):** iş kodu `backend/modules/`'te; bütün süreçler bileşimde (`apps/`), kökte süreç
    paketi yok. M6'daki kapanış eksikti: harness'in iş kodu `agent_service`'te kalmıştı (M7'de `modules/harness`'a).
-   Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor (ertelendi, `docs/planlar/BS.md`).
-   **Kaldırma aşaması (ADR-094):** `apps/ops_api → apps/portal_api` tabanı `(dosya, import)` düzeyindedir
-   (`backend/tests/baselines/cross_service.json`; DZ2 ölçümü 8 dosyada 26 import satırı). Kaldırma
-   `docs/planlar/BS.md` ile; tetikleyici "ops-api ayrı imaja ya da ağ bölgesine alınırken"; o planın her adımı tabanı
-   küçültür.
+   Kalan taban: `ops-api` portal bileşiminin ortak parçalarını kullanıyor; kaldırma `docs/planlar/BK.md` adım 3–5 ile
+   (ADR-069 ek 1; BS bu planla kapanır).
 10. **Dış (frontier) model ön koşulları** (§7.13). **Kapandı (H18, ADR-057):** a (sağlayıcı kayıt defteri),
     c (asistan model seçimi katalogdan, `available_models`), e (yerel modelin yedeği yalnızca yerel; dış tanım reddi),
     g (katalog dışı model uzlaştırıcıyla silinir, `model_reconcile_log`, alarm `ModelCatalogDrift`; kalan risk: iki tur
