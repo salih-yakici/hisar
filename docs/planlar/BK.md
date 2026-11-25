@@ -1,6 +1,6 @@
 # BK — Borç kapanışı: refactor tarafında kalan taban, sınır dosyası, lint ve ekran borçları tek planda kapanır
 
-**Durum: sürüm 3 (2026-11-25). Sürüm 2 @ 28d77b33 ŞARTLI UYGUN (`docs/denetim/2026-11-25-bk-v2-tasarim.md`): tek şart (`OpsSettings` / `get_ops_settings` yeniden dışa aktarımının yönü) ve üç öneri § "Sürüm 2 → 3" tablosunda işlendi; şartın uygulanış biçiminde kayıttaki örnek sıradan bir sapma var, gerekçesi aynı tabloda (yeni taban anahtarı doğmasın diye). TL'ye gösterilecek, ardından denetmen tasarım kapısı (3. tur). Sürüm 1 @ 13a129db ŞARTLI UYGUN (`docs/denetim/2026-11-25-bk-tasarim.md`), § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)" (§ "TL kararları"). Sürüm 2 TL onayı: "Onaylıyorum (Önerilen)". TL onayı (sürüm 3): — (plan commit'inde yazılır)
+**Durum: sürüm 4 (2026-11-25). Sürüm 3 @ c3a2671e ŞARTLI UYGUN (`docs/denetim/2026-11-25-bk-v3-tasarim.md`): denetmen sürüm 3'teki sapmayı doğruladı ve 2. tur örnek sırasını geri çekti; tek şart (adım 3'te portal config'in `OpsSettings` / `get_ops_settings`'i de yeniden dışa aktarması) ve bir öneri (`ast.walk` ölçümü) § "Sürüm 3 → 4" tablosunda işlendi; planın tamamında "kaldırma tüketiciden önce" taraması yapıldı (bir bulgu: adım 9 `tests/modules/harness/conftest.py`). TL'ye gösterilecek, ardından denetmen tasarım kapısı (4. tur). Önceki sürümler: § "Sürüm 2 → 3", § "Sürüm 1 → 2".** TL kararları (2026-11-25): K1, K3–K11, K14 "Hepsi kabul (Önerilen)"; K2 "Kurum saat dilimi (Önerilen)"; K12 "Hayır, güncellenmedi"; K15 "Rapordan sonra sil (Önerilen)"; K16 "test-engineer (Önerilen)" (§ "TL kararları"). TL onayı (sürüm 4): — (plan commit'inde yazılır)
 
 - **Kaynak / TL isteği (aynen, 2026-11-25):** "refactor tarafında kalan eksikleri bitir" (RM ölçümü hariç). Yönetici
   notu: TL süreden şikâyetçi. Tek plan, tek tasarım kapısı ve adım başı commit isteniyor. TL'nin ek sorusu (aynen):
@@ -182,7 +182,7 @@ Taşıma haritası (25 satırın her biri):
 | Bugün (`apps.portal_api…`) | Hedef | Kullanan ops dosyaları (satır) |
 |---|---|---|
 | `config.PortalSettings`, `get_portal_settings` | `apps/shared/config.py` (`PortalSettings` adı aynı). `get_portal_settings` portal'da kalır; ops `cli.py:121,199` `get_portal_settings()` yerine `get_ops_settings()` kullanır (`OpsSettings`, `PortalSettings`'in alt sınıfı; ops kapsayıcısı aynı ortamı okur, portal alanlarının değeri aynı) | ops: `main`, `dependencies`, `cli`, `api/ops` (5) |
-| `config.OpsSettings`, `get_ops_settings` | Son yer `apps/ops_api/config.py` (adım 5). Geçiş (sürüm 3): adım 3'te tanım `PortalSettings`'in yanına, `apps/shared/config.py`'ye geçer; `apps/ops_api/config.py` onu açıkça yeniden dışa aktarır; tüketiciler adım 3 / 4e'de `apps.ops_api.config`'ten alır. Portal paketinde `get_ops_settings` adım 3'ten itibaren geçmez; `_OPS_FILES` boşalır (5b) | ↑ |
+| `config.OpsSettings`, `get_ops_settings` | Son yer `apps/ops_api/config.py` (adım 5). Geçiş (sürüm 3–4): adım 3'te tanım `PortalSettings`'in yanına, `apps/shared/config.py`'ye geçer; `apps/ops_api/config.py` ve (4e'ye kadar test-engineer tüketicileri için) `apps/portal_api/config.py` onu açıkça yeniden dışa aktarır; tüketiciler adım 3 / 4e'de `apps.ops_api.config`'ten alır. Portal paketinde `get_ops_settings` adım 5'ten itibaren geçmez; `_OPS_FILES` boşalır (5b) | ↑ |
 | `api.platform.security.{cookie_name, client_ip, require_csrf}` | `apps/shared/http.py`. CSRF muaf yolları parametre olur: `csrf_guard(exempt, prefixes)`. Portal kendi listesini verir, ops boş liste. Ölçüldü: ops'ta muaf listesindeki yollardan hiçbiri yok, davranış aynı | `api/ops` (1), `main` (1) |
 | `api.health.router` | `apps/shared/api/health.py` | `main` (1) |
 | `api.schemas.{MetricsOut, NamedUsageOut, SsoConfigOut, UsageDayOut, AssistantHealthReportOut, LogoutOut}` | `apps/shared/api/schemas.py` (yalnızca bu altı şema ve bağımlıları; portal `api/schemas.py` geri kalanı tutar ve buradan içe aktarır) | `api/ops`, `api/schemas` (2) |
@@ -213,7 +213,7 @@ adım 3'te geçer.
 `from apps.portal_api import dependencies as deps` biçimindeki test başvuruları taşınan sembole dokunmuyor
 (`deps.get_identity_provider` vb. adım 7'nin konusu, aşağıda). `tests/test_workflow_wiring.py:22` dize olarak
 `apps.portal_api.wiring.jobs` modülünü gösteriyor; modül yerinde kalır, yalnızca iki uzlaştırıcı kurucusu taşınır.
-Adım 3 ilk iş olarak bu ölçümü HEAD'de yeniden koşar. Fark varsa durur ve yöneticiye bildirir; plan dışı tüketici
+Adım 3 ilk iş olarak bu ölçümü HEAD'de yeniden koşar (`ast.walk`: fonksiyon içi içe aktarmalar ve dize olarak verilen modül yolları dahil). Fark varsa durur ve yöneticiye bildirir; plan dışı tüketici
 sessizce eklenmez.
 
 #### Ekle → tüketiciler geçer → kaldır (B8, sahip başına)
@@ -221,7 +221,7 @@ sessizce eklenmez.
 1. **Adım 3 (ekle, platform-engineer):** tanımlar `apps/shared/`'e taşınır. Başka sahipli tüketicisi olan
    sembollerin eski yerinde **açık yeniden dışa aktarım** bulunur (`X as X`, satır üstünde
    `# BK adım 5'te silinir` yorumu): `wiring/transaction.py` (`PgTenantScope`), `dependencies.py` (`tenant_scope`,
-   `get_model_catalog`), `config.py` (yalnızca `PortalSettings`; kaynak `apps.shared.config`),
+   `get_model_catalog`), `config.py` (`PortalSettings`, `OpsSettings`, `get_ops_settings`; kaynak `apps.shared.config`),
    `adapters/studio_collection_usage.py` (`StudioCollectionUsage`). Platform-engineer'ın kendi tüketicileri ve
    `apps/ops_api/**` aynı adımda yeni yola geçer.
 
@@ -231,8 +231,14 @@ sessizce eklenmez.
      modülde, bugünkü gibi);
    - `apps/ops_api/config.py` açıkça yeniden dışa aktarır (`from apps.shared.config import OpsSettings as
      OpsSettings, get_ops_settings as get_ops_settings`, `# BK adım 5'te silinir`);
+   - `apps/portal_api/config.py` de aynı iki adı `apps.shared.config`'ten açıkça yeniden dışa aktarır (`X as X`,
+     `# BK adım 5'te silinir`; sürüm 4 şartı). Gerekçe: test-engineer'ın üç tüketicisi adım 4e'ye kadar portal
+     config'ten alıyor (`tests/test_openapi_contract.py:18` ve `tests/test_proxy_allowlist.py:94` fonksiyon içinde,
+     `tests/live/keycloak_helpers.py:16` modül düzeyinde; `tests/live/conftest.py:58,84,145` fonksiyon içinde).
+     Portaldan `apps.shared`'e içe aktarma süreçler arası sayılmaz, yeni taban anahtarı doğmaz. `_OPS_FILES` girdisi
+     bu dosyayı zaten kapsıyor. Portalın yüklediği modüllerde `OpsSettings` bulunması bugünkü durumla aynı;
    - ops dosyaları ve platform testleri `apps.ops_api.config`'ten alır;
-   - portal paketinde `OpsSettings` / `get_ops_settings` kalmaz.
+   - portal paketinde iki ad yalnızca bu işaretli yeniden dışa aktarım satırlarında kalır; adım 5'te 0 olur.
 
    Bu adımın taban ölçütü: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir. Ops dosyalarının
    `→ apps.portal_api.config` satırları (`api/ops.py`, `cli.py`, `dependencies.py`, `main.py`) var olan satırlardır
@@ -447,7 +453,7 @@ commit'leri aynı anda atılmaz.
 | A1 | planner taslağı → TL commit'i | D5 (1–4) | `docs/ANAYASA.md`, `docs/adr/` (ADR-069, -094, -098 ekleri), `.claude/skills/team-workflow/SKILL.md`, `docs/planlar/BK-anayasa.md` | TL onaylı commit; denetmen anayasa incelemesi UYGUN | — |
 | 1 | voice-engineer | D4: portal döküm ucuna `BatchTranscriptOut` | `apps/portal_api/api/voice/batches.py`, `apps/portal_api/api/voice/schemas.py` (**yeni dosya**), `tests/portal_api/api/` döküm ucu testi, `frontend/src/lib/{openapi.json,api-types.gen.ts}` (bağlı, sahip frontend-engineer) | API testi: mutlu yol alanları; **saklı nesnede `duration` / `segments` anahtarı yokken 200 ve iki alan `null`** (denetmen önerisi); yetkisiz; çapraz kiracı 404. `test_openapi_contract.py`; ön yüz `tsc -b` + S18 yeşil | docs/03 portal ses bölümü (üretilen) |
 | 2 | test-engineer | D1 kuralı: `apps/shared` alt katmanı ve süreç dışı paket; `ENTRY_POINTS` / `WIRING` ölü adlar (A1'den sonra) | `backend/tests/arch_rules.py`, `backend/tests/test_architecture.py` | Kırmızı örnekler `tmp_path`'te: `apps/shared` → süreç içe aktarması yakalanır; `apps/shared/api` → `modules.x.adapters` yakalanır; süreç → `apps.shared` serbest | — |
-| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/ops_api/config.py` (açık yeniden dışa aktarım), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek. Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `git grep -nE "OpsSettings|get_ops_settings" -- backend/apps/portal_api` 0. `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
+| 3 | platform-engineer | D1 ekle: taşıma; ops ve platform tüketicileri geçer; başka sahipli tüketicisi olan sembollerin eski yerinde açık yeniden dışa aktarım | `backend/apps/shared/**` (yeni; `config.py` geçici olarak `OpsSettings` tanımını da taşır), `backend/apps/{ops_api,portal_api}/config.py` (açık yeniden dışa aktarım; portal'da `PortalSettings`, `OpsSettings`, `get_ops_settings`), `backend/apps/{ops_api,portal_api}/**` (platform-engineer dosyaları, tüketici haritası; `wiring/platform.py` ve `api/platform/security.py` `current_session`), haritadaki platform-engineer testleri (`OpsSettings` tüketicileri `apps.ops_api.config`'ten), `backend/pyproject.toml` (`apps/shared` strict satırı; A1 sonrası kendi dosyası, bulgu 4), `backend/tests/baselines/{cross_service,apps_layers}.json` (bağlı, sahip test-engineer), `docs/mimari-harita.md` (bulgu 9) | İlk iş tüketici haritasını HEAD'de yeniden ölçmek: AST taraması `ast.walk` ile, fonksiyon içi `ImportFrom` düğümleri dahil, `backend` / `evals` / `infra` altındaki bütün `*.py` (sürüm 4 önerisi). Taban: `cross_service.json`'a anahtar eklenmez, yalnızca satır silinir; adım sonunda `cross_service` boş, `apps_layers` boş. `apps/portal_api/config.py`'de `OpsSettings` / `get_ops_settings` yalnızca `# BK adım 5'te silinir` işaretli yeniden dışa aktarım satırında ("portal paketinde 0" ölçütü adım 5'te). `test_customer_portal_does_not_import_operator_modules` yeşil. `gen:api` sonrası OpenAPI farkı yok. `apps/shared` dosyaları ≤ 300. `test_every_file_is_standard_baseline_or_strict` yeşil | docs/08 › ops-api bölümü (ortak paket cümlesi), `docs/mimari-harita.md` |
 | 4a | voice-engineer | D1 tüketici: `PgTenantScope` yeni yoldan; `api/voice/agent.py` `current_session`'ı `wiring/platform.py`'den alır (1'den sonra; aynı sahip, `batches.py` ortak) | `apps/portal_api/api/voice/{agent,batches,calls,detect,library}.py`, `apps/portal_api/wiring/voice.py` | `tests/modules/voice`, `tests/portal_api/api` ses testleri | — |
 | 4b | integrations-engineer | D1 tüketici | `apps/portal_api/wiring/connections.py` | `tests/modules/connections`, `tests/contracts/connections` | — |
 | 4c | agent-engineer | D1 tüketici | `apps/portal_api/wiring/{harness,tasks}.py` | `tests/portal_api/api` görev / harness testleri | — |
@@ -459,7 +465,7 @@ commit'leri aynı anda atılmaz.
 | 6 | platform-engineer | D2 `ops_api/cli.py` | `apps/ops_api/{cli.py,wiring/**,commands/**}` | Komut testleri (`tests/portal_api/api/test_ops_api.py`, CLI testleri), `test_logging` `print` kuralı; `cli.py` ≤ 300 | — |
 | 7 | platform-engineer | D2 `portal_api/dependencies.py` | `apps/portal_api/{dependencies.py,wiring/platform.py,main.py}`, `tests/portal_api/api/{conftest,test_auth_api}.py` (`deps.get_identity_provider` vb. başvurular yeni modüle) | Tam takım; dosya ≤ 300 | — |
 | 8 | agent-engineer | D2 `harness/contract` paketi | `modules/harness/contract/**` (yeni), `modules/harness/contract.py` (silinir), `backend/pyproject.toml` strict satırı (bağlı, sahip platform-engineer; A1 D5-3 a) | Genel ad kümesi önce = sonra (tek seferlik ölçüm, rapora); `tests/contracts/harness`, `tests/test_modules.py` (sözleşme paketi kuralı), pyright testi | — |
-| 9 | agent-engineer | D2 `engine.py` | `modules/harness/services/{engine,run_prepare,run_graph,run_resume}.py` | `tests/modules/harness` (koşu, onay, sürdürme, alt asistan, akış: davranış testleri değişmeden geçer); dört dosya ≤ 300; C901 / PLR0915 yeni `noqa` yok | `docs/07` motor bölümü dosya adları (varsa) |
+| 9 | agent-engineer | D2 `engine.py` | `modules/harness/services/{engine,run_prepare,run_graph,run_resume}.py`, `tests/modules/harness/conftest.py` (`monkeypatch.setattr(engine, "HisarMiddleware", …)` hedefi `run_graph`'a; sürüm 4 taraması) | `tests/modules/harness` (koşu, onay, sürdürme, alt asistan, akış: davranış testleri değişmeden geçer); dört dosya ≤ 300; C901 / PLR0915 yeni `noqa` yok | `docs/07` motor bölümü dosya adları (varsa) |
 | 10 | agent-engineer | D2 `agent_service/dependencies.py` | `apps/agent_service/{dependencies.py,main.py,runs_worker.py,webhook_worker.py,wiring/infra.py}`, `tests/modules/{harness,sandbox}` içindeki `build_sandbox` başvuruları | `tests/agent_service`, `tests/modules/{harness,sandbox}`, `tests/test_evals_import.py` (evals'in içe aktardıkları yerinde) | — |
 | 11 | integrations-engineer | D2 `api_tools.py` → `openapi_spec.py` | `modules/connections/{domain,adapters,services,ports}`, `tests/modules/connections/test_api_tools.py` | `tests/modules/connections`, `tests/contracts/connections`; iki dosya ≤ 300 | — |
 | 12 | integrations-engineer | D2 `connections/contract` | `modules/connections/contract/{__init__,services,jobs}.py` | Genel ad kümesi önce = sonra; `tests/contracts/connections` | — |
@@ -675,6 +681,15 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
   `connections/services/mcp_service.py`, `hisar_core/durable.py`, `harness/services/harness.py`; dokunan plan böler.
 - **DZ6 (K11)** ve **`ROLES` (K7):** ayrı planlar.
 
+## Sürüm 3 → 4 (`docs/denetim/2026-11-25-bk-v3-tasarim.md`, ŞARTLI UYGUN @ c3a2671e)
+
+| Şart / öneri / tarama | Plandaki karşılığı |
+|---|---|
+| Şart 1: adım 3 `OpsSettings` / `get_ops_settings`'i portal config'ten 4e'deki tüketicilerden önce kaldırıyordu | D1 madde 1: `apps/portal_api/config.py` iki adı da `apps.shared.config`'ten açık, işaretli yeniden dışa aktarır; D1 taşıma tablosu; adım 3 dosya ve kabul sütunu ("portal paketinde 0" adım 3'ten çıktı, adım 5'te). Adım 5'in `git grep` deseni bu satırları kapsıyor; 5b sırası değişmedi |
+| Denetmenin 2. tur örnek sırasını geri çekmesi | Kayıt; sürüm 3'teki `apps/shared/config.py` geçişi korunur |
+| Öneri: tüketici ölçümü `ast.walk` | Adım 3 kabulü ve D1 › tüketici haritası yöntemi |
+| Planner taraması: "kaldırma tüketiciden önce" (bütün plan) | Yöntem: taşınan / silinen / imzası daralan her sembol için `ast.walk` ile `ImportFrom` (fonksiyon içi dahil), dize modül yolu, `deps.X` / `dependencies.X` öznitelik başvurusu ve `monkeypatch.setattr` hedefi tarandı (oturum geçici dizini, HEAD 63f53bec). Sonuç: D1 (adım 3–5): harita eksiksiz, yalnızca şart 1. Adım 7: `deps.get_identity_provider` vb. yalnızca `tests/portal_api/api/{conftest,test_auth_api}.py` ve `apps/portal_api/main.py` → adım 7 listesinde. Adım 10: `dependencies.build_sandbox` / `make_signer` yalnızca `tests/modules/{harness,sandbox}` → listede. Adım 11: `parse_spec` / `ParseResult` / `SPEC_MAX_BYTES` yalnızca `modules/connections` içinde → aynı sahip, aynı adım. Adım 8, 12: genel adlar yeniden dışa aktarılır; sözleşme modülüne `monkeypatch` yok. Adım 14: view servislerinden `today` kalkıyor; servisi doğrudan kuran tek test `tests/portal_api/api/test_ops_api.py` → listede. Adım 15: `timezone` zorunlu; bütün çağıranlar 13 / 14'te geçiyor. Adım 16: `agent_sandbox` tek tüketici `apps/sandbox_service/main.py` → aynı sahip. Adım 18: `BatchTranscript` yalnızca `features/voice` → aynı adım. **Bulgu (düzeltildi):** adım 9, `tests/modules/harness/conftest.py:10` `monkeypatch.setattr(engine, "HisarMiddleware", …)`; bölmeden sonra `HisarMiddleware` `run_graph.py`'de kullanılacağı için hedef değişmezse yama sessizce etkisiz kalır ve zaman notu testleri bozulur. Dosya adım 9'a eklendi (agent-engineer, modül sahibi) |
+
 ## Sürüm 2 → 3 (`docs/denetim/2026-11-25-bk-v2-tasarim.md`, ŞARTLI UYGUN @ 28d77b33)
 
 | Şart / öneri | Plandaki karşılığı |
@@ -723,3 +738,4 @@ Aşağıdaki sorular kararın gerekçe kaydı olarak kalır.
 | TL kararları 2026-11-25 (K1–K15) | § "TL kararları" › Verilen kararlar; adım 18 (K12), 22 (K15); § "İleride" (K12, K14) |
 | Tasarım kaydı sürüm 1 (dokuz bulgu, dört öneri, anayasa boşluğu) | § "Sürüm 1 → 2"; K16 |
 | Tasarım kaydı sürüm 2 (tek şart, üç öneri) | § "Sürüm 2 → 3"; D1; adım 3, 4a, 4e, 5, 21 |
+| Tasarım kaydı sürüm 3 (tek şart, bir öneri) ve planner taraması | § "Sürüm 3 → 4"; D1; adım 3, 9 |
