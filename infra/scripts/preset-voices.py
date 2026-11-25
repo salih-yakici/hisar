@@ -32,22 +32,22 @@ OUT = Path("preset-voices")
 
 # ad → (görünen ad, tını, etiketler, açıklama, Türkçe tarif, İngilizce tarif)
 VOICES = {
-    "ebru": ("Ebru", "kadin", ["cagri_merkezi"], "Sıcak, sakin; çağrı merkezi karşılaması",
+    "ebru": ("Ebru", "female", ["call_center"], "Sıcak, sakin; çağrı merkezi karşılaması",
              "Otuzlu yaşlarda bir kadın, sıcak, sakin ve güven veren bir ses",
              "A woman in her thirties, warm, calm and reassuring voice"),
-    "duru": ("Duru", "kadin", ["duyuru"], "Net, açık; duyuru ve bilgilendirme",
+    "duru": ("Duru", "female", ["announcement"], "Net, açık; duyuru ve bilgilendirme",
              "Genç bir kadın, net, anlaşılır ve canlı bir ses",
              "A young woman, clear, articulate and bright voice"),
-    "zeynep": ("Zeynep", "kadin", ["anlatim"], "Yumuşak, akıcı; anlatım ve eğitim",
+    "zeynep": ("Zeynep", "female", ["narration"], "Yumuşak, akıcı; anlatım ve eğitim",
                "Orta yaşlı bir kadın, yumuşak, akıcı ve dingin bir anlatıcı sesi",
                "A middle-aged woman, soft, fluent and serene narrator voice"),
-    "emre": ("Emre", "erkek", ["cagri_merkezi"], "Kurumsal, güven veren; çağrı merkezi",
+    "emre": ("Emre", "male", ["call_center"], "Kurumsal, güven veren; çağrı merkezi",
              "Otuzlu yaşlarda bir erkek, tok, kurumsal ve güven veren bir ses",
              "A man in his thirties, deep, professional and trustworthy voice"),
-    "mert": ("Mert", "erkek", ["duyuru"], "Net, enerjik; duyuru",
+    "mert": ("Mert", "male", ["announcement"], "Net, enerjik; duyuru",
              "Genç bir erkek, net, enerjik ve anlaşılır bir ses",
              "A young man, clear, energetic and articulate voice"),
-    "can": ("Can", "erkek", ["anlatim"], "Sakin, olgun; anlatım",
+    "can": ("Can", "male", ["narration"], "Sakin, olgun; anlatım",
             "Orta yaşlı bir erkek, sakin, olgun ve sıcak bir anlatıcı sesi",
             "A middle-aged man, calm, mature and warm narrator voice"),
 }
