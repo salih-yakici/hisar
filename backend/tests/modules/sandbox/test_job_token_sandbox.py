@@ -85,8 +85,8 @@ async def test_client_sends_job_token_of_each_tenant():
 
 
 def test_no_sandbox_without_vault_signer(monkeypatch):
-    from apps.agent_service import dependencies
+    from apps.agent_service.wiring import infra
 
     on = SimpleNamespace(sandbox_enabled=True, sandbox_service_url="http://s", sandbox_service_token="t")
-    monkeypatch.setattr(dependencies, "make_signer", lambda key: None)
-    assert dependencies.build_sandbox(on, None) is None
+    monkeypatch.setattr(infra, "make_signer", lambda key: None)
+    assert infra.build_sandbox(on, None) is None

@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.dependencies import build_webhook_deliverer
+from apps.agent_service.wiring.infra import build_webhook_deliverer
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue

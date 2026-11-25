@@ -7,13 +7,8 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.api import agent_protocol, chat, health, runs
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.dependencies import (
-    WORKFLOW_CLASSES,
-    build_file_store,
-    build_marketplace_source,
-    build_sandbox,
-    build_scaling,
-)
+from apps.agent_service.dependencies import WORKFLOW_CLASSES
+from apps.agent_service.wiring.infra import build_file_store, build_marketplace_source, build_sandbox, build_scaling
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls, get_settings, required

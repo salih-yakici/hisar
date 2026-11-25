@@ -15,12 +15,11 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.dependencies import (
-    WORKFLOW_CLASSES,
+from apps.agent_service.dependencies import WORKFLOW_CLASSES, build_runner
+from apps.agent_service.wiring.infra import (
     build_file_store,
     build_marketplace_source,
     build_run_service,
-    build_runner,
     build_sandbox,
     build_scaling,
 )
