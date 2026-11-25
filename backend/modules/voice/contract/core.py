@@ -17,16 +17,16 @@ from modules.voice.contract.values import (
     ConsentStatus,
     LexiconKind,
     SynthesisChannel,
+    VoiceGender,
     VoiceKind,
     VoiceProfileKind,
     VoiceStatus,
+    VoiceTag,
 )
 
 TRANSCRIPT_FORMATS = ("json", "text", "srt", "verbose_json", "vtt")      # OpenAI biçimleri (model ailesi daraltır)
 TIMESTAMP_GRANULARITIES = ("word", "segment")                          # yalnızca verbose_json ile
-VOICE_TAGS = ("cagri_merkezi", "duyuru", "anlatim")                    # ses kataloğu kullanım alanları
-DEFAULT_VOICE = "varsayilan"                                           # katalogda her zaman bulunan ses
-VOICE_GENDERS = ("kadin", "erkek")                                     # hazır sesin ses tınısı (seçicide gösterilir)
+DEFAULT_VOICE = "default"                                              # katalogda her zaman bulunan ses
 
 
 @dataclass(frozen=True)
@@ -36,10 +36,10 @@ class Voice:
     id: str
     name: str
     description: str
-    tags: tuple[str, ...]
+    tags: tuple[VoiceTag, ...]
     language: str
     kind: VoiceKind = VoiceKind.PRESET
-    gender: str | None = None                # hazır seste kadin · erkek (VOICE_GENDERS); kurum sesinde yok
+    gender: VoiceGender | None = None        # hazır seste tını (VOICE_GENDERS); kurum sesinde yok
 
 
 @dataclass(frozen=True)
@@ -230,7 +230,7 @@ class VoiceProfile:
     revoked_at: datetime | None = None
     consent: ConsentState | None = None
     kind: VoiceProfileKind = VoiceProfileKind.CLONE
-    gender: str | None = None                # tasarlanmış seste kadin · erkek
+    gender: VoiceGender | None = None        # tasarlanmış seste tını (VOICE_GENDERS)
     allowed_groups: tuple[str, ...] = ()     # portalda kullanabilen gruplar (YT3 K9); boş = voice.use taşıyan herkes
 
 

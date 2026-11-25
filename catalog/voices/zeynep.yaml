@@ -3,9 +3,9 @@
 id: zeynep
 name: Zeynep
 description: Yumuşak, akıcı kadın sesi; anlatım ve eğitim
-tags: [anlatim]
+tags: [narration]
 language: tr
 family: voxcpm
 engine_voice: hpzeynep
-gender: kadin
+gender: female
 sample: samples/zeynep.wav

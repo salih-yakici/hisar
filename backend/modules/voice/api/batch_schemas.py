@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from modules.voice.contract import Batch, BatchChannel, BatchDraft, BatchItem, BatchStatus, ItemStatus
+from modules.voice.contract import Batch, BatchChannel, BatchDraft, BatchItem, BatchStatus, ItemStatus, Sentiment
 
 
 class BatchIn(BaseModel):
@@ -34,7 +34,7 @@ class BatchItemOut(BaseModel):
     error_code: str | None
     duration_s: float | None
     summary: str | None
-    sentiment: str | None       # olumlu · notr · olumsuz
+    sentiment: Sentiment | None   # yanıtta yalnızca positive · neutral · negative (DZ6)
     topics: list[str]
     answers: list[AnswerOut]
     truncated: bool

@@ -5,8 +5,15 @@ from datetime import UTC, datetime
 import pytest
 
 from hisar_core.errors import AppError
-from modules.voice.contract import BatchDraft
-from modules.voice.domain.batches import analysis_prompt, analysis_schema, clean_draft, parse_analysis, window_start
+from modules.voice.contract import SENTIMENTS, BatchDraft, Sentiment
+from modules.voice.domain.batches import (
+    SYSTEM,
+    analysis_prompt,
+    analysis_schema,
+    clean_draft,
+    parse_analysis,
+    window_start,
+)
 
 
 def test_clean_draft_trims_and_validates():
@@ -46,17 +53,21 @@ def test_window_follows_the_tenant_timezone():
 def test_schema_is_strict_and_prompt_marks_transcript_as_data():
     schema = analysis_schema(("Soru",))
     assert schema["additionalProperties"] is False and set(schema["required"]) == set(schema["properties"])
-    assert schema["properties"]["sentiment"]["enum"] == ["olumlu", "notr", "olumsuz"]
+    assert schema["properties"]["sentiment"]["enum"] == list(SENTIMENTS)        # yalnızca yeni değerler (DZ6)
+    assert all(f"{v}:" in SYSTEM for v in SENTIMENTS)                             # talimat Türkçe, değerler İngilizce
     prompt, cut = analysis_prompt("a" * 100, ("İptal istedi mi?",), 40)
     assert cut and "1. İptal istedi mi?" in prompt and "<<<\n" + "a" * 40 + "\n>>>" in prompt
     assert "soru yok" in analysis_prompt("kısa", (), 40)[0]
 
 
 def test_parse_pairs_answers_with_questions_and_rejects_bad_output():
-    raw = {"summary": " Özet ", "sentiment": "notr", "topics": ["a", "a", " ", "b", "c", "d", "e", "f"],
+    raw = {"summary": " Özet ", "sentiment": "neutral", "topics": ["a", "a", " ", "b", "c", "d", "e", "f"],
            "answers": [{"question": "farklı yazılmış", "answer": "Evet"}]}
     summary, sentiment, topics, answers = parse_analysis(raw, ("S1", "S2"))
-    assert (summary, sentiment, topics) == ("Özet", "notr", ("a", "b", "c", "d", "e"))
+    assert (summary, sentiment, topics) == ("Özet", "neutral", ("a", "b", "c", "d", "e"))
     assert answers == (("S1", "Evet"), ("S2", "Kayıtta geçmiyor"))
     with pytest.raises(AppError, match="invalid_model_output"):
         parse_analysis({**raw, "sentiment": "kızgın"}, ())
+    for value in {"olumlu", *(set(Sentiment) - set(SENTIMENTS))}:                 # eski değer modelden kabul edilmez
+        with pytest.raises(AppError, match="invalid_model_output"):
+            parse_analysis({**raw, "sentiment": str(value)}, ())

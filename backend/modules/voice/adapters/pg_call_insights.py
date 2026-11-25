@@ -23,6 +23,8 @@ from modules.voice.contract import (
     CallStatsView,
     CallTurnView,
     CallWeek,
+    CheckResult,
+    Sentiment,
 )
 
 _DAY = "(created_at AT TIME ZONE :tz)::date"
@@ -129,8 +131,8 @@ class PgCallInsights:
                        avg(quality_score) AS quality, count(*) FILTER (WHERE analysis_status = 'done') AS analyzed,
                        count(*) FILTER (WHERE {spoke}) AS spoke, count(*) FILTER (WHERE turns > 0) AS answered,
                        count(*) FILTER (WHERE turns > 0 AND cardinality(errors) = 0) AS clean,
-                       count(*) FILTER (WHERE turns > 0 AND cardinality(errors) = 0 AND sentiment = 'olumlu')
-                           AS positive,
+                       count(*) FILTER (WHERE turns > 0 AND cardinality(errors) = 0
+                                          AND sentiment = '{Sentiment.POSITIVE}') AS positive,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY stt_avg_ms) AS stt50,
                        percentile_cont(0.95) WITHIN GROUP (ORDER BY stt_max_ms) AS stt95,
                        percentile_cont(0.5) WITHIN GROUP (ORDER BY llm_avg_ms) AS llm50,
@@ -162,9 +164,9 @@ class PgCallInsights:
                 {base} GROUP BY 1"""), params)).all()}
             weeks = (await s.execute(text(f"""
                 SELECT date_trunc('week', created_at AT TIME ZONE :tz)::date AS week,
-                       count(*) FILTER (WHERE sentiment = 'olumlu') AS olumlu,
-                       count(*) FILTER (WHERE sentiment = 'notr') AS notr,
-                       count(*) FILTER (WHERE sentiment = 'olumsuz') AS olumsuz
+                       count(*) FILTER (WHERE sentiment = '{Sentiment.POSITIVE}') AS positive,
+                       count(*) FILTER (WHERE sentiment = '{Sentiment.NEUTRAL}') AS neutral,
+                       count(*) FILTER (WHERE sentiment = '{Sentiment.NEGATIVE}') AS negative
                 {base} AND sentiment IS NOT NULL GROUP BY 1 ORDER BY 1"""), params)).all()
         by_stage: dict[str, int] = {}
         for r in stages:
@@ -189,11 +191,12 @@ class PgCallInsights:
             silence_pct=silence, avg_quality=_round(m.quality, 3), analyzed=m.analyzed,
             end_reasons={r[0]: r[1] for r in reasons}, sentiments={r[0]: r[1] for r in moods},
             topics=tuple((r.topic, r.n) for r in topics),
-            checks=tuple(CallCheckRate(item, v.get("uydu", 0), v.get("uymadi", 0), v.get("gecersiz", 0))
+            checks=tuple(CallCheckRate(item, v.get(CheckResult.MET, 0), v.get(CheckResult.NOT_MET, 0),
+                                       v.get(CheckResult.NOT_APPLICABLE, 0))
                          for item, v in sorted(rates.items())),
             daily=tuple(daily),
             funnel=CallFunnel(m.calls, m.spoke, m.answered, m.clean, m.positive),
             latency_pct={"stt": (_int(m.stt50), _int(m.stt95)), "llm": (_int(m.llm50), _int(m.llm95)),
                          "tts": (_int(m.tts50), _int(m.tts95)), "total": (_int(m.lat50), _int(m.lat95))},
-            weekly=tuple(CallWeek(w.week, w.olumlu, w.notr, w.olumsuz) for w in weeks),
+            weekly=tuple(CallWeek(w.week, w.positive, w.neutral, w.negative) for w in weeks),
             avg_totals={"stt": _int(m.stt_tot), "llm": _int(m.llm_tot), "tts": _int(m.tts_tot)})

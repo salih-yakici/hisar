@@ -7,7 +7,9 @@ from datetime import date, datetime
 from typing import Any, Protocol
 from uuid import UUID
 
-__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "CALL_CLASS", "ANALYSIS_STATUSES", "CHECK_RESULTS", "CallFilter", "CallRow",
+from modules.voice.contract.values import CheckResult, Sentiment
+
+__all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "CALL_CLASS", "ANALYSIS_STATUSES", "CallFilter", "CallRow",
            "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallWeek", "CallFunnel", "CallStatsView",
            "CallInsights"]
 
@@ -15,7 +17,6 @@ CALL_QUEUE = "voice.call"                  # BATCH_APP (hisar-voice) içinde, ku
 CALL_WORKFLOW = "voice.call_analysis"
 CALL_CLASS = "voice.call"                  # DBOS sınıf adı (ADR-096)
 ANALYSIS_STATUSES = ("none", "pending", "done", "failed", "skipped")
-CHECK_RESULTS = ("uydu", "uymadi", "gecersiz")
 
 
 @dataclass(frozen=True)
@@ -24,10 +25,10 @@ class CallFilter:
     end: date
     assistant: str | None = None               # asistanın kısa adı
     end_reason: str | None = None
-    sentiment: str | None = None
+    sentiment: Sentiment | None = None
     errors_only: bool = False
     check_item: str | None = None              # kontrol maddesi (sonucuyla birlikte süzer)
-    check_result: str | None = None            # CHECK_RESULTS
+    check_result: CheckResult | None = None    # CHECK_RESULTS
     limit: int = 50
     offset: int = 0
 
@@ -45,7 +46,7 @@ class CallRow:
     interruptions: int
     latency_avg_ms: int | None
     analysis_status: str
-    sentiment: str | None
+    sentiment: Sentiment | None
     quality_score: float | None
 
 
@@ -89,9 +90,9 @@ class CallDay:
 @dataclass(frozen=True)
 class CallWeek:
     week: date                                 # haftanın pazartesisi (kurumun saat diliminde)
-    olumlu: int
-    notr: int
-    olumsuz: int
+    positive: int
+    neutral: int
+    negative: int
 
 
 @dataclass(frozen=True)

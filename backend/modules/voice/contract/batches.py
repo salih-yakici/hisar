@@ -8,6 +8,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from hisar_core.processes import VOICE_APP
+from modules.voice.contract.values import Sentiment
 
 # --- Toplu transkripsiyon ve analiz (S5) --------------------------------------------------------------------------
 BATCH_APP = VOICE_APP                          # DBOS uygulaması (voice-worker)
@@ -41,7 +42,6 @@ class BatchChannel(StrEnum):
 BATCH_STATUSES = tuple(BatchStatus)
 BATCH_OPEN = (BatchStatus.DRAFT, BatchStatus.WAITING_WINDOW, BatchStatus.QUEUED, BatchStatus.RUNNING)
 ITEM_STATUSES = tuple(ItemStatus)
-SENTIMENTS = ("olumlu", "notr", "olumsuz")
 BATCH_QUESTIONS_MAX = 5
 
 
@@ -62,7 +62,7 @@ class BatchItem:
     error_code: str | None
     duration_s: float | None
     summary: str | None
-    sentiment: str | None                    # SENTIMENTS
+    sentiment: Sentiment | None              # SENTIMENTS
     topics: tuple[str, ...]
     answers: tuple[tuple[str, str], ...]     # (soru, cevap)
     truncated: bool                          # transkript analiz sınırını aştı, kesildi

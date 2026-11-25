@@ -80,7 +80,7 @@ def _weekly(rows, zone) -> dict:
     for c in rows:
         if c["sentiment"] is not None:
             local = c["created_at"].astimezone(zone).date()
-            w = out.setdefault(local - timedelta(days=local.weekday()), {"olumlu": 0, "notr": 0, "olumsuz": 0})
+            w = out.setdefault(local - timedelta(days=local.weekday()), {"positive": 0, "neutral": 0, "negative": 0})
             if c["sentiment"] in w:
                 w[c["sentiment"]] += 1
     return out
@@ -205,14 +205,14 @@ class FakeCallInsights:
             analyzed=sum(c["analysis_status"] == "done" for c in rows),
             end_reasons=counts("end_reason"), sentiments=counts("sentiment"),
             topics=tuple(sorted(topics.items(), key=lambda kv: (-kv[1], kv[0]))[:10]),
-            checks=tuple(CallCheckRate(item, v.get("uydu", 0), v.get("uymadi", 0), v.get("gecersiz", 0))
+            checks=tuple(CallCheckRate(item, v.get("met", 0), v.get("not_met", 0), v.get("not_applicable", 0))
                          for item, v in sorted(rates.items())),
             daily=tuple(daily),
             funnel=CallFunnel(len(rows), len(spoke), len(answered), len(clean),
-                              sum(c["sentiment"] == "olumlu" for c in clean)),
+                              sum(c["sentiment"] == "positive" for c in clean)),
             latency_pct={k: (_int(_pct([c[k][0] for c in rows], 0.5)), _int(_pct([c[k][1] for c in rows], 0.95)))
                          for k in ("stt", "llm", "tts")}
             | {"total": (_int(_pct([c["latency"][0] for c in rows], 0.5)),
                          _int(_pct([c["latency"][1] for c in rows], 0.95)))},
-            weekly=tuple(CallWeek(w, v["olumlu"], v["notr"], v["olumsuz"]) for w, v in sorted(weeks.items())),
+            weekly=tuple(CallWeek(w, v["positive"], v["neutral"], v["negative"]) for w, v in sorted(weeks.items())),
             avg_totals={k: _int(_avg([c["totals"][i] for c in rows])) for i, k in enumerate(("stt", "llm", "tts"))})

@@ -45,7 +45,7 @@ async def test_member_synthesizes_with_the_portal_key_and_turkish_reading(client
     await sign_in(client, idp, claims("u-uye"))
     gateway = _speech(client)
     assert (await client.get("/voice/availability")).json() == {"stt": True, "tts": True}
-    assert [v["id"] for v in (await client.get("/voice/voices")).json()] == ["varsayilan"]
+    assert [v["id"] for v in (await client.get("/voice/voices")).json()] == ["default"]
     r = await client.post("/voice/speech", json={"input": "Tutar 15 TL"}, headers=CSRF)
     assert r.status_code == 200 and r.content == b"RIFF"
     key, _, body = gateway.tts

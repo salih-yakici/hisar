@@ -12,7 +12,7 @@ from modules.inference.domain.catalog import parse
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
-from modules.voice.contract import SpeechRequest
+from modules.voice.contract import DEFAULT_VOICE, SpeechRequest
 from modules.voice.domain.watermark import actor, channel, origin, tenant_code, tolerance_ms
 from modules.voice.ports import Reading, SynthesisEntry
 from modules.voice.services.library_service import VoiceLibraryService
@@ -47,8 +47,16 @@ async def test_engine_makes_wav_and_the_watermark_service_encodes_the_requested_
     assert wm.embedded == [(b"RIFF", tenant_code(T), "mp3")]
     assert audio.media_type == "audio/mpeg" and await _body(audio) == b"RIFF"
     [(tenant, row, voice_id)] = log.rows
-    assert (tenant, voice_id, row.voice, row.voice_name) == (T, None, "varsayilan", "Varsayılan")
+    assert (tenant, voice_id, row.voice, row.voice_name) == (T, None, "default", "Varsayılan")
     assert (row.channel, row.actor, row.chars, row.duration_ms) == ("api", "ivr", 5, 1500)   # özgün metin uzunluğu
+
+
+async def test_old_default_voice_id_is_recorded_with_the_new_id():
+    """§15 madde 35: eşanlamlı yalnızca istekte; saklanan kayıt yeni kimliği taşır."""
+    svc, gateway, _, log = _service()
+    await svc.synthesize(IVR, SpeechRequest("Merhaba", "varsayilan"))
+    [(_, row, _)] = log.rows
+    assert row.voice == DEFAULT_VOICE and gateway.tts[2]["voice"] == DEFAULT_VOICE
 
 
 async def test_clone_studio_and_preview_are_recorded_with_the_voice():
@@ -81,9 +89,9 @@ async def test_watermark_failure_returns_no_audio_and_no_record():
 
 async def test_detect_reads_the_tenant_code_and_lists_recordings_of_similar_length():
     log = FakeSynthesisLog()
-    await log.record(T, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 10, 8_400))
-    await log.record(T, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 10, 20_000))
-    await log.record(uuid.uuid4(), SynthesisEntry("varsayilan", None, "Varsayılan", "api", "x", 10, 8_000))
+    await log.record(T, SynthesisEntry("default", None, "Varsayılan", "api", "ivr", 10, 8_400))
+    await log.record(T, SynthesisEntry("default", None, "Varsayılan", "api", "ivr", 10, 20_000))
+    await log.record(uuid.uuid4(), SynthesisEntry("default", None, "Varsayılan", "api", "x", 10, 8_000))
     svc, _, _, _ = _service(watermarker=FakeWatermarker(Reading(0.987, tenant_code(T), 8_000)), syntheses=log)
     d = await svc.detect(IVR, b"RIFF")
     assert (d.watermarked, d.probability, d.origin, d.duration_ms) == (True, 0.99, "tenant", 8_000)
@@ -126,7 +134,7 @@ async def test_library_usage_needs_the_voice_and_returns_its_rows():
     voice = _record()
     log = FakeSynthesisLog()
     await log.record(T, SynthesisEntry(str(voice.profile.id), voice.profile.id, "Duyuru", "api", "ivr", 3, 900))
-    await log.record(T, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 3, 900))
+    await log.record(T, SynthesisEntry("default", None, "Varsayılan", "api", "ivr", 3, 900))
     objects = FakeObjects()
     library = VoiceLibraryService(Library(voice), objects, SpeakerSync(FakeSpeakerRegistry(), objects), Limits(), log)
     assert [r.voice for r in await library.usage(T, voice.profile.id, 50)] == [str(voice.profile.id)]

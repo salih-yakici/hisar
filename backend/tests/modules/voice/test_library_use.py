@@ -69,7 +69,7 @@ async def test_clone_is_listed_for_allowed_callers_and_synthesized_by_engine_nam
     voice = _record()
     svc, gateway, registry = _service(voice)
     listed = [(v.id, v.kind) for v in await svc.voices(IVR)]
-    assert listed[0] == ("varsayilan", "preset") and listed[-1] == (str(voice.profile.id), "clone")
+    assert listed[0] == ("default", "preset") and listed[-1] == (str(voice.profile.id), "clone")
     assert {k for _, k in listed[:-1]} == {"preset"}                              # hazır sesler önce
     assert [v.kind for v in await svc.voices(MEMBER)][-1] == "clone"               # portal üyesi her zaman
     assert "clone" not in [v.kind for v in await svc.voices(OTHER)]               # listede olmayan anahtar
@@ -95,7 +95,7 @@ async def test_group_restricted_voice_follows_the_use_rule():
     for caller, expected in ((inside, {a, b}), (outside, set()), (manager, {a, b}), (IVR, {b}), (OTHER, set())):
         assert {v.id for v in await svc.voices(caller) if v.kind == "clone"} == expected, caller.metadata
         assert {x for x in (a, b) if await svc.usable(caller, x)} == expected
-    assert await svc.usable(outside, "varsayilan") and not await svc.usable(outside, str(uuid.uuid4()))
+    assert await svc.usable(outside, "default") and not await svc.usable(outside, str(uuid.uuid4()))
     with pytest.raises(AppError) as e:
         await svc.synthesize(outside, SpeechRequest("Merhaba", a))
     assert e.value.code == "unknown_voice"                                        # varlığı sızmaz

@@ -1,11 +1,11 @@
 # Ses kataloğu (ADR-088, SES): dışarıya görünen ses → modeldeki karşılığı. engine_voice dışarı verilmez.
 # Yeni hazır ses: örnek kayıt samples/<ad>.wav (ses tasarımıyla üretilmiş yapay ses ya da rızası alınmış kayıt) +
 # bu biçimde bir dosya: sample: samples/<ad>.wav, engine_voice: hp-<ad> ("hv" öneki kurum seslerinin), gender:
-# kadin | erkek. Örnek ilk kullanımda modelin ses kayıt defterine yüklenir; adım adım: docs/planlar/SES.md › Hazır sesler.
-id: varsayilan
+# female | male. Örnek ilk kullanımda modelin ses kayıt defterine yüklenir; adım adım: docs/planlar/SES.md › Hazır sesler.
+id: default
 name: Varsayılan
 description: Modelin kendi sesi; kayıt gerektirmez.
-tags: [cagri_merkezi, duyuru, anlatim]
+tags: [call_center, announcement, narration]
 language: tr
 family: voxcpm
 engine_voice: default

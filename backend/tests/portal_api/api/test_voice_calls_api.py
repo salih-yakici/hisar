@@ -24,9 +24,9 @@ async def _seed(insights, tenant_id):
     """Analizi biten görüşme (kontrol maddelerinden biri sonuçsuz), iki gün önce."""
     call_id = await insights.record(tenant_id, "u-acme", CALL)
     insights.calls[call_id].update(
-        created_at=datetime(DAY.year, DAY.month, DAY.day, 9, tzinfo=UTC), analysis_status="done", sentiment="olumlu",
+        created_at=datetime(DAY.year, DAY.month, DAY.day, 9, tzinfo=UTC), analysis_status="done", sentiment="positive",
         quality_score=0.5, summary="Özet", topics=("izin",), reason="İzin",
-        checklist=[{"item": "Ad?", "result": "uydu", "evidence": "Adınız?", "turn": 0}, {"item": "Yasak?"}])
+        checklist=[{"item": "Ad?", "result": "met", "evidence": "Adınız?", "turn": 0}, {"item": "Yasak?"}])
     return call_id
 
 
@@ -76,13 +76,16 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     assert detail["stt"] == {"avg_ms": 200, "max_ms": 300, "total_ms": None} and [d["by"] for *_, d in insights.audit] == ["u-acme"]
     assert detail["latency_parts"] == {"endpointing_wait": 300, "sentence_aggregation": 650}
     assert (await client.get(f"/voice/calls/{uuid.uuid4()}")).status_code == 404
-    summary = (await client.get("/voice/calls/summary?check=Ad%3F&check_result=uydu")).json()
+    summary = (await client.get("/voice/calls/summary?check=Ad%3F&check_result=met")).json()
     assert summary["calls"] == 1 and summary["topics"] == [["izin", 1]] and len(summary["daily"]) == 30
     assert summary["funnel"] == {"started": 1, "user_spoke": 1, "answered": 1, "clean": 0, "positive": 0}
-    assert summary["latency_pct"]["stt"] == {"p50_ms": 200, "p95_ms": 300} and summary["weekly"][0]["olumlu"] == 1
-    assert insights.filters[-1] == ("stats", "Ad?", "uydu")
-    await client.get("/voice/calls?check=Ad%3F&check_result=uymadi")
-    assert (insights.filters[-1].check_item, insights.filters[-1].check_result) == ("Ad?", "uymadi")
+    assert summary["latency_pct"]["stt"] == {"p50_ms": 200, "p95_ms": 300} and summary["weekly"][0]["positive"] == 1
+    assert insights.filters[-1] == ("stats", "Ad?", "met")
+    week = summary["weekly"][0]                                  # DZ6 yeniden adlandırma: eski ad aynı sayıyı taşır
+    assert (week["positive"], week["neutral"], week["negative"]) == (week["olumlu"], week["notr"], week["olumsuz"])
+    assert page["items"][0]["sentiment"] == "positive" and detail["checklist"][0]["result"] == "met"
+    await client.get("/voice/calls?check=Ad%3F&check_result=not_met")
+    assert (insights.filters[-1].check_item, insights.filters[-1].check_result) == ("Ad?", "not_met")
     assert (await client.get(f"/voice/calls?start={DAY - timedelta(days=400)}&end={DAY}")).status_code == 422
     assert (await client.get(f"/voice/calls?start={DAY}&end={start}")).status_code == 422
 

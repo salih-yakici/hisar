@@ -14,7 +14,7 @@ from apps.portal_api.api.voice.library import VoiceProfileOut, admin_of, profile
 from apps.portal_api.wiring.voice import get_design, get_voice_caller
 from hisar_core.identity import Principal
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import VoiceDesign, VoiceDraft
+from modules.voice.contract import VoiceDesign, VoiceDraft, VoiceGender
 
 router = APIRouter(prefix="/voice/design")
 
@@ -32,7 +32,7 @@ class CandidateOut(OutModel):
 class DesignIn(BaseModel):
     candidate_id: UUID
     name: str = Field(min_length=1, max_length=120)
-    gender: str = Field(pattern="^(kadin|erkek)$")
+    gender: VoiceGender                # yalnızca female · male yazılır (eski değer 422; DZ6)
     description: str = Field(default="", max_length=400)
     allowed_keys: list[str] = Field(default_factory=list[str], max_length=40)
 

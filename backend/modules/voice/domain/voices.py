@@ -10,11 +10,22 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, Voice
+from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, Voice, VoiceGender, VoiceTag
 
 _ID = re.compile(r"[a-z0-9][a-z0-9_-]{1,39}")
 _SAMPLE = re.compile(r"samples/[a-z0-9][a-z0-9_-]{0,59}\.wav")
 _ENGINE = re.compile(r"[a-z0-9][a-z0-9_-]{1,62}")
+
+
+# Geçiş kodu (ANAYASA §15 madde 35, ADR-099 madde 4; DZ6): dış istekteki eski ses kimliği bir sürüm eşanlamlı. Tek
+# sözlük; yanıtlar, saklanan veri ve iç kod yalnızca yeni kimliği kullanır. Kaldırma koşulu: sunucu SON'lu sürümle
+# güncellendikten sonraki ilk plan (docs/planlar/SON.md › İleride) bu sözlüğü, `voice_id`'yi ve testini siler.
+LEGACY_VOICE_IDS = {"varsayilan": DEFAULT_VOICE}
+
+
+def voice_id(requested: str) -> str:
+    """İstekteki ses kimliği → bugünkü kimlik (eski kimlik eşanlamlı; öteki kimlikler aynen)."""
+    return LEGACY_VOICE_IDS.get(requested, requested)
 
 
 class VoiceCatalogError(ValueError):
@@ -38,7 +49,7 @@ def parse_voices(items: list[tuple[str, dict[str, Any]]]) -> list[CatalogVoice]:
         if not _ID.fullmatch(sid) or sid in out:
             raise VoiceCatalogError(f"{source}: id küçük harf/rakam, tekil olmalı: {sid!r}")
         tags = tuple(str(t) for t in raw.get("tags") or ())
-        if not tags or any(t not in VOICE_TAGS for t in tags):
+        if not tags or any(t not in VOICE_TAGS for t in tags):         # yalnızca yeni değerler (DZ6)
             raise VoiceCatalogError(f"{source}: tags {VOICE_TAGS} içinden en az biri olmalı")
         for field in ("name", "family", "engine_voice", "language"):
             if not isinstance(raw.get(field), str) or not raw[field].strip():
@@ -53,8 +64,9 @@ def parse_voices(items: list[tuple[str, dict[str, Any]]]) -> list[CatalogVoice]:
             if not _ENGINE.fullmatch(raw["engine_voice"]) or raw["engine_voice"].startswith("hv"):
                 raise VoiceCatalogError(f"{source}: örnekli sesin engine_voice'u küçük harf/rakam, 'hv' ile "
                                         "başlamaz (kurum seslerinin öneki)")
-        voice = Voice(sid, raw["name"].strip(), str(raw.get("description") or "").strip(), tags, raw["language"],
-                      gender=gender)
+        voice = Voice(sid, raw["name"].strip(), str(raw.get("description") or "").strip(),
+                      tuple(VoiceTag(t) for t in tags), raw["language"],
+                      gender=None if gender is None else VoiceGender(gender))
         out[sid] = CatalogVoice(voice, raw["family"], raw["engine_voice"], sample)
     return list(out.values())
 

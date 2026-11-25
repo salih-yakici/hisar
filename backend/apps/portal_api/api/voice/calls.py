@@ -21,7 +21,17 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.platform.contract import TenantLimits
-from modules.voice.contract import CallFilter, CallInsights, CallRow
+from modules.voice.contract import (
+    CHECK_RESULTS,
+    CallFilter,
+    CallInsights,
+    CallRow,
+    CallWeek,
+    CheckResult,
+    CheckResultIn,
+    Sentiment,
+    SentimentIn,
+)
 
 router = APIRouter(prefix="/voice/calls")
 RANGE_MAX_DAYS = 366
@@ -39,7 +49,7 @@ class CallOut(OutModel):
     interruptions: int
     latency_avg_ms: int | None
     analysis_status: str
-    sentiment: str | None
+    sentiment: Sentiment | None      # yanıtta yalnızca positive · neutral · negative (DZ6)
     quality_score: float | None
 
 
@@ -65,7 +75,7 @@ class TurnOut(OutModel):
 
 class CheckOut(OutModel):
     item: str
-    result: Literal["uydu", "uymadi", "gecersiz"] | None = None
+    result: CheckResultIn | None = None   # yanıtta yalnızca met · not_met · not_applicable (DZ6)
     evidence: str = ""
     turn: int | None = None
 
@@ -98,9 +108,17 @@ class DayOut(OutModel):
 
 class WeekOut(OutModel):
     week: date                      # haftanın pazartesisi
-    olumlu: int
+    positive: int | None = None     # DZ6 yeniden adlandırma (ADR-098 ek 3): V4'te `int` olur
+    neutral: int | None = None
+    negative: int | None = None
+    olumlu: int                     # eski ad, aynı sayı (V4'te kalkar)
     notr: int
     olumsuz: int
+
+    @classmethod
+    def of_week(cls, w: CallWeek) -> WeekOut:
+        """Yeni alanlar görünümden; eski adlar aynı sayıyı taşır (V4'te kalkar)."""
+        return cls.of(w, olumlu=w.positive, notr=w.neutral, olumsuz=w.negative)
 
 
 class FunnelOut(OutModel):
@@ -173,9 +191,9 @@ def _out(c: CallRow, names: dict[str, str]) -> dict[str, Any]:
 async def list_calls(start: date | None = None, end: date | None = None,
                      assistant: str | None = Query(default=None, max_length=80),
                      end_reason: Literal["client_left", "silence", "max_duration", "error"] | None = None,
-                     sentiment: Literal["olumlu", "notr", "olumsuz"] | None = None, *, errors: bool = False,
+                     sentiment: SentimentIn | None = None, *, errors: bool = False,
                      check: str | None = Query(default=None, max_length=200),
-                     check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
+                     check_result: CheckResultIn | None = None,
                      pg: Page = Depends(offset_page(200)),
                      principal: Principal = Depends(current_principal),
                      insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope),
@@ -184,7 +202,8 @@ async def list_calls(start: date | None = None, end: date | None = None,
     tz = await tenant_timezone(scope, principal)
     s, e = _range(start, end, tenant_today(tz, now()))
     rows, total = await insights.list(principal.tenant_id, CallFilter(
-        s, e, assistant, end_reason, sentiment, errors, check, check_result, pg.limit, pg.offset), tz)
+        s, e, assistant, end_reason, Sentiment(sentiment) if sentiment else None, errors, check,
+        CheckResult(check_result) if check_result else None, pg.limit, pg.offset), tz)
     names = await people(scope, principal) if rows else {}
     return CallPageOut(items=[CallOut(**_out(r, names)) for r in rows], total=total,
                        retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
@@ -194,7 +213,7 @@ async def list_calls(start: date | None = None, end: date | None = None,
 async def call_summary(start: date | None = None, end: date | None = None,
                        assistant: str | None = Query(default=None, max_length=80),
                        check: str | None = Query(default=None, max_length=200),
-                       check_result: Literal["uydu", "uymadi", "gecersiz"] | None = None,
+                       check_result: CheckResultIn | None = None,
                        principal: Principal = Depends(current_principal),
                        insights: CallInsights = Depends(get_call_insights),
                        limits: TenantLimits = Depends(get_voice_limits), scope: PgTenantScope = Depends(get_scope),
@@ -205,6 +224,7 @@ async def call_summary(start: date | None = None, end: date | None = None,
     v = await insights.stats(principal.tenant_id, s, e, tz, assistant, check, check_result)
     return CallStatsOut.of(
         v, start=s, end=e, latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
+        weekly=[WeekOut.of_week(w) for w in v.weekly],
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 
@@ -218,7 +238,7 @@ async def call_detail(call_id: UUID, principal: Principal = Depends(current_prin
         raise AppError("not_found", 404, "Görüşme bulunamadı")
     names = await people(scope, principal)
     checks = [CheckOut(item=str(c.get("item") or ""), result=c.get("result") if c.get("result") in
-                       ("uydu", "uymadi", "gecersiz") else None, evidence=str(c.get("evidence") or ""),
+                       CHECK_RESULTS else None, evidence=str(c.get("evidence") or ""),
                        turn=c.get("turn") if isinstance(c.get("turn"), int) else None) for c in d.checklist]
     return CallDetailOut.of(
         d, **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1], total_ms=d.totals[0]),

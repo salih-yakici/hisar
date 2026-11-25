@@ -91,11 +91,11 @@ async def test_candidates_pick_create_and_four_eyes(env):
     design, library, a = env["design"], env["library"], env["a"]
     made = await design.candidates(caller(a), "ayse", 3)
     assert len(made) == 3 and all(c.seconds == pytest.approx(10) for c in made)
-    assert env["speech"].calls[0] == ("sk-portal", "varsayilan", True)          # kurumun anahtarıyla, filigranlı
+    assert env["speech"].calls[0] == ("sk-portal", "default", True)          # kurumun anahtarıyla, filigranlı
     assert (await design.candidate_audio(a, made[1].id))[:4] == b"RIFF"
-    voice = await design.create(a, made[1].id, VoiceDraft("Kurum Selin", "", "Çağrı karşılama", ("ivr",)), "kadin",
+    voice = await design.create(a, made[1].id, VoiceDraft("Kurum Selin", "", "Çağrı karşılama", ("ivr",)), "female",
                                 "ayse")
-    assert (voice.kind, voice.gender, voice.status, voice.owner_name) == ("designed", "kadin", "approval_pending",
+    assert (voice.kind, voice.gender, voice.status, voice.owner_name) == ("designed", "female", "approval_pending",
                                                                           "Yapay ses")
     assert voice.sample_seconds == pytest.approx(10) and voice.consent is None
     record = await library._store.record(a, voice.id)
@@ -120,10 +120,10 @@ async def test_limits_validation_and_expiry(env):
     with pytest.raises(AppError, match="validation_error"):
         await design.create(a, first[0].id, VoiceDraft("Ad", "", ""), "cocuk", "ayse")
     with pytest.raises(AppError, match="validation_error"):
-        await design.create(a, first[0].id, VoiceDraft("", "", ""), "erkek", "ayse")
+        await design.create(a, first[0].id, VoiceDraft("", "", ""), "male", "ayse")
     env["clock"]["now"] = datetime.now(UTC) + timedelta(hours=2)                # süresi doldu
     with pytest.raises(AppError) as err:
-        await design.create(a, first[0].id, VoiceDraft("Geç", "", ""), "erkek", "ayse")
+        await design.create(a, first[0].id, VoiceDraft("Geç", "", ""), "male", "ayse")
     assert err.value.status == 404
 
 

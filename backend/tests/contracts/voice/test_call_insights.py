@@ -29,7 +29,7 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.voice.adapters.pg_call_insights import PgCallInsights
 from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.contract import CallFilter, CallInsights
-from modules.voice.domain.call_analysis import CallAnalysis, CheckResult
+from modules.voice.domain.call_analysis import CallAnalysis, CheckOutcome
 from modules.voice.domain.calls import CallSummary, Turn
 from tests.contracts.voice.fakes import FakeCallInsights
 from tests.fixtures.db import _seed_tenant
@@ -87,11 +87,11 @@ async def _analysed(log, tenant, call, sentiment, score, topics, checks):
 async def test_list_detail_and_stats(calls):
     s: CallInsights = calls.insights
     a, b, log = calls.acme, calls.globex, calls.log
-    first = await _analysed(log, a, _call("destek", 60.0, ("stt:x", "tts:y"), 20.0, 30.0), "olumlu", 0.5,
-                            ("İzin", "bordro"), (CheckResult("Ad?", "uydu", "Adınız?", 0),
-                                                 CheckResult("Yasak?", "gecersiz", "", None)))
-    second = await _analysed(log, a, _call("destek", 40.0, (), 10.0, 20.0), "olumsuz", 1.0, ("izin",),
-                             (CheckResult("Ad?", "uymadi", "", None),))
+    first = await _analysed(log, a, _call("destek", 60.0, ("stt:x", "tts:y"), 20.0, 30.0), "positive", 0.5,
+                            ("İzin", "bordro"), (CheckOutcome("Ad?", "met", "Adınız?", 0),
+                                                 CheckOutcome("Yasak?", "not_applicable", "", None)))
+    second = await _analysed(log, a, _call("destek", 40.0, (), 10.0, 20.0), "negative", 1.0, ("izin",),
+                             (CheckOutcome("Ad?", "not_met", "", None),))
     third = await log.record(a, "u-2", _call("satis", 10.0, ("budget_exceeded",), None, None, "client_left", 0, ()))
     await log.record(b, "u-9", _call("destek", 5.0, (), 1.0, 1.0))                     # başka kurum
     now = datetime.now(UTC)
@@ -106,14 +106,14 @@ async def test_list_detail_and_stats(calls):
     r = rows[0]
     assert (r.assistant, r.actor, r.duration_s, r.turns, r.end_reason, r.errors, r.interruptions, r.latency_avg_ms,
             r.analysis_status, r.sentiment, r.quality_score) == ("destek", "u-1", 40.0, 2, "silence", (), 1, 1200,
-                                                                   "done", "olumsuz", 1.0)
+                                                                   "done", "negative", 1.0)
     for f, expected in ((CallFilter(TODAY, TODAY, "destek"), [second, first]),
                         (CallFilter(TODAY, TODAY, errors_only=True), [third, first]),
-                        (CallFilter(TODAY, TODAY, sentiment="olumsuz"), [second]),
+                        (CallFilter(TODAY, TODAY, sentiment="negative"), [second]),
                         (CallFilter(TODAY, TODAY, end_reason="client_left"), [third]),
                         (CallFilter(TODAY, TODAY, check_item="Ad?"), [second, first]),
-                        (CallFilter(TODAY, TODAY, check_item="Ad?", check_result="uydu"), [first]),
-                        (CallFilter(TODAY, TODAY, check_item="Yok", check_result="uydu"), []),
+                        (CallFilter(TODAY, TODAY, check_item="Ad?", check_result="met"), [first]),
+                        (CallFilter(TODAY, TODAY, check_item="Yok", check_result="met"), []),
                         (CallFilter(TODAY - timedelta(days=5), TODAY - timedelta(days=1)), [])):
         rows, total = await s.list(a, f, TZ)
         assert ([x.id for x in rows], total) == (expected, len(expected)), f
@@ -124,8 +124,8 @@ async def test_list_detail_and_stats(calls):
         first, (200, 300), (800, 900), (500, 600), 20.0, 30.0, 2000)
     assert (d.summary, d.topics, d.reason, d.analysis_error, d.purged) == ("Özet", ("İzin", "bordro"), "İzin", None,
                                                                            False)
-    assert d.checklist == ({"item": "Ad?", "result": "uydu", "evidence": "Adınız?", "turn": 0},
-                           {"item": "Yasak?", "result": "gecersiz", "evidence": "", "turn": None})
+    assert d.checklist == ({"item": "Ad?", "result": "met", "evidence": "Adınız?", "turn": 0},
+                           {"item": "Yasak?", "result": "not_applicable", "evidence": "", "turn": None})
     assert [(t.seq, t.role, t.text, t.at_ms, t.interrupted) for t in d.turns] == [
         (0, "user", "Soru", 100, False), (1, "assistant", "Cevap", 900, True)]
     assert (d.totals, d.latency_parts) == ((400, 1600, 1000), {"endpointing_wait": 300})
@@ -140,7 +140,7 @@ async def test_list_detail_and_stats(calls):
     assert v.errors_by_stage == {"stt": 1, "tts": 1} and (v.avg_stt_ms, v.avg_llm_ms, v.avg_tts_ms) == (200, 800, 500)
     assert (v.avg_latency_ms, v.avg_interruptions) == (1200, 1.0)
     assert (v.talk_user_pct, v.talk_bot_pct, v.silence_pct) == (0.3, 0.5, 0.2)
-    assert (v.avg_quality, v.analyzed, v.sentiments, v.end_reasons) == (0.75, 2, {"olumlu": 1, "olumsuz": 1},
+    assert (v.avg_quality, v.analyzed, v.sentiments, v.end_reasons) == (0.75, 2, {"positive": 1, "negative": 1},
                                                                          {"silence": 2})
     assert v.topics == (("izin", 2), ("bordro", 1))                  # küçük harfle birleşir (İ → i)
     assert [(c.item, c.met, c.failed, c.not_applicable) for c in v.checks] == [("Ad?", 1, 1, 0), ("Yasak?", 0, 0, 1)]
@@ -149,10 +149,10 @@ async def test_list_detail_and_stats(calls):
     assert (f.started, f.user_spoke, f.answered, f.clean, f.positive) == (2, 2, 2, 1, 0)
     assert v.latency_pct == {"stt": (200, 300), "llm": (800, 900), "tts": (500, 600), "total": (1200, 2000)}
     week = TODAY - timedelta(days=TODAY.weekday())
-    assert [(w.week, w.olumlu, w.notr, w.olumsuz) for w in v.weekly] == [(week, 1, 0, 1)]
+    assert [(w.week, w.positive, w.neutral, w.negative) for w in v.weekly] == [(week, 1, 0, 1)]
     assert v.avg_totals == {"stt": 400, "llm": 1600, "tts": 1000}
 
-    failed = await s.stats(a, TODAY, TODAY, TZ, None, "Ad?", "uymadi")
+    failed = await s.stats(a, TODAY, TODAY, TZ, None, "Ad?", "not_met")
     assert (failed.calls, failed.funnel.positive) == (1, 0)
     other = await s.stats(a, TODAY, TODAY, TZ, "satis")
     assert other.errors_by_stage == {"other": 1} and other.talk_user_pct is None and other.silence_pct is None

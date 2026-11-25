@@ -35,8 +35,8 @@ def _wire(client, reading):
 async def test_member_checks_a_file_and_sees_matches_with_people_names(client, idp, world):
     t = await _setup(client, idp, world)
     log, _ = _wire(client, Reading(0.98, tenant_code(t.id), 4_000))
-    await log.record(t.id, SynthesisEntry("varsayilan", None, "Varsayılan", "studio", "u-acme", 12, 4_100))
-    await log.record(t.id, SynthesisEntry("varsayilan", None, "Varsayılan", "api", "ivr", 12, 3_900))
+    await log.record(t.id, SynthesisEntry("default", None, "Varsayılan", "studio", "u-acme", 12, 4_100))
+    await log.record(t.id, SynthesisEntry("default", None, "Varsayılan", "api", "ivr", 12, 3_900))
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     r = await client.post("/voice/detect", headers=CSRF, files={"file": ("a.mp3", b"ID3", "audio/mpeg")})

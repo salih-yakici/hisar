@@ -56,7 +56,7 @@ class Speech:
         return Transcript(json.dumps({"text": text, "duration": 12.5, "segments": []}).encode(), "application/json")
 
 
-CHAT_REPLY = {"summary": "Müşteri fatura itiraz etti.", "sentiment": "olumsuz",
+CHAT_REPLY = {"summary": "Müşteri fatura itiraz etti.", "sentiment": "negative",
               "topics": ["fatura itirazı", "fatura itirazı", "iade"],
               "answers": [{"question": "İptal istedi mi?", "answer": "Hayır"}]}
 
@@ -173,7 +173,7 @@ async def test_worker_transcribes_analyzes_and_finishes(env):
     done, items = await env["svc"].get(a, batch.id)
     assert (done.status, done.done, done.failed, done.finished_at is not None) == ("done", 2, 0, True)
     item = items[0]
-    assert (item.summary, item.sentiment, item.topics) == ("Müşteri fatura itiraz etti.", "olumsuz",
+    assert (item.summary, item.sentiment, item.topics) == ("Müşteri fatura itiraz etti.", "negative",
                                                            ("fatura itirazı", "iade"))
     assert item.answers == (("İptal istedi mi?", "Hayır"),) and item.duration_s == 12.5 and item.truncated
     assert speech.calls[0] == ("sk-kurum", "kayit-0.wav", "verbose_json", "tr")

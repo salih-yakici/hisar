@@ -160,7 +160,7 @@ Denetleyen: `backend/tests/portal_api/api/test_embed_api.py::test_key_of_other_t
   `frontend/src/lib/api-types.gen.ts` commit'ten hemen önce güncel HEAD'den (`team-workflow` › Paralel çalışma).
 - **DZ6 kapsamı** (`docs/planlar/DZ5.md` adım 12b, K4; ayrı plan, TL kararı): dış `/v1` API'ye ya da model çıktısına
   değen Türkçe değerler İngilizceye geçmedi. Ses kimliği `varsayilan` (`backend/modules/voice/contract/core.py`
-  `DEFAULT_VOICE`, `catalog/voices/varsayilan.yaml`, değişmez asistan sürümlerinin tanımı); duygu
+  `DEFAULT_VOICE`, `catalog/voices/default.yaml`, değişmez asistan sürümlerinin tanımı); duygu
   `olumlu` / `notr` / `olumsuz` (`backend/modules/voice/contract/batches.py` `SENTIMENTS`, `/v1/audio/batches`);
   kontrol sonucu `uydu` / `uymadi` / `gecersiz` (`backend/modules/voice/contract/calls.py` `CHECK_RESULTS`). Bu
   değerleri DZ6 planı olmadan değiştirme; DZ6'da değişiklik notu ve geçiş yolu senin işin, kod modül sahiplerinin.

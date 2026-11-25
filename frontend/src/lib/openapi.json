@@ -2534,13 +2534,12 @@
           "sentiment": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Sentiment"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sentiment"
+            ]
           },
           "size": {
             "title": "Size",
@@ -2779,13 +2778,12 @@
           "sentiment": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Sentiment"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sentiment"
+            ]
           },
           "stt": {
             "$ref": "#/components/schemas/PairOut"
@@ -2932,13 +2930,12 @@
           "sentiment": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Sentiment"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Sentiment"
+            ]
           },
           "turns": {
             "title": "Turns",
@@ -4203,6 +4200,9 @@
             "anyOf": [
               {
                 "enum": [
+                  "met",
+                  "not_met",
+                  "not_applicable",
                   "uydu",
                   "uymadi",
                   "gecersiz"
@@ -5307,9 +5307,7 @@
             "type": "string"
           },
           "gender": {
-            "pattern": "^(kadin|erkek)$",
-            "title": "Gender",
-            "type": "string"
+            "$ref": "#/components/schemas/VoiceGender"
           },
           "name": {
             "maxLength": 120,
@@ -11554,6 +11552,19 @@
         "title": "SecondApprovalOut",
         "type": "object"
       },
+      "Sentiment": {
+        "description": "Görüşmenin / kaydın genel tonu (model çıktısı; toplu iş ve sesli görüşme analizi).",
+        "enum": [
+          "positive",
+          "neutral",
+          "negative",
+          "olumlu",
+          "notr",
+          "olumsuz"
+        ],
+        "title": "Sentiment",
+        "type": "string"
+      },
       "ServiceStatusOut": {
         "properties": {
           "name": {
@@ -12162,7 +12173,7 @@
             "type": "number"
           },
           "voice": {
-            "default": "varsayilan",
+            "default": "default",
             "maxLength": 40,
             "title": "Voice",
             "type": "string"
@@ -15481,6 +15492,17 @@
         "title": "VoiceChannelIO",
         "type": "object"
       },
+      "VoiceGender": {
+        "description": "Hazır ya da tasarlanmış sesin tınısı.",
+        "enum": [
+          "female",
+          "male",
+          "kadin",
+          "erkek"
+        ],
+        "title": "VoiceGender",
+        "type": "string"
+      },
       "VoiceIn": {
         "properties": {
           "allowed_keys": {
@@ -15535,13 +15557,12 @@
           "gender": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/VoiceGender"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Gender"
+            ]
           },
           "id": {
             "title": "Id",
@@ -15560,7 +15581,7 @@
           },
           "tags": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/VoiceTag"
             },
             "title": "Tags",
             "type": "array"
@@ -15646,13 +15667,12 @@
           "gender": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/VoiceGender"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Gender"
+            ]
           },
           "id": {
             "format": "uuid",
@@ -15741,6 +15761,19 @@
           "revoked"
         ],
         "title": "VoiceStatus",
+        "type": "string"
+      },
+      "VoiceTag": {
+        "description": "Ses kataloğunun kullanım alanı.",
+        "enum": [
+          "call_center",
+          "announcement",
+          "narration",
+          "cagri_merkezi",
+          "duyuru",
+          "anlatim"
+        ],
+        "title": "VoiceTag",
         "type": "string"
       },
       "WaitKind": {
@@ -16140,6 +16173,28 @@
       },
       "WeekOut": {
         "properties": {
+          "negative": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative"
+          },
+          "neutral": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neutral"
+          },
           "notr": {
             "title": "Notr",
             "type": "integer"
@@ -16151,6 +16206,17 @@
           "olumsuz": {
             "title": "Olumsuz",
             "type": "integer"
+          },
+          "positive": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Positive"
           },
           "week": {
             "format": "date",
@@ -27401,6 +27467,9 @@
               "anyOf": [
                 {
                   "enum": [
+                    "positive",
+                    "neutral",
+                    "negative",
                     "olumlu",
                     "notr",
                     "olumsuz"
@@ -27449,6 +27518,9 @@
               "anyOf": [
                 {
                   "enum": [
+                    "met",
+                    "not_met",
+                    "not_applicable",
                     "uydu",
                     "uymadi",
                     "gecersiz"
@@ -27592,6 +27664,9 @@
               "anyOf": [
                 {
                   "enum": [
+                    "met",
+                    "not_met",
+                    "not_applicable",
                     "uydu",
                     "uymadi",
                     "gecersiz"

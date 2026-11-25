@@ -12,6 +12,7 @@ from modules.inference.domain.catalog import parse
 from modules.platform.contract import ApiKeyIdentity
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.yaml_voices import load_voices
+from modules.voice.contract import VOICE_GENDERS, VOICE_TAGS
 from modules.voice.services.speech_service import SpeechService
 from tests.contracts.inference.fakes import FakeAudioGateway, FakeSpeechStreamer
 from tests.contracts.voice.fakes import FakeSynthesisLog, FakeWatermarker
@@ -66,8 +67,19 @@ async def test_voices_list_hides_the_engine_voice():
     client, _ = _client()
     async with client as c:
         r = await c.get("/v1/audio/voices", headers=AUTH)
-    assert r.status_code == 200 and r.json()["voices"][0]["id"] == "varsayilan"
+    assert r.status_code == 200 and r.json()["voices"][0]["id"] == "default"
     assert "engine_voice" not in r.json()["voices"][0] and "family" not in r.json()["voices"][0]
+    voices = r.json()["voices"]                                             # yanıtta yalnızca yeni değerler (DZ6)
+    assert {v["gender"] for v in voices} - {None} <= set(VOICE_GENDERS)
+    assert {t for v in voices for t in v["tags"]} <= set(VOICE_TAGS)
+
+
+async def test_old_default_voice_id_is_a_synonym_in_requests():
+    """§15 madde 35: istekteki `varsayilan` bir sürüm `default` olarak kabul edilir; modele ve kayda yeni kimlik gider."""
+    client, gateway = _client()
+    async with client as c:
+        r = await c.post("/v1/audio/speech", headers=AUTH, json={"input": "Merhaba", "voice": "varsayilan"})
+    assert r.status_code == 200 and gateway.tts[2]["voice"] == "default"
 
 
 async def test_speech_streams_audio_and_ignores_the_openai_model_name():

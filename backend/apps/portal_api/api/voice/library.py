@@ -27,6 +27,7 @@ from modules.voice.contract import (
     Speech,
     SpeechRequest,
     VoiceDraft,
+    VoiceGender,
     VoiceLibrary,
     VoiceProfile,
     VoiceProfileKind,
@@ -68,7 +69,7 @@ class VoiceProfileOut(OutModel):
     consent: ConsentOut | None
     requested_by_me: bool       # dört göz: oluşturan onaylayamaz (ekranda düğme yerine açıklama)
     kind: VoiceProfileKind = VoiceProfileKind.CLONE
-    gender: str | None = None   # tasarlanmış seste kadin · erkek
+    gender: VoiceGender | None = None   # tasarlanmış seste tını
     allowed_groups: list[str] = Field(default_factory=list[str])   # portalda kullanabilen gruplar (YT3 K9); boş=herkes
 
 

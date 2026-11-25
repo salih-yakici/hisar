@@ -1,14 +1,18 @@
 """Genel API'de toplu transkripsiyon (SES S5): anahtar uçta, kurallar serviste (sözleşme testi). Anahtar yalnızca kendi
 açtığı işleri görür; başlatınca işin anahtarı bu anahtar olur (şifreli); sonuçlar CSV; sırlar yoksa 503."""
+import csv
+import io
 import uuid
 
 from hisar_core.crypto import LocalCrypto
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.services.batch_service import BatchService
+from modules.voice.contract import SENTIMENTS, Sentiment
+from modules.voice.services.batch_service import BatchRunner, BatchService
+from tests.contracts.inference.fakes import FakeChatGateway
 from tests.contracts.voice.fakes import FakeBatchStore, FakeJobs, FakeObjects
-from tests.contracts.voice.test_batches import ZONES
+from tests.contracts.voice.test_batches import CHAT_REPLY, ZONES, Speech
 from tests.modules.voice.test_speech_api import AUTH, T, _client
 
 BOX = SecretBox("c" * 32)
@@ -22,11 +26,11 @@ class Limits:
                 Limit.VOICE_BATCH_WINDOW_START: 22, Limit.VOICE_BATCH_WINDOW_END: 6}[limit]
 
 
-def _wired():
+def _wired(objects=None):
     client, _ = _client()
     app = client._transport.app
     store, jobs = FakeBatchStore(FakeJobs()), None
-    app.state.batches = BatchService(store, FakeObjects(), Limits(), CRYPTO, ZONES)
+    app.state.batches = BatchService(store, objects or FakeObjects(), Limits(), CRYPTO, ZONES)
     keys = app.state.api_keys
 
     async def authenticate(key):
@@ -68,3 +72,36 @@ async def test_closed_without_secrets():
     async with client as c:
         r = await c.post("/v1/audio/batches", headers=AUTH, json={"name": "Ekim"})
     assert (r.status_code, r.json()["error"]["code"]) == (503, "queue_disabled")
+
+
+class _RunLimits(Limits):
+    async def get(self, tenant_id, limit):
+        return 10_000 if limit is Limit.VOICE_BATCH_ANALYSIS_CHARS else await super().get(tenant_id, limit)
+
+
+async def test_results_carry_only_the_new_sentiment_values():
+    """Dış sözleşme (DZ6, ADR-099): işlenen kaydın `sentiment`'i JSON yanıtında ve `results.csv` duygu sütununda yeni
+    değer; boş transkriptte `neutral`. Beklenen değerler sözleşmenin enum üyelerinden."""
+    objects = FakeObjects()
+    client, store, _ = _wired(objects)
+    reply = {**CHAT_REPLY, "sentiment": str(Sentiment.NEGATIVE)}
+
+    async def authenticate(key):
+        return ApiKeyIdentity(key, T, "team-1", "uygulama", {})
+    async with client as c:
+        bid = (await c.post("/v1/audio/batches", headers=AUTH, json={"name": "Ekim"})).json()["id"]
+        for name, audio in (("a.wav", b"RIFF"), ("sessiz.wav", b"SESSIZ")):
+            await c.post(f"/v1/audio/batches/{bid}/files", headers=AUTH, files={"file": (name, audio, "audio/wav")})
+        await c.post(f"/v1/audio/batches/{bid}/start", headers=AUTH)
+        runner = BatchRunner(store, objects, Speech(), FakeChatGateway(reply), "strong", authenticate, CRYPTO,
+                             _RunLimits())
+        for item_id in await runner.claim(T, uuid.UUID(bid)):
+            await runner.process(T, uuid.UUID(bid), uuid.UUID(item_id))
+        await runner.finish(T, uuid.UUID(bid))
+        items = (await c.get(f"/v1/audio/batches/{bid}", headers=AUTH)).json()["items"]
+        rows = list(csv.DictReader(io.StringIO((await c.get(f"/v1/audio/batches/{bid}/results.csv",
+                                                           headers=AUTH)).text.lstrip("\ufeff"))))
+    expected = {"a.wav": Sentiment.NEGATIVE, "sessiz.wav": Sentiment.NEUTRAL}
+    assert {i["filename"]: i["sentiment"] for i in items} == expected
+    assert {r["dosya"]: r["duygu"] for r in rows} == expected
+    assert {i["sentiment"] for i in items} <= set(SENTIMENTS)

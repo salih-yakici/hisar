@@ -891,7 +891,8 @@ kimliği + 32 bayt sır (base64url); veritabanında yalnızca sırrın özeti. O
 consent_declined / approved / suspended / revoked / deleted` (ses sahibinin adı ve ses yazılmaz).
 
 Ses tasarlama (göç 0089): `voice_profiles.kind` (clone: rızalı kişi sesi · designed: modelin ürettiği yapay ses,
-rıza yok, doğrudan `approval_pending`, dört göz aynen) ve `voice_profiles.gender` (kadin | erkek).
+rıza yok, doğrudan `approval_pending`, dört göz aynen) ve `voice_profiles.gender` (female | male; CHECK, göç 0110
+geçişte eski `kadin | erkek`'i de kabul eder, veriyi çevirdi).
 
 ```sql
 CREATE TABLE voice_design_candidates (                 -- RLS + FORCE, hisar_ro kapalı
@@ -908,7 +909,7 @@ CREATE TABLE voice_syntheses (                         -- voice modülü (göç 
   tenant_id, id, voice (hazır sesin kimliği ya da kurum sesinin UUID'si), voice_id (kurum sesiyse; FK yok — ses
   silinse de geçmiş kalır), voice_name (o anki ad), channel (api | studio | preview), actor (API anahtarının adı ya da
   portal kullanıcısının kimliği), chars (özgün metnin uzunluğu), duration_ms, created_at
-);
+);                                                     -- göç 0110 (DZ6): voice varsayilan → default
 ```
 
 Her izli seslendirmenin üst verisi; metin ve ses tutulmaz. Kütüphanede sesin kullanım geçmişi ve "Bu ses bizde mi
@@ -923,7 +924,8 @@ CREATE TABLE voice_batches (                           -- voice modülü (göç 
 CREATE TABLE voice_batch_items (                       -- RLS + FORCE, hisar_ro kapalı
   tenant_id, id, batch_id → voice_batches (CASCADE), position, filename, content_type, size, audio_key,
   transcript_key, status (pending | done | failed | canceled), error_code, duration_s, summary,
-  sentiment (olumlu | notr | olumsuz), topics text[], answers jsonb [{question, answer}], truncated, processed_at
+  sentiment (positive | neutral | negative; göç 0110 çevirdi, CHECK geçişte eski değeri de kabul eder), topics text[],
+  answers jsonb [{question, answer}], truncated, processed_at
 );
 ```
 
@@ -944,14 +946,16 @@ voice-agent görüşme bitince voice-service iç ucuna yazar (kurum ve kişi gö
 ```sql
 ALTER TABLE voice_calls ADD                             -- göç 0092, SES S6b (ADR-089 ek 3)
   user_talk_s, bot_talk_s real, interruptions int, latency_avg_ms, latency_p95_ms int,   -- konuşma ölçüleri
-  analysis_status (none | pending | done | failed | skipped), analysis_error, summary, sentiment (olumlu | notr |
-  olumsuz), topics text[], reason, checklist jsonb [{item, result (uydu | uymadi | gecersiz), evidence, turn}],
+  analysis_status (none | pending | done | failed | skipped), analysis_error, summary, sentiment (positive | neutral |
+  negative), topics text[], reason, checklist jsonb [{item, result (met | not_met | not_applicable), evidence, turn}],
   quality_score real (0–1), key_sealed (görüşmenin çağrı anahtarı, SecretBox; analizden sonra silinir),
   transcript_purged_at;
 ALTER TABLE voice_calls ADD                             -- göç 0093: aşama toplamları (görüşme boyunca, ms; eski NULL)
   stt_total_ms, llm_total_ms, tts_total_ms int;
 ALTER TABLE voice_calls ADD                             -- göç 0095: bekleme kırılımı (eski NULL)
   latency_parts jsonb;                                  -- {parça: cevap başına ortalama ms}, Pipecat kırılımı
+-- göç 0110 (DZ6, SON V3): sentiment CHECK geçişte eski (olumlu | notr | olumsuz) ve yeni kümeyi kabul eder; satırlar ve
+-- checklist[].result (uydu | uymadi | gecersiz → met | not_met | not_applicable) yeni değere çevrildi
 CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı
   tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),
   interrupted boolean, PRIMARY KEY (tenant_id, call_id, seq)

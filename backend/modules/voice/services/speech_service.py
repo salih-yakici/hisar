@@ -29,7 +29,7 @@ from modules.voice.contract import (
 from modules.voice.domain.lexicon import whisper_prompt
 from modules.voice.domain.normalize import normalize as to_spoken
 from modules.voice.domain.requests import PROMPT_MAX_CHARS, check_speech, check_text, check_transcription
-from modules.voice.domain.voices import CatalogVoice, for_family
+from modules.voice.domain.voices import CatalogVoice, for_family, voice_id
 from modules.voice.domain.watermark import MATCH_LIMIT, actor, channel, origin, tenant_code, tolerance_ms
 from modules.voice.ports import (
     CentralLexiconSource,
@@ -157,6 +157,7 @@ class SpeechService:
             raise AppError(*_TTS_OFF)
         if watermarker is None or syntheses is None:
             raise AppError(*_WM_OFF)
+        request = replace(request, voice=voice_id(request.voice))          # eski kimlik eşanlamlı (§15 madde 35)
         preset = self._voices.get(request.voice)
         clone = None if preset else await self._clone_record(caller, request.voice, preview=preview)
         max_chars = await self._limits.get(caller.tenant_id, Limit.TTS_INPUT_CHARS)

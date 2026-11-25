@@ -26,13 +26,15 @@ async def test_admin_designs_voice_member_cannot(client, idp, world):
     audio = await client.get(f"/voice/design/candidates/{ids[0]}/audio")
     assert audio.status_code == 200 and audio.headers["content-type"] == "audio/wav" and audio.content[:4] == b"RIFF"
     v = await client.post("/voice/design", headers=CSRF, json={"candidate_id": ids[0], "name": "Selin",
-                                                                "gender": "kadin", "description": "Karşılama"})
+                                                                "gender": "female", "description": "Karşılama"})
     assert v.status_code == 201, v.text
     body = v.json()
-    assert (body["kind"], body["gender"], body["status"], body["requested_by_me"]) == ("designed", "kadin",
+    assert (body["kind"], body["gender"], body["status"], body["requested_by_me"]) == ("designed", "female",
                                                                                       "approval_pending", True)
     bad = await client.post("/voice/design", headers=CSRF, json={"candidate_id": ids[1], "name": "X", "gender": "?"})
     assert bad.status_code == 422
+    old = await client.post("/voice/design", headers=CSRF, json={"candidate_id": ids[1], "name": "Y", "gender": "kadin"})
+    assert (old.status_code, old.json()["error"]["code"]) == (422, "validation_error")      # eski değer yazılmaz (DZ6)
     world.add_user(t, "u-uye", role=Role.MEMBER)
     await sign_in(client, idp, claims("u-uye"))
     assert (await client.post("/voice/design/candidates", headers=CSRF, json={})).status_code == 403

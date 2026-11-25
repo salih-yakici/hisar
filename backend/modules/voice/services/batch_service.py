@@ -34,6 +34,7 @@ from modules.voice.contract import (
     BatchItem,
     BatchStatus,
     ItemStatus,
+    Sentiment,
     Speech,
     TranscriptionRequest,
 )
@@ -224,7 +225,7 @@ class BatchRunner:
         body = json.loads(stored)
         text, duration = str(body.get("text") or "").strip(), body.get("duration")
         if not text:
-            return ItemResult("done", None, duration, tkey, summary="", sentiment="notr")
+            return ItemResult("done", None, duration, tkey, summary="", sentiment=Sentiment.NEUTRAL)
         max_chars = await self._limits.get(caller.tenant_id, Limit.VOICE_BATCH_ANALYSIS_CHARS)
         prompt, truncated = analysis_prompt(text, batch.questions, max_chars)
         try:

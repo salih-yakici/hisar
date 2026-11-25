@@ -6,18 +6,18 @@ import pytest
 from hisar_core.config import INFRA_DIR
 from hisar_core.errors import AppError
 from modules.voice.adapters.yaml_voices import load_voices
-from modules.voice.contract import SpeechRequest, TranscriptionRequest
+from modules.voice.contract import DEFAULT_VOICE, VOICE_GENDERS, VOICE_TAGS, SpeechRequest, TranscriptionRequest
 from modules.voice.domain.requests import check_speech, check_transcription
-from modules.voice.domain.voices import VoiceCatalogError, for_family, parse_voices
+from modules.voice.domain.voices import VoiceCatalogError, for_family, parse_voices, voice_id
 
-GOOD = {"id": "ayse", "name": "Ayşe", "tags": ["cagri_merkezi"], "language": "tr", "family": "voxcpm",
+GOOD = {"id": "ayse", "name": "Ayşe", "tags": ["call_center"], "language": "tr", "family": "voxcpm",
         "engine_voice": "ayse_v1"}
 
 
 def test_repository_catalog_has_the_default_voice_for_the_tts_family():
     voices = load_voices(INFRA_DIR.parent / "catalog" / "voices")
     found = for_family(voices, "voxcpm")
-    assert found["varsayilan"].engine_voice == "default" and found["varsayilan"].voice.language == "tr"
+    assert found["default"].engine_voice == "default" and found["default"].voice.language == "tr"
 
 
 @pytest.mark.parametrize("mutate,message", [
@@ -26,6 +26,8 @@ def test_repository_catalog_has_the_default_voice_for_the_tts_family():
     (lambda r: r.update(tags=[]), "tags"),
     (lambda r: r.pop("engine_voice"), "engine_voice"),
     (lambda r: r.update(name=" "), "name"),
+    (lambda r: r.update(tags=["cagri_merkezi"]), "tags"),          # eski değer katalogda geçersiz (DZ6)
+    (lambda r: r.update(gender="kadin"), "gender"),
 ])
 def test_broken_catalog_entry_is_rejected(mutate, message):
     raw = deepcopy(GOOD)
@@ -34,10 +36,22 @@ def test_broken_catalog_entry_is_rejected(mutate, message):
         parse_voices([("x.yaml", raw)])
 
 
+def test_repository_catalog_uses_only_the_written_value_sets():
+    """Katalog dosyaları yalnızca yeni değerleri taşır (DZ6); kümeler sözleşmeden."""
+    voices = [v.voice for v in load_voices(INFRA_DIR.parent / "catalog" / "voices")]
+    assert {t for v in voices for t in v.tags} <= set(VOICE_TAGS)
+    assert {v.gender for v in voices} - {None} <= set(VOICE_GENDERS)
+
+
+def test_old_voice_id_maps_to_the_new_one_and_others_pass_through():
+    assert voice_id("varsayilan") == DEFAULT_VOICE
+    assert voice_id(DEFAULT_VOICE) == DEFAULT_VOICE and voice_id("zeynep") == "zeynep"
+
+
 def test_duplicate_id_and_missing_default_voice_are_rejected():
     with pytest.raises(VoiceCatalogError, match="tekil"):
         parse_voices([("a.yaml", GOOD), ("b.yaml", GOOD)])
-    with pytest.raises(VoiceCatalogError, match="varsayilan"):
+    with pytest.raises(VoiceCatalogError, match="default"):
         for_family(parse_voices([("a.yaml", GOOD)]), "voxcpm")
 
 

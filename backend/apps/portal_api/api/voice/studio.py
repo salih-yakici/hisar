@@ -15,7 +15,15 @@ from apps.portal_api.wiring.voice import get_speech, get_voice_caller
 from hisar_core.errors import AppError
 from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import DEFAULT_VOICE, Speech, SpeechRequest, TranscriptionRequest, VoiceKind
+from modules.voice.contract import (
+    DEFAULT_VOICE,
+    Speech,
+    SpeechRequest,
+    TranscriptionRequest,
+    VoiceGender,
+    VoiceKind,
+    VoiceTag,
+)
 
 router = APIRouter(prefix="/voice")
 
@@ -29,10 +37,10 @@ class VoiceOut(OutModel):
     id: str
     name: str
     description: str
-    tags: list[str]
+    tags: list[VoiceTag]
     language: str
     kind: VoiceKind
-    gender: str | None = None   # hazır seste kadin · erkek
+    gender: VoiceGender | None = None   # hazır seste tını
 
 
 class NormalizeIn(BaseModel):

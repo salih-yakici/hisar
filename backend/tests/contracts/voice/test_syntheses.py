@@ -32,7 +32,7 @@ async def log(request, app_engine, tenants):
 
 
 def entry(voice_id=None, ms=3000, channel="api"):
-    return SynthesisEntry(str(voice_id) if voice_id else "varsayilan", voice_id,
+    return SynthesisEntry(str(voice_id) if voice_id else "default", voice_id,
                           "Duyuru" if voice_id else "Varsayılan", channel, "ivr", 42, ms)
 
 

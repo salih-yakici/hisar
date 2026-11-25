@@ -3,9 +3,9 @@
 id: ebru
 name: Ebru
 description: Sıcak, sakin kadın sesi; çağrı merkezi karşılaması
-tags: [cagri_merkezi]
+tags: [call_center]
 language: tr
 family: voxcpm
 engine_voice: hpebru
-gender: kadin
+gender: female
 sample: samples/ebru.wav

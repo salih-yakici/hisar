@@ -45,6 +45,12 @@ class FakeRedis:
         self.ttl[key] = seconds
 
 
+def test_ticket_without_a_voice_uses_the_default_voice_id():
+    """Bilette ses yoksa katalogun varsayılan sesi (DZ6: `default`)."""
+    voice = {k: v for k, v in TICKET["voice"].items() if k != "voice"}
+    assert parse_ticket(json.dumps({**TICKET, "voice": voice})).voice == "default"
+
+
 async def test_ticket_is_single_use_and_clamped():
     r = FakeRedis()
     r.data["vt:abc"] = json.dumps(TICKET)

@@ -61,7 +61,7 @@ async def test_turns_are_stored_with_the_call_and_purged_after_retention(app_eng
                                             "latency_p95_ms, analysis_status FROM voice_calls WHERE id = :c"),
                                        {"c": new})).one()
             await s.execute(text("UPDATE voice_calls SET created_at = now() - interval '31 days', summary = 'özet', "
-                                 "sentiment = 'olumlu', quality_score = 0.5, topics = '{izin}' WHERE id = :c"),
+                                 "sentiment = 'positive', quality_score = 0.5, topics = '{izin}' WHERE id = :c"),
                             {"c": old})
         assert [tuple(r) for r in rows] == [(0, "assistant", "Merhaba", 300, False), (1, "user", "İzin kaç gün?",
                                             2000, False), (2, "assistant", "On dört", 4000, True)]
@@ -82,7 +82,7 @@ async def test_turns_are_stored_with_the_call_and_purged_after_retention(app_eng
                                            "transcript_purged_at IS NOT NULL FROM voice_calls WHERE id = :c"),
                                       {"c": old})).one()
         assert left == {new: 3}
-        assert tuple(purged) == (None, [], "olumlu", 0.5, 20.0, True)
+        assert tuple(purged) == (None, [], "positive", 0.5, 20.0, True)
     finally:
         async with tenant_session(sessions, a) as s:
             await s.execute(text("DELETE FROM voice_calls WHERE actor = 'u-2'"))
@@ -92,7 +92,7 @@ async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, 
     """Analiz işi kayıtla aynı transaction'da kuyruğa; bekleyen analiz turlar ve kontrol listesiyle okunur, sonuç
     yazılınca anahtar silinir; başarısızlık kodu yazılır; analiz bitmiş görüşme bir daha okunmaz."""
     from hisar_core.jobs import Job
-    from modules.voice.domain.call_analysis import CallAnalysis, CheckResult
+    from modules.voice.domain.call_analysis import CallAnalysis, CheckOutcome
     a = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     queued = []
@@ -117,8 +117,8 @@ async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, 
         p = await log.pending(a, ok)
         assert (p.key_sealed, p.checklist, [t.text for t in p.turns]) == ("mühürlü", ("Ad soruldu mu?",),
                                                                           ["İzin?", "On dört."])
-        await log.save_analysis(a, ok, CallAnalysis("Özet", "olumlu", ("izin",), "İzin",
-                                                    (CheckResult("Ad soruldu mu?", "uymadi", "", None),), 0.0))
+        await log.save_analysis(a, ok, CallAnalysis("Özet", "positive", ("izin",), "İzin",
+                                                    (CheckOutcome("Ad soruldu mu?", "not_met", "", None),), 0.0))
         await log.fail_analysis(a, bad, "invalid_api_key")
         assert await log.pending(a, ok) is None and await log.pending(a, bad) is None
         async with tenant_session(sessions, a) as s:
@@ -127,7 +127,7 @@ async def test_analysis_is_queued_with_the_call_and_saved_or_failed(app_engine, 
                 "FROM voice_calls WHERE actor = 'u-3'"))).all()}
         assert (rows[ok].analysis_status, rows[ok].key_sealed, rows[ok].summary, rows[ok].topics,
                 rows[ok].quality_score) == ("done", None, "Özet", ["izin"], 0.0)
-        assert rows[ok].checklist == [{"item": "Ad soruldu mu?", "result": "uymadi", "evidence": "", "turn": None}]
+        assert rows[ok].checklist == [{"item": "Ad soruldu mu?", "result": "not_met", "evidence": "", "turn": None}]
         assert (rows[bad].analysis_status, rows[bad].analysis_error, rows[bad].key_sealed) == (
             "failed", "invalid_api_key", None)
     finally:
@@ -156,25 +156,25 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
         second = await log.record(a, "u-4", call("destek", 40.0, (), 10.0, 20.0))
         await log.record(a, "u-4", call("satis", 10.0, ("budget_exceeded",), None, None))
         async with tenant_session(sessions, a) as s:
-            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'olumlu', "
+            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'positive', "
                                  "quality_score = 0.5, topics = '{İzin,bordro}', checklist = CAST(:c AS jsonb) "
                                  "WHERE id = :id"),
-                            {"id": first, "c": '[{"item": "Ad?", "result": "uydu"}, {"item": "Yasak?", '
-                                                '"result": "gecersiz"}]'})
-            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'olumsuz', "
+                            {"id": first, "c": '[{"item": "Ad?", "result": "met"}, {"item": "Yasak?", '
+                                                '"result": "not_applicable"}]'})
+            await s.execute(text("UPDATE voice_calls SET analysis_status = 'done', sentiment = 'negative', "
                                  "quality_score = 1.0, topics = '{izin}', checklist = CAST(:c AS jsonb) WHERE id = :id"),
-                            {"id": second, "c": '[{"item": "Ad?", "result": "uymadi"}]'})
+                            {"id": second, "c": '[{"item": "Ad?", "result": "not_met"}]'})
         rows, total = await insights.list(a, CallFilter(today, today, "destek", limit=1), TZ)
         assert total == 2 and len(rows) == 1 and rows[0].assistant == "destek"
         rows, total = await insights.list(a, CallFilter(today, today, errors_only=True), TZ)
         assert {r.assistant for r in rows if r.actor == "u-4"} == {"destek", "satis"}
-        rows, _ = await insights.list(a, CallFilter(today, today, sentiment="olumsuz"), TZ)
+        rows, _ = await insights.list(a, CallFilter(today, today, sentiment="negative"), TZ)
         assert [r.id for r in rows if r.actor == "u-4"] == [second]
         assert (await insights.list(b, CallFilter(today, today, "destek"), TZ))[1] == 0
         assert await insights.get(b, first, "u-x") is None
         d = await insights.get(a, first, "denetci")
         assert [t.text for t in d.turns] == ["Soru", "Cevap"] and d.topics == ("İzin", "bordro") and not d.purged
-        assert d.checklist[0] == {"item": "Ad?", "result": "uydu"}
+        assert d.checklist[0] == {"item": "Ad?", "result": "met"}
         async with tenant_session(sessions, a) as s:
             audit = (await s.execute(text("SELECT detail->>'by' FROM audit_log WHERE action = 'voice.call_viewed' "
                                           "AND resource = :r"), {"r": str(first)})).scalar_one()
@@ -183,19 +183,19 @@ async def test_insights_list_detail_and_stats(app_engine, tenants):
         assert (v.calls, v.avg_duration_s, v.avg_turns, v.error_rate) == (2, 50.0, 2.0, 0.5)
         assert v.errors_by_stage == {"stt": 1, "tts": 1} and v.avg_stt_ms == 200 and v.avg_latency_ms == 1200
         assert (v.talk_user_pct, v.talk_bot_pct, v.silence_pct) == (0.3, 0.5, 0.2)
-        assert (v.avg_quality, v.analyzed, v.sentiments) == (0.75, 2, {"olumlu": 1, "olumsuz": 1})
+        assert (v.avg_quality, v.analyzed, v.sentiments) == (0.75, 2, {"positive": 1, "negative": 1})
         assert v.topics == (("izin", 2), ("bordro", 1))
         assert [(c.item, c.met, c.failed, c.not_applicable) for c in v.checks] == [("Ad?", 1, 1, 0), ("Yasak?", 0, 0, 1)]
         assert len(v.daily) == 1 and (v.daily[0].calls, v.daily[0].errored, v.daily[0].left) == (2, 1, 0)
         f = v.funnel
         assert (f.started, f.user_spoke, f.answered, f.clean, f.positive) == (2, 2, 2, 1, 0)
         assert v.latency_pct["stt"] == (200, 300) and v.latency_pct["total"][0] == 1200
-        assert [(w.olumlu, w.olumsuz) for w in v.weekly] == [(1, 1)] or sum(w.olumlu for w in v.weekly) == 1
-        failed = await insights.stats(a, today, today, TZ, "destek", "Ad?", "uymadi")
+        assert [(w.positive, w.negative) for w in v.weekly] == [(1, 1)] or sum(w.positive for w in v.weekly) == 1
+        failed = await insights.stats(a, today, today, TZ, "destek", "Ad?", "not_met")
         assert failed.calls == 1 and failed.funnel.positive == 0
-        rows, total = await insights.list(a, CallFilter(today, today, check_item="Ad?", check_result="uydu"), TZ)
+        rows, total = await insights.list(a, CallFilter(today, today, check_item="Ad?", check_result="met"), TZ)
         assert total == 1 and rows[0].id == first
-        assert (await insights.list(a, CallFilter(today, today, check_item="Yok", check_result="uydu"), TZ))[1] == 0
+        assert (await insights.list(a, CallFilter(today, today, check_item="Yok", check_result="met"), TZ))[1] == 0
         other = await insights.stats(a, today, today, TZ, "satis")
         assert other.errors_by_stage == {"other": 1} and other.talk_user_pct is None
         assert len((await insights.stats(a, today.replace(day=1), today, TZ)).daily) == today.day

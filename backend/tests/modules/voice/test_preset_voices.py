@@ -16,13 +16,13 @@ from tests.contracts.voice.fakes import FakeObjects, FakeSynthesisLog, FakeWater
 from tests.modules.voice.test_library_use import IVR, RAW, Limits
 from tests.modules.voice.test_speech_api import VOICES
 
-ELIF = {"id": "elif", "name": "Elif", "description": "Sıcak, sakin", "tags": ["cagri_merkezi"], "language": "tr",
-        "family": "voxcpm", "engine_voice": "hp-elif", "gender": "kadin", "sample": "samples/elif.wav"}
+ELIF = {"id": "elif", "name": "Elif", "description": "Sıcak, sakin", "tags": ["call_center"], "language": "tr",
+        "family": "voxcpm", "engine_voice": "hp-elif", "gender": "female", "sample": "samples/elif.wav"}
 
 
 def test_catalog_reads_gender_and_sample():
     [v] = parse_voices([("elif.yaml", ELIF)])
-    assert (v.voice.gender, v.sample, v.engine_voice, v.sample_audio) == ("kadin", "samples/elif.wav", "hp-elif", None)
+    assert (v.voice.gender, v.sample, v.engine_voice, v.sample_audio) == ("female", "samples/elif.wav", "hp-elif", None)
 
 
 @pytest.mark.parametrize(("change", "message"), [
@@ -47,7 +47,7 @@ def test_loader_reads_the_sample_and_requires_the_file(tmp_path):
 
 
 def _service(registry):
-    elif_ = CatalogVoice(Voice("elif", "Elif", "", ("cagri_merkezi",), "tr", gender="kadin"), "voxcpm", "hp-elif",
+    elif_ = CatalogVoice(Voice("elif", "Elif", "", ("call_center",), "tr", gender="female"), "voxcpm", "hp-elif",
                          "samples/elif.wav", b"RIFF-elif")
     gateway, objects = FakeAudioGateway(), FakeObjects()
     svc = SpeechService(*build_engines(parse(RAW, "vllm"), gateway), [*VOICES, elif_], Limits(), None, None,
@@ -59,7 +59,7 @@ async def test_preset_sample_is_uploaded_once_and_synthesized_by_engine_name():
     registry = FakeSpeakerRegistry()
     svc, gateway = _service(registry)
     listed = [(v.id, v.gender) for v in await svc.voices(IVR)]
-    assert listed[0] == ("varsayilan", None) and ("elif", "kadin") in listed
+    assert listed[0] == ("default", None) and ("elif", "female") in listed
     await svc.synthesize(IVR, SpeechRequest("Merhaba", "elif"))
     assert registry.voices == {"hp-elif": b"RIFF-elif"} and gateway.tts[2]["voice"] == "hp-elif"
     registry.voices["hp-elif"] = b"ayni"                      # ikinci istekte yeniden yüklenmez
@@ -69,7 +69,7 @@ async def test_preset_sample_is_uploaded_once_and_synthesized_by_engine_name():
 
 async def test_without_registry_sample_presets_are_hidden_and_refused():
     svc, gateway = _service(None)
-    assert [v.id for v in await svc.voices(IVR)] == ["varsayilan"]
+    assert [v.id for v in await svc.voices(IVR)] == ["default"]
     with pytest.raises(AppError) as err:
         await svc.synthesize(IVR, SpeechRequest("Merhaba", "elif"))
     assert err.value.code == "speech_disabled" and not hasattr(gateway, "tts")
@@ -86,6 +86,6 @@ def test_repository_catalog_samples_exist():
 def test_repository_presets_are_listed_default_first_then_by_name():
     from modules.voice.domain.voices import for_family
     ids = list(for_family(VOICES, "voxcpm"))
-    assert ids[0] == "varsayilan" and ids[1:] == sorted(ids[1:])
+    assert ids[0] == "default" and ids[1:] == sorted(ids[1:])
     genders = {v.voice.id: v.voice.gender for v in VOICES}
-    assert genders["emre"] == "erkek" and {genders[i] for i in ("ebru", "zeynep", "duru")} == {"kadin"}
+    assert genders["emre"] == "male" and {genders[i] for i in ("ebru", "zeynep", "duru")} == {"female"}

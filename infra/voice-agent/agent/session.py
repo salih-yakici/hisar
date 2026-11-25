@@ -70,7 +70,7 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
     try:
         d = json.loads(raw)
         v, w = d["voice"], d.get("wait") if isinstance(d.get("wait"), dict) else {}
-        return Ticket(str(d["tenant_id"]), str(d["assistant"]), str(d["key"]), str(v.get("voice") or "varsayilan"),
+        return Ticket(str(d["tenant_id"]), str(d["assistant"]), str(d["key"]), str(v.get("voice") or "default"),
                       str(v.get("greeting") or ""), bool(v.get("interruptions", True)),
                       max(5, min(int(v.get("silence_s", 20)), 120)), max(1, min(int(v.get("max_minutes", 10)), 30)),
                       str(v.get("handoff") or ""), max(1, int(d.get("max_concurrent", 3))),

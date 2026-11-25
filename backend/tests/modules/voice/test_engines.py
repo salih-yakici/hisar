@@ -43,7 +43,7 @@ async def test_whisper_sends_only_given_fields_with_the_role_name():
 async def test_voxcpm_sends_the_engine_voice_not_the_catalog_id():
     gateway = FakeAudioGateway()
     _, tts = build_engines(parse(RAW, "vllm"), gateway)
-    audio = await tts.synthesize("sk-kurum", SpeechRequest("Merhaba", "varsayilan", "wav", 1.2), "default")
+    audio = await tts.synthesize("sk-kurum", SpeechRequest("Merhaba", "default", "wav", 1.2), "default")
     assert gateway.tts[2] == {"input": "Merhaba", "voice": "default", "response_format": "wav", "speed": 1.2}
     assert audio.media_type == "audio/wav"
 

@@ -20,6 +20,8 @@ from modules.voice.contract import (
     Speech,
     SpeechRequest,
     TranscriptionRequest,
+    VoiceGender,
+    VoiceTag,
 )
 
 router = APIRouter(prefix="/v1/audio")
@@ -48,7 +50,7 @@ def speech(request: Request) -> Speech:
 class SpeechIn(BaseModel):
     model: str | None = Field(default=None, max_length=100)          # yok sayılır (rol)
     input: str = Field(min_length=1, max_length=100_000)             # asıl sınır kurum kısıtı (tts_input_chars)
-    voice: str = Field(default=DEFAULT_VOICE, max_length=40)
+    voice: str = Field(default=DEFAULT_VOICE, max_length=40)        # eski kimlik eşanlamlı (§15 madde 35)
     response_format: str = "wav"
     speed: float = 1.0
     normalize: bool = True                                           # Türkçe okunuş (rakam, tutar, tarih, kısaltma)
@@ -78,10 +80,10 @@ class VoicePublic(BaseModel):
     id: str
     name: str
     description: str
-    tags: list[str]
+    tags: list[VoiceTag]
     language: str
     type: str                   # preset (hazır) · clone (kurum sesi; id sesin UUID'si)
-    gender: str | None = None   # hazır seste kadin · erkek
+    gender: VoiceGender | None = None   # hazır seste tını
 
 
 class VoicesOut(BaseModel):

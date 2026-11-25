@@ -22,6 +22,7 @@ from modules.voice.contract import (
     Speech,
     SpeechRequest,
     VoiceDraft,
+    VoiceGender,
     VoiceProfile,
 )
 from modules.voice.domain.library import clean_draft, engine_name, wav_seconds
@@ -76,7 +77,7 @@ class DesignService:
 
     async def create(self, tenant_id: UUID, candidate_id: UUID, draft: VoiceDraft, gender: str,
                      actor: str) -> VoiceProfile:
-        if gender not in VOICE_GENDERS:
+        if gender not in VOICE_GENDERS:              # yalnızca yeni değerler yazılır (DZ6)
             raise AppError("validation_error", 422, "Tını kadın ya da erkek olmalı",
                            details=[{"field": "gender", "issue": "invalid"}])
         draft = clean_draft(VoiceDraft(draft.name, DESIGNED_OWNER, draft.description, draft.allowed_keys))
@@ -91,8 +92,8 @@ class DesignService:
         sample_key = f"{tenant_id}/voices/{voice_id}/sample.wav"
         await self._objects.put(sample_key, audio, "audio/wav")
         try:
-            profile = await self._store.create_designed(tenant_id, voice_id, draft, gender, engine_name(), sample_key,
-                                                        seconds, actor)
+            profile = await self._store.create_designed(tenant_id, voice_id, draft, VoiceGender(gender), engine_name(),
+                                                        sample_key, seconds, actor)
         except AppError:
             await self._objects.delete([sample_key])
             raise

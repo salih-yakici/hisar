@@ -3,9 +3,9 @@
 id: emre
 name: Emre
 description: Kurumsal, güven veren erkek sesi; çağrı merkezi
-tags: [cagri_merkezi]
+tags: [call_center]
 language: tr
 family: voxcpm
 engine_voice: hpemre
-gender: erkek
+gender: male
 sample: samples/emre.wav

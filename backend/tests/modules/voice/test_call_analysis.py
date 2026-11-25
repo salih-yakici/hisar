@@ -11,9 +11,10 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import CALL_QUEUE, CALL_WORKFLOW
+from modules.voice.contract import CALL_QUEUE, CALL_WORKFLOW, CHECK_RESULTS, SENTIMENTS, CheckResult, Sentiment
 from modules.voice.domain.call_analysis import (
-    CheckResult,
+    SYSTEM,
+    CheckOutcome,
     analysis_prompt,
     analysis_schema,
     parse_analysis,
@@ -42,20 +43,40 @@ def test_prompt_numbers_turns_with_speakers_and_truncates():
     assert schema["properties"]["checks"]["maxItems"] == 3 and schema["additionalProperties"] is False
 
 
+def test_schema_and_instruction_use_english_values_only():
+    """DZ6: şema yalnızca yeni değerleri ister; talimat Türkçe, her değeri anlamıyla anar."""
+    schema = analysis_schema(CHECKS)
+    assert schema["properties"]["sentiment"]["enum"] == list(SENTIMENTS)
+    assert schema["properties"]["checks"]["items"]["properties"]["result"]["enum"] == list(CHECK_RESULTS)
+    assert all(f"{v}:" in SYSTEM for v in SENTIMENTS) and all(f"{v} (" in SYSTEM for v in CHECK_RESULTS)
+
+
 def test_answer_is_mapped_to_items_and_scored():
-    raw = {"summary": " Ali izin sordu. ", "sentiment": "olumlu", "topics": ["izin", "izin", "", "bordro", "x", "y"],
+    raw = {"summary": " Ali izin sordu. ", "sentiment": "positive", "topics": ["izin", "izin", "", "bordro", "x", "y"],
            "reason": "İzin hakkını öğrenmek",
-           "checks": [{"item": "farklı yazılmış", "result": "uydu", "evidence": "adınızı alabilir miyim?", "turn": 0},
-                      {"item": "?", "result": "uymadi", "evidence": "", "turn": 99}, {"result": "bilinmez"}]}
+           "checks": [{"item": "farklı yazılmış", "result": "met", "evidence": "adınızı alabilir miyim?", "turn": 0},
+                      {"item": "?", "result": "not_met", "evidence": "", "turn": 99}, {"result": "bilinmez"}]}
     a = parse_analysis(raw, CHECKS, len(TURNS))
-    assert (a.summary, a.sentiment, a.topics, a.reason) == ("Ali izin sordu.", "olumlu", ("izin", "bordro", "x"),
+    assert (a.summary, a.sentiment, a.topics, a.reason) == ("Ali izin sordu.", "positive", ("izin", "bordro", "x"),
                                                              "İzin hakkını öğrenmek")
-    assert a.checks == (CheckResult(CHECKS[0], "uydu", "adınızı alabilir miyim?", 0),
-                        CheckResult(CHECKS[1], "uymadi", "", None), CheckResult(CHECKS[2], "gecersiz", "", None))
+    assert a.checks == (CheckOutcome(CHECKS[0], "met", "adınızı alabilir miyim?", 0),
+                        CheckOutcome(CHECKS[1], "not_met", "", None), CheckOutcome(CHECKS[2], "not_applicable", "", None))
     assert a.score == 0.5
-    assert score_of((CheckResult("a", "gecersiz", "", None),)) is None
+    assert score_of((CheckOutcome("a", "not_applicable", "", None),)) is None
     with pytest.raises(AppError):
         parse_analysis({**raw, "sentiment": "kızgın"}, CHECKS, 3)
+
+
+def test_old_turkish_results_from_the_model_are_not_applicable():
+    """Model eski değeri döndürürse sonuç tanınmaz (not_applicable, puana girmez); eski duygu şema dışıdır."""
+    old_results = sorted(set(CheckResult) - set(CHECK_RESULTS))
+    raw = {"summary": "Özet", "sentiment": "neutral", "topics": [], "reason": "",
+           "checks": [{"item": c, "result": str(r), "evidence": "", "turn": 0} for c, r in zip(CHECKS, old_results, strict=True)]}
+    a = parse_analysis(raw, CHECKS, len(TURNS))
+    assert [c.result for c in a.checks] == [CheckResult.NOT_APPLICABLE] * len(CHECKS) and a.score is None
+    for value in set(Sentiment) - set(SENTIMENTS):
+        with pytest.raises(AppError):
+            parse_analysis({**raw, "sentiment": str(value)}, CHECKS, len(TURNS))
 
 
 class Log:
@@ -96,8 +117,8 @@ async def test_recorder_queues_analysis_only_when_possible():
     assert [r[1:] for r in log.recorded[-2:]] == [("none", None, None)] * 2
 
 
-ANSWER = {"summary": "Özet", "sentiment": "notr", "topics": ["izin"], "reason": "İzin",
-          "checks": [{"item": c, "result": "uydu", "evidence": "", "turn": 1} for c in CHECKS]}
+ANSWER = {"summary": "Özet", "sentiment": "neutral", "topics": ["izin"], "reason": "İzin",
+          "checks": [{"item": c, "result": "met", "evidence": "", "turn": 1} for c in CHECKS]}
 
 
 def _analyzer(log, chat, tenant):
