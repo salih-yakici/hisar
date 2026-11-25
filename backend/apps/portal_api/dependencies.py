@@ -10,14 +10,9 @@ from apps.portal_api.adapters.redis_embed import RedisEmbedSessionStore
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.views.ports import EmbedSessionStore, ServiceProbe
 from apps.shared.config import PortalSettings
-
-# BK adım 5'te silinir
-from apps.shared.wiring.catalog import get_model_catalog as get_model_catalog
+from apps.shared.wiring.catalog import get_model_catalog
 from apps.shared.wiring.events import EVENT_SUBSCRIPTIONS
-from apps.shared.wiring.transaction import AppState, PgTenantScope
-
-# BK adım 5'te silinir
-from apps.shared.wiring.transaction import tenant_scope as tenant_scope
+from apps.shared.wiring.transaction import AppState, PgTenantScope, tenant_scope
 from hisar_core.crypto import Crypto, make_crypto, make_signer
 from hisar_core.durable import DbosJobResults, DbosJobs
 from hisar_core.errors import AppError, Shared
