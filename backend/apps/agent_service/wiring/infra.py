@@ -1,6 +1,7 @@
 """agent-service altyapı kurucuları (BK D2): kiracı kapısı ve şifre kutusu, kod çalıştırma ve tarayıcı, sandbox
-dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu, webhook teslimi ve bekleme ifadeleri önbelleği.
-Süreçler (`main`, `runs_worker`, `webhook_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de."""
+dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
+`runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
+`webhooks.py`'de."""
 from types import SimpleNamespace
 
 import httpx
@@ -14,7 +15,6 @@ from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
-from modules.harness.adapters.http_webhook_sender import HttpWebhookSender
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
 from modules.harness.adapters.pg_runs import PgRunStore
 from modules.harness.adapters.pg_task_notices import PgTaskNotices
@@ -25,7 +25,7 @@ from modules.harness.services.agent_runner import ConcurrencyGate
 from modules.harness.services.agent_sources import MarketplaceAgentSource
 from modules.harness.services.caller_service import CallerService
 from modules.harness.services.run_service import Handler, RunService
-from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
+from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
@@ -39,7 +39,7 @@ from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
 from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
 from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 
-AppState = State | SimpleNamespace     # agent-service `app.state`; runs-worker ve webhook-worker'da SimpleNamespace
+AppState = State | SimpleNamespace     # agent-service `app.state`; runs-worker'da SimpleNamespace
 
 
 def build_scaling(state: AppState, settings: AgentSettings) -> None:
@@ -106,13 +106,6 @@ def build_run_service(state: AppState, handle: Handler) -> RunService:
     return RunService(PgRunStore(state.sessions, jobs), handle, PgTenantLimits(state.sessions, state.limit_defaults),
                       getattr(state, "file_store", None), getattr(state, "secret_box", None), notify,
                       callers.authenticate, PgRunIdempotency(state.sessions, PgIdempotency), tasks)
-
-
-def build_webhook_deliverer(state: AppState, settings: AgentSettings) -> WebhookDeliverer:
-    return WebhookDeliverer(PgWebhooks(state.sessions, PgAuditLog),
-                            HttpWebhookSender(settings.webhook_proxy, settings.webhook_timeout_s),
-                            PgTenantLimits(state.sessions, state.limit_defaults),
-                            make_crypto("webhook", None))                # imza sırrı kasada şifreli (SG F1.7)
 
 
 def wait_phrases(state: AppState) -> CachedWaitPhrases:

@@ -6,12 +6,11 @@ uykusuyla. `/metrics` iç portta (sağlık denetimi de oradan).
 from __future__ import annotations
 
 import asyncio
-from types import SimpleNamespace
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.wiring.infra import build_webhook_deliverer
+from apps.agent_service.wiring.webhooks import build_webhook_deliverer
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
@@ -28,9 +27,8 @@ async def main() -> None:
     configure_logging("webhook-worker")
     settings = get_agent_settings()
     engine = make_engine()
-    state = SimpleNamespace(sessions=async_sessionmaker(engine, expire_on_commit=False),
-                            limit_defaults=load_defaults(settings.limits_file))
-    deliverer = build_webhook_deliverer(state, settings)
+    deliverer = build_webhook_deliverer(async_sessionmaker(engine, expire_on_commit=False),
+                                        load_defaults(settings.limits_file), settings)
     await durable.run_worker(WEBHOOK_APP, engine, [Queue(WEBHOOK_QUEUE, worker_concurrency=WORKER_JOBS)],
                              metrics_port=settings.metrics_port, instances=[WebhookWorkflows(deliverer)],
                              cleanup=deliverer.aclose)
