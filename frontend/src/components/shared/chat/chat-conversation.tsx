@@ -262,7 +262,10 @@ export function ChatConversation({
                     disabled={pending}
                     onDecide={
                       approvals
-                        ? (decision, extra) => decide(turn.result.pending_action!.id, decision, extra)
+                        ? (decision, extra) => {
+                            const id = turn.result.pending_action?.id
+                            if (id) decide(id, decision, extra)
+                          }
                         : undefined
                     }
                   />

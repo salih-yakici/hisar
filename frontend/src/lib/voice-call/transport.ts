@@ -255,7 +255,8 @@ export class HisarVoiceTransport extends Transport {
       this.send(encodeAudio(ev.data, SPEECH_SAMPLE_RATE))
       this._callbacks.onLocalAudioLevel?.(levelOf(new Int16Array(ev.data), 0x8000))
     }
-    ctx.createMediaStreamSource(this.stream!).connect(node)
+    if (!this.stream) throw new Error("Mikrofon akışı açılamadı")
+    ctx.createMediaStreamSource(this.stream).connect(node)
     this.micCtx = ctx
     this.node = node
   }

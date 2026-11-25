@@ -62,6 +62,7 @@ export function DependencyList({
     <ul className="flex flex-col gap-2">
       {issues.map((issue, i) => {
         const step = STEP[issue.kind]
+        const message = MESSAGE[issue.kind]
         const Icon = issue.severity === "warning" ? TriangleAlertIcon : InfoIcon
         return (
           <li key={i} className="flex items-start gap-2 text-label">
@@ -70,9 +71,7 @@ export function DependencyList({
               className={`mt-0.5 size-4 shrink-0 ${issue.severity === "warning" ? "text-warning" : "text-muted-foreground"}`}
             />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="break-words">
-                {MESSAGE[issue.kind] ? t(MESSAGE[issue.kind]!, { subject: issue.subject }) : issue.message}
-              </span>
+              <span className="break-words">{message ? t(message, { subject: issue.subject }) : issue.message}</span>
               <span className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                 <span>{where(issue, t)}</span>
                 {onStep && step && (

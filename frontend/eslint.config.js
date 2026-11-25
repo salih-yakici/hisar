@@ -5,6 +5,9 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+/** Test dosyaları: `!` ve tip dönüşümü kuralları uygulanmaz (BK K5). */
+const TEST_FILES = ['**/*.test.{ts,tsx}', 'src/test/**', 'e2e/**']
+
 export default defineConfig([
   globalIgnores(['dist', 'src/routeTree.gen.ts', 'src/lib/api-types.gen.ts', 'playwright-report', 'test-results']),
   {
@@ -24,6 +27,22 @@ export default defineConfig([
     },
     rules: {
       'react-refresh/only-export-components': 'off',
+    },
+  },
+  // Ürün kodu: `!` yok, güvensiz tip dönüşümü yok (ADR-094 ek 9, BK K4). Tip bilgili; taban
+  // eslint-suppressions.json (ESLint toplu bastırma, yalnızca küçülür; yeni girdi yazılmaz).
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: TEST_FILES,
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      '@typescript-eslint/no-unsafe-type-assertion': 'error',
     },
   },
 ])

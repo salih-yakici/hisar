@@ -90,7 +90,7 @@ export function StepTry({
             <EmbedPreview assistant={assistant} />
           </TabsContent>
         )}
-        {manage && <TabsContent value="degerlendir">{evaluation!(dirty ? draft : null)}</TabsContent>}
+        {manage && evaluation && <TabsContent value="degerlendir">{evaluation(dirty ? draft : null)}</TabsContent>}
         {voice && (
           <TabsContent value="sesli">
             <VoiceTryPanel assistant={assistant} />

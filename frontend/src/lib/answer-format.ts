@@ -147,7 +147,7 @@ export function parseSummary(text: string | null | undefined): SummaryCard[] | n
       if (!Array.isArray(raw)) return null
       const cards = raw.flatMap((c: Partial<SummaryCard>) =>
         typeof c?.label === "string" && (typeof c.value === "number" || typeof c.value === "string")
-          ? [{ label: c.label, value: c.value, tone: TONES.includes(c.tone as StatusTone) ? c.tone! : "neutral" }]
+          ? [{ label: c.label, value: c.value, tone: c.tone && TONES.includes(c.tone) ? c.tone : "neutral" }]
           : []
       )
       return cards.length ? cards.slice(0, MAX_CARDS) : null

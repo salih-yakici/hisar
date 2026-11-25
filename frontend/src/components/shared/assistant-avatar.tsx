@@ -85,7 +85,10 @@ export function AssistantAvatar({
   const { t } = useTranslation()
   const s = SIZES[size]
   const label = t("{{name}} (yapay zekâ asistanı)", { name })
-  const upload = avatar?.startsWith("upload:") && assistantId ? avatar.slice(7) : null
+  const uploadSrc =
+    avatar?.startsWith("upload:") && assistantId
+      ? `${API_BASE}/assistants/${encodeURIComponent(assistantId)}/avatar.webp?v=${encodeURIComponent(avatar.slice(7))}`
+      : null
   const chosen = avatar?.startsWith("preset:") ? avatar.slice(7) : null
   // Alan dışı değer (sınırdan gelen bozuk ya da bilinmeyen preset) varsayılan avatara düşer
   const preset = chosen && PRESET_AVATARS.includes(chosen) ? chosen : defaultAvatar(seed)
@@ -94,9 +97,9 @@ export function AssistantAvatar({
   const colors = TONES[tone]
   return (
     <span role="img" aria-label={label} title={label} className={cn("relative inline-flex shrink-0", s.box, className)}>
-      {upload ? (
+      {uploadSrc ? (
         <img
-          src={`${API_BASE}/assistants/${encodeURIComponent(assistantId!)}/avatar.webp?v=${encodeURIComponent(upload)}`}
+          src={uploadSrc}
           alt=""
           className="size-full rounded-full object-cover ring-1 ring-border"
           loading="lazy"
@@ -120,6 +123,7 @@ export function AssistantAvatar({
 
 /** Yalnızca `PRESET_AVATARS` üyesiyle çağrılır; ton her zaman bulunur. */
 function splitPreset(preset: string): [string, Tone] {
-  const tone = (Object.keys(TONES) as Tone[]).find((x) => preset.endsWith(`-${x}`))!
+  const tone = (Object.keys(TONES) as Tone[]).find((x) => preset.endsWith(`-${x}`))
+  if (!tone) throw new Error(`Avatar tonu bulunamadı: ${preset}`)
   return [preset.slice(0, preset.length - tone.length - 1), tone]
 }

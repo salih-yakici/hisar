@@ -9,6 +9,7 @@
  */
 import { existsSync } from "node:fs"
 import { join } from "node:path"
+import { ESLint } from "eslint"
 import { describe, expect, it } from "vitest"
 
 import { type Hit, baselineDiff } from "@/baselines/check"
@@ -269,5 +270,27 @@ describe("ön yüz kod standardı ve taban listeleri (DZ2 C2, ADR-094)", () => {
     expect(FORM_ALLOWLIST.filter((a) => a.component).map((a) => a.component)).toEqual(["ActionNote"])
     const files = [...COLOR_ALLOWLIST, ...DIALOG_ALLOWLIST, ...FORM_ALLOWLIST.map((a) => a.file)]
     expect(files.filter((f) => !existsSync(join(SRC, f)))).toEqual([])
+  })
+})
+
+/** Ürün kodunda `!` ve güvensiz tip dönüşümü yasak (ADR-094 ek 9, BK K4); test dosyalarında kapalı (K5). */
+const PRODUCT_RULES = ["@typescript-eslint/no-non-null-assertion", "@typescript-eslint/no-unsafe-type-assertion"]
+
+describe("ESLint yapılandırması: `!` ve tip dönüşümü kuralları (ADR-094 ek 9)", () => {
+  const eslint = new ESLint({ cwd: join(SRC, "..") })
+  const severity = async (file: string, rule: string) => {
+    const value: unknown = (await eslint.calculateConfigForFile(file)).rules?.[rule]
+    const level: unknown = Array.isArray(value) ? value[0] : value
+    return level === "error" ? 2 : level === "warn" ? 1 : level === "off" || level === undefined ? 0 : level
+  }
+
+  it("ürün dosyasında iki kural hata", async () => {
+    for (const rule of PRODUCT_RULES) expect(await severity("src/lib/sso.ts", rule), rule).toBe(2)
+  })
+
+  it("test dosyalarında ve e2e altında kapalı (K5)", async () => {
+    for (const file of ["src/lib/sso.test.ts", "src/test/app-router.tsx", "e2e/analytics.spec.ts"]) {
+      for (const rule of PRODUCT_RULES) expect(await severity(file, rule), `${file} › ${rule}`).toBe(0)
+    }
   })
 })

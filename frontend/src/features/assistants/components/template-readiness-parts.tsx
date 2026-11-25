@@ -135,37 +135,40 @@ export function ReadinessList({
     <section aria-label={t("Hazırlık")} className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-3">
       <h3 className="text-label font-medium">{title ?? t("Bu şablonun ihtiyaçları")}</h3>
       <ul className="flex flex-col gap-2">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-2 text-label">
-            <StatusIcon status={item.status} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="break-words">{item.title}</span>
-              {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
-            </span>
-            {item.link && (
-              <Link
-                to={item.link.to}
-                hash={item.link.hash}
-                target="_blank"
-                className="shrink-0 text-xs text-primary underline-offset-2 hover:underline"
-              >
-                {item.link.label}
-              </Link>
-            )}
-            {item.connection && chosen && onChoose && (
-              <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-                <Switch
-                  checked={chosen.includes(item.connection)}
-                  onCheckedChange={(on) =>
-                    onChoose(on ? [...chosen, item.connection!] : chosen.filter((s) => s !== item.connection))
-                  }
-                  aria-label={t("{{title}}: asistana ekle", { title: item.title })}
-                />
-                {t("Asistana ekle")}
-              </label>
-            )}
-          </li>
-        ))}
+        {items.map((item) => {
+          const { connection } = item
+          return (
+            <li key={item.id} className="flex items-start gap-2 text-label">
+              <StatusIcon status={item.status} />
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="break-words">{item.title}</span>
+                {item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}
+              </span>
+              {item.link && (
+                <Link
+                  to={item.link.to}
+                  hash={item.link.hash}
+                  target="_blank"
+                  className="shrink-0 text-xs text-primary underline-offset-2 hover:underline"
+                >
+                  {item.link.label}
+                </Link>
+              )}
+              {connection && chosen && onChoose && (
+                <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+                  <Switch
+                    checked={chosen.includes(connection)}
+                    onCheckedChange={(on) =>
+                      onChoose(on ? [...chosen, connection] : chosen.filter((s) => s !== connection))
+                    }
+                    aria-label={t("{{title}}: asistana ekle", { title: item.title })}
+                  />
+                  {t("Asistana ekle")}
+                </label>
+              )}
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

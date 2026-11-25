@@ -73,7 +73,7 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
   const quality = insights.evals[0]?.score ?? null
   const hasFeedback = rate != null
   const hasQuality = quality != null
-  const gap = hasFeedback && hasQuality ? quality - rate : null
+  const pair = hasFeedback && hasQuality ? { quality: pct(quality), rate: pct(rate), gap: quality - rate } : null
   return (
     <section aria-labelledby="comparison-title" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="flex flex-col gap-1">
@@ -81,23 +81,23 @@ export function QualityVsFeedbackChart({ insights }: { insights: AssistantInsigh
           {t("Ölçülen kalite ve kullanıcı memnuniyeti")}
         </h2>
         <p className="text-label text-muted-foreground" aria-live="polite">
-          {gap != null ? (
-            Math.abs(gap) >= 0.15 ? (
-              gap > 0 ? (
+          {pair ? (
+            Math.abs(pair.gap) >= 0.15 ? (
+              pair.gap > 0 ? (
                 t(
                   "Ölçüm {{quality}}, kullanıcı memnuniyeti {{rate}}: {{gap}} puan fark. Değerlendirme seti kullanıcıların gerçek sorularını yansıtmıyor olabilir; paylaşılan geri bildirimleri sete ekle.",
-                  { quality: pct(quality!), rate: pct(rate!), gap: Math.round(Math.abs(gap) * 100) }
+                  { quality: pair.quality, rate: pair.rate, gap: Math.round(Math.abs(pair.gap) * 100) }
                 )
               ) : (
                 t(
                   "Kullanıcı memnuniyeti {{rate}}, ölçüm {{quality}}: kullanıcılar ölçümden daha memnun. Değerlendirme seti gereğinden zor olabilir.",
-                  { quality: pct(quality!), rate: pct(rate!) }
+                  { quality: pair.quality, rate: pair.rate }
                 )
               )
             ) : (
               t("Ölçüm {{quality}} ve kullanıcı memnuniyeti {{rate}} uyumlu.", {
-                quality: pct(quality!),
-                rate: pct(rate!),
+                quality: pair.quality,
+                rate: pair.rate,
               })
             )
           ) : hasFeedback ? (

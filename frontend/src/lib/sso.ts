@@ -2,6 +2,7 @@
 import { ssoConfigOutProviderValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
+import { lookup } from "@/lib/lookup"
 import type { StatusTone } from "@/components/shared/status-badge"
 
 type SsoStatus =
@@ -28,5 +29,5 @@ export const SSO_PROVIDERS = enumMap(ssoConfigOutProviderValues)<string>({
 })
 
 export function ssoStatus(value: string): { label: string; tone: StatusTone } {
-  return SSO_STATUS[value as SsoStatus] ?? SSO_STATUS.none
+  return lookup(SSO_STATUS, value) ?? SSO_STATUS.none
 }

@@ -54,12 +54,13 @@ function Assignments({
 }) {
   const { t } = useTranslation()
   const assignments = useRoleAssignments(role.key)
+  const block = grantBlock(actorPerms, role)
   const userBlock = !canGrantToUsers(actorPerms)
     ? t("Kişiye rol vermek için kullanıcıları yönetme yetkin olmalı.")
-    : grantBlock(actorPerms, role) && t(grantBlock(actorPerms, role)!)
+    : block && t(block)
   const groupBlock = !canManageGroups(actorPerms)
     ? t("Gruba rol vermek için grupları yönetme yetkin olmalı.")
-    : grantBlock(actorPerms, role) && t(grantBlock(actorPerms, role)!)
+    : block && t(block)
 
   return (
     <div className="flex flex-col gap-6">
