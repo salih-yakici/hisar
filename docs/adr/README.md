@@ -4379,6 +4379,51 @@ Geri dönüş: typescript-eslint tip bilgili kuralı kaldırır ya da lint süre
 9,8 sn, tip bilgili 12,8 sn) iki katından fazla aşarsa `no-unsafe-type-assertion` inceleme maddesine döner (yeni ek);
 ESLint toplu bastırmayı kaldırırsa taban `frontend/src/baselines/`'e taşınır.
 
+**ADR-094 ek 10 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ `5b70276a`).** TL kararları (2026-11-25): K2
+"Sıfırla (Önerilen)", K9 "ADR'de dış sınır istisnası (Önerilen)". **Karar:**
+1. **Güvensiz tip dönüşümü tabanı sıfırlanır ve dosya silinir.** `frontend/eslint-suppressions.json`'daki girdiler (107)
+   kodla düzeltilir: react-hook-form `useWatch({ control, compute })`, zod şeması, tip yüklemli değer kümesi denetimi
+   (`lib/lookup.ts` / `lib/sso.ts` deseni), daraltma. Dosya SON F4e'de silinir ve yeniden yazılmaz; ek 9 madde 2'nin
+   "yalnızca küçülür" cümlesi "dosya yok; yeniden yazılmaz (`--suppress-rule` / `--suppress-all` yasak)" olur.
+2. **`src/components/ui/**` kural dışı:** `no-unsafe-type-assertion` bu yolda kapalıdır (shadcn üretimi, elle
+   düzenlenmez; ön yüz kural testleri de bu yolu dışarıda tutar: `architecture.test.ts:139–146`,
+   `test/rules/layers.ts:84`). Yapılandırma `calculateConfigForFile` ile ölçülür: `components/ui` dosyasında kapalı,
+   öteki ürün dosyasında `error`.
+3. **Dış sınır izin listesi (kuralın parçası, taban değil; §4.2 › Kod standardı):** genel sınırda kaçınılmaz tip
+   dönüşümü satır içi
+   `// eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- izin (ADR-094 ek 10): <gerekçe>`.
+   **Tavan 8**, izinli dosyalar: `src/lib/api-client.ts`, `src/lib/enum-map.ts`, `src/lib/i18n.ts`,
+   `src/lib/voice-call/transport.ts`. Liste ve tavan yalnızca küçülür; SON F4b'de ölçülen kesin liste bu ekin
+   kapanış notuna yazılır (A2). `src/code-standard.test.ts` sayar: gerekçesiz, etiketsiz, izinli dosya dışında ya da
+   tavanı aşan bastırma kırmızı (kırmızı örnekle). `reportUnusedDisableDirectives: 'error'` açık kalır.
+4. **Yama değildir, çünkü** (K9; §4.2 "taban girdisini izin listesine taşımak §1.1 madde 5 sayılır" cümlesiyle ilişki):
+   bu girdiler kuralın görmezden geldiği ihlaller değil, kural tanımının eksik kalan **dış sınır istisnasıdır**. Ek 9
+   kuralı açarken, tip bilgisinin derleyiciye dışarıdan geldiği sınırı (HTTP yanıt gövdesinin üretilen tipe bağlandığı
+   tek yer `api-client`, derleyicinin denetlediği `enumMap` dönüşümü, i18next kaynak tipi, pipecat RTVI mesaj tipi)
+   tanımlamadı; §4.2.10'un arka uçtaki "`Any` yalnızca dış sınırda" istisnasının ön yüz karşılığı yoktu. Bu ek, istisnayı
+   kural tanımına ADR ekiyle sonradan yazar. Ayırt edici koşulların hepsi aranır: (i) girdi dış sınırdadır ve izinli
+   dosya listesindedir; (ii) kodla düzeltilebilen her taban girdisi düzeltilmiştir (SON F4b–F4e); (iii) girdi başına
+   gerekçe yazılıdır; (iv) tavan sabittir, yalnızca küçülür; (v) kırmızı örnek izinli dosya dışındaki dönüşümü
+   yakalamaya devam eder. Bu koşullardan birini sağlamayan girdi izin listesine taşınamaz; o taşıma §1.1 madde 5'tir.
+Gerekçe: TL kararları; tabanın tamamı kurulu yığınla düzelir, kalan yerler tipin dışarıdan geldiği sınırdır.
+Reddedilenler: tabanı yalnızca küçülür bırakmak (TL K2); kalan girdileri yama izni kaydıyla, kaldırma koşullu almak (TL
+K9; kaldırılabilecek bir koşulu yok, sınır kalıcıdır); `components/ui`'yi elle düzeltmek (shadcn kuralı); genel sınırda
+her yanıtı çalışma anında zod ile doğrulamak (bütün API yanıtları için şema; üretilen tipler varken tekrar).
+Geri dönüş: typescript-eslint kuralı kaldırırsa ek 9'un geri dönüşü; tavan aşılması gerekirse yeni ek ve TL; izinli bir
+dosyada dış sınır dışı bir dönüşümün izinle bırakıldığı bir teslim bulgusu çıkarsa madde 3–4 yeniden TL'ye gelir.
+
+**ADR-094 ek 11 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ `5b70276a`).** TL kararı K5 (2026-11-25):
+"Hepsi kabul (Önerilen)". **Karar:** ruff `DTZ` (flake8-datetimez; kurulu ruff 0.16.10) `select`'e girer; kapsam
+backend, `evals/`, `infra/` (CI ruff kapsamı). Ürün kodunda gün ya da an süreç saatinden alınmaz: kurum günü
+`apps/shared/views/days.py` `tenant_today`, UTC gün `datetime.now(UTC).date()`. Taban ve izin listesi yok: SON
+hattında bütün yerler (37: ürün 3, test 11, evals 22, infra 1; ayrıca CI kapsamı dışındaki
+`catalog/skills/pdf-report/scripts/report.py:108`) düzeltilir, kural düzeltmelerden sonraki commit'te (SON P6) açılır.
+Gerekçe: BK'den kalan üç `date.today()` elle bulundu; kural yenisini CI'da yakalar. §4.2 "saat dilimi değişmezi"
+kuralının eşi.
+Reddedilenler: `git grep` ile elle izleme; yalnızca ürün koduna uygulamak (testler de süreç saatine bağlı gün
+üretmesin; `tests/**` ruff kod listesi `test_ruff_baseline.py`'de sınırlı).
+Geri dönüş: ruff kuralı kaldırırsa elle inceleme maddesine döner.
+
 ---
 
 **ADR-094 ek 8 (2026-11-24, EN2 adım 7a — `docs/planlar/EN2.md` sürüm 3 @ `9f901cfb`, denetmen UYGUN:
@@ -4449,10 +4494,10 @@ Kod ya da durum değiştiğinde bunun nerede duyurulacağı yazılı değildi; B
    (`gateway_unavailable`, `model_timeout`, `identity_unavailable`, `url_not_public` …); modüle özgü kod modülde kalır
    (B6). İç servis aktarımı tek `relay` kuralıyla (§B), LiteLLM eşlemesi tek işlevle (§C).
 4. **Değişiklik notu:** docs/03 `## Hata biçimi` altında `### Hata kodu değişiklikleri` alt bölümü; satır başına
-   tarih, eski kod / durum, yeni kod / durum ve etkilenen uç.
+   tarih, eski kod / durum, yeni kod / durum ve etkilenen uç. [Bölüm adı ADR-099 ile `### Dış sözleşme değişiklikleri` oldu.]
 5. **Dış API duyurusu (K8):** dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) kod /
    durum değişikliğinin duyurusu ve sürümlenmesi anayasa boşluğudur (§17 satır 12). Geçici uygulama: docs/03 "Hata
-   kodu değişiklikleri" bölümü sürüm notu sayılır; dış API'de eski kod için eşanlamlı dönüş tutulmaz.
+   kodu değişiklikleri" bölümü sürüm notu sayılır; dış API'de eski kod için eşanlamlı dönüş tutulmaz. [**ADR-099 ile değişti (2026-11-25, SON):** duyuru, istek / yanıt geçişi ve değer değişiklikleri ADR-099'da; bölüm adı `### Dış sözleşme değişiklikleri`; geçici uygulama kalktı.]
 
 **Reddedilen seçenekler.** Aynı kodu iki durumla bırakmak (S4 ile çelişir; ön yüz iki ayrı eylemi karıştırır, ör.
 `errors.ts` "ulaşılamıyor" metni kapalı kurulumda); 503'ü "ulaşılamadı" için de kullanmak (kapalı özelliği yeniden
@@ -4464,7 +4509,7 @@ denemek boşuna; `batch_service.py` `TRANSIENT` kümesinde yalnızca `speech_una
 403, kalan 4xx sabit 400, 400 içinde bütçe aşımı 429, akış ortası hata `gateway_unavailable`) değişiklik notuna
 girer. `tests/test_error_codes.py` docs/03'teki HTTP sütununu da karşılaştırır; bir kodun docs/03'te birden çok
 durumla geçmesi test hatasıdır. Yeni ya da yeniden adlanan her kod docs/03 ve `frontend/src/lib/errors.ts`'e girer.
-Dış API sürümleme kararı verilince §17 kuralı gereği madde ilgili bölüme taşınır ve geçici uygulama kalkar.
+Dış API sürümleme kararı verilince §17 kuralı gereği madde ilgili bölüme taşınır ve geçici uygulama kalkar. [Karar verildi: ADR-099; kural ANAYASA §13 › Uç nokta'da.]
 
 ---
 
@@ -4758,3 +4803,108 @@ kalır); (b) için silmeyi dosya sahibine ayrı adım olarak vermek (tam eşitli
 kalemi geniş yazmak ("tabandan satır silme serbest", koşulsuz) — kural körleştirme riski.
 Geri dönüş: kalem (b)'nin koşul (i)–(iv) dışında kullanıldığı bir teslim kapısı bulgusu çıkarsa kalem listeden çıkar,
 yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.
+
+**ADR-098 ek 5 (2026-11-25, SON A1 — `docs/planlar/SON.md` sürüm 4 @ `5b70276a`, denetmen: `docs/denetim/2026-11-25-son-v4-tasarim.md`; taslak
+`docs/planlar/SON-anayasa.md` sürüm 3 @ `5b70276a`, anayasa incelemesi: `docs/denetim/2026-11-25-son-anayasa-incelemesi-3.md`).** TL kararı (2026-11-25; sözü
+`docs/denetim/2026-11-25-tl-karar-son-kapanis.md`): yönetici kapanış kararı ve hat sonu reviewer; BK teslim kaydı
+(`docs/denetim/2026-11-25-bk-teslim.md`) bulgu 2. **Karar:**
+1. **Yönetici kapanış kararı (§10'a sınırlı istisna).** TL bir plan için yetkiyi kendi sözüyle bir `docs/denetim/`
+   kaydına (`<tarih>-tl-karar-<plan>-<konu>.md`) yazdırırsa yönetici o planın kapsamı içinde **davranışı değiştirmeyen
+   kapanış kararlarını** verir. Tanım: planın açıkça adını vermediği iç ad (yardımcı, sınıf, test kurumu kısa adı) ya da
+   planın sırasını belirlemediği hat içi sıra; planın kendisinin listelediği eşdeğer seçenekler arasında seçim.
+   Sınırlar:
+   - (a) plan dışına çıkmayı yetkilendirmez; §10 "Uygulamada plan dışına çıkmak gerekirse durulur" aynen geçerlidir;
+   - (b) kapı atlatmaz; denetmen kararını yorumlamaz ya da değiştirmez; ŞARTLI UYGUN / UYGUN DEĞİL'de TL karar verir;
+   - (c) şunlar yetkiye **girmez**: dış yüzey (HTTP uç, şema, hata kodu, dış değer), kullanıcıya görünen davranış, veri
+     (göç, saklanan değer), bağımlılık ve teknoloji (§6, §8), §6 hazır çözüm seçimi ve "kendi kodumuz" kararı (§1.1
+     madde 1), kabul ölçütü ve test planı (§9; daraltma da), sahiplik ve sahiplik istisnaları (dosyayı başka ajana
+     vermek, `Bağlı dosya:`, `TL istisnası:`), yama izni, kural kapsamı değişikliği, güvenlik / kiracı sınırı, veto alanı
+     (`security`, `ai-quality`), dış sözleşme onayı (`public-api-engineer`), anayasa ya da `.claude` metninde geçen ad
+     ve yol, planın sabitlediği ad ve yol;
+   - (d) her karar verildiği gün `docs/denetim/<YYYY-AA-GG>-yonetici-karar-<plan>-<konu>.md` kaydına yazılır (konu,
+     seçenekler, karar, gerekçe, (c) listesinin hiçbirine girmediğinin gerekçesi) ve TL'ye raporlanır; kararı uygulayan
+     her commit iletisinde `Yönetici kararı: docs/denetim/<kayıt>.md` satırı bulunur; TL kararı geri alabilir (yeni
+     commit'le); teslim kapısı kayıtları ve ileti atıflarını tek tek denetler;
+   - (e) yetki TL'nin kayıtta adını verdiği planla sınırlıdır; başka plana taşınmaz.
+2. **Hat sonu toplu reviewer.** Hat: aynı aşamada aynı sahibin sırayla yürüttüğü adımlar. `reviewer` her adım
+   commit'ini ayrı değil, hattın son commit'inden sonra hattın commit'lerini birlikte inceler. **Sahipler arası zincir:**
+   bir commit başka sahibin adımının girdisiyse (plan sırasında o adım bu commit'ten sonra başlıyorsa) hat o noktada
+   kapanır; reviewer o noktaya kadarki commit'leri bağımlı adım başlamadan inceler, bulgu aynı sahibin düzeltme
+   commit'iyle kapanır, bağımlı adım ondan sonra başlar. Plan zincir noktalarını adım adım yazar. Veto alanı
+   (`security` / `ai-quality`) ve dış yüzey onayı (`public-api-engineer`) commit başına kalır. Teslim kapısı bütün
+   hatların ve zincir noktalarının inceleme sonucuna bakar.
+3. **Kaynağa bağlı dosyalar kapalı listesine kalem:** `infra/openbao/db-roles.toml`'da `python -m scripts.db_roles toml`'un
+   koddan türettiği satırlar — **yalnızca komutun çıktısı**, elle düzenleme yok
+   (`tests/test_openbao_config.py::test_db_roles_file_matches_code`). Kaynağı (süreç giriş noktası, import grafiği,
+   `scripts/db_roles.py`) değiştiren sahibin commit'ine girer; sahibi devops danışılandır; ileti satırı
+   `Bağlı dosya: infra/openbao/db-roles.toml (sahip: devops, danışıldı)`. **Bir sürece modül rolü ekleyen (yetkiyi
+   genişleten) satırda** `security` danışılır ve iletide ayrıca `Güvenlik danışması: <rol> (<süreç> += <modül>)`
+   yazılır; daraltan satır için security danışması plana bağlıdır.
+4. **`TL istisnası:` ileti satırı.** Kapalı listede olmayan başka sahipli bir dosyaya TL'nin tek seferlik yazılı
+   kararıyla dokunulan commit'te `Bağlı dosya:` yerine
+   `TL istisnası: <YYYY-AA-GG> — "<TL'nin sözü>" — <yol> (sahip: <rol>, danışıldı; kayıt docs/denetim/<kayıt>.md)`
+   yazılır; karar önce `docs/denetim/<tarih>-tl-karar-<plan>-<konu>.md` kaydına yazılır. `Bağlı dosya:` etiketi yalnızca
+   kapalı listedeki yollar içindir. Emsal oluşturmaz; aynı tür istisna ikinci kez gerekirse kapalı listeye ADR ekiyle
+   girer. ANAYASA §11 madde 1 ve `auditor.md` teslim kapısı madde 10 bu satırı ikinci sahiplik istisnası olarak sayar.
+5. **`.claude` yolları (BK K19 kalıcı).** Kodu taşıyan, bölen ya da yeniden adlandıran her commit
+   `.claude/agents/*.md` ve `.claude/skills/*/SKILL.md` içindeki ilgili yol, `dosya::Sembol` çapası ve örnek çiti
+   atfını aynı commit'te günceller; yalnızca yol değişir, metin değişmez; ileti satırı
+   `Anayasa metni: ADR-098 ek 5 madde 5 <dosya>:<satır> <eski yol> → <yeni yol>`. Metin değişikliği ayrı anayasa
+   değişikliğidir. (`docs/planlar/BK-anayasa-A1-ek1.md` § 0'daki "BK'de" sınırı kalkar.) ANAYASA §10 › Kapsam bu
+   maddeye atıf verir.
+Gerekçe: (1) TL'nin süre kararı; kapanış işlerinde TL'ye gelen soruların bir kısmı davranışı değiştirmeyen uygulama
+seçimleriydi. Sınırlar §10'un korumak istediğini (kapı, plan, TL'nin dış yüzey, veri, hazır çözüm ve kabul kararı)
+yerinde bırakır; kayıt ve ileti atfı teslim kapısının kararları kendisi bulmasını sağlar. (2) Commit başı inceleme aynı
+hatta aynı dosyayı tekrar okutuyor; zincir noktasında erken inceleme, bulgunun başka sahibin işine taşınmasını önler.
+(3) BK'de iki commit db-roles satırını kapalı liste dışında "Bağlı dosya" diye yazdı (86d1a5f2, 76891fa7); dosya
+üretilen tiplerle aynı türdendir; rol genişlemesi güvenlik sınırıdır (§7.2), bu yüzden security danışması. (4) Tek
+seferlik kararlar yanlış etikete sığdırıldı.
+Reddedilenler: yönetici kararını sınırsız bırakmak (§10'un ilkesini boşaltır); her kapanış kararını TL'ye sormaya devam
+(TL kararıyla çelişir); sahipler arası zincirde de yalnızca hat sonu inceleme (bulgu bağımlı işe taşınır); db-roles için
+her planda ayrı TL istisnası (emsal birikir); `TL istisnası:` yerine "Bağlı dosya" etiketini genişletmek (kapalı liste
+açık uçlu olur).
+Geri dönüş: teslim kapısında yönetici kararının madde 1 sınırlarını aştığı ya da kayıt / ileti atfı olmadan uygulandığı
+bir bulgu çıkarsa madde 1 askıya alınır ve TL karar verir; reviewer bulgusunun başka sahibin commit'ine taşındığı bir
+teslim olursa madde 2 commit başına döner; `db-roles.toml` commit dışı (kurulumda türetilen) olursa madde 3 düşer.
+
+---
+
+## ADR-099 — Dış HTTP API değişiklik kuralı: duyuru, istekte bir sürüm eşanlamlı, yanıtta hemen (SON, 2026-11-25)
+
+Bağlam: §17 satır 12 dış HTTP API'de hata kodu, durum ve değer değişikliğinin duyurusunu ve sürümlenmesini açık
+bırakmıştı; ADR-095 madde 5 geçici olarak docs/03 `### Hata kodu değişiklikleri` bölümünü sürüm notu saydı. DZ6 (SON
+hattı) dış değerleri değiştiriyor: ses kimliği, duygu, kontrol sonucu, tını, ses etiketi. TL kararları (2026-11-25): K1
+"Tek paket geçiş (Önerilen)", K7 "Özetleri de yenile (Önerilen)".
+Karar:
+1. **Kapsam ("dış"):** API anahtarıyla ya da gömme belirteciyle çağrılan bütün uçlar — genel ses / RAG API'si, `/v1/*`
+   (sohbet, koşular, görev tetiği), Agent Protocol, gömülü sohbet (`/embed/v1`, `apps/portal_api/api/views/embed.py`) —
+   ve onların hata gövdesi. Portal ve ops-api iç yüzeydir (ön yüz aynı sürümle dağıtılır).
+2. **Duyuru:** dış hata kodu, HTTP durumu, değer kümesi ya da alan adı değişikliği docs/03 `### Dış sözleşme
+   değişiklikleri` tablosuna satırla yazılır (tarih, eski, yeni, uçlar, geçiş biçimi). Bölüm bugünkü `### Hata kodu
+   değişiklikleri` bölümünün yeni adıdır; eski satırlar korunur. Yazan `public-api-engineer`, değişikliğin planında adım
+   olarak.
+3. **Yanıt tarafı:** yeni değer hemen döner; eski değer için eşanlamlı dönüş tutulmaz (ADR-095 ilkesi).
+4. **İstek tarafı:** kaldırılan ya da yeniden adlandırılan istek değeri **bir sürüm** eşanlamlı kabul edilir (tek
+   eşleme, sahip modülün domain'inde). Bu geçiş kodudur: ANAYASA §15'e madde olarak, kaldırma koşuluyla ("sunucu bu
+   sürümle güncellendikten sonraki ilk plan") kod yazılmadan önce girer. §15'te yazılı olmayan eşanlamlı yamadır (§1.1).
+5. **Saklanan veri:** değer değişikliği veriyi göçle yeniden yazar (bakım penceresi, ADR-096; genişlet + dönüştür →
+   daralt). Okumada kalıcı eski → yeni eşleme yoktur. **Değişmez kayıt** (ör. `assistant_versions`) yalnızca değerin adı
+   değişiyorsa ve **her planda ayrı TL kararıyla** göç içinde tetikleyici kapatılarak yeniden yazılabilir (emsal göç
+   0081). O kayda bağlı **bütün** saklı özetler (kaydın kendi parmak izi sütunu, değerlendirme özeti ve taslak kopyası,
+   bekleyen dört göz isteklerinin özeti ve donmuş yükü) aynı göçte, yalnızca saklı değer eski veriden hesaplanana tam
+   eşitse yeniden hesaplanır; plan bu özetleri plan zamanında ölçüp listeler. **`audit_log` ve öteki iş kanıtı kayıtları
+   (denetim kaydı, biten koşunun girdisi / çıktısı) yeniden yazılmaz.**
+6. **Biçim değişikliği** (gövde yapısı, zorunlu alan ekleme, uç kaldırma) yol sürümü (`/v2`) ister ve ayrı ADR'dir;
+   değer ve ad değişikliği yol sürümü istemez.
+7. **Model çıktısı:** modele istenen JSON değerleri İngilizce, talimat metni Türkçe (§4.2.1); değer değişikliği
+   `ai-quality` danışmasıyla, kalite ölçümü sunucuda güçlü modelle.
+8. **Anayasadaki yeri:** kural §13 › Uç nokta'da; §17 satır 12 kapandı; ADR-095 madde 5 bu ADR ile değişti.
+Gerekçe: dış istemcinin kodu bizim dağıtımımızla aynı anda değişmez; istekte bir sürüm tolerans istemciye geçiş süresi
+verir, yanıtı hemen değiştirmek iki değer kümesinin birlikte yaşamasını önler. Okumada kalıcı eşleme süresiz geçiş kodu
+olurdu. Bağlı özetleri yeniden hesaplamamak kullanıcıya görünen davranışı değiştirirdi ("yayınlanmamış değişiklik",
+bayat dört göz isteği; SON tasarım kaydı bulgu 1).
+Reddedilenler: istek ve yanıtta eşanlamsız kırıcı değişiklik (istemci aynı gün güncellemek zorunda); okumada süresiz
+eşleme; değişmez kayda genel yeniden yazma izni (TL kararı olmadan); her değer değişikliğinde `/v2` (yük orantısız);
+sürüm başlığı (`Api-Version`) (bugün tek sürüm yaşıyor, istemci sayısı küçük).
+Geri dönüş: dış istemci sözleşmesi (SLA) birden fazla sürümün eşzamanlı yaşamasını isterse sürüm başlığı ya da yol
+sürümü için yeni ADR; eşanlamlı sürenin "bir sürüm" yetmediği bir müşteri kaydı olursa madde 4 süresi ADR ekiyle uzar.

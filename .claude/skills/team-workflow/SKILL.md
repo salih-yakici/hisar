@@ -83,7 +83,9 @@ değişikliği `public-api-engineer` onayı olmadan yapılmaz (§11 Yetki).
    kod yok; ŞARTLI UYGUN kod izni değildir.
 5. **Uygulama** — sahip ajan yalnızca UYGUN planın kapsamını yazar; adım başı commit, `Denetim:` satırıyla; push yok.
 6. **Öz-kontrol** — §13 bitti tanımı ve kapı komutları (`backend-gates` / `frontend-gates`), çıkış koduyla.
-7. **İnceleme** — `reviewer`; veto alanındaysa `security` / `ai-quality`; dış yüzeyse `public-api-engineer` onayı.
+7. **İnceleme** — `reviewer`, hat sonunda toplu; sahipler arası zincirde (başka sahibin adımının girdisi olan commit)
+   bağımlı adım başlamadan (ADR-098 ek 5 madde 2); veto alanındaysa `security` / `ai-quality` ve dış yüzeyse
+   `public-api-engineer` onayı commit başına.
 8. **Teslim kapısı** — `auditor`, aşama sonunda, push'tan önce.
 9. **Push** — TL isteyince.
 
@@ -92,6 +94,14 @@ anda iki ajana verilmez), denetmen kaydını yazıp commit'ler, raporları TL'ye
 yazar; `test-engineer` gerektiğinde çağrılır. **Dur ve rapor et:** plan dışı değişiklik, yeni bağımlılık ya da
 teknoloji (§6, §8), hazır çözüm bulunamaması (yama değil, TL'ye seçenek; §1.1), denetmen UYGUN DEĞİL. "Başla",
 "devam et" kapı atlatmaz.
+
+**Kapanış kararı (ADR-098 ek 5 madde 1):** TL bir plan için yetkiyi kendi sözüyle `docs/denetim/<tarih>-tl-karar-<plan>-<konu>.md`
+kaydına yazdırdıysa yönetici o planın kapsamındaki davranışı değiştirmeyen kapanış kararlarını verir (planın adını
+vermediği iç ad, planın sırasını belirlemediği hat içi sıra, planın listelediği eşdeğer seçenek); her kararı
+`docs/denetim/<tarih>-yonetici-karar-<plan>-<konu>.md`'ye yazar, TL'ye raporlar; kararı uygulayan commit iletisinde
+`Yönetici kararı: docs/denetim/<kayıt>.md`. Plan dışı değişiklik, kapı, denetmen kararı, dış yüzey, veri, bağımlılık,
+§6 hazır çözüm seçimi, kabul ölçütü ve test planı, sahiplik ve istisnaları, veto alanı, anayasa / `.claude` metninde ve
+planda sabit ad ve yol bu yetkiye girmez; "Dur ve rapor et" listesi aynen geçerlidir.
 
 **Bağımsızlık (§11):** kodu yazan `auditor` / `reviewer` / `ai-quality` rolünü üstlenmez; `planner` kendi planını
 denetlemez; `security` kendi testinin geçmesine dayanarak veto kararı vermez; `test-engineer` kendi kodunu `reviewer`
@@ -133,7 +143,7 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
   başvuruları kaldırır → kaynak değeri kaldırır → tüketici satırı ve çevirisini siler (iş listesi
   `npm run enum-trial -- --remove <Şema>=<değer>`); alan kaldırma / daraltmada önce tüketici; yeniden adlandırma ekle →
   geç → kaldır. Ayrıntı: `.claude/agents/planner.md` › İş bölümü.
-- **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3, ek 4) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ESLint toplu bastırma dosyası, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; taban dosyalarında kural düzeltmesiyle kalkan (yanlış pozitif) satırı silme — kural düzeltmesi önceden ADR ekiyle onaylı, satırın kodu değişmeden, kırmızı örnek gerçek ihlali yakalarken, iletide öğe adıyla (ADR-098 ek 4 madde 2 b); `backend/pyproject.toml` `[tool.pyright] strict` listesinde strict'e alınan, taşınan ya da bölünen dosyanın yol satırı (listeden çıkarma hariç; ADR-098 ek 4 madde 2 a). Bunlar testler gereği
+- **Kaynağa bağlı dosyalar (ADR-098 ek 1, ek 3, ek 4, ek 5) — kapalı liste:** yalnızca `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}`, docs/03'ün üretilen bölümleri, `infra/limits.toml`'da yeni kısıt anahtarı satırı ve taban dosyalarında (`backend/tests/baselines/*`, `frontend/src/baselines/*`, ESLint toplu bastırma dosyası, ruff `noqa` tabanı) kodu düzeltilen ihlalin satırını silme ya da §15 madde 32'ye göre taşıma; taban dosyalarında kural düzeltmesiyle kalkan (yanlış pozitif) satırı silme — kural düzeltmesi önceden ADR ekiyle onaylı, satırın kodu değişmeden, kırmızı örnek gerçek ihlali yakalarken, iletide öğe adıyla (ADR-098 ek 4 madde 2 b); `backend/pyproject.toml` `[tool.pyright] strict` listesinde strict'e alınan, taşınan ya da bölünen dosyanın yol satırı (listeden çıkarma hariç; ADR-098 ek 4 madde 2 a); `infra/openbao/db-roles.toml`'da yalnızca `python -m scripts.db_roles toml` çıktısı olan satırlar (sahip devops; bir sürece modül rolü ekleyen satırda ayrıca `security` danışması ve `Güvenlik danışması:` ileti satırı; ADR-098 ek 5 madde 3). Bunlar testler gereği
   kaynağı değiştiren sahibin commit'ine girer; dosyanın sahibi danışılandır. Commit iletisinde her biri için satır:
   `Bağlı dosya: <yol> (sahip: <rol>, danışıldı)`. Listeye ekleme ADR ekidir; listede olmayan yol için "yalnızca
   kendi yolların" kuralı geçerlidir. Yeni enum değerinin ön yüz satırları listede değildir: frontend-engineer kendi
@@ -148,6 +158,12 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
   `Denetim: docs/denetim/<kayıt>.md @ <plan-sha>`. Betik kaydın `KARAR:` satırında yalnızca UYGUN'u kabul eder; SHA
   kaydın `PLAN SÜRÜMÜ` satırındaki ilk SHA olmalı, commit'in atası olmalı; plan o SHA'dan beri, kayıt da eklendiği
   commit'ten beri değişmemiş olmalı.
+- **Tek seferlik TL istisnası (ADR-098 ek 5 madde 4):** kapalı listede olmayan başka sahipli dosyaya TL'nin yazılı
+  kararıyla dokunan commit'te `TL istisnası: <YYYY-AA-GG> — "<TL'nin sözü>" — <yol> (sahip: <rol>, danışıldı; kayıt
+  docs/denetim/<kayıt>.md)`. `Bağlı dosya:` yalnızca kapalı liste içindir.
+- **Yönetici kararı (ADR-098 ek 5 madde 1 d):** kapanış kararını uygulayan commit'te `Yönetici kararı: docs/denetim/<kayıt>.md`.
+- **`.claude` yolları (ADR-098 ek 5 madde 5):** kodu taşıyan / bölen commit `.claude` yol ve çapa başvurusunu aynı
+  commit'te günceller (yalnızca yol); ileti satırı `Anayasa metni: ADR-098 ek 5 madde 5 <dosya>:<satır> <eski> → <yeni>`.
 - Muaf: yalnızca anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren commit `Denetim:` istemez (TL onayı
   ister); `Kapı muafı: yazım` yalnızca `docs/` Markdown yazım düzeltmesinde; `Acil:` yalnızca üretim kesintisinde.
 - Commit'ten önce `python3 .github/scripts/tl_approval.py origin/main HEAD` **tek başına** koşulur, çıkış kodu okunur

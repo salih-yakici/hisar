@@ -307,7 +307,11 @@ geçici dizinde ihlalli bir örnekle kırmızıyı da ölçer.
 **İzin listesi kuralın parçasıdır, taban değildir** (§1.1 madde 5'teki dinamik SQL listesi emsali). Her girdi
 gerekçesiyle, adıyla yazılır; kural başına tavanı ADR-094'te (ya da ekinde) yazılıdır. İzin listesine girdi eklemek
 ya da tavanı büyütmek ADR eki ve TL onayıyla yapılır; taban girdisini izin listesine taşımak §1.1 madde 5 (kuralı
-görünmez kılmak) sayılır. Ruff'ta izin listesi girdisi taban etiketinden ayrı bir etiket taşır
+görünmez kılmak) sayılır. Tek ayrım: kural tanımının eksik kalan **dış sınır istisnası** (tip ya da veri bilgisinin
+derleyiciye dışarıdan geldiği, kodla düzeltilemeyen sınır) ADR ekiyle ve TL onayıyla kural tanımına sonradan yazılabilir;
+girdi dış sınırda ve izinli dosya listesinde olmalı, kodla düzeltilebilen bütün taban girdileri düzeltilmiş olmalı,
+girdi başına gerekçe, sabit tavan ve izinli dosya dışını yakalayan kırmızı örnek bulunmalı (emsal ADR-094 ek 10 madde 4).
+Bu koşulları sağlamayan taşıma §1.1 madde 5'tir. Ruff'ta izin listesi girdisi taban etiketinden ayrı bir etiket taşır
 (`izin (ADR-094): <gerekçe>`); `tests/test_ruff_baseline.py` tabanı ve izin listesini ayrı sayar ve tavanı denetler. Ön yüz kurallarının ayrıntısı ve S11 inceleme listesi docs/10
 "Kod standardı"nda, eşikler ve tespit yöntemleri testlerde.
 
@@ -315,11 +319,11 @@ görünmez kılmak) sayılır. Ruff'ta izin listesi girdisi taban etiketinden ay
 |---|---|---|---|
 | Backend | Bayrak parametresi yok (FBT001 / FBT002), sihirli değer yok (PLR2004), global durum yok (PLW0603), adlandırma (N), geniş yakalama (BLE001), karmaşıklık (C901, eşik 12) ve uzunluk (PLR0915, eşik 60); kullanılmayan bastırma yasak (RUF100) | §4.2.2, §4.2.3, §4.2.6 | ruff (`backend/pyproject.toml`; kapsam backend, `evals/`, `infra/`); taban `noqa` yorumları `tests/test_ruff_baseline.py` ile sayılır |
 | Backend | Tipler zorunlu: pyright standart kip, yeni dosya `strict`; gereksiz `type: ignore` yasak | §4.2.10 | tek CI kapısı `tests/test_type_checking.py` (pyright `--outputjson`, `pyright_errors.json` ile tam eşitlik; pyright çıkış kodu 2–4'te kırmızı); yapılandırma `[tool.pyright]` |
-| Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py` |
+| Backend | Süreçler arası adlar (DBOS uygulama / kuyruk / iş akışı adı, Keycloak istemcisi) ve `x-hisar-*` başlıkları tek yerde; hata kodu tek HTTP durumlu, docs/03 ile aynı, tek dosyada; aynı sabit tek dosyada; değer kümesi alanı çıplak `str` değil; üç ve daha çok yerde kopya blok yok; işletim sayıları adlı; ortam değişkeni yalnızca ayar katmanında; adaptör adı dosyasıyla aynı; hız sınırı `RateBucket` ile (S2–S12); saat dilimi değişmezi yalnızca ayar tanımında; süreç saatinden gün / dilimsiz an yok (ruff `DTZ`, ADR-094 ek 11) | §4.2.3, §4.2.5, §4.2.7, §7.10, §13 Uç nokta | `tests/test_code_standard.py`; ruff DTZ |
 | Backend | Domain ve services açık listesi, `apps/` alt katman tablosu, süreç listesinin `apps/*/main.py`'den türemesi | §4 | `tests/test_architecture.py`, `tests/test_modules.py` (`tests/arch_rules.py`) |
-| Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan; ürün kodunda `!` yok (`no-non-null-assertion`) ve güvensiz tip dönüşümü yok (`no-unsafe-type-assertion`, tip bilgili; test dosyaları hariç, taban ESLint toplu bastırma dosyası — ADR-094 ek 9) | §4.1, §4.2.10 | `frontend/src/architecture.test.ts`, eslint (`frontend/eslint.config.js`; yapılandırma `src/code-standard.test.ts`'te `calculateConfigForFile` ile ölçülür) |
+| Ön yüz | Katman (`components/shared` → `features` / `routes` yasak), ince rota, ham `fetch` yalnızca `api-client`, tek tuş kısayolu yok, satır içi `queryKey` yok, izin denetimi `can()` ile, elle API tipi yok, gerekçesiz `exhaustive-deps` bastırması yok, `cn` tek yoldan; ürün kodunda `!` yok (`no-non-null-assertion`) ve güvensiz tip dönüşümü yok (`no-unsafe-type-assertion`, tip bilgili; test dosyaları ve `components/ui` hariç; taban yok, dış sınırda tavanlı izin listesi — ADR-094 ek 9, ek 10) | §4.1, §4.2.10 | `frontend/src/architecture.test.ts`, eslint (`frontend/eslint.config.js`; yapılandırma `src/code-standard.test.ts`'te `calculateConfigForFile` ile ölçülür) |
 | Ön yüz | Tasarım değişmezleri, renk ve palet, uyarı ve diyalog tek bileşende, biçim ve depolama tek yardımcıda, zamanlayıcı sayısı adlı, değer kümesi tipli, kısıt mesajında sayı gömülmez (`t("…")` / zod mesajında "en fazla / en çok / en az <sayı>" yasak, yer tutucu `{{max}}`; `schemas.ts`'te `.max(<sayı>)` taban listeli — S11 otomatik kısmı, ADR-094 ek 2), dosya adı = bileşen, `features/<x>/` kök adları (S13), kullanılmayan dışa aktarım yok, kopya blok (içe aktarma bildirimleri sayılmaz, ADR-094 ek 9), veri girişi formu react-hook-form ile, saat dilimi ayardan, sıralanan tablo TanStack Table ile, üretilen değer kümesi tüketimi `enumMap` / `xValues` ile — yeni değer yalnızca `enumMap` satırını kırar (S1–S18) | §4.1, §4.2, docs/design-dna | `frontend/src/code-standard.test.ts`, `frontend/src/enum-maps.test.ts` (S18) |
-| Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeri ön yüzde yalnızca `features/users/roles.ts`'te, arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
+| Her iki taraf | Rol adıyla karar yok: aktörün rolüyle karar yasak; hedef kaydın rol değeriyle karşılaştırma ön yüzde yalnızca `features/users/roles.ts`'te (rol etiket haritası `lib/roles.ts`'te, `enumMap(roleValues)`), arka uçta `Role` enum'uyla veri olarak (§7.18) | §7.18 | `backend/tests/test_permissions.py` (`ROLE_DATA` / `ROLE_AUTH` arka uç; ön yüz rol adı değişmezi karşılaştırması DZ2 adım 6 / 7 ile kurulur) |
 | Ön yüz | Kısıt kaynaklı sayının `useTenantLimits()`'ten gelmesi (S11 anlamsal kısmı) | §7.10 | inceleme kapısı (reviewer, denetmen teslim kapısı; docs/10 kontrol listesi) |
 
 ### §4.3 Sistem logları
@@ -666,7 +670,11 @@ Sıra değişmez:
 **Kurallar:**
 - **Yönetici (ana oturum):** işi ajanlara dağıtır (§11 sahiplik), çakışmayı önler, TL'ye raporlar; planı `planner`,
   kodu sahip ajan yazar. `test-engineer` akışta zorunlu adım değildir, gerektiğinde çağrılır (AS, ADR-098).
-- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur.
+- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur. Tek istisna: TL'nin bir plan için kendi sözüyle
+  `docs/denetim/` kaydına yazdırdığı yetkiyle, o planın kapsamındaki davranışı değiştirmeyen kapanış kararları
+  yöneticidedir; sınırları, kayıt, `Yönetici kararı:` ileti satırı ve geri alma ADR-098 ek 5 madde 1'de. Plan dışına
+  çıkma, kapı, denetmen kararı, dış yüzey, veri, bağımlılık, hazır çözüm seçimi, kabul ölçütü ve test planı, sahiplik ve
+  anayasa bu istisnaya girmez.
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
 - **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı; her plan
@@ -723,7 +731,8 @@ Sıra değişmez:
   (setler dahil), `.github/` (CI), ön yüz çeviri dosyaları, bağımlılık değişikliği ve `docs/` altındaki alan
   belgelerinin (docs/02, 03, 06 …) içerik değişikliğinin hepsi içindir; alan belgesi değişikliği ilgili kod planının
   parçası olarak ya da kendi planıyla yapılır. `.claude/` altındaki her şey (`agents/`, `skills/`, `README.md`) ve
-  kök `CLAUDE.md` anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi). Plan belgesi ve
+  kök `CLAUDE.md` anayasa değişikliği gibi işlem görür (TL onayı + denetmen incelemesi); tek istisna, kodu taşıyan /
+  bölen commit'te yalnızca yol ve çapa güncellemesidir (ADR-098 ek 5 madde 5). Plan belgesi ve
   bu anayasa TL onayı olmadan commit edilmez; anayasa değişikliği ayrıca ADR ister.
 - **Kapıdan muaf olan yalnızca** belgedeki yazım hatası ve kırık bağlantı düzeltmesidir; başka istisna yoktur.
 - **Kanıt için deneme:** bir yetenek iddiasını (§6) doğrulamak için depo dışında, oturumun geçici dizininde,
@@ -761,7 +770,8 @@ Sıra değişmez:
 | `reviewer` | Ajan | Kod düzeyi inceleme (doğruluk, test, okunabilirlik) | Kod kapısı |
 
 - Bir ajan kendi modülü dışında değişiklik gerektiğini görürse yapmaz, sahibine ve TL'ye söyler. İstisna yalnızca
-  kaynağa bağlı dosyaların kapalı listesidir (ADR-098 ek 1, ek 3, `team-workflow` › Kaynağa bağlı dosyalar).
+  kaynağa bağlı dosyaların kapalı listesi (ADR-098 ek 1, ek 3, ek 4, ek 5; `team-workflow` › Kaynağa bağlı dosyalar) ve
+  TL'nin tek seferlik yazılı kararıyla, kayıtlı ve iletide `TL istisnası:` satırlı değişikliktir (ADR-098 ek 5 madde 4).
 - Sözleşme testleri değişikliği yapan rolün işidir; `test-engineer` test altyapısı ve desenin (fikstür, sahte taban) ve
   E2E senaryolarının (`frontend/e2e/`) sahibidir.
 - **Dış API rotası olan dosya** modül sahibinindir; dış router nesnesi, dış şemalar, hata kodu ve HTTP durumu
@@ -818,7 +828,10 @@ yeni kalıp §5'teki ihtiyaç noktasında; belge ve sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
-zararlıysa idempotent (§5).
+zararlıysa idempotent (§5). **Dış uçta** (API anahtarı ya da gömme belirteciyle çağrılan) hata kodu, durum, değer ya da
+alan adı değişikliği docs/03 `### Dış sözleşme değişiklikleri` tablosunda satır ister; yanıtta yeni değer hemen döner,
+istekte eski değer bir sürüm eşanlamlı kabul edilir (§15'e kaldırma koşuluyla), gövde biçimi değişikliği `/v2` ve ayrı
+ADR ister; onay `public-api-engineer` (ADR-099).
 
 **Modüller arası değişiklik:** sözleşme (`contract.py`) ve sözleşme testi (sağlayıcı ve kullanıcı tarafı, §9);
 sözleşme değişikliği geriye uyumlu (B8); durum değişikliği olayla (B4); tüketici idempotent.
@@ -910,13 +923,16 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
       PLR0915 (ürün kodu) → 10. `tests/test_code_standard.py`: S2, S3 → 1; S4 → 2; S5 → 6 (ve 4: `PAGE`); S6 → 5;
       S7 → 8; S8, S12 → 6; S9 → 6, 11; S10 → 4; S11 → 10. pyright `pyright_errors.json` ve standart kip dosya
       listesi → 11 (dosyalar düzeltildikçe ve modül modül `strict` listesine alındıkça boşalır); `type: ignore` → 4, 5, 11. Saat dilimi değişmezi → DZ3 adım 5.
+      Standart kip dosya listesi 4 → 3: SON P3 (`avatar_image.py`, Pillow `ImageOps.fit`); kalan üç dosya TL 2026-11-23
+      ve SON K4 kararıyla standart kipte. Ruff `DTZ` (ADR-094 ek 11) tabansız: SON P6.
     - **Ön yüz** (`frontend/src/baselines/*.json`; `docs/planlar/DZ5.md`): `cn` tek yol → DZ5 adım 0; S11 → 1, 6;
       S1–S3 → 2; S4, S5 → 3; S17 → 3, 9, 11; S6 → 4; S9, S10 (S15 belgesi), izin denetimi, elle API tipi → 5; S7,
       S8 → 6; S14 (satır içi `queryKey`), ince rota → 7; veri girişi formu → 8; sıralanan tablo → 10; S12, S13, S16,
       tek tuş kısayolu, `exhaustive-deps` bastırması → 11. S18 (`s18-enum-trial.json`) → EN2 3a–3f (`docs/planlar/EN2.md`).
       S17 içe aktarma yanlış pozitifleri (4) → BK adım 20 (kural düzeltmesi, ADR-094 ek 9). `!` ve güvensiz tip
       dönüşümü (ADR-094 ek 9): `!` tabana girmez, BK adım 19'da düzeltilir; güvensiz tip dönüşümü tabanı
-      `frontend/eslint-suppressions.json` (108) yalnızca küçülür, boşaltma planı yok (dokunulan dosyada düzeltilir).
+      `frontend/eslint-suppressions.json` (107) → SON F4a–F4e, dosya silinir (ADR-094 ek 10; dış sınırda tavanlı izin
+      listesi).
     - **Sahipsiz ruff tabanları** → DZ4 adım 10 (`docs/planlar/DZ4.md` sürüm 12 @ `b0b65134`, "Sahipsiz ruff
       tabanları", TL 2026-11-23): ruff `N` (backend N818, tests N801, infra N806 / N803), `BLE001` (backend, tests,
       infra), `evals/` 18, `infra/` DZ2 kuralları 43, `tests/` altındaki C901 / PLR0915.
@@ -1034,6 +1050,12 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     `docs/denetim/2026-11-23-yama-izni-dz2-izin-listesi.md`): DZ5 adım 11 dosyaları kaynak ad kalıbına böldü
     (`voice-chart-parts.tsx`, karşılama `*-sections.tsx` / `kit-parts.tsx`); izin girdileri ve `YAMA` işaretleri silindi.
 
+35. **DZ6 dış ses kimliği eşanlamlısı** (SON, ADR-099 madde 4; geçiş kodu): `/v1/audio/speech` ve ses kimliği alan
+    öteki dış isteklerde `voice="varsayilan"` `default` olarak kabul edilir; eşleme yalnızca `modules/voice/domain`'de,
+    tek sözlükte. Yanıtlar, saklanan veri ve iç kod yalnızca `default`'u kullanır. Yeni kullanım yasak. **Kaldırma
+    koşulu:** sunucu SON'lu sürümle güncellendikten sonraki ilk plan eşlemeyi ve testini siler (`docs/planlar/SON.md`
+    › İleride).
+
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
 
@@ -1103,5 +1125,5 @@ sorar. Karar verilen madde ilgili bölüme taşınır ve buradan silinir.
 | 9 | Kapandı (H17): uygulama sürücüsü psycopg 3 | — |
 | 10 | DBOS çoklu işçide kurtarma (Conductor yok). Kapandı (H17): executor kimliği kopya başına `DBOS__VMID`; sürüm politikası (sabit ad + patching); §5 kira yalnızca canlı sohbet kapısında. Açık: geri gelmeyen işçinin işlerinin devri (DBOS 3.2'de yönetim sunucusu yok) | çoklu kopya |
 | 11 | Kapandı (TB5.5): §10 › anayasa değişikliğinin yürürlüğü (ADR-077) | — |
-| 12 | Dış HTTP API'de (genel ses / RAG API'si, `/v1/runs`, API anahtarlı istemciler) hata kodu ya da durum değişikliğinin duyurusu ve sürümlenmesi tanımlı değil (B8 yalnızca modül sözleşmelerini düzenler). Geçici uygulama (ADR-095): docs/03 `### Hata kodu değişiklikleri` bölümü sürüm notu sayılır (bölüm DZ4 adım 2 ile açılır); eski kod için eşanlamlı dönüş tutulmaz. Sahibi `public-api-engineer` (AS, ADR-098); boşluğun kapatılması DZ6 | DZ4 adım 2; dış HTTP API'yi değiştiren sonraki aşamalar |
+| 12 | Kapandı (SON A1): §13 › Uç nokta, ADR-099 (dış sözleşme değişikliği: duyuru tablosu, yanıtta hemen, istekte bir sürüm eşanlamlı, biçimde `/v2`) | — |
 

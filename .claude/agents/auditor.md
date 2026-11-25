@@ -109,7 +109,10 @@ Bak:
    `public-api-engineer` onayı var mı (§11 Yetki)?
 9. Testler davranışı mı ölçüyor, yoksa uygulamayı mı taklit ediyor?
 10. Her commit yalnızca sahibinin yollarına mı dokunuyor (`team-workflow` sahiplik matrisi; istisna yalnızca
-    `team-workflow` › Kaynağa bağlı dosyalar kapalı listesi ve commit iletisinde `Bağlı dosya:` satırı varsa); göç başı tek mi?
+    `team-workflow` › Kaynağa bağlı dosyalar kapalı listesi ve commit iletisinde `Bağlı dosya:` satırı, ya da TL'nin
+    tek seferlik kararı: `docs/denetim/` kaydı ve iletide `TL istisnası:` satırı — ADR-098 ek 5 madde 4); rol genişleten
+    `db-roles.toml` satırında `Güvenlik danışması:` var mı; yönetici kapanış kararı uygulanan commit'te
+    `Yönetici kararı:` satırı ve kayıt var, karar ek 5 madde 1 (c) listesinin dışında mı; göç başı tek mi?
 11. **Üretilen değer kümesi (S18, ADR-094 ek 8, ADR-098 ek 3):** `npx vitest run src/enum-maps.test.ts` S18a 0 ihlal
     ve S18b bekleyen (todo) 0 mı; değilse her bekleyen planda değer adıyla ve gerekçeyle yazılı mı (K4)? Enum değeri
     kaldıran aşamada test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz; plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır) listede ve

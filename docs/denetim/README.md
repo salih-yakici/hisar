@@ -18,3 +18,7 @@ uygulama commit'i kayda atıf verir.
   değiştiren her commit'te denetler. `PLAN SÜRÜMÜ` satırı plan SHA'sını ve plan yolunu (`docs/planlar/<ad>.md`)
   taşır, ör. ``PLAN SÜRÜMÜ: `<sha>` — `docs/planlar/<ad>.md` ``.
 - TL yama izni (§1.1) ADR + burada kayıt olur: `<tarih>-yama-izni-<konu>.md` (kapsam, gerekçe, kaldırma koşulu ve tarihi).
+- TL kararı (tek seferlik istisna, yetki, vazgeçme): `<tarih>-tl-karar-<plan>-<konu>.md` (TL'nin sözü aynen, kapsam,
+  süre). `TL istisnası:` ve yönetici yetkisi bu kayda atıf verir (ADR-098 ek 5 madde 1, 4).
+- Yönetici kapanış kararı: `<tarih>-yonetici-karar-<plan>-<konu>.md` (konu, seçenekler, karar, gerekçe, ek 5 madde 1 (c)
+  dışında olduğunun gerekçesi); uygulayan commit `Yönetici kararı:` satırıyla atıf verir.

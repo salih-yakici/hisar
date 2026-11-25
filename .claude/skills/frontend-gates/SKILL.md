@@ -154,5 +154,7 @@ const roleField = z.enum(roleValues)
 - **Taban listesine yeni ihlal eklenmez** (`frontend/src/baselines/`); giderdiğin ihlali tabandan sil.
 - **Push öncesi** `npx tsc -b --noEmit` ve `npx prettier --check src e2e` yerelde koşulur (CI ikisini de koşar).
 - **`!` ve güvensiz `as` yok** (ürün kodu; ADR-094 ek 9): boş alan daraltma, erken dönüş ya da `?.` ile ele alınır;
-  değer kümesinde arama tip yüklemli denetimle (`lib/sso.ts` deseni). Güvensiz tip dönüşümü tabanı ESLint'in toplu
-  bastırma dosyasıdır; dosyaya yeni girdi yazılmaz (`--suppress-rule` / `--suppress-all` yok), yalnızca küçülür.
+  değer kümesinde arama tip yüklemli denetimle (`lib/sso.ts` deseni); form değeri `useWatch({ control, compute })`.
+  Güvensiz tip dönüşümü tabanı SON'da sıfırlanır ve dosya silinir (ADR-094 ek 10); dış sınırda yalnızca izinli
+  dosyada, tavanlı ve `-- izin (ADR-094 ek 10): <gerekçe>` etiketli satır içi bastırma; `--suppress-rule` /
+  `--suppress-all` yok.
