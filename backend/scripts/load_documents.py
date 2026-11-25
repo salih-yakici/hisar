@@ -22,10 +22,10 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
-from apps.portal_api.dependencies import tenant_scope
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
+from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
+from apps.shared.wiring.transaction import tenant_scope
 from hisar_core import durable
 from hisar_core.config import required
 from hisar_core.db import make_engine, tenant_session

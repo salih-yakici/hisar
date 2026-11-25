@@ -3,7 +3,6 @@
 from fastapi import Depends
 
 from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
-from apps.portal_api.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import (
     get_call_keys,
@@ -13,7 +12,8 @@ from apps.portal_api.dependencies import (
     get_scope,
     get_search_gateway,
 )
-from apps.portal_api.wiring.transaction import PgTenantScope
+from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
+from apps.shared.wiring.transaction import PgTenantScope
 from modules.knowledge.contract import SearchGateway
 from modules.knowledge.ports import IngestQueue, RawDocuments
 from modules.knowledge.services.collection_archive import CollectionArchive
