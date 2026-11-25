@@ -1,7 +1,4 @@
 {
-  "apps/sandbox_service/dependencies.py": {
-    "standart": 1
-  },
   "hisar_core/objectstore.py": {
     "standart": 1
   },

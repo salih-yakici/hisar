@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import Any, Protocol, cast
@@ -21,7 +22,9 @@ from k8s_agent_sandbox.exceptions import (
     SandboxNotReadyError,
     SandboxRequestError,
 )
+from k8s_agent_sandbox.models import SandboxdInClusterConnectionConfig
 from kubernetes_asyncio import client as k8s
+from kubernetes_asyncio import config as k8s_config
 from kubernetes_asyncio.client.exceptions import ApiException
 
 from hisar_core.errors import AppError
@@ -266,3 +269,18 @@ class K8sSandboxCluster:
             log.error("sandbox.resume_failed", exc_info=True)
             raise AppError(*_UNAVAILABLE) from None
         raise AppError("sandbox_busy", 429, "Çalışma alanı açılamadı; biraz sonra tekrar dene")
+
+
+@contextlib.asynccontextmanager
+async def in_cluster() -> AsyncGenerator[K8sSandboxCluster]:
+    """Küme içinde servis hesabıyla kurulan küme bağdaştırıcısı (sandbox-service açılışı). `sandboxd`'ye sandbox'ın
+    pod IP'sinden (şablonun ağ politikası yalnızca bu sürecin pod'unu kabul eder). Claim'leri servis yönetir: SDK'nın
+    çıkışta silmesi kapalı. Çıkışta SDK istemcisi ve Kubernetes API istemcisi kapanır."""
+    k8s_config.load_incluster_config()
+    async with k8s.ApiClient() as api:
+        sandboxes = AsyncSandboxClient(SandboxdInClusterConnectionConfig(mode="in-cluster-pod-ip"), cleanup=False,
+                                       api_client=api)
+        try:
+            yield K8sSandboxCluster(api, sandboxes)
+        finally:
+            await sandboxes.close()
