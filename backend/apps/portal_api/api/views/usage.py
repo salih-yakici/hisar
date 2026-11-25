@@ -54,7 +54,7 @@ _m = metrics_out
 @router.get("/usage", response_model=UsageOut)
 async def usage(start: date | None = None, end: date | None = None,
                 principal: Principal = Depends(current_principal), svc: UsageService = Depends(get_usage_service)):
-    r = await svc.report(principal, start, end, date.today())
+    r = await svc.report(principal, start, end)
     return UsageOut.of(
         r, totals=_m(r.totals), previous=_m(r.previous),
         daily=[UsageDayOut.of(d, metrics=_m(d.metrics), by_model={k: v.requests for k, v in d.by_model.items()},
@@ -72,7 +72,7 @@ async def runs(start: date | None = None, end: date | None = None, assistant: st
                principal: Principal = Depends(current_principal),
                svc: RunTraceService = Depends(get_run_trace_service)):
     """Koşu izi (ADR-050): asistan koşuları, en yeni önce, sayfa başına 50 (`before` ile devam). İçerik yok."""
-    return [RunSummaryOut(**r) for r in await svc.list(principal, start, end, date.today(), assistant, channel,
+    return [RunSummaryOut(**r) for r in await svc.list(principal, start, end, assistant, channel,
                                                        finish, before)]
 
 
@@ -81,7 +81,7 @@ async def end_users(start: date | None = None, end: date | None = None,
                     principal: Principal = Depends(current_principal),
                     svc: RunTraceService = Depends(get_run_trace_service)):
     """Son kullanıcı kırılımı (H20 adım 8d): API koşularında `metadata.user_id` / `user`; koşu ve token."""
-    return [EndUserUsageOut(**r) for r in await svc.end_users(principal, start, end, date.today())]
+    return [EndUserUsageOut(**r) for r in await svc.end_users(principal, start, end)]
 
 
 @router.get("/usage/users", response_model=UsersUsageOut)
@@ -89,14 +89,14 @@ async def users(start: date | None = None, end: date | None = None,
                 principal: Principal = Depends(current_principal), svc: UsageService = Depends(get_usage_service)):
     """Kişi başına kullanım (KK): portal sohbeti, önizleme, görev; token, yaklaşık harcama, bu ayki token.
     İçerik yok."""
-    return UsersUsageOut(**await svc.users(principal, start, end, date.today()))
+    return UsersUsageOut(**await svc.users(principal, start, end))
 
 
 @router.get("/usage/value", response_model=ValueOut)
 async def value(start: date | None = None, end: date | None = None,
                 principal: Principal = Depends(current_principal), svc: ValueService = Depends(get_value_service)):
     """Değer raporu (KK-C, owner/admin): tamamlanan iş, yazılan işlem, görev, beğeni, tahmini kazanılan süre."""
-    r = await svc.report(principal, start, end, date.today())
+    r = await svc.report(principal, start, end)
     return ValueOut.model_validate(r)
 
 
@@ -112,7 +112,7 @@ async def set_value_minutes(assistant_id: UUID, body: ValueMinutesIn,
 @router.get("/usage/me", response_model=MyUsageOut)
 async def my_usage(principal: Principal = Depends(current_principal), svc: UsageService = Depends(get_usage_service)):
     """Kişinin kendi bu ayki token kullanımı ve sınırı (KK; herkes)."""
-    return MyUsageOut(**await svc.mine(principal, date.today()))
+    return MyUsageOut(**await svc.mine(principal))
 
 
 @router.get("/usage/limits", response_model=list[UsageLimitOut])
@@ -152,7 +152,7 @@ async def usage_patterns(start: date | None = None, end: date | None = None,
                          principal: Principal = Depends(current_principal),
                          svc: UsagePatternsService = Depends(get_usage_patterns_service)):
     """Analitik genel bakış (owner/admin): gün × saat yoğunluğu, günlük kanal, kurum konuları, yayın işaretleri."""
-    r = await svc.report(principal, start, end, date.today(), assistant)
+    r = await svc.report(principal, start, end, assistant)
     return UsagePatternsOut.of(
         r, activity=[ActivityCellOut(dow=d, hour=h, runs=n) for d, h, n in r.activity],
         channels=[ChannelDayOut(day=d, channel=c, runs=n) for d, c, n in r.channels],
@@ -164,7 +164,7 @@ async def assistant_health(start: date | None = None, end: date | None = None,
                            principal: Principal = Depends(current_principal),
                            svc: AssistantHealthService = Depends(get_assistant_health_service)):
     """Asistan sağlığı (ADR-031): içeriksiz koşu özetlerinden; owner/admin."""
-    return health_report_out(await svc.report(principal, start, end, date.today()))
+    return health_report_out(await svc.report(principal, start, end))
 
 
 def insights_out(r: AssistantInsights) -> AssistantInsightsOut:
@@ -185,4 +185,4 @@ async def assistant_usage(slug: str, start: date | None = None, end: date | None
                           svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
     """Analitik'in asistan görünümü (owner/admin): yerleşik asistanlar (general-assistant, document-assistant) dahil;
     günlük kullanım, sağlık, 👍/👎 (günlük), değerlendirme skorları (kurum asistanında)."""
-    return insights_out(await svc.by_slug(principal, slug, start, end, date.today()))
+    return insights_out(await svc.by_slug(principal, slug, start, end))

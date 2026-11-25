@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from apps.shared.views.assistant_health import name_of
+from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -23,30 +24,32 @@ FINISHES = ("answered", "not_found", "empty", "turn_limit", "approval", "error",
 
 
 class RunTraceService:
-    def __init__(self, scope: ViewScope, retention_days: int) -> None:
-        self._scope, self._retention = scope, retention_days
+    def __init__(self, scope: ViewScope, retention_days: int, now: Clock) -> None:
+        self._scope, self._retention, self._now = scope, retention_days, now
 
-    async def list(self, actor: Principal, start: date | None, end: date | None, today: date,
+    async def list(self, actor: Principal, start: date | None, end: date | None,
                    slug: str | None = None, channel: str | None = None, finish: str | None = None,
                    before: datetime | None = None) -> list[dict[str, Any]]:
         actor.require(Perm.ANALYTICS_VIEW)
         if channel is not None and channel not in CHANNELS or finish is not None and finish not in FINISHES:
             raise AppError("validation_error", 422, "Kanal ya da sonuç süzgeci geçersiz")
-        start, end = clean_range(start, end, today)
-        start = max(start, today - timedelta(days=self._retention - 1))
-        end = max(end, start)
         async with self._scope(actor.tenant_id) as uow:
+            tz = await uow.tenants.timezone()
+            today = tenant_today(tz, self._now())
+            start, end = clean_range(start, end, today)
+            start = max(start, today - timedelta(days=self._retention - 1))
+            end = max(end, start)
             names = {a.slug: a.name for a in await uow.assistants.list()}
-            rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before)
+            rows = await uow.runs.list_runs(start, end, slug, channel, finish, PAGE, before, timezone=tz)
         return [{**r, "assistant_name": name_of(r["assistant_slug"], names)} for r in rows]
 
-    async def end_users(self, actor: Principal, start: date | None, end: date | None,
-                        today: date) -> list[dict[str, Any]]:
+    async def end_users(self, actor: Principal, start: date | None, end: date | None) -> list[dict[str, Any]]:
         """Son kullanıcı kırılımı (H20 adım 8d): `metadata.user_id` / `user` ile gelen API koşuları."""
         actor.require(Perm.ANALYTICS_VIEW)
-        start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
-            return await uow.runs.end_users(start, end, END_USERS_MAX)
+            tz = await uow.tenants.timezone()
+            start, end = clean_range(start, end, tenant_today(tz, self._now()))
+            return await uow.runs.end_users(start, end, END_USERS_MAX, timezone=tz)
 
     async def get(self, actor: Principal, run_id: UUID) -> dict[str, Any]:
         actor.require(Perm.ANALYTICS_VIEW)

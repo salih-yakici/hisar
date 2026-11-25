@@ -120,7 +120,8 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
     await PgRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old))
     await PgRunLog(sessions).record(acme["tenant"], _run(slug="isi-haritasi", started=old, outcome="not_found"))
     async with tenant_session(sessions, acme["tenant"]) as s:
-        rows = await PgAssistantRunRepository(s, acme["tenant"]).daily(old.date(), old.date(), "isi-haritasi")
+        rows = await PgAssistantRunRepository(s, acme["tenant"]).daily(old.date(), old.date(), "isi-haritasi",
+                                                                       timezone="UTC")
         assert [(r["day"], r["runs"], r["not_found"], r["errors"]) for r in rows] == [(old.date(), 2, 1, 0)]
         repo, feedback = PgConversationRepository(s, acme["tenant"]), PgFeedbackRepository(s, acme["tenant"])
         conv = await repo.create(acme["user"], GENERAL, "x")
@@ -129,8 +130,59 @@ async def test_daily_health_and_ratings_by_slug(app_engine, tenants):
         await feedback.upsert(acme["user"], conv.id, 1, GENERAL, FeedbackInput(-1, "wrong", None, False),
                               None, None, [])
         window = (datetime.now(UTC) - timedelta(hours=1), datetime.now(UTC) + timedelta(hours=1))
-        days = await feedback.ratings_daily("general-assistant", *window)
+        days = await feedback.ratings_daily("general-assistant", *window, timezone="UTC")
         assert days and days[-1][2] >= 1
         sat = await feedback.satisfaction_by_slug("general-assistant", *window)
         assert sat.down >= 1 and sat.reasons.get("wrong", 0) >= 1 and sat.pending_candidates == 0
         assert await repo.delete(acme["user"], conv.id)
+
+
+async def test_health_report_day_and_totals_from_tenant_timezone(app_engine, tenants):
+    """BK D3: rapor günü kurumun diliminde. Kurum saatiyle D 23:30 ve D+1 00:30 koşuları: [D, D] penceresinde asistan
+    özeti ve günlük döküm aynı sayıyı verir, gün kurumun günüdür. Memnuniyet (içgörü raporunun çifti): kurum gününün
+    sınırlarıyla `satisfaction_by_slug`, `ratings_daily` toplamına eşit. Beklenen gün zoneinfo ile hesaplanır."""
+    from datetime import UTC, datetime, time, timedelta
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+
+    from apps.shared.views.assistant_health_service import AssistantHealthService
+    from apps.shared.views.days import day_bounds, tenant_today
+    from apps.shared.wiring.transaction import tenant_scope
+    from hisar_core.config import INFRA_DIR
+    from hisar_core.limits import load_defaults
+    from modules.harness.adapters.pg_run_log import PgRunLog
+
+    from .test_assistant_runs import _run
+
+    tz, acme = "America/New_York", tenants["acme"]
+    zone, sessions = ZoneInfo(tz), async_sessionmaker(app_engine, expire_on_commit=False)
+    scope = tenant_scope(SimpleNamespace(sessions=sessions, limit_defaults=load_defaults(INFRA_DIR / "limits.toml"),
+                                         jobs_client=None))
+    async with scope(acme["tenant"]) as uow:
+        await uow.tenants.set_timezone(tz)
+    try:
+        day = tenant_today(tz, datetime.now(UTC)) - timedelta(days=40)
+        for at in (datetime.combine(day, time(23, 30), zone), datetime.combine(day + timedelta(days=1), time(0, 30), zone)):
+            await PgRunLog(sessions).record(acme["tenant"], _run(slug="gece-yarisi", started=at.astimezone(UTC)))
+        report = await AssistantHealthService(scope, 90, lambda: datetime.now(UTC)).report_for_tenant(
+            acme["tenant"], day, day, "gece-yarisi")
+        assert sum(a.runs for a in report.assistants) == sum(int(d["runs"]) for d in report.daily) == 1
+        assert [d["day"] for d in report.daily] == [day]
+
+        async with tenant_session(sessions, acme["tenant"]) as s:
+            repo, feedback = PgConversationRepository(s, acme["tenant"]), PgFeedbackRepository(s, acme["tenant"])
+            conv = await repo.create(acme["user"], GENERAL, "x")
+            locked = await repo.get(acme["user"], conv.id, lock=True)
+            await repo.append(locked, [StoredMessage(0, "user", "s"), StoredMessage(0, "assistant", "c")])
+            await feedback.upsert(acme["user"], conv.id, 1, GENERAL, FeedbackInput(1, None, None, False), None, None,
+                                  [])
+            today = tenant_today(tz, datetime.now(UTC))
+            bounds = day_bounds(today, today, tz)
+            sat = await feedback.satisfaction_by_slug("general-assistant", *bounds)
+            days = await feedback.ratings_daily("general-assistant", *bounds, timezone=tz)
+            assert (sat.up, sat.down) == (sum(d[1] for d in days), sum(d[2] for d in days)) and sat.up >= 1
+            assert {d[0] for d in days} == {today}
+            assert await repo.delete(acme["user"], conv.id)
+    finally:
+        async with scope(acme["tenant"]) as uow:
+            await uow.tenants.set_timezone(None)

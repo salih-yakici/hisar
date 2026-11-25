@@ -2,7 +2,7 @@
 kurum yöneticisinin gördüğü raporun aynısı (içerik yok)."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from apps.shared.views.assistant_health import (
     HealthReport,
@@ -47,8 +47,9 @@ class OpsHealthService:
                 int(r.get("liked") or 0), int(r.get("disliked") or 0)))
         return sorted(rows, key=ops_sort_key)
 
-    async def tenant_report(self, slug: str, days: int, today: date) -> HealthReport:
+    async def tenant_report(self, slug: str, days: int) -> HealthReport:
+        """Kurumun son `days` günü, kurumun bugününde biten (BK D3)."""
         entry = next((r for r in await self._directory.list() if r["slug"] == slug), None)
         if entry is None:
             raise AppError("tenant_not_found", 404, "Kurum bulunamadı")
-        return await self._health.report_for_tenant(entry["tenant_id"], today - timedelta(days=days - 1), today, today)
+        return await self._health.report_for_tenant(entry["tenant_id"], None, None, days=days)

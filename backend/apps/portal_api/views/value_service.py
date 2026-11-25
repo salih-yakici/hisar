@@ -5,10 +5,11 @@ kurumun girdiği değer, yoksa platformun önerilen varsayılanı (`value_minute
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date
 from uuid import UUID
 
 from apps.shared.views.assistant_health import name_of
+from apps.shared.views.days import Clock, day_bounds, tenant_today
 from apps.shared.views.ports import ViewScope, ViewUnit
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
@@ -61,26 +62,24 @@ class ValueReport:
     assistants: list[AssistantValue] = field(default_factory=list[AssistantValue])
 
 
-def _bounds(start: date, end: date) -> tuple[datetime, datetime]:
-    return datetime.combine(start, time.min, UTC), datetime.combine(end + timedelta(days=1), time.min, UTC)
-
-
 class ValueService:
-    def __init__(self, scope: ViewScope) -> None:
-        self._scope = scope
+    def __init__(self, scope: ViewScope, now: Clock) -> None:
+        self._scope, self._now = scope, now
 
-    async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> ValueReport:
+    async def report(self, actor: Principal, start: date | None, end: date | None) -> ValueReport:
+        """Gün, aralık ve "bugün" kurumun diliminde (BK D3)."""
         actor.require(Perm.ANALYTICS_VIEW)
-        start, end = clean_range(start, end, today)
-        prev_start, prev_end = previous_range(start, end)
         async with self._scope(actor.tenant_id) as uow:
+            tz = await uow.tenants.timezone()
+            start, end = clean_range(start, end, tenant_today(tz, self._now()))
+            prev_start, prev_end = previous_range(start, end)
             assistants = await uow.assistants.list()
             custom = await uow.assistants.value_minutes()
             default = (await uow.effective_limits())[Limit.VALUE_MINUTES_PER_RUN]
             ids = {a.slug: a.id for a in assistants}
             names = {a.slug: a.name for a in assistants}
-            current = await self._period(uow, start, end, ids, names, custom, default)
-            previous = await self._period(uow, prev_start, prev_end, ids, names, custom, default)
+            current = await self._period(uow, start, end, tz, ids, names, custom, default)
+            previous = await self._period(uow, prev_start, prev_end, tz, ids, names, custom, default)
         rows = sorted(current[1], key=lambda a: (-a.hours, -a.done, a.name))
         return ValueReport(start, end, default, current[0], previous[0], rows)
 
@@ -97,10 +96,10 @@ class ValueService:
                                    detail={"by": actor.subject, "minutes": minutes})
 
     @staticmethod
-    async def _period(uow: ViewUnit, start: date, end: date, ids: dict[str, UUID], names: dict[str, str],
+    async def _period(uow: ViewUnit, start: date, end: date, tz: str, ids: dict[str, UUID], names: dict[str, str],
                       custom: dict[UUID, int | None], default: int) -> tuple[Totals, list[AssistantValue]]:
-        runs = {r["assistant_slug"]: r for r in await uow.runs.value(start, end)}
-        s, e = _bounds(start, end)
+        runs = {r["assistant_slug"]: r for r in await uow.runs.value(start, end, timezone=tz)}
+        s, e = day_bounds(start, end, tz)
         writes, auto = await uow.actions.write_counts(s, e)
         writes = {slug.removeprefix("assistant:"): w for slug, w in writes.items()}
         ratings = await uow.feedback.counts_by_slug(s, e, {v: k for k, v in ids.items()})

@@ -7,6 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from apps.shared.views.assistant_health import BUILTIN_NAMES
+from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -46,16 +47,17 @@ class UsageService:
     """Kurum kullanım raporu (ADR-018, docs/03 › Kullanım). Harcama iş bilgisidir: owner/admin."""
 
     def __init__(self, scope: ViewScope, usage: UsageSource, keys: ApiKeyGateway,
-                 model_label: Callable[[str], str] = str) -> None:
+                 now: Clock, model_label: Callable[[str], str] = str) -> None:
         """`model_label`: LiteLLM geçmişindeki model adı → gösterilen ad (eski rol adları ve eski önekli adlar
         güncel ada). Harcama kurum fiyatıyla döner (liste × çarpan, ADR-030)."""
         self._scope, self._usage, self._keys = scope, usage, keys
-        self._label = model_label
+        self._label, self._now = model_label, now
 
-    async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> UsageReport:
+    async def report(self, actor: Principal, start: date | None, end: date | None) -> UsageReport:
+        """Günlük maliyet LiteLLM'in günleriyle (UTC; satıcı API'si dilim almıyor, docs/11); "bugün" kurumun."""
         actor.require(Perm.ANALYTICS_VIEW)
-        start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
+            start, end = clean_range(start, end, tenant_today(await uow.tenants.timezone(), self._now()))
             team = await uow.tenants.litellm_team()
             assistants = await uow.assistants.list()
             billing = await uow.billing.get()
@@ -83,15 +85,17 @@ class UsageService:
                            by_key(current, names, portal, embed), per_assistant,
                            billing.monthly_budget, round(month, 6), key_days(current, names, portal, embed))
 
-    async def users(self, actor: Principal, start: date | None, end: date | None, today: date) -> dict[str, Any]:
+    async def users(self, actor: Principal, start: date | None, end: date | None) -> dict[str, Any]:
         """Kişi başına kullanım (KK): portal sohbeti, önizleme ve görev koşuları; dönem toplamı, bu ayki token
         (bütçe çubuğu) ve yaklaşık harcama (dönemin sohbet modeli token fiyatıyla, kurum fiyatı). Silinmiş üyenin
         kimliği koşudan silinir (KVKK); kimliği üyelerde bulunmayan satırda e-posta boş döner."""
         actor.require(Perm.ANALYTICS_VIEW)
-        start, end = clean_range(start, end, today)
         async with self._scope(actor.tenant_id) as uow:
-            rows = await uow.runs.users(start, end, USERS_MAX)
-            month = await uow.runs.tokens_since(month_start(today, await uow.tenants.timezone()))
+            tz = await uow.tenants.timezone()
+            today = tenant_today(tz, self._now())
+            start, end = clean_range(start, end, today)
+            rows = await uow.runs.users(start, end, USERS_MAX, timezone=tz)
+            month = await uow.runs.tokens_since(month_start(today, tz))
             members = {u.subject: u for u in await uow.users.list()}
             limits = await uow.effective_limits()
             team = await uow.tenants.litellm_team()
@@ -112,11 +116,12 @@ class UsageService:
         return {"start": start, "end": end, "users": out, "members": len(members),
                 "monthly_tokens": limits[Limit.USER_MONTHLY_TOKENS], "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}
 
-    async def mine(self, actor: Principal, today: date) -> dict[str, Any]:
+    async def mine(self, actor: Principal) -> dict[str, Any]:
         """Kişinin kendi bu ayki kullanımı ve sınırı (KK; herkes kendini görür): sohbette uyarı için."""
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()
             limit = limits[Limit.USER_MONTHLY_TOKENS]
-            used = (await uow.runs.tokens_since(month_start(today, await uow.tenants.timezone()),
+            tz = await uow.tenants.timezone()
+            used = (await uow.runs.tokens_since(month_start(tenant_today(tz, self._now()), tz),
                                                 actor.subject)).get(actor.subject, 0) if limit > 0 else 0
         return {"month_tokens": used, "monthly_tokens": limit, "warn_pct": limits[Limit.USER_BUDGET_WARN_PCT]}

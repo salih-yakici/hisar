@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from apps.shared.views.assistant_health import name_of
+from apps.shared.views.days import Clock, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
@@ -48,19 +49,21 @@ class UsagePatterns:
 
 
 class UsagePatternsService:
-    def __init__(self, scope: ViewScope, retention_days: int) -> None:
-        self._scope, self._retention = scope, retention_days
+    def __init__(self, scope: ViewScope, retention_days: int, now: Clock) -> None:
+        self._scope, self._retention, self._now = scope, retention_days, now
 
-    async def report(self, actor: Principal, start: date | None, end: date | None, today: date,
+    async def report(self, actor: Principal, start: date | None, end: date | None,
                      slug: str | None = None) -> UsagePatterns:
         actor.require(Perm.ANALYTICS_VIEW)
-        start, end = clean_range(start, end, today)
-        start = max(start, today - timedelta(days=self._retention - 1))     # koşu özetinin saklama süresi
-        end = max(end, start)
         async with self._scope(actor.tenant_id) as uow:
+            tz = await uow.tenants.timezone()
+            today = tenant_today(tz, self._now())
+            start, end = clean_range(start, end, today)
+            start = max(start, today - timedelta(days=self._retention - 1))     # koşu özetinin saklama süresi
+            end = max(end, start)
             assistants = await uow.assistants.list()
-            activity = await uow.runs.activity(start, end, await uow.tenants.timezone(), slug)
-            channels = await uow.runs.channels_daily(start, end, slug)
+            activity = await uow.runs.activity(start, end, tz, slug)
+            channels = await uow.runs.channels_daily(start, end, slug, timezone=tz)
             enabled = await uow.questions.enabled()
             topics = await uow.questions.all_topics(TOPICS_MAX) if enabled else []
         names = {a.slug: a.name for a in assistants}

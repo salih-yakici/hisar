@@ -287,7 +287,7 @@ async def tenant_assistant_health(slug: str, days: int = 7, _: SessionData = Dep
     """Kurumun asistan sağlığı: kurum yöneticisinin Analitik'te gördüğü raporun aynısı (içerik yok)."""
     if days not in PERIODS:
         raise AppError("validation_error", 422, f"days {PERIODS} olmalı")
-    return health_report_out(await svc.tenant_report(slug, days, date.today()))
+    return health_report_out(await svc.tenant_report(slug, days))
 
 
 # --- kurum kısıtları (ADR-032 › 3b, docs/11) --------------------------------------------------------------

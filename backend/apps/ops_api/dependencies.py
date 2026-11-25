@@ -6,7 +6,8 @@ veritabanı rolü, operatör realm'i istemci sırrı. Müşteriye açık portal-
 """
 from __future__ import annotations
 
-from functools import lru_cache
+from datetime import UTC, datetime
+from functools import lru_cache, partial
 from uuid import UUID
 
 import httpx
@@ -268,7 +269,7 @@ def get_ops_health(request: Request) -> OpsHealthService:
     s, state = get_ops_settings(), request.app.state
     scope = _scope(state)
     return OpsHealthService(PgOpsDirectory(state.ops_engine),
-                            AssistantHealthService(scope, s.assistant_run_retention_days),
+                            AssistantHealthService(scope, s.assistant_run_retention_days, partial(datetime.now, UTC)),
                             HealthThresholds(s.ops_health_min_runs, s.ops_health_error_rate, s.ops_health_p95_ms,
                                              s.ops_health_not_found_rate))
 

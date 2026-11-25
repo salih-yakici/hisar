@@ -1,6 +1,7 @@
 """Operatör konsolu HTTP sözleşmesi (ADR-029, Y2): giriş rol + ikinci etken ister, işlemler CLI ile aynı
 sağlama servisinden geçer, denetim kaydında kişiye bağlı operatör görünür, müşteri portalında bu yollar yok."""
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -111,7 +112,7 @@ async def client(parts, monkeypatch):
     from apps.ops_api.views.health import OpsHealthService
     from apps.shared.views.assistant_health import HealthThresholds
     from apps.shared.views.assistant_health_service import AssistantHealthService
-    health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90), HealthThresholds())
+    health = OpsHealthService(FakeOpsDirectory(world, teams), AssistantHealthService(world, 90, lambda: CLOCK), HealthThresholds())
     from hisar_core.limits import load_defaults, load_hints
     from modules.platform.services.ops_limits import OpsLimitsService
     limits = OpsLimitsService(FakeOpsDirectory(world, teams), world, load_defaults(INFRA_DIR / "limits.toml"),
@@ -405,6 +406,11 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
         assert r.status_code == code, (model, payload, r.text)
 
 
+# Kurum raporunun saati (BK D3): kurum gününün ilk saati; UTC'de bir önceki gün. Beklenen gün zoneinfo ile hesaplanır.
+TENANT_TZ = "Europe/Istanbul"
+CLOCK = datetime.combine(date.today(), time(0, 30), ZoneInfo(TENANT_TZ)).astimezone(UTC)
+
+
 async def test_assistant_health_across_tenants_flags_and_tenant_report(client, parts):
     """ADR-032: eşik aşanlar önce; az koşuda işaret yok; kurum ayrıntısı kurum yöneticisinin raporuyla aynı."""
     world, _, idp, _ = parts
@@ -429,8 +435,14 @@ async def test_assistant_health_across_tenants_flags_and_tenant_report(client, p
     world.run_stats = {acme.id: {"per_assistant": [
         {"assistant_slug": "bozuk", "runs": 100, "answered": 80, "not_found": 0, "errors": 20, "avg_ms": 2000,
          "p95_ms": 9000, "avg_context_tokens": 3000, "windowed": 2}]}}
+    async with world(acme.id) as uow:
+        await uow.tenants.set_timezone(TENANT_TZ)
     report = (await client.get("/ops/tenants/acme/assistant-health")).json()
     assert report["assistants"][0]["errors"] == 20 and report["assistants"][0]["windowed"] == 2
+    # "Bugün" kurumun günü (sürecin UTC günü değil); 7 günlük pencere o günde biter
+    tenant_day = CLOCK.astimezone(ZoneInfo(TENANT_TZ)).date()
+    assert tenant_day != CLOCK.date()
+    assert (report["end"], report["start"]) == (tenant_day.isoformat(), (tenant_day - timedelta(days=6)).isoformat())
     assert (await client.get("/ops/tenants/yok/assistant-health")).status_code == 404
 
 

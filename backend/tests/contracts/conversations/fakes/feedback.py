@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from tests.contracts.core.fakes import now
 
@@ -53,12 +54,13 @@ class FakeFeedback:
         t = v["target"]
         return t.kind == "assistant" and t.id == assistant_id if assistant_id is not None else self._builtin(t, slug)
 
-    async def ratings_daily(self, slug, start, end, assistant_id=None):
+    async def ratings_daily(self, slug, start, end, assistant_id=None, *, timezone):
         days: dict = {}
         for v in self._alive().values():
             if start <= v["created_at"] < end and self._scoped(v, slug, assistant_id):
-                up, down = days.get(v["created_at"].date(), (0, 0))
-                days[v["created_at"].date()] = (up + (v["rating"] == 1), down + (v["rating"] == -1))
+                day = v["created_at"].astimezone(ZoneInfo(timezone)).date()
+                up, down = days.get(day, (0, 0))
+                days[day] = (up + (v["rating"] == 1), down + (v["rating"] == -1))
         return [(d, u, n) for d, (u, n) in sorted(days.items())]
 
     async def satisfaction_by_slug(self, slug, start, end):

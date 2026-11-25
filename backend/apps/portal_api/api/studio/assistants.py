@@ -287,4 +287,4 @@ async def insights(assistant_id: UUID, start: date | None = None, end: date | No
                    svc: AssistantInsightsService = Depends(get_assistant_insights_service)):
     """Asistan detayı (owner/admin): kullanım, sağlık, son kalite skorları, bağlantılar, soru konuları (ADR-033),
     memnuniyet sayıları (ADR-036)."""
-    return insights_out(await svc.insights(principal, assistant_id, start, end, date.today()))
+    return insights_out(await svc.insights(principal, assistant_id, start, end))

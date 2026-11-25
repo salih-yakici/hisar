@@ -111,15 +111,17 @@ class PgFeedbackRepository:
             out[slug] = (up + int(r.liked), down + int(r.disliked))
         return out
 
-    async def ratings_daily(self, slug: str, start: datetime, end: datetime,
-                            assistant_id: UUID | None = None) -> list[tuple[date, int, int]]:
-        """Bir asistanın günlük 👍 / 👎 sayıları: `assistant_id` kurum asistanı, yoksa `slug` yerleşik asistan."""
+    async def ratings_daily(self, slug: str, start: datetime, end: datetime, assistant_id: UUID | None = None, *,
+                            timezone: str) -> list[tuple[date, int, int]]:
+        """Bir asistanın günlük 👍 / 👎 sayıları: `assistant_id` kurum asistanı, yoksa `slug` yerleşik asistan. Gün
+        kurumun diliminde (BK D3)."""
         rows = await self._s.execute(text(f"""
-            SELECT (f.created_at AT TIME ZONE 'UTC')::date AS day, count(*) FILTER (WHERE f.rating = 1) AS up,
+            SELECT (f.created_at AT TIME ZONE :tz)::date AS day, count(*) FILTER (WHERE f.rating = 1) AS up,
                    count(*) FILTER (WHERE f.rating = -1) AS down
               FROM message_feedback f
              WHERE f.tenant_id = :t AND f.created_at >= :s AND f.created_at < :e AND {_scope(slug, assistant_id)}
-             GROUP BY 1 ORDER BY 1"""), {"t": self._t, "s": start, "e": end, "a": assistant_id})
+             GROUP BY 1 ORDER BY 1"""),
+            {"t": self._t, "s": start, "e": end, "a": assistant_id, "tz": timezone})
         return [(r.day, int(r.up), int(r.down)) for r in rows]
 
     async def satisfaction_by_slug(self, slug: str, start: datetime, end: datetime) -> Satisfaction:

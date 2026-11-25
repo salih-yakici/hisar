@@ -1,5 +1,8 @@
 """portal-api bağlaması — görünümler (K2) (M6 adım 6): servislerin somut kurulumu. Altyapı sağlayıcıları
 `apps/portal_api/dependencies.py`'de."""
+from datetime import UTC, datetime
+from functools import partial
+
 from fastapi import Depends
 
 from apps.portal_api.config import get_portal_settings
@@ -33,6 +36,9 @@ from modules.platform.ports import (
 from modules.sandbox.contract import SandboxFiles
 from modules.studio.adapters.avatar_svg import preset_svg
 
+# Görünümlerin saati (BK D3): kurumun bugünü bu andan, kurumun diliminde
+NOW = partial(datetime.now, UTC)
+
 
 def get_embed_service(
     scope: PgTenantScope = Depends(get_scope),
@@ -55,28 +61,28 @@ def get_usage_service(
     usage: UsageSource = Depends(get_usage_source),
     keys: ApiKeyGateway = Depends(get_api_key_gateway),
 ) -> UsageService:
-    return UsageService(scope, usage, keys, usage_model_label(get_model_catalog()))
+    return UsageService(scope, usage, keys, NOW, usage_model_label(get_model_catalog()))
 
 
 def get_value_service(scope: PgTenantScope = Depends(get_scope)) -> ValueService:
     """Değer raporu (KK-C)."""
-    return ValueService(scope)
+    return ValueService(scope, NOW)
 
 
 def get_assistant_insights_service(scope: PgTenantScope = Depends(get_scope),
                                    usage: UsageSource = Depends(get_usage_source)) -> AssistantInsightsService:
-    return AssistantInsightsService(scope, usage,
-                                    AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days))
+    health = AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days, NOW)
+    return AssistantInsightsService(scope, usage, health, NOW)
 
 
 def get_usage_patterns_service(scope: PgTenantScope = Depends(get_scope)) -> UsagePatternsService:
     """Analitik genel bakış desenleri (yeniden tasarım)."""
-    return UsagePatternsService(scope, get_portal_settings().assistant_run_retention_days)
+    return UsagePatternsService(scope, get_portal_settings().assistant_run_retention_days, NOW)
 
 
 def get_assistant_health_service(scope: PgTenantScope = Depends(get_scope)) -> AssistantHealthService:
-    return AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days)
+    return AssistantHealthService(scope, get_portal_settings().assistant_run_retention_days, NOW)
 
 
 def get_run_trace_service(scope: PgTenantScope = Depends(get_scope)) -> RunTraceService:
-    return RunTraceService(scope, get_portal_settings().assistant_run_retention_days)
+    return RunTraceService(scope, get_portal_settings().assistant_run_retention_days, NOW)

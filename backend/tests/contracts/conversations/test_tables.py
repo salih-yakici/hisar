@@ -7,12 +7,13 @@ Kullanıcı tarafı — portal görünümleri (asistan sağlığı, asistan içg
   asistanına, gerisi (genel sohbet ve eşlemede olmayan asistan) genel asistana; zaman aralığı yarı açık;
 - `satisfaction` kurum asistanının sayıları ve bekleyen aday sayısı; `satisfaction_by_slug` yerleşik asistanın
   (doküman / genel) sayıları; `ratings_daily` günlük sayılar (kurum asistanı kimliğiyle, yerleşikte kısa adla; kurum
-  asistanının kısa adı kimliksiz bir şey saymaz); olumsuzda nedenler sayılır; `pending_candidates` kurumun tamamı;
+  asistanının kısa adı kimliksiz bir şey saymaz; gün kurumun diliminde, BK D3); olumsuzda nedenler sayılır; `pending_candidates` kurumun tamamı;
 - `target_ids` konuşma ve geri bildirimlerin işaret ettiği (asistan, koleksiyon) kimlikleri; hepsi kurum başına.
 """
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -34,6 +35,11 @@ async def _rate(side, actor, conversation, seq, rating, reason=None, share=False
                                   "Cevap" if share else None, [])
 
 
+def _day(tz: str):
+    """Geri bildirimin (az önce yazıldı) kurumun dilimindeki günü; beklenen gün testte zoneinfo ile hesaplanır."""
+    return datetime.now(UTC).astimezone(ZoneInfo(tz)).date()
+
+
 async def test_feedback_counts(side):
     two = (("Bir", "Bir cevap"), ("İki", "İki cevap"))
     async with made(side) as m, made_assistants(side) as ma:
@@ -53,7 +59,7 @@ async def test_feedback_counts(side):
         await _rate(side, other, theirs, 1, -1, "other", share=False)
 
         start, end = datetime.now(UTC) - timedelta(days=1), datetime.now(UTC) + timedelta(days=1)
-        today = datetime.now(UTC).date()
+        utc = "UTC"
         async with side.scope(side.acme) as uow:
             f = uow.feedback
             assert await f.counts_by_slug(start, end, {a.id: a.slug}) == {
@@ -65,9 +71,12 @@ async def test_feedback_counts(side):
                 1, 1, {"bad_source": 1}, 0)
             assert await f.satisfaction_by_slug("general-assistant", start, end) == Satisfaction(1, 0, {}, 0)
             assert await f.satisfaction_by_slug(a.slug, start, end) == Satisfaction(0, 0, {}, 0)
-            assert await f.ratings_daily(a.slug, start, end, a.id) == [(today, 1, 1)]
-            assert await f.ratings_daily("document-assistant", start, end) == [(today, 1, 1)]
-            assert await f.ratings_daily(a.slug, start, end) == []                     # kimliksiz kurum asistanı
+            assert await f.ratings_daily(a.slug, start, end, a.id, timezone=utc) == [(_day(utc), 1, 1)]
+            assert await f.ratings_daily("document-assistant", start, end, timezone=utc) == [(_day(utc), 1, 1)]
+            assert await f.ratings_daily(a.slug, start, end, timezone=utc) == []       # kimliksiz kurum asistanı
+            # Gün kurumun diliminde: UTC+14 ve UTC−11'den en az birinin günü her an UTC gününden farklıdır
+            for tz in ("Pacific/Kiritimati", "Pacific/Pago_Pago"):
+                assert await f.ratings_daily(a.slug, start, end, a.id, timezone=tz) == [(_day(tz), 1, 1)]
             assert await f.pending_candidates() == 2
 
             assistants, collections = await uow.feedback.target_ids()

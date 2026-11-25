@@ -212,6 +212,11 @@ kurumun saat dilimiyle, değerlendirme anında okunan dilimle hesaplanır. Dilim
 dilimin sınırına göre kayar; değişiklik pratikte bir sonraki gün / ay sınırından etkilidir (geçmiş sayım yeniden
 yazılmaz, telafi yok). Görevlerin cron kayıtları değişiklikte yeni dilimle yeniden kurulur.
 
+**Analitik raporların günü (BK D3):** Analitik raporlarında (asistan sağlığı, içgörü, değer, kullanım örüntüleri, koşu
+listesi, kişi kırılımı; operatörün kurum ayrıntısı) gün sınırı, aralık sınırı ve "bugün" kurumun saat dilimindendir;
+aynı rapordaki toplamlar günlük dökümle tutar. İstisna: kullanım raporunun günlük maliyeti LiteLLM'in günleriyle (UTC)
+gelir, satıcı API'si dilim almaz.
+
 **Kurum değiştirir (OT O4 §10, ADR-076 eki):** kademe 3 (`task_autonomy_*`), kademe 4 (`task_full_*`, bayrak hariç) ve
 koruma (`task_failures_to_pause`, `task_auto_writes_per_run`, `task_auto_writes_per_day`, `task_auto_dedupe_h`,
 `task_auto_failures_to_lower`, `task_memory_items`) ve görev sonucu e-postası (`task_result_email`, TB3) anahtarlarını

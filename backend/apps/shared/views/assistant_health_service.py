@@ -2,7 +2,7 @@
 bağlı sistem (MCP) başarısı ve son hatalar. Kullanım raporu gibi owner/admin; içerik yok."""
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from uuid import UUID
 
 from apps.shared.views.assistant_health import (
@@ -15,6 +15,7 @@ from apps.shared.views.assistant_health import (
     Reliability,
     name_of,
 )
+from apps.shared.views.days import Clock, day_bounds, tenant_today
 from apps.shared.views.ports import ViewScope
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
@@ -22,33 +23,36 @@ from modules.platform.contract import clean_range
 
 
 class AssistantHealthService:
-    def __init__(self, scope: ViewScope, retention_days: int) -> None:
-        self._scope, self._retention = scope, retention_days
+    def __init__(self, scope: ViewScope, retention_days: int, now: Clock) -> None:
+        self._scope, self._retention, self._now = scope, retention_days, now
 
-    async def report(self, actor: Principal, start: date | None, end: date | None, today: date) -> HealthReport:
+    async def report(self, actor: Principal, start: date | None, end: date | None) -> HealthReport:
         actor.require(Perm.ANALYTICS_VIEW)
-        return await self.report_for_tenant(actor.tenant_id, start, end, today)
+        return await self.report_for_tenant(actor.tenant_id, start, end)
 
-    async def report_for_tenant(self, tenant_id: UUID, start: date | None, end: date | None, today: date,
-                                slug: str | None = None) -> HealthReport:
-        """Yetki çağıranda: kurum yöneticisi (`report`) ya da operatör konsolu (ops-api, ADR-032). İçerik yok."""
-        start, end = clean_range(start, end, today)
-        start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
-        end = max(end, start)
+    async def report_for_tenant(self, tenant_id: UUID, start: date | None, end: date | None,
+                                slug: str | None = None, *, days: int | None = None) -> HealthReport:
+        """Yetki çağıranda: kurum yöneticisi (`report`) ya da operatör konsolu (ops-api, ADR-032). İçerik yok. Gün,
+        aralık ve "bugün" kurumun diliminde (BK D3); `days`: kurumun bugününde biten son N gün (operatör)."""
         async with self._scope(tenant_id) as uow:
+            tz = await uow.tenants.timezone()
+            today = tenant_today(tz, self._now())
+            if days is not None:
+                start, end = today - timedelta(days=days - 1), today
+            start, end = clean_range(start, end, today)
+            start = max(start, today - timedelta(days=self._retention - 1))     # saklama süresinden eskisi yok
+            end = max(end, start)
             assistants = await uow.assistants.list()
             names = {a.slug: a.name for a in assistants}
-            rows = await uow.runs.per_assistant(start, end, slug)
-            categories = await uow.runs.errors_by_category(start, end, slug)
-            guards = await uow.runs.guard_blocks(start, end, slug)
-            reliability = await uow.runs.reliability(start, end, slug)
-            connections = await uow.runs.connections(start, end, slug)
-            recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug)
-            daily = await uow.runs.daily(start, end, slug)
+            rows = await uow.runs.per_assistant(start, end, slug, timezone=tz)
+            categories = await uow.runs.errors_by_category(start, end, slug, timezone=tz)
+            guards = await uow.runs.guard_blocks(start, end, slug, timezone=tz)
+            reliability = await uow.runs.reliability(start, end, slug, timezone=tz)
+            connections = await uow.runs.connections(start, end, slug, timezone=tz)
+            recent = await uow.runs.recent_errors(start, end, RECENT_ERRORS, slug, timezone=tz)
+            daily = await uow.runs.daily(start, end, slug, timezone=tz)
             pending = await uow.feedback.pending_candidates()
-            day = datetime.min.time()
-            ratings = await uow.feedback.counts_by_slug(datetime.combine(start, day, UTC),
-                                                        datetime.combine(end + timedelta(days=1), day, UTC),
+            ratings = await uow.feedback.counts_by_slug(*day_bounds(start, end, tz),
                                                         {a.id: a.slug for a in assistants})
         by_cat: dict[str, dict[str, int]] = {}
         for c in categories:
