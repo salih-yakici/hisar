@@ -2,25 +2,24 @@
 yükleme (gerçek ayrıştırıcı, parçalayıcı, gömme). Canlı veritabanına dokunmaz."""
 from __future__ import annotations
 
+import asyncio
 import secrets
 import subprocess
-import sys
 import uuid
 from pathlib import Path
 
+import httpx
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker
+from testcontainers.community.postgres import PostgresContainer
+
+from hisar_core.db import make_engine, tenant_session
+from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
+from modules.knowledge.adapters.pg_vector_index import _vector
+
 EVALS = Path(__file__).resolve().parent
 BACKEND = EVALS.parent / "backend"
-sys.path.insert(0, str(BACKEND))
-
-import httpx  # noqa: E402
-from sqlalchemy import text  # noqa: E402
-from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
-from testcontainers.community.postgres import PostgresContainer  # noqa: E402
-
-from hisar_core.db import make_engine, tenant_session  # noqa: E402
-from modules.inference.adapters.litellm_embeddings import LiteLLMEmbeddings  # noqa: E402
-from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader  # noqa: E402
-from modules.knowledge.adapters.pg_vector_index import _vector  # noqa: E402
 
 READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
 
@@ -104,8 +103,8 @@ async def ingest(owner_url: str, http: httpx.AsyncClient, key: str, dims: int,
                         {"t": tenant})
         await s.execute(text("INSERT INTO collections (id, tenant_id, name) VALUES (:c, :t, 'Derlem')"),
                         {"c": collection, "t": tenant})
-        # tek seferlik ölçüm betiği: derlem listesi küçük, olay döngüsünü bekletmesi önemsiz
-        for path in files if files is not None else sorted(corpus.glob("*.md")):  # noqa: ASYNC240
+        paths = files if files is not None else await asyncio.to_thread(lambda: sorted(corpus.glob("*.md")))
+        for path in paths:
             doc = uuid.uuid4()
             with path.open("rb") as fh:
                 doc_type = READER.detect(path.name, fh)

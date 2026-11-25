@@ -11,21 +11,18 @@ import asyncio
 import re
 import sys
 import uuid
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import engine_bench
+import httpx
+import run_eval
+from langgraph.store.memory import InMemoryStore
+
+from apps.agent_service.dependencies import assistant_namespace, input_budget, user_namespace
+from modules.inference.adapters.toml_catalog import catalog
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
-
-import engine_bench  # noqa: E402
-import httpx  # noqa: E402
-import run_eval  # noqa: E402
-from langgraph.store.memory import InMemoryStore  # noqa: E402
-
-from apps.agent_service.dependencies import assistant_namespace, input_budget, user_namespace  # noqa: E402
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = "Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver."
 PREFERENCE = "Bundan sonra bana raporları hep madde madde ve en çok beş maddeyle yaz, bunu hatırla."
@@ -103,7 +100,7 @@ async def run_once(http, key: str, model: str, context: int, embed_model: str) -
 
 
 def report(all_rows: list[list[dict]], model: str) -> str:
-    lines = [f"# Bellek ölçümü (AM5) — {date.today().isoformat()}", "",
+    lines = [f"# Bellek ölçümü (AM5) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`. Tekrar {len(all_rows)}.", "", "| Senaryo | Geçti | Ayrıntı (tekrar başına) |",
              "|---|---|---|"]
     for sid in dict.fromkeys(r["id"] for rows in all_rows for r in rows):
@@ -146,7 +143,7 @@ async def main() -> int:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                             json={"keys": [token]})
     run_eval.REPORTS.mkdir(exist_ok=True)
-    out = run_eval.REPORTS / f"{date.today().isoformat()}-patterns-memory.md"
+    out = run_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-memory.md"
     out.write_text(report(results, model), encoding="utf-8")
     print(out)
     return 0

@@ -30,7 +30,9 @@ teşekkür, biçim isteği, genel yazma) arama yok, kaynak yok, sabit "bulunamad
 satırı). Genel başarı sohbet senaryoları hariç hesaplanır; "Kapsam dışında uydurmama" yalnızca reddi ölçer, arama şartı
 "Aramadan cevap" satırındadır.
 Asistanın arama kipi (`auto` / `routed` / `always`) portalda seçilir; ölçümler arasında TL değiştirip yayınlar (RM K7)
-ve koşuya etiket olarak verilir: `run_eval.py hr-policy --mode routed` (rapor adı `<tarih>-<şablon>-<kip>.md`).
+ve koşuya etiket olarak verilir: `cd backend && PYTHONPATH=.:../evals uv run python ../evals/assistants/run_eval.py hr-policy
+--mode routed` (rapor adı `<tarih>-<şablon>-<kip>.md`; `make` dışında içe aktarma yolu `PYTHONPATH`'le verilir, infra/Makefile
+`EVAL_PY`).
 Etiket yoksa kip `always` sayılır, sohbet kapısı kapanır ve rapora uyarı satırı girer (TL 2026-11-24).
 Kipin kendisi, yönlendiricinin `reason` dağılımı ve şablon talimatı ekseni bileşen yolunda ölçülür:
 `evals/patterns/run_retrieval.py` (gerçek motor, sahte arama; set `evals/patterns/scenarios_retrieval.yaml`,

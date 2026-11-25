@@ -37,8 +37,8 @@ def env(name: str, default: str | None = None) -> str | None:
 
 def run_name(label: str) -> str:
     """Koşunun Langfuse'taki adı: aynı gün ikinci koşu ayrı koşu olur (dakika damgası)."""
-    from datetime import datetime
-    return f"{datetime.now().strftime('%Y-%m-%dT%H%M')}-{label}"
+    from datetime import UTC, datetime
+    return f"{datetime.now(UTC).strftime('%Y-%m-%dT%H%M')}-{label}"
 
 
 @dataclass

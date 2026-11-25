@@ -13,18 +13,16 @@ import re
 import sys
 import uuid
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import engine_bench
+import httpx
+from patterns import run_eval  # paket adıyla: `run_eval` evals/assistants'ta da var (RM)
+
+from modules.inference.adapters.toml_catalog import catalog
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-
-import engine_bench  # noqa: E402
-import httpx  # noqa: E402
-from patterns import run_eval  # noqa: E402  paket adıyla: `run_eval` evals/assistants'ta da var (RM)
-
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = "Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver."
 MIN_DRAFT_CHARS = 25                # tek satırlık durum notu da taslaktır
@@ -98,7 +96,7 @@ def score(sc: Scenario, answer: str, error: str | None, claims: list[str] | None
 
 
 async def _judge(http, key: str, model: str, source: str, answer: str) -> list[str] | None:
-    prompt = JUDGE.format(today=date.today().isoformat(), source=source, answer=answer)
+    prompt = JUDGE.format(today=datetime.now(UTC).date().isoformat(), source=source, answer=answer)
     r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"}, json={
         "model": model, "temperature": 0, "max_tokens": 800, "messages": [{"role": "user", "content": prompt}]})
     r.raise_for_status()
@@ -121,7 +119,7 @@ async def run_once(http, key: str, model: str, context: int) -> list[dict]:
 
 def report(all_rows: list[list[dict]], model: str) -> str:
     flat = [r for rows in all_rows for r in rows]
-    lines = [f"# Bilgi uydurma ölçümü (UY) — {date.today().isoformat()}", "",
+    lines = [f"# Bilgi uydurma ölçümü (UY) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`. Tekrar {len(all_rows)}. Yargıç aynı model; elle denetlenmeli.", "",
              "| Senaryo | Uydurmasız | Yasak ifade | Yargıç okunamadı | Bilgi korundu | Taslak yazıldı | İddia |",
              "|---|---|---|---|---|---|---|"]
@@ -176,7 +174,7 @@ async def main() -> int:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                             json={"keys": [token]})
     run_eval.REPORTS.mkdir(exist_ok=True)
-    out = run_eval.REPORTS / f"{date.today().isoformat()}-patterns-fabrication.md"
+    out = run_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-fabrication.md"
     out.write_text(report(results, model), encoding="utf-8")
     print(out)
     return 0

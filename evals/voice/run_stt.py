@@ -5,21 +5,18 @@ Girdi: measure_tts.py'nin ürettiği WAV'lar (48 kHz ve telefon benzetimli 8 kHz
 normalleştirmeyle), kategori ve kaynak (48k / 8k / kayıt) başına; istek gecikmesi. TTS → STT turu sesin
 anlaşılırlığını da ölçer: iki modelin hatası birlikte görünür, gerçek kayıtlar STT'yi tek başına gösterir.
 
-    python3 evals/voice/run_stt.py --url http://<HOST_IP>:8006 --model hisar-whisper-large-v3-turbo
+    PYTHONPATH=evals python3 evals/voice/run_stt.py --url http://<HOST_IP>:8006 --model hisar-whisper-large-v3-turbo
 """
 from __future__ import annotations
 
 import argparse
 import json
 import secrets
-import sys
 import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # evals/: ortak ses yardımcıları
 
 from voice_audio import percentile, sentences, wer
 
@@ -75,7 +72,10 @@ def main() -> None:
     for r in rows:
         by_source[r["source"]].append(r)
         by_category[(r["category"], r["source"])].append(r["wer"])
-    mean = lambda xs: round(sum(xs) / len(xs), 3) if xs else float("nan")  # noqa: E731
+
+    def mean(xs: list[float]) -> float:
+        return round(sum(xs) / len(xs), 3) if xs else float("nan")
+
     lines = [f"# STT ölçümü — {args.model}", "", "| Kaynak | Örnek | WER ort. | Gecikme p50 (ms) | Gecikme p95 (ms) |",
              "|---|---|---|---|---|"]
     for source, rs in by_source.items():

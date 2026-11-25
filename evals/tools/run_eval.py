@@ -9,17 +9,16 @@ import asyncio
 import json
 import math
 import sys
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
+
+import harness
+from apps.ingest_worker.config import IngestSettings
+from modules.connections.contract import tool_text
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-
-import httpx  # noqa: E402
-
-import harness  # noqa: E402
-from apps.ingest_worker.config import IngestSettings  # noqa: E402
-from modules.connections.contract import tool_text  # noqa: E402
 
 KS = (1, 3, 8)
 THRESHOLD = 0.30           # tool_select_min_score varsayılanı (yüzde 30)
@@ -62,7 +61,7 @@ async def main() -> int:
             misses.append(f"- “{q['q']}” → beklenen `{q['tool']}` {rank}. sırada (benzerlik {score:.2f}); "
                           f"ilk: `{names[0]}`")
     n = len(questions)
-    lines = [f"# Araç seçimi ölçümü — {date.today().isoformat()}", "",
+    lines = [f"# Araç seçimi ölçümü — {datetime.now(UTC).date().isoformat()}", "",
              f"Katalog: {len(catalog)} sistem, {len(tools)} araç · {n} soru · gömme `{model}` (kosinüs).", "",
              "| Ölçü | Değer |", "|---|---|",
              *[f"| Recall@{k} | {hits[k] / n:.2f} ({hits[k]}/{n}) |" for k in KS],
@@ -71,7 +70,7 @@ async def main() -> int:
     lines += ["## İlk 8'de olmayanlar (`search_tools` ile bulunması gerekenler)", "", *(misses or ["- yok"]), ""]
     report = "\n".join(lines)
     print(report)
-    out = HERE.parent / "reports" / f"{date.today().isoformat()}-arac-secimi.md"
+    out = HERE.parent / "reports" / f"{datetime.now(UTC).date().isoformat()}-arac-secimi.md"
     out.write_text(report, encoding="utf-8")
     print(f"\nRapor: {out.relative_to(HERE.parent.parent)}")
     return 0

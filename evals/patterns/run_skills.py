@@ -9,20 +9,17 @@ import argparse
 import asyncio
 import sys
 import uuid
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import engine_bench
+import httpx
+import run_eval
+
+from modules.inference.adapters.toml_catalog import catalog
+from modules.studio.contract import Skill
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
-
-import engine_bench  # noqa: E402
-import httpx  # noqa: E402
-import run_eval  # noqa: E402
-
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
-from modules.studio.contract import Skill  # noqa: E402
 
 ASSISTANT = "Sen kurumun BT asistanısın. Kısa ve net cevap ver. İşe uygun skill varsa önce onu yükle."
 TOPICS = {
@@ -86,7 +83,7 @@ async def run_once(http, key: str, model: str, context: int, selected: tuple[str
 
 
 def report(many: list[list[dict]], few: list[list[dict]], model: str) -> str:
-    lines = [f"# Skill seçimi ölçümü (KA) — {date.today().isoformat()}", "",
+    lines = [f"# Skill seçimi ölçümü (KA) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`. Tekrar {len(many)}.", "",
              "| Asistan | Doğru | Ortalama jeton | Hata |", "|---|---|---|---|"]
     for label, runs in ((f"{len(SKILLS)} skill", many), (f"{len(FEW)} skill", few)):
@@ -127,7 +124,7 @@ async def main() -> int:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                             json={"keys": [token]})
     run_eval.REPORTS.mkdir(exist_ok=True)
-    out = run_eval.REPORTS / f"{date.today().isoformat()}-patterns-skills.md"
+    out = run_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-skills.md"
     out.write_text(report(many, few, model), encoding="utf-8")
     print(out)
     return 0

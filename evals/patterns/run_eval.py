@@ -21,25 +21,23 @@ import sys
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-
-import engine_bench  # noqa: E402
-import experiments  # noqa: E402
-import httpx  # noqa: E402
-import yaml  # noqa: E402
-from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
-from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
+import engine_bench
+import experiments
+import httpx
+import yaml
+from langchain_core.messages import AIMessage, HumanMessage
+from langgraph.checkpoint.memory import InMemorySaver
 
 # bağlama noktası (H20 adım 9, AM1): ürünün ajanı ve bağlam bütçesi hesabı
-from apps.agent_service.dependencies import build_harness_agent, input_budget  # noqa: E402
-from hisar_core.config import CoreSettings  # noqa: E402
-from hisar_core.errors import AppError  # noqa: E402
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
+from apps.agent_service.dependencies import build_harness_agent, input_budget
+from hisar_core.config import CoreSettings
+from hisar_core.errors import AppError
+from modules.inference.adapters.toml_catalog import catalog
+
+HERE = Path(__file__).resolve().parent
 
 REPORTS = HERE.parent / "reports"
 LIMITS = HERE.parents[1] / "infra" / "limits.toml"
@@ -312,7 +310,7 @@ def _rate(rows: list[dict], key: str) -> str:
 
 def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: str, room: int, repeats: int,
            elapsed: float, path: str = "base") -> str:
-    lines = [f"# İş biçimi ölçümü (AM1) — {date.today().isoformat()}", "",
+    lines = [f"# İş biçimi ölçümü (AM1) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}` (strong). Yol: {path}. Bağlam bütçesi {room} jeton, tur sınırı "
              f"{MAX_TURNS}, tekrar {repeats}. Süre: {elapsed / 60:.1f} dk.", "",
              "| Biçim | Geçti | Sıra doğru | Yasak araç | Eksik araç | Eksik bilgi | Ort. adım | Ort. jeton "
@@ -458,7 +456,7 @@ async def main() -> int:
                             json={"keys": [token]})
     elapsed = time.perf_counter() - started
     REPORTS.mkdir(exist_ok=True)
-    out = REPORTS / f"{date.today().isoformat()}-patterns-{args.path}.md"
+    out = REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-{args.path}.md"
     out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path), encoding="utf-8")
     print(out)
     return 0

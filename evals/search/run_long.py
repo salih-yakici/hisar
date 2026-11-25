@@ -8,7 +8,7 @@
 
     cd infra && make eval-long                       # ikisi (make up + SYSTEM_INGEST_KEY gerekir)
     RERANK_URL=http://127.0.0.1:8004 make eval-long  # + yeniden sıralama (RR; make gpu-tunnel)
-    cd backend && uv run python ../evals/search/run_long.py --yalniz-parcalama
+    cd backend && PYTHONPATH=.:../evals uv run python ../evals/search/run_long.py --yalniz-parcalama
 """
 from __future__ import annotations
 
@@ -22,11 +22,10 @@ import sys
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
+import harness
+from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader
 
-import harness  # noqa: E402
-from modules.knowledge.adapters.parsing_document_reader import ParsingDocumentReader  # noqa: E402
+HERE = Path(__file__).resolve().parent
 
 READER = ParsingDocumentReader()     # üretimdeki tür tanıma + ayrıştırma + parçalama (knowledge adaptörü)
 

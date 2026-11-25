@@ -18,17 +18,16 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
+from sqlalchemy.ext.asyncio import async_sessionmaker
+
+import harness
+from apps.ingest_worker.config import IngestSettings
+from apps.rag_service.config import RagSettings
+from apps.rag_service.dependencies import eval_search
+from hisar_core.db import make_engine
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-
-import httpx  # noqa: E402
-from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
-
-import harness  # noqa: E402
-from apps.ingest_worker.config import IngestSettings  # noqa: E402
-from apps.rag_service.config import RagSettings  # noqa: E402
-from apps.rag_service.dependencies import eval_search  # noqa: E402
-from hisar_core.db import make_engine  # noqa: E402
 
 TOP_K = 8
 CONFIGS = {

@@ -17,21 +17,19 @@ import operator
 import sys
 import time
 import uuid
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import experiments
+import httpx
+from langchain_core.messages import AIMessage, HumanMessage
+
+from apps.agent_service.dependencies import build_harness_agent  # bağlama noktası (H20 adım 9)
+from hisar_core.config import CoreSettings
+from hisar_core.errors import AppError
+from modules.inference.adapters.toml_catalog import catalog
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-
-sys.path.insert(0, str(HERE.parent))
-import experiments  # noqa: E402
-import httpx  # noqa: E402
-from langchain_core.messages import AIMessage, HumanMessage  # noqa: E402
-
-from apps.agent_service.dependencies import build_harness_agent  # noqa: E402 — bağlama noktası (H20 adım 9)
-from hisar_core.config import CoreSettings  # noqa: E402
-from hisar_core.errors import AppError  # noqa: E402
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 SYSTEM = (HERE.parents[1] / "catalog" / "harness" / "system.md").read_text(encoding="utf-8")
@@ -167,7 +165,7 @@ def _rate(rows: list[dict], key: str) -> str:
 def report(rows: list[dict], strong: str, fallback: str | None, repeats: int, elapsed: float) -> str:
     modes = [("Korumasız (H10 öncesi)", [r for r in rows if not r["protected"]]),
              ("Korumalı (yeniden deneme + yedek)", [r for r in rows if r["protected"]])]
-    lines = [f"# Harness güvenilirlik ölçümü — {date.today().isoformat()}", "",
+    lines = [f"# Harness güvenilirlik ölçümü — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{strong}` (strong), yedek: `{fallback or 'yok'}`. Soru: {len(rows) // (2 * repeats)} × "
              f"{repeats} tekrar × 2 kip. Tur sınırı {MAX_TURNS}. Süre: {elapsed / 60:.1f} dk.", "",
              "| Ölçüt | " + " | ".join(m for m, _ in modes) + " |", "|---|---|---|"]
@@ -251,7 +249,7 @@ async def main() -> int:
                             json={"keys": [token]})
     elapsed = time.perf_counter() - started
     REPORTS.mkdir(exist_ok=True)
-    out = REPORTS / f"{date.today().isoformat()}-harness"
+    out = REPORTS / f"{datetime.now(UTC).date().isoformat()}-harness"
     out.with_suffix(".md").write_text(report(rows, strong, fallback, args.r, elapsed), encoding="utf-8")
     print(out.with_suffix(".md"))
     return 0

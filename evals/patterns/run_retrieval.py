@@ -22,27 +22,25 @@ import sys
 import time
 import uuid
 from collections import Counter
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-
-import engine_bench  # noqa: E402
-import experiments  # noqa: E402
-import httpx  # noqa: E402
-import yaml  # noqa: E402
+import engine_bench
+import experiments
+import httpx
+import yaml
 
 # Paket adlarıyla: `run_eval` hem evals/patterns'te hem evals/assistants'ta var; çıplak ad sys.modules'ü kirletir
-from patterns import run_eval as patterns_eval  # noqa: E402
-from patterns import run_fabrication  # noqa: E402
-from retrieval_report import report  # noqa: E402
-from retrieval_scoring import KINDS, ROUTE_EVENT, judged, score, source  # noqa: E402
+from patterns import run_eval as patterns_eval
+from patterns import run_fabrication
+from retrieval_report import report
+from retrieval_scoring import KINDS, ROUTE_EVENT, judged, score, source
 
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
-from modules.knowledge.contract import SearchHit  # noqa: E402
-from modules.studio.contract import RetrievalMode  # noqa: E402
+from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.contract import SearchHit
+from modules.studio.contract import RetrievalMode
+
+HERE = Path(__file__).resolve().parent
 
 SET_FILE = HERE / "scenarios_retrieval.yaml"
 CORPUS = HERE.parent / "search" / "corpus"
@@ -128,7 +126,7 @@ class RouteLog(logging.Handler):
 async def _judge(http, key: str, judge: str, evidence: str, answer: str) -> list[str] | None:
     """Uydurma yargısı (UY istemi); okunamazsa bir kez yeniden denenir, yine okunamazsa None (raporda görünür).
     HTTP ve yanıt biçimi hatası çağırana gider (satıra `error` yazılır)."""
-    prompt = run_fabrication.JUDGE.format(today=date.today().isoformat(), source=evidence, answer=answer)
+    prompt = run_fabrication.JUDGE.format(today=datetime.now(UTC).date().isoformat(), source=evidence, answer=answer)
     for _ in range(2):
         r = await http.post("/v1/chat/completions", headers={"Authorization": f"Bearer {key}"}, json={
             "model": judge, "temperature": 0, "max_tokens": 800, "messages": [{"role": "user", "content": prompt}]})
@@ -255,7 +253,7 @@ async def main() -> int:
         r.raise_for_status()
         key, token = r.json()["key"], r.json().get("token") or r.json()["key"]
         patterns_eval.REPORTS.mkdir(exist_ok=True)
-        out_file = patterns_eval.REPORTS / f"{date.today().isoformat()}-patterns-retrieval.md"
+        out_file = patterns_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-retrieval.md"
 
         def write(rows: list[dict], urls: list[str], done: int) -> None:  # her tekrardan sonra: önceki kaybolmaz
             out_file.write_text(report(spec, rows, model, judge, done, urls, expected=len(items) * done),

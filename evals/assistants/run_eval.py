@@ -5,7 +5,8 @@
 
     cd infra && make eval-setup s=<kurum> t=hr-policy          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
     cd infra && make eval-assistant t=hr-policy [n=5]          # n: ilk n senaryo (hızlı deneme)
-    cd ../backend && uv run python ../evals/assistants/run_eval.py hr-policy --mode routed   # kip etiketi (RM K7)
+    # kip etiketi (RM K7); make dışında içe aktarma yolu PYTHONPATH'le (infra/Makefile EVAL_PY):
+    cd ../backend && PYTHONPATH=.:../evals uv run python ../evals/assistants/run_eval.py hr-policy --mode routed
     cd infra && make eval-setup s=<kurum> t=hr-policy rm=1     # kurulumu sil
 
 Harcama kurumun takımına yazılır (müşterinin gördüğü gibi).
@@ -18,15 +19,13 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
 
+import experiments
 import httpx
 import yaml
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import experiments
 from experiments import env
 
 HERE = Path(__file__).resolve().parent
@@ -131,7 +130,7 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
     chat = by_kind.get("chat", [])
     grounded = [r for r in results if r["kind"] in SEARCH_KINDS]
     summary = {
-        "template": template, "date": date.today().isoformat(), "scenarios": n, "passed": passed,
+        "template": template, "date": datetime.now(UTC).date().isoformat(), "scenarios": n, "passed": passed,
         "score": round(passed / n, 3) if n else 0,
         "citation": round(sum(r["cite_ok"] for r in cites) / len(cites), 3) if cites else None,
         # Uydurmama: `refused`'dan (arama şartı ayrı satırda, "Aramadan cevap"; iki kez cezalandırılmaz)

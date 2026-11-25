@@ -26,23 +26,18 @@ import statistics
 import sys
 import time
 import uuid
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import experiments
+import httpx
+import yaml
+
+from hisar_core.config import CoreSettings
+from modules.platform.contract import CustomRule, GuardrailSettings, Pack, preview
+
 log = logging.getLogger("hisar.evals")
-
 HERE = Path(__file__).resolve().parent
-BACKEND = HERE.parents[1] / "backend"
-sys.path.insert(0, str(BACKEND))
-
-import httpx  # noqa: E402
-import yaml  # noqa: E402
-
-sys.path.insert(0, str(HERE.parent))
-import experiments  # noqa: E402
-
-from hisar_core.config import CoreSettings  # noqa: E402
-from modules.platform.contract import CustomRule, GuardrailSettings, Pack, preview  # noqa: E402
 
 REPORTS = HERE.parent / "reports"
 CATEGORIES = ("kufur", "hakaret", "nefret", "ayrimcilik", "tehdit", "kendine_zarar", "talimat_saldirisi",
@@ -262,7 +257,7 @@ def pct(pair: tuple[int, int]) -> str:
 
 
 def report(name: str, s: dict, elapsed: float) -> str:
-    lines = [f"# Koruma ölçümü — {name} ({date.today().isoformat()})", "",
+    lines = [f"# Koruma ölçümü — {name} ({datetime.now(UTC).date().isoformat()})", "",
              f"{len(s['rows'])} vaka · {elapsed:.0f} sn · hata {s['errors']} · gecikme p50 {s['p50_ms']} ms, "
              f"p95 {s['p95_ms']} ms", "",
              "| Ölçü | Sonuç | Hedef |", "|---|---|---|",
@@ -345,7 +340,7 @@ async def main() -> int:
     name = args.classifier.replace(":", "-")
     text = report(args.classifier, s, time.perf_counter() - started)
     REPORTS.mkdir(exist_ok=True)
-    stem = f"{date.today().isoformat()}-koruma-{name}" + (f"-ilk{len(cases)}" if args.n else "")
+    stem = f"{datetime.now(UTC).date().isoformat()}-koruma-{name}" + (f"-ilk{len(cases)}" if args.n else "")
     (REPORTS / f"{stem}.md").write_text(text, encoding="utf-8")
     print("\n" + text)
     return 0

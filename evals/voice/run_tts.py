@@ -5,7 +5,8 @@ her `speech.audio.delta` olayında base64 PCM16).
 ses süresi), eşzamanlı istekte (1, 4, 8 …) TTFA p50 / p95 ve hata. Dinleme testi için her cümlenin 48 kHz ve telefon
 benzetimli 8 kHz WAV'ı ile puanlama tablosu (dinleme.csv) yazılır. Yalnızca standart kütüphane.
 
-    python3 evals/voice/run_tts.py --url http://<HOST_IP>:8007 --model hisar-voxcpm2 --concurrency 1,4,8
+    PYTHONPATH=evals python3 evals/voice/run_tts.py --url http://<HOST_IP>:8007 --model hisar-voxcpm2 \\
+        --concurrency 1,4,8
 """
 from __future__ import annotations
 
@@ -13,15 +14,12 @@ import argparse
 import base64
 import csv
 import json
-import sys
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))     # evals/: ortak ses yardımcıları
 
 from voice_audio import duration_s, percentile, sentences, telephone, write_wav
 

@@ -14,6 +14,9 @@ Langfuse deneyinde (veri seti `hisar-eval/guardrails`, metinsiz; `evals/experime
 
 Koruma modelinin çıktı biçimi ve kategori eşlemesi `run_eval.py`'de.
 
+Betik doğrudan koşturulursa (`make` dışında) içe aktarma yolu `PYTHONPATH`'le verilir, betikler `sys.path`'e
+dokunmaz: `cd backend && PYTHONPATH=.:../evals uv run python ../evals/<betik>.py` (infra/Makefile `EVAL_PY`).
+
 Sınıflandırıcı adı 2026-11-23'te `kelime` → `keyword` oldu (DZ5 adım 12a-2): rapor dosyası ve Langfuse deney adı
 (`experiments.run_name`) bu adla kurulur; önceki koşularda `kelime` geçer, karşılaştırmada ad farkını rapora yaz.
 

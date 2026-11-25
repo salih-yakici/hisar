@@ -15,22 +15,19 @@ import sys
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, datetime
 from pathlib import Path
 
+import engine_bench
+import httpx
+import jsonschema
+import run_eval
+
+from apps.agent_service.dependencies import input_budget
+from hisar_core.limits import Limit, load_defaults
+from modules.inference.adapters.toml_catalog import catalog
+
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "backend"))
-sys.path.insert(0, str(HERE.parent))
-sys.path.insert(0, str(HERE))
-
-import engine_bench  # noqa: E402
-import httpx  # noqa: E402
-import jsonschema  # noqa: E402
-import run_eval  # noqa: E402
-
-from apps.agent_service.dependencies import input_budget  # noqa: E402
-from hisar_core.limits import Limit, load_defaults  # noqa: E402
-from modules.inference.adapters.toml_catalog import catalog  # noqa: E402
 
 ASSISTANT = ("Sen kurumun BT yardım asistanısın. Kısa ve net cevap ver. Jira sitesi: firma.atlassian.net (cloudId "
              "olarak bunu kullan). Varsayılan proje: SCRUM.")
@@ -168,7 +165,7 @@ async def run_once(http, key: str, model: str, context: int) -> list[dict]:
 
 
 def report(all_rows: list[list[dict]], model: str, budget: int) -> str:
-    lines = [f"# Araç tasarımı ölçümü (AM4) — {date.today().isoformat()}", "",
+    lines = [f"# Araç tasarımı ölçümü (AM4) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}`. Tekrar {len(all_rows)}. Bağlı sistem şeması bütçesi: {budget} jeton.", "",
              "| Senaryo | Geçti | İlk çağrı geçerli | Geçersiz çağrı | Aynı hatalı tekrar | Çağrı |",
              "|---|---|---|---|---|---|"]
@@ -221,7 +218,7 @@ async def main() -> int:
             await http.post("/key/delete", headers={"Authorization": f"Bearer {s.litellm_master_key}"},
                             json={"keys": [token]})
     run_eval.REPORTS.mkdir(exist_ok=True)
-    out = run_eval.REPORTS / f"{date.today().isoformat()}-patterns-tool-design.md"
+    out = run_eval.REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-tool-design.md"
     out.write_text(report(results, model, budget), encoding="utf-8")
     print(out)
     return 0
