@@ -2,6 +2,13 @@
 
 **Durum: sürüm 5 (2026-11-24). Sürüm 4'ün iki şartı ve iki önerisi işlendi; TL kararı K10. TL'ye gösterilecek,
 denetmen tasarım kapısı (5. tur) bekliyor. Adım 3g ve 7b bu sürümün UYGUN kararını bekler.**
+- **Sürüm 9 (2026-11-24).** Yalnızca adım 7c metni değişti.
+  - 7c anayasa incelemesi (plan sürüm 8 @ e81a0f04) ŞARTLI UYGUN
+    (`docs/denetim/2026-11-24-en2-7c-anayasa-incelemesi.md`, kayıt 58ae1945). İki şart ve üç öneri işlendi
+    (§ "Sürüm 8 → 9").
+  - Sürüm 8 @ e81a0f04 tasarım kapısı UYGUN (`docs/denetim/2026-11-24-en2-v8-tasarim.md`, kayıt adef0075).
+  - 3i @ b565e7a4 reviewer GEÇER.
+  - 7c anayasa incelemesi (2. tur) bekliyor.
 - **Sürüm 8 (2026-11-24).** Sürüm 7 @ 14329308 ŞARTLI UYGUN (`docs/denetim/2026-11-24-en2-v7-tasarim.md`, kayıt 479a0ff0).
   - Üç şart ve dört öneri işlendi (§ "Sürüm 7 → 8").
   - Denetmen tasarım kapısı (8. tur) bekliyor; adım 3i ve 7c bu sürümün UYGUN kararını bekler.
@@ -832,23 +839,27 @@ denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
 
 **Adım 7c — ek 3 ve ADR-094 ek 8 kapsam notu (anayasa değişikliği, 3i'den sonra; ayrı taslak dosyası yok, metin burada).**
 - Yürürlük: TL onaylı commit ve anayasa değişikliği incelemesi.
-- `docs/adr/README.md`, ADR-098 ek 3 › Gerekçe, "(a) S18a sonuç denemesi …" cümlesinin ardına:
+- `docs/adr/README.md`, ADR-098 ek 3 › Gerekçe'nin "adım 1 atlanınca kırmızı (`TS2367`)." cümlesinin ardına (sürüm 9, inceleme
+  önerisi 1: not (a) ile (b) arasına girmez):
 
   ```markdown
-  [**kapsam notu (EN2 sürüm 7, adım 3i):** S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi ölçer. Yeni değerde
+  [**kapsam notu (EN2 adım 7c):** S18a yalnızca yeni değerde derlemeyi kıran tüketiciyi ölçer. Yeni değerde
   derlemeyi kırmayan elle kopya değer listeleri (değişmez dizi, ikili üçlü ifade) S18a'nın dışındadır. EN2 3i'deki yedi
   yeri üretilen diziye (`<ad>Values`) ya da `Exclude` alt kümesine çekti; kalan bilinen elle kopyalar (`ROLES`,
   `CollectionAccess`) EN2 › İleride'de. Ek 3'ün kararı (kalem çıkışı, sıra kuralları) değişmez; yeni elle kopya için
-  kural adayı EN2 › İleride'dedir.]
+  kural adayı EN2 › İleride'dedir. Geri dönüş koşulundaki "S18a dışına çıkan tüketici deseni" yeni değerde derlemeyi
+  kıran desendir; derlemeyi kırmayan elle kopya kaynak commit'ini kırmadığı için kalemin geri dönüşünü gerektirmez.]
   ```
 
 - `docs/adr/README.md`, ADR-094 ek 8 › S18a maddesindeki "Biçimden bağımsızdır (`Record`, `satisfies`, `as const` +
   indeksleme, form `z.enum`, dar parametre, elle kopya tip)." cümlesinin ardına:
 
   ```markdown
-  [**kapsam notu (EN2 sürüm 7–8):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
+  [**kapsam notu (EN2 adım 7c):** "biçimden bağımsız" yalnızca yeni değerde derlemeyi kıran biçimler içindir; yeni
   değerde kırılmayan elle kopya değer listesini S18a görmez (ADR-098 ek 3 kapsam notu). S18a, denemenin değer eklemediği
-  `enumMap` çağrısını da ihlal sayar (değer dizisi üretilen `<ad>Values` olmalı); üretilen dosya eksikse ya da aynı
+  `enumMap` çağrısını da ihlal sayar: üretilen `<ad>Values`'a başvuran (yayma dahil) her `enumMap` çağrısının `rows`'unda
+  deneme tanı üretmelidir, üretmeyen çağrı ihlaldir; tamamen elle değer dizisiyle kurulan çağrıyı S18a görmez
+  (`enum-map.ts` belge yorumundaki "elle liste değil" koşulu inceleme maddesidir). Üretilen dosya eksikse ya da aynı
   adlı dizi iki dosyada farklıysa S18 hata verir (EN2 ba729d60, reviewer düzeltmesi).]
   ```
 
@@ -936,6 +947,8 @@ denendi; satır haritasının kendisi 3i'de yazılır ve testi aşağıdadır.
   - `features/assistants/retrieval.ts` `RETRIEVAL_MODES` bu listeden çıktı: sürüm 6'da adım 3h ile desene alındı.
 
   Bunlar "elle kopya kümesi" kural adayıyla (S18 › İleride) birlikte ayrı plan konusudur.
+- **docs/10 S18a atfı (7c inceleme önerisi 2):** `docs/10-portal-tasarim.md:901` hâlâ "(ADR-094 ek 8, ADR-098 ek 2)"
+  diyor. frontend-engineer'ın bir sonraki belge değişikliğinde "ADR-098 ek 3" yapılır (7b 1. tur önerisi 4 ile aynı).
 - **Guardrail özel kural sınırları (sürüm 7 önerisi 4):** `custom-rules.tsx` (`maxLength` 80 / 40) ve
   `guardrails/schemas.ts` `checkRule` (2–80, 3–40 karakter) ön yüzde gömülü. 3i bu sayıları tür satırına taşır,
   değerlerini değiştirmez. Arka uçla aynı kaynaktan gelip gelmedikleri ve kurumdan kuruma değişip değişmedikleri
@@ -1074,3 +1087,14 @@ biri önerilen seçenekle):
 | Öneri 3: `ROLES` gerekçesi | İleride › `ROLES`: yetki tasarımı kararı (§7.18), ayrı plan |
 | Öneri 4: guardrail 80 / 40 | İleride › Guardrail özel kural sınırları (§7.10) |
 | Durum | Sürüm 8 maddesi |
+
+## Sürüm 8 → 9 değişiklikleri (`docs/denetim/2026-11-24-en2-7c-anayasa-incelemesi.md`, ŞARTLI UYGUN)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart 1: ek 8 notundaki "(değer dizisi üretilen `<ad>Values` olmalı)" fazla iddia | Adım 7c › ek 8 notu: üretilen `<ad>Values`'a başvuran (yayma dahil) çağrıda deneme `rows`'ta tanı üretmeli, üretmeyen ihlal; tamamen elle diziyle kurulan çağrıyı S18a görmez, "elle liste değil" inceleme maddesi |
+| Şart 2: ek 3 notu ile geri dönüş koşulunun tutarlılığı | Adım 7c › ek 3 notu: "S18a dışına çıkan tüketici deseni" derlemeyi kıran desendir; elle kopya geri dönüşü gerektirmez |
+| Öneri 1: aktarım yeri | Adım 7c: ek 3 notu Gerekçe'nin "adım 1 atlanınca kırmızı (`TS2367`)." cümlesinin ardına |
+| Öneri 3: sürüm etiketi | İki not da "(EN2 adım 7c)" |
+| Öneri 2: docs/10:901 atfı | İleride › docs/10 S18a atfı |
+| Durum | Sürüm 9 maddesi; 3i @ b565e7a4 reviewer GEÇER |
