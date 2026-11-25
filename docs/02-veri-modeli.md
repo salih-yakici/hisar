@@ -899,8 +899,8 @@ kimliği + 32 bayt sır (base64url); veritabanında yalnızca sırrın özeti. O
 consent_declined / approved / suspended / revoked / deleted` (ses sahibinin adı ve ses yazılmaz).
 
 Ses tasarlama (göç 0089): `voice_profiles.kind` (clone: rızalı kişi sesi · designed: modelin ürettiği yapay ses,
-rıza yok, doğrudan `approval_pending`, dört göz aynen) ve `voice_profiles.gender` (female | male; CHECK, göç 0110
-geçişte eski `kadin | erkek`'i de kabul eder, veriyi çevirdi).
+rıza yok, doğrudan `approval_pending`, dört göz aynen) ve `voice_profiles.gender` (female | male; CHECK; göç 0110
+eski `kadin | erkek` verisini çevirdi, 0112 CHECK'i yeni kümeye daralttı).
 
 ```sql
 CREATE TABLE voice_design_candidates (                 -- RLS + FORCE, hisar_ro kapalı
@@ -932,7 +932,7 @@ CREATE TABLE voice_batches (                           -- voice modülü (göç 
 CREATE TABLE voice_batch_items (                       -- RLS + FORCE, hisar_ro kapalı
   tenant_id, id, batch_id → voice_batches (CASCADE), position, filename, content_type, size, audio_key,
   transcript_key, status (pending | done | failed | canceled), error_code, duration_s, summary,
-  sentiment (positive | neutral | negative; göç 0110 çevirdi, CHECK geçişte eski değeri de kabul eder), topics text[],
+  sentiment (positive | neutral | negative; CHECK; göç 0110 çevirdi, 0112 daralttı), topics text[],
   answers jsonb [{question, answer}], truncated, processed_at
 );
 ```
@@ -962,7 +962,7 @@ ALTER TABLE voice_calls ADD                             -- göç 0093: aşama to
   stt_total_ms, llm_total_ms, tts_total_ms int;
 ALTER TABLE voice_calls ADD                             -- göç 0095: bekleme kırılımı (eski NULL)
   latency_parts jsonb;                                  -- {parça: cevap başına ortalama ms}, Pipecat kırılımı
--- göç 0110 (DZ6, SON V3): sentiment CHECK geçişte eski (olumlu | notr | olumsuz) ve yeni kümeyi kabul eder; satırlar ve
+-- göç 0110 / 0112 (DZ6, SON V3–V4): sentiment (olumlu | notr | olumsuz → yeni küme; 0112 CHECK yalnızca yeni); satırlar ve
 -- checklist[].result (uydu | uymadi | gecersiz → met | not_met | not_applicable) yeni değere çevrildi
 CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro kapalı
   tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),

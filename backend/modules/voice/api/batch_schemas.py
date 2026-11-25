@@ -34,7 +34,7 @@ class BatchItemOut(BaseModel):
     error_code: str | None
     duration_s: float | None
     summary: str | None
-    sentiment: Sentiment | None   # yanıtta yalnızca positive · neutral · negative (DZ6)
+    sentiment: Sentiment | None   # positive · neutral · negative
     topics: list[str]
     answers: list[AnswerOut]
     truncated: bool

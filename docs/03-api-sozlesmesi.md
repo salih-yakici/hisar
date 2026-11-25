@@ -1798,7 +1798,7 @@ Geçersiz, süresi dolmuş, kullanılmış ya da deneme hakkı bitmiş bağlant�
 POST /api/voice/design/candidates {count? (1–5, varsayılan 3), prompt? (≤ 300, deneysel ses tarifi)}
                                                                → [{id, seconds}]   (owner/admin)
 GET  /api/voice/design/candidates/{id}/audio                   → audio/wav (aday 1 saat geçerli)
-POST /api/voice/design {candidate_id, name, gender (kadin | erkek), description?, allowed_keys?[]}
+POST /api/voice/design {candidate_id, name, gender (female | male), description?, allowed_keys?[]}
                                                                → VoiceProfile (201; kind designed, approval_pending)
 ```
 
@@ -1846,7 +1846,7 @@ GET /api/voice/calls/summary?start&end&assistant&check&check_result
        silence_pct, avg_quality, analyzed, end_reasons, sentiments, topics [[konu, sayı]] (en çok 10),
        checks [{item, met, failed, not_applicable}], daily [{day, calls, errored, left}],
        funnel {started, user_spoke, answered, clean, positive}, latency_pct {stt|llm|tts|total: {p50_ms, p95_ms}},
-       weekly [{week (pazartesi), olumlu, notr, olumsuz}], avg_totals {stt|llm|tts: görüşme başına ortalama toplam ms},
+       weekly [{week (pazartesi), positive, neutral, negative}], avg_totals {stt|llm|tts: görüşme başına ortalama toplam ms},
        retention_days}
 GET /api/voice/calls/{id}
     → Call + {stt|llm|tts: {avg_ms, max_ms, total_ms (görüşme boyunca; eski görüşmede null)}, user_talk_s, bot_talk_s, latency_p95_ms, summary, topics, reason,
@@ -1858,7 +1858,7 @@ Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns
 
 Yalnızca owner / admin (üye 403); başka kurumun görüşmesi 404. Tarih aralığı en çok 366 gün (varsayılan son 30 gün,
 günler Europe/Istanbul). Ayrıntıyı açmak denetim kaydı yazar (`voice.call_viewed`). Saklama süresi dolan görüşmede
-`purged: true`, transkript ve analiz metni boş. `check` (+ `check_result`: uydu · uymadi · gecersiz) kontrol maddesine
+`purged: true`, transkript ve analiz metni boş. `check` (+ `check_result`: met · not_met · not_applicable) kontrol maddesine
 göre süzer (liste ve özet).
 
 ### Portal: ses doğrulama ve kullanım geçmişi (SES S4b)

@@ -11,7 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
-from modules.voice.contract import CALL_QUEUE, CALL_WORKFLOW, CHECK_RESULTS, SENTIMENTS, CheckResult, Sentiment
+from modules.voice.contract import CALL_QUEUE, CALL_WORKFLOW, CHECK_RESULTS, SENTIMENTS, CheckResult
 from modules.voice.domain.call_analysis import (
     SYSTEM,
     CheckOutcome,
@@ -69,14 +69,14 @@ def test_answer_is_mapped_to_items_and_scored():
 
 def test_old_turkish_results_from_the_model_are_not_applicable():
     """Model eski değeri döndürürse sonuç tanınmaz (not_applicable, puana girmez); eski duygu şema dışıdır."""
-    old_results = sorted(set(CheckResult) - set(CHECK_RESULTS))
+    old_results = ("uydu", "uymadi", "gecersiz")
     raw = {"summary": "Özet", "sentiment": "neutral", "topics": [], "reason": "",
-           "checks": [{"item": c, "result": str(r), "evidence": "", "turn": 0} for c, r in zip(CHECKS, old_results, strict=True)]}
+           "checks": [{"item": c, "result": r, "evidence": "", "turn": 0} for c, r in zip(CHECKS, old_results, strict=True)]}
     a = parse_analysis(raw, CHECKS, len(TURNS))
     assert [c.result for c in a.checks] == [CheckResult.NOT_APPLICABLE] * len(CHECKS) and a.score is None
-    for value in set(Sentiment) - set(SENTIMENTS):
+    for value in ("olumlu", "notr", "olumsuz"):
         with pytest.raises(AppError):
-            parse_analysis({**raw, "sentiment": str(value)}, CHECKS, len(TURNS))
+            parse_analysis({**raw, "sentiment": value}, CHECKS, len(TURNS))
 
 
 class Log:

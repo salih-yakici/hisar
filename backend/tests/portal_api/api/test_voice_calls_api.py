@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.voice.contract import SENTIMENTS, Sentiment
 from modules.voice.domain.calls import CallSummary, Turn
 from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeCallInsights
@@ -81,8 +82,9 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     assert summary["funnel"] == {"started": 1, "user_spoke": 1, "answered": 1, "clean": 0, "positive": 0}
     assert summary["latency_pct"]["stt"] == {"p50_ms": 200, "p95_ms": 300} and summary["weekly"][0]["positive"] == 1
     assert insights.filters[-1] == ("stats", "Ad?", "met")
-    week = summary["weekly"][0]                                  # DZ6 yeniden adlandırma: eski ad aynı sayıyı taşır
-    assert (week["positive"], week["neutral"], week["negative"]) == (week["olumlu"], week["notr"], week["olumsuz"])
+    week = summary["weekly"][0]                                  # DZ6: yalnızca yeni alan adları
+    assert set(week) == {"week", *SENTIMENTS} and week[Sentiment.POSITIVE] == 1
+    assert (await client.get("/voice/calls?sentiment=olumlu")).status_code == 422          # eski değer şemada yok
     assert page["items"][0]["sentiment"] == "positive" and detail["checklist"][0]["result"] == "met"
     await client.get("/voice/calls?check=Ad%3F&check_result=not_met")
     assert (insights.filters[-1].check_item, insights.filters[-1].check_result) == ("Ad?", "not_met")

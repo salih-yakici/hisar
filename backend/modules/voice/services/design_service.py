@@ -77,7 +77,7 @@ class DesignService:
 
     async def create(self, tenant_id: UUID, candidate_id: UUID, draft: VoiceDraft, gender: str,
                      actor: str) -> VoiceProfile:
-        if gender not in VOICE_GENDERS:              # yalnızca yeni değerler yazılır (DZ6)
+        if gender not in VOICE_GENDERS:
             raise AppError("validation_error", 422, "Tını kadın ya da erkek olmalı",
                            details=[{"field": "gender", "issue": "invalid"}])
         draft = clean_draft(VoiceDraft(draft.name, DESIGNED_OWNER, draft.description, draft.allowed_keys))

@@ -6063,7 +6063,7 @@ export interface components {
             /** Item */
             item: string;
             /** Result */
-            result?: ("met" | "not_met" | "not_applicable" | "uydu" | "uymadi" | "gecersiz") | null;
+            result?: ("met" | "not_met" | "not_applicable") | null;
             /** Turn */
             turn?: number | null;
         };
@@ -8794,7 +8794,7 @@ export interface components {
          * @description Görüşmenin / kaydın genel tonu (model çıktısı; toplu iş ve sesli görüşme analizi).
          * @enum {string}
          */
-        Sentiment: "positive" | "neutral" | "negative" | "olumlu" | "notr" | "olumsuz";
+        Sentiment: "positive" | "neutral" | "negative";
         /** ServiceStatusOut */
         ServiceStatusOut: {
             /** Name */
@@ -10405,7 +10405,7 @@ export interface components {
          * @description Hazır ya da tasarlanmış sesin tınısı.
          * @enum {string}
          */
-        VoiceGender: "female" | "male" | "kadin" | "erkek";
+        VoiceGender: "female" | "male";
         /** VoiceIn */
         VoiceIn: {
             /** Allowed Keys */
@@ -10501,7 +10501,7 @@ export interface components {
          * @description Ses kataloğunun kullanım alanı.
          * @enum {string}
          */
-        VoiceTag: "call_center" | "announcement" | "narration" | "cagri_merkezi" | "duyuru" | "anlatim";
+        VoiceTag: "call_center" | "announcement" | "narration";
         /**
          * WaitKind
          * @enum {string}
@@ -10624,17 +10624,11 @@ export interface components {
         /** WeekOut */
         WeekOut: {
             /** Negative */
-            negative?: number | null;
+            negative: number;
             /** Neutral */
-            neutral?: number | null;
-            /** Notr */
-            notr: number;
-            /** Olumlu */
-            olumlu: number;
-            /** Olumsuz */
-            olumsuz: number;
+            neutral: number;
             /** Positive */
-            positive?: number | null;
+            positive: number;
             /**
              * Week
              * Format: date
@@ -18801,10 +18795,10 @@ export interface operations {
                 end?: string | null;
                 assistant?: string | null;
                 end_reason?: ("client_left" | "silence" | "max_duration" | "error") | null;
-                sentiment?: ("positive" | "neutral" | "negative" | "olumlu" | "notr" | "olumsuz") | null;
+                sentiment?: ("positive" | "neutral" | "negative") | null;
                 errors?: boolean;
                 check?: string | null;
-                check_result?: ("met" | "not_met" | "not_applicable" | "uydu" | "uymadi" | "gecersiz") | null;
+                check_result?: ("met" | "not_met" | "not_applicable") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -18841,7 +18835,7 @@ export interface operations {
                 end?: string | null;
                 assistant?: string | null;
                 check?: string | null;
-                check_result?: ("met" | "not_met" | "not_applicable" | "uydu" | "uymadi" | "gecersiz") | null;
+                check_result?: ("met" | "not_met" | "not_applicable") | null;
             };
             header?: never;
             path?: never;
@@ -19819,9 +19813,9 @@ type ReadonlyArray<T> = [
 export const pathsAuthLoginGetParametersQueryLangValues: ReadonlyArray<FlattenedDeepRequired<paths>["/auth/login"]["get"]["parameters"]["query"]["lang"]> = ["tr", "en"];
 export const pathsAuthRegisterGetParametersQueryLangValues: ReadonlyArray<FlattenedDeepRequired<paths>["/auth/register"]["get"]["parameters"]["query"]["lang"]> = ["tr", "en"];
 export const pathsVoiceCallsGetParametersQueryEnd_reasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls"]["get"]["parameters"]["query"]["end_reason"]> = ["client_left", "silence", "max_duration", "error"];
-export const pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls"]["get"]["parameters"]["query"]["sentiment"]> = ["positive", "neutral", "negative", "olumlu", "notr", "olumsuz"];
-export const pathsVoiceCallsGetParametersQueryCheck_resultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls"]["get"]["parameters"]["query"]["check_result"]> = ["met", "not_met", "not_applicable", "uydu", "uymadi", "gecersiz"];
-export const pathsVoiceCallsSummaryGetParametersQueryCheck_resultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls/summary"]["get"]["parameters"]["query"]["check_result"]> = ["met", "not_met", "not_applicable", "uydu", "uymadi", "gecersiz"];
+export const pathsVoiceCallsGetParametersQuerySentimentAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls"]["get"]["parameters"]["query"]["sentiment"]> = ["positive", "neutral", "negative"];
+export const pathsVoiceCallsGetParametersQueryCheck_resultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls"]["get"]["parameters"]["query"]["check_result"]> = ["met", "not_met", "not_applicable"];
+export const pathsVoiceCallsSummaryGetParametersQueryCheck_resultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/voice/calls/summary"]["get"]["parameters"]["query"]["check_result"]> = ["met", "not_met", "not_applicable"];
 export const actionOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ActionOutcome"]> = ["approved", "rejected", "failed"];
 export const agentRunStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentRunStatus"]> = ["queued", "running", "requires_action", "completed", "failed", "cancelled"];
 export const apiConnectInAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiConnectIn"]["auth"]> = ["none", "bearer", "api_key_header", "api_key_query", "basic"];
@@ -19840,7 +19834,7 @@ export const changeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const channelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Channel"]> = ["portal", "api", "embed", "eval", "preview", "task", "voice"];
 export const chatActionInDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChatActionIn"]["decision"]> = ["approve", "reject", "edit", "respond"];
 export const chatMessageInRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChatMessageIn"]["role"]> = ["user", "assistant"];
-export const checkOutResultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CheckOut"]["result"]> = ["met", "not_met", "not_applicable", "uydu", "uymadi", "gecersiz"];
+export const checkOutResultAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CheckOut"]["result"]> = ["met", "not_met", "not_applicable"];
 export const collectionOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["CollectionOut"]["access"]> = ["use", "view", "edit", "delete"];
 export const connectionKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectionKind"]> = ["mcp", "api"];
 export const connectionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectionStatus"]> = ["pending", "approved", "rejected"];
@@ -19891,7 +19885,7 @@ export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["
 export const runStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunStatus"]> = ["queued", "running", "done", "failed", "cancelled"];
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];
 export const secondApprovalOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondApprovalOut"]["state"]> = ["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"];
-export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative", "olumlu", "notr", "olumsuz"];
+export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative"];
 export const skillCreateInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillCreateIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillKind"]> = ["format", "task"];
@@ -19932,11 +19926,11 @@ export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const usageLimitOutGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["group"]> = ["user_budget", "platform"];
 export const usageLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["set_by"]> = ["tenant", "operator"];
 export const versionSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VersionSkillOut"]["source"]> = ["platform", "org"];
-export const voiceGenderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceGender"]> = ["female", "male", "kadin", "erkek"];
+export const voiceGenderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceGender"]> = ["female", "male"];
 export const voiceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceKind"]> = ["preset", "clone"];
 export const voiceProfileKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceProfileKind"]> = ["clone", "designed"];
 export const voiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceStatus"]> = ["draft", "consent_pending", "approval_pending", "approved", "suspended", "revoked"];
-export const voiceTagValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceTag"]> = ["call_center", "announcement", "narration", "cagri_merkezi", "duyuru", "anlatim"];
+export const voiceTagValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceTag"]> = ["call_center", "announcement", "narration"];
 export const waitKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WaitKind"]> = ["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting", "silence", "farewell"];
 export const webhookInEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookIn"]["events"]> = ["run.requires_action", "run.completed", "run.failed"];
 export const webhookStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookStatus"]> = ["active", "suspended"];

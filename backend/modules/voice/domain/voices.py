@@ -49,7 +49,7 @@ def parse_voices(items: list[tuple[str, dict[str, Any]]]) -> list[CatalogVoice]:
         if not _ID.fullmatch(sid) or sid in out:
             raise VoiceCatalogError(f"{source}: id küçük harf/rakam, tekil olmalı: {sid!r}")
         tags = tuple(str(t) for t in raw.get("tags") or ())
-        if not tags or any(t not in VOICE_TAGS for t in tags):         # yalnızca yeni değerler (DZ6)
+        if not tags or any(t not in VOICE_TAGS for t in tags):
             raise VoiceCatalogError(f"{source}: tags {VOICE_TAGS} içinden en az biri olmalı")
         for field in ("name", "family", "engine_voice", "language"):
             if not isinstance(raw.get(field), str) or not raw[field].strip():

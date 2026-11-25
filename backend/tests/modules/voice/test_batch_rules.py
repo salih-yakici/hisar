@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from hisar_core.errors import AppError
-from modules.voice.contract import SENTIMENTS, BatchDraft, Sentiment
+from modules.voice.contract import SENTIMENTS, BatchDraft
 from modules.voice.domain.batches import (
     SYSTEM,
     analysis_prompt,
@@ -68,6 +68,6 @@ def test_parse_pairs_answers_with_questions_and_rejects_bad_output():
     assert answers == (("S1", "Evet"), ("S2", "Kayıtta geçmiyor"))
     with pytest.raises(AppError, match="invalid_model_output"):
         parse_analysis({**raw, "sentiment": "kızgın"}, ())
-    for value in {"olumlu", *(set(Sentiment) - set(SENTIMENTS))}:                 # eski değer modelden kabul edilmez
+    for value in ("olumlu", "notr", "olumsuz"):                                   # eski değer modelden kabul edilmez
         with pytest.raises(AppError, match="invalid_model_output"):
             parse_analysis({**raw, "sentiment": str(value)}, ())

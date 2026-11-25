@@ -46,17 +46,13 @@ class LexiconKind(StrEnum):
     STT = "stt"                # tanınacak kelime (Whisper ipucu)
 
 
-# DZ6 (SON V3, ADR-099): dış API'ye ve model çıktısına değen değerler İngilizce. Genişletme adımı: eski Türkçe üyeler
-# yalnızca şema uyumu için durur (göç N veriyi yeni değere çevirdi; kod yalnızca yeni değeri yazar ve döner); V4 eski
-# üyeleri kaldırır. Yazılan / kabul edilen küme: `SENTIMENTS`, `CHECK_RESULTS`, `VOICE_GENDERS`, `VOICE_TAGS`.
+# DZ6 (SON V3–V4, ADR-099): dış API'ye ve model çıktısına değen değerler İngilizce (eski Türkçe değerler göç 0110 ile
+# çevrildi, 0112 sonrası saklanamaz).
 class Sentiment(StrEnum):
     """Görüşmenin / kaydın genel tonu (model çıktısı; toplu iş ve sesli görüşme analizi)."""
     POSITIVE = "positive"
     NEUTRAL = "neutral"
     NEGATIVE = "negative"
-    OLUMLU = "olumlu"              # eski (V4'te kalkar)
-    NOTR = "notr"                  # eski (V4'te kalkar)
-    OLUMSUZ = "olumsuz"            # eski (V4'te kalkar)
 
 
 class CheckResult(StrEnum):
@@ -64,17 +60,12 @@ class CheckResult(StrEnum):
     MET = "met"
     NOT_MET = "not_met"
     NOT_APPLICABLE = "not_applicable"
-    UYDU = "uydu"                  # eski (V4'te kalkar)
-    UYMADI = "uymadi"              # eski (V4'te kalkar)
-    GECERSIZ = "gecersiz"          # eski (V4'te kalkar)
 
 
 class VoiceGender(StrEnum):
     """Hazır ya da tasarlanmış sesin tınısı."""
     FEMALE = "female"
     MALE = "male"
-    KADIN = "kadin"                # eski (V4'te kalkar)
-    ERKEK = "erkek"                # eski (V4'te kalkar)
 
 
 class VoiceTag(StrEnum):
@@ -82,18 +73,15 @@ class VoiceTag(StrEnum):
     CALL_CENTER = "call_center"
     ANNOUNCEMENT = "announcement"
     NARRATION = "narration"
-    CAGRI_MERKEZI = "cagri_merkezi"    # eski (V4'te kalkar)
-    DUYURU = "duyuru"                  # eski (V4'te kalkar)
-    ANLATIM = "anlatim"                # eski (V4'te kalkar)
 
 
-SENTIMENTS = (Sentiment.POSITIVE, Sentiment.NEUTRAL, Sentiment.NEGATIVE)
-CHECK_RESULTS = (CheckResult.MET, CheckResult.NOT_MET, CheckResult.NOT_APPLICABLE)
-VOICE_GENDERS = (VoiceGender.FEMALE, VoiceGender.MALE)
-VOICE_TAGS = (VoiceTag.CALL_CENTER, VoiceTag.ANNOUNCEMENT, VoiceTag.NARRATION)
+SENTIMENTS = tuple(Sentiment)
+CHECK_RESULTS = tuple(CheckResult)
+VOICE_GENDERS = tuple(VoiceGender)
+VOICE_TAGS = tuple(VoiceTag)
 
-# Portal sorgu parametresi ve `CheckOut.result` için satır içi tip (DZ6, SON V3): şemada adlı enum değil satır içi değer
-# listesi kalır ki üretilen ön yüz dizilerinin adı hat boyunca değişmesin (ADR-098 ek 3). Tek tanım; üyeleri enum'la
-# aynı (tests/modules/voice/test_values.py). V4 ikisini birlikte daraltır.
-SentimentIn = Literal["positive", "neutral", "negative", "olumlu", "notr", "olumsuz"]
-CheckResultIn = Literal["met", "not_met", "not_applicable", "uydu", "uymadi", "gecersiz"]
+# Portal sorgu parametresi ve `CheckOut.result` için satır içi tip (DZ6): şemada adlı enum değil satır içi değer
+# listesi kalır ki üretilen ön yüz dizilerinin adı değişmesin (ADR-098 ek 3). Tek tanım; üyeleri enum'la aynı
+# (tests/modules/voice/test_values.py).
+SentimentIn = Literal["positive", "neutral", "negative"]
+CheckResultIn = Literal["met", "not_met", "not_applicable"]

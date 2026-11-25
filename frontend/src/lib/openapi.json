@@ -4202,10 +4202,7 @@
                 "enum": [
                   "met",
                   "not_met",
-                  "not_applicable",
-                  "uydu",
-                  "uymadi",
-                  "gecersiz"
+                  "not_applicable"
                 ],
                 "type": "string"
               },
@@ -11557,10 +11554,7 @@
         "enum": [
           "positive",
           "neutral",
-          "negative",
-          "olumlu",
-          "notr",
-          "olumsuz"
+          "negative"
         ],
         "title": "Sentiment",
         "type": "string"
@@ -15496,9 +15490,7 @@
         "description": "Hazır ya da tasarlanmış sesin tınısı.",
         "enum": [
           "female",
-          "male",
-          "kadin",
-          "erkek"
+          "male"
         ],
         "title": "VoiceGender",
         "type": "string"
@@ -15768,10 +15760,7 @@
         "enum": [
           "call_center",
           "announcement",
-          "narration",
-          "cagri_merkezi",
-          "duyuru",
-          "anlatim"
+          "narration"
         ],
         "title": "VoiceTag",
         "type": "string"
@@ -16174,49 +16163,16 @@
       "WeekOut": {
         "properties": {
           "negative": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Negative"
+            "title": "Negative",
+            "type": "integer"
           },
           "neutral": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Neutral"
-          },
-          "notr": {
-            "title": "Notr",
-            "type": "integer"
-          },
-          "olumlu": {
-            "title": "Olumlu",
-            "type": "integer"
-          },
-          "olumsuz": {
-            "title": "Olumsuz",
+            "title": "Neutral",
             "type": "integer"
           },
           "positive": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Positive"
+            "title": "Positive",
+            "type": "integer"
           },
           "week": {
             "format": "date",
@@ -16226,9 +16182,9 @@
         },
         "required": [
           "week",
-          "olumlu",
-          "notr",
-          "olumsuz"
+          "positive",
+          "neutral",
+          "negative"
         ],
         "title": "WeekOut",
         "type": "object"
@@ -27469,10 +27425,7 @@
                   "enum": [
                     "positive",
                     "neutral",
-                    "negative",
-                    "olumlu",
-                    "notr",
-                    "olumsuz"
+                    "negative"
                   ],
                   "type": "string"
                 },
@@ -27520,10 +27473,7 @@
                   "enum": [
                     "met",
                     "not_met",
-                    "not_applicable",
-                    "uydu",
-                    "uymadi",
-                    "gecersiz"
+                    "not_applicable"
                   ],
                   "type": "string"
                 },
@@ -27666,10 +27616,7 @@
                   "enum": [
                     "met",
                     "not_met",
-                    "not_applicable",
-                    "uydu",
-                    "uymadi",
-                    "gecersiz"
+                    "not_applicable"
                   ],
                   "type": "string"
                 },

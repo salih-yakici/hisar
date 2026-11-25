@@ -1,6 +1,7 @@
-"""Göç 0110 (SON V3, DZ6 genişlet): voice değerleri İngilizce. Eski değerli satırlar yeni değere çevrilir (duygu, tını,
-kontrol sonucu, ses kimliği), CHECK iki kümeyi de kabul eder, downgrade veriyi ve CHECK'i geri alır. Beklenen
-değerler sözleşmenin enum üyelerinden; test sonunda şema yine head'de, satırlar silinir."""
+"""Göç 0110 / 0112 (SON V3–V4, DZ6): voice değerleri İngilizce. 0110 eski değerli satırları yeni değere çevirir (duygu,
+tını, kontrol sonucu, ses kimliği) ve CHECK iki kümeyi de kabul eder; 0112 CHECK'i yeni kümeye daraltır (eski değer
+eklenemez); downgrade iki adımda geri döner. Yeni değerler sözleşmenin enum üyelerinden, eski Türkçe değerler
+sözleşmede artık yok (burada eşlemenin sol tarafı); test sonunda şema yine head'de, satırlar silinir."""
 import json
 import uuid
 
@@ -13,12 +14,11 @@ from hisar_core.db import tenant_session
 from modules.voice.contract import CHECK_RESULTS, SENTIMENTS, VOICE_GENDERS, CheckResult, Sentiment, VoiceGender
 from tests.fixtures.db import _alembic
 
-# Eski → yeni (göçün sözlüğü değil, sözleşmenin üyeleri: eski üye adı Türkçe değerin kendisi)
-OLD_SENTIMENTS = {Sentiment.OLUMLU: Sentiment.POSITIVE, Sentiment.NOTR: Sentiment.NEUTRAL,
-                  Sentiment.OLUMSUZ: Sentiment.NEGATIVE}
-OLD_GENDERS = {VoiceGender.KADIN: VoiceGender.FEMALE, VoiceGender.ERKEK: VoiceGender.MALE}
-OLD_RESULTS = {CheckResult.UYDU: CheckResult.MET, CheckResult.UYMADI: CheckResult.NOT_MET,
-               CheckResult.GECERSIZ: CheckResult.NOT_APPLICABLE}
+NARROW = "0112"
+# Eski Türkçe değer → sözleşmenin yeni üyesi
+OLD_SENTIMENTS = {"olumlu": Sentiment.POSITIVE, "notr": Sentiment.NEUTRAL, "olumsuz": Sentiment.NEGATIVE}
+OLD_GENDERS = {"kadin": VoiceGender.FEMALE, "erkek": VoiceGender.MALE}
+OLD_RESULTS = {"uydu": CheckResult.MET, "uymadi": CheckResult.NOT_MET, "gecersiz": CheckResult.NOT_APPLICABLE}
 
 
 async def _run(engine, tenant, sql: str, **params):
@@ -113,14 +113,29 @@ async def test_values_translated_widened_and_downgraded(migrated, owner_engine, 
                 assert [(c["item"], c.get("evidence"), c.get("turn")) for c in checklist[:-1]] == [
                     (f"M{n}", f"kanıt {n}", n) for n in range(len(OLD_RESULTS))]
             assert v["voice"] == ["default", "zeynep"]                         # öteki kimlik aynen
-        await _insert_call(owner_engine, tenant, str(Sentiment.OLUMLU))        # geniş CHECK eskiyi de kabul eder
+        await _insert_call(owner_engine, tenant, "olumlu")                     # geniş CHECK eskiyi de kabul eder
         await _insert_call(owner_engine, tenant, str(Sentiment.POSITIVE))
         with pytest.raises(DBAPIError):
             await _insert_call(owner_engine, tenant, "harika")
         await _run(owner_engine, tenant, "DELETE FROM voice_calls WHERE tenant_id = :t AND assistant = 'dz6-probe'")
         await owner_engine.dispose()
 
-        _alembic(migrated, "downgrade", "0109")                                # veri geri, CHECK eski
+        _alembic(migrated, "upgrade", NARROW)                                  # daralt: eski değer eklenemez
+        assert (await _values(owner_engine, tenant, mine))["call_sentiment"] == list(OLD_SENTIMENTS.values())
+        with pytest.raises(DBAPIError):
+            await _insert_call(owner_engine, tenant, "olumlu")
+        with pytest.raises(DBAPIError):
+            await _run(owner_engine, tenant, """INSERT INTO voice_profiles (tenant_id, name, owner_name, requested_by,
+                       kind, gender) VALUES (:t, 'dz6-probe', 'Hisar', 'test', 'designed', 'kadin')""")
+        await _insert_call(owner_engine, tenant, str(Sentiment.NEUTRAL))
+        await owner_engine.dispose()
+
+        _alembic(migrated, "downgrade", "0111")                                # 1. adım: yalnızca CHECK genişler
+        await _insert_call(owner_engine, tenant, "notr")
+        await _run(owner_engine, tenant, "DELETE FROM voice_calls WHERE tenant_id = :t AND assistant = 'dz6-probe'")
+        await owner_engine.dispose()
+
+        _alembic(migrated, "downgrade", "0109")                                # 2. adım: veri geri, CHECK eski
         v = await _values(owner_engine, tenant, mine)
         assert v["call_sentiment"] == v["item_sentiment"] == [str(s) for s in OLD_SENTIMENTS]
         assert v["gender"] == [str(g) for g in OLD_GENDERS]

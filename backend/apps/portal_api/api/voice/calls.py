@@ -26,7 +26,6 @@ from modules.voice.contract import (
     CallFilter,
     CallInsights,
     CallRow,
-    CallWeek,
     CheckResult,
     CheckResultIn,
     Sentiment,
@@ -49,7 +48,7 @@ class CallOut(OutModel):
     interruptions: int
     latency_avg_ms: int | None
     analysis_status: str
-    sentiment: Sentiment | None      # yanıtta yalnızca positive · neutral · negative (DZ6)
+    sentiment: Sentiment | None      # positive · neutral · negative
     quality_score: float | None
 
 
@@ -75,7 +74,7 @@ class TurnOut(OutModel):
 
 class CheckOut(OutModel):
     item: str
-    result: CheckResultIn | None = None   # yanıtta yalnızca met · not_met · not_applicable (DZ6)
+    result: CheckResultIn | None = None   # met · not_met · not_applicable
     evidence: str = ""
     turn: int | None = None
 
@@ -108,17 +107,9 @@ class DayOut(OutModel):
 
 class WeekOut(OutModel):
     week: date                      # haftanın pazartesisi
-    positive: int | None = None     # DZ6 yeniden adlandırma (ADR-098 ek 3): V4'te `int` olur
-    neutral: int | None = None
-    negative: int | None = None
-    olumlu: int                     # eski ad, aynı sayı (V4'te kalkar)
-    notr: int
-    olumsuz: int
-
-    @classmethod
-    def of_week(cls, w: CallWeek) -> WeekOut:
-        """Yeni alanlar görünümden; eski adlar aynı sayıyı taşır (V4'te kalkar)."""
-        return cls.of(w, olumlu=w.positive, notr=w.neutral, olumsuz=w.negative)
+    positive: int
+    neutral: int
+    negative: int
 
 
 class FunnelOut(OutModel):
@@ -224,7 +215,6 @@ async def call_summary(start: date | None = None, end: date | None = None,
     v = await insights.stats(principal.tenant_id, s, e, tz, assistant, check, check_result)
     return CallStatsOut.of(
         v, start=s, end=e, latency_pct={k: PctOut(p50_ms=a, p95_ms=b) for k, (a, b) in v.latency_pct.items()},
-        weekly=[WeekOut.of_week(w) for w in v.weekly],
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 

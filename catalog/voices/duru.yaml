@@ -2,7 +2,7 @@
 # defterine yüklenir, her istekte aynı ses. Seçim: TL, 2026-11-09.
 id: duru
 name: Duru
-description: Net, anlaşılır kadın sesi; announcement ve bilgilendirme
+description: Net, anlaşılır kadın sesi; duyuru ve bilgilendirme
 tags: [announcement]
 language: tr
 family: voxcpm
