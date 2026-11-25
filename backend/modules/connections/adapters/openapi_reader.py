@@ -1,5 +1,5 @@
 """OpenAPI / Swagger metni → işlemler (ADR-051): boyut sınırı ve JSON / YAML okuma burada (kütüphane), belge
-denetimi ve işlemlere çevirme domain'de (`domain/api_tools.parse_spec`)."""
+denetimi ve işlemlere çevirme domain'de (`domain/openapi_spec.parse_spec`)."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ import json
 import yaml
 
 from hisar_core.errors import AppError
-from modules.connections.domain.api_tools import SPEC_MAX_BYTES, ParseResult, parse_spec
+from modules.connections.domain.openapi_spec import SPEC_MAX_BYTES, ParseResult, parse_spec
 
 
 def parse_spec_text(text: str) -> ParseResult:

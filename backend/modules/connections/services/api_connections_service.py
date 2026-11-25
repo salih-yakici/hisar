@@ -31,7 +31,7 @@ from modules.connections.contract import (
     provision_job,
 )
 from modules.connections.domain import api_tools
-from modules.connections.domain.api_tools import Operation, ParseResult
+from modules.connections.domain.api_tools import Operation
 from modules.connections.domain.mcp import (
     CONNECTION_NAME_MIN,
     CONNECTION_SLUG_MIN,
@@ -39,6 +39,7 @@ from modules.connections.domain.mcp import (
     connection_slug,
     server_name,
 )
+from modules.connections.domain.openapi_spec import ParseResult
 from modules.connections.ports import ApiBridge, ConnectionsScope, HostResolver, SpecReader
 from modules.connections.services.provisioning import await_provisioning, release, request_hash, reserve
 

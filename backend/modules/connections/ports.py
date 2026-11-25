@@ -20,8 +20,9 @@ from modules.connections.contract import (
     ProvisionStatus,
     ToolRule,
 )
-from modules.connections.domain.api_tools import Operation, ParseResult, Request
+from modules.connections.domain.api_tools import Operation, Request
 from modules.connections.domain.oauth import AuthServer, FlowState, OAuthClient, Tokens
+from modules.connections.domain.openapi_spec import ParseResult
 from modules.platform.contract import Approvals, AuditLog, Idempotency, TenantAccount
 from modules.studio.contract import AssistantSlugs
 
