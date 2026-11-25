@@ -34,9 +34,9 @@ make up-app                                         # portal, portal-api, agent-
 make eval-search                                    # arama ölçümü: Recall@8 / MRR (geçici Postgres, gerçek gömme)
 cd backend && uv sync && alembic upgrade head
 uv run uvicorn apps.portal_api.main:app --reload --port 8100
-uv run uvicorn rag_service.main:app --reload --port 8200
+uv run uvicorn apps.rag_service.main:app --reload --port 8200
 uv run uvicorn apps.agent_service.main:app --reload --port 8300
-uv run arq ingest_worker.WorkerSettings
+uv run python -m apps.ingest_worker.main
 cd ../frontend && npm install && npm run dev
 ```
 

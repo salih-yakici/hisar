@@ -286,9 +286,9 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 | Kullanıcı | Parola değişkeni | Kim | Erişim |
 |---|---|---|---|
 | `portal` | `REDIS_PORTAL_PASSWORD` | portal-api | oturum, giriş, hız sınırı, kuyruk anahtarları |
-| `ingest` | `REDIS_INGEST_PASSWORD` | ingest-worker | yalnızca iş kuyruğu (`arq:*`) |
 | `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker | yalnızca eşzamanlılık kapısı (`gate:*`, ADR-048) |
 | `rag` | `REDIS_RAG_PASSWORD` | rag-service | yalnızca genel RAG API'sinin hız sayacı (`rag:rl:*`; INCR/EXPIRE, M2) |
+| `voiceagent` | `REDIS_VOICE_AGENT_PASSWORD` | voice-agent | yalnızca görüşme bileti (`vt:*`, GETDEL) ve eşzamanlı görüşme sayacı (`vc:*`) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |

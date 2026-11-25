@@ -758,9 +758,10 @@ POST   /assistants/{id}/eval/runs/{run}/cancel → koşu (kuyruktaki/çalışan 
   tablo/dipnot hariç), tek `strong` çağrısıyla pasaj başına bir soru + kısa cevap + 1–3 olmazsa olmaz ifade.
   Pasajda birebir geçmeyen ifade atılır; sette ya da `existing`'de olan soru elenir; kaynak pasajın madde adı.
   Harcama ve dakikalık sınır kiracının portal anahtarında.
-- Kurtarma: işçi açılışta ve 5 dakikada bir kuyrukta/çalışır görünen koşuları aynı iş kimliğiyle yeniden
-  kuyruğa atar (Redis yeniden başlarsa iş kaybolmaz); çalıştırıcı yazılmış soruları atlar.
-- Koşu: başlatıldığı andaki setin kopyasıyla, arka planda (portal-api içindeki Arq işçisi, `arq:eval`);
+- Kurtarma: işçi yarıda kalırsa DBOS iş akışını kurtarır ve yarım adımı baştan koşar; çalıştırıcı yazılmış
+  soruları atladığı için koşu kaldığı yerden sürer.
+- Koşu: başlatıldığı andaki setin kopyasıyla, arka planda (portal-api süreç içi DBOS işçisi, `evaluation.eval`
+  kuyruğu ve iş akışı, kiracı başına bölümlü);
   `draft` verilirse kaydedilmemiş form ayarlarıyla. Asistan başına aynı anda bir koşu; kiracı başına 24 saatte
   `eval_runs_per_day`. Çağrılar başlatanın yetkisi ve gruplarıyla, kiracının portal anahtarıyla (ADR-009);
   dakikalık asistan sınırı dolarsa işçi bekleyip devam eder.

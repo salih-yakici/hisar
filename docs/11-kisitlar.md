@@ -252,7 +252,7 @@ gömme işçisi GPU'yu doyurur ve o anda sohbet edenlerin gecikmesi fırlar.
 
 | Kısıt | Değer | Nerede |
 |---|---|---|
-| Eşzamanlı indeksleme işi | **1 (global)** | Arq `max_jobs=1` |
+| Eşzamanlı indeksleme işi | **1 (global)** | DBOS `knowledge.ingest` kuyruğu `global_concurrency` (`concurrent_ingest_jobs`, `infra/limits.toml`) |
 | Gömme parti boyutu | 32 parça | ingest-worker |
 | Parti arası bekleme | 200 ms | ingest-worker |
 | İndeksleme duraklatma eşiği | vLLM kuyruk > 20 | ingest-worker ön kontrolü |

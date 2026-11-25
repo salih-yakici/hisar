@@ -19,7 +19,7 @@
 | `rag-service` | 8200 | Alma hattı, arama, bağlam derleme |
 | `agent-service` | 8300 | Asistan çalıştırma, araç çağrısı |
 | `litellm` | 4000 | Gateway: anahtar, kota, yönlendirme, kayıt |
-| `ingest-worker` | — | Asenkron doküman işleme (Arq) |
+| `ingest-worker` | — | Asenkron doküman işleme (DBOS işçisi, `knowledge.ingest` kuyruğu) |
 
 ### Veri katmanı
 | Bileşen | Kullanım |
