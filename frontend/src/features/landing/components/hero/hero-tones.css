@@ -1,0 +1,64 @@
+/* Hero renkleri (KT, ADR-090 Ek 4): katman tonları, harita eğimi landing.css'te; burada katmanlar ve kurdeleler. */
+/* KT: katman başına ton (güvenlik küresinin tonları), alttan üste mavi, mor, magenta, turuncu; levha yüzeyi ortak koyu
+   petrol, renk kenarda, parıltıda ve öğelerde; sahne parlaklığı kısık. Sıra SlabStack ve SlabTags'te aynı. */
+.hx-art {
+  filter: brightness(0.82) saturate(0.9);
+}
+.hx-slabw:nth-child(1) {
+  --iris-1: #2f6bff;
+  --iris-2: #4a7dff;
+  --iris: #2f6bff;
+}
+.hx-slabw:nth-child(2) {
+  --iris-1: #7b2ff7;
+  --iris-2: #9452ff;
+  --iris: #7b2ff7;
+}
+.hx-slabw:nth-child(3) {
+  --iris-1: #c91268;
+  --iris-2: #e0277f;
+  --iris: #c91268;
+}
+.hx-slabw:nth-child(4) {
+  --iris-1: #f5911e;
+  --iris-2: #f7a743;
+  --iris: #f5911e;
+}
+.hx-art .hx-face,
+.hx-art .hx-face.hx-face-grid {
+  background: linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 10%, rgb(6 38 52 / 0.75)), rgb(6 30 44 / 0.82));
+}
+.hx-art .hx-face.hx-face-grid {
+  background:
+    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.18) 1px, transparent 1.6px) 0 0 / 12px 12px,
+    linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 10%, rgb(6 38 52 / 0.75)), rgb(6 30 44 / 0.82));
+}
+.hx-art .hx-face.hx-face-die {
+  background:
+    radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--iris-1) 16%, transparent), transparent 60%),
+    linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 10%, rgb(6 38 52 / 0.75)), rgb(6 30 44 / 0.82));
+}
+.hx-layer .hx-slabw:nth-child(1) .hx-tag b::before {
+  background: #2f6bff;
+  box-shadow: 0 0 8px #2f6bff;
+}
+.hx-layer .hx-slabw:nth-child(2) .hx-tag b::before {
+  background: #7b2ff7;
+  box-shadow: 0 0 8px #7b2ff7;
+}
+.hx-layer .hx-slabw:nth-child(3) .hx-tag b::before {
+  background: #c91268;
+  box-shadow: 0 0 8px #c91268;
+}
+.hx-layer .hx-slabw:nth-child(4) .hx-tag b::before {
+  background: #f5911e;
+  box-shadow: 0 0 8px #f5911e;
+}
+
+/* KT: hero zeminindeki kavisli ışık kurdeleleri (magenta–turuncu, mor, mavi–turkuaz); dekoratif */
+.lp-ribbons {
+  height: 520px;
+  opacity: 0.55;
+  background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 520' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='a' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23c91268' stop-opacity='0'/%3E%3Cstop offset='.3' stop-color='%23c91268'/%3E%3Cstop offset='.65' stop-color='%23f5911e'/%3E%3Cstop offset='1' stop-color='%23f5911e' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='b' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%237b2ff7' stop-opacity='0'/%3E%3Cstop offset='.4' stop-color='%237b2ff7'/%3E%3Cstop offset='.8' stop-color='%23c91268'/%3E%3Cstop offset='1' stop-color='%23c91268' stop-opacity='0'/%3E%3C/linearGradient%3E%3ClinearGradient id='c' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%232f6bff' stop-opacity='0'/%3E%3Cstop offset='.4' stop-color='%232f6bff'/%3E%3Cstop offset='.85' stop-color='%2308d1d1'/%3E%3Cstop offset='1' stop-color='%2308d1d1' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='s'%3E%3CfeGaussianBlur stdDeviation='18'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M-120 380 C 260 260 520 480 900 340 S 1380 140 1600 220' stroke='url(%23b)' stroke-width='120' fill='none' opacity='.35' filter='url(%23s)'/%3E%3Cpath d='M-120 440 C 300 320 560 520 960 390 S 1400 220 1600 280' stroke='url(%23a)' stroke-width='70' fill='none' opacity='.55' filter='url(%23s)'/%3E%3Cpath d='M-120 420 C 300 310 560 500 960 372 S 1400 210 1600 270' stroke='url(%23a)' stroke-width='5' fill='none' opacity='.9'/%3E%3Cpath d='M-120 480 C 340 380 640 550 1020 440 S 1420 310 1600 340' stroke='url(%23c)' stroke-width='40' fill='none' opacity='.45' filter='url(%23s)'/%3E%3Cpath d='M-120 466 C 340 368 640 536 1020 426 S 1420 300 1600 328' stroke='url(%23c)' stroke-width='3' fill='none' opacity='.9'/%3E%3C/svg%3E")
+    center bottom / 100% 100% no-repeat;
+}

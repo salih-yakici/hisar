@@ -350,14 +350,15 @@
   box-shadow: 0 0 8px var(--iris);
 }
 
-/* Türkiye: net nokta haritası ve ondan yükselen ışık */
+/* Türkiye: net nokta haritası (ışık çizgileri KT'de kaldırıldı) */
 .hx-map {
   position: absolute;
   left: 4%;
   right: 4%;
   bottom: -9%;
-  transform: perspective(1000px) rotateX(40deg);
-  transform-origin: 50% 100%;
+  /* Batıdan doğuya mavi → magenta; eğim svg'de (kutunun transform'u Motion'ın giriş hareketinde) */
+  --iris-1: #2f6bff;
+  --iris-2: #c91268;
 }
 .hx-map::before {
   content: "";
@@ -368,6 +369,9 @@
   filter: blur(22px);
 }
 .hx-map svg {
+  /* Levhalarla aynı eğim (.hx-slab: rotateX 58° rotateZ −42°), yatay, yığının altında */
+  transform: translate(4%, -2%) rotateX(58deg) rotateZ(-42deg) scale(0.86);
+  transform-origin: 50% 50%;
   position: relative;
   display: block;
   width: 100%;
@@ -377,39 +381,6 @@
 }
 .hx-dot-tw {
   animation: hx-crisp 3.2s ease-in-out infinite;
-}
-.hx-beam {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.hx-br {
-  fill: none;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.hx-br.glow {
-  stroke-width: 5;
-  opacity: 0.18;
-}
-.hx-br.core {
-  stroke-width: 1.2;
-  opacity: 0.75;
-}
-.hx-br.thin {
-  stroke-width: 0.8;
-  opacity: 0.45;
-}
-.hx-br.pulse {
-  stroke: #fff;
-  stroke-width: 1.6;
-  stroke-dasharray: 3 40;
-  animation: hx-beamrun 2.6s linear infinite;
-}
-.hx-cone {
-  animation: hx-twinkle 4s ease-in-out infinite;
 }
 
 @media (max-width: 767px) {
@@ -444,11 +415,6 @@
 @keyframes hx-run {
   to {
     stroke-dashoffset: -68;
-  }
-}
-@keyframes hx-beamrun {
-  to {
-    stroke-dashoffset: -43;
   }
 }
 @keyframes hx-blink {

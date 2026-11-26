@@ -52,13 +52,7 @@ export function SlabStack() {
       <Slab
         i={0}
         face={
-          <div
-            className="hx-face"
-            style={{
-              background:
-                "radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--iris-1) 18%, transparent), transparent 60%), linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 14%, transparent), color-mix(in oklab, var(--iris-2) 30%, transparent))",
-            }}
-          >
+          <div className="hx-face hx-face-die">
             <svg className="hx-fsvg" viewBox="0 0 200 200">
               {TRACES.map((t) => (
                 <g key={t.d}>

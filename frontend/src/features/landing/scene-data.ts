@@ -154,32 +154,3 @@ export function hubs() {
     return { x, y, t: eastward(lon), delay: sec(-n * 0.47) }
   })
 }
-
-/** Harita kutusundaki noktanın sahnedeki yaklaşık yeri (harita eğik düzlemde, sahnenin alt şeridinde). */
-const toScene = (x: number, y: number) => {
-  const t = y / 64
-  const scale = 0.86 + 0.14 * t
-  return [50 + (4 + (92 * x) / 150 - 50) * scale, 84 + 22 * t] as const
-}
-
-/** Şehirlerden yukarı kıvrılıp yığının altında tek gövdede birleşen ışık dalları, ve aralarına katılan ince dallar. */
-export function beams() {
-  const J = [50, 70]
-  const TOP = [50, 58]
-  const f = (v: number) => v.toFixed(2)
-  const branches = hubs().map((h, n) => {
-    const [sx, sy] = toScene(h.x, h.y)
-    return {
-      d: `M ${f(sx)} ${f(sy)} C ${f(sx)} ${f(sy - 7)} ${f((sx + J[0]) / 2)} ${f(J[1] + 3)} ${J[0]} ${J[1]} L ${TOP[0]} ${TOP[1]}`,
-      delay: sec(-n * 0.43),
-    }
-  })
-  const twigs = Array.from({ length: 10 }, (_, g) => {
-    const sx = 12 + rnd(g + 500) * 76
-    const sy = 88 + rnd(g + 600) * 14
-    const mx = (sx + J[0]) / 2 + (rnd(g + 700) - 0.5) * 10
-    const my = (sy + J[1]) / 2 + 2
-    return `M ${f(sx)} ${f(sy)} Q ${f(sx)} ${f(sy - 6)} ${f(mx)} ${f(my)}`
-  })
-  return { branches, twigs }
-}

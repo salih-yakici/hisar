@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next"
 
 import { k } from "@/lib/i18n"
 import { SlabStack, SlabTags } from "./slab-stack"
-import { LightBeams, TurkiyeMap } from "./turkiye-map"
+import { TurkiyeMap } from "./turkiye-map"
 
 /** Karşılama hero'su (ADR-090): solda "Silikondan otonom agent'a, Türkiye'de." ve platformun servisleri; sağda
- * katmanlı levha yığını, altında nokta Türkiye haritası ve ondan yükselen ışık. Giriş akışı Motion ile bir kez oynar
+ * katmanlı levha yığını (katman başına ton), altında aynı eğimde nokta Türkiye haritası; zeminde kavisli ışık kurdeleleri. Giriş akışı Motion ile bir kez oynar
  * (başlık satırları kendi maskesinden sırayla yükselir; metin, düğmeler, çipler arkasından); azaltılmış harekette
  * akış yok, sahne durağan. */
 const LINES = [k("Silikondan"), k("otonom agent'a,"), k("Türkiye'de.")]
@@ -29,6 +29,7 @@ export function Hero({ signup }: { signup: string }) {
   return (
     <section aria-labelledby="hero-title" className="relative overflow-hidden">
       <div aria-hidden className="lp-grid pointer-events-none absolute inset-0" />
+      <div aria-hidden className="lp-ribbons pointer-events-none absolute inset-x-0 bottom-0" />
       <div className="relative mx-auto flex max-w-[1320px] flex-wrap items-center gap-6 px-4 pt-8 pb-6 sm:px-8 lg:px-14 lg:pt-12">
         <motion.div
           className="relative z-10 flex min-w-0 flex-[1_1_460px] flex-col gap-7"
@@ -107,7 +108,6 @@ export function Hero({ signup }: { signup: string }) {
         >
           <div className="hx-box" aria-hidden>
             <TurkiyeMap />
-            <LightBeams />
             <SlabStack />
             <SlabTags labels={TAGS.map((l) => t(l))} />
           </div>
