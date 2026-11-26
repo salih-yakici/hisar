@@ -3,11 +3,16 @@ parolası aynı kullanıcının değişkeniyle tutar, biçim önekleri korunur; 
 import importlib.util
 import re
 
+import yaml
+
 from hisar_core.config import INFRA_DIR
 
 spec = importlib.util.spec_from_file_location("env_secrets", INFRA_DIR / "env_secrets.py")
 env_secrets = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(env_secrets)
+_bao_spec = importlib.util.spec_from_file_location("bao_admin", INFRA_DIR / "openbao" / "bao_admin.py")
+bao_admin = importlib.util.module_from_spec(_bao_spec)
+_bao_spec.loader.exec_module(bao_admin)
 
 EXAMPLE = (INFRA_DIR / ".env.example").read_text(encoding="utf-8")
 
@@ -194,3 +199,58 @@ def test_temporary_waf_http_passes_check_only_with_trusted_waf():
     assert env_secrets.production_problems({**base, "TRUSTED_PROXY_IPS": "172.16.225.201"}) == []
     assert any(p.startswith("TRAEFIK_STATIC") for p in env_secrets.production_problems(
         {**base, "TRUSTED_PROXY_IPS": "172.16.225.201", "WAF_BACKEND_TLS": "true"}))
+
+
+def test_core_check_skips_identities_full_check_requires_them(tmp_path, monkeypatch, capsys):
+    """GH adım 2: çekirdek hedefleri (check-core) kimlik dosyasına bakmaz; uygulama hedefleri (check) bakar."""
+    monkeypatch.setattr(env_secrets, "HERE", tmp_path)
+    (tmp_path / ".env.example").write_text("HISAR_ENV=local\n", encoding="utf-8")
+    (tmp_path / "compose.yml").write_text(
+        "secrets:\n  approle-portal-api:\n    file: ./secrets/approle/portal-api.json\n", encoding="utf-8")
+    env = tmp_path / ".env"
+    env.write_text("HISAR_ENV=prod\n" + "".join(f"{k}={v}\n" for k, v in SECURE.items()), encoding="utf-8")
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0
+    capsys.readouterr()
+    assert env_secrets.main(["env_secrets.py", "check"]) == 1
+    assert "kasa kimliği yok: portal-api" in capsys.readouterr().err
+    identity = tmp_path / "secrets" / "approle" / "portal-api.json"
+    identity.parent.mkdir(parents=True)
+    identity.write_text("{}")
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0
+    assert env_secrets.main(["env_secrets.py", "check"]) == 0
+    identity.unlink()
+    env.write_text("HISAR_ENV=local\n", encoding="utf-8")
+    assert env_secrets.main(["env_secrets.py", "check-core"]) == 0
+    assert env_secrets.main(["env_secrets.py", "check"]) == 0
+
+
+def _prerequisites(makefile: str, target: str) -> list[str]:
+    return re.search(rf"^{re.escape(target)}:([^#\n]*)##", makefile, re.M).group(1).split()
+
+
+def _identities_unknown_to_vault(compose: str, services: dict) -> list[str]:
+    """check'in istediği kimlik dosyaları (`_APPROLE`: ./secrets/approle/<ad>.json) içinde bao-bootstrap'ın yazmadığı
+    (services.toml'da servis olmayan)."""
+    return sorted(set(env_secrets._APPROLE.findall(compose)) - set(services))
+
+
+def test_core_targets_need_no_identity_app_targets_do():
+    """GH adım 2: çekirdek hedefleri kimliksiz, uygulama hedefleri tam denetim. Gerekçeler testle bağlı: kimlik dosyası
+    yalnızca app profilinde bağlanır; check'in istediği her kimliği (kök varken) vault_setup yazar (şart 3)."""
+    makefile = (INFRA_DIR / "Makefile").read_text(encoding="utf-8")
+    for target in ("up", "up-obs", "up-mon"):
+        prereqs = _prerequisites(makefile, target)
+        assert "check-env-core" in prereqs and "check-env" not in prereqs, target
+    for target in ("up-app", "up-app-nobuild", "up-all"):
+        assert "check-env" in _prerequisites(makefile, target), target
+    text = (INFRA_DIR / "compose.yml").read_text(encoding="utf-8")
+    compose = yaml.safe_load(text)
+    for name, svc in compose["services"].items():
+        sources = [s if isinstance(s, str) else s.get("source", "") for s in svc.get("secrets") or []]
+        if any(s.startswith("approle-") for s in sources):
+            assert "app" in (svc.get("profiles") or []), name
+    _, services = bao_admin.load_services()
+    assert env_secrets._APPROLE.findall(text)
+    assert _identities_unknown_to_vault(text, services) == []
+    red = text + "  approle-yok:\n    file: ./secrets/approle/yok.json\n"     # kırmızı örnek: kasada servis yok
+    assert _identities_unknown_to_vault(red, services) == ["yok"]

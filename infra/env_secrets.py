@@ -4,10 +4,13 @@
   python3 env_secrets.py init    # .env yoksa .env.example'dan kurar, her yer tutucuya rastgele değer
   python3 env_secrets.py sync    # var olan .env'e örnekte olup .env'de olmayan sırları rastgele değerle ekler
                                  # (yeni servis sırrı; var olan değerlere dokunmaz, değer yazılmaz)
-X
+  python3 env_secrets.py check   # .env'de yer tutucu kaldıysa ya da örnekteki bir sır eksikse ANAHTAR ADLARINI yazar,
                                  # çıkış 1 (değer yazılmaz);
-                                 # HISAR_ENV staging/prod ise üretim ayarlarını da zorlar (ADR-035);
+                                 # HISAR_ENV staging/prod ise üretim ayarlarını da zorlar (ADR-035), kasa kimliği
+                                 # dosyaları dahil (uygulama hedefleri: up-app, up-app-nobuild, up-all);
                                  # local ve test (VLAN'da TLS'siz deneme) serbest
+  python3 env_secrets.py check-core  # check ile aynı, kasa kimliği dosyaları hariç (çekirdek hedefleri: up, up-obs,
+                                     # up-mon kimlik dosyası bağlamaz; kimlikleri kasa kurulumu yazar)
 
 Önek korunur (sk-, pk-lf-, sk-lf-: LiteLLM/Langfuse biçimi). Bağlantı dizelerindeki parola aynı kullanıcının
 parola değişkeninden alınır; eşlemesi olmayan bağlantı dizesi hata verir (sessizce tutarsız .env üretilmez).
@@ -246,7 +249,8 @@ def _report(_argv: list[str]) -> int:
     return 0
 
 
-def _check(_argv: list[str]) -> int:
+def _verify(approles_missing: list[str]) -> int:
+    """`check` ve `check-core`'un ortak denetimi; eksik kasa kimliği listesi çağırandan gelir."""
     if not _env().exists():
         print("HATA: .env yok (make init)", file=sys.stderr)
         return 1
@@ -263,7 +267,7 @@ def _check(_argv: list[str]) -> int:
         return 1
     values = {m.group(1): m.group(2) for line in _env().read_text(encoding="utf-8").splitlines()
               if (m := _LINE.match(line))}
-    insecure = production_problems(values, missing_approles(_read(_compose())) if _compose().exists() else [])
+    insecure = production_problems(values, approles_missing)
     if insecure:
         print(f"HATA: HISAR_ENV={values.get('HISAR_ENV')} için ayarlanmalı: {', '.join(insecure)}", file=sys.stderr)
         return 1
@@ -273,7 +277,18 @@ def _check(_argv: list[str]) -> int:
     return 0
 
 
-COMMANDS = {"init": _init, "sync": _sync, "value": _value, "report": _report, "check": _check}
+def _check(_argv: list[str]) -> int:
+    """Tam denetim (uygulama hedefleri): kasa kimliği dosyaları dahil."""
+    return _verify(missing_approles(_read(_compose()), HERE) if _compose().exists() else [])   # HERE çağrı anında
+
+
+def _check_core(_argv: list[str]) -> int:
+    """Çekirdek hedefleri (up, up-obs, up-mon): kimlik dosyası bağlamazlar; kimlik dışı her denetim."""
+    return _verify([])
+
+
+COMMANDS = {"init": _init, "sync": _sync, "value": _value, "report": _report, "check": _check,
+            "check-core": _check_core}
 
 
 def main(argv: list[str]) -> int:

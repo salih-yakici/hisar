@@ -845,8 +845,11 @@ terabaytlarca gereksiz yedek üretirler.
 **Kasasız üretim yok (DZ3 A5, ANAYASA §7.16):** `HISAR_ENV` `local` ya da `test` değilse şifreleme isteyen süreç
 kasa yapılandırılmadan açılmaz (`hisar_core.crypto.make_crypto` → `VaultRequiredError`; yerel `SecretBox` yalnızca
 yerel ve testte). Ölçüt `infra/env_secrets.py` `RELAXED_ENVS` ile aynı (`hisar_core.config.RELAXED_ENVS`, test
-denetler). `make check-env` aynı koşulu kurulumdan önce bakar: compose'daki her kasa kimliği dosyası
-(`infra/secrets/approle/<servis>.json`, `make bao-bootstrap` yazar) yoksa durur. Süreç ortamı `HISAR_ENV`'i
+denetler). `make check-env` (uygulama hedeflerinden önce: `up-app`, `up-app-nobuild`, `up-all`) aynı koşulu
+kurulumdan önce bakar: compose'daki her kasa kimliği dosyası (`infra/secrets/approle/<servis>.json`, `make
+bao-bootstrap` yazar) yoksa durur. Çekirdek hedefler (`up`, `up-mon`, `up-obs`) kimlik dosyası bağlamaz;
+`check-env-core` ile kimlik dışı her şeyi denetler. `update.sh` Plan'dan önce kök varsa `check-core` koşar (eksik
+kimliği kasa kurulumu yazar, `up-app`'in `check-env`'i denetler), kök yoksa tam `check` (GH). Süreç ortamı `HISAR_ENV`'i
 `CoreSettings.hisar_env`'den okur; compose uygulama servislerine `HISAR_ENV` geçirilmezse varsayılan `local` olur.
 
 **Şifreleme (KVKK):** yedekte müşteri verisi ve rol parola özetleri var. `.env` içinde `BACKUP_PASSPHRASE` varsa

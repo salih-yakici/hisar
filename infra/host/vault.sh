@@ -8,6 +8,8 @@
 # require_root_for_vault güvenlik ağıdır). Kökle: göç → bao-bootstrap → (kasa değiştiyse) bao-import → make up-app.
 # Plan çıktısı önce değişkene atanır, sonra eval edilir: `eval "$(…)"` iç komutun çıkış kodunu yaymaz. Bu işlevler
 # yalın komut olarak çağrılır (if / || / && / ! bağlamında bash errexit'i kapatır).
+# Kimlik dosyaları (secrets/approle/*.json) kasa kurulumundan sonra denetlenir (GH): kök varsa Plan'dan önce env_check
+# kimlik dışı denetler, eksik kimliği vault_setup yazar ve make up-app'in check-env'i tamamını denetler.
 
 has_root_token() {  # kasa kurulum dosyasında kök belirteci var mı (değer okunmaz, basılmaz)
   [[ -f secrets/openbao-init.json ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open("secrets/openbao-init.json")).get("root_token") else 1)'
@@ -34,6 +36,16 @@ incoming_vault_guard() {  # <yeniden-koşu komutu>: kod çekilmeden, gelen aral�
   incoming=$(git -C .. show "$UPSTREAM:infra/host/affected.py" | python3 - HEAD "$UPSTREAM")
   eval "$incoming"
   require_root_for_vault "$1" "Kod çekilmedi."
+}
+
+env_check() {  # Plan'dan önce: kök varsa kimlik dosyalarını kasa kurulumu yazar (vault_setup, make up-app'ten önce;
+               # up-app'in check-env'i tam denetler); kök yoksa yazılmayacak, eksik kimlik şimdi durdurur (hiçbir şey
+               # değişmeden)
+  if has_root_token; then
+    python3 env_secrets.py check-core
+  else
+    python3 env_secrets.py check
+  fi
 }
 
 vault_setup() {  # göçten sonra, make up-app'ten önce (pencere içi ve dışı aynı sıra)

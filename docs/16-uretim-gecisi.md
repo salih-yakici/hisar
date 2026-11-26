@@ -114,7 +114,8 @@ kendiliğinden tam güncelleme.
 Sıra: kasa denetimi (`git fetch`, gelen aralığın planı; kasa değişip kök yoksa kod çekilmeden durur, aşağıda) →
 `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git merge --ff-only` (denetlenen commit) → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
-`check-env` → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
+`.env` denetimi (kök yoksa kimlik dosyaları dahil; kök varsa kimlikler kasa kurulumundan sonra, `up-app`'in
+`check-env`'inde) → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
 `bao-import`) → (plana göre `up-app` ya da
@@ -166,6 +167,12 @@ koşar; aynı aralıkta `infra/openbao/` değişikliği varsa durma kod çekildi
 `GUNCELLE_PREV=…` komutu doğru yeniden koşudur, bilgi kaybolmaz). Bu yüzden KD mümkünse kasa değişikliği içermeyen bir
 aralıkla alınır; o güncellemede çıktı bugünküyle aynıdır ("Kasa kurulumu … atlandı"). Sonraki her kasa değişikliği
 kod çekilmeden durur.
+
+*2026-11-26 güncellemesi (e194e39a → 948cf765):* üç hata elle aşıldı: bakım penceresi çekirdeği de durdurdu (adsız
+`dc --profile app stop`), kimlik dosyası denetimi kasa kurulumundan önce koştu (yeni okuyucu servisin kimliği henüz
+yazılmamıştı), GPU sunucusunda güvenlik duvarı ayarı zinciri boşalttıktan sonra denetlendi (zincir boş kaldı). GH'den
+beri pencere yalnızca uygulama servislerini adlarıyla durdurur, kimlik dosyaları kasa kurulumundan sonra denetlenir,
+güvenlik duvarı bütün değerleri zincire dokunmadan önce okur ve zinciri tek işlemde değiştirir.
 
 *2026-11-20 sürümü (kasa temizliği, canlı test kimliği; tarihçe — o sürümde `update.sh` kasa değişikliğini kod
 çekildikten sonra Plan'da görüyor ve `bao-import` koşmuyordu; KD'den beri `bao-import` güncellemede, `bao-bootstrap`'tan
@@ -223,4 +230,5 @@ Güvenlik duvarını kaldırmak: `sudo bash host/docker-firewall.sh remove`.
 | Herkes aynı IP'den görünüyor, hız sınırı herkesi kesiyor | `TRUSTED_PROXY_IPS` / `TRUSTED_PROXY_MODE` WAF'la uyumlu mu (`make traefik-config` sonrası `make up-app`) |
 | Girişte "Invalid redirect uri" | `make kc-portal` çalıştı mı; `PORTAL_ORIGIN` / `OPS_ORIGIN` https ve doğru ad mı |
 | `make up` "ayarlanmalı: …" ile duruyor | Yazılan anahtar eksik; betiği yeniden çalıştır |
+| `make up-app` "kasa kimliği yok: …" | Kasa kurulumu yapılmamış: kökle `make bao-bootstrap` (› Kasa yapılandırması değişince) |
 | GPU logları yok | `.env.gpu` `LOKI_PUSH_URL`; uygulama sunucusunda `make firewall-status` 3100 satırı |

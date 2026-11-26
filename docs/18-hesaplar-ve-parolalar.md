@@ -42,7 +42,8 @@ cd infra && make init
 
 ### Her açılışta denetim
 
-`make up*` önce `make check-env` çalıştırır: `degistir` kalmışsa durur, izni 600'e çeker. `HISAR_ENV`
+`make up`, `up-mon`, `up-obs` önce `make check-env-core` (kasa kimliği dosyaları hariç), `up-app*` ve `up-all` önce
+`make check-env` (tamamı) çalıştırır: `degistir` kalmışsa durur, izni 600'e çeker. `HISAR_ENV`
 `local`/`test` değilse üretim kurallarını da denetler (HTTPS, güvenli çerez, yedek parolası, SMTP TLS … ADR-035).
 
 ### Bir değeri görmek

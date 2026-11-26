@@ -318,6 +318,24 @@ def test_update_script_checks_the_vault_before_pulling_and_sets_up_the_vault_bef
     setup = next(i for i, line in enumerate(lines) if line.strip().startswith("vault_setup"))
     assert outside < next(i for i in range(outside, len(lines)) if lines[i].strip() == "make migrate") < setup
     assert setup < next(i for i, line in enumerate(lines) if line.strip().startswith("make up-app"))
+    # GH adım 2: .env denetimi Plan'dan önce yalın env_check; kimlik dosyaları kasa kurulumundan sonra (vault.sh)
+    assert _bare_call(lines, "env_check") < lines.index('adim "Plan"')
+    assert "env_secrets.py check" not in text
+    usage = (INFRA_DIR / "env_secrets.py").read_text(encoding="utf-8").split('"""')[1].splitlines()
+    assert "X" not in usage
+    for command in ("check", "check-core"):
+        assert any(line.startswith(f"  python3 env_secrets.py {command} ") for line in usage), command
+
+
+@pytest.mark.parametrize(("root", "command"), [("1", "check-core"), ("0", "check")])
+def test_env_check_defers_identities_only_when_bootstrap_will_run(tmp_path, root, command):
+    """GH adım 2: kök varsa kimlik dosyalarını vault_setup yazar (Plan'dan önce check-core); kök yoksa tam check."""
+    body = 'python3() { call "python3 $*"; }\nenv_check\necho "geçti"\n'
+    rc, calls, out = _window(tmp_path, body, ROOT=root)
+    assert rc == 0 and calls == [f"python3 env_secrets.py {command}"] and "geçti" in out, out
+    (tmp_path / "calls.log").write_text("")
+    rc, calls, out = _window(tmp_path, body, ROOT=root, FAIL_ON=f"python3 env_secrets.py {command}")
+    assert rc != 0 and "geçti" not in out, out                      # yalın çağrı: set -e durdurur
 
 
 def test_upgrade_runbook_never_pulls_before_update():

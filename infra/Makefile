@@ -18,7 +18,7 @@ OPS_RUN = $(COMPOSE) run --rm --no-deps -T -e HISAR_OPERATOR="operator:$$(id -un
 # betikler sys.path'e dokunmaz (SON O1 / Q1)
 EVAL_PY = PYTHONPATH=.:../evals uv run python
 
-.PHONY: help lint init check-env bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -27,21 +27,24 @@ init: ## .env oluştur (sırlar rastgele, izin 600), imajları çek (kendi derle
 	@python3 env_secrets.py init
 	$(COMPOSE) pull --ignore-buildable
 
-check-env: ## .env'de 'degistir' yer tutucusu kaldıysa ya da yeni sır eksikse dur (make up* önce bunu koşar); izni 600 yapar
+check-env: ## .env'de 'degistir' yer tutucusu kaldıysa, yeni sır ya da kasa kimliği dosyası eksikse dur (up-app*, up-all önce bunu koşar); izni 600 yapar
 	@python3 env_secrets.py check
+
+check-env-core: ## check-env ile aynı, kasa kimliği dosyaları hariç (up, up-obs, up-mon önce bunu koşar: kimlik dosyası bağlamazlar)
+	@python3 env_secrets.py check-core
 
 env-sync: ## Var olan .env'e .env.example'daki yeni sırları rastgele değerle ekler; kasa kuruluysa servis sırlarını kasaya yazar (değer basılmaz)
 	@python3 env_secrets.py sync
 	@if [ -f secrets/openbao-local.json ]; then COMPOSE="$(COMPOSE)" python3 openbao/bao_admin.py import; \
 		else echo ">> kasa kurulu değil: sırlar yalnızca .env'de (make bao-init, bao-bootstrap, bao-import)"; fi
 
-up: check-env ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
+up: check-env-core ## Çekirdek servisler (postgres, redis, nesne deposu, litellm)
 	$(COMPOSE) up -d
 
-up-obs: check-env ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
+up-obs: check-env-core ## Çekirdek + Langfuse (ClickHouse, worker): yapay zekâ izleri
 	$(COMPOSE) --profile observability up -d clickhouse langfuse langfuse-worker
 
-up-mon: check-env gpu-targets ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
+up-mon: check-env-core gpu-targets ## Çekirdek + izleme: Prometheus, Loki, Alloy, Alertmanager, Grafana (ADR-016)
 	$(COMPOSE) --profile monitoring up -d
 
 gpu-targets: ## Prometheus'un GPU hedefleri (.env GPU_HOST_IP + models.toml) → observability/prometheus/targets/gpu.local.yml
