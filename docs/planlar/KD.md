@@ -1,9 +1,10 @@
 # KD — Kasa değişikliğinde `update.sh`: kod çekilmeden dur, kasa kurulumundan sonra servis sırlarını yaz
 
-**Durum: sürüm 2 (2026-11-26). Sürüm 1 @ ff2b5bfc ŞARTLI UYGUN (`docs/denetim/2026-11-26-kd-tasarim.md`); iki şart
-ve üç öneri işlendi (§ "Sürüm 1 → 2", § "Şart → madde (sürüm 1 kaydı)"). Plan değiştiği için sürüm 1'in TL onayı
-düştü; TL sürüm 2'yi onayladı, denetmen tasarım kapısı (2. tur) bekliyor.** TL onayı (sürüm 2): 2026-11-26 — "Onay,
-önerilerle" (K1–K7 önerilen seçenekler). Sürüm 1'in onayı (aynı söz) düştü.
+**Durum: sürüm 3 (2026-11-26). Sürüm 2 @ 592f1263 UYGUN (`docs/denetim/2026-11-26-kd-tasarim-3.md`; `-2` kaydının
+PLAN SÜRÜMÜ SHA'sı hatalıydı), adım 1 `d92b6915` ve adım 2 `cc30cc23` uygulandı, tam koşu temiz. TL isteğiyle reviewer
+bulguları adım 3 olarak eklendi (§ "Sürüm 2 → 3"); sürüm 2'nin onayı düştü, TL sürüm 3'ü onayladı, denetmen tasarım
+kapısı (adım 3 için) bekliyor.** TL onayı (sürüm 3): 2026-11-26 — "Onay, önerilerle" (K1–K8 önerilen seçenekler).
+(Sürüm 2: aynı söz, K1–K7; düştü. Sürüm 3 isteği: 2026-11-26 — "Evet, sürüm 3")
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, aynen):** "`infra/host/update.sh` kasa değişikliği akışındaki iki
   hatayı düzelten plan … Bu iş kalıcı düzeltmeyi bir sonraki kasa değişikliğinden önce update.sh'ye ve belgelere
@@ -229,7 +230,40 @@ yalnızca izleme ayarı değiştiyse yalnızca izleme yeniden kurulur), `make gp
 **Adım 2 — GPU üretime hazırlık komutu (sahip: `devops`).**
 - Dosya: `docs/15-gpu-kurulum.md:424`. Test: yok (belge); ölçüm kanıtı yukarıda (Compose denemesi).
 
-Ayrı aşama yok; iki adım aynı sahibin, sıralı.
+**Adım 3 — Runbook'ta `update.sh`'den önce kod çekilmesin (sahip: `devops`; danışılan: `test-engineer`, K7 ile
+aynı gerekçe). Sürüm 3, reviewer bulguları.**
+- Ölçüm (`git grep -n "git pull" -- docs infra ':!docs/planlar' ':!docs/denetim'`, d92b6915 sonrası çalışma ağacı):
+  - `docs/16-uretim-gecisi.md:82` — **YÜKSEK.** "1. Ön kontrol (hiçbir şeyi değiştirmez)" adımı
+    `cd ~/hisar && git pull --ff-only && bash infra/host/preflight.sh …`. Kod `update.sh`'den önce çekilince
+    `incoming_vault_guard` ve `affected.py PREV HEAD` boş fark görür: kasa adımı "değişmedi" diye raporlanır,
+    `bao-import` / pencere / `up-app` koşmaz — KD'nin kapattığı tuzağın runbook'taki kapısı. Başlık da yanlış (pull
+    çalışma ağacını değiştirir). `infra/host/preflight.sh:4, 15–17` zaten `git fetch` yapar, çalışma ağacına dokunmaz;
+    "aradaki commit" (`HEAD..origin/main`) ve yeni sürümün modelleri (`git show origin/main:infra/models.toml`, 76–80)
+    pull'suz da doğru, pull'dan sonra "aradaki commit" hep 0.
+  - `docs/16-uretim-gecisi.md:155–156` — **DÜŞÜK.** "Kod elle çekildiyse" bloğunda iki ayrı `date` çağrısı (dakika
+    sınırında yedek adı ile `GUNCELLE_STAMP` ayrışır).
+  - Öteki eşleşmeler `update.sh`'den önce gelen adım değil: `docs/16:61` ve `docs/15:85, 431` GPU sunucusu / Mac
+    (ayrı makine, `update.sh` koşmaz); `docs/15:169` ve `docs/16:152` düz metin; `docs/adr/README.md:3868` tarihçe
+    (değiştirilmez). `docs/08` ve `infra/` içinde eşleşme yok.
+- Değişiklik:
+  - `docs/16:80–83`: komut `bash ~/hisar/infra/host/preflight.sh 2>&1 | tee ~/hisar-preflight.txt` (pull yok;
+    betiğin kendi başlığındaki kullanım). Altına bir cümle: "Kodu `update.sh` çeker; önceden `git pull` yapma — plan
+    boş kalır (› Kasa yapılandırması değişince, kod elle çekildiyse)". Not: pull'suz koşuda `preflight.sh`'nin kendisi
+    kurulu sürümdür; yeni sürümün ön kontrol değişikliği bir sonraki güncellemede etkin olur (kabul; bugünkü pull'lu
+    kullanım bunu "kasa tuzağı" bedeliyle alıyordu).
+  - `docs/16:155–156`: `S=$(date +%Y%m%d-%H%M) && cp .env ".env.yedek-$S"` ve `GUNCELLE_PREV=<önceki commit>
+    GUNCELLE_STAMP="$S" bash …`.
+- Test (yapı, belge düzeyi; `backend/tests/test_update_plan.py`):
+  `test_upgrade_runbook_never_pulls_before_update` — `docs/16-uretim-gecisi.md`'nin "## Sürüm yükseltme" bölümü (bir
+  sonraki `## ` başlığına kadar) içindeki çitli kod bloklarının satırlarında, `host/update.sh`'yi çağıran ilk satırdan
+  **önce** `git pull` geçmez; bölüm ve `update.sh` satırı bulunamazsa test kırmızı (sessiz geçiş yok). Kapsam bilerek
+  dar: düz metin (ör. "Kod elle çekildiyse (ör. `git pull` ile …)") ve GPU sunucusu adımları ölçülmez. Uygunluk:
+  hata bu belge satırından doğdu ve bir kez daha yazılması olası; test ucuz, belge başlığına bağlı. Alternatif:
+  test yok, yalnızca belge (reviewer bulgusu tek seferlik sayılırsa) — K8.
+- Hedefli koşu: `cd backend && uv run --frozen pytest -q tests/test_update_plan.py`.
+- Belge: yalnızca docs/16. Kod (`infra/`) değişmez.
+
+Ayrı aşama yok; üç adım aynı sahibin, sıralı.
 
 ## Anayasa / ADR etkisi
 
@@ -249,11 +283,11 @@ taslağı planner yazar.
 
 ## TL kararları / soruları
 
-Sürüm 1'de TL (2026-11-26, "Onay, önerilerle") K1–K7'nin hepsinde önerilen seçeneği seçti. Sürüm 2 bu önerileri
-değiştirmez (K5 yalnızca risk tanımında yumuşadı, yapı testi önerisi gerekçeli reddedildi); plan değiştiği için onay
-düştü, aşağıdaki sorular yeniden sunulur.
+Sürüm 1 ve sürüm 2'de TL (2026-11-26, "Onay, önerilerle") K1–K7'nin hepsinde önerilen seçeneği seçti; sürüm 2 bu
+seçimlerle UYGUN aldı ve adım 1–2 uygulandı. Sürüm 3 K1–K7'yi değiştirmez, yalnızca K8'i ekler; plan değiştiği için
+onay düştü, K1–K8 yeniden sunulur.
 
-| No | Konu | Sürüm 1 kararı (düştü, yeniden sunuluyor) |
+| No | Konu | Sürüm 2 kararı (uygulandı; onay düştü, yeniden sunuluyor) |
 |---|---|---|
 | K1 | Hata 1 yaklaşımı | (a) kod çekilmeden dur; reddedilen (b) PREV dosyası, (c) yalnızca mesaj |
 | K2 | `bao-import` koşulu | yalnızca `PLAN_VAULT=1`; reddedilen her güncellemede, `PLAN_VAULT` ya da `--full` |
@@ -262,6 +296,7 @@ düştü, aşağıdaki sorular yeniden sunulur.
 | K5 | KD'nin alınış sırası | kasa değişikliği içermeyen aralık + docs/16 notu |
 | K6 | Sunucuda doğrulama | ilk gerçek kasa değişikliğinde; reddedilen prova commit'i |
 | K7 | `HARNESS` değişikliği | devops yazar, test-engineer danışılır |
+| K8 | Runbook yapı testi (sürüm 3) | — (yeni soru) |
 
 
 - **K1 — Hata 1 yaklaşımı.** Öneri: **(a)** durmayı 1. aşamaya, kod çekilmeden önceye taşı (`fetch` + gelen
@@ -297,6 +332,9 @@ düştü, aşağıdaki sorular yeniden sunulur.
 - **K7 — Test dosyasındaki `HARNESS` değişikliği.** Öneri: değişikliği yapan sahip (`devops`) yazar, `test-engineer`
   danışılır (dosyaya yerel koşum; ortak fikstür değil). Alternatif: `HARNESS` değişikliği ayrı `test-engineer` adımı
   (adım 1'den önce).
+- **K8 — Runbook yapı testi (sürüm 3).** Öneri: `test_upgrade_runbook_never_pulls_before_update` eklenir (docs/16
+  › Sürüm yükseltme kod bloklarında `update.sh`'den önce `git pull` yok; bölüm bulunamazsa kırmızı). Alternatif:
+  yalnızca belge düzeltmesi, test yok.
 
 ## Sürüm 1 → 2
 
@@ -311,6 +349,13 @@ düştü, aşağıdaki sorular yeniden sunulur.
   tarihçe olarak işaretlenecek (dosya listesi); docs/15 satırı "§ 11 › 3. madde, planın adım 2'si" diye açıklandı.
   K5 yapı testi önerisi gerekçeyle eklenmedi (K5).
 - K5 risk metni denetmen ölçümüne göre yumuşadı (güvenlik ağı `GUNCELLE_PREV`'li komutla durur, bilgi kaybolmaz).
+
+## Sürüm 2 → 3
+
+- TL isteği (2026-11-26, "Evet, sürüm 3"): reviewer bulguları KD'ye eklendi → adım 3 (docs/16:82 pull kalkar, "Kod
+  elle çekildiyse" bloğunda tek `date`, runbook yapı testi). Adım 1–2 tasarımı ve testleri değişmedi.
+- Ölçülen öteki `git pull` geçişleri `update.sh`'den önce gelen adım değil (adım 3 › Ölçüm).
+- Yeni soru K8 (yapı testi).
 
 ## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-kd-tasarim.md`)
 
@@ -332,5 +377,6 @@ düştü, aşağıdaki sorular yeniden sunulur.
 | "drain_state mekanizmasıyla örtüşme" | Bugün › Durum kaydı; Tasarım › seçenek b neden değil |
 | "`docs/15-gpu-kurulum.md:424` … doğru hedefi öner" | Hazır çözüm notu son satır; Tasarım › GPU belgesi; adım 2 |
 | Belgeler: docs/16, docs/08, update.sh ve window.sh başlıkları | Dosya listesi; adım 1 Belge |
+| Sürüm 3: "reviewer bulgusunu KD'ye ekle" (docs/16:82 pull, tek `date`, başka runbook adımı, yapı testi) | Adım 3; Sürüm 2 → 3; K8 |
 | "TL soruları (öneriyle) ve ADR gerekip gerekmediği" | K1–K7; Anayasa / ADR etkisi |
 | "bir sonraki kasa değişikliğinden önce" | K5 (alınış sırası) |
