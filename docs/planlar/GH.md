@@ -1,6 +1,6 @@
 # GH — Güncelleme akışının üç hatası: pencere yalnızca uygulama servislerini durdurur, kimlik denetimi kasa kurulumundan sonra, güvenlik duvarı ayarı zincire dokunmadan önce
 
-**Durum: sürüm 2 (2026-11-26). Sürüm 1 @ 3de558f8 ŞARTLI UYGUN (`docs/denetim/2026-11-26-gh-tasarim.md`); üç şart ve beş öneri (§ "Sürüm 1 → 2", § "Şart → madde (sürüm 1 kaydı)") işlendi; sürüm 1'in TL onayı düştü; sürüm 2 TL onaylı, denetmen tasarım kapısı (2. tur) bekliyor.** TL onayı (sürüm 2): 2026-11-26 — "Onay, sürüm 2". (Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü.)
+**Durum: sürüm 3 (2026-11-26). Sürüm 2 @ 2a02abea UYGUN (`docs/denetim/2026-11-26-gh-tasarim-2.md`); adım 1–3 uygulandı (9079a638, 97cd4f65, 3e0cba3f), teslim kapısı UYGUN (`docs/denetim/2026-11-26-gh-teslim.md`); inceleme ve teslim kapısının dört DÜŞÜK bulgusu adım 4 olarak eklendi (§ "Sürüm 2 → 3"); sürüm 2'nin onayı düşer; sürüm 3 TL onaylı, denetmen tasarım kapısı (adım 4 için) bekliyor.** TL onayı (sürüm 3): 2026-11-26 — "Onay, remove dahil". (Sürüm 2: 2026-11-26 — "Onay, sürüm 2"; düşer. Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü. Sürüm 3 isteği: 2026-11-26 — "yap artık kapatalım bu konuyu")
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, özet):** "`infra/host/` güncelleme akışındaki üç hatayı düzelten plan
   … Hata 1 — `window.sh` `dc --profile app stop` çekirdeği de durdurur … Hata 2 — `env_secrets.py check` ve `make up`'ın
@@ -299,7 +299,7 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
 
 ## Adımlar (adım başı commit)
 
-Üç adım aynı sahibin (`devops`), sıralı; `infra/Makefile` adım 1 ve 2'de, `test_update_plan.py` adım 1 ve 2'de
+Dört adım aynı sahibin (`devops`), sıralı (adım 4 sürüm 3'te eklendi, adım 1–3'ün commit'lerinden sonra); `infra/Makefile` adım 1 ve 2'de, `test_update_plan.py` adım 1 ve 2'de
 (aynı ajan, sırayla; çakışma yok). Ayrı aşama yok.
 
 **Adım 1 — Pencere yalnızca uygulama servislerini durdurur (sahip: `devops`; danışılan: `test-engineer`, K7).**
@@ -403,6 +403,57 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
   `shellcheck -S error -x -P ../infra/host ../infra/host/docker-firewall.sh` (kuruluysa; CI koşar).
 - Belge: docs/08 (564–566), docs/16 (200–206); `docker-firewall.sh` başlık yorumu (kullanım satırları aynı).
 
+**Adım 4 — İnceleme / teslim kapısı bulguları (sürüm 3; sahip: `devops`; danışılan: `test-engineer`, K7).**
+Davranış değişikliği yalnızca 4.1 (kilit bekleme) ve 4.2 (ileti metni); 4.3 belge, 4.4 test içi tekrar.
+- **Ölçüm (HEAD 4d389bfc):**
+  - `infra/host/docker-firewall.sh:86` `iptables -L DOCKER-USER -n` ve `:88` `iptables -C DOCKER-USER -j "$CHAIN"`
+    `-w`'siz; tek işlem `iptables-restore -w 5 --noflush` (`:89`) bekliyor. Kilit meşgulken `-C` sıfırdan farklı döner
+    → `jump` dolar → aynı girdide ikinci `-I DOCKER-USER 1 -j HISAR-FW` (çift atlama; zararsız ama birikir); `-L`
+    meşgulken yanlış iletiyle ("DOCKER-USER zinciri yok") durur. Sahte `iptables` `test_docker_firewall.py:21`
+    `"$*" == "-C DOCKER-USER -j HISAR-FW"` tam eşitliğiyle `JUMP` döner.
+  - `infra/host/window.sh:110` `maintenance_restore`: `stop_app_services || echo "… elle: make down-app"`. `make down-app`
+    aynı süzgeci (`host/compose_services.py app`) kullanır; süzgeç bozukken önerilen yol da başarısız. `dc` operatör
+    kabuğunda yok (`infra/host/common.sh:98` işlevi). İleti `test_update_plan.py:227, 230`'da yalnızca
+    "UYARI: uygulama servisleri durdurulamadı" ile aranıyor.
+  - `docs/18-hesaplar-ve-parolalar.md:403–405` madde 2 "Kapandı (TB5.6)": "`check-env` (her `make up*` öncesi)" ve
+    "Sunucuda `update.sh` önce `sync`, sonra `check`" — GH adım 2'den beri eski (aynı belgenin 45. satırı doğru).
+  - `backend/tests/test_compose_services.py:20–21, 27–28` (`MODEL`, `CORE`, `_app_in_yaml()`) ve
+    `backend/tests/test_update_plan.py:75–77` (`COMPOSE_MODEL`, `APP_SERVICES`, `CORE`) aynı tanımın iki kopyası.
+    Test modülünden içe aktarma emsali: `backend/tests/agent_service/api/test_org_token_api.py:13`
+    (`from tests.core.test_org_token import …`); `backend/tests/__init__.py` var.
+- **Tasarım:**
+  1. `docker-firewall.sh`: `iptables -w 5 -L DOCKER-USER -n` ve `iptables -w 5 -C DOCKER-USER -j "$CHAIN"`
+     (restore ile aynı 5 sn). TL kararıyla `remove`'un `iptables -D/-F/-X … || true` satırları da `-w 5` alır (kilit
+     meşgulken temizlik sessizce yarım kalmasın; test: sahte iptables günlüğünde `remove`'un her çağrısı `iptables -w 5 `
+     ile başlar). `status` (yalnızca okuma) kapsam dışı.
+  2. `window.sh:110` iletisi: `elle: docker compose --env-file .env -f compose.yml ps ile app profilli servisleri
+     görün, aynı komutla 'stop <ad> …' adlarıyla durdurun (adsız stop çekirdeği de durdurur)`. `make down-app` yok;
+     `dc` yerine operatörün koşabileceği tam komut (`dc`'nin açılımı, `common.sh:98`).
+  3. docs/18 madde 2'ye ek cümle: "GH (2026-11-26): çekirdek hedefleri (`up`, `up-obs`, `up-mon`) `check-env-core`
+     (kasa kimliği hariç), `up-app*` / `up-all` `check-env`; sunucuda `update.sh` `sync`'ten sonra `env_check`
+     (`host/vault.sh`; kök varsa `check-core`, yoksa `check`)." Eski cümleler tarihçe olarak kalır.
+  4. Tek tanım `test_compose_services.py`'de: `_app_in_yaml()` yerine modül düzeyi `APP_SERVICES` (aynı ifade);
+     `CORE`, `MODEL` orada kalır. `test_update_plan.py` `from tests.test_compose_services import APP_SERVICES, CORE,
+     MODEL as COMPOSE_MODEL` (adı `test_` ile başlayan nesne içe aktarılmaz: pytest ikinci kez toplamaz). Yön
+     gerekçesi: süzgecin sahibi test dosyası `test_compose_services.py`; pencere testi tüketici.
+- **Dosyalar:** `infra/host/docker-firewall.sh`, `infra/host/window.sh`, `docs/18-hesaplar-ve-parolalar.md`,
+  `backend/tests/test_docker_firewall.py`, `backend/tests/test_update_plan.py`, `backend/tests/test_compose_services.py`.
+- **Test (§9; birim / betik düzeyi, Docker'sız, kök ve iptables olmadan):**
+  1. `test_docker_firewall.py`: sahte `iptables` eşitliği `"-w 5 -C DOCKER-USER -j HISAR-FW"`'ye geçer (`JUMP` testleri
+     böylece `-w`'yi de bağlar); `test_rules_replace_the_chain_in_one_restore`'a iddia: günlükte `-C` ve `-L DOCKER-USER`
+     içeren her `iptables` satırı `iptables -w 5 ` ile başlar. `MUTATING` değişmez.
+  2. `test_update_plan.py::test_failed_filter_never_stops_without_names`: iki yolda da çıktıda `make down-app` yok;
+     `maintenance_restore` yolunda `compose.yml ps` ve `stop <ad>` var.
+  3. 4.4 testleri yeniden adlandırmayla yeşil; `test_compose_services.py` iddiaları aynı (`_app_in_yaml()` →
+     `APP_SERVICES`).
+- **Hedefli koşu:** `cd backend && uv run --frozen pytest -q tests/test_docker_firewall.py tests/test_update_plan.py
+  tests/test_compose_services.py tests/test_gpu_targets.py`; `uv run --frozen ruff check .` ve
+  `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`; `shellcheck -S error -x -P ../infra/host
+  ../infra/host/docker-firewall.sh ../infra/host/window.sh` (kuruluysa). Çıkış koduyla (`set -o pipefail`).
+- **Belge:** docs/18 (403–405). docs/08 / docs/16 değişmez (ileti ve `-w` belgelerde geçmiyor; `git grep` ölçüldü).
+- **Teslim:** adım 4 sonrası teslim kapısı yeniden (`auditor`, adım 4 commit'i için); push PR salih-yakici/hisar#2'ye
+  TL isteyince.
+
 ## Anayasa / ADR etkisi
 
 **Yok.** ADR-096'nın niyeti ("bütün uygulama servisleri durur", çekirdek açık) kodda gerçekleşir; ADR-091 sırası
@@ -485,6 +536,12 @@ taslağı planner yazar.
 - Küçük kayma: `test_update_plan.py` dize satırı 127 → 129.
 - K1–K7 değişmedi; sürüm 1'in onayı düştüğü için yeniden sunulur.
 
+## Sürüm 2 → 3
+
+- TL isteği (2026-11-26, "yap artık kapatalım bu konuyu"): inceleme / teslim kapısının dört DÜŞÜK bulgusu tek adımda
+  → adım 4 (`-w 5`, pencere UYARI iletisi, docs/18 kapanmış madde notu, test içi tek tanım). Adım 1–3 tasarımı,
+  testleri ve commit'leri değişmedi. Yeni K sorusu yok (K7 adım 4'e de uygulanır).
+
 ## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-gh-tasarim.md`)
 
 | Şart / öneri | Madde |
@@ -514,3 +571,4 @@ taslağı planner yazar.
 | "Belgeler: docs/08 … docs/16 …; hangi satırlar değişecek listele" | Tasarım › Belge satırları |
 | "Bitti tanımı: üç düzeltme + testler + belge satırları; `TL onayı:` ve `Denetim:`; PR base main" | Adımlar 1–3; Doğrulama |
 | "bir sonraki pencere açan ya da yeni reader servisi getiren güncellemeden önce" | Alınış (başlık); K6 |
+| Sürüm 3: "yap artık kapatalım bu konuyu" (dört DÜŞÜK bulgu, tek adım) | Adım 4 (4.1–4.4); Sürüm 2 → 3 |
