@@ -1014,6 +1014,7 @@ services:
       PORTAL_API_URL: http://portal-api:8100               # görüşmenin kurum belirteci yenilemesi (SG F2)
       VOICE_AGENT_MAX_SESSIONS: ${VOICE_AGENT_MAX_SESSIONS:-8}
       VOICE_AGENT_DENOISE: ${VOICE_AGENT_DENOISE:-0}       # DPDFNet; ölçümle karar (ADR-089)
+      VOICE_AGENT_SPEAKER_WORKERS: ${VOICE_AGENT_SPEAKER_WORKERS:-2}   # konuşmacı doğrulama: süreçte eşzamanlı iz hesabı (KV)
       ORT_DISABLE_TELEMETRY: "1"                           # ONNX Runtime telemetrisi kapalı (imajda da)
     volumes: ["voiceagentsecrets:/run/hisar-secrets:ro"]
     networks: [cache, app, edge]
