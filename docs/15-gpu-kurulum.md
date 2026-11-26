@@ -421,7 +421,9 @@ Ayrıca not et:
    (`stat -c %g /var/run/docker.sock`).
 2. Güvenlik duvarı: 8001–8005, 9100, 9400 **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim
    ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
-3. `make gpu-down && make gpu-up` (modeller + izleme), `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
+3. `make gpu-up` (modeller + izleme; Compose yalnızca yapılandırması değişen servisi yeniden kurar: `HOST_IP`
+   değiştiyse modeller, yalnızca izleme ayarı değiştiyse yalnızca izleme; `make gpu-down` gereksiz kesintidir),
+   `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
 
 ## Değişiklik akışı
 
