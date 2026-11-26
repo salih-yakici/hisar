@@ -1,6 +1,6 @@
 # KG — Giriş temaları ve marka: Keycloak ekranları, e-postalar, portal giriş düzeni, yeni logo, güvenlik yörüngesi düzeltmesi
 
-**Durum: sürüm 4 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)").** Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
+**Durum: sürüm 5 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)"); denetmen 3. tur bekliyor.** Sürüm 4 TL onaylı (2026-11-26 — "Onayla (Önerilen)"). Sürüm 5, TL'nin karşılama renk sadeleştirmesini KG'ye ekleme kararını (K8, "KG'ye ekle") işler. Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
 ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim.md`). Sürüm 3 yalnızca o kaydın altı şartını ve önerilerini işler
 (Sürüm notu, sonda); K1–K7 değişmez. Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
 K1–K5 önerilen; denetmene gitmedi). Sürüm 2, TL'nin sürüm 1 onayından hemen sonraki isteğini ekler (logo, yörünge;
@@ -14,6 +14,9 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
   tek akışta geçer.
 - **Sürüm 2 TL isteği (aynen):** "burası tam olmamış tasarım da ki gibi, ayrıca fabreon logosunu da yeşil, lime, magenta
   renklerle güncelle." (ekran görüntüsü: karşılama › Güvenlik ve KVKK yörüngesi, 1280–1440 px arası).
+- **Sürüm 5 TL kararı (aynen):** "bu arada çok mu renk cümbüşü oldu welcome page 😃 tarafsız yorumunu merak ediyorum." →
+  önce/sonra tuval panosu ("Renk sadeleştirmesi — önce / sonra", `https://claude.ai/artifact/Ecv6i4MHcxyqxmiXMM1QnT`;
+  gerçek sayfa, yalnızca CSS değeri değiştirilerek) → "KG'ye ekle".
 - **Kapsam dışı:** portalın oturum sonrası teması (kenar çubuğu, paneller; açık / koyu tema aynen; yalnızca logo
   değişir), karşılamanın güvenlik bölümü dışındaki kısımları,
   Keycloak sayfa şablonları (`.ftl` giriş sayfaları; yalnızca CSS), realm ayarları, metinler.
@@ -60,6 +63,16 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
   her ikonda bir ayrıntı lime (`#C6FF3A`), zemin küre çevresinde mor ışık. TL'nin ekranındaki fark: elips ve sıkışık yan
   düğümler, başlığın yörüngeyi aşağı itmesi, lime ayrıntı yok. Kap: `kit-parts.tsx:97` `max-w-[1240px] px-4 sm:px-8 lg:px-14`
   (≥1240'ta iç genişlik 1128).
+
+- **Lime kullanımı (karşılama):** `--iris` (lime `#C6FF3A`, `brand-theme` / bugün `landing.css:30`) hem küçük işaretlerde
+  (eyebrow noktası `sections.css:44`, onay ikonları, nabız, rozet zemini `hero.tsx:44`) hem metin rengi olarak
+  kullanılıyor: eyebrow yazısı `sections.css:37`, pill vurgusu `:137`, `vision-platform-sections.tsx:47, 87`,
+  `models-agents-sections.tsx:34, 160, 238`, `catalog-developers-sections.tsx:41`, `services-sections.tsx:45`;
+  güvenlik başlığı geçişi `security-orbit.css:8` (turkuaz → lime). Tuval ölçümünde lime renkli metin öğesi 63.
+- **Sektör kartları:** `content.ts:154–162` `SOLUTIONS[].tone` + `SolutionTone` tipi, `solutions-section.tsx:39`
+  `lp-sol-${s.tone}`, `solutions.css:43–66` altı ton sınıfı; test `landing-sections.test.tsx:59–65` ton sırasını ölçüyor.
+- **Bölüm tonları** `sections/tones.css:34–49`: mor ton magenta .22 + mor .20 ışık, taban `#150f3a → #0a1534`; turkuaz ton
+  turkuaz .16 + lime .07 ışık.
 
 ## Hazır çözüm notu (§6)
 
@@ -154,6 +167,19 @@ tertiary kurallarının gövdesi ve zemin kuralına bir katman.
 - **Zemin:** `lp-tone-navy` korunur, küre arkasına tasarımdaki mor ışık (`rgb(123 47 247 / .16)`, 800×600) `.lp-orbit::before`.
 - <1280 (tablet / telefon) değişmez. Erişilebilirlik aynı (dekoratif `div aria-hidden`, `#security` / `aria-labelledby`).
 
+### Renk sadeleştirmesi (K8; tuvaldeki "sonra" değerleri)
+- **Cümbüş iki yerde:** hero katmanları ve güvenlik küresi değişmez.
+- **Lime yalnızca küçük işaret:** yeni token `--lp-label: #7fe6e6` (açık turkuaz; `#062634` üzerinde 10:1 üstü) metin
+  vurgusu için `brand-theme.css`'te; yukarıda sayılan metin kullanımları `--iris` → `--lp-label` (CSS'te değer, TSX'te
+  yalnızca sınıf adı: `text-[var(--iris)]` → `text-(--lp-label)`). Nokta, onay ikonu, nabız, rozet zemini, kenar ve
+  parıltılar `--iris` (lime) kalır. Güvenlik başlığı geçişi `#f0f6ff 45% → #08d1d1` (lime yok).
+- **Sektör kartları tek ton:** `.lp-sol` `--sol: #08d1d1; --sol-ink: #7fe6e6`, kart zemini turkuaz %8; altı ton sınıfı,
+  `SOLUTIONS[].tone`, `SolutionTone` tipi ve `lp-sol-${tone}` sınıfı kalkar (ölü kalmasın); sektörü ikon taşır. Test
+  ton sırası yerine altı kartın ikon + sektör adı taşıdığını ölçer.
+- **Bölüm tonları sakin:** mor ton magenta .10 + mor .10, taban `#0c1638 → #0a1836 → #081a30`; turkuaz ton turkuaz .10,
+  lime ışığı kalkar, taban `#05293f → #06233a → #061827`. Kavisli geçiş çizgileri aynı.
+- Yalnızca CSS değerleri, bir token, sınıf adı değişimi ve ölü ton alanının silinmesi; yapı ve hareket aynı.
+
 ## Dosya listesi
 
 | Dosya | Değişiklik | Sahip | Adım |
@@ -179,6 +205,13 @@ tertiary kurallarının gövdesi ve zemin kuralına bir katman.
 | `frontend/src/features/landing/components/sections/security-orbit.css`, `security-section.tsx` | yörünge (K7); TSX yalnızca başlığın kap içine alınması | frontend-engineer | 5 |
 | `frontend/src/features/landing/components/sections/landing-sections.test.tsx` | `#security` / `aria-labelledby` → `h2` bağı korunur | frontend-engineer | 5 |
 | `docs/10-portal-tasarim.md` | güvenlik yörüngesi cümlesi (tam çember, kırılımlar) | frontend-engineer | 5 |
+| `frontend/src/brand-theme.css` | `--lp-label` tokenı | frontend-engineer | 6 |
+| `frontend/src/features/landing/components/sections/sections.css`, `tones.css`, `solutions.css`, `security-orbit.css` | metin vurgusu `--lp-label`, ton değerleri, tek ton kart, başlık geçişi | frontend-engineer | 6 |
+| `…/sections/vision-platform-sections.tsx`, `models-agents-sections.tsx`, `catalog-developers-sections.tsx`, `services-sections.tsx` | metin sınıfı `text-(--lp-label)` (yalnızca metin öğeleri) | frontend-engineer | 6 |
+| `frontend/src/features/landing/content.ts`, `…/sections/solutions-section.tsx` | `tone` alanı ve `SolutionTone` kalkar | frontend-engineer | 6 |
+| `…/sections/landing-sections.test.tsx` | sektör kartı testi: ikon + sektör adı | frontend-engineer | 6 |
+| `docs/design-dna.md` | palet tablosu: `iris` satırı "yalnızca küçük işaret", yeni `label` satırı, bölüm tonları "sakin" | frontend-engineer | 6 |
+| `docs/10-portal-tasarim.md` | :159 "kendi tonu" → tek ton, sektörü ikon taşır | frontend-engineer | 6 |
 
 ## Adımlar (adım başı commit)
 
@@ -195,10 +228,13 @@ taşır; alan belgesi değişiklikleri (design-dna, docs/10) kendi kod adımın�
 2. **Keycloak giriş teması** (devops): yerel Keycloak'ta giriş (kurum realm'i), kayıt (`prompt=create`), parola
    sıfırlama ve operatör realm'i (`hisar-ops`) giriş ekranı; 1440 ve 375; klavyeyle odak halkası. Form gönderilmez.
 3. **E-posta şablonu** (devops): Mailpit'e düşen bir Keycloak e-postası (K4) — görüntü.
+6. **Renk sadeleştirmesi** (frontend-engineer): dosya listesindeki adım 6 satırları. Doğrulama: `tsc -b`, `vitest`
+   (`features/landing`, `code-standard`, `i18n-keys`), `prettier`, `eslint`; tarayıcıda 1440 ve 375, tuvaldeki "sonra"
+   panosuyla yan yana; lime renkli metin öğesi kalmadığı (hesaplanan renk ölçümü), küçük işaretlerin lime kaldığı.
 5. **Güvenlik yörüngesi** (frontend-engineer): 1440, 1366, 1280 (TR + EN), 1024, 375; tasarım tuvaliyle yan yana ekran
    görüntüsü; yatay taşma yok; düğüm, metin ve başlık kutuları çakışmıyor (ölçülür); azaltılmış harekette küre durur.
 
-Uygulama sırası 0 → 1 → 4 → 2 → 3 → 5 (logo önce, giriş ekranları yeni logoyla doğrulanır); numaralar kimlik.
+Uygulama sırası 0 → 1 → 4 → 2 → 3 → 5 → 6 (logo önce, giriş ekranları yeni logoyla doğrulanır); numaralar kimlik.
 Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e2e, vite build), teslim kapısı.
 
 ## Anayasa / ADR etkisi
@@ -216,6 +252,9 @@ Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e
 >   `#0B3A4A`) ve favicon'da aynı.
 > - **Güvenlik yörüngesi** (Ek 4) onaylı tasarımdaki tam çembere getirildi: ≥1440 px yarıçap 360, 1280–1439 px 300;
 >   başlık sol üstte; ikonlarda lime ayrıntı (lucide ikon sınıfıyla).
+> - **Renk sadeleştirmesi** (TL: "KG'ye ekle"): renk cümbüşü yalnızca hero katmanları ve güvenlik küresinde; magenta
+>   yalnızca eylem; lime yalnızca küçük işaret (nokta, onay, rozet), metin vurgusu açık turkuaz `--lp-label #7FE6E6`;
+>   sektör kartları tek turkuaz ton (sektörü ikon taşır); mor ve turkuaz bölüm tonları yarı yoğunlukta.
 > - **Ek 4'ün yerine geçen maddeleri:** (1) "Logo karosu Royal Blue `#105BFF` kalır" → yukarıdaki logo; (2) "Renkler
 >   yalnızca landing CSS dosyalarında (S2)" → renk değişmezi landing CSS dosyalarında, `src/brand-theme.css`'te ve
 >   `app/auth-layout.css`'te (S2 konum kümesi buna göre); (3) "Keycloak teması (Ek 2) bu ekle değişmez" → bu ekle yeni
@@ -227,7 +266,8 @@ Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e
 >   yeterli).
 > - **Geri dönüş:** `fabreon.css` / `template.ftl` değerleri, `AuthLayout` sınıfları ve `auth-layout.css` geri alınır
 >   (token dosyası karşılamada kalır); logo beş kopyada eski değerlere döner; yörünge `security-orbit.css`'teki özel
->   özellik değerleri ve başlık konumu geri alınarak elipse döner.
+>   özellik değerleri ve başlık konumu geri alınarak elipse döner; sadeleştirme `tones.css` / `solutions.css` değerleri,
+>   `--lp-label` kullanımları ve kart ton alanı geri alınarak döner.
 
 **design-dna** (adımlara dağıtılmış):
 - Adım 1, :46: "Yalnızca `/welcome`; … token'lar `.landing-theme` altında (`hero/landing.css`) …" → "Karşılama sayfası
@@ -236,6 +276,9 @@ Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e
 - Adım 2–3, Keycloak paragrafı: "Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) karşılamanın
   paletinde, her zaman koyu (ADR-090 Ek 5): gece laciverti zemin, magenta birincil düğme, turkuaz bağlantı; e-postada
   gece laciverti başlık bandı, turkuaz → magenta çizgi, magenta bağlantı."
+- Adım 6, palet tablosu: `iris` satırı "Lime `#C6FF3A` | Yalnızca küçük işaret: eyebrow noktası, onay, rozet, nabız";
+  yeni satır "label | Açık turkuaz `#7FE6E6` | Metin vurgusu: eyebrow yazısı, küçük başlık, mono etiket"; bölüm tonları
+  satırına "yarı yoğunluk".
 - Adım 4, palet tablosu: "logo karosu | Royal Blue `#105BFF`" → "logo | gece laciverti karo, turkuaz kenar, çubuklar
   lime / turkuaz / magenta".
 
@@ -268,6 +311,7 @@ belirsiz; `landing.css` bu plandan sonra ~485 satır.
 - **K6 Logo (sürüm 2):** seçenek A — TL seçti ("A (Önerilen)").
 - **K7 Yörünge (sürüm 2):** tasarımdaki tam çember, başlık sol üstte, lime ayrıntılar; 1280–1439 ölçekli; KG'ye eklenir
   — TL seçti ("KG sürüm 2'ye ekle (Önerilen)").
+- **K8 Renk sadeleştirmesi (sürüm 5):** tuvaldeki "sonra" değerleriyle KG'ye eklenir — TL seçti ("KG'ye ekle").
 - **K5 Kavisli çizgi:** portal giriş ve Keycloak zemininin alt kenarında tek kavisli turkuaz → magenta çizgi.
   *Öneri: evet, tek çizgi (yoğunluk düşük).*
 
@@ -289,3 +333,4 @@ belirsiz; `landing.css` bu plandan sonra ~485 satır.
     `color-scheme: dark`; test davranış ölçer; Keycloak kavisli çizgi mevcut `background` kuralında katman; Bugün'deki
     satır / sınıf yanlışları düzeltildi; CSS 400 satır boşluğu TL'ye.
 - **Sürüm 4 (2026-11-26):** Ş7 (2. tur): `style.ts` yorum değişikliği plandan çıkarıldı, test-engineer'a ayrı iş (İleride); S2'nin yazılı kümesi docs/10:880 ve Ek 5'te güncel. Adım 5 başlık / p6 çakışma ölçümü teslim notuna yazılacak (öneri).
+- **Sürüm 5 (2026-11-26):** K8 renk sadeleştirmesi eklendi (Bugün, Tasarım › Renk sadeleştirmesi, Dosya listesi ve Adım 6, Ek 5 maddesi ve geri dönüşü, design-dna adım 6). K1–K7 ve sürüm 4'ün geri kalanı aynen.
