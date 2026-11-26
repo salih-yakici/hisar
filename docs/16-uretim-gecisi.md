@@ -79,8 +79,12 @@ Geçici parola bir kez gösterilir. `https://hisarops.bulutpark.cloud` → parol
 **1. Ön kontrol (hiçbir şeyi değiştirmez):**
 
 ```bash
-cd ~/hisar && git pull --ff-only && bash infra/host/preflight.sh 2>&1 | tee ~/hisar-preflight.txt
+bash ~/hisar/infra/host/preflight.sh 2>&1 | tee ~/hisar-preflight.txt
 ```
+
+Kodu `update.sh` çeker; önceden `git pull` yapma — plan boş kalır (› Kasa yapılandırması değişince, kod elle
+çekildiyse). Ön kontrol `git fetch` ile uzaktaki commit'leri ve yeni sürümün modellerini okur, çalışma ağacına
+dokunmaz; koşan `preflight.sh` kurulu sürümdür (yeni sürümün ön kontrol değişikliği sonraki güncellemede etkin olur).
 
 Raporlar: kurulu ve uzaktaki commit, sistem ve araçlar (`uv` dahil), `.env`'de eksik anahtar adları, konteynerler,
 hacimler, gVisor ve k3s, dışa çıkış (443), GPU'daki vLLM sağlık uçları ve yeni sürümün istediği modeller. Eksik
@@ -153,8 +157,8 @@ başlayan eski konteyneri alansız bırakır.
 boş kalır) önceki commit elle verilir:
 
 ```bash
-cd ~/hisar/infra && cp .env .env.yedek-$(date +%Y%m%d-%H%M)
-GUNCELLE_PREV=<önceki commit> GUNCELLE_STAMP=$(date +%Y%m%d-%H%M) bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log
+cd ~/hisar/infra && S=$(date +%Y%m%d-%H%M) && cp .env ".env.yedek-$S"
+GUNCELLE_PREV=<önceki commit> GUNCELLE_STAMP="$S" bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log
 ```
 
 *KD'nin alınışı (2026-11-26):* kasa denetimini getiren güncellemenin 1. aşaması sunucudaki **eski** `update.sh` ile

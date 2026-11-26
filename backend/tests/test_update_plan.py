@@ -265,6 +265,24 @@ def test_update_script_checks_the_vault_before_pulling_and_sets_up_the_vault_bef
     assert setup < next(i for i, line in enumerate(lines) if line.strip().startswith("make up-app"))
 
 
+def test_upgrade_runbook_never_pulls_before_update():
+    """KD adım 3: docs/16 › Sürüm yükseltme kod bloklarında update.sh'den önce `git pull` yok (kod önceden çekilirse
+    plan boş fark görür, kasa adımı ve pencere atlanır). Bölüm ya da update.sh satırı bulunamazsa kırmızı."""
+    lines = (REPO / "docs" / "16-uretim-gecisi.md").read_text(encoding="utf-8").splitlines()
+    starts = [i for i, line in enumerate(lines) if line.startswith("## Sürüm yükseltme")]
+    assert len(starts) == 1, "docs/16'da '## Sürüm yükseltme' bölümü yok ya da birden çok"
+    end = next((i for i in range(starts[0] + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    code, fenced = [], False
+    for line in lines[starts[0] + 1:end]:
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif fenced:
+            code.append(line)
+    update = next((i for i, line in enumerate(code) if "host/update.sh" in line), None)
+    assert update is not None, "Sürüm yükseltme kod bloklarında host/update.sh çağrısı yok"
+    assert not [line for line in code[:update] if "git pull" in line]
+
+
 # --- Kasa adımları (KD; infra/host/vault.sh) — gerçek işlev, gerçek git -------------------------------------------
 GIT = ("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main")
 RERUN = "bash ~/hisar/infra/host/update.sh --drain"
