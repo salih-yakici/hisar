@@ -3902,6 +3902,23 @@ Operatör realm'inin görünen adı "Fabreon Operatör", iki realm'in SMTP gönd
 `X-Hisar-*` başlıkları, `Hisar.mount` gömme API'si, sınıf / işlemci / paket / veritabanı / realm kimlikleri, alan adları.
 Gömülü widget ve backend bildirim metinleri ayrı iş.
 
+**Ek 4 (2026-11-26, KT; TL: "B olsun. Başlayalım uyarlamaya.", plan: "Önerilerle onayla (Önerilen)"): karşılama teması
+yenilendi.**
+- **Karar:** palet gece laciverti `#061827` zemin, buz `#F0F6FF` yazı, magenta `#C91268` birincil eylem, lime `#C6FF3A`
+  vurgu, turkuaz `#08D1D1` → magenta sahne geçişi; bölümler üç tonda (turkuaz, mor, lacivert) sırayla değişir,
+  aralarında kavisli ışık çizgisi. Hero katmanları alttan üste mavi, mor, magenta, turuncu (güvenlik küresinin tonları),
+  harita levhalarla aynı eğimde, harita ile yığın arası ışık çizgileri kaldırıldı. Güvenlik bölümü kalp atışı gibi atan
+  küre çevresinde altı maddelik yörünge; sektör çözümleri ayrı kartlar. Renkler yalnızca landing CSS dosyalarında (S2),
+  hareketler `prefers-reduced-motion`'da durur. Esin: hazelcast.com renk dili (logo, yazı tipi, görsel alınmadı).
+- **Logo karosu** Royal Blue `#105BFF` kalır (portal ve Keycloak ile aynı marka işareti).
+- **Keycloak teması (Ek 2) bu ekle değişmez:** giriş, kayıt ve e-postalar ayrı bir planla yeni palete uyumlanana kadar
+  önceki karşılama paletiyle (Charcoal, iris) kalır; takip `docs/planlar/KT.md` › İleride.
+- **Reddedilenler:** Keycloak'ı bu plana katmak (devops sahipli tema, ayrı prova) · harita için turkuaz → magenta (katman
+  tonlarına mavi → magenta daha uygun) · güvenlikte beş madde (yörünge altı düğümle dengeli) · tek renk katman (levhalar
+  birbirine karışıyor).
+- **Geri dönüş:** değerler yalnızca `.landing-theme` token'larında ve landing CSS sınıflarında; eski değerlere bu dosyalar
+  geri alınarak dönülür, bileşen yapısı (hero sahnesi) aynı kalır.
+
 ## ADR-091 — Sır kasası: OpenBao; static seal ile otomatik kilit açma; LiteLLM ana anahtarı iç servise (2026-11-16)
 
 **Durum:** kabul (TL: "uygundur yap, otomatik açılsın şimdilik", "B ile devam et", "hepsi uygundur başla").
