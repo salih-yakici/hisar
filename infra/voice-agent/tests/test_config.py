@@ -22,3 +22,11 @@ def test_without_file_variable_environment_or_default(monkeypatch):
     monkeypatch.delenv("REDIS_URL_FILE", raising=False)
     monkeypatch.delenv("REDIS_URL", raising=False)
     assert secret("REDIS_URL", "redis://localhost:6379/0") == "redis://localhost:6379/0"
+
+
+def test_speaker_settings_defaults():
+    """KV: model imajdaki CAM++ dosyası, süreçte iki eşzamanlı iz hesabı (compose geçirir)."""
+    from agent.config import Settings
+    s = Settings()
+    assert s.speaker_model == "/app/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx"
+    assert s.speaker_workers == 2

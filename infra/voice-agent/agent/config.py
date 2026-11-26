@@ -26,6 +26,10 @@ class Settings:
     max_sessions: int = int(os.environ.get("VOICE_AGENT_MAX_SESSIONS", "8"))        # bu süreçte aynı anda görüşme
     denoise: bool = os.environ.get("VOICE_AGENT_DENOISE", "0") == "1"                # DPDFNet (ölçümle karar)
     denoise_model: str = os.environ.get("VOICE_AGENT_DENOISE_MODEL", "/app/models/dpdfnet2.onnx")
+    # Konuşmacı doğrulama (KV, ADR-089 ek 6): kurum başına biletle açılır; model süreçte tek, hesap sınırı süreçte
+    speaker_model: str = os.environ.get("VOICE_AGENT_SPEAKER_MODEL",
+                                        "/app/models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx")
+    speaker_workers: int = int(os.environ.get("VOICE_AGENT_SPEAKER_WORKERS", "2"))
     # Cevap bu kadar saniye gecikirse (araç olayı da gelmediyse) "uzun bekleme" cümlesi (bekleme ifadeleri); tipik
     # bekleme ~2,5 sn, yalnızca alışılmadık gecikmede söylensin
     waiting_after_s: float = float(os.environ.get("VOICE_AGENT_WAITING_AFTER_S", "3.0"))

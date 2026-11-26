@@ -24,6 +24,7 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
 from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
+from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.serializers.protobuf import ProtobufFrameSerializer
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.turns.user_start import TranscriptionUserTurnStartStrategy, VADUserTurnStartStrategy
@@ -33,6 +34,7 @@ from pipecat.workers.runner import WorkerRunner
 from agent.clients import HisarClient, HisarError
 from agent.config import Settings
 from agent.services import CallStats, DenoiseFilter, Fillers, HisarAgent, HisarSTT, HisarTTS
+from agent.speaker import Embedder, SpeakerGate, SpeakerParams, SpeakerStats, load_speaker_model, workers
 
 TICKET_PREFIX = "vt:"
 COUNTER_PREFIX = "vc:"
@@ -58,6 +60,7 @@ class Ticket:
     silence: tuple[str, ...] = ()
     farewell: tuple[str, ...] = ()
     renew: str | None = None               # SG F2: kurum belirtecini yenileme yetkisi (portal verir)
+    speaker: SpeakerParams | None = None   # KV: konuşmacı doğrulama (kurumda açıksa portal verir)
 
 
 class TicketError(Exception):
@@ -78,9 +81,24 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
                       bool(v.get("filler", True)), bool(v.get("silence_check", True)),
                       max(0.0, min(float(v.get("filler_after_s", 2.0)), 10.0)),
                       *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")),
-                      str(d["renew"]) if isinstance(d.get("renew"), str) and d["renew"] else None)
+                      str(d["renew"]) if isinstance(d.get("renew"), str) and d["renew"] else None,
+                      _speaker(d.get("speaker")))
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
+
+
+def _speaker(raw: object) -> SpeakerParams | None:
+    """Alan yoksa ya da bozuksa özellik kapalı (bilet geçersiz sayılmaz); değerler platform aralığına sınırlanır."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        window = max(300, min(int(raw["window_ms"]), 2000))
+        return SpeakerParams(threshold=max(0.10, min(float(raw["threshold"]), 0.90)),
+                             enroll_ms=max(1000, min(int(raw["enroll_ms"]), 15000)), window_ms=window,
+                             min_ms=min(max(200, min(int(raw["min_ms"]), 2000)), window),
+                             reject_streak=max(0, min(int(raw["reject_streak"]), 20)))
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def _phrases(raw: object) -> tuple[str, ...]:
@@ -109,19 +127,25 @@ async def release_slot(redis, ticket: Ticket) -> None:
     await redis.decr(COUNTER_PREFIX + ticket.tenant_id)
 
 
-def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallStats, settings: Settings):
+def build_pipeline(transport, ticket: Ticket, client: HisarClient, stats: CallStats, settings: Settings,
+                   embedder: Embedder | None = None, speaker_stats: SpeakerStats | None = None):
+    """VAD Pipecat'in `VADProcessor`'ında (birleştiricide değil); konuşmacı doğrulama açık ve model yüklüyse
+    `SpeakerGate` VAD'dan sonra, STT'den önce (KV, ADR-089 ek 6)."""
     context = LLMContext()
     start = [VADUserTurnStartStrategy(enable_interruptions=ticket.interruptions),
              TranscriptionUserTurnStartStrategy(enable_interruptions=ticket.interruptions)]
     user_agg, assistant_agg = LLMContextAggregatorPair(context, user_params=LLMUserAggregatorParams(
-        vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.3)),
         user_turn_strategies=UserTurnStrategies(start=start),
         user_idle_timeout=float(ticket.silence_s)))
+    gate = ([SpeakerGate(embedder, ticket.speaker, speaker_stats, workers(settings.speaker_workers))]
+            if ticket.speaker and embedder is not None and speaker_stats is not None else [])
     agent = HisarAgent(client, ticket.assistant, stats, ticket.handoff,
                        fillers=Fillers(ticket.waiting, settings.waiting_after_s, ticket.filler_after_s)
                        if ticket.filler else None)
     pipeline = Pipeline([
         transport.input(),
+        VADProcessor(vad_analyzer=SileroVADAnalyzer(params=VADParams(stop_secs=0.3))),
+        *gate,
         HisarSTT(client, stats),
         user_agg,
         agent,
@@ -177,7 +201,9 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         serializer=ProtobufFrameSerializer(),
         audio_in_filter=DenoiseFilter(settings.denoise_model) if settings.denoise else None))
-    pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings)
+    embedder = await load_speaker_model(settings.speaker_model) if ticket.speaker else None
+    speaker_stats = SpeakerStats() if embedder is not None else None
+    pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings, embedder, speaker_stats)
     worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=observers(stats), params=PipelineParams(
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         enable_metrics=True))
@@ -224,6 +250,8 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
     summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
                "end_reason": reason["value"], "checklist": list(ticket.checklist), **stats.summary()}
     await record(client, summary)
+    if speaker_stats is not None:               # içeriksiz sayaçlar; görüşme kaydına gitmez (KV)
+        logger.info(speaker_stats.line())
     return summary
 
 

@@ -160,7 +160,36 @@ def test_pipeline_is_built_from_pipecat_parts():
     pipeline, user_agg, _, kinds = _pipeline()
     assert {"HisarSTT", "HisarAgent", "HisarTTS"} <= set(kinds) and user_agg is not None
     assert isinstance(next(p for p in pipeline.processors if isinstance(p, HisarTTS)).sample_rate, int)
-    assert HisarSTT and HisarAgent
+    # KV: VAD birleştiricide değil, Pipecat'in VADProcessor'ında; doğrulama kapalıyken kapı hatta yok
+    assert kinds.index("VADProcessor") + 1 == kinds.index("HisarSTT") and "SpeakerGate" not in kinds
+    assert user_agg._vad_controller is None
+
+
+def test_speaker_gate_sits_between_vad_and_stt_when_enabled():
+    from pipecat.processors.frame_processor import FrameProcessor
+
+    from agent.speaker import SpeakerStats
+
+    class Transport:
+        def input(self):
+            return FrameProcessor()
+
+        def output(self):
+            return FrameProcessor()
+
+    class Model:
+        dim = 4
+
+        def embed(self, samples, rate):
+            return [1.0, 0.0, 0.0, 0.0]
+    raw = {**TICKET, "speaker": {"threshold": 0.3, "enroll_ms": 3000, "window_ms": 800, "min_ms": 400,
+                                 "reject_streak": 4}}
+    ticket, c = parse_ticket(json.dumps(raw)), _client(lambda r: httpx.Response(204))
+    pipeline, *_ = build_pipeline(Transport(), ticket, c, CallStats(), Settings(), Model(), SpeakerStats())
+    kinds = [type(p).__name__ for p in pipeline.processors]
+    assert kinds[kinds.index("VADProcessor"):kinds.index("HisarSTT") + 1] == ["VADProcessor", "SpeakerGate", "HisarSTT"]
+    pipeline, *_ = build_pipeline(Transport(), ticket, c, CallStats(), Settings(), None, None)   # model yok
+    assert "SpeakerGate" not in [type(p).__name__ for p in pipeline.processors]
 
 
 
