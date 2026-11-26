@@ -176,7 +176,6 @@
   "yazıdan sese": "text to speech",
   "Yıllık izniniz 14 gün…": "Your annual leave is 14 days…",
   "Yol haritasında": "On the roadmap",
-  "Veri": "Data",
   "Parça değil, AI Native Bulut platform": "Not parts, an AI-native cloud platform",
   "Fabreon: GPU'dan agent'a hepsi bir arada": "Fabreon: from GPU to agent, all in one",
   "otonom ve sesli": "autonomous and voice",
@@ -184,5 +183,10 @@
   "kaynaklı cevap": "sourced answers",
   "Kendi agent'ınızı kod yazmadan kurun": "Build your own agent without writing code",
   "Hazır bir şablon seçin, sistemlerinize bağlayın, kurallarını belirleyin. Agent işini yapar, her adımı kayda geçer.": "Pick a ready-made template, connect it to your systems, set its rules. The agent does the work and logs every step.",
-  "Başla": "Get started"
+  "Başla": "Get started",
+  "Veriniz binadan çıkmaz.": "Your data never leaves the building.",
+  "Kişisel veri maskelenir": "Personal data is masked",
+  "TCKN, IBAN, telefon, e-posta modele ulaşmadan maskelenir ya da istek engellenir.": "National IDs, IBANs, phone numbers and emails are masked before they reach the model, or the request is blocked.",
+  "Her işlem denetim kaydında": "Every action is in the audit log",
+  "Kim, ne zaman, hangi ayarı değiştirdi kayda geçer; sorunun ve cevabın içeriği yazılmaz.": "Who changed which setting and when is recorded; the content of questions and answers is not."
 }

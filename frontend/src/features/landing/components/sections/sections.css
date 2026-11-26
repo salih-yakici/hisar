@@ -238,12 +238,6 @@
     color: #a9b6c1;
   }
 
-  /* Kale halkaları (güvenlik) */
-  .lp-ring {
-    position: absolute;
-    border-radius: 50%;
-  }
-
   /* Animasyonlar */
   .lp-eq {
     transform-origin: center;
@@ -258,9 +252,6 @@
   }
   .lp-spin {
     animation: lp-spin 18s linear infinite;
-  }
-  .lp-spin-slow {
-    animation: lp-spin 60s linear infinite;
   }
   .lp-marquee {
     display: flex;
@@ -281,9 +272,6 @@
   }
   .lp-pulse {
     animation: lp-pulse 1.8s ease-in-out infinite;
-  }
-  .lp-ping {
-    animation: lp-ping 2.6s ease-out infinite;
   }
   .lp-float {
     animation: lp-float 5s ease-in-out infinite;
@@ -362,16 +350,6 @@
   }
   50% {
     opacity: 1;
-  }
-}
-@keyframes lp-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  100% {
-    transform: scale(2.6);
-    opacity: 0;
   }
 }
 @keyframes lp-float {

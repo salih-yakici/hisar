@@ -1,17 +1,9 @@
-import { cn } from "cn"
 import { ArrowRightIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { FAQ, SECURITY, SOLUTIONS, SOLUTION_POINTS } from "@/features/landing/content"
-import {
-  EASE,
-  Eyebrow,
-  Reveal,
-  Section,
-  SectionHead,
-  SoonBadge,
-} from "@/features/landing/components/sections/kit-parts"
+import { FAQ, SOLUTIONS, SOLUTION_POINTS } from "@/features/landing/content"
+import { EASE, Reveal, Section, SectionHead, SoonBadge } from "@/features/landing/components/sections/kit-parts"
 
 /** Marketplace: sektör kartları görünüme girince yelpaze gibi açılır (Motion); kart ışıltısı `--lp-fan-<n>`. */
 export function SolutionsSection() {
@@ -55,52 +47,6 @@ export function SolutionsSection() {
               <span className="text-[11.5px] tracking-[0.1em] text-white/85 uppercase">{t(s.sector)}</span>
               <span className="mt-auto text-lg leading-snug font-medium">{t(s.name)}</span>
             </motion.li>
-          ))}
-        </ul>
-      </div>
-    </Section>
-  )
-}
-
-/** Güvenlik: kale halkaları — ortada veri, her halka bir kilit; dört güvence köşelerde (mobilde altta liste). */
-export function SecuritySection() {
-  const { t } = useTranslation()
-  const corner = [
-    "lg:top-[4%] lg:left-0",
-    "lg:top-[4%] lg:right-0 lg:items-end lg:text-right",
-    "lg:bottom-[4%] lg:left-0",
-    "lg:bottom-[4%] lg:right-0 lg:items-end lg:text-right",
-  ]
-  return (
-    <Section id="security" labelledBy="security-title" className="lp-tone-navy">
-      <Eyebrow>
-        <span id="security-title">{t("Güvenlik ve KVKK")}</span>
-      </Eyebrow>
-      <div className="relative mt-10 lg:min-h-[560px]">
-        <Reveal className="relative mx-auto aspect-square w-[min(560px,90%)] lg:absolute lg:top-1/2 lg:left-1/2 lg:-translate-1/2">
-          <div aria-hidden className="absolute inset-0">
-            <span className="lp-ring inset-0 border border-white/10" />
-            <span className="lp-ring inset-[12%] border border-(--iris)/22" />
-            <span className="lp-ring lp-spin-slow inset-[24%] border border-dashed border-(--iris-2)/40" />
-            <span className="lp-ring inset-[36%] border border-(--iris)/40" />
-            <span className="lp-ring lp-core-orb inset-[42%]" />
-            <span className="lp-ring lp-ping inset-[42%] border-2 border-[var(--iris)]" />
-            <span className="absolute top-1/2 left-1/2 -translate-1/2 text-label font-semibold text-(--lp-on-iris)">
-              {t("Veri")}
-            </span>
-          </div>
-        </Reveal>
-        <ul className="mt-10 grid gap-8 sm:grid-cols-2 lg:mt-0 lg:block">
-          {SECURITY.map((s, i) => (
-            <Reveal
-              as="li"
-              key={s.title}
-              delay={0.15 + i * 0.1}
-              className={cn("flex max-w-[260px] flex-col gap-1.5 lg:absolute", corner[i])}
-            >
-              <h3 className="text-base font-medium">{t(s.title)}</h3>
-              <p className="text-[13.5px] leading-relaxed text-(--lp-ink-6)">{t(s.body)}</p>
-            </Reveal>
           ))}
         </ul>
       </div>

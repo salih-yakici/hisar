@@ -2,7 +2,7 @@
  * platform, servisler, Model Hub ve katmanlar, agent'lar, araç kataloğu, hazır çözümler (marketplace), güvenlik, SSS.
  * İş planına ait konular (kaldıraç adımları, gelir modeli) sayfada yok. `soon`: yol haritasında ("Yakında");
  * `onRequest`: talep üzerine. */
-import { DatabaseIcon, EyeOffIcon, KeyRoundIcon, ServerIcon } from "lucide-react"
+import { ClipboardCheckIcon, DatabaseIcon, EyeOffIcon, KeyRoundIcon, ServerIcon, VenetianMaskIcon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { k } from "@/lib/i18n"
 
@@ -152,6 +152,7 @@ export const SOLUTION_POINTS = [
   { title: k("Sizin verinizle"), body: k("Kurumunuzun verisiyle, Türkiye'de çalışır.") },
 ]
 
+/** Güvenlik ve KVKK yörüngesi (KT): sıra düğüm yerleşimidir — üst, sağ üst, sağ alt, alt, sol alt, sol üst. */
 export const SECURITY: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: ServerIcon,
@@ -171,9 +172,19 @@ export const SECURITY: { icon: LucideIcon; title: string; body: string }[] = [
     body: k("Sorular, cevaplar ve araç çıktıları loglara yazılmaz; izleme yalnızca süre, token ve hata görür."),
   },
   {
+    icon: VenetianMaskIcon,
+    title: k("Kişisel veri maskelenir"),
+    body: k("TCKN, IBAN, telefon, e-posta modele ulaşmadan maskelenir ya da istek engellenir."),
+  },
+  {
     icon: KeyRoundIcon,
     title: k("Frontier modeller kurum kararı"),
     body: k("Varsayılan kapalı; kurum açarsa kişisel veri maskelenir, her çağrı kayda geçer."),
+  },
+  {
+    icon: ClipboardCheckIcon,
+    title: k("Her işlem denetim kaydında"),
+    body: k("Kim, ne zaman, hangi ayarı değiştirdi kayda geçer; sorunun ve cevabın içeriği yazılmaz."),
   },
 ]
 

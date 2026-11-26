@@ -13,17 +13,13 @@ import { AgentsSection, ModelHubSection } from "@/features/landing/components/se
 import { ServicesSection } from "@/features/landing/components/sections/services-sections"
 import "./sections/sections.css"
 import "./sections/tones.css"
-import {
-  ClosingSection,
-  FaqSection,
-  SecuritySection,
-  SolutionsSection,
-} from "@/features/landing/components/sections/trust-sections"
+import { ClosingSection, FaqSection, SolutionsSection } from "@/features/landing/components/sections/trust-sections"
+import { SecuritySection } from "@/features/landing/components/sections/security-section"
 import { PlatformSection, VisionSection } from "@/features/landing/components/sections/vision-platform-sections"
 
 /** Herkese açık karşılama (docs/10 › Landing; Ürün Manifestosu ve İş Planı, Ekim 2026; yeni tasarım ADR-090): hero
  * (katmanlı levha yığını ve Türkiye), sektörler, ardından alt bölümler (sections/): vizyon, platform, servis bento'su,
- * Model Hub ve katman yığını, agent akışı, araç kataloğu, kod, marketplace, güvenlik halkaları, SSS, son çağrı. Sayfa her zaman koyu tema (.landing-theme). */
+ * Model Hub ve katman yığını, agent akışı, araç kataloğu, kod, marketplace, güvenlik yörüngesi, SSS, son çağrı. Sayfa her zaman koyu tema (.landing-theme). */
 export function LandingPage({ next }: { next: string }) {
   const { t } = useTranslation()
   const signup = loginUrl(next, true)

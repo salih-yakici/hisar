@@ -1,0 +1,235 @@
+/* Güvenlik ve KVKK yörüngesi (KT, ADR-090 Ek 4). Masaüstünde (lg) küre ortada, düğümler elips yörüngede (yatay 199 px,
+   dikey 300 px yarıçap); mobilde küre üstte, maddeler liste. Hareketler azaltılmış harekette durur. */
+.lp-orbit-title {
+  margin-top: 14px;
+  max-width: 460px;
+  background: linear-gradient(90deg, #f0f6ff 30%, #08d1d1 70%, #c6ff3a);
+  background-clip: text;
+  color: transparent;
+}
+.lp-orbit {
+  position: relative;
+  margin-top: 40px;
+}
+.lp-orbit-ring {
+  display: none;
+}
+.lp-orb {
+  position: relative;
+  width: 260px;
+  height: 260px;
+  margin: 0 auto 40px;
+  animation: lp-orb-beat 1.6s ease-in-out infinite;
+}
+.lp-orb > span {
+  position: absolute;
+  border-radius: 50%;
+}
+.lp-orb-glow-ring {
+  inset: -18%;
+  background: radial-gradient(circle, rgb(123 47 247 / 0.55) 0%, rgb(201 18 104 / 0.25) 40%, transparent 70%);
+  filter: blur(30px);
+  animation: lp-orb-glow 1.6s ease-in-out infinite;
+}
+.lp-orb-halo {
+  inset: 0;
+  background: conic-gradient(
+    from 200deg,
+    #c91268,
+    #f5911e 18%,
+    #ffffff 26%,
+    #f5911e 32%,
+    #c91268 46%,
+    #7b2ff7 66%,
+    #2f6bff 80%,
+    #c91268 100%
+  );
+  mask: radial-gradient(circle, transparent 60%, #000 62%, #000 70%, transparent 73%);
+  filter: blur(2px);
+}
+.lp-orb-halo.blur {
+  mask: radial-gradient(circle, transparent 56%, #000 64%, #000 68%, transparent 80%);
+  filter: blur(14px);
+  opacity: 0.85;
+}
+.lp-orb-dots {
+  inset: 14%;
+  background-color: #0a0b2a;
+  background-image: radial-gradient(rgb(186 170 255 / 0.55) 1px, transparent 1.6px);
+  background-size: 7px 7px;
+  mask: radial-gradient(circle at 55% 45%, #000 20%, rgb(0 0 0 / 0.35) 62%, transparent 72%);
+  box-shadow: inset 0 0 60px rgb(47 107 255 / 0.6);
+  animation:
+    lp-orb-drift 5s linear infinite,
+    lp-orb-swirl 30s linear infinite,
+    lp-orb-twinkle 3.2s ease-in-out infinite;
+}
+.lp-orbit-list {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-orbit-item {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+.lp-orbit-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.lp-orbit-node {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  color: #08d1d1;
+  border: 1.5px solid rgb(8 209 209 / 0.55);
+  background: radial-gradient(circle at 50% 30%, #0b3a4a, #062634);
+  box-shadow:
+    0 0 0 8px rgb(6 24 39 / 0.9),
+    0 0 30px -6px rgb(8 209 209 / 0.5);
+}
+
+@media (min-width: 640px) {
+  .lp-orbit-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .lp-orbit {
+    height: 860px;
+    margin-top: 0;
+  }
+  .lp-orbit-ring {
+    display: block;
+    position: absolute;
+    left: calc(50% - 199px);
+    top: calc(50% - 300px);
+    width: 398px;
+    height: 600px;
+    border-radius: 50%;
+    border: 1.5px dashed rgb(8 209 209 / 0.38);
+  }
+  .lp-orb {
+    position: absolute;
+    left: calc(50% - 160px);
+    top: calc(50% - 160px);
+    width: 320px;
+    height: 320px;
+    margin: 0;
+  }
+  .lp-orbit-list {
+    display: block;
+  }
+  .lp-orbit-item {
+    position: absolute;
+    width: 380px;
+  }
+  .lp-orbit-node {
+    width: 100px;
+    height: 100px;
+  }
+  /* Üst ve alt: düğüm ortada, metin dışa doğru */
+  .lp-orbit-item.p1,
+  .lp-orbit-item.p4 {
+    left: calc(50% - 200px);
+    width: 400px;
+    align-items: center;
+    text-align: center;
+  }
+  .lp-orbit-item.p1 {
+    flex-direction: column-reverse;
+    bottom: calc(50% + 250px);
+  }
+  .lp-orbit-item.p4 {
+    flex-direction: column;
+    top: calc(50% + 250px);
+  }
+  /* Sağ: düğüm solda; sol: düğüm sağda, metin sağa yaslı */
+  .lp-orbit-item.p2,
+  .lp-orbit-item.p3 {
+    left: calc(50% + 149px);
+  }
+  .lp-orbit-item.p5,
+  .lp-orbit-item.p6 {
+    right: calc(50% + 149px);
+    flex-direction: row-reverse;
+    text-align: right;
+  }
+  .lp-orbit-item.p2,
+  .lp-orbit-item.p6 {
+    top: calc(50% - 200px);
+  }
+  .lp-orbit-item.p3,
+  .lp-orbit-item.p5 {
+    top: calc(50% + 100px);
+  }
+}
+
+@keyframes lp-orb-beat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  10% {
+    transform: scale(1.055);
+  }
+  20% {
+    transform: scale(0.995);
+  }
+  32% {
+    transform: scale(1.035);
+  }
+  48% {
+    transform: scale(1);
+  }
+}
+@keyframes lp-orb-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  10% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  32% {
+    opacity: 0.95;
+  }
+  48% {
+    opacity: 0.65;
+  }
+}
+@keyframes lp-orb-drift {
+  to {
+    background-position: 70px 35px;
+  }
+}
+@keyframes lp-orb-swirl {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes lp-orb-twinkle {
+  50% {
+    filter: brightness(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-orb,
+  .lp-orb-glow-ring,
+  .lp-orb-dots {
+    animation: none;
+  }
+}
