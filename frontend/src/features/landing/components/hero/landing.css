@@ -1,35 +1,35 @@
-/* Karşılama sayfası teması ve hero sahnesi (ADR-090; docs/design-dna.md › Karşılama sayfası).
-   Sayfanın tamamı koyu: Charcoal #21232E zemin, Royal Blue #105BFF birincil, iris vurgu (yeşil #5EEAD4 → mor
-   #8B5CF6). Tema yalnızca .landing-theme altında; portal temasına dokunmaz. Yazı tipi kurulu Inter. */
+/* Karşılama sayfası teması ve hero sahnesi (ADR-090 Ek 4; docs/design-dna.md › Karşılama sayfası).
+   Sayfanın tamamı koyu: gece laciverti #061827 zemin, magenta #C91268 birincil eylem, lime #C6FF3A vurgu, turkuaz
+   #08D1D1 → magenta sahne. Tema yalnızca .landing-theme altında; portal temasına dokunmaz. Yazı tipi kurulu Inter. */
 @import "@fontsource-variable/inter";
 
 .dark.landing-theme {
-  --background: #21232e;
-  --foreground: #ffffff;
-  --card: #282b38;
-  --card-foreground: #ffffff;
-  --popover: #282b38;
-  --popover-foreground: #ffffff;
-  --primary: #105bff;
+  --background: #061827;
+  --foreground: #f0f6ff;
+  --card: #062634;
+  --card-foreground: #f0f6ff;
+  --popover: #062634;
+  --popover-foreground: #f0f6ff;
+  --primary: #c91268;
   --primary-foreground: #ffffff;
-  --primary-hover: #2a6dff;
-  --secondary: #2a2d3a;
-  --secondary-foreground: #f1f2f6;
-  --muted: #2a2d3a;
-  --muted-foreground: #b4b8c7;
-  --accent: #1d2c5c;
-  --accent-foreground: #9bbcff;
-  --border: rgb(255 255 255 / 0.12);
-  --border-strong: rgb(255 255 255 / 0.2);
-  --input: rgb(255 255 255 / 0.16);
-  --ring: #4d86ff;
-  --text-subtle: #8d91a3;
-  --accent-soft: #1d2c5c;
-  --iris-1: #5eead4;
-  --iris-2: #8b5cf6;
-  --iris: #7cf2de;
+  --primary-hover: #db1a78;
+  --secondary: #0a2e40;
+  --secondary-foreground: #f0f6ff;
+  --muted: #0a2e40;
+  --muted-foreground: #c2cbd5;
+  --accent: #0b3a4a;
+  --accent-foreground: #08d1d1;
+  --border: rgb(240 246 255 / 0.12);
+  --border-strong: rgb(240 246 255 / 0.2);
+  --input: rgb(240 246 255 / 0.16);
+  --ring: #08d1d1;
+  --text-subtle: #a9b6c1;
+  --accent-soft: #0b3a4a;
+  --iris-1: #08d1d1;
+  --iris-2: #c91268;
+  --iris: #c6ff3a;
   --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.55);
-  --shadow-lg: 0 20px 50px -20px rgb(0 0 0 / 0.6), 0 0 40px -16px rgb(16 91 255 / 0.35);
+  --shadow-lg: 0 20px 50px -20px rgb(0 0 0 / 0.6), 0 0 40px -16px rgb(8 209 209 / 0.35);
   font-family:
     "Inter Variable",
     system-ui,
@@ -37,14 +37,14 @@
     "Segoe UI",
     sans-serif;
   background:
-    radial-gradient(1100px 700px at 72% 18%, rgb(16 91 255 / 0.14), transparent 60%),
-    radial-gradient(700px 500px at 85% 28%, rgb(139 92 246 / 0.1), transparent 65%), #21232e;
+    radial-gradient(1100px 700px at 72% 6%, rgb(8 209 209 / 0.12), transparent 60%),
+    radial-gradient(700px 500px at 85% 12%, rgb(123 47 247 / 0.12), transparent 65%), #061827;
 }
 
 /* Cam yüzey: çip, düğme, kart */
 .lp-glass {
-  background: rgb(255 255 255 / 0.035);
-  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(6 38 52 / 0.45);
+  border: 1px solid rgb(240 246 255 / 0.14);
   backdrop-filter: blur(10px) brightness(1.1) saturate(0.85);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
 }
@@ -56,7 +56,7 @@
   mask-image: linear-gradient(to bottom, #000 60%, transparent);
 }
 .lp-headline {
-  background: linear-gradient(90deg, #fff 55%, #9ea2b4);
+  background: linear-gradient(90deg, #f0f6ff 55%, #08d1d1);
   background-clip: text;
   color: transparent;
 }
@@ -180,7 +180,7 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
   padding: 6px;
-  background: linear-gradient(135deg, #2b2e3d, #1a1c26);
+  background: linear-gradient(135deg, #0b3a4a, #062634);
   animation: hx-hot 2.4s ease-in-out infinite;
 }
 .hx-core {
@@ -237,7 +237,7 @@
   width: 10px;
   height: 7px;
   border-radius: 2px;
-  background: linear-gradient(#3a3e52, #22242f);
+  background: linear-gradient(#0e4f5e, #062634);
   border: 1px solid color-mix(in oklab, var(--iris-1) 60%, transparent);
 }
 .hx-bot .hd::after {
@@ -282,7 +282,7 @@
   right: 2px;
   top: 100%;
   height: 2px;
-  background: linear-gradient(90deg, #9aa0b8 0 3px, transparent 3px 5px, #9aa0b8 5px);
+  background: linear-gradient(90deg, #8fa3af 0 3px, transparent 3px 5px, #8fa3af 5px);
 }
 .hx-bot.on .hd {
   border-color: #fff;
@@ -330,7 +330,7 @@
   letter-spacing: 0.06em;
   text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
   text-transform: uppercase;
-  color: #c9ccd8;
+  color: #c9d4de;
   white-space: nowrap;
 }
 .hx-tag b {
@@ -512,54 +512,54 @@
 
 /* Bölüm bileşenlerinin renkleri (DZ5 adım 2, S2: renk değişmezi yalnızca CSS'te). Mürekkep ölçeği açıktan koyuya. */
 .dark.landing-theme {
-  --lp-ink-1: #e9eaf0;
-  --lp-ink-2: #e3e5ec;
-  --lp-ink-3: #d5d7e0;
-  --lp-ink-4: #c3c6d3;
-  --lp-ink-5: #b4b7c4;
-  --lp-ink-6: #aeb2c2;
-  --lp-ink-7: #a7abbb;
-  --lp-ink-8: #9ea2b4;
-  --lp-ink-9: #7d8296;
-  --lp-on-iris: #14161f;
-  --lp-node: #252836;
-  --lp-violet-soft: #c4a7ff;
-  --lp-glow-blue: #7aa8f0;
-  --lp-glow-violet: #a07cf6;
-  --lp-fan-0: rgb(94 234 212 / 0.35);
-  --lp-fan-1: rgb(110 200 230 / 0.32);
-  --lp-fan-2: rgb(124 160 240 / 0.32);
-  --lp-fan-3: rgb(139 120 246 / 0.34);
-  --lp-fan-4: rgb(150 100 240 / 0.34);
-  --lp-fan-5: rgb(94 234 212 / 0.3);
-  --lp-fan-base: rgb(37 40 54 / 0.96);
+  --lp-ink-1: #f0f6ff;
+  --lp-ink-2: #e6eef7;
+  --lp-ink-3: #d8e2ec;
+  --lp-ink-4: #c9d4de;
+  --lp-ink-5: #c2cbd5;
+  --lp-ink-6: #b8c4ce;
+  --lp-ink-7: #aebac5;
+  --lp-ink-8: #a9b6c1;
+  --lp-ink-9: #8fa3af;
+  --lp-on-iris: #0b2b39;
+  --lp-node: #062634;
+  --lp-violet-soft: #ff8fc4;
+  --lp-glow-blue: #5ad8e6;
+  --lp-glow-violet: #e0479a;
+  --lp-fan-0: rgb(8 209 209 / 0.35);
+  --lp-fan-1: rgb(20 170 220 / 0.32);
+  --lp-fan-2: rgb(47 107 255 / 0.32);
+  --lp-fan-3: rgb(123 47 247 / 0.34);
+  --lp-fan-4: rgb(201 18 104 / 0.34);
+  --lp-fan-5: rgb(8 209 209 / 0.3);
+  --lp-fan-base: rgb(6 38 52 / 0.96);
 }
 .lp-mark-glow {
   filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
 }
 .lp-glow-violet-corner {
-  background-image: radial-gradient(420px 220px at 80% 0%, rgb(139 92 246 / 0.18), transparent 70%);
+  background-image: radial-gradient(420px 220px at 80% 0%, rgb(201 18 104 / 0.18), transparent 70%);
 }
 .lp-glow-violet-center {
-  background-image: radial-gradient(500px 240px at 50% 50%, rgb(139 92 246 / 0.14), transparent 70%);
+  background-image: radial-gradient(500px 240px at 50% 50%, rgb(201 18 104 / 0.14), transparent 70%);
 }
 .lp-closing-glow {
-  background-image: radial-gradient(800px 380px at 50% 130%, rgb(16 91 255 / 0.4), transparent 70%);
+  background-image: radial-gradient(800px 380px at 50% 130%, rgb(201 18 104 / 0.4), transparent 70%);
 }
 .lp-closing-dots {
-  background-image: radial-gradient(circle, rgb(124 242 222 / 0.55) 1.2px, transparent 1.6px);
+  background-image: radial-gradient(circle, rgb(198 255 58 / 0.55) 1.2px, transparent 1.6px);
   background-size: 18px 18px;
   mask-image: radial-gradient(60% 55% at 50% 60%, #000, transparent);
 }
 .lp-core-orb {
-  background-image: radial-gradient(circle at 35% 30%, #9ff5e8, #5eead4 40%, #8b5cf6);
-  box-shadow: 0 0 60px rgb(94 234 212 / 0.55);
+  background-image: radial-gradient(circle at 35% 30%, #7ff0f0, #08d1d1 40%, #c91268);
+  box-shadow: 0 0 60px rgb(8 209 209 / 0.55);
 }
 .lp-orb-glow {
-  box-shadow: 0 0 24px rgb(94 234 212 / 0.6);
+  box-shadow: 0 0 24px rgb(8 209 209 / 0.6);
 }
 .lp-hub-glow {
-  box-shadow: 0 0 40px -6px rgb(94 234 212 / 0.5);
+  box-shadow: 0 0 40px -6px rgb(8 209 209 / 0.5);
 }
 .lp-card-drop {
   box-shadow: 0 20px 40px -20px rgb(0 0 0 / 0.8);
@@ -567,7 +567,7 @@
 .lp-answer-card {
   box-shadow:
     0 20px 50px -20px rgb(0 0 0 / 0.7),
-    0 0 40px -14px rgb(94 234 212 / 0.5);
+    0 0 40px -14px rgb(8 209 209 / 0.5);
 }
 .hx-face.hx-face-grid {
   background:

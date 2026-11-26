@@ -1,17 +1,17 @@
-/* Karşılama alt bölümleri (ADR-090; docs/10 › Landing). Mavi yalnızca düğmede; vurgu iris. Sürekli döngüler CSS,
-   giriş ve kaydırma hareketi Motion. Azaltılmış harekette index.css'teki genel kural döngüleri durdurur. */
+/* Karşılama alt bölümleri (ADR-090 Ek 4; docs/10 › Landing). Magenta yalnızca düğmede; vurgu lime ve turkuaz.
+   Sürekli döngüler CSS, giriş ve kaydırma hareketi Motion. Azaltılmış harekette index.css'teki genel kural döngüleri durdurur. */
 /* Bileşen katmanında: Tailwind yardımcı sınıfları (h-*, gap-* …) bunları ezebilir. */
 @layer components {
-  /* Birincil çağrı (Başla): iris geçişli dolgu, koyu yazı; mavi yalnızca logo ve ışıklarda */
+  /* Birincil çağrı (Başla): magenta dolgu, beyaz yazı (5,57:1); mavi yalnızca logo karosunda (ADR-090 Ek 4) */
   .lp-cta {
     display: inline-flex;
     align-items: center;
     gap: 10px;
     border-radius: 999px;
     font-weight: 600;
-    color: #14161f;
-    background: linear-gradient(135deg, #5eead4, #8b5cf6);
-    box-shadow: 0 8px 30px -10px rgb(94 234 212 / 0.7);
+    color: #ffffff;
+    background: #c91268;
+    box-shadow: 0 10px 30px -10px rgb(201 18 104 / 0.7);
     outline: none;
     transition:
       box-shadow 150ms ease-out,
@@ -19,11 +19,11 @@
   }
   .lp-cta:hover {
     filter: brightness(1.08);
-    box-shadow: 0 10px 40px -8px rgb(139 92 246 / 0.75);
+    box-shadow: 0 10px 40px -8px rgb(201 18 104 / 0.75);
   }
   .lp-cta:focus-visible {
     box-shadow:
-      0 0 0 3px #21232e,
+      0 0 0 3px #061827,
       0 0 0 5px var(--iris);
   }
   .lp-eyebrow {
@@ -52,7 +52,7 @@
     line-height: 1.1;
     letter-spacing: -0.025em;
     text-wrap: balance;
-    background: linear-gradient(90deg, #fff 60%, #a3a7b8);
+    background: linear-gradient(90deg, #f0f6ff 60%, #08d1d1);
     background-clip: text;
     color: transparent;
   }
@@ -61,7 +61,7 @@
     max-width: 600px;
     font-size: 17px;
     line-height: 1.65;
-    color: #b9bdcb;
+    color: #c2cbd5;
   }
   .lp-soon {
     display: inline-flex;
@@ -72,7 +72,7 @@
     border-radius: 999px;
     border: 1px solid rgb(255 255 255 / 0.16);
     font-size: 11.5px;
-    color: #c3c6d3;
+    color: #c9d4de;
     white-space: nowrap;
   }
   .lp-soon::before {
@@ -94,12 +94,12 @@
     position: relative;
     border-radius: 24px;
     padding: 1px;
-    background: linear-gradient(135deg, rgb(94 234 212 / 0.55), rgb(139 92 246 / 0.35) 50%, rgb(255 255 255 / 0.05));
+    background: linear-gradient(135deg, rgb(8 209 209 / 0.55), rgb(201 18 104 / 0.35) 50%, rgb(255 255 255 / 0.05));
   }
   .lp-gb > .in {
     height: 100%;
     border-radius: 23px;
-    background: #252836;
+    background: #062634;
   }
   .lp-tile {
     position: relative;
@@ -116,7 +116,7 @@
       translate 250ms ease-out;
   }
   .lp-tile:hover {
-    border-color: rgb(124 242 222 / 0.4);
+    border-color: rgb(198 255 58 / 0.4);
     translate: 0 -3px;
   }
   .lp-pill {
@@ -126,11 +126,11 @@
     height: 36px;
     padding: 0 14px;
     border-radius: 999px;
-    background: rgb(33 35 46 / 0.9);
-    border: 1px solid rgb(124 242 222 / 0.35);
+    background: rgb(6 38 52 / 0.9);
+    border: 1px solid rgb(198 255 58 / 0.35);
     font-size: 13.5px;
     color: #fff;
-    box-shadow: 0 0 20px -6px rgb(94 234 212 / 0.6);
+    box-shadow: 0 0 20px -6px rgb(8 209 209 / 0.6);
   }
   .lp-pill b {
     font-weight: 600;
@@ -158,7 +158,7 @@
     right: 0;
     top: 12px;
     height: 1px;
-    background: linear-gradient(90deg, rgb(94 234 212 / 0.7), rgb(139 92 246 / 0.7), rgb(255 255 255 / 0.05));
+    background: linear-gradient(90deg, rgb(8 209 209 / 0.7), rgb(201 18 104 / 0.7), rgb(255 255 255 / 0.05));
   }
   .lp-rail-dot {
     position: absolute;
@@ -166,7 +166,7 @@
     width: 15px;
     height: 15px;
     border-radius: 50%;
-    background: #21232e;
+    background: #061827;
     border: 2px solid var(--iris);
     box-shadow: 0 0 14px var(--iris);
   }
@@ -187,18 +187,18 @@
     transform: translate(-50%, -50%) rotateX(60deg) rotateZ(-42deg);
     border-radius: 16px;
     border: 1.2px solid rgb(255 255 255 / 0.35);
-    background: linear-gradient(135deg, rgb(94 234 212 / 0.16), rgb(139 92 246 / 0.22));
+    background: linear-gradient(135deg, rgb(8 209 209 / 0.16), rgb(201 18 104 / 0.22));
     box-shadow:
-      0 0 30px -8px rgb(94 234 212 / 0.5),
-      0 10px 0 -2px rgb(139 92 246 / 0.25);
+      0 0 30px -8px rgb(8 209 209 / 0.5),
+      0 10px 0 -2px rgb(201 18 104 / 0.25);
     animation: lp-scan 3.6s ease-in-out infinite;
   }
   .lp-st-plate.hub {
     border-color: rgb(255 255 255 / 0.7);
-    background: linear-gradient(135deg, rgb(94 234 212 / 0.42), rgb(139 92 246 / 0.42));
+    background: linear-gradient(135deg, rgb(8 209 209 / 0.42), rgb(201 18 104 / 0.42));
     box-shadow:
-      0 0 50px -4px rgb(94 234 212 / 0.75),
-      0 10px 0 -2px rgb(139 92 246 / 0.4);
+      0 0 50px -4px rgb(8 209 209 / 0.75),
+      0 10px 0 -2px rgb(201 18 104 / 0.4);
   }
   .lp-st-tag {
     position: absolute;
@@ -214,7 +214,7 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     white-space: nowrap;
-    color: #e3e5ec;
+    color: #e6eef7;
     text-shadow: 0 1px 6px rgb(0 0 0 / 0.8);
   }
   .lp-st-tag::before {
@@ -235,7 +235,7 @@
     border: 1px dashed rgb(255 255 255 / 0.22);
     background: rgb(255 255 255 / 0.02);
     font-size: 15px;
-    color: #9ea2b4;
+    color: #a9b6c1;
   }
 
   /* Kale halkaları (güvenlik) */

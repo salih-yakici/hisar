@@ -42,25 +42,31 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 - vtron `destructive` turuncu: hata uyarıdan ayrılmaz → kırmızı.
 - vtron gölgeleri tamamen şeffaf → kart ve açılır katman için yumuşak, mavi tonlu gölge.
 
-### Karşılama sayfası paleti (ADR-090, TL 2026-11-10)
+### Karşılama sayfası paleti (ADR-090 Ek 4, TL 2026-11-26)
 
 Yalnızca `/welcome`; sayfa her zaman koyu, token'lar `.landing-theme` altında (`hero/landing.css`), portal teması
 değişmez.
 
 | Rol | Değer | Kullanım |
 |---|---|---|
-| background | Charcoal Black `#21232E` | Sayfa zemini (hafif kare ızgara, mavi / mor ışık lekeleri) |
-| primary | Royal Blue `#105BFF` | Birincil buton, logo karosu, odak |
-| iris-1 → iris-2 | `#5EEAD4` → `#8B5CF6` | Hero sahnesi (levhalar, harita, ışık) — batıdan doğuya / alttan üste geçiş |
-| iris | `#7CF2DE` | Küçük vurgu: rozet, etiket noktası, ikincil düğme simgesi |
-| cam yüzey | `rgb(255 255 255 / .035)` + `rgb(255 255 255 / .16)` kenar + bulanıklık | Çip, ikincil düğme |
+| background | Gece `#061827` (geçiş `#061827 → #05324F → #071828`) | Sayfa ve hero zemini |
+| yüzey | `#062634` (ikincil `#0A2E40`) | Kart, çip, düğüm |
+| primary | Magenta `#C91268` | Birincil düğme (beyaz yazı) |
+| ring | Turkuaz `#08D1D1` | Odak halkası |
+| logo karosu | Royal Blue `#105BFF` | Fabreon işareti (portal ve Keycloak ile aynı) |
+| iris-1 → iris-2 | `#08D1D1` → `#C91268` | Genel sahne ışıkları; harita mavi `#2F6BFF` → magenta |
+| hero katmanları | mavi `#2F6BFF`, mor `#7B2FF7`, magenta `#C91268`, turuncu `#F5911E` | Levhalar alttan üste, kenar ve parıltı; yüzey ortak koyu petrol |
+| iris | Lime `#C6FF3A` | Küçük vurgu: rozet, etiket noktası, eyebrow işareti |
+| bölüm tonları | turkuaz · mor · lacivert | Bölüm zeminleri sırayla, aralarında kavisli ışık çizgisi |
+| cam yüzey | `rgb(6 38 52 / .45)` + `rgb(240 246 255 / .14)` kenar + bulanıklık | Çip, ikincil düğme |
 
-Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan griye solan
-metin. Bölüm bileşenlerinin renkleri de `landing.css`'te (`--lp-ink-1…9` mürekkep ölçeği, `--lp-node`, `lp-*`
-sınıfları); TSX'te renk değişmezi yok (S2).
+Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan turkuaza solan
+metin. Bölüm bileşenlerinin renkleri de landing CSS dosyalarında (`landing.css`, `sections/*.css`; `--lp-ink-1…9`
+mürekkep ölçeği, `--lp-node`, `lp-*` sınıfları); TSX'te renk değişmezi yok (S2).
 
-Keycloak giriş, kayıt ve e-postaları da bu paletle (`infra/keycloak/themes/hisar`): koyu zemin, cam kart, iris birincil
-düğme, Katman-F işareti; değişirse karşılama sayfasıyla birlikte değişir.
+Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) şimdilik önceki karşılama paletiyle kalır (Charcoal
+`#21232E`, iris birincil düğme, Katman-F işareti); KT ile değişmedi, ayrı bir planla yeni palete uyumlanır (ADR-090
+Ek 4).
 
 ## Tipografi
 
