@@ -174,7 +174,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_speaker_enroll_ms` | tenant | 3000 | kayıt için toplanan kullanıcı konuşması (ms, 1000–15000); yalnızca bot susarken başlayan parçalar | **KV — uygulanıyor** |
 | `voice_speaker_window_ms` | tenant | 800 | karar penceresi (ms, 300–2000); etkin durumda bot kesmesi en çok bu kadar gecikir | **KV — uygulanıyor** |
 | `voice_speaker_min_ms` | tenant | 400 | puanlanabilir en kısa parça (ms, 200–2000); daha kısası denetlenmeden geçer; `window_ms`'den büyükse ona indirilir | **KV — uygulanıyor** |
-| `voice_speaker_reject_streak` | tenant | 4 | üst üste bu kadar ret → doğrulama görüşme boyunca pasif (0–20; 0 = emniyet kapalı) | **KV — uygulanıyor** |
+| `voice_speaker_reject_streak` | tenant | 4 | üst üste bu kadar ret → doğrulama görüşme boyunca pasif (0–20; 0 = emniyet kapalı). 0'a indirilirse panelden yükseltilemez (iki kat kuralı); geri dönüş önerilene dönüşle | **KV — uygulanıyor** |
 | `voice_call_turns_max` | global | 400 | görüşmede saklanan en çok tur; fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_call_transcript_chars` | global | 100000 | görüşmenin saklanan metni (karakter); fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |

@@ -11,7 +11,7 @@ from datetime import datetime
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
-from hisar_core.limits.catalog import BOUNDS
+from hisar_core.limits.catalog import BOUNDS, FLAGS
 from hisar_core.limits.service import MAX_INCREASE_FACTOR
 
 # Modele giden bağlamla ilgili kısıtlar: modelin bağlamından büyük değer anlamsız
@@ -84,6 +84,8 @@ def group_of(limit: Limit) -> str | None:
 
 
 def max_allowed(limit: Limit, effective: int, model_context: int) -> int:
+    if limit in FLAGS:
+        return 1                  # bayrak: yalnızca 0 ya da 1 (sunucu kuralı); etkin 0 iken de açılabilsin (KV 1b)
     cap = effective * MAX_INCREASE_FACTOR if effective else 0
     if limit in BOUNDS:
         cap = min(cap, BOUNDS[limit][1])

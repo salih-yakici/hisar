@@ -468,6 +468,8 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     for key, default in speaker.items():
         assert (rows[key]["group"], rows[key]["default"]) == ("voice", default) and not rows[key]["hint"].startswith("KV")
     assert rows["voice_speaker_threshold_pct"]["max_allowed"] == 60                    # 2× etkin, üst sınır 90
+    for flag in ("voice_speaker_check", "voice_call_analysis", "task_full_autonomy_allowed"):   # KV 1b: bayrak tavanı
+        assert rows[flag]["max_allowed"] == 1
 
     def put(key: str, value: int, reason: str = "büyük dokümanlarla çalışıyorlar"):
         return client.put(f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
