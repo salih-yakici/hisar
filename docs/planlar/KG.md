@@ -1,6 +1,8 @@
 # KG — Giriş temaları ve marka: Keycloak ekranları, e-postalar, portal giriş düzeni, yeni logo, güvenlik yörüngesi düzeltmesi
 
-**Durum: sürüm 2 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)"); denetmen tasarım kapısı bekliyor.** Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
+**Durum: sürüm 3 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor.** Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
+ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim.md`). Sürüm 3 yalnızca o kaydın altı şartını ve önerilerini işler
+(Sürüm notu, sonda); K1–K7 değişmez. Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
 K1–K5 önerilen; denetmene gitmedi). Sürüm 2, TL'nin sürüm 1 onayından hemen sonraki isteğini ekler (logo, yörünge;
 K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Önerilen)"). K1–K5 değişmez.
 
@@ -15,7 +17,7 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
 - **Kapsam dışı:** portalın oturum sonrası teması (kenar çubuğu, paneller; açık / koyu tema aynen; yalnızca logo
   değişir), karşılamanın güvenlik bölümü dışındaki kısımları,
   Keycloak sayfa şablonları (`.ftl` giriş sayfaları; yalnızca CSS), realm ayarları, metinler.
-- **Boyut:** küçük-orta. Ön yüz (`frontend/src/app`, bir paylaşılan CSS), Keycloak teması (`infra/keycloak/themes/hisar`,
+- **Boyut:** orta. Ön yüz (`frontend/src/app`, paylaşılan token CSS, logo, güvenlik yörüngesi), Keycloak teması (`infra/keycloak/themes/hisar`,
   CSS + e-posta şablonu), belge. Göç, API, arka uç yok.
 
 ## Bugün (ölçüldü)
@@ -26,19 +28,23 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
   bekleme, ret), `routes/ops_.login.tsx` (operatör girişi). Düğme portalın Royal Blue `--primary`'si.
 - **Karşılama tokenları** `features/landing/components/hero/landing.css:5–41` `.dark.landing-theme` bloğu (zemin
   `#061827`, kart `#062634`, birincil magenta `#C91268`, halka turkuaz `#08D1D1`, `--iris*`, Inter, iki radyal ışıklı
-  zemin). Dosya yalnızca `landing-page.tsx:8`'de içe aktarılıyor; bloğun geri kalanı (60–532) hero sahnesi.
+  zemin); blok satır 6–41, font `@import` satır 4. Dosya 521 satır, yalnızca `landing-page.tsx:8`'de içe aktarılıyor;
+  geri kalanı hero sahnesi. `AuthLayout`'un `wide` prop'u hiçbir kullanıcıda geçilmiyor (ölü).
 - **Keycloak giriş teması** `infra/keycloak/themes/hisar/login/resources/css/fabreon.css` (288 satır; `theme.properties`
   `parent=keycloak.v2`, `darkMode=true`): eski palet — `--h-background #21232e`, kart `rgb(40 43 56 / .72)`,
   `--h-iris #7cf2de`, iris geçişli birincil düğme (`#5eead4 → #8b5cf6`, koyu yazı `#14161f`, satır 216–231), bağlantı
   üzerine gelme `#a7f7ea`, menü `#2a2d3a`, zeminde mavi / mor radyal ışık + kare ızgara (66–76). Logo karosu Royal Blue
-  (`rgb(16 91 255 / .55)` gölge, 176). Tarayıcıda görüldü (kayıt ekranı, `prompt=create`): Charcoal kart, turkuaz→mor
+  (`rgb(16 91 255 / .55)` gölge, 97). `--h-iris-1 #5eead4` / `--h-iris-2 #8b5cf6` (34–35): kart üst çizgisi
+  `.pf-v5-c-login__main::before` (117) ve `--pf-v5-global--primary-color--200` (51). Tarayıcıda görüldü (kayıt ekranı, `prompt=create`): Charcoal kart, turkuaz→mor
   "Kayıt ol" düğmesi.
 - **E-posta** `infra/keycloak/themes/hisar/email/html/template.ftl`: `#21232E` başlık bandı, satır içi Katman-F (karo
   `#105BFF`, çubuklar `#5EEAD4` / `#ffffff` / `#a9c3ff`), `#5EEAD4 → #8B5CF6` 3 px çizgi, beyaz gövde, `#21232E` yazı,
   `#105BFF` bağlantı.
 - **Keycloak yerelde `start-dev`** (`compose.yml:344`): tema önbelleği kapalı, CSS değişikliği sayfa yenilemeyle görünür.
   Sunucuda `start --optimized`: tema önbelleği açık, Keycloak yeniden başlatılır (Ek 2'deki sunucu adımı).
-- **S2** (`src/test/rules/style.ts:29`): renk değişmezi yalnızca TS/TSX'te yasak; CSS serbest. Tailwind `dark:` varyantı
+- **S2:** yazılı kural (docs/10:880, `style.ts:29` yorumu, ADR-090 Ek 4) "renk değişmezi yalnızca `index.css`,
+  landing CSS dosyaları ve izinli logo"; test (`scan.ts:31`) yalnızca TS/TSX tarıyor. Yeni token dosyası bu yazılı
+  kümenin dışında kalacağı için kural metni Ek 5 ve docs/10'da genişletilir (Ş2). Tailwind `dark:` varyantı
   `.dark *` ile çalışır (`index.css:19`), karşılama aynı yöntemle portal temasından bağımsız koyu.
 
 - **Logo** "Katman-F": Royal Blue karo (`#105BFF → #3B7BFF`), üst çubuk iris (`#5EEAD4 → #8B5CF6`), alt iki çubuk beyaz
@@ -52,35 +58,39 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
   Onaylı tasarım (tuval › Güvenlik ve KVKK — yörünge, 1440 px): **tam çember** yarıçap 360, küre 360 px, düğüm 108 px
   altıgen köşelerinde (üst / alt `±360`, yanlar `±312, ±180`), yan metin düğümün dışında 300 px, başlık sol üstte mutlak,
   her ikonda bir ayrıntı lime (`#C6FF3A`), zemin küre çevresinde mor ışık. TL'nin ekranındaki fark: elips ve sıkışık yan
-  düğümler, başlığın yörüngeyi aşağı itmesi, lime ayrıntı yok. Kap: `kit-parts.tsx:97` `max-w-[1240px] px-14`
+  düğümler, başlığın yörüngeyi aşağı itmesi, lime ayrıntı yok. Kap: `kit-parts.tsx:97` `max-w-[1240px] px-4 sm:px-8 lg:px-14`
   (≥1240'ta iç genişlik 1128).
 
 ## Hazır çözüm notu (§6)
 
 | İhtiyaç | Karar |
 |---|---|
-| Portal giriş ekranlarında yeni palet | Karşılamanın token bloğu aynen: blok paylaşılan bir CSS dosyasına taşınır, `AuthLayout` kökü `dark landing-theme` sınıfını alır. Yeni token, yeni bileşen, yeni paket yok |
+| Portal giriş ekranlarında yeni palet | Karşılamanın token bloğu aynen: blok `src/brand-theme.css`'e taşınır (`index.css`'in yanı), `AuthLayout` kökü `dark landing-theme` sınıfını alır. Yeni token, yeni paket yok |
+| Giriş kartı | Bileşim: `auth-layout.tsx` içinde `AuthCard` (bayrak prop'u yok, §4.2.2) |
 | Keycloak renkleri | Mevcut `--h-*` değişkenleri ve PatternFly 5 değişkenleri (Ek 2 mekanizması); yalnızca değerler. Şablon (`.ftl`) değişmez |
-| Zemin kavisli çizgisi | KT'nin `sections/tones.css` `::after` satır içi SVG çizgisi deseni (K5) |
+| Zemin kavisli çizgisi | Portal: KT'nin `sections/tones.css` satır içi SVG çizgisi deseni (K5). Keycloak: mevcut `body#keycloak-bg` `background` kuralına bir katman (yeni seçici yok) |
 | E-posta | Satır içi renkler (istemci uyumu, Ek 2); yalnızca değerler |
 | Logo | Mevcut SVG geometri aynen; yalnızca dolgu değerleri (beş kopya) |
-| İkonlarda lime ayrıntı | `lucide-react` kalır (§6); lime CSS ile ikonun tek bir alt öğesinde (`.lp-orbit-node svg > :last-child` ve gerekirse konum başına seçici). Tasarımdaki el çizimi ikonlar kopyalanmaz (kendi ikon kodu olurdu) |
-| Tam çember yörünge | Mevcut CSS mutlak konumlama; yalnızca değerler ve iki kırılım (1280, 1440) |
+| İkonlarda lime ayrıntı | `lucide-react` kalır (§6); lime, lucide'ın her ikona koyduğu `lucide-<ad>` sınıfıyla seçilir (paketin kendi mekanizması). Konum sınıfı ya da genel `:last-child` yok. Tasarımdaki el çizimi ikonlar kopyalanmaz |
+| Tam çember yörünge | Mevcut CSS mutlak konumlama; ölçüler özel özelliklerle (`--r`, `--node`, `--text`, `--orb`), kırılımlarda yalnızca bunlar değişir |
 
 ## Tasarım
 
 ### Portal giriş düzeni (`AuthLayout`)
 - Kök `div`: `dark landing-theme auth-stage flex min-h-svh flex-col text-foreground`. Tokenlar karşılamadakiyle aynı;
   düğme magenta, halka turkuaz, kart `#062634`, Inter.
-- Token bloğu `landing.css`'ten `frontend/src/styles/brand-theme.css`'e taşınır (seçici `.dark.landing-theme` aynen;
-  font içe aktarımı dahil). `landing.css` dosyanın başında onu içe aktarır, `auth-layout.tsx` de içe aktarır. Hero sahnesi
-  giriş paketine girmez.
-- `auth-stage` (aynı dosyada, `@layer components`): zemine karşılamanın radyal ışıkları + alt kenarda tek kavisli
-  turkuaz → magenta ışık çizgisi (K5), sabit konum; `prefers-reduced-motion` gerekmez (hareket yok).
+- Token bloğu (font `@import` dahil) `landing.css`'ten `frontend/src/brand-theme.css`'e taşınır (seçici
+  `.dark.landing-theme` aynen). İki yerde TS yan etki içe aktarımıyla yüklenir: `landing-page.tsx` (diğer landing
+  CSS'leri gibi) ve `auth-layout.tsx`; Vite tekilleştirir. `landing.css`'te `@import` yok. Hero sahnesi giriş paketine
+  girmez.
+- `.auth-stage`, `.auth-bar`, `.auth-card` ayrı dosyada: `frontend/src/app/auth-layout.css` (`@layer components`).
+  `.auth-stage`: `color-scheme: dark`, zemine karşılamanın radyal ışıkları + alt kenarda tek kavisli turkuaz → magenta
+  ışık çizgisi (K5), sabit konum; hareket yok.
 - Başlık bandı: `bg-card` yerine saydam cam (`rgb(6 38 52 / .45)` + alt kenar `rgb(240 246 255 / .12)`), işaret ve ad
   aynı. `ThemeToggle` bu düzenden kalkar (K3): ekran her zaman koyu, düğme hiçbir şeyi değiştirmez.
-- İçerik sütunu: başlık + form bir cam kart içinde (`lp-glass` karşılığı, `rounded-2xl p-6 sm:p-8`), `max-w-md`.
-  Kart yalnızca `login` ve `ops_.login`'de; `onboarding` (`EntryPage`) kendi kartlarını taşıdığı için düz kalır (K2).
+- Kart bileşimle: aynı dosyada `export function AuthCard({ children })` (cam kart, `rounded-2xl p-6 sm:p-8`); `login`
+  ve `ops_.login` içeriklerini `AuthCard` ile sarar, `onboarding` (`EntryPage`) kendi kartlarını taşıdığı için sarmaz
+  (K2). İçerik sütunu `max-w-md`. Ölü `wide` prop'u kaldırılır.
 - Açılan menüler (`LanguageSwitcher`) portal kökünde (`body`) açılır, yani portal temasıyla: karşılamadaki durumun aynısı;
   bu planda değişmez (İleride).
 
@@ -92,15 +102,16 @@ K6–K7, TL seçimleri: logo "A (Önerilen)", plan "KG sürüm 2'ye ekle (Öneri
 | `--h-card` | `rgb(40 43 56 / .72)` | `rgb(6 38 52 / .72)` |
 | `--h-border` / `--h-input` | beyaz .12 / .16 | `rgb(240 246 255 / .12)` / `/ .16` |
 | `--h-iris` (bağlantı, halka) | `#7cf2de` | `#08d1d1`; üzerine gelme `#5ee6e6` |
+| `--h-iris-1` / `--h-iris-2` (kart üst çizgisi, `primary-color--200`) | `#5eead4` / `#8b5cf6` | `#08d1d1` / `#c91268` (kart üst çizgisi turkuaz → magenta) |
 | `--h-ring` | turkuaz .35 | `rgb(8 209 209 / .4)` |
 | birincil düğme | iris geçişi, koyu yazı | düz magenta `#c91268`, beyaz yazı (5,57:1), üzerine gelme `#db1a78` (portal "Başla" ile aynı) |
 | ikincil (tertiary) düğme | iris kenar | cam: `rgb(240 246 255 / .14)` kenar |
 | menü / açılır liste | `#2a2d3a` | `#0a2e40` |
-| zemin | mavi + mor ışık, ızgara | turkuaz (`rgb(8 209 209 / .12)`) + mor (`rgb(123 47 247 / .12)`) ışık, ızgara aynı, alt kenarda kavisli çizgi (K5) |
+| zemin (`body#keycloak-bg` `background`) | mavi + mor ışık, ızgara | turkuaz (`rgb(8 209 209 / .12)`) + mor (`rgb(123 47 247 / .12)`) ışık, ızgara aynı; kavisli çizgi aynı kurala bir katman (satır içi SVG `url()`, alt kenar; K5) |
 | logo | Royal Blue karo, mavi gölge | yeni logo (K6), gölge `rgb(8 209 209 / .35)` |
 
-Dosya başındaki yorum ve `theme.properties` yorumu yeni paleti anlatır. Yeni seçici yok; yalnızca değer ve
-yukarıdaki iki kuralın (birincil, tertiary) gövdesi.
+Dosya başındaki yorum ve `theme.properties` yorumu yeni paleti anlatır. Yeni seçici yok; yalnızca değer, birincil ve
+tertiary kurallarının gövdesi ve zemin kuralına bir katman.
 
 ### E-posta (`template.ftl`)
 - Başlık bandı `#21232E` → `#061827`; alt çizgi `#5EEAD4 → #8B5CF6` → `#08D1D1 → #C91268` (düz yedek `#08D1D1`).
@@ -122,80 +133,116 @@ yukarıdaki iki kuralın (birincil, tertiary) gövdesi.
   dışarıda (sağdakiler sola, soldakiler sağa yaslı), üst metin düğümün üstünde, alt metin altında, ortalı 400 px.
 - **1280–1439 px:** aynı düzen ölçekli: `r = 300`, küre 300, düğüm 96, yan metin 260 px (yatay toplam ±582 px; 1280'de
   58 px kenar payı; yatay taşma yok).
-- **Başlık:** ≥1280'de `Eyebrow` + `h2` yörünge kabının sol üstünde mutlak (tasarımdaki gibi), yörünge yukarı kayar;
-  <1280'de akışta (bugünkü gibi).
-- **İkonlar:** turkuaz kalır, her ikonda bir alt öğe lime (sunucu: iki nokta çizgisi; veritabanı: alt bant; göz: çapraz
-  çizgi; maske: göz yuvaları; anahtar: diş; pano: onay işareti) — CSS, `svg > :last-child` varsayılan, ikonun yapısı farklıysa
-  konum sınıfıyla (`.p<n>`).
+- **Başlık:** ≥1280'de `Eyebrow` + `h2` yörünge kabının sol üstünde mutlak (tasarımdaki gibi, `max-width` 380 px),
+  yörünge yukarı kayar; <1280'de akışta (bugünkü gibi). p6 metniyle çakışma adım 5'te öğe kutularıyla ölçülür; çakışırsa
+  başlık kutusu daraltılır ya da kap yüksekliği artırılır (değer, yapı değil).
+- **Ölçüler özel özelliklerle:** `.lp-orbit` ≥1280'de `--r: 300px; --node: 96px; --orb: 300px; --text: 260px`, ≥1440'ta
+  `--r: 360px; --node: 108px; --orb: 360px; --text: 300px`; konumlar tek blokta `calc()` ile (yan düğüm yatayı
+  `0.866 * var(--r)`, dikeyi `0.5 * var(--r)`). Konum blokları kopyalanmaz.
+- **İkonlar:** turkuaz kalır; lime ayrıntı lucide ikon sınıfıyla (kurulu lucide-react 1.50.0 düğüm sırasıyla doğrulandı):
+
+  | İkon | Seçici | Lime olan |
+  |---|---|---|
+  | Server | `.lucide-server line` | iki nokta |
+  | Database | `.lucide-database path:last-child` | orta bant |
+  | EyeOff | `.lucide-eye-off path:last-child` | çapraz çizgi |
+  | VenetianMask | `.lucide-venetian-mask path:nth-child(odd)` | iki göz yuvası |
+  | KeyRound | `.lucide-key-round circle` | anahtar deliği |
+  | ClipboardCheck | `.lucide-clipboard-check path:last-child` | onay işareti |
+
+  Seçiciler `.lp-orbit-node` altında; KeyRound deliği `fill: currentColor` olduğundan `fill` de lime.
 - **Zemin:** `lp-tone-navy` korunur, küre arkasına tasarımdaki mor ışık (`rgb(123 47 247 / .16)`, 800×600) `.lp-orbit::before`.
 - <1280 (tablet / telefon) değişmez. Erişilebilirlik aynı (dekoratif `div aria-hidden`, `#security` / `aria-labelledby`).
 
 ## Dosya listesi
 
-| Dosya | Değişiklik | Sahip |
-|---|---|---|
-| `frontend/src/styles/brand-theme.css` | yeni: `.dark.landing-theme` token bloğu (taşındı) + `.auth-stage`, `.auth-card`, `.auth-bar` | frontend-engineer |
-| `frontend/src/features/landing/components/hero/landing.css` | token bloğu çıkar, `@import` ile paylaşılan dosya | frontend-engineer |
-| `frontend/src/app/auth-layout.tsx` | kök sınıflar, cam başlık, `ThemeToggle` kalkar, `card` prop'u | frontend-engineer |
-| `frontend/src/routes/login.tsx`, `routes/ops_.login.tsx` | içerik `card` ile | frontend-engineer |
-| `frontend/src/app/auth-layout.test.tsx` | yeni: kökte `dark landing-theme`, tema düğmesi yok, `card` kartı | frontend-engineer |
-| `infra/keycloak/themes/hisar/login/resources/css/fabreon.css` | değerler (tablo) | devops |
-| `infra/keycloak/themes/hisar/login/theme.properties` | yorum | devops |
-| `infra/keycloak/themes/hisar/email/html/template.ftl` | renk değerleri | devops |
-| `frontend/src/components/shared/fabreon-mark.tsx`, `frontend/public/favicon.svg` | logo renkleri (K6) | frontend-engineer |
-| `frontend/src/features/landing/components/sections/security-orbit.css`, `security-section.tsx` | yörünge düzeltmesi (K7); TSX yalnızca başlığın kap içine alınması | frontend-engineer |
-| `frontend/src/features/landing/components/sections/landing-sections.test.tsx` | yörünge yapısı testi güncellenir (başlık ve `#security` bağı) | frontend-engineer |
-| `infra/keycloak/themes/hisar/login/resources/img/fabreon-mark.svg` | logo renkleri | devops |
-| `docs/design-dna.md` | Keycloak cümlesi + portal giriş ekranları satırı + logo satırı | yönetici (adım 0) |
-| `docs/adr/README.md` | ADR-090 Ek 5 | yönetici (adım 0) |
-| `docs/10-portal-tasarim.md` | giriş / başvuru ekranları görünüm cümlesi | frontend-engineer (adım 1) |
+| Dosya | Değişiklik | Sahip | Adım |
+|---|---|---|---|
+| `docs/adr/README.md` | ADR-090 Ek 5 | yönetici (TL onaylı belge commit'i) | 0 |
+| `frontend/src/brand-theme.css` | yeni: `.dark.landing-theme` token bloğu + font (taşındı) | frontend-engineer | 1 |
+| `frontend/src/features/landing/components/hero/landing.css` | token bloğu ve font `@import` çıkar | frontend-engineer | 1 |
+| `frontend/src/features/landing/components/landing-page.tsx` | `import "@/brand-theme.css"` | frontend-engineer | 1 |
+| `frontend/src/app/auth-layout.css` | yeni: `.auth-stage`, `.auth-bar`, `.auth-card` | frontend-engineer | 1 |
+| `frontend/src/app/auth-layout.tsx` | kök sınıflar, cam başlık, `ThemeToggle` kalkar, `AuthCard`, `wide` kalkar | frontend-engineer | 1 |
+| `frontend/src/routes/login.tsx`, `routes/ops_.login.tsx` | içerik `AuthCard` ile | frontend-engineer | 1 |
+| `frontend/src/app/auth-layout.test.tsx` | yeni (davranış): tema düğmesi rolüyle yok, dil seçici var, `AuthCard` içinde başlık | frontend-engineer | 1 |
+| `frontend/src/test/rules/style.ts` | S2 yorumu: konum kümesine `brand-theme.css`, `app/auth-layout.css` | frontend-engineer | 1 |
+| `docs/10-portal-tasarim.md` | :880 S2 satırı (landing CSS + `brand-theme.css` + `app/auth-layout.css`); giriş / başvuru ekranları görünüm cümlesi | frontend-engineer | 1 |
+| `docs/design-dna.md` | :46 "Yalnızca `/welcome` … `hero/landing.css`" (metin aşağıda) | frontend-engineer | 1 |
+| `frontend/src/components/shared/fabreon-mark.tsx`, `frontend/public/favicon.svg` | logo renkleri ve yorum (K6) | frontend-engineer | 4 |
+| `infra/keycloak/themes/hisar/login/resources/img/fabreon-mark.svg`, `fabreon.css:97` gölge | logo renkleri | devops | 4 |
+| `docs/10-portal-tasarim.md` | :118–119 "logo karosu Royal Blue kalır", :141 "mavi karoda … üstteki iris" | frontend-engineer | 4 |
+| `docs/design-dna.md` | palet tablosu logo satırı | frontend-engineer | 4 |
+| `infra/keycloak/themes/hisar/login/resources/css/fabreon.css`, `theme.properties` | değerler (tablo), yorum | devops | 2 |
+| `docs/design-dna.md` | Keycloak paragrafı (giriş ekranları) | devops | 2 |
+| `infra/keycloak/themes/hisar/email/html/template.ftl` | renk değerleri ve satır içi logo | devops | 3 |
+| `docs/design-dna.md` | Keycloak paragrafına e-posta cümlesi | devops | 3 |
+| `frontend/src/features/landing/components/sections/security-orbit.css`, `security-section.tsx` | yörünge (K7); TSX yalnızca başlığın kap içine alınması | frontend-engineer | 5 |
+| `frontend/src/features/landing/components/sections/landing-sections.test.tsx` | `#security` / `aria-labelledby` → `h2` bağı korunur | frontend-engineer | 5 |
+| `docs/10-portal-tasarim.md` | güvenlik yörüngesi cümlesi (tam çember, kırılımlar) | frontend-engineer | 5 |
 
 ## Adımlar (adım başı commit)
 
-0. **ADR-090 Ek 5 + design-dna** (yönetici, TL onaylı belge commit'i). Metin aşağıda.
-1. **Portal giriş düzeni** (frontend-engineer): `brand-theme.css`, `landing.css` içe aktarımı, `AuthLayout`, iki rota,
-   test, docs/10. Doğrulama: `tsc -b`, `vitest` (`app/auth-layout`, `features/landing`, `code-standard`,
-   `architecture`), `prettier`, `eslint`; tarayıcıda `/login`, `/ops/login`, `/onboarding` (1440, 375; TR + EN) ve
-   `/welcome`'un aynı göründüğü (token taşıması görsel değişiklik yapmamalı).
-2. **Keycloak giriş teması** (devops): `fabreon.css`, `theme.properties`. Doğrulama: yerel Keycloak'ta giriş (kurum
-   realm'i), kayıt (`prompt=create`), parola sıfırlama ekranları ve operatör realm'i (`hisar-ops`) giriş ekranı;
-   1440 ve 375; odak halkası klavyeyle görünür. Form gönderilmez.
-3. **E-posta şablonu** (devops): `template.ftl` (renkler + logo). Doğrulama: Mailpit'e düşen bir Keycloak e-postası (yerel demo
-   kurumunda parola sıfırlama e-postası TL'nin kendi denemesiyle ya da `kcadm` test e-postasıyla; K4) — görüntü.
+Her kod adımı commit'i (1–5) `TL onayı:`, `Denetim: docs/denetim/<UYGUN kaydı> @ <plan SHA>` ve `TL istisnası:` satırlarını
+taşır; alan belgesi değişiklikleri (design-dna, docs/10) kendi kod adımının commit'inde.
 
-4. **Logo** (frontend-engineer + devops): `fabreon-mark.tsx`, `favicon.svg`, Keycloak `fabreon-mark.svg` ve gölge.
-   Doğrulama: portal kenar çubuğu (açık ve koyu tema), karşılama, giriş, Keycloak başlığı, sekme favicon'u; 24 ve 36 px.
-5. **Güvenlik yörüngesi** (frontend-engineer): `security-orbit.css`, `security-section.tsx`, test. Doğrulama: 1440, 1366,
-   1280 (TR + EN), 1024, 375; tasarım tuvaliyle yan yana ekran görüntüsü; yatay taşma yok; düğüm–metin–başlık çakışması
-   yok (öğe kutuları ölçülür); azaltılmış harekette küre durur.
+0. **ADR-090 Ek 5** (yönetici, TL onaylı belge commit'i; metin aşağıda). Ek 5, anayasa değişikliği incelemesinden teslim
+   kapısıyla birlikte geçer (§10: yürürlük TL onaylı commit'le, inceleme sonra).
+1. **Portal giriş düzeni** (frontend-engineer): dosya listesindeki adım 1 satırları. Doğrulama: `tsc -b`, `vitest`
+   (`app/auth-layout`, `features/landing`, `code-standard`, `architecture`), `prettier`, `eslint`; tarayıcıda `/login`,
+   `/ops/login`, `/onboarding` (1440, 375; TR + EN; portal açık temadayken de koyu) ve `/welcome`'un değişmediği.
+4. **Logo** (frontend-engineer + devops): portal kenar çubuğu (açık ve koyu tema), karşılama, giriş, Keycloak başlığı,
+   favicon; 24 ve 36 px.
+2. **Keycloak giriş teması** (devops): yerel Keycloak'ta giriş (kurum realm'i), kayıt (`prompt=create`), parola
+   sıfırlama ve operatör realm'i (`hisar-ops`) giriş ekranı; 1440 ve 375; klavyeyle odak halkası. Form gönderilmez.
+3. **E-posta şablonu** (devops): Mailpit'e düşen bir Keycloak e-postası (K4) — görüntü.
+5. **Güvenlik yörüngesi** (frontend-engineer): 1440, 1366, 1280 (TR + EN), 1024, 375; tasarım tuvaliyle yan yana ekran
+   görüntüsü; yatay taşma yok; düğüm, metin ve başlık kutuları çakışmıyor (ölçülür); azaltılmış harekette küre durur.
 
-Adım 2–3'ün Keycloak logo kısmı adım 4'te; sıra 0 → 1 → 4 → 2 → 3 → 5 olabilir (logo önce, giriş ekranları yeni logoyla
-doğrulanır). Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e2e, vite build), teslim kapısı.
+Uygulama sırası 0 → 1 → 4 → 2 → 3 → 5 (logo önce, giriş ekranları yeni logoyla doğrulanır); numaralar kimlik.
+Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e2e, vite build), teslim kapısı.
 
 ## Anayasa / ADR etkisi
 
 **ADR-090 Ek 5 (taslak):**
 > **Ek 5 (2026-11-26, KG; TL: "keycloak temasını da buna göre güncelleyelim, ayrıca keycloakta bu ekran tamamen eski bunu
-> atlamayı unutma").** Giriş yüzeyleri karşılamanın paletinde (Ek 4): portalın panel dışı ekranları (`AuthLayout`:
-> oturum aç, operatör girişi, başvuru / bekleme / ret) her zaman koyu, `.landing-theme` tokenlarıyla (paylaşılan
-> `src/styles/brand-theme.css`), cam başlık, alt kenarda kavisli ışık çizgisi, tema düğmesi yok. Keycloak giriş /
-> kayıt ekranları (Ek 2 mekanizması, yalnızca CSS değerleri) gece laciverti zemin, magenta birincil düğme, turkuaz
-> bağlantı ve halka; e-postalar gece laciverti başlık, turkuaz → magenta çizgi, magenta bağlantı. Logo karosu ve
-> Ek 4'ün "Keycloak teması bu ekle değişmez" maddesi bu ekle kapanır.
-> **Reddedilenler:** giriş ekranlarına kullanıcının portal temasını bırakmak (karşılama → giriş → Keycloak akışında
-> tema üç kez değişiyordu) · Keycloak'ta iris geçişli düğmeyi korumak (portal ve karşılamadaki magenta eylemle
-> çelişir) · logoda turkuaz → magenta ya da magenta → mor karo (seçenek B, C; TL A'yı seçti) · Keycloak sayfa şablonlarını değiştirmek (CSS yeterli; şablon güncellemesi Keycloak sürüm yükseltmesini
-> zorlaştırır).
-> **Geri dönüş:** `fabreon.css` / `template.ftl` değerleri ve `AuthLayout` sınıfları geri alınır; token dosyası
-> karşılamada kalır.
+> atlamayı unutma", "fabreon logosunu da yeşil, lime, magenta renklerle güncelle"; logo seçimi "A (Önerilen)").**
+> - **Giriş yüzeyleri** karşılamanın paletinde (Ek 4): portalın panel dışı ekranları (`AuthLayout`: oturum aç,
+>   operatör girişi, başvuru / bekleme / ret) her zaman koyu, `.landing-theme` tokenlarıyla (tek yer
+>   `frontend/src/brand-theme.css`), cam başlık, alt kenarda kavisli ışık çizgisi, tema düğmesi yok. Keycloak giriş /
+>   kayıt ekranları (Ek 2 mekanizması, yalnızca CSS değerleri) gece laciverti zemin, magenta birincil düğme, turkuaz
+>   bağlantı ve halka; e-postalar gece laciverti başlık, turkuaz → magenta çizgi, magenta bağlantı.
+> - **Logo "Katman-F"** (geometri aynı): gece laciverti karo `#0B3A4A → #062634`, turkuaz `#08D1D1` kenar, çubuklar
+>   üstten alta lime `#C6FF3A`, turkuaz `#08D1D1`, magenta `#C91268`; portal, karşılama, Keycloak, e-posta (karo düz
+>   `#0B3A4A`) ve favicon'da aynı.
+> - **Güvenlik yörüngesi** (Ek 4) onaylı tasarımdaki tam çembere getirildi: ≥1440 px yarıçap 360, 1280–1439 px 300;
+>   başlık sol üstte; ikonlarda lime ayrıntı (lucide ikon sınıfıyla).
+> - **Ek 4'ün yerine geçen maddeleri:** (1) "Logo karosu Royal Blue `#105BFF` kalır" → yukarıdaki logo; (2) "Renkler
+>   yalnızca landing CSS dosyalarında (S2)" → renk değişmezi landing CSS dosyalarında, `src/brand-theme.css`'te ve
+>   `app/auth-layout.css`'te (S2 konum kümesi buna göre); (3) "Keycloak teması (Ek 2) bu ekle değişmez" → bu ekle yeni
+>   palete uyumlandı.
+> - **Reddedilenler:** giriş ekranlarına kullanıcının portal temasını bırakmak (karşılama → giriş → Keycloak akışında
+>   tema üç kez değişiyordu) · Keycloak'ta iris geçişli düğmeyi korumak (magenta eylemle çelişir) · logoda turkuaz →
+>   magenta ya da magenta → mor karo (seçenek B, C) · Keycloak sayfa şablonlarını değiştirmek (CSS yeterli; şablon
+>   değişikliği sürüm yükseltmesini zorlaştırır) · tasarımdaki el çizimi ikonları kopyalamak (kendi ikon kodu; lucide
+>   yeterli).
+> - **Geri dönüş:** `fabreon.css` / `template.ftl` değerleri, `AuthLayout` sınıfları ve `auth-layout.css` geri alınır
+>   (token dosyası karşılamada kalır); logo beş kopyada eski değerlere döner; yörünge `security-orbit.css`'teki özel
+>   özellik değerleri ve başlık konumu geri alınarak elipse döner.
 
-**design-dna:** "Keycloak giriş, kayıt ve e-postaları … şimdilik önceki karşılama paletiyle kalır …" paragrafı yerine:
-"Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) ve portalın panel dışı ekranları (`AuthLayout`)
-karşılamanın paletinde, her zaman koyu (ADR-090 Ek 5); tokenlar `src/styles/brand-theme.css`'te tek yerde." Palet
-tablosunda "logo karosu | Royal Blue `#105BFF`" satırı → "logo | gece laciverti karo, turkuaz kenar, çubuklar lime /
-turkuaz / magenta".
+**design-dna** (adımlara dağıtılmış):
+- Adım 1, :46: "Yalnızca `/welcome`; … token'lar `.landing-theme` altında (`hero/landing.css`) …" → "Karşılama sayfası
+  ve portalın panel dışı ekranları (`AuthLayout`); her zaman koyu, token'lar `.landing-theme` altında
+  (`src/brand-theme.css`), portalın oturum sonrası teması değişmez."
+- Adım 2–3, Keycloak paragrafı: "Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) karşılamanın
+  paletinde, her zaman koyu (ADR-090 Ek 5): gece laciverti zemin, magenta birincil düğme, turkuaz bağlantı; e-postada
+  gece laciverti başlık bandı, turkuaz → magenta çizgi, magenta bağlantı."
+- Adım 4, palet tablosu: "logo karosu | Royal Blue `#105BFF`" → "logo | gece laciverti karo, turkuaz kenar, çubuklar
+  lime / turkuaz / magenta".
 
-Anayasa değişmez. §8: yeni teknoloji yok. Değişmezlere dokunmaz.
+Anayasa metni değişmez; ADR eki ve S2 konum kümesinin yazılı hâli (docs/10, `style.ts` yorumu) değişir. §8: yeni
+teknoloji yok. Değişmezlere dokunmaz. Anayasa boşluğu (denetmen önerisi, TL'ye): §4.1 madde 8 "400 satır" CSS'i kapsıyor mu
+belirsiz; `landing.css` bu plandan sonra ~485 satır.
 
 ## İleride
 - Açılır menülerin (`LanguageSwitcher`, kullanıcı menüsü) koyu tema altında portal kökünde açılması (karşılamada da
@@ -228,3 +275,16 @@ Anayasa değişmez. §8: yeni teknoloji yok. Değişmezlere dokunmaz.
 - **Sürüm 2 (2026-11-26):** TL'nin sürüm 1 onayından sonraki isteği eklendi: logo yeni renklerde (K6, A) ve güvenlik
   yörüngesinin onaylı tasarıma getirilmesi (K7). Bugün, Hazır çözüm, Tasarım (Logo, Güvenlik yörüngesi), Dosya listesi,
   Adımlar 4–5, Ek 5 ve design-dna metni güncellendi. K1–K5 aynen.
+- **Sürüm 3 (2026-11-26):** tasarım kapısı şartları (`docs/denetim/2026-11-26-kg-tasarim.md`):
+  - Ş1: design-dna değişiklikleri adım 1, 2–3, 4 commit'lerine dağıtıldı; adım 0 yalnızca Ek 5; Ek 5 anayasa
+    değişikliği incelemesi teslim kapısıyla (Adımlar).
+  - Ş2: Ek 5'e TL'nin sürüm 2 sözü, logo A değerleri, yörünge, Ek 4'ün yerine geçen üç maddesi, S2 konumu ve logo /
+    yörünge geri dönüşü eklendi; docs/10:880 ve `style.ts` yorumu adım 1'de; Bugün'deki S2 cümlesi düzeltildi.
+  - Ş3: docs/10:118–119, :141 (adım 4) ve design-dna:46 (adım 1) dosya listesinde.
+  - Ş4: `--h-iris-1` / `--h-iris-2` tabloda; satır 176 → 97.
+  - Ş5: lime seçicileri `lucide-<ad>` sınıfıyla, kurulu paketin düğüm sırasıyla doğrulanmış tablo; konum seçicisi yok.
+  - Ş6: `card` bayrağı yerine `AuthCard` bileşimi; ölü `wide` kalkar.
+  - Öneriler: token dosyası TS yan etki içe aktarımıyla iki yerde (Vite tekilleştirir), yeri `src/brand-theme.css`
+    (`src/styles/` yerine), `.auth-*` sınıfları `app/auth-layout.css`'te; yörünge özel özelliklerle; `.auth-stage`'e
+    `color-scheme: dark`; test davranış ölçer; Keycloak kavisli çizgi mevcut `background` kuralında katman; Bugün'deki
+    satır / sınıf yanlışları düzeltildi; CSS 400 satır boşluğu TL'ye.
