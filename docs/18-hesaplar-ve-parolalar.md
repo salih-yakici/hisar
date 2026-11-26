@@ -42,7 +42,8 @@ cd infra && make init
 
 ### Her açılışta denetim
 
-`make up*` önce `make check-env` çalıştırır: `degistir` kalmışsa durur, izni 600'e çeker. `HISAR_ENV`
+`make up`, `up-mon`, `up-obs` önce `make check-env-core` (kasa kimliği dosyaları hariç), `up-app*` ve `up-all` önce
+`make check-env` (tamamı) çalıştırır: `degistir` kalmışsa durur, izni 600'e çeker. `HISAR_ENV`
 `local`/`test` değilse üretim kurallarını da denetler (HTTPS, güvenli çerez, yedek parolası, SMTP TLS … ADR-035).
 
 ### Bir değeri görmek
@@ -402,6 +403,9 @@ Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
 2. ~~Yerel `.env` eskimiş olabilir~~ **Kapandı (TB5.6):** `make env-sync` eksik sırları (rastgele) ve compose'un
    varsayılansız kullandığı ayarları (örnekteki değerle) ekler; `check-env` (her `make up*` öncesi) ikisinin de
    eksik adını yazıp durur. Sunucuda `update.sh` önce `sync`, sonra `check` çalıştırır.
+   GH (2026-11-26): çekirdek hedefleri (`up`, `up-obs`, `up-mon`) `check-env-core` (kasa kimliği hariç),
+   `up-app*` / `up-all` `check-env`; sunucuda `update.sh` `sync`'ten sonra `env_check` (`host/vault.sh`; kök varsa
+   `check-core`, yoksa `check`).
 3. ~~`realm-hisar.json` `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor~~ **Kapandı (TB5.6):**
    ikisi de realm dosyasından kaldırıldı; temiz kurulumda müşteri realm'inde operatör izi yok. Var olan kurulumda
    bir kez `make kc-ops-cleanup` (idempotent).

@@ -563,7 +563,9 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 
 **Docker portları ve ufw.** Docker yayımladığı portların kuralını ufw'den önce ekler; ufw bunları süzmez. Sunucu içi
 kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOCKER-USER` zincirine yazılır
-(`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok.
+(`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok. Ayar ve
+bütün değerler (`.env` / `.env.gpu`, `models.toml` portları) zincire dokunmadan önce okunur; zincir tek
+`iptables-restore --noflush` işlemiyle değişir (ya tamamen ya hiç). Ayar eksikse önceki kurallar kalır, betik durur.
 
 **Ağ ekibinden istenecekler.**
 1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.
@@ -609,8 +611,8 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
   gövdeye hiç girmez (ANAYASA §8). Kuyruk adları `<modül>.<iş>` biçimindedir (ör. `harness.runs`, `voice.batch`).
 - **Sıra:** Plan → Yedek (pencere dışı, ek güvence) → Traefik üretim ayarı → Çekirdek (`make up`) → **ön derleme**
   (`hisar-backend:local`'in eski imaj kimliği durum kaydına, sonra `dc --profile app build` ve `make sandbox-image`,
-  eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, `dc --profile app stop`; Postgres,
-  Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
+  eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, uygulama profilindeki servisler adlarıyla — `stop_app_services`: Compose'un
+  interpolasyonlu modelinden (değerler yalnızca boruda, yalnızca adlar okunur) `app` profilliler; Postgres, Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
   (yalnızca kök belirteci varsa, `has_root_token`) → (kasa yapılandırması değiştiyse `bao-import`; `host/vault.sh`
   `vault_setup`, pencere dışında da aynı sıra; kasa yapılandırması değişip kök yoksa betik kod çekilmeden zaten durur, pencere
   açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,
@@ -845,8 +847,11 @@ terabaytlarca gereksiz yedek üretirler.
 **Kasasız üretim yok (DZ3 A5, ANAYASA §7.16):** `HISAR_ENV` `local` ya da `test` değilse şifreleme isteyen süreç
 kasa yapılandırılmadan açılmaz (`hisar_core.crypto.make_crypto` → `VaultRequiredError`; yerel `SecretBox` yalnızca
 yerel ve testte). Ölçüt `infra/env_secrets.py` `RELAXED_ENVS` ile aynı (`hisar_core.config.RELAXED_ENVS`, test
-denetler). `make check-env` aynı koşulu kurulumdan önce bakar: compose'daki her kasa kimliği dosyası
-(`infra/secrets/approle/<servis>.json`, `make bao-bootstrap` yazar) yoksa durur. Süreç ortamı `HISAR_ENV`'i
+denetler). `make check-env` (uygulama hedeflerinden önce: `up-app`, `up-app-nobuild`, `up-all`) aynı koşulu
+kurulumdan önce bakar: compose'daki her kasa kimliği dosyası (`infra/secrets/approle/<servis>.json`, `make
+bao-bootstrap` yazar) yoksa durur. Çekirdek hedefler (`up`, `up-mon`, `up-obs`) kimlik dosyası bağlamaz;
+`check-env-core` ile kimlik dışı her şeyi denetler. `update.sh` Plan'dan önce kök varsa `check-core` koşar (eksik
+kimliği kasa kurulumu yazar, `up-app`'in `check-env`'i denetler), kök yoksa tam `check` (GH). Süreç ortamı `HISAR_ENV`'i
 `CoreSettings.hisar_env`'den okur; compose uygulama servislerine `HISAR_ENV` geçirilmezse varsayılan `local` olur.
 
 **Şifreleme (KVKK):** yedekte müşteri verisi ve rol parola özetleri var. `.env` içinde `BACKUP_PASSPHRASE` varsa
@@ -874,7 +879,7 @@ Yıkıcıdır: mevcut veritabanlarının yerine yedektekini koyar. Önce `make b
 `make backup-verify b=<geri yüklenecek>`.
 ```bash
 cd infra
-make down-app                                            # yazan servisler dursun
+make down-app                                            # yazan bütün uygulama servisleri dursun (liste compose'dan)
 Z=20261005-030000                                        # geri yüklenecek yedek
 # Şifreliyse: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in backups/$Z.tar.gz.enc | tar -C backups -xzf -
 for db in hisar keycloak litellm langfuse; do             # manifest.txt › veritabanlari
@@ -905,8 +910,9 @@ yaratma, `sandbox-image` içindeki `docker save`) yeni kodu boşaltmasız devrey
 - **Durdurmadan önce, boşaltma yolunda** (`drain_restore`; süre dolması, komut hatası, Ctrl-C dahil): etiket geri,
   zamanlamalar `make jobs-resume` ile sürdürülür, `dc start traefik` ile dış giriş açılır; hiçbir uygulama servisi
   değişmemiştir. Durum kaydı korunur; yeniden deneme `update.sh --resume-drain-state`.
-- **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, `make up-app`): etiket geri, `dc --profile app
-  stop` ile servisler **kapalı tutulur** (`up-app`'in açtığı yeni konteynerler de durur); Traefik ve zamanlamalar
+- **Durdurmadan itibaren** (`maintenance_restore`; yedek, göç, kasa, `make up-app`): etiket geri, uygulama profilindeki
+  servisler adlarıyla (`stop_app_services`) **kapalı tutulur** (`up-app`'in açtığı yeni konteynerler de durur; çekirdek
+  açık kalır: göç geri alma ve geri yükleme Postgres ister); Traefik ve zamanlamalar
   **açılmaz** (yarım göçlü veritabanında iş yürümesin). Durum kaydı korunur. Geri dönüş yine pencere içinde:
   göçü geri al (`cd backend && uv run alembic downgrade <önceki revizyon>`; geri alınamayan göçte pencere içi yedekten
   › Canlıya geri yükleme), önceki commit'e dön (`git checkout <PREV>`, update.sh'in Başlangıç'ta yazdığı komut),

@@ -5,6 +5,7 @@
 # Sıra (PLAN_MAINTENANCE=1; PLAN_DRAIN=1 pencereyi de açar): eski imaj kimliği kayda → ön derleme (eski kod
 # çalışırken) → [kuyruk boşaltma] → durdurma → pencere içinde yedek → göç → kasa (bao-bootstrap; kasa değiştiyse
 # bao-import, host/vault.sh) → make up-app (Traefik açılır) → [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
+# Durdurma: uygulama profilindeki servisler adlarıyla (stop_app_services; adsız `stop` çekirdeği de durdurur).
 # Hata dalları: 1.–3. madde arası tag_restore (boşaltmasız) ya da drain_restore; durdurmadan itibaren
 # maintenance_restore. Devir tek deyimle (trap'siz an yok).
 DRAIN_STATE=${DRAIN_STATE:-$INFRA/.drain-state.json}
@@ -15,6 +16,17 @@ BACKEND_IMAGE=hisar-backend:local
 BACKEND_PREVIOUS=hisar-backend:previous
 
 drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@"; }
+
+stop_app_services() {  # yalnızca app profilli servisler; çekirdek (postgres, redis, openbao, keycloak …) açık kalır
+  # Açık denetim: `||` bağlamında ve maintenance_restore'un `set +e`'si altında errexit yok; her hata noktası `|| return 1`
+  local out names
+  out=$(dc --profile app config --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
+    || return 1
+  [[ -n $out ]] || return 1                        # boş adla `dc stop` etkin her servisi durdurur
+  read -r -a names <<<"${out//$'\n'/ }"            # dizi (bash 3.2 ve 5'te; mapfile 3.2'de yok)
+  (( ${#names[@]} > 0 )) || return 1
+  dc stop "${names[@]}"
+}
 
 window_plan() {  # işaret dosyaları (affected.py) + bayraklar → PLAN_DRAIN / PLAN_MAINTENANCE
   if [[ ${FORCE_DRAIN:-0} == 1 ]]; then PLAN_DRAIN=1; fi
@@ -94,7 +106,13 @@ maintenance_restore() {  # durdurmadan itibaren: etiket geri, servisler KAPALI k
   set +e
   echo "  HATA (çıkış $rc): bakım penceresi yarım kaldı."
   tag_back
-  dc --profile app stop          # up-app'in açtığı yeni konteynerler de durur: çalışan konteyner ile etiket ayrışmaz
+  # up-app'in açtığı yeni konteynerler de durur: çalışan konteyner ile etiket ayrışmaz
+  if ! stop_app_services; then
+    echo "  UYARI: uygulama servisleri durdurulamadı (compose_services.py); elle:"
+    echo "    cd ~/hisar/infra && docker compose --env-file .env -f compose.yml ps ile app profilli servisleri görün"
+    echo "    (adlar compose.yml'de 'profiles: [app]' olan servisler), aynı komutla 'stop <ad> …' adlarıyla durdurun"
+    echo "    (adsız stop çekirdeği de durdurur)"
+  fi
   echo "  Uygulama servisleri kapalı tutuluyor; dış giriş ve zamanlamalar açılmadı (yarım göçlü veritabanında iş"
   echo "  yürümesin). Geri alma: docs/08 › Geri alma. Durum kaydı korunuyor: $DRAIN_STATE"
   exit $((rc == 0 ? 1 : rc))
@@ -127,7 +145,7 @@ maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama se
   if [[ ${PLAN_DRAIN:-0} != 1 ]]; then
     dc stop traefik
   fi
-  dc --profile app stop
+  stop_app_services
   echo "  Uygulama servisleri durdu; göç eski kod çalışmadan uygulanacak."
 
   adim "Bakım penceresi: yedek (yazımsız an)"

@@ -114,7 +114,8 @@ kendiliğinden tam güncelleme.
 Sıra: kasa denetimi (`git fetch`, gelen aralığın planı; kasa değişip kök yoksa kod çekilmeden durur, aşağıda) →
 `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git merge --ff-only` (denetlenen commit) → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
-`check-env` → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
+`.env` denetimi (kök yoksa kimlik dosyaları dahil; kök varsa kimlikler kasa kurulumundan sonra, `up-app`'in
+`check-env`'inde) → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
 `bao-import`) → (plana göre `up-app` ya da
@@ -126,7 +127,7 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana
 `--maintenance` verildiyse göçten önce bütün uygulama servisleri durur; `infra/host/drain-required` değiştiyse ya
 da `--drain` verildiyse önce kuyruk boşaltılır (DBOS iş akışı sınıf / örnek, kuyruk ya da iş akışı adı değişince;
 boşaltma pencereyi de açar). Sıra `up`'tan sonra: ön derleme (eski kod çalışırken) → (`dc stop traefik`,
-`make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → `dc --profile app stop` → pencere
+`make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → uygulama servisleri (adlarıyla; çekirdek açık) → pencere
 içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse `bao-import`) →
 `up-app` (Traefik açılır) →
 (zamanlamalar sürdürülür). Pencere boyunca portal, ops, giriş sayfaları, `/v1` API ve gömülü sohbet erişilemez;
@@ -167,6 +168,12 @@ koşar; aynı aralıkta `infra/openbao/` değişikliği varsa durma kod çekildi
 aralıkla alınır; o güncellemede çıktı bugünküyle aynıdır ("Kasa kurulumu … atlandı"). Sonraki her kasa değişikliği
 kod çekilmeden durur.
 
+*2026-11-26 güncellemesi (e194e39a → 948cf765):* üç hata elle aşıldı: bakım penceresi çekirdeği de durdurdu (adsız
+`dc --profile app stop`), kimlik dosyası denetimi kasa kurulumundan önce koştu (yeni okuyucu servisin kimliği henüz
+yazılmamıştı), GPU sunucusunda güvenlik duvarı ayarı zinciri boşalttıktan sonra denetlendi (zincir boş kaldı). GH'den
+beri pencere yalnızca uygulama servislerini adlarıyla durdurur, kimlik dosyaları kasa kurulumundan sonra denetlenir,
+güvenlik duvarı bütün değerleri zincire dokunmadan önce okur ve zinciri tek işlemde değiştirir.
+
 *2026-11-20 sürümü (kasa temizliği, canlı test kimliği; tarihçe — o sürümde `update.sh` kasa değişikliğini kod
 çekildikten sonra Plan'da görüyor ve `bao-import` koşmuyordu; KD'den beri `bao-import` güncellemede, `bao-bootstrap`'tan
 sonra ve `up-app`'ten önce koşar):* `infra/openbao/` değiştiği için `update.sh` o sürümün kuralıyla durdu. Sunucuda `bao-bootstrap` canlı test kimliğini (`live-tests`) kurmaz (`HISAR_ENV=local`
@@ -203,7 +210,9 @@ Açma sırası (docs/08 › Sandbox): `sudo make sandbox-init` → `.env`'de `SA
 cd ~/hisar/infra && make firewall-status
 ```
 
-Sayaçlar (`pkts`) DROP satırlarında artıyorsa izin verilmeyen bir kaynaktan erişim deneniyor.
+Sayaçlar (`pkts`) DROP satırlarında artıyorsa izin verilmeyen bir kaynaktan erişim deneniyor. Kurallar önce
+hesaplanır, zincir tek `iptables-restore` işlemiyle değişir: `make host-firewall` / `gpu-firewall` "HATA: …" ile
+durduysa kurallar değişmedi; ayarı düzelt ve yeniden çalıştır.
 
 ## Geri dönüş
 
@@ -223,4 +232,5 @@ Güvenlik duvarını kaldırmak: `sudo bash host/docker-firewall.sh remove`.
 | Herkes aynı IP'den görünüyor, hız sınırı herkesi kesiyor | `TRUSTED_PROXY_IPS` / `TRUSTED_PROXY_MODE` WAF'la uyumlu mu (`make traefik-config` sonrası `make up-app`) |
 | Girişte "Invalid redirect uri" | `make kc-portal` çalıştı mı; `PORTAL_ORIGIN` / `OPS_ORIGIN` https ve doğru ad mı |
 | `make up` "ayarlanmalı: …" ile duruyor | Yazılan anahtar eksik; betiği yeniden çalıştır |
+| `make up-app` "kasa kimliği yok: …" | Kasa kurulumu yapılmamış: kökle `make bao-bootstrap` (› Kasa yapılandırması değişince) |
 | GPU logları yok | `.env.gpu` `LOKI_PUSH_URL`; uygulama sunucusunda `make firewall-status` 3100 satırı |

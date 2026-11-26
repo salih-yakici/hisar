@@ -9,6 +9,7 @@
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
 # ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
 # şifreli kayıt denetimi, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
+# Kasa kimliği dosyaları kasa kurulumundan sonra denetlenir (host/vault.sh env_check; up-app'in check-env'i).
 # Kasa yapılandırması (infra/openbao) değiştiyse ve kök belirteci yoksa KOD ÇEKİLMEDEN durur (host/vault.sh).
 # Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.
 set -euo pipefail
@@ -98,7 +99,7 @@ if [[ -z "$(v SANDBOX_ENABLED)" ]]; then
   # DP K1 b: sunucuda gVisor k3s'e kaydedilip sandbox-check temiz çıkana kadar kod çalıştırma kapalı (§15.27)
   show SANDBOX_ENABLED false
 fi
-python3 env_secrets.py check
+env_check
 
 adim "Plan"
 plan=$(python3 host/affected.py "$PREV" HEAD)        # önce değişkene: eval "$(…)" çıkış kodunu yaymaz
