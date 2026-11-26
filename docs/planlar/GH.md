@@ -1,6 +1,6 @@
 # GH — Güncelleme akışının üç hatası: pencere yalnızca uygulama servislerini durdurur, kimlik denetimi kasa kurulumundan sonra, güvenlik duvarı ayarı zincire dokunmadan önce
 
-**Durum: sürüm 3 (2026-11-26). Sürüm 2 @ 2a02abea UYGUN (`docs/denetim/2026-11-26-gh-tasarim-2.md`); adım 1–3 uygulandı (9079a638, 97cd4f65, 3e0cba3f), teslim kapısı UYGUN (`docs/denetim/2026-11-26-gh-teslim.md`); inceleme ve teslim kapısının dört DÜŞÜK bulgusu adım 4 olarak eklendi (§ "Sürüm 2 → 3"); sürüm 2'nin onayı düşer; sürüm 3 TL onaylı, denetmen tasarım kapısı (adım 4 için) bekliyor.** TL onayı (sürüm 3): 2026-11-26 — "Onay, remove dahil". (Sürüm 2: 2026-11-26 — "Onay, sürüm 2"; düşer. Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü. Sürüm 3 isteği: 2026-11-26 — "yap artık kapatalım bu konuyu")
+**Durum: sürüm 4 (2026-11-26), TL onaylı (K8 a); sürüm 3'ün onayı düştü. Sürüm 3 @ c87d2dae UYGUN (`docs/denetim/2026-11-26-gh-tasarim-3.md`); adım 4 uygulandı (44953094), teslim kapısı UYGUN (`docs/denetim/2026-11-26-gh-teslim-2.md`). PR salih-yakici/hisar#2 CI koşusu 45829758584 "Backend testleri" düştü: runner'daki Docker Compose 2.38.2 `config --no-interpolate` ile `${VAR:-varsayılan}:hedef` kısa birim satırını çözemiyor (§ "Bugün › Sürüm 4"); adım 5 eklendi (§ "Sürüm 3 → 4"), K8 = (a); denetmen tasarım kapısı (4. tur) bekliyor.** TL onayı (sürüm 4): 2026-11-26 — "Onay, sürüm 4 (a)". (Sürüm 3: 2026-11-26 — "Onay, remove dahil"; düşer. Sürüm 2: 2026-11-26 — "Onay, sürüm 2"; düştü. Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü. Sürüm 3 isteği: 2026-11-26 — "yap artık kapatalım bu konuyu")
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, özet):** "`infra/host/` güncelleme akışındaki üç hatayı düzelten plan
   … Hata 1 — `window.sh` `dc --profile app stop` çekirdeği de durdurur … Hata 2 — `env_secrets.py check` ve `make up`'ın
@@ -111,11 +111,63 @@
   - Zincir yokken aynı girdi `:HISAR-FW` + kurallar + `-I DOCKER-USER 1 -j HISAR-FW` ile zinciri, kuralları ve atlamayı
     tek işlemde kurdu; `-m conntrack --ctorigdstport` iki arka uçta da yüklendi.
 
+### Sürüm 4 — `config --no-interpolate` Compose 2.40.3'ten eskide düşüyor (HEAD f42aebd2)
+
+- **Olay:** PR salih-yakici/hisar#2, CI koşusu 45829758584, iş "Backend testleri":
+  `tests/test_compose_services.py::test_compose_model_matches_yaml` → `docker compose --env-file .env.example -f
+  compose.yml --profile app config --no-interpolate --format json` çıkış 1, stderr `invalid spec:
+  ${OLLAMA_LOG_DIR:-./observability/alloy/empty}:/host/ollama:ro: too many colons`. Öteki beş iş yeşil
+  (`gh run view 45829758584 --json jobs`).
+- **CI'nın Compose sürümü:** koşu günlüğü `Image: ubuntu-24.04`, `Version: 20261122.23.1`; imajın yazılım listesi
+  (`actions/runner-images` @ `ubuntu24/20261122.23`, `images/ubuntu/Ubuntu2404-Readme.md`): **Docker Compose 2.38.2**,
+  Docker Client / Server 28.0.4. Yerelde v2.40.3-desktop.1.
+- **Neden (birincil kaynak, compose-go):** Compose sürümleri → compose-go (`docker/compose` `go.mod`): 2.38.2 → v2.7.1;
+  2.39.0–2.39.3 → v2.8.0–v2.8.2; 2.39.4–2.40.2 → v2.9.0; **2.40.3 → v2.9.1**. `--no-interpolate` yolu
+  (`cmd/compose/config.go` `runConfigNoInterpolate` → `ToModel`, iki sürümde aynı) yükleyicide
+  `transform.Canonical(dict, opts.SkipInterpolation)` çağırır; `ignoreParseError=true` olduğundan
+  `transformVolumeMount` ayrıştıramadığı kısa birim dizesini olduğu gibi bırakır, ama hemen ardından gelen
+  `override.EnforceUnicity` → `volumeIndexer` (`override/uncity.go:132`) aynı dizeyi `format.ParseVolume` ile hatayı
+  yutmadan yeniden ayrıştırır → "too many colons". Düzeltme compose-go 75fb1aba (2025-10-30, "Enhance volume parsing to
+  support variable default values": `ParseVolume` `${…}` içindeki `:`'yı ayırıcı saymaz), ilk kez v2.9.1'de → **ilk
+  düzgün Compose 2.40.3**. Kısacası `--no-interpolate` bizim `compose.yml`'mizle 2.40.3'ten eski her Compose'da düşer.
+- **Etkilenen kalıp:** `infra/compose.yml:1303` (`alloy`, `observability` profili) ve `infra/compose.gvisor.yml:10`
+  (`${GVISOR_DIR:-/opt/hisar/gvisor}:/opt/gvisor:ro`; Makefile `COMPOSE` sunucuda `SANDBOX_RUNTIME_CLASS=gvisor` iken
+  ekler). Profil süzgeci yüklemeden sonra geldiğinden etkin olmayan profildeki satır da düşürür.
+- **Yalnızca test değil:** `--no-interpolate` üç yerde — `infra/host/window.sh:23` (`stop_app_services`),
+  `infra/Makefile:242` (`down-app`), `infra/host/compose_services.py:6` (belge dizesi); testlerde
+  `backend/tests/test_compose_services.py:55` ve `backend/tests/test_update_plan.py:88` (sahte `dc`'nin eşleştirdiği dize).
+  Sunucudaki Compose < 2.40.3 ise `stop_app_services` `|| return 1` ile güvenli durur (adsız `stop` yok; GH şart 1) ama
+  bakım penceresi hiç açılamaz (`maintenance_window` hatayla `maintenance_restore`'a düşer, orada da durduramaz). Sunucu
+  sürümü bilinmiyor; `infra/host/preflight.sh:31` raporlar, alt sınır yok (`infra/gpu/preflight.sh:48` ≥ 2.20 ister).
+- **Interpolasyonlu yol bütün sürümlerde çalışır:** `runConfigInterpolate` → `ToProject` (interpolasyon açık; Canonical
+  çözülmüş dizeyi ayrıştırır: `./observability/alloy/empty:/host/ollama:ro` geçerli). Kanıt: aynı CI koşusunun "Altyapı
+  yapılandırması" işi aynı 2.38.2'de `docker compose --env-file .env.example -f compose.yml --profile '*' config -q`'yu
+  geçti (`.github/workflows/ci.yml:144`); sunucuda `make up` de aynı interpolasyonla koşar. Yerel ölçüm (v2.40.3,
+  `.env.example`): `--profile app config --format json | python3 host/compose_services.py app` → 19 ad, çıkış 0, stderr
+  boş, 0,2 sn; `-f compose.gvisor.yml` eklenince de 19; `COMPOSE_PROFILES=app` içeren env dosyasıyla da 19 (proje modeli
+  `profiles` alanını taşır, `--profile` bayrağı `COMPOSE_PROFILES`'ı geçersiz kılar). Eski Compose ikilisi yerelde
+  koşturulamadı (izin verilmedi); 2.38.2 kanıtı kaynak ve CI "Altyapı" işi.
+- **Sır akışı (ölçüldü):** interpolasyonlu JSON `.env` değerlerini içerir (sahte `POSTGRES_PASSWORD=SAHTE-GIZLI-12345`
+  ile JSON'da 1 eşleşme). Değerler yalnızca boruda kalır: komut satırında (`ps`) değil; `compose_services.py` stdout'a
+  yalnızca adları basar, `out` değişkeni yalnızca adları tutar. Hata yolları: (i) kesik JSON → `compose modeli okunamadı:
+  Unterminated string starting at: line 192 column 15 (char 4974)` — `json` hata iletisi konum verir, içerik vermez;
+  boş girdi → `Expecting value: line 1 column 1 (char 0)`; (ii) zorunlu değişken eksik (`.env.example`'dan
+  `OBJECTSTORE_ROOT_USER` silindi) → Compose çıkış 1, stderr yalnızca ad ve kendi iletimiz: `The "OBJECTSTORE_ROOT_USER"
+  variable is not set` ve `error while interpolating services.objectstore.environment.RUSTFS_ACCESS_KEY: required
+  variable OBJECTSTORE_ROOT_USER is missing a value: OBJECTSTORE_ROOT_USER gerekli`; süzgeç boş girdiyle 1 → `dc stop`
+  koşmaz. `compose.yml`'de zorunlu (`:?`) değişken iki tane (`:143–144`, ikisi de profilsiz `objectstore`); eksiklerse
+  `make up` de aynı iletiyle düşer, yani pencere bu noktaya hiç gelmez.
+- **`config --services` farkı (sürüm 1'de reddedildi) yeniden ölçüldü:** `.env.example` (`COMPOSE_PROFILES=dev`) ile
+  `config --services` 11 (9 çekirdek + 2 `dev`), `--profile app config --services` 28 → fark 19; `COMPOSE_PROFILES=app`
+  ile ikisi de 28 → fark boş; kabukta `COMPOSE_PROFILES=` verilince taban 9. Bu yol da interpolasyonludur (`ToProject`),
+  sırlar ve zorunlu değişken bakımından (a) ile aynı; iki çağrı, küme farkı ve `COMPOSE_PROFILES` önceliğine yaslanır.
+  Sürüm 1 gerekçesi geçerli.
+
 ## Hazır çözüm notu (§6)
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Yalnızca `app` profilindeki servisleri durdurmak | `dc --profile app stop` (bugün; çekirdeği de durdurur — ölçüldü); adları elle listelemek (`down-app`, eskidi — ölçüldü); `--profile app config --services` eksi `config --services` (fark); `--profile app config --no-interpolate --format json` → `profiles` alanında `app` olanlar; Compose'un profil süzgeçli `stop` / `ps` bayrağı | **Compose'un kendi modeli: `config --no-interpolate --format json`, `profiles` ∋ `app`.** Compose'da profil süzgeçli durdurma yok (`stop` adsızken etkin her servisi alır). Fark yöntemi `.env`'deki `COMPOSE_PROFILES`'a bağlı (yerelde `dev`; içine `app` yazılırsa fark boş, adsız `stop` her şeyi durdurur). JSON modeli çapaları, birleştirmeleri ve katmanları Compose'un kendisi çözer, `COMPOSE_PROFILES`'tan etkilenmez (ölçüldü: `COMPOSE_PROFILES=app,dev` ile de 19); `--no-interpolate` `.env` değerlerini (sırları) akışa hiç koymaz. Ölçüldü: `.env.example` ile çıkan 19 servis `compose.yml`'nin YAML okumasıyla aynı. Süzgeç yalnızca stdlib `json` (sunucuda `uv` gerekmez, `affected.py` gibi) |
+| Yalnızca `app` profilindeki servisleri durdurmak | `dc --profile app stop` (bugün; çekirdeği de durdurur — ölçüldü); adları elle listelemek (`down-app`, eskidi — ölçüldü); `--profile app config --services` eksi `config --services` (fark); `--profile app config --no-interpolate --format json` → `profiles` alanında `app` olanlar (sürüm 1–3); aynısı interpolasyonlu (`config --format json`, sürüm 4); kısa birim satırlarını uzun söz dizimine çevirip `--no-interpolate`'i korumak; Compose ≥ 2.40.3'ü CI'da ve sunucuda şart koşmak; Compose'un profil süzgeçli `stop` / `ps` bayrağı | **Compose'un kendi modeli: `--profile app config --format json` (sürüm 4: interpolasyonlu; K8), `profiles` ∋ `app`.** Compose'da profil süzgeçli durdurma yok (`stop` adsızken etkin her servisi alır). Fark yöntemi `.env`'deki `COMPOSE_PROFILES`'a bağlı (yerelde `dev`; içine `app` yazılırsa fark boş, adsız `stop` her şeyi durdurur). JSON modeli çapaları, birleştirmeleri ve katmanları Compose'un kendisi çözer, `COMPOSE_PROFILES`'tan etkilenmez (ölçüldü: `COMPOSE_PROFILES=app,dev` ile de 19). *Sürüm 1–3'teki* "`--no-interpolate` `.env` değerlerini akışa hiç koymaz" gerekçesi sürüm 4'te düşer: `--no-interpolate` yolu compose-go v2.9.1'den (Compose 2.40.3) eski her sürümde `${VAR:-x}:hedef` satırında kırılır (Bugün › Sürüm 4). Interpolasyonlu yol `make up`'ın kullandığı yolun aynısıdır (Compose'u çalıştırabilen her sürümde geçer); sır değerleri yalnızca boruda kalır, süzgeç yalnızca ad basar, hata iletileri içerik basmaz (ölçüldü). Uzun söz dizimi yalnızca bugünkü iki satırı kurtarır, kalıp yeni satırla geri gelir; sürüm şartı sunucu yükseltmesi ve CI'da Compose kurulumu ister, Compose'un sürüm ayrıntısına bağlanır. Ölçüldü: `.env.example` ile çıkan 19 servis `compose.yml`'nin YAML okumasıyla aynı. Süzgeç yalnızca stdlib `json` (sunucuda `uv` gerekmez, `affected.py` gibi) |
 | Kimlik dosyası denetimini kasa kurulumundan sonraya almak | (a) `bao-bootstrap`'ı Plan'ın hemen arkasına / `make up`'ın önüne almak; (b) denetimi ikiye bölmek: çekirdek hedefleri kimliksiz denetim, uygulama hedefleri tam denetim; (c) `update.sh`'deki erken denetimi kaldırıp yalnızca `up-app`'e bırakmak | **(b)**, K2. (a) ölçümle düşer: bootstrap `hisar_svc_*` rolünü ister (göçte kurulur), eski OpenBao'ya yeni yapılandırma uygular, kaldırılan servisin rolünü silerek eski konteyneri dakikalarca girişsiz bırakır. (c) eksik kimliği pencere içinde, servisler durduktan sonra yakalar. Denetim yine `env_secrets.py`'nin kendisi; yeni araç yok |
 | Güvenlik duvarı zincirini atomik değiştirmek | `iptables -F` + tek tek `-A` (bugün); yeni zincir `HISAR-FW-NEW` + `iptables -R DOCKER-USER <n>` + eski zinciri `-F` / `-X` + `-E` ile ad değiştirme; `iptables-restore --noflush` tek girdi; `nft` ile doğrudan yazmak; `ufw` | **`iptables-restore --noflush`**, K3. iptables'ın kendi toplu yükleme aracı: girdi tek işlemde ya tamamen uygulanır ya hiç (ölçüldü, `nf_tables` ve `legacy`); bildirilen kullanıcı zinciri boşaltılıp aynı işlemde doldurulur, öteki zincirlere ve Docker'ın kurallarına dokunmaz (`--noflush`). `-R` yolu dört komut, kural numarası okuma ve ad değiştirme ister; adımlar arası yine yarım durum var. `nft` doğrudan yazmak `iptables-nft`'in yönettiği tabloyla karışır; `ufw` Docker portlarını süzmez (ADR-035). `iptables-restore` `iptables` ile aynı pakette ve aynı `update-alternatives` seçiminde |
 
@@ -138,7 +190,7 @@ main(argv)  python3 host/compose_services.py <profil>      # stdin: compose JSON
 ```text
 stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres, redis, openbao, keycloak …) açık kalır
   local out names
-  out=$(dc --profile app config --no-interpolate --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
+  out=$(dc --profile app config --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
     || return 1                                   # açık denetim: || bağlamında / set +e altında errexit yok
   [[ -n $out ]] || return 1                       # boş adla `dc stop` etkin her servisi durdurur
   read -r -a names <<<"${out//$'\n'/ }"            # dizi (bash 3.2 ve 5'te; mapfile 3.2'de yok)
@@ -147,6 +199,12 @@ stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres,
 }
 ```
 
+- **Interpolasyonlu model (sürüm 4, adım 5; K8):** sürüm 1–3 `config --no-interpolate` kullanıyordu; Compose < 2.40.3
+  bizim `${VAR:-x}:hedef` birim satırlarımızda bu yolda düşer (Bugün › Sürüm 4). Komut interpolasyonludur: `make up`'ın
+  yüklediği modelin aynısı. JSON `.env` değerlerini taşır ve **yalnızca boruda** kalır (komut satırında değil);
+  `compose_services.py` yalnızca adları basar, hata iletisi konum verir, model içeriği basmaz (adım 5 test 2 bağlar);
+  Compose'un hata iletileri değişken adı verir, değer vermez (ölçüldü). Zorunlu değişken eksikse `config` 1 döner →
+  `|| return 1`, `dc stop` koşmaz; aynı eksik `make up`'ı da düşürdüğünden pencere o noktaya gelmez.
 - **Errexit'e dayanılmaz (şart 1):** `maintenance_restore` `set +e` altında koşar ve çağrı `stop_app_services || echo …`
   biçimindedir; `||` bağlamında çağrılan işlevin içinde errexit kapalıdır (denetmen ölçümü, bash 5.2 ve 3.2:
   `set -euo pipefail; f(){ n=$(false); echo "inside [$n]"; }; f || echo uyari` → `inside []`, `uyari` yok). Bu yüzden
@@ -160,7 +218,7 @@ stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres,
 - `maintenance_restore` (97, `set +e` altında): `stop_app_services || echo "  UYARI: uygulama servisleri durdurulamadı
   (compose_services.py); elle: make down-app"`. Hata dalında sessizce geçmez.
 - `infra/Makefile` `down-app` (K1 kabul edilirse): elle liste kalkar, aynı süzgeç:
-  `@set -euo pipefail; out=$$($(COMPOSE) --profile app config --no-interpolate --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"`
+  `@set -euo pipefail; out=$$($(COMPOSE) --profile app config --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"`
   (aynı açık denetim; tarif tek satır bash, `SHELL := /bin/bash`).
   Açıklama satırı "Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunmaz; liste compose'dan)".
 - `dc build` (`window.sh:119`) ve `dc start traefik` değişmez.
@@ -278,6 +336,9 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi  # giriş: source edilinc
 | `backend/tests/test_env_secrets.py` | adım 2 test 1 | 2 |
 | `backend/tests/test_docker_firewall.py` (yeni) | adım 3 testleri | 3 |
 | `docs/08-dagitim.md`, `docs/16-uretim-gecisi.md`, `docs/18-hesaplar-ve-parolalar.md` | aşağıdaki satırlar | 1, 2, 3 |
+| `infra/host/window.sh`, `infra/Makefile`, `infra/host/compose_services.py` | `--no-interpolate` kalkar (`:23`, `:242`, belge dizesi `:6` + sır notu) | 5 |
+| `backend/tests/test_compose_services.py`, `backend/tests/test_update_plan.py` | tek komut tanımı `CONFIG_ARGS`; eşlik testi iki dosya kümesiyle; içerik basmama testi; sahte `dc` dizesi | 5 |
+| `docs/08-dagitim.md` | 614–615: "Compose modelinden" → "Compose'un interpolasyonlu modelinden (değerler yalnızca boruda, yalnızca adlar okunur)" | 5 |
 
 ### Belge satırları
 
@@ -299,7 +360,7 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
 
 ## Adımlar (adım başı commit)
 
-Dört adım aynı sahibin (`devops`), sıralı (adım 4 sürüm 3'te eklendi, adım 1–3'ün commit'lerinden sonra); `infra/Makefile` adım 1 ve 2'de, `test_update_plan.py` adım 1 ve 2'de
+Beş adım aynı sahibin (`devops`), sıralı (adım 4 sürüm 3'te, adım 5 sürüm 4'te eklendi, öncekilerin commit'lerinden sonra); `infra/Makefile` adım 1 ve 2'de, `test_update_plan.py` adım 1 ve 2'de
 (aynı ajan, sırayla; çakışma yok). Ayrı aşama yok.
 
 **Adım 1 — Pencere yalnızca uygulama servislerini durdurur (sahip: `devops`; danışılan: `test-engineer`, K7).**
@@ -316,7 +377,7 @@ Dört adım aynı sahibin (`devops`), sıralı (adım 4 sürüm 3'te eklendi, ad
   2. `test_empty_profile_fails_instead_of_stopping_everything` — `app` profilli servisi olmayan model → `main` çıkış 1,
      stdout boş.
   3. `test_compose_model_matches_yaml` (K5) — `docker compose --env-file .env.example -f compose.yml --profile app
-     config --no-interpolate --format json` → `main` çıktısı test 1'in listesiyle aynı; `docker compose version`
+     config --no-interpolate --format json` (sürüm 4: adım 5 `--no-interpolate`'i kaldırır) → `main` çıktısı test 1'in listesiyle aynı; `docker compose version`
      başarısızsa `pytest.skip` (CI backend işinde Docker var).
   4. `test_window_stops_only_app_services` — `HARNESS` sahte `dc`'si `config --no-interpolate --format json` çağrısında
      teste özel JSON'u (`compose.yml`'den PyYAML → `json.dumps`, `tmp_path`'te) basar; `maintenance_window` →
@@ -454,6 +515,44 @@ Davranış değişikliği yalnızca 4.1 (kilit bekleme) ve 4.2 (ileti metni); 4.
 - **Teslim:** adım 4 sonrası teslim kapısı yeniden (`auditor`, adım 4 commit'i için); push PR salih-yakici/hisar#2'ye
   TL isteyince.
 
+**Adım 5 — Compose modeli interpolasyonlu (sürüm 4; sahip: `devops`; danışılan: `test-engineer`, K7).**
+Davranış: pencere ve `down-app` Compose 2.40.3'ten eski sürümlerde de açılır; durdurulan liste değişmez (19 ad).
+Ölçüm ve neden: Bugün › Sürüm 4. Seçim K8 (öneri a).
+- **Tasarım:**
+  1. `infra/host/window.sh:23` `stop_app_services`: `dc --profile app config --no-interpolate --format json` →
+     `dc --profile app config --format json`. Açık denetimler (`|| return 1`, `[[ -n $out ]]`, dizi) aynen.
+  2. `infra/Makefile:242` `down-app`: aynı değişiklik (`$(COMPOSE) --profile app config --format json`; sunucuda
+     `compose.gvisor.yml` katmanı dahil — interpolasyonlu yol bunu da çözer, ölçüldü).
+  3. `infra/host/compose_services.py` belge dizesi: örnek komut `--no-interpolate`'siz; bir cümle: "Girdi interpolasyonlu
+     modeldir, `.env` değerlerini taşır: yalnızca adlar basılır, hata iletisi model içeriğini basmaz." Kod değişmez
+     (`json.load` hata iletisi zaten konum verir — ölçüldü).
+  4. Testlerde komut tek tanım: `backend/tests/test_compose_services.py`'de modül düzeyi
+     `CONFIG_ARGS = ("--profile", "app", "config", "--format", "json")`; `test_update_plan.py` onu `APP_SERVICES` ile
+     birlikte içe aktarır, `HARNESS` sahte `dc`'si `" ".join(CONFIG_ARGS)` dizesini eşleştirir (r-dizesine yer tutucu
+     `.replace` ile; 4.4'ün içe aktarma yönü). Böylece eşlik testi, sahte `dc` ve yapı testi aynı argümanları kullanır.
+- **Dosyalar:** `infra/host/window.sh`, `infra/Makefile`, `infra/host/compose_services.py`,
+  `backend/tests/test_compose_services.py`, `backend/tests/test_update_plan.py`, `docs/08-dagitim.md`.
+- **Test (§9; birim / betik düzeyi; eşlik testi Docker varsa):**
+  1. `test_compose_model_matches_yaml` (K5): `docker compose --env-file .env.example <dosyalar> *CONFIG_ARGS`,
+     parametreli iki dosya kümesi — `-f compose.yml` ve `-f compose.yml -f compose.gvisor.yml` (Makefile'ın sunucu
+     katmanı; aynı kalıbı taşır) → çıkış 0 ve `main` çıktısı `APP_SERVICES`. `docker compose version` yoksa atlanır.
+     CI'daki 2.38.2'de geçer (aynı yol "Altyapı" işinde geçiyor); `--no-interpolate` geri gelirse CI'da kırmızı.
+  2. Yeni `test_model_content_never_reaches_output`: içinde nöbetçi değer (`"SAHTE-GIZLI"`) bulunan geçerli JSON'un kesik
+     hâli ve geçerli hâli `main`'e verilir → kesikte çıkış 1, stdout boş, stderr'de nöbetçi yok; geçerlide stdout yalnızca
+     adlar (nöbetçi yok).
+  3. `test_down_app_uses_the_compose_profile`: tarif ve `stop_app_services` gövdesi `" ".join(CONFIG_ARGS)` içerir;
+     `window.sh`, Makefile `down-app` tarifi ve `compose_services.py`'de `--no-interpolate` yok.
+  4. `test_update_plan.py`'nin pencere testleri (`test_window_stops_only_app_services`,
+     `test_restore_stops_only_app_services`, `test_failed_filter_never_stops_without_names` …) yeni dizeyle yeşil;
+     iddiaları değişmez.
+- **Hedefli koşu:** `cd backend && uv run --frozen pytest -q tests/test_compose_services.py tests/test_update_plan.py`;
+  iki ruff komutu; `shellcheck -S error -x -P ../infra/host ../infra/host/window.sh` (kuruluysa). Çıkış koduyla
+  (`set -o pipefail`).
+- **Belge:** docs/08 614–615 (Dosya listesi). docs/16 / docs/18 değişmez (`git grep -n "no-interpolate\|interpol" --
+  docs/08-dagitim.md docs/16-uretim-gecisi.md docs/18-hesaplar-ve-parolalar.md` boş — ölçüldü).
+- **Teslim:** tasarım kapısı 4. tur UYGUN → adım 5 commit'i → teslim kapısı (`auditor`, adım 5 için) → push PR
+  salih-yakici/hisar#2'ye TL isteyince; CI koşusu "Backend testleri" yeşil olmalı.
+
 ## Anayasa / ADR etkisi
 
 **Yok.** ADR-096'nın niyeti ("bütün uygulama servisleri durur", çekirdek açık) kodda gerçekleşir; ADR-091 sırası
@@ -483,6 +582,9 @@ taslağı planner yazar.
 | K5 | Compose modeliyle eşlik testi | — |
 | K6 | Sunucu doğrulaması ve tarihli not | — |
 | K7 | Test dosyalarındaki değişiklik | — |
+| K8 | Compose modeli hangi yolla (sürüm 4) | (a) interpolasyonlu yol — TL 2026-11-26 |
+
+K1–K7 sütunu sürüm 1'den beri boş kaldı; kararlar Durum satırında ("Onay, önerilerle": K1–K7 önerilen seçenekler).
 
 - **K1 — `make down-app` kapsamda mı?** Öneri: **evet, adım 1'de aynı süzgece bağlanır.** Elle liste 12 servis geride;
   tek kullanıcısı docs/08 › Canlıya geri yükleme "yazan servisler dursun" diyor ama `runs-worker`, `webhook-worker`,
@@ -517,6 +619,21 @@ taslağı planner yazar.
   (`HARNESS` dosyaya yerel koşum, ortak fikstür değil; yeni dosyalar `test_compose_services.py`,
   `test_docker_firewall.py` yerel sahte komutlar kullanır — KD K7 emsali). Alternatif: `HARNESS` ve sahte iptables
   deseni ayrı `test-engineer` adımı (adım 1'den önce).
+- **K8 — Compose modeli hangi yolla alınsın (sürüm 4)?** Öneri: **(a) `--no-interpolate` kalkar, interpolasyonlu
+  `--profile app config --format json`.** `make up`'ın kullandığı yükleme yolu; Compose'u çalıştırabilen her sürümde geçer
+  (CI 2.38.2'de "Altyapı" işi aynı yolu geçiyor), sürüm şartı ya da sunucu yükseltmesi gerekmez. Bedeli: `.env` değerleri
+  boruya girer — yalnızca bellekte, komut satırında değil; süzgeç yalnızca ad basar, hata iletileri içerik basmaz (ölçüldü,
+  adım 5 test 2 bağlar). Alternatifler:
+  (b) `config --services` farkı — o da interpolasyonlu (sır bakımından aynı), iki çağrı ve `COMPOSE_PROFILES` önceliğine
+  yaslanır (`.env`'de `COMPOSE_PROFILES=app` ise fark boş → pencere açılmaz); sürüm 1 gerekçesi geçerli.
+  (c1) `compose.yml:1303` ve `compose.gvisor.yml:10`'u uzun birim söz dizimine (`type: bind`, `source: ${…}`) çevirip
+  `--no-interpolate`'i korumak — sırlar akışa hiç girmez, ama kural Compose'un bir hatasına yaslanır: yeni bir
+  `${…}:` kısa satırı (her profilde) pencereyi yine kırar; bunu önlemek için ayrıca `compose*.yml` kısa birim satırında
+  `${` yasaklayan test gerekir, ve dosyalar başka sahiplerin servis satırlarını da taşır.
+  (c2) Compose ≥ 2.40.3 şartı — CI'da Compose kurulum adımı (`.github/`), `preflight.sh`'ye alt sınır ve sunucuda
+  yükseltme; davranış Compose'un sürüm ayrıntısına bağlı kalır, sunucu sürümü bilinmiyor.
+  Tamamlayıcı (öneriden bağımsız, kapsam dışı): `infra/host/preflight.sh`'ye Compose alt sınırı ayrı iş olarak
+  düşünülebilir; (a) ile gerekmez.
 
 ## Sürüm 1 → 2
 
@@ -541,6 +658,17 @@ taslağı planner yazar.
 - TL isteği (2026-11-26, "yap artık kapatalım bu konuyu"): inceleme / teslim kapısının dört DÜŞÜK bulgusu tek adımda
   → adım 4 (`-w 5`, pencere UYARI iletisi, docs/18 kapanmış madde notu, test içi tek tanım). Adım 1–3 tasarımı,
   testleri ve commit'leri değişmedi. Yeni K sorusu yok (K7 adım 4'e de uygulanır).
+
+## Sürüm 3 → 4
+
+- Olay: PR salih-yakici/hisar#2 CI koşusu 45829758584, "Backend testleri" — `test_compose_model_matches_yaml` CI'daki
+  Compose 2.38.2'de `--no-interpolate` yüzünden düştü; aynı komut `window.sh` ve `down-app`'te (Bugün › Sürüm 4).
+- Eklenen: Bugün › Sürüm 4 (CI sürümü, compose-go kaynağıyla neden, sır akışı ve `config --services` ölçümü); Hazır
+  çözüm notu 1. satır (seçenekler ve karar güncellendi, sürüm 1–3'ün "`--no-interpolate` sırları akışa koymaz"
+  gerekçesi düştü); Tasarım › Hata 1 (kod bloğu ve `down-app` satırı `--no-interpolate`'siz, "Interpolasyonlu model"
+  maddesi); Dosya listesi (adım 5 satırları); adım 5; K8.
+- Adım 1–4'ün tasarımı, testleri ve commit'leri değişmedi (adım 1 test 3'e yalnızca sürüm 4 notu). K1–K7 değişmedi.
+  Sürüm 3'ün onayı düşer; sürüm 4 TL onayı ve denetmen tasarım kapısı (4. tur) ister.
 
 ## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-gh-tasarim.md`)
 
@@ -572,3 +700,9 @@ taslağı planner yazar.
 | "Bitti tanımı: üç düzeltme + testler + belge satırları; `TL onayı:` ve `Denetim:`; PR base main" | Adımlar 1–3; Doğrulama |
 | "bir sonraki pencere açan ya da yeni reader servisi getiren güncellemeden önce" | Alınış (başlık); K6 |
 | Sürüm 3: "yap artık kapatalım bu konuyu" (dört DÜŞÜK bulgu, tek adım) | Adım 4 (4.1–4.4); Sürüm 2 → 3 |
+| Sürüm 4 (yönetici): "CI runner'ının Compose sürümünü bul" | Bugün › Sürüm 4 (2.38.2, imaj 20261122.23; compose-go eşlemesi) |
+| "(a) `--no-interpolate`'i kaldırmak … sır akışını değerlendir … stderr'e içerik basılıyor mu … `${X:?}` eksikse düşer mi" | Bugün › Sürüm 4 (sır akışı); Tasarım › Hata 1 "Interpolasyonlu model"; adım 5 test 2; K8 |
+| "(b) başka Compose yolu (`config --services`, `COMPOSE_PROFILES`) — sürüm 1 gerekçesi geçerli mi" | Bugün › Sürüm 4 (yeniden ölçüm); K8 (b) |
+| "(c) Compose sürümünü bağımsız kılan başka yol" | Hazır çözüm notu 1. satır; K8 (c1, c2) |
+| "Testler: CI'daki sürümde de geçecek biçim; eşlik testi aynı komutu kullanır" | Adım 5 tasarım 4 (`CONFIG_ARGS`), test 1–4 |
+| "Belgeler gerekiyorsa listele" | Dosya listesi (docs/08 614–615); adım 5 › Belge |
