@@ -1,75 +1,78 @@
 /* Sektör kartları (KT, ADR-090 Ek 4): ızgara (mobil 1, tablet 2, masaüstü 3 sütun), kart başına ton. */
-.lp-sol-grid {
-  display: grid;
-  gap: 20px;
-  margin: 48px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.lp-sol {
-  --sol: #08d1d1;
-  --sol-ink: #08d1d1;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-height: 180px;
-  padding: 28px;
-  border-radius: 20px;
-  border: 1px solid rgb(240 246 255 / 0.12);
-  background: linear-gradient(160deg, color-mix(in oklab, var(--sol) 18%, transparent), rgb(6 38 52 / 0.85) 55%);
-}
-.lp-sol-sector {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--sol-ink);
-}
-.lp-sol-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  color: var(--sol-ink);
-  background: color-mix(in oklab, var(--sol) 12%, transparent);
-  border: 1px solid color-mix(in oklab, var(--sol-ink) 45%, transparent);
-}
-.lp-sol-teal {
-  --sol: #08d1d1;
-  --sol-ink: #08d1d1;
-}
-.lp-sol-lime {
-  --sol: #c6ff3a;
-  --sol-ink: #c6ff3a;
-}
-.lp-sol-violet {
-  --sol: #7b2ff7;
-  --sol-ink: #b9a4ff;
-}
-.lp-sol-orange {
-  --sol: #f5911e;
-  --sol-ink: #f5b15e;
-}
-.lp-sol-magenta {
-  --sol: #c91268;
-  --sol-ink: #ff7ab6;
-}
-.lp-sol-blue {
-  --sol: #2f6bff;
-  --sol-ink: #8fb2ff;
-}
-
-@media (min-width: 640px) {
+/* Bileşen katmanında (sections.css gibi): Tailwind yardımcı sınıfları bunları ezebilir. */
+@layer components {
   .lp-sol-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: grid;
+    gap: 20px;
+    margin: 48px 0 0;
+    padding: 0;
+    list-style: none;
   }
-}
-@media (min-width: 1024px) {
-  .lp-sol-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .lp-sol {
+    --sol: #08d1d1;
+    --sol-ink: #08d1d1;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-height: 180px;
+    padding: 28px;
+    border-radius: 20px;
+    border: 1px solid rgb(240 246 255 / 0.12);
+    background: linear-gradient(160deg, color-mix(in oklab, var(--sol) 18%, transparent), rgb(6 38 52 / 0.85) 55%);
+  }
+  .lp-sol-sector {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--sol-ink);
+  }
+  .lp-sol-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    color: var(--sol-ink);
+    background: color-mix(in oklab, var(--sol) 12%, transparent);
+    border: 1px solid color-mix(in oklab, var(--sol-ink) 45%, transparent);
+  }
+  .lp-sol-teal {
+    --sol: #08d1d1;
+    --sol-ink: #08d1d1;
+  }
+  .lp-sol-lime {
+    --sol: #c6ff3a;
+    --sol-ink: #c6ff3a;
+  }
+  .lp-sol-violet {
+    --sol: #7b2ff7;
+    --sol-ink: #b9a4ff;
+  }
+  .lp-sol-orange {
+    --sol: #f5911e;
+    --sol-ink: #f5b15e;
+  }
+  .lp-sol-magenta {
+    --sol: #c91268;
+    --sol-ink: #ff7ab6;
+  }
+  .lp-sol-blue {
+    --sol: #2f6bff;
+    --sol-ink: #8fb2ff;
+  }
+
+  @media (min-width: 640px) {
+    .lp-sol-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 1024px) {
+    .lp-sol-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 }

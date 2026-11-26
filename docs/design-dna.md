@@ -61,7 +61,7 @@ değişmez.
 | cam yüzey | `rgb(6 38 52 / .45)` + `rgb(240 246 255 / .14)` kenar + bulanıklık | Çip, ikincil düğme |
 
 Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan turkuaza solan
-metin. Bölüm bileşenlerinin renkleri de landing CSS dosyalarında (`landing.css`, `sections/*.css`; `--lp-ink-1…9`
+metin. Bölüm bileşenlerinin renkleri de landing CSS dosyalarında (`hero/*.css`, `sections/*.css`; `--lp-ink-1…9`
 mürekkep ölçeği, `--lp-node`, `lp-*` sınıfları); TSX'te renk değişmezi yok (S2).
 
 Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) şimdilik önceki karşılama paletiyle kalır (Charcoal

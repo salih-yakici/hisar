@@ -7,7 +7,7 @@ import { Eyebrow, Reveal, Section } from "@/features/landing/components/sections
 import "./security-orbit.css"
 
 /** Güvenlik ve KVKK (KT, ADR-090 Ek 4): ortada kalp gibi atan küre, kesik çizgili yörüngede altı ikonlu düğüm ve
- * yanlarında maddeler; mobilde küre üstte, maddeler altta liste. Küre ve yörünge dekoratif (`figure` değil); hareketler
+ * yanlarında maddeler; 1280 px altında küre üstte, maddeler liste (tablette iki, telefonda tek sütun). Küre ve yörünge dekoratif (`figure` değil); hareketler
  * CSS, azaltılmış harekette durur. */
 export function SecuritySection() {
   const { t } = useTranslation()
@@ -31,10 +31,10 @@ export function SecuritySection() {
               <span aria-hidden className="lp-orbit-node">
                 <s.icon className="size-9" strokeWidth={1.6} />
               </span>
-              <span className="lp-orbit-text">
+              <div className="lp-orbit-text">
                 <h3 className="text-[22px] leading-snug font-medium">{t(s.title)}</h3>
                 <p className="text-[15px] leading-relaxed text-(--lp-ink-6)">{t(s.body)}</p>
-              </span>
+              </div>
             </Reveal>
           ))}
         </ul>

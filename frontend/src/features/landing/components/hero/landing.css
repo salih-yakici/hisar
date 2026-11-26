@@ -102,11 +102,7 @@
   border-radius: 22px;
   overflow: hidden;
   border: 1.5px solid rgb(255 255 255 / 0.42);
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--iris-1) 24%, transparent),
-    color-mix(in oklab, var(--iris-2) 30%, transparent)
-  );
+  /* yüzey rengi hero-tones.css'te (katman tonu, KT) */
   box-shadow:
     0 0 50px -6px color-mix(in oklab, var(--iris-1) 65%, transparent),
     inset 0 0 40px rgb(255 255 255 / 0.07);
@@ -489,6 +485,7 @@
   --lp-ink-9: #8fa3af;
   --lp-on-iris: #0b2b39;
   --lp-node: #062634;
+  /* adlar eski (mor); KT'de rolü vurgu: yumuşak pembe ve magenta parıltı */
   --lp-violet-soft: #ff8fc4;
   --lp-glow-blue: #5ad8e6;
   --lp-glow-violet: #e0479a;
@@ -496,6 +493,7 @@
 .lp-mark-glow {
   filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
 }
+/* adı eski: KT'de magenta köşe parıltısı */
 .lp-glow-violet-corner {
   background-image: radial-gradient(420px 220px at 80% 0%, rgb(201 18 104 / 0.18), transparent 70%);
 }
@@ -520,13 +518,4 @@
   box-shadow:
     0 20px 50px -20px rgb(0 0 0 / 0.7),
     0 0 40px -14px rgb(8 209 209 / 0.5);
-}
-.hx-face.hx-face-grid {
-  background:
-    radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.22) 1px, transparent 1.6px) 0 0 / 12px 12px,
-    linear-gradient(
-      135deg,
-      color-mix(in oklab, var(--iris-1) 28%, transparent),
-      color-mix(in oklab, var(--iris-2) 26%, transparent)
-    );
 }

@@ -1,4 +1,5 @@
-/* Hero renkleri (KT, ADR-090 Ek 4): katman tonları, harita eğimi landing.css'te; burada katmanlar ve kurdeleler. */
+/* Hero renkleri (KT, ADR-090 Ek 4): harita eğimi landing.css'te; burada katman tonları, levha yüzeyi ve kurdeleler.
+   Etiket noktası katmanın --iris'ini alır (landing.css .hx-tag b::before). */
 /* KT: katman başına ton (güvenlik küresinin tonları), alttan üste mavi, mor, magenta, turuncu; levha yüzeyi ortak koyu
    petrol, renk kenarda, parıltıda ve öğelerde; sahne parlaklığı kısık. Sıra SlabStack ve SlabTags'te aynı. */
 .hx-art {
@@ -24,8 +25,7 @@
   --iris-2: #f7a743;
   --iris: #f5911e;
 }
-.hx-art .hx-face,
-.hx-art .hx-face.hx-face-grid {
+.hx-art .hx-face {
   background: linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 10%, rgb(6 38 52 / 0.75)), rgb(6 30 44 / 0.82));
 }
 .hx-art .hx-face.hx-face-grid {
@@ -37,22 +37,6 @@
   background:
     radial-gradient(circle at 50% 50%, color-mix(in oklab, var(--iris-1) 16%, transparent), transparent 60%),
     linear-gradient(135deg, color-mix(in oklab, var(--iris-1) 10%, rgb(6 38 52 / 0.75)), rgb(6 30 44 / 0.82));
-}
-.hx-layer .hx-slabw:nth-child(1) .hx-tag b::before {
-  background: #2f6bff;
-  box-shadow: 0 0 8px #2f6bff;
-}
-.hx-layer .hx-slabw:nth-child(2) .hx-tag b::before {
-  background: #7b2ff7;
-  box-shadow: 0 0 8px #7b2ff7;
-}
-.hx-layer .hx-slabw:nth-child(3) .hx-tag b::before {
-  background: #c91268;
-  box-shadow: 0 0 8px #c91268;
-}
-.hx-layer .hx-slabw:nth-child(4) .hx-tag b::before {
-  background: #f5911e;
-  box-shadow: 0 0 8px #f5911e;
 }
 
 /* KT: hero zeminindeki kavisli ışık kurdeleleri (magenta–turuncu, mor, mavi–turkuaz); dekoratif */
