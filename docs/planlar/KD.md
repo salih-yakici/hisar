@@ -1,6 +1,9 @@
 # KD — Kasa değişikliğinde `update.sh`: kod çekilmeden dur, kasa kurulumundan sonra servis sırlarını yaz
 
-**Durum: sürüm 1 (2026-11-26). TL onayladı; denetmen tasarım kapısı bekliyor.** TL onayı: 2026-11-26 — "Onay, önerilerle" (K1–K7 önerilen seçenekler)
+**Durum: sürüm 2 (2026-11-26). Sürüm 1 @ ff2b5bfc ŞARTLI UYGUN (`docs/denetim/2026-11-26-kd-tasarim.md`); iki şart
+ve üç öneri işlendi (§ "Sürüm 1 → 2", § "Şart → madde (sürüm 1 kaydı)"). Plan değiştiği için sürüm 1'in TL onayı
+düştü; TL sürüm 2'yi onayladı, denetmen tasarım kapısı (2. tur) bekliyor.** TL onayı (sürüm 2): 2026-11-26 — "Onay,
+önerilerle" (K1–K7 önerilen seçenekler). Sürüm 1'in onayı (aynı söz) düştü.
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, aynen):** "`infra/host/update.sh` kasa değişikliği akışındaki iki
   hatayı düzelten plan … Bu iş kalıcı düzeltmeyi bir sonraki kasa değişikliğinden önce update.sh'ye ve belgelere
@@ -74,7 +77,7 @@ servislerini kaldırır. `make gpu-up` (485–491) `$(GPU_COMPOSE) up -d`. `.env
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Kasa değiştiyse servis sırlarını yazmak | `make env-sync` (`Makefile:33`: sync + kasa kuruluysa import); `make bao-import`; `bao_admin.py import`'u doğrudan çağırmak | **`make bao-import`**, yığının kendi hedefi. `env-sync`'i `update.sh:65`'e koymak import'u 1. adıma, eski kod çalışırken ve `bao-bootstrap`'tan önceye taşır: şablondan kalkan alanlar eski süreçlerin altından düşer (`_write_services` baştan yazar; docs/16:137–141 bu yüzden "yeni imajlar açıldıktan sonra" diyor), yeni okuyucu AppRole'ü daha yok. Sıra ADR-091 ilk kurulumunun sırası: `bao-bootstrap` → `bao-import` → `up-app` (docs/08:433–436) |
+| Kasa değiştiyse servis sırlarını yazmak | `make env-sync` (`Makefile:33`: sync + kasa kuruluysa import); `make bao-import`; `bao_admin.py import`'u doğrudan çağırmak | **`make bao-import`**, yığının kendi hedefi. `env-sync`'i `update.sh:65`'e koymanın asıl kusuru **sıra ve koşul**: import `bao-bootstrap`'tan önce koşar (yeni servisin AppRole'ü ve politikası henüz yok; ADR-091 ilk kurulum sırası `bao-bootstrap` → `bao-import` → `up-app`, docs/08:433–436) ve kasa değişmese de her güncellemede servis KV'lerini baştan yazar. KD'de import `bao-bootstrap`'tan sonra ve yalnızca `PLAN_VAULT=1` iken koşar. Şablondan kalkan alanın eski süreçlerin altından düşmesi (`_write_services` baştan yazar) her iki sırada da olur; KD'de süre `up-app`'e kadar olan dakikalarla sınırlı, kapatan kural §7.9 (Tasarım › Hata 2) |
 | Kod çekilmeden, gelecek aralığın kasaya dokunup dokunmadığını bilmek | `git fetch` + `@{u}`; `git diff --quiet HEAD @{u} -- infra/openbao`; `affected.py HEAD @{u}` (çalışan sürüm); `git show @{u}:infra/host/affected.py \| python3 - HEAD @{u}` (gelen sürüm) | **`git fetch` + gelen sürümün `affected.py`'si.** Sınıflandırma tek yerde kalır (`VAULT` sabiti), 2. aşamanın vereceği kararla aynıdır (2. aşama da o sürümü koşar). Ölçüldü: `affected.py` yalnızca stdlib, `main(argv)` 2–3 argüman, `_git` `git -C ..` → stdin'den `INFRA` dizininde koşar. `git diff -- infra/openbao` ikinci bir sınıflandırma kopyası olurdu |
 | Çekilen aralığın denetlenenle aynı olması | `git pull --ff-only` (yeniden fetch eder, araya yeni commit girebilir); `git merge --ff-only <denetlenen sha>` | **`git merge --ff-only "$UPSTREAM"`**: denetlenen aralık birebir çekilir. git'in kendi komutu |
 | İkinci koşuya `PREV`'i taşımak | Dosya (`infra/.update-prev`); `drain_state.py`'ye alan; ortam değişkeni `GUNCELLE_PREV` (zaten var, `update.sh:59–61`) | **Yeni durum yok.** Durma çekmeden önce olduğu için `PREV` doğal olarak korunur. Elle çekilmiş kodda kurtarma için var olan `GUNCELLE_PREV` belgelenir (K3) |
@@ -91,19 +94,39 @@ Yeni bağımlılık ve teknoloji yok (§8): bash, git, python3 stdlib, var olan 
 ```text
 drain_state_guard                                  (değişmez)
 [1. aşama]
-  git -C .. fetch
-  UPSTREAM=$(git -C .. rev-parse '@{u}')            # upstream yoksa set -e ile durur; hiçbir şey değişmedi
-  eval "$(git -C .. show "$UPSTREAM:infra/host/affected.py" | python3 - HEAD "$UPSTREAM")"
-  require_root_for_vault "bash ~/hisar/infra/host/update.sh $*"    # kasa değişti + kök yok → dur (çekilmeden)
+  incoming_vault_guard "bash ~/hisar/infra/host/update.sh $*"     # vault.sh; UPSTREAM'i atar, gerekirse durur
   Başlangıç: PREV, .env yedeği, geri dönüş komutu  (değişmez)
   stash (gerekirse)                                 (değişmez)
   git -C .. merge --ff-only "$UPSTREAM"             # pull yerine: denetlenen aralık
   exec env GUNCELLE_PREV="$PREV" …                  (değişmez)
-[2. aşama] … Plan: affected.py PREV HEAD → require_root_for_vault "GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash … $*"
+[2. aşama] … Plan:
+  plan=$(python3 host/affected.py "$PREV" HEAD)     # update.sh:100 aynı desene geçer (aşağıda)
+  eval "$plan"
+  require_root_for_vault "GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh $*"
 ```
 
+`incoming_vault_guard <yeniden-koşu komutu>` (`infra/host/vault.sh`; cwd `$INFRA`, `set -euo pipefail` altında):
+
+```text
+git -C .. fetch
+UPSTREAM=$(git -C .. rev-parse '@{u}')                       # upstream yoksa atama çıkış kodunu yayar → durur
+incoming=$(git -C .. show "$UPSTREAM:infra/host/affected.py" | python3 - HEAD "$UPSTREAM")
+eval "$incoming"                                             # atama ayrı satırda: hata yukarıda yayıldı
+require_root_for_vault "$1"
+```
+
+- **Çıkış kodu (şart 1):** `eval "$(…)"` iç komutun çıkış kodunu yaymaz (ölçüldü:
+  `bash -c 'set -euo pipefail; eval "$(false)"; echo ok'` → "ok", rc 0). Tek başına atama `set -e` + `pipefail` ile
+  yayar (`x=$(echo a | false)` → rc 1; denetmen ölçümü: `git show` olmayan dosyada rc 128, çekme yok). Bu yüzden çıktı
+  önce değişkene atanır, sonra `eval` edilir. `require_root_for_vault` `PLAN_VAULT`'u **varsayılansız** okur
+  (`$PLAN_VAULT`, `${PLAN_VAULT:-0}` değil): plan bir yoldan boş kalsa bile `set -u` durdurur, sessizce "kasa
+  değişmedi" sayılmaz.
+- **`update.sh:100` de aynı desene geçer** (`plan=$(…)` + `eval "$plan"`): 2. aşamada bugün `affected.py` hata
+  verirse `eval "$(…)"` sürer ve yalnızca sonraki `$PLAN_FULL` okuması `set -u` ile tesadüfen durdurur. İki yerde aynı
+  satır deseni; ortak işlev yapılmaz (1. aşamada `git show` ile gelen sürüm, 2. aşamada çalışma ağacındaki dosya).
 - **Dur mesajı** (tek işlev `require_root_for_vault <yeniden-koşu komutu>`): "Kasa yapılandırması değişti
-  (infra/openbao): kasa kurulumu kök belirteci ister. Kod çekilmedi, hiçbir servis değişmedi." → 1) kurulum dosyasının
+  (infra/openbao): kasa kurulumu kök belirteci ister. Hiçbir servis değişmedi." (1. aşamada `incoming_vault_guard`
+  önüne "Kod çekilmedi." ekler; 2. aşamada çekilmiştir, verilen komut `PREV`'i taşır) → 1) kurulum dosyasının
   çevrimdışı kopyası `infra/secrets/openbao-init.json` (600) → 2) `make bao-root` → 3) **verilen komut** (1. aşamada
   aynı bayraklarla, `--full` eklenmeden) → 4) `make bao-root-revoke && shred -u secrets/openbao-init.json`.
 - 1. aşamada durma doğru: `PREV` korunur; yeniden koşuda plan, işaret dosyaları, LiteLLM / tema / `limits-sync`
@@ -116,7 +139,9 @@ drain_state_guard                                  (değişmez)
 - **Seçenek c (yalnızca mesaj: `--full --drain --maintenance`) neden değil:** `PLAN_VAULT=0` kalır → Hata 2'nin
   import'u da tetiklenmez; `PREV`'e bağlı LiteLLM / tema adımları yine düşer; gerekmeyen boşaltmayı zorlar.
 - **Gelen `affected.py`:** 1. aşama eski `update.sh` ile koşar, ama sınıflandırma gelen commit'in `affected.py`'sinden
-  okunur (`git show`). Gelen sürümde dosya yoksa ya da hata verirse `set -e` çekmeden önce durdurur (güvenli taraf).
+  okunur (`git show`). Gelen sürümde dosya yoksa ya da Python hata verirse `incoming=$(…)` ataması `pipefail` ile
+  sıfırdan farklı döner, `set -e` çekmeden önce durdurur (güvenli taraf; adım 1 test 3 ölçer). Sürüm 1'deki "`eval
+  "$(…)"` ile `set -e` durdurur" iddiası yanlıştı (denetim bulgusu 1).
 - **Yama değildir, çünkü:** belirtiyi (boş plan) bayrakla örtmüyor; kararı, verinin (değişen dosyalar) bulunduğu ama
   hiçbir şeyin değişmediği tek ana taşıyor. Yeni durum ya da ikinci sınıflandırma eklemiyor.
 
@@ -127,7 +152,8 @@ kalkar):
 
 ```text
 has_root_token()            update.sh:111–113'ten taşınır (davranış aynı)
-require_root_for_vault <k>  PLAN_VAULT=1 ve kök yoksa: mesaj (yukarıda), exit 1
+require_root_for_vault <k>  $PLAN_VAULT (varsayılansız) = 1 ve kök yoksa: mesaj (yukarıda), exit 1
+incoming_vault_guard <k>    fetch → UPSTREAM=@{u} → gelen affected.py planı (atama + eval) → require_root_for_vault
 vault_setup()               adim "Kasa kurulumu …"; kök varsa make bao-bootstrap, yoksa "atlandı";
                             PLAN_VAULT=1 ise adim "Kasa: servis sırları …"; make bao-import
 ```
@@ -147,7 +173,7 @@ vault_setup()               adim "Kasa kurulumu …"; kök varsa make bao-bootst
 
 ### GPU belgesi
 
-`docs/15-gpu-kurulum.md:424` → `make gpu-up` (değişmeyen model servisine dokunmaz; `HOST_IP` değiştiyse modeller,
+`docs/15-gpu-kurulum.md:424` (belgenin § 11 › 3. maddesi) → `make gpu-up` (değişmeyen model servisine dokunmaz; `HOST_IP` değiştiyse modeller,
 yalnızca izleme ayarı değiştiyse yalnızca izleme yeniden kurulur), `make gpu-ps`; uygulama sunucusundan
 `make gpu-check`.
 
@@ -155,13 +181,13 @@ yalnızca izleme ayarı değiştiyse yalnızca izleme yeniden kurulur), `make gp
 
 | Dosya | Değişiklik |
 |---|---|
-| `infra/host/vault.sh` (yeni) | `has_root_token`, `require_root_for_vault`, `vault_setup`; başlık yorumu |
-| `infra/host/update.sh` | `source host/vault.sh`; 1. aşamada fetch + gelen plan + `require_root_for_vault` + `merge --ff-only`; 2. aşamada aynı işlev (`GUNCELLE_PREV`'li komut); 185–190 → `vault_setup`; başlık yorumu (satır 8–11: kasa adımı ve "kasa değiştiyse kod çekilmeden durur") |
+| `infra/host/vault.sh` (yeni) | `has_root_token`, `require_root_for_vault`, `incoming_vault_guard`, `vault_setup`; başlık yorumu |
+| `infra/host/update.sh` | `source host/vault.sh`; 1. aşamada `incoming_vault_guard` + `merge --ff-only "$UPSTREAM"` (pull yerine); 2. aşamada satır 100 `plan=$(…)` + `eval "$plan"` ve `require_root_for_vault` (`GUNCELLE_PREV`'li komut); 185–190 → `vault_setup`; başlık yorumu (satır 8–11: kasa adımı ve "kasa değiştiyse kod çekilmeden durur") |
 | `infra/host/window.sh` | 138–143 → `vault_setup`; başlık yorumu satır 5–7 ("göç → kasa (bootstrap; kasa değiştiyse import) → make up-app") |
 | `backend/tests/test_update_plan.py` | yeni testler (aşağıda); `HARNESS` `vault.sh`'yi source eder, `has_root_token` taklidi source'tan **sonra** ve `ROOT` ile denetlenir |
-| `docs/16-uretim-gecisi.md` | › Kasa yapılandırması değişince (131–135), "Her güncellemede" (104) ve iki sıra satırı (110–114, 120–124), kod elle çekildiyse kurtarma (K3); 2026-11-20 tarihçe paragrafına tek cümle: KD'den beri import güncellemede |
+| `docs/16-uretim-gecisi.md` | › Kasa yapılandırması değişince (131–135), "Her güncellemede" (104) ve iki sıra satırı (110–114, 120–124), kod elle çekildiyse kurtarma (K3), KD'nin alınışı için tarihli sunucu notu (K5); 137–141'deki 2026-11-20 paragrafı **tarihçe** olarak işaretlenir ("o sürümde; KD'den beri `bao-import` güncellemede, `bao-bootstrap`'tan sonra ve `up-app`'ten önce koşar"), "yeni imajlar açıldıktan sonra" sırası güncel yol diye okunmaz |
 | `docs/08-dagitim.md` | › Bakım penceresi … Sıra (613–615): `bao-bootstrap` → (kasa değiştiyse) `bao-import`; kasa değişip kök yoksa "Plan'da" → "kod çekilmeden" |
-| `docs/15-gpu-kurulum.md` | 424 (adım 2) |
+| `docs/15-gpu-kurulum.md` | satır 424, belgenin § 11 › 3. maddesi (`make gpu-down && make gpu-up` → `make gpu-up`); bu planın adım 2'si |
 
 `infra/host/` `affected.py`'de `IGNORED`: KD hiçbir servisi yeniden kurdurmaz. KD `infra/openbao/`'ya **dokunmaz**
 (bkz. K5).
@@ -172,22 +198,30 @@ yalnızca izleme ayarı değiştiyse yalnızca izleme yeniden kurulur), `make gp
 - Dosyalar: `infra/host/vault.sh`, `infra/host/update.sh`, `infra/host/window.sh`, `backend/tests/test_update_plan.py`,
   `docs/16-uretim-gecisi.md`, `docs/08-dagitim.md` (alan belgesi kodla aynı commit'te).
 - Test (§9, birim / betik düzeyi; sahte `dc` / `make` / `docker`, gerçek git):
-  1. `test_vault_change_without_root_stops_before_pulling` — geçici dizinde çıplak köken + klon (upstream bağlı,
-     `infra/host/affected.py` depodaki dosyanın kopyası); kökende `infra/openbao/services.toml` değiştiren commit;
-     `ROOT=0`; 1. aşama parçası (fetch → gelen plan → `require_root_for_vault`) koşar → çıkış ≠ 0, klonun `HEAD`'i ve
-     çalışma ağacı aynı, çağrı günlüğünde `make` / `dc` yok, çıktıda sıra `make bao-root` → `update.sh` (`--full`
-     yok) → `make bao-root-revoke`.
-  2. Aynı kurgu, `ROOT=1` → çıkış 0; kökende kasa dışı değişiklik + `ROOT=0` → çıkış 0 (gereksiz durma yok).
-  3. `test_vault_setup_imports_after_bootstrap_before_up_app` — parametreli pencere içi / dışı: `maintenance_window`
+  Test 1–3 `vault.sh`'deki **gerçek** `incoming_vault_guard` işlevini source edip gerçek git kurgusunda koşar (betik
+  satırı teste kopyalanmaz; şart 2): geçici dizinde çıplak köken + klon (upstream bağlı, `infra/host/affected.py`
+  depodaki dosyanın kopyası), koşum cwd'si klonun `infra/` dizini.
+  1. `test_vault_change_without_root_stops_before_pulling` — kökende `infra/openbao/services.toml` değiştiren commit;
+     `ROOT=0` → çıkış ≠ 0, klonun `HEAD`'i ve çalışma ağacı aynı, çağrı günlüğünde `make` / `dc` yok, çıktıda sıra
+     `make bao-root` → `update.sh` (`--full` yok) → `make bao-root-revoke`.
+  2. Aynı kurgu, `ROOT=1` → çıkış 0 ve `UPSTREAM` kökenin sha'sı; kökende kasa dışı değişiklik + `ROOT=0` → çıkış 0
+     (gereksiz durma yok).
+  3. `test_broken_incoming_plan_stops_before_pulling` — parametreli: kökende `infra/host/affected.py`'yi **silen** ve
+     **bozan** (sözdizimi hatası) commit → çıkış ≠ 0, klonun `HEAD`'i ve çalışma ağacı aynı, günlükte `make` / `dc`
+     yok (şart 1).
+  4. `test_require_root_reads_plan_without_default` — `PLAN_VAULT` atanmamışken `require_root_for_vault` → çıkış ≠ 0
+     (`set -u`), "kasa değişmedi" diye geçmez.
+  5. `test_vault_setup_imports_after_bootstrap_before_up_app` — parametreli pencere içi / dışı: `maintenance_window`
      ve pencere dışı dal (`vault_setup; make up-app`) `PLAN_VAULT=1` ile → `make bao-bootstrap` < `make bao-import` <
      `make up-app`; `PLAN_VAULT=0` → `bao-import` yok; `ROOT=0, PLAN_VAULT=0` → ne bootstrap ne import.
-  4. `test_second_stage_guard_keeps_prev` — `PLAN_VAULT=1, ROOT=0`, 2. aşama çağrısı → mesajda
+  6. `test_second_stage_guard_keeps_prev` — `PLAN_VAULT=1, ROOT=0`, 2. aşama çağrısı → mesajda
      `GUNCELLE_PREV=<prev>`.
-  5. Yapı testi (var olan `test_update_script_guards_first_and_wires_the_window` genişler): `update.sh`'te
-     `require_root_for_vault` ilk çağrısı `stash push`'tan ve `merge --ff-only`'den önce; `git -C .. pull` yok;
-     `PREV=` ataması `merge`'den önce ve `exec env GUNCELLE_PREV="$PREV"` korunuyor; pencere dışı dalda `vault_setup`
-     `make up-app`'ten önce; `bash -n` listesine `vault.sh`.
-  6. Var olan testler (`bao-bootstrap < up-app` dahil) yeşil kalır.
+  7. Yapı testi (var olan `test_update_script_guards_first_and_wires_the_window` genişler): `update.sh`'te
+     `incoming_vault_guard` çağrısı `stash push`'tan ve `merge --ff-only "$UPSTREAM"`'den önce; `git -C .. pull` yok;
+     `PREV=` ataması `merge`'den önce ve `exec env GUNCELLE_PREV="$PREV"` korunuyor; `update.sh` ve `vault.sh`'de
+     `eval "$(` biçimi yok (çıktı önce değişkene); pencere dışı dalda `vault_setup` `make up-app`'ten önce; `bash -n`
+     listesine `vault.sh`.
+  8. Var olan testler (`bao-bootstrap < up-app` dahil) yeşil kalır.
 - Hedefli koşu: `cd backend && uv run --frozen pytest -q tests/test_update_plan.py` ve
   `uv run --frozen ruff check --config pyproject.toml ../infra` (Python değişmiyor; CI ile aynı kapı).
 - Belge: docs/16, docs/08 (yukarıdaki satırlar); `update.sh` / `window.sh` / `vault.sh` başlık yorumları.
@@ -215,6 +249,21 @@ taslağı planner yazar.
 
 ## TL kararları / soruları
 
+Sürüm 1'de TL (2026-11-26, "Onay, önerilerle") K1–K7'nin hepsinde önerilen seçeneği seçti. Sürüm 2 bu önerileri
+değiştirmez (K5 yalnızca risk tanımında yumuşadı, yapı testi önerisi gerekçeli reddedildi); plan değiştiği için onay
+düştü, aşağıdaki sorular yeniden sunulur.
+
+| No | Konu | Sürüm 1 kararı (düştü, yeniden sunuluyor) |
+|---|---|---|
+| K1 | Hata 1 yaklaşımı | (a) kod çekilmeden dur; reddedilen (b) PREV dosyası, (c) yalnızca mesaj |
+| K2 | `bao-import` koşulu | yalnızca `PLAN_VAULT=1`; reddedilen her güncellemede, `PLAN_VAULT` ya da `--full` |
+| K3 | Elle çekilmiş kodda kurtarma | `GUNCELLE_PREV` belgelenir; reddedilen `--since` bayrağı |
+| K4 | 1. aşamadaki `affected.py` | gelen commit'inki; reddedilen çalışan eski sürüm |
+| K5 | KD'nin alınış sırası | kasa değişikliği içermeyen aralık + docs/16 notu |
+| K6 | Sunucuda doğrulama | ilk gerçek kasa değişikliğinde; reddedilen prova commit'i |
+| K7 | `HARNESS` değişikliği | devops yazar, test-engineer danışılır |
+
+
 - **K1 — Hata 1 yaklaşımı.** Öneri: **(a)** durmayı 1. aşamaya, kod çekilmeden önceye taşı (`fetch` + gelen
   `affected.py`, sonra `merge --ff-only`). Alternatif (b): ilk koşunun `PREV`'ini dosyada sakla; (c): yalnızca mesajı
   `--full --drain --maintenance` yap. (b) yeni durum ve bayatlama kuralı ekler; (c) import'u ve `PREV`'e bağlı adımları
@@ -231,10 +280,15 @@ taslağı planner yazar.
 - **K4 — 1. aşamadaki plan hangi `affected.py` ile?** Öneri: gelen commit'inki (`git show "$UPSTREAM":…`), 2. aşamayla
   aynı karar. Alternatif: çalışan eski sürüm (yeni kod koşturmaz, ama `VAULT` tanımı değişirse yanlış karar verir).
 - **K5 — KD'nin sunucuya alınış sırası.** KD'yi sunucuya getiren güncellemenin 1. aşaması hâlâ **eski** `update.sh`
-  ile koşar; o çekilen aralıkta `infra/openbao/` değişikliği olursa Hata 1 bir kez daha yaşanır. Öneri: KD,
-  faf13274'ten sonraki ilk güncellemede, kasa değişikliği içermeyen bir aralıkla alınır (bugün
-  `faf13274..HEAD -- infra/openbao` boş); docs/16'ya tarihli sunucu notu. Alternatif: KD ile birlikte gelen kasa
-  değişikliğinde K3 yolunu elle kullanmak.
+  ile koşar; o aralıkta `infra/openbao/` değişikliği de varsa durma kod çekildikten **sonra**, yeni 2. aşamanın
+  güvenlik ağında olur (`PLAN_VAULT=1`, kök yok → dur, mesajda `GUNCELLE_PREV=<prev>` ile doğru yeniden koşu komutu).
+  Bilgi kaybolmaz (denetmen ölçümü); yalnızca "kod çekilmeden" güvencesi o tek güncellemede yoktur. Öneri: KD,
+  mümkünse kasa değişikliği içermeyen bir aralıkla alınır (bugün `faf13274..HEAD -- infra/openbao` boş); docs/16'ya
+  tarihli sunucu notu. Alternatif: not yazılmaz, güvenlik ağına güvenilir. **Yapı testi eklenmedi:** denetmenin
+  önerdiği "KD'den sonraki ilk `infra/openbao` commit'i guard commit'inin torunu olmalı" ölçütü doğrusal `main`
+  geçmişinde her zaman doğrudur (sonraki her commit torundur); asıl risk sunucunun hangi aralığı çektiğidir, depo
+  dışı bilgidir. Var olan işaret dosyası testi (`test_update_plan.py:224`) başka bir şeyi ölçer: işaret dosyası pencere
+  kodundan **eski** olamaz; KD'de karşılığı yok, çünkü yeni kasa değişiklikleri zaten guard'dan sonra gelir.
 - **K6 — Sunucuda doğrulama.** Öneri: yapay kasa değişikliği yapılmaz; KD'nin kendi güncellemesinde (kasa değişikliği
   yok) davranış bugünküyle aynı olmalı (TL çıktıda "Kasa kurulumu: atlandı", plan satırı) ve ilk gerçek kasa
   değişikliğinde kök yokken durma mesajı + kökle `bao-bootstrap` → `bao-import` → `up-app` gözlenir. Alternatif:
@@ -244,12 +298,36 @@ taslağı planner yazar.
   danışılır (dosyaya yerel koşum; ortak fikstür değil). Alternatif: `HARNESS` değişikliği ayrı `test-engineer` adımı
   (adım 1'den önce).
 
+## Sürüm 1 → 2
+
+- `incoming_vault_guard` `vault.sh`'de tek işlev (fetch → `@{u}` → gelen plan → durma); `update.sh` yalnızca çağırır,
+  ardından `merge --ff-only "$UPSTREAM"` (şart 2). Dosya listesi ve `vault.sh` işlev tablosu güncellendi.
+- Gelen plan ve `update.sh:100` `plan=$(…)` + `eval "$plan"` desenine geçti; `require_root_for_vault` `PLAN_VAULT`'u
+  varsayılansız okur; "`set -e` durdurur" iddiası düzeltildi (şart 1).
+- Testler: 1–3 gerçek işlevi gerçek git kurgusunda koşar; yeni test 3 (silinmiş / bozuk `affected.py`), yeni test 4
+  (varsayılansız okuma); yapı testi `incoming_vault_guard`'ın `stash` ve `merge`'den önce geldiğini ve `eval "$(`
+  biçiminin kalmadığını denetler (test numaraları kaydı).
+- Öneriler: `env-sync` ret gerekçesi sıra ve koşula dayandırıldı (Hazır çözüm notu); docs/16 2026-11-20 paragrafı
+  tarihçe olarak işaretlenecek (dosya listesi); docs/15 satırı "§ 11 › 3. madde, planın adım 2'si" diye açıklandı.
+  K5 yapı testi önerisi gerekçeyle eklenmedi (K5).
+- K5 risk metni denetmen ölçümüne göre yumuşadı (güvenlik ağı `GUNCELLE_PREV`'li komutla durur, bilgi kaybolmaz).
+
+## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-kd-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| 1 — `eval "$(…)"` çıkış kodunu yaymaz; değişkene ata, varsayılansız oku, bozuk `affected.py` testi, iddia düzeltmesi, `update.sh:100` | Tasarım › Hata 1 (kod bloğu, "Çıkış kodu", "`update.sh:100` de aynı desene geçer", "Gelen `affected.py`"); `vault.sh` işlev tablosu; adım 1 test 3, 4, 7 |
+| 2 — 1. aşama dizisi `vault.sh`'de tek işlev; testler onu gerçek git kurgusunda koşar; yapı testi sırayı denetler; dosya listesi | Tasarım › Hata 1 (`incoming_vault_guard`); Dosya listesi; adım 1 test 1–3 girişi, test 7 |
+| Öneri — K5 yapı testi | K5 (eklenmedi; gerekçe: doğrusal geçmişte totoloji, risk depo dışı) |
+| Öneri — `env-sync` gerekçesi ve docs/16 tarihçe | Hazır çözüm notu ilk satır; Dosya listesi › docs/16 |
+| Öneri — "docs/15 424 (adım 2)" açıklığı | Tasarım › GPU belgesi; Dosya listesi › docs/15 |
+
 ## İzleme
 
 | İstek | Madde |
 |---|---|
-| "PREV==HEAD tuzağı" (Hata 1) | Tasarım › Hata 1; adım 1 test 1, 2, 4, 5; K1, K3, K4 |
-| "bao-import eksik" (Hata 2) | Tasarım › Hata 2 (`vault_setup`); adım 1 test 3; K2 |
+| "PREV==HEAD tuzağı" (Hata 1) | Tasarım › Hata 1 (`incoming_vault_guard`); adım 1 test 1–4, 6, 7; K1, K3, K4 |
+| "bao-import eksik" (Hata 2) | Tasarım › Hata 2 (`vault_setup`); adım 1 test 5; K2 |
 | "Pencere dışı yolda import'u ne zaman koşacağını gerekçelendir" | Tasarım › Hata 2, pencere dışı maddesi |
 | "drain_state mekanizmasıyla örtüşme" | Bugün › Durum kaydı; Tasarım › seçenek b neden değil |
 | "`docs/15-gpu-kurulum.md:424` … doğru hedefi öner" | Hazır çözüm notu son satır; Tasarım › GPU belgesi; adım 2 |
