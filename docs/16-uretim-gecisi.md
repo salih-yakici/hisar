@@ -126,7 +126,7 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana
 `--maintenance` verildiyse göçten önce bütün uygulama servisleri durur; `infra/host/drain-required` değiştiyse ya
 da `--drain` verildiyse önce kuyruk boşaltılır (DBOS iş akışı sınıf / örnek, kuyruk ya da iş akışı adı değişince;
 boşaltma pencereyi de açar). Sıra `up`'tan sonra: ön derleme (eski kod çalışırken) → (`dc stop traefik`,
-`make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → `dc --profile app stop` → pencere
+`make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → uygulama servisleri (adlarıyla; çekirdek açık) → pencere
 içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse `bao-import`) →
 `up-app` (Traefik açılır) →
 (zamanlamalar sürdürülür). Pencere boyunca portal, ops, giriş sayfaları, `/v1` API ve gömülü sohbet erişilemez;

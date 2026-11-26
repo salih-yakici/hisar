@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from hisar_core.config import INFRA_DIR
 
@@ -70,14 +71,31 @@ def test_unknown_path_falls_back_to_full_update():
 REPO = INFRA_DIR.parent
 HOST = INFRA_DIR / "host"
 OLD, NEW = "sha256:eski", "sha256:yeni"
+# GH: pencere uygulama servislerini adlarıyla durdurur; adlar Compose modelindeki `profiles`'tan (compose_services.py)
+COMPOSE_MODEL = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
+APP_SERVICES = sorted(n for n, s in COMPOSE_MODEL["services"].items() if "app" in (s.get("profiles") or []))
+CORE = {"postgres", "redis", "openbao", "keycloak", "litellm", "objectstore", "mcp-egress"}
+STOP_APP = "dc stop " + " ".join(APP_SERVICES)
 # Sahte dc / make / docker: çağrı günlüğe; FAIL_ON'daki çağrı başarısız olur. `docker image inspect` ön derlemeden
 # önce eski, sonra yeni kimliği döner (paylaşılan etiket derlemeyle yeni imaja geçer). `make jobs-drain` duraklatılan
-# zamanlamaları stdout'a yazar; DRAIN_TIMEOUT=1 iken yazdıktan sonra süre dolmuş gibi 1 ile çıkar.
+# zamanlamaları stdout'a yazar; DRAIN_TIMEOUT=1 iken yazdıktan sonra süre dolmuş gibi 1 ile çıkar. `dc … config`
+# COMPOSE_JSON'daki modeli basar; CONFIG=fail 1 döner, CONFIG=empty servissiz model, CONFIG=silent hiçbir şey basmaz.
 HARNESS = r"""
 set -euo pipefail
 adim() { echo "== $*"; }
 call() { echo "$*" >> "$LOG"; [[ "$*" != "${FAIL_ON:-<yok>}" ]]; }
-dc() { call "dc $*"; if [[ "$*" == "--profile app build" ]]; then touch "$INFRA/built"; fi; }
+dc() {
+  call "dc $*"
+  if [[ "$*" == "--profile app build" ]]; then touch "$INFRA/built"; fi
+  if [[ "$*" == "--profile app config --no-interpolate --format json" ]]; then
+    case ${CONFIG:-model} in
+      fail) return 1 ;;
+      empty) echo '{"services": {}}' ;;
+      silent) ;;
+      *) cat "$COMPOSE_JSON" ;;
+    esac
+  fi
+}
 docker() {
   if [[ "$1 $2" == "image inspect" ]]; then
     if [[ -f "$INFRA/built" ]]; then echo "@NEW@"; else echo "@OLD@"; fi
@@ -107,9 +125,11 @@ def _window(tmp_path, body: str, *, infra: Path | None = None, **env: str) -> tu
     script.write_text(HARNESS + body)
     log = tmp_path / "calls.log"
     log.touch()
+    model = tmp_path / "compose.json"
+    model.write_text(json.dumps(COMPOSE_MODEL))
     done = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=60, cwd=infra,
                           env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1",
-                               "INFRA": str(infra), "LOG": str(log), **env})
+                               "INFRA": str(infra), "LOG": str(log), "COMPOSE_JSON": str(model), **env})
     return done.returncode, log.read_text().splitlines(), done.stdout + done.stderr
 
 
@@ -126,7 +146,7 @@ def _state(tmp_path) -> Path:
 def test_window_stops_every_app_service_before_migration_and_opens_ingress_only_with_new_code(tmp_path, drain):
     rc, calls, out = _run(tmp_path, drain=drain)
     assert rc == 0, out
-    stop, up_app = calls.index("dc --profile app stop"), calls.index("make up-app")
+    stop, up_app = calls.index(STOP_APP), calls.index("make up-app")
     assert stop < calls.index("make migrate") < up_app
     assert calls.index("make bao-bootstrap") < up_app
     starts_traefik = [i for i, c in enumerate(calls) if c in ("make up-app", "dc start traefik", "make up")]
@@ -150,7 +170,7 @@ def test_failure_before_stop_without_drain_only_restores_the_tag_and_drops_the_s
     rc, calls, out = _run(tmp_path, drain=False, FAIL_ON="make sandbox-image")
     assert rc != 0, out
     assert f"docker tag {OLD} hisar-backend:local" in calls        # ön derlemeden önce okunan kimlik
-    assert not {"dc --profile app stop", "dc start traefik", "make -s jobs-resume"} & set(calls)
+    assert not {STOP_APP, "dc start traefik", "make -s jobs-resume"} & set(calls)
     assert not _state(tmp_path).exists()                           # hiçbir servis kapanmadı: sonraki güncelleme durmaz
 
 
@@ -159,7 +179,7 @@ def test_failure_inside_window_keeps_services_stopped_and_state(tmp_path, failin
     rc, calls, out = _run(tmp_path, drain=True, FAIL_ON=failing)
     assert rc != 0, out
     tag = calls.index(f"docker tag {OLD} hisar-backend:local")
-    assert calls.index("dc --profile app stop", tag) > tag           # etiket geri, servisler kapalı tutulur
+    assert calls.index(STOP_APP, tag) > tag           # etiket geri, servisler kapalı tutulur
     after = calls[calls.index(failing):]
     assert "dc start traefik" not in after and "make -s jobs-resume" not in after
     assert json.loads(_state(tmp_path).read_text())["image"] == OLD
@@ -171,10 +191,45 @@ def test_drain_failure_reopens_ingress_resumes_schedules_and_restores_the_tag(tm
     rc, calls, out = _run(tmp_path, drain=True, **env)
     assert rc != 0, out
     assert {"dc start traefik", "make -s jobs-resume", f"docker tag {OLD} hisar-backend:local"} <= set(calls)
-    assert "dc --profile app stop" not in calls and "make migrate" not in calls      # hiçbir servis değişmedi
+    assert STOP_APP not in calls and "make migrate" not in calls      # hiçbir servis değişmedi
     assert _state(tmp_path).exists()
     if "DRAIN_TIMEOUT" in env:
         assert (tmp_path / "resumed").read_text().split() == ["knowledge.sweep_objects", "task-1"]
+
+
+def _bare_stops(calls: list[str]) -> list[str]:
+    """Adsız `dc stop` (etkin her servisi, çekirdek dahil, durdurur)."""
+    return [c for c in calls if c.split()[:2] == ["dc", "stop"] and len(c.split()) == 2]
+
+
+def test_window_stops_only_app_services(tmp_path):
+    rc, calls, out = _run(tmp_path, drain=False)
+    assert rc == 0, out
+    stops = [c for c in calls if c.startswith("dc stop ") and c != "dc stop traefik"]
+    assert stops == [STOP_APP] and not [c for c in calls if "--profile app stop" in c]
+    assert not CORE & set(STOP_APP.split()[2:])
+    stop = calls.index(STOP_APP)
+    assert stop < calls.index("make backup") < calls.index("make migrate") < calls.index("make up-app")
+
+
+@pytest.mark.parametrize("failing", ["make backup", "make up-app"])
+def test_restore_stops_only_app_services(tmp_path, failing):
+    rc, calls, out = _run(tmp_path, drain=False, FAIL_ON=failing)
+    assert rc != 0, out
+    tag = calls.index(f"docker tag {OLD} hisar-backend:local")
+    assert calls[tag:].count(STOP_APP) == 1 and not _bare_stops(calls)
+
+
+@pytest.mark.parametrize("config", ["fail", "empty", "silent"])
+def test_failed_filter_never_stops_without_names(tmp_path, config):
+    """GH şart 1: süzgeç ya da `dc config` başarısızsa `dc stop` hiç koşmaz (adsız satır çekirdeği durdurur)."""
+    rc, calls, out = _window(tmp_path, "maintenance_restore\n", CONFIG=config)
+    assert rc != 0 and "UYARI: uygulama servisleri durdurulamadı" in out, out
+    assert not [c for c in calls if c.startswith("dc stop")]
+    rc, calls, out = _run(tmp_path, drain=False, CONFIG=config)
+    assert rc != 0 and "UYARI: uygulama servisleri durdurulamadı" in out, out
+    assert not _bare_stops(calls) and "make backup" not in calls
+    assert [c for c in calls if c.startswith("dc stop")] == ["dc stop traefik"]
 
 
 def test_existing_state_stops_the_update_before_any_change(tmp_path):

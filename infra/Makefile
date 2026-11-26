@@ -235,8 +235,8 @@ firewall-status: ## Docker port güvenlik duvarı kuralları ve sayaçları (iki
 proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline karşı; 3. tur Z1)
 	@bash traefik/check-routes.sh
 
-down-app: ## Yalnızca uygulama konteynerlerini durdur (çekirdeğe dokunmaz; `--profile app down` çekirdeği de durdurur)
-	$(COMPOSE) --profile app stop traefik portal portal-api agent-service rag-service voice-service ingest-worker
+down-app: ## Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunmaz; liste compose'dan, host/compose_services.py)
+	@set -euo pipefail; out=$$($(COMPOSE) --profile app config --no-interpolate --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
 
 up-all: check-env ## Çekirdek + app + observability + monitoring
 	$(COMPOSE) --profile app --profile observability --profile monitoring up -d --build
