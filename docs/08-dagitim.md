@@ -563,7 +563,9 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 
 **Docker portları ve ufw.** Docker yayımladığı portların kuralını ufw'den önce ekler; ufw bunları süzmez. Sunucu içi
 kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOCKER-USER` zincirine yazılır
-(`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok.
+(`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok. Ayar ve
+bütün değerler (`.env` / `.env.gpu`, `models.toml` portları) zincire dokunmadan önce okunur; zincir tek
+`iptables-restore --noflush` işlemiyle değişir (ya tamamen ya hiç). Ayar eksikse önceki kurallar kalır, betik durur.
 
 **Ağ ekibinden istenecekler.**
 1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.

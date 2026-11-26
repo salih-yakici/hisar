@@ -210,7 +210,9 @@ Açma sırası (docs/08 › Sandbox): `sudo make sandbox-init` → `.env`'de `SA
 cd ~/hisar/infra && make firewall-status
 ```
 
-Sayaçlar (`pkts`) DROP satırlarında artıyorsa izin verilmeyen bir kaynaktan erişim deneniyor.
+Sayaçlar (`pkts`) DROP satırlarında artıyorsa izin verilmeyen bir kaynaktan erişim deneniyor. Kurallar önce
+hesaplanır, zincir tek `iptables-restore` işlemiyle değişir: `make host-firewall` / `gpu-firewall` "HATA: …" ile
+durduysa kurallar değişmedi; ayarı düzelt ve yeniden çalıştır.
 
 ## Geri dönüş
 

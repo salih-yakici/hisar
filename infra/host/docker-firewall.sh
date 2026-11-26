@@ -13,13 +13,17 @@
 #                       3100 (Loki) → yalnızca GPU_HOST_IP
 # gpu (infra/.env.gpu): vLLM + izleme portları (9100 node, 9400 dcgm, 12345 Alloy — hata ayıklama arayüzü de
 #                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP
+#
+# Önce bütün değerler (ayar dosyası, adresler, models.toml portları) okunur, kurallar hesaplanır (chain_rules); zincir
+# sonra TEK `iptables-restore --noflush` işlemiyle değişir: ya tamamen uygulanır ya hiç. Ayar eksikse ya da okunamazsa
+# önceki kurallar olduğu gibi kalır, betik durur (GH). chain_rules komut ikamesinde ve `||` bağlamında koşar: içinde
+# errexit yok; her hata noktası `|| die`. Betik source edilince komut koşmaz (testler kök olmadan; giriş en sonda).
 set -euo pipefail
-HERE=$(cd "$(dirname "$0")/.." && pwd)
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHAIN=HISAR-FW
 UNIT=/etc/systemd/system/hisar-docker-firewall.service
 
 die() { echo "HATA: $*" >&2; exit 1; }
-[[ $EUID -eq 0 ]] || die "root gerekli (sudo)"
 
 env_get() {  # dosya anahtar [varsayılan]
   local v
@@ -29,74 +33,101 @@ env_get() {  # dosya anahtar [varsayılan]
 
 ext_if() { ip -4 route show default | awk '{print $5; exit}'; }
 
-allow_only() {  # port "ip1,ip2"  → yalnızca bu kaynaklar; liste boşsa porta dokunulmaz
+allow_only() {  # port "ip1,ip2" → stdout: kurallar + "# port ← kaynaklar"; liste boşsa kural yok, yalnızca UYARI satırı
   local port=$1 sources=$2 ip
-  [[ -n "$sources" ]] || { echo "  UYARI: $port için kaynak listesi boş — herkese açık bırakıldı"; return; }
+  if [[ -z "$sources" ]]; then
+    echo "# UYARI: $port herkese açık (kaynak listesi boş)"
+    return 0
+  fi
   for ip in ${sources//,/ }; do
-    iptables -A "$CHAIN" -i "$IF" -p tcp -s "$ip" -m conntrack --ctorigdstport "$port" -j RETURN
+    echo "-A $CHAIN -i $IF -p tcp -s $ip -m conntrack --ctorigdstport $port -j RETURN"
   done
-  iptables -A "$CHAIN" -i "$IF" -p tcp -m conntrack --ctorigdstport "$port" -j DROP
-  echo "  $port ← $sources"
+  echo "-A $CHAIN -i $IF -p tcp -m conntrack --ctorigdstport $port -j DROP"
+  echo "# $port ← $sources"
 }
 
-apply() {
-  local role=$1
-  IF=$(ext_if); [[ -n "$IF" ]] || die "varsayılan rota arayüzü bulunamadı"
-  iptables -L DOCKER-USER -n >/dev/null 2>&1 || die "DOCKER-USER zinciri yok (Docker çalışıyor mu?)"
-  iptables -N "$CHAIN" 2>/dev/null || iptables -F "$CHAIN"
-  iptables -C DOCKER-USER -j "$CHAIN" 2>/dev/null || iptables -I DOCKER-USER 1 -j "$CHAIN"
-  iptables -A "$CHAIN" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
-  echo "HISAR-FW ($role, dış arayüz $IF):"
+chain_rules() {  # <rol> → stdout: HISAR-FW kuralları ve "# …" özet satırları; yan etkisiz (iptables çağırmaz)
+  # errexit yok (komut ikamesi, `||` bağlamı): her hata noktası açıkça `|| die`
+  local role=$1 env port ports
+  echo "-A $CHAIN -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
   case "$role" in
     app)
-      local env="$HERE/.env"; [[ -f "$env" ]] || die "$env yok"
-      local proxies; proxies=$(env_get "$env" TRUSTED_PROXY_IPS)
-      allow_only "$(env_get "$env" PROXY_PORT 8088)" "$proxies"
-      allow_only "$(env_get "$env" PROXY_TLS_PORT 8443)" "$proxies"
-      allow_only 3100 "$(env_get "$env" GPU_HOST_IP)"
+      env="$HERE/.env"
+      [[ -f "$env" ]] || die "$env yok"
+      local proxies http tls loki
+      proxies=$(env_get "$env" TRUSTED_PROXY_IPS) || die "$env okunamadı"
+      http=$(env_get "$env" PROXY_PORT 8088) || die "$env okunamadı"
+      tls=$(env_get "$env" PROXY_TLS_PORT 8443) || die "$env okunamadı"
+      loki=$(env_get "$env" GPU_HOST_IP) || die "$env okunamadı"
+      allow_only "$http" "$proxies"
+      allow_only "$tls" "$proxies"
+      allow_only 3100 "$loki"
       ;;
     gpu)
-      local env="$HERE/.env.gpu"; [[ -f "$env" ]] || die "$env yok"
-      local app; app=$(env_get "$env" APP_HOST_IP)
+      env="$HERE/.env.gpu"
+      [[ -f "$env" ]] || die "$env yok"
+      local app
+      app=$(env_get "$env" APP_HOST_IP) || die "$env okunamadı"
       [[ -n "$app" ]] || die ".env.gpu içinde APP_HOST_IP yok (uygulama sunucusunun IP'si)"
-      local port
-      for port in $(python3 -c "import tomllib; print(' '.join(str(m['port']) for m in tomllib.load(open('$HERE/models.toml','rb'))['vllm']['models'].values()))") 9100 9400 12345; do
+      ports=$(python3 -c 'import sys, tomllib; print(" ".join(str(m["port"]) for m in tomllib.load(open(sys.argv[1], "rb"))["vllm"]["models"].values()))' "$HERE/models.toml") || die "models.toml okunamadı ($HERE/models.toml)"
+      for port in $ports 9100 9400 12345; do
         allow_only "$port" "$app"
       done
       ;;
     *) die "rol app ya da gpu olmalı" ;;
   esac
-  iptables -A "$CHAIN" -j RETURN
+  echo "-A $CHAIN -j RETURN"
 }
 
-case "${1:-}" in
-  apply) apply "${2:-}" ;;
-  install)
-    apply "${2:-}"
-    cat > "$UNIT" <<EOF
+apply() {  # <rol>: önce bütün kurallar, sonra tek iptables-restore (zincir boşaltılıp aynı işlemde doldurulur)
+  local role=$1 rules jump=""
+  IF=$(ext_if) || die "varsayılan rota okunamadı"
+  [[ -n "$IF" ]] || die "varsayılan rota arayüzü bulunamadı"
+  iptables -L DOCKER-USER -n >/dev/null 2>&1 || die "DOCKER-USER zinciri yok (Docker çalışıyor mu?)"
+  rules=$(chain_rules "$role") || die "kurallar hesaplanamadı; zincir değişmedi"
+  iptables -C DOCKER-USER -j "$CHAIN" 2>/dev/null || jump="-I DOCKER-USER 1 -j $CHAIN"
+  printf '*filter\n:%s - [0:0]\n%s\n%s\nCOMMIT\n' "$CHAIN" "$rules" "$jump" | iptables-restore -w 5 --noflush \
+    || die "iptables-restore başarısız; zincir değişmedi"
+  echo "HISAR-FW ($role, dış arayüz $IF):"
+  sed -n 's/^# /  /p' <<<"$rules"                     # özet aynı kurallardan (errexit'ten bağımsız)
+}
+
+install_unit() {  # <rol>: önce apply (başarısızsa birim yazılmaz), sonra açılışta yeniden uygulayan systemd birimi
+  local role=$1
+  apply "$role"
+  cat > "$UNIT" <<EOF
 [Unit]
-Description=Hisar Docker port güvenlik duvarı (${2})
+Description=Hisar Docker port güvenlik duvarı (${role})
 After=docker.service
 Requires=docker.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/bash $HERE/host/docker-firewall.sh apply ${2}
+ExecStart=/bin/bash $HERE/host/docker-firewall.sh apply ${role}
 
 [Install]
 WantedBy=multi-user.target
 EOF
-    systemctl daemon-reload && systemctl enable hisar-docker-firewall.service >/dev/null
-    echo "systemd: hisar-docker-firewall.service etkin (açılışta yeniden uygulanır)"
-    ;;
-  status) iptables -L "$CHAIN" -n -v --line-numbers 2>/dev/null || echo "$CHAIN zinciri yok" ;;
-  remove)
-    iptables -D DOCKER-USER -j "$CHAIN" 2>/dev/null || true
-    iptables -F "$CHAIN" 2>/dev/null || true
-    iptables -X "$CHAIN" 2>/dev/null || true
-    if [[ -f "$UNIT" ]]; then systemctl disable hisar-docker-firewall.service >/dev/null; rm -f "$UNIT"; systemctl daemon-reload; fi
-    echo "kaldırıldı"
-    ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
-esac
+  systemctl daemon-reload && systemctl enable hisar-docker-firewall.service >/dev/null
+  echo "systemd: hisar-docker-firewall.service etkin (açılışta yeniden uygulanır)"
+}
+
+main() {
+  [[ $EUID -eq 0 ]] || die "root gerekli (sudo)"
+  case "${1:-}" in
+    apply) apply "${2:-}" ;;
+    install) install_unit "${2:-}" ;;
+    status) iptables -L "$CHAIN" -n -v --line-numbers 2>/dev/null || echo "$CHAIN zinciri yok" ;;
+    remove)
+      iptables -D DOCKER-USER -j "$CHAIN" 2>/dev/null || true
+      iptables -F "$CHAIN" 2>/dev/null || true
+      iptables -X "$CHAIN" 2>/dev/null || true
+      if [[ -f "$UNIT" ]]; then systemctl disable hisar-docker-firewall.service >/dev/null; rm -f "$UNIT"; systemctl daemon-reload; fi
+      echo "kaldırıldı"
+      ;;
+    *) sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 2 ;;
+  esac
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi
