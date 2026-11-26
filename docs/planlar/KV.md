@@ -1,7 +1,9 @@
 # KV — Konuşmacı doğrulama: sesli görüşmede kullanıcının yanındaki başka insan seslerini ayıklamak
 
-**Durum: sürüm 1 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 1): 2026-11-26 —
-"Önerilerle onayla" (K1–K9 önerilen seçenekler).
+**Durum: sürüm 2 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 2): 2026-11-26 —
+"Onayla, dağılım kalıcı (Önerilen)". Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla", K1–K9
+önerilen seçenekler); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim.md`). Sürüm 2 yalnızca o
+kaydın beş şartını ve üç önerisini işler (Sürüm notu, sonda); K1–K9 kararları değişmez.
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, aynen):** "Sesli görüşmede (`infra/voice-agent`, Pipecat 1.14)
   kullanıcının yanındaki ikinci / üçüncü insan seslerini ayıklayan **konuşmacı doğrulama** özelliğinin planı." Sorun:
@@ -157,15 +159,32 @@ Durumlar: **kayıt** → **etkin** → (emniyet) **pasif**.
 
 1. **Kayıt (enrollment):** kapı geçirgendir (bugünkü davranış: her ses geçer, bot kesilebilir). Bot konuşmuyorken
    başlayan (yukarı akan `BotStartedSpeakingFrame` / `BotStoppedSpeakingFrame` izlenir) ve en az `min_ms` süren her
-   parçanın izi arka plan görevinde çıkarılır. İlk iz "aday"dır; sonraki parçanın izi adayın ortalamasına `threshold`
-   ile benziyorsa adaya eklenir, benzemiyorsa kayıt o parçadan baştan başlar (`enroll_restarts` sayacı). Toplam süre
-   `enroll_ms`'e ulaşınca iz `SpeakerEmbeddingManager.add("user", embedding_list)` ile yazılır, kapı **etkin** olur.
+   parçanın izi arka plan görevinde çıkarılır. İlk iz "aday"dır; sonraki parçanın izi adayla `threshold` ile
+   karşılaştırılır. **Karşılaştırma da yöneticiyle yapılır, kendi ortalama / kosinüs kodumuz yok:** aday izleri
+   listede tutulur; karşılaştırmada `manager.add("candidate", aday_listesi)` → `manager.score("candidate", yeni_iz)`
+   → `manager.remove("candidate")` (yönetici aynı adı ikinci kez kabul etmediği için her karşılaştırma ekle / puanla
+   / sil). Benziyorsa iz listeye eklenir, benzemiyorsa kayıt o parçadan baştan başlar (`enroll_restarts` sayacı).
+   Toplam süre `enroll_ms`'e ulaşınca iz `SpeakerEmbeddingManager.add("user", aday_listesi)` ile yazılır, kapı
+   **etkin** olur.
    - Bot konuşurken başlayan parça kayda girmez: tarayıcı yankı engellemesi kaçırırsa botun sesi kullanıcı diye
      kaydolmasın; karşılama sırasında araya giren kullanıcı da (kayıt öncesi) bugünkü gibi botu keser.
 2. **Etkin:** `VADUserStartedSpeakingFrame` gelince kapı kareyi **tutar**, sesi (`InputAudioRawFrame`) ve
-   `UserSpeakingFrame`'leri tamponlar; tampona Silero'nun `start_secs`'i kadar önceki ses de katılır (konuşma başı).
-   - Tampon `window_ms`'e ulaşınca iz çıkarılır (`process_frame` içinde beklenir; sıra korunur), `manager.score`
-     hesaplanır. **Kabul** (`score ≥ threshold`): tutulan `VADUserStartedSpeakingFrame` + tampon sırasıyla iletilir,
+   `UserSpeakingFrame`'leri tamponlar (**iletim tamponu**: yalnızca `VADUserStartedSpeakingFrame`'den sonraki
+   kareler).
+   - **Konuşma başı yalnızca iz hesabına girer.** Kapı her durumda son `start_secs` kadar sesi ayrı bir halka tamponda
+     tutar; iz hesabı bu konuşma başı + iletim tamponundaki sesle yapılır. Konuşma başı **aşağı yeniden iletilmez**:
+     VAD kararından önce STT'ye zaten geçmiştir (`VADProcessor` sesi karardan önce iletir; `SegmentedSTTService`
+     konuşma yokken son 1 sn'yi tutar, `stt_service.py:997–1002`). Böylece STT'nin aldığı ses özgün akışla aynı ve
+     tekrarsızdır (test 5).
+   - **Hesap `process_frame`'i bekletmez.** Tampon `window_ms`'e ulaşınca iz hesabı `self.create_task(...)` ile ayrı
+     görevde başlar (`asyncio.to_thread`, süreç semaforu); `process_frame` beklemeden döner ve sonraki kareler
+     (ses, `UserSpeakingFrame`, `VADUserStoppedSpeakingFrame`) iletim tamponuna eklenmeye devam eder. Görev sonucu
+     yalnızca durum alanına yazar (aşağı kare itmez). Karar, sonuç hazır olduktan sonra gelen ilk karede
+     `process_frame` içinde uygulanır: önce tampon sırasıyla boşaltılır, sonra o kare işlenir. Taşıyıcı girişi
+     sessizlikte de ≈ 20 ms'de bir ses karesi verdiği için karar en çok bir kare (≈ 20 ms) geç uygulanır; kare
+     sırası tek giriş görevinde korunur, kilit gerekmez. Sistem kareleri (`StartFrame`, `CancelFrame`,
+     `InterruptionFrame`, `EndFrame`) hiçbir durumda tampona girmez, hemen işlenir (5. madde).
+   - **Kabul** (`score ≥ threshold`): tutulan `VADUserStartedSpeakingFrame` + iletim tamponu sırasıyla iletilir,
      parçanın geri kalanı doğrudan geçer → STT parçanın tamamını alır, tur başlar, gerekiyorsa bot kesilir.
      **Ret:** kare ve ses iletilmez; parça sürdükçe sonraki her `window_ms` penceresi yeniden puanlanır (arka plandaki
      kişiden sonra kullanıcı aynı parçada konuşmaya başlarsa ilk kabul penceresinden itibaren açılır). Parça boyunca
@@ -178,20 +197,36 @@ Durumlar: **kayıt** → **etkin** → (emniyet) **pasif**.
 4. **Hata:** model yüklenemezse (dosya yok, `validate()` yanlış, ONNX hatası) süreç boyunca özellik pasif, tek
    WARNING `voice.speaker_unavailable` (DenoiseFilter deseni, §4.2.6: `logger.opt(exception=…)` ile loglanır, sonuç
    "pasif" olarak bildirilir). Hesap sırasında hata → o görüşmede pasif. Ses her iki durumda bugünkü gibi geçer.
-5. **Sistem kareleri** (`StartFrame`, `EndFrame`, `CancelFrame`, kesme kareleri) bekletilmez. `EndFrame` /
-   `CancelFrame`'de tampon, aday izler ve yönetici bırakılır (`manager.remove("user")`, başvurular `None`).
+5. **Sistem kareleri** (`StartFrame`, `EndFrame`, `CancelFrame`, kesme kareleri) tampona girmez, bekletilmez
+   (`process_frame` hiçbir yerde hesap beklemez, yukarıdaki 2. madde). `EndFrame` / `CancelFrame`'de süren hesap
+   görevi iptal edilir; tampon, aday izler ve yönetici bırakılır (`manager.remove("user")`, başvurular `None`).
 
-Sayaçlar (görüşme başına, içeriksiz): `enrolled` (0/1), `enroll_restarts`, `accepted`, `rejected`, `short_passed`,
-`fallback` (0/1), `compute_ms` (ortalama ve en yüksek). Görüşme sonunda `CallStats`'a yazılır ve
-`voice.call_ended` satırına eklenir (K7: puan dağılımı loglansın mı). Görüşme kaydına (voice-service) gitmez — kalıcı
-ölçü göç ister, ölçümden sonra ayrı karar.
+**Sayaçlar ve puan dağılımı (`SpeakerStats`, görüşme başına, içeriksiz):** `enrolled` (0/1), `enroll_restarts`,
+`accepted`, `rejected`, `short_passed`, `fallback` (0/1), `compute_ms_avg`, `compute_ms_max` ve **puan dağılımı**
+`scores`: etkin durumda puanlanan her pencerenin kosinüs puanı 10 dilimden birinin sayacını artırır (dilim
+`min(9, max(0, floor(score × 10)))`; negatif puan ilk dilime). Log biçimi on tamsayılık liste, ör.
+`scores=[0,0,1,5,9,3,0,0,0,0]`. Parça başına puan, zaman damgası, sıra bilgisi tutulmaz; dilim sayımı izden ve
+sesten geri çevrilemez.
+- **Dağılım kalıcı ve içeriksiz bir tanı ölçüsüdür (K7):** ölçüm döneminden sonra kaldırılmaz; eşiği sonradan
+  kurum ortamına göre ayarlamanın tek yolu budur. Geçici kod değildir, §15'e girmez; ADR eki bunu yazar.
+- **Log yolu kayıt isteğine girmez:** `SpeakerStats` `CallStats`'ın parçası değildir. `run_call` kapı açıksa
+  görüşme başına bir `SpeakerStats` kurar, `build_pipeline` üzerinden `SpeakerGate`'e verir ve görüşme sonunda,
+  `record(client, summary)`'den **ayrı** olarak kendisi tek INFO satırı yazar: `voice.speaker enrolled=… accepted=…
+  rejected=… short_passed=… fallback=… enroll_restarts=… compute_ms_avg=… compute_ms_max=… scores=[…]`.
+  `summary` sözlüğü (`session.py:224–226`) değişmez; `main.py` değişmez. Görüşme kaydına (voice-service) sayaç
+  gitmez — kalıcı kayıt göç ister, ölçümden sonra ayrı karar.
 
 ### Model, süreç ve gecikme
 
 - **Model (öneri, K2):** `3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx` (CAM++, 29,6 MB, Apache-2.0, 16 kHz —
   hattın giriş hızı zaten 16 kHz, `config.py: sample_rate_in`). İmajda `/app/models/` altında, `ADD --checksum`.
 - **Yükleme:** süreçte tek `SpeakerModel` (çıkarıcı), özelliği açık ilk görüşmede yüklenir ve süreç boyunca kalır
-  (özellik hiç açılmayan kurulumda bellek harcanmaz). `num_threads=1`; hesap `asyncio.to_thread`'de, süreç semaforu
+  (özellik hiç açılmayan kurulumda bellek harcanmaz). Yer ve biçim: `run_call`, bilette `speaker` varsa
+  `build_pipeline`'dan **önce** `await load_speaker_model(settings)` çağırır; bu, süreç düzeyinde bir `asyncio.Lock`
+  altında, yüklenmemişse yüklemeyi `asyncio.to_thread` ile yapar (olay döngüsü ve öteki görüşmeler beklemez) ve
+  sonucu (model ya da "kullanılamaz") süreç boyunca saklar. Eşzamanlı iki ilk görüşme tek yükleme yapar; ikincisi
+  kilidi alınca saklanan sonucu görür. Sonuç "kullanılamaz" ise `build_pipeline` kapıyı eklemez (tek WARNING,
+  4. madde). `num_threads=1`; hesap `asyncio.to_thread`'de, süreç semaforu
   `VOICE_AGENT_SPEAKER_WORKERS` (önerilen varsayılan 2) ile sınırlı — Silero ve Smart Turn olay döngüsünde koştuğu
   için CPU'yu toptan almaz.
 - **Gecikme bütçesi (tahmin, ölçülmedi; TL sunucuda ölçer):** iz hesabı pencere başına ≤ 50 ms p95 hedef. Etkin
@@ -238,9 +273,9 @@ geçirilir).
   loga, görüşme kaydına, başka servise **yazılmaz**; görüşme bitince (`EndFrame` / `CancelFrame`) başvurular bırakılır.
   Python belleği açıkça sıfırlanmaz; süreç belleğinde çöp toplayıcıya kadar kalabilir — kalıcı saklama yoktur.
 - Reddedilen parçanın sesi STT'ye gitmez, yazıya dökülmez, görüşme metnine (denetim izi, ADR-089 ek 3) girmez.
-- Loga yalnızca içeriksiz sayaçlar ve hesap süresi; parça başına puan, zaman damgası, kişi / kurum kimliği yok.
-  Görüşme başına kaba puan dağılımı (10 dilim) K7'de TL ve `security` kararına bağlı. **Loglama davranışı değiştiği için
-  adım 4 `security` veto alanındadır** (onay commit'ten önce).
+- Loga yalnızca içeriksiz sayaçlar, hesap süresi ve görüşme başına 10 dilimlik puan sayımı (K7, TL onaylı; kalıcı
+  tanı ölçüsü); parça başına puan, zaman damgası, kişi / kurum kimliği yok. Satır görüşme kaydına gitmez (Sayaçlar).
+  **Loglama davranışı değiştiği için adım 4 `security` veto alanındadır** (onay commit'ten önce).
 - KVKK: kurum adına geçici biyometrik işleme; aydınlatma / hukuki dayanak kurumun (veri sorumlusu) sorumluluğundadır.
   Özellik varsayılan kapalı ve kurum başına açılır (K8).
 
@@ -266,12 +301,16 @@ alt sınıflanıp iç davranışı ezilmiyor; belirti (yanlış tur) sonradan si
 | `infra/limits.toml` (bağlı dosya) | altı satır, yorumlu | 1 |
 | `frontend/src/lib/limits/labels.ts`, `frontend/src/lib/limits/labels.test.ts`, `frontend/src/locales/en/*.json` | altı etiket ve çevirisi | 2 |
 | `backend/apps/portal_api/api/voice/agent.py`, `backend/tests/portal_api/api/test_voice_agent_api.py`, `docs/03-api-sozlesmesi.md` | bilette `speaker` | 3 |
-| `infra/voice-agent/agent/speaker.py` (yeni), `agent/session.py`, `agent/config.py`, `agent/services.py` (`CallStats` sayaçları), `agent/main.py` (log satırı), `infra/voice-agent/Dockerfile`, `infra/voice-agent/tests/test_speaker.py` (yeni), `tests/test_agent.py`, `tests/test_config.py`, `docs/08-dagitim.md`, `docs/mimari-harita.md` | kapı, hat, model | 4 |
+| `infra/voice-agent/agent/speaker.py` (yeni), `agent/session.py` (hat, yükleme, `voice.speaker` satırı), `agent/config.py`, `infra/voice-agent/Dockerfile`, `infra/voice-agent/tests/test_speaker.py` (yeni), `tests/test_agent.py`, `tests/test_config.py`, `docs/08-dagitim.md`, `docs/mimari-harita.md` | kapı, hat, model | 4 |
 | `infra/compose.yml` | `VOICE_AGENT_SPEAKER_WORKERS` satırı | 5 |
 
 `services.py` bugün 358 satır: kapı oraya değil yeni dosyaya (400 satır sınırı).
 
 ## Adımlar (adım başı commit)
+
+**Yürütme (TL kararı 2026-11-26, `docs/denetim/2026-11-26-tl-karar-ana-oturum.md`):** kod adımlarını ana oturum
+(yönetici) yazar; aşağıdaki sahip adı, o adımda okunacak rol dosyası (`.claude/agents/<sahip>.md`) ve kayıttaki
+sahiptir. `reviewer` ve `auditor` alt ajan olarak çağrılır. Danışma ve veto (devops, security) değişmez.
 
 Sıra: 0 → 1 → (2 ∥ 3) → 4 → 5. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
 inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
@@ -283,7 +322,8 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
    - Test: `tests/core/test_limits_defaults.py` (katalog = dosya, aralık içi varsayılan); `tests/portal_api/api/
      test_ops_api.py` altı anahtar "voice" grubunda, bayrak 0 / 1 dışı reddedilir.
    - Belge: docs/11 altı satır (kapsam `tenant`, önerilen varsayılan, anlam, uygulama noktası
-     `infra/voice-agent/agent/speaker.py`, "KV — uygulanıyor").
+     `infra/voice-agent/agent/speaker.py`, "KV — uygulanıyor"); eşik satırında `max_allowed` iki kat kuralı
+     (`limits_admin.py:84–88`: panelden tek seferde en çok varsayılanın iki katı, 30 → 60).
    - İşletim: yeni kısıt anahtarı → `make up-app` (bütün uygulama servisleri yeniden kurulur, §7.10).
 2. **Panel etiketleri — `frontend-engineer`.** `labels.ts`'e altı satır (`unit: "count"`; müşteri ayarlarında yok,
    `CUSTOMER_LIMITS`'e girmez), `locales/en` karşılıkları.
@@ -302,11 +342,14 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
      list[float]`; testte sahtesi), `SpeakerGate(FrameProcessor)`, `SpeakerStats`.
    - `session.py`: `Ticket.speaker: SpeakerParams | None = None`, `parse_ticket` (yok / bozuk → `None`, sınırlama),
      `build_pipeline`'da `VADProcessor` + (açıksa) `SpeakerGate`; `user_agg` `vad_analyzer`'sız.
-   - `config.py`: `speaker_model`, `speaker_workers`. `services.py::CallStats`: `speaker` sayaçları (özet sözlüğüne
-     **girmez**; yalnızca log satırına). `main.py`: `voice.call_ended … speaker_accepted=… speaker_rejected=…`.
+   - `session.py::run_call`: bilette `speaker` varsa `build_pipeline`'dan önce `await load_speaker_model(settings)`
+     (Tasarım › Yükleme); `SpeakerStats` kurulur ve kapıya verilir; görüşme sonunda `record`'dan ayrı
+     `voice.speaker …` INFO satırı (Tasarım › Sayaçlar). `summary` ve `main.py` değişmez; `CallStats` değişmez.
+   - `config.py`: `speaker_model`, `speaker_workers`.
    - `Dockerfile`: `ADD --checksum=sha256:98daf9bc…a88bb5 https://github.com/k2-fsa/sherpa-onnx/releases/download/
      speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx /app/models/…` (kaynak ve lisans
-     yorumu DPDFNet satırı gibi); üst yorum "Silero VAD + DPDFNet + CAM++ konuşmacı doğrulama".
+     yorumu DPDFNet satırı gibi; yoruma VoxCeleb atfı: "eğitim verisi VoxCeleb1/2, CC BY 4.0 — Nagrani ve ark.,
+     Chung ve ark."); üst yorum "Silero VAD + DPDFNet + CAM++ konuşmacı doğrulama".
    - Test (birim, `infra/voice-agent/tests/test_speaker.py`, sahte `Embedder` — ses örneğine gömülü "konuşmacı"
      kimliğinden belirli iz; Pipecat `run_test`):
      1. Özellik kapalıyken hat `VADProcessor` + `HisarSTT` + `user_agg` sırasında, kapı yok; VAD karesi STT ve
@@ -314,22 +357,30 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
      2. Kayıt dolana kadar her parça geçer; `enroll_ms` dolunca kapı etkin.
      3. Bot konuşurken başlayan parça kayda girmez.
      4. Kayıtta benzemeyen parça kaydı baştan başlatır (`enroll_restarts`).
-     5. Eşik üstü: `VADUserStartedSpeakingFrame` + tampon sırayla ve eksiksiz iletilir; sahte istemcide
-        `transcribe` bir kez çağrılır.
+     5. Eşik üstü: `VADUserStartedSpeakingFrame` + iletim tamponu sırayla ve eksiksiz iletilir; sahte istemcide
+        `transcribe` bir kez çağrılır. STT'ye ulaşan `InputAudioRawFrame` baytlarının birleşimi, girişe verilen ses
+        akışıyla **bayt bayt aynıdır ve tekrarsızdır** (konuşma başı yeniden iletilmez). Hesap sürerken gelen
+        `CancelFrame` / `InterruptionFrame` beklemeden aşağı geçer (sahte `Embedder` bir olayı bekleyerek yavaşlatılır).
      6. Eşik altı: VAD kareleri ve ses aşağı geçmez, `transcribe` çağrılmaz, `InterruptionFrame` yok, tur olayı yok.
      7. Ret sonrası aynı parçada kabul penceresi → o pencereden itibaren iletilir.
      8. `window_ms`'den kısa parça: `≥ min_ms` puanlanır; `< min_ms` K4 kuralı.
      9. Üst üste `reject_streak` ret → pasif; 0 iken pasife düşmez.
-     10. Model dosyası yok / yükleme hatası → kapı hatta yok, ses geçer, tek uyarı; hesap hatası → o görüşmede pasif.
+     10. Model dosyası yok / yükleme hatası → kapı hatta yok, ses geçer, tek uyarı; **ilk görüşmede başarısız
+         yükleme** de (sonuç saklanır, ikinci görüşme yeniden yüklemez, uyarı bir kez); eşzamanlı iki ilk görüşme tek
+         yükleme yapar (sahte yükleyici çağrı sayısı 1); hesap hatası → o görüşmede pasif.
      11. `EndFrame` / `CancelFrame` sonrası yöneticide konuşmacı yok, tampon boş.
-     12. Log: `voice.call_ended` satırında yalnızca sayaçlar; puan, ses, metin yok (mevcut
-         `test_log_lines_are_json_without_local_values` deseni).
+     12. Log ve kayıt: `voice.speaker` satırında yalnızca sayaçlar ve 10 elemanlı `scores` dağılımı (toplamı
+         puanlanan pencere sayısı); parça başına puan, zaman, ses, metin yok (mevcut
+         `test_log_lines_are_json_without_local_values` deseni). Sahte istemcinin `record_call` gövdesinde `speaker`
+         ya da `speaker_` önekli anahtar ve `scores` **yoktur**; `voice.call_ended` satırı değişmez.
      13. `parse_ticket`: alan yok / bozuk → kapalı; aralık dışı değer sınırlanır; `min_ms > window_ms` düzeltilir.
      `test_config.py`: iki yeni ortam ayarının varsayılanı. `test_agent.py::test_pipeline_is_built_from_pipecat_parts`
      yeni sırayla.
    - Kapılar: `cd infra/voice-agent && uv sync --frozen && uv run --frozen ruff check . && uv run --frozen pytest -q`;
      `cd backend && uv run --frozen ruff check --config pyproject.toml ../evals ../infra`.
-   - Belge: docs/08 voice-agent satırı (CAM++ modeli SHA-256 ile imajda, iki ortam ayarı, kısıtlar biletle);
+   - Belge: docs/08 voice-agent satırı (CAM++ modeli SHA-256 ile imajda, iki ortam ayarı, kısıtlar biletle) ve model
+     satırında kaynak + **VoxCeleb atfı** (K2: "eğitim verisi VoxCeleb1/2, CC BY 4.0"; Nagrani ve ark. 2017,
+     Chung ve ark. 2018);
      `docs/mimari-harita.md` voice-agent satırı ve değişiklik tablosu (+ etkileşimli harita artifact'i, yönetici).
 5. **Compose — `devops`.** `infra/compose.yml` voice-agent ortamına
    `VOICE_AGENT_SPEAKER_WORKERS: ${VOICE_AGENT_SPEAKER_WORKERS:-2}`. `mem_limit` değişmez (ölçüme göre ayrı karar).
@@ -360,7 +411,8 @@ değişimi (K2), kalıcı ölçü (görüşme kaydına sayaç, göç) ve asistan
   3D-Speaker CAM++ (Apache-2.0), çalışma zamanı sherpa-onnx (süreçte tek çıkarıcı, oturum başına akış). Kurum başına
   bayrak `voice_speaker_check`, varsayılan kapalı; değerler önerilen varsayılan, sunucu ölçümüyle güncellenir.
 - **Gizlilik:** ses izi biyometrik veri sayılır; yalnızca oturum belleğinde, görüşme bitince bırakılır; diske, loga,
-  görüşme kaydına yazılmaz. Logda yalnızca içeriksiz sayaçlar.
+  görüşme kaydına yazılmaz. Logda yalnızca içeriksiz sayaçlar ve görüşme başına 10 dilimlik puan sayımı (kalıcı
+  tanı ölçüsü, eşik ayarı için; parça başına puan ve zaman yok); bu satır görüşme kaydına gitmez.
 - **Bedel:** etkin durumda kesme `window_ms` kadar gecikir; kullanıcı susunca ilk ses bütçesi değişmez.
 - **Reddedilenler:** ses filtresi (`BaseAudioFilter`; parça bağlamı yok) · kullanıcı susturma stratejisi (STT'yi
   durdurmaz) · tur başlangıç stratejisi + STT'de ikinci denetim (arka plan sesi STT'ye gider, iki karar boş tur
@@ -385,6 +437,10 @@ Kural kapsamı (`arch_rules.py`, taban listeleri) değişmez.
     görüşmeler) giren arka plan cümlesi / söylenen arka plan cümlesi, ve bu cümlelerde botun kesilip kesilmediği;
     (3) televizyon / radyo; (4) hoparlörden konuşma (yankı); (5) kayıt sırasında ikinci kişinin önce konuşması (K3
     riski); (6) kısa cevaplar ("evet", "hayır") — K4 kuralının etkisi.
+  - **Duman denemesi, bayrak 0 (önce):** VAD taşıması bütün kurumların hattını değiştirdiği için kurumda özellik
+    kapalıyken birkaç görüşme: bekleme kırılımı (`latency_parts`) ve bot kesme davranışı eskisiyle aynı mı.
+  - Senaryo 2'de ayrıca: önce reddedilip aynı parçada sonra kabul edilen durumda STT'nin 1 sn'lik ön tamponunda
+    reddedilen bölümden ses kalıyor mu (görüşme metninde arka plan kelimesi).
   - Gecikme: `compute_ms` ortalama / en yüksek (log), kesme gecikmesi (konuşma başı → bot susması, dinleyerek), bekleme
     kırılımı (`latency_parts`, değişmemeli).
   - Kaynak: 8 eşzamanlı görüşmede `docker stats` (CPU, bellek; `mem_limit 1g`), `VOICE_AGENT_SPEAKER_WORKERS` 1 / 2 / 4.
@@ -419,8 +475,9 @@ Kural kapsamı (`arch_rules.py`, taban listeleri) değişmez.
 - **K6 — Bayrağın yeri.** Öneri: kurum kısıtı (`voice_speaker_check`, panelden kurum başına, yeniden başlatmasız;
   pilot kurumda açılır). Alternatif: DENOISE gibi süreç ortam değişkeni (`VOICE_AGENT_SPEAKER_CHECK`; kurum ayrımı yok,
   değişiklik yeniden başlatma ister).
-- **K7 — Puan dağılımı loglansın mı?** Öneri: görüşme başına 10 dilimlik puan sayımı (ör. `0.2–0.3: 5`), parça başına
-  puan ve zaman yok; yalnızca ölçüm dönemi için, ölçümden sonra kaldırılır. Eşik ayarı için gerekli; tek bir sayı
+- **K7 — Puan dağılımı loglansın mı?** (TL: önerilen; sürüm 2'de kalıcı, TL: "Onayla, dağılım kalıcı".) Öneri:
+  görüşme başına 10 dilimlik puan sayımı (ör. `0.2–0.3: 5`), parça başına puan ve zaman yok; sürüm 1 "yalnızca ölçüm
+  dönemi" diyordu, sürüm 2 kalıcı tanı ölçüsü olarak tanımlar (Tasarım › Sayaçlar). Eşik ayarı için gerekli; tek bir sayı
   izden geri çevrilemez. Alternatif: yalnızca kabul / ret sayaçları (eşik ayarı daha kaba). `security` danışması
   adım 4'te.
 - **K8 — KVKK.** Ses izi geçici de olsa biyometrik işlemedir. Öneri: özellik kurum başına açılır; açmadan önce
@@ -447,3 +504,23 @@ Kural kapsamı (`arch_rules.py`, taban listeleri) değişmez.
 | "Belgeler: SES.md, ADR-089 … docs/04 … mimari-harita" | Anayasa / ADR etkisi, Adım 1–4 belgeleri (docs/04 değişmez: yerel kurulumda özellik kapalı, imaj aynı) |
 | "Sahip ajan voice-engineer; limits.toml / compose / Dockerfile" | Adımlar (sahip, danışılan, bağlı dosya) |
 | "Toplu transkripsiyon konuşmacı ayrımı kapsam dışı" | Kaynak › Kapsam dışı |
+
+## Sürüm notu
+
+**Sürüm 2 (2026-11-26)** — tasarım kapısı `docs/denetim/2026-11-26-kv-tasarim.md` (ŞARTLI UYGUN) şartları:
+1. Bulgu 1 (K7): puan dağılımı `SpeakerStats.scores`, dilim formülü ve log biçimiyle adım 4'e ve test 12'ye işlendi;
+   kalıcı ve içeriksiz tanı ölçüsü olarak tanımlandı (§15'e girmez), ADR eki taslağına cümle (Tasarım › Sayaçlar,
+   Gizlilik, ADR-089 ek 6, K7).
+2. Bulgu 2: sayaçlar `CallStats` / `summary` dışında; `run_call` `record`'dan ayrı `voice.speaker` satırı yazar;
+   test 12 `record_call` gövdesinde anahtar olmadığını denetler.
+3. Bulgu 3: konuşma başı yalnızca iz hesabına girer (halka tampon), aşağı yeniden iletilmez; test 5 bayt bayt aynı
+   ve tekrarsız olduğunu ölçer.
+4. Bulgu 4: hesap ayrı görevde, `process_frame` beklemez; karar sonraki karede uygulanır, sistem kareleri tampona
+   girmez (Tasarım › `SpeakerGate` 2, 5; test 5). Bulgu 5: yükleme `run_call`'da `build_pipeline`'dan önce,
+   `to_thread` + süreç kilidi, sonuç saklanır (test 10). Bulgu 6: kayıttaki aday karşılaştırması
+   `SpeakerEmbeddingManager` ile (ekle / puanla / sil). Bulgu 7: VoxCeleb CC BY 4.0 atfı docs/08 ve Dockerfile yorumu.
+5. Bu sürüm TL onay satırıyla commit'lenir; denetmen yeniden çağrılır.
+
+Öneriler de işlendi: bayrak 0 duman denemesi ve ret→kabul ön tampon gözlemi (Doğrulama › Ölçüm), `max_allowed`
+notu (adım 1 docs/11). Ek: yürütme biçimi (Adımlar başı, TL kararı).
+
