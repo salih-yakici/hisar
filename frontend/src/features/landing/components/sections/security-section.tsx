@@ -6,18 +6,21 @@ import { Eyebrow, Reveal, Section } from "@/features/landing/components/sections
 
 import "./security-orbit.css"
 
-/** Güvenlik ve KVKK (KT, ADR-090 Ek 4): ortada kalp gibi atan küre, kesik çizgili yörüngede altı ikonlu düğüm ve
- * yanlarında maddeler; 1280 px altında küre üstte, maddeler liste (tablette iki, telefonda tek sütun). Küre ve yörünge dekoratif (`figure` değil); hareketler
+/** Güvenlik ve KVKK (KT, ADR-090 Ek 4 / Ek 5): ortada kalp gibi atan küre, kesik çizgili tam çember yörüngede altı
+ * ikonlu düğüm ve yanlarında maddeler, başlık sol üstte; 1280 px altında başlık ve küre üstte, maddeler liste (tablette
+ * iki, telefonda tek sütun). Küre ve yörünge dekoratif (`figure` değil); hareketler
  * CSS, azaltılmış harekette durur. */
 export function SecuritySection() {
   const { t } = useTranslation()
   return (
     <Section id="security" labelledBy="security-title" className="lp-tone-navy">
-      <Eyebrow>{t("Güvenlik ve KVKK")}</Eyebrow>
-      <h2 id="security-title" className="lp-h2 lp-orbit-title">
-        {t("Veriniz binadan çıkmaz.")}
-      </h2>
       <div className="lp-orbit">
+        <div className="lp-orbit-head">
+          <Eyebrow>{t("Güvenlik ve KVKK")}</Eyebrow>
+          <h2 id="security-title" className="lp-h2 lp-orbit-title">
+            {t("Veriniz binadan çıkmaz.")}
+          </h2>
+        </div>
         <div aria-hidden className="lp-orbit-ring" />
         <div aria-hidden className="lp-orb">
           <span className="lp-orb-glow-ring" />

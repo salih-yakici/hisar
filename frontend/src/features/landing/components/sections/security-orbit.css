@@ -1,7 +1,12 @@
-/* Güvenlik ve KVKK yörüngesi (KT, ADR-090 Ek 4). 1280 px ve üstünde küre ortada, düğümler elips yörüngede (yatay 199 px,
-   dikey 300 px yarıçap); altında küre üstte, maddeler liste (tablette iki, telefonda tek sütun). Hareketler azaltılmış harekette durur. */
+/* Güvenlik ve KVKK yörüngesi (KT, ADR-090 Ek 4 / Ek 5). 1280 px ve üstünde küre ortada, altı düğüm tam çember yörüngede
+   (altıgen köşeleri; yarıçap --r: 1280–1439 px 300, ≥1440 px 360), başlık sol üstte; ölçüler özel özelliklerle
+   (--r, --node, --orb, --text), kırılımda yalnızca onlar değişir. Altında küre üstte, maddeler liste (tablette iki,
+   telefonda tek sütun). İkonlarda lime ayrıntı lucide ikon sınıfıyla. Hareketler azaltılmış harekette durur. */
 /* Bileşen katmanında (sections.css gibi): Tailwind yardımcı sınıfları bunları ezebilir. */
 @layer components {
+  .lp-orbit-head {
+    margin-bottom: 40px;
+  }
   .lp-orbit-title {
     margin-top: 14px;
     max-width: 460px;
@@ -11,7 +16,6 @@
   }
   .lp-orbit {
     position: relative;
-    margin-top: 40px;
   }
   .lp-orbit-ring {
     display: none;
@@ -99,6 +103,18 @@
       0 0 0 8px rgb(6 24 39 / 0.9),
       0 0 30px -6px rgb(8 209 209 / 0.5);
   }
+  /* Lime ayrıntı: her ikonun bir alt öğesi (kurulu lucide-react düğüm sırası; sınıf paketin kendi lucide-<ad>'ı) */
+  .lp-orbit-node .lucide-server line,
+  .lp-orbit-node .lucide-database path:last-child,
+  .lp-orbit-node .lucide-eye-off path:last-child,
+  .lp-orbit-node .lucide-venetian-mask path:nth-child(odd),
+  .lp-orbit-node .lucide-clipboard-check path:last-child {
+    stroke: #c6ff3a;
+  }
+  .lp-orbit-node .lucide-key-round circle {
+    stroke: #c6ff3a;
+    fill: #c6ff3a;
+  }
 
   @media (min-width: 640px) {
     .lp-orbit-list {
@@ -108,25 +124,46 @@
 
   @media (min-width: 1280px) {
     .lp-orbit {
-      height: 1000px;
-      margin-top: 0;
+      --r: 300px;
+      --node: 96px;
+      --orb: 300px;
+      --text: 260px;
+      height: calc(2 * var(--r) + 380px);
+    }
+    .lp-orbit::before {
+      content: "";
+      position: absolute;
+      left: calc(50% - 400px);
+      top: calc(50% - 300px);
+      width: 800px;
+      height: 600px;
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(closest-side, rgb(123 47 247 / 0.16), transparent);
+    }
+    .lp-orbit-head {
+      position: absolute;
+      left: 0;
+      top: 0;
+      max-width: 340px;
+      margin: 0;
     }
     .lp-orbit-ring {
       display: block;
       position: absolute;
-      left: calc(50% - 199px);
-      top: calc(50% - 300px);
-      width: 398px;
-      height: 600px;
+      left: calc(50% - var(--r));
+      top: calc(50% - var(--r));
+      width: calc(2 * var(--r));
+      height: calc(2 * var(--r));
       border-radius: 50%;
       border: 1.5px dashed rgb(8 209 209 / 0.38);
     }
     .lp-orb {
       position: absolute;
-      left: calc(50% - 160px);
-      top: calc(50% - 160px);
-      width: 320px;
-      height: 320px;
+      left: calc(50% - var(--orb) / 2);
+      top: calc(50% - var(--orb) / 2);
+      width: var(--orb);
+      height: var(--orb);
       margin: 0;
     }
     .lp-orbit-list {
@@ -134,13 +171,17 @@
     }
     .lp-orbit-item {
       position: absolute;
-      width: 380px;
+      gap: 14px;
+      width: calc(var(--node) + 14px + var(--text));
     }
     .lp-orbit-node {
-      width: 100px;
-      height: 100px;
+      width: var(--node);
+      height: var(--node);
+      box-shadow:
+        0 0 0 10px rgb(6 24 39 / 0.9),
+        0 0 30px -6px rgb(8 209 209 / 0.5);
     }
-    /* Üst ve alt: düğüm ortada, metin dışa doğru */
+    /* Üst ve alt: düğüm çemberin üstünde / altında, metin dışa doğru, ortalı */
     .lp-orbit-item.p1,
     .lp-orbit-item.p4 {
       left: calc(50% - 200px);
@@ -150,30 +191,39 @@
     }
     .lp-orbit-item.p1 {
       flex-direction: column-reverse;
-      bottom: calc(50% + 250px);
+      bottom: calc(50% + var(--r) - var(--node) / 2);
     }
     .lp-orbit-item.p4 {
       flex-direction: column;
-      top: calc(50% + 250px);
+      top: calc(50% + var(--r) - var(--node) / 2);
     }
-    /* Sağ: düğüm solda; sol: düğüm sağda, metin sağa yaslı */
+    /* Yanlar: düğüm merkezi (±0,866 r, ±0,5 r); sağda metin düğümün sağında, solda solunda ve sağa yaslı */
     .lp-orbit-item.p2,
     .lp-orbit-item.p3 {
-      left: calc(50% + 149px);
+      left: calc(50% + 0.866 * var(--r) - var(--node) / 2);
     }
     .lp-orbit-item.p5,
     .lp-orbit-item.p6 {
-      right: calc(50% + 149px);
+      right: calc(50% + 0.866 * var(--r) - var(--node) / 2);
       flex-direction: row-reverse;
       text-align: right;
     }
     .lp-orbit-item.p2,
     .lp-orbit-item.p6 {
-      top: calc(50% - 200px);
+      top: calc(50% - 0.5 * var(--r) - var(--node) / 2);
     }
     .lp-orbit-item.p3,
     .lp-orbit-item.p5 {
-      top: calc(50% + 100px);
+      top: calc(50% + 0.5 * var(--r) - var(--node) / 2);
+    }
+  }
+
+  @media (min-width: 1440px) {
+    .lp-orbit {
+      --r: 360px;
+      --node: 108px;
+      --orb: 360px;
+      --text: 300px;
     }
   }
 
