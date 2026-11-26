@@ -34,7 +34,8 @@ from pipecat.workers.runner import WorkerRunner
 from agent.clients import HisarClient, HisarError
 from agent.config import Settings
 from agent.services import CallStats, DenoiseFilter, Fillers, HisarAgent, HisarSTT, HisarTTS
-from agent.speaker import Embedder, SpeakerGate, SpeakerParams, SpeakerStats, load_speaker_model, workers
+from agent.speaker import SpeakerGate, SpeakerParams
+from agent.speaker_model import Embedder, GateObserver, SpeakerStats, load_speaker_model, workers
 
 TICKET_PREFIX = "vt:"
 COUNTER_PREFIX = "vc:"
@@ -204,7 +205,11 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
     embedder = await load_speaker_model(settings.speaker_model) if ticket.speaker else None
     speaker_stats = SpeakerStats() if embedder is not None else None
     pipeline, user_agg, agent = build_pipeline(transport, ticket, client, stats, settings, embedder, speaker_stats)
-    worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=observers(stats), params=PipelineParams(
+    gate = next((p for p in pipeline.processors if isinstance(p, SpeakerGate)), None)
+    watch = observers(stats)
+    if gate is not None:                        # gözlemciler VAD karelerini kapının çıkışında görür (KV)
+        watch = [GateObserver(o, gate) for o in watch]
+    worker = PipelineWorker(pipeline, idle_timeout_secs=None, observers=watch, params=PipelineParams(
         audio_in_sample_rate=settings.sample_rate_in, audio_out_sample_rate=settings.sample_rate_out,
         enable_metrics=True))
     runner = WorkerRunner(handle_sigint=False)
@@ -247,10 +252,16 @@ async def run_call(websocket, ticket: Ticket, settings: Settings, http: httpx.As
         await runner.run()
     finally:
         timer.cancel()
+    return await finish_call(client, ticket, stats, speaker_stats, started, reason["value"])
+
+
+async def finish_call(client: HisarClient, ticket: Ticket, stats: CallStats, speaker_stats: SpeakerStats | None,
+                      started: float, reason: str) -> dict:
+    """Görüşme kaydı (voice-service) ve konuşmacı doğrulamanın ayrı log satırı; sayaçlar kayda gitmez (KV)."""
     summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
-               "end_reason": reason["value"], "checklist": list(ticket.checklist), **stats.summary()}
+               "end_reason": reason, "checklist": list(ticket.checklist), **stats.summary()}
     await record(client, summary)
-    if speaker_stats is not None:               # içeriksiz sayaçlar; görüşme kaydına gitmez (KV)
+    if speaker_stats is not None:
         logger.info(speaker_stats.line())
     return summary
 

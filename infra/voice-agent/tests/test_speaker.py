@@ -22,10 +22,11 @@ from pipecat.processors.frame_processor import FrameDirection
 from pipecat.tests.utils import QueuedFrameProcessor
 from pipecat.workers.runner import WorkerRunner
 
-from agent import speaker
+from agent import speaker_model
 from agent.services import CallStats
-from agent.session import parse_ticket
-from agent.speaker import SpeakerGate, SpeakerParams, SpeakerStats, load_speaker_model
+from agent.session import finish_call, parse_ticket
+from agent.speaker import SpeakerGate, SpeakerParams
+from agent.speaker_model import SpeakerStats, load_speaker_model
 
 RATE = 16_000
 USER, OTHER = 1000, 3000                    # genlik = konuşmacı kimliği
@@ -37,14 +38,13 @@ class FakeEmbedder:
     """Örneklerin baskın genliği → tek sıcak iz (aynı kişi 1, farklı kişi 0 benzerlik)."""
     dim = 8
 
-    def __init__(self, delay: asyncio.Event | None = None, fail: bool = False):
+    def __init__(self, delay: threading.Event | None = None, fail: bool = False):
         self.calls, self.delay, self.fail = 0, delay, fail
 
     def embed(self, samples, sample_rate):
         self.calls += 1
         if self.delay is not None:
-            while not self.delay.is_set():           # iş parçacığında: olay kurulana kadar bekle
-                pass
+            self.delay.wait(5)                        # iş parçacığında: olay kurulana kadar (en çok 5 sn)
         if self.fail:
             raise RuntimeError("onnx")
         values = np.abs(np.round(samples * 32768)).astype(int)
@@ -191,9 +191,9 @@ async def test_reject_streak_turns_gate_passive_and_zero_never_does():
 
 @pytest.fixture
 def fresh_model(monkeypatch):
-    monkeypatch.setattr(speaker, "_loaded", False)
-    monkeypatch.setattr(speaker, "_model", None)
-    monkeypatch.setattr(speaker, "_model_lock", asyncio.Lock())
+    monkeypatch.setattr(speaker_model, "_loaded", False)
+    monkeypatch.setattr(speaker_model, "_model", None)
+    monkeypatch.setattr(speaker_model, "_model_lock", asyncio.Lock())
 
 
 async def test_model_load_failure_is_kept_and_warned_once(fresh_model):
@@ -239,17 +239,38 @@ async def test_compute_error_turns_gate_passive_and_releases_held_frames():
     assert seen.count("voice.speaker_failed") == 1
 
 
+class RecordingManager:
+    """Gerçek sherpa-onnx yöneticisi; `remove` çağrıları kaydedilir."""
+
+    def __init__(self):
+        self.inner, self.removed = speaker_model.new_manager(FakeEmbedder.dim), []
+
+    def add(self, name, embedding):
+        return self.inner.add(name, embedding)
+
+    def score(self, name, embedding):
+        return self.inner.score(name, embedding)
+
+    def remove(self, name):
+        self.removed.append(name)
+        return self.inner.remove(name)
+
+
 async def test_end_during_compute_then_audio_and_cleanup_without_end():
     release = threading.Event()
-    emb = FakeEmbedder()
-    g, stats = gate(emb)
+    emb, manager, seen = FakeEmbedder(), RecordingManager(), {}
+    stats = SpeakerStats()
+    g = SpeakerGate(emb, PARAMS, stats, asyncio.Semaphore(2), manager=manager)
     try:
         out = await drive(g, [*ENROLL, lambda: setattr(emb, "delay", release), *audio(USER, 10),
-                              VADUserStartedSpeakingFrame(start_secs=0.2), *audio(USER, 16), 0.02, EndFrame(),
+                              VADUserStartedSpeakingFrame(start_secs=0.2), *audio(USER, 16), 0.02,
+                              lambda: seen.setdefault("task", g._job.task if g._job else None), EndFrame(),
                               *audio(USER, 3), VADUserStoppedSpeakingFrame()], end=False)
     finally:
         release.set()
-    assert g.closed and g._manager is None and g._held == [] and g._task is None
+    assert seen["task"] is not None and seen["task"].cancelled()          # süren hesap iptal edildi
+    assert "user" in manager.removed and g._manager is None and g._held == []
+    assert stats.accepted == 0                                             # geciken sonuç uygulanmadı
     assert kinds(out) == ["VADUserStartedSpeakingFrame", "VADUserStoppedSpeakingFrame"]   # yalnızca kayıt parçası
     g2, _ = gate()
     await g2.cleanup()                                         # EndFrame / CancelFrame gelmeden: hata yok
@@ -287,8 +308,38 @@ def test_stats_line_has_counts_and_ten_bins_only():
     assert s.scores == [1, 0, 0, 2, 0, 0, 0, 0, 0, 2] and sum(s.scores) == 5
     assert line.startswith("voice.speaker ") and "scores=[1, 0, 0, 2, 0, 0, 0, 0, 0, 2]" in line
     assert "compute_ms_avg=10 compute_ms_max=12" in line
-    summary = CallStats().summary()                       # görüşme kaydı gövdesi: konuşmacı alanı yok
-    assert not any(k == "speaker" or k.startswith("speaker_") or k == "scores" for k in summary)
+
+
+async def test_finish_call_keeps_speaker_counts_out_of_the_call_record():
+    """Test 12: görüşme kaydı gövdesinde konuşmacı alanı yok; ayrı `voice.speaker` satırı JSON ve yalnızca sayaçlar."""
+    import io
+    import time
+
+    import httpx
+    from loguru import logger
+
+    import agent
+    from agent.clients import HisarClient
+    bodies = []
+
+    def handler(request):
+        bodies.append(request.content)
+        return httpx.Response(204)
+    client = HisarClient(httpx.AsyncClient(transport=httpx.MockTransport(handler)), "http://voice", "http://agent",
+                         "sk")
+    ticket = parse_ticket(json.dumps({"tenant_id": "t", "assistant": "a", "key": "k", "voice": {"voice": "ebru"}}))
+    stats = SpeakerStats(enrolled=1, accepted=2, rejected=1)
+    stats.score(0.72)
+    out = io.StringIO()
+    sink = logger.add(out, **agent.SINK_OPTIONS)
+    try:
+        await finish_call(client, ticket, CallStats(), stats, time.time(), "client_left")
+    finally:
+        logger.remove(sink)
+    body = json.loads(bodies[0])
+    assert not any(k == "speaker" or k.startswith("speaker_") or k == "scores" for k in body)
+    lines = [json.loads(x)["record"]["message"] for x in out.getvalue().splitlines()]
+    assert lines == [stats.line()] and "scores=[0, 0, 0, 0, 0, 0, 0, 1, 0, 0]" in lines[0]
 
 
 def test_ticket_speaker_is_optional_and_clamped():

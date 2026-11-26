@@ -168,7 +168,7 @@ def test_pipeline_is_built_from_pipecat_parts():
 def test_speaker_gate_sits_between_vad_and_stt_when_enabled():
     from pipecat.processors.frame_processor import FrameProcessor
 
-    from agent.speaker import SpeakerStats
+    from agent.speaker_model import SpeakerStats
 
     class Transport:
         def input(self):
