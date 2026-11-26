@@ -115,8 +115,8 @@ Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Model Hub, A
 Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
 
 - **Tema (ADR-090 Ek 4, TL 2026-11-26; KT):** sayfanın tamamı koyu — gece laciverti `#061827` zemin, buz `#F0F6FF` yazı,
-  magenta `#C91268` birincil eylem, lime `#C6FF3A` vurgu, turkuaz `#08D1D1` → magenta sahne; logo karosu Royal Blue
-  kalır; Inter; tema düğmesi yok (değerler design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca bu
+  magenta `#C91268` birincil eylem, lime `#C6FF3A` vurgu, turkuaz `#08D1D1` → magenta sahne; logo yeni
+  renklerde (ADR-090 Ek 5: gece laciverti karo, çubuklar lime / turkuaz / magenta); Inter; tema düğmesi yok (değerler design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca bu
   sayfada; sürekli döngüler CSS.
 - **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,
   **Başla** (magenta düğme; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
@@ -138,8 +138,7 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   figure'ün açıklaması taşır. Kart yok; dış görsel / video yok. Hero altında sektör satırı ("Kurumlar için, sektöre
   hazır").
 - **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
-- **Marka (TL 2026-11-12):** kamuya açık ad **Fabreon**; işaret "Katman-F" (mavi karoda soldan hizalı, kısalan üç
-  çubuk; üstteki iris), yazı Inter 600. Karşılama sayfası, portal ve operatör konsolu (kenar çubuğu, sekme başlığı
+- **Marka (TL 2026-11-12):** kamuya açık ad **Fabreon**; işaret "Katman-F" (gece laciverti, turkuaz kenarlı karoda soldan hizalı, kısalan üç çubuk; üstten alta lime, turkuaz, magenta; ADR-090 Ek 5), yazı Inter 600. Karşılama sayfası, portal ve operatör konsolu (kenar çubuğu, sekme başlığı
   "… · Fabreon", favicon, görünen metinler) ve Keycloak ekranları; teknik adlar (API başlıkları, kod, realm kimliği)
   Hisar kalır (ADR-090 ek 3).
 - **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli. Bölümler sırayla üç zemin tonu alır

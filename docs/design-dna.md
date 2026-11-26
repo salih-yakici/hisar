@@ -53,7 +53,7 @@ Karşılama sayfası ve portalın panel dışı ekranları (`AuthLayout`); her z
 | yüzey | `#062634` (ikincil `#0A2E40`) | Kart, çip, düğüm |
 | primary | Magenta `#C91268` | Birincil düğme (beyaz yazı) |
 | ring | Turkuaz `#08D1D1` | Odak halkası |
-| logo karosu | Royal Blue `#105BFF` | Fabreon işareti (portal ve Keycloak ile aynı) |
+| logo | gece laciverti karo, turkuaz kenar, çubuklar lime / turkuaz / magenta | Fabreon işareti (portal, karşılama, Keycloak, e-posta, favicon; ADR-090 Ek 5) |
 | iris-1 → iris-2 | `#08D1D1` → `#C91268` | Genel sahne ışıkları; harita mavi `#2F6BFF` → magenta |
 | hero katmanları | mavi `#2F6BFF`, mor `#7B2FF7`, magenta `#C91268`, turuncu `#F5911E` | Levhalar alttan üste, kenar ve parıltı; yüzey ortak koyu petrol |
 | iris | Lime `#C6FF3A` | Küçük vurgu: rozet, etiket noktası, eyebrow işareti |

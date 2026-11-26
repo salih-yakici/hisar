@@ -94,7 +94,7 @@ body#keycloak-bg {
   height: 2.5rem;
   flex: none;
   background: url("../img/fabreon-mark.svg") center / contain no-repeat;
-  filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
+  filter: drop-shadow(0 6px 18px rgb(8 209 209 / 0.35));
 }
 
 /* Kart: cam yüzey, ince açık kenar, üst kenarda iris ışığı */
