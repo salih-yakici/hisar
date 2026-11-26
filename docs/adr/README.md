@@ -3840,6 +3840,8 @@ kalitesi ve koruma riski).
   görüşme kaydına yazılmaz. Logda yalnızca içeriksiz sayaçlar ve görüşme başına 10 dilimlik puan sayımı (kalıcı
   tanı ölçüsü, eşik ayarı için; parça başına puan ve zaman yok); bu satır görüşme kaydına gitmez.
 - **Bedel:** etkin durumda kesme `window_ms` kadar gecikir; kullanıcı susunca ilk ses bütçesi değişmez.
+- **Sınır:** VAD kararından önceki ≤ `start_secs` ses STT'nin ön tamponuna girer; reddedilen parçadan hemen sonra (1 sn
+  içinde) kabul edilen parçanın başına bir hece kadar eklenebilir.
 - **Reddedilenler:** ses filtresi (`BaseAudioFilter`; parça bağlamı yok) · kullanıcı susturma stratejisi (STT'yi
   durdurmaz) · tur başlangıç stratejisi + STT'de ikinci denetim (arka plan sesi STT'ye gider, iki karar boş tur
   üretir) · Krisp / ai-coustics (ticari SDK, yığında yok) · pyannote / SpeechBrain (torch, yığında yok) · WeSpeaker
