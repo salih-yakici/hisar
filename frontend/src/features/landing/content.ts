@@ -150,16 +150,15 @@ export const CATALOG: { tier: string; note: string; groups: { title: string; too
   },
 ]
 
-/** Marketplace: sektöre göre hazır çözümler (yol haritasında). Ton kartın rengidir; değeri `solutions.css`'te (S2). */
-export const SOLUTIONS: { sector: string; name: string; icon: LucideIcon; tone: SolutionTone }[] = [
-  { sector: k("Bankacılık"), name: k("Kredi başvurusu ön inceleme"), icon: LandmarkIcon, tone: "teal" },
-  { sector: k("Sigorta"), name: k("Hasar dosyası özeti"), icon: ShieldCheckIcon, tone: "lime" },
-  { sector: k("Kamu"), name: k("Mevzuat ve resmî yazışma"), icon: FileTextIcon, tone: "violet" },
-  { sector: k("Üretim"), name: k("Bakım ve arıza bilgisi"), icon: CogIcon, tone: "orange" },
-  { sector: k("Perakende"), name: k("Müşteri talebi yönlendirme"), icon: ShoppingBagIcon, tone: "magenta" },
-  { sector: k("Enerji"), name: k("Saha raporu ve iş emri"), icon: ZapIcon, tone: "blue" },
+/** Marketplace: sektöre göre hazır çözümler (yol haritasında). Kartlar tek tonda; sektörü ikon taşır (ADR-090 Ek 5). */
+export const SOLUTIONS: { sector: string; name: string; icon: LucideIcon }[] = [
+  { sector: k("Bankacılık"), name: k("Kredi başvurusu ön inceleme"), icon: LandmarkIcon },
+  { sector: k("Sigorta"), name: k("Hasar dosyası özeti"), icon: ShieldCheckIcon },
+  { sector: k("Kamu"), name: k("Mevzuat ve resmî yazışma"), icon: FileTextIcon },
+  { sector: k("Üretim"), name: k("Bakım ve arıza bilgisi"), icon: CogIcon },
+  { sector: k("Perakende"), name: k("Müşteri talebi yönlendirme"), icon: ShoppingBagIcon },
+  { sector: k("Enerji"), name: k("Saha raporu ve iş emri"), icon: ZapIcon },
 ]
-export type SolutionTone = "teal" | "lime" | "violet" | "orange" | "magenta" | "blue"
 export const SOLUTION_POINTS = [
   { title: k("Onaylı"), body: k("Her çözüm güvenlik ve KVKK incelemesinden geçer.") },
   { title: k("Hazır"), body: k("Birkaç tıkla kurumunuza eklenir, günler içinde devrede.") },

@@ -10,7 +10,7 @@
   }
   .lp-sol {
     --sol: #08d1d1;
-    --sol-ink: #08d1d1;
+    --sol-ink: var(--lp-label);
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -18,7 +18,7 @@
     padding: 28px;
     border-radius: 20px;
     border: 1px solid rgb(240 246 255 / 0.12);
-    background: linear-gradient(160deg, color-mix(in oklab, var(--sol) 18%, transparent), rgb(6 38 52 / 0.85) 55%);
+    background: linear-gradient(160deg, color-mix(in oklab, var(--sol) 8%, transparent), rgb(6 38 52 / 0.85) 55%);
   }
   .lp-sol-sector {
     display: inline-flex;
@@ -39,30 +39,6 @@
     color: var(--sol-ink);
     background: color-mix(in oklab, var(--sol) 12%, transparent);
     border: 1px solid color-mix(in oklab, var(--sol-ink) 45%, transparent);
-  }
-  .lp-sol-teal {
-    --sol: #08d1d1;
-    --sol-ink: #08d1d1;
-  }
-  .lp-sol-lime {
-    --sol: #c6ff3a;
-    --sol-ink: #c6ff3a;
-  }
-  .lp-sol-violet {
-    --sol: #7b2ff7;
-    --sol-ink: #b9a4ff;
-  }
-  .lp-sol-orange {
-    --sol: #f5911e;
-    --sol-ink: #f5b15e;
-  }
-  .lp-sol-magenta {
-    --sol: #c91268;
-    --sol-ink: #ff7ab6;
-  }
-  .lp-sol-blue {
-    --sol: #2f6bff;
-    --sol-ink: #8fb2ff;
   }
 
   @media (min-width: 640px) {

@@ -1,4 +1,3 @@
-import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import { SOLUTIONS, SOLUTION_POINTS } from "@/features/landing/content"
@@ -6,8 +5,8 @@ import { Reveal, Section, SectionHead, SoonBadge } from "@/features/landing/comp
 
 import "./solutions.css"
 
-/** Marketplace (KT, ADR-090 Ek 4): sektör başına ayrı, okunur kart — ikon, sektör adı, çözüm adı; kart tonu
- * `lp-sol-<ton>` (renk `solutions.css`'te). Kartlar görünüme girince sırayla yükselir; azaltılmış harekette durağan. */
+/** Marketplace (KT, ADR-090 Ek 4 / Ek 5): sektör başına ayrı, okunur kart — ikon, sektör adı, çözüm adı; kartlar tek
+ * turkuaz tonda, sektörü ikon taşır (renk `solutions.css`'te). Kartlar görünüme girince sırayla yükselir; azaltılmış harekette durağan. */
 export function SolutionsSection() {
   const { t } = useTranslation()
   return (
@@ -36,7 +35,7 @@ export function SolutionsSection() {
       </div>
       <ul className="lp-sol-grid">
         {SOLUTIONS.map((s, n) => (
-          <Reveal as="li" key={s.sector} delay={0.05 * n} className={cn("lp-sol", `lp-sol-${s.tone}`)}>
+          <Reveal as="li" key={s.sector} delay={0.05 * n} className="lp-sol">
             <span className="lp-sol-sector">
               <span aria-hidden className="lp-sol-icon">
                 <s.icon className="size-[22px]" strokeWidth={1.7} />

@@ -44,7 +44,7 @@ export function VisionSection() {
             transition={{ duration: 0.7, delay: i * 0.15, ease: EASE }}
           >
             <span aria-hidden className="lp-rail-dot" />
-            <span className="font-mono text-[12.5px] text-[var(--iris)]">0{i + 1}</span>
+            <span className="font-mono text-[12.5px] text-(--lp-label)">0{i + 1}</span>
             <h3 className="text-[22px] font-medium tracking-[-0.01em]">{t(p.title)}</h3>
             <p className="max-w-[340px] text-card-title leading-relaxed text-(--lp-ink-6)">{t(p.body)}</p>
           </motion.li>
@@ -84,7 +84,7 @@ export function PlatformSection() {
         </Reveal>
         <Reveal className="lp-gb" delay={0.15}>
           <div className="in lp-glow-violet-corner flex flex-col gap-5 p-6">
-            <h3 className="text-[12.5px] tracking-[0.1em] text-[var(--iris)] uppercase">
+            <h3 className="text-[12.5px] tracking-[0.1em] text-(--lp-label) uppercase">
               {t("Fabreon: GPU'dan agent'a hepsi bir arada")}
             </h3>
             <ul className="grid gap-0.5 overflow-hidden rounded-2xl sm:grid-cols-2">

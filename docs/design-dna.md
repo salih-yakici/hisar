@@ -51,13 +51,14 @@ Karşılama sayfası ve portalın panel dışı ekranları (`AuthLayout`); her z
 |---|---|---|
 | background | Gece `#061827` (geçiş `#061827 → #05324F → #071828`) | Sayfa ve hero zemini |
 | yüzey | `#062634` (ikincil `#0A2E40`) | Kart, çip, düğüm |
-| primary | Magenta `#C91268` | Birincil düğme (beyaz yazı) |
+| primary | Magenta `#C91268` | Birincil eylem (beyaz yazı) ve marka işaretleri (logo çubuğu, geçiş çizgileri, hero / küre); düz metin ve kart zemininde yok |
 | ring | Turkuaz `#08D1D1` | Odak halkası |
 | logo | gece laciverti karo, turkuaz kenar, çubuklar lime / turkuaz / magenta | Fabreon işareti (portal, karşılama, Keycloak, e-posta, favicon; ADR-090 Ek 5) |
 | iris-1 → iris-2 | `#08D1D1` → `#C91268` | Genel sahne ışıkları; harita mavi `#2F6BFF` → magenta |
 | hero katmanları | mavi `#2F6BFF`, mor `#7B2FF7`, magenta `#C91268`, turuncu `#F5911E` | Levhalar alttan üste, kenar ve parıltı; yüzey ortak koyu petrol |
-| iris | Lime `#C6FF3A` | Küçük vurgu: rozet, etiket noktası, eyebrow işareti |
-| bölüm tonları | turkuaz · mor · lacivert | Bölüm zeminleri sırayla, aralarında kavisli ışık çizgisi |
+| iris | Lime `#C6FF3A` | Yalnızca küçük işaret: eyebrow noktası, onay, rozet, nabız |
+| label | Açık turkuaz `#7FE6E6` | Metin vurgusu: eyebrow yazısı, küçük başlık, mono etiket (`--lp-label`) |
+| bölüm tonları | turkuaz · mor · lacivert (yarı yoğunluk) | Bölüm zeminleri sırayla, aralarında kavisli ışık çizgisi |
 | cam yüzey | `rgb(6 38 52 / .45)` + `rgb(240 246 255 / .14)` kenar + bulanıklık | Çip, ikincil düğme |
 
 Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 ağırlık, sağa doğru beyazdan turkuaza solan

@@ -29,6 +29,8 @@
   --iris-1: #08d1d1;
   --iris-2: #c91268;
   --iris: #c6ff3a;
+  /* Metin vurgusu (eyebrow yazısı, küçük başlık, mono etiket); lime yalnızca küçük işarette (ADR-090 Ek 5) */
+  --lp-label: #7fe6e6;
   --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 20px 50px -20px rgb(0 0 0 / 0.6), 0 0 40px -16px rgb(8 209 209 / 0.35);
   font-family:

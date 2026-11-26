@@ -34,7 +34,7 @@
     font-weight: 500;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--iris);
+    color: var(--lp-label);
   }
   .lp-eyebrow::before {
     content: "";
@@ -134,7 +134,7 @@
   }
   .lp-pill b {
     font-weight: 600;
-    color: var(--iris);
+    color: var(--lp-label);
   }
   .lp-pill.plain {
     border-color: rgb(255 255 255 / 0.18);

@@ -10,7 +10,7 @@
   .lp-orbit-title {
     margin-top: 14px;
     max-width: 460px;
-    background: linear-gradient(90deg, #f0f6ff 30%, #08d1d1 70%, #c6ff3a);
+    background: linear-gradient(90deg, #f0f6ff 45%, #08d1d1);
     background-clip: text;
     color: transparent;
   }

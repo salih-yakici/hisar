@@ -155,7 +155,7 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
     İş planına ait kaldıraç adımları sayfada yok (TL 2026-11-12).
   - **Araç kataloğu** karşılıklı kayan şeritlerde (kademe başına), fiyat notu altta → **kod örneği** (penceresi ve
     akan, kaynak numaralı cevap balonu; yerelde de üretim adresi) → **marketplace** sektör kartları ("Yakında"; sektör
-    başına ayrı kart — ikon, sektör adı, çözüm başlığı, kendi tonu; masaüstü 3×2, tablet 2, telefon 1 sütun) →
+    başına ayrı kart — ikon, sektör adı, çözüm başlığı; tek turkuaz ton, sektörü ikon taşır (ADR-090 Ek 5); masaüstü 3×2, tablet 2, telefon 1 sütun) →
     **güvenlik** yörüngesi ("Veriniz binadan çıkmaz."; ortada kalp gibi atan küre, kesik çizgili tam çember
     yörüngede altıgen köşelerinde altı ikonlu madde, başlık sol üstte; yarıçap 1280–1439 px 300, ≥1440 px 360; ikonlarda
     lime ayrıntı (ADR-090 Ek 5); 1280 px altında başlık ve küre üstte, maddeler iki — telefonda tek — sütun liste; azaltılmış harekette durur) →

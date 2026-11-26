@@ -56,13 +56,15 @@ describe("karşılama: sektör kartları (KT)", () => {
       "Müşteri talebi yönlendirme",
       "Saha raporu ve iş emri",
     ])
-    expect(cards.map((li) => [...li.classList].find((c) => c.startsWith("lp-sol-")))).toEqual([
-      "lp-sol-teal",
-      "lp-sol-lime",
-      "lp-sol-violet",
-      "lp-sol-orange",
-      "lp-sol-magenta",
-      "lp-sol-blue",
+    // Tek ton: sektörü ikon ve sektör adı taşır (ADR-090 Ek 5)
+    for (const li of cards) expect((li as HTMLElement).querySelector(".lp-sol-icon svg")).not.toBeNull()
+    expect(cards.map((li) => (li as HTMLElement).querySelector(".lp-sol-sector")?.textContent)).toEqual([
+      "Bankacılık",
+      "Sigorta",
+      "Kamu",
+      "Üretim",
+      "Perakende",
+      "Enerji",
     ])
     expect(within(cards[0] as HTMLElement).getByText("Bankacılık")).toBeInTheDocument()
   })

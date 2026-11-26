@@ -42,7 +42,7 @@ function InferenceViz() {
     <div className="flex h-full flex-col justify-end gap-1.5 font-mono text-[12.5px] text-(--lp-ink-4)">
       <span className="text-(--lp-ink-9)">POST /v1/chat/completions</span>
       <span className="lp-type w-full">
-        <span className="text-[var(--iris)]">data:</span> {`{"delta":"${t("Yıllık izniniz 14 gün…")}"}`}
+        <span className="text-(--lp-label)">data:</span> {`{"delta":"${t("Yıllık izniniz 14 gün…")}"}`}
       </span>
     </div>
   )

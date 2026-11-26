@@ -31,7 +31,7 @@ function LayerStack() {
         >
           <div className={cn("lp-st-plate", l.hub && "hub")} style={{ animationDelay: `${-i * 0.6}s` }} />
           <span className="lp-st-tag">
-            <span className={l.hub ? "text-white" : "text-[var(--iris)]"}>
+            <span className={l.hub ? "text-white" : "text-(--lp-label)"}>
               {l.n} {t(l.title)}
             </span>
             <span className="hidden text-2xs tracking-[0.04em] text-subtle normal-case sm:inline">{t(l.note)}</span>
@@ -157,7 +157,7 @@ function AgentFlow() {
         <ol className="text-label text-(--lp-ink-4)">
           <li className="absolute -translate-1/2" style={at(tx, ty)}>
             <span className={cn(box, "h-16 w-[92px] flex-col gap-0.5 rounded-2xl")}>
-              <span className="font-mono text-2xs text-[var(--iris)]">08:00</span>
+              <span className="font-mono text-2xs text-(--lp-label)">08:00</span>
               <span className="text-xs">{t("her gün")}</span>
             </span>
             <span className={label}>
@@ -235,7 +235,7 @@ export function AgentsSection() {
               className="absolute -top-8 -right-8 size-[120px] rounded-full opacity-45 blur-[30px]"
               style={{ background: TEMPLATE_GLOW[i] }}
             />
-            <span className="text-[11.5px] tracking-[0.1em] text-[var(--iris)] uppercase">{t(tp.dept)}</span>
+            <span className="text-[11.5px] tracking-[0.1em] text-(--lp-label) uppercase">{t(tp.dept)}</span>
             <span className="mt-auto text-[19px] font-medium">{t(tp.name)}</span>
             <SoonBadge soon={tp.soon} className="self-start" />
           </Reveal>

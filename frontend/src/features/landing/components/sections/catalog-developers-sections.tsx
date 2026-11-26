@@ -38,7 +38,7 @@ export function CatalogSection() {
                   className="inline-flex h-[52px] items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.035] px-[22px] whitespace-nowrap"
                 >
                   <span className="text-[15.5px] font-medium">{i.n}</span>
-                  <span className="text-xs text-[var(--iris)]">{t(i.g)}</span>
+                  <span className="text-xs text-(--lp-label)">{t(i.g)}</span>
                 </li>
               ))}
             </ul>
