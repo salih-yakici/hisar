@@ -64,9 +64,8 @@ Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 
 metin. Bölüm bileşenlerinin renkleri de landing CSS dosyalarında (`hero/*.css`, `sections/*.css`; `--lp-ink-1…9`
 mürekkep ölçeği, `--lp-node`, `lp-*` sınıfları); TSX'te renk değişmezi yok (S2).
 
-Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) şimdilik önceki karşılama paletiyle kalır (Charcoal
-`#21232E`, iris birincil düğme, Katman-F işareti); KT ile değişmedi, ayrı bir planla yeni palete uyumlanır (ADR-090
-Ek 4).
+Keycloak giriş ve kayıt ekranları (`infra/keycloak/themes/hisar`) karşılamanın paletinde, her zaman koyu (ADR-090
+Ek 5): gece laciverti zemin, magenta birincil düğme, turkuaz bağlantı.
 
 ## Tipografi
 
