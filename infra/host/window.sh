@@ -3,8 +3,8 @@
 # $INFRA'da, common.sh'tan sonra. Testler (backend/tests/test_update_plan.py) sahte dc / make / docker ile çağırır.
 #
 # Sıra (PLAN_MAINTENANCE=1; PLAN_DRAIN=1 pencereyi de açar): eski imaj kimliği kayda → ön derleme (eski kod
-# çalışırken) → [kuyruk boşaltma] → durdurma → pencere içinde yedek → göç → kasa → make up-app (Traefik açılır) →
-# [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
+# çalışırken) → [kuyruk boşaltma] → durdurma → pencere içinde yedek → göç → kasa (bao-bootstrap; kasa değiştiyse
+# bao-import, host/vault.sh) → make up-app (Traefik açılır) → [zamanlamalar sürdürülür ve doğrulanır] → kayıt silinir.
 # Hata dalları: 1.–3. madde arası tag_restore (boşaltmasız) ya da drain_restore; durdurmadan itibaren
 # maintenance_restore. Devir tek deyimle (trap'siz an yok).
 DRAIN_STATE=${DRAIN_STATE:-$INFRA/.drain-state.json}
@@ -135,12 +135,7 @@ maintenance_window() {  # PLAN_MAINTENANCE=1: göçten önce bütün uygulama se
   adim "Veritabanı göçleri"
   make db-service-roles
   make migrate
-  adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
-  if has_root_token; then
-    make bao-bootstrap
-  else
-    echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
-  fi
+  vault_setup
   adim "Uygulama (yeni kod; Traefik açılır)"
   make up-app
   if [[ ${PLAN_DRAIN:-0} == 1 ]]; then

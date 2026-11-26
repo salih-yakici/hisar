@@ -94,23 +94,28 @@ make() {
   if [[ "$*" == *jobs-resume* ]]; then cat > "$INFRA/resumed"; fi
   return 0
 }
-has_root_token() { true; }
 source "@HOST@/window.sh"
+source "@HOST@/vault.sh"
+has_root_token() { [[ ${ROOT:-1} == 1 ]]; }      # vault.sh'den sonra: gerçek işlevi ROOT ile değiştirir
 """.replace("@HOST@", str(HOST)).replace("@OLD@", OLD).replace("@NEW@", NEW)
 
 
-def _window(tmp_path, body: str, **env: str) -> tuple[int, list[str], str]:
+def _window(tmp_path, body: str, *, infra: Path | None = None, **env: str) -> tuple[int, list[str], str]:
+    """`infra` verilirse koşum orada (gerçek git kurgusunda klonun infra/ dizini), yoksa tmp_path'te."""
+    infra = infra or tmp_path
     script = tmp_path / "run.sh"
     script.write_text(HARNESS + body)
     log = tmp_path / "calls.log"
     log.touch()
-    done = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=60,
-                          env={"PATH": os.environ["PATH"], "INFRA": str(tmp_path), "LOG": str(log), **env})
+    done = subprocess.run(["bash", str(script)], capture_output=True, text=True, timeout=60, cwd=infra,
+                          env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "GIT_CONFIG_NOSYSTEM": "1",
+                               "INFRA": str(infra), "LOG": str(log), **env})
     return done.returncode, log.read_text().splitlines(), done.stdout + done.stderr
 
 
-def _run(tmp_path, *, drain: bool, **env: str) -> tuple[int, list[str], str]:
-    return _window(tmp_path, f"PLAN_DRAIN={int(drain)}; PLAN_MAINTENANCE=1; maintenance_window\n", **env)
+def _run(tmp_path, *, drain: bool, vault: bool = False, **env: str) -> tuple[int, list[str], str]:
+    body = f"PLAN_DRAIN={int(drain)}; PLAN_MAINTENANCE=1; PLAN_VAULT={int(vault)}; maintenance_window\n"
+    return _window(tmp_path, body, **env)
 
 
 def _state(tmp_path) -> Path:
@@ -213,8 +218,175 @@ def test_update_script_guards_first_and_wires_the_window():
     assert "if [[ $PLAN_MAINTENANCE == 1 ]]; then" in text and "maintenance_window" in text and "window_plan" in text
     clean = text.index('dc "${ALL[@]}" down -v --remove-orphans')
     assert text.index("drain_state delete", clean) > clean            # --clean durum kaydını siler
-    for script in ("update.sh", "window.sh", "common.sh"):
+    for script in ("update.sh", "window.sh", "common.sh", "vault.sh"):
         assert subprocess.run(["bash", "-n", str(HOST / script)], capture_output=True).returncode == 0, script
+
+
+def _bare_call(lines: list[str], start: str) -> int:
+    """`start` ile başlayan tek satırın sırası; satır yalın komut olmalı (if / || / && / ! bağlamında bash errexit'i
+    kapatır, plan çıktısının çıkış kodu güvencesi düşer)."""
+    hits = [i for i, line in enumerate(lines) if start in line and not line.lstrip().startswith("#")]
+    assert len(hits) == 1, (start, hits)
+    line, previous = lines[hits[0]].strip(), lines[hits[0] - 1].rstrip()
+    assert line.startswith(start), line
+    code = line.split("  #")[0]
+    assert not re.search(r"&&|\|\||^!|^if\b|^while\b|^until\b", code), line
+    assert not previous.endswith(("\\", "&&", "||", "|")), previous
+    return hits[0]
+
+
+def test_update_script_checks_the_vault_before_pulling_and_sets_up_the_vault_before_up_app():
+    """KD: kasa değiştiyse ve kök yoksa kod çekilmeden durulur; çekilen aralık denetlenenle aynı; plan çıktısı önce
+    değişkene (eval "$(…)" çıkış kodunu yaymaz); kasa kurulumu pencere dışında da make up-app'ten önce."""
+    text = (HOST / "update.sh").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    guard = _bare_call(lines, 'incoming_vault_guard "')
+    merge = next(i for i, line in enumerate(lines) if line.strip().startswith('git -C .. merge --ff-only "$UPSTREAM"'))
+    stash = next(i for i, line in enumerate(lines) if "git -C .. stash push" in line)
+    prev = next(i for i, line in enumerate(lines) if line.strip().startswith("PREV=$(git"))
+    drain_guard = next(i for i, line in enumerate(lines) if line.strip() == "drain_state_guard")
+    assert drain_guard < guard < prev < merge and guard < stash < merge
+    assert "git -C .. pull" not in text
+    assert 'exec env GUNCELLE_PREV="$PREV"' in text
+    _bare_call(lines, 'plan=$(python3 host/affected.py "$PREV" HEAD)')
+    assert lines[_bare_call(lines, 'plan=$(python3') + 1].strip() == 'eval "$plan"'
+    vault_text = (HOST / "vault.sh").read_text(encoding="utf-8")
+    vault_lines = vault_text.splitlines()
+    for start in ("UPSTREAM=$(git -C .. rev-parse", "incoming=$(git -C .. show"):
+        _bare_call(vault_lines, start)
+    for name, body in (("update.sh", lines), ("vault.sh", vault_lines)):
+        code = [line.split("  #")[0] for line in body if not line.lstrip().startswith("#")]
+        assert not [line for line in code if re.search(r'eval\s+"\$\(', line)], name
+    assert "has_root_token()" not in text                            # tek tanım vault.sh'de
+    # Pencere dışı dal: göç → vault_setup → (plana göre) make up-app
+    outside = lines.index("else", next(i for i, line in enumerate(lines) if line.strip() == "maintenance_window"))
+    setup = next(i for i, line in enumerate(lines) if line.strip().startswith("vault_setup"))
+    assert outside < next(i for i in range(outside, len(lines)) if lines[i].strip() == "make migrate") < setup
+    assert setup < next(i for i, line in enumerate(lines) if line.strip().startswith("make up-app"))
+
+
+# --- Kasa adımları (KD; infra/host/vault.sh) — gerçek işlev, gerçek git -------------------------------------------
+GIT = ("git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main")
+RERUN = "bash ~/hisar/infra/host/update.sh --drain"
+
+
+def _g(cwd: Path, *args: str) -> str:
+    env = {"PATH": os.environ["PATH"], "HOME": str(cwd), "GIT_CONFIG_NOSYSTEM": "1"}
+    return subprocess.run([*GIT, *args], cwd=cwd, capture_output=True, text=True, check=True, env=env).stdout.strip()
+
+
+def _commit(work: Path, path: str, content: str | None) -> str:
+    """Kökene (work → origin) tek dosyalık commit; content None ise dosya silinir."""
+    target = work / path
+    if content is None:
+        _g(work, "rm", "-q", path)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content)
+        _g(work, "add", path)
+    _g(work, "commit", "-q", "-m", f"değişiklik: {path}")
+    _g(work, "push", "-q", "origin", "main")
+    return _g(work, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repos(tmp_path) -> tuple[Path, Path]:
+    """Çıplak köken + yazan kopya + sunucu klonu (upstream bağlı); affected.py depodakinin kopyası."""
+    origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
+    _g(tmp_path, "init", "-q", "--bare", str(origin))
+    _g(tmp_path, "clone", "-q", str(origin), str(work))
+    (work / "infra" / "host").mkdir(parents=True)
+    (work / "infra" / "host" / "affected.py").write_text((HOST / "affected.py").read_text(encoding="utf-8"))
+    (work / "infra" / "openbao").mkdir()
+    (work / "infra" / "openbao" / "services.toml").write_text("# ilk\n")
+    _g(work, "add", ".")
+    _g(work, "commit", "-q", "-m", "ilk")
+    _g(work, "push", "-q", "-u", "origin", "main")
+    _g(tmp_path, "clone", "-q", str(origin), str(clone))
+    return work, clone
+
+
+def _guard(tmp_path, clone: Path, **env: str) -> tuple[int, list[str], str]:
+    return _window(tmp_path, f'incoming_vault_guard "{RERUN}"\necho "UP=$UPSTREAM"\n', infra=clone / "infra", **env)
+
+
+def _untouched(clone: Path, head: str) -> None:
+    assert _g(clone, "rev-parse", "HEAD") == head and _g(clone, "status", "--porcelain") == ""
+
+
+def test_vault_change_without_root_stops_before_pulling(tmp_path, repos):
+    work, clone = repos
+    head = _g(clone, "rev-parse", "HEAD")
+    _commit(work, "infra/openbao/services.toml", "# yeni servis\n")
+    rc, calls, out = _guard(tmp_path, clone, ROOT="0")
+    assert rc != 0 and "UP=" not in out, out
+    _untouched(clone, head)
+    assert not [c for c in calls if c.startswith(("make", "dc"))]
+    assert "Kod çekilmedi." in out and "Hiçbir servis değişmedi." in out
+    steps = [out.index("make bao-root "), out.index(f"3) {RERUN}\n"), out.index("make bao-root-revoke")]
+    assert steps == sorted(steps) and "--full" not in out
+
+
+def test_vault_guard_passes_with_root_or_without_vault_change(tmp_path, repos):
+    work, clone = repos
+    head = _g(clone, "rev-parse", "HEAD")
+    upstream = _commit(work, "infra/openbao/services.toml", "# yeni servis\n")
+    rc, _, out = _guard(tmp_path, clone, ROOT="1")
+    assert rc == 0 and f"UP={upstream}" in out, out
+    _untouched(clone, head)                                         # guard çekmez; çekme update.sh'te merge ile
+    upstream = _commit(work, "docs/x.md", "belge\n")
+    _g(clone, "fetch", "-q")
+    _g(clone, "merge", "-q", "--ff-only", "@{u}~1")                 # kasa değişikliği alınmış, kalan yalnızca belge
+    rc, _, out = _guard(tmp_path, clone, ROOT="0")
+    assert rc == 0 and f"UP={upstream}" in out, out                 # gereksiz durma yok
+
+
+@pytest.mark.parametrize("broken", [None, "def (:\n"], ids=["deleted", "syntax_error"])
+def test_broken_incoming_plan_stops_before_pulling(tmp_path, repos, broken):
+    work, clone = repos
+    head = _g(clone, "rev-parse", "HEAD")
+    _commit(work, "infra/host/affected.py", broken)
+    for root in ("0", "1"):
+        rc, calls, out = _guard(tmp_path, clone, ROOT=root)
+        assert rc != 0 and "UP=" not in out, out
+        _untouched(clone, head)
+        assert not [c for c in calls if c.startswith(("make", "dc"))]
+
+
+@pytest.mark.parametrize("root", ["0", "1"])
+def test_require_root_reads_plan_without_default(tmp_path, root):
+    rc, _, out = _window(tmp_path, f'require_root_for_vault "{RERUN}"\necho "geçti"\n', ROOT=root)
+    assert rc != 0 and "geçti" not in out and "PLAN_VAULT" in out, out
+
+
+@pytest.mark.parametrize("window", [True, False], ids=["inside_window", "outside_window"])
+def test_vault_setup_imports_after_bootstrap_before_up_app(tmp_path, window):
+    def calls_for(vault: bool, root: str) -> list[str]:
+        if window:
+            rc, calls, out = _run(tmp_path, drain=False, vault=vault, ROOT=root)
+        else:
+            rc, calls, out = _window(tmp_path, f"PLAN_VAULT={int(vault)}; vault_setup; make up-app\n", ROOT=root)
+        assert rc == 0, out
+        (tmp_path / "calls.log").write_text("")
+        (tmp_path / "built").unlink(missing_ok=True)
+        return calls
+    calls = calls_for(True, "1")
+    assert calls.index("make bao-bootstrap") < calls.index("make bao-import") < calls.index("make up-app")
+    calls = calls_for(False, "1")
+    assert "make bao-bootstrap" in calls and "make bao-import" not in calls
+    calls = calls_for(False, "0")
+    assert not {"make bao-bootstrap", "make bao-import"} & set(calls) and "make up-app" in calls
+
+
+def test_second_stage_guard_keeps_prev(tmp_path):
+    """update.sh'teki 2. aşama satırı olduğu gibi koşar: kod çekilmiştir, yeniden koşu komutu PREV'i taşır."""
+    line = next(line.strip() for line in (HOST / "update.sh").read_text(encoding="utf-8").splitlines()
+                if line.strip().startswith("require_root_for_vault "))
+    body = f"set -- --drain; PREV=abc1234; STAMP=20261126-0900; PLAN_VAULT=1\n{line}\n"
+    rc, calls, out = _window(tmp_path, body, ROOT="0")
+    assert rc != 0 and calls == [], out
+    assert "3) GUNCELLE_PREV=abc1234 GUNCELLE_STAMP=20261126-0900 bash ~/hisar/infra/host/update.sh --drain" in out
+    assert "Kod çekilmedi." not in out
 
 
 def _git(*args: str) -> str:

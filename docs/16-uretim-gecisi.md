@@ -101,16 +101,19 @@ bash ~/hisar/infra/host/update.sh --clean 2>&1 | tee ~/hisar-guncelle.log    # B
 (`litellm/`, `models.toml`, model kaydını üreten `backend/modules/inference/`), kasa (`openbao/` → kurulum + uygulama;
 aşağıda), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sync`), sandbox denetimleri
 (uygulama değiştiyse). **Her güncellemede atlanmaz:** `.env` senkronu ve denetimi, yedek, çekirdek (`make up`; compose
-yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, kasa kurulumu (`bao-bootstrap`, yalnızca kök belirteci varsa), `kc-portal`,
+yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, kasa kurulumu (`bao-bootstrap`, yalnızca kök belirteci varsa; kasa değiştiyse
+ardından `bao-import`, `up-app`'ten önce), `kc-portal`,
 `kc-smtp`, `kc-sync-realms`, `guardrails-sync`, `host-firewall`, `crypto-rewrap check=1` (eski biçimde şifreli kayıt
 kalmışsa güncelleme durmaz, Sıradaki'de uyarı), kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
 kendiliğinden tam güncelleme.
 
-Sıra: `.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git pull --ff-only` → `env-sync` (eksik sırlar ve
+Sıra: kasa denetimi (`git fetch`, gelen aralığın planı; kasa değişip kök yoksa kod çekilmeden durur, aşağıda) →
+`.env` yedeği + önceki commit (geri dönüş komutu ekrana) → `git merge --ff-only` (denetlenen commit) → `env-sync` (eksik sırlar ve
 compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse sorulanlar, `SANDBOX_ENABLED` yoksa `false` →
 `check-env` → Plan → `make backup` (`--clean`'de alınamazsa `YEDEKSIZ` onayı) → (`--clean`: `SIL` onayı, bütün profillerin
 hacimleri silinir) →
-`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (plana göre `up-app` ya da
+`traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
+`bao-import`) → (plana göre `up-app` ya da
 portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync`), `guardrails-sync`,
 (plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
@@ -120,7 +123,8 @@ portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana
 da `--drain` verildiyse önce kuyruk boşaltılır (DBOS iş akışı sınıf / örnek, kuyruk ya da iş akışı adı değişince;
 boşaltma pencereyi de açar). Sıra `up`'tan sonra: ön derleme (eski kod çalışırken) → (`dc stop traefik`,
 `make jobs-drain`: zamanlamalar duraklar, kuyruk boşalana kadar en çok 30 dk) → `dc --profile app stop` → pencere
-içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → `up-app` (Traefik açılır) →
+içinde yedek → `db-service-roles` + `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse `bao-import`) →
+`up-app` (Traefik açılır) →
 (zamanlamalar sürdürülür). Pencere boyunca portal, ops, giriş sayfaları, `/v1` API ve gömülü sohbet erişilemez;
 süre derleme hariç durdurma + yedek + göç + açılış. Boşaltma süresi dolarsa (gece penceresini bekleyen toplu ses işi,
 uzun webhook yeniden denemesi) hiçbir uygulama servisi değişmeden durulur, kalan işler listelenir; pencere dışında
@@ -129,13 +133,39 @@ kalmıştır, betik hiçbir şey değiştirmeden durur (geri yükleme: docs/08 �
 `update.sh --resume-drain-state`); `--clean` siler. Ayrıntı: docs/08 › Bakım penceresi ve kuyruk boşaltma.
 
 **Kasa yapılandırması değişince (`infra/openbao/`):** kasa kurulumu kök belirteci ister; sunucuda kök iptal edilmiş ve
-kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu Plan adımında görür ve **hiçbir servis değişmeden durur**,
-ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası `infra/secrets/openbao-init.json` (600) → `make bao-root`
-→ `update.sh --full` (kök varken kasa kurulumu kendiliğinden) → `make bao-root-revoke && shred -u
-secrets/openbao-init.json`.
+kurulum dosyası çevrimdışındadır (SG F1). `update.sh` bunu **kod çekilmeden** görür (`host/vault.sh`
+`incoming_vault_guard`: `git fetch`, gelen commit'in `host/affected.py`'siyle aralığın planı) ve kök yoksa **hiçbir
+servis değişmeden, kod çekilmeden durur**; ekrana şu sırayı yazar: kurulum dosyasının çevrimdışı kopyası
+`infra/secrets/openbao-init.json` (600) → `make bao-root` → aynı komut, aynı bayraklarla (`--full` gerekmez; önceki
+commit korunduğu için plan, işaret dosyaları, LiteLLM / Keycloak teması ve `limits-sync` kararları gerçek aralıktan
+çıkar) → `make bao-root-revoke && shred -u secrets/openbao-init.json`. Kökle yeniden koşuda sıra: göç →
+`bao-bootstrap` (politika, AppRole, kimlik dosyaları) → `bao-import` (servis KV'leri şablondan baştan yazılır; yeni
+okuyucu servis ve yeni alan `up-app`'te sırrı bulur) → `up-app`. Ardından ayrıca `make bao-import` gerekmez.
 
-*2026-11-20 sürümü (kasa temizliği, canlı test kimliği):* `infra/openbao/` değiştiği için `update.sh` yukarıdaki
-gibi durur; sıra aynı. Sunucuda `bao-bootstrap` canlı test kimliğini (`live-tests`) kurmaz (`HISAR_ENV=local`
+Pencere dışı yolda `bao-import` ile `up-app` arasında eski konteynerler birkaç dakika çalışır. Ana servisler sırrı
+açılışta bir kez okur; okuyucu yan konteynerler (`secrets-*`) dosyaları 60 sn'de bir tazeler ve şablonda olmayan
+alanın dosyasını siler. Bu yüzden şablondan bir alan **kaldırılmadan önce** kod onu kullanmayı bırakmış ve dağıtılmış
+olmalıdır (ANAYASA §7.9: ekle → dağıt → kaldır); aynı sürümde hem kodu hem şablonu değiştirmek, o dakikalarda yeniden
+başlayan eski konteyneri alansız bırakır.
+
+İki aşama arasında kök dosyası kaybolursa 2. aşama (kod çekilmiş) aynı denetimle durur ve yeniden koşu komutunu
+önceki commit'le verir. **Kod elle çekildiyse** (ör. `git pull` ile; `update.sh` yeni commit'i kendisi göremez, plan
+boş kalır) önceki commit elle verilir:
+
+```bash
+cd ~/hisar/infra && cp .env .env.yedek-$(date +%Y%m%d-%H%M)
+GUNCELLE_PREV=<önceki commit> GUNCELLE_STAMP=$(date +%Y%m%d-%H%M) bash ~/hisar/infra/host/update.sh 2>&1 | tee ~/hisar-guncelle.log
+```
+
+*KD'nin alınışı (2026-11-26):* kasa denetimini getiren güncellemenin 1. aşaması sunucudaki **eski** `update.sh` ile
+koşar; aynı aralıkta `infra/openbao/` değişikliği varsa durma kod çekildikten sonra, yeni 2. aşamada olur (mesajdaki
+`GUNCELLE_PREV=…` komutu doğru yeniden koşudur, bilgi kaybolmaz). Bu yüzden KD mümkünse kasa değişikliği içermeyen bir
+aralıkla alınır; o güncellemede çıktı bugünküyle aynıdır ("Kasa kurulumu … atlandı"). Sonraki her kasa değişikliği
+kod çekilmeden durur.
+
+*2026-11-20 sürümü (kasa temizliği, canlı test kimliği; tarihçe — o sürümde `update.sh` kasa değişikliğini kod
+çekildikten sonra Plan'da görüyor ve `bao-import` koşmuyordu; KD'den beri `bao-import` güncellemede, `bao-bootstrap`'tan
+sonra ve `up-app`'ten önce koşar):* `infra/openbao/` değiştiği için `update.sh` o sürümün kuralıyla durdu. Sunucuda `bao-bootstrap` canlı test kimliğini (`live-tests`) kurmaz (`HISAR_ENV=local`
 değil). Servis sırlarından eski SecretBox anahtarları (`API_SECRETS_KEY`, `RUNS_KEY_SECRET`,
 `VOICE_BATCH_KEY_SECRET`) ve `KC_ADMIN_CLIENT_SECRET` `update.sh` ile değil, ardından `make bao-import` ile kalkar
 (sır yazıcı kimliği, kök gerekmez; yeni imajlar açıldıktan sonra — yeni kod bu değerleri kasa varken okumaz);

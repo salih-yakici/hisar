@@ -7,14 +7,16 @@
 # penceresini zorla), --resume-drain-state (yarım kalan güncellemenin durum kaydını bilerek kullan).
 # Etkilenen kip (host/affected.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
-# ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa), şifreli kayıt denetimi, güvenlik duvarı, denetimler.
-# Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
+# ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
+# şifreli kayıt denetimi, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
+# Kasa yapılandırması (infra/openbao) değiştiyse ve kök belirteci yoksa KOD ÇEKİLMEDEN durur (host/vault.sh).
 # Üretim ayarları (alan adları, SMTP, WAF, sertifika) .env'de kalır, yeniden sorulmaz. Sır ekrana basılmaz.
 set -euo pipefail
 INFRA=$(cd "$(dirname "$0")/.." && pwd)
 cd "$INFRA"
 source "$INFRA/host/common.sh"
 source "$INFRA/host/window.sh"
+source "$INFRA/host/vault.sh"
 ALL=(--profile app --profile monitoring --profile observability --profile dev --profile build --profile ops)
 
 CLEAN=0
@@ -36,6 +38,8 @@ done
 drain_state_guard
 # Kod çekildikten sonra betik yeni sürümüyle baştan çalışır (common.sh ve bu dosya eski hâliyle kalmasın)
 if [[ -z "${GUNCELLE_PREV:-}" ]]; then
+  # Gelen aralık kasaya dokunuyorsa ve kök yoksa kod çekilmeden durulur (PREV korunur); UPSTREAM denetlenen commit
+  incoming_vault_guard "bash ~/hisar/infra/host/update.sh${*:+ $*}"
   STAMP=$(date +%Y%m%d-%H%M)
   PREV=$(git -C .. rev-parse --short HEAD)
 
@@ -48,13 +52,13 @@ if [[ -z "${GUNCELLE_PREV:-}" ]]; then
 
   adim "Son sürüm"
   if [[ -n "$(git -C .. status --porcelain --untracked-files=no)" ]]; then
-    # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) pull'u engeller: silinmez, kenara alınır.
+    # Sunucuda elle yapılan değişiklik (ör. compose.yml'de bağlanılan adres) birleştirmeyi engeller: silinmez, kenara alınır.
     # Bağlanılan adres artık .env'de (PROXY_BIND); değişiklik gerekirse: git -C ~/hisar stash show -p
     echo "  Yerel değişiklikler kenara alınıyor (git stash, silinmez):"
     git -C .. status --short --untracked-files=no | sed 's/^/    /'
     git -C .. stash push -m "guncelle-$STAMP"
   fi
-  git -C .. pull --ff-only
+  git -C .. merge --ff-only "$UPSTREAM"               # denetlenen aralığın aynısı (pull yeniden fetch ederdi)
   git -C .. log --oneline -1
   exec env GUNCELLE_PREV="$PREV" GUNCELLE_STAMP="$STAMP" bash "$INFRA/host/update.sh" "$@"
 fi
@@ -97,7 +101,8 @@ fi
 python3 env_secrets.py check
 
 adim "Plan"
-eval "$(python3 host/affected.py "$PREV" HEAD)"
+plan=$(python3 host/affected.py "$PREV" HEAD)        # önce değişkene: eval "$(…)" çıkış kodunu yaymaz
+eval "$plan"
 if [[ $PLAN_FULL == 1 ]]; then
   echo "  Tanınmayan değişiklik ($PLAN_UNKNOWN): tam güncelleme."
   FULL=1
@@ -106,19 +111,9 @@ should_run() { [[ $FULL == 1 || $1 == 1 ]]; }
 # Kuyruk boşaltma ve bakım penceresi (ADR-096): işaret dosyaları ya da bayraklar; boşaltma pencereyi de açar,
 # temiz kurulumda ikisi de atlanır
 window_plan
-# Kasa kurulumu (bao-bootstrap) kök belirteci ister; sunucuda kök iptal (SG F1) ve kurulum dosyası çevrimdışında.
-# Kasa yapılandırması değiştiyse ve kök yoksa hiçbir şey değişmeden durulur: yeni servis kimliği olmadan açılmaz.
-has_root_token() {
-  [[ -f secrets/openbao-init.json ]] && python3 -c 'import json,sys; sys.exit(0 if json.load(open("secrets/openbao-init.json")).get("root_token") else 1)'
-}
-if [[ $PLAN_VAULT == 1 ]] && ! has_root_token; then
-  echo "  Kasa yapılandırması değişti (infra/openbao): kasa kurulumu kök belirteci ister. Hiçbir servis değişmedi."
-  echo "  1) Kurulum dosyasının çevrimdışı kopyasını infra/secrets/openbao-init.json olarak koy (chmod 600)"
-  echo "  2) make bao-root          (kurtarma anahtarlarıyla yeni kök belirteci)"
-  echo "  3) bash ~/hisar/infra/host/update.sh --full"
-  echo "  4) make bao-root-revoke && shred -u secrets/openbao-init.json"
-  exit 1
-fi
+# Güvenlik ağı (host/vault.sh): 1. aşama kod çekilmeden durur; iki aşama arasında kök dosyası kaybolduysa burada,
+# kod çekilmiştir — yeniden koşu komutu PREV'i taşır
+require_root_for_vault "GUNCELLE_PREV=$PREV GUNCELLE_STAMP=$STAMP bash ~/hisar/infra/host/update.sh${*:+ $*}"
 if [[ $FULL == 1 ]]; then
   echo "  Tam güncelleme: bütün servisler yeniden kurulur."
 elif [[ "$PREV" == "$(git -C .. rev-parse --short HEAD)" ]]; then
@@ -128,7 +123,7 @@ else
        "modeller=$PLAN_MODELS kısıt-senkronu=$PLAN_LIMITS_SYNC (1 = yapılır)"
 fi
 echo "  Her güncellemede: .env, yedek, çekirdek, veritabanı göçleri, Keycloak / kurum realm'i / koruma senkronu," \
-     "şifreli kayıt denetimi, güvenlik duvarı, denetim. Kasa kurulumu: kök belirteci varsa."
+     "şifreli kayıt denetimi, güvenlik duvarı, denetim. Kasa kurulumu: kök belirteci varsa (kasa=$PLAN_VAULT)."
 if [[ $PLAN_MAINTENANCE == 1 ]]; then
   echo "  Bakım penceresi açılacak (kuyruk boşaltma=$PLAN_DRAIN): göçten önce bütün uygulama servisleri durur, dış"
   echo "  giriş kapanır (portal, ops, giriş sayfaları, /v1 API, gömülü sohbet erişilemez; docs/08 › Dağıtım akışı)."
@@ -181,13 +176,7 @@ else
   adim "Veritabanı göçleri"
   [[ $CLEAN == 1 ]] || make db-service-roles
   make migrate
-
-  adim "Kasa kurulumu (politikalar, servis kimlikleri, anahtarlar)"
-  if has_root_token; then
-    make bao-bootstrap                                # yeniden uygulanabilir; değişmeyene dokunmaz
-  else
-    echo "  Kök belirteci yok (iptal edilmiş): atlandı. Kasa yapılandırması değişmedi."
-  fi
+  vault_setup                                         # bao-bootstrap → (kasa değiştiyse) bao-import; up-app'ten önce
 fi
 
 adim "Uygulama, izleme, Langfuse"
