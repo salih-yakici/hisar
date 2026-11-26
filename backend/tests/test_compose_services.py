@@ -26,10 +26,16 @@ FORMERLY_MISSED = {"ops-api", "runs-worker", "webhook-worker", "voice-worker", "
                    "voice-agent", "watermark", "secrets-voice-agent", "secrets-watermark"}
 
 
-def _main(model_text: str, monkeypatch, capsys) -> tuple[int, str]:
+def _run_main(model_text: str, monkeypatch, capsys) -> tuple[int, str, str]:
     monkeypatch.setattr(sys, "stdin", io.StringIO(model_text))
     rc = compose_services.main(["compose_services.py", "app"])
-    return rc, capsys.readouterr().out
+    captured = capsys.readouterr()
+    return rc, captured.out, captured.err
+
+
+def _main(model_text: str, monkeypatch, capsys) -> tuple[int, str]:
+    rc, out, _ = _run_main(model_text, monkeypatch, capsys)
+    return rc, out
 
 
 def test_app_profile_lists_every_app_service_and_no_core_service():
@@ -67,11 +73,12 @@ def test_model_content_never_reaches_output(monkeypatch, capsys):
     sentinel = "SAHTE-GIZLI"
     model = json.dumps({"services": {"portal-api": {"profiles": ["app"], "environment": {"S": sentinel}},
                                      "postgres": {"environment": {"P": sentinel}}}})
-    rc, out = _main(model[: model.index(sentinel) + 5], monkeypatch, capsys)
-    err = capsys.readouterr().err
-    assert rc == 1 and out == "" and sentinel not in err
-    rc, out = _main(model, monkeypatch, capsys)
-    assert rc == 0 and out.split() == ["portal-api"] and sentinel not in out
+    cut = model[: model.index(sentinel) + len(sentinel) + 1]   # tam değeri taşır, JSON yine geçersiz
+    assert sentinel in cut
+    rc, out, err = _run_main(cut, monkeypatch, capsys)
+    assert rc == 1 and out == "" and err and sentinel not in err
+    rc, out, err = _run_main(model, monkeypatch, capsys)
+    assert rc == 0 and out.split() == ["portal-api"] and sentinel not in out + err
 
 
 def _body(text: str, name: str) -> str:
