@@ -3919,6 +3919,36 @@ yenilendi.**
 - **Geri dönüş:** değerler yalnızca `.landing-theme` token'larında ve landing CSS sınıflarında; eski değerlere bu dosyalar
   geri alınarak dönülür, bileşen yapısı (hero sahnesi) aynı kalır.
 
+**Ek 5 (2026-11-26, KG; TL: "keycloak temasını da buna göre güncelleyelim, ayrıca keycloakta bu ekran tamamen eski bunu
+atlamayı unutma", "fabreon logosunu da yeşil, lime, magenta renklerle güncelle"; logo seçimi "A (Önerilen)").**
+- **Giriş yüzeyleri** karşılamanın paletinde (Ek 4): portalın panel dışı ekranları (`AuthLayout`: oturum aç,
+  operatör girişi, başvuru / bekleme / ret) her zaman koyu, `.landing-theme` tokenlarıyla (tek yer
+  `frontend/src/brand-theme.css`), cam başlık, alt kenarda kavisli ışık çizgisi, tema düğmesi yok. Keycloak giriş /
+  kayıt ekranları (Ek 2 mekanizması, yalnızca CSS değerleri) gece laciverti zemin, magenta birincil düğme, turkuaz
+  bağlantı ve halka; e-postalar gece laciverti başlık, turkuaz → magenta çizgi, magenta bağlantı.
+- **Logo "Katman-F"** (geometri aynı): gece laciverti karo `#0B3A4A → #062634`, turkuaz `#08D1D1` kenar, çubuklar
+  üstten alta lime `#C6FF3A`, turkuaz `#08D1D1`, magenta `#C91268`; portal, karşılama, Keycloak, e-posta (karo düz
+  `#0B3A4A`) ve favicon'da aynı.
+- **Güvenlik yörüngesi** (Ek 4) onaylı tasarımdaki tam çembere getirildi: ≥1440 px yarıçap 360, 1280–1439 px 300;
+  başlık sol üstte; ikonlarda lime ayrıntı (lucide ikon sınıfıyla).
+- **Renk sadeleştirmesi** (TL: "KG'ye ekle"): renk cümbüşü yalnızca hero katmanları ve güvenlik küresinde; magenta
+  eylem ve marka işaretlerinde (düğme, logo çubuğu, geçiş çizgileri, hero / küre, bölüm ışığı), düz metin ve kart
+  zemininde magenta yok; lime yalnızca küçük işaret (nokta, onay, rozet), metin vurgusu açık turkuaz `--lp-label #7FE6E6`;
+  sektör kartları tek turkuaz ton (sektörü ikon taşır); mor ve turkuaz bölüm tonları yarı yoğunlukta.
+- **Ek 4'ün yerine geçen maddeleri:** (1) "Logo karosu Royal Blue `#105BFF` kalır" → yukarıdaki logo; (2) "Renkler
+  yalnızca landing CSS dosyalarında (S2)" → renk değişmezi landing CSS dosyalarında, `src/brand-theme.css`'te ve
+  `app/auth-layout.css`'te (S2 konum kümesi buna göre); (3) "Keycloak teması (Ek 2) bu ekle değişmez" → bu ekle yeni
+  palete uyumlandı; (4) "lime `#C6FF3A` vurgu" → lime yalnızca küçük işaret, metin vurgusu `--lp-label`.
+- **Reddedilenler:** giriş ekranlarına kullanıcının portal temasını bırakmak (karşılama → giriş → Keycloak akışında
+  tema üç kez değişiyordu) · Keycloak'ta iris geçişli düğmeyi korumak (magenta eylemle çelişir) · logoda turkuaz →
+  magenta ya da magenta → mor karo (seçenek B, C) · Keycloak sayfa şablonlarını değiştirmek (CSS yeterli; şablon
+  değişikliği sürüm yükseltmesini zorlaştırır) · tasarımdaki el çizimi ikonları kopyalamak (kendi ikon kodu; lucide
+  yeterli).
+- **Geri dönüş:** `fabreon.css` / `template.ftl` değerleri, `AuthLayout` sınıfları ve `auth-layout.css` geri alınır
+  (token dosyası karşılamada kalır); logo beş kopyada eski değerlere döner; yörünge `security-orbit.css`'teki özel
+  özellik değerleri ve başlık konumu geri alınarak elipse döner; sadeleştirme `tones.css` / `solutions.css` değerleri,
+  `--lp-label` kullanımları ve kart ton alanı geri alınarak döner.
+
 ## ADR-091 — Sır kasası: OpenBao; static seal ile otomatik kilit açma; LiteLLM ana anahtarı iç servise (2026-11-16)
 
 **Durum:** kabul (TL: "uygundur yap, otomatik açılsın şimdilik", "B ile devam et", "hepsi uygundur başla").
