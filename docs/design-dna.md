@@ -64,8 +64,9 @@ Yazı tipi karşılamada **Inter** (`@fontsource-variable/inter`); başlık 400 
 metin. Bölüm bileşenlerinin renkleri de landing CSS dosyalarında (`hero/*.css`, `sections/*.css`; `--lp-ink-1…9`
 mürekkep ölçeği, `--lp-node`, `lp-*` sınıfları); TSX'te renk değişmezi yok (S2).
 
-Keycloak giriş ve kayıt ekranları (`infra/keycloak/themes/hisar`) karşılamanın paletinde, her zaman koyu (ADR-090
-Ek 5): gece laciverti zemin, magenta birincil düğme, turkuaz bağlantı.
+Keycloak giriş, kayıt ve e-postaları (`infra/keycloak/themes/hisar`) karşılamanın paletinde, her zaman koyu (ADR-090
+Ek 5): gece laciverti zemin, magenta birincil düğme, turkuaz bağlantı. E-postalar gece laciverti başlık bandı (yeni
+logo, satır içi), turkuaz → magenta çizgi, beyaz gövde, magenta bağlantı.
 
 ## Tipografi
 
