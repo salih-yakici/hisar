@@ -2,7 +2,20 @@
  * platform, servisler, Model Hub ve katmanlar, agent'lar, araç kataloğu, hazır çözümler (marketplace), güvenlik, SSS.
  * İş planına ait konular (kaldıraç adımları, gelir modeli) sayfada yok. `soon`: yol haritasında ("Yakında");
  * `onRequest`: talep üzerine. */
-import { ClipboardCheckIcon, DatabaseIcon, EyeOffIcon, KeyRoundIcon, ServerIcon, VenetianMaskIcon } from "lucide-react"
+import {
+  ClipboardCheckIcon,
+  CogIcon,
+  DatabaseIcon,
+  EyeOffIcon,
+  FileTextIcon,
+  KeyRoundIcon,
+  LandmarkIcon,
+  ServerIcon,
+  ShieldCheckIcon,
+  ShoppingBagIcon,
+  VenetianMaskIcon,
+  ZapIcon,
+} from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { k } from "@/lib/i18n"
 
@@ -137,15 +150,16 @@ export const CATALOG: { tier: string; note: string; groups: { title: string; too
   },
 ]
 
-/** Marketplace: sektöre göre hazır çözümler (yol haritasında). */
-export const SOLUTIONS: { sector: string; name: string }[] = [
-  { sector: k("Bankacılık"), name: k("Kredi başvurusu ön inceleme") },
-  { sector: k("Sigorta"), name: k("Hasar dosyası özeti") },
-  { sector: k("Kamu"), name: k("Mevzuat ve resmî yazışma") },
-  { sector: k("Üretim"), name: k("Bakım ve arıza bilgisi") },
-  { sector: k("Perakende"), name: k("Müşteri talebi yönlendirme") },
-  { sector: k("Enerji"), name: k("Saha raporu ve iş emri") },
+/** Marketplace: sektöre göre hazır çözümler (yol haritasında). Ton kartın rengidir; değeri `solutions.css`'te (S2). */
+export const SOLUTIONS: { sector: string; name: string; icon: LucideIcon; tone: SolutionTone }[] = [
+  { sector: k("Bankacılık"), name: k("Kredi başvurusu ön inceleme"), icon: LandmarkIcon, tone: "teal" },
+  { sector: k("Sigorta"), name: k("Hasar dosyası özeti"), icon: ShieldCheckIcon, tone: "lime" },
+  { sector: k("Kamu"), name: k("Mevzuat ve resmî yazışma"), icon: FileTextIcon, tone: "violet" },
+  { sector: k("Üretim"), name: k("Bakım ve arıza bilgisi"), icon: CogIcon, tone: "orange" },
+  { sector: k("Perakende"), name: k("Müşteri talebi yönlendirme"), icon: ShoppingBagIcon, tone: "magenta" },
+  { sector: k("Enerji"), name: k("Saha raporu ve iş emri"), icon: ZapIcon, tone: "blue" },
 ]
+export type SolutionTone = "teal" | "lime" | "violet" | "orange" | "magenta" | "blue"
 export const SOLUTION_POINTS = [
   { title: k("Onaylı"), body: k("Her çözüm güvenlik ve KVKK incelemesinden geçer.") },
   { title: k("Hazır"), body: k("Birkaç tıkla kurumunuza eklenir, günler içinde devrede.") },

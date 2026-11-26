@@ -1,58 +1,8 @@
 import { ArrowRightIcon } from "lucide-react"
-import { motion, useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { FAQ, SOLUTIONS, SOLUTION_POINTS } from "@/features/landing/content"
-import { EASE, Reveal, Section, SectionHead, SoonBadge } from "@/features/landing/components/sections/kit-parts"
-
-/** Marketplace: sektör kartları görünüme girince yelpaze gibi açılır (Motion); kart ışıltısı `--lp-fan-<n>`. */
-export function SolutionsSection() {
-  const { t } = useTranslation()
-  const reduce = useReducedMotion()
-  return (
-    <Section id="solutions" labelledBy="solutions-title" className="lp-tone-violet">
-      <div className="flex flex-wrap items-center gap-12">
-        <div className="min-w-0 flex-[1_1_380px]">
-          <SectionHead
-            eyebrow={t("Marketplace")}
-            badge={<SoonBadge soon />}
-            id="solutions-title"
-            title={t("Sektörünüze hazır çözümler")}
-            lead={t(
-              "İş ortaklarımızın geliştirdiği, sektöre özel hazır agent'lar tek vitrinde. Sıfırdan kurmadan seçin, kendi verinizle çalıştırın."
-            )}
-          />
-          <ul className="mt-7 flex flex-col gap-2.5">
-            {SOLUTION_POINTS.map((p) => (
-              <li key={p.title} className="flex gap-3 text-[14.5px]">
-                <span aria-hidden className="mt-[11px] h-px w-[18px] shrink-0 bg-[var(--iris)]" />
-                <span>
-                  <b className="font-medium">{t(p.title)}</b> <span className="text-(--lp-ink-8)">· {t(p.body)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <ul className="relative h-[380px] min-w-0 flex-[1_1_480px]">
-          {SOLUTIONS.map((s, n) => (
-            <motion.li
-              key={s.sector}
-              className="lp-card-drop absolute bottom-5 left-1/2 -ml-[105px] flex h-[260px] w-[210px] origin-[50%_120%] flex-col gap-2.5 rounded-[22px] border border-white/15 p-[22px]"
-              style={{ background: `linear-gradient(165deg, var(--lp-fan-${n}), var(--lp-fan-base) 55%)` }}
-              initial={reduce ? { rotate: -25 + n * 10, opacity: 1 } : { rotate: 0, opacity: 0 }}
-              whileInView={{ rotate: -25 + n * 10, opacity: 1 }}
-              viewport={{ once: true, margin: "-80px" }}
-              transition={{ duration: 0.9, delay: n * 0.07, ease: EASE }}
-            >
-              <span className="text-[11.5px] tracking-[0.1em] text-white/85 uppercase">{t(s.sector)}</span>
-              <span className="mt-auto text-lg leading-snug font-medium">{t(s.name)}</span>
-            </motion.li>
-          ))}
-        </ul>
-      </div>
-    </Section>
-  )
-}
+import { FAQ } from "@/features/landing/content"
+import { Reveal, Section, SectionHead } from "@/features/landing/components/sections/kit-parts"
 
 export function FaqSection() {
   const { t } = useTranslation()

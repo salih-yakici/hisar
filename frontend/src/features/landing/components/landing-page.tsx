@@ -13,7 +13,8 @@ import { AgentsSection, ModelHubSection } from "@/features/landing/components/se
 import { ServicesSection } from "@/features/landing/components/sections/services-sections"
 import "./sections/sections.css"
 import "./sections/tones.css"
-import { ClosingSection, FaqSection, SolutionsSection } from "@/features/landing/components/sections/trust-sections"
+import { ClosingSection, FaqSection } from "@/features/landing/components/sections/trust-sections"
+import { SolutionsSection } from "@/features/landing/components/sections/solutions-section"
 import { SecuritySection } from "@/features/landing/components/sections/security-section"
 import { PlatformSection, VisionSection } from "@/features/landing/components/sections/vision-platform-sections"
 

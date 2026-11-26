@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import { SecuritySection } from "./security-section"
+import { SolutionsSection } from "./solutions-section"
 
 // Motion `whileInView` jsdom'da IntersectionObserver ister; görünürlük bu testin konusu değil
 beforeAll(() => {
@@ -38,5 +39,31 @@ describe("karşılama: güvenlik yörüngesi (KT)", () => {
     ])
     expect(screen.queryByRole("figure")).toBeNull()
     expect(container.querySelector(".lp-orb")).toHaveAttribute("aria-hidden", "true")
+  })
+})
+
+describe("karşılama: sektör kartları (KT)", () => {
+  it("altı ayrı kart, her biri sektör adı ve çözüm başlığıyla, kendi tonunda", () => {
+    const { container } = render(<SolutionsSection />)
+    expect(container.querySelector("section#solutions")).toHaveClass("lp-tone-violet")
+    const cards = [...container.querySelectorAll("li.lp-sol")]
+    expect(cards).toHaveLength(6)
+    expect(cards.map((li) => within(li as HTMLElement).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Kredi başvurusu ön inceleme",
+      "Hasar dosyası özeti",
+      "Mevzuat ve resmî yazışma",
+      "Bakım ve arıza bilgisi",
+      "Müşteri talebi yönlendirme",
+      "Saha raporu ve iş emri",
+    ])
+    expect(cards.map((li) => [...li.classList].find((c) => c.startsWith("lp-sol-")))).toEqual([
+      "lp-sol-teal",
+      "lp-sol-lime",
+      "lp-sol-violet",
+      "lp-sol-orange",
+      "lp-sol-magenta",
+      "lp-sol-blue",
+    ])
+    expect(within(cards[0] as HTMLElement).getByText("Bankacılık")).toBeInTheDocument()
   })
 })

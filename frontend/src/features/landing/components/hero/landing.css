@@ -492,13 +492,6 @@
   --lp-violet-soft: #ff8fc4;
   --lp-glow-blue: #5ad8e6;
   --lp-glow-violet: #e0479a;
-  --lp-fan-0: rgb(8 209 209 / 0.35);
-  --lp-fan-1: rgb(20 170 220 / 0.32);
-  --lp-fan-2: rgb(47 107 255 / 0.32);
-  --lp-fan-3: rgb(123 47 247 / 0.34);
-  --lp-fan-4: rgb(201 18 104 / 0.34);
-  --lp-fan-5: rgb(8 209 209 / 0.3);
-  --lp-fan-base: rgb(6 38 52 / 0.96);
 }
 .lp-mark-glow {
   filter: drop-shadow(0 6px 18px rgb(16 91 255 / 0.55));
@@ -522,9 +515,6 @@
 }
 .lp-hub-glow {
   box-shadow: 0 0 40px -6px rgb(8 209 209 / 0.5);
-}
-.lp-card-drop {
-  box-shadow: 0 20px 40px -20px rgb(0 0 0 / 0.8);
 }
 .lp-answer-card {
   box-shadow:
