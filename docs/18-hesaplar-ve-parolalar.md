@@ -403,6 +403,9 @@ Bu doküman yazılırken bulunanlar; ayrı işlerle kapatılacak.
 2. ~~Yerel `.env` eskimiş olabilir~~ **Kapandı (TB5.6):** `make env-sync` eksik sırları (rastgele) ve compose'un
    varsayılansız kullandığı ayarları (örnekteki değerle) ekler; `check-env` (her `make up*` öncesi) ikisinin de
    eksik adını yazıp durur. Sunucuda `update.sh` önce `sync`, sonra `check` çalıştırır.
+   GH (2026-11-26): çekirdek hedefleri (`up`, `up-obs`, `up-mon`) `check-env-core` (kasa kimliği hariç),
+   `up-app*` / `up-all` `check-env`; sunucuda `update.sh` `sync`'ten sonra `env_check` (`host/vault.sh`; kök varsa
+   `check-core`, yoksa `check`).
 3. ~~`realm-hisar.json` `hisar-grafana` istemcisini ve `platform-operator` rolünü içeriyor~~ **Kapandı (TB5.6):**
    ikisi de realm dosyasından kaldırıldı; temiz kurulumda müşteri realm'inde operatör izi yok. Var olan kurulumda
    bir kez `make kc-ops-cleanup` (idempotent).

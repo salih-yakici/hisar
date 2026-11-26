@@ -9,9 +9,10 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
 
 from hisar_core.config import INFRA_DIR
+from tests.test_compose_services import APP_SERVICES, CORE
+from tests.test_compose_services import MODEL as COMPOSE_MODEL
 
 _spec = importlib.util.spec_from_file_location("affected", INFRA_DIR / "host" / "affected.py")
 affected = importlib.util.module_from_spec(_spec)
@@ -72,9 +73,6 @@ REPO = INFRA_DIR.parent
 HOST = INFRA_DIR / "host"
 OLD, NEW = "sha256:eski", "sha256:yeni"
 # GH: pencere uygulama servislerini adlarıyla durdurur; adlar Compose modelindeki `profiles`'tan (compose_services.py)
-COMPOSE_MODEL = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
-APP_SERVICES = sorted(n for n, s in COMPOSE_MODEL["services"].items() if "app" in (s.get("profiles") or []))
-CORE = {"postgres", "redis", "openbao", "keycloak", "litellm", "objectstore", "mcp-egress"}
 STOP_APP = "dc stop " + " ".join(APP_SERVICES)
 # Sahte dc / make / docker: çağrı günlüğe; FAIL_ON'daki çağrı başarısız olur. `docker image inspect` ön derlemeden
 # önce eski, sonra yeni kimliği döner (paylaşılan etiket derlemeyle yeni imaja geçer). `make jobs-drain` duraklatılan
@@ -225,10 +223,11 @@ def test_failed_filter_never_stops_without_names(tmp_path, config):
     """GH şart 1: süzgeç ya da `dc config` başarısızsa `dc stop` hiç koşmaz (adsız satır çekirdeği durdurur)."""
     rc, calls, out = _window(tmp_path, "maintenance_restore\n", CONFIG=config)
     assert rc != 0 and "UYARI: uygulama servisleri durdurulamadı" in out, out
+    assert "make down-app" not in out and "compose.yml ps" in out and "stop <ad>" in out
     assert not [c for c in calls if c.startswith("dc stop")]
     rc, calls, out = _run(tmp_path, drain=False, CONFIG=config)
     assert rc != 0 and "UYARI: uygulama servisleri durdurulamadı" in out, out
-    assert not _bare_stops(calls) and "make backup" not in calls
+    assert not _bare_stops(calls) and "make backup" not in calls and "make down-app" not in out
     assert [c for c in calls if c.startswith("dc stop")] == ["dc stop traefik"]
 
 

@@ -107,7 +107,12 @@ maintenance_restore() {  # durdurmadan itibaren: etiket geri, servisler KAPALI k
   echo "  HATA (çıkış $rc): bakım penceresi yarım kaldı."
   tag_back
   # up-app'in açtığı yeni konteynerler de durur: çalışan konteyner ile etiket ayrışmaz
-  stop_app_services || echo "  UYARI: uygulama servisleri durdurulamadı (compose_services.py); elle: make down-app"
+  if ! stop_app_services; then
+    echo "  UYARI: uygulama servisleri durdurulamadı (compose_services.py); elle:"
+    echo "    cd ~/hisar/infra && docker compose --env-file .env -f compose.yml ps ile app profilli servisleri görün"
+    echo "    (adlar compose.yml'de 'profiles: [app]' olan servisler), aynı komutla 'stop <ad> …' adlarıyla durdurun"
+    echo "    (adsız stop çekirdeği de durdurur)"
+  fi
   echo "  Uygulama servisleri kapalı tutuluyor; dış giriş ve zamanlamalar açılmadı (yarım göçlü veritabanında iş"
   echo "  yürümesin). Geri alma: docs/08 › Geri alma. Durum kaydı korunuyor: $DRAIN_STATE"
   exit $((rc == 0 ? 1 : rc))

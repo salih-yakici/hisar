@@ -18,7 +18,7 @@ MODELS = '[vllm.models."a"]\nport = 8001\n[vllm.models."b"]\nport = 8003\n'
 MUTATING = {"-N", "-F", "-A", "-I", "-D", "-X", "-R", "-E", "-P"}
 FAKES = {
     "iptables": 'echo "iptables $*" >> "$LOG"\n'
-                'if [[ "$*" == "-C DOCKER-USER -j HISAR-FW" ]]; then exit "${JUMP:-0}"; fi\nexit 0\n',
+                'if [[ "$*" == "-w 5 -C DOCKER-USER -j HISAR-FW" ]]; then exit "${JUMP:-0}"; fi\nexit 0\n',
     "iptables-restore": 'echo "iptables-restore $*" >> "$LOG"\ncat > "$RESTORE_IN"\nexit "${RESTORE_RC:-0}"\n',
     "ip": 'echo "default via 10.0.0.1 dev eth0"\n',
     "systemctl": 'echo "systemctl $*" >> "$LOG"\n',
@@ -88,6 +88,8 @@ def test_rules_replace_the_chain_in_one_restore(fw, jump, inserted):
     rc, calls, restore, out, python_calls = run("apply gpu", JUMP=jump)
     assert rc == 0, out
     assert [c for c in calls if c.startswith("iptables-restore")] == ["iptables-restore -w 5 --noflush"]
+    checks = [c for c in calls if c.startswith("iptables ") and ("-C" in c.split() or "-L DOCKER-USER" in c)]
+    assert len(checks) == 2 and all(c.startswith("iptables -w 5 ") for c in checks), checks
     assert [c for c in _mutations(calls) if not c.startswith("iptables-restore")] == []
     lines = [line for line in restore.splitlines() if line]
     assert lines[:2] == ["*filter", ":HISAR-FW - [0:0]"] and lines[-1] == "COMMIT"
@@ -143,6 +145,19 @@ def test_install_writes_the_unit_only_after_apply(fw):
     assert rc == 0, out
     assert f"ExecStart=/bin/bash {root}/host/docker-firewall.sh apply gpu" in (root / "unit").read_text()
     assert "systemctl daemon-reload" in calls and "systemctl enable hisar-docker-firewall.service" in calls
+
+
+def test_remove_waits_for_the_lock(fw):
+    """Kilit meşgulken temizlik sessizce yarım kalmasın (`|| true`): remove'un her iptables çağrısı `-w 5` bekler."""
+    run, root = fw
+    (root / "unit").write_text("")
+    # kök denetimi (main'in ilk satırı) atlanır: EUID salt okunur, test kök olmadan koşar
+    rc, calls, _, out, _ = run("eval \"$(declare -f main | grep -v EUID)\"\nmain remove")
+    assert rc == 0 and "kaldırıldı" in out, out
+    iptables = [c for c in calls if c.startswith("iptables")]
+    assert [c.split()[3] for c in iptables] == ["-D", "-F", "-X"]
+    assert all(c.startswith("iptables -w 5 ") for c in iptables), iptables
+    assert not (root / "unit").exists()
 
 
 def test_sourcing_does_not_require_root(fw):

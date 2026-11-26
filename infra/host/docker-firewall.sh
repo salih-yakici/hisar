@@ -83,9 +83,9 @@ apply() {  # <rol>: önce bütün kurallar, sonra tek iptables-restore (zincir b
   local role=$1 rules jump=""
   IF=$(ext_if) || die "varsayılan rota okunamadı"
   [[ -n "$IF" ]] || die "varsayılan rota arayüzü bulunamadı"
-  iptables -L DOCKER-USER -n >/dev/null 2>&1 || die "DOCKER-USER zinciri yok (Docker çalışıyor mu?)"
+  iptables -w 5 -L DOCKER-USER -n >/dev/null 2>&1 || die "DOCKER-USER zinciri yok (Docker çalışıyor mu?)"
   rules=$(chain_rules "$role") || die "kurallar hesaplanamadı; zincir değişmedi"
-  iptables -C DOCKER-USER -j "$CHAIN" 2>/dev/null || jump="-I DOCKER-USER 1 -j $CHAIN"
+  iptables -w 5 -C DOCKER-USER -j "$CHAIN" 2>/dev/null || jump="-I DOCKER-USER 1 -j $CHAIN"
   printf '*filter\n:%s - [0:0]\n%s\n%s\nCOMMIT\n' "$CHAIN" "$rules" "$jump" | iptables-restore -w 5 --noflush \
     || die "iptables-restore başarısız; zincir değişmedi"
   echo "HISAR-FW ($role, dış arayüz $IF):"
@@ -120,9 +120,9 @@ main() {
     install) install_unit "${2:-}" ;;
     status) iptables -L "$CHAIN" -n -v --line-numbers 2>/dev/null || echo "$CHAIN zinciri yok" ;;
     remove)
-      iptables -D DOCKER-USER -j "$CHAIN" 2>/dev/null || true
-      iptables -F "$CHAIN" 2>/dev/null || true
-      iptables -X "$CHAIN" 2>/dev/null || true
+      iptables -w 5 -D DOCKER-USER -j "$CHAIN" 2>/dev/null || true
+      iptables -w 5 -F "$CHAIN" 2>/dev/null || true
+      iptables -w 5 -X "$CHAIN" 2>/dev/null || true
       if [[ -f "$UNIT" ]]; then systemctl disable hisar-docker-firewall.service >/dev/null; rm -f "$UNIT"; systemctl daemon-reload; fi
       echo "kaldırıldı"
       ;;

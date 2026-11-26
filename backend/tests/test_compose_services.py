@@ -18,14 +18,11 @@ compose_services = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(compose_services)
 
 MODEL = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
+APP_SERVICES = sorted(n for n, s in MODEL["services"].items() if "app" in (s.get("profiles") or []))
 CORE = {"postgres", "redis", "openbao", "keycloak", "litellm", "objectstore", "mcp-egress"}
 # GH öncesi elle listelenen down-app'te eksik kalanlar (veritabanına yazan işçiler dahil)
 FORMERLY_MISSED = {"ops-api", "runs-worker", "webhook-worker", "voice-worker", "api-bridge", "litellm-admin",
                    "voice-agent", "watermark", "secrets-voice-agent", "secrets-watermark"}
-
-
-def _app_in_yaml() -> list[str]:
-    return sorted(n for n, s in MODEL["services"].items() if "app" in (s.get("profiles") or []))
 
 
 def _main(model_text: str, monkeypatch, capsys) -> tuple[int, str]:
@@ -36,7 +33,7 @@ def _main(model_text: str, monkeypatch, capsys) -> tuple[int, str]:
 
 def test_app_profile_lists_every_app_service_and_no_core_service():
     names = compose_services.profile_services(MODEL, "app")
-    assert names == _app_in_yaml()
+    assert names == APP_SERVICES
     assert not CORE & set(names)
     assert set(names) >= FORMERLY_MISSED
 
@@ -59,7 +56,7 @@ def test_compose_model_matches_yaml(monkeypatch, capsys):
                           cwd=INFRA_DIR, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
     rc, out = _main(done.stdout, monkeypatch, capsys)
-    assert rc == 0 and out.split() == _app_in_yaml()
+    assert rc == 0 and out.split() == APP_SERVICES
 
 
 def _body(text: str, name: str) -> str:
