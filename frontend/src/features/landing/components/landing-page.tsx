@@ -12,6 +12,7 @@ import { CatalogSection, DevelopersSection } from "@/features/landing/components
 import { AgentsSection, ModelHubSection } from "@/features/landing/components/sections/models-agents-sections"
 import { ServicesSection } from "@/features/landing/components/sections/services-sections"
 import "./sections/sections.css"
+import "./sections/tones.css"
 import {
   ClosingSection,
   FaqSection,

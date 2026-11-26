@@ -12,7 +12,7 @@ export function CatalogSection() {
   const { t } = useTranslation()
   const lanes = CATALOG.map((tier) => tier.groups.flatMap((g) => g.tools.split(" · ").map((n) => ({ n, g: g.title }))))
   return (
-    <section aria-labelledby="catalog-title" className="relative py-20 lg:pt-28 lg:pb-20">
+    <section aria-labelledby="catalog-title" className="lp-tone-navy relative py-20 lg:pt-28 lg:pb-20">
       <div className="mx-auto max-w-[1240px] px-4 sm:px-8 lg:px-14">
         <SectionHead
           eyebrow={t("Araç kataloğu")}
@@ -74,7 +74,7 @@ reply = client.chat.completions.create(
     stream=True,
 )`
   return (
-    <Section labelledBy="code-title" className="lg:pt-16">
+    <Section labelledBy="code-title" className="lp-tone-teal lg:pt-16">
       <div className="flex flex-wrap items-center gap-12">
         <div className="min-w-0 flex-[1_1_360px]">
           <SectionHead

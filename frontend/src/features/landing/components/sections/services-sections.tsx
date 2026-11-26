@@ -131,7 +131,7 @@ export function ServicesSection() {
   const reduce = useReducedMotion()
   const roadmap = [...ROADMAP, ...ROADMAP]
   return (
-    <Section id="services" labelledBy="services-title">
+    <Section id="services" labelledBy="services-title" className="lp-tone-navy">
       <div aria-hidden className="lp-glow top-32 -right-52 h-[440px] w-[640px] bg-(--iris-2)/10" />
       <SectionHead
         eyebrow={t("Yapı taşları")}

@@ -45,7 +45,7 @@ function LayerStack() {
 export function ModelHubSection() {
   const { t } = useTranslation()
   return (
-    <Section id="models" labelledBy="model-title">
+    <Section id="models" labelledBy="model-title" className="lp-tone-teal">
       <div className="flex flex-wrap items-center gap-12">
         <div className="flex min-w-0 flex-[1_1_420px] flex-col">
           <SectionHead
@@ -197,7 +197,7 @@ function AgentFlow() {
 export function AgentsSection() {
   const { t } = useTranslation()
   return (
-    <Section id="agents" labelledBy="agent-title">
+    <Section id="agents" labelledBy="agent-title" className="lp-tone-violet">
       <div aria-hidden className="lp-glow top-20 left-1/4 h-[400px] w-[600px] bg-(--iris-1)/7" />
       <SectionHead
         eyebrow={t("Agent Harness")}

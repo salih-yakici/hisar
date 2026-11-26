@@ -18,7 +18,7 @@ export function SolutionsSection() {
   const { t } = useTranslation()
   const reduce = useReducedMotion()
   return (
-    <Section id="solutions" labelledBy="solutions-title">
+    <Section id="solutions" labelledBy="solutions-title" className="lp-tone-violet">
       <div className="flex flex-wrap items-center gap-12">
         <div className="min-w-0 flex-[1_1_380px]">
           <SectionHead
@@ -72,7 +72,7 @@ export function SecuritySection() {
     "lg:bottom-[4%] lg:right-0 lg:items-end lg:text-right",
   ]
   return (
-    <Section id="security" labelledBy="security-title">
+    <Section id="security" labelledBy="security-title" className="lp-tone-navy">
       <Eyebrow>
         <span id="security-title">{t("Güvenlik ve KVKK")}</span>
       </Eyebrow>
@@ -111,7 +111,7 @@ export function SecuritySection() {
 export function FaqSection() {
   const { t } = useTranslation()
   return (
-    <Section id="faq" labelledBy="faq-title">
+    <Section id="faq" labelledBy="faq-title" className="lp-tone-teal">
       <div className="flex flex-wrap gap-12">
         <SectionHead
           eyebrow={t("SSS")}
@@ -143,7 +143,7 @@ export function FaqSection() {
 export function ClosingSection({ signup }: { signup: string }) {
   const { t } = useTranslation()
   return (
-    <Section labelledBy="last-title" className="pt-6 lg:pt-6">
+    <Section labelledBy="last-title" className="lp-tone-violet pt-6 lg:pt-6">
       <Reveal className="lp-closing-glow relative flex flex-col items-center gap-[18px] overflow-hidden rounded-[32px] border border-white/10 px-6 py-14 text-center lg:py-24">
         <div aria-hidden className="lp-closing-dots absolute inset-0 opacity-50" />
         <h2 id="last-title" className="lp-h2 relative mt-0 text-center text-[clamp(34px,4.4vw,60px)]">

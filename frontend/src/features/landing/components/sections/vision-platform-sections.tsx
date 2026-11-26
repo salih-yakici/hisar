@@ -20,7 +20,7 @@ export function VisionSection() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] })
   const words = t(VISION).split(" ")
   return (
-    <Section labelledBy="vision-title" className="pt-16 lg:pt-20">
+    <Section labelledBy="vision-title" className="lp-tone-teal pt-16 lg:pt-20">
       <div aria-hidden className="lp-glow top-0 -left-40 h-[380px] w-[560px] bg-(--iris-1)/8" />
       <Eyebrow>
         <span id="vision-title">{t("Vizyon")}</span>
@@ -59,7 +59,7 @@ export function PlatformSection() {
   const { t } = useTranslation()
   const drift = ["lp-drift-1 left-[8%] top-[24%]", "lp-drift-2 left-[46%] top-[40%]", "lp-drift-3 left-[14%] top-[57%]"]
   return (
-    <Section id="platform" labelledBy="platform-title">
+    <Section id="platform" labelledBy="platform-title" className="lp-tone-violet">
       <SectionHead
         eyebrow={t("Ayırt edici değer")}
         id="platform-title"
