@@ -43,4 +43,18 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(formatLimit("retrieval_router_timeout_s", 5)).toBe(formatLimit("tool_call_timeout_s", 5))
     expect(formatLimit("retrieval_router_history_messages", 4)).toBe("4")
   })
+
+  it("konuşmacı doğrulama kısıtlarının panel adı var (KV)", () => {
+    for (const key of [
+      "voice_speaker_check",
+      "voice_speaker_threshold_pct",
+      "voice_speaker_enroll_ms",
+      "voice_speaker_window_ms",
+      "voice_speaker_min_ms",
+      "voice_speaker_reject_streak",
+    ])
+      expect(limitLabel(key), key).not.toBe(key)
+    expect(limitLabel("voice_speaker_check")).toBe("Konuşmacı doğrulama (1 açık, 0 kapalı)")
+    expect(formatLimit("voice_speaker_window_ms", 800)).toBe("800")
+  })
 })
