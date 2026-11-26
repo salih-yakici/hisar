@@ -1,6 +1,6 @@
 # GH — Güncelleme akışının üç hatası: pencere yalnızca uygulama servislerini durdurur, kimlik denetimi kasa kurulumundan sonra, güvenlik duvarı ayarı zincire dokunmadan önce
 
-**Durum: sürüm 4 (2026-11-26), TL onaylı (K8 a); sürüm 3'ün onayı düştü. Sürüm 3 @ c87d2dae UYGUN (`docs/denetim/2026-11-26-gh-tasarim-3.md`); adım 4 uygulandı (44953094), teslim kapısı UYGUN (`docs/denetim/2026-11-26-gh-teslim-2.md`). PR salih-yakici/hisar#2 CI koşusu 45829758584 "Backend testleri" düştü: runner'daki Docker Compose 2.38.2 `config --no-interpolate` ile `${VAR:-varsayılan}:hedef` kısa birim satırını çözemiyor (§ "Bugün › Sürüm 4"); adım 5 eklendi (§ "Sürüm 3 → 4"), K8 = (a); denetmen tasarım kapısı (4. tur) bekliyor.** TL onayı (sürüm 4): 2026-11-26 — "Onay, sürüm 4 (a)". (Sürüm 3: 2026-11-26 — "Onay, remove dahil"; düşer. Sürüm 2: 2026-11-26 — "Onay, sürüm 2"; düştü. Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü. Sürüm 3 isteği: 2026-11-26 — "yap artık kapatalım bu konuyu")
+**Durum: sürüm 5 (2026-11-26), TL onaylı; sürüm 4'ün onayı düştü. Sürüm 4 @ d8dcd9fc ŞARTLI UYGUN (`docs/denetim/2026-11-26-gh-tasarim-4.md`); tek şart ve iki öneri işlendi (§ "Sürüm 4 → 5", § "Şart → madde (sürüm 4 kaydı)"); kod ve test planı değişmedi; ardından denetmen tasarım kapısı (5. tur). Sürüm 4 geçmişi: Sürüm 3 @ c87d2dae UYGUN (`docs/denetim/2026-11-26-gh-tasarim-3.md`); adım 4 uygulandı (44953094), teslim kapısı UYGUN (`docs/denetim/2026-11-26-gh-teslim-2.md`). PR salih-yakici/hisar#2 CI koşusu 45829758584 "Backend testleri" düştü: runner'daki Docker Compose 2.38.2 `config --no-interpolate` ile `${VAR:-varsayılan}:hedef` kısa birim satırını çözemiyor (§ "Bugün › Sürüm 4"); adım 5 eklendi (§ "Sürüm 3 → 4"), K8 = (a).** TL onayı (sürüm 5): 2026-11-26 — "Onay, sürüm 5". (Sürüm 4: 2026-11-26 — "Onay, sürüm 4 (a)"; düşer. Sürüm 3: 2026-11-26 — "Onay, remove dahil"; düştü. Sürüm 2: 2026-11-26 — "Onay, sürüm 2"; düştü. Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü. Sürüm 3 isteği: 2026-11-26 — "yap artık kapatalım bu konuyu")
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, özet):** "`infra/host/` güncelleme akışındaki üç hatayı düzelten plan
   … Hata 1 — `window.sh` `dc --profile app stop` çekirdeği de durdurur … Hata 2 — `env_secrets.py check` ve `make up`'ın
@@ -157,6 +157,17 @@
   variable OBJECTSTORE_ROOT_USER is missing a value: OBJECTSTORE_ROOT_USER gerekli`; süzgeç boş girdiyle 1 → `dc stop`
   koşmaz. `compose.yml`'de zorunlu (`:?`) değişken iki tane (`:143–144`, ikisi de profilsiz `objectstore`); eksiklerse
   `make up` de aynı iletiyle düşer, yani pencere bu noktaya hiç gelmez.
+- **Compose hata iletisinin sınırı (sürüm 5, denetmen ölçümü `docs/denetim/2026-11-26-gh-tasarim-4.md` bulgu 1):**
+  yukarıdaki ölçüm yalnızca zorunlu değişken eksikliği durumudur; genelleme yapılmaz. Compose interpolasyondan sonra
+  doğruladığı alanda (birim, port vb.) hatada **çözülmüş alan değerini basar** (denetmen, v2.40.3: `${D:-./x}:/y:ro` ile
+  `invalid spec: a:b:SAHTE-GIZLI-2:c:/y:ro: too many colons`; `ports: ["${P:-1}:80"]` ile `invalid hostPort:
+  SAHTE-GIZLI-3`); stderr `update.sh` çıktısıyla `~/hisar-guncelle.log`'a gider (`infra/host/update.sh:3–5`,
+  `2>&1 | tee`). Ölçülmüş sınır: `compose.yml`'de ayrıştırılan alanlarda (`ports`, `volumes`, `mem_limit`,
+  `extra_hosts`) sır değişkeni yok; sırlar `environment` değerlerinde ve `redis` / `redis-langfuse` `command` /
+  `healthcheck` dizelerinde (bunlar `$${…}` ile kaçışlı, Compose çözmez, konteyner kabuğu çözer — `compose.yml:112–128`,
+  `:444`, `:447`; ayrıştırılan alan değiller). Aynı interpolasyon ve doğrulama akışta önce `make up`'ta koşar; böyle bir
+  ileti pencereden önce aynı günlüğe düşer, adım 5 yeni bir yüzey açmaz. Adım 5 test 2 bu sınırla karıştırılmaz: o test
+  yalnızca `compose_services.py`'nin model içeriği basmadığını bağlar.
 - **`config --services` farkı (sürüm 1'de reddedildi) yeniden ölçüldü:** `.env.example` (`COMPOSE_PROFILES=dev`) ile
   `config --services` 11 (9 çekirdek + 2 `dev`), `--profile app config --services` 28 → fark 19; `COMPOSE_PROFILES=app`
   ile ikisi de 28 → fark boş; kabukta `COMPOSE_PROFILES=` verilince taban 9. Bu yol da interpolasyonludur (`ToProject`),
@@ -167,7 +178,7 @@
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Yalnızca `app` profilindeki servisleri durdurmak | `dc --profile app stop` (bugün; çekirdeği de durdurur — ölçüldü); adları elle listelemek (`down-app`, eskidi — ölçüldü); `--profile app config --services` eksi `config --services` (fark); `--profile app config --no-interpolate --format json` → `profiles` alanında `app` olanlar (sürüm 1–3); aynısı interpolasyonlu (`config --format json`, sürüm 4); kısa birim satırlarını uzun söz dizimine çevirip `--no-interpolate`'i korumak; Compose ≥ 2.40.3'ü CI'da ve sunucuda şart koşmak; Compose'un profil süzgeçli `stop` / `ps` bayrağı | **Compose'un kendi modeli: `--profile app config --format json` (sürüm 4: interpolasyonlu; K8), `profiles` ∋ `app`.** Compose'da profil süzgeçli durdurma yok (`stop` adsızken etkin her servisi alır). Fark yöntemi `.env`'deki `COMPOSE_PROFILES`'a bağlı (yerelde `dev`; içine `app` yazılırsa fark boş, adsız `stop` her şeyi durdurur). JSON modeli çapaları, birleştirmeleri ve katmanları Compose'un kendisi çözer, `COMPOSE_PROFILES`'tan etkilenmez (ölçüldü: `COMPOSE_PROFILES=app,dev` ile de 19). *Sürüm 1–3'teki* "`--no-interpolate` `.env` değerlerini akışa hiç koymaz" gerekçesi sürüm 4'te düşer: `--no-interpolate` yolu compose-go v2.9.1'den (Compose 2.40.3) eski her sürümde `${VAR:-x}:hedef` satırında kırılır (Bugün › Sürüm 4). Interpolasyonlu yol `make up`'ın kullandığı yolun aynısıdır (Compose'u çalıştırabilen her sürümde geçer); sır değerleri yalnızca boruda kalır, süzgeç yalnızca ad basar, hata iletileri içerik basmaz (ölçüldü). Uzun söz dizimi yalnızca bugünkü iki satırı kurtarır, kalıp yeni satırla geri gelir; sürüm şartı sunucu yükseltmesi ve CI'da Compose kurulumu ister, Compose'un sürüm ayrıntısına bağlanır. Ölçüldü: `.env.example` ile çıkan 19 servis `compose.yml`'nin YAML okumasıyla aynı. Süzgeç yalnızca stdlib `json` (sunucuda `uv` gerekmez, `affected.py` gibi) |
+| Yalnızca `app` profilindeki servisleri durdurmak | `dc --profile app stop` (bugün; çekirdeği de durdurur — ölçüldü); adları elle listelemek (`down-app`, eskidi — ölçüldü); `--profile app config --services` eksi `config --services` (fark); `--profile app config --no-interpolate --format json` → `profiles` alanında `app` olanlar (sürüm 1–3); aynısı interpolasyonlu (`config --format json`, sürüm 4); kısa birim satırlarını uzun söz dizimine çevirip `--no-interpolate`'i korumak; Compose ≥ 2.40.3'ü CI'da ve sunucuda şart koşmak; Compose'un profil süzgeçli `stop` / `ps` bayrağı | **Compose'un kendi modeli: `--profile app config --format json` (sürüm 4: interpolasyonlu; K8), `profiles` ∋ `app`.** Compose'da profil süzgeçli durdurma yok (`stop` adsızken etkin her servisi alır). Fark yöntemi `.env`'deki `COMPOSE_PROFILES`'a bağlı (yerelde `dev`; içine `app` yazılırsa fark boş, adsız `stop` her şeyi durdurur). JSON modeli çapaları, birleştirmeleri ve katmanları Compose'un kendisi çözer, `COMPOSE_PROFILES`'tan etkilenmez (ölçüldü: `COMPOSE_PROFILES=app,dev` ile de 19). *Sürüm 1–3'teki* "`--no-interpolate` `.env` değerlerini akışa hiç koymaz" gerekçesi sürüm 4'te düşer: `--no-interpolate` yolu compose-go v2.9.1'den (Compose 2.40.3) eski her sürümde `${VAR:-x}:hedef` satırında kırılır (Bugün › Sürüm 4). Interpolasyonlu yol `make up`'ın kullandığı yolun aynısıdır (Compose'u çalıştırabilen her sürümde geçer); sır değerleri yalnızca boruda kalır, süzgeç yalnızca ad basar (ölçüldü); Compose doğrulama hatası çözülmüş alan değerini basar, ama ayrıştırılan alanlarda sır değişkeni yok ve aynı ileti `make up`'ta pencereden önce aynı günlüğe düşer — adım 5 yeni yüzey açmaz (Bugün › Sürüm 4 › Compose hata iletisinin sınırı). Uzun söz dizimi yalnızca bugünkü iki satırı kurtarır, kalıp yeni satırla geri gelir; sürüm şartı sunucu yükseltmesi ve CI'da Compose kurulumu ister, Compose'un sürüm ayrıntısına bağlanır. Ölçüldü: `.env.example` ile çıkan 19 servis `compose.yml`'nin YAML okumasıyla aynı. Süzgeç yalnızca stdlib `json` (sunucuda `uv` gerekmez, `affected.py` gibi) |
 | Kimlik dosyası denetimini kasa kurulumundan sonraya almak | (a) `bao-bootstrap`'ı Plan'ın hemen arkasına / `make up`'ın önüne almak; (b) denetimi ikiye bölmek: çekirdek hedefleri kimliksiz denetim, uygulama hedefleri tam denetim; (c) `update.sh`'deki erken denetimi kaldırıp yalnızca `up-app`'e bırakmak | **(b)**, K2. (a) ölçümle düşer: bootstrap `hisar_svc_*` rolünü ister (göçte kurulur), eski OpenBao'ya yeni yapılandırma uygular, kaldırılan servisin rolünü silerek eski konteyneri dakikalarca girişsiz bırakır. (c) eksik kimliği pencere içinde, servisler durduktan sonra yakalar. Denetim yine `env_secrets.py`'nin kendisi; yeni araç yok |
 | Güvenlik duvarı zincirini atomik değiştirmek | `iptables -F` + tek tek `-A` (bugün); yeni zincir `HISAR-FW-NEW` + `iptables -R DOCKER-USER <n>` + eski zinciri `-F` / `-X` + `-E` ile ad değiştirme; `iptables-restore --noflush` tek girdi; `nft` ile doğrudan yazmak; `ufw` | **`iptables-restore --noflush`**, K3. iptables'ın kendi toplu yükleme aracı: girdi tek işlemde ya tamamen uygulanır ya hiç (ölçüldü, `nf_tables` ve `legacy`); bildirilen kullanıcı zinciri boşaltılıp aynı işlemde doldurulur, öteki zincirlere ve Docker'ın kurallarına dokunmaz (`--noflush`). `-R` yolu dört komut, kural numarası okuma ve ad değiştirme ister; adımlar arası yine yarım durum var. `nft` doğrudan yazmak `iptables-nft`'in yönettiği tabloyla karışır; `ufw` Docker portlarını süzmez (ADR-035). `iptables-restore` `iptables` ile aynı pakette ve aynı `update-alternatives` seçiminde |
 
@@ -203,8 +214,17 @@ stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres,
   bizim `${VAR:-x}:hedef` birim satırlarımızda bu yolda düşer (Bugün › Sürüm 4). Komut interpolasyonludur: `make up`'ın
   yüklediği modelin aynısı. JSON `.env` değerlerini taşır ve **yalnızca boruda** kalır (komut satırında değil);
   `compose_services.py` yalnızca adları basar, hata iletisi konum verir, model içeriği basmaz (adım 5 test 2 bağlar);
-  Compose'un hata iletileri değişken adı verir, değer vermez (ölçüldü). Zorunlu değişken eksikse `config` 1 döner →
-  `|| return 1`, `dc stop` koşmaz; aynı eksik `make up`'ı da düşürdüğünden pencere o noktaya gelmez.
+  Compose doğrulama hatası (birim, port vb.) çözülmüş alan değerini basar; `compose.yml`'de ayrıştırılan alanlarda sır
+  değişkeni yok (sırlar `environment` ve `redis` `command` dizelerinde); aynı ileti `make up`'ta pencereden önce aynı
+  günlüğe düşer, adım 5 yeni bir yüzey açmaz (Bugün › Sürüm 4 › Compose hata iletisinin sınırı; sürüm 5). Zorunlu
+  değişken eksikse `config` 1 döner → `|| return 1`, `dc stop` koşmaz; aynı eksik `make up`'ı da düşürdüğünden pencere
+  o noktaya gelmez.
+- **Dosya kümesi farkı (sürüm 5, denetmen önerisi):** `window.sh`'nin `dc`'si (`infra/host/common.sh:98`,
+  `docker compose --env-file .env -f compose.yml`) gVisor katmanını eklemez; Makefile `COMPOSE` (`infra/Makefile:4`)
+  `SANDBOX_RUNTIME_CLASS=gvisor` iken `-f compose.gvisor.yml` ekler. Pencere ve `down-app` farklı dosya kümesi okur;
+  bugün sonucu değiştirmez (`compose.gvisor.yml` servis eklemez, yalnızca `sandbox-k8s`'e ortam ve birim katar; ölçüldü:
+  iki kümede de 19 ad). Adım 5 test 1'in iki kümeli parametresi farkı kapsar. `dc`'yi Makefile ile hizalamak GH
+  kapsamı dışı (takip listesi).
 - **Errexit'e dayanılmaz (şart 1):** `maintenance_restore` `set +e` altında koşar ve çağrı `stop_app_services || echo …`
   biçimindedir; `||` bağlamında çağrılan işlevin içinde errexit kapalıdır (denetmen ölçümü, bash 5.2 ve 3.2:
   `set -euo pipefail; f(){ n=$(false); echo "inside [$n]"; }; f || echo uyari` → `inside []`, `uyari` yok). Bu yüzden
@@ -622,8 +642,9 @@ K1–K7 sütunu sürüm 1'den beri boş kaldı; kararlar Durum satırında ("Ona
 - **K8 — Compose modeli hangi yolla alınsın (sürüm 4)?** Öneri: **(a) `--no-interpolate` kalkar, interpolasyonlu
   `--profile app config --format json`.** `make up`'ın kullandığı yükleme yolu; Compose'u çalıştırabilen her sürümde geçer
   (CI 2.38.2'de "Altyapı" işi aynı yolu geçiyor), sürüm şartı ya da sunucu yükseltmesi gerekmez. Bedeli: `.env` değerleri
-  boruya girer — yalnızca bellekte, komut satırında değil; süzgeç yalnızca ad basar, hata iletileri içerik basmaz (ölçüldü,
-  adım 5 test 2 bağlar). Alternatifler:
+  boruya girer — yalnızca bellekte, komut satırında değil; süzgeç yalnızca ad basar (ölçüldü,
+  adım 5 test 2 bağlar); Compose doğrulama hatası çözülmüş alan değerini basar, ama ayrıştırılan alanlarda sır değişkeni
+  yok ve aynı ileti `make up`'ta pencereden önce aynı günlüğe düşer — yeni yüzey yok (sürüm 5). Alternatifler:
   (b) `config --services` farkı — o da interpolasyonlu (sır bakımından aynı), iki çağrı ve `COMPOSE_PROFILES` önceliğine
   yaslanır (`.env`'de `COMPOSE_PROFILES=app` ise fark boş → pencere açılmaz); sürüm 1 gerekçesi geçerli.
   (c1) `compose.yml:1303` ve `compose.gvisor.yml:10`'u uzun birim söz dizimine (`type: bind`, `source: ${…}`) çevirip
@@ -632,8 +653,18 @@ K1–K7 sütunu sürüm 1'den beri boş kaldı; kararlar Durum satırında ("Ona
   `${` yasaklayan test gerekir, ve dosyalar başka sahiplerin servis satırlarını da taşır.
   (c2) Compose ≥ 2.40.3 şartı — CI'da Compose kurulum adımı (`.github/`), `preflight.sh`'ye alt sınır ve sunucuda
   yükseltme; davranış Compose'un sürüm ayrıntısına bağlı kalır, sunucu sürümü bilinmiyor.
-  Tamamlayıcı (öneriden bağımsız, kapsam dışı): `infra/host/preflight.sh`'ye Compose alt sınırı ayrı iş olarak
-  düşünülebilir; (a) ile gerekmez.
+  Tamamlayıcı (öneriden bağımsız, kapsam dışı): `infra/host/preflight.sh`'ye Compose alt sınırı → § "Takip (GH
+  kapsamı dışı)"; (a) ile gerekmez.
+
+## Takip (GH kapsamı dışı)
+
+Sürüm 5'te denetmen önerileriyle (`docs/denetim/2026-11-26-gh-tasarim-4.md` › Öneriler) açıldı; ayrı plan ve TL
+kararıyla, GH'nin teslimini beklemez.
+
+| No | Konu | Not |
+|---|---|---|
+| T1 | `infra/host/preflight.sh:31` Compose sürümünü yalnızca raporlar, alt sınır yok (`infra/gpu/preflight.sh:48` ≥ 2.20 ister) | Adım 5'ten sonra pencere için gerekmez; sunucu sürümü bilinmiyor. Alt sınır `make up`'ı çalıştıran sürüme göre seçilir (`devops`) |
+| T2 | `infra/host/common.sh:98` `dc` gVisor katmanını eklemez, Makefile `COMPOSE` ekler | Bugün sonucu değiştirmez (Tasarım › Hata 1 › Dosya kümesi farkı); hizalama `devops` |
 
 ## Sürüm 1 → 2
 
@@ -669,6 +700,26 @@ K1–K7 sütunu sürüm 1'den beri boş kaldı; kararlar Durum satırında ("Ona
   maddesi); Dosya listesi (adım 5 satırları); adım 5; K8.
 - Adım 1–4'ün tasarımı, testleri ve commit'leri değişmedi (adım 1 test 3'e yalnızca sürüm 4 notu). K1–K7 değişmedi.
   Sürüm 3'ün onayı düşer; sürüm 4 TL onayı ve denetmen tasarım kapısı (4. tur) ister.
+
+## Sürüm 4 → 5
+
+- Denetmen tasarım kapısı 4. tur: sürüm 4 @ d8dcd9fc ŞARTLI UYGUN (`docs/denetim/2026-11-26-gh-tasarim-4.md`), tek şart
+  (bulgu 1): "Compose hata iletileri değişken adı verir, değer vermez (ölçüldü)" genellemesi denetmen ölçümüyle çürüdü.
+- İşlenen: genelleme dört yerde (Hazır çözüm notu 1. satır, Tasarım › Hata 1 › Interpolasyonlu model, K8 (a) "Bedeli";
+  Bugün › Sürüm 4 › Sır akışı ölçümüne sınır maddesi) ölçülmüş sınırla değişti; ek doğrulama: `redis` /
+  `redis-langfuse` sır dizeleri `$${…}` ile kaçışlı, Compose çözmez (`compose.yml:112–128`, `:444`, `:447`).
+- Öneriler: `dc` / Makefile `COMPOSE` dosya kümesi farkı notu (Tasarım › Hata 1); preflight Compose alt sınırı ve `dc`
+  hizalaması § "Takip (GH kapsamı dışı)" T1, T2.
+- Kod ve test planı (adım 5) değişmedi; K8 = (a) geçerli. Sürüm 4'ün onayı düşer; sürüm 5 TL onayı ve denetmen tasarım
+  kapısı (5. tur) ister.
+
+## Şart → madde (sürüm 4 kaydı, `docs/denetim/2026-11-26-gh-tasarim-4.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart (bulgu 1) — Compose hata iletisi genellemesi yerine ölçülmüş sınır; test 2 ile karıştırılmaz | Bugün › Sürüm 4 › Compose hata iletisinin sınırı; Hazır çözüm notu 1. satır; Tasarım › Hata 1 › Interpolasyonlu model; K8 (a) |
+| Öneri — `dc` gVisor katmanını eklemez, Makefile ekler | Tasarım › Hata 1 › Dosya kümesi farkı; Takip T2 |
+| Öneri — preflight Compose alt sınırı takip listesine | K8 "Tamamlayıcı"; Takip T1 |
 
 ## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-gh-tasarim.md`)
 
