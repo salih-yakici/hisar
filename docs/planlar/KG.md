@@ -1,6 +1,6 @@
 # KG — Giriş temaları ve marka: Keycloak ekranları, e-postalar, portal giriş düzeni, yeni logo, güvenlik yörüngesi düzeltmesi
 
-**Durum: sürüm 3 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor.** Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
+**Durum: sürüm 4 (2026-11-26). TL onaylı (2026-11-26 — "Onayla (Önerilen)").** Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
 ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim.md`). Sürüm 3 yalnızca o kaydın altı şartını ve önerilerini işler
 (Sürüm notu, sonda); K1–K7 değişmez. Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
 K1–K5 önerilen; denetmene gitmedi). Sürüm 2, TL'nin sürüm 1 onayından hemen sonraki isteğini ekler (logo, yörünge;
@@ -166,7 +166,6 @@ tertiary kurallarının gövdesi ve zemin kuralına bir katman.
 | `frontend/src/app/auth-layout.tsx` | kök sınıflar, cam başlık, `ThemeToggle` kalkar, `AuthCard`, `wide` kalkar | frontend-engineer | 1 |
 | `frontend/src/routes/login.tsx`, `routes/ops_.login.tsx` | içerik `AuthCard` ile | frontend-engineer | 1 |
 | `frontend/src/app/auth-layout.test.tsx` | yeni (davranış): tema düğmesi rolüyle yok, dil seçici var, `AuthCard` içinde başlık | frontend-engineer | 1 |
-| `frontend/src/test/rules/style.ts` | S2 yorumu: konum kümesine `brand-theme.css`, `app/auth-layout.css` | frontend-engineer | 1 |
 | `docs/10-portal-tasarim.md` | :880 S2 satırı (landing CSS + `brand-theme.css` + `app/auth-layout.css`); giriş / başvuru ekranları görünüm cümlesi | frontend-engineer | 1 |
 | `docs/design-dna.md` | :46 "Yalnızca `/welcome` … `hero/landing.css`" (metin aşağıda) | frontend-engineer | 1 |
 | `frontend/src/components/shared/fabreon-mark.tsx`, `frontend/public/favicon.svg` | logo renkleri ve yorum (K6) | frontend-engineer | 4 |
@@ -240,11 +239,12 @@ Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e
 - Adım 4, palet tablosu: "logo karosu | Royal Blue `#105BFF`" → "logo | gece laciverti karo, turkuaz kenar, çubuklar
   lime / turkuaz / magenta".
 
-Anayasa metni değişmez; ADR eki ve S2 konum kümesinin yazılı hâli (docs/10, `style.ts` yorumu) değişir. §8: yeni
+Anayasa metni değişmez; ADR eki ve S2 konum kümesinin yazılı hâli (docs/10:880) değişir; `style.ts:29` yorumu test-engineer'a ayrı iş (İleride). §8: yeni
 teknoloji yok. Değişmezlere dokunmaz. Anayasa boşluğu (denetmen önerisi, TL'ye): §4.1 madde 8 "400 satır" CSS'i kapsıyor mu
 belirsiz; `landing.css` bu plandan sonra ~485 satır.
 
 ## İleride
+- `frontend/src/test/rules/style.ts:29` S2 yorumunun Ek 5 konum kümesine güncellenmesi (sahibi test-engineer; denetmen 2. tur Ş7). O zamana kadar yorum eski kalır; yazılı kural docs/10:880 ve Ek 5'te güncel. İsteğe bağlı: S2'yi testteki gerçek hâline eşitleyen ADR-094 eki (TL kararı).
 - Açılır menülerin (`LanguageSwitcher`, kullanıcı menüsü) koyu tema altında portal kökünde açılması (karşılamada da
   böyle): Radix `Portal` `container`'ı ile tema kökü — ayrı küçük iş.
 - Kalıcı ADR-098 eki ("kod ana oturumda") — KT'den süren takip.
@@ -288,3 +288,4 @@ belirsiz; `landing.css` bu plandan sonra ~485 satır.
     (`src/styles/` yerine), `.auth-*` sınıfları `app/auth-layout.css`'te; yörünge özel özelliklerle; `.auth-stage`'e
     `color-scheme: dark`; test davranış ölçer; Keycloak kavisli çizgi mevcut `background` kuralında katman; Bugün'deki
     satır / sınıf yanlışları düzeltildi; CSS 400 satır boşluğu TL'ye.
+- **Sürüm 4 (2026-11-26):** Ş7 (2. tur): `style.ts` yorum değişikliği plandan çıkarıldı, test-engineer'a ayrı iş (İleride); S2'nin yazılı kümesi docs/10:880 ve Ek 5'te güncel. Adım 5 başlık / p6 çakışma ölçümü teslim notuna yazılacak (öneri).
