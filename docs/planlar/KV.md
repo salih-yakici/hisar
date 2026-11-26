@@ -1,12 +1,9 @@
 # KV — Konuşmacı doğrulama: sesli görüşmede kullanıcının yanındaki başka insan seslerini ayıklamak
 
-**Durum: sürüm 5 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 4): 2026-11-26 — "Onayla (Önerilen)"; tasarım
-kapısı 4. tur UYGUN (`docs/denetim/2026-11-26-kv-tasarim-4.md`). Adım 0 (3ab151cb) ve adım 1 (565123dc) uygulandı;
-adım 1 incelemesindeki YÜKSEK bulgu için sürüm 5 adım 1b'yi ekler (TL: "Plan sürüm 5 ve denetmen"). TL onayı (sürüm 3): 2026-11-26 — "Onayla; istisna yalnızca KV
-(Önerilen)"; tasarım kapısı 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim-3.md`). TL onayı (sürüm 2): 2026-11-26 — "Onayla, dağılım kalıcı
-(Önerilen)"; tasarım kapısı 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim-2.md`). Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla", K1–K9
-önerilen seçenekler); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim.md`). Sürüm 2 yalnızca o
-kaydın beş şartını ve üç önerisini işler (Sürüm notu, sonda); K1–K9 kararları değişmez.
+**Durum: sürüm 6 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 6): 2026-11-26 —
+"Sıralı karar (Önerilen)" ve "Gözlemci kapının çıkışını görsün (Önerilen)". Adım 0–5 uygulandı (3ab151cb … 99ee4c9b);
+hat sonu incelemesindeki üç YÜKSEK ve altı alt bulgu için sürüm 6 adım 4b'yi ekler (Sürüm notu). Önceki sürümler:
+5 c0dc4066 (UYGUN, `2026-11-26-kv-tasarim-5.md`), 4 97fe427a (UYGUN), 3 0c1034a9, 2 15463d54, 1 b65d6677.
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, aynen):** "Sesli görüşmede (`infra/voice-agent`, Pipecat 1.14)
   kullanıcının yanındaki ikinci / üçüncü insan seslerini ayıklayan **konuşmacı doğrulama** özelliğinin planı." Sorun:
@@ -324,6 +321,8 @@ geçirilir).
 - Aynı anda konuşma: kullanıcıyla arka plandaki kişi üst üste konuşursa iz karışır; karar pencerenin baskın sesine
   göre verilir. Ses ayrıştırma kapsam dışı.
 - Kayıt öncesi (ilk ~3 sn kullanıcı konuşması) arka plan sesi bugünkü gibi geçer.
+- VAD kararından önceki ≤ `start_secs` ses STT'nin ön tamponuna girer (konuşma başı yeniden iletilmez kuralının
+  sonucu); reddedilen parçadan hemen sonra (1 sn içinde) kabul edilen parçanın başına bir hece kadar eklenebilir.
 - Arka plandaki kişi görüşmeyi ilk o açarsa kayıt yanlış kişiye yapılabilir; tutarlılık denetimi ve emniyet sayacı
   hafifletir, ortadan kaldırmaz (K3).
 
@@ -358,7 +357,7 @@ Her kod adımı commit'i şu satırı taşır (adım 0 ADR / anayasa commit'i ha
 TL istisnası: 2026-11-26 — "Kapılar alt ajanla, kod ana oturumda (Önerilen)" — <adımın yolları> (sahip: <rol>, yönetici yazdı; kayıt docs/denetim/2026-11-26-tl-karar-kv-ana-oturum.md)
 ```
 
-Sıra: 0 → 1 → 1b → (2 ∥ 3) → 4 → 5. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
+Sıra: 0 → 1 → 1b → (2 ∥ 3) → 4 → 5 → 4b. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
 inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
 
 0. **ADR-089 ek 6 ve §8 satırı — yönetici** (TL onaylı metin, anayasa değişikliği incelemesi; §10). Taslak metin
@@ -454,6 +453,61 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
      satırında kaynak + **VoxCeleb atfı** (K2: "eğitim verisi VoxCeleb1/2, CC BY 4.0"; Nagrani ve ark. 2017,
      Chung ve ark. 2018);
      `docs/mimari-harita.md` voice-agent satırı ve değişiklik tablosu (+ etkileşimli harita artifact'i, yönetici).
+4b. **Kapı düzeltmeleri — `voice-engineer`** (hat sonu incelemesi, b56c4f96; adım 5'ten sonra, teslim kapısından
+   önce; veto `security`: loglama ve gözlemci davranışı değişir, onay commit'ten önce).
+   - **Sıralı karar (YÜKSEK 1; TL: "Sıralı karar").** İletim tamponu tek sıralı kare listesidir; parçanın kareleri
+     parça numarasıyla işaretlenir, iki parça arasındaki kareler (VAD bitişinden sonraki sessizlik) numarasızdır.
+     Bir karar yalnızca kendi parçasına uygulanır: **kabul** → listenin başından o parçanın "durdu" karesine kadar
+     (aradaki numarasız kareler dahil) sırasıyla iletilir; **ret** → o parçanın kareleri düşer, aradaki numarasız
+     kareler sırasıyla iletilir. Karar beklenirken başlayan sonraki parça (B) silinmez: kareleri listede arkada
+     kalır, kendi sesi ayrı birikir; önceki karar uygulanınca B güncel parça olur ve kendi penceresi dolunca (ya da
+     bitişinde) puanlanır. Tek görev kuralı korunur. Böylece "durdu"dan sonra gelen kareler de "durdu"nun ardından
+     iletilir (ORTA 1: kare sırası).
+   - **Aynı parçada ret → kabul (DÜŞÜK, atlanan pencere).** Pencere reddedilince parçanın o ana kadar tutulan bütün
+     kareleri (atlanan pencereler dahil) düşer, başlangıç karesi tutulur; sonraki pencere ret anından sonraki sesten
+     dolar. Kabulde iletim "kabul edilen pencereden itibaren".
+   - **İz sesi sınırlı (ORTA 2).** Ses yalnızca iz hesabı gerektiğinde biriktirilir: kayda uygun parçada en çok
+     `enroll_ms` kadar, etkin ve karar bekleyen parçada en çok bir pencere; pasif durumda, kabul edilmiş parçanın
+     geri kalanında ve kayda girmeyen parçada biriktirilmez. Konuşma başı halkası `PRE_ROLL_MAX_S` (1 sn) ile sınırlı.
+   - **Gözlemciler kapının çıkışını görür (YÜKSEK 2; TL: "Gözlemci kapının çıkışını görsün").** Pipecat
+     gözlemcileri (`UserBotLatencyObserver`, `SpeakingObserver`, `observe_every_push=False`) kareyi ilk itişinde
+     görür; ilk itiş `VADProcessor`'ın olduğu için kapının düşürdüğü arka plan konuşması gecikme, kırılım ve konuşma
+     süresine girer. Kapı hattaysa `run_call` bu iki gözlemciyi **`GateObserver`** ile sarar (Pipecat'in gözlemci
+     uzantı noktası `BaseObserver`; `observe_every_push=True`): `VADUserStartedSpeakingFrame`,
+     `VADUserStoppedSpeakingFrame` ve `UserSpeakingFrame` için iç gözlemciye yalnızca **kapının ittiği** itiş, öteki
+     karelerin yalnızca ilk itişi (`data.first_push`) iletilir; `on_process_frame`, `on_processor_setup` ve öteki
+     kancalar olduğu gibi aktarılır. Kapı yoksa sarmalayıcı yoktur (bugünkü davranış). Pipecat'in özel alanına
+     dokunulmaz, gözlemci alt sınıflanmaz (§1.1).
+   - **Kayıt gövdesi ve log yolu test edilebilir (ORTA 3).** `run_call`'ın sonu `finish_call(client, ticket, stats,
+     speaker_stats, started, reason) -> dict` işlevine taşınır (özet, `record`, ayrı `voice.speaker` satırı);
+     davranış aynı.
+   - **Dosya bölünmesi (denetmene notu; §4.2 400 satır).** `agent/speaker.py` kapı (`SpeakerGate`) ve parametreler;
+     `agent/speaker_model.py` model, yükleme, semafor, `SpeakerStats`, `GateObserver`.
+   - **Tip (DÜŞÜK).** İş türü `Literal["enroll", "window"]`; `manager`, `loader`, `new_manager` tipli; tip
+     daraltması `assert` yerine erken dönüş.
+   - **Testler (YÜKSEK 3, ORTA 3, DÜŞÜK).** Hat testleri `infra/voice-agent/tests/test_speaker_pipeline.py`'de gerçek
+     Pipecat hattıyla: `VADProcessor` (Pipecat'in `VADAnalyzer` uzantı noktasında, genliğe bakan sahte çözümleyici)
+     → (kapı) → `HisarSTT` (sahte istemci, `transcribe` sayılır) → `user_agg` (tur olayları dinlenir):
+     - test 1 (kapı yok): VAD başlangıcında `on_user_turn_started`, bot konuşurken `InterruptionFrame`, bitişte
+       `transcribe` bir kez — bugünkü davranışın eşdeğeri;
+     - test 5: kabulde `transcribe` bir kez, STT'ye inen ses bayt bayt aynı ve tekrarsız, kare sırası (ses ve denetim
+       kareleri birlikte) korunur;
+     - test 6: retle `transcribe` çağrılmaz, `InterruptionFrame` ve tur olayı yok;
+     - test 10: hesap hatasında kapı pasif, tutulanlar iletilir, `transcribe` çağrılır;
+     - yeni test 15 (sıralı karar): karar beklenirken ikinci parça başlar → iki parça da kendi kararını alır, hiçbir
+       kare kaybolmaz (kullanıcı + kullanıcı: 2 `transcribe`; arka plan + kullanıcı: 1);
+     - yeni test 16 (gözlemci): kapı açıkken reddedilen arka plan parçası `SpeakingObserver` konuşma süresine ve
+       `UserBotLatencyObserver` gecikmesine girmez; kabul edilen parça girer;
+     - test 11 güçlenir: sahte yöneticide `remove("user")` çağrıldı, görev `cancelled()`, geciken sonuç uygulanmadı
+       (`accepted == 0`);
+     - test 12: `finish_call` sahte istemciyle; `record_call` gövdesinde `speaker` / `speaker_` / `scores` yok,
+       `voice.speaker` satırı JSON ve yalnızca sayaçlar, `voice.call_ended` satırı değişmez (`main.py`).
+     - Sahte `Embedder` meşgul beklemez (`threading.Event.wait`).
+   - Kapılar: voice-agent `uv run --frozen ruff check .` ve `pytest -q`; backend ruff `../evals ../infra`.
+   - Belge: Bilinçli sınırlar ve ADR-089 ek 6'ya bir cümle (security DÜŞÜK): "VAD kararından önceki ≤ `start_secs`
+     ses STT'nin ön tamponuna girer; reddedilen parçadan hemen sonra (1 sn içinde) kabul edilen parçanın başına bir
+     hece kadar eklenebilir." ADR eki yönetici commit'i (TL onaylı metin, bu sürüm).
+
 5. **Compose — `devops`.** `infra/compose.yml` voice-agent ortamına
    `VOICE_AGENT_SPEAKER_WORKERS: ${VOICE_AGENT_SPEAKER_WORKERS:-2}`. `mem_limit` değişmez (ölçüme göre ayrı karar).
    - Test: `cd infra && docker compose --env-file .env.example -f compose.yml --profile '*' config -q` (CI'daki
@@ -627,4 +681,11 @@ iptal edilen hesapta semafor notu (Ölçüm).
 yalnızca adımın sahibinin yolları (Yürütme ve 1b). TL: "Plan sürüm 5 ve denetmen". Ek: "iki koşulu var, üçü de"
 yazım tutarsızlığı düzeltildi (4. tur önerisi). Kapsam dışı not: docs/11 `voice_call_retention_days` satırındaki
 "aralık içinde iki kat kuralı yok" ifadesi konsol yoluyla çelişiyor (KV'den önce de vardı; İleride).
+
+**Sürüm 6 (2026-11-26)** — hat sonu incelemesi (reviewer, adım 1b–5) ve adım 4 security DÜŞÜK'leri için adım 4b:
+YÜKSEK 1 bekleyen parça kayboluyor → sıralı karar (TL); YÜKSEK 2 gözlemciler reddedilen konuşmayı sayıyor →
+`GateObserver` (TL); YÜKSEK 3 test 1 davranışı ölçmüyor → hat testi; ORTA kare sırası, iz sesi sınırı, testler 5 / 6 /
+10 / 12; DÜŞÜK test 11, atlanan pencere, tip, sahte embedder; denetmene: `speaker.py` bölünmesi. Bilinçli sınırlara
+ve ADR eki taslağına VAD öncesi baş cümlesi. Kapsam dışı (İleride): bilet kurma ve eşik dönüşümü router'da (mevcut
+desen; reviewer "denetmene" notu).
 
