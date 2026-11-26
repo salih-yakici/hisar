@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import secrets
+from collections.abc import Mapping
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
@@ -89,11 +90,14 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
         raise AppError("tenant_not_active", 403, "Kurum hesabı hazır değil")
     key = await keys.fresh_key(principal.tenant_id, team, tenant.slug, principal.subject, principal.groups,
                                manager=principal.can(Perm.CONTENT_VIEW_ALL))
-    concurrent = await limits.get(principal.tenant_id, Limit.VOICE_CALLS_CONCURRENT_PER_TENANT)
-    max_minutes = min(voice.max_minutes, await limits.get(principal.tenant_id, Limit.VOICE_CALL_MAX_MINUTES))
+    effective = await limits.effective(principal.tenant_id)
+    max_minutes = min(voice.max_minutes, effective[Limit.VOICE_CALL_MAX_MINUTES])
     ticket: dict[str, object] = {"tenant_id": str(principal.tenant_id), "assistant": assistant.slug, "key": key,
-                                 "max_concurrent": concurrent, "voice": {**voice.to_dict(), "max_minutes": max_minutes},
+                                 "max_concurrent": effective[Limit.VOICE_CALLS_CONCURRENT_PER_TENANT],
+                                 "voice": {**voice.to_dict(), "max_minutes": max_minutes},
                                  "wait": await _voice_phrases(phrases, principal.tenant_id)}
+    if effective[Limit.VOICE_SPEAKER_CHECK]:
+        ticket["speaker"] = _speaker(effective)
     renew = await tokens.renewal(session_id(request) or "", session, max_minutes * 60 + RENEWAL_SLACK_S)
     if renew:
         ticket["renew"] = renew
@@ -112,6 +116,15 @@ async def org_token(body: RenewIn, request: Request, tokens: OrgTokens = Depends
         raise AppError("not_authenticated", 401, "Servis belirteci geçersiz")
     token, expires_in = await tokens.renew(body.renew)
     return RenewOut(token=token, expires_in=expires_in)
+
+
+def _speaker(effective: Mapping[Limit, int]) -> dict[str, float | int]:
+    """Konuşmacı doğrulama (KV, ADR-089 ek 6): kurumun kısıtları biletle voice-agent'a; eşik yüzde → kosinüs."""
+    return {"threshold": effective[Limit.VOICE_SPEAKER_THRESHOLD_PCT] / 100,
+            "enroll_ms": effective[Limit.VOICE_SPEAKER_ENROLL_MS],
+            "window_ms": effective[Limit.VOICE_SPEAKER_WINDOW_MS],
+            "min_ms": effective[Limit.VOICE_SPEAKER_MIN_MS],
+            "reject_streak": effective[Limit.VOICE_SPEAKER_REJECT_STREAK]}
 
 
 async def _voice_phrases(source: WaitPhraseSource, tenant_id: UUID) -> dict[str, list[str]]:

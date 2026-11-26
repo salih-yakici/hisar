@@ -22,16 +22,27 @@ class Tickets:
         self.saved[token] = (json.loads(payload), ttl_s)
 
 
+SPEAKER = {Limit.VOICE_SPEAKER_CHECK: 0, Limit.VOICE_SPEAKER_THRESHOLD_PCT: 30, Limit.VOICE_SPEAKER_ENROLL_MS: 3000,
+           Limit.VOICE_SPEAKER_WINDOW_MS: 800, Limit.VOICE_SPEAKER_MIN_MS: 400, Limit.VOICE_SPEAKER_REJECT_STREAK: 4}
+
+
 class Limits:
+    def __init__(self, **overrides):
+        self.values = {Limit.VOICE_CALLS_CONCURRENT_PER_TENANT: 3, Limit.VOICE_CALL_MAX_MINUTES: 10, **SPEAKER,
+                       **{Limit(k): v for k, v in overrides.items()}}
+
     async def get(self, tenant_id, limit):
-        return {Limit.VOICE_CALLS_CONCURRENT_PER_TENANT: 3, Limit.VOICE_CALL_MAX_MINUTES: 10}[limit]
+        return self.values[limit]
+
+    async def effective(self, tenant_id):
+        return dict(self.values)
 
 
-def _wire(client):
+def _wire(client, limits=None):
     from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
-    tickets = Tickets()
+    tickets, limits = Tickets(), limits or Limits()
     client._transport.app.dependency_overrides[get_voice_tickets] = lambda: tickets
-    client._transport.app.dependency_overrides[get_voice_limits] = lambda: Limits()
+    client._transport.app.dependency_overrides[get_voice_limits] = lambda: limits
     from apps.portal_api.wiring.studio import get_wait_phrase_source
     from modules.studio.contract import WaitPhrase
 
@@ -72,6 +83,20 @@ async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
     assert payload["max_concurrent"] == 3 and payload["voice"]["max_minutes"] == 10     # kurum üst süresi
     # bekleme ifadeleri: yalnızca ses türleri (araç türleri koşunun akışında gelir)
     assert payload["wait"] == {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}
+    assert "speaker" not in payload                     # KV: konuşmacı doğrulama kurumda kapalı (varsayılan)
+
+
+async def test_ticket_carries_speaker_check_when_tenant_enabled(client, idp, world):
+    """KV (ADR-089 ek 6): kurumda voice_speaker_check açıksa bilette kısıtlar; eşik yüzde → kosinüs."""
+    tickets = _wire(client, Limits(voice_speaker_check=1, voice_speaker_threshold_pct=45, voice_speaker_window_ms=600))
+    await _setup(client, idp, world)
+    a = await _assistant(client)
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
+    assert r.status_code == 200, r.text
+    payload, _ = tickets.saved[r.json()["token"]]
+    assert payload["speaker"] == {"threshold": 0.45, "enroll_ms": 3000, "window_ms": 600, "min_ms": 400,
+                                  "reject_streak": 4}
+    assert "speaker" not in r.json()                    # yanıt şeması değişmez
 
 
 async def test_ticket_refused_without_voice_channel_or_publish(client, idp, world):
