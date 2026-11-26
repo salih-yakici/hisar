@@ -3827,6 +3827,24 @@ Reddedilenler: ara cümleyi prompt'la yaptırmak (deterministik değil; kaynak k
 cümleleri koda gömmek (TL: dinamik yönetilsin) · süreyi kısaltmak için ilk parçayı yarım cümlede kesmek (TL: ses
 kalitesi ve koruma riski).
 
+**Ek 6 (2026-11-26, KV; TL: "Önerilerle onayla"): konuşmacı doğrulama.**
+- **Sorun:** Silero VAD her insan sesini kullanıcı sayıyor; kullanıcının yanındaki kişilerin sesi yazıya dökülüyor ve
+  botu kesiyor (kesme VAD başlangıcında, `VADUserTurnStartStrategy`).
+- **Karar:** görüşmenin ilk kullanıcı konuşmasından (bot susarken, `voice_speaker_enroll_ms`) oturum içi ses izi; VAD
+  Pipecat'in `VADProcessor`'ına taşınır, ardından `SpeakerGate` her konuşma parçasının ilk penceresini
+  (`voice_speaker_window_ms`) izle karşılaştırır (kosinüs ≥ `voice_speaker_threshold_pct`). Ret edilen parça STT'ye ve
+  tur denetleyicisine ulaşmaz: yazıya dökülmez, botu kesmez. Üst üste ret emniyeti kapıyı görüşme boyunca açar. Model
+  3D-Speaker CAM++ (Apache-2.0), çalışma zamanı sherpa-onnx (süreçte tek çıkarıcı, oturum başına akış). Kurum başına
+  bayrak `voice_speaker_check`, varsayılan kapalı; değerler önerilen varsayılan, sunucu ölçümüyle güncellenir.
+- **Gizlilik:** ses izi biyometrik veri sayılır; yalnızca oturum belleğinde, görüşme bitince bırakılır; diske, loga,
+  görüşme kaydına yazılmaz. Logda yalnızca içeriksiz sayaçlar ve görüşme başına 10 dilimlik puan sayımı (kalıcı
+  tanı ölçüsü, eşik ayarı için; parça başına puan ve zaman yok); bu satır görüşme kaydına gitmez.
+- **Bedel:** etkin durumda kesme `window_ms` kadar gecikir; kullanıcı susunca ilk ses bütçesi değişmez.
+- **Reddedilenler:** ses filtresi (`BaseAudioFilter`; parça bağlamı yok) · kullanıcı susturma stratejisi (STT'yi
+  durdurmaz) · tur başlangıç stratejisi + STT'de ikinci denetim (arka plan sesi STT'ye gider, iki karar boş tur
+  üretir) · Krisp / ai-coustics (ticari SDK, yığında yok) · pyannote / SpeechBrain (torch, yığında yok) · WeSpeaker
+  VoxCeleb ağırlığı (veri kümesi lisansı CC BY 4.0 atıf, 3D-Speaker'a üstünlüğü yok).
+
 ## ADR-090 — Karşılama sayfası hareketi: Motion (Framer Motion), yalnızca landing (2026-11-10)
 
 **Durum:** kabul (TL: "Framer motion'ı kuralım", "harika, kodlamaya geç").
