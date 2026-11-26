@@ -1,7 +1,8 @@
 # KV — Konuşmacı doğrulama: sesli görüşmede kullanıcının yanındaki başka insan seslerini ayıklamak
 
-**Durum: sürüm 4 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 4): 2026-11-26 —
-"Onayla (Önerilen)". TL onayı (sürüm 3): 2026-11-26 — "Onayla; istisna yalnızca KV
+**Durum: sürüm 5 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 4): 2026-11-26 — "Onayla (Önerilen)"; tasarım
+kapısı 4. tur UYGUN (`docs/denetim/2026-11-26-kv-tasarim-4.md`). Adım 0 (3ab151cb) ve adım 1 (565123dc) uygulandı;
+adım 1 incelemesindeki YÜKSEK bulgu için sürüm 5 adım 1b'yi ekler (TL: "Plan sürüm 5 ve denetmen"). TL onayı (sürüm 3): 2026-11-26 — "Onayla; istisna yalnızca KV
 (Önerilen)"; tasarım kapısı 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim-3.md`). TL onayı (sürüm 2): 2026-11-26 — "Onayla, dağılım kalıcı
 (Önerilen)"; tasarım kapısı 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim-2.md`). Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla", K1–K9
 önerilen seçenekler); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim.md`). Sürüm 2 yalnızca o
@@ -194,7 +195,7 @@ Durumlar: **kayıt** → **etkin** → (emniyet) **pasif**.
      Tek ayrık durum `EndFrame`'in ve `cleanup()`'ın beklemesiz `closed = True` atamasıdır (5. madde).
    - **Neden kilit gerekmez:** kapının tuttuğu ve işlediği bütün kareler (`InputAudioRawFrame`, `VAD*SpeakingFrame`,
      `UserSpeakingFrame`, `Bot*SpeakingFrame`, `InterruptionFrame`, `CancelFrame`, `StartFrame`) Pipecat'te
-     `SystemFrame`'dir ve tek giriş görevinde sırayla işlenir (`frame_processor.py:1321–1347`). Bunun iki koşulu var,
+     `SystemFrame`'dir ve tek giriş görevinde sırayla işlenir (`frame_processor.py:1321–1347`). Bunun üç koşulu var,
      üçü de kuraldır (üçüncüsü yukarıdaki "durum yalnızca giriş görevinde"):
      - **Kapı başına en çok bir hesap görevi.** Görev sürerken yeni pencere dolarsa yeni görev açılmaz; o pencere
        atlanır (`windows_skipped` sayacı) ve sonuç uygulandıktan sonraki ilk dolu pencere puanlanır. Kayıtta da
@@ -357,7 +358,7 @@ Her kod adımı commit'i şu satırı taşır (adım 0 ADR / anayasa commit'i ha
 TL istisnası: 2026-11-26 — "Kapılar alt ajanla, kod ana oturumda (Önerilen)" — <adımın yolları> (sahip: <rol>, yönetici yazdı; kayıt docs/denetim/2026-11-26-tl-karar-kv-ana-oturum.md)
 ```
 
-Sıra: 0 → 1 → (2 ∥ 3) → 4 → 5. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
+Sıra: 0 → 1 → 1b → (2 ∥ 3) → 4 → 5. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
 inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
 
 0. **ADR-089 ek 6 ve §8 satırı — yönetici** (TL onaylı metin, anayasa değişikliği incelemesi; §10). Taslak metin
@@ -370,6 +371,23 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
      `infra/voice-agent/agent/speaker.py`, "KV — uygulanıyor"); eşik satırında `max_allowed` iki kat kuralı
      (`limits_admin.py:84–88`: panelden tek seferde en çok varsayılanın iki katı, 30 → 60).
    - İşletim: yeni kısıt anahtarı → `make up-app` (bütün uygulama servisleri yeniden kurulur, §7.10).
+1b. **Bayrağın konsol tavanı — `platform-engineer`** (adım 1 incelemesi, reviewer YÜKSEK; adım 2 ve 3'ten önce).
+   Sorun: `limits_admin.max_allowed` tavanı `etkin × 2` (etkin 0 ise 0) hesaplıyor ve bayrakları ayırmıyor;
+   varsayılanı 0 olan `voice_speaker_check` için tavan 0 dönüyor. Konsol diyaloğu değeri `0..max_allowed`
+   aralığında doğruladığı için (`frontend/src/features/ops/schemas.ts:151`, `limit-dialog.tsx:41`) operatör bayrağı
+   panelden 1 yapamıyor (sunucu kabul ederdi: `hisar_core/limits/service.py:56` bayrakları iki kat kuralından muaf
+   tutuyor). K6 kararı (panelden kurum başına) ve ölçüm akışı bu yüzden yürümez. Ops gruplarında varsayılanı 0 olan
+   ilk bayrak bu.
+   - Düzeltme: `max_allowed` başında `if limit in FLAGS: return 1` (`FLAGS` `hisar_core.limits.catalog`'dan; bayrağın
+     anlamlı tek üst değeri 1, sunucu kuralıyla aynı). Öteki bayrakların (`voice_call_analysis`, varsayılan 1) tavanı
+     2'den 1'e iner: davranış daha doğru, sunucu zaten 0/1 dışını reddediyor.
+   - Test: `test_ops_api.py` konsol testinde `rows["voice_speaker_check"]["max_allowed"] == 1` ve
+     `rows["voice_call_analysis"]["max_allowed"] == 1`.
+   - Belge: docs/11 `voice_speaker_reject_streak` satırına "0'a indirilirse panelden yükseltilemez (iki kat kuralı);
+     geri dönüş önerilene dönüşle".
+   - İleti: `TL istisnası:` satırında yalnızca bu adımın sahibine ait yollar; `infra/limits.toml` yalnızca
+     `Bağlı dosya:` satırında (adım 1 incelemesi DÜŞÜK; sonraki bütün adımlar için geçerli).
+
 2. **Panel etiketleri — `frontend-engineer`.** `labels.ts`'e altı satır (`unit: "count"`; müşteri ayarlarında yok,
    `CUSTOMER_LIMITS`'e girmez), `locales/en` karşılıkları.
    - Test: `labels.test.ts` "konuşmacı doğrulama kısıtlarının panel adı var" (RM testi deseni);
@@ -603,4 +621,10 @@ iptal edilen hesapta semafor notu (Ölçüm).
 
 Öneriler de işlendi: kapalı durumda tampon iletilmez, boşaltma `cleanup()`'ta; tutulan başlangıç varken
 `VADUserStoppedSpeakingFrame` atılır. İleti satırı biçimi kalıcı ADR-098 ekinde tanımlanacak (ayrı iş).
+
+**Sürüm 5 (2026-11-26)** — adım 1 incelemesi (reviewer, 565123dc): YÜKSEK (bayrağın konsol tavanı 0) ve ORTA (testte
+`max_allowed` denetlenmiyor) için adım 1b; DÜŞÜK'ler: docs/11 emniyet satırı notu (1b), `TL istisnası:` satırında
+yalnızca adımın sahibinin yolları (Yürütme ve 1b). TL: "Plan sürüm 5 ve denetmen". Ek: "iki koşulu var, üçü de"
+yazım tutarsızlığı düzeltildi (4. tur önerisi). Kapsam dışı not: docs/11 `voice_call_retention_days` satırındaki
+"aralık içinde iki kat kuralı yok" ifadesi konsol yoluyla çelişiyor (KV'den önce de vardı; İleride).
 
