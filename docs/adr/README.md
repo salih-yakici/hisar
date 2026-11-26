@@ -3841,7 +3841,14 @@ kalitesi ve koruma riski).
   tanı ölçüsü, eşik ayarı için; parça başına puan ve zaman yok); bu satır görüşme kaydına gitmez.
 - **Bedel:** etkin durumda kesme `window_ms` kadar gecikir; kullanıcı susunca ilk ses bütçesi değişmez.
 - **Sınır:** VAD kararından önceki ≤ `start_secs` ses STT'nin ön tamponuna girer; reddedilen parçadan hemen sonra (1 sn
-  içinde) kabul edilen parçanın başına bir hece kadar eklenebilir.
+  içinde) kabul edilen parçanın başına bir hece kadar eklenebilir. Aynı parçada önce ret sonra kabul olursa o parçanın
+  VAD öncesi başı da STT'nin ön tamponunda kalır.
+- **Değişim yolu:** başka bir konuşmacı modeli aynı `Embedder` arayüzü ve sherpa-onnx `SpeakerEmbeddingExtractor` ile
+  kullanılır; yalnızca model dosyası ve SHA-256 değişir. Çalışma zamanı değişirse `speaker_model.py` bağdaştırıcısı
+  değişir.
+- **Geri dönüş:** kurum bayrağı (`voice_speaker_check`) 0 yapılır, etkisi anındır. Sunucu ölçümünde eşik ayarıyla
+  kabul edilebilir yanlış ret ve gecikme sağlanamazsa özellik bir ADR ekiyle kaldırılır; hat `VADProcessor` biçiminde
+  kalır.
 - **Reddedilenler:** ses filtresi (`BaseAudioFilter`; parça bağlamı yok) · kullanıcı susturma stratejisi (STT'yi
   durdurmaz) · tur başlangıç stratejisi + STT'de ikinci denetim (arka plan sesi STT'ye gider, iki karar boş tur
   üretir) · Krisp / ai-coustics (ticari SDK, yığında yok) · pyannote / SpeechBrain (torch, yığında yok) · WeSpeaker
