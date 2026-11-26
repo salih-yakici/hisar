@@ -1,6 +1,6 @@
 # GH — Güncelleme akışının üç hatası: pencere yalnızca uygulama servislerini durdurur, kimlik denetimi kasa kurulumundan sonra, güvenlik duvarı ayarı zincire dokunmadan önce
 
-**Durum: sürüm 1 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı: 2026-11-26 — "Onay, önerilerle" (K1–K7 önerilen seçenekler).
+**Durum: sürüm 2 (2026-11-26). Sürüm 1 @ 3de558f8 ŞARTLI UYGUN (`docs/denetim/2026-11-26-gh-tasarim.md`); üç şart ve beş öneri (§ "Sürüm 1 → 2", § "Şart → madde (sürüm 1 kaydı)") işlendi; sürüm 1'in TL onayı düştü; sürüm 2 TL onaylı, denetmen tasarım kapısı (2. tur) bekliyor.** TL onayı (sürüm 2): 2026-11-26 — "Onay, sürüm 2". (Sürüm 1: 2026-11-26 — "Onay, önerilerle", K1–K7 önerilen seçenekler; düştü.)
 
 - **Kaynak / TL isteği (yönetici aracılığıyla, özet):** "`infra/host/` güncelleme akışındaki üç hatayı düzelten plan
   … Hata 1 — `window.sh` `dc --profile app stop` çekirdeği de durdurur … Hata 2 — `env_secrets.py check` ve `make up`'ın
@@ -47,7 +47,7 @@
   Redis, Keycloak, OpenBao açık" der — belge doğru niyeti, kod yanlış davranışı taşır. ADR-096 (`docs/adr/README.md:4549`):
   "bütün uygulama servisleri durur".
 - Testler: `backend/tests/test_update_plan.py` `HARNESS` (76–99) sahte `dc` yalnızca günlüğe yazar; dört test
-  `"dc --profile app stop"` dizesini arar (127, 153, 162, 174). Durdurulan **listeyi** ölçen test yok.
+  `"dc --profile app stop"` dizesini arar (129, 153, 162, 174). Durdurulan **listeyi** ölçen test yok.
 - CI: `.github/workflows/ci.yml:133–149` `infra` işinde `docker compose … --profile '*' config -q` koşar; backend işi
   testcontainers için Docker kullanır (ubuntu-24.04 imajında Compose v2 kurulu).
 
@@ -93,7 +93,9 @@
 
 - `infra/host/docker-firewall.sh:42–70` `apply`: 44–45 arayüz ve `DOCKER-USER` denetimi, **46 `iptables -N … || -F`
   (zincir boşaldı)**, 47 atlama, 48 `ESTABLISHED`; **ancak sonra** 52 / 59 ayar dosyası, 61 `APP_HOST_IP` denetimi
-  (`die`), 63 `models.toml` portları (`python3`, hata verirse `set -e` çıkar). Her `die` / hata zinciri boş bırakır:
+  (`die`), 63 `models.toml` portları (`for port in $(python3 …) 9100 9400 12345` — `for` kelime listesindeki komut ikamesinin
+  hatası errexit'i **tetiklemez**: denetmen ölçümü `set -euo pipefail; for p in $(exit 1) 9100; do …; done; echo after`
+  → `after`, çıkış 0; yani bozuk `models.toml`'da vLLM portlarına kural yazılmadan sürer). Her `die` zinciri boş bırakır:
   DROP kuralları gitmiş, portlar açık. 2026-11-26'da GPU sunucusunda oldu.
 - `allow_only` (32–40) her kural için ayrı `iptables -A` (kurallar tek tek eklenir; arada zincir yarım).
 - `install` (74–92) önce `apply`, sonra systemd birimi (`ExecStart=… apply <rol>`); `remove` (94–100) atlama, boşaltma,
@@ -135,18 +137,31 @@ main(argv)  python3 host/compose_services.py <profil>      # stdin: compose JSON
 
 ```text
 stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres, redis, openbao, keycloak …) açık kalır
-  local names
-  names=$(dc --profile app config --no-interpolate --format json | python3 "$WINDOW_DIR/compose_services.py" app)
-  dc stop $names        # names boş olamaz: süzgeç boşta 1 döner, atama set -e + pipefail ile durdurur
+  local out names
+  out=$(dc --profile app config --no-interpolate --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
+    || return 1                                   # açık denetim: || bağlamında / set +e altında errexit yok
+  [[ -n $out ]] || return 1                       # boş adla `dc stop` etkin her servisi durdurur
+  read -r -a names <<<"${out//$'\n'/ }"            # dizi (bash 3.2 ve 5'te; mapfile 3.2'de yok)
+  (( ${#names[@]} > 0 )) || return 1
+  dc stop "${names[@]}"
 }
 ```
 
-- `maintenance_window` (130): `dc --profile app stop` → `stop_app_services` (yalın komut; atama ayrı satır, KD'nin
-  `eval "$(…)"` dersi). `dc stop traefik` (128) olduğu gibi kalır.
+- **Errexit'e dayanılmaz (şart 1):** `maintenance_restore` `set +e` altında koşar ve çağrı `stop_app_services || echo …`
+  biçimindedir; `||` bağlamında çağrılan işlevin içinde errexit kapalıdır (denetmen ölçümü, bash 5.2 ve 3.2:
+  `set -euo pipefail; f(){ n=$(false); echo "inside [$n]"; }; f || echo uyari` → `inside []`, `uyari` yok). Bu yüzden
+  her hata noktası `|| return 1` ile açık denetlenir; süzgeç ya da `dc config` hata verirse ya da liste boşsa `dc stop`
+  **hiç** koşmaz. Ölçüldü (macOS bash 3.2): aynı işlev `o=$(false) || return 1` ile `uyari` basar.
+- **Dizi, `mapfile` değil:** öneri `mapfile -t` idi; geliştirici makinesindeki `/bin/bash` 3.2.57'de `mapfile` yok
+  (ölçüldü: "command not found"), testler yerelde de koşar. `read -r -a` iki sürümde de dizi kurar (ölçüldü: üç ad →
+  `${#names[@]}` 3); SC2086 kalkar. Sunucuda bash 5.
+- `maintenance_window` (130): `dc --profile app stop` → `stop_app_services` (yalın komut; `set -e` altında dönüş 1
+  `maintenance_restore` tuzağını tetikler). `dc stop traefik` (128) olduğu gibi kalır.
 - `maintenance_restore` (97, `set +e` altında): `stop_app_services || echo "  UYARI: uygulama servisleri durdurulamadı
   (compose_services.py); elle: make down-app"`. Hata dalında sessizce geçmez.
 - `infra/Makefile` `down-app` (K1 kabul edilirse): elle liste kalkar, aynı süzgeç:
-  `@set -euo pipefail; names=$$($(COMPOSE) --profile app config --no-interpolate --format json | python3 host/compose_services.py app); $(COMPOSE) stop $$names`.
+  `@set -euo pipefail; out=$$($(COMPOSE) --profile app config --no-interpolate --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"`
+  (aynı açık denetim; tarif tek satır bash, `SHELL := /bin/bash`).
   Açıklama satırı "Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunmaz; liste compose'dan)".
 - `dc build` (`window.sh:119`) ve `dc start traefik` değişmez.
 - **Yama değildir, çünkü:** belirtiyi (yedeğin düşmesi) örtmüyor; Compose'un adsız `stop` anlamını aşmak için Compose'un
@@ -155,11 +170,15 @@ stop_app_services() {   # yalnızca app profilli servisler; çekirdek (postgres,
 
 ### Hata 2 — çekirdek hedefleri kimliksiz denetim, uygulama hedefleri tam denetim (seçenek b)
 
-- `infra/env_secrets.py`: `check` komutuna `--core` bayrağı: kimlik dosyası (`missing_approles`) **hariç** her denetim
-  (eksik anahtar, yer tutucu, üretim kuralları, izin 600). Bayraksız `check` bugünküyle aynı (kimlikler dahil).
-  `production_problems(values, approles_missing)` imzası değişmez (`--core`'da `[]` verilir); `report` (ön kontrol)
-  değişmez, kimlikleri raporlamayı sürdürür.
-- `infra/Makefile`: yeni `check-env-core` (`python3 env_secrets.py check --core`); `up`, `up-obs`, `up-mon` önkoşulu
+- `infra/env_secrets.py`: ayrı komut **`check-core`** (ayrı işlev `_check_core`, `COMMANDS`'a satır; bayrak parametresi
+  yerine ayrı fonksiyon, §4.2 madde 2 — denetmen önerisi): kimlik dosyası (`missing_approles`) **hariç** her denetim
+  (eksik anahtar, yer tutucu, üretim kuralları, izin 600). Ortak denetimler tek iç işlevde: `_check` ve `_check_core`
+  ikisi de onu çağırır, `_check` ardından kimlik dosyalarını ekler (bayraklı tek işlev değil).
+  `check` bugünküyle aynı (kimlikler dahil). `production_problems(values, approles_missing)` imzası değişmez
+  (`check-core`'da `[]`); `report` (ön kontrol) değişmez, kimlikleri raporlamayı sürdürür. Modül belge dizesinde
+  bugün `X` olarak bozuk duran `check` kullanım satırı (`infra/env_secrets.py:7`, `2ff2fb0e9`'dan beri) geri yazılır
+  ve `check-core` satırı eklenir.
+- `infra/Makefile`: yeni `check-env-core` (`python3 env_secrets.py check-core`); `up`, `up-obs`, `up-mon` önkoşulu
   `check-env` → `check-env-core` (çekirdek, Langfuse, izleme kimlik dosyası bağlamaz — ölçüldü). `up-app`,
   `up-app-nobuild`, `up-all` `check-env`'de kalır (tam denetim, kimlikler dahil). `make check-env` anlamı değişmez:
   §7.16 metni ("kasasız açılış durur — `make check-env`") doğru kalır, uygulama süreçleri yine onsuz açılmaz.
@@ -170,7 +189,7 @@ env_check() {   # Plan'dan önce: kök varsa kimlik dosyalarını kasa kurulumu 
                 # up-app'in check-env'i tam denetler); kök yoksa yazılmayacak, eksik kimlik şimdi durdurur (hiçbir şey
                 # değişmeden)
   if has_root_token; then
-    python3 env_secrets.py check --core
+    python3 env_secrets.py check-core
   else
     python3 env_secrets.py check
   fi
@@ -179,10 +198,15 @@ env_check() {   # Plan'dan önce: kök varsa kimlik dosyalarını kasa kurulumu 
 
 - `infra/host/update.sh:101` `python3 env_secrets.py check` → `env_check` (yalın komut). Başlık yorumu (9–12) bir
   cümleyle: "kimlik dosyaları kasa kurulumundan sonra denetlenir".
-- Akış (ölçülen durum için): yeni okuyucu servis gelir → `PLAN_VAULT=1`, kök var → `env_check` `--core` geçer →
+- Akış (ölçülen durum için): yeni okuyucu servis gelir → `PLAN_VAULT=1`, kök var → `env_check` `check-core` geçer →
   `make up` (`check-env-core`) geçer → göç → `vault_setup` (`bao-bootstrap` yeni kimliği yazar → `bao-import`) →
   `make up-app` (`check-env` tam denetim) geçer. Kök yokken eksik kimlik → `env_check` Plan'dan önce durur (bugünkü
   davranış, doğru tarafta); `PLAN_VAULT=1` + kök yok durumu zaten KD'nin `incoming_vault_guard`'ında kod çekilmeden durur.
+- **Öncül testle bağlanır (şart 3):** "kök varsa `vault_setup` eksik kimliği yazar" ancak compose'daki her
+  `approle-<ad>` için `<ad>` `infra/openbao/services.toml`'da bir servisse doğrudur (`_identities` yalnızca `services`
+  üzerinde döner, `bao_admin.py:402–419`). Bugünkü test yalnızca services.toml → compose yönünü bağlar
+  (`backend/tests/test_openbao_config.py:110–121`); adım 2 test 2 ters yönü ekler. Böylece kök varken services.toml'da
+  olmayan bir compose kimliği CI'da yakalanır, sunucuda göçten sonra değil.
 - `production-cutover.sh` değişmez: ilk geçişte kasa önceden kurulu, `vault_setup` yok; tam `check` doğru erken durma.
 - KD ile tutarlılık: `incoming_vault_guard` → `merge` → (2. aşama) `env_check` → Plan → `require_root_for_vault` → … →
   göç → `vault_setup` → `make up-app`; KD sırası ve testleri değişmez.
@@ -196,24 +220,40 @@ env_check() {   # Plan'dan önce: kök varsa kimlik dosyalarını kasa kurulumu 
 
 ```text
 chain_rules <rol>   # yan etkisiz: ayar dosyası, APP_HOST_IP / TRUSTED_PROXY_IPS / GPU_HOST_IP, models.toml portları;
-                    # stdout'a yalnızca "-A HISAR-FW …" satırları (ESTABLISHED,RELATED başta, "-j RETURN" sonda);
-                    # eksik ayarda die (alt kabukta; çağıran atama set -e ile durur)
+                    # stdout'a "-A HISAR-FW …" satırları (ESTABLISHED,RELATED başta, "-j RETURN" sonda) ve özet için
+                    # "# <port> ← <kaynaklar>" / "# UYARI: <port> herkese açık" yorum satırları (tek veri yapısı)
+  gpu:  ports=$(python3 -c '…models.toml…') || die "models.toml okunamadı"      # açık denetim (şart 2)
+        for port in $ports 9100 9400 12345; do
+          allow_only "$port" "$app"
+        done
 apply <rol>
   IF=$(ext_if) / DOCKER-USER denetimi                     (bugünkü gibi; değiştirmez)
-  rules=$(chain_rules "$rol")                             # hata → hiçbir iptables değiştirici komut koşmadı
+  rules=$(chain_rules "$rol") || die "kurallar hesaplanamadı; zincir değişmedi"   # açık denetim (şart 2)
   jump=""; iptables -C DOCKER-USER -j HISAR-FW 2>/dev/null || jump="-I DOCKER-USER 1 -j HISAR-FW"
-  printf '*filter\n:HISAR-FW - [0:0]\n%s\n%s\nCOMMIT\n' "$rules" "$jump" | iptables-restore --noflush
-  özet satırları (port ← kaynak; boş kaynakta "herkese açık" UYARI) — kurallar uygulandıktan sonra
-main "$@"           # kök denetimi (EUID) ve komut seçimi burada; dosya source edilince main koşmaz
-                    # ([[ ${BASH_SOURCE[0]} == "$0" ]]) → testler kök olmadan işlevleri çağırır
+  printf '*filter\n:HISAR-FW - [0:0]\n%s\n%s\nCOMMIT\n' "$rules" "$jump" | iptables-restore -w 5 --noflush \
+    || die "iptables-restore başarısız; zincir değişmedi"
+  grep '^# ' <<<"$rules" | sed 's/^# /  /'               # özet: aynı çağrının çıktısından, kurallar yazıldıktan sonra
+main "$@"           # kök denetimi (EUID) ve komut seçimi burada
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi  # giriş: source edilince main koşmaz (testler kök olmadan)
 ```
 
-- `allow_only` kural satırı **üretir** (`-A HISAR-FW -i $IF -p tcp -s $ip -m conntrack --ctorigdstport $port -j RETURN`
-  …, `… -j DROP`), `iptables` çağırmaz. GPU döngü satırı (`for port in $(python3 …) 9100 9400 12345; do` +
-  `allow_only "$port" "$app"`) korunur; `test_gpu_targets.py:51–56` değişmeden yeşil kalır (metin değişirse aynı
-  commit'te güncellenir).
-- `python3` port hesabı `chain_rules`'ın içinde, atamanın alt kabuğunda: `models.toml` okunamazsa zincir değişmez.
-- `install`: `apply` başarısızsa birim yazılmaz, `systemctl` çağrılmaz (bugün de `set -e` ile; test ölçer). Birim metni
+- `allow_only` kural ve özet satırı **üretir** (`-A HISAR-FW -i $IF -p tcp -s $ip -m conntrack --ctorigdstport $port
+  -j RETURN` …, `… -j DROP`, `# $port ← $sources`; boş kaynakta yalnızca `# UYARI: $port herkese açık`), `iptables`
+  çağırmaz. `iptables-restore` `#` ile başlayan satırları yok sayar (ölçüldü, `nf_tables` ve `legacy`; zincirde
+  yalnızca kurallar). Özet `chain_rules`'ı ikinci kez koşmadan, aynı `$rules`'tan basılır (denetmen önerisi).
+- **Errexit'e dayanılmaz (şart 2):** sürüm 1'deki "port hesabı alt kabukta; `models.toml` okunamazsa zincir değişmez"
+  iddiası yanlıştı: `for` kelime listesindeki `$(python3 …)` hatası errexit'i tetiklemez, döngü yalnızca 9100 9400
+  12345 ile sürer, `chain_rules` başarıyla döner ve `iptables-restore` zinciri vLLM portlarının DROP'u olmadan
+  değiştirirdi (fail-open). Bu yüzden port listesi önce açık denetimli atamayla alınır (`ports=$(…) || die`), `apply`
+  `rules=$(chain_rules …) || die` ile açık denetler (`die` alt kabukta yalnızca alt kabuğu bitirir; dönüş kodu açık
+  denetimle ana kabuğa geçer). Giriş `if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi`: testler `apply`'ı doğrudan
+  çağırdığından giriş satırı yapı testiyle denetlenir.
+- Döngü satırı `for port in $ports 9100 9400 12345; do` + `allow_only "$port" "$app"`: satır yine
+  `9100 9400 12345; do` ile biter; `test_gpu_targets.py:51–56` değişmeden yeşil kalır.
+- **`-w 5` (xtables kilidi, denetmen önerisi):** Docker aynı anda kural yazarken `legacy` arka uçta kilit çakışması
+  geçici hata verir; `-w 5` 5 sn bekler. Ölçüldü: `iptables-restore -w 5 --noflush` iki arka uçta da kabul edildi
+  (iptables 1.8.10). Kilit yine alınamazsa hata hiçbir şey değiştirmeden durur (fail-open değil).
+- `install`: `apply` başarısızsa birim yazılmaz, `systemctl` çağrılmaz (`apply` açık `die` ile çıkar, `install` dalı yalın çağrı; test ölçer). Birim metni
   değişmez (`ExecStart=/bin/bash …/docker-firewall.sh apply <rol>` açılışta aynı atomik yolu koşar).
 - `status` ve `remove` davranışı değişmez (`remove` bilerek açar; yalnızca kök denetimi `main`'e taşınır).
 - Ayar eksikken davranış: **önceki kurallar olduğu gibi kalır**, betik `die` ile durur (K4). Açılışta (zincir yokken)
@@ -229,10 +269,10 @@ main "$@"           # kök denetimi (EUID) ve komut seçimi burada; dosya source
 | `infra/host/compose_services.py` (yeni) | `profile_services`, `main`; başlık yorumu | 1 |
 | `infra/host/window.sh` | `stop_app_services`; `maintenance_window:130`, `maintenance_restore:97`; başlık yorumu 5–7 ("durdurma: uygulama profilindeki servisler adlarıyla") | 1 |
 | `infra/Makefile` | `down-app` (K1); `check-env-core` + `.PHONY`; `up` / `up-obs` / `up-mon` önkoşulu | 1, 2 |
-| `infra/env_secrets.py` | `check --core`; modül belge dizesi (kullanım satırı) | 2 |
+| `infra/env_secrets.py` | `check-core` komutu (`_check_core`, `COMMANDS`); modül belge dizesi: `check` satırı geri yazılır (bugün `X`), `check-core` satırı | 2 |
 | `infra/host/vault.sh` | `env_check`; başlık yorumu | 2 |
 | `infra/host/update.sh` | `:101` → `env_check`; başlık yorumu 9–12 | 2 |
-| `infra/host/docker-firewall.sh` | `chain_rules`, `allow_only` satır üretir, `apply` tek `iptables-restore --noflush`, `main` + source koruması; başlık yorumu | 3 |
+| `infra/host/docker-firewall.sh` | `chain_rules`, `allow_only` satır üretir, `ports=$(…) || die`, `rules=$(chain_rules …) || die`, `apply` tek `iptables-restore -w 5 --noflush`, özet yorum satırlarından, `main` + `if [[ ${BASH_SOURCE[0]} == "$0" ]]` girişi; başlık yorumu | 3 |
 | `backend/tests/test_compose_services.py` (yeni) | adım 1 testleri 1–3 | 1 |
 | `backend/tests/test_update_plan.py` | `HARNESS` sahte `dc`'si `config` çağrısına JSON verir; dört test yeni çağrıyı arar; adım 1 test 4–5, adım 2 test 3–4 | 1, 2 |
 | `backend/tests/test_env_secrets.py` | adım 2 test 1 | 2 |
@@ -284,10 +324,14 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
      hiçbiri `stop` satırında yok; sıra `stop < make backup < make migrate < make up-app` (var olan sıra testleri
      yeni çağrıyla).
   5. `test_restore_stops_only_app_services` — `FAIL_ON="make backup"` ve `"make up-app"` (var olan parametre):
-     `maintenance_restore` aynı `dc stop <adlar>`; süzgeç başarısızken (sahte `dc` `config`'te 1 döner) çıkış ≠ 0 ve
-     çıktıda "UYARI: uygulama servisleri durdurulamadı".
+     `maintenance_restore` aynı `dc stop <adlar>`. Süzgeç başarısızken — parametreli: sahte `dc` `config`'te 1 döner;
+     `config` boş model basar (süzgeç 1); `config` 0 dönüp hiçbir şey basmaz — çıkış ≠ 0, çıktıda "UYARI: uygulama
+     servisleri durdurulamadı" ve **günlükte adsız `dc stop` satırı yok** (`dc stop` ile başlayan her satırda en az
+     bir ad; adsız satır çekirdeği durdurur — şart 1). Aynı parametreler `maintenance_window` yolunda: çıkış ≠ 0,
+     adsız `dc stop` yok, `make backup` yok.
   6. `test_down_app_uses_the_compose_profile` (yapı) — `Makefile` `down-app` tarifi `host/compose_services.py app` ve
-     `set -euo pipefail` içerir, servis adı içermez; `window.sh`'te `--profile app stop` yok;
+     `set -euo pipefail`, `|| exit 1` ve `test -n` içerir, servis adı içermez; `window.sh` `stop_app_services` gövdesinde
+     `|| return 1` (atama) ve `[[ -n` var (errexit'e dayanmayan açık denetim); `window.sh`'te `--profile app stop` yok;
      `test_update_script_guards_first_and_wires_the_window` `bash -n` listesi değişmez.
   7. Var olan dört test (`dc --profile app stop` arayan) yeni çağrıyla güncellenir; KD testleri değişmeden yeşil.
 - Hedefli koşu: `cd backend && uv run --frozen pytest -q tests/test_compose_services.py tests/test_update_plan.py`,
@@ -302,18 +346,23 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
 - Test:
   1. `test_core_check_skips_identities_full_check_requires_them` — `HERE` `tmp_path`'e çevrilir (var olan
      `monkeypatch.setattr(env_secrets, "HERE", …)` deseni); üretim `.env`'i (`SECURE` + gerekenler), `.env.example`,
-     `approle-portal-api` bağlayan compose, kimlik dosyası yok → `main([…, "check", "--core"]) == 0`,
+     `approle-portal-api` bağlayan compose, kimlik dosyası yok → `main([…, "check-core"]) == 0`,
      `main([…, "check"]) == 1` ve stderr'de "kasa kimliği yok: portal-api"; dosya yazılınca ikisi de 0; yerelde
      (`HISAR_ENV=local`) ikisi de 0.
   2. `test_core_targets_need_no_identity_app_targets_do` (yapı) — `Makefile`: `up`, `up-obs`, `up-mon` önkoşulunda
      `check-env-core` var, `check-env` yok; `up-app`, `up-app-nobuild`, `up-all` önkoşulunda `check-env`; `compose.yml`'de
-     `approle-*` bağlayan her servis `app` profilinde (çekirdek hedefin kimliksiz denetiminin gerekçesi testle bağlı).
+     `approle-*` bağlayan her servis `app` profilinde (çekirdek hedefin kimliksiz denetiminin gerekçesi testle bağlı);
+     **compose `secrets:` altındaki her `approle-<ad>` için `<ad>` `infra/openbao/services.toml`'da bir servis**
+     (`bao_admin.load_services`; şart 3 — `env_check`'in "kök varsa `vault_setup` yazar" öncülü; ters yön
+     `test_openbao_config.py:110–121`'de). Kırmızı örnek: services.toml'da olmayan `approle-yok` eklenmiş compose metni
+     iddiayı düşürür (aynı süzgeç işlevi geçici metne uygulanır).
   3. `test_env_check_defers_identities_only_when_bootstrap_will_run` — `HARNESS` içinde test gövdesi `python3`'ü sahte
-     işlevle günlüğe yazar: `ROOT=1` → günlük `["python3 env_secrets.py check --core"]`; `ROOT=0` →
+     işlevle günlüğe yazar: `ROOT=1` → günlük `["python3 env_secrets.py check-core"]`; `ROOT=0` →
      `["python3 env_secrets.py check"]`; sahte `python3` 1 dönerse çıkış ≠ 0 (yalın çağrı, `set -e`).
   4. Yapı (var olan `test_update_script_checks_the_vault_before_pulling_and_sets_up_the_vault_before_up_app` genişler):
      `update.sh`'te `env_check` yalın çağrı ve `adim "Plan"`'dan önce; `update.sh`'te doğrudan `env_secrets.py check`
-     yok; `vault_setup` `make up-app`'ten önce (var olan iddia).
+     yok; `vault_setup` `make up-app`'ten önce (var olan iddia). `env_secrets.py` belge dizesinde `check` ve
+     `check-core` kullanım satırları var (bugünkü `X` satırı kalkar).
   5. Var olan `test_production_requires_vault_identities` değişmeden yeşil (bayraksız `check` aynı).
 - Hedefli koşu: `cd backend && uv run --frozen pytest -q tests/test_env_secrets.py tests/test_update_plan.py`,
   `uv run --frozen ruff check --config pyproject.toml ../infra`.
@@ -329,19 +378,25 @@ ANAYASA, ADR ve `.claude` metni değişmez (aşağıda).
   `HARNESS`'in `has_root_token` deseni; gerçek `infra/.env` hiç okunmaz, `.env` / `.env.gpu` / `models.toml` kopyası
   `tmp_path`'te).
   1. `test_missing_setting_changes_nothing` — parametreli: GPU'da `APP_HOST_IP` yok, `.env.gpu` yok, `models.toml`
-     bozuk; uygulamada `.env` yok → çıkış ≠ 0, günlükte `iptables-restore` yok ve `iptables`'a değiştirici argüman
-     (`-N -F -A -I -D -X -R -E -P`) yok.
-  2. `test_rules_replace_the_chain_in_one_restore` — GPU, geçerli ayar: tam bir `iptables-restore --noflush`;
+     bozuk (sözdizimi hatası) ve `models.toml` yok; uygulamada `.env` yok → çıkış ≠ 0, günlükte `iptables-restore` yok
+     ve `iptables`'a değiştirici argüman (`-N -F -A -I -D -X -R -E -P`) yok. Bozuk `models.toml` durumu şart 2'nin
+     kırmızı örneğidir: `for` kelime listesinde ikame kalsaydı yalnızca 9100 9400 12345 ile `iptables-restore`
+     çağrılırdı.
+  2. `test_rules_replace_the_chain_in_one_restore` — GPU, geçerli ayar: tam bir `iptables-restore -w 5 --noflush`;
      doğrudan değiştirici `iptables` çağrısı yok; girdi `*filter`, `:HISAR-FW - [0:0]`, ilk kural `ESTABLISHED,RELATED
      … RETURN`, `models.toml` vLLM portları + 9100 9400 12345'in her biri için önce `-s <APP_HOST_IP> … RETURN` sonra
      `… DROP`, son kural `-A HISAR-FW -j RETURN`, `COMMIT`. `JUMP=1` (atlama yok) → girdide `-I DOCKER-USER 1 -j HISAR-FW`;
-     `JUMP=0` → yok.
+     `JUMP=0` → yok. Özet çıktısı (`<port> ← <APP_HOST_IP>` satırları) girdideki `#` yorum satırlarıyla aynı;
+     `chain_rules` bir kez çağrılır (sahte `python3` çağrı sayısı 1 — port hesabı tek).
   3. `test_app_role_rules` — uygulama: `TRUSTED_PROXY_IPS` iki IP → `PROXY_PORT` ve `PROXY_TLS_PORT` için iki RETURN +
-     DROP; boş → bu portlara kural yok ve "herkese açık" UYARI; 3100 yalnızca `GPU_HOST_IP`.
+     DROP; boş → bu portlara kural yok, girdide ve çıktıda "herkese açık" UYARI; 3100 yalnızca `GPU_HOST_IP`.
   4. `test_failed_restore_leaves_no_partial_change` — `RESTORE_RC=2` → çıkış ≠ 0, başka değiştirici çağrı yok.
   5. `test_install_writes_the_unit_only_after_apply` — ayar eksik → birim dosyası yok, `systemctl` çağrısı yok; geçerli →
      birimde `ExecStart=/bin/bash …/host/docker-firewall.sh apply gpu`, `systemctl daemon-reload` ve `enable`.
-  6. `test_sourcing_does_not_require_root` (yapı) — kök denetimi `main` içinde; dosya source edilince komut koşmaz.
+  6. `test_sourcing_does_not_require_root` (yapı) — kök denetimi `main` içinde; dosyanın son satırı
+     `if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi`; `apply` içinde `rules=$(chain_rules` satırı `|| die` ile,
+     GPU dalında `ports=$(python3` satırı `|| die` ile biter; `for port in $(` biçimi yok; dosya source edilince komut
+     koşmaz (çıkış 0, günlük boş).
   7. Gerçek iptables davranışı (atomiklik, `nf_tables` / `legacy`) birim testinde ölçülmez; kanıt "Bugün" › Deneme
      (Alpine konteyneri). Sunucu doğrulaması K6.
 - Hedefli koşu: `cd backend && uv run --frozen pytest -q tests/test_docker_firewall.py tests/test_gpu_targets.py`;
@@ -384,13 +439,13 @@ taslağı planner yazar.
   yazım riski. Aynı tek satır, ek tasarım yok. Alternatif: ayrı plan (kapsam yalnızca pencere); ya da `down-app`
   kaldırılıp belge `stop_app_services`'i anlatır (yeni elle yol yok, ama operatör hedefi kaybolur).
 - **K2 — Hata 2 yaklaşımı.** Öneri: **(b)** çekirdek hedefleri (`up`, `up-obs`, `up-mon`) `check-env-core` (kimlik
-  hariç), uygulama hedefleri `check-env` (tam); `update.sh`'de Plan'dan önce `env_check` (kök varsa `--core`, yoksa
+  hariç), uygulama hedefleri `check-env` (tam); `update.sh`'de Plan'dan önce `env_check` (kök varsa `check-core`, yoksa
   tam). Alternatif (a): `bao-bootstrap`'ı Plan'ın / `make up`'ın önüne almak — ölçümle düşer: yeni veritabanı kullanan
   serviste `hisar_svc_*` rolü göçten önce yok (`_database` sabit rol yazamaz), yeni yapılandırma eski OpenBao'ya
   uygulanır, kaldırılan servisin rolü eski konteyner çalışırken silinir ve süre yedek + çekirdek + Keycloak beklemesi
   kadar uzar; KD'nin "göç → bootstrap" sırasını bozar. Alternatif (c): erken denetimi tamamen kaldırıp yalnızca `up-app`'e
   bırakmak — kök yokken eksik kimlik pencere içinde, servisler durduktan sonra yakalanır (`maintenance_restore`).
-- **K3 — Hata 3 atomik yöntem.** Öneri: **`iptables-restore --noflush` tek girdi** (bildirilen zincir boşaltılıp aynı
+- **K3 — Hata 3 atomik yöntem.** Öneri: **`iptables-restore -w 5 --noflush` tek girdi** (bildirilen zincir boşaltılıp aynı
   işlemde doldurulur, atlama gerekirse aynı girdide; bozuk girdide hiçbir şey değişmez — iki arka uçta ölçüldü).
   Alternatif: yeni zincir `HISAR-FW-NEW` + `iptables -R DOCKER-USER <n> -j HISAR-FW-NEW` + eskisini `-F`/`-X` + `-E` ile
   ad değiştirme (dört komut, kural numarası okuma; adımlar arası yarım durum yine var).
@@ -411,6 +466,38 @@ taslağı planner yazar.
   (`HARNESS` dosyaya yerel koşum, ortak fikstür değil; yeni dosyalar `test_compose_services.py`,
   `test_docker_firewall.py` yerel sahte komutlar kullanır — KD K7 emsali). Alternatif: `HARNESS` ve sahte iptables
   deseni ayrı `test-engineer` adımı (adım 1'den önce).
+
+## Sürüm 1 → 2
+
+- **Şart 1:** `stop_app_services` errexit'e dayanmaz: `out=$(…) || return 1`, `[[ -n $out ]] || return 1`, dizi
+  (`read -r -a`; `mapfile` bash 3.2'de yok — ölçüldü, sapma gerekçesi Tasarım › Hata 1), `dc stop "${names[@]}"`.
+  Makefile `down-app` aynı açık denetim. Adım 1 test 5: süzgeç başarısızken (üç durum) adsız `dc stop` yok; test 6
+  açık denetimi yapı olarak arar.
+- **Şart 2:** `ports=$(python3 …) || die`, `for port in $ports 9100 9400 12345; do`; `rules=$(chain_rules "$role") ||
+  die`; giriş `if [[ ${BASH_SOURCE[0]} == "$0" ]]; then main "$@"; fi`. "Bugün › Hata 3" (63. satır) ve "Tasarım ›
+  Hata 3"teki yanlış errexit iddiaları düzeltildi. Adım 3 test 1: bozuk / eksik `models.toml` → değiştirici çağrı yok;
+  test 6 yapı.
+- **Şart 3:** adım 2 test 2'ye compose `approle-<ad>` → services.toml servis yönü (kırmızı örnekle); Tasarım › Hata 2'de
+  öncül maddesi.
+- **Öneriler (hepsi benimsendi):** ayrı `check-core` komutu (bayrak yerine ayrı işlev); `env_secrets.py:7` belge dizesi
+  geri yazılır; `iptables-restore -w 5` (iki arka uçta ölçüldü); özet satırları aynı `chain_rules` çıktısındaki `#`
+  yorum satırlarından (restore yorumları yok sayar — ölçüldü); dizi (`mapfile` yerine `read -r -a`, gerekçe yukarıda).
+- Küçük kayma: `test_update_plan.py` dize satırı 127 → 129.
+- K1–K7 değişmedi; sürüm 1'in onayı düştüğü için yeniden sunulur.
+
+## Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-26-gh-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| 1 — `stop_app_services` açık denetim, dizi, adsız `dc stop` yok testi | Tasarım › Hata 1 (kod bloğu, "Errexit'e dayanılmaz", "Dizi, `mapfile` değil", `down-app`); adım 1 test 5, 6 |
+| 2 — port listesi ve `chain_rules` açık denetimli atama, `BASH_SOURCE` girişi, yanlış iddiaların düzeltmesi, bozuk `models.toml` testi | Bugün › Hata 3; Tasarım › Hata 3 (kod bloğu, "Errexit'e dayanılmaz", döngü satırı); Dosya listesi; adım 3 test 1, 6 |
+| 3 — compose `approle-<ad>` → services.toml yönü | Tasarım › Hata 2 ("Öncül testle bağlanır"); adım 2 test 2 |
+| Öneri — ayrı `check-core` komutu | Tasarım › Hata 2; Dosya listesi; adım 2 test 1, 3 |
+| Öneri — `env_secrets.py:7` belge dizesi | Tasarım › Hata 2; Dosya listesi; adım 2 test 4 |
+| Öneri — `iptables-restore -w` | Tasarım › Hata 3 (`-w 5`); adım 3 test 2 |
+| Öneri — özet tek veri yapısından | Tasarım › Hata 3 (`#` yorum satırları); adım 3 test 2, 3 |
+| Öneri — `mapfile -t` ile dizi | Tasarım › Hata 1 (dizi `read -r -a`; `mapfile` bash 3.2'de yok) |
+| Kayma — dize satırı 129 | Bugün › Hata 1 |
 
 ## İzleme
 
