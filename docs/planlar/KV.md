@@ -1,7 +1,8 @@
 # KV — Konuşmacı doğrulama: sesli görüşmede kullanıcının yanındaki başka insan seslerini ayıklamak
 
-**Durum: sürüm 2 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 2): 2026-11-26 —
-"Onayla, dağılım kalıcı (Önerilen)". Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla", K1–K9
+**Durum: sürüm 3 (2026-11-26). TL onaylı; denetmen tasarım kapısı bekliyor.** TL onayı (sürüm 3): 2026-11-26 —
+"Onayla; istisna yalnızca KV (Önerilen)". TL onayı (sürüm 2): 2026-11-26 — "Onayla, dağılım kalıcı
+(Önerilen)"; tasarım kapısı 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim-2.md`). Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla", K1–K9
 önerilen seçenekler); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-26-kv-tasarim.md`). Sürüm 2 yalnızca o
 kaydın beş şartını ve üç önerisini işler (Sürüm notu, sonda); K1–K9 kararları değişmez.
 
@@ -180,10 +181,26 @@ Durumlar: **kayıt** → **etkin** → (emniyet) **pasif**.
      görevde başlar (`asyncio.to_thread`, süreç semaforu); `process_frame` beklemeden döner ve sonraki kareler
      (ses, `UserSpeakingFrame`, `VADUserStoppedSpeakingFrame`) iletim tamponuna eklenmeye devam eder. Görev sonucu
      yalnızca durum alanına yazar (aşağı kare itmez). Karar, sonuç hazır olduktan sonra gelen ilk karede
-     `process_frame` içinde uygulanır: önce tampon sırasıyla boşaltılır, sonra o kare işlenir. Taşıyıcı girişi
-     sessizlikte de ≈ 20 ms'de bir ses karesi verdiği için karar en çok bir kare (≈ 20 ms) geç uygulanır; kare
-     sırası tek giriş görevinde korunur, kilit gerekmez. Sistem kareleri (`StartFrame`, `CancelFrame`,
-     `InterruptionFrame`, `EndFrame`) hiçbir durumda tampona girmez, hemen işlenir (5. madde).
+     `process_frame` içinde uygulanır: önce tampon sırasıyla boşaltılır, sonra o kare işlenir. Portal taşıyıcısı
+     sessizlikte de ≈ 20 ms'de bir ses karesi verir (`frontend/public/voice-call/mic-worklet.js`; mikrofon kapalıyken
+     de), bu yüzden karar en çok bir kare (≈ 20 ms) geç uygulanır. Sessizlikte ses göndermeyen bir istemcide gecikme
+     `VADProcessor`'ın `audio_idle_timeout` (1 sn) karesine kadar uzar (bugün böyle bir istemci yok).
+   - **Neden kilit gerekmez:** kapının tuttuğu ve işlediği bütün kareler (`InputAudioRawFrame`, `VAD*SpeakingFrame`,
+     `UserSpeakingFrame`, `Bot*SpeakingFrame`, `InterruptionFrame`, `CancelFrame`, `StartFrame`) Pipecat'te
+     `SystemFrame`'dir ve tek giriş görevinde sırayla işlenir (`frame_processor.py:1321–1347`). Bunun iki koşulu var,
+     ikisi de kuraldır:
+     - **Kapı başına en çok bir hesap görevi.** Görev sürerken yeni pencere dolarsa yeni görev açılmaz; o pencere
+       atlanır (`windows_skipped` sayacı) ve sonuç uygulandıktan sonraki ilk dolu pencere puanlanır. Kayıtta da
+       aynı: önceki parçanın izi uygulanmadan yeni parçanın hesabı başlamaz (parça atlanır, kayıt süresine sayılmaz).
+     - **Görev yalnızca iz çıkarır** (`embedder.embed(samples)`, `to_thread` içinde). `SpeakerEmbeddingManager`
+       çağrıları (`add` / `score` / `remove`), aday listesi ve sayaçlar yalnızca sonuç uygulanırken `process_frame`
+       içinde, olay döngüsünde, eşzamanlı ve beklemesiz yapılır (yönetici çağrıları mikro saniyeler; GIL'i tutar ama
+       ses hesabı değildir).
+   - **Görev hatası:** Pipecat'in görev sarmalayıcısı istisnayı yutup yalnızca ERROR loglar
+     (`utils/asyncio/task_manager.py:186–199`); bu yüzden görev gövdesi kendi `try/except`'iyle çevrilidir: hata
+     olursa durum alanına "hata" yazar ve tek WARNING atar (`logger.opt(exception=…)`, `voice.speaker_failed`).
+     Sonraki karede kapı **pasif** olur ve iletim tamponunu sırasıyla iletir (tutulan kare kaybolmaz, kullanıcı
+     susturulmaz; 4. madde). İptal (`CancelledError`) hata sayılmaz, yeniden fırlatılır.
    - **Kabul** (`score ≥ threshold`): tutulan `VADUserStartedSpeakingFrame` + iletim tamponu sırasıyla iletilir,
      parçanın geri kalanı doğrudan geçer → STT parçanın tamamını alır, tur başlar, gerekiyorsa bot kesilir.
      **Ret:** kare ve ses iletilmez; parça sürdükçe sonraki her `window_ms` penceresi yeniden puanlanır (arka plandaki
@@ -197,12 +214,23 @@ Durumlar: **kayıt** → **etkin** → (emniyet) **pasif**.
 4. **Hata:** model yüklenemezse (dosya yok, `validate()` yanlış, ONNX hatası) süreç boyunca özellik pasif, tek
    WARNING `voice.speaker_unavailable` (DenoiseFilter deseni, §4.2.6: `logger.opt(exception=…)` ile loglanır, sonuç
    "pasif" olarak bildirilir). Hesap sırasında hata → o görüşmede pasif. Ses her iki durumda bugünkü gibi geçer.
-5. **Sistem kareleri** (`StartFrame`, `EndFrame`, `CancelFrame`, kesme kareleri) tampona girmez, bekletilmez
-   (`process_frame` hiçbir yerde hesap beklemez, yukarıdaki 2. madde). `EndFrame` / `CancelFrame`'de süren hesap
-   görevi iptal edilir; tampon, aday izler ve yönetici bırakılır (`manager.remove("user")`, başvurular `None`).
+5. **Sistem ve denetim kareleri.** `StartFrame`, `CancelFrame`, `InterruptionFrame` (sistem kareleri) tampona
+   girmez, hemen aşağı geçer; `process_frame` hiçbir yerde hesap beklemez (2. madde). **`EndFrame` sistem karesi
+   değildir** (`ControlFrame`, `frames.py:2311`): Pipecat'te ayrı süreç görevinde ve kuyrukta sistem karelerinin
+   arkasında işlenir, bu sırada giriş görevinde ses kareleri gelmeyi sürdürebilir. Kapanış bu yüzden iki aşamalıdır:
+   - **Beklemesiz kapanma:** `EndFrame` ve `CancelFrame` geldiğinde kapı ilk iş olarak, hiçbir `await`'ten önce,
+     `closed = True` durumuna geçer. Kapalı kapıda giriş görevindeki her kare tampona girmeden doğrudan geçer;
+     iletim tamponundaki tutulan kareler bırakılır (görüşme bitiyor, STT'ye yeni parça gönderilmez); sonuç
+     uygulanmaz, yönetici çağrılmaz.
+   - **Kaynak bırakma `cleanup()`'ta:** hesap görevinin iptali (`cancel_task`), `manager.remove("user")`, aday
+     listesinin ve başvuruların `None` yapılması `FrameProcessor.cleanup()` geçersiz kılmasında yapılır (Pipecat'in
+     `create_task` ile kurulan görevler için önerdiği yer, `frame_processor.py:672–684`); `super().cleanup()`
+     çağrılır. `EndFrame` / `CancelFrame` işleyicisi `closed` dışında durum değiştirmez, böylece giriş görevindeki
+     işleme ile bekleme noktalarında iç içe geçecek paylaşılan değişiklik kalmaz.
 
 **Sayaçlar ve puan dağılımı (`SpeakerStats`, görüşme başına, içeriksiz):** `enrolled` (0/1), `enroll_restarts`,
-`accepted`, `rejected`, `short_passed`, `fallback` (0/1), `compute_ms_avg`, `compute_ms_max` ve **puan dağılımı**
+`accepted`, `rejected`, `short_passed`, `fallback` (0/1), `failed` (0/1), `windows_skipped`, `compute_ms_avg`,
+`compute_ms_max` ve **puan dağılımı**
 `scores`: etkin durumda puanlanan her pencerenin kosinüs puanı 10 dilimden birinin sayacını artırır (dilim
 `min(9, max(0, floor(score × 10)))`; negatif puan ilk dilime). Log biçimi on tamsayılık liste, ör.
 `scores=[0,0,1,5,9,3,0,0,0,0]`. Parça başına puan, zaman damgası, sıra bilgisi tutulmaz; dilim sayımı izden ve
@@ -212,7 +240,9 @@ sesten geri çevrilemez.
 - **Log yolu kayıt isteğine girmez:** `SpeakerStats` `CallStats`'ın parçası değildir. `run_call` kapı açıksa
   görüşme başına bir `SpeakerStats` kurar, `build_pipeline` üzerinden `SpeakerGate`'e verir ve görüşme sonunda,
   `record(client, summary)`'den **ayrı** olarak kendisi tek INFO satırı yazar: `voice.speaker enrolled=… accepted=…
-  rejected=… short_passed=… fallback=… enroll_restarts=… compute_ms_avg=… compute_ms_max=… scores=[…]`.
+  rejected=… short_passed=… fallback=… failed=… enroll_restarts=… windows_skipped=… compute_ms_avg=…
+  compute_ms_max=… scores=[…]`. Satır yalnızca kapı hatta eklendiyse yazılır; bilette özellik kapalıysa ya da model
+  "kullanılamaz" ise yazılmaz (model durumu süreçte bir kez `voice.speaker_unavailable` WARNING'iyle bilinir).
   `summary` sözlüğü (`session.py:224–226`) değişmez; `main.py` değişmez. Görüşme kaydına (voice-service) sayaç
   gitmez — kalıcı kayıt göç ister, ölçümden sonra ayrı karar.
 
@@ -308,9 +338,14 @@ alt sınıflanıp iç davranışı ezilmiyor; belirti (yanlış tur) sonradan si
 
 ## Adımlar (adım başı commit)
 
-**Yürütme (TL kararı 2026-11-26, `docs/denetim/2026-11-26-tl-karar-ana-oturum.md`):** kod adımlarını ana oturum
-(yönetici) yazar; aşağıdaki sahip adı, o adımda okunacak rol dosyası (`.claude/agents/<sahip>.md`) ve kayıttaki
-sahiptir. `reviewer` ve `auditor` alt ajan olarak çağrılır. Danışma ve veto (devops, security) değişmez.
+**Yürütme (TL istisnası, yalnızca KV: `docs/denetim/2026-11-26-tl-karar-kv-ana-oturum.md`):** kod adımlarını ana
+oturum (yönetici) yazar; aşağıdaki sahip adı, o adımda okunacak rol dosyası (`.claude/agents/<sahip>.md`) ve
+kayıttaki sahiptir. `reviewer` ve `auditor` alt ajan olarak çağrılır. Danışma ve veto (devops, security) değişmez.
+Her kod adımı commit'i şu satırı taşır (adım 0 ADR / anayasa commit'i hariç; yönetici zaten yazar):
+
+```text
+TL istisnası: 2026-11-26 — "Kapılar alt ajanla, kod ana oturumda (Önerilen)" — <adımın yolları> (sahip: <rol>, yönetici yazdı; kayıt docs/denetim/2026-11-26-tl-karar-kv-ana-oturum.md)
+```
 
 Sıra: 0 → 1 → (2 ∥ 3) → 4 → 5. Adım 1 başka sahiplerin (2, 3) girdisidir: `reviewer` adım 1'i 2 ve 3 başlamadan
 inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
@@ -367,13 +402,19 @@ inceler (ADR-098 ek 5 madde 2); geri kalanı hat sonunda toplu.
      9. Üst üste `reject_streak` ret → pasif; 0 iken pasife düşmez.
      10. Model dosyası yok / yükleme hatası → kapı hatta yok, ses geçer, tek uyarı; **ilk görüşmede başarısız
          yükleme** de (sonuç saklanır, ikinci görüşme yeniden yüklemez, uyarı bir kez); eşzamanlı iki ilk görüşme tek
-         yükleme yapar (sahte yükleyici çağrı sayısı 1); hesap hatası → o görüşmede pasif.
-     11. `EndFrame` / `CancelFrame` sonrası yöneticide konuşmacı yok, tampon boş.
+         yükleme yapar (sahte yükleyici çağrı sayısı 1). **Hesap hatası:** sahte `Embedder` görevde istisna fırlatır
+         → kapı sonraki karede pasif, tutulan `VADUserStartedSpeakingFrame` ve ses sırasıyla iletilir, `transcribe`
+         çağrılır, `failed=1`, tek `voice.speaker_failed` WARNING.
+     11. `EndFrame` / `CancelFrame` sonrası (`cleanup()` dahil) yöneticide konuşmacı yok, tampon boş, görev iptal.
+         **Hesap sürerken `EndFrame`** gelir, ardından ses kareleri gelmeyi sürdürür (yavaş sahte `Embedder`): hata
+         yok, kareler tampona girmeden geçer, geciken sonuç uygulanmaz.
      12. Log ve kayıt: `voice.speaker` satırında yalnızca sayaçlar ve 10 elemanlı `scores` dağılımı (toplamı
          puanlanan pencere sayısı); parça başına puan, zaman, ses, metin yok (mevcut
          `test_log_lines_are_json_without_local_values` deseni). Sahte istemcinin `record_call` gövdesinde `speaker`
          ya da `speaker_` önekli anahtar ve `scores` **yoktur**; `voice.call_ended` satırı değişmez.
      13. `parse_ticket`: alan yok / bozuk → kapalı; aralık dışı değer sınırlanır; `min_ms > window_ms` düzeltilir.
+     14. Tek hesap görevi: yavaş sahte `Embedder` ile hesap sürerken ikinci pencere dolar → yeni görev açılmaz
+         (`embed` çağrı sayısı 1 kalır, `windows_skipped=1`); kayıtta ardışık iki kısa parçada da tek görev.
      `test_config.py`: iki yeni ortam ayarının varsayılanı. `test_agent.py::test_pipeline_is_built_from_pipecat_parts`
      yeni sırayla.
    - Kapılar: `cd infra/voice-agent && uv sync --frozen && uv run --frozen ruff check . && uv run --frozen pytest -q`;
@@ -444,6 +485,8 @@ Kural kapsamı (`arch_rules.py`, taban listeleri) değişmez.
   - Gecikme: `compute_ms` ortalama / en yüksek (log), kesme gecikmesi (konuşma başı → bot susması, dinleyerek), bekleme
     kırılımı (`latency_parts`, değişmemeli).
   - Kaynak: 8 eşzamanlı görüşmede `docker stats` (CPU, bellek; `mem_limit 1g`), `VOICE_AGENT_SPEAKER_WORKERS` 1 / 2 / 4.
+    Not: iptal edilen hesapta `to_thread` iş parçacığı durmaz; semafor `async with` ile bırakıldığı için kısa süre
+    işçi sayısının üstünde hesap koşabilir — ölçümde CPU tepesine bakılır.
   - Çıktı: eşik, kayıt süresi, pencere, en kısa parça ve emniyet sayacının ölçülen değerleri → `limits.toml`
     "önerilen varsayılan" güncellemesi (ayrı küçük adım); DENOISE açıkken / kapalıyken ayrı.
 - Teslim kapısı: `auditor`, aşama sonunda, push'tan önce.
@@ -523,4 +566,19 @@ Kural kapsamı (`arch_rules.py`, taban listeleri) değişmez.
 
 Öneriler de işlendi: bayrak 0 duman denemesi ve ret→kabul ön tampon gözlemi (Doğrulama › Ölçüm), `max_allowed`
 notu (adım 1 docs/11). Ek: yürütme biçimi (Adımlar başı, TL kararı).
+
+**Sürüm 3 (2026-11-26)** — tasarım kapısı 2. tur `docs/denetim/2026-11-26-kv-tasarim-2.md` (ŞARTLI UYGUN) şartları:
+1. Bulgu 1: `EndFrame` denetim karesi; beklemesiz `closed` durumu, kaynak bırakma `cleanup()` geçersiz kılmasında
+   (Tasarım › `SpeakerGate` 5); test 11 "hesap sürerken `EndFrame`, ardından ses" durumunu kapsar.
+2. Bulgu 2: kapı başına en çok bir hesap görevi (`windows_skipped`); görev yalnızca iz çıkarır, yönetici çağrıları
+   `process_frame` içinde olay döngüsünde (Tasarım › `SpeakerGate` 2, "Neden kilit gerekmez"); test 14.
+3. Bulgu 3: görev içi `try/except`, "hata" durumu, `voice.speaker_failed`, sonraki karede pasif ve tampon iletimi;
+   test 10 görevde istisnayı ölçer.
+4. Bulgu 4: KV ile sınırlı TL istisnası kaydı (`2026-11-26-tl-karar-kv-ana-oturum.md`: sapılan maddeler, süre,
+   ileti satırı); Yürütme paragrafı ona ve `TL istisnası:` satırına bağlandı. Eski kayıt değiştirilmedi. Kalıcı
+   kullanım için ADR-098 eki ayrı iş (KV önkoşulu değil).
+5. Bu sürüm TL onay satırıyla commit'lenir; denetmen yeniden çağrılır.
+
+Öneriler de işlendi: sessizlikte ses göndermeyen istemci notu, `voice.speaker` satırının ne zaman yazıldığı,
+iptal edilen hesapta semafor notu (Ölçüm).
 
