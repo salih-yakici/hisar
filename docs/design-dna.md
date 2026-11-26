@@ -44,8 +44,8 @@ Token'lar shadcn adlarıyla (`--primary`, `--muted-foreground` …). Açık/koyu
 
 ### Karşılama sayfası paleti (ADR-090 Ek 4, TL 2026-11-26)
 
-Yalnızca `/welcome`; sayfa her zaman koyu, token'lar `.landing-theme` altında (`hero/landing.css`), portal teması
-değişmez.
+Karşılama sayfası ve portalın panel dışı ekranları (`AuthLayout`); her zaman koyu, token'lar `.landing-theme` altında
+(`src/brand-theme.css`), portalın oturum sonrası teması değişmez.
 
 | Rol | Değer | Kullanım |
 |---|---|---|

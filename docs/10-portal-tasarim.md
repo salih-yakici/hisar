@@ -173,6 +173,12 @@ asistan) ve iki düğme: **Hesap oluştur** (doğrudan Keycloak kayıt formu, `/
 uygulama içi yol kabul edilir (`safeNext`). Oturumu olan karşılamada kalmaz, panele gider.
 
 Giriş ve kayıt formları Keycloak sayfalarında (portal parola formu göstermez).
+
+Görünüm (ADR-090 Ek 5): panel dışı ekranlar (`AuthLayout`: oturum aç, operatör girişi, başvuru / bekleme / ret) her
+zaman koyu, karşılamanın tokenlarıyla (`src/brand-theme.css`, `.dark.landing-theme`); cam başlık bandı (işaret, dil
+seçici; tema düğmesi yok), zeminde karşılamanın ışıkları ve alt kenarda tek kavisli turkuaz → magenta çizgi
+(`app/auth-layout.css`). Oturum aç ve operatör girişi içeriği cam kartta (`AuthCard`); başvuru ekranları kendi
+kartlarını taşır.
 Girişten sonra portal `/auth/me` cevabına göre yönlendirir:
 
 | Durum | Ekran |
@@ -877,7 +883,7 @@ ekinde; tavanı test denetler. Ekleme ya da tavan büyütme ADR eki + TL onayıy
 | Kural | Gerekçe | Taban |
 |---|---|---|
 | **S1** keyfi yazı boyutu (`text-[\d`) yok; `components/ui`, `features/landing` hariç | design-dna › Tipografi: boyut tema tokeninden | `s1-text-sizes` |
-| **S2** renk değişmezi (`#hex`, `rgb(`, `oklch(`, `hsl(`) yalnızca `index.css`, `landing.css` ve izinli logo (`components/ui` hariç) | renk tema tokeninden; açık / koyu tema tek yerde | `s2-color-literals`; izin listesi `components/shared/fabreon-mark.tsx` (tavan 1) |
+| **S2** renk değişmezi (`#hex`, `rgb(`, `oklch(`, `hsl(`) yalnızca `index.css`, landing CSS dosyaları, `brand-theme.css`, `app/auth-layout.css` (ADR-090 Ek 5) ve izinli logo (`components/ui` hariç) | renk tema tokeninden; açık / koyu tema tek yerde | `s2-color-literals`; izin listesi `components/shared/fabreon-mark.tsx` (tavan 1) |
 | **S3** ham Tailwind paleti (`bg-slate-900`, `text-white` …) yok; `components/ui`, `features/landing` hariç | anlamsal renk tokenleri | `s3-raw-palette` |
 | **S4** `role="alert"` yalnızca `components/shared` (satır içi hata `InlineError`) | tek erişilebilir hata bileşeni | `s4-alert-roles` |
 | **S5** `@/components/ui/alert-dialog` yalnızca `confirm-dialog`, `@/components/ui/sheet` yalnızca `side-panel` | onay ve panel davranışı tek iskelette | `s5-dialog-imports`; izin listesi (tavan 3): `unsaved-guard`, `components/shared/playground/layout.tsx`, `run-details.tsx` |

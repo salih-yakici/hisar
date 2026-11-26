@@ -1,0 +1,36 @@
+/* Panel dışı ekranlar (AuthLayout: oturum aç, operatör girişi, başvuru / bekleme / ret) — ADR-090 Ek 5. Tokenlar
+   src/brand-theme.css'teki .dark.landing-theme'den; burada yalnızca sahne zemini, cam başlık ve giriş kartı. */
+/* Bileşen katmanında: Tailwind yardımcı sınıfları bunları ezebilir. */
+@layer components {
+  .auth-stage {
+    position: relative;
+    isolation: isolate;
+    color-scheme: dark;
+  }
+  /* Alt kenarda tek kavisli turkuaz → magenta ışık çizgisi (K5); sabit, hareketsiz. */
+  .auth-stage::after {
+    content: "";
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 24px;
+    height: 90px;
+    z-index: -1;
+    pointer-events: none;
+    background: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 90' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%2308d1d1' stop-opacity='0'/%3E%3Cstop offset='.35' stop-color='%2308d1d1'/%3E%3Cstop offset='.7' stop-color='%23c91268'/%3E%3Cstop offset='1' stop-color='%23c91268' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='f'%3E%3CfeGaussianBlur stdDeviation='6'/%3E%3C/filter%3E%3C/defs%3E%3Cpath d='M0 60 C 360 10 720 80 1080 34 S 1440 24 1440 24' stroke='url%28%23g%29' stroke-width='14' fill='none' opacity='.3' filter='url%28%23f%29'/%3E%3Cpath d='M0 60 C 360 10 720 80 1080 34 S 1440 24 1440 24' stroke='url%28%23g%29' stroke-width='2' fill='none'/%3E%3C/svg%3E")
+      center / 100% 100% no-repeat;
+  }
+  .auth-bar {
+    background: rgb(6 38 52 / 0.45);
+    border-bottom: 1px solid rgb(240 246 255 / 0.12);
+    backdrop-filter: blur(10px);
+  }
+  .auth-card {
+    background: rgb(6 38 52 / 0.55);
+    border: 1px solid rgb(240 246 255 / 0.14);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 20px 50px -20px rgb(0 0 0 / 0.6);
+    backdrop-filter: blur(10px);
+  }
+}

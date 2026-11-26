@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { z } from "zod"
 
-import { AuthLayout } from "@/app/auth-layout"
+import { AuthCard, AuthLayout } from "@/app/auth-layout"
 import { meQueryOptions } from "@/features/auth/api"
 import { LoginForm } from "@/features/auth/components/login-form"
 import { useDocumentTitle } from "@/hooks/use-document-title"
@@ -30,17 +30,19 @@ function LoginRoute() {
   useDocumentTitle(t("Oturum aç"))
   return (
     <AuthLayout>
-      <div className="flex flex-col gap-2">
-        <AuthHeading>{t("Oturum aç")}</AuthHeading>
-        <p className="text-muted-foreground">{t("Fabreon hesabına kurum e-postanla gir.")}</p>
-      </div>
-      <LoginForm next={next} />
-      <p className="text-sm text-muted-foreground">
-        {t("Kurumun henüz Fabreon'da değil mi?")}{" "}
-        <a href={loginUrl(next, true)} className="font-medium text-foreground underline underline-offset-4">
-          {t("Başvur")}
-        </a>
-      </p>
+      <AuthCard>
+        <div className="flex flex-col gap-2">
+          <AuthHeading>{t("Oturum aç")}</AuthHeading>
+          <p className="text-muted-foreground">{t("Fabreon hesabına kurum e-postanla gir.")}</p>
+        </div>
+        <LoginForm next={next} />
+        <p className="text-sm text-muted-foreground">
+          {t("Kurumun henüz Fabreon'da değil mi?")}{" "}
+          <a href={loginUrl(next, true)} className="font-medium text-foreground underline underline-offset-4">
+            {t("Başvur")}
+          </a>
+        </p>
+      </AuthCard>
     </AuthLayout>
   )
 }

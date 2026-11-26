@@ -1,45 +1,5 @@
-/* Karşılama sayfası teması ve hero sahnesi (ADR-090 Ek 4; docs/design-dna.md › Karşılama sayfası).
-   Sayfanın tamamı koyu: gece laciverti #061827 zemin, magenta #C91268 birincil eylem, lime #C6FF3A vurgu, turkuaz
-   #08D1D1 → magenta sahne. Tema yalnızca .landing-theme altında; portal temasına dokunmaz. Yazı tipi kurulu Inter. */
-@import "@fontsource-variable/inter";
-
-.dark.landing-theme {
-  --background: #061827;
-  --foreground: #f0f6ff;
-  --card: #062634;
-  --card-foreground: #f0f6ff;
-  --popover: #062634;
-  --popover-foreground: #f0f6ff;
-  --primary: #c91268;
-  --primary-foreground: #ffffff;
-  --primary-hover: #db1a78;
-  --secondary: #0a2e40;
-  --secondary-foreground: #f0f6ff;
-  --muted: #0a2e40;
-  --muted-foreground: #c2cbd5;
-  --accent: #0b3a4a;
-  --accent-foreground: #08d1d1;
-  --border: rgb(240 246 255 / 0.12);
-  --border-strong: rgb(240 246 255 / 0.2);
-  --input: rgb(240 246 255 / 0.16);
-  --ring: #08d1d1;
-  --text-subtle: #a9b6c1;
-  --accent-soft: #0b3a4a;
-  --iris-1: #08d1d1;
-  --iris-2: #c91268;
-  --iris: #c6ff3a;
-  --shadow-md: 0 8px 24px -8px rgb(0 0 0 / 0.55);
-  --shadow-lg: 0 20px 50px -20px rgb(0 0 0 / 0.6), 0 0 40px -16px rgb(8 209 209 / 0.35);
-  font-family:
-    "Inter Variable",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
-  background:
-    radial-gradient(1100px 700px at 72% 6%, rgb(8 209 209 / 0.12), transparent 60%),
-    radial-gradient(700px 500px at 85% 12%, rgb(123 47 247 / 0.12), transparent 65%), #061827;
-}
+/* Karşılama sayfası hero sahnesi ve ortak landing sınıfları (ADR-090 Ek 4; docs/design-dna.md › Karşılama sayfası).
+   Tema tokenları (.dark.landing-theme) src/brand-theme.css'te. */
 
 /* Cam yüzey: çip, düğme, kart */
 .lp-glass {
