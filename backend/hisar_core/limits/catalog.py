@@ -194,6 +194,12 @@ class Limit(StrEnum):
     VOICE_CALL_ANALYSIS = "voice_call_analysis"                   # SES S6b: görüşme analizi (1 açık, 0 kapalı)
     VOICE_CALL_TURNS_MAX = "voice_call_turns_max"                 # SES S6b (global): görüşmede saklanan en çok tur
     VOICE_CALL_TRANSCRIPT_CHARS = "voice_call_transcript_chars"   # SES S6b (global): saklanan metin (karakter)
+    VOICE_SPEAKER_CHECK = "voice_speaker_check"                   # KV: konuşmacı doğrulama (1 açık, 0 kapalı)
+    VOICE_SPEAKER_THRESHOLD_PCT = "voice_speaker_threshold_pct"   # KV: kabul için en az kosinüs benzerliği × 100
+    VOICE_SPEAKER_ENROLL_MS = "voice_speaker_enroll_ms"           # KV: kayıt için toplanan kullanıcı konuşması (ms)
+    VOICE_SPEAKER_WINDOW_MS = "voice_speaker_window_ms"           # KV: karar penceresi (ms); kesme bu kadar gecikir
+    VOICE_SPEAKER_MIN_MS = "voice_speaker_min_ms"                 # KV: puanlanabilir en kısa parça (ms)
+    VOICE_SPEAKER_REJECT_STREAK = "voice_speaker_reject_streak"   # KV: üst üste ret → görüşme boyunca pasif; 0 = kapalı
     VOICE_BATCH_FILES_MAX = "voice_batch_files_max"               # SES S5: toplu işte en çok kayıt
     VOICE_BATCHES_PER_TENANT = "voice_batches_per_tenant"         # SES S5: kurumda bitmemiş toplu iş
     VOICE_BATCH_RETENTION_DAYS = "voice_batch_retention_days"     # SES S5: ses, transkript ve analiz saklama (gün)
@@ -227,7 +233,7 @@ _GLOBAL = {
 
 # Açma / kapama bayrakları: yalnızca 0 ya da 1; iki kat kuralı uygulanmaz (0'ın iki katı 0, docs/11)
 FLAGS = frozenset({Limit.AGENT_FALLBACK_ENABLED, Limit.MARKETPLACE_ENABLED, Limit.TASK_FULL_AUTONOMY_ALLOWED,
-                   Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS})
+                   Limit.TASK_RESULT_EMAIL, Limit.VOICE_CALL_ANALYSIS, Limit.VOICE_SPEAKER_CHECK})
 # Platformun izin verdiği aralık (alt, üst): kurum değeri ve varsayılan bunun dışına çıkamaz. Ör. görev hata sınırı:
 # 0 "hiç durma" olurdu, 5'ten büyüğü hatalı görevin sürekli denemesi (TL, 2026-10-19).
 # Kademe 3'ün koruyucu eşikleri: kurum yalnızca sıkılaştırır (TL, O3 K3) — alt sınır varsayılan (puan, tekrar, soru,
@@ -250,6 +256,10 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.USER_MONTHLY_TOKENS: (0, 1_000_000_000), Limit.USER_BUDGET_WARN_PCT: (50, 100),
     # SES S6b: görüşme metni denetim izi; operatör uzatır (TL: ileride daha uzun saklanacak), 7 günden kısa olmaz
     Limit.VOICE_CALL_RETENTION_DAYS: (7, 3650),
+    # KV: konuşmacı doğrulama — aralık dışı değer kapıyı işlevsiz bırakır (eşik 0 her sesi, 100 hiçbir sesi kabul eder)
+    Limit.VOICE_SPEAKER_THRESHOLD_PCT: (10, 90), Limit.VOICE_SPEAKER_ENROLL_MS: (1000, 15000),
+    Limit.VOICE_SPEAKER_WINDOW_MS: (300, 2000), Limit.VOICE_SPEAKER_MIN_MS: (200, 2000),
+    Limit.VOICE_SPEAKER_REJECT_STREAK: (0, 20),
     # YT2 K6: Keycloak'ta realm başına rol / grup; 0 = kurum rolü / grubu açılamaz. Roldeki izin katalogdan büyük olamaz
     Limit.TENANT_ROLES_MAX: (0, 500), Limit.TENANT_GROUPS_MAX: (0, 2000),
     Limit.GROUP_SSO_VALUES_MAX: (0, 200),

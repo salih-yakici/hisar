@@ -463,6 +463,11 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert rows["agent_queue_wait_s"]["hint"].startswith("Kapı doluysa")            # iç etiket (ADR-087:) yok
     for key, default in (("retrieval_router_timeout_s", 5), ("retrieval_router_history_messages", 4)):   # RM
         assert (rows[key]["group"], rows[key]["default"]) == ("chat", default) and not rows[key]["hint"].startswith("RM")
+    speaker = {"voice_speaker_check": 0, "voice_speaker_threshold_pct": 30, "voice_speaker_enroll_ms": 3000,   # KV
+               "voice_speaker_window_ms": 800, "voice_speaker_min_ms": 400, "voice_speaker_reject_streak": 4}
+    for key, default in speaker.items():
+        assert (rows[key]["group"], rows[key]["default"]) == ("voice", default) and not rows[key]["hint"].startswith("KV")
+    assert rows["voice_speaker_threshold_pct"]["max_allowed"] == 60                    # 2× etkin, üst sınır 90
 
     def put(key: str, value: int, reason: str = "büyük dokümanlarla çalışıyorlar"):
         return client.put(f"/ops/tenants/acme/limits/{key}", json={"value": value, "reason": reason}, headers=CSRF)
@@ -471,6 +476,9 @@ async def test_tenant_limits_from_console_same_rules_as_cli(client, parts):
     assert (await put("agent_max_turns", 200)).json()["error"]["code"] == "limit_increase_too_large"   # 64 → 200
     assert (await put("agent_max_turns", 10, reason="x")).status_code == 422
     assert (await put("active_tenants", 5)).json()["error"]["code"] == "limit_not_tenant_scoped"   # platform geneli
+    assert (await put("voice_speaker_check", 2)).json()["error"]["code"] == "limit_invalid_value"   # KV: bayrak
+    assert (await put("voice_speaker_threshold_pct", 95)).json()["error"]["code"] == "limit_invalid_value"   # 10–90
+    assert (await put("voice_speaker_check", 1)).status_code == 204
     assert (await put("team_rpm", 500)).status_code == 204
     assert teams.rates["team-acme"][1] == 500                                               # LiteLLM'e de yazıldı
 

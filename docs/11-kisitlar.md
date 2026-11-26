@@ -169,6 +169,12 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `voice_call_max_minutes` | tenant | 10 | sesli görüşmenin üst süresi; asistanın "en uzun görüşme" ayarı bunu aşamaz | **SES S6 — uygulanıyor** |
 | `voice_call_retention_days` | tenant | 30 | sesli görüşmenin metni ve analizi (denetim izi) bu kadar gün saklanır, sonra silinir; üst veri kalır. Operatör ops konsolunun "Ses" grubundan kuruma özel verir (7–3650; aralık içinde iki kat kuralı yok) | **SES S6b — uygulanıyor** |
 | `voice_call_analysis` | tenant | 1 | görüşme bitince analiz (özet, duygu, konu, neden, kalite kontrol listesi); 0 = kapalı (bayrak; ops "Ses" grubu) | **SES S6b — uygulanıyor** |
+| `voice_speaker_check` | tenant | 0 | sesli görüşmede konuşmacı doğrulama: görüşme başındaki kullanıcı sesinden oturum içi ses izi; başka sesin parçası yazıya dökülmez ve botu kesmez (bayrak; ops "Ses" grubu; ADR-089 ek 6). Ses izi yalnızca oturum belleğinde. Açmadan önce kurumun aydınlatma metninde yer alması kurumun (veri sorumlusu) sorumluluğudur (KVKK). Uygulama: `infra/voice-agent/agent/speaker.py` | **KV — uygulanıyor** |
+| `voice_speaker_threshold_pct` | tenant | 30 | kabul için en az kosinüs benzerliği × 100 (10–90). Önerilen varsayılan, sunucu ölçümüyle güncellenir. Panelden tek seferde en çok etkin değerin iki katı (30 → 60), üst sınır 90 | **KV — uygulanıyor** |
+| `voice_speaker_enroll_ms` | tenant | 3000 | kayıt için toplanan kullanıcı konuşması (ms, 1000–15000); yalnızca bot susarken başlayan parçalar | **KV — uygulanıyor** |
+| `voice_speaker_window_ms` | tenant | 800 | karar penceresi (ms, 300–2000); etkin durumda bot kesmesi en çok bu kadar gecikir | **KV — uygulanıyor** |
+| `voice_speaker_min_ms` | tenant | 400 | puanlanabilir en kısa parça (ms, 200–2000); daha kısası denetlenmeden geçer; `window_ms`'den büyükse ona indirilir | **KV — uygulanıyor** |
+| `voice_speaker_reject_streak` | tenant | 4 | üst üste bu kadar ret → doğrulama görüşme boyunca pasif (0–20; 0 = emniyet kapalı) | **KV — uygulanıyor** |
 | `voice_call_turns_max` | global | 400 | görüşmede saklanan en çok tur; fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_call_transcript_chars` | global | 100000 | görüşmenin saklanan metni (karakter); fazlası kırpılır | **SES S6b — uygulanıyor** |
 | `voice_design_candidates_per_hour` | tenant | 30 | ses tasarlamada son bir saatte üretilen aday; aşınca `design_limit` 429 | **SES — uygulanıyor** |

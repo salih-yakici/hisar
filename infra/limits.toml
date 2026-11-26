@@ -177,6 +177,12 @@ voice_calls_concurrent_per_tenant = 3  # SES S6: kurumda aynı anda sesli görü
 voice_call_max_minutes = 10         # SES S6: görüşme üst süresi; asistanın "en uzun görüşme" ayarı bunu aşamaz
 voice_call_retention_days = 30      # SES S6b: görüşme metni ve analizi (denetim izi) bundan sonra silinir; üst veri kalır
 voice_call_analysis = 1             # SES S6b: görüşme bitince analiz (özet, duygu, konu, kontrol listesi); 0 = kapalı
+voice_speaker_check = 0             # KV: konuşmacı doğrulama; kullanıcıdan başka sesin parçası yazıya dökülmez, botu kesmez. Açmadan önce kurumun aydınlatma metninde ses izi işlemesi yer almalı (KVKK, kurum sorumluluğu)
+voice_speaker_threshold_pct = 30    # KV: kabul için en az ses izi benzerliği (yüzde); düşük başlangıç, yanlış ret kullanıcıyı susturur — önerilen varsayılan, ölçümle güncellenir
+voice_speaker_enroll_ms = 3000      # KV: görüşme başında kullanıcının sesini tanımak için toplanan konuşma (ms)
+voice_speaker_window_ms = 800       # KV: konuşmanın kime ait olduğuna karar penceresi (ms); bot kesmesi en çok bu kadar gecikir
+voice_speaker_min_ms = 400          # KV: puanlanabilir en kısa konuşma (ms); daha kısası ("evet") denetlenmeden geçer
+voice_speaker_reject_streak = 4     # KV: üst üste bu kadar ret olursa doğrulama görüşme boyunca kapanır; 0 = emniyet kapalı
 voice_design_candidates_per_hour = 30  # ses tasarlama: kurumun saatte üretebileceği aday (GPU'yu korur)
 voice_batch_files_max = 50          # SES S5: toplu işte en çok kayıt (her biri stt_file_max_bytes sınırında)
 voice_batches_per_tenant = 5        # SES S5: kurumda aynı anda bitmemiş (taslak, bekleyen, işlenen) toplu iş
