@@ -114,23 +114,27 @@ her satırda süre çubuğu). Soru / cevap / araç girdisi yok.
 Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Model Hub, Agent'lar, Çözümler, Güvenlik, SSS çapaları; dil;
 Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
 
-- **Tema (ADR-090, TL 2026-11-10):** sayfanın tamamı koyu — Charcoal `#21232E`, Royal Blue `#105BFF`, iris vurgu
-  (`#5EEAD4` → `#8B5CF6`); Inter; tema düğmesi yok (design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca
-  bu sayfada.
+- **Tema (ADR-090 Ek 4, TL 2026-11-26; KT):** sayfanın tamamı koyu — gece laciverti `#061827` zemin, buz `#F0F6FF` yazı,
+  magenta `#C91268` birincil eylem, lime `#C6FF3A` vurgu, turkuaz `#08D1D1` → magenta sahne; logo karosu Royal Blue
+  kalır; Inter; tema düğmesi yok (değerler design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca bu
+  sayfada; sürekli döngüler CSS.
 - **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,
-  **Başla** (iris düğme; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
+  **Başla** (magenta düğme; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
   Inference API, RAGaaS, Agent Harness, Otonom görevler, Sesli agent). Sağda **katmanlı levha yığını** (CSS 3B; 2026-10-20
-  "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu:
+  "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu; KT'den
+  beri her levhanın kendi tonu (alttan üste mavi, mor, magenta, turuncu — güvenlik küresinin tonları; renk kenarda,
+  parıltıda ve öğelerde, yüzey ortak koyu petrol, sahne parlaklığı kısık):
   - **Silikon · GPU:** ortada işlemci yongası (çekirdekleri yanıp söner), dört yana devre izlerinde akan sinyal;
   - **Model Hub:** 3×3 model kutusu, sırayla parlayarak hizmete girer;
   - **Kurum bilgisi · RAG:** akan bilgi dalgaları ve parlayan düğümler;
   - **Agent'lar · ses:** robot agent ordusu (anten, vizör gözler; çalışanların gözü yanıp söner), ortada dışa yayılan ses
     halkası ve halka dizili ses çubukları.
 
-  Etiketler levhanın sağ köşesine hizalı, levhayla birlikte salınır (mobilde gizli). Yığının altında **net nokta Türkiye
-  haritası** (batıdan doğuya iris geçişi; altı büyük şehirde halka) ve bu şehirlerden yükselip yığının altında tek
-  gövdede birleşen **ışık dalları**. Giriş akışı bir kez (başlık satırları maskeden sırayla, metin, düğmeler, çipler;
-  harita ve dallar çizilerek); sürekli döngüler CSS. Azaltılmış harekette akış ve döngüler durur, sahne durağan; anlamı
+  Etiketler levhanın sağ köşesine hizalı, noktası levhanın tonunda, levhayla birlikte salınır (mobilde gizli). Yığının
+  altında levhalarla aynı eğimde yatan **net nokta Türkiye haritası** (batıdan doğuya mavi → magenta; altı büyük şehirde
+  halka); harita ile yığın arasında ışık çizgisi yok (KT). Zeminde kavisli ışık kurdeleleri (magenta–turuncu, mor,
+  mavi–turkuaz). Giriş akışı bir kez (başlık satırları maskeden sırayla, metin, düğmeler, çipler; harita belirerek);
+  sürekli döngüler CSS. Azaltılmış harekette akış ve döngüler durur, sahne durağan; anlamı
   figure'ün açıklaması taşır. Kart yok; dış görsel / video yok. Hero altında sektör satırı ("Kurumlar için, sektöre
   hazır").
 - **Güvenlik bandı** başlığı yalnızca "Güvenlik ve KVKK" (TL, 2026-10-20: slogan cümlesi kaldırıldı).
@@ -138,7 +142,9 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   çubuk; üstteki iris), yazı Inter 600. Karşılama sayfası, portal ve operatör konsolu (kenar çubuğu, sekme başlığı
   "… · Fabreon", favicon, görünen metinler) ve Keycloak ekranları; teknik adlar (API başlıkları, kod, realm kimliği)
   Hisar kalır (ADR-090 ek 3).
-- **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli; ayırıcı çizgi yok.
+- **Alt bölümler (sections/, Motion):** kart dizisi yok, her bölümün kendi görseli. Bölümler sırayla üç zemin tonu alır
+  (turkuaz · mor · lacivert; `sections/tones.css`), her geçişte üst kenarda kavisli ışık çizgisi yeni bölüme geçildiğini
+  gösterir (KT).
   - **Vizyon:** kaydırdıkça kelime kelime aydınlanan cümle; ışık hattında üç söz.
   - **Platform:** "Parça değil, AI Native Bulut platform"; solda kopuk süzülen parçalar (piyasa), sağda iris kenarlı
     Fabreon bloğu (dört değer).
@@ -149,8 +155,11 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   - **Agent'lar:** tetikleyici → agent → onay → İK / ERP / Jira akış şeması (masaüstü), üç özellik, şablon kartları.
     İş planına ait kaldıraç adımları sayfada yok (TL 2026-11-12).
   - **Araç kataloğu** karşılıklı kayan şeritlerde (kademe başına), fiyat notu altta → **kod örneği** (penceresi ve
-    akan, kaynak numaralı cevap balonu; yerelde de üretim adresi) → **marketplace** yelpazesi ("Yakında") →
-    **güvenlik** kale halkaları (ortada veri, dört güvence köşelerde; mobilde liste) → **SSS** → **son çağrı**.
+    akan, kaynak numaralı cevap balonu; yerelde de üretim adresi) → **marketplace** sektör kartları ("Yakında"; sektör
+    başına ayrı kart — ikon, sektör adı, çözüm başlığı, kendi tonu; masaüstü 3×2, tablet 2, telefon 1 sütun) →
+    **güvenlik** yörüngesi ("Veriniz binadan çıkmaz."; ortada kalp gibi atan küre, kesik çizgili yörüngede altı ikonlu
+    madde; 1280 px altında küre üstte, maddeler iki — telefonda tek — sütun liste; azaltılmış harekette durur) →
+    **SSS** → **son çağrı**.
 - **Yol haritası rozeti:** henüz olmayan yapı taşı, model, şablon ve paket **"Yakında"** (mavi pill, kart kesik
   kenarlı); kurum içi işletim **"Talep üzerine"**. Bayrak `content.ts`'te (`soon`, `onRequest`); servis çıkınca
   yalnızca bayrak kalkar.

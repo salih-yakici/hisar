@@ -76,7 +76,7 @@ export function SoonBadge({ soon, onRequest, className }: Availability & { class
   return <span className={cn("lp-soon", className)}>{soon ? t("Yakında") : t("Talep üzerine")}</span>
 }
 
-/** Bölüm kabuğu: kimlik, başlık bağı ve geniş dikey boşluk; ayırıcı çizgi yok (boşluk ve ışık ayırır). */
+/** Bölüm kabuğu: kimlik, başlık bağı ve geniş dikey boşluk; zemin tonu ve geçiş çizgisi `className` ile (`lp-tone-*`). */
 export function Section({
   id,
   labelledBy,
