@@ -3,6 +3,7 @@ kimliğinden belirli iz), gerçek sherpa-onnx `SpeakerEmbeddingManager` (kosinü
 import asyncio
 import json
 import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -340,6 +341,11 @@ async def test_finish_call_keeps_speaker_counts_out_of_the_call_record():
     assert not any(k == "speaker" or k.startswith("speaker_") or k == "scores" for k in body)
     lines = [json.loads(x)["record"]["message"] for x in out.getvalue().splitlines()]
     assert lines == [stats.line()] and "scores=[0, 0, 0, 0, 0, 0, 0, 1, 0, 0]" in lines[0]
+    # main.py'nin voice.call_ended satırı finish_call dönüşünden değişmeden kurulur (yalnızca neden ve tur sayısı)
+    summary = await finish_call(client, ticket, CallStats(), stats, time.time(), "client_left")
+    assert (summary["end_reason"], summary["turns"]) == ("client_left", 0)
+    main_src = (Path(agent.__file__).parent / "main.py").read_text()
+    assert 'logger.info(f"voice.call_ended reason={summary[\'end_reason\']} turns={summary[\'turns\']}")' in main_src
 
 
 def test_ticket_speaker_is_optional_and_clamped():
