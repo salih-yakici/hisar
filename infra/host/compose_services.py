@@ -3,7 +3,11 @@
 Compose servis adı verilmeden `stop` etkin bütün servisleri (profilsiz çekirdek dahil) durdurur; durdurma bu yüzden
 adlarla yapılır, adlar Compose'un kendi çözümlediği modelden gelir. Girdi stdin'de, çıktı satır başına bir ad:
 
-    docker compose … --profile app config --no-interpolate --format json | python3 host/compose_services.py app
+    docker compose … --profile app config --format json | python3 host/compose_services.py app
+
+Girdi interpolasyonlu modeldir (`make up` ile aynı yükleme yolu; interpolasyonsuz yol Compose < 2.40.3'te kısa birim
+satırındaki `${VAR:-x}:hedef` kalıbında düşer), `.env` değerlerini taşır: yalnızca adlar basılır, hata iletisi model
+içeriğini basmaz.
 
 Profilde servis yoksa çıkış 1 (boş adla `stop` her şeyi durdurur). Yalnızca stdlib (sunucuda uv gerekmez).
 """

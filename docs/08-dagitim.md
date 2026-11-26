@@ -612,7 +612,7 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
 - **Sıra:** Plan → Yedek (pencere dışı, ek güvence) → Traefik üretim ayarı → Çekirdek (`make up`) → **ön derleme**
   (`hisar-backend:local`'in eski imaj kimliği durum kaydına, sonra `dc --profile app build` ve `make sandbox-image`,
   eski kod çalışırken) → (**kuyruk boşaltma**) → **durdurma** (`dc stop traefik`, uygulama profilindeki servisler adlarıyla — `stop_app_services`: Compose
-  modelinden `app` profilliler; Postgres, Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
+  modelinden (`config --format json`, interpolasyonlu; Compose sürümünden bağımsız) `app` profilliler; Postgres, Redis, Keycloak, OpenBao açık) → **pencere içinde yedek** → `db-service-roles` + `migrate` → `bao-bootstrap`
   (yalnızca kök belirteci varsa, `has_root_token`) → (kasa yapılandırması değiştiyse `bao-import`; `host/vault.sh`
   `vault_setup`, pencere dışında da aynı sıra; kasa yapılandırması değişip kök yoksa betik kod çekilmeden zaten durur, pencere
   açılmaz) → `make up-app` (sandbox imajı ve küme adımları dahil; Traefik burada açılır) → (zamanlamalar sürdürülür,

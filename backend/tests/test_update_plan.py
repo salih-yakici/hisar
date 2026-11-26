@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from tests.test_compose_services import APP_SERVICES, CORE
+from tests.test_compose_services import APP_SERVICES, CONFIG_ARGS, CORE
 from tests.test_compose_services import MODEL as COMPOSE_MODEL
 
 _spec = importlib.util.spec_from_file_location("affected", INFRA_DIR / "host" / "affected.py")
@@ -85,7 +85,7 @@ call() { echo "$*" >> "$LOG"; [[ "$*" != "${FAIL_ON:-<yok>}" ]]; }
 dc() {
   call "dc $*"
   if [[ "$*" == "--profile app build" ]]; then touch "$INFRA/built"; fi
-  if [[ "$*" == "--profile app config --no-interpolate --format json" ]]; then
+  if [[ "$*" == "@CONFIG@" ]]; then
     case ${CONFIG:-model} in
       fail) return 1 ;;
       empty) echo '{"services": {}}' ;;
@@ -113,7 +113,7 @@ make() {
 source "@HOST@/window.sh"
 source "@HOST@/vault.sh"
 has_root_token() { [[ ${ROOT:-1} == 1 ]]; }      # vault.sh'den sonra: gerçek işlevi ROOT ile değiştirir
-""".replace("@HOST@", str(HOST)).replace("@OLD@", OLD).replace("@NEW@", NEW)
+""".replace("@HOST@", str(HOST)).replace("@OLD@", OLD).replace("@NEW@", NEW).replace("@CONFIG@", " ".join(CONFIG_ARGS))
 
 
 def _window(tmp_path, body: str, *, infra: Path | None = None, **env: str) -> tuple[int, list[str], str]:

@@ -19,6 +19,7 @@ _spec.loader.exec_module(compose_services)
 
 MODEL = yaml.safe_load((INFRA_DIR / "compose.yml").read_text(encoding="utf-8"))
 APP_SERVICES = sorted(n for n, s in MODEL["services"].items() if "app" in (s.get("profiles") or []))
+CONFIG_ARGS = ("--profile", "app", "config", "--format", "json")  # window.sh, Makefile down-app ile aynı
 CORE = {"postgres", "redis", "openbao", "keycloak", "litellm", "objectstore", "mcp-egress"}
 # GH öncesi elle listelenen down-app'te eksik kalanlar (veritabanına yazan işçiler dahil)
 FORMERLY_MISSED = {"ops-api", "runs-worker", "webhook-worker", "voice-worker", "api-bridge", "litellm-admin",
@@ -46,17 +47,31 @@ def test_empty_profile_fails_instead_of_stopping_everything(model_text, monkeypa
     assert rc == 1 and out == ""
 
 
-def test_compose_model_matches_yaml(monkeypatch, capsys):
-    """K5: Compose'un çözümlediği model (çapa, birleştirme, katman) YAML okumasıyla aynı listeyi verir."""
+@pytest.mark.parametrize("files", [("compose.yml",), ("compose.yml", "compose.gvisor.yml")], ids=["core", "gvisor"])
+def test_compose_model_matches_yaml(files, monkeypatch, capsys):
+    """K5: Compose'un çözümlediği model (çapa, birleştirme, katman) YAML okumasıyla aynı listeyi verir. Komut pencere ve
+    down-app ile aynı (CONFIG_ARGS); `--no-interpolate` Compose < 2.40.3'te `${VAR:-x}:hedef` satırında düşer (GH s4)."""
     docker = shutil.which("docker")
     if docker is None or subprocess.run([docker, "compose", "version"], capture_output=True).returncode != 0:
         pytest.skip("docker compose yok")
-    done = subprocess.run([docker, "compose", "--env-file", ".env.example", "-f", "compose.yml", "--profile", "app",
-                           "config", "--no-interpolate", "--format", "json"],
+    file_args = [arg for f in files for arg in ("-f", f)]
+    done = subprocess.run([docker, "compose", "--env-file", ".env.example", *file_args, *CONFIG_ARGS],
                           cwd=INFRA_DIR, capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stderr
     rc, out = _main(done.stdout, monkeypatch, capsys)
     assert rc == 0 and out.split() == APP_SERVICES
+
+
+def test_model_content_never_reaches_output(monkeypatch, capsys):
+    """Interpolasyonlu model `.env` değerlerini taşır: süzgeç yalnızca ad basar, bozuk girdide içerik basmaz."""
+    sentinel = "SAHTE-GIZLI"
+    model = json.dumps({"services": {"portal-api": {"profiles": ["app"], "environment": {"S": sentinel}},
+                                     "postgres": {"environment": {"P": sentinel}}}})
+    rc, out = _main(model[: model.index(sentinel) + 5], monkeypatch, capsys)
+    err = capsys.readouterr().err
+    assert rc == 1 and out == "" and sentinel not in err
+    rc, out = _main(model, monkeypatch, capsys)
+    assert rc == 0 and out.split() == ["portal-api"] and sentinel not in out
 
 
 def _body(text: str, name: str) -> str:
@@ -74,6 +89,9 @@ def test_down_app_uses_the_compose_profile():
     assert not {"traefik", "portal-api", "ops-api"} & set(re.findall(r"[\w-]+", recipe))
     window = (INFRA_DIR / "host" / "window.sh").read_text(encoding="utf-8")
     body = _body(window, "stop_app_services")
+    assert " ".join(CONFIG_ARGS) in recipe and " ".join(CONFIG_ARGS) in body
+    for text in (recipe, window, (INFRA_DIR / "host" / "compose_services.py").read_text(encoding="utf-8")):
+        assert "--no-interpolate" not in text
     assert "compose_services.py\" app) \\\n    || return 1" in body and "[[ -n $out ]] || return 1" in body
     assert 'dc stop "${names[@]}"' in body
     assert "--profile app stop" not in window

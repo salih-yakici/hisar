@@ -20,7 +20,7 @@ drain_state() { python3 "$WINDOW_DIR/drain_state.py" --file "$DRAIN_STATE" "$@";
 stop_app_services() {  # yalnızca app profilli servisler; çekirdek (postgres, redis, openbao, keycloak …) açık kalır
   # Açık denetim: `||` bağlamında ve maintenance_restore'un `set +e`'si altında errexit yok; her hata noktası `|| return 1`
   local out names
-  out=$(dc --profile app config --no-interpolate --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
+  out=$(dc --profile app config --format json | python3 "$WINDOW_DIR/compose_services.py" app) \
     || return 1
   [[ -n $out ]] || return 1                        # boş adla `dc stop` etkin her servisi durdurur
   read -r -a names <<<"${out//$'\n'/ }"            # dizi (bash 3.2 ve 5'te; mapfile 3.2'de yok)

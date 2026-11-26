@@ -239,7 +239,7 @@ proxy-test: ## Ters proxy izin listesi regresyon testi (çalışan app profiline
 	@bash traefik/check-routes.sh
 
 down-app: ## Uygulama profilindeki bütün servisleri durdur (çekirdeğe dokunmaz; liste compose'dan, host/compose_services.py)
-	@set -euo pipefail; out=$$($(COMPOSE) --profile app config --no-interpolate --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
+	@set -euo pipefail; out=$$($(COMPOSE) --profile app config --format json | python3 host/compose_services.py app) || exit 1; test -n "$$out" || exit 1; read -r -a names <<<"$${out//$$'\n'/ }"; $(COMPOSE) stop "$${names[@]}"
 
 up-all: check-env ## Çekirdek + app + observability + monitoring
 	$(COMPOSE) --profile app --profile observability --profile monitoring up -d --build
