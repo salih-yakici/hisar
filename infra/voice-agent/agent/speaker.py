@@ -193,6 +193,7 @@ class SpeakerGate(FrameProcessor):
         start = bytearray(b"".join(self._pre))[-keep:] if keep else bytearray()
         self._pre, self._pre_bytes, self._in_segment = deque(), 0, True
         if self._state is _State.ACTIVE:
+            self._enroll_audio = None                # kayıt parça ortasında bittiyse kalan ses tutulmaz
             self._next_id += 1
             self._open.append(_Segment(self._next_id, start))
         elif self._state is _State.ENROLL and not self._bot_speaking:

@@ -14,6 +14,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
 )
 from pipecat.observers.speaking_observer import SpeakingObserver, SpeechEventKind
+from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -160,6 +161,8 @@ def speech(who: int, frames: int) -> list:
 
 
 ENROLL = [*audio(0, 5), *speech(USER, 30), *audio(0, 5), 0.05]       # kayıt: 600 ms kullanıcı
+# Üretimdeki gibi 20 ms'de bir sessiz kare: karar bir sonraki sistem karesinde uygulanır
+TAIL = [x for f in audio(0, 25) for x in (f, 0.02)]
 
 
 def kinds(frames) -> list[str]:
@@ -218,7 +221,7 @@ async def test_pending_decision_and_next_segment_both_decided():
     emb = Embedder()
     line = Line(gate=True, embedder=emb)
     await line.run([*ENROLL, lambda: setattr(emb, "delay", release), *speech(OTHER, 30), *speech(USER, 30),
-                    release.set, 0.1, *audio(0, 3)])
+                    release.set, *TAIL])
     assert (line.stats.rejected, line.stats.accepted) == (1, 1)
     assert len(line.transcribed) == 2                                     # kayıt + kullanıcının ikinci parçası
     loud = [f.audio[:2] for f in line.stt_in.seen if isinstance(f, InputAudioRawFrame)]
@@ -227,7 +230,7 @@ async def test_pending_decision_and_next_segment_both_decided():
     emb2 = Embedder()
     line2 = Line(gate=True, embedder=emb2)
     await line2.run([*ENROLL, lambda: setattr(emb2, "delay", release2), *speech(USER, 30), *speech(USER, 30),
-                     release2.set, 0.1, *audio(0, 3)])
+                     release2.set, *TAIL])
     assert line2.stats.accepted == 2 and len(line2.transcribed) == 3
 
 
@@ -244,3 +247,19 @@ async def test_observers_see_gate_output_only():
     await line.run([*ENROLL, *speech(OTHER, 30), *speech(USER, 30)])
     assert line.stats.rejected == 1 and line.stats.accepted == 1
     assert len(events) == 2                                               # kayıt + kabul; reddedilen yok
+
+
+async def test_latency_is_measured_from_the_users_stop_not_the_rejected_segment():
+    """Test 16 (gecikme): reddedilen arka plan parçası UserBotLatencyObserver'ı sıfırlamaz; gecikme kullanıcının
+    bitişinden ölçülür (aradaki 0,6 sn bekleme ölçüme girer)."""
+    measured = []
+    latency = UserBotLatencyObserver()
+
+    @latency.event_handler("on_latency_measured")
+    async def _m(_o, seconds):
+        measured.append(seconds)
+    line = Line(gate=True, observer=latency)
+    await line.run([*ENROLL, *speech(USER, 30), 0.6, *speech(OTHER, 30), BotStartedSpeakingFrame(), *TAIL])
+    assert line.stats.rejected == 1 and line.stats.accepted == 1
+    assert measured and measured[-1] > 0.8                    # reddedilen parçanın bitişinden ölçülseydi ≈ 0,3 sn
+
