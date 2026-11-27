@@ -1,148 +1,205 @@
 # GS — Görüşme sonucu şeması: asistanın topladığı veriyi şemaya göre kaydetme ve dışarı verme
 
-**Durum: sürüm 1 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K2 "Anahtar + koşul (Önerilen)", K1 "Ana oturum (Önerilen)"; K3–K6 öneriyle); denetmen bekliyor.** TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
+**Durum: sürüm 2 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); denetmen 2. tur bekliyor.** TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
 bir yere store etmek lazım … Yarın başka bir senaryo geldiğinde memnuniyet gibi bunu da kaydedebilmek lazım"; tasarım
 sayfası (https://claude.ai/artifact/XGEvxKNJHd2kxJfHpKpWPo) için TL: "görüşme şeması uygundur. Postgre Jsonb ile
 planla yapalım. Yalnız burada bu sonucu kaydetmek istediğimizde kullanalım, her yazışmayı buraya yazmasını istemiyorum.
-Bunu seçebilmemiz lazım." Tasarım sayfasındaki K1–K5 TL'nin "uygundur"u ile öneriler doğrultusunda: K1 kontrol listesi
-ayrı kalır · K2 ilk sürüm sesli görüşme, şema tanımı kanaldan bağımsız · K3 sonuç kalır, döküm saklama süresinde silinir ·
-K4 webhook + API + CSV · K5 memnuniyet şablonu.
+Bunu seçebilmemiz lazım." Sürüm 1 TL onaylı ("Onayla (Önerilen)"; K2 "Anahtar + koşul (Önerilen)", K1 "Ana oturum
+(Önerilen)"); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim.md`, şartlar 1–13, düzeltmeler 14–16).
+Sürüm 2 şartları işler; K4 (dış API yetkisi), K7 (eşik) ve K8 (sonucun saklama süresi) yeni TL kararı ister.
+
+Tasarım sayfası kararları (TL "uygundur"): kontrol listesi ayrı · ilk sürüm sesli görüşme, şema tanımı kanaldan
+bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + API + CSV · memnuniyet şablonu.
 
 ## Bugün (ölçüldü)
 
-- **Asistan tanımı:** `backend/modules/studio/contract/definition.py:139` `Definition` (sürümlü yayın); ses kanalı
-  `VoiceChannel` içinde `checklist` (en çok 10 madde, `CHECKLIST_MAX`). Sonuç şeması yok.
-- **Bilet ve kayıt:** kontrol listesi bilete girer (`apps/portal_api/wiring/voice.py` › sesli görüşme bileti),
-  voice-agent kayıt gövdesine aynen koyar (`infra/voice-agent/agent/session.py:56, :81, :262`), voice-service
-  `voice_calls.checklist` sütununa yazar (`modules/voice/adapters/pg_calls.py:25–56`).
-- **Analiz:** voice-worker `CallAnalyzer.analyze` (`modules/voice/services/call_service.py:65–95`) görüşmenin mühürlü
-  anahtarıyla modele katı JSON şemasıyla tek çağrı yapar (`domain/call_analysis.py:54–68`), sonucu `save_analysis` ile
-  yazar. Analiz yalnızca kurumda `voice_call_analysis = 1` ve şifreleme varken kuyruğa girer.
-- **Saklama:** `CallRetention` → `purge_transcripts` (`pg_calls.py:93–`) `voice_call_retention_days` sonra özet,
-  neden, kontrol listesi ve turları siler.
-- **Webhook:** harness modülünün (ADR-048). Olaylar `run.requires_action`, `run.completed`, `run.failed`
-  (`modules/harness/domain/webhook.py:14`; göç 0041'de `CHECK (events <@ ARRAY[…])`). **Gövdede içerik yok** (§7.7,
-  `domain/webhook_delivery.py:1–4`): yalnızca kimlik ve durum; müşteri ayrıntıyı API'den anahtarıyla alır. İmza
-  `t=…,v1=HMAC`, yeniden deneme takvimi, askıya alma hazır.
-- **Modüller arası olay:** `hisar_core/jobs.py` `Events.publish` (transactional outbox, DBOS; abonesiz olay
-  yayımlanamaz) — B4.
-- **Kişisel veri maskesi:** platform `GuardrailStorageMasker` (`modules/platform/adapters/guardrail_storage_masker.py`),
-  sözleşmesi `StorageMasker` (conversations kullanıyor).
-- **Dış API:** `/v1` sesli görüşme sonucu yok.
+- **Asistan tanımı:** `modules/studio/contract/definition.py:139` `Definition` (322 satır), ses kanalı `VoiceChannel`
+  (`checklist`, en çok 10). Sonuç şeması yok. Yayın sürümü `records.py:38` `published_version`; yayın tanımı
+  `contract/assistants.py:102` `published(...)`.
+- **Bilet:** `apps/portal_api/api/voice/agent.py:70–100` — bilet **taslak** tanımdan (`assistant.definition.voice`)
+  kuruluyor, yayın sürümü yalnızca var mı diye denetleniyor (`:83`). voice-agent kayıt gövdesine kontrol listesini
+  aynen koyar (`infra/voice-agent/agent/session.py:56, :81, :262`), voice-service `voice_calls.checklist`'e yazar
+  (`modules/voice/adapters/pg_calls.py:25–56`).
+- **Analiz:** voice-worker `CallAnalyzer.analyze` (`modules/voice/services/call_service.py:65–95`) tek model çağrısı,
+  katı JSON şeması (`domain/call_analysis.py:54–68`, null olabilen alan yok), `save_analysis` ayrı `tenant_session`
+  (`pg_calls.py:74–84`; her yöntem kendi oturumunu açar). Analiz yalnızca `voice_call_analysis = 1` ve şifreleme varken.
+- **Saklama:** `purge_transcripts` (`pg_calls.py:93–`) özet, neden, kontrol listesi ve turları siler; görüşme satırı kalır.
+- **Webhook (harness, ADR-048):** olaylar `run.*` (`modules/harness/domain/webhook.py:14`; göç 0041 `CHECK (events <@
+  ARRAY[…])`; `apps/portal_api/api/harness/schemas.py:15` `Literal` + `max_length=3`; ön yüz
+  `features/webhooks/components/webhooks-panel.tsx:35–39` `enumMap`). Gövde içeriksiz (§7.7). Teslim kimliği rastgele
+  (`webhook_delivery.py:26` `evt_{uuid4}`), `webhook_service.py:37–41` her hedefe ayrı `add_delivery`, tabloda kaynak
+  anahtarı yok (0041:75–88) — tekilleştirme yok.
+- **Olay altyapısı:** `hisar_core/jobs.py` `JobEvents` (abonesiz olay yayımlanamaz). Voice bugün olay yayımlamıyor;
+  voice-worker bağlamasında `JobEvents` yok.
+- **Maske:** `StorageMasker` **conversations** sözleşmesi (`conversations/contract/services.py:29`), platform uygulaması
+  `GuardrailStorageMasker` (`uow.guardrails` okur). Saf maske `mask_for_storage`
+  (`platform/adapters/guardrail_storage_masker.py:13`); `GuardrailSettings` platform sözleşmesinde.
+- **Dış API ve izin:** API anahtarı izin taşımaz (`platform/contract/core.py:75–79`); `/v1/audio/batches` izinsiz, kurum
+  anahtarı yeter. Traefik `api.*` → voice-service yalnızca `/v1/audio/*` (`infra/traefik/dynamic.yml:210–212`).
+- **Sahiplik testi:** §2 tablo listesinden okur (`backend/tests/test_modules.py:92–93`). Göç başı `0112`.
 
 ## Tasarım
 
 ### 1. Şema tanımı (studio, kanaldan bağımsız)
-- `Definition`'a `outcome: OutcomeSchema | None` (ses kanalının içinde değil, tanımın kökünde; yazılı sohbet ve görevler
-  sonra aynı tanımı kullanır). Asistan sürümüyle birlikte sürümlenir (yayın anlık görüntüsü) — ayrı şema tablosu yok.
-- `OutcomeSchema`: `enabled: bool` (**varsayılan kapalı**), `name` (kısa ad, webhook ve CSV'de görünür), `fields`
-  (en çok 20), isteğe bağlı `record_when` (K2).
-- Alan: `key` (`^[a-z][a-z0-9_]{0,39}$`, tekil), `type`, `rule`, `description` (modele gider, en çok 200 karakter).
-- Türler ve kurallar:
-  - `integer` {min, max} · `choice` {values: 2–20 kısa değer} · `boolean` · `text` {max_length ≤ 500}
-  - `date` {min_days, max_days — görüşme gününe göre} · `datetime` {aynı + isteğe bağlı mesai saatleri} ·
-    `money` {currency (ISO 4217), min, max}
-- Doğrulama studio sözleşmesinde (alan sayısı, anahtar biçimi, kural tutarlılığı); şema dışa / içe aktarımda
-  (`template_export`) taşınır.
+- Yeni sözleşme dosyası `modules/studio/contract/outcome.py` (definition.py 400 satırı aşmasın): `OutcomeSchema`
+  (`enabled: bool = False`, `name`, `fields` ≤ 20, `record_when: RecordWhen | None`), `OutcomeField` (`key`
+  `^[a-z][a-z0-9_]{0,39}$` tekil, `type`, `rule`, `description` ≤ 200), tür kayıt defteri (§5 O: tür → kural doğrulayıcı
+  ve değer doğrulayıcı, `if/elif` yok).
+- Türler: `integer` {min, max} · `choice` {values 2–20} · `boolean` · `text` {max_length ≤ 500} · `date` {min_days,
+  max_days} · `datetime` {aynı + isteğe bağlı mesai saatleri} · `money` {currency ISO 4217, min, max}.
+- **Değer doğrulaması tek yerde:** aynı dosyada saf fonksiyon `validate_value(field, raw, call_date, tz) → (value, status,
+  reason)` — kanaldan bağımsız; voice çağırır.
+- `Definition.outcome: OutcomeSchema | None = None` (kökte). `None` iken `to_dict` ve parmak izi değişmez (test).
+  `DefinitionIO.outcome: OutcomeIO | None = None`, `template_export` taşır; `openapi.json` / `api-types.gen.ts` yeniden
+  üretilir (`Bağlı dosya:` satırı).
 
-### 2. Kayıt seçimi (TL: "her yazışmayı buraya yazmasını istemiyorum")
-- Sonuç yalnızca **`outcome.enabled = true` olan asistanın** görüşmelerinde çıkarılır; diğer asistanlarda hiçbir şey
-  yazılmaz, model çağrısına şema eklenmez.
-- İsteğe bağlı **kayıt koşulu** `record_when: {field, equals}` (K2): ör. `anket_onayi = evet` — koşul tutmazsa sonuç satırı
-  hiç yazılmaz (görüşme kaydı ve analizi her zamanki gibi).
-- Panelde asistanın Ses sekmesinde "Görüşme sonucunu kaydet" anahtarı; kapalıyken alan düzenleyici gizli.
+### 2. Kayıt seçimi (K2: anahtar + koşul)
+- Sonuç yalnızca **yayın sürümünde `outcome.enabled = true`** olan asistanın görüşmelerinde; kapalıyken analiz istemi ve
+  şeması bayt bayt bugünkü gibi (gerileme testi), satır yazılmaz.
+- `record_when: {field, equals}` tutmazsa satır yazılmaz (görüşme kaydı ve analizi her zamanki gibi).
 
-### 3. Çıkarma ve doğrulama (voice)
-- Bilet ve kayıt: şemanın anlık görüntüsü (yalnızca `enabled` ise) bilete, oradan kayıt gövdesine girer (kontrol
-  listesinin yolu); voice-service `voice_calls.outcome_schema` (jsonb) sütununa yazar.
-- Analiz aynı tek model çağrısında: `analysis_schema`'ya `outcome` nesnesi eklenir (her alan `{value, turn}`, `value`
-  null olabilir; katı şema). Prompt'a görüşmenin tarihi ve kurum saat dilimi girer (`date` / `datetime` için model
-  ISO tarih yazar, "haftaya cuma" gibi sözü görüşme gününe göre çevirir).
-- **Kural kodda:** platform her değeri türüne ve kuralına göre denetler (aralık, liste, uzunluk, tarih aralığı, para
-  birimi); uymayan → `status: invalid` + `reason`, değer null. Söylenmeyen → `unanswered`. Dayanak tur dökümde yoksa null.
-- `text` alanları kaydedilmeden önce kurumun koruma kurallarıyla maskelenir (`StorageMasker`, platform sözleşmesi).
-- `record_when` tutmazsa ya da şema yoksa sonuç yazılmaz.
+### 3. Bilet ve kayıt
+- Şema ve sürüm **yayın sürümünden**: `api/voice/agent.py` bileti kurarken studio `published(...)` ile yayın tanımının
+  `outcome`'unu (yalnızca `enabled` ise) ve `published_version`'ı bilete koyar. (Ses ayarlarının bugün taslaktan gelmesi
+  bu planın konusu değil; İleride.)
+- voice-agent kayıt gövdesine aynen koyar (kontrol listesi yolu); voice-service `voice_calls.outcome_schema jsonb NULL`
+  ve `voice_calls.assistant_version int NULL` sütunlarına yazar.
 
-### 4. Saklama (voice, Postgres JSONB)
-- Yeni tablo `voice_call_outcomes` (voice modülü): `tenant_id`, `call_id` (PK birlikte, `voice_calls`'a FK, ON DELETE
-  CASCADE), `assistant`, `schema_name`, `schema_version` (asistan sürümü), `values jsonb`, `statuses jsonb`,
-  `turns jsonb`, `created_at`. RLS + FORCE + politika; dizin `(tenant_id, assistant, created_at)` ve `values` üzerinde GIN.
-- Göç: `0113_gs_voice_call_outcomes` (+ `voice_calls.outcome_schema jsonb NULL`). Geri dönüş: tablo ve sütun düşer.
-- **K3:** döküm saklama süresinde silinir, sonuç kalır (metin alanları maskeli). Görüşme kaydı silinirse (kurum silme)
-  sonuç da gider (CASCADE).
+### 4. Çıkarma, doğrulama, maske (voice)
+- Analiz aynı tek çağrıda: `analysis_schema`'ya `outcome` nesnesi (her alan `{value, turn}`, `value` türüne göre null
+  olabilen tip); prompt'a görüşme tarihi ve kurum saat dilimi.
+- Platform her değeri `validate_value` ile denetler → `ok` / `unanswered` / `invalid` (+ `reason`).
+- `text` değerleri maskelenir: voice kendi portunu tanımlar (`modules/voice/ports.py` › `TextMasker`); bağdaştırıcı
+  voice-worker bağlamasında platform sözleşmesindeki saf `mask_for_storage` + `GuardrailSettings` ile kurulur. Kurumun
+  koruma ayarı platform dar okuma sözleşmesinden (yoksa adım 1b'de platform-engineer ekler: `GuardrailSettingsReader`).
+  conversations sözleşmesine bağlanılmaz (B2).
+- **Tek transaction:** analiz güncellemesi, sonuç satırı ve olay kuyruklaması aynı `tenant_session`'da (`PgCallLog`'a
+  `save_analysis(…, outcome)`; ayrı `pg_call_outcomes` oturumu yok). Olay yalnızca `analysis_status = 'pending'`
+  güncellemesi satır etkilediyse ve sonuç yazıldıysa yayımlanır.
 
-### 5. Teslim
-- **Olay:** sonuç yazıldığı transaction'da voice `voice.call_outcome_ready` olayı yayımlar (yalnızca kimlikler: kurum,
-  görüşme). Abone harness (B4).
-- **Webhook (harness):** yeni olay türü `voice.call.analyzed`; kurumun bu olaya abone webhook'larına teslim. **Gövde
-  içeriksiz (§7.7):** `{id, type, created, data: {call_id, assistant, schema: {name, version}}}`. Değerler gövdede yok;
-  müşteri API'den alır. Göç: `webhooks.events` CHECK listesine olay eklenir.
-- **Dış API (public-api-engineer onayı, ADR-099 kuralı):**
-  - `GET /v1/voice/calls/{call_id}/outcome` → `{call_id, assistant, schema, created_at, outcome: {alan: {value, status,
-    turn, reason?}}}`; 404 görüşme / sonuç yok ya da başka kurum; 409 `analysis_pending`.
-  - `GET /v1/voice/calls/outcomes?assistant&since&until&limit&cursor` (sayfalı).
-  - Kurumun API anahtarıyla; yeni izin `voice.outcomes.read` (rol kataloğu) — K4.
-- **Portal:** görüşme detayında "Görüşme sonucu" bölümü (alan, değer, durum, dayanak tura bağlantı); görüşme listesinde
-  asistan süzgeciyle **CSV dışa aktarım** (şema sürümüne göre sütunlar).
+### 5. Saklama (voice, JSONB)
+- Göç `0113_gs_voice_call_outcomes`: tablo `voice_call_outcomes` (`tenant_id`, `call_id` PK birlikte, FK `voice_calls`
+  ON DELETE CASCADE, `assistant`, `assistant_version`, `schema_name`, `values jsonb`, `statuses jsonb`, `turns jsonb`,
+  `created_at`); RLS + FORCE + politika (USING, WITH CHECK); dizin `(tenant_id, assistant, created_at)`;
+  `REVOKE ALL … FROM hisar_ro` (0092 emsali); `voice_calls.outcome_schema`, `voice_calls.assistant_version`.
+  GIN dizini yok (onu kullanan sorgu yok; ihtiyaç gelince). Geri dönüş: tablo ve sütunlar düşer.
+- **K3 + K8:** döküm saklama süresinde silinir, sonuç kalır; sonuç için ayrı kısıt `voice_call_outcome_retention_days`
+  (`limits.toml`, panel; önerilen varsayılan 365) — süresi dolan sonuç silinir (mevcut `CallRetention` işine bir adım).
 
-### 6. Şablon (K5)
-- `catalog/` memnuniyet anketi asistan şablonuna sonuç şeması (tasarım sayfasındaki dokuz alan) ve ses talimatı.
+### 6. Olay ve webhook (voice → harness, B4)
+- Olay sınıfı `modules/voice/contract/events.py` › `CallOutcomeRecorded` (`NAME = "voice.call_outcome_recorded"`,
+  argümanlar yalnızca `tenant_id`, `call_id` — §2 DBOS kuralı). Voice-worker bağlamasına `JobEvents` ve `Subscription`
+  (tüketici `WEBHOOK_APP`, kuyruk `WEBHOOK_QUEUE`, iş akışı `harness.on_call_outcome`).
+- Harness tüketicisi: kurumun `voice.call.outcome_recorded` olayına abone webhook'larına teslim kaydı açar. **Gövde
+  içeriksiz:** `{id, type, created, data: {call_id}}` — asistan ve şema bilgisi dahil her şey API'den (harness voice
+  tablosu okumaz, yeni DB rolü yok).
+- **Tekilleştirme:** göç `0114_gs_webhook_source_key` — `webhook_deliveries.source_key text NULL` + tekil dizin
+  `(tenant_id, webhook_id, event, source_key)`; teslim `ON CONFLICT DO NOTHING`; gövde kimliği `evt_<uuid5(source_key)>`
+  (`source_key = "voice.call_outcome_recorded:<call_id>"`). `run.*` olayları bugünkü gibi (`source_key` NULL). Aynı
+  göçte `webhooks.events` CHECK'ine yeni olay.
+- Olay adı (dış) `voice.call.outcome_recorded` (her analizde değil, sonuç yazıldığında) — public-api-engineer onayı.
 
-### Tasarım sayfasındaki düzeltme
-Sayfadaki örnek webhook gövdesi değerleri içeriyordu; anayasa §7.7'ye göre gövde içeriksiz olur, değerler API'den
-okunur. Sayfa plan onayıyla güncellenir.
+### 7. Dış API (sahip voice-engineer, onay public-api-engineer — §11, ADR-099)
+- Yol `/v1/audio/calls/...` (Traefik bugün `/v1/audio/*`'ı voice-service'e yönlendiriyor; devops değişikliği yok):
+  - `GET /v1/audio/calls/{call_id}/outcome` → `{call_id, assistant, assistant_version, schema_name, created_at,
+    outcome: {alan: {value, status, turn, reason?}}}`; 404 (yok / başka kurum / sonuç yok), 409 `analysis_pending`.
+  - `GET /v1/audio/calls/outcomes?assistant&since&until&limit&cursor` — `limit` tavanı kısıttan
+    (`voice_outcomes_page_max`, önerilen 100); bozuk `cursor` / `since > until` → 422.
+- Yetki K4: (b) öneri — `/v1/audio/batches` deseni, kurumun anahtarı yeter. (a) anahtar kapsamı mekanizması ayrı plan +
+  ADR + security veto.
+- Dış okuma ve CSV dışa aktarım denetim kaydına (`PgAuditLog`, görüşme detayı emsali).
+
+### 8. Portal
+- Asistan Ses sekmesinde "Görüşme sonucunu kaydet" anahtarı, alan düzenleyici (react-hook-form + zod), kayıt koşulu;
+  analiz kapalıysa uyarı (K3).
+- Görüşme detayında "Görüşme sonucu" bölümü (değer, durum, dayanak tura bağlantı); arka uç detay şeması
+  (`api/voice/calls.py`) önce, ön yüz sonra.
+- Görüşme listesinde asistan süzgeciyle CSV (sürüme göre sütunlar); `access_map.py` satırı.
+- Webhook panelinde yeni olay (`EVENT_LABEL`, çeviri) — webhook olay değerini ekleyen arka uç adımından **önce**.
+
+### 9. Şablon ve kalite (§11 ai-quality)
+- `catalog/` memnuniyet şablonu: sonuç şeması + ses talimatı.
+- Ölçüm seti `evals/voice-outcome/` (ai-quality yazar): memnuniyet şablonu için 10 döküm + beklenen alan değerleri, alan
+  doğruluğu metriği. K7: eşik "ölçüm sonda" (TL kuralı) — sunucuda güçlü modelle koşulur, eşik sonuçtan sonra TL'ye;
+  analiz istemi ve şablon bu kayıtla girer.
 
 ## Hazır çözüm notu (§6)
-Postgres JSONB (yığında), DBOS outbox (`Events.publish`), mevcut webhook altyapısı (imza, yeniden deneme, askı),
-mevcut analiz çağrısının katı JSON şeması, platform maskesi. Yeni paket ya da veritabanı yok.
+Postgres JSONB, DBOS outbox (`Events.publish`), mevcut webhook altyapısı (imza, yeniden deneme, askı), mevcut analiz
+çağrısının katı JSON şeması, platform saf maskesi. Yeni paket ya da veritabanı yok.
 
-## Anayasa / ADR etkisi
-- Yeni ADR-100 (taslak, adım 0): "Görüşme sonucu şeması: tanım asistan sürümünde, sonuç voice'ta JSONB, seçimli (varsayılan
-  kapalı), kural kodda, webhook içeriksiz + `/v1` okuma; reddedilen: konuşma sırasında MCP ile yazma (sesli kanalda yazma
-  kapalı, onaylı yazma §7), ayrı belge veritabanı (§8'de yok; kiracı yalıtımı iki yerde), webhook gövdesinde değer (§7.7)."
-- §8: yeni teknoloji yok. Değişmezler: kiracı süzgeci + RLS (yeni tablo), içerik loglanmaz (olay ve webhook kimlikle),
-  göçsüz şema yok (iki göç).
+## Anayasa / ADR etkisi (adım 0)
+- **ADR-100 (taslak, planner yazar):** görüşme sonucu şeması — tanım asistan yayın sürümünde, sonuç voice'ta JSONB,
+  seçimli (varsayılan kapalı, kayıt koşulu), kural kodda, webhook içeriksiz + `/v1/audio` okuma, tekil teslim;
+  **ADR-048 eki:** harness webhook'u ses olaylarını da taşır, teslim kaynak anahtarıyla tekil. Reddedilenler: konuşma
+  sırasında MCP ile yazma, ayrı belge veritabanı, gövdede değer.
+- **ANAYASA §2:** voice tablo listesine `voice_call_outcomes`; harness sorumluluğu "kurum webhook'u (çalıştırma ve ses
+  olayları)". Anayasa değişikliği incelemesi teslim kapısıyla.
+- `docs/mimari-harita.md` ve harita artifact'i: voice → harness olay yolu.
+- §8 yeni teknoloji yok. Değişmezler: RLS (yeni tablo), içerik loglanmaz (olay ve webhook kimlikle), göçsüz şema yok.
 
-## Dosya listesi ve sahipler
+## Adımlar ve sahipler
 
-| Adım | Dosyalar | Sahip |
-|---|---|---|
-| 0 | `docs/adr/README.md` (ADR-100) | yönetici (TL onaylı belge commit'i) |
-| 1 | `modules/studio/contract/definition.py` (+ `OutcomeSchema`, doğrulama), `domain/template_export.py`, `apps/shared/api/templates.py`, studio testleri, docs/03 (asistan tanımı) | platform-engineer |
-| 2 | göç `0113_gs_voice_call_outcomes`, `modules/voice/{contract,domain/call_analysis.py,services/call_service.py,adapters/pg_calls.py,adapters/pg_call_outcomes.py}`, `apps/portal_api/wiring/voice.py` (bilet), `apps/voice_service` kayıt şeması, `infra/voice-agent/agent/session.py` (bilet → kayıt), testler (çapraz kiracı dahil), docs/02, docs/03 iç uç | voice-engineer |
-| 3 | `modules/harness` webhook olayı ve abone, göç (`webhooks.events` CHECK), `apps/portal_api/api/harness/schemas.py` (olay listesi), testler, docs/03 webhook bölümü | agent-engineer |
-| 4 | `/v1` okuma uçları (dış router, şema), izin kataloğu, sözleşme testleri, docs/03 dış bölüm ve değişiklik duyurusu | public-api-engineer (+ platform-engineer izin) |
-| 5 | portal: asistan Ses sekmesi sonuç düzenleyici (react-hook-form + zod), görüşme detayı sonuç bölümü, CSV dışa aktarım ucu ve düğmesi, çeviriler, docs/10 | frontend-engineer (+ voice-engineer CSV ucu) |
-| 6 | `catalog/` memnuniyet şablonu | platform-engineer |
+Faz 1 (veri yolu ve API):
 
-## Testler (özet; her adımın commit'inde)
-- Studio: geçerli / geçersiz şema (anahtar biçimi, yinelenen anahtar, kural tutarsızlığı, 20 alan sınırı), dışa aktarım.
-- Voice: tür başına doğrulama (aralık dışı → invalid, söylenmemiş → unanswered, tur dökümde yok → null), `text`
-  maskeleme, `record_when` tutmazsa satır yok, `enabled=false` asistanda şema modele gitmez ve satır yok, saklama
-  sonrası sonuç kalır, **çapraz kiracı** (başka kurumun görüşme sonucu 404), olay aynı transaction'da.
-- Harness: `voice.call.analyzed` teslimi içeriksiz gövde (değer yok), imza, abone olmayan webhook'a teslim yok.
-- Dış API: sözleşme testi (200 / 404 / 409, sayfalama, izin), başka kurum 404.
-- Portal: düzenleyici formu (boş, geçersiz, geçerli), detay bölümü üç durum, CSV başlıkları.
-- Analiz kalitesi (ai-quality, §11 veto alanı): memnuniyet şablonunda 10 örnek döküm üzerinde alan doğruluğu ölçümü;
-  eşik TL'ye (sunucuda güçlü modelle, "ölçüm sonda" kuralı).
+| Adım | İş | Dosyalar | Sahip |
+|---|---|---|---|
+| 0 | ADR-100 + ADR-048 eki, ANAYASA §2 | `docs/adr/README.md`, `docs/ANAYASA.md` | planner taslak, yönetici commit (TL onaylı) |
+| 1 | Şema sözleşmesi | `modules/studio/contract/outcome.py` (yeni), `definition.py` (`outcome` alanı), `template_export.py`, `apps/shared/api/templates.py` (`DefinitionIO`), `openapi.json` + `api-types.gen.ts`, studio testleri, docs/03 asistan tanımı | platform-engineer |
+| 1b | (gerekirse) koruma ayarı dar okuma sözleşmesi | `modules/platform/contract` | platform-engineer |
+| 2a | Webhook paneli olay etiketi | `features/webhooks/components/webhooks-panel.tsx` (`EVENT_LABEL`), `locales/en` | frontend-engineer |
+| 2 | Voice: göç 0113, bilet (yayın sürümü), kayıt, analiz + doğrulama + maske, tek transaction, olay, saklama kısıtı | göç, `modules/voice/{contract/events.py,ports.py,domain/call_analysis.py,services/call_service.py,adapters/pg_calls.py}`, `apps/voice_service` (kayıt şeması; voice-worker bağlaması: `JobEvents`, `Subscription`, maske bağdaştırıcısı), `apps/portal_api/api/voice/agent.py`, `infra/voice-agent/agent/session.py`, `infra/limits.toml` + `hisar_core/limits/catalog.py` (iki kısıt), testler, docs/02, docs/03 iç uç, docs/11 | voice-engineer (kısıt satırı platform-engineer) |
+| 3 | Harness: göç 0114, tüketici, tekil teslim, olay listesi | göç, `modules/harness/{domain/webhook.py,domain/webhook_delivery.py,services/webhook_service.py,adapters/pg_webhooks.py}`, `apps/agent_service` bağlaması (iş akışı), `apps/portal_api/api/harness/schemas.py` (`Literal`, `max_length=4`), testler, docs/03 webhook | agent-engineer |
+| 4 | Dış API | `modules/voice/api/public.py`, dış şema, `analysis_pending` hata kodu (docs/03 hata tablosu, `frontend/src/lib/errors.ts`), sözleşme testleri, docs/03 dış bölüm + değişiklik duyurusu | voice-engineer (onay public-api-engineer) |
+| — | Veto turları | security (dış okuma, yeni webhook olayı, içerik taşıyan yeni tablo); public-api-engineer onayı (adım 4 ve olay adı) | alt ajan, kod yazmaz |
 
-## Adımlar
-Faz 1 (veri yolu): 0 → 1 → 2 → 3 → 4, adım başı commit, hedefli test; faz sonunda reviewer, tam koşu, teslim kapısı, PR.
-Faz 2 (yüzey): 5 → 6; aynı kapılar, ayrı PR. K6.
+Faz 2 (yüzey):
+
+| Adım | İş | Dosyalar | Sahip |
+|---|---|---|---|
+| 5a | Detay ve CSV arka ucu | `apps/portal_api/api/voice/calls.py` (detay şeması, CSV ucu), `access_map.py`, `openapi.json` + tipler | voice-engineer |
+| 5b | Portal yüzeyi | asistan Ses sekmesi düzenleyici, detay bölümü, CSV düğmesi, çeviriler, docs/10 | frontend-engineer |
+| 6 | Ölçüm seti ve şablon | `evals/voice-outcome/` (ai-quality), `catalog/` şablon (platform-engineer); eşik K7 | ai-quality + platform-engineer |
+
+Her adım ayrı commit, hedefli test; faz sonunda reviewer, tam koşu (ön yüz + backend + voice-agent), teslim kapısı, PR.
+
+## Testler
+- **Studio:** geçerli / geçersiz şema (anahtar, yinelenen, kural tutarsızlığı, 20 alan); `outcome=None` iken `to_dict`
+  ve parmak izi aynı; dışa aktarım; `validate_value` tür başına (aralık, liste, uzunluk, tarih göreli aralığı, para birimi).
+- **Voice:** `enabled=false` asistanda analiz istemi ve şeması bayt bayt aynı (gerileme) ve satır yok; `record_when`
+  tutmazsa satır yok; invalid / unanswered / tur yok; `text` maskelenir; tek transaction (analiz güncellemesi satır
+  etkilemezse olay yok); saklama: döküm silinir sonuç kalır, sonuç süresi dolunca silinir; **çapraz kiracı** (başka
+  kurumun sonucu 404); DB: RLS, FORCE, politika, `hisar_ro` okuyamaz, göç upgrade → downgrade → upgrade; workflow bağlama.
+- **Harness:** içeriksiz gövde (değer yok); **olay iki kez işlenirse tek teslim**; abone olmayan webhook'a teslim yok;
+  `run.*` teslimi bugünkü gibi.
+- **Sözleşme:** voice → harness olayı sağlayıcı ve kullanıcı tarafı (`tests/contracts/voice`, `tests/contracts/harness`).
+- **Dış API:** 200 / 404 / 409, yetkisiz (anahtarsız, geçersiz anahtar), geçersiz girdi (bozuk `cursor`, `since > until`),
+  sayfalama, başka kurum 404.
+- **Portal:** düzenleyici (boş, geçersiz, geçerli), detay üç durum, CSV başlıkları, webhook panelinde yeni olay.
+- **Model:** 2. adımda yerel modelle null olabilen birleşim tipleri ve Türkçe `enum` değerleriyle katı şema denemesi.
 
 ## İleride
-- Yazılı sohbet ve otonom görevler için sonuç (şema tanımı hazır; saklama ilgili modülde).
-- MCP teslim hedefi (analiz bitince kurumun aracına onaylı yazma).
-- Sonuç değerleri üzerinden analitik pano (alan dağılımları).
+- Yazılı sohbet ve görevler için sonuç; MCP teslim hedefi; sonuç analitiği panosu.
+- Ses ayarlarının bilete yayın sürümünden gelmesi (bugün taslaktan).
+- Anahtar kapsamı mekanizması (K4 a).
+- "Kod ana oturumda" istisnasının anayasada genel maddesi yok (denetmen: anayasa boşluğu) — TL'ye.
 
 ## TL kararları / soruları (öneriyle)
-- **K1 Yürütme:** kod ana oturumda, auditor / reviewer alt ajan (TL istisnası, bu plana sınırlı kayıt) — TL seçti ("Ana oturum (Önerilen)"); kayıt `docs/denetim/2026-11-27-tl-karar-gs-ana-oturum.md`.
-- **K2 Kayıt seçimi:** asistan başına "Görüşme sonucunu kaydet" anahtarı (varsayılan kapalı) **ve** isteğe bağlı kayıt
-  koşulu (bir alan belirli değeri alırsa yaz, ör. katılım evet) — TL seçti ("Anahtar + koşul (Önerilen)").
-- **K3 Analize bağlılık:** sonuç analiz çağrısıyla çıkarıldığı için kurumda görüşme analizi (`voice_call_analysis`) açık
-  olmalı; kapalıysa panel uyarır, sonuç çıkmaz. *Öneri: evet (tek model çağrısı, ek maliyet yok).*
-- **K4 Okuma izni:** dış API için yeni izin `voice.outcomes.read`; mevcut anahtarlarda kapalı, kurum yöneticisi açar.
-  *Öneri: evet.*
-- **K5 Tarih ve tutar:** model görüşme gününe göre ISO tarih ve sayı yazar, platform aralığı denetler (sayfadaki
-  "platform çevirir" ifadesi böyle düzeltilir). *Öneri: evet.*
-- **K6 Teslim:** iki faz, iki PR (önce veri yolu ve API, sonra panel ve CSV). *Öneri: evet.*
+- **K1 Yürütme:** ana oturum — TL seçti; kayıt `docs/denetim/2026-11-27-tl-karar-gs-ana-oturum.md`.
+- **K2 Kayıt seçimi:** anahtar + koşul — TL seçti.
+- **K3 Analize bağlılık:** kurumda görüşme analizi açık olmalı; kapalıysa panel uyarır. *Öneri: evet.*
+- **K4 Dış API yetkisi:** (b) kurumun anahtarı yeter, `/v1/audio/batches` gibi — TL seçti ("Kurumun anahtarı yeter
+  (Önerilen)"). (a) İleride.
+- **K5 Tarih ve tutar:** model görüşme gününe göre ISO yazar, platform denetler. *Öneri: evet.*
+- **K6 Teslim:** iki faz, iki PR. *Öneri: evet.*
+- **K7 Eşik (yeni):** analiz kalitesi eşiği "ölçüm sonda" — set Faz 2'de yazılır, sunucuda güçlü modelle koşulur, eşik
+  sonuçtan sonra TL'ye — TL seçti ("Ölçüm sonda (Önerilen)").
+- **K8 Sonucun saklama süresi:** ayrı kısıt `voice_call_outcome_retention_days`, önerilen varsayılan 365 gün — TL seçti
+  ("Ayrı kısıt, 365 gün (Önerilen)").
+
+## Sürüm notu
+- **Sürüm 2 (2026-11-27):** tasarım kapısı şartları 1–13 ve düzeltmeler 14–16: K4 seçenekleri; tekil teslim (göç 0114);
+  webhook paneli adımı önce (2a); security ve ai-quality turları, set yolu, K7; ADR-100 + ADR-048 eki + ANAYASA §2;
+  yol `/v1/audio/calls` (devops yok); maske voice portu; olay yeri, abonelik, tek transaction, gövde yalnızca `call_id`;
+  `hisar_ro` REVOKE; şema ve sürüm yayın sürümünden; `Bağlı dosya`, hata kodu, `access_map`, `limit` tavanı; eksik
+  testler; `outcome.py` ayrı dosya, değer doğrulaması tek yerde; GIN kalktı; olay adı `outcome_recorded`; sahip tablosu
+  matrisle; K8 saklama kısıtı.
