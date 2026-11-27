@@ -22,6 +22,9 @@ from tests.contracts.platform.fakes.sso import FakeSso as FakeSso
 from tests.contracts.platform.fakes.sso_identity import FakeSsoIdentity as FakeSsoIdentity
 from tests.contracts.platform.fakes.teams import FakeTeams as FakeTeams
 from tests.contracts.platform.fakes.tenant_guard import FakeTenantGuard as FakeTenantGuard
+from tests.contracts.platform.fakes.tenant_guardrail_settings import (
+    FakeTenantGuardrailSettings as FakeTenantGuardrailSettings,
+)
 from tests.contracts.platform.fakes.tenant_realms import FakeTenantRealms as FakeTenantRealms
 from tests.contracts.platform.fakes.tenant_timezones import FakeTenantTimezones as FakeTenantTimezones
 from tests.contracts.platform.fakes.tenants import FakeTenants as FakeTenants
