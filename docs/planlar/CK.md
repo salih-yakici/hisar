@@ -1,6 +1,6 @@
 # CK — Karşılama: "Çerçeve katmanı" kartı, saran halka görseli
 
-**Durum: sürüm 2 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor.** Sürüm 1 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K1 "Ana oturum (Önerilen)", K2 "Metin sağda görsel solda olsun", K3 "Doğrudan koda (Önerilen)"); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-27-ck-tasarim.md`, Ş1). Sürüm 2 yalnızca Ş1'i ve önerileri işler. TL isteği: "burasını da bu işten sonra daha iyi birşey yap,
+**Durum: sürüm 3 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 3. tur bekliyor.** Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-ck-tasarim-2.md`, doğrulama komutu). Sürüm 3 yalnızca komutu ve rozet zemini tokenini düzeltir. Sürüm 1 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K1 "Ana oturum (Önerilen)", K2 "Metin sağda görsel solda olsun", K3 "Doğrudan koda (Önerilen)"); tasarım kapısı ŞARTLI UYGUN (`docs/denetim/2026-11-27-ck-tasarim.md`, Ş1). Sürüm 2 yalnızca Ş1'i ve önerileri işler. TL isteği: "burasını da bu işten sonra daha iyi birşey yap,
 yaratıcılığı sana bırakıyorum. Bana 2-3 öneri sunabilirsin" (ekran görüntüsü: servis bento'sundaki "Çerçeve katmanı"
 kartı); öneri seçimi "A — Saran halka (Önerilen)"; başlatma "çerçeve katmanına başla".
 
@@ -53,7 +53,7 @@ Kartın görsel kutusu, "saran katman" fikrini birebir çizer:
   Değerler mevcut tokenlerle: kenar ve ışık `var(--iris-1)` / `var(--lp-label)`, lime nokta `var(--iris)`; ham onaltılık
   yalnızca saydamlıklı `rgb()` gerektiğinde.
 - **Kırpılma:** `.lp-tile` `overflow: hidden` (sections.css:106); çerçeve görsel kutusunun içinde rozet yüksekliğinin
-  yarısı kadar içeriden başlar, rozetler ve ışık yayı kart sınırını aşmaz. Rozet zemini düz koyu (`#062634`) ve kenar
+  yarısı kadar içeriden başlar, rozetler ve ışık yayı kart sınırını aşmaz. Rozet zemini düz koyu (`var(--card)`, `#062634`) ve kenar
   çizgisini keser; kart zemini yarı saydam olduğundan uyum ekran görüntüsüyle doğrulanır.
 
 ## Dosya listesi
@@ -75,7 +75,7 @@ ADR / anayasa: değişmez (Ek 4 / Ek 5 paleti içinde, yeni teknoloji yok, §8 d
 1. **Çerçeve katmanı görseli** (tek kod commit'i; yönetici yazar, sahip frontend-engineer, K1 kaydı). Doğrulama: `vitest` (`features/landing`,
    `code-standard`, `architecture`, `i18n-keys`), `tsc -b`, `eslint`, `prettier`; tarayıcıda `/welcome` 1440, 1280,
    1024, 768, 375 (TR + EN): yatay taşma yok, rozetlerin çipler ve kenarla çakışmadığı (öğe kutuları ölçülür), kenar ışığının
-   döndüğü (hesaplanan `--lp-frame-angle` iki anda farklı), azaltılmış harekette durduğu; `git grep -n "lp-spin\|\.lp-orb-glow\b" -- frontend/src` → boş; önce / sonra ekran görüntüsü.
+   döndüğü (hesaplanan `--lp-frame-angle` iki anda farklı), azaltılmış harekette durduğu; `git grep -nE "lp-spin|\.lp-orb-glow([^-]|$)" -- frontend/src` → boş (korunan `lp-orb-glow-ring` ve `@keyframes lp-orb-glow` eşleşmez); önce / sonra ekran görüntüsü.
 2. Hedefli `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e2e, vite build), teslim kapısı, TL onayıyla
    push / PR.
 
@@ -94,3 +94,4 @@ ADR / anayasa: değişmez (Ek 4 / Ek 5 paleti içinde, yeni teknoloji yok, §8 d
 
 ## Sürüm notu
 - **Sürüm 2 (2026-11-27):** Ş1: eski görselin ölü CSS'i (`.lp-spin`, `@keyframes lp-spin`, `.lp-orb-glow`) dosya listesinde silinir, doğrulamaya `git grep` boş. Öneriler: çip adları `SERVICES`'ten, test sorguları `within`, renkler tokenle; kırpılma riski için çerçeve iç payı.
+- **Sürüm 3 (2026-11-27):** 2. tur: doğrulama komutu `git grep -nE "lp-spin|\.lp-orb-glow([^-]|$)"` (korunan `lp-orb-glow-ring` eşleşmez); rozet zemini `var(--card)` (öneri).
