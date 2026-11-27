@@ -6380,6 +6380,7 @@ export interface components {
             mcp_write: boolean;
             /** Model */
             model: string;
+            outcome?: components["schemas"]["OutcomeIO"] | null;
             /**
              * Output Format
              * @default markdown
@@ -7087,6 +7088,11 @@ export interface components {
             /** Shared */
             shared: boolean;
         };
+        /**
+         * FieldType
+         * @enum {string}
+         */
+        FieldType: "integer" | "choice" | "boolean" | "text" | "date" | "datetime" | "money";
         /** FunnelOut */
         FunnelOut: {
             /** Answered */
@@ -7906,6 +7912,44 @@ export interface components {
          */
         OperationKind: "read" | "write" | "destructive";
         /**
+         * OutcomeFieldIO
+         * @description Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
+         *     para birimi) ve modele giden açıklama. Kural doğrulaması studio sözleşmesinde (`OutcomeField.validated`).
+         */
+        OutcomeFieldIO: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Key */
+            key: string;
+            /** Rule */
+            rule?: {
+                [key: string]: unknown;
+            };
+            type: components["schemas"]["FieldType"];
+        };
+        /**
+         * OutcomeIO
+         * @description Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır.
+         */
+        OutcomeIO: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Fields */
+            fields?: components["schemas"]["OutcomeFieldIO"][];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            record_when?: components["schemas"]["RecordWhenIO"] | null;
+        };
+        /**
          * PackageKind
          * @enum {string}
          */
@@ -8359,6 +8403,16 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /**
+         * RecordWhenIO
+         * @description Kayıt koşulu: yalnızca `field` alanı `equals` değerini aldıysa sonuç yazılır.
+         */
+        RecordWhenIO: {
+            /** Equals */
+            equals: string | number | boolean;
+            /** Field */
+            field: string;
         };
         /** ReliabilityOut */
         ReliabilityOut: {
@@ -19850,6 +19904,7 @@ export const evalCaseIOBehaviorAnyOf0Values: ReadonlyArray<FlattenedDeepRequired
 export const evalTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvalTarget"]> = ["draft", "test", "production"];
 export const feedbackInRatingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeedbackIn"]["rating"]> = [1, -1];
 export const feedbackInReasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeedbackIn"]["reason"]> = ["wrong", "incomplete", "bad_source", "irrelevant", "other"];
+export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const guardrailCustomRuleIOActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailCustomRuleIO"]["action"]> = ["MASK", "BLOCK"];
 export const guardrailCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardrailEntityOutActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailEntityOut"]["action"]> = ["MASK", "BLOCK"];

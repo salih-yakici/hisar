@@ -2202,6 +2202,29 @@ max_tool_calls: 8
 
 Katalog şablonlarında `knowledge_bases` boştur; müşteri çatallarken doldurur.
 
+**Görüşme sonucu şeması** (`outcome`, ADR-100, GS): asistanın görüşmeden sonra kaydedeceği alanlar. Varsayılan kapalı;
+yoksa tanımda alan yoktur (parmak izi değişmez). Şablonla taşınır.
+
+```yaml
+outcome:
+  enabled: true                      # kapalıyken hiçbir görüşmede sonuç çıkarılmaz
+  name: cozum-merkezi-memnuniyet     # kısa ad (3–50; küçük harf, rakam, tire)
+  record_when: {field: anket_onayi, equals: evet}   # isteğe bağlı: yalnızca bu değerde yazılır
+  fields:                            # 1–20 alan; key: ^[a-z][a-z0-9_]{0,39}$, tekil; description ≤ 200 (modele gider)
+    - {key: anket_onayi, type: choice, rule: {values: [evet, hayir]}, description: Katılmayı kabul etti mi}
+    - {key: genel_puan, type: integer, rule: {min: 1, max: 10}, description: Genel memnuniyet puanı}
+    - {key: genel_neden, type: text, rule: {max_length: 200}, description: Puanın nedeni}
+    - {key: soz_tarihi, type: date, rule: {min_days: 0, max_days: 30}, description: Ödeme sözü günü}
+    - {key: geri_arama, type: datetime, rule: {business_hours: ["09:00", "18:00"]}, description: Geri arama zamanı}
+    - {key: soz_tutari, type: money, rule: {currency: TRY, min: 1}, description: Söz verilen tutar}
+    - {key: aranmali, type: boolean, description: Geri aranmalı mı}
+```
+
+Türler ve kuralları: `integer` {min, max} · `choice` {values: 2–20, değer ≤ 40} · `boolean` · `text` {max_length 1–500} ·
+`date` {min_days, max_days: görüşme gününe göre ±366} · `datetime` {aynı + business_hours ["SS:DD", "SS:DD"]} ·
+`money` {currency ISO 4217 (varsayılan TRY), min, max}. Kayıt koşulu yalnızca `choice`, `boolean` ya da `integer` alana
+bağlanır ve değeri alanın kuralına uyar. Kural dışı tanım `validation_error` (422).
+
 ## Hata biçimi
 
 ```json

@@ -877,6 +877,7 @@ export interface components {
             mcp_write: boolean;
             /** Model */
             model: string;
+            outcome?: components["schemas"]["OutcomeIO"] | null;
             /**
              * Output Format
              * @default markdown
@@ -947,6 +948,11 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * FieldType
+         * @enum {string}
+         */
+        FieldType: "integer" | "choice" | "boolean" | "text" | "date" | "datetime" | "money";
         /** GuardBlocksOut */
         GuardBlocksOut: {
             /** Count */
@@ -1557,6 +1563,44 @@ export interface components {
             /** Updated By */
             updated_by: string;
         };
+        /**
+         * OutcomeFieldIO
+         * @description Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
+         *     para birimi) ve modele giden açıklama. Kural doğrulaması studio sözleşmesinde (`OutcomeField.validated`).
+         */
+        OutcomeFieldIO: {
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Key */
+            key: string;
+            /** Rule */
+            rule?: {
+                [key: string]: unknown;
+            };
+            type: components["schemas"]["FieldType"];
+        };
+        /**
+         * OutcomeIO
+         * @description Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır.
+         */
+        OutcomeIO: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Fields */
+            fields?: components["schemas"]["OutcomeFieldIO"][];
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            record_when?: components["schemas"]["RecordWhenIO"] | null;
+        };
         /** RecentErrorOut */
         RecentErrorOut: {
             /** Assistant Name */
@@ -1578,6 +1622,16 @@ export interface components {
              * Format: date-time
              */
             started_at: string;
+        };
+        /**
+         * RecordWhenIO
+         * @description Kayıt koşulu: yalnızca `field` alanı `equals` değerini aldıysa sonuç yazılır.
+         */
+        RecordWhenIO: {
+            /** Equals */
+            equals: string | number | boolean;
+            /** Field */
+            field: string;
         };
         /** ReliabilityOut */
         ReliabilityOut: {
@@ -3018,6 +3072,7 @@ type ReadonlyArray<T> = [
 export const pathsOpsTenantsGetParametersQueryStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<paths>["/ops/tenants"]["get"]["parameters"]["query"]["status"]> = ["pending_approval", "provisioning", "active", "suspended", "rejected"];
 export const definitionIOApi_writeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["api_write"]> = ["off", "approve", "auto"];
 export const definitionIOOutput_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["output_format"]> = ["markdown", "text"];
+export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const modelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelKind"]> = ["chat", "embedding", "rerank", "transcription", "speech"];
 export const opsCentralLexiconInDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconIn"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];
 export const opsCentralLexiconOutDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconOut"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];

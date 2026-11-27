@@ -2,13 +2,13 @@
 şablon yönetimi), asistandan dışa aktarılan şablonun YAML'ı (portal-api indirme, ops-api CLI). OpenAPI bileşen adları
 portal şemalarıyla aynı."""
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import Field
 
 from apps.shared.api.schemas import OutModel
-from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, RetrievalMode, Template
+from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
 from modules.studio.domain.template_export import TemplateExport
 from modules.voice.contract import DEFAULT_VOICE
 
@@ -39,6 +39,7 @@ class DefinitionIO(OutModel):
     browser_read_only: bool = False                               # tarayıcıda yalnızca adres açma ve okuma
     voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
     retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE        # doküman araması kipi (RM)
+    outcome: "OutcomeIO | None" = None                            # görüşme sonucu şeması (ADR-100); yoksa kapalı
 
 
 class VoiceChannelIO(OutModel):
@@ -53,6 +54,29 @@ class VoiceChannelIO(OutModel):
     filler: bool = True             # araç başlarken / cevap gecikince ara cümle (bekleme ifadeleri)
     silence_check: bool = True      # sessizlikte önce sor, sürerse vedalaşıp kapat
     filler_after_s: float = Field(default=2.0, ge=0, le=10, multiple_of=0.5)   # ara cümle bu süre cevap yoksa
+
+
+class OutcomeFieldIO(OutModel):
+    """Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
+    para birimi) ve modele giden açıklama. Kural doğrulaması studio sözleşmesinde (`OutcomeField.validated`)."""
+    key: str = Field(min_length=1, max_length=40)
+    type: FieldType
+    description: str = Field(default="", max_length=200)
+    rule: dict[str, Any] = Field(default_factory=dict[str, Any])
+
+
+class RecordWhenIO(OutModel):
+    """Kayıt koşulu: yalnızca `field` alanı `equals` değerini aldıysa sonuç yazılır."""
+    field: str = Field(min_length=1, max_length=40)
+    equals: str | int | bool
+
+
+class OutcomeIO(OutModel):
+    """Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır."""
+    enabled: bool = False
+    name: str = Field(default="", max_length=50)
+    fields: list[OutcomeFieldIO] = Field(default_factory=list[OutcomeFieldIO], max_length=20)
+    record_when: RecordWhenIO | None = None
 
 
 class DelegateIO(OutModel):

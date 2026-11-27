@@ -5102,6 +5102,16 @@
             "title": "Model",
             "type": "string"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeIO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "output_format": {
             "default": "markdown",
             "enum": [
@@ -6990,6 +7000,19 @@
         ],
         "title": "FeedbackOut",
         "type": "object"
+      },
+      "FieldType": {
+        "enum": [
+          "integer",
+          "choice",
+          "boolean",
+          "text",
+          "date",
+          "datetime",
+          "money"
+        ],
+        "title": "FieldType",
+        "type": "string"
       },
       "FunnelOut": {
         "properties": {
@@ -9137,6 +9160,73 @@
         "title": "OperationKind",
         "type": "string"
       },
+      "OutcomeFieldIO": {
+        "description": "Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,\npara birimi) ve modele giden açıklama. Kural doğrulaması studio sözleşmesinde (`OutcomeField.validated`).",
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "rule": {
+            "additionalProperties": true,
+            "title": "Rule",
+            "type": "object"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FieldType"
+          }
+        },
+        "required": [
+          "key",
+          "type"
+        ],
+        "title": "OutcomeFieldIO",
+        "type": "object"
+      },
+      "OutcomeIO": {
+        "description": "Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/OutcomeFieldIO"
+            },
+            "maxItems": 20,
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 50,
+            "title": "Name",
+            "type": "string"
+          },
+          "record_when": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordWhenIO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "OutcomeIO",
+        "type": "object"
+      },
       "PackageKind": {
         "enum": [
           "open",
@@ -10317,6 +10407,37 @@
           "request_id"
         ],
         "title": "RecentErrorOut",
+        "type": "object"
+      },
+      "RecordWhenIO": {
+        "description": "Kayıt koşulu: yalnızca `field` alanı `equals` değerini aldıysa sonuç yazılır.",
+        "properties": {
+          "equals": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Equals"
+          },
+          "field": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "equals"
+        ],
+        "title": "RecordWhenIO",
         "type": "object"
       },
       "ReliabilityOut": {

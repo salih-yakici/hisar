@@ -40,7 +40,8 @@ def export_template(slug: str, name: str, description: str | None, definition: D
                        task_memory=d.task_memory, browser=d.browser, browser_read_only=d.browser_read_only,
                        subtasks=d.subtasks,
                        plan_approval=d.plan_approval, user_memory=d.user_memory,
-                       assistant_memory=d.assistant_memory, voice=d.voice, retrieval_mode=d.retrieval_mode)
+                       assistant_memory=d.assistant_memory, voice=d.voice, retrieval_mode=d.retrieval_mode,
+                       outcome=d.outcome)
     try:
         clean = clean.validated(max_tools, catalog_skills)     # katalog yükleyicisiyle aynı denetim
     except AppError as exc:
@@ -59,5 +60,7 @@ def export_template(slug: str, name: str, description: str | None, definition: D
             doc[flag] = True
     if clean.retrieval_mode != DEFAULT_RETRIEVAL_MODE:          # varsayılan yazılmaz (tanım sözlüğüyle aynı)
         doc["retrieval_mode"] = str(clean.retrieval_mode)
+    if clean.outcome is not None:                                # görüşme sonucu şeması (ADR-100); şablonla taşınır
+        doc["outcome"] = clean.outcome.to_dict()
     doc["system_prompt"] = clean.system_prompt
     return TemplateExport(doc, dropped, tuple(dict.fromkeys(c for c in cards if c)))

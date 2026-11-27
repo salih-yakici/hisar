@@ -52,6 +52,17 @@ from modules.studio.contract.embeds import (
     clean_origin,
     clean_settings,
 )
+from modules.studio.contract.outcome import (  # görüşme sonucu şeması (ADR-100, GS)
+    FieldType,
+    OutcomeField,
+    OutcomeSchema,
+    OutcomeStatus,
+    OutcomeValue,
+    RecordWhen,
+    ValueContext,
+    validate_value,
+    value_schema,
+)
 from modules.studio.contract.records import (
     EVENTS_CLASS,
     GENERAL_MODEL,
@@ -153,6 +164,15 @@ from modules.studio.contract.wait_phrases import (
 )
 
 __all__ = [
+    "FieldType",
+    "OutcomeField",
+    "OutcomeSchema",
+    "OutcomeStatus",
+    "OutcomeValue",
+    "RecordWhen",
+    "ValueContext",
+    "validate_value",
+    "value_schema",
     "API_WRITE_MODES",
     "ASSISTANT_SORTS",
     "BUILTIN_TOOLS",

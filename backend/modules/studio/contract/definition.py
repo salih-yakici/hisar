@@ -13,6 +13,7 @@ from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
 from hisar_core.text import clean_text
+from modules.studio.contract.outcome import OutcomeSchema
 from modules.studio.contract.skills import Skill, select
 from modules.voice.contract import DEFAULT_VOICE
 
@@ -175,6 +176,8 @@ class Definition:
     voice: VoiceChannel | None = None
     # Doküman araması kipi (RM): varsayılanken sözlükte yok; yalnızca `search_documents` araçlı tanımda anlamlı
     retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE
+    # Görüşme sonucu şeması (ADR-100, GS): None → yok, sözlükte yok (eski tanımların parmak izi değişmesin)
+    outcome: OutcomeSchema | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -192,6 +195,10 @@ class Definition:
             d.pop("retrieval_mode")
         else:
             d["retrieval_mode"] = str(self.retrieval_mode)
+        if self.outcome is None:
+            d.pop("outcome")
+        else:
+            d["outcome"] = self.outcome.to_dict()
         return d
 
     @classmethod
@@ -213,7 +220,8 @@ class Definition:
                    user_memory=bool(d.get("user_memory", False)),
                    assistant_memory=bool(d.get("assistant_memory", False)),
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None,
-                   retrieval_mode=_retrieval_mode(d.get("retrieval_mode")))
+                   retrieval_mode=_retrieval_mode(d.get("retrieval_mode")),
+                   outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None)
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -236,7 +244,14 @@ class Definition:
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
                           assistant_memory=bool(self.assistant_memory),
                           voice=self.voice.validated() if self.voice else None,
-                          retrieval_mode=self._retrieval(tools))
+                          retrieval_mode=self._retrieval(tools), outcome=self._outcome())
+
+    def _outcome(self) -> OutcomeSchema | None:
+        """Sonuç şeması: boş ve kapalıysa saklanmaz (None) — parmak izi değişmesin."""
+        if self.outcome is None:
+            return None
+        clean = self.outcome.validated()
+        return clean if clean.enabled or clean.fields else None
 
     def _basics(self, max_tools: int, models: frozenset[str] | None, max_prompt: int) -> tuple[str, tuple[str, ...]]:
         """Talimat, model, çıktı biçimi, yerleşik araçlar, sıcaklık, tur sayısı."""
