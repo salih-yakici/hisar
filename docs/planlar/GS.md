@@ -1,6 +1,6 @@
 # GS — Görüşme sonucu şeması: asistanın topladığı veriyi şemaya göre kaydetme ve dışarı verme
 
-**Durum: sürüm 12 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 12. tur bekliyor.** Sürüm 12 yalnızca 11. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-11.md`, ŞARTLI UYGUN: bulgu 1–5). Sürüm 11 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 11 yalnızca 10. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-10.md`, ŞARTLI UYGUN: bulgu 1–5). Sürüm 10 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K15, K16, K17). Sürüm 10 yalnızca 9. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-9.md`, ŞARTLI UYGUN: bulgu 1–7). Sürüm 9 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K12 "Asistan seçili, alan başına sütun (Önerilen)", K13 "Ses kartının altında (Önerilen)"). Sürüm 9 yalnızca Faz 2'yi ayrıntılandırır (TL: "Faz 2 planına geç"); Faz 1 (adım 0–3c) main'de (PR #8, b2d32d5f; teslim kapısı UYGUN `docs/denetim/2026-11-27-gs-teslim-faz1-2.md`). Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 8. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-8.md`). Sürüm 8 yalnızca 7. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-7.md`, ŞARTLI UYGUN: şart 1–2, adım 3c). Sürüm 7 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K11 "Borcu da çözerek tamamla"). Security 3b deseni onayı `docs/denetim/2026-11-27-gs-security-veto-2.md` (veto yok); public-api-engineer şart 4 yeniden onayı `docs/denetim/2026-11-27-gs-dis-sozlesme-api-3.md` (VAR; docs/03 cümlesi o kayıttaki metinle). Sürüm 7 6. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-6.md`, ŞARTLI UYGUN: şart 1–2, bulgu 3–4). Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 6 security veto turunun şartlarını (`docs/denetim/2026-11-27-gs-security-veto.md`, ŞARTLI: şart 1–3) ve adım 3 uygulamasında çıkan dosyaları işler; adım 0–2e uygulandı. Sürüm 5 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 5. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-5.md`). Sürüm 4 TL onaylı ("Onayla (Önerilen)"; K9 "Abone olduğu olayı göndersin (Önerilen)"); 4. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-4.md`, şartlar 1–2). Sürüm 5 yalnızca bu şartları işler. Sürüm 3 TL onaylı ("Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-3.md`); adım 0, 1, 1b, 2a, 2b, 2c uygulandı. Sürüm 4 uygulamada çıkan dört eksiği işler (TL: "Plana ekle, sürüm 4 (Önerilen)"): maske paketinin voice-worker'a bağlanması, göç numaraları, deneme teslimi (K9), dış olay adı onayı; 2c hedefli reviewer'ının "Denetmene" notları. Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
+**Durum: sürüm 13 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K18 "Kurum saatiyle 2026-11-27 14:05 (Önerilen)"); denetmen 13. tur bekliyor.** Sürüm 13 adım 5a uygulamasında çıkan iki sözleşme ayrıntısını ve hedefli incelemenin (`docs/denetim/2026-11-27-gs-inceleme-5a.md`, DÜZELTİLMELİ) tasarım bulgularını işler; adım 4 uygulandı (1f6f7eb8). Sürüm 12 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 12. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-12.md`). Sürüm 12 yalnızca 11. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-11.md`, ŞARTLI UYGUN: bulgu 1–5). Sürüm 11 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 11 yalnızca 10. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-10.md`, ŞARTLI UYGUN: bulgu 1–5). Sürüm 10 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K15, K16, K17). Sürüm 10 yalnızca 9. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-9.md`, ŞARTLI UYGUN: bulgu 1–7). Sürüm 9 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K12 "Asistan seçili, alan başına sütun (Önerilen)", K13 "Ses kartının altında (Önerilen)"). Sürüm 9 yalnızca Faz 2'yi ayrıntılandırır (TL: "Faz 2 planına geç"); Faz 1 (adım 0–3c) main'de (PR #8, b2d32d5f; teslim kapısı UYGUN `docs/denetim/2026-11-27-gs-teslim-faz1-2.md`). Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 8. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-8.md`). Sürüm 8 yalnızca 7. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-7.md`, ŞARTLI UYGUN: şart 1–2, adım 3c). Sürüm 7 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K11 "Borcu da çözerek tamamla"). Security 3b deseni onayı `docs/denetim/2026-11-27-gs-security-veto-2.md` (veto yok); public-api-engineer şart 4 yeniden onayı `docs/denetim/2026-11-27-gs-dis-sozlesme-api-3.md` (VAR; docs/03 cümlesi o kayıttaki metinle). Sürüm 7 6. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-6.md`, ŞARTLI UYGUN: şart 1–2, bulgu 3–4). Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 6 security veto turunun şartlarını (`docs/denetim/2026-11-27-gs-security-veto.md`, ŞARTLI: şart 1–3) ve adım 3 uygulamasında çıkan dosyaları işler; adım 0–2e uygulandı. Sürüm 5 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 5. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-5.md`). Sürüm 4 TL onaylı ("Onayla (Önerilen)"; K9 "Abone olduğu olayı göndersin (Önerilen)"); 4. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-4.md`, şartlar 1–2). Sürüm 5 yalnızca bu şartları işler. Sürüm 3 TL onaylı ("Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-3.md`); adım 0, 1, 1b, 2a, 2b, 2c uygulandı. Sürüm 4 uygulamada çıkan dört eksiği işler (TL: "Plana ekle, sürüm 4 (Önerilen)"): maske paketinin voice-worker'a bağlanması, göç numaraları, deneme teslimi (K9), dış olay adı onayı; 2c hedefli reviewer'ının "Denetmene" notları. Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
 bir yere store etmek lazım … Yarın başka bir senaryo geldiğinde memnuniyet gibi bunu da kaydedebilmek lazım"; tasarım
 sayfası (https://claude.ai/artifact/XGEvxKNJHd2kxJfHpKpWPo) için TL: "görüşme şeması uygundur. Postgre Jsonb ile
 planla yapalım. Yalnız burada bu sonucu kaydetmek istediğimizde kullanalım, her yazışmayı buraya yazmasını istemiyorum.
@@ -189,6 +189,16 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
     sözleşmedeki `OutcomePosition` / `StoredOutcome`'u kullanır.
   - Router `outcome_schemas`'ı (denetim kaydı ve olası veritabanı hatası) `StreamingResponse` kurulmadan önce çağırır,
     sonucu `CallOutcomeExport.lines(schemas, ...)`'a verir — hata yarım dosya değil doğru HTTP durumuyla döner.
+  - **Sürüm 13 (uygulamada çıkan):** (1) voice sözleşmesi studio sözleşmesini çalışma anında içe aktaramaz (studio
+    `definition.py` voice'tan `DEFAULT_VOICE` alır → döngü): `StoredOutcome` sözleşmede yalnızca veri; alan şekli
+    `StoredOutcome.fields()` yöntemi yerine domain fonksiyonu `outcome_fields(stored)` (dış uç, portal detayı, CSV aynı
+    fonksiyon); `outcome_schemas` dönüş tipindeki `OutcomeSchema` sözleşmede yalnızca `TYPE_CHECKING` altında (tip
+    düzeyinde; çalışma anında studio → voice tek yön kalır). (2) Dışa aktarımın sırası ve "tarih" sütunu görüşme
+    tarihi, `StoredOutcome` bunu taşımaz: `outcome_rows` → `list[ExportedOutcome]`, sözleşmede `ExportedOutcome(call_at:
+    datetime, outcome: StoredOutcome)` (zorunlu alan; `StoredOutcome`'a isteğe bağlı alan eklenmez, geri düşüş yok).
+    Konum `(call_at, outcome.call_id)` → `OutcomePosition`.
+  - **"tarih" sütunu (K18):** görüşme tarihi kurumun saat diliminde, `YYYY-AA-GG SS:DD` (Excel tarih olarak tanır; gün
+    süzgeciyle aynı dilim). docs/03'e bir cümle.
   - Sütun ve hücre kuralı saf domain'de: `csv_columns(schemas: list[OutcomeSchema]) -> list[str]` (en yeni sürümün alan
     sırası, eskide olup yenide olmayanlar sona; tekrar yok), `csv_row(outcome, columns) -> list[str | int | float | bool |
     None]` (tipli hücre; durum sütunları metin) ve `csv_cell(value) -> str` (tek hücre kuralı; `bool` `int`'ten önce
@@ -196,7 +206,8 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
     `services/call_outcomes.py` `CallOutcomeExport.lines(...)` (async iterator); router yalnızca `StreamingResponse`'a
     verir (§4, 3c dersi).
   - Biçim ürünün tek CSV biçimiyle aynı (`frontend/src/lib/csv.ts`, DZ3 B6): `;` ayraç, CRLF, UTF-8 BOM; sayı hücresi
-    kaçışsız ve ondalık ayracı virgül; mantıksal değer `evet` / `hayir` (portaldaki "evet / hayır" alan türünün Türkçe
+    kaçışsız ve ondalık ayracı virgül (tam sayı değerli ondalık `100.0` → `100`, `csv.ts` `String(100)` ile aynı);
+    mantıksal değer `evet` / `hayir` (portaldaki "evet / hayır" alan türünün Türkçe
     gösterimi; CSV Türkçe kullanıcı için, DZ6 değer kümesi değil hücre metni); boş değer boş hücre; formül kaçışı (`'`
     ön eki) yalnızca metin hücresinde (`= + - @ \t \r` başlayan) ve kaçışlı hücre **tırnaklı** (`csv.ts` ile aynı);
     `;`, `"` ya da satır sonu içeren metin de tırnaklı. Sütunlar: `call_id`, `tarih`, `asistan_surumu`, her alan için değer
@@ -357,7 +368,7 @@ kurar).
   `csv_columns` / `csv_row` / `csv_cell` birim testi (negatif sayı ve ondalık virgül, mantıksal `evet` / `hayir`, boş
   hücre, metin formül kaçışı ve tırnak). Sözleşme sağlayıcı testi (`tests/contracts/voice/test_call_insights.py`, sahte
   ve Postgres aynı test): `outcome_schemas` dönemdeki anlık görüntüler sürüme göre yeniden eskiye, denetim kaydı bir kez
-  ve `by: viewer`, başka kurum görünmez; `outcome_rows` `(created_at, call_id)` sırasında anahtar kümeli, kayıt yazmaz,
+  ve `by: viewer`, başka kurum görünmez (öteki kurumun ayırt edici sürümü ve alan anahtarıyla, iki yönde); `outcome_rows` `(created_at, call_id)` sırasında anahtar kümeli, kayıt yazmaz,
   başka kurum görünmez; `get` sonuç var / yok. Kullanıcı tarafı (portal sütun kümesi ve sıra) docs/03 portal bölümünde.
 - **Şablon:** yükleme testi (geçerli, sonuç şeması doğrulanır).
 - **Model:** 2d adımında yerel modelle null olabilen birleşim tipleri ve Türkçe `enum` değerleriyle katı şema denemesi.
@@ -398,6 +409,8 @@ kurar).
   yazsın, sen onayla (Önerilen)").
 - **K16 Sunucu doğrulama hatası (sürüm 10):** formun altında — TL seçti ("Formun altında göster (Önerilen)").
 - **K17 Ölçüm yolu (sürüm 10):** gerçek yol uçtan uca — TL seçti ("Gerçek yol, uçtan uca (Önerilen)").
+- **K18 CSV "tarih" sütunu (sürüm 13):** kurum saat diliminde `YYYY-AA-GG SS:DD` — TL seçti ("Kurum saatiyle 2026-11-27 14:05
+  (Önerilen)"). Alternatif: UTC ISO 8601.
 - **K14 Port bölünmesi (sürüm 9):** Faz 2'nin ilk adımı, davranışsız — TL plan onayıyla ("Onayla (Önerilen)").
 - **K8 Sonucun saklama süresi:** ayrı kısıt `voice_call_outcome_retention_days`, önerilen varsayılan 365 gün — TL seçti
   ("Ayrı kısıt, 365 gün (Önerilen)").
@@ -459,3 +472,7 @@ kurar).
   ölçüm betiği compose komutunu `EVAL_COMPOSE` ile Makefile'dan alır; bulgu 4 `probe` dökümü ve `expect_record: false`
   puanlaması; bulgu 5 `bool` hücre `evet` / `hayir`, formül kaçışlı hücre tırnaklı. Öneriler: router `outcome_schemas`'ı
   akıştan önce çağırır; README kurum dilimi.
+- **Sürüm 13 (2026-11-27):** adım 5a uygulamasında çıkan sözleşme ayrıntıları (dur ve rapor et): `outcome_fields` domain
+  fonksiyonu, sözleşmede `OutcomeSchema` yalnızca `TYPE_CHECKING`; `ExportedOutcome(call_at, outcome)` (StoredOutcome'a
+  isteğe bağlı alan yok); K18 "tarih" sütunu kurum diliminde; tam sayı değerli ondalık hücre; `outcome_schemas` çapraz
+  kiracı testi ayırt edici şemayla. Hedefli inceleme `docs/denetim/2026-11-27-gs-inceleme-5a.md`.
