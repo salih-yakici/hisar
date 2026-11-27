@@ -86,6 +86,16 @@ export const SERVICES: { viz: ServiceViz; title: string; body: string }[] = [
     body: k("Bütün servisleri saran ortak katman: kimlik, kota, maliyet, denetim kaydı, KVKK, guardrail, gözlem."),
   },
 ]
+/** Çerçeve katmanının yetenekleri: kartın görselinde çerçevenin üst (ilk dört) ve alt kenarındaki rozetler (CK). */
+export const FRAME_CAPABILITIES = [
+  k("Kimlik"),
+  k("Kota"),
+  k("Maliyet"),
+  k("Denetim kaydı"),
+  k("KVKK"),
+  k("Guardrail"),
+  k("Gözlem"),
+]
 /** Yol haritasındaki servisler (kayan şerit). */
 export const ROADMAP: { title: string; body: string }[] = [
   { title: k("Knowledge Layer"), body: k("Kurum bilgisi, yetkiyle.") },

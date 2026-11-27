@@ -468,9 +468,6 @@
   background-size: 18px 18px;
   mask-image: radial-gradient(60% 55% at 50% 60%, #000, transparent);
 }
-.lp-orb-glow {
-  box-shadow: 0 0 24px rgb(8 209 209 / 0.6);
-}
 .lp-hub-glow {
   box-shadow: 0 0 40px -6px rgb(8 209 209 / 0.5);
 }

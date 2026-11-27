@@ -250,9 +250,6 @@
   .lp-flow {
     animation: lp-flow 2.4s linear infinite;
   }
-  .lp-spin {
-    animation: lp-spin 18s linear infinite;
-  }
   .lp-marquee {
     display: flex;
     width: max-content;
@@ -310,11 +307,6 @@
 @keyframes lp-flow {
   to {
     stroke-dashoffset: -48;
-  }
-}
-@keyframes lp-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 @keyframes lp-marq {

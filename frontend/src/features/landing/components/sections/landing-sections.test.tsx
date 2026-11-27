@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
 import { SecuritySection } from "./security-section"
+import { ServicesSection } from "./services-sections"
 import { SolutionsSection } from "./solutions-section"
 
 // Motion `whileInView` jsdom'da IntersectionObserver ister; görünürlük bu testin konusu değil
@@ -67,5 +68,23 @@ describe("karşılama: sektör kartları (KT)", () => {
       "Enerji",
     ])
     expect(within(cards[0] as HTMLElement).getByText("Bankacılık")).toBeInTheDocument()
+  })
+})
+
+describe("karşılama: çerçeve katmanı kartı (CK)", () => {
+  it("başlık h3, görsel dekoratif; çerçeve beş servisi sarar, yedi yetenek kenarda", () => {
+    render(<ServicesSection />)
+    const heading = screen.getByRole("heading", { level: 3, name: "Çerçeve katmanı" })
+    const card = heading.closest("li") as HTMLElement
+    const viz = card.querySelector("[aria-hidden]") as HTMLElement
+    expect(viz).toHaveAttribute("aria-hidden", "true")
+    // Görsel erişilebilirlik ağacının dışında: anlamı başlık ve açıklama taşır
+    expect(within(card).getByText(/kimlik, kota, maliyet, denetim kaydı, KVKK, guardrail, gözlem/)).toBeInTheDocument()
+    const chips = [...viz.querySelectorAll(".lp-frame-chips .lp-pill")].map((e) => e.textContent)
+    expect(chips).toEqual(["Model Hub", "Inference API", "RAGaaS", "Agent Harness", "Voice Assistants"])
+    const badges = (edge: string) =>
+      [...viz.querySelectorAll(`.lp-frame-badges.${edge} .lp-frame-badge`)].map((e) => e.textContent)
+    expect(badges("top")).toEqual(["Kimlik", "Kota", "Maliyet", "Denetim kaydı"])
+    expect(badges("bottom")).toEqual(["KVKK", "Guardrail", "Gözlem"])
   })
 })

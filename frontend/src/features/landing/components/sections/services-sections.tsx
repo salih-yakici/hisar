@@ -3,9 +3,11 @@ import { cn } from "cn"
 import { motion, useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { ROADMAP, SERVICES } from "@/features/landing/content"
+import { FRAME_CAPABILITIES, ROADMAP, SERVICES } from "@/features/landing/content"
 import type { ServiceViz } from "@/features/landing/content"
 import { EASE, Section, SectionHead } from "@/features/landing/components/sections/kit-parts"
+
+import "./frame-layer.css"
 
 /** Servisler: yayındaki altı servis bento'da, her biri kendi canlı mini görseliyle; yol haritası kayan şeritte.
  * Görseller dekoratif (aria-hidden); anlamı başlık ve açıklama taşır. */
@@ -105,14 +107,31 @@ function VoiceViz() {
   )
 }
 
+/** Çerçeve katmanı (CK): beş servis çipini saran çerçeve, kenarında dolaşan ışık; yetenekler kenara oturan rozetler
+ * (üstte dört, altta üç). Çip adları servis listesinden. */
 function FrameViz() {
+  const { t } = useTranslation()
+  const badges = (list: string[], edge: "top" | "bottom") => (
+    <div className={cn("lp-frame-badges", edge)}>
+      {list.map((c) => (
+        <span key={c} className="lp-frame-badge">
+          {t(c)}
+        </span>
+      ))}
+    </div>
+  )
   return (
-    <div className="flex h-full items-center justify-center">
-      <div className="relative size-24">
-        <span className="lp-spin absolute inset-0 rounded-full border border-dashed border-(--iris)/50" />
-        <span className="absolute inset-3.5 rounded-full border border-(--iris-2)/50" />
-        <span className="lp-orb-glow absolute inset-[30px] rounded-full bg-linear-135 from-(--iris-1) to-(--iris-2)" />
+    <div className="lp-frame">
+      <span className="lp-frame-edge" />
+      {badges(FRAME_CAPABILITIES.slice(0, 4), "top")}
+      <div className="lp-frame-chips">
+        {SERVICES.filter((s) => s.viz !== "frame").map((s) => (
+          <span key={s.viz} className="lp-pill plain">
+            {t(s.title)}
+          </span>
+        ))}
       </div>
+      {badges(FRAME_CAPABILITIES.slice(4), "bottom")}
     </div>
   )
 }
@@ -142,22 +161,37 @@ export function ServicesSection() {
       <ul className="mt-14 grid auto-rows-[minmax(250px,auto)] gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SERVICES.map((s, i) => {
           const Viz = VIZ[s.viz]
+          // Çerçeve kartı ≥1024 px'te iki sütun: görsel solda, metin sağda (CK, K2); DOM sırası aynı (okuma sırası)
+          const frame = s.viz === "frame"
           return (
             <motion.li
               key={s.viz}
               className={cn(
                 "lp-tile min-w-0",
                 s.viz === "models" && "sm:col-span-2",
-                s.viz === "frame" && "sm:col-span-2 lg:col-span-3"
+                frame && "sm:col-span-2 lg:col-span-3 lg:grid lg:grid-cols-3 lg:grid-rows-2 lg:gap-x-10"
               )}
               initial={reduce ? false : { opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.7, delay: (i % 3) * 0.1, ease: EASE }}
             >
-              <h3 className="text-[19px] font-medium">{t(s.title)}</h3>
-              <p className="max-w-[340px] text-sm leading-normal text-(--lp-ink-6)">{t(s.body)}</p>
-              <div aria-hidden className="relative mt-1.5 min-h-[120px] flex-1">
+              <h3 className={cn("text-[19px] font-medium", frame && "lg:col-start-3 lg:self-end")}>{t(s.title)}</h3>
+              <p
+                className={cn(
+                  "max-w-[340px] text-sm leading-normal text-(--lp-ink-6)",
+                  frame && "lg:col-start-3 lg:row-start-2 lg:mt-2.5 lg:self-start"
+                )}
+              >
+                {t(s.body)}
+              </p>
+              <div
+                aria-hidden
+                className={cn(
+                  "relative mt-1.5 min-h-[120px] flex-1",
+                  frame && "lg:col-span-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0"
+                )}
+              >
                 <Viz />
               </div>
             </motion.li>

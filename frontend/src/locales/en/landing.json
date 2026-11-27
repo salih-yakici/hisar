@@ -188,5 +188,12 @@
   "Kişisel veri maskelenir": "Personal data is masked",
   "TCKN, IBAN, telefon, e-posta modele ulaşmadan maskelenir ya da istek engellenir.": "National IDs, IBANs, phone numbers and emails are masked before they reach the model, or the request is blocked.",
   "Her işlem denetim kaydında": "Every action is in the audit log",
-  "Kim, ne zaman, hangi ayarı değiştirdi kayda geçer; sorunun ve cevabın içeriği yazılmaz.": "Who changed which setting and when is recorded; the content of questions and answers is not."
+  "Kim, ne zaman, hangi ayarı değiştirdi kayda geçer; sorunun ve cevabın içeriği yazılmaz.": "Who changed which setting and when is recorded; the content of questions and answers is not.",
+  "Kimlik": "Identity",
+  "Kota": "Quota",
+  "Maliyet": "Cost",
+  "Denetim kaydı": "Audit log",
+  "KVKK": "KVKK",
+  "Guardrail": "Guardrails",
+  "Gözlem": "Observability"
 }

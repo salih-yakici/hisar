@@ -1,0 +1,107 @@
+/* Çerçeve katmanı kartı (CK, ADR-090 Ek 5): servis çiplerini saran turkuaz çerçeve, kenarda dolaşan ışık, kenara oturan
+   yetenek rozetleri (lime nokta küçük işaret). Işık `@property` açısıyla döner; desteklemeyen tarayıcıda kenar durağan
+   kalır, azaltılmış harekette index.css'teki genel kural durdurur. Dekoratif (aria-hidden). */
+@property --lp-frame-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* Bileşen katmanında (sections.css gibi): Tailwind yardımcı sınıfları bunları ezebilir. */
+@layer components {
+  .lp-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+    /* kenara oturan rozetlerin yarısı (14 px) için üstte ve altta pay; kart overflow: hidden */
+    height: calc(100% - 28px);
+    min-height: 220px;
+    margin: 14px 0;
+    padding: 28px 16px;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 50% 50%, rgb(8 209 209 / 0.08), transparent 70%);
+  }
+  .lp-frame-edge {
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: conic-gradient(
+      from var(--lp-frame-angle),
+      rgb(8 209 209 / 0.3) 0deg 270deg,
+      var(--lp-label) 320deg,
+      var(--iris-1) 345deg,
+      rgb(8 209 209 / 0.3) 360deg
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: lp-frame-orbit 8s linear infinite;
+    pointer-events: none;
+  }
+  .lp-frame-chips,
+  .lp-frame-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .lp-frame-chips {
+    position: relative;
+    gap: 10px;
+  }
+  .lp-frame-badges {
+    gap: 8px;
+  }
+  .lp-frame-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgb(8 209 209 / 0.3);
+    background: var(--card);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--lp-label);
+    white-space: nowrap;
+  }
+  .lp-frame-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--iris);
+    box-shadow: 0 0 6px var(--iris);
+  }
+  /* ≥640: rozetler çerçevenin üst ve alt kenarına oturur (zeminleri çizgiyi keser) */
+  @media (min-width: 640px) {
+    .lp-frame {
+      padding: 44px 28px;
+    }
+    .lp-frame-badges {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      flex-wrap: nowrap;
+      justify-content: space-evenly;
+    }
+    .lp-frame-badges.top {
+      top: 0;
+      translate: 0 -50%;
+    }
+    .lp-frame-badges.bottom {
+      bottom: 0;
+      translate: 0 50%;
+    }
+  }
+}
+
+@keyframes lp-frame-orbit {
+  to {
+    --lp-frame-angle: 360deg;
+  }
+}

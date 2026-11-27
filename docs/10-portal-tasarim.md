@@ -147,7 +147,7 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   - **Platform:** "Parça değil, AI Native Bulut platform"; solda kopuk süzülen parçalar (piyasa), sağda iris kenarlı
     Fabreon bloğu (dört değer).
   - **Servisler:** bento; yayındaki altı servisin her birinde canlı mini görsel (Model Hub LLM · STT · TTS, akan API
-    cevabı, kaynak işaretli RAG, agent grafiği, ses dalgası, çerçeve halkaları); yol haritası kayan şeritte ("Yakında").
+    cevabı, kaynak işaretli RAG, agent grafiği, ses dalgası; çerçeve katmanı: servisleri saran turkuaz çerçeve, kenarda dolaşan ışık ve kenara oturan yetenek rozetleri, ≥1024 px görsel solda metin sağda); yol haritası kayan şeritte ("Yakında").
   - **Model Hub:** kullanım şekilleri (paylaşımlı, ayrılmış — yakında, kurum içi — talep üzerine), frontier notu;
     altı katmanın animasyonlu yığını (silikon → agent'lar; levhalar sırayla iner, ışık alttan tarar, Model Hub parlak).
   - **Agent'lar:** tetikleyici → agent → onay → İK / ERP / Jira akış şeması (masaüstü), üç özellik, şablon kartları.
