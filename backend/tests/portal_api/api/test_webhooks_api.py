@@ -59,12 +59,17 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world):
     assert r.status_code == 404
 
 
-async def test_create_accepts_the_call_outcome_event(client, idp, world):
+async def test_create_accepts_the_call_outcome_event(client, idp, world, webhook_queue):
     """GS (ADR-100): yeni olayla adres açılır; dört olaylı liste kabul; bilinmeyen olay 422."""
     await _setup(client, idp, world)
     r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gs", "events": ["voice.call.outcome_recorded"]},
                           headers=CSRF)
     assert r.status_code == 201 and r.json()["events"] == ["voice.call.outcome_recorded"]
+    only = r.json()["id"]
+    r = await client.post(f"/tenants/me/webhooks/{only}/test", headers=CSRF)      # K9: abone olduğu olay denenir
+    assert r.status_code == 202
+    deliveries = (await client.get(f"/tenants/me/webhooks/{only}/deliveries")).json()
+    assert deliveries[0]["event"] == "voice.call.outcome_recorded"
     every = ["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"]
     r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gs4", "events": every}, headers=CSRF)
     assert r.status_code == 201 and r.json()["events"] == every

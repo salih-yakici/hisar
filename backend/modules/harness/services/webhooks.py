@@ -17,7 +17,14 @@ from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.urls import clean_url
 from modules.harness.contract import Delivery, Webhook, WebhookStatus, webhook_job
-from modules.harness.domain.webhook import URL_POLICY, clean_events, new_secret, secret_context
+from modules.harness.domain.webhook import (
+    TEST_DATA,
+    URL_POLICY,
+    clean_events,
+    new_secret,
+    secret_context,
+    test_event,
+)
 from modules.harness.ports import HarnessScope
 
 DELIVERY_HISTORY = 20
@@ -79,15 +86,17 @@ class WebhooksService:
             return _found(await uow.webhooks.get(webhook_id))
 
     async def test(self, actor: Principal, webhook_id: UUID) -> Delivery:
-        """Deneme olayı (`run.completed`, çalıştırma kimliği sahte): müşteri imzayı ve alıcısını dener."""
+        """Deneme olayı: adresin abone olduğu ilk olay, sahte kimlikle (K9, GS) — müşteri imzayı ve alıcısını dener;
+        abone olmadığı olayı almaz."""
         actor.require(Perm.WEBHOOKS_MANAGE)
-        payload = {"id": f"evt_{uuid.uuid4().hex}", "type": "run.completed", "created": int(time.time()),
-                   "data": {"run_id": "test", "status": "completed", "model": "assistant:deneme", "test": True}}
         async with self._scope(actor.tenant_id) as uow:
             webhook = _found(await uow.webhooks.get(webhook_id))
             if webhook.status != WebhookStatus.ACTIVE:
                 raise AppError("webhook_suspended", 409, "Adres askıda; önce etkinleştir")
-            delivery_id = await uow.webhooks.add_delivery(webhook_id, "run.completed", payload)
+            event = test_event(webhook.events)
+            payload = {"id": f"evt_{uuid.uuid4().hex}", "type": event, "created": int(time.time()),
+                       "data": TEST_DATA[event]}
+            delivery_id = await uow.webhooks.add_delivery(webhook_id, event, payload)
             await uow.jobs.enqueue(webhook_job(actor.tenant_id, delivery_id))   # kayıtla aynı transaction (H17)
         async with self._scope(actor.tenant_id) as uow:
             return next(d for d in await uow.webhooks.deliveries(webhook_id, DELIVERY_HISTORY) if d.id == delivery_id)

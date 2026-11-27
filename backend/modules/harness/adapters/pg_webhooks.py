@@ -10,9 +10,35 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs, JobsClient
+from hisar_core.jobs import Jobs
 from hisar_core.json_values import is_object
 from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
+
+
+async def subscriber_ids(s: AsyncSession, tenant_id: UUID, event: str) -> list[UUID]:
+    """Olaya abone etkin adresler (oluşturma sırasıyla); açık oturumda — `PgWebhooks` ve olay tüketicisi (ADR-100)."""
+    rows = await s.execute(text("""
+        SELECT id FROM tenant_webhooks
+         WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at"""),
+        {"t": tenant_id, "e": event})
+    return [r.id for r in rows]
+
+
+async def insert_delivery(s: AsyncSession, jobs: Jobs, tenant_id: UUID, webhook_id: UUID, event: str,
+                          payload: dict[str, Any], source_key: str | None = None) -> UUID | None:
+    """Teslim kaydı ve teslim işi açık oturumun transaction'ında (H17). `source_key` verilirse aynı (adres, olay,
+    kaynak) ikinci kez yazılmaz → None, iş açılmaz (göç 0113 tekil dizini)."""
+    delivery_id = (await s.execute(text("""
+        INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload, source_key)
+        VALUES (:t, :w, :e, CAST(:p AS jsonb), :k)
+        ON CONFLICT (tenant_id, webhook_id, event, source_key) WHERE source_key IS NOT NULL DO NOTHING
+        RETURNING id"""),
+        {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False),
+         "k": source_key})).scalar()
+    if delivery_id is not None:
+        await jobs.enqueue(webhook_job(tenant_id, delivery_id))
+    return delivery_id
 
 
 class PgWebhooks:
@@ -23,11 +49,7 @@ class PgWebhooks:
 
     async def subscribers(self, tenant_id: UUID, event: str) -> list[UUID]:
         async with tenant_session(self._sessions, tenant_id) as s:
-            rows = await s.execute(text("""
-                SELECT id FROM tenant_webhooks
-                 WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at"""),
-                {"t": tenant_id, "e": event})
-        return [r.id for r in rows]
+            return await subscriber_ids(s, tenant_id, event)
 
     async def active_by_url(self, tenant_id: UUID, url: str) -> UUID | None:
         async with tenant_session(self._sessions, tenant_id) as s:
@@ -39,17 +61,9 @@ class PgWebhooks:
                            source_key: str | None = None) -> UUID | None:
         if self._jobs is None:
             raise RuntimeError("webhook teslim kuyruğu bağlanmadı (PgWebhooks jobs)")
+        jobs = self._jobs
         async with tenant_session(self._sessions, tenant_id) as s:
-            delivery_id = (await s.execute(text("""
-                INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload, source_key)
-                VALUES (:t, :w, :e, CAST(:p AS jsonb), :k)
-                ON CONFLICT (tenant_id, webhook_id, event, source_key) WHERE source_key IS NOT NULL DO NOTHING
-                RETURNING id"""),
-                {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False),
-                 "k": source_key})).scalar()
-            if delivery_id is not None:                 # tekil kaynak zaten teslim kaydında: iş yeniden açılmaz
-                await DbosJobs(s, self._jobs).enqueue(webhook_job(tenant_id, delivery_id))
-            return delivery_id
+            return await insert_delivery(s, DbosJobs(s, jobs), tenant_id, webhook_id, event, payload, source_key)
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:
         async with tenant_session(self._sessions, tenant_id) as s:

@@ -158,7 +158,7 @@ async def test_webhook_delivery_is_queued_with_its_record_and_delivered(app_engi
     sender = Sender()
     hooks = PgWebhooks(sessions, PgAuditLog, client)
     workflow = fresh(WebhookWorkflows, WebhookDeliverer(PgWebhooks(sessions, PgAuditLog), sender,
-                                                        PgTenantLimits(sessions, DEFAULTS)), WebhookNotifier(hooks))
+                                                        PgTenantLimits(sessions, DEFAULTS)), client)
     async with running(WEBHOOK_APP, app_engine, WEBHOOK_QUEUE, workflow):
         await WebhookNotifier(hooks).run_changed(acme, {"id": "r1", "status": "completed", "model": "assistant:a"})
         async with tenant_session(sessions, acme) as s:

@@ -18,7 +18,7 @@ from hisar_core.errors import AppError
 from hisar_core.headers import EVENT_HEADER, SIGNATURE_HEADER
 from hisar_core.limits import Limit
 from modules.harness.domain import webhook_delivery as webhook
-from modules.harness.domain.webhook import CALL_OUTCOME_EVENT, secret_context
+from modules.harness.domain.webhook import secret_context
 from modules.harness.ports import TenantLimits, Webhooks, WebhookSender
 
 log = logging.getLogger("hisar.webhook")
@@ -41,20 +41,6 @@ class WebhookNotifier:
                 await self._hooks.add_delivery(tenant_id, webhook_id, event, webhook.payload(run, event))
         except (AppError, OSError) as exc:      # bildirim çalıştırmayı bozmaz
             log.warning("webhook.enqueue_failed", extra={"error": type(exc).__name__})
-
-
-    async def call_outcome(self, tenant_id: UUID, call_id: str) -> int:
-        """`voice.call_outcome_recorded` tüketicisi (ADR-100): kurumun abone adreslerine içeriksiz teslim (yalnızca
-        görüşme kimliği; değerler `/v1/audio/calls/{id}/outcome`). Tekil: aynı görüşme aynı adrese bir kez. Yeni açılan
-        teslim sayısı döner. Hata olaya geri döner (iş akışı yeniden dener; teslim tekil olduğu için çift olmaz)."""
-        event = CALL_OUTCOME_EVENT
-        source = webhook.call_outcome_source(call_id)
-        payload = webhook.source_payload(event, source, {"call_id": call_id})
-        opened = 0
-        for webhook_id in await self._hooks.subscribers(tenant_id, event):
-            if await self._hooks.add_delivery(tenant_id, webhook_id, event, payload, source) is not None:
-                opened += 1
-        return opened
 
 
 class WebhookDeliverer:

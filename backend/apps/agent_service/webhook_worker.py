@@ -10,7 +10,7 @@ import asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.wiring.webhooks import build_webhook_deliverer, build_webhook_notifier, webhook_jobs_client
+from apps.agent_service.wiring.webhooks import build_webhook_deliverer, webhook_jobs_client
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue
@@ -30,13 +30,12 @@ async def main() -> None:
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     deliverer = build_webhook_deliverer(sessions, load_defaults(settings.limits_file), settings)
     jobs = webhook_jobs_client()                      # görüşme sonucu olayı (ADR-100): teslim kaydı + teslim işi
-    notifier = build_webhook_notifier(sessions, jobs)
 
     async def cleanup() -> None:
         await deliverer.aclose()
         jobs.destroy()
     await durable.run_worker(WEBHOOK_APP, engine, [Queue(WEBHOOK_QUEUE, worker_concurrency=WORKER_JOBS)],
-                             metrics_port=settings.metrics_port, instances=[WebhookWorkflows(deliverer, notifier)],
+                             metrics_port=settings.metrics_port, instances=[WebhookWorkflows(deliverer, jobs)],
                              cleanup=cleanup)
 
 

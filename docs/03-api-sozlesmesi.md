@@ -992,7 +992,7 @@ POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza s�
 DELETE /tenants/me/webhooks/{id}                 → 204
 POST   /tenants/me/webhooks/{id}/rotate          → {secret}
 POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
-POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme `run.completed`, `data.test: true`)
+POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme: adresin abone olduğu ilk olay, `data.test: true`; görüşme sonucunda `data: {call_id: "test", test: true}`)
 GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
 ```
 

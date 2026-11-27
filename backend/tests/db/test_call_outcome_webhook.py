@@ -2,18 +2,52 @@
 abone adreslere teslim kaydı açılır, gövde içeriksizdir (yalnızca görüşme kimliği), olay iki kez işlenirse tek teslim
 olur (kaynak anahtarlı tekil dizin, göç 0113); `run.*` teslimleri bugünkü gibi tekil değildir."""
 import uuid
+from contextlib import asynccontextmanager
 
 import pytest
+from dbos import DBOS
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.portal_api.wiring.jobs import WORKFLOW_CLASSES
 from hisar_core import durable
+from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
+from hisar_core.durable import DbosJobs
+from hisar_core.jobs import Job, Queue
+from hisar_core.limits import load_defaults
+from hisar_core.processes import WEBHOOK_APP
 from modules.harness.adapters.pg_webhooks import PgWebhooks
-from modules.harness.services.webhook_service import WebhookNotifier
+from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_QUEUE
+from modules.harness.services.webhook_service import WebhookDeliverer
+from modules.harness.workflows.webhook import WebhookWorkflows
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.voice.contract import CallOutcomeRecorded
+from tests.workflow_instances import fresh
+
+DEFAULTS = load_defaults(get_settings().limits_file)
+
+
+class _Sender:
+    async def post(self, url, body, headers):
+        return True, None
+
+    async def aclose(self):
+        pass
+
+
+@asynccontextmanager
+async def running(engine, *instances):
+    await durable.launch(WEBHOOK_APP, engine, [Queue(WEBHOOK_QUEUE, worker_concurrency=2)], instances=instances)
+    try:
+        yield
+    finally:
+        await durable.shutdown()
+
+
+async def _result(job_id: str):
+    return await (await DBOS.retrieve_workflow_async(job_id)).get_result()
 
 
 @pytest.fixture
@@ -46,14 +80,21 @@ async def _deliveries(sessions, tenant, webhook_id):
 
 
 async def test_call_outcome_is_delivered_once_without_content(app_engine, client, tenants):
+    """Tüketici iş akışı gerçek DBOS'ta (tek transaction, §8); olay iki kez işlenirse (farklı iş kimliği) tek teslim."""
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     subscribed = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
     runs_only = await _hook(sessions, acme, ["run.completed"])
-    notifier, call_id = WebhookNotifier(PgWebhooks(sessions, PgAuditLog, client)), str(uuid.uuid4())
+    call_id = str(uuid.uuid4())
+    workflow = fresh(WebhookWorkflows, WebhookDeliverer(PgWebhooks(sessions, PgAuditLog), _Sender(),
+                                                        PgTenantLimits(sessions, DEFAULTS)), client)
     try:
-        assert await notifier.call_outcome(acme, call_id) == 1
-        assert await notifier.call_outcome(acme, call_id) == 0             # yeniden işlenen olay: ikinci teslim yok
+        async with running(app_engine, workflow):
+            for attempt in (1, 2):
+                job = Job(WEBHOOK_APP, WEBHOOK_QUEUE, ON_CALL_OUTCOME, f"gs-{call_id}-{attempt}", (acme, call_id))
+                async with tenant_session(sessions, acme) as s:
+                    await DbosJobs(s, client).enqueue(job)
+                assert await _result(job.job_id) == (1 if attempt == 1 else 0)  # ikinci işlemede teslim açılmaz
 
         rows = await _deliveries(sessions, acme, subscribed)
         assert len(rows) == 1
