@@ -14,7 +14,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
 )
 from pipecat.observers.speaking_observer import SpeakingObserver, SpeechEventKind
-from pipecat.observers.user_bot_latency_observer import MeasuredFrom, UserBotLatencyObserver
+from pipecat.observers.user_bot_latency_observer import MeasuredFrom
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -28,6 +28,7 @@ from pipecat.workers.runner import WorkerRunner
 
 from agent.clients import HisarClient
 from agent.services import CallStats, HisarSTT
+from agent.session import observers
 from agent.speaker import SpeakerGate, SpeakerParams
 from agent.speaker_model import GateObserver, SpeakerStats
 
@@ -253,13 +254,14 @@ async def test_latency_is_measured_from_the_users_stop_not_the_rejected_segment(
     """Test 16 (gecikme): reddedilen arka plan parçası UserBotLatencyObserver'ı sıfırlamaz; gecikme kullanıcının
     bitişinden ölçülür (aradaki 0,6 sn bekleme ölçüme girer)."""
     measured, breakdowns = [], []
-    latency = UserBotLatencyObserver()
+    stats = CallStats()
+    latency, _ = observers(stats)                                 # Test 8 (GA): kaydın beklemesi gerçek gözlemciden
 
     @latency.event_handler("on_latency_measured")
     async def _m(_o, seconds):
         measured.append(seconds)
 
-    @latency.event_handler("on_latency_breakdown")                # Test 8 (GA): kayda giden bekleme kırılımdan
+    @latency.event_handler("on_latency_breakdown")
     async def _b(_o, breakdown):
         breakdowns.append(breakdown)
     line = Line(gate=True, observer=latency)
@@ -267,5 +269,8 @@ async def test_latency_is_measured_from_the_users_stop_not_the_rejected_segment(
     assert line.stats.rejected == 1 and line.stats.accepted == 1
     assert measured and measured[-1] > 0.8                    # reddedilen parçanın bitişinden ölçülseydi ≈ 0,3 sn
     last = breakdowns[-1]
-    assert last.measured_from == MeasuredFrom.USER_SILENCE and last.total_secs > 0.8
+    assert last.measured_from == MeasuredFrom.USER_SILENCE and abs(last.total_secs - measured[-1]) < 0.01
+    await asyncio.sleep(0.01)
+    assert len(stats.latency) == 1 and abs(stats.latency[0] - measured[-1] * 1000) < 10
+    assert abs(sum(stats.summary()["latency_parts"].values()) - stats.latency[0]) <= len(stats.parts)
 

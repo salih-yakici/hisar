@@ -238,9 +238,8 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             ))}
           </div>
         )}
-        <h4 className="mt-1 text-label font-medium">{t("Servis süreleri")}</h4>
         <table className="w-full text-label">
-          <caption className="sr-only">{t("Bu görüşmede aşama süreleri")}</caption>
+          <caption className="mt-1 mb-1 caption-top text-left text-label font-medium">{t("Servis süreleri")}</caption>
           <thead>
             <tr className="border-b">
               <th className="px-1.5 py-1 text-left text-xs font-medium text-muted-foreground">{t("Aşama")}</th>
@@ -275,7 +274,9 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             <tr className="font-semibold">
               <th scope="row" className="px-1.5 py-1 text-left">
                 {t("Bekleme")}{" "}
-                <span className="text-xs font-normal text-muted-foreground">{t("kullanıcı susunca ilk sese")}</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t("kullanıcı susunca ilk sese kadar")}
+                </span>
               </th>
               <td className={td}>{ms(call.latency_avg_ms)}</td>
               <td className={td}>{NONE}</td>
@@ -288,7 +289,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir."
           )}
         </p>
-        {call.latency_parts && <LatencyParts parts={call.latency_parts} />}
+        {call.latency_parts && <LatencyParts parts={call.latency_parts} wait={call.latency_avg_ms} />}
         {STAGE_KEYS.every((k) => call[k].total_ms == null) && (
           <p className="text-xs text-muted-foreground">
             {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en uzun değerler görünür.")}
@@ -325,7 +326,7 @@ function usePartNames(): Record<(typeof PARTS)[number]["key"], { name: string; h
 }
 
 /** Bekleme kırılımı (Pipecat): kullanıcı susunca ilk sese kadar geçen süre parça parça, cevap başına ortalama. */
-function LatencyParts({ parts }: { parts: Record<string, number> }) {
+function LatencyParts({ parts, wait }: { parts: Record<string, number>; wait?: number | null }) {
   const { t } = useTranslation()
   const names = usePartNames()
   const rows = PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => ({ ...p, value: parts[p.key] }))
@@ -340,7 +341,8 @@ function LatencyParts({ parts }: { parts: Record<string, number> }) {
       </h4>
       <p className="text-xs text-muted-foreground">
         {t("Kullanıcının beklediği süre, cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).", {
-          total: sec(total),
+          // Toplam üst rakamla aynı aralık (yeni kayıtta parçalar beklemenin kendisi; ayrı yuvarlama farkı görünmesin)
+          total: sec(wait ?? total),
           name: names[top.key].name,
           pct: pct(top.value),
         })}

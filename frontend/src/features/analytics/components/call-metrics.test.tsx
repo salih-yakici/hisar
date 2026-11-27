@@ -60,7 +60,8 @@ describe("hız ölçüleri", () => {
     expect(within(stt).getByText("300 ms")).toBeInTheDocument()
     expect(within(stt).getByText("400 ms")).toBeInTheDocument()
     expect(within(stt).getByText("1,2 sn")).toBeInTheDocument()
-    const first = screen.getAllByRole("row", { name: /^İlk ses TTS/ })[0]
+    const service = within(screen.getByRole("table", { name: "Servis süreleri" }))
+    const first = service.getByRole("row", { name: /^İlk ses TTS/ })
     expect(within(first).getAllByRole("cell").at(-1)).toHaveTextContent("—")
     const full = screen.getByRole("row", { name: /Seslendirmenin tamamı/ })
     expect(
@@ -105,7 +106,8 @@ describe("hız ölçüleri", () => {
       output_transport: 100,
       pipeline: 500,
     }
-    render(<CallMetrics call={{ ...CALL, latency_parts: parts } as VoiceCallDetail} />)
+    // Kırılımın "toplamı" üst rakamla aynı aralık (latency_avg_ms), ayrı yuvarlanmış parça toplamı değil
+    render(<CallMetrics call={{ ...CALL, latency_avg_ms: 4000, latency_parts: parts } as VoiceCallDetail} />)
     expect(screen.getByText("Bekleme nereye gidiyor")).toBeInTheDocument()
     expect(screen.getByText(/toplamı 4 sn\. En büyük pay: İlk cümleyi bekleme \(%33\)/)).toBeInTheDocument()
     const wait = screen.getByRole("row", { name: /İlk cümleyi bekleme/ })

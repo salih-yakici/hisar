@@ -266,7 +266,6 @@
   "ortalama bekleme · hedef 2,5 sn": "average wait · target 2.5 s",
   "en yavaş %5: {{v}}": "slowest 5%: {{v}}",
   "Bekleme süresinin aşamalara dağılımı": "How the wait splits across stages",
-  "Bu görüşmede aşama süreleri": "Stage times in this call",
   "En uzun": "Longest",
   "Bu görüşmede toplam": "Total in this call",
   "Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en uzun değerler görünür.": "Totals weren't measured for this call (earlier version); average and longest values are shown.",
@@ -288,6 +287,5 @@
   "Servis sürelerinin dağılımı": "How service times split",
   "Servis süreleri": "Service times",
   "Bekleme": "Wait",
-  "kullanıcı susunca ilk sese": "from the user going quiet to the first sound",
   "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir.": "Service time is the request itself; the breakdown below shows the time the user waits, stage by stage, transitions included."
 }
