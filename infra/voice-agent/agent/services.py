@@ -69,12 +69,13 @@ class CallStats:
 
     def breakdown(self, contributions) -> None:
         """Pipecat'in bir cevaptaki bekleme kırılımı (`LatencyContribution`: key, duration_secs; toplamı kullanıcı
-        susunca ilk sese kadar geçen süre). Yalnızca bilinen parçalar; olmayan parça o cevapta sıfır sayılır."""
+        susunca ilk sese kadar geçen süre). Bilinmeyen parça "Diğer"e (`pipeline`) eklenir; böylece kırılımın toplamı
+        beklemeyle aynı kalır (GA). Olmayan parça o cevapta sıfır sayılır."""
         measured = False
         for c in contributions:
-            if c.key in LATENCY_PARTS:
-                self.parts[c.key] = self.parts.get(c.key, 0.0) + c.duration_secs * 1000
-                measured = True
+            key = c.key if c.key in LATENCY_PARTS else "pipeline"
+            self.parts[key] = self.parts.get(key, 0.0) + c.duration_secs * 1000
+            measured = True
         if measured:
             self.parts_turns += 1
 

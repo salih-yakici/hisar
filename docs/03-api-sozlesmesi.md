@@ -1834,10 +1834,10 @@ sources, steps, not_found?, files?, usage?}}` cevabın sonu (adım çıktısı �
 
 İç uç (voice-service, Traefik'ten açılmaz): `POST /internal/voice/calls` (görüşmenin anahtarıyla → 204). Gövde:
 `{assistant, duration_s, turns, stt|llm|tts: {avg_ms, max_ms, total_ms, count} (tts: ortalama / en yüksek her cevabın ilk sesine kadar, total_ms bütün seslendirmeler), end_reason, errors, talk: {user_s, bot_s},
-interruptions, latency: {avg_ms, p95_ms}, latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
+interruptions, latency: {avg_ms, p95_ms} (Pipecat `USER_SILENCE` kırılımının ölçtüğü aralık `total_secs`; karşılama ve araya girilen tur girmez — GA), latency_parts: {parça: ms}, transcript: [{role, text, at_ms, interrupted}],
 checklist: [madde]}` — `latency_parts`: kullanıcı susunca ilk sese kadar geçen sürenin parçaları, cevap başına
 ortalama (Pipecat `UserBotLatencyObserver`; bilinen parçalar `endpointing_wait`, `transcription`, `turn_detection`,
-`llm_inference`, `sentence_aggregation`, `speech_synthesis`, `output_transport`, `pipeline`; bilinmeyen atlanır) —
+`llm_inference`, `sentence_aggregation`, `speech_synthesis`, `output_transport`, `pipeline`; bilinmeyen parça `pipeline`'a eklenir, böylece parçaların toplamı `latency.avg_ms` ile aynı cevaplardan) —
 turlar `voice_call_turns_max` / `voice_call_transcript_chars` ile kırpılır; analiz açıksa iş aynı transaction'da
 `voice.call` kuyruğuna (S6b).
 

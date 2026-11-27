@@ -174,13 +174,13 @@ def observers(stats: CallStats) -> list:
     gözlemcileri."""
     latency, speaking = UserBotLatencyObserver(), SpeakingObserver()
 
-    @latency.event_handler("on_latency_measured")
-    async def on_latency(_observer, seconds):
-        stats.latency.append(seconds * 1000)
-
     @latency.event_handler("on_latency_breakdown")
     async def on_breakdown(_observer, breakdown):
-        if breakdown.measured_from == MeasuredFrom.USER_SILENCE:     # karşılama değil, kullanıcıya cevap
+        # Yalnızca kullanıcıya cevap (karşılama ve araya girilen tur CLIENT_CONNECTED gelir, aralığı anlamsız).
+        # Bekleme ve kırılım aynı cevaplardan: bekleme Pipecat'in ölçtüğü aralık (`total_secs`; parçalar bunun
+        # toplamı) — GA
+        if breakdown.measured_from == MeasuredFrom.USER_SILENCE:
+            stats.latency.append(breakdown.total_secs * 1000)
             stats.breakdown(breakdown.contributions)
 
     @speaking.event_handler("on_speech_event")

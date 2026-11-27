@@ -210,10 +210,14 @@ async def test_turns_come_from_pipecat_turn_events():
 
 
 async def test_latency_and_talk_come_from_pipecat_observers():
+    """Test 5 (GA): bekleme kırılım olayının ölçtüğü aralıktan (`total_secs`); `on_latency_measured` yazmaz."""
     from pipecat.observers.speaking_observer import SpeechEvent, SpeechEventKind
+    from pipecat.observers.user_bot_latency_observer import LatencyBreakdown, MeasuredFrom
     stats = CallStats()
     latency, speaking = observers(stats)
-    await latency._call_event_handler("on_latency_measured", 1.25)
+    await latency._call_event_handler("on_latency_measured", 9.9)
+    await latency._call_event_handler("on_latency_breakdown", LatencyBreakdown(
+        measured_from=MeasuredFrom.USER_SILENCE, total_secs=1.25))
     await speaking._call_event_handler("on_speech_event", SpeechEvent(
         kind=SpeechEventKind.USER_SPEECH_STOPPED, timestamp=14.0, started_at=10.0))
     await speaking._call_event_handler("on_speech_event", SpeechEvent(
@@ -244,8 +248,38 @@ async def test_latency_breakdown_comes_from_pipecat_and_averages_per_answer():
     await latency._call_event_handler("on_latency_breakdown", LatencyBreakdown(          # karşılama sayılmaz
         measured_from=MeasuredFrom.CLIENT_CONNECTED, contributions=[part("speech_synthesis", 5.0)]))
     await asyncio.sleep(0.01)
-    assert stats.summary()["latency_parts"] == {"endpointing_wait": 300, "sentence_aggregation": 300, "pipeline": 50}
+    # Test 7 (GA): bilinmeyen parça "Diğer"e — ikinci cevapta 9 sn pipeline'a; ortalama (0,1 + 9,0) / 2
+    assert stats.summary()["latency_parts"] == {"endpointing_wait": 300, "sentence_aggregation": 300, "pipeline": 4550}
     assert CallStats().summary()["latency_parts"] == {}
+
+
+async def test_waiting_and_breakdown_come_from_the_same_answers():
+    """Testler 6 ve 7 (GA): karşılama (CLIENT_CONNECTED) ve kaynağı olmayan kırılım ne beklemeye ne kırılıma girer;
+    bilinmeyen anahtarlı cevapta bekleme `total_secs`, kırılımın toplamı beklemeyle aynı."""
+    from pipecat.observers.user_bot_latency_observer import (
+        LatencyBreakdown,
+        LatencyContribution,
+        LatencyOwnerKind,
+        MeasuredFrom,
+    )
+
+    def part(key, secs):
+        return LatencyContribution(key=key, label=key, owner="x", owner_kind=LatencyOwnerKind.SERVICE,
+                                   start_time=0.0, duration_secs=secs)
+    stats = CallStats()
+    latency, _ = observers(stats)
+    await latency._call_event_handler("on_latency_breakdown", LatencyBreakdown(
+        measured_from=MeasuredFrom.CLIENT_CONNECTED, total_secs=18.5, contributions=[part("speech_synthesis", 18.5)]))
+    await latency._call_event_handler("on_latency_breakdown", LatencyBreakdown(
+        measured_from=None, total_secs=4.0, contributions=[part("transcription", 4.0)]))
+    await latency._call_event_handler("on_latency_breakdown", LatencyBreakdown(
+        measured_from=MeasuredFrom.USER_SILENCE, total_secs=1.5,
+        contributions=[part("endpointing_wait", 0.25), part("first_request", 0.5), part("speech_synthesis", 0.75)]))
+    await asyncio.sleep(0.01)
+    summary = stats.summary()
+    assert stats.latency == [1500.0] and summary["latency"]["avg_ms"] == 1500
+    assert summary["latency_parts"] == {"endpointing_wait": 250, "pipeline": 500, "speech_synthesis": 750}
+    assert sum(summary["latency_parts"].values()) == summary["latency"]["avg_ms"]
 
 
 async def test_record_retries_transient_errors_only():

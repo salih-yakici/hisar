@@ -14,7 +14,7 @@ from pipecat.frames.frames import (
     InterruptionFrame,
 )
 from pipecat.observers.speaking_observer import SpeakingObserver, SpeechEventKind
-from pipecat.observers.user_bot_latency_observer import UserBotLatencyObserver
+from pipecat.observers.user_bot_latency_observer import MeasuredFrom, UserBotLatencyObserver
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -252,14 +252,20 @@ async def test_observers_see_gate_output_only():
 async def test_latency_is_measured_from_the_users_stop_not_the_rejected_segment():
     """Test 16 (gecikme): reddedilen arka plan parçası UserBotLatencyObserver'ı sıfırlamaz; gecikme kullanıcının
     bitişinden ölçülür (aradaki 0,6 sn bekleme ölçüme girer)."""
-    measured = []
+    measured, breakdowns = [], []
     latency = UserBotLatencyObserver()
 
     @latency.event_handler("on_latency_measured")
     async def _m(_o, seconds):
         measured.append(seconds)
+
+    @latency.event_handler("on_latency_breakdown")                # Test 8 (GA): kayda giden bekleme kırılımdan
+    async def _b(_o, breakdown):
+        breakdowns.append(breakdown)
     line = Line(gate=True, observer=latency)
     await line.run([*ENROLL, *speech(USER, 30), 0.6, *speech(OTHER, 30), BotStartedSpeakingFrame(), *TAIL])
     assert line.stats.rejected == 1 and line.stats.accepted == 1
     assert measured and measured[-1] > 0.8                    # reddedilen parçanın bitişinden ölçülseydi ≈ 0,3 sn
+    last = breakdowns[-1]
+    assert last.measured_from == MeasuredFrom.USER_SILENCE and last.total_secs > 0.8
 
