@@ -14,6 +14,8 @@ from apps.portal_api.adapters.portal_search_keys import PortalSearchKeys
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.config import get_portal_settings
 from apps.portal_api.dependencies import get_call_keys, get_scope
+from apps.portal_api.views.voice_ticket_service import VoiceTicketService
+from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.shared.views.days import Clock
 from apps.shared.wiring.transaction import AppState, PgTenantScope
 from hisar_core.crypto import make_crypto
@@ -30,6 +32,7 @@ from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import ApiKeyIdentity, CallKeys
 from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
+from modules.studio.contract import AssistantDefinitions, WaitPhraseSource
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
@@ -205,6 +208,7 @@ def get_assistant_catalog(request: Request) -> PgAssistantCatalog:
     return PgAssistantCatalog(request.app.state.sessions)
 
 
+
 def get_voice_limits(request: Request) -> PgTenantLimits:
     return _limits(request.app.state)
 
@@ -217,3 +221,16 @@ def get_call_insights(request: Request) -> CallInsights:
 def get_call_clock() -> Clock:
     """Görüşme raporunun saati (BK D3, ANAYASA §7.15): varsayılan bitiş günü bu andan, kurumun diliminde."""
     return partial(datetime.now, UTC)
+
+
+def get_voice_ticket_service(
+    assistants: AssistantDefinitions = Depends(get_assistants_service),
+    catalog: PgAssistantCatalog = Depends(get_assistant_catalog),
+    phrases: WaitPhraseSource = Depends(get_wait_phrase_source),
+    speech: Speech = Depends(get_speech),
+    keys: CallKeys = Depends(get_call_keys),
+    limits: PgTenantLimits = Depends(get_voice_limits),
+    scope: PgTenantScope = Depends(get_scope),
+) -> VoiceTicketService:
+    """Görüşme bileti görünümü (GS K11): mevcut sağlayıcılar `Depends` ile (testlerin override'ları geçerli)."""
+    return VoiceTicketService(assistants, catalog, phrases, speech, keys, limits, scope)
