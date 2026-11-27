@@ -1,6 +1,6 @@
 # KG — Giriş temaları ve marka: Keycloak ekranları, e-postalar, portal giriş düzeni, yeni logo, güvenlik yörüngesi düzeltmesi
 
-**Durum: sürüm 7 (2026-11-27). TL onaylı (2026-11-27 — "KG'ye düzeltme adımı (Önerilen)"); denetmen 5. tur bekliyor.** Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); tasarım kapısı UYGUN (`docs/denetim/2026-11-27-kg-tasarim-4.md`); adım 0–6 uygulandı. Sürüm 7 yalnızca hat sonu reviewer bulgularının düzeltme adımını (adım 7) ekler (TL: "KG'ye düzeltme adımı (Önerilen)"); istisna kapsamı `docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`. Sürüm 5 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-3.md`, Ş8–Ş10). Sürüm 6 yalnızca bu şartları ve önerileri işler. Sürüm 4 TL onaylı (2026-11-26 — "Onayla (Önerilen)"). Sürüm 5, TL'nin karşılama renk sadeleştirmesini KG'ye ekleme kararını (K8, "KG'ye ekle") işler. Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
+**Durum: sürüm 8 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 6. tur bekliyor.** Sürüm 7 TL onaylı (2026-11-27 — "KG'ye düzeltme adımı (Önerilen)"); 5. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-kg-tasarim-5.md`, Ş11). Sürüm 8 yalnızca Ş11'i işler. Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); tasarım kapısı UYGUN (`docs/denetim/2026-11-27-kg-tasarim-4.md`); adım 0–6 uygulandı. Sürüm 7 yalnızca hat sonu reviewer bulgularının düzeltme adımını (adım 7) ekler (TL: "KG'ye düzeltme adımı (Önerilen)"); istisna kapsamı `docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`. Sürüm 5 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-3.md`, Ş8–Ş10). Sürüm 6 yalnızca bu şartları ve önerileri işler. Sürüm 4 TL onaylı (2026-11-26 — "Onayla (Önerilen)"). Sürüm 5, TL'nin karşılama renk sadeleştirmesini KG'ye ekleme kararını (K8, "KG'ye ekle") işler. Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
 ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim.md`). Sürüm 3 yalnızca o kaydın altı şartını ve önerilerini işler
 (Sürüm notu, sonda); K1–K7 değişmez. Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
 K1–K5 önerilen; denetmene gitmedi). Sürüm 2, TL'nin sürüm 1 onayından hemen sonraki isteğini ekler (logo, yörünge;
@@ -229,13 +229,11 @@ tertiary kurallarının gövdesi ve zemin kuralına bir katman.
   `box-shadow, filter` → `box-shadow, background-color` (birincil düğme rengi yumuşak değişir; `filter` artık yok).
 - **DÜŞÜK — eskimiş metin:** docs/10:118 "lime `#C6FF3A` vurgu" → "lime yalnızca küçük işaret, metin vurgusu
   `--lp-label`"; `kit-parts.tsx:8` yorumu "iris üst etiket" → "üst etiket (`--lp-label`, lime nokta)";
-  `landing-sections.test.tsx:46` test adı "kendi tonunda" → "tek tonda, sektörü ikon taşır" ve :69'daki yinelenen
-  `getByText("Bankacılık")` satırı silinir.
-- **DÜŞÜK — token:** `security-orbit.css` lime ayrıntıda `#c6ff3a` → `var(--iris)`.
+  `landing-sections.test.tsx:46` test adı "kendi tonunda" → "tek tonda, sektörü ikon taşır".
 
 | Dosya | Sahip |
 |---|---|
-| `frontend/src/features/auth/components/entry-notices-parts.tsx`, `frontend/src/features/landing/components/sections/{kit-parts.tsx,landing-sections.test.tsx,security-orbit.css}`, `docs/10-portal-tasarim.md` | frontend-engineer |
+| `frontend/src/features/auth/components/entry-notices-parts.tsx`, `frontend/src/features/landing/components/sections/{kit-parts.tsx,landing-sections.test.tsx}`, `docs/10-portal-tasarim.md` | frontend-engineer |
 | `infra/keycloak/themes/hisar/login/resources/css/fabreon.css` | devops |
 
 Doğrulama: `vitest` (`features/auth`, `features/landing`, `code-standard`), `tsc -b`, `eslint`, `prettier`; tarayıcıda
@@ -319,6 +317,7 @@ teknoloji yok. Değişmezlere dokunmaz. Anayasa boşluğu (denetmen önerisi, TL
 belirsiz; `landing.css` bu plandan sonra ~485 satır.
 
 ## İleride
+- Reviewer DÜŞÜK (Ş11 ile adım 7'den çıkarıldı): `security-orbit.css` lime ayrıntıda `#c6ff3a` → `var(--iris)`; `landing-sections.test.tsx:69` yinelenen `getByText("Bankacılık")` satırı.
 - `frontend/src/test/rules/style.ts:29` S2 yorumunun Ek 5 konum kümesine güncellenmesi (sahibi test-engineer; denetmen 2. tur Ş7). O zamana kadar yorum eski kalır; yazılı kural docs/10:880 ve Ek 5'te güncel. İsteğe bağlı: S2'yi testteki gerçek hâline eşitleyen ADR-094 eki (TL kararı).
 - Açılır menülerin (`LanguageSwitcher`, kullanıcı menüsü) koyu tema altında portal kökünde açılması (karşılamada da
   böyle): Radix `Portal` `container`'ı ile tema kökü — ayrı küçük iş.
@@ -368,3 +367,4 @@ belirsiz; `landing.css` bu plandan sonra ~485 satır.
 - **Sürüm 5 (2026-11-26):** K8 renk sadeleştirmesi eklendi (Bugün, Tasarım › Renk sadeleştirmesi, Dosya listesi ve Adım 6, Ek 5 maddesi ve geri dönüşü, design-dna adım 6). K1–K7 ve sürüm 4'ün geri kalanı aynen.
 - **Sürüm 6 (2026-11-27):** 3. tur şartları: Ş8 Kapsam dışı satırı K8'e göre; Ş9 `landing-page.tsx:62` üzerine gelme rengi Bugün'de ve adım 6'da; Ş10 Ek 5 ve design-dna'da magenta "eylem ve marka işaretleri; düz metin ve kart zemininde yok". Öneriler: `--sol-ink: var(--lp-label)`, adım 6 vitest'e `architecture`, Ek 4 yerine geçen maddeler (4) lime.
 - **Sürüm 7 (2026-11-27):** hat sonu reviewer bulguları için adım 7 (Hat sonu düzeltmesi bölümü). İstisna kapsamı TL kararıyla adım 6 ve 7'ye genişledi (`docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`). Adım 0–6 ve tasarım değişmez.
+- **Sürüm 8 (2026-11-27):** Ş11 (5. tur): TL'ye gösterilen seçenek metninin kapsamadığı iki kalem (lime token, yinelenen test satırı) adım 7'den çıkarılıp İleride'ye yazıldı. Adım 7'nin geri kalanı aynen.
