@@ -16,12 +16,14 @@ from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
 
 
-async def subscriber_ids(s: AsyncSession, tenant_id: UUID, event: str) -> list[UUID]:
-    """Olaya abone etkin adresler (oluşturma sırasıyla); açık oturumda — `PgWebhooks` ve olay tüketicisi (ADR-100)."""
-    rows = await s.execute(text("""
+async def subscriber_ids(s: AsyncSession, tenant_id: UUID, event: str, *, lock: bool = False) -> list[UUID]:
+    """Olaya abone etkin adresler (oluşturma sırasıyla); açık oturumda — `PgWebhooks` ve olay tüketicisi (ADR-100).
+    `lock`: satırlar transaction sonuna dek silinmeye karşı kilitli (`FOR KEY SHARE`); aynı transaction'da teslim kaydı
+    açan tüketici için — seçimden sonra silinen adres yabancı anahtar hatasıyla bütün teslimleri düşürmesin."""
+    rows = await s.execute(text(f"""
         SELECT id FROM tenant_webhooks
-         WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at"""),
-        {"t": tenant_id, "e": event})
+         WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at
+         {"FOR KEY SHARE" if lock else ""}"""), {"t": tenant_id, "e": event})
     return [r.id for r in rows]
 
 

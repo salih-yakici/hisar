@@ -7,6 +7,8 @@ sorgu serbest, port serbest, en çok 500 karakter; kullanıcı bilgisi, parça y
 from __future__ import annotations
 
 import secrets
+from collections.abc import Mapping
+from types import MappingProxyType
 
 from hisar_core.errors import AppError
 from hisar_core.urls import UrlPolicy
@@ -16,19 +18,21 @@ EVENTS = ("run.requires_action", "run.completed", "run.failed", CALL_OUTCOME_EVE
 URL_POLICY = UrlPolicy(allow_query=True, ports=None, max_length=500)
 
 
-# Deneme teslimi (K9, GS): olay başına sahte gövde verisi — içeriksiz, `test: true`
-TEST_DATA: dict[str, dict[str, object]] = {
+# Deneme teslimi (K9, GS): olay başına sahte gövde verisi — içeriksiz, `test: true`. Her olayın satırı olmalı
+# (birim testi `set(TEST_DATA) == set(EVENTS)`); salt okunur
+TEST_DATA: Mapping[str, Mapping[str, object]] = MappingProxyType({
     "run.requires_action": {"run_id": "test", "status": "requires_action", "model": "assistant:deneme",
                             "tool": "deneme_araci", "test": True},
     "run.completed": {"run_id": "test", "status": "completed", "model": "assistant:deneme", "test": True},
     "run.failed": {"run_id": "test", "status": "failed", "model": "assistant:deneme", "error": "deneme", "test": True},
     CALL_OUTCOME_EVENT: {"call_id": "test", "test": True},
-}
+})
 
 
-def test_event(events: tuple[str, ...]) -> str:
-    """Denemenin olayı: adresin abone olduğu ilk olay (kayıtlı sırayla); liste boşsa (olamaz) `run.completed`."""
-    return next((e for e in events if e in TEST_DATA), "run.completed")
+def trial_event(events: tuple[str, ...]) -> str:
+    """Denemenin olayı: adresin abone olduğu ilk olay (kayıtlı sırayla). Olay listesi `clean_events` ve CHECK ile en az
+    bir bilinen olay; eşleşme yoksa hata (abone olmadığı olay sessizce gönderilmez)."""
+    return next(e for e in events if e in TEST_DATA)
 
 
 def secret_context(webhook_id: object) -> str:

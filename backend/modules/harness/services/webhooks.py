@@ -23,7 +23,7 @@ from modules.harness.domain.webhook import (
     clean_events,
     new_secret,
     secret_context,
-    test_event,
+    trial_event,
 )
 from modules.harness.ports import HarnessScope
 
@@ -93,9 +93,9 @@ class WebhooksService:
             webhook = _found(await uow.webhooks.get(webhook_id))
             if webhook.status != WebhookStatus.ACTIVE:
                 raise AppError("webhook_suspended", 409, "Adres askıda; önce etkinleştir")
-            event = test_event(webhook.events)
+            event = trial_event(webhook.events)
             payload = {"id": f"evt_{uuid.uuid4().hex}", "type": event, "created": int(time.time()),
-                       "data": TEST_DATA[event]}
+                       "data": dict(TEST_DATA[event])}
             delivery_id = await uow.webhooks.add_delivery(webhook_id, event, payload)
             await uow.jobs.enqueue(webhook_job(actor.tenant_id, delivery_id))   # kayıtla aynı transaction (H17)
         async with self._scope(actor.tenant_id) as uow:

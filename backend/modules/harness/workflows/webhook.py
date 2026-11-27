@@ -35,9 +35,12 @@ async def _open_call_outcome(tenant_id: str, call_id: str) -> int:
     s, tenant = datasource.session(), UUID(tenant_id)
     source = webhook.call_outcome_source(call_id)
     payload = webhook.source_payload(CALL_OUTCOME_EVENT, source, {"call_id": call_id})
-    jobs = DbosJobs(s, _jobs["client"])
+    client = _jobs.get("client")
+    if client is None:
+        raise RuntimeError("webhook-worker: teslim işi istemcisi kurulmadı (WebhookWorkflows)")
+    jobs = DbosJobs(s, client)
     opened = 0
-    for webhook_id in await subscriber_ids(s, tenant, CALL_OUTCOME_EVENT):
+    for webhook_id in await subscriber_ids(s, tenant, CALL_OUTCOME_EVENT, lock=True):
         if await insert_delivery(s, jobs, tenant, webhook_id, CALL_OUTCOME_EVENT, payload, source) is not None:
             opened += 1
     return opened

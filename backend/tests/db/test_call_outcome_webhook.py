@@ -105,7 +105,8 @@ async def test_call_outcome_is_delivered_once_without_content(app_engine, client
             async with tenant_session(sessions, acme) as s:
                 did = (await s.execute(text("SELECT id FROM webhook_deliveries WHERE tenant_id = :t AND webhook_id = :w"),
                                        {"t": acme, "w": subscribed})).scalar_one()
-            assert await _result(f"wh:{did}") == "delivered"
+            assert await _result(f"wh:{did}") == "delivered"            # teslim işi kayıtla aynı transaction'da
+            assert len(sender.sent) == 1
 
         rows = await _deliveries(sessions, acme, subscribed)
         assert len(rows) == 1
@@ -159,3 +160,25 @@ async def test_migration_0113_round_trip(migrated, owner_engine, tenants):
         _alembic(migrated, "upgrade", "head")
         async with tenant_session(sessions, acme) as s:
             await s.execute(text("DELETE FROM tenant_webhooks WHERE id IN (:a, :b)"), {"a": only, "b": mixed})
+
+
+async def test_locked_subscribers_cannot_be_deleted_mid_transaction(app_engine, tenants):
+    """Tüketici abone adresleri `FOR KEY SHARE` ile okur: seçimden sonra adres silinemez (silme bekler), teslim kaydı
+    yabancı anahtar hatasına düşüp öteki abonelerin teslimini de geri almaz (2c inceleme YÜKSEK 1)."""
+    from sqlalchemy.exc import DBAPIError
+
+    from modules.harness.adapters.pg_webhooks import subscriber_ids
+    acme = tenants["acme"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    hook = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
+    try:
+        async with tenant_session(sessions, acme) as reader:
+            assert hook in await subscriber_ids(reader, acme, "voice.call.outcome_recorded", lock=True)
+            with pytest.raises(DBAPIError):                   # silme kilidi bekler; kısa sürede vazgeçer
+                async with tenant_session(sessions, acme) as deleter:
+                    await deleter.execute(text("SET LOCAL lock_timeout = '200ms'"))
+                    await deleter.execute(text("DELETE FROM tenant_webhooks WHERE tenant_id = :t AND id = :w"),
+                                          {"t": acme, "w": hook})
+    finally:
+        await _drop(sessions, acme, hook)
+
