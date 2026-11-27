@@ -36,6 +36,8 @@ const EVENT_LABEL = enumMap(webhookInEventsValues)<string>({
   "run.requires_action": k("Onay bekliyor"),
   "run.completed": k("Tamamlandı"),
   "run.failed": k("Başarısız"),
+  // Görüşme sonucu (ADR-100): arka uç olayı eklenince listede görünür; fazla anahtarı enumMap süzer
+  "voice.call.outcome_recorded": k("Görüşme sonucu kaydedildi"),
 })
 
 const DELIVERY = enumMap(deliveryStatusValues)<{ label: string; tone: StatusTone }>({
