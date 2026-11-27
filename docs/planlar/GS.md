@@ -1,6 +1,6 @@
 # GS — Görüşme sonucu şeması: asistanın topladığı veriyi şemaya göre kaydetme ve dışarı verme
 
-**Durum: sürüm 10 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K15, K16, K17); denetmen 10. tur bekliyor.** Sürüm 10 yalnızca 9. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-9.md`, ŞARTLI UYGUN: bulgu 1–7). Sürüm 9 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K12 "Asistan seçili, alan başına sütun (Önerilen)", K13 "Ses kartının altında (Önerilen)"). Sürüm 9 yalnızca Faz 2'yi ayrıntılandırır (TL: "Faz 2 planına geç"); Faz 1 (adım 0–3c) main'de (PR #8, b2d32d5f; teslim kapısı UYGUN `docs/denetim/2026-11-27-gs-teslim-faz1-2.md`). Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 8. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-8.md`). Sürüm 8 yalnızca 7. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-7.md`, ŞARTLI UYGUN: şart 1–2, adım 3c). Sürüm 7 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K11 "Borcu da çözerek tamamla"). Security 3b deseni onayı `docs/denetim/2026-11-27-gs-security-veto-2.md` (veto yok); public-api-engineer şart 4 yeniden onayı `docs/denetim/2026-11-27-gs-dis-sozlesme-api-3.md` (VAR; docs/03 cümlesi o kayıttaki metinle). Sürüm 7 6. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-6.md`, ŞARTLI UYGUN: şart 1–2, bulgu 3–4). Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 6 security veto turunun şartlarını (`docs/denetim/2026-11-27-gs-security-veto.md`, ŞARTLI: şart 1–3) ve adım 3 uygulamasında çıkan dosyaları işler; adım 0–2e uygulandı. Sürüm 5 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 5. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-5.md`). Sürüm 4 TL onaylı ("Onayla (Önerilen)"; K9 "Abone olduğu olayı göndersin (Önerilen)"); 4. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-4.md`, şartlar 1–2). Sürüm 5 yalnızca bu şartları işler. Sürüm 3 TL onaylı ("Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-3.md`); adım 0, 1, 1b, 2a, 2b, 2c uygulandı. Sürüm 4 uygulamada çıkan dört eksiği işler (TL: "Plana ekle, sürüm 4 (Önerilen)"): maske paketinin voice-worker'a bağlanması, göç numaraları, deneme teslimi (K9), dış olay adı onayı; 2c hedefli reviewer'ının "Denetmene" notları. Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
+**Durum: sürüm 11 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 11. tur bekliyor.** Sürüm 11 yalnızca 10. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-10.md`, ŞARTLI UYGUN: bulgu 1–5). Sürüm 10 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K15, K16, K17). Sürüm 10 yalnızca 9. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-9.md`, ŞARTLI UYGUN: bulgu 1–7). Sürüm 9 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K12 "Asistan seçili, alan başına sütun (Önerilen)", K13 "Ses kartının altında (Önerilen)"). Sürüm 9 yalnızca Faz 2'yi ayrıntılandırır (TL: "Faz 2 planına geç"); Faz 1 (adım 0–3c) main'de (PR #8, b2d32d5f; teslim kapısı UYGUN `docs/denetim/2026-11-27-gs-teslim-faz1-2.md`). Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 8. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-8.md`). Sürüm 8 yalnızca 7. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-7.md`, ŞARTLI UYGUN: şart 1–2, adım 3c). Sürüm 7 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K11 "Borcu da çözerek tamamla"). Security 3b deseni onayı `docs/denetim/2026-11-27-gs-security-veto-2.md` (veto yok); public-api-engineer şart 4 yeniden onayı `docs/denetim/2026-11-27-gs-dis-sozlesme-api-3.md` (VAR; docs/03 cümlesi o kayıttaki metinle). Sürüm 7 6. turun şartlarını işler (`docs/denetim/2026-11-27-gs-tasarim-6.md`, ŞARTLI UYGUN: şart 1–2, bulgu 3–4). Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"). Sürüm 6 security veto turunun şartlarını (`docs/denetim/2026-11-27-gs-security-veto.md`, ŞARTLI: şart 1–3) ve adım 3 uygulamasında çıkan dosyaları işler; adım 0–2e uygulandı. Sürüm 5 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 5. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-5.md`). Sürüm 4 TL onaylı ("Onayla (Önerilen)"; K9 "Abone olduğu olayı göndersin (Önerilen)"); 4. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-4.md`, şartlar 1–2). Sürüm 5 yalnızca bu şartları işler. Sürüm 3 TL onaylı ("Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-3.md`); adım 0, 1, 1b, 2a, 2b, 2c uygulandı. Sürüm 4 uygulamada çıkan dört eksiği işler (TL: "Plana ekle, sürüm 4 (Önerilen)"): maske paketinin voice-worker'a bağlanması, göç numaraları, deneme teslimi (K9), dış olay adı onayı; 2c hedefli reviewer'ının "Denetmene" notları. Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
 bir yere store etmek lazım … Yarın başka bir senaryo geldiğinde memnuniyet gibi bunu da kaydedebilmek lazım"; tasarım
 sayfası (https://claude.ai/artifact/XGEvxKNJHd2kxJfHpKpWPo) için TL: "görüşme şeması uygundur. Postgre Jsonb ile
 planla yapalım. Yalnız burada bu sonucu kaydetmek istediğimizde kullanalım, her yazışmayı buraya yazmasını istemiyorum.
@@ -174,24 +174,31 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
   route `/{call_id}`'den önce tanımlı — yoksa `outcomes.csv` UUID doğrulamasında 422'ye düşer). `assistant` zorunlu (K12,
   yoksa 422). Gün süzgeci **görüşme tarihi** `voice_calls.created_at` üzerinde, kurum saat diliminde (liste emsali);
   aralık listeyle aynı kural (`_range`, `RANGE_MAX_DAYS` = 366, varsayılan son 30 gün; aşarsa 422).
-  - Sözleşme yöntemleri (`CallInsights`): `outcome_schemas(tenant_id, assistant, start, end, timezone) ->
-    list[dict]` (dönemdeki görüşmelerin `voice_calls.outcome_schema` anlık görüntüleri, sürüme göre yeniden eskiye;
-    saklama süresinde silinmeyen sütun) ve `outcome_rows(tenant_id, assistant, start, end, timezone, after: Position |
-    None, limit) -> list[StoredOutcome]` (anahtar kümeli, `(voice_calls.created_at, call_id)` sırası). Her çağrı kendi kısa
-    transaction'ında (Faz 1 `PgCallOutcomes.page` deseni); uzun transaction ya da bağlantı tutma yok.
-  - Sütun kuralı saf domain'de: `domain/call_outcome.py` `csv_columns(schemas) -> list[str]` (en yeni sürümün alan
-    sırası, eskide olup yenide olmayanlar sona; tekrar yok) ve `csv_row(outcome, columns) -> list[str]`. Router yalnızca
-    çağırır ve akışı yazar (§4, 3c dersi).
-  - Biçim ürünün tek CSV biçimiyle aynı (`frontend/src/lib/csv.ts`, DZ3): `;` ayraç, CRLF, UTF-8 BOM; formül kaçışı
-    yalnızca metin hücresinde (`= + - @ \t \r` başlayan; sayılar kaçışsız — `domain/batches.py` `_cell` negatif sayıyı
-    bozuyor, emsal alınmaz). Sütunlar: `call_id`, `tarih`, `asistan_surumu`, her alan için değer ve `<alan>_durum`.
-  - `StreamingResponse` parça parça (`limit` = sabit parça boyu, adlı sabit); denetim kaydı `voice.call_outcomes_exported`
-    akış başlamadan, ilk okumayla aynı transaction'da (kim, asistan, başlangıç, bitiş; sayı yok — sayı akış bitince
-    bilinir; istemci koparsa da dışa aktarım kayıtlı). Değer yok (§7.7).
+  - Sözleşme yöntemleri (`CallInsights`; sözleşme yalnızca stdlib / `hisar_core` / öteki sözleşmeleri import eder —
+    `test_modules`): `outcome_schemas(tenant_id, assistant, start, end, timezone, viewer) -> list[OutcomeSchema]`
+    (studio sözleşme tipi; dönemdeki görüşmelerin `voice_calls.outcome_schema` anlık görüntüleri, sürüme göre yeniden
+    eskiye; akıştan önce **bir kez** çağrılır ve aynı transaction'da `voice.call_outcomes_exported` denetim kaydını yazar:
+    `detail = {by: viewer, assistant, start, end}`, `viewer` = `principal.subject`, görüşme detayının `get(..., viewer)`
+    emsali) ve `outcome_rows(tenant_id, assistant, start, end, timezone, after: OutcomePosition | None, limit) ->
+    list[StoredOutcome]` (kayıt yazmaz; anahtar kümeli, `(voice_calls.created_at, call_id)` sırası). `StoredOutcome` ve
+    `OutcomePosition = tuple[datetime, UUID]` sözleşmede (`contract/calls.py`); `domain/call_outcome.py` ve Faz 1
+    `adapters/pg_call_outcomes.py` oradan import eder (bayrak parametresi yok, §4.2.4). Her çağrı kendi kısa
+    transaction'ında (Faz 1 `PgCallOutcomes.page` deseni); parçalar arasında gelen yeni sonuç sırada sonda görünür ya da
+    dışarıda kalır — docs/03'e bir cümle.
+  - Sütun ve hücre kuralı saf domain'de: `csv_columns(schemas: list[OutcomeSchema]) -> list[str]` (en yeni sürümün alan
+    sırası, eskide olup yenide olmayanlar sona; tekrar yok), `csv_row(outcome, columns) -> list[str | int | float | None]`
+    (tipli hücre; durum sütunları metin) ve `csv_cell(value) -> str` (tek hücre kuralı). Satır üretimi ve sayfa döngüsü
+    `services/call_outcomes.py` `CallOutcomeExport.lines(...)` (async iterator); router yalnızca `StreamingResponse`'a
+    verir (§4, 3c dersi).
+  - Biçim ürünün tek CSV biçimiyle aynı (`frontend/src/lib/csv.ts`, DZ3 B6): `;` ayraç, CRLF, UTF-8 BOM; sayı hücresi
+    kaçışsız ve ondalık ayracı virgül; formül kaçışı (`'` ön eki) yalnızca metin hücresinde (`= + - @ \t \r` başlayan);
+    `;`, `"` ya da satır sonu içeren metin tırnaklı. Sütunlar: `call_id`, `tarih`, `asistan_surumu`, her alan için değer
+    ve `<alan>_durum`. `domain/batches.py` `_cell` emsal alınmaz (negatif sayıyı bozar).
+  - `StreamingResponse` parça parça (`limit` = adlı sabit parça boyu); denetim kaydı akıştan önce `outcome_schemas`'ta
+    (sayı yok — akış bitince bilinir; istemci koparsa da dışa aktarım kayıtlı). Değer yok (§7.7).
 - docs/03 portal bölümü (Analitik › Sesli görüşmeler): detayda `outcome`, CSV ucu; docs/02 voice denetim satırına
   `voice.call_outcomes_exported`. Dış sözleşme değişmez (portal iç ucu; public-api-engineer onayı gerekmez).
-- Detay `outcome` sözleşmede ayrı tip `CallOutcomeView` (sözleşme domain'i import edemez); şema alanı `T | None = None`
-  (ADR-098 ek 2).
+- Detay `outcome` sözleşmedeki `StoredOutcome` (domain'den taşındı); portal şema alanı `T | None = None` (ADR-098 ek 2).
 
 ### 5b. Portal yüzeyi
 - **Düzenleyici (K13):** asistan sihirbazı › Yetenekler › ses kanalı kartının altında "Görüşme sonucu" kartı, yalnızca
@@ -202,9 +209,10 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
   (alan adı deseni, tekil, 1–20, türe göre kural); alan listesi react-hook-form `useFieldArray` (emsal
   `features/mcp/components/tool-rules/rule-editor.tsx`), alan satırı ayrı bileşen. Sunucu 422'si **formun altında**
   (`root`; K16 — studio `_fail` alan yolu taşımıyor, aynı kurallar tarayıcıda denetlendiği için nadir). Kurumda görüşme
-  analizi kapalıysa kartta uyarı (K3): "Analiz kapalı; sonuç kaydedilmez" — `TenantLimitsOut.voice_call_analysis`
-  adıyla sözleşmeye eklenir (platform-engineer, gen:api), `lib/tenant-limits/defaults.ts`'e varsayılan 1 (yüklenirken
-  uyarı gösterilmez). Ses kanalı kapatılınca kart gizlenir, tanımdaki `outcome` korunur (ses kanalı yokken bilet
+  analizi kapalıysa kartta uyarı (K3): "Analiz kapalı; sonuç kaydedilmez" — `TenantLimitsOut.voice_call_analysis: int`
+  adıyla (mevcut adlı alanlarla aynı zorunlu desen; platform-engineer), gen:api ve `lib/tenant-limits/defaults.ts`'e
+  varsayılan 1 (yüklenirken uyarı gösterilmez) **aynı 5b commit'inde** — üretilen tipte zorunlu alan `TENANT_LIMITS_DEFAULT`
+  eksikse TS2741 verir; ölçüt: 5b commit'inde `npx tsc -b --noEmit` yeşil. Ses kanalı kapatılınca kart gizlenir, tanımdaki `outcome` korunur (ses kanalı yokken bilet
   açılmadığından kayıt da olmaz).
 - **Detay bölümü:** görüşme detayında "Görüşme sonucu": alan, değer, durum rozeti (`StatusTone`), geçersizde neden,
   tur bağlantısı dökümde ilgili tura kaydırır (saklama süresi dolmuş görüşmede döküm yok, bağlantı gizlenir — kontrol
@@ -215,27 +223,43 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
 - Çeviriler (`locales/en`), docs/10; tarayıcıda doğrulama (1440 ve 390 genişlik, dört durum, klavye).
 
 ### 6a. Ölçüm seti (K7, ai-quality)
-- **Set (K15):** `evals/voice_outcome/cases.yaml` ai-quality alt ajanı yazar (bağımsızlık: analiz kodunu ana oturum
+- **Set (K15):** `evals/voice_outcome/cases.json` ai-quality alt ajanı yazar (bağımsızlık: analiz kodunu ana oturum
   yazdı); beklenen değerleri TL onaylar (SME set onayı, §11) — kayıt `docs/denetim/`. Memnuniyet şablonunun şeması için 10
   döküm (Türkçe; kabul, ret, yarım cevap, göreli tarih "haftaya cuma", sözel sayı, kişisel veri içeren neden, aralık dışı
   puan) + beklenen değer ve durum.
-- **Ölçüm yolu (K17, gerçek yol uçtan uca):** `run_outcome.py` backend modülü import etmez (bileşen katmanı kuralı,
-  `test_architecture.py` `BASELINE_EVALS_IMPORTS` boş kalır); yalnızca httpx + stdlib. `make eval-voice-outcome`
-  `eval-setup` emsaliyle voice-service konteynerinde koşar (`$(COMPOSE) exec -T voice-service python -` ; set stdin'den):
-  her döküm için iç uca `POST /internal/voice/calls` (gövdede `transcript`, şablonun `outcome` şeması ve sürüm; anahtar
-  `EVAL_API_KEY` — kurumun ölçüm anahtarı, `make eval-setup`; iç uç `api_key` bağımlılığıyla kurum anahtarını kabul
-  eder ve 204 döner, görüşme kimliği dönmez), voice-worker gerçekten analiz eder. Her döküm ayrı asistan kısa adıyla
-  gönderilir (`eval-outcome-<koşu>-<n>`); sonuç `GET /v1/audio/calls/outcomes?assistant=<ad>&since=<koşu başı>` ile
-  okunur (yoksa bekleyerek, üst süreyle; süre dolarsa döküm "sonuç yok" sayılır). İç ve dış uç değişmez. Alan doğruluğu (değer), durum
-  doğruluğu, göreli tarih doğruluğu ayrı; rapor `evals/reports/<tarih>-voice-outcome.md`. CI'da koşmaz
-  (`test_evals_import` yalnızca import). Eşik K7: sunucuda güçlü modelle, sonuç TL'ye; eşik gelene dek şablon
-  doğrulanmış değil.
+- **Ölçülen kesit (K17):** iç kayıt ucu → voice-worker analizi → dış okuma; bilet ve voice-agent ölçülmez (şema gövdeyle
+  verilir) — rapor bunu açıkça yazar.
+- **Mekanizma:** `evals/voice_outcome/run_outcome.py` ana makinede `$(EVAL_PY)` ile koşar (öteki ölçümler gibi; backend
+  import etmez, `test_architecture` evals tabanı boş kalır). Anahtar `EVAL_API_KEY` `run_eval.py` emsaliyle okunur
+  (`infra/.env`, ekrana basılmaz). voice-service'in portu dışarı açık olmadığından istemci kodu konteynerde koşar:
+  betik `docker compose exec -T voice-service python -c <istemci>` çağırır — `<istemci>` betikteki sabit kod (httpx +
+  stdlib; imajda var), **anahtar ve set stdin'den JSON olarak** geçer (komut satırında, ortamda ya da logda sır yok,
+  §7.4; konteynerde dosya yazılmaz, `read_only` + `/tmp` tmpfs sorun değil). `make eval-voice-outcome` bu betiği çağırır
+  (`infra/Makefile`, devops; `TL istisnası:`).
+- **Gövde:** iç uca `POST /internal/voice/calls` — `parse_summary`'nin zorunlu alanları (`assistant`, `duration_s`,
+  `turns`, `end_reason`) + `transcript` + `outcome` (şema) + `assistant_version`; iç uç `api_key` ile kurum anahtarını
+  kabul eder, 204 döner, kimlik dönmez. Her döküm ayrı asistan kısa adıyla (`eval-outcome-<koşu>-<n>`); sonuç
+  `GET /v1/audio/calls/outcomes?assistant=<ad>&since=<koşu başı>` ile okunur (yoksa bekleyerek, üst süreyle). İç ve dış
+  uç değişmez.
+- **Set biçimi ve şema kaynağı:** `cases.json` (stdlib `json`; YAML değil). Şema setin içinde (`schema`), 6b şablonu aynı
+  şemayı taşır — 6b'nin yükleme testi şablonun `outcome`'unun `cases.json`'daki şemayla aynı olduğunu ölçer (sıra 6a → 6b
+  korunur). Göreli tarih beklenen değeri göreli yazılır (ör. `{"relative": "next_weekday", "weekday": "friday"}`); betik
+  koşu gününden kurum saat diliminde (`EVAL_TIMEZONE`, varsayılan kurumun dilimi `Europe/Istanbul`) somut tarihe çevirir
+  — analizde gün kayıt anıdır (`call_service.py` `pending.call_at`).
+- **Ön koşullar:** ölçüm kurumunda `voice_call_analysis` açık, kurulumda `VOICE_BATCH_KEY_SECRET` (ya da kasa transit
+  anahtarı) var; yoksa `CallRecorder` analizi kuyruğa koymaz. Betik ilk dökümde sonuç gelmezse "analiz kapalı ya da
+  anahtar kutusu yok" diye durur (sessiz "sonuç yok" yok). Ölçüm ayrı ölçüm kurumunda koşar (`make eval-setup`
+  kurumu); kurumun webhook'u ve analitiği bu kayıtları görür — README'de.
+- Alan doğruluğu (değer), durum doğruluğu, göreli tarih doğruluğu ayrı; rapor `evals/reports/<tarih>-voice-outcome.md`.
+  CI'da koşmaz (`test_evals_import` yalnızca import). Eşik K7: sunucuda güçlü modelle, sonuç TL'ye; eşik gelene dek
+  şablon doğrulanmış değil.
 
 ### 6b. Memnuniyet şablonu
 - `catalog/satisfaction-survey.yaml`: ses kanalı (karşılama, kısa sorular), kontrol listesi, sonuç şeması (anket onayı
   seçim + kayıt koşulu, genel puan 1–10, puan nedeni metin, tekrar aranma evet/hayır, uygun gün tarih), `verified:
   false`. `Definition.from_dict` ses ve sonuç şemasını zaten okuyor (şablon kuralı `parse_template` değişmez); yükleme
-  testi şablonun geçerli olduğunu ve sonuç şemasının `validated()`'dan geçtiğini ölçer.
+  testi şablonun geçerli olduğunu, sonuç şemasının `validated()`'dan geçtiğini ve `evals/voice_outcome/cases.json`
+  şemasıyla aynı olduğunu ölçer.
 
 ## Hazır çözüm notu (§6)
 Postgres JSONB, DBOS outbox (`Events.publish`), mevcut webhook altyapısı (imza, yeniden deneme, askı), mevcut analiz
@@ -284,9 +308,9 @@ Faz 2 (yüzey; sürüm 9 — ayrıntı "Faz 2 ayrıntısı" bölümünde):
 | Adım | İş | Dosyalar | Sahip |
 |---|---|---|---|
 | 4 | voice port paketi (davranışsız bölünme; 400 satır sınırı, §4 M6) | `modules/voice/ports.py` → `modules/voice/ports/{__init__.py,core.py,calls.py}` (dışa açık adlar `__init__`'ten aynı; import eden dosyalar değişmez). Kural dosyası ve taban değişmez: `test_architecture`, `test_type_checking` yalnızca koşulur (hiçbir taban `modules/voice/ports.py` yoluna başvurmuyor; pyright `modules/voice` dizin girdisiyle strict) | voice-engineer |
-| 5a | Detay ve CSV arka ucu | voice `contract/calls.py` (`CallDetail.outcome: CallOutcomeView \| None`, yeni sözleşme tipi `CallOutcomeView`; `CallInsights.outcome_rows` ve `outcome_schemas`), `adapters/pg_call_insights.py` (detayda sonuç tek ifadede; CSV parçaları), `domain/call_outcome.py` (`csv_columns`, `csv_row`, hücre kaçışı), `apps/portal_api/api/voice/calls.py` (detay şeması `outcome: ... \| None = None`, `GET /voice/calls/outcomes.csv` — `/{call_id}`'den önce tanımlı), `frontend/src/lib/{openapi.json,api-types.gen.ts}` (gen:api, Bağlı dosya), testler, docs/02 (denetim eylemi), docs/03 portal bölümü | voice-engineer; `apps/portal_api/api/platform/access_map.py` → platform-engineer |
+| 5a | Detay ve CSV arka ucu | voice `contract/calls.py` (`StoredOutcome` ve `OutcomePosition` domain'den sözleşmeye taşınır — domain ve Faz 1 adaptörü oradan kullanır; `CallDetail.outcome: StoredOutcome \| None`; `CallInsights.outcome_schemas` ve `outcome_rows`), `adapters/pg_call_insights.py` (detayda sonuç tek ifadede; CSV parçaları), `domain/call_outcome.py` (`csv_columns`, `csv_row` tipli hücre, `csv_cell` tek hücre kuralı), `services/call_outcomes.py` (`CallOutcomeExport.lines()` — sayfa döngüsü ve satır üretimi; router yalnızca `StreamingResponse`), `apps/portal_api/api/voice/calls.py` (detay şeması `outcome: ... \| None = None`, `GET /voice/calls/outcomes.csv` — `/{call_id}`'den önce tanımlı), `frontend/src/lib/{openapi.json,api-types.gen.ts}` (gen:api, Bağlı dosya), testler, docs/02 (denetim eylemi), docs/03 portal bölümü | voice-engineer; `apps/portal_api/api/platform/access_map.py` → platform-engineer |
 | 5b | Portal yüzeyi | `features/assistants/components/wizard/outcome-card.tsx` (yeni: anahtar, alan listesi `useFieldArray`, kayıt koşulu, analiz kapalı uyarısı), `outcome-field-row.tsx` (yeni: türe göre kural düzenleyicisi; kart 400 satırı aşmasın), `features/assistants/{schemas.ts,wizard-values.ts}` (zod şeması, sunucu kuralıyla hizalı), `step-capabilities.tsx` (kartın yeri), `features/analytics/components/call-outcome.tsx` (yeni: detay bölümü), `call-detail.tsx` (bölümü yerleştirir), `calls-list.tsx` (CSV düğmesi), çeviriler (`locales/en`), testler, docs/10 | frontend-engineer; `backend/apps/portal_api/api/platform/schemas.py` (`TenantLimitsOut.voice_call_analysis` adıyla) ve `frontend/src/lib/tenant-limits/defaults.ts` → platform-engineer / frontend-engineer, gen:api |
-| 6a | Ölçüm seti (K7) | `evals/voice_outcome/` (yeni: `cases.yaml` — 10 döküm + beklenen değer ve durum; `run_outcome.py` — yalnızca httpx + stdlib, backend modülü import etmez; README), `infra/Makefile` `eval-voice-outcome` | set ve beklenen değerler: ai-quality (alt ajan yazar, K15); betik: ana oturum; Makefile → devops (`TL istisnası:` satırı, devops danışıldı); set onayı TL (SME, §11) |
+| 6a | Ölçüm seti (K7) | `evals/voice_outcome/` (yeni: `cases.json` — şema + 10 döküm + beklenen değer ve durum; `run_outcome.py` — ana makinede, backend import etmez; konteyner istemcisi httpx + stdlib, anahtar ve set stdin'den; README), `infra/Makefile` `eval-voice-outcome` | set ve beklenen değerler: ai-quality (alt ajan yazar, K15); betik: ana oturum; Makefile → devops (`TL istisnası:` satırı, devops danışıldı); set onayı TL (SME, §11) |
 | 6b | Memnuniyet şablonu | `catalog/satisfaction-survey.yaml` (yeni: ses kanalı + kontrol listesi + sonuç şeması + kayıt koşulu; `verified: false` — ölçüm sunucuda koşulup eşik TL'den gelene dek), şablon yükleme testi | platform-engineer; ai-quality onay / veto kaydı commit'ten önce |
 
 Sıra 0 → 1 → 1b → 2a → 2b → 2c → 2d (+2e aynı commit) → 1c → 3 → 3b → 3c (Faz 1, main'de). Faz 2: 4 → 5a → 5b → 6a → 6b (5a → 5b zincir: 5a commit'i 5b'den önce hedefli reviewer'dan geçer; 6a ve 6b ai-quality onay / veto kaydından sonra commit'lenir). Her adım ayrı commit, hedefli test; sahipler arası zincirde (2b → 2c → 2d)
@@ -316,8 +340,8 @@ kurar).
 - **Faz 2 arka uç:** port bölünmesi davranışsız (mevcut testler aynen); detayda `outcome` (var / yok / başka kurum
   404). CSV dört test (§13): mutlu yol (başlıklar, sürüm birleşimi, `;` / CRLF / BOM, metin kaçışı, negatif sayı
   kaçışsız, parçalı akış birden çok parça), 403 (izin yok), geçersiz girdi (asistan yok 422, aralık aşımı 422), çapraz
-  kiracı (başka kurumun asistan adıyla boş CSV, satır sızmaz); denetim kaydı değersiz ve akıştan önce; domain
-  `csv_columns` birim testi.
+  kiracı (başka kurumun asistan adıyla boş CSV, satır sızmaz); denetim kaydı değersiz, aktörlü ve akıştan önce; domain
+  `csv_columns` / `csv_row` / `csv_cell` birim testi (negatif sayı ve ondalık virgül, metin formül kaçışı, tırnak).
 - **Şablon:** yükleme testi (geçerli, sonuç şeması doğrulanır).
 - **Model:** 2d adımında yerel modelle null olabilen birleşim tipleri ve Türkçe `enum` değerleriyle katı şema denemesi.
 
@@ -405,3 +429,10 @@ kurar).
   bulgu 6 Faz 2 hazır çözüm notu; bulgu 7 CSV dört test. Öneriler: route sırası, CSV biçimi `lib/csv` ile aynı,
   `CallOutcomeView`, alan satırı bileşeni, docs/02 denetim satırı, purged'da tur bağlantısı, yol adı tutarlı, ses kanalı
   kapalıyken outcome korunur.
+- **Sürüm 11 (2026-11-27):** 10. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-10.md`): bulgu 1 `StoredOutcome`
+  ve `OutcomePosition` sözleşmeye, `outcome_schemas -> list[OutcomeSchema]`; bulgu 2 denetim kaydı `outcome_schemas`'ta,
+  `viewer` parametresi; bulgu 3 `voice_call_analysis: int` + `defaults.ts` + gen:api aynı 5b commit'inde (tsc yeşil);
+  bulgu 4 ölçüm betiği ana makinede, konteyner istemcisi `python -c`, anahtar ve set stdin'den JSON, `cases.json`,
+  şema setin içinde (6b testi eşitliği ölçer), göreli tarih göreli yazılır, ön koşul denetimi, ayrı ölçüm kurumu;
+  bulgu 5 tipli CSV hücresi, ondalık virgül. Öneriler: ölçülen kesit raporda, sayfa döngüsü serviste, parçalar arası
+  yeni satır notu.
