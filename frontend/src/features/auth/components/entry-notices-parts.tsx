@@ -40,7 +40,12 @@ export function RejectedNotice() {
         <Trans
           i18nKey="Şu an bu başvuruyu kabul edemiyoruz. Bilgileri düzeltip yeniden başvurabilir ya da <mail>bizimle iletişime geçebilirsin</mail>."
           components={{
-            mail: <a className="text-primary underline-offset-4 hover:underline" href="mailto:destek@hisar.local" />,
+            mail: (
+              <a
+                className="font-medium text-foreground underline underline-offset-4"
+                href="mailto:destek@hisar.local"
+              />
+            ),
           }}
         />
       </p>
@@ -58,7 +63,12 @@ export function SuspendedNotice({ tenantName }: { tenantName: string }) {
           i18nKey="{{name}} hesabı şu an etkin değil; API anahtarları çalışmıyor. Ayrıntı için kurum yöneticine ya da <mail>desteğe</mail> yaz."
           values={{ name: tenantName }}
           components={{
-            mail: <a className="text-primary underline-offset-4 hover:underline" href="mailto:destek@hisar.local" />,
+            mail: (
+              <a
+                className="font-medium text-foreground underline underline-offset-4"
+                href="mailto:destek@hisar.local"
+              />
+            ),
           }}
         />
       </p>

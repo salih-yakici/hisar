@@ -43,7 +43,7 @@ describe("karşılama: güvenlik yörüngesi (KT)", () => {
 })
 
 describe("karşılama: sektör kartları (KT)", () => {
-  it("altı ayrı kart, her biri sektör adı ve çözüm başlığıyla, kendi tonunda", () => {
+  it("altı ayrı kart, her biri sektör adı ve çözüm başlığıyla, tek tonda, sektörü ikon taşır", () => {
     const { container } = render(<SolutionsSection />)
     expect(container.querySelector("section#solutions")).toHaveClass("lp-tone-violet")
     const cards = [...container.querySelectorAll("li.lp-sol")]

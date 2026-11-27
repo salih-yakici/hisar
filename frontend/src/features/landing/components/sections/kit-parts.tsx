@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import type { Availability } from "@/features/landing/content"
 
-/** Karşılama alt bölümlerinin ortak parçaları (ADR-090): iris üst etiket, solan başlık, giriş metni, görünüme
+/** Karşılama alt bölümlerinin ortak parçaları (ADR-090): üst etiket (`--lp-label`, lime nokta), solan başlık, giriş metni, görünüme
  * girince yükselen sarmalayıcı (Motion, bir kez) ve "Yakında" / "Talep üzerine" rozeti. */
 export const EASE = [0.2, 0.7, 0.2, 1] as const
 
