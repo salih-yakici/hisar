@@ -2123,9 +2123,9 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   - **Deneme** (portaldaki "dene" düğmesi): adresin abone olduğu ilk olay, `data.test: true`, kimliği her denemede
     farklı; çalıştırma olaylarında `run_id: "test"`, görüşme sonucunda `call_id: "test"` (UUID değil). Alıcı 2xx ile
     karşılar, işlemez.
-  Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:
-  t=<unix>,v1=<hex>` — `v1 = HMAC-SHA256(sır, t + "." + ham gövde)`; doğrularken zamanı 5 dakika içinde tut ve sabit
-  zamanlı karşılaştır. 2xx dışı yanıt yeniden denenir (30 sn, 2, 8, 32 dk, ~2, ~8,5 sa; `webhook_retries`).
+  - Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:
+    t=<unix>,v1=<hex>` — `v1 = HMAC-SHA256(sır, t + "." + ham gövde)`; doğrularken zamanı 5 dakika içinde tut ve
+    sabit zamanlı karşılaştır. 2xx dışı yanıt yeniden denenir (30 sn, 2, 8, 32 dk, ~2, ~8,5 sa; `webhook_retries`).
 
 ```python
 import hashlib, hmac, time
