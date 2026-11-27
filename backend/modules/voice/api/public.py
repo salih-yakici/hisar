@@ -4,9 +4,13 @@ Traefik `api.*` altında yalnızca `/v1/audio/*` bu sürece gelir. Anahtar platf
 `whisper-1` / `tts-1` gönderir); kullanılan model `X-Hisar-Model` başlığında."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.datastructures import FormData, UploadFile
 
@@ -14,6 +18,7 @@ from hisar_core.errors import AppError, bind_tenant
 from hisar_core.headers import MODEL_HEADER
 from hisar_core.org_token import ORG_TOKEN_HEADER
 from modules.platform.contract import ApiKeyIdentity
+from modules.studio.contract import OutcomeStatus
 from modules.voice.contract import (
     DEFAULT_VOICE,
     Detection,
@@ -23,6 +28,9 @@ from modules.voice.contract import (
     VoiceGender,
     VoiceTag,
 )
+from modules.voice.domain.call_outcome import StoredOutcome
+from modules.voice.domain.watermark import actor
+from modules.voice.services.call_outcomes import CallOutcomeReader
 
 router = APIRouter(prefix="/v1/audio")
 MULTIPART_OVERHEAD = 64 * 1024
@@ -32,19 +40,38 @@ FILE_UPLOAD_OPENAPI = {"requestBody": {"required": True, "content": {"multipart/
 FORM_FIELDS = ("model", "language", "prompt", "response_format", "temperature", "timestamp_granularities[]")
 
 
-async def api_key(request: Request) -> ApiKeyIdentity:
+async def _authenticate(request: Request) -> ApiKeyIdentity:
     header = request.headers.get("authorization", "")
     if not header.lower().startswith("bearer ") or not header[7:].strip():
         raise AppError("not_authenticated", 401, "Authorization: Bearer <API anahtarı> gerekli")
-    identity = await request.app.state.api_keys.authenticate(header[7:].strip())
+    return await request.app.state.api_keys.authenticate(header[7:].strip())
+
+
+async def api_key(request: Request) -> ApiKeyIdentity:
+    identity = await _authenticate(request)
     if identity.needs_org_token:        # portal kullanıcısı (sesli görüşme): kişi Keycloak'ın belirtecinden (SG F2)
         identity = identity.bound_to(await request.app.state.org_tokens.verify(request.headers.get(ORG_TOKEN_HEADER)))
     bind_tenant(request, identity.tenant_id)
     return identity
 
 
+async def org_api_key(request: Request) -> ApiKeyIdentity:
+    """Yalnızca kurum API anahtarı (müşterinin API anahtarları sayfasında oluşturduğu; amaç taşımaz) — görüşme sonucu
+    uçları (GS K10, security şart 1). Amaçlı her iç anahtar (portal, gömme, görev, …) `forbidden`; ret kurum belirteci
+    doğrulamasından ve girdiden önce. Sıra: kimlik (401) → anahtar türü (403) → girdi (422) → sonuç (404 / 409)."""
+    identity = await _authenticate(request)
+    bind_tenant(request, identity.tenant_id)          # reddedilen denemenin isteği de kuruma bağlı loglansın
+    if identity.metadata.get("purpose"):
+        raise AppError("forbidden", 403, "Görüşme sonuçları yalnızca kurumun API anahtarıyla okunur")
+    return identity
+
+
 def speech(request: Request) -> Speech:
     return request.app.state.speech
+
+
+def call_outcomes(request: Request) -> CallOutcomeReader:
+    return request.app.state.call_outcomes
 
 
 class SpeechIn(BaseModel):
@@ -233,3 +260,48 @@ def _number(form: FormData, name: str) -> float | None:
         return float(value)
     except ValueError:
         raise AppError("validation_error", 422, f"{name} sayı olmalı") from None
+
+
+# --- görüşme sonucu (GS, ADR-100; docs/03 › Görüşme sonucu) ---
+class OutcomeFieldOut(BaseModel):
+    value: Any                                                    # alanın türünde; durum ok değilse null
+    status: OutcomeStatus
+    turn: int | None                                              # görüşme dökümündeki tur (0'dan)
+    reason: str | None                                            # yalnızca invalid'de; insan okuması için
+
+
+class CallOutcomeOut(BaseModel):
+    call_id: UUID
+    assistant: str
+    assistant_version: int | None
+    schema_name: str
+    created_at: datetime
+    outcome: dict[str, OutcomeFieldOut]
+
+
+class CallOutcomePage(BaseModel):
+    data: list[CallOutcomeOut]
+    next_cursor: str | None                                       # son sayfada null
+
+
+def outcome_out(o: StoredOutcome) -> CallOutcomeOut:
+    return CallOutcomeOut(call_id=o.call_id, assistant=o.assistant, assistant_version=o.assistant_version,
+                          schema_name=o.schema_name, created_at=o.created_at,
+                          outcome={k: OutcomeFieldOut(**v) for k, v in o.fields().items()})
+
+
+@router.get("/calls/outcomes", response_model=CallOutcomePage)
+async def list_outcomes(identity: ApiKeyIdentity = Depends(org_api_key),
+                        reader: CallOutcomeReader = Depends(call_outcomes),
+                        assistant: str | None = Query(None, min_length=1, max_length=64),
+                        since: AwareDatetime | None = None, until: AwareDatetime | None = None,
+                        limit: int | None = Query(None, ge=1), cursor: str | None = Query(None, max_length=200)):
+    page = await reader.page(identity.tenant_id, actor(identity), assistant=assistant, since=since, until=until,
+                             limit=limit, cursor=cursor)
+    return CallOutcomePage(data=[outcome_out(o) for o in page.data], next_cursor=page.next_cursor)
+
+
+@router.get("/calls/{call_id}/outcome", response_model=CallOutcomeOut)
+async def get_outcome(call_id: UUID, identity: ApiKeyIdentity = Depends(org_api_key),
+                      reader: CallOutcomeReader = Depends(call_outcomes)):
+    return outcome_out(await reader.get(identity.tenant_id, call_id, actor(identity)))

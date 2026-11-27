@@ -32,7 +32,7 @@ from modules.voice.contract import (
     VoiceStatus,
 )
 from modules.voice.domain.call_analysis import CallAnalysis
-from modules.voice.domain.call_outcome import CallOutcome
+from modules.voice.domain.call_outcome import CallOutcome, OutcomeAbsence, Position, StoredOutcome
 from modules.voice.domain.calls import CallSummary, Turn
 from modules.voice.domain.lexicon import CentralTerm
 
@@ -378,4 +378,15 @@ class CallLog(Protocol):
 
     async def purge_transcripts(self, tenant_id: UUID, older_than_days: int) -> int:
         """Süresi dolan görüşmelerin turları ve analiz metni silinir (üst veri, duygu ve puan kalır); sayı döner."""
+        ...
+
+
+class CallOutcomes(Protocol):
+    """Görüşme sonucu okuma (ADR-100, dış API): kurumun sonuçları; başarılı okuma denetim kaydı yazar."""
+
+    async def get(self, tenant_id: UUID, call_id: UUID, by: str) -> StoredOutcome | OutcomeAbsence: ...
+
+    async def page(self, tenant_id: UUID, by: str, *, assistant: str | None, since: datetime | None,
+                   until: datetime | None, after: Position | None, limit: int) -> tuple[list[StoredOutcome], bool]:
+        """En çok `limit` sonuç ve sonraki sayfa var mı."""
         ...

@@ -1356,7 +1356,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
 | `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
 | `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda); API anahtarlı çağrıda anahtarın kiracısı |
-| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı |
+| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı; `/v1/audio/calls/…/outcome(s)` kurum API anahtarı dışında bir anahtarla çağrıldı |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
 | `user_in_other_tenant` | 409 | Davet edilen kişi başka bir kiracının üyesi (ADR-015) |
@@ -1495,6 +1495,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `invalid_voice_state` | 409 | Ses kütüphanesi: işlem sesin durumuna uygun değil ya da durum bu arada değişti (ör. onaylı ses silinmez, önce geri çekilir) |
 | `four_eyes_required` | 409 | Ses kütüphanesi: sesi oluşturan yönetici onaylayamaz; başka bir owner/admin onaylar |
 | `voice_unavailable` | 409 | Seslendirme: kurum sesi onay bekliyor, askıda ya da geri çekildi; örnek kaydı yoksa da |
+| `call_outcome_not_found` | 404 | Görüşme sonucu (GS, ADR-100): görüşme ya da sonucu yok, başka kurumun, şemasız, kayıt koşulu tutmadı, analiz kapalı ya da başarısız, saklama süresi doldu (ayrım verilmez) |
+| `analysis_pending` | 409 | Görüşme sonucu (GS): şemalı görüşmenin analizi henüz bitmedi; sonra yeniden dene |
 | `voice_not_allowed` | 403 | Sesli görüşme: asistanın sesi (kurum sesi) kişinin gruplarına açık değil (YT3 K9); varsayılan sese düşülmez |
 | `voice_engine_unavailable` | 502 | TTS modelinin ses kayıt defterine (vLLM-Omni) ulaşılamadı |
 | `watermark_disabled` | 503 | Ses filigran servisi bu kurulumda tanımlı değil (`WATERMARK_URL`); ses filigransız verilmez (SES S4b) |
@@ -1728,7 +1730,7 @@ print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb
   `budget_exceeded`, `quota_exceeded` (429), `gateway_rejected` (400), `gateway_unavailable` (502),
   `speech_disabled` (503), `speech_unavailable` (502), `model_timeout` (504), `voice_unavailable` (409),
   `voice_engine_unavailable` (502), `watermark_disabled` (503), `watermark_unavailable` (502), `unreadable_audio`
-  (422; detect).
+  (422; detect), `call_outcome_not_found` (404), `analysis_pending` (409) (görüşme sonucu; aşağıda).
 
 ### Toplu transkripsiyon ve analiz (SES S5)
 
@@ -1765,6 +1767,61 @@ Portal işi kişi adına basılan 24 saatlik anahtarla (`CallKeys.batch_key`) y�
 Portal transkripti (`GET /api/voice/batches/{id}/items/{item}/transcript`) yalnızca `{text, duration, segments: [{id,
 start, end, text}]}` döner (`BatchTranscriptOut`); saklı nesnede olmayan `duration` / `segments` `null`, öteki alanlar
 düşer. Dış ucun `verbose_json` biçimi değişmez.
+
+### Görüşme sonucu (GS, ADR-100)
+
+Sonuç şeması açık asistanın sesli görüşmelerinden analizle çıkarılan, doğrulanmış ve maskeli değerler. Yalnızca kurumun API
+anahtarı kabul edilir (müşterinin portalda API anahtarları sayfasında oluşturduğu anahtar; K4, K10): anahtar kurumun
+bütün görüşme sonuçlarını okur. Portalın sohbet ve iş anahtarları, gömme oturumu ve otonom görev anahtarları gibi iç
+anahtarlar `forbidden` (403) alır; geçerli bir kurum belirteci eşlik etse de sonuç değişmez. Yeni sonuç webhook
+olayıyla duyurulur (`voice.call.outcome_recorded`, gövdede yalnızca `call_id`; Çalıştırmalar › Webhook), değerler bu
+uçlardan okunur. Onay: `docs/denetim/2026-11-27-gs-dis-sozlesme-api.md` (ekleri `-api-2.md`, `-api-3.md`).
+
+```
+GET /v1/audio/calls/{call_id}/outcome                                     → CallOutcome
+GET /v1/audio/calls/outcomes?assistant&since&until&limit&cursor           → CallOutcomePage
+CallOutcome = {call_id (UUID), assistant (kısa ad), assistant_version (tam sayı ≥ 1 | null), schema_name,
+               created_at (ISO 8601, saat farklı),
+               outcome: {<alan>: {value, status (ok | unanswered | invalid), turn (tam sayı | null), reason (metin | null)}}}
+CallOutcomePage = {data: [CallOutcome], next_cursor (metin | null)}
+```
+
+- `value` alanın türünde: `integer` sayı, `choice` seçeneklerden biri, `boolean`, `text` (kurumun koruma kurallarıyla
+  maskeli), `date` `YYYY-MM-DD`, `datetime` ISO 8601 (kurum saat dilimiyle), `money` JSON sayısı — para birimi yanıtta
+  yok, asistan şemasındaki `currency`'dendir (sayı biçimi kalıcıdır). Alanlar asistanın görüşme anındaki yayın
+  sürümünün şemasından (`assistant_version`, `schema_name`); şema sürümler arasında değişebilir.
+- Durum `ok` değilse `value` ve `turn` `null`. `reason` her alanda vardır, `invalid` dışında `null`; insan okuması
+  içindir, metni sözleşme değildir — makine kararı `status` ile verilir. `reason` reddedilen değeri taşımaz; yalnızca
+  kuralı söyler (ör. izin verilen aralık, tarih aralığı, mesai saatleri); `text` alanında reddedilen metnin içeriği değil
+  yalnızca uzunluğu ve sınırı görünür. Metin değişebilir; reddedilen değerin `reason`'da görünmemesi değişmez. `turn`
+  görüşme dökümündeki tur numarasıdır (0'dan, görüşme detayındaki döküm ve kontrol listesi `turn`'üyle aynı taban).
+- Liste eskiden yeniye (`created_at`, eşitlikte `call_id`). `since` dahil, `until` hariç; ikisi de saat dilimli ISO 8601
+  (saat dilimsiz değer 422, kurum ya da UTC varsayılmaz); `since > until` 422, `since == until` boş liste. `assistant`
+  kısa adla süzer. `limit` 1–`voice_outcomes_page_max` (varsayılan 50 ya da tavan küçükse tavan); dışında 422.
+- `next_cursor` her yanıtta vardır: sonraki sayfa varsa opak imleç, yoksa `null` (sonda boş sayfa dönmez). İmleç
+  yalnızca konumu taşır; `assistant` / `since` / `until` her istekte yeniden verilir, `limit` sayfalar arasında
+  değişebilir. Liste değişiklik akışı değildir: yeni sonuçların duyurusu webhook'tur; listeyle takip eden istemci son
+  gördüğü `created_at`'i `since` verir ve `call_id` ile tekilleştirir (işlem sırası yüzünden geç görünen satır olabilir).
+- Denetim kaydı: her okuma `voice.call_outcome_read` · `voice.call_outcomes_listed` (ayrıntıda anahtar takma adı ve
+  sayı; değer, `reason` ve süzgeç değeri yok).
+- Hata kodları: `not_authenticated`, `invalid_api_key` (401), `key_not_bound_to_tenant`, `tenant_not_active` (403),
+  `forbidden` (403 — kurum API anahtarı değil: portal, gömme ya da görev anahtarı; kurum belirtecine ve girdiye
+  bakılmadan), `call_outcome_not_found` (404 — görüşme yok, başka kurumun, şemasız, kayıt koşulu tutmadı, analiz kurumda kapalı ya da
+  başarısız, sonuç saklama süresi `voice_call_outcome_retention_days` dolup silindi; ayrım verilmez, aynı mesaj, kesin:
+  yeniden analiz yok; `call_id` UUID değilse 404 değil 422 `validation_error`), `analysis_pending` (409 — görüşme anında şeması açıktı, analizi henüz bitmedi; sonra yeniden
+  dene, istemci kendi zaman aşımını koyar), `validation_error` (422 — bozuk `call_id` biçimi, bozuk `cursor`, aralık
+  dışı `limit`, bozuk ya da saat dilimsiz tarih, `since > until`). Sıra: kimlik (401) → anahtar türü (403) → girdi
+  (422) → sonuç (404 / 409).
+
+Örnekler (sorgu dizgisinde `+` kodlanmazsa boşluk olur ve 422 döner — `%2B` yazın):
+
+```bash
+curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00" \
+  -H "Authorization: Bearer $HISAR_API_KEY"
+curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00&cursor=<next_cursor>" \
+  -H "Authorization: Bearer $HISAR_API_KEY"
+curl -s https://api.<alan>/v1/audio/calls/<call_id>/outcome -H "Authorization: Bearer $HISAR_API_KEY"
+```
 
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
 

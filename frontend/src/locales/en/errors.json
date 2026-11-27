@@ -256,5 +256,7 @@
   "Tarayıcı bu kurulumda kapalı. Açılması için operatöre başvur.": "The browser is off in this installation. Ask the operator to enable it.",
   "Tarayıcıya şu an ulaşılamıyor. Biraz bekleyip tekrar dene.": "The browser is unreachable right now. Wait a moment and try again.",
   "Adres genel internetten erişilebilir bir https adresi olmalı (iç ağ adresleri kullanılamaz).": "The address must be an https address reachable from the public internet (internal network addresses are not allowed).",
-  "Adresin alan adı çözülemedi. Adresi kontrol et.": "The address's domain name could not be resolved. Check the address."
+  "Adresin alan adı çözülemedi. Adresi kontrol et.": "The address's domain name could not be resolved. Check the address.",
+  "Bu görüşmenin kayıtlı bir sonucu yok. Görüşme kimliğini ve asistanın sonuç ayarını kontrol et.": "This call has no recorded outcome. Check the call ID and the assistant's outcome setting.",
+  "Görüşmenin analizi henüz bitmedi. Birkaç dakika sonra tekrar dene.": "The call analysis hasn't finished yet. Try again in a few minutes."
 }

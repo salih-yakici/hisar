@@ -31,6 +31,7 @@ from modules.platform.contract import GuardrailSettings, Pack, TenantGuardrailSe
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
+from modules.voice.adapters.pg_call_outcomes import PgCallOutcomes
 from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.adapters.pg_central_lexicon import PgCachedCentralLexicon
 from modules.voice.adapters.pg_lexicon import PgCachedLexicon, PgLexiconStore
@@ -41,6 +42,7 @@ from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
 from modules.voice.contract import CallOutcomeRecorded
 from modules.voice.services.batch_service import BatchService
+from modules.voice.services.call_outcomes import CallOutcomeReader
 from modules.voice.services.call_service import CallRecorder
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
@@ -137,6 +139,11 @@ def build_batches(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSes
         client.destroy()
     store = PgBatchStore(sessions, PgAuditLog, lambda s: DbosJobs(s, client))
     return BatchService(store, objects, limits, crypto, PgTenantTimezones(sessions)), [bucket.aclose, close_client]
+
+
+def build_call_outcomes(sessions: async_sessionmaker[AsyncSession], limits: TenantLimits) -> CallOutcomeReader:
+    """Görüşme sonucunun dış okuması (GS adım 3, ADR-100): okuma denetim kaydıyla."""
+    return CallOutcomeReader(PgCallOutcomes(sessions, PgAuditLog), limits)
 
 
 def build_calls(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession],

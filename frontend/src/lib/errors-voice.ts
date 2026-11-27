@@ -45,4 +45,8 @@ export const VOICE_ERRORS: Record<string, string> = {
   phrase_not_verified: k("Önce doğrulama cümlesini sesli oku."),
   voice_sample_invalid: k("Kayıt uygun değil. Süreye dikkat ederek yeniden kaydet."),
   voice_model_not_allowed: k("Kurumunun bu ses modeline erişimi yok. Operatörden model iznini güncellemesini iste."),
+  call_outcome_not_found: k(
+    "Bu görüşmenin kayıtlı bir sonucu yok. Görüşme kimliğini ve asistanın sonuç ayarını kontrol et."
+  ),
+  analysis_pending: k("Görüşmenin analizi henüz bitmedi. Birkaç dakika sonra tekrar dene."),
 }
