@@ -4987,3 +4987,41 @@ eşleme; değişmez kayda genel yeniden yazma izni (TL kararı olmadan); her de�
 sürüm başlığı (`Api-Version`) (bugün tek sürüm yaşıyor, istemci sayısı küçük).
 Geri dönüş: dış istemci sözleşmesi (SLA) birden fazla sürümün eşzamanlı yaşamasını isterse sürüm başlığı ya da yol
 sürümü için yeni ADR; eşanlamlı sürenin "bir sürüm" yetmediği bir müşteri kaydı olursa madde 4 süresi ADR ekiyle uzar.
+
+## ADR-100 — Görüşme sonucu şeması: seçimli, yayın sürümünde tanım, voice'ta JSONB, içeriksiz webhook ve okuma API'si (GS, 2026-11-27)
+
+Bağlam: Sesli asistanlar (memnuniyet anketi, tahsilat hatırlatma) görüşmede kurumun kaydetmek ve kendi sistemine
+aktarmak istediği veriyi topluyor. TL (2026-11-27): "sanal asistanların kaydettiği veriyi webhook ile ayrı bir yere store
+etmek lazım … Yarın başka bir senaryo geldiğinde memnuniyet gibi bunu da kaydedebilmek lazım"; tasarım sayfası için
+"görüşme şeması uygundur. Postgre Jsonb ile planla yapalım. Yalnız burada bu sonucu kaydetmek istediğimizde kullanalım,
+her yazışmayı buraya yazmasını istemiyorum. Bunu seçebilmemiz lazım." Plan `docs/planlar/GS.md` sürüm 3 (tasarım kapısı
+UYGUN, `docs/denetim/2026-11-27-gs-tasarim-3.md`); TL kararları K2 "Anahtar + koşul", K4 "Kurumun anahtarı yeter",
+K7 "Ölçüm sonda", K8 "Ayrı kısıt, 365 gün".
+Karar:
+1. **Tanım asistanda, kanaldan bağımsız:** sonuç şeması (`outcome`: ad, en çok 20 alan, isteğe bağlı kayıt koşulu)
+   asistan tanımının kökündedir ve asistan sürümüyle sürümlenir; ayrı şema tablosu yoktur. Alan türleri platform
+   kodudur (tam sayı, seçim, evet/hayır, metin, tarih, tarih-saat, tutar); alanları kurum tanımlar. Yeni senaryo yeni
+   şema demektir, göç ya da kod değildir.
+2. **Seçimli:** varsayılan kapalı (`enabled = false`); kapalı asistanda analiz istemi ve şeması değişmez, sonuç yazılmaz.
+   Kayıt koşulu (`record_when: {field, equals}`) tutmazsa sonuç yazılmaz. Şema bilete **yayın sürümünden** girer.
+3. **Çıkarma görüşmeden sonra:** görüşme analiziyle aynı model çağrısında, katı JSON şemasıyla. Konuşma sırasında veri
+   yazılmaz. **Kural kodda:** her değer türüne ve kuralına göre platformda denetlenir; durum `ok` · `unanswered` ·
+   `invalid` (+ neden); uydurma kayda geçmez. Metin değerleri kurumun koruma kurallarıyla maskelenir.
+4. **Saklama Postgres JSONB'de** (`voice_call_outcomes`, voice modülü): görüşme başına bir belge (değerler, durumlar,
+   dayanak turlar), RLS + FORCE. Döküm kurumun saklama süresinde silinir, sonuç kalır; sonuç kendi süresinde silinir
+   (`voice_call_outcome_retention_days`).
+5. **Teslim:** voice, sonuç yazıldığı transaction'da `voice.call_outcome_recorded` olayını yayımlar (B4, yalnızca
+   kimlikler); harness kurumun webhook'larına `voice.call.outcome_recorded` teslim eder. **Gövde içeriksizdir** (§7.7):
+   yalnızca olay kimliği ve görüşme kimliği. Değerler kurumun API anahtarıyla `/v1/audio/calls/{id}/outcome` ve sayfalı
+   `/v1/audio/calls/outcomes` uçlarından okunur (ADR-099 kapsamında dış sözleşme). Portalda görüşme detayı ve CSV.
+6. **ADR-048 eki:** harness webhook'u yalnızca çalıştırma olaylarını değil, modül olaylarını (ilki ses) da taşır. Olay
+   kaynaklı teslim **tekildir:** teslim kaydı `(kurum, webhook, olay, kaynak anahtarı)` ile bir kez açılır, gövde kimliği
+   kaynak anahtarından türetilir; tüketici yeniden denese de müşteri aynı olayı iki kez almaz.
+Gerekçe: şemanın asistan sürümünde durması "hangi görüşme hangi alanlarla kaydedildi" sorusunu sürümle yanıtlar; JSONB
+belge veritabanının esnekliğini verirken kiracı yalıtımını, işlem bütünlüğünü ve yedeği tek yerde tutar; doğrulamanın
+kodda olması modelin yanlış değerini kayda sokmaz; içeriksiz webhook müşteri verisini çıkış hattına koymaz.
+Reddedilenler: konuşma sırasında MCP ile yazma (sesli kanalda yazma araçları kapalı, yazma onaylı §7, her tura gecikme,
+yarım veri) · ayrı belge veritabanı (§8'de yok; kiracı yalıtımı ve yedek iki yerde) · webhook gövdesinde değer (§7.7) ·
+alan başına sütun (her senaryoda göç) · anahtar başına okuma izni (bugün mekanizma yok; İleride, ayrı ADR ve security).
+Geri dönüş: sonuç kapatılırsa (`enabled = false`) yeni kayıt oluşmaz; tablo, olay ve uçlar göçle ve kodla kaldırılır;
+asistan tanımındaki alan yok sayılır.
