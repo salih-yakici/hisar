@@ -17,7 +17,7 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 
 from hisar_core.durable import INSTANCE_NAME, DbosJobs, JobsClient, datasource
-from modules.harness.adapters.pg_webhooks import insert_delivery, subscriber_ids
+from modules.harness.adapters.pg_webhooks import insert_delivery, lock_subscribers
 from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_CLASS, WEBHOOK_WORKFLOW
 from modules.harness.domain import webhook_delivery as webhook
 from modules.harness.domain.webhook import CALL_OUTCOME_EVENT
@@ -40,7 +40,7 @@ async def _open_call_outcome(tenant_id: str, call_id: str) -> int:
         raise RuntimeError("webhook-worker: teslim işi istemcisi kurulmadı (WebhookWorkflows)")
     jobs = DbosJobs(s, client)
     opened = 0
-    for webhook_id in await subscriber_ids(s, tenant, CALL_OUTCOME_EVENT, lock=True):
+    for webhook_id in await lock_subscribers(s, tenant, CALL_OUTCOME_EVENT):
         if await insert_delivery(s, jobs, tenant, webhook_id, CALL_OUTCOME_EVENT, payload, source) is not None:
             opened += 1
     return opened

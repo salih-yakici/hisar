@@ -167,13 +167,13 @@ async def test_locked_subscribers_cannot_be_deleted_mid_transaction(app_engine, 
     yabancı anahtar hatasına düşüp öteki abonelerin teslimini de geri almaz (2c inceleme YÜKSEK 1)."""
     from sqlalchemy.exc import DBAPIError
 
-    from modules.harness.adapters.pg_webhooks import subscriber_ids
+    from modules.harness.adapters.pg_webhooks import lock_subscribers
     acme = tenants["acme"]["tenant"]
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     hook = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
     try:
         async with tenant_session(sessions, acme) as reader:
-            assert hook in await subscriber_ids(reader, acme, "voice.call.outcome_recorded", lock=True)
+            assert hook in await lock_subscribers(reader, acme, "voice.call.outcome_recorded")
             with pytest.raises(DBAPIError):                   # silme kilidi bekler; kısa sürede vazgeçer
                 async with tenant_session(sessions, acme) as deleter:
                     await deleter.execute(text("SET LOCAL lock_timeout = '200ms'"))

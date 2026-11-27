@@ -32,7 +32,10 @@ TEST_DATA: Mapping[str, Mapping[str, object]] = MappingProxyType({
 def trial_event(events: tuple[str, ...]) -> str:
     """Denemenin olayı: adresin abone olduğu ilk olay (kayıtlı sırayla). Olay listesi `clean_events` ve CHECK ile en az
     bir bilinen olay; eşleşme yoksa hata (abone olmadığı olay sessizce gönderilmez)."""
-    return next(e for e in events if e in TEST_DATA)
+    event = next((e for e in events if e in TEST_DATA), None)
+    if event is None:
+        raise ValueError(f"deneme olayı yok: adresin olayları bilinmiyor ({', '.join(events)[:120]})")
+    return event
 
 
 def secret_context(webhook_id: object) -> str:

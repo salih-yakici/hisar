@@ -15,16 +15,21 @@ from hisar_core.json_values import is_object
 from modules.harness.contract import webhook_job
 from modules.platform.contract import AuditLogFor
 
+_SUBSCRIBERS = """
+    SELECT id FROM tenant_webhooks
+     WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at"""
 
-async def subscriber_ids(s: AsyncSession, tenant_id: UUID, event: str, *, lock: bool = False) -> list[UUID]:
-    """Olaya abone etkin adresler (oluşturma sırasıyla); açık oturumda — `PgWebhooks` ve olay tüketicisi (ADR-100).
-    `lock`: satırlar transaction sonuna dek silinmeye karşı kilitli (`FOR KEY SHARE`); aynı transaction'da teslim kaydı
-    açan tüketici için — seçimden sonra silinen adres yabancı anahtar hatasıyla bütün teslimleri düşürmesin."""
-    rows = await s.execute(text(f"""
-        SELECT id FROM tenant_webhooks
-         WHERE tenant_id = :t AND status = 'active' AND :e = ANY(events) ORDER BY created_at
-         {"FOR KEY SHARE" if lock else ""}"""), {"t": tenant_id, "e": event})
-    return [r.id for r in rows]
+
+async def subscriber_ids(s: AsyncSession, tenant_id: UUID, event: str) -> list[UUID]:
+    """Olaya abone etkin adresler (oluşturma sırasıyla); açık oturumda."""
+    return [r.id for r in await s.execute(text(_SUBSCRIBERS), {"t": tenant_id, "e": event})]
+
+
+async def lock_subscribers(s: AsyncSession, tenant_id: UUID, event: str) -> list[UUID]:
+    """Aynı liste, satırlar transaction sonuna dek silinmeye karşı kilitli (`FOR KEY SHARE`): aynı transaction'da teslim
+    kaydı açan olay tüketicisi için (ADR-100) — seçimden sonra silinen adres yabancı anahtar hatasıyla bütün teslimleri
+    düşürmesin."""
+    return [r.id for r in await s.execute(text(_SUBSCRIBERS + " FOR KEY SHARE"), {"t": tenant_id, "e": event})]
 
 
 async def insert_delivery(s: AsyncSession, jobs: Jobs, tenant_id: UUID, webhook_id: UUID, event: str,
