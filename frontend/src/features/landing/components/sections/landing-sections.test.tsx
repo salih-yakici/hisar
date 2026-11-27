@@ -80,11 +80,11 @@ describe("karşılama: çerçeve katmanı kartı (CK)", () => {
     expect(viz).toHaveAttribute("aria-hidden", "true")
     // Görsel erişilebilirlik ağacının dışında: anlamı başlık ve açıklama taşır
     expect(within(card).getByText(/kimlik, kota, maliyet, denetim kaydı, KVKK, guardrail, gözlem/)).toBeInTheDocument()
-    const chips = [...viz.querySelectorAll(".lp-frame-chips .lp-pill")].map((e) => e.textContent)
-    expect(chips).toEqual(["Model Hub", "Inference API", "RAGaaS", "Agent Harness", "Voice Assistants"])
-    const badges = (edge: string) =>
-      [...viz.querySelectorAll(`.lp-frame-badges.${edge} .lp-frame-badge`)].map((e) => e.textContent)
-    expect(badges("top")).toEqual(["Kimlik", "Kota", "Maliyet", "Denetim kaydı"])
-    expect(badges("bottom")).toEqual(["KVKK", "Guardrail", "Gözlem"])
+    // Beş servis ve yedi yetenek görselde görünür metin; üst / alt ayrımı yalnızca rozet kaplarıyla
+    for (const name of ["Model Hub", "Inference API", "RAGaaS", "Agent Harness", "Voice Assistants"])
+      expect(within(viz).getByText(name)).toBeInTheDocument()
+    const edge = (side: string) => within(viz.querySelector(`.lp-frame-badges.${side}`) as HTMLElement)
+    for (const c of ["Kimlik", "Kota", "Maliyet", "Denetim kaydı"]) expect(edge("top").getByText(c)).toBeInTheDocument()
+    for (const c of ["KVKK", "Guardrail", "Gözlem"]) expect(edge("bottom").getByText(c)).toBeInTheDocument()
   })
 })

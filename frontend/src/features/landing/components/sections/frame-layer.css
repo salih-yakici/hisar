@@ -29,7 +29,7 @@
     padding: 1px;
     border-radius: inherit;
     background: conic-gradient(
-      from var(--lp-frame-angle),
+      from var(--lp-frame-angle, 0deg),
       rgb(8 209 209 / 0.3) 0deg 270deg,
       var(--lp-label) 320deg,
       var(--iris-1) 345deg,
@@ -53,6 +53,7 @@
     gap: 10px;
   }
   .lp-frame-badges {
+    position: relative;
     gap: 8px;
   }
   .lp-frame-badge {

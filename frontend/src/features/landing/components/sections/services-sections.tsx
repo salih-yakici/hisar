@@ -111,7 +111,7 @@ function VoiceViz() {
  * (üstte dört, altta üç). Çip adları servis listesinden. */
 function FrameViz() {
   const { t } = useTranslation()
-  const badges = (list: string[], edge: "top" | "bottom") => (
+  const badges = (list: readonly string[], edge: "top" | "bottom") => (
     <div className={cn("lp-frame-badges", edge)}>
       {list.map((c) => (
         <span key={c} className="lp-frame-badge">
@@ -123,7 +123,7 @@ function FrameViz() {
   return (
     <div className="lp-frame">
       <span className="lp-frame-edge" />
-      {badges(FRAME_CAPABILITIES.slice(0, 4), "top")}
+      {badges(FRAME_CAPABILITIES.top, "top")}
       <div className="lp-frame-chips">
         {SERVICES.filter((s) => s.viz !== "frame").map((s) => (
           <span key={s.viz} className="lp-pill plain">
@@ -131,7 +131,7 @@ function FrameViz() {
           </span>
         ))}
       </div>
-      {badges(FRAME_CAPABILITIES.slice(4), "bottom")}
+      {badges(FRAME_CAPABILITIES.bottom, "bottom")}
     </div>
   )
 }
