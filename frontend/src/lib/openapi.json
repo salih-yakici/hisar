@@ -16158,11 +16158,12 @@
               "enum": [
                 "run.requires_action",
                 "run.completed",
-                "run.failed"
+                "run.failed",
+                "voice.call.outcome_recorded"
               ],
               "type": "string"
             },
-            "maxItems": 3,
+            "maxItems": 4,
             "minItems": 1,
             "title": "Events",
             "type": "array"

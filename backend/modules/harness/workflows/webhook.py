@@ -1,4 +1,5 @@
-"""Webhook teslim iş akışı (ADR-048; H17): webhook-worker'da, `harness.webhook` kuyruğu.
+"""Webhook teslim iş akışı (ADR-048; H17): webhook-worker'da, `harness.webhook` kuyruğu. Görüşme sonucu olayının
+tüketicisi de burada (ADR-100): abone adreslere teslim kaydı açar, teslimi aynı kuyruk yapar.
 
 Her deneme bir adım (gönder + sonucu yaz). Tekrar gerekiyorsa bekleme DBOS'un dayanıklı uykusuyla: işçi yeniden
 başlasa da takvim korunur. Gövde, adres ve sır DBOS'a girmez; adımın sonucu yalnızca (durum, bekleme). Beklenmeyen
@@ -13,8 +14,8 @@ from uuid import UUID
 from dbos import DBOS, DBOSConfiguredInstance
 
 from hisar_core.durable import INSTANCE_NAME
-from modules.harness.contract import WEBHOOK_CLASS, WEBHOOK_WORKFLOW
-from modules.harness.services.webhook_service import WebhookDeliverer
+from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_CLASS, WEBHOOK_WORKFLOW
+from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 
 log = logging.getLogger("hisar.webhook")
 ERROR_RETRY_S, MAX_ERRORS = 60, 10         # beklenmeyen hata kalıcıysa iş sonsuza dek dönmez
@@ -24,9 +25,21 @@ ERROR_RETRY_S, MAX_ERRORS = 60, 10         # beklenmeyen hata kalıcıysa iş so
 class WebhookWorkflows(DBOSConfiguredInstance):
     """Bağlamada (apps.agent_service.webhook_worker) `launch`'tan önce kurulur; teslim servisi kurucuda."""
 
-    def __init__(self, deliverer: WebhookDeliverer) -> None:
-        self._deliverer = deliverer
+    def __init__(self, deliverer: WebhookDeliverer, notifier: WebhookNotifier | None = None) -> None:
+        self._deliverer, self._notifier = deliverer, notifier
         super().__init__(INSTANCE_NAME)
+
+    @DBOS.step(name="_open_call_outcome", retries_allowed=True, interval_seconds=5, max_attempts=6)
+    async def _open_call_outcome(self, tenant_id: str, call_id: str) -> int:
+        if self._notifier is None:
+            raise RuntimeError("webhook-worker: görüşme sonucu bildiricisi bağlanmadı")
+        return await self._notifier.call_outcome(UUID(tenant_id), call_id)
+
+    @DBOS.workflow(name=ON_CALL_OUTCOME)
+    async def on_call_outcome(self, tenant_id: str, call_id: str) -> int:
+        """`voice.call_outcome_recorded` (ADR-100): abone adreslere teslim kaydı; teslimin kendisi `deliver_webhook`.
+        Adım hata verirse DBOS yeniden dener; teslim kaydı kaynak anahtarıyla tekil (göç 0113)."""
+        return await self._open_call_outcome(tenant_id, call_id)
 
     @DBOS.step(name="_attempt")
     async def _attempt(self, tenant_id: str, delivery_id: str) -> list[Any]:

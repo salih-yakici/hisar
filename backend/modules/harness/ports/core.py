@@ -305,8 +305,10 @@ class Webhooks(Protocol):
         """Kurumun bu adresle kayıtlı ve etkin webhook'u (koşu başına webhook, H20 adım 8d)."""
         ...
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
-        """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz."""
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any],
+                           source_key: str | None = None) -> UUID | None:
+        """Teslim kaydı ve teslim işi aynı transaction'da (H17): biri yazılıp diğeri kaybolamaz. `source_key`
+        verilirse (olay kaynaklı teslim, ADR-100) aynı (adres, olay, kaynak) ikinci kez yazılmaz → None, iş yok."""
         ...
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:

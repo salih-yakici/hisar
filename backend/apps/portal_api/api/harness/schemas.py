@@ -12,7 +12,8 @@ from modules.harness.contract import AgentRunStatus, DeliveryStatus, WebhookStat
 
 class WebhookIn(BaseModel):
     url: str = Field(min_length=8, max_length=500)
-    events: list[Literal["run.requires_action", "run.completed", "run.failed"]] = Field(min_length=1, max_length=3)
+    events: list[Literal["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"]] = (
+        Field(min_length=1, max_length=4))
 
 
 class WebhookOut(OutModel):

@@ -35,16 +35,20 @@ class PgWebhooks:
                 SELECT id FROM tenant_webhooks WHERE tenant_id = :t AND url = :u AND status = 'active'
                  ORDER BY created_at LIMIT 1"""), {"t": tenant_id, "u": url})).scalar()
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any],
+                           source_key: str | None = None) -> UUID | None:
         if self._jobs is None:
             raise RuntimeError("webhook teslim kuyruğu bağlanmadı (PgWebhooks jobs)")
         async with tenant_session(self._sessions, tenant_id) as s:
             delivery_id = (await s.execute(text("""
-                INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload)
-                VALUES (:t, :w, :e, CAST(:p AS jsonb)) RETURNING id"""),
-                {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False)})
-            ).scalar_one()
-            await DbosJobs(s, self._jobs).enqueue(webhook_job(tenant_id, delivery_id))
+                INSERT INTO webhook_deliveries (tenant_id, webhook_id, event, payload, source_key)
+                VALUES (:t, :w, :e, CAST(:p AS jsonb), :k)
+                ON CONFLICT (tenant_id, webhook_id, event, source_key) WHERE source_key IS NOT NULL DO NOTHING
+                RETURNING id"""),
+                {"t": tenant_id, "w": webhook_id, "e": event, "p": json.dumps(payload, ensure_ascii=False),
+                 "k": source_key})).scalar()
+            if delivery_id is not None:                 # tekil kaynak zaten teslim kaydında: iş yeniden açılmaz
+                await DbosJobs(s, self._jobs).enqueue(webhook_job(tenant_id, delivery_id))
             return delivery_id
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:

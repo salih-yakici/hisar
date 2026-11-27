@@ -11,7 +11,8 @@ import secrets
 from hisar_core.errors import AppError
 from hisar_core.urls import UrlPolicy
 
-EVENTS = ("run.requires_action", "run.completed", "run.failed")
+CALL_OUTCOME_EVENT = "voice.call.outcome_recorded"     # görüşme sonucu kaydedildi (ADR-100; kaynak voice olayı)
+EVENTS = ("run.requires_action", "run.completed", "run.failed", CALL_OUTCOME_EVENT)
 URL_POLICY = UrlPolicy(allow_query=True, ports=None, max_length=500)
 
 

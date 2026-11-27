@@ -10635,7 +10635,7 @@ export interface components {
         /** WebhookIn */
         WebhookIn: {
             /** Events */
-            events: ("run.requires_action" | "run.completed" | "run.failed")[];
+            events: ("run.requires_action" | "run.completed" | "run.failed" | "voice.call.outcome_recorded")[];
             /** Url */
             url: string;
         };
@@ -19987,5 +19987,5 @@ export const voiceProfileKindValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const voiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceStatus"]> = ["draft", "consent_pending", "approval_pending", "approved", "suspended", "revoked"];
 export const voiceTagValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceTag"]> = ["call_center", "announcement", "narration"];
 export const waitKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WaitKind"]> = ["documents", "system", "calculation", "code", "web", "delegate", "memory", "general", "waiting", "silence", "farewell"];
-export const webhookInEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookIn"]["events"]> = ["run.requires_action", "run.completed", "run.failed"];
+export const webhookInEventsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookIn"]["events"]> = ["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"];
 export const webhookStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WebhookStatus"]> = ["active", "suspended"];

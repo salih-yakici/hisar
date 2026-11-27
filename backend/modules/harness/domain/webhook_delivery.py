@@ -12,6 +12,8 @@ import time
 import uuid
 from typing import Any
 
+from modules.voice.contract import CallOutcomeRecorded
+
 _STATUS_EVENT = {"requires_action": "run.requires_action", "completed": "run.completed", "failed": "run.failed"}
 SUSPEND_AFTER = 5            # art arda başarısız teslim (son denemesi de düşen) → adres askıya alınır
 
@@ -28,6 +30,19 @@ def payload(run: dict[str, Any], event: str) -> dict[str, Any]:
             "data": {"run_id": run["id"], "status": run["status"], "model": run["model"],
                      **({"tool": action.get("tool")} if action.get("tool") else {}),
                      **({"error": error.get("code")} if error else {})}}
+
+
+def call_outcome_source(call_id: str) -> str:
+    """Görüşme sonucu teslimlerinin kaynak anahtarı (göç 0113 tekil dizini): iç olay adı (voice sözleşmesi) + görüşme;
+    görüşme başına bir teslim. Dış olay adı (`voice.call.outcome_recorded`) ayrıdır: webhook listesi ve gövde."""
+    return f"{CallOutcomeRecorded.NAME}:{call_id}"
+
+
+def source_payload(event: str, source_key: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Olay kaynaklı teslimin gövdesi (ADR-100, ADR-048 eki): içeriksiz, kimliği kaynaktan türetilir — aynı olay her
+    yeniden denemede aynı `id` (müşterinin `Idempotency-Key`'i) taşır."""
+    return {"id": f"evt_{uuid.uuid5(uuid.NAMESPACE_URL, f'hisar:{event}:{source_key}').hex}", "type": event,
+            "created": int(time.time()), "data": data}
 
 
 def body(data: dict[str, Any]) -> bytes:

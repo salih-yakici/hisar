@@ -1002,6 +1002,12 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
   uzun, https değil) `validation_error` (422). Sorgu ve port serbest. Asıl koruma çıkış vekilinde. Geliştirme ana
   makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
   deneme `webhook_suspended`.
+- Olaylar: `run.requires_action`, `run.completed`, `run.failed` (çalıştırma) ve `voice.call.outcome_recorded` (görüşme
+  sonucu kaydedildi, ADR-100). Görüşme sonucu gövdesi içeriksizdir: `{"id": "evt_…", "type":
+  "voice.call.outcome_recorded", "created": <unix>, "data": {"call_id": "<uuid>"}}`; değerler
+  `GET /v1/audio/calls/{call_id}/outcome` ile kurumun anahtarıyla okunur. Aynı görüşme aynı adrese bir kez teslim edilir
+  (`id` her denemede aynı; `Idempotency-Key` başlığı da). Olayı harness tüketir (voice'un iç olayı
+  `voice.call_outcome_recorded`, B4).
 
 ### Asistan arşivi (AR, ADR-074)
 

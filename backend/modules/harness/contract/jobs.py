@@ -26,6 +26,7 @@ ON_INSTALLATION_REMOVED = "harness.on_installation_removed"     # MP adım 4b; y
 
 # --- Webhook teslimi (ADR-048): iş agent-service'in webhook-worker'ında; portalın "deneme" teslimi bu işi kuyruğa koyar
 WEBHOOK_QUEUE, WEBHOOK_WORKFLOW, WEBHOOK_CLASS = "harness.webhook", "harness.deliver_webhook", "harness.webhook"
+ON_CALL_OUTCOME = "harness.on_call_outcome"     # voice.call_outcome_recorded tüketicisi (ADR-100); webhook-worker'da
 
 
 def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
@@ -35,6 +36,7 @@ def webhook_job(tenant_id: UUID, delivery_id: UUID) -> Job:
 # --- İş akışı → DBOS sınıfı (ADR-096; *_CLASS kuyruk adlarının yanında): üretici istemci sınıfa ve örneğe çözer ---
 WORKFLOW_CLASSES: Mapping[str, str] = {
     TASK_ONCE_WORKFLOW: TASKS_CLASS, ON_TENANT_TIMEZONE_CHANGED: TASKS_CLASS, RUN_WORKFLOW: RUNS_CLASS,
-    WEBHOOK_WORKFLOW: WEBHOOK_CLASS, ON_THREAD_DELETED: EVENTS_CLASS, ON_USER_REMOVED: EVENTS_CLASS,
+    WEBHOOK_WORKFLOW: WEBHOOK_CLASS, ON_CALL_OUTCOME: WEBHOOK_CLASS, ON_THREAD_DELETED: EVENTS_CLASS,
+    ON_USER_REMOVED: EVENTS_CLASS,
     ON_ASSISTANT_SLUG_RETIRED: EVENTS_CLASS, ON_INSTALLATION_REMOVED: EVENTS_CLASS}
 
