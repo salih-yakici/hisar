@@ -8,7 +8,7 @@ import { SlabStack, SlabTags } from "./slab-stack"
 import { TurkiyeMap } from "./turkiye-map"
 
 /** Karşılama hero'su (ADR-090): solda "Silikondan otonom agent'a, Türkiye'de." ve platformun servisleri; sağda
- * katmanlı levha yığını (katman başına ton), altında aynı eğimde nokta Türkiye haritası; zeminde kavisli ışık kurdeleleri. Giriş akışı Motion ile bir kez oynar
+ * katmanlı levha yığını (tek ton turkuaz), altında aynı eğimde nokta Türkiye haritası; zeminde kavisli ışık kurdeleleri. Giriş akışı Motion ile bir kez oynar
  * (başlık satırları kendi maskesinden sırayla yükselir; metin, düğmeler, çipler arkasından); azaltılmış harekette
  * akış yok, sahne durağan. */
 const LINES = [k("Silikondan"), k("otonom agent'a,"), k("Türkiye'de.")]

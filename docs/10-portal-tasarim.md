@@ -115,7 +115,7 @@ Kendi üst çubuğu (Hisar + Bulutpark logosu; Platform, Servisler, Model Hub, A
 Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
 
 - **Tema (ADR-090 Ek 4, TL 2026-11-26; KT):** sayfanın tamamı koyu — gece laciverti `#061827` zemin, buz `#F0F6FF` yazı,
-  magenta `#C91268` birincil eylem, lime `#C6FF3A` yalnızca küçük işaret (metin vurgusu `--lp-label`), turkuaz `#08D1D1` → magenta sahne; logo yeni
+  magenta `#C91268` birincil eylem (karşılamadaki Başla lime, lacivert yazı), lime `#C6FF3A` küçük işaret ve Başla dolgusu (metin vurgusu `--lp-label`), turkuaz `#08D1D1` → magenta sahne; logo yeni
   renklerde (ADR-090 Ek 5: gece laciverti karo, çubuklar lime / turkuaz / magenta); Inter; tema düğmesi yok (değerler design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca bu
   sayfada; sürekli döngüler CSS.
 - **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,

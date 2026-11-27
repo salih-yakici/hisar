@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from "motion/react"
 
 import { hubs, mapDots } from "@/features/landing/scene-data"
 
-/** Yığının altında Türkiye: levhalarla aynı eğimde yatan net nokta haritası (batıdan doğuya mavi → magenta; bir kısmı
+/** Yığının altında Türkiye: levhalarla aynı eğimde yatan net nokta haritası (batıdan doğuya turkuaz → açık turkuaz (KG); bir kısmı
  * parıldar) ve altı büyük şehirde dışa yayılan halka. Harita Motion ile belirir; sürekli parıltı CSS. Dekoratif. */
 const DOTS = mapDots()
 const HUBS = hubs()
