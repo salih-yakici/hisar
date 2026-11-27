@@ -1,5 +1,6 @@
-/** Hız ölçüleri: ana ekran aşama tablosu (ortalama, p50, p95, görüşme başına toplam; p50 / p95 açıklaması klavyeyle
- * erişilir), görüşme detayında aşama ortalaması, en yavaş ve toplam; toplamı olmayan eski görüşmede açıklama. */
+/** Hız ölçüleri (GA): ana ekran aşama tablosu (ortalama, p50, p95, görüşme başına toplam; p50 / p95 açıklaması klavyeyle
+ * erişilir), görüşme detayında servis süreleri (ortalama, en uzun, toplam), "İlk ses" ile "Seslendirmenin tamamı" ayrı,
+ * bekleme aşama toplamı değil; kırılım çubuğu ve tablosu; toplamı olmayan eski görüşmede açıklama. */
 import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
@@ -40,18 +41,42 @@ describe("hız ölçüleri", () => {
     expect(within(llm).getByText("0,9 sn")).toBeInTheDocument()
     expect(within(llm).getByText("3,6 sn")).toBeInTheDocument()
     const total = screen.getByRole("row", { name: /Toplam bekleme/ })
-    expect(within(total).getByText("7,2 sn")).toBeInTheDocument()
+    expect(within(total).getAllByRole("cell").at(-1)).toHaveTextContent("—")
+    expect(screen.queryByText("7,2 sn")).not.toBeInTheDocument()
+    const tts = screen.getByRole("row", { name: /^İlk ses/ })
+    expect(within(tts).getAllByRole("cell").at(-1)).toHaveTextContent("—")
+    const full = screen.getByRole("row", { name: /Seslendirmenin tamamı/ })
+    expect(within(full).getByText("2,4 sn")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "p50 nedir?" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "p95 nedir?" })).toBeInTheDocument()
   })
 
-  it("görüşme detayı: aşama ortalaması, en yavaş, bu görüşmedeki toplam; konuşma payı", () => {
-    render(<CallMetrics call={CALL} />)
-    const stt = screen.getByRole("row", { name: /Sesi yazıya dökme/ })
+  it("görüşme detayı: servis süreleri üç sütun, ilk ses ile seslendirmenin tamamı ayrı, bekleme satırı; konuşma payı", () => {
+    const parts = { transcription: 300, llm_inference: 900, speech_synthesis: 600 }
+    render(<CallMetrics call={{ ...CALL, latency_parts: parts } as VoiceCallDetail} />)
+    for (const name of ["Ortalama", "En uzun", "Bu görüşmede toplam"])
+      expect(screen.getByRole("columnheader", { name })).toBeInTheDocument()
+    const stt = screen.getByRole("row", { name: /^Sesi yazıya dökme STT/ })
     expect(within(stt).getByText("300 ms")).toBeInTheDocument()
     expect(within(stt).getByText("400 ms")).toBeInTheDocument()
     expect(within(stt).getByText("1,2 sn")).toBeInTheDocument()
-    expect(screen.getByRole("row", { name: /^Toplam/ })).toHaveTextContent("7,2 sn")
+    const first = screen.getAllByRole("row", { name: /^İlk ses TTS/ })[0]
+    expect(within(first).getAllByRole("cell").at(-1)).toHaveTextContent("—")
+    const full = screen.getByRole("row", { name: /Seslendirmenin tamamı/ })
+    expect(
+      within(full)
+        .getAllByRole("cell")
+        .map((c) => c.textContent)
+    ).toEqual(["—", "—", "2,4 sn"])
+    const wait = screen.getByRole("row", { name: /^Bekleme/ })
+    expect(
+      within(wait)
+        .getAllByRole("cell")
+        .map((c) => c.textContent)
+    ).toEqual(["1.800 ms", "—", "—"])
+    expect(screen.queryByRole("row", { name: /^Toplam/ })).not.toBeInTheDocument()
+    expect(screen.queryByText("7,2 sn")).not.toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Bekleme süresinin aşamalara dağılımı" })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /Kullanıcı .* konuştu/ })).toBeInTheDocument()
     expect(screen.queryByText(/toplamlar ölçülmemiş/)).not.toBeInTheDocument()
   })
@@ -64,7 +89,8 @@ describe("hız ölçüleri", () => {
       tts: { avg_ms: 600, max_ms: 700, total_ms: null },
     } as VoiceCallDetail
     render(<CallMetrics call={old} />)
-    expect(screen.getByText(/toplamlar ölçülmemiş/)).toBeInTheDocument()
+    expect(screen.getByText(/toplamlar ölçülmemiş.*ortalama ve en uzun/)).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "Servis sürelerinin dağılımı" })).toBeInTheDocument()
     expect(screen.queryByText("Bekleme nereye gidiyor")).not.toBeInTheDocument()
   })
 
