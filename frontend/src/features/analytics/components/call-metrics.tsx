@@ -1,6 +1,7 @@
 /** Sesli görüşme hız ölçüleri, sade dille: aşama tablosu (ana ekran — ortalama, p50, p95, görüşme başına toplam),
  * p50 / p95 açıklaması (ⓘ, üzerine gelince ya da odakta) ve görüşme detayının "Konuşma ölçüleri" bölümü (konuşma payı,
- * bu görüşmenin bekleme süresi ve aşamaları). Renk tek başına anlam taşımaz: ad ve sayı yanında. Veri çekmez. */
+ * bekleme, servis süreleri, bekleme kırılımı). Her hücre kendi satırının adındaki ölçüyü gösterir: "İlk ses" ile
+ * "Seslendirmenin tamamı" ayrı, bekleme aşama toplamı değil (GA). Renk tek başına anlam taşımaz. Veri çekmez. */
 import type { ReactNode } from "react"
 import { InfoIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -17,8 +18,7 @@ const STAGE_COLOR: Record<Stage, string> = { stt: "var(--chart-2)", llm: "var(--
 const sec = (v: number | null | undefined) =>
   v == null ? "—" : `${numberFormat({ maximumFractionDigits: 2 }).format(v / 1000)} sn`
 const ms = (v: number | null | undefined) => (v == null ? "—" : `${formatNumber(v)} ms`)
-const sum = (xs: (number | null | undefined)[]) =>
-  xs.every((x) => x != null) ? xs.reduce<number>((a, x) => a + (x ?? 0), 0) : null
+const NONE = "—"
 
 function useStageNames() {
   const { t } = useTranslation()
@@ -107,9 +107,19 @@ export function StageTable({ stats }: { stats: VoiceCallStats }) {
               <td className={td}>{sec(avg[k])}</td>
               <td className={td}>{sec(stats.latency_pct[k]?.p50_ms)}</td>
               <td className={td}>{sec(stats.latency_pct[k]?.p95_ms)}</td>
-              <td className={td}>{sec(totals[k])}</td>
+              <td className={td}>{k === "tts" ? NONE : sec(totals[k])}</td>
             </tr>
           ))}
+          <tr className="border-b border-dashed">
+            <th scope="row" className="px-2 py-1.5 text-left font-normal">
+              {t("Seslendirmenin tamamı")}
+              <span className="block text-xs text-muted-foreground">{t("beklemeye girmez")}</span>
+            </th>
+            <td className={td}>{NONE}</td>
+            <td className={td}>{NONE}</td>
+            <td className={td}>{NONE}</td>
+            <td className={td}>{sec(totals.tts)}</td>
+          </tr>
           <tr className="font-semibold">
             <th scope="row" className="px-2 py-1.5 text-left">
               {t("Toplam bekleme")}
@@ -120,13 +130,13 @@ export function StageTable({ stats }: { stats: VoiceCallStats }) {
             <td className={td}>{sec(stats.avg_latency_ms)}</td>
             <td className={td}>{sec(stats.latency_pct.total?.p50_ms)}</td>
             <td className={td}>{sec(stats.latency_pct.total?.p95_ms)}</td>
-            <td className={td}>{sec(sum(STAGE_KEYS.map((k) => totals[k])))}</td>
+            <td className={td}>{NONE}</td>
           </tr>
         </tbody>
       </table>
       <p className="mt-2 text-xs text-muted-foreground">
         {t(
-          "Görüşme başına toplam: o aşamanın bir görüşme boyunca harcadığı sürenin ortalaması (yeni görüşmelerde ölçülür)."
+          "Görüşme başına toplam: o aşamanın bir görüşme boyunca harcadığı sürenin ortalaması (yeni görüşmelerde ölçülür); seslendirmenin tamamı beklemeye girmez."
         )}
       </p>
     </div>
@@ -141,8 +151,17 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
   const bot = call.bot_talk_s ?? 0
   const talked = call.user_talk_s != null && call.bot_talk_s != null && call.duration_s > 0
   const share = (v: number) => `${Math.max(0, Math.min(100, (v / call.duration_s) * 100))}%`
-  const stageAvg = STAGE_KEYS.map((k) => call[k].avg_ms ?? 0)
-  const stageSum = stageAvg.reduce((a, b) => a + b, 0)
+  // Kırılım varsa çubuk kullanıcının beklediği süreden (Pipecat parçaları); yoksa (eski görüşme) servis sürelerinden
+  const parts = call.latency_parts ?? {}
+  const partBars = PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => ({
+    key: p.key,
+    value: parts[p.key],
+    color: p.color,
+  }))
+  const bars = partBars.length
+    ? partBars
+    : STAGE_KEYS.map((k) => ({ key: k, value: call[k].avg_ms ?? 0, color: STAGE_COLOR[k] }))
+  const barSum = bars.reduce((a, b) => a + b.value, 0)
   const slow = (call.latency_avg_ms ?? 0) > LATENCY_TARGET_MS
   const th = "px-1.5 py-1 text-right text-xs font-medium text-muted-foreground"
   const td = "px-1.5 py-1 text-right tabular-nums"
@@ -204,28 +223,28 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             {call.latency_p95_ms != null && <> · {t("en yavaş %5: {{v}}", { v: sec(call.latency_p95_ms) })}</>}
           </span>
         </div>
-        {stageSum > 0 && (
+        {barSum > 0 && (
           <div
             className="flex h-3 gap-0.5 overflow-hidden rounded-full"
             role="img"
-            aria-label={t("Bekleme süresinin aşamalara dağılımı")}
+            aria-label={partBars.length ? t("Bekleme süresinin aşamalara dağılımı") : t("Servis sürelerinin dağılımı")}
           >
-            {STAGE_KEYS.map((k, i) => (
+            {bars.map((b) => (
               <span
-                key={k}
+                key={b.key}
                 className="h-full"
-                style={{ width: `${(stageAvg[i] / stageSum) * 100}%`, background: STAGE_COLOR[k] }}
+                style={{ width: `${(b.value / barSum) * 100}%`, background: b.color }}
               />
             ))}
           </div>
         )}
         <table className="w-full text-label">
-          <caption className="sr-only">{t("Bu görüşmede aşama süreleri")}</caption>
+          <caption className="mt-1 mb-1 caption-top text-left text-label font-medium">{t("Servis süreleri")}</caption>
           <thead>
             <tr className="border-b">
               <th className="px-1.5 py-1 text-left text-xs font-medium text-muted-foreground">{t("Aşama")}</th>
               <th className={th}>{t("Ortalama")}</th>
-              <th className={th}>{t("En yavaş")}</th>
+              <th className={th}>{t("En uzun")}</th>
               <th className={th}>{t("Bu görüşmede toplam")}</th>
             </tr>
           </thead>
@@ -240,23 +259,40 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
                 </th>
                 <td className={td}>{ms(call[k].avg_ms)}</td>
                 <td className={td}>{ms(call[k].max_ms)}</td>
-                <td className={td}>{sec(call[k].total_ms)}</td>
+                <td className={td}>{k === "tts" ? NONE : sec(call[k].total_ms)}</td>
               </tr>
             ))}
+            <tr className="border-b border-dashed">
+              <th scope="row" className="px-1.5 py-1 text-left font-normal">
+                {t("Seslendirmenin tamamı")}{" "}
+                <span className="text-xs text-muted-foreground">{t("beklemeye girmez")}</span>
+              </th>
+              <td className={td}>{NONE}</td>
+              <td className={td}>{NONE}</td>
+              <td className={td}>{sec(call.tts.total_ms)}</td>
+            </tr>
             <tr className="font-semibold">
               <th scope="row" className="px-1.5 py-1 text-left">
-                {t("Toplam")}
+                {t("Bekleme")}{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {t("kullanıcı susunca ilk sese kadar")}
+                </span>
               </th>
               <td className={td}>{ms(call.latency_avg_ms)}</td>
-              <td className={td}>{call.latency_p95_ms == null ? "—" : `${ms(call.latency_p95_ms)} (p95)`}</td>
-              <td className={td}>{sec(sum(STAGE_KEYS.map((k) => call[k].total_ms)))}</td>
+              <td className={td}>{NONE}</td>
+              <td className={td}>{NONE}</td>
             </tr>
           </tbody>
         </table>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir."
+          )}
+        </p>
         {call.latency_parts && <LatencyParts parts={call.latency_parts} />}
         {STAGE_KEYS.every((k) => call[k].total_ms == null) && (
           <p className="text-xs text-muted-foreground">
-            {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en yavaş değerler görünür.")}
+            {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en uzun değerler görünür.")}
           </p>
         )}
       </section>
@@ -285,7 +321,7 @@ function usePartNames(): Record<(typeof PARTS)[number]["key"], { name: string; h
     sentence_aggregation: { name: t("İlk cümleyi bekleme"), hint: t("seslendirme için cümlenin bitmesi") },
     speech_synthesis: { name: t("İlk ses"), hint: "TTS" },
     output_transport: { name: t("Sesin iletimi"), hint: t("tarayıcıya gidiş ve çalmaya başlama") },
-    pipeline: { name: t("Diğer"), hint: t("aşamalar arası geçişler") },
+    pipeline: { name: t("Diğer"), hint: t("geçişler ve adı konmamış süre") },
   }
 }
 
@@ -304,7 +340,7 @@ function LatencyParts({ parts }: { parts: Record<string, number> }) {
         {t("Bekleme nereye gidiyor")}
       </h4>
       <p className="text-xs text-muted-foreground">
-        {t("Cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).", {
+        {t("Kullanıcının beklediği süre, cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).", {
           total: sec(total),
           name: names[top.key].name,
           pct: pct(top.value),

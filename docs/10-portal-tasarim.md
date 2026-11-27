@@ -752,16 +752,18 @@ Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici.
 - Göstergeler: çağrı, ortalama süre ve soru-cevap, hata oranı (aşama kırılımı), kalite puanı.
 - **Görüşme hunisi** (başladı → kullanıcı konuştu → cevap aldı → hatasız bitti → olumlu tonla bitti; en büyük düşüş
   amber), **gecikme bütçesi** (yazıya dökme / yanıt üretimi / seslendirme payları, p50 ve p95 — ⓘ ile sade açıklama,
-  2,5 sn hedef çizgisi; altında aşama tablosu: sesi yazıya dökme · cevabın ilk parçası · ilk ses · toplam bekleme için
-  ortalama, p50, p95 ve görüşme başına ortalama toplam),
+  2,5 sn hedef çizgisi; altında aşama tablosu: sesi yazıya dökme · cevabın ilk parçası · ilk ses · seslendirmenin tamamı
+  (beklemeye girmez; yalnızca görüşme başına toplam) · toplam bekleme için ortalama, p50, p95 ve görüşme başına ortalama
+  toplam; ilk sesin ve beklemenin görüşme başına toplamı "—", bekleme aşama toplamı değildir — GA),
   **günlük sonuç** (tamamlandı / kullanıcı kapattı / hata), **haftalık ton**, **kalite kontrol listesi** (sıra en
   zayıftan, hedef %90 çizgisi; maddeye tıklayınca uymayanlar), **arama nedenleri** (konu blokları).
 - `/analytics/calls/list?range&assistant&check&check_result&errors&sentiment&reason&page&call` (seviye 2–3): süzgeç
   çipleri, madde süzgecinde konu kırılımı; solda liste, sağda seçilen görüşmenin transkripti (Sanal temsilci /
   Kullanıcı, an, sözü kesildi, kanıt cümlesi vurgulu), analizi, kontrol listesi sonucu ve **Konuşma ölçüleri**
   (konuşma: soru-cevap, araya girme, kullanıcı / asistan / sessizlik payı çubuğu; hız: ortalama bekleme hedefe göre,
-  aşama payı çubuğu, aşama tablosu — ortalama, en yavaş, bu görüşmedeki toplam; eski görüşmede toplam yok; **Bekleme
-  nereye gidiyor**: Pipecat kırılımıyla susmayı bekleme, yazıya dökme, söz sırası kararı, ilk parça, ilk cümleyi
+  aşama payı çubuğu — kırılım varsa bekleme parçalarından, yoksa servis sürelerinden ve etiketiyle; **Servis süreleri**
+  tablosu — ortalama, en uzun, bu görüşmedeki toplam; "İlk ses" ile "Seslendirmenin tamamı" (beklemeye girmez) ayrı
+  satır; "Bekleme" satırı yalnızca ortalama; eski görüşmede toplam yok; **Bekleme nereye gidiyor**: Pipecat kırılımıyla susmayı bekleme, yazıya dökme, söz sırası kararı, ilk parça, ilk cümleyi
   bekleme, ilk ses, iletim, diğer — cevap başına ortalama ms ve pay, en büyük pay cümlede; sıfır parça gösterilmez,
   eski görüşmede bölüm yok); "Tam sayfa" →
   `/analytics/calls/{id}`. Açmak denetim kaydına yazılır.
