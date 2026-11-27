@@ -11,7 +11,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
 from modules.platform.contract import AuditLogFor
-from modules.voice.domain.call_outcome import OutcomeAbsence, Position, StoredOutcome
+from modules.voice.contract import OutcomePosition, StoredOutcome
+from modules.voice.domain.call_outcome import OutcomeAbsence
 
 # Görüşmenin durumu ve sonucu tek ifadede (tek anlık görüntü): analiz iki okuma arasında kapanırsa sonucu olan
 # görüşmeye "yok" denmesin (2026-11-27 inceleme YÜKSEK 1)
@@ -60,7 +61,8 @@ class PgCallOutcomes:
         return _outcome(row)
 
     async def page(self, tenant_id: UUID, by: str, *, assistant: str | None, since: datetime | None,
-                   until: datetime | None, after: Position | None, limit: int) -> tuple[list[StoredOutcome], bool]:
+                   until: datetime | None, after: OutcomePosition | None,
+                   limit: int) -> tuple[list[StoredOutcome], bool]:
         """Eskiden yeniye (created_at, call_id); `since` dahil, `until` hariç; `after` konumundan sonrası. En çok
         `limit` satır ve sonraki sayfa var mı (bir fazlası okunur; denetim kaydına verilen satır sayısı)."""
         async with tenant_session(self._sessions, tenant_id) as s:

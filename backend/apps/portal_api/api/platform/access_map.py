@@ -298,6 +298,7 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "POST /voice/batches/{batch_id}/start": (Perm.VOICE_USE,),
     "GET /voice/calls": (Perm.VOICE_CALLS_VIEW,),
     "GET /voice/calls/summary": (Perm.VOICE_CALLS_VIEW,),
+    "GET /voice/calls/outcomes.csv": (Perm.VOICE_CALLS_VIEW,),
     "GET /voice/calls/{call_id}": (Perm.VOICE_CALLS_VIEW,),
     "POST /voice/design": (Perm.VOICE_LIBRARY_MANAGE,),
     "POST /voice/design/candidates": (Perm.VOICE_LIBRARY_MANAGE,),

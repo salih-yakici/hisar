@@ -989,7 +989,8 @@ Görüşmenin metni **her görüşmede** saklanır (denetim izi; TL kararı 2026
 önekli kodlar (`stt:` · `llm:` · `tts:`, en çok 20). Saklama `voice_call_retention_days` (30; operatör kuruma özel,
 7–3650): voice-worker her gece süresi dolan görüşmenin turlarını ve analiz metnini (özet, neden, konular, kontrol
 listesi, anahtar) siler, `transcript_purged_at` yazar; üst veri, duygu ve puan eğilim için kalır. Ayrıntıyı okumak
-denetim kaydı yazar (`voice.call_viewed`, `detail.by`).
+denetim kaydı yazar (`voice.call_viewed`, `detail.by`); görüşme sonucunun CSV'si akıştan önce
+`voice.call_outcomes_exported` yazar (`detail`: by, assistant, start, end; değer yok — GS, ADR-100).
 
 ## Dört göz (göç 0045, ADR-052)
 

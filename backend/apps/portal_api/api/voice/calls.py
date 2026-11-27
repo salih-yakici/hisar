@@ -8,12 +8,13 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
 
 from apps.portal_api.api.platform.security import current_principal
 from apps.portal_api.api.schemas import OutModel, Page, offset_page
 from apps.portal_api.api.voice.detect import people, tenant_timezone
 from apps.portal_api.dependencies import get_scope
-from apps.portal_api.wiring.voice import get_call_clock, get_call_insights, get_voice_limits
+from apps.portal_api.wiring.voice import get_call_clock, get_call_insights, get_call_outcome_export, get_voice_limits
 from apps.shared.views.days import Clock, tenant_today
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.errors import AppError
@@ -21,6 +22,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.platform.contract import TenantLimits
+from modules.studio.contract import OutcomeStatus
 from modules.voice.contract import (
     CHECK_RESULTS,
     CallFilter,
@@ -30,7 +32,10 @@ from modules.voice.contract import (
     CheckResultIn,
     Sentiment,
     SentimentIn,
+    StoredOutcome,
 )
+from modules.voice.domain.call_outcome import outcome_fields
+from modules.voice.services.call_outcomes import CallOutcomeExport
 
 router = APIRouter(prefix="/voice/calls")
 RANGE_MAX_DAYS = 366
@@ -79,6 +84,26 @@ class CheckOut(OutModel):
     turn: int | None = None
 
 
+class OutcomeFieldOut(OutModel):
+    value: Any                                  # alanın türünde; durum ok değilse null
+    status: OutcomeStatus                       # ok · unanswered · invalid
+    turn: int | None                            # dökümdeki tur (0'dan)
+    reason: str | None                          # yalnızca invalid'de; reddedilen değeri taşımaz
+
+
+class CallOutcomeOut(OutModel):
+    schema_name: str
+    assistant_version: int | None
+    created_at: datetime
+    fields: dict[str, OutcomeFieldOut]
+
+
+def _outcome_out(o: StoredOutcome | None) -> CallOutcomeOut | None:
+    if o is None:
+        return None
+    return CallOutcomeOut.of(o, fields={k: OutcomeFieldOut(**v) for k, v in outcome_fields(o).items()})
+
+
 class CallDetailOut(CallOut):
     stt: PairOut
     llm: PairOut
@@ -96,6 +121,7 @@ class CallDetailOut(CallOut):
     # Bekleme kırılımı (cevap başına ortalama ms): endpointing_wait · transcription · turn_detection · llm_inference ·
     # sentence_aggregation · speech_synthesis · output_transport · pipeline; eski görüşmede null
     latency_parts: dict[str, int] | None = None
+    outcome: CallOutcomeOut | None = None           # görüşme sonucu (ADR-100); yok / şemasız / süresi doldu → null
 
 
 class DayOut(OutModel):
@@ -218,6 +244,23 @@ async def call_summary(start: date | None = None, end: date | None = None,
         retention_days=await limits.get(principal.tenant_id, Limit.VOICE_CALL_RETENTION_DAYS))
 
 
+@router.get("/outcomes.csv", response_class=StreamingResponse, responses={200: {"content": {"text/csv": {}}}})
+async def outcomes_csv(assistant: str = Query(min_length=1, max_length=80), start: date | None = None,
+                       end: date | None = None, principal: Principal = Depends(current_principal),
+                       insights: CallInsights = Depends(get_call_insights),
+                       export: CallOutcomeExport = Depends(get_call_outcome_export),
+                       scope: PgTenantScope = Depends(get_scope), now: Clock = Depends(get_call_clock)):
+    """Görüşme sonuçları (GS, K12): asistan zorunlu, dönem listeyle aynı kural; denetim kaydı akıştan önce
+    (`outcome_schemas`), satırlar parça parça."""
+    principal.require(Perm.VOICE_CALLS_VIEW)
+    tz = await tenant_timezone(scope, principal)
+    s, e = _range(start, end, tenant_today(tz, now()))
+    schemas = await insights.outcome_schemas(principal.tenant_id, assistant, s, e, tz, principal.subject)
+    return StreamingResponse(export.lines(principal.tenant_id, assistant, s, e, tz, schemas),
+                             media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="gorusme-sonuclari-{s}-{e}.csv"'})
+
+
 @router.get("/{call_id}", response_model=CallDetailOut)
 async def call_detail(call_id: UUID, principal: Principal = Depends(current_principal),
                       insights: CallInsights = Depends(get_call_insights), scope: PgTenantScope = Depends(get_scope)):
@@ -233,4 +276,5 @@ async def call_detail(call_id: UUID, principal: Principal = Depends(current_prin
     return CallDetailOut.of(
         d, **_out(d.call, names), stt=PairOut(avg_ms=d.stt[0], max_ms=d.stt[1], total_ms=d.totals[0]),
         llm=PairOut(avg_ms=d.llm[0], max_ms=d.llm[1], total_ms=d.totals[1]),
-        tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1], total_ms=d.totals[2]), checklist=checks, transcript=d.turns)
+        tts=PairOut(avg_ms=d.tts[0], max_ms=d.tts[1], total_ms=d.totals[2]), checklist=checks, transcript=d.turns,
+        outcome=_outcome_out(d.outcome))

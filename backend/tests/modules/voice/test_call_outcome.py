@@ -65,3 +65,32 @@ def test_guardrail_pack_is_loaded_only_by_the_worker():
     worker = (BACKEND / "apps/voice_service/worker.py").read_text(encoding="utf-8")
     assert "build_call_analysis" not in main and "guardrail_pack" not in main
     assert "build_call_analysis(settings, sessions)" in worker
+
+
+# --- CSV (GS adım 5a): ürünün tek CSV biçimi (`frontend/src/lib/csv.ts`) ---
+def test_csv_columns_merge_versions_newest_first():
+    from modules.voice.domain.call_outcome import csv_columns, csv_header
+    new = OutcomeSchema(True, "anket", (OutcomeField("onay", FieldType.BOOLEAN, "Onay"),
+                                         OutcomeField("puan", FieldType.INTEGER, "Puan", {"min": 1, "max": 5})))
+    old = OutcomeSchema(True, "anket", (OutcomeField("puan", FieldType.INTEGER, "Puan", {"min": 1, "max": 5}),
+                                         OutcomeField("eski", FieldType.TEXT, "Eski", {"max_length": 9})))
+    assert csv_columns([new, old]) == ["onay", "puan", "eski"] and csv_columns([]) == []
+    assert csv_header(["onay"]) == ["call_id", "tarih", "asistan_surumu", "onay", "onay_durum"]
+
+
+def test_csv_row_and_cell_rules():
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from modules.voice.contract import ExportedOutcome, StoredOutcome
+    from modules.voice.domain.call_outcome import csv_cell, csv_line, csv_row
+    at = datetime(2026, 11, 27, 22, 30, tzinfo=UTC)                         # İstanbul'da 28 Kasım 01:30
+    stored = StoredOutcome(uuid.uuid4(), "anket", 2, "anket", at, {"onay": False, "puan": -5},
+                           {"onay": {"status": "ok"}, "puan": {"status": "ok"}}, {"onay": 1, "puan": 2})
+    row = csv_row(ExportedOutcome(at, stored), ["onay", "puan", "yok"], ZoneInfo("Europe/Istanbul"))
+    assert row[1] == "2026-11-28 01:30"                                       # K18: kurumun diliminde, gün dönümü
+    assert row[3:] == [False, "ok", -5, "ok", None, None]                     # alan bu sürümde yok: iki boş hücre
+    assert csv_cell(100.0) == "100" and csv_cell(-0.5) == "-0,5"           # tam sayı değerli ondalık: csv.ts ile aynı
+    assert [csv_cell(v) for v in (None, True, False, -5, 2.5, "=1+1", "@x", "\tx", "a;b", 'x"y', "düz")] == [
+        "", "evet", "hayir", "-5", "2,5", "\"'=1+1\"", "\"'@x\"", "\"'\tx\"", '"a;b"', '"x""y"', "düz"]
+    assert csv_line(["a", 1, None]) == "a;1;\r\n"

@@ -1920,10 +1920,22 @@ GET /api/voice/calls/summary?start&end&assistant&check&check_result
 GET /api/voice/calls/{id}
     → Call + {stt|llm|tts: {avg_ms, max_ms, total_ms (görüşme boyunca; eski görüşmede null)}, user_talk_s, bot_talk_s, latency_p95_ms, summary, topics, reason,
               checklist [{item, result, evidence, turn}], analysis_error, purged, transcript [{seq, role, text,
-              at_ms, interrupted}], latency_parts {parça: cevap başına ortalama ms} | null (eski görüşme)}
+              at_ms, interrupted}], latency_parts {parça: cevap başına ortalama ms} | null (eski görüşme),
+              outcome {schema_name, assistant_version, created_at, fields: {alan: {value, status, turn, reason}}} | null}
+GET /api/voice/calls/outcomes.csv?assistant&start&end                → text/csv (görüşme sonucu, GS)
 Call = {id, assistant (kısa ad), actor (e-posta), created_at, duration_s, turns, end_reason, errors, interruptions,
         latency_avg_ms, analysis_status, sentiment, quality_score}
 ```
+
+- **Görüşme sonucu (GS, ADR-100):** ayrıntıdaki `outcome` dış okumayla aynı alan şeklidir (docs/03 › Görüşme sonucu);
+  yok / şemasız / kayıt koşulu tutmadı / süresi doldu → `null`. CSV (`VOICE_CALLS_VIEW`): `assistant` zorunlu (yoksa 422),
+  dönem listeyle aynı kural (en çok 366 gün, varsayılan son 30), gün süzgeci görüşme tarihi (kurum saat dilimi). Sütunlar
+  `call_id`, `tarih` (görüşme tarihi, kurumun saat diliminde `YYYY-AA-GG SS:DD`), `asistan_surumu`, sonra her alan için
+  değer ve `<alan>_durum`; alanlar dönemin şema sürümlerinin
+  birleşimi (en yeni sürümün sırası, eskide olup yenide olmayan sona). Biçim portalın tek CSV biçimi: `;`, CRLF, UTF-8
+  BOM, sayı kaçışsız ve ondalık virgül (tam sayı değerli ondalık tam sayı yazılır), evet / hayır `evet` / `hayir`, formül başlangıçlı metin `'` önekli ve tırnaklı.
+  Satırlar parça parça yazılır; akış sürerken yeni gelen sonuç sonda görünebilir ya da dışarıda kalabilir. Dışa aktarım
+  akıştan önce denetim kaydı yazar (`voice.call_outcomes_exported`: kim, asistan, dönem; değer yok).
 
 Yalnızca owner / admin (üye 403); başka kurumun görüşmesi 404. Tarih aralığı en çok 366 gün (varsayılan son 30 gün,
 günler Europe/Istanbul). Ayrıntıyı açmak denetim kaydı yazar (`voice.call_viewed`). Saklama süresi dolan görüşmede

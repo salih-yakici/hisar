@@ -3,7 +3,7 @@ kaydıyla aynı transaction'da), özet. RLS + açık tenant_id; günler kurumun 
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, SupportsFloat
 from uuid import UUID
 
@@ -11,8 +11,9 @@ from sqlalchemy import Row, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from hisar_core.db import tenant_session
-from hisar_core.json_values import is_object
+from hisar_core.json_values import as_object, is_object
 from modules.platform.contract import AuditLogFor
+from modules.studio.contract import OutcomeSchema
 from modules.voice.contract import (
     CallCheckRate,
     CallDay,
@@ -24,7 +25,10 @@ from modules.voice.contract import (
     CallTurnView,
     CallWeek,
     CheckResult,
+    ExportedOutcome,
+    OutcomePosition,
     Sentiment,
+    StoredOutcome,
 )
 
 _DAY = "(created_at AT TIME ZONE :tz)::date"
@@ -54,6 +58,18 @@ def _where(f_assistant: str | None, end_reason: str | None = None, sentiment: st
     if errors_only:
         parts.append("cardinality(errors) > 0")
     return " AND ".join(parts)
+
+
+def _outcome(raw: object) -> StoredOutcome | None:
+    """`row_to_json` belgesi → sonuç (detay; göç 0114). Yoksa None. Biçim göçün sütunları; tipler burada daraltılır."""
+    if not is_object(raw):
+        return None
+    version, turns = raw.get("assistant_version"), as_object(raw.get("turns"))
+    return StoredOutcome(
+        UUID(str(raw["call_id"])), str(raw["assistant"]), version if isinstance(version, int) else None,
+        str(raw["schema_name"]), datetime.fromisoformat(str(raw["created_at"])), as_object(raw.get("values")),
+        {k: {sk: str(sv) for sk, sv in as_object(v).items()} for k, v in as_object(raw.get("statuses")).items()},
+        {k: v if isinstance(v, int) else None for k, v in turns.items()})
 
 
 def _row(r: Row[Any]) -> CallRow:
@@ -94,7 +110,9 @@ class PgCallInsights:
                 SELECT {_ROW}, stt_avg_ms, stt_max_ms, llm_avg_ms, llm_max_ms, tts_avg_ms, tts_max_ms, user_talk_s,
                        bot_talk_s, latency_p95_ms, summary, topics, reason, checklist, analysis_error,
                        transcript_purged_at IS NOT NULL AS purged, stt_total_ms, llm_total_ms, tts_total_ms,
-                       latency_parts
+                       latency_parts,
+                       (SELECT row_to_json(o) FROM voice_call_outcomes o
+                         WHERE o.tenant_id = voice_calls.tenant_id AND o.call_id = voice_calls.id) AS outcome
                   FROM voice_calls WHERE tenant_id = :t AND id = :c"""), {"t": tenant_id, "c": call_id})).one_or_none()
             if r is None:
                 return None
@@ -107,7 +125,7 @@ class PgCallInsights:
                           (r.tts_avg_ms, r.tts_max_ms), r.user_talk_s, r.bot_talk_s, r.latency_p95_ms, r.summary,
                           tuple(r.topics), r.reason, tuple(c for c in (r.checklist or ()) if is_object(c)),
                           r.analysis_error, r.purged, tuple(CallTurnView(*t) for t in turns),
-                          (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms), r.latency_parts)
+                          (r.stt_total_ms, r.llm_total_ms, r.tts_total_ms), r.latency_parts, _outcome(r.outcome))
 
     async def stats(self, tenant_id: UUID, start: date, end: date, timezone: str, assistant: str | None = None,
                     check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
@@ -200,3 +218,35 @@ class PgCallInsights:
                          "tts": (_int(m.tts50), _int(m.tts95)), "total": (_int(m.lat50), _int(m.lat95))},
             weekly=tuple(CallWeek(w.week, w.positive, w.neutral, w.negative) for w in weeks),
             avg_totals={"stt": _int(m.stt_tot), "llm": _int(m.llm_tot), "tts": _int(m.tts_tot)})
+
+    async def outcome_schemas(self, tenant_id: UUID, assistant: str, start: date, end: date, timezone: str,
+                              viewer: str) -> list[OutcomeSchema]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(text(f"""
+                SELECT DISTINCT ON (assistant_version) outcome_schema FROM voice_calls
+                 WHERE tenant_id = :t AND assistant = :a AND outcome_schema IS NOT NULL
+                   AND {_DAY} BETWEEN :s AND :e
+                 ORDER BY assistant_version DESC NULLS LAST, created_at DESC"""),
+                {"t": tenant_id, "a": assistant, "tz": timezone, "s": start, "e": end})).scalars().all()
+            await self._audit(s, tenant_id).append(
+                "voice.call_outcomes_exported", assistant, actor_type="user",
+                detail={"by": viewer, "assistant": assistant, "start": start.isoformat(), "end": end.isoformat()})
+        return [OutcomeSchema.from_dict(r) for r in rows if is_object(r)]
+
+    async def outcome_rows(self, tenant_id: UUID, assistant: str, start: date, end: date, timezone: str,
+                           after: OutcomePosition | None, limit: int) -> list[ExportedOutcome]:
+        async with tenant_session(self._sessions, tenant_id) as s:
+            rows = (await s.execute(text("""
+                SELECT o.call_id, o.assistant, o.assistant_version, o.schema_name, o.created_at, o."values",
+                       o.statuses, o.turns, c.created_at AS call_at
+                  FROM voice_call_outcomes o
+                  JOIN voice_calls c ON c.tenant_id = o.tenant_id AND c.id = o.call_id
+                 WHERE o.tenant_id = :t AND c.assistant = :a
+                   AND (c.created_at AT TIME ZONE :tz)::date BETWEEN :s AND :e
+                   AND (CAST(:at AS timestamptz) IS NULL OR (c.created_at, c.id) > (:at, CAST(:cid AS uuid)))
+                 ORDER BY c.created_at, c.id LIMIT :n"""),
+                {"t": tenant_id, "a": assistant, "tz": timezone, "s": start, "e": end,
+                 "at": after[0] if after else None, "cid": after[1] if after else None, "n": limit})).all()
+        return [ExportedOutcome(r.call_at, StoredOutcome(r.call_id, r.assistant, r.assistant_version, r.schema_name,
+                                                         r.created_at, dict(r.values), dict(r.statuses), dict(r.turns)))
+                for r in rows]

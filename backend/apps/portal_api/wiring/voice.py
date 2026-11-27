@@ -46,6 +46,7 @@ from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import Batches, CallInsights, Consent, Lexicon, Speech, VoiceDesign, VoiceLibrary
 from modules.voice.ports import AudioObjects
 from modules.voice.services.batch_service import BatchService
+from modules.voice.services.call_outcomes import CallOutcomeExport
 from modules.voice.services.consent_service import ConsentService
 from modules.voice.services.design_service import DesignService
 from modules.voice.services.lexicon_service import LexiconService
@@ -215,6 +216,11 @@ def get_voice_limits(request: Request) -> PgTenantLimits:
 def get_call_insights(request: Request) -> CallInsights:
     """Analitik › Sesli görüşmeler (SES S6b): okuma; ayrıntı denetim kaydıyla."""
     return PgCallInsights(request.app.state.sessions, PgAuditLog)
+
+
+def get_call_outcome_export(insights: CallInsights = Depends(get_call_insights)) -> CallOutcomeExport:
+    """Görüşme sonucu CSV'si (GS adım 5a): satırlar insights'ın kısa transaction'lı parçalarıyla."""
+    return CallOutcomeExport(insights)
 
 
 def get_call_clock() -> Clock:

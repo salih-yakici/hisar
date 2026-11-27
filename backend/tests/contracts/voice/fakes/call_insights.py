@@ -110,13 +110,16 @@ class FakeCallInsights:
             "summary": None, "sentiment": None, "topics": (), "reason": None, "quality_score": None,
             "analysis_error": None, "purged": False, "totals": tuple(call.totals),
             "latency_parts": dict(call.latency_parts) if call.latency_parts else None,
-            "transcript": tuple(call.transcript)}
+            "transcript": tuple(call.transcript), "outcome_schema": call.outcome_schema,
+            "assistant_version": call.assistant_version, "outcome": None}
         return call_id
 
-    async def save_analysis(self, tenant_id, call_id, analysis):
+    async def save_analysis(self, tenant_id, call_id, analysis, outcome=None):
         c = self.calls.get(call_id)
         if c is None or c["tenant"] != tenant_id or c["analysis_status"] != "pending":
             return
+        if outcome is not None:                      # görüşme sonucu (ADR-100): görüşmenin anlık görüntüsüyle
+            c["outcome"] = (outcome, datetime.now(UTC))
         c.update(analysis_status="done", analysis_error=None, summary=analysis.summary,
                  sentiment=analysis.sentiment, topics=tuple(analysis.topics), reason=analysis.reason,
                  checklist=[x.to_dict() for x in analysis.checks] or None, quality_score=analysis.score)
@@ -141,6 +144,37 @@ class FakeCallInsights:
                 if c["tenant"] == tenant_id and start <= c["created_at"].astimezone(zone).date() <= end
                 and (not assistant or c["assistant"] == assistant) and checked(c)]
 
+    @staticmethod
+    def _stored(c):
+        from modules.voice.contract import StoredOutcome
+        if c["outcome"] is None:
+            return None
+        o, at = c["outcome"]
+        return StoredOutcome(c["id"], c["assistant"], c["assistant_version"], o.schema_name, at, dict(o.values),
+                             {k: dict(v) for k, v in o.statuses.items()}, dict(o.turns))
+
+    async def outcome_schemas(self, tenant_id, assistant, start, end, timezone, viewer):
+        from modules.studio.contract import OutcomeSchema
+        self.audit.append((tenant_id, "voice.call_outcomes_exported", assistant,
+                           {"by": viewer, "assistant": assistant, "start": start.isoformat(), "end": end.isoformat()}))
+        rows = [c for c in self._base(tenant_id, start, end, timezone, assistant) if c["outcome_schema"]]
+        rows.sort(key=lambda c: c["created_at"], reverse=True)
+        rows.sort(key=lambda c: (c["assistant_version"] is not None, c["assistant_version"] or 0), reverse=True)
+        seen, out = set(), []
+        for c in rows:                                # sürüm başına en yeni anlık görüntü
+            if c["assistant_version"] not in seen:
+                seen.add(c["assistant_version"])
+                out.append(OutcomeSchema.from_dict(c["outcome_schema"]))
+        return out
+
+    async def outcome_rows(self, tenant_id, assistant, start, end, timezone, after, limit):
+        rows = [c for c in self._base(tenant_id, start, end, timezone, assistant) if c["outcome"] is not None]
+        rows.sort(key=lambda c: (c["created_at"], c["id"]))
+        if after is not None:
+            rows = [c for c in rows if (c["created_at"], c["id"]) > after]
+        from modules.voice.contract import ExportedOutcome
+        return [ExportedOutcome(c["created_at"], self._stored(c)) for c in rows[:limit]]
+
     async def list(self, tenant_id, f, timezone):
         self.filters.append(f)
         self.timezones.append(timezone)
@@ -161,7 +195,7 @@ class FakeCallInsights:
         return CallDetail(self._row(c), c["stt"], c["llm"], c["tts"], c["user_talk_s"], c["bot_talk_s"],
                           c["latency"][1], c["summary"], c["topics"], c["reason"],
                           tuple(x for x in (c["checklist"] or []) if isinstance(x, dict)), c["analysis_error"],
-                          c["purged"], turns, c["totals"], c["latency_parts"])
+                          c["purged"], turns, c["totals"], c["latency_parts"], self._stored(c))
 
     async def stats(self, tenant_id, start, end, timezone, assistant=None, check_item=None, check_result=None):
         from modules.voice.contract import CallCheckRate, CallFunnel, CallStatsView, CallWeek

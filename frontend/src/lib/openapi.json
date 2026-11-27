@@ -2749,6 +2749,16 @@
           "llm": {
             "$ref": "#/components/schemas/PairOut"
           },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CallOutcomeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "purged": {
             "title": "Purged",
             "type": "boolean"
@@ -2958,6 +2968,45 @@
           "quality_score"
         ],
         "title": "CallOut",
+        "type": "object"
+      },
+      "CallOutcomeOut": {
+        "properties": {
+          "assistant_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assistant Version"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "fields": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/OutcomeFieldOut"
+            },
+            "title": "Fields",
+            "type": "object"
+          },
+          "schema_name": {
+            "title": "Schema Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_name",
+          "assistant_version",
+          "created_at",
+          "fields"
+        ],
+        "title": "CallOutcomeOut",
         "type": "object"
       },
       "CallPageOut": {
@@ -9191,6 +9240,46 @@
         "title": "OutcomeFieldIO",
         "type": "object"
       },
+      "OutcomeFieldOut": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OutcomeStatus"
+          },
+          "turn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turn"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value",
+          "status",
+          "turn",
+          "reason"
+        ],
+        "title": "OutcomeFieldOut",
+        "type": "object"
+      },
       "OutcomeIO": {
         "description": "Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır.",
         "properties": {
@@ -9226,6 +9315,15 @@
         },
         "title": "OutcomeIO",
         "type": "object"
+      },
+      "OutcomeStatus": {
+        "enum": [
+          "ok",
+          "unanswered",
+          "invalid"
+        ],
+        "title": "OutcomeStatus",
+        "type": "string"
       },
       "PackageKind": {
         "enum": [
@@ -27654,6 +27752,78 @@
           }
         },
         "summary": "List Calls"
+      }
+    },
+    "/voice/calls/outcomes.csv": {
+      "get": {
+        "description": "Görüşme sonuçları (GS, K12): asistan zorunlu, dönem listeyle aynı kural; denetim kaydı akıştan önce\n(`outcome_schemas`), satırlar parça parça.",
+        "operationId": "outcomes_csv_voice_calls_outcomes_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assistant",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Assistant",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Outcomes Csv"
       }
     },
     "/voice/calls/summary": {

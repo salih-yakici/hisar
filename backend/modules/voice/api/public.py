@@ -24,11 +24,12 @@ from modules.voice.contract import (
     Detection,
     Speech,
     SpeechRequest,
+    StoredOutcome,
     TranscriptionRequest,
     VoiceGender,
     VoiceTag,
 )
-from modules.voice.domain.call_outcome import StoredOutcome
+from modules.voice.domain.call_outcome import outcome_fields
 from modules.voice.domain.watermark import actor
 from modules.voice.services.call_outcomes import CallOutcomeReader
 
@@ -287,7 +288,7 @@ class CallOutcomePage(BaseModel):
 def outcome_out(o: StoredOutcome) -> CallOutcomeOut:
     return CallOutcomeOut(call_id=o.call_id, assistant=o.assistant, assistant_version=o.assistant_version,
                           schema_name=o.schema_name, created_at=o.created_at,
-                          outcome={k: OutcomeFieldOut(**v) for k, v in o.fields().items()})
+                          outcome={k: OutcomeFieldOut(**v) for k, v in outcome_fields(o).items()})
 
 
 @router.get("/calls/outcomes", response_model=CallOutcomePage)

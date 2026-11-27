@@ -11,7 +11,10 @@ Kullanıcı tarafı — portalın Analitik › Sesli görüşmeler ekranı şuna
   da olmayan görüşme `None` (portal 404);
 - özet: ortalamalar, hata oranı ve aşamaları, konuşma payları, ton / konu / bitiş nedeni sayıları (konular küçük harfle
   birleşir, en çok önce), kontrol maddesi oranları, aralığın her günü (boş gün sıfır), haftalar, huni, yüzdelikler;
-- başka kurumun görüşmeleri hiçbir yüzde görünmez.
+- başka kurumun görüşmeleri hiçbir yüzde görünmez;
+- görüşme sonucu (ADR-100, GS adım 5a): ayrıntıda sonuç var / yok; CSV için dönemin şema anlık görüntüleri sürüme göre
+  yeniden eskiye (denetim kaydı bir kez, kim ile) ve `(görüşme tarihi, call_id)` sırasında anahtar kümeli satırlar (kayıt
+  yazmaz).
 """
 from __future__ import annotations
 
@@ -47,8 +50,8 @@ async def calls(request, app_engine, owner_engine):
         async def move(tenant, call_id, at):
             fake.calls[call_id]["created_at"] = at
 
-        async def viewed(tenant):
-            return [(r, d["by"]) for t, a, r, d in fake.audit if t == tenant and a == "voice.call_viewed"]
+        async def viewed(tenant, action="voice.call_viewed"):
+            return [(r, d["by"]) for t, a, r, d in fake.audit if t == tenant and a == action]
         yield SimpleNamespace(insights=fake, log=fake, move=move, viewed=viewed, acme=uuid4(), globex=uuid4())
         return
     owner = async_sessionmaker(owner_engine)
@@ -63,12 +66,20 @@ async def calls(request, app_engine, owner_engine):
         async with tenant_session(sessions, tenant) as s:
             await s.execute(text("UPDATE voice_calls SET created_at = :at WHERE id = :c"), {"at": at, "c": call_id})
 
-    async def viewed(tenant):
+    async def viewed(tenant, action="voice.call_viewed"):
         async with tenant_session(sessions, tenant) as s:
             rows = await s.execute(text("SELECT resource, detail->>'by' FROM audit_log WHERE tenant_id = :t "
-                                        "AND action = 'voice.call_viewed' ORDER BY id"), {"t": tenant})
+                                        "AND action = :a ORDER BY id"), {"t": tenant, "a": action})
             return [tuple(r) for r in rows]
-    yield SimpleNamespace(insights=PgCallInsights(sessions, PgAuditLog), log=PgCallLog(sessions), move=move,
+
+    class _Events:                                                 # olay yayını bu sözleşmenin konusu değil
+        def __init__(self, s):
+            pass
+
+        async def publish(self, event):
+            pass
+    yield SimpleNamespace(insights=PgCallInsights(sessions, PgAuditLog), log=PgCallLog(sessions, events=_Events),
+                          move=move,
                           viewed=viewed, acme=a, globex=b)
 
 
@@ -177,3 +188,55 @@ async def test_days_follow_the_tenant_timezone(calls):
     assert (await s.list(a, CallFilter(day, day, "gece"), "UTC"))[1] == 1
     v = await s.stats(a, day, after, TZ, "gece")
     assert [(x.day, x.calls, x.left) for x in v.daily] == [(day, 0, 0), (after, 1, 1)]
+
+
+SCHEMA_V1 = {"enabled": True, "name": "anket", "fields": [
+    {"key": "puan", "type": "integer", "description": "Puan", "rule": {"min": 1, "max": 10}},
+    {"key": "eski", "type": "boolean", "description": "Eski alan"}]}
+SCHEMA_GIZLI = {"enabled": True, "name": "anket", "fields": [{"key": "gizli", "type": "boolean", "description": "G"}]}
+SCHEMA_V2 = {"enabled": True, "name": "anket", "fields": [
+    {"key": "onay", "type": "boolean", "description": "Onay"},
+    {"key": "puan", "type": "integer", "description": "Puan", "rule": {"min": 1, "max": 10}}]}
+
+
+async def _with_outcome(log, tenant, schema, version, values):
+    from modules.voice.domain.call_outcome import CallOutcome
+    call = CallSummary("anket", 5.0, 1, (None, None), (None, None), (None, None), "silence", (),
+                       outcome_schema=schema, assistant_version=version)
+    call_id = await log.record(tenant, "u-1", call, status="pending")
+    await log.save_analysis(tenant, call_id, CallAnalysis("Özet", "neutral", (), "", (), None),
+                            CallOutcome(schema["name"], values, {k: {"status": "ok"} for k in values},
+                                        dict.fromkeys(values, 0)))
+    return call_id
+
+
+async def test_outcome_detail_schemas_and_rows(calls):
+    """GS adım 5a: ayrıntıda sonuç; CSV için şemalar (sürüme göre yeniden eskiye, denetim kaydı bir kez) ve anahtar
+    kümeli satırlar (kayıt yazmaz); başka kurum görünmez."""
+    s: CallInsights = calls.insights
+    a, b, log = calls.acme, calls.globex, calls.log
+    old = await _with_outcome(log, a, SCHEMA_V1, 1, {"puan": 7, "eski": True})
+    new = await _with_outcome(log, a, SCHEMA_V2, 2, {"onay": True, "puan": 9})
+    third = await _with_outcome(log, a, SCHEMA_V2, 2, {"onay": False, "puan": 3})
+    bare = await log.record(a, "u-1", _call("anket", 5.0, (), 1.0, 1.0))               # sonuçsuz
+    theirs = await _with_outcome(log, b, SCHEMA_GIZLI, 3, {"gizli": True})          # başka kurum, ayırt edici şema
+    now = datetime.now(UTC)
+    for i, c in enumerate((old, new, third)):
+        await calls.move(a, c, now - timedelta(minutes=10 - i))
+    detail = await s.get(a, new, "u-1")
+    assert detail is not None and detail.outcome is not None
+    assert (detail.outcome.schema_name, detail.outcome.values) == ("anket", {"onay": True, "puan": 9})
+    assert (await s.get(a, bare, "u-1")).outcome is None
+    schemas = await s.outcome_schemas(a, "anket", TODAY - timedelta(days=1), TODAY, TZ, "u-yonetici")
+    assert [[f.key for f in x.fields] for x in schemas] == [["onay", "puan"], ["puan", "eski"]]   # yeniden eskiye
+    their_schemas = await s.outcome_schemas(b, "anket", TODAY - timedelta(days=1), TODAY, TZ, "u-baska")
+    assert [[f.key for f in x.fields] for x in their_schemas] == [["gizli"]]     # iki yönde: şemalar kurumun kendi
+    assert await calls.viewed(a, "voice.call_outcomes_exported") == [("anket", "u-yonetici")]
+    first = await s.outcome_rows(a, "anket", TODAY - timedelta(days=1), TODAY, TZ, None, 2)
+    assert [r.outcome.call_id for r in first] == [old, new] and first[0].call_at < first[1].call_at
+    rest = await s.outcome_rows(a, "anket", TODAY - timedelta(days=1), TODAY, TZ,
+                                (first[-1].call_at, first[-1].outcome.call_id), 2)
+    assert [r.outcome.call_id for r in rest] == [third]
+    assert await calls.viewed(a, "voice.call_outcomes_exported") == [("anket", "u-yonetici")]   # satırlar kayıt yazmaz
+    their_rows = await s.outcome_rows(b, "anket", TODAY - timedelta(days=1), TODAY, TZ, None, 10)
+    assert [r.outcome.call_id for r in their_rows] == [theirs]                      # başka kurum ayrı

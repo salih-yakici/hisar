@@ -6,17 +6,31 @@ kurum kısıtından (`voice_outcomes_page_max`), dışı 422 — sessiz kırpma 
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.platform.contract import TenantLimits
-from modules.voice.domain.call_outcome import OutcomeAbsence, StoredOutcome, decode_cursor, encode_cursor
+from modules.studio.contract import OutcomeSchema
+from modules.voice.contract import CallInsights, OutcomePosition, StoredOutcome
+from modules.voice.domain.call_outcome import (
+    CSV_BOM,
+    OutcomeAbsence,
+    csv_columns,
+    csv_header,
+    csv_line,
+    csv_row,
+    decode_cursor,
+    encode_cursor,
+)
 from modules.voice.ports import CallOutcomes
 
 DEFAULT_PAGE = 50
+CSV_CHUNK = 500                  # dışa aktarımda bir okumada en çok satır (kısa transaction'lar)
 
 
 @dataclass(frozen=True)
@@ -52,3 +66,24 @@ class CallOutcomeReader:
         rows, more = await self._store.page(tenant_id, by, assistant=assistant, since=since, until=until,
                                             after=after, limit=size)
         return OutcomePage(rows, encode_cursor((rows[-1].created_at, rows[-1].call_id)) if more else None)
+
+
+class CallOutcomeExport:
+    """Görüşme sonucunun portal CSV'si (GS adım 5a, K12): şema sütunları dönemin sürümlerinden, satırlar kısa
+    transaction'lı parçalarla (anahtar kümeli); denetim kaydı `outcome_schemas`'ta, akıştan önce (router çağırır)."""
+
+    def __init__(self, insights: CallInsights) -> None:
+        self._insights = insights
+
+    async def lines(self, tenant_id: UUID, assistant: str, start: date, end: date, timezone: str,
+                    schemas: list[OutcomeSchema]) -> AsyncIterator[str]:
+        columns, tz = csv_columns(schemas), ZoneInfo(timezone)
+        yield CSV_BOM + csv_line(csv_header(columns))
+        after: OutcomePosition | None = None
+        while True:
+            rows = await self._insights.outcome_rows(tenant_id, assistant, start, end, timezone, after, CSV_CHUNK)
+            for row in rows:
+                yield csv_line(csv_row(row, columns, tz))
+            if len(rows) < CSV_CHUNK:
+                return
+            after = (rows[-1].call_at, rows[-1].outcome.call_id)

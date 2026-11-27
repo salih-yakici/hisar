@@ -8,15 +8,18 @@ from __future__ import annotations
 import base64
 import binascii
 import json
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from hisar_core.errors import AppError
 from modules.studio.contract import FieldType, OutcomeSchema, OutcomeStatus, ValueContext, validate_value
+from modules.voice.contract import ExportedOutcome, OutcomePosition, StoredOutcome
 
 Mask = Callable[[str, int], str]          # (metin, uzunluk sınırı) → maskeli metin
 
@@ -54,41 +57,28 @@ class OutcomeAbsence(StrEnum):
     ABSENT = "absent"            # yok, başka kurum, şemasız, koşul tutmadı, analiz başarısız, süresi doldu
 
 
-@dataclass(frozen=True)
-class StoredOutcome:
-    """Saklı görüşme sonucu (göç 0114): dış okuma (`/v1/audio/calls/...`) bunu döner."""
-    call_id: UUID
-    assistant: str
-    assistant_version: int | None
-    schema_name: str
-    created_at: datetime
-    values: dict[str, Any]
-    statuses: dict[str, dict[str, str]]
-    turns: dict[str, int | None]
-
-    def fields(self) -> dict[str, dict[str, Any]]:
-        """Alan → {value, status, turn, reason}: şekil sabit (reason her zaman, `invalid` dışında None; durum `ok`
-        değilse değer ve tur None) — dış sözleşme (docs/03 › Görüşme sonucu)."""
-        out: dict[str, dict[str, Any]] = {}
-        for key, state in self.statuses.items():
-            status = OutcomeStatus(state["status"])      # yazma yolu her alana koyar; bozuk saklı veri hata verir
-            ok = status == OutcomeStatus.OK
-            out[key] = {"value": self.values.get(key) if ok else None, "status": status,
-                        "turn": self.turns.get(key) if ok else None,
-                        "reason": state.get("reason") if status == OutcomeStatus.INVALID else None}
-        return out
 
 
-Position = tuple[datetime, UUID]          # sayfalama konumu: (created_at, call_id), eskiden yeniye
+def outcome_fields(stored: StoredOutcome) -> dict[str, dict[str, Any]]:
+    """Alan → {value, status, turn, reason}: şekil sabit (reason her zaman, `invalid` dışında None; durum `ok` değilse
+    değer ve tur None) — dış sözleşme (docs/03 › Görüşme sonucu), portal detayı ve CSV aynı şekli kullanır."""
+    out: dict[str, dict[str, Any]] = {}
+    for key, state in stored.statuses.items():
+        status = OutcomeStatus(state["status"])      # yazma yolu her alana koyar; bozuk saklı veri hata verir
+        ok = status == OutcomeStatus.OK
+        out[key] = {"value": stored.values.get(key) if ok else None, "status": status,
+                    "turn": stored.turns.get(key) if ok else None,
+                    "reason": state.get("reason") if status == OutcomeStatus.INVALID else None}
+    return out
 
 
-def encode_cursor(position: Position) -> str:
+def encode_cursor(position: OutcomePosition) -> str:
     """Opak imleç: yalnızca konum (mikrosaniye hassas zaman, görüşme kimliği), base64url."""
     raw = json.dumps([position[0].isoformat(), str(position[1])]).encode()
     return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
-def decode_cursor(cursor: str) -> Position:
+def decode_cursor(cursor: str) -> OutcomePosition:
     """Bozuk imleç `validation_error` (422)."""
     try:
         at, call_id = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
@@ -99,3 +89,61 @@ def decode_cursor(cursor: str) -> Position:
     except (ValueError, TypeError, binascii.Error):
         raise AppError("validation_error", 422, "İmleç geçersiz; ilk sayfadan yeniden başla",
                        [{"field": "cursor", "issue": "invalid"}]) from None
+
+
+# --- CSV (GS adım 5a): ürünün tek CSV biçimi (`frontend/src/lib/csv.ts`, DZ3 B6) — `;`, CRLF, UTF-8 BOM ---
+CSV_BOM, CSV_SEPARATOR, CSV_LINE_END = "\ufeff", ";", "\r\n"
+_FORMULA_START = re.compile(r"^[=+\-@\t\r]")
+_NEEDS_QUOTES = re.compile(r"[;\"\r\n]")
+_STATUS_SUFFIX = "_durum"
+CSV_FIXED = ("call_id", "tarih", "asistan_surumu")
+CsvCell = str | int | float | bool | None
+
+
+def csv_columns(schemas: list[OutcomeSchema]) -> list[str]:
+    """Alan sütunları: en yeni sürümün (listenin başı) alan sırası, eskide olup yenide olmayanlar sona; tekrar yok."""
+    keys: list[str] = []
+    for schema in schemas:
+        keys += [f.key for f in schema.fields if f.key not in keys]
+    return keys
+
+
+def csv_header(columns: list[str]) -> list[str]:
+    return [*CSV_FIXED, *(c for key in columns for c in (key, key + _STATUS_SUFFIX))]
+
+
+CSV_DATE = "%Y-%m-%d %H:%M"         # K18: kurumun saat diliminde, dakika hassasiyetinde (Excel tarih olarak tanır)
+
+
+def csv_row(row: ExportedOutcome, columns: list[str], tz: ZoneInfo) -> list[CsvCell]:
+    """Tipli hücreler: sabit sütunlar (tarih görüşmenin, kurumun diliminde), sonra her alan için değer ve durum (alan
+    bu sürümde yoksa iki boş hücre)."""
+    outcome = row.outcome
+    fields = outcome_fields(outcome)
+    cells: list[CsvCell] = [str(outcome.call_id), row.call_at.astimezone(tz).strftime(CSV_DATE),
+                            outcome.assistant_version]
+    for key in columns:
+        f = fields.get(key)
+        cells += [None, None] if f is None else [f["value"], str(f["status"])]
+    return cells
+
+
+def csv_cell(value: CsvCell) -> str:
+    """Tek hücre kuralı: boş → boş; evet / hayır alanı `evet` / `hayir` (`bool` `int`'ten önce); sayı kaçışsız, ondalık
+    virgül; metin `= + - @ \\t \\r` ile başlarsa `'` ön eki ve tırnak (OWASP CSV Injection); `;`, `"`, satır sonu
+    içeren metin tırnaklı."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "evet" if value else "hayir"
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)                           # `100.0` → `100` (csv.ts `String(100)` ile aynı)
+    if isinstance(value, int | float):
+        return str(value).replace(".", ",")
+    formula = bool(_FORMULA_START.match(value))
+    text = f"'{value}" if formula else value
+    return '"' + text.replace('"', '""') + '"' if formula or _NEEDS_QUOTES.search(text) else text
+
+
+def csv_line(cells: Sequence[CsvCell]) -> str:
+    return CSV_SEPARATOR.join(csv_cell(c) for c in cells) + CSV_LINE_END

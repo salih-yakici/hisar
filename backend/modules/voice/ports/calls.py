@@ -11,8 +11,9 @@ from uuid import UUID
 from hisar_core.jobs import Job
 from modules.platform.contract import TenantLimits as TenantLimits  # platform sözleşmesi (kısıtlar), dışa açık
 from modules.studio.contract import OutcomeSchema
+from modules.voice.contract import OutcomePosition, StoredOutcome
 from modules.voice.domain.call_analysis import CallAnalysis
-from modules.voice.domain.call_outcome import CallOutcome, OutcomeAbsence, Position, StoredOutcome
+from modules.voice.domain.call_outcome import CallOutcome, OutcomeAbsence
 from modules.voice.domain.calls import CallSummary, Turn
 
 
@@ -66,6 +67,7 @@ class CallOutcomes(Protocol):
     async def get(self, tenant_id: UUID, call_id: UUID, by: str) -> StoredOutcome | OutcomeAbsence: ...
 
     async def page(self, tenant_id: UUID, by: str, *, assistant: str | None, since: datetime | None,
-                   until: datetime | None, after: Position | None, limit: int) -> tuple[list[StoredOutcome], bool]:
+                   until: datetime | None, after: OutcomePosition | None,
+                   limit: int) -> tuple[list[StoredOutcome], bool]:
         """En çok `limit` sonuç ve sonraki sayfa var mı."""
         ...

@@ -38,6 +38,9 @@ from modules.voice.contract.calls import (
     CallStatsView,
     CallTurnView,
     CallWeek,
+    ExportedOutcome,
+    OutcomePosition,
+    StoredOutcome,
 )
 from modules.voice.contract.core import (
     CENTRAL_DOMAINS,
@@ -147,6 +150,7 @@ __all__ = [
     "DETECT_ORIGINS",
     "DesignCandidate",
     "Detection",
+    "ExportedOutcome",
     "ITEM_STATUSES",
     "ItemStatus",
     "LEXICON_KINDS",
@@ -155,6 +159,7 @@ __all__ = [
     "LexiconInput",
     "LexiconKind",
     "Normalized",
+    "OutcomePosition",
     "PhraseCheck",
     "SENTIMENTS",
     "SYNTHESIS_CHANNELS",
@@ -162,6 +167,7 @@ __all__ = [
     "SentimentIn",
     "Speech",
     "SpeechRequest",
+    "StoredOutcome",
     "Synthesis",
     "SynthesisChannel",
     "TIMESTAMP_GRANULARITIES",

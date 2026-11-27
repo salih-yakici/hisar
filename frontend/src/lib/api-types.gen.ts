@@ -4130,6 +4130,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/voice/calls/outcomes.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Outcomes Csv
+         * @description Görüşme sonuçları (GS, K12): asistan zorunlu, dönem listeyle aynı kural; denetim kaydı akıştan önce
+         *     (`outcome_schemas`), satırlar parça parça.
+         */
+        get: operations["outcomes_csv_voice_calls_outcomes_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/voice/calls/summary": {
         parameters: {
             query?: never;
@@ -5571,6 +5592,7 @@ export interface components {
                 [key: string]: number;
             } | null;
             llm: components["schemas"]["PairOut"];
+            outcome?: components["schemas"]["CallOutcomeOut"] | null;
             /** Purged */
             purged: boolean;
             /** Quality Score */
@@ -5621,6 +5643,22 @@ export interface components {
             sentiment: components["schemas"]["Sentiment"] | null;
             /** Turns */
             turns: number;
+        };
+        /** CallOutcomeOut */
+        CallOutcomeOut: {
+            /** Assistant Version */
+            assistant_version: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["OutcomeFieldOut"];
+            };
+            /** Schema Name */
+            schema_name: string;
         };
         /** CallPageOut */
         CallPageOut: {
@@ -7930,6 +7968,16 @@ export interface components {
             };
             type: components["schemas"]["FieldType"];
         };
+        /** OutcomeFieldOut */
+        OutcomeFieldOut: {
+            /** Reason */
+            reason: string | null;
+            status: components["schemas"]["OutcomeStatus"];
+            /** Turn */
+            turn: number | null;
+            /** Value */
+            value: unknown;
+        };
         /**
          * OutcomeIO
          * @description Görüşme sonucu şeması (ADR-100): varsayılan kapalı; açıkken görüşme sonrası analiz alanları dökümden çıkarır.
@@ -7949,6 +7997,11 @@ export interface components {
             name: string;
             record_when?: components["schemas"]["RecordWhenIO"] | null;
         };
+        /**
+         * OutcomeStatus
+         * @enum {string}
+         */
+        OutcomeStatus: "ok" | "unanswered" | "invalid";
         /**
          * PackageKind
          * @enum {string}
@@ -18882,6 +18935,39 @@ export interface operations {
             };
         };
     };
+    outcomes_csv_voice_calls_outcomes_csv_get: {
+        parameters: {
+            query: {
+                assistant: string;
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     call_summary_voice_calls_summary_get: {
         parameters: {
             query?: {
@@ -19926,6 +20012,7 @@ export const mcpCredentialsInAuthAnyOf0Values: ReadonlyArray<FlattenedDeepRequir
 export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding"];
 export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding"];
 export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationKind"]> = ["read", "write", "destructive"];
+export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
 export const provisionStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProvisionStatus"]> = ["provisioning", "ready", "failed"];

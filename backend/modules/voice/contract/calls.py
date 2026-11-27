@@ -1,22 +1,47 @@
 """Sesli görüşme analizi ve analitiği (SES S6b, ADR-089 ek 3): voice-worker'ın kuyruğu ve iş akışı adı, analiz
-durumları; portalın okuma yüzü (`CallInsights`: liste, ayrıntı, özet)."""
+durumları; portalın okuma yüzü (`CallInsights`: liste, ayrıntı, özet; görüşme sonucunun CSV'si — ADR-100)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from uuid import UUID
 
 from modules.voice.contract.values import CheckResult, Sentiment
 
+if TYPE_CHECKING:     # yalnızca tip: çalışma anında döngü olurdu (studio → voice `DEFAULT_VOICE`)
+    from modules.studio.contract import OutcomeSchema
+
 __all__ = ["CALL_QUEUE", "CALL_WORKFLOW", "CALL_CLASS", "ANALYSIS_STATUSES", "CallFilter", "CallRow",
            "CallTurnView", "CallDetail", "CallDay", "CallCheckRate", "CallWeek", "CallFunnel", "CallStatsView",
-           "CallInsights"]
+           "CallInsights", "StoredOutcome", "ExportedOutcome", "OutcomePosition"]
 
 CALL_QUEUE = "voice.call"                  # BATCH_APP (hisar-voice) içinde, kurum başına bölümlü
 CALL_WORKFLOW = "voice.call_analysis"
 CALL_CLASS = "voice.call"                  # DBOS sınıf adı (ADR-096)
 ANALYSIS_STATUSES = ("none", "pending", "done", "failed", "skipped")
+OutcomePosition = tuple[datetime, UUID]    # sayfalama konumu: (zaman, görüşme kimliği), eskiden yeniye (ADR-100)
+
+
+@dataclass(frozen=True)
+class StoredOutcome:
+    """Saklı görüşme sonucu (göç 0114, ADR-100): dış okuma (`/v1/audio/calls/...`), portal detayı ve CSV bunu döner."""
+    call_id: UUID
+    assistant: str
+    assistant_version: int | None
+    schema_name: str
+    created_at: datetime
+    values: dict[str, Any]
+    statuses: dict[str, dict[str, str]]
+    turns: dict[str, int | None]
+
+
+@dataclass(frozen=True)
+class ExportedOutcome:
+    """Dışa aktarımın bir satırı (GS adım 5a): görüşmenin tarihi (sıra ve CSV "tarih") ve saklı sonuç."""
+    call_at: datetime
+    outcome: StoredOutcome
+
 
 
 @dataclass(frozen=True)
@@ -77,6 +102,7 @@ class CallDetail:
     turns: tuple[CallTurnView, ...] = ()
     totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms (eski: None)
     latency_parts: dict[str, int] | None = None   # bekleme kırılımı: parça → cevap başına ortalama ms (eski: None)
+    outcome: StoredOutcome | None = None          # görüşme sonucu (ADR-100); yok / şemasız / süresi doldu → None
 
 
 @dataclass(frozen=True)
@@ -155,4 +181,17 @@ class CallInsights(Protocol):
     async def stats(self, tenant_id: UUID, start: date, end: date, timezone: str, assistant: str | None = None,
                     check_item: str | None = None, check_result: str | None = None) -> CallStatsView:
         """Günler ve haftalar kurumun saat diliminde (`timezone`, DZ3 A5)."""
+        ...
+
+    async def outcome_schemas(self, tenant_id: UUID, assistant: str, start: date, end: date, timezone: str,
+                              viewer: str) -> list[OutcomeSchema]:
+        """Dönemdeki görüşmelerin sonuç şeması anlık görüntüleri (`voice_calls.outcome_schema`), sürüme göre yeniden
+        eskiye; dışa aktarımdan önce bir kez çağrılır ve aynı transaction'da `voice.call_outcomes_exported` denetim
+        kaydını yazar (kim, asistan, dönem; değer yok). Gün süzgeci görüşme tarihi, kurumun saat diliminde."""
+        ...
+
+    async def outcome_rows(self, tenant_id: UUID, assistant: str, start: date, end: date, timezone: str,
+                           after: OutcomePosition | None, limit: int) -> list[ExportedOutcome]:
+        """Dışa aktarımın bir parçası: `(görüşme tarihi, call_id)` sırasında anahtar kümeli, en çok `limit` sonuç; kayıt
+        yazmaz. Her çağrı kendi kısa transaction'ında."""
         ...

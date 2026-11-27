@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.voice.contract import SENTIMENTS, Sentiment
+from modules.voice.domain.call_outcome import CSV_BOM
 from modules.voice.domain.calls import CallSummary, Turn
 from tests.contracts.platform.fakes import claims
 from tests.contracts.voice.fakes import FakeCallInsights
@@ -96,3 +97,88 @@ async def test_admin_reads_calls_member_cannot(client, idp, world):
     for path in ("/voice/calls", "/voice/calls/summary", f"/voice/calls/{call_id}"):
         assert (await client.get(path)).status_code == 403
     assert [d["by"] for *_, d in insights.audit] == ["u-acme"]
+
+
+# --- görüşme sonucu (GS adım 5a, ADR-100): detayda sonuç ve CSV ---
+SCHEMA = {"enabled": True, "name": "anket", "fields": [
+    {"key": "onay", "type": "boolean", "description": "Onay"},
+    {"key": "puan", "type": "integer", "description": "Puan", "rule": {"min": -10, "max": 10}},
+    {"key": "neden", "type": "text", "description": "Neden", "rule": {"max_length": 200}}]}
+
+
+async def _seed_outcome(insights, tenant_id, values, statuses=None, minute=0, version=2, schema=SCHEMA):
+    from modules.voice.domain.call_outcome import CallOutcome
+    call = CallSummary("anket", 5.0, 1, (None, None), (None, None), (None, None), "silence", (),
+                       outcome_schema=schema, assistant_version=version)
+    call_id = await insights.record(tenant_id, "u-acme", call)
+    at = datetime(DAY.year, DAY.month, DAY.day, 9, minute, tzinfo=UTC)
+    insights.calls[call_id]["created_at"] = at
+    insights.calls[call_id]["outcome"] = (CallOutcome("anket", values, statuses or {k: {"status": "ok"} for k in values},
+                                                      dict.fromkeys(values, 1)), at)
+    return call_id
+
+
+async def test_detail_carries_the_outcome_or_null(client, idp, world):
+    insights = _wire(client)
+    t = await _setup(client, idp, world)
+    call_id = await _seed_outcome(insights, t.id, {"onay": True, "puan": None, "neden": None},
+                                  {"onay": {"status": "ok"}, "puan": {"status": "invalid", "reason": "aralık dışı"},
+                                   "neden": {"status": "unanswered"}})
+    detail = (await client.get(f"/voice/calls/{call_id}")).json()
+    outcome = detail["outcome"]
+    assert (outcome["schema_name"], outcome["assistant_version"]) == ("anket", 2)
+    assert outcome["fields"]["onay"] == {"value": True, "status": "ok", "turn": 1, "reason": None}
+    assert outcome["fields"]["puan"] == {"value": None, "status": "invalid", "turn": None, "reason": "aralık dışı"}
+    bare = await _seed(insights, t.id)
+    assert (await client.get(f"/voice/calls/{bare}")).json()["outcome"] is None
+
+
+async def test_outcomes_csv_happy_path_in_chunks(client, idp, world, monkeypatch):
+    """Başlıklar, sürüm birleşimi (eski alan sona), `;` / CRLF / BOM, metin formül kaçışı, negatif sayı kaçışsız,
+    birden çok parça; denetim kaydı bir kez, kim ile, değersiz."""
+    import modules.voice.services.call_outcomes as export
+    monkeypatch.setattr(export, "CSV_CHUNK", 2)
+    insights = _wire(client)
+    t = await _setup(client, idp, world)
+    old_schema = {**SCHEMA, "fields": [*SCHEMA["fields"][1:], {"key": "eski", "type": "text", "description": "Eski",
+                                                               "rule": {"max_length": 20}}]}
+    first = await _seed_outcome(insights, t.id, {"puan": -5, "neden": "=SUM(A1)", "eski": "x"}, minute=1,
+                                version=1, schema=old_schema)
+    second = await _seed_outcome(insights, t.id, {"onay": True, "puan": 7, "neden": "iyi; hızlı"}, minute=2)
+    third = await _seed_outcome(insights, t.id, {"onay": False, "puan": 2.5, "neden": "yavaş"}, minute=3)
+    r = await client.get(f"/voice/calls/outcomes.csv?assistant=anket&start={DAY}&end={DAY}")
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
+    assert "attachment" in r.headers["content-disposition"]
+    body = r.content.decode("utf-8")
+    assert body.startswith(CSV_BOM) and body.endswith("\r\n")
+    lines = body.removeprefix(CSV_BOM).split("\r\n")[:-1]
+    assert lines[0] == ("call_id;tarih;asistan_surumu;onay;onay_durum;puan;puan_durum;neden;neden_durum;"
+                        "eski;eski_durum")
+    assert [line.split(";")[0] for line in lines[1:]] == [str(first), str(second), str(third)]
+    assert lines[1].split(";")[3:] == ["", "", "-5", "ok", "\"'=SUM(A1)\"", "ok", "x", "ok"]
+    assert lines[2].split(";")[3:7] == ["evet", "ok", "7", "ok"] and "\"iyi; hızlı\"" in lines[2]
+    assert lines[3].split(";")[3:7] == ["hayir", "ok", "2,5", "ok"]
+    exported = [(r, d) for tid, a, r, d in insights.audit if a == "voice.call_outcomes_exported"]
+    assert exported == [("anket", {"by": "u-acme", "assistant": "anket", "start": DAY.isoformat(),
+                                   "end": DAY.isoformat()})]
+
+
+async def test_outcomes_csv_refuses_bad_input_and_members(client, idp, world):
+    insights = _wire(client)
+    t = await _setup(client, idp, world)
+    assert (await client.get("/voice/calls/outcomes.csv")).status_code == 422                       # asistan yok
+    assert (await client.get(f"/voice/calls/outcomes.csv?assistant=anket&start={DAY - timedelta(days=400)}"
+                             f"&end={DAY}")).status_code == 422                                     # aralık aşımı
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    assert (await client.get("/voice/calls/outcomes.csv?assistant=anket")).status_code == 403
+    assert not [x for x in insights.audit if x[1] == "voice.call_outcomes_exported"]          # retçe kayıt yok
+
+
+async def test_outcomes_csv_does_not_leak_other_tenants(client, idp, world):
+    insights = _wire(client)
+    await _setup(client, idp, world)
+    await _seed_outcome(insights, uuid.uuid4(), {"onay": True, "puan": 9, "neden": "başka kurum"})
+    r = await client.get(f"/voice/calls/outcomes.csv?assistant=anket&start={DAY}&end={DAY}")
+    lines = r.content.decode("utf-8").removeprefix(CSV_BOM).split("\r\n")[:-1]
+    assert lines == ["call_id;tarih;asistan_surumu"] and "başka kurum" not in r.text
