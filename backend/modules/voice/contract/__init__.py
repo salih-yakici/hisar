@@ -76,6 +76,7 @@ from modules.voice.contract.core import (
     VoiceLibrary,
     VoiceProfile,
 )
+from modules.voice.contract.events import CallOutcomeRecorded  # olaylar (ADR-100)
 from modules.voice.contract.values import (
     CHECK_RESULTS,
     SENTIMENTS,
@@ -99,6 +100,7 @@ from modules.voice.contract.values import (
 WORKFLOW_CLASSES = {BATCH_WORKFLOW: BATCH_CLASS, CALL_WORKFLOW: CALL_CLASS}
 
 __all__ = [
+    "CallOutcomeRecorded",
     "ANALYSIS_STATUSES",
     "Availability",
     "BATCH_APP",
