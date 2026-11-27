@@ -57,3 +57,18 @@ async def test_member_and_other_tenant_cannot_see(client, idp, world):
     assert (await client.get("/tenants/me/webhooks")).json() == []
     r = await client.delete(f"/tenants/me/webhooks/{webhook_id}", headers=CSRF)
     assert r.status_code == 404
+
+
+async def test_create_accepts_the_call_outcome_event(client, idp, world):
+    """GS (ADR-100): yeni olayla adres açılır; dört olaylı liste kabul; bilinmeyen olay 422."""
+    await _setup(client, idp, world)
+    r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gs", "events": ["voice.call.outcome_recorded"]},
+                          headers=CSRF)
+    assert r.status_code == 201 and r.json()["events"] == ["voice.call.outcome_recorded"]
+    every = ["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"]
+    r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gs4", "events": every}, headers=CSRF)
+    assert r.status_code == 201 and r.json()["events"] == every
+    r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gsx", "events": ["voice.call.analyzed"]},
+                          headers=CSRF)
+    assert r.status_code == 422
+

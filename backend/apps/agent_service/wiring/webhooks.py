@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from apps.agent_service.config import AgentSettings
 from hisar_core import durable
 from hisar_core.crypto import make_crypto
+from hisar_core.durable import JobsClient
 from hisar_core.limits import Limit
 from modules.harness.adapters.http_webhook_sender import HttpWebhookSender
 from modules.harness.adapters.pg_webhooks import PgWebhooks
@@ -17,10 +18,14 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 
 
-def build_webhook_notifier(sessions: async_sessionmaker[AsyncSession]) -> WebhookNotifier:
-    """Olay kaynaklı teslimler (ADR-100): teslim işini kuyruğa koyan istemci yalnızca teslim iş akışını tanır."""
-    jobs = durable.make_client(instances={WEBHOOK_WORKFLOW: WEBHOOK_CLASS})
+def build_webhook_notifier(sessions: async_sessionmaker[AsyncSession], jobs: JobsClient) -> WebhookNotifier:
+    """Olay kaynaklı teslimler (ADR-100): teslim kaydı ve teslim işi aynı transaction'da (istemciyi süreç kurar ve
+    kapatır; yalnızca teslim iş akışını tanır — `webhook_jobs_client`)."""
     return WebhookNotifier(PgWebhooks(sessions, PgAuditLog, jobs))
+
+
+def webhook_jobs_client() -> JobsClient:
+    return durable.make_client(instances={WEBHOOK_WORKFLOW: WEBHOOK_CLASS})
 
 
 def build_webhook_deliverer(sessions: async_sessionmaker[AsyncSession], limit_defaults: Mapping[Limit, int],

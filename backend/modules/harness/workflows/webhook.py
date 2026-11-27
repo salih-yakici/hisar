@@ -13,7 +13,7 @@ from uuid import UUID
 
 from dbos import DBOS, DBOSConfiguredInstance
 
-from hisar_core.durable import INSTANCE_NAME
+from hisar_core.durable import INSTANCE_NAME, RETRY_OUTBOX
 from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_CLASS, WEBHOOK_WORKFLOW
 from modules.harness.services.webhook_service import WebhookDeliverer, WebhookNotifier
 
@@ -25,14 +25,12 @@ ERROR_RETRY_S, MAX_ERRORS = 60, 10         # beklenmeyen hata kalıcıysa iş so
 class WebhookWorkflows(DBOSConfiguredInstance):
     """Bağlamada (apps.agent_service.webhook_worker) `launch`'tan önce kurulur; teslim servisi kurucuda."""
 
-    def __init__(self, deliverer: WebhookDeliverer, notifier: WebhookNotifier | None = None) -> None:
+    def __init__(self, deliverer: WebhookDeliverer, notifier: WebhookNotifier) -> None:
         self._deliverer, self._notifier = deliverer, notifier
         super().__init__(INSTANCE_NAME)
 
-    @DBOS.step(name="_open_call_outcome", retries_allowed=True, interval_seconds=5, max_attempts=6)
+    @DBOS.step(name="_open_call_outcome", **RETRY_OUTBOX)
     async def _open_call_outcome(self, tenant_id: str, call_id: str) -> int:
-        if self._notifier is None:
-            raise RuntimeError("webhook-worker: görüşme sonucu bildiricisi bağlanmadı")
         return await self._notifier.call_outcome(UUID(tenant_id), call_id)
 
     @DBOS.workflow(name=ON_CALL_OUTCOME)
