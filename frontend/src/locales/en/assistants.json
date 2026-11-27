@@ -578,13 +578,11 @@
   "Tarih ve saat": "Date and time",
   "Tutar": "Amount",
   "Alan {{n}}": "Field {{n}}",
-  "Alanı kaldır": "Remove field",
   "Model değeri bu açıklamaya göre görüşmeden çıkarır.": "The model extracts the value from the call based on this description.",
   "En az": "Minimum",
   "En çok": "Maximum",
   "Para birimi": "Currency",
   "Seçenekler": "Options",
-  "Satır başına bir seçenek (2–20).": "One option per line (2–20).",
   "En çok karakter": "Maximum characters",
   "En erken (gün)": "Earliest (days)",
   "Görüşme gününe göre; ör. 0 = aynı gün, -7 = bir hafta önce.": "Relative to the call date; e.g. 0 = same day, -7 = a week before.",
@@ -606,5 +604,9 @@
   "Küçük harfle başla; küçük harf, rakam ve alt çizgi kullan.": "Start with a lowercase letter; use lowercase letters, digits and underscores.",
   "Satır başına bir seçenek yaz: {{min}} ile {{max}} seçenek.": "Enter one option per line: {{min}} to {{max}} options.",
   "Her seçenek en fazla {{max}} karakter.": "Each option can be at most {{max}} characters.",
-  "Şema adı: küçük harf, rakam ve tire; ör. memnuniyet-anketi.": "Schema name: lowercase letters, digits and hyphens; e.g. satisfaction-survey."
+  "Şema adı: küçük harf, rakam ve tire; ör. memnuniyet-anketi.": "Schema name: lowercase letters, digits and hyphens; e.g. satisfaction-survey.",
+  "Alan {{n}}: kaldır": "Field {{n}}: remove",
+  "Satır başına bir seçenek ({{min}}–{{max}}).": "One option per line ({{min}}–{{max}}).",
+  "Kapalı: alanlar saklanır ama görüşmelerde sonuç kaydedilmez.": "Off: the fields are kept but no outcome is recorded in calls.",
+  "Görüşme sonucu şemasında hata var: düzeltmek için ses kanalını aç.": "The call outcome schema has an error: turn on the voice channel to fix it."
 }

@@ -294,5 +294,6 @@
   "Görüşme sonucu": "Call outcome",
   "sürüm {{n}}": "version {{n}}",
   "Sonuçları indir (CSV)": "Download outcomes (CSV)",
-  "Görüşme sonucunu indirmek için bir asistan seç.": "Select an assistant to download call outcomes."
+  "Görüşme sonucunu indirmek için bir asistan seç.": "Select an assistant to download call outcomes.",
+  "{{key}}: transkriptte gör": "{{key}}: see in transcript"
 }

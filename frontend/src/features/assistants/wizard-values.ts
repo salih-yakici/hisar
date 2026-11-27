@@ -1,14 +1,8 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import {
-  OUTCOME_FIELD_NEW,
-  OUTCOME_OFF,
-  VOICE_OFF,
-  checklistItems,
-  outcomeChoices,
-  outcomeNumber,
-  wizardSchema,
-} from "@/features/assistants/schemas"
-import type { OutcomeFieldValues, OutcomeValues, WizardValues } from "@/features/assistants/schemas"
+import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
+import type { OutcomeFieldValues, OutcomeValues } from "@/features/assistants/schemas"
+import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
+import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 
@@ -122,6 +116,20 @@ export function outcomeOf(v: OutcomeValues): OutcomeIO | null {
   }
 }
 
+/** Tanımdaki ses kanalı → form (asistandan da şablondan da aynı; yoksa kapalı). */
+export function voiceValues(voice: Definition["voice"]): WizardValues["voice"] {
+  return voice
+    ? {
+        ...voice,
+        enabled: true,
+        filler: voice.filler ?? true,
+        filler_after_s: voice.filler_after_s ?? 2,
+        silence_check: voice.silence_check ?? true,
+        checklist: (voice.checklist ?? []).join("\n"),
+      }
+    : VOICE_OFF
+}
+
 export function fromTemplate(t: Template): Partial<WizardValues> {
   const d = t.definition
   return {
@@ -136,7 +144,8 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     max_tool_calls: d.max_tool_calls ?? 8,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
-    outcome: outcomeValues(d.outcome), // memnuniyet şablonu gibi (GS 6b)
+    voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
+    outcome: outcomeValues(d.outcome),
     system_prompt: d.system_prompt,
   }
 }
@@ -162,16 +171,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     browser: d.browser ?? false,
     browser_read_only: d.browser_read_only ?? false,
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
-    voice: d.voice
-      ? {
-          ...d.voice,
-          enabled: true,
-          filler: d.voice.filler ?? true,
-          filler_after_s: d.voice.filler_after_s ?? 2,
-          silence_check: d.voice.silence_check ?? true,
-          checklist: (d.voice.checklist ?? []).join("\n"),
-        }
-      : VOICE_OFF,
+    voice: voiceValues(d.voice),
     outcome: outcomeValues(d.outcome),
     api_write: d.api_write ?? "off",
     api_auto_tools: d.api_auto_tools ?? [],

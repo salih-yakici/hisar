@@ -179,7 +179,13 @@ export function StepCapabilities({
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
       <VoiceChannelCard form={form} />
-      {voiceOn && <OutcomeCard form={form} />}
+      {voiceOn ? (
+        <OutcomeCard form={form} />
+      ) : (
+        form.formState.errors.outcome && (
+          <InlineError>{t("Görüşme sonucu şemasında hata var: düzeltmek için ses kanalını aç.")}</InlineError>
+        )
+      )}
       <DelegatesCard form={form} self={self} />
     </>
   )

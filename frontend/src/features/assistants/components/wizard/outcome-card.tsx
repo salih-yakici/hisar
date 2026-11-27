@@ -60,8 +60,13 @@ export function OutcomeCard({ form }: { form: Form }) {
           </div>
         )}
       />
-      {enabled && (
+      {(enabled || fields.length > 0) && ( // kapalı ama alanlı şema korunur; hatası görünür kalsın
         <div className="flex flex-col gap-3 border-t pt-3">
+          {!enabled && (
+            <p className="text-label text-muted-foreground">
+              {t("Kapalı: alanlar saklanır ama görüşmelerde sonuç kaydedilmez.")}
+            </p>
+          )}
           {limits.voice_call_analysis === 0 && (
             <p role="status" className="rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
               {t("Kurumda görüşme analizi kapalı; sonuç kaydedilmez. Açılması için yöneticine başvur.")}

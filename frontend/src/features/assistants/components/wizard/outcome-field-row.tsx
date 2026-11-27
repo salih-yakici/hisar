@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
-import type { OutcomeFieldValues } from "@/features/assistants/schemas"
+import { OUTCOME_CHOICE_LIMITS, type OutcomeFieldValues } from "@/features/assistants/schemas"
 import { fieldTypeValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 import { k } from "@/lib/i18n"
@@ -75,7 +75,7 @@ export function OutcomeFieldRow({ form, index, onRemove }: { form: Form; index: 
           type="button"
           variant="ghost"
           size="icon"
-          aria-label={t("Alanı kaldır")}
+          aria-label={t("Alan {{n}}: kaldır", { n: index + 1 })}
           onClick={onRemove}
           className="justify-self-end"
         >
@@ -102,7 +102,7 @@ export function OutcomeFieldRow({ form, index, onRemove }: { form: Form; index: 
           id={id("choices")}
           label={t("Seçenekler")}
           error={errors?.choices?.message}
-          help={t("Satır başına bir seçenek (2–20).")}
+          help={t("Satır başına bir seçenek ({{min}}–{{max}}).", OUTCOME_CHOICE_LIMITS)}
         >
           {(aria) => (
             <Textarea id={id("choices")} rows={3} {...aria} {...form.register(`outcome.fields.${index}.choices`)} />

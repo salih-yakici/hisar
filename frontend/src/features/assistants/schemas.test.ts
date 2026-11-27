@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
-import { OUTCOME_FIELD_NEW, OUTCOME_OFF, editorSchema, forkSchema, outcomeForm, wizardSchemaFor } from "./schemas"
+import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeForm } from "./schemas"
+import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {
   it("ad zorunlu ve kırpılır", () => {
@@ -132,6 +133,26 @@ describe("görüşme sonucu şeması (GS, ADR-100; sunucu kurallarıyla aynı)",
   it("geçerli şema geçer", () => {
     const ok = { enabled: true, name: "anket", fields: [field], when_field: "puan", when_equals: "5" }
     expect(outcomeForm.safeParse(ok).success).toBe(true)
+  })
+
+  it("tam sayı koşul değeri alanın aralığında olmalı (sunucu gibi)", () => {
+    const at = (when_equals: string) => ({
+      enabled: true,
+      name: "anket",
+      fields: [field],
+      when_field: "puan",
+      when_equals,
+    })
+    expect(outcomeForm.safeParse(at("10")).success).toBe(true)
+    expect(issues(at("11"))).toEqual(["when_equals"])
+    expect(issues(at("0"))).toEqual(["when_equals"])
+  })
+
+  it("açıklama uzunluğu sunucu gibi sadeleşmiş metinle ölçülür", () => {
+    const spaced = { ...field, description: `a${" ".repeat(300)}b` }
+    expect(
+      outcomeForm.safeParse({ enabled: true, name: "anket", fields: [spaced], when_field: "", when_equals: "" }).success
+    ).toBe(true)
   })
 
   it("geçersiz alanlar ilgili satıra düşer", () => {

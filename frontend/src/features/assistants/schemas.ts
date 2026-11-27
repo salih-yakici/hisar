@@ -94,6 +94,7 @@ const OUTCOME = {
   days: 366,
   number: 10 ** 12,
 } as const
+export const OUTCOME_CHOICE_LIMITS = { min: OUTCOME.choices.min, max: OUTCOME.choices.max } as const
 export type OutcomeFieldType = (typeof fieldTypeValues)[number]
 /** Kayıt koşulu bağlanabilen türler (sunucu: seçim, evet/hayır, tam sayı). */
 export const OUTCOME_WHEN_TYPES: readonly OutcomeFieldType[] = ["choice", "boolean", "integer"]
@@ -104,9 +105,12 @@ export function outcomeNumber(text: string): number | undefined {
   return t === "" ? undefined : Number(t)
 }
 
+/** Sunucunun metin sadeleştirmesi: NFC, boşluklar teke iner, uçlar kırpılır. */
+const outcomeText = (text: string) => text.normalize("NFC").split(/\s+/).filter(Boolean).join(" ")
+
 /** Seçim alanının değerleri: satır başına bir değer, boşluklar sadeleşir, tekrar ve boş satır atlanır. */
 export function outcomeChoices(text: string): string[] {
-  return [...new Set(text.split("\n").map((x) => x.split(/\s+/).filter(Boolean).join(" ")))].filter(Boolean)
+  return [...new Set(text.split("\n").map(outcomeText))].filter(Boolean)
 }
 
 const outcomeFieldForm = z.object({
@@ -166,7 +170,7 @@ function checkDays(f: OutcomeFieldValues, i: number, issue: Issue) {
 function checkField(f: OutcomeFieldValues, i: number, issue: Issue) {
   if (!OUTCOME.key.test(f.key.trim()))
     issue(["fields", i, "key"], k("Küçük harfle başla; küçük harf, rakam ve alt çizgi kullan."))
-  if (f.description.trim().length > OUTCOME.descriptionMax)
+  if (outcomeText(f.description).length > OUTCOME.descriptionMax)
     issue(["fields", i, "description"], limitError(k("En fazla {{max}} karakter."), OUTCOME.descriptionMax).error())
   if (f.type === "integer" || f.type === "money") checkRange(f, i, issue, f.type === "integer")
   if (f.type === "money" && f.currency.trim() !== "" && !OUTCOME.currency.test(f.currency.trim()))
@@ -193,6 +197,10 @@ function checkField(f: OutcomeFieldValues, i: number, issue: Issue) {
     if (!ok) issue(["fields", i, "hours_end"], k("Mesai saatlerini SS:DD yaz; başlangıç bitişten önce."))
   }
 }
+
+/** Tam sayı koşul değeri: sunucu gibi alanın aralığında olmalı (`_integer_value`). */
+const integerFits = (v: number | undefined, f: OutcomeFieldValues) =>
+  v !== undefined && Number.isInteger(v) && !(v < (outcomeNumber(f.min) ?? v)) && !(v > (outcomeNumber(f.max) ?? v))
 
 export const outcomeForm = z
   .object({
@@ -225,7 +233,7 @@ export const outcomeForm = z
         ? outcomeChoices(target.choices).includes(v.when_equals)
         : target.type === "boolean"
           ? v.when_equals === "true" || v.when_equals === "false"
-          : Number.isInteger(outcomeNumber(v.when_equals))
+          : integerFits(outcomeNumber(v.when_equals), target)
     if (!fits) issue(["when_equals"], k("Koşulun değerini alanın değerlerinden seç."))
   })
 export type OutcomeValues = z.infer<typeof outcomeForm>

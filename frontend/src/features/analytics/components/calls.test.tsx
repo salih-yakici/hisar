@@ -88,7 +88,7 @@ describe("görüşme sonucu (GS, ADR-100)", () => {
     expect(screen.getByText("Kural dışı")).toBeInTheDocument()
     expect(screen.getByText("Görüşmede geçmedi")).toBeInTheDocument()
     expect(screen.getByText("aralık dışı (en az 1, en çok 10)")).toBeInTheDocument()
-    expect(screen.getAllByRole("button", { name: "transkriptte gör" })).toHaveLength(1)
+    expect(screen.getAllByRole("button", { name: /transkriptte gör/ })).toHaveLength(1)
   })
 
   it("sonuç yoksa bölüm yok; metin silinmişse tur bağlantısı gizli", () => {
@@ -101,7 +101,7 @@ describe("görüşme sonucu (GS, ADR-100)", () => {
       />
     )
     expect(screen.getByRole("heading", { name: "Görüşme sonucu" })).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "transkriptte gör" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /transkriptte gör/ })).toBeNull()
   })
 
   it("CSV düğmesi asistan seçiliyken indirme bağlantısı, değilken pasif ve açıklamalı", () => {

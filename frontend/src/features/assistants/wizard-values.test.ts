@@ -47,6 +47,29 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
     expect(definitionOf(values).outcome).toEqual(io)
   })
 
+  it("sesli ve şemalı şablon: ses kanalı ve şema forma gelir, tanıma aynen gider (GS 6b)", () => {
+    const voice = {
+      voice: "default",
+      greeting: "Merhaba",
+      interruptions: true,
+      silence_s: 20,
+      max_minutes: 5,
+      handoff: "",
+      checklist: ["Puan alındı mı?"],
+    }
+    const values = {
+      ...fromAssistant({ name: "A", collection_ids: [], definition: template({}).definition } as never),
+      ...fromTemplate(template({ voice, outcome: io })),
+    }
+    expect(values.voice.enabled).toBe(true)
+    expect(definitionOf(values).voice).toMatchObject({
+      greeting: "Merhaba",
+      max_minutes: 5,
+      checklist: ["Puan alındı mı?"],
+    })
+    expect(definitionOf(values).outcome).toEqual(io)
+  })
+
   it("şablondaki şema forma gelir; şemasız asistan tanımına şema gitmez", () => {
     expect(fromTemplate(template({ outcome: io })).outcome?.name).toBe("memnuniyet-anketi")
     const bare = fromAssistant({ name: "Destek", collection_ids: [], definition: template({}).definition } as never)

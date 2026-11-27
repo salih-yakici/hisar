@@ -23,7 +23,8 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { OUTCOME_OFF, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { OUTCOME_OFF } from "../schemas"
+import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"

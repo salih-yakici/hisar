@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge"
 import { outcomeStatusValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, numberFormat } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import type { VoiceCallDetail } from "../types"
 
@@ -23,9 +23,13 @@ const STATUS_LABEL = enumMap(outcomeStatusValues)<string>({
   invalid: k("Kural dışı"),
 })
 
+const ISO_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/ // tam ISO, dilimli
+
 function display(value: unknown, yes: string, no: string): string {
   if (value === null || value === undefined) return "—"
   if (typeof value === "boolean") return value ? yes : no
+  if (typeof value === "number") return numberFormat({ maximumFractionDigits: 2 }).format(value) // tutar, tam sayı
+  if (typeof value === "string" && ISO_DATETIME.test(value)) return formatDateTime(value) // tarih-saat (tarih ham)
   return String(value)
 }
 
@@ -67,6 +71,7 @@ export function CallOutcome({
                 <button
                   type="button"
                   className="ml-2 text-label text-primary underline-offset-2 hover:underline focus-visible:underline"
+                  aria-label={t("{{key}}: transkriptte gör", { key })}
                   onClick={() => f.turn != null && onTurn(f.turn)}
                 >
                   {t("transkriptte gör")}
