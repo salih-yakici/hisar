@@ -289,7 +289,7 @@ export function CallMetrics({ call }: { call: VoiceCallDetail }) {
             "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir."
           )}
         </p>
-        {call.latency_parts && <LatencyParts parts={call.latency_parts} wait={call.latency_avg_ms} />}
+        {call.latency_parts && <LatencyParts parts={call.latency_parts} />}
         {STAGE_KEYS.every((k) => call[k].total_ms == null) && (
           <p className="text-xs text-muted-foreground">
             {t("Bu görüşmede toplamlar ölçülmemiş (önceki sürüm); ortalama ve en uzun değerler görünür.")}
@@ -326,7 +326,7 @@ function usePartNames(): Record<(typeof PARTS)[number]["key"], { name: string; h
 }
 
 /** Bekleme kırılımı (Pipecat): kullanıcı susunca ilk sese kadar geçen süre parça parça, cevap başına ortalama. */
-function LatencyParts({ parts, wait }: { parts: Record<string, number>; wait?: number | null }) {
+function LatencyParts({ parts }: { parts: Record<string, number> }) {
   const { t } = useTranslation()
   const names = usePartNames()
   const rows = PARTS.filter((p) => (parts[p.key] ?? 0) > 0).map((p) => ({ ...p, value: parts[p.key] }))
@@ -341,8 +341,7 @@ function LatencyParts({ parts, wait }: { parts: Record<string, number>; wait?: n
       </h4>
       <p className="text-xs text-muted-foreground">
         {t("Kullanıcının beklediği süre, cevap başına ortalama; toplamı {{total}}. En büyük pay: {{name}} ({{pct}}).", {
-          // Toplam üst rakamla aynı aralık (yeni kayıtta parçalar beklemenin kendisi; ayrı yuvarlama farkı görünmesin)
-          total: sec(wait ?? total),
+          total: sec(total),
           name: names[top.key].name,
           pct: pct(top.value),
         })}
