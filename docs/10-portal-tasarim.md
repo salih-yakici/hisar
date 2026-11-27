@@ -119,21 +119,20 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
   renklerde (ADR-090 Ek 5: gece laciverti karo, çubuklar lime / turkuaz / magenta); Inter; tema düğmesi yok (değerler design-dna › Karşılama sayfası paleti). Hareket Motion ile, yalnızca bu
   sayfada; sürekli döngüler CSS.
 - **Hero:** "Silikondan / otonom agent'a, / Türkiye'de." (vaat: silikondan otonom agent'a, Türkiye odaklı), alt metin,
-  **Başla** (magenta düğme; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
+  **Başla** (lime düğme, lacivert yazı; kayıt sayfasına) ve **Platformu keşfet** (#platform), "Tek platform, tek API, tek fatura" altında servis çipleri (Model Hub,
   Inference API, RAGaaS, Agent Harness, Otonom görevler, Sesli agent). Sağda **katmanlı levha yığını** (CSS 3B; 2026-10-20
-  "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu; KT'den
-  beri her levhanın kendi tonu (alttan üste mavi, mor, magenta, turuncu — güvenlik küresinin tonları; renk kenarda,
-  parıltıda ve öğelerde, yüzey ortak koyu petrol, sahne parlaklığı kısık):
+  "levha yığını kullanılmadı" kararının yerine TL 2026-11-10), alttan üste ve her levhada kendi animasyonu; KG'den
+  beri levhalar tek ton turkuaz (renk kenarda, parıltıda ve öğelerde, yüzey ortak koyu petrol, sahne parlaklığı kısık;
+  renk cümbüşü yalnızca güvenlik küresinde):
   - **Silikon · GPU:** ortada işlemci yongası (çekirdekleri yanıp söner), dört yana devre izlerinde akan sinyal;
   - **Model Hub:** 3×3 model kutusu, sırayla parlayarak hizmete girer;
   - **Kurum bilgisi · RAG:** akan bilgi dalgaları ve parlayan düğümler;
   - **Agent'lar · ses:** robot agent ordusu (anten, vizör gözler; çalışanların gözü yanıp söner), ortada dışa yayılan ses
     halkası ve halka dizili ses çubukları.
 
-  Etiketler levhanın sağ köşesine hizalı, noktası levhanın tonunda, levhayla birlikte salınır (mobilde gizli). Yığının
-  altında levhalarla aynı eğimde yatan **net nokta Türkiye haritası** (batıdan doğuya mavi → magenta; altı büyük şehirde
-  halka); harita ile yığın arasında ışık çizgisi yok (KT). Zeminde kavisli ışık kurdeleleri (magenta–turuncu, mor,
-  mavi–turkuaz). Giriş akışı bir kez (başlık satırları maskeden sırayla, metin, düğmeler, çipler; harita belirerek);
+  Etiketler levhanın sağ köşesine hizalı, turkuaz noktalı, levhayla birlikte salınır (mobilde gizli). Yığının
+  altında levhalarla aynı eğimde yatan **net nokta Türkiye haritası** (batıdan doğuya turkuaz → açık turkuaz; altı büyük şehirde
+  halka); harita ile yığın arasında ışık çizgisi yok (KT). Zeminde kavisli ışık kurdeleleri (turkuaz ailesinde). Giriş akışı bir kez (başlık satırları maskeden sırayla, metin, düğmeler, çipler; harita belirerek);
   sürekli döngüler CSS. Azaltılmış harekette akış ve döngüler durur, sahne durağan; anlamı
   figure'ün açıklaması taşır. Kart yok; dış görsel / video yok. Hero altında sektör satırı ("Kurumlar için, sektöre
   hazır").
