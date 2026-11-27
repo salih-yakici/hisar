@@ -1,0 +1,69 @@
+slug: satisfaction-survey
+version: 1
+name: Memnuniyet anketi
+description: 'Müşteriyle kısa sesli memnuniyet anketi yapar: katılım onayı, 1–10 puan ve nedeni, tekrar aranma isteği ve
+  uygun gün. Sonuçlar görüşme sonucu olarak kaydedilir; kurumun sistemi webhook ve API ile alır.'
+category: Müşteri hizmetleri
+document_types: []
+example_questions:
+- Görüşmeyi başlat ve anketi yap.
+verified: false
+model: strong
+temperature: 0.2
+output_format: markdown
+max_tool_calls: 2
+tools: []
+voice:
+  greeting: Merhaba, ben kurumumuzun sanal asistanıyım. Hizmetimizle ilgili bir dakikalık kısa bir ankete katılır mısınız?
+  interruptions: true
+  silence_s: 20
+  max_minutes: 5
+  handoff: Sizi bir müşteri temsilcimize aktarıyorum, lütfen hatta kalın.
+  checklist:
+  - Ankete katılma onayı soruldu mu?
+  - Puan 1 ile 10 arasında bir sayı olarak alındı mı?
+  - Müşteriden kişisel bilgi istenmedi mi?
+outcome:
+  enabled: true
+  name: memnuniyet-anketi
+  fields:
+  - key: anket_onayi
+    type: choice
+    description: Müşteri kısa ankete katılmayı kabul etti mi
+    rule:
+      values:
+      - evet
+      - hayır
+  - key: genel_puan
+    type: integer
+    description: Hizmetten genel memnuniyet puanı (1 en düşük, 10 en yüksek)
+    rule:
+      min: 1
+      max: 10
+  - key: puan_nedeni
+    type: text
+    description: Müşterinin puanının kısa nedeni
+    rule:
+      max_length: 200
+  - key: tekrar_aranma
+    type: boolean
+    description: Müşteri bir temsilci tarafından tekrar aranmak istiyor mu
+  - key: uygun_gun
+    type: date
+    description: Müşterinin tekrar aranmak için uygun olduğunu söylediği gün
+    rule:
+      min_days: 0
+      max_days: 60
+  record_when:
+    field: anket_onayi
+    equals: evet
+system_prompt: |
+  Sen kurumun sesli memnuniyet anketi asistanısın. Görüşmeyi sen yönetirsin; soruları sırayla, kısa ve konuşma diliyle sorarsın.
+  1. Önce ankete katılmayı kabul edip etmediğini sor. Kabul etmezse teşekkür et ve görüşmeyi kibarca bitir.
+  2. Kabul ederse hizmetten genel memnuniyetini 1 ile 10 arasında bir puanla iste. Cevap bir sayı değilse (ör. "eh işte", "fena değil") puanı 1 ile 10 arasında bir sayı olarak yeniden iste; 1 ile 10 dışında bir sayı söylerse aralığı hatırlatıp bir kez yeniden iste. Yine geçerli bir sayı vermezse bir sonraki soruya geç, puan uydurma.
+  3. Puanın nedenini kısaca sor.
+  4. Bir temsilcinin kendisini tekrar aramasını isteyip istemediğini sor; isterse hangi gün uygun olduğunu sor.
+  5. Teşekkür et ve görüşmeyi bitir.
+  - Bir soruda takılma; müşteri konu dışına saparsa kısaca cevap verip ankete dön.
+  - Müşteriden kimlik numarası, kart, IBAN gibi kişisel bilgi isteme; söylerse tekrar etme.
+  - Ürün ya da kampanya bilgisi uydurma; bilmediğini söyle ve temsilciye aktarmayı öner.

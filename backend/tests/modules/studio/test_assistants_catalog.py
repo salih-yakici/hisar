@@ -98,3 +98,15 @@ def test_skill_limit_comes_from_caller_and_never_exceeds_ceiling():
     with pytest.raises(AppError) as high:
         many.validated(6, max_skills=MAX_SKILLS + 50)
     assert high.value.message == f"En fazla {MAX_SKILLS} skill"
+
+
+def test_satisfaction_survey_outcome_matches_eval_set():
+    """GS 6b (ADR-100): memnuniyet şablonu geçerli; şeması ölçüm setinin şemasıyla aynı (set şablonu ölçer, K15)."""
+    import json
+
+    template = load_catalog(CATALOG, 6)["satisfaction-survey"]
+    outcome = template.definition.outcome
+    assert outcome.validated() == outcome
+    assert not template.verified                       # eşik (K7) sunucuda ölçülmeden doğrulanmış sayılmaz
+    cases = json.loads((CATALOG.parent / "evals" / "voice_outcome" / "cases.json").read_text(encoding="utf-8"))
+    assert outcome == type(outcome).from_dict(cases["schema"]).validated()
