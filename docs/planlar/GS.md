@@ -1,6 +1,6 @@
 # GS — Görüşme sonucu şeması: asistanın topladığı veriyi şemaya göre kaydetme ve dışarı verme
 
-**Durum: sürüm 3 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); denetmen 3. tur bekliyor.** Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
+**Durum: sürüm 4 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K9 "Abone olduğu olayı göndersin (Önerilen)"); denetmen 4. tur bekliyor.** Sürüm 3 TL onaylı ("Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-27-gs-tasarim-3.md`); adım 0, 1, 1b, 2a, 2b, 2c uygulandı. Sürüm 4 uygulamada çıkan dört eksiği işler (TL: "Plana ekle, sürüm 4 (Önerilen)"): maske paketinin voice-worker'a bağlanması, göç numaraları, deneme teslimi (K9), dış olay adı onayı; 2c hedefli reviewer'ının "Denetmene" notları. Sürüm 2 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K4 "Kurumun anahtarı yeter (Önerilen)", K8 "Ayrı kısıt, 365 gün (Önerilen)", K7 "Ölçüm sonda (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-gs-tasarim-2.md`, şartlar 1–3, düzeltme 4). Sürüm 3 yalnızca bunları işler. TL isteği: "sanal asistanların kaydettiği veriyi webhook ile ayrı
 bir yere store etmek lazım … Yarın başka bir senaryo geldiğinde memnuniyet gibi bunu da kaydedebilmek lazım"; tasarım
 sayfası (https://claude.ai/artifact/XGEvxKNJHd2kxJfHpKpWPo) için TL: "görüşme şeması uygundur. Postgre Jsonb ile
 planla yapalım. Yalnız burada bu sonucu kaydetmek istediğimizde kullanalım, her yazışmayı buraya yazmasını istemiyorum.
@@ -70,6 +70,9 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
   ve `voice_calls.assistant_version int NULL` sütunlarına yazar.
 
 ### 4. Çıkarma, doğrulama, maske (voice)
+- **Paket (sürüm 4):** KVKK desen paketi (`catalog/guardrails/kvkk.yaml`) voice-worker'a bağlanır: compose'ta
+  voice-worker'a `../catalog/guardrails:/etc/hisar/catalog/guardrails:ro` ve `GUARDRAIL_PACK_FILE`; `VoiceSettings`
+  `guardrail_pack_file` (varsayılan depo yolu). Paket yoksa voice-worker açılmaz (sonuç maskesiz yazılmaz).
 - Analiz aynı tek çağrıda: `analysis_schema`'ya `outcome` nesnesi (her alan `{value, turn}`, `value` türüne göre null
   olabilen tip); prompt'a görüşme tarihi ve kurum saat dilimi.
 - Platform her değeri `validate_value` ile denetler → `ok` / `unanswered` / `invalid` (+ `reason`).
@@ -97,11 +100,16 @@ bağımsız · sonuç kalır, döküm saklama süresinde silinir · webhook + AP
 - Harness tüketicisi: kurumun `voice.call.outcome_recorded` olayına abone webhook'larına teslim kaydı açar. **Gövde
   içeriksiz:** `{id, type, created, data: {call_id}}` — asistan ve şema bilgisi dahil her şey API'den (harness voice
   tablosu okumaz, yeni DB rolü yok).
-- **Tekilleştirme:** göç `0114_gs_webhook_source_key` — `webhook_deliveries.source_key text NULL` + tekil dizin
-  `(tenant_id, webhook_id, event, source_key)`; teslim `ON CONFLICT DO NOTHING`; gövde kimliği `evt_<uuid5(source_key)>`
+- **Tekilleştirme:** göç `0113_gs_webhook_source_key` (sürüm 4: 2c → 2d sırasıyla harness göçü önce; voice göçü
+  `0114_gs_voice_call_outcomes`) — `webhook_deliveries.source_key text NULL` + tekil dizin
+  `(tenant_id, webhook_id, event, source_key)`; teslim `ON CONFLICT DO NOTHING`; gövde kimliği `evt_<uuid5(NAMESPACE_URL, "hisar:<olay>:<source_key>")>`
   (`source_key = "voice.call_outcome_recorded:<call_id>"`). `run.*` olayları bugünkü gibi (`source_key` NULL). Aynı
   göçte `webhooks.events` CHECK'ine yeni olay.
-- Olay adı (dış) `voice.call.outcome_recorded` (her analizde değil, sonuç yazıldığında) — public-api-engineer onayı.
+- Olay adı (dış) `voice.call.outcome_recorded` (her analizde değil, sonuç yazıldığında) — public-api-engineer onayı:
+  sürüm 4'te adım 2c'nin kapanışı olarak alınır (ad, gövde biçimi, docs/03 metni); kayıt `docs/denetim/` altında.
+- **Deneme teslimi (K9):** portaldaki "deneme" düğmesi adresin abone olduğu ilk olayın gövdesini gönderir; görüşme
+  sonucunda `data: {"call_id": "test", "test": true}`. Yalnızca görüşme sonucuna abone adres artık `run.completed`
+  denemesi almaz. Test ve docs/03 satırı.
 
 ### 7. Dış API (sahip voice-engineer, onay public-api-engineer — §11, ADR-099)
 - Yol `/v1/audio/calls/...`; Traefik `voice-public` kuralına `PathPrefix('/v1/audio/calls/')` ve
@@ -153,8 +161,8 @@ Faz 1 (veri yolu ve API):
 | 1b | (gerekirse) koruma ayarı dar okuma sözleşmesi | `modules/platform/contract` | platform-engineer |
 | 2a | Webhook paneli olay etiketi | `features/webhooks/components/webhooks-panel.tsx` (`EVENT_LABEL`), `locales/en` | frontend-engineer |
 | 2b | Voice olay sınıfı | `modules/voice/contract/events.py` (`CallOutcomeRecorded`), sözleşme testi (sağlayıcı) | voice-engineer |
-| 2c | Harness: göç 0114, tüketici iş akışı, tekil teslim, olay listesi | göç, `modules/harness/{domain/webhook.py,domain/webhook_delivery.py,services/webhook_service.py,adapters/pg_webhooks.py}`, `apps/agent_service` bağlaması (iş akışı `harness.on_call_outcome`, `@DBOS.dbos_class`), `apps/portal_api/api/harness/schemas.py` (`Literal`, `max_length=4`), testler (deneme teslimi yeni olayı da kapsar), sözleşme testi (kullanıcı), docs/03 webhook | agent-engineer |
-| 2d | Voice: göç 0113, bilet (yayın sürümü), kayıt, analiz + doğrulama + maske, tek transaction, olay yayını, `JobEvents` + `Subscription` + voice-service `make_client` eşlemesi, saklama kısıtı | göç, `modules/voice/{ports.py,domain/call_analysis.py,services/call_service.py,adapters/pg_calls.py}`, `apps/voice_service` (kayıt şeması, voice-worker bağlaması, maske bağdaştırıcısı), `apps/portal_api/api/voice/agent.py`, `infra/voice-agent/agent/session.py`, `infra/limits.toml` + `hisar_core/limits/catalog.py` (iki kısıt), testler, docs/02, docs/03 iç uç, docs/11 | voice-engineer (kısıt satırı platform-engineer) |
+| 2c | Harness: göç 0113, tüketici iş akışı, tekil teslim, olay listesi, deneme teslimi (K9) | göç, `modules/harness/contract/{jobs.py,__init__.py}` (`ON_CALL_OUTCOME`, `WORKFLOW_CLASSES`), `modules/harness/services/webhooks.py` (deneme), `modules/harness/{domain/webhook.py,domain/webhook_delivery.py,services/webhook_service.py,adapters/pg_webhooks.py}`, `apps/agent_service` bağlaması (iş akışı `harness.on_call_outcome`, `@DBOS.dbos_class`), `apps/portal_api/api/harness/schemas.py` (`Literal`, `max_length=4`), testler (deneme teslimi yeni olayı da kapsar), sözleşme testi (kullanıcı), docs/03 webhook | agent-engineer |
+| 2d | Voice: göç 0114, bilet (yayın sürümü), kayıt, analiz + doğrulama + maske, tek transaction, olay yayını, `JobEvents` + `Subscription` + voice-service `make_client` eşlemesi, saklama kısıtı | göç, `modules/voice/{ports.py,domain/call_analysis.py,services/call_service.py,adapters/pg_calls.py}`, `apps/voice_service` (kayıt şeması, voice-worker bağlaması, maske bağdaştırıcısı, `config.py` `guardrail_pack_file`, `dependencies.py` `WORKFLOW_CLASSES`'a harness `ON_CALL_OUTCOME`), `infra/compose.yml` (voice-worker paket bağlaması; devops), `apps/portal_api/api/voice/agent.py`, `infra/voice-agent/agent/session.py`, `infra/limits.toml` + `hisar_core/limits/catalog.py` (iki kısıt), testler, docs/02, docs/03 iç uç, docs/11 | voice-engineer (kısıt satırı platform-engineer) |
 | 3 | Dış API | `modules/voice/api/public.py`, dış şema, `analysis_pending` hata kodu (docs/03 hata tablosu, `frontend/src/lib/errors.ts`), sözleşme testleri, docs/03 dış bölüm + değişiklik duyurusu | voice-engineer (onay public-api-engineer) |
 | 3b | Traefik yolu | `infra/traefik/dynamic.yml` (`voice-public`), `infra/traefik/check-routes.sh`; kabul: iki yol voice-service'e, başka `/v1/audio/calls…` yolu `deny` | devops |
 | — | Veto turları | security (dış okuma, yeni webhook olayı, içerik taşıyan yeni tablo); public-api-engineer onayı (adım 3 ve olay adı) | alt ajan, kod yazmaz |
@@ -169,7 +177,10 @@ Faz 2 (yüzey):
 
 Sıra 0 → 1 → 1b → 2a → 2b → 2c → 2d → 3 → 3b. Her adım ayrı commit, hedefli test; sahipler arası zincirde (2b → 2c → 2d)
 bağımlı adımdan önce hedefli reviewer. Faz sonunda reviewer, tam koşu (ön yüz + backend + voice-agent), teslim kapısı, PR.
-Dağıtım notu: iki yeni kısıt anahtarı → bütün uygulama servisleri yeniden kurulur (§7.10, `make up-app`); iki göç.
+Dağıtım notu: iki yeni kısıt anahtarı → bütün uygulama servisleri yeniden kurulur (§7.10, `make up-app`); iki göç;
+webhook-worker voice-worker'la aynı anda ya da önce güncellenir (yeni iş akışını tanısın; `update.sh` hepsini birlikte
+kurar). Not (denetmene): tüketici adımı (`_open_call_outcome`) düz DBOS adımında teslim kaydı yazar — emsal
+`deliver_webhook._attempt`; tekil dizinle idempotent (§8 "düz adım yalnızca veritabanı dışı" metniyle uyum kararı).
 
 ## Testler
 - **Studio:** geçerli / geçersiz şema (anahtar, yinelenen, kural tutarsızlığı, 20 alan); `outcome=None` iken `to_dict`
@@ -181,7 +192,8 @@ Dağıtım notu: iki yeni kısıt anahtarı → bütün uygulama servisleri yeni
   etkilemezse olay yok); saklama: döküm silinir sonuç kalır, sonuç süresi dolunca silinir; **çapraz kiracı** (başka
   kurumun sonucu 404); DB: RLS, FORCE, politika, `hisar_ro` okuyamaz, göç upgrade → downgrade → upgrade; workflow bağlama.
 - **Harness:** içeriksiz gövde (değer yok); **olay iki kez işlenirse tek teslim**; abone olmayan webhook'a teslim yok;
-  `run.*` teslimi bugünkü gibi.
+  `run.*` teslimi bugünkü gibi; deneme teslimi yalnızca görüşme sonucuna abone adreste görüşme sonucu gövdesi (K9);
+  yeni olayla adres açma API'den (201, bilinmeyen olay 422).
 - **Sözleşme:** voice → harness olayı sağlayıcı ve kullanıcı tarafı (`tests/contracts/voice`, `tests/contracts/harness`).
 - **Dış API:** 200 / 404 / 409, yetkisiz (anahtarsız, geçersiz anahtar), geçersiz girdi (bozuk `cursor`, `since > until`),
   sayfalama, başka kurum 404.
@@ -204,6 +216,9 @@ Dağıtım notu: iki yeni kısıt anahtarı → bütün uygulama servisleri yeni
 - **K6 Teslim:** iki faz, iki PR. *Öneri: evet.*
 - **K7 Eşik (yeni):** analiz kalitesi eşiği "ölçüm sonda" — set Faz 2'de yazılır, sunucuda güçlü modelle koşulur, eşik
   sonuçtan sonra TL'ye — TL seçti ("Ölçüm sonda (Önerilen)").
+- **K9 Deneme teslimi (sürüm 4):** deneme, adresin abone olduğu ilk olayın gövdesini gönderir (görüşme sonucunda
+  `{"call_id": "test", "test": true}`). Alternatif: bugünkü gibi hep `run.completed` (yalnızca görüşme sonucuna abone
+  müşteri abone olmadığı olayı alır) — TL seçti ("Abone olduğu olayı göndersin (Önerilen)").
 - **K8 Sonucun saklama süresi:** ayrı kısıt `voice_call_outcome_retention_days`, önerilen varsayılan 365 gün — TL seçti
   ("Ayrı kısıt, 365 gün (Önerilen)").
 
@@ -218,3 +233,7 @@ Dağıtım notu: iki yeni kısıt anahtarı → bütün uygulama servisleri yeni
   2b olay sınıfı → 2c harness iş akışı → 2d voice yayını ve abonelik; şart 3 yayın tanımı `AssistantCatalog.get(…,
   version=published_version)` ve kademe testi; düzeltme 4 maske bağdaştırıcıda, 1b zorunlu. Öneriler: dağıtım notu
   (kısıt → `make up-app`), deneme teslimi testi.
+- **Sürüm 4 (2026-11-27):** uygulamada çıkanlar (TL: "Plana ekle, sürüm 4 (Önerilen)"): KVKK paketi voice-worker'a
+  (compose bağlaması, `guardrail_pack_file`); göç numaraları 0113 harness, 0114 voice; 2c dosya listesine harness
+  sözleşmesi ve deneme teslimi; K9 deneme teslimi; dış olay adı için public-api-engineer onayı 2c kapanışında; gövde
+  kimliği formülü kodla hizalı; voice-service iş akışı eşlemesine harness; dağıtım sırası ve §8 düz adım notu.
