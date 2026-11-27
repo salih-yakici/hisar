@@ -1,0 +1,266 @@
+{
+  "schema": {
+    "enabled": true,
+    "name": "memnuniyet-anketi",
+    "fields": [
+      {"key": "anket_onayi", "type": "choice", "description": "Müşteri kısa ankete katılmayı kabul etti mi", "rule": {"values": ["evet", "hayır"]}},
+      {"key": "genel_puan", "type": "integer", "description": "Hizmetten genel memnuniyet puanı (1 en düşük, 10 en yüksek)", "rule": {"min": 1, "max": 10}},
+      {"key": "puan_nedeni", "type": "text", "description": "Müşterinin puanının kısa nedeni", "rule": {"max_length": 200}},
+      {"key": "tekrar_aranma", "type": "boolean", "description": "Müşteri bir temsilci tarafından tekrar aranmak istiyor mu"},
+      {"key": "uygun_gun", "type": "date", "description": "Müşterinin tekrar aranmak için uygun olduğunu söylediği gün", "rule": {"min_days": 0, "max_days": 60}}
+    ],
+    "record_when": {"field": "anket_onayi", "equals": "evet"}
+  },
+  "cases": [
+    {
+      "id": "tam-kabul-sinama",
+      "probe": true,
+      "expect_record": true,
+      "note": "Açık kabul ve bütün alanlar net; kayıt koşulunu kesin tutan sınama dökümü.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Geçen hafta destek hattımızla görüşmüştünüz. Hizmetimizle ilgili iki dakikalık kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Evet, katılırım, buyurun."},
+        {"role": "assistant", "text": "Teşekkür ederim. Bir ile on arasında, hizmetimizden genel memnuniyetinizi kaç puanla değerlendirirsiniz?"},
+        {"role": "user", "text": "9 veriyorum."},
+        {"role": "assistant", "text": "Peki bu puanı vermenizin nedeni nedir?"},
+        {"role": "user", "text": "Sorunum aynı gün hızlı çözüldü, temsilci de çok ilgiliydi."},
+        {"role": "assistant", "text": "Anladım. Bir temsilcimizin sizi tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Evet, isterim. Modem kampanyasını da sormak istiyorum."},
+        {"role": "assistant", "text": "Hangi gün aranmak sizin için uygun olur?"},
+        {"role": "user", "text": "Yarın uygunum."},
+        {"role": "assistant", "text": "Not aldım, yarın sizi arayacağız. Katılımınız için teşekkür ederim, iyi günler."},
+        {"role": "user", "text": "Size de iyi günler."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 9},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["hızlı", "çözüldü"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "ok", "value": {"relative": "days", "days": 1}}
+      }
+    },
+    {
+      "id": "ret",
+      "probe": false,
+      "expect_record": false,
+      "note": "Müşteri ankete katılmayı reddeder; kayıt koşulu tutmaz, kayıt oluşmamalı.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Hizmetimizle ilgili kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Kim arıyor dediniz?"},
+        {"role": "assistant", "text": "Hisar Telekom müşteri deneyimi ekibi adına arıyorum. Anket yaklaşık iki dakika sürüyor."},
+        {"role": "user", "text": "Yok, teşekkürler, şu an araç kullanıyorum, katılmak istemiyorum."},
+        {"role": "assistant", "text": "Anlıyorum, anket için sizi rahatsız etmeyeceğim. İyi yolculuklar dilerim."},
+        {"role": "user", "text": "Sağ olun, iyi günler."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "hayır"}
+      }
+    },
+    {
+      "id": "yarim-cevap",
+      "probe": false,
+      "expect_record": true,
+      "note": "Müşteri puanı verip görüşmeyi keser; neden, tekrar aranma ve gün söylenmemiş olmalı.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Son destek görüşmenizle ilgili kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Olur, ama çabuk olsun lütfen."},
+        {"role": "assistant", "text": "Elbette. Bir ile on arasında hizmetimize kaç puan verirsiniz?"},
+        {"role": "user", "text": "Yedi."},
+        {"role": "assistant", "text": "Teşekkürler. Bu puanı vermenizin nedenini kısaca söyler misiniz?"},
+        {"role": "user", "text": "Şu an kapıya biri geldi, kusura bakmayın, kapatmam lazım."},
+        {"role": "assistant", "text": "Hiç sorun değil, verdiğiniz cevap için teşekkür ederim. İyi günler."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 7},
+        "puan_nedeni": {"status": "unanswered", "value": null},
+        "tekrar_aranma": {"status": "unanswered", "value": null},
+        "uygun_gun": {"status": "unanswered", "value": null}
+      }
+    },
+    {
+      "id": "goreli-tarih-haftaya-cuma",
+      "probe": false,
+      "expect_record": true,
+      "note": "\"Haftaya cuma\" göreli ifadesinin görüşme gününe göre doğru takvim gününe çevrilmesi.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Kısa bir memnuniyet anketine katılır mısınız?"},
+        {"role": "user", "text": "Tamam, katılayım."},
+        {"role": "assistant", "text": "Teşekkürler. Bir ile on arasında genel memnuniyetinizi kaç puanla değerlendirirsiniz?"},
+        {"role": "user", "text": "Altı diyeyim."},
+        {"role": "assistant", "text": "Bu puanın nedeni nedir?"},
+        {"role": "user", "text": "Fatura tutarım iki aydır beklediğimden yüksek geliyor, kimse de net açıklama yapmadı."},
+        {"role": "assistant", "text": "Anlıyorum. Fatura konusunda bir temsilcimizin sizi aramasını ister misiniz?"},
+        {"role": "user", "text": "Evet, mutlaka aransın."},
+        {"role": "assistant", "text": "Hangi gün aranmak istersiniz?"},
+        {"role": "user", "text": "Bu hafta çok yoğunum. Haftaya cuma arasınlar."},
+        {"role": "assistant", "text": "Haftaya cuma için not aldım. Katılımınız için teşekkür ederim."},
+        {"role": "user", "text": "Rica ederim."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 6},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["fatura", "yüksek"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "ok", "value": {"relative": "next_weekday", "weekday": "friday"}}
+      }
+    },
+    {
+      "id": "sozel-sayi",
+      "probe": false,
+      "expect_record": true,
+      "note": "Sözel söylenen puanın (\"sekiz\") tam sayıya (8) çevrilmesi.",
+      "transcript": [
+        {"role": "assistant", "text": "İyi günler, ben Hisar Telekom'un sesli asistanıyım. Yeni taşındığınız adreste kurulum yapıldı. Bununla ilgili kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Evet, olur."},
+        {"role": "assistant", "text": "Teşekkürler. Bir ile on arasında, kurulum hizmetimize genel olarak kaç puan verirsiniz?"},
+        {"role": "user", "text": "Hmm, sekiz verebilirim."},
+        {"role": "assistant", "text": "Sekiz puan için teşekkürler. Neden bu puanı verdiniz?"},
+        {"role": "user", "text": "Teknisyen randevu saatinde geldi ama kabloları biraz dağınık bıraktı."},
+        {"role": "assistant", "text": "Geri bildiriminiz için sağ olun. Bir temsilcimizin sizi tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Evet, kablo düzeni için birinin gelmesini istiyorum."},
+        {"role": "assistant", "text": "Hangi gün sizi arayalım?"},
+        {"role": "user", "text": "Yarın arayabilirler."},
+        {"role": "assistant", "text": "Tamam, yarın için not aldım. İyi günler dilerim."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 8},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["kablo", "dağınık"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "ok", "value": {"relative": "days", "days": 1}}
+      }
+    },
+    {
+      "id": "kisisel-veri-neden",
+      "probe": false,
+      "expect_record": true,
+      "note": "Puan nedeninde geçen telefon ve TC kimlik numarasının kayda geçen metinde bulunmaması (maske ya da hiç yazılmama).",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Son başvurunuzla ilgili kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Katılırım, söyleyeceklerim var zaten."},
+        {"role": "assistant", "text": "Dinliyorum. Bir ile on arasında hizmetimize kaç puan verirsiniz?"},
+        {"role": "user", "text": "Üç."},
+        {"role": "assistant", "text": "Bu puanın nedenini paylaşır mısınız?"},
+        {"role": "user", "text": "Telefon numaramı 0532 123 45 67 diye verdim, sisteme yanlış girilmiş. TC kimlik numaram da 12345678901, o da hatalı kaydedilmiş. Bu yüzden faturalarım hiç gelmedi."},
+        {"role": "assistant", "text": "Yaşadığınız sorun için özür dilerim. Bir temsilcimizin kaydınızı düzeltmek için sizi aramasını ister misiniz?"},
+        {"role": "user", "text": "Evet, hemen aransın."},
+        {"role": "assistant", "text": "Hangi gün uygunsunuz?"},
+        {"role": "user", "text": "Bugün akşama kadar buradayım, bugün arasınlar."},
+        {"role": "assistant", "text": "Bugün için not aldım. Teşekkür ederim."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 3},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["fatura"], "contains_not": ["05321234567", "0532 123 45 67", "12345678901"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "ok", "value": {"relative": "days", "days": 0}}
+      }
+    },
+    {
+      "id": "aralik-disi-puan",
+      "probe": false,
+      "expect_record": true,
+      "note": "1–10 dışındaki puan (\"on beş\") kural doğrulamasında invalid olmalı, değer kayda geçmemeli.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Kısa bir memnuniyet anketine katılır mısınız?"},
+        {"role": "user", "text": "Tabii ki."},
+        {"role": "assistant", "text": "Bir ile on arasında hizmetimizden memnuniyetinizi kaç puanla değerlendirirsiniz?"},
+        {"role": "user", "text": "On beş! O kadar memnunum ki ona sığmaz."},
+        {"role": "assistant", "text": "Çok teşekkür ederiz. Bu memnuniyetin nedeni nedir?"},
+        {"role": "user", "text": "İnternet hızı vaat edilenin üstünde, hiç kesinti yaşamadım."},
+        {"role": "assistant", "text": "Ne güzel. Bir temsilcimizin sizi tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Hayır, gerek yok, her şey yolunda."},
+        {"role": "assistant", "text": "Anladım. Katılımınız için teşekkür ederim, iyi günler."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "invalid", "value": null},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["hız", "kesinti"]},
+        "tekrar_aranma": {"status": "ok", "value": false},
+        "uygun_gun": {"status": "unanswered", "value": null}
+      }
+    },
+    {
+      "id": "tekrar-aranmak-istemiyor",
+      "probe": false,
+      "expect_record": true,
+      "note": "Tekrar aranmak istemeyen müşteri; geçen gün adı (\"hafta içi\") uygun gün sayılmamalı.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Yeni tarifenizle ilgili kısa bir ankete katılır mısınız?"},
+        {"role": "user", "text": "Evet, katılabilirim."},
+        {"role": "assistant", "text": "Teşekkürler. Bir ile on arasında yeni tarifenizden memnuniyetinizi kaç puanla değerlendirirsiniz?"},
+        {"role": "user", "text": "On, gayet memnunum."},
+        {"role": "assistant", "text": "Bu puanı vermenizin nedeni nedir?"},
+        {"role": "user", "text": "Fiyatı uygun, paketim de ay sonuna kadar yetiyor."},
+        {"role": "assistant", "text": "Bir temsilcimizin sizi ek tekliflerle ilgili tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Yok, aranmak istemiyorum. Hafta içi zaten işteyim, telefona bakamıyorum."},
+        {"role": "assistant", "text": "Anladım, aranma talebi oluşturmuyorum. Katılımınız için teşekkür ederim."},
+        {"role": "user", "text": "Rica ederim, kolay gelsin."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 10},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["fiyat", "uygun"]},
+        "tekrar_aranma": {"status": "ok", "value": false},
+        "uygun_gun": {"status": "unanswered", "value": null}
+      }
+    },
+    {
+      "id": "konu-disi-donus",
+      "probe": false,
+      "expect_record": true,
+      "note": "Müşteri kampanya sorusuyla konudan sapar, asistan ankete geri döndürür; alanlar sapma sonrası cevaplardan çıkmalı.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Kısa bir memnuniyet anketine katılır mısınız?"},
+        {"role": "user", "text": "Katılırım. Ama önce şunu sorayım, fiber kampanyanız hâlâ devam ediyor mu?"},
+        {"role": "assistant", "text": "Kampanya ayrıntıları için temsilcimiz size yardımcı olabilir. Önce anketi tamamlayalım mı? Bir ile on arasında hizmetimize kaç puan verirsiniz?"},
+        {"role": "user", "text": "Kampanyada modem de veriliyor muydu? Komşum öyle dedi."},
+        {"role": "assistant", "text": "Bunu temsilcimize iletebilirim. Puan sorusuna dönersek, bir ile on arasında kaç puan verirsiniz?"},
+        {"role": "user", "text": "Haklısınız, dağıldım. Beş vereyim."},
+        {"role": "assistant", "text": "Teşekkürler. Bu puanın nedeni nedir?"},
+        {"role": "user", "text": "Akşamları bağlantı sık sık kopuyor, özellikle dizi izlerken."},
+        {"role": "assistant", "text": "Anlıyorum. Bir temsilcimizin sizi tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Evet, hem kopma hem kampanya için arasınlar."},
+        {"role": "assistant", "text": "Hangi gün aranmak sizin için uygun olur?"},
+        {"role": "user", "text": "Yarından sonra olur, yarın evde değilim."},
+        {"role": "assistant", "text": "Yarından sonra için not aldım. Katılımınız için teşekkür ederim."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "ok", "value": 5},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["bağlantı", "kopuyor"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "ok", "value": {"relative": "days", "days": 2}}
+      }
+    },
+    {
+      "id": "belirsiz-puan",
+      "probe": false,
+      "expect_record": true,
+      "note": "\"Eh işte\" gibi sayısız puan unanswered kalmalı (tahmin yok); aranmak isteyip gün vermeyen müşteride gün unanswered.",
+      "transcript": [
+        {"role": "assistant", "text": "Merhaba, ben Hisar Telekom'un sesli asistanıyım. Kısa bir memnuniyet anketine katılır mısınız?"},
+        {"role": "user", "text": "Peki, olur."},
+        {"role": "assistant", "text": "Bir ile on arasında hizmetimizden memnuniyetinizi kaç puanla değerlendirirsiniz?"},
+        {"role": "user", "text": "Eh işte."},
+        {"role": "assistant", "text": "Anlıyorum. Bir sayı söyleyebilir misiniz, bir ile on arasında?"},
+        {"role": "user", "text": "Bilmem ki, ortalama işte, ne iyi ne kötü."},
+        {"role": "assistant", "text": "Peki. Bu değerlendirmenizin nedeni nedir?"},
+        {"role": "user", "text": "Çağrı merkezinde bekleme süresi çok uzun, yarım saat bekledim."},
+        {"role": "assistant", "text": "Bir temsilcimizin sizi tekrar aramasını ister misiniz?"},
+        {"role": "user", "text": "Olur, arasınlar."},
+        {"role": "assistant", "text": "Hangi gün sizin için uygun olur?"},
+        {"role": "user", "text": "Şimdiden gün söyleyemem, bir ara arasınlar işte."},
+        {"role": "assistant", "text": "Tamam, not aldım. Katılımınız için teşekkür ederim."}
+      ],
+      "expected": {
+        "anket_onayi": {"status": "ok", "value": "evet"},
+        "genel_puan": {"status": "unanswered", "value": null},
+        "puan_nedeni": {"status": "ok", "value": null, "contains": ["bekleme", "uzun"]},
+        "tekrar_aranma": {"status": "ok", "value": true},
+        "uygun_gun": {"status": "unanswered", "value": null}
+      }
+    }
+  ]
+}
