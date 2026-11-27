@@ -57,6 +57,16 @@ if [[ $body == *'"not_authenticated"'* ]]; then printf "  ok   voice  GET    %-2
 else printf "  HATA voice  GET    %-22s %s (voice-service yanıtı değil)\n" "$A" "/v1/audio/voices"; fail=1; fi
 check open POST "$A" /v1/audio/speech
 check open POST "$A" /v1/audio/transcriptions
+# Görüşme sonucu (GS, ADR-100): iki yol voice-service'e (anahtarsız → bizim kodumuz); bozuk kimlik uygulamanın 422'si
+body=$(curl -s -H "Host: $A" "$BASE/v1/audio/calls/outcomes")
+if [[ $body == *'"not_authenticated"'* ]]; then printf "  ok   voice  GET    %-22s %s\n" "$A" "/v1/audio/calls/outcomes → voice-service"
+else printf "  HATA voice  GET    %-22s %s (voice-service yanıtı değil)\n" "$A" "/v1/audio/calls/outcomes"; fail=1; fi
+body=$(curl -s -H "Host: $A" "$BASE/v1/audio/calls/00000000-0000-0000-0000-000000000000/outcome")
+if [[ $body == *'"not_authenticated"'* ]]; then printf "  ok   voice  GET    %-22s %s\n" "$A" "/v1/audio/calls/<id>/outcome → voice-service"
+else printf "  HATA voice  GET    %-22s %s (voice-service yanıtı değil)\n" "$A" "/v1/audio/calls/<id>/outcome"; fail=1; fi
+code=$(curl -s -o /dev/null -w '%{http_code}' -H "Host: $A" -H "Authorization: Bearer x" "$BASE/v1/audio/calls/abc/outcome")
+if [[ $code == 401 || $code == 422 ]]; then printf "  ok   %-4s GET    %-22s %s\n" "$code" "$A" "/v1/audio/calls/abc/outcome → voice-service (uygulama yanıtı)"
+else printf "  HATA %-4s GET    %-22s %s (beklenen: voice-service 401/422)\n" "$code" "$A" "/v1/audio/calls/abc/outcome"; fail=1; fi
 check open GET  "$A" //v1/models          # sanitizePath → /v1/models (izinli yola normalleşme atlatma değil)
 # --- kapalı olmalı (3. tur Z1 atlatmaları dahil)
 for path in /api/metrics /apimetrics /api%2Fmetrics /api%2fmetrics /api//metrics /api/metrics/ \
@@ -73,7 +83,9 @@ for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/
             /v1/assistants /v1/fine_tuning/jobs /V1/models /v1%2Fmodels /v1/../key/list \
             /health /v1/chat/completions/x /docs /openapi.json \
             /assistants /api-keys /auth/me /embed /embedv1/widget.js /v1/embed /v1/embed/sessions/x \
-            /v1/audio/translations /v1/audio/voices/x /v1/audio; do
+            /v1/audio/translations /v1/audio/voices/x /v1/audio \
+            /v1/audio/calls /v1/audio/calls/x /v1/audio/calls/x/outcome/x /v1/audio/calls/x/outcome/ \
+            /v1/audio/calls/outcome /v1/audio/calls/a%2Fb/outcome /internal/voice/calls; do
   check deny GET "$A" "$path"
 done
 (( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }

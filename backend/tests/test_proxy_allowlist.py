@@ -157,19 +157,28 @@ def test_rag_face_exposes_only_the_public_rag_api():
 
 def test_voice_face_exposes_only_the_public_speech_api():
     """ADR-088: api.* üzerinde voice-service yalnızca genel ses API'si; /health ve /metrics dışarı açılmaz, LiteLLM'in
-    ses uçları (ör. /v1/audio/translations) bu süreçte yok. Uygulamanın bütün /v1 uçları yönlendirilir."""
+    ses uçları (ör. /v1/audio/translations) bu süreçte yok. Uygulamanın bütün /v1 uçları yönlendirilir. Görüşme sonucu
+    (GS, ADR-100; security şart 3): `/v1/audio/calls/` öneki yok, yalnızca iki yol — tek segmentli `/outcome` deseni."""
     from apps.voice_service.main import create_app as voice_app
     text = DYNAMIC.read_text()
     block = text[text.index("    voice-public:\n"): text.index("    litellm-closed:\n")]
     exact = set(re.findall(r"\bPath\(`([^`]+)`\)", block))
     prefixes = set(re.findall(r"\bPathPrefix\(`([^`]+)`\)", block))
+    patterns = [re.compile(p) for p in re.findall(r"\bPathRegexp\(`([^`]+)`\)", block)]
     assert exact == {"/v1/audio/transcriptions", "/v1/audio/speech", "/v1/audio/voices", "/v1/audio/normalize",
-                     "/v1/audio/detect", "/v1/audio/batches"}
+                     "/v1/audio/detect", "/v1/audio/batches", "/v1/audio/calls/outcomes"}
     assert prefixes == {"/v1/audio/batches/"}                    # toplu iş alt yolları (SES S5); segmentli önek
+    assert [p.pattern for p in patterns] == ["^/v1/audio/calls/[^/]+/outcome$"]
+
+    def allowed(path: str) -> bool:
+        return _allowed(path, exact, prefixes) or any(p.match(path) for p in patterns)
     paths = [re.sub(r"\{[^}]+\}", "x", p) for p in voice_app().openapi()["paths"] if p.startswith("/v1/")]
-    assert paths and all(_allowed(p, exact, prefixes) for p in paths)
-    for internal in ("/health", "/metrics", "/docs", "/v1/audio/translations"):
-        assert not _allowed(internal, exact, set())
+    assert paths and all(allowed(p) for p in paths)
+    for internal in ("/health", "/metrics", "/docs", "/v1/audio/translations", "/v1/audio/calls/x",
+                     "/v1/audio/calls/x/outcome/", "/v1/audio/calls/x/outcome/y", "/v1/audio/calls/a/b/outcome",
+                     "/internal/voice/calls"):
+        assert not allowed(internal), internal
+    assert allowed("/v1/audio/calls/abc/outcome")                # bozuk kimlik uygulamanın 422'sini alır
 
 
 def test_voice_agent_face_is_only_the_websocket():
