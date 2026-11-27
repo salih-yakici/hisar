@@ -70,6 +70,10 @@ async def test_create_accepts_the_call_outcome_event(client, idp, world, webhook
     assert r.status_code == 202
     deliveries = (await client.get(f"/tenants/me/webhooks/{only}/deliveries")).json()
     assert deliveries[0]["event"] == "voice.call.outcome_recorded"
+    await client.post(f"/tenants/me/webhooks/{only}/test", headers=CSRF)
+    payloads = [p for _t, w, _d, p in world.webhook_deliveries.values() if str(w) == only]
+    assert [p["data"] for p in payloads] == [{"call_id": "test", "test": True}] * 2      # deneme gövdesi
+    assert payloads[0]["id"] != payloads[1]["id"]                                         # kimlik her denemede farklı
     every = ["run.requires_action", "run.completed", "run.failed", "voice.call.outcome_recorded"]
     r = await client.post("/tenants/me/webhooks", json={"url": f"{URL}/gs4", "events": every}, headers=CSRF)
     assert r.status_code == 201 and r.json()["events"] == every

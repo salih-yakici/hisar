@@ -992,7 +992,7 @@ POST   /tenants/me/webhooks {url, events[]}      → 201 {…, secret}   imza s�
 DELETE /tenants/me/webhooks/{id}                 → 204
 POST   /tenants/me/webhooks/{id}/rotate          → {secret}
 POST   /tenants/me/webhooks/{id}/activate        → askıdan çıkar (hata sayacı sıfırlanır)
-POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme: adresin abone olduğu ilk olay, `data.test: true`; görüşme sonucunda `data: {call_id: "test", test: true}`)
+POST   /tenants/me/webhooks/{id}/test            → 202 teslim kaydı (deneme kuralı: Çalıştırmalar › Webhook)
 GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, status, attempts, last_error, created_at, delivered_at}]
 ```
 
@@ -1002,12 +1002,8 @@ GET    /tenants/me/webhooks/{id}/deliveries      → son 20 teslim [{id, event, 
   uzun, https değil) `validation_error` (422). Sorgu ve port serbest. Asıl koruma çıkış vekilinde. Geliştirme ana
   makinesi (`MCP_DEV_HOSTS`) http olabilir. Sınır `webhooks_per_tenant` (`webhook_limit_reached`); askıdaki adrese
   deneme `webhook_suspended`.
-- Olaylar: `run.requires_action`, `run.completed`, `run.failed` (çalıştırma) ve `voice.call.outcome_recorded` (görüşme
-  sonucu kaydedildi, ADR-100). Görüşme sonucu gövdesi içeriksizdir: `{"id": "evt_…", "type":
-  "voice.call.outcome_recorded", "created": <unix>, "data": {"call_id": "<uuid>"}}`; değerler
-  `GET /v1/audio/calls/{call_id}/outcome` ile kurumun anahtarıyla okunur. Aynı görüşme aynı adrese bir kez teslim edilir
-  (`id` her denemede aynı; `Idempotency-Key` başlığı da). Olayı harness tüketir (voice'un iç olayı
-  `voice.call_outcome_recorded`, B4).
+- Olaylar, gövdeleri, en az bir kez teslim ve deneme kuralı: Çalıştırmalar › **Webhook** (dış istemcinin bölümü, tek
+  kaynak). Görüşme sonucu olayını harness tüketir (voice'un iç olayı `voice.call_outcome_recorded`, B4).
 
 ### Asistan arşivi (AR, ADR-074)
 
@@ -2115,9 +2111,19 @@ Run = {id, object: "run", model, status: AgentRunStatus (queued|running|requires
   hatası). Senkron / akış çalıştırması istek sürecindedir; süreç düşerse okunurken `failed` (`interrupted`).
   `RUNS_KEY_SECRET` verilmemiş kurulumda arka plan istenemez (`queue_disabled`). Onay süresi dolduysa karar
   `mcp_action_expired`.
-- **Webhook** (ADR-048): kurumun adreslerine `run.requires_action`, `run.completed`, `run.failed` olaylarında POST.
-  Gövde içeriksiz: `{id: "evt_…", type, created, data: {run_id, status, model, tool?, error?}}`; ayrıntı
-  `GET /v1/runs/{id}`. Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:
+- **Webhook** (ADR-048, ADR-100): kurumun adreslerine abone olduğu olaylarda POST. Gövde içeriksiz, zarf hepsinde
+  aynı: `{id: "evt_…", type, created, data}`.
+  - `run.requires_action`, `run.completed`, `run.failed`: `data: {run_id, status, model, tool?, error?}`; ayrıntı
+    `GET /v1/runs/{id}`.
+  - `voice.call.outcome_recorded` (görüşme sonucu kaydedildi; yalnızca sonuç şeması açık asistanda ve kayıt koşulu
+    tutunca): `data: {call_id}`; değerler `GET /v1/audio/calls/{call_id}/outcome` ile kurumun anahtarıyla. `id`
+    görüşme başına sabittir.
+  - **En az bir kez teslim:** bir olay için bir adrese tek teslim açılır; 2xx gelmezse yeniden denenir ve her deneme
+    aynı `id` ve aynı `Idempotency-Key` ile gelir. Alıcı `id` ile tekilleştirmelidir.
+  - **Deneme** (portaldaki "dene" düğmesi): adresin abone olduğu ilk olay, `data.test: true`, kimliği her denemede
+    farklı; çalıştırma olaylarında `run_id: "test"`, görüşme sonucunda `call_id: "test"` (UUID değil). Alıcı 2xx ile
+    karşılar, işlemez.
+  Başlıklar: `X-Hisar-Event`, `Idempotency-Key` (olay kimliği), `X-Hisar-Signature:
   t=<unix>,v1=<hex>` — `v1 = HMAC-SHA256(sır, t + "." + ham gövde)`; doğrularken zamanı 5 dakika içinde tut ve sabit
   zamanlı karşılaştır. 2xx dışı yanıt yeniden denenir (30 sn, 2, 8, 32 dk, ~2, ~8,5 sa; `webhook_retries`).
 

@@ -1,6 +1,7 @@
 """Görüşme sonucu webhook'u gerçek Postgres ve DBOS istemcisiyle (ADR-100, ADR-048 eki; GS adım 2c): yalnızca bu olaya
 abone adreslere teslim kaydı açılır, gövde içeriksizdir (yalnızca görüşme kimliği), olay iki kez işlenirse tek teslim
 olur (kaynak anahtarlı tekil dizin, göç 0113); `run.*` teslimleri bugünkü gibi tekil değildir."""
+import json
 import uuid
 from contextlib import asynccontextmanager
 
@@ -14,6 +15,7 @@ from hisar_core import durable
 from hisar_core.config import get_settings
 from hisar_core.db import tenant_session
 from hisar_core.durable import DbosJobs
+from hisar_core.headers import EVENT_HEADER
 from hisar_core.jobs import Job, Queue
 from hisar_core.limits import load_defaults
 from hisar_core.processes import WEBHOOK_APP
@@ -30,7 +32,11 @@ DEFAULTS = load_defaults(get_settings().limits_file)
 
 
 class _Sender:
+    def __init__(self) -> None:
+        self.sent: list[tuple[bytes, dict]] = []
+
     async def post(self, url, body, headers):
+        self.sent.append((body, headers))
         return True, None
 
     async def aclose(self):
@@ -86,7 +92,8 @@ async def test_call_outcome_is_delivered_once_without_content(app_engine, client
     subscribed = await _hook(sessions, acme, ["voice.call.outcome_recorded"])
     runs_only = await _hook(sessions, acme, ["run.completed"])
     call_id = str(uuid.uuid4())
-    workflow = fresh(WebhookWorkflows, WebhookDeliverer(PgWebhooks(sessions, PgAuditLog), _Sender(),
+    sender = _Sender()
+    workflow = fresh(WebhookWorkflows, WebhookDeliverer(PgWebhooks(sessions, PgAuditLog), sender,
                                                         PgTenantLimits(sessions, DEFAULTS)), client)
     try:
         async with running(app_engine, workflow):
@@ -95,14 +102,25 @@ async def test_call_outcome_is_delivered_once_without_content(app_engine, client
                 async with tenant_session(sessions, acme) as s:
                     await DbosJobs(s, client).enqueue(job)
                 assert await _result(job.job_id) == (1 if attempt == 1 else 0)  # ikinci işlemede teslim açılmaz
+            async with tenant_session(sessions, acme) as s:
+                did = (await s.execute(text("SELECT id FROM webhook_deliveries WHERE tenant_id = :t AND webhook_id = :w"),
+                                       {"t": acme, "w": subscribed})).scalar_one()
+            assert await _result(f"wh:{did}") == "delivered"
 
         rows = await _deliveries(sessions, acme, subscribed)
         assert len(rows) == 1
         event, payload, source = rows[0]
         assert event == payload["type"] == "voice.call.outcome_recorded"            # dış ad
         assert source == f"{CallOutcomeRecorded.NAME}:{call_id}"                     # iç ad
+        # Dış sözleşme (public-api-engineer onayı, docs/denetim/2026-11-27-gs-dis-sozlesme-webhook.md): zarf, kimlik
+        assert set(payload) == {"id", "type", "created", "data"}
         assert payload["data"] == {"call_id": call_id}                               # değer yok (§7.7)
-        assert payload["id"].startswith("evt_")
+        expected = uuid.uuid5(uuid.NAMESPACE_URL, f"hisar:voice.call.outcome_recorded:{source}").hex
+        assert payload["id"] == f"evt_{expected}"                                    # her işlemede aynı
+        body, headers = sender.sent[-1]
+        assert json.loads(body) == payload
+        assert headers["Idempotency-Key"] == payload["id"]
+        assert headers[EVENT_HEADER] == "voice.call.outcome_recorded"
         assert await _deliveries(sessions, acme, runs_only) == []                    # abone olmayana yok
     finally:                                     # oturum boyu kiracı: başka testlerin abone listesi kirlenmesin
         await _drop(sessions, acme, subscribed, runs_only)
