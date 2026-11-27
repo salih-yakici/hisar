@@ -287,5 +287,12 @@
   "Servis sürelerinin dağılımı": "How service times split",
   "Servis süreleri": "Service times",
   "Bekleme": "Wait",
-  "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir.": "Service time is the request itself; the breakdown below shows the time the user waits, stage by stage, transitions included."
+  "Servis süresi isteğin kendisi; aşağıdaki kırılım kullanıcının beklediği süreyi aşama aşama, geçişler dahil gösterir.": "Service time is the request itself; the breakdown below shows the time the user waits, stage by stage, transitions included.",
+  "Kaydedildi": "Saved",
+  "Görüşmede geçmedi": "Not mentioned in the call",
+  "Kural dışı": "Out of rule",
+  "Görüşme sonucu": "Call outcome",
+  "sürüm {{n}}": "version {{n}}",
+  "Sonuçları indir (CSV)": "Download outcomes (CSV)",
+  "Görüşme sonucunu indirmek için bir asistan seç.": "Select an assistant to download call outcomes."
 }

@@ -71,6 +71,7 @@ class TenantLimitsOut(OutModel):
     mcp_per_assistant: int              # asistan sihirbazı: bağlı sistem seçimi
     skill_body_max_chars: int           # skill düzenleyici: görev skill'i gövdesi
     skill_files_max: int                # skill düzenleyici: ek dosya
+    voice_call_analysis: int            # GS K3: sonuç şeması kartında "analiz kapalı" uyarısı (0 kapalı, 1 açık)
     skill_format_body_max_chars: int = Field(
         description="Türetilmiş: biçim skill'i gövdesinin etkin sınırı, min(skill_body_max_chars, FORMAT_BODY_MAX)")
 

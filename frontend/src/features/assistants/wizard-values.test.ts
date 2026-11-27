@@ -22,3 +22,51 @@ describe("sihirbaz değerleri › arama kipi (RM)", () => {
     expect(definitionOf({ ...values, tools: ["calculate"] }).retrieval_mode).toBe("always")
   })
 })
+
+describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
+  const io = {
+    enabled: true,
+    name: "memnuniyet-anketi",
+    fields: [
+      { key: "onay", type: "choice", description: "Katıldı mı", rule: { values: ["evet", "hayır"] } },
+      { key: "puan", type: "integer", description: "Puan", rule: { min: 1, max: 10 } },
+      { key: "an", type: "datetime", description: "Uygun an", rule: { business_hours: ["09:00", "18:00"] } },
+      { key: "tutar", type: "money", description: "Tutar", rule: { currency: "TRY", max: 500.5 } },
+    ],
+    record_when: { field: "onay", equals: "evet" },
+  } as const
+
+  it("tanımdaki şema forma gelir ve aynen geri gider (kayıp yok)", () => {
+    const values = fromAssistant({
+      name: "Anket",
+      collection_ids: [],
+      definition: template({ outcome: io }).definition,
+    } as never)
+    expect(values.outcome.fields.map((f) => f.key)).toEqual(["onay", "puan", "an", "tutar"])
+    expect(values.outcome.fields[0].choices).toBe("evet\nhayır")
+    expect(definitionOf(values).outcome).toEqual(io)
+  })
+
+  it("şablondaki şema forma gelir; şemasız asistan tanımına şema gitmez", () => {
+    expect(fromTemplate(template({ outcome: io })).outcome?.name).toBe("memnuniyet-anketi")
+    const bare = fromAssistant({ name: "Destek", collection_ids: [], definition: template({}).definition } as never)
+    expect(definitionOf(bare).outcome).toBeNull()
+  })
+
+  it("kapatılan ama alanlı şema korunur; evet/hayır ve tam sayı koşulu doğru türle gider", () => {
+    const values = fromAssistant({
+      name: "A",
+      collection_ids: [],
+      definition: template({ outcome: io }).definition,
+    } as never)
+    expect(definitionOf({ ...values, outcome: { ...values.outcome, enabled: false } }).outcome?.enabled).toBe(false)
+    const boolField = { ...values.outcome.fields[0], key: "aranmali", type: "boolean" as const }
+    const withBool = { ...values.outcome, fields: [boolField], when_field: "aranmali", when_equals: "false" }
+    expect(definitionOf({ ...values, outcome: withBool }).outcome?.record_when).toEqual({
+      field: "aranmali",
+      equals: false,
+    })
+    const withInt = { ...values.outcome, when_field: "puan", when_equals: "7" }
+    expect(definitionOf({ ...values, outcome: withInt }).outcome?.record_when).toEqual({ field: "puan", equals: 7 })
+  })
+})

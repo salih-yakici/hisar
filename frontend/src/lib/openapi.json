@@ -14085,6 +14085,10 @@
           "tools_per_assistant": {
             "title": "Tools Per Assistant",
             "type": "integer"
+          },
+          "voice_call_analysis": {
+            "title": "Voice Call Analysis",
+            "type": "integer"
           }
         },
         "required": [
@@ -14098,6 +14102,7 @@
           "mcp_per_assistant",
           "skill_body_max_chars",
           "skill_files_max",
+          "voice_call_analysis",
           "skill_format_body_max_chars"
         ],
         "title": "TenantLimitsOut",

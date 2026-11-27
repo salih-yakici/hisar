@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
-import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
+import { OUTCOME_FIELD_NEW, OUTCOME_OFF, editorSchema, forkSchema, outcomeForm, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {
   it("ad zorunlu ve kırpılır", () => {
@@ -61,6 +61,7 @@ describe("adım adım form", () => {
         silence_check: true,
         checklist: "",
       },
+      outcome: OUTCOME_OFF,
       api_write: "off",
       api_auto_tools: [],
       delegates: [],
@@ -116,5 +117,48 @@ describe("ses kanalı kontrol listesi", () => {
     expect(voice.safeParse({ ...base, checklist: "a\nb" }).success).toBe(true)
     expect(voice.safeParse({ ...base, checklist: Array(11).fill("m").join("\n") }).success).toBe(false)
     expect(voice.safeParse({ ...base, checklist: "x".repeat(201) }).success).toBe(false)
+  })
+})
+
+describe("görüşme sonucu şeması (GS, ADR-100; sunucu kurallarıyla aynı)", () => {
+  const field = { ...OUTCOME_FIELD_NEW, key: "puan", type: "integer" as const, min: "1", max: "10" }
+  const issues = (v: unknown) => (outcomeForm.safeParse(v).error?.issues ?? []).map((i) => i.path.join("."))
+
+  it("kapalı ve boş şema geçerli; açık ama boş şema ad ve alan ister", () => {
+    expect(outcomeForm.safeParse(OUTCOME_OFF).success).toBe(true)
+    expect(issues({ ...OUTCOME_OFF, enabled: true })).toEqual(["name", "fields"])
+  })
+
+  it("geçerli şema geçer", () => {
+    const ok = { enabled: true, name: "anket", fields: [field], when_field: "puan", when_equals: "5" }
+    expect(outcomeForm.safeParse(ok).success).toBe(true)
+  })
+
+  it("geçersiz alanlar ilgili satıra düşer", () => {
+    const bad = {
+      enabled: true,
+      name: "Anket Adı",
+      fields: [
+        { ...field, key: "Puan", min: "10", max: "1" },
+        { ...field, key: "puan2", min: "1,5" },
+        { ...OUTCOME_FIELD_NEW, key: "secim", type: "choice" as const, choices: "tek" },
+        { ...OUTCOME_FIELD_NEW, key: "an", type: "datetime" as const, hours_start: "18:00", hours_end: "09:00" },
+        { ...OUTCOME_FIELD_NEW, key: "tutar", type: "money" as const, currency: "lira" },
+        { ...field, key: "puan2" },
+      ],
+      when_field: "an",
+      when_equals: "",
+    }
+    expect(issues(bad)).toEqual([
+      "name",
+      "fields.0.key",
+      "fields.0.max",
+      "fields.1.min",
+      "fields.2.choices",
+      "fields.3.hours_end",
+      "fields.4.currency",
+      "fields.5.key",
+      "when_field",
+    ])
   })
 })

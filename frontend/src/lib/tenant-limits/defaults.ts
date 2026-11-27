@@ -17,5 +17,6 @@ export const TENANT_LIMITS_DEFAULT: TenantLimits = {
   mcp_per_assistant: 25,
   skill_body_max_chars: 20000,
   skill_files_max: 10,
+  voice_call_analysis: 1,
   skill_format_body_max_chars: 1500,
 }

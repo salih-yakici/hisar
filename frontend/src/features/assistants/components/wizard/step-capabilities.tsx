@@ -10,6 +10,7 @@ import { TOOLS } from "../../tools"
 import { RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 import { RetrievalCard } from "@/features/assistants/components/wizard/retrieval-card"
 import { BrowserCard } from "@/features/assistants/components/wizard/browser-card"
+import { OutcomeCard } from "@/features/assistants/components/wizard/outcome-card"
 import { VoiceChannelCard } from "@/features/assistants/components/wizard/voice-channel-card"
 import { CodeExecCard } from "@/features/assistants/components/wizard/code-exec-card"
 import { McpPicker } from "@/features/assistants/components/wizard/mcp-picker"
@@ -37,6 +38,7 @@ export function StepCapabilities({
   const tools = useWatch({ control: form.control, name: "tools" })
   const chosenSkills = useWatch({ control: form.control, name: "skills" })
   const chosenMcp = useWatch({ control: form.control, name: "mcp" })
+  const voiceOn = useWatch({ control: form.control, name: "voice.enabled" }) // sonuç kartı yalnızca ses kanalıyla (K13)
   const connections = useMcpConnections()
   // Bağlantı kartının önerdiği skill'ler (ADR-045): seçili bağlantılar → katalog kartı → önerilen
   const cards = new Set(
@@ -177,6 +179,7 @@ export function StepCapabilities({
       <CodeExecCard form={form} available={codeExecAvailable} />
       <BrowserCard form={form} available={browserAvailable} noDomains={browserNoDomains} />
       <VoiceChannelCard form={form} />
+      {voiceOn && <OutcomeCard form={form} />}
       <DelegatesCard form={form} self={self} />
     </>
   )

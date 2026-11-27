@@ -2,7 +2,7 @@
  * ayrıntısına (transkript ve analiz) gider. Sayfa başına 25. */
 import { useId } from "react"
 import { Link } from "@tanstack/react-router"
-import { ChevronRightIcon } from "lucide-react"
+import { ChevronRightIcon, DownloadIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
 
@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { formatDateTime } from "@/lib/format"
-import { CALL_PAGE, type CallFilters } from "../api"
+import { CALL_PAGE, type CallFilters, outcomesCsvUrl } from "../api"
 import { END_REASONS, MOOD_TONE, SENTIMENTS, SENTIMENT_FILTERS, formatSeconds, percent } from "../calls"
 import { useCalls } from "../hooks/use-calls"
 
@@ -35,7 +35,7 @@ export function CallsList({
 }) {
   const { t } = useTranslation()
   const calls = useCalls(filters)
-  const ids = { assistant: useId(), reason: useId(), sentiment: useId(), errors: useId() }
+  const ids = { assistant: useId(), reason: useId(), sentiment: useId(), errors: useId(), csv: useId() }
   const names = new Map(assistants.map((a) => [a.slug, a.name]))
   const page = filters.page ?? 0
   const total = calls.data?.total ?? 0
@@ -107,6 +107,29 @@ export function CallsList({
           <Label htmlFor={ids.errors} className="text-sm">
             {t("Yalnızca hatalılar")}
           </Label>
+        </div>
+        <div className="flex min-h-9 flex-col gap-1 pb-2">
+          {filters.assistant ? (
+            <Button asChild variant="outline" size="sm">
+              <a
+                href={outcomesCsvUrl({ assistant: filters.assistant, start: filters.start, end: filters.end })}
+                download
+              >
+                <DownloadIcon aria-hidden />
+                {t("Sonuçları indir (CSV)")}
+              </a>
+            </Button>
+          ) : (
+            <>
+              <Button variant="outline" size="sm" disabled aria-describedby={ids.csv}>
+                <DownloadIcon aria-hidden />
+                {t("Sonuçları indir (CSV)")}
+              </Button>
+              <span id={ids.csv} className="text-xs text-muted-foreground">
+                {t("Görüşme sonucunu indirmek için bir asistan seç.")}
+              </span>
+            </>
+          )}
         </div>
       </div>
 

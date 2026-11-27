@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 import type { components } from "@/lib/api-types.gen"
 
 import { api } from "@/lib/api-client"
+import { API_BASE } from "@/lib/auth-urls"
 import type {
   AssistantHealthReport,
   EndUserUsage,
@@ -45,6 +46,10 @@ export type RunFilters = { start: string; end: string; assistant?: string; chann
 
 const query = (params: Record<string, string | undefined>) =>
   new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString()
+
+/** Görüşme sonucu CSV adresi (GS, K12; oturum çereziyle indirilir): asistan zorunlu, dönem listeyle aynı. */
+export const outcomesCsvUrl = (f: Pick<CallFilters, "start" | "end"> & { assistant: string }) =>
+  `${API_BASE}/voice/calls/outcomes.csv?${query({ assistant: f.assistant, start: f.start, end: f.end })}`
 
 /** Koşu listesi: en yeni önce, sayfa başına 50; `before` ile daha eskiler. İçerik yok. */
 export const runsPage = (filters: RunFilters, before: string | undefined, signal?: AbortSignal) =>

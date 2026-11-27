@@ -23,7 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { OUTCOME_OFF, VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
@@ -133,6 +133,7 @@ function WizardBody({
         browser_read_only: false,
         retrieval_mode: DEFAULT_RETRIEVAL_MODE,
         voice: VOICE_OFF,
+        outcome: OUTCOME_OFF,
         api_write: "off",
         api_auto_tools: [],
         delegates: [],

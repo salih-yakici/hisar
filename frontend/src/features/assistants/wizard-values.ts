@@ -1,6 +1,14 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
-import type { WizardValues } from "@/features/assistants/schemas"
+import {
+  OUTCOME_FIELD_NEW,
+  OUTCOME_OFF,
+  VOICE_OFF,
+  checklistItems,
+  outcomeChoices,
+  outcomeNumber,
+  wizardSchema,
+} from "@/features/assistants/schemas"
+import type { OutcomeFieldValues, OutcomeValues, WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 
@@ -18,6 +26,102 @@ export const BLANK: Partial<WizardValues> = {
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
 }
+type OutcomeIO = NonNullable<Definition["outcome"]>
+type OutcomeFieldIO = NonNullable<OutcomeIO["fields"]>[number]
+
+const text = (v: unknown) => (v === undefined || v === null ? "" : String(v))
+
+/** Tanımdaki sonuç şeması → form (GS, ADR-100); yoksa kapalı ve boş. */
+export function outcomeValues(io: Definition["outcome"]): OutcomeValues {
+  if (!io) return OUTCOME_OFF
+  const fields = (io.fields ?? []).map((f): OutcomeFieldValues => {
+    const rule = f.rule ?? {}
+    const hours = Array.isArray(rule.business_hours) ? rule.business_hours.map(text) : []
+    return {
+      ...OUTCOME_FIELD_NEW,
+      key: f.key,
+      type: f.type,
+      description: f.description,
+      min: text(rule.min),
+      max: text(rule.max),
+      choices: Array.isArray(rule.values) ? rule.values.map(text).join("\n") : "",
+      max_length: text(rule.max_length),
+      min_days: text(rule.min_days),
+      max_days: text(rule.max_days),
+      hours_start: hours[0] ?? "",
+      hours_end: hours[1] ?? "",
+      currency: text(rule.currency) || OUTCOME_FIELD_NEW.currency,
+    }
+  })
+  const when = io.record_when
+  return {
+    enabled: io.enabled,
+    name: io.name,
+    fields,
+    when_field: when?.field ?? "",
+    when_equals: when === null || when === undefined ? "" : String(when.equals),
+  }
+}
+
+function ruleOf(f: OutcomeFieldValues): Record<string, unknown> {
+  const num = (s: string) => outcomeNumber(s)
+  const pick = (entries: [string, unknown][]) => Object.fromEntries(entries.filter(([, v]) => v !== undefined))
+  switch (f.type) {
+    case "integer":
+      return pick([
+        ["min", num(f.min)],
+        ["max", num(f.max)],
+      ])
+    case "money":
+      return pick([
+        ["currency", f.currency.trim() || "TRY"],
+        ["min", num(f.min)],
+        ["max", num(f.max)],
+      ])
+    case "choice":
+      return { values: outcomeChoices(f.choices) }
+    case "text":
+      return pick([["max_length", num(f.max_length)]])
+    case "date":
+      return pick([
+        ["min_days", num(f.min_days)],
+        ["max_days", num(f.max_days)],
+      ])
+    case "datetime":
+      return pick([
+        ["min_days", num(f.min_days)],
+        ["max_days", num(f.max_days)],
+        ["business_hours", f.hours_start && f.hours_end ? [f.hours_start, f.hours_end] : undefined],
+      ])
+    default:
+      return {}
+  }
+}
+
+/** Form → tanımdaki sonuç şeması; kapalı ve boşsa null (tanıma gitmez). Kapalı ama alanlıysa korunur. */
+export function outcomeOf(v: OutcomeValues): OutcomeIO | null {
+  if (!v.enabled && v.fields.length === 0) return null
+  const fields = v.fields.map((f): OutcomeFieldIO => ({
+    key: f.key.trim(),
+    type: f.type,
+    description: f.description.trim(),
+    rule: ruleOf(f),
+  }))
+  const target = v.fields.find((f) => f.key.trim() === v.when_field)
+  const equals =
+    target?.type === "boolean"
+      ? v.when_equals === "true"
+      : target?.type === "integer"
+        ? (outcomeNumber(v.when_equals) ?? 0)
+        : v.when_equals
+  return {
+    enabled: v.enabled,
+    name: v.name.trim(),
+    fields,
+    record_when: target ? { field: target.key.trim(), equals } : null,
+  }
+}
+
 export function fromTemplate(t: Template): Partial<WizardValues> {
   const d = t.definition
   return {
@@ -32,6 +136,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     max_tool_calls: d.max_tool_calls ?? 8,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
+    outcome: outcomeValues(d.outcome), // memnuniyet şablonu gibi (GS 6b)
     system_prompt: d.system_prompt,
   }
 }
@@ -67,6 +172,7 @@ export function fromAssistant(a: Assistant): WizardValues {
           checklist: (d.voice.checklist ?? []).join("\n"),
         }
       : VOICE_OFF,
+    outcome: outcomeValues(d.outcome),
     api_write: d.api_write ?? "off",
     api_auto_tools: d.api_auto_tools ?? [],
     delegates: d.delegates ?? [],
@@ -113,6 +219,7 @@ export function definitionOf(v: WizardValues): Definition {
           checklist: checklistItems(v.voice.checklist),
         }
       : null,
+    outcome: outcomeOf(v.outcome),
     api_write: v.mcp.length > 0 && v.mcp_write ? v.api_write : "off",
     api_auto_tools: v.mcp.length > 0 && v.mcp_write && v.api_write === "auto" ? v.api_auto_tools : [],
     delegates: v.delegates,

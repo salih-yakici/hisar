@@ -1,6 +1,11 @@
 import { z } from "zod"
 
-import { definitionIOApi_writeValues, definitionIOOutput_formatValues, retrievalModeValues } from "@/lib/api-types.gen"
+import {
+  definitionIOApi_writeValues,
+  definitionIOOutput_formatValues,
+  fieldTypeValues,
+  retrievalModeValues,
+} from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
 import { DEFAULT_VOICE } from "@/lib/voice"
 import { limitError, rangeError } from "@/lib/form-errors"
@@ -73,6 +78,158 @@ export type EditorValues = z.output<typeof editorSchema>
 const SILENCE_MSG = k("{{min}} ile {{max}} arasında bir sayı yaz.")
 const FILLER_MSG = k("{{min}} ile {{max}} arasında, 0,5'lik adımla bir sayı yaz.")
 
+/**
+ * Görüşme sonucu şeması (GS, ADR-100): kurallar sunucunun `OutcomeSchema.validated()` kurallarıyla aynı (studio
+ * `contract/outcome.py`); sayılar formda metin (boş = yok), virgül de kabul.
+ */
+export const OUTCOME_FIELDS_MAX = 20
+const OUTCOME = {
+  key: /^[a-z][a-z0-9_]{0,39}$/,
+  name: /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/,
+  hour: /^([01]\d|2[0-3]):[0-5]\d$/,
+  currency: /^[A-Z]{3}$/,
+  descriptionMax: 200,
+  textMax: 500,
+  choices: { min: 2, max: 20, each: 40 },
+  days: 366,
+  number: 10 ** 12,
+} as const
+export type OutcomeFieldType = (typeof fieldTypeValues)[number]
+/** Kayıt koşulu bağlanabilen türler (sunucu: seçim, evet/hayır, tam sayı). */
+export const OUTCOME_WHEN_TYPES: readonly OutcomeFieldType[] = ["choice", "boolean", "integer"]
+
+/** Formdaki sayı metni → sayı; boş → undefined; sayı değilse NaN. */
+export function outcomeNumber(text: string): number | undefined {
+  const t = text.trim().replace(",", ".")
+  return t === "" ? undefined : Number(t)
+}
+
+/** Seçim alanının değerleri: satır başına bir değer, boşluklar sadeleşir, tekrar ve boş satır atlanır. */
+export function outcomeChoices(text: string): string[] {
+  return [...new Set(text.split("\n").map((x) => x.split(/\s+/).filter(Boolean).join(" ")))].filter(Boolean)
+}
+
+const outcomeFieldForm = z.object({
+  key: z.string(),
+  type: z.enum(fieldTypeValues),
+  description: z.string(),
+  min: z.string(),
+  max: z.string(),
+  choices: z.string(),
+  max_length: z.string(),
+  min_days: z.string(),
+  max_days: z.string(),
+  hours_start: z.string(),
+  hours_end: z.string(),
+  currency: z.string(),
+})
+export type OutcomeFieldValues = z.infer<typeof outcomeFieldForm>
+
+type Issue = (path: (string | number)[], message: string) => void
+
+function checkRange(f: OutcomeFieldValues, i: number, issue: Issue, integer: boolean) {
+  const low = outcomeNumber(f.min)
+  const high = outcomeNumber(f.max)
+  for (const [name, v] of [
+    ["min", low],
+    ["max", high],
+  ] as const) {
+    if (v === undefined) continue
+    if (Number.isNaN(v) || Math.abs(v) > OUTCOME.number) issue(["fields", i, name], k("Bir sayı yaz."))
+    else if (integer && !Number.isInteger(v)) issue(["fields", i, name], k("Tam sayı yaz."))
+  }
+  if (low !== undefined && high !== undefined && low > high)
+    issue(["fields", i, "max"], k("En büyük değer en küçükten küçük olamaz."))
+}
+
+function checkDays(f: OutcomeFieldValues, i: number, issue: Issue) {
+  const low = outcomeNumber(f.min_days)
+  const high = outcomeNumber(f.max_days)
+  for (const [name, v] of [
+    ["min_days", low],
+    ["max_days", high],
+  ] as const) {
+    if (v !== undefined && (!Number.isInteger(v) || Math.abs(v) > OUTCOME.days))
+      issue(
+        ["fields", i, name],
+        rangeError(
+          k("Görüşme gününe göre {{min}} ile {{max}} arasında bir gün sayısı yaz."),
+          -OUTCOME.days,
+          OUTCOME.days
+        ).error()
+      )
+  }
+  if (low !== undefined && high !== undefined && low > high)
+    issue(["fields", i, "max_days"], k("Bitiş başlangıçtan önce olamaz."))
+}
+
+function checkField(f: OutcomeFieldValues, i: number, issue: Issue) {
+  if (!OUTCOME.key.test(f.key.trim()))
+    issue(["fields", i, "key"], k("Küçük harfle başla; küçük harf, rakam ve alt çizgi kullan."))
+  if (f.description.trim().length > OUTCOME.descriptionMax)
+    issue(["fields", i, "description"], limitError(k("En fazla {{max}} karakter."), OUTCOME.descriptionMax).error())
+  if (f.type === "integer" || f.type === "money") checkRange(f, i, issue, f.type === "integer")
+  if (f.type === "money" && f.currency.trim() !== "" && !OUTCOME.currency.test(f.currency.trim()))
+    issue(["fields", i, "currency"], k("Para birimini üç büyük harfle yaz (ör. TRY)."))
+  if (f.type === "choice") {
+    const values = outcomeChoices(f.choices)
+    const { min, max, each } = OUTCOME.choices
+    if (values.length < min || values.length > max)
+      issue(
+        ["fields", i, "choices"],
+        rangeError(k("Satır başına bir seçenek yaz: {{min}} ile {{max}} seçenek."), min, max).error()
+      )
+    else if (values.some((v) => v.length > each))
+      issue(["fields", i, "choices"], limitError(k("Her seçenek en fazla {{max}} karakter."), each).error())
+  }
+  if (f.type === "text") {
+    const limit = outcomeNumber(f.max_length)
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > OUTCOME.textMax))
+      issue(["fields", i, "max_length"], rangeError(SILENCE_MSG, 1, OUTCOME.textMax).error())
+  }
+  if (f.type === "date" || f.type === "datetime") checkDays(f, i, issue)
+  if (f.type === "datetime" && (f.hours_start || f.hours_end)) {
+    const ok = OUTCOME.hour.test(f.hours_start) && OUTCOME.hour.test(f.hours_end) && f.hours_start < f.hours_end
+    if (!ok) issue(["fields", i, "hours_end"], k("Mesai saatlerini SS:DD yaz; başlangıç bitişten önce."))
+  }
+}
+
+export const outcomeForm = z
+  .object({
+    enabled: z.boolean(),
+    name: z.string(),
+    fields: z.array(outcomeFieldForm),
+    when_field: z.string(), // "" = koşulsuz
+    when_equals: z.string(),
+  })
+  .superRefine((v, ctx) => {
+    const issue: Issue = (path, message) => ctx.addIssue({ code: "custom", path, message })
+    if (!v.enabled && v.fields.length === 0) return // kapalı ve boş: tanıma gitmez
+    if (!OUTCOME.name.test(v.name.trim()))
+      issue(["name"], k("Şema adı: küçük harf, rakam ve tire; ör. memnuniyet-anketi."))
+    if (v.fields.length < 1 || v.fields.length > OUTCOME_FIELDS_MAX)
+      issue(["fields"], rangeError(k("{{min}} ile {{max}} arasında alan ekle."), 1, OUTCOME_FIELDS_MAX).error())
+    v.fields.forEach((f, i) => checkField(f, i, issue))
+    const keys = v.fields.map((f) => f.key.trim())
+    keys.forEach((key, i) => {
+      if (key && keys.indexOf(key) !== i) issue(["fields", i, "key"], k("Bu alan adı zaten var."))
+    })
+    if (!v.when_field) return
+    const target = v.fields.find((f) => f.key.trim() === v.when_field)
+    if (!target || !OUTCOME_WHEN_TYPES.includes(target.type)) {
+      issue(["when_field"], k("Kayıt koşulu seçim, evet/hayır ya da tam sayı alanına bağlanır."))
+      return
+    }
+    const fits =
+      target.type === "choice"
+        ? outcomeChoices(target.choices).includes(v.when_equals)
+        : target.type === "boolean"
+          ? v.when_equals === "true" || v.when_equals === "false"
+          : Number.isInteger(outcomeNumber(v.when_equals))
+    if (!fits) issue(["when_equals"], k("Koşulun değerini alanın değerlerinden seç."))
+  })
+export type OutcomeValues = z.infer<typeof outcomeForm>
+
 /** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema; seçim sınırları kurumdan (sunucuyla aynı). */
 export const wizardSchemaFor = (limits: TenantLimits) =>
   z.object({
@@ -100,6 +257,7 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     browser_read_only: z.boolean(), // tarayıcıda yalnızca adres açma ve okuma
     retrieval_mode: z.enum(retrievalModeValues), // doküman araması kipi (RM)
     // Ses kanalı (SES S6, ADR-089); kapalıyken tanıma gitmez
+    outcome: outcomeForm, // görüşme sonucu şeması (GS, ADR-100); ses kartının altında
     voice: z.object({
       enabled: z.boolean(),
       voice: z.string().min(1).max(VOICE_ID_MAX),
@@ -172,6 +330,7 @@ export const WIZARD_STEPS = [
       "browser_read_only",
       "retrieval_mode",
       "voice",
+      "outcome",
       "api_write",
       "api_auto_tools",
       "delegates",
@@ -201,6 +360,25 @@ export const VOICE_OFF: WizardValues["voice"] = {
   filler_after_s: 2,
   silence_check: true,
   checklist: "",
+}
+
+/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
+export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
+
+/** Yeni alan satırı (tür: metin). */
+export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
+  key: "",
+  type: "text",
+  description: "",
+  min: "",
+  max: "",
+  choices: "",
+  max_length: "",
+  min_days: "",
+  max_days: "",
+  hours_start: "",
+  hours_end: "",
+  currency: "TRY",
 }
 
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */

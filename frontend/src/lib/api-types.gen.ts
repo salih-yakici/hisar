@@ -9856,6 +9856,8 @@ export interface components {
             skills_per_assistant: number;
             /** Tools Per Assistant */
             tools_per_assistant: number;
+            /** Voice Call Analysis */
+            voice_call_analysis: number;
         } & {
             [key: string]: number;
         };

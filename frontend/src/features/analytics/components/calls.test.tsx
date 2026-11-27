@@ -1,10 +1,11 @@
 /** Sesli görüşme bileşenleri: ayrıntıda konuşmacılar, kesilen cümle, kontrol listesi sonucu ve kanıt; metin silinmişse
  * açıklama; analiz sürerken durum. Özet kartları ve boş dağılım metinleri. */
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import type { VoiceCallDetail } from "../types"
 import { CallDetail } from "./call-detail"
+import { CallsList } from "./calls-list"
 import { DailyOutcome, FunnelBars, LatencyBudget, WeeklyMood } from "@/features/analytics/components/voice-chart-parts"
 
 const DETAIL: VoiceCallDetail = {
@@ -62,6 +63,57 @@ describe("sesli görüşme ayrıntısı", () => {
     expect(screen.getByText(/Saklama süresi dolduğu için/)).toBeInTheDocument()
     expect(screen.getByText("Analiz sürüyor")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "transkriptte gör" })).toBeNull()
+  })
+})
+
+vi.mock("../hooks/use-calls", () => ({ useCalls: () => ({ isPending: true }) }))
+
+const OUTCOME: NonNullable<VoiceCallDetail["outcome"]> = {
+  schema_name: "memnuniyet",
+  assistant_version: 2,
+  created_at: "2026-11-10T09:02:00Z",
+  fields: {
+    onay: { value: true, status: "ok", turn: 1, reason: null },
+    puan: { value: null, status: "invalid", turn: null, reason: "aralık dışı (en az 1, en çok 10)" },
+    neden: { value: null, status: "unanswered", turn: null, reason: null },
+  },
+}
+
+describe("görüşme sonucu (GS, ADR-100)", () => {
+  it("alanlar, durum rozetleri, geçersizde neden ve tura bağlantı", () => {
+    render(<CallDetail call={{ ...DETAIL, checklist: [], outcome: OUTCOME }} assistantName="Destek" />)
+    expect(screen.getByRole("heading", { name: "Görüşme sonucu" })).toBeInTheDocument()
+    expect(screen.getByText(/memnuniyet · sürüm 2/)).toBeInTheDocument()
+    expect(screen.getByText("Evet")).toBeInTheDocument()
+    expect(screen.getByText("Kural dışı")).toBeInTheDocument()
+    expect(screen.getByText("Görüşmede geçmedi")).toBeInTheDocument()
+    expect(screen.getByText("aralık dışı (en az 1, en çok 10)")).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "transkriptte gör" })).toHaveLength(1)
+  })
+
+  it("sonuç yoksa bölüm yok; metin silinmişse tur bağlantısı gizli", () => {
+    const { rerender } = render(<CallDetail call={{ ...DETAIL, outcome: null }} assistantName="D" />)
+    expect(screen.queryByRole("heading", { name: "Görüşme sonucu" })).toBeNull()
+    rerender(
+      <CallDetail
+        call={{ ...DETAIL, checklist: [], purged: true, transcript: [], outcome: OUTCOME }}
+        assistantName="D"
+      />
+    )
+    expect(screen.getByRole("heading", { name: "Görüşme sonucu" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "transkriptte gör" })).toBeNull()
+  })
+
+  it("CSV düğmesi asistan seçiliyken indirme bağlantısı, değilken pasif ve açıklamalı", () => {
+    const filters = { start: "2026-11-01", end: "2026-11-30" }
+    const { rerender } = render(<CallsList filters={filters} assistants={[]} onFilters={() => {}} />)
+    expect(screen.getByRole("button", { name: /Sonuçları indir/ })).toBeDisabled()
+    expect(screen.getByText("Görüşme sonucunu indirmek için bir asistan seç.")).toBeInTheDocument()
+    rerender(<CallsList filters={{ ...filters, assistant: "anket" }} assistants={[]} onFilters={() => {}} />)
+    const link = screen.getByRole("link", { name: /Sonuçları indir/ })
+    expect(link.getAttribute("href")).toContain(
+      "/voice/calls/outcomes.csv?assistant=anket&start=2026-11-01&end=2026-11-30"
+    )
   })
 })
 

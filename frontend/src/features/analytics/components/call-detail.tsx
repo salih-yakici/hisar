@@ -1,6 +1,6 @@
 /** Sesli görüşmenin ayrıntısı (SES S6b): transkript (Sanal temsilci / Kullanıcı, an, kesilen cümle), analiz (özet,
  * neden, konular, ton), kalite kontrol listesi (sonuç, kanıt cümlesi; transkriptte tura gider), konuşma ölçüleri ve
- * hatalar. Veri çekmez. */
+ * hatalar; görüşme sonucu (GS, ADR-100). Veri çekmez. */
 import type { ReactNode } from "react"
 import { BotIcon, LoaderCircleIcon, UserIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
@@ -25,6 +25,7 @@ import {
 } from "../calls"
 import type { VoiceCallDetail } from "../types"
 import { CallMetrics } from "./call-metrics"
+import { CallOutcome } from "./call-outcome"
 
 const RESULT_TONE = enumMap(checkOutResultAnyOf0Values)<StatusTone>({
   met: "success",
@@ -204,6 +205,8 @@ export function CallDetail({
               </ul>
             </Card>
           )}
+
+          {call.outcome && <CallOutcome outcome={call.outcome} purged={call.purged} onTurn={toTurn} />}
 
           <Card title={t("Konuşma ölçüleri")} id="call-metrics">
             <CallMetrics call={call} />

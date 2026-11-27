@@ -744,6 +744,20 @@ söner. Seviye taşıyıcıdan (mikrofon parçaları, çalan sesin çözümleyic
 `onRemoteAudioLevel`), her karede CSS değişkeninde; React yeniden çizilmez. Azaltılmış harekette küre durur, durum renk
 ve yazıyla. Sihirbazın "Sesli dene"sinde de aynı küre (ortada mikrofon simgesi).
 
+### Görüşme sonucu (GS, ADR-100)
+
+- **Sihirbaz › Yetenekler:** ses kanalı açıkken kartın altında **Görüşme sonucu** kartı (K13). "Görüşme sonucunu
+  kaydet" anahtarı (varsayılan kapalı), şema adı (kısa ad), alan satırları (ad, tür: tam sayı · seçim · evet / hayır ·
+  metin · tarih · tarih ve saat · tutar; açıklama; türe göre kural: en az / en çok, seçenekler, en çok karakter, gün
+  aralığı, mesai, para birimi; en çok 20 alan) ve **kayıt koşulu** (seçim, evet / hayır ya da tam sayı alanı + değer;
+  yoksa her görüşmede). Kurallar tarayıcıda sunucuyla aynı; sunucunun doğrulama hatası formun altında (K16). Kurumda
+  görüşme analizi kapalıysa kartta uyarı (K3). Ses kanalı kapatılınca kart gizlenir, şema tanımda korunur.
+- **Görüşme detayı:** sonuç varsa **Görüşme sonucu** bölümü: şema adı ve sürüm, her alan için değer, durum rozeti
+  (Kaydedildi · Görüşmede geçmedi · Kural dışı), kural dışında neden (reddedilen değer yok), "transkriptte gör" (metin
+  silinmişse gizli).
+- **Görüşme listesi:** "Sonuçları indir (CSV)" — asistan süzgeci seçiliyken indirme; değilken pasif ve açıklamalı
+  (K12). Biçim portalın tek CSV biçimi.
+
 ### Analitik › Sesli görüşmeler (SES S6b; yeniden tasarım 2026-11-10)
 
 Analitik'in bölüm gezintisinden (Ses menüsünde değil). Yalnızca yönetici. `/analytics/calls?range&assistant` (seviye 1):

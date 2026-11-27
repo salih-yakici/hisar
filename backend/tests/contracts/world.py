@@ -242,6 +242,7 @@ class _FakeUoW:
                 Limit.GROUP_DEPTH_MAX: getattr(self._w, "group_depth_max", 4),
                 Limit.RESOURCE_GROUPS_MAX: getattr(self._w, "resource_groups_max", 20),
                 Limit.DELETED_RETENTION_DAYS: getattr(self._w, "deleted_retention_days", 30),
+                Limit.VOICE_CALL_ANALYSIS: getattr(self._w, "voice_call_analysis", 1),   # GS K3: sonuç kartı uyarısı
                 Limit.COLLECTIONS_PER_TENANT: self._w.collections_per_tenant,
                 Limit.DOCUMENTS_PER_COLLECTION: self._w.documents_per_collection,
                 Limit.DOCUMENT_MAX_BYTES: self._w.document_max_bytes, Limit.UPLOAD_PER_HOUR: 20,
