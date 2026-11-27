@@ -157,6 +157,10 @@ async def test_not_found_is_one_code_pending_is_409(app_engine, world):
         assert len({b["message"] for b in bodies}) == 1                          # ayrım verilmez
         pending = await _call(log, sessions, acme, status="pending")
         _error(await c.get(f"/v1/audio/calls/{pending}/outcome", headers=AUTH), "analysis_pending", 409)
+        purged = await _call(log, sessions, acme, status="pending")              # metni silinmiş: analiz gelmez
+        async with tenant_session(sessions, acme) as s:
+            await s.execute(text("UPDATE voice_calls SET transcript_purged_at = now() WHERE id = :c"), {"c": purged})
+        _error(await c.get(f"/v1/audio/calls/{purged}/outcome", headers=AUTH), "call_outcome_not_found", 404)
         no_schema_pending = await _call(log, sessions, acme, status="pending", schema=False)
         _error(await c.get(f"/v1/audio/calls/{no_schema_pending}/outcome", headers=AUTH), "call_outcome_not_found", 404)
         _error(await c.get("/v1/audio/calls/bozuk/outcome", headers=AUTH), "validation_error", 422)
@@ -289,3 +293,40 @@ async def test_internal_keys_are_refused_before_org_token_and_input(app_engine, 
             SELECT detail->>'by' FROM audit_log WHERE tenant_id = :t AND action LIKE 'voice.call_outcome%'
                AND created_at >= :start"""), {"t": acme, "start": start})).scalars().all()
     assert audited == ["uygulama"]                                  # yalnızca kurum anahtarının okuması
+
+
+async def test_written_outcome_is_read_back_end_to_end(app_engine, world):
+    """Dikiş testi (Faz 1 hat incelemesi): biletin şeması (`OutcomeSchema.to_dict`) → `parse_summary` → kayıt →
+    `save_analysis(build_outcome(...))` → dış uç; elle INSERT yok."""
+    from modules.voice.domain.call_analysis import CallAnalysis
+    from modules.voice.domain.calls import parse_summary
+    sessions, _, acme, _ = world
+    schema = OutcomeSchema.from_dict(SCHEMA).validated()
+    body = {"assistant": "anket", "duration_s": 5, "turns": 1, "end_reason": "silence",
+            "outcome": schema.to_dict(), "assistant_version": 3}
+    call = parse_summary(body)
+    seen: list = []
+
+    class Events:
+        def __init__(self, s):
+            pass
+
+        async def publish(self, event):
+            seen.append(event)
+    log = PgCallLog(sessions, events=Events)
+    call_id = uuid.uuid4()
+    await log.record(acme, ACTOR, call, call_id, "pending", "mühürlü")
+    pending = await log.pending(acme, call_id)
+    assert pending is not None and pending.outcome == schema
+    outcome = build_outcome(pending.outcome, {"puan": (11, 0)}, ValueContext(BASE.date(), "Europe/Istanbul"),
+                            lambda t, n: t[:n])
+    await log.save_analysis(acme, call_id, CallAnalysis("Özet", "neutral", (), "", (), None), outcome)
+    assert len(seen) == 1
+    async with _client(app_engine, acme) as c:
+        r = await c.get(f"/v1/audio/calls/{call_id}/outcome", headers=AUTH)
+    assert r.status_code == 200, r.text
+    got = r.json()
+    assert (got["assistant"], got["assistant_version"], got["schema_name"]) == ("anket", 3, "memnuniyet")
+    puan = got["outcome"]["puan"]
+    assert (puan["value"], puan["status"], puan["turn"]) == (None, "invalid", None)
+    assert isinstance(puan["reason"], str) and "11" not in puan["reason"]

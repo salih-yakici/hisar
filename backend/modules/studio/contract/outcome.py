@@ -6,6 +6,7 @@ değer doğrulayıcısı kayıt defterinde (`_TYPES`); yeni tür yeni kayıt, `i
 """
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from collections.abc import Callable, Mapping
@@ -154,7 +155,7 @@ def _in_range(value: float, rule: Mapping[str, Any]) -> str | None:
 
 
 def _integer_value(raw: Any, rule: Mapping[str, Any], _ctx: ValueContext) -> Checked:
-    if isinstance(raw, bool) or not isinstance(raw, int | float) or raw != int(raw):
+    if isinstance(raw, bool) or not isinstance(raw, int | float) or not math.isfinite(raw) or raw != int(raw):
         return None, "tam sayı değil"
     return int(raw), _in_range(int(raw), rule)
 
@@ -210,7 +211,7 @@ def _datetime_value(raw: Any, rule: Mapping[str, Any], ctx: ValueContext) -> Che
 
 
 def _money_value(raw: Any, rule: Mapping[str, Any], _ctx: ValueContext) -> Checked:
-    if isinstance(raw, bool) or not isinstance(raw, int | float) or abs(raw) > NUMBER_LIMIT:
+    if isinstance(raw, bool) or not isinstance(raw, int | float) or not math.isfinite(raw) or abs(raw) > NUMBER_LIMIT:
         return None, "tutar değil"
     return raw, _in_range(raw, rule)
 

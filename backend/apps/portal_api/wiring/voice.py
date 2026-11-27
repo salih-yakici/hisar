@@ -208,7 +208,6 @@ def get_assistant_catalog(request: Request) -> PgAssistantCatalog:
     return PgAssistantCatalog(request.app.state.sessions)
 
 
-
 def get_voice_limits(request: Request) -> PgTenantLimits:
     return _limits(request.app.state)
 

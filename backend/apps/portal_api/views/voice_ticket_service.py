@@ -62,7 +62,7 @@ class VoiceTicketService:
                                       "voice": {**voice.to_dict(), "max_minutes": max_minutes},
                                       "wait": await self._voice_phrases(tenant_id)}
         if effective[Limit.VOICE_SPEAKER_CHECK]:
-            payload["speaker"] = speaker_params(effective)
+            payload["speaker"] = _speaker_params(effective)
         # Sonuç şeması yayın sürümünden (ADR-100), taslaktan değil; yalnızca açıksa
         payload["assistant_version"] = assistant.published_version
         published = await self._catalog.get(tenant_id, assistant.slug, version=assistant.published_version)
@@ -78,7 +78,7 @@ class VoiceTicketService:
         return {k: list(effective[k].phrases) for k in VOICE_KINDS if k in effective}
 
 
-def speaker_params(effective: Mapping[Limit, int]) -> dict[str, float | int]:
+def _speaker_params(effective: Mapping[Limit, int]) -> dict[str, float | int]:
     """Konuşmacı doğrulama (KV, ADR-089 ek 6): kurumun kısıtları biletle voice-agent'a; eşik yüzde → kosinüs."""
     return {"threshold": effective[Limit.VOICE_SPEAKER_THRESHOLD_PCT] / 100,
             "enroll_ms": effective[Limit.VOICE_SPEAKER_ENROLL_MS],

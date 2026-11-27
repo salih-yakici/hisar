@@ -5016,7 +5016,12 @@ Karar:
    `/v1/audio/calls/outcomes` uçlarından okunur (ADR-099 kapsamında dış sözleşme). Portalda görüşme detayı ve CSV.
 6. **ADR-048 eki:** harness webhook'u yalnızca çalıştırma olaylarını değil, modül olaylarını (ilki ses) da taşır. Olay
    kaynaklı teslim **tekildir:** teslim kaydı `(kurum, webhook, olay, kaynak anahtarı)` ile bir kez açılır, gövde kimliği
-   kaynak anahtarından türetilir; tüketici yeniden denese de müşteri aynı olayı iki kez almaz.
+   kaynak anahtarından türetilir; tüketici yeniden denese de ikinci teslim kaydı açılmaz. Teslimin kendisi en az bir
+   kezdir (ağ hatasında yeniden denenir): alıcı aynı olayı gövdedeki `id` ile tekilleştirir (docs/03 › Webhook).
+7. **Ek (2026-11-27, TL K10 "Yalnız kurum anahtarı (Önerilen)"; security şart 1):** dış okuma uçları yalnızca kurum
+   API anahtarını (müşterinin API anahtarları sayfasında oluşturduğu, amaç taşımayan) kabul eder; portalın iç
+   anahtarları (sohbet, iş, gömme, görev — amaçlı her anahtar) `forbidden` (403) alır, kurum belirteci ve girdi
+   denetiminden önce. Traefik'te önek değil yalnızca iki yol açılır (`docs/denetim/2026-11-27-gs-security-veto*.md`).
 Gerekçe: şemanın asistan sürümünde durması "hangi görüşme hangi alanlarla kaydedildi" sorusunu sürümle yanıtlar; JSONB
 belge veritabanının esnekliğini verirken kiracı yalıtımını, işlem bütünlüğünü ve yedeği tek yerde tutar; doğrulamanın
 kodda olması modelin yanlış değerini kayda sokmaz; içeriksiz webhook müşteri verisini çıkış hattına koymaz.

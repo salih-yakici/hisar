@@ -64,13 +64,15 @@ class PgWebhooks:
                 SELECT id FROM tenant_webhooks WHERE tenant_id = :t AND url = :u AND status = 'active'
                  ORDER BY created_at LIMIT 1"""), {"t": tenant_id, "u": url})).scalar()
 
-    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any],
-                           source_key: str | None = None) -> UUID | None:
+    async def add_delivery(self, tenant_id: UUID, webhook_id: UUID, event: str, payload: dict[str, Any]) -> UUID:
         if self._jobs is None:
             raise RuntimeError("webhook teslim kuyruğu bağlanmadı (PgWebhooks jobs)")
         jobs = self._jobs
         async with tenant_session(self._sessions, tenant_id) as s:
-            return await insert_delivery(s, DbosJobs(s, jobs), tenant_id, webhook_id, event, payload, source_key)
+            delivery_id = await insert_delivery(s, DbosJobs(s, jobs), tenant_id, webhook_id, event, payload)
+        if delivery_id is None:                      # kaynak anahtarsız kayıt tekil dizine takılmaz
+            raise RuntimeError("webhook teslim kaydı açılmadı")
+        return delivery_id
 
     async def delivery(self, tenant_id: UUID, delivery_id: UUID) -> dict[str, Any] | None:
         async with tenant_session(self._sessions, tenant_id) as s:

@@ -29,7 +29,7 @@ TENANT_TABLES = ["tenants", "users", "collections", "documents", "chunks", "audi
                  "tenant_sandbox_domains", "tenant_sandbox_internet", "mcp_oauth_clients", "mcp_user_links", "agent_tasks", "task_events",
                  "task_auto_writes", "task_level_changes", "task_settings", "store", "voice_lexicon_entries",
                  "voice_profiles", "voice_consents", "voice_syntheses", "voice_batches", "voice_batch_items",
-                 "voice_design_candidates", "voice_calls", "voice_call_turns", "voice_call_outcomes"]
+                 "voice_design_candidates", "voice_calls", "voice_call_turns"]
 
 PASSWORDS = {role: secrets.token_urlsafe(12) for role in ("hisar", "owner", "app", "ro", "ops", "monitor")}
 
@@ -245,9 +245,6 @@ async def _seed_tenant(sessions, slug: str) -> dict:
                                 {"t": ids["tenant"]})).scalar_one()
         await s.execute(text("INSERT INTO voice_call_turns (tenant_id, call_id, seq, role, text, at_ms) "
                              "VALUES (:t, :c, 0, 'user', 'Tohum', 0)"), {"t": ids["tenant"], "c": call})
-        await s.execute(text("INSERT INTO voice_call_outcomes (tenant_id, call_id, assistant, schema_name, \"values\", "
-                             "statuses, turns) VALUES (:t, :c, 'tohum', 'tohum', '{}', '{}', '{}')"),
-                        {"t": ids["tenant"], "c": call})
         await s.execute(text("INSERT INTO tool_rules (tenant_id, name, connection_id, tool, effect) "
                              "SELECT :t, 'Gün sınırı', id, 'izin_talebi', 'deny' "
                              "FROM mcp_connections WHERE tenant_id = :t AND slug = 'ik-sistemi'"), {"t": ids["tenant"]})

@@ -16,7 +16,7 @@ from modules.voice.domain.call_outcome import OutcomeAbsence, Position, StoredOu
 # Görüşmenin durumu ve sonucu tek ifadede (tek anlık görüntü): analiz iki okuma arasında kapanırsa sonucu olan
 # görüşmeye "yok" denmesin (2026-11-27 inceleme YÜKSEK 1)
 _ONE = """
-    SELECT c.analysis_status, c.outcome_schema IS NOT NULL AS has_schema,
+    SELECT c.analysis_status, c.outcome_schema IS NOT NULL AND c.transcript_purged_at IS NULL AS has_schema,
            o.call_id, o.assistant, o.assistant_version, o.schema_name, o.created_at, o."values", o.statuses, o.turns
       FROM voice_calls c
       LEFT JOIN voice_call_outcomes o ON o.tenant_id = c.tenant_id AND o.call_id = c.id

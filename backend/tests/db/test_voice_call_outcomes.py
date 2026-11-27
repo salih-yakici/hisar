@@ -152,9 +152,29 @@ async def test_outcomes_are_tenant_isolated_closed_to_ro_and_purged(app_engine, 
         await _drop_calls(sessions, acme, "gs-4")
 
 
-async def test_migration_0114_round_trip(migrated, owner_engine, tenants):
-    """Geri alınır ve yeniden kurulur; tablo düşüp yeniden kurulduğundan oturum boyu tohum satırı geri konur (RLS
-    testi `TENANT_TABLES` için kurum başına satır bekler)."""
+async def test_rls_without_context_and_per_tenant(app_engine, tenants):
+    """`test_rls`'in iki kuralı bu tablo için burada (en yeni tablo: eski göç turu testleri onu tohumuyla düşürür,
+    paylaşılan `TENANT_TABLES` tohumuna yaslanılmaz): bağlamsız sıfır satır; kurum yalnızca kendi satırını görür."""
+    acme, globex = tenants["acme"]["tenant"], tenants["globex"]["tenant"]
+    sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    log = PgCallLog(sessions, events=lambda s: _Published(s, []))
+    try:
+        mine, theirs = await _record(log, acme, "gs-6"), await _record(log, globex, "gs-6")
+        await log.save_analysis(acme, mine, ANALYSIS, OUTCOME)
+        await log.save_analysis(globex, theirs, ANALYSIS, OUTCOME)
+        async with app_engine.connect() as conn:
+            assert (await conn.execute(text("SELECT count(*) FROM voice_call_outcomes"))).scalar() == 0
+        async with tenant_session(sessions, acme) as s:
+            rows = (await s.execute(text("SELECT tenant_id, call_id FROM voice_call_outcomes "
+                                         "WHERE call_id IN (:a, :b)"), {"a": mine, "b": theirs})).all()
+        assert [tuple(r) for r in rows] == [(acme, mine)]
+    finally:
+        await _drop_calls(sessions, acme, "gs-6")
+        await _drop_calls(sessions, globex, "gs-6")
+
+
+async def test_migration_0114_round_trip(migrated, owner_engine):
+    """Geri alınır ve yeniden kurulur (RLS + FORCE yeniden kurulur)."""
     from tests.fixtures.db import _alembic
     await owner_engine.dispose()
     try:
@@ -173,13 +193,6 @@ async def test_migration_0114_round_trip(migrated, owner_engine, tenants):
             SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE relname = 'voice_call_outcomes'"""))
         ).scalar_one()
     assert forced is True
-    sessions = async_sessionmaker(owner_engine, expire_on_commit=False)
-    for ids in tenants.values():
-        async with tenant_session(sessions, ids["tenant"]) as s:
-            await s.execute(text("""
-                INSERT INTO voice_call_outcomes (tenant_id, call_id, assistant, schema_name, "values", statuses, turns)
-                SELECT tenant_id, id, 'tohum', 'tohum', '{}', '{}', '{}' FROM voice_calls
-                 WHERE tenant_id = :t AND assistant = 'tohum' ON CONFLICT DO NOTHING"""), {"t": ids["tenant"]})
 
 
 # --- zincir: voice yayını → harness tüketicisi (gerçek DBOS) ---

@@ -152,3 +152,13 @@ def test_invalid_reason_names_the_rule_never_the_rejected_value(field, raw, reje
     assert "None" not in checked.reason
     if rule_text:
         assert rule_text in checked.reason
+
+
+@pytest.mark.parametrize("raw", [float("inf"), float("-inf"), float("nan")])
+@pytest.mark.parametrize("field", [OutcomeField("puan", FieldType.INTEGER, rule={"min": 1, "max": 10}),
+                                   OutcomeField("tutar", FieldType.MONEY, rule={"currency": "TRY"})])
+def test_non_finite_numbers_are_one_invalid_field_not_a_crash(field, raw):
+    """Modelin JSON'u `1e400` / `Infinity` / `NaN` taşıyabilir (`json.loads` kabul eder): alan `invalid`, analiz düşmez
+    (Faz 1 hat incelemesi YÜKSEK)."""
+    checked = validate_value(field.validated(), raw, CTX)
+    assert checked.status == OutcomeStatus.INVALID and checked.value is None
