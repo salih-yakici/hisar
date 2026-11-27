@@ -1,9 +1,7 @@
-"""voice modülünün dış bağımlılıkları (ANAYASA §4, ADR-088). `Transcriber` / `Synthesizer` SpeechEngine
-bağdaştırıcılarıdır: model ailesine özgü fark (biçimler, ses adı, parametre) yalnızca bunlarda; ailesi
-`models.toml` `family` alanından seçilir. Model değişince aile aynıysa kod değişmez."""
+"""voice modülünün dış bağımlılıkları — çekirdek (ANAYASA §4): yazıya dökme, seslendirme, sözlük, ses kütüphanesi,
+filigran, seslendirme kaydı, toplu iş, ses tasarlama. Paket: `modules/voice/ports/__init__.py`."""
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
@@ -13,7 +11,6 @@ from hisar_core.jobs import Job
 from modules.inference.contract import AudioStream
 from modules.platform.contract import ApiKeyIdentity
 from modules.platform.contract import TenantLimits as TenantLimits  # platform sözleşmesi (kısıtlar), dışa açık
-from modules.studio.contract import OutcomeSchema
 from modules.voice.contract import (
     Batch,
     BatchDraft,
@@ -31,9 +28,6 @@ from modules.voice.contract import (
     VoiceProfile,
     VoiceStatus,
 )
-from modules.voice.domain.call_analysis import CallAnalysis
-from modules.voice.domain.call_outcome import CallOutcome, OutcomeAbsence, Position, StoredOutcome
-from modules.voice.domain.calls import CallSummary, Turn
 from modules.voice.domain.lexicon import CentralTerm
 
 
@@ -335,58 +329,3 @@ class DesignCandidates(Protocol):
     async def drop(self, tenant_id: UUID, candidate_id: UUID) -> None: ...
 
     async def expired(self, tenant_id: UUID, older_than: datetime) -> list[tuple[UUID, str]]: ...
-
-
-@dataclass(frozen=True)
-class PendingAnalysis:
-    """Analizi bekleyen görüşme: şifreli çağrı anahtarı, kontrol listesi, turlar; sonuç şeması açıksa şema ve görüşme
-    günü (ADR-100)."""
-    key_sealed: str
-    checklist: tuple[str, ...]
-    turns: tuple[Turn, ...]
-    outcome: OutcomeSchema | None = None
-    call_at: datetime | None = None
-
-
-class TextMasker(Protocol):
-    """Kurumun koruma kurallarıyla saklama maskesi (ADR-100): görüşme sonucunun metin alanları için."""
-
-    async def for_tenant(self, tenant_id: UUID) -> Callable[[str, int], str]: ...
-
-
-class CallLog(Protocol):
-    """Sesli görüşme kaydı (RLS; SES S6, S6b): üst veri, turlar ve (varsa) analiz işi aynı transaction'da."""
-
-    async def record(self, tenant_id: UUID, actor: str, call: CallSummary, call_id: UUID | None = None,
-                     status: str = "none", key_sealed: str | None = None, job: Job | None = None) -> UUID: ...
-
-    async def pending(self, tenant_id: UUID, call_id: UUID) -> PendingAnalysis | None:
-        """Analiz bekliyorsa (durum `pending`, metin silinmemiş) girdisi; değilse None."""
-        ...
-
-    async def save_analysis(self, tenant_id: UUID, call_id: UUID, analysis: CallAnalysis,
-                            outcome: CallOutcome | None = None) -> None:
-        """Analiz, (varsa) sonuç belgesi ve `voice.call_outcome_recorded` olayı tek transaction'da (ADR-100); olay
-        yalnızca bekleyen analiz bu çağrıyla kapandıysa ve sonuç yazıldıysa."""
-        ...
-
-    async def fail_analysis(self, tenant_id: UUID, call_id: UUID, code: str) -> None: ...
-
-    async def purge_outcomes(self, tenant_id: UUID, older_than_days: int) -> int:
-        """Süresi dolan görüşme sonuçları silinir (ADR-100); sayı döner."""
-        ...
-
-    async def purge_transcripts(self, tenant_id: UUID, older_than_days: int) -> int:
-        """Süresi dolan görüşmelerin turları ve analiz metni silinir (üst veri, duygu ve puan kalır); sayı döner."""
-        ...
-
-
-class CallOutcomes(Protocol):
-    """Görüşme sonucu okuma (ADR-100, dış API): kurumun sonuçları; başarılı okuma denetim kaydı yazar."""
-
-    async def get(self, tenant_id: UUID, call_id: UUID, by: str) -> StoredOutcome | OutcomeAbsence: ...
-
-    async def page(self, tenant_id: UUID, by: str, *, assistant: str | None, since: datetime | None,
-                   until: datetime | None, after: Position | None, limit: int) -> tuple[list[StoredOutcome], bool]:
-        """En çok `limit` sonuç ve sonraki sayfa var mı."""
-        ...
