@@ -1,6 +1,6 @@
 # KG — Giriş temaları ve marka: Keycloak ekranları, e-postalar, portal giriş düzeni, yeni logo, güvenlik yörüngesi düzeltmesi
 
-**Durum: sürüm 9 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K9 "Evet, turkuaz (Önerilen)", K10 "Magenta kalsın (Önerilen)"); denetmen 7. tur bekliyor.** Sürüm 9 yalnızca adım 8'i ekler (hero tek ton ve Başla düğmesi; TL: "katmanlı yapıyı tek renk turkuaz yapalım. ayrıca başla butonu da bizim yeşilimsi ton olsun.", kapsam "Hero levha yığını (Önerilen)", süreç "KG sürüm 9, aynı PR (Önerilen)"); adım 0–7 uygulandı, teslim kapısı UYGUN (`docs/denetim/2026-11-27-kg-teslim.md`), PR #5 birleşmedi. Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 6. tur UYGUN (`docs/denetim/2026-11-27-kg-tasarim-6.md`). Sürüm 7 TL onaylı (2026-11-27 — "KG'ye düzeltme adımı (Önerilen)"); 5. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-kg-tasarim-5.md`, Ş11). Sürüm 8 yalnızca Ş11'i işler. Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); tasarım kapısı UYGUN (`docs/denetim/2026-11-27-kg-tasarim-4.md`); adım 0–6 uygulandı. Sürüm 7 yalnızca hat sonu reviewer bulgularının düzeltme adımını (adım 7) ekler (TL: "KG'ye düzeltme adımı (Önerilen)"); istisna kapsamı `docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`. Sürüm 5 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-3.md`, Ş8–Ş10). Sürüm 6 yalnızca bu şartları ve önerileri işler. Sürüm 4 TL onaylı (2026-11-26 — "Onayla (Önerilen)"). Sürüm 5, TL'nin karşılama renk sadeleştirmesini KG'ye ekleme kararını (K8, "KG'ye ekle") işler. Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
+**Durum: sürüm 10 (2026-11-27). TL onaylı (2026-11-27 — "Onayla (Önerilen)"); Ş12 TL kararı `docs/denetim/2026-11-27-tl-karar-kg-adim8-ana-oturum.md` ("Ana oturum (Önerilen)"); denetmen 8. tur bekliyor.** Sürüm 9 TL onaylı (2026-11-27 — "Onayla (Önerilen)"; K9 "Evet, turkuaz (Önerilen)", K10 "Magenta kalsın (Önerilen)"); 7. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-kg-tasarim-7.md`, Ş12–Ş13). Sürüm 10 yalnızca bu şartları işler. Sürüm 9 yalnızca adım 8'i ekler (hero tek ton ve Başla düğmesi; TL: "katmanlı yapıyı tek renk turkuaz yapalım. ayrıca başla butonu da bizim yeşilimsi ton olsun.", kapsam "Hero levha yığını (Önerilen)", süreç "KG sürüm 9, aynı PR (Önerilen)"); adım 0–7 uygulandı, teslim kapısı UYGUN (`docs/denetim/2026-11-27-kg-teslim.md`), PR #5 birleşmedi. Sürüm 8 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); 6. tur UYGUN (`docs/denetim/2026-11-27-kg-tasarim-6.md`). Sürüm 7 TL onaylı (2026-11-27 — "KG'ye düzeltme adımı (Önerilen)"); 5. tur ŞARTLI UYGUN (`docs/denetim/2026-11-27-kg-tasarim-5.md`, Ş11). Sürüm 8 yalnızca Ş11'i işler. Sürüm 6 TL onaylı (2026-11-27 — "Onayla (Önerilen)"); tasarım kapısı UYGUN (`docs/denetim/2026-11-27-kg-tasarim-4.md`); adım 0–6 uygulandı. Sürüm 7 yalnızca hat sonu reviewer bulgularının düzeltme adımını (adım 7) ekler (TL: "KG'ye düzeltme adımı (Önerilen)"); istisna kapsamı `docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`. Sürüm 5 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-3.md`, Ş8–Ş10). Sürüm 6 yalnızca bu şartları ve önerileri işler. Sürüm 4 TL onaylı (2026-11-26 — "Onayla (Önerilen)"). Sürüm 5, TL'nin karşılama renk sadeleştirmesini KG'ye ekleme kararını (K8, "KG'ye ekle") işler. Sürüm 3 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim-2.md`, Ş7). Sürüm 4 yalnızca Ş7'yi işler. Sürüm 2 TL onaylı (2026-11-26 — "Onayla (Önerilen)"); tasarım kapısı
 ŞARTLI UYGUN (`docs/denetim/2026-11-26-kg-tasarim.md`). Sürüm 3 yalnızca o kaydın altı şartını ve önerilerini işler
 (Sürüm notu, sonda); K1–K7 değişmez. Sürüm 1 TL onaylı (2026-11-26 — "Önerilerle onayla (Önerilen)",
 K1–K5 önerilen; denetmene gitmedi). Sürüm 2, TL'nin sürüm 1 onayından hemen sonraki isteğini ekler (logo, yörünge;
@@ -269,14 +269,14 @@ için bileşen testiyle: bağlantının `underline` sınıfı ve rolü). Tek com
 | `frontend/src/features/landing/components/hero/hero-tones.css` | levha tonu tek turkuaz, kurdele gradyanları, yorumlar | frontend-engineer |
 | `frontend/src/features/landing/components/hero/landing.css` | `.hx-map` `--iris-1/2` turkuaz (K9) ve yorum | frontend-engineer |
 | `frontend/src/features/landing/components/sections/sections.css` | `.lp-cta` değerleri ve yorum; dosya başı yorumu "Magenta yalnızca düğmede" → "Başla lime" | frontend-engineer |
-| `docs/10-portal-tasarim.md` | :122 "magenta düğme" → "lime düğme, lacivert yazı"; :125 levha tonu; :134 harita; :135 kurdeleler | frontend-engineer |
-| `docs/design-dna.md` | palet tablosu: `hero katmanları` satırı "tek ton turkuaz"; `iris-1 → iris-2` satırındaki harita; `primary` satırına "karşılamadaki Başla çağrısı lime (lacivert yazı)"; `iris` satırına "Başla düğmesi" | frontend-engineer |
+| `docs/10-portal-tasarim.md` | :122 "magenta düğme" → "lime düğme, lacivert yazı"; :125 levha tonu; :133 "noktası levhanın tonunda" → "turkuaz nokta"; :134 harita; :135 kurdeleler | frontend-engineer |
+| `docs/design-dna.md` | palet tablosu: `hero katmanları` satırı "tek ton turkuaz"; `iris-1 → iris-2` satırındaki harita turkuaz; `primary` satırından "hero" çıkar, "karşılamadaki Başla lime (lacivert yazı)" eklenir; `iris` satırı "Küçük işaret ve karşılamadaki Başla dolgusu" ("yalnızca" kalkar) | frontend-engineer |
 | `docs/adr/README.md` | Ek 5'e "Hero tek ton ve Başla" maddesi (metin aşağıda) | yönetici (TL onaylı belge commit'i) |
 
 Doğrulama: `vitest` (`features/landing`, `code-standard`, `architecture`), `tsc -b`, `eslint`, `prettier`; tarayıcıda
 `/welcome` 1440 ve 375: levhaların ve etiket noktalarının hesaplanan rengi turkuaz (dört levhada `--iris` aynı), üç "Başla"
 düğmesinin dolgusu `rgb(198, 255, 58)`, yazısı `rgb(6, 24, 39)`, klavyeyle odak halkası görünür; önce / sonra ekran
-görüntüsü. Ek 5 maddesi ayrı belge commit'i (önce), kod tek commit; sonra hedefli reviewer (yalnızca adım 8 farkı), tam
+görüntüsü. Ek 5 maddesi ayrı belge commit'i (önce); anayasa değişikliği incelemesi ek teslim kapısında (adım 0 düzeni). Kod tek commit; `hero-tones.css` dosya başı yorumundaki "Sıra SlabStack ve SlabTags'te aynı" cümlesi tek tona göre güncellenir; sonra hedefli reviewer (yalnızca adım 8 farkı), tam
 koşu ve teslim kapısı (ek tur).
 
 ## Adımlar (adım başı commit)
@@ -301,7 +301,7 @@ taşır; alan belgesi değişiklikleri (design-dna, docs/10) kendi kod adımın�
 5. **Güvenlik yörüngesi** (frontend-engineer): 1440, 1366, 1280 (TR + EN), 1024, 375; tasarım tuvaliyle yan yana ekran
    görüntüsü; yatay taşma yok; düğüm, metin ve başlık kutuları çakışmıyor (ölçülür); azaltılmış harekette küre durur.
 
-8. **Hero tek ton ve Başla düğmesi** (frontend-engineer; Ek 5 maddesi yönetici): "Hero tek ton ve Başla düğmesi"
+8. **Hero tek ton ve Başla düğmesi** (frontend-engineer, yönetici yazar — `docs/denetim/2026-11-27-tl-karar-kg-adim8-ana-oturum.md`; Ek 5 maddesi yönetici): "Hero tek ton ve Başla düğmesi"
    bölümündeki dosyalar ve doğrulama.
 
 Uygulama sırası 0 → 1 → 4 → 2 → 3 → 5 → 6 → 7 → 8 (logo önce, giriş ekranları yeni logoyla doğrulanır); numaralar kimlik.
@@ -330,7 +330,7 @@ Sonra hat sonu `reviewer`, tek tam koşu (vitest, tsc -b, eslint, prettier src e
 >   yeşilimsi ton olsun."): hero levhaları, etiket noktaları ve zemin kurdeleleri tek ton turkuaz (`#08D1D1`, açığı
 >   `#5EE6E6` / `#7FE6E6`); Türkiye haritası da turkuaz; karşılamadaki "Başla" çağrısı lime `#C6FF3A`
 >   dolgu, gece laciverti yazı, turkuaz odak halkası. Portal ve Keycloak birincil düğmeleri magenta kalır. Böylece renk
->   cümbüşü yalnızca güvenlik küresinde. Geri dönüş: `hero-tones.css`, `.hx-map` ve `.lp-cta` değerleri.
+>   cümbüşü yalnızca güvenlik küresinde. Bu madde aynı ekteki üç ifadenin yerine geçer: "Renk sadeleştirmesi" maddesindeki "renk cümbüşü yalnızca hero katmanları ve güvenlik küresinde" → yalnızca güvenlik küresinde; magentanın "hero / küre" kullanımından "hero" kalkar (küre kalır); "lime yalnızca küçük işaret" (ve Ek 4'ün yerine geçen madde 4) → lime küçük işaret ve karşılamadaki Başla dolgusu. Geri dönüş: `hero-tones.css`, `.hx-map` ve `.lp-cta` değerleri.
 > - **Ek 4'ün yerine geçen maddeleri:** (1) "Logo karosu Royal Blue `#105BFF` kalır" → yukarıdaki logo; (2) "Renkler
 >   yalnızca landing CSS dosyalarında (S2)" → renk değişmezi landing CSS dosyalarında, `src/brand-theme.css`'te ve
 >   `app/auth-layout.css`'te (S2 konum kümesi buna göre); (3) "Keycloak teması (Ek 2) bu ekle değişmez" → bu ekle yeni
@@ -420,3 +420,4 @@ belirsiz; `landing.css` bu plandan sonra ~485 satır.
 - **Sürüm 7 (2026-11-27):** hat sonu reviewer bulguları için adım 7 (Hat sonu düzeltmesi bölümü). İstisna kapsamı TL kararıyla adım 6 ve 7'ye genişledi (`docs/denetim/2026-11-27-tl-karar-kg-istisna-kapsam.md`). Adım 0–6 ve tasarım değişmez.
 - **Sürüm 8 (2026-11-27):** Ş11 (5. tur): TL'ye gösterilen seçenek metninin kapsamadığı iki kalem (lime token, yinelenen test satırı) adım 7'den çıkarılıp İleride'ye yazıldı. Adım 7'nin geri kalanı aynen.
 - **Sürüm 9 (2026-11-27):** TL isteği: hero katmanları tek ton turkuaz, "Başla" lime (Hero tek ton ve Başla düğmesi bölümü, adım 8, Ek 5 maddesi, K9–K10). Adım 0–7 ve tasarımları değişmez.
+- **Sürüm 10 (2026-11-27):** 7. tur şartları: Ş12 adım 8 ve ek teslim kapısına kadar yürütme biçimi TL kararıyla kayda yazılır (koddan önce); Ş13 Ek 5 maddesi önceki üç ifadenin yerine geçtiğini yazar, design-dna `primary` / `iris` satırları ve docs/10:133 dosya listesinde. Öneriler: Ek 5 incelemesi ek teslim kapısında, `hero-tones.css` yorum cümlesi.
