@@ -140,9 +140,16 @@ class ValueContext:
 Checked = tuple[Any, str | None]      # (değer, ret nedeni)
 
 
+def _bounds(rule: Mapping[str, Any], low: str, high: str) -> str:
+    """Kuralın tanımlı sınırları ("en az …, en çok …"); yalnızca tanımlı olan yazılır."""
+    parts = [f"en az {rule[low]}"] if low in rule else []
+    return ", ".join(parts + ([f"en çok {rule[high]}"] if high in rule else []))
+
+
 def _in_range(value: float, rule: Mapping[str, Any]) -> str | None:
+    """Neden reddedilen değeri taşımaz, yalnızca kuralı söyler (ADR-100 md. 3; GS sürüm 7, security şart 2)."""
     if "min" in rule and value < rule["min"] or "max" in rule and value > rule["max"]:
-        return f"aralık dışı: {value}"
+        return f"aralık dışı ({_bounds(rule, 'min', 'max')})"
     return None
 
 
@@ -172,7 +179,7 @@ def _text_value(raw: Any, rule: Mapping[str, Any], _ctx: ValueContext) -> Checke
 def _day_offset(day: date, rule: Mapping[str, Any], ctx: ValueContext) -> str | None:
     offset = (day - ctx.call_date).days
     if "min_days" in rule and offset < rule["min_days"] or "max_days" in rule and offset > rule["max_days"]:
-        return f"tarih aralık dışı: {day.isoformat()}"
+        return "tarih izin verilen aralığın dışında"
     return None
 
 
@@ -198,7 +205,7 @@ def _datetime_value(raw: Any, rule: Mapping[str, Any], ctx: ValueContext) -> Che
     reason = _day_offset(local.date(), rule, ctx)
     hours = rule.get("business_hours")
     if reason is None and hours and not time.fromisoformat(hours[0]) <= local.time() <= time.fromisoformat(hours[1]):
-        reason = f"mesai dışı: {local.strftime('%H:%M')}"
+        reason = f"mesai saatleri dışında ({hours[0]}–{hours[1]})"
     return local.isoformat(), reason
 
 

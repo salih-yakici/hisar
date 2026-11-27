@@ -131,3 +131,24 @@ def test_value_schema_is_nullable_and_lists_choices():
     assert value_schema(choice) == {"type": ["string", "null"], "enum": ["evet", "hayir", None]}
     assert value_schema(OutcomeField("p", FieldType.INTEGER).validated()) == {"type": ["integer", "null"]}
     assert value_schema(OutcomeField("m", FieldType.MONEY).validated()) == {"type": ["number", "null"]}
+
+
+@pytest.mark.parametrize(("field", "raw", "rejected", "rule_text"), [
+    (OutcomeField("puan", FieldType.INTEGER, rule={"min": 1, "max": 10}), 12345678901, "12345678901",
+     "en az 1, en çok 10"),
+    (OutcomeField("puan", FieldType.INTEGER, rule={"min": 0}), -7, "7", "en az 0"),
+    (OutcomeField("tutar", FieldType.MONEY, rule={"currency": "TRY", "max": 500}), 950.5, "950", "en çok 500"),
+    (OutcomeField("gun", FieldType.DATE, rule={"min_days": 0, "max_days": 7}), "1990-04-23", "1990", None),
+    (OutcomeField("an", FieldType.DATETIME, rule={"business_hours": ["09:00", "18:00"]}), "2026-11-27T22:10:00+03:00",
+     "22:10", "09:00–18:00"),
+    (OutcomeField("an", FieldType.DATETIME, rule={"min_days": 0}), "1990-04-23T10:00:00+03:00", "1990", None),
+])
+def test_invalid_reason_names_the_rule_never_the_rejected_value(field, raw, rejected, rule_text):
+    """GS sürüm 7 (security şart 2, ADR-100 md. 3): kural dışı değer kayda geçmez — nedenine de; kesin metin
+    sözleşme değil, özellik sabitlenir (yalnızca tanımlı sınır yazılır, "None" yok)."""
+    checked = validate_value(field.validated(), raw, CTX)
+    assert checked.status == OutcomeStatus.INVALID and checked.value is None
+    assert isinstance(checked.reason, str) and checked.reason and rejected not in checked.reason
+    assert "None" not in checked.reason
+    if rule_text:
+        assert rule_text in checked.reason
