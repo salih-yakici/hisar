@@ -5022,6 +5022,11 @@ Karar:
    API anahtarını (müşterinin API anahtarları sayfasında oluşturduğu, amaç taşımayan) kabul eder; portalın iç
    anahtarları (sohbet, iş, gömme, görev — amaçlı her anahtar) `forbidden` (403) alır, kurum belirteci ve girdi
    denetiminden önce. Traefik'te önek değil yalnızca iki yol açılır (`docs/denetim/2026-11-27-gs-security-veto*.md`).
+   Gerekçe: iç anahtar kişinin oturumuna ya da bir işe bağlıdır ve her üyeye basılır; kurumun bütün görüşme sonuçlarını
+   toplu okumak kurumun bilinçli verdiği anahtarla olmalı (en az yetki, §7) — portalda aynı veri yalnızca
+   `voice.calls.view` iznindedir. Reddedilen: izinli portal / sohbet anahtarıyla okuma (kişinin belirtecinde
+   `voice.calls.view` varsa kabul) — anahtar türüne göre izin dallanması ve kurum belirtecini dış uca taşımak gerekir.
+   Geri dönüş: K4 (a) anahtar kapsamı mekanizması gelince yeniden değerlendirilir.
 Gerekçe: şemanın asistan sürümünde durması "hangi görüşme hangi alanlarla kaydedildi" sorusunu sürümle yanıtlar; JSONB
 belge veritabanının esnekliğini verirken kiracı yalıtımını, işlem bütünlüğünü ve yedeği tek yerde tutar; doğrulamanın
 kodda olması modelin yanlış değerini kayda sokmaz; içeriksiz webhook müşteri verisini çıkış hattına koymaz.

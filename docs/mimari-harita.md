@@ -103,10 +103,10 @@ Süreç modül değildir: bir süreç birden çok modülü barındırır, bir mo
 | *(ortak paket)* | portal-api ve ops-api'nin ortak bileşim kodu; süreç değil | `apps/shared` | — | Ayar sınıfı, kiracı işlemi (`PgTenantScope`), olay aboneleri, model kataloğu, uzlaştırıcı kurulumu, ortak şemalar (`OutModel` …), asistan sağlığı görünümü, CSRF / çerez yardımcıları; süreç paketini içe aktarmaz, SQL taşımaz (ADR-069 ek 1) | portal-api, ops-api |
 | **agent-service** | Asistanı çalıştırır: düşünür, araç kullanır, onay ister, cevap verir | `apps/agent_service` | harness | Ajan çalışma zamanı: `/v1/chat/completions`, `/v1/runs`, Agent Protocol `/agent/threads` | portal-api (sohbet), kurumun API'si, gömülü pencere |
 | **runs-worker** | Arka plan koşularını yürütür (görevler, arka plan API) | `apps/agent_service/runs_worker.py` | harness | Arka plan koşuları (DBOS kuyruğu `harness.runs`): görevler, `/v1/runs` arka plan, harness olayları | DBOS |
-| **webhook-worker** | Koşu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Koşu bildirimlerini kurumun webhook'una teslim (webhook-egress üzerinden) | DBOS |
+| **webhook-worker** | Koşu ve görüşme sonucu bildirimlerini kurumun sistemine iletir | `apps/agent_service/webhook_worker.py` | harness | Kurumun webhook'una teslim (webhook-egress üzerinden): çalıştırma olayları ve modül olayları — ilki ses, `voice.call_outcome_recorded` → `harness.on_call_outcome` → içeriksiz `voice.call.outcome_recorded` (yalnızca görüşme kimliği; kayıt tekil, teslim en az bir kez; ADR-100) | DBOS, voice-worker (olay) |
 | **rag-service** | Kurumun dokümanlarında arama yapar | `apps/rag_service` | knowledge | Arama (hibrit, yeniden sıralama), genel RAG API'si | agent-service, kurumun API'si |
-| **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran; **akışlı TTS tek zorunlu istisna olarak doğrudan vLLM-Omni'ye** (LiteLLM sesi tamponluyor; parça başına filigran, ADR-089 ek 4) | kurumun API'si (ileride ses ajanı) |
-| **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder; sesli görüşmeleri analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyrukları `voice.batch` ve `voice.call` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular; görüşmede kalite kontrol listesi); toplu iş ve görüşme metni saklaması (SES S5, S6b) | portal-api, voice-service (iş kuyruğa) |
+| **voice-service** | Konuşmayı yazıya, yazıyı sese çevirir (hizmet olarak) | `apps/voice_service` | voice | OpenAI uyumlu genel ses API'si: `/v1/audio/transcriptions`, `/v1/audio/speech`, `/v1/audio/voices`, `/v1/audio/normalize`, `/v1/audio/detect` (ADR-088), görüşme sonucu okuma `/v1/audio/calls/{id}/outcome` ve `/v1/audio/calls/outcomes` (yalnızca kurum API anahtarı; ADR-100); kurum anahtarıyla LiteLLM'in ses uçlarına; her seslendirmeye filigran; **akışlı TTS tek zorunlu istisna olarak doğrudan vLLM-Omni'ye** (LiteLLM sesi tamponluyor; parça başına filigran, ADR-089 ek 4) | kurumun API'si (ileride ses ajanı) |
+| **voice-worker** | Toplu yüklenen kayıtları yazıya döker ve analiz eder; sesli görüşmeleri analiz eder | `apps/voice_service/worker.py` | voice | DBOS kuyrukları `voice.batch` ve `voice.call` (kurum başına bölümlü), gece penceresi; kurumun anahtarıyla STT + `strong` analizi (özet, duygu, konu, sorular; görüşmede kalite kontrol listesi); toplu iş ve görüşme metni saklaması (SES S5, S6b); **görüşme sonucu** (GS, ADR-100): yayın sürümündeki şemayla analizle aynı çağrıda çıkarma, kodda doğrulama, kurum maskesi, belge + `voice.call_outcome_recorded` olayı tek transaction'da, kendi saklama süresi | portal-api, voice-service (iş kuyruğa) |
 | **voice-agent** | Asistanla gerçek zamanlı sesli görüşme (tarayıcıdan) | `infra/voice-agent` (ayrı imaj, kendi `uv.lock`) | voice'un medya geçidi; iş kuralı yok | Pipecat 1.14 hattı: WebSocket + protobuf, Silero VAD (`VADProcessor`), konuşmacı doğrulama (CAM++, kurum başına, varsayılan kapalı; KV), söz sırası / araya girme, DPDFNet gürültü bastırma (varsayılan kapalı); STT / TTS voice-service'ten, cevap agent-service'ten (`voice` kanalı, yazma kapalı) görüşmenin anahtarıyla; bilet Redis'ten (SES S6, ADR-089 eki) | portal (WebSocket `/voice-agent/ws`), portal-api (bilet) |
 | **watermark** | Her seslendirmeye duyulmayan iz gömer, yüklenen seste izi okur | `infra/watermark` | voice (`Watermarker` portunun karşısı) | AudioSeal (MIT) CPU servisi: `/embed`, `/detect`; veri tutmaz, yalnızca `watermark` ağında (SES S4b) | voice-service, portal-api |
 | **ingest-worker** | Yüklenen dokümanı aranabilir parçalara çevirir | `apps/ingest_worker` | knowledge (+ conversations soru gömmesi, connections araç kataloğu gömmesi) | Doküman hattı: ayrıştır → normalize → parçala → göm → indeksle | DBOS |
@@ -132,11 +132,11 @@ outbox olayıyla yayılır (B4); altyapı port arkasında (B5).
 | **knowledge** | Dokümanları aranabilir bilgiye çevirir | Koleksiyon, doküman, alma hattı, arama ("RAG as a Service") | `collections` `documents` `chunks` | **evet** |
 | **studio** | Asistanın tanımı ve yaşam döngüsü | Asistan tanımı, sürüm, yayın kuralı, kurum skill'i, gömme, kurum talimatı, genel asistan, **şablon kataloğu**, bekleme ifadeleri (merkezi + kurum) | `assistants` `assistant_versions` `tenant_skills` `catalog_templates` `wait_phrases` `tenant_wait_phrases` … | portal içinde |
 | **evaluation** | Asistanın kalitesini ölçer, yayına kapı tutar | Altın set, kayıtlı araç yanıtları, değerlendirme koşusu, yayın kapısına son sonuç | `eval_cases` `eval_runs` `eval_results` | portal içinde |
-| **harness** | Asistanın çalıştığı motor: koşu, araç, onay, bellek, görev | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` | **evet** |
+| **harness** | Asistanın çalıştığı motor: koşu, araç, onay, bellek, görev | Ajan koşusu, checkpoint, onaylı yazma, araç yürütme, alt asistan / alt görev, **otonom görevler**, **bellek**, webhook, üretilen dosya | `runs` `checkpoints*` `mcp_pending_actions` `agent_tasks` `task_*` `store` `store_vectors` `generated_files` `tenant_webhooks` `webhook_deliveries` | **evet** |
 | **connections** | Dış sistem bağlantıları ve oradaki kurallar | MCP ve REST bağlantıları, araç kataloğu, **kurum araç kuralları** (izin / onay / reddet / kendisi yapsın / ikinci kişi), kullanıcı başına kimlik (OAuth) | `mcp_connections` `mcp_tools` `api_connections` `tool_rules` `mcp_user_links` | evet |
 | **sandbox** | Kod ve tarayıcıyı yalıtılmış çalıştırır | Yalıtılmış kod, tarayıcı, ağ çıkışı, çalışma alanı | `tenant_sandbox_domains` `tenant_sandbox_internet` | evet |
 | **conversations** | Portal sohbetlerinin kaydı ve içgörüsü | Portal konuşmaları, ekler, geri bildirim, soru içgörüleri, konuşma özeti | `conversations` `conversation_messages` `message_feedback` `question_*` | portal içinde |
-| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, kurum sözlüğü + merkezi sözlük (operatör konsolu, `voice_central_lexicon`), kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_central_lexicon` + `_events` (kiracısız, yazan ops-api), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5) | **evet** |
+| **voice** | Ses platformu: STT / TTS hizmeti, ses kataloğu, kurum sözlüğü + merkezi sözlük (operatör konsolu, `voice_central_lexicon`), kurum sesleri (klon: rıza + dört göz + geri çekme), her seslendirmede filigran + kayıt, "Bu ses bizde mi üretildi?", toplu transkripsiyon ve analiz (ileride ses ajanı, santral) | Ses rolleri (`stt` / `tts`) ve ses kayıt defteri (`SpeakerRegistry`, vLLM-Omni) inference'tan; modele özgü fark `SpeechEngine` bağdaştırıcısında (`models.toml` `family`); örnekler `voice` kovasında; filigran `Watermarker` portu (AudioSeal servisi) | `voice_lexicon_entries` (S3), `voice_central_lexicon` + `_events` (kiracısız, yazan ops-api), `voice_profiles`, `voice_consents` (S4a), `voice_syntheses` (S4b), `voice_batches`, `voice_batch_items` (S5), `voice_calls`, `voice_call_turns` (S6, S6b), `voice_call_outcomes` (GS, ADR-100) | **evet** |
 | **marketplace** | Hazır ajan paketlerinin dağıtımı (kapalı) | Mühürlü ajan paketleri, kurulum (kapalı altyapı) | `publishers` `agent_packages` `installations` | evet |
 
 Paylaşılan çekirdek `hisar_core`: yapılandırma, DB oturumu ve kiracı bağlamı, hata biçimi, Principal, log, metrik,
@@ -193,6 +193,7 @@ flowchart LR
   knowledge -. "collection_deleted" .-> studio & conversations
   conversations -. "thread_deleted" .-> harness
   marketplace -. "installation_removed" .-> harness
+  voice -. "voice.call_outcome_recorded" .-> harness
 ```
 
 Okuma: ok "sözleşmesini kullanır" demek; kesikli ok outbox olayı (DBOS iş akışı, idempotent tüketici; adlar
@@ -272,7 +273,7 @@ puanlar → yayın kuralı eşiğiyle karşılaştırılır → yayın kapısı;
 - **Zil (portal, üst çubuk):** onayını bekleyen görev işlemleri, başkalarının değişiklik istekleri (yönetici),
   kendiliğinden duran görevler; tarayıcı bildirimi portal açıkken.
 - **E-posta:** platform `notify` (görev sonucu / hata / durma / onay bekliyor, dört göz istekleri).
-- **Webhook:** koşu durumu kurumun adresine (webhook-worker → webhook-egress).
+- **Webhook:** koşu durumu ve görüşme sonucu bildirimi kurumun adresine (webhook-worker → webhook-egress); görüşme sonucunun değerleri gövdede değil, kurum API anahtarıyla `/v1/audio/calls/*`'tan okunur (ADR-100).
 
 ---
 
@@ -350,6 +351,7 @@ Ayrıntı `docs/planlar/SG.md`, `SG-F1.md`, `SG-F2.md`, `YT.md`; etkileşimli ha
 
 | Commit | Ne | Nereye dokundu |
 |---|---|---|
+| GS Faz 1 (2026-11-27) | **Görüşme sonucu şeması** (ADR-100): asistan tanımında seçimli `outcome` şeması (yayın sürümünde), bilet → voice-agent → kayıt, analizle aynı çağrıda çıkarma + kodda doğrulama + kurum maskesi, `voice_call_outcomes` (JSONB, göç 0114), voice → harness olayı ve içeriksiz webhook (göç 0113, tekil kayıt), dış okuma `/v1/audio/calls/*` (yalnızca kurum anahtarı), Traefik iki yol, bilet görünümü (`views/voice_ticket_service.py`) | studio, platform (koruma ayarı okuma), voice, voice-agent, harness, portal-api, Traefik, kısıtlar |
 | KV adım 4 (2026-11-26) | **Konuşmacı doğrulama** (ADR-089 ek 6): VAD Pipecat'in `VADProcessor`'ına taşındı; açıksa `SpeakerGate` VAD'dan sonra, STT'den önce kullanıcının oturum içi ses izine benzemeyen parçayı düşürür (yazıya dökülmez, botu kesmez). 3D-Speaker CAM++ + sherpa-onnx, ses izi yalnızca oturum belleğinde; kurum kısıtları `voice_speaker_*` biletle | voice-agent (speaker.py, session.py, Dockerfile), portal-api bileti, hisar_core kısıtları, ops konsolu |
 | BK adım 3 (2026-11-25) | **Ortak bileşim paketi `apps/shared`** (ADR-069 ek 1): ops-api artık portal-api paketini içe aktarmıyor (süreçler arası içe aktarma 25 → 0); ayar sınıfı, kiracı işlemi, olaylar, katalog, uzlaştırıcılar, ortak şemalar ve sağlık görünümü ortak pakette; `current_session` portalın platform bağlamasında | backend `apps/shared`, `apps/portal_api`, `apps/ops_api`, mimari tabanları |
 | DZ3 C8–C9 (2026-11-23) | **Sırlar kasaya, sabit sürümler, CI güvenlik taraması**: voice-agent / watermark sırları kasa okuyucu yan konteynerden (tmpfs, `<ALAN>_FILE`); voxcpm özetli kilit, dcgm `etiket@özet`, tek Python özeti, doğrudan import edilen geçişli paketler açık bağımlılık; CI'da pip-audit (üç kilit, istisna dosyası) ve npm audit, gecelik Trivy | hisar_core (vault_files), infra (compose, services.toml, gpu/voxcpm, security), .github/workflows |
@@ -400,7 +402,7 @@ traefik -> portal-api | HTTP | /api (PORTAL_HOST)
 traefik -> ops-api | HTTP | /api (OPS_HOST)
 traefik -> agent-service | HTTP | /v1/chat/completions, /v1/runs, /agent/threads (API_HOST)
 traefik -> rag-service | HTTP | genel RAG API (API_HOST)
-traefik -> voice-service | HTTP | genel ses API'si /v1/audio/* (API_HOST)
+traefik -> voice-service | HTTP | genel ses API'si /v1/audio/* (API_HOST); görüşme sonucu yalnızca iki yol
 traefik -> litellm | HTTP | OpenAI uyumlu model API (API_HOST)
 traefik -> keycloak | HTTP | OIDC giriş (KC_HOST)
 portal -> portal-api | HTTP | bütün portal uçları
@@ -440,7 +442,8 @@ portal-api -> dbos | Postgres | toplu ses işi kuyruğa (voice.batch), satırla 
 voice-service -> dbos | Postgres | toplu ses işi kuyruğa (API)
 voice-worker -> litellm | HTTP | toplu iş: transkripsiyon (stt) + analiz (strong, JSON şeması), işin şifreli anahtarıyla; sesli görüşme analizi (strong), görüşmenin şifreli çağrı anahtarıyla
 voice-worker -> objectstore | S3 | toplu iş sesi ve transkripti (voice/*/batches/*)
-voice-worker -> postgres | SQL (RLS) | voice_batches, voice_batch_items, DBOS
+voice-worker -> postgres | SQL (RLS) | voice_batches, voice_batch_items, voice_call_outcomes, DBOS
+voice-worker -> dbos | Postgres | voice.call_outcome_recorded olayı → harness.on_call_outcome (webhook-worker)
 traefik -> voice-agent | WebSocket | sesli görüşme /voice-agent/ws (PORTAL_HOST)
 portal-api -> redis | Redis | görüşme bileti vt:* (60 sn)
 voice-agent -> redis | Redis | bileti bir kez okur (GETDEL), kurum eşzamanlılık sayacı vc:*
