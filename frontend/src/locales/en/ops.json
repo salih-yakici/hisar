@@ -409,5 +409,7 @@
   "Asistan bir araç kullanırken yazı modunda durum satırı görünür, sesli görüşmede ara cümle söylenir. Kurumlar bunları kendi ifadeleriyle değiştirebilir; değişiklik en geç bir dakikada geçerli olur.": "While the assistant uses a tool, a status line appears in text mode and a filler phrase is spoken in voice calls. Organizations can replace these with their own; changes take effect within a minute.",
   "Asistan çalışırken kullanıcının gördüğü ve duyduğu kısa ifadelerin varsayılanları.": "Defaults for the short phrases users see and hear while the assistant works.",
   "Gerekçe en az {{min}} karakter.": "Reason must be at least {{min}} characters.",
-  "Gerekçe en fazla {{max}} karakter.": "Reason can be at most {{max}} characters."
+  "Gerekçe en fazla {{max}} karakter.": "Reason can be at most {{max}} characters.",
+  "Görüşme sonucu saklama": "Call outcome retention",
+  "Görüşme sonucu listesinde sayfa başına kayıt": "Call outcomes per page"
 }

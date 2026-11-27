@@ -83,7 +83,7 @@ def _wire_voice(client):
 
 async def test_voice_access_hides_voice_from_outsiders_and_blocks_voice_call(client, idp, world):
     _wire_voice(client)
-    _wire_agent(client)
+    _wire_agent(client, world)
     t = await _setup(client, idp, world)
     voice = (await client.post("/voice/library", json={"name": "Finans sesi", "owner_name": "Ayşe"},
                                headers=CSRF)).json()

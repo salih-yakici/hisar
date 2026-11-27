@@ -38,6 +38,10 @@ class Calls:
         self.saved.append((tenant_id, older_than_days))
         return 2
 
+    async def purge_outcomes(self, tenant_id, older_than_days):
+        self.saved.append(("sonuç", tenant_id, older_than_days))
+        return 1
+
 
 class Limits:
     def __init__(self, values):
@@ -87,14 +91,16 @@ async def test_retention_runs_per_tenant_with_its_days():
             return [a, b, c]
     calls = Calls()
     limits = Limits({Limit.VOICE_CALL_RETENTION_DAYS: 30, (b, Limit.VOICE_CALL_RETENTION_DAYS): 365,
-                     (c, Limit.VOICE_CALL_RETENTION_DAYS): -1})
+                     (c, Limit.VOICE_CALL_RETENTION_DAYS): -1, Limit.VOICE_CALL_OUTCOME_RETENTION_DAYS: 365,
+                     (a, Limit.VOICE_CALL_OUTCOME_RETENTION_DAYS): 0})
     real = calls.purge_transcripts
 
     async def purge(tenant_id, days):
         return await real(tenant_id, 0 if tenant_id == c else days)
     calls.purge_transcripts = purge
-    assert await CallRetention(Dir(), calls, limits).run() == 4
-    assert calls.saved == [(a, 30), (b, 365)]
+    assert await CallRetention(Dir(), calls, limits).run() == 4               # silinen görüşme metni
+    # sonuç belgesi kendi süresiyle ve ayrı adımda (ADR-100; en az 1 gün): metin silme düşen kurumda (c) da koşar
+    assert calls.saved == [(a, 30), ("sonuç", a, 1), (b, 365), ("sonuç", b, 365), ("sonuç", c, 365)]
 
 
 async def test_internal_endpoint_records_with_the_key_identity():
@@ -136,3 +142,31 @@ def test_latency_parts_keep_known_parts_in_order_and_bounds():
     assert list(s.latency_parts) == ["endpointing_wait", "pipeline"]
     assert parse_summary(SUMMARY).latency_parts is None
     assert parse_summary({**SUMMARY, "latency_parts": {}}).latency_parts is None
+
+
+def test_outcome_schema_and_version_are_kept_only_when_valid_and_enabled():
+    """GS (ADR-100): biletten gelen şema geçerli ve açıksa saklanır; bozuk, kapalı ya da alansız şema görüşmeyi
+    düşürmez, yalnızca sonuç çıkarılmaz. Sürüm pozitif tam sayı."""
+    schema = {"enabled": True, "name": "memnuniyet",
+              "fields": [{"key": "puan", "type": "integer", "description": "Puan", "rule": {"min": 1, "max": 10}}]}
+    s = parse_summary({**SUMMARY, "outcome": schema, "assistant_version": 2})
+    assert s.outcome_schema is not None and s.outcome_schema["name"] == "memnuniyet" and s.assistant_version == 2
+    assert parse_summary(SUMMARY).outcome_schema is None and parse_summary(SUMMARY).assistant_version is None
+    assert not s.outcome_dropped and not parse_summary(SUMMARY).outcome_dropped
+    for bad in ({**schema, "enabled": False}, {**schema, "fields": []}, {**schema, "name": "Büyük Ad"}, "şema"):
+        dropped = parse_summary({**SUMMARY, "outcome": bad})
+        assert dropped.outcome_schema is None and dropped.outcome_dropped          # düşme görünür
+    for version in (0, -1, True, "3", 2.0):
+        assert parse_summary({**SUMMARY, "assistant_version": version}).assistant_version is None
+
+
+async def test_recorder_logs_a_dropped_outcome_schema_without_content(caplog):
+    """Geçersiz şema görüşmeyi düşürmez ama iz bırakır (ADR-100; içeriksiz: yalnızca kurum)."""
+    t = uuid.uuid4()
+    calls = Calls()
+    with caplog.at_level("WARNING", logger="hisar.voice"):
+        await CallRecorder(calls, Limits({Limit.VOICE_CALL_TURNS_MAX: 400, Limit.VOICE_CALL_TRANSCRIPT_CHARS: 1000}),
+                           None).record(t, "u-1", {**SUMMARY, "outcome": {"enabled": True, "name": "Gizli Ad"}})
+    assert calls.saved[-1][2].outcome_schema is None
+    warned = [r for r in caplog.records if r.message == "voice.call_outcome_schema_invalid"]
+    assert len(warned) == 1 and warned[0].tenant_id == str(t) and "Gizli" not in caplog.text

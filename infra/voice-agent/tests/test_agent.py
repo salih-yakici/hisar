@@ -14,6 +14,7 @@ from agent.session import (
     TicketError,
     acquire_slot,
     build_pipeline,
+    finish_call,
     observers,
     parse_ticket,
     record,
@@ -571,3 +572,21 @@ async def test_org_token_renewed_from_portal_before_expiry_and_ends_with_session
         assert e.value.status == 401
         await HisarClient(http, "http://voice", "http://agent", "sk").record_call({})     # yetki yoksa başlık yok
         assert seen[-1] is None
+
+
+async def test_outcome_schema_and_version_ride_the_ticket_into_the_call_record():
+    """Görüşme sonucu (ADR-100): yayın sürümünün şeması ve sürüm biletten kayıt gövdesine aynen; yoksa gövdede yok."""
+    sent = []
+
+    def handler(request: httpx.Request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(204)
+    schema = {"enabled": True, "name": "Anket", "fields": [{"key": "puan", "type": "integer"}]}
+    t = parse_ticket(json.dumps({**TICKET, "outcome": schema, "assistant_version": 4}))
+    assert (t.outcome, t.assistant_version) == (schema, 4)
+    await finish_call(_client(handler), t, CallStats(), None, 0.0, "hangup")
+    assert sent[-1]["outcome"] == schema and sent[-1]["assistant_version"] == 4
+    bare = parse_ticket(json.dumps({**TICKET, "outcome": "bozuk", "assistant_version": True}))
+    assert (bare.outcome, bare.assistant_version) == (None, None)        # bozuk alan özelliği kapatır, bilet geçerli
+    await finish_call(_client(handler), bare, CallStats(), None, 0.0, "hangup")
+    assert "outcome" not in sent[-1] and "assistant_version" not in sent[-1]

@@ -8,6 +8,7 @@ from typing import Any
 
 from hisar_core.errors import AppError
 from hisar_core.json_values import as_array, as_object, is_object
+from modules.studio.contract import OutcomeSchema
 
 END_REASONS = ("client_left", "silence", "max_duration", "error")
 ROLES = ("user", "assistant")
@@ -50,6 +51,9 @@ class CallSummary:
     checklist: tuple[str, ...] = ()                           # asistanın kalite kontrol listesi (görüşme anındaki)
     totals: tuple[int | None, int | None, int | None] = (None, None, None)   # STT, LLM, TTS toplam ms
     latency_parts: dict[str, int] | None = None               # bekleme kırılımı: parça → cevap başına ortalama ms
+    outcome_schema: dict[str, Any] | None = None              # asistanın yayın sürümündeki sonuç şeması (ADR-100)
+    assistant_version: int | None = None                      # o yayın sürümü
+    outcome_dropped: bool = False                             # gövdede şema vardı ama geçersiz ya da kapalıydı
 
 
 def _pair(raw: object) -> tuple[int | None, int | None]:
@@ -106,6 +110,7 @@ def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: in
     talk = as_object(raw.get("talk"))
     latency = as_object(raw.get("latency"))
     interruptions = raw.get("interruptions")
+    outcome = parse_outcome_schema(raw.get("outcome"))
     return CallSummary(
         assistant, round(duration, 1), turns, _pair(raw.get("stt")), _pair(raw.get("llm")), _pair(raw.get("tts")),
         reason, errors, _seconds(talk.get("user_s"), CALL_S_MAX), _seconds(talk.get("bot_s"), CALL_S_MAX),
@@ -114,7 +119,24 @@ def parse_summary(raw: dict[str, Any], turns_max: int = TURNS_MAX, chars_max: in
         _pair({"avg_ms": latency.get("avg_ms"), "max_ms": latency.get("p95_ms")}),
         parse_turns(raw.get("transcript"), turns_max, chars_max), parse_checklist(raw.get("checklist")),
         (_total(raw.get("stt")), _total(raw.get("llm")), _total(raw.get("tts"))),
-        parse_latency_parts(raw.get("latency_parts")))
+        parse_latency_parts(raw.get("latency_parts")), outcome, _version(raw.get("assistant_version")),
+        raw.get("outcome") is not None and outcome is None)
+
+
+def parse_outcome_schema(raw: object) -> dict[str, Any] | None:
+    """Biletten gelen sonuç şeması (ADR-100): yalnızca geçerli ve açıksa saklanır; geçersizse görüşme yine kaydedilir,
+    sonuç çıkarılmaz (voice-agent eski ya da bozuk gövde)."""
+    if not is_object(raw):
+        return None
+    try:
+        schema = OutcomeSchema.from_dict(raw).validated()
+    except AppError:
+        return None
+    return schema.to_dict() if schema.enabled and schema.fields else None
+
+
+def _version(raw: object) -> int | None:
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 1 else None
 
 
 def parse_latency_parts(raw: object) -> dict[str, int] | None:

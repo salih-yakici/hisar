@@ -62,6 +62,10 @@ class Ticket:
     farewell: tuple[str, ...] = ()
     renew: str | None = None               # SG F2: kurum belirtecini yenileme yetkisi (portal verir)
     speaker: SpeakerParams | None = None   # KV: konuşmacı doğrulama (kurumda açıksa portal verir)
+    # Görüşme sonucu (ADR-100): yayın sürümünün şeması (yalnızca açıksa) ve sürüm; kayıtla voice-service'e aynen,
+    # doğrulaması orada (geçersizse sonuç çıkarılmaz)
+    outcome: dict | None = None
+    assistant_version: int | None = None
 
 
 class TicketError(Exception):
@@ -83,9 +87,15 @@ def parse_ticket(raw: bytes | str | None) -> Ticket:
                       max(0.0, min(float(v.get("filler_after_s", 2.0)), 10.0)),
                       *(_phrases(w.get(k)) for k in ("waiting", "silence", "farewell")),
                       str(d["renew"]) if isinstance(d.get("renew"), str) and d["renew"] else None,
-                      _speaker(d.get("speaker")))
+                      _speaker(d.get("speaker")),
+                      d["outcome"] if isinstance(d.get("outcome"), dict) else None,
+                      _version(d.get("assistant_version")))
     except (ValueError, KeyError, TypeError):
         raise TicketError("invalid") from None
+
+
+def _version(raw: object) -> int | None:
+    return raw if isinstance(raw, int) and not isinstance(raw, bool) and raw >= 1 else None
 
 
 def _speaker(raw: object) -> SpeakerParams | None:
@@ -260,6 +270,10 @@ async def finish_call(client: HisarClient, ticket: Ticket, stats: CallStats, spe
     """Görüşme kaydı (voice-service) ve konuşmacı doğrulamanın ayrı log satırı; sayaçlar kayda gitmez (KV)."""
     summary = {"assistant": ticket.assistant, "duration_s": round(time.time() - started, 1),
                "end_reason": reason, "checklist": list(ticket.checklist), **stats.summary()}
+    if ticket.outcome is not None:
+        summary["outcome"] = ticket.outcome
+    if ticket.assistant_version is not None:
+        summary["assistant_version"] = ticket.assistant_version
     await record(client, summary)
     if speaker_stats is not None:
         logger.info(speaker_stats.line())

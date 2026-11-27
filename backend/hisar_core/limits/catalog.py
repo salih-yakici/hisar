@@ -192,6 +192,8 @@ class Limit(StrEnum):
     VOICE_CALL_MAX_MINUTES = "voice_call_max_minutes"             # SES S6: görüşme üst süresi (dk)
     VOICE_CALL_RETENTION_DAYS = "voice_call_retention_days"       # SES S6b: görüşme metni ve analizi saklama (gün)
     VOICE_CALL_ANALYSIS = "voice_call_analysis"                   # SES S6b: görüşme analizi (1 açık, 0 kapalı)
+    VOICE_CALL_OUTCOME_RETENTION_DAYS = "voice_call_outcome_retention_days"   # GS: görüşme sonucu saklama (gün)
+    VOICE_OUTCOMES_PAGE_MAX = "voice_outcomes_page_max"           # GS: dış sonuç listesinde sayfa başına en çok kayıt
     VOICE_CALL_TURNS_MAX = "voice_call_turns_max"                 # SES S6b (global): görüşmede saklanan en çok tur
     VOICE_CALL_TRANSCRIPT_CHARS = "voice_call_transcript_chars"   # SES S6b (global): saklanan metin (karakter)
     VOICE_SPEAKER_CHECK = "voice_speaker_check"                   # KV: konuşmacı doğrulama (1 açık, 0 kapalı)
@@ -256,6 +258,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.USER_MONTHLY_TOKENS: (0, 1_000_000_000), Limit.USER_BUDGET_WARN_PCT: (50, 100),
     # SES S6b: görüşme metni denetim izi; operatör uzatır (TL: ileride daha uzun saklanacak), 7 günden kısa olmaz
     Limit.VOICE_CALL_RETENTION_DAYS: (7, 3650),
+    # GS (ADR-100): görüşme sonucu dökümden uzun yaşar (maskeli); 7 günden kısa olmaz. Liste tavanı 10–500
+    Limit.VOICE_CALL_OUTCOME_RETENTION_DAYS: (7, 3650), Limit.VOICE_OUTCOMES_PAGE_MAX: (10, 500),
     # KV: konuşmacı doğrulama — aralık dışı değer kapıyı işlevsiz bırakır (eşik 0 her sesi, 100 hiçbir sesi kabul eder)
     Limit.VOICE_SPEAKER_THRESHOLD_PCT: (10, 90), Limit.VOICE_SPEAKER_ENROLL_MS: (1000, 15000),
     Limit.VOICE_SPEAKER_WINDOW_MS: (300, 2000), Limit.VOICE_SPEAKER_MIN_MS: (200, 2000),

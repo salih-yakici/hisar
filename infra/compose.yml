@@ -975,6 +975,7 @@ services:
       LITELLM_BASE_URL: http://litellm:4000
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       VOICE_CATALOG_DIR: /etc/hisar/catalog/voices
+      GUARDRAIL_PACK_FILE: /etc/hisar/catalog/guardrails/kvkk.yaml   # görüşme sonucu metin maskesi (ADR-100)
       OBJECTSTORE_ENDPOINT: objectstore:9000
       VOICE_FILES_USER: voice-worker
       DBOS__VMID: voice-worker-1
@@ -984,6 +985,7 @@ services:
       - ./limits.toml:/etc/hisar/limits.toml:ro
       - ./models.toml:/etc/hisar/models.toml:ro
       - ../catalog/voices:/etc/hisar/catalog/voices:ro
+      - ../catalog/guardrails:/etc/hisar/catalog/guardrails:ro
     secrets: [{source: approle-voice-worker, target: approle}]   # kasa kimliği (make bao-bootstrap yazar)
     networks: [vault, db, objects, llm, metrics]
     depends_on:

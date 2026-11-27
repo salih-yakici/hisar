@@ -5,6 +5,7 @@ import json
 
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
+from modules.studio.contract import StoredAssistant
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -38,9 +39,25 @@ class Limits:
         return dict(self.values)
 
 
-def _wire(client, limits=None):
-    from apps.portal_api.wiring.voice import get_voice_limits, get_voice_tickets
+class PublishedCatalog:
+    """`AssistantCatalog.get` sahtenin dünyasından: asistanın istenen yayın sürümünün tanımı (bilet, ADR-100)."""
+
+    def __init__(self, world):
+        self._w = world
+
+    async def get(self, tenant_id, slug, version=None):
+        for aid, (t, a) in self._w.assistants.items():
+            if t == tenant_id and a.slug == slug:
+                versions = self._w.__dict__.get("assistant_versions", {}).get(aid, ())
+                v = next((v for v in versions if v.version == version), None)
+                return None if v is None else StoredAssistant(slug, a.name, v.definition, v.collection_ids)
+        return None
+
+
+def _wire(client, world, limits=None):
+    from apps.portal_api.wiring.voice import get_assistant_catalog, get_voice_limits, get_voice_tickets
     tickets, limits = Tickets(), limits or Limits()
+    client._transport.app.dependency_overrides[get_assistant_catalog] = lambda: PublishedCatalog(world)
     client._transport.app.dependency_overrides[get_voice_tickets] = lambda: tickets
     client._transport.app.dependency_overrides[get_voice_limits] = lambda: limits
     from apps.portal_api.wiring.studio import get_wait_phrase_source
@@ -67,7 +84,7 @@ async def _assistant(client, voice=True, publish=True):
 
 
 async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
-    tickets = _wire(client)
+    tickets = _wire(client, world)
     t = await _setup(client, idp, world)
     a = await _assistant(client)
     assert a["definition"]["voice"]["voice"] == "ebru"
@@ -84,11 +101,12 @@ async def test_ticket_for_voice_enabled_published_assistant(client, idp, world):
     # bekleme ifadeleri: yalnızca ses türleri (araç türleri koşunun akışında gelir)
     assert payload["wait"] == {"silence": ["Orada mısınız?"], "farewell": ["İyi günler."]}
     assert "speaker" not in payload                     # KV: konuşmacı doğrulama kurumda kapalı (varsayılan)
+    assert payload["assistant_version"] == 1 and "outcome" not in payload       # sonuç şeması yok (ADR-100)
 
 
 async def test_ticket_carries_speaker_check_when_tenant_enabled(client, idp, world):
     """KV (ADR-089 ek 6): kurumda voice_speaker_check açıksa bilette kısıtlar; eşik yüzde → kosinüs."""
-    tickets = _wire(client, Limits(voice_speaker_check=1, voice_speaker_threshold_pct=45, voice_speaker_window_ms=600))
+    tickets = _wire(client, world, Limits(voice_speaker_check=1, voice_speaker_threshold_pct=45, voice_speaker_window_ms=600))
     await _setup(client, idp, world)
     a = await _assistant(client)
     r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
@@ -100,7 +118,7 @@ async def test_ticket_carries_speaker_check_when_tenant_enabled(client, idp, wor
 
 
 async def test_ticket_refused_without_voice_channel_or_publish(client, idp, world):
-    _wire(client)
+    _wire(client, world)
     await _setup(client, idp, world)
     off = await _assistant(client, voice=False)
     r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": off["id"]})
@@ -111,3 +129,46 @@ async def test_ticket_refused_without_voice_channel_or_publish(client, idp, worl
     client.cookies.clear()
     assert (await client.post("/voice/agent/sessions", headers=CSRF,
                               json={"assistant_id": off["id"]})).status_code == 401
+
+
+OUTCOME = {"enabled": True, "name": "memnuniyet-anketi",
+           "fields": [{"key": "puan", "type": "integer", "description": "Puan", "rule": {"min": 1, "max": 5}}]}
+
+
+async def test_ticket_carries_outcome_schema_of_the_published_version(client, idp, world):
+    """GS (ADR-100): bilette yayın sürümünün sonuç şeması ve sürümü; taslaktaki değişiklik bilete girmez; "kullanır"
+    kademesindeki kişi (düzenleyemez) görüşmeyi açar. Şema kapalıysa bilette yok."""
+    tickets = _wire(client, world)
+    t = await _setup(client, idp, world)
+    body = {"name": "Anket", "definition": {"model": "strong", "system_prompt": "Anket.", "tools": [],
+                                            "voice": VOICE, "outcome": OUTCOME}}
+    r = await client.post("/assistants", json=body, headers=CSRF)
+    assert r.status_code == 201, r.text
+    a = r.json()
+    assert (await client.post(f"/assistants/{a['id']}/publish", json={"note": "v1"}, headers=CSRF)).status_code == 200
+    draft = {**body["definition"], "outcome": {**OUTCOME, "name": "taslak-adi"}}
+    r = await client.put(f"/assistants/{a['id']}", json={"name": "Anket", "definition": draft}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    world.add_user(t, "u-uye", role=Role.MEMBER)
+    await sign_in(client, idp, claims("u-uye"))
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
+    assert r.status_code == 200, r.text
+    payload, _ = tickets.saved[r.json()["token"]]
+    assert payload["assistant_version"] == 1
+    assert payload["outcome"]["name"] == "memnuniyet-anketi"              # yayın sürümü, taslak değil
+    assert [f["key"] for f in payload["outcome"]["fields"]] == ["puan"]
+    assert "outcome" not in r.json()                                       # yanıt şeması değişmez
+
+
+async def test_ticket_has_no_outcome_when_schema_disabled(client, idp, world):
+    tickets = _wire(client, world)
+    await _setup(client, idp, world)
+    body = {"name": "Kapalı", "definition": {"model": "strong", "system_prompt": "x", "tools": [], "voice": VOICE,
+                                             "outcome": {**OUTCOME, "enabled": False}}}
+    r = await client.post("/assistants", json=body, headers=CSRF)
+    assert r.status_code == 201, r.text
+    a = r.json()
+    assert (await client.post(f"/assistants/{a['id']}/publish", json={"note": "v1"}, headers=CSRF)).status_code == 200
+    r = await client.post("/voice/agent/sessions", headers=CSRF, json={"assistant_id": a["id"]})
+    payload, _ = tickets.saved[r.json()["token"]]
+    assert "outcome" not in payload and payload["assistant_version"] == 1

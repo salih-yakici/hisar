@@ -177,6 +177,8 @@ voice_calls_concurrent_per_tenant = 3  # SES S6: kurumda aynı anda sesli görü
 voice_call_max_minutes = 10         # SES S6: görüşme üst süresi; asistanın "en uzun görüşme" ayarı bunu aşamaz
 voice_call_retention_days = 30      # SES S6b: görüşme metni ve analizi (denetim izi) bundan sonra silinir; üst veri kalır
 voice_call_analysis = 1             # SES S6b: görüşme bitince analiz (özet, duygu, konu, kontrol listesi); 0 = kapalı
+voice_call_outcome_retention_days = 365   # GS (ADR-100): görüşme sonucu (şemalı alanlar, metinler maskeli) bundan sonra silinir — önerilen varsayılan
+voice_outcomes_page_max = 100       # GS: /v1/audio/calls/outcomes sayfa başına en çok kayıt — önerilen varsayılan
 voice_speaker_check = 0             # KV: konuşmacı doğrulama; kullanıcıdan başka sesin parçası yazıya dökülmez, botu kesmez. Açmadan önce kurumun aydınlatma metninde ses izi işlemesi yer almalı (KVKK, kurum sorumluluğu)
 voice_speaker_threshold_pct = 30    # KV: kabul için en az ses izi benzerliği (yüzde); düşük başlangıç, yanlış ret kullanıcıyı susturur — önerilen varsayılan, ölçümle güncellenir
 voice_speaker_enroll_ms = 3000      # KV: görüşme başında kullanıcının sesini tanımak için toplanan konuşma (ms)

@@ -100,7 +100,6 @@ from modules.voice.contract.values import (
 WORKFLOW_CLASSES = {BATCH_WORKFLOW: BATCH_CLASS, CALL_WORKFLOW: CALL_CLASS}
 
 __all__ = [
-    "CallOutcomeRecorded",
     "ANALYSIS_STATUSES",
     "Availability",
     "BATCH_APP",
@@ -128,6 +127,7 @@ __all__ = [
     "CallFilter",
     "CallFunnel",
     "CallInsights",
+    "CallOutcomeRecorded",
     "CallRow",
     "CallStatsView",
     "CallTurnView",

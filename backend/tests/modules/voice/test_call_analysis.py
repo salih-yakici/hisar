@@ -2,7 +2,10 @@
 değerlendirilen. Kaydedici analizi yalnızca açıkken, kullanıcı konuşmuşsa ve SecretBox varken kuyruğa koyar (anahtar
 şifreli). Çözümleyici: bekleyen yoksa atlar, anahtar başka kurumunsa ya da çözülemezse başarısız, geçici hatada yeniden
 denenir, şema dışı yanıtta başarısız; içerik loglanmaz."""
+import hashlib
+import json
 import uuid
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -11,12 +14,15 @@ from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.secretbox import SecretBox
 from modules.platform.contract import ApiKeyIdentity
+from modules.studio.contract import FieldType, OutcomeField, OutcomeSchema, RecordWhen
 from modules.voice.contract import CALL_QUEUE, CALL_WORKFLOW, CHECK_RESULTS, SENTIMENTS, CheckResult
 from modules.voice.domain.call_analysis import (
+    OUTCOME_SYSTEM,
     SYSTEM,
     CheckOutcome,
     analysis_prompt,
     analysis_schema,
+    analysis_system,
     parse_analysis,
     score_of,
 )
@@ -82,6 +88,7 @@ def test_old_turkish_results_from_the_model_are_not_applicable():
 class Log:
     def __init__(self, pending=None):
         self.recorded, self.saved, self.failed, self._pending = [], [], [], pending
+        self.outcomes = []
 
     async def record(self, tenant_id, actor, call, call_id=None, status="none", key_sealed=None, job=None):
         self.recorded.append((call_id, status, key_sealed, job))
@@ -90,8 +97,9 @@ class Log:
     async def pending(self, tenant_id, call_id):
         return self._pending
 
-    async def save_analysis(self, tenant_id, call_id, analysis):
+    async def save_analysis(self, tenant_id, call_id, analysis, outcome=None):
         self.saved.append(analysis)
+        self.outcomes.append(outcome)
 
     async def fail_analysis(self, tenant_id, call_id, code):
         self.failed.append(code)
@@ -126,7 +134,7 @@ def _analyzer(log, chat, tenant):
         if key != "sk-call":
             raise AppError("invalid_api_key", 401, "geçersiz")
         return ApiKeyIdentity(key=key, tenant_id=tenant, team_id="team", alias=None, metadata={})
-    return CallAnalyzer(log, chat, "strong-model", authenticate, CRYPTO, Limits(LIMITS))
+    return CallAnalyzer(log, chat, "strong-model", authenticate, CRYPTO, Limits(LIMITS), Zones(), Masker())
 
 
 async def test_analyzer_outcomes():
@@ -149,3 +157,87 @@ async def test_analyzer_outcomes():
     log = Log(pending)
     assert await _analyzer(log, FakeChatGateway({"summary": 1}), t).analyze(t, c) == "failed:invalid_model_output"
     assert log.failed == ["invalid_model_output"]
+
+
+
+# --- görüşme sonucu (ADR-100, GS 2d) ---
+SURVEY = OutcomeSchema(True, "memnuniyet", (
+    OutcomeField("onay", FieldType.CHOICE, "Katılmayı kabul etti mi", {"values": ["evet", "hayir"]}),
+    OutcomeField("puan", FieldType.INTEGER, "Genel memnuniyet", {"min": 1, "max": 10}),
+    OutcomeField("neden", FieldType.TEXT, "Puanın nedeni", {"max_length": 200}),
+), RecordWhen("onay", "evet")).validated()
+# HEAD'deki (GS öncesi) şema + sistem istemi + ileti; şemasız görüşmede bayt bayt aynı kalmalı
+BEFORE_GS = "f30ff4f9658f0aba341e38d2bf9b1de7a4c1d4199574db068a1d1fca5f053f88"
+
+
+@pytest.mark.parametrize("outcome", [None, OutcomeSchema(False, "kapali", ())])
+def test_without_outcome_prompt_and_schema_are_byte_identical(outcome):
+    parts = (json.dumps(analysis_schema(CHECKS, outcome)), analysis_system(outcome),
+             analysis_prompt(TURNS, CHECKS, 10_000, outcome, date(2026, 11, 27))[0])
+    assert hashlib.sha256("\n".join(parts).encode()).hexdigest() == BEFORE_GS
+
+
+def test_outcome_extends_schema_instruction_and_prompt():
+    schema = analysis_schema(CHECKS, SURVEY)
+    assert schema["required"][-1] == "outcome" and schema["properties"]["outcome"]["required"] == ["onay", "puan", "neden"]
+    puan = schema["properties"]["outcome"]["properties"]["puan"]
+    assert puan["required"] == ["value", "turn"] and puan["additionalProperties"] is False
+    assert analysis_system(SURVEY) == SYSTEM + OUTCOME_SYSTEM
+    prompt, _ = analysis_prompt(TURNS, CHECKS, 10_000, SURVEY, date(2026, 11, 27))
+    assert prompt.startswith("Görüşme günü: 2026-11-27\nSonuç alanları:\n- onay (choice): Katılmayı kabul etti mi")
+    assert prompt.index("Sonuç alanları") < prompt.index("Kontrol maddeleri") < prompt.index("Transkript")
+
+
+def test_outcome_values_are_taken_raw_with_valid_turns_only():
+    raw = {**ANSWER, "outcome": {"onay": {"value": "evet", "turn": 1}, "puan": {"value": "dokuz", "turn": 99}}}
+    a = parse_analysis(raw, CHECKS, len(TURNS), SURVEY)
+    assert a.outcome == {"onay": ("evet", 1), "puan": ("dokuz", None), "neden": (None, None)}
+    assert parse_analysis(raw, CHECKS, len(TURNS)).outcome is None                  # şemasız görüşme
+
+
+class Zones:
+    async def timezone(self, tenant_id):
+        return "Europe/Istanbul"
+
+
+class Masker:
+    def __init__(self):
+        self.tenants = []
+
+    async def for_tenant(self, tenant_id):
+        self.tenants.append(tenant_id)
+        return lambda text, limit: text.replace("05321234567", "[TELEFON]")[:limit]
+
+
+def _outcome_analyzer(log, chat, tenant, masker):
+    async def authenticate(key):
+        return ApiKeyIdentity(key=key, tenant_id=tenant, team_id="team", alias=None, metadata={})
+    return CallAnalyzer(log, chat, "strong-model", authenticate, CRYPTO, Limits(LIMITS), Zones(), masker)
+
+
+async def test_analyzer_validates_masks_and_saves_outcome_with_analysis():
+    t, c = uuid.uuid4(), uuid.uuid4()
+    at = datetime(2026, 11, 27, 22, 30, tzinfo=UTC)                     # İstanbul'da 28 Kasım
+    pending = PendingAnalysis(BOX.seal("sk-call", str(c)), CHECKS, TURNS, SURVEY, at)
+    answer = {**ANSWER, "outcome": {"onay": {"value": "evet", "turn": 1}, "puan": {"value": 42, "turn": 1},
+                                    "neden": {"value": "Beni 05321234567'den arayın", "turn": 1}}}
+    log, chat, masker = Log(pending), FakeChatGateway(answer), Masker()
+    assert await _outcome_analyzer(log, chat, t, masker).analyze(t, c) == "done"
+    system, prompt, schema = chat.calls[0][2], chat.calls[0][3], chat.calls[0][4]
+    assert system == SYSTEM + OUTCOME_SYSTEM and "Görüşme günü: 2026-11-28" in prompt and "outcome" in schema["required"]
+    saved = log.outcomes[0]
+    assert saved.schema_name == "memnuniyet" and masker.tenants == [t]
+    assert saved.values == {"onay": "evet", "puan": None, "neden": "Beni [TELEFON]'den arayın"}
+    assert saved.statuses["puan"]["status"] == "invalid" and saved.turns == {"onay": 1, "puan": None, "neden": 1}
+    log.outcomes.clear()
+    declined = {**answer, "outcome": {**answer["outcome"], "onay": {"value": "hayir", "turn": 1}}}
+    log = Log(pending)
+    assert await _outcome_analyzer(log, FakeChatGateway(declined), t, Masker()).analyze(t, c) == "done"
+    assert log.saved and log.outcomes == [None]                         # kayıt koşulu tutmadı: analiz var, sonuç yok
+
+
+async def test_analyzer_without_schema_keeps_todays_call():
+    t, c = uuid.uuid4(), uuid.uuid4()
+    log, chat = Log(PendingAnalysis(BOX.seal("sk-call", str(c)), CHECKS, TURNS)), FakeChatGateway(ANSWER)
+    assert await _outcome_analyzer(log, chat, t, Masker()).analyze(t, c) == "done"
+    assert chat.calls[0][2] == SYSTEM and log.outcomes == [None]

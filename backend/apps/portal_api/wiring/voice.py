@@ -29,6 +29,7 @@ from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import ApiKeyIdentity, CallKeys
+from modules.studio.adapters.pg_assistant_catalog import PgAssistantCatalog
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
@@ -197,6 +198,11 @@ class RedisVoiceTickets:
 
 def get_voice_tickets(request: Request) -> RedisVoiceTickets:
     return RedisVoiceTickets(request.app.state.redis)
+
+
+def get_assistant_catalog(request: Request) -> PgAssistantCatalog:
+    """Asistanın yayın sürümü tanımı (görüşme bileti, ADR-100): sonuç şeması taslaktan değil yayından."""
+    return PgAssistantCatalog(request.app.state.sessions)
 
 
 def get_voice_limits(request: Request) -> PgTenantLimits:

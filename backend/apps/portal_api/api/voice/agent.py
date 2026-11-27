@@ -23,6 +23,7 @@ from apps.portal_api.wiring.platform import current_session, get_org_tokens, ses
 from apps.portal_api.wiring.studio import get_assistants_service, get_wait_phrase_source
 from apps.portal_api.wiring.voice import (
     RedisVoiceTickets,
+    get_assistant_catalog,
     get_speech,
     get_voice_limits,
     get_voice_tickets,
@@ -37,7 +38,7 @@ from hisar_core.service_token import SERVICE_TOKEN_HEADER, match_service_token
 from modules.platform.contract import CallKeys, TenantLimits
 from modules.platform.domain.session import SessionData
 from modules.platform.services.org_tokens import OrgTokens
-from modules.studio.contract import VOICE_KINDS, AssistantDefinitions, WaitPhraseSource
+from modules.studio.contract import VOICE_KINDS, AssistantCatalog, AssistantDefinitions, WaitPhraseSource
 from modules.voice.contract import Speech
 
 router = APIRouter(prefix="/voice/agent")
@@ -73,7 +74,8 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                 scope: PgTenantScope = Depends(get_scope), keys: CallKeys = Depends(get_call_keys),
                 tickets: RedisVoiceTickets = Depends(get_voice_tickets),
                 limits: TenantLimits = Depends(get_voice_limits),
-                phrases: WaitPhraseSource = Depends(get_wait_phrase_source), speech: Speech = Depends(get_speech)):
+                phrases: WaitPhraseSource = Depends(get_wait_phrase_source), speech: Speech = Depends(get_speech),
+                catalog: AssistantCatalog = Depends(get_assistant_catalog)):
     assistant = await assistants.get(principal, body.assistant_id)          # erişemediği asistan not_found
     voice = assistant.definition.voice
     if voice is None:
@@ -98,6 +100,12 @@ async def start(body: SessionIn, request: Request, principal: Principal = Depend
                                  "wait": await _voice_phrases(phrases, principal.tenant_id)}
     if effective[Limit.VOICE_SPEAKER_CHECK]:
         ticket["speaker"] = _speaker(effective)
+    # Sonuç şeması yayın sürümünden (ADR-100), taslaktan değil; yalnızca açıksa
+    ticket["assistant_version"] = assistant.published_version
+    published = await catalog.get(principal.tenant_id, assistant.slug, version=assistant.published_version)
+    outcome = published.definition.outcome if published is not None else None
+    if outcome is not None and outcome.enabled:
+        ticket["outcome"] = outcome.to_dict()
     renew = await tokens.renewal(session_id(request) or "", session, max_minutes * 60 + RENEWAL_SLACK_S)
     if renew:
         ticket["renew"] = renew

@@ -7,6 +7,8 @@ from hisar_core.config import INFRA_DIR, CoreSettings
 
 class VoiceSettings(CoreSettings):
     voice_catalog_dir: Path = INFRA_DIR.parent / "catalog" / "voices"    # ADR-088: ses kataloğu
+    # KVKK desen paketi (ADR-100, GS): görüşme sonucunun metin alanlarını maskeler; yalnızca voice-worker yükler
+    guardrail_pack_file: Path = INFRA_DIR.parent / "catalog" / "guardrails" / "kvkk.yaml"
     # Kurum seslerinin örnekleri (SES S4a): yalnızca okuma; sır yoksa kurum sesi seslendirilemez
     objectstore_endpoint: str = "localhost:9000"
     objectstore_secure: bool = False

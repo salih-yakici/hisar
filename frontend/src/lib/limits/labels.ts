@@ -85,6 +85,8 @@ const LIMIT_LABELS = {
   voice_call_max_minutes: { label: k("Sesli görüşme üst süresi (dk)"), unit: "count" },
   voice_call_retention_days: { label: k("Sesli görüşme metni saklama"), unit: "days" },
   voice_call_analysis: { label: k("Sesli görüşme analizi (1 açık, 0 kapalı)"), unit: "count" },
+  voice_call_outcome_retention_days: { label: k("Görüşme sonucu saklama"), unit: "days" },
+  voice_outcomes_page_max: { label: k("Görüşme sonucu listesinde sayfa başına kayıt"), unit: "count" },
   voice_call_turns_max: { label: k("Sesli görüşmede saklanan en çok tur"), unit: "count" },
   voice_call_transcript_chars: { label: k("Sesli görüşmenin saklanan metni (karakter)"), unit: "count" },
   voice_speaker_check: { label: k("Konuşmacı doğrulama (1 açık, 0 kapalı)"), unit: "count" },

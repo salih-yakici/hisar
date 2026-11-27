@@ -968,7 +968,22 @@ CREATE TABLE voice_call_turns (                         -- RLS + FORCE, hisar_ro
   tenant_id, call_id → voice_calls ON DELETE CASCADE, seq, role (user | assistant), text, at_ms (görüşme başından),
   interrupted boolean, PRIMARY KEY (tenant_id, call_id, seq)
 );
+ALTER TABLE voice_calls ADD                             -- göç 0114, GS (ADR-100); eski görüşmede NULL
+  outcome_schema jsonb,                                 -- görüşme açılırken asistanın yayın sürümündeki sonuç şeması
+  assistant_version int;                                --   (yalnızca açıksa) ve o sürüm; analiz bu anlık görüntüyle
+CREATE TABLE voice_call_outcomes (                      -- göç 0114, GS (ADR-100); RLS + FORCE, hisar_ro kapalı
+  tenant_id, call_id → voice_calls ON DELETE CASCADE, assistant, assistant_version, schema_name,
+  "values" jsonb {alan: değer | null}, statuses jsonb {alan: {status (ok | unanswered | invalid), reason?}},
+  turns jsonb {alan: tur | null}, created_at, PRIMARY KEY (tenant_id, call_id)
+);                                                      -- dizin (tenant_id, assistant, created_at)
 ```
+
+**Görüşme sonucu (GS, ADR-100).** Yalnızca yayın sürümünde sonuç şeması açık olan asistanın görüşmesinde, analizle
+aynı model çağrısında çıkarılır; her değer studio sözleşmesinin kuralıyla kodda denetlenir (kural dışı `invalid`,
+söylenmeyen `unanswered`, değer boş), metin alanları kurumun koruma kurallarıyla maskelenir. Kayıt koşulu
+(`record_when`) tutmazsa belge yazılmaz. Analiz, belge ve `voice.call_outcome_recorded` olayı tek transaction'da
+(voice-worker); olay harness'ın webhook tüketicisine gider (içeriksiz teslim). Belge görüşme metninden ayrı süreyle
+saklanır: `voice_call_outcome_retention_days` (365; 7–3650) — voice-worker her gece süresi dolanı siler.
 
 Görüşmenin metni **her görüşmede** saklanır (denetim izi; TL kararı 2026-11-10), ses saklanmaz. `errors` aşama
 önekli kodlar (`stt:` · `llm:` · `tts:`, en çok 20). Saklama `voice_call_retention_days` (30; operatör kuruma özel,

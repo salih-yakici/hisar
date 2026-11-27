@@ -15,7 +15,7 @@ import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from apps.voice_service.config import get_voice_settings
-from apps.voice_service.dependencies import batch_objects, build_speech, voice_crypto
+from apps.voice_service.dependencies import batch_objects, build_call_analysis, build_speech, voice_crypto
 from hisar_core import durable
 from hisar_core.db import make_engine
 from hisar_core.jobs import Queue, Schedule
@@ -29,7 +29,6 @@ from modules.platform.adapters.pg_directory import PgTenantIds
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.voice.adapters.pg_batches import PgBatchStore
-from modules.voice.adapters.pg_calls import PgCallLog
 from modules.voice.adapters.pg_library import PgDesignCandidates
 from modules.voice.contract import BATCH_APP, BATCH_QUEUE, CALL_QUEUE
 from modules.voice.services.batch_retention import BatchRetention
@@ -55,18 +54,19 @@ async def main() -> None:
     store = PgBatchStore(sessions, PgAuditLog)
     keys = LiteLLMApiKeys(http, PgTenantGuard(sessions))
     strong = catalog(settings.models_file, settings.model_backend).name("strong")
-    call_log = PgCallLog(sessions)
+    call_log, timezones, masker, close_jobs = build_call_analysis(settings, sessions)   # görüşme sonucu (ADR-100)
     # İş akışı örnekleri launch'tan önce, bağımlılıkları kurucuda (ADR-096)
     workflows = [BatchWorkflows(BatchRunner(store, objects, build_speech(settings, http, limits, sessions),
                                             LiteLLMChat(http, settings.batch_analysis_timeout_s), strong,
                                             keys.authenticate, crypto, limits)),
                  CallWorkflows(CallAnalyzer(call_log, LiteLLMChat(http, settings.batch_analysis_timeout_s), strong,
-                                            keys.authenticate, crypto, limits))]
+                                            keys.authenticate, crypto, limits, timezones, masker))]
     retention = BatchRetention(PgTenantIds(sessions), store, objects, limits)
 
     async def cleanup() -> None:
         await http.aclose()
         await bucket.aclose()
+        await close_jobs()
 
     await durable.run_worker(BATCH_APP, engine,
                              [Queue(BATCH_QUEUE, global_concurrency=defaults[Limit.VOICE_BATCH_CONCURRENCY],

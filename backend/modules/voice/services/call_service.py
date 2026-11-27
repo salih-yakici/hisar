@@ -15,19 +15,29 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
+from datetime import date
 from typing import Any
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from hisar_core.crypto import Crypto, CryptoError
 from hisar_core.errors import AppError
 from hisar_core.jobs import Job
 from hisar_core.limits import Limit
 from modules.inference.contract import ChatGateway
-from modules.platform.contract import ApiKeyIdentity, TenantDirectory, TenantLimits
+from modules.platform.contract import ApiKeyIdentity, TenantDirectory, TenantLimits, TenantTimezones
+from modules.studio.contract import OutcomeSchema, ValueContext
 from modules.voice.contract import BATCH_APP, CALL_QUEUE, CALL_WORKFLOW
-from modules.voice.domain.call_analysis import SYSTEM, analysis_prompt, analysis_schema, parse_analysis
+from modules.voice.domain.call_analysis import (
+    CallAnalysis,
+    analysis_prompt,
+    analysis_schema,
+    analysis_system,
+    parse_analysis,
+)
+from modules.voice.domain.call_outcome import CallOutcome, build_outcome
 from modules.voice.domain.calls import parse_summary
-from modules.voice.ports import CallLog
+from modules.voice.ports import CallLog, TextMasker
 
 log = logging.getLogger("hisar.voice")
 TRANSIENT = {"gateway_unavailable", "model_timeout", "quota_exceeded", "rate_limited"}
@@ -51,6 +61,8 @@ class CallRecorder:
         turns_max = await self._limits.get(tenant_id, Limit.VOICE_CALL_TURNS_MAX)
         chars_max = await self._limits.get(tenant_id, Limit.VOICE_CALL_TRANSCRIPT_CHARS)
         call = parse_summary(body, turns_max, chars_max)
+        if call.outcome_dropped:            # görüşme kaydedilir, sonuç çıkarılmaz — düşme görünür (ADR-100), içeriksiz
+            log.warning("voice.call_outcome_schema_invalid", extra={"tenant_id": str(tenant_id)})
         if self._box is None or not key or not await self._limits.get(tenant_id, Limit.VOICE_CALL_ANALYSIS):
             return await self._calls.record(tenant_id, actor, call)
         if not any(t.role == "user" for t in call.transcript):
@@ -64,9 +76,11 @@ class CallRecorder:
 
 class CallAnalyzer:
     def __init__(self, calls: CallLog, chat: ChatGateway, model: str, authenticate: Authenticate, box: Crypto,
-                 limits: TenantLimits) -> None:
+                 limits: TenantLimits, timezones: TenantTimezones, masker: TextMasker) -> None:
+        """`timezones`, `masker`: görüşme sonucu (ADR-100) — gün kurum diliminde, metinler kurumun maskesiyle."""
         self._calls, self._chat, self._model = calls, chat, model
         self._authenticate, self._box, self._limits = authenticate, box, limits
+        self._timezones, self._masker = timezones, masker
 
     async def analyze(self, tenant_id: UUID, call_id: UUID) -> str:
         """Sonuç kodu: done · skip (bekleyen analiz yok) · failed:<kod>. Geçici hata TransientCallError."""
@@ -79,19 +93,33 @@ class CallAnalyzer:
             if caller.tenant_id != tenant_id:
                 raise AppError("call_key_invalid", 403, "Görüşmenin anahtarı bu kuruma ait değil")
             max_chars = await self._limits.get(tenant_id, Limit.VOICE_BATCH_ANALYSIS_CHARS)
-            prompt, _ = analysis_prompt(pending.turns, pending.checklist, max_chars)
-            raw = await self._chat.complete_json(caller.key, self._model, SYSTEM, prompt,
-                                                 analysis_schema(pending.checklist), "sesli_gorusme_analizi",
+            schema = pending.outcome if pending.outcome is not None and pending.outcome.fields else None
+            zone = await self._timezones.timezone(tenant_id) if schema is not None else None
+            if schema is not None and not zone:
+                log.warning("voice.call_outcome_no_timezone", extra={"tenant_id": str(tenant_id)})
+            call_day = pending.call_at.astimezone(ZoneInfo(zone)).date() if zone and pending.call_at else None
+            prompt, _ = analysis_prompt(pending.turns, pending.checklist, max_chars, schema, call_day)
+            raw = await self._chat.complete_json(caller.key, self._model, analysis_system(schema), prompt,
+                                                 analysis_schema(pending.checklist, schema), "sesli_gorusme_analizi",
                                                  {"purpose": "voice_call", "call_id": str(call_id)})
-            analysis = parse_analysis(raw, pending.checklist, len(pending.turns))
+            analysis = parse_analysis(raw, pending.checklist, len(pending.turns), schema)
+            outcome = await self._outcome(tenant_id, schema, analysis, call_day, zone)
         except CryptoError:
             return await self.fail(tenant_id, call_id, "call_key_invalid")
         except AppError as exc:
             if exc.code in TRANSIENT:
                 raise TransientCallError(exc.code) from None
             return await self.fail(tenant_id, call_id, exc.code)
-        await self._calls.save_analysis(tenant_id, call_id, analysis)
+        await self._calls.save_analysis(tenant_id, call_id, analysis, outcome)
         return "done"
+
+    async def _outcome(self, tenant_id: UUID, schema: OutcomeSchema | None, analysis: CallAnalysis,
+                       call_day: date | None, zone: str | None) -> CallOutcome | None:
+        """Ham değerler → doğrulanmış, maskeli sonuç belgesi; şema yoksa ya da kayıt koşulu tutmazsa None."""
+        if schema is None or analysis.outcome is None or call_day is None or zone is None:
+            return None
+        return build_outcome(schema, analysis.outcome, ValueContext(call_day, zone),
+                             await self._masker.for_tenant(tenant_id))
 
     async def fail(self, tenant_id: UUID, call_id: UUID, code: str) -> str:
         await self._calls.fail_analysis(tenant_id, call_id, code)
@@ -103,13 +131,22 @@ class CallRetention:
         self._dir, self._calls, self._limits = directory, calls, limits
 
     async def run(self) -> int:
-        purged = 0
+        """Silinen görüşme metni sayısı. Görüşme sonucu (ADR-100) kendi süresiyle ve ayrı adımda: biri bir kurumda
+        düşse de öteki koşar (KVKK silme yükümlülüğü), sayıları ayrı loglanır."""
+        purged = outcomes = 0
         for tenant_id in await self._dir.tenant_ids():
             try:
                 days = await self._limits.get(tenant_id, Limit.VOICE_CALL_RETENTION_DAYS)
                 purged += await self._calls.purge_transcripts(tenant_id, max(days, 1))
             except Exception:
                 log.warning("voice.call_retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
+            try:
+                keep = await self._limits.get(tenant_id, Limit.VOICE_CALL_OUTCOME_RETENTION_DAYS)
+                outcomes += await self._calls.purge_outcomes(tenant_id, max(keep, 1))
+            except Exception:
+                log.warning("voice.call_outcome_retention_failed", extra={"tenant_id": str(tenant_id)}, exc_info=True)
         if purged:
             log.info("voice.call_retention", extra={"purged": purged})
+        if outcomes:
+            log.info("voice.call_outcome_retention", extra={"purged": outcomes})
         return purged

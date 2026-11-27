@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from uuid import UUID
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -10,15 +11,23 @@ from apps.voice_service.config import VoiceSettings
 from hisar_core import durable
 from hisar_core.crypto import Crypto, make_crypto
 from hisar_core.durable import DbosJobs
+from hisar_core.jobs import JobEvents, Subscription
 from hisar_core.objectstore import S3Bucket, S3Config
+from hisar_core.processes import WEBHOOK_APP
+from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_QUEUE
+from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
 from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
+from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
+from modules.platform.adapters.guardrail_pack import load_pack
+from modules.platform.adapters.guardrail_storage_masker import mask_for_storage
 from modules.platform.adapters.pg_audit import PgAuditLog
+from modules.platform.adapters.pg_tenant_guardrail_settings import PgTenantGuardrailSettings
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
-from modules.platform.contract import TenantLimits
+from modules.platform.contract import GuardrailSettings, Pack, TenantGuardrailSettings, TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
@@ -30,17 +39,48 @@ from modules.voice.adapters.pg_syntheses import PgSynthesisLog
 from modules.voice.adapters.s3_audio import S3AudioObjects
 from modules.voice.adapters.yaml_voices import load_voices
 from modules.voice.contract import WORKFLOW_CLASSES as VOICE_WORKFLOWS
+from modules.voice.contract import CallOutcomeRecorded
 from modules.voice.services.batch_service import BatchService
 from modules.voice.services.call_service import CallRecorder
 from modules.voice.services.speakers import SpeakerSync
 from modules.voice.services.speech_service import SpeechService
 
-# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): voice-service ve voice-worker
-# (tests/test_workflow_wiring.py)
-WORKFLOW_CLASSES = {**PLATFORM_WORKFLOWS, **VOICE_WORKFLOWS}
+# Kuyruğa koyduğu iş akışları → DBOS sınıfı (ADR-096): voice-service ve voice-worker. voice-worker görüşme sonucu
+# olayını yayınlar (ADR-100), tüketicisi harness'ın webhook-worker'ında; içe aktarılan sözleşmelerin eşlemesi bütün
+# olarak (ingest-worker emsali; tests/test_workflow_wiring.py)
+WORKFLOW_CLASSES = {**HARNESS_WORKFLOWS, **KNOWLEDGE_WORKFLOWS, **PLATFORM_WORKFLOWS, **VOICE_WORKFLOWS}
+CALL_EVENT_SUBSCRIPTIONS = (Subscription(CallOutcomeRecorded.NAME, WEBHOOK_APP, WEBHOOK_QUEUE, ON_CALL_OUTCOME),)
 
 
 Closer = Callable[[], Awaitable[None]]       # süreç kapanışında çağrılır (kova, DBOS istemcisi)
+
+
+class GuardrailTextMasker:
+    """voice `TextMasker`'ı (ADR-100): kurumun koruma ayarı (platform sözleşmesi) + KVKK desen paketi; kurum ayar
+    yapmamışsa paketin varsayılanı."""
+
+    def __init__(self, pack: Pack, settings: TenantGuardrailSettings) -> None:
+        self._pack, self._settings = pack, settings
+
+    async def for_tenant(self, tenant_id: UUID) -> Callable[[str, int], str]:
+        stored = await self._settings.settings(tenant_id)
+        active = stored if stored is not None else GuardrailSettings.defaults(self._pack)
+        return lambda text, limit: mask_for_storage(active, self._pack, text, limit)
+
+
+def build_call_analysis(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession]) -> tuple[
+        PgCallLog, PgTenantTimezones, GuardrailTextMasker, Closer]:
+    """voice-worker'ın görüşme analizi bağımlılıkları (ADR-100): olay yayınlayan kayıt, kurum saat dilimi, maske.
+    Desen paketi yoksa açılmaz (sonuç maskesiz yazılmaz)."""
+    pack = load_pack(settings.guardrail_pack_file)
+    client = durable.make_client(instances=WORKFLOW_CLASSES)
+
+    async def close_client() -> None:
+        client.destroy()
+
+    log = PgCallLog(sessions, events=lambda s: JobEvents(DbosJobs(s, client), CALL_EVENT_SUBSCRIPTIONS))
+    masker = GuardrailTextMasker(pack, PgTenantGuardrailSettings(sessions))
+    return log, PgTenantTimezones(sessions), masker, close_client
 
 
 def voice_crypto(settings: VoiceSettings) -> Crypto | None:
