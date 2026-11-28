@@ -131,6 +131,40 @@ def test_scenario_set_is_consistent():
     assert set(SET["long_task"]["tools"]) <= set(patterns.TOOLS)
 
 
+def test_delegate_set_is_consistent():
+    """Şef ve alt asistan seti (SA, modelsiz): geçen her araç adı bir uzmanın tanımlı aracı (`<slug>__<araç>`); uzman
+    adları tanımlı; kart yalnızca yazma aracında; `required` aracının sahibi beklenen alt asistan kümesinde; `facts_not`
+    ifadeleri derleniyor; kimlikler tekil; her türde en az iki senaryo."""
+    import re
+
+    import team_bench
+    import team_eval
+
+    team = yaml.safe_load((EVALS / "patterns" / team_eval.SET).read_text(encoding="utf-8"))
+    experts = team["experts"]
+    tools = {team_bench.full_name(slug, t["name"]): (slug, bool(t.get("write")))
+             for slug, e in experts.items() for t in e.get("tools") or ()}
+    for slug, e in experts.items():
+        assert set(e.get("responses") or {}) <= tools.keys(), slug
+    ids, kinds = [s["id"] for s in team["scenarios"]], {}
+    assert len(ids) == len(set(ids))
+    for s in team["scenarios"]:
+        kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
+        check, spec = s.get("check") or {}, s.get("delegate") or {}
+        card = (check.get("card") or {}).get("tool")
+        names = {*check.get("required", []), *check.get("forbidden", []), *(s.get("responses") or {}),
+                 *(n for pair in check.get("before", []) for n in pair), *([card] if card else [])}
+        assert names <= tools.keys(), (s["id"], sorted(names - tools.keys()))
+        assert card is None or tools[card][1], (s["id"], card)
+        named = {*spec.get("assistants", []), *(spec.get("questions") or {}), *spec.get("card_via", [])}
+        assert named <= experts.keys(), (s["id"], sorted(named - experts.keys()))
+        if "assistants" in spec:
+            assert {tools[n][0] for n in check.get("required", [])} <= set(spec["assistants"]), s["id"]
+        for pattern in check.get("facts_not", []):
+            re.compile(pattern)
+    assert kinds and min(kinds.values()) >= 2, kinds
+
+
 async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
     """AM3: motor yolu gerçek `AgentRunner` ile; alt görev, kapsam ve yazma önerisi (kart) ölçülür. Model sahte."""
     import json
