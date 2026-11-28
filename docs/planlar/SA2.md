@@ -1,6 +1,6 @@
 # SA2 — SA sonrası İleride listesi ve küçük bakım işleri
 
-**Durum: sürüm 1 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1, K2 öneriyle).**** TL isteği (SA birleştirildikten sonra, PR #12, cbb8e11c):
+**Durum: sürüm 2 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)").** Sürüm 2 tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa2-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). TL isteği (SA birleştirildikten sonra, PR #12, cbb8e11c):
 "Birleştir , ardından ilerde listesi ve küçük bakım işlerini de yapalım". Kaynak: `docs/planlar/SA.md` › İleride,
 teslim kapısı önerileri (`docs/denetim/2026-11-28-sa-teslim-2.md`) ve son inceleme (`-sa-inceleme-son.md`).
 
@@ -18,11 +18,15 @@ model çağrılıyor görünüyor (`engine.run`: prefetch → graph → invoke);
 sayıyor. Kök neden belirsiz: model ön aramanın boş sonucunu görüp hiç araç çağırmıyor olabilir (talimat / ön arama
 iletisi) ya da akıştaki koruma (`undecided` / `RunState`) metni tutuyor olabilir.
 
-- **1a (bu sürüm):** kusuru üreten test (önce kırmızı): sahte model + sahte bağlı sistem, `always`, boş arama,
-  bağlantı aracıyla cevaplanabilen soru; beklenen: model bağlantı aracını çağırır ve cevap sabit "bulunamadı" değildir.
-  Test kırmızıysa kök neden raporlanır. **Düzeltme bu sürümde yok:** kök nedene göre plan sürüm 2 (tasarım + TL onayı +
-  denetmen) — davranış kararı (`always`'ın anlamı, RM TL kararı) TL'nin.
-- Test kırmızı değilse (kusur sahte ölçüm ortamına özgüyse) bulgu kapanır, rapor İleride'den düşer.
+- **1a (bu sürüm):** akıştaki korumayı sınayan test: sahte model + sahte bağlı sistem, `always`, boş ön arama,
+  bağlantı aracıyla cevaplanabilen soru. Beklentiler: (a) boş ön aramadan sonra model **çağrılır** ve modele giden araç
+  listesinde bağlantı aracı vardır; (b) model bağlantı aracını çağırırsa cevap sabit "bulunamadı" (`NOT_FOUND_ANSWER`)
+  değildir. Kırmızıysa `xfail(strict=True)` ile commit'lenir, kök neden raporlanır; **düzeltme bu sürümde yok** — kök
+  nedene göre ayrı plan sürümü (tasarım + TL + denetmen; `always`'ın anlamı RM TL kararı).
+- **Yeşil kalırsa bulgu kapanmaz:** bulgu gerçek modelle (Qwen 14B) çıktı; senaryolu sahte model aracı yazıldığı için
+  çağırır, yani test yalnızca akışı ölçer. Rapor: "akış dışlandı, kalan olasılık model davranışı (boş ön aramayı görüp
+  araç çağırmama: talimat / ön arama iletisi)"; ölçüm ya da talimat kararı TL'ye. Yeşil test regresyon testi olarak
+  commit'lenir (akış korumasını sabitler).
 
 ### 2. Set tutarlılık testinin iki eksiği ve okunabilirlik (test-engineer)
 
@@ -31,9 +35,9 @@ iletisi) ya da akıştaki koruma (`undecided` / `RunState`) metni tutuyor olabil
 denetimine girer; `import re` modül başına; set dizini `run_eval.HERE`'den (ikinci kopya yok). Kırmızı: geçerli
 `__answer__` çifti bugün yanlış kırılır, bilinmeyen `args` anahtarı yeşil kalır — ikisi de bellekte bozmayla gösterilir.
 
-### 3. Test sırası bağımlılığı (test-engineer)
+### 3. Test sırası bağımlılığı (agent-engineer; danışılan test-engineer)
 
-`tests/modules/harness/conftest.py` autouse `_no_time_note` (run_graph.HisarMiddleware'i `now=None` ile sarar),
+`backend/tests/modules/harness/conftest.py` autouse `_no_time_note` (run_graph.HisarMiddleware'i `now=None` ile sarar),
 dosyalar komut satırında farklı dizinlerden karışık sırayla verilince bazı testlere bağlanmıyor (tanı:
 test-engineer, SA). Hedef: hedefli koşu sırası ne olursa olsun `tests/modules/harness` testleri aynı sonucu verir.
 Yol test-engineer'ın: kök nedeni doğrula (pytest davranışı mı, conftest kapsamı mı); çözüm saat notunu kapatmayı
@@ -43,10 +47,17 @@ tests/modules/harness/test_agent_runner.py` (bugün 11 kırık) ve doğal sıra 
 
 ### 4. `run_eval.py` 400 satır sınırına (ai-quality)
 
-`evals/patterns/run_eval.py` 465 satır (SA öncesi 466; §4 sınırı 400). Bölme: yol seçimi ve çağrı `run_eval.py`'de
-kalır; ortak yardımcılar (ör. `Score`, `score`, `respond`, `Meter`, rapor yazımı) kök dizinde kütüphane dosyasına
-(`evals/patterns_core.py` gibi; kökte `main` gerekmez, `print` yok — SA sürüm 6 emsali). Davranış aynen; `run_eval.py`
-< 400, yeni dosya < 400. Aynı commit'te `evals/team_bench.py` `_chief_root`'un kullanılmayan `collections`
+`evals/patterns/run_eval.py` 465 satır (SA öncesi 466; §4 sınırı 400). **Kural: yalnızca `run_eval.py` dışında
+tüketicisi olmayan adlar taşınır; yeniden ihraç (geriye dönük import) yok (§1.1).** Dış tüketicisi olan adlar
+`run_eval.py`'de kalır: `score`, `respond`, `Meter`, `Bench`, `leaked_hint`, `diagnosis`, `ANSWER`, `TOOLS`
+(`backend/tests/test_eval_patterns.py`), `EvalSettings`, `LIMITS`, `REPORTS`, `TOOLS`, `INPUT_CAP`, `OUTPUT_CAP`
+(`evals/patterns/run_{memory,skills,tool_design,fabrication,retrieval}.py`), `fold`
+(`evals/retrieval_scoring.py`), `HERE` (adım 2), modül adı (`backend/tests/test_eval_retrieval.py:49`). Taşınabilecekler
+yalnızca `run_eval.py` içinde kullanılan yardımcılar (rapor yazımı, uzun görev / uzun sohbet koşucuları gibi) — kök
+dizinde kütüphane dosyasına (`evals/<ad>.py`; `main` ve `print` yok, SA sürüm 6 emsali; bileşen katmanı import kuralı
+`tests/test_architecture.py`). ai-quality kod yazmadan önce taşınacak adların listesini ve her birinin `git grep`
+tüketici sonucunu yöneticiye verir; bu kuralla 400'ün altına inilemiyorsa durur, plan sürümü gelir. Davranış aynen;
+`run_eval.py` < 400, yeni dosya < 400. Tüketici dosyalar değişmez (adım 4 `test_eval_patterns.py`'ye dokunmaz). Aynı commit'te `evals/team_bench.py` `_chief_root`'un kullanılmayan `collections`
 parametresi (teslim önerisi): `ROOTS` imzası iki köke uygun biçimde sadeleşir.
 
 ### 5. Alt asistana giden sorunun ölçümde tam okunması (ai-quality)
@@ -54,7 +65,12 @@ parametresi (teslim önerisi): `ROOTS` imzası iki köke uygun biçimde sadeleş
 `DelegateTool` adıma soruyu `question[:200]` ile yazar (`harness_tools.py:108`; izde gösterim için — ürün davranışı
 değişmez). Ölçümün `questions` kuralı adım argümanından okuduğu için 200 karakterden sonraki varlık yanlışlıkla
 "yok" sayılabilir. Çözüm ölçüm tarafında: `team_eval` sayaç taşıyıcısı (`Inflight`) alt koşunun model isteğinden
-kullanıcı iletisini (soru) tam okur; `delegations` önce onu, yoksa adım argümanını kullanır. Ürün kodu değişmez.
+kullanıcı iletisini (soru) tam okur ve isteği sistem iletisindeki talimat başından **uzman adına** eşler
+(`team_marks` bugün yalnızca derinliğe eşliyor; slug eşlemesi eklenir); `delegations` önce bu tam soruyu, yoksa adım
+argümanını kullanır. Gerekirse `run_eval.py` (`team_scenario` çağrısı) dosya listesine girer. Ürün kodu değişmez.
+
+**Kalıcı test (5b, test-engineer):** yeni kök test `backend/tests/test_team_eval.py` (modelsiz): 200 karakteri aşan
+soruda beklenen varlık bulunur; alt koşu isteği yoksa adım argümanına geri dönülür; talimat başı doğru uzmana eşlenir.
 
 ### 6. Makefile yardım satırı (devops)
 
@@ -73,15 +89,16 @@ Yok. İş 1'in düzeltmesi RM (arama kipi) TL kararına dokunursa sürüm 2'de T
 
 | Adım | İş | Dosyalar | Sahip |
 |---|---|---|---|
-| 1a | `always` + boş ön arama kusur testi (kırmızı → tanı raporu; düzeltme yok) | `backend/tests/modules/harness/test_retrieval_router.py` ya da yeni `test_always_prefetch.py` | agent-engineer |
+| 1a | `always` + boş ön arama akış testi (kırmızı → xfail + tanı; yeşil → regresyon testi + "model davranışı" raporu; düzeltme yok) | `backend/tests/modules/harness/test_always_prefetch.py` (yeni) | agent-engineer |
 | 2 | Set testi eksikleri | `backend/tests/test_eval_patterns.py` | test-engineer |
-| 3 | Test sırası bağımlılığı | `backend/tests/modules/harness/conftest.py` ve gerekirse saat notunu kapatan testler (`tests/modules/harness/*`) | test-engineer |
-| 4 | `run_eval.py` bölme, `_chief_root` | `evals/patterns/run_eval.py`, yeni `evals/<ad>.py` (kök kütüphane), `evals/team_bench.py` | ai-quality |
-| 5 | Sorunun tam okunması | `evals/team_eval.py`, `evals/team_bench.py` | ai-quality |
+| 3 | Test sırası bağımlılığı | `backend/tests/modules/harness/conftest.py` ve gerekirse saat notunu kapatan testler (`backend/tests/modules/harness/*`) | agent-engineer (danışılan test-engineer) |
+| 4 | `run_eval.py` bölme (yalnızca dış tüketicisi olmayan adlar), `_chief_root` | `evals/patterns/run_eval.py`, yeni `evals/<ad>.py` (kök kütüphane), `evals/team_bench.py` | ai-quality |
+| 5 | Sorunun tam okunması | `evals/team_eval.py`, `evals/team_bench.py`, gerekirse `evals/patterns/run_eval.py` | ai-quality |
+| 5b | Kalıcı test | `backend/tests/test_team_eval.py` (yeni) | test-engineer |
 | 6 | Makefile yardımı | `infra/Makefile` | devops |
 
-Kodu sahip ajan yazar; yönetici commit'ler. Sıra: 1a, 2, 3, 6 bağımsız (paralel); 4 → 5 aynı dosyalar (zincir, 4
-commit'i 5'ten önce). Her adım ayrı commit, hedefli test; hat sonunda reviewer, backend tam koşusu, teslim kapısı,
+Kodu sahip ajan yazar; yönetici commit'ler. Sıra: 1a, 2, 6 bağımsız (paralel); 3, 1a'dan sonra (aynı dizin; ileti
+sırası beklentisi uyumlu); 4 → 5 → 5b (aynı dosyalar / tüketici). Adım 2 ile 4 aynı dosyaya dokunmaz. Her adım ayrı commit, hedefli test; hat sonunda reviewer, backend tam koşusu, teslim kapısı,
 PR (TL isteyince). Göç, kısıt, dağıtım etkisi yok.
 
 ## Testler
@@ -90,8 +107,9 @@ PR (TL isteyince). Göç, kısıt, dağıtım etkisi yok.
   düzeltmesi xfail'i kaldırır.
 - 2: bozma ile iki durum (gözcü, `args`) bellekte gösterilir; mevcut set yeşil.
 - 3: karışık sıra ve doğal sıra yeşil; `tests/modules/harness` tam yeşil.
-- 4–5: `tests/test_evals_import.py`, `tests/test_eval_patterns.py`, `tests/test_eval_retrieval.py`, `tests/test_logging.py`;
-  sahte model doğrulaması (SA'daki `scratchpad/fake_sa.py` deseni) — 200 karakteri aşan soruda beklenen varlık bulunur.
+- 4–5: `tests/test_evals_import.py`, `tests/test_eval_patterns.py`, `tests/test_eval_retrieval.py`, `tests/test_logging.py`
+  (tüketiciler değişmeden yeşil).
+- 5b: `tests/test_team_eval.py` (kalıcı, modelsiz).
 - 6: `make help | grep eval-patterns`.
 
 ## TL kararları / soruları (öneriyle)
@@ -101,4 +119,4 @@ PR (TL isteyince). Göç, kısıt, dağıtım etkisi yok.
 
 ## Sürüm notu
 
-Sürüm 1: ilk plan.
+Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (adım 3 agent-engineer), 2 (1a beklentileri, yeşilde kapanmaz), 3 (adım 4 tüketici kuralı, yeniden ihraç yok), 4 (5b kalıcı test).
