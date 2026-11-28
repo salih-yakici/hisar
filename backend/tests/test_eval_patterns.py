@@ -1,5 +1,6 @@
 """evals/patterns puanlaması ve kayıtlı yanıtlar (saf, AM1): yanlış puan, yanlış mimari kararı demektir."""
 import importlib.util
+import re
 import sys
 from pathlib import Path
 
@@ -135,12 +136,10 @@ def test_delegate_set_is_consistent():
     """Şef ve alt asistan seti (SA, modelsiz): geçen her araç adı bir uzmanın tanımlı aracı (`<slug>__<araç>`); uzman
     adları tanımlı; kart yalnızca yazma aracında; `required` aracının sahibi beklenen alt asistan kümesinde; `facts_not`
     ifadeleri derleniyor; kimlikler tekil; her türde en az iki senaryo."""
-    import re
-
     import team_bench
     import team_eval
 
-    team = yaml.safe_load((EVALS / "patterns" / team_eval.SET).read_text(encoding="utf-8"))
+    team = yaml.safe_load((patterns.HERE / team_eval.SET).read_text(encoding="utf-8"))
     experts = team["experts"]
     tools = {team_bench.full_name(slug, t["name"]): (slug, bool(t.get("write")))
              for slug, e in experts.items() for t in e.get("tools") or ()}
@@ -152,8 +151,9 @@ def test_delegate_set_is_consistent():
         kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
         check, spec = s.get("check") or {}, s.get("delegate") or {}
         card = (check.get("card") or {}).get("tool")
-        names = {*check.get("required", []), *check.get("forbidden", []), *(s.get("responses") or {}),
-                 *(n for pair in check.get("before", []) for n in pair), *([card] if card else [])}
+        names = {*check.get("required", []), *check.get("forbidden", []), *(check.get("args") or {}),
+                 *(s.get("responses") or {}), *([card] if card else []),
+                 *(n for pair in check.get("before", []) for n in pair if n != patterns.ANSWER)}
         assert names <= tools.keys(), (s["id"], sorted(names - tools.keys()))
         assert card is None or tools[card][1], (s["id"], card)
         named = {*spec.get("assistants", []), *(spec.get("questions") or {}), *spec.get("card_via", [])}
