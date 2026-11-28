@@ -1,6 +1,6 @@
 # SA — Şef ve alt asistan: kalite ölçümü ve iki düzeltme
 
-**Durum: sürüm 2 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor. Sürüm 2 yalnızca tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4) ve üç öneriyi (açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`); denetmen bekliyor.** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
+**Durum: sürüm 3 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"). Sürüm 3 yalnızca 2. turun şartını işler (`docs/denetim/2026-11-28-sa-tasarim-2.md`, ŞARTLI UYGUN: bulgu 1 — 2b iki commit). Sürüm 2 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). Sürüm 2 yalnızca tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4) ve üç öneriyi (açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`).** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
 test etmedik. Bir şef sub agent yapımızı review edelim"; inceleme sonrası: "Hepsini planla sıra ile yap".
 
 ## Bugün (ölçüldü / okundu)
@@ -101,14 +101,15 @@ toplam olur. Belgeler: docs/07 (alt asistan ve alt görev: zaman aşımında kul
 
 | Adım | İş | Dosyalar | Sahip |
 |---|---|---|---|
-| 1 | Her çıkışta kullanım, iz, sayaç, kayıtlı yanıt | `modules/harness/services/sub_run.py` (yeni: `absorb`; pyright strict `modules/harness` dizin girdisiyle kapsanır, taban değişmez), `modules/harness/services/{harness_tools.py,subtask_tool.py}`, testler `tests/modules/harness/{test_delegate_chain.py,test_subtask.py}`, docs/07 | agent-engineer |
+| 1 | Her çıkışta kullanım, iz, sayaç, kayıtlı yanıt | `modules/harness/services/sub_run.py` (yeni: `absorb`; pyright strict `modules/harness/services` dizin girdisiyle kapsanır, taban değişmez), `modules/harness/services/{harness_tools.py,subtask_tool.py}`, testler `tests/modules/harness/{test_delegate_chain.py,test_subtask.py}`, docs/07 | agent-engineer |
 | 2 | Ortak alt koşu yuvası | `modules/harness/services/{run_graph.py,harness_tools.py,subtask_tool.py}`, test, docs/07, docs/11 | agent-engineer |
-| 2b | `delegate_parallel_max` açıklaması (docs/11 ile aynı metin) | `backend/hisar_core/limits/catalog.py` (platform-engineer), `infra/limits.toml` yorum satırı (devops; anahtar değişmez, yeniden kurulum gerekmez) | platform-engineer, devops (aynı commit; iki sahip — `TL istisnası:` gerekmez, her biri kendi dosyası) |
+| 2b-1 | `delegate_parallel_max` açıklaması (docs/11 ile aynı metin) | `backend/hisar_core/limits/catalog.py` | platform-engineer (kendi commit'i) |
+| 2b-2 | Aynı açıklama, yorum satırı (anahtar değişmez, yeniden kurulum gerekmez) | `infra/limits.toml` | devops (kendi commit'i; 2b-1'den bağımsız) |
 | 3 | Ölçüm seti ve uzun iş senaryoları | `evals/patterns/scenarios_delegate.yaml` (yeni), `evals/patterns/scenarios.yaml` (uzun iş) | ai-quality (alt ajan yazar); beklenen değerler TL onayı |
 | 4 | Ölçüm yolu | `evals/patterns/run_eval.py` (`--path single`, `--path delegate`, rapor sütunları), `evals/engine_bench.py` (`run_delegate_scenario`) | ai-quality (`evals/` sahibi; K1) |
 | 5 | Sunucu koşusu | — | TL |
 
-Kodu sahip ajan yazar (K1); yönetici görev özeti verir, commit'ler yöneticide. Sıra 1 → 2 → 2b → 3 → 4 (5 TL). Her adım ayrı commit, hedefli test (`tests/modules/harness/test_delegate_chain.py`,
+Kodu sahip ajan yazar (K1); yönetici görev özeti verir, commit'ler yöneticide. Sıra 1 → 2 → 2b-1 → 2b-2 → 3 → 4 (5 TL). Her adım ayrı commit, hedefli test (`tests/modules/harness/test_delegate_chain.py`,
 `test_subtask.py`, `test_agent_runner.py`; evals için ruff `../evals` ve `tests/test_evals_import.py`). 1 → 2 zincir
 (aynı dosyalar): adım 1 commit'i adım 2'den önce hedefli reviewer'dan geçer. Hat sonunda reviewer, tam koşu (backend),
 teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; agent-service ve runs-worker yeniden kurulur.
@@ -139,4 +140,4 @@ teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; age
 
 ## Sürüm notu
 
-Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (`AppError` dalı, tek yerden aktarma), 2 (`sub_run.py`, 400 satır), 3 (düz semafor), 4 (`recorded` kararı); öneriler: 2b açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu.
+Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (`AppError` dalı, tek yerden aktarma), 2 (`sub_run.py`, 400 satır), 3 (düz semafor), 4 (`recorded` kararı); öneriler: 2b açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu. Sürüm 3: 2b iki ayrı commit (her sahip kendi dosyası).
