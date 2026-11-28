@@ -95,7 +95,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `delegates_per_assistant` | tenant | 3 | Asistan başına alt asistan (`validation_error`) | **H7 — uygulanıyor** |
 | `delegate_timeout_s` | tenant | 180 | Alt asistan çağrısının toplam süresi; aşınca araç zaman aşımı; zincirde üstün kalan süresiyle sınırlı | **H7 — uygulanıyor** |
 | `delegate_depth_max` | tenant | 2 | Alt asistan zinciri derinliği (platform tavanı 2; 1 = alt asistanın alt asistanı yok; ADR-054) | **H14 — uygulanıyor** |
-| `delegate_parallel_max` | tenant | 3 | Aynı turda aynı anda koşan alt asistan; kiracı kapısı doluysa sırayla | **H14 — uygulanıyor** |
+| `delegate_parallel_max` | tenant | 3 | Aynı turda aynı anda koşan alt asistan ve alt görev (toplam; koşunun kendi yuvası, kiracı kapısından yer almaz); yer yoksa sırayla | **H14 — uygulanıyor** |
 | `mcp_per_assistant` | tenant | 25 | Asistan başına bağlı sistem (`validation_error`); eski sabit 5'in yerine (ADR-048) | **H8 — uygulanıyor** |
 | `tools_selected_per_run` | tenant | 8 | Anlamsal seçimle modele verilen bağlı sistem aracı; `arac_ara` ile çalıştırmada artabilir | **H8 — uygulanıyor** |
 | `tool_select_min_score` | tenant | 30 | Seçim eşiği (kosinüs benzerliği, yüzde) | **H8 — uygulanıyor** |

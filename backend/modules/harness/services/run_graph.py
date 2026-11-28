@@ -2,6 +2,7 @@
 kapatma. Hazırlık `run_prepare.py`'de, kesintili çalıştırma ve bitiş `run_resume.py`'de."""
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import Awaitable, Callable
 from functools import partial
@@ -74,7 +75,11 @@ class RunGraph:
                                      fallback=r.model.model_copy(update={"model_name": fallback_name})
                                      if fallback_name else None, on_event=partial(trace_event, r.result),
                                      proposed=lambda: r.result.pending_action is not None, now=r.now)
-        tools = self.tools(r)
+        # Koşunun alt koşu yuvası: alt asistan ve alt görev aynı semaforu paylaşır (toplam delegate_parallel_max);
+        # kurumun kapısından yer almaz (ADR-087). Alt asistanın kendi alt koşuları kendi seviyesinde.
+        slots = asyncio.Semaphore(max(1, await self._limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX))) if (
+            r.delegates or r.subtasks) else None
+        tools = self.tools(r, slots)
         layers = tool_layers(r.tool_run, lambda name: hisar_tool(tool_schema(tools[name]),
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
@@ -99,7 +104,7 @@ class RunGraph:
                 config.setdefault("metadata", {})[SEALED_KEY] = True
         return agent, config
 
-    def tools(self, r: RunState) -> dict[str, Any]:
+    def tools(self, r: RunState, slots: asyncio.Semaphore | None) -> dict[str, Any]:
         """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""
         ctx, sub, durable = r.ctx, r.sub, r.sub.resuming or r.resumed or r.recovered
         hidden = [{"type": "function", "function": {
@@ -107,16 +112,16 @@ class RunGraph:
             for n, b in r.spare.items()]
         tools = {x["function"]["name"]: hisar_tool(x, execute_tool(r.toolbox, x["function"]["name"]))
                  for x in r.tool_schemas + hidden}
-        if r.delegates:
+        if r.delegates and slots is not None:
             tools[DELEGATE_TOOL] = delegate_tool(tool_schema(tools[DELEGATE_TOOL]), DelegateTool(
                 ctx, r.tool_run, r.delegates, self._resolver, self._limits, self._run,
                 r.saver is not None or (sub.depth > 0 and r.thread is not None), sub.depth, sub.chain, sub.deadline,
-                durable))
-        if r.subtasks:
+                slots, durable))
+        if r.subtasks and slots is not None:
             tools[SUB_TASK_TOOL] = delegate_tool(tool_schema(tools[SUB_TASK_TOOL]), SubTaskTool(
                 ctx, r.tool_run, r.collections, self._resolver, self._limits, self._run,
                 r.saver is not None, sub.chain, sub.deadline, durable,
-                SharedSessions(r.code, r.own_browser)), subtask=True)
+                SharedSessions(r.code, r.own_browser), slots), subtask=True)
         if r.spare:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
         if r.long_memory is not None:

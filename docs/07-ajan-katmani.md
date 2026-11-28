@@ -63,7 +63,7 @@ sınırlı; hata modele "araç başarısız" olarak döner, döngü sürer. Kira
 sıraya girer (ilk gelen ilk girer; Redis'te bekleyen kümesi + yaşam sinyali, sessiz bekleyen düşer); akışta
 `queued` olayı, sohbet `agent_queue_wait_s`, arka plan / görev `agent_queue_wait_background_s` bekler, sonra
 `agent_busy`. Akışta kapıya akışın içinde girilir (akış başlamazsa yer tutulmaz). Alt görev ve alt asistan kapıdan
-yer almaz: kökün payından, koşu başına `delegate_parallel_max`. Metrik `hisar_agent_queue_total`,
+yer almaz: kökün payından, koşu başına `delegate_parallel_max` (alt asistan ve alt görev toplamı, tek semafor). Metrik `hisar_agent_queue_total`,
 `hisar_agent_queue_wait_seconds`. **Kira (DZ3 A2, ANAYASA §5):** her giriş kimlikli kısa bir kiradır
 (`domain/gate.py`: `LEASE_S` 60 sn, yaşam sinyali `HEARTBEAT_S` 15 sn); koşu sürdükçe `GateLease`
 (`services/gate_lease.py`) kirayı tazeler, en çok kısıtlardan hesaplanan en uzun koşu kadar
@@ -361,8 +361,9 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Sonuç:** `response_format` (`SubTaskResult`: `summary`, `findings`, `files`, `status`); doldurulmazsa metin özet.
   Alt görev zaman aşımına ya da hataya düşse de harcadığı kullanım, adımları (`steps[]`) ve kayıt kipindeki okumaları
   köke yazılır (`services/sub_run.py`); kök kullanımı ve `run_token_budget` / çağrı sayacı eksik kalmaz.
-- **Sınırlar:** `subtasks_per_run`, `run_token_budget` varsayılan sınırsız, kurum Ayarlar'dan koyar; paralellik kurum
-  kapısından.
+- **Sınırlar:** `subtasks_per_run`, `run_token_budget` varsayılan sınırsız, kurum Ayarlar'dan koyar; paralellik koşunun
+  ortak alt koşu yuvasından: aynı turda aynı anda en çok `delegate_parallel_max` alt görev ve alt asistan (toplam; tek
+  `asyncio.Semaphore`, `RunGraph.graph` kurar). Alt asistanın kendi alt koşuları kendi seviyesinde sayılır.
 - **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) koşu toplamıdır: alt görev
   kalan hakkı alır, hak bitince yeni alt görev reddedilir; tur sınırından farklı olarak paralel çağrıları da sayar.
 - **Araç başına sınır:** `agent_calls_per_tool` aynı aracın döngüye girmesini tur sınırından önce keser. Tur sınırında
@@ -388,8 +389,8 @@ görevde kademe 3–4 sorulmaz.
   uyarısı `delegate_narrower_access`), yayın sürümü (test ortamında test etiketi). H14 (ADR-054): zincir `delegate_depth_max`'a (≤ 2)
   kadar, zincirdeki asistan verilmez; yazma alt asistanın kendi ayarıyla — öneri kökün onay kaydına (`ApprovalScope`:
   kök thread, kök asistan, önekli çağrı), alt çalıştırma `uuid5(thread, çağrı)` thread'inde durur, üst de durur;
-  devamda alt thread bulunursa karar ilk `interrupt`'tan gelir. Paralel çağrılar `delegate_parallel_max` semaforu ve
-  kiracı kapısıyla (yer yoksa sırayla); süre `delegate_timeout_s` ile üstün kalan süresinin küçüğü. Cevabın atıf numaraları kaynak adlarına çevrilir; kullanım üste eklenir;
+  devamda alt thread bulunursa karar ilk `interrupt`'tan gelir. Paralel çağrılar koşunun ortak alt koşu yuvasıyla:
+  aynı turda aynı anda en çok `delegate_parallel_max` alt asistan ve alt görev (toplam; yer yoksa sırayla); süre `delegate_timeout_s` ile üstün kalan süresinin küçüğü. Cevabın atıf numaraları kaynak adlarına çevrilir; kullanım üste eklenir;
   adım `assistant:<ad>`, alt adımlar `steps[]`. Zaman aşımı ya da hatada da (onay ve başarıdaki gibi) alt asistanın
   harcadığı kullanım, alt adımları ve kayıt kipindeki okumaları köke yazılır.
 - **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.

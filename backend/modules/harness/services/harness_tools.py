@@ -95,18 +95,14 @@ class DelegateTool:
     depth: int
     chain: tuple[str, ...]
     deadline: float | None
+    # Koşunun alt koşu yuvası, alt görevle ortak (`RunGraph.graph`): kurumun kapısından yer almaz (ADR-087)
+    slots: asyncio.Semaphore
     resuming: bool = False                      # kök kullanıcının kararıyla sürüyor
-
-    def __post_init__(self) -> None:
-        # Alt asistanlar kurumun kapısından yer almaz (ADR-087): kökün payından, koşu başına delegate_parallel_max
-        self._slots: asyncio.Semaphore | None = None
 
     async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         caller, tenant, assistant = ctx.caller, ctx.caller.tenant_id, run.assistant
         started = time.monotonic()
-        if self._slots is None:
-            self._slots = asyncio.Semaphore(max(1, await self.limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX)))
         slug, question = str(args.get("assistant", "")).strip(), str(args.get("question", "")).strip()[:4000]
         step_name = f"assistant:{slug}"
         shown = {"assistant": slug} if caller.is_embed else {"assistant": slug, "question": question[:200]}
@@ -129,7 +125,7 @@ class DelegateTool:
                     limit = max(1.0, min(limit, self.deadline - time.monotonic()))
                 sub_scope = ApprovalScope(approvals.thread, f"{approvals.prefix}{call_id}/", approvals.slug,
                                           approvals.claimed) if self.pausable else None
-                async with self._slots:
+                async with self.slots:
                     sub = await asyncio.wait_for(self.sub_run(
                         replace(ctx, caller=sub_caller), sub_assistant,
                         [{"role": "user", "content": question}], sub_collections, None,

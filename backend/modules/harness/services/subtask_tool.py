@@ -83,10 +83,9 @@ class SubTaskTool:
     deadline: float | None
     resuming: bool
     shared: SharedSessions
+    slots: asyncio.Semaphore                    # koşunun alt koşu yuvası, alt asistanla ortak (ADR-087)
 
     def __post_init__(self) -> None:
-        # Alt görevler kurumun kapısından yer almaz (ADR-087): kökün payından, koşu başına delegate_parallel_max
-        self._slots: asyncio.Semaphore | None = None
         self._started = 0
 
     def _calls_used(self) -> int:
@@ -109,8 +108,6 @@ class SubTaskTool:
     async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         tenant, assistant, started = ctx.caller.tenant_id, run.assistant, time.monotonic()
-        if self._slots is None:
-            self._slots = asyncio.Semaphore(max(1, await self.limits.get(tenant, Limit.DELEGATE_PARALLEL_MAX)))
         slug, task = str(args.get("skill", "")).strip() or GENERAL, str(args.get("task", "")).strip()[:TASK_MAX]
         expected = str(args.get("expected_output", "")).strip()[:1000]
         skill = next((k for k in assistant.skills if k.slug == slug), None)
@@ -140,7 +137,7 @@ class SubTaskTool:
                 content = task + (f"\n\nBeklenen çıktı: {expected}" if expected else "")
                 calls = await self.limits.get(tenant, Limit.AGENT_TOOL_CALLS_PER_RUN)
                 calls_left = max(1, calls - self._calls_used()) if calls else None
-                async with self._slots:
+                async with self.slots:
                     sub = await asyncio.wait_for(self.sub_run(
                         ctx, scoped, [{"role": "user", "content": content}], self.collections, None,
                         write=write, sub=SubRun(

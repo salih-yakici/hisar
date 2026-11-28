@@ -226,3 +226,38 @@ async def test_record_mode_keeps_live_reads_of_timed_out_delegate():
     assert out.body["metadata"]["steps"][0]["error"] == "timeout"
     (rec,) = out.body["metadata"]["recorded"]
     assert rec["tool"] == "searchJiraIssuesUsingJql" and rec["response"] == "SCRUM-12 oluşturuldu"
+
+
+class OverlapModel(ScriptedModel):
+    """Her çağrı biraz bekler ve aynı anda kaç çağrının sürdüğünü sayar (alt koşular yalnızca model çağırır)."""
+
+    def __init__(self, *messages):
+        super().__init__(*messages)
+        self.active = self.peak = 0
+
+    async def complete(self, caller, body):
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await asyncio.sleep(0.05)
+            return await super().complete(caller, body)
+        finally:
+            self.active -= 1
+
+
+async def test_delegates_and_subtasks_share_one_slot_per_run():
+    """Alt asistan ve alt görev koşunun tek yuvasını paylaşır: delegate_parallel_max=1 → aynı anda tek alt koşu."""
+    calls = [("p1", "ask_assistant", {"assistant": "okuyucu", "question": "x"}),
+             ("p2", "ask_assistant", {"assistant": "okuyucu", "question": "y"}),
+             ("t1", "sub_task", {"skill": "general", "task": "z"})]
+    three = {"role": "assistant", "content": None, "tool_calls": [
+        {"id": cid, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+        for cid, name, args in calls]}
+    model = OverlapModel(three, answer("B1"), answer("B2"), answer("T"), answer("A"))
+    limits = Limits(mcp_action_ttl_s=900, delegates_per_assistant=3, delegate_timeout_s=60, delegate_parallel_max=1)
+    out = await runner(model, reader_store(), Pending(), InMemorySaver(), limits=limits).handle(
+        PORTAL, ask("x", model="assistant:yonetici"))
+    steps = out.body["metadata"]["steps"]
+    assert sorted(s["tool"] for s in steps) == ["assistant:okuyucu", "assistant:okuyucu", "sub_task:general"]
+    assert all(s["ok"] for s in steps)
+    assert model.peak == 1                                                # iki araç ayrı semaforla 2 olurdu
