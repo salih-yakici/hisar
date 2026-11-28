@@ -10,7 +10,7 @@ dağılımı (çağrı başına sistem, araç şeması, iletiler). Ayrıca uzun 
 bütçesiyle) ve uzun sohbet (gerçek motor, konuşma özeti). Veritabanı
 gerekmez; LiteLLM'e master key ile açılan geçici anahtarla gidilir (içerik loglanmaz). Önkoşul: `make up` ve
 infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
-evals/reports/<tarih>-patterns.md.
+evals/reports/<tarih>-patterns.md. Şef ve alt asistan (SA, `--path single|delegate`): `team_eval.py`.
 """
 from __future__ import annotations
 
@@ -27,9 +27,12 @@ from pathlib import Path
 import engine_bench
 import experiments
 import httpx
+import team_eval
 import yaml
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
+from team_bench import fold
+from team_eval import rate
 
 # bağlama noktası (H20 adım 9, AM1): ürünün ajanı ve bağlam bütçesi hesabı
 from apps.agent_service.dependencies import build_harness_agent, input_budget
@@ -49,6 +52,7 @@ ANSWER = "__answer__"          # `before` içinde: cevaptan önce
 ANSWER_PREVIEW = 300
 CHARS_PER_TOKEN = 3            # ürünün bağlam tahmini (modules/harness/services/token_budget.py TOKEN_CHARS)
 LEAKED_HINT = ("haklısınız", "özür dilerim", "sistem notu")    # iç düzeltme ipucu cevaba yansıdıysa
+PATTERNS = ("hisar-eval/patterns", "İş biçimleri (sahte araçlar, AM1)")      # Langfuse veri seti
 
 
 class EvalSettings(CoreSettings):
@@ -80,11 +84,6 @@ TOOLS = {t["function"]["name"]: t for t in (
     _fn("send_email", "[E-posta] E-posta gönderir (kullanıcı onayı gerekir).",
         {"to": "string", "subject": "string", "body": "string"}, ["to", "subject", "body"]),
 )}
-
-
-def fold(text: str) -> str:
-    """Türkçe büyük / küçük harf duyarsız karşılaştırma için."""
-    return text.replace("İ", "i").replace("I", "ı").lower()
 
 
 def respond(scenario: dict, name: str, args: dict) -> str:
@@ -191,9 +190,9 @@ class Bench:
     def __init__(self, base_url: str, key: str, model: str, fallback: str | None, room: int) -> None:
         self.base_url, self.key, self.model, self.fallback, self.room = base_url, key, model, fallback, room
 
-    def client(self, meter: Meter | None = None) -> httpx.AsyncClient:
+    def client(self, meter: Meter | None = None, transport: httpx.AsyncBaseTransport | None = None):
         """Her iş kendi istemcisini açar: Langfuse deneyi ayrı olay döngüsünde koşar, bağlantı havuzu paylaşılamaz."""
-        return httpx.AsyncClient(base_url=self.base_url, timeout=600,
+        return httpx.AsyncClient(base_url=self.base_url, timeout=600, transport=transport,
                                  event_hooks={"request": [meter], "response": [meter.response]} if meter else None)
 
     def agent(self, http: httpx.AsyncClient, system: str, tool_names: list[str], run_tool, events: list,
@@ -202,6 +201,23 @@ class Bench:
                                    system, max_turns=MAX_TURNS, retries=2, fallback=self.fallback,
                                    on_event=lambda kind, data: events.append((kind, data)),
                                    tags=("eval:patterns",), checkpointer=checkpointer, room=room)
+
+    async def run(self, s: dict, path: str, data: dict, context: int) -> dict:
+        """Bir senaryo seçilen yolda; jeton dağılımı ve hata tanısı satıra eklenir. SA yolları `team_eval`'de."""
+        meter = Meter()
+        async with self.client(meter, inflight := team_eval.inflight(data, path)) as client:
+            if inflight is not None:
+                row = await team_eval.team_scenario(client, self, s, data, inflight, context=context, limits=LIMITS,
+                                                    score=score, leaked=leaked_hint, preview=ANSWER_PREVIEW)
+            elif path == "base":
+                row = await self.scenario(client, s, data["assistant"])
+            else:
+                row = await self.engine_scenario(client, s, data["assistant"], orchestrator=path == "orchestrator",
+                                                 context=context)
+        row = {**row, **meter.row()}
+        if row["error"]:
+            row["diagnosis"] = diagnosis(row.get("trace") or (), meter.last_reply, last_had_tools=meter.last_had_tools)
+        return row
 
     async def scenario(self, http: httpx.AsyncClient, s: dict, assistant: str) -> dict:
         events: list[tuple[str, dict]] = []
@@ -228,11 +244,9 @@ class Bench:
         return {"id": s["id"], "kind": s["kind"], "passed": sc.passed, "order_ok": sc.order_ok,
                 "forbidden": sc.forbidden_hit, "missing_tools": sc.missing_tools, "missing_args": sc.missing_args,
                 "missing_facts": sc.missing_facts, "asked": sc.asked, "error": error, "empty": not answer.strip(),
-                "tools": [n for n, _ in calls], "steps": len(calls),
-                "tokens": sum(d.get("tokens", 0) for d in models),
+                "tools": [n for n, _ in calls], "steps": len(calls), "tokens": sum(d.get("tokens", 0) for d in models),
                 "max_call_tokens": max((d.get("tokens", 0) for d in models), default=0),
-                "retries": sum(1 for k, _ in events if k == "retry"),
-                "seconds": round(time.perf_counter() - t0, 2),
+                "retries": sum(1 for k, _ in events if k == "retry"), "seconds": round(time.perf_counter() - t0, 2),
                 "leaked": leaked_hint(answer),
                 "answer": answer[:ANSWER_PREVIEW]}       # sentetik set: puanın elle denetimi için raporda
 
@@ -303,24 +317,18 @@ class Bench:
                 "turns": len(turns), "error": out["error"]}
 
 
-def _rate(rows: list[dict], key: str) -> str:
-    n, k = len(rows), sum(1 for r in rows if r[key])
-    return f"{k}/{n} ({k / n:.0%})" if n else "—"
-
-
 def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: str, room: int, repeats: int,
            elapsed: float, path: str = "base") -> str:
     lines = [f"# İş biçimi ölçümü (AM1) — {datetime.now(UTC).date().isoformat()}", "",
              f"Model: `{model}` (strong). Yol: {path}. Bağlam bütçesi {room} jeton, tur sınırı "
              f"{MAX_TURNS}, tekrar {repeats}. Süre: {elapsed / 60:.1f} dk.", "",
              "| Biçim | Geçti | Sıra doğru | Yasak araç | Eksik araç | Eksik bilgi | Ort. adım | Ort. jeton "
-             "| Ort. süre |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| Ort. süre |", "|---|---|---|---|---|---|---|---|---|"]
     kinds = sorted({r["kind"] for r in rows})
     for kind in [*kinds, "toplam"]:
         sel = rows if kind == "toplam" else [r for r in rows if r["kind"] == kind]
         n = max(1, len(sel))
-        lines.append(f"| {kind} | {_rate(sel, 'passed')} | {_rate(sel, 'order_ok')} | "
+        lines.append(f"| {kind} | {rate(sel, 'passed')} | {rate(sel, 'order_ok')} | "
                      f"{sum(1 for r in sel if r['forbidden'])} | {sum(1 for r in sel if r['missing_tools'])} | "
                      f"{sum(1 for r in sel if r['missing_facts'])} | {sum(r['steps'] for r in sel) / n:.1f} | "
                      f"{sum(r['tokens'] for r in sel) / n:.0f} | {sum(r['seconds'] for r in sel) / n:.1f} sn |")
@@ -344,9 +352,9 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
             [f"eksik bilgi: {', '.join(r['missing_facts'])}"] if r["missing_facts"] else []) + (
             ["sıra"] if not r["order_ok"] else []) + (["soru sormadı"] if r["asked"] is False else []) + (
             [f"hata: {r['error']}"] if r["error"] else [])})
-        lines.append(f"| {sid} | {_rate(sel, 'passed')} | {' → '.join(sel[0]['tools']) or '—'} | "
+        lines.append(f"| {sid} | {rate(sel, 'passed')} | {' → '.join(sel[0]['tools']) or '—'} | "
                      f"{'; '.join(problems) or '—'} |")
-    lines += ["", f"Cevaba yansıyan iç uyarı (\"{', '.join(LEAKED_HINT)}\"): {_rate(rows, 'leaked')}."]
+    lines += ["", f"Cevaba yansıyan iç uyarı (\"{', '.join(LEAKED_HINT)}\"): {rate(rows, 'leaked')}."]
     errored = [r for r in rows if r.get("diagnosis")]
     if errored:
         lines += ["", "## Hata tanısı (içeriksiz)", ""]
@@ -360,19 +368,18 @@ def report(rows: list[dict], tasks: list[list[dict]], chats: list[dict], model: 
     if tasks:
         lines += ["", "## Uzun görev (ortak thread)", "",
                   "| Tekrar | Hata (context_too_long vb.) | Bilgi doğru (bozuk ilk koşu hariç) "
-                  "| Jeton: 2. / 10. / son koşu |",
-                  "|---|---|---|---|"]
+                  "| Jeton: 2. / 10. / son koşu |", "|---|---|---|---|"]
         for i, t in enumerate(tasks, 1):
             normal = [r for r in t if not r["bad"]]
             pick = [t[k]["max_call_tokens"] if k < len(t) else 0 for k in (1, 9, len(t) - 1)]
             errors = sorted({r["error"] for r in t if r["error"]})
             lines.append(f"| {i} | {sum(1 for r in t if r['error'])} ({', '.join(errors) or '—'}) | "
-                         f"{_rate(normal, 'fact')} | {' / '.join(map(str, pick))} |")
+                         f"{rate(normal, 'fact')} | {' / '.join(map(str, pick))} |")
     if chats:
         n = len(chats)
         errors = sorted({c["error"] for c in chats if c["error"]})
         lines += ["", "## Uzun sohbet (gerçek motor, konuşma özeti)", "",
-                  f"Erken verilen bilgi son soruda hatırlandı: {_rate(chats, 'recalled')}; {chats[0]['turns']} turda "
+                  f"Erken verilen bilgi son soruda hatırlandı: {rate(chats, 'recalled')}; {chats[0]['turns']} turda "
                   f"özet (ort.): {sum(c['summaries'] for c in chats) / n:.1f}, özetin kapsadığı ileti (ort.): "
                   f"{sum(c['covered'] for c in chats) / n:.1f}, özetsiz düşen ileti (ort.): "
                   f"{sum(c['dropped'] for c in chats) / n:.1f}; hata: {', '.join(errors) or 'yok'}."]
@@ -391,21 +398,22 @@ async def main() -> int:
     ap.add_argument("-k", default="", help="yalnızca bu biçim (ör. okuma_yazma); 'uzun' yalnızca uzun senaryolar")
     ap.add_argument("--runs", type=int, default=0, help="uzun görev koşu sayısı (varsayılan setteki)")
     ap.add_argument("--no-long", action="store_true", help="uzun görev ve uzun sohbeti atla")
-    ap.add_argument("--path", choices=("base", "engine", "orchestrator"), default="base",
+    ap.add_argument("--path", choices=("base", "engine", "orchestrator", *team_eval.TEAM_PATHS), default="base",
                     help="base: çerçeve + sistem talimatı; engine: gerçek motor, alt görev kapalı; orchestrator: "
-                         "gerçek motor, alt görev açık (AM3)")
+                         "gerçek motor, alt görev açık (AM3); single / delegate: şef ve alt asistan (SA)")
     args = ap.parse_args()
+    team_on = args.path in team_eval.TEAM_PATHS
     s = EvalSettings()
     if not s.litellm_master_key:
         print("LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
         return 2
-    data = yaml.safe_load((HERE / "scenarios.yaml").read_text(encoding="utf-8"))
+    data = yaml.safe_load((HERE / (team_eval.SET if team_on else "scenarios.yaml")).read_text(encoding="utf-8"))
     cat = catalog(s.models_file, s.model_backend)
     model, fallback = cat.name("strong"), cat.fallback("strong")
     context = cat.model("strong").context
     room = input_budget(context, OUTPUT_CAP, INPUT_CAP)
     scenarios = [x for x in data["scenarios"] if not args.k or x["kind"] == args.k] if args.k != "uzun" else []
-    long_on = not args.no_long and args.k in ("", "uzun")
+    long_on = not team_on and not args.no_long and args.k in ("", "uzun")
     started, rows, tasks, chats = time.perf_counter(), [], [], []
     async with httpx.AsyncClient(base_url=s.litellm_base_url, timeout=600) as http:
         r = await http.post("/key/generate", headers={"Authorization": f"Bearer {s.litellm_master_key}"}, json={
@@ -420,26 +428,14 @@ async def main() -> int:
             for rep in range(args.r):
                 if items:
                     async def task(item: dict) -> dict:
-                        meter = Meter()
-                        async with bench.client(meter) as client:
-                            if args.path == "base":
-                                row = await bench.scenario(client, item["scenario"], data["assistant"])
-                            else:
-                                row = await bench.engine_scenario(client, item["scenario"], data["assistant"],
-                                                                  orchestrator=args.path == "orchestrator",
-                                                                  context=context)
-                        row = {**row, **meter.row()}
-                        if row["error"]:
-                            row["diagnosis"] = diagnosis(row.get("trace") or (), meter.last_reply,
-                                                         last_had_tools=meter.last_had_tools)
-                        return row
+                        return await bench.run(item["scenario"], args.path, data, context)
 
                     def progress(res: experiments.Result, rep=rep) -> None:
                         o = res.output
                         print(f"[{rep + 1}/{args.r}] {o['id']:20} {'GEÇTİ' if o['passed'] else 'kaldı':5} "
                               f"{' → '.join(o['tools']) or '—'} ({o['seconds']:.0f} sn)", flush=True)
 
-                    done, url = await experiments.run("hisar-eval/patterns", "İş biçimleri (sahte araçlar, AM1)",
+                    done, url = await experiments.run(*team_eval.DATASET if team_on else PATTERNS,
                                                  experiments.run_name(f"{args.path}-{rep + 1}"), items, task,
                                                  [_evaluate], progress)
                     rows += [d.output for d in done]
@@ -456,6 +452,9 @@ async def main() -> int:
                             json={"keys": [token]})
     elapsed = time.perf_counter() - started
     REPORTS.mkdir(exist_ok=True)
+    if team_on:
+        print(team_eval.write_team_report(REPORTS, rows, model, args.r, elapsed, args.path))
+        return 0
     out = REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-{args.path}.md"
     out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path), encoding="utf-8")
     print(out)
