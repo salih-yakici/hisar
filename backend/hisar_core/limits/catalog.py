@@ -77,7 +77,9 @@ class Limit(StrEnum):
     DELEGATES_PER_ASSISTANT = "delegates_per_assistant"
     DELEGATE_TIMEOUT_S = "delegate_timeout_s"
     DELEGATE_DEPTH_MAX = "delegate_depth_max"             # ADR-054: alt asistan zinciri (en çok 2)
-    DELEGATE_PARALLEL_MAX = "delegate_parallel_max"       # ADR-054: aynı turda aynı anda koşan alt asistan
+    # ADR-054: Aynı turda aynı anda koşan alt asistan ve alt görev (toplam; koşunun kendi yuvası, kiracı kapısından
+    # yer almaz); yer yoksa sırayla
+    DELEGATE_PARALLEL_MAX = "delegate_parallel_max"
     # Ölçek: araç kataloğu ve seçimi, webhook (ADR-048)
     MCP_PER_ASSISTANT = "mcp_per_assistant"
     TOOLS_SELECTED_PER_RUN = "tools_selected_per_run"
