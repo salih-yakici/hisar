@@ -1,6 +1,6 @@
 # SA — Şef ve alt asistan: kalite ölçümü ve iki düzeltme
 
-**Durum: sürüm 1 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`); denetmen bekliyor.** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
+**Durum: sürüm 2 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor. Sürüm 2 yalnızca tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4) ve üç öneriyi (açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`); denetmen bekliyor.** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
 test etmedik. Bir şef sub agent yapımızı review edelim"; inceleme sonrası: "Hepsini planla sıra ile yap".
 
 ## Bugün (ölçüldü / okundu)
@@ -17,10 +17,12 @@ test etmedik. Bir şef sub agent yapımızı review edelim"; inceleme sonrası: 
 
 Kod okumasında iki kusur (çalıştırılarak doğrulanacak; adım 1'in ilk testi kırmızıyla başlar):
 
-1. **Zaman aşımında kullanım ve iz kaybı.** Alt koşunun biriken sonucu `SubRun.result` (`child`) üzerinden yazılır
-   (`engine.py` `RunState(... sub.result ...)`). `DelegateTool` ve `SubTaskTool` `child.usage`'ı yalnızca onay
-   (`GraphInterrupt`) dalında köke ekler; `TimeoutError` dalında (`harness_tools.py:155`, `subtask_tool.py:167`)
-   eklemez, adımın `children`'ı da boş kalır. Sonuç: koşu kaydının kullanımı eksik, `run_token_budget` ve
+1. **Zaman aşımında ve hatada kullanım ve iz kaybı.** Alt koşunun biriken sonucu `SubRun.result` (`child`) üzerinden
+   yazılır (`engine.py` `RunState(... sub.result ...)`). `DelegateTool` ve `SubTaskTool` `child.usage`'ı yalnızca başarı
+   ve onay (`GraphInterrupt`) dallarında köke ekler; `TimeoutError` dalında (`harness_tools.py:155`,
+   `subtask_tool.py:167`) ve `AppError` dalında (`harness_tools.py:157`, `subtask_tool.py:169` — alt koşu sonuna dek
+   çalışıp jeton harcadıktan sonra fırlatılan `EmptyAnswerError`, geçit hataları) eklemez, adımın `children`'ı da boş
+   kalır. Sonuç: koşu kaydının kullanımı eksik, `run_token_budget` ve
    `agent_tool_calls_per_run` denetimi (`SubTaskTool._refused`, `_calls_used`) eksik sayar, koşu izinde alt adımlar
    görünmez. LiteLLM harcaması doğru (geçitte); eksik olan bizim kaydımız.
 2. **Paralellik sınırı ikiye katlanabilir.** `delegate_parallel_max` "koşu başına" (docs/11, ADR-087) ama her iki araç
@@ -29,18 +31,25 @@ Kod okumasında iki kusur (çalıştırılarak doğrulanacak; adım 1'in ilk tes
 
 ## Tasarım
 
-### 1. Zaman aşımında kullanım, iz ve sayaç
+### 1. Her çıkışta kullanım, iz ve sayaç
 
-`TimeoutError` dalı onay dalıyla aynı kuralı izler: `child.usage` köke eklenir, adımın `children`'ı `child.steps`,
-`recorded` köke eklenir (alt asistan). Ortak yardımcı: `services/tool_middleware.py`'de `absorb(result, child)` (kullanım
-+ kayıtlı yanıt; onay, zaman aşımı ve başarı dallarında aynı çağrı — üç kopya tek yere). Davranış: modelin gördüğü
-araç sonucu aynı ("zamanında cevap vermedi / bitmedi"); değişen yalnızca kayıt ve sayaçlar.
+Alt koşunun biriktirdiği sonuç (`child`) **her çıkışta tek yerden** köke aktarılır: başarı, onay (`GraphInterrupt`),
+zaman aşımı, `AppError`. Yapı: `try` gövdesi yalnızca alt koşuyu çalıştırır; aktarma `finally`'de tek çağrı
+(`absorb(result, child)`), adımın `children`'ı her dalda `child.steps` (başarıda `sub is child`; `run_result.finish_answer`
+aynı nesneyi döner). Ortak yardımcı yeni dosyada: `modules/harness/services/sub_run.py` (`absorb`; `tool_middleware.py`
+bugün 393 satır, oraya eklenmez; `SubRun` taşınmaz — 13 kullanım yeri değişmesin). `absorb` = kullanım toplamı +
+kayıtlı yanıtlar (`recorded`).
+
+**Kayıtlı yanıt davranışı (açık karar):** bugün yalnızca alt asistanın başarı dalı `recorded`'ı köke ekler. Sürüm 2'de
+iki araçta ve bütün dallarda eklenir: değerlendirme kayıt kipinde (`hisar_record`, ADR-047; `run_result.py:76`) alt
+görevin ve yarıda kalan alt koşunun canlı okumaları da dışarı dönen `recorded` listesinde olur (bugün alt görevinkiler
+kayboluyor). Modelin gördüğü araç sonucu aynı ("zamanında cevap vermedi / bitmedi", "Araç başarısız: …").
 
 ### 2. Koşu başına ortak alt koşu yuvası
 
-`run_graph.tools()` bir `SubRunSlots` nesnesi kurar (tembel `asyncio.Semaphore`, sınır `delegate_parallel_max`, ilk
-çağrıda kurumdan okunur) ve `DelegateTool` ile `SubTaskTool`'a aynı nesneyi verir. Yer: `services/tool_middleware.py`
-(`SubRun` ile aynı dosya; iki aracın ortak bağımlılığı). Kapsam: bir koşu seviyesi — alt asistanın kendi alt koşuları
+`RunGraph.graph()` (zaten `async`, `run_graph.py:58`) `r.delegates or r.subtasks` iken `delegate_parallel_max`'ı bir kez
+okur ve düz bir `asyncio.Semaphore` kurar; `tools(r)` aynı semaforu `DelegateTool` ile `SubTaskTool`'a verir (iki aracın
+kendi tembel semaforu kalkar). Yeni sınıf yok. Kapsam: bir koşu seviyesi — alt asistanın kendi alt koşuları
 kendi seviyesinde (bugünkü davranış; zincir derinliği `delegate_depth_max` ≤ 2 ile sınırlı). docs/11 satırı
 "Aynı turda aynı anda koşan alt asistan ve alt görev (toplam)" olur.
 
@@ -48,7 +57,9 @@ kendi seviyesinde (bugünkü davranış; zincir derinliği `delegate_depth_max` 
 
 `evals/patterns/scenarios_delegate.yaml` (yeni). Sahte bağlı sistem ve sahte doküman parçalarıyla (dış istek yok, veri
 tabanı yok — `engine_bench.py` deseni). Üç uzman alt asistan (ör. İK, BT, hukuk; her birinin kendi sahte aracı ya da
-parçaları) ve bir şef. Senaryo türleri (her türde 2–3, toplam 12–15):
+parçaları) ve bir şef. **Uzman yalıtımı:** her uzmanın kendi bağlantı adı (`ik__`, `bt__`, `hukuk__`) ve kendi
+koleksiyonu; sahte `Directory` asistanın `mcp` bağlantılarına, sahte arama `collection_ids`'e göre süzer — her uzman
+yalnızca kendi araç ve parçalarını görür; `single` hepsini birlikte görür. Senaryo türleri (her türde 2–3, toplam 12–15):
 
 | Tür | Ne ölçülür | Puan (kurallı) |
 |---|---|---|
@@ -67,7 +78,7 @@ Ayrıca alt görev için **uzun iş** senaryoları (AM planının açık maddesi
 asistanda, `delegate` şef + uzman alt asistanlar. `evals/engine_bench.py`'ye `run_delegate_scenario` — `build_eval_runner`
 (`apps/agent_service/dependencies.py`, mevcut) `store` (`AssistantCatalog`) içine alt asistanları `StoredAssistant`
 olarak koyar; ürün kodu değişmez. Rapor: senaryo puanı, çağrılan alt asistanlar, alt koşu sayısı, jeton, süre (uçtan
-uca ve alt koşu başına). Rapor `evals/reports/<tarih>-sef-alt-asistan.md`.
+uca ve alt koşu başına), alt koşu derinliğine göre en yüksek eşzamanlılık (ADR-087 GPU tavanı notu). Rapor `evals/reports/<tarih>-sef-alt-asistan.md`.
 
 ### 5. Koşu (K3)
 
@@ -90,21 +101,24 @@ toplam olur. Belgeler: docs/07 (alt asistan ve alt görev: zaman aşımında kul
 
 | Adım | İş | Dosyalar | Sahip |
 |---|---|---|---|
-| 1 | Zaman aşımında kullanım, iz, sayaç | `modules/harness/services/{tool_middleware.py (absorb),harness_tools.py,subtask_tool.py}`, testler `tests/modules/harness/{test_delegate_chain.py,test_subtask.py}` (zaman aşımı: kök kullanımı alt koşunun biriken jetonunu içerir, adımın `children`'ı dolu, sonraki alt görev bütçe sınırını görür), docs/07 | agent-engineer |
-| 2 | Ortak alt koşu yuvası | `modules/harness/services/{tool_middleware.py (SubRunSlots),run_graph.py,harness_tools.py,subtask_tool.py}`, test (alt asistan + alt görev aynı turda, `delegate_parallel_max=1` → en çok bir alt koşu aynı anda; sayaçlı sahte alt koşu), docs/07, docs/11 | agent-engineer |
+| 1 | Her çıkışta kullanım, iz, sayaç, kayıtlı yanıt | `modules/harness/services/sub_run.py` (yeni: `absorb`; pyright strict `modules/harness` dizin girdisiyle kapsanır, taban değişmez), `modules/harness/services/{harness_tools.py,subtask_tool.py}`, testler `tests/modules/harness/{test_delegate_chain.py,test_subtask.py}`, docs/07 | agent-engineer |
+| 2 | Ortak alt koşu yuvası | `modules/harness/services/{run_graph.py,harness_tools.py,subtask_tool.py}`, test, docs/07, docs/11 | agent-engineer |
+| 2b | `delegate_parallel_max` açıklaması (docs/11 ile aynı metin) | `backend/hisar_core/limits/catalog.py` (platform-engineer), `infra/limits.toml` yorum satırı (devops; anahtar değişmez, yeniden kurulum gerekmez) | platform-engineer, devops (aynı commit; iki sahip — `TL istisnası:` gerekmez, her biri kendi dosyası) |
 | 3 | Ölçüm seti ve uzun iş senaryoları | `evals/patterns/scenarios_delegate.yaml` (yeni), `evals/patterns/scenarios.yaml` (uzun iş) | ai-quality (alt ajan yazar); beklenen değerler TL onayı |
 | 4 | Ölçüm yolu | `evals/patterns/run_eval.py` (`--path single`, `--path delegate`, rapor sütunları), `evals/engine_bench.py` (`run_delegate_scenario`) | ai-quality (`evals/` sahibi; K1) |
 | 5 | Sunucu koşusu | — | TL |
 
-Kodu sahip ajan yazar (K1); yönetici görev özeti verir, commit'ler yöneticide. Sıra 1 → 2 → 3 → 4 (5 TL). Her adım ayrı commit, hedefli test (`tests/modules/harness/test_delegate_chain.py`,
+Kodu sahip ajan yazar (K1); yönetici görev özeti verir, commit'ler yöneticide. Sıra 1 → 2 → 2b → 3 → 4 (5 TL). Her adım ayrı commit, hedefli test (`tests/modules/harness/test_delegate_chain.py`,
 `test_subtask.py`, `test_agent_runner.py`; evals için ruff `../evals` ve `tests/test_evals_import.py`). 1 → 2 zincir
 (aynı dosyalar): adım 1 commit'i adım 2'den önce hedefli reviewer'dan geçer. Hat sonunda reviewer, tam koşu (backend),
 teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; agent-service ve runs-worker yeniden kurulur.
 
 ## Testler
 
-- Adım 1: zaman aşımı testi önce kırmızı (bugünkü kodda kök kullanımı alt koşunun jetonunu içermez) — kusurun
-  varlığını ölçer; sonra yeşil. İki araç için ayrı test. Onay ve başarı dalları aynen yeşil kalır.
+- Adım 1: iki araç için ayrı ayrı, önce kırmızı (bugünkü kodda kök kullanımı alt koşunun jetonunu içermez):
+  (a) zaman aşımı, (b) `AppError` (`EmptyAnswerError`) — kök kullanımı alt koşunun biriken jetonunu içerir, adımın
+  `children`'ı dolu, sonraki alt görev `run_token_budget` sınırını görür; (c) kayıt kipinde (`hisar_record`) alt görevin
+  canlı okuması dönen `recorded`'da. Onay ve başarı dalları aynen yeşil.
 - Adım 2: aynı turda iki `ask_assistant` + bir `sub_task`, `delegate_parallel_max=1`: aynı anda en çok bir alt koşu
   (sayaçlı sahte), üçü de biter; ADR-087 testi (`test_parallel_delegates_run_from_the_roots_share_not_the_tenant_gate`)
   aynen yeşil.
@@ -125,4 +139,4 @@ teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; age
 
 ## Sürüm notu
 
-Sürüm 1: ilk plan.
+Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (`AppError` dalı, tek yerden aktarma), 2 (`sub_run.py`, 400 satır), 3 (düz semafor), 4 (`recorded` kararı); öneriler: 2b açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu.
