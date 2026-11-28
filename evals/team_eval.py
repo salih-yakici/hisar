@@ -3,21 +3,17 @@ rapor. Koşu `team_bench.run_delegate_scenario`; temel puan (`run_eval.score`) v
 
 Ek puanlar: uydurma olgu (`facts_not`), kökte onay kartı (`card`); yalnızca `delegate` yolunda çağrılan alt asistan
 kümesi (`assistants`), alt asistana giden sorunun bağlamı (`questions`), kartın zinciri (`card_via`).
-
-Set denetimi (modelsiz): `cd backend && PYTHONPATH=.:../evals uv run python ../evals/patterns/team_eval.py`.
 """
 from __future__ import annotations
 
 import json
 import re
-import sys
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
 import team_bench
-import yaml
 from team_bench import fold
 
 TEAM_PATHS = ("single", "delegate")
@@ -224,43 +220,3 @@ def write_team_report(reports: Path, rows: list[dict], model: str, repeats: int,
     out.write_text(title + "".join(f"<!-- yol: {p} -->\n{parts[p].strip()}\n\n" for p in
                                    sorted(parts, key=lambda p: (p not in TEAM_PATHS, p))), encoding="utf-8")
     return out
-
-
-def check_set(team: dict) -> list[str]:
-    """Setin iç tutarlılığı (modelsiz): adlar uzmanların araçlarında, kart yazma aracında, `required` araçlarının
-    sahibi beklenen alt asistan kümesinde, `facts_not` ifadeleri derleniyor."""
-    tools = {team_bench.full_name(slug, t["name"]): (slug, bool(t.get("write")))
-             for slug, e in team["experts"].items() for t in e.get("tools") or ()}
-    problems = [f"{slug}: yanıt anahtarı {n}" for slug, e in team["experts"].items()
-                for n in e.get("responses") or {} if n not in tools]
-    for s in team["scenarios"]:
-        check, spec = s.get("check") or {}, s.get("delegate") or {}
-        names = {*check.get("required", []), *check.get("forbidden", []), *(s.get("responses") or {}),
-                 *(n for pair in check.get("before", []) for n in pair)}
-        problems += [f"{s['id']}: bilinmeyen araç {n}" for n in sorted(names - tools.keys())]
-        card = (check.get("card") or {}).get("tool")
-        if card is not None and not tools.get(card, ("", False))[1]:
-            problems.append(f"{s['id']}: kart aracı yazma aracı değil ({card})")
-        experts = {*spec.get("assistants", []), *(spec.get("questions") or {})}
-        problems += [f"{s['id']}: bilinmeyen uzman {x}" for x in sorted(experts - team["experts"].keys())]
-        owners = {tools[n][0] for n in check.get("required", []) if n in tools}
-        if "assistants" in spec and not owners <= set(spec["assistants"]):
-            problems.append(f"{s['id']}: required sahibi {sorted(owners)} beklenen kümede değil")
-        for pattern in check.get("facts_not", []):
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                problems.append(f"{s['id']}: facts_not {pattern!r} ({exc})")
-    return problems
-
-
-def main() -> int:
-    """Set denetimi (modelsiz; komut modül belgesinde). Ölçüm `run_eval.py --path single|delegate`."""
-    team = yaml.safe_load((Path(__file__).resolve().parent / SET).read_text(encoding="utf-8"))
-    problems = check_set(team)
-    print("\n".join(problems) or f"{SET}: {len(team['scenarios'])} senaryo, tutarlı")
-    return 1 if problems else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

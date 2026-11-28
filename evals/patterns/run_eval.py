@@ -10,7 +10,7 @@ dağılımı (çağrı başına sistem, araç şeması, iletiler). Ayrıca uzun 
 bütçesiyle) ve uzun sohbet (gerçek motor, konuşma özeti). Veritabanı
 gerekmez; LiteLLM'e master key ile açılan geçici anahtarla gidilir (içerik loglanmaz). Önkoşul: `make up` ve
 infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
-evals/reports/<tarih>-patterns.md. Şef ve alt asistan (SA, `--path single|delegate`): `team_eval.py`.
+evals/reports/<tarih>-patterns.md. Şef ve alt asistan (SA, `--path single|delegate`): evals/team_eval.py.
 """
 from __future__ import annotations
 
@@ -27,12 +27,12 @@ from pathlib import Path
 import engine_bench
 import experiments
 import httpx
+import team_eval
 import yaml
 from langchain_core.messages import AIMessage, HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
-from patterns import team_eval  # paket adıyla, run_fabrication deseni: testler yalnızca evals/'i yola koyar
-from patterns.team_eval import rate
 from team_bench import fold
+from team_eval import rate
 
 # bağlama noktası (H20 adım 9, AM1): ürünün ajanı ve bağlam bütçesi hesabı
 from apps.agent_service.dependencies import build_harness_agent, input_budget
