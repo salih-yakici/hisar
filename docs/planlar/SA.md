@@ -1,6 +1,6 @@
 # SA — Şef ve alt asistan: kalite ölçümü ve iki düzeltme
 
-**Durum: sürüm 3 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)"). Sürüm 3 yalnızca 2. turun şartını işler (`docs/denetim/2026-11-28-sa-tasarim-2.md`, ŞARTLI UYGUN: bulgu 1 — 2b iki commit). Sürüm 2 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). Sürüm 2 yalnızca tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4) ve üç öneriyi (açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`).** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
+**Durum: sürüm 4 (2026-11-28). TL onaylı (2026-11-28 — "Böl, plana ekle (Önerilen)"). Sürüm 4 adım 4 uygulamasında çıkan dosya boyutunu işler (TL: "Böl, plana ekle (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-adim4.md`): ekip yolları ayrı dosyalara; dumanda çıkan ürün bulgusu ayrı plan (TL: "Ayrı iş olarak planla (Önerilen)"). Adım 1, 2, 2b-1, 2b-2, 3 uygulandı (ff875d0a, 16455c38, 0c8dfa0a, f5b205ac, b55dd41d). Sürüm 3 TL onaylı (2026-11-28 — "Onayla (Önerilen)"); 3. tur UYGUN (`docs/denetim/2026-11-28-sa-tasarim-3.md`). Sürüm 3 yalnızca 2. turun şartını işler (`docs/denetim/2026-11-28-sa-tasarim-2.md`, ŞARTLI UYGUN: bulgu 1 — 2b iki commit). Sürüm 2 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). Sürüm 2 yalnızca tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4) ve üç öneriyi (açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"; K1 "Kodu sahip ajanlar yazmalı … Sen alt ajana yazdır onayları bana düşür", K2–K3 "İkisi de uygun (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa-plan.md`).** TL isteği: "Bizim çoklu asistan yapımız şu an iyi çalışıyor mu hiç
 test etmedik. Bir şef sub agent yapımızı review edelim"; inceleme sonrası: "Hepsini planla sıra ile yap".
 
 ## Bugün (ölçüldü / okundu)
@@ -106,7 +106,7 @@ toplam olur. Belgeler: docs/07 (alt asistan ve alt görev: zaman aşımında kul
 | 2b-1 | `delegate_parallel_max` açıklaması (docs/11 ile aynı metin) | `backend/hisar_core/limits/catalog.py` | platform-engineer (kendi commit'i) |
 | 2b-2 | Aynı açıklama, yorum satırı (anahtar değişmez, yeniden kurulum gerekmez) | `infra/limits.toml` | devops (kendi commit'i; 2b-1'den bağımsız) |
 | 3 | Ölçüm seti ve uzun iş senaryoları | `evals/patterns/scenarios_delegate.yaml` (yeni), `evals/patterns/scenarios.yaml` (uzun iş) | ai-quality (alt ajan yazar); beklenen değerler TL onayı |
-| 4 | Ölçüm yolu | `evals/patterns/run_eval.py` (`--path single`, `--path delegate`, rapor sütunları), `evals/engine_bench.py` (`run_delegate_scenario`) | ai-quality (`evals/` sahibi; K1) |
+| 4 | Ölçüm yolu | `evals/patterns/run_eval.py` (`--path single`, `--path delegate`, `--id`; yalnızca yol seçimi ve çağrı), **`evals/patterns/team_eval.py`** (yeni: `team_respond`, `team_score`, `Inflight`, `team_report`), `evals/engine_bench.py` (`qualify` seçeneği; ekip kodu yok), **`evals/team_bench.py`** (yeni: `TeamDirectory`, `TeamStore`, `TeamSearch`, `TeamLibrary`, `_team`, `delegations`, `run_delegate_scenario`). Boyut: yeni iki dosya 400 satırın altında; `run_eval.py` origin/main'deki 466'yı, `engine_bench.py` 304'ü aşmaz (run_eval'in eski fazlası İleride). Ölçümde uzmanlar ve `single` `retrieval_mode=auto` (iki yolda aynı; `always`'ta boş ön arama sabit cevapla bitiyor — ürün bulgusu, ayrı plan) | ai-quality (`evals/` sahibi; K1) |
 | 5 | Sunucu koşusu | — | TL |
 
 Kodu sahip ajan yazar (K1); yönetici görev özeti verir, commit'ler yöneticide. Sıra 1 → 2 → 2b-1 → 2b-2 → 3 → 4 (5 TL). Her adım ayrı commit, hedefli test (`tests/modules/harness/test_delegate_chain.py`,
@@ -130,6 +130,9 @@ teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; age
 - Alt asistan cevabının tipli olması (`SubTaskResult` benzeri) — ölçüm birleştirmede zayıflık gösterirse.
 - Koşu ağacı boyunca tek yuva (derin zincirde toplam sınır) — ölçüm gerekirse.
 - Sesli kanalda alt asistan gecikmesi (ölçüm sonuçlarıyla).
+- **Ürün bulgusu (ayrı plan, TL):** `retrieval_mode=always` olan ve hem doküman koleksiyonu hem bağlı sistem aracı bulunan asistan, ön arama boş dönünce modeli çağırmadan sabit "Dokümanlarda bu soruya cevap bulamadım" cevabıyla bitiyor; bağlantı araçlarına geçmiyor (SA adım 4 dumanı, ai-quality). Önce testle doğrulanır; sahibi agent-engineer.
+- `evals/patterns/run_eval.py`'nin origin/main'deki 466 satırlık fazlası (SA öncesi).
+- `infra/Makefile` `eval-patterns` yardım satırında `single|delegate` (devops).
 
 ## TL kararları / soruları (öneriyle)
 
@@ -140,4 +143,4 @@ teslim kapısı, PR (TL isteyince). Dağıtım: yeni kısıt yok, göç yok; age
 
 ## Sürüm notu
 
-Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (`AppError` dalı, tek yerden aktarma), 2 (`sub_run.py`, 400 satır), 3 (düz semafor), 4 (`recorded` kararı); öneriler: 2b açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu. Sürüm 3: 2b iki ayrı commit (her sahip kendi dosyası).
+Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (`AppError` dalı, tek yerden aktarma), 2 (`sub_run.py`, 400 satır), 3 (düz semafor), 4 (`recorded` kararı); öneriler: 2b açıklama metinleri, uzman yalıtımı, eşzamanlılık raporu. Sürüm 3: 2b iki ayrı commit (her sahip kendi dosyası). Sürüm 4: adım 4 ekip kodu `team_eval.py` ve `team_bench.py`'ye (boyut), ürün bulgusu ve Makefile yardımı İleride'ye.
