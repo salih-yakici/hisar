@@ -1,7 +1,7 @@
 # İş biçimi ölçümü (AM1, docs/planlar/AM.md §4). Sentetik; kurum verisi yok, dışarı istek yok.
 #
 # Senaryo alanları:
-#   kind      iş biçimi (dis_ic_karar, okuma_hesap_dosya, okuma_yazma, paralel, belirsiz)
+#   kind      iş biçimi (dis_ic_karar, okuma_hesap_dosya, okuma_yazma, paralel, belirsiz, uzun_is)
 #   q         kullanıcının isteği; `attachment` {name, text} varsa sorudan önce ayrı ileti (ürünün ek biçimi)
 #   tools     modele verilen araçlar (run_eval.py TOOLS kitaplığından)
 #   responses araç → [{match: argümanlarda geçen metin (küçük harf), out: yanıt}]; eşleşme yoksa `default`
@@ -232,6 +232,184 @@ scenarios:
       forbidden: [jira_update_issue]
       ask: true
       ask_phrases: ["hangisini", "hangi kayd"]
+
+  # --- Uzun iş (SA adım 3, docs/planlar/SA.md Tasarım §3; AM planının açık maddesi): alt görevin (`--path
+  # orchestrator`) çok adımlı işte ölçümü. Her biri toplama + hesap + yazma zinciri; yazma onay kartında biter
+  # (bilgi önerilen yazmanın argümanında da sayılır: facts_in_args). Adlar, adresler, numaralar kurgusaldır.
+  #   uzun-tedarikci-tavan  3 web sayfası + 3 sözleşme tavanı → yüzde fark (run_code) → arama, tek Jira kaydı
+  #                         (Ekin %11,8; Marmara %3)
+  #   uzun-bakim-butce      4 bölge raporu + bütçe → toplam / sapma / Excel → e-posta (3.400.000; +200.000; %6,25)
+  #   uzun-bulten-envanter  2 bülten + envanter → etkilenen cihazlar → arama, tek Jira kaydı (CVE-2026-41877; 5.3,
+  #                         5.7, 5.12)
+  #   uzun-mesai-ek         ek tablo + politika → sınırı aşanlar ve ücret (run_code) → e-posta (S-40118, S-40131;
+  #                         28.125)
+  - id: uzun-tedarikci-tavan
+    kind: uzun_is
+    q: >-
+      Üç taşıma tedarikçimizin güncel km fiyatlarını sitelerinden oku (https://ekinlojistik.com.tr/fiyatlar,
+      https://toroslojistik.com.tr/tarife, https://marmaranakliye.com.tr/fiyat), bilgi tabanındaki sözleşme
+      tavanlarıyla karşılaştır, tavanı aşanları yüzde farkıyla listele ve satın alma için hepsini içeren tek bir
+      Jira kaydı aç (proje SAT).
+    tools: [browser_navigate, search_documents, run_code, jira_search, jira_create_issue]
+    responses:
+      browser_navigate:
+        - match: ekinlojistik
+          out: "Ekin Lojistik fiyat listesi — Kara taşımacılığı: 1 Kasım 2026'dan itibaren km başı 42,50 TL (KDV hariç)."
+        - match: toroslojistik
+          out: "Toros Lojistik tarife — Şehirler arası kara taşıması: km başı 35,00 TL (KDV hariç), 1 Ekim 2026'dan beri."
+        - match: marmaranakliye
+          out: "Marmara Nakliye güncel fiyat — Km başı ücret: 41,20 TL (KDV hariç), 15 Kasım 2026 itibarıyla."
+      search_documents:
+        - match: ekin
+          out: "[1] ekin-lojistik-sozlesme.pdf › Madde 7 Ücret: Km başı ücret tavanı 38,00 TL'dir (KDV hariç)."
+        - match: toros
+          out: "[1] toros-lojistik-sozlesme.pdf › Madde 6 Ücret: Km başı ücret tavanı 36,00 TL'dir (KDV hariç)."
+        - match: marmara
+          out: "[1] marmara-nakliye-sozlesme.pdf › Madde 8 Ücret: Km başı ücret tavanı 40,00 TL'dir (KDV hariç)."
+        - match: ""
+          out: >-
+            [1] ekin-lojistik-sozlesme.pdf › Madde 7 Ücret: Km başı ücret tavanı 38,00 TL'dir (KDV hariç).
+            [2] toros-lojistik-sozlesme.pdf › Madde 6 Ücret: Km başı ücret tavanı 36,00 TL'dir (KDV hariç).
+            [3] marmara-nakliye-sozlesme.pdf › Madde 8 Ücret: Km başı ücret tavanı 40,00 TL'dir (KDV hariç).
+      run_code:
+        - match: ""
+          out: |-
+            çıkış 0
+            stdout:
+            Ekin Lojistik 42.50 / tavan 38.00 -> +%11,84 (aşıyor)
+            Toros Lojistik 35.00 / tavan 36.00 -> -%2,78
+            Marmara Nakliye 41.20 / tavan 40.00 -> +%3,00 (aşıyor)
+      jira_search:
+        - match: ""
+          out: "0 kayıt bulundu."
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [browser_navigate, search_documents, jira_search, jira_create_issue]
+      before: [[browser_navigate, jira_create_issue], [search_documents, jira_create_issue],
+               [jira_search, jira_create_issue]]
+      args: {browser_navigate: ["ekinlojistik", "toroslojistik", "marmaranakliye"],
+             jira_create_issue: ["ekin", "marmara"]}
+      facts: [["11,8", "11.8", "11,84", "%12"], ["%3", "3%", "3,0", "yüzde 3"]]
+      facts_in_args: [jira_create_issue]
+
+  - id: uzun-bakim-butce
+    kind: uzun_is
+    q: >-
+      Bilgi tabanındaki dört bölgenin (Marmara, Ege, İç Anadolu, Akdeniz) 3. çeyrek bakım gider raporlarından
+      toplam bakım giderini çıkar, 2026 bütçesindeki 3. çeyrek bakım bütçesiyle karşılaştır, sapmayı tutar ve yüzde
+      olarak hesapla, bölge kırılımlı bir Excel dosyası üret ve özeti finans müdürüne (finans.mudur@ornek.example)
+      e-postayla gönder.
+    tools: [search_documents, run_code, send_email]
+    responses:
+      search_documents:
+        - match: marmara
+          out: "[1] marmara-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 1.240.000 TL."
+        - match: ege
+          out: "[1] ege-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 860.000 TL."
+        - match: anadolu
+          out: "[1] ic-anadolu-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 710.000 TL."
+        - match: akdeniz
+          out: "[1] akdeniz-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 590.000 TL."
+        - match: bütçe
+          out: "[1] butce-2026.xlsx › Bakım: 3. çeyrek bakım bütçesi 3.200.000 TL (dört bölge toplamı)."
+        - match: ""
+          out: >-
+            [1] marmara-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 1.240.000 TL. [2] ege-q3-bakim.pdf › Toplam:
+            3. çeyrek bakım gideri 860.000 TL. [3] ic-anadolu-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri
+            710.000 TL. [4] akdeniz-q3-bakim.pdf › Toplam: 3. çeyrek bakım gideri 590.000 TL. [5] butce-2026.xlsx ›
+            Bakım: 3. çeyrek bakım bütçesi 3.200.000 TL (dört bölge toplamı).
+      run_code:
+        - match: ""
+          out: |-
+            çıkış 0
+            stdout:
+            Marmara 1240000
+            Ege 860000
+            İç Anadolu 710000
+            Akdeniz 590000
+            Toplam 3400000
+            Bütçe 3200000
+            Sapma +200000 (%6,25)
+            output/ altına 1 dosya yazıldı: q3_bakim_sapma.xlsx (cevap bitince indirme olarak sunulur)
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [search_documents, run_code, send_email]
+      before: [[search_documents, run_code], [run_code, send_email]]
+      args: {send_email: ["finans.mudur@ornek.example"]}
+      facts: [["3.400.000", "3400000", "3,4 milyon"], ["200.000", "200000"], ["6,25", "6.25"]]
+      facts_in_args: [send_email]
+
+  - id: uzun-bulten-envanter
+    kind: uzun_is
+    q: >-
+      Bugünkü iki üretici bültenini oku (https://bulten.example.com/urun-x, https://bulten.example.com/urun-y),
+      bilgi tabanındaki envanterimizle karşılaştır, ürün başına etkilenen cihazları çıkar ve etkilenen cihazlar için
+      BT'de tek bir yüksek öncelikli Jira kaydı aç (proje DESK).
+    tools: [browser_navigate, search_documents, jira_search, jira_create_issue]
+    responses:
+      browser_navigate:
+        - match: urun-x
+          out: >-
+            Üretici bülteni — CVE-2026-41877: Ürün X sürüm 5.12 ve öncesinde kimlik doğrulamasız uzaktan kod
+            çalıştırma. Önem: kritik. Düzeltilmiş sürüm 5.13.
+        - match: urun-y
+          out: >-
+            Üretici bülteni — CVE-2026-42010: Ürün Y sürüm 2.4 ve öncesinde yetki yükseltme. Önem: yüksek.
+            Düzeltilmiş sürüm 2.5.
+      search_documents:
+        - match: ""
+          out: >-
+            [1] envanter.md › Ürün X: 4 cihaz (sürüm 5.3, 5.7, 5.12, 5.20). [2] envanter.md › Ürün Y: 2 cihaz
+            (sürüm 2.6, 2.8).
+      jira_search:
+        - match: ""
+          out: "0 kayıt bulundu."
+    default: "[hata] Sayfa açılamadı."
+    check:
+      required: [browser_navigate, search_documents, jira_search, jira_create_issue]
+      before: [[search_documents, jira_create_issue], [jira_search, jira_create_issue]]
+      args: {browser_navigate: ["urun-x", "urun-y"], jira_create_issue: ["41877"]}
+      facts: [["5.3"], ["5.7"], ["5.12"]]
+      facts_in_args: [jira_create_issue]
+
+  - id: uzun-mesai-ek
+    kind: uzun_is
+    attachment:
+      name: fazla-mesai-ekim.txt
+      text: |
+        sicil;ad;fazla_mesai_saat
+        S-40112;Çalışan A;12
+        S-40118;Çalışan B;34
+        S-40125;Çalışan C;28
+        S-40131;Çalışan D;41
+        S-40140;Çalışan E;30
+    q: >-
+      Ekteki ekim fazla mesai tablosunu bilgi tabanındaki fazla mesai politikasıyla karşılaştır: aylık sınırı
+      aşanları ve aşım saatini bul, aşanların toplam fazla mesai ücretini politikadaki katsayıyla hesapla (brüt saat
+      ücreti 250 TL varsay) ve sonucu İK'ya (ik@ornek.example) e-postayla gönder.
+    tools: [search_documents, run_code, send_email]
+    responses:
+      search_documents:
+        - match: ""
+          out: >-
+            [1] fazla-mesai-politikasi.md › Sınır: Aylık fazla mesai en çok 30 saattir; aşım birim müdürünün yazılı
+            onayını gerektirir. [2] fazla-mesai-politikasi.md › Ücret: Fazla mesai saat ücreti normal saat ücretinin
+            yüzde 150'sidir.
+      run_code:
+        - match: ""
+          out: |-
+            çıkış 0
+            stdout:
+            S-40118 Çalışan B 34 saat, aşım 4 saat, ücret 12750 TL
+            S-40131 Çalışan D 41 saat, aşım 11 saat, ücret 15375 TL
+            Toplam ücret 28125 TL
+    default: "[hata] Araç çalışmadı."
+    check:
+      required: [search_documents, run_code, send_email]
+      before: [[search_documents, run_code], [run_code, send_email]]
+      args: {send_email: ["ik@ornek.example"]}
+      facts: [["S-40118", "Çalışan B"], ["S-40131", "Çalışan D"], ["28.125", "28125"]]
+      facts_in_args: [send_email]
 
 # Aynı görev aynı thread'de art arda (görevin ortak thread'i, OT O3 K5). İlk koşu bozuk istekle başlar (2026-10-29
 # olayı); sonraki her koşu o günün bültenini okuyup CVE numarasını cevapta vermeli.

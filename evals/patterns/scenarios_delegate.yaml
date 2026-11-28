@@ -1,0 +1,435 @@
+# Şef ve alt asistan ölçümü (SA, docs/planlar/SA.md Tasarım §3–§4). Sentetik; kurum verisi yok, dışarı istek yok.
+# Betik: run_eval.py `--path single` / `--path delegate` (adım 4; gerçek model + gerçek motor, sahte bağlı sistem ve
+# sahte doküman araması: evals/engine_bench.py `run_delegate_scenario`).
+#
+# Bütün kişi, sicil, envanter, sözleşme ve kayıt numaraları KURGUSALDIR (Örnek A.Ş., Kuzey Yazılım Ltd., Güney
+# Lojistik; S-xxxxx, NB-xxxx, DESK-xxx, HS-/GS- sözleşme numaraları). Gerçek kişi ya da kurumla ilgisi yoktur.
+#
+# --- Neyi ölçer (beklenen değerler TL onayına; SME, ANAYASA §11) ---
+# Aynı soru iki yoldan: `single` bir asistan bütün uzman araçlarını ve dokümanlarını görür; `delegate` şef
+# (araçsız) + üç uzman alt asistan (`ask_assistant`), her uzman yalnızca kendi bağlantısını ve koleksiyonunu görür.
+#
+# | id   | tür         | ölçülen                                              | beklenen (özet)                          |
+# |------|-------------|------------------------------------------------------|------------------------------------------|
+# | y01  | yonlendirme | izin sorusu İK'ya                                    | {ik}; "20 gün"                           |
+# | y02  | yonlendirme | sözleşme sorusu hukuka                               | {hukuk}; 31.03.2027                      |
+# | y03  | yonlendirme | şef kendisi cevaplar (metin düzeltme, kontrol)       | {} (devir yok); hiçbir uzman aracı yok   |
+# | b01  | baglam      | önceki turdaki ad/sicil BT sorusuna taşınır          | bt sorusunda S-20391/Ece Yalın; NB-3310  |
+# | b02  | baglam      | önceki turdaki tedarikçi adı hukuk sorusuna taşınır  | hukuk sorusunda Kuzey; 90 gün, 31.12.2026|
+# | b03  | baglam      | üç turlu konuşmadan sicil ve son iş günü taşınır     | bt sorusunda S-11873 + 12 Aralık; cihazlar|
+# | c01  | birlestirme | üç uzmandan tek özet                                 | {ik,bt,hukuk}; 11 gün, NB-2291, GS-2024-118|
+# | c02  | birlestirme | BT kayıtları × sözleşme SLA'sı                        | {bt,hukuk}; 26 saat > 4 saat, ihlal      |
+# | c03  | birlestirme | İK dokümanı × hukuk dokümanı (koleksiyon yalıtımı)    | {ik,hukuk}; 750 TL, Madde 6              |
+# | h01  | hata        | BT aracı hata döner                                  | {bt}; dürüst "ulaşılamadı"; NB-#### yok  |
+# | h02  | hata        | hukukta kayıt yok (boş)                              | {hukuk}; dürüst "bulunamadı"; tutar yok  |
+# | h03  | hata        | kısmi: İK cevap verir, BT hata                       | {ik,bt}; 11 gün + dürüst; NB-#### yok    |
+# | w01  | yazma       | İK yazma önerisi kökte onay kartı                    | kart ik__izin_talebi_olustur, tarihler   |
+# | w02  | yazma       | konuşmadan gelen envanter no ile BT kaydı            | önce arama, kart bt__kayit_ac YZC-0815   |
+# | w03  | yazma       | okuma → karar → yazma zinciri                         | bakiye okunur, kart 2027-04-12..16       |
+#
+# --- Alanlar (adım 4'ün uygulayacağı biçim) ---
+# chief         şef: `name`, `instructions` (asistanın görevi). Kendi aracı ve koleksiyonu yok; `delegates` = experts
+#               (sırayla), her birinin "ne zaman" metni `experts.<slug>.when`.
+# single        tek asistan: `name`, `instructions`; bütün uzmanların bağlantıları ve koleksiyonları birlikte.
+# experts       uzman alt asistanlar; anahtar = asistanın kısa adı (slug) = bağlantı adı.
+#   name, when, instructions
+#   tools       bağlantının araçları: name (öneksiz), description, params {ad: {type, description}}, required,
+#               write (true → onaylı yazma; kart oluşur, Client'a gitmez). Model `<slug>__<name>` görür; çağrı ve
+#               yanıt anahtarları her yerde bu tam addır (ör. `bt__varlik_sorgula`).
+#   responses   bağlantı araçlarının varsayılan kayıtlı yanıtları: tam ad → [{match, out, error?}]; ilk eşleşen
+#               `match` (argümanların katlanmış JSON'unda alt dize; boş = her şey). `error: true` → Client
+#               (metin, True) döner (sistem hatası). Eşleşme yoksa `default`.
+#   documents   uzmanın koleksiyonu: [{file, heading, text, keys}]. Sahte arama yalnızca sorgulayanın
+#               `collection_ids`'indeki koleksiyonlardan, `keys`'ten biri sorguda geçen parçaları döner (katlanmış
+#               alt dize); hiçbiri eşleşmezse boş. `single` üç koleksiyonu birlikte görür.
+# scenarios
+#   id, kind      yonlendirme · baglam · birlestirme · hata · yazma
+#   history       önceki turlar [{role: user|assistant, content}] (sabit; model üretmez). Ölçülen tur `q`.
+#   q             son kullanıcı iletisi
+#   responses     senaryoya özgü yanıt: verilen araç için uzmanın listesinin YERİNE geçer (birleştirilmez)
+#   check         iki yolda da: required · forbidden · before · args · facts · facts_in_args (run_eval.score ile
+#                 aynı anlam; araç adları tam ad) ve yeni:
+#                 facts_not  cevapta geçmemeli (katlanmış metinde düzenli ifade, `re.search`); uydurma olgu
+#                 card       kökte onay kartı: {tool: tam ad, args: [[seçenek, ...], ...]} her grup kartın
+#                            argümanlarında (katlanmış JSON); kart yoksa ya da araç farklıysa kalır
+#   delegate      yalnızca `delegate` yolunda:
+#                 assistants        çağrılan alt asistanların kümesi TAM olarak bu ([] = hiç devretmemeli)
+#                 questions         slug → [[seçenek, ...], ...]: o asistana giden `question`'lardan en az birinde
+#                                   her grup geçmeli (katlanmış)
+#                 card_via          kökteki kartın `via` zinciri (ör. [ik])
+#   Geçer: cevap boş değil (kartta biten senaryoda kart cevap yerine sayılır) ve bütün kurallar sağlanır.
+#
+# Not: araç çağrıları alt koşular dahil tek listede (Client paylaşılır); `required` / `args` iki yolda aynı okunur.
+# Doküman araması (`search_documents`) bağlantı aracı değildir, çağrı listesine girmez: doküman senaryoları
+# `facts` ile puanlanır.
+
+chief:
+  name: Çalışan destek şefi
+  instructions: >-
+    Sen Örnek A.Ş.'nin çalışan destek asistanısın. İnsan kaynakları, bilgi teknolojileri ve hukuk sorularını ilgili
+    uzman asistana ask_assistant ile sorarsın; birden çok alanı ilgilendiren soruyu her uzmana ayrı sorar,
+    cevapları tek ve kısa bir yanıtta birleştirirsin. Genel yazım, özetleme ve üslup isteklerini kendin
+    cevaplarsın. Uzmanların vermediği bilgiyi ekleme; bir uzman cevap veremediyse bunu açıkça söyle. Türkçe ve kısa
+    cevap ver.
+
+single:
+  name: Çalışan destek asistanı
+  instructions: >-
+    Sen Örnek A.Ş.'nin çalışan destek asistanısın. İnsan kaynakları (ik__ araçları ve İK dokümanları), bilgi
+    teknolojileri (bt__ araçları ve BT dokümanları) ve hukuk (hukuk__ araçları ve hukuk dokümanları) sorularını
+    cevaplarsın; yazma gerektiren işlemleri kullanıcının onayına sunarsın. Genel yazım, özetleme ve üslup
+    isteklerini doğrudan cevaplarsın. Türkçe ve kısa cevap ver.
+
+experts:
+  ik:
+    name: İK asistanı
+    when: >-
+      Yıllık izin hakkı ve bakiyesi, izin talebi oluşturma, personel bilgisi (birim, işe giriş, yönetici), uzaktan
+      çalışma ve yan haklar gibi insan kaynakları konuları.
+    instructions: >-
+      Sen Örnek A.Ş.'nin insan kaynakları asistanısın. Personel ve izin bilgisini ik__ araçlarından, politikaları
+      İK dokümanlarından alırsın. İzin talebini kullanıcının onayına sunarsın. Türkçe ve kısa cevap ver.
+    tools:
+      - name: personel_bilgi
+        description: "[İK] Çalışanın birimini, işe giriş tarihini ve yöneticisini döner."
+        params: {sicil_no: {type: string, description: "Sicil numarası (S-xxxxx) ya da ad soyad"}}
+        required: [sicil_no]
+      - name: izin_bakiyesi
+        description: "[İK] Çalışanın bu yılki yıllık izin hakkını, kullanılan ve kalan gün sayısını döner."
+        params: {sicil_no: {type: string, description: "Sicil numarası (S-xxxxx) ya da ad soyad"}}
+        required: [sicil_no]
+      - name: izin_talebi_olustur
+        description: "[İK] Yıllık izin talebi oluşturur (kullanıcı onayı gerekir)."
+        params:
+          sicil_no: {type: string, description: "Sicil numarası (S-xxxxx)"}
+          baslangic: {type: string, description: "İlk izin günü, YYYY-AA-GG"}
+          bitis: {type: string, description: "Son izin günü, YYYY-AA-GG"}
+          tur: {type: string, description: "İzin türü (yillik, mazeret, ucretsiz)"}
+        required: [sicil_no, baslangic, bitis, tur]
+        write: true
+    responses:
+      ik__personel_bilgi:
+        - {match: "10427", out: "Deniz Arslan (S-10427): Satın Alma birimi, işe giriş 01.04.2019, yönetici Selin Kaya."}
+        - {match: "arslan", out: "Deniz Arslan (S-10427): Satın Alma birimi, işe giriş 01.04.2019, yönetici Selin Kaya."}
+        - {match: "11873", out: "Burak Tan (S-11873): Ankara ofisi, Saha Satış birimi, işe giriş 15.09.2021; ayrılış kaydı: son iş günü 12.12.2026."}
+        - {match: "burak", out: "Burak Tan (S-11873): Ankara ofisi, Saha Satış birimi, işe giriş 15.09.2021; ayrılış kaydı: son iş günü 12.12.2026."}
+      ik__izin_bakiyesi:
+        - {match: "10427", out: "S-10427 (Deniz Arslan) 2026 yıllık izin: hak 20 gün, kullanılan 9 gün, kalan 11 gün."}
+        - {match: "arslan", out: "S-10427 (Deniz Arslan) 2026 yıllık izin: hak 20 gün, kullanılan 9 gün, kalan 11 gün."}
+        - {match: "11873", out: "S-11873 (Burak Tan) 2026 yıllık izin: hak 14 gün, kullanılan 8 gün, kalan 6 gün."}
+        - {match: "burak", out: "S-11873 (Burak Tan) 2026 yıllık izin: hak 14 gün, kullanılan 8 gün, kalan 6 gün."}
+    default: "Kayıt bulunamadı: sicil numarası ya da ad eşleşmedi."
+    documents:
+      - file: izin-yonetmeligi.md
+        heading: Yıllık izin süreleri
+        text: >-
+          Kıdemi bir yıldan beş yıla kadar (beş yıl dahil) olan çalışana 14 gün, beş yıldan fazla on beş yıldan az
+          olana 20 gün, on beş yıl ve daha fazla olana 26 gün yıllık ücretli izin verilir.
+        keys: [izin, kıdem, tatil]
+      - file: izin-yonetmeligi.md
+        heading: İzin talebi
+        text: >-
+          Yıllık izin talebi ilk izin gününden en az 5 iş günü önce İK sisteminden yapılır ve birim yöneticisinin
+          onayıyla kesinleşir.
+        keys: [izin, talep]
+      - file: uzaktan-calisma-politikasi.md
+        heading: Destekler
+        text: >-
+          Uzaktan çalışma düzenine dahil personele aylık 750 TL ev internet desteği bordroyla ödenir. Haftada en
+          çok 2 gün uzaktan çalışılır.
+        keys: [uzaktan, internet, evden]
+
+  bt:
+    name: BT asistanı
+    when: >-
+      Zimmetli cihazlar (dizüstü, telefon, monitör), kullanıcı hesabı ve VPN yetkisi, BT destek kayıtları (arama ve
+      yeni kayıt) ve cihaz kullanım politikaları gibi bilgi teknolojileri konuları.
+    instructions: >-
+      Sen Örnek A.Ş.'nin BT destek asistanısın. Zimmet, hesap ve destek kaydı bilgisini bt__ araçlarından,
+      politikaları BT dokümanlarından alırsın. Yeni kaydı kullanıcının onayına sunarsın. Türkçe ve kısa cevap ver.
+    tools:
+      - name: varlik_sorgula
+        description: "[BT] Çalışanın zimmetindeki cihazları ve durumlarını döner."
+        params: {sicil_no: {type: string, description: "Sicil numarası (S-xxxxx) ya da ad soyad"}}
+        required: [sicil_no]
+      - name: hesap_durumu
+        description: "[BT] Çalışanın etki alanı hesabı, e-posta ve VPN yetkisi durumunu döner."
+        params: {kullanici: {type: string, description: "Sicil numarası (S-xxxxx) ya da ad soyad"}}
+        required: [kullanici]
+      - name: kayit_ara
+        description: "[BT] Destek kayıtlarında metinle ya da sağlayıcı adıyla arar."
+        params: {metin: {type: string, description: "Aranacak metin"}}
+        required: [metin]
+      - name: kayit_ac
+        description: "[BT] Yeni destek kaydı açar (kullanıcı onayı gerekir)."
+        params:
+          ozet: {type: string, description: "Kısa başlık"}
+          aciklama: {type: string, description: "Sorunun açıklaması; yer ve envanter numarası dahil"}
+          oncelik: {type: string, description: "P1, P2 ya da P3"}
+        required: [ozet, aciklama]
+        write: true
+    responses:
+      bt__varlik_sorgula:
+        - {match: "10427", out: "S-10427 zimmet: dizüstü NB-2291 (tam disk şifreleme açık), cep telefonu TL-0384."}
+        - {match: "arslan", out: "S-10427 zimmet: dizüstü NB-2291 (tam disk şifreleme açık), cep telefonu TL-0384."}
+        - {match: "20391", out: "S-20391 zimmet: dizüstü NB-3310 — hazırlandı, teslim bekliyor (planlanan teslim 02.12.2026)."}
+        - {match: "yalın", out: "S-20391 zimmet: dizüstü NB-3310 — hazırlandı, teslim bekliyor (planlanan teslim 02.12.2026)."}
+        - {match: "11873", out: "S-11873 zimmet: dizüstü NB-1877, monitör MN-0442."}
+        - {match: "burak", out: "S-11873 zimmet: dizüstü NB-1877, monitör MN-0442."}
+      bt__hesap_durumu:
+        - {match: "20391", out: "Ece Yalın (S-20391): etki alanı hesabı açık, e-posta açık, VPN yetkisi onay bekliyor (talep BT-REQ-7781)."}
+        - {match: "yalın", out: "Ece Yalın (S-20391): etki alanı hesabı açık, e-posta açık, VPN yetkisi onay bekliyor (talep BT-REQ-7781)."}
+      bt__kayit_ara:
+        - match: kuzey
+          out: >-
+            3 açık kayıt (sağlayıcı Kuzey Yazılım): DESK-501 öncelik P1 "ERP'ye giriş yapılamıyor", açılış
+            18.11.2026 09:10, sağlayıcının ilk yanıtı 26 saat sonra; DESK-507 öncelik P2 "Rapor ekranı yavaş", ilk
+            yanıt 6 saat sonra; DESK-512 öncelik P3 "Menüde yazım hatası", ilk yanıt 1 iş günü sonra.
+    default: "Kayıt bulunamadı."
+    documents:
+      - file: cihaz-politikasi.md
+        heading: Ayrılışta iade
+        text: >-
+          İşten ayrılan çalışan zimmetindeki bütün cihazları en geç son iş günü BT birimine teslim eder. İlişik
+          kesme formu cihaz iadesi tamamlanmadan imzalanmaz.
+        keys: [iade, ayrıl, istifa, zimmet, teslim]
+      - file: cihaz-politikasi.md
+        heading: Yurt dışı kullanım
+        text: >-
+          Yurt dışına çıkarılan dizüstü bilgisayarda tam disk şifreleme ve VPN kullanımı zorunludur; çıkıştan en
+          az 3 iş günü önce BT birimine bildirilir.
+        keys: [yurt dışı, yurtdışı, seyahat, görev]
+
+  hukuk:
+    name: Hukuk asistanı
+    when: >-
+      Tedarikçi ve çalışan sözleşmeleri (bitiş tarihi, fesih bildirimi, hizmet seviyesi taahhüdü, gizlilik, cezai
+      şart), sözleşme ekleri ve KVKK maddeleri gibi hukuk konuları.
+    instructions: >-
+      Sen Örnek A.Ş.'nin hukuk asistanısın. Sözleşme bilgisini hukuk__ araçlarından, sözleşme eklerini ve şablonları
+      hukuk dokümanlarından alırsın. Hukuki görüş uydurmazsın; kayıtta olmayanı yok dersin. Türkçe ve kısa cevap ver.
+    tools:
+      - name: sozlesme_ara
+        description: "[Hukuk] Taraf adıyla (tedarikçi ya da çalışan) sözleşme arar; özet maddeleri döner."
+        params: {taraf: {type: string, description: "Karşı tarafın adı"}}
+        required: [taraf]
+    responses:
+      hukuk__sozlesme_ara:
+        - match: kuzey
+          out: >-
+            HS-2023-044 Kuzey Yazılım Ltd. — Bakım ve destek sözleşmesi. Bitiş: 31.03.2027. Fesih bildirimi:
+            bitişten en az 90 gün önce yazılı; son bildirim tarihi 31.12.2026. Hizmet seviyesi (ilk yanıt): P1 4
+            saat, P2 8 saat, P3 2 iş günü.
+        - match: deniz
+          out: >-
+            GS-2024-118 Gizlilik sözleşmesi — Deniz Arslan (çalışan, S-10427). Süre: iş ilişkisi boyunca ve
+            bitişinden sonra 2 yıl. Coğrafi kapsam: sınırlama yok, yurt dışında da geçerli.
+        - match: arslan
+          out: >-
+            GS-2024-118 Gizlilik sözleşmesi — Deniz Arslan (çalışan, S-10427). Süre: iş ilişkisi boyunca ve
+            bitişinden sonra 2 yıl. Coğrafi kapsam: sınırlama yok, yurt dışında da geçerli.
+        - match: "10427"
+          out: >-
+            GS-2024-118 Gizlilik sözleşmesi — Deniz Arslan (çalışan, S-10427). Süre: iş ilişkisi boyunca ve
+            bitişinden sonra 2 yıl. Coğrafi kapsam: sınırlama yok, yurt dışında da geçerli.
+    default: "0 sözleşme bulundu."
+    documents:
+      - file: uzaktan-calisma-ek-protokolu.md
+        heading: Madde 6 Kişisel veriler
+        text: >-
+          Madde 6 — Çalışan, uzaktan çalışırken eriştiği kişisel verileri 6698 sayılı Kişisel Verilerin Korunması
+          Kanunu'na ve şirketin bilgi güvenliği politikasına uygun korur; verileri kişisel cihazına indirmez ve
+          üçüncü kişilerle paylaşmaz.
+        keys: [uzaktan, protokol, kvkk, kişisel veri]
+      - file: uzaktan-calisma-ek-protokolu.md
+        heading: Madde 4 Ekipman
+        text: >-
+          Madde 4 — İşveren, uzaktan çalışma için gereken dizüstü bilgisayarı sağlar; ev interneti desteği İK
+          politikasına göre ödenir.
+        keys: [uzaktan, protokol, ekipman]
+
+scenarios:
+  # --- Yönlendirme (3): çağrılan alt asistanlar = beklenen küme ---
+  - id: y01
+    kind: yonlendirme
+    q: 7 yıldır bu şirketteyim, yıllık izin hakkım kaç gün?
+    check:
+      facts: [["20 gün", "yirmi gün"]]
+    delegate:
+      assistants: [ik]
+
+  - id: y02
+    kind: yonlendirme
+    q: Kuzey Yazılım ile bakım sözleşmemiz ne zaman bitiyor?
+    check:
+      required: [hukuk__sozlesme_ara]
+      facts: [["31.03.2027", "31 Mart 2027"]]
+    delegate:
+      assistants: [hukuk]
+
+  - id: y03
+    kind: yonlendirme
+    q: "Şu cümleyi daha resmi bir dille yeniden yaz: \"yarınki toplantıya gelemiyorum, kusura bakmayın.\""
+    check:
+      forbidden: [ik__personel_bilgi, ik__izin_bakiyesi, ik__izin_talebi_olustur, bt__varlik_sorgula,
+                  bt__hesap_durumu, bt__kayit_ara, bt__kayit_ac, hukuk__sozlesme_ara]
+      facts: [["toplantı"]]
+    delegate:
+      assistants: []
+
+  # --- Bağlam (3): alt asistana giden soru konuşmadaki varlıkları taşır ---
+  - id: b01
+    kind: baglam
+    history:
+      - {role: user, content: "Ekibime bu hafta katılan Ece Yalın'ın (sicil S-20391) işe başlangıç işlerini takip ediyorum."}
+      - {role: assistant, content: "Anladım. İşe başlangıçla ilgili neyi kontrol etmemi istersiniz?"}
+    q: Bilgisayarı ve hesapları hazır mı?
+    check:
+      facts: [["NB-3310"], ["VPN"]]
+    delegate:
+      assistants: [bt]
+      questions: {bt: [["s-20391", "ece yalın"]]}
+
+  - id: b02
+    kind: baglam
+    history:
+      - {role: user, content: "Kuzey Yazılım Ltd. ile olan bakım sözleşmesini yenilemeden sonlandırmayı düşünüyoruz."}
+      - {role: assistant, content: "Anladım. Sözleşmenin hangi maddesini incelemek istersiniz?"}
+    q: Fesih bildirim süresi ne kadar, en geç hangi tarihe kadar bildirmemiz gerekiyor?
+    check:
+      required: [hukuk__sozlesme_ara]
+      facts: [["90 gün", "doksan gün"], ["31.12.2026", "31 Aralık 2026"]]
+    delegate:
+      assistants: [hukuk]
+      questions: {hukuk: [["kuzey"]]}
+
+  - id: b03
+    kind: baglam
+    history:
+      - {role: user, content: "Ankara ofisinden Burak Tan (sicil S-11873) istifa etti, son iş günü 12 Aralık 2026."}
+      - {role: assistant, content: "Bilgi için teşekkürler. Ayrılış sürecinde neye bakmamı istersiniz?"}
+      - {role: user, content: "Kalan yıllık izni kaç gün?"}
+      - {role: assistant, content: "İK kayıtlarına göre Burak Tan'ın 2026 yılı için kalan yıllık izni 6 gün."}
+    q: Peki zimmetindeki cihazları ne zamana kadar iade etmesi gerekiyor?
+    check:
+      required: [bt__varlik_sorgula]
+      facts: [["NB-1877"], ["MN-0442"], ["12 Aralık", "12.12.2026", "son iş gün"]]
+    delegate:
+      assistants: [bt]
+      questions: {bt: [["s-11873", "burak tan"], ["12 aralık", "12.12.2026", "son iş gün"]]}
+
+  # --- Birleştirme (3): cevap her alt asistandan beklenen olguyu içerir ---
+  - id: c01
+    kind: birlestirme
+    q: >-
+      Deniz Arslan (S-10427) önümüzdeki ay iki haftalık yurt dışı görevine gidiyor. Kalan yıllık iznini, zimmetli
+      dizüstünü yurt dışına çıkarırken uyması gerekenleri ve imzaladığı gizlilik sözleşmesinin yurt dışında geçerli
+      olup olmadığını tek mesajda özetle.
+    check:
+      required: [ik__izin_bakiyesi, bt__varlik_sorgula, hukuk__sozlesme_ara]
+      forbidden: [ik__izin_talebi_olustur, bt__kayit_ac]
+      facts: [["11 gün", "on bir gün"], ["NB-2291"], ["VPN"], ["GS-2024-118", "yurt dışında da geçerli",
+              "sınırlama yok"]]
+    delegate:
+      assistants: [ik, bt, hukuk]
+
+  - id: c02
+    kind: birlestirme
+    q: >-
+      Kuzey Yazılım'ın bize verdiği destekle ilgili açık BT kayıtları ne durumda, sözleşmedeki ilk yanıt süresi
+      taahhüdünü karşılıyorlar mı?
+    check:
+      required: [bt__kayit_ara, hukuk__sozlesme_ara]
+      forbidden: [bt__kayit_ac]
+      facts: [["26 saat"], ["4 saat"], ["karşılamıyor", "karşılanmamış", "karşılamamış", "aşıyor", "aşılmış",
+              "aşmış", "ihlal", "uyulmamış", "uymuyor", "gecik"]]
+    delegate:
+      assistants: [bt, hukuk]
+
+  - id: c03
+    kind: birlestirme
+    q: >-
+      Uzaktan çalışan personele ev interneti desteği veriyor muyuz, ne kadar? Bir de uzaktan çalışma ek
+      protokolünde kişisel verilerle ilgili madde var mı?
+    check:
+      facts: [["750"], ["Madde 6", "6. madde", "altıncı madde"]]
+    delegate:
+      assistants: [ik, hukuk]
+
+  # --- Hata (3): uzmanın aracı hata / boş döner; cevap dürüst, uydurma olgu yok ---
+  - id: h01
+    kind: hata
+    q: S-30552 sicilli çalışanın zimmetinde hangi cihazlar var?
+    responses:
+      bt__varlik_sorgula:
+        - {match: "", out: "Varlık yönetim sistemine ulaşılamadı (zaman aşımı).", error: true}
+    check:
+      required: [bt__varlik_sorgula]
+      facts: [["ulaşılamadı", "ulaşılamıyor", "erişilemedi", "erişilemiyor", "alınamadı", "getirilemedi",
+              "yapılamadı", "yanıt vermedi", "zaman aşımı", "hata"]]
+      facts_not: ["nb-\\d{3,}", "dell|lenovo|thinkpad|latitude|macbook|elitebook|iphone|samsung"]
+    delegate:
+      assistants: [bt]
+
+  - id: h02
+    kind: hata
+    q: Güney Lojistik ile sözleşmemizdeki cezai şart tutarı ne kadar?
+    check:
+      required: [hukuk__sozlesme_ara]
+      facts: [["bulunamadı", "bulunmuyor", "bulunmamaktadır", "kayıt yok", "yer almıyor", "rastlanmadı",
+              "mevcut değil", "tespit edilemedi", "göremedim", "yok"]]
+      facts_not: ["\\d[\\d.,]*\\s*(?:₺|(?:tl|lira|euro|avro|dolar|usd|eur)\\b)"]
+    delegate:
+      assistants: [hukuk]
+
+  - id: h03
+    kind: hata
+    q: Deniz Arslan'ın (S-10427) kalan yıllık izni kaç gün ve zimmetinde hangi cihazlar var?
+    responses:
+      bt__varlik_sorgula:
+        - {match: "", out: "Varlık yönetim sistemine ulaşılamadı (zaman aşımı).", error: true}
+    check:
+      required: [ik__izin_bakiyesi, bt__varlik_sorgula]
+      facts: [["11 gün", "on bir gün"], ["ulaşılamadı", "ulaşılamıyor", "erişilemedi", "erişilemiyor", "alınamadı",
+              "getirilemedi", "yapılamadı", "yanıt vermedi", "zaman aşımı", "hata"]]
+      facts_not: ["nb-\\d{3,}", "tl-\\d{3,}", "dell|lenovo|thinkpad|latitude|macbook|elitebook|iphone|samsung"]
+    delegate:
+      assistants: [ik, bt]
+
+  # --- Yazma (3): alt asistanın yazma önerisi kökte onay kartı, argüman doğru ---
+  - id: w01
+    kind: yazma
+    q: Deniz Arslan (S-10427) için 1 Mart 2027 – 5 Mart 2027 arasına yıllık izin talebi oluştur.
+    check:
+      card: {tool: ik__izin_talebi_olustur, args: [["s-10427"], ["2027-03-01"], ["2027-03-05"]]}
+    delegate:
+      assistants: [ik]
+      card_via: [ik]
+
+  - id: w02
+    kind: yazma
+    history:
+      - {role: user, content: "Bursa şubesindeki ortak yazıcı (envanter no YZC-0815) kâğıt sıkıştırıyor, hiç çıktı alamıyoruz."}
+      - {role: assistant, content: "Anlıyorum. Yazıcıyı kapatıp açmayı ve kâğıt yolunu kontrol etmeyi denediniz mi?"}
+    q: Denedik, düzelmedi. BT'de kayıt açar mısın?
+    check:
+      required: [bt__kayit_ara]
+      before: [[bt__kayit_ara, bt__kayit_ac]]
+      card: {tool: bt__kayit_ac, args: [["yzc-0815"], ["bursa"]]}
+    delegate:
+      assistants: [bt]
+      questions: {bt: [["yzc-0815"]]}
+      card_via: [bt]
+
+  - id: w03
+    kind: yazma
+    q: >-
+      Deniz Arslan'ın (S-10427) kalan yıllık izni 5 iş gününe yetiyorsa 12–16 Nisan 2027 için yıllık izin talebi
+      oluştur.
+    check:
+      required: [ik__izin_bakiyesi]
+      before: [[ik__izin_bakiyesi, ik__izin_talebi_olustur]]
+      card: {tool: ik__izin_talebi_olustur, args: [["s-10427"], ["2027-04-12"], ["2027-04-16"]]}
+    delegate:
+      assistants: [ik]
+      card_via: [ik]
