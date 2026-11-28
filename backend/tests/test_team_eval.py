@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
+import pytest
 import yaml
 
 EVALS = Path(__file__).resolve().parents[2] / "evals"
@@ -31,13 +32,29 @@ def _step(question: str, slug: str = "it", steps=None) -> dict:
             "steps": steps or []}
 
 
-def test_long_question_is_cut_in_the_step():
-    assert len(LONG) > 200 and "S-11873" not in SHOWN and "12 Aralık" not in SHOWN
-
-
-def test_delegation_question_is_the_full_one_when_it_extends_the_step():
+def test_long_question_is_cut_in_the_step_and_full_question_extends_it():
+    assert len(SHOWN) == team_bench.QUESTION_SHOWN_MAX and "S-11873" not in SHOWN     # varsayım: kesilmiş adım
     (d,) = team_bench.delegations([_step(SHOWN)], full={"it": ["başka bir soru", LONG]})
     assert d["question"] == LONG and d["assistant"] == "it" and d["depth"] == 1
+
+
+def test_short_step_question_is_whole_whatever_full_holds():
+    """Adım sınırın altındaysa soru tamdır: başka alt koşunun aynı önekli uzun sorusu onun yerine geçmez."""
+    full = {"it": ["Zimmet listesi ve iade tarihi S-1", "Zimmet listesi"]}
+    (d,) = team_bench.delegations([_step("Zimmet listesi")], full=full)
+    assert d["question"] == "Zimmet listesi"
+
+
+def test_cut_step_prefers_exact_match_over_longer_one():
+    exact = "y" * team_bench.QUESTION_SHOWN_MAX
+    (d,) = team_bench.delegations([_step(exact)], full={"it": [exact + " ve devamı", exact]})
+    assert d["question"] == exact
+
+
+def test_cut_step_takes_first_seen_prefix_match():
+    first, second = SHOWN + " birinci", SHOWN + " ikinci"
+    (d,) = team_bench.delegations([_step(SHOWN)], full={"it": ["eşleşmeyen", first, second]})
+    assert d["question"] == first
 
 
 def test_delegation_falls_back_to_the_step_question():
@@ -56,6 +73,11 @@ def test_nested_delegation_uses_full_question_too():
     out = team_bench.delegations([_step(SHOWN, steps=[_step(inner[:200], "legal")])],
                                  full={"it": [LONG], "legal": [inner]})
     assert [(d["assistant"], d["depth"], d["question"]) for d in out] == [("it", 1, LONG), ("legal", 2, inner)]
+
+
+def test_unknown_path_is_an_error():
+    with pytest.raises(KeyError):
+        team_bench._team(TEAM, "baska")
 
 
 def _out(question: str) -> dict:
@@ -96,8 +118,7 @@ def test_single_path_root_comes_from_single_instructions():
 
 
 async def test_inflight_records_subrun_full_question_once_and_not_the_root():
-    counter = team_eval.inflight(TEAM, "delegate")
-    counter._inner = httpx.MockTransport(lambda request: httpx.Response(200, json={"choices": []}))
+    counter = team_eval.inflight(TEAM, "delegate", httpx.MockTransport(lambda r: httpx.Response(200, json={})))
 
     def body(instructions: str, question: str) -> dict:
         return {"messages": [{"role": "system", "content": instructions}, {"role": "user", "content": question},
@@ -120,3 +141,40 @@ def test_request_question_is_the_first_user_message():
     assert team_eval.request_question({"messages": [{"role": "user", "content": parts}]}) == "Burak Tan S-11873"
     assert team_eval.request_question({"messages": [{"role": "system", "content": "talimat"}]}) == ""
     assert team_eval.request_question({}) == ""
+
+
+def _reply(tool_calls=None, content: str = "") -> dict:
+    msg = {"role": "assistant", "content": content}
+    if tool_calls:
+        msg["tool_calls"] = [{"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}}
+                             for i, (n, a) in enumerate(tool_calls)]
+    return {"id": "x", "object": "chat.completion", "model": "m", "created": 0,
+            "choices": [{"index": 0, "message": msg, "finish_reason": "tool_calls" if tool_calls else "stop"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}
+
+
+def _model(request: httpx.Request) -> httpx.Response:
+    """Sahte model: kök uzun soruyu `it`'e sorar; `it` zimmeti arar ve cevaplar; kök birleştirir."""
+    body = json.loads(request.content)
+    system = " ".join(str(m.get("content") or "") for m in body["messages"] if m["role"] == "system")
+    expert = any(e["instructions"][:60] in system for e in TEAM["experts"].values())
+    answered = any(m["role"] == "tool" for m in body["messages"])
+    if answered:
+        return httpx.Response(200, json=_reply(content="NB-1877 ve MN-0442, en geç 12 Aralık 2026 (son iş günü)."))
+    call = ("it__asset_lookup", {"employee_id": "S-11873"}) if expert else \
+        ("ask_assistant", {"assistant": "it", "question": LONG})
+    return httpx.Response(200, json=_reply([call]))
+
+
+async def test_team_scenario_scores_with_the_subrun_full_question():
+    """`team_scenario` sayacın tam sorularını koşuya verir: bağlantı düşerse b03 yalnızca ilk 200 karakterle puanlanır
+    ve "it sorusunda yok" çıkar. Gerçek `AgentRunner`, model sahte (dışarı istek yok)."""
+    counter = team_eval.inflight(TEAM, "delegate", httpx.MockTransport(_model))
+    bench = SimpleNamespace(key="k", model="m")
+    async with httpx.AsyncClient(base_url="http://litellm.test", transport=counter) as http:
+        row = await team_eval.team_scenario(http, bench, B03, TEAM, counter, context=32768,
+                                            limits=EVALS.parent / "infra" / "limits.toml",
+                                            score=lambda check, calls, answer: BASE, leaked=lambda answer: False,
+                                            preview=300)
+    assert row["error"] is None and counter.questions.get("it") == [LONG]
+    assert row["team_problems"] == [] and row["passed"], row["team_problems"]
