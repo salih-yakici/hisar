@@ -23,6 +23,7 @@ from modules.knowledge.contract import SearchHit
 from modules.studio.contract import Definition, Delegate, RetrievalMode
 
 ROOT = "bench"                      # kökün kısa adı: şef ya da tek asistan
+QUESTION_SHOWN_MAX = 200            # adımda görünen soru sınırı: DelegateTool, harness_tools.py `question[:200]`
 DOCUMENT_TOOLS = ("search_documents",)
 
 
@@ -156,26 +157,41 @@ def _team(team: dict, path: str):
         "strong", e["instructions"], DOCUMENT_TOOLS if slug in collections else (), 0.2, max_tool_calls=12,
         mcp=(slug,), mcp_write=any(t["write"] for t in connections[slug]), stream=False, retrieval_mode=auto),
         (collections[slug],) if slug in collections else ()) for slug, e in experts.items()}
-    stored[ROOT] = _chief_root(team) if path == "delegate" else _single_root(team, collections)
+    match path:
+        case "delegate":
+            stored[ROOT] = _chief_root(team)
+        case "single":
+            stored[ROOT] = _single_root(team, collections)
+        case _:
+            raise KeyError(f"bilinmeyen yol: {path}")
     names = {c: experts[slug]["name"] for slug, c in collections.items()}
     return stored, connections, TeamSearch(passages), TeamLibrary(names)
 
 
 def delegations(steps, depth: int = 1, full: Mapping[str, Sequence[str]] | None = None) -> list[dict]:
-    """Koşu adımlarından alt asistan çağrıları (zincir dahil): asistan, soru, derinlik, süre, sonuç. Adım soruyu ilk 200
-    karakteriyle tutar (izde gösterim); `full` (uzman → alt koşunun model isteğindeki tam sorular) içinde adımdaki
-    soruyla başlayan varsa soru odur, yoksa adımdaki."""
+    """Koşu adımlarından alt asistan çağrıları (zincir dahil): asistan, soru, derinlik, süre, sonuç. Adım soruyu ilk
+    `QUESTION_SHOWN_MAX` karakteriyle tutar (izde gösterim); daha kısaysa adımdaki soru tamdır. Kesilmişse `full`
+    (uzman → alt koşunun model isteğindeki tam sorular, ilk görülme sırası) içinde önce birebir eşiti, sonra onunla
+    başlayanı alınır; ikisi de yoksa adımdaki. Aynı öneki paylaşan birden çok tam soruda ilk görülen seçilir."""
     out: list[dict] = []
     for s in steps or ():
         tool = str(s.get("tool", ""))
         if tool.startswith("assistant:"):
             slug = tool.partition(":")[2]
             shown = str((s.get("arguments") or {}).get("question", ""))
-            question = next((q for q in (full or {}).get(slug, ()) if shown and q.startswith(shown)), shown)
+            question = _full_question(shown, (full or {}).get(slug, ()))
             out.append({"assistant": slug, "depth": depth, "ok": s.get("ok"), "question": question,
                         "ms": s.get("duration_ms"), "pending": bool(s.get("pending"))})
             out += delegations(s.get("steps"), depth + 1, full)
     return out
+
+
+def _full_question(shown: str, candidates: Sequence[str]) -> str:
+    if len(shown) < QUESTION_SHOWN_MAX:
+        return shown
+    if shown in candidates:
+        return shown
+    return next((q for q in candidates if q.startswith(shown)), shown)
 
 
 async def run_delegate_scenario(http, key: str, model: str, context: int, limits_path: Path, team: dict,

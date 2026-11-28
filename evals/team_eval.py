@@ -91,8 +91,11 @@ class Inflight(httpx.AsyncBaseTransport):
     iletisindeki talimattan (`marks`: talimatın başı → (derinlik, asistan)); yanıt gövdesi kapanınca çağrı biter.
     Alt koşunun (derinlik ≥ 1) tam sorusu `questions`'a (asistan → sorular, ilk görülme sırası) yazılır."""
 
-    def __init__(self, marks: dict[str, tuple[int, str]], path: str) -> None:
-        self._inner, self._marks, self.path = httpx.AsyncHTTPTransport(), marks, path
+    def __init__(self, marks: dict[str, tuple[int, str]], path: str,
+                 inner: httpx.AsyncBaseTransport | None = None) -> None:
+        """`inner`: asıl taşıyıcı (varsayılan `httpx.AsyncHTTPTransport()`; testte sahte model)."""
+        self._inner = inner if inner is not None else httpx.AsyncHTTPTransport()
+        self._marks, self.path = marks, path
         self.now: dict[int, int] = {}
         self.peak: dict[int, int] = {}
         self.questions: dict[str, list[str]] = {}
@@ -147,9 +150,9 @@ class _Tracked(httpx.AsyncByteStream):
                 done()
 
 
-def inflight(team: dict, path: str) -> Inflight | None:
-    """Ekip yolunda eşzamanlılık sayacı (istemcinin taşıyıcısı); diğer yollarda None."""
-    return Inflight(team_marks(team, path), path) if path in TEAM_PATHS else None
+def inflight(team: dict, path: str, inner: httpx.AsyncBaseTransport | None = None) -> Inflight | None:
+    """Ekip yolunda eşzamanlılık sayacı (istemcinin taşıyıcısı; `inner` asıl taşıyıcı); diğer yollarda None."""
+    return Inflight(team_marks(team, path), path, inner) if path in TEAM_PATHS else None
 
 
 def team_marks(team: dict, path: str) -> dict[str, tuple[int, str]]:
