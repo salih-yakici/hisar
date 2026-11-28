@@ -117,7 +117,7 @@ def test_recorded_response_first_match_then_default():
 
 def test_scenario_set_is_consistent():
     """Her senaryo yalnızca kitaplıktaki araçları kullanır; denetimdeki araçlar senaryoda verilmiştir; beş biçim de
-    en az iki senaryoyla temsil edilir."""
+    en az iki senaryoyla temsil edilir; uzun iş türü dört senaryodur (SA ölçüm seti)."""
     kinds: dict[str, int] = {}
     for s in SET["scenarios"]:
         kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
@@ -126,7 +126,8 @@ def test_scenario_set_is_consistent():
         named = set(check.get("required", [])) | set(check.get("forbidden", [])) | set(check.get("args") or {}) | {
             t for pair in check.get("before", []) for t in pair if t != patterns.ANSWER}
         assert named <= set(s["tools"]), s["id"]
-    assert kinds == dict.fromkeys(("dis_ic_karar", "okuma_hesap_dosya", "okuma_yazma", "paralel", "belirsiz"), 2)
+    assert kinds == dict.fromkeys(("dis_ic_karar", "okuma_hesap_dosya", "okuma_yazma", "paralel", "belirsiz"), 2) | {
+        "uzun_is": 4}
     assert set(SET["long_task"]["tools"]) <= set(patterns.TOOLS)
 
 
