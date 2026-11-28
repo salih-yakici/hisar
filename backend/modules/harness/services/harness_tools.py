@@ -23,6 +23,7 @@ from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import search_tool
 from modules.harness.services.run_result import delegate_output
+from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
 from modules.harness.services.tool_setup import SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding, Toolbox
@@ -109,7 +110,7 @@ class DelegateTool:
         slug, question = str(args.get("assistant", "")).strip(), str(args.get("question", "")).strip()[:4000]
         step_name = f"assistant:{slug}"
         shown = {"assistant": slug} if caller.is_embed else {"assistant": slug, "question": question[:200]}
-        sub: AgentResult | None = None
+        children: tuple[Step, ...] = ()
         error: str | None = None
         if slug not in self.delegates or not question:
             output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(self.delegates)}; soru boş olamaz",
@@ -117,7 +118,8 @@ class DelegateTool:
         else:
             # Alt asistan bu aracın içinde iç içe grafik olarak koşar (H20 adım 5): durursa interrupt kökün thread'ine
             # LangGraph ad alanıyla yazılır ve buradan yukarı taşınır; kökün kararıyla (Command(resume)) kaldığı yerden
-            # sürer. Kayıt anahtarı: kökün thread'i + çağrı yolu öneki + kökün asistanı.
+            # sürer. Kayıt anahtarı: kökün thread'i + çağrı yolu öneki + kökün asistanı. Biriken sonuç (`child`;
+            # başarıda dönen sonucun kendisi) her çıkışta köke aktarılır (`absorb`).
             child = AgentResult(answer="")
             try:
                 sub_assistant, sub_caller, sub_collections = await self.resolver.resolve(
@@ -135,16 +137,8 @@ class DelegateTool:
                         sub=SubRun(depth=self.depth + 1, chain=(*self.chain, assistant.slug),
                                    deadline=time.monotonic() + limit, scope=sub_scope, result=child,
                                    resuming=self.resuming)), timeout=limit)
-                for key in result.usage:                  # harcama ve kullanım üst çalıştırmaya
-                    result.usage[key] += sub.usage.get(key, 0)
-                output, ok = delegate_output(sub), not sub.not_found
-                result.recorded.extend(sub.recorded)
-                if sub.decision is not None:
-                    result.decision = sub.decision
             except GraphInterrupt:
                 # Alt asistan onay bekliyor: kart bu (kök) çalıştırmanın; zincir karta yazılır, durma yukarı taşınır
-                for key in result.usage:
-                    result.usage[key] += child.usage.get(key, 0)
                 proposed = child.pending_action
                 await run.add_step(Step(step_name, shown, True, None, pending=proposed is not None,
                                         children=tuple(child.steps)))
@@ -156,7 +150,13 @@ class DelegateTool:
                 output, ok, error = "Araç başarısız: alt asistan zamanında cevap vermedi", False, "timeout"
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
-        children = tuple(sub.steps) if sub is not None else ()
+            else:
+                output, ok = delegate_output(sub), not sub.not_found
+                if sub.decision is not None:
+                    result.decision = sub.decision
+            finally:
+                absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar üst çalıştırmaya
+            children = tuple(child.steps)
         await run.add_step(Step(step_name, shown, ok, error, children=children, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)

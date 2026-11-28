@@ -11,7 +11,10 @@ from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
 from modules.harness.services.subtask_tool import SubTaskResult, output_text
 from modules.studio.contract import Definition, Skill
 from tests.agent_service.fakes import checkpoints_of
+from tests.modules.harness.test_agent_eval import VersionedStore
+from tests.modules.harness.test_agent_eval import ask as eval_ask
 from tests.modules.harness.test_agent_runner import Library, Limits, ScriptedModel, Search, Store, answer, tool_call
+from tests.modules.harness.test_delegate_chain import StallingModel
 from tests.modules.harness.test_mcp_write import ARGS, PORTAL, SAVER, WRITE_DEF, Client, Dir, Pending, ask
 
 
@@ -82,6 +85,7 @@ async def test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean
     assert "Kayıt önerildi" in step["output"] and step["duration_ms"] >= 0      # adım ayrıntısı (portal)
     tool_reply = [m for m in model.calls[2][1]["messages"] if m["role"] == "tool"][-1]["content"]
     assert "Kayıt önerildi" in tool_reply and "SCRUM" in tool_reply
+    assert out.body["usage"]["total_tokens"] == 2 * 15 + 1 * 15       # kökün 2 turu + alt görevin 1 turu, bir kez
 
 
 async def test_read_skill_cannot_write_and_general_gets_read_tools():
@@ -101,6 +105,7 @@ async def test_write_in_subtask_stops_at_root_card_and_approval_resumes():
     action = out.body["metadata"]["pending_action"]
     assert action["tool"] == "createJiraIssue"
     assert out.body["metadata"]["steps"][0]["tool"] == "sub_task:kayit"
+    assert out.body["usage"]["total_tokens"] == 1 * 15 + 1 * 15       # onay yolu: kökün 1 turu + alt görevin 1 turu
 
 
 async def test_tenant_limit_refuses_new_subtask_and_zero_means_unlimited():
@@ -188,3 +193,52 @@ async def test_live_steps_read_running_subtask_from_real_checkpoints():
     steps = await live_steps(saver, row[2].thread_id)
     assert [s["tool"] for s in steps] == ["sub_task:kayit"] and steps[0]["running"] is True
     assert steps[0]["steps"][0]["tool"] == "mcp:Atlassian Cloud/searchJiraIssuesUsingJql"
+
+
+READ = tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}, cid="r1")
+AGAIN = tool_call("sub_task", {"skill": "general", "task": "Yine"}, cid="t2")
+
+
+async def _cut_short(model):
+    """Kök: alt görev (bir okuma turu harcar, sonra düşer) → ikinci alt görev (bütçe 40) → cevap."""
+    limits = Limits(mcp_action_ttl_s=900, delegate_timeout_s=1, run_token_budget=40)
+    return (await _runner(model, ORCH, (skill(),), limits).handle(PORTAL, ask(), run_id=uuid.uuid4())).body
+
+
+def _assert_absorbed(body, model, error, child_tokens):
+    """Kök kullanımı alt koşunun biriken jetonunu içerir; adımın alt adımları dolu; sonraki alt görev bütçeyi görür."""
+    first, second = body["metadata"]["steps"]
+    assert first["tool"] == "sub_task:general" and not first["ok"] and first["error"] == error
+    assert [s["tool"] for s in first["steps"]] == ["mcp:Atlassian Cloud/searchJiraIssuesUsingJql"]
+    assert second["tool"] == "sub_task:general" and not second["ok"]
+    replies = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert "jeton bütçesi doldu" in replies[-1]
+    assert body["usage"]["total_tokens"] == 3 * 15 + child_tokens         # kökün üç turu + alt koşu
+    return replies
+
+
+async def test_subtask_timeout_keeps_usage_steps_and_budget():
+    model = StallingModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}), READ, AGAIN, answer("Bitmedi."),
+                          stall=2)
+    replies = _assert_absorbed(await _cut_short(model), model, "timeout", 15)
+    assert "zamanında bitmedi" in replies[0]                              # modelin gördüğü metin aynen
+
+
+async def test_subtask_error_after_spending_keeps_usage_steps_and_budget():
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}), READ, answer(""), AGAIN,
+                          answer("Bitmedi."))
+    replies = _assert_absorbed(await _cut_short(model), model, "failed", 30)     # boş cevap: EmptyAnswerError
+    assert "Araç başarısız: Asistan şu an cevap üretemedi" in replies[0]
+
+
+async def test_record_mode_returns_subtask_live_reads():
+    """Kayıt kipi (ADR-047): alt görevin canlı okuması dışarı dönen kayıtlı yanıtlarda."""
+    store = VersionedStore({("jira-asistani", "draft"): StoredAssistant("jira-asistani", "Jira", ORCH, ())})
+    model = ScriptedModel(tool_call("sub_task", {"skill": "general", "task": "Oku"}), READ,
+                          tool_call("SubTaskResult", RESULT), answer("Bitti."))
+    runner = AgentRunner(model, Limits(mcp_action_ttl_s=900), Search(), Library(), ConcurrencyGate(), store,
+                         {"kayit": skill()}, Dir(), Client(), pending=Pending(), checkpoints=checkpoints_of(SAVER),
+                         model_context=lambda role: 16384)
+    out = await runner.handle(PORTAL, eval_ask("Kaç kayıt?", hisar_channel="eval", hisar_record=True))
+    (rec,) = out.body["metadata"]["recorded"]
+    assert rec["tool"] == "searchJiraIssuesUsingJql" and rec["response"] == "SCRUM-12 oluşturuldu"

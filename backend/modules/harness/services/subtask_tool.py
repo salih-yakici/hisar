@@ -33,6 +33,7 @@ from modules.harness.domain.subtask import (
 )
 from modules.harness.ports import TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
+from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
 
 log = logging.getLogger("hisar.agent")
@@ -115,7 +116,7 @@ class SubTaskTool:
         skill = next((k for k in assistant.skills if k.slug == slug), None)
         step_name = f"{SUB_TASK_STEP}{slug}"
         shown = {"task": task[:200]} if not ctx.caller.is_embed else {}
-        sub: AgentResult | None = None
+        children: tuple[Step, ...] = ()
         error: str | None = None
         refused = await self._refused(tenant)
         if refused is not None and not self.resuming:
@@ -125,7 +126,7 @@ class SubTaskTool:
             output, ok, error = f"Araç başarısız: geçerli skill'ler {names}; iş tanımı boş olamaz", False, "failed"
         else:
             self._started += 1
-            child = AgentResult(answer="")
+            child = AgentResult(answer="")       # biriken sonuç; her çıkışta köke aktarılır (`absorb`)
             scoped = narrowed(assistant, skill)
             allow_write = browser_write_scope(skill)
             try:
@@ -147,16 +148,8 @@ class SubTaskTool:
                             scope=scope, result=child, resuming=self.resuming,
                             shared=replace(self.shared, browser_write=allow_write, calls_left=calls_left),
                             response_format=SubTaskResult)), timeout=limit)
-                for key in result.usage:
-                    result.usage[key] += sub.usage.get(key, 0)
-                chars = await self.limits.get(tenant, Limit.SUBTASK_OUTPUT_CHARS)
-                output, ok = output_text(sub, chars), True
-                if sub.decision is not None:
-                    result.decision = sub.decision
             except GraphInterrupt:
                 # Alt görev onay bekliyor: kart kökün; durma yukarı taşınır
-                for key in result.usage:
-                    result.usage[key] += child.usage.get(key, 0)
                 await run.add_step(Step(step_name, shown, True, None, pending=child.pending_action is not None,
                                         children=tuple(child.steps)))
                 log.info("agent.tool", extra={"tool": "sub_task", "ok": True,
@@ -168,7 +161,15 @@ class SubTaskTool:
                 output, ok, error = "Araç başarısız: alt görev zamanında bitmedi", False, "timeout"
             except AppError as exc:
                 output, ok, error = f"Araç başarısız: {exc.message}", False, "failed"
-        await run.add_step(Step(step_name, shown, ok, error, children=tuple(sub.steps) if sub is not None else (),
+            else:
+                chars = await self.limits.get(tenant, Limit.SUBTASK_OUTPUT_CHARS)
+                output, ok = output_text(sub, chars), True
+                if sub.decision is not None:
+                    result.decision = sub.decision
+            finally:
+                absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar köke
+            children = tuple(child.steps)
+        await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
         return tool_result.render(tool_result.classify(output, failed=not ok), output, None)

@@ -1,0 +1,14 @@
+"""Alt koşunun (alt asistan, alt görev) biriken sonucunu köke aktarma (SA adım 1). Alt koşu her nasıl biterse bitsin
+(cevap, onay, zaman aşımı, hata) harcadığı jeton ve kayıtlı okumaları kökün sonucuna yazılır; kullanım kaydı,
+`run_token_budget` ve çağrı sayacı eksik kalmaz."""
+from __future__ import annotations
+
+from modules.harness.domain.agent import AgentResult
+
+
+def absorb(result: AgentResult, child: AgentResult) -> None:
+    """Alt koşunun biriken sonucunu (`SubRun.result`) üst koşuya ekler: kullanım toplamı ve kayıt kipinin canlı
+    okumaları (ADR-047). Her alt koşu için tek kez, aracın `finally`'sinde çağrılır."""
+    for key in result.usage:
+        result.usage[key] += child.usage.get(key, 0)
+    result.recorded.extend(child.recorded)

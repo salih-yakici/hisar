@@ -359,6 +359,8 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Yazma:** kökte yazma aracı yok. Yazma yalnızca kapsamı yazma içeren alt görevde; onay kökte tek kart (ADR-054).
 - **Ortak çalışma alanı:** kökün kod ve tarayıcı oturumu; teslim ve kapanış kökte; tarayıcı adımları sırayla.
 - **Sonuç:** `response_format` (`SubTaskResult`: `summary`, `findings`, `files`, `status`); doldurulmazsa metin özet.
+  Alt görev zaman aşımına ya da hataya düşse de harcadığı kullanım, adımları (`steps[]`) ve kayıt kipindeki okumaları
+  köke yazılır (`services/sub_run.py`); kök kullanımı ve `run_token_budget` / çağrı sayacı eksik kalmaz.
 - **Sınırlar:** `subtasks_per_run`, `run_token_budget` varsayılan sınırsız, kurum Ayarlar'dan koyar; paralellik kurum
   kapısından.
 - **Araç çağrısı sınırı:** `agent_tool_calls_per_run` (çerçevenin `ToolCallLimitMiddleware`'i) koşu toplamıdır: alt görev
@@ -388,7 +390,8 @@ görevde kademe 3–4 sorulmaz.
   kök thread, kök asistan, önekli çağrı), alt çalıştırma `uuid5(thread, çağrı)` thread'inde durur, üst de durur;
   devamda alt thread bulunursa karar ilk `interrupt`'tan gelir. Paralel çağrılar `delegate_parallel_max` semaforu ve
   kiracı kapısıyla (yer yoksa sırayla); süre `delegate_timeout_s` ile üstün kalan süresinin küçüğü. Cevabın atıf numaraları kaynak adlarına çevrilir; kullanım üste eklenir;
-  adım `assistant:<ad>`, alt adımlar `steps[]`.
+  adım `assistant:<ad>`, alt adımlar `steps[]`. Zaman aşımı ya da hatada da (onay ve başarıdaki gibi) alt asistanın
+  harcadığı kullanım, alt adımları ve kayıt kipindeki okumaları köke yazılır.
 - **Ortam**: `assistant:<ad>@test` test etiketini çalıştırır; değerlendirmede `@vN` sürümü sabitler.
 
 ## Cevap denetimi ve koşu izi (H10, ADR-050)

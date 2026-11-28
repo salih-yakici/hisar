@@ -1,5 +1,6 @@
 """H14 (ADR-054): alt asistanın yazma önerisi üst çalıştırmanın onay kartı olur ve karar zinciri sürer; derinlik 2,
 döngü yok; aynı turda birden çok alt asistan (kurumun kapısından yer almaz, ADR-087)."""
+import asyncio
 import json
 
 from langgraph.checkpoint.memory import InMemorySaver
@@ -93,6 +94,8 @@ async def test_depth_two_chain_without_cycles():
     (step,) = out.body["metadata"]["steps"]
     assert step["tool"] == "assistant:b" and step["steps"][0]["tool"] == "assistant:c" and step["steps"][0]["ok"]
     assert out.body["choices"][0]["message"]["content"] == "A cevabı"
+    # başarı yolu: kökün 2 turu + B'nin 2 turu + C'nin 1 turu, her biri bir kez (kayıp ya da çift sayım yok)
+    assert out.body["usage"]["total_tokens"] == 5 * 15
 
 
 async def test_depth_limit_from_tenant_setting():
@@ -134,3 +137,92 @@ async def test_parallel_delegates_run_from_the_roots_share_not_the_tenant_gate()
     assert [s["tool"] for s in steps] == ["assistant:b", "assistant:b"] and all(s["ok"] for s in steps)
     assert gate.entries == 1                                              # yalnızca kök
     assert await gate.enter(PORTAL.tenant_id, 1)                        # her şey bırakıldı
+
+
+class StallingModel(ScriptedModel):
+    """`stall`. çağrıda (0'dan) cevap vermez: alt koşu bir tur harcadıktan sonra zaman aşımına düşer."""
+
+    def __init__(self, *messages, stall):
+        super().__init__(*messages)
+        self.stall = stall
+
+    async def complete(self, caller, body):
+        if len(self.calls) == self.stall:
+            self.calls.append((caller.key, body))
+            await asyncio.sleep(30)
+        return await super().complete(caller, body)
+
+
+READER = Definition("medium", "Jira okuyucusu.", (), 0.1, mcp=("jira",))
+# Alt asistanla aynı koşuda alt görev: alt asistanın harcadığı jeton alt görevin bütçe denetimine girmeli
+BOSS_TASKS = Definition("medium", "Yönetici asistan.", (), 0.1, delegates=(Delegate("okuyucu", "Jira'yı okumak"),),
+                        subtasks=True)
+READ = tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}, cid="r1")
+THEN_TASK = tool_call("sub_task", {"skill": "general", "task": "Yine oku"}, cid="t1")
+
+
+def reader_store():
+    return VersionedStore({("yonetici", None): StoredAssistant("yonetici", "Yönetici", BOSS_TASKS, ()),
+                           ("okuyucu", None): StoredAssistant("okuyucu", "Okuyucu", READER, ())})
+
+
+async def _cut_short(model):
+    """Kök: alt asistan → (alt asistan bir okuma turu harcar, sonra düşer) → alt görev (bütçe 40) → cevap."""
+    limits = Limits(mcp_action_ttl_s=900, delegates_per_assistant=3, delegate_timeout_s=1, run_token_budget=40)
+    out = await runner(model, reader_store(), Pending(), InMemorySaver(), limits=limits).handle(
+        PORTAL, ask("x", model="assistant:yonetici"))
+    return out.body
+
+
+def _assert_absorbed(body, model, error, child_tokens):
+    """Kök kullanımı alt koşunun biriken jetonunu içerir; adımın alt adımları dolu; sonraki alt görev bütçeyi görür."""
+    assert body["usage"]["total_tokens"] == 3 * 15 + child_tokens         # kökün üç turu + alt koşu
+    first, second = body["metadata"]["steps"]
+    assert first["tool"] == "assistant:okuyucu" and not first["ok"] and first["error"] == error
+    assert [s["tool"] for s in first["steps"]] == ["mcp:Atlassian Cloud/searchJiraIssuesUsingJql"]
+    assert second["tool"] == "sub_task:general" and not second["ok"]
+    replies = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert "jeton bütçesi doldu" in replies[-1]
+
+
+async def test_delegate_timeout_keeps_usage_steps_and_budget():
+    model = StallingModel(tool_call("ask_assistant", {"assistant": "okuyucu", "question": "Kaç kayıt?"}, cid="d1"),
+                          READ, THEN_TASK, answer("Okunamadı."), stall=2)
+    body = await _cut_short(model)
+    _assert_absorbed(body, model, "timeout", 15)
+    replies = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert "zamanında cevap vermedi" in replies[0]                        # modelin gördüğü metin aynen
+
+
+async def test_delegate_error_after_spending_keeps_usage_steps_and_budget():
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "okuyucu", "question": "Kaç kayıt?"}, cid="d1"),
+                          READ, answer(""), THEN_TASK, answer("Okunamadı."))
+    body = await _cut_short(model)
+    _assert_absorbed(body, model, "failed", 30)                           # boş cevap: EmptyAnswerError
+    replies = [m["content"] for m in model.calls[-1][1]["messages"] if m["role"] == "tool"]
+    assert "Araç başarısız: Asistan şu an cevap üretemedi" in replies[0]
+
+
+async def test_delegate_approval_path_counts_child_usage_once():
+    """Onay yolu: kökün 1 turu + alt asistanın 1 turu, bir kez (kayıp ya da çift sayım yok)."""
+    model = ScriptedModel(tool_call("ask_assistant", {"assistant": "jira-yazici", "question": "SCRUM'a kayıt aç"},
+                                    cid="d1"), tool_call("jira__createJiraIssue", ARGS, cid="w1"))
+    out = await runner(model, chain_store(), Pending(), InMemorySaver()).handle(
+        PORTAL, ask("Kayıt aç", model="assistant:yonetici"))
+    assert out.body["metadata"]["pending_action"]["via"] == ["jira-yazici"]
+    assert out.body["usage"]["total_tokens"] == 2 * 15
+
+
+async def test_record_mode_keeps_live_reads_of_timed_out_delegate():
+    """Kayıt kipi (ADR-047): zaman aşımına düşen alt asistanın canlı okuması da dönen kayıtlı yanıtlarda."""
+    store = VersionedStore({(slug, version): stored for version in (None, "draft") for slug, stored in (
+        ("yonetici", StoredAssistant("yonetici", "Yönetici", BOSS_TASKS, ())),
+        ("okuyucu", StoredAssistant("okuyucu", "Okuyucu", READER, ())))})
+    model = StallingModel(tool_call("ask_assistant", {"assistant": "okuyucu", "question": "Kaç kayıt?"}, cid="d1"),
+                          READ, answer("Okunamadı."), stall=2)
+    limits = Limits(mcp_action_ttl_s=900, delegates_per_assistant=3, delegate_timeout_s=1)
+    out = await runner(model, store, Pending(), InMemorySaver(), limits=limits).handle(
+        PORTAL, ask("x", model="assistant:yonetici", hisar_channel="eval", hisar_record=True))
+    assert out.body["metadata"]["steps"][0]["error"] == "timeout"
+    (rec,) = out.body["metadata"]["recorded"]
+    assert rec["tool"] == "searchJiraIssuesUsingJql" and rec["response"] == "SCRUM-12 oluşturuldu"
