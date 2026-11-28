@@ -1,6 +1,6 @@
 # SA2 — SA sonrası İleride listesi ve küçük bakım işleri
 
-**Durum: sürüm 2 (2026-11-28). TL onaylı (2026-11-28 — "Onayla (Önerilen)").** Sürüm 2 tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa2-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). TL isteği (SA birleştirildikten sonra, PR #12, cbb8e11c):
+**Durum: sürüm 3 (2026-11-28). TL onaylı (2026-11-28 — "pytest ≥ 9.2.0'a yükselt (Önerilen)"; kayıt `docs/denetim/2026-11-28-tl-karar-sa2-pytest.md`).** Sürüm 3 adım 3'ün kök nedenini işler: test sırası sorunu kodumuzda değil, kilitli pytest 9.1.1'deki gerilemede; adım 3 pytest yükseltmesi olur (platform-engineer). Adım 1a, 2, 4, 6 uygulandı (63af593d, ffeeea7f, 1522b6a9, 506679f1). Sürüm 2 TL onaylı (2026-11-28 — "Onayla (Önerilen)"); 2. tur UYGUN (`docs/denetim/2026-11-28-sa2-tasarim-2.md`). Sürüm 2 tasarım kapısı şartlarını işler (`docs/denetim/2026-11-28-sa2-tasarim.md`, ŞARTLI UYGUN: bulgu 1–4). Sürüm 1 TL onaylı (2026-11-28 — "Onayla (Önerilen)"). TL isteği (SA birleştirildikten sonra, PR #12, cbb8e11c):
 "Birleştir , ardından ilerde listesi ve küçük bakım işlerini de yapalım". Kaynak: `docs/planlar/SA.md` › İleride,
 teslim kapısı önerileri (`docs/denetim/2026-11-28-sa-teslim-2.md`) ve son inceleme (`-sa-inceleme-son.md`).
 
@@ -35,15 +35,19 @@ iletisi) ya da akıştaki koruma (`undecided` / `RunState`) metni tutuyor olabil
 denetimine girer; `import re` modül başına; set dizini `run_eval.HERE`'den (ikinci kopya yok). Kırmızı: geçerli
 `__answer__` çifti bugün yanlış kırılır, bilinmeyen `args` anahtarı yeşil kalır — ikisi de bellekte bozmayla gösterilir.
 
-### 3. Test sırası bağımlılığı (agent-engineer; danışılan test-engineer)
+### 3. Test sırası bağımlılığı → pytest yükseltmesi (platform-engineer)
 
-`backend/tests/modules/harness/conftest.py` autouse `_no_time_note` (run_graph.HisarMiddleware'i `now=None` ile sarar),
-dosyalar komut satırında farklı dizinlerden karışık sırayla verilince bazı testlere bağlanmıyor (tanı:
-test-engineer, SA). Hedef: hedefli koşu sırası ne olursa olsun `tests/modules/harness` testleri aynı sonucu verir.
-Yol test-engineer'ın: kök nedeni doğrula (pytest davranışı mı, conftest kapsamı mı); çözüm saat notunu kapatmayı
-testin açıkça istediği bir fikstüre / yardımcıya taşımak ya da kapsamı düzeltmek olabilir — ürün kodu değişmez. Kabul:
-`pytest -q tests/modules/harness/test_delegate_chain.py tests/test_evals_import.py
-tests/modules/harness/test_agent_runner.py` (bugün 11 kırık) ve doğal sıra ikisi de yeşil.
+Kök neden (agent-engineer, adım 3 tanısı): pytest 9.1.0 (#14004) conftest fikstürlerini ilk toplanan Directory düğümüne
+bağlıyor; dosyalar komut satırında aynı dizine ikinci kez dönünce pytest ikinci bir `Package` düğümü kuruyor ve o
+düğümün altındaki testler conftest fikstürlerini görmüyor (yalnızca harness değil, karışık sırada yeniden ziyaret
+edilen her dizin). Kanıt: aynı karışık sıra `--with pytest==X` ile — 9.0.3 ve 9.2.0 geçer, 9.1.0 ve 9.1.1 (kilitli)
+11 kırık. pytest 9.2.0 changelog #14635 bu hatayı düzeltir. Tam takım ve CI etkilenmez (tek ağaç toplar).
+
+Çözüm: `backend/pyproject.toml` test bağımlılığında pytest alt sınırı `>=9.2.0` (bugün `>=8`), `uv lock
+--upgrade-package pytest` ile `backend/uv.lock`. Harness test dosyaları değişmez. Kabul: karışık sıra
+(`tests/modules/harness/test_delegate_chain.py tests/test_evals_import.py tests/modules/harness/test_agent_runner.py`)
+ve doğal sıra yeşil; backend tam takım (9.2.0'ın başka davranış değişikliklerini yakalar); pip-audit (CI güvenlik
+taraması) yeşil.
 
 ### 4. `run_eval.py` 400 satır sınırına (ai-quality)
 
@@ -83,7 +87,7 @@ Yeni kütüphane yok. Testlerde mevcut sahte model / bağlı sistem desenleri (`
 
 ## Anayasa / ADR etkisi
 
-Yok. İş 1'in düzeltmesi RM (arama kipi) TL kararına dokunursa sürüm 2'de TL'ye sorulur.
+Yok. İş 1'in düzeltmesi RM (arama kipi) TL kararına dokunursa ayrı plan sürümünde TL'ye sorulur. Bağımlılık: pytest yalnızca sürüm yükseltmesi (§8 tablosundaki test aracı, yeni teknoloji değil).
 
 ## Adımlar ve sahipler
 
@@ -91,7 +95,7 @@ Yok. İş 1'in düzeltmesi RM (arama kipi) TL kararına dokunursa sürüm 2'de T
 |---|---|---|---|
 | 1a | `always` + boş ön arama akış testi (kırmızı → xfail + tanı; yeşil → regresyon testi + "model davranışı" raporu; düzeltme yok) | `backend/tests/modules/harness/test_always_prefetch.py` (yeni) | agent-engineer |
 | 2 | Set testi eksikleri | `backend/tests/test_eval_patterns.py` | test-engineer |
-| 3 | Test sırası bağımlılığı | `backend/tests/modules/harness/conftest.py` ve gerekirse saat notunu kapatan testler (`backend/tests/modules/harness/*`) | agent-engineer (danışılan test-engineer) |
+| 3 | pytest ≥ 9.2.0 (test sırası gerilemesi) | `backend/pyproject.toml`, `backend/uv.lock` | platform-engineer (tanı agent-engineer) |
 | 4 | `run_eval.py` bölme (yalnızca dış tüketicisi olmayan adlar), `_chief_root` | `evals/patterns/run_eval.py`, yeni `evals/<ad>.py` (kök kütüphane), `evals/team_bench.py` | ai-quality |
 | 5 | Sorunun tam okunması | `evals/team_eval.py`, `evals/team_bench.py`, gerekirse `evals/patterns/run_eval.py` | ai-quality |
 | 5b | Kalıcı test | `backend/tests/test_team_eval.py` (yeni) | test-engineer |
@@ -103,10 +107,10 @@ PR (TL isteyince). Göç, kısıt, dağıtım etkisi yok.
 
 ## Testler
 
-- 1a: yeni test (kırmızı beklenir); kırmızıysa `pytest.mark.xfail(strict=True, reason=…)` ile commit'lenir, sürüm 2
+- 1a: yeni test (kırmızı beklenir); kırmızıysa `pytest.mark.xfail(strict=True, reason=…)` ile commit'lenir, ayrı plan sürümünün
   düzeltmesi xfail'i kaldırır.
 - 2: bozma ile iki durum (gözcü, `args`) bellekte gösterilir; mevcut set yeşil.
-- 3: karışık sıra ve doğal sıra yeşil; `tests/modules/harness` tam yeşil.
+- 3: karışık sıra ve doğal sıra yeşil (pytest 9.2+); backend tam takım; pip-audit.
 - 4–5: `tests/test_evals_import.py`, `tests/test_eval_patterns.py`, `tests/test_eval_retrieval.py`, `tests/test_logging.py`
   (tüketiciler değişmeden yeşil).
 - 5b: `tests/test_team_eval.py` (kalıcı, modelsiz).
@@ -114,9 +118,9 @@ PR (TL isteyince). Göç, kısıt, dağıtım etkisi yok.
 
 ## TL kararları / soruları (öneriyle)
 
-- **K1 — iş 1'in kapsamı:** bu sürümde yalnızca kusur testi ve tanı; düzeltme kök nedenle sürüm 2 (öneri).
+- **K1 — iş 1'in kapsamı:** bu sürümde yalnızca kusur testi ve tanı; düzeltme kök nedenle ayrı plan sürümü (öneri).
 - **K2 — iş 5:** ölçüm tarafında düzeltme, ürün kodundaki 200 karakter gösterim sınırı değişmez (öneri).
 
 ## Sürüm notu
 
-Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (adım 3 agent-engineer), 2 (1a beklentileri, yeşilde kapanmaz), 3 (adım 4 tüketici kuralı, yeniden ihraç yok), 4 (5b kalıcı test).
+Sürüm 3: adım 3 pytest ≥ 9.2.0 yükseltmesi (kök neden pytest 9.1 gerilemesi), sahibi platform-engineer; eskimiş sürüm atıfları düzeltildi. Sürüm 1: ilk plan. Sürüm 2: tasarım kapısı bulgu 1 (adım 3 agent-engineer), 2 (1a beklentileri, yeşilde kapanmaz), 3 (adım 4 tüketici kuralı, yeniden ihraç yok), 4 (5b kalıcı test).
