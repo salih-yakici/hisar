@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -160,23 +161,28 @@ def _team(team: dict, path: str):
     return stored, connections, TeamSearch(passages), TeamLibrary(names)
 
 
-def delegations(steps, depth: int = 1) -> list[dict]:
-    """Koşu adımlarından alt asistan çağrıları (zincir dahil): asistan, soru, derinlik, süre, sonuç."""
+def delegations(steps, depth: int = 1, full: Mapping[str, Sequence[str]] | None = None) -> list[dict]:
+    """Koşu adımlarından alt asistan çağrıları (zincir dahil): asistan, soru, derinlik, süre, sonuç. Adım soruyu ilk 200
+    karakteriyle tutar (izde gösterim); `full` (uzman → alt koşunun model isteğindeki tam sorular) içinde adımdaki
+    soruyla başlayan varsa soru odur, yoksa adımdaki."""
     out: list[dict] = []
     for s in steps or ():
         tool = str(s.get("tool", ""))
         if tool.startswith("assistant:"):
-            out.append({"assistant": tool.partition(":")[2], "depth": depth, "ok": s.get("ok"),
-                        "question": str((s.get("arguments") or {}).get("question", "")),
+            slug = tool.partition(":")[2]
+            shown = str((s.get("arguments") or {}).get("question", ""))
+            question = next((q for q in (full or {}).get(slug, ()) if shown and q.startswith(shown)), shown)
+            out.append({"assistant": slug, "depth": depth, "ok": s.get("ok"), "question": question,
                         "ms": s.get("duration_ms"), "pending": bool(s.get("pending"))})
-            out += delegations(s.get("steps"), depth + 1)
+            out += delegations(s.get("steps"), depth + 1, full)
     return out
 
 
 async def run_delegate_scenario(http, key: str, model: str, context: int, limits_path: Path, team: dict,
-                                messages: list[dict], respond, path: str) -> dict:
+                                messages: list[dict], respond, path: str,
+                                questions: Mapping[str, Sequence[str]] | None = None) -> dict:
     """Bir koşu, yol `single` ya da `delegate`. Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap,
-    onay kartı (`pending_action`), alt asistan çağrıları, jeton, süre, hata."""
+    onay kartı (`pending_action`), alt asistan çağrıları (`questions` ile tam soru), jeton, süre, hata."""
     stored, connections, search, library = _team(team, path)
     client = TeamClient(respond)
     runner = build_eval_runner(http, model, context, Limits(limits_path), TeamDirectory(connections), client,
@@ -191,5 +197,6 @@ async def run_delegate_scenario(http, key: str, model: str, context: int, limits
     except AppError as exc:
         error, trace = exc.code, getattr(getattr(exc, "result", None), "trace", ())
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
-            "trace": trace, "card": meta.get("pending_action"), "delegations": delegations(meta.get("steps")),
+            "trace": trace, "card": meta.get("pending_action"),
+            "delegations": delegations(meta.get("steps"), full=questions),
             "seconds": round(time.perf_counter() - started, 2)}

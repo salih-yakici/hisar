@@ -78,24 +78,41 @@ def team_score(scenario: dict, out: dict, base, path: str) -> dict:
             "assistants": sorted({d["assistant"] for d in called})}
 
 
-class Inflight(httpx.AsyncBaseTransport):
-    """Aynı anda süren model çağrısı, alt koşu derinliğine göre (ADR-087 GPU tavanı notu): derinlik sistem iletisindeki
-    asistan talimatından (`marks`: talimatın başı → derinlik); yanıt gövdesi kapanınca çağrı biter."""
+def request_question(body: dict) -> str:
+    """Model isteğindeki ilk kullanıcı iletisi: alt koşuda asistana giden soru (tam; saat notu sonraki iletidir)."""
+    first = next((m.get("content") for m in body.get("messages") or () if m.get("role") == "user"), None)
+    if isinstance(first, list):
+        return "".join(str(p.get("text", "")) for p in first if isinstance(p, dict))
+    return first if isinstance(first, str) else ""
 
-    def __init__(self, marks: dict[str, int], path: str) -> None:
+
+class Inflight(httpx.AsyncBaseTransport):
+    """Aynı anda süren model çağrısı, alt koşu derinliğine göre (ADR-087 GPU tavanı notu): derinlik ve asistan sistem
+    iletisindeki talimattan (`marks`: talimatın başı → (derinlik, asistan)); yanıt gövdesi kapanınca çağrı biter.
+    Alt koşunun (derinlik ≥ 1) tam sorusu `questions`'a (asistan → sorular, ilk görülme sırası) yazılır."""
+
+    def __init__(self, marks: dict[str, tuple[int, str]], path: str) -> None:
         self._inner, self._marks, self.path = httpx.AsyncHTTPTransport(), marks, path
         self.now: dict[int, int] = {}
         self.peak: dict[int, int] = {}
+        self.questions: dict[str, list[str]] = {}
 
-    def _depth(self, request: httpx.Request) -> int:
-        system = json.dumps([m for m in json.loads(request.content).get("messages") or ()
-                             if m.get("role") == "system"], ensure_ascii=False)
-        return next((d for mark, d in self._marks.items() if mark in system), -1)
+    def who(self, body: dict) -> tuple[int, str | None]:
+        """İsteğin (derinlik, asistan); talimatı tanınmayan istek (-1, None)."""
+        system = json.dumps([m for m in body.get("messages") or () if m.get("role") == "system"], ensure_ascii=False)
+        return next((v for mark, v in self._marks.items() if mark in system), (-1, None))
+
+    def _note(self, body: dict) -> int:
+        depth, slug = self.who(body)
+        question = request_question(body)
+        if depth >= 1 and slug and question and question not in self.questions.setdefault(slug, []):
+            self.questions[slug].append(question)
+        return depth
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if not request.url.path.endswith("/chat/completions"):
             return await self._inner.handle_async_request(request)
-        depth = self._depth(request)
+        depth = self._note(json.loads(request.content))
         self.now[depth] = self.now.get(depth, 0) + 1
         self.peak[depth] = max(self.peak.get(depth, 0), self.now[depth])
 
@@ -135,12 +152,13 @@ def inflight(team: dict, path: str) -> Inflight | None:
     return Inflight(team_marks(team, path), path) if path in TEAM_PATHS else None
 
 
-def team_marks(team: dict, path: str) -> dict[str, int]:
-    """Talimatın başı (JSON kaçışlı) → derinlik: kök 0, uzmanlar 1."""
+def team_marks(team: dict, path: str) -> dict[str, tuple[int, str]]:
+    """Talimatın başı (JSON kaçışlı) → (derinlik, asistan): kök (0, `team_bench.ROOT`), uzmanlar (1, uzman adı)."""
     def mark(text: str) -> str:
         return json.dumps(" ".join(text.split())[:80], ensure_ascii=False)[1:-1]
     root = team[ROOT_SPEC[path]]["instructions"]
-    return {mark(root): 0, **{mark(e["instructions"]): 1 for e in team["experts"].values()}}
+    return {mark(root): (0, team_bench.ROOT), **{mark(e["instructions"]): (1, slug)
+                                                  for slug, e in team["experts"].items()}}
 
 
 async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, counter: Inflight, *, context: int,
@@ -152,7 +170,7 @@ async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, cou
     messages = [*({"role": m["role"], "content": m["content"].strip()} for m in s.get("history") or ()),
                 {"role": "user", "content": s["q"].strip()}]
     out = await team_bench.run_delegate_scenario(http, bench.key, bench.model, context, limits, team, messages,
-                                                 respond_tool, counter.path)
+                                                 respond_tool, counter.path, questions=counter.questions)
     base = score(s.get("check") or {}, out["calls"], scored_answer(out))
     subruns = out["delegations"]
     return {"id": s["id"], "kind": s["kind"], **team_score(s, out, base, counter.path), "error": out["error"],
