@@ -123,7 +123,7 @@ def _tools(expert: dict) -> list[dict]:
             for t in expert.get("tools") or ()]
 
 
-def _chief_root(team: dict, collections: dict[str, uuid.UUID]) -> StoredAssistant:
+def _chief_root(team: dict) -> StoredAssistant:
     """`delegate` yolunun kökü: araçsız şef, uzmanlar `delegates` ("ne zaman" metinleriyle)."""
     delegates = tuple(Delegate(slug, " ".join(e["when"].split())) for slug, e in team["experts"].items())
     root = Definition("strong", team["chief"]["instructions"], (), 0.2, max_tool_calls=12, stream=False,
@@ -138,11 +138,9 @@ def _single_root(team: dict, collections: dict[str, uuid.UUID]) -> StoredAssista
     return StoredAssistant(ROOT, team["single"]["name"], root, tuple(collections.values()))
 
 
-ROOTS = {"delegate": _chief_root, "single": _single_root}       # yol → kökü kuran
-
 
 def _team(team: dict, path: str):
-    """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT` yola göre (`ROOTS`).
+    """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT` yola göre.
     Arama kipi `auto` (model karar verir): varsayılan `always` boş ön aramada sabit "bulunamadı" ile biter, bağlantı
     araçlarına hiç geçmez; iki yolda aynı kip."""
     experts = team["experts"]
@@ -157,7 +155,7 @@ def _team(team: dict, path: str):
         "strong", e["instructions"], DOCUMENT_TOOLS if slug in collections else (), 0.2, max_tool_calls=12,
         mcp=(slug,), mcp_write=any(t["write"] for t in connections[slug]), stream=False, retrieval_mode=auto),
         (collections[slug],) if slug in collections else ()) for slug, e in experts.items()}
-    stored[ROOT] = ROOTS[path](team, collections)
+    stored[ROOT] = _chief_root(team) if path == "delegate" else _single_root(team, collections)
     names = {c: experts[slug]["name"] for slug, c in collections.items()}
     return stored, connections, TeamSearch(passages), TeamLibrary(names)
 
@@ -177,7 +175,7 @@ def delegations(steps, depth: int = 1) -> list[dict]:
 
 async def run_delegate_scenario(http, key: str, model: str, context: int, limits_path: Path, team: dict,
                                 messages: list[dict], respond, path: str) -> dict:
-    """Bir koşu, yol `single` ya da `delegate` (`ROOTS`). Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap,
+    """Bir koşu, yol `single` ya da `delegate`. Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap,
     onay kartı (`pending_action`), alt asistan çağrıları, jeton, süre, hata."""
     stored, connections, search, library = _team(team, path)
     client = TeamClient(respond)
