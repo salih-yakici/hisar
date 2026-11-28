@@ -3,6 +3,8 @@ rapor. Koşu `team_bench.run_delegate_scenario`; temel puan (`run_eval.score`) v
 
 Ek puanlar: uydurma olgu (`facts_not`), kökte onay kartı (`card`); yalnızca `delegate` yolunda çağrılan alt asistan
 kümesi (`assistants`), alt asistana giden sorunun bağlamı (`questions`), kartın zinciri (`card_via`).
+
+Set denetimi (modelsiz): `cd backend && PYTHONPATH=.:../evals uv run python ../evals/patterns/team_eval.py`.
 """
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ import yaml
 from team_bench import fold
 
 TEAM_PATHS = ("single", "delegate")
+ROOT_SPEC = {"delegate": "chief", "single": "single"}           # yol → setteki kök tanımı
 SET = "scenarios_delegate.yaml"
 DATASET = ("hisar-eval/sef-alt-asistan", "Şef ve alt asistan (sahte uzmanlar, SA)")     # Langfuse veri seti
 CARD_ANSWER = "(onay kartı)"                                    # kartta biten senaryoda cevabın yerine
@@ -50,9 +53,9 @@ def scored_answer(out: dict) -> str:
     return out["answer"] if out["answer"].strip() or not out["card"] else CARD_ANSWER
 
 
-def team_score(scenario: dict, out: dict, base, *, delegate: bool) -> dict:
+def team_score(scenario: dict, out: dict, base, path: str) -> dict:
     """Kurallı puan (saf): temel puan (`run_eval.score`, cevabı `scored_answer`) + uydurma olgu, onay kartı;
-    `delegate` yolunda alt asistan kümesi, soru bağlamı, kartın zinciri."""
+    yola özgü denetim senaryonun yol adlı alanından (`delegate`: alt asistan kümesi, soru bağlamı, kartın zinciri)."""
     check, card = scenario.get("check") or {}, out["card"]
     text = fold(out["answer"])
     fabricated = [p for p in check.get("facts_not", []) if re.search(p, text)]
@@ -64,12 +67,13 @@ def team_score(scenario: dict, out: dict, base, *, delegate: bool) -> dict:
         problems += ["kart yok"] if not card else [f"kart aracı {name}"] if name != want["tool"] else \
             [f"kart argümanı: {m}" for m in _groups_missing(want.get("args", []), args)]
     called = [d for d in out["delegations"] if d["depth"] == 1]
-    spec = (scenario.get("delegate") or {}) if delegate else {}
+    spec = scenario.get(path) or {}
     if "assistants" in spec and {d["assistant"] for d in called} != set(spec["assistants"]):
         problems.append(f"alt asistan {sorted({d['assistant'] for d in called})} ≠ {sorted(spec['assistants'])}")
     for slug, groups in (spec.get("questions") or {}).items():
-        asked = " ".join(fold(d["question"]) for d in called if d["assistant"] == slug)
-        problems += [f"{slug} sorusunda yok: {m}" for m in _groups_missing(groups, asked)]
+        asked = [fold(d["question"]) for d in called if d["assistant"] == slug]
+        if not any(not _groups_missing(groups, q) for q in asked):      # tek soruda her grup
+            problems.append(f"{slug} sorusunda yok: {' ; '.join(' | '.join(g) for g in groups)}")
     if "card_via" in spec and (card or {}).get("via") != spec["card_via"]:
         problems.append(f"kart zinciri {(card or {}).get('via')} ≠ {spec['card_via']}")
     return {"passed": base.passed and not fabricated and not problems, "order_ok": base.order_ok,
@@ -82,8 +86,8 @@ class Inflight(httpx.AsyncBaseTransport):
     """Aynı anda süren model çağrısı, alt koşu derinliğine göre (ADR-087 GPU tavanı notu): derinlik sistem iletisindeki
     asistan talimatından (`marks`: talimatın başı → derinlik); yanıt gövdesi kapanınca çağrı biter."""
 
-    def __init__(self, marks: dict[str, int], *, delegate: bool) -> None:
-        self._inner, self._marks, self.delegate = httpx.AsyncHTTPTransport(), marks, delegate
+    def __init__(self, marks: dict[str, int], path: str) -> None:
+        self._inner, self._marks, self.path = httpx.AsyncHTTPTransport(), marks, path
         self.now: dict[int, int] = {}
         self.peak: dict[int, int] = {}
 
@@ -132,32 +136,30 @@ class _Tracked(httpx.AsyncByteStream):
 
 def inflight(team: dict, path: str) -> Inflight | None:
     """Ekip yolunda eşzamanlılık sayacı (istemcinin taşıyıcısı); diğer yollarda None."""
-    delegate = path == "delegate"
-    return Inflight(team_marks(team, delegate=delegate), delegate=delegate) if path in TEAM_PATHS else None
+    return Inflight(team_marks(team, path), path) if path in TEAM_PATHS else None
 
 
-def team_marks(team: dict, *, delegate: bool) -> dict[str, int]:
+def team_marks(team: dict, path: str) -> dict[str, int]:
     """Talimatın başı (JSON kaçışlı) → derinlik: kök 0, uzmanlar 1."""
     def mark(text: str) -> str:
         return json.dumps(" ".join(text.split())[:80], ensure_ascii=False)[1:-1]
-    root = team["chief" if delegate else "single"]["instructions"]
+    root = team[ROOT_SPEC[path]]["instructions"]
     return {mark(root): 0, **{mark(e["instructions"]): 1 for e in team["experts"].values()}}
 
 
 async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, counter: Inflight, *, context: int,
                         limits: Path, score: Callable, leaked: Callable[[str], bool], preview: int) -> dict:
-    """Aynı senaryo `single` ya da `delegate` (sayacın kipi); geçmiş sabit iletiler, ölçülen son tur. `bench`: anahtar
+    """Aynı senaryo `single` ya da `delegate` (sayacın yolu); geçmiş sabit iletiler, ölçülen son tur. `bench`: anahtar
     ve model; `score(check, calls, cevap)` temel puan, `leaked(cevap)` iç uyarı denetimi (run_eval)."""
-    delegate = counter.delegate
     async def respond_tool(name: str, args: dict) -> str | tuple[str, bool]:
         return team_respond(team, s, name, args)
     messages = [*({"role": m["role"], "content": m["content"].strip()} for m in s.get("history") or ()),
                 {"role": "user", "content": s["q"].strip()}]
     out = await team_bench.run_delegate_scenario(http, bench.key, bench.model, context, limits, team, messages,
-                                                 respond_tool, delegate=delegate)
+                                                 respond_tool, counter.path)
     base = score(s.get("check") or {}, out["calls"], scored_answer(out))
     subruns = out["delegations"]
-    return {"id": s["id"], "kind": s["kind"], **team_score(s, out, base, delegate=delegate), "error": out["error"],
+    return {"id": s["id"], "kind": s["kind"], **team_score(s, out, base, counter.path), "error": out["error"],
             "empty": not out["answer"].strip() and not out["card"], "tools": [n for n, _ in out["calls"]],
             "steps": len(out["calls"]), "subtasks": 0, "subruns": len(subruns),
             "subrun_ms": [d["ms"] for d in subruns if d["ms"] is not None],
@@ -253,7 +255,7 @@ def check_set(team: dict) -> list[str]:
 
 
 def main() -> int:
-    """Set denetimi (modelsiz): `python team_eval.py`. Ölçüm `run_eval.py --path single|delegate`."""
+    """Set denetimi (modelsiz; komut modül belgesinde). Ölçüm `run_eval.py --path single|delegate`."""
     team = yaml.safe_load((Path(__file__).resolve().parent / SET).read_text(encoding="utf-8"))
     problems = check_set(team)
     print("\n".join(problems) or f"{SET}: {len(team['scenarios'])} senaryo, tutarlı")

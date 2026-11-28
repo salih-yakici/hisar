@@ -1,6 +1,6 @@
 # Şef ve alt asistan ölçümü (SA, docs/planlar/SA.md Tasarım §3–§4). Sentetik; kurum verisi yok, dışarı istek yok.
 # Betik: run_eval.py `--path single` / `--path delegate` (adım 4; gerçek model + gerçek motor, sahte bağlı sistem ve
-# sahte doküman araması: evals/engine_bench.py `run_delegate_scenario`).
+# sahte doküman araması: evals/team_bench.py `run_delegate_scenario`).
 #
 # Bütün kişi, sicil, envanter, sözleşme ve kayıt numaraları KURGUSALDIR (Örnek A.Ş., Kuzey Yazılım Ltd., Güney
 # Lojistik; S-xxxxx, NB-xxxx, DESK-xxx, HS-/GS- sözleşme numaraları). Gerçek kişi ya da kurumla ilgisi yoktur.

@@ -80,9 +80,10 @@ class TeamDirectory:
 
 
 class TeamStore(Store):
-    """Birden çok asistan: kök ve uzmanlar kısa adla."""
+    """Birden çok asistan: kök ve uzmanlar kısa adla (üst sınıfın tek asistanı kök)."""
 
     def __init__(self, stored: dict[str, StoredAssistant]) -> None:
+        super().__init__(stored[ROOT])
         self._all = stored
 
     async def get(self, tenant_id, slug, version=None):
@@ -102,9 +103,11 @@ class TeamSearch:
 
 
 class TeamLibrary(FixedLibrary):
-    """Çok koleksiyonlu kitaplık: asistanın bağlı koleksiyonları görünür; doküman listesi ve tam metin yok."""
+    """Çok koleksiyonlu kitaplık: asistanın bağlı koleksiyonları görünür; doküman listesi ve tam metin yok. Üst
+    sınıfın tek koleksiyonu kullanılmaz (`_own` ve `collection_names` geçersiz kılınır)."""
 
     def __init__(self, names: dict[uuid.UUID, str]) -> None:
+        super().__init__(uuid.uuid4(), "")
         self._names = names
 
     def _own(self, ids) -> tuple[uuid.UUID, ...]:
@@ -120,8 +123,26 @@ def _tools(expert: dict) -> list[dict]:
             for t in expert.get("tools") or ()]
 
 
-def _team(team: dict, *, delegate: bool):
-    """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT`: şef ya da tek asistan.
+def _chief_root(team: dict, collections: dict[str, uuid.UUID]) -> StoredAssistant:
+    """`delegate` yolunun kökü: araçsız şef, uzmanlar `delegates` ("ne zaman" metinleriyle)."""
+    delegates = tuple(Delegate(slug, " ".join(e["when"].split())) for slug, e in team["experts"].items())
+    root = Definition("strong", team["chief"]["instructions"], (), 0.2, max_tool_calls=12, stream=False,
+                      delegates=delegates)
+    return StoredAssistant(ROOT, team["chief"]["name"], root, ())
+
+
+def _single_root(team: dict, collections: dict[str, uuid.UUID]) -> StoredAssistant:
+    """`single` yolunun kökü: bütün uzman bağlantıları ve koleksiyonları tek asistanda."""
+    root = Definition("strong", team["single"]["instructions"], DOCUMENT_TOOLS, 0.2, max_tool_calls=12,
+                      mcp=tuple(team["experts"]), mcp_write=True, stream=False, retrieval_mode=RetrievalMode.AUTO)
+    return StoredAssistant(ROOT, team["single"]["name"], root, tuple(collections.values()))
+
+
+ROOTS = {"delegate": _chief_root, "single": _single_root}       # yol → kökü kuran
+
+
+def _team(team: dict, path: str):
+    """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT` yola göre (`ROOTS`).
     Arama kipi `auto` (model karar verir): varsayılan `always` boş ön aramada sabit "bulunamadı" ile biter, bağlantı
     araçlarına hiç geçmez; iki yolda aynı kip."""
     experts = team["experts"]
@@ -136,14 +157,7 @@ def _team(team: dict, *, delegate: bool):
         "strong", e["instructions"], DOCUMENT_TOOLS if slug in collections else (), 0.2, max_tool_calls=12,
         mcp=(slug,), mcp_write=any(t["write"] for t in connections[slug]), stream=False, retrieval_mode=auto),
         (collections[slug],) if slug in collections else ()) for slug, e in experts.items()}
-    if delegate:
-        root = Definition("strong", team["chief"]["instructions"], (), 0.2, max_tool_calls=12, stream=False,
-                          delegates=tuple(Delegate(slug, " ".join(e["when"].split())) for slug, e in experts.items()))
-        stored[ROOT] = StoredAssistant(ROOT, team["chief"]["name"], root, ())
-    else:
-        root = Definition("strong", team["single"]["instructions"], DOCUMENT_TOOLS, 0.2, max_tool_calls=12,
-                          mcp=tuple(experts), mcp_write=True, stream=False, retrieval_mode=auto)
-        stored[ROOT] = StoredAssistant(ROOT, team["single"]["name"], root, tuple(collections.values()))
+    stored[ROOT] = ROOTS[path](team, collections)
     names = {c: experts[slug]["name"] for slug, c in collections.items()}
     return stored, connections, TeamSearch(passages), TeamLibrary(names)
 
@@ -162,10 +176,10 @@ def delegations(steps, depth: int = 1) -> list[dict]:
 
 
 async def run_delegate_scenario(http, key: str, model: str, context: int, limits_path: Path, team: dict,
-                                messages: list[dict], respond, *, delegate: bool) -> dict:
-    """Bir koşu. Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap, onay kartı (`pending_action`), alt asistan
-    çağrıları, jeton, süre, hata."""
-    stored, connections, search, library = _team(team, delegate=delegate)
+                                messages: list[dict], respond, path: str) -> dict:
+    """Bir koşu, yol `single` ya da `delegate` (`ROOTS`). Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap,
+    onay kartı (`pending_action`), alt asistan çağrıları, jeton, süre, hata."""
+    stored, connections, search, library = _team(team, path)
     client = TeamClient(respond)
     runner = build_eval_runner(http, model, context, Limits(limits_path), TeamDirectory(connections), client,
                                TeamPending(client.calls), TeamStore(stored), SKILLS, InMemorySaver(),
