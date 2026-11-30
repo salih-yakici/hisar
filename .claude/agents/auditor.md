@@ -53,8 +53,9 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
 1. Doğru modülde mi (§2)? Yeni tablo varsa hangi modüle ait, sahibi dışında kim okuyacak?
 2. Modüller arası etkileşim sözleşme + olayla mı (B1–B4)? Başka modülün tablosuna erişim var mı?
 3. Altyapı port arkasında mı (B5, §8)? Satıcı tipi imzaya sızıyor mu?
-4. **Hazır çözüm notu** var mı (§6)? Yığında (LangGraph, LiteLLM, Postgres, Redis, FastAPI, TanStack …) ya da olgun bir
-   kütüphanede karşılığı olan bir şey yeniden mi yazılıyor? Önerilen kütüphanenin lisansı ve bakımı uygun mu?
+4. **Hazır çözüm notu** var mı (§6)? Kendi kodumuzda (§6 madde 0: sözleşme, ortak yardımcı), yığında (LangGraph,
+   LiteLLM, Postgres, Redis, FastAPI, TanStack …) ya da olgun bir kütüphanede karşılığı olan bir şey yeniden mi
+   yazılıyor? Madde 0 yığının önüne geçirilmiş mi? Önerilen kütüphanenin lisansı ve bakımı uygun mu?
 5. Desenler doğru yerde mi: idempotency, outbox/inbox, saga, kira (§5)?
 6. Test planı §9 seviyelerine uygun mu; E2E gereksiz yere planlanmış mı?
 7. Daha basit, eşdeğer bir yol var mı?
@@ -73,6 +74,15 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
     `enumMap` satırı ve çevirisi, sonra kaynak; enum değeri kaldırmada üç adım ve adım 1'in `enum-trial --remove`
     listesi planda; test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz) plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır; ölçüt ön yüz `tsc -b` + `i18n-keys` + `enum-maps` testleri; alan kaldırma / daraltmada önce tüketici;
     yeniden adlandırma ekle → geç → kaldır; daraltma adımı ya da "daraltılmayacak" notu)?
+12. **Etki haritası (§10) ve taşıma (§4.2.12):** var olan bir adı değiştiren, taşıyan ya da silen planda her ad için
+    arama komutu ve tüketici listesi var mı? Listeyi kendin yeniden ölç (`git grep`: ad, modül yolu, yol dizgesiyle
+    yükleme; dosya / modül taşımada dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları, önek listeleri);
+    bu yöntemle bulunan eksik tüketici bulgudur. Dinamik kurulan ad ve saklanan veri `git grep` ile ölçülemez: planda
+    §4.2.12 kalıcı ad cümlesine ve §7.9 / ADR-096'ya göre yazılmış mı? Yalnızca tanımlandığı dosyada kullanılan ad tek
+    arama satırıyla geçer (hafif yol). Her tüketicinin güncelleyeni, adımı ve hedefli testi yazılı mı; başka sahipli
+    tüketici adım olarak var mı (kaynağa bağlı dosya, `.claude` yolu ve TL istisnası hariç)? Kural yalnızca ADR-101
+    yürürlüğünden sonra TL onayı alan plan sürümlerine uygulanır. Taşıma ayrı ve davranışsız adım mı; kalıcı ad (DBOS,
+    checkpoint, olay, URL, tablo) değişiyorsa uyum planda mı; kalıcı yeniden dışa aktarım var mı (§1.1 madde 3)?
 
 ### Teslim kapısı (aşama sonu, push öncesi)
 Girdi: aşamanın planı, `docs/denetim/` altındaki tasarım kapısı kaydı ve değişiklik (`git diff` / dal). Kayıt yoksa,
@@ -118,6 +128,11 @@ Bak:
     kaldıran aşamada test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz; plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır) listede ve
     silinmiş mi? `enumMap` aramasında `!` ya da `as` var mı (boş alan denetimini atlatır; `no-non-null-assertion` lint
     planı yürürlüğe girene kadar inceleme maddesi, EN2 K10)?
+12. **Taşıma ve etki (§4.2.12, §10):** taşıma commit'i davranışsız mı (`git diff --color=always
+    --color-moved=dimmed-zebra <sha>^ <sha>`: taşınan bloklar değişmemiş; testler yalnızca içe aktarma yoluyla
+    değişmiş)? Commit'lerin dokunduğu tüketiciler etki haritasında mı, haritadaki her tüketici güncellenmiş ya da
+    gerekçeyle değişmemiş mi? Geçici yeniden dışa aktarım aşama sonunda kalkmış mı? (ADR-101 yürürlüğünden önce UYGUN
+    almış planlarda bu madde aranmaz.)
 
 ### Düzenli denetim
 Bütün kod tabanında sapma taraması: tablo erişim haritası, modüller arası import'lar, `hisar_core`'daki iş kavramları,

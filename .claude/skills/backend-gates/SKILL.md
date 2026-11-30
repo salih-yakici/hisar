@@ -32,7 +32,10 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
 
 - **Geliştirirken (§9):** değişen modül için
   `uv run pytest -q tests/modules/<m> tests/contracts/<m> tests/test_architecture.py tests/test_modules.py`;
-  sözleşme değiştiyse onu kullanan modüllerin testleri de; `hisar_core`, göç altyapısı ya da bağlama değiştiyse tam takım.
+  sözleşme değiştiyse onu kullanan modüllerin testleri de; bir ad taşındı, yeniden adlandırıldı ya da silindiyse etki
+  haritasındaki (§10) her tüketicinin testi de (ör. `tests/test_eval_patterns.py`, `tests/test_evals_import.py`: SA
+  adım 4'te hedefli koşuda yoktu, toplama kırığı hat sonunda çıktı); `hisar_core`, göç altyapısı ya da bağlama
+  değiştiyse tam takım.
 - `make lint` yalnızca `backend` ve `../evals`'i denetler; CI `../infra`'yı da denetler — push öncesi yukarıdaki iki
   ruff komutunu koş.
 - Uç ya da şema değişince ön yüz tiplerini üret (`frontend-gates` › `npm run gen:api`); yoksa
@@ -74,6 +77,9 @@ python3 .github/scripts/tl_approval.py origin/main HEAD
   `DBOS.patch_async` ile yapılamaz; boşaltarak dağıtım gerekir (§8, ADR-096).
 
 ## Ortak yardımcılar (önce bunlar; yoksa kendi kodun en son)
+
+§6 madde 0: kod yazmadan önce bu tabloda ve modül sözleşmelerinde karşılık aranır; yığını yeniden yazan kod ya da
+taban listesindeki ihlalli öğe örnek alınmaz.
 
 | Yardımcı | Ne için |
 |---|---|

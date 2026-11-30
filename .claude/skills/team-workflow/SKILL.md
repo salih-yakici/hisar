@@ -81,7 +81,8 @@ değişikliği `public-api-engineer` onayı olmadan yapılmaz (§11 Yetki).
 3. **TL onayı** — onaylanan plan `TL onayı:` satırıyla commit edilir.
 4. **Tasarım kapısı** — `auditor` o commit'teki planı kendisi okur. Kaydı yönetici aynen yazar. **Dur:** UYGUN değilse
    kod yok; ŞARTLI UYGUN kod izni değildir.
-5. **Uygulama** — sahip ajan yalnızca UYGUN planın kapsamını yazar; adım başı commit, `Denetim:` satırıyla; push yok.
+5. **Uygulama** — sahip ajan yalnızca UYGUN planın kapsamını yazar; yazmadan önce planın etki haritasını güncel HEAD'de
+   yeniden ölçer (§10); adım başı commit, `Denetim:` satırıyla; push yok.
 6. **Öz-kontrol** — §13 bitti tanımı ve kapı komutları (`backend-gates` / `frontend-gates`), çıkış koduyla.
 7. **İnceleme** — `reviewer`, hat sonunda toplu; sahipler arası zincirde (başka sahibin adımının girdisi olan commit)
    bağımlı adım başlamadan (ADR-098 ek 5 madde 2); veto alanındaysa `security` / `ai-quality` ve dış yüzeyse
@@ -89,11 +90,11 @@ değişikliği `public-api-engineer` onayı olmadan yapılmaz (§11 Yetki).
 8. **Teslim kapısı** — `auditor`, aşama sonunda, push'tan önce.
 9. **Push** — TL isteyince.
 
-**Yönetici (ana oturum):** işi sahiplik matrisine göre böler, görev özeti yazar, çakışmayı önler (aynı dosya aynı
-anda iki ajana verilmez), denetmen kaydını yazıp commit'ler, raporları TL'ye aktarır. Planı `planner`, kodu sahip ajan
-yazar; `test-engineer` gerektiğinde çağrılır. **Dur ve rapor et:** plan dışı değişiklik, yeni bağımlılık ya da
-teknoloji (§6, §8), hazır çözüm bulunamaması (yama değil, TL'ye seçenek; §1.1), denetmen UYGUN DEĞİL. "Başla",
-"devam et" kapı atlatmaz.
+**Yönetici (ana oturum):** işi sahiplik matrisine göre böler, görev özeti yazar, çakışmayı önler (aynı dosya aynı anda
+iki ajana verilmez), denetmen kaydını yazıp commit'ler, raporları TL'ye aktarır. Planı `planner`, kodu sahip ajan yazar;
+`test-engineer` gerektiğinde çağrılır. **Dur ve rapor et:** plan dışı değişiklik (etki haritasında olmayan tüketici
+dahil, §10), yeni bağımlılık ya da teknoloji (§6, §8), hazır çözüm bulunamaması (yama değil, TL'ye seçenek; §1.1),
+denetmen UYGUN DEĞİL. "Başla", "devam et" kapı atlatmaz.
 
 **Kapanış kararı (ADR-098 ek 5 madde 1):** TL bir plan için yetkiyi kendi sözüyle `docs/denetim/<tarih>-tl-karar-<plan>-<konu>.md`
 kaydına yazdırdıysa yönetici o planın kapsamındaki davranışı değiştirmeyen kapanış kararlarını verir (planın adını
@@ -114,6 +115,7 @@ Görev:      <tek cümle>
 Plan:       docs/planlar/<ad>.md @ <plan-sha>, adım <n>; kayıt docs/denetim/<kayıt>.md (UYGUN)
 Yazacağın:  <yollar>            Dokunma: <yollar / başka ajanın açık dosyaları>
 Kabul:      <ölçüt>             Kapılar: <backend-gates / frontend-gates bölümü>
+Etki:       <plandaki etki haritası satırları; yazmadan önce HEAD'de yeniden ölç, listede olmayan tüketici → dur>
 Danış:      <danışılan / onay veren rol>
 ```
 

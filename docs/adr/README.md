@@ -5035,3 +5035,79 @@ yarım veri) · ayrı belge veritabanı (§8'de yok; kiracı yalıtımı ve yede
 alan başına sütun (her senaryoda göç) · anahtar başına okuma izni (bugün mekanizma yok; İleride, ayrı ADR ve security).
 Geri dönüş: sonuç kapatılırsa (`enabled = false`) yeni kayıt oluşmaz; tablo, olay ve uçlar göçle ve kodla kaldırılır;
 asistan tanımındaki alan yok sayılır.
+
+---
+
+## ADR-101 — Etki haritası, önce kendi kodumuz, davranışsız taşıma (ET, 2026-11-30)
+
+**Durum:** kabul (TL 2026-11-30: "4 kuralın hepsini işleyelim"). Plan `docs/planlar/ET.md` sürüm 2 @ `2345fa88`; anayasa incelemesi
+`docs/denetim/2026-11-30-et-anayasa-2.md` (UYGUN). TL şartı (2026-11-30): "anayasamıza ekleyelim , ancak ana yasada başka bir kural
+setimiz ile çelişmesin. ana yasa da daha önemli bir maddeyi ezmesin."
+
+**Bağlam.** Ponytail (github.com/DietrichGebert/ponytail, MIT, `skills/ponytail/SKILL.md` @ `ebd8654c`) karşılaştırması üç
+boşluk gösterdi. (1) Değişen, taşınan ya da silinen adın tüketici listesini yalnızca sözleşme (B8) ve üretilen şema
+(ADR-098 ek 2 / 3) için istiyorduk. SA2 tasarım kapısı bulgu 3'te (`docs/denetim/2026-11-28-sa2-tasarim.md`)
+`run_eval.py` bölmesinin dış tüketicileri planda yoktu. SA adım 4'te (`27e25a63`) iki test toplamada kırıldı ve kırık
+ancak hat sonunda görüldü (`04666339`). (2) §6 sırası, zaten yazılmış kendi kodumuza bakmıyordu; ilke yalnızca skill
+düzeyindeydi. (3) Davranışsız taşıma yalnızca §15'te, geçiş bağlamında yazılıydı; geçici ve kalıcı yeniden dışa aktarımı
+ayıran kural yoktu.
+
+**Karar.**
+1. **Etki haritası (§10).** Var olan bir adın yerini, adını, imzasını ya da davranışını değiştiren ya da onu silen plan,
+   her ad için tüketicileri ölçümle listeler (arama komutu ve sonucu). Her tüketicinin güncelleyeni ve adımı, B8 / §7.9
+   sırası ya da "değişmez, çünkü …" yazılır. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer.
+   Listede olmayan tüketici plan dışıdır: durulur. Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a).
+   Tüketicinin testleri adımın hedefli testine girer (§9 tablosuna satır). **Hafif yol (TL K2, hız):** yalnızca
+   tanımlandığı dosyada kullanılan ad için haritada tek `git grep` satırı yeter (komut ve "yalnızca bu dosya" sonucu).
+   Dosya ya da modül taşımada arama kümesine dosya adı ve kaynak / hedef üst dizin öneki de girer (dizin tarayıcıları,
+   önek listeleri). Dinamik kurulan ad ve saklanan veri `git grep` ile ölçülemez; bunlar §4.2.12'nin kalıcı ad
+   cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Başka sahipli tüketici ayrı adımdır; kapalı listedeki kaynağa
+   bağlı dosya, ADR-098 ek 5 madde 5 `.claude` yolu ve TL istisnası hariç (§11).
+2. **§6 madde 0.** Kod yazmadan önce kendi kodumuzda karşılık aranır: sözleşmeler, `hisar_core`, `apps/shared`, ön yüzde
+   `lib/` ve `components/shared/`. Yalnızca izinli yoldan bakılır (B2, §4.1 madde 1, B6). Madde 0 yığını ve çerçeveyi
+   geçmez: yığının yeteneğini yeniden yazan kod ya da taban listesindeki ihlalli öğe örnek alınmaz (§1.1 madde 1, §6.1
+   Ç2). Hazır çözüm notu kendi kodumuzdaki aramayı da yazar. §6 madde 3 "ancak hiçbiri yoksa yeni kendi kodumuz" diye
+   eşitlenir.
+3. **§4.2 madde 12.** Taşıma davranışsızdır. Hata yönetimi, doğrulama ve davranış korunur. Aynı commit'te yalnızca
+   zorunlu sonuçlar ve planın adıyla yazdığı davranışsız temizlik bulunur. Geçici yeniden dışa aktarım yalnızca B8 ara
+   adımıdır; kalıcı olanı §1.1 madde 3 sayılır (paketin kendi yüzü ve TL kararı hariç). Kalıcı saklanan ya da süreçler
+   arası çözümlenen ad değişiyorsa taşıma davranışsız sayılmaz. §15 son paragrafı bu maddeye atıf verir.
+4. **§1 hedef 4 öncelik cümlesi.** "En küçük doğru değişiklik"te ölçüt önce doğruluktur, uç durumlar dahil. Az kod şunları
+   hiçbir zaman azaltmaz: modül sınırı, sözleşme, sözleşme testi, §7, §9 ve tüketiciye ulaşma.
+5. `.claude/agents/{planner,auditor,reviewer}.md`, `.claude/skills/{team-workflow,review-format,backend-gates,frontend-gates}`
+   ve `CLAUDE.md` bu kararlarla aynı commit'te güncellenir. Mühendis rol dosyaları değişmez: `team-workflow` ve gate'ler
+   hepsine önyüklü.
+
+**Gerekçe.** Tüketiciyi plan zamanında ölçmek, sahipler arası iş bölümünü ve adım sırasını tasarım kapısında görünür
+kılar; kırık hat sonunda değil, adımda yakalanır. Madde 0 ikinci kopyayı önler ve var olan "üçlü kuralı"nı tamamlar.
+Davranışsız taşıma, incelemenin taşınan bloğu değişmemiş olarak görmesini (`git diff --color-moved`) ve davranış
+değişikliğinin ayrı commit'te tek başına incelenmesini sağlar. Kalıcı ad uyarısının birincil kaynağı:
+langgraph-checkpoint 4.3.0 `langgraph/checkpoint/serde/jsonplus.py` sınıfın modül yolunu saklar
+(`_msgpack_default`) ve geri okurken izin listesi denetiminden (`_check_allowed`) sonra içe aktarır (`ext_hook`,
+`importlib.import_module(tup[0])`). DBOS adı için ADR-096.
+
+**Yürürlük.** A1 commit'iyle. Kural A1'den sonra TL onayı alan plan sürümlerine uygulanır; A1'den önce UYGUN almış
+planların tasarım ve teslim kapısında etki haritası ve taşıma maddeleri aranmaz (TL K7).
+
+**Reddedilenler.**
+- Ponytail'i eklenti ya da skill olarak kurmak: ikinci kural kaynağı olur; "shortest working diff wins" ve seviyeler
+  §1 / §1.1 ile çelişir; ADR-098'deki ECC emsali.
+- `shortcut:` yorumuyla kısa yol borcu: §1.1 kısa yolu yalnızca TL izni ve `YAMA(TL izni: <kayıt>)` ile kabul eder.
+- Seviyeler (lite / full / ultra): anayasa seviyeli değil.
+- "Eşit büyüklükte uç durumda doğru olanı seç" (Ponytail biçimi): boyutu birinci ölçüt yapar. Yerine madde 4.
+- "Değer platformun verdiği biçimde": sınırdaki tip daraltmayı ve doğrulamayı zayıflatacak biçimde okunabilir; kalan
+  anlamı §4.2.7 karşılıyor (TL K4).
+- "Trivial değişiklik teste gerek duymaz": §9'dan zayıf.
+- Plan metnini ya da `Taşıma:` ileti satırını makineyle denetlemek: haritanın doğruluğunu ölçmez, kapanmış planlar
+  değişmez. Kaçan tüketiciyi CI tam takımı, pyright, `tsc -b` ve `test_evals_import` zaten yakalıyor.
+- Tüketici listesi için yeni betik: tek kullanımlık, `git grep` yeterli.
+
+**Geri dönüş.**
+- Yürürlükten sonraki üç plan içinde, haritası olan bir planda yine listede olmayan bir tüketici yüzünden hat sonu ya da
+  teslim kırığı çıkarsa yeniden değerlendirilir: tüketiciyi AST ile listeleyen bir araç (`tools/`, devops) ya da plan
+  denetimi, TL kararıyla.
+- Yük: harita üç kez ölçülür (planner, uygulayan ajan, denetmen) ve listede olmayan tüketici 2. adıma döndürür. TL,
+  yürürlükten sonraki ilk üç planda yükü açıkça değerlendirir; orantısız bulursa eşik madde 1'de daraltılır, yalnızca
+  taşıma / silme / yeniden adlandırma kalır (TL K2 alternatifi).
+- Madde 0 bir planda yığın yerine kendi kodumuzun seçilmesine gerekçe olarak kullanılırsa (denetmen bulgusu), madde 0'ın
+  metni yeniden yazılır. Her değişiklik bu ADR'nin eki olur.

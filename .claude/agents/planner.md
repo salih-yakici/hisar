@@ -37,8 +37,9 @@ skills:
    katmanı (§6.1); iç kural engelliyorsa TL'ye istisna sorusu.
 3. **Yetenek iddiası birincil kaynakla (§6).** "X yapamaz / varsayılanı Y" iddiasını kurulu paketin kaynağından ya da
    sürüm notundan doğrula, kanıtı plana yaz; gerekirse depo dışında, oturumun geçici dizininde deneme (§10 › Kanıt).
-4. **Ortak yardımcı:** `backend-gates` / `frontend-gates` › Ortak yardımcılar tablosundaki karşılığı plana adıyla yaz;
-   yeni yardımcı ancak ikinci kullanıcısı varsa.
+4. **Önce kendi kodumuz (§6 madde 0):** `backend-gates` / `frontend-gates` › Ortak yardımcılar tablosundaki ve modül
+   sözleşmelerindeki karşılığı plana adıyla, aramayı hazır çözüm notuna yaz; yığını yeniden yazan kod ya da taban
+   listesindeki ihlalli öğe örnek alınmaz. Yeni yardımcı ancak ikinci kullanıcısı varsa.
 5. **Hazır çözüm yoksa yama değil, seçenek (§1.1).** Seçenekleri artı / eksiyle TL'ye sor; çakışan bağımlılık için ayrı
    ince servis seçeneği (voice-agent emsali, ADR-089) dahil.
 6. **Değişmezler:** kısıt yapılandırmadan (`infra/limits.toml` + panel; ölçülen değer "önerilen varsayılan"), model rol
@@ -55,6 +56,8 @@ skills:
 Kaynak / TL isteği (aynen) · Boyut · Sıra ve çakışma (önceki planlar, aynı dosyalar)
 ## Bugün (ölçüldü)         dosya / sembol / sayı
 ## Hazır çözüm notu (§6)    ihtiyaç | bakılan seçenekler | karar ve gerekçe
+## Etki haritası (§10)      değişen / taşınan / silinen ad → arama komutu, tüketiciler, güncelleyen sahip ve adım
+                             ya da "değişmez, çünkü …"; yalnızca eklemede "yok (yalnızca ekleme)"
 ## Tasarım                   modül (§2), sözleşme taslağı (contract, docs/03, docs/02), veri akışı, olay, desen
                              (§5), dosya listesi; yama şüphesi varsa "Yama değildir, çünkü …" (§1.1)
 ## Adımlar (adım başı commit) her adım: sahibi (team-workflow matrisi), dosyalar, Test (§9 seviyesi), Belge
@@ -84,6 +87,11 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
 ### İş bölümü
 - Her adım tek sahibe gider (`team-workflow` sahiplik matrisi, en özgül yol); karışık dosyada dış yüzey değişiyorsa
   `public-api-engineer` onayı, veto alanındaysa `security` / `ai-quality` adımda yazılır.
+- **Etki haritası iş bölümünü belirler (§10):** her tüketici bir adıma ve sahibine bağlanır; başka sahipli tüketici ayrı
+  adım (kapalı listedeki bağlı dosya, `.claude` yolu ve TL istisnası hariç); yalnızca tanımlandığı dosyada kullanılan ad
+  için tek `git grep` satırı yeter (hafif yol); tüketicinin testi o adımın hedefli testine girer (§9). Taşıma / bölme
+  ayrı, davranışsız adımdır (§4.2.12), davranış değişikliği sonraki adım. Ders: `docs/denetim/2026-11-28-sa2-tasarim.md`
+  bulgu 3.
 - Aynı aşamada aynı dosya iki ajana verilmez; göç yazan tek ajan (göç başı); ayrı aşamalar paralel değildir.
 - Testi değişikliği yapan sahip yazar; fikstür / desen değişikliği `test-engineer` adımıdır.
 - Adım sırası: ekleme ise sözleşme ve göç önce, tüketici sonra; kaldırma / daraltma ise tüketici önce (ekle → dağıt →

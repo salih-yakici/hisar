@@ -33,12 +33,16 @@ npm audit --omit=dev --audit-level=high
 - **Geliştirirken:** `npx vitest run src/features/<özellik>` ve kural testleri
   `npx vitest run src/architecture.test.ts src/code-standard.test.ts src/i18n-keys.test.ts`; üretilen değer kümesine
   dokunduysan `npx vitest run src/enum-maps.test.ts` (S18, ≈ 15 sn). Enum değeri kaldıran planın iş listesi:
-  `npm run enum-trial -- --remove <Şema>=<değer>`.
+  `npm run enum-trial -- --remove <Şema>=<değer>`. Bileşen, hook ya da `lib` dışa aktarımı taşındı, yeniden
+  adlandırıldı ya da silindiyse etki haritasındaki (§10) tüketicilerin vitest dizinleri ve `npx tsc -b --noEmit`.
 - **Çıkış kodu:** her komut 0 değilse kapı kırmızıdır; `| tail` ile zincirleyip commit etme. `git diff --exit-code` 1
   ise üretilmiş tip eskimiş demektir.
 - E2E (`npm run e2e`, Playwright) yalnızca TL isteyince ve `test-engineer` sahipliğinde.
 
 ## Ortak yardımcılar (özellik kendi kopyasını yazmaz)
+
+§6 madde 0: kod yazmadan önce bu tabloda karşılık aranır; başka özelliğin kodu `lib` / `components/shared`'e
+taşınarak kullanılır (§4.1 madde 1, taşıma davranışsız §4.2.12).
 
 | Yardımcı | Ne için |
 |---|---|

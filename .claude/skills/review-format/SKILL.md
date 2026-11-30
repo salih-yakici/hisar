@@ -90,6 +90,15 @@ tarafından okunur); bulgularını bu biçimde yazar.
 - [ ] Dış istemciye iç ayrıntı (iç servis adı, yığın izi, içerik) sızmıyor; müşteri anahtarı aşağıya geçiyor (§7.6).
 - [ ] docs/03 dış bölümü ve örnek istemci güncel.
 
+## Taşıma ve etki (§4.2.12, §10 › Etki haritası)
+
+- [ ] Taşıma / bölme commit'i davranışsız: `git diff --color=always --color-moved=dimmed-zebra` çıktısında taşınan
+      bloklar değişmemiş; hata yönetimi, doğrulama, varsayılan değer ve log satırı aynen.
+- [ ] Testler yalnızca içe aktarma yolu için değişmiş; beklenti değişmemiş.
+- [ ] Dokunulan her tüketici planın etki haritasında; haritada olup dokunulmayan tüketici gerekçeli.
+- [ ] Eski yerde yeniden dışa aktarım yok ya da B8 ara adımı olarak işaretli ve kaldırma adımı planda.
+- [ ] Sözleşmede ya da ortak yardımcıda karşılığı olan iş yeniden yazılmamış (§6 madde 0).
+
 ## Göç (§7.9, §13 Göç)
 
 - [ ] Alembic göçü; geriye uyumlu (ekle → dağıt → kaldır); değer değişikliği iki adım (geniş, sonra dar).

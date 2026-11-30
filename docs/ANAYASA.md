@@ -31,8 +31,11 @@ Beş hedef her kararı tartar:
 3. **Değiştirilebilirlik.** Vektör veritabanı, kuyruk, nesne deposu ve model sağlayıcı port arkasındadır;
    değiştirmek yeni adaptör yazmaktır, uygulama kodunu değiştirmek değildir.
 4. **Az kod, doğru mimari.** Yazılmayan kod hatasız ve bakımsızdır. Önce hazır çözüm (§6), sonra en küçük doğru
-   değişiklik. Yamalı bohça kabul edilmez: bir özellik mevcut yapıya oturmuyorsa yapı düzeltilir, yanına yama
-   eklenmez (§1.1).
+   değişiklik. **"En küçük doğru"da ölçüt önce doğruluktur** (uç durumlar dahil); boyut ancak doğru seçenekler
+   arasında karar verir. Az kod; aşırı tasarım sınırının her zaman gerekli saydığı modül sınırını, sözleşmeyi ve
+   sözleşme testini, §7 değişmezlerini, §9 test kapsamını ve değişikliğin bütün tüketicilere ulaşmasını (§10 › Etki
+   haritası) hiçbir zaman azaltmaz. Yamalı bohça kabul edilmez: bir özellik mevcut yapıya oturmuyorsa yapı düzeltilir,
+   yanına yama eklenmez (§1.1).
 5. **Değişiklik yerel kalır.** Bir modülde yapılan değişiklik, o modülün testleri ve sözleşme testleriyle doğrulanır;
    bütün sistemi uçtan uca test etmeyi gerektirmez (§9 test kapsamı). Bir değişiklik başka bir modülü kırabiliyorsa
    sınır ya da sözleşme eksik demektir: bu bir temel hatasıdır, test ekleyerek değil sınırı düzelterek kapatılır.
@@ -297,6 +300,17 @@ frontend/src/
 9. **Yorum "neden"i anlatır,** "ne"yi kod anlatır; karar ve kural atfı (ADR, §) yorumda kalır.
 10. **Tipler zorunlu** (Python type hint, TypeScript strict); `Any` yalnızca dış sınırda.
 11. **Test davranışı ölçer,** uygulamayı taklit etmez; test adı beklenen davranışı söyler.
+12. **Taşıma davranışsızdır.** Taşınan, bölünen, birleştirilen ya da yeniden adlandırılan kod hata yönetimini,
+    doğrulamasını ve davranışını korur. Taşıma commit'inde yalnızca taşımanın zorunlu sonuçları (içe aktarma yolları,
+    etki haritasındaki tüketiciler — §10, kaynağa bağlı dosyalar, `.claude` yolları — ADR-098 ek 5 madde 5, taban taşıma
+    — §15 madde 32) ve planın adıyla yazdığı davranışsız temizlik (madde 8) bulunur; düzeltme ve yeni davranış ayrı
+    commit'tir, taşınan koddaki taban ihlali tabanıyla taşınır, düzeltmesi ayrı commit'tedir. Mevcut testler yalnızca
+    içe aktarma yolu (ve gerekiyorsa test dosyasının yeri, §9 düzeni) değişerek yeşil kalır. Eski yerde yeniden dışa
+    aktarım yalnızca B8 / §7.9'un işaretli ara adımıdır, kaldırma adımı aynı planda; tüketiciyi güncellememek için
+    kalıcı yeniden dışa aktarım §1.1 madde 3'tür (paketin kendi yüzü — §4 `contract/`, `ports/` paketinin `__init__`'i —
+    ve TL kararıyla kalıcı istisna hariç). Kalıcı saklanan ya da süreçler arası çözümlenen bir ad (DBOS iş akışı / sınıf
+    / kuyruk adı, checkpoint'te saklanan sınıf yolu, olay adı, URL, tablo) değişiyorsa taşıma davranışsız sayılmaz; veri
+    ve dağıtım uyumu planda (§8, ADR-096, §7.9, B8, ADR-099).
 
 #### Kod standardı (makineyle denetlenir; ADR-094)
 
@@ -384,6 +398,14 @@ iş akışı çatısı (dayanıklı iş akışı DBOS ile, §8; Temporal vb. ekl
 
 **Kod yazmadan önce, sırayla** (her modülde, özellikle yeni modül ve modül genişlemesinde):
 
+0. **Kendi kodumuzda bu iş zaten var mı?** Modül sözleşmeleri (`modules.<m>.contract`), `hisar_core`, `apps/shared`,
+   ön yüzde `lib/` ve `components/shared/`; ortak yardımcı listeleri `backend-gates` / `frontend-gates` › Ortak
+   yardımcılar. Varsa çevresindeki kodun kullandığı gibi kullanılır; ikinci kopya yazılmaz (§4.2.7). Yalnızca izinli
+   yoldan: başka modülün karşılığı sözleşmesinden (B2; sözleşmede yoksa sahibin adımıyla sözleşmeye çıkar), başka
+   özelliğinki `lib` / `components/shared`'e taşınarak (§4.1 madde 1, §4.2.12); iş kavramı `hisar_core`'a taşınmaz
+   (B6). Bu adım kendi kodumuzu yığının önüne koymaz: bulunan kod yığının ya da çerçevenin bir yeteneğini yeniden
+   yazıyorsa ya da taban listesindeki ihlalli bir öğeyse (§15) örnek alınmaz ve genişletilmez, madde 1'e geçilir ve
+   bulgu planda yazılır (§1.1 madde 1 ve §6.1 Ç2 bu adımdan önce gelir).
 1. **Kullandığımız yığın bunu zaten çözüyor mu?** §8'deki her bileşen: LangGraph / LangChain, LiteLLM, PostgreSQL
    (RLS, tam metin, pgvector, bölümleme, `LISTEN/NOTIFY`), DBOS Transact, Redis, FastAPI / Pydantic, Keycloak,
    TanStack, shadcn/ui, Langfuse … Belgesi okunur, yeteneği kullanılır. **Seçilen bileşen kendi mekanizmasıyla
@@ -391,11 +413,12 @@ iş akışı çatısı (dayanıklı iş akışı DBOS ile, §8; Temporal vb. ekl
 2. **Olgun, lisansı uygun bir kütüphane var mı?** Ölçüt: lisans ticari SaaS'a uygun (MIT, Apache 2.0, BSD,
    PostgreSQL), bakımı sürüyor, yaygın kullanılıyor, güvenlik geçmişi temiz, kiracı izolasyonu ve veri
    yerleşikliğiyle çelişmiyor. Yeni bağımlılık TL onayıyla eklenir.
-3. **Ancak ikisi de yoksa kendi kodumuz** — en küçük haliyle, port arkasında, ileride hazır çözüme geçilebilecek
+3. **Ancak hiçbiri yoksa yeni kendi kodumuz** — en küçük haliyle, port arkasında, ileride hazır çözüme geçilebilecek
    biçimde.
 
-Tasarım kapısında (§10, §12) plan bir **"hazır çözüm notu"** içerir: hangi seçeneklere bakıldı, neden seçildi /
-reddedildi. Not yoksa ya da yığında karşılığı olan bir şey yeniden yazılıyorsa denetmen bulgusudur.
+Tasarım kapısında (§10, §12) plan bir **"hazır çözüm notu"** içerir: kendi kodumuzda nereye bakıldı (arama ve
+sonucu), hangi seçeneklere bakıldı, neden seçildi / reddedildi. Not yoksa ya da yığında ya da kendi kodumuzda
+karşılığı olan bir şey yeniden yazılıyorsa denetmen bulgusudur.
 
 **Yetenek iddiası kanıt ister.** "X bunu yapamaz / desteklemiyor / uymuyor" gerekçesi birincil kaynaktan (resmî
 belge, kaynak kodu, sürüm notu) bağlantı, sürüm ve alıntıyla yazılır. Kanıtsız ret geçersizdir. Denetmen bu
@@ -637,6 +660,7 @@ katman testleri `tests/db`, `tests/live`, `tests/conformance`. Düzeni mimari te
 |---|---|
 | Modülün içi (sözleşme değişmeden) | o modülün testleri + o modülün sözleşme testleri + mimari testleri |
 | Sözleşmenin kendisi (B8) | yukarıdakiler + onu kullanan her modülün testleri |
+| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
 | `hisar_core`, göç altyapısı, bağlama | tam takım |
 
 CI her zaman tam takımı koşar; kural, geliştirirken ve değişikliği doğrularken neyin yeterli olduğunu tanımlar. Tam
@@ -653,8 +677,9 @@ Sıra değişmez:
 
 ```
 1. Görev        (TL)        → kapsam ve kabul ölçütü
-2. Plan         (planner)   → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), hazır çözüm notu (§6),
-                              yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test planı (§9). docs/ altında.
+2. Plan         (planner)   → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), etki haritası (§10),
+                              hazır çözüm notu (§6), yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test planı
+                              (§9). docs/ altında.
    ── DUR: planı TL'ye sun, cevabı bekle ──
 3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
 4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
@@ -697,6 +722,22 @@ Sıra değişmez:
   sayamaz, yorumlayamaz, değiştirmeden TL'ye aktarır.
 - **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve 2.
   adıma dönülür. "Küçük olduğu için" kapı atlanmaz.
+- **Etki haritası.** Plan var olan bir adın (fonksiyon, sınıf, sabit, modül, dosya, uç, olay, kısıt anahtarı, tablo /
+  sütun) yerini, adını, imzasını ya da davranışını değiştiriyor ya da onu siliyorsa her ad için bütün tüketicileri
+  ölçümle yazar: arama komutu (`git grep`: ad, modül yolu ve dosya yolu dizgesi — içe aktarma, yol dizgesiyle yükleme,
+  testler, fikstürler, `evals/`, yapılandırma, dışa aktarım, `infra/`, CI, alan belgeleri, `.claude/`; dosya ya da
+  modül taşımada ayrıca dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları ve önek listeleri) ve
+  sonucu; her tüketici için güncelleyen sahip ve adım, B8 / §7.9 sırası ya da "değişmez, çünkü …". **Hafif yol:**
+  yalnızca tanımlandığı dosyada kullanılan ad için tek `git grep` satırı (komut ve "yalnızca bu dosya" sonucu) yeter.
+  Dinamik kurulan ad ve saklanan veri (DBOS satırı, checkpoint) `git grep` ile ölçülemez; bunlar §4.2.12'nin kalıcı
+  ad cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Tarihçe (`docs/planlar/`, `docs/denetim/`, `docs/adr/`,
+  `evals/reports/`) tüketici değildir; dış uçta dış istemciler listelenemez, ADR-099 ve §13 › Uç nokta geçerlidir, iç
+  tüketiciler listelenir. Başka sahipli tüketici iş bölümüne adım olarak girer (§11); kapalı listedeki kaynağa bağlı
+  dosya (`team-workflow` › Kaynağa bağlı dosyalar), ADR-098 ek 5 madde 5 `.claude` yolu ve TL istisnası (ADR-098 ek 5
+  madde 4) hariç — bunlar kaynağın commit'ine girer. Üretilen şema tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen
+  geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer; listede olmayan tüketici plan
+  dışıdır (yukarıdaki madde) ve yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a). Yalnızca ekleme yapan plan
+  "Etki haritası: yok (yalnızca ekleme)" yazar (ADR-101).
 - **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
   başla" diye okur. Kapı atlatma yetkisi kimsede yoktur; tek kısa yol aşağıdaki acil
   durumdur.
@@ -802,10 +843,11 @@ nereye bakacağını söyler.
 - **Anayasa ve §8 değişikliği:** ADR ile birlikte inceleme.
 - **Düzenli denetim:** her üç aşamada bir ya da TL istediğinde, bütün kod tabanında sapma taraması.
 
-**Neye bakar:** §1.1 yama yasağı, §2 modül ve tablo sahipliği, §3 sınır kuralları, §4 katman ve boyut, §5 desenlerin
-doğru yerde ve doğru kullanımı (idempotency, outbox, saga, kira), §6 önce hazır çözüm ve §6.1 çerçeve kullanımı, §7
-değişmezler, §8 yığın tablosuna uyum ve değiştirilebilirlik, §9 test seviyeleri, §16 büyüme yolu, planlanan amaçtan
-sapma, gereksiz karmaşıklık ve teknik borç.
+**Neye bakar:** §1.1 yama yasağı, §2 modül ve tablo sahipliği, §3 sınır kuralları, §4 katman ve boyut, §4.2.12
+davranışsız taşıma, §5 desenlerin doğru yerde ve doğru kullanımı (idempotency, outbox, saga, kira), §6 önce hazır
+çözüm (madde 0 dahil) ve §6.1 çerçeve kullanımı, §7 değişmezler, §8 yığın tablosuna uyum ve değiştirilebilirlik, §9
+test seviyeleri, §10 etki haritasının ölçümle ve eksiksiz yazılması (kendisi yeniden ölçer), §16 büyüme yolu,
+planlanan amaçtan sapma, gereksiz karmaşıklık ve teknik borç.
 
 **Kanıt yükümlülüğü:** plandaki her yetenek iddiasını ("X yapamaz", "X'in varsayılanı Y", "X async değil") birincil
 kaynaktan kendisi doğrular; doğrulayamadığı iddiaya dayanan planı UYGUN saymaz. Hazır yeteneğin atlandığını ya da
@@ -825,7 +867,8 @@ karar verir. Eski kayıt değiştirilmez.
 
 **Her değişiklik:** TL onaylı plan commit'i ve denetmen UYGUN kaydı var, uygulama commit'i kayda atıf veriyor ve
 kapsam planla aynı (§10); mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış;
-yeni kalıp §5'teki ihtiyaç noktasında; belge ve sözleşme güncel.
+yeni kalıp §5'teki ihtiyaç noktasında; etki haritasındaki (§10) her tüketici güncel ya da değişmediği gerekçeli;
+belge ve sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
@@ -1061,8 +1104,8 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
 
-Yeni kod hedef yapıya (§4) yazılır; mevcut kod plandaki aşamasında ya da dokunulduğunda taşınır. Her taşıma, davranışı
-koruyan testlerle ve denetmen teslim kapısıyla yapılır.
+Yeni kod hedef yapıya (§4) yazılır; mevcut kod plandaki aşamasında ya da dokunulduğunda taşınır. Her taşıma davranışsızdır
+(§4.2.12); davranışı koruyan testlerle ve denetmen teslim kapısıyla yapılır.
 
 ---
 
