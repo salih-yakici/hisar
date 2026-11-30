@@ -1,6 +1,9 @@
 # ET — Etki haritası, önce kendi kodumuz, davranışsız taşıma (anayasa değişikliği; Ponytail karşılaştırması)
 
-**Durum: sürüm 1 (2026-11-30). TL onaylı (2026-11-30 — "4 kuralın hepsini işleyelim"; K1–K7 "Hepsi önerildiği gibi (Önerilen)").** Henüz anayasa incelemesi yapılmadı. Taban: `5ce7a927` (SA2 teslim
+**Durum: sürüm 2 (2026-11-30). TL onaylı (2026-11-30 — "Onayla (Önerilen)"). Sürüm 1 @ 6079ba7e TL onaylı (2026-11-30 — "4 kuralın hepsini
+işleyelim"; K1–K7 "Hepsi önerildiği gibi (Önerilen)"; kayıt `docs/denetim/2026-11-30-tl-karar-et-plan.md`); anayasa
+incelemesi ŞARTLI UYGUN (`docs/denetim/2026-11-30-et-anayasa.md`, 6 bulgu, 4 öneri). Sürüm 2 şartları ve önerileri
+işler (§ 11 "Şart → madde (sürüm 1 kaydı)"); denetmen yeniden inceleyecek.** Taban: `5ce7a927` (SA2 teslim
 kapısı kaydı). Kod yok. Değişen dosyalar: `docs/ANAYASA.md`, `docs/adr/README.md` (yeni ADR), `CLAUDE.md`, `.claude/`
 (yedi dosya). Hepsi ajan dışıdır (`team-workflow` › Ajan dışı): TL onayı ve anayasa değişikliği incelemesi gerekir.
 
@@ -76,7 +79,8 @@ uygulanır (K7).
 - **Kalıcı ad riski (birincil kaynak):** checkpoint serileştiricisi sınıfın modül yolunu saklıyor ve geri okurken o yolu
   içe aktarıyor. `langgraph-checkpoint` 4.3.0, `langgraph/checkpoint/serde/jsonplus.py`:
   - `_msgpack_default` → `obj.__class__.__module__`, `obj.__class__.__name__`;
-  - geri okuma → `importlib.import_module(".".join(module))`.
+  - geri okuma (msgpack yolu, `ext_hook`, :655–745) → izin listesi denetimi (`_check_allowed`) ve
+    `getattr(importlib.import_module(tup[0]), tup[1])`.
 
   Sonuç: saklanan bir sınıfı taşımak eski checkpoint'lerin okunmasını etkileyebilir. DBOS'ta da kuyruk satırının
   çözümlenmesini değiştiren ad değişikliği boşaltarak dağıtım ister (§8, ADR-096). Bu tür bir taşıma "davranışsız"
@@ -193,7 +197,7 @@ Dört değişiklik var, dördü de mevcut maddelere bağlanıyor. Tekrardan kaç
 | Mevcut madde | İlişki | Çelişki? | Öncelik / metindeki çözüm |
 |---|---|---|---|
 | §1 hedef 4, aşırı tasarım | Az kod: ikinci kopya yazılmaz | Yok | — |
-| §1.1 madde 1 (hazır yeteneği atlamak) | Kendi kodumuz yığını yeniden yazıyorsa onu kullanmak yamayı sürdürür | **Olası çelişki** | **Kapatıldı:** madde 0 kendi kodumuzu yığının önüne koymaz. Bulunan kod yığının bir yeteneğini yeniden yazıyorsa ya da taban listesindeyse örnek alınmaz, genişletilmez; madde 1'e geçilir, bulgu planda yazılır. "§1.1 madde 1 ve §6.1 Ç2 bu adımdan önce gelir" (metinde) |
+| §1.1 madde 1 (hazır yeteneği atlamak) | Kendi kodumuz yığını yeniden yazıyorsa onu kullanmak yamayı sürdürür | **Olası çelişki** | **Kapatıldı:** madde 0 kendi kodumuzu yığının önüne koymaz. Bulunan kod yığının bir yeteneğini yeniden yazıyorsa ya da taban listesindeki ihlalli bir öğeyse örnek alınmaz, genişletilmez; madde 1'e geçilir, bulgu planda yazılır. "§1.1 madde 1 ve §6.1 Ç2 bu adımdan önce gelir" (metinde) |
 | §1.1 madde 3 (kopya ölçüsü) | Aynı ilke | Yok | Madde 0 "ikinci kopya yazılmaz (§4.2.7)" der, kopya ölçüsü aynen kalır |
 | §3 B2 (yalnızca sözleşme), §4.1 madde 1 (özellikler birbirini import etmez) | Başka modülün iç kodunu "yeniden kullanmak" B2 ihlalidir | **Olası çelişki** | **Kapatıldı:** yalnızca izinli yoldan. Başka modülün karşılığı sözleşme üzerinden, sözleşmede yoksa sahibin adımıyla sözleşmeye çıkar. Başka özelliğinki `lib` / `components/shared`'e taşınır (M3) |
 | §3 B6 (çekirdekte iş kavramı yok) | Ortak kodu `hisar_core`'a taşıma isteği | **Olası çelişki** | **Kapatıldı:** "iş kavramı `hisar_core`'a taşınmaz (B6)" (metinde) |
@@ -350,11 +354,17 @@ ayıran kural yoktu.
    her ad için tüketicileri ölçümle listeler (arama komutu ve sonucu). Her tüketicinin güncelleyeni ve adımı, B8 / §7.9
    sırası ya da "değişmez, çünkü …" yazılır. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer.
    Listede olmayan tüketici plan dışıdır: durulur. Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a).
-   Tüketicinin testleri adımın hedefli testine girer (§9 tablosuna satır).
+   Tüketicinin testleri adımın hedefli testine girer (§9 tablosuna satır). **Hafif yol (TL K2, hız):** yalnızca
+   tanımlandığı dosyada kullanılan ad için haritada tek `git grep` satırı yeter (komut ve "yalnızca bu dosya" sonucu).
+   Dosya ya da modül taşımada arama kümesine dosya adı ve kaynak / hedef üst dizin öneki de girer (dizin tarayıcıları,
+   önek listeleri). Dinamik kurulan ad ve saklanan veri `git grep` ile ölçülemez; bunlar §4.2.12'nin kalıcı ad
+   cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Başka sahipli tüketici ayrı adımdır; kapalı listedeki kaynağa
+   bağlı dosya, ADR-098 ek 5 madde 5 `.claude` yolu ve TL istisnası hariç (§11).
 2. **§6 madde 0.** Kod yazmadan önce kendi kodumuzda karşılık aranır: sözleşmeler, `hisar_core`, `apps/shared`, ön yüzde
    `lib/` ve `components/shared/`. Yalnızca izinli yoldan bakılır (B2, §4.1 madde 1, B6). Madde 0 yığını ve çerçeveyi
-   geçmez: yığının yeteneğini yeniden yazan ya da taban listesindeki kod örnek alınmaz (§1.1 madde 1, §6.1 Ç2). Hazır
-   çözüm notu kendi kodumuzdaki aramayı da yazar.
+   geçmez: yığının yeteneğini yeniden yazan kod ya da taban listesindeki ihlalli öğe örnek alınmaz (§1.1 madde 1, §6.1
+   Ç2). Hazır çözüm notu kendi kodumuzdaki aramayı da yazar. §6 madde 3 "ancak hiçbiri yoksa yeni kendi kodumuz" diye
+   eşitlenir.
 3. **§4.2 madde 12.** Taşıma davranışsızdır. Hata yönetimi, doğrulama ve davranış korunur. Aynı commit'te yalnızca
    zorunlu sonuçlar ve planın adıyla yazdığı davranışsız temizlik bulunur. Geçici yeniden dışa aktarım yalnızca B8 ara
    adımıdır; kalıcı olanı §1.1 madde 3 sayılır (paketin kendi yüzü ve TL kararı hariç). Kalıcı saklanan ya da süreçler
@@ -370,7 +380,11 @@ kılar; kırık hat sonunda değil, adımda yakalanır. Madde 0 ikinci kopyayı 
 Davranışsız taşıma, incelemenin taşınan bloğu değişmemiş olarak görmesini (`git diff --color-moved`) ve davranış
 değişikliğinin ayrı commit'te tek başına incelenmesini sağlar. Kalıcı ad uyarısının birincil kaynağı:
 langgraph-checkpoint 4.3.0 `langgraph/checkpoint/serde/jsonplus.py` sınıfın modül yolunu saklar
-(`_msgpack_default`) ve geri okurken içe aktarır (`importlib.import_module`). DBOS adı için ADR-096.
+(`_msgpack_default`) ve geri okurken izin listesi denetiminden (`_check_allowed`) sonra içe aktarır (`ext_hook`,
+`importlib.import_module(tup[0])`). DBOS adı için ADR-096.
+
+**Yürürlük.** A1 commit'iyle. Kural A1'den sonra TL onayı alan plan sürümlerine uygulanır; A1'den önce UYGUN almış
+planların tasarım ve teslim kapısında etki haritası ve taşıma maddeleri aranmaz (TL K7).
 
 **Reddedilenler.**
 - Ponytail'i eklenti ya da skill olarak kurmak: ikinci kural kaynağı olur; "shortest working diff wins" ve seviyeler
@@ -389,7 +403,8 @@ langgraph-checkpoint 4.3.0 `langgraph/checkpoint/serde/jsonplus.py` sınıfın m
 - Yürürlükten sonraki üç plan içinde, haritası olan bir planda yine listede olmayan bir tüketici yüzünden hat sonu ya da
   teslim kırığı çıkarsa yeniden değerlendirilir: tüketiciyi AST ile listeleyen bir araç (`tools/`, devops) ya da plan
   denetimi, TL kararıyla.
-- Harita yükü küçük planlarda orantısız çıkarsa (TL değerlendirmesi), eşik madde 1'de daraltılır, yalnızca
+- Yük: harita üç kez ölçülür (planner, uygulayan ajan, denetmen) ve listede olmayan tüketici 2. adıma döndürür. TL,
+  yürürlükten sonraki ilk üç planda yükü açıkça değerlendirir; orantısız bulursa eşik madde 1'de daraltılır, yalnızca
   taşıma / silme / yeniden adlandırma kalır (TL K2 alternatifi).
 - Madde 0 bir planda yığın yerine kendi kodumuzun seçilmesine gerekçe olarak kullanılırsa (denetmen bulgusu), madde 0'ın
   metni yeniden yazılır. Her değişiklik bu ADR'nin eki olur.
@@ -420,7 +435,7 @@ Yeni:
     etki haritasındaki tüketiciler — §10, kaynağa bağlı dosyalar, `.claude` yolları — ADR-098 ek 5 madde 5, taban
     taşıma — §15 madde 32) ve planın adıyla yazdığı davranışsız temizlik (madde 8) bulunur; düzeltme ve yeni davranış
     ayrı commit'tir, taşınan koddaki taban ihlali tabanıyla taşınır, düzeltmesi ayrı commit'tedir. Mevcut testler
-    yalnızca içe aktarma yolu değişerek yeşil kalır. Eski yerde yeniden dışa aktarım yalnızca B8 / §7.9'un işaretli ara
+    yalnızca içe aktarma yolu (ve gerekiyorsa test dosyasının yeri, §9 düzeni) değişerek yeşil kalır. Eski yerde yeniden dışa aktarım yalnızca B8 / §7.9'un işaretli ara
     adımıdır, kaldırma adımı aynı planda; tüketiciyi güncellememek için kalıcı yeniden dışa aktarım §1.1 madde 3'tür
     (paketin kendi yüzü — §4 `contract/`, `ports/` paketinin `__init__`'i — ve TL kararıyla kalıcı istisna hariç).
     Kalıcı saklanan ya da süreçler arası çözümlenen bir ad (DBOS iş akışı / sınıf / kuyruk adı, checkpoint'te saklanan
@@ -444,9 +459,17 @@ Yeni:
    yoldan: başka modülün karşılığı sözleşmesinden (B2; sözleşmede yoksa sahibin adımıyla sözleşmeye çıkar), başka
    özelliğinki `lib` / `components/shared`'e taşınarak (§4.1 madde 1, §4.2.12); iş kavramı `hisar_core`'a taşınmaz
    (B6). Bu adım kendi kodumuzu yığının önüne koymaz: bulunan kod yığının ya da çerçevenin bir yeteneğini yeniden
-   yazıyorsa ya da taban listesindeyse (§15) örnek alınmaz ve genişletilmez, madde 1'e geçilir ve bulgu planda yazılır
-   (§1.1 madde 1 ve §6.1 Ç2 bu adımdan önce gelir).
+   yazıyorsa ya da taban listesindeki ihlalli bir öğeyse (§15) örnek alınmaz ve genişletilmez, madde 1'e geçilir ve
+   bulgu planda yazılır (§1.1 madde 1 ve §6.1 Ç2 bu adımdan önce gelir).
 1. **Kullandığımız yığın bunu zaten çözüyor mu?** §8'deki her bileşen: LangGraph / LangChain, LiteLLM, PostgreSQL
+```
+Eski (`docs/ANAYASA.md:394`, madde 3'ün ilk satırı):
+```markdown
+3. **Ancak ikisi de yoksa kendi kodumuz** — en küçük haliyle, port arkasında, ileride hazır çözüme geçilebilecek
+```
+Yeni:
+```markdown
+3. **Ancak hiçbiri yoksa yeni kendi kodumuz** — en küçük haliyle, port arkasında, ileride hazır çözüme geçilebilecek
 ```
 Eski (`docs/ANAYASA.md:397–398`):
 ```markdown
@@ -468,7 +491,7 @@ karşılığı olan bir şey yeniden yazılıyorsa denetmen bulgusudur.
 Yeni:
 ```markdown
 | Sözleşmenin kendisi (B8) | yukarıdakiler + onu kullanan her modülün testleri |
-| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | yukarıdakiler + etki haritasındaki (§10) her tüketicinin testleri (tüketici test dosyasıysa kendisi) ve tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) |
+| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
 | `hisar_core`, göç altyapısı, bağlama | tam takım |
 ```
 
@@ -490,11 +513,17 @@ ardına).** Ekle:
 - **Etki haritası.** Plan var olan bir adın (fonksiyon, sınıf, sabit, modül, dosya, uç, olay, kısıt anahtarı, tablo /
   sütun) yerini, adını, imzasını ya da davranışını değiştiriyor ya da onu siliyorsa her ad için bütün tüketicileri
   ölçümle yazar: arama komutu (`git grep`: ad, modül yolu ve dosya yolu dizgesi — içe aktarma, yol dizgesiyle yükleme,
-  testler, fikstürler, `evals/`, yapılandırma, dışa aktarım, `infra/`, CI, alan belgeleri, `.claude/`) ve sonucu; her
-  tüketici için güncelleyen sahip ve adım, B8 / §7.9 sırası ya da "değişmez, çünkü …". Tarihçe (`docs/planlar/`,
-  `docs/denetim/`, `docs/adr/`) tüketici değildir; dış uçta dış istemciler listelenemez, ADR-099 ve §13 › Uç nokta
-  geçerlidir, iç tüketiciler listelenir. Başka sahipli tüketici iş bölümüne adım olarak girer (§11); üretilen şema
-  tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de
+  testler, fikstürler, `evals/`, yapılandırma, dışa aktarım, `infra/`, CI, alan belgeleri, `.claude/`; dosya ya da
+  modül taşımada ayrıca dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları ve önek listeleri) ve
+  sonucu; her tüketici için güncelleyen sahip ve adım, B8 / §7.9 sırası ya da "değişmez, çünkü …". **Hafif yol:**
+  yalnızca tanımlandığı dosyada kullanılan ad için tek `git grep` satırı (komut ve "yalnızca bu dosya" sonucu) yeter.
+  Dinamik kurulan ad ve saklanan veri (DBOS satırı, checkpoint) `git grep` ile ölçülemez; bunlar §4.2.12'nin kalıcı
+  ad cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Tarihçe (`docs/planlar/`, `docs/denetim/`, `docs/adr/`,
+  `evals/reports/`) tüketici değildir; dış uçta dış istemciler listelenemez, ADR-099 ve §13 › Uç nokta geçerlidir, iç
+  tüketiciler listelenir. Başka sahipli tüketici iş bölümüne adım olarak girer (§11); kapalı listedeki kaynağa bağlı
+  dosya (`team-workflow` › Kaynağa bağlı dosyalar), ADR-098 ek 5 madde 5 `.claude` yolu ve TL istisnası (ADR-098 ek 5
+  madde 4) hariç — bunlar kaynağın commit'ine girer. Üretilen şema tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen
+  geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de
   yeniden ölçer; listede olmayan tüketici plan dışıdır (yukarıdaki madde) ve yönetici kapanış kararına girmez
   (ADR-098 ek 5 madde 1 a). Yalnızca ekleme yapan plan "Etki haritası: yok (yalnızca ekleme)" yazar (ADR-101).
 ```
@@ -547,8 +576,8 @@ Eski:
 ```
 Yeni:
 ```markdown
-- **Az kod, doğru mimari; önce hazır çözüm (§6):** önce kendi kodumuzda zaten olan (sözleşme, ortak yardımcı; yığını
-  yeniden yazmıyorsa), sonra kullandığımız yığının yeteneği, sonra olgun ve lisansı uygun kütüphane, ancak hiçbiri
+- **Az kod, doğru mimari; önce hazır çözüm (§6):** yığının yeteneği ve kendi kodumuzda zaten olan (yığını / çerçeveyi
+  yeniden yazmayan sözleşme, ortak yardımcı; ikinci kopya yok), sonra olgun ve lisansı uygun kütüphane, ancak hiçbiri
   yoksa yeni kendi kodumuz. Az kod sınırı, sözleşmeyi, testi ve değişmezleri azaltmaz (§1). Değişen adın bütün
   tüketicileri planda (etki haritası, §10); taşıma davranışsız (§4.2.12). Ajan katmanı LangGraph + LangChain v1
   (§6.1). Yama yok.
@@ -570,14 +599,15 @@ Yeni:
 Yeni:
 ```markdown
 4. **Önce kendi kodumuz (§6 madde 0):** `backend-gates` / `frontend-gates` › Ortak yardımcılar tablosundaki ve modül
-   sözleşmelerindeki karşılığı plana adıyla, aramayı hazır çözüm notuna yaz; yığını yeniden yazan ya da taban
-   listesindeki kod örnek alınmaz. Yeni yardımcı ancak ikinci kullanıcısı varsa.
+   sözleşmelerindeki karşılığı plana adıyla, aramayı hazır çözüm notuna yaz; yığını yeniden yazan kod ya da taban
+   listesindeki ihlalli öğe örnek alınmaz. Yeni yardımcı ancak ikinci kullanıcısı varsa.
 ```
 
 **c. `.claude/agents/planner.md` › İş bölümü (ilk maddenin ardına).** Ekle:
 ```markdown
 - **Etki haritası iş bölümünü belirler (§10):** her tüketici bir adıma ve sahibine bağlanır; başka sahipli tüketici
-  ayrı adım (ya da kapalı listede bağlı dosya); tüketicinin testi o adımın hedefli testine girer (§9). Taşıma / bölme
+  ayrı adım (kapalı listedeki bağlı dosya, `.claude` yolu ve TL istisnası hariç); yalnızca tanımlandığı dosyada
+  kullanılan ad için tek `git grep` satırı yeter (hafif yol); tüketicinin testi o adımın hedefli testine girer (§9). Taşıma / bölme
   ayrı, davranışsız adımdır (§4.2.12), davranış değişikliği sonraki adım. Ders: `docs/denetim/2026-11-28-sa2-tasarim.md`
   bulgu 3.
 ```
@@ -597,9 +627,13 @@ Yeni:
 **e. `.claude/agents/auditor.md` › Tasarım kapısı, yeni madde 12 (madde 11'in ardına).** Ekle:
 ```markdown
 12. **Etki haritası (§10) ve taşıma (§4.2.12):** var olan bir adı değiştiren, taşıyan ya da silen planda her ad için
-    arama komutu ve tüketici listesi var mı? Listeyi kendin yeniden ölç (`git grep`; yol dizgesiyle yükleme dahil);
-    eksik tüketici bulgudur. Her tüketicinin güncelleyeni, adımı ve hedefli testi yazılı mı; başka sahipli tüketici
-    adım olarak var mı? Taşıma ayrı ve davranışsız adım mı; kalıcı ad (DBOS, checkpoint, olay, URL, tablo) değişiyorsa
+    arama komutu ve tüketici listesi var mı? Listeyi kendin yeniden ölç (`git grep`: ad, modül yolu, yol dizgesiyle
+    yükleme; dosya / modül taşımada dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları, önek listeleri);
+    bu yöntemle bulunan eksik tüketici bulgudur. Dinamik kurulan ad ve saklanan veri `git grep` ile ölçülemez: planda
+    §4.2.12 kalıcı ad cümlesine ve §7.9 / ADR-096'ya göre yazılmış mı? Yalnızca tanımlandığı dosyada kullanılan ad tek
+    arama satırıyla geçer (hafif yol). Her tüketicinin güncelleyeni, adımı ve hedefli testi yazılı mı; başka sahipli
+    tüketici adım olarak var mı (kaynağa bağlı dosya, `.claude` yolu ve TL istisnası hariç)? Kural yalnızca ADR-101
+    yürürlüğünden sonra TL onayı alan plan sürümlerine uygulanır. Taşıma ayrı ve davranışsız adım mı; kalıcı ad (DBOS, checkpoint, olay, URL, tablo) değişiyorsa
     uyum planda mı; kalıcı yeniden dışa aktarım var mı (§1.1 madde 3)?
 ```
 
@@ -608,7 +642,7 @@ Yeni:
 12. **Taşıma ve etki (§4.2.12, §10):** taşıma commit'i davranışsız mı (`git diff --color=always
     --color-moved=dimmed-zebra <sha>^ <sha>`: taşınan bloklar değişmemiş; testler yalnızca içe aktarma yoluyla
     değişmiş)? Commit'lerin dokunduğu tüketiciler etki haritasında mı, haritadaki her tüketici güncellenmiş ya da
-    gerekçeyle değişmemiş mi? Geçici yeniden dışa aktarım aşama sonunda kalkmış mı?
+    gerekçeyle değişmemiş mi? Geçici yeniden dışa aktarım aşama sonunda kalkmış mı? (ADR-101 yürürlüğünden önce UYGUN almış planlarda bu madde aranmaz.)
 ```
 
 **g. `.claude/agents/reviewer.md` › İnceleme sırası madde 5.** Eski:
@@ -676,8 +710,8 @@ Yeni:
 
 **m. `.claude/skills/backend-gates/SKILL.md` › Ortak yardımcılar başlığının altı (`:76`, tablodan önce).** Ekle:
 ```markdown
-§6 madde 0: kod yazmadan önce bu tabloda ve modül sözleşmelerinde karşılık aranır; yığını yeniden yazan ya da taban
-listesindeki kod örnek alınmaz.
+§6 madde 0: kod yazmadan önce bu tabloda ve modül sözleşmelerinde karşılık aranır; yığını yeniden yazan kod ya da
+taban listesindeki ihlalli öğe örnek alınmaz.
 ```
 
 **n. `.claude/skills/frontend-gates/SKILL.md` › Geliştirirken (`:33–36`).** Eski parça:
@@ -710,34 +744,25 @@ Kod yok. §9 seviyelerinden yalnızca mimari kategorisindeki belge denetimi çal
   AST ile listeleyen bir `tools/` aracı (devops, TL kararıyla); harita yükü orantısız çıkarsa eşik daraltılır.
 - `docs/vendor/` içine Ponytail metninin kopyalanması önerilmez; kaynak bağlantısı ve SHA ADR-101'de.
 
-## 10. TL kararları / soruları (öneriyle)
+## 10. TL kararları
 
-- **K1 — ADR biçimi?** Öneri: yeni **ADR-101**. Bağımsız karar, birden çok bölümü değiştiriyor ve kendi geri dönüşü var.
-  Alternatifler: ADR-055 eki 3 (anayasanın kuruluş ADR'sine ek; §6 ADR-055 eki 1'de doğdu) ya da ADR-098 ek 6 (ekip
-  süreci; ama M2–M4 süreç değil kod kuralı).
-- **K2 — Etki haritası hangi değişiklikte zorunlu?** Öneri: var olan bir adın yeri, adı, imzası ya da **davranışı**
-  değişince ya da ad silinince (hata düzeltmede çağıranlar da; Ponytail "grep every caller"). Yalnızca dosya içinde
-  kullanılan özel adlar tek arama satırıyla geçer, yalnızca eklemede "yok". Alternatif: yalnızca taşıma, silme ve
-  yeniden adlandırma. Daha hafif olur, ama davranış değişikliğinde çağıranlar dışarıda kalır.
-- **K3 — Listede olmayan tüketici çıkarsa?** Öneri: **dur ve rapor et** (plan dışı). Yönetici kapanış kararına girmez.
-  Alternatif: değişmeyecek (dokunulmayan) tüketici için yönetici kapanış kararıyla haritaya eklenebilsin. Bu, "değişmez"
-  yargısını uygulayana bırakır, ADR-098 ek 5 madde 1 c'deki "test planı" sınırına yaklaşır.
-- **K4 — "Değer platformun verdiği biçimde tutulur" alınsın mı?** Öneri: **alınmasın**. Sınırdaki zorunlu tip
-  daraltmayla (`StrEnum`, Pydantic, `as_object`, DTZ, ön yüzde `!` / `as` yasağı) çelişecek biçimde okunabilir; kalan
-  anlamı §4.2.7 karşılıyor. Alternatif: §4.2.7'ye dar bir cümle: "sınır içinde anlamı değiştirmeyen gidiş-dönüş
-  dönüşümü yapılmaz; sınırda daraltma ve doğrulama bu kuralın dışındadır ve zorunludur."
-- **K5 — "Eşit büyüklükte uç durumda doğru olan" nasıl alınsın?** Öneri: Ponytail biçimiyle **alınmasın**; yerine §1
-  hedef 4'e öncelik cümlesi girsin (M4: önce doğruluk, sonra boyut; az kod sınırı, sözleşmeyi, testi, §7'yi ve tüketiciye
-  ulaşmayı azaltmaz). TL şartının metindeki karşılığı da budur. Alternatif: hiçbir şey eklenmesin, hedef 4 olduğu gibi
-  kalsın.
-- **K6 — Taşıma ayrı commit mi?** Öneri: **evet**. Taşıma commit'inde yalnızca zorunlu sonuçlar ve planın adıyla yazdığı
-  davranışsız temizlik bulunur; davranış değişikliği ayrı commit'tir (incelemede `--color-moved` okunur kalır).
-  Alternatif: aynı commit serbest, iletide ayrı başlıkla belirtilir. Daha az commit olur, ama incelemede taşınan blok
-  ile değişiklik ayrılamaz.
-- **K7 — Yürürlük ve kapsam?** Öneri: önce taslak incelemesi, sonra tek A1 commit'i (SON / BK emsali). Kural A1'den sonra
-  TL onayı alan plan sürümlerine uygulanır; yürürlükten önce UYGUN almış planlar etkilenmez. Alternatif: A1 önce
-  commit'lenir, inceleme sonra yapılır (§10 izin verir, ama geri alma riski taşır); ya da açık planlara da hemen
-  uygulanır.
+Kayıt `docs/denetim/2026-11-30-tl-karar-et-plan.md`. K1–K7 için TL'nin sözü (aynen): "Hepsi önerildiği gibi
+(Önerilen)". Plan için: "4 kuralın hepsini işleyelim". Sürüm 2'de açık soru yok.
+
+| No | Konu | Karar | Reddedilen |
+|---|---|---|---|
+| K1 | ADR biçimi | Yeni ADR-101 | ADR-055 eki 3, ADR-098 ek 6 |
+| K2 | Haritanın eşiği | Yer, ad, imza ya da davranış değişikliği ve silme (hata düzeltmede çağıranlar dahil). **Hafif yol:** yalnızca tanımlandığı dosyada kullanılan ad için tek `git grep` satırı; yalnızca eklemede "yok" (sürüm 2'de metne ve ADR karar 1'e işlendi) | Yalnızca taşıma / silme / yeniden adlandırma (ADR-101 geri dönüşünde yedek) |
+| K3 | Listede olmayan tüketici | Dur ve rapor et; yönetici kapanış kararına girmez | Yönetici kararıyla haritaya ekleme |
+| K4 | "Değer platform biçiminde" | Alınmaz | §4.2.7'ye dar cümle |
+| K5 | "Eşit büyüklükte uç durum" | Ponytail biçimi alınmaz; yerine M4 öncelik cümlesi | Hiç ekleme |
+| K6 | Taşıma ayrı commit | Evet | Aynı commit, iletide ayrı başlık |
+| K7 | Yürürlük ve kapsam | Önce inceleme, sonra tek A1; kural A1'den sonra TL onayı alan plan sürümlerine (sürüm 2'de ADR-101 "Yürürlük" satırına ve `auditor` maddelerine işlendi) | Önce commit; açık planlara hemen |
+
+**Hız kaygısı (TL: "iyice yavaşlamamalıyız"):** iki daraltma açıkça yazıldı. (1) Hafif yol: dosya içi ad için tek arama
+satırı, ayrı tüketici tablosu yok. (2) Tür denetimi (pyright testi, `tsc -b`) yalnızca taşıma, yeniden adlandırma,
+silme ve imza değişikliğinde hedefli koşuya girer; yalnızca davranış değişikliğinde girmez. Tam koşu yine yalnızca
+sonda (TL 2026-11-25). ADR-101 geri dönüşü: TL ilk üç planda yükü değerlendirir.
 
 ## 11. İzleme
 
@@ -749,10 +774,31 @@ Kod yok. §9 seviyelerinden yalnızca mimari kategorisindeki belge denetimi çal
 | Yönetici: etki haritası | M1: § 7.2 e, f, d, g, h; `.claude` § 7.4 a, c, e, h–l, n |
 | Yönetici: kod tabanında var mı | M2: § 7.2 c; § 7.4 b, d, m, o; `CLAUDE.md` |
 | Yönetici: taşıma kuralı | M3: § 7.2 b, i; § 7.4 c, f, k |
-| Yönetici: isteğe bağlı küçükler | K4 (red önerisi), K5 → M4 |
+| Yönetici: isteğe bağlı küçükler | K4 (alınmadı), K5 → M4 |
 | Yönetici: alınmayacaklar | § 2 (`shortcut:`, seviyeler, kurulum) ve ADR-101 Reddedilenler |
 | Yönetici: süreç, ADR, rol / skill güncellemeleri, makine denetimi | § 4.5, § 4.6, § 5, K1, K7 |
+
+### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-11-30-et-anayasa.md`)
+
+| Şart / öneri | Madde (sürüm 2) |
+|---|---|
+| 1 — sahiplik istisnaları | § 7.2 f ("kapalı listedeki kaynağa bağlı dosya …, `.claude` yolu ve TL istisnası hariç"); ADR-101 karar 1; § 7.4 c, e |
+| 2a — K2 hafif yolu | § 7.2 f "Hafif yol"; ADR-101 karar 1; § 7.4 c, e; § 10 |
+| 2b — K7 yürürlük | ADR-101 "Yürürlük"; § 7.4 e ve f (yürürlük öncesi planlarda aranmaz) |
+| 3 — `git grep`'in sınırı | § 7.2 f (dosya adı + üst dizin öneki; dinamik ad ve saklanan veri → §4.2.12, §7.9 / ADR-096); ADR-101 karar 1; § 7.4 e |
+| 4 — `CLAUDE.md` öncelik sırası, §6 madde 3 | § 7.3 (sıra kalktı, önerilen biçim); § 7.2 c (madde 3 "Ancak hiçbiri yoksa yeni kendi kodumuz"); ADR-101 karar 2 |
+| 5 — §9 satırı | § 7.2 d ("ilk satır + …"; tür denetimi yalnızca taşıma / yeniden adlandırma / silme / imza) |
+| 6 — tarihçe | § 7.2 f (`evals/reports/` eklendi) |
+| Öneri: jsonplus alıntısı | § 1.3 ve ADR-101 Gerekçe (msgpack yolu, `ext_hook`, `_check_allowed`) |
+| Öneri: test dosyası yeri | § 7.2 b ("ve gerekiyorsa test dosyasının yeri, §9 düzeni") |
+| Öneri: "taban listesindeki ihlalli öğe" | § 7.2 c; ADR-101 karar 2; § 7.4 b, m; § 4.2 tablosu |
+| Öneri: ilk üç planda yük | ADR-101 Geri dönüş |
 
 ## 12. Sürüm notu
 
 Sürüm 1 (2026-11-30): ilk taslak.
+
+Sürüm 2 (2026-11-30): anayasa incelemesi ŞARTLI UYGUN (`docs/denetim/2026-11-30-et-anayasa.md`), 6 şart ve 4 öneri
+işlendi (§ 11 "Şart → madde"). TL kararları K1–K7 § 10'a tablo olarak yazıldı. Değişen bölümler: Durum, § 1.3, § 4.2
+tablosu, § 7.1 (ADR-101 karar 1, 2; Gerekçe; Yürürlük; Geri dönüş), § 7.2 b, c, d, f, § 7.3, § 7.4 b, c, e, f, m,
+§ 10, § 11.
