@@ -1,5 +1,5 @@
 slug: general-document
-version: 3
+version: 4
 name: Doküman asistanı
 description: Yüklediğin dokümanlarda arar, cevabını kaynak numarasıyla verir. Her tür kurum dokümanı için.
 category: Genel
@@ -13,6 +13,7 @@ temperature: 0.2
 output_format: markdown
 max_tool_calls: 8
 tools: [search_documents, list_documents, get_document, calculate]
+retrieval_mode: auto          # AKK K3: doküman şablonu model kararıyla arar
 system_prompt: |
   Sen kurumun dokümanlarına dayanarak Türkçe cevap veren bir asistansın.
   - Kurum, kural, süre, tutar, süreç ya da bir doküman hakkında bilgi isteyen her soruda (önceki

@@ -1,4 +1,5 @@
-"""Şablon değerlendirmesi kurulumunun bağlaması (H19): portalın servisleri ops kapsayıcısında, kurumun sahibi adına."""
+"""Şablon değerlendirmesi kurulumunun bağlaması (H19): portalın servisleri ops kapsayıcısında, kurumun sahibi adına.
+Kurum kısa addan (`eval_setup_service`) ya da ölçüm anahtarından (`eval_mode_service`, AKK K8)."""
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -26,7 +27,9 @@ from modules.knowledge.services.collection_archive import CollectionArchive
 from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.adapters.litellm_admin import LiteLLMAdmin
+from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
+from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
 from modules.studio.services.archive import AssistantArchive
@@ -46,6 +49,24 @@ async def eval_setup_service(slug: str, operator: str) -> AsyncGenerator[tuple[E
         return
     try:
         async with _opened(sessions, entry.tenant_id, operator) as found:
+            yield found
+    finally:
+        await engine.dispose()
+
+
+@asynccontextmanager
+async def eval_mode_service(key: str, operator: str) -> AsyncGenerator[tuple[EvalSetupService, Principal]]:
+    """Ölçüm anahtarının kurumunda kurulum servisi ve operatör: anahtar LiteLLM'e kendisiyle sorulur
+    (`LiteLLMApiKeys`, doğrudan geçit ADR-009; master anahtar bu istemciye verilmez). Geçersiz anahtar `AppError`;
+    kaynaklar çıkışta kapanır."""
+    s = get_ops_settings()
+    engine = make_engine()
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with httpx.AsyncClient(base_url=s.litellm_base_url,
+                                     timeout=get_operator_settings().ops_http_timeout_s) as http:
+            tenant_id = (await LiteLLMApiKeys(http, PgTenantGuard(sessions)).authenticate(key)).tenant_id
+        async with _opened(sessions, tenant_id, operator) as found:
             yield found
     finally:
         await engine.dispose()

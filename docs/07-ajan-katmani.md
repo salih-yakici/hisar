@@ -79,7 +79,10 @@ rağmen aramadan cevap uydurdu ("yılda 2,5 gün" — ölçüldü); bu yüzden �
 sorusuyla arama ajan tarafından yapılır, sonuç modele bir araç çağrısı gibi verilir, model ek arama yapabilir. Ama
 selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama aracı olan asistanda anlamlıdır:
 - `always` — her ilk turda ön arama (eski davranış). **Varsayılan:** anahtarı olmayan tanım `always` okunur, sözlüğe
-  yazılmaz (parmak izi ve davranış değişmez). `routed`'a geçiş sunucuda güçlü modelle ölçümden sonra, ayrı planla.
+  yazılmaz (parmak izi ve davranış değişmez). Yeni asistan `auto` ile başlar (AKK, 2026-12-02): portalın boş sihirbazı
+  ve arama aracı olan beş kök şablon (sürüm +1) `auto`'yu açıkça yazar; mevcut asistanlar değişmez, şablondan
+  kurulmuş olanlar yalnızca güncelleme bildirimi görür. Şablon ölçümü (`make eval-assistant`) kipi asistanın
+  yayındaki sürümünden okur (ops CLI `eval-mode`).
   Ön arama tek doküman okumasıyken kaynak koruması sabit cevaptan önce aynı ön kararı sorar (aşağıda › Kaynaksız
   cevap, AKK).
 - `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin

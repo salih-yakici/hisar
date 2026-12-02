@@ -68,15 +68,22 @@ def test_without_search_documents_mode_falls_back_to_default():
     assert d.retrieval_mode is RetrievalMode.ALWAYS and "retrieval_mode" not in d.to_dict()
 
 
-def test_catalog_templates_keep_their_definition_dict():
-    """Katalogdaki hiçbir şablon kip yazmıyor: tanım sözlüğü (ve parmak izi) RM öncesiyle aynı."""
+def test_catalog_document_templates_write_auto_others_no_mode():
+    """AKK K3: arama aracı olan (doküman) şablonları `auto` yazar; ötekiler kip yazmaz (anahtarsız = varsayılan)."""
     templates = load_catalog(CATALOG, max_tools=6)
-    assert templates
+    documents = {slug for slug, t in templates.items() if "search_documents" in t.definition.tools}
+    assert {"general-document", "hr-policy", "contract-review", "it-help-desk",
+            "vulnerability-impact-analysis"} <= documents
     for slug, t in templates.items():
         raw = yaml.safe_load((CATALOG / f"{slug}.yaml").read_text(encoding="utf-8"))
-        assert "retrieval_mode" not in raw, slug
-        assert t.definition.retrieval_mode is RetrievalMode.ALWAYS
-        assert "retrieval_mode" not in t.definition.to_dict(), slug
+        if slug in documents:
+            assert raw["retrieval_mode"] == "auto", slug
+            assert t.definition.retrieval_mode is RetrievalMode.AUTO
+            assert t.definition.to_dict()["retrieval_mode"] == "auto", slug
+        else:
+            assert "retrieval_mode" not in raw, slug
+            assert t.definition.retrieval_mode is RetrievalMode.ALWAYS
+            assert "retrieval_mode" not in t.definition.to_dict(), slug
 
 
 def test_template_export_writes_only_non_default():

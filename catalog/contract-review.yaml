@@ -1,5 +1,5 @@
 slug: contract-review
-version: 2
+version: 3
 name: Sözleşme inceleme asistanı
 description: Sözleşmelerde süreleri, fesih ve ihbar koşullarını, cezai şartları ve riskli maddeleri çıkarır.
 category: Hukuk
@@ -13,6 +13,7 @@ temperature: 0.1
 output_format: markdown
 max_tool_calls: 8
 tools: [search_documents, list_documents, get_document, calculate]
+retrieval_mode: auto          # AKK K3: doküman şablonu model kararıyla arar
 system_prompt: |
   Sen bir sözleşme analiz asistanısın. Yalnızca yüklenen sözleşmelerdeki metne dayanırsın.
   - Atıf biçimi: her iddianın sonuna arama sonucundaki kaynak numarasını köşeli parantezle yaz,

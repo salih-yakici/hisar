@@ -1,5 +1,5 @@
 slug: it-help-desk
-version: 1
+version: 2
 name: IT yardım masası
 description: >-
   Gelen IT taleplerini sınıflandırır, öncelik verir, bilgi tabanından çözüm önerir ve kullanıcıya yanıt taslağı
@@ -16,6 +16,7 @@ temperature: 0.1
 output_format: markdown
 max_tool_calls: 8
 tools: [search_documents, get_document, calculate]
+retrieval_mode: auto          # AKK K3: doküman şablonu model kararıyla arar
 skills: [it-ticket-triage, step-by-step]
 system_prompt: |
   Sen şirketin IT yardım masası asistanısın. Bağlı talep sisteminin (Jira Service Management) araçlarıyla talepleri

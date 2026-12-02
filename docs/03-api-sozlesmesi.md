@@ -575,9 +575,11 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Arama kipi** (`definition.retrieval_mode`, RM; docs/07 › Arama kipi): `auto` (model araç çağrısıyla karar
   verir) | `routed` (kısa ön karar, gerekiyorsa ön arama) | `always` (her ilk turda ön arama). **Anahtar yok =
   `always` (bugünkü davranış);** varsayılan tanım sözlüğüne yazılmaz, kayıtlı sürümlerin parmak izi ve davranışı
-  değişmez. Varsayılanın `routed`'a geçişi sunucu ölçümü koşuluyla (RM adım 10). Küme dışı değer `validation_error`
-  (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı taşıyabilir; dışa
-  aktarmada yalnızca varsayılan dışı değer yazılır.
+  değişmez. Yeni asistan `auto` ile başlar (AKK): portalın boş sihirbazı ve arama aracı olan beş kök şablon
+  (`general-document`, `hr-policy`, `contract-review`, `it-help-desk`, `vulnerability-impact-analysis`) değeri açıkça
+  yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
+  `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
+  taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).

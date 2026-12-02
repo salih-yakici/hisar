@@ -1,12 +1,16 @@
 """Şablon değerlendirmesi kurulumu (H19 adım 3): portalın kendi servisleriyle koleksiyon + derlem + yayınlanmış asistan
-+ anahtar; tekrar çalıştırılırsa var olanı kullanır, anahtar bir kez gösterilir; `remove` hepsini siler."""
++ anahtar; tekrar çalıştırılırsa var olanı kullanır, anahtar bir kez gösterilir; `remove` hepsini siler. Ölçülen kip
+(`mode`, AKK K8) yayındaki sürümden; asistan yok ya da yayında değil → hata."""
 from dataclasses import replace
+
+import pytest
 
 from apps.ops_api.views import eval_setup_service
 from apps.ops_api.views.eval_setup_service import EvalSetupService
 from apps.portal_api.config import get_portal_settings
 from apps.shared.adapters.studio_collection_usage import StudioCollectionUsage
 from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
+from hisar_core.errors import AppError
 from hisar_core.identity import Actor, Principal, Role
 from modules.knowledge.contract import DocumentStatus
 from modules.knowledge.services.collection_archive import CollectionArchive
@@ -14,6 +18,7 @@ from modules.knowledge.services.collections_service import CollectionsService
 from modules.knowledge.services.documents_service import DocumentsService
 from modules.platform.services.api_keys import ApiKeysService
 from modules.studio.adapters.catalog_files import load_catalog, load_skills
+from modules.studio.contract import RetrievalMode
 from modules.studio.services.archive import AssistantArchive
 from modules.studio.services.definitions import AssistantDefinitionsService
 from modules.studio.services.publishing import AssistantPublishingService
@@ -37,12 +42,15 @@ class _Indexed(DocumentsService):
         return await super().list(actor, collection_id)
 
 
-def _service(world, store, queue, limiter, gateway) -> EvalSetupService:
+def _definitions(world) -> AssistantDefinitionsService:
     s = get_portal_settings()
-    skills = load_skills(s.catalog_dir / "skills")
-    return EvalSetupService(CollectionsService(world), _Indexed(world, store, queue, limiter),
-                            AssistantDefinitionsService(world, load_catalog(s.catalog_dir, 25), skills,
-                                                        assistant_models=assistant_roles(get_model_catalog())),
+    return AssistantDefinitionsService(world, load_catalog(s.catalog_dir, 25), load_skills(s.catalog_dir / "skills"),
+                                       assistant_models=assistant_roles(get_model_catalog()))
+
+
+def _service(world, store, queue, limiter, gateway) -> EvalSetupService:
+    skills = load_skills(get_portal_settings().catalog_dir / "skills")
+    return EvalSetupService(CollectionsService(world), _Indexed(world, store, queue, limiter), _definitions(world),
                             AssistantPublishingService(world, skills), ApiKeysService(world, gateway, limiter),
                             AssistantArchive(world), CollectionArchive(world, store, StudioCollectionUsage(world)))
 
@@ -64,3 +72,36 @@ async def test_setup_is_idempotent_shows_key_once_and_removes(client, idp, world
 
     assert await svc.remove(actor, "hr-policy") == 3                              # anahtar, asistan, koleksiyon
     assert await svc.remove(actor, "hr-policy") == 0
+
+
+async def test_mode_reads_the_published_version_not_the_draft(client, idp, world, store, queue, limiter, gateway,
+                                                              monkeypatch):
+    monkeypatch.setattr(eval_setup_service, "POLL_S", 0)
+    t = await _setup(client, idp, world)
+    actor = Principal(t.id, Actor.USER, "operator:test", Role.OWNER, ())
+    svc = _service(world, store, queue, limiter, gateway)
+    await svc.setup(actor, "hr-policy", CORPUS)
+    assert await svc.mode(actor, "hr-policy") is RetrievalMode.AUTO                 # şablon `auto` yazar (AKK K3)
+
+    defs = _definitions(world)
+    a = next(x for x in await defs.list(actor) if x.name == "eval-hr-policy")
+    await defs.update(actor, a.id, a.name, a.description, replace(a.definition, retrieval_mode=RetrievalMode.ROUTED),
+                      list(a.collection_ids))                                     # taslak değişir, yayınlanmaz
+    assert (await defs.get(actor, a.id)).definition.retrieval_mode is RetrievalMode.ROUTED
+    assert await svc.mode(actor, "hr-policy") is RetrievalMode.AUTO                 # ölçülen yayındaki sürüm
+
+
+async def test_mode_without_assistant_or_publication_fails(client, idp, world, store, queue, limiter, gateway):
+    t = await _setup(client, idp, world)
+    actor = Principal(t.id, Actor.USER, "operator:test", Role.OWNER, ())
+    svc = _service(world, store, queue, limiter, gateway)
+    with pytest.raises(AppError) as missing:
+        await svc.mode(actor, "hr-policy")
+    assert (missing.value.code, missing.value.status) == ("not_found", 404)
+    assert "make eval-setup" in missing.value.message
+
+    await _definitions(world).create(actor, "hr-policy", "eval-hr-policy", [], None, None)   # taslak, yayınsız
+    with pytest.raises(AppError) as draft:
+        await svc.mode(actor, "hr-policy")
+    assert (draft.value.code, draft.value.status) == ("assistant_not_published", 409)
+    assert "make eval-setup" in draft.value.message

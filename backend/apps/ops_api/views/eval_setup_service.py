@@ -2,7 +2,8 @@
 şablondan yayınlanmış asistan ve API anahtarı. Ölçüm (`evals/assistants`) yalnızca bu anahtarla HTTP API'yi kullanır.
 
 Portalın kendi servisleriyle (yükleme, indeksleme, yayın kuralları, dört göz, denetim kaydı aynı yoldan). Tekrar
-çalıştırılırsa var olanı kullanır; içeriği aynı doküman yeni sürüm açmaz. Adlar `eval-<şablon>`.
+çalıştırılırsa var olanı kullanır; içeriği aynı doküman yeni sürüm açmaz. Adlar `eval-<şablon>`. Ölçülen arama kipi
+(`mode`, AKK K8) asistanın yayındaki sürümünden okunur.
 """
 from __future__ import annotations
 
@@ -13,10 +14,10 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 from uuid import UUID
 
-from hisar_core.errors import AppError
+from hisar_core.errors import AppError, Shared
 from hisar_core.identity import Principal
 from modules.knowledge.contract import CollectionArchiving, Collections, Documents
-from modules.studio.contract import AssistantArchiving, AssistantDefinitions, AssistantPublishing
+from modules.studio.contract import AssistantArchiving, AssistantDefinitions, AssistantPublishing, RetrievalMode
 
 READY_TIMEOUT_S = 900.0
 POLL_S = 3.0
@@ -76,6 +77,18 @@ class EvalSetupService:
                 await self._keys.delete(actor, k.id)
             key = (await self._keys.create(actor, name, None, None, None)).secret
         return EvalSetup(assistant.slug, documents, failed, key)
+
+    async def mode(self, actor: Principal, template: str) -> RetrievalMode:
+        """Ölçülen arama kipi: `eval-<şablon>` asistanının yayındaki sürümünden (`/v1/chat/completions`'ın koştuğu);
+        taslak kipi okunmaz. Asistan yoksa ya da yayında değilse hata (önce `make eval-setup`)."""
+        name = eval_name(template)
+        assistant = next((a for a in await self._assistants.list(actor) if a.name == name), None)
+        if assistant is None:
+            raise AppError.shared(Shared.NOT_FOUND, f"Değerlendirme asistanı yok: {name}; önce make eval-setup")
+        if assistant.published_version is None:
+            raise AppError("assistant_not_published", 409, f"{name} yayında değil; make eval-setup")
+        published = await self._publishing.version(actor, assistant.id, assistant.published_version)
+        return published.definition.retrieval_mode
 
     async def remove(self, actor: Principal, template: str) -> int:
         """Anahtar, asistan ve koleksiyon (dokümanlarıyla) silinir; silinen kayıt sayısı."""

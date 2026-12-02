@@ -50,7 +50,7 @@ class RetrievalMode(StrEnum):
     ALWAYS = "always"        # her ilk turda ön arama
 
 
-# Anahtarı olmayan tanımın kipi (RM K4): bugünkü davranış; `routed`'a geçiş sunucu ölçümünden sonra (RM adım 10).
+# Anahtarı olmayan tanımın kipi (RM K4): bugünkü davranış. Yeni asistan ve doküman şablonları `auto` yazar (AKK).
 # Varsayılan sözlüğe yazılmaz: kayıtlı sürümlerin parmak izi ve davranışı değişmez
 DEFAULT_RETRIEVAL_MODE = RetrievalMode.ALWAYS
 _RETRIEVAL_VALUES = frozenset(m.value for m in RetrievalMode)

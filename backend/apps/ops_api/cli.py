@@ -15,6 +15,7 @@ Kuyruk boşaltma (ADR-096; make jobs-drain / jobs-resume, yeni imajdan tek sefer
 
 Şablon değerlendirmesi kurulumu (H19): portal-api konteynerinde, derlem stdin'den tar olarak (make eval-setup):
   python -m apps.ops_api.cli eval-setup <kurum> <şablon> [--new-key | --remove]
+  python -m apps.ops_api.cli eval-mode <şablon>   # anahtar stdin'den; çıktı yayındaki sürümün arama kipi (AKK)
 
 Giriş noktası: komut satırı, yönlendirme ve çıktı burada; komutların servis kurulumu `apps/ops_api/wiring/`
 (sonuç döner, yazdırmaz), servis sağlayıcıları `apps/ops_api/dependencies.py` (ANAYASA §4).
@@ -36,7 +37,7 @@ from apps.ops_api.commands.realms import REALM_COMMANDS, run_realm_command
 from apps.ops_api.config import OpsSettings, get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import build_guardrail_sync, build_provisioning
 from apps.ops_api.wiring import templates
-from apps.ops_api.wiring.eval_setup import eval_setup_service
+from apps.ops_api.wiring.eval_setup import eval_mode_service, eval_setup_service
 from apps.ops_api.wiring.tenants import gateway_admin, review_mcp, sync_models, sync_team_limits
 from hisar_core.db import make_engine
 from hisar_core.drain import JOBS_DRAIN_TIMEOUT_S
@@ -110,6 +111,23 @@ async def _eval_setup(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _eval_mode(args: argparse.Namespace) -> int:
+    """Ölçülen arama kipi (AKK K8; `evals/assistants/run_eval.py` okur): anahtar stdin'den — argümanda, çıktıda ve
+    logda değil; kurum anahtardan, kip `eval-<şablon>` asistanının yayındaki sürümünden. Çıktı tek satır kip değeri."""
+    key = sys.stdin.read().strip()
+    if not key:
+        print("HATA: anahtar stdin'den gelmedi (EVAL_API_KEY)", file=sys.stderr)
+        return 1
+    try:
+        async with eval_mode_service(key, operator_identity()) as (svc, actor):
+            mode = await svc.mode(actor, args.template)
+    except AppError as exc:
+        print(f"HATA [{exc.code}]: {exc.message}", file=sys.stderr)
+        return 1
+    print(mode.value)
+    return 0
+
+
 async def _package_publish(args: argparse.Namespace) -> int:
     """Depodaki ajan paketini yayımla (MP adım 2): doğrula → açık anahtarla mühürle → katalog (`hisar_ops`)."""
     if not get_ops_settings().ops_database_url:
@@ -155,6 +173,8 @@ async def _run(args: argparse.Namespace) -> int:
                                       Path(args.out), operator_identity())
     if args.command == "eval-setup":
         return await _eval_setup(args)
+    if args.command == "eval-mode":
+        return await _eval_mode(args)
     if args.command == "package-publish":
         return await _package_publish(args)
     if args.command == "jobs":
@@ -275,6 +295,8 @@ def main() -> int:
     mode = ev.add_mutually_exclusive_group()
     mode.add_argument("--new-key", action="store_true", help="anahtarı yeniden üret")
     mode.add_argument("--remove", action="store_true", help="kurulumu sil")
+    sub.add_parser("eval-mode", help="şablon değerlendirmesi: ölçülen arama kipi; anahtar stdin'den (AKK)"
+                   ).add_argument("template")
     exp = sub.add_parser("assistant-export", help="kurum asistanını katalog şablonu olarak (SD; kurumun izniyle)")
     exp.add_argument("slug")
     exp.add_argument("assistant", nargs="?", help="verilmezse kurumun asistanları listelenir")

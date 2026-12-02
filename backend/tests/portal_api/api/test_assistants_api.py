@@ -88,16 +88,16 @@ async def test_update_rebinds_collections_and_edits_definition(client, idp, worl
 
 
 async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
-    """RM: `definition.retrieval_mode` kaydedilir ve döner; anahtarsız tanım `always`; küme dışı 422; üye
+    """RM: `definition.retrieval_mode` kaydedilir ve döner; doküman şablonu `auto` yazar (AKK); küme dışı 422; üye
     düzenleyemez (403), başka kurum göremez (404)."""
     t = await _setup(client, idp, world)
     a = await _create(client, [], publish=False)
-    assert a["definition"]["retrieval_mode"] == "always"                     # şablonda anahtar yok
-    d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "auto"}
+    assert a["definition"]["retrieval_mode"] == "auto"                       # şablon `auto` yazar (AKK K3)
+    d = a["definition"] | {"tools": ["search_documents"], "retrieval_mode": "routed"}
     body = {"name": "x", "definition": d, "collection_ids": []}
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
     assert r.status_code == 200, r.text
-    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["retrieval_mode"] == "auto"
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["retrieval_mode"] == "routed"
     r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"retrieval_mode": "her-zaman"}},
                          headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
