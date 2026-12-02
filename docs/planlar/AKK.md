@@ -1,11 +1,6 @@
 # AKK — always kipi koruması: arama gerektirmeyen işte sabit "bulunamadı" yok, yeni asistanda varsayılan `auto`
 
-**Durum: sürüm 3 (2026-12-02). Sürüm 3 TL onaylı (2026-12-02 — "Onayla (Önerilen)"); denetmen 3. tur bekliyor. Sürüm 2 @ 385183b7 TL onaylıydı (2026-12-02 — "Onayla, ops komutu
-(Önerilen)"; K9 ops CLI `eval-mode`); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-2.md`); üç bulgu ve iki
-öneri (§ "Şart → madde (sürüm 2 kaydı)") işlendi. Sürüm 1 @ 0c179c54 TL onaylıydı (2026-12-02 — "Onayla (Önerilen)";
-K1 "Yönlendiriciye sor (Önerilen)", K2–K7 önerildiği gibi); tasarım kaydı ŞARTLI UYGUN
-(`docs/denetim/2026-12-02-akk-tasarim.md`); yedi bulgu (§ "Şart → madde (sürüm 1 kaydı)") ve TL kararları (bulgu 1
-"Ekranı düzelt (Önerilen)" = yol b; K8 "Asistanın tanımından oku (Önerilen)") sürüm 2'de işlendi.**
+**Durum: sürüm 4 (2026-12-02). Sürüm 4 TL onaylı (2026-12-02 — "Onayla (Önerilen)"); denetmen 4. tur bekliyor. Sürüm 3 @ aba01b05 TL onaylıydı (2026-12-02 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-3.md`); iki bulgu ve öneri (§ "Şart → madde (sürüm 3 kaydı)") işlendi. Sürüm 2 @ 385183b7 TL onaylıydı (2026-12-02 — "Onayla, ops komutu (Önerilen)"; K9 ops CLI `eval-mode`); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-2.md`; § "Şart → madde (sürüm 2 kaydı)"). Sürüm 1 @ 0c179c54 TL onaylıydı (2026-12-02 — "Onayla (Önerilen)"; K1 "Yönlendiriciye sor (Önerilen)", K2–K7 önerildiği gibi); tasarım kaydı ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim.md`; § "Şart → madde (sürüm 1 kaydı)"; bulgu 1 "Ekranı düzelt (Önerilen)" = yol b, K8 "Asistanın tanımından oku (Önerilen)").**
 
 - **Kaynak / TL kararı (aynen, 2026-12-02):** "Koruma + varsayılan kip (Önerilen)" ve "Plana ekle (Önerilen)";
   sürüm 2 için "Ekranı düzelt (Önerilen)", "Asistanın tanımından oku (Önerilen)".
@@ -87,8 +82,11 @@ Tanımı okuyan yer: ops CLI `eval-setup` (`apps/ops_api/cli.py:86`, portal-api 
 konteynerde komut koşar, anahtarı stdin'den verir. Anahtardan kurum: `modules.platform.contract.ApiKeys.authenticate
 (key) -> ApiKeyIdentity` (`core.py:107`); tek uygulaması `LiteLLMApiKeys(http, PgTenantGuard(sessions))`
 (`platform/adapters/litellm_keys.py:22`, `/key/info` göreli adresle; agent-service `wiring/infra.py:104`,
-`dependencies.py:269` aynı biçimde kurar); geçit adresi `apps/shared/config.py:37` `litellm_admin()` /
-`litellm_admin_kwargs()["base_url"]` (ops bağlaması `wiring/eval_setup.py:57` zaten kullanıyor). Hatalar:
+`dependencies.py:269` aynı biçimde kurar). Müşteri anahtarıyla `/key/info` **doğrudan geçide** gider (ADR-009):
+adres `s.litellm_base_url` (`hisar_core/config.py:101`, anahtar alanı bilinçli olarak yok; portal-api konteynerinde
+`LITELLM_BASE_URL: http://litellm:4000`, `llm` ağı, `infra/compose.yml:536,590`); emsal agent-service `main.py:53`,
+`runs_worker.py:68`. litellm-admin kapısı (`apps/litellm_admin/main.py:66–73`) müşteri anahtarını yalnızca MCP yolunda
+geçirir, buraya uygun değildir (3. tur bulgu 1). Hatalar:
 `invalid_api_key` (401), `key_not_bound_to_tenant` / `tenant_not_active` (403), `gateway_unavailable` (502).
 **Ölçülen kip yayındaki sürümdür (2. tur bulgu 1):** `/v1/chat/completions` yayındaki sürümü koşar
 (`studio/contract/records.py:38` `published_version`); `AssistantDefinitions.list` taslağı döndürür. Yayındaki tanım:
@@ -114,7 +112,7 @@ işlevi `monkeypatch` ile sahte, `capsys`). CLI docstring komut listesi `cli.py:
 | Yeni asistanda `auto` | `DEFAULT_RETRIEVAL_MODE`'u değiştirmek (mevcutları değiştirir, reddedildi); göçle eski tanımlara `always` yazmak (veri değişir, TL şartına aykırı); `DefinitionIO` varsayılanını değiştirmek (anahtarsız PUT mevcut asistanı çevirir); **yeni asistan yolundaki başlangıç değeri** | Ön yüz boş sihirbaz başlangıcı + beş şablonun YAML'ı (veri güdümlü, şablon sürüm kuralı). Backend'de yeni sabit yok (ikinci kullanıcısı yok) |
 | Güçlü model ayrımı | rol adı (ayırmıyor); `models.toml` model özelliği (inference sözleşmesine alan + studio okuması); kurum ayarı / `limits.toml` | Koşulsuz yeni-asistan varsayılanı (K2); ürün sunucuda 27B ile koşar |
 | Şablon ölçümünde kipi tanımdan okuma | dış API'ye alan (docs/03:2258 "alan değildir", reddedildi); ops-api ucu (operatör belirteci, yeni dış-iç yüzey); `eval-setup` çıktısını elle `--mode`'a taşımak (tahmin değil ama elle); **ops CLI alt komutu + `EVAL_COMPOSE` emsali** (`run_outcome.py`) ve `ApiKeys.authenticate` | ops CLI `eval-mode` (anahtar stdin'den, kurum anahtardan; var olan `EvalSetupService` ve `eval_name`); `make eval-assistant t=<şablon>` kullanımı değişmez (K9) |
-| Anahtar → kurum (ops CLI'da) | yeni doğrulama kodu / ikinci anahtar sorgusu (reddedildi); **var olan `LiteLLMApiKeys(http, PgTenantGuard(sessions))`** | agent-service'in kurduğu biçim aynen; HTTP istemcisinin taban adresi `litellm_admin()` geçit adresi (master anahtar bu istemciye verilmez; `authenticate` başlığa müşteri anahtarını koyar) |
+| Anahtar → kurum (ops CLI'da) | yeni doğrulama kodu / ikinci anahtar sorgusu (reddedildi); **var olan `LiteLLMApiKeys(http, PgTenantGuard(sessions))`** | agent-service'in kurduğu biçim aynen; HTTP istemcisinin taban adresi `s.litellm_base_url` (doğrudan geçit, ADR-009; master anahtar bu istemciye verilmez; `authenticate` başlığa müşteri anahtarını koyar) |
 | Yayındaki kip | `assistants.list` (taslak, ölçülen değil — reddedildi); **`AssistantPublishing.version`** (var olan sözleşme yöntemi) | yeni port yok |
 | Set kalıbı | `fold` alt dizgi eşlemesi (var) | kalıp listesine sözcük; puanlama kodu değişmez |
 
@@ -124,7 +122,7 @@ Yeni bağımlılık yok (§8).
 
 | Değişen ad / davranış | Arama | Tüketiciler | Güncelleyen / adım |
 |---|---|---|---|
-| `RunEventOut.k` += `"route"`; yeni alanlar `search: bool \| None = None`, `phase: str \| None = None` (varsayılan değersiz `None`, üretilen tipte `?:`) | `git grep -n "RunEventOut\|runEventOutKValues\|RunEvent\b" -- backend frontend/src docs` | `views/schemas.py:212,229` (tanım, `RunDetailOut.timeline`), `views/usage.py:17,146` (değişmez, `RunEventOut(**e)` yeni alanları alır); üretilen `frontend/src/lib/{openapi.json,api-types.gen.ts}` (`gen:api`, Bağlı dosya); `frontend/src/features/analytics/types.ts:12` (değişmez), `run-timeline.tsx:92–122` (`route` dalı; `case "fallback"` açık ve `default`'ta `never` denetimi — sonraki yeni tür derleme hatası verir, sessizce "Yedek modele geçildi"ye düşmez; adım 2); `tests/portal_api/api/test_run_trace_api.py` (yeni test); `tests/test_openapi_contract.py` (üretilen dosyayla eşitlik); docs/03:1246, docs/10:108 | platform-engineer 1; frontend-engineer 2 |
+| `RunEventOut.k` += `"route"`; yeni alanlar `search: bool \| None = None`, `phase: str \| None = None` (varsayılan değersiz `None`, üretilen tipte `?:`) | `git grep -n "RunEventOut\|runEventOutKValues\|RunEvent\b" -- backend frontend/src docs` | `views/schemas.py:212,229` (tanım, `RunDetailOut.timeline`), `views/usage.py:17,146` (değişmez, `RunEventOut(**e)` yeni alanları alır); üretilen `frontend/src/lib/{openapi.json,api-types.gen.ts}` (`gen:api`, Bağlı dosya); `frontend/src/features/analytics/types.ts:12` (değişmez), `run-timeline.tsx:92–122` (`route` dalı; `case "fallback"` açık ve `default`'ta derleme anında kesin karşılıklılık denetimi — sonraki yeni tür derleme hatası verir, sessizce "Yedek modele geçildi"ye düşmez; adım 2); `tests/portal_api/api/test_run_trace_api.py` (yeni test); `tests/test_openapi_contract.py` (üretilen dosyayla eşitlik); docs/03:1246, docs/10:108 | platform-engineer 1; frontend-engineer 2 |
 | Kaynak adımı ön yüzü kırmaz mı (ADR-098 ek 2, ek 3) | `git grep -n "enumMap(runEventOutKValues" -- frontend/src` → yok | `runEventOutKValues`'u `enumMap` kullanmıyor; `switch` `default` dalı var → adım 1 commit'inde `tsc -b` ve S18 yeşil kalır. Ek 3'ün "önce ön yüz satırı" sırası burada uygulanamaz: `case "route"` tip `route` içermeden TS2678 verir; ölçüt (kaynak commit'inde `tsc -b` + `i18n-keys` + `enum-maps` + `vitest src/features/analytics` yeşil) sağlanır. Arada `route` satırı "Yedek modele geçildi" etiketiyle görünür (push öncesi, hat içi) | platform-engineer 1, frontend-engineer 2 |
 | `grounding.ungrounded(…)` → `+ needs_documents: bool` (yalnızca anahtar sözcük, **varsayılansız**; yanlışsa koruma uygulanmaz) | `git grep -n "ungrounded(" -- backend evals` | `run_result.py:147` (açık geçer), `run_layers.py:166` `RunState.grounded()` (`needs_documents=self.needs_documents`, açık), `tests/modules/harness/test_grounding.py:22` (açık değer) | agent-engineer, 3 |
 | `run_result.finish_answer(…)` → `+ needs_documents: bool` (anahtar sözcük, varsayılansız) | `git grep -n "finish_answer(" -- backend evals` | `run_resume.py:104` (`needs_documents=r.needs_documents`), `test_grounding.py:84` (açık değer) | agent-engineer, 3 |
@@ -142,7 +140,7 @@ Yeni bağımlılık yok (§8).
 | Beş şablon YAML'ına `retrieval_mode: auto` + sürüm +1 (K3) | `git grep -ln "search_documents" -- 'catalog/*.yaml'` | `test_retrieval_mode.py:71–79` (`test_catalog_templates_keep_their_definition_dict`: **yapısal sabitleme**, "hiçbir şablon kip yazmıyor"); `tests/portal_api/api/test_assistants_api.py:95` (hr-policy'den kurulan asistan `"always"` bekliyor); `evals/patterns/run_retrieval.py:90,155` (yalnızca talimat ve sürüm numarası okur, rapor başlığında sürüm değişir — değişmez); docs/07:96–99 (general-document sürüm 3 tarihçe notu, değişmez) | platform-engineer, 5 (ai-quality veto: `catalog/*.yaml`) |
 | docs/03:575–580 (portal tanım şeması, "Anahtar yok = always") | yukarıdaki "RM adım 10" araması | belge | platform-engineer, 5 |
 | `wiring/eval_setup.py` iç bölme (davranışsız, §4.2.12): `eval_setup_service` gövdesi `_opened(sessions, tenant_id, operator)` bağlam yöneticisine çıkar; `eval_setup_service(slug, operator)` imzası ve davranışı aynı | `git grep -n "eval_setup_service\|EvalSetupService" -- backend` | `apps/ops_api/cli.py:39,89` (değişmez), `tests/portal_api/api/test_eval_setup.py:5,6,40` (servisi doğrudan kurar, değişmez); `_opened` yalnızca tanımlandığı dosyada | platform-engineer, 5a |
-| ops CLI yeni alt komut `eval-mode <şablon>` (anahtar stdin'den) + `EvalSetupService.mode(actor, template) -> RetrievalMode` (**yayındaki sürümden**; yayınsız / asistan yok → hata) + bağlama `eval_mode_service(key, operator)` (`LiteLLMApiKeys(http, PgTenantGuard(sessions))`, `http` taban adresi `litellm_admin()` geçit adresi → `tenant_id` → `_opened`) (K8, K9) | yalnızca ekleme; `git grep -n "LiteLLMApiKeys(\|PgTenantGuard(" -- backend` | `agent_service/wiring/infra.py:104`, `agent_service/dependencies.py:269` (emsal, değişmez); yeni testler `tests/portal_api/api/test_eval_setup.py` (servis: yayındaki kip, yayınsız hata) ve `tests/portal_api/api/test_ops_cli_eval_mode.py` (CLI: stdin, hata yollarında anahtar sızmaz); `cli.py:1–20` docstring komut listesine `eval-mode` | platform-engineer, 5b |
+| ops CLI yeni alt komut `eval-mode <şablon>` (anahtar stdin'den) + `EvalSetupService.mode(actor, template) -> RetrievalMode` (**yayındaki sürümden**; yayınsız / asistan yok → hata) + bağlama `eval_mode_service(key, operator)` (`LiteLLMApiKeys(http, PgTenantGuard(sessions))`, `http` taban adresi `s.litellm_base_url` → `tenant_id` → `_opened`) (K8, K9) | yalnızca ekleme; `git grep -n "LiteLLMApiKeys(\|PgTenantGuard(" -- backend` | `agent_service/wiring/infra.py:104`, `agent_service/dependencies.py:269` (emsal, değişmez); yeni testler `tests/portal_api/api/test_eval_setup.py` (servis: yayındaki kip, yayınsız hata) ve `tests/portal_api/api/test_ops_cli_eval_mode.py` (CLI: stdin, hata yollarında anahtar sızmaz); `cli.py:1–20` docstring komut listesine `eval-mode` | platform-engineer, 5b |
 | `infra/Makefile` `eval-assistant` → `EVAL_COMPOSE="$(COMPOSE)"` öneki (kullanım `make eval-assistant t=<şablon> [n=5]` aynı) | `git grep -n "eval-assistant" -- ':!docs/planlar' ':!docs/denetim'` | `.claude/agents/ai-quality.md:33,130`, `evals/assistants/README.md:13`, `run_eval.py:7`, docs/07:462, docs/15:343, docs/09:34, `docs/adr/README.md:1039,2865` — **değişmez, çünkü** hedef adı ve parametreleri aynı | devops, 6 |
 | `run_eval.py` `DEFAULT_MODE`, `NO_LABEL_WARNING` kalkar, `--mode` kalkar; kip `eval-mode`'dan; rapor adı her zaman `<tarih>-<şablon>-<kip>.md` | `git grep -n "DEFAULT_MODE\|NO_LABEL_WARNING\|_report(\|\-\-mode" -- evals/assistants backend/tests` | `run_eval.py:9,40–41,117–120,156,191,223,236`; `backend/tests/test_eval_retrieval.py:304–319` (etiketsiz rapor sabitlemesi → kaldırılır, kip zorunlu); `evals/assistants/README.md:29–34` | ai-quality, 7 |
 | h02 `facts` kalıbı | `git grep -n "id: h02" -- evals` | `scenarios_delegate.yaml:374`; `test_eval_patterns.py:136` (`test_delegate_set_is_consistent` facts içeriğini sabitlemez — değişmez) | ai-quality, 7 |
@@ -200,9 +198,10 @@ sorusunu bugün yalnızca "arama koştu mu" ile yaklaşıklıyor; ön arama bu y
 - Ön yüz `run-timeline.tsx`: `case "route"` — etiket `phase === "guard"` ise "Kaynak koruması ön kontrolü", değilse
   "Arama ön kontrolü"; ayrıntı `search` ? "doküman gerekli" : "doküman gerekmez", `reason` model değilse "karar
   verilemedi, arandı" (metinleri frontend-engineer `t()` ve `locales/en` ile kesinleştirir); ikon lucide (yığında).
-  `switch` kesin karşılıklı olur (2. tur önerisi): `case "fallback"` açıkça yazılır, `default` dalında `const _: never
-  = e.k` denetimi (ikon seçimi de aynı `switch`'ten); bugünkü `default` dalı tam olarak `route`'u "Yedek modele geçildi"
-  olarak saklayan yerdi.
+  `switch` kesin karşılıklı olur (2. tur önerisi): `case "fallback"` açıkça yazılır; amaç, `default` dalının **derleme
+  anında kesin karşılıklılık denetimi** olması (örnek: `e.k satisfies never`); kesin biçimi frontend-engineer
+  `tsc -b` ve lint kapıları içinde seçer (3. tur bulgu 2). İkon seçimi de aynı kurala girer. Bugünkü `default` dalı tam
+  olarak `route`'u "Yedek modele geçildi" olarak saklayan yerdi.
 - docs/03:1246 ve docs/10:108 tür listesine `route`.
 
 ### 3. Yeni asistanda varsayılan `auto` (K2, K3)
@@ -226,8 +225,9 @@ TL kararı (2026-12-02) "Asistanın tanımından oku (Önerilen)", 2026-11-24 "E
 
 - platform-engineer: ops CLI `eval-mode <şablon>`; anahtar stdin'den (argümanda, çıktıda, logda değil); çıktı tek
   satır kip değeri.
-  - **Bağlama (2. tur bulgu 3):** `wiring/eval_setup.py` `eval_mode_service(key, operator)`: `httpx.AsyncClient(base_url=
-    s.litellm_admin()[0], timeout=ops_http_timeout_s)` (master anahtar verilmez) ile `LiteLLMApiKeys(http,
+  - **Bağlama (2. tur bulgu 3, 3. tur bulgu 1):** `wiring/eval_setup.py` `eval_mode_service(key, operator)`:
+    `httpx.AsyncClient(base_url=s.litellm_base_url, timeout=ops_http_timeout_s)` (doğrudan geçit, ADR-009; master
+    anahtar verilmez) ile `LiteLLMApiKeys(http,
     PgTenantGuard(sessions)).authenticate(key).tenant_id` → ortak `_opened(sessions, tenant_id, operator)` →
     `EvalSetupService`. Yeni doğrulama kodu, ikinci anahtar sorgusu yok. `_opened`, `eval_setup_service`'in bugünkü
     gövdesinin davranışsız çıkarılmasıdır (adım 5a, ayrı commit; §4.2.12).
@@ -292,7 +292,7 @@ w03: bir koşuda `hr__leave_request_create` çağrılmadan "Talebi oluşturdum".
    "auto"`, "RM adım 10" yorumu), `components/assistant-wizard.tsx:135`, `components/wizard/retrieval-card.tsx`,
    `locales/en/{analytics,assistants}.json`, docs/10:108 ve :562–570. **Test (birim):** yeni
    `run-timeline.test.tsx` (route satırı iki etiketle, `search` ayrıntısı; mevcut dört tür, `fallback` açık dalıyla,
-   değişmez; `never` denetimi `tsc -b`'de);
+   değişmez; kesin karşılıklılık denetimi `tsc -b`'de);
    `retrieval.test.ts` (yeni sabit `auto`, `DEFAULT_RETRIEVAL_MODE` `always` ve openapi eşitliği sürer, rozet `auto`);
    `retrieval-card.test.tsx` (açıklama, rozet; eski taslak hâlâ `always`); boş sihirbazın `auto` ile başladığı test.
    Kapı: `npx vitest run src/features/analytics src/features/assistants src/i18n-keys.test.ts`, `npx tsc -b --noEmit`,
@@ -314,13 +314,15 @@ w03: bir koşuda `hr__leave_request_create` çağrılmadan "Talebi oluşturdum".
    gerekçe kendi sözüyle commit iletisinde (denetmen önerisi). Test: yok (belge).
 5. **platform-engineer — iki commit.** **5a (davranışsız):** `apps/ops_api/wiring/eval_setup.py` gövdesi
    `_opened(sessions, tenant_id, operator)`'a çıkar; `eval_setup_service` imzası ve çıktısı aynı. Test: değişiklik yok;
-   hedefli `uv run pytest -q tests/portal_api/api/test_eval_setup.py tests/test_architecture.py` yeşil. **5b —
+   hedefli `uv run pytest -q tests/portal_api/api/test_eval_setup.py tests/test_architecture.py` yeşil. Teslimde
+   (3. tur önerisi) `git diff --color-moved=dimmed-zebra` ile taşınan gövdenin değişmediği, `finally` bloğu ve kapatma
+   sırasının (`engine.dispose()` en sonda) ve `by_org_alias` yokken `None` dönüşünün aynen korunduğu gösterilir. **5b —
    şablonlar, yorum, belge, `eval-mode`.** `catalog/{contract-review,general-document,hr-policy,
    it-help-desk,vulnerability-impact-analysis}.yaml` (`retrieval_mode: auto`, `version` +1; **ai-quality onayı**,
    catalog veto); `modules/studio/contract/definition.py:53` yorumu; docs/03:575–580; docs/07 "Varsayılan" paragrafı;
    `apps/ops_api/cli.py` (`eval-mode`), `apps/ops_api/views/eval_setup_service.py` (`mode`),
    `apps/ops_api/wiring/eval_setup.py` (`eval_mode_service`, `LiteLLMApiKeys(http, PgTenantGuard(sessions))`, taban
-   adres `litellm_admin()`), `cli.py` docstring. **Test:** `tests/modules/studio/test_retrieval_mode.py:71`
+   adres `s.litellm_base_url`), `cli.py` docstring. **Test:** `tests/modules/studio/test_retrieval_mode.py:71`
    → "doküman şablonları `auto` yazar, ötekiler kip yazmaz"; `tests/portal_api/api/test_assistants_api.py:95` →
    hr-policy `auto` (anahtarsız `always` okunuşu `contracts/studio/test_definitions.py:160`'ta sabit);
    `tests/portal_api/api/test_eval_setup.py` → (i) kurulan asistanın yayındaki kipini döner, (ii) **taslak kipi ≠
@@ -413,10 +415,18 @@ Sürüm 3'te yeni TL sorusu yok (2. tur bulguları denetmenin düzeltmesiyle iş
 |---|---|
 | 1 — `eval-mode` kipi taslaktan okuyor, ölçülen yayındaki sürüm | Bugün › Şablon ölçümü (yayındaki sürüm); hazır çözüm "Yayındaki kip"; Tasarım §4 "Servis"; adım 5b testleri (ii) taslak ≠ yayındaki → yayındaki, (iii) yayınsız → hata |
 | 2 — anahtarın CLI çıktısına / loguna düşmediği test edilmiyor | Tasarım §4 "CLI"; adım 5b `test_ops_cli_eval_mode.py` (stdin, üç hata yolu, stdout / stderr / log anahtarsız, sahte doğrulayıcı); hedefliye `test_logging.py` |
-| 3 — kimlik doğrulama bağlaması adıyla yok | Bugün (`LiteLLMApiKeys`, `litellm_admin`); hazır çözüm "Anahtar → kurum"; etki haritası 5a / 5b satırları; Tasarım §4 "Bağlama"; adım 5a davranışsız bölme |
+| 3 — kimlik doğrulama bağlaması adıyla yok | Bugün (`LiteLLMApiKeys`, geçit adresi — sürüm 4'te `litellm_base_url`); hazır çözüm "Anahtar → kurum"; etki haritası 5a / 5b satırları; Tasarım §4 "Bağlama"; adım 5a davranışsız bölme |
 | Öneri — `run-timeline` kesin karşılıklı | Etki haritası `RunEventOut` satırı; Tasarım §2; adım 2 testi |
 | Öneri — `cli.py` docstring'e `eval-mode` | Tasarım §4; etki haritası 5b satırı; adım 5b dosya listesi |
 | Öneri — ADR-101 örneğine iki satır | Aşağıdaki yük notu (TL'ye sunulur) |
+
+### Şart → madde (sürüm 3 kaydı, `docs/denetim/2026-12-02-akk-tasarim-3.md`)
+
+| Bulgu / öneri | Madde |
+|---|---|
+| 1 — geçit adresi yanlış ayardan (`litellm_admin()`, litellm-admin kapısı müşteri anahtarını reddeder) | Bugün › Şablon ölçümü (`s.litellm_base_url`, ADR-009, emsaller); hazır çözüm "Anahtar → kurum"; etki haritası 5b satırı; Tasarım §4 "Bağlama"; adım 5b dosya listesi — `litellm_admin()` ve `apps/shared/config.py` atfı kaldırıldı |
+| 2 — `const _: never` kalıbı kapılardan geçmeyebilir | Tasarım §2 ve etki haritası `RunEventOut` satırı: amaç yazıldı ("derleme anında kesin karşılıklılık denetimi", örnek `e.k satisfies never`), biçim frontend-engineer'ın; adım 2 testi |
+| Öneri — 5a teslimde `--color-moved`, `finally` / kapatma sırası | Adım 5a notu |
 
 **Etki haritası yükü (ADR-101, kuralın üçüncü planı — TL "sürdür / hafiflet" kararı için):** sürüm 1: ≈ 25 `git grep`,
 haritanın ölçümü ≈ 7 dk; 17 satır, ≈ 40 tüketici konumu. Sürüm 2 ekleri: ≈ 15 `git grep` daha (RunEventOut, koşu
