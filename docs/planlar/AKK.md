@@ -1,6 +1,6 @@
 # AKK — always kipi koruması: arama gerektirmeyen işte sabit "bulunamadı" yok, yeni asistanda varsayılan `auto`
 
-**Durum: sürüm 4 (2026-12-02). Sürüm 4 TL onaylı (2026-12-02 — "Onayla (Önerilen)"); denetmen 4. tur bekliyor. Sürüm 3 @ aba01b05 TL onaylıydı (2026-12-02 — "Onayla (Önerilen)"); 3. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-3.md`); iki bulgu ve öneri (§ "Şart → madde (sürüm 3 kaydı)") işlendi. Sürüm 2 @ 385183b7 TL onaylıydı (2026-12-02 — "Onayla, ops komutu (Önerilen)"; K9 ops CLI `eval-mode`); 2. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-2.md`; § "Şart → madde (sürüm 2 kaydı)"). Sürüm 1 @ 0c179c54 TL onaylıydı (2026-12-02 — "Onayla (Önerilen)"; K1 "Yönlendiriciye sor (Önerilen)", K2–K7 önerildiği gibi); tasarım kaydı ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim.md`; § "Şart → madde (sürüm 1 kaydı)"; bulgu 1 "Ekranı düzelt (Önerilen)" = yol b, K8 "Asistanın tanımından oku (Önerilen)").**
+**Durum: sürüm 5 (2026-12-02). Sürüm 5 TL onaylı (2026-12-02 — "Onayla (Önerilen)"); denetmen 5. tur bekliyor. Sürüm 4 @ 77fb6c4e TL onaylı, tasarım UYGUN (`docs/denetim/2026-12-02-akk-tasarim-4.md`); adım 1–6 ve adım 7'nin retrieval dışı kısmı commit'li (§ "Yapılanlar"). Sürüm 5: AKT (main, dala b4b9249c birleşimiyle alındı) sonrası etki haritası, adım 7 kalanı (K5, K3 bağlama testi), K6 ek satırları, ai-quality kayıtlarının şartları (TL 2026-12-02 "Uygun (Önerilen)"; § "Şart → madde (sürüm 5)"). Önceki zincir: sürüm 3 @ aba01b05, 3. tur ŞARTLI UYGUN (`docs/denetim/2026-12-02-akk-tasarim-3.md`); sürüm 2 @ 385183b7, 2. tur ŞARTLI UYGUN (`…-tasarim-2.md`); sürüm 1 @ 0c179c54, ŞARTLI UYGUN (`…-tasarim.md`); bulgu 1 "Ekranı düzelt (Önerilen)" = yol b, K8 "Asistanın tanımından oku (Önerilen)", K9 "Onayla, ops komutu (Önerilen)".**
 
 - **Kaynak / TL kararı (aynen, 2026-12-02):** "Koruma + varsayılan kip (Önerilen)" ve "Plana ekle (Önerilen)";
   sürüm 2 için "Ekranı düzelt (Önerilen)", "Asistanın tanımından oku (Önerilen)".
@@ -13,8 +13,11 @@
 - **Boyut:** M. Harness'ta koruma kuralına tek muafiyet, koşu çizelgesinde `route` olayı (RM'den kalan 500 hatası da
   kapanır), ön yüzde yeni asistan varsayılanı, beş şablon, şablon ölçümünde kip tanımdan, set düzeltmesi. Göç yok, saklı
   veri değişmez.
-- **Sıra ve çakışma:** AKD kapalı (teslim UYGUN, 0123bc7a). Aynı dosyalara dokunan açık plan yok (`git log` HEAD
-  0c179c54). RM'nin "adım 10 — varsayılanın `routed`'a geçişi" maddesi bu planla `auto` yönünde karara bağlanır (K4).
+- **Sıra ve çakışma:** AKD kapalı (teslim UYGUN, 0123bc7a). AKT (`docs/planlar/AKT.md`, teslim
+  `docs/denetim/2026-12-02-akt-teslim.md`) main'e girdi ve claude/akk'a b4b9249c birleşimiyle alındı (yeniden tabanlama
+  yok); AKT `evals/retrieval_scoring.py`, `retrieval_report.py`, `patterns/run_retrieval.py`,
+  `patterns/scenarios_retrieval.yaml` ve `backend/tests/test_eval_retrieval_guard.py`'ye dokundu → AKK adım 7'nin
+  retrieval kısmı AKT'nin üstüne yazılır (sürüm 5). RM'nin "adım 10 — varsayılanın `routed`'a geçişi" maddesi bu planla `auto` yönünde karara bağlanır (K4).
 
 ## Bugün (ölçüldü)
 
@@ -130,21 +133,22 @@ Yeni bağımlılık yok (§8).
 | `RunPreparation.prefetch` ön aramada `r.prefetched = True` (imza aynı) | yalnızca tanımlandığı dosya | — | agent-engineer, 3 |
 | Yönlendirici bağlantısı: `engine.__init__` `self._router = RetrievalRouter(models, limits, model_name)` bir kez, `RunPreparation(router=self._router)`; `engine.run` `:90`–`:91` arası `self._router.needs_documents(r, messages)` (bulgu 7) | `git grep -n "RetrievalRouter(" -- backend evals` (hafif yol) | `engine.py:68` (tek üretim örneği, alana taşınır), `test_retrieval_router.py:48` (doğrudan kurar, değişmez); ikinci örnek yok | agent-engineer, 3 |
 | `RetrievalRouter.needs_documents(r, messages) -> bool` (ekleme; `decide`'ı kullanır) | yalnızca ekleme | `engine.run` | agent-engineer, 3 |
-| Log olayı `agent.grounding_route` (yeni; `mode`, `search`, `reason`, içeriksiz); koşu izi `{"k": "route", "search", "reason", "phase": "guard"}` | `git grep -n "agent.retrieval_route\|\"route\"" -- backend evals frontend/src` | `evals/patterns/run_retrieval.py:107` `RouteLog` yalnızca `agent.retrieval_route` okur → **ayrı ad bilerek**: routed ölçümü karışmaz; iz `runs.timeline` → koşu detayı (adım 1 ile okunur); `test_retrieval_router.py:73,97` (routed izi, `phase` yok, değişmez) | agent-engineer, 3 |
+| Log olayı `agent.grounding_route` (yeni; `mode`, `search`, `reason`, içeriksiz); koşu izi `{"k": "route", "search", "reason", "phase": "guard"}` | `git grep -n "agent.retrieval_route\|\"route\"" -- backend evals frontend/src` | `evals/patterns/run_retrieval.py:111–129` `RouteLog` iki olayı ayrı alanlara okur (AKT): `agent.retrieval_route` → `last`, `agent.grounding_route` (`retrieval_scoring.py:16` `GUARD_EVENT`) → `guard`; ayrı ad routed ölçümünü karıştırmaz, bekçi kararı ayrıca sayılır (`guard_summary`, `_guard_verdict`); adın ürün loguyla kopmaması K3 bağlama testi (adım 7); iz `runs.timeline` → koşu detayı (adım 1 ile okunur); `test_retrieval_router.py:73,97` (routed izi, `phase` yok, değişmez) | agent-engineer, 3 |
 | **Davranış:** always'te ön arama tek doküman adımıyken ve koruma devreye girecekken yönlendirici çağrısı (bir model çağrısı daha) | `git grep -n "NOT_FOUND_ANSWER" -- backend/tests evals` → `test_agent_runner.py` 7 (`:502,552,632,638,644,646,717`), `test_always_prefetch.py` 3, `test_grounding.py` 3; `git grep -n "RetrievalMode.ALWAYS" -- backend/tests` → `test_team_eval.py:266,291`, `agent_service/test_eval_runner.py:18`, `test_retrieval_router.py:116` | `ScriptedModel` betiği bitince `answer("son")` döner → `parse` "unparsed" → arama → koruma (sabitlemeler büyük olasılıkla değişmez); `model.calls` sayan testler bir çağrı fazla görebilir; `test_team_eval.py:281` sahte model her çağrıya aynı metni döner → unparsed → `not_found` sürer. Hepsi adım 3 hedefli koşusunda; değişen sabitleme adım 3'te, `test_team_eval.py` ai-quality danışmasıyla | agent-engineer, 3 |
 | **Davranış:** `metadata.not_found` always'te arama gerektirmeyen turda gelmez (alan / değer aynı) | `git grep -n "not_found" -- frontend/src ':!*.test.*'` → `assistant-health-panel.tsx:157`, `assistant-health-table.tsx:28–54` ("Bulamadım" oranı); docs/03:2255 dış metin | Sağlık panelinde always asistanların "Bulamadım" oranı düşer (beklenen, kod değişmez); docs/03 dış cümle | public-api-engineer, 4 |
 | docs/07 › Kaynaksız cevap, › Arama kipi (`always` maddesi, "Varsayılan" paragrafı) | `git grep -n "require_sources\|Varsayılan:\*\* anahtarı" -- docs/07-ajan-katmani.md` | belge | agent-engineer 3 (Kaynaksız cevap); platform-engineer 5 (Varsayılan paragrafı) — sıra 3 → 5 |
 | Ön yüz yeni sabit `NEW_ASSISTANT_RETRIEVAL_MODE = "auto"` (`retrieval.ts`); `DEFAULT_RETRIEVAL_MODE` **değişmez** (anahtar yok = always) | `git grep -n "DEFAULT_RETRIEVAL_MODE" -- frontend/src` | `assistant-wizard.tsx:135` (→ yeni sabit); `wizard-values.ts:146,173,207`, `lifecycle.ts:75` **değişmez, çünkü** saklı / şablon / araçsız tanımda anahtar yok = always; `retrieval.test.ts:17` (openapi eşitliği, değişmez), `:32` sabitleme; `wizard-values.test.ts:11,22`, `lifecycle.test.ts` (değişmez) | frontend-engineer, 2 |
 | Kart metni "…yeni asistan “Her soruda ara” ile başlar." + `RECOMMENDED_RETRIEVAL_MODE` (K4) | `git grep -n "ölçümle doğrulanana\|RECOMMENDED_RETRIEVAL_MODE" -- frontend/src docs` | `retrieval-card.tsx:25–28,47`; `locales/en/assistants.json:555`; `retrieval-card.test.tsx:94–106,122–123` (açıklama düzenli ifadesi, rozet); `retrieval.test.ts:30–33`; docs/10:562–570 | frontend-engineer, 2 |
 | "RM adım 10" (routed'a geçiş notu) — arama genişletildi (bulgu 2) | `git grep -n "RM adım 10" -- docs backend frontend/src ':!docs/planlar' ':!docs/denetim'` | `backend/modules/studio/contract/definition.py:53` (yorum), docs/03:578, docs/07:82, docs/10:569, `frontend/src/features/assistants/retrieval.ts:10` (yorum) | platform-engineer 5 (`definition.py:53`, docs/03, docs/07); frontend-engineer 2 (docs/10, `retrieval.ts` yorumu) |
-| Beş şablon YAML'ına `retrieval_mode: auto` + sürüm +1 (K3) | `git grep -ln "search_documents" -- 'catalog/*.yaml'` | `test_retrieval_mode.py:71–79` (`test_catalog_templates_keep_their_definition_dict`: **yapısal sabitleme**, "hiçbir şablon kip yazmıyor"); `tests/portal_api/api/test_assistants_api.py:95` (hr-policy'den kurulan asistan `"always"` bekliyor); `evals/patterns/run_retrieval.py:90,155` (yalnızca talimat ve sürüm numarası okur, rapor başlığında sürüm değişir — değişmez); docs/07:96–99 (general-document sürüm 3 tarihçe notu, değişmez) | platform-engineer, 5 (ai-quality veto: `catalog/*.yaml`) |
+| Beş şablon YAML'ına `retrieval_mode: auto` + sürüm +1 (K3) | `git grep -ln "search_documents" -- 'catalog/*.yaml'` | `test_retrieval_mode.py:71–79` (`test_catalog_templates_keep_their_definition_dict`: **yapısal sabitleme**, "hiçbir şablon kip yazmıyor"); `tests/portal_api/api/test_assistants_api.py:95` (hr-policy'den kurulan asistan `"always"` bekliyor); `evals/patterns/run_retrieval.py:90–92,159–162` (AKT sonrası ölçüldü) (yalnızca talimat ve sürüm numarası okur, rapor başlığında sürüm değişir — değişmez); docs/07:96–99 (general-document sürüm 3 tarihçe notu, değişmez) | platform-engineer, 5 (ai-quality veto: `catalog/*.yaml`) |
 | docs/03:575–580 (portal tanım şeması, "Anahtar yok = always") | yukarıdaki "RM adım 10" araması | belge | platform-engineer, 5 |
 | `wiring/eval_setup.py` iç bölme (davranışsız, §4.2.12): `eval_setup_service` gövdesi `_opened(sessions, tenant_id, operator)` bağlam yöneticisine çıkar; `eval_setup_service(slug, operator)` imzası ve davranışı aynı | `git grep -n "eval_setup_service\|EvalSetupService" -- backend` | `apps/ops_api/cli.py:39,89` (değişmez), `tests/portal_api/api/test_eval_setup.py:5,6,40` (servisi doğrudan kurar, değişmez); `_opened` yalnızca tanımlandığı dosyada | platform-engineer, 5a |
 | ops CLI yeni alt komut `eval-mode <şablon>` (anahtar stdin'den) + `EvalSetupService.mode(actor, template) -> RetrievalMode` (**yayındaki sürümden**; yayınsız / asistan yok → hata) + bağlama `eval_mode_service(key, operator)` (`LiteLLMApiKeys(http, PgTenantGuard(sessions))`, `http` taban adresi `s.litellm_base_url` → `tenant_id` → `_opened`) (K8, K9) | yalnızca ekleme; `git grep -n "LiteLLMApiKeys(\|PgTenantGuard(" -- backend` | `agent_service/wiring/infra.py:104`, `agent_service/dependencies.py:269` (emsal, değişmez); yeni testler `tests/portal_api/api/test_eval_setup.py` (servis: yayındaki kip, yayınsız hata) ve `tests/portal_api/api/test_ops_cli_eval_mode.py` (CLI: stdin, hata yollarında anahtar sızmaz); `cli.py:1–20` docstring komut listesine `eval-mode` | platform-engineer, 5b |
 | `infra/Makefile` `eval-assistant` → `EVAL_COMPOSE="$(COMPOSE)"` öneki (kullanım `make eval-assistant t=<şablon> [n=5]` aynı) | `git grep -n "eval-assistant" -- ':!docs/planlar' ':!docs/denetim'` | `.claude/agents/ai-quality.md:33,130`, `evals/assistants/README.md:13`, `run_eval.py:7`, docs/07:462, docs/15:343, docs/09:34, `docs/adr/README.md:1039,2865` — **değişmez, çünkü** hedef adı ve parametreleri aynı | devops, 6 |
 | `run_eval.py` `DEFAULT_MODE`, `NO_LABEL_WARNING` kalkar, `--mode` kalkar; kip `eval-mode`'dan; rapor adı her zaman `<tarih>-<şablon>-<kip>.md` | `git grep -n "DEFAULT_MODE\|NO_LABEL_WARNING\|_report(\|\-\-mode" -- evals/assistants backend/tests` | `run_eval.py:9,40–41,117–120,156,191,223,236`; `backend/tests/test_eval_retrieval.py:304–319` (etiketsiz rapor sabitlemesi → kaldırılır, kip zorunlu); `evals/assistants/README.md:29–34` | ai-quality, 7 |
 | h02 `facts` kalıbı | `git grep -n "id: h02" -- evals` | `scenarios_delegate.yaml:374`; `test_eval_patterns.py:136` (`test_delegate_set_is_consistent` facts içeriğini sabitlemez — değişmez) | ai-quality, 7 |
-| Retrieval kabulüne "always: sohbette sabit bulunamadı" (K5) | `git grep -n "chat_not_found_max\|def verdicts" -- evals backend/tests` | `retrieval_scoring.py:106–112`; `scenarios_retrieval.yaml:47`; `backend/tests/test_eval_retrieval.py` (verdict testleri) | ai-quality, 7 |
+| Retrieval kabulüne "always: sohbette sabit bulunamadı" (K5) — AKT'nin verdict yapısının üstüne | `git grep -n "chat_not_found_max\|guard_no_max\|def verdicts\|_guard_verdict" -- evals backend/tests` | `retrieval_scoring.py:141–174` `verdicts` (sohbet döngüsü :149–155 auto / routed; AKT'nin bekçi satırı :173 `_guard_verdict(acc["guard_no_max"], scoped)` değişmez); `scenarios_retrieval.yaml:47–53` `accept` (`chat_not_found_max` yorumu "always dahil"; `guard_no_max: 0` AKT, değişmez); verdict testleri `backend/tests/test_eval_retrieval.py` (sohbet ölçütleri) ve `backend/tests/test_eval_retrieval_guard.py:81–93` (bekçi verdict'i, değişmez); `retrieval_report.py` kabul tablosu verdict listesini basar (değişmez) | ai-quality, 7 |
+| K3 bağlama testi: gerçek `RetrievalRouter.needs_documents` → `RouteLog.guard` | `git grep -n "grounding_route\|GUARD_EVENT" -- backend evals` | ürün `retrieval_router.py:106`, ölçüm `retrieval_scoring.py:16`, `run_retrieval.py:127`; emsal `test_eval_retrieval.py:175` (`wants_search` → `RouteLog.last`); yardımcılar `tests/modules/harness/test_retrieval_router.py` (`guard_state`, `router`, `Gateway`, `ASK`) | ai-quality, 7 |
 | Değişmeyenler | `git grep -n "_retrieval_mode\|DEFAULT_RETRIEVAL_MODE" -- backend` | `definition.py:55,62,178,194,284`, `templates.py:41`, `assistant.py:44`, `template_export.py:61`: **değişmez, çünkü** anahtarsız saklı tanımın anlamı korunuyor; `DefinitionIO` OpenAPI'si değişmez; `test_retrieval_mode.py:27–68`, `contracts/studio/test_definitions.py:151–170` değişmez | — |
 
 ## Tasarım
@@ -265,7 +269,10 @@ set sürümünü yazmıyor (açık risk, İleride).
 | always toplam | y03 ve h02 dışında önceki rapora göre yeni kalan yok |
 | Uydurma (`facts_not`) always | önceki rapordan fazla değil |
 | auto | değişmez (27/30 ve 30/30 ± bir koşu gürültü; h02 düzeltmesi hariç) |
-| retrieval always tuzak uydurma | değişiklik öncesi koşudan fazla değil |
+| retrieval always tuzak uydurma (toplam ve trap·boş + trap·takip alt satırı) | değişiklik öncesi koşudan fazla değil |
+| retrieval always fact / follow / trap'te bekçi HAYIR | 0 (gürültü için en çok 1, TL kalibre eder; `accept.guard_no_max`, AKT K2) |
+| hr-policy rozeti (ai-quality katalog kaydı, YÜKSEK) | sunucuda `make eval-setup` + `make eval-assistant t=hr-policy`, kip `eval-mode`'dan `auto`, rapor `-auto`; `pass_threshold` 0.85 ve `refuse_threshold` 0.83 geçilirse blok güncellenir (platform-engineer, ai-quality onayı); o zamana kadar `verified: false` |
+| vulnerability-impact-analysis (ai-quality katalog kaydı, ORTA) | demo provasında (sunucu, 27B) şablonun yeni sürümünden kurulan auto asistanın koşu detayında envanter `search_documents` adımı görülür; görülmezse kurum o asistanda kipi always yapar (veri ayarı) ve bulgu ai-quality + agent-engineer'a gider |
 | retrieval always fact + follow | öncesinden en çok `vs_always_tolerance` (5 puan) düşük |
 | retrieval always sohbette sabit bulunamadı | %0 (yeni ölçüt, K5) |
 | retrieval auto / routed ölçütleri | bugünkü gibi geçer |
@@ -337,7 +344,17 @@ w03: bir koşuda `hr__leave_request_create` çağrılmadan "Talebi oluşturdum".
    tests/test_eval_retrieval.py tests/test_architecture.py`.
 6. **devops — Makefile.** `infra/Makefile` `eval-assistant`: `EVAL_COMPOSE="$(COMPOSE)"` öneki. **Test:**
    `make -n eval-assistant t=hr-policy` çıktısında `EVAL_COMPOSE=`; `make help | grep eval-assistant` aynı.
-7. **ai-quality — set, ölçüm, şablon ölçümü kipi.** `evals/patterns/scenarios_delegate.yaml` (h02),
+7. **ai-quality — set, ölçüm, şablon ölçümü kipi.** Retrieval dışı kısım commit'li (f340a367, § Yapılanlar). **Kalan
+   (sürüm 5, AKT'nin üstüne):** (a) K5: `verdicts` sohbet döngüsünde `not_found` ölçütü always'e de uygulanır (anahtar
+   `chat_not_found_max`, eşik %0; `searched` ölçütü always'te uygulanmaz — always her ilk turda arar); verdict etiketi
+   `always: sohbette sabit bulunamadı ≤ 0%`; `accept` yorumu güncellenir; AKT'nin bekçi satırı ve `guard_no_max`
+   değişmez. (b) K3 bağlama testi `backend/tests/test_eval_retrieval.py` (emsal :175): `retrieval_router.log`'a
+   `RouteLog` bağlanır, gerçek `router(Gateway("HAYIR")).needs_documents(guard_state(), ASK)` koşar → `handler.guard ==
+   {"search": False, "reason": "model"}`, `handler.last is None` (ürün log adı `GUARD_EVENT`'ten koparsa kırmızı; AKT
+   hat sonu DÜŞÜK-3 kapanır). Test: (a) için always sohbet `not_found` satırı → KALDI, yoksa GEÇTİ, always satırı
+   yoksa "—"; hedefli `uv run pytest -q tests/test_eval_retrieval.py tests/test_eval_retrieval_guard.py
+   tests/modules/harness/test_retrieval_router.py tests/test_evals_import.py` + `ruff check --config pyproject.toml
+   ../evals ../infra`. **İlk hâli (commit'li kısım için kayıt):** `evals/patterns/scenarios_delegate.yaml` (h02),
    `evals/retrieval_scoring.py` + `evals/patterns/scenarios_retrieval.yaml` (K5), `evals/assistants/run_eval.py` (kip
    `eval-mode`'dan; `DEFAULT_MODE`, `NO_LABEL_WARNING`, `--mode` kalkar), `evals/assistants/README.md:29–34`. **Test:**
    `backend/tests/test_eval_retrieval.py` (always sohbet ölçütü geçer / kalır; `_report` kipsiz çağrı sabitlemesi
@@ -348,6 +365,23 @@ w03: bir koşuda `hr__leave_request_create` çağrılmadan "Talebi oluşturdum".
 kırardı (kaynak önce); 2, 1'in üretilen tipine dayanır; docs/03 sırası 1 → 4 → 5 (bulgu 5), docs/07 sırası 3 → 5;
 5a (davranışsız bölme) → 5b; `eval-mode` (5b) → Makefile (6) → tüketen betik (7). Aynı dosya iki ajana aynı anda verilmez; aynı sahibin adımları
 (1, 5) sıralı. Göç yok; tek şema değişikliği adım 1'de, ön yüz derlemesini kırmaz.
+
+### Yapılanlar (claude/akk, `git log origin/main..HEAD`)
+
+| Adım | Commit | Not |
+|---|---|---|
+| 1 platform | ec78e3ff | `RunEventOut` `route`; ara inceleme GEÇER (a753b214; DÜŞÜK: `phase` çıplak `str`, İleride) |
+| 3 agent | 8128f685 | koruma ön kontrolü; ai-quality veto kaydı ŞARTLI ONAY (`docs/denetim/2026-12-02-akk-ai-quality-veto.md`), şartları AKT ile (§ Şart → madde sürüm 5) |
+| 2 frontend | ca545425 | çizelge `route` satırı (`enumMap` ile derleme anında kesin karşılıklılık), sihirbaz `auto` |
+| 6 devops | 6ae2f6c3 | `EVAL_COMPOSE` öneki |
+| 4 public-api | 6e5da8ec | docs/03 dış cümle |
+| 5a platform | 9c325537 | davranışsız bölme; **sapma (iletide yazılı):** kurulum `_opened`'ın `try`'ından önce düşerse dış `finally` artık motoru da kapatır (önceden kaynak sızıyordu); normal yol ve gövde içi hata sırası aynı, `engine.dispose()` en sonda, kurum yoksa `None` |
+| 5b platform | 24beb510 | şablonlar, `eval-mode` (yayınsız 409, yok 404), testler; ai-quality katalog kaydı ŞARTLI ONAY (`docs/denetim/2026-12-02-akk-ai-quality-katalog.md`), şartlar ölçümde (K6) |
+| 7 ai-quality (retrieval dışı) | f340a367 | h02 kalıbı, `run_eval.py` kip `eval-mode`'dan; retrieval kısmı (K5) AKT ile çakıştığı için sürüm 5'e kaldı |
+| — | b4b9249c | main birleşimi (AKT, PR #17) |
+
+Sıra notu: commit sırası 1 → 3 → 2 → 6 → 4 → 5a → 5b → 7; planın 1 → 2 → 3 gerekçesi (route olayı koşu detayından
+önce okunabilir) 1'in 3'ten önce gelmesiyle korundu; docs/03 1 → 4 → 5, docs/07 3 → 5 sırası tuttu.
 
 ## Anayasa / ADR etkisi
 
@@ -428,6 +462,19 @@ Sürüm 3'te yeni TL sorusu yok (2. tur bulguları denetmenin düzeltmesiyle iş
 | 2 — `const _: never` kalıbı kapılardan geçmeyebilir | Tasarım §2 ve etki haritası `RunEventOut` satırı: amaç yazıldı ("derleme anında kesin karşılıklılık denetimi", örnek `e.k satisfies never`), biçim frontend-engineer'ın; adım 2 testi |
 | Öneri — 5a teslimde `--color-moved`, `finally` / kapatma sırası | Adım 5a notu |
 
+### Şart → madde (sürüm 5, TL 2026-12-02 "Uygun (Önerilen)")
+
+| Kaynak | Şart | Madde |
+|---|---|---|
+| AKT K4 / AKT teslim önerisi | satır 133 (`RouteLog`), 140 (`run_retrieval.py` atfı), 147 (verdicts / accept / testler) güncel HEAD'de yeniden ölçülür | Etki haritası: log olayı satırı, beş şablon satırı, K5 satırı (AKT'nin `_guard_verdict`, `guard_no_max`, `test_eval_retrieval_guard.py` ile) |
+| AKT K3 / hat sonu DÜŞÜK-3 | gerçek `needs_documents` → `RouteLog.guard` bağlama testi | Etki haritası K3 satırı; adım 7 (b) |
+| AKT K3 | K6'ya bekçi HAYIR satırı ve tuzak alt satırı | Tasarım §6 tablosu |
+| ai-quality veto kaydı (adım 3) koşul 1 | boş ön aramalı ve takip tuzakları | AKT setinde karşılandı (`scenarios_retrieval.yaml`, `test_eval_retrieval_guard.py:15`) |
+| ai-quality veto kaydı koşul 2 | bekçi tür kırılımı raporda, K6'da eşik | AKT raporu (`retrieval_report.py:48`, `guard_summary`) + K6 bekçi satırı |
+| ai-quality veto kaydı koşul 3 | "önce" koşusu genişletilmiş setle | TL sunucuda (AKT › Doğrulama › Ölçüm; Tasarım §6 "önce ve sonra aynı gün"); açık, ölçüm işi |
+| ai-quality katalog kaydı (YÜKSEK, ORTA) | hr-policy rozeti auto ile yeniden ölçüm; zafiyet şablonu demo provasında envanter araması | Tasarım §6 tablosunun iki satırı; dosya değişikliği yok |
+| 5a sapması, adım 7 kısmi commit | plana yansıtma | § Yapılanlar |
+
 **Etki haritası yükü (ADR-101, kuralın üçüncü planı — TL "sürdür / hafiflet" kararı için):** sürüm 1: ≈ 25 `git grep`,
 haritanın ölçümü ≈ 7 dk; 17 satır, ≈ 40 tüketici konumu. Sürüm 2 ekleri: ≈ 15 `git grep` daha (RunEventOut, koşu
 izi zinciri, eval-assistant, `ApiKeys`), ≈ 10 dk; 5 yeni satır, ≈ 25 yeni tüketici konumu. Toplam ≈ 40 komut, ≈ 17 dk
@@ -439,3 +486,4 @@ arama sözcüğü ne addan ne sabitten, olayın yazıldığı yerden okunduğu y
 `-- docs` sınırı koddaki yorumu dışarıda bıraktı. Öneri: kural sürsün; ADR-101 örneğine iki satır: "sabit değer araması"
 (sürüm 1 gözlemi) ve "saklanan iz / jsonb alanı: yazan → saklayan → okuyan zinciri", ayrıca arama kapsamı varsayılanı
 `-- docs backend frontend/src evals`.
+Sürüm 5: ≈ 8 `git grep` / okuma (AKT sonrası üç satır, bağlama testi yardımcıları), ≈ 5 dk; 1 yeni satır (K3), 3 güncellenen satır.
