@@ -1,7 +1,8 @@
 # KH — Karşılama: Agent Harness bölümü onaylı tasarıma
 
-**Durum: sürüm 1 (2026-12-02). TL onayı bekliyor; ardından denetmen tasarım kapısı.** Dal `claude/kh` (origin/main
-@ 345a0440).
+**Durum: sürüm 2 (2026-12-02). Sürüm 1 @ bbc7254a ŞARTLI UYGUN (`docs/denetim/2026-12-02-kh-tasarim.md`); şart ve
+öneriler (§ "Şart → madde (sürüm 1 kaydı)") işlendi; TL onayı ve denetmen tasarım kapısı (2. tur) bekliyor.** Sürüm 1 TL
+onayı: 2026-12-02 — "Onayla (Önerilen)". Dal `claude/kh` (origin/main @ 345a0440).
 
 **Kaynak / TL isteği (aynen):** tasarım "çok beğendim", "güzel kodla". Tasarım tuvali
 https://claude.ai/artifact/Ecv6i4MHcxyqxmiXMM1QnT#artboard-Harness (artboard HTML'i: `Harness.dc.html`, 1440 × 1820).
@@ -58,7 +59,7 @@ aynı dosyalara açık plan yok.
 | `TEMPLATE_GLOW` | aynı dosya | değişmez, adım 1'de taşınır |
 | `AGENT_POINTS` (silinir), `TEMPLATES` (silinir → `agent-content.ts::AGENT_TEMPLATES`) | `git grep -n "AGENT_POINTS\|TEMPLATES\b" -- frontend docs ':!docs/planlar' ':!docs/denetim'` | yalnızca `agents-section.tsx` → adım 2 |
 | `.lp-glow-violet-center`, `.lp-hub-glow` (silinir) | `git grep -n "lp-glow-violet-center\|lp-hub-glow" -- frontend/src` | yalnızca eski `AgentFlow` → adım 2, sonra boş |
-| Kalkan çeviri anahtarları (landing.json) | `git grep -nF "<metin>" -- frontend/src frontend/e2e` (her biri ölçüldü) | Silinecek: eski başlık ve lead, `AGENT_POINTS`'in iki başlığı ve üç gövdesi ("Otonom görevler" kalır: hero.tsx:15), "Masraf ve fatura kontrolü", "Finans", "zamanlanmış ya da olay", "yetki, kural, her adım kayıtta", "yazma işlemleri", "İK". Kalır: "Tetikleyici", "Agent", "Hukuk", "İnsan kaynakları", "Sözleşme inceleme", "İzin ve politika asistanı", "Yardım masası", "Hazır asistan şablonları"; "her gün" (analytics-calls.json) ve "Onay" (voice.json) başka dosyanın, dokunulmaz. `i18n-keys.test.ts` farklı bir liste raporlarsa dur |
+| Kalkan çeviri anahtarları (landing.json) | `git grep -nF "<metin>" -- frontend/src frontend/e2e` (her biri ölçüldü) | Silinecek: eski başlık ve lead, `AGENT_POINTS`'in iki başlığı ve üç gövdesi ("Otonom görevler" kalır: hero.tsx:15), "Masraf ve fatura kontrolü", "zamanlanmış ya da olay", "yetki, kural, her adım kayıtta", "yazma işlemleri", "İK". Kalır: "Tetikleyici", "Agent", "Hukuk" (ayrıca `ops/components/central-lexicon-panel.tsx:31`), "Finans" (`ops/components/central-lexicon-panel.tsx:30`; karşılamadan kalkar, anahtar kalır), "İnsan kaynakları", "Sözleşme inceleme", "İzin ve politika asistanı", "Yardım masası", "Hazır asistan şablonları"; "her gün" (analytics-calls.json) ve "Onay" (voice.json) başka dosyanın, dokunulmaz. `i18n-keys.test.ts` farklı bir liste raporlarsa dur |
 | Sabit metin / e2e | `git grep -n "Kendi agent'ınızı\|Masraf ve fatura\|Agent tasarım platformu" -- frontend/e2e frontend/src` | e2e'de yok; `landing.spec.ts` figure sorgusu yeni `<figure>` yazılmadığı için etkilenmez |
 | `SERVICES` Agent Harness metni | — | değişmez (K4) |
 
@@ -99,7 +100,7 @@ Bölüm `Section id="agents" labelledBy="agent-title" className="lp-tone-violet"
 
 **Veri:** yeni `frontend/src/features/landing/agent-content.ts` (`AGENT_TRIGGERS`, `AGENT_GUARDS`, `AGENT_MEMORY`,
 `AGENT_TOOLS`, `STUDIO_STEPS`, `SAMPLE_TRACE`, `AGENT_TEMPLATES`; metinler `k()`), `content.ts` 300 satır sinyalini
-aşmasın diye ayrı dosya. **Renk:** yeni `sections/agent-harness.css` (`lp-ah-*` sınıfları; kart zemini `#0e1a3c`,
+aşmasın diye ayrı dosya. **Renk:** yeni `sections/agent-harness.css` (`lp-ah-*` sınıfları; kart zemini paletteki değişkenlerde karşılığı olmadığından (`--card` / `--lp-node` `#062634`) dosyanın başında tek CSS değişkeni `--lp-ah-surface: #0e1a3c`, kullanım yerleri `var(--lp-ah-surface)`;
 çekirdek ışıması, halka, kapı, iz satırları, kademe çubukları), `agent-harness.css` yalnızca `agents-section.tsx`'ten
 import edilir (emsal `frame-layer.css`). Azaltılmış hareket: Motion `useReducedMotion` + `index.css` genel kuralı
 (akan sinyal ve nabız durur). Erişilebilirlik: başlıklar h2 → h3, listeler gerçek `ul` / `ol`, dekor `aria-hidden`,
@@ -125,7 +126,8 @@ odaklanabilir öğe yok.
    adı ve `aria-labelledby`; dört tetikleyici, altı araç, dört Studio adımı sırayla; iz beş satır; kademe metinleri
    `Object.values(TASK_LEVELS)` ile eşit; dört şablon, "Yakında" yok; çizgi SVG'si `aria-hidden`; bölümde `figure`
    rolü yok. Komutlar adım 1'deki gibi + `npx eslint src/features/landing src/lib/task-levels.ts`,
-   `npx prettier --check src e2e`; `git grep -n "lp-glow-violet-center\|lp-hub-glow\|AGENT_POINTS\|models-agents-sections" -- frontend/src` boş.
+   `npx prettier --check src e2e`; `wc -l` ile `agent-flow.tsx` ve `agents-section.tsx` ≤ 400 (300 bölünme sinyali;
+   aşarsa yerleşimlerden biri ya da veri satırı bileşeni ayrı dosyaya, plan sürümüyle); `git grep -n "lp-glow-violet-center\|lp-hub-glow\|AGENT_POINTS\|models-agents-sections" -- frontend/src` boş.
    Görsel: `/welcome#agents` 1440, 1280, 1024, 390 (TR + EN) ekran görüntüsü; 1440 ve 1280'de çizgi uçlarının kutular
    ve halka altında kaldığı (öğe kutuları ölçülür), yatay taşma yok, azaltılmış harekette sinyal durur.
 3. **Hat sonu:** `reviewer`, tek tam koşu (`frontend-gates`: tsc -b, lint, prettier src e2e, vitest, vite build),
@@ -160,3 +162,15 @@ K3 "Ortak başlık stili (Önerilen)"; K4 sorulmadı, öneri geçerli (metin de�
 | Mobil | Tasarım 2 (<1280 dikey akış), K2 |
 | Etki haritası (AGENT_POINTS, TEMPLATES, AgentFlow, TEMPLATE_GLOW, i18n, e2e) | Etki haritası |
 | Test planı, 1440 / 390 görüntü, E2E yok | Adım 2, 3 |
+
+## Şart → madde (sürüm 1 kaydı)
+
+| Şart / öneri | Madde |
+|---|---|
+| Şart 1: "Finans" silinmez (central-lexicon-panel.tsx:30); "Hukuk" gerekçesine :31 | Etki haritası › Kalkan çeviri anahtarları |
+| Öneri: `#0e1a3c` CSS değişkeni | Tasarım › Renk (`--lp-ah-surface`) |
+| Öneri: Durum satırı güncel | Durum |
+| Öneri: `agent-flow.tsx` 400 satır izlemesi | Adım 2 |
+
+## Sürüm notu
+- **Sürüm 2 (2026-12-02):** Ş1 "Finans" anahtarı kalır (central-lexicon-panel.tsx:30), "Hukuk" gerekçesine :31; kart zemini `--lp-ah-surface`; adım 2'de 400 satır izlemesi; Durum satırı.
