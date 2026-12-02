@@ -432,7 +432,7 @@
   "Kullanıcının kalıcı tercihlerini sonraki sohbetlerde hatırlar. Kullanıcı Belleğim'den görür, düzeltir, siler.": "Remembers the user's lasting preferences in later chats. Users can view, correct and delete them in My memory.",
   "Planı önce bana sor": "Ask me about the plan first",
   "Asistan ilk planı onaya sunar; onaylamadan işe başlamaz. Otonom görevlerde (kademe 3–4) sorulmaz.": "The assistant submits its first plan for approval and does not start until you approve. Not asked in autonomous tasks (levels 3–4).",
-  "Çok adımlı işte her parçayı ayrı bir alt ajan yapar ve yalnızca skill'inin izin verdiği araçları görür. Kayıt açma gibi yazma işlemleri yalnızca yazma izni olan skill'in alt görevinde yapılır.": "In multi-step work each part is done by a separate sub-agent that sees only the tools its skill allows. Write actions such as creating a ticket happen only in a sub-task whose skill allows writing.",
+  "Çok adımlı işte büyük parçaları ayrı alt ajanlara verir; her alt ajan yalnızca skill'inin izin verdiği araçları görür. Bağlı sistemde kayıt açma gibi tek yazma işini asistan kendisi yapar ve her yazma onay kartıyla sorulur. Tarayıcıda yazma alt görevde yapılır.": "In multi-step work, large parts go to separate sub-agents that see only the tools their skill allows. Single write actions in a connected system, such as creating a ticket, are done by the assistant itself, and every write asks for approval with a card. Writing in the browser happens in a sub-task.",
   "Kod": "Code",
   "Tarayıcı": "Browser",
   "Bağlı sistem": "Connected system",
