@@ -186,7 +186,7 @@ eval-setup: ## Şablon değerlendirmesi kurulumu (H19): make eval-setup s=<kurum
 		python -m apps.ops_api.cli eval-setup $(s) $(t) $(if $(new),--new-key,) $(if $(rm),--remove,))
 
 eval-assistant: ## Asistan şablonu değerlendirmesi (genel API; önce make eval-setup): make eval-assistant t=hr-policy [n=5] → evals/reports/
-	cd ../backend && $(EVAL_PY) ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
+	cd ../backend && EVAL_COMPOSE="$(COMPOSE)" $(EVAL_PY) ../evals/assistants/run_eval.py $(t) $(if $(n),-n $(n),)
 
 eval-voice-outcome: ## Görüşme sonucu ölçümü (GS, ADR-100; gerçek yol: iç uç → voice-worker → dış okuma; önce make eval-setup) → evals/reports/
 	cd ../backend && EVAL_COMPOSE="$(COMPOSE)" $(EVAL_PY) ../evals/voice_outcome/run_outcome.py
