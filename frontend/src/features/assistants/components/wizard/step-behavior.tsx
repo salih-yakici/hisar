@@ -196,7 +196,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
               onChange={field.onChange}
               title={t("İşi alt görevlere böl")}
               body={t(
-                "Çok adımlı işte büyük parçaları ayrı alt ajanlara verir; her alt ajan yalnızca skill'inin izin verdiği araçları görür. Bağlı sistemde kayıt açma gibi tek yazma işini asistan kendisi yapar ve her yazma onay kartıyla sorulur. Tarayıcıda yazma alt görevde yapılır."
+                "Çok adımlı işte büyük parçaları ayrı alt ajanlara verir; her alt ajan yalnızca skill'inin izin verdiği araçları görür. Bağlı sistemde kayıt açma gibi tek yazma işini asistan kendisi yapar ve her yazma onay kartıyla sorulur (otonom görevlerde kurum kuralına göre). Tarayıcıda yazma alt görevde yapılır."
               )}
             />
           )}
