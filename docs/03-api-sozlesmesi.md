@@ -1243,8 +1243,9 @@ GET /usage/limits                             (owner/admin) → [{key, group: us
                                               editable, set_by}]  (`user_monthly_tokens`, `user_budget_warn_pct`)
 PUT /usage/limits/{key}  {value, reason?}     (owner) → 204; platform aralığında (BOUNDS), denetimde `kurum:` önekiyle
 POST /usage/limits/{key}/reset  {reason?}     (owner) → 204; yalnızca kurumun koyduğu değer
-GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback, ms, tokens,
-                                              tools, problem, reason, tool, ok, error, count, pending}],
+GET /usage/runs/{id}                          (owner/admin) → + timeline[{k: model|tool|retry|fallback|route, ms,
+                                              tokens, tools, problem, reason, tool, ok, error, count, pending,
+                                              search, phase}]  (route: yönlendirici kararı; phase=guard koruma),
                                               context_tokens, history_dropped, api_run_id   (içerik yok)
 GET /status                                   → [{name: gateway|search|agent|ingest, ok, queue?}]
 GET /activity                                 (owner/admin) → [{action, at}]   (son 12; auth.* ve tenant.* hariç)

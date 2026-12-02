@@ -11015,7 +11015,7 @@
         "type": "object"
       },
       "RunEventOut": {
-        "description": "Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok.",
+        "description": "Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü\n(yönlendirici kararı). Girdi / çıktı yok.",
         "properties": {
           "count": {
             "anyOf": [
@@ -11055,7 +11055,8 @@
               "model",
               "tool",
               "retry",
-              "fallback"
+              "fallback",
+              "route"
             ],
             "title": "K",
             "type": "string"
@@ -11093,6 +11094,17 @@
             ],
             "title": "Pending"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
           "problem": {
             "anyOf": [
               {
@@ -11114,6 +11126,17 @@
               }
             ],
             "title": "Reason"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search"
           },
           "tokens": {
             "anyOf": [

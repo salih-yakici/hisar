@@ -8652,7 +8652,8 @@ export interface components {
         };
         /**
          * RunEventOut
-         * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok.
+         * @description Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü
+         *     (yönlendirici kararı). Girdi / çıktı yok.
          */
         RunEventOut: {
             /** Count */
@@ -8665,17 +8666,21 @@ export interface components {
              * K
              * @enum {string}
              */
-            k: "model" | "tool" | "retry" | "fallback";
+            k: "model" | "tool" | "retry" | "fallback" | "route";
             /** Ms */
             ms?: number | null;
             /** Ok */
             ok?: boolean | null;
             /** Pending */
             pending?: boolean | null;
+            /** Phase */
+            phase?: string | null;
             /** Problem */
             problem?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Search */
+            search?: boolean | null;
             /** Tokens */
             tokens?: number | null;
             /** Tool */
@@ -20024,7 +20029,7 @@ export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<c
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
-export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback"];
+export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
 export const runStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunStatus"]> = ["queued", "running", "done", "failed", "cancelled"];
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];

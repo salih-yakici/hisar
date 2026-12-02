@@ -210,8 +210,9 @@ class RunSummaryOut(OutModel):
 
 
 class RunEventOut(OutModel):
-    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme ya da yedek model. Girdi / çıktı yok."""
-    k: Literal["model", "tool", "retry", "fallback"]
+    """Zaman çizelgesi olayı: model turu, araç adımı, yeniden deneme, yedek model ya da arama ön kontrolü
+    (yönlendirici kararı). Girdi / çıktı yok."""
+    k: Literal["model", "tool", "retry", "fallback", "route"]
     ms: int | None = None
     tokens: int | None = None
     tools: int | None = None          # model turunda istenen araç çağrısı sayısı
@@ -223,6 +224,8 @@ class RunEventOut(OutModel):
     error: str | None = None
     count: int | None = None
     pending: bool | None = None
+    search: bool | None = None        # route: yönlendiricinin kararı (doküman gerekli mi)
+    phase: str | None = None          # route: "guard" = kaynak koruması ön kontrolü; routed kararında yok
 
 
 class RunDetailOut(RunSummaryOut):

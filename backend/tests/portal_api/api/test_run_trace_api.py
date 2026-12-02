@@ -50,6 +50,20 @@ async def test_runs_list_filters_and_detail_timeline(client, idp, world):
     assert (await client.get(f"/usage/runs/{uuid.uuid4()}")).status_code == 404
 
 
+async def test_detail_reads_route_events(client, idp, world):
+    """AKK adım 1: yönlendirici kararı (routed) ve koruma ön kontrolü (always, phase=guard) koşu detayında 200."""
+    t = await _setup(client, idp, world)
+    routed = {"k": "route", "search": False, "reason": "model"}
+    guard = {"k": "route", "search": False, "reason": "model", "phase": "guard"}
+    run = _run("ik-asistani", "answered", 2, timeline=[routed, {"k": "model", "ms": 700, "tokens": 50}, guard])
+    world.run_stats = {t.id: {"runs": [run]}}
+    r = await client.get(f"/usage/runs/{run['id']}")
+    assert r.status_code == 200, r.text
+    first, _, last = r.json()["timeline"]
+    assert (first["k"], first["search"], first["reason"], first["phase"]) == ("route", False, "model", None)
+    assert (last["k"], last["search"], last["reason"], last["phase"]) == ("route", False, "model", "guard")
+
+
 async def test_runs_admin_only(client, idp, world):
     t = await _setup(client, idp, world)
     world.add_user(t, "u-uye", role=Role.MEMBER)
