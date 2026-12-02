@@ -205,7 +205,7 @@ async def test_engine_path_runs_orchestrator_and_counts_proposed_write():
         engine_bench.build_eval_runner = original
     assert [n for n, _ in out["calls"]] == ["jira_search", "jira_create_issue"] and out["error"] is None
     root = {t["function"]["name"] for t in calls[0]["tools"]}
-    assert "sub_task" in root and "bench__jira_create_issue" not in root
+    assert {"sub_task", "bench__jira_create_issue"} <= root
 
 
 def _gateway_runner(monkeypatch, engine_bench, gateway):

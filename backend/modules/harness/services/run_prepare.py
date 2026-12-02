@@ -68,7 +68,7 @@ class RunPreparation:
         kod çalıştırma, tarayıcı (TA: yalnızca kök; yazma kapalıysa yazan araçlar yok), alt asistan ve alt görev."""
         ctx, assistant, tenant, depth, shared = r.ctx, r.assistant, r.ctx.caller.tenant_id, r.sub.depth, r.sub.shared
         chosen, spare, r.blocked = await self._setup.mcp_bindings(
-            ctx, assistant, allow_write=r.write != "deny" and assistant.mcp_write and not assistant.subtasks,
+            ctx, assistant, allow_write=r.write != "deny" and assistant.mcp_write,
             question=current_question(messages))
         r.mcp, r.result.mcp_tools_dropped = fit_tool_schemas(  # şemalar büyük olabilir; sığmayan araç verilmez
             chosen, r.budget * await self._limits.get(tenant, Limit.MCP_SCHEMA_BUDGET_PCT) // 100)

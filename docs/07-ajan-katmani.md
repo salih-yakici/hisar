@@ -356,7 +356,9 @@ Asistan ayarı `subtasks` açıkken orkestratör (bugünkü döngü) `sub_task(s
 - **Kapsam:** skill'in `tool-scope`'u (`documents`, `code`, `browser`, `browser_write`, `connections`,
   `connections_write`) ile asistanın araçlarının kesişimi; skill araç vermez. Boşsa okuma araçları. Bağlı sistem araçları
   iş tanımına göre seçilir.
-- **Yazma:** kökte yazma aracı yok. Yazma yalnızca kapsamı yazma içeren alt görevde; onay kökte tek kart (ADR-054).
+- **Yazma:** kök, asistanın onaylı yazma araçlarını kanal izniyle alır ve tek yazma işini kendisi yapar; tarayıcı
+  yazması ve büyük yazma işleri kapsamı yazma içeren alt görevde; onay her durumda `WriteGate`'te, kökte tek kart
+  (ADR-054, ADR-083 eki).
 - **Ortak çalışma alanı:** kökün kod ve tarayıcı oturumu; teslim ve kapanış kökte; tarayıcı adımları sırayla.
 - **Sonuç:** `response_format` (`SubTaskResult`: `summary`, `findings`, `files`, `status`); doldurulmazsa metin özet.
   Alt görev zaman aşımına ya da hataya düşse de harcadığı kullanım, adımları (`steps[]`) ve kayıt kipindeki okumaları

@@ -1,5 +1,5 @@
-"""Alt görev (AM3, ADR-083): orkestratör + skill kapsamlı alt ajan: kapsam, yazma yalnızca alt görevde, tek kart,
-tipli sonuç, kurum sınırları; ayar kapalıyken değişiklik yok."""
+"""Alt görev (AM3, ADR-083): orkestratör + skill kapsamlı alt ajan: kapsam, kök ve alt görevde yazma (ADR-083 eki,
+KY; ayrıntı test_subtask_write.py), tek kart, tipli sonuç, kurum sınırları; ayar kapalıyken değişiklik yok."""
 import json
 import uuid
 from dataclasses import replace
@@ -71,12 +71,13 @@ ORCH = replace(WRITE_DEF, subtasks=True, skills=("kayit",))
 RESULT = {"summary": "Kayıt önerildi", "findings": ["SCRUM"], "files": [], "status": "done"}
 
 
-async def test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean_context():
+async def test_orchestrator_root_has_write_tool_and_subtask_keeps_scope():
+    """KY (ADR-083 eki): kök bağlı sistem yazma aracını kanal izniyle alır; alt görevin kapsamı ve temiz bağlamı aynı."""
     model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "SCRUM'a kayıt aç", "expected_output": "kod"}),
                           tool_call("SubTaskResult", RESULT), answer("Bitti."))
     out = await _runner(model, ORCH, (skill(),)).handle(PORTAL, ask(), run_id=uuid.uuid4())
     root, child = model.calls[0], model.calls[1]
-    assert "sub_task" in _names(root) and "jira__createJiraIssue" not in _names(root)
+    assert {"sub_task", "jira__createJiraIssue"} <= _names(root)
     assert "jira__createJiraIssue" in _names(child) and "sub_task" not in _names(child)
     users = [m for m in child[1]["messages"] if m["role"] == "user"]
     assert len(users) == 1 and "SCRUM'a kayıt aç" in users[0]["content"]       # temiz bağlam

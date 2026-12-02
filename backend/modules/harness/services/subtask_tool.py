@@ -62,7 +62,8 @@ def output_text(sub: AgentResult, limit: int) -> str:
 
 
 def scoped_browser(own: Any, shared: SharedSessions | None, assistant: AssistantDefinition, write: str) -> Any:
-    """Bu çalıştırmanın tarayıcı görünümü: alt görev kökün oturumunu kapsamıyla; orkestratörde yazma yok."""
+    """Bu çalıştırmanın tarayıcı görünümü: alt görev kökün oturumunu kapsamıyla. Orkestratörün kökünde tarayıcı
+    salt okunur (KY K1): bağlı sistem yazması kökte açık, tarayıcıda yazma çok adımlı iş olarak alt görevde."""
     if shared is not None and shared.browser is not None and assistant.browser:
         return shared.browser.scoped(write=write != "deny" and shared.browser_write)
     if own is not None and assistant.subtasks:

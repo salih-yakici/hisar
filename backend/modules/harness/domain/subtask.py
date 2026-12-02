@@ -14,6 +14,8 @@ from modules.studio.contract import RetrievalMode, Skill
 SUB_TASK_TOOL = "sub_task"
 SUB_TASK_STEP = "sub_task:"
 GENERAL = "general"
+# Asistan talimatı araç açıklamasından önce gelir (KY K3): talimat bir yazma işini alt göreve veriyorsa o geçerli
+INSTRUCTION_FIRST = "Asistan talimatı bir yazma işini belirli bir alt göreve (skill) veriyorsa talimata uy."
 # Skill'i kapsam yazmamış ya da genel alt görev: asistanın okuma araçları
 READ_SCOPE = ("documents", "browser", "connections")
 
@@ -67,11 +69,13 @@ def tool_schema(assistant: AssistantDefinition) -> dict[str, Any]:
     return {"type": "function", "function": {
         "name": SUB_TASK_TOOL,
         "description": ("İşin bir parçasını ayrı, temiz bağlamlı bir alt ajana yaptırır; sonucu tipli döner. Farklı "
-                        "araç gerektiren adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar için "
-                        "kullan. İstek belirsizse (kapsam, hedef ya da alıcı belli değilse) alt görev açma, önce "
+                        "araç gerektiren büyük adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar "
+                        "için kullan. İstek belirsizse (kapsam, hedef ya da alıcı belli değilse) alt görev açma, önce "
                         "kullanıcıya sor. "
-                        "Yazma işlemleri (kayıt açma, güncelleme, form gönderme) yalnızca alt görevde yapılır: yazma "
-                        "gerekiyorsa kullanıcıdan metinle onay isteme, işi alt göreve ver; onay kartı oradan çıkar. "
+                        "Bağlı sistemde tek yazma işi (kayıt açma, güncelleme, yorum, e-posta) için alt görev açma: "
+                        "yazma aracın varsa kendin çağır, onay kartı çıkar; kullanıcıdan metinle onay isteme. "
+                        "Tarayıcıda form doldurma gibi çok adımlı yazmaları alt göreve ver. "
+                        f"{INSTRUCTION_FIRST} "
                         f"Skill'ler: {when or 'yok'}."),
         "parameters": {"type": "object", "properties": {
             "skill": {"type": "string", "enum": [*(k.slug for k in assistant.skills), GENERAL],
