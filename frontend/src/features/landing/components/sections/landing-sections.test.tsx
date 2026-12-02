@@ -94,24 +94,25 @@ describe("karşılama: çerçeve katmanı kartı (CK)", () => {
 
 describe("karşılama: Agent Harness (KH)", () => {
   it("h2'ye bağlı bölüm; şema okuma sırasında, Studio dört adım, iz beş satır, kademeler üründen, dört şablon", () => {
-    const { container } = render(<AgentsSection />)
-    const section = container.querySelector("section#agents")
+    render(<AgentsSection />)
     const heading = screen.getByRole("heading", {
       level: 2,
       name: "Agent'ınızı kurun, sistemlerinize bağlayın, güvenle çalıştırın.",
     })
-    expect(section?.getAttribute("aria-labelledby")).toBe(heading.id)
-    const items = (list: HTMLElement) => within(list).getAllByRole("listitem")
+    const section = screen.getByRole("region", { name: heading.textContent ?? "" })
+    expect(section).toHaveAttribute("id", "agents")
+    expect(section.getAttribute("aria-labelledby")).toBe(heading.id)
 
-    const triggers = screen.getByRole("list", { name: "Tetikleyici" })
-    expect(items(triggers).map((li) => li.querySelector(".font-medium")?.textContent)).toEqual([
-      "Sohbet",
-      "API",
-      "Zamanlanmış",
-      "Olay",
-    ])
-    const tools = screen.getByRole("list", { name: "Araçlar ve bağlantılar" })
-    expect(items(tools).map((li) => li.querySelector(".font-medium")?.textContent)).toEqual([
+    // Liste adıyla bulunur; öğeler sırayla verilen metni taşır
+    const expectItems = (name: string, texts: string[]) => {
+      const items = within(within(section).getByRole("list", { name })).getAllByRole("listitem")
+      expect(items).toHaveLength(texts.length)
+      texts.forEach((text, i) => expect(items[i]).toHaveTextContent(text))
+    }
+    expectItems("Tetikleyici", ["Sohbet", "API", "Zamanlanmış", "Olay"])
+    expectItems("Koruma katmanları", ["Guardrail halkası", "Kişisel veri maskesi", "Kurum araç kuralları"])
+    expectItems("Agent'ın hafızası", ["Bellek", "Skill'ler", "Bağlam özeti"])
+    expectItems("Araçlar ve bağlantılar", [
       "MCP sunucuları",
       "REST API",
       "Doküman arama",
@@ -119,31 +120,20 @@ describe("karşılama: Agent Harness (KH)", () => {
       "Tarayıcı oturumu",
       "Alt asistanlar",
     ])
-
-    const studio = screen.getByRole("heading", { level: 3, name: "Agent Studio" }).parentElement?.nextElementSibling
-    expect(items(studio as HTMLElement).map((li) => li.querySelector(".text-lg")?.textContent)).toEqual([
-      "Kur",
-      "Dene",
-      "Ölç",
-      "Yayınla",
+    expectItems("Agent Studio", ["Kur", "Dene", "Ölç", "Yayınla"])
+    expectItems("Her adım koşu izinde", ["route", "search_documents", "jira_search", "jira_create_issue", "cevap"])
+    expectItems("Otonom görevler, kademe kademe", Object.values(TASK_LEVELS))
+    expectItems("Hazır asistan şablonları", [
+      "Sözleşme inceleme",
+      "İzin ve politika asistanı",
+      "Yardım masası",
+      "Zafiyet etki analizi",
     ])
 
-    const traceCard = screen.getByRole("heading", { level: 3, name: "Her adım koşu izinde" }).closest(".lp-ah-panel")
-    expect(within(traceCard as HTMLElement).getByText("Örnek koşu")).toBeInTheDocument()
-    expect(items(within(traceCard as HTMLElement).getByRole("list"))).toHaveLength(5)
-
-    const levelCard = screen
-      .getByRole("heading", { level: 3, name: "Otonom görevler, kademe kademe" })
-      .closest(".lp-ah-panel")
-    expect([...(levelCard as HTMLElement).querySelectorAll(".lp-ah-level")].map((el) => el.textContent)).toEqual(
-      Object.values(TASK_LEVELS)
-    )
-
-    const templates = screen.getByRole("heading", { level: 3, name: "Hazır asistan şablonları" }).nextElementSibling
-    expect(items(templates as HTMLElement)).toHaveLength(4)
-    expect(within(section as HTMLElement).queryByText("Yakında")).toBeNull()
-
-    expect(container.querySelector("svg[viewBox='0 0 100 100']")).toHaveAttribute("aria-hidden", "true")
-    expect(screen.queryByRole("figure")).toBeNull()
+    expect(within(section).getByText("Örnek koşu")).toBeInTheDocument()
+    expect(within(section).queryByText("Yakında")).toBeNull()
+    // Çizgi SVG'si dekoratif; bölümde figure yok (e2e landing.spec figure sorgusu)
+    for (const svg of section.querySelectorAll("svg")) expect(svg).toHaveAttribute("aria-hidden", "true")
+    expect(within(section).queryByRole("figure")).toBeNull()
   })
 })

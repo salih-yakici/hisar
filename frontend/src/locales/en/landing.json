@@ -219,7 +219,7 @@
   "Playground'da gerçek araçlarla; her adımı koşu izinde görün.": "In the playground with real tools; see every step in the run trace.",
   "Ölç": "Measure",
   "Değerlendirme setiyle kalite puanı; değişiklik öncesi ve sonrası.": "Quality score with an evaluation set; before and after each change.",
-  "Sürümlü yayın; portalda, gömülü pencerede ve API'de": "Versioned release; in the portal, the embedded widget and the API as",
+  "Sürümlü yayın; portalda, gömülü pencerede ve API'de": "Versioned release; available in the portal, the embedded widget and the API:",
   "assistant:<ad>": "assistant:<name>",
   "Her adım koşu izinde": "Every step in the run trace",
   "Örnek koşu": "Sample run",
@@ -232,5 +232,6 @@
   "3 alıntı, kaynaklı": "3 citations, sourced",
   "Otonom görevler, kademe kademe": "Autonomous tasks, level by level",
   "Zamanlanmış ya da olayla tetiklenen işler. Görev güven kazandıkça bir üst kademeye geçer; eşikleri kurum belirler.": "Scheduled or event-triggered jobs. As a task earns trust it moves up a level; your organization sets the thresholds.",
-  "Zafiyet etki analizi": "Vulnerability impact analysis"
+  "Zafiyet etki analizi": "Vulnerability impact analysis",
+  "Koruma katmanları": "Protection layers"
 }

@@ -6,13 +6,12 @@ import { AGENT_TEMPLATES, LEVEL_BAR_WIDTHS, SAMPLE_TRACE, STUDIO_STEPS } from "@
 import { AgentFlow } from "@/features/landing/components/sections/agent-flow"
 import { Reveal, Section, SectionHead } from "@/features/landing/components/sections/kit-parts"
 import { formatSeconds } from "@/lib/format"
+import { lookup } from "@/lib/lookup"
 import { TASK_LEVELS } from "@/lib/task-levels"
 import "./agent-harness.css"
 
 /** Şablon kartlarının köşe ışığı (sırayla). */
 const TEMPLATE_GLOW = ["var(--iris-1)", "var(--lp-glow-blue)", "var(--iris-2)", "var(--lp-glow-violet)"]
-
-const LEVEL_KEYS = [0, 1, 2, 3, 4] as const
 
 /** Agent Studio: kurdan yayına dört adım; geniş ekranda adımlar arası ok. */
 function StudioStrip() {
@@ -20,10 +19,12 @@ function StudioStrip() {
   return (
     <Reveal className="mt-12 flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h3 className="text-label tracking-[0.14em] text-(--lp-label) uppercase">{t("Agent Studio")}</h3>
+        <h3 id="agent-studio" className="text-label tracking-[0.14em] text-(--lp-label) uppercase">
+          {t("Agent Studio")}
+        </h3>
         <p className="text-sm text-(--lp-ink-6)">{t("Kod yazmadan, dört adımda yayında.")}</p>
       </div>
-      <ol className="lp-ah-panel grid sm:grid-cols-2 lg:grid-cols-4">
+      <ol aria-labelledby="agent-studio" className="lp-ah-panel grid sm:grid-cols-2 lg:grid-cols-4">
         {STUDIO_STEPS.map((s, i) => (
           <li key={s.name} className="lp-ah-step relative flex flex-col gap-2.5 px-6 py-5 lg:px-7 lg:py-6">
             <span className="flex items-center gap-3">
@@ -54,11 +55,13 @@ function StudioStrip() {
   )
 }
 
-function CardHead({ title, body, badge }: { title: string; body: string; badge?: string }) {
+function CardHead({ id, title, body, badge }: { id: string; title: string; body: string; badge?: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 className="text-xl font-medium">{title}</h3>
+        <h3 id={id} className="text-xl font-medium">
+          {title}
+        </h3>
         {badge && <span className="lp-ah-sample">{badge}</span>}
       </span>
       <p className="text-sm leading-[1.55] text-(--lp-ink-6)">{body}</p>
@@ -73,13 +76,14 @@ function TraceAndLevels() {
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <Reveal className="lp-ah-panel flex flex-col gap-[18px] p-5 sm:p-7">
         <CardHead
+          id="agent-trace"
           title={t("Her adım koşu izinde")}
           badge={t("Örnek koşu")}
           body={t(
             "Hangi araç çağrıldı, ne kadar sürdü, kim onayladı. İzleme sorunun ve cevabın içeriğini loglara yazmaz."
           )}
         />
-        <ol className="flex flex-col gap-0.5 font-mono text-[13px]">
+        <ol aria-labelledby="agent-trace" className="flex flex-col gap-0.5 font-mono text-[13px]">
           {SAMPLE_TRACE.map((row) => (
             <li
               key={row.name}
@@ -101,20 +105,21 @@ function TraceAndLevels() {
       </Reveal>
       <Reveal delay={0.1} className="lp-ah-panel flex flex-col gap-[18px] p-5 sm:p-7">
         <CardHead
+          id="agent-levels"
           title={t("Otonom görevler, kademe kademe")}
           body={t(
             "Zamanlanmış ya da olayla tetiklenen işler. Görev güven kazandıkça bir üst kademeye geçer; eşikleri kurum belirler."
           )}
         />
-        <ol className="flex flex-col gap-2">
-          {LEVEL_KEYS.map((n) => (
+        <ol aria-labelledby="agent-levels" className="flex flex-col gap-2">
+          {Object.entries(TASK_LEVELS).map(([n, label]) => (
             <li key={n} className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3">
               <span className="font-mono text-[13px] text-(--lp-ink-9)">{n}</span>
               <span
                 className="lp-ah-level min-w-max px-3 py-2 text-[13px] whitespace-nowrap"
-                style={{ width: `${LEVEL_BAR_WIDTHS[n]}%` }}
+                style={{ width: `${lookup(LEVEL_BAR_WIDTHS, n) ?? 100}%` }}
               >
-                {t(TASK_LEVELS[n])}
+                {t(label)}
               </span>
             </li>
           ))}
@@ -148,8 +153,10 @@ export function AgentsSection() {
       <AgentFlow />
       <StudioStrip />
       <TraceAndLevels />
-      <h3 className="mt-12 text-label tracking-[0.14em] text-subtle uppercase">{t("Hazır asistan şablonları")}</h3>
-      <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <h3 id="agent-templates" className="mt-12 text-label tracking-[0.14em] text-subtle uppercase">
+        {t("Hazır asistan şablonları")}
+      </h3>
+      <ul aria-labelledby="agent-templates" className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {AGENT_TEMPLATES.map((tp, i) => (
           <Reveal
             as="li"

@@ -40,7 +40,11 @@
     z-index: 1;
     border-radius: 40px;
     border: 1px solid rgb(8 209 209 / 0.5);
-    background: radial-gradient(circle at 50% 30%, #1a2456, var(--lp-ah-surface));
+    background: radial-gradient(
+      circle at 50% 30%,
+      color-mix(in oklab, var(--lp-ah-surface) 90%, var(--lp-ink-1)),
+      var(--lp-ah-surface)
+    );
     box-shadow:
       0 0 60px -10px rgb(123 47 247 / 0.6),
       0 0 30px -12px rgb(8 209 209 / 0.6);
@@ -59,7 +63,7 @@
     padding: 6px 12px;
     border-radius: 999px;
     border: 1px solid rgb(240 246 255 / 0.16);
-    background: #0b1736;
+    background: var(--lp-ah-surface);
     font-size: 12px;
     color: var(--lp-ink-5);
   }
@@ -91,7 +95,7 @@
     height: 36px;
     border-radius: 50%;
     border: 1.5px solid var(--iris);
-    background: #0b1736;
+    background: var(--lp-ah-surface);
     color: var(--iris);
   }
   @media (min-width: 80rem) {
@@ -150,7 +154,7 @@
     justify-content: center;
     border-radius: 50%;
     border: 1px solid rgb(8 209 209 / 0.45);
-    background: #0b1736;
+    background: var(--lp-ah-surface);
     color: var(--iris-1);
   }
   .lp-ah-sample {
@@ -171,7 +175,7 @@
     background: rgb(198 255 58 / 0.06);
   }
   .lp-ah-trace.write .lp-ah-detail {
-    color: #e4ffa8;
+    color: color-mix(in oklab, var(--iris) 55%, var(--lp-ink-1));
   }
   .lp-ah-dot {
     width: 8px;

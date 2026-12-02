@@ -3,7 +3,13 @@ import { BotIcon, CheckIcon, ShieldCheckIcon } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { useTranslation } from "react-i18next"
 
-import { AGENT_GUARDS, AGENT_MEMORY, AGENT_TOOLS, AGENT_TRIGGERS } from "@/features/landing/agent-content"
+import {
+  AGENT_GUARDS,
+  AGENT_GUARDS_LABEL,
+  AGENT_MEMORY,
+  AGENT_TOOLS,
+  AGENT_TRIGGERS,
+} from "@/features/landing/agent-content"
 import { EASE, Reveal } from "@/features/landing/components/sections/kit-parts"
 
 /** Şema koordinatları (KH, K2): ≥1280 px'te kutular şemanın yüzdesine yerleşir (tasarım 1312 × 540'tan); yükseklik
@@ -93,9 +99,9 @@ export function AgentFlow() {
         className="lp-ah-flow relative flex flex-col items-center gap-4 p-5 sm:p-8 xl:block xl:h-[540px] xl:p-0"
       >
         <FlowLines />
-        <h3 id="agent-triggers" className={cn(label, "self-start font-normal xl:absolute xl:top-[30px] xl:left-10")}>
+        <span id="agent-triggers" className={cn(label, "self-start xl:absolute xl:top-[30px] xl:left-10")}>
           {t("Tetikleyici")}
-        </h3>
+        </span>
         <ul aria-labelledby="agent-triggers" className="grid w-full grid-cols-2 gap-3 sm:grid-cols-4 xl:block">
           {AGENT_TRIGGERS.map((tr, i) => (
             <li
@@ -130,7 +136,7 @@ export function AgentFlow() {
           <span className="text-[17px] font-medium">{t("Agent")}</span>
           <span className="font-mono text-2xs text-(--lp-ink-8)">{t("planla → araç → gözle")}</span>
         </div>
-        <ul className="flex flex-wrap justify-center gap-2 xl:block">
+        <ul aria-label={t(AGENT_GUARDS_LABEL)} className="flex flex-wrap justify-center gap-2 xl:block">
           {AGENT_GUARDS.map((g, i) => (
             <li
               key={g}
@@ -176,13 +182,9 @@ export function AgentFlow() {
           </span>
         </div>
         <Connector />
-        <h3
-          id="agent-tools"
-          className={cn(label, "self-start font-normal xl:absolute xl:top-[30px]")}
-          style={{ left: "70.1%" }}
-        >
+        <span id="agent-tools" className={cn(label, "self-start xl:absolute xl:top-[30px]")} style={{ left: "70.1%" }}>
           {t("Araçlar ve bağlantılar")}
-        </h3>
+        </span>
         <ul
           aria-labelledby="agent-tools"
           className="grid w-full grid-cols-2 gap-3 lg:grid-cols-3 xl:absolute xl:top-[76px] xl:right-10 xl:w-auto xl:auto-rows-[108px] xl:grid-cols-2"

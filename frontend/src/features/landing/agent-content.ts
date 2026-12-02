@@ -19,6 +19,7 @@ import {
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { k } from "@/lib/i18n"
+import type { TASK_LEVELS } from "@/lib/task-levels"
 
 /** `time`: zamanlanmış tetikleyicinin saati (mono, çevrilmez). */
 export const AGENT_TRIGGERS: { icon: LucideIcon; name: string; note: string; time?: string }[] = [
@@ -29,6 +30,9 @@ export const AGENT_TRIGGERS: { icon: LucideIcon; name: string; note: string; tim
 ]
 
 /** Guardrail halkasındaki rozetler; ilki halkanın kendisi (ikonlu, vurgulu). */
+/** Rozet listesinin erişilebilir adı. */
+export const AGENT_GUARDS_LABEL = k("Koruma katmanları")
+
 export const AGENT_GUARDS = [k("Guardrail halkası"), k("Kişisel veri maskesi"), k("Kurum araç kuralları")]
 
 export const AGENT_MEMORY = [k("Bellek"), k("Skill'ler"), k("Bağlam özeti")]
@@ -81,8 +85,12 @@ export const SAMPLE_TRACE: {
   { ms: 5600, tone: "ink", name: k("cevap"), translate: true, detail: k("3 alıntı, kaynaklı") },
 ]
 
-/** Kademe çubuğu genişlikleri (%; dekoratif, metin kesilmez). Sıra `TASK_LEVELS` anahtarlarıyla aynı (0–4). */
-export const LEVEL_BAR_WIDTHS = [38, 52, 68, 84, 100] as const
+/** Kademe çubuğu genişlikleri (%; dekoratif, metin kesilmez); anahtar kümesi `TASK_LEVELS` ile aynı (eksik / fazla
+ * kademe derleme hatası). */
+export const LEVEL_BAR_WIDTHS = { 0: 38, 1: 52, 2: 68, 3: 84, 4: 100 } as const satisfies Record<
+  keyof typeof TASK_LEVELS,
+  number
+>
 
 /** Katalogdaki doğrulanmış şablonlar (catalog/contract-review, hr-policy, it-help-desk, vulnerability-impact-analysis). */
 export const AGENT_TEMPLATES: { dept: string; name: string }[] = [
