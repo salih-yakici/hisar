@@ -100,6 +100,27 @@ def team_score(scenario: dict, out: dict, base, path: str) -> dict:
             "assistants": sorted({d["assistant"] for d in called})}
 
 
+def search_trail(steps, prefix: str = "") -> list[str]:
+    """Adım adları, alt koşular derinlikle (`it › search_documents(boş)`); argüman ve sorgu yazılmaz (içeriksiz)."""
+    out: list[str] = []
+    for s in steps or ():
+        tool = str(s.get("tool", ""))
+        out.append(f"{prefix}{tool}{'(boş)' if s.get('empty') else ''}")
+        if tool.startswith("assistant:"):
+            out += search_trail(s.get("steps"), f"{prefix}{tool.partition(':')[2]} › ")
+    return out
+
+
+def stalled(steps) -> bool:
+    """Boş ön arama hatasının imzası (AKD): herhangi bir koşu düzeyinde (kök ya da alt asistan) ilk adım boş
+    `search_documents` ve o düzeyde bağlantı (`mcp:`) adımı yok."""
+    level = list(steps or ())
+    if level and level[0].get("tool") == "search_documents" and level[0].get("empty") and \
+            not any(str(s.get("tool", "")).startswith("mcp:") for s in level):
+        return True
+    return any(stalled(s.get("steps")) for s in level if str(s.get("tool", "")).startswith("assistant:"))
+
+
 def request_question(body: dict) -> str:
     """Model isteğindeki ilk kullanıcı iletisi: alt koşuda asistana giden soru (tam; saat notu sonraki iletidir)."""
     first = next((m.get("content") for m in body.get("messages") or () if m.get("role") == "user"), None)
@@ -206,13 +227,20 @@ async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, cou
             "max_depth": max((d["depth"] for d in subruns), default=0), "card": out["card"],
             "tokens": out["tokens"], "retries": 0, "seconds": out["seconds"],
             "answer": out["answer"][:preview], "trace": out["trace"], "leaked": leaked(out["answer"]),
-            "peak": dict(counter.peak)}
+            "peak": dict(counter.peak), "mode": mode.value, "search_trail": search_trail(out["steps"]),
+            "stalled": stalled(out["steps"]), "not_found": out["not_found"]}
 
 
-def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path: str) -> str:
-    """SA bölümü (yol başına): tür başına geçme ve ek puanlar, alt koşu, jeton, süre, eşzamanlılık; senaryolar."""
-    lines = [f"## Yol: {path}", "", f"Model: `{model}` (strong). Tekrar {repeats}. Süre: {elapsed / 60:.1f} dk. "
-             f"Set: scenarios_delegate.yaml.", "",
+def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path: str,
+                mode: RetrievalMode = RetrievalMode.AUTO) -> str:
+    """SA bölümü (yol ve kip başına): tür başına geçme ve ek puanlar, alt koşu, jeton, süre, eşzamanlılık; boş arama
+    izi (AKD); senaryolar."""
+    traced = [r for r in rows if not r["error"]]           # hatalı koşunun adımı yok: iz oranının paydasında değil
+    lines = [f"## Yol: {path} · arama kipi: {mode.value}", "",
+             f"Model: `{model}` (strong). Tekrar {repeats}. Süre: {elapsed / 60:.1f} dk. "
+             f"Set: scenarios_delegate.yaml. Arama kipi: `{mode.value}`.", "",
+             f"Boş aramadan sonra bağlantısız biten koşu: {rate(traced, 'stalled')}; sabit bulunamadı (kök): "
+             f"{rate(traced, 'not_found')} (hatasız koşular; hatalı {len(rows) - len(traced)}).", "",
              "| Tür | Geçti | Eksik bilgi | Uydurma | Ek sorun (küme, soru, kart) | Ort. alt koşu | Alt koşu ort. süre "
              "| Ort. jeton | Ort. süre | En yüksek eşzamanlı model çağrısı (derinlik 0 / 1) |",
              "|---|---|---|---|---|---|---|---|---|---|"]
@@ -230,8 +258,9 @@ def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path
               "talimattan). Derinlik 1 koşunun ortak alt koşu yuvasıyla (`delegate_parallel_max`) sınırlıdır; GPU "
               "tavanı için bu sütun izlenir (ADR-087). Alt koşu süresi yalnızca biten alt koşulardan (onay kartında "
               "duran adımın süresi yok).", "",
-              "| Senaryo | Tür | Geçti | Alt asistanlar (ilk koşu) | Araçlar (ilk koşu) | Sorun |",
-              "|---|---|---|---|---|---|"]
+              "| Senaryo | Tür | Geçti | Alt asistanlar (ilk koşu) | Araçlar (ilk koşu) | Arama izi (ilk koşu) "
+              "| Sorun |",
+              "|---|---|---|---|---|---|---|"]
     for sid in dict.fromkeys(r["id"] for r in rows):
         sel = [r for r in rows if r["id"] == sid]
         problems = sorted({p for r in sel for p in [*r["team_problems"], *(
@@ -242,7 +271,8 @@ def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path
             [f"eksik bilgi: {', '.join(r['missing_facts'])}"] if r["missing_facts"] else []), *(
             ["sıra"] if not r["order_ok"] else []), *([f"hata: {r['error']}"] if r["error"] else [])]})
         lines.append(f"| {sid} | {sel[0]['kind']} | {rate(sel, 'passed')} | {', '.join(sel[0]['assistants']) or '—'} "
-                     f"| {' → '.join(sel[0]['tools']) or '—'} | {'; '.join(problems) or '—'} |")
+                     f"| {' → '.join(sel[0]['tools']) or '—'} | {' → '.join(sel[0]['search_trail']) or '—'} "
+                     f"| {'; '.join(problems) or '—'} |")
     failed = [r for r in rows if not r["passed"]]
     if failed:
         lines += ["", "### Kalanların cevabı (ilk koşular, puanın elle denetimi)", ""]
@@ -252,14 +282,17 @@ def team_report(rows: list[dict], model: str, repeats: int, elapsed: float, path
     return "\n".join(lines) + "\n"
 
 
-def write_team_report(reports: Path, rows: list[dict], model: str, repeats: int, elapsed: float, path: str) -> Path:
-    """`<tarih>-sef-alt-asistan.md`, yol başına bölüm: bu yolun bölümü yenilenir, diğer yolların bölümü kalır."""
+def write_team_report(reports: Path, rows: list[dict], model: str, repeats: int, elapsed: float, path: str,
+                      mode: RetrievalMode = RetrievalMode.AUTO) -> Path:
+    """`<tarih>-sef-alt-asistan.md`, yol ve kip başına bölüm (anahtar `auto`'da `<yol>`, diğer kipte `<yol>_<kip>`):
+    bu bölüm yenilenir, diğerleri kalır."""
     out = reports / f"{datetime.now(UTC).date().isoformat()}-sef-alt-asistan.md"
-    section = team_report(rows, model, repeats, elapsed, path)
+    section = team_report(rows, model, repeats, elapsed, path, mode)
+    key = path if mode is RetrievalMode.AUTO else f"{path}_{mode.value}"
     marker = re.compile(r"^<!-- yol: (\w+) -->$", re.M)
     old = out.read_text(encoding="utf-8") if out.exists() else ""
     parts = dict(zip(marker.findall(old), marker.split(old)[2::2], strict=True))
-    parts[path] = section
+    parts[key] = section
     title = f"# Şef ve alt asistan ölçümü (SA) — {datetime.now(UTC).date().isoformat()}\n\n"
     out.write_text(title + "".join(f"<!-- yol: {p} -->\n{parts[p].strip()}\n\n" for p in
                                    sorted(parts, key=lambda p: (p not in TEAM_PATHS, p))), encoding="utf-8")

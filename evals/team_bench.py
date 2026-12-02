@@ -200,7 +200,7 @@ async def run_delegate_scenario(http, key: str, model: str, context: int, limits
                                 mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
     """Bir koşu, yol `single` ya da `delegate`, arama kipi `mode` (`_team`). Sonuç: araç çağrıları (tam ad, alt koşular
     dahil), cevap, onay kartı (`pending_action`), alt asistan çağrıları (`questions` ile tam soru), jeton, süre,
-    hata."""
+    hata; yanıtın adımları (`steps`, alt koşular iç içe) ve kökün "bulunamadı" nedeni (`not_found`, yoksa None)."""
     stored, connections, search, library = _team(team, path, mode)
     client = TeamClient(respond)
     runner = build_eval_runner(http, model, context, Limits(limits_path), TeamDirectory(connections), client,
@@ -217,4 +217,5 @@ async def run_delegate_scenario(http, key: str, model: str, context: int, limits
     return {"calls": client.calls, "answer": answer, "error": error, "tokens": usage.get("total_tokens", 0),
             "trace": trace, "card": meta.get("pending_action"),
             "delegations": delegations(meta.get("steps"), full=questions),
+            "steps": meta.get("steps", []), "not_found": (meta.get("not_found") or {}).get("reason"),
             "seconds": round(time.perf_counter() - started, 2)}

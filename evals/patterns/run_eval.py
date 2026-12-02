@@ -385,7 +385,7 @@ async def main() -> int:
     elapsed = time.perf_counter() - started
     REPORTS.mkdir(exist_ok=True)
     if team_on:
-        print(team_eval.write_team_report(REPORTS, rows, model, args.r, elapsed, args.path))
+        print(team_eval.write_team_report(REPORTS, rows, model, args.r, elapsed, args.path, mode))
         return 0
     out = REPORTS / f"{datetime.now(UTC).date().isoformat()}-patterns-{args.path}.md"
     out.write_text(report(rows, tasks, chats, model, room, args.r, elapsed, args.path, max_turns=MAX_TURNS,

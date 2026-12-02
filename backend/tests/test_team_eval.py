@@ -226,3 +226,68 @@ async def test_team_scenario_scores_with_the_subrun_full_question():
                                             preview=300)
     assert row["error"] is None and counter.questions.get("it") == [LONG]
     assert row["team_problems"] == [] and row["passed"], row["team_problems"]
+
+
+# --- AKD adım 2: boş ön arama izi ve rapor bölümü ---------------------------------------------------------------------
+EMPTY = {"tool": "search_documents", "ok": True, "empty": True}
+MCP = {"tool": "mcp:legal/contract_search", "ok": True}
+
+
+def test_stalled_is_empty_first_search_without_connection_at_any_level():
+    assert team_eval.stalled([EMPTY])
+    assert not team_eval.stalled([EMPTY, MCP])
+    assert not team_eval.stalled([{**EMPTY, "empty": False}])
+    assert not team_eval.stalled([MCP, EMPTY])                          # ilk adım arama değil
+    assert not team_eval.stalled([])
+    assert team_eval.stalled([_step("soru", "legal", [EMPTY])])         # alt asistan düzeyinde
+    assert not team_eval.stalled([_step("soru", "legal", [EMPTY, MCP])])
+    assert team_eval.stalled([MCP, _step("soru", "it", [_step("soru", "legal", [EMPTY])])])
+
+
+def test_search_trail_names_steps_by_depth_without_content():
+    steps = [EMPTY, _step("gizli soru S-11873", "legal", [EMPTY, MCP])]
+    trail = team_eval.search_trail(steps)
+    assert trail == ["search_documents(boş)", "assistant:legal", "legal › search_documents(boş)",
+                     "legal › mcp:legal/contract_search"]
+    assert "S-11873" not in " ".join(trail)
+
+
+def _row(**kw) -> dict:
+    return {"id": "y02", "kind": "yonlendirme", "passed": False, "missing_facts": [], "fabricated": [],
+            "team_problems": [], "forbidden": [], "missing_tools": [], "missing_args": [], "order_ok": True,
+            "error": None, "subruns": 0, "subrun_ms": [], "tokens": 0, "seconds": 1.0, "peak": {}, "assistants": [],
+            "tools": [], "answer": "", "search_trail": ["search_documents(boş)"], "stalled": True,
+            "not_found": "no_sources", **kw}
+
+
+def test_report_sections_by_mode_side_by_side_in_one_file(tmp_path):
+    team_eval.write_team_report(tmp_path, [_row(stalled=False, not_found=None)], "m", 1, 60.0, "single")
+    out = team_eval.write_team_report(tmp_path, [_row(), _row(error="model_error")], "m", 1, 60.0, "single",
+                                      RetrievalMode.ALWAYS)
+    text = out.read_text(encoding="utf-8")
+    assert "<!-- yol: single -->" in text and "<!-- yol: single_always -->" in text
+    assert "## Yol: single · arama kipi: auto" in text and "## Yol: single · arama kipi: always" in text
+    always = text.split("<!-- yol: single_always -->")[1]
+    assert "Arama kipi: `always`." in always
+    assert "bağlantısız biten koşu: 1/1 (100%)" in always and "hatalı 1" in always
+    assert "search_documents(boş)" in always
+    team_eval.write_team_report(tmp_path, [_row(stalled=False)], "m", 1, 60.0, "single")      # auto yenilenir
+    assert "<!-- yol: single_always -->" in out.read_text(encoding="utf-8")
+
+
+Y02 = next(s for s in TEAM["scenarios"] if s["id"] == "y02")
+
+
+async def test_always_single_y02_stalls_on_empty_prefetch():
+    """Hatanın imzası uçtan uca: always kipinde y02'nin ön araması boş, sahte model araç çağırmadan metin yazar →
+    `stalled`, kökte "bulunamadı" (ürün çıktısı `metadata.not_found`). Gerçek `AgentRunner`, dışarı istek yok."""
+    def text_only(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=_reply(content="Sözleşme 31.03.2027'de bitiyor."))
+    counter = team_eval.inflight(TEAM, "single", httpx.MockTransport(text_only))
+    async with httpx.AsyncClient(base_url="http://litellm.test", transport=counter) as http:
+        row = await team_eval.team_scenario(http, SimpleNamespace(key="k", model="m"), Y02, TEAM, counter,
+                                            context=32768, limits=EVALS.parent / "infra" / "limits.toml",
+                                            score=lambda check, calls, answer: BASE, leaked=lambda answer: False,
+                                            preview=300, mode=RetrievalMode.ALWAYS)
+    assert row["error"] is None and row["mode"] == "always" and row["tools"] == []
+    assert row["search_trail"][0] == "search_documents(boş)" and row["stalled"] and row["not_found"], row
