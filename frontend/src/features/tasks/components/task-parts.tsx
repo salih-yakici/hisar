@@ -14,15 +14,6 @@ import type { StatusTone } from "@/components/shared/status-badge"
 import { agentRunStatusValues, type components } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
 
-/** Kademe (OT O2): 0 salt okunur · 1 öneri (yazma kuru) · 2 sahibinin onayıyla. */
-export const LEVELS = {
-  0: k("Yalnızca okur"),
-  1: k("Önerir, yazmaz"),
-  2: k("Sahibinin onayıyla yazar"),
-  3: k("Kurallara uyanları kendisi yapar"),
-  4: k("Bütün yazmaları kendisi yapar"),
-} as const
-
 /** Koşu durumu (geçmiş ve listedeki son koşu aynı rozetle). */
 type AgentRunStatus = components["schemas"]["AgentRunStatus"]
 

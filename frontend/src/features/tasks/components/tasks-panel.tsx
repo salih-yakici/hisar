@@ -11,10 +11,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/format"
+import { TASK_LEVELS } from "@/lib/task-levels"
 import { useStopAllTasks, useTaskAssistants, useTasks } from "../hooks"
 import { TaskForm } from "./task-form"
 import { FailureNotice } from "@/features/tasks/components/task-health-parts"
-import { LEVELS, RunStatus, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
+import { RunStatus, TaskActions, TaskStatus, useScheduleText } from "./task-parts"
 
 export function TasksPanel({ manager }: { manager: boolean }) {
   const { t } = useTranslation()
@@ -61,7 +62,7 @@ export function TasksPanel({ manager }: { manager: boolean }) {
                 {[
                   names.get(task.assistant_id) ?? t("Asistan bulunamadı"),
                   scheduleText(task.cron),
-                  t(LEVELS[task.level ?? 0]),
+                  t(TASK_LEVELS[task.level ?? 0]),
                   ...(task.mine ? [] : [t("Başka bir kullanıcının")]),
                 ].join(" · ")}
               </span>

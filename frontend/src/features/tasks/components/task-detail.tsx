@@ -15,12 +15,13 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog"
 import { Button } from "@/components/ui/button"
 import { errorMessage, messageForCode } from "@/lib/errors"
 import { formatDateTime } from "@/lib/format"
+import { TASK_LEVELS } from "@/lib/task-levels"
 import type { Task, TaskRun } from "../api"
 import { TaskRunView } from "./task-run-view"
 import { useApplyTask, useDeleteTask, useRefreshTask, useTask, useTaskAssistants, useTaskRuns } from "../hooks"
 import { TaskForm } from "./task-form"
 import { FailureNotice, PausedNotice } from "@/features/tasks/components/task-health-parts"
-import { LEVELS, RunStatus, TaskActions, TaskStatus, useOpenNewRun, useScheduleText } from "./task-parts"
+import { RunStatus, TaskActions, TaskStatus, useOpenNewRun, useScheduleText } from "./task-parts"
 import { TaskAutonomySection } from "@/features/tasks/components/task-autonomy-section"
 import { TaskMemorySection } from "@/features/tasks/components/task-memory-section"
 import { TaskTriggerSection } from "@/features/tasks/components/task-trigger-section"
@@ -68,7 +69,7 @@ function Loaded({ task, manager, focus }: { task: Task; manager: boolean; focus:
           <dt className="text-muted-foreground">{t("Zamanlama")}</dt>
           <dd>{scheduleText(task.cron)}</dd>
           <dt className="text-muted-foreground">{t("Yazma")}</dt>
-          <dd>{t(LEVELS[task.level ?? 0])}</dd>
+          <dd>{t(TASK_LEVELS[task.level ?? 0])}</dd>
           <dt className="text-muted-foreground">{t("Talimat")}</dt>
           <dd className="break-words whitespace-pre-line">{task.instructions}</dd>
           {!task.enabled && task.paused_reason && (
