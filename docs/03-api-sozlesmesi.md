@@ -2256,8 +2256,10 @@ Asistan cevabında `metadata.steps[].error` başarısız adımın nedenidir (`un
 sistemin ham hatası aktarılmaz) ve doküman araması ya da okuması bu koşuda koştuğu hâlde dayanak bulunamadığında
 `metadata.not_found = {reason: no_match|no_collections, collections[]}` (koleksiyon adları yalnızca portal sohbet
 anahtarında). Aramasız turda `metadata.steps` ve `metadata.sources` boş olabilir; `metadata.not_found` gelmez, modelin
-cevabı döner. Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir: `/v1/chat/completions`,
-Agent Protocol ve `/v1/runs` istek ve yanıt şemasına yeni alan eklenmez.
+cevabı döner. `always` kipinde ön arama koşmuş olsa da tur arama gerektirmiyorsa (selamlaşma, sohbet; karar iç
+yönlendiricinin) `metadata.not_found` gelmez, modelin cevabı döner; belirsiz durumda sabit "bulunamadı" cevabı ve
+`metadata.not_found` korunur. Asistanın arama kipi (`definition.retrieval_mode`, RM) dış API'de alan değildir:
+`/v1/chat/completions`, Agent Protocol ve `/v1/runs` istek ve yanıt şemasına yeni alan eklenmez.
 
 **Kısıtlar** (`docs/11-kisitlar.md`): istek başına 100.000 girdi / 8.000 çıktı
 tokeni, 8 tur, kiracı başına 3 eşzamanlı ajan. Aşımda
