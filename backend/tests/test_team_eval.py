@@ -4,6 +4,7 @@ Adım soruyu yalnızca ilk 200 karakteriyle tutar; tam soru alt koşunun model i
 `team_bench.delegations` adımdaki önekle eşleştirir. Bozulursa uzun sorudaki bağlam (sicil, tarih) puanda görünmez ve
 `questions` denetimi yanlış kırılır. Dışarı istek yok: model taşıyıcısı `httpx.MockTransport`.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -18,6 +19,8 @@ sys.path.insert(0, str(EVALS))
 
 import team_bench  # noqa: E402
 import team_eval  # noqa: E402
+
+from modules.studio.contract import RetrievalMode  # noqa: E402
 
 TEAM = yaml.safe_load((EVALS / "patterns" / team_eval.SET).read_text(encoding="utf-8"))
 B03 = next(s for s in TEAM["scenarios"] if s["id"] == "b03")
@@ -78,6 +81,51 @@ def test_nested_delegation_uses_full_question_too():
 def test_unknown_path_is_an_error():
     with pytest.raises(KeyError):
         team_bench._team(TEAM, "baska")
+
+
+def _modes(path: str, *mode: RetrievalMode) -> tuple[dict, list]:
+    stored = team_bench._team(TEAM, path, *mode)[0]
+    return stored, [stored[slug].definition.retrieval_mode for slug in TEAM["experts"]]
+
+
+@pytest.mark.parametrize("path", team_eval.TEAM_PATHS)
+def test_chosen_mode_reaches_every_expert_and_single_root_default_auto(path):
+    """AKD: kip set içindeki her uzmanda ve single kökünde; varsayılan `auto` (SA raporlarıyla karşılaştırma)."""
+    stored, experts = _modes(path, RetrievalMode.ALWAYS)
+    assert experts and set(experts) == {RetrievalMode.ALWAYS}
+    root = stored[team_bench.ROOT]
+    if path == "single":
+        assert root.definition.retrieval_mode is RetrievalMode.ALWAYS
+    else:                                               # şef araçsız: kip etkisiz
+        assert root.definition.tools == () and root.collection_ids == ()
+    stored, experts = _modes(path)
+    assert set(experts) == {RetrievalMode.AUTO}
+    if path == "single":
+        assert stored[team_bench.ROOT].definition.retrieval_mode is RetrievalMode.AUTO
+
+
+def _parse(*argv: str) -> RetrievalMode:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--path", default="base")
+    team_eval.add_mode_option(ap)
+    return team_eval.chosen_mode(ap, ap.parse_args(argv))
+
+
+def test_mode_option_defaults_to_auto_and_is_an_error_outside_team_paths():
+    assert _parse() is RetrievalMode.AUTO
+    assert _parse("--path", "engine", "--mode", "auto") is RetrievalMode.AUTO
+    assert _parse("--path", "single", "--mode", "always") is RetrievalMode.ALWAYS
+    assert _parse("--path", "delegate", "--mode", "routed") is RetrievalMode.ROUTED
+    for path in ("base", "engine", "orchestrator"):
+        with pytest.raises(SystemExit):
+            _parse("--path", path, "--mode", "always")
+    with pytest.raises(SystemExit):
+        _parse("--path", "single", "--mode", "bilinmeyen")
+
+
+def test_run_label_keeps_auto_names_and_suffixes_other_modes():
+    assert team_eval.run_label("single", RetrievalMode.AUTO, 1) == "single-1"
+    assert team_eval.run_label("single", RetrievalMode.ALWAYS, 2) == "single-always-2"
 
 
 def _out(question: str) -> dict:

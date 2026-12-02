@@ -133,18 +133,19 @@ def _chief_root(team: dict) -> StoredAssistant:
     return StoredAssistant(ROOT, team["chief"]["name"], root, ())
 
 
-def _single_root(team: dict, collections: dict[str, uuid.UUID]) -> StoredAssistant:
-    """`single` yolunun kökü: bütün uzman bağlantıları ve koleksiyonları tek asistanda."""
+def _single_root(team: dict, collections: dict[str, uuid.UUID], mode: RetrievalMode) -> StoredAssistant:
+    """`single` yolunun kökü: bütün uzman bağlantıları ve koleksiyonları tek asistanda, arama kipi `mode`."""
     root = Definition("strong", team["single"]["instructions"], DOCUMENT_TOOLS, 0.2, max_tool_calls=12,
-                      mcp=tuple(team["experts"]), mcp_write=True, stream=False, retrieval_mode=RetrievalMode.AUTO)
+                      mcp=tuple(team["experts"]), mcp_write=True, stream=False, retrieval_mode=mode)
     return StoredAssistant(ROOT, team["single"]["name"], root, tuple(collections.values()))
 
 
 
-def _team(team: dict, path: str):
+def _team(team: dict, path: str, mode: RetrievalMode = RetrievalMode.AUTO):
     """Set (scenarios_delegate.yaml) → (asistanlar, bağlantılar, arama, kitaplık). Kök `ROOT` yola göre.
-    Arama kipi `auto` (model karar verir): varsayılan `always` boş ön aramada sabit "bulunamadı" ile biter, bağlantı
-    araçlarına hiç geçmez; iki yolda aynı kip."""
+    Arama kipi `mode` (single kökü ve her uzman; araçsız şefte etkisiz), iki yolda aynı kip. Varsayılan `auto` (model
+    karar verir; SA raporlarıyla karşılaştırılabilir): ürün varsayılanı `always` boş ön aramada sabit "bulunamadı" ile
+    biter, bağlantı araçlarına hiç geçmez. `always` bu hatanın doğrulaması için (AKD, docs/planlar/AKD.md)."""
     experts = team["experts"]
     connections = {slug: _tools(e) for slug, e in experts.items()}
     collections = {slug: uuid.uuid5(uuid.NAMESPACE_URL, f"eval-sa/{slug}") for slug, e in experts.items()
@@ -152,16 +153,15 @@ def _team(team: dict, path: str):
     passages = {collections[slug]: [(SearchHit(d["text"].strip(), uuid.uuid5(uuid.NAMESPACE_URL, d["file"]), d["file"],
                                                (d["heading"],), None, None, 1.0), tuple(d["keys"]))
                                     for d in e["documents"]] for slug, e in experts.items() if slug in collections}
-    auto = RetrievalMode.AUTO
     stored = {slug: StoredAssistant(slug, e["name"], Definition(
         "strong", e["instructions"], DOCUMENT_TOOLS if slug in collections else (), 0.2, max_tool_calls=12,
-        mcp=(slug,), mcp_write=any(t["write"] for t in connections[slug]), stream=False, retrieval_mode=auto),
+        mcp=(slug,), mcp_write=any(t["write"] for t in connections[slug]), stream=False, retrieval_mode=mode),
         (collections[slug],) if slug in collections else ()) for slug, e in experts.items()}
     match path:
         case "delegate":
             stored[ROOT] = _chief_root(team)
         case "single":
-            stored[ROOT] = _single_root(team, collections)
+            stored[ROOT] = _single_root(team, collections, mode)
         case _:
             raise KeyError(f"bilinmeyen yol: {path}")
     names = {c: experts[slug]["name"] for slug, c in collections.items()}
@@ -196,10 +196,12 @@ def _full_question(shown: str, candidates: Sequence[str]) -> str:
 
 async def run_delegate_scenario(http, key: str, model: str, context: int, limits_path: Path, team: dict,
                                 messages: list[dict], respond, path: str,
-                                questions: Mapping[str, Sequence[str]] | None = None) -> dict:
-    """Bir koşu, yol `single` ya da `delegate`. Sonuç: araç çağrıları (tam ad, alt koşular dahil), cevap,
-    onay kartı (`pending_action`), alt asistan çağrıları (`questions` ile tam soru), jeton, süre, hata."""
-    stored, connections, search, library = _team(team, path)
+                                questions: Mapping[str, Sequence[str]] | None = None,
+                                mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
+    """Bir koşu, yol `single` ya da `delegate`, arama kipi `mode` (`_team`). Sonuç: araç çağrıları (tam ad, alt koşular
+    dahil), cevap, onay kartı (`pending_action`), alt asistan çağrıları (`questions` ile tam soru), jeton, süre,
+    hata."""
+    stored, connections, search, library = _team(team, path, mode)
     client = TeamClient(respond)
     runner = build_eval_runner(http, model, context, Limits(limits_path), TeamDirectory(connections), client,
                                TeamPending(client.calls), TeamStore(stored), SKILLS, InMemorySaver(),

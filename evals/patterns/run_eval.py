@@ -202,13 +202,13 @@ class Bench:
                                    on_event=lambda kind, data: events.append((kind, data)),
                                    tags=("eval:patterns",), checkpointer=checkpointer, room=room)
 
-    async def run(self, s: dict, path: str, data: dict, context: int) -> dict:
-        """Bir senaryo seçilen yolda; jeton dağılımı ve hata tanısı satıra eklenir. SA yolları `team_eval`'de."""
+    async def run(self, s: dict, path: str, data: dict, context: int, mode: team_eval.RetrievalMode) -> dict:
+        """Bir senaryo seçilen yolda (`mode`: SA yollarında arama kipi); jeton dağılımı ve hata tanısı satırda."""
         meter = Meter()
         async with self.client(meter, inflight := team_eval.inflight(data, path)) as client:
             if inflight is not None:
                 row = await team_eval.team_scenario(client, self, s, data, inflight, context=context, limits=LIMITS,
-                                                    score=score, leaked=leaked_hint, preview=ANSWER_PREVIEW)
+                                                    score=score, leaked=leaked_hint, preview=ANSWER_PREVIEW, mode=mode)
             elif path == "base":
                 row = await self.scenario(client, s, data["assistant"])
             else:
@@ -332,8 +332,9 @@ async def main() -> int:
     ap.add_argument("--path", choices=("base", "engine", "orchestrator", *team_eval.TEAM_PATHS), default="base",
                     help="base: çerçeve + sistem talimatı; engine: gerçek motor, alt görev kapalı; orchestrator: "
                          "gerçek motor, alt görev açık (AM3); single / delegate: şef ve alt asistan (SA)")
+    team_eval.add_mode_option(ap)
     args = ap.parse_args()
-    team_on = args.path in team_eval.TEAM_PATHS
+    team_on, mode = args.path in team_eval.TEAM_PATHS, team_eval.chosen_mode(ap, args)
     s = EvalSettings()
     if not s.litellm_master_key:
         print("LITELLM_MASTER_KEY gerekli (infra/.env)", file=sys.stderr)
@@ -359,7 +360,7 @@ async def main() -> int:
             for rep in range(args.r):
                 if items:
                     async def task(item: dict) -> dict:
-                        return await bench.run(item["scenario"], args.path, data, context)
+                        return await bench.run(item["scenario"], args.path, data, context, mode)
 
                     def progress(res: experiments.Result, rep=rep) -> None:
                         o = res.output
@@ -367,8 +368,8 @@ async def main() -> int:
                               f"{' → '.join(o['tools']) or '—'} ({o['seconds']:.0f} sn)", flush=True)
 
                     done, url = await experiments.run(*team_eval.DATASET if team_on else PATTERNS,
-                                                 experiments.run_name(f"{args.path}-{rep + 1}"), items, task,
-                                                 [_evaluate], progress)
+                                                 experiments.run_name(team_eval.run_label(args.path, mode, rep + 1)),
+                                                 items, task, [_evaluate], progress)
                     rows += [d.output for d in done]
                     if url:
                         print(f"Langfuse: {url}", flush=True)

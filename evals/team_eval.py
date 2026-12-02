@@ -6,6 +6,7 @@ kümesi (`assistants`), alt asistana giden sorunun bağlamı (`questions`), kart
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 from collections.abc import Callable
@@ -15,6 +16,8 @@ from pathlib import Path
 import httpx
 import team_bench
 from team_bench import fold
+
+from modules.studio.contract import RetrievalMode
 
 TEAM_PATHS = ("single", "delegate")
 ROOT_SPEC = {"delegate": "chief", "single": "single"}           # yol → setteki kök tanımı
@@ -27,6 +30,25 @@ def rate(rows: list[dict], key: str) -> str:
     """Oran: `k/n (%)`."""
     n, k = len(rows), sum(1 for r in rows if r[key])
     return f"{k}/{n} ({k / n:.0%})" if n else "—"
+
+
+def add_mode_option(ap: argparse.ArgumentParser) -> None:
+    """`--mode`: ekip yollarında arama kipi (AKD); değer kümesi sözleşmedeki `RetrievalMode`."""
+    ap.add_argument("--mode", choices=[m.value for m in RetrievalMode], default=RetrievalMode.AUTO.value,
+                    help="arama kipi, yalnızca single / delegate (varsayılan auto; always: boş ön arama doğrulaması)")
+
+
+def chosen_mode(ap: argparse.ArgumentParser, args: argparse.Namespace) -> RetrievalMode:
+    """Seçilen kip; ekip dışı yolda (doküman aracı yok) `auto` dışı kip açık hata — sessizce yok sayılmaz."""
+    mode = RetrievalMode(args.mode)
+    if mode is not RetrievalMode.AUTO and args.path not in TEAM_PATHS:
+        ap.error(f"--mode {mode.value} yalnızca {' / '.join(TEAM_PATHS)} yolunda geçerli")
+    return mode
+
+
+def run_label(path: str, mode: RetrievalMode, rep: int) -> str:
+    """Langfuse koşu etiketi: `auto` bugünkü ad (`single-1`), diğer kipte kip eki (`single-always-1`)."""
+    return f"{path}-{rep}" if mode is RetrievalMode.AUTO else f"{path}-{mode.value}-{rep}"
 
 
 def team_respond(team: dict, scenario: dict, name: str, args: dict) -> str | tuple[str, bool]:
@@ -165,15 +187,16 @@ def team_marks(team: dict, path: str) -> dict[str, tuple[int, str]]:
 
 
 async def team_scenario(http: httpx.AsyncClient, bench, s: dict, team: dict, counter: Inflight, *, context: int,
-                        limits: Path, score: Callable, leaked: Callable[[str], bool], preview: int) -> dict:
-    """Aynı senaryo `single` ya da `delegate` (sayacın yolu); geçmiş sabit iletiler, ölçülen son tur. `bench`: anahtar
-    ve model; `score(check, calls, cevap)` temel puan, `leaked(cevap)` iç uyarı denetimi (run_eval)."""
+                        limits: Path, score: Callable, leaked: Callable[[str], bool], preview: int,
+                        mode: RetrievalMode = RetrievalMode.AUTO) -> dict:
+    """Aynı senaryo `single` ya da `delegate` (sayacın yolu), arama kipi `mode`; geçmiş sabit iletiler, ölçülen son tur.
+    `bench`: anahtar ve model; `score(check, calls, cevap)` temel puan, `leaked(cevap)` iç uyarı denetimi (run_eval)."""
     async def respond_tool(name: str, args: dict) -> str | tuple[str, bool]:
         return team_respond(team, s, name, args)
     messages = [*({"role": m["role"], "content": m["content"].strip()} for m in s.get("history") or ()),
                 {"role": "user", "content": s["q"].strip()}]
     out = await team_bench.run_delegate_scenario(http, bench.key, bench.model, context, limits, team, messages,
-                                                 respond_tool, counter.path, questions=counter.questions)
+                                                 respond_tool, counter.path, questions=counter.questions, mode=mode)
     base = score(s.get("check") or {}, out["calls"], scored_answer(out))
     subruns = out["delegations"]
     return {"id": s["id"], "kind": s["kind"], **team_score(s, out, base, counter.path), "error": out["error"],
