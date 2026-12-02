@@ -2,9 +2,10 @@
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from uuid import UUID
 
 import httpx
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.ops_api.config import get_operator_settings, get_ops_settings
 from apps.ops_api.dependencies import WORKFLOW_CLASSES
@@ -36,7 +37,6 @@ from modules.studio.services.publishing import AssistantPublishingService
 @asynccontextmanager
 async def eval_setup_service(slug: str, operator: str) -> AsyncGenerator[tuple[EvalSetupService, Principal] | None]:
     """Kurulum servisi ve kurumun sahibi olarak operatör; kurum yoksa None. Kaynaklar çıkışta kapanır."""
-    s = get_ops_settings()
     engine = make_engine()
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     entry = await PgTenantDirectory(sessions).by_org_alias(slug)
@@ -44,6 +44,18 @@ async def eval_setup_service(slug: str, operator: str) -> AsyncGenerator[tuple[E
         await engine.dispose()
         yield None
         return
+    try:
+        async with _opened(sessions, entry.tenant_id, operator) as found:
+            yield found
+    finally:
+        await engine.dispose()
+
+
+@asynccontextmanager
+async def _opened(sessions: async_sessionmaker[AsyncSession], tenant_id: UUID,
+                  operator: str) -> AsyncGenerator[tuple[EvalSetupService, Principal]]:
+    """Kurumda kurulum servisi ve kurumun sahibi olarak operatör; motoru çağıran kapatır (en sonda)."""
+    s = get_ops_settings()
     defaults = load_defaults(s.limits_file)
     jobs = durable.make_client(instances=WORKFLOW_CLASSES)
     redis = redis_from_url(s.redis_url, decode_responses=True)
@@ -62,9 +74,8 @@ async def eval_setup_service(slug: str, operator: str) -> AsyncGenerator[tuple[E
                 AssistantPublishingService(scope, skills),
                 ApiKeysService(scope, admin, limiter), AssistantArchive(scope),
                 CollectionArchive(scope, store, StudioCollectionUsage(scope)))
-            yield svc, Principal(entry.tenant_id, Actor.USER, operator, Role.OWNER, ())
+            yield svc, Principal(tenant_id, Actor.USER, operator, Role.OWNER, ())
     finally:
         await bucket.aclose()
         await redis.aclose()
         jobs.destroy()
-        await engine.dispose()
