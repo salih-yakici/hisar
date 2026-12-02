@@ -102,7 +102,8 @@ async def finish(r: RunState, agent: Any, config: dict[str, Any], final: dict[st
         elif ctx.thread is None:
             await saver.adelete_thread(r.thread)          # kesintisiz bitti: durum tutulmaz (thread'inki kalır)
     result = await finish_answer(result, answer, r.assistant, r.toolbox.sources, r.collections,
-                                 attached=r.attached, caller=ctx.caller, library=library)
+                                 attached=r.attached, caller=ctx.caller, library=library,
+                                 needs_documents=r.needs_documents)
     if result.guarded and saver is not None and ctx.thread is not None and isinstance(last, AIMessage):
         # Thread'in durumu da sızan metni taşımasın: aynı ileti kimliğiyle sabit cevap (LangGraph add_messages)
         await agent.aupdate_state(config, {"messages": [AIMessage(content=result.answer, id=last.id)]})

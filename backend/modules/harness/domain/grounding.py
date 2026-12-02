@@ -2,7 +2,9 @@
 cevap (`finish_answer`) aynı kararı buradan alır. Saf.
 
 Koruma yalnızca doküman araması ya da okuması bu koşuda koştuysa uygulanır: aramasız turda korunacak bir doküman
-iddiası yoktur (TL kararı, RM). "Koştu" adımlardan okunur; kurtarılan koşuda önceki adımlar geri yüklenir."""
+iddiası yoktur (TL kararı, RM). "Koştu" adımlardan okunur; kurtarılan koşuda önceki adımlar geri yüklenir.
+`needs_documents`: cevabın dokümana dayanması gerekiyor mu (AKK). Varsayılanı yoktur; iki çağıran koşu durumundan
+açıkça geçer. Yanlışsa koruma uygulanmaz (always kipinde tek okuma ajanın ön aramasıyken ön karar `HAYIR` dediyse)."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
@@ -35,10 +37,11 @@ def _guarded(assistant: AssistantDefinition, sources: Sequence[Any], *, attached
 
 
 def ungrounded(assistant: AssistantDefinition, steps: Sequence[Step], sources: Sequence[Any], *, attached: bool,
-               decided: bool) -> bool:
-    """Sabit "bulunamadı" gerekir mi: koruma açık, doküman araması / okuması bu koşuda koştu, kaynak yok, ek yok, onay
-    turu değil ve kaynaksız dayanaklı başarılı adım yok (list_documents, calculate, mcp:, assistant:, sub_task:)."""
-    return _guarded(assistant, sources, attached=attached, decided=decided) and searched(steps) \
+               decided: bool, needs_documents: bool) -> bool:
+    """Sabit "bulunamadı" gerekir mi: cevap dokümana dayanmalı, koruma açık, doküman araması / okuması bu koşuda koştu,
+    kaynak yok, ek yok, onay turu değil ve kaynaksız dayanaklı başarılı adım yok (list_documents, calculate, mcp:,
+    assistant:, sub_task:)."""
+    return needs_documents and _guarded(assistant, sources, attached=attached, decided=decided) and searched(steps) \
         and not _anchored(steps)
 
 

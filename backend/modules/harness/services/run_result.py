@@ -135,16 +135,17 @@ def finish(exc: BaseException | None, result: AgentResult | None) -> str:
 
 async def finish_answer(result: AgentResult, answer: str, assistant: AssistantDefinition, sources: list[Any],
                         collections: tuple[uuid.UUID, ...], *, attached: bool, caller: CallerKey,
-                        library: Library) -> AgentResult:
+                        library: Library, needs_documents: bool) -> AgentResult:
     """Cevabın son hâli: atıf onarımı, kaynak koruması (arama koştu ve dayanak yoksa sabit "bulunamadı";
-    `domain/grounding.py`, akışla aynı kural), boş cevapta dürüst hata (ADR-050)."""
+    `domain/grounding.py`, akışla aynı kural ve aynı `needs_documents`), boş cevapta dürüst hata (ADR-050)."""
     result.sources = sources
     result.answer = repair_citations(answer, result.sources)
     if assistant.canary and canary_leaked(result.answer, assistant.canary):
         # Mühürlü talimat cevaba sızdı (MP adım 5): metin kullanıcıya gitmez, koşu koruma kategorisinde; içerik yok
         result.answer, result.guarded = SEALED_ANSWER, "sealed"
         log.warning("agent.sealed_leak_blocked")
-    if ungrounded(assistant, result.steps, result.sources, attached=attached, decided=result.decision is not None):
+    if ungrounded(assistant, result.steps, result.sources, attached=attached, decided=result.decision is not None,
+                  needs_documents=needs_documents):
         # Arama koştu, dayanak yok: modelin metni (genel bilgiden uydurma olabilir) kullanıcıya gitmez
         result.answer = NOT_FOUND_ANSWER if collections else NO_COLLECTIONS_ANSWER
         result.not_found = "no_match" if collections else "no_collections"

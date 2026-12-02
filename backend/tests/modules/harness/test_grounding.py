@@ -18,8 +18,9 @@ def step(tool, ok=True):
     return Step(tool, {}, ok, None if ok else "failed")
 
 
-def check(steps, sources=(), *, assistant=DOC, attached=False, decided=False):
-    return ungrounded(assistant, steps, list(sources), attached=attached, decided=decided)
+def check(steps, sources=(), *, assistant=DOC, attached=False, decided=False, needs_documents=True):
+    return ungrounded(assistant, steps, list(sources), attached=attached, decided=decided,
+                      needs_documents=needs_documents)
 
 
 def test_no_search_and_no_sources_needs_no_fixed_answer():
@@ -54,6 +55,12 @@ def test_assistant_without_source_guard_never_replaces():
     assert not check([step("search_documents")], assistant=replace(DOC, require_sources=False))
 
 
+def test_answer_that_needs_no_documents_is_never_replaced():
+    """AKK (f): koruma ön kontrolü `HAYIR` dediyse (`needs_documents=False`) arama koşmuş olsa da sabit cevap yok."""
+    for steps in ([step("search_documents")], [step("get_document", ok=False)]):
+        assert check(steps) and not check(steps, needs_documents=False)
+
+
 def test_undecided_until_a_document_read_runs():
     """Akış: arama koşmadıysa koruma henüz karar veremez (metin ileti bitene kadar tutulur)."""
     assert undecided(DOC, [], [], attached=False, decided=False)
@@ -72,16 +79,17 @@ class _Library:
         return ("İK",)
 
 
-@pytest.mark.parametrize("steps, collections, expected", [
-    ([], ("c",), "Merhaba!"),                                                   # arama koşmadı: model metni
-    ([step("search_documents")], ("c",), NOT_FOUND_ANSWER),
-    ([step("search_documents", ok=False)], (), NO_COLLECTIONS_ANSWER),
-    ([step("get_document", ok=False)], ("c",), NOT_FOUND_ANSWER),
-    ([step("search_documents"), step("assistant:hukuk")], ("c",), "Merhaba!"),  # alt asistan dayanağı (iki kural bir)
+@pytest.mark.parametrize("steps, collections, needs_documents, expected", [
+    ([], ("c",), True, "Merhaba!"),                                                   # arama koşmadı: model metni
+    ([step("search_documents")], ("c",), True, NOT_FOUND_ANSWER),
+    ([step("search_documents", ok=False)], (), True, NO_COLLECTIONS_ANSWER),
+    ([step("get_document", ok=False)], ("c",), True, NOT_FOUND_ANSWER),
+    ([step("search_documents"), step("assistant:hukuk")], ("c",), True, "Merhaba!"),  # alt asistan dayanağı
+    ([step("search_documents")], ("c",), False, "Merhaba!"),               # AKK: ön kontrol HAYIR, aynı girdi
 ])
-async def test_finish_answer_uses_the_single_rule(steps, collections, expected):
+async def test_finish_answer_uses_the_single_rule(steps, collections, needs_documents, expected):
     caller = CallerKey(key="sk", tenant_id=uuid.uuid4(), alias="a", team_id="t")
     result = await finish_answer(AgentResult(answer="", steps=list(steps)), "Merhaba!", DOC, [], collections,
-                                 attached=False, caller=caller, library=_Library())
+                                 attached=False, caller=caller, library=_Library(), needs_documents=needs_documents)
     assert result.answer == expected
     assert bool(result.not_found) == (expected != "Merhaba!")

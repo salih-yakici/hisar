@@ -1,7 +1,10 @@
 """Arama kipi (RM, docs/07 › Arama kipi): ilk turda doküman araması yapılsın mı. `always` her ilk turda ön arama,
 `auto` hiç (model döngüde araç çağrısıyla karar verir), `routed` kısa bir ön kararla (LangGraph "routing" deseni:
 aynı model, tek kelime EVET / HAYIR). Belirsizlik, zaman aşımı ve geçit hatası aramaya düşer (güvenli yön = bugünkü
-davranış). İçerik loglanmaz; kararın kendisi (`mode`, `search`, `reason`) loglanır ve koşu izine yazılır."""
+davranış). İçerik loglanmaz; kararın kendisi (`mode`, `search`, `reason`) loglanır ve koşu izine yazılır.
+
+Aynı ön karar always kipinde kaynak korumasının ön kontrolüdür (AKK, docs/07 › Kaynaksız cevap): ön arama koşunun tek
+doküman okumasıyken koruma sabit "bulunamadı" verecekse önce sorulur (`needs_documents`). İstem ve kısıtlar aynı."""
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +20,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.domain.assistant import agent_id
+from modules.harness.domain.grounding import DOCUMENT_READS, ungrounded
 from modules.harness.ports import ModelGateway, TenantLimits
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.run_layers import ROUTER_SOURCE, RunState
@@ -67,7 +71,8 @@ def router_messages(name: str, messages: list[dict[str, Any]], keep: int) -> lis
 
 
 class RetrievalRouter:
-    """Kipin yürütmesi tek yerde: motorun ön arama aşaması (`RunPreparation.prefetch`) buradan sorar."""
+    """Kipin yürütmesi tek yerde: motorun ön arama aşaması (`RunPreparation.prefetch`) ve bitişten önceki koruma ön
+    kontrolü (`AgentEngine.run`) aynı örnekten sorar."""
 
     def __init__(self, models: ModelGateway, limits: TenantLimits, model_name: Callable[[str], str]) -> None:
         self._models, self._limits, self._model_name = models, limits, model_name
@@ -82,6 +87,23 @@ class RetrievalRouter:
         decision = await self.decide(r, messages)
         trace_event(r.result, "route", {"search": decision.search, "reason": decision.reason})
         log.info("agent.retrieval_route", extra={"mode": str(mode), "search": decision.search,
+                                                  "reason": decision.reason})
+        return decision.search
+
+    async def needs_documents(self, r: RunState, messages: list[dict[str, Any]]) -> bool:
+        """Kaynak koruması ön kontrolü (AKK): cevabın dokümana dayanması gerekiyor mu. Yalnızca always kipinde, koşunun
+        tek doküman okuması ajanın ön aramasıyken (model kendisi aramadı / okumadı) ve koruma bugünkü koşullarla
+        devreye girecekken sorulur; başka her durumda çağrısız `True`. Yalnızca açık `HAYIR` muaf tutar; `EVET`, zaman
+        aşımı, hata ve anlaşılmayan cevap korumayı bırakır (güvenli yön). Ön arama onay devamı ve kurtarmada koşmaz."""
+        result = r.result
+        if r.assistant.retrieval != RetrievalMode.ALWAYS or not r.prefetched \
+                or sum(step.tool in DOCUMENT_READS for step in result.steps) != 1 \
+                or not ungrounded(r.assistant, result.steps, r.toolbox.sources, attached=r.attached,
+                                  decided=result.decision is not None, needs_documents=True):
+            return True
+        decision = await self.decide(r, messages)
+        trace_event(result, "route", {"search": decision.search, "reason": decision.reason, "phase": "guard"})
+        log.info("agent.grounding_route", extra={"mode": str(r.assistant.retrieval), "search": decision.search,
                                                   "reason": decision.reason})
         return decision.search
 

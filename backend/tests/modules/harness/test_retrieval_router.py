@@ -5,12 +5,13 @@ import asyncio
 import logging
 from dataclasses import replace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
 
 from hisar_core.errors import AppError
 from modules.harness.domain import assistant as assistants
-from modules.harness.domain.agent import AgentResult
+from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import narrowed
 from modules.harness.services.retrieval_router import ROUTER_MAX_TOKENS, ROUTER_MESSAGE_CHARS, RetrievalRouter, parse
@@ -123,3 +124,62 @@ async def test_always_and_auto_never_call_the_model(mode, expected):
 def test_sub_task_assistant_is_auto():
     assert narrowed(ROUTED, None).retrieval == RetrievalMode.AUTO
 
+
+
+# --- AKK adım 3: always kipinde koruma ön kontrolü (`needs_documents`; aynı `decide`) -------------------------------
+ALWAYS = replace(ROUTED, retrieval=RetrievalMode.ALWAYS)
+PREFETCH = Step("search_documents", {"query": "x"}, True, None, empty=True)
+
+
+def guard_state(assistant=ALWAYS, *, prefetched=True, steps=(PREFETCH,), sources=()):
+    """Bitişten önceki koşu durumu: ön arama boş döndü, model araçsız metin yazdı (koruma devreye girecek)."""
+    r = state(assistant)
+    r.prefetched, r.toolbox = prefetched, SimpleNamespace(sources=list(sources))
+    r.result.steps.extend(steps)
+    return r
+
+
+async def test_guard_check_no_exempts_and_is_traced_with_phase():
+    r, gateway = guard_state(), Gateway("HAYIR")
+    assert await router(gateway).needs_documents(r, ASK) is False
+    (body,) = gateway.bodies
+    assert body["max_tokens"] == ROUTER_MAX_TOKENS and "tools" not in body           # aynı ön karar, aynı istem
+    assert r.result.trace == [{"k": "route", "search": False, "reason": "model", "phase": "guard"}]
+    assert r.result.usage["total_tokens"] == 42
+
+
+@pytest.mark.parametrize("gateway, limits, reason", [
+    (Gateway("EVET"), {}, "model"),
+    (Gateway("Bilmiyorum"), {}, "unparsed"),
+    (Gateway(delay=0.05), {"retrieval_router_timeout_s": 0}, "timeout"),
+    (Gateway(error=AppError("budget_exceeded", 429, "bütçe")), {}, "error"),
+])
+async def test_guard_check_keeps_the_guard_unless_a_clear_no(gateway, limits, reason):
+    """(b) `EVET`, anlaşılmayan, zaman aşımı, geçit hatası: koruma kalır (güvenli yön)."""
+    r = guard_state()
+    assert await router(gateway, **limits).needs_documents(r, ASK) is True
+    assert r.result.trace[-1] == {"k": "route", "search": True, "reason": reason, "phase": "guard"}
+
+
+@pytest.mark.parametrize("r", [
+    pytest.param(guard_state(steps=(PREFETCH, Step("search_documents", {}, True, None))), id="model-searched"),  # (c)
+    pytest.param(guard_state(ROUTED), id="routed"),                                                          # (d)
+    pytest.param(guard_state(replace(ROUTED, retrieval=RetrievalMode.AUTO), prefetched=False), id="auto"),   # (d)
+    pytest.param(guard_state(prefetched=False), id="resumed-or-recovered"),                                  # (e)
+    pytest.param(guard_state(sources=["kaynak"]), id="grounded"),
+    pytest.param(guard_state(steps=(PREFETCH, Step("mcp:ik:izin", {}, True, None))), id="anchored"),
+])
+async def test_guard_check_is_not_asked_when_the_guard_would_not_replace(r):
+    gateway = Gateway("HAYIR")
+    assert await router(gateway).needs_documents(r, ASK) is True
+    assert gateway.bodies == [] and r.result.trace == []
+
+
+async def test_guard_check_log_is_contentless_and_separate_from_routing(caplog):
+    """(g) `agent.grounding_route` (mode, search, reason); RM ölçümünün `agent.retrieval_route` logu yazılmaz."""
+    with caplog.at_level(logging.INFO, logger="hisar.agent"):
+        await router(Gateway("HAYIR")).needs_documents(guard_state(), ASK)
+    (rec,) = [r for r in caplog.records if r.msg == "agent.grounding_route"]
+    assert (rec.mode, rec.search, rec.reason) == ("always", False, "model")
+    assert not [r for r in caplog.records if r.msg == "agent.retrieval_route"]
+    assert "izin" not in caplog.text and "HAYIR" not in caplog.text

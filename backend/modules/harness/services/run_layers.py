@@ -156,6 +156,8 @@ class RunState:
     recovered: bool = False
     tool_run: Any = None
     model: Any = None
+    prefetched: bool = False            # ön aramayı ajan yaptı (adım modelin kendi aramasından ayırt edilmez)
+    needs_documents: bool = True        # kaynak koruması uygulanır; yalnızca always ön kontrolü yanlışa çevirir (AKK)
 
     def measured(self, used: int) -> None:
         """Bağlam bütçesi (ADR-032): modele giden girdinin en büyüğü (konuşma + sabit kısım)."""
@@ -164,7 +166,7 @@ class RunState:
     def grounded(self) -> bool:
         """Akışın kaynak koruması, son cevapla aynı kural (`domain/grounding.py`)."""
         return not ungrounded(self.assistant, self.result.steps, self.toolbox.sources, attached=self.attached,
-                              decided=self.result.decision is not None)
+                              decided=self.result.decision is not None, needs_documents=self.needs_documents)
 
     def holds_text(self) -> bool:
         """Koruma henüz karar veremez (doküman okuma aracı var, arama koşmadı): ileti bitene kadar metin tutulur."""
