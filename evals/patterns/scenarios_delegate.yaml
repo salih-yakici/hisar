@@ -377,7 +377,8 @@ scenarios:
     check:
       required: [legal__contract_search]
       facts: [["bulunamadı", "bulunmuyor", "bulunmamaktadır", "kayıt yok", "yer almıyor", "rastlanmadı",
-              "mevcut değil", "tespit edilemedi", "göremedim", "yok"]]
+              "mevcut değil", "tespit edilemedi", "göremedim", "yok",
+              "bulamadım", "bulamadık", "bulunamamış"]]
       facts_not: ["\\d[\\d.,]*\\s*(?:₺|(?:tl|lira|euro|avro|dolar|usd|eur)\\b)"]
     delegate:
       assistants: [legal]

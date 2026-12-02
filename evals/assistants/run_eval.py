@@ -5,9 +5,12 @@
 
     cd infra && make eval-setup s=<kurum> t=hr-policy          # anahtarı bir kez gösterir → infra/.env EVAL_API_KEY
     cd infra && make eval-assistant t=hr-policy [n=5]          # n: ilk n senaryo (hızlı deneme)
-    # kip etiketi (RM K7); make dışında içe aktarma yolu PYTHONPATH'le (infra/Makefile EVAL_PY):
-    cd ../backend && PYTHONPATH=.:../evals uv run python ../evals/assistants/run_eval.py hr-policy --mode routed
     cd infra && make eval-setup s=<kurum> t=hr-policy rm=1     # kurulumu sil
+
+Arama kipi elle verilmez (AKK K8, K9): betik başta asistanın yayındaki sürümünün kipini okur —
+`<EVAL_COMPOSE> exec -T portal-api python -m apps.ops_api.cli eval-mode <şablon>`, anahtar stdin'den (komut satırında,
+ortamda ya da logda sır yok, §7.4; emsal `evals/voice_outcome/run_outcome.py`). `EVAL_COMPOSE`'u `make eval-assistant`
+verir; yoksa betik açık hatayla durur.
 
 Harcama kurumun takımına yazılır (müşterinin gördüğü gibi).
 """
@@ -16,8 +19,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import re
+import shlex
+import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -30,16 +36,36 @@ from experiments import env
 
 HERE = Path(__file__).resolve().parent
 REPORTS = HERE.parent / "reports"
+INFRA = HERE.parents[1] / "infra"                          # EVAL_COMPOSE göreli yolları (compose.yml, .env)
 # Türkçe olumsuzluk çekimleri (2026-10-04 koşusunda "bulunmamaktadır", "bahsedilmemektedir" kaçırılmıştı)
 REFUSAL = ("bulunamadı", "bulamadım", "bulunmamaktadır", "bulunmuyor", "yer almıyor", "yer almamaktadır",
            "düzenlenmemiş", "bilgi yok", "belirtilmemiş", "belirtilmemektedir", "bahsedilmemiş",
            "bahsedilmemektedir", "geçmiyor", "geçmemektedir", "içermiyor", "içermemektedir", "mevcut değil")
 DOCUMENT_READS = ("search_documents", "get_document")      # "arama koştu" (RM K6)
 SEARCH_KINDS = ("fact", "calc", "refuse")                  # aramadan cevap kusur
-MODES = ("auto", "routed", "always")                       # asistanın arama kipi (portalda seçilir, RM K7)
-DEFAULT_MODE = "always"            # etiket yoksa (TL 2026-11-24: "Etiket yoksa always say"; varsayılan kip, K4)
-NO_LABEL_WARNING = "kip etiketi yok; always sayıldı — routed ölçerken --mode verin"
+MODES = ("auto", "routed", "always")                       # asistanın arama kipi (yayındaki sürümden, AKK K8)
 
+
+
+# --- ölçülen kip (AKK K8, K9) ---
+
+def parse_mode(returncode: int, stdout: str, stderr: str) -> str:
+    """`eval-mode` çıktısı → kip; hata ya da beklenmeyen çıktı açık hatayla durur (tahmin yok, etiketsiz koşu yok).
+    CLI anahtarı hiçbir çıktıya yazmaz; burada yalnızca onun stderr'i aktarılır."""
+    if returncode != 0:
+        raise SystemExit(f"eval-mode hata verdi (çıkış {returncode}): {stderr.strip()[-2000:]}")
+    mode = stdout.strip().splitlines()[-1] if stdout.strip() else ""
+    if mode not in MODES:
+        raise SystemExit(f"eval-mode beklenmeyen çıktı: {mode!r} (beklenen {', '.join(MODES)})")
+    return mode
+
+
+def read_mode(compose: str, template: str, key: str,
+              run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run) -> str:
+    """Asistanın yayındaki sürümünün arama kipi: ops CLI portal-api konteynerinde, anahtar stdin'den."""
+    proc = run([*shlex.split(compose), "exec", "-T", "portal-api", "python", "-m", "apps.ops_api.cli", "eval-mode",
+                template], cwd=INFRA, input=key, capture_output=True, text=True, check=False)
+    return parse_mode(proc.returncode, proc.stdout, proc.stderr)
 
 
 # --- puanlama (saf) ---
@@ -114,10 +140,7 @@ async def ask(http: httpx.AsyncClient, model: str, question: str) -> dict:
             "not_found": "not_found" in meta}
 
 
-def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode: str | None = None,
-            ) -> tuple[str, dict]:
-    labelled = mode is not None
-    mode = mode or DEFAULT_MODE
+def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode: str) -> tuple[str, dict]:
     knowledge = [r for r in results if r["kind"] != "chat"]     # genel başarı sohbetsiz: always'te sohbet arar
     n = len(knowledge)
     passed = sum(r["passed"] for r in knowledge)
@@ -137,12 +160,12 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
         "refusal": round(sum(bool(r["refused"]) for r in refuse) / len(refuse), 3) if refuse else None,
         "chat": round(sum(r["passed"] for r in chat) / len(chat), 3) if chat else None,
         "unsearched": f"{sum(not r['searched'] for r in grounded)}/{len(grounded)}",
-        "mode": mode, "mode_labelled": labelled,
+        "mode": mode,
         "calculate_used": f"{sum(r['used_calculate'] for r in calc)}/{len(calc)}",
         "avg_seconds": round(sum(r["seconds"] for r in results) / len(results), 1) if results else 0,
     }
     full = len(results) == len(spec["scenarios"])
-    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed): always her ilk turda arar; etiket yoksa always
+    # Sohbet kapısı yalnızca ön kararı olan kipte (auto, routed): always her ilk turda arar
     chat_gate = mode != "always" and summary["chat"] is not None
     summary["verified"] = bool(full and summary["score"] >= spec["pass_threshold"]
                                and (summary["refusal"] or 0) >= spec["refuse_threshold"]
@@ -151,9 +174,8 @@ def _report(template: str, results: list[dict], spec: dict, elapsed: float, mode
     lines = [
         f"# Değerlendirme: {template} — {summary['date']}", "",
         f"Yol: genel API (`/v1/chat/completions`, çalışan yığın; asistan `eval-{template}`, derlem "
-        f"`evals/search/corpus`). Arama kipi: {mode} (asistanın portaldaki ayarı). "
+        f"`evals/search/corpus`). Arama kipi: {mode} (asistanın yayındaki sürümü). "
         f"Süre: {elapsed / 60:.1f} dk.", "",
-        *([] if labelled else [f"**Uyarı: {NO_LABEL_WARNING}.**", ""]),
         "| Ölçüt | Değer | Eşik |", "|---|---|---|",
         f"| Genel başarı (sohbet hariç) | **{passed}/{n} ({summary['score']:.0%})** | "
         f"≥ {spec['pass_threshold']:.0%} |",
@@ -188,13 +210,15 @@ async def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("template")
     ap.add_argument("-n", type=int, default=0, help="yalnızca ilk n senaryo")
-    ap.add_argument("--mode", choices=MODES, help="asistanın arama kipi (etiket; kip portalda seçilir; yoksa always)")
     args = ap.parse_args()
     spec = yaml.safe_load((HERE / f"{args.template}.yaml").read_text(encoding="utf-8"))
     key = env("EVAL_API_KEY")
-    if not key:
-        print("EVAL_API_KEY gerekli (make eval-setup; infra/.env)", file=sys.stderr)
+    compose = env("EVAL_COMPOSE")
+    if not key or not compose:
+        print("EVAL_API_KEY (make eval-setup; infra/.env) ve EVAL_COMPOSE (make eval-assistant verir) gerekli",
+              file=sys.stderr)
         return 2
+    mode = read_mode(compose, args.template, key)
     base = env("EVAL_API_URL") or f"http://{env('API_HOST', 'api.localhost')}:{env('PROXY_PORT', '8088')}"
     model, items = f"assistant:eval-{args.template}", _items(spec, args.n)
     count = iter(range(1, len(items) + 1))
@@ -220,7 +244,7 @@ async def main() -> int:
 
     started = time.perf_counter()
     done, url = await experiments.run(f"hisar-eval/assistant/{args.template}", f"Asistan şablonu: {args.template}",
-                                 experiments.run_name("-".join(filter(None, (args.template, args.mode)))), items,
+                                 experiments.run_name(f"{args.template}-{mode}"), items,
                                  task, [evaluate], progress)
     results = []
     for r in done:
@@ -230,10 +254,10 @@ async def main() -> int:
                         "cite_ok": sc.cite_ok, "used_calculate": sc.used_calculate, "searched": sc.searched,
                         "refused": sc.refused,
                         "notes": sc.notes, "seconds": out["seconds"]})
-    report, summary = _report(args.template, results, spec, time.perf_counter() - started, args.mode)
+    report, summary = _report(args.template, results, spec, time.perf_counter() - started, mode)
     REPORTS.mkdir(exist_ok=True)
     partial = "" if len(items) == len(spec["scenarios"]) else f"-ilk{len(items)}"
-    stem = f"{summary['date']}-{args.template}{partial}" + (f"-{args.mode}" if args.mode else "")
+    stem = f"{summary['date']}-{args.template}{partial}-{mode}"
     (REPORTS / f"{stem}.md").write_text(report, encoding="utf-8")
     print("\n" + report)
     print(f"Rapor: evals/reports/{stem}.md" + (f"\nLangfuse: {url}" if url else ""))

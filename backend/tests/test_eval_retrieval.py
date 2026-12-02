@@ -5,6 +5,7 @@ Betikler dosya yolundan benzersiz adla yüklenir; sys.path'e yalnızca `evals/` 
 `assistants.` paket adlarıyla import eder): çıplak `run_eval` adı kirlenmez, testler sıraya bağlı kalmaz."""
 import importlib.util
 import logging
+import subprocess
 import sys
 from pathlib import Path
 
@@ -308,15 +309,43 @@ def test_hr_policy_refusal_rate_counts_refusals_not_search():
     assert not gated["verified"]                                          # routed'da sohbet kapısı geçerli
 
 
-def test_hr_policy_without_mode_label_counts_as_always_and_warns():
-    """TL 2026-11-24 ("Etiket yoksa always say"): etiket yoksa kip always, sohbet kapısı kapalı, uyarı satırı."""
+def test_hr_policy_report_requires_the_mode():
+    """AKK K8: kip etiketi yok, varsayılan yok — `_report` kipsiz çağrılamaz; rapor okunan kipi yazar."""
     spec = {"scenarios": [{}] * 3, "pass_threshold": 0.5, "refuse_threshold": 0.5, "chat_threshold": 1.0}
     results = [_result("fact"), _result("refuse", refused=True), _result("chat", passed=False, searched=True)]
-    text, summary = product._report("hr-policy", results, spec, 1.0)
-    assert summary["mode"] == "always" and not summary["mode_labelled"] and summary["verified"]
-    assert product.NO_LABEL_WARNING in text and "(bilgi: always her ilk turda arar)" in text
-    labelled, _ = product._report("hr-policy", results, spec, 1.0, "always")
-    assert product.NO_LABEL_WARNING not in labelled
+    with pytest.raises(TypeError):
+        product._report("hr-policy", results, spec, 1.0)
+    text, summary = product._report("hr-policy", results, spec, 1.0, "auto")
+    assert summary["mode"] == "auto" and "mode_labelled" not in summary and "Arama kipi: auto" in text
+    assert not hasattr(product, "DEFAULT_MODE") and not hasattr(product, "NO_LABEL_WARNING")
+
+
+def test_hr_policy_mode_is_read_from_eval_mode_with_the_key_on_stdin():
+    """AKK K9: kip ops CLI `eval-mode`'dan (portal-api konteynerinde); anahtar komut satırında değil, stdin'de."""
+    calls = []
+
+    def run(cmd, **kw):
+        calls.append((cmd, kw))
+        return subprocess.CompletedProcess(cmd, 0, "routed\n", "")
+
+    assert product.read_mode("docker compose --env-file .env -f compose.yml", "hr-policy", "sk-gizli", run) == "routed"
+    cmd, kw = calls[0]
+    assert cmd == ["docker", "compose", "--env-file", ".env", "-f", "compose.yml", "exec", "-T", "portal-api",
+                   "python", "-m", "apps.ops_api.cli", "eval-mode", "hr-policy"]
+    assert kw["input"] == "sk-gizli" and kw["cwd"] == product.INFRA and "sk-gizli" not in " ".join(cmd)
+
+
+@pytest.mark.parametrize(("code", "out", "err", "why"), [
+    (1, "", "HATA [invalid_api_key]: Geçersiz anahtar", "invalid_api_key"),
+    (1, "", "HATA [assistant_not_published]: eval-hr-policy yayında değil; make eval-setup", "yayında değil"),
+    (0, "", "", "beklenmeyen çıktı"),
+    (0, "taslak\n", "", "beklenmeyen çıktı"),
+])
+def test_hr_policy_eval_mode_failure_stops_without_a_guess(code, out, err, why):
+    """Hata ya da tanınmayan çıktıda koşu başlamaz (etiketsiz always sayımı yok)."""
+    with pytest.raises(SystemExit, match=why):
+        product.parse_mode(code, out, err)
+    assert product.parse_mode(0, "uyarı satırı\nalways\n", "") == "always"
 
 
 async def test_engine_error_stops_the_scenario_at_that_turn(monkeypatch):
