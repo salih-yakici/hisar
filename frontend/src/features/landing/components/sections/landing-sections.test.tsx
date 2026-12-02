@@ -1,6 +1,9 @@
 import { render, screen, within } from "@testing-library/react"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
+import { TASK_LEVELS } from "@/lib/task-levels"
+
+import { AgentsSection } from "./agents-section"
 import { SecuritySection } from "./security-section"
 import { ServicesSection } from "./services-sections"
 import { SolutionsSection } from "./solutions-section"
@@ -86,5 +89,61 @@ describe("karşılama: çerçeve katmanı kartı (CK)", () => {
     const edge = (side: string) => within(viz.querySelector(`.lp-frame-badges.${side}`) as HTMLElement)
     for (const c of ["Kimlik", "Kota", "Maliyet", "Denetim kaydı"]) expect(edge("top").getByText(c)).toBeInTheDocument()
     for (const c of ["KVKK", "Guardrail", "Gözlem"]) expect(edge("bottom").getByText(c)).toBeInTheDocument()
+  })
+})
+
+describe("karşılama: Agent Harness (KH)", () => {
+  it("h2'ye bağlı bölüm; şema okuma sırasında, Studio dört adım, iz beş satır, kademeler üründen, dört şablon", () => {
+    const { container } = render(<AgentsSection />)
+    const section = container.querySelector("section#agents")
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: "Agent'ınızı kurun, sistemlerinize bağlayın, güvenle çalıştırın.",
+    })
+    expect(section?.getAttribute("aria-labelledby")).toBe(heading.id)
+    const items = (list: HTMLElement) => within(list).getAllByRole("listitem")
+
+    const triggers = screen.getByRole("list", { name: "Tetikleyici" })
+    expect(items(triggers).map((li) => li.querySelector(".font-medium")?.textContent)).toEqual([
+      "Sohbet",
+      "API",
+      "Zamanlanmış",
+      "Olay",
+    ])
+    const tools = screen.getByRole("list", { name: "Araçlar ve bağlantılar" })
+    expect(items(tools).map((li) => li.querySelector(".font-medium")?.textContent)).toEqual([
+      "MCP sunucuları",
+      "REST API",
+      "Doküman arama",
+      "Kod sandbox'ı",
+      "Tarayıcı oturumu",
+      "Alt asistanlar",
+    ])
+
+    const studio = screen.getByRole("heading", { level: 3, name: "Agent Studio" }).parentElement?.nextElementSibling
+    expect(items(studio as HTMLElement).map((li) => li.querySelector(".text-lg")?.textContent)).toEqual([
+      "Kur",
+      "Dene",
+      "Ölç",
+      "Yayınla",
+    ])
+
+    const traceCard = screen.getByRole("heading", { level: 3, name: "Her adım koşu izinde" }).closest(".lp-ah-panel")
+    expect(within(traceCard as HTMLElement).getByText("Örnek koşu")).toBeInTheDocument()
+    expect(items(within(traceCard as HTMLElement).getByRole("list"))).toHaveLength(5)
+
+    const levelCard = screen
+      .getByRole("heading", { level: 3, name: "Otonom görevler, kademe kademe" })
+      .closest(".lp-ah-panel")
+    expect([...(levelCard as HTMLElement).querySelectorAll(".lp-ah-level")].map((el) => el.textContent)).toEqual(
+      Object.values(TASK_LEVELS)
+    )
+
+    const templates = screen.getByRole("heading", { level: 3, name: "Hazır asistan şablonları" }).nextElementSibling
+    expect(items(templates as HTMLElement)).toHaveLength(4)
+    expect(within(section as HTMLElement).queryByText("Yakında")).toBeNull()
+
+    expect(container.querySelector("svg[viewBox='0 0 100 100']")).toHaveAttribute("aria-hidden", "true")
+    expect(screen.queryByRole("figure")).toBeNull()
   })
 })

@@ -1,0 +1,213 @@
+/* Karşılama › Agent Harness (KH; ADR-090 Ek 4 / Ek 5 paleti). Yalnızca agents-section.tsx'ten yüklenir.
+   Kart zemini paletteki değişkenlerde yok (`--lp-node` #062634 başka ton): bölüme özgü tek değişken `--lp-ah-surface`.
+   Akan sinyal (.lp-flow) ve kapı nabzı (.lp-pulse) azaltılmış harekette index.css'teki genel kuralla durur. */
+@layer components {
+  .lp-ah {
+    --lp-ah-surface: #0e1a3c;
+  }
+
+  /* Şema kabı */
+  .lp-ah-flow {
+    border-radius: 28px;
+    border: 1px solid rgb(240 246 255 / 0.12);
+    background:
+      radial-gradient(520px 360px at 46% 46%, rgb(123 47 247 / 0.16), transparent 70%), rgb(255 255 255 / 0.025);
+    overflow: hidden;
+  }
+  /* Opak kart: çizgi uçları altında kalır */
+  .lp-ah-card {
+    border-radius: 16px;
+    border: 1px solid rgb(240 246 255 / 0.14);
+    background: var(--lp-ah-surface);
+  }
+  .lp-ah-ico {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--iris-1);
+    background: rgb(8 209 209 / 0.12);
+  }
+  .lp-ah-ico.lime {
+    color: var(--iris);
+    background: rgb(198 255 58 / 0.1);
+  }
+
+  /* Agent çekirdeği ve guardrail halkası (CSS dairesi: piksel yarıçap, her genişlikte çember) */
+  .lp-ah-core {
+    /* konum yalnızca ≥1280 px'te (absolute); dikey akışta static kalmalı, yoksa left / top kaydırır */
+    z-index: 1;
+    border-radius: 40px;
+    border: 1px solid rgb(8 209 209 / 0.5);
+    background: radial-gradient(circle at 50% 30%, #1a2456, var(--lp-ah-surface));
+    box-shadow:
+      0 0 60px -10px rgb(123 47 247 / 0.6),
+      0 0 30px -12px rgb(8 209 209 / 0.6);
+  }
+  .lp-ah-ring {
+    border-radius: 50%;
+    border: 1.5px dashed rgb(8 209 209 / 0.45);
+    box-shadow:
+      0 0 0 9px rgb(8 209 209 / 0.12),
+      inset 0 0 0 9px rgb(8 209 209 / 0.12);
+    pointer-events: none;
+  }
+  .lp-ah-badge {
+    /* konum yalnızca ≥1280 px'te (absolute); dikey akışta static kalmalı, yoksa left / top kaydırır */
+    z-index: 1;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgb(240 246 255 / 0.16);
+    background: #0b1736;
+    font-size: 12px;
+    color: var(--lp-ink-5);
+  }
+  .lp-ah-badge.main {
+    padding: 7px 14px;
+    border-color: rgb(8 209 209 / 0.5);
+    font-size: 13px;
+    color: var(--lp-ink-1);
+  }
+  .lp-ah-chip {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid rgb(240 246 255 / 0.1);
+    background: rgb(240 246 255 / 0.06);
+    font-size: 12.5px;
+  }
+
+  /* Onay kapısı: dikey akışta yatay şerit, geniş ekranda dikey kapı (opak; çizgi ortasından geçer) */
+  .lp-ah-gatebar {
+    border-radius: 16px;
+    border: 1px solid rgb(198 255 58 / 0.45);
+    background: linear-gradient(90deg, rgb(198 255 58 / 0.06), rgb(8 209 209 / 0.06));
+  }
+  .lp-ah-gate-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1.5px solid var(--iris);
+    background: #0b1736;
+    color: var(--iris);
+  }
+  @media (min-width: 80rem) {
+    .lp-ah-gate {
+      border-radius: 28px;
+      border: 1px solid rgb(198 255 58 / 0.45);
+      background: linear-gradient(180deg, rgb(198 255 58 / 0.06), rgb(8 209 209 / 0.06)), var(--lp-ah-surface);
+    }
+  }
+
+  /* Dikey akışta öğeler arası kısa kesikli bağlayıcı */
+  .lp-ah-link {
+    width: 0;
+    height: 24px;
+    border-left: 1.5px dashed rgb(8 209 209 / 0.45);
+  }
+
+  /* Başlık yanındaki API girişi */
+  .lp-ah-code {
+    padding: 10px 16px;
+    border-radius: 12px;
+    border: 1px solid rgb(240 246 255 / 0.14);
+    background: rgb(6 24 39 / 0.6);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 14px;
+    color: var(--lp-ink-1);
+  }
+
+  /* Studio şeridi, koşu izi ve kademe kartları */
+  .lp-ah-panel {
+    border-radius: 22px;
+    border: 1px solid rgb(240 246 255 / 0.12);
+    background: rgb(255 255 255 / 0.03);
+  }
+  .lp-ah-step + .lp-ah-step {
+    border-top: 1px solid rgb(240 246 255 / 0.08);
+  }
+  @media (min-width: 40rem) {
+    .lp-ah-step:nth-child(2) {
+      border-top: 0;
+    }
+    .lp-ah-step:nth-child(even) {
+      border-left: 1px solid rgb(240 246 255 / 0.08);
+    }
+  }
+  @media (min-width: 64rem) {
+    .lp-ah-step + .lp-ah-step {
+      border-top: 0;
+      border-left: 1px solid rgb(240 246 255 / 0.08);
+    }
+  }
+  .lp-ah-step-arrow {
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    border: 1px solid rgb(8 209 209 / 0.45);
+    background: #0b1736;
+    color: var(--iris-1);
+  }
+  .lp-ah-sample {
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid rgb(240 246 255 / 0.16);
+    font-size: 11.5px;
+    color: var(--lp-ink-4);
+    white-space: nowrap;
+  }
+  .lp-ah-trace {
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: rgb(240 246 255 / 0.04);
+  }
+  .lp-ah-trace.write {
+    border-color: rgb(198 255 58 / 0.25);
+    background: rgb(198 255 58 / 0.06);
+  }
+  .lp-ah-trace.write .lp-ah-detail {
+    color: #e4ffa8;
+  }
+  .lp-ah-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .lp-ah-dot.label {
+    background: var(--lp-label);
+  }
+  .lp-ah-dot.teal {
+    background: var(--iris-1);
+  }
+  .lp-ah-dot.lime {
+    background: var(--iris);
+  }
+  .lp-ah-dot.ink {
+    background: var(--lp-ink-1);
+  }
+  /* Kademe çubukları: üst kademe daha dolu, son kademe turkuaz kenarlı */
+  .lp-ah-level {
+    box-sizing: border-box;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: rgb(8 209 209 / 0.08);
+  }
+  li:nth-child(2) > .lp-ah-level {
+    background: rgb(8 209 209 / 0.12);
+  }
+  li:nth-child(3) > .lp-ah-level {
+    background: rgb(8 209 209 / 0.17);
+  }
+  li:nth-child(4) > .lp-ah-level {
+    background: rgb(8 209 209 / 0.23);
+  }
+  li:nth-child(5) > .lp-ah-level {
+    border-color: rgb(8 209 209 / 0.5);
+    background: rgb(8 209 209 / 0.3);
+  }
+}

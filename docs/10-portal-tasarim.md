@@ -152,7 +152,8 @@ Oturum aç; Başla) ve alt bilgisi (Powered by Bulutpark).
     cevabı, kaynak işaretli RAG, agent grafiği, ses dalgası; çerçeve katmanı: servisleri saran turkuaz çerçeve, kenarda dolaşan ışık ve kenara oturan yetenek rozetleri, ≥1024 px görsel solda metin sağda); yol haritası kayan şeritte ("Yakında").
   - **Model Hub:** kullanım şekilleri (paylaşımlı, ayrılmış — yakında, kurum içi — talep üzerine), frontier notu;
     altı katmanın animasyonlu yığını (silikon → agent'lar; levhalar sırayla iner, ışık alttan tarar, Model Hub parlak).
-  - **Agent'lar:** tetikleyici → agent → onay → İK / ERP / Jira akış şeması (masaüstü), üç özellik, şablon kartları.
+  - **Agent'lar:** tetikleyiciler → guardrail halkalı agent → onay kapısı → altı araç akış şeması (≥1280 px; altında
+    dikey akış), Agent Studio şeridi, koşu izi ve kademe kartları, dört şablon.
     İş planına ait kaldıraç adımları sayfada yok (TL 2026-11-12).
   - **Araç kataloğu** karşılıklı kayan şeritlerde (kademe başına), fiyat notu altta → **kod örneği** (penceresi ve
     akan, kaynak numaralı cevap balonu; yerelde de üretim adresi) → **marketplace** sektör kartları ("Yakında"; sektör

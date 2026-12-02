@@ -108,27 +108,6 @@ export const MODEL_MODES: (Availability & { title: string; body: string })[] = [
   { title: k("Kurum içi"), body: k("Kurum GPU'yu alır, Fabreon'u biz kurar ve işletiriz."), onRequest: true },
 ]
 
-export const TEMPLATES: (Availability & { dept: string; name: string })[] = [
-  { dept: k("Hukuk"), name: k("Sözleşme inceleme") },
-  { dept: k("İnsan kaynakları"), name: k("İzin ve politika asistanı") },
-  { dept: k("Finans"), name: k("Masraf ve fatura kontrolü"), soon: true },
-  { dept: "IT", name: k("Yardım masası"), soon: true },
-]
-export const AGENT_POINTS = [
-  {
-    title: k("Agent tasarım platformu"),
-    body: k("Kurum agent'ını kendisi kurar: araçlara bağlar, yetki ve onayı yönetir, her adım kayda geçer."),
-  },
-  {
-    title: k("Sistemlerine bağlan"),
-    body: k("MCP ve REST ile İK, ERP, Jira; okuma serbest, yazma işlemleri onaylı ve kurallı."),
-  },
-  {
-    title: k("Otonom görevler"),
-    body: k("Zamanlanmış ya da olayla tetiklenen işler; güven kazandıkça kademe kademe kendisi yapar."),
-  },
-]
-
 export const CATALOG: { tier: string; note: string; groups: { title: string; tools: string }[] }[] = [
   {
     tier: k("Yoğun kullanım"),
