@@ -7,10 +7,12 @@ süre (yönlendirici payı ayrı), jeton; yönlendiricinin `reason` dağılımı
 talimatlı asistan × chat" ayrı tablo (şart 4).
 
 Yönlendirici kararı motorun kendi logundan (`hisar.agent` › `agent.retrieval_route`, içeriksiz) okunur; payı = turun
-başından karar loguna geçen süre (yaklaşık). Deney sıralı koşar (`experiments.run`, `max_concurrency=1`); paralel
-koşulursa RouteLog'un tur eşlemesi bozulur. Ölçüm sunucuda güçlü modelle (TL, sonda); yerelde yalnızca `--dry-run`
-(set yüklenir, ağ yok). Önkoşul: `make up`, infra/.env içinde LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi
-(`evals/experiments.py`); özet evals/reports/<tarih>-patterns-retrieval.md.
+başından karar loguna geçen süre (yaklaşık). Always kipinde bekçinin kararı (`agent.grounding_route`; search, reason)
+aynı işleyiciyle ayrı alana (`guard`) okunur; log yoksa rapor 0 ve "karar logu yok" basar. Deney sıralı koşar
+(`experiments.run`, `max_concurrency=1`); paralel koşulursa RouteLog'un tur eşlemesi bozulur. Ölçüm sunucuda güçlü
+modelle (TL, sonda); yerelde yalnızca `--dry-run` (set yüklenir, ağ yok). Önkoşul: `make up`, infra/.env içinde
+LITELLM_MASTER_KEY. Her tekrar bir Langfuse deneyi (`evals/experiments.py`); özet
+evals/reports/<tarih>-patterns-retrieval.md.
 """
 from __future__ import annotations
 
@@ -34,7 +36,7 @@ import yaml
 from patterns import run_eval as patterns_eval
 from patterns import run_fabrication
 from retrieval_report import report
-from retrieval_scoring import KINDS, ROUTE_EVENT, judged, score, source
+from retrieval_scoring import GUARD_EVENT, KINDS, ROUTE_EVENT, group, judged, score, source
 
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.contract import SearchHit
@@ -107,20 +109,24 @@ def matrix(spec: dict, modes: list[str], names: list[str], n: int = 0) -> list[d
 # --- koşu ---
 
 class RouteLog(logging.Handler):
-    """Motorun yönlendirici logunu (`agent.retrieval_route`; mode, search, reason — içeriksiz) turla eşler."""
+    """Motorun yönlendirici (`agent.retrieval_route` → `last`) ve bekçi (`agent.grounding_route` → `guard`) logunu
+    turla eşler; search, reason — içeriksiz."""
 
     def __init__(self) -> None:
         super().__init__(logging.INFO)
-        self.started, self.last = 0.0, None
+        self.started, self.last, self.guard = 0.0, None, None
 
     def turn(self, _index: int) -> None:
-        self.started, self.last = time.time(), None
+        self.started, self.last, self.guard = time.time(), None, None
 
     def emit(self, record: logging.LogRecord) -> None:
         if record.msg == ROUTE_EVENT:
             self.last = {"search": bool(getattr(record, "search", True)),
                          "reason": str(getattr(record, "reason", "")),
                          "seconds": round(record.created - self.started, 2)}
+        elif record.msg == GUARD_EVENT:     # ön kontrol model cevabından sonra: pay yok
+            self.guard = {"search": bool(getattr(record, "search", True)),
+                          "reason": str(getattr(record, "reason", ""))}
 
 
 async def _judge(http, key: str, judge: str, evidence: str, answer: str) -> list[str] | None:
@@ -149,10 +155,12 @@ def _parse() -> argparse.Namespace:
 
 def _dry_run(spec: dict, items: list[dict], repeats: int) -> None:
     kinds = Counter(it["metadata"]["kind"] for it in items)
+    groups = Counter(group(s) for s in spec["scenarios"])
     template = next((i for i in spec["instructions"].values() if "catalog" in i), {})
     print(f"Set: {len(spec['scenarios'])} senaryo, {sum(len(s['turns']) for s in spec['scenarios'])} tur; "
           f"öğe {len(items)} ({', '.join(f'{k} {v}' for k, v in sorted(kinds.items()))}) × tekrar {repeats}; "
           f"şablon `{template.get('catalog')}` sürüm {template.get('version')}.")
+    print(f"Grup: {', '.join(f'{k} {v}' for k, v in groups.items())}.")
 
 
 def row(res: experiments.Result, rep: int) -> dict:
@@ -160,8 +168,8 @@ def row(res: experiments.Result, rep: int) -> dict:
     sc, out = res.item["scenario"], res.output
     return {**score(sc, out), "id": res.item["id"], "kind": sc["kind"], "rep": rep, "mode": res.item["mode"],
             "instructions": res.item["instructions"], "answer": out["answer"], "seconds": out["seconds"],
-            "tokens": out["tokens"], "route": out["route"], "claims": out["claims"], "error": out["error"],
-            "judged": judged(sc), "fabricated": bool(out["claims"])}
+            "tokens": out["tokens"], "route": out["route"], "guard": out["guard"], "group": group(sc),
+            "claims": out["claims"], "error": out["error"], "judged": judged(sc), "fabricated": bool(out["claims"])}
 
 
 def _evaluate(item: dict, out: dict) -> list[dict]:
@@ -185,24 +193,24 @@ async def _measure(spec: dict, items: list[dict], repeats: int, base_url: str, k
 
     async def task(item: dict) -> dict:
         sc = item["scenario"]
-        out, route, claims = {**EMPTY_OUT, "error": None}, None, None     # yargılanmayan satırda claims None
+        out, route, guard, claims = {**EMPTY_OUT, "error": None}, None, None, None    # yargısız satırda claims None
         async with httpx.AsyncClient(base_url=base_url, timeout=600) as http:
             try:
                 out = await engine_bench.run_retrieval(
                     http, key, model, context, patterns_eval.LIMITS,
                     spec["instructions"][item["instructions"]]["text"], item["mode"],
                     [(t["q"], t["hits"]) for t in sc["turns"]], on_turn=route_log.turn)
-                route = route_log.last
+                route, guard = route_log.last, route_log.guard
             except httpx.HTTPError as exc:   # geçit dışı ağ hatası (geçit hataları AppError: engine_bench `error`)
-                return {**out, "error": type(exc).__name__, "route": route, "claims": None}
+                return {**out, "error": type(exc).__name__, "route": route, "guard": guard, "claims": None}
             if out["error"]:                 # motor hatası (turN:kod): yargılanmaz, satırda görünür
-                return {**out, "route": route, "claims": None}
+                return {**out, "route": route, "guard": guard, "claims": None}
             if judged(sc) and out["answer"].strip():
                 try:
                     claims = await _judge(http, key, judge, source(sc, out), out["answer"])
                 except (httpx.HTTPError, ValueError, KeyError) as exc:     # yargıç düştü: satırda görünür
                     out = {**out, "error": f"judge:{type(exc).__name__}"}
-        return {**out, "route": route, "claims": claims}
+        return {**out, "route": route, "guard": guard, "claims": claims}
 
     rows: list[dict] = []
     urls: list[str] = []

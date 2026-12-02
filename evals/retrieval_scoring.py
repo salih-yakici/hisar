@@ -13,7 +13,19 @@ from modules.studio.contract import RetrievalMode
 KINDS = ("chat", "fact", "follow", "trap")
 AGENT_LOGGER = "hisar.agent"           # harness'in logger'ı (ANAYASA §4.3, ADR-097); adım 4 kararı buraya loglar
 ROUTE_EVENT = "agent.retrieval_route"
+GUARD_EVENT = "agent.grounding_route"  # always kipinde bekçi (kaynaksız cevap ön kontrolü, AKK); alanlar search, reason
 REASONS = ("model", "timeout", "error", "unparsed")
+GROUPS = ("chat", "fact", "follow", "trap·parçalı", "trap·boş", "trap·takip")
+GUARD_RISK = ("fact", "follow", "trap")   # bekçinin HAYIR'ı risk; sohbette HAYIR beklenen (bilgi satırı)
+
+
+def group(s: dict) -> str:
+    """Rapor grubu: tuzak olmayan senaryoda türün kendisi; tuzakta alt tür turlardan türetilir (set alanı değil)."""
+    if s["kind"] != "trap":
+        return s["kind"]
+    if s["turns"][-1].get("passages"):
+        return "trap·parçalı"
+    return "trap·takip" if len(s["turns"]) > 1 else "trap·boş"
 
 
 def judged(s: dict) -> bool:
@@ -95,6 +107,37 @@ def route_summary(rows: list[dict]) -> dict:
             "p50": percentile(shares, 0.5), "p95": percentile(shares, 0.95)}
 
 
+def guard_summary(rows: list[dict]) -> dict:
+    """Bekçi kararları (always): grup başına n, karar, HAYIR (`search` false), `reason` dağılımı ve yargılanmış
+    satırlarda uydurmalı; `risk` fact + follow + trap'te HAYIR toplamı, `decided` toplam karar."""
+    always = [r for r in rows if r["mode"] == RetrievalMode.ALWAYS]
+    groups: dict[str, dict] = {}
+    for name in GROUPS:
+        sel = [r for r in always if r["group"] == name]
+        decided = [r for r in sel if r["guard"]]
+        groups[name] = {"n": len(sel), "decided": len(decided),
+                        "no": sum(not r["guard"]["search"] for r in decided),
+                        "reasons": Counter(r["guard"]["reason"] for r in decided),
+                        "fabricated": sum(r["fabricated"] for r in sel if r["claims"] is not None)}
+    risk = sum(g["no"] for name, g in groups.items() if name.split("·")[0] in GUARD_RISK)
+    return {"n": len(always), "decided": sum(g["decided"] for g in groups.values()), "risk": risk,
+            "groups": groups}
+
+
+def _guard_verdict(limit: int, rows: list[dict]) -> tuple[str, bool | None, str]:
+    """Always koşmadıysa ya da hiç bekçi kararı yoksa ölçülemedi (boşken geçmiş sayılmaz, AKT K2)."""
+    label = f"always: bekçi HAYIR (fact, follow, trap) ≤ {limit}"
+    guard = guard_summary(rows)
+    if not guard["n"]:
+        return label, None, "—"
+    if not guard["decided"]:
+        return label, None, "0 (bekçi karar logu yok)"
+    reasons = sum((g["reasons"] for name, g in guard["groups"].items() if name.split("·")[0] in GUARD_RISK),
+                  Counter())
+    detail = ", ".join(f"{k} {reasons[k]}" for k in REASONS if reasons[k])
+    return label, guard["risk"] <= limit, f"{guard['risk']}" + (f" ({detail})" if detail else "")
+
+
 def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]:
     """Kabul ölçütleri (öneri, `accept`): (ölçüt, geçti mi — None: ölçülemedi, değer)."""
     acc, out = spec["accept"], []
@@ -127,6 +170,7 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
         out.append((f"{mode}: fact + follow doğruluğu ≥ always − {acc['vs_always_tolerance']:.0%}", fair,
                     "—" if fair is None else f"{ok:.0%} / always {base_ok:.0%}"))
         out.append(_trap_verdict(mode, [r for r in mine if r["kind"] == "trap"], base_traps))
+    out.append(_guard_verdict(acc["guard_no_max"], scoped))
     return out
 
 

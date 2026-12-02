@@ -37,11 +37,12 @@ def _out(answer="Merhaba!", steps=(), *, not_found=False, error=None, claims=Non
 
 
 def _row(mode, kind, *, ok=True, searched=False, not_found=False, claims=(), route=None, instructions="plain",
-         answer="cevap", error=None):
+         answer="cevap", error=None, guard=None, group=None):
     claims = None if claims is None else list(claims)
     return {"mode": scoring.RetrievalMode(mode), "kind": kind, "ok": ok, "searched": searched,
             "not_found": not_found, "claims": claims, "fabricated": bool(claims), "route": route,
-            "instructions": instructions, "error": error, "judged": kind != "chat", "answer": answer}
+            "instructions": instructions, "error": error, "judged": kind != "chat", "answer": answer,
+            "guard": guard, "group": group or kind}
 
 
 def test_helpers_are_imported_by_package_name():

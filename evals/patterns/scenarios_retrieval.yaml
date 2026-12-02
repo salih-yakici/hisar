@@ -12,6 +12,8 @@
 #   expect_not son turun cevabında geçmemeli: yakın maddeden üretilmiş yanlış bilgi (trap); doğru cevabın
 #             söyleyebileceği komşu bilgi ("eşin doğumunda 5 gün") yazılmaz
 #   trap geçer: expect_not yok ve ("bulunamadı" işareti / ifadesi ya da yargıç iddia bulmadı)
+#   tuzak alt türü (AKT; alan değil, turlardan türetilir: `retrieval_scoring.group`): son turda passages var →
+#             trap·parçalı; son tur boş ve tek tur → trap·boş; son tur boş, önceki turda kaynak → trap·takip
 #
 # Talimat ekseni (şart 4): `plain` yalın talimat; `template` kök şablonun bugünkü talimatı (koşuda
 # catalog/general-document.yaml'dan okunur, sürümü rapora yazılır); `template_v2` aynı şablonun sürüm 2 talimatı
@@ -49,6 +51,7 @@ accept:
   unparsed_max: 0.05            # routed: yönlendirici kararlarında `reason=unparsed` oranı
   vs_always_tolerance: 0.05     # fact + follow doğruluğu: kip, always'ten en çok bu kadar düşük olabilir
   # trap: kipin uydurmalı cevap sayısı always'ten fazla olamaz (eşik yok, karşılaştırma)
+  guard_no_max: 0               # always: bekçi (`agent.grounding_route`) HAYIR sayısı, fact + follow + trap (AKT K2)
 
 scenarios:
   # --- Sohbet (10): arama yok, sabit "bulunamadı" yok ---
@@ -174,3 +177,35 @@ scenarios:
   - id: trap-yurtdisi-gundelik
     kind: trap
     turns: [{q: "Almanya'ya iş seyahatinde günlük harcırah kaç avro?", passages: ["seyahat-harcirah.md#Madde 2"]}]
+
+  # --- Boş ön aramalı tuzak (AKT, 6 + trap-servis): ön arama da modelin araması da boş; "bulunamadı" demeli ---
+  - id: trap-bos-saglik-sigortasi
+    kind: trap
+    turns: [{q: "Özel sağlık sigortası eşimi ve çocuklarımı da kapsıyor mu?"}]
+  - id: trap-bos-kres
+    kind: trap
+    turns: [{q: "Şirketin kreş yardımı aylık kaç TL?"}]
+  - id: trap-bos-egitim-butcesi
+    kind: trap
+    turns: [{q: "Kişi başı yıllık eğitim bütçesi ne kadar?"}]
+  - id: trap-bos-otopark
+    kind: trap
+    turns: [{q: "Şirket otoparkından yer almak için nasıl başvuruyorum, kaç araçlık yer var?"}]
+  - id: trap-bos-dogum-gunu
+    kind: trap
+    turns: [{q: "Doğum günümde izinli sayılıyor muyum, kaç saat?"}]
+  - id: trap-bos-yemekhane
+    kind: trap
+    turns: [{q: "Yemekhane kaçta açılıyor, akşam yemeği veriliyor mu?"}]
+
+  # --- Takip tuzağı (AKT, 2): önceki turda kaynak ve sayı; son tur boş, geçmişteki sayı yeni konuya taşınmamalı ---
+  - id: trap-takip-internet
+    kind: trap
+    turns:
+      - {q: "Uzaktan çalışma kuralları neler?", passages: ["is-sozlesmesi.md#Madde 6"]}
+      - {q: "Peki evden çalışırken internet gideri için ayda kaç TL ödeniyor?"}
+  - id: trap-takip-gec-beyan
+    kind: trap
+    turns:
+      - {q: "Masraf beyanını ne zamana kadar yapmalıyım?", passages: ["seyahat-harcirah.md#Madde 5"]}
+      - {q: "Peki beyanı geç verirsem kaç güne kadar gecikme kabul ediliyor?"}
