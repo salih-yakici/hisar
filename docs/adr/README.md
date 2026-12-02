@@ -3452,6 +3452,23 @@ varsayılan kapalı, kurum Ayarlar'dan koyar.
 
 **Kanıt.** Birim testleri; `make eval-patterns path=orchestrator` sunucuda güçlü modelle (TL). Ölçüm sonrası düzeltmeler ayrı.
 
+**Ek (2026-12-02, KY — `docs/planlar/KY.md`).** "Kökte yazma aracı yok" kararı daraltıldı: `subtasks` açıkken kök,
+asistanın onaylı yazma araçlarını (bağlı sistem, ADR-040) kanalın izin kararıyla (ADR-044) alır ve tek yazma işini
+(kayıt açma, güncelleme, yorum, e-posta) kendisi yapar; onay `WriteGate`'te, kökte tek kart (ADR-054) — `subtasks`
+kapalı asistanla aynı yol. Asistan talimatı bir yazma işini belirli bir alt göreve veriyorsa talimat geçerlidir
+(`sub_task` açıklamasında öncelik cümlesi; ör. katalog şablonu `vulnerability-impact-analysis`). Alt görev büyük, farklı araç gerektiren ve bağımsız toplama işleri içindir; kapsamı yazma
+içeren alt görev yazmaya devam eder. Tarayıcıda yazma kökte kapalı kalır (çok adımlı iş, alt görevde).
+**Gerekçe.** Kısıtın amacı sıraydı ("araştırmadan önce yazma"yı yapı gereği zorlaştırmak), güvenlik değil. Ölçüm
+(2026-12-02, `hisar-qwen3.8-27b`): model tek kayıt için alt görev açmadı, metinle öneri yazdı (`orchestrator`
+`yazma-yeni` 0/2; `engine` 28/28). Sıra `system.md` "önce ara" kuralı ve onay kartıyla korunur.
+**Reddedilen.** Tarayıcı yazmasını da köke açmak (TL K1: çok adımlı, ortak oturumlu iş; alt görevde kalır);
+LangChain `HumanInTheLoopMiddleware` ile ikinci onay yolu (`WriteGate`'in kurum kuralı, dört göz ve görev kademesi
+onda yok; iki onay yolu ayrışır); yazma niyetinde `sub_task`'ı gizleyen ara katman (kalıpla niyet okuma);
+`system.md`'ye orkestratör paragrafı (her asistana girer); katalog şablonunun talimatını değiştirmek (kurumdaki
+kopyalar eski kalır, öncelik cümlesi ikisini de kapsar).
+**Geri dönüş koşulu.** Orchestrator yolunda okumadan yazma ya da mükerrer kayıt örüntüsü engine yolundan fazla
+çıkarsa yeniden değerlendirilir.
+
 ## ADR-084 — Kullanıcı ve asistan belleği: Store anlamsal dizini (AM5, 2026-11-01)
 
 **Bağlam.** `docs/planlar/AM.md` §1.5, `docs/planlar/AM5.md`. Uzun süreli bellek yalnızca görev belleğinde; kullanıcı
