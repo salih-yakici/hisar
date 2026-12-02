@@ -91,17 +91,19 @@ describe("sihirbaz › arama kipi kartı (RM)", () => {
     expect(screen.queryByRole("radiogroup", { name: "Arama kipi" })).not.toBeInTheDocument()
   })
 
-  it("eski taslak (alan yok) varsayılanla (always) açılır; Önerilen rozeti routed'da, varsayılan olmadığı yazar", async () => {
+  it("eski taslak (alan yok) varsayılanla (always) açılır; Önerilen rozeti auto'da, yeni asistanın auto ile başladığı yazar", async () => {
     await renderStep(["search_documents"])
     const always = screen.getByRole("radio", { name: /Her soruda ara/ })
     expect(always).toBeChecked()
     expect(always.closest("label")).not.toHaveTextContent("Önerilen")
+    const auto = screen.getByRole("radio", { name: /Model karar versin/ })
+    expect(auto).not.toBeChecked()
+    expect(auto.closest("label")).toHaveTextContent("Önerilen")
     const routed = screen.getByRole("radio", { name: /Gerektiğinde ara/ })
     expect(routed).not.toBeChecked()
-    expect(routed.closest("label")).toHaveTextContent("Önerilen")
-    expect(screen.getByRole("radio", { name: /Model karar versin/ })).not.toBeChecked()
+    expect(routed.closest("label")).not.toHaveTextContent("Önerilen")
     expect(screen.getByRole("radiogroup", { name: "Arama kipi" })).toHaveAccessibleDescription(
-      /ölçümle doğrulanana kadar varsayılan değildir/
+      /Yeni asistan “Model karar versin” ile başlar\. Küçük modelde “Her soruda ara” daha güvenlidir\./
     )
     expect(latest?.retrieval_mode).toBe("always")
   })

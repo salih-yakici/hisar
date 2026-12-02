@@ -4,7 +4,12 @@ import { describe, expect, it } from "vitest"
 
 import { retrievalModeValues } from "@/lib/api-types.gen"
 
-import { DEFAULT_RETRIEVAL_MODE, RECOMMENDED_RETRIEVAL_MODE, RETRIEVAL_MODES } from "./retrieval"
+import {
+  DEFAULT_RETRIEVAL_MODE,
+  NEW_ASSISTANT_RETRIEVAL_MODE,
+  RECOMMENDED_RETRIEVAL_MODE,
+  RETRIEVAL_MODES,
+} from "./retrieval"
 
 /** Üretilen portal şeması (`npm run gen:api`): backend `DefinitionIO.retrieval_mode` varsayılanı buradan okunur. */
 const openapi = JSON.parse(readFileSync(join(import.meta.dirname, "../../lib/openapi.json"), "utf8")) as {
@@ -28,8 +33,9 @@ describe("arama kipi değerleri (RM)", () => {
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
   })
 
-  it("önerilen kip varsayılan değil (K4, K10)", () => {
+  it("anahtarsız tanım always kalır; yeni asistan auto ile başlar, rozet auto'da (AKK, K2, K4)", () => {
     expect(DEFAULT_RETRIEVAL_MODE).toBe("always")
-    expect(RECOMMENDED_RETRIEVAL_MODE).toBe("routed")
+    expect(NEW_ASSISTANT_RETRIEVAL_MODE).toBe("auto")
+    expect(RECOMMENDED_RETRIEVAL_MODE).toBe("auto")
   })
 })

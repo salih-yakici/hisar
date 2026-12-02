@@ -552,7 +552,7 @@
   "Asistanın sesi bu asistandan daha dar bir gruba açık; sesin grubu dışındaki kişiler sesli görüşme başlatamaz.": "The agent's voice is open to a narrower group than this agent; people outside the voice's group can't start a voice call.",
   "Arama kipi": "Search mode",
   "Asistanın dokümanlarda ne zaman arayacağı.": "When the agent searches your documents.",
-  "“Gerektiğinde ara” önerilen kiptir ama ölçümle doğrulanana kadar varsayılan değildir; yeni asistan “Her soruda ara” ile başlar.": "“Search when needed” is the recommended mode but is not the default until it is verified by measurement; new agents start with “Search on every question”.",
+  "Yeni asistan “Model karar versin” ile başlar. Küçük modelde “Her soruda ara” daha güvenlidir.": "New agents start with “Let the model decide”. On a small model, “Search on every question” is safer.",
   "Gerektiğinde ara": "Search when needed",
   "Kısa bir ön kontrol, sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz.": "A quick pre-check decides whether the question needs a document search. Greetings and small talk are answered without searching.",
   "Model karar versin": "Let the model decide",

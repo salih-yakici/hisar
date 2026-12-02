@@ -6,12 +6,15 @@ import type { RetrievalMode } from "./types"
 
 /**
  * Doküman araması kipi (RM): sihirbazdaki seçenekler, varsayılan ve fark görünümündeki ad. Değerler backend
- * `RetrievalMode` ile aynı. Varsayılan backend `DEFAULT_RETRIEVAL_MODE`'un tek ön yüz kopyası (anahtar yok = `always`,
- * bugünkü davranış; K4): sunucuda ölçülünce RM adım 10'da `routed` olur; `openapi.json` ile eşitliği testte.
+ * `RetrievalMode` ile aynı. `DEFAULT_RETRIEVAL_MODE` backend sabitinin tek ön yüz kopyası: anahtarsız saklı tanımın
+ * kipi (anahtar yok = `always`; mevcut asistanlar değişmez); `openapi.json` ile eşitliği testte. Yeni asistanın kipi
+ * sihirbazda ve şablonda (AKK).
  */
 export const DEFAULT_RETRIEVAL_MODE: RetrievalMode = "always"
-/** Önerilen kip (K10): rozet bunda; ölçümle doğrulanana kadar varsayılan değil (kartta not). */
-export const RECOMMENDED_RETRIEVAL_MODE: RetrievalMode = "routed"
+/** Boş sihirbazla kurulan yeni asistanın başlangıç kipi (AKK, K2); saklı tanımın anlamını değiştirmez. */
+export const NEW_ASSISTANT_RETRIEVAL_MODE: RetrievalMode = "auto"
+/** Önerilen kip (K4): rozet bunda. */
+export const RECOMMENDED_RETRIEVAL_MODE: RetrievalMode = "auto"
 /** Kipi anlamlı kılan yerleşik araç: seçili değilse kart görünmez, tanıma varsayılan gider. */
 export const RETRIEVAL_TOOL = "search_documents"
 

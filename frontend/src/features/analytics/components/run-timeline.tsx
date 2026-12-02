@@ -1,8 +1,11 @@
-import { BotIcon, RotateCcwIcon, ShuffleIcon, WrenchIcon } from "lucide-react"
+import { BotIcon, RotateCcwIcon, SearchCheckIcon, ShuffleIcon, WrenchIcon, type LucideIcon } from "lucide-react"
 import { cn } from "cn"
+import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { StatusBadge } from "@/components/shared/status-badge"
+import { runEventOutKValues } from "@/lib/api-types.gen"
+import { enumMap } from "@/lib/enum-map"
 import { formatDateTime, numberFormat } from "@/lib/format"
 import { CHANNELS, FINISHES, PROBLEMS, TOOL_ERRORS, finishOf } from "../runs"
 import type { RunDetail, RunEvent } from "../types"
@@ -10,8 +13,56 @@ import { lookup } from "@/lib/lookup"
 
 const seconds = (ms: number) => numberFormat({ maximumFractionDigits: 1 }).format(ms / 1000)
 
+/** Ön kontrol karar veremediyse (zaman aşımı, hata, okunamayan cevap) arama yapılmıştır. */
+const undecided = (e: RunEvent) => e.k === "route" && e.reason != null && e.reason !== "model"
+const reasonOf = (e: RunEvent, t: TFunction) => t(PROBLEMS[e.reason ?? ""] ?? e.reason ?? "")
+
 /**
- * Tek koşunun zaman çizelgesi (ADR-050): model turları, araç adımları, yeniden deneme ve yedek model olayları.
+ * Olay türü başına ikon, etiket ve ayrıntı (S18): değer kümesi üretilen `runEventOutKValues`'tan; yeni tür eksik satır
+ * olarak derleme hatası verir, başka bir türün etiketine sessizce düşmez (AKK).
+ */
+const EVENTS = enumMap(runEventOutKValues)<{
+  Icon: LucideIcon
+  describe: (e: RunEvent, t: TFunction) => [string, string]
+}>({
+  model: {
+    Icon: BotIcon,
+    describe: (e, t) => [
+      e.fallback ? t("Model turu (yedek model)") : t("Model turu"),
+      e.problem
+        ? t(PROBLEMS[e.problem] ?? e.problem)
+        : e.tools
+          ? t("{{count}} araç istedi", { count: e.tools })
+          : t("cevap yazdı"),
+    ],
+  },
+  tool: {
+    Icon: WrenchIcon,
+    describe: (e, t) => [
+      e.tool ?? t("Araç"),
+      e.pending
+        ? t("onay bekliyor")
+        : e.ok
+          ? e.count != null
+            ? t("{{count}} kayıt", { count: e.count })
+            : t("başarılı")
+          : t(TOOL_ERRORS[e.error ?? "failed"] ?? e.error ?? ""),
+    ],
+  },
+  retry: { Icon: RotateCcwIcon, describe: (e, t) => [t("Yeniden istendi"), reasonOf(e, t)] },
+  fallback: { Icon: ShuffleIcon, describe: (e, t) => [t("Yedek modele geçildi"), reasonOf(e, t)] },
+  route: {
+    Icon: SearchCheckIcon,
+    describe: (e, t) => [
+      e.phase === "guard" ? t("Kaynak koruması ön kontrolü") : t("Arama ön kontrolü"),
+      undecided(e) ? t("karar verilemedi, arandı") : e.search ? t("doküman gerekli") : t("doküman gerekmez"),
+    ],
+  },
+})
+
+/**
+ * Tek koşunun zaman çizelgesi (ADR-050): model turları, araç adımları, yeniden deneme, yedek model ve arama ön kontrolü
+ * olayları.
  * Soru, cevap, araç girdisi / çıktısı yok (ANAYASA §7.7) — yalnızca ad, süre, sonuç, sayı. Veri çekmez.
  */
 export function RunTimeline({ run }: { run: RunDetail }) {
@@ -89,38 +140,10 @@ export function RunTimeline({ run }: { run: RunDetail }) {
 
 function TimelineRow({ event: e, longest }: { event: RunEvent; longest: number }) {
   const { t } = useTranslation()
-  const Icon = e.k === "model" ? BotIcon : e.k === "tool" ? WrenchIcon : e.k === "retry" ? RotateCcwIcon : ShuffleIcon
   const failed = e.k === "tool" && e.ok === false
-  const warn = e.k === "retry" || e.k === "fallback" || !!e.problem
-  let label: string
-  let detail: string | null
-  switch (e.k) {
-    case "model":
-      label = e.fallback ? t("Model turu (yedek model)") : t("Model turu")
-      detail = e.problem
-        ? t(PROBLEMS[e.problem] ?? e.problem)
-        : e.tools
-          ? t("{{count}} araç istedi", { count: e.tools })
-          : t("cevap yazdı")
-      break
-    case "tool":
-      label = e.tool ?? t("Araç")
-      detail = e.pending
-        ? t("onay bekliyor")
-        : e.ok
-          ? e.count != null
-            ? t("{{count}} kayıt", { count: e.count })
-            : t("başarılı")
-          : t(TOOL_ERRORS[e.error ?? "failed"] ?? e.error ?? "")
-      break
-    case "retry":
-      label = t("Yeniden istendi")
-      detail = t(PROBLEMS[e.reason ?? ""] ?? e.reason ?? "")
-      break
-    default:
-      label = t("Yedek modele geçildi")
-      detail = t(PROBLEMS[e.reason ?? ""] ?? e.reason ?? "")
-  }
+  const warn = e.k === "retry" || e.k === "fallback" || undecided(e) || !!e.problem
+  const { Icon, describe } = EVENTS[e.k]
+  const [label, detail] = describe(e, t)
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-4">
       <span className="flex min-w-0 flex-1 items-start gap-2">

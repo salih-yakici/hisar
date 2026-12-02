@@ -105,8 +105,10 @@ dahil). Eski `/assistants/$id/stats` buraya yönlenir.
 **Koşular (H10, ADR-050):** `/analytics/runs?range&assistant&channel&outcome` — süzgeçler (asistan, kanal, sonuç:
 Cevaplandı / Bulunamadı / Onay bekliyor / Tur sınırı / Boş cevap / Hata) adreste; satır: zaman, asistan, sonuç
 rozeti, yeniden deneme ve yedek model işareti, kanal · tur · araç adımı, süre; 50'lik sayfa, "Daha eski koşular".
-`/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi —
-her satırda süre çubuğu). Soru / cevap / araç girdisi yok.
+`/analytics/runs/$runId`: özet ve **zaman çizelgesi** (model turu, araç adımı, yeniden istendi, yedek modele geçildi,
+arama ön kontrolü (`route`: "Kaynak koruması ön kontrolü" ya da "Arama ön kontrolü"; ayrıntı "doküman gerekli" /
+"doküman gerekmez" / "karar verilemedi, arandı"; AKK) — süresi olan satırda süre çubuğu). Olay türü listesi
+kesin karşılıklı: yeni tür derleme hatası verir, başka türün etiketine düşmez. Soru / cevap / araç girdisi yok.
 
 ### Landing (1.10.9; iş planıyla yenilendi 2026-10-20; yeni tasarım 2026-11-10, ADR-090)
 `/welcome` (oturumsuz; oturumu olan panele yönlenir). İçerik "Hisar – Ürün Manifestosu ve İş Planı"
@@ -560,14 +562,16 @@ devre dışı ve açıklamalı; açık ve ağ kapalıysa (izin listesi kipinde l
 panelinde "Web tarayıcısı" rozeti. Sohbette adım "mcp:Web tarayıcısı/browser_…"; tıklama ve form onay kartında.
 
 **Arama kipi (RM):** ③ Yetenekler › Araçlar'da **Dokümanlarda ara** seçiliyken altında "Arama kipi" kartı (radyo grubu,
-`components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`, "Önerilen" rozeti, K10) — "Kısa
-bir ön kontrol, sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama
-yapılmaz."; **Model karar versin** (`auto`) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük modelde
-aramadan cevap verebilir."; **Her soruda ara** (`always`) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
-Varsayılan `always` (K4; ön yüzde tek sabit `DEFAULT_RETRIEVAL_MODE`, `openapi.json` varsayılanıyla testte eşit): yeni
-asistan, şablonda ya da saklı tanımda anahtarı olmayan asistan ve araç seçili değilken tanım bu kipi taşır; `routed`
-sunucuda ölçülünce varsayılan olur (RM adım 10). Kart açıklaması önerilen kipin ölçümle doğrulanana kadar varsayılan
-olmadığını söyler. Yaşam döngüsü farkında "Arama kipi" satırı (anahtar yok = `always`). Ön kontrolün iki kısıtı
+`components/ui/radio-group.tsx`; ok tuşlarıyla seçilir): **Gerektiğinde ara** (`routed`) — "Kısa bir ön kontrol,
+sorunun dokümanlarda arama gerektirip gerektirmediğine karar verir. Selamlaşma ve sohbette arama yapılmaz."; **Model
+karar versin** (`auto`, "Önerilen" rozeti, AKK K4) — "Model aramaya kendisi karar verir. Güçlü modelde hızlıdır; küçük
+modelde aramadan cevap verebilir."; **Her soruda ara** (`always`) — "Her soruda önce dokümanlarda arar; selamlaşmada da."
+Boş sihirbazla kurulan yeni asistan `auto` ile başlar (AKK K2; ön yüzde `NEW_ASSISTANT_RETRIEVAL_MODE`); şablonla
+kurulan asistan şablonun kipini alır. Anahtarsız saklı tanımın kipi `always` kalır (ön yüzde tek sabit
+`DEFAULT_RETRIEVAL_MODE`, `openapi.json` varsayılanıyla testte eşit): mevcut asistanlar değişmez, göç yok; şablonda ya
+da saklı tanımda anahtarı olmayan asistan ve araç seçili değilken tanım bu kipi taşır. Kart açıklaması: "Yeni asistan
+“Model karar versin” ile başlar. Küçük modelde “Her soruda ara” daha güvenlidir." Yaşam döngüsü farkında "Arama kipi"
+satırı (anahtar yok = `always`). Ön kontrolün iki kısıtı
 (`retrieval_router_timeout_s`, `retrieval_router_history_messages`) yalnızca operatör konsolunda (docs/11).
 
 **API ve gömülü pencerede yazma (H6, ADR-046):** onaylı yazma açıkken ③ Yetenekler › Bağlı sistemler'de "API'de

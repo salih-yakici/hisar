@@ -24,9 +24,7 @@ export function RetrievalCard({ form }: { form: Form }) {
             </span>
             <p id="wz-retrieval-description" className="text-label text-muted-foreground">
               {t("Asistanın dokümanlarda ne zaman arayacağı.")}{" "}
-              {t(
-                "“Gerektiğinde ara” önerilen kiptir ama ölçümle doğrulanana kadar varsayılan değildir; yeni asistan “Her soruda ara” ile başlar."
-              )}
+              {t("Yeni asistan “Model karar versin” ile başlar. Küçük modelde “Her soruda ara” daha güvenlidir.")}
             </p>
           </div>
           <RadioGroup
