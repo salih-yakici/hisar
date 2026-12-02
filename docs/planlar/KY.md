@@ -1,6 +1,6 @@
 # KY — alt görev açıkken ana koşunun (kökün) yazması
 
-**Durum: sürüm 2 (2026-12-02). Sürüm 1 @ c46d45e6 ŞARTLI UYGUN (`docs/denetim/2026-12-02-ky-tasarim.md`); üç şart ve iki öneri işlendi (§ "Şart → madde (sürüm 1 kaydı)"); denetmen yeniden incelemesi bekliyor.** TL onayı: 2026-12-02 — plan "Onayla (Önerilen)"; K1 "Hayır, yalnızca MCP (Önerilen)"; K2 "Planla birlikte incelensin (Önerilen)"; K3 (katalog şablonu çelişkisi) "Araç açıklaması çözsün (Önerilen)".
+**Durum: sürüm 3 (2026-12-02). Sürüm 2 @ 5d165ecb UYGUN (`docs/denetim/2026-12-02-ky-tasarim-2.md`); A0 commit'li (53cb7e0d). Sürüm 3: A1 uygulayıcısının bulduğu, etki haritasında olmayan tüketici (`backend/tests/test_eval_patterns.py:208`, ADR-101 dur noktası) A1t adımıyla ve A1'in iki sapması işlendi; denetmen yeniden incelemesi bekliyor. Sürüm 1 @ c46d45e6 ŞARTLI UYGUN (`docs/denetim/2026-12-02-ky-tasarim.md`); şartlar sürüm 2'de işlendi (§ "Şart → madde (sürüm 1 kaydı)").** TL onayı: 2026-12-02 — plan "Onayla (Önerilen)"; K1 "Hayır, yalnızca MCP (Önerilen)"; K2 "Planla birlikte incelensin (Önerilen)"; K3 (katalog şablonu çelişkisi) "Araç açıklaması çözsün (Önerilen)". K4 (A1t aynı commit) "İstisna ver, tek commit (Önerilen)" — kayıt `docs/denetim/2026-12-02-tl-karar-ky-istisna.md`.
 
 Kod: `AY` dolu (`docs/planlar/AY.md`, asistana grup erişimi, kapalı); bu plan **KY** ("kökte yazma").
 
@@ -78,6 +78,7 @@ Yeni bağımlılık yok.
 | `domain/subtask.py` › `tool_schema` açıklama metni (ad değişmez) | `git grep -n "yalnızca alt görevde\|onay kartı oradan\|subtask_schema" -- backend evals` | `run_prepare.py:19,108` (çağıran; değişmez); metni doğrulayan test yok | agent-engineer, A1 |
 | `scoped_browser` | `git grep -n "scoped_browser" -- backend` | `run_prepare.py` (çağıran) — K1 önerisinde kod **değişmez**, yalnızca belge dizesi | agent-engineer, A1 |
 | Test `test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean_context` (yeniden adlanır) | `git grep -n "test_orchestrator_has_no_write_tool" -- backend` | yalnızca kendi dosyası (hafif yol) | agent-engineer, A1 |
+| Davranışı yapısal sabitleyen test: kökün araç kümesi (sürüm 3, A1 uygulamasında bulundu) | `git grep -n "bench__jira_create_issue\|not in root" -- backend/tests evals` | `backend/tests/test_eval_patterns.py:208` `test_engine_path_runs_orchestrator_and_counts_proposed_write`: `assert "sub_task" in root and "bench__jira_create_issue" not in root` — yeni davranışta kırmızı. Sürüm 1–2 desenleri kaçırdı, çünkü test davranışı sözcükle ya da değişen adla değil, araç adı kümesiyle (yapısal) sabitliyor; Türkçe metin, `not assistant.subtasks`, `scoped_browser` aramaları ona değmez | test-engineer, A1t |
 | Katalog şablonu `catalog/vulnerability-impact-analysis.yaml` (`subtasks: true`; `system_prompt` satır 32–37 son Jira kaydını `jira-issue-management` alt görevine verir) ve şablondan kurulmuş kurum asistanlarının kopyaları | `git grep -n "sub_task" -- catalog`; kopyalar `git grep` ile ölçülemez (aşağıda) | **değişmez** (TL K3, denetmen seçeneği c). Yeni açıklama "tek yazma işinde alt görev açma" derken şablon talimatı yazmayı alt göreve veriyor; çelişkiyi `sub_task` açıklamasındaki öncelik cümlesi çözer: "Asistan talimatı bir yazma işini belirli bir alt göreve veriyorsa talimata uy" (Tasarım 5). İki yol da kökte tek kart verir (alt görev kartı köke taşınır, ADR-054); şablonun davranışı bugünküyle aynı kalır. İzleme: Doğrulama › şablon kontrolü | A1 (açıklama cümlesi) |
 | Ölçüm yolu `evals/engine_bench.py`, `evals/patterns` | `git grep -n "subtasks\|connections_write" -- evals` | **değişmez**, çünkü ölçüm aynı tanımla koşar; değişen yalnızca motor | — |
 
@@ -164,9 +165,28 @@ içeren alt görevde; onay her durumda `WriteGate`'te, kökte tek kart (ADR-054,
   - Değişmeden geçmeli: `test_read_skill_cannot_write_…`, `test_write_in_subtask_stops_at_root_card_…`,
     `test_approval_resumes_inside_subtask_…`, `test_setting_off_changes_nothing`.
   - Dosya belge dizesi (satır 1) güncellenir. Dosya ≈ 300 satır; 300'ü aşarsa yeni testler `test_subtask_write.py`'ye (aynı sahip) alınır.
+- **Uygulama sapmaları (sürüm 3'te işlendi):** (1) öncelik cümlesi `domain/subtask.py`'de modül değişmezi
+  `INSTRUCTION_FIRST` olarak durur, `tool_schema` açıklaması onu ekler; açıklama testi bu değişmezin metinde
+  bulunduğunu denetler. Yalnızca tanımlandığı dosyada ve testinde kullanılan yeni ad, tüketicisi yok
+  (`git grep -n "INSTRUCTION_FIRST" -- backend`). (2) Yeni testler planın 300 satır koşuluyla
+  `backend/tests/modules/harness/test_subtask_write.py`'ye ayrıldı (sahip agent-engineer, modül testi);
+  `test_subtask.py`'de yeniden adlanan test ve belge dizesi kalır.
 - **Hedefli koşu:** `cd backend && uv run pytest -q tests/modules/harness tests/contracts/harness
   tests/test_architecture.py tests/test_modules.py tests/test_eval_patterns.py tests/test_evals_import.py`; ruff.
 - **Danış / onay:** security (A2) — commit başına veto onayı.
+- **Commit koşulu:** A1 commit'i hedefli koşu (yukarıda, `tests/test_eval_patterns.py` dahil) yeşil olmadan
+  atılmaz; bu yüzden A1t ile birlikte girer (aşağıda).
+
+**A1t — Ölçüm yolu testinin beklentisi (test-engineer).** Dosya: `backend/tests/test_eval_patterns.py` satır 208
+(sahibi test-engineer, `backend/tests` kök `test_*.py`). Değişiklik: `assert {"sub_task", "bench__jira_create_issue"}
+<= root` (kökte alt görev **ve** yazma aracı); testin geri kalanı değişmez. Davranış değişmez, yalnızca beklenti
+yeni davranışa geçer. Test: `cd backend && uv run pytest -q tests/test_eval_patterns.py`.
+**Sıra / sahiplik:** A1t tek başına HEAD'de kırmızıdır (kök henüz yazma aracı almıyor), A1 de A1t olmadan kırmızıdır;
+ikisi aynı commit'e girer. Kapalı listede olmadığı için (team-workflow › Kaynağa bağlı dosyalar) bu, TL'nin yazılı
+kararıyla tek seferlik istisnadır: A1 commit'inde `TL istisnası: <tarih> — "<söz>" — backend/tests/test_eval_patterns.py
+(sahip: test-engineer, danışıldı; kayıt docs/denetim/<kayıt>.md)` (ADR-098 ek 5 madde 4). Satırı test-engineer yazar ya
+da onaylar; agent-engineer commit'e alır. İstisna verilmezse sıra: A1t önce yalnızca olumsuz koşulu kaldırır
+(`assert "sub_task" in root`, HEAD'de yeşil) → A1 → A1t' kümeyi sıkılaştırır (`<=`); bir commit fazla.
 
 **A2 — Security incelemesi (security, veto alanı: yazma aracı, §11).** A1 commit'ini okur; kod yazmaz. Bakılacaklar:
 kökte yazma yalnızca `write_mode` `approve`/`dry_run` iken; API `off` ve gömmede kökte yazma aracı yok; görev
@@ -197,6 +217,7 @@ kaydında `Veto: YOK` çıktıktan sonra**.
 |---|---|---|
 | A0 | yönetici (TL onaylı commit) | denetmen tasarım kapısında taslağı okur (K2) |
 | A1 | agent-engineer | security (A2) |
+| A1t | test-engineer (A1 commit'ine TL istisnasıyla) | agent-engineer |
 | A2 | security | — |
 | A3 | platform-engineer | agent-engineer |
 | A4 | frontend-engineer | — |
@@ -295,3 +316,7 @@ Etki haritası ölçümü ≈ 10 `git grep` ve ≈ 15 dakika. Yakaladığı ve g
 ve İngilizce çevirisi (frontend-engineer, ayrı adım A4), studio sözleşmesindeki yorum (platform-engineer, A3),
 `subtask_tool.py` belge dizesi; "değişmez" kararı gerekçeli üç yer (docs/19 tarihçe satırı, katalog şablonu, ölçüm
 yolu). Ölçmeden yazılsaydı sihirbaz kullanıcıya yanlış davranışı anlatmaya devam edecekti.
+**Yakalanmayan tüketici: 1, yapısal test sabitlemesi** (`backend/tests/test_eval_patterns.py:208`, araç adı kümesiyle
+sabitlenen davranış; plan desenleri sözcük ve ad aradı). A1'in hedefli koşusu yakaladı, uygulayıcı ADR-101 gereği
+durdu; maliyet bir plan sürümü (sürüm 3). Ders: davranış değişikliğinde, değişen davranışı kuran araç / alan adlarıyla
+(burada yazma aracı adı ve `not in`) test dizinlerinde ayrıca aranır.
