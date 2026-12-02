@@ -165,8 +165,8 @@ class Definition:
     # kapalıyken sözlükte yok
     browser: bool = False
     browser_read_only: bool = False     # adres açar ve okur; tıklama, yazma, form yok
-    # Alt görev (AM3, ADR-083): orkestratör işi skill kapsamlı alt ajanlara böler, yazma yalnızca alt görevde; plan
-    # onayı: ilk plan kullanıcıya sorulur. Kapalıyken sözlükte yok
+    # Alt görev (AM3, ADR-083): orkestratör işi skill kapsamlı alt ajanlara böler; kök tek yazma işini kendisi yapar,
+    # büyük işleri alt göreve böler; plan onayı: ilk plan kullanıcıya sorulur. Kapalıyken sözlükte yok
     subtasks: bool = False
     plan_approval: bool = False
     # Bellek (AM5, ADR-084): kullanıcının tercihleri, asistana özgü bilgi; kapalıyken sözlükte yok
