@@ -54,21 +54,46 @@ def test_orchestrator_root_browser_stays_read_only():
     assert scoped_browser(own, None, base(subtasks=False), "approve") is own
 
 
+BOTH = {"role": "assistant", "content": None, "tool_calls": [
+    {"id": "w1", "type": "function", "function": {"name": "jira__createJiraIssue", "arguments": json.dumps(ARGS)}},
+    {"id": "s1", "type": "function", "function": {"name": "sub_task", "arguments": json.dumps(
+        {"skill": "kayit", "task": "İkinci kaydı aç"})}}]}
+
+
+def _same_turn(client, pending, *rest):
+    """Kök aynı turda kendisi yazar ve yazma kapsamlı alt görev açar; alt görev yazmayı dener, sonra sonucunu verir."""
+    model = ScriptedModel(BOTH, tool_call("jira__createJiraIssue", ARGS | {"summary": "ikinci"}, cid="w2"),
+                          tool_call("SubTaskResult", RESULT), *rest)
+    return model, _runner(model, client, pending)
+
+
 async def test_root_write_and_writing_subtask_in_same_turn_make_one_card():
     """ADR-054: kök yazması ve yazma kapsamlı alt görev aynı turda — tek öneri; öteki yazma hakkı dolu iletisini alır."""
-    both = {"role": "assistant", "content": None, "tool_calls": [
-        {"id": "w1", "type": "function", "function": {"name": "jira__createJiraIssue", "arguments": json.dumps(ARGS)}},
-        {"id": "s1", "type": "function", "function": {"name": "sub_task", "arguments": json.dumps(
-            {"skill": "kayit", "task": "İkinci kaydı aç"})}}]}
     client, pending = Client(), Pending()
-    model = ScriptedModel(both, tool_call("jira__createJiraIssue", ARGS | {"summary": "ikinci"}, cid="w2"),
-                          tool_call("SubTaskResult", RESULT))
-    out = await _runner(model, client, pending).handle(PORTAL, ask(), run_id=uuid.uuid4())
+    model, runner = _same_turn(client, pending)
+    out = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
     (row,) = pending.rows.values()
     assert pending.proposed == 1 and row[3] == "w1" and client.calls == []             # kart kökün çağrısından
     assert out.body["metadata"]["pending_action"]["tool"] == "createJiraIssue"
     child_reply = [m["content"] for m in model.calls[2][1]["messages"] if m["role"] == "tool"][-1]
     assert "zaten onay bekleyen bir işlem var" in child_reply                       # alt görevin yazması öneri almaz
+
+
+async def test_same_turn_approval_runs_root_write_once_and_finished_subtask_is_not_rerun():
+    """Devamda sıra (KY A2): kart onaylanınca kökün yazması tam bir kez yürür; aynı süper adımda biten alt görevin
+    sonucu checkpoint'ten gelir, alt görev modeli yeniden çağrılmaz; model iki sonuçla cevap verir."""
+    client, pending = Client(), Pending()
+    model, runner = _same_turn(client, pending, answer("Kayıt açıldı."))
+    first = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
+    action = first.body["metadata"]["pending_action"]["id"]
+    assert len(model.calls) == 3                                     # kök + alt görevin iki turu
+    second = await runner.handle(PORTAL, ask("Onaylıyorum", hisar_action={"id": action, "decision": "approve"}))
+    assert second.body["metadata"]["action"] == {"id": action, "status": "approved"}
+    assert client.calls == [("sk-chat", "hx_jira-createJiraIssue", ARGS)]             # tam bir kez, kökün çağrısı
+    assert len(model.calls) == 4 and not model.script                # yalnızca kökün son turu
+    replies = {m["tool_call_id"]: m["content"] for m in model.calls[3][1]["messages"] if m["role"] == "tool"}
+    assert "SCRUM-12" in replies["w1"] and "Kayıt önerildi" in replies["s1"]
+    assert second.body["choices"][0]["message"]["content"] == "Kayıt açıldı."
 
 
 def test_subtask_description_gives_assistant_instruction_priority():
