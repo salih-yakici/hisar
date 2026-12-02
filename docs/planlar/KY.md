@@ -1,6 +1,6 @@
 # KY — alt görev açıkken ana koşunun (kökün) yazması
 
-**Durum: sürüm 1 (2026-12-02). TL onayladı; denetmen tasarım kapısı bekliyor.** TL onayı: 2026-12-02 — plan "Onayla (Önerilen)"; K1 "Hayır, yalnızca MCP (Önerilen)"; K2 "Planla birlikte incelensin (Önerilen)".
+**Durum: sürüm 2 (2026-12-02). Sürüm 1 @ c46d45e6 ŞARTLI UYGUN (`docs/denetim/2026-12-02-ky-tasarim.md`); üç şart ve iki öneri işlendi (§ "Şart → madde (sürüm 1 kaydı)"); denetmen yeniden incelemesi bekliyor.** TL onayı: 2026-12-02 — plan "Onayla (Önerilen)"; K1 "Hayır, yalnızca MCP (Önerilen)"; K2 "Planla birlikte incelensin (Önerilen)"; K3 (katalog şablonu çelişkisi) "Araç açıklaması çözsün (Önerilen)".
 
 Kod: `AY` dolu (`docs/planlar/AY.md`, asistana grup erişimi, kapalı); bu plan **KY** ("kökte yazma").
 
@@ -64,8 +64,8 @@ satır 435; `backend/modules/studio/contract/definition.py` satır 168 yorumu; t
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
 | Kökte onaylı yazma | (a) kendi kodumuz: `subtasks` kapalı kökün bugünkü yolu (`mcp_bindings(allow_write=…)` + `ToolRun` + `WriteGate` `interrupt`); (b) LangChain `HumanInTheLoopMiddleware`; (c) yeni "orkestratör yazma" kodu | (a). §6 madde 0: yol zaten var ve engine yolunda ölçülü. (b) bizim `WriteGate`'in yerine geçer (kurum kuralı, dört göz, kademe yok) — ikinci onay yolu olur, reddedildi. (c) gereksiz. Değişiklik bir koşulun kalkması. |
-| Modelin alt görev / doğrudan yazma seçimi | (a) `sub_task` açıklama metni (bugünkü yer); (b) yeni ara katman / araç süzgeci (yazma niyetinde `sub_task`'ı gizle); (c) `system.md`'ye orkestratör paragrafı | (a). Yanlış davranışın kaynağı bu metin; düzeltme aynı yerde. (b) kalıpla niyet okuma — yama şüphesi (§1.1). (c) her asistanın talimatına girer, `subtasks` kapalı asistan da görür; gereksiz. |
-| Tarayıcı yazması | bkz. K1 | Öneri: kökte açılmaz (bugünkü gibi alt görevde). |
+| Modelin alt görev / doğrudan yazma seçimi | (a) `sub_task` açıklama metni (bugünkü yer); (b) yeni ara katman / araç süzgeci (yazma niyetinde `sub_task`'ı gizle); (c) `system.md`'ye orkestratör paragrafı | (a). Yanlış davranışın kaynağı bu metin; düzeltme aynı yerde. Asistan talimatıyla çelişki (katalog şablonu, K3) de aynı metinde bir cümleyle çözülür. (b) kalıpla niyet okuma — yama şüphesi (§1.1). (c) her asistanın talimatına girer, `subtasks` kapalı asistan da görür; gereksiz. |
+| Tarayıcı yazması | bkz. K1 | TL K1: kökte açılmaz (bugünkü gibi alt görevde). |
 
 Yeni bağımlılık yok.
 
@@ -78,11 +78,15 @@ Yeni bağımlılık yok.
 | `domain/subtask.py` › `tool_schema` açıklama metni (ad değişmez) | `git grep -n "yalnızca alt görevde\|onay kartı oradan\|subtask_schema" -- backend evals` | `run_prepare.py:19,108` (çağıran; değişmez); metni doğrulayan test yok | agent-engineer, A1 |
 | `scoped_browser` | `git grep -n "scoped_browser" -- backend` | `run_prepare.py` (çağıran) — K1 önerisinde kod **değişmez**, yalnızca belge dizesi | agent-engineer, A1 |
 | Test `test_orchestrator_has_no_write_tool_subtask_has_scoped_tools_and_clean_context` (yeniden adlanır) | `git grep -n "test_orchestrator_has_no_write_tool" -- backend` | yalnızca kendi dosyası (hafif yol) | agent-engineer, A1 |
-| Katalog şablonu `catalog/vulnerability-impact-analysis.yaml` (Jira kaydını `jira-issue-management` alt görevine verir) | `git grep -n "sub_task" -- catalog` | **değişmez**, çünkü alt görevde yazma kalır (`connections_write`); şablon bugünkü gibi çalışır | — |
+| Katalog şablonu `catalog/vulnerability-impact-analysis.yaml` (`subtasks: true`; `system_prompt` satır 32–37 son Jira kaydını `jira-issue-management` alt görevine verir) ve şablondan kurulmuş kurum asistanlarının kopyaları | `git grep -n "sub_task" -- catalog`; kopyalar `git grep` ile ölçülemez (aşağıda) | **değişmez** (TL K3, denetmen seçeneği c). Yeni açıklama "tek yazma işinde alt görev açma" derken şablon talimatı yazmayı alt göreve veriyor; çelişkiyi `sub_task` açıklamasındaki öncelik cümlesi çözer: "Asistan talimatı bir yazma işini belirli bir alt göreve veriyorsa talimata uy" (Tasarım 5). İki yol da kökte tek kart verir (alt görev kartı köke taşınır, ADR-054); şablonun davranışı bugünküyle aynı kalır. İzleme: Doğrulama › şablon kontrolü | A1 (açıklama cümlesi) |
 | Ölçüm yolu `evals/engine_bench.py`, `evals/patterns` | `git grep -n "subtasks\|connections_write" -- evals` | **değişmez**, çünkü ölçüm aynı tanımla koşar; değişen yalnızca motor | — |
 
-Saklanan veri ya da dinamik ad yok (asistan tanımı, `Definition.to_dict`, parmak izi değişmez: `subtasks` alanı ve
-anlamı aynı, yalnızca kökün araç listesi değişir). Mimari harita (`docs/mimari-harita.md`) değişmez: modül, süreç,
+**Saklanan veri:** şablondan kurulmuş asistanların `system_prompt` kopyası veritabanında, studio asistan tanımının
+`definition` jsonb alanında (`docs/02-veri-modeli.md` satır 261–263, `template_slug` ile). Bu kopyalar `git grep` ile
+ölçülemez ve **değişmez**: göç ya da veri düzeltmesi yok, çünkü çelişki asistanın verisinde değil, motorun her koşuda
+ürettiği `sub_task` açıklamasında çözülür; öncelik cümlesi kopyaya da, kurumun kendi yazdığı talimata da aynı biçimde
+uygulanır. Asistan tanımının biçimi, `Definition.to_dict` ve parmak izi değişmez (`subtasks` alanı ve anlamı aynı,
+yalnızca kökün araç listesi ve açıklama metni değişir). Dinamik ad yok. Mimari harita (`docs/mimari-harita.md`) değişmez: modül, süreç,
 akış aynı.
 
 ## Tasarım
@@ -106,7 +110,11 @@ anahtarı yok. Olay yok.
    > adımlar, bağımsız toplama işleri ve bağlamı şişirecek büyük okumalar için kullan. İstek belirsizse (kapsam, hedef
    > ya da alıcı belli değilse) alt görev açma, önce kullanıcıya sor. Bağlı sistemde tek yazma işi (kayıt açma,
    > güncelleme, yorum, e-posta) için alt görev açma: yazma aracın varsa kendin çağır, onay kartı çıkar; kullanıcıdan
-   > metinle onay isteme. Tarayıcıda form doldurma gibi çok adımlı yazmaları alt göreve ver. Skill'ler: …
+   > metinle onay isteme. Tarayıcıda form doldurma gibi çok adımlı yazmaları alt göreve ver. Asistan talimatı bir
+   > yazma işini belirli bir alt göreve (skill) veriyorsa talimata uy. Skill'ler: …
+
+   Son cümle (TL K3) asistan talimatıyla araç açıklaması arasındaki çelişkiyi çözer: talimat katmanı asistana
+   özgüdür ve açıkça istediği yol geçerlidir; talimat bir şey demiyorsa kök tek yazma işini kendisi yapar.
 
    Metin statiktir; kanalda yazma kapalıysa kökte yazma aracı yoktur ve `system.md` "yazma araçları bu kanalda yoksa"
    kuralı geçerlidir (bugünkü davranış).
@@ -131,7 +139,8 @@ yasak örüntüsü artarsa (senaryo `check`'leri) geri dönüş koşulu budur (A
 ## Adımlar (adım başı commit)
 
 **A0 — ADR-083 eki (yönetici, TL onaylı commit).** Taslak aşağıda (§ Anayasa / ADR etkisi). Kod commit'lerinden önce
-yürürlüğe girer (K2). Yalnızca ADR değiştiren commit: `TL onayı:` satırı, `Denetim:` istemez.
+yürürlüğe girer (K2). A0, A2'den önce yürürlükte olduğundan: security vetosu tasarımı değiştirirse ek, yeni plan
+sürümüyle birlikte düzeltilir. Yalnızca ADR değiştiren commit: `TL onayı:` satırı, `Denetim:` istemez.
 
 **A1 — Kökte bağlı sistem yazması (agent-engineer).** Dosyalar: `run_prepare.py` (satır 71 koşulu),
 `domain/subtask.py` (`tool_schema` açıklaması), `subtask_tool.py` (`scoped_browser` belge dizesi: "orkestratörde
@@ -147,9 +156,14 @@ içeren alt görevde; onay her durumda `WriteGate`'te, kökte tek kart (ADR-054,
   - Yeni: yazma izni olmayan kanalda (API, `api_write="off"`) orkestratör kökü yazma aracı almaz (kanal kararı köke
     uygulanır).
   - Yeni: orkestratör kökünün tarayıcısı salt okunur kalır (`scoped_browser`, K1).
+  - Yeni (denetmen önerisi): kök yazma aracı ve kapsamı yazma içeren `sub_task` aynı turda çağrılır → tek
+    `pending_action`; öteki çağrı öneri hakkı dolu iletisini alır ("Bu cevapta zaten onay bekleyen bir işlem var…",
+    `write_gate.py` `approvals.claimed`). ADR-054 "kökte tek kart" orkestratör kökü için testle sabitlenir.
+  - Yeni: `sub_task` açıklaması asistan talimatına öncelik cümlesini taşır (`tool_schema` çıktısında; tek satır
+    denetim, metnin tamamı sabitlenmez).
   - Değişmeden geçmeli: `test_read_skill_cannot_write_…`, `test_write_in_subtask_stops_at_root_card_…`,
     `test_approval_resumes_inside_subtask_…`, `test_setting_off_changes_nothing`.
-  - Dosya belge dizesi (satır 1) güncellenir. Dosya ≈ 290 satır (< 300).
+  - Dosya belge dizesi (satır 1) güncellenir. Dosya ≈ 300 satır; 300'ü aşarsa yeni testler `test_subtask_write.py`'ye (aynı sahip) alınır.
 - **Hedefli koşu:** `cd backend && uv run pytest -q tests/modules/harness tests/contracts/harness
   tests/test_architecture.py tests/test_modules.py tests/test_eval_patterns.py tests/test_evals_import.py`; ruff.
 - **Danış / onay:** security (A2) — commit başına veto onayı.
@@ -158,13 +172,15 @@ içeren alt görevde; onay her durumda `WriteGate`'te, kökte tek kart (ADR-054,
 kökte yazma yalnızca `write_mode` `approve`/`dry_run` iken; API `off` ve gömmede kökte yazma aracı yok; görev
 kademesi ve API `auto` kökte de `WriteGate`'ten; dört göz ve kurum kuralı kökte uygulanıyor; YT3 grup süzgeci kökte;
 aynı koşuda kök yazması + alt görev yazması (iki `interrupt`, tek kart, devamda sıra); taslak (`DRAFT_SLUG`) asistanda
-kökte yazma yok. Karar `docs/denetim/2026-12-xx-ky-security-veto.md` (yönetici, metni değiştirmeden). Veto varsa A3/A4
-başlamaz; düzeltme A1'in sahibine, plan sürümü artar.
+kökte yazma yok; kökte güvenilmez içerik (tarayıcı okuması, ek, araç sonucu) ile yazma aracı artık aynı bağlamda —
+otomatik onay kiplerinde (API `auto`, görev kademesi 3–4) risk `subtasks` kapalı asistandakiyle aynı mı (yeni risk
+sınıfı olmadığı kayıtta açıkça yazılsın). Karar `docs/denetim/2026-12-xx-ky-security-veto.md` (yönetici, metni değiştirmeden). Kayıtta `Veto: YOK`
+çıkmadan A3 / A4 commit'lenmez; veto varsa düzeltme A1'in sahibine, plan sürümü artar.
 
 **A3 — Sözleşme yorumu (platform-engineer).** `backend/modules/studio/contract/definition.py` satır 168 yorumu:
 "yazma yalnızca alt görevde" → "kök tek yazma işini kendisi yapar, büyük işleri alt göreve böler". Davranışsız.
-Test: `cd backend && uv run pytest -q tests/contracts/studio tests/test_architecture.py`; ruff. A1 ile paralel olabilir
-(ayrı dosya, aynı aşama).
+Test: `cd backend && uv run pytest -q tests/contracts/studio tests/test_architecture.py`; ruff. Yazımı A1 ile paralel
+olabilir (ayrı dosya, aynı aşama); **commit'i A2 kaydında `Veto: YOK` çıktıktan sonra**.
 
 **A4 — Sihirbaz metni (frontend-engineer).** `step-behavior.tsx` satır 199 metni ve `locales/en/assistants.json`
 karşılığı. Öneri: "Çok adımlı işte büyük parçaları ayrı alt ajanlara verir; her alt ajan yalnızca skill'inin izin
@@ -172,7 +188,8 @@ verdiği araçları görür. Tek kayıt açma gibi yazma işlerini asistan kendi
 "In multi-step work, large parts go to separate sub-agents that see only the tools their skill allows. Single write
 actions such as creating a ticket are done by the assistant itself; every write asks for approval.") Test:
 `cd frontend && npx vitest run src/i18n-keys.test.ts src/features/assistants && npx tsc -b --noEmit && npx prettier
---check src e2e && npm run lint`. Görsel doğrulama: sihirbaz › Davranış, ekran görüntüsü (kısa). A1 ile paralel olabilir.
+--check src e2e && npm run lint`. Görsel doğrulama: sihirbaz › Davranış, ekran görüntüsü (kısa). Yazımı A1 ile paralel olabilir; **commit'i A2
+kaydında `Veto: YOK` çıktıktan sonra**.
 
 **Hat sonu:** reviewer toplu inceleme (A1, A3, A4); teslim kapısı (auditor); push TL isteyince.
 
@@ -191,13 +208,17 @@ Anayasa: yok. **ADR-083 eki (taslak):**
 > **Ek (2026-12-xx, KY — `docs/planlar/KY.md`).** "Kökte yazma aracı yok" kararı daraltıldı: `subtasks` açıkken kök,
 > asistanın onaylı yazma araçlarını (bağlı sistem, ADR-040) kanalın izin kararıyla (ADR-044) alır ve tek yazma işini
 > (kayıt açma, güncelleme, yorum, e-posta) kendisi yapar; onay `WriteGate`'te, kökte tek kart (ADR-054) — `subtasks`
-> kapalı asistanla aynı yol. Alt görev büyük, farklı araç gerektiren ve bağımsız toplama işleri içindir; kapsamı yazma
+> kapalı asistanla aynı yol. Asistan talimatı bir yazma işini belirli bir alt göreve veriyorsa talimat geçerlidir
+> (`sub_task` açıklamasında öncelik cümlesi; ör. katalog şablonu `vulnerability-impact-analysis`). Alt görev büyük, farklı araç gerektiren ve bağımsız toplama işleri içindir; kapsamı yazma
 > içeren alt görev yazmaya devam eder. Tarayıcıda yazma kökte kapalı kalır (çok adımlı iş, alt görevde).
 > **Gerekçe.** Kısıtın amacı sıraydı ("araştırmadan önce yazma"yı yapı gereği zorlaştırmak), güvenlik değil. Ölçüm
 > (2026-12-02, `hisar-qwen3.8-27b`): model tek kayıt için alt görev açmadı, metinle öneri yazdı (`orchestrator`
 > `yazma-yeni` 0/2; `engine` 28/28). Sıra `system.md` "önce ara" kuralı ve onay kartıyla korunur.
-> **Reddedilen.** Yazma niyetinde `sub_task`'ı gizleyen ara katman (kalıpla niyet okuma); `system.md`'ye orkestratör
-> paragrafı (her asistana girer).
+> **Reddedilen.** Tarayıcı yazmasını da köke açmak (TL K1: çok adımlı, ortak oturumlu iş; alt görevde kalır);
+> LangChain `HumanInTheLoopMiddleware` ile ikinci onay yolu (`WriteGate`'in kurum kuralı, dört göz ve görev kademesi
+> onda yok; iki onay yolu ayrışır); yazma niyetinde `sub_task`'ı gizleyen ara katman (kalıpla niyet okuma);
+> `system.md`'ye orkestratör paragrafı (her asistana girer); katalog şablonunun talimatını değiştirmek (kurumdaki
+> kopyalar eski kalır, öncelik cümlesi ikisini de kapsar).
 > **Geri dönüş koşulu.** Orchestrator yolunda okumadan yazma ya da mükerrer kayıt örüntüsü engine yolundan fazla
 > çıkarsa yeniden değerlendirilir.
 
@@ -209,11 +230,25 @@ Anayasa: yok. **ADR-083 eki (taslak):**
 - OpenAPI / üretilen tip değişmez (`gen:types` farkı yok).
 - **Ölçüm (sunucu, TL, uygulama sonunda; yerelde yok):** `make eval-patterns path=orchestrator r=2 long=0` ve
   `path=engine r=2 long=0`. **Başarı ölçütü:** orchestrator yolunda `yazma-yeni` 2/2 ve `uzun-tedarikci-tavan` 2/2;
-  engine yolu 28/28'den gerilemez; orchestrator'da diğer senaryolar düşmez (25/28'in geri kalanı). Kalırsa düzeltme
+  engine yolu 28/28'den gerilemez; orchestrator'da diğer senaryolar düşmez (25/28'in geri kalanı).
+- **Şablon kontrolü (sunucu, TL, aynı turda; yerelde yok):** demo kurumundaki, `vulnerability-impact-analysis`
+  şablonundan kurulmuş "zafiyet kulesi" asistanıyla portal sohbetinde prova akışı (`docs/demo/sov-bt.md` 6:30–7:30:
+  "… Jira'ya cihazları açıklamada yazan tek ana kayıt aç") koşulur. Ölçüt: koşu adımlarında (sohbetteki adım
+  ayrıntısı / `metadata.steps`) Jira kaydı `sub_task:jira-issue-management` adımından gelir, tek onay kartı çıkar,
+  okumadan yazma yok — bugünkü davranışla aynı. Kök yazarsa (talimata uymazsa) sapma olarak kaydedilir; düzeltme
+  açıklama metninde, ayrı plan sürümüyle. Kalırsa düzeltme
   ayrı plan sürümünde (ölçüm sonda, §10).
 - E2E yok (TL istemedi).
 
 ## TL kararları / soruları
+
+| No | Konu | Karar (2026-12-02) |
+|---|---|---|
+| K1 | Tarayıcı yazması kökte | "Hayır, yalnızca MCP (Önerilen)"; reddedilen: tarayıcı yazması da kökte (ADR eki Reddedilen) |
+| K2 | ADR eki yürürlüğü | "Planla birlikte incelensin (Önerilen)"; reddedilen: ayrı ADR incelemesi turu |
+| K3 | Katalog şablonu çelişkisi (denetmen bulgu 1) | "Araç açıklaması çözsün (Önerilen)" = seçenek (c); reddedilenler: (a) şablon değişmez, çelişki açık kalır; (b) şablon metni değişir (platform-engineer, ai-quality veto, kopyalar eski kalır) |
+
+Sürüm 1 soruları (kayıt için):
 
 - **K1 — Tarayıcıda yazma da kökte açılsın mı?** Öneri: hayır; yalnızca bağlı sistem (MCP) yazması kökte açılır.
   Tarayıcıda form doldurma çok adımlı, ortak tarayıcı oturumunu alt görevlerle paylaşan iş; tanımınızdaki "basit
@@ -237,6 +272,17 @@ Anayasa: yok. **ADR-083 eki (taslak):**
 | ADR-101 etki haritası ve yük notu | Etki haritası; § ADR-101 yük notu |
 | Test planı, ölçüm sunucuda TL, başarı ölçütü | A1 testleri, Doğrulama |
 | Kapsam dar; b03 tarih hatası dışarıda | İleride |
+| K3 "Araç açıklaması çözsün" (2026-12-02) | Tasarım 5, Etki haritası şablon satırı, A1, Doğrulama › şablon kontrolü |
+
+### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-12-02-ky-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| 1 — katalog şablonu çelişkisi, saklanan veri cümlesi, şablonun izlenmesi | Tasarım 5 (öncelik cümlesi), Etki haritası şablon satırı ve "Saklanan veri", A1 testi, Doğrulama › şablon kontrolü, ADR eki, K3 |
+| 2 — A3 / A4 commit'i veto kaydından sonra; A0 ve veto | A0 son cümle, A2, A3, A4 |
+| 3 — ADR eki Reddedilen | ADR-083 eki › Reddedilen (tarayıcı yazması, `HumanInTheLoopMiddleware`) |
+| Öneri — aynı turda kök yazma + yazma kapsamlı `sub_task` | A1 testi (tek `pending_action`, `claimed` iletisi) |
+| Öneri — kökte güvenilmez içerik + yazma aracı | A2 listesi |
 
 ## İleride
 
