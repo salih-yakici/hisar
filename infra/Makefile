@@ -197,8 +197,8 @@ eval-tools: ## Araç seçimi ölçümü (ADR-048): Recall@1/3/8, MRR, eşik → 
 eval-harness: ## Harness güvenilirliği (ADR-050, SB): boş cevap, geçersiz argüman, sahte dosya, yedek model; make eval-harness [r=3] [n=45] [k=file]
 	cd ../backend && $(EVAL_PY) ../evals/harness/run_eval.py $(if $(r),-r $(r),) $(if $(n),-n $(n),) $(if $(k),-k $(k),)
 
-eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=engine|orchestrator|single|delegate]
-	cd ../backend && $(EVAL_PY) ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),)
+eval-patterns: ## İş biçimi ölçümü (AM1): sıra, yasak araç, bilgi; uzun görev ve uzun sohbet; make eval-patterns [r=2] [k=okuma_yazma|uzun] [runs=10] [long=0] [path=engine|orchestrator|single|delegate] [mode=auto|routed|always] (single/delegate)
+	cd ../backend && $(EVAL_PY) ../evals/patterns/run_eval.py $(if $(r),-r $(r),) $(if $(k),-k $(k),) $(if $(runs),--runs $(runs),) $(if $(filter 0,$(long)),--no-long,) $(if $(path),--path $(path),) $(if $(mode),--mode $(mode),)
 
 eval-retrieval: ## Arama kipi ölçümü (RM): sohbette arama, bilgi sorusunda arama, tuzakta uydurma; make eval-retrieval [r=3] [mode=auto|routed|always] (virgülle birden çok)
 	cd ../backend && $(EVAL_PY) ../evals/patterns/run_retrieval.py $(if $(r),-r $(r),) $(if $(mode),--mode $(mode),)
