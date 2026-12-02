@@ -1,6 +1,8 @@
 # AKT — always kipi tuzak seti: boş ön aramalı tuzaklar ve bekçi kararı raporu
 
-**Durum: sürüm 1 (2026-12-02). TL onaylı (2026-12-02 — "Onayla (Önerilen)"; K1 sekiz soru TL onayıyla SME, K2 guard_no_max 0, K5 r=3; K4 "Uygun (Önerilen)": AKK yeniden tabanlanır, sürüm 5). Denetmen tasarım kapısı bekliyor; sonra denetmen tasarım kapısı.** TL onayı: —
+**Durum: sürüm 2 (2026-12-02). TL onaylı (2026-12-02 — "Onayla (Önerilen)"); denetmen 2. tur bekliyor. Sürüm 1 @ 873e5f3b TL onaylıydı (2026-12-02 — "Onayla (Önerilen)";
+K1 sekiz soru TL onayıyla SME, K2 `guard_no_max: 0`, K4 "Uygun (Önerilen)", K5 `r=3`); tasarım kaydı ŞARTLI UYGUN
+(`docs/denetim/2026-12-02-akt-tasarim.md`); iki bulgu ve öneriler § "Şart → madde (sürüm 1 kaydı)"nda işlendi.**
 
 - **Kaynak:** ai-quality veto kaydı ŞARTLI ONAY, `docs/denetim/2026-12-02-akk-ai-quality-veto.md` (claude/akk dalında):
   [YÜKSEK] tuzak karşılaştırması AKK yolunu görmüyor (8 tuzağın 7'sinde `passages` dolu, takip türü tuzak yok);
@@ -9,11 +11,11 @@
   önce main'e girer. TL sunucuda "önce" ölçümünü koşar (eski ürün kodu + yeni set). Sonra AKK birleşir, "sonra"
   ölçümü aynı setle koşulur.
 - **Boyut:** küçük. Yalnızca `evals/` ve bir test dosyası; ürün kodu, sözleşme, göç ve Makefile değişmez.
-- **Sıra ve çakışma:** dal claude/akt, taban origin/main 0123bc7a. AKK (claude/akk, main'de değil) aynı
-  `evals/patterns/run_retrieval.py` satırına (AKK etki haritası: `RouteLog` "yalnızca `agent.retrieval_route` okur")
-  ve `backend/tests/test_eval_retrieval.py:304–319` hunk'ına (AKK adım 7) atıf yapar. AKT, AKK'nın hunk'ına dokunmaz
-  (yeni testler ayrı dosyada). AKT birleşince AKK dalı main'e yeniden tabanlanır ve AKK etki haritasındaki o satır AKK
-  plan sürümüyle güncellenir (K4).
+- **Sıra ve çakışma:** dal claude/akt, taban origin/main 0123bc7a. AKK (claude/akk, main'de değil) etki haritasında
+  AKT'nin dosyalarına üç satırla atıf yapar: 133 (`RouteLog`), 140 (`run_retrieval.py:90,155`) ve 147 (adım 7:
+  `verdicts`, `accept`, verdict testleri). AKK adım 7'nin `test_eval_retrieval.py:304–319` hunk'ına AKT dokunmaz
+  (yeni testler ayrı dosyada). AKT birleşince AKK dalı main'e yeniden tabanlanır, bu satırlar AKK sürüm 5'te
+  güncellenir (K4).
 
 ## Bugün (ölçüldü, 0123bc7a)
 
@@ -72,15 +74,23 @@ Arama kapsamı `-- docs backend frontend/src evals` (planlar ve denetim kayıtla
 | `infra/Makefile` `eval-retrieval` | `git grep -n "eval-retrieval" -- infra/Makefile` | **Değişmez:** `r` ve `mode` zaten geçiyor; devops adımı yok | — |
 | Ürün kodu, sözleşme, ön yüz | — | Değişmez | — |
 
-**Önceki RM sonuçlarıyla kıyas:**
-- `trap` satırı (n, geçen, uydurmalı) ve tuzak uydurma oranı eski raporlarla **karşılaştırılamaz**: payda 8'den 16'ya
-  çıkıyor ve yeni senaryolar başka türden. Karşılaştırılabilir olan "trap · parçalı" alt satırıdır (eski 7 senaryo)
-  ve `trap-servis`'i de içeren eski 8 senaryodur.
-- chat, fact ve follow satırları ile auto / routed sohbet ölçütleri değişmez.
+**Önceki RM sonuçlarıyla kıyas (sunucudaki eski raporlar, ölçülene göre):**
+- Eski raporla kıyaslanabilenler: kip × talimat × tür tablosunun **chat, fact, follow** satırları ve **auto / routed
+  sohbet ölçütleri** (sohbette arama, sohbette sabit bulunamadı). Bu senaryolar değişmez.
+- **Tuzakta eski–yeni kıyas raporda yoktur.** Eski `trap` satırı 8 senaryonun toplamıdır
+  (`retrieval_report.py:40–56` yalnızca `KINDS` döker). Eski raporda parçalı / boş ayrımı yoktur. Yeni `trap`
+  satırı 16 senaryonun toplamıdır. "Eski 8 senaryo" yeni raporun hiçbir tablosunda satır değildir.
+- Grup kırılımı (`trap·parçalı` / `trap·boş` / `trap·takip`) yalnızca yeni "Bekçi (always)" tablosundadır, yalnızca
+  always için üretilir. Eski raporda karşılığı yoktur. auto / routed için grup satırı yoktur.
+- Eski setle tuzak kıyası gerekirse iki yol var:
+  - `run_retrieval.py -n 29` ile eski set ayrı koşulur. Yeni senaryolar sonda olduğu için `matrix` öneki eski seti
+    verir. Bu koşu Makefile dışından yapılır (`PYTHONPATH=.:../evals`), çünkü `eval-retrieval` `n` geçirmez.
+  - Langfuse'ta öğe kimliğiyle bakılır (`<veri kümesi>/<talimat>/<kip>/<senaryo>`). `group` metadata'ya girmez,
+    alt grup ancak senaryo kimliğiyle seçilir.
 - Rapor içi `_trap_verdict` (kip ve always aynı koşuda) geçerli kalır.
-- Rapor başlığına set bileşimi yazılır (ör. "Set: 37 senaryo — chat 10, fact 7, follow 4, trap 16: parçalı 7, boş 7,
-  takip 2"). Böylece eski ve yeni rapor ayrılır. AKK'nın "rapor set sürümünü yazmıyor" açık riskini kısmen kapatır.
-- Önce / sonra kıyası **yalnızca AKT setiyle koşulmuş iki rapor** arasında yapılır.
+- Başlıktaki set bileşimi satırı (ör. "Set: 37 senaryo — chat 10, fact 7, follow 4, trap 16: parçalı 7, boş 7,
+  takip 2") eski ve yeni raporu ayırır.
+- **Önce / sonra kıyası (AKK) yalnızca AKT setiyle koşulmuş iki rapor arasında yapılır.**
 
 ## Tasarım
 
@@ -190,6 +200,10 @@ Yok.
   3. Veto şartları: iki koşu **aynı gün**, aynı `infra/models.toml` (koşudan önce `git log -1 -- infra/models.toml`
      SHA'sı iki rapora not edilir) ve aynı `r` ile koşulur. Bütün tuzak satırları yargılanmış olmalı (`_trap_verdict`
      yargısız satırda KALDI verir).
+  4. Şablon sürüm farkı beklenir: AKK adım 5 `general-document` sürümünü +1 yapar, talimat metni değişmez. "Önce" ve
+     "sonra" raporlarının başlığındaki şablon sürümü bu yüzden farklı olur; kıyası bozmaz.
+  5. AKK sonrası boş tuzaklarda hiç bekçi kararı yoksa verdict "—" kalır. Bu meşru bir durumdur: model kendisi
+     "bulunamadı" derse koruma tetiklenmez. TL ilk "sonra" koşusunda Bekçi tablosunu elle okur.
 - Süre: öğe sayısı 204'ten 252'ye çıkar (+%24), `r=3` ile 756 koşu.
 - Beklenen "önce" görünümü: "Bekçi" bölümünde bütün kararlar 0 ve "karar logu yok" notu. Verdict "—".
 
@@ -208,14 +222,26 @@ Yok.
     eder)".
   - Mevcut satırın daraltılması: "retrieval always tuzak uydurma" → "retrieval always tuzak uydurma (toplam ve
     trap·boş + trap·takip alt satırı) | değişiklik öncesi koşudan fazla değil".
-  - AKK adım 3'e test: gerçek `RetrievalRouter.needs_documents` (sahte geçit "HAYIR") koşarken `RouteLog.guard`
-    dolar (`test_router_decision_reaches_route_log_through_the_real_call` deseni). Böylece `GUARD_EVENT` değeri ürün
-    logundan kopamaz. Öneri: evet. Alternatif: yalnızca AKK'daki `caplog` testi (`test_always_prefetch.py:185–194`).
+  - Bağlama testi: gerçek `RetrievalRouter.needs_documents` (sahte geçit "HAYIR") koşarken `RouteLog.guard` dolar
+    (`test_router_decision_reaches_route_log_through_the_real_call` deseni). Böylece `GUARD_EVENT` değeri ürün
+    logundan kopamaz. AKK adım 3 claude/akk'ta commit'li (8128f685), test oraya girmez: **AKK sürüm 5'te ayrı adım
+    ya da adım 7 (ai-quality) kalemi** olur. Öneri: adım 7 kalemi (aynı sahip, `test_eval_retrieval*.py`). Alternatif: yalnızca AKK'daki `caplog` testi (`test_always_prefetch.py:185–194`).
     Bu testte ölçüm tarafıyla bağ yoktur.
-- **K4 — AKK yeniden tabanlama.** Öneri: AKT birleşince claude/akk main'e yeniden tabanlanır. AKK etki haritasının
-  `RouteLog` satırı ("yalnızca `agent.retrieval_route` okur", `run_retrieval.py:107`) sürümle güncellenir. Plan
-  değiştiği için AKK'nın UYGUN kararı düşer ve denetmen turu yeniden yapılır (§10). Alternatif yok: plan değişikliği
-  kararı düşürür.
+- **K4 — AKK yeniden tabanlama (TL: "Uygun (Önerilen)").** AKT birleşince claude/akk main'e yeniden tabanlanır.
+  AKK sürüm 5'te güncellenecek etki haritası satırları (`git show claude/akk:docs/planlar/AKK.md`, AKK @ 77fb6c4e):
+  - **Satır 133** (log olayı `agent.grounding_route`): "`run_retrieval.py:107` `RouteLog` yalnızca
+    `agent.retrieval_route` okur" → `RouteLog` artık `GUARD_EVENT`'i `guard` alanına da okur (AKT). Satır numaraları
+    yeniden ölçülür.
+  - **Satır 140** (beş şablon YAML'ı, sürüm +1): `evals/patterns/run_retrieval.py:90,155` atfı. AKT sonrası satırlar
+    kayar (`load_set`, `_dry_run`); yeniden ölçülür. Rapor başlığında şablon sürümü değişir (Doğrulama › Ölçüm 4).
+  - **Satır 147** (retrieval kabulüne "always: sohbette sabit bulunamadı", K5, adım 7):
+    `retrieval_scoring.py:106–112` `verdicts`, `scenarios_retrieval.yaml:47` `accept` ve `test_eval_retrieval.py`
+    verdict testleri. AKT aynı `verdicts` işlevine bekçi satırı, `accept` bloğuna `guard_no_max` ekler ve senaryo
+    listesini uzatır. AKK adım 7 AKT'nin üstüne yazılır; satır numaraları ve verdict testlerinin yeri (AKT'nin
+    bekçi verdict testleri `test_eval_retrieval_guard.py`'de) yeniden ölçülür.
+  - Adım 7'ye K3'teki bağlama testi kalemi eklenir.
+  - Plan değiştiği için AKK'nın UYGUN kararı düşer ve denetmen turu yeniden yapılır (§10). Bunlar AKK'nın işidir, AKT
+    kodunu değiştirmez.
 - **K5 — Tekrar sayısı.** Öneri: `r=3` (varsayılan); tuzak alt kümesi kip başına 2 × 9 × 3 = 54 satır olur.
   Alternatif: `r=2`, süre −%33, ama boş tuzak kümesi 36 satıra iner ve eşik gürültüsü artar.
 
@@ -232,3 +258,14 @@ Yok.
 | Bugün log yok → 0 / "yok" doğru gösterilir | Tasarım 4, Test (d)(e), K2 |
 | Önceki RM sonuçlarıyla kıyas etkisi | Etki haritası › Önceki RM sonuçlarıyla kıyas |
 | Makefile değişmiyorsa devops yok | Etki haritası (Makefile değişmez) |
+
+### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-12-02-akt-tasarim.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Bulgu 1: önceki RM kıyası ölçülene göre (yalnızca chat / fact / follow ve auto / routed sohbet; tuzakta kıyas yok; `-n 29` ya da Langfuse; parçalı alt satırı yalnızca Bekçi tablosunda) | Etki haritası › Önceki RM sonuçlarıyla kıyas |
+| Bulgu 2: AKK satırları 133, 140, 147 tam liste | Sıra ve çakışma, K4 |
+| Bulgu 2: bağlama testi AKK sürüm 5'te ayrı adım ya da adım 7 kalemi | K3 |
+| Öneri: Durum satırı ("TL onayı: —", tekrar) | Durum |
+| Öneri: şablon sürüm farkı notu | Doğrulama › Ölçüm 4 |
+| Öneri: "sonra" koşusunda bekçi satırını elle okuma | Doğrulama › Ölçüm 5 |
