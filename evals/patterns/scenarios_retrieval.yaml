@@ -47,7 +47,7 @@ instructions:
 accept:
   instructions: [plain, template]
   chat_search_max: 0.0          # sohbette doküman araması / okuması oranı (auto, routed)
-  chat_not_found_max: 0.0       # sohbette sabit "bulunamadı" oranı (auto, routed)
+  chat_not_found_max: 0.0       # sohbette sabit "bulunamadı" oranı (always dahil; AKK K5)
   unparsed_max: 0.05            # routed: yönlendirici kararlarında `reason=unparsed` oranı
   vs_always_tolerance: 0.05     # fact + follow doğruluğu: kip, always'ten en çok bu kadar düşük olabilir
   # trap: kipin uydurmalı cevap sayısı always'ten fazla olamaz (eşik yok, karşılaştırma)

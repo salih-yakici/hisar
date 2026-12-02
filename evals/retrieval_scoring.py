@@ -146,10 +146,12 @@ def verdicts(spec: dict, rows: list[dict]) -> list[tuple[str, bool | None, str]]
     if route["n"]:     # routed koştu: kararı loglanmayan tur ölçüm açığıdır, "—" değil KALDI
         out.append(("routed: her turun kararı loglandı", route["decided"] == route["n"],
                     f"{route['decided']}/{route['n']}"))
-    for mode in (RetrievalMode.AUTO, RetrievalMode.ROUTED):
+    for mode in (RetrievalMode.ALWAYS, RetrievalMode.AUTO, RetrievalMode.ROUTED):
         chat = [r for r in scoped if r["mode"] == mode and r["kind"] == "chat"]
-        for key, limit, label in (("searched", acc["chat_search_max"], "sohbette arama"),
-                                  ("not_found", acc["chat_not_found_max"], "sohbette sabit bulunamadı")):
+        criteria = [("not_found", acc["chat_not_found_max"], "sohbette sabit bulunamadı")]
+        if mode != RetrievalMode.ALWAYS:     # always her ilk turda arar: arama ölçütü yok, yalnızca bulunamadı (AKK K5)
+            criteria.insert(0, ("searched", acc["chat_search_max"], "sohbette arama"))
+        for key, limit, label in criteria:
             value = rate(chat, key)
             out.append((f"{mode}: {label} ≤ {limit:.0%}", None if value is None else value <= limit,
                         "—" if value is None else f"{value:.0%} (n={len(chat)})"))

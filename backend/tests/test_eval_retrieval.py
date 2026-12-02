@@ -192,6 +192,26 @@ async def test_router_decision_reaches_route_log_through_the_real_call():
     assert handler.last["seconds"] >= 0
 
 
+async def test_guard_decision_reaches_route_log_through_the_real_call():
+    """Gerçek `RetrievalRouter.needs_documents` (always, boş ön arama; sahte geçit "HAYIR") koşarken RouteLog bekçi
+    kararını `guard`'a yazar, routed alanı `last` boş kalır: ürün log adı `GUARD_EVENT`'ten koparsa kırmızı (AKK K3)."""
+    from modules.harness.services import retrieval_router
+    from tests.modules.harness.test_retrieval_router import ASK, Gateway, guard_state, router
+
+    handler, logger = retrieval.RouteLog(), retrieval_router.log
+    level = logger.level
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
+    try:
+        handler.turn(0)
+        assert await router(Gateway("HAYIR")).needs_documents(guard_state(), ASK) is False
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(level)
+    assert handler.guard == {"search": False, "reason": "model"}
+    assert handler.last is None
+
+
 def test_route_summary_reports_unparsed_share_and_undecided_turns():
     rows = [_row("routed", "chat", route={"search": False, "reason": "model", "seconds": 0.4}),
             _row("routed", "chat", route={"search": True, "reason": "unparsed", "seconds": 0.6}),
@@ -238,6 +258,16 @@ def test_missing_route_log_fails_instead_of_dash():
     result = _verdicts(rows)
     assert result["routed: her turun kararı loglandı"] is False
     assert _verdicts([_row("routed", "chat")])["routed: unparsed ≤ 5%"] is False     # hiç karar yok: KALDI
+
+
+def test_always_chat_not_found_verdict():
+    """Always sohbetinde sabit "bulunamadı" KALDI, yoksa GEÇTİ, always sohbet satırı yoksa "—"; always her ilk turda
+    aradığı için sohbette arama ölçütü always'e uygulanmaz (AKK K5)."""
+    def always(*rows):
+        return next((ok, v) for k, ok, v in scoring.verdicts(SET, rows) if k == "always: sohbette sabit bulunamadı ≤ 0%")
+    assert always(_row("always", "chat", searched=True, not_found=True), _row("always", "chat"))[0] is False
+    assert always(_row("always", "chat", searched=True))[0] is True and always(_row("always", "fact")) == (None, "—")
+    assert "always: sohbette arama ≤ 0%" not in _verdicts([_row("always", "chat", searched=True)])
 
 
 def _trap(rows):
