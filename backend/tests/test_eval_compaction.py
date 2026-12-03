@@ -119,24 +119,38 @@ async def test_formatted_tool_result_seen_first_is_not_a_cut(monkeypatch):
     assert [event for _, event in flow.prefix] == [False, False] and all(0.5 < p < 1 for p, _ in flow.prefix)
 
 
-async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch):
-    """Bugünkü sabit yer tutucu ile başvurulu yer tutucu (BG adım 3 biçimi) aynı sonucu verir."""
-    from modules.harness.domain.context import COMPACTED
+# Yer tutucu varyantları testin kendi metni: ürünün yer tutucu adına bağlı değil (BG adım 3a)
+FIXED = "(önceki araç sonucu kısaltıldı)"
+
+
+def _referenced(m) -> str:
+    return f"(önceki araç sonucu kısaltıldı; tamamı read_tool_result ile okunur: ref={m.tool_call_id}, jira_search)"
+
+
+def _placeholder(monkeypatch, variant) -> None:
+    """Ürünün kestiği iletiye (sarmalanan `compact_tool_results`'ın girdisinden farklı döndürdüğü ileti) varyantın
+    metni konur; sarmalayıcı argümanları aynen geçirir."""
     from modules.harness.services import harness
 
-    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
     original = harness.compact_tool_results
 
-    def referenced(messages, budget):
-        out, count = original(messages, budget)
-        return [m.model_copy(update={"content": f"(önceki araç sonucu bağlam sınırı için kısaltıldı; tamamı "
-                                                f"read_tool_result ile okunur: ref={m.tool_call_id}, jira_search, "
-                                                f"30020 karakter)"}) if m.content == COMPACTED else m
-                for m in out], count
-    monkeypatch.setattr(harness, "compact_tool_results", referenced)
+    def wrapped(*args, **kwargs):
+        messages = args[0] if args else kwargs["messages"]
+        out, count = original(*args, **kwargs)
+        return [m.model_copy(update={"content": variant(m)}) if m.content != before.content else m
+                for before, m in zip(messages, out, strict=True)], count
+    monkeypatch.setattr(harness, "compact_tool_results", wrapped)
+
+
+async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch):
+    """Sabit yer tutucu ile başvurulu yer tutucu aynı sonucu verir."""
+    _placeholder(monkeypatch, lambda m: FIXED)
+    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
+    monkeypatch.undo()
+    _placeholder(monkeypatch, _referenced)
     with_ref, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
 
-    assert COMPACTED in json.dumps(fixed, ensure_ascii=False) and "ref=c1" in json.dumps(with_ref, ensure_ascii=False)
+    assert FIXED in json.dumps(fixed, ensure_ascii=False) and "ref=c1" in json.dumps(with_ref, ensure_ascii=False)
     a, b = compaction.analyze(fixed), compaction.analyze(with_ref)
     assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 1, 0, 0)
     assert [e for _, e in a.prefix] == [e for _, e in b.prefix] == [False, True]
