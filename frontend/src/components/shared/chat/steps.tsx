@@ -315,6 +315,10 @@ export function stepLabel(step: ChatStepRef, documents?: DocumentNames): string 
         query: String(a.query ?? ""),
         count: s.count ?? 0,
       })
+    case "read_tool_result":
+      return a.ref
+        ? translate("Önceki bir araç sonucunu yeniden okudu")
+        : translate("Yeniden okunabilir araç sonuçlarını listeledi")
     default:
       if (s.tool.startsWith("sub_task:"))
         return translate("Alt görev ({{skill}}): {{task}}", {

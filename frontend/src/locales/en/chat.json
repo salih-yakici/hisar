@@ -25,6 +25,8 @@
   "Asistana sordu: {{name}}": "Asked the agent: {{name}}",
   "Araç aradı: “{{query}}” — {{count}} araç bulundu_one": "Searched tools: “{{query}}” — {{count}} tool found",
   "Araç aradı: “{{query}}” — {{count}} araç bulundu_other": "Searched tools: “{{query}}” — {{count}} tools found",
+  "Önceki bir araç sonucunu yeniden okudu": "Re-read an earlier tool result",
+  "Yeniden okunabilir araç sonuçlarını listeledi": "Listed the tool results that can be re-read",
   "Asistan çalışıyor…": "Agent is working…",
   "Kaynaklar ({{count}})": "Sources ({{count}})",
   "“{{name}}” dokümanını okudu": "Read the document “{{name}}”",
