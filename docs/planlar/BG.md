@@ -1,6 +1,6 @@
 # BG — Bağlam yönetimi: kayıpsız araç çıktısı, başlıklı özet ve ölçümü, önek önbelleğine uygun kesme
 
-**Durum: sürüm 8 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
+**Durum: sürüm 9 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
 
 - Sürüm 1 @ 07a156f6: TL onayı 2026-12-03 — "denetmene gönder" (K1–K7 önerileriyle). Denetmen kararı ŞARTLI UYGUN
   (`docs/denetim/2026-12-03-bg-tasarim.md`, commit 4e33fc49).
@@ -36,9 +36,15 @@
   - K8 ve sürüm 6–7'nin getirdikleri kalktı.
   - `read_tool_result` `search_tools` gibi kendi adımını yazıyor; ön yüz etiketi için küçük adım 3b eklendi.
   - Adım 3a aynen kalıyor.
-- Sürüm 8 TL'ye gösterilecek, ardından denetmen tasarım kapısında bekleyecek.
+- Sürüm 8: TL onayı 2026-12-03 — "Evet, gönder (Önerilen)".
+- **Sürüm 9:** adım 5 uygulanırken iki plan dışı tüketici çıktı (kod çalışma ağacında, commit yok). TL önceden onayladı:
+  2026-12-03 — "Onayla, sürüm 9 (Önerilen)". Sürüm 9'da yalnızca şunlar değişti:
+  - `test_eval_compaction.py` beklentisi;
+  - docs/19 §3.1 bölüm sırası;
+  - denetmen 8. tur DÜŞÜK bulgusu ("ön yüz değişmiyor" → 3b ile tutarlı);
+  - Sonraya'ya bir cümle.
 
-TL onayı (sürüm 8): 2026-12-03 — "Evet, gönder (Önerilen)".
+TL onayı (sürüm 9): 2026-12-03 — "Onayla, sürüm 9 (Önerilen)".
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
@@ -47,7 +53,7 @@ TL onayı (sürüm 8): 2026-12-03 — "Evet, gönder (Önerilen)".
 - **Boyut:** küçük-orta. Adımlar 1, 2, 3a, 3, 3b ve 5. Adım 4 TL kararıyla çıkarıldı; adım 5'in kapısı tuttu.
   - Yeni bağımlılık, göç ve yeni kısıt anahtarı yok.
   - Var olan kısıt anahtarlarının anlamı değişmiyor.
-  - Dış şema ve ön yüz değişmiyor.
+  - Dış şema değişmiyor. Ön yüzde yalnızca okuma adımının etiketi eklenecek (adım 3b).
 - **Sıra ve çakışma:**
   - BB (main'de @ 4ea05fb8, kapalı) ile dosya ortaklığı yok.
   - AM2 (`docs/planlar/AM2.md`, özet), ADR-032 (bütçe), H20 adım 4 (`BudgetEdit`) ve TA (`page_cleanup`) kapanmış
@@ -213,9 +219,9 @@ Yeni bağımlılık yok (§8).
 | `SUMMARY_PROMPT` metni | `git grep -n "SUMMARY_PROMPT\|## AMAÇ\|ÜRETİLENLER" -- backend evals docs` | `context_summary.py:23,59`; `test_agent_runner.py:1663` (betikli, **değişmez**); konuşma özeti (serbest metin, **değişmez**); `test_eval_patterns.py:299` (sahte özetin metni, istemden bağımsız, **değişmez**). **Adım 4 TL kararıyla çıkarıldı:** istem değişmiyor, satır yalnızca tarihçe | — (adım 4 çıkarıldı) |
 | `engine_bench.run_chat` dönüşüne tur cevapları eklenir (yalnızca ekleme) (Ş7) | `git grep -n "run_chat(" -- evals backend/tests` | `evals/patterns/run_eval.py:324` (kullandığı alanlar aynı); `backend/tests/test_eval_patterns.py:296` (`http=None`, `out["error"]`, `summaries`, `covered`, `dropped`). **Değişmez, çünkü** istek yakalama `run_chat`'in içinde değil, çağıranın verdiği `httpx` istemcisinde kurulur; imza ve var olan alanlar aynı | ai-quality, 1 |
 | `summary_layer` etkin eşiği dışa verir (adım 5) | `git grep -n "summary_layer(" -- backend` | `run_graph.py:87`; testler `test_agent_runner.py:1657–1738` (davranış aynı) | agent-engineer, 5 |
-| `BudgetEdit` kademesi (koşullu) | `compact_tool_results` satırıyla aynı | aynı tüketiciler | agent-engineer, 5 |
+| `BudgetEdit` kademesi (koşullu) | `compact_tool_results` satırıyla aynı | aynı tüketiciler (agent-engineer, 5). **Sürüm 9 (plan dışı çıkan tüketici):** `backend/tests/test_eval_compaction.py::test_cut_is_counted_the_same_with_either_placeholder` beklentisi `(3, 1, 0, 0)`. Kademeli kesmeyle tasarım gereği `(3, 2, 0, 0)` olur: room 22004, kademe 6602, aşım yaklaşık 8,4 bin, yani iki kademe; c1 ve c2 kesilir (kademesiz koşuda bir kesme). Güncelleme adım 5'te: beklenti `(3, 2, 0, 0)`, iki yer tutucu varyantında aynı sayım amacı korunur, önek olayları dizisi yeniden ölçülüp yazılır | agent-engineer, 5; ai-quality, 5 (test dosyası; dizin sahibi test-engineer danışılan) |
 | Bölüm sırası: Skill'ler Ortam'dan önce (koşullu) | `git grep -n "# Ortam\|# Skill'ler\|SKILLS\b\|ENVIRONMENT\b" -- backend docs/07-ajan-katmani.md docs/19-ajan-harness.md` | `domain/prompt.py:25–26,170–172`; `test_prompt_layers.py:26` (dört bölümün sırası, **değişmez**); docs/07:39–40 | agent-engineer (ai-quality onayı), 5 |
-| Değişmeyenler | — | `ClearToolUsesEdit` ayarları, kısıt anahtarları ve anlamları (`document_result_chars` dahil, K3), dış şema, hata kodları, `conversation_summaries`, ön yüz. **Değişmez, çünkü** değişiklik modele giden istekte ve koşunun iç durumunda | — |
+| Değişmeyenler | — | `ClearToolUsesEdit` ayarları, kısıt anahtarları ve anlamları (`document_result_chars` dahil, K3), dış şema, hata kodları, `conversation_summaries`, ön yüz (okuma adımı etiketi dışında, adım 3b). **Değişmez, çünkü** değişiklik modele giden istekte ve koşunun iç durumunda | — |
 
 **Kalıcı ad (§4.2.12, Ş4).**
 
@@ -522,7 +528,11 @@ anlamı değişmiyor.
      - etkin eşik özet kipinde `chat_history_tokens` ile sınırlı (`test_agent_runner.py`'ye bir durum);
      - `test_prompt_layers.py`: Skill'ler Ortam'dan önce, dört bölüm sırası aynı.
    - Hedefli koşu: adım 3'teki gibi.
-   - Belge: docs/07:39–40 ve › Bağlam bütçesi.
+   - Belge: docs/07:39–40 ve › Bağlam bütçesi; `docs/19-ajan-harness.md` §3.1 bölüm sırası (≈ :56–57, Skill dizini
+     Ortam'dan önce). Belgeler agent-engineer'da.
+   - **Sürüm 9:** `backend/tests/test_eval_compaction.py` beklentisi `(3, 2, 0, 0)` olur; önek olayları dizisi yeniden
+     ölçülür. Sahibi ai-quality (dosyayı adım 1 ve 3a'da yazdı; dizin sahibi test-engineer danışılan). Ayrı commit,
+     adım 5'in kod commit'inden önce ya da aynı anda yeşil kalacak sırayla.
    - Kapı tutmazsa adım yazılmaz. TL kararı kaydı yine yazılır (Ş6).
 
 ## Anayasa / ADR etkisi
@@ -542,7 +552,7 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
   - Adım başına hedefli test + ruff.
   - Tam `pytest -q` teslim kapısından önce bir kez.
   - `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına koşulur.
-  - Ön yüz değişmiyor.
+  - Ön yüzde yalnızca okuma adımının etiketi değişiyor (adım 3b, `frontend-gates`).
 - **İnceleme.**
   - `reviewer` hat sonunda inceler.
   - ai-quality onayı adım 5'te commit başına (adım 4 çıkarıldı).
@@ -639,7 +649,9 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 - Araçları kodla çağırma.
 - A2A.
 - Ölçüm gösterirse ayrı plan:
-  - art arda özete karşı `keep=("tokens", …)`;
+  - art arda özete karşı `keep=("tokens", …)`. Adım 5 raporundaki `ozet-guvenlik-duvari` `context_too_long`'unun kök
+    neden tahmini aynı: `SummarizationMiddleware` `keep=("messages", 8)` ile ileti sayar. Özet + son 8 ileti room'u
+    aşabilir ve kesilecek araç çıktısı yoksa koşu biter (ölçümle doğrulanacak);
   - bellek notları ve soruya göre araç seçiminin talimatın sonuna alınması;
   - MCP çıktısının kaynakta kesilmesi (`TOOL_OUTPUT_LIMIT`, kısıt yapılandırmada değil);
   - istek başına önbellek tokeni (`--enable-prompt-tokens-details`, ayrı devops planı).
