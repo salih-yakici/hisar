@@ -1,6 +1,6 @@
 # BG — Bağlam yönetimi: kayıpsız araç çıktısı, başlıklı özet ve ölçümü, önek önbelleğine uygun kesme
 
-**Durum: sürüm 9 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
+**Durum: sürüm 10 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
 
 - Sürüm 1 @ 07a156f6: TL onayı 2026-12-03 — "denetmene gönder" (K1–K7 önerileriyle). Denetmen kararı ŞARTLI UYGUN
   (`docs/denetim/2026-12-03-bg-tasarim.md`, commit 4e33fc49).
@@ -44,7 +44,16 @@
   - denetmen 8. tur DÜŞÜK bulgusu ("ön yüz değişmiyor" → 3b ile tutarlı);
   - Sonraya'ya bir cümle.
 
-TL onayı (sürüm 9): 2026-12-03 — "Onayla, sürüm 9 (Önerilen)".
+- Sürüm 9: TL onayı 2026-12-03 — "Onayla, sürüm 9 (Önerilen)".
+- **Sürüm 10:** yalnızca teslim kapısının Ş15'i işlendi (`docs/denetim/2026-12-03-bg-teslim.md`). Gerçekleşen iki
+  uygulama ayrıntısı plana bağlandı:
+  - adım 3b tek etiket (a7128f56);
+  - özet tespiti (afa68944).
+  - Ayrıca adım 5 test satırı gerçekleşene eşitlendi (66b14974).
+  - Ş16 gereği bu ikisi yönetici kapanış kararı olarak değil, plan sürümüyle bağlanır. Yetki kaydı:
+    `docs/denetim/2026-12-03-tl-karar-bg-kapanis.md`, TL 2026-12-03 — "İkisini de onayla (Önerilen)".
+
+TL onayı (sürüm 10): 2026-12-03 — "İkisini de onayla (Önerilen)".
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
@@ -206,7 +215,7 @@ Yeni bağımlılık yok (§8).
 | `COMPACTED` sabiti iletiye özgü yer tutucuya dönüşür (`compacted(ref, araç, karakter)`). "Kesildi mi" denetimi metin eşitliğinden çerçevenin işaretine geçer | `git grep -n "COMPACTED" -- backend evals` | `token_budget.py:18,32,35`; `test_context_budget.py:4,33,34,53`; `test_harness.py:178,194` (agent-engineer, 3). **Sürüm 5 (plan dışı çıkan tüketici):** `backend/tests/test_eval_compaction.py:124,134,139` `COMPACTED`'i içe aktarıyor ve gövdede metnini bekliyor; adım 3'te `ImportError` verir. Kaldırmada önce tüketici (§7.9), yani adım 3a, adım 3'ten önce | ai-quality, 3a; agent-engineer, 3 |
 | **`read_tool_result` kendi adımını yazar (sürüm 8, TL sadeleştirmesi; K8 kaldırıldı)** | `git grep -n "add_step(\|Step(" -- backend/modules/harness/services` | `search_tools` deseni: `harness_tools.py:59` `run.add_step(Step(SEARCH_TOOLS, …))`. Okuma aracı `run.add_step(Step(READ_TOOL_RESULT, {"ref": ref}, ok, error))` yazar. Liste kipinde argüman `{}`. Adım girdisinde içerik yok, yalnızca başvuru var; `count` ve `empty` verilmez. Başarılı okuma `ok=True`; bilinmeyen ya da tarayıcı başvurusu `ok=False, error="failed"`, modele açık hata metni gider. Adım `ToolRun.add_step` (`tool_middleware.py:140–147`) üzerinden yazılır: mühürlü asistanda `seal_step` uygulanır ve adım akışa yayılır. **Koşu izi:** adım yazıldığı için `ToolTrace` (`tool_middleware.py:229`) izi adımdan kurar; adım yazmayan araçlar için "failed" yolu bu araçta hiç işlemez. `ToolTrace`, `hisar_tool`, bellek araçları ve `WriteGate` **değişmez** | agent-engineer, 3 |
 | **Davranış — okuma adımının tüketicileri** | `git grep -n "result\.steps\|DOCUMENT_READS\|GROUNDED_WITHOUT_SOURCES\|GROUNDED_PREFIXES" -- backend/modules/harness` | **Kaynak koruması:** `domain/grounding.py:18,20,21` (`DOCUMENT_READS` = `search_documents`, `get_document`; `GROUNDED_WITHOUT_SOURCES` = `list_documents`, `calculate`; `GROUNDED_PREFIXES` = `mcp:`, `assistant:`, alt görev). `read_tool_result` hiçbirinde yok; `searched`, `_anchored`, `ungrounded` ve `undecided` sonucu değişmez (`run_layers.py:168,173`, `run_result.py:147`, `retrieval_router.py:102`). **Değişmez.** **Alt görev çağrı hakkı:** `subtask_tool.py:97` `_calls_used` adımları sayar; okuma da bir çağrı sayılır (`search_tools` gibi). Kod değişmez. **Koşu özeti:** `agent_runner.py:277,290` adımlar `runs.tool_calls`'a yazılır; `pg_run_stats.py:117–118` yalnızca `mcp:` adımlarını sayar. **Değişmez.** **Yanıt:** `run_result.py:66–75` `metadata.steps`'te yeni bir `tool` değeri. Alan serbest metin, dış şema değişmez. **Kurtarma:** `run_trail.pack`/`unpack` adımı olduğu gibi taşır. **Değişmez.** **Tur ve araç başına sınır:** adım değil, çağrı sayılır; davranış satırı aynı | — |
-| **Ön yüz adım etiketi (sürüm 8)** | `git grep -n "search_tools" -- frontend/src/components/shared/chat/steps.tsx` | `frontend/src/components/shared/chat/steps.tsx:313` `stepLabel` `case "search_tools"` deseni: `case "read_tool_result"` iki etiket verir. `ref` varsa "Önceki bir araç sonucunu yeniden okudu", yoksa "Yeniden okunabilir araç sonuçlarını listeledi". Karşılıkları `frontend/src/locales/en/chat.json`'a eklenir. **"sonuç boş" eki (`:113`) ve "{{count}} kayıt" eki (`:114–118`) uygun değil.** Adım `empty` ve `count` taşımadığı için ikisi de kendiliğinden görünmez; `search_tools` gibi ad dışlaması gerekmez. Başarısızlıkta `:111` `failureLabel(s.error)` "failed" etiketini gösterir. Etiket olmadan da kırılma olmaz: araç adı serbest metindir, `enumMap` değildir; `default` dalı adı gösterir | frontend-engineer, 3b |
+| **Ön yüz adım etiketi (sürüm 8)** | `git grep -n "search_tools" -- frontend/src/components/shared/chat/steps.tsx` | `frontend/src/components/shared/chat/steps.tsx:313` `stepLabel` `case "search_tools"` deseni: `case "read_tool_result"` tek ve tarafsız bir etiket verir: "Önceki araç sonuçlarına yeniden baktı" (İngilizcesi "Looked back at earlier tool results"). `ref`'e göre dal yoktur (sürüm 10, Ş15). Gerekçe: `seal_step` mühürlü asistanda argümanları boşaltıyor, iki etiket orada yanlış etiketi gösteriyordu. Karşılıkları `frontend/src/locales/en/chat.json`'a eklenir. **"sonuç boş" eki (`:113`) ve "{{count}} kayıt" eki (`:114–118`) uygun değil.** Adım `empty` ve `count` taşımadığı için ikisi de kendiliğinden görünmez; `search_tools` gibi ad dışlaması gerekmez. Başarısızlıkta `:111` `failureLabel(s.error)` "failed" etiketini gösterir. Etiket olmadan da kırılma olmaz: araç adı serbest metindir, `enumMap` değildir; `default` dalı adı gösterir | frontend-engineer, 3b |
 | `compact_tool_results` / `BudgetEdit` / `context_budget` (yer tutucu; imza ekleme ile) | `git grep -n "compact_tool_results\|BudgetEdit\|context_budget(" -- backend evals` | `harness.py:251–274`; `run_graph.py:91`; `apps/agent_service/dependencies.py:164`; `test_context_budget.py`; `test_harness.py:177–194` | agent-engineer, 3 |
 | **Davranış — sayfa temizliğiyle etkileşim (Ş5).** Aynı geçişte `page_cleanup`'ın işaretlediği ileti artık yeniden kesilmez; `PAGE_CLEARED` kalır. Bugün `COMPACTED`'e dönüyordu; iki metin de kısa, bütçe farkı önemsiz. Tarayıcı araçlarının çıktısı (`domain/browser.py:29` `SCHEMAS` adları) okuma aracının dışında kalır ve katman onları kopyalamaz. Gerekçe: sayfa güncel hâliyle yeniden açılır, `PAGE_CLEARED` ile çelişki olmaz. `BudgetEdit` tarayıcı çıktısını keserse `PAGE_CLEARED` koyar | `git grep -n "PAGE_CLEARED\|page_cleanup" -- backend` | `run_layers.py:26,49–53`; `run_graph.py:89,91`; `test_browser_tools.py:10,197` (yalnızca `page_cleanup`, **değişmez**) | agent-engineer, 3 |
 | Yeni durum alanı `hisar_tool_results` (bkz. Kalıcı ad) ve yeni `ToolResultStore` katmanı | `git grep -n "hisar_opened\|HisarState" -- backend` | `harness.py:125–133` (`HisarState`, değişmez; yeni katmanın kendi `state_schema`'sı); `run_graph.py:90–93` katman listesi; `dependencies.py:164`; thread dışa veri `thread_service.py:91–101` yalnızca `messages` döndürür, **değişmez** | agent-engineer, 3 |
@@ -341,9 +350,13 @@ anlamı değişmiyor.
         görülen içeriktir.
       - İlk görülme hiçbir zaman kesme sayılmaz.
       - "Önce" ve "sonra" koşuları aynı kuralla ölçülür; kural yer tutucu metninden de biçimlemeden de bağımsızdır.
-    - **Özet:** aynı koşunun ya da konuşmanın bir isteğinde, önceki isteğin ilk kullanıcı dışı iletileri yok olmuştur.
-      Pratikte bu, ileti sayısının (sondaki saat notu hariç) bir önceki istekten az olması demektir. Saklı özet kipinde
-      `run_chat`'in döndürdüğü `summaries` da sayılır.
+    - **Özet (sürüm 10, Ş15; kodda uygulandığı gibi: `evals/compaction/run_eval.py:16–20`, `:122`, `:169–193`;
+      gerçekleşen commit afa68944):** iki yapısal sinyal kullanılır.
+      - İki motor isteği arasında, sistem iletisi olmayan bir özet modeli isteği varsa özet olmuştur.
+      - Önceki istekteki iletiler sonraki istekte korunmamışsa özet olmuştur.
+      - İleti sayısına bakılmaz. Gerekçe: portal turunda özetten sonra ileti sayısı aynı kalabiliyor; sürüm 1–9'daki
+        "ileti sayısı azaldı" kuralı 6 özetin 5'ini buluyordu.
+      - K6 değerleri (%43,2 / %86,7) ve "önce" tabanı bu yöntemle üretildi.
     - **Okuma:** sonraki isteklerdeki asistan iletilerinin `tool_calls` adlarında `read_tool_result`.
     - Senaryo geçerlilik koşulu: kesme ya da özet sayısı 0'dan büyük.
   - **Önek oranı:** aynı koşunun ardışık iki isteğinin ortak önek oranı (iletiler + araç listesi, karakter).
@@ -492,12 +505,15 @@ anlamı değişmiyor.
    - Belge (aynı commit): docs/07 › Bağlam bütçesi; docs/19 §3.3.
 3b. **frontend-engineer — okuma adımının etiketi (sürüm 8; adım 3'ten sonra).**
    - Kod:
-     - `frontend/src/components/shared/chat/steps.tsx` `stepLabel`'a `case "read_tool_result"` eklenir; iki etiket var
-       (etki haritası);
+     - `frontend/src/components/shared/chat/steps.tsx` `stepLabel`'a `case "read_tool_result"` eklenir; tek tarafsız
+       etiket "Önceki araç sonuçlarına yeniden baktı", `ref`'e göre dal yok (sürüm 10, Ş15; gerekçe etki haritasında;
+       gerçekleşen commit a7128f56);
      - etiketlerin İngilizcesi `frontend/src/locales/en/chat.json`'a.
      - "sonuç boş" ve "kayıt" eklerine dokunulmaz; okuma adımı `empty` ve `count` taşımaz.
-   - Test: `stepLabel`'ı sınayan `plan-card.test.tsx`'e iki etiket durumu eklenir (`ref` var / yok) ve başarısız okumada
-     `failureLabel` gösterilir.
+   - Test (`plan-card.test.tsx`): üç durum:
+     - `ref`'li başarılı;
+     - mühürlü (argümansız) — aynı etiket;
+     - `ref`'li başarısız ("— başarısız").
    - Ölçüt: `npx vitest run src/components/shared/chat src/i18n-keys.test.ts`, `npx tsc -b --noEmit`, `npm run lint`,
      `npx prettier --check src e2e`.
    - Arka uç şeması değişmez; üretilen tip yok.
@@ -530,9 +546,9 @@ anlamı değişmiyor.
    - Hedefli koşu: adım 3'teki gibi.
    - Belge: docs/07:39–40 ve › Bağlam bütçesi; `docs/19-ajan-harness.md` §3.1 bölüm sırası (≈ :56–57, Skill dizini
      Ortam'dan önce). Belgeler agent-engineer'da.
-   - **Sürüm 9:** `backend/tests/test_eval_compaction.py` beklentisi `(3, 2, 0, 0)` olur; önek olayları dizisi yeniden
-     ölçülür. Sahibi ai-quality (dosyayı adım 1 ve 3a'da yazdı; dizin sahibi test-engineer danışılan). Ayrı commit,
-     adım 5'in kod commit'inden önce ya da aynı anda yeşil kalacak sırayla.
+   - **Sürüm 9–10:** `backend/tests/test_eval_compaction.py` beklentisi `(3, 2, 0, 0)` olur ve önek olayları dizisi
+     yeniden ölçülür. Gerçekleşen: değişikliği ai-quality yaptı ve kod commit'iyle birlikte 66b14974'te girdi
+     (sürüm 10, Ş15). Dizin sahibi test-engineer danışılan.
    - Kapı tutmazsa adım yazılmaz. TL kararı kaydı yine yazılır (Ş6).
 
 ## Anayasa / ADR etkisi
@@ -653,6 +669,8 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
     neden tahmini aynı: `SummarizationMiddleware` `keep=("messages", 8)` ile ileti sayar. Özet + son 8 ileti room'u
     aşabilir ve kesilecek araç çıktısı yoksa koşu biter (ölçümle doğrulanacak);
   - bellek notları ve soruya göre araç seçiminin talimatın sonuna alınması;
+  - okuma adımının mühürlü asistanda da doğru etiketlenmesi: `seal_step`, "ref verildi mi" bilgisini taşısın (reviewer
+    önerisi; adım biçimi dış yüzey olabilir, public-api-engineer);
   - MCP çıktısının kaynakta kesilmesi (`TOOL_OUTPUT_LIMIT`, kısıt yapılandırmada değil);
   - istek başına önbellek tokeni (`--enable-prompt-tokens-details`, ayrı devops planı).
 
