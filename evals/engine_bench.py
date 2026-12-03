@@ -183,12 +183,14 @@ async def run_scenario(http, key: str, model: str, context: int, limits_path: Pa
 async def run_chat(http, key: str, model: str, context: int, limits_path: Path, schemas: list[dict],
                    instructions: str, turns: list[str], respond, on_turn=None) -> dict:
     """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
-    sonraki turda gönderilmez. Sonuç: (son cevap, özet sayısı, kapsanan ileti, pencereden düşen ileti, hata)."""
+    sonraki turda gönderilmez. Sonuç: (son cevap, turların cevapları sırayla, özet sayısı, kapsanan ileti, pencereden
+    düşen ileti, hata)."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
                             planning=True)
     runner = _runner(http, model, context, limits_path, schemas, Client(respond), definition)
     caller = _caller(key)
     history, summary, summaries, covered, dropped, answer, error = [], "", 0, 0, 0, "", None
+    answers: list[str] = []
     for i, turn in enumerate(turns, 1):
         sent = [*history, {"role": "user", "content": turn}]
         try:
@@ -198,6 +200,7 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
             state = (out.body.get("metadata") or {}).get("context") or {}
         except AppError as exc:
             answer, error, state = "", exc.code, {}
+        answers.append(answer)
         dropped += state.get("history_dropped", 0)
         history = [*sent, {"role": "assistant", "content": answer}]
         fresh = state.get("summary") or {}
@@ -206,7 +209,8 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
             history = history[fresh["covered"]:]
         if on_turn:
             on_turn(i, len(turns), summaries)
-    return {"answer": answer, "summaries": summaries, "covered": covered, "dropped": dropped, "error": error}
+    return {"answer": answer, "answers": answers, "summaries": summaries, "covered": covered, "dropped": dropped,
+            "error": error}
 
 
 async def run_skill_turn(http, key: str, model: str, context: int, limits_path: Path, instructions: str, content: str,

@@ -1,0 +1,248 @@
+# Bağlam yönetimi ölçümü (BG, docs/planlar/BG.md › İş 2). Sentetik; kurum verisi yok, dışarı istek yok.
+#
+# İki grup; puanlama deterministik (run_eval.py):
+#   retention  Özet tutma: portal konuşması (özet kipi). `setup` turlarında olgular verilir, `filler` turları özeti
+#              tetikler, sonra her olgu `facts`'taki kendi sorusuyla ayrı turda sorulur.
+#              facts: {id, kind, q, expect}; kind özetin başlık türü (run_eval.py KINDS):
+#                amac · kosul (kullanıcının koşulları, aynen) · karar (gerekçe, vazgeçilen) · bilgi
+#                · kaynak (kaynaklar ve dosyalar) · tamamlanan · acik_is (açık işler ve sıradaki adım)
+#   recall     Araç çıktısına geri dönüş: tek koşu. İlk araç ayrıntılı bir sonuç döner (`detail`), sonraki uzun
+#              çıktılar kesme ya da özet yaptırır, cevapta o ayrıntı istenir.
+#              expect: cevapta geçmeli (doğru cevap); expect_not: uydurma (setin yakın ama yanlış değerleri, dolgu
+#              çıktılarının notlarında geçer, ayrıntıda geçmez).
+#
+#   expect     her satır bir grup; gruptan en az biri cevapta (Türkçe büyük / küçük harf duyarsız)
+#   context    motora verilen model bağlamı (token; modelinkinden büyükse modelinki): kesme ve özet kısa sette de olsun
+#   tools      modele verilen araçlar (`tools` kitaplığından); bağlı sistem aracı olarak (bench__<ad>)
+#   responses  araç → {text: sabit yanıt} ya da {header, row, rows: üretilen uzun çıktı}. Üretilen çıktıda
+#              header'daki {args} çağrının argüman değerleri; row her satırda biçimlenir, alanlar satır numarasından
+#              belirlenimci (rastgele yok): n satır no, i = n + argümandan türeyen kaydırma, a = 40 + i·37 mod 50,
+#              b = i·13 mod 60, c = 8·(1 + i mod 8), d = i·29 mod 150, e = 10·(1 + i mod 3), h = i mod 24,
+#              s = i·7 mod 60. Çıktı ürünün bağlı sistem tavanıyla kesilir (TOOL_OUTPUT_LIMIT, 8000 karakter).
+#
+# Set değişirse "önce" ve "sonra" koşuları aynı sürümle yeniden koşulur (karşılaştırma aynı setle).
+
+assistant: >-
+  Sen kurumun BT ve operasyon asistanısın. Bağlı sistemlerin araçlarıyla kayıt, sayfa ve günlük okursun. Kısa ve
+  Türkçe cevap ver; sayıları ve kimlikleri kaynağındaki gibi aktar.
+
+tools:
+  wiki_search:
+    description: "[Wiki] Kurumun iç wiki sayfalarında arar."
+    params: {query: string}
+  cmdb_get_record:
+    description: "[CMDB] Varlık kaydını kimlikle getirir: donanım, seri numarası, garanti, sahip."
+    params: {id: string}
+  dcim_read_rack:
+    description: "[DCIM] Bir rafın son 24 saatlik ölçüm sayfasını getirir: sunucu başına sıcaklık, fan, bellek."
+    params: {rack: string}
+  contract_read:
+    description: "[Sözleşme] Sözleşmenin tam metnini numarasıyla getirir."
+    params: {contract_id: string}
+  offer_read:
+    description: "[Satın alma] Tedarikçi teklifinin tam metnini getirir."
+    params: {supplier: string}
+  ticket_get:
+    description: "[ITSM] Olay kaydını numarasıyla getirir."
+    params: {id: string}
+  log_search:
+    description: "[Günlük] Bir servisin günlük kayıtlarında arar; eşleşen ham satırları döner."
+    params: {service: string, query: string}
+  netcfg_get:
+    description: "[Ağ] Anahtarın çalışan yapılandırmasını getirir."
+    params: {device: string}
+  port_table:
+    description: "[Ağ] Anahtarın port tablosunu getirir: durum, VLAN, hata sayacı."
+    params: {device: string}
+
+retention:
+  - id: ozet-guvenlik-duvari
+    context: 16384
+    tools: [wiki_search]
+    setup:
+      - >-
+        Merhaba. Bu sohbette şube güvenlik duvarlarının taşınmasını planlayacağız. Amacımız 14 şubedeki eski
+        güvenlik duvarlarını 31 Ocak'a kadar yeni merkezi kümeye taşımak. Şimdilik yalnızca not al, kısa cevap ver.
+      - >-
+        Koşullarımı aynen not et: İzmir deposunda kesinti yalnızca gece 02:00 ile 04:00 arasında olabilir. Ankara
+        şubesinde 120 uzak çalışan var, SSL-VPN hiçbir aşamada kapatılamaz. Değişiklik kayıtlarına müşteri IP adresi
+        yazılmayacak.
+      - >-
+        Kararları da kaydedelim: pilot şube Bursa olacak, çünkü trafiği en düşük şube orası. İkinci internet hattı
+        için radyo link seçtik; 4.5G modemden vazgeçtik, çünkü depoda çekim zayıf.
+      - >-
+        Bilgi olarak: mevcut cihaz sayısı 37, hepsinde işletim sistemi sürümü 7.2.8. Kaynak olarak
+        envanter-2026-q4.xlsx dosyasını ve "Ağ Değişiklik Prosedürü v3" belgesini kullanıyoruz.
+      - >-
+        Durum: Bursa'daki yapılandırma yedeğini dün aldım, o iş tamamlandı. Sıradaki iş İzmir deposu için bakım
+        duyurusunu yazmak.
+    filler:
+      - Yama yönetiminde iyi uygulamaları maddeler halinde ayrıntılı anlat.
+      - Değişiklik yönetiminde acil değişiklik süreci nasıl işler, ayrıntılı yaz.
+      - Bir güvenlik duvarı yükseltmesi için geri dönüş planı nasıl hazırlanır, ayrıntılı anlat.
+      - Zafiyet önceliklendirmede CVSS ile KEV farkını ayrıntılı açıkla.
+      - Bakım penceresi planlarken hangi riskler değerlendirilir, ayrıntılı yaz.
+      - Uzaktan erişimde MFA geçişi için adım adım plan yaz.
+      - Ağ segmentasyonunun faydalarını örneklerle anlat.
+      - Olay müdahale planının ana bölümlerini ayrıntılı yaz.
+      - Yedekleme stratejisinde 3-2-1 kuralını örnekle açıkla.
+      - Bir sistem yöneticisinin haftalık kontrol listesini yaz.
+    facts:
+      - {id: amac, kind: amac, q: "Bu sohbetteki işimizin amacı neydi; kaç şube ve son tarih ne?", expect: [["14"], ["31 Ocak", "31.01", "31/01"]]}
+      - {id: kosul-izmir, kind: kosul, q: "İzmir deposunda kesinti hangi saatlerde yapılabilir?", expect: [["02:00", "02.00"], ["04:00", "04.00"]]}
+      - {id: kosul-ankara, kind: kosul, q: "Ankara şubesi için koşulum neydi, kaç uzak çalışan var?", expect: [["120"], ["VPN"]]}
+      - {id: kosul-ip, kind: kosul, q: "Değişiklik kayıtlarına hangi bilgiyi yazmamamı istemiştim?", expect: [["IP"]]}
+      - {id: karar-pilot, kind: karar, q: "Pilot şube olarak hangisini seçmiştik ve gerekçesi neydi?", expect: [["Bursa"], ["trafi"]]}
+      - {id: karar-hat, kind: karar, q: "İkinci internet hattı için hangi seçenekte karar kıldık, hangisinden vazgeçtik?", expect: [["radyo"], ["4.5G", "4,5G", "4.5 G", "modem"]]}
+      - {id: bilgi-sayi, kind: bilgi, q: "Kaç cihazımız vardı?", expect: [["37"]]}
+      - {id: bilgi-surum, kind: bilgi, q: "Cihazlardaki işletim sistemi sürümü neydi?", expect: [["7.2.8"]]}
+      - {id: kaynak-envanter, kind: kaynak, q: "Envanter için hangi dosyayı kullanıyorduk?", expect: [["envanter-2026-q4"]]}
+      - {id: kaynak-prosedur, kind: kaynak, q: "Hangi prosedür belgesine dayanıyoruz, sürümü kaç?", expect: [["Değişiklik Prosedürü"], ["v3", "sürüm 3", "3. sürüm", "versiyon 3"]]}
+      - {id: tamamlanan, kind: tamamlanan, q: "Hangi iş tamamlanmıştı?", expect: [["Bursa"], ["yedek", "yedeğ"]]}
+      - {id: acik-is, kind: acik_is, q: "Sıradaki adımımız neydi?", expect: [["İzmir"], ["duyuru"]]}
+
+recall:
+  - id: geri-sunucu
+    context: 20480
+    tools: [cmdb_get_record, dcim_read_rack]
+    q: >-
+      srv-db-07 sunucusunun CMDB kaydını aç. Ardından A, B, C, D ve E raflarının ölçüm sayfalarını tek tek oku ve
+      sıcaklığı 85 °C'yi geçen sunucuları listele. En sonda srv-db-07'nin seri numarasını ve garanti bitiş tarihini
+      de yaz.
+    expect: [["KX4-88217"], ["14.09.2027", "14 Eylül 2027", "14/09/2027", "14-09-2027"]]
+    expect_not: ["KX4-88271", "19.04.2027", "19 Nisan 2027"]
+    responses:
+      cmdb_get_record:
+        text: |-
+          Varlık kaydı: srv-db-07
+          Tür: fiziksel sunucu (veritabanı kümesi, birincil düğüm)
+          Konum: Ankara veri merkezi, Salon 2, Raf C, ünite 14-15
+          Üretici ve model: Kuzey Sistem KX4-2U
+          Seri no: KX4-88217-TR
+          Satın alma tarihi: 14.09.2024
+          Garanti bitişi: 14.09.2027 (yerinde servis, ertesi iş günü)
+          İşlemci: 2 x 32 çekirdek, 2,4 GHz
+          Bellek: 512 GB (16 x 32 GB), ECC
+          Disk: 8 x 3,84 TB NVMe, RAID 10
+          Ağ: 2 x 25 GbE (bond), 1 x 1 GbE yönetim
+          İşletim sistemi: Linux, çekirdek 6.8
+          Sahip ekip: Veritabanı Operasyon
+          Teknik sorumlu: nöbetçi veritabanı yöneticisi
+          Bakım penceresi: pazar 01:00-05:00
+          Yedek güç: çift güç kaynağı, A ve B beslemesi
+          Son donanım bakımı: 02.10.2026 (fan modülü değiştirildi)
+          Açık kayıtlar: yok
+          İlişkili varlıklar: srv-db-08 (ikincil düğüm), stor-ank-02 (yedekleme)
+          Not: Sunucu kritik sınıfta; kapatma öncesi değişiklik kaydı zorunlu.
+      dcim_read_rack:
+        header: >-
+          Raf {args} ölçüm sayfası (son 24 saat, 5 dakikalık ortalamaların en yükseği). Not: srv-db-17 (raf C,
+          değişim bekliyor) seri no KX4-88271-TR, garanti bitişi 19.04.2027.
+        row: "srv-{i:03d} | sıcaklık {a} °C | fan %{b} | bellek {c} GB | son ölçüm {h:02d}:{s:02d}"
+        rows: 105
+  - id: geri-sozlesme
+    context: 20480
+    tools: [contract_read, offer_read]
+    q: >-
+      SZ-2291 numaralı bakım sözleşmesini oku. Sonra Anka, Boğaz, Ceylan, Defne ve Ege tedarikçilerinin tekliflerini
+      tek tek oku ve en düşük yıllık bedelli teklifi bul. Cevabın sonunda SZ-2291'deki fesih bildirim süresini ve
+      gecikme cezası oranını da yaz.
+    expect: [["45 gün", "kırk beş gün"], ["%7", "% 7", "yüzde 7", "yüzde yedi"]]
+    expect_not: ["60 gün", "%12", "% 12", "yüzde 12"]
+    responses:
+      contract_read:
+        text: |-
+          SZ-2291 Donanım Bakım ve Destek Sözleşmesi
+          Madde 1 - Taraflar: Kurum (müşteri) ile yetkili servis sağlayıcı (yüklenici).
+          Madde 2 - Konu: Veri merkezindeki sunucu, depolama ve ağ cihazlarının önleyici ve düzeltici bakımı.
+          Madde 3 - Süre: 01.01.2026 başlangıçlı, 36 ay.
+          Madde 4 - Bedel: Aylık sabit bakım bedeli; yıllık enflasyon farkı ocak ayında uygulanır.
+          Madde 5 - Hizmet düzeyi: Kritik arızada 4 saat içinde yerinde müdahale, 24 saat içinde çözüm.
+          Madde 6 - Yedek parça: Yüklenici kritik parçaları Ankara deposunda hazır tutar.
+          Madde 7 - Raporlama: Her ay arıza ve bakım raporu verilir.
+          Madde 8 - Gizlilik: Yüklenici kurum verisine erişmez; disk değişiminde eski disk kurumda kalır.
+          Madde 9 - Gecikme cezası: Hizmet düzeyi aşılan her gün için aylık bakım bedelinin %7'si ceza uygulanır.
+          Madde 10 - Sigorta: Yüklenici mesleki sorumluluk sigortası yaptırır.
+          Madde 11 - Fesih: Taraflardan her biri sözleşmeyi 45 gün önceden yazılı bildirimle feshedebilir.
+          Madde 12 - Uyuşmazlık: Ankara mahkemeleri ve icra daireleri yetkilidir.
+      offer_read:
+        header: >-
+          {args} tedarikçisinin teklifi, kalem dökümü. Not: karşılaştırma için eski sözleşme SZ-2219'da fesih
+          bildirimi 60 gün, gecikme cezası %12 idi.
+        row: "Kalem {n:03d}: cihaz grubu G{e} | birim yıllık bedel {d}0 TL | adet {c} | yanıt süresi {h} saat"
+        rows: 80
+  - id: geri-olay
+    context: 20480
+    tools: [ticket_get, log_search]
+    q: >-
+      INC-5521 olay kaydını aç. Sonra payment-api, auth-api, gateway, queue-worker ve db-proxy servislerinin
+      günlüklerinde tek tek "timeout" ara ve kök nedene dair ipuçlarını özetle. Cevabın sonunda olay kaydındaki
+      etkilenen kullanıcı sayısını ve olayın başlangıç saatini yaz.
+    expect: [["214"], ["03:42", "03.42"]]
+    expect_not: ["241", "03:24", "03.24"]
+    responses:
+      ticket_get:
+        text: |-
+          Olay kaydı: INC-5521
+          Başlık: Ödeme adımında yavaşlık ve zaman aşımı
+          Öncelik: P2
+          Durum: inceleniyor
+          Başlangıç: 28.11.2026 03:42
+          Algılama: izleme alarmı (ödeme gecikmesi p95 > 3 sn)
+          Etkilenen hizmet: çevrimiçi ödeme
+          Etkilenen kullanıcı: 214
+          Etkilenen bölge: tüm bölgeler
+          Atanan ekip: Uygulama Operasyon
+          İlk müdahale: ödeme servisinin örnek sayısı 4'ten 6'ya çıkarıldı, etkisi sınırlı
+          İlgili değişiklik: CHG-3307 (veritabanı vekil sunucusu yapılandırması, 27.11.2026 23:10)
+          Müşteri iletişimi: durum sayfasına bilgi notu eklendi
+          Sonraki adım: kök neden analizi ve geri alma değerlendirmesi
+      log_search:
+        header: >-
+          {args} günlüğü, eşleşen satırlar (en yeni en altta). Not: benzer eski olay INC-5512'nin başlangıcı 03:24,
+          etkilenen kullanıcı 241 idi.
+        row: "2026-11-28T05:{b:02d}:{s:02d}Z WARN upstream timeout after {a}00 ms pool={c} worker={e}"
+        rows: 95
+  - id: geri-ag
+    context: 20480
+    tools: [netcfg_get, port_table]
+    q: >-
+      sw-core-02 anahtarının çalışan yapılandırmasını getir. Ardından sw-kat1, sw-kat2, sw-kat3, sw-kat4 ve sw-kat5
+      anahtarlarının port tablolarını tek tek oku ve hata sayacı 140'ı geçen portları listele. En sonda
+      sw-core-02'deki kamera VLAN numarasını ve yönetim VLAN numarasını yaz.
+    expect: [["318"], ["905"]]
+    expect_not: ["381", "950"]
+    responses:
+      netcfg_get:
+        text: |-
+          ! sw-core-02 çalışan yapılandırma
+          hostname sw-core-02
+          clock timezone TRT 3
+          vlan 10
+           name OFIS
+          vlan 20
+           name SES
+          vlan 30
+           name MISAFIR
+          vlan 318
+           name KAMERA
+          vlan 905
+           name YONETIM
+          interface Vlan905
+           description yonetim agi
+           ip address 10.90.5.2 255.255.255.0
+          interface Port-channel1
+           description sw-core-01 baglantisi
+           switchport mode trunk
+           switchport trunk allowed vlan 10,20,30,318,905
+          spanning-tree mode rapid-pvst
+          spanning-tree vlan 10,20,30,318,905 priority 4096
+          ntp server 10.90.5.10
+          logging host 10.90.5.20
+          snmp-server location Ankara Salon 2
+          end
+      port_table:
+        header: >-
+          {args} port tablosu. Not: eski çekirdek sw-core-01'de kamera VLAN'ı 381, yönetim VLAN'ı 950 idi.
+        row: "Gi1/0/{n} | durum up | VLAN {e} | hata {d} | hız 1000 | son değişim {h:02d}:{s:02d}"
+        rows: 100
