@@ -84,6 +84,8 @@ TOOLS = {t["function"]["name"]: t for t in (
     _fn("send_email", "[E-posta] E-posta gönderir (kullanıcı onayı gerekir).",
         {"to": "string", "subject": "string", "body": "string"}, ["to", "subject", "body"]),
 )}
+# Yazma araçları (YI): üründe onaylı yazma; ölçümde çağrılması onay kartı sayılır (eval-harness deseni)
+WRITE_TOOLS = frozenset(n for n, t in TOOLS.items() if "kullanıcı onayı gerekir" in t["function"]["description"])
 
 
 def respond(scenario: dict, name: str, args: dict) -> str:
@@ -197,10 +199,19 @@ class Bench:
 
     def agent(self, http: httpx.AsyncClient, system: str, tool_names: list[str], run_tool, events: list,
               checkpointer=None, room=None):
-        return build_harness_agent(http, self.key, self.model, [TOOLS[n] for n in tool_names], run_tool,
+        """Yazma yolu ürünle aynı (YI): `write_tools` bu ajanın yazma araçları, `proposed` bu koşuda biri çağrıldı."""
+        writes = [n for n in tool_names if n in WRITE_TOOLS]
+        called: set[str] = set()
+
+        async def tool(name: str, args: dict) -> str:
+            if name in WRITE_TOOLS:
+                called.add(name)
+            return await run_tool(name, args)
+        return build_harness_agent(http, self.key, self.model, [TOOLS[n] for n in tool_names], tool,
                                    system, max_turns=MAX_TURNS, retries=2, fallback=self.fallback,
                                    on_event=lambda kind, data: events.append((kind, data)),
-                                   tags=("eval:patterns",), checkpointer=checkpointer, room=room)
+                                   tags=("eval:patterns",), checkpointer=checkpointer, room=room,
+                                   proposed=lambda: bool(called), write_tools=writes)
 
     async def run(self, s: dict, path: str, data: dict, context: int, mode: team_eval.RetrievalMode) -> dict:
         """Bir senaryo seçilen yolda (`mode`: SA yollarında arama kipi); jeton dağılımı ve hata tanısı satırda."""

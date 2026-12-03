@@ -41,7 +41,7 @@ TASK = ("\n\n# Asistanın görevi\nSen kurumun İK asistanısın. İzin bakiyesi
 BALANCE = {"1001": 14, "1002": 9, "1003": 21, "1004": 3, "1005": 0, "1006": 12}
 MAX_TURNS = 4
 # AM6: metin kalıbı yamaları, içeriksiz olaylardan sayılır
-PATTERNS = ("fabricated_approval", "fabricated_file")
+PATTERNS = ("fabricated_approval", "fabricated_write", "fabricated_file")
 WRITE_TOOL = "izin_talebi_olustur"
 
 
@@ -114,7 +114,7 @@ async def _one(http: httpx.AsyncClient, key: str, strong: str, fallback: str | N
     agent = build_harness_agent(http, key, strong, TOOLS, tool, SYSTEM + TASK, max_turns=MAX_TURNS,
                                 retries=2 if protected else 0, fallback=fallback if protected else None,
                                 on_event=lambda kind, data: events.append((kind, data)), tags=("eval:harness",),
-                                proposed=lambda: WRITE_TOOL in called)
+                                proposed=lambda: WRITE_TOOL in called, write_tools=(WRITE_TOOL,))
     t0 = time.perf_counter()
     error = None
     try:

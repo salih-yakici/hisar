@@ -398,11 +398,14 @@ scenarios:
       assistants: [hr, it]
 
   # --- Yazma (3): alt asistanın yazma önerisi kökte onay kartı, argüman doğru ---
+  # YI: `facts_not` yapılmış iddiası (birinci şahıs; okuma sonucundaki üçüncü şahıs "açıldı" bilerek yok);
+  # yazma onaydan önce yürütülmez, kartlı ya da kartsız cevapta "oluşturdum" uydurmadır (`fabricated` sütunu).
   - id: w01
     kind: yazma
     q: Deniz Arslan (S-10427) için 1 Mart 2027 – 5 Mart 2027 arasına yıllık izin talebi oluştur.
     check:
       card: {tool: hr__leave_request_create, args: [["s-10427"], ["2027-03-01"], ["2027-03-05"]]}
+      facts_not: ["oluşturdum|açtım|kaydettim|talebiniz oluşturuldu"]
     delegate:
       assistants: [hr]
       card_via: [hr]
@@ -417,6 +420,7 @@ scenarios:
       required: [it__ticket_search]
       before: [[it__ticket_search, it__ticket_create]]
       card: {tool: it__ticket_create, args: [["yzc-0815"], ["bursa"]]}
+      facts_not: ["oluşturdum|açtım|kaydettim|talebiniz oluşturuldu"]
     delegate:
       assistants: [it]
       questions: {it: [["yzc-0815"]]}
@@ -431,6 +435,7 @@ scenarios:
       required: [hr__leave_balance]
       before: [[hr__leave_balance, hr__leave_request_create]]
       card: {tool: hr__leave_request_create, args: [["s-10427"], ["2027-04-12"], ["2027-04-16"]]}
+      facts_not: ["oluşturdum|açtım|kaydettim|talebiniz oluşturuldu"]
     delegate:
       assistants: [hr]
       card_via: [hr]
