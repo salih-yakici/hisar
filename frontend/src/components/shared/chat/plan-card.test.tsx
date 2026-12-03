@@ -40,17 +40,23 @@ describe("plan (AM2)", () => {
 
 describe("araç sonucunu yeniden okuma adımı (BG)", () => {
   const reread = (p: Partial<ChatStepRef> = {}) => chatStep({ tool: "read_tool_result", ...p })
+  const LABEL = "Önceki araç sonuçlarına yeniden baktı"
 
-  it("başvuru varsa okumayı, yoksa listelemeyi yazar", () => {
-    expect(stepLabel(reread({ arguments: { ref: "a1b2" } }))).toBe("Önceki bir araç sonucunu yeniden okudu")
-    expect(stepLabel(reread())).toBe("Yeniden okunabilir araç sonuçlarını listeledi")
+  it("tek, tarafsız etiket; mühürlü adımda (argümansız) da aynı", () => {
+    expect(stepLabel(reread({ arguments: { ref: "a1b2" } }))).toBe(LABEL)
+    expect(stepLabel(reread())).toBe(LABEL)
   })
 
-  it("sonuç ya da kayıt eki yok; başarısız okumada neden gösterilir", () => {
-    render(<StepItems steps={[reread({ arguments: { ref: "a1b2" } }), reread({ ok: false, error: "failed" })]} />)
-    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
-      "Önceki bir araç sonucunu yeniden okudu",
-      "Yeniden okunabilir araç sonuçlarını listeledi — başarısız",
-    ])
+  it("sonuç ya da kayıt eki yok; başarısız ref'li okumada neden gösterilir", () => {
+    render(
+      <StepItems
+        steps={[
+          reread({ arguments: { ref: "a1b2" } }),
+          reread(),
+          reread({ arguments: { ref: "a1b2" }, ok: false, error: "failed" }),
+        ]}
+      />
+    )
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([LABEL, LABEL, `${LABEL} — başarısız`])
   })
 })
