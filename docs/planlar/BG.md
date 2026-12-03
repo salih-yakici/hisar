@@ -1,14 +1,17 @@
 # BG — Bağlam yönetimi: kayıpsız araç çıktısı, başlıklı özet ve ölçümü, önek önbelleğine uygun kesme
 
-**Durum: sürüm 2 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
+**Durum: sürüm 3 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
 
 - Sürüm 1 @ 07a156f6: TL onayı 2026-12-03 — "denetmene gönder" (K1–K7 önerileriyle). Denetmen kararı ŞARTLI UYGUN
   (`docs/denetim/2026-12-03-bg-tasarim.md`, commit 4e33fc49).
-- Sürüm 2'de sekiz şart (Ş1–Ş8) ve denetmenin önerileri işlendi (bkz. § "Şart → madde (sürüm 1 kaydı)").
-- Değişen TL kararları: K3, K4 ve K5. K5'in formülü Ş8 ile düzeltildi.
-- Sürüm 2 TL'ye gösterilecek, ardından denetmen tasarım kapısında (2. tur) bekleyecek.
+- Sürüm 2 @ e2e5a652: Ş1–Ş8 ve öneriler işlendi. TL onayı 2026-12-03 — "Onayla, denetmene gönder" (K3′, K4′, K5′
+  dahil). Denetmen 2. tur kararı ŞARTLI UYGUN (`docs/denetim/2026-12-03-bg-tasarim-2.md`, commit f188d398).
+- Sürüm 3'te yalnızca Ş9, Ş10 ve Ş11 işlendi; ayrıntısı § "Şart → madde (sürüm 2 kaydı)" tablosunda. Kapsam
+  değişmedi.
+- **K3′'nün gerekçesi düzeltildi (Ş11); önerinin kendisi değişmedi.** TL K3′'yü düzeltilmiş gerekçeyle yeniden görür.
+- Sürüm 3 TL'ye gösterilecek, ardından denetmen tasarım kapısında (3. tur) bekleyecek.
 
-TL onayı (sürüm 2): 2026-12-03 — "Onayla, denetmene gönder" (K3′, K4′, K5′ dahil).
+TL onayı (sürüm 3): 2026-12-03 — "Evet, denetmene gönder" (K3′: tamamıyla geri çağrılır, yer gerekirse mevcut özet ve kesme açar, ayrı okuma sınırı yok).
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
@@ -54,12 +57,38 @@ TL onayı (sürüm 2): 2026-12-03 — "Onayla, denetmene gönder" (K3′, K4′,
   - Bu sınırlarla son 8 ileti bütçeyi (≈ 65536 − 8000 − 1024 − sabit kısım) nadiren aşar.
   - **Risk (ölçülecek):** `keep=("messages", 8)` ileti sayısına göre. Özetten sonra kalan 8 ileti eşiği hâlâ aşıyorsa
     sonraki çağrıda yeniden özetlenir (`summarization.py:626–667`). Bu, araç yoğun koşuda art arda özet demektir.
-- **Saklanan çıktı bir kez bütçeye sığmıştır (değişmez kural, ölçüldü).**
-  - `compact_tool_results` en son araç çıktısını hiç kesmez (`token_budget.py:29`, `tool_positions[:-1]`).
-  - Kesmeye rağmen sığmayan koşu `context_too_long` ile biter (`harness.py:262–263`).
-  - Dolayısıyla süren bir koşunun durumundaki her araç çıktısı, üretildiği turda tek başına bütçeye sığmış olan metnin
-    aynısıdır. Bu metin üretilirken zaten kendi aracının kısıtıyla kesilmiştir.
-  - Bunun sonucu: aynen geri okunduğunda bütçe kuralının dışına çıkamaz (K3).
+- **Saklanan çıktıyı aynen okumanın güvencesi (ölçüldü; Ş11 ile düzeltildi).**
+  - `compact_tool_results` yalnızca **bütün iletilerdeki son** araç iletisini korur (`token_budget.py:26,29`,
+    `tool_positions[:-1]`).
+  - Paralel araç çağrılarında sonuncu olmayan çıktılar ilk model çağrısında kesilmiş olabilir. Yani modele hiç tek
+    başına sığmamış olabilirler. Örnek `test_context_budget.py:29–33`: ardışık t2 ve t3'te t2 ilk geçişte kesiliyor.
+  - Bu yüzden sürüm 2'deki "her çıktı bir kez tek başına sığmıştır" önermesi yanlıştı.
+  - **Doğru güvence:**
+    - Aynen okuma, özgün aracı aynı argümanlarla yeniden çağırmakla aynı bütçe etkisini taşır. Okuma sonucu en son
+      araç iletisidir ve korunur; öteki çıktılar gerekirse kesilir.
+    - Yine sığmazsa koşu açık `context_too_long` ile biter (`harness.py:262–263`).
+    - Sessiz kayıp ya da kırpma olmaz. Kesilmiş büyük bir çıktıyı okumak, süren bir koşuyu bu hataya düşürebilir; bu
+      risk bugün aynı aracı yeniden çağırmakla aynıdır.
+  - **Kaynağında karakter tavanı olan araçlar:**
+
+    | Araç | Tavan | Kaynak |
+    |---|---|---|
+    | Tarayıcı | `browser_result_chars = 12000` | `infra/limits.toml:100` |
+    | `get_document` | `document_result_chars = 8000` | `infra/limits.toml:103` |
+    | Kod | `code_output_chars = 6000` | `infra/limits.toml:104` |
+    | MCP | `TOOL_OUTPUT_LIMIT = 8000` | `connections/contract/__init__.py:71` |
+
+  - **Kaynağında karakter tavanı olmayan harness araçları ve fiilî sınırları (ölçüldü):**
+
+    | Araç | Fiilî sınır | Kaynak |
+    |---|---|---|
+    | `search_documents` | En çok 8 parça; parça boyu bilgi modülünün parçalama ayarı | `toolbox.py:23` `SEARCH_TOP_K_MAX = 8`, `:239` |
+    | `list_documents` | Asistanın koleksiyonlarındaki doküman sayısı kadar satır; dolaylı sınır `documents_per_collection` | `toolbox.py:253–258` |
+    | `read_skill` | Gövde `skill_body_max_chars = 20000`; ek dosya başına karakter tavanı yok, dosya sayısı `skill_files_max = 10` | `infra/limits.toml:50–51`, `toolbox.py:200–214` |
+    | `ask_assistant`, `sub_task` | Alt koşunun cevabı; karakter tavanı yok, fiilî sınır modelin tek cevap tavanı | `request_output_tokens = 8000` token, `infra/limits.toml:31` |
+    | `recall` | `memory_recall_top_k` (5) × `memory_note_chars` (500) | `long_memory.py:115–135` |
+    | `search_tools` | `search_tools_results` (5) × açıklama 1000 karakter | `run_graph.py:112` |
+    | `calculate` | kısa | — |
 - **Tarayıcı sayfaları.** `run_layers.py:49–53` `page_cleanup`, çerçevenin hazır `ClearToolUsesEdit`'i:
   `trigger = browser_history_tokens` (30000), `keep = 3`, sabit `PAGE_CLEARED` ("gerekiyorsa adresi yeniden aç",
   `domain/browser.py:26`).
@@ -128,7 +157,7 @@ TL onayı (sürüm 2): 2026-12-03 — "Onayla, denetmene gönder" (K3′, K4′,
 | Büyük ya da düşen çıktıyı boşaltıp geri okutmak | deepagents 0.7.23 `FilesystemMiddleware`. Yığında yok; kaynağı yerel uv önbelleğinde incelendi (`deepagents/middleware/filesystem.py:1731–1872`): `tool_token_limit_before_evict = 20000`, `/large_tool_results/<id>`, `StateBackend`. H20 adım 1'de kaldırılmıştı (ANAYASA §14, ADR-059) | **Desen alınıyor, kütüphane alınmıyor:** başvurulu yer tutucu, okuma aracı, saklama grafik durumunda. Kütüphaneyi geri almak çakışan bir araç setini (`ls`, `read_file`, `write_file`, `edit_file`, `glob`, `grep`) getirir ve §14 değişikliği ister (K1-D) |
 | Araç içinden koşunun durumunu okumak | LangGraph `ToolRuntime` (`langgraph/prebuilt/tool_node.py:1663`; `state` ve `tool_call_id` taşıyor), harness'ta zaten içe aktarılıyor (`tool_middleware.py:27`) | Hazır mekanizma kullanılıyor. Ayrı depo ya da kiracı süzgeci gerekmiyor |
 | Özetin sildiği araç çıktısını korumak | Çerçevenin `SummarizationMiddleware`'inde saklama seçeneği yok (`summarization.py:262–405`). deepagents'ın özet katmanı geçmişi dosyaya boşaltıyor ama yığında yok | Kendi küçük katmanımız (§6 madde 3): `before_model` kancası, durum alanı (`HisarState` deseni, §6.1 Ç3). Kancalar liste sırasıyla zincirleniyor (`langchain/agents/factory.py:1834–1852`, denetmen doğruladı); bu katman özetten önce koşar. Özet sınıfı değişmiyor, alt sınıf yazılmıyor |
-| Okuma tavanı | Yeni anahtar; `document_result_chars`'ı yeniden kullanmak; saklanan metni aynen döndürmek | **Aynen döndürmek (K3, yeni öneri).** Metin bir kez bütçeye sığmış ve kendi aracının kısıtıyla kesilmişti (Bugün › 1). Yeni anahtar gerekmiyor, var olan anahtarların anlamı değişmiyor |
+| Okuma tavanı | Yeni anahtar; `document_result_chars`'ı yeniden kullanmak; saklanan metni aynen döndürmek | **Aynen döndürmek (K3′).** Okuma, özgün aracı yeniden çağırmakla aynı bütçe etkisini taşır. Sığmazsa koşu açık `context_too_long` ile biter; sessiz kayıp yok (Bugün › 1, Ş11). Yeni anahtar gerekmiyor, var olan anahtarların anlamı değişmiyor |
 | Başlıklı özet | `SummarizationMiddleware(summary_prompt=…)` | Yalnızca istem metni değişiyor |
 | Ölçüm | `engine_bench.run_chat` / `run_scenario`, `experiments.py`; `httpx.AsyncClient(event_hooks=…)` (yığında) | §6 madde 0: yeniden kullanılıyor. Yakalama çağıranın verdiği istemcide (Ş7) |
 | Önek önbelleği ölçümü | vLLM Prometheus sayaçları (kazınıyor). İstek başına `cached_tokens` (`--enable-prompt-tokens-details`; v0.30'da varlığı sunucuda doğrulanmalı). İstemci tarafında ortak önek oranı | Pano (adım 2) ve istemci tarafı oran (adım 1). `cached_tokens` ileride ayrı bir devops planı (Sonraya) |
@@ -145,7 +174,7 @@ Yeni bağımlılık yok (§8).
 | **Davranış — sayfa temizliğiyle etkileşim (Ş5).** Aynı geçişte `page_cleanup`'ın işaretlediği ileti artık yeniden kesilmez; `PAGE_CLEARED` kalır. Bugün `COMPACTED`'e dönüyordu; iki metin de kısa, bütçe farkı önemsiz. Tarayıcı araçlarının çıktısı (`domain/browser.py:29` `SCHEMAS` adları) okuma aracının dışında kalır ve katman onları kopyalamaz. Gerekçe: sayfa güncel hâliyle yeniden açılır, `PAGE_CLEARED` ile çelişki olmaz. `BudgetEdit` tarayıcı çıktısını keserse `PAGE_CLEARED` koyar | `git grep -n "PAGE_CLEARED\|page_cleanup" -- backend` | `run_layers.py:26,49–53`; `run_graph.py:89,91`; `test_browser_tools.py:10,197` (yalnızca `page_cleanup`, **değişmez**) | agent-engineer, 3 |
 | Yeni durum alanı `hisar_tool_results` (bkz. Kalıcı ad) ve yeni `ToolResultStore` katmanı | `git grep -n "hisar_opened\|HisarState" -- backend` | `harness.py:125–133` (`HisarState`, değişmez; yeni katmanın kendi `state_schema`'sı); `run_graph.py:90–93` katman listesi; `dependencies.py:164`; thread dışa veri `thread_service.py:91–101` yalnızca `messages` döndürür, **değişmez** | agent-engineer, 3 |
 | Yeni araç `read_tool_result`: yalnızca koşunun araç listesi boş değilse eklenir ve koşu başında sabittir (K4, Ş2) | `git grep -n "harness_tools=\|SEARCH_TOOLS_SCHEMA\|r.tool_schemas" -- backend` | `run_prepare.py:107–110` (şema, `r.fixed`), `:144` `harness_tools` kümesi; `run_graph.py:71` `allowed`, `:108–137` `tools` | agent-engineer, 3 |
-| **Araç listesi testleri (Ş2)** | `git grep -n '\["tools"\]' -- backend/tests` | Güncellenecek (araç listesi bir artar): `test_agent_runner.py:928` (birebir liste), `:968` (birebir liste), `:1218` (küme `== {"calculate"}`), `:1266` (`offered = len(names) - 1` → okuma aracı da düşülür). **Değişmez, çünkü** kapsama (`<=`) ya da `next(…)` ile bakıyor: `:1399`, `:1519–1522`, `:1558`, `:1564`, `:1607`; `test_task_autonomy.py:120,151`; `test_delegate_chain.py:92`. **Değişmez, çünkü** `build_agent`'ı doğrudan kuruyor, okuma aracı eklenmiyor: `test_harness.py:69–70` | agent-engineer, 3 |
+| **Araç listesi testleri (Ş2, Ş10)** | `git grep -n '\["tools"\]' -- backend/tests` ve `git grep -n "tool_names(" -- backend/tests` | **Güncellenecek** (araç listesi bir artar): `test_agent_runner.py:928` (birebir liste), `:968` (birebir liste), `:1218` (küme `== {"calculate"}`), `:1266` (`offered = len(names) - 1`, okuma aracı da düşülür); `test_mcp_write.py:125`, `:240`, `:299` ve `test_agent_eval.py:67` (`tool_names(…) ==` birebir liste). **Değişmez, çünkü** kapsama (`<=`, `in`, `not in`, `any`) ya da `next(…)` ile bakıyorlar: `test_agent_runner.py:1399`, `:1519–1522`, `:1558`, `:1564`, `:1607`; `test_task_autonomy.py:120,151`; `test_delegate_chain.py:91–108`; `test_agent_eval.py:131–136`; `test_browser_tools.py:61–183`; `test_connection_access.py:108`; `test_mcp_write.py:301,313`; `test_runs.py:200,512`. **Değişmez, çünkü** `build_agent`'ı doğrudan kuruyor ve okuma aracı eklenmiyor: `test_harness.py:69–70` | agent-engineer, 3 |
 | **`build_harness_agent` tüketicileri (Ş2).** Okuma aracı ve katman yalnızca `room` verilmişse ve araç listesi boş değilse eklenir (ürünle aynı kural: bütçe katmanıyla birlikte) | `git grep -n "build_harness_agent" -- evals backend` | `evals/harness/run_eval.py:114`: `room` vermiyor, **değişmez**. `evals/patterns/run_eval.py:210` (`room` veriyor, `:241`, `:297`): modele bir araç daha gider; **kod değişmez, çünkü** puanlama yalnızca setin araç adlarına bakar (`run_eval.py:111–131` `required` / `forbidden` / `before`). Ölçüm etkisini ai-quality "sonra" koşusunda okur | agent-engineer, 3; ai-quality (Doğrulama) |
 | **`build_eval_runner` / `engine_bench` setleri (Ş2):** gerçek motor, modele bir araç daha gider | `git grep -n "run_scenario(\|run_chat(\|run_skill_turn(\|run_retrieval(\|run_memory_turn(\|build_eval_runner(" -- evals` | `patterns/run_eval.py:273`, `run_fabrication.py:112`, `run_tool_design.py:161`, `run_skills.py`, `run_retrieval.py`, `run_memory.py`, `team_bench.py:206`. **Kod değişmez, çünkü** puanlama ad ya da sonuç tabanlıdır: retrieval `DOCUMENT_READS`, tool-design kendi şemalarının argümanları. `eval-skills`'in jeton sayısı okuma aracının şeması kadar (yaklaşık 80) artar; ai-quality raporda not düşer. Ürün testleri (`test_eval_patterns.py`, `test_team_eval.py`, `test_eval_retrieval.py`) araç listesini birebir doğrulamıyor (`git grep '\["tools"\]'` → yok) | ai-quality (Doğrulama'da okuma) |
 | **Davranış:** okuma aracı tur ve araç başına sınıra sayılır | `git grep -n "_tool_rounds\|ToolCallLimitMiddleware(tool_name" -- backend/modules/harness` | `harness.py:304–314`, `run_layers.py:56–70`. Kod değişmez: araç başına sınır, okuma ile özet arasındaki döngüyü keser | — (test adım 3) |
@@ -217,10 +246,14 @@ Modül: `harness` (§2). Sözleşme değişmiyor, göç ve olay yok. Desen: Lang
   - Okuma `ToolRuntime.state` ile yapılır. Önce `messages`'taki özgün ileti aranır, yoksa `hisar_tool_results`.
   - `ref` verilmezse okunabilir çıktıların listesi döner: başvuru, araç, karakter, durumdan silindi mi. Listede
     tarayıcı çıktıları ve okuma sonuçları yoktur.
-  - `ref` verilirse saklanan metin **aynen** döner (K3; pencere ve `offset` yok). Metin bir kez bütçeye sığmıştı
-    (Bugün › 1).
-    - Bugünkü kural sürer: son araç çıktısı korunur, gerekirse öteki çıktılar kesilir, yine sığmazsa
-      `context_too_long`.
+  - `ref` verilirse saklanan metin **aynen** döner (K3′; pencere ve `offset` yok). Bütçe etkisi özgün aracı yeniden
+    çağırmakla aynıdır (Bugün › 1, Ş11).
+    - Bugünkü kural sürer: okuma sonucu en son araç iletisi olarak korunur, gerekirse öteki çıktılar kesilir, yine
+      sığmazsa açık `context_too_long` verilir. Sessiz kırpma yoktur.
+    - Paralel çağrıda ilk geçişte kesilmiş büyük bir çıktıyı okumak koşuyu bu hataya düşürebilir.
+    - Bu yüzden araç açıklaması ve liste kipi, her çıktının karakter sayısını verir ve "büyük çıktıyı yalnızca
+      gerekiyorsa oku" der (denetmen önerisi). Bu yönlendirmenin ölçütü eval-compaction'daki okuma sayısı ve
+      uydurmadır (ai-quality).
     - Okuma özeti tetiklerse sonuç özetlenir ama kopya kalır. Yeniden okuma döngüsünü araç başına sınır keser.
   - Bilinmeyen ya da tarayıcıya ait başvuruda açık hata metni döner (tarayıcı için "adresi yeniden aç").
   - İçerik loglanmaz. `agent.tool_result_read` logu yalnızca `{"chars", "found"}` yazar. Araç adım yazmaz
@@ -258,7 +291,13 @@ anlamı değişmiyor.
     ayrıntı sorulur. Ölçülen: doğru cevap, okuma çağrısı, uydurma.
   - **Tespit yer tutucu metninden bağımsız (Ş3).** Hepsi yakalanan istek gövdelerinden (OpenAI biçimi) hesaplanır;
     "önce" ve "sonra" aynı yolla ölçülür. Üç tespit:
-    - **Kesme:** istekteki bir araç iletisinin içeriği, sahte aracın o `tool_call_id` için döndürdüğü metinden farklı.
+    - **Kesme (Ş9):** bir araç iletisinin içeriği, aynı `tool_call_id`'nin yakalanan gövdelerde **ilk görüldüğü**
+      içerikten farklıdır.
+      - Sahte aracın döndürdüğü metinle karşılaştırılmaz. Ürün sonucu modele göndermeden önce biçimliyor
+        (`tool_middleware.py:364–373` `tool_result.render`, ön arama `tool_setup.py:260–261`); biçimlenmiş metin ilk
+        görülen içeriktir.
+      - İlk görülme hiçbir zaman kesme sayılmaz.
+      - "Önce" ve "sonra" koşuları aynı kuralla ölçülür; kural yer tutucu metninden de biçimlemeden de bağımsızdır.
     - **Özet:** aynı koşunun ya da konuşmanın bir isteğinde, önceki isteğin ilk kullanıcı dışı iletileri yok olmuştur.
       Pratikte bu, ileti sayısının (sondaki saat notu hariç) bir önceki istekten az olması demektir. Saklı özet kipinde
       `run_chat`'in döndürdüğü `summaries` da sayılır.
@@ -313,8 +352,13 @@ anlamı değişmiyor.
      - olgu eşleşmesi;
      - tür başına tutma;
      - önek oranı;
-     - **kesme / özet / okuma tespiti (Ş3):** iki elle kurulmuş istek gövdesi dizisiyle; biri bugünkü `COMPACTED`
-       metniyle, biri farklı bir yer tutucuyla. Aynı sonucu verdiği doğrulanır.
+     - **kesme / özet / okuma tespiti (Ş3, Ş9):**
+       - Gövdeler gerçek biçimleme yolundan üretilir: `engine_bench.run_scenario` + sahte araç + sahte model geçidi.
+         Bu, `test_eval_patterns.py`'deki `_gateway_runner` deseniyle aynı; ağ ve model yok.
+       - Biçimlenmiş (`[sonuç: …]` etiketli, `İpucu:` satırlı) araç iletisinin ilk görülmesi kesme sayılmaz.
+       - Aynı `tool_call_id` sonraki gövdede farklı içerikle görülürse kesme sayılır. Bu iki yer tutucuyla
+         doğrulanır (bugünkü `COMPACTED` ve başvurulu metin); ikisi de aynı sonucu verir.
+       - İleti sayısının azalması özet, `tool_calls` adı okuma sayılır.
    - Yeşil kalacaklar: `tests/test_evals_import.py` (yeni betiği kendiliğinden toplar), `tests/test_eval_patterns.py`
      (`:296` dahil).
    - Ölçüt: `uv run pytest -q tests/test_eval_compaction.py tests/test_evals_import.py tests/test_eval_patterns.py`,
@@ -348,10 +392,18 @@ anlamı değişmiyor.
        - **Ş4:** alanı olmayan eski checkpoint'ten devamda okuma `messages`'tan çalışır, katman kopyalamaya başlar;
        - yeni araç iletisi yokken katman durum güncellemesi dönmez;
        - okuma aracı araç başına sınıra takılır;
+       - **Ş11, paralel çağrı:** bir model turunda iki araç çağrısı olur; sonuncu olmayan çıktı ilk geçişte
+         kesilir. Bu çıktı `read_tool_result` ile okunur. Sonuç iki durumdan biridir:
+         - (a) bütçe yeterliyse metin aynen gelir;
+         - (b) bütçe yetmiyorsa koşu açık `context_too_long` (`AppError`, `Shared.CONTEXT_TOO_LONG`) ile biter.
+         Kırpılmış ya da eksik metin hiçbir durumda modele gitmez;
+       - araç açıklaması ve liste kipi karakter sayısını ve "yalnızca gerekiyorsa oku" yönlendirmesini taşır;
        - `state_out`'ta alan görünmez;
        - `caplog`'da içerik yok.
      - `test_agent_runner.py` (Ş2):
        - `:928`, `:968`, `:1218`, `:1266` beklentileri okuma aracıyla güncellenir;
+     - `test_mcp_write.py:125`, `:240`, `:299` ve `test_agent_eval.py:67` (Ş10): birebir araç listesi beklentileri
+       okuma aracıyla güncellenir;
        - yeni **araçsız koşu testi:** araçsız asistanda modele araç gitmez, katman yoktur.
      - `test_harness.py:177–194`: yer tutucu beklentisi güncellenir.
    - Hedefli koşu: `cd backend && uv run pytest -q tests/modules/harness tests/contracts/harness tests/agent_service
@@ -443,9 +495,14 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 
 **Sürüm 2'de TL'ye sorulan (öneriyle):**
 
-- **K3' — Okuma aracı ne kadar döndürür?**
-  - Öneri: **saklanan metni aynen.** Metin üretildiği turda tek başına bütçeye sığmıştı ve kendi aracının kısıtıyla
-    zaten kesilmişti (tarayıcı 12000, doküman 8000, kod 6000, MCP 8000).
+- **K3' — Okuma aracı ne kadar döndürür?** (Sürüm 3'te gerekçe düzeltildi, Ş11; öneri aynı.)
+  - Öneri: **saklanan metni aynen.**
+    - Gerekçe: aynen okuma, özgün aracı yeniden çağırmakla aynı bütçe etkisini taşır.
+    - Sığmazsa koşu açık `context_too_long` ile biter; sessiz kırpma ya da kayıp olmaz.
+    - Paralel çağrılarda ilk geçişte kesilmiş büyük bir çıktı hiç tek başına sığmamış olabilir; onu okumak koşuyu bu
+      hataya düşürebilir. Model liste kipinde boyutu görür ve "yalnızca gerekiyorsa oku" yönlendirmesini alır.
+    - Kaynağında tavanı olmayan araçlar ve fiilî sınırları Bugün › 1'de.
+    - Sürüm 2'deki "her çıktı bir kez tek başına sığmıştı" gerekçesi paralel çağrıda yanlıştı.
     - Yeni anahtar yok, `document_result_chars`'ın anlamı değişmiyor.
     - Başka sahipli adım (platform, ön yüz etiketi, docs/11) gerekmiyor.
     - Araç basitleşiyor (`offset` yok).
@@ -497,7 +554,7 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 
 | Şart / öneri | Madde |
 |---|---|
-| Ş1 — kısıt anahtarının anlamı | K3' (saklanan metin aynen; anahtar kullanılmıyor); Bugün › 1 "bir kez bütçeye sığmıştır"; Etki haritası › Değişmeyenler |
+| Ş1 — kısıt anahtarının anlamı | K3' (saklanan metin aynen; anahtar kullanılmıyor); Bugün › 1 "aynen okumanın güvencesi" (sürüm 3, Ş11); Etki haritası › Değişmeyenler |
 | Ş2 — araç listesi tüketicileri, araçsız koşu | K4'; Etki haritası › araç listesi testleri, `build_harness_agent`, `engine_bench` setleri; Adım 3 araçsız koşu testi; Doğrulama › gerileme |
 | Ş3 — ölçüm tespiti | Tasarım › İş 2 › tespit; Adım 1 testi (iki yer tutucuyla aynı sonuç) |
 | Ş4 — kalıcı ad, eski checkpoint, kopyanın kapsamı | Etki haritası › Kalıcı ad; Tasarım › `ToolResultStore`; Adım 3 testleri |
@@ -512,6 +569,16 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 | Öneri — başlık metni testi kopyalamasın | Adım 4 testi |
 | Öneri — `--enable-prompt-tokens-details` | Sonraya |
 
+### Şart → madde (sürüm 2 kaydı, `docs/denetim/2026-12-03-bg-tasarim-2.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Ş9 — kesme tespiti ilk görülen içerikle | Tasarım › İş 2 › tespit › Kesme; Adım 1 testi (gerçek biçimleme yolundan gövde, ilk görülme kesme değil) |
+| Ş10 — `tool_names(` ile dört birebir liste | Etki haritası › araç listesi testleri; Adım 3 testleri |
+| Ş11 — K3′ gerekçesi, sınırsız araçlar, paralel okuma testi | Bugün › 1 "aynen okumanın güvencesi" ve iki tablo; Hazır çözüm notu › okuma tavanı; Tasarım › `read_tool_result`; K3′; Adım 3 paralel çağrı testi |
+| Öneri — "büyük çıktıyı yalnızca gerekiyorsa oku" | Tasarım › `read_tool_result`; Adım 3 testi |
+| Öneri — `state_out` testi bekçi olarak kalır | Adım 3 testi (değişmedi) |
+
 ## TL için kısa özet
 
 1. **Sorun:** Uzun bir işte asistan, yer açmak için eski araç sonuçlarını unutuyor. Bir ayrıntıya geri dönmesi
@@ -520,8 +587,10 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
    kalacak; asistan gerekirse kendisi açıp okuyacak.
 3. **Yeni depo yok:** Kenardaki bilgi, asistanın zaten tuttuğu çalışma kaydında duruyor. Yeni veri deposu ya da silme
    süreci yok; kurum ayrımı ve kişisel veri kuralları aynen geçerli.
-4. **Yeni ayar yok:** Kenardan okunan sonuç, ilk geldiği hâliyle geri veriliyor. Bu yüzden panelde yeni bir ayar ve
-   ekranlarda değişiklik gerekmiyor.
+4. **Yeni ayar yok:** Kenardan okunan sonuç, ilk geldiği hâliyle geri veriliyor; panelde yeni ayar ve ekranlarda
+   değişiklik gerekmiyor.
+   - Bu kararın gerekçesi sürüm 3'te düzeltildi. Okumak, aracı yeniden çalıştırmakla aynı yeri tutar; sığmazsa asistan
+     açık bir "bağlam sınırı aşıldı" hatası verir, bilgi sessizce kırpılmaz.
 5. **Çözüm 2:** Uzun sohbet özeti başlıklı olacak: kullanıcının koşulları, kararlar, kaynaklar ve açık işler ayrı
    tutulacak. "120 kişi var, VPN kapanamaz" gibi sözler kaybolmayacak.
 6. **Ölçüm:** Yeni bir test setiyle özetten sonra hatırlananları ve kenardaki bilgiye geri dönüşü ölçeceğiz. Ölçüm
