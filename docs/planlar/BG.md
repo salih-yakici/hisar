@@ -1,6 +1,6 @@
 # BG — Bağlam yönetimi: kayıpsız araç çıktısı, başlıklı özet ve ölçümü, önek önbelleğine uygun kesme
 
-**Durum: sürüm 3 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
+**Durum: sürüm 4 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
 
 - Sürüm 1 @ 07a156f6: TL onayı 2026-12-03 — "denetmene gönder" (K1–K7 önerileriyle). Denetmen kararı ŞARTLI UYGUN
   (`docs/denetim/2026-12-03-bg-tasarim.md`, commit 4e33fc49).
@@ -9,9 +9,14 @@
 - Sürüm 3'te yalnızca Ş9, Ş10 ve Ş11 işlendi; ayrıntısı § "Şart → madde (sürüm 2 kaydı)" tablosunda. Kapsam
   değişmedi.
 - **K3′'nün gerekçesi düzeltildi (Ş11); önerinin kendisi değişmedi.** TL K3′'yü düzeltilmiş gerekçeyle yeniden görür.
-- Sürüm 3 TL'ye gösterilecek, ardından denetmen tasarım kapısında (3. tur) bekleyecek.
+- Sürüm 3 @ 6a3f5913: TL onayı 2026-12-03 — "Evet, denetmene gönder" (K3′: tamamıyla geri çağrılır, yer gerekirse
+  mevcut özet ve kesme açar, ayrı okuma sınırı yok). Denetmen 3. tur kararı ŞARTLI UYGUN
+  (`docs/denetim/2026-12-03-bg-tasarim-3.md`).
+- Sürüm 4'te yalnızca Ş12 işlendi (Bugün › 1 fiilî sınır tabloları) ve denetmenin bir önerisi alındı: adım 3'te
+  ai-quality onayı.
+- Sürüm 4 TL'ye gösterilecek, ardından denetmen tasarım kapısında (4. tur) bekleyecek.
 
-TL onayı (sürüm 3): 2026-12-03 — "Evet, denetmene gönder" (K3′: tamamıyla geri çağrılır, yer gerekirse mevcut özet ve kesme açar, ayrı okuma sınırı yok).
+TL onayı (sürüm 4): 2026-12-03 — "Evet, gönder".
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
@@ -77,6 +82,8 @@ TL onayı (sürüm 3): 2026-12-03 — "Evet, denetmene gönder" (K3′: tamamıy
     | `get_document` | `document_result_chars = 8000` | `infra/limits.toml:103` |
     | Kod | `code_output_chars = 6000` | `infra/limits.toml:104` |
     | MCP | `TOOL_OUTPUT_LIMIT = 8000` | `connections/contract/__init__.py:71` |
+    | `ask_assistant` | `DELEGATE_ANSWER_MAX = 6000` karakter + en çok 8 kaynak adı | `run_result.py:31,118–120` |
+    | `sub_task` | `subtask_output_chars = 6000` | `infra/limits.toml:95`, `subtask_tool.py:65,167` |
 
   - **Kaynağında karakter tavanı olmayan harness araçları ve fiilî sınırları (ölçüldü):**
 
@@ -84,8 +91,7 @@ TL onayı (sürüm 3): 2026-12-03 — "Evet, denetmene gönder" (K3′: tamamıy
     |---|---|---|
     | `search_documents` | En çok 8 parça; parça boyu bilgi modülünün parçalama ayarı | `toolbox.py:23` `SEARCH_TOP_K_MAX = 8`, `:239` |
     | `list_documents` | Asistanın koleksiyonlarındaki doküman sayısı kadar satır; dolaylı sınır `documents_per_collection` | `toolbox.py:253–258` |
-    | `read_skill` | Gövde `skill_body_max_chars = 20000`; ek dosya başına karakter tavanı yok, dosya sayısı `skill_files_max = 10` | `infra/limits.toml:50–51`, `toolbox.py:200–214` |
-    | `ask_assistant`, `sub_task` | Alt koşunun cevabı; karakter tavanı yok, fiilî sınır modelin tek cevap tavanı | `request_output_tokens = 8000` token, `infra/limits.toml:31` |
+    | `read_skill` | Gövde `skill_body_max_chars = 20000`; ek dosyalar `skill_files_max = 10` dosya ve toplam `skill_total_max_bytes = 262144`. Tek dosyanın karakter tavanı yok: tek ek dosya bütçeyi aşabilir ve koşu bugün de `context_too_long` ile bitebilir | `infra/limits.toml:50–52`, `toolbox.py:200–214` |
     | `recall` | `memory_recall_top_k` (5) × `memory_note_chars` (500) | `long_memory.py:115–135` |
     | `search_tools` | `search_tools_results` (5) × açıklama 1000 karakter | `run_graph.py:112` |
     | `calculate` | kısa | — |
@@ -374,7 +380,8 @@ anlamı değişmiyor.
    - Test: üretim betiği temiz (`git diff --exit-code` yalnızca beklenen panel), iki ruff komutu.
    - **"Önce" ölçümü ve K6 kapısı bu commit'te yapılır.**
 3. **agent-engineer — kayıpsız araç çıktısı (iş 1; K1–K4).**
-   - Danışılan: ai-quality (bilgi için).
+   - Danışılan: ai-quality (bilgi için). `read_tool_result` açıklamasındaki "büyük çıktıyı yalnızca gerekiyorsa oku"
+     cümlesini ise ai-quality onaylar (model yönlendirmesi; denetmen 3. tur önerisi).
    - Yazmadan önce etki haritası güncel HEAD'de yeniden ölçülür.
    - Test (§9 birim + bileşen; sahte model geçidi; iç fonksiyon mock'lanmaz):
      - `test_context_budget.py`:
@@ -578,6 +585,13 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 | Ş11 — K3′ gerekçesi, sınırsız araçlar, paralel okuma testi | Bugün › 1 "aynen okumanın güvencesi" ve iki tablo; Hazır çözüm notu › okuma tavanı; Tasarım › `read_tool_result`; K3′; Adım 3 paralel çağrı testi |
 | Öneri — "büyük çıktıyı yalnızca gerekiyorsa oku" | Tasarım › `read_tool_result`; Adım 3 testi |
 | Öneri — `state_out` testi bekçi olarak kalır | Adım 3 testi (değişmedi) |
+
+### Şart → madde (sürüm 3 kaydı, `docs/denetim/2026-12-03-bg-tasarim-3.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Ş12 — fiilî sınır tablosu | Bugün › 1: `ask_assistant` (`DELEGATE_ANSWER_MAX = 6000` + 8 kaynak adı) ve `sub_task` (`subtask_output_chars = 6000`) tavanlı tabloya taşındı; `read_skill` satırına `skill_total_max_bytes = 262144` ve tek ek dosyanın bugün de `context_too_long` ile bitebileceği eklendi. Bu değerlerden türeyen başka cümle yok (TL özeti sayı içermiyor) |
+| Öneri — "yalnızca gerekiyorsa oku" cümlesine ai-quality onayı | Adım 3 › Danışılan satırı |
 
 ## TL için kısa özet
 
