@@ -249,9 +249,29 @@ async def test_read_logs_no_content(caplog):
     assert all("GİZLİ" not in json.dumps(vars(r), default=str) for r in caplog.records)
 
 
-def test_stored_value_shape_is_the_persistent_contract():
-    """Kalıcı ad (§4.2.12): `hisar_tool_results` = {tool_call_id: {"tool", "text"}}; yeniden adlandırılmaz."""
-    assert RESULTS_KEY == "hisar_tool_results"
+async def test_checkpoint_keeps_the_copy_in_the_persistent_shape_and_summary_drop_is_read_back():
+    """Kalıcı ad ve biçim (§4.2.12): gerçek koşudan sonra checkpoint'in `channel_values["hisar_tool_results"]` değeri
+    {tool_call_id: {"tool", "text"}}. Katman sırası üründeki gibi (kopya → özet → bütçe, kademeli): özetin durumdan
+    sildiği çıktı, özetten önce kopyalandığı için aynen geri okunur."""
+    saver, config = InMemorySaver(), {"configurable": {"thread_id": "kalici"}}
+    texts = {k: k.upper() * 3000 for k in ("a", "b", "c")}
+    gw = Gateway(_calls(("c1", "ara", {"q": "a"})), _calls(("c2", "ara", {"q": "b"})),
+                 _calls(("c3", "ara", {"q": "c"})), _read("r1", "c1"))
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+    room, threshold = 20000, 1500
+    summary = context_summary(model, trigger_tokens=threshold, room=room, keep=2, summary_tokens=200)
+    tools = [hisar_tool(_schema("ara"), lambda args: _outputs(**texts)("ara", args)), read_tool()]
+    agent = build_agent(model, tools, "S", [
+        HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None), ToolResultStore(),
+        summary, context_budget(room, lambda used: None, step=room - threshold)], checkpointer=saver)
+    out = await agent.ainvoke({"messages": [HumanMessage("ara")]}, config=config)
+    assert "c1" not in {m.tool_call_id for m in out["messages"] if isinstance(m, ToolMessage)}   # özet sildi
+    read = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "r1")
+    assert read.content == texts["a"]
+    stored = (await saver.aget_tuple(config)).checkpoint["channel_values"]["hisar_tool_results"]
+    assert RESULTS_KEY == "hisar_tool_results" and set(stored) >= {"c1", "c2", "c3"} and "r1" not in stored
+    assert all(set(v) == {"tool", "text"} and v["tool"] == "ara" for v in stored.values())
+    assert stored["c1"]["text"] == texts["a"]
 
 
 def _engine_run(model, assistant):

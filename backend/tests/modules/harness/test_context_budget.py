@@ -157,3 +157,35 @@ def test_step_does_not_change_refusal_without_tool_outputs():
         with pytest.raises(AppError) as e:
             BudgetEdit(5000, step=step).apply(list(talk), count_tokens=TOKEN_COUNTER)
         assert e.value.code == "context_too_long"
+
+
+def _short_then_big():
+    msgs = [HumanMessage("q")]
+    for i, body in enumerate(["ok"] * 5 + ["x" * 900, "y" * 300]):
+        cid = f"call_{i:024d}"
+        msgs += [AIMessage("", tool_calls=[{"name": "search_documents", "args": {}, "id": cid, "type": "tool_call"}]),
+                 ToolMessage(body, tool_call_id=cid, name="search_documents")]
+    return msgs
+
+
+def test_short_outputs_are_never_replaced_by_a_longer_placeholder():
+    """İnceleme bulgusu: başvurulu yer tutucu (~57 token) "ok" gibi kısa çıktıdan uzun; kesmek toplamı büyütüp eskiden
+    sığan bağlamı `context_too_long`'a düşürüyordu. Kısa çıktı aynen kalır, büyük çıktı kesilir, bütçe tutulur."""
+    msgs = _short_then_big()
+    budget = TOKEN_COUNTER(msgs) - 50
+    for step in (0, 20, 400):
+        out, n = compact_tool_results(msgs, budget, step)
+        tools = [m.content for m in out if isinstance(m, ToolMessage)]
+        assert tools[:5] == ["ok"] * 5 and tools[6] == "y" * 300                       # kısalar ve sonuncu aynen
+        assert n == 1 and tools[5].startswith("(") and TOKEN_COUNTER(out) <= budget
+
+
+def test_budget_edit_fits_when_only_short_outputs_precede():
+    """Aynı senaryo çerçevenin düzenlemesinde: eskiden sığan bağlam yine sığar (hata yok)."""
+    from modules.harness.services.harness import BudgetEdit
+    msgs = _short_then_big()
+    budget = TOKEN_COUNTER(msgs) - 50
+    for step in (0, 400):
+        edited = list(msgs)
+        BudgetEdit(budget, step=step).apply(edited, count_tokens=TOKEN_COUNTER)
+        assert TOKEN_COUNTER(edited) <= budget

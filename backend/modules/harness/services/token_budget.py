@@ -35,7 +35,8 @@ def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int, ste
 
     Yer tutucu iletiye özgüdür (BG): tamamı `read_tool_result(ref)` ile okunur. Aynı geçişte çerçevenin bir
     düzenlemesinin (sayfa temizliği) işaretlediği ileti atlanır; tarayıcı çıktısı `PAGE_CLEARED` olur (sayfa yeniden
-    açılır); okuma aracının sonucu özgün başvuruyu gösterir (iç içe başvuru yok)."""
+    açılır); okuma aracının sonucu özgün başvuruyu gösterir (iç içe başvuru yok). Yer tutucusu özgününden kısa olmayan
+    ileti (kısa çıktı) kesilmez, sonraki eskiye geçilir."""
     tool_positions = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
     calls = tool_calls(messages)
     out, count, total = list(messages), 0, TOKEN_COUNTER(messages)
@@ -46,10 +47,11 @@ def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int, ste
         message = cast(ToolMessage, out[i])
         if message.response_metadata.get("context_editing", {}).get("cleared"):
             continue
-        before = TOKEN_COUNTER([message])
-        out[i] = cast(M, message.model_copy(update={"content": _placeholder(message, calls)}))
-        total -= before - TOKEN_COUNTER([out[i]])
-        count += 1
+        short = cast(M, message.model_copy(update={"content": _placeholder(message, calls)}))
+        saved = TOKEN_COUNTER([message]) - TOKEN_COUNTER([short])
+        if saved <= 0:                  # yer tutucu özgünden kısa değil ("ok", kısa hata): kesmek bağlamı büyütür
+            continue
+        out[i], total, count = short, total - saved, count + 1
     return out, count
 
 
