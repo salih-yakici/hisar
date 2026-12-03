@@ -17,8 +17,8 @@ from modules.harness.domain.decision import DecisionKind
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import Library, PendingActions
+from modules.harness.services.answer_checks import AWAITING_APPROVAL
 from modules.harness.services.context_summary import new_summary
-from modules.harness.services.harness import AWAITING_APPROVAL
 from modules.harness.services.run_layers import RunState
 from modules.harness.services.run_result import finish_answer
 from modules.harness.services.tool_middleware import ApprovalScope

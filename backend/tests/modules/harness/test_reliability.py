@@ -158,7 +158,7 @@ FAKE_LINK = "Excel dosyasını hazırladım: [İndir](output/buyume_orani.xlsx)"
 async def test_fabricated_file_link_is_retried_then_honest_message():
     """SB: model aracı çağırmadan dosya bağlantısı yazarsa yeniden istenir; denemeler tükenirse sahte bağlantı yerine
     dürüst ileti gider (canlıda yerel modelde görüldü, 2026-10-16)."""
-    from modules.harness.services.harness import FILE_NOT_PRODUCED
+    from modules.harness.services.answer_checks import FILE_NOT_PRODUCED
 
     log = RunLog()
     out = await runner(ScriptedModel(answer(FAKE_LINK), answer("Büyüme %10.")), log).handle(CALLER, body())
@@ -174,7 +174,7 @@ async def test_fabricated_file_link_is_retried_then_honest_message():
 def test_file_link_after_successful_code_step_is_allowed():
     from langchain_core.messages import AIMessage, ToolMessage
 
-    from modules.harness.services.harness import produced_file, response_problem
+    from modules.harness.services.answer_checks import produced_file, response_problem
 
     reply = AIMessage(content=FAKE_LINK)
     ok = ToolMessage(content="tamam", name="run_code", tool_call_id="c1")
@@ -194,7 +194,7 @@ def test_file_link_after_successful_code_step_is_allowed():
 async def test_fabricated_approval_is_retried_then_honest_message():
     """Model aracı çağırmadan sistemin onay cümlesini (geçmişten) yazarsa yeniden istenir; denemeler tükenirse sahte
     "onay bekliyor" yerine dürüst ileti gider — kart olmadan onay istenmez (sunucu, Jira asistanı, 2026-10-18)."""
-    from modules.harness.services.harness import APPROVAL_NOT_PROPOSED, AWAITING_APPROVAL
+    from modules.harness.services.answer_checks import APPROVAL_NOT_PROPOSED, AWAITING_APPROVAL
 
     log = RunLog()
     out = await runner(ScriptedModel(answer(AWAITING_APPROVAL), answer("Öncelikler: 1, 2, 3.")), log).handle(
@@ -217,7 +217,7 @@ async def test_fabricated_approval_is_retried_then_honest_message():
 def test_approval_claim_detection(text, flagged):
     from langchain_core.messages import AIMessage
 
-    from modules.harness.services.harness import response_problem
+    from modules.harness.services.answer_checks import response_problem
 
     assert (response_problem(AIMessage(content=text), limited=False) == "fabricated_approval") is flagged
 
@@ -226,7 +226,7 @@ def test_approval_request_is_allowed_when_this_run_proposed_one():
     """Bu koşuda gerçekten onaya sunulmuş işlem varsa (kart var) onay istemek sahte değildir."""
     from langchain_core.messages import AIMessage
 
-    from modules.harness.services.harness import AWAITING_APPROVAL, response_problem
+    from modules.harness.services.answer_checks import AWAITING_APPROVAL, response_problem
 
     assert response_problem(AIMessage(content=AWAITING_APPROVAL), limited=False, proposed=True) is None
     tool_call = AIMessage(content="Onayına sunuyorum.", tool_calls=[{"id": "c1", "name": "mcp_x", "args": {}}])
@@ -265,7 +265,7 @@ def test_agent_client_reads_problems():
 def test_pathless_delivery_claim(text, flagged):
     from langchain_core.messages import AIMessage
 
-    from modules.harness.services.harness import response_problem
+    from modules.harness.services.answer_checks import response_problem
 
     assert (response_problem(AIMessage(content=text), limited=False, file_made=False) == "fabricated_file") is flagged
     assert response_problem(AIMessage(content=text), limited=False, file_made=True) != "fabricated_file"   # dosya varsa

@@ -1,0 +1,102 @@
+"""Cevap denetimi (ADR-050): modelin cevabının kullanılabilirliği — boş cevap, geçersiz araç argümanı, üretilmemiş
+dosyaya bağlantı ve araç çağrısı olmadan onay istemek; düzeltme ipuçları ve kullanıcıya giden dürüst cevaplar.
+`HisarMiddleware` (`harness.py`) ve `run_resume.py` kullanır."""
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
+
+from hisar_core.json_values import is_object
+
+# İpucu kullanıcı iletisi biçiminde gider: model onu kullanıcının sözü sanıp özür diliyordu (ölçüm 2026-10-31)
+HINT_NOTE = "[Sistem notu, kullanıcı yazmadı. Özür dileme, bu nottan söz etme; doğrudan cevap ver.] "
+HINTS = {
+    "empty": "Önceki cevabın boştu. Gerekiyorsa uygun aracı çağır; değilse kullanıcıya Türkçe, kısa bir cevap yaz.",
+    "invalid_args": "Önceki araç çağrının argümanı geçerli bir JSON nesnesi değildi. Aracı şemasına uygun, geçerli "
+                    "JSON argümanla yeniden çağır.",
+    "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
+                   "yetmiyorsa bunu söyle.",
+    "fabricated_approval": "Önceki cevabında kullanıcıdan onay istedin ama hiçbir yazma aracı çağırmadın; onay kartı "
+                           "yalnızca araç çağrısıyla oluşur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
+                           "argümanlarla şimdi çağır; gerekmiyorsa onay isteme, kullanıcıya kısa bir cevap yaz.",
+    "fabricated_file": "Önceki cevabında dosya bağlantısı verdin ama bu konuşmada hiçbir dosya üretilmedi. Dosya ya da "
+                       "hesap gerekiyorsa önce run_code ile işi yap ve dosyayı output/ klasörüne yaz; aracın yoksa "
+                       "dosya verdiğini söyleme, sonucu metin olarak yaz.",
+}
+# SB: model aracı çağırmadan dosya "teslim ettiğini" yazarsa (yerel modelde görüldü, 2026-10-16) kullanıcıya sahte
+# bağlantı gitmez. Teslim edilen dosyalar cevaptan bağımsız, koşu bitince indirme olarak sunulur (ADR-042).
+# Tur sınırında model denemelere rağmen boş döndü (ölçüm 2026-10-31): kullanıcı boş ekran görmez
+TURN_LIMIT_NOT_FINISHED = "Araç kullanma hakkım doldu ve işi tamamlayamadım. İsteği daraltıp yeniden deneyebilirsin."
+FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanmadı, bu yüzden indirilecek bir dosya yok. "
+                     "İsteğini tekrar gönderir misin?")
+_FILE_LINK = re.compile(r"(?<!\w)output/"
+                        r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
+                        re.IGNORECASE)
+# Yolsuz teslim iddiası (TB1, e2e 2026-10-20: "Bu verileri bir Excel dosyasına koydum. İşte Excel dosyası:" — yol
+# yok, dosya yok). Birinci tekil geçmiş zamanla teslim ya da "işte / ekte … dosya"; öneri ("Excel'e koyabilirsin") ve
+# yüklenen dosyayı anlatmak ("Excel dosyasında üç sayfa var") eşleşmez.
+_DELIVERY = re.compile(
+    r"\b(?:işte|ekte)\s+[^.\n]{0,30}\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)"
+    r"|\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)\w*\s+(?:\w+\s+){0,3}?"
+    r"(?:koydum|aktardım|kaydettim|hazırladım|oluşturdum|ürettim|yazdım|ekledim)\b"
+    r"|\b(?:indirebilir(?:sin|siniz)|indirmek için)\b"
+    r"|\bhere(?:'s| is) (?:the|your) [^.\n]{0,20}\b(?:file|report|spreadsheet|excel|pdf)\b"
+    r"|\bi(?:'ve| have) (?:created|prepared|generated|saved|exported) [^.\n]{0,30}"
+    r"\b(?:file|report|spreadsheet|excel|pdf)\b",
+    re.IGNORECASE)
+_FILE_TOOLS = frozenset({"run_code", "write_file"})
+# Yazma işlemi onaya alınınca sistemin yazdığı cevap (engine); model geçmişten bunu kopyalayıp aracı çağırmadan
+# "onay bekliyor" deyince kart oluşmuyordu (sunucu, Jira asistanı, 2026-10-18: 22 çıktı token = bu cümle)
+AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
+APPROVAL_NOT_PROPOSED = ("İşlemi onaya sunamadım: yazma adımı oluşmadı, bu yüzden onaylanacak bir kart yok. "
+                         "İsteğini tekrar yazar mısın?")
+_APPROVAL_CLAIM = re.compile(r"aşağıdaki kart|karttan onayla|onay(?:ın|ınız) gerekiyor|onay(?:ını|ınızı) bekl"
+                             r"|onay(?:ına|ınıza) sun", re.IGNORECASE)
+
+
+HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED,
+          "empty_final": TURN_LIMIT_NOT_FINISHED}
+
+
+def claims_file(text: str) -> bool:
+    """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `output/` (bağlantıda, kodda ya da metinde — aracı
+    çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16), göreli dosya uzantılı markdown bağlantısı ya da yolsuz
+    teslim cümlesi ("İşte Excel dosyası:", "PDF'i hazırladım", "indirebilirsin")."""
+    return bool(_FILE_LINK.search(text) or _DELIVERY.search(text))
+
+
+def claims_approval(text: str) -> bool:
+    """Cevap kullanıcıdan onay istiyor mu (sistemin onay cümlesinin kopyası ya da benzeri). Gerçek öneride model
+    metin yazmaz: koşu araç adımında durur, cümleyi sistem ekler; onaydan sonraki "oluşturuldu" cevabı eşleşmez."""
+    return bool(_APPROVAL_CLAIM.search(text))
+
+
+def produced_file(messages: Sequence[BaseMessage]) -> bool:
+    """Bu koşuda dosya üretebilecek başarılı bir adım var mı (kod çalıştırma ya da dosya yazma)."""
+    return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
+
+
+def response_problem(message: AIMessage | None, *, limited: bool, file_made: bool = True,
+                     proposed: bool = False) -> str | None:
+    """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
+    dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
+    if message is None:
+        return "empty"
+    text = _text(message)
+    fabricated = not message.tool_calls and not file_made and claims_file(text)
+    if limited:                                        # sınırda araç çağrıları atılır: yalnızca metin sayılır
+        return "fabricated_file" if fabricated else None if text.strip() else "empty_final"
+    if message.invalid_tool_calls:
+        return "invalid_args"
+    if fabricated:
+        return "fabricated_file"
+    if not message.tool_calls and not proposed and claims_approval(text):
+        return "fabricated_approval"
+    return None if text.strip() or message.tool_calls else "empty"
+
+
+def _text(message: AIMessage) -> str:
+    return message.content if isinstance(message.content, str) else "".join(
+        str(p.get("text", "")) if is_object(p) else str(p) for p in message.content)

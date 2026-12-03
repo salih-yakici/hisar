@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import logging
 import operator
-import re
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -34,7 +33,7 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.middleware.context_editing import TokenCounter
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Overwrite
@@ -44,6 +43,7 @@ from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import as_object, is_object
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.domain.prompt import time_note
+from modules.harness.services.answer_checks import HINT_NOTE, HINTS, HONEST, produced_file, response_problem
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
@@ -127,96 +127,6 @@ class HisarState(AgentState):
 
 # Model geçidinin geçici hataları: yedek model bir kez denenir (ADR-050)
 TRANSIENT = frozenset({"gateway_unavailable", "model_timeout"})
-# İpucu kullanıcı iletisi biçiminde gider: model onu kullanıcının sözü sanıp özür diliyordu (ölçüm 2026-10-31)
-_HINT_NOTE = "[Sistem notu, kullanıcı yazmadı. Özür dileme, bu nottan söz etme; doğrudan cevap ver.] "
-_HINTS = {
-    "empty": "Önceki cevabın boştu. Gerekiyorsa uygun aracı çağır; değilse kullanıcıya Türkçe, kısa bir cevap yaz.",
-    "invalid_args": "Önceki araç çağrının argümanı geçerli bir JSON nesnesi değildi. Aracı şemasına uygun, geçerli "
-                    "JSON argümanla yeniden çağır.",
-    "empty_final": "Araç kullanma hakkın bitti. Elindeki bilgilerle kullanıcıya Türkçe, kısa bir cevap yaz; bilgi "
-                   "yetmiyorsa bunu söyle.",
-    "fabricated_approval": "Önceki cevabında kullanıcıdan onay istedin ama hiçbir yazma aracı çağırmadın; onay kartı "
-                           "yalnızca araç çağrısıyla oluşur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
-                           "argümanlarla şimdi çağır; gerekmiyorsa onay isteme, kullanıcıya kısa bir cevap yaz.",
-    "fabricated_file": "Önceki cevabında dosya bağlantısı verdin ama bu konuşmada hiçbir dosya üretilmedi. Dosya ya da "
-                       "hesap gerekiyorsa önce run_code ile işi yap ve dosyayı output/ klasörüne yaz; aracın yoksa "
-                       "dosya verdiğini söyleme, sonucu metin olarak yaz.",
-}
-# SB: model aracı çağırmadan dosya "teslim ettiğini" yazarsa (yerel modelde görüldü, 2026-10-16) kullanıcıya sahte
-# bağlantı gitmez. Teslim edilen dosyalar cevaptan bağımsız, koşu bitince indirme olarak sunulur (ADR-042).
-# Tur sınırında model denemelere rağmen boş döndü (ölçüm 2026-10-31): kullanıcı boş ekran görmez
-TURN_LIMIT_NOT_FINISHED = "Araç kullanma hakkım doldu ve işi tamamlayamadım. İsteği daraltıp yeniden deneyebilirsin."
-FILE_NOT_PRODUCED = ("Dosyayı üretemedim: kod çalıştırma adımı tamamlanmadı, bu yüzden indirilecek bir dosya yok. "
-                     "İsteğini tekrar gönderir misin?")
-_FILE_LINK = re.compile(r"(?<!\w)output/"
-                        r"|\]\((?!\s*https?://)[^)\s]*\.(?:xlsx|xls|csv|pdf|docx|pptx|png|jpe?g|zip|json|txt|md)\s*\)",
-                        re.IGNORECASE)
-# Yolsuz teslim iddiası (TB1, e2e 2026-10-20: "Bu verileri bir Excel dosyasına koydum. İşte Excel dosyası:" — yol
-# yok, dosya yok). Birinci tekil geçmiş zamanla teslim ya da "işte / ekte … dosya"; öneri ("Excel'e koyabilirsin") ve
-# yüklenen dosyayı anlatmak ("Excel dosyasında üç sayfa var") eşleşmez.
-_DELIVERY = re.compile(
-    r"\b(?:işte|ekte)\s+[^.\n]{0,30}\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)"
-    r"|\b(?:excel|pdf|word|csv|xlsx|docx|pptx|rapor|tablo|dosya)\w*\s+(?:\w+\s+){0,3}?"
-    r"(?:koydum|aktardım|kaydettim|hazırladım|oluşturdum|ürettim|yazdım|ekledim)\b"
-    r"|\b(?:indirebilir(?:sin|siniz)|indirmek için)\b"
-    r"|\bhere(?:'s| is) (?:the|your) [^.\n]{0,20}\b(?:file|report|spreadsheet|excel|pdf)\b"
-    r"|\bi(?:'ve| have) (?:created|prepared|generated|saved|exported) [^.\n]{0,30}"
-    r"\b(?:file|report|spreadsheet|excel|pdf)\b",
-    re.IGNORECASE)
-_FILE_TOOLS = frozenset({"run_code", "write_file"})
-# Yazma işlemi onaya alınınca sistemin yazdığı cevap (engine); model geçmişten bunu kopyalayıp aracı çağırmadan
-# "onay bekliyor" deyince kart oluşmuyordu (sunucu, Jira asistanı, 2026-10-18: 22 çıktı token = bu cümle)
-AWAITING_APPROVAL = "Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç."
-APPROVAL_NOT_PROPOSED = ("İşlemi onaya sunamadım: yazma adımı oluşmadı, bu yüzden onaylanacak bir kart yok. "
-                         "İsteğini tekrar yazar mısın?")
-_APPROVAL_CLAIM = re.compile(r"aşağıdaki kart|karttan onayla|onay(?:ın|ınız) gerekiyor|onay(?:ını|ınızı) bekl"
-                             r"|onay(?:ına|ınıza) sun", re.IGNORECASE)
-
-
-_HONEST = {"fabricated_file": FILE_NOT_PRODUCED, "fabricated_approval": APPROVAL_NOT_PROPOSED,
-           "empty_final": TURN_LIMIT_NOT_FINISHED}
-
-
-def claims_file(text: str) -> bool:
-    """Cevap bir dosya teslimi iddia ediyor mu: teslim klasörü `output/` (bağlantıda, kodda ya da metinde — aracı
-    çağırmadan kodu cevaba yazmak da görüldü, 2026-10-16), göreli dosya uzantılı markdown bağlantısı ya da yolsuz
-    teslim cümlesi ("İşte Excel dosyası:", "PDF'i hazırladım", "indirebilirsin")."""
-    return bool(_FILE_LINK.search(text) or _DELIVERY.search(text))
-
-
-def claims_approval(text: str) -> bool:
-    """Cevap kullanıcıdan onay istiyor mu (sistemin onay cümlesinin kopyası ya da benzeri). Gerçek öneride model
-    metin yazmaz: koşu araç adımında durur, cümleyi sistem ekler; onaydan sonraki "oluşturuldu" cevabı eşleşmez."""
-    return bool(_APPROVAL_CLAIM.search(text))
-
-
-def produced_file(messages: Sequence[BaseMessage]) -> bool:
-    """Bu koşuda dosya üretebilecek başarılı bir adım var mı (kod çalıştırma ya da dosya yazma)."""
-    return any(isinstance(m, ToolMessage) and m.name in _FILE_TOOLS and m.status != "error" for m in messages)
-
-
-def response_problem(message: AIMessage | None, *, limited: bool, file_made: bool = True,
-                     proposed: bool = False) -> str | None:
-    """Modelin cevabı kullanılabilir mi: boş (metin yok, araç çağrısı yok), geçersiz araç argümanı ya da üretilmemiş
-    dosyaya bağlantı (`file_made`: bu koşuda dosya üreten başarılı adım var mı)."""
-    if message is None:
-        return "empty"
-    text = _text(message)
-    fabricated = not message.tool_calls and not file_made and claims_file(text)
-    if limited:                                        # sınırda araç çağrıları atılır: yalnızca metin sayılır
-        return "fabricated_file" if fabricated else None if text.strip() else "empty_final"
-    if message.invalid_tool_calls:
-        return "invalid_args"
-    if fabricated:
-        return "fabricated_file"
-    if not message.tool_calls and not proposed and claims_approval(text):
-        return "fabricated_approval"
-    return None if text.strip() or message.tool_calls else "empty"
-
-
-def _text(message: AIMessage) -> str:
-    return message.content if isinstance(message.content, str) else "".join(
-        str(p.get("text", "")) if is_object(p) else str(p) for p in message.content)
 
 
 # Çerçevenin ara katmanı; durum türü katmana göre değişir (ör. ToolCallLimitState), liste her türü taşır
@@ -262,7 +172,7 @@ class HisarMiddleware(AgentMiddleware):
         attempt, hint = 0, None
         while True:
             req = base if hint is None else base.override(
-                messages=[*messages, HumanMessage(content=_HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
+                messages=[*messages, HumanMessage(content=HINT_NOTE + hint, id=f"{INJECTED_PREFIX}hint-{attempt}")])
             if fallback_used:
                 req = req.override(model=self._fallback)
             started = time.monotonic()
@@ -287,7 +197,7 @@ class HisarMiddleware(AgentMiddleware):
                 self._on_event("fallback", {"reason": problem})
             else:
                 break                                     # çağıran boş cevabı dürüstçe hata sayar
-            hint = _HINTS[problem]
+            hint = HINTS[problem]
         out = _cleaned(response.result, last, problem, limited=limited)
         return ExtendedModelResponse(ModelResponse(result=out, structured_response=response.structured_response),
                                      Command(update={"hisar_rounds": seen, "hisar_fallback": fallback_used}))
@@ -313,9 +223,9 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
              limited: bool) -> list[BaseMessage]:
     out: list[BaseMessage] = []
     for message in result:
-        if isinstance(message, AIMessage) and problem in _HONEST and message is last:
+        if isinstance(message, AIMessage) and problem in HONEST and message is last:
             # denemeler tükendi: sahte bağlantı / sahte onay isteği kullanıcıya gitmez, dürüst ileti gider
-            message = AIMessage(content=_HONEST[problem], usage_metadata=message.usage_metadata)
+            message = AIMessage(content=HONEST[problem], usage_metadata=message.usage_metadata)
         elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
             # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez
             message = AIMessage(content=message.content, usage_metadata=message.usage_metadata,
