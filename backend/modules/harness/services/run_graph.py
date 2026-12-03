@@ -13,6 +13,7 @@ from langgraph.types import Command
 from hisar_core.limits import Limit
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import agent_id
+from modules.harness.domain.context import READ_TOOL_RESULT
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY, THREAD_KEY
@@ -29,7 +30,7 @@ from modules.harness.services.harness import (
     hisar_tool,
     tool_schema,
 )
-from modules.harness.services.harness_tools import DelegateTool, SearchTool, reopened
+from modules.harness.services.harness_tools import DelegateTool, SearchTool, read_tool, reopened
 from modules.harness.services.run_layers import (
     RunState,
     Sink,
@@ -45,6 +46,7 @@ from modules.harness.services.run_resume import sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
+from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
 
 Run = Callable[..., Awaitable[AgentResult]]     # motorun `run`'ı: alt asistan ve alt görev aynı yoldan (Ç4)
@@ -87,8 +89,10 @@ class RunGraph:
         summary = await summary_layer(r.model, self._limits, tenant, r.room,
                                       r.history_cap if r.summarize_history else None)
         pages = await page_cleanup(self._limits, tenant, tools) if r.browser is not None else None
+        # Kayıpsız araç çıktısı (BG): okuma aracı varsa özetin sileceği çıktıların kopyası, özetten önce
+        store = [ToolResultStore()] if READ_TOOL_RESULT in tools else []
         agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
-            middleware, *([summary] if summary else []), context_budget(r.room, r.measured, pages),
+            middleware, *store, *([summary] if summary else []), context_budget(r.room, r.measured, pages),
             *plan_layer(enabled=r.plan_on),
             *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
@@ -125,6 +129,8 @@ class RunGraph:
                 SharedSessions(r.code, r.own_browser), slots), subtask=True)
         if r.spare:
             tools[SEARCH_TOOLS] = SearchTool(ctx, r.tool_run, self._setup, r.spare).as_tool(SEARCH_TOOLS_SCHEMA)
+        if READ_TOOL_RESULT in tools:
+            tools[READ_TOOL_RESULT] = read_tool(r.tool_run)
         if r.long_memory is not None:
             r.long_memory.add_step = r.tool_run.add_step
             tools.update({n: hisar_tool(schema, call) for n, (schema, call) in r.long_memory.tools().items()})

@@ -250,7 +250,8 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
 @dataclass
 class BudgetEdit:
     """Bağlam bütçesi (ADR-032) çerçevenin `ContextEditingMiddleware`'i içinde (`ContextEdit`, H20 adım 4): bütçe
-    aşılırsa en eski araç çıktıları (sonuncusu hariç) yer tutucuya, **sığana kadar**; yine sığmazsa
+    aşılırsa en eski araç çıktıları (sonuncusu hariç) başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result`
+    ile okunur), **sığana kadar**; yine sığmazsa
     `context_too_long`. Hazır `ClearToolUsesEdit` aşımda sonuncusu dışındakilerin hepsini siler (daha az bağlam);
     bugünkü davranış bu düzenlemeyle korunur. `on_measure`: modele giden konuşmanın tahmini (token)."""
     room: int

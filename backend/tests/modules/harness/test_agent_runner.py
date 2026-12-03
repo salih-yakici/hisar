@@ -925,7 +925,7 @@ async def test_mcp_tool_offered_called_with_caller_key_and_grounds_answer():
     out = await mcp_runner(model, client=client).handle(CALLER, body(model="assistant:ik"))
     sent = model.calls[0][1]
     names = [t["function"]["name"] for t in sent["tools"]]
-    assert names == ["ik-sistemi__izin_bakiyesi"]                         # yalnızca kendi bağlantısının aracı
+    assert names == ["ik-sistemi__izin_bakiyesi", "read_tool_result"]     # kendi bağlantısının aracı + okuma (BG)
     assert sent["tools"][0]["function"]["description"].startswith("[İK sistemi]")
     assert "Bağlı sistemler (canlı veri): İK sistemi" in sent["messages"][0]["content"]
     assert client.calls == [("sk-acme", "hx_ik_sistemi-izin_bakiyesi", {"personel_no": "1002"})]   # ADR-009
@@ -965,7 +965,8 @@ async def test_semantic_selection_and_search_tools_opens_reserve_tool():
     out = await mcp_runner(model, directory=directory, client=client,
                            limits=Limits(tools_selected_per_run=2)).handle(CALLER, body(model="assistant:ik"))
     first = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
-    assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "search_tools"]   # eşik altı (0.1) verilmedi
+    assert first == ["ik-sistemi__arac_3", "ik-sistemi__arac_1", "search_tools",
+                     "read_tool_result"]                                    # eşik altı (0.1) verilmedi
     second = [t["function"]["name"] for t in model.calls[1][1]["tools"]]
     assert "ik-sistemi__izin_talebi" in second                                # search_tools açtı
     assert client.calls[-1][1] == "hx_ik_sistemi-izin_talebi"
@@ -1215,7 +1216,7 @@ async def test_general_assistant_answers_without_sources_with_tenant_instruction
     system = model.calls[0][1]["messages"][0]["content"]
     assert task(system).startswith(assistants.GENERAL_ASSISTANT.system_prompt)
     assert task(system).endswith("Resmi bir dil kullan.")
-    assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate"}
+    assert {t["function"]["name"] for t in model.calls[0][1]["tools"]} == {"calculate", "read_tool_result"}
     assert model.calls[0][1]["metadata"]["tags"] == [f"t:{TENANT}:assistant:general-assistant"]
 
     with pytest.raises(AppError) as e:
@@ -1264,7 +1265,7 @@ async def test_mcp_schemas_over_budget_are_trimmed_not_failed():
     out = await runner.handle(CALLER, body(model="assistant:ik"))
     names = [t["function"]["name"] for t in model.calls[0][1]["tools"]]
     assert "search_tools" in names                                  # sığmayanlar yedekte, aranarak açılır
-    offered = len(names) - 1
+    offered = len(names) - 2                                        # search_tools ve okuma aracı (BG) düşülür
     assert 0 < offered < 12
     assert out.body["metadata"]["context"]["mcp_tools_dropped"] == 12 - offered
 

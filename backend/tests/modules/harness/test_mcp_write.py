@@ -122,7 +122,7 @@ async def test_write_call_stops_for_approval_without_executing():
     model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS))
     client, pending = Client(), Pending()
     out = await runner(model, client=client, pending=pending).handle(PORTAL, ask())
-    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue"]
+    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "jira__createJiraIssue", "read_tool_result"]
     assert "Onaylı yazma araçları: createJiraIssue" in model.calls[0][1]["messages"][0]["content"]
     assert client.calls == [] and len(model.calls) == 1                       # araçta durdu, model beklemede
     meta = out.body["metadata"]
@@ -237,7 +237,7 @@ async def test_preview_and_eval_dry_run_write_tools():
 async def test_write_tools_hidden_where_policy_denies(caller, meta, definition):
     model = ScriptedModel(answer("x"))
     await runner(model, definition=definition).handle(caller, ask(**meta))
-    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql"]
+    assert tool_names(model) == ["jira__searchJiraIssuesUsingJql", "read_tool_result"]
 
 
 async def test_decision_from_api_key_without_api_write_is_refused_and_never_runs():
@@ -296,7 +296,7 @@ async def test_run_state_lives_in_graph_state_and_survives_approval():
                           tool_call("jira__createJiraIssue", ARGS, cid="c2"))
     out = await make(first).handle(PORTAL, ask())
     action = out.body["metadata"]["pending_action"]
-    assert tool_names(first) == ["jira__createJiraIssue", "search_tools"]
+    assert tool_names(first) == ["jira__createJiraIssue", "search_tools", "read_tool_result"]
     assert first.calls[1][1]["model"] == "hisar-yedek"                       # boş cevap: yedek model
     assert "jira__searchJiraIssuesUsingJql" in tool_names(first, 2)           # açılan araç izin listesinde
     thread = pending.rows[uuid.UUID(action["id"])][2].thread_id

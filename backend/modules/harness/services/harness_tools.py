@@ -1,5 +1,5 @@
-"""Harness'in kendi araçları (H20 adım 3): `search_tools` (ADR-048) ve alt asistan `ask_assistant` (ADR-047, ADR-054).
-İkisi de adımını kendisi yazar (`tool_middleware` onlara dokunmaz)."""
+"""Harness'in kendi araçları (H20 adım 3): `search_tools` (ADR-048), alt asistan `ask_assistant` (ADR-047, ADR-054) ve
+`read_tool_result` (BG). Üçü de adımını kendisi yazar (`tool_middleware` onlara dokunmaz)."""
 from __future__ import annotations
 
 import asyncio
@@ -7,17 +7,20 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Annotated, Any
 
+from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import BaseTool
+from langchain_core.tools import BaseTool, InjectedToolArg, StructuredTool
 from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
+from pydantic import BaseModel
 
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.domain import tool_result
 from modules.harness.domain.agent import AgentResult, Step
+from modules.harness.domain.context import READ_TOOL_RESULT
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
 from modules.harness.services.answer_checks import executed_message
@@ -26,6 +29,7 @@ from modules.harness.services.harness import search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
+from modules.harness.services.tool_results import read_result
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding, Toolbox
 
@@ -72,6 +76,48 @@ async def reopened(agent: Any, config: dict[str, Any], toolbox: Toolbox, spare: 
     if opened:
         toolbox.add_mcp(opened)
     return snapshot
+
+
+# Model yönlendirmesi (açıklama metni ai-quality onayıyla, BG adım 3)
+READ_TOOL_RESULT_SCHEMA: dict[str, Any] = {"type": "function", "function": {
+    "name": READ_TOOL_RESULT,
+    "description": (
+        "Bağlam sınırı için kısaltılmış ya da konuşma özetiyle bağlamdan çıkmış önceki bir araç sonucunun tamamını "
+        "olduğu gibi okur. Cevap için gereken bir değer (sayı, kimlik, tarih, koşul) böyle bir sonuçtaysa tahmin "
+        "etme, başka çıktılardaki benzer değeri aktarma; önce bu araçla oku. Kısaltılan sonucun yerindeki notta ref, "
+        "araç adı ve karakter sayısı yazar. Konuşma özetinden sonra önceki bir aracın ayrıntısı gerekiyorsa ref "
+        "vermeden çağır: okunabilir sonuçlar başvuru, araç adı ve karakter sayısıyla listelenir. Tamamı bağlama geri "
+        "gelir ve yer kaplar; yalnızca cevap için gereken sonucu oku, aynı sonucu art arda okuma. Tarayıcı sayfaları "
+        "saklanmaz; gerekiyorsa adresi yeniden aç."),
+    "parameters": {"type": "object", "properties": {"ref": {
+        "type": "string",
+        "description": ("Okunacak sonucun başvurusu (nottaki ref= değeri). Boş bırakırsan okunabilir sonuçlar "
+                        "listelenir.")}}}}}
+
+
+class _ReadArgs(BaseModel):
+    """`read_tool_result` girdisi; koşunun durumu ToolNode'dan (`runtime` adlı enjekte argüman, `ToolRuntime.state`).
+    Şemada `Any`: çerçevenin nesnesi doğrulanmaz, serileştirilmez."""
+    ref: Any = ""                       # model çıktısı (dış sınır): tür aracın içinde daraltılır
+    runtime: Annotated[Any, InjectedToolArg] = None
+
+
+def read_tool(run: ToolRun | None = None) -> BaseTool:
+    """`read_tool_result` (BG, K3′/K4′): koşunun grafik durumundan okur (önce `messages`, yoksa `hisar_tool_results`);
+    saklanan metin aynen döner. Şema aynen modele (`metadata.openai`). `run` verilmişse `search_tools` gibi kendi
+    adımını yazar (sürüm 8): girdi yalnızca başvuru, içerik yok; bulunamayan / tarayıcı başvurusu başarısız adım."""
+    fn = READ_TOOL_RESULT_SCHEMA["function"]
+
+    async def _call(runtime: ToolRuntime[Any, Any], ref: Any = "") -> str:
+        key = str(ref or "").strip()
+        text, ok = read_result(runtime.state, key)
+        if run is not None:
+            await run.add_step(Step(READ_TOOL_RESULT, {"ref": key[:200]} if key else {}, ok,
+                                    None if ok else "failed"))
+        return text
+
+    return StructuredTool(name=fn["name"], description=fn["description"], args_schema=_ReadArgs, coroutine=_call,
+                          metadata={"openai": READ_TOOL_RESULT_SCHEMA})
 
 
 SubRunner = Callable[..., Awaitable[AgentResult]]

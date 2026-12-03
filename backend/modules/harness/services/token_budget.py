@@ -11,11 +11,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from functools import partial
+from typing import Any, cast
 
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 
-from modules.harness.domain.context import COMPACTED
+from modules.harness.domain.browser import PAGE_CLEARED
+from modules.harness.domain.browser import SCHEMAS as BROWSER_TOOLS
+from modules.harness.domain.context import READ_TOOL_RESULT, compacted
+from modules.harness.services.tool_results import tool_calls, tool_name
 
 TOKEN_CHARS = 3                 # karakter / token (Türkçe için temkinli)
 TOKEN_COUNTER = partial(count_tokens_approximately, chars_per_token=TOKEN_CHARS, extra_tokens_per_message=4)
@@ -23,16 +27,33 @@ TOKEN_COUNTER = partial(count_tokens_approximately, chars_per_token=TOKEN_CHARS,
 
 def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int) -> tuple[list[M], int]:
     """Bütçe aşılırsa en eski araç çıktıları yer tutucuyla değişir (en son araç çıktısı korunur; kaynak
-    numaraları ajanın kaynak listesinde kalır). Girdi değişmez. Döner: (iletiler, kısaltılan sayısı)."""
+    numaraları ajanın kaynak listesinde kalır). Girdi değişmez. Döner: (iletiler, kısaltılan sayısı).
+
+    Yer tutucu iletiye özgüdür (BG): tamamı `read_tool_result(ref)` ile okunur. Aynı geçişte çerçevenin bir
+    düzenlemesinin (sayfa temizliği) işaretlediği ileti atlanır; tarayıcı çıktısı `PAGE_CLEARED` olur (sayfa yeniden
+    açılır); okuma aracının sonucu özgün başvuruyu gösterir (iç içe başvuru yok)."""
     tool_positions = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
-    out, compacted, total = list(messages), 0, TOKEN_COUNTER(messages)
+    calls = tool_calls(messages)
+    out, count, total = list(messages), 0, TOKEN_COUNTER(messages)
     for i in tool_positions[:-1]:
         if total <= budget:
             break
-        if out[i].content == COMPACTED:
+        message = cast(ToolMessage, out[i])
+        if message.response_metadata.get("context_editing", {}).get("cleared"):
             continue
-        before = TOKEN_COUNTER([out[i]])
-        out[i] = out[i].model_copy(update={"content": COMPACTED})
+        before = TOKEN_COUNTER([message])
+        out[i] = cast(M, message.model_copy(update={"content": _placeholder(message, calls)}))
         total -= before - TOKEN_COUNTER([out[i]])
-        compacted += 1
-    return out, compacted
+        count += 1
+    return out, count
+
+
+def _placeholder(message: ToolMessage, calls: dict[str, tuple[str, dict[str, Any]]]) -> str:
+    name, chars = tool_name(message, calls), len(str(message.text))
+    if name in BROWSER_TOOLS:
+        return PAGE_CLEARED
+    if name == READ_TOOL_RESULT:
+        ref = str(calls.get(message.tool_call_id, ("", {}))[1].get("ref") or "").strip()
+        original = calls.get(ref)
+        return compacted(ref, original[0] if original else READ_TOOL_RESULT, chars)
+    return compacted(message.tool_call_id, name, chars)

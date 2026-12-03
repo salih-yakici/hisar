@@ -175,7 +175,7 @@ async def test_exhausted_empty_answer_is_left_empty_for_the_caller():
 
 async def test_context_budget_runs_inside_framework_context_editing():
     """H20 adım 4: eski araç çıktısı ContextEditingMiddleware içinde (BudgetEdit) yer tutucuya; son çıktı korunur."""
-    from modules.harness.domain.context import COMPACTED
+    from modules.harness.domain.context import compacted
     from modules.harness.services.harness import context_budget
 
     gw = Gateway(_call({"expression": "1"}), {"role": "assistant", "content": None, "tool_calls": [
@@ -191,7 +191,7 @@ async def test_context_budget_runs_inside_framework_context_editing():
     out = await agent.ainvoke({"messages": [HumanMessage("hesapla")]})
     third = gw.bodies[2][1]["messages"]
     tools = [m["content"] for m in third if m["role"] == "tool"]
-    assert tools == [COMPACTED, "x" * 6000] and out["messages"][-1].content == "bitti"
+    assert tools == [compacted("c1", "calculate", 6000), "x" * 6000] and out["messages"][-1].content == "bitti"
     assert max(seen) <= 3000
     assert [m.content for m in out["messages"] if m.type == "tool"] == ["x" * 6000] * 2   # durum değişmez
 

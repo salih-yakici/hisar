@@ -11,7 +11,7 @@ from hisar_core.errors import AppError, Shared
 from hisar_core.limits import Limit
 from modules.harness.domain.attachments import Attachment, attachment_message
 from modules.harness.domain.browser import WRITE as WEB_WRITE
-from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, current_question
+from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE, READ_TOOL_RESULT, current_question
 from modules.harness.domain.decision import Decision as ApprovalDecision
 from modules.harness.domain.prompt import Connection, HarnessPrompt, PromptEnvironment, compose
 from modules.harness.domain.run_trail import seal_step
@@ -30,6 +30,7 @@ from modules.harness.ports import (
 )
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.context_summary import fit_history
+from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA
 from modules.harness.services.long_memory import PROPOSE_MEMORY, RECALL, REMEMBER, REMEMBER_USER, memory_context
 from modules.harness.services.retrieval_router import RetrievalRouter
 from modules.harness.services.run_layers import RunState, Sink, prompt_hints
@@ -107,6 +108,8 @@ class RunPreparation:
         r.tool_schemas = r.toolbox.schemas() + ([delegate_schema(r.delegates)] if r.delegates else []) + (
             [subtask_schema(assistant)] if r.subtasks else []) + ([SEARCH_TOOLS_SCHEMA] if r.spare else []) + (
             r.long_memory.schemas() if r.long_memory else [])
+        # Okuma aracı (BG, K4′): yalnızca araçlı koşuda, koşu başında sabit (araçsız koşuda araç çıktısı oluşmaz)
+        r.tool_schemas += [READ_TOOL_RESULT_SCHEMA] if r.tool_schemas else []
         r.fixed = TOKEN_COUNTER([SystemMessage(r.system_prompt)], tools=[*r.tool_schemas])
         r.room = r.budget - r.fixed
 
@@ -142,7 +145,8 @@ class RunPreparation:
                              thread=r.thread, pending=self._pending, directory=self._mcp_directory,
                              hint=self._setup.hint,
                              harness_tools=frozenset({DELEGATE_TOOL, SUB_TASK_TOOL, SEARCH_TOOLS, REMEMBER, RECALL,
-                                                      REMEMBER_USER, PROPOSE_MEMORY}), autonomy=self._autonomy,
+                                                      REMEMBER_USER, PROPOSE_MEMORY, READ_TOOL_RESULT}),
+                             autonomy=self._autonomy,
                              wait=await self._wait_phrases.effective(tenant)
                              if sink is not None and self._wait_phrases is not None else {})
         if action is not None or "search_documents" not in assistant.tools or r.sub.resuming or r.recovered \

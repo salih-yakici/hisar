@@ -160,6 +160,23 @@ bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
 penceresinden — son soru her zaman gider, eskiler düşer (`metadata.context.history_dropped`); döngü sürerken
 eski araç çıktıları kısaltılır (en son çıktı ve kaynak numaraları kalır); yine sığmazsa `context_too_long`.
+**Kayıpsız araç çıktısı (BG).** Kesme yalnızca modele giden isteği değiştirir; tam çıktı koşunun grafik durumunda
+kalır. Yer tutucu iletiye özgü ve belirlenimcidir: `(önceki araç sonucu bağlam sınırı için kısaltıldı; tamamı
+read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
+- Özet eski iletileri durumdan siler: `ToolResultStore` katmanı özetten önce bu koşunun araç çıktılarını (son gerçek
+  kullanıcı iletisinden sonrakiler) `hisar_tool_results` durum alanına kopyalar; yalnızca yeni çıktı varken günceller.
+  Alan checkpoint'te kalıcı bir kanal adıdır, yeni girdiyle başlayan koşuda sıfırlanır; dış döküm (`state_out`)
+  yalnızca `messages`'ı verir.
+- `read_tool_result(ref)` saklanan metni **aynen** döner (önce durumdaki ileti, yoksa kopya); `ref` verilmezse
+  okunabilir çıktıları başvuru, araç ve karakter sayısıyla listeler. Okuma, özgün aracı yeniden çağırmakla aynı yeri
+  tutar: sonucu en son araç iletisi olarak korunur, sığmazsa açık `context_too_long`; sessiz kırpma yok. Araç başına
+  sınıra sayılır. `search_tools` gibi kendi adımını yazar: girdi yalnızca `ref`, içerik yok; bilinmeyen ya da
+  tarayıcı başvurusunda adım başarısız (`failed`). Kaynak korumasında dayanaklı adım sayılmaz. İçerik loglanmaz
+  (`agent.tool_result_read`: yalnızca `chars`, `found`).
+- Araç ve katman yalnızca araç listesi boş olmayan koşuda vardır; karar koşu başında verilir.
+- Tarayıcı çıktıları saklanmaz, listelenmez: bütçe kesmesinde `PAGE_CLEARED` olur, aynı geçişte sayfa temizliğinin
+  işaretlediği ileti yeniden kesilmez (sayfa güncel hâliyle yeniden açılır). Okuma aracının kendi sonucu kesilirse yer
+  tutucu özgün başvuruyu gösterir.
 **Bağlam özeti (AM2, ADR-082):** bundan önce çerçevenin `SummarizationMiddleware`'i devreye girer. Konuşma bütçenin
 `context_summary_trigger_pct`'sini (70) aşınca son `context_summary_keep` ileti (8) dışındakiler Türkçe özet
 istemiyle özetlenir:

@@ -8,9 +8,20 @@ from __future__ import annotations
 from typing import Any
 
 SAFETY_TOKENS = 1024          # tahmin hatası + şablon payı
-COMPACTED = "(önceki araç sonucu kısaltıldı: bağlam sınırı)"
+READ_TOOL_RESULT = "read_tool_result"     # kısaltılan / özetlenen araç sonucunu okuma aracı (BG)
 # `context_too_long` (paylaşılan kod, hisar_core.errors.Shared) iletisi
 CONTEXT_TOO_LONG_MESSAGE = "Soru ve gereken bağlam modelin sınırını aşıyor; yeni bir sohbet başlat ya da soruyu kısalt"
+
+
+def compacted(ref: str, tool: str, chars: int) -> str:
+    """Bütçe kesmesinin yer tutucusu (BG): iletiye özgü ve belirlenimci (aynı durum her çağrıda aynı metni verir,
+    önek bozulmaz); tamamı `read_tool_result(ref)` ile okunur. `ref` boşsa (okuma aracının liste sonucu) yeniden
+    listeletmeyi söyler."""
+    if not ref:
+        return (f"(önceki araç sonucu bağlam sınırı için kısaltıldı; ayrıntı gerekiyorsa {READ_TOOL_RESULT} aracını "
+                "ref vermeden çağır, listeden seç)")
+    return (f"(önceki araç sonucu bağlam sınırı için kısaltıldı; içindeki ayrıntı gerekiyorsa tahmin etme, "
+            f"{READ_TOOL_RESULT} ile oku: ref={ref}, {tool}, {chars} karakter)")
 
 
 def input_budget(context: int, output_cap: int, request_input_cap: int) -> int:

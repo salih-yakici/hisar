@@ -1,7 +1,9 @@
-"""Bağlam bütçesi (ADR-032): geçmiş penceresi, eski araç çıktılarının kısaltılması, sığmayan istek reddi."""
+"""Bağlam bütçesi (ADR-032): geçmiş penceresi, eski araç çıktılarının kısaltılması (başvurulu yer tutucu, BG),
+sığmayan istek reddi."""
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from modules.harness.domain.context import COMPACTED, current_question, input_budget
+from modules.harness.domain.browser import PAGE_CLEARED
+from modules.harness.domain.context import compacted, current_question, input_budget
 from modules.harness.services.context_summary import fit_history
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
@@ -30,8 +32,9 @@ def test_compact_tool_results_spares_latest():
     msgs = [HumanMessage("x" * 30), ToolMessage("x" * 6000, tool_call_id="t1"), AIMessage("x" * 30),
             ToolMessage("x" * 6000, tool_call_id="t2"), ToolMessage("x" * 6000, tool_call_id="t3")]
     out, n = compact_tool_results(msgs, budget=3000)          # araç çıktısı 2006 token
-    assert n == 2 and [m.content == COMPACTED for m in out] == [False, True, False, True, False]
-    assert TOKEN_COUNTER(out) <= 3000 and msgs[1].content != COMPACTED              # girdi değişmez
+    assert n == 2 and [m.content for m in out][1::2] == [compacted("t1", "araç", 6000), compacted("t2", "araç", 6000)]
+    assert [m.content == "x" * 6000 for m in out] == [False, False, False, False, True]
+    assert TOKEN_COUNTER(out) <= 3000 and msgs[1].content == "x" * 6000              # girdi değişmez
     same, n = compact_tool_results(msgs, budget=100_000)
     assert n == 0 and same == msgs
 
@@ -50,7 +53,7 @@ def test_budget_edit_compacts_until_fit_and_refuses_when_impossible():
     seen: list[int] = []
     BudgetEdit(5000, seen.append).apply(messages, count_tokens=len)
     contents = [m.content for m in messages if isinstance(m, ToolMessage)]
-    assert contents[:1] == [COMPACTED] and contents[1:] == ["x" * 6000] * 2     # yalnızca sığacak kadar
+    assert contents[:1] == [compacted("c1", "ara", 6000)] and contents[1:] == ["x" * 6000] * 2   # sığacak kadar
     assert seen and seen[0] <= 5000
     with pytest.raises(AppError) as e:                                          # sonuncusu korunur: sığmaz
         BudgetEdit(1000).apply([HumanMessage("x" * 30), *tool(1), *tool(2)], count_tokens=len)
@@ -63,3 +66,47 @@ def test_current_question_joins_trailing_user_messages():
         == "Anladım. Sen kimdin?"
     assert current_question([u("Tek soru")]) == "Tek soru"
     assert current_question([u("Soru"), {"role": "tool", "content": "sonuç"}]) == ""
+
+
+def _turn(cid, name, args=None, size=6000):
+    return [AIMessage("", tool_calls=[{"id": cid, "name": name, "args": args or {}}]),
+            ToolMessage("x" * size, tool_call_id=cid, name=name)]
+
+
+def test_placeholder_is_referenced_and_deterministic():
+    """BG: yer tutucu iletiye özgü (başvuru, araç, karakter) ve aynı durumda her çağrıda aynı metin (önek korunur)."""
+    msgs = [HumanMessage("soru"), *_turn("c1", "jira_search"), *_turn("c2", "jira_search")]
+    first, _ = compact_tool_results(msgs, budget=2500)
+    second, _ = compact_tool_results(msgs, budget=2500)
+    assert first[2].content == compacted("c1", "jira_search", 6000) == second[2].content
+    assert "read_tool_result ile oku: ref=c1" in first[2].content and "tahmin etme" in first[2].content
+    assert [m.content for m in first] == [m.content for m in second] and msgs[2].content == "x" * 6000
+
+
+def test_page_cleanup_mark_is_kept_and_browser_output_becomes_page_cleared():
+    """Ş5: aynı geçişte sayfa temizliğinin işaretlediği ileti yeniden kesilmez (`PAGE_CLEARED` kalır); bütçenin kestiği
+    tarayıcı çıktısı da `PAGE_CLEARED` olur (sayfa yeniden açılır, okuma aracında yok)."""
+    from langchain.agents.middleware import ClearToolUsesEdit
+
+    from modules.harness.services.harness import BudgetEdit
+    pages = ClearToolUsesEdit(trigger=100, keep=3, exclude_tools=["jira_search"], placeholder=PAGE_CLEARED)
+    msgs = [HumanMessage("soru"), *_turn("b1", "browser_snapshot"), *_turn("b2", "browser_snapshot"),
+            *_turn("j1", "jira_search"), *_turn("j2", "jira_search")]
+    pages.apply(msgs, count_tokens=TOKEN_COUNTER)
+    assert [m.content for m in msgs if isinstance(m, ToolMessage)][0] == PAGE_CLEARED       # yalnızca b1 (keep=3)
+    BudgetEdit(2500).apply(msgs, count_tokens=TOKEN_COUNTER)
+    tools = [m.content for m in msgs if isinstance(m, ToolMessage)]
+    assert tools == [PAGE_CLEARED, PAGE_CLEARED, compacted("j1", "jira_search", 6000), "x" * 6000]
+    assert msgs[2].response_metadata["context_editing"]["cleared"]                         # işaret duruyor
+
+
+def test_read_result_placeholder_points_to_original_ref():
+    """Okuma aracının kesilen sonucu özgün başvuruyu gösterir: iç içe başvuru oluşmaz."""
+    msgs = [HumanMessage("soru"), *_turn("c1", "jira_search", size=300),
+            *_turn("r1", "read_tool_result", {"ref": "c1"}), *_turn("r2", "read_tool_result")]
+    out, _ = compact_tool_results(msgs, budget=500)
+    contents = [m.content for m in out if isinstance(m, ToolMessage)]
+    assert contents[1] == compacted("c1", "jira_search", 6000) and "ref=r1" not in contents[1]
+    listing, _ = compact_tool_results([HumanMessage("s"), *_turn("r0", "read_tool_result"), *_turn("c9", "x")], 100)
+    assert listing[2].content == compacted("", "read_tool_result", 6000) and "ref=" not in listing[2].content
+    assert "ref vermeden çağır, listeden seç" in listing[2].content

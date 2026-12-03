@@ -51,11 +51,13 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.chat_service import ChatService
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
+from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
 from modules.harness.services.long_memory import assistant_namespace as assistant_namespace  # evals (AM5)
 from modules.harness.services.long_memory import user_namespace as user_namespace  # evals (AM5)
 from modules.harness.services.run_service import RunService
 from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
+from modules.harness.services.tool_results import ToolResultStore
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
@@ -150,20 +152,25 @@ def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tool
     """Çerçeve ölçümü için ajan (evals/harness, H20 adım 9): gerçek model (müşterinin anahtarıyla LiteLLM) + gerçek
     çerçeve (create_agent + HisarMiddleware), verilen araç şemaları ve yürütücü. Ürünün koşucusunun kurduğu katmanın
     aynısı; kiracı, katalog ve onay yok. `run_tool(ad, argümanlar)`; `on_event(tür, veri)` koşu izi olayları.
-    `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1);
-    `proposed`: sahte yazma aracı çağrıldı mı (üründe onay kartı, AM6); `write_tools`: yazma araçlarının adları —
-    boşsa yazma yolu yok, onay ve yazma iddiası denetlenmez (ürünle aynı, YI)."""
+    `checkpointer`: thread koşusu (geçmiş checkpoint'te birikir); `room`: ürünün bağlam bütçesi ara katmanı (AM1) —
+    araç listesi boş değilse okuma aracı ve kopya katmanıyla (ürünle aynı kural, BG); `proposed`: sahte yazma aracı
+    çağrıldı mı (üründe onay kartı, AM6); `write_tools`: yazma araçlarının adları — boşsa yazma yolu yok, onay ve
+    yazma iddiası denetlenmez (ürünle aynı, YI)."""
     caller = CallerKey(key=key, tenant_id=uuid.uuid4(), alias="eval-harness")
     model = GatewayChatModel(gateway=LiteLLMGateway(http), caller=caller, model_name=model_name, temperature=0.2,
                              tags_metadata=list(tags))
     backup = model.model_copy(update={"model_name": fallback}) if fallback else None
-    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools], max_turns=max_turns,
+    lossless = room is not None and bool(tools)
+    agent_tools = [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools] + (
+        [read_tool()] if lossless else [])
+    middleware = HisarMiddleware(allowed=[t["function"]["name"] for t in tools + (
+                                     [READ_TOOL_RESULT_SCHEMA] if lossless else [])], max_turns=max_turns,
                                  on_response=lambda m: None, retries=retries, fallback=backup,
                                  on_event=on_event or (lambda kind, data: None),
                                  proposed=proposed or (lambda: False), write_tools=write_tools)
-    layers = [middleware] + ([context_budget(room, lambda used: None)] if room is not None else [])
-    return build_agent(model, [hisar_tool(t, lambda args, n=t["function"]["name"]: run_tool(n, args)) for t in tools],
-                       system, layers, checkpointer=checkpointer)
+    layers = [middleware, *([ToolResultStore()] if lossless else [])] + (
+        [context_budget(room, lambda used: None)] if room is not None else [])
+    return build_agent(model, agent_tools, system, layers, checkpointer=checkpointer)
 
 
 def build_eval_runner(http: httpx.AsyncClient, model_name: str, context: int, limits: TenantLimits,

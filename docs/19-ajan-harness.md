@@ -73,8 +73,9 @@ parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
 - **Kaynaklar**: yerleşik (doküman ara/oku, hesap, dosya oluştur…), MCP (bağlantılar, LiteLLM üzerinden),
   sandbox (dosya sistemi, betik çalıştırma), harness (todo, alt ajan, kullanıcıya sor).
 - **Çok araç**: araç dizini + araç seçimi middleware'i; şemalar ihtiyaç anında. Kırpma kalkar.
-- **Sonuç sözleşmesi**: `{durum: ok|bos|hata, ozet, veri, ipucu?}`; büyük çıktı sandbox dosyasına yazılır, modele
-  özet + yol gider.
+- **Sonuç sözleşmesi**: `{durum: ok|bos|hata, ozet, veri, ipucu?}`. Bağlam için kısaltılan ya da özetle düşen
+  çıktı koşunun grafik durumunda kalır (her kanalda; sandbox dosyası yok); modele başvurulu yer tutucu gider, tamamı
+  `read_tool_result(ref)` ile aynen okunur (BG; docs/07 › Bağlam bütçesi).
 - **Şeffaflık**: kullanıcı kendi sohbetinde her adımın aracını, **girdisini** (ör. JQL) ve sonuç özetini görür.
 
 ## 4. İzin katmanı ve kanallar
