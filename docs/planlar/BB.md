@@ -1,16 +1,19 @@
 # BB — bekçi, biçim isteği: always kipinde model kendisi arasa da sabit "bulunamadı"dan önce bekçiye sorulur
 
-**Durum: sürüm 2 (2026-12-03). Sürüm 1 @ 6f169003 ŞARTLI UYGUN (`docs/denetim/2026-12-03-bb-tasarim.md`); iki şart TL kararlarıyla işlendi (§ "Şart → madde (sürüm 1 kaydı)", K4, K5); TL'ye gösterilir, denetmen tasarım kapısı (2. tur) bekliyor. Sürüm 1 TL onayı: 2026-12-03 — "Onayla, önerilerle (Önerilen)".** TL onayı: 2026-12-03 — "İkisini de onayla (Önerilen)".
+**Durum: sürüm 3 (2026-12-03). Dal `claude/bb` (main'den; YI main'de @ 115185cf). Sürüm 3: TL kararı (2026-12-03, "tamam kodu yaz") ile K4 ön koşulu (Langfuse iz teyidi kaydı) kalktı, kök neden doğrulaması sunucu ölçümüne geçti (K6); etki haritası YI sonrası HEAD'de yeniden ölçüldü. Sürüm 2 @ ef7388e2 TL onaylı (2026-12-03 — "İkisini de onayla (Önerilen)"); sürüm 1 @ 6f169003 ŞARTLI UYGUN (`docs/denetim/2026-12-03-bb-tasarim.md`), şartlar sürüm 2'de işlendi; sürüm 1 TL onayı: 2026-12-03 — "Onayla, önerilerle (Önerilen)". Denetmen tasarım kapısı (sürüm 3) bekliyor.** TL onayı (sürüm 3): 2026-12-03 — "tamam kodu yaz".
 
 - **Kaynak (TL, 2026-12-03):** AKK kabul edildi; sunucu ölçümünde (`make eval-retrieval r=3 mode=auto,routed,always`)
   kalan "always sohbette sabit bulunamadı" boşluğu için küçük plan.
 - **Boyut:** küçük — bir koşul, iki docstring, docs/07 paragrafı, iki test dosyası. Tek adım, tek sahip.
 - **Sıra ve çakışma:** AKK (PR #18, main'de; `docs/planlar/AKK.md` kapalı, tarihçe) ve AKT'nin (bekçi ölçümü) üstüne.
-  Aynı dalda `docs/planlar/YI.md`; ortak dosya yok (denetmen ölçtü). **Sıra: YI önce kodlanır** (BB adım 1 K1 iz
-  teyidi kaydını bekliyor); iki plan aynı sahibin ayrı aşamalarıdır, paralel değil (§10). BB adım 1, YI commit'lerinin
-  üstünde etki haritasını güncel HEAD'de yeniden ölçer; özellikle `test_always_prefetch.py:171–172`'nin içe aktardığı
-  `test_mcp_write.py` yardımcıları (`ARGS`, `PORTAL`, `WRITE_DEF`, `Client`, `Pending`, `ask`, `runner`) ve
-  `run_resume.py:106` `needs_documents=r.needs_documents` satırı (YI'nin dosyaları). Değişmişse dur, yöneticiye bildir.
+  YI (`docs/planlar/YI.md`) kodlandı ve main'de (@ 115185cf); BB onun üstünde, ayrı aşama (§10). **YI sonrası yeniden
+  ölçüm (sürüm 3, HEAD 115185cf):** `test_always_prefetch.py:171–172`'nin içe aktardığı `test_mcp_write.py`
+  yardımcıları (`ARGS` :36, `PORTAL` :29, `WRITE_DEF` :32, `Client` :56, `Pending` :65, `runner` :106, `ask` :112)
+  YI'de değişmedi (YI dosyaya yalnızca test ekledi); `run_resume.py:106` `needs_documents=r.needs_documents` aynen
+  (YI yalnızca `AWAITING_APPROVAL` içe aktarımını `answer_checks`'e taşıdı). BB'nin dosyaları (`retrieval_router.py`,
+  `grounding.py`, `test_retrieval_router.py`, `test_always_prefetch.py`, docs/07) ve ölçüm dosyaları
+  (`retrieval_scoring.py`, `scenarios_retrieval.yaml`, `engine_bench.py`) 566f0fcc'den beri değişmedi. Fark yok.
+  Adım 1 yine yazmadan önce güncel HEAD'de yeniden ölçer; fark çıkarsa dur, yöneticiye bildir.
 
 ## Bugün (ölçüldü)
 
@@ -20,7 +23,7 @@
 "Bunu madde madde ve daha kısa yazar mısın?" → sabit bulunamadı; plain 1/3, template 3/3, template_v2 3/3), 1'i
 `chat-yazma-hosgeldin` (template, 1/3).
 
-**Kod (HEAD 566f0fcc):**
+**Kod (HEAD 566f0fcc; sürüm 3'te 115185cf'de satırlar aynı):**
 
 - `backend/modules/harness/services/retrieval_router.py:93–108` `RetrievalRouter.needs_documents`: çağrısız `True`
   döndüren koşullardan biri `sum(step.tool in DOCUMENT_READS for step in result.steps) != 1` (`:100`). Yani bekçi
@@ -44,12 +47,13 @@
 
 **Hipotezin yeniden üretimi (§10 › Kanıt, depo dışı):** HEAD'in `git archive` kopyasında (oturum geçici dizini)
 yalnızca `:100` koşulu kaldırıldı; `pytest tests/modules/harness tests/test_eval_retrieval.py
-tests/test_eval_retrieval_guard.py tests/test_team_eval.py tests/agent_service` → **2 kırmızı, 635 yeşil**; kırmızılar
+tests/test_eval_retrieval_guard.py tests/test_team_eval.py tests/agent_service` → **2 kırmızı, 635 yeşil** (sürüm 3,
+HEAD 115185cf, YI testleriyle: **2 kırmızı, 663 yeşil**, aynı iki test); kırmızılar
 yalnızca yukarıdaki iki sabitleme (model kendisi aradı + bekçi `HAYIR` → artık modelin metni). Başka sabitleme
 (`NOT_FOUND_ANSWER` 16 satır, çağrı sayan testler, `test_team_eval.py`) değişmiyor.
 
-Koşu izinden doğrulama (yalnızca okuma, yeni koşu yok; sorumlu ve kayıt K4): 2026-12-03 Langfuse deneyindeki bu 8 satırın `output.steps`
-alanında ≥ 2 doküman okuması görülmeli (K1).
+Koşu izinden doğrulama: sürüm 3'te kalktı (K6). Kök neden sunucu ölçümüyle doğrulanır: always sohbette sabit
+bulunamadı 0/90 ve bekçi kararı 90/90 sohbette loglanmış (Doğrulama); tutmazsa yeni plan.
 
 ## Hazır çözüm notu (§6)
 
@@ -112,10 +116,8 @@ muaf cevap `done` olayında tek parça gelir (AKK'daki muaf yolla aynı).
 ## Adımlar (adım başı commit)
 
 1. **agent-engineer — bekçi, model kendisi arasa da (A).** Danışılan / onay: **ai-quality** (koruma kuralı, veto alanı;
-   commit başına onay). **Ön koşul:** `docs/denetim/<tarih>-bb-k1-iz-teyidi.md` kaydı var ve 8 satırın hepsinde ≥ 2
-   doküman okuması (K4); yoksa adım başlamaz, plan yenilenir. Commit iletisinde `K1 iz teyidi:
-   docs/denetim/<tarih>-bb-k1-iz-teyidi.md` satırı. Yazmadan önce etki haritası YI commit'lerinin üstünde, güncel
-   HEAD'de yeniden ölçülür (Sıra ve çakışma).
+   commit başına onay). Ön koşul yok (K6: iz teyidi kaydı beklenmez; kök neden sunucu ölçümünde doğrulanır).
+   Yazmadan önce etki haritası güncel HEAD'de yeniden ölçülür (Sıra ve çakışma; sürüm 3 ölçümü YI sonrası fark yok).
    - ai-quality onay maddeleri (denetmen önerileri): (a) yanlış `HAYIR` olasılığı aynı kalır ama zararı büyür — dışarı
      giden metin artık modelin "doküman gerekir" deyip arayıp bulamadığı turun metni; onayda açıkça değerlendirilir;
      (b) ölçüm raporunda bekçi soruldu / sorulmadı sayısı tür (chat / fact / follow / trap) kırılımıyla verilir
@@ -149,8 +151,8 @@ Yok.
 
 - Kapılar: `backend-gates` (ruff iki komut, tam `pytest -q` teslim kapısından önce bir kez — TL 2026-11-25 kuralı),
   `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına. Ön yüz değişmez.
-- İnceleme: `reviewer` hat sonunda; ai-quality onayı commit başına; teslim kapısı `auditor` — K1 iz teyidi kaydını
-  (`docs/denetim/<tarih>-bb-k1-iz-teyidi.md`, 8 satırın hepsinde ≥ 2 okuma) ve adım 1 iletisindeki başvuruyu arar (K4).
+- İnceleme: `reviewer` hat sonunda; ai-quality onayı commit başına; teslim kapısı `auditor` (iz teyidi kaydı aranmaz,
+  K6; kök neden doğrulaması aşağıdaki sunucu ölçümünde).
 - **Sunucu ölçümü (TL koşar, uygulama sonunda, güçlü model):** `make eval-retrieval r=3 mode=auto,routed,always`.
 - **Taban (K5; AKK ai-quality veto kaydı "aynı model, aynı r" şartı):** taban 2026-12-03 koşusudur. "Sonra" koşusunda
   `infra/models.toml`, `r=3` ve `evals/patterns/scenarios_retrieval.yaml` 2026-12-03'tekiyle aynı değilse, BB
@@ -167,9 +169,10 @@ Yok.
   | always tuzak uydurma (toplam ve trap·boş + trap·takip) | 2026-12-03 koşusundan fazla değil |
   | always fact + follow doğruluk | 2026-12-03'ten en çok `vs_always_tolerance` düşük |
   | auto / routed ölçütleri | değişmez (bekçi yalnızca always'te) |
-  | "Bekçi karar logu yok" (always sohbet) | sabit cevaplı satırda 0 |
+  | Bekçi kararı loglanmış (always sohbet; kök neden doğrulaması, K6) | 90 / 90 sohbette `agent.grounding_route` kaydı ("Bekçi karar logu yok" 0). Okuma notu: koruma devreye girmeyen sohbette (kaynak ya da başarılı dayanaklı adım, ör. `list_documents`) bekçi sorulmaz; böyle satır çıkarsa sabit cevabı yoktur ve TL'ye ayrıca raporlanır |
 
-  Ölçüt kaçarsa (özellikle riskli `HAYIR` > 0): değişiklik geri alınır mı kararı TL'nin; düzeltme ayrı plan.
+  Ölçüt kaçarsa (özellikle riskli `HAYIR` > 0): değişiklik geri alınır mı kararı TL'nin; düzeltme ayrı plan. Sabit
+  bulunamadı 0/90 ya da bekçi logu 90/90 tutmazsa kök neden hipotezi düşer → yeni plan (K6).
 
 ## TL kararları / soruları
 
@@ -177,10 +180,11 @@ Karar (TL, 2026-12-03, önerilerle onay). Sorular kapandı.
 
 | No | Konu | Karar |
 |---|---|---|
-| K1 | Kök neden doğrulaması | Koddan yeterli. Langfuse izi teyidi koşul olarak kalır: 2026-12-03 deneyindeki 8 satırın `output.steps`'inde ≥ 2 doküman okuması yoksa adım 1 başlamaz, plan yenilenir. Reddedilen: izi bekleyip planı sonra onaylamak |
+| K1 | Kök neden doğrulaması | Koddan yeterli. (Sürüm 1–2: Langfuse iz teyidi adım 1 koşulu; sürüm 3'te K6 ile kalktı, doğrulama sunucu ölçümünde.) Reddedilen: izi bekleyip planı sonra onaylamak |
 | K2 | Kapsam | Yalnızca always. Reddedilen: auto'ya genişletme (gerekirse ayrı plan) |
 | K3 | Seçenek | Yalnızca A. Reddedilen: A + C (şablon talimatı), B, D |
-| K4 | K1 iz teyidinin sorumlusu ve kaydı (şart 1) | TL, 2026-12-03 — "Ben bakarım, sonucu yazarım (Önerilen)": TL sunucudaki Langfuse'ta 2026-12-03 deneyinin 8 satırının `output.steps`'ine bakar, sonucu iletir; yönetici `docs/denetim/<tarih>-bb-k1-iz-teyidi.md`'ye yazar (deney adı, 8 satır, her birinde doküman okuma sayısı). Adım 1 commit iletisi kayda başvurur, teslim kapısı kaydı arar; tutmazsa plan yenilenir. Reddedilen: ai-quality'nin bakması |
+| K4 | K1 iz teyidinin sorumlusu ve kaydı (şart 1) | ~~TL, 2026-12-03 — "Ben bakarım, sonucu yazarım (Önerilen)": Langfuse 8 satır `output.steps`, kayıt `docs/denetim/<tarih>-bb-k1-iz-teyidi.md`, adım 1 ön koşulu~~ — **sürüm 3'te K6 ile kalktı** |
+| K6 | İz teyidi atlanır (sürüm 3) | TL, 2026-12-03 — "tamam kodu yaz" (Langfuse iz teyidini atlayıp doğrulamayı sunucu ölçümüne bırakma seçeneği): K4 ön koşulu kalkar, adım 1 kayıt beklemeden başlar; kök neden doğrulaması sunucu ölçümünde — always sohbette sabit bulunamadı 0/90 ve bekçi kararı 90/90 sohbette loglanmış; tutmazsa yeni plan. Reddedilen: kodlamadan önce iz teyidi (K4) |
 | K5 | Ölçüm tabanı (şart 2) | TL, 2026-12-03 — "3 Aralık koşusu (Önerilen)": taban 2026-12-03 koşusu; `models.toml`, r=3, `scenarios_retrieval.yaml` aynı değilse güncellemeden önce aynı gün "önce" koşusu; YI ile aynı dağıtımda `fact-seyahat-onay` ayrı raporlanır. Reddedilen: her zaman aynı gün "önce" koşusu |
 
 Soruların sunulduğu biçim (kayıt, kapalı):
@@ -206,13 +210,15 @@ Soruların sunulduğu biçim (kayıt, kapalı):
 | "hedefli test planı" | Adım 1 › Test, Hedefli koşu |
 | "sunucu ölçümü (TL koşar; kabul …)" | Doğrulama › Sunucu ölçümü tablosu |
 | "TL soruları (öneriyle)" | K1–K3 |
+| TL (2026-12-03) "tamam kodu yaz" — iz teyidi atlanır, doğrulama sunucu ölçümünde | K6; Adımlar › 1 (ön koşul yok); Doğrulama › İnceleme, Kabul (bekçi logu 90/90) |
+| Yönetici (sürüm 3): YI sonrası etki haritasını HEAD'de yeniden ölç | Sıra ve çakışma (sürüm 3 ölçümü: fark yok); Bugün › yeniden üretim (663 yeşil) |
 
 ### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-12-03-bb-tasarim.md`)
 
 | Şart / öneri | Madde |
 |---|---|
-| Bulgu 1 — K1 teyidinin sorumlusu ve kaydı | K4; Adımlar › 1 ön koşul ve commit iletisi satırı; Bugün › Koşu izinden doğrulama |
+| Bulgu 1 — K1 teyidinin sorumlusu ve kaydı | K4 (sürüm 2); **sürüm 3'te TL kararıyla (K6) kalktı**: kayıt ve ön koşul yok, doğrulama Doğrulama › Kabul satırlarında (sabit bulunamadı 0/90, bekçi logu 90/90) |
 | Bulgu 2 — taban koşulu, YI ayrıştırması | K5; Doğrulama › Taban |
 | Öneri — soruldu / sorulmadı tür kırılımı | Adımlar › 1 ai-quality onay maddesi (b) |
 | Öneri — yanlış HAYIR zararının büyümesi | Adımlar › 1 ai-quality onay maddesi (a) |
-| Sıra (YI ile) | Sıra ve çakışma: YI önce, BB adım 1 HEAD'de yeniden ölçer |
+| Sıra (YI ile) | Sıra ve çakışma: YI önce (main'de @ 115185cf), sürüm 3'te HEAD'de yeniden ölçüldü, fark yok |
