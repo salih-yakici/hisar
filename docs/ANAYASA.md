@@ -660,7 +660,7 @@ katman testleri `tests/db`, `tests/live`, `tests/conformance`. Düzeni mimari te
 |---|---|
 | Modülün içi (sözleşme değişmeden) | o modülün testleri + o modülün sözleşme testleri + mimari testleri |
 | Sözleşmenin kendisi (B8) | yukarıdakiler + onu kullanan her modülün testleri |
-| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
+| Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) ve uygulamada bulunan (ADR-102 madde 2 A: uygulama kararı, `Tüketici:` satırı) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
 | `hisar_core`, göç altyapısı, bağlama | tam takım |
 
 CI her zaman tam takımı koşar; kural, geliştirirken ve değişikliği doğrularken neyin yeterli olduğunu tanımlar. Tam
@@ -677,9 +677,10 @@ Sıra değişmez:
 
 ```
 1. Görev        (TL)        → kapsam ve kabul ölçütü
-2. Plan         (planner)   → modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), etki haritası (§10),
-                              hazır çözüm notu (§6), yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test planı
-                              (§9). docs/ altında.
+2. Plan         (planner)   → sayfa 1 TL için (ne, neden, en çok 3 karar sorusu, kabul ölçütü, adım → sahip, risk);
+                              teknik ek: modül(ler), sözleşme taslağı (docs/03, docs/02, contract.py), etki haritası
+                              (§10), hazır çözüm notu (§6), yama şüphesi varsa "Yama değildir, çünkü …" (§1.1), test
+                              planı (§9). docs/ altında (ADR-102).
    ── DUR: planı TL'ye sun, cevabı bekle ──
 3. TL onayı     (TL)        → planı onaylar, düzeltir ya da reddeder; onaylanan plan commit edilir (onay kanıtıyla)
 4. Tasarım kapısı (denetmen) → o commit'teki planı kendisi okur ve denetler; kayıt docs/denetim/
@@ -696,18 +697,25 @@ Sıra değişmez:
 **Kurallar:**
 - **Yönetici (ana oturum):** işi ajanlara dağıtır (§11 sahiplik), çakışmayı önler, TL'ye raporlar; planı `planner`,
   kodu sahip ajan yazar. `test-engineer` akışta zorunlu adım değildir, gerektiğinde çağrılır (AS, ADR-098).
-- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur. Tek istisna: TL'nin bir plan için kendi sözüyle
-  `docs/denetim/` kaydına yazdırdığı yetkiyle, o planın kapsamındaki davranışı değiştirmeyen kapanış kararları
-  yöneticidedir; sınırları, kayıt, `Yönetici kararı:` ileti satırı ve geri alma ADR-098 ek 5 madde 1'de. Plan dışına
-  çıkma, kapı, denetmen kararı, dış yüzey, veri, bağımlılık, hazır çözüm seçimi, kabul ölçütü ve test planı, sahiplik ve
-  anayasa bu istisnaya girmez.
+- **TL'ye ulaşılamıyorsa iş durur;** yetki devri yoktur. Tek istisna yöneticinin uygulama kararıdır (ADR-102 madde 2
+  (A), kalıcı). Kapsamı:
+  - planın adını vermediği iç ad, hat içi sıra ve planın listelediği eşdeğer seçenek;
+  - planlanan değişikliğin uygulamada bulunan içe aktarma, çağıran, test beklentisi, belge ya da eval tüketicisi;
+  - plan metniyle gerçekleşen arasındaki davranışsız fark.
+
+  Kayıt, `Tüketici:` ve `Yönetici kararı:` satırları ADR-102 madde 2'dedir; kararlar iş sonunda TL'ye tek tabloyla
+  raporlanır. Şunlar bu istisnaya girmez: kapı, denetmen kararı, kullanıcıya görünen davranış, kabul ölçütü, veto
+  alanında eşik / set / ölçüm tabanı, planın sabitlediği ad ve yol, test beklentisini zayıflatmak ya da planlanan
+  testi daraltmak ve ADR-102 madde 2 (C) listesi.
 - **Aşama = UYGUN kararı alan bir plan.** Bir satırlık düzeltme de bir plandır (küçük işler tek planda toplanabilir);
   teslim kapısı her plan için yapılır.
 - **TL onayının kanıtı:** onaylanan plan commit'inin iletisinde `TL onayı: <tarih> — "<TL'nin sözü>"` satırı; her plan
   commit'inde zorunludur, başka kanıt biçimi yoktur. Bu satır olmadan denetmen tasarım kapısını açmaz.
 - **Karar plan sürümüne bağlıdır.** Plan sürümü = TL onaylı plan commit'inin SHA'sı; kayda yazılır. Teslim kapısında
   `git diff <SHA> -- <plan>` boş olmalıdır; değilse karar düşmüştür. Plan değişirse: TL'ye gösterilir → yeni onay
-  commit'i → denetmen yeniden denetler.
+  commit'i → denetmen yeniden denetler. Plan yalnızca ADR-102 madde 2 (C) türünde değişir; (A) ve (B) türü kayıtla
+  girer, plan metni değişmez. Hedef plan başına en çok iki sürüm ve iki tasarım turudur. Üçüncü tur gerekirse yönetici
+  TL'ye önce "böl / daralt / devam" sorar.
 - **Adım commit'leri ve teslim kapısı (ADR-093 eki):** aşama içindeki adım commit'leri tasarım kaydına atıfla
   (`Denetim:` satırı) yerel `main`'e girer; teslim kapısı aşama sonunda, push'tan önce yapılır; push TL isteyince.
   **Aynı anda tek aşama kodu:** bir aşamanın kodu teslim kapısından geçmeden sonraki aşamanın kod commit'i atılmaz;
@@ -717,27 +725,40 @@ Sıra değişmez:
   ise iş durur ve TL karar verir; plan değişecekse yeni plan sürümü, TL onayı ve tasarım kapısı gerekir. Geri alma
   revert commit'iyle yapılır; geçmiş yeniden yazılmaz.
 - **ŞARTLI UYGUN kod izni değildir.** Şartlar plana işlenir, değişen plan TL'ye gösterilir, denetmen şartların
-  karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır.
+  karşılandığını doğrulayıp UYGUN verir; ancak ondan sonra kod yazılır. Yalnızca ADR-102 madde 2 (A) / (B) türünde
+  kalan bulgular için karar `UYGUN` olur ve kayıtta `TESLİM NOTLARI` yazılır (eksik test, belge ya da tablo satırı,
+  gerekçe). Ölçüt: notun karşılanması tek yol bırakır; planın davranış, kabul ölçütü, test seviyesi ya da etki
+  haritasının zorunlu tür cümlesini değiştirmez; değiştiriyorsa ŞARTLI UYGUN. Notları sahip ajan uygulamada karşılar,
+  teslim kapısı her notu tek tek doğrular (ADR-102 madde 3).
 - **UYGUN DEĞİL** ise iş durur; anlaşmazlıkta TL karar verir. Uygulayan ajan denetmen kararını kendi başına geçersiz
   sayamaz, yorumlayamaz, değiştirmeden TL'ye aktarır.
-- **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve 2.
-  adıma dönülür. "Küçük olduğu için" kapı atlanmaz.
+- **Uygulamada plan dışına çıkmak gerekirse durulur** (yeni bulgu, yeni bağımlılık, plana sığmayan değişiklik) ve
+  yönetici türü belirler (ADR-102 madde 2):
+  - (A) uygulama kararı;
+  - (B) TL'ye tek soru, plan sürümü yok;
+  - (C) 2. adıma dönülür.
+
+  Tür belirsizse (C) geçerlidir. "Küçük olduğu için" kapı atlanmaz. Yönetici ve planner, TL isteğini aşan öneriyi
+  plana koymaz; öneri önce TL'ye ayrı soru olarak, maliyetiyle gider.
 - **Etki haritası.** Plan var olan bir adın (fonksiyon, sınıf, sabit, modül, dosya, uç, olay, kısıt anahtarı, tablo /
-  sütun) yerini, adını, imzasını ya da davranışını değiştiriyor ya da onu siliyorsa her ad için bütün tüketicileri
-  ölçümle yazar: arama komutu (`git grep`: ad, modül yolu ve dosya yolu dizgesi — içe aktarma, yol dizgesiyle yükleme,
-  testler, fikstürler, `evals/`, yapılandırma, dışa aktarım, `infra/`, CI, alan belgeleri, `.claude/`; dosya ya da
-  modül taşımada ayrıca dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları ve önek listeleri) ve
-  sonucu; her tüketici için güncelleyen sahip ve adım, B8 / §7.9 sırası ya da "değişmez, çünkü …". **Hafif yol:**
-  yalnızca tanımlandığı dosyada kullanılan ad için tek `git grep` satırı (komut ve "yalnızca bu dosya" sonucu) yeter.
-  Dinamik kurulan ad ve saklanan veri (DBOS satırı, checkpoint) `git grep` ile ölçülemez; bunlar §4.2.12'nin kalıcı
-  ad cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Tarihçe (`docs/planlar/`, `docs/denetim/`, `docs/adr/`,
-  `evals/reports/`) tüketici değildir; dış uçta dış istemciler listelenemez, ADR-099 ve §13 › Uç nokta geçerlidir, iç
-  tüketiciler listelenir. Başka sahipli tüketici iş bölümüne adım olarak girer (§11); kapalı listedeki kaynağa bağlı
-  dosya (`team-workflow` › Kaynağa bağlı dosyalar), ADR-098 ek 5 madde 5 `.claude` yolu ve TL istisnası (ADR-098 ek 5
-  madde 4) hariç — bunlar kaynağın commit'ine girer. Üretilen şema tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen
-  geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer; listede olmayan tüketici plan
-  dışıdır (yukarıdaki madde) ve yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a). Yalnızca ekleme yapan plan
-  "Etki haritası: yok (yalnızca ekleme)" yazar (ADR-101).
+  sütun) yerini, adını ya da imzasını değiştiriyor ya da onu siliyorsa her ad için bütün tüketicileri; davranışını
+  değiştiriyorsa yalnızca sözleşme (`contract`), dış yüzey, üretilen şema, saklanan veri, başka modül ya da süreç
+  (`apps/`) ve başka sahipli tüketicileri (ADR-102 madde 4) ölçümle yazar: arama komutu (`git grep`: ad, modül yolu ve
+  dosya yolu dizgesi — içe aktarma, yol dizgesiyle yükleme, testler, fikstürler, `evals/`, yapılandırma, dışa aktarım,
+  `infra/`, CI, alan belgeleri, `.claude/`; dosya ya da modül taşımada ayrıca dosya adı ve kaynak / hedef üst dizin
+  öneki — dizin tarayıcıları ve önek listeleri) ve sonucu; her tüketici için güncelleyen sahip ve adım, B8 / §7.9 sırası
+  ya da "değişmez, çünkü …". **Hafif yol:** yalnızca tanımlandığı dosyada kullanılan ad için tek `git grep` satırı
+  (komut ve "yalnızca bu dosya" sonucu) yeter. Dinamik kurulan ad ve saklanan veri (DBOS satırı, checkpoint) `git grep`
+  ile ölçülemez; bunlar §4.2.12'nin kalıcı ad cümlesine ve §7.9 / ADR-096'ya göre planda yazılır. Tarihçe
+  (`docs/planlar/`, `docs/denetim/`, `docs/adr/`, `evals/reports/`) tüketici değildir; dış uçta dış istemciler
+  listelenemez, ADR-099 ve §13 › Uç nokta geçerlidir, iç tüketiciler listelenir. Başka sahipli tüketici iş bölümüne adım
+  olarak girer (§11); kapalı listedeki kaynağa bağlı dosya (`team-workflow` › Kaynağa bağlı dosyalar), ADR-098 ek 5
+  madde 5 `.claude` yolu ve TL istisnası (ADR-098 ek 5 madde 4) hariç — bunlar kaynağın commit'ine girer. Üretilen şema
+  tüketicileri için ADR-098 ek 2 / ek 3 sırası aynen geçerlidir. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de
+  yeniden ölçer. Davranış değişikliğinin çağıran / içe aktaran, test, eval ve belge tüketicilerini de `git grep` ile
+  zorunlu olarak arar; testleri adımın hedefli testine girer, bunlar ADR-102 madde 2 (A)'dır. Planda yazılması zorunlu
+  türden olup listede olmayan tüketici plan dışıdır (yukarıdaki madde). Yalnızca ekleme yapan plan "Etki haritası: yok
+  (yalnızca ekleme)" yazar (ADR-101).
 - **"Başla", "devam et", "düzelt" gibi talimatlar kapıları atlatmaz;** uygulayan ajan bunları "kapılardan geçirerek
   başla" diye okur. Kapı atlatma yetkisi kimsede yoktur; tek kısa yol aşağıdaki acil
   durumdur.
@@ -846,14 +867,16 @@ nereye bakacağını söyler.
 **Neye bakar:** §1.1 yama yasağı, §2 modül ve tablo sahipliği, §3 sınır kuralları, §4 katman ve boyut, §4.2.12
 davranışsız taşıma, §5 desenlerin doğru yerde ve doğru kullanımı (idempotency, outbox, saga, kira), §6 önce hazır
 çözüm (madde 0 dahil) ve §6.1 çerçeve kullanımı, §7 değişmezler, §8 yığın tablosuna uyum ve değiştirilebilirlik, §9
-test seviyeleri, §10 etki haritasının ölçümle ve eksiksiz yazılması (kendisi yeniden ölçer), §16 büyüme yolu,
+test seviyeleri, §10 etki haritasının ölçümle ve ADR-102 madde 4 eşiğine göre eksiksiz yazılması (kendisi yeniden
+ölçer), §16 büyüme yolu,
 planlanan amaçtan sapma, gereksiz karmaşıklık ve teknik borç.
 
 **Kanıt yükümlülüğü:** plandaki her yetenek iddiasını ("X yapamaz", "X'in varsayılanı Y", "X async değil") birincil
 kaynaktan kendisi doğrular; doğrulayamadığı iddiaya dayanan planı UYGUN saymaz. Hazır yeteneğin atlandığını ya da
 seçilen bileşenin mekanizmasının kısmen kullanıldığını yakalamak denetmenin birinci işidir.
 
-**Çıktı:** `UYGUN` / `ŞARTLI UYGUN` (düzeltme listesi) / `UYGUN DEĞİL` (gerekçe), her bulgu `dosya:satır`, kanıt ve
+**Çıktı:** `UYGUN` (varsa `TESLİM NOTLARI`, ADR-102 madde 3) / `ŞARTLI UYGUN` (düzeltme listesi) / `UYGUN DEĞİL`
+(gerekçe), her bulgu `dosya:satır`, kanıt ve
 önerilen düzeltmeyle; bulgular önem sırasıyla. Hangi plan sürümünü (SHA) denetlediği yazılır. Karar `docs/denetim/`'e
 kaydedilir (§10).
 
@@ -866,9 +889,10 @@ karar verir. Eski kayıt değiştirilmez.
 ## §13 Bitti tanımı
 
 **Her değişiklik:** TL onaylı plan commit'i ve denetmen UYGUN kaydı var, uygulama commit'i kayda atıf veriyor ve
-kapsam planla aynı (§10); mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış;
-yeni kalıp §5'teki ihtiyaç noktasında; etki haritasındaki (§10) her tüketici güncel ya da değişmediği gerekçeli;
-belge ve sözleşme güncel.
+kapsam planla, kayıtlı uygulama kararları, (B) TL kararı kayıtları ve `Tüketici:` satırlarıyla aynı (§10, ADR-102);
+mimari testleri, `make lint`, `make test` yeşil; push sonrası CI yeşil; yeni tablo bir modüle atanmış; yeni kalıp
+§5'teki ihtiyaç noktasında; etki haritasındaki (§10) ve uygulamada bulunan (ADR-102 madde 2 A) her tüketici güncel ya da
+değişmediği gerekçeli; `TESLİM NOTLARI` karşılanmış; belge ve sözleşme güncel.
 
 **Uç nokta:** sözleşme `docs/03`'te; kiracı süzgeci + yetki; dört test (mutlu yol, yetkisiz, geçersiz girdi, çapraz
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı

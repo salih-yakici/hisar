@@ -74,15 +74,18 @@ yok" diye dön (§10). Çıktının başına SHA'yı yaz. Bak:
     `enumMap` satırı ve çevirisi, sonra kaynak; enum değeri kaldırmada üç adım ve adım 1'in `enum-trial --remove`
     listesi planda; test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz) plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır; ölçüt ön yüz `tsc -b` + `i18n-keys` + `enum-maps` testleri; alan kaldırma / daraltmada önce tüketici;
     yeniden adlandırma ekle → geç → kaldır; daraltma adımı ya da "daraltılmayacak" notu)?
-12. **Etki haritası (§10) ve taşıma (§4.2.12):** var olan bir adı değiştiren, taşıyan ya da silen planda her ad için
-    arama komutu ve tüketici listesi var mı? Listeyi kendin yeniden ölç (`git grep`: ad, modül yolu, yol dizgesiyle
-    yükleme; dosya / modül taşımada dosya adı ve kaynak / hedef üst dizin öneki — dizin tarayıcıları, önek listeleri);
-    bu yöntemle bulunan eksik tüketici bulgudur. Dinamik kurulan ad ve saklanan veri `git grep` ile ölçülemez: planda
-    §4.2.12 kalıcı ad cümlesine ve §7.9 / ADR-096'ya göre yazılmış mı? Yalnızca tanımlandığı dosyada kullanılan ad tek
-    arama satırıyla geçer (hafif yol). Her tüketicinin güncelleyeni, adımı ve hedefli testi yazılı mı; başka sahipli
-    tüketici adım olarak var mı (kaynağa bağlı dosya, `.claude` yolu ve TL istisnası hariç)? Kural yalnızca ADR-101
-    yürürlüğünden sonra TL onayı alan plan sürümlerine uygulanır. Taşıma ayrı ve davranışsız adım mı; kalıcı ad (DBOS,
-    checkpoint, olay, URL, tablo) değişiyorsa uyum planda mı; kalıcı yeniden dışa aktarım var mı (§1.1 madde 3)?
+12. **Etki haritası (§10, eşik ADR-102 madde 4) ve taşıma (§4.2.12):** taşınan, silinen, adı ya da imzası değişen her
+    ad için bütün tüketiciler; davranışı değişen ad için sözleşme, dış yüzey, üretilen şema, saklanan veri, başka
+    modül ya da süreç ve başka sahipli tüketiciler planda mı? Davranış değişikliğinin aynı modüldeki eksik çağıran /
+    içe aktaran, test, eval ya da belge tüketicisi tasarım bulgusu değil, en çok `TESLİM NOTLARI` kalemidir. Listeyi
+    kendin yeniden ölç (`git grep`: ad, modül yolu, yol dizgesiyle yükleme; dosya / modül taşımada dosya adı ve kaynak /
+    hedef üst dizin öneki — dizin tarayıcıları, önek listeleri); bu yöntemle bulunan eksik tüketici bulgudur. Dinamik
+    kurulan ad ve saklanan veri `git grep` ile ölçülemez: planda §4.2.12 kalıcı ad cümlesine ve §7.9 / ADR-096'ya göre
+    yazılmış mı? Yalnızca tanımlandığı dosyada kullanılan ad tek arama satırıyla geçer (hafif yol). Her tüketicinin
+    güncelleyeni, adımı ve hedefli testi yazılı mı; başka sahipli tüketici adım olarak var mı (kaynağa bağlı dosya,
+    `.claude` yolu ve TL istisnası hariç)? Kural yalnızca ADR-101 yürürlüğünden sonra TL onayı alan plan sürümlerine
+    uygulanır. Taşıma ayrı ve davranışsız adım mı; kalıcı ad (DBOS, checkpoint, olay, URL, tablo) değişiyorsa uyum
+    planda mı; kalıcı yeniden dışa aktarım var mı (§1.1 madde 3)?
 
 ### Teslim kapısı (aşama sonu, push öncesi)
 Girdi: aşamanın planı, `docs/denetim/` altındaki tasarım kapısı kaydı ve değişiklik (`git diff` / dal). Kayıt yoksa,
@@ -93,7 +96,8 @@ karar UYGUN değilse ya da `git diff <plan SHA> -- <plan>` boş değilse teslim 
 - `git diff --stat <taban>..HEAD` (kapsam) ve `python3 .github/scripts/tl_approval.py <taban> HEAD` (kayıt ve trailer).
 
 Bak:
-1. Planlanan yapıldı mı, fazlası / eksiği var mı? Kapsam, UYGUN kararı verilen plan sürümüyle aynı mı?
+1. Planlanan yapıldı mı, fazlası / eksiği var mı? Kapsam, UYGUN kararı verilen plan sürümüyle, kayıtlı uygulama
+   kararlarıyla, (B) TL kararı kayıtlarıyla ve `Tüketici:` satırlarıyla aynı mı (ADR-102 madde 2)?
 2. Mimari testleri yeşil mi; taban listesine **yeni** ihlal eklenmiş mi (eklemek yasak; yalnızca silinir, §15)?
 3. **Taban taşıma (§15 madde 32):** bir taban dosyasında (`backend/tests/baselines/pyright_errors.json`,
    `backend/tests/baselines/type_ignore.json`, ruff `noqa`) eklenmiş görünen her anahtar için commit iletisinde taşıma
@@ -121,8 +125,10 @@ Bak:
 10. Her commit yalnızca sahibinin yollarına mı dokunuyor (`team-workflow` sahiplik matrisi; istisna yalnızca
     `team-workflow` › Kaynağa bağlı dosyalar kapalı listesi ve commit iletisinde `Bağlı dosya:` satırı, ya da TL'nin
     tek seferlik kararı: `docs/denetim/` kaydı ve iletide `TL istisnası:` satırı — ADR-098 ek 5 madde 4); rol genişleten
-    `db-roles.toml` satırında `Güvenlik danışması:` var mı; yönetici kapanış kararı uygulanan commit'te
-    `Yönetici kararı:` satırı ve kayıt var, karar ek 5 madde 1 (c) listesinin dışında mı; göç başı tek mi?
+    `db-roles.toml` satırında `Güvenlik danışması:` var mı; uygulama kararı (ADR-102 madde 2 A) uygulanan commit'te
+    `Yönetici kararı:` satırı ve kayıt ya da `Tüketici:` satırı var, karar madde 2 (C) listesinin dışında mı; (B)
+    konularında TL kararı kaydı var mı; tasarım kaydındaki her `TESLİM NOTLARI` kalemi karşılanmış mı; göç başı tek
+    mi?
 11. **Üretilen değer kümesi (S18, ADR-094 ek 8, ADR-098 ek 3):** `npx vitest run src/enum-maps.test.ts` S18a 0 ihlal
     ve S18b bekleyen (todo) 0 mı; değilse her bekleyen planda değer adıyla ve gerekçeyle yazılı mı (K4)? Enum değeri
     kaldıran aşamada test dosyalarındaki `enumMap` satırları (S18b ve `enum-trial` raporlamaz; plan zamanında `git grep -n "enumMap(<ad>Values" -- 'frontend/src/**/*.test.*'` (depo kökünden) ile bulunur, kaldırma iş listesine adım 3 kalemi olarak yazılır) listede ve
@@ -130,9 +136,9 @@ Bak:
     planı yürürlüğe girene kadar inceleme maddesi, EN2 K10)?
 12. **Taşıma ve etki (§4.2.12, §10):** taşıma commit'i davranışsız mı (`git diff --color=always
     --color-moved=dimmed-zebra <sha>^ <sha>`: taşınan bloklar değişmemiş; testler yalnızca içe aktarma yoluyla
-    değişmiş)? Commit'lerin dokunduğu tüketiciler etki haritasında mı, haritadaki her tüketici güncellenmiş ya da
-    gerekçeyle değişmemiş mi? Geçici yeniden dışa aktarım aşama sonunda kalkmış mı? (ADR-101 yürürlüğünden önce UYGUN
-    almış planlarda bu madde aranmaz.)
+    değişmiş)? Commit'lerin dokunduğu tüketiciler etki haritasında ya da uygulama kararı / `Tüketici:` satırında mı,
+    haritadaki her tüketici güncellenmiş ya da gerekçeyle değişmemiş mi? Geçici yeniden dışa aktarım aşama sonunda
+    kalkmış mı? (ADR-101 yürürlüğünden önce UYGUN almış planlarda bu madde aranmaz.)
 
 ### Düzenli denetim
 Bütün kod tabanında sapma taraması: tablo erişim haritası, modüller arası import'lar, `hisar_core`'daki iş kavramları,
@@ -150,7 +156,10 @@ Kapsam). Bak:
 6. §17'ye taşınması gereken açık konu kaldı mı; §17'deki her madde gerçekten açık mı?
 
 ### Karar (§10)
-- **UYGUN** — ihlal yok.
+- **UYGUN** — ihlal yok; ya da yalnızca ADR-102 madde 2 (A) / (B) türünde bulgu var ve bunlar `TESLİM NOTLARI`
+  olarak yazılır (teslimde tek tek doğrularsın). Ölçüt: notun karşılanması tek yol bırakır; planın davranış, kabul
+  ölçütü, test seviyesi ya da etki haritasının zorunlu tür cümlesini değiştirmez; değiştiriyorsa ŞARTLI UYGUN. (C) türü
+  bulgu ŞARTLI UYGUN ya da UYGUN DEĞİL'dir; tür belirsizse (C).
 - **ŞARTLI UYGUN** — küçük ihlaller; **kod izni değildir.** Şartlar plana işlenip TL'ye gösterildikten sonra
   yeniden çağrılırsın; şartlar karşılanmışsa UYGUN verirsin.
 - **UYGUN DEĞİL** — anayasa ihlali, amaç sapması ya da geri dönüşü pahalı borç. İş durur; TL karar verir.
@@ -182,5 +191,6 @@ KARAR: <UYGUN | ŞARTLI UYGUN | UYGUN DEĞİL>
 BULGULAR (önem sırasıyla):
 1. [ANAYASA §x Bn] dosya:satır — sorun. Kanıt: <alıntı / ölçüm>. Düzeltme: <somut öneri>.
 Şartların durumu (önceki kayıt varsa): <şart → karşılandı / karşılanmadı, kanıt>
+TESLİM NOTLARI (yalnızca KARAR: UYGUN'da; teslimde doğrulanır): <yok | n. dosya:satır — eksik, karşılayan adım>
 ÖNERİLER (karar etkilemez): ...
 ```

@@ -20,8 +20,9 @@ söyle.
 - **Altyapı port arkasında:** vektör indeksi, nesne deposu, kuyruk, kira, model geçidi (LiteLLM).
 - **Az kod, doğru mimari; önce hazır çözüm (§6):** yığının yeteneği ve kendi kodumuzda zaten olan (yığını / çerçeveyi
   yeniden yazmayan sözleşme, ortak yardımcı; ikinci kopya yok), sonra olgun ve lisansı uygun kütüphane, ancak hiçbiri
-  yoksa yeni kendi kodumuz. Az kod sınırı, sözleşmeyi, testi ve değişmezleri azaltmaz (§1). Değişen adın bütün
-  tüketicileri planda (etki haritası, §10); taşıma davranışsız (§4.2.12). Ajan katmanı LangGraph + LangChain v1
+  yoksa yeni kendi kodumuz. Az kod sınırı, sözleşmeyi, testi ve değişmezleri azaltmaz (§1). Taşınan / silinen / adı
+  değişen adın tüketicileri ve davranış değişikliğinin sözleşme tüketicileri planda (etki haritası, §10, ADR-102);
+  taşıma davranışsız (§4.2.12). Ajan katmanı LangGraph + LangChain v1
   (§6.1). Yama yok.
 - **Temiz kod (§4.2)** ve **teknoloji yığını bağlayıcı tablo (§8):** çekirdek, port arkasında, kütüphane, çerçeve, platform / altyapı, test ve kalite.
 - **Değişmezler:** kiracı süzgeci + RLS, `hisar_app` rolü, sır kodda değil, model rolü (ad değil), müşteri anahtarı

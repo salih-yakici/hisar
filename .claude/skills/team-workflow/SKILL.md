@@ -76,13 +76,15 @@ değişikliği `public-api-engineer` onayı olmadan yapılmaz (§11 Yetki).
 ## Akış (§10'un ekipteki karşılığı)
 
 1. **Görev** — TL: kapsam ve kabul ölçütü.
-2. **Plan** — `planner` `docs/planlar/` altında yazar (modül, sözleşme, hazır çözüm notu §6, yama şüphesi §1.1,
-   test planı §9, iş bölümü). **Dur:** TL'ye sunulur.
+2. **Plan** — `planner` `docs/planlar/` altında yazar: sayfa 1 TL için (en çok 3 karar sorusu), teknik ek (modül,
+   sözleşme, hazır çözüm notu §6, yama şüphesi §1.1, test planı §9, iş bölümü). **Dur:** TL'ye sunulur.
 3. **TL onayı** — onaylanan plan `TL onayı:` satırıyla commit edilir.
 4. **Tasarım kapısı** — `auditor` o commit'teki planı kendisi okur. Kaydı yönetici aynen yazar. **Dur:** UYGUN değilse
-   kod yok; ŞARTLI UYGUN kod izni değildir.
-5. **Uygulama** — sahip ajan yalnızca UYGUN planın kapsamını yazar; yazmadan önce planın etki haritasını güncel HEAD'de
-   yeniden ölçer (§10); adım başı commit, `Denetim:` satırıyla; push yok.
+   kod yok; ŞARTLI UYGUN kod izni değildir. UYGUN kayıttaki `TESLİM NOTLARI` görev özetine girer, uygulamada
+   karşılanır. Üçüncü tur gerekirse önce TL'ye "böl / daralt / devam" (ADR-102 madde 5).
+5. **Uygulama** — sahip ajan yalnızca UYGUN planın kapsamını yazar. Yazmadan önce planın etki haritasını güncel HEAD'de
+   yeniden ölçer ve davranış değişikliğinin çağıran / içe aktaran, test, eval ve belge tüketicilerini `git grep` ile
+   zorunlu olarak arar (§10). Adım başı commit, `Denetim:` satırıyla; push yok.
 6. **Öz-kontrol** — §13 bitti tanımı ve kapı komutları (`backend-gates` / `frontend-gates`), çıkış koduyla.
 7. **İnceleme** — `reviewer`, hat sonunda toplu; sahipler arası zincirde (başka sahibin adımının girdisi olan commit)
    bağımlı adım başlamadan (ADR-098 ek 5 madde 2); veto alanındaysa `security` / `ai-quality` ve dış yüzeyse
@@ -92,17 +94,40 @@ değişikliği `public-api-engineer` onayı olmadan yapılmaz (§11 Yetki).
 
 **Yönetici (ana oturum):** işi sahiplik matrisine göre böler, görev özeti yazar, çakışmayı önler (aynı dosya aynı anda
 iki ajana verilmez), denetmen kaydını yazıp commit'ler, raporları TL'ye aktarır. Planı `planner`, kodu sahip ajan yazar;
-`test-engineer` gerektiğinde çağrılır. **Dur ve rapor et:** plan dışı değişiklik (etki haritasında olmayan tüketici
-dahil, §10), yeni bağımlılık ya da teknoloji (§6, §8), hazır çözüm bulunamaması (yama değil, TL'ye seçenek; §1.1),
-denetmen UYGUN DEĞİL. "Başla", "devam et" kapı atlatmaz.
+`test-engineer` gerektiğinde çağrılır. **Dur ve rapor et:** plan dışı değişiklik (planda yazılması zorunlu türden olup
+etki haritasında olmayan tüketici dahil, §10), yeni bağımlılık ya da teknoloji (§6, §8), hazır çözüm bulunamaması (yama
+değil, TL'ye seçenek; §1.1), denetmen UYGUN DEĞİL. "Başla", "devam et" kapı atlatmaz. TL isteğini aşan öneri (genelleme,
+yeni kural, komşu iş) plana konmaz; önce TL'ye ayrı soru olarak, maliyetiyle gider (ADR-102 madde 5).
 
-**Kapanış kararı (ADR-098 ek 5 madde 1):** TL bir plan için yetkiyi kendi sözüyle `docs/denetim/<tarih>-tl-karar-<plan>-<konu>.md`
-kaydına yazdırdıysa yönetici o planın kapsamındaki davranışı değiştirmeyen kapanış kararlarını verir (planın adını
-vermediği iç ad, planın sırasını belirlemediği hat içi sıra, planın listelediği eşdeğer seçenek); her kararı
-`docs/denetim/<tarih>-yonetici-karar-<plan>-<konu>.md`'ye yazar, TL'ye raporlar; kararı uygulayan commit iletisinde
-`Yönetici kararı: docs/denetim/<kayıt>.md`. Plan dışı değişiklik, kapı, denetmen kararı, dış yüzey, veri, bağımlılık,
-§6 hazır çözüm seçimi, kabul ölçütü ve test planı, sahiplik ve istisnaları, veto alanı, anayasa / `.claude` metninde ve
-planda sabit ad ve yol bu yetkiye girmez; "Dur ve rapor et" listesi aynen geçerlidir.
+**Uygulamada çıkan değişiklik (ADR-102 madde 2):** ajan durur, yönetici türü belirler.
+- **(A) Uygulama kararı** (yönetici, kalıcı). Kapsamı:
+  - planın adını vermediği iç ad, hat içi sıra, planın listelediği eşdeğer seçenek;
+  - planlanan değişikliğin uygulamada bulunan içe aktarma, çağıran, test beklentisi (planlanan davranıştan türeyen),
+    belge cümlesi ya da eval betiği tüketicisi;
+  - plan metniyle gerçekleşen arasındaki davranışsız fark.
+
+  Kayıt kuralı:
+  - Aynı sahibin kendi yolundaysa commit iletisinde `Tüketici: <yol> — <neden>` yazılır.
+  - Başka sahipliyse ya da plan metni farkıysa karar `docs/denetim/<tarih>-yonetici-karar-<plan>-<konu>.md`'ye
+    yazılır, iletide `Yönetici kararı: docs/denetim/<kayıt>.md` bulunur ve iş o sahibin adımıdır.
+  - Veto ve dış yüzey onayı commit başına kalır.
+  - Kararlar iş sonunda TL'ye tek tabloyla raporlanır; (B) kayıtları aynı tabloda ayrı sütunda.
+- **(B) TL'ye tek soru, plan sürümü yok.** Örnek konular: kullanıcıya görünen metin; kabul ölçütünü ve veto alanındaki
+  eşiği / seti değiştirmeyen ölçüm ayrıntısı; teste ekleme. Kayıt `<tarih>-tl-karar-<plan>-<konu>.md`.
+- **(C) Yeni plan sürümü + tasarım kapısı.** Bu türe girenler:
+  - amaç ya da iş listesi, kabul ölçütü;
+  - kullanıcıya görünen davranış (yalnızca metni (B));
+  - dış yüzey, veri ve saklanan ad;
+  - güvenlik, kiracı ve yetki;
+  - veto alanında (`security`, `ai-quality`) eşik, set ya da ölçüm tabanı;
+  - bağımlılık, §6 seçimi, yama;
+  - sahiplik ve istisnaları, kural kapsamı;
+  - anayasa / `.claude` metnindeki ad ve yol; planın sabitlediği ad ve yol.
+
+Test silme ya da atlatma, test beklentisini zayıflatmak (assert kaldırma ya da gevşetme, skip / xfail, toleransı
+genişletme) ya da planlanan testi daraltmak (seviye, kapsam), kabul ölçütünü gevşetme, kapı atlatma ve denetmen
+kararını yorumlama hiçbir türe girmez. Tür belirsizse (C) geçerlidir. İş sonunda TL'ye tek özet verilir: yapılan,
+uygulama kararları ve (B) kayıtları tablosu, açık riskler, ölçüm.
 
 **Bağımsızlık (§11):** kodu yazan `auditor` / `reviewer` / `ai-quality` rolünü üstlenmez; `planner` kendi planını
 denetlemez; `security` kendi testinin geçmesine dayanarak veto kararı vermez; `test-engineer` kendi kodunu `reviewer`
@@ -115,8 +140,9 @@ Görev:      <tek cümle>
 Plan:       docs/planlar/<ad>.md @ <plan-sha>, adım <n>; kayıt docs/denetim/<kayıt>.md (UYGUN)
 Yazacağın:  <yollar>            Dokunma: <yollar / başka ajanın açık dosyaları>
 Kabul:      <ölçüt>             Kapılar: <backend-gates / frontend-gates bölümü>
-Etki:       <plandaki etki haritası satırları; yazmadan önce HEAD'de yeniden ölç, listede olmayan tüketici → dur>
-Danış:      <danışılan / onay veren rol>
+Etki: <plandaki etki haritası satırları; HEAD'de yeniden ölç; davranışın çağıran / içe aktaran, test, eval ve belge
+tüketicilerini zorunlu ara → (A); zorunlu türde listede olmayan → dur> Notlar: <tasarım kaydının TESLİM NOTLARI; yoksa
+"yok"> Danış: <danışılan / onay veren rol>
 ```
 
 ## Rapor (ajan → yönetici)
@@ -163,7 +189,9 @@ Açık kalanlar: <doğrulanamayan risk, TL'ye soru>
 - **Tek seferlik TL istisnası (ADR-098 ek 5 madde 4):** kapalı listede olmayan başka sahipli dosyaya TL'nin yazılı
   kararıyla dokunan commit'te `TL istisnası: <YYYY-AA-GG> — "<TL'nin sözü>" — <yol> (sahip: <rol>, danışıldı; kayıt
   docs/denetim/<kayıt>.md)`. `Bağlı dosya:` yalnızca kapalı liste içindir.
-- **Yönetici kararı (ADR-098 ek 5 madde 1 d):** kapanış kararını uygulayan commit'te `Yönetici kararı: docs/denetim/<kayıt>.md`.
+- **Yönetici kararı (ADR-102 madde 2 A):** başka sahipli tüketiciyi ya da plan metni farkını uygulayan commit'te
+  `Yönetici kararı: docs/denetim/<kayıt>.md`; aynı sahibin kendi yolundaki uygulama tüketicisinde
+  `Tüketici: <yol> — <neden>` (betik denetlemez; reviewer ve teslim kapısı denetler).
 - **`.claude` yolları (ADR-098 ek 5 madde 5):** kodu taşıyan / bölen commit `.claude` yol ve çapa başvurusunu aynı
   commit'te günceller (yalnızca yol); ileti satırı `Anayasa metni: ADR-098 ek 5 madde 5 <dosya>:<satır> <eski> → <yeni>`.
 - Muaf: yalnızca anayasa / ADR / `CLAUDE.md` / `.claude/` / plan / kayıt değiştiren commit `Denetim:` istemez (TL onayı

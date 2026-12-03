@@ -4904,7 +4904,8 @@ yanlış pozitif silmeleri yeniden ayrı TL onaylı commit'e döner.
 `docs/planlar/SON-anayasa.md` sürüm 3 @ `5b70276a`, anayasa incelemesi: `docs/denetim/2026-11-25-son-anayasa-incelemesi-3.md`).** TL kararı (2026-11-25; sözü
 `docs/denetim/2026-11-25-tl-karar-son-kapanis.md`): yönetici kapanış kararı ve hat sonu reviewer; BK teslim kaydı
 (`docs/denetim/2026-11-25-bk-teslim.md`) bulgu 2. **Karar:**
-1. **Yönetici kapanış kararı (§10'a sınırlı istisna).** TL bir plan için yetkiyi kendi sözüyle bir `docs/denetim/`
+1. [**ADR-102 ile değişti:** yetki kalıcıdır, plan başına TL kaydı gerekmez; kapsam ve sınırlar ADR-102 madde 2'de.]
+   **Yönetici kapanış kararı (§10'a sınırlı istisna).** TL bir plan için yetkiyi kendi sözüyle bir `docs/denetim/`
    kaydına (`<tarih>-tl-karar-<plan>-<konu>.md`) yazdırırsa yönetici o planın kapsamı içinde **davranışı değiştirmeyen
    kapanış kararlarını** verir. Tanım: planın açıkça adını vermediği iç ad (yardımcı, sınıf, test kurumu kısa adı) ya da
    planın sırasını belirlemediği hat içi sıra; planın kendisinin listelediği eşdeğer seçenekler arasında seçim.
@@ -5070,7 +5071,11 @@ düzeyindeydi. (3) Davranışsız taşıma yalnızca §15'te, geçiş bağlamın
 ayıran kural yoktu.
 
 **Karar.**
-1. **Etki haritası (§10).** Var olan bir adın yerini, adını, imzasını ya da davranışını değiştiren ya da onu silen plan,
+1. [**ADR-102 madde 4 ile daraldı:** davranış değişikliğinde planda yalnızca sözleşme, dış yüzey, üretilen şema,
+   saklanan veri, başka modül ya da süreç ve başka sahipli tüketiciler; çağıran / içe aktaran, test, eval ve belge
+   tüketicileri uygulamada zorunlu aranır. Bu maddedeki "Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a)"
+   cümlesi yalnızca planda yazılması zorunlu türler için geçerlidir; öteki tüketiciler ADR-102 madde 2 (A)'dır.]
+   **Etki haritası (§10).** Var olan bir adın yerini, adını, imzasını ya da davranışını değiştiren ya da onu silen plan,
    her ad için tüketicileri ölçümle listeler (arama komutu ve sonucu). Her tüketicinin güncelleyeni ve adımı, B8 / §7.9
    sırası ya da "değişmez, çünkü …" yazılır. Uygulayan ajan yazmadan önce haritayı güncel HEAD'de yeniden ölçer.
    Listede olmayan tüketici plan dışıdır: durulur. Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a).
@@ -5128,3 +5133,99 @@ planların tasarım ve teslim kapısında etki haritası ve taşıma maddeleri a
   taşıma / silme / yeniden adlandırma kalır (TL K2 alternatifi).
 - Madde 0 bir planda yığın yerine kendi kodumuzun seçilmesine gerekçe olarak kullanılırsa (denetmen bulgusu), madde 0'ın
   metni yeniden yazılır. Her değişiklik bu ADR'nin eki olur.
+
+## ADR-102 — Süreç sadeleştirme: tek sayfa plan, uygulama kararı, teslim notlu UYGUN, etki haritası eşiği (SS, 2026-12-04)
+
+**Durum:** kabul (TL 2026-12-04: "Evet, gönder (Önerilen)"; K1–K3 önerileriyle). Plan `docs/planlar/SS.md` sürüm 2 @ `559b3a53`; taslak
+`docs/planlar/SS-anayasa.md`; anayasa incelemesi `docs/denetim/2026-12-04-ss-anayasa-2.md`. TL isteği (2026-12-03): "Döngüler çok
+uzun, yapı büyüdüğü için kod kontrolünü kaybetmeyelim ama, denetim olsun yine ama."
+
+**Bağlam.** BG'de 10 plan sürümü ve 10 tasarım turu oldu. 33 commit'in 27'si yalnızca plan ya da kayıttı. Sürümlerin
+üçü TL kararıydı. Kalanların çoğu uygulamada çıkan test ya da belge tüketicisiydi ya da yöneticinin genişlettiği
+kapsamdı. TL'ye 10 plan onayı ve en az 14 karar sorusu gitti. Sürümü açtıran mekanizma şudur: plana yazılan her satır
+planı değiştirir, kararı düşürür (§10). Yönetici kapanış yetkisi (ADR-098 ek 5) plan başınaydı; test planını ve
+listede olmayan tüketiciyi dışarıda bırakıyordu. ADR-101 geri dönüş maddesi, ilk üç planda harita yükünün
+değerlendirilmesini istiyordu; BG bu değerlendirmedir.
+
+**Karar.**
+1. **Plan biçimi.** Plan iki bölümdür.
+   - Sayfa 1 TL içindir: ne, neden, kapsam dışı, en çok 3 karar sorusu (önerili), kabul ölçütü, adım → sahip, risk.
+   - Teknik ek denetmen içindir.
+   - Üçten çok karar sorusu planın bölünmesi demektir.
+2. **Uygulamada çıkan değişiklik (§10).** Uygulayan ajan durur, yönetici türü belirler:
+   - (A) **Yönetici uygulama kararı.** Kalıcı yetkidir; ADR-098 ek 5 madde 1'in plan başına TL kaydı şartı kalkar.
+     Kapsamı:
+     - ek 5'in üç türü (iç ad, hat içi sıra, planın listelediği eşdeğer seçenek);
+     - planlanan değişikliğin uygulamada bulunan içe aktarma, çağıran, test beklentisi (planlanan davranıştan türeyen),
+       belge cümlesi ya da eval betiği tüketicisi;
+     - plan metniyle gerçekleşen arasındaki davranışsız fark.
+
+     Kayıt kuralı:
+     - Aynı sahibin kendi yolundaki tüketici, commit iletisinde `Tüketici: <yol> — <neden>` satırıyla girer.
+     - Başka sahipli tüketici ya da plan metni farkı `docs/denetim/<tarih>-yonetici-karar-<plan>-<konu>.md` kaydıyla
+       ve `Yönetici kararı:` satırıyla girer. Bu iş o sahibin adımıdır; sahiplik değişmez.
+     - Veto alanı (`security`, `ai-quality`) ve dış yüzey onayı (`public-api-engineer`) commit başına kalır.
+     - Bütün kararlar iş sonunda TL'ye tek tabloyla raporlanır; (B) kayıtları aynı tabloda ayrı sütundadır. TL bir
+       kararı yeni commit'le geri alabilir.
+   - (B) **TL tek soru, plan sürümü yok.** Amaç, iş listesi ve kabul ölçütü aynı kalırken (A)'ya girmeyen konular:
+     kullanıcıya görünen metin; kabul ölçütünü ve veto alanındaki eşiği / seti değiştirmeyen ölçüm ayrıntısı; teste
+     ekleme. TL'nin sözü
+     `<tarih>-tl-karar-<plan>-<konu>.md` kaydına yazılır. Plan değişmez, tasarım kapısı tekrarlanmaz; teslim kapısı
+     kaydı denetler.
+   - (C) **Yeni plan sürümü, TL onayı ve tasarım kapısı.** Bu türe girenler:
+     - amaç ya da iş listesi, kabul ölçütü;
+     - kullanıcıya görünen davranış (yalnızca metni (B));
+     - dış yüzey (HTTP uç, şema, hata kodu, dış değer);
+     - veri, göç ve saklanan ad;
+     - güvenlik, kiracı sınırı ve yetki;
+     - veto alanında (`security`, `ai-quality`) eşik, set ya da ölçüm tabanı;
+     - bağımlılık ve teknoloji (§6, §8), §6 hazır çözüm seçimi ve "kendi kodumuz" kararı;
+     - yama izni;
+     - sahiplik ve sahiplik istisnaları;
+     - kural kapsamı;
+     - anayasa ya da `.claude` metninde geçen ad ve yol; planın sabitlediği ad ve yol.
+   - Hiçbir tür şunlara izin vermez: test silme ya da atlatma; test beklentisini zayıflatmak (assert kaldırma ya da
+     gevşetme, skip / xfail, toleransı genişletme) ya da planlanan testi daraltmak (seviye, kapsam); kabul ölçütünü
+     gevşetme; kapı atlatma; denetmen kararını yorumlama. Tür belirsizse (C) geçerlidir.
+3. **Teslim notlu UYGUN (§10, §12).**
+   - Denetmen, yalnızca madde 2 (A) / (B) türünde kalan bulgularda `KARAR: UYGUN` ve `TESLİM NOTLARI` listesi yazar.
+     Ölçüt: notun karşılanması tek yol bırakır; planın davranış, kabul ölçütü, test seviyesi ya da etki haritasının
+     zorunlu tür cümlesini değiştirmez. Değiştiriyorsa bulgu (C) türüdür ve karar ŞARTLI UYGUN olur. Örnek notlar:
+     eksik test, belge ya da tablo satırı, gerekçe cümlesi.
+   - Notları sahip ajan uygulamada karşılar; teslim kapısı her notu tek tek doğrular.
+   - (C) türü bulgu ŞARTLI UYGUN ya da UYGUN DEĞİL olur; ŞARTLI UYGUN kod izni değildir (değişmedi).
+4. **Etki haritası eşiği (ADR-101 madde 1'i değiştirir).**
+   - Taşınan, silinen, adı ya da imzası değişen adın bütün tüketicileri planda yazılır (bugünkü gibi).
+   - Davranışı değişen adda planda yalnızca şu tüketiciler yazılır: sözleşme (`contract`), dış yüzey, üretilen şema,
+     saklanan veri, başka modül ya da süreç (`apps/`) ve başka sahipli tüketici.
+   - Aynı değişikliğin çağıran / içe aktaran, test, eval ve belge tüketicileri uygulamada sahip ajanca `git grep` ile
+     zorunlu olarak aranır; testleri adımın hedefli testine girer. Bunlar madde 2 (A)'dır.
+   - "Listede olmayan tüketici plan dışıdır" kuralı yalnızca planda yazılması zorunlu olan türler için geçerlidir.
+5. **Tur, soru ve kapsam.**
+   - Hedef plan başına en çok 2 sürüm ve en çok 2 tasarım turudur.
+   - Üçüncü tur gerekirse yönetici, turdan önce TL'ye tek soru sorar: böl, daralt ya da devam.
+   - Uygulama boyunca TL'ye yalnızca madde 2 (B) / (C) soruları gider. İş sonunda tek özet verilir: yapılan, uygulama
+     kararları, açık riskler, ölçüm.
+   - Yönetici ve planner, TL isteğini aşan öneriyi plana koymaz; öneri önce TL'ye ayrı soru olarak, maliyetiyle gider.
+
+**Gerekçe.** Kapılar BG'de ve YI'da gerçek hataları yakaladı (BG Ş3, Ş4, Ş9; YI tasarım bulgu 1; BG teslim bulgu 1–2).
+Bu yüzden kapı sayısı değişmez; sürüm açtıran küçük konular kayıt yoluna geçer. Kayıt ve ileti satırı sayesinde
+teslim kapısı bu kararları kendisi bulur. Etki haritasında kaçan test kırığını CI tam takımı, pyright ve `tsc -b`
+yakalar (ADR-101 › Reddedilenler); kıran tür ise planda kalır. TL'nin önündeki soru sayısı azalır, kalan sorular
+gerçek karardır.
+
+**Reddedilenler.**
+- ŞARTLI UYGUN'u kod izni yapmak: `tl_approval.py` ve anayasa değişir, büyük şart da kodu başlatır.
+- Etki haritasını tümüyle kaldırmak: sözleşme ve kalıcı ad kırığı geç görülür (SA dersi).
+- Tasarım kapısını küçük işlerde atlamak: §10 "bir satır dahil" ilkesini boşaltır.
+- Tur sayısına sert tavan: denetmenin bulgusunu bastırır. Bunun yerine üçüncü turda TL sorusu.
+- Bugünkü kural: TL'nin "kayboluyorum" tespitini karşılamaz.
+
+**Geri dönüş.**
+- Teslim kapısı, bir uygulama kararının (C) türünde olduğunu bulursa o karar türü (A) listesinden çıkar ve TL'ye
+  döner (ek ile).
+- Teslim kapısında bir `TESLİM NOTLARI` kalemi karşılanmamış ya da (C) türünde çıkarsa o not türü teslim notundan
+  çıkar, ŞARTLI UYGUN'a döner (ek ile).
+- Sonraki üç planda hat sonu, teslim ya da CI'da madde 4 yüzünden plan dışında kalan bir sözleşme ya da kalıcı ad
+  kırığı çıkarsa madde 4 geri alınır.
+- Üç planın sonunda TL ölçümleri değerlendirir: sürüm, tur, soru ve uygulama kararı sayısı.

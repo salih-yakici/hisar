@@ -52,19 +52,24 @@ skills:
 
 ```text
 # <KOD> — <tek satır amaç>
-**Durum: sürüm n (tarih). <önceki sürüm @ sha KARAR (kayıt)>; <şartların işlendiği yer>.** TL onayı: <tarih> — "<söz>".
-Kaynak / TL isteği (aynen) · Boyut · Sıra ve çakışma (önceki planlar, aynı dosyalar)
-## Bugün (ölçüldü)         dosya / sembol / sayı
-## Hazır çözüm notu (§6)    ihtiyaç | bakılan seçenekler | karar ve gerekçe
-## Etki haritası (§10)      değişen / taşınan / silinen ad → arama komutu, tüketiciler, güncelleyen sahip ve adım
-                             ya da "değişmez, çünkü …"; yalnızca eklemede "yok (yalnızca ekleme)"
-## Tasarım                   modül (§2), sözleşme taslağı (contract, docs/03, docs/02), veri akışı, olay, desen
+**Durum: sürüm n (tarih), <TL onayı / denetmen kararı tek satır>.** Sürüm geçmişi sonda.
+## Sayfa 1 — TL için         TL isteği (aynen) · ne · neden (ölçümle) · kapsam dışı · kararlar (en çok 3, her biri
+                             öneri + alternatif) · kabul ölçütü · adım → sahip tablosu · risk; teknik terim yok
+## Teknik ek
+### Bugün (ölçüldü)         dosya / sembol / sayı
+### Hazır çözüm notu (§6)    ihtiyaç | bakılan seçenekler | karar ve gerekçe
+### Etki haritası (§10)      taşınan / silinen / adı ya da imzası değişen ad → bütün tüketiciler; davranışı değişen ad →
+                             yalnızca sözleşme, dış yüzey, üretilen şema, saklanan veri, başka modül ya da süreç,
+                             başka sahipli tüketiciler (ADR-102 madde 4); arama komutu, güncelleyen sahip ve adım ya
+                             da "değişmez, çünkü …";
+                             yalnızca eklemede "yok (yalnızca ekleme)"
+### Tasarım                  modül (§2), sözleşme taslağı (contract, docs/03, docs/02), veri akışı, olay, desen
                              (§5), dosya listesi; yama şüphesi varsa "Yama değildir, çünkü …" (§1.1)
-## Adımlar (adım başı commit) her adım: sahibi (team-workflow matrisi), dosyalar, Test (§9 seviyesi), Belge
-## Anayasa / ADR etkisi       varsa; yoksa "yok"
-## Doğrulama                  kapı komutları (gates skill'i), görsel doğrulama, teslim kapısı
-## TL kararları / soruları    K1, K2 … her biri öneriyle ve alternatifle
-## İzleme                     TL isteği → plan maddesi; denetmen şartı → plan maddesi (sürüm başına)
+### Adımlar (adım başı commit) her adım: sahibi (team-workflow matrisi), dosyalar, Test (§9 seviyesi), Belge
+### Anayasa / ADR etkisi       varsa; yoksa "yok"
+### Doğrulama                  kapı komutları (gates skill'i), görsel doğrulama, teslim kapısı
+### İzleme                     TL isteği → plan maddesi; denetmen şartı → plan maddesi
+### Sürüm geçmişi              yalnızca ADR-102 madde 2 (C) türü değişiklik yeni sürüm açar
 ```
 
 Durum satırı sürüm zincirini taşır — `docs/planlar/AS.md`:
@@ -87,8 +92,10 @@ tarayıcı yeteneği; tek kullanımlık iş için bağımlılık yok, §6).
 ### İş bölümü
 - Her adım tek sahibe gider (`team-workflow` sahiplik matrisi, en özgül yol); karışık dosyada dış yüzey değişiyorsa
   `public-api-engineer` onayı, veto alanındaysa `security` / `ai-quality` adımda yazılır.
-- **Etki haritası iş bölümünü belirler (§10):** her tüketici bir adıma ve sahibine bağlanır; başka sahipli tüketici ayrı
-  adım (kapalı listedeki bağlı dosya, `.claude` yolu ve TL istisnası hariç); yalnızca tanımlandığı dosyada kullanılan ad
+- **Etki haritası iş bölümünü belirler (§10, eşik ADR-102 madde 4):** haritadaki her tüketici bir adıma ve sahibine
+  bağlanır; davranış değişikliğinin aynı modüldeki çağıran / içe aktaran, test, eval ve belge tüketicisi planda değil,
+  uygulamada zorunlu aranır (ADR-102 madde 2 A); başka sahipli tüketici ayrı adım (kapalı listedeki bağlı dosya,
+  `.claude` yolu ve TL istisnası hariç); yalnızca tanımlandığı dosyada kullanılan ad
   için tek `git grep` satırı yeter (hafif yol); tüketicinin testi o adımın hedefli testine girer (§9). Taşıma / bölme
   ayrı, davranışsız adımdır (§4.2.12), davranış değişikliği sonraki adım. Ders: `docs/denetim/2026-11-28-sa2-tasarim.md`
   bulgu 3.
@@ -129,7 +136,9 @@ TL'nin her isteği bir plan maddesine bağlanır; denetmen şartları sürüm ba
 sonrası şartlar plana işlenir, sürüm artar, TL'ye gösterilir; plan değişince önceki karar düşer (§10).
 
 ### TL soruları öneriyle
-Soru kapalı uçlu, öneri ve alternatif gerekçesiyle; karar verilince Durum satırına ve "TL kararları" tablosuna işlenir.
+Plan başına en çok 3 karar sorusu, sayfa 1'de; fazlası planın bölünmesi demektir. TL isteğini aşan öneri plana girmez,
+ayrı soru olur (ADR-102 madde 5). Soru kapalı uçlu, öneri ve alternatif gerekçesiyle; karar verilince Durum satırına
+ve "TL kararları" tablosuna işlenir.
 `docs/planlar/AR.md`:
 
 ```markdown
@@ -150,5 +159,6 @@ Karar tablosu biçimi (No | Konu | Karar, reddedilenlerle): `docs/planlar/DZ5.md
 
 ## Rapor
 
-`team-workflow` › Rapor biçimi; ayrıca: plan yolu ve sürümü, TL'ye sorular (öneriyle), hazır çözüm notunun özeti,
-yama şüphesi (varsa), adım → sahip listesi, anayasa / ADR etkisi. Plan sunulduktan sonra dur ve TL cevabını bekle.
+`team-workflow` › Rapor biçimi; ayrıca: plan yolu ve sürümü, TL'ye sorular (en çok 3, öneriyle), hazır çözüm notunun
+özeti, yama şüphesi (varsa), adım → sahip listesi, anayasa / ADR etkisi. Plan sunulduktan sonra dur ve TL cevabını
+bekle.
