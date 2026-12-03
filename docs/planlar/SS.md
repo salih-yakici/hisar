@@ -1,7 +1,11 @@
 # SS — Süreç sadeleştirme: kısa plan, az sürüm, az soru; denetim kapıları aynen
 
-**Durum: sürüm 1 (2026-12-04), TL onayı: 2026-12-04 — "Yönetici, kapalı listeyle (Önerilen)" / "Beklemesin, teslimde doğrulansın (Önerilen)" / "Yalnız önemli olanlar (Önerilen)" (K1–K3 önerileriyle).** Dal `claude/surec` (main 561cfe74). Kod yok; anayasa, ADR ve
-`.claude` metin değişikliği. Metin farkı: `docs/planlar/SS-anayasa.md` (taslak sürüm 1).
+**Durum: sürüm 2 (2026-12-04). Sürüm 1 @ dd28f040 anayasa incelemesi ŞARTLI UYGUN
+(`docs/denetim/2026-12-04-ss-anayasa.md`); dört bulgu ve öneriler işlendi (sıkılaştırma; K1–K3 değişmedi), şart tablosu
+§ "Şart → madde (sürüm 1 kaydı)".** TL onayı (sürüm 1): 2026-12-04 — "Yönetici, kapalı listeyle (Önerilen)" /
+"Beklemesin, teslimde doğrulansın (Önerilen)" / "Yalnız önemli olanlar (Önerilen)". TL onayı (sürüm 2): <tarih> —
+"<söz>". Dal `claude/surec` (main 561cfe74). Kod yok; anayasa, ADR ve `.claude` metin değişikliği. Metin farkı:
+`docs/planlar/SS-anayasa.md` (taslak sürüm 2).
 
 ## Sayfa 1 — TL için (karar belgesi)
 
@@ -46,6 +50,7 @@ Sorun karar katmanında. Önemli karar, küçük onayların arasında gözden ka
   Büyük bulguda bugünkü gibi kod durur.
 - **6. Etki listesi planda kısalır (K3).** Planda yalnızca kırılabilecek yerler ve sözleşme tüketicileri yazılır;
   testleri ve belgeleri ajan uygulamada bulur, reviewer ve teslim kapısı denetler.
+- **Sürüm 2:** denetmen kuralları sıkılaştırdı: küçük işte test zayıflatılamaz, çağıranlar her işte aranır.
 - **7. Yönetici kapsamı kendiliğinden genişletmez.** Genişletme önerisi önce size ayrı soru olarak gelir.
 - **8. Tur sınırı:** tasarımda üçüncü tur gerekirse size tek soru gelir: "böl / daralt / devam".
 - **9. İş sonunda tek özet gelir.** Özette yapılanlar, yönetici kararları, açık riskler ve ölçüm bulunur.
@@ -144,6 +149,11 @@ Arama: `git grep -n "<ifade>" -- docs/ANAYASA.md CLAUDE.md .claude docs/denetim/
 | "kapanış karar" / "ek 5 madde 1" | `docs/ANAYASA.md:700,739`; `.claude/skills/team-workflow/SKILL.md:99–105,166`; `.claude/agents/auditor.md:124–125`; `docs/denetim/README.md:22–23`; `docs/adr/README.md:4905–4958,5076` | A1; ADR metni değişmez, ADR-102 ile değiştiği işaretlenir (ek 1'deki "[ek 3 ile daraldı]" emsali) |
 | "ŞARTLI UYGUN kod izni değildir" | `docs/ANAYASA.md:719`; `CLAUDE.md:31`; `.claude/skills/team-workflow/SKILL.md:83`; `.claude/agents/auditor.md:154`; `.claude/agents/frontend-engineer.md:27`; `.github/scripts/tl_approval.py:90`; `docs/adr/README.md:2262` | Değişmez, çünkü K2 önerisi kuralı korur; yalnızca ANAYASA §10 / §12 ve `auditor.md` › Karar'a "UYGUN, teslim notlu" eklenir |
 | "Etki haritası" / "etki haritası" | `docs/ANAYASA.md:725–740`; `CLAUDE.md:23–24`; `.claude/agents/planner.md:59,90`; `.claude/agents/auditor.md:77,134`; `.claude/skills/review-format/SKILL.md:93,98`; `.claude/skills/team-workflow/SKILL.md:84,95,118`; backend-gates `:35–36`, frontend-gates `:37` | A1. backend-gates ve frontend-gates değişmez, çünkü yalnızca taşıma / ad değişikliği tüketicisini anıyorlar ve bunlar planda kalıyor |
+| §9 tablosu "etki haritasındaki (§10) her tüketicinin testleri" | `docs/ANAYASA.md:663` | A1 (taslak 3g): uygulamada bulunan tüketicilerin testleri de |
+| §12 "etki haritasının ölçümle ve eksiksiz yazılması" | `docs/ANAYASA.md:849` | A1 (taslak 4): ADR-102 madde 4 eşiğine göre |
+| §13 "kapsam planla aynı", "etki haritasındaki (§10) her tüketici güncel" | `docs/ANAYASA.md:867–870` | A1 (taslak 4b): kayıtlı uygulama kararları, (B) kayıtları, `Tüketici:` satırları kapsama girer |
+| Teslim kapısı madde 1 "Kapsam, UYGUN kararı verilen plan sürümüyle aynı mı?" | `.claude/agents/auditor.md` › Teslim kapısı madde 1 | A1 (taslak 8a2): aynı ek |
+| ADR-101 gövdesi "Yönetici kapanış kararına girmez (ADR-098 ek 5 madde 1 a)" | `docs/adr/README.md:5076` | Gövde değişmez; madde 1 işareti bu cümleyi de anar (taslak 2) |
 | Plan iskeleti | `.claude/agents/planner.md:51–68` (`text` çiti, şablon; çapa denetimi yok) | A1 |
 | Denetmen Rapor biçimi | `.claude/agents/auditor.md` › Rapor; `docs/denetim/README.md:7` (içerik listesi) | A1; `KARAR:` satırı aynı kalır (`tl_approval.py` ilk iki satırı okur) |
 | `.claude` dosyalarının yol, çapa ve çit denetimi | `backend/tests/test_agent_docs.py` (yol var mı, çit çapası tam bir kez, `.claude/skills/<ad>` atfı) | A1'de yeni çit eklenmez; yeni yol yalnızca `docs/planlar/SS.md` ve `docs/adr/README.md` |
@@ -162,7 +172,7 @@ Arama: `git grep -n "<ifade>" -- docs/ANAYASA.md CLAUDE.md .claude docs/denetim/
   - (A) **Yönetici uygulama kararı** (kalıcı yetki, plan başına TL kaydı gerekmez). Kapsamı:
     - ADR-098 ek 5'in bugünkü üç türü;
     - planlanan değişikliğin uygulamada bulunan tüketicisi: içe aktarma, çağıran, test beklentisi (planlanan davranıştan
-      türeyen), belge cümlesi, eval betiği;
+      türeyen, zayıflatmadan), belge cümlesi, eval betiği;
     - plan metniyle gerçekleşen arasındaki davranışsız fark (satır no, commit sırası).
 
     Kayıt kuralı:
@@ -170,24 +180,32 @@ Arama: `git grep -n "<ifade>" -- docs/ANAYASA.md CLAUDE.md .claude docs/denetim/
     - Başka sahipli ya da plan metni farkı: `yonetici-karar` kaydı, `Yönetici kararı:` satırı, o sahibin adımı (sahiplik
       değişmez).
 
-    Veto alanı ve dış yüzey onayı commit başına kalır. İş sonunda hepsi TL'ye tek tabloyla raporlanır.
+    Veto alanı ve dış yüzey onayı commit başına kalır. İş sonunda hepsi TL'ye tek tabloyla raporlanır; (B) kayıtları
+    aynı tabloda ayrı sütunda.
   - (B) **TL tek soru, plan sürümü yok:** amaç, iş listesi ve kabul ölçütü aynı kalırken yöneticiye kapalı ama küçük
-    konular. Örnek: kullanıcıya görünen metin, ölçüm yönteminin ayrıntısı, teste ekleme. Kayıt
+    konular. Örnek: kullanıcıya görünen metin; kabul ölçütünü ve veto alanındaki eşiği / seti değiştirmeyen ölçüm
+    ayrıntısı; teste ekleme. Kayıt
     `<tarih>-tl-karar-<plan>-<konu>.md`; teslim kapısı denetler.
-  - (C) **Yeni plan sürümü + tasarım kapısı:** amaç ya da iş listesi, kabul ölçütü, dış yüzey, veri ve saklanan ad,
-    güvenlik / kiracı / yetki, bağımlılık ve teknoloji, §6 seçimi, yama, sahiplik istisnası, kural kapsamı.
-  - Hiçbir yol şunlara izin vermez: test silme, atlama ya da kabul ölçütünü gevşetme; kapı atlatma; denetmen kararını
-    yorumlama. Tür belirsizse (C) geçerlidir.
-- **R3 — Teslim notlu UYGUN.** Denetmen, yalnızca R2 (A) / (B) türünde kalan ve planın yeniden okunmasını
-  gerektirmeyen bulgularda `KARAR: UYGUN` ve "TESLİM NOTLARI" listesi yazar. Bunlar eksik test, belge ya da tablo
-  satırı, gerekçe cümlesi ve plan içi tutarsızlıktır. Sahip ajan notları uygulamada karşılar; teslim kapısı her notu
-  tek tek doğrular. (C) türü bulgu ŞARTLI UYGUN ya da UYGUN DEĞİL olur ve kod izni değildir (bugünkü gibi).
+  - (C) **Yeni plan sürümü + tasarım kapısı:** amaç ya da iş listesi, kabul ölçütü, kullanıcıya görünen davranış
+    (yalnızca metni (B)), dış yüzey, veri ve saklanan ad, güvenlik / kiracı / yetki, veto alanında eşik / set / ölçüm
+    tabanı, bağımlılık ve teknoloji, §6 seçimi, yama, sahiplik istisnası, kural kapsamı, planın sabitlediği ad ve yol.
+  - Hiçbir yol şunlara izin vermez: test silme ya da atlama; test beklentisini zayıflatmak (assert kaldırma ya da
+    gevşetme, skip / xfail, toleransı genişletme) ya da planlanan testi daraltmak (seviye, kapsam); kabul ölçütünü
+    gevşetme; kapı atlatma; denetmen kararını yorumlama. Tür belirsizse (C) geçerlidir.
+- **R3 — Teslim notlu UYGUN.** Denetmen, yalnızca R2 (A) / (B) türünde kalan bulgularda `KARAR: UYGUN` ve "TESLİM
+  NOTLARI" listesi yazar (eksik test, belge ya da tablo satırı, gerekçe cümlesi). Ölçüt: notun karşılanması tek yol
+  bırakır; planın davranış, kabul ölçütü, test seviyesi ya da etki haritasının zorunlu tür cümlesini değiştirmez;
+  değiştiriyorsa ŞARTLI UYGUN. Sahip ajan notları uygulamada karşılar; teslim kapısı her notu tek tek doğrular. (C)
+  türü bulgu ŞARTLI UYGUN ya da UYGUN DEĞİL olur ve kod izni değildir (bugünkü gibi). Geri dönüş: teslimde karşılanmamış
+  ya da (C) çıkan not türü teslim notundan çıkar.
 - **R4 — Etki haritası eşiği** (ADR-101 madde 1, kendi geri dönüş maddesiyle):
   - Taşıma, silme, ad ya da imza değişikliğinde bütün tüketiciler planda yazılır (bugünkü gibi).
   - Davranış değişikliğinde planda yalnızca şu tüketiciler yazılır: sözleşme (`contract`), dış yüzey, üretilen şema,
-    saklanan veri ve başka modül.
-  - Aynı değişikliğin testleri, eval betikleri ve belgeleri uygulamada sahip ajanca `git grep` ile bulunur ve adımın
-    hedefli testine girer. Bunlar R2 (A) kapsamındadır; reviewer ve teslim kapısı denetler.
+    saklanan veri, başka modül ya da süreç (`apps/`) ve başka sahipli tüketici.
+  - Aynı değişikliğin çağıran / içe aktaran, test, eval ve belge tüketicileri uygulamada sahip ajanca `git grep` ile
+    zorunlu olarak aranır; testleri adımın hedefli testine girer (§9 tablosu da buna göre). Bunlar R2 (A)
+    kapsamındadır; reviewer ve teslim kapısı denetler. §13 ve teslim kapısı madde 1'deki "kapsam planla aynı" ölçütü
+    kayıtlı uygulama kararlarını, (B) kayıtlarını ve `Tüketici:` satırlarını kapsar.
   - "Listede olmayan tüketici plan dışıdır" kuralı yalnızca planda yazılması zorunlu olan türler için kalır.
 - **R5 — Tur ve soru sınırı:**
   - Hedef plan başına en çok 2 sürüm ve en çok 2 tasarım turudur.
@@ -257,3 +275,13 @@ bir kısmını koddan önceden teslime taşır. Sınırlar:
 | "Döngüler çok uzun" | R3, R4, R5 |
 | "kod kontrolünü kaybetmeyelim", "denetim olsun yine" | KALIR listesi; R3'te teslim kapısı notları tek tek doğrular; `tl_approval.py` değişmez |
 | Görev: "en çok 3 TL sorusu, her birinde öneri" | K1–K3 |
+
+### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-12-04-ss-anayasa.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Bulgu 1 — (C)'ye kullanıcıya görünen davranış, veto alanında eşik / set / ölçüm tabanı, planın sabitlediği ad ve yol; test beklentisini zayıflatma / planlanan testi daraltma yasağı; (B) ölçüm ayrıntısı daraltıldı | R2 (B), (C), yasaklar; taslak 1 (ADR madde 2), 3b, 6b |
+| Bulgu 2 — uygulamada zorunlu arama: çağıran / içe aktaran, test, eval, belge | R4; taslak 1 (ADR madde 4), 3f, 6a, 6c |
+| Bulgu 3 — §9 `:663`, §13 `:867–870`, auditor teslim madde 1 | Etki haritası (yeni satırlar), R4; taslak 3g, 4b, 8a2 |
+| Bulgu 4 — teslim notu ölçütü ve geri dönüş | R3; taslak 1 (ADR madde 3, Geri dönüş), 3d, 8d |
+| Öneriler — satır ortası bloklar, 7b kırılımı, "başka modül ya da süreç", `:849`, `:5076`, (B) ayrı sütun | Taslak § "Sürüm 1 → 2" |
