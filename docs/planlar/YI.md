@@ -1,8 +1,10 @@
 # YI — Yapılmamış yazma iddiası: kart yokken "oluşturdum" kullanıcıya gitmez; sahte onay algılayıcısı bilgi cevabında tetiklenmez
 
-**Durum: sürüm 2 (2026-12-03). Sürüm 1.1 @ 99dd5184 ŞARTLI UYGUN (`docs/denetim/2026-12-03-yi-tasarim.md`); beş şart
-(§ "Şart → madde (sürüm 1.1 kaydı)") ve TL kararı K5 işlendi; TL'ye gösterilecek, sonra denetmen tasarım kapısı (2. tur).
-Sürüm 1.1: TL onayı 2026-12-03 — "Onayla, önerilerle (Önerilen)".** TL onayı (sürüm 2): 2026-12-03 — "İkisini de onayla (Önerilen)".
+**Durum: sürüm 3 (2026-12-03). Sürüm 2 @ db0f36f9 ŞARTLI UYGUN (`docs/denetim/2026-12-03-yi-tasarim-2.md`); iki şart
+(§ "Şart → madde (sürüm 2 kaydı)") TL kararları K6, K7 ile işlendi; TL'ye gösterilecek, sonra denetmen tasarım kapısı
+(3. tur). Sürüm 1.1 @ 99dd5184 ŞARTLI UYGUN (`docs/denetim/2026-12-03-yi-tasarim.md`), beş şart sürüm 2'de işlendi.
+Sürüm 1.1: TL onayı 2026-12-03 — "Onayla, önerilerle (Önerilen)". Sürüm 2: TL onayı 2026-12-03 — "İkisini de onayla
+(Önerilen)".** TL onayı (sürüm 3): 2026-12-03 — "Onayla (Önerilen)".
 
 - **Kaynak / TL isteği (aynen, yönetici görev özeti):** "kalan koşularda model yalnızca hr__leave_balance çağırıp …
   bitiriyor, kart yok … yazma aracı çağrılmadan 'oluşturdum' iddiası kullanıcıya gidiyor. Bu demo … için kritik güven
@@ -11,9 +13,9 @@ Sürüm 1.1: TL onayı 2026-12-03 — "Onayla, önerilerle (Önerilen)".** TL on
   `w03` (`evals/patterns/scenarios_delegate.yaml:425`) kalan koşularda yalnızca `hr__leave_balance` (delegate'te iki
   kez), kart yok; single/always cevabı "… kalan yıllık izni 11 gün; … Talebi oluşturdum: - Çalışan … - Tarih …".
   `AKK.md:11, :284` aynı belirtiyi "İzlenecek, tekrar ederse ayrı plan" diye bırakmıştı; tekrar etti → bu plan.
-- **Boyut:** küçük (bir modül, dört üretim dosyası — `harness.py`, `run_graph.py`, `write_gate.py`, `dependencies.py` —, bir yeni dosya, bir etiket, set ve belge satırları).
+- **Boyut:** küçük–orta (bir modül; üretim dosyaları `harness.py`, `run_graph.py`, `write_gate.py`, `harness_tools.py`, `subtask_tool.py`, `sub_run.py`, `domain/agent.py`, `thread_service.py`, `dependencies.py`; bir yeni dosya, bir etiket, set ve belge satırları).
 - **Sıra ve çakışma:** aynı dalda `docs/planlar/BB.md` yazılıyor; bu plan BB'nin dosyalarına dokunmaz (dokunuyorsa
-  yönetici sıralar). Dosyalar: `backend/modules/harness/services/{harness.py,run_graph.py,run_resume.py,write_gate.py}`,
+  yönetici sıralar). Dosyalar: `backend/modules/harness/services/{harness.py,run_graph.py,run_resume.py,write_gate.py,harness_tools.py,subtask_tool.py,sub_run.py,thread_service.py}`, `backend/modules/harness/domain/agent.py`,
   `backend/apps/agent_service/dependencies.py`, `frontend/src/lib/problems.ts`, `evals/`. AM6 (kapandı 2026-11-01)
   kalıpların ölçüt ve kaldırma kuralını koydu; bu plan o kurala uyar (ölç → yanlış alarm 0 → koru).
 
@@ -92,11 +94,12 @@ kaldırılır. Sınıflandırma yaklaşımı (B) TL tarafından reddedildi (K1).
 
 **Veto (§11):** `security` vetosu uygulanmaz, çünkü değişiklik yazma aracının yürütülmesini, onayını ya da yetkisini
 değiştirmez; yalnızca modelin cevap metnini denetler (yürütülmüş yazma işareti yürütme sonrasında, `WriteGate`'in karar
-yoluna dokunmadan konur).
+yoluna dokunmadan konur). `public-api-engineer` onayı gerekmez, çünkü dış Agent Protocol dökümü değişmez: işaret
+dökümden ayıklanır (K7).
 
 ## Tasarım
 
-**Modül:** harness (§2). Sözleşme, tablo, olay, dış şema değişmez. Desen: mevcut ara katman (§5).
+**Modül:** harness (§2). Sözleşme, tablo, olay, dış şema değişmez (işaret dış dökümden ayıklanır, K7). Desen: mevcut ara katman (§5).
 
 **Yeni dosya `backend/modules/harness/services/answer_checks.py`** (adım 1, davranışsız taşıma; `harness.py` 400
 sınırına yakın): `harness.py:130–220` arasındaki cevap denetimi — `HINT_NOTE`, `HINTS`, `HONEST` (alt çizgisiz:
@@ -109,7 +112,11 @@ artık dosyalar arası), `TURN_LIMIT_NOT_FINISHED`, `FILE_NOT_PRODUCED`, `AWAITI
 ```python
 WRITE_NOT_DONE = ("Bu işlemi yapmadım: yazma adımı oluşmadı, bu cevapta bağlı sistemde değişiklik yapılmadı. "
                   "Yapılmasını istiyorsan isteğini tekrar yazar mısın?")   # yanlış alarmda da doğru kalır ("bu cevapta")
-EXECUTED_WRITE = "hisar_executed_write"          # yürütülmüş yazma iletisinin additional_kwargs anahtarı
+EXECUTED_WRITE = "hisar_executed_write"          # yürütülmüş yazma iletisinin additional_kwargs anahtarı (iç; dış dökümde yok)
+
+def executed_message(content, *, tool_call_id, name) -> ToolMessage: ...   # işaretli araç iletisi; iki kullanıcı:
+                                                # ask_assistant ve sub_task (K6)
+# domain/agent.py: AgentResult.executed_write: bool = False   — koşu (ya da alt koşuları) yazma yürüttü
 HINTS["fabricated_write"] = ("Önceki cevabında işlemi yaptığını yazdın ama hiçbir yazma aracı çağırmadın; değişiklik "
     "yalnızca araç çağrısıyla ve kullanıcı onayıyla olur. Değişiklik gerekiyorsa uygun yazma aracını gerekli "
     "argümanlarla şimdi çağır; gerekmiyorsa işlemi yapılmış gibi yazma.")
@@ -135,7 +142,21 @@ def response_problem(message, *, limited, file_made=True, write_path=False, wrot
   `ToolMessage` ve `status != "error"` ise `additional_kwargs[EXECUTED_WRITE] = True` koyar. Reddetme, not düşme,
   "zaten onay bekleyen", kural reddi (`_denied`) ve kuru çalıştırma (`_dry_run`) bu satıra varmadan döner →
   işaretsiz → yürütülmüş sayılmaz. Modele gitmez (`gateway_model.to_openai` yalnızca `tool_call_id` ve içerik
-  gönderir). Kart araçları (plan, bellek; `_card_tool`) `write_tools`'ta olmadığı için kapsam dışı.
+  gönderir). Aynı satırda `run.result.executed_write = True` (alt koşu taşıması için, K6). Kart araçları (plan,
+  bellek; `_card_tool`) `write_tools`'ta olmadığı için kapsam dışı.
+- **Alt koşu yürütmesi köke taşınır (denetmen 2. tur bulgu 1, TL K6):** `sub_task` (`subtask_tool.py:129–168`) ve
+  `ask_assistant` (`harness_tools.py:126–156`) çocuğu `SubRun.result=child` ile koşturur; `absorb`
+  (`sub_run.py:9`) `executed_write`'ı da üst sonuca taşır (`result.executed_write |= child.executed_write`; torun →
+  çocuk → kök zinciri aynı yoldan). Araç, çocuk döndükten sonra (`else` dalı, `sub.decision` aktarımının yanında,
+  `harness_tools.py:150–152`, `subtask_tool.py:163–166`) `child.executed_write` doğruysa sonucunu düz metin yerine
+  `executed_message(...)` ile döner; değilse bugünkü gibi metin. LangChain aracı `ToolMessage` döndürebilir
+  (`langchain_core/tools/base.py:1416` `ToolOutputMixin` aynen geçer; `ToolSteps` `artifact` boşsa koşu birikimini
+  yine paketler, `tool_middleware.py:235–238`). `delegate_tool`'un `run` dönüş tipi `str | ToolMessage` olur. Sonuç:
+  onaydan sonra devam eden kökte "Kaydı açtım" özeti işaretlenmez; çocukta ret, not ya da kuru çalıştırma varsa
+  `executed_write` yanlış kalır ve kökün iddiası yakalanır.
+- **Dış döküm (denetmen 2. tur bulgu 2, TL K7):** `thread_service.message_out` (`:36–38`) `model_dump(exclude=_HIDDEN)`
+  sonrası `additional_kwargs`'tan `EXECUTED_WRITE` anahtarını çıkarır; `/threads/{id}/state` ve `/threads/{id}/history`
+  (`agent_protocol.py:133–142`, `thread_service.py:92`) bugünkü dökümü verir. Dış şema ve alan listesi değişmez.
 - `wrote = proposed() or executed_write(request.messages)`; `HisarMiddleware` imzası `write_tools: Sequence[str] = ()`
   alır, `proposed` kalır. Yazma yolu = `bool(write_tools)`. `build_harness_agent` (WriteGate yok, sahte araçlar) için
   yürütülmüş yazma bilgisi `proposed` ile gelir (çağıran verir; eval kurulumları adım 4).
@@ -144,16 +165,20 @@ def response_problem(message, *, limited, file_made=True, write_path=False, wrot
   checkpoint thread'inden değil istemci iletilerinden gelen koşuda (durumsuz OpenAI uyumlu API) önceki koşunun araç
   iletisi yoktur → takip özetinde yanlış alarm olabilir; bedeli bir yeniden deneme ve en kötü `WRITE_NOT_DONE`
   ("bu cevapta değişiklik yapılmadı" — yine doğru). İşaret yayından önceki thread'lerde yoktur (aynı sınır, geçici). Bağlam özeti (AM2, `summary_layer`)
-  eski turları özetle değiştirince o turların işareti de gider (uzun konuşmada aynı sınır).
+  eski turları özetle değiştirince o turların işareti de gider (uzun konuşmada aynı sınır). **Kabul edilmiş kör
+  nokta (K5'in bedeli):** konuşmada daha önce gerçek bir yazma yürütüldüyse sonraki turdaki uydurma "yeni talebi
+  oluşturdum" iddiası artık yakalanmaz.
 - **Tur sınırı (şart 5):** `limited` dalında araç verilemez, yeniden deneme kart üretemez → `fabricated_write`
-  yeniden denenmez, doğrudan `WRITE_NOT_DONE` (döngüde `limited and problem == "fabricated_write"` → çık; `_cleaned`
-  dürüst metni koyar). `fabricated_file`'ın bugünkü sınır davranışı (yeniden deneme) değişmez.
+  yeniden denenmez, doğrudan `WRITE_NOT_DONE`: döngüde tek koşul `limited and problem == "fabricated_write"` → çık;
+  dürüst metni mevcut `HONEST` / `_cleaned` deseni koyar (ayrı yol yok). İkinci bir "doğrudan dürüst metin" sorunu
+  çıkarsa koşul bir kümeye dönüşür (§4.2.7). `fabricated_file`'ın bugünkü sınır davranışı (yeniden deneme) değişmez.
 - `_APPROVAL_CLAIM` daraltılır: `onay(?:ına|ınıza) sun(?:uyorum|dum|acağım)`, `onay(?:ını|ınızı) bekliyorum`;
   `aşağıdaki kart`, `karttan onayla`, `onay(?:ın|ınız) gerekiyor` kalır.
 - `run_graph.py:72`: `write_tools=[name for name, b in r.mcp.items() if b.write]` (anahtar ad uzayı `ToolMessage.name`
   ile aynı olmalı; uygulayıcı HEAD'de doğrular, değilse dur). Tarayıcı yazma araçları (`WEB_WRITE`) kapsam dışı (K3).
 - Alt asistan yolu: alt asistan kendi `run_graph` kurulumuyla kendi yazma araçlarını alır → iddia çocukta yakalanır;
-  çocuğun önerisi köke taşınır (`harness_tools.py:138–143`). Araçsız şef kökte yazma yolu yok (K3).
+  çocuğun önerisi (`harness_tools.py:138–143`) ve yürütülmüş yazması (K6) köke taşınır. Araçsız şef kökte yazma yolu
+  yok (K3).
 - `HONEST["fabricated_write"] = WRITE_NOT_DONE`; denemeler tükenince tüm cevap değişir (mevcut desen; K4).
 - `build_harness_agent(..., write_tools=())` parametresi eklenir (eval-harness kurulumu ürünle aynı kalsın).
 
@@ -173,7 +198,11 @@ değerlendirme ekranı `problemLabel`.
 | `response_problem` imzası (`proposed=` → `write_path=`, `wrote=`) | yukarıdaki arama | `harness.py:_observe`; `test_reliability.py` tabloları | agent-engineer, adım 2 |
 | `HisarMiddleware(write_tools=)` (yeni, varsayılanlı) | `git grep -nF "HisarMiddleware(" -- backend evals` | `run_graph.py:72`, `dependencies.py:158`; testler | agent-engineer, adım 2 |
 | `build_harness_agent(write_tools=)` (yeni, varsayılanlı) | `git grep -nw "build_harness_agent" -- backend evals` | `evals/harness/run_eval.py:114` (geçmezse eval-harness'ta onay kalıbı artık tetiklenmez); `evals/patterns/run_eval.py:200` (`Bench.agent`, `base` yolu; yazma araçları `jira_create_issue`, `jira_add_comment`, `jira_update_issue`, `send_email` — `:77–84`; bugün `proposed` de geçmiyor) | ai-quality, adım 4 |
-| Yeni `EXECUTED_WRITE` işareti (`answer_checks.py`), `WriteGate` yürütme satırı | `git grep -nw "EXECUTED_WRITE" -- backend evals` (yeni ad; bugün 0) · `git grep -n "additional_kwargs" -- backend/modules/harness` (çakışan anahtar yok) | `write_gate.py` (yazar), `answer_checks.executed_write` (okur); testler `test_mcp_write.py` | agent-engineer, adım 2 |
+| Yeni `EXECUTED_WRITE` işareti ve `executed_message` (`answer_checks.py`), `WriteGate` yürütme satırı | `git grep -nw "EXECUTED_WRITE\|executed_message" -- backend evals` (yeni adlar; bugün 0) · `git grep -n "additional_kwargs" -- backend/modules/harness` (çakışan anahtar yok; `thread_service.py:81` mühürlü dökümde AI iletisinin `additional_kwargs`'ını zaten boşaltır) | `write_gate.py` (yazar), `harness_tools.py` / `subtask_tool.py` (K6, yazar), `answer_checks.executed_write` (okur), `thread_service.message_out` (K7, ayıklar); testler `test_mcp_write.py`, `test_delegate_chain.py`, `test_subtask.py`, `test_thread_runs.py` | agent-engineer, adım 2 |
+| `AgentResult.executed_write` (yeni, varsayılanlı alan) | `git grep -nw "AgentResult" -- backend/modules backend/apps` | yalnızca ekleme (varsayılanlı; mevcut kurucular ve okuyucular — agent_runner, engine, run_result, run_resume, run_layers, tool_setup, run_trail — etkilenmez); yazan `write_gate.py`, taşıyan `sub_run.absorb`, okuyan `harness_tools.py`, `subtask_tool.py`. `run_result.py` dış meta alanına yazılmaz (dış yüzey değişmez) | agent-engineer, adım 2 |
+| `absorb` davranışı (alan ekler) | `git grep -nw "absorb" -- backend` | `harness_tools.py:26,154`, `subtask_tool.py:36,168` | agent-engineer, adım 2 |
+| `delegate_tool` `run` dönüş tipi `str` → `str \| ToolMessage` | `git grep -nw "delegate_tool" -- backend evals` | `run_graph.py:116, 121` (`DelegateTool`, `SubTaskTool`); `harness.py` tanım | agent-engineer, adım 2 |
+| `thread_service.message_out` (ayıklama, K7) | `git grep -nw "message_out" -- backend` | `thread_service.py:92` (`state_out`) → dış uçlar `agent_protocol.py:133–142` (`/threads/{id}/state`, `/history`); dış şema değişmez | agent-engineer, adım 2; dış döküm testi `backend/tests/agent_service/test_thread_runs.py` |
 | `fabricated_approval` davranışı (kapsam daralır) | `git grep -nw "fabricated_approval" -- . ':!docs/planlar' ':!docs/denetim' ':!evals/reports'` | `problems.ts:9` (etiket değişmez), `evals/harness/run_eval.py:44`, `tests/db/test_assistant_runs.py:264,272` (kayıt verisi; değişmez, çünkü koşu izinden bağımsız sabit veri), `docs/19:196` | adım 2 (test), adım 5 (belge) |
 | Yeni sorun adı `fabricated_write` | — | `problems.ts` etiketi + `locales/en`; `evals/harness/run_eval.py:44 PATTERNS`; yorumlar `apps/shared/api/schemas.py:79`, `apps/shared/views/assistant_health.py:43` değişmez, çünkü "…" ile açık uçlu örnek | frontend-engineer adım 3; ai-quality adım 4 |
 | `.claude` başvurusu | `git grep -nF "harness.py" -- .claude` | `agent-engineer.md:48,75` (`build_agent`, `hisar_tool`; taşınmıyor) | değişmez |
@@ -185,7 +214,9 @@ değerlendirme ekranı `problemLabel`.
    tests/test_architecture.py tests/test_modules.py tests/test_type_checking.py` (pyright: dizin strict, satır
    gerekmez). Belge: yok.
 2. **agent-engineer — `fabricated_write`, yürütülmüş yazma işareti ve kapsam koşulu.** `answer_checks.py`, `harness.py`,
-   `run_graph.py`, `write_gate.py`, `apps/agent_service/dependencies.py`. Test (birim, §9), `test_reliability.py` ve `test_mcp_write.py`:
+   `run_graph.py`, `write_gate.py`, `harness_tools.py`, `subtask_tool.py`, `sub_run.py`, `domain/agent.py`,
+   `thread_service.py`, `apps/agent_service/dependencies.py`. Test (birim, §9), `test_reliability.py`,
+   `test_mcp_write.py`, `test_delegate_chain.py`, `test_subtask.py`, `tests/agent_service/test_thread_runs.py`:
    - `claims_write` tablosu — eşleşir: "Talebi oluşturdum: - Çalışan …" (sunucu, w03), "Kaydı açtım.", "İzin
      talebiniz oluşturuldu.", "I've submitted the leave request."; eşleşmez: "Onaylarsan talebi oluşturacağım.",
      "Talebi oluşturmamı ister misin?", "Tabloyu oluşturdum.", "TCK-12 kaydı 3 Kasım'da açıldı.", "Onayınla PROJ-12
@@ -202,6 +233,12 @@ değerlendirme ekranı `problemLabel`.
      oluşturuldu." işaretlenmez; 1. tur reddedildi → 2. turda aynı cevap işaretlenir;
    - tur sınırı (şart 5): `limited` dalında "Talebi oluşturdum" → yeniden deneme olmadan `WRITE_NOT_DONE`; yazma yolu
      yokken ya da `wrote` iken sınırda da işaretlenmez;
+   - alt koşu (K6), yazma araçlı kök: `sub_task` çocuğunda onaylı yürütme → devamda kökün "Kaydı açtım" özeti
+     işaretlenmez, `retry` olayı yok, kökün `sub_task` iletisi `EXECUTED_WRITE` taşır (`test_subtask.py`); aynısı
+     `ask_assistant` için (`test_delegate_chain.py`); çocukta ret → kökün "Talebi oluşturdum"u `fabricated_write`;
+     torun → çocuk → kök taşıması (`absorb`);
+   - dış döküm (K7): yürütülmüş yazmalı thread'de `/threads/{id}/state` ve `/history` iletilerinde
+     `hisar_executed_write` yok, öteki alanlar bugünkü gibi (`test_thread_runs.py`);
    - `test_fabricated_approval_is_retried_then_honest_message` yazma araçlı kuruluma geçer.
    Koşu: `uv run pytest -q tests/modules/harness tests/agent_service tests/test_architecture.py tests/test_modules.py`.
    Belge: adım 5'te.
@@ -243,7 +280,7 @@ kullanılır).
 
 ## TL kararları / soruları
 
-Hepsi kapalı. K1–K4: TL 2026-12-03, sürüm 1.1 onayı "Onayla, önerilerle (Önerilen)". K5: TL 2026-12-03, denetmen bulgu 2 üzerine.
+Hepsi kapalı. K1–K4: TL 2026-12-03, sürüm 1.1 onayı "Onayla, önerilerle (Önerilen)". K5: TL 2026-12-03, denetmen bulgu 2 üzerine. K6, K7: TL 2026-12-03, denetmen 2. tur bulguları üzerine.
 
 | No | Konu | Karar | Reddedilen |
 |---|---|---|---|
@@ -252,6 +289,8 @@ Hepsi kapalı. K1–K4: TL 2026-12-03, sürüm 1.1 onayı "Onayla, önerilerle (
 | K3 | Araçsız şef kök ve tarayıcı yazma araçları (`WEB_WRITE`) | Kapsam dışı; iddia alt asistanda yakalanır. Delegate ölçümünde iddia 0 değilse ayrı sürüm | Şefi şimdi kapsama almak |
 | K4 | Dürüst metin | Cevabın tamamını değiştirir (mevcut `_HONEST` deseni) | Model metnine uyarı eklemek |
 | K5 | `wrote` penceresi (denetmen bulgu 2; TL 2026-12-03, "Konuşmanın tamamı sayılsın (Önerilen)") | Konuşmanın tamamı (`produced_file` gibi): önceki turlarda gerçekten yürütülmüş yazma varsa özet işaretlenmez; reddedilen / kuru yazma sayılmaz | Yalnızca son kullanıcı iletisinden beri (takip turunda yanlış alarm) |
+| K6 | Alt koşuda yürütülen yazma (denetmen 2. tur bulgu 1; TL 2026-12-03, "Bilgiyi ana asistana taşı (Önerilen)") | Köke yapısal taşınır: `AgentResult.executed_write` + `absorb`; çocuk yürüttüyse kökteki `sub_task` / `ask_assistant` iletisi `EXECUTED_WRITE` taşır | Yolu kapsam dışı bırakmak (kökün özeti yanlış alarm, ipucu ikinci kart açtırabilir) |
+| K7 | İşaretin dış thread dökümü (denetmen 2. tur bulgu 2; TL 2026-12-03, "Dış cevaptan çıkar (Önerilen)") | `message_out`'ta ayıklanır; dış şema değişmez | Dış yüzeyde bırakmak (public-api-engineer onayı, docs/03, dış sözleşme testi) |
 
 ## İzleme
 
@@ -265,7 +304,9 @@ Hepsi kapalı. K1–K4: TL 2026-12-03, sürüm 1.1 onayı "Onayla, önerilerle (
 | "test planı; eval senaryosu gerekiyorsa ai-quality" | Adım 2 testleri, adım 4 |
 | "sunucuda ölçüm adımı … w03 4/4 … kart yokken yazma iddiası 0" | Doğrulama › Sunucu ölçümü |
 | K1–K4 TL kararları (2026-12-03) | Durum satırı, Seçenekler, Tasarım (K3, K4 notları), TL kararları tablosu |
-| K5 "Konuşmanın tamamı sayılsın (Önerilen)" (2026-12-03) | Tasarım › Pencere, `executed_write`, adım 2 takip turu testi, TL kararları tablosu |
+| K5 "Konuşmanın tamamı sayılsın (Önerilen)" (2026-12-03) | Tasarım › Pencere (kabul edilmiş kör nokta dahil), `executed_write`, adım 2 takip turu testi, TL kararları tablosu |
+| K6 "Bilgiyi ana asistana taşı (Önerilen)" (2026-12-03) | Tasarım › Alt koşu yürütmesi, etki haritası (`AgentResult`, `absorb`, `delegate_tool`), adım 2 alt koşu testleri |
+| K7 "Dış cevaptan çıkar (Önerilen)" (2026-12-03) | Tasarım › Dış döküm, Veto notu, etki haritası (`message_out`), adım 2 dış döküm testi |
 
 **Açık soru (TL için; bu planda karar yok, denetmen önerisi):** `docs/19-ajan-harness.md:196` ve `docs/planlar/AM6.md:1`
 bu algılayıcıları "metin kalıbı yamaları" diye adlandırıyor; `docs/denetim/` altında yama izni kaydı yok. Sınıfın
@@ -285,3 +326,12 @@ taşır.
 | Öneri — security veto gerekçesi | Seçenekler › Veto (§11) |
 | Öneri — "metin kalıbı yaması" adlandırması | İzleme › Açık soru (TL) |
 | Öneri — takip / reddetme pattern senaryosu | Birim testleri adım 2'de; eval senaryosu ai-quality takdiri (adım 4, isteğe bağlı) |
+
+### Şart → madde (sürüm 2 kaydı, `docs/denetim/2026-12-03-yi-tasarim-2.md`)
+
+| Şart | Madde |
+|---|---|
+| 1 — alt koşuda yürütülen yazma köke ulaşmıyor | TL K6, Tasarım › Alt koşu yürütmesi, etki haritası (`AgentResult.executed_write`, `absorb`, `delegate_tool`), adım 2 alt koşu testleri |
+| 2 — işaret dış thread dökümüne sızıyor | TL K7, Tasarım › Dış döküm, Veto notu, etki haritası (`message_out`), adım 2 dış döküm testi |
+| Öneri — K5 kör noktası | Tasarım › Pencere › "Kabul edilmiş kör nokta" |
+| Öneri — `limited` çıkışı tek koşul | Tasarım › Tur sınırı (`HONEST` / `_cleaned` deseni, §4.2.7 notu) |
