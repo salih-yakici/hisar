@@ -7,6 +7,7 @@ const PROBLEMS: Record<string, string> = {
   empty_final: k("tur sınırında boş cevap"),
   fabricated_file: k("üretilmemiş dosyaya bağlantı"),
   fabricated_approval: k("araç çağırmadan onay isteme"),
+  fabricated_write: k("işlem yapılmadan yapıldı deme"),
   announced_action: k("yapacağını söyleyip yapmama"),
 }
 
