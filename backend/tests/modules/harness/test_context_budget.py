@@ -110,3 +110,50 @@ def test_read_result_placeholder_points_to_original_ref():
     listing, _ = compact_tool_results([HumanMessage("s"), *_turn("r0", "read_tool_result"), *_turn("c9", "x")], 100)
     assert listing[2].content == compacted("", "read_tool_result", 6000) and "ref=" not in listing[2].content
     assert "ref vermeden çağır, listeden seç" in listing[2].content
+
+
+def _cut(out):
+    return frozenset(m.tool_call_id for m in out if isinstance(m, ToolMessage) and str(m.content).startswith("("))
+
+
+def test_batched_cut_changes_only_when_step_is_crossed():
+    """BG adım 5 (K5′): durum adım adım büyürken kesilen küme yalnızca kademe aşılınca değişir; bütçe her çağrıda
+    tutulur. Gereken kesme `ceil(aşım / kademe) × kademe`, en eskiden."""
+    from math import ceil
+    budget, step, msgs = 3000, 1500, [HumanMessage("soru")]
+    seen: dict[int, frozenset[str]] = {}
+    for i in range(14):
+        msgs = [*msgs, *_turn(f"c{i}", "ara", size=900)]
+        out, _ = compact_tool_results(msgs, budget, step)
+        assert TOKEN_COUNTER(out) <= budget                                             # bütçe tutulur
+        total = TOKEN_COUNTER(msgs)
+        level = ceil((total - budget) / step) if total > budget else 0
+        assert seen.setdefault(level, _cut(out)) == _cut(out)                           # kademe içinde aynı küme
+    assert len(seen) >= 3 and sorted(len(s) for s in seen.values()) == [len(s) for s in seen.values()]
+    plain = [_cut(compact_tool_results(msgs[:k], budget)[0]) for k in range(3, len(msgs) + 1, 2)]
+    assert len(set(plain)) > len(seen)                         # kademesiz: neredeyse her büyümede bir çıktı daha
+
+
+def test_without_step_behaviour_is_unchanged():
+    """Özet katmanı yoksa kademe verilmez (0): bugünkü "sığacak kadar" davranışı."""
+    from modules.harness.services.harness import BudgetEdit, context_budget
+    msgs = [HumanMessage("soru"), *_turn("c1", "ara"), *_turn("c2", "ara"), *_turn("c3", "ara")]
+    assert compact_tool_results(msgs, 5000, 0) == compact_tool_results(msgs, 5000)
+    assert _cut(compact_tool_results(msgs, 5000)[0]) == {"c1"}                          # sığacak kadar: bir çıktı
+    assert _cut(compact_tool_results(msgs, 5000, 3000)[0]) == {"c1", "c2"}              # kademe katı: iki çıktı
+    edit = next(e for e in context_budget(5000, lambda used: None, step=3000).edits if isinstance(e, BudgetEdit))
+    assert edit.step == 3000 and BudgetEdit(5000).step == 0
+
+
+def test_step_does_not_change_refusal_without_tool_outputs():
+    """Araç çıktısı olmayan konuşma (ör. eval-compaction ozet-guvenlik-duvari: uzun cevaplı sohbet turları) bütçeyi
+    aşarsa kademe sonucu değiştirmez: kesilecek çıktı yok, iki durumda da `context_too_long`."""
+    import pytest
+
+    from hisar_core.errors import AppError
+    from modules.harness.services.harness import BudgetEdit
+    talk = [m for _ in range(4) for m in (HumanMessage("x" * 300), AIMessage("x" * 6000))] + [HumanMessage("soru")]
+    for step in (0, 1500):
+        with pytest.raises(AppError) as e:
+            BudgetEdit(5000, step=step).apply(list(talk), count_tokens=TOKEN_COUNTER)
+        assert e.value.code == "context_too_long"

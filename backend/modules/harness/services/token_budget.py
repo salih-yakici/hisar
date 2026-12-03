@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from functools import partial
+from math import ceil
 from typing import Any, cast
 
 from langchain_core.messages import BaseMessage, ToolMessage
@@ -25,9 +26,12 @@ TOKEN_CHARS = 3                 # karakter / token (Türkçe için temkinli)
 TOKEN_COUNTER = partial(count_tokens_approximately, chars_per_token=TOKEN_CHARS, extra_tokens_per_message=4)
 
 
-def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int) -> tuple[list[M], int]:
+def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int, step: int = 0) -> tuple[list[M], int]:
     """Bütçe aşılırsa en eski araç çıktıları yer tutucuyla değişir (en son araç çıktısı korunur; kaynak
     numaraları ajanın kaynak listesinde kalır). Girdi değişmez. Döner: (iletiler, kısaltılan sayısı).
+
+    `step` (kademe, token; BG): verilirse gereken kesme kademe katına yuvarlanır (`ceil(aşım / step) × step`), en
+    eskiden başlanarak; durum büyüdükçe kesilen küme yalnızca kademe aşılınca değişir (önek korunur). 0: sığacak kadar.
 
     Yer tutucu iletiye özgüdür (BG): tamamı `read_tool_result(ref)` ile okunur. Aynı geçişte çerçevenin bir
     düzenlemesinin (sayfa temizliği) işaretlediği ileti atlanır; tarayıcı çıktısı `PAGE_CLEARED` olur (sayfa yeniden
@@ -35,8 +39,9 @@ def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int) -> 
     tool_positions = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
     calls = tool_calls(messages)
     out, count, total = list(messages), 0, TOKEN_COUNTER(messages)
+    target = total - ceil((total - budget) / step) * step if step > 0 and total > budget else budget
     for i in tool_positions[:-1]:
-        if total <= budget:
+        if total <= target:
             break
         message = cast(ToolMessage, out[i])
         if message.response_metadata.get("context_editing", {}).get("cleared"):

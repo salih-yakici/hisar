@@ -53,8 +53,9 @@ parametreleri) uygulamadan önce sürüm sabitlenip doğrulanır.
    ya da açıkça söyle, yazmada öner-onay, uydurmama.
 2. **Kurum talimatı** (tüm asistanlara: dil, hitap).
 3. **Asistan talimatı** (görev).
-4. **Ortam**: tarih, kanal, kullanıcı (portalda), bağlantılar ve bağlantı bilgileri (site, proje).
-5. **Skill dizini**: yalnızca ad + açıklama (gövde gerekince yüklenir).
+4. **Skill dizini**: yalnızca ad + açıklama (gövde gerekince yüklenir).
+5. **Ortam**: tarih, kanal, kullanıcı (portalda), bağlantılar ve bağlantı bilgileri (site, proje). En sonda (BG):
+   istekten isteğe değişir; önündeki sabit bölümler önek önbelleğinde ortak kalır.
 
 ### 3.2 Skill deposu
 - **Biçim**: Agent Skills standardı — klasör, `SKILL.md` (ön bilgi: `name`, `description`, `version`,

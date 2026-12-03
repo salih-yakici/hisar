@@ -3,8 +3,11 @@
 1. Platform kuralları — harness talimatı (`catalog/harness/system.md`, sürümlü, modelden bağımsız)
 2. Kurum talimatı — kurumun bütün asistanlarına (varsa)
 3. Asistanın görevi — asistan talimatı + seçili skill yönergeleri
-4. Ortam — tarih, kanal, bağlı sistemler ve bilgileri, kanal kısıtları
-5. Skill'ler — seçili görev skill'lerinin dizini (ad + açıklama); gövde `read_skill` ile yüklenir (ADR-045)
+4. Skill'ler — seçili görev skill'lerinin dizini (ad + açıklama); gövde `read_skill` ile yüklenir (ADR-045)
+5. Ortam — tarih, kanal, bağlı sistemler ve bilgileri, kanal kısıtları
+
+Ortam en sonda (BG): tarih, seçilen bağlantılar ve bellek notları istekten isteğe değişir; asistan başına sabit
+Skill dizini önünde kalır ve önek önbelleğinde ortaktır.
 
 Öncelik yukarıdan aşağı: çelişkide üstteki bölüm geçerlidir. Bölümler saf metin; IO yok.
 """
@@ -167,7 +170,7 @@ def compose(harness: HarnessPrompt | None, tenant_instructions: str, assistant_p
     if tenant_instructions.strip():
         sections.append((TENANT, tenant_instructions.strip()))
     sections.append((ASSISTANT, assistant_prompt.strip()))
-    sections.append((ENVIRONMENT, environment_text(env)))
     if skills:
         sections.append((SKILLS, skills_text(skills)))
+    sections.append((ENVIRONMENT, environment_text(env)))
     return "\n\n".join(f"# {title}\n{body}" for title, body in sections)

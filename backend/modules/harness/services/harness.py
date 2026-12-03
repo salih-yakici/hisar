@@ -251,14 +251,16 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
 class BudgetEdit:
     """Bağlam bütçesi (ADR-032) çerçevenin `ContextEditingMiddleware`'i içinde (`ContextEdit`, H20 adım 4): bütçe
     aşılırsa en eski araç çıktıları (sonuncusu hariç) başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result`
-    ile okunur), **sığana kadar**; yine sığmazsa
-    `context_too_long`. Hazır `ClearToolUsesEdit` aşımda sonuncusu dışındakilerin hepsini siler (daha az bağlam);
-    bugünkü davranış bu düzenlemeyle korunur. `on_measure`: modele giden konuşmanın tahmini (token)."""
+    ile okunur), **sığana kadar** ya da `step` verilmişse kademe katı kadar (toplu kesme, BG: kesilen küme yalnızca
+    kademe aşılınca değişir, önek önbelleği korunur); yine sığmazsa `context_too_long`. Hazır `ClearToolUsesEdit`
+    `clear_at_least` yalnızca alt sınırdır, bütçeyi tutturmaz; bu düzenleme ikisini de tutar. `on_measure`: modele
+    giden konuşmanın tahmini (token)."""
     room: int
     on_measure: Callable[[int], None] = lambda used: None
+    step: int = 0
 
     def apply(self, messages: list[AnyMessage], *, count_tokens: TokenCounter) -> None:
-        convo, compacted = compact_tool_results(messages, self.room)
+        convo, compacted = compact_tool_results(messages, self.room, self.step)
         used = TOKEN_COUNTER(convo)
         if used > self.room:
             raise AppError.shared(Shared.CONTEXT_TOO_LONG, CONTEXT_TOO_LONG_MESSAGE)
@@ -269,9 +271,10 @@ class BudgetEdit:
 
 
 def context_budget(room: int, on_measure: Callable[[int], None],
-                   pages: ClearToolUsesEdit | None = None) -> ContextEditingMiddleware:
-    """`pages`: bütçeden önce eski tarayıcı sonuçlarını silen hazır düzenleme."""
-    return ContextEditingMiddleware(edits=[*([pages] if pages else []), BudgetEdit(room, on_measure)],
+                   pages: ClearToolUsesEdit | None = None, step: int = 0) -> ContextEditingMiddleware:
+    """`pages`: bütçeden önce eski tarayıcı sonuçlarını silen hazır düzenleme. `step`: toplu kesmenin kademesi
+    (`room − etkin özet eşiği`; özet katmanı yoksa 0, sığacak kadar)."""
+    return ContextEditingMiddleware(edits=[*([pages] if pages else []), BudgetEdit(room, on_measure, step)],
                                     token_counter=TOKEN_COUNTER)
 
 

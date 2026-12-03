@@ -113,11 +113,11 @@ def with_summary(history: list[BaseMessage], history_count: int, summary: str | 
 
 
 async def summary_layer(model: Any, limits: Any, tenant: Any, room: int, history_cap: int | None
-                        ) -> SummarizationMiddleware | None:
-    """Kurumun kısıtlarıyla özet ara katmanı. Eşik bütçenin `context_summary_trigger_pct`'si; özet kipinde
-    (`history_cap` verilmiş) en çok `chat_history_tokens`: geçmiş eskisi gibi o pencereyi aşmaz, düşmek yerine
-    özetlenir."""
+                        ) -> tuple[SummarizationMiddleware | None, int]:
+    """Kurumun kısıtlarıyla özet ara katmanı ve etkin eşiği (token). Eşik bütçenin `context_summary_trigger_pct`'si;
+    özet kipinde (`history_cap` verilmiş) en çok `chat_history_tokens`: geçmiş eskisi gibi o pencereyi aşmaz, düşmek
+    yerine özetlenir. Etkin eşik toplu kesmenin kademesini verir (`room − eşik`, BG)."""
     trigger = room * await limits.get(tenant, Limit.CONTEXT_SUMMARY_TRIGGER_PCT) // 100
-    return context_summary(model, min(trigger, history_cap) if history_cap is not None else trigger, room,
-                           await limits.get(tenant, Limit.CONTEXT_SUMMARY_KEEP),
-                           await limits.get(tenant, Limit.CONTEXT_SUMMARY_TOKENS))
+    threshold = min(trigger, history_cap) if history_cap is not None else trigger
+    return context_summary(model, threshold, room, await limits.get(tenant, Limit.CONTEXT_SUMMARY_KEEP),
+                           await limits.get(tenant, Limit.CONTEXT_SUMMARY_TOKENS)), threshold

@@ -36,9 +36,10 @@ Döngü: mesaj → model → (araç çağrısı → sonuç → model)* → yanı
 **Katmanlı talimat (H1, docs/19 §3.1).** `domain/prompt.py` sabit sıralı bölümler derler; çelişkide üstteki geçerli:
 `# Platform kuralları` (`catalog/harness/system.md`, sürümlü, modelden bağımsız; sürüm `metadata.context.harness`)
 → `# Kurum talimatı` (`tenant_agent_settings`, kurumun bütün asistanlarına) → `# Asistanın görevi` (asistan
-talimatı + biçim skill'leri) → `# Ortam` (tarih, hafta günü, önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma
-araçları, kanal kısıtı, ulaşılamayan sistem) → `# Skill'ler` (görev skill'lerinin dizini, ADR-045). Kodda dağınık
-platform metni yok.
+talimatı + biçim skill'leri) → `# Skill'ler` (görev skill'lerinin dizini, ADR-045) → `# Ortam` (tarih, hafta günü,
+önümüzdeki 7 gün, kanal, bağlı sistemler ve bağlantı bilgileri, onaylı yazma araçları, kanal kısıtı, ulaşılamayan
+sistem). Ortam en sonda (BG): istekten isteğe değişir; asistan başına sabit Skill dizini önünde, önek önbelleğinde
+ortak kalır. Kodda dağınık platform metni yok.
 Saat ayrı: her model çağrısının sonuna geçici sistem notu, duruma yazılmaz; önek önbelleği bozulmaz.
 
 **Araç sonucu sözleşmesi (H1, docs/19 §3.3).** Her araç sonucu modele etiketle gider: `[sonuç: N kayıt]`,
@@ -160,6 +161,9 @@ bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
 penceresinden — son soru her zaman gider, eskiler düşer (`metadata.context.history_dropped`); döngü sürerken
 eski araç çıktıları kısaltılır (en son çıktı ve kaynak numaraları kalır); yine sığmazsa `context_too_long`.
+**Toplu kesme (BG).** Özet katmanı varsa gereken kesme kademe katına yuvarlanır (`ceil(aşım / kademe) × kademe`, en
+eskiden); kademe `bütçe − etkin özet eşiği` (yeni kısıt yok). Durum büyüdükçe kesilen küme yalnızca kademe aşılınca
+değişir, istek öneki aradaki çağrılarda korunur (vLLM önek önbelleği). Özet katmanı yoksa sığacak kadar kesilir.
 **Kayıpsız araç çıktısı (BG).** Kesme yalnızca modele giden isteği değiştirir; tam çıktı koşunun grafik durumunda
 kalır. Yer tutucu iletiye özgü ve belirlenimcidir: `(önceki araç sonucu bağlam sınırı için kısaltıldı; tamamı
 read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.

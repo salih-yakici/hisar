@@ -1737,6 +1737,20 @@ async def test_without_summary_key_history_is_windowed_as_before():
     assert ctx["history_dropped"] > 0 and "summary" not in ctx
 
 
+async def test_effective_summary_threshold_is_capped_by_history_window():
+    """BG adım 5: özet katmanı etkin eşiğini de döner (toplu kesmenin kademesi `room − eşik`); özet kipinde
+    `chat_history_tokens` ile sınırlı, öteki durumlarda bütçenin yüzdesi; özet kapalıysa katman yok."""
+    from langchain_core.language_models.fake_chat_models import FakeListChatModel
+
+    from modules.harness.services.context_summary import summary_layer
+    model = FakeListChatModel(responses=[])
+    layer, threshold = await summary_layer(model, Limits(), None, 10000, 4000)
+    assert layer is not None and threshold == 4000                              # min(10000 × %70, 4000)
+    assert (await summary_layer(model, Limits(), None, 10000, 12000))[1] == 7000
+    assert (await summary_layer(model, Limits(), None, 10000, None))[1] == 7000
+    assert (await summary_layer(model, Limits(context_summary_trigger_pct=0), None, 10000, None))[0] is None
+
+
 async def test_sub_assistants_routing_call_never_reaches_the_parents_stream():
     """Plan dışı koruma (`QUIET_SOURCES`): `routed` alt asistanın ön kararı (EVET / HAYIR) üst koşunun akışına düşse de
     kullanıcıya akmaz; üst asistanın cevabı akar."""

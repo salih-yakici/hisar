@@ -32,6 +32,16 @@ def test_sections_in_fixed_order_with_precedence():
     assert bare.startswith("# Asistanın görevi\nGörev.") and "# Kurum talimatı" not in bare   # boş katman yok
 
 
+def test_skills_index_comes_before_environment():
+    """BG adım 5: asistan başına sabit Skill dizini değişken Ortam'dan önce (önek önbelleği); dört bölümün sırası
+    aynı, Ortam en sonda."""
+    text = compose(HarnessPrompt(1, "KURALLAR"), "Resmi dil.", "Görev.", PromptEnvironment(date(2026, 1, 1), "portal"),
+                   (("jql-writing", "JQL yazımı", "Jira araması için JQL kuralları."),))
+    heads = ("# Platform kuralları", "# Kurum talimatı", "# Asistanın görevi", "# Skill'ler", "# Ortam")
+    order = [text.index(h) for h in heads]
+    assert order == sorted(order) and text.rindex("\n# ") == text.index("# Ortam") - 1
+
+
 def test_upcoming_days_cross_year_with_correct_weekdays():
     text = compose(None, "", "x", PromptEnvironment(date(2026, 12, 30), "portal"))
     assert "- Bugün: 30 Aralık 2026, Çarşamba" in text

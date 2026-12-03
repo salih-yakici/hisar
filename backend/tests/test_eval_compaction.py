@@ -152,7 +152,7 @@ async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch):
 
     assert FIXED in json.dumps(fixed, ensure_ascii=False) and "ref=c1" in json.dumps(with_ref, ensure_ascii=False)
     a, b = compaction.analyze(fixed), compaction.analyze(with_ref)
-    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 1, 0, 0)
+    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 2, 0, 0)
     assert [e for _, e in a.prefix] == [e for _, e in b.prefix] == [False, True]
 
 
