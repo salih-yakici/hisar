@@ -20,12 +20,13 @@ from modules.harness.domain import tool_result
 from modules.harness.domain.agent import AgentResult, Step
 from modules.harness.domain.run_context import RunContext
 from modules.harness.ports import TenantLimits
+from modules.harness.services.answer_checks import executed_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.harness import search_tool
 from modules.harness.services.run_result import delegate_output
 from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
-from modules.harness.services.tool_setup import SEARCH_TOOLS, ToolSetup
+from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, ToolSetup
 from modules.harness.services.toolbox import McpBinding, Toolbox
 
 log = logging.getLogger("hisar.agent")
@@ -99,7 +100,7 @@ class DelegateTool:
     slots: asyncio.Semaphore
     resuming: bool = False                      # kök kullanıcının kararıyla sürüyor
 
-    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
+    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | ToolMessage:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         caller, tenant, assistant = ctx.caller, ctx.caller.tenant_id, run.assistant
         started = time.monotonic()
@@ -108,6 +109,7 @@ class DelegateTool:
         shown = {"assistant": slug} if caller.is_embed else {"assistant": slug, "question": question[:200]}
         children: tuple[Step, ...] = ()
         error: str | None = None
+        wrote = False                               # alt asistan yazma yürüttü (YI K6)
         if slug not in self.delegates or not question:
             output, ok, error = (f"Araç başarısız: geçerli asistanlar {', '.join(self.delegates)}; soru boş olamaz",
                                  False, "failed")
@@ -152,7 +154,9 @@ class DelegateTool:
                     result.decision = sub.decision
             finally:
                 absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar üst çalıştırmaya
-            children = tuple(child.steps)
+            children, wrote = tuple(child.steps), child.executed_write
         await run.add_step(Step(step_name, shown, ok, error, children=children, **step_detail(caller, output, started)))
         log.info("agent.tool", extra={"tool": "delegate", "ok": ok})
-        return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli: kökün özeti iddia sayılmaz
+        return executed_message(rendered, tool_call_id=call_id, name=DELEGATE_TOOL) if wrote else rendered

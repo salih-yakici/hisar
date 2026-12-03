@@ -317,3 +317,65 @@ async def test_run_state_lives_in_graph_state_and_survives_approval():
     layer = HisarMiddleware(allowed=["x"], max_turns=1, on_response=lambda message: None)
     assert not {"fallback_used", "_rounds_seen"} & set(vars(layer)) and not hasattr(layer, "allow")
     assert "last_exec" not in vars(Toolbox(PORTAL, (), (), Search(), Library(), document_chars=8000))
+
+
+CLAIM = "Talebi oluşturdum."
+
+
+class FailingClient(Client):
+    async def call(self, caller, name, arguments, per_user=False):
+        self.calls.append((caller.key, name, arguments))
+        return "yetki yok", True
+
+
+def _ops_denied():
+    from modules.connections.contract import Condition, ToolRule
+
+    async def rules(self, tenant_id, slugs):
+        return [ToolRule(uuid.uuid4(), "OPS yasak", "jira", "createJiraIssue", (Condition("projectKey", "eq", "OPS"),),
+                         "deny")]
+    return rules
+
+
+@pytest.mark.parametrize("decision, client", [
+    ({"decision": "reject"}, Client),
+    ({"decision": "respond", "message": "Başlığa tarih ekle"}, Client),
+    ({"decision": "edit", "args": ARGS | {"projectKey": "OPS"}}, Client),           # düzenlenen girdide kural reddi
+    ({"decision": "approve"}, FailingClient),                                       # yürüdü ama hata (status=error)
+])
+async def test_write_claim_after_unexecuted_write_is_replaced(decision, client, monkeypatch):
+    """YI şart 1: ret, not, kural reddi ve hatayla dönen yazma yürütülmüş sayılmaz (işaretsiz): kartsız "oluşturdum"
+    kullanıcıya gitmez, dürüst metin gider."""
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    monkeypatch.setattr(Dir, "rules", _ops_denied())
+    pending, client = Pending(), client()
+    action_id = await _proposed(pending, client)
+    done = await runner(ScriptedModel(answer(CLAIM)), client=client, pending=pending).handle(
+        PORTAL, ask("Karar", hisar_action={"id": action_id, **decision}))
+    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert done.body["metadata"]["context"]["problems"] == ["fabricated_write"]
+
+
+async def test_write_claim_after_dry_run_is_replaced():
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    model = ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(CLAIM))
+    out = await runner(model).handle(PORTAL, ask(hisar_channel="eval"))
+    assert out.body["metadata"]["steps"][0]["dry_run"] is True
+    assert out.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+
+
+async def test_write_claim_after_executed_write_is_kept():
+    """Onaylı yürütme ve API otomatik onayından sonra "oluşturuldu" iddia değildir (yürütülmüş yazma işaretli)."""
+    pending, client = Pending(), Client()
+    action_id = await _proposed(pending, client)
+    done = await runner(ScriptedModel(answer("Talebiniz oluşturuldu: SCRUM-12.")), client=client, pending=pending).handle(
+        PORTAL, ask("Onaylıyorum", hisar_action={"id": action_id, "decision": "approve"}))
+    assert done.body["choices"][0]["message"]["content"] == "Talebiniz oluşturuldu: SCRUM-12."
+    assert "problems" not in done.body["metadata"]["context"]
+    auto = replace(WRITE_DEF, api_write="auto", api_auto_tools=("createJiraIssue",))
+    client = Client()
+    out = await runner(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer(CLAIM)), definition=auto,
+                       client=client).handle(API, ask())
+    assert len(client.calls) == 1 and out.body["choices"][0]["message"]["content"] == CLAIM

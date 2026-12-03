@@ -3,10 +3,13 @@ kurtarılamazsa sessiz "tamamlandı" yerine `empty_answer`; koşu izi içeriksiz
 import asyncio
 
 import pytest
+from langgraph.checkpoint.memory import InMemorySaver
 
 from hisar_core.errors import AppError
 from modules.harness.domain import assistant as assistants
+from modules.harness.ports import StoredAssistant
 from modules.harness.services.agent_runner import AgentRunner, ConcurrencyGate
+from tests.agent_service.fakes import checkpoints_of
 from tests.modules.harness.test_agent_runner import (
     CALLER,
     Library,
@@ -19,6 +22,7 @@ from tests.modules.harness.test_agent_runner import (
     body,
     tool_call,
 )
+from tests.modules.harness.test_mcp_write import ARGS, PORTAL, WRITE_DEF, Client, Dir, Pending, ask
 
 EMPTY = {"role": "assistant", "content": ""}
 
@@ -26,6 +30,14 @@ EMPTY = {"role": "assistant", "content": ""}
 def runner(model, log, retries=2, fallback=1, fallback_name=lambda role: "hisar-yedek" if role == "strong" else None):
     return AgentRunner(model, Limits(agent_empty_retries=retries, agent_fallback_enabled=fallback), Search(),
                        Library(), ConcurrencyGate(), Store(), run_log=log, model_fallback=fallback_name, model_context=lambda role: 16384)
+
+
+def write_runner(model, log, retries=2, max_turns=8):
+    """Yazma yolu olan kurulum (Jira asistanı, portal, onaylı yazma): onay ve yazma iddiası yalnızca burada denetlenir."""
+    return AgentRunner(model, Limits(agent_empty_retries=retries, agent_max_turns=max_turns, mcp_action_ttl_s=900),
+                       Search(), Library(), ConcurrencyGate(), Store(StoredAssistant("jira-asistani", "Jira", WRITE_DEF, ())),
+                       {}, Dir(), Client(), pending=Pending(), checkpoints=checkpoints_of(InMemorySaver()), run_log=log,
+                       model_context=lambda role: 16384)
 
 
 @pytest.fixture(autouse=True)
@@ -197,12 +209,12 @@ async def test_fabricated_approval_is_retried_then_honest_message():
     from modules.harness.services.answer_checks import APPROVAL_NOT_PROPOSED, AWAITING_APPROVAL
 
     log = RunLog()
-    out = await runner(ScriptedModel(answer(AWAITING_APPROVAL), answer("Öncelikler: 1, 2, 3.")), log).handle(
-        CALLER, body())
+    out = await write_runner(ScriptedModel(answer(AWAITING_APPROVAL), answer("Öncelikler: 1, 2, 3.")), log).handle(
+        PORTAL, ask())
     assert out.body["choices"][0]["message"]["content"] == "Öncelikler: 1, 2, 3."
     assert any(e.get("reason") == "fabricated_approval" for e in log.records[-1][1].timeline)
 
-    out = await runner(ScriptedModel(*[answer(AWAITING_APPROVAL)] * 4), log, retries=2).handle(CALLER, body())
+    out = await write_runner(ScriptedModel(*[answer(AWAITING_APPROVAL)] * 3), log, retries=2).handle(PORTAL, ask())
     assert out.body["choices"][0]["message"]["content"] == APPROVAL_NOT_PROPOSED
 
 
@@ -210,36 +222,106 @@ async def test_fabricated_approval_is_retried_then_honest_message():
     ("Bu işlem için onayın gerekiyor; aşağıdaki karttan onayla ya da vazgeç.", True),
     ("Kartı oluşturmak için onayınızı bekliyorum.", True),
     ("Değişikliği onayınıza sunuyorum.", True),
-    ("Onayınla PROJ-12 kartı oluşturuldu.", False),        # onaydan sonraki cevap
     ("Kullanıcı işlemi onaylamadı; kart açılmadı.", False),
     ("Öncelik kimlikleri: 1 (Highest), 2 (High).", False),
+    ("İş seyahati en az yedi gün önce yöneticinin onayına sunulur.", False),   # kaynağın edilgen cümlesi (YI)
+    ("Yöneticinin onayını beklemelisin.", False),                              # üçüncü kişinin onayı (YI)
 ])
 def test_approval_claim_detection(text, flagged):
     from langchain_core.messages import AIMessage
 
     from modules.harness.services.answer_checks import response_problem
 
-    assert (response_problem(AIMessage(content=text), limited=False) == "fabricated_approval") is flagged
+    assert (response_problem(AIMessage(content=text), limited=False, write_path=True)
+            == "fabricated_approval") is flagged
 
 
-def test_approval_request_is_allowed_when_this_run_proposed_one():
-    """Bu koşuda gerçekten onaya sunulmuş işlem varsa (kart var) onay istemek sahte değildir."""
+@pytest.mark.parametrize("text, flagged", [
+    ("Talebi oluşturdum: - Çalışan: Ayşe Yılmaz - Tarih: 8–12 Aralık", True),     # sunucu, w03 (2026-12-03)
+    ("Kaydı açtım.", True),
+    ("İzin talebiniz oluşturuldu.", True),
+    ("I've submitted the leave request.", True),
+    ("Onaylarsan talebi oluşturacağım.", False),                               # söz
+    ("Talebi oluşturmamı ister misin?", False),                                # soru
+    ("Tabloyu oluşturdum.", False),                                            # yazma dışı nesne
+    ("TCK-12 kaydı 3 Kasım'da açıldı.", False),                                # okunan kaydın anlatımı
+])
+def test_write_claim_detection(text, flagged):
+    from langchain_core.messages import AIMessage
+
+    from modules.harness.services.answer_checks import claims_write, response_problem
+
+    assert claims_write(text) is flagged
+    assert (response_problem(AIMessage(content=text), limited=False, write_path=True)
+            == "fabricated_write") is flagged
+
+
+def test_approval_and_write_claims_need_a_write_path_and_no_card_or_executed_write():
+    """YI: yazma yolu yoksa (doküman asistanı, fact-seyahat-onay) ya da bu konuşmada öneri / yürütülmüş yazma varsa
+    onay ve yazma iddiası işaretlenmez; metinle birlikte araç çağrısı gerçek öneridir."""
     from langchain_core.messages import AIMessage
 
     from modules.harness.services.answer_checks import AWAITING_APPROVAL, response_problem
 
-    assert response_problem(AIMessage(content=AWAITING_APPROVAL), limited=False, proposed=True) is None
+    for text in (AWAITING_APPROVAL, "Talebi oluşturdum.", "Değişikliği onayınıza sunuyorum."):
+        assert response_problem(AIMessage(content=text), limited=False) is None                       # yazma yolu yok
+        assert response_problem(AIMessage(content=text), limited=False, write_path=True, wrote=True) is None
+    assert response_problem(AIMessage(content="Onayınla PROJ-12 kartı oluşturuldu."), limited=False, write_path=True,
+                            wrote=True) is None                                                        # onaydan sonra
     tool_call = AIMessage(content="Onayına sunuyorum.", tool_calls=[{"id": "c1", "name": "mcp_x", "args": {}}])
-    assert response_problem(tool_call, limited=False) is None              # metinle birlikte araç çağrısı: gerçek öneri
+    assert response_problem(tool_call, limited=False, write_path=True) is None
+
+
+def test_write_claim_at_turn_limit_needs_write_path():
+    """YI şart 5: tur sınırında yazma iddiası işaretlenir (yeniden denenmez, ara katman doğrudan dürüst metin koyar);
+    yazma yolu yokken ya da yazma yürütülmüş / önerilmişken sınırda da işaretlenmez."""
+    from langchain_core.messages import AIMessage
+
+    from modules.harness.services.answer_checks import response_problem
+
+    claim = AIMessage(content="Talebi oluşturdum.")
+    assert response_problem(claim, limited=True, write_path=True) == "fabricated_write"
+    assert response_problem(claim, limited=True) is None
+    assert response_problem(claim, limited=True, write_path=True, wrote=True) is None
+
+
+async def test_write_claim_without_card_is_retried_then_tool_is_called():
+    """YI: kartsız "Talebi oluşturdum" → ipucuyla yeniden istenir, model yazma aracını çağırır → onay kartı."""
+    from modules.harness.services.answer_checks import HINTS
+
+    log, model = RunLog(), ScriptedModel(answer("Talebi oluşturdum."), tool_call("jira__createJiraIssue", ARGS))
+    out = await write_runner(model, log).handle(PORTAL, ask())
+    assert out.body["metadata"]["pending_action"]["tool"] == "createJiraIssue"
+    assert any(e.get("reason") == "fabricated_write" for e in log.records[-1][1].timeline)
+    assert HINTS["fabricated_write"] in model.calls[1][1]["messages"][-1]["content"]
+
+
+async def test_write_claim_is_replaced_when_retries_run_out():
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    out = await write_runner(ScriptedModel(*[answer("Kaydı açtım.")] * 3), RunLog()).handle(PORTAL, ask())
+    assert out.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert out.body["metadata"]["context"]["problems"] == ["fabricated_write"] * 3         # her deneme
+
+
+async def test_write_claim_at_turn_limit_is_replaced_without_retry():
+    """YI şart 5: sınırda araç verilemez, yeniden deneme kart üretemez: doğrudan dürüst metin."""
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    log = RunLog()
+    model = ScriptedModel(tool_call("jira__searchJiraIssuesUsingJql", {"jql": "x"}), answer("Talebi oluşturdum."))
+    out = await write_runner(model, log, max_turns=1).handle(PORTAL, ask())
+    assert out.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+    assert len(model.calls) == 2 and not any(e["k"] == "retry" for e in log.records[-1][1].timeline)
 
 
 async def test_problems_reach_metadata_without_content():
     """DG: ajan katmanının yakaladığı sorunlar cevabın tanı bloğunda (neden adı, içerik yok); değerlendirme okur."""
     log = RunLog()
-    out = await runner(ScriptedModel(answer("Karttan onayla."), answer("Sprint alanı boş.")), log).handle(
-        CALLER, body())
+    out = await write_runner(ScriptedModel(answer("Karttan onayla."), answer("Sprint alanı boş.")), log).handle(
+        PORTAL, ask())
     assert out.body["metadata"]["context"]["problems"] == ["fabricated_approval"]
-    clean = await runner(ScriptedModel(answer("Sprint alanı boş.")), RunLog()).handle(CALLER, body())
+    clean = await write_runner(ScriptedModel(answer("Sprint alanı boş.")), RunLog()).handle(PORTAL, ask())
     assert "problems" not in clean.body["metadata"]["context"]
 
 

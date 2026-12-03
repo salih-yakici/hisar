@@ -78,6 +78,7 @@ class AgentResult:
     attachments_truncated: bool = False      # ekli dosya metni bağlama sığmadı, kırpıldı (ADR-038)
     pending_action: ProposedAction | None = None   # onay bekleyen yazma (ADR-040), koşu başına en çok bir
     decision: ActionDecision | None = None         # bu turda uygulanan onay / ret
+    executed_write: bool = False                   # koşu ya da alt koşuları bir yazmayı yürüttü (YI K6); iç alan
     files: list[Any] = field(default_factory=list[Any])      # sandbox'ta üretilip teslim edilen dosyalar (ADR-042)
     sandbox: str | None = None                     # kullanıldıysa yalıtım: gvisor | runc-dev
     # Kayıt kipi (ADR-047, yalnızca portal sohbet anahtarı + değerlendirme): okunan bağlı sistem yanıtları

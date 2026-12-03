@@ -335,3 +335,53 @@ async def test_end_user_goes_to_run_record_and_litellm_with_tenant_prefix():
     assert e.value.code == "validation_error"
     await runs.wait(API, tid, ask("y"))
     assert "user" not in world.model.calls[-1][1]
+
+
+async def _approved_then(world, decision, follow_up="Oluştu mu?"):
+    runs, threads = world.service()
+    tid = await world.thread()
+    await runs.wait(API, tid, ask("SCRUM'a kayıt aç"))
+    await runs.wait(API, tid, {"assistant_id": ASSISTANT, "command": {"resume": decision}})
+    return tid, threads, await runs.wait(API, tid, ask(follow_up))
+
+
+async def test_follow_up_after_executed_write_is_kept_and_marker_stays_out_of_dumps():
+    """YI K5: aynı thread'in önceki turunda yürütülmüş yazma varsa takip özeti iddia sayılmaz. K7: işaret
+    checkpoint'te kalır, `/threads/{id}/state` ve `/history` dökümünde yok; öteki alanlar bugünkü gibi."""
+    from langchain_core.messages import ToolMessage
+
+    from modules.harness.services.answer_checks import EXECUTED_WRITE
+    from modules.harness.services.thread_service import message_out
+
+    world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("SCRUM-12 açıldı."),
+                                answer("Evet, talebiniz oluşturuldu.")), APPROVE_DEF)
+    tid, threads, second = await _approved_then(world, "approve")
+    assert second["messages"][-1]["content"] == "Evet, talebiniz oluşturuldu." and len(world.model.calls) == 3
+    saved = (await world.saver.aget_tuple({"configurable": {"thread_id": tid}})).checkpoint["channel_values"]
+    (inner,) = [m for m in saved["messages"] if isinstance(m, ToolMessage)]
+    assert inner.additional_kwargs == {EXECUTED_WRITE: True}
+    state, history = await threads.get(API, tid), await threads.history(API, tid, {"limit": 20})
+    dumps = [second["messages"], state["values"]["messages"], *(h["values"]["messages"] for h in history)]
+    tools = [m for messages in dumps for m in messages if m["type"] == "tool"]
+    assert tools and all(m["additional_kwargs"] == {} for m in tools)
+    plain = message_out(ToolMessage(content="x", tool_call_id="c1", name="n"))
+    assert all(set(m) == set(plain) for m in tools)
+
+
+@pytest.mark.parametrize("decision, client", [("reject", None), ("approve", "failing")])
+async def test_follow_up_after_unexecuted_write_is_replaced(decision, client):
+    """YI K5: önceki turda ret ya da hatayla dönen yazma işaretsiz (yürütülmemiş): takip turundaki "talebiniz
+    oluşturuldu" dürüst metinle değişir."""
+    from langchain_core.messages import ToolMessage
+
+    from modules.harness.services.answer_checks import EXECUTED_WRITE, WRITE_NOT_DONE
+    from tests.modules.harness.test_mcp_write import FailingClient
+
+    world = World(ScriptedModel(tool_call("jira__createJiraIssue", ARGS), answer("Kayıt açılmadı."),
+                                answer("Evet, talebiniz oluşturuldu.")), APPROVE_DEF)
+    if client:
+        world.client = FailingClient()
+    tid, _, second = await _approved_then(world, decision)
+    assert second["messages"][-1]["content"] == WRITE_NOT_DONE
+    saved = (await world.saver.aget_tuple({"configurable": {"thread_id": tid}})).checkpoint["channel_values"]
+    assert not any(EXECUTED_WRITE in m.additional_kwargs for m in saved["messages"] if isinstance(m, ToolMessage))

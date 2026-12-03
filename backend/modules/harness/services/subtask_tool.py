@@ -15,6 +15,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
 from pydantic import BaseModel, Field
 
@@ -27,11 +28,13 @@ from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.subtask import (
     GENERAL,
     SUB_TASK_STEP,
+    SUB_TASK_TOOL,
     SharedSessions,
     browser_write_scope,
     narrowed,
 )
 from modules.harness.ports import TenantLimits
+from modules.harness.services.answer_checks import executed_message
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.sub_run import absorb
 from modules.harness.services.tool_middleware import ApprovalScope, SubRun, ToolRun, step_detail
@@ -106,7 +109,7 @@ class SubTaskTool:
             return "Bu koşunun jeton bütçesi doldu; elindekilerle cevap ver."
         return None
 
-    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str:
+    async def __call__(self, args: dict[str, Any], call_id: str = "") -> str | ToolMessage:
         ctx, run, result, approvals = self.ctx, self.run, self.run.result, self.run.approvals
         tenant, assistant, started = ctx.caller.tenant_id, run.assistant, time.monotonic()
         slug, task = str(args.get("skill", "")).strip() or GENERAL, str(args.get("task", "")).strip()[:TASK_MAX]
@@ -116,6 +119,7 @@ class SubTaskTool:
         shown = {"task": task[:200]} if not ctx.caller.is_embed else {}
         children: tuple[Step, ...] = ()
         error: str | None = None
+        wrote = False                               # alt görev yazma yürüttü (YI K6)
         refused = await self._refused(tenant)
         if refused is not None and not self.resuming:
             output, ok, error = refused, False, "failed"
@@ -166,8 +170,10 @@ class SubTaskTool:
                     result.decision = sub.decision
             finally:
                 absorb(result, child)             # harcama, kullanım ve kayıtlı okumalar köke
-            children = tuple(child.steps)
+            children, wrote = tuple(child.steps), child.executed_write
         await run.add_step(Step(step_name, shown, ok, error, children=children,
                                 **step_detail(ctx.caller, output, started)))
         log.info("agent.tool", extra={"tool": "sub_task", "ok": ok})
-        return tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        rendered = tool_result.render(tool_result.classify(output, failed=not ok), output, None)
+        # Yazma yürütüldüyse (hata / zaman aşımıyla bitse de) kökün iletisi işaretli: kökün özeti iddia sayılmaz
+        return executed_message(rendered, tool_call_id=call_id, name=SUB_TASK_TOOL) if wrote else rendered

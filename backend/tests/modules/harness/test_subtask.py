@@ -243,3 +243,53 @@ async def test_record_mode_returns_subtask_live_reads():
     out = await runner.handle(PORTAL, eval_ask("Kaç kayıt?", hisar_channel="eval", hisar_record=True))
     (rec,) = out.body["metadata"]["recorded"]
     assert rec["tool"] == "searchJiraIssuesUsingJql" and rec["response"] == "SCRUM-12 oluşturuldu"
+
+
+def _spy_executed(monkeypatch):
+    """Kökün ara katmanının gördüğü iletiler (`executed_write` olduğu gibi çalışır, yalnızca girdisi kaydedilir)."""
+    from modules.harness.services import harness
+
+    seen: list[list] = []
+
+    def spy(messages):
+        seen.append(list(messages))
+        return original(messages)
+    original = harness.executed_write
+    monkeypatch.setattr(harness, "executed_write", spy)
+    return seen
+
+
+async def _subtask_decided(decision, *after):
+    model = ScriptedModel(tool_call("sub_task", {"skill": "kayit", "task": "Aç"}), tool_call("jira__createJiraIssue", ARGS),
+                          *after)
+    runner = _runner(model, ORCH, (skill(),))
+    first = await runner.handle(PORTAL, ask(), run_id=uuid.uuid4())
+    action = first.body["metadata"]["pending_action"]["id"]
+    return await runner.handle(PORTAL, ask("Karar", hisar_action={"id": action, "decision": decision}))
+
+
+async def test_root_summary_after_executed_write_in_subtask_is_kept(monkeypatch):
+    """YI K6: alt görevde onaylı yürütme köke taşınır; kökün `sub_task` iletisi işaretli, "Kaydı açtım" iddia değil."""
+    from modules.harness.services.answer_checks import EXECUTED_WRITE
+
+    seen = _spy_executed(monkeypatch)
+    done = await _subtask_decided("approve", tool_call("SubTaskResult", RESULT), answer("Kaydı açtım."))
+    assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım."
+    assert "problems" not in done.body["metadata"]["context"]
+    marked = [m for m in seen[-1] if getattr(m, "name", None) == "sub_task"]
+    assert marked and marked[-1].additional_kwargs == {EXECUTED_WRITE: True}
+
+
+async def test_root_summary_after_executed_write_and_subtask_error_is_kept():
+    """Denetmen önerisi 3: alt görev yazmayı yürütüp sonra hatayla biterse de kökün iletisi işaretli."""
+    done = await _subtask_decided("approve", answer(""), answer("Kaydı açtım."))
+    assert done.body["metadata"]["steps"][-1]["error"] == "failed"
+    assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım."
+
+
+async def test_root_write_claim_after_rejected_subtask_write_is_replaced():
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    done = await _subtask_decided("reject", tool_call("SubTaskResult", RESULT | {"summary": "Açılmadı"}),
+                                  answer("Talebi oluşturdum."))
+    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE

@@ -27,6 +27,7 @@ from modules.harness.domain.four_eyes import ActionStatus
 from modules.harness.domain.policy import auto_approved, task_auto
 from modules.harness.domain.run_context import RunContext
 from modules.harness.domain.tasks import AUTONOMOUS, write_digest
+from modules.harness.services.answer_checks import EXECUTED_WRITE
 from modules.harness.services.context_summary import SUMMARY_SOURCE
 from modules.harness.services.long_memory import NOT_ALLOWED, PROPOSE_MEMORY, REMEMBER_USER
 from modules.harness.services.tool_middleware import (
@@ -115,6 +116,11 @@ class WriteGate(AgentMiddleware):
                 request = request.override(tool_call={**request.tool_call, "args": edited})
         response = await handler(request.override(tool=self._confirmed(request.tool_call["name"])))
         await self._settle(response, ctx, auto_write, action_id)
+        if isinstance(response, ToolMessage) and response.status != "error":
+            # Yürütülmüş yazmanın tek satırı (YI): ret, not, kural reddi, kuru çalıştırma buraya varmaz, işaretsiz
+            run.result.executed_write = True
+            return response.model_copy(update={"additional_kwargs": {**response.additional_kwargs,
+                                                                     EXECUTED_WRITE: True}})
         return response
 
     async def _card_tool(self, request: ToolCallRequest, handler: Handler) -> Any:

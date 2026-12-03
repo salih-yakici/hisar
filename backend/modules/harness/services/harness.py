@@ -33,7 +33,7 @@ from langchain.agents.middleware import (
 )
 from langchain.agents.middleware.context_editing import TokenCounter
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage
+from langchain_core.messages import AIMessage, AnyMessage, BaseMessage, HumanMessage, ToolMessage
 from langchain_core.tools import BaseTool, InjectedToolCallId, StructuredTool
 from langgraph.runtime import Runtime
 from langgraph.types import Command, Overwrite
@@ -43,7 +43,14 @@ from hisar_core.errors import AppError, Shared
 from hisar_core.json_values import as_object, is_object
 from modules.harness.domain.context import CONTEXT_TOO_LONG_MESSAGE
 from modules.harness.domain.prompt import time_note
-from modules.harness.services.answer_checks import HINT_NOTE, HINTS, HONEST, produced_file, response_problem
+from modules.harness.services.answer_checks import (
+    HINT_NOTE,
+    HINTS,
+    HONEST,
+    executed_write,
+    produced_file,
+    response_problem,
+)
 from modules.harness.services.gateway_model import INJECTED_PREFIX
 from modules.harness.services.token_budget import TOKEN_COUNTER, compact_tool_results
 
@@ -90,12 +97,13 @@ class _SubTaskArgs(BaseModel):
     tool_call_id: Annotated[str, InjectedToolCallId]
 
 
-def delegate_tool(schema: dict[str, Any], run: Callable[[dict[str, Any], str], Awaitable[str]], *,
+def delegate_tool(schema: dict[str, Any], run: Callable[[dict[str, Any], str], Awaitable[str | ToolMessage]], *,
                   subtask: bool = False) -> BaseTool:
-    """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`)."""
+    """`ask_assistant` (ADR-047), `sub_task` (AM3): şema aynen modele, çağrı kimliği enjekte (`InjectedToolCallId`).
+    Alt koşu yazma yürüttüyse sonuç işaretli araç iletisidir (`executed_message`, YI K6); çerçeve aynen geçirir."""
     fn = schema["function"]
 
-    async def _call(tool_call_id: str, **args: Any) -> str:
+    async def _call(tool_call_id: str, **args: Any) -> str | ToolMessage:
         return await run(args, tool_call_id)
 
     return StructuredTool(name=fn["name"], description=fn.get("description") or "",
@@ -139,16 +147,18 @@ class HisarMiddleware(AgentMiddleware):
     def __init__(self, *, allowed: Sequence[str], max_turns: int,
                  on_response: Callable[[AIMessage], None], retries: int = 0, fallback: Any = None,
                  on_event: Callable[[str, dict[str, Any]], None] = lambda kind, data: None,
-                 proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None) -> None:
+                 proposed: Callable[[], bool] = lambda: False, now: Callable[[], datetime] | None = None,
+                 write_tools: Sequence[str] = ()) -> None:
         """`retries`: kullanılamaz cevapta aynı turun yeniden istenme sayısı; `fallback`: yedek model (yoksa
         denenmez); `on_event`: koşu izi için içeriksiz olaylar (model turu, yeniden deneme, yedek); `proposed`: bu
         koşuda onaya sunulmuş yazma işlemi var mı (varsa onay istemek sahte değil); `now`: verilirse her model
-        çağrısına saat notu eklenir, duruma yazılmaz."""
+        çağrısına saat notu eklenir, duruma yazılmaz; `write_tools`: koşunun yazma araçları — boşsa yazma yolu yok,
+        onay ve yazma iddiası denetlenmez (YI)."""
         super().__init__()
         self._allowed, self._max_turns = frozenset(allowed), max_turns
         self._on_response = on_response
         self._retries, self._fallback, self._on_event = retries, fallback, on_event
-        self._proposed, self._now = proposed, now
+        self._proposed, self._now, self._write_path = proposed, now, bool(write_tools)
 
     async def abefore_agent(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         """Yeni girdiyle başlayan koşu (onaydan devam ve kurtarma bu düğümden geçmez): durum sıfırdan."""
@@ -189,6 +199,8 @@ class HisarMiddleware(AgentMiddleware):
                 if last is not None and last.tool_calls and not limited:
                     seen = rounds + 1
                 break
+            if limited and problem == "fabricated_write":
+                break                                     # sınırda araç yok: yeniden deneme kart üretemez (YI)
             if attempt < self._retries:
                 attempt += 1
                 self._on_event("retry", {"reason": problem})
@@ -211,7 +223,8 @@ class HisarMiddleware(AgentMiddleware):
                 self._on_response(message)            # yeniden denemelerin token'ı da sayılır
         usage = (last.usage_metadata or {}) if last is not None else {}
         problem = response_problem(last, limited=limited, file_made=produced_file(request.messages),
-                                   proposed=self._proposed())
+                                   write_path=self._write_path,
+                                   wrote=self._write_path and (self._proposed() or executed_write(request.messages)))
         self._on_event("model", {"ms": int((time.monotonic() - started) * 1000),
                                  "tokens": int(usage.get("total_tokens") or 0), "fallback": fallback_used,
                                  "tools": len(last.tool_calls) if last is not None else 0,
@@ -224,7 +237,7 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
     out: list[BaseMessage] = []
     for message in result:
         if isinstance(message, AIMessage) and problem in HONEST and message is last:
-            # denemeler tükendi: sahte bağlantı / sahte onay isteği kullanıcıya gitmez, dürüst ileti gider
+            # denemeler tükendi: sahte bağlantı / onay isteği / yazma iddiası kullanıcıya gitmez, dürüst ileti gider
             message = AIMessage(content=HONEST[problem], usage_metadata=message.usage_metadata)
         elif isinstance(message, AIMessage) and (limited and message.tool_calls or message.invalid_tool_calls):
             # sınırda araç istese de cevap sayılır; geçersiz çağrı yürütülmez

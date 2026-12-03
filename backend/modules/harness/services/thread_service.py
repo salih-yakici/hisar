@@ -21,6 +21,7 @@ from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.run import key_ref
 from modules.harness.domain.run_trail import RUN_KEY, SEALED_KEY
 from modules.harness.ports import RunStore, TenantLimits
+from modules.harness.services.answer_checks import EXECUTED_WRITE
 
 Checkpoints = Callable[[UUID], Awaitable[Any]]       # kiracı → LangGraph checkpointer (ADR-064)
 STATUSES = ("idle", "busy", "interrupted", "error")
@@ -34,8 +35,13 @@ _HISTORY_KEYS = {"limit", "before", "metadata"}
 
 
 def message_out(m: Any) -> dict[str, Any]:
-    """LangChain iletisi → LangGraph sunucusunun dökümü (K11); iç pay ve kullanım çıkar."""
-    return m.model_dump(exclude=_HIDDEN) if hasattr(m, "model_dump") else dict(m)
+    """LangChain iletisi → LangGraph sunucusunun dökümü (K11); iç pay, kullanım ve iç yürütülmüş yazma işareti (YI
+    K7) çıkar; alan listesi değişmez."""
+    out: dict[str, Any] = m.model_dump(exclude=_HIDDEN) if hasattr(m, "model_dump") else dict(m)
+    kwargs = out.get("additional_kwargs")
+    if is_object(kwargs) and EXECUTED_WRITE in kwargs:
+        out["additional_kwargs"] = {k: v for k, v in kwargs.items() if k != EXECUTED_WRITE}
+    return out
 
 
 def thread_out(t: Thread, status: str = "idle", values: dict[str, Any] | None = None,

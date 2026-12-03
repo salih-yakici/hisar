@@ -2,6 +2,7 @@
 döngü yok; aynı turda birden çok alt asistan (kurumun kapısından yer almaz, ADR-087)."""
 import asyncio
 import json
+from dataclasses import replace
 
 from langgraph.checkpoint.memory import InMemorySaver
 
@@ -261,3 +262,48 @@ async def test_delegates_and_subtasks_share_one_slot_per_run():
     assert sorted(s["tool"] for s in steps) == ["assistant:okuyucu", "assistant:okuyucu", "sub_task:general"]
     assert all(s["ok"] for s in steps)
     assert model.peak == 1                                                # iki araç ayrı semaforla 2 olurdu
+
+
+BOSS_WRITES = replace(BOSS, mcp=("jira",), mcp_write=True)        # yazma yolu olan kök (YI K6)
+
+
+async def _delegate_decided(decision, *after):
+    store = VersionedStore({("yonetici", None): StoredAssistant("yonetici", "Yönetici", BOSS_WRITES, ()),
+                            ("jira-yazici", None): StoredAssistant("jira-yazici", "Jira yazıcısı", WRITER, ())})
+    pending, saver, client = Pending(), InMemorySaver(), Client()
+    card = (await _propose(store, pending, saver, client))["pending_action"]
+    return await runner(ScriptedModel(*after), store, pending, saver, client).handle(
+        PORTAL, ask("Karar", model="assistant:yonetici", hisar_action={"id": card["id"], "decision": decision}))
+
+
+async def test_root_summary_after_executed_write_in_delegate_is_kept(monkeypatch):
+    """YI K6: alt asistanda onaylı yürütme köke taşınır; kökün `ask_assistant` iletisi işaretli, özet iddia değil."""
+    from modules.harness.services.answer_checks import EXECUTED_WRITE
+    from tests.modules.harness.test_subtask import _spy_executed
+
+    seen = _spy_executed(monkeypatch)
+    done = await _delegate_decided("approve", answer("SCRUM-12 açıldı."), answer("Kaydı açtım: SCRUM-12."))
+    assert done.body["choices"][0]["message"]["content"] == "Kaydı açtım: SCRUM-12."
+    marked = [m for m in seen[-1] if getattr(m, "name", None) == "ask_assistant"]
+    assert marked and marked[-1].additional_kwargs == {EXECUTED_WRITE: True}
+
+
+async def test_root_write_claim_after_rejected_delegate_write_is_replaced():
+    from modules.harness.services.answer_checks import WRITE_NOT_DONE
+
+    done = await _delegate_decided("reject", answer("Kayıt açılmadı."), answer("Talebi oluşturdum."))
+    assert done.body["choices"][0]["message"]["content"] == WRITE_NOT_DONE
+
+
+def test_executed_write_is_carried_grandchild_to_child_to_root():
+    """`absorb`: torun → çocuk → kök aynı yoldan; yürütmesiz kardeş alt koşu işareti silmez."""
+    from modules.harness.domain.agent import AgentResult
+    from modules.harness.services.sub_run import absorb
+
+    root, child, grandchild = AgentResult(answer=""), AgentResult(answer=""), AgentResult(answer="")
+    grandchild.executed_write = True
+    absorb(child, grandchild)
+    absorb(root, child)
+    absorb(root, AgentResult(answer=""))
+    assert child.executed_write and root.executed_write
+    assert not AgentResult(answer="").executed_write
