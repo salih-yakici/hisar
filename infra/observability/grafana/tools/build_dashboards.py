@@ -197,6 +197,13 @@ def gpu():
     grid.add(timeseries("İlk token süresi p95 (TTFT)",
                      [("histogram_quantile(0.95, sum by (model_name, le) "
                        "(rate(vllm:time_to_first_token_seconds_bucket[5m])))", "{{model_name}}")], "s"), 12, 8)
+    # BG adım 2: vLLM V1 önek önbelleği sayaçları (token); ad sunucunun /metrics'inde doğrulanır (docs/08 › Panolar)
+    grid.add(timeseries("Önek önbelleği isabet oranı",
+                     [("sum by (model_name) (rate(vllm:prefix_cache_hits_total[5m])) "
+                       "/ sum by (model_name) (rate(vllm:prefix_cache_queries_total[5m]))", "{{model_name}}")],
+                     "percentunit",
+                     desc="Sorgulanan girdi token'larından önbellekten gelenlerin oranı (--enable-prefix-caching)."),
+             12, 8)
     grid.add(timeseries("Üretim hızı (token/sn)",
                      [("sum by (model_name) (rate(vllm:generation_tokens_total[5m]))", "üretim {{model_name}}"),
                       ("sum by (model_name) (rate(vllm:prompt_tokens_total[5m]))", "girdi {{model_name}}")]), 12, 8)
@@ -220,7 +227,7 @@ def gpu():
                      "percentunit"), 12, 8)
     return dashboard("hisar-gpu", "Hisar — GPU / vLLM", grid.panels,
                      desc="GPU sunucusu (hedefler: make gpu-targets): model durumu, kuyruk, KV cache, TTFT, "
-                          "GPU sağlığı.")
+                          "önek önbelleği, GPU sağlığı.")
 
 
 if __name__ == "__main__":

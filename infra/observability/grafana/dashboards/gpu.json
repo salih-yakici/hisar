@@ -1,7 +1,7 @@
 {
   "uid": "hisar-gpu",
   "title": "Hisar — GPU / vLLM",
-  "description": "GPU sunucusu (hedefler: make gpu-targets): model durumu, kuyruk, KV cache, TTFT, GPU sağlığı.",
+  "description": "GPU sunucusu (hedefler: make gpu-targets): model durumu, kuyruk, KV cache, TTFT, önek önbelleği, GPU sağlığı.",
   "tags": [
     "hisar"
   ],
@@ -398,6 +398,52 @@
     },
     {
       "type": "timeseries",
+      "title": "Önek önbelleği isabet oranı",
+      "description": "Sorgulanan girdi token'larından önbellekten gelenlerin oranı (--enable-prefix-caching).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (model_name) (rate(vllm:prefix_cache_hits_total[5m])) / sum by (model_name) (rate(vllm:prefix_cache_queries_total[5m]))",
+          "refId": "A",
+          "legendFormat": "{{model_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Üretim hızı (token/sn)",
       "description": "",
       "datasource": {
@@ -443,10 +489,10 @@
           "mode": "multi"
         }
       },
-      "id": 10,
+      "id": 11,
       "gridPos": {
-        "x": 12,
-        "y": 13,
+        "x": 0,
+        "y": 21,
         "w": 12,
         "h": 8
       }
@@ -454,11 +500,11 @@
     {
       "type": "row",
       "title": "GPU (dcgm-exporter)",
-      "id": 11,
+      "id": 12,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 29,
         "w": 24,
         "h": 1
       }
@@ -501,10 +547,10 @@
           "mode": "multi"
         }
       },
-      "id": 12,
+      "id": 13,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 30,
         "w": 8,
         "h": 8
       }
@@ -547,10 +593,10 @@
           "mode": "multi"
         }
       },
-      "id": 13,
+      "id": 14,
       "gridPos": {
         "x": 8,
-        "y": 22,
+        "y": 30,
         "w": 8,
         "h": 8
       }
@@ -602,10 +648,10 @@
           "mode": "multi"
         }
       },
-      "id": 14,
+      "id": 15,
       "gridPos": {
         "x": 16,
-        "y": 22,
+        "y": 30,
         "w": 8,
         "h": 8
       }
@@ -613,11 +659,11 @@
     {
       "type": "row",
       "title": "Makine (node-exporter)",
-      "id": 15,
+      "id": 16,
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 38,
         "w": 24,
         "h": 1
       }
@@ -660,10 +706,10 @@
           "mode": "multi"
         }
       },
-      "id": 16,
+      "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 39,
         "w": 12,
         "h": 8
       }
@@ -715,10 +761,10 @@
           "mode": "multi"
         }
       },
-      "id": 17,
+      "id": 18,
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 39,
         "w": 12,
         "h": 8
       }

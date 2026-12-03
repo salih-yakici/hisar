@@ -735,7 +735,7 @@ Grafana açılışta **Genel durum**'u gösterir. Erişim SSH tüneliyle (`ssh -
 | Ürün | Asistan koşuları (kanal, sonuç, hata kategorisi, p95, yeniden deneme / yedek / boş cevap), otonom görevler (koşu, onaysız yazma, iniş, duraklama, bütçe), DBOS kuyrukları, arama ve koruma, dış API (/v1) |
 | Sandbox | sandbox-service, denetleyici, açık sandbox, OOM, açılış süresi p95, hazır havuz, kod çalıştırma olayları, kurum pod'larının bellek/CPU'su |
 | Loglar | Servis, seviye, request_id ile arama; olaya göre hata/uyarı; Keycloak olayları |
-| GPU / vLLM | Model durumu, kuyruk, KV cache, TTFT, üretim hızı, GPU kullanım/sıcaklık/bellek, makine |
+| GPU / vLLM | Model durumu, kuyruk, KV cache, TTFT, önek önbelleği isabet oranı (`vllm:prefix_cache_hits_total` / `vllm:prefix_cache_queries_total`, model başına; ad sunucunun `/metrics`'inde doğrulanır), üretim hızı, GPU kullanım/sıcaklık/bellek, makine |
 
 ### Alarmlar
 
