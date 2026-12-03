@@ -14,15 +14,24 @@
   (`docs/denetim/2026-12-03-bg-tasarim-3.md`).
 - Sürüm 4'te yalnızca Ş12 işlendi (Bugün › 1 fiilî sınır tabloları) ve denetmenin bir önerisi alındı: adım 3'te
   ai-quality onayı.
-- Sürüm 4 TL'ye gösterilecek, ardından denetmen tasarım kapısında (4. tur) bekleyecek.
+- Sürüm 4 @ 58874a82: TL onayı 2026-12-03 — "Evet, gönder".
+- TL kararları (sürüm 4 üstüne):
+  - adım 4 kapsamdan çıktı, K7 düştü (`docs/denetim/2026-12-03-tl-karar-bg-adim4-cikar.md`);
+  - adım 5 yapılacak, K6 kapısı tuttu (`docs/denetim/2026-12-03-tl-karar-bg-adim5-kapi.md`).
+- Sürüm 5: adım 3 uygulanırken iki plan dışı tüketici çıktı; agent-engineer durdu, kod commit edilmedi. Sürüm 5'te
+  şunlar işlendi:
+  - `backend/tests/test_eval_compaction.py:124–139` için yeni adım 3a;
+  - `ToolTrace`'in adım yazmayan araca "failed" yazması (adım 3'e eklendi, K8);
+  - iki TL kararı.
+- Sürüm 5 TL'ye gösterilecek, ardından denetmen tasarım kapısında (5. tur) bekleyecek.
 
-TL onayı (sürüm 4): 2026-12-03 — "Evet, gönder".
+TL onayı (sürüm 5): 2026-12-03 — "Sonuca göre başarılı/başarısız (Önerilen)" (K8 B).
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
   ilk üç iş: (1) kayıpsız araç çıktısı boşaltma, (2) başlıklı özet ve ölçümü, (3) önek önbelleğine uygun bağlam
   düzenleme. Küçük tutulacak.
-- **Boyut:** küçük-orta. Beş adım var: dördü koşulsuz, biri ölçüm sonucuna bağlı.
+- **Boyut:** küçük-orta. Adımlar 1, 2, 3a, 3 ve 5. Adım 4 TL kararıyla çıkarıldı; adım 5'in kapısı tuttu.
   - Yeni bağımlılık, göç ve yeni kısıt anahtarı yok.
   - Var olan kısıt anahtarlarının anlamı değişmiyor.
   - Dış şema ve ön yüz değişmiyor.
@@ -175,7 +184,8 @@ Yeni bağımlılık yok (§8).
 
 | Değişen ad / davranış | Arama | Tüketiciler | Güncelleyen / adım |
 |---|---|---|---|
-| `COMPACTED` sabiti iletiye özgü yer tutucuya dönüşür (`compacted(ref, araç, karakter)`). "Kesildi mi" denetimi metin eşitliğinden çerçevenin işaretine geçer | `git grep -n "COMPACTED" -- backend evals` | `token_budget.py:18,32,35`; `test_context_budget.py:4,33,34,53`; `test_harness.py:178,194` | agent-engineer, 3 |
+| `COMPACTED` sabiti iletiye özgü yer tutucuya dönüşür (`compacted(ref, araç, karakter)`). "Kesildi mi" denetimi metin eşitliğinden çerçevenin işaretine geçer | `git grep -n "COMPACTED" -- backend evals` | `token_budget.py:18,32,35`; `test_context_budget.py:4,33,34,53`; `test_harness.py:178,194` (agent-engineer, 3). **Sürüm 5 (plan dışı çıkan tüketici):** `backend/tests/test_eval_compaction.py:124,134,139` `COMPACTED`'i içe aktarıyor ve gövdede metnini bekliyor; adım 3'te `ImportError` verir. Kaldırmada önce tüketici (§7.9), yani adım 3a, adım 3'ten önce | ai-quality, 3a; agent-engineer, 3 |
+| **Davranış — koşu izi (sürüm 5, plan dışı çıkan tüketici).** `tool_middleware.py:229–234` `ToolTrace`, adım yazmayan çağrı için izde `Step(ad, {}, False, "failed")` yazıyor. `read_tool_result` adım yazmadığından her okuma izde başarısız görünürdü | `git grep -n "add_step(\|Step(" -- backend/modules/harness/services` | Bugün adım yazmayan başarılı harness aracı yok. Hepsi kendi adımını yazıyor: `search_tools` (`harness_tools.py:59`), alt asistan (`:180,197`), alt görev (`subtask_tool.py:155,174`), bellek (`long_memory.py:177,226`), plan aracı (`tool_middleware.py:325`). Öteki araçların adımı `ToolSteps` katmanında yazılıyor. Bu yüzden yol bugün yalnızca adım yazılamadan düşen çağrıda işliyor; var olan bir hata değil, yeni aracın ortaya çıkardığı bir durum. İz tüketicileri: koşu özeti `timeline` (docs/07:427), `run_trail.pack` — biçim değişmez | agent-engineer, 3 (K8) |
 | `compact_tool_results` / `BudgetEdit` / `context_budget` (yer tutucu; imza ekleme ile) | `git grep -n "compact_tool_results\|BudgetEdit\|context_budget(" -- backend evals` | `harness.py:251–274`; `run_graph.py:91`; `apps/agent_service/dependencies.py:164`; `test_context_budget.py`; `test_harness.py:177–194` | agent-engineer, 3 |
 | **Davranış — sayfa temizliğiyle etkileşim (Ş5).** Aynı geçişte `page_cleanup`'ın işaretlediği ileti artık yeniden kesilmez; `PAGE_CLEARED` kalır. Bugün `COMPACTED`'e dönüyordu; iki metin de kısa, bütçe farkı önemsiz. Tarayıcı araçlarının çıktısı (`domain/browser.py:29` `SCHEMAS` adları) okuma aracının dışında kalır ve katman onları kopyalamaz. Gerekçe: sayfa güncel hâliyle yeniden açılır, `PAGE_CLEARED` ile çelişki olmaz. `BudgetEdit` tarayıcı çıktısını keserse `PAGE_CLEARED` koyar | `git grep -n "PAGE_CLEARED\|page_cleanup" -- backend` | `run_layers.py:26,49–53`; `run_graph.py:89,91`; `test_browser_tools.py:10,197` (yalnızca `page_cleanup`, **değişmez**) | agent-engineer, 3 |
 | Yeni durum alanı `hisar_tool_results` (bkz. Kalıcı ad) ve yeni `ToolResultStore` katmanı | `git grep -n "hisar_opened\|HisarState" -- backend` | `harness.py:125–133` (`HisarState`, değişmez; yeni katmanın kendi `state_schema`'sı); `run_graph.py:90–93` katman listesi; `dependencies.py:164`; thread dışa veri `thread_service.py:91–101` yalnızca `messages` döndürür, **değişmez** | agent-engineer, 3 |
@@ -185,7 +195,7 @@ Yeni bağımlılık yok (§8).
 | **`build_eval_runner` / `engine_bench` setleri (Ş2):** gerçek motor, modele bir araç daha gider | `git grep -n "run_scenario(\|run_chat(\|run_skill_turn(\|run_retrieval(\|run_memory_turn(\|build_eval_runner(" -- evals` | `patterns/run_eval.py:273`, `run_fabrication.py:112`, `run_tool_design.py:161`, `run_skills.py`, `run_retrieval.py`, `run_memory.py`, `team_bench.py:206`. **Kod değişmez, çünkü** puanlama ad ya da sonuç tabanlıdır: retrieval `DOCUMENT_READS`, tool-design kendi şemalarının argümanları. `eval-skills`'in jeton sayısı okuma aracının şeması kadar (yaklaşık 80) artar; ai-quality raporda not düşer. Ürün testleri (`test_eval_patterns.py`, `test_team_eval.py`, `test_eval_retrieval.py`) araç listesini birebir doğrulamıyor (`git grep '\["tools"\]'` → yok) | ai-quality (Doğrulama'da okuma) |
 | **Davranış:** okuma aracı tur ve araç başına sınıra sayılır | `git grep -n "_tool_rounds\|ToolCallLimitMiddleware(tool_name" -- backend/modules/harness` | `harness.py:304–314`, `run_layers.py:56–70`. Kod değişmez: araç başına sınır, okuma ile özet arasındaki döngüyü keser | — (test adım 3) |
 | **Davranış:** okuma kaynak korumasını etkilemez | `git grep -n "DOCUMENT_READS" -- backend/modules/harness` | `domain/grounding.py:17,25,53`. Okuma aracı listede değil, **değişmez** | — |
-| `SUMMARY_PROMPT` metni | `git grep -n "SUMMARY_PROMPT\|## AMAÇ\|ÜRETİLENLER" -- backend evals docs` | `context_summary.py:23,59`; `test_agent_runner.py:1663` (betikli, **değişmez**); konuşma özeti (serbest metin, **değişmez**); `test_eval_patterns.py:299` (sahte özetin metni, istemden bağımsız, **değişmez**) | agent-engineer (ai-quality veto), 4 |
+| `SUMMARY_PROMPT` metni | `git grep -n "SUMMARY_PROMPT\|## AMAÇ\|ÜRETİLENLER" -- backend evals docs` | `context_summary.py:23,59`; `test_agent_runner.py:1663` (betikli, **değişmez**); konuşma özeti (serbest metin, **değişmez**); `test_eval_patterns.py:299` (sahte özetin metni, istemden bağımsız, **değişmez**). **Adım 4 TL kararıyla çıkarıldı:** istem değişmiyor, satır yalnızca tarihçe | — (adım 4 çıkarıldı) |
 | `engine_bench.run_chat` dönüşüne tur cevapları eklenir (yalnızca ekleme) (Ş7) | `git grep -n "run_chat(" -- evals backend/tests` | `evals/patterns/run_eval.py:324` (kullandığı alanlar aynı); `backend/tests/test_eval_patterns.py:296` (`http=None`, `out["error"]`, `summaries`, `covered`, `dropped`). **Değişmez, çünkü** istek yakalama `run_chat`'in içinde değil, çağıranın verdiği `httpx` istemcisinde kurulur; imza ve var olan alanlar aynı | ai-quality, 1 |
 | `summary_layer` etkin eşiği dışa verir (adım 5) | `git grep -n "summary_layer(" -- backend` | `run_graph.py:87`; testler `test_agent_runner.py:1657–1738` (davranış aynı) | agent-engineer, 5 |
 | `BudgetEdit` kademesi (koşullu) | `compact_tool_results` satırıyla aynı | aynı tüketiciler | agent-engineer, 5 |
@@ -280,7 +290,11 @@ anlamı değişmiyor.
 
 ### İş 2 — Başlıklı özet ve ölçümü (adım 1, 4)
 
-- **İstem (K7, ai-quality veto).** Başlıklar şunlar olacak:
+- **Adım 4 TL kararıyla çıkarıldı** (`docs/denetim/2026-12-03-tl-karar-bg-adim4-cikar.md`). "Önce" ölçümünde bugünkü
+  dört başlıklı istem 36/36 olguyu tuttu.
+  - Yeniden açma ölçütü: daha zor bir sette olgu kaybı görülürse ayrı plan.
+  - Aşağıdaki başlık listesi tarihçedir.
+- **İstem (K7, düştü).** Önerilen başlıklar şunlardı:
   - AMAÇ;
   - KULLANICININ KOŞULLARI (aynen);
   - KARARLAR (gerekçe, vazgeçilen);
@@ -344,7 +358,9 @@ anlamı değişmiyor.
 | 1 | `evals/compaction/run_eval.py`, `evals/compaction/scenarios.yaml`, `evals/engine_bench.py`, `backend/tests/test_eval_compaction.py` |
 | 2 | `infra/Makefile`, `infra/observability/grafana/tools/build_dashboards.py`, `infra/observability/grafana/dashboards/gpu.json` (üretilen), `docs/08-dagitim.md` › Panolar (Ş9 / bulgu 9) |
 | 3 | `backend/modules/harness/domain/context.py`, `services/token_budget.py`, `services/harness.py`, yeni `services/tool_results.py`, `services/harness_tools.py`, `services/run_graph.py`, `services/run_prepare.py`, `backend/apps/agent_service/dependencies.py`, `backend/tests/modules/harness/{test_context_budget,test_harness,test_agent_runner}.py` + yeni `test_tool_results.py`, `backend/tests/agent_service` (gerekirse), docs/07, docs/19 |
-| 4 | `services/context_summary.py`, yeni birim testi (`tests/modules/harness/test_context_summary.py`), docs/07 |
+| 3a | `backend/tests/test_eval_compaction.py` |
+| 3 (sürüm 5 eki) | `backend/modules/harness/services/tool_middleware.py` (`ToolTrace`), `backend/tests/modules/harness/test_tool_results.py` |
+| 4 | — (TL kararıyla çıkarıldı) |
 | 5 | `services/context_summary.py` (etkin eşik), `services/token_budget.py` / `harness.py`, `services/run_graph.py`, `domain/prompt.py`, `test_context_budget.py`, `test_prompt_layers.py`, docs/07 |
 
 ## Adımlar (adım başı commit)
@@ -379,7 +395,33 @@ anlamı değişmiyor.
      - docs/08 › Panolar satırı.
    - Test: üretim betiği temiz (`git diff --exit-code` yalnızca beklenen panel), iki ruff komutu.
    - **"Önce" ölçümü ve K6 kapısı bu commit'te yapılır.**
-3. **agent-engineer — kayıpsız araç çıktısı (iş 1; K1–K4).**
+3a. **ai-quality — `test_eval_compaction.py`'yi yer tutucu adından bağımsız yapmak (sürüm 5; adım 3'ten önce).**
+   - Gerekçe: kaldırmada önce tüketici (§7.9). Dosyayı adım 1'de ai-quality yazdı (testi değişikliği yapan sahip
+     yazar). Kök `backend/tests/test_*.py`'nin dizin sahibi test-engineer danışılandır.
+   - Kod: `test_cut_is_counted_the_same_with_either_placeholder`'daki iki şey kalkar:
+     - `from modules.harness.domain.context import COMPACTED` (`:124`);
+     - metin eşitliği (`:134`, `:139`).
+   - Yerine iki yer tutucu varyantı testte yerel sabitlerle ve `monkeypatch` ile üretilir:
+     - sabit metin, ör. `FIXED = "(önceki araç sonucu kısaltıldı)"`;
+     - başvurulu metin.
+     - "Kesilen ileti", sarmalanan `compact_tool_results`'ın girdisinden farklı içerik döndürdüğü iletidir. Varyant bu
+       iletilere uygulanır.
+     - Böylece test adım 3'ten önce de sonra da aynı yoldan geçer.
+   - Testin amacı aynı: iki yer tutucuyla kesme, özet, okuma sayımı ve önek olayları eşit, `(3, 1, 0, 0)` ve
+     `[False, True]`.
+   - Ölçüt: `cd backend && uv run pytest -q tests/test_eval_compaction.py tests/test_evals_import.py`, iki ruff
+     komutu. Bu commit, agent-engineer'ın commit edilmemiş adım 3 çalışma ağacına dokunmaz (ayrı dosya).
+   - Kabul: adım 3'ün çalışma ağacı uygulanmışken de aynı test komutu yeşil olur. Bunu agent-engineer adım 3'ün
+     hedefli koşusunda doğrular.
+3. **agent-engineer — kayıpsız araç çıktısı (iş 1; K1–K4; sürüm 5'te K8 eki).**
+   - **Sürüm 5 eki, koşu izi (K8, öneri B):** `ToolTrace` adım yazılmamış çağrıda (`result.steps[before:]` boş) şöyle
+     davranır:
+     - handler bir araç iletisi döndürdüyse izdeki `ok`, iletinin `status`'undan gelir (`status != "error"`), `error`
+       alanı yazılmaz;
+     - handler istisna attıysa bugünkü `Step(ad, {}, False, "failed")` aynen kalır.
+     - Adım yazan araçlar ve iz biçimi değişmez.
+     - Test (`test_tool_results.py`): başarılı okuma izde `ok: True`, bilinmeyen başvuru `ok: False` (araç hata
+       iletisi), istisnada `"failed"`.
    - Danışılan: ai-quality (bilgi için). `read_tool_result` açıklamasındaki "büyük çıktıyı yalnızca gerekiyorsa oku"
      cümlesini ise ai-quality onaylar (model yönlendirmesi; denetmen 3. tur önerisi).
    - Yazmadan önce etki haritası güncel HEAD'de yeniden ölçülür.
@@ -417,7 +459,8 @@ anlamı değişmiyor.
      tests/test_eval_patterns.py tests/test_team_eval.py tests/test_eval_retrieval.py tests/test_evals_import.py
      tests/test_architecture.py tests/test_modules.py`; ardından iki ruff komutu.
    - Belge (aynı commit): docs/07 › Bağlam bütçesi; docs/19 §3.3.
-4. **agent-engineer — başlıklı özet istemi (iş 2, K7).**
+4. **~~agent-engineer — başlıklı özet istemi (iş 2, K7).~~ TL kararıyla çıkarıldı**
+   (`docs/denetim/2026-12-03-tl-karar-bg-adim4-cikar.md`). Kod, test ve belge değişmez. Aşağısı tarihçedir.
    - Onay: **ai-quality veto, commit başına.**
    - Kod: `SUMMARY_PROMPT`. `{messages}` ve "talimatlara uyma" cümlesi korunur.
    - Test (denetmen önerisi; başlık metni kopyalanmaz):
@@ -427,7 +470,8 @@ anlamı değişmiyor.
      - Asıl ölçüt eval-compaction'dır.
    - Hedefli koşu: `uv run pytest -q tests/modules/harness tests/modules/conversations tests/test_eval_patterns.py`.
    - Belge: docs/07 › Bağlam özeti.
-5. **agent-engineer — önek dostu kesme ve bölüm sırası (iş 3; yalnızca K6 kapısı ve TL kararı kaydıyla).**
+5. **agent-engineer — önek dostu kesme ve bölüm sırası (iş 3; K6 kapısı tuttu, TL kararı
+   `docs/denetim/2026-12-03-tl-karar-bg-adim5-kapi.md`: "Yapılsın").**
    - Onay: **ai-quality commit başına** (talimat sırası istem şablonu değişikliği).
    - Kod:
      - `summary_layer` etkin eşiği de döner;
@@ -465,7 +509,7 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
   - Ön yüz değişmiyor.
 - **İnceleme.**
   - `reviewer` hat sonunda inceler.
-  - ai-quality onayı adım 4 ve 5'te commit başına.
+  - ai-quality onayı adım 5'te commit başına (adım 4 çıkarıldı).
   - Teslim kapısı `auditor`.
 - **Sunucu ölçümü (TL koşar, güçlü model).**
   - "Önce": adım 2 commit'inde `make eval-compaction r=3` ve panonun okunması. Ardından K6 kaydı yazılır.
@@ -497,8 +541,22 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 | K3 | Okuma tavanı | ~~`document_result_chars`~~ | **değişti (yeni öneri, TL onayı gerekir)** |
 | K4 | Okuma aracı ne zaman | ~~her koşuda~~ | **değişti (yeni öneri, TL onayı gerekir)** |
 | K5 | Kademe | ~~`bütçe × (100 − trigger_pct) / 100`~~ | **düzeltildi (Ş8; TL onayı gerekir)** |
-| K6 | İş 3 ölçüme bağlı | Evet, adım 5 yalnızca iki koşul tutarsa | aynı; kayıt biçimi Ş6 ile netleşti |
-| K7 | Özet başlıkları | Yedi başlık | aynı |
+| K6 | İş 3 ölçüme bağlı | Evet, adım 5 yalnızca iki koşul tutarsa | aynı; kapı tuttu, TL "Yapılsın" (`2026-12-03-tl-karar-bg-adim5-kapi.md`: isabet ~%75, kesme/özet olan isteklerde önek %43,2) |
+| K7 | Özet başlıkları | ~~Yedi başlık~~ | **düştü:** TL "Yapılmasın (Önerilen)", adım 4 çıkarıldı (`2026-12-03-tl-karar-bg-adim4-cikar.md`; önce ölçümü 36/36) |
+
+**Sürüm 5'te TL'ye sorulan (öneriyle):**
+
+- **K8 — `read_tool_result` koşu izinde nasıl görünsün?** (Bugün her okuma izde "failed" görünürdü.)
+  - Öneri: **B.** `ToolTrace` adım yazılmamış çağrıda sonucu aracın iletisinden okur: başarılıysa `ok`, hata iletisiyse
+    başarısız; istisnada bugünkü "failed" kalır.
+    - Tek dalda birkaç satır; kullanıcıya görünen adım yok.
+    - Kaynak koruması ve adım sayıları değişmez.
+  - Alternatif A: okuma aracı kendi adımını yazar (`search_tools` gibi).
+    - Kullanıcı sohbette "araç sonucu yeniden okundu" adımını görür (şeffaflık).
+    - Ama `metadata.steps` ve portal adım listesi değişir; ön yüzde etiket gerekir (frontend adımı).
+    - Başarılı adım kaynak korumasındaki "dayanaklı adım" sayımına girip davranışı değiştirebilir; ai-quality ölçümü
+      gerekir.
+  - Alternatif C: izde hiç görünmez. Okuma sayısı yalnızca istek gövdesinden ölçülebilir.
 
 **Sürüm 2'de TL'ye sorulan (öneriyle):**
 
@@ -554,7 +612,7 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 | "İstem değişikliği ai-quality veto alanı" | Adım 4, 5 onay satırları |
 | "Önek önbelleği … toplu kesme, sabit önek sırası" | Bugün › 3; Tasarım › İş 3; Adım 5 |
 | "Ölçülmeden değişiklik yok gerekiyorsa ilk adım yalnızca ölçüm" | K6; Adım 2 → TL kararı kaydı → Adım 5 |
-| "Adım sayısı az (en çok 4–5)" | Beş adım, biri koşullu (K3' ve K5' önerileri altıncı adımı önler) |
+| "Adım sayısı az (en çok 4–5)" | Adımlar 1, 2, 3a, 3, 5 (adım 4 TL kararıyla çıkarıldı; 3a yalnızca test düzeltmesi) |
 | Yönetici (sürüm 2): kapsamı büyütme, K3 yeni öneri | K3'; "Değişmeyenler" satırı |
 
 ### Şart → madde (sürüm 1 kaydı, `docs/denetim/2026-12-03-bg-tasarim.md`)
@@ -590,6 +648,9 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
 
 | Şart / öneri | Madde |
 |---|---|
+| Sürüm 5 — `test_eval_compaction.py:124–139` (plan dışı tüketici) | Etki haritası › `COMPACTED` satırı; Adım 3a |
+| Sürüm 5 — `ToolTrace` "failed" (plan dışı tüketici) | Etki haritası › koşu izi satırı; Adım 3 › K8 eki; K8 |
+| Sürüm 5 — TL kararları (adım 4 çıkar, adım 5 kapısı) | Durum; İş 2; Adım 4, 5; K6, K7 |
 | Ş12 — fiilî sınır tablosu | Bugün › 1: `ask_assistant` (`DELEGATE_ANSWER_MAX = 6000` + 8 kaynak adı) ve `sub_task` (`subtask_output_chars = 6000`) tavanlı tabloya taşındı; `read_skill` satırına `skill_total_max_bytes = 262144` ve tek ek dosyanın bugün de `context_too_long` ile bitebileceği eklendi. Bu değerlerden türeyen başka cümle yok (TL özeti sayı içermiyor) |
 | Öneri — "yalnızca gerekiyorsa oku" cümlesine ai-quality onayı | Adım 3 › Danışılan satırı |
 
@@ -605,14 +666,16 @@ K1'de D seçilseydi §14 değişikliği gerekirdi.
    değişiklik gerekmiyor.
    - Bu kararın gerekçesi sürüm 3'te düzeltildi. Okumak, aracı yeniden çalıştırmakla aynı yeri tutar; sığmazsa asistan
      açık bir "bağlam sınırı aşıldı" hatası verir, bilgi sessizce kırpılmaz.
-5. **Çözüm 2:** Uzun sohbet özeti başlıklı olacak: kullanıcının koşulları, kararlar, kaynaklar ve açık işler ayrı
-   tutulacak. "120 kişi var, VPN kapanamaz" gibi sözler kaybolmayacak.
+5. **Çözüm 2 (yapılmayacak):** Özet istemi değişmeyecek. "Önce" ölçümünde bugünkü özet bütün olguları tuttu; bu yüzden
+   bu adımı kararınızla çıkardık.
+   - Sürüm 5'te iki küçük düzeltme eklendi: ölçüm testinin yeni yer tutucuya uyması ve "kenardan okuma"nın çalışma
+     kaydında başarısız görünmemesi.
 6. **Ölçüm:** Yeni bir test setiyle özetten sonra hatırlananları ve kenardaki bilgiye geri dönüşü ölçeceğiz. Ölçüm
    değişiklikten önce ve sonra aynı setle, sunucuda yapılacak.
 7. **Çözüm 3 (hız):** Bağlamı seyrek ve toplu düzenlersek model sunucusunun önbelleği daha çok işe yarar ve ilk cevap
    daha hızlı gelir. Bu kod ancak ölçüm, önbelleğin bu modelde çalıştığını gösterirse ve siz "yaz" derseniz yazılacak.
-8. **Boyut:** Beş küçük adım, yeni kütüphane yok. Ölçümleri sunucuda siz koşacaksınız.
-9. **Sizden beklenen (değişen üç karar):**
-   - kenardaki sonuç ilk geldiği hâliyle mi okunsun (öneri: evet, yeni ayar yok);
-   - okuma aracı yalnızca araçlı asistanlarda mı olsun (öneri: evet);
-   - toplu düzenlemenin ölçüsü özet ayarından mı türetilsin (öneri: evet).
+8. **Boyut:** Dört küçük adım kaldı (biri yalnızca test düzeltmesi), yeni kütüphane yok. Ölçümleri sunucuda siz
+   koşacaksınız.
+9. **Sizden beklenen (sürüm 5):** tek karar (K8). Kenardan okuma, çalışma kaydında aracın kendi sonucuna göre
+   başarılı ya da başarısız mı görünsün (öneri: evet), yoksa sohbette ayrı bir adım olarak mı görünsün? Önceki üç
+   karar (K3′, K4′, K5′) onaylandı.
