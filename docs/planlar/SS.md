@@ -3,8 +3,8 @@
 **Durum: sürüm 2 (2026-12-04). Sürüm 1 @ dd28f040 anayasa incelemesi ŞARTLI UYGUN
 (`docs/denetim/2026-12-04-ss-anayasa.md`); dört bulgu ve öneriler işlendi (sıkılaştırma; K1–K3 değişmedi), şart tablosu
 § "Şart → madde (sürüm 1 kaydı)".** TL onayı (sürüm 1): 2026-12-04 — "Yönetici, kapalı listeyle (Önerilen)" /
-"Beklemesin, teslimde doğrulansın (Önerilen)" / "Yalnız önemli olanlar (Önerilen)". TL onayı (sürüm 2): <tarih> —
-"<söz>". Dal `claude/surec` (main 561cfe74). Kod yok; anayasa, ADR ve `.claude` metin değişikliği. Metin farkı:
+"Beklemesin, teslimde doğrulansın (Önerilen)" / "Yalnız önemli olanlar (Önerilen)". TL onayı (sürüm 2): 2026-12-04 —
+"Evet, gönder (Önerilen)". Dal `claude/surec` (main 561cfe74). Kod yok; anayasa, ADR ve `.claude` metin değişikliği. Metin farkı:
 `docs/planlar/SS-anayasa.md` (taslak sürüm 2).
 
 ## Sayfa 1 — TL için (karar belgesi)
