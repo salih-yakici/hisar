@@ -5,8 +5,8 @@ sabit metin olmaz. Akışsız ve akışlı yol; sahte model ve sahte bağlı sis
 Test yalnızca akışı ölçer: senaryolu sahte model aracı yazıldığı için çağırır. Gerçek modelin boş ön aramayı görüp
 araç çağırmaması (talimat / ön arama iletisi) bu testin kapsamı dışındadır.
 
-AKK adım 3 (koruma ön kontrolü): ön arama koşunun tek doküman okumasıyken koruma devreye girecekse sabit cevaptan önce
-yönlendirici sorulur; yalnızca açık `HAYIR` modelin metnini bırakır. Yönlendirici çağrısı aynı sahte modelden geçer
+AKK adım 3 (koruma ön kontrolü): ön arama koşmuşken koruma devreye girecekse sabit cevaptan önce yönlendirici sorulur
+(BB: model kendisi aramış olsa da); yalnızca açık `HAYIR` modelin metnini bırakır. Yönlendirici çağrısı aynı sahte modelden geçer
 (kısa, araçsız gövde: `ROUTER_MAX_TOKENS`)."""
 import logging
 from dataclasses import replace
@@ -135,13 +135,51 @@ async def test_router_no_after_an_empty_prefetch_keeps_the_models_text(stream):
     assert "tools" not in router_body and REWRITE in str(router_body["messages"])
 
 
-async def test_model_search_is_a_document_intent_and_the_router_is_not_asked():
-    """(c) Model kendisi `search_documents` çağırdı (iki doküman okuması): ön kontrol yok, koruma bugünkü gibi."""
-    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer("Genellikle 14 gündür."),
-                          answer("HAYIR"))
-    out = await _runner(model, EmptySearch(), McpClient()).handle(CALLER, _body())
-    assert _routed_calls(model) == [] and len(model.calls) == 2
-    assert out.body["choices"][0]["message"]["content"] == assistants.NOT_FOUND_ANSWER
+@pytest.mark.parametrize("router_reply, kept", [("HAYIR", True), ("EVET", False), ("Bilmiyorum", False)])
+async def test_model_search_is_not_a_document_intent_and_the_router_is_asked(router_reply, kept):
+    """(c, BB) Model kendisi `search_documents` çağırdı (boş; iki doküman okuması): ön kontrol yine bir kez sorulur.
+    `HAYIR` modelin metnini bırakır; `EVET` ve anlaşılmayan cevap sabit "bulunamadı" (güvenli yön)."""
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}), answer(DRAFT), answer(router_reply))
+    out = await _runner(model, EmptySearch(), McpClient()).handle(
+        CALLER, _body(messages=[{"role": "user", "content": REWRITE}]))
+    text, meta = out.body["choices"][0]["message"]["content"], out.body["metadata"]
+    assert len(_routed_calls(model)) == 1 and len(model.calls) == 3
+    assert [s["tool"] for s in meta["steps"]] == ["search_documents", "search_documents"]
+    if kept:
+        assert text == DRAFT and "not_found" not in meta
+    else:
+        assert text == assistants.NOT_FOUND_ANSWER and meta["not_found"]["reason"] == "no_match"
+
+
+# chat-bicim-sonra biçimi (`evals/patterns/scenarios_retrieval.yaml`): tur 1 kaynaklı cevap, tur 2 biçim isteği
+FORMAT_HISTORY = [{"role": "user", "content": "Mazeret izinleri neler?"},
+                  {"role": "assistant", "content": "Mazeret izinleri: evlilikte üç gün, doğumda beş gün [1]."},
+                  {"role": "user", "content": "Bunu madde madde ve daha kısa yazar mısın?"}]
+BULLETS = "- Evlilik: 3 gün\n- Doğum: 5 gün"
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_format_request_after_a_sourced_answer_keeps_the_models_text_when_the_router_says_no(stream):
+    """(BB) Boş ön arama, model kendisi arar (boş), maddeli metni yazar, ön kontrol `HAYIR` → modelin metni; ön kontrol
+    gövdesinde önceki asistan cevabı var (cevap orada, dokümanda değil)."""
+    model = ScriptedModel(tool_call("search_documents", {"query": "mazeret izinleri"}), answer(BULLETS), answer("HAYIR"))
+    out = await _runner(model, EmptySearch(), McpClient()).handle(CALLER, _body(stream=stream, messages=FORMAT_HISTORY))
+    text, meta = await _final(out, stream)
+    assert text.strip() == BULLETS and "not_found" not in meta
+    (router_body,) = _routed_calls(model)
+    assert FORMAT_HISTORY[1]["content"] in str(router_body["messages"])
+    assert FORMAT_HISTORY[2]["content"] in str(router_body["messages"])
+
+
+async def test_router_is_asked_once_even_when_the_model_searches_twice():
+    """(BB) Koşu başına en çok bir ön kontrol: model iki kez arasa da bitişten önce bir kez sorulur."""
+    model = ScriptedModel(tool_call("search_documents", {"query": "izin"}, "c1"),
+                          tool_call("search_documents", {"query": "izin süresi"}, "c2"), answer(DRAFT), answer("HAYIR"))
+    out = await _runner(model, EmptySearch(), McpClient()).handle(
+        CALLER, _body(messages=[{"role": "user", "content": REWRITE}]))
+    assert len(_routed_calls(model)) == 1
+    assert [s["tool"] for s in out.body["metadata"]["steps"]] == ["search_documents"] * 3
+    assert out.body["choices"][0]["message"]["content"] == DRAFT
 
 
 @pytest.mark.parametrize("mode, script, decisions", [

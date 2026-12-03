@@ -139,8 +139,14 @@ def guard_state(assistant=ALWAYS, *, prefetched=True, steps=(PREFETCH,), sources
     return r
 
 
-async def test_guard_check_no_exempts_and_is_traced_with_phase():
-    r, gateway = guard_state(), Gateway("HAYIR")
+# BB: model kendisi aradıysa da (iki doküman okuması) bekçi sorulur; arama niyet kanıtı değil
+MODEL_SEARCHED = (PREFETCH, Step("search_documents", {}, True, None, empty=True))
+STEPS = pytest.mark.parametrize("steps", [(PREFETCH,), MODEL_SEARCHED], ids=["prefetch-only", "model-searched"])
+
+
+@STEPS
+async def test_guard_check_no_exempts_and_is_traced_with_phase(steps):
+    r, gateway = guard_state(steps=steps), Gateway("HAYIR")
     assert await router(gateway).needs_documents(r, ASK) is False
     (body,) = gateway.bodies
     assert body["max_tokens"] == ROUTER_MAX_TOKENS and "tools" not in body           # aynı ön karar, aynı istem
@@ -154,15 +160,15 @@ async def test_guard_check_no_exempts_and_is_traced_with_phase():
     (Gateway(delay=0.05), {"retrieval_router_timeout_s": 0}, "timeout"),
     (Gateway(error=AppError("budget_exceeded", 429, "bütçe")), {}, "error"),
 ])
-async def test_guard_check_keeps_the_guard_unless_a_clear_no(gateway, limits, reason):
-    """(b) `EVET`, anlaşılmayan, zaman aşımı, geçit hatası: koruma kalır (güvenli yön)."""
-    r = guard_state()
+@STEPS
+async def test_guard_check_keeps_the_guard_unless_a_clear_no(gateway, limits, reason, steps):
+    """(b) `EVET`, anlaşılmayan, zaman aşımı, geçit hatası: koruma kalır (güvenli yön); model kendisi aramış olsa da."""
+    r = guard_state(steps=steps)
     assert await router(gateway, **limits).needs_documents(r, ASK) is True
     assert r.result.trace[-1] == {"k": "route", "search": True, "reason": reason, "phase": "guard"}
 
 
 @pytest.mark.parametrize("r", [
-    pytest.param(guard_state(steps=(PREFETCH, Step("search_documents", {}, True, None))), id="model-searched"),  # (c)
     pytest.param(guard_state(ROUTED), id="routed"),                                                          # (d)
     pytest.param(guard_state(replace(ROUTED, retrieval=RetrievalMode.AUTO), prefetched=False), id="auto"),   # (d)
     pytest.param(guard_state(prefetched=False), id="resumed-or-recovered"),                                  # (e)

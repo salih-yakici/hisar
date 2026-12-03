@@ -4,7 +4,8 @@ cevap (`finish_answer`) aynı kararı buradan alır. Saf.
 Koruma yalnızca doküman araması ya da okuması bu koşuda koştuysa uygulanır: aramasız turda korunacak bir doküman
 iddiası yoktur (TL kararı, RM). "Koştu" adımlardan okunur; kurtarılan koşuda önceki adımlar geri yüklenir.
 `needs_documents`: cevabın dokümana dayanması gerekiyor mu (AKK). Varsayılanı yoktur; iki çağıran koşu durumundan
-açıkça geçer. Yanlışsa koruma uygulanmaz (always kipinde tek okuma ajanın ön aramasıyken ön karar `HAYIR` dediyse)."""
+açıkça geçer. Yanlışsa koruma uygulanmaz (always kipinde ön arama koşmuşken ön karar `HAYIR` dediyse; model kendisi
+aramış olsa da, BB)."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence

@@ -3,8 +3,9 @@
 aynı model, tek kelime EVET / HAYIR). Belirsizlik, zaman aşımı ve geçit hatası aramaya düşer (güvenli yön = bugünkü
 davranış). İçerik loglanmaz; kararın kendisi (`mode`, `search`, `reason`) loglanır ve koşu izine yazılır.
 
-Aynı ön karar always kipinde kaynak korumasının ön kontrolüdür (AKK, docs/07 › Kaynaksız cevap): ön arama koşunun tek
-doküman okumasıyken koruma sabit "bulunamadı" verecekse önce sorulur (`needs_documents`). İstem ve kısıtlar aynı."""
+Aynı ön karar always kipinde kaynak korumasının ön kontrolüdür (AKK, docs/07 › Kaynaksız cevap): ön arama koşmuşken
+koruma sabit "bulunamadı" verecekse, model kendisi aramış olsa da önce sorulur (`needs_documents`; modelin araması
+niyet kanıtı değil, BB). İstem ve kısıtlar aynı."""
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +21,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from modules.harness.domain.assistant import agent_id
-from modules.harness.domain.grounding import DOCUMENT_READS, ungrounded
+from modules.harness.domain.grounding import ungrounded
 from modules.harness.ports import ModelGateway, TenantLimits
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.run_layers import ROUTER_SOURCE, RunState
@@ -91,13 +92,13 @@ class RetrievalRouter:
         return decision.search
 
     async def needs_documents(self, r: RunState, messages: list[dict[str, Any]]) -> bool:
-        """Kaynak koruması ön kontrolü (AKK): cevabın dokümana dayanması gerekiyor mu. Yalnızca always kipinde, koşunun
-        tek doküman okuması ajanın ön aramasıyken (model kendisi aramadı / okumadı) ve koruma bugünkü koşullarla
-        devreye girecekken sorulur; başka her durumda çağrısız `True`. Yalnızca açık `HAYIR` muaf tutar; `EVET`, zaman
-        aşımı, hata ve anlaşılmayan cevap korumayı bırakır (güvenli yön). Ön arama onay devamı ve kurtarmada koşmaz."""
+        """Kaynak koruması ön kontrolü (AKK): cevabın dokümana dayanması gerekiyor mu. Yalnızca always kipinde, ajanın
+        ön araması koşmuşken ve koruma bugünkü koşullarla devreye girecekken sorulur; model kendisi aramış / okumuş
+        olsa da (biçim ya da yazma isteğinde de arayabilir; arama niyet kanıtı değil, BB). Başka her durumda çağrısız
+        `True`. Yalnızca açık `HAYIR` muaf tutar; `EVET`, zaman aşımı, hata ve anlaşılmayan cevap korumayı bırakır
+        (güvenli yön). Ön arama onay devamı ve kurtarmada koşmaz."""
         result = r.result
         if r.assistant.retrieval != RetrievalMode.ALWAYS or not r.prefetched \
-                or sum(step.tool in DOCUMENT_READS for step in result.steps) != 1 \
                 or not ungrounded(r.assistant, result.steps, r.toolbox.sources, attached=r.attached,
                                   decided=result.decision is not None, needs_documents=True):
             return True

@@ -83,8 +83,8 @@ selama da arıyordu. Kip asistan ayarıdır (studio `RetrievalMode`), arama arac
   ve arama aracı olan beş kök şablon (sürüm +1) `auto`'yu açıkça yazar; mevcut asistanlar değişmez, şablondan
   kurulmuş olanlar yalnızca güncelleme bildirimi görür. Şablon ölçümü (`make eval-assistant`) kipi asistanın
   yayındaki sürümünden okur (ops CLI `eval-mode`).
-  Ön arama tek doküman okumasıyken kaynak koruması sabit cevaptan önce aynı ön kararı sorar (aşağıda › Kaynaksız
-  cevap, AKK).
+  Ön arama koşmuşken kaynak koruması sabit cevaptan önce aynı ön kararı sorar; model kendisi aramış olsa da (aşağıda ›
+  Kaynaksız cevap, AKK, BB).
 - `routed` — kısa ön karar (`services/retrieval_router.py`, LangGraph "routing" deseni): aynı rolle, müşterinin
   anahtarıyla, araçsız, `temperature 0`, `ROUTER_MAX_TOKENS = 3`; girdi `ROUTER_PROMPT` (asistanın adı; asistan
   talimatı geçmez) ve son `retrieval_router_history_messages` kullanıcı / asistan iletisi (her biri son 500 karakter,
@@ -114,19 +114,20 @@ her cevap sabit metne dönüyordu). Kural tek yerde (`domain/grounding.py`): ak�
 kurtarılan koşuda geri yüklenen adımlar sayılır.
 **always kipinde ön kontrol (AKK, 2026-12-02).** Ön arama modelin kendi araması gibi adımlara yazıldığı için always
 kipinde "arama koştu" her turda doğruydu: selam, genel yazma isteği ve kullanıcının kendi metnini yeniden yazma da sabit
-"bulunamadı" alıyordu. Koruma devreye girecekken, kip `always` ise ve koşunun tek doküman okuması ajanın ön aramasıysa
-(`RunState.prefetched`; model kendisi aramadı / okumadı) sabit cevaptan önce arama kipinin ön kararı
-(`RetrievalRouter.needs_documents` → `decide`; aynı istem, aynı kısıtlar, aynı örnek) bir kez sorulur. Yalnızca açık
-`HAYIR` (`reason: "model"`) modelin metnini bırakır, `not_found` yazılmaz; `EVET`, zaman aşımı, geçit hatası ve
-anlaşılmayan cevap bugünkü sabit cevaptır (güvenli yön). Model kendisi aradıysa, kip `routed` ya da `auto` ise, onay
-devamında ve kurtarmada (ön arama koşmaz) sorulmaz. Karar `ungrounded(…, needs_documents=…)` girdisidir; akış
-(`RunState.grounded()`) ve son cevap (`finish_answer`) aynı alanı açıkça geçer (varsayılan yok). Akış değişmez: ön
-aramadan sonra metin zaten tutulur, muaf cevap `done` olayında tek parça gelir. Karar koşu izine
-(`k: "route"`, `phase: "guard"`) ve `hisar.agent` › `agent.grounding_route` loguna (`mode`, `search`, `reason`;
-içeriksiz) yazılır; ayrı ad, RM ölçümünün `agent.retrieval_route` okuyucusu karışmaz. Maliyet: yalnızca koruma devreye
-girecekken bir kısa çağrı (kurum öder). Uydurma riski: muafiyet yalnızca yönlendirici bir bilgi sorusunu yanlışlıkla
-`HAYIR` sınıflarsa uydurmayı geçirir (routed kipinde zaten kabul edilen ve ölçülen hata türü; burada model boş arama
-sonucunu da görmüştür). Ölçütü retrieval setinde always tuzak satırı, değişiklik öncesi koşuyla karşılaştırılır.
+"bulunamadı" alıyordu. Koruma devreye girecekken, kip `always` ise ve ajanın ön araması koştuysa
+(`RunState.prefetched`) sabit cevaptan önce arama kipinin ön kararı (`RetrievalRouter.needs_documents` → `decide`;
+aynı istem, aynı kısıtlar, aynı örnek) koşu başına bir kez sorulur; model kendisi aramış / okumuş olsa da (BB,
+2026-12-03). Modelin araması niyet kanıtı değildir: biçim ya da yazma isteğinde de arar (ör. kaynaklı cevaptan sonra
+"madde madde yaz"; cevap önceki asistan iletisindedir, ön karar onu görür). Yalnızca açık `HAYIR` (`reason: "model"`)
+modelin metnini bırakır, `not_found` yazılmaz; `EVET`, zaman aşımı, geçit hatası ve anlaşılmayan cevap bugünkü sabit
+cevaptır (güvenli yön). Kip `routed` ya da `auto` ise, onay devamında ve kurtarmada (ön arama koşmaz) sorulmaz.
+Karar `ungrounded(…, needs_documents=…)` girdisidir; akış (`RunState.grounded()`) ve son cevap (`finish_answer`) aynı
+alanı açıkça geçer (varsayılan yok). Akış değişmez: ön aramadan sonra metin zaten tutulur, muaf cevap `done` olayında
+tek parça gelir. Karar koşu izine (`k: "route"`, `phase: "guard"`) ve `hisar.agent` › `agent.grounding_route`
+loguna (`mode`, `search`, `reason`; içeriksiz) yazılır; ayrı ad, RM ölçümünün `agent.retrieval_route` okuyucusu
+karışmaz. Maliyet: yalnızca koruma devreye girecekken bir kısa çağrı (kurum öder). Uydurma riski: muafiyet yalnızca
+yönlendirici bir bilgi sorusunu yanlışlıkla `HAYIR` sınıflarsa uydurmayı geçirir (routed kipinde zaten kabul edilen
+ve ölçülen hata türü; burada model boş arama sonucunu da görmüştür). Ölçütü retrieval setinde always tuzak satırı, değişiklik öncesi koşuyla karşılaştırılır.
 **Akışta tutma (RM).** Doküman okuma aracı olan asistanda bu koşuda henüz arama / okuma koşmadıysa model iletisinin
 metni ileti bitene kadar (son parça `chunk_position="last"`) akıtılmaz: ileti araç çağrısıyla biterse metin hiç akmaz
 (araç öncesi söz; arama kaynaksız dönerse sabit cevap gelir), araçsız biterse tek parça akar. Arama koştuktan sonra
