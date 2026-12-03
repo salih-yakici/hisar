@@ -1,6 +1,6 @@
 # BG — Bağlam yönetimi: kayıpsız araç çıktısı, başlıklı özet ve ölçümü, önek önbelleğine uygun kesme
 
-**Durum: sürüm 6 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
+**Durum: sürüm 7 (2026-12-03). Dal `claude/bg` (main d11c0db4'ten).**
 
 - Sürüm 1 @ 07a156f6: TL onayı 2026-12-03 — "denetmene gönder" (K1–K7 önerileriyle). Denetmen kararı ŞARTLI UYGUN
   (`docs/denetim/2026-12-03-bg-tasarim.md`, commit 4e33fc49).
@@ -30,9 +30,18 @@
   - Başarısız harness aracı, aynı metinle `ToolMessage(status="error")` döner. Mekanizma çerçevenin kendisi:
     `ToolException` + `handle_tool_error`.
   - Kapsam: `read_tool_result`'ın hata dönüşleri ve bellek araçlarının adım yazmadan dönen başarısızlık yolları.
-- Sürüm 6 TL'ye gösterilecek, ardından denetmen tasarım kapısında (6. tur) bekleyecek.
+- Sürüm 6 @ ef690d7e: TL onayı 2026-12-03 — "(a) Hata işaretli ileti (Önerilen)". Denetmen 6. tur kararı ŞARTLI
+  UYGUN (`docs/denetim/2026-12-03-bg-tasarim-6.md`; tek şart Ş14).
+- **Sürüm 7:** Ş14 ve denetmenin önerisi işlendi.
+  - `WriteGate`'in adım yazmadan dönen başarısızlık yolları kural (a)'ya girdi.
+  - `status` okuyan dört satır etki haritasına eklendi.
+  - İzdeki `error` alanı sabitlendi.
+  - Bu, TL'nin K8 (a) kararının uygulamasıdır; **yeni TL sorusu yok.**
+  - Ayrıca adım yazmadan dönen bütün yollar baştan tarandı (Etki haritası › "Adım yazmadan dönen yolların tam
+    taraması").
+- Sürüm 7 TL'ye gösterilecek, ardından denetmen tasarım kapısında (7. tur) bekleyecek.
 
-TL onayı (sürüm 6): 2026-12-03 — "(a) Hata işaretli ileti (Önerilen)".
+TL onayı (sürüm 7): 2026-12-03 — "Evet, gönder (Önerilen)".
 
 - **Kaynak (TL, 2026-12-03):** Hisar harness'ı Claude Agent SDK, OpenAI Codex, AWS AgentCore, Vertex Agent Engine /
   ADK, OpenHands, opencode, deepagents ve Letta ile karşılaştırıldı; TL "plan çıkart" dedi. Kapsam yöneticinin önerdiği
@@ -193,7 +202,10 @@ Yeni bağımlılık yok (§8).
 |---|---|---|---|
 | `COMPACTED` sabiti iletiye özgü yer tutucuya dönüşür (`compacted(ref, araç, karakter)`). "Kesildi mi" denetimi metin eşitliğinden çerçevenin işaretine geçer | `git grep -n "COMPACTED" -- backend evals` | `token_budget.py:18,32,35`; `test_context_budget.py:4,33,34,53`; `test_harness.py:178,194` (agent-engineer, 3). **Sürüm 5 (plan dışı çıkan tüketici):** `backend/tests/test_eval_compaction.py:124,134,139` `COMPACTED`'i içe aktarıyor ve gövdede metnini bekliyor; adım 3'te `ImportError` verir. Kaldırmada önce tüketici (§7.9), yani adım 3a, adım 3'ten önce | ai-quality, 3a; agent-engineer, 3 |
 | **Davranış — koşu izi (sürüm 5, plan dışı çıkan tüketici).** `tool_middleware.py:229–234` `ToolTrace`, adım yazmayan çağrı için izde `Step(ad, {}, False, "failed")` yazıyor. `read_tool_result` adım yazmadığından her okuma izde başarısız görünürdü | `git grep -n "add_step(\|Step(" -- backend/modules/harness/services` ve `git grep -n "Araç başarısız\|NOT_ALLOWED" -- backend/modules/harness/services/long_memory.py` | Bugün adım yazmayan **başarılı** harness aracı yok: `search_tools` (`harness_tools.py:59`), alt asistan (`:180,197`), alt görev (`subtask_tool.py:155,174`), bellek kaydetme ve okuma (`long_memory.py:163,169,171,206,210,218`) ve plan aracı (`tool_middleware.py:325`) adımlarını kendileri yazıyor. **Sürüm 5'teki "yalnızca istisnada işler" sonucu yanlıştı (Ş13).** Bellek araçlarında adım yazmadan normal metin dönen başarısızlık yolları var: `long_memory.py:156` ("not boş olamaz"), `:160`, `:187`, `:192`, `:198`, `:216` (`NOT_ALLOWED`, `:32`) ve `:202` ("anahtar ve not gerekli"). Bunlar bugün izde `Step(ad, {}, False, "failed")` görünüyor. K8 (a) ile `status="error"` ileti dönerler ve izde `ok: False` olarak kalırlar. İz tüketicileri: koşu özeti `timeline` (docs/07:427) ve `run_trail.pack`; biçim değişmez | agent-engineer, 3 (K8) |
-| **`status="error"` iletisinin tüketicileri (Ş13)** | `git grep -n 'status="error"\|status != "error"\|status == "error"' -- backend/modules backend/apps` | Değişmez, çünkü: **modele giden metin** `gateway_model.py:127–128` yalnızca `role` / `tool_call_id` / `content` gönderiyor, `status` gitmiyor, içerik aynı. `run_layers.py:103` (tarayıcı adım sınırı) bugün de `status="error"` kuruyor, aynı desen. `answer_checks.py:106` (`_FILE_TOOLS` = `run_code`, `write_file`) ve `:117` (`EXECUTED_WRITE` işareti): bellek ve okuma araçları bu kümelerde değil, sonuç değişmez. `HisarMiddleware` (`harness.py:166–216`) `status`'a bakmıyor. `ToolSteps` (`tool_middleware.py:319–320`) harness araçlarında handler'ı aynen döndürüyor, adım yazmıyor, değişmez. Döküm: `thread_service.py:37–44` `message_out` iletiyi `model_dump` ile veriyor. `status` alanı dökümde zaten var (alan listesi aynı); yalnızca bu yollarda değeri `"error"`. Dış şema değişmez (ADR-099 değişikliği değil) | — |
+| **`status="error"` iletisinin tüketicileri (Ş13)** | `git grep -n 'status="error"\|status != "error"\|status == "error"' -- backend/modules backend/apps` | Değişmez, çünkü: **modele giden metin** `gateway_model.py:127–128` yalnızca `role` / `tool_call_id` / `content` gönderiyor, `status` gitmiyor, içerik aynı. `run_layers.py:103` (tarayıcı adım sınırı) bugün de `status="error"` kuruyor, aynı desen. `answer_checks.py:106` (`_FILE_TOOLS` = `run_code`, `write_file`) ve `:117` (`EXECUTED_WRITE` işareti): bellek ve okuma araçları bu kümelerde değil, sonuç değişmez. `HisarMiddleware` (`harness.py:166–216`) `status`'a bakmıyor. `ToolSteps` (`tool_middleware.py:319–320`) harness araçlarında handler'ı aynen döndürüyor, adım yazmıyor, değişmez. Döküm: `thread_service.py:37–44` `message_out` iletiyi `model_dump` ile veriyor. `status` alanı dökümde zaten var (alan listesi aynı); yalnızca bu yollarda değeri `"error"`. Dış şema değişmez (ADR-099 değişikliği değil). **Sürüm 7 (Ş14), aynı aramanın öteki dört satırı:** `write_gate.py:119` (`EXECUTED_WRITE` işareti), `:147` (görevin onaysız yazma sonucu), `:153` (onaylı işlemin kararı). **Değişmez, çünkü** üçü de yalnızca MCP yazma bağlamında, yürütülen yazmanın yanıtında çalışıyor: bağlam yoksa ya da yazma değilse handler'a aynen geçiliyor (`:87–88`). Kural (a)'nın değiştirdiği iletiler (bellek, okuma, `WriteGate`'in erken dönüşleri) bu satırlara hiç varmıyor; erken dönüşler `:109`, `:134`, `:138`, `:164` `_settle`'dan önce. `workflows/webhook.py:77`: farklı bir değişkenin adı, eşleşme yanlış; **değişmez** | — |
+| **Sürüm 7 (Ş14) — `WriteGate`'in adım yazmadan dönen başarısızlık yolları kural (a)'ya** | `git grep -n "tool_message(" -- backend/modules/harness` | Kural (a)'ya girenler (aynı metin, `status="error"`):<br>• `write_gate.py:134`: `PROPOSE_MEMORY` yetkisiz, `NOT_ALLOWED`.<br>• `:138`: `REMEMBER_USER` güvenilmeyen içerikten sonra onaya düşemiyor, `NOT_ALLOWED`.<br>• `:109` ve `:164`: `_await_approval`'ın metin dönüşleri. `:216` "zaten onay bekleyen bir işlem var" adım yazmıyor. Aynı dönüşte ret ve not metinleri (`:252–254`) de var; bunlar `:249`da `ok=False` adım yazıyor, izleri değişmez. Metin dalı açılmaması için (§1.1 madde 3) `:109` ve `:164`'teki bütün metin dönüşleri `tool_error_message` ile gider; işlem her durumda yapılmamıştır. Etkisi: ret ve not iletilerinin `status`'u `"error"` olur, model aynı metni görür; `answer_checks` `EXECUTED_WRITE` işareti ve `_FILE_TOOLS` kümesiyle karar verdiği için sonuç değişmez.<br>**Uygulama:** ayrı yardımcı `tool_error_message(request, metin)` (`tool_middleware.py`, `tool_message`'ın yanında). `tool_message`'a bayrak eklenmez (§4.2).<br>**Adım yazıyor, değişmez:** `tool_middleware.py:295` kurum kuralı reddi (`:291`), `:393` kayıtlı yanıt (`ToolSteps`'in içinde, adımı `ToolSteps` yazar), `write_gate.py:115` düzenlenen girdi kurala takıldı (`:262–263`), `:200` kuru çalıştırma (`:197`) | agent-engineer, 3 |
+| **Sürüm 7 — adım yazmadan dönen yolların tam taraması** (yedinci turun son olması için) | `git grep -n "tool_message(\|ToolMessage(\|ToolException" -- backend/modules/harness backend/apps/agent_service`; `git grep -n 'status="error"\|status != "error"\|status == "error"' -- backend/modules backend/apps`; `git grep -n '"failed"' -- backend/modules/harness/services`; `git grep -n "Araç başarısız\|NOT_ALLOWED" -- backend/modules/harness/services` | `ToolTrace`'in içinden geçip adım yazmadan dönebilen her yol:<br>(1) Bellek araçları: `long_memory.py:156,160,187,192,198,202,216` → kural (a), `ToolException`.<br>(2) `read_tool_result` hataları → kural (a).<br>(3) `WriteGate` `:109`, `:134`, `:138`, `:164` → kural (a), `tool_error_message`.<br>(4) ToolNode'un kendi ürettiği hata iletileri: argüman doğrulama hatası (`langgraph/prebuilt/tool_node.py:1005–1011`) ve bilinmeyen araç (`:1270–1277`). İkisi de zaten `status="error"`; bugün de izde `ok: False, "failed"`, aşağıdaki iz kuralıyla **aynı kalır, kod değişmez**. Bilinmeyen araç ayrıca `ToolSteps`te adım yazıyor (`tool_middleware.py:336`, `:367`).<br>(5) Handler istisnası → bugünkü `"failed"`.<br>`ToolTrace` dışında üretilen ve izi olmayan iletiler, **değişmez**: `run_layers.py:101–103` (`after_model`), `harness_tools.py:66` (`search_tools`, adım yazıyor), `answer_checks.py:111` (yürütülmüş yazma işareti), `gateway_model.py:174` (geçmişin dönüşümü).<br>`"failed"` geçen öteki satırlar adım yazan yollarda, **değişmez**. Başka yol bulunmadı | agent-engineer, 3 |
+| **İzdeki `error` alanı (sürüm 7, denetmen önerisi)** | `git grep -n "timeline" -- backend/modules backend/apps frontend/src` | Tüketiciler: `pg_run_log.py:51` (olduğu gibi yazıyor), `pg_run_stats.py:102` (yalnızca `retry` olayları), `RunEventOut` (`views/schemas.py:212–224`, `ok` / `error` isteğe bağlı), ön yüz `run-timeline.tsx:45–49,143` (`e.ok === false` ise hata; `e.error ?? "failed"` etiketi), `run_trail.pack` (`run_trail.py:25–30`, olduğu gibi kopyalıyor). **Karar:** `ToolTrace` adım yazılmamış ve `status="error"` olan çağrıda bugünkü gibi `ok: False, error: "failed"` yazar; başarılıda `ok: True`, `error` yok. Böylece başarısız yolların izi bugünküyle **bayt bayt aynı** kalır, değişen tek şey başarılı okumanın `ok: True` olması. Tüketicilerde kod değişmez | agent-engineer, 3 |
 | `hisar_tool` sarmalayıcısı `handle_tool_error=True` alır | `git grep -n "hisar_tool(\|ToolException\|handle_tool_error" -- backend` | Kullananlar: `run_graph.py:86,118,136`, `dependencies.py:164` ve testler (`test_harness.py:61,190,210,233`, `tests/db/test_checkpointer.py:44`). **Değişmez, çünkü** bugün hiçbir kod `ToolException` atmıyor (`git grep` → yok). Toolbox'ın `ToolError`'ı `Exception`'dan türüyor (`toolbox.py:71`), `ToolException` değil; `ToolSteps`'te yakalanmaya devam ediyor (`tool_middleware.py:341`) | agent-engineer, 3 |
 | `compact_tool_results` / `BudgetEdit` / `context_budget` (yer tutucu; imza ekleme ile) | `git grep -n "compact_tool_results\|BudgetEdit\|context_budget(" -- backend evals` | `harness.py:251–274`; `run_graph.py:91`; `apps/agent_service/dependencies.py:164`; `test_context_budget.py`; `test_harness.py:177–194` | agent-engineer, 3 |
 | **Davranış — sayfa temizliğiyle etkileşim (Ş5).** Aynı geçişte `page_cleanup`'ın işaretlediği ileti artık yeniden kesilmez; `PAGE_CLEARED` kalır. Bugün `COMPACTED`'e dönüyordu; iki metin de kısa, bütçe farkı önemsiz. Tarayıcı araçlarının çıktısı (`domain/browser.py:29` `SCHEMAS` adları) okuma aracının dışında kalır ve katman onları kopyalamaz. Gerekçe: sayfa güncel hâliyle yeniden açılır, `PAGE_CLEARED` ile çelişki olmaz. `BudgetEdit` tarayıcı çıktısını keserse `PAGE_CLEARED` koyar | `git grep -n "PAGE_CLEARED\|page_cleanup" -- backend` | `run_layers.py:26,49–53`; `run_graph.py:89,91`; `test_browser_tools.py:10,197` (yalnızca `page_cleanup`, **değişmez**) | agent-engineer, 3 |
@@ -368,7 +380,7 @@ anlamı değişmiyor.
 | 2 | `infra/Makefile`, `infra/observability/grafana/tools/build_dashboards.py`, `infra/observability/grafana/dashboards/gpu.json` (üretilen), `docs/08-dagitim.md` › Panolar (Ş9 / bulgu 9) |
 | 3 | `backend/modules/harness/domain/context.py`, `services/token_budget.py`, `services/harness.py`, yeni `services/tool_results.py`, `services/harness_tools.py`, `services/run_graph.py`, `services/run_prepare.py`, `backend/apps/agent_service/dependencies.py`, `backend/tests/modules/harness/{test_context_budget,test_harness,test_agent_runner}.py` + yeni `test_tool_results.py`, `backend/tests/agent_service` (gerekirse), docs/07, docs/19 |
 | 3a | `backend/tests/test_eval_compaction.py` |
-| 3 (sürüm 5 eki) | `backend/modules/harness/services/tool_middleware.py` (`ToolTrace`), `backend/tests/modules/harness/test_tool_results.py` |
+| 3 (sürüm 5–7 eki) | `backend/modules/harness/services/tool_middleware.py` (`ToolTrace`, `tool_error_message`), `backend/modules/harness/services/write_gate.py`, `backend/modules/harness/services/long_memory.py`, `backend/modules/harness/services/harness.py` (`hisar_tool`), `backend/tests/modules/harness/test_tool_results.py`, ilgili `test_write_gate.py` / `test_long_memory.py` |
 | 4 | — (TL kararıyla çıkarıldı) |
 | 5 | `services/context_summary.py` (etkin eşik), `services/token_budget.py` / `harness.py`, `services/run_graph.py`, `domain/prompt.py`, `test_context_budget.py`, `test_prompt_layers.py`, docs/07 |
 
@@ -442,10 +454,16 @@ anlamı değişmiyor.
        - Adım yazarak dönen başarısızlıklar (`:164`, `:170`, `:207`) dokunulmaz; izdeki adımları zaten
          `ok=False`.
      - **`ToolTrace`** (`tool_middleware.py:229`), adım yazılmamış çağrıda (`result.steps[before:]` boş):
-       - handler bir araç iletisi döndürdüyse `ok`, iletinin `status`'undan gelir (`status != "error"`), `error`
-         alanı yazılmaz;
+       - handler bir araç iletisi döndürdüyse `ok`, iletinin `status`'undan gelir (`status != "error"`);
+       - `status="error"` ise bugünkü gibi `error: "failed"` yazılır (sürüm 7; iz tüketicileri değişmez); başarılıda
+         `error` yazılmaz;
        - handler istisna attıysa bugünkü `Step(ad, {}, False, "failed")` aynen kalır.
        - Adım yazan araçlar ve iz biçimi değişmez.
+     - **`WriteGate` (sürüm 7, Ş14):** yeni yardımcı `tool_error_message(request, metin)` (`tool_middleware.py`,
+       `tool_message`'ın yanında). Aynı metni `status="error"` ile döndürür; `tool_message`'a bayrak eklenmez.
+       - Kullanıldığı yerler: `write_gate.py:134`, `:138` ve `_await_approval`'ın metin dönüşlerini ileten `:109`,
+         `:164`.
+       - Öteki `tool_message(` çağrıları adım yazıyor ve değişmez (etki haritası).
      - **Test** (`test_tool_results.py` ve `test_long_memory.py`; hangi dosyada olduğu etki haritası yeniden
        ölçülürken netleşir):
        - her bellek başarısızlık yolu (yedi satır) izde `ok: False` ve iletinin `status`'u `"error"`; modele giden
@@ -453,7 +471,16 @@ anlamı değişmiyor.
        - okumada bilinmeyen başvuru `ok: False`;
        - başarılı okuma `ok: True`;
        - handler istisnasında `"failed"`;
-       - `answer_checks` sonucu değişmez: bellek hatası yazma iddiası ya da dosya sayılmaz.
+       - `answer_checks` sonucu değişmez: bellek hatası yazma iddiası ya da dosya sayılmaz;
+       - **Sürüm 7 (Ş14), `test_write_gate.py` ya da `test_long_memory.py`:** üç `WriteGate` yolu (`PROPOSE_MEMORY`
+         yetkisiz; `REMEMBER_USER` onaya düşemiyor; "zaten onay bekleyen işlem var") izde `ok: False, error:
+         "failed"`, ileti `status="error"`, modele giden metin bugünküyle aynı;
+       - ret ve not metni dönen onay yolunda iz bugünküyle aynı (`ok=False` adım), ileti `status="error"`,
+         `executed_write` yanlış;
+       - **iz `error` alanı:** adım yazılmamış `status="error"` çağrının iz satırı bugünküyle aynı
+         (`{"k": "tool", "ok": False, "error": "failed", …}`); başarılı okumada `error` anahtarı yok;
+       - ToolNode doğrulama hatası (pydantic argümanlı harness aracına bozuk argüman) izde `ok: False, "failed"`,
+         bugünküyle aynı.
    - Danışılan: ai-quality (bilgi için). `read_tool_result` açıklamasındaki "büyük çıktıyı yalnızca gerekiyorsa oku"
      cümlesini ise ai-quality onaylar (model yönlendirmesi; denetmen 3. tur önerisi).
    - Yazmadan önce etki haritası güncel HEAD'de yeniden ölçülür.
@@ -693,6 +720,8 @@ Tarihçe — sürüm 5'teki soru:
 | Ş13 (sürüm 5 kaydı, `2026-12-03-bg-tasarim-5.md`) — bellek yolları, tek kural, test | Etki haritası › koşu izi, `status="error"` tüketicileri, `hisar_tool` satırları; Adım 3 › K8 eki; K8 kararı (a) |
 | Öneri — 3a'yı HEAD'de ayrı worktree'de koşma | Adım 3a › Kabul |
 | Öneri — sarmalayıcı `*args, **kwargs` | Adım 3a › Kod |
+| Ş14 (sürüm 6 kaydı, `2026-12-03-bg-tasarim-6.md`) — `WriteGate` üç yol, `status` okuyan dört satır | Etki haritası › `WriteGate` satırı, `status` satırı (sürüm 7 eki), tam tarama satırı; Adım 3 › `WriteGate`, testler |
+| Öneri — izdeki `error` alanı | Etki haritası › izdeki `error` alanı; Adım 3 › `ToolTrace`, test |
 | Ş12 — fiilî sınır tablosu | Bugün › 1: `ask_assistant` (`DELEGATE_ANSWER_MAX = 6000` + 8 kaynak adı) ve `sub_task` (`subtask_output_chars = 6000`) tavanlı tabloya taşındı; `read_skill` satırına `skill_total_max_bytes = 262144` ve tek ek dosyanın bugün de `context_too_long` ile bitebileceği eklendi. Bu değerlerden türeyen başka cümle yok (TL özeti sayı içermiyor) |
 | Öneri — "yalnızca gerekiyorsa oku" cümlesine ai-quality onayı | Adım 3 › Danışılan satırı |
 
@@ -718,5 +747,7 @@ Tarihçe — sürüm 5'teki soru:
    daha hızlı gelir. Bu kod ancak ölçüm, önbelleğin bu modelde çalıştığını gösterirse ve siz "yaz" derseniz yazılacak.
 8. **Boyut:** Dört küçük adım kaldı (biri yalnızca test düzeltmesi), yeni kütüphane yok. Ölçümleri sunucuda siz
    koşacaksınız.
-9. **Sürüm 6:** Sizin seçtiğiniz kuralla, başarısız olan her iç araç (kenardan okuma ve bellek) çalışma kaydında
-   başarısız görünecek. Asistanın gördüğü metin aynı kalacak. Açık karar yok.
+9. **Sürüm 6–7:** Seçtiğiniz kural uygulanıyor; yeni karar gerekmiyor.
+   - Başarısız olan her iç araç ve onay katmanı çalışma kaydında başarısız görünecek: kenardan okuma, bellek ve
+     "onay bekleyen işlem var" gibi durumlar.
+   - Asistanın gördüğü metin ve kayıttaki başarısızlık satırları bugünküyle aynı kalacak.
