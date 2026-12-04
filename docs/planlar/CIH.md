@@ -1,7 +1,7 @@
 # CIH — CI hızı: backend testleri paralel parçalarda, yalnızca belge değişen PR'da hafif koşu
 
-**Durum: sürüm 2 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
-koşulu (Önerilen)" / "Evet, iki parça (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)".**
+**Durum: sürüm 3 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
+koşulu (Önerilen)" / "Evet, iki parça (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)". TL onayı (sürüm 3): 2026-12-04 — "Devam, sürüm 3 (Önerilen)".**
 Sürüm 1 @ ee595c44 ŞARTLI UYGUN (`docs/denetim/2026-12-04-cih-tasarim.md`); dört şart (§ "Şart → madde (sürüm 1
 kaydı)") işlendi; denetmen tasarım kapısı (2. tur) bekliyor. Güvenlik taraması ayrı plan. Sürüm geçmişi sonda.
 
@@ -119,7 +119,7 @@ Arama: `git grep -n "ci.yml\|Backend testleri\|tam takım" -- . ':!docs/denetim'
   - `PARTS`: `1` = `tests/db`, `tests/modules` (87,0 sn); `2` = `tests/portal_api`, `tests/core`, `tests/agent_service`,
     `tests/conformance` (81,3 sn); `3` = `tests` eksi öteki parçaların yolları (`--ignore=`; kök dosyalar +
     `tests/contracts` + ileride eklenen her dizin; 97,7 sn). Tahmini CI parça süresi ≤ 3 dk 10 sn.
-  - `DOCS_PATHS`, `DOCS_EXCLUDED`, `DOCS_TESTS`: ADR-103 madde 3'teki listeyle harfiyen aynı (eşitlik testi adım 1).
+  - `DOCS_PATHS`, `DOCS_EXCLUDED`, `DOCS_TESTS`: ADR-103 madde 3'teki listeyle harfiyen aynı (eşitlik testi adım 1); `DOCS_TESTS` `test_ci_parts.py`'yi de içerir.
   - Saf fonksiyonlar: `partition_problems(full, parts) -> list[str]` (eksik, fazla, iki parçada olan kimlik adıyla),
     `is_docs_only(files) -> bool` (boş liste → `False`), `args(part) -> list[str]`.
   - Alt komutlar: `args <n>`; `docs-tests`; `check` (tam ve parça `uv run --frozen pytest --collect-only -q` kimlik
@@ -157,7 +157,8 @@ Arama: `git grep -n "ci.yml\|Backend testleri\|tam takım" -- . ':!docs/denetim'
   - `is_docs_only`: `docs/planlar/X.md`, `.claude/x`, `CLAUDE.md` → belge; `docs/03-api-sozlesmesi.md`,
     `docs/demo/x`, `backend/x`, karışık liste, boş liste → kod;
   - `args`: parça 3, öteki parçaların her yolunu `--ignore=` ile içerir;
-  - eşitlik: `DOCS_PATHS`, `DOCS_EXCLUDED`, `DOCS_TESTS`, `docs/adr/README.md` › ADR-103 madde 3'teki listelerle aynı.
+  - eşitlik: `DOCS_PATHS`, `DOCS_EXCLUDED`, `DOCS_TESTS`, `docs/adr/README.md` › ADR-103 madde 3'teki listelerle aynı; bu test belge testleri listesinde olduğu için ADR-103'ü
+    değiştiren belge PR'ında da koşar.
   Hedefli: `pytest -q tests/test_ci_parts.py tests/test_agent_docs.py`; yerelde bir kez `ci_parts.py check` (çıkış 0).
 - **Adım 2 — devops:** `.github/workflows/ci.yml`, `docs/08-dagitim.md` › Sürekli tümleştirme (CI) tablosu. Test:
   `pytest -q tests/test_agent_docs.py tests/test_pip_audit_ignore.py tests/test_tl_approval_check.py
@@ -192,7 +193,8 @@ Arama: `git grep -n "ci.yml\|Backend testleri\|tam takım" -- . ':!docs/denetim'
 >    - Belge: `docs/**`, `.claude/**`, `CLAUDE.md`, `README.md`.
 >    - Belge sayılmayan: `docs/03-api-sozlesmesi.md`, `docs/demo/**` (testlerce okunur).
 >    - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
->      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`.
+>      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
+>      (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar).
 >
 >    Bu listeler `ci_parts.py`'de harfiyen aynıdır (`backend/tests/test_ci_parts.py` eşitlik testi); değiştirmek
 >    anayasa değişikliğidir (`PARTS` hariç).
@@ -239,6 +241,7 @@ Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Al
 | Öneri — tek kontrol adı | `result` "CI sonucu" işi (ucuz, eklendi); ADR-103 madde 4 |
 | Not — sabit 4165 yerine aynı commit'in tam sayısı | Kabul ölçütü 3. madde |
 | Not — `$X` yazımı (`gate_steps`) | Tasarım › Kapı adımı yazımı |
+| 2. tur (`docs/denetim/2026-12-04-cih-tasarim-2.md`) bulgu 1 — eşitlik testi belge PR'ında koşmuyordu | ADR-103 madde 3 "Belge testleri"ne `backend/tests/test_ci_parts.py`; Tasarım › `DOCS_TESTS`; adım 1 eşitlik testi |
 | Öneri — belge okuyan yeni testi otomatik yakalama | Eklenmedi (TL isteğini aşar, ADR-102 madde 5); risk satırı ve ADR-103 geri dönüş koşulu |
 
 ### Sürüm geçmişi
@@ -246,3 +249,4 @@ Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Al
 - Sürüm 1 (2026-12-04, ee595c44): ilk taslak; TL K1–K3 önerileri onayladı.
 - Sürüm 2 (2026-12-04): tasarım kaydının dört şartı; ADR-103 tam metin, eşitlik testi, `result` işi, kabul ölçütü
   aynı commit'in tam sayısıyla.
+- Sürüm 3 (2026-12-04): 2. tur bulgu 1; ADR-103 madde 3 belge testlerine `backend/tests/test_ci_parts.py` eklendi.
