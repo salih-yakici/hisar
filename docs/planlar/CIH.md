@@ -1,11 +1,11 @@
 # CIH — CI hızı: backend testleri paralel parçalarda, yalnızca belge değişen PR'da hafif koşu
 
-**Durum: sürüm 4 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
+**Durum: sürüm 5 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
 koşulu (Önerilen)" / "Evet, iki parça (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)". TL onayı (sürüm 3): 2026-12-04 — "Devam, sürüm 3 (Önerilen)". TL onayı (sürüm 4): 2026-12-04 — "Evet, listeye ekle
-(Önerilen)" / "Evet, ekle (Önerilen)".**
+(Önerilen)" / "Evet, ekle (Önerilen)". TL onayı (sürüm 5): 2026-12-04 — "Devam, sürüm 5 (Önerilen)".**
 Sürüm 1 @ ee595c44 ŞARTLI UYGUN (`docs/denetim/2026-12-04-cih-tasarim.md`); dört şart (§ "Şart → madde (sürüm 1
 kaydı)") işlendi; sürüm 3 @ 09dd385a UYGUN (`docs/denetim/2026-12-04-cih-tasarim-3.md`); A0, adım 1–2 uygulandı. Sürüm 4: hat
-sonu incelemesinin iki ORTA bulgusu (§ "Şart → madde", hat sonu satırı); denetmen tasarım kapısı bekliyor. Güvenlik taraması ayrı plan. Sürüm geçmişi sonda.
+sonu incelemesinin iki ORTA bulgusu (§ "Şart → madde", hat sonu satırı); sürüm 4 @ a068ebe4 ŞARTLI (`docs/denetim/2026-12-04-cih-tasarim-4.md`): A1 metninde `.claude` ters tırnaksız (eşitlik testi ayrıştırıcısı); sürüm 5 denetmen tasarım kapısı bekliyor. Güvenlik taraması ayrı plan. Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
 
@@ -243,7 +243,7 @@ Madde 3 "Belge testleri" satırı şöyle olur:
 >    - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
 >      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
 >      (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
->      `backend/tests/test_english_code.py` (`.claude` altındaki dosya adlarını denetler; ek 1).
+>      `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1).
 
 ADR-103'ün sonuna:
 
