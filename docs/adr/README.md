@@ -3334,6 +3334,7 @@ sunucudan okundu.
 **Geri dönüş koşulu.** Tarayıcı kaynak tüketimi sandbox düğümünü zorlarsa ya da gVisor altında Chromium kararsızsa
 özellik platform bayrağıyla kapanır; ayrı tarayıcı düğümü (Sandbox ölçeği, §16) değerlendirilir.
 
+**Ek 1 — taban 0.0.86 (GGI, 2026-12-04; Ubuntu 24.04; yayın notları 0.0.84–0.0.86 okundu); geri dönüş koşulu aynı.**
 
 ## ADR-079 — Güvenlik tarama araçları (GT, 2026-10-25)
 
@@ -3353,6 +3354,29 @@ sır taraması yeterli).
 
 **Geri dönüş koşulu.** Bir araç gürültüsü (yanlış pozitif) yararından büyükse kaldırılır; CI'a bağlamak ayrı karar.
 
+**Ek 1 — Trivy istisna dosyası (GGI, 2026-12-04).** TL (2026-12-04): "Evet, bitiş tarihli (Önerilen)". Gecelik
+Trivy'de düzeltmesi henüz kurulamayan bulgu (yukarı akışta bekliyor ya da düzeltilmiş sürüm iki haftalık değil)
+`infra/security/trivyignore.yaml`'a yazılır; Trivy'nin kendi `--ignorefile` biçimi (`.trivyignore.yaml`, Trivy
+0.75.0). Kurallar:
+1. Dosya boş başlar (`vulnerabilities: []`); satır eklemek bulguyu kapatmanın yerine geçmez, yalnızca bekleme süresidir.
+2. Her satırda `id`, `statement` (gerekçe: neden şimdi kurulamıyor, hangi sürümle kapanacak) ve `expired_at`
+   (YYYY-AA-GG) zorunlu. `expired_at` eklendiği günden en çok 45 gün sonrası; test bugünden en çok 45 gün sonrasını
+   kabul eder. `purls` ya da `paths` zorunlu; tek pakete daraltılamıyorsa `statement` nedenini yazar ve satır TL
+   kararıyla girer. `expired_at`'i geçen satırı Trivy uygulamaz (bulgu geri döner, iş kırmızı); ayrıca
+   `backend/tests/test_pip_audit_ignore.py` eksik alanı, geçmiş ya da 45 günden ileri tarihi ve daraltmasız satırda
+   `statement`'ta daraltma gerekçesinin yokluğunu kırmızıyla yakalar. Uzatmak TL kararıdır (pip-audit istisnasıyla
+   aynı). Sandbox ve tarayıcı imajları (`hisar-sandbox`, `hisar-sandbox-browser`) için satır eklemek `security`
+   danışmasıyla.
+3. Kapsam: yalnızca imaj taramaları — `security-nightly.yml` › `images` ve `own-images` işleri ile
+   `infra/security/scan.sh` imaj adımı. Kilit dosyaları (`locks` işi) ve her push'taki pip-audit / npm audit bu
+   dosyayı kullanmaz; pip-audit'in istisnası `pip-audit-ignore.txt`'te kalır.
+
+**Geri dönüş koşulu.** Dosyada aynı anda süresi uzatılmış satır birikirse (uzatma kararı iki kez aynı satıra verilirse)
+ya da istisna dosyası bir çeyrek boyunca hiç boşalmazsa mekanizma TL'ye yeniden sorulur; kaldırılırsa
+`--ignorefile` bağımsız değişkenleri ve dosya silinir, tarama istisnasız kırmızıya döner.
+
+**Reddedilenler.** `.trivyignore` düz metni (gerekçe alanı ve paket daraltması yok) ve VEX belgesi (bu iş için ağır,
+ürün başına beyan ister).
 
 ## ADR-080 — Şablon kataloğu: operatörden kurumlara dağıtım (SK, 2026-10-28)
 
