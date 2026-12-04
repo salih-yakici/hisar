@@ -1,8 +1,24 @@
 # BGD — BG gerilemesinin düzeltmesi: özetten sonra kalan kısım jetonla; özet değerleri aynen tutar, gerekirse yeniden okunur
 
-**Durum: sürüm 5 (2026-12-04), TL onaylı (2026-12-04: "best practice'e hizala, kodu ana oturum olarak sen yaz, tam
-otonom yetki verdim. İşi başlat bitir ve sunucuda ölçelim."); tasarım kapısı bekleniyor.** Dal `claude/bgd`, PR #26.
-Sürüm 5 bölümü aşağıda; sürüm 1–4 metni olduğu gibi tarihçe (adım 1–10 kodu commit'li; sürüm 4 ölçümü § "Sürüm 5").
+**Durum: sürüm 6 (2026-12-04): sürüm 5 @ 7484a2bd (TL onaylı, tasarım-5 UYGUN) + tek madde (§ "Sürüm 6"); TL
+onayı 2026-12-04 — "Onaylıyorum, push dahil (Önerilen)"; tasarım kapısı bekleniyor.** Dal `claude/bgd`, PR #26. Sürüm 5 kodu 47512422; hat sonu inceleme
+`docs/denetim/2026-12-04-bgd-inceleme-hat-3.md` (YÜKSEK: okuma sonucu istisnası (A) değil, plan sürümü ister).
+
+## Sürüm 6 — okuma sonucu temizlenmez (tek madde)
+
+- **Değişen:** sürüm 5 madde 1'e istisna: `read_tool_result` sonuçları durum temizlemesine girmez (son tur ve önceki
+  koşu gibi). Bütçe kesmesi (istek düzeyi) onları yine keser; bağlam taşmaz.
+- **Neden:** modelsiz benzetimde (gerçek motor) model ayrıntıyı ortada yeniden okuyunca okuma sonucu sonraki iki
+  dolgu turundan sonra yeniden temizleniyordu: `notice` 0/4. İstisnayla `notice`, `listing`, `early` 4/4, koşu içi
+  özet 0. Anthropic context editing'in `exclude_tools` deseni; okuma → temizleme döngüsü yok.
+- **Etki:** okuma sonuçları durumda kalır; temizleme hedefe inemezse özet (sürüm 5 madde 3) yine çalışır.
+- **Savunma (davranışsız bugünkü yollarda):** `ToolResultStore` temizlenmiş iletiyi kopyalamaz (yer tutucu "kopya"
+  olmasın; kopyası sıfırlanıp `this_run` aynı kalan bir girdi bugün yok).
+- **Testler:** okuma sonucu kalır (var); hat-3 inceleme bulguları: yeniden temizleme / bütçe kesmesi korumasını
+  ölçen büyük çıktı ve `count == 0`; gerçek koşuda kimlik ve `artifact` checkpoint'ten; tarayıcı iletisi temizlenince
+  `BROWSER_REF`; eşik sınırı `<` (özetle aynı: toplam eşiğe eşitse önce temizleme).
+- Kabul, ölçüm, sahiplik: sürüm 5 ile aynı. Yönetici kararı kaydı (`2026-12-04-yonetici-karar-BGD-okuma-sonucu.md`)
+  bu maddeyle plana bağlanır.
 
 ## Sürüm 5 — best practice'e hizalama (tek sayfa)
 
