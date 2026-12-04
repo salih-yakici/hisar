@@ -1,16 +1,68 @@
 # BGD — BG gerilemesinin düzeltmesi: özetten sonra kalan kısım jetonla; özet değerleri aynen tutar, gerekirse yeniden okunur
 
-**Durum: sürüm 4 (2026-12-04). Sürüm 3 @ 4bcc24dd ŞARTLI UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-3.md`); üç
-bulgu TL kararıyla (2026-12-04: "O2 koşullu + test (Önerilen)") ve öneriler işlendi (§ "Şart → madde (sürüm 3
-kaydı)"); tasarım kapısı (2. tur) bekleniyor.** Dal `claude/bgd`, PR #26 açık (sürüm 4 kodu gelene kadar bekler).
-- Sürüm 3 @ 4bcc24dd: TL onaylı ("Onaylıyorum (Önerilen)"; K4 "Yalnızca %40 (Önerilen)", K5 "KY 28/28 (Önerilen)");
-  denetmen ŞARTLI UYGUN (koşular arası başvuru, `eval-patterns` yolu, uydurma hedefinin sunumu).
-- Sürüm 2 @ 451a59e1: TL onaylı, denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-2.md`). Adım 1–7 kodu commit'li
-  (f05ef26f … 419e3482); teslim kapısı UYGUN (`docs/denetim/2026-12-04-bgd-teslim.md`). Adım 8 (sunucu ölçümü)
-  kabulü geçmedi (§ "Uygulamada ölçülen (sunucu)").
-- Sürüm 1 @ 52c051f7: TL onaylı (K1–K3), denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim.md`).
-- Sürüm 3'ün nedeni sunucu ölçümü ve TL kararları (§ "TL kararları"). Sürüm 3–4 adım 1–7'yi değiştirmez; yeni iş
-  adım 9–11'dedir. Sürüm geçmişi sonda; sürüm 2'nin ayrıntılı metni `git show 451a59e1:docs/planlar/BGD.md`.
+**Durum: sürüm 5 (2026-12-04), TL onaylı (2026-12-04: "best practice'e hizala, kodu ana oturum olarak sen yaz, tam
+otonom yetki verdim. İşi başlat bitir ve sunucuda ölçelim."); tasarım kapısı bekleniyor.** Dal `claude/bgd`, PR #26.
+Sürüm 5 bölümü aşağıda; sürüm 1–4 metni olduğu gibi tarihçe (adım 1–10 kodu commit'li; sürüm 4 ölçümü § "Sürüm 5").
+
+## Sürüm 5 — best practice'e hizalama (tek sayfa)
+
+**Sürüm 4 ölçümü (sunucu 2026-12-04, r=6, `%40`):** doğru 12/24 (%50), özet tutma 51/72 (%71; sürüm 2'de 36/36),
+önek (kesme/özetli) %35,8, kesme ort. 0,5, okuma ort. 3,3; `eval-patterns` engine 28/28, `eval-skills` 27/27 ve 12/12.
+O1 özet tutmayı bozdu (iki koşuda olguların çoğu kayboldu, en büyük özet ≈1394/1500), O2 yeniden okutmadı.
+
+**Kök neden (kodla doğrulandı):** özet (`SummarizationMiddleware`, `before_model`) ham **durumu** sayar ve eşikte
+(%70) durumu kalıcı yeniden yazar; kayıpsız kesme (`BudgetEdit`, `ContextEditingMiddleware`) yalnızca **isteği**
+küçültür. Durum hep ham kaldığı için özet her zaman önce tetiklenir, kayıpsız kesme neredeyse hiç devreye girmez
+(sunucuda kesme ≈0). Okunan değer özetle silinir. BG öncesi (9/12, 36/36) son 8 iletiyi aynen tuttuğu için bu daha az
+görünüyordu.
+
+**Best practice:** önce kayıpsız boşaltma / araç sonucu temizleme (eski `tool_result` yer tutucuyla, çağrı ve konuşma
+kalır, son sonuçlar korunur, tamamı geri okunabilir), özet ancak bundan sonra hâlâ sınıra yakınsa
+(Anthropic "Effective context engineering" ve context editing; LangChain Deep Agents context management).
+
+**Tasarım (sürüm 5):**
+1. **Durum düzeyinde kayıpsız temizleme (yeni `ResultClearing` ara katmanı, `token_budget.py`).** `ToolResultStore`'dan
+   sonra, özetten önce `before_model`'da: durum (iletiler) özet eşiğini aşınca **bu koşunun** son turdan (son
+   `AIMessage`'tan sonraki araç iletileri) önceki araç iletileri, en eskiden, kalan kısım hedefine
+   (`summary_keep_tokens`, asistanın / kurumun `keep_pct`'si) inene kadar durumda başvurulu yer tutucuya çevrilir
+   (aynı ileti kimliğiyle; LangGraph `add_messages` kimlikle değiştirir). Yer tutucu `BudgetEdit`'inkiyle aynıdır
+   (`compacted`; tarayıcı `PAGE_CLEARED`; okuma sonucu özgün başvuruyu gösterir) ve iletide çerçevenin işareti
+   (`response_metadata.context_editing.cleared`) bulunur; `BudgetEdit` bu iletileri yeniden kesmez. Özgün metin
+   kopya deposunda (`ToolResultStore`, aynı adımda önce yazar). Son tur ve önceki koşuların iletileri temizlenmez.
+   Özet katmanı yoksa (eşik 0) temizleme de yok.
+2. **Okuma önceliği:** `read_result`, temizlenmiş iletide kopyayı verir; listede temizlenmiş ileti "bağlamdan çıktı"
+   görünür. Kopyası olmayan temizlenmiş ileti (önceki koşu) açık hata (`UNKNOWN_REF`).
+3. **Özet aynen kalır** (eşik %70, kalan kısım `keep_pct`): temizlemeden sonra durum küçüldüğü için koşu içinde ancak
+   araç dışı içerik büyükse tetiklenir. Portal konuşması (araç iletisi yok) değişmez.
+4. **O1 ve O2 geri alınır** (`SUMMARY_PROMPT` ve `READ_TOOL_RESULT_SCHEMA` sürüm 2 metnine); O1/O2 metin
+   testleri ve docs/07 cümleleri kalkar. Sonraki tur davranış testleri (açık hata) kalır, açıklama assert'i çıkar.
+5. Bağlam (`run_graph`, `agent_service/dependencies.py` ölçüm ajanı): `ResultClearing(eşik, kalan kısım)`
+   `ToolResultStore`'dan hemen sonra; ölçüm ajanında özet yok → temizleme yok (bugünkü gibi).
+6. Adım 9'daki ölçüt değişiklikleri kalır.
+
+**Çerçeve:** LangChain'in `ClearToolUsesEdit`'i yalnızca isteği düzenler (durumu değil), özetin tetiğini etkilemez;
+bu yüzden durum düzeyinde kendi ara katmanımız (çerçevenin `AgentMiddleware.before_model` sözleşmesi ve
+`add_messages`'ın kimlikle değiştirme kuralı). Yama yok, yeni bağımlılık yok, kısıt anahtarı yok.
+
+**Benzetim (modelsiz, `scratchpad/bg-teshis/bgd_v5_sim.py`, özetin tetiğini temizleme sonrası boyla sayan
+yaklaşık):** ortada okuyan politika 0/4 → 4/4, koşu içi özet 0, okuma 2 → 1; paralel (5 sonucu birden okuyan) 0/4
+kalır (sınır 6, kapsam dışı).
+
+**Etki haritası:** `ToolResultStore` / `read_result` / `_listing` (`tool_results.py`); `compact_tool_results`
+temizlenmiş işareti (aynı helper); `run_graph.py:96–98`; `agent_service/dependencies.py:171` (ölçüm ajanı, özetsiz →
+değişmez, yalnızca imza); testler `test_tool_results.py`, `test_context_budget.py`, `test_agent_runner.py`
+(O1 testi kalkar), `test_eval_compaction.py` beklentileri (temizleme durumu değiştirdiği için kesme sayımı değişebilir:
+**ölçülür, gevşetilmez; amaç korunur**); docs/07 (bağlam yönetimi sırası).
+
+**Testler:** temizleme eşik altı dokunmaz; eşik üstü en eskiden hedefe kadar, son tur ve önceki koşu korunur;
+durumda kimlikle değişir (gerçek koşu, `InMemorySaver`); temizlenen `ref` okununca özgün metin; liste "bağlamdan
+çıktı"; özet koşu içinde tetiklenmez (eşik aşımı yalnızca araç çıktısındansa); `BudgetEdit` temizlenmişi kesmez.
+
+**Kabul ve ölçüm:** sürüm 4 ile aynı (doğru ≥ %75, özet tutma 72/72, önek > %43,2, `eval-patterns` engine 28/28,
+`eval-skills` düşmez), r=6, yalnızca %40, adım 11 komutları (`EVAL_LANGFUSE=0` ile). Taban BG öncesi: geçmezse BG'nin
+özet kısmı BG öncesine döndürülür (TL'ye sonuç).
+
+**Sahiplik:** kodu TL kararıyla ana oturum (yönetici) yazar; denetmen, reviewer, tam koşu ve teslim kapısı aynen.
 
 ## Sayfa 1 — TL için
 
