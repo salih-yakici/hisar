@@ -1,9 +1,11 @@
 # CIH — CI hızı: backend testleri paralel parçalarda, yalnızca belge değişen PR'da hafif koşu
 
-**Durum: sürüm 3 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
-koşulu (Önerilen)" / "Evet, iki parça (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)". TL onayı (sürüm 3): 2026-12-04 — "Devam, sürüm 3 (Önerilen)".**
+**Durum: sürüm 4 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş
+koşulu (Önerilen)" / "Evet, iki parça (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)". TL onayı (sürüm 3): 2026-12-04 — "Devam, sürüm 3 (Önerilen)". TL onayı (sürüm 4): 2026-12-04 — "Evet, listeye ekle
+(Önerilen)" / "Evet, ekle (Önerilen)".**
 Sürüm 1 @ ee595c44 ŞARTLI UYGUN (`docs/denetim/2026-12-04-cih-tasarim.md`); dört şart (§ "Şart → madde (sürüm 1
-kaydı)") işlendi; denetmen tasarım kapısı (2. tur) bekliyor. Güvenlik taraması ayrı plan. Sürüm geçmişi sonda.
+kaydı)") işlendi; sürüm 3 @ 09dd385a UYGUN (`docs/denetim/2026-12-04-cih-tasarim-3.md`); A0, adım 1–2 uygulandı. Sürüm 4: hat
+sonu incelemesinin iki ORTA bulgusu (§ "Şart → madde", hat sonu satırı); denetmen tasarım kapısı bekliyor. Güvenlik taraması ayrı plan. Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
 
@@ -84,8 +86,9 @@ tam takım bunu yakalar (geç ama sessiz değil; ADR-103 geri dönüş koşulu).
   `test_agent_docs.py` (`.claude/`, `docs/ANAYASA.md`, `ci.yml`), `test_modules.py:19` (`docs/ANAYASA.md`),
   `test_update_plan.py:343` (`docs/16-uretim-gecisi.md`); kapı betiğinin testi `test_tl_approval_check.py`. `docs/03`
   okuyanlar `test_code_standard.py:18`, `test_error_codes.py:20`, `frontend/src/lib/errors.test.ts:15`; `docs/demo/veri/`
-  okuyan `tests/modules/studio/test_skill_fortios_summary.py:74,89`. `test_english_code.py` belge okumuyor (yalnızca
-  Python dosyaları), listede değil.
+  okuyan `tests/modules/studio/test_skill_fortios_summary.py:74,89`. `test_english_code.py::test_file_names_are_english`
+  `.claude` altındaki izlenen dosya adlarını denetler (`_tracked(..., ".claude", ...)`); sürüm 2–3'te "belge okumuyor"
+  diye listeden çıkarılmıştı, bu yanlıştı (hat sonu incelemesi); sürüm 4'te belge testlerine girer (ADR-103 ek 1).
 - `backend/tests/test_agent_docs.py::gate_steps` ci.yml'deki her kapı adımını (`GATE_TOOL`: `pytest`, `vitest` …) gates
   skill'lerinde arar; `_normalize` `$` ile başlayan jetonları atar. `backend/tests/test_pip_audit_ignore.py:41`
   `jobs["security"]`'i okur.
@@ -108,6 +111,8 @@ tam takım bunu yakalar (geç ama sessiz değil; ADR-103 geri dönüş koşulu).
 |---|---|---|
 | ci.yml `backend` işi → matrix ("Backend testleri (n/3)"); yeni işler `scope`, `backend-check`, `docs`, `frontend-test`, `result` | `test_agent_docs.py::gate_steps` (yeni kapı satırları `$X` biçiminde, skill değişmez; aşağıda şart); `test_pip_audit_ignore.py:41` (`security` kimliği değişmez); `docs/08-dagitim.md` › CI tablosu; `.claude/agents/devops.md:181` iş listesi | devops adım 2; `devops.md` A0 |
 | Dal koruması kontrol adları | yok (koruma yok, ölçüldü) | — |
+| `ci_parts.DOCS_TESTS` (sürüm 4: + `backend/tests/test_english_code.py`) | `ci.yml` `docs` işi (`docs-tests` çıktısını okur, değişmez); `test_ci_parts.py::test_docs_lists_equal_adr103` (ADR-103 madde 3 listesini okur; A1 listeyi günceller); `docs/08-dagitim.md` (liste yazmıyor; `git grep -n "test_english_code" docs/08-dagitim.md` boş olmalı, değilse adım 4) | yönetici A1, devops adım 4 |
+| `ci.yml` backend matrix `part:` ↔ `ci_parts.PARTS` | yeni test `test_ci_parts.py` (ikisinin eşitliği); değişen ad yok | devops adım 4 |
 | `tl_approval.py`, "Kapı kaydı" işi | değişmez, çünkü `approval` işi koşulsuz (`needs` / `if` yok), sınıflama aynı | — |
 | §9 "CI her zaman tam takımı koşar" | `docs/ANAYASA.md` §9; ADR-101 › Reddedilenler ve ADR-102 › Gerekçe ("CI tam takımı yakalar", `docs/adr/README.md:5124`, `:5213`): kod PR'ında geçerli kalır, ADR-103'te yazılı; `backend-gates` (komutlar aynı) | A0 |
 
@@ -163,6 +168,20 @@ Arama: `git grep -n "ci.yml\|Backend testleri\|tam takım" -- . ':!docs/denetim'
 - **Adım 2 — devops:** `.github/workflows/ci.yml`, `docs/08-dagitim.md` › Sürekli tümleştirme (CI) tablosu. Test:
   `pytest -q tests/test_agent_docs.py tests/test_pip_audit_ignore.py tests/test_tl_approval_check.py
   tests/test_update_plan.py tests/test_ci_parts.py`.
+- **A1 — yönetici (sürüm 4; TL onaylı metin, harfiyen):** `docs/adr/README.md` › ADR-103: madde 3 "Belge testleri"
+  listesine `backend/tests/test_english_code.py` eklenir ve ADR-103'ün sonuna "Ek 1" paragrafı yazılır (metin aşağıda).
+  Liste yerinde güncellenir, çünkü eşitlik testi madde 3'ü okur ve ADR-103 tek listeyi doğruluk kaynağı sayar; ek
+  değişikliğin kaydıdır (ADR-069 ek 1, ADR-089 Ek 2 deseni). Adım 4'ten önce.
+- **Adım 4 — devops (sürüm 4):** `.github/scripts/ci_parts.py` (`DOCS_TESTS`'e `backend/tests/test_english_code.py`,
+  ADR-103 madde 3 sırasıyla), `backend/tests/test_ci_parts.py`:
+  - eşitlik testi (`test_docs_lists_equal_adr103`) değişmeden yeni listeyle yeşil;
+  - yeni test: `.github/workflows/ci.yml` YAML olarak okunur (`yaml.safe_load`, `test_pip_audit_ignore.py:40` deseni),
+    `jobs["backend"]["strategy"]["matrix"]["part"] == sorted(ci_parts.PARTS)`; yeniden dengelemede parça eklenir ya da
+    çıkarılırsa ve matrix güncellenmezse kırmızı;
+  - yeni test (DÜŞÜK bulgu, ucuz): `ci_parts.scope("0" * 40, "f" * 40)` (depoda olmayan SHA'lar, `git diff` hata verir)
+    `"docs_only=false"` döner; geçici depo gerekmez, `ROOT` gerçek depo.
+  Hedefli: `pytest -q tests/test_ci_parts.py tests/test_english_code.py tests/test_agent_docs.py`; ruff;
+  `python3 .github/scripts/ci_parts.py docs-tests` çıktısında `tests/test_english_code.py`.
 - **Adım 3 — ölçüm (TL push isteyince):** bir kod PR'ı ve bir belge PR'ında süreler `gh run view --json jobs` ile;
   `backend-check` yeşil. Ölçütü karşılamazsa `PARTS` sınırı yeniden dengelenir (uygulama kararı, yeni ölçümle; `PARTS`
   eksiksizliğini `check` denetler).
@@ -217,6 +236,25 @@ Arama: `git grep -n "ci.yml\|Backend testleri\|tam takım" -- . ':!docs/denetim'
 **`.claude/agents/devops.md:181`**, iş listesi: "Kapı kaydı, Kapsam, Backend (3 parça), Backend denetimi, Belge testleri,
 Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Altyapı, CI sonucu".
 
+### ADR-103 ek 1 (A1 metni, harfiyen; sürüm 4)
+
+Madde 3 "Belge testleri" satırı şöyle olur:
+
+>    - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
+>      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
+>      (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
+>      `backend/tests/test_english_code.py` (`.claude` altındaki dosya adlarını denetler; ek 1).
+
+ADR-103'ün sonuna:
+
+> **Ek 1 (2026-12-04, CIH sürüm 4; TL: "Evet, listeye ekle (Önerilen)").** Madde 3 belge testleri listesine
+> `backend/tests/test_english_code.py` eklendi. Test `.claude` altındaki izlenen dosya adlarını denetler
+> (`test_file_names_are_english`); plan onu "belge okumuyor" diye listeden çıkarmıştı ve belge PR'ında `.claude`'a
+> eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu incelemesi, ORTA). `ci_parts.py` ›
+> `DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
+> backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
+> düşmez).
+
 ### Doğrulama
 
 `backend-gates` kapıları (ruff iki komut, hedefli pytest yukarıda; tam koşu teslim kapısından önce bir kez),
@@ -242,6 +280,9 @@ Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Al
 | Not — sabit 4165 yerine aynı commit'in tam sayısı | Kabul ölçütü 3. madde |
 | Not — `$X` yazımı (`gate_steps`) | Tasarım › Kapı adımı yazımı |
 | 2. tur (`docs/denetim/2026-12-04-cih-tasarim-2.md`) bulgu 1 — eşitlik testi belge PR'ında koşmuyordu | ADR-103 madde 3 "Belge testleri"ne `backend/tests/test_ci_parts.py`; Tasarım › `DOCS_TESTS`; adım 1 eşitlik testi |
+| Hat sonu inceleme (reviewer) ORTA — belge PR'ında `test_english_code.py` koşmuyor | TL "Evet, listeye ekle (Önerilen)": A1 (ADR-103 madde 3 + ek 1), adım 4 `DOCS_TESTS`; Bugün (ölçüldü) yanlış cümle düzeltildi; etki haritası satırı |
+| Hat sonu inceleme ORTA — matrix `part:` ile `PARTS` eşitliği denetlenmiyor | TL "Evet, ekle (Önerilen)": adım 4 YAML eşitlik testi |
+| Hat sonu inceleme DÜŞÜK — `scope` hata yolunun testi yok | Adım 4: var olmayan SHA → `docs_only=false` testi |
 | Öneri — belge okuyan yeni testi otomatik yakalama | Eklenmedi (TL isteğini aşar, ADR-102 madde 5); risk satırı ve ADR-103 geri dönüş koşulu |
 
 ### Sürüm geçmişi
@@ -250,3 +291,5 @@ Ayrı servisler, Güvenlik taraması, Ön yüz, Ön yüz testleri (2 parça), Al
 - Sürüm 2 (2026-12-04): tasarım kaydının dört şartı; ADR-103 tam metin, eşitlik testi, `result` işi, kabul ölçütü
   aynı commit'in tam sayısıyla.
 - Sürüm 3 (2026-12-04): 2. tur bulgu 1; ADR-103 madde 3 belge testlerine `backend/tests/test_ci_parts.py` eklendi.
+- Sürüm 4 (2026-12-04): hat sonu incelemesi; ADR-103 ek 1 (`test_english_code.py` belge testlerine), matrix `part:` ↔
+  `PARTS` eşitlik testi, `scope` hata yolu testi; A1 ve adım 4.
