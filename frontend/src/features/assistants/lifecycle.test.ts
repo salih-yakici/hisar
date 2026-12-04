@@ -57,6 +57,21 @@ describe("diffDefinitions", () => {
   })
 })
 
+describe("diffDefinitions › özetten sonra kalan kısım (BGD)", () => {
+  const diff = (a: Definition, b: Definition) =>
+    diffDefinitions({ definition: a, collection_ids: [] }, { definition: b, collection_ids: [] })
+
+  it("değer değişince satır olur; yok ve null aynı (kurum ayarı) sayılır", () => {
+    expect(diff(base, { ...base, context_keep_pct: 30 }).settings).toEqual([
+      { field: "context_keep_pct", from: "", to: "30" },
+    ])
+    expect(diff({ ...base, context_keep_pct: 30 }, { ...base, context_keep_pct: null }).settings).toEqual([
+      { field: "context_keep_pct", from: "30", to: "" },
+    ])
+    expect(diff(base, { ...base, context_keep_pct: null }).empty).toBe(true)
+  })
+})
+
 describe("lineDiff", () => {
   it("baştan ve sondan eklemeyi bulur", () => {
     expect(lineDiff("b", "a\nb\nc").map((l) => l.kind)).toEqual(["added", "same", "added"])

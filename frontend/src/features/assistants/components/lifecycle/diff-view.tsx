@@ -43,11 +43,13 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     retrieval_mode: t("Arama kipi"),
     api_write: t("API'de yazma"),
     max_tool_calls: t("Araç turu sınırı"),
+    context_keep_pct: t("Özetten sonra aynen kalan kısım (%)"),
   } as const
   const settingValue = (field: string, v: string) => {
     if (field === "model") return modelLabel(v)
     if (field === "output_format") return v === "text" ? t("Düz metin") : t("Biçimli (markdown)")
     if (field === "retrieval_mode") return t(retrievalLabel(v))
+    if (field === "context_keep_pct" && v === "") return t("Kurum ayarı")
     if (v === "true") return t("Açık")
     if (v === "false") return t("Kapalı")
     return v

@@ -23,6 +23,7 @@ export type SettingChange = {
     | "task_memory"
     | "api_write"
     | "max_tool_calls"
+    | "context_keep_pct"
   from: string
   to: string
 }
@@ -59,6 +60,7 @@ const SETTINGS: SettingChange["field"][] = [
   "retrieval_mode",
   "api_write",
   "max_tool_calls",
+  "context_keep_pct",
 ]
 
 export function diffDefinitions(
@@ -69,7 +71,8 @@ export function diffDefinitions(
   const b = after.definition
   const prompt = a.system_prompt === b.system_prompt ? null : lineDiff(a.system_prompt, b.system_prompt)
   const settings = SETTINGS.flatMap((field) => {
-    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4)
+    // Sonradan eklenen bayrak eski tanımda yok: yok = kapalı (ADR-053); arama kipi yok = varsayılan, `always` (RM K4);
+    // kalan kısım yok ya da null = kurum ayarı, "" (BGD K2)
     const fallback =
       field === "retrieval_mode"
         ? DEFAULT_RETRIEVAL_MODE

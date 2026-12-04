@@ -93,3 +93,20 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
     expect(definitionOf({ ...values, outcome: withInt }).outcome?.record_when).toEqual({ field: "puan", equals: 7 })
   })
 })
+
+describe("sihirbaz değerleri › özetten sonra kalan kısım (BGD)", () => {
+  const assistant = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "İK", collection_ids: [], definition: template(definition).definition } as never)
+
+  it("şablonda ya da asistanda yoksa null (kurum ayarı), varsa değeri", () => {
+    expect(fromTemplate(template({})).context_keep_pct).toBeNull()
+    expect(fromTemplate(template({ context_keep_pct: 30 })).context_keep_pct).toBe(30)
+    expect(assistant({}).context_keep_pct).toBeNull()
+    expect(assistant({ context_keep_pct: 50 }).context_keep_pct).toBe(50)
+  })
+
+  it("tanıma aynen gider; boş null olarak gider", () => {
+    expect(definitionOf(assistant({ context_keep_pct: 50 })).context_keep_pct).toBe(50)
+    expect(definitionOf(assistant({})).context_keep_pct).toBeNull()
+  })
+})

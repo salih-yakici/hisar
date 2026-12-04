@@ -608,5 +608,8 @@
   "Alan {{n}}: kaldır": "Field {{n}}: remove",
   "Satır başına bir seçenek ({{min}}–{{max}}).": "One option per line ({{min}}–{{max}}).",
   "Kapalı: alanlar saklanır ama görüşmelerde sonuç kaydedilmez.": "Off: the fields are kept but no outcome is recorded in calls.",
-  "Görüşme sonucu şemasında hata var: düzeltmek için ses kanalını aç.": "The call outcome schema has an error: turn on the voice channel to fix it."
+  "Görüşme sonucu şemasında hata var: düzeltmek için ses kanalını aç.": "The call outcome schema has an error: turn on the voice channel to fix it.",
+  "Özetten sonra aynen kalan kısım (%)": "Kept verbatim after summary (%)",
+  "Uzun konuşmada eski kısım özetlenir; özet eşiğinin bu yüzdesi kadar son kısım aynen kalır. Boşsa kurumun ayarı.": "In long conversations the older part is summarized; the most recent part, up to this percentage of the summary trigger, is kept verbatim. Empty means the organization setting.",
+  "Kurum ayarı": "Organization setting"
 }

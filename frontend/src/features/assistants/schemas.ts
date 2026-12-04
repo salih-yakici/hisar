@@ -28,6 +28,7 @@ const CHECKLIST_ITEM_MAX = 200
 const API_AUTO_TOOLS_MAX = 20
 const TEMPERATURE_MAX = 1
 const TOOL_CALLS = { min: 1, max: 64 } as const
+export const KEEP_PCT = { min: 10, max: 60 } as const // özetten sonra kalan kısım, eşiğin yüzdesi (BOUNDS; BGD)
 
 /** Ses kanalı kalite kontrol listesinin en çok maddesi (backend VoiceChannel ile aynı). */
 export const CHECKLIST_MAX = 10
@@ -77,6 +78,8 @@ export type EditorValues = z.output<typeof editorSchema>
 
 const SILENCE_MSG = k("{{min}} ile {{max}} arasında bir sayı yaz.")
 const FILLER_MSG = k("{{min}} ile {{max}} arasında, 0,5'lik adımla bir sayı yaz.")
+const intRange = (r: { min: number; max: number }) =>
+  rangeField(SILENCE_MSG, r).int(rangeError(SILENCE_MSG, r.min, r.max))
 
 /**
  * Görüşme sonucu şeması (GS, ADR-100): kurallar sunucunun `OutcomeSchema.validated()` kurallarıyla aynı (studio
@@ -271,10 +274,8 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
       voice: z.string().min(1).max(VOICE_ID_MAX),
       greeting: textField,
       interruptions: z.boolean(),
-      silence_s: rangeField(SILENCE_MSG, SILENCE).int(rangeError(SILENCE_MSG, SILENCE.min, SILENCE.max)),
-      max_minutes: rangeField(SILENCE_MSG, CALL_MINUTES).int(
-        rangeError(SILENCE_MSG, CALL_MINUTES.min, CALL_MINUTES.max)
-      ),
+      silence_s: intRange(SILENCE),
+      max_minutes: intRange(CALL_MINUTES),
       handoff: textField,
       filler: z.boolean(), // beklerken ara cümle (bekleme ifadeleri)
       // araç başlayınca ara cümle bu süre içinde cevap gelmezse (0–10 sn, 0,5 adım)
@@ -307,7 +308,8 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     stream: z.boolean(),
     model: z.string().min(1),
     temperature: z.number().min(0).max(TEMPERATURE_MAX),
-    max_tool_calls: rangeField(SILENCE_MSG, TOOL_CALLS).int(rangeError(SILENCE_MSG, TOOL_CALLS.min, TOOL_CALLS.max)),
+    max_tool_calls: intRange(TOOL_CALLS),
+    context_keep_pct: intRange(KEEP_PCT).nullable(), // boş = kurum ayarı; değer kurumunkinin yerine geçer (BGD K2)
     output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
   })
@@ -347,7 +349,7 @@ export const WIZARD_STEPS = [
   {
     id: "behavior",
     label: k("Davranış"),
-    fields: ["model", "temperature", "max_tool_calls", "output_format", "system_prompt", "stream"],
+    fields: ["model", "temperature", "max_tool_calls", "context_keep_pct", "output_format", "system_prompt", "stream"],
   },
   { id: "guard", label: k("Koruma"), fields: [] },
   { id: "try", label: k("Dene ve yayınla"), fields: [] },
