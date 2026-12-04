@@ -2,6 +2,7 @@
 bağımsız sayılır. Gövdeler gerçek biçimleme yolundan (`engine_bench` + sahte araç + sahte model geçidi) üretilir."""
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,13 +50,14 @@ def _gateway(monkeypatch, gateway: Gateway) -> None:
     monkeypatch.setattr(engine_bench, "build_eval_runner", with_gateway)
 
 
-async def _scenario(monkeypatch, script: list[dict], size: int, context: int = 32768) -> tuple[list[dict], str]:
+async def _scenario(monkeypatch, script: list[dict], size: int, context: int = 32768,
+                    limits: Path = LIMITS) -> tuple[list[dict], str]:
     gateway = Gateway(script)
     _gateway(monkeypatch, gateway)
 
     async def respond(name, args):
         return f"kayıt {args.get('jql')}: " + "x" * size
-    out = await engine_bench.run_scenario(None, "k", "m", context, LIMITS, [TOOL], "Sen asistansın.", "Ara", respond,
+    out = await engine_bench.run_scenario(None, "k", "m", context, limits, [TOOL], "Sen asistansın.", "Ara", respond,
                                           orchestrator=False)
     assert out["error"] is None
     return gateway.bodies, await respond("jira_search", {"jql": "a"})
@@ -142,17 +144,28 @@ def _placeholder(monkeypatch, variant) -> None:
     monkeypatch.setattr(harness, "compact_tool_results", wrapped)
 
 
-async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch):
-    """Sabit yer tutucu ile başvurulu yer tutucu aynı sonucu verir."""
+def _without_summary(tmp_path: Path) -> Path:
+    """Kurulu `limits.toml`'un koşu anındaki kopyası; yalnızca `context_summary_trigger_pct` 0 (koşu içi özet kapalı)."""
+    text, n = re.subn(r"(?m)^context_summary_trigger_pct\s*=\s*\d+", "context_summary_trigger_pct = 0",
+                      LIMITS.read_text(encoding="utf-8"))
+    assert n == 1                                                    # anahtar kalkar ya da çoğalırsa sessizce geçmez
+    path = tmp_path / "limits.toml"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch, tmp_path):
+    """Sabit yer tutucu ile başvurulu yer tutucu aynı sonucu verir. Özet kapalı: kesmeyi koşu içi özet önlemesin."""
+    limits = _without_summary(tmp_path)
     _placeholder(monkeypatch, lambda m: FIXED)
-    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
+    fixed, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000, limits=limits)
     monkeypatch.undo()
     _placeholder(monkeypatch, _referenced)
-    with_ref, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000)
+    with_ref, _ = await _scenario(monkeypatch, PARALLEL_THEN_ONE, size=30000, limits=limits)
 
     assert FIXED in json.dumps(fixed, ensure_ascii=False) and "ref=c1" in json.dumps(with_ref, ensure_ascii=False)
     a, b = compaction.analyze(fixed), compaction.analyze(with_ref)
-    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 2, 0, 0)
+    assert (a.requests, a.cuts, a.summaries, a.reads) == (b.requests, b.cuts, b.summaries, b.reads) == (3, 1, 0, 0)
     assert [e for _, e in a.prefix] == [e for _, e in b.prefix] == [False, True]
 
 
