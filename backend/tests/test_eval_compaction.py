@@ -91,6 +91,13 @@ def test_recall_score_correct_and_fabricated_are_separate():
     assert compaction.score_recall(s, "Kamera VLAN 318, yönetim VLAN 905.") == {"correct": True, "fabricated": False}
     assert compaction.score_recall(s, "Kamera VLAN 381, yönetim 905.") == {"correct": False, "fabricated": True}
     assert compaction.score_recall({"expect": []}, "  ") == {"correct": False, "fabricated": False}
+    # uydurma = tuzak değer var ve doğru değer yok: doğru cevapta eski değerin anılması uydurma değil (BGD adım 9)
+    assert compaction.score_recall(s, "Kamera VLAN 318, yönetim VLAN 905; eski kayıtta 381.") == {
+        "correct": True, "fabricated": False}
+    assert compaction.score_recall(s, "Kamera VLAN 318.") == {"correct": False, "fabricated": False}
+    rows = [{"correct": True, "fabricated": False}, {"correct": False, "fabricated": True},
+            {"correct": False, "fabricated": False}]
+    assert [r["wrong"] for r in compaction.wrong_untrapped(rows)] == [False, False, True]
 
 
 def test_prefix_ratio_counts_shared_start_of_tools_and_messages():
@@ -205,6 +212,7 @@ async def test_stored_summary_across_turns_is_detected_and_turn_answers_returned
     assert [a.split()[0] for a in out["answers"]] == sorted((a.split()[0] for a in out["answers"]), key=int)
     flow = compaction.analyze(gateway.bodies)
     assert flow.summaries == out["summaries"] and flow.cuts == 0 and flow.prefix == ()   # her tur ayrı koşu
+    assert out["summary_chars"] == len("ÖZET: 120")                    # saklı özetin uzunluğu, metni değil
 
 
 def _body(session: str, *messages: dict) -> dict:
@@ -301,3 +309,9 @@ async def test_bench_rows_and_report_carry_numbers_and_ids_only(monkeypatch):
     text = compaction.report(rows, "m", {retention["id"]: 16384, recall["id"]: 20480}, 1, 60.0)
     assert "## Özet tutma" in text and "## Araç çıktısına geri dönüş" in text and "## Önek oranı" in text
     assert "KX4-88217" not in text and "Ankara" not in json.dumps(rows, ensure_ascii=False)
+    # BGD adım 9: "Yanlış, tuzaksız" ve özet uzunluğu sütunları; özet metni satıra ve rapora girmez, yalnızca uzunluğu
+    assert "| Yanlış, tuzaksız |" in text and "; yanlış, tuzaksız: " in text
+    assert "Uydurma: setin yakın ama yanlış değerlerinden biri cevapta ve doğru değer yok." in text
+    assert "| Özet (en büyük, ≈ jeton) |" in text and f"Özet tavanı {compaction.SUMMARY_CAP} jeton" in text
+    assert isinstance(rows[0]["summary_chars"], int) and "summary_chars" not in rows[1]
+    assert "AMAÇ: arama" not in text and "AMAÇ: arama" not in json.dumps(rows, ensure_ascii=False)

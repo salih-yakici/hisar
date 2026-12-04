@@ -184,12 +184,13 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
                    instructions: str, turns: list[str], respond, on_turn=None) -> dict:
     """Portal konuşması (özet kipi, AM2): konuşma servisi gibi saklı özet gövdede gider, özetin kapsadığı iletiler bir
     sonraki turda gönderilmez. Sonuç: (son cevap, turların cevapları sırayla, özet sayısı, kapsanan ileti, pencereden
-    düşen ileti, hata)."""
+    düşen ileti, saklanan özetlerin en büyüğünün uzunluğu (karakter; yalnızca sayı, metin dönmez), hata)."""
     definition = Definition("strong", instructions, (), 0.2, max_tool_calls=12, mcp=(CONNECTION,), stream=False,
                             planning=True)
     runner = _runner(http, model, context, limits_path, schemas, Client(respond), definition)
     caller = _caller(key)
     history, summary, summaries, covered, dropped, answer, error = [], "", 0, 0, 0, "", None
+    summary_chars = 0
     answers: list[str] = []
     for i, turn in enumerate(turns, 1):
         sent = [*history, {"role": "user", "content": turn}]
@@ -206,11 +207,12 @@ async def run_chat(http, key: str, model: str, context: int, limits_path: Path, 
         fresh = state.get("summary") or {}
         if fresh.get("text") and 0 < fresh.get("covered", 0) <= len(sent):
             summary, summaries, covered = fresh["text"], summaries + 1, covered + fresh["covered"]
+            summary_chars = max(summary_chars, len(summary))
             history = history[fresh["covered"]:]
         if on_turn:
             on_turn(i, len(turns), summaries)
     return {"answer": answer, "answers": answers, "summaries": summaries, "covered": covered, "dropped": dropped,
-            "error": error}
+            "summary_chars": summary_chars, "error": error}
 
 
 async def run_skill_turn(http, key: str, model: str, context: int, limits_path: Path, instructions: str, content: str,
