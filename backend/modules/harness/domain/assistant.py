@@ -65,6 +65,7 @@ class AssistantDefinition:
     plan_approval: bool = False     # ilk plan kullanıcı onayına düşer (AM3)
     user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
     assistant_memory: bool = False  # asistan belleği, onay kartıyla (AM5)
+    context_keep_pct: int | None = None  # özetten sonra aynen kalan kısım, eşiğin %'si (BGD K2); None: kurumun ayarı
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -90,7 +91,7 @@ class AssistantDefinition:
                    planning=d.planning, task_memory=d.task_memory, browser=d.browser,
                    browser_read_only=d.browser_read_only,
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
-                   assistant_memory=d.assistant_memory)
+                   assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct)
 
 
 NO_COLLECTIONS_ANSWER = (

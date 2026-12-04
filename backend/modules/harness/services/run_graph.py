@@ -87,7 +87,8 @@ class RunGraph:
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary, threshold = await summary_layer(r.model, self._limits, tenant, r.room,
-                                                 r.history_cap if r.summarize_history else None)
+                                                 r.history_cap if r.summarize_history else None,
+                                                 keep_pct=assistant.context_keep_pct)
         # Toplu kesme (BG): kademe özetin etkin eşiğinden; özet yoksa kademe yok (sığacak kadar)
         step = r.room - threshold if summary else 0
         pages = await page_cleanup(self._limits, tenant, tools) if r.browser is not None else None

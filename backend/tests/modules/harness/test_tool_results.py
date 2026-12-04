@@ -15,7 +15,7 @@ from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import READ_TOOL_RESULT, compacted
 from modules.harness.ports import StoredAssistant
-from modules.harness.services.context_summary import context_summary
+from modules.harness.services.context_summary import context_summary, summary_keep_tokens
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
@@ -113,7 +113,8 @@ async def test_output_dropped_by_summary_is_read_back_from_the_copy():
     gw = Gateway(_calls(("c1", "ara", {"q": "a"})), _calls(("c2", "ara", {"q": "b"})),
                  _calls(("c3", "ara", {"q": "c"})), _read("r1", "c1"))
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
-    summary = context_summary(model, trigger_tokens=1500, room=20000, keep=2, summary_tokens=200)
+    summary = context_summary(model, trigger_tokens=1500, room=20000,
+                              keep_tokens=summary_keep_tokens(1500, 40, 200), summary_tokens=200)
     out = await _agent(gw, _outputs(**texts), summary=summary).ainvoke({"messages": [HumanMessage("ara")]})
     assert "c1" not in {m.tool_call_id for m in out["messages"] if isinstance(m, ToolMessage)}   # özetlendi
     assert out[RESULTS_KEY]["c1"] == {"tool": "ara", "text": texts["a"]}
@@ -196,17 +197,28 @@ async def test_toolless_run_gets_no_read_tool_and_no_layer(monkeypatch):
 
 
 async def test_parallel_compacted_output_reads_verbatim_or_fails_openly():
-    """Ş11: paralel çağrıda sonuncu olmayan çıktı ilk geçişte kesilir; okunursa ya (a) aynen gelir ya (b) koşu açık
-    `context_too_long` ile biter. Kırpılmış metin hiçbir istekte modele gitmez."""
+    """Ş11 (BGD sürüm 2): (a) paralel sonuçlar kendi turunda birlikte sığıyorsa ikisi de aynen gider, sonraki turda en
+    eskiden kesilir, okunursa aynen gelir; (c) birlikte sığmıyorsa eski kural: sonuncu olmayan ilk geçişte kesilir,
+    sonuncu aynen, hata yok, okunursa aynen; (b) okunan büyük sonuç sığmazsa koşu açık `context_too_long` ile biter.
+    Kırpılmış metin hiçbir istekte modele gitmez."""
     def check(bodies, full):                     # çıktıdan türeyen her metin ya tamamı ya hiç (yer tutucu)
         for b in bodies:
             assert all(text == full for text in _tool_texts(b) if text[:1] == full[:1])
 
+    small, other, third = "S" * 3000, "O" * 3000, "C" * 3000
+    gw = Gateway(_calls(("p1", "ara", {"q": "s"}), ("p2", "ara", {"q": "o"})), _calls(("c3", "ara", {"q": "c"})),
+                 _read("r1", "p1"))
+    await _agent(gw, _outputs(s=small, o=other, c=third), room=3000).ainvoke({"messages": [HumanMessage("ara")]})
+    assert _tool_texts(gw.bodies[1]) == [small, other]                                 # (a) kendi turunda aynen
+    assert _tool_texts(gw.bodies[2])[0] == compacted("p1", "ara", 3000)               # sonraki turda kesildi
+    assert _tool_texts(gw.bodies[3])[-1] == small                                      # okuma aynen
+    check(gw.bodies, small)
+
     small, other = "S" * 6000, "O" * 6000
     gw = Gateway(_calls(("p1", "ara", {"q": "s"}), ("p2", "ara", {"q": "o"})), _read("r1", "p1"))
     await _agent(gw, _outputs(s=small, o=other), room=3000).ainvoke({"messages": [HumanMessage("ara")]})
-    assert _tool_texts(gw.bodies[1])[0] == compacted("p1", "ara", 6000)               # ilk geçişte kesildi
-    assert _tool_texts(gw.bodies[2])[-1] == small                                      # (a) aynen
+    assert _tool_texts(gw.bodies[1]) == [compacted("p1", "ara", 6000), other]         # (c) ilk geçişte, hata yok
+    assert _tool_texts(gw.bodies[2])[-1] == small                                      # okuma aynen
     check(gw.bodies, small)
 
     big = "B" * 15000                                                                  # ~5000 token > bütçe
@@ -259,7 +271,8 @@ async def test_checkpoint_keeps_the_copy_in_the_persistent_shape_and_summary_dro
                  _calls(("c3", "ara", {"q": "c"})), _read("r1", "c1"))
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     room, threshold = 20000, 1500
-    summary = context_summary(model, trigger_tokens=threshold, room=room, keep=2, summary_tokens=200)
+    summary = context_summary(model, trigger_tokens=threshold, room=room,
+                              keep_tokens=summary_keep_tokens(threshold, 40, 200), summary_tokens=200)
     tools = [hisar_tool(_schema("ara"), lambda args: _outputs(**texts)("ara", args)), read_tool()]
     agent = build_agent(model, tools, "S", [
         HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None), ToolResultStore(),

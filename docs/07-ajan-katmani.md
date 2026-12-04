@@ -160,7 +160,13 @@ Asistan tablosu, katalog ve çatallama 1.6.
 bağlam uzunluğu × eşzamanlı istek sayısı. Bu yüzden her çalıştırmada: girdi tavanı = min(modelin `context`'i
 (models.toml) − çıktı tavanı − 1024, `request_input_tokens`); sohbet geçmişi `chat_history_tokens` (12K)
 penceresinden — son soru her zaman gider, eskiler düşer (`metadata.context.history_dropped`); döngü sürerken
-eski araç çıktıları kısaltılır (en son çıktı ve kaynak numaraları kalır); yine sığmazsa `context_too_long`.
+eski araç çıktıları kısaltılır (kaynak numaraları kalır). Son tur (modelin son çağrısından dönen bütün çıktılar:
+paralel sonuçlar, araç sınırının hata iletileri, okuma sonucu) bağlama sığıyorsa korunur, önce önceki turlar kesilir;
+sığmıyorsa son turdan da en eskiden, en son araç iletisi hariç kesilir (BGD sürüm 2). Bu ikinci sıranın hedefi
+kademe değil bütçedir: son turdan yalnızca sığacak kadar kesilir, hata verilmez. `context_too_long` yalnızca o da
+sığmazsa (en son araç iletisi tek başına sığmıyorsa). Model iletisi hiç yoksa yalnızca ikinci sıra çalışır (kademe
+yoksa eski kuralla aynı; kademe varsa hedef yine bütçe). Konuşma kullanıcı iletisiyle bitiyorsa önceki turun
+çıktıları da kesilebilir.
 **Toplu kesme (BG).** Özet katmanı varsa gereken kesme kademe katına yuvarlanır (`ceil(aşım / kademe) × kademe`, en
 eskiden); kademe `bütçe − etkin özet eşiği` (yeni kısıt yok). Durum büyüdükçe kesilen küme yalnızca kademe aşılınca
 değişir, istek öneki aradaki çağrılarda korunur (vLLM önek önbelleği). Özet katmanı yoksa sığacak kadar kesilir.
@@ -173,8 +179,9 @@ read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
   yalnızca `messages`'ı verir.
 - `read_tool_result(ref)` saklanan metni **aynen** döner (önce durumdaki ileti, yoksa kopya); `ref` verilmezse
   okunabilir çıktıları başvuru, araç ve karakter sayısıyla listeler. Okuma, özgün aracı yeniden çağırmakla aynı yeri
-  tutar: sonucu en son araç iletisi olarak korunur, sığmazsa açık `context_too_long`; sessiz kırpma yok. Araç başına
-  sınıra sayılır. `search_tools` gibi kendi adımını yazar: girdi yalnızca `ref`, içerik yok; bilinmeyen ya da
+  tutar: sonucu son turun araç iletisi olarak korunur (sonuncuysa her durumda), sığmazsa açık `context_too_long`;
+  sessiz kırpma yok. Araç başına sınıra sayılır. `search_tools` gibi kendi adımını yazar: girdi yalnızca `ref`, içerik
+  yok; bilinmeyen ya da
   tarayıcı başvurusunda adım başarısız (`failed`). Kaynak korumasında dayanaklı adım sayılmaz. İçerik loglanmaz
   (`agent.tool_result_read`: yalnızca `chars`, `found`).
 - Araç ve katman yalnızca araç listesi boş olmayan koşuda vardır; karar koşu başında verilir.
@@ -182,9 +189,19 @@ read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
   işaretlediği ileti yeniden kesilmez (sayfa güncel hâliyle yeniden açılır). Okuma aracının kendi sonucu kesilirse yer
   tutucu özgün başvuruyu gösterir.
 **Bağlam özeti (AM2, ADR-082):** bundan önce çerçevenin `SummarizationMiddleware`'i devreye girer. Konuşma bütçenin
-`context_summary_trigger_pct`'sini (70) aşınca son `context_summary_keep` ileti (8) dışındakiler Türkçe özet
-istemiyle özetlenir:
-- araç çağrısı / sonucu çifti bölünmez;
+`context_summary_trigger_pct`'sini (70) aşınca, sondan eşiğin `context_summary_keep_pct`'si (40) kadar token aynen
+kalır, öncesi Türkçe özet istemiyle özetlenir (çerçevenin `keep=("tokens", N)` biçimi; BGD):
+- N = eşik × yüzde, en çok `eşik − context_summary_tokens`, en az 1; özet ile kalan kısım birlikte eşiğin altında
+  kalır, özet bir sonraki çağrıda yeniden tetiklenmez (eski "son 8 ileti" kuralında kalan kısım eşiği aşıyor, özet
+  her çağrıda yeniden tetikleniyordu);
+- asistan tanımında `context_keep_pct` varsa kurumun `context_summary_keep_pct`'sinin yerine geçer (aynı 10–60
+  aralığı); boşsa kurumun değeri (BGD K2);
+- araç çağrısı / sonucu çifti bölünmez: kesim bir araç sonucuna düşerse çağrısının iletisine geri gider, son araç turu
+  özete girmez ve son ileti her zaman kalır. Son tur tek başına N'yi aşarsa kalan kısım N'den büyük olur; özetle
+  birlikte eşiği aşıyorsa her çağrıda yalnızca önceki özet yeniden özetlenir;
+- çerçevenin ikinci tetik yolu (son model iletisinin bildirdiği `total_tokens` eşiği aşarsa) kapalıdır: geçidin
+  iletisi `model_provider` taşımaz (`GatewayChatModel`); açılırsa bildirilen sayı sistem istemini ve araç şemalarını da
+  içerdiği için özet döngüsü geri gelebilir;
 - thread'de kalıcıdır;
 - özet modeli aynı model ve aynı anahtar, tavan `context_summary_tokens` (1500);
 - özet çağrısının metni kullanıcıya akmaz;

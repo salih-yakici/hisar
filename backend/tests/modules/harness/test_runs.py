@@ -142,7 +142,7 @@ class Store:
 class Limits:
     async def get(self, tenant_id, limit):
         return {"agent_tool_calls_per_run": 0, "agent_calls_per_tool": 0, "api_run_files_max": 2, "api_run_file_max_bytes": 100, "agent_empty_retries": 0,
-                "agent_fallback_enabled": 0, "context_summary_trigger_pct": 70, "context_summary_keep": 8,
+                "agent_fallback_enabled": 0, "context_summary_trigger_pct": 70, "context_summary_keep_pct": 40,
                 "context_summary_tokens": 1500}.get(str(limit), 10)
 
 

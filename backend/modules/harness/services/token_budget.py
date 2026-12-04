@@ -14,7 +14,7 @@ from functools import partial
 from math import ceil
 from typing import Any, cast
 
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langchain_core.messages.utils import count_tokens_approximately
 
 from modules.harness.domain.browser import PAGE_CLEARED
@@ -27,31 +27,42 @@ TOKEN_COUNTER = partial(count_tokens_approximately, chars_per_token=TOKEN_CHARS,
 
 
 def compact_tool_results[M: BaseMessage](messages: Sequence[M], budget: int, step: int = 0) -> tuple[list[M], int]:
-    """Bütçe aşılırsa en eski araç çıktıları yer tutucuyla değişir (en son araç çıktısı korunur; kaynak
-    numaraları ajanın kaynak listesinde kalır). Girdi değişmez. Döner: (iletiler, kısaltılan sayısı).
+    """Bütçe aşılırsa en eski araç çıktıları yer tutucuyla değişir (kaynak numaraları ajanın kaynak listesinde kalır).
+    Girdi değişmez. Döner: (iletiler, kısaltılan sayısı). İki sıra (BGD sürüm 2):
 
-    `step` (kademe, token; BG): verilirse gereken kesme kademe katına yuvarlanır (`ceil(aşım / step) × step`), en
-    eskiden başlanarak; durum büyüdükçe kesilen küme yalnızca kademe aşılınca değişir (önek korunur). 0: sığacak kadar.
+    - Birinci sıra: son turdan (son `AIMessage`'tan sonraki bütün araç iletileri: paralel sonuçlar, sınır hata
+      iletileri, okuma sonucu) önceki çıktılar, en eskiden, kademe hedefine kadar. Son tur sığıyorsa korunur.
+    - İkinci sıra: yalnızca toplam hâlâ bütçeyi aşıyorsa (son tur sığmıyor): son turun çıktıları en eskiden, en son
+      araç iletisi hariç, **bütçeye** sığana kadar (kademe katına değil). Son `AIMessage` yoksa birinci sıra boştur,
+      ikinci sıra son araç iletisi hariç bütün çıktıları kapsar (`step = 0`'da BG kuralıyla aynı; kademe verilmişse
+      hedef kademe katı değil bütçedir). Yine sığmazsa çağıran `context_too_long` verir.
+
+    `step` (kademe, token; BG): verilirse birinci sıranın kesmesi kademe katına yuvarlanır (`ceil(aşım / step) ×
+    step`), en eskiden başlanarak; durum büyüdükçe kesilen küme yalnızca kademe aşılınca değişir (önek korunur).
+    0: sığacak kadar.
 
     Yer tutucu iletiye özgüdür (BG): tamamı `read_tool_result(ref)` ile okunur. Aynı geçişte çerçevenin bir
     düzenlemesinin (sayfa temizliği) işaretlediği ileti atlanır; tarayıcı çıktısı `PAGE_CLEARED` olur (sayfa yeniden
     açılır); okuma aracının sonucu özgün başvuruyu gösterir (iç içe başvuru yok). Yer tutucusu özgününden kısa olmayan
     ileti (kısa çıktı) kesilmez, sonraki eskiye geçilir."""
-    tool_positions = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
+    last_ai = max((i for i, m in enumerate(messages) if isinstance(m, AIMessage)), default=-1)
+    tools = [i for i, m in enumerate(messages) if isinstance(m, ToolMessage)]
     calls = tool_calls(messages)
     out, count, total = list(messages), 0, TOKEN_COUNTER(messages)
     target = total - ceil((total - budget) / step) * step if step > 0 and total > budget else budget
-    for i in tool_positions[:-1]:
-        if total <= target:
-            break
-        message = cast(ToolMessage, out[i])
-        if message.response_metadata.get("context_editing", {}).get("cleared"):
-            continue
-        short = cast(M, message.model_copy(update={"content": _placeholder(message, calls)}))
-        saved = TOKEN_COUNTER([message]) - TOKEN_COUNTER([short])
-        if saved <= 0:                  # yer tutucu özgünden kısa değil ("ok", kısa hata): kesmek bağlamı büyütür
-            continue
-        out[i], total, count = short, total - saved, count + 1
+    earlier, last_turn = [i for i in tools if i < last_ai], [i for i in tools if i > last_ai][:-1]
+    for positions, goal in ((earlier, target), (last_turn, budget)):
+        for i in positions:
+            if total <= goal:
+                break
+            message = cast(ToolMessage, out[i])
+            if message.response_metadata.get("context_editing", {}).get("cleared"):
+                continue
+            short = cast(M, message.model_copy(update={"content": _placeholder(message, calls)}))
+            saved = TOKEN_COUNTER([message]) - TOKEN_COUNTER([short])
+            if saved <= 0:              # yer tutucu özgünden kısa değil ("ok", kısa hata): kesmek bağlamı büyütür
+                continue
+            out[i], total, count = short, total - saved, count + 1
     return out, count
 
 
