@@ -18,6 +18,7 @@ from modules.studio.contract.avatar import MAX_UPLOAD_BYTES, PRESETS, default_pr
 from modules.studio.contract.definition import (
     API_WRITE_MODES,
     BUILTIN_TOOLS,
+    CONTEXT_KEEP_PCT_RANGE,
     DEFAULT_RETRIEVAL_MODE,
     DELEGATE_WHEN_MAX,
     DESCRIPTION_MAX,
@@ -177,6 +178,7 @@ __all__ = [
     "ASSISTANT_SORTS",
     "BUILTIN_TOOLS",
     "CATEGORY_MAX",
+    "CONTEXT_KEEP_PCT_RANGE",
     "DEFAULT_RETRIEVAL_MODE",
     "DELEGATE_WHEN_MAX",
     "DESCRIPTION_MAX",

@@ -6402,6 +6402,8 @@ export interface components {
              * @default false
              */
             code_network: boolean;
+            /** Context Keep Pct */
+            context_keep_pct?: number | null;
             /** Delegates */
             delegates?: components["schemas"]["DelegateIO"][];
             /**

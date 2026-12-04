@@ -580,6 +580,15 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   yazar; mevcut asistanlar değişmez (şablon sürümü yalnızca güncelleme bildirimi açar). Küme dışı değer
   `validation_error` (422); tanımda `search_documents` yoksa varsayılana iner (saklanmaz). Şablon YAML'ı alanı
   taşıyabilir; dışa aktarmada yalnızca varsayılan dışı değer yazılır.
+- **Özetten sonra aynen kalan kısım** (`definition.context_keep_pct`, BGD; docs/07 › Bağlam özeti): uzun
+  konuşmada eski kısım özetlenince son kısmın ne kadarının aynen kalacağı, özet eşiğinin yüzdesi. Tamsayı, kurumun
+  `context_summary_keep_pct` ayarıyla aynı aralıkta (10–60, docs/11); dışı `validation_error` (422,
+  `field: context_keep_pct`). **Asistanın değeri varsa kurumun değerinin yerine geçer; boş (`null`) ya da anahtar yoksa
+  kurumun değeri geçerlidir** (K2). Özetin ne zaman tetikleneceği ve uzunluğu kurum ayarında kalır. Boş değer tanım
+  sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez); saklı veride tamsayı olmayan değer kurumun ayarı
+  sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
+  dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
+  şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).
