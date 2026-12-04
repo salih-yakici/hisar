@@ -166,7 +166,7 @@ async def test_previous_run_ref_in_thread_fails_openly_after_summary():
     assert "c1" not in {m.tool_call_id for m in first["messages"] if isinstance(m, ToolMessage)}  # özetlendi
     second = await agent.ainvoke({"messages": [HumanMessage("c1'deki değer neydi?")]}, config=config)
     read = next(m for m in second["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "r1")
-    assert str(read.content).startswith("Araç başarısız") and texts["a"] not in str(read.content)
+    assert read.content == UNKNOWN_REF.format(ref="c1")
     assert "c1" not in second[RESULTS_KEY]
 
 

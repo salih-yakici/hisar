@@ -186,8 +186,10 @@ read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
   (`agent.tool_result_read`: yalnızca `chars`, `found`).
 - Açıklama koşullu yeniden okumayı söyler (BGD O2): cevapta aynen verilecek değer bağlamda yalnızca konuşma özetinde
   geçiyorsa, sonuç okunabilir listede varsa yeniden okunur ve değer okunan sonuçtan verilir; listede yoksa özetteki
-  değer verilir. Okunabilir sonuçlar yalnızca o koşunundur: sohbetin sonraki turunda (portal konuşmasının saklı özeti
-  ya da aynı thread'in sonraki koşusu) önceki turun başvurusu okunamaz (açık hata, liste boş), değer özetten gelir.
+  değer verilir. Liste yalnızca o koşunun sonuçlarını gösterir; önceki turların sonuçları listede görünmez. Sohbetin
+  sonraki turunda özetle durumdan çıkmış önceki tur başvurusu (portal konuşmasının saklı özetindeki ya da aynı
+  thread'de özetlenmiş) okunamaz: açık hata, değer özetten gelir. Aynı thread'de özetlenmemiş, durumda duran eski araç
+  iletisi `ref` ile okunabilir.
 - Araç ve katman yalnızca araç listesi boş olmayan koşuda vardır; karar koşu başında verilir.
 - Tarayıcı çıktıları saklanmaz, listelenmez: bütçe kesmesinde `PAGE_CLEARED` olur, aynı geçişte sayfa temizliğinin
   işaretlediği ileti yeniden kesilmez (sayfa güncel hâliyle yeniden açılır). Okuma aracının kendi sonucu kesilirse yer
