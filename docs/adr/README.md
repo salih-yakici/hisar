@@ -5252,7 +5252,8 @@ Yalnızca plan ya da kayıt değişen PR da aynı süreyi bekliyordu.
    - Belge sayılmayan: `docs/03-api-sozlesmesi.md`, `docs/demo/**` (testlerce okunur).
    - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
      `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
-     (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar).
+     (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
+     `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1).
 
    Bu listeler `ci_parts.py`'de harfiyen aynıdır (`backend/tests/test_ci_parts.py` eşitlik testi); değiştirmek
    anayasa değişikliğidir (`PARTS` hariç).
@@ -5271,3 +5272,11 @@ ADR-102 › Gerekçe) kod değişen her PR'da ve `main` push'unda geçerli kalı
 
 **Geri dönüş koşulu.** Belge listesi dışında bir belgeyi okuyan test `main` push'unda kırılırsa belge tanımı ya da
 belge testi listesi anayasa değişikliğiyle güncellenir; aynı durum tekrarlarsa belge atlaması kaldırılır (madde 3).
+
+**Ek 1 (2026-12-04, CIH sürüm 4; TL: "Evet, listeye ekle (Önerilen)").** Madde 3 belge testleri listesine
+`backend/tests/test_english_code.py` eklendi. Test `.claude` altındaki izlenen dosya adlarını denetler
+(`test_file_names_are_english`); plan onu "belge okumuyor" diye listeden çıkarmıştı ve belge PR'ında `.claude`'a
+eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu incelemesi, ORTA). `ci_parts.py` ›
+`DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
+backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
+düşmez).
