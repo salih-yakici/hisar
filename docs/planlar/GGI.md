@@ -1,7 +1,9 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 3 (2026-12-04). TL onayı (sürüm 3): 2026-12-04 — "Yeni alanı açma, kontrolü ayarla (Önerilen)" /
-"En çok 45 gün (Önerilen)" / "Onayla (Önerilen)".** TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)".
+**Durum: sürüm 4 (2026-12-04). TL onayı (sürüm 4): 2026-12-04 — "Evet, sürüm 4 (Önerilen)".** Sürüm 4 yalnızca
+adım 4c'nin iki kural metnini (security, `docs/denetim/2026-12-04-ggi-security-4c.md`) ve adım 6 / Sonraya notlarını
+değiştirir. TL onayı (sürüm 3): 2026-12-04 — "Yeni alanı açma, kontrolü ayarla (Önerilen)" / "En çok 45 gün
+(Önerilen)" / "Onayla (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)".
 TL onayı (sürüm 1): 2026-12-04 — "Girmesin, ayrı plan (Önerilen)" / "Tarih sabitli güncelleme (Önerilen)" / "Evet,
 bitiş tarihli (Önerilen)". Sürüm 2 @ 2b8d15c3 UYGUN (`docs/denetim/2026-12-04-ggi-tasarim-2.md`, 5aea5245);
 sürüm 1 @ cb9182b0 ŞARTLI UYGUN (`docs/denetim/2026-12-04-ggi-tasarim.md`). Adım 4 commit'lendi (f9361eff); sürüm 3
@@ -228,14 +230,19 @@ istisnası satırı (ADR-098 ek 5 madde 4).
     `uv run pytest -q tests/modules/harness tests/contracts/harness tests/test_architecture.py`. Security notu: alan
     açılmadığı için modele yeni yetenek yok; yalnızca açıklama metni; danışma iletide `Güvenlik danışması:` satırıyla.
 4c. **devops — tarayıcı denetimi (veto security).** `infra/sandbox/k8s_browser_check.py`:
-    - Şema adımı üst küme kuralına geçer: araç kümesi `SCHEMAS` ile aynı (eksik ya da fazla araç SAPMA); her aracın
-      `required` listesi birebir aynı; bizim her alanımız (`properties[ad]`) sunucudakiyle birebir aynı (sort_keys
+    - Araç kümesi: bizim her aracımız sunucuda olmalı (eksik araç SAPMA). Sunucunun fazladan sunduğu araçlar SAPMA
+      değildir; her biri adıyla `bilgi` satırı olarak yazılır. Modelin ve harness'ın yalnızca izin listesindeki
+      araçları kullanabildiğini birim testleri güvenceye alır (test_browser_tools.py:75, :146). Gerekçe: güvenlik
+      sınırı harness'ın izin listesidir; kısıtı sürüm denetimine koymak her yukarı akış sürümünde gürültü üretir.
+    - Şema adımı üst küme kuralına geçer: her aracın `required` listesi birebir aynı; bizim her alanımız (`properties[ad]`) sunucudakiyle birebir aynı (sort_keys
       JSON); sunucunun eklediği alan yalnızca `required`'da değilse hoş görülür ve çıktıda adıyla listelenir; diğer
       üst düzey anahtarlar (`type`, `additionalProperties`, `$schema`) birebir. Herhangi bir fark → SAPMA, çıkış 1.
     - Kalıcı loopback denemeleri (security şartı 2): izinli oturumda `browser_navigate` ile `http://127.0.0.1:8080`
-      (sandboxd REST), `http://localhost:9090` (sandboxd gRPC), `http://127.0.0.1:8931` (MCP). Üçünde de beklenti:
-      araç hatası ya da vekil hata sayfası; yanıt metninde sandboxd / MCP içeriği yok (ör. sandboxd yanıt gövdesi,
-      `mcp`/`jsonrpc` dizgeleri). Biri erişilebilirse SAPMA, çıkış 1; iş durur, security'ye gider.
+      (sandboxd REST), `http://localhost:9090` (sandboxd gRPC), `http://127.0.0.1:8931` (MCP). Kural: `http://`
+      hedefler yalnızca tarayıcının gösterdiği metinde `sandbox-egress: method` varsa geçer; `https://` hedefte
+      yalnızca `ERR_TUNNEL_CONNECTION_FAILED` geçer. Bunun dışındaki her sonuç SAPMA'dır: başka bir araç hatası
+      (ERR_CONNECTION_REFUSED, ERR_INVALID_HTTP_RESPONSE, ERR_EMPTY_RESPONSE, ERR_PROXY_CONNECTION_FAILED dahil), boş
+      yanıt ya da sandboxd / MCP içeriği. SAPMA → çıkış 1; iş durur, security'ye gider.
     - `infra/Makefile` `sandbox-browser-check`: denemeden önce
       `docker image inspect --format '{{json .Config.Env}}' $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}`
       çıktısında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` varsa hata ve çıkış 1 (`&&` / `exit 1`;
@@ -256,7 +263,9 @@ istisnası satırı (ADR-098 ek 5 madde 4).
    varsa: düzeltme iki haftalıksa sonraki anlık görüntü tarihiyle ilgili adım yinelenir, değilse (K3) istisna
    satırı yazılır. Sunucu: TL `update.sh`, beklenen çıktı `sandbox-check` / `sandbox-browser-check` temiz (şema
    üst küme, üç loopback denemesi reddedildi, imaj ortamında atlatma ayarı yok). Sonuç teslim kaydına yazılır
-   (security şartı 1–2). Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle
+   (security şartı 1–2). playwright-core'un `<-loopback>` zorlaması (vekil verilince `--proxy-bypass-list`'e
+   eklenmesi) 0.0.86'nın kilitlediği playwright-core sürümünde doğrulanır: koşu bunu ampirik olarak doğrular (sıkı
+   kuralla yanlış "geçer" olmaz); sonuç teslim kaydına yazılır. Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle
    koşar.
 
 ### Anayasa / ADR etkisi
@@ -356,12 +365,16 @@ Kayıt `docs/denetim/2026-12-04-ggi-tasarim.md` (sürüm 1 @ cb9182b0, ŞARTLI U
 | `2026-12-04-ggi-security-adim4.md` şart 1 — şema kayması, atlanan yerel denetim, teslimden önce tarayıcı denetimi temiz | Adım 4 durum notu, 4b, 4c (üst küme), adım 6 (sunucuda TL, sonuç teslim kaydına) |
 | `2026-12-04-ggi-security-adim4.md` şart 2 — loopback kanıtı, imaj ortamı | Adım 4c (üç `browser_navigate` denemesi, Makefile `docker image inspect`), adım 6 |
 | `2026-12-04-ggi-security-adim4.md` DÜŞÜK — argümanlar şemaya karşı doğrulanmıyor | Plan dışı; "Sonraya" |
+| `2026-12-04-ggi-security-4c.md` — fazla araç kuralı; loopback "geçer" tanımı; `<-loopback>` doğrulaması; sunucu tarafı ikinci hat | Adım 4c (iki kural metni harfiyen), adım 6 (playwright-core doğrulaması), Sonraya (relay süzgeci / araç izin bayrağı, TL sorusu); veto ŞARTLI ONAY sürüyor |
 | `2026-12-04-ggi-tarayici-sema.md` — `browser_wait_for` açıklaması, `browser_tabs.isolatedContext`, `browser.py:3` | Adım 4b (açıklama yenilenir, alan açılmaz), 4c (üst küme kuralı); TL "Yeni alanı açma, kontrolü ayarla (Önerilen)" |
 
 ### Sonraya (plan dışı)
 
 - `BrowserTools.run` (`backend/modules/harness/services/browser_tools.py`) model argümanlarını bizim şemaya karşı
   doğrulamadan MCP'ye geçiriyor (security DÜŞÜK). agent-engineer için ayrı soru: şemada olmayan anahtarları reddetmek.
+- Sunucu tarafında ikinci savunma hattı: `HttpMcpRelay`'de (`backend/modules/sandbox/adapters/http_mcp_relay.py`)
+  `tools/call` adını izin listesine göre süzmek ya da (varsa, doğrulanmadı) Playwright MCP'nin araç bazında izin
+  bayrağı. Bugün tek koruma harness'taki ad denetimi (security-4c § 1 a). Ayrı iş, (C) türü; TL sorusu, maliyetiyle.
 - §8 hücrelerinden sürüm numarasının kaldırılması (her yükseltmede anayasa değişikliği gerekmesin): denetmenin ayrı
   TL sorusu, maliyetiyle (ADR-102 madde 5).
 
@@ -374,3 +387,6 @@ Kayıt `docs/denetim/2026-12-04-ggi-tasarim.md` (sürüm 1 @ cb9182b0, ŞARTLI U
   `browser.py:3`), 4c (üst küme kuralı, loopback denemeleri, imaj ortamı denetimi); adım 6 teslim öncesi sunucu
   denetimi; ADR-079 ek 1 düzeltmeleri (45 gün, daraltma zorunlu, reddedilenler, security danışması); 5a paketine §8
   hücresi ve ADR-078 ek 1. Adım 4 kodu (f9361eff) değişmez.
+- Sürüm 4 (2026-12-04): (C) adım 4c kural metinleri security önerisiyle harfiyen: fazla araç SAPMA değil, `bilgi`
+  satırı; loopback yalnızca `sandbox-egress: method` (http) / `ERR_TUNNEL_CONNECTION_FAILED` (https) ile geçer. Adım
+  6'ya playwright-core `<-loopback>` doğrulaması; Sonraya'ya sunucu tarafı ikinci savunma hattı.
