@@ -641,16 +641,23 @@ Sunucuda sürüm yükseltme `infra/host/update.sh` ile (docs/16 › Sürüm yük
 
 ## Sürekli tümleştirme (CI)
 
-`.github/workflows/ci.yml`, her push ve PR'da:
+`.github/workflows/ci.yml` (ADR-103): kod değişen her PR'da ve `main`'e her push'ta tam takım; yalnızca belge
+değişen PR'da (belge tanımı ADR-103 madde 3, `.github/scripts/ci_parts.py`) ağır işler atlanır, kapı kaydı, güvenlik
+taraması ve belge testleri koşar. Atlanan iş "Success" raporlar.
 
 | İş | Ne yapar |
 |---|---|
-| Kapı kaydı | `.github/scripts/tl_approval.py`: her commit'te `TL onayı:` satırı, kod / alan belgesi değiştirende `Denetim:` kaydı (ANAYASA §10, ADR-093) |
-| Backend testleri | `uv sync --frozen`; Node 24 + `npm ci --prefix ../tools/pyright` (kilitli pyright 1.1.414, ADR-094); ruff; `pytest -q` (canlı testler hariç) |
+| Kapı kaydı | `.github/scripts/tl_approval.py`: her commit'te `TL onayı:` satırı, kod / alan belgesi değiştirende `Denetim:` kaydı (ANAYASA §10, ADR-093); koşulsuz |
+| Kapsam | `ci_parts.py scope`: PR'da fark `git diff --name-only BASE...HEAD` (birleşme tabanı), yalnızca belgeyse `docs_only=true`; boş fark, hata ya da push tam koşu |
+| Backend testleri (3 parça) | matrix; `uv sync --frozen`; Node 24 + `npm ci --prefix ../tools/pyright` (kilitli pyright 1.1.414, ADR-094); `pytest -q` parçanın yollarıyla (`ci_parts.py args <n>`; son parça "geri kalan her şey", canlı testler hariç) |
+| Backend denetimi | ruff (iki komut); `ci_parts.py check`: üç parçanın `--collect-only` birleşimi aynı commit'in tam listesine eşit, kesişim boş |
+| Belge testleri | yalnızca belge PR'ında: `ci_parts.py docs-tests` listesi (ADR-103 madde 3) |
 | Ayrı servisler | `infra/voice-agent` kendi ruff + pytest'i; `infra/watermark` ruff (backend yapılandırmasıyla) |
-| Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e`; `vitest run` |
+| Ön yüz denetimleri | `npm ci`; API tipleri `openapi.json` ile aynı; `tsc -b --noEmit`; eslint; `prettier --check src e2e` |
+| Ön yüz testleri (2 parça) | matrix; `vitest run --shard=<n>/2` |
 | Altyapı yapılandırması | compose dosyaları örnek ortamla; sunucu betikleri (shellcheck); alarm kuralları (promtool) |
-| Güvenlik taraması (DZ3 C9) | `infra/security/pip-audit.sh`: üç kilit (backend, voice-agent, watermark), her bulguda kırmızı; `npm audit --omit=dev --audit-level=high` (ön yüz) |
+| Güvenlik taraması (DZ3 C9) | `infra/security/pip-audit.sh`: üç kilit (backend, voice-agent, watermark), her bulguda kırmızı; `npm audit --omit=dev --audit-level=high` (ön yüz); koşulsuz |
+| CI sonucu | her zaman koşar (`if: always()`); bir iş `failure` ya da `cancelled` ise kırmızı, `skipped` geçer; zorunlu kontrol açılırsa yalnızca buna bağlanır |
 
 **Ruff kapsamı (DZ2, yığın 19):** `ruff check .` (backend) ve `ruff check --config pyproject.toml ../evals ../infra`.
 `--config` verilince ruff iç içe yapılandırmayı okumadığı için `infra/voice-agent` `extend-exclude` ile açıkça
