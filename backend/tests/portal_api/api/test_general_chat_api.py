@@ -93,11 +93,15 @@ async def test_analytics_view_for_builtin_assistant(client, idp, world, assistan
     yok; bilinmeyen slug 404; üye 403; sağlık raporunda ısı haritası satırları ve bekleyen aday sayısı."""
     from datetime import UTC, datetime
 
+    from apps.shared.views.days import tenant_today
+    from hisar_core.config import get_settings
+
     t = await _setup(client, idp, world)
     cid = (await client.post("/chat", json={"message": "Merhaba"}, headers=CSRF)).json()["conversation_id"]
     await client.put(f"/conversations/{cid}/messages/1/feedback", json={"rating": -1, "reason": "wrong"},
                      headers=CSRF)
-    today = datetime.now(UTC).date()          # günler UTC (depo ve sahte); yerel tarih 00–03'te kayardı
+    # Günler kurumun diliminde; sahte kurumun dilimi ayarsız → kurulum varsayılanı (sunucuyla aynı kaynak)
+    today = tenant_today(get_settings().default_timezone, datetime.now(UTC))
     world.run_stats = {t.id: {
         "per_assistant": [{"assistant_slug": "general-assistant", "runs": 2, "answered": 1, "not_found": 0, "errors": 1,
                            "avg_ms": 900, "p95_ms": 1200}],
