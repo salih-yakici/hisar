@@ -101,7 +101,8 @@ def clear_tool_results(messages: Sequence[BaseMessage], target: int) -> list[Too
 
 class ResultClearing(AgentMiddleware):
     """Önce kayıpsız temizleme, sonra özet (BGD sürüm 5; Anthropic context editing ve Deep Agents sırası): durum
-    (iletiler) `trigger`'ı (özetin etkin eşiği) aşınca `clear_tool_results` ile `target`'a (özetin kalan kısmı) kadar.
+    (iletiler) `trigger`'a (özetin etkin eşiği; özetle aynı sınır) ulaşınca `clear_tool_results` ile `target`'a
+    (özetin kalan kısmı) kadar.
     `ToolResultStore`'dan sonra (kopya önce yazılır), özetten önce sıralanır; yalnızca okuma aracı ve özet varken
     kurulur. İçerik loglanmaz (yalnızca sayı)."""
 
@@ -111,7 +112,7 @@ class ResultClearing(AgentMiddleware):
 
     async def abefore_model(self, state: AgentState[Any], runtime: Runtime[None]) -> dict[str, Any] | None:
         messages = state["messages"]
-        if TOKEN_COUNTER(messages) <= self.trigger:
+        if TOKEN_COUNTER(messages) < self.trigger:     # özetle aynı sınır: eşiğe ulaşınca önce temizleme
             return None
         short = clear_tool_results(messages, self.target)
         if not short:

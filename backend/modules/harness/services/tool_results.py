@@ -3,7 +3,8 @@ model `read_tool_result` ile geri okur.
 
 - Bütçe kesmesi (`BudgetEdit`) yalnızca modele giden isteği değiştirir: tam içerik durumdaki iletide durur.
 - Durum temizlemesi (`token_budget.ResultClearing`, BGD sürüm 5) özetten önce bu koşunun eski araç iletilerini
-  durumda yer tutucuya çevirir (çerçevenin `context_editing.cleared` işaretiyle): okuma o iletide kopyaya gider.
+  durumda yer tutucuya çevirir (çerçevenin `context_editing.cleared` işaretiyle): okuma o iletide kopyaya gider;
+  temizlenmiş ileti kopyalanmaz (yer tutucu "kopya" olmaz; kopyası yoksa okuma açık hata).
 - Özet (`SummarizationMiddleware`) eski iletileri durumdan siler: `ToolResultStore` özetten önce bu koşunun araç
   çıktılarının kopyasını `hisar_tool_results` alanında tutar (çerçevenin `before_model` kancası ve durum şeması, Ç3).
 - Tarayıcı çıktıları ve okuma aracının kendi sonuçları kopyalanmaz, listelenmez: sayfa güncel hâliyle yeniden açılır;
@@ -100,7 +101,8 @@ class ToolResultStore(AgentMiddleware):
         calls = tool_calls(messages)
         new: dict[str, SavedResult] = {}
         for m in this_run(messages):
-            if isinstance(m, ToolMessage) and m.tool_call_id not in saved and readable(name := tool_name(m, calls)):
+            if isinstance(m, ToolMessage) and m.tool_call_id not in saved and not cleared(m) \
+                    and readable(name := tool_name(m, calls)):
                 new[m.tool_call_id] = SavedResult(tool=name, text=str(m.text))
         return {RESULTS_KEY: new} if new else None
 

@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
 from hisar_core.errors import AppError
+from modules.harness.domain.browser import PAGE_CLEARED
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import READ_TOOL_RESULT, compacted
 from modules.harness.ports import StoredAssistant
@@ -25,7 +26,14 @@ from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
 from modules.harness.services.token_budget import ResultClearing, clear_tool_results, compact_tool_results
-from modules.harness.services.tool_results import NOTHING_SAVED, RESULTS_KEY, UNKNOWN_REF, ToolResultStore, read_result
+from modules.harness.services.tool_results import (
+    BROWSER_REF,
+    NOTHING_SAVED,
+    RESULTS_KEY,
+    UNKNOWN_REF,
+    ToolResultStore,
+    read_result,
+)
 from modules.studio.contract import Definition
 from tests.modules.harness.test_agent_runner import CALLER as RUNNER_CALLER
 from tests.modules.harness.test_agent_runner import Limits, ScriptedModel, Store, answer, body, runner, tool_call
@@ -404,16 +412,19 @@ def messages_tokens(messages):
     return TOKEN_COUNTER(messages)
 
 
-async def test_clearing_layer_acts_only_above_trigger_and_skips_cleared():
-    messages = _ran("A" * 6000, "B" * 6000, "C" * 6000)
+async def test_clearing_layer_acts_from_trigger_and_skips_cleared():
+    """Eşik özetle aynı sınır (eşiğe ulaşınca önce temizleme); temizlenmiş ileti yeniden temizlenmez, bütçe kesmesi de
+    kesmez. Çıktı büyük: yer tutucunun yer tutucusu kısalır, koruma olmasa test düşer."""
+    messages = _ran("A" * 300000, "B" * 300000, "C" * 300000)
     total = messages_tokens(messages)
-    assert await ResultClearing(trigger=total, target=0).abefore_model({"messages": messages}, None) is None
-    update = await ResultClearing(trigger=total - 1, target=0).abefore_model({"messages": messages}, None)
+    assert await ResultClearing(trigger=total + 1, target=0).abefore_model({"messages": messages}, None) is None
+    update = await ResultClearing(trigger=total, target=0).abefore_model({"messages": messages}, None)
     assert [m.tool_call_id for m in update["messages"]] == ["c1", "c2"]
     done = [next((u for u in update["messages"] if u.id == m.id), m) for m in messages]
     assert await ResultClearing(trigger=0, target=0).abefore_model({"messages": done}, None) is None   # yeniden yok
     convo, count = compact_tool_results(done, budget=1)                                 # bütçe kesmesi de atlar
     assert [m.content for m in convo if isinstance(m, ToolMessage)][:2] == [u.content for u in update["messages"]]
+    assert count == 0                                       # son tur tek ileti (en son araç iletisi kesilmez)
 
 
 def test_cleared_message_reads_from_the_copy_and_lists_as_gone():
@@ -426,6 +437,29 @@ def test_cleared_message_reads_from_the_copy_and_lists_as_gone():
     assert read_result({"messages": state["messages"], RESULTS_KEY: {}}, "c1") == (UNKNOWN_REF.format(ref="c1"), False)
 
 
+async def test_cleared_message_without_copy_is_not_copied_and_fails_openly():
+    """Savunma (sürüm 6): kopyası olmayan temizlenmiş ileti kopyalanmaz (yer tutucu "kopya" olmaz); okuma açık hata,
+    listede yok."""
+    messages = _ran("A" * 900, "B" * 50)
+    short = clear_tool_results(messages, target=0)[0]
+    state = {"messages": [short if m.id == short.id else m for m in messages], RESULTS_KEY: {}}
+    update = await ToolResultStore().abefore_model(state, None)
+    assert update is not None and "c1" not in update[RESULTS_KEY] and "c2" in update[RESULTS_KEY]
+    state[RESULTS_KEY] = update[RESULTS_KEY]
+    assert read_result(state, "c1") == (UNKNOWN_REF.format(ref="c1"), False)
+    assert "ref=c1" not in read_result(state, "")[0]
+
+
+def test_cleared_browser_output_becomes_page_cleared_and_reads_as_browser_error():
+    messages = [HumanMessage("aç"), AIMessage("", tool_calls=[{"id": "b1", "name": "browser_snapshot", "args": {}}],
+                                              id="ab"),
+                ToolMessage("SAYFA" * 2000, tool_call_id="b1", name="browser_snapshot", id="tb"), *_ran("C" * 50)[1:]]
+    short = clear_tool_results(messages, target=0)
+    assert [m.tool_call_id for m in short] == ["b1"] and short[0].content == PAGE_CLEARED
+    state = {"messages": [short[0] if m.id == "tb" else m for m in messages], RESULTS_KEY: {}}
+    assert read_result(state, "b1") == (BROWSER_REF, False)
+
+
 async def test_clearing_runs_before_summary_so_read_value_stays_and_no_summary_in_run():
     """BGD sürüm 5, gerçek koşu (InMemorySaver): durum eşiği aşınca eski çıktılar durumda yer tutucuya çevrilir,
     özet koşu içinde tetiklenmez; temizlenen `c1` aynen okunur; checkpoint'teki ileti kimliği ve adı korunur."""
@@ -436,12 +470,19 @@ async def test_clearing_runs_before_summary_so_read_value_stays_and_no_summary_i
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     threshold, keep = 1500, summary_keep_tokens(1500, 40, 200)
     summary = context_summary(model, trigger_tokens=threshold, room=20000, keep_tokens=keep, summary_tokens=200)
-    out = await _agent(gw, _outputs(**texts), summary=summary, saver=saver,
-                       clearing=ResultClearing(threshold, keep)).ainvoke({"messages": [HumanMessage("ara")]},
-                                                                         config=config)
+    agent = _agent(gw, _outputs(**texts), summary=summary, saver=saver, clearing=ResultClearing(threshold, keep))
+    out = await agent.ainvoke({"messages": [HumanMessage("ara")]}, config=config)
     assert all(any(m["role"] == "system" for m in b["messages"]) for b in gw.bodies)   # özet isteği yok
     first = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "c1")
     assert first.content == compacted("c1", "ara", 3000) and first.name == "ara"       # durumda, temizlenmiş
+    history = [s async for s in agent.aget_state_history(config)]                      # yeniden eskiye
+    original = next(m for s in reversed(history) for m in s.values.get("messages", [])
+                    if isinstance(m, ToolMessage) and m.tool_call_id == "c1")          # temizlemeden önceki ileti
+    assert original.content == texts["a"]
+    stored = (await saver.aget_tuple(config)).checkpoint["channel_values"]["messages"]
+    kept = [m for m in stored if isinstance(m, ToolMessage) and m.tool_call_id == "c1"]
+    assert len(kept) == 1 and kept[0].id == original.id and kept[0].artifact == original.artifact   # yerinde
+    assert kept[0].content == compacted("c1", "ara", 3000)
     read = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "r1")
     assert read.content == texts["a"]
     assert _tool_texts(gw.bodies[-1])[-1] == texts["a"]                                 # model aynen gördü

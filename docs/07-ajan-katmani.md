@@ -173,7 +173,7 @@ değişir, istek öneki aradaki çağrılarda korunur (vLLM önek önbelleği). 
 **Önce kayıpsız temizleme, sonra özet (BGD sürüm 5; Anthropic context editing ve LangChain Deep Agents sırası).**
 Özet ham durumu sayıp kalıcı yeniden yazdığı için kayıpsız kesmeden önce tetiklenir; bu yüzden `ResultClearing`
 katmanı (`token_budget.py`) `ToolResultStore`'dan sonra, özetten önce çalışır: durum özetin etkin eşiğini aşınca bu
-koşunun son turdan önceki araç iletileri, en eskiden, özetin kalan kısmına (`keep_pct`) inene kadar **durumda**
+koşunun son turdan önceki araç iletileri (durum özetin eşiğine ulaşınca, özetle aynı sınır), en eskiden, özetin kalan kısmına (`keep_pct`) inene kadar **durumda**
 başvurulu yer tutucuya çevrilir (aynı ileti kimliği; ad, `artifact` ve öteki alanlar aynen; çerçevenin
 `response_metadata.context_editing.cleared` işareti checkpoint'te saklanır, dış dökümde görünmez). Özgün metin
 kopyada; `read_tool_result` aynen okur. Son tur, önceki koşuların iletileri ve okuma aracının sonuçları
@@ -185,7 +185,7 @@ Sonraki koşuda temizlenmiş önceki tur iletisi okunamaz (kopya yeni girdide s�
 temizlenmiştir (özgünü kopyada). Yer tutucu iletiye özgü ve belirlenimcidir: `(önceki araç sonucu bağlam sınırı için kısaltıldı; tamamı
 read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
 - Özet eski iletileri durumdan siler: `ToolResultStore` katmanı özetten önce bu koşunun araç çıktılarını (son gerçek
-  kullanıcı iletisinden sonrakiler) `hisar_tool_results` durum alanına kopyalar; yalnızca yeni çıktı varken günceller.
+  kullanıcı iletisinden sonrakiler; temizlenmiş ileti kopyalanmaz) `hisar_tool_results` durum alanına kopyalar; yalnızca yeni çıktı varken günceller.
   Alan checkpoint'te kalıcı bir kanal adıdır, yeni girdiyle başlayan koşuda sıfırlanır; dış döküm (`state_out`)
   yalnızca `messages`'ı verir.
 - `read_tool_result(ref)` saklanan metni **aynen** döner (önce durumdaki temizlenmemiş ileti, yoksa kopya); `ref` verilmezse
