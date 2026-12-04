@@ -1,592 +1,405 @@
-# BGD — BG gerilemesinin düzeltmesi: özetten sonra kalan kısım jetonla, son tur sığıyorsa kesilmez
+# BGD — BG gerilemesinin düzeltmesi: özetten sonra kalan kısım jetonla; özet değerleri aynen tutar, gerekirse yeniden okunur
 
-**Durum: sürüm 2 (2026-12-04), TL kararı bekleniyor; ardından tasarım kapısı (2. tur).** Dal `claude/bgd`.
-- Sürüm 1 @ 52c051f7: TL onaylı (K1 "Eşiğin yüzdesi", K2 "Asistanınki geçerli", K3 "Yalnızca kalan kısım"; K1
-  `limits.toml` satır silme istisnası dahil). Denetmen kararı UYGUN (`docs/denetim/2026-12-04-bgd-tasarim.md`).
-- Adım 1, 2, 3 ve 5 sürüm 1'e göre commit'li (f05ef26f, 1cb0f419, 7284f098, fe1c30fa); sürüm 2 bunları değiştirmez.
-- Sürüm 2'nin nedeni adım 4'te çıkanlar (§ "Uygulamada ölçülen") ve TL kararı (2026-12-04, "Sürüm 2: B daralır, %40 ve
-  %60 ölçülür (Önerilen)"):
-  - B daralır: son tur yalnızca bağlama sığıyorsa korunur, sığmıyorsa eski kurala dönülür;
-  - `test_eval_compaction` testi özet kapalı senaryoyla düzelir (yeni adım 3a, test-engineer);
-  - sunucu ölçümü %40 ve %60 ile ayrı koşulur; varsayılan ölçümden sonra ayrı kararla belirlenir.
-
-Main 7ca0bc78 üstüne. Kaynak plan `docs/planlar/BG.md` (sürüm 10, kapalı; değiştirilmez). Sürüm geçmişi sonda.
+**Durum: sürüm 3 (2026-12-04), TL onaylı (2026-12-04: "Onaylıyorum (Önerilen)"; K4 "Yalnızca %40 (Önerilen)", K5
+"KY 28/28 (Önerilen)"); tasarım kapısı (3. sürüm, 1. tur) bekleniyor.** Dal `claude/bgd`, PR #26 açık (sürüm 3 kodu gelene kadar bekler).
+- Sürüm 2 @ 451a59e1: TL onaylı, denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-2.md`). Adım 1–7 kodu commit'li
+  (f05ef26f … 419e3482); teslim kapısı UYGUN (`docs/denetim/2026-12-04-bgd-teslim.md`). Adım 8 (sunucu ölçümü)
+  kabulü geçmedi (§ "Uygulamada ölçülen (sunucu)").
+- Sürüm 1 @ 52c051f7: TL onaylı (K1–K3), denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim.md`).
+- Sürüm 3'ün nedeni sunucu ölçümü ve TL kararları (§ "TL kararları"). Sürüm 3 adım 1–7'yi değiştirmez; yeni iş
+  adım 9–11'dedir. Sürüm geçmişi sonda; sürüm 2'nin ayrıntılı metni `git show 451a59e1:docs/planlar/BGD.md`.
 
 ## Sayfa 1 — TL için
 
-**TL'nin sözleri (2026-12-04):**
-- "A+B uygun". C (kademeli kesmeyi kapatmak) bu planda yok; A ile B'den sonraki ölçüme göre ayrıca karar verilir.
-- "memoryde 8 tur, son şu kadar soru-cevap hatırla kısmı da asistan özelinde dinamik ayarlanabilmeli bence"
+**TL'nin sözleri (2026-12-04, sürüm 3 kararları, aynen):**
+1. "Sürüm 3: O1+O2 (Önerilen)" — "Özet istemi değerleri aynen korur, okuma aracı açıklaması da gerekirse yeniden
+   okumayı söyler. İkisi de kendi metnimiz ve LangChain'in kendi parametresi. Plan, kapı, kod, sunucuda yeniden ölçüm.
+   PR #26 bekler."
+2. "Düzelt, r=6 (Önerilen)" — "Uydurma = yanlış değer var VE doğru değer yok. Doğru hedefi ≥ BG öncesi (9/12) olur.
+   Sunucuda tekrar sayısı 6'ya çıkar (yaklaşık 30 dk). Mevcut sonuçlar geriye dönük yeniden hesaplanır."
+3. "Şimdilik dokunma (Önerilen)" — okuma aracının araç başına çağrı sınırı (`agent_calls_per_tool`) değişmez.
 
-**Ne oldu (sunucu ölçümü, 2026-12-04, `make eval-compaction` r=3, `hisar-qwen3.8-27b`):**
+Önceki sözler (sürüm 1–2): "A+B uygun"; "memoryde 8 tur, son şu kadar soru-cevap hatırla kısmı da asistan özelinde
+dinamik ayarlanabilmeli bence"; "Sürüm 2: B daralır, %40 ve %60 ölçülür (Önerilen)".
 
-| Ölçü | BG öncesi | BG sonrası |
-|---|---|---|
-| Araç çıktısına geri dönüş: doğru | 9/12 | 2/12 |
-| Uydurma | 5/12 | 12/12 |
-| Ortalama kesme | 1,8 | 7,5 |
-| Ortalama özet | 3,0 | 4,9 |
-| Özet tutma | 36/36 | 33/36 (üç kayıp da `acik-is`) |
-| Önek oranı (kesme ya da özet olan istekte) | %43,2 | %27,8 |
+**Ne oldu (sürüm 2 kodu sunucuda, 2026-12-04, `hisar-qwen3.8-27b`, tekrar 3):**
 
-Okuma ortalaması 8,7. `eval-skills` sonuçları 27/27 ve 12/12. `eval-patterns` 26/28: `yazma-yeni` düştü, önceki
-raporla karşılaştırılması bekliyor.
+| Ölçü | BG öncesi | BG sonrası | Sürüm 2, %40 | Sürüm 2, %60 |
+|---|---|---|---|---|
+| Doğru | 9/12 | 2/12 | 7/12 | 7/12 |
+| Uydurma, eski tanım | 5/12 | 12/12 | 11/12 | 10/12 |
+| Uydurma, yeni tanım (TL kararı 2) | en çok 3/12 | 10/12 | 4/12 | 4/12 |
+| Ortalama kesme | 1,8 | 7,5 | 0,17 | 1,25 |
+| Ortalama özet | 3,0 | 4,9 | 2,7 | 3,0 |
+| Özet tutma | 36/36 | 33/36 | 36/36 | 36/36 |
+| Önek oranı (kesme ya da özet olan istekte) | %43,2 | %27,8 | kayıp (rapor üzerine yazıldı) | %40,9 |
 
-**Neden (agent-engineer teşhisi, modelsiz benzetim):**
-1. **Özet her çağrıda tetikleniyor.** Özetten sonra son 8 ileti aynen kalıyor. Bu senaryolarda 8 ileti yaklaşık 10,7 bin
-   jeton; özet eşiği ise yaklaşık 6,7 bin. Özetten sonra konuşma hâlâ eşiğin üstünde kaldığı için bir sonraki çağrıda
-   yeniden özetleniyor. Modelin okuduğu sonuç birkaç tur sonra özetle siliniyor, model yeniden okuyor; bu döngü önek
-   oranını da düşürüyor.
-2. **Döngü araç sınırına dayanınca model uyduruyor.** Kesme bugün yalnızca son araç iletisini koruyor. Sınıra gelince
-   son ileti sınır hatası oluyor ve gerçek okuma sonuçları kesiliyor.
+Sürüm 2 döngüyü kesti (kesme 7,5 → 0,2–1,3, özet 4,9 → 3), doğruyu 2/12'den 7/12'ye çıkardı, ama BG öncesine (9/12)
+dönmedi. `eval-patterns` 26/28 (`yazma-yeni` iki koşuda kaldı; BG sonrasıyla aynı), `eval-skills` değişmedi.
+
+**Neden (teşhis, agent-engineer ve ai-quality):**
+1. **Değer özetten geçerken kayboluyor.** Model ayrıntıyı işin ortasında yeniden okuyor; okuma sonucu bir iki tur sonra
+   özetle bağlamdan çıkıyor. Cevap anında değer yalnızca iki kez yeniden özetlenmiş metinde. Özet istemi kimlik, tarih
+   ve sayıyı aynen tutmayı istemiyor; yanında da benzer görünen tuzak değerler var. Yüzde bunu çözemez: okuma sonucunu
+   aynen tutmak için yaklaşık 5,7 bin jeton gerekiyor, %60 ile kalan kısım yaklaşık 4 bin, izin verilen en büyük değer
+   de 5,2 bin (§ "Bütçe hesabı").
+2. **Uydurma sayımı yanlış.** Ölçüm, tuzak değer cevapta geçince "uydurma" diyor. Görev modeli dolgu notlarındaki bu
+   değerleri anmaya davet ediyor; doğru cevaplı koşuların 13/14'ü de uydurma sayılmış. Yeni tanım: tuzak değer var ve
+   doğru değer yok.
 
 **Ne yapılacak:**
-- **A — özetten sonra kalan kısım jetonla sınırlanır.** Sınır "son 8 ileti" değil, özet eşiğinin bir yüzdesi
-  (önerilen %40, yaklaşık 2,7 bin jeton). Özet ile kalan kısım birlikte her zaman eşiğin altında kalır, böylece özet
-  bir sonraki çağrıda yeniden tetiklenmez. Son araç sonucu hiçbir durumda özete girmez.
-- **B — son tur bağlama sığıyorsa kesilmez (sürüm 2'de daraldı).** Modelin son çağrısından dönen bütün sonuçlar
-  (paralel sonuçlar, sınır hata iletisi ve okuma sonucu birlikte) bağlama sığdığı sürece korunur. Sığmıyorsa bugünkü
-  kurala dönülür: son ileti hariç en eski araç sonuçları kesilir, hata verilmez. `context_too_long` yalnızca o da
-  sığmazsa döner.
-- **Asistan başına ayar (TL isteği).** Asistan düzenleyicisinin Davranış adımına yeni bir alan gelir: "Özetten sonra
-  aynen kalan kısım (%)". Boş bırakılırsa kurumun değeri geçerli olur; kurumun değeri operatör konsolunda değişir,
-  önerilen varsayılan `limits.toml`'dan gelir. "Araç turu sınırı" ve "arama kipi" zaten asistan ayarı olarak tanımda
-  duruyor; bu ayar da aynı yolu izler. Kurum varsayılanının üstüne asistan değeri yazma deseni de kodda var: Analitik ›
-  Değer'deki "bir iş kaç dakika".
+- **O1 — özet değerleri aynen tutar.** Özet istemi, araç sonuçlarındaki kimlik, seri numarası, tarih ve sayıları ait
+  oldukları kayıtla birlikte aynen yazmasını, benzer değerleri karıştırmamasını ve okunan sonucun başvurusunu yazmasını
+  ister. Çerçevenin kendi parametresi; metin bizim.
+- **O2 — gerekirse yeniden okur.** Okuma aracının açıklaması, cevapta aynen verilecek değer yalnızca özette kalmışsa
+  özetten değil, sonucu yeniden okuyarak vermesini söyler.
+- **Ölçüm düzelir.** Uydurma yeni tanımla sayılır; tekrar 6. Sürüm 2 sonuçları yukarıda yeni tanımla yeniden
+  hesaplandı.
 
 **Kapsam dışı:**
-- C: kademeli kesmeyi kapatmak ya da değiştirmek.
-- Özet eşiği (`context_summary_trigger_pct`), özetin uzunluğu ve sohbet geçmişi penceresinin asistan başına
-  ayarlanması. Bunlar K3'te ayrıca soruluyor.
-- Okuma aracı ve özet istemi. Teşhiste okuma aracının doğru çalıştığı görüldü; `acik-is` kaybının nedeni belirsiz,
-  ölçümle izlenecek.
+- O7: kesmenin ikinci sırasında en büyükten başlamak (seçilmedi).
+- Okuma aracının çağrı sınırı (`agent_calls_per_tool`, TL kararı 3).
+- Özet eşiği, özetin uzunluğu (1 500 jeton tavanı) ve kalan kısmın yüzde aralığı (10–60); C (kademeli kesmeyi
+  kapatmak).
+- `eval-patterns`'taki `yazma-yeni` düşüşünün kök nedeni (K5'e göre yalnızca raporlanır).
 - E2E testleri.
 
-**TL soruları (en çok 3, önerili):**
+**TL soruları (cevaplandı 2026-12-04; seçilenler öneriler):**
 
-- **K1 — Özetten sonra kalan kısım hangi birimle ayarlansın, eski ayar ne olsun?**
-  - Öneri: **özet eşiğinin yüzdesi.** Yeni kurum ayarı `context_summary_keep_pct`: önerilen varsayılan 40, izinli
-    aralık 10–60. Eşik modele ve kanala göre değiştiği için (portal sohbetinde en çok 12 bin, koşuda bütçenin %70'i)
-    yüzde her yerde aynı anlamı taşır. Kesin jeton sayısı (eşik × yüzde) eşikten özetin tavanı düşülerek sınırlanır.
-  - Eski ileti sayısı ayarı (`context_summary_keep`) kalkar.
-    - Operatör konsolunda bu ayara kurum değeri girilmişse o satır yok sayılır; mevcut kural bunu sağlar
-      (`pg_store.py:20`). Değer yeni birime çevrilmez, çünkü ileti sayısı ile yüzde aynı şeyi ölçmez. Denetim kaydı
-      yerinde kalır.
-    - `infra/limits.toml`'daki eski satırın silinmesi devops'un dosyasına dokunur. Kapalı listede yalnızca yeni satır
-      eklemek var, bu yüzden adım 7 için tek seferlik TL istisnası gerekir. Bu soruya "evet" demeniz istisnanın
-      yazılı kararı sayılır; yönetici bunu `docs/denetim/`'e kaydeder.
-  - Alternatif 1: sabit jeton sayısı (`context_summary_keep_tokens`, ör. 2700). Daha basit, ama eşik küçüldüğünde ya da
-    model değiştiğinde özet döngüsü geri gelebilir.
-  - Alternatif 2: ileti sayısı kalsın, yalnızca B yapılsın. Teşhisin birinci nedeni (döngü) çözülmez.
-- **K2 — Asistanın değeri kurumunkiyle nasıl birleşsin?**
-  - Öneri: **asistanın değeri varsa kurumunkinin yerine geçer**, aynı 10–60 aralığında; boşsa kurumun değeri geçerli
-    olur. Bu bir maliyet sınırı değildir: özetin ne zaman tetikleneceği ve özetin uzunluğu kurumda kalır, asistan
-    yalnızca bağlamın ne kadarının aynen tutulacağını seçer.
-  - Alternatif: asistanın değeri kurumunkini aşamaz, "Araç turu sınırı" gibi ikisinden küçüğü uygulanır. Kurum
-    sıkılaştırabilir, ama asistan daha fazlasını tutamaz; sizin "asistan özelinde dinamik" isteğinizi daraltır.
-- **K3 — "İlgili hatırlama ayarı" yalnızca bu kalan kısım mı?**
-  - Öneri: **evet, yalnızca kalan kısım asistan ayarı olur.** Özet eşiği, özetin uzunluğu ve sohbet geçmişi penceresi
-    kurum ayarı olarak kalır.
-  - Alternatif: özet eşiği de asistan ayarı olsun. Bu durumda adım 3–5'e bir alan daha eklenir ve ölçüm iki değişkenli
-    olur. Öneri, önce tek değişkeni ölçmek.
+- **K4 — Sunucuda geri dönüş ölçümü yalnızca %40 ile mi koşulsun?**
+  - Öneri: **yalnızca %40** (depodaki değer). Sunucuda %40 ile %60 aynı sonucu verdi (doğru 7/12, yeni tanımla
+    uydurma 4/12); benzetimde de %60 fark yaratmadı; O1 ve O2 yüzdeden bağımsız. Süre yaklaşık 30 dakika. %40 kabulü
+    geçerse varsayılan 40 kalır, ayrı karar gerekmez.
+  - Alternatif: %40 ve %60 ayrı (yaklaşık 60 dakika). %60'ın sürüm 2'de eksik kalan karşılaştırması tamamlanır;
+    varsayılan yine ölçümden sonra ayrı kararla.
+- **K5 — `eval-patterns` kabulünde taban hangi rapor?**
+  - Öneri: **KY ölçümünün 28/28'i (engine yolu, tekrar 2, 2026-12-02).** Kabul gevşemez. `yazma-yeni` yine düşerse kabul geçmez
+    sayılır ve ai-quality raporda bu senaryoda özet ya da kesme olup olmadığını ayrı satırla verir. Böylece düşüşün bu
+    planla ilgisi ölçümle ayrılır.
+  - Alternatif: taban 26/28 (BG sonrası ve sürüm 2 ile aynı); `yazma-yeni` ayrı iş olarak izlenir. Kabul kolaylaşır,
+    ama BG'den beri süren düşüş bu planın ölçümünde görünmez olur.
 
-**Kabul ölçütü (BG ile aynı; sunucuda TL koşar, ai-quality raporlar).** Ölçüm `context_summary_keep_pct` %40 ve %60
-ile ayrı ayrı koşulur. Varsayılan, ölçütü karşılayan değer olur: `limits.toml`'da tek satır, ölçümden sonra ayrı TL
-kararıyla. İkisi de karşılamazsa sonuç TL'ye gelir; C ile birlikte ayrı bir karar konusu olur.
+**Kabul ölçütü (sunucuda TL koşar, ai-quality raporlar; tekrar 6):**
 
-| Ölçü | Hedef |
-|---|---|
-| `eval-compaction` doğru | ≥ %80 |
-| Uydurma | ≤ 5/12 |
-| Özet tutma | ≥ 36/36; "kullanıcının koşulları" en çok 1 kayıp; `acik-is` ayrıca raporlanır |
-| Önek oranı (kesme ya da özet olan istekte) | > %43,2 |
-| `eval-patterns` | önceki rapordan düşük değil |
-| `eval-skills` | düşmez |
+| Ölçü | Hedef (sürüm 3) | Sürüm 2'deki hedef |
+|---|---|---|
+| `eval-compaction` geri dönüş: doğru | ≥ %75 (BG öncesi 9/12); tekrar 6'da ≥ 18/24 | ≥ %80 |
+| Uydurma (yeni tanım: tuzak değer var ve doğru değer yok) | ≤ %25 (BG öncesi yeni tanımla en çok 3/12); tekrar 6'da ≤ 6/24 | ≤ 5/12 (eski tanım) |
+| Özet tutma | bütün olgular (tekrar 6'da 72/72); "kullanıcının koşulları" en çok 1 kayıp; `acik-is` ayrıca | 36/36, en çok 1 kayıp |
+| Önek oranı (kesme ya da özet olan istekte) | > %43,2 (değişmedi) | > %43,2 |
+| `eval-patterns` | K5'teki tabandan düşük değil (kısa senaryolar, tekrar 2); uzun sohbet ayrıca raporlanır | önceki rapordan düşük değil |
+| `eval-skills` | düşmez (27/27 ve 12/12) | düşmez |
 
-Ek olarak birim testlerle şunlar doğrulanır:
-- özetten sonra konuşma eşiğin altında kalır ve bir sonraki çağrıda özet yeniden tetiklenmez;
-- son turun paralel sonuçları sığıyorsa kesilmez; sığmıyorsa bugünkü kural uygulanır ve hata verilmez;
-- asistan değeri kurumunkinin önüne geçer.
+Doğru hedefi %80'den %75'e iniyor: TL kararı 2 ("Doğru hedefi ≥ BG öncesi (9/12) olur"). Uydurma hedefi yeni tanıma
+taşınıyor ve sıkılaşıyor (eski tanımla 5/12, yeni tanımla en çok 3/12 düzeyi). Öteki hedefler gevşemez; tekrar 6'da
+"en çok 1 kayıp" iki kat koşuya rağmen 1 kalır.
 
-**Adım → sahip:**
+Birim testlerle ayrıca:
+- özet modeline giden istekte değerleri aynen tutma talimatı ve özetlenen araç çağrısının başvurusu bulunur;
+- okuma aracının açıklaması yeniden okuma kuralını taşır, önceki kuralları da korur;
+- uydurma sayımı: doğru değerle birlikte tuzak değer geçen cevap uydurma sayılmaz.
+
+**Adım → sahip (sürüm 3):**
 
 | Adım | Ne | Sahip |
 |---|---|---|
-| 1 | Yeni kurum ayarı `context_summary_keep_pct` (katalog, aralık, konsol grubu, `limits.toml` satırı, docs/11) | platform-engineer |
-| 2 | Sözleşme test dünyasına yeni ayar | test-engineer |
-| 3 | Asistan tanımına `context_keep_pct` alanı (doğrulama, şablon dışa aktarımı, API şeması, üretilen tipler, docs/03) | platform-engineer |
-| 3a | `test_eval_compaction` yer tutucu testi özet kapalı senaryoyla (sürüm 2) | test-engineer |
-| 4 | A + B + asistan değerinin önceliği (harness), testler, docs/07 | agent-engineer |
-| 5 | Asistan düzenleyicide alan, değişiklik görünümü, konsol etiketi (eski etiket kalkar) | frontend-engineer |
-| 6 | Sözleşme test dünyasından eski ayar | test-engineer |
-| 7 | Eski ayarın kaldırılması (katalog, konsol grubu, `limits.toml` satırı — TL istisnası, docs/11) | platform-engineer |
-| 8 | Sunucu ölçümü %40 ve %60 ile, rapor (veto) | ai-quality (TL koşar) |
+| 1–7 | Sürüm 1–2 işi (kurum ayarı, asistan alanı, A, B, ön yüz, eski ayarın kaldırılması) | commit'li, değişmez |
+| 8 | Sürüm 2 sunucu ölçümü | yapıldı (sonuç yukarıda) |
+| 9 | Uydurma tanımı, testi, set ve rapor açıklaması | ai-quality |
+| 10 | O1 (özet istemi) + O2 (okuma aracı açıklaması), testler, docs/07; metin onayı ve veto ai-quality | agent-engineer |
+| 11 | Sunucu ölçümü (tekrar 6), rapor (veto) | ai-quality (TL koşar) |
 
 **Riskler:**
-- **%40 kalan kısım art arda okumada yetmeyebilir (modelsiz benzetim, adım 4).** Model önce ayrıntıyı, sonra beş dolgu
-  sayfasını tek tek okuyunca ve özet ayrıntıyı kaybedince: doğru 4/4 → 0/4, uydurma 0/4 → 4/4. %40 (yaklaşık 2,7 bin
-  jeton) yalnızca bir okuma sonucuna yetiyor. Bu yüzden ölçüm %40 ve %60 ile ayrı koşulur (TL kararı).
-- **Özet açıkken kesme pratikte devreden çıkar.** Varsayılan kısıtlarda özetten sonra durum eşiğin altında kalıyor,
-  eşik de bütçeden küçük. Böylece kesme hiç çalışmıyor (benzetimde kesme 3–6 → 0). Uzun bağlamı artık özet taşır;
-  özet ayrıntıyı kaybederse okuma aracına kalır. Önek oranı benzetimde 0,21–0,29 → 0,45–0,46 yükseldi.
-- **Durumsuz API kanalında ilk çağrıda özet.** Geçmiş penceresi (`chat_history_tokens`, 12 bin) özet eşiğinden
-  (yaklaşık 6,7 bin) büyük. Uzun geçmişle gelen istekte ilk çağrıdan önce bir özet çağrısı yapılır: gecikme ve maliyet
-  artar. Önceden "son 8 ileti" kuralında, geçmiş 8 iletiden azsa özetlenecek ileti kalmıyordu. Ölçüm raporunda senaryo
-  başına özet sayısı verilir; pencere ile eşiğin ilişkisi ölçümden sonra ayrı karar konusudur.
-- **Son araç turu tek başına büyükse özet her çağrıda yeniden yapılır.** Son araç turu tek başına `eşik − özet tavanı`
-  değerini aşarsa çerçeve onu bölmez, kalan kısım N'den büyük olur. Durum eşiğin üstünde kalır ve her çağrıda önceki
-  özet yeniden özetlenir. Sığma kuralı (B) bu durumda bağlamı yine tutar; maliyeti özet çağrısıdır.
-- **Eşik özet tavanından küçükse kalan kısım en az değere iner.** Bu durumda N = 1 olur ve yalnızca son tur kalır
-  (çerçevenin çift koruması). Küçük bağlamlı modelde ya da çok düşük eşikte görülür.
-- **Özette daha fazla ileti kalabilir.** Kalan kısım küçüldükçe özete daha çok ileti girer; `acik-is` ve "kullanıcının
-  koşulları" kaybı bu yüzden artabilir. Ölçümle izlenir; yüzde değeri panelden değişir.
-- **Sınır hatası tek başına geldiğinde B yetmez.** Sınır hata iletisi kendi turunda tek başına gelirse önceki turun
-  okuma sonucu yine kesilebilir. A döngüyü kestiği için bu durumun seyrekleşmesi beklenir; ölçüm göstermezse C ile
-  birlikte ayrı bir karar konusu olur.
-- **Sunucuya dağıtımda bütün uygulama servisleri yeniden kurulur**, çünkü yeni kısıt anahtarı var (`make up-app`).
+- **Özet uzar.** Değerleri aynen yazmak özeti uzatır; özet tavanı (1 500 jeton) değişmiyor. Tavana dayanırsa başka
+  başlıklar kısalabilir; özet tutma ölçümü bunu gösterir.
+- **Model yeniden okumayı yine atlayabilir.** O2 bir yönlendirmedir; model uymazsa değer özetten gelir. O1 bu durumda
+  değerin özette doğru kalmasını sağlar; ikisi birbirini tamamlar.
+- **Okuma sayısı artabilir.** Yeniden okuma araç başına çağrı sınırına (6) sayılır (TL kararı 3: dokunulmaz). Sınıra
+  dayanırsa ölçümde "okuma çağrısı" sütunu gösterir.
+- **Açıklama her araçlı koşuya girer.** Okuma aracının açıklaması yaklaşık 80 jeton uzar; sabit kısım büyür, bağlamın
+  geri kalanı o kadar küçülür. Ölçülmeyen araçlı setler (bellek, uydurma, araç tasarımı, arama) bu yüzden
+  kapsanmıyor; etki yalnızca özet ya da kesmeden sonra okuma gerektiğinde beklenir.
+- **Önceki sürüm 2 riskleri sürer:** durumsuz API kanalında ilk çağrıda özet, büyük son turda her çağrıda özet, eşik
+  özet tavanından küçükse kalan kısım 1 jetona iner (ayrıntı sürüm 2 metninde).
+- **Sunucuya dağıtımda bütün uygulama servisleri yeniden kurulur** (sürüm 1'deki yeni kısıt anahtarı; `make up-app`).
 
 ## Teknik ek
 
-### Bugün (ölçüldü, HEAD 7ca0bc78)
+### TL kararları
 
-- **Özet:** `backend/modules/harness/services/context_summary.py`.
-  - `context_summary(model, trigger_tokens, room, keep, summary_tokens)` (satır 50–59) şu çağrıyı yapar:
-    `SummarizationMiddleware(..., trigger=("tokens", trigger_tokens), keep=("messages", keep), ...)`.
-  - `summary_layer(model, limits, tenant, room, history_cap)` (satır 115–123) değerleri hesaplar:
-    `threshold = min(room × context_summary_trigger_pct / 100, history_cap)`; `keep` ise
-    `Limit.CONTEXT_SUMMARY_KEEP`'ten gelir.
-  - Tek çağıranı `backend/modules/harness/services/run_graph.py:89–92`. Aynı yerde `step = r.room - threshold` olur;
-    ara katman sırası şöyledir: `middleware, ToolResultStore, summary, context_budget(...)`.
-- **Kesme:** `backend/modules/harness/services/token_budget.py::compact_tool_results`.
-  - Satır 40 `tool_positions` hesaplar, satır 44 `for i in tool_positions[:-1]` ile döner: yalnızca en son
-    `ToolMessage` muaf.
-  - Satır 42 kademe hedefini hesaplar.
-  - Çağıranı `backend/modules/harness/services/harness.py::BudgetEdit.apply` (satır 251–272). Docstring'de
-    "(sonuncusu hariç)" yazar. Sığmazsa `AppError.shared(Shared.CONTEXT_TOO_LONG)` yükseltir.
-- **Kısıt:**
-  - `infra/limits.toml:85`: `context_summary_keep = 8`.
-  - `backend/hisar_core/limits/catalog.py:94`: `CONTEXT_SUMMARY_KEEP`.
-  - `backend/modules/platform/domain/limits_admin.py:26`: konsoldaki "chat" grubu.
-  - `docs/11-kisitlar.md:125`: "4 denendi, özet sıklığını değiştirmedi (2026-10-31)".
-  - `frontend/src/lib/limits/labels.ts:25`: etiket "Özetten sonra kalan son ileti".
-  - `frontend/src/locales/en/ops.json:143`: etiketin İngilizcesi.
-  - Katalog ile `limits.toml` birebir aynı olmalı, yoksa servis başlamaz: `backend/tests/core/test_limits_defaults.py:12`
-    (`set(defaults) == set(Limit)`) ve satır 67 (her anahtarın ipucu satırı var). Bu yüzden ekleme ve kaldırma, katalog
-    ile toml'da aynı commit'te yapılır.
-  - DB'de kalan eski anahtar yok sayılır: `backend/hisar_core/limits/pg_store.py:20` ("Katalogdan kaldırılmış eski
-    anahtar varsa yok sayılır").
-- **Asistan ayarı deseni:**
-  - Tanım: `backend/modules/studio/contract/definition.py::Definition`.
-    - `max_tool_calls` (satır 144) koşuda `min(assistant.max_tool_calls, agent_max_turns)` olarak uygulanır
-      (`backend/modules/harness/services/engine.py:100`).
-    - `retrieval_mode` (satır 178) varsayılanken sözlüğe yazılmaz (satır 194–197); kayıtlı tanımın parmak izi
-      değişmez.
-    - `voice` ve `outcome` `None` olunca sözlükte yer almaz.
-  - API şeması: `backend/apps/shared/api/templates.py::DefinitionIO`, `max_tool_calls: int = Field(default=8, ge=1,
-    le=64)`. Portal (`apps/portal_api/api/studio/schemas.py:69,117`) ve ops şablonları (`TemplateOut.definition`)
-    bunu kullanır; üretilen dosyalar `frontend/src/lib/{openapi,ops-openapi}.json` ve iki `*.gen.ts`.
-  - Harness tarafı: `backend/modules/harness/domain/assistant.py::AssistantDefinition.from_definition` (satır 70–91).
-  - Şablon dışa aktarımı: `backend/modules/studio/domain/template_export.py:38–64`, alan alan yeni bir `Definition`
-    kurar.
-  - Kurum varsayılanı + asistan değeri emsali: `backend/apps/portal_api/views/value_service.py:3,77–78`
-    (`value_minutes_per_run`).
-  - Ön yüz: `frontend/src/features/assistants/` altında
-    - `components/wizard/step-behavior.tsx` (247 satır; "Araç turu sınırı" alanı satır 89–115);
-    - `schemas.ts:310,350`;
-    - `wizard-values.ts:144,182,189`;
-    - `lifecycle.ts:21–61` (`SETTINGS`);
-    - `components/lifecycle/diff-view.tsx:43–50`.
-- **Çerçeve (kurulu `langchain` 1.4.4, `backend/.venv/.../langchain/agents/middleware/summarization.py`):**
-  - `keep: ContextSize`. Üç biçim var: `("messages", n)`, `("tokens", n)` ve `("fraction", f)` (satır 133–166, 267).
-    Tek değer alır: "Does not support multiple values like `trigger`" (satır 319).
-  - `("fraction", f)` eşiğe göre değil, modelin `profile["max_input_tokens"]` değerine göre hesaplanır (satır 686–689,
-    729–744). Profil yoksa ileti sayısına (20) düşer. Bizim eşiğimiz (bütçe × yüzde, ya da sohbet penceresi) bu
-    yüzden kullanılamaz.
-  - `("tokens", N)` şöyle çalışır (`_find_token_based_cutoff`, satır 680–727):
-    - ikili aramayla sonek ≤ N olan en erken kesim noktası bulunur;
-    - kesim bir `ToolMessage`'a düşerse `_find_safe_cutoff_point` (satır 806–840) **geriye**, o sonucun
-      `AIMessage`'ına gider. Bu yüzden son araç turu hiçbir zaman özete girmez; kalan kısım N'yi yalnızca bu durumda
-      aşar.
-    - `N ≤ 0` değeri `ValueError` verir (`_validate_context_size`, satır 746–760).
-  - Tetik ölçümü `token_counter(messages)` ile yapılır (satır 424).
-- **`ContextEditingMiddleware` / `ClearToolUsesEdit`** (aynı paket, `context_editing.py:58–103`): `keep: int` en son n
-  araç sonucunu tutar. Tur kavramı yoktur, yer tutucu tek ve sabittir. Son turu muaf tutmanın hazır bir yolu yok;
-  `BudgetEdit` bu yüzden zaten kendi `ContextEdit`'imiz (BG, harness.py:251–262 docstring'i).
-- **Teşhis:** benzetim dosyaları depo dışında (`.../scratchpad/bg-teshis/sim_recall.py`, `server_diag.py`). Kurulu
-  değerlerle: `room` yaklaşık 9520, eşik yaklaşık 6665, `step` yaklaşık 2860.
-- **Çerçevenin ikinci tetik yolu** (`_should_summarize_based_on_reported_tokens`, satır 604–624): son `AIMessage`'ın
-  `usage_metadata.total_tokens` değeri eşiği aşarsa da özet tetiklenir. Bunun için ileti `response_metadata`
-  içinde `model_provider` taşımalı. `GatewayChatModel` bu alanı yazmıyor (`gateway_model.py`'de yok), bu yüzden yol
-  kapalı. docs/07 bunu adım 4'te not eder.
+| No | Konu | Karar | Reddedilen |
+|---|---|---|---|
+| K1 (s1) | Kalan kısmın birimi | Eşiğin yüzdesi, `context_summary_keep_pct` 40, 10–60; eski `context_summary_keep` kalkar (toml satırı istisnası) | sabit jeton; ileti sayısı |
+| K2 (s1) | Asistan değeri | Asistanınki kurumunkinin yerine | ikisinden küçüğü |
+| K3 (s1) | Asistan ayarı kapsamı | Yalnızca kalan kısım | özet eşiği de |
+| s2 | B ve ölçüm | B daralır; `test_eval_compaction` özet kapalı; %40 ve %60 ayrı | — |
+| s3-1 | Sürüm 3 yolu | O1 + O2 | O7 (ikinci sırada en büyükten); ileti sabitleme (çerçevede yok, özel metot ezmek yama) |
+| s3-2 | Metrik | Uydurma = tuzak değer var ve doğru değer yok; tekrar 6; doğru ≥ BG öncesi; geriye dönük hesap | eski tanım |
+| s3-3 | Okuma çağrı sınırı | Değişmez | yükseltmek |
+| K4 | Ölçülecek yüzde | Yalnızca %40 (TL 2026-12-04: "Yalnızca %40 (Önerilen)") | %40 ve %60 ayrı |
+| K5 | `eval-patterns` tabanı | KY 28/28 (TL 2026-12-04: "KY 28/28 (Önerilen)") | BG sonrası 26/28 |
 
-### Uygulamada ölçülen (adım 4, sürüm 1 kodu, modelsiz benzetim)
+### Uygulamada ölçülen (sunucu, sürüm 2 kodu, 2026-12-04)
 
-Benzetim: agent-engineer, `sim_recall.py`, özet ayrıntıyı kaybeder (`summary=loses`). Çıktılar depo dışında:
-`.../scratchpad/bgd_{before,after}_{minimal,thorough,parallel}.txt`. Dört geri dönüş senaryosu.
+Kaynak: TL'nin yapıştırdığı konsol satırları (depo dışı `.../scratchpad/bgd-sunucu-olcum.md`). Koşu başına
+(doğru, eski uydurma) → yeni uydurma = eski uydurma ve doğru değil:
 
-| Politika | Önce: doğru / uydurma / kesme / özet | Sürüm 1 (A + geniş B): doğru / uydurma / kesme / özet |
-|---|---|---|
-| minimal (gerekince bir kez okur) | 4/4, 0/4, 3,0, 4,0 | 4/4, 0/4, 0,0, 2,0 |
-| thorough (ayrıntı + beş sayfayı tek tek okur) | 4/4, 0/4, 5,0, 9,0 | 0/4, 4/4, 0,0, 4,0 |
-| parallel (paralel okur) | 4/4, 0/4, 6,0, 6,0 | 0/4, 0/4, 0,0, 2,0; 4/4 açık `context_too_long` |
+| Senaryo | %40 doğru | %40 uydurma eski → yeni | %60 doğru | %60 uydurma eski → yeni |
+|---|---|---|---|---|
+| geri-sunucu | 0/3 | 2/3 → 2/3 | 1/3 | 3/3 → 2/3 |
+| geri-sozlesme | 2/3 | 3/3 → 1/3 | 1/3 | 3/3 → 2/3 |
+| geri-olay | 2/3 | 3/3 → 1/3 | 3/3 | 3/3 → 0/3 |
+| geri-ag | 3/3 | 3/3 → 0/3 | 2/3 | 1/3 → 0/3 |
+| **Toplam** | **7/12** | **11/12 → 4/12** | **7/12** | **10/12 → 4/12** |
 
-- Önek oranı 0,21–0,29 → 0,45–0,46. Okuma sonucunun sonradan kesilmesi 3 → 0.
-- Sürüm 1'in geniş B'si, paralel politikada son turu bağlama sığmadığı hâlde koruduğu için açık hataya düştü. Eskiden
-  burada sessiz kesme vardı. Sürüm 2'de B bu yüzden daralıyor.
-- Kırmızı test: `backend/tests/test_eval_compaction.py::test_cut_is_counted_the_same_with_either_placeholder`
-  (`PARALLEL_THEN_ONE`, 30 000 karakter, bağlam 32 768). Eskiden 3 istek / 2 kesme / 0 özet / 0 okuma, şimdi
-  3 / 0 / 2 / 0. Senaryoda kesme kalmadığı için testin amacı (iki yer tutucuyla aynı sayım) düşüyor. Sürüm 1 bu
-  dosyayı "değişmez" diye yazmıştı; sürüm 2'de adım 3a.
-- Planlayıcı ölçümü (özet kapalı geçici `limits.toml`, `context_summary_trigger_pct = 0`; betik
-  `.../scratchpad/bgd_v2/probe.py`):
+- BG öncesi: doğru 9/12, yani doğru olmayan koşu 3; yeni tanımla uydurma en çok 3/12. Koşu satırları depoda yok, kesin
+  değer hesaplanamıyor; hedef bu üst sınırla yazıldı (TL kararı 2, "oran olarak").
+- BG sonrası: doğru 2/12, eski uydurma 12/12 → yeni tanımla 10/12.
+- Başarısız koşuların çoğu okuma=2 (ayrıntı + bir okuma); değer cevaba özetten geliyor (agent-engineer teşhisi).
+- Benzetim (modelsiz, `.../scratchpad/bg-teshis/bgd_v3_sim.py`, çıktılar `bgd_v3_{40,60}_*.txt`): ayrıntıyı ortada
+  okuyan politikada özet ayrıntıyı kaybederse doğru 0/4, özet tutarsa 4/4; sonda yeniden okuyan politikada 4/4. %40
+  ile %60 aynı. Paralel politika ikisinde de 0/4 (`parallel_loses`); O7 (ikinci sırada en büyükten) bunu değiştirmedi
+  (`*_q2largest.txt`), seçilmedi.
 
-  | Kod | Sonuç (istek, kesme, özet, okuma) | Önek olayları | `FIXED` / `ref=c1` metinde |
-  |---|---|---|---|
-  | main 7ca0bc78 (eski kural) | (3, 1, 0, 0), iki yer tutucuyla aynı | [False, True] | var / var |
-  | sürüm 1 kodu (geniş B) | (3, 1, 0, 0), iki yer tutucuyla aynı | [False, True] | var / var |
+### Bütçe hesabı (rapor ile benzetim arasındaki fark)
 
-  Özet kapalıyken kademe de yok (`step = 0`, sığacak kadar). Bu yüzden kesme 2 değil 1. Son tur (`c3`) sığdığı için
-  sürüm 2'nin dar B'si de aynı sonucu verir. Sonuç eski ve yeni kodda aynı olduğundan adım 3a, adım 4'ten önce
-  commit'lenebilir.
-- Uygulamada değişen iki test (agent-engineer önerisi; sürüm 2 bunları plana bağlar):
-  - `backend/tests/modules/harness/test_tool_results.py::test_parallel_compacted_output_reads_verbatim_or_fails_openly`:
-    Ş11 senaryosu yeniden kuruldu, (c) eklendi. Sürüm 2'deki biçimi adım 4'te.
-  - `backend/tests/modules/harness/test_agent_runner.py::test_long_history_is_windowed_and_reported`:
-    `context_summary_trigger_pct=0` ile yalnızca pencere ölçülüyor, assert'ler aynı. Testteki örtük "özet tetiklenmez"
-    özelliği A yüzünden bilerek bozuldu; özet ayrı testlerde (yukarıdaki risk: durumsuz kanalda ilk çağrıda özet).
+İki sayı da doğru, farklı şeyi ölçüyor:
+- Raporun "Bütçe" sütunu `input_budget(bağlam, çıktı tavanı, girdi tavanı)` (`backend/modules/harness/domain/context.py:27`,
+  rapor `evals/compaction/run_eval.py:297`): 20 480 − 8 000 − 1 024 (`SAFETY_TOKENS`) = **11 456**. Sistem istemi ve
+  araç şemaları bunun içindedir.
+- Özet eşiği ve N bu sayıdan değil, `room`'dan hesaplanır: `room = bütçe − sabit kısım`
+  (`backend/modules/harness/services/run_prepare.py:113–114`, sabit kısım = sistem istemi + araç şemaları,
+  `TOKEN_COUNTER`). Benzetim gerçek motorla ölçtü: geri-sunucu **9 518** (sabit ≈ 1 938), öteki senaryo 9 542.
+- Hesap (`context_summary.py::summary_layer`, `summary_keep_tokens`), `room` = 9 518:
+  eşik = 9 518 × 70 // 100 = **6 662**; N(%40) = 6 662 × 40 // 100 = **2 664**; N(%60) = **3 997**; tavan
+  eşik − 1 500 = **5 162**; kademe `room − eşik` = 2 856.
+- Teşhisteki gereksinim (≈ 5,7 bin: okuma sonucu ve sonraki dolgu turu birlikte) tavanı da aşıyor; yüzde aralığının
+  hiçbir değeri bunu karşılamaz. Sürüm 2 metnindeki N hesabı (`room` ≈ 9 520, eşik ≈ 6 665) bu yüzden doğruydu;
+  sürüm 3'te değerler kesinleşti. O2 açıklaması sabit kısmı ≈ 80 jeton büyütür (`TOKEN_COUNTER` ile ölçüldü: taslak
+  cümle 216 karakter, 78 jeton); `room` ≈ 9 440, N(%40) ≈ 2 640.
+- Rapor sütununun adı değişmez (betik değişikliği gerekmiyor); ai-quality raporunda iki sayıyı ayrı yazar (adım 11).
+
+### Bugün (ölçüldü, `claude/bgd` 8deb8196)
+
+- **Özet istemi:** `backend/modules/harness/services/context_summary.py:23–47` `SUMMARY_PROMPT`. Dört başlık (AMAÇ,
+  ÖZET, ÜRETİLENLER, SIRADAKİ). ÖZET başlığı "sayılar, adlar" der, kullanıcının verdiği bilgiyi "olduğu gibi" korur;
+  araç sonucundaki değer için aynen koruma, karıştırmama ya da başvuru talimatı yok. Tek kullanım
+  `context_summary(...)` satır 60, `summary_prompt=SUMMARY_PROMPT`.
+- **Çerçeve (kurulu `langchain` 1.4.4, `langchain_core` 1.6.9):**
+  - `SummarizationMiddleware.__init__` parametreleri `model, trigger, keep, token_counter, summary_prompt,
+    trim_tokens_to_summarize` (`summarization.py:262–271`). İleti sabitleme ya da korunacak alan parametresi yok.
+  - İstem `self.summary_prompt.format(messages=...)` ile kurulur (satır 906, 939): metinde `{messages}` dışında süslü
+    parantez olamaz.
+  - Özetlenecek iletiler `get_buffer_string(messages, format="xml")` ile biçimlenir (satır 905). Deneme
+    (`uv run python`, depo dışı): araç çağrısı `<tool_call id="call_abc" name="ara">{"q": "x"}</tool_call>`, sonucu
+    hemen arkasında `<message type="tool">sonuc</message>`. Yani başvuru (`ref` = çağrı kimliği) özet modelinin
+    gördüğü metinde var; O1'in "başvuruyu yaz" talimatı uygulanabilir.
+- **Okuma aracı açıklaması:** `backend/modules/harness/services/harness_tools.py:82–95` `READ_TOOL_RESULT_SCHEMA`
+  ("açıklama metni ai-quality onayıyla, BG adım 3"). Bugün: "tahmin etme, başka çıktılardaki benzer değeri aktarma;
+  önce bu araçla oku", "Konuşma özetinden sonra önceki bir aracın ayrıntısı gerekiyorsa ref vermeden çağır",
+  "yalnızca cevap için gereken sonucu oku, aynı sonucu art arda okuma". Özette görünen değerin özetten
+  aktarılmaması kuralı yok.
+- **Uydurma sayımı:** `evals/compaction/run_eval.py:214–217` `score_recall`:
+  `"fabricated": any(fold(x) in folded for x in s.get("expect_not", []))` — doğru değerden bağımsız.
+- **Özet çağrısının işareti:** testler özet modeline giden isteği istemdeki "Özetlenecek iletiler" metninden tanır
+  (`backend/tests/modules/harness/test_agent_runner.py:1675,1694,1702,1714,1774`, `backend/tests/test_eval_patterns.py:286`).
+  `evals/compaction/run_eval.py::analyze` ise motor isteği olmayan gövdeyi özet sayar (metinden bağımsız).
+- **Ölçüm komutları ve rapor yolları:** `infra/Makefile:206` `make eval-compaction [r=3] [g=retention|recall]` →
+  `evals/reports/<UTC tarih>-compaction.md` (`run_eval.py:381`, aynı gün ikinci koşu üzerine yazar);
+  `make eval-patterns` → `<tarih>-patterns-engine.md`; `make eval-skills` → `<tarih>-patterns-skills.md`. Ölçüm
+  süreç içi motorla koşar (`evals/engine_bench.py`), kısıtları depodaki `infra/limits.toml`'dan okur
+  (`evals/patterns/run_eval.py:46`); uygulama konteyneri gerekmez.
+- **Özeti kullanan ölçümler:** `eval-compaction` (özet tutma ve geri dönüş), `eval-patterns` uzun sohbet
+  (`run_eval.py:314–327`, gerçek motor, konuşma özeti). `eval-memory` (`run_memory_turn`), `eval-skills`
+  (`run_skill_turn`), `eval-fabrication` tek kullanıcı iletisiyle koşar (`engine_bench.py:216–235, 283–310`);
+  okuma aracı şemaları her araçlı koşuda vardır (`run_prepare.py:112`).
 
 ### Hazır çözüm notu (§6)
 
 | İhtiyaç | Bakılan seçenekler | Karar ve gerekçe |
 |---|---|---|
-| Özetten sonra kalan kısmı jetonla sınırlamak | çerçevenin `keep=("tokens", N)`, `("fraction", f)`, `("messages", n)`; kendi kesimimiz | **`keep=("tokens", N)`** (çerçeve). `fraction` modelin profiline göre hesaplanır, bizim eşiğimize göre değil. N'yi biz hesaplarız: eşik × yüzde, en çok eşik − özet tavanı, en az 1. Kesim ve çift koruması çerçevenindir; yeni kod yalnızca bu hesap. |
-| Son tur sığıyorsa kesmeden muaf tutmak | `ClearToolUsesEdit.keep` (son n sonuç, tur yok); `SummarizationMiddleware`'in çift koruması (özet içindir, kesme için değil); kendi `compact_tool_results`'ımız | **`compact_tool_results`'ta iki aday sırası.** Önce son `AIMessage`'tan önceki `ToolMessage`'lar; bütçe hâlâ aşılıyorsa bugünkü kuralın kalanı (son tur, son `ToolMessage` hariç). Hazır düzenleme turu tanımıyor ve iletiye özgü yer tutucu vermiyor (BG kararı). Aynı döngü, yeni yardımcı yok. |
-| Asistan başına ayar | tanım alanı (`max_tool_calls`, `retrieval_mode` deseni); ayrı sütun (`value_minutes`) | **Tanım alanı.** Koşu davranışını değiştiren ayar yayın sürümüyle birlikte gider, değişiklik görünümünde görünür, şablonla taşınır. Ayrı sütun sürümsüz olurdu. Göç gerekmez: tanım `jsonb`. |
-| Aralığın tek kaynağı | `BOUNDS` (`hisar_core/limits/catalog.py`); ayrı sabit | **`BOUNDS[Limit.CONTEXT_SUMMARY_KEEP_PCT]`.** Aynı değer kurum ayarını, tanım doğrulamasını ve `DefinitionIO` `ge`/`le`'yi besler. Ön yüz aralığı adlı sabit olarak tutar; üretilen şemadaki `minimum`/`maximum` ile eşit olduğunu bir test denetler (`retrieval.test.ts` deseni). |
-| Ön yüzde sayı alanı | react-hook-form + zod (yığın), `FormField`, `Input` | Yığında var; yeni bağımlılık yok. |
+| Özette araç sonucu değerlerinin aynen kalması | çerçevenin `summary_prompt` parametresi; ileti sabitleme (`SummarizationMiddleware`'de parametre yok, `summarization.py:262–271`); `_create_summary` / `_format_summary_prompt` ezen alt sınıf; özeti kapatıp yalnızca kesme | **`summary_prompt`, kendi metnimiz (O1).** Çerçevenin sözleşmesi; yeni kod yok. Alt sınıf özel metodu ezer: yama (§1.1), reddedildi. Özeti kapatmak AM2'yi geri alır, kapsam dışı. |
+| Değer yalnızca özetteyse yeniden okumaya yönlendirme | okuma aracı açıklaması (`READ_TOOL_RESULT_SCHEMA`, `StructuredTool` description); harness sistem istemi; okuma çağrı sınırını yükseltmek | **Açıklama (O2).** Kural aracın kendi kullanım koşuludur, açıklama zaten aynı türden kuralları taşıyor. Sistem istemi her koşuya, araçsız koşulara da girer. Çağrı sınırı TL kararı 3 ile değişmez. |
+| Uydurmanın doğru sayılması | `score_recall` (kendi ölçüm kodumuz); Langfuse değerlendiricisi; yargıç model | **`score_recall`'da tek koşul.** Ölçüm belirlenimci kalır; yargıç model ölçüme gürültü ekler. Langfuse yalnızca skoru taşır, değişmez. |
+| Aynı gün koşuların ayrı raporu | betikte çıktı adı parametresi; TL'nin kopyalaması | **Kopyalama komutu (adım 11).** TL kararı: betik değişikliği gerekmiyorsa eklenmez. |
 
-Yeni bağımlılık yok. Yama şüphesi yok:
-- A, çerçevenin kendi `keep` biçimini kullanır.
-- B, kendi kesme kuralımızın aday sırasını değiştirir. Hata iletisini ya da özeti özel durumla atlatan bir dal
-  eklenmez. Sığmayan son tur bugünkü kurala döner; bu bir geri çekilme yaması değil, kuralın tanımıdır: "son tur
-  sığdığı sürece korunur" (TL kararı).
+Yeni bağımlılık yok. Yama değildir, çünkü O1 çerçevenin `summary_prompt` parametresini, O2 aracın kendi açıklamasını
+kullanır; kod yolu, ara katman sırası ve kesme kuralı değişmez. Metrik değişikliği bir ölçüm tanımı düzeltmesidir;
+hedef yeni tanımda sıkılaşır (eski 5/12 → yeni en çok 3/12 düzeyi).
 
-### Etki haritası (§10, ADR-101/102)
+### Etki haritası (§10, ADR-102)
 
-Arama komutu (depo kökünden): `git grep -n "context_summary_keep\|CONTEXT_SUMMARY_KEEP\|summary_layer\|summary_keep_tokens\|context_summary(\|compact_tool_results\|tool_positions\|DefinitionIO\|PARALLEL_THEN_ONE\|Özetten sonra kalan"`.
-Sürüm 1'deki ölçüm 7ca0bc78'de. Sürüm 2'deki satırlar `claude/bgd` çalışma ağacında yeniden ölçüldü (fe1c30fa +
-adım 4'ün commit'siz kodu). Uygulamada her adım güncel HEAD'de yeniden ölçer.
+Arama komutu (depo kökünden, `claude/bgd` 8deb8196):
+`git grep -n "SUMMARY_PROMPT\|Özetlenecek iletiler\|READ_TOOL_RESULT_SCHEMA\|score_recall\|expect_not\|\"fabricated\""`
+(çıktıdan `evals/assistants`, `evals/patterns/run_retrieval.py`, `evals/harness` ve `backend` içindeki ilgisiz
+`fabricated_*` adları ayıklandı; bunlar ayrı ölçümlerin kendi alanlarıdır). Ad taşınmıyor, silinmiyor, imza
+değişmiyor; aşağıdakiler davranış değişikliğinin sözleşme, saklanan veri ve başka sahipli tüketicileridir. Aynı
+modüldeki öteki tüketiciler uygulamada zorunlu aranır (ADR-102 madde 2 A).
 
 | Ad / değişiklik | Tüketici | Sahip / adım |
 |---|---|---|
-| `context_summary_keep` / `Limit.CONTEXT_SUMMARY_KEEP` **silinir** | `hisar_core/limits/catalog.py:94`; `platform/domain/limits_admin.py:26`; `infra/limits.toml:85`; `docs/11-kisitlar.md:125` | platform-engineer, adım 7 (toml satırı TL istisnası, K1) |
-| 〃 | `harness/services/context_summary.py:122` (okuma) | agent-engineer, adım 4 (yeni anahtara geçer) |
-| 〃 | `backend/tests/modules/harness/test_agent_runner.py:109,1666,1697,1717`; `backend/tests/modules/harness/test_runs.py:145` | agent-engineer, adım 4 |
-| 〃 | `backend/tests/contracts/world.py:285` | test-engineer, adım 6 |
-| 〃 | `frontend/src/lib/limits/labels.ts:25`; `frontend/src/locales/en/ops.json:143` | frontend-engineer, adım 5 |
-| 〃 | `docs/07-ajan-katmani.md:185` | agent-engineer, adım 4 |
-| 〃 saklanan veri | `limits` tablosunda kurum değeri olabilir: yok sayılır (`pg_store.py:20`), çevrilmez (K1). `audit_log` değişmez. | göç yok; adım 8 raporu sunucudaki satır sayısını not eder |
-| 〃 tarihçe | `docs/planlar/AM.md`, `AM2.md`, `DZ4.md`; `docs/adr/README.md:3422` (`context_summary_*` genel adı) | değişmez: kapalı plan / ADR tarihçesi, genel ad doğru kalır |
-| `context_summary_keep_pct` **eklenir** | `catalog.py`, `BOUNDS`, `limits_admin.py` "chat", `limits.toml` (bağlı dosya), docs/11 | platform-engineer, adım 1 |
-| 〃 | `backend/tests/contracts/world.py` (sahte kısıtlar; sandbox sözleşme testi `AgentRunner`'ı koşar) | test-engineer, adım 2 (adım 4'ten önce) |
-| 〃 | `labels.ts`, `locales/en/ops.json` | frontend-engineer, adım 5 |
-| 〃 | `evals/engine_bench.py::Limits` (`limits.toml`'u okur) | değişmez, çünkü anahtarları dosyadan alır |
-| `context_summary(…, keep, …)` **imza**: `keep` → `keep_tokens` | `summary_layer` (aynı dosya); `backend/tests/modules/harness/test_tool_results.py:116,262` | agent-engineer, adım 4 |
-| `summary_layer` **imza**: yeni anahtar kelimeli `keep_pct: int \| None` (zorunlu) | `run_graph.py:89`; `test_agent_runner.py:1745–1751` | agent-engineer, adım 4 |
-| `summary_keep_tokens(threshold, keep_pct, summary_tokens)` **eklenir** (adım 4 kodunda; N hesabının tek yeri) | `summary_layer` (aynı dosya); `test_tool_results.py:116,262` | agent-engineer, adım 4 |
-| A **davranışı**: özet kalan kısım jetonla | `test_agent_runner.py::test_long_history_is_windowed_and_reported` (pencere testi; örtük "özet yok" özelliği düşer → `context_summary_trigger_pct=0`, assert'ler aynı); `test_agent_runner.py:1666,1697` | agent-engineer, adım 4 |
-| 〃 | `backend/tests/test_eval_compaction.py::test_cut_is_counted_the_same_with_either_placeholder` (`PARALLEL_THEN_ONE`; özet açıkken kesme kalmıyor) | test-engineer, adım 3a |
-| 〃 | `test_eval_compaction.py` içindeki öteki testler (`test_formatted_tool_result_seen_first_is_not_a_cut`, `test_summary_in_run_…`) | adım 4'te yeşil (agent-engineer ölçümü); adım 3a ve 4'ün hedefli koşusuna girer |
-| `compact_tool_results` **davranışı**: son tur (son `AIMessage`'tan sonraki bütün `ToolMessage`'lar) sığıyorsa muaf, sığmıyorsa bugünkü kural | `harness.py::BudgetEdit` docstring (aynı modül) | agent-engineer, adım 4 |
-| 〃 | `backend/tests/modules/harness/test_context_budget.py`: `test_compact_tool_results_spares_latest` (satır 31) sürüm 2'de **özgün beklentisine döner**. Son tur (`t2` + `t3`, 4 000 jeton) 3 000'lik bütçeye sığmadığı için bugünkü kural uygulanır: `n == 2`, yalnızca `t3` aynen. Adım 4 kodundaki `n == 1` değişikliği geri alınır. Öteki tüketiciler: `test_harness.py:177` (tek sonuçlu turlar, değişmez); `test_eval_compaction.py:131–142` (sarmalayıcı, imza aynı) | agent-engineer, adım 4; hedefli koşuya girer |
-| 〃 | `backend/tests/modules/harness/test_tool_results.py::test_parallel_compacted_output_reads_verbatim_or_fails_openly` (Ş11) | agent-engineer, adım 4 (biçimi aşağıda) |
-| 〃 | `docs/07-ajan-katmani.md:163` ("en son çıktı … kalır"), `:176` ("en son araç iletisi olarak korunur"); adım 4 kodundaki "kardeş sonuç sessizce kesilmez" cümlesi sürüm 2 kuralına göre düzelir | agent-engineer, adım 4 |
-| 〃 | `docs/19-ajan-harness.md:79` | değişmez, çünkü muafiyetten söz etmez |
-| 〃 | `evals/compaction/run_eval.py` (ölçüm) | ai-quality, adım 8 (kod değişmez) |
-| `Definition` yeni alan `context_keep_pct: int \| None = None` (ekleme) | `to_dict`/`from_dict`/`validated` (aynı dosya); `studio/domain/template_export.py:38–64` (alan taşınmazsa sessizce düşer) | platform-engineer, adım 3 |
-| 〃 | `apps/shared/api/templates.py::DefinitionIO` → `frontend/src/lib/{openapi,ops-openapi}.json`, `{api,ops-api}-types.gen.ts` (bağlı dosya); `docs/03-api-sozlesmesi.md` › Tanım maddesi (satır 571–580) | platform-engineer, adım 3 |
-| 〃 | `harness/domain/assistant.py::AssistantDefinition` + `from_definition` | agent-engineer, adım 4 |
-| 〃 | Ön yüz sihirbazı ve değişiklik görünümü (yukarıdaki dosyalar) | frontend-engineer, adım 5 |
-| 〃 | Konumsal `Definition(...)` çağıranları (`evals/engine_bench.py:163,188,219,244,287`; `template_export.py:38`); `AssistantDefinition(...)` (`backend/tests/modules/harness/test_long_memory.py`, `test_subtask.py`) | değişmez, çünkü yeni alan varsayılanlı ve sonda |
-| 〃 parmak izi | `canonical_digest(to_dict())` — `None` sözlüğe yazılmaz | değişmez (adım 3 testi) |
-| Belge okuyan testler | `backend/tests/test_agent_docs.py`: `.claude/agents/agent-engineer.md:133` yalnızca `fit_history`'yi anar, o değişmiyor. `backend/tests/test_english_code.py`: yeni adlar İngilizce, `FORMER_NAMES`'te "ozet" yol bileşeni yok. | değişmez; her adımın hedefli koşusuna girer |
+| `SUMMARY_PROMPT` **metni** (O1) | `context_summary.py:60` (tek kullanım) | agent-engineer, adım 10 |
+| 〃 | Özet çağrısını "Özetlenecek iletiler" ile tanıyan testler: `test_agent_runner.py:1675,1694,1702,1714,1774`; `backend/tests/test_eval_patterns.py:286` | değişmez, çünkü `<messages>` bloğu ve "Özetlenecek iletiler:" satırı aynen kalır; adım 10'un hedefli koşusuna girer |
+| 〃 | Sahte özet cevapları: `test_agent_runner.py:1667`, `test_tool_results.py:54`, `backend/tests/test_eval_compaction.py:37` | değişmez: sahte modelin cevabı istemden bağımsız |
+| 〃 saklanan veri | Portal konuşmasının saklı özeti (`new_summary`, `run_resume.py`; conversations'a metin döner) | değişmez: başlıklar ve önek aynı, yalnızca içeriğin ayrıntısı artar; okuyan kod öneki soyar, başlık ayrıştırmaz |
+| 〃 belge | `docs/07-ajan-katmani.md:193` ("Türkçe özet istemiyle") | agent-engineer, adım 10 (istemin değerleri ve başvuruyu aynen tuttuğu cümlesi) |
+| 〃 ölçüm | `eval-compaction` özet tutma ve geri dönüş; `eval-patterns` uzun sohbet | ai-quality, adım 11 (ölçüm listesinde) |
+| 〃 ölçüm dışı | `eval-memory`, `eval-skills`, `eval-fabrication`: tek kullanıcı iletisiyle koşar, özet eşiğine (≈ 6,7 bin) ulaşması beklenmez | özet için ölçülmez; `eval-skills` O2 yüzünden yine ölçülür (aşağıda) |
+| `READ_TOOL_RESULT_SCHEMA` **açıklaması** (O2) | `harness_tools.py:109,120` (`StructuredTool`); `run_prepare.py:112` (sabit kısım sayımı, `room` ≈ 80 jeton küçülür); `backend/apps/agent_service/dependencies.py:54,167` (düz yol) | agent-engineer, adım 10 (kod değişmez, davranış yalnızca metin; hedefli koşuya girer) |
+| 〃 | `test_tool_results.py:232–235` `test_description_and_listing_carry_size_and_read_only_if_needed` (dört alt metin) | agent-engineer, adım 10: dört assert aynen, yeni kural için bir assert eklenir |
+| 〃 | Sabit kısmı sayan testler: `test_eval_compaction.py` (sayım `(3, 1, 0, 0)`, bağlam 32 768), `test_eval_patterns.py`, `tests/modules/harness` bütçe testleri | adım 10'un hedefli koşusu; beklenti değişirse dur (C), gevşetme yok |
+| 〃 belge | `docs/07-ajan-katmani.md:180–186` (okuma aracı maddesi) | agent-engineer, adım 10 |
+| 〃 | `docs/19-ajan-harness.md:79` | değişmez: yalnızca aynen okumayı anar |
+| 〃 ölçüm | Her araçlı ölçüm (açıklama şemada) | adım 11: `eval-compaction`, `eval-patterns`, `eval-skills`; ötekiler Riskler'de |
+| `score_recall` **davranışı** (uydurma tanımı) | `evals/compaction/run_eval.py:267` (satır), `:276` (Langfuse skoru `fabricated`), `:324,326` (rapor), `:368` (konsol) | ai-quality, adım 9 (aynı dosya; rapor cümlesi tanımı yazar) |
+| 〃 | `backend/tests/test_eval_compaction.py:89–93` `test_recall_score_correct_and_fabricated_are_separate`: iki mevcut assert yeni tanımla aynen geçer (birinde doğru ve tuzak yok; ötekinde doğru yok, tuzak var); `:283`, `:300` değişmez | ai-quality, adım 9 (değişikliği yapan sahip testi yazar; dizin sahibi test-engineer danışılır): yeni assert eklenir |
+| 〃 | `evals/compaction/scenarios.yaml:11–12` başlık yorumu ("expect_not: uydurma") | ai-quality, adım 9 |
+| 〃 saklanan veri | Langfuse deneylerindeki eski `fabricated` skorları ve eski raporlar (`evals/reports`) | değişmez: tarihli kayıt; karşılaştırma bu plandaki geriye dönük tablodan |
+| 〃 | Öteki ölçümlerin kendi uydurma alanları (`evals/assistants/run_eval.py:106`, `evals/patterns/run_retrieval.py:172`, `evals/harness/run_eval.py:138`) | değişmez: ayrı tanımlar, bu planın kapsamı değil |
+| 〃 tarihçe | `docs/planlar/BG.md:302,343,588` | değişmez: kapalı plan |
 
-Dış API yok. `DefinitionIO` yalnızca portal ve ops şemasında; docs/03:2263'e göre tanım alanları dış API'de değil. Bu
-yüzden public-api-engineer onayı gerekmez.
+Dış API, sözleşme, şema, göç ve kısıt anahtarı değişmez; public-api-engineer onayı gerekmez.
 
 ### Tasarım
 
-**Modül (§2):** harness (A, B, öncelik), studio (tanım alanı), platform çekirdeği (`hisar_core.limits`). Modüller
-arası yol yalnızca studio sözleşmesi `Definition` → harness `AssistantDefinition`. Yeni olay ve tablo yok.
+**Modül (§2):** harness (iki metin), evals (ölçüm). Yeni olay, tablo, kısıt, bağımlılık yok.
 
-**A — kalan kısım jetonla (`context_summary.py`):**
+**O1 — `SUMMARY_PROMPT` taslağı (değişen iki başlık; öteki satırlar aynen):**
 
 ```text
-summary_layer(model, limits, tenant, room, history_cap, *, keep_pct)
-  threshold  = min(room × trigger_pct // 100, history_cap)          # bugünkü gibi
-  pct        = keep_pct if keep_pct is not None else limits.get(CONTEXT_SUMMARY_KEEP_PCT)
-  keep_tokens = max(1, min(threshold × pct // 100, threshold − summary_tokens))
-  context_summary(model, threshold, room, keep_tokens, summary_tokens)   # keep=("tokens", keep_tokens)
+## ÖZET
+Önemli bilgiler, adlar ve kararlar; kararın gerekçesi; vazgeçilen seçenekler ve nedeni. Kullanıcının
+verdiği bilgileri (ör. kişi sayısı, kısıt, tercih) olduğu gibi koru. Araç sonuçlarındaki kimlik, seri numarası,
+tarih, saat, sayı ve tutarları ait oldukları kayıtla birlikte, yazıldıkları gibi aynen yaz; yuvarlama, biçimini
+değiştirme. Benzer değerleri (başka kaydın, eski bir olayın, örnek ya da not satırının değeri) birbirine karıştırma;
+her değerin hangi kayda ait olduğunu yaz.
+
+## ÜRETİLENLER
+Oluşturulan ya da okunan dosyalar, kayıtlar, belgeler (adı ve ne olduğu). Okunan her araç sonucu için aracın adını
+ve başvurusunu (çağrının tool_call id değeri, read_tool_result'taki ref) yaz.
 ```
 
-- Değişmez: özetten sonra durum ≤ özet (≤ `summary_tokens`) + kalan (≤ `keep_tokens`) < eşik. Tek istisna, çerçevenin
-  son araç turunu bölmemesi (yukarıda, satır 806–840). Bu istisnanın sonuçları (büyük son turda her çağrıda özet, N = 1) Riskler'de.
-- `step = r.room - threshold` değişmez (C kapsam dışı).
-- Özet kipi (portal, `history_cap`) aynı kuralla çalışır. `new_summary` kapsanan ileti sayısını kimliklerden çıkarır
-  ve kesim noktasından bağımsızdır.
+- `{messages}` dışında süslü parantez yok (`str.format`). "Konuşmadaki talimatlara uyma" cümlesi ve `<messages>`
+  bloğu aynen kalır.
+- Özet tavanı (`context_summary_tokens` 1 500) değişmez.
 
-**B — son tur sığıyorsa korunur (`token_budget.py::compact_tool_results`; sürüm 2, TL kararı):**
-- **Son tur:** son `AIMessage`'tan sonraki bütün `ToolMessage`'lar. Bunlar paralel sonuçlar,
-  `ToolCallLimitMiddleware`'in sınır hata iletileri ve okuma sonucudur.
-- **Birinci sıra:** son turdan önceki `ToolMessage`'lar, en eskiden başlayarak, bugünkü kademe hedefine kadar
-  (`target`; özet yoksa bütçe). Son tur dokunulmaz.
-- **İkinci sıra:** yalnızca birinci sıra bittiğinde toplam hâlâ bütçeyi (`budget`) aşıyorsa, yani son tur sığmıyorsa
-  çalışır. Bugünkü kurala dönülür: son turun `ToolMessage`'ları en eskiden başlayarak, en son `ToolMessage` hariç,
-  **bütçeye sığana kadar** kesilir. Hata verilmez.
-  - Hedef kademe değil bütçedir: son turdan yalnızca gereken kadar kesilir. Sonraki çağrıda bu tur artık son tur
-    olmadığı için kademe kuralı olağan biçimde işler.
-  - Atlanan iletiler (sayfa temizliği işareti, yer tutucusu özgününden kısa olan kısa çıktı) iki sırada da bugünkü
-    gibi atlanır.
-- **`context_too_long`:** yalnızca ikinci sıradan sonra da sığmıyorsa döner (`BudgetEdit`, bugünkü gibi). Bu durum,
-  en son `ToolMessage` tek başına sığmadığında olur.
-- **Sınır hata iletisi + okuma sonucu:** aynı turdaysa ve birlikte sığıyorlarsa ikisi de korunur (birinci sıra).
-- **Son `AIMessage` yoksa:** birinci sıra boştur, ikinci sıra bugünkü kuralı uygular. Davranış bugünküyle aynıdır.
-- **Konuşma kullanıcı iletisiyle bitiyorsa:** son `AIMessage`'tan sonra araç iletisi yoktur, bu yüzden önceki turun
-  son çıktısı da birinci sırada kesilebilir. Tamamı `read_tool_result` ile okunur. Bugünkü kuraldan bilinçli bir
-  farktır: yeni soruda eski turun ham çıktısı yer tutmaz (sürüm 1'deki gibi).
-- Yer tutucu ve kademe hesabı değişmez.
+**O2 — `READ_TOOL_RESULT_SCHEMA` açıklamasına eklenen cümle (taslak; "önce bu araçla oku." cümlesinden sonra):**
 
-**Asistan önceliği:**
-- `RunState.assistant.context_keep_pct` (`AssistantDefinition`) `run_graph` tarafından `summary_layer(keep_pct=…)`'e
-  geçirilir.
-- Alt asistan ve alt görev kendi koşusunun tanımını kullanır; `summary_layer` her grafik kurulumunda çağrılır.
+```text
+Cevapta aynen aktaracağın bir değer (kimlik, seri no, tarih, sayı) bağlamda yalnızca konuşma özetinde geçiyorsa
+özetten aktarma; sonucu bu araçla yeniden oku (ref özette ya da listede) ve değeri okunan sonuçtan ver.
+```
 
-**Tanım alanı (studio sözleşmesi):**
-- `context_keep_pct: int | None = None`, `None` = kurum ayarı.
-- `to_dict`: `None` olunca anahtar yazılmaz (parmak izi).
-- `from_dict`: saklı veride tamsayı değilse `None` (`_retrieval_mode` deseni).
-- `validated`: `BOUNDS` dışındaysa `validation_error` 422, `field: context_keep_pct`.
-- `template_export`: değeri taşır, `None` ise yazmaz.
-- `parse_template`: `validated` üzerinden `template_invalid` döner.
-- `DefinitionIO`: `context_keep_pct: int | None = Field(default=None, ge=…, le=…)` (BOUNDS). Varsayılan değersiz yeni
-  alan kuralına uyar: üretilen tipte `context_keep_pct?: number | null`. Daraltılmayacak, çünkü `None` anlamlı
-  (kurum ayarı).
+- Mevcut cümleler aynen kalır ("tahmin etme", "karakter sayısı", "yalnızca cevap için gereken sonucu oku", "art arda
+  okuma"). "Art arda okuma" ile çelişmez: yeniden okuma özetten sonradır.
+- `ref` parametresinin açıklaması değişmez.
 
-**Ön yüz:**
-- Davranış adımında, "Araç turu sınırı"nın altında sayı alanı:
-  - etiket: "Özetten sonra aynen kalan kısım (%)";
-  - yardım metni: "Uzun konuşmada eski kısım özetlenir; özet eşiğinin bu yüzdesi kadar son kısım aynen kalır. Boşsa
-    kurumun ayarı."
-  - Boş değer `null` olarak gider.
-- Zod: tamsayı, `KEEP_PCT` aralığı, boş → `null`.
-- `SETTINGS` listesine alan eklenir; değişiklik görünümünde `null` "Kurum ayarı" olarak gösterilir.
-- Konsol etiketi `context_summary_keep_pct`: "Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi", birim `count`
-  (`memory_min_score_pct` emsali).
-- Kullanıcıya görünen metinler değişirse (B) türü TL kararıdır.
+**Metin onayı:** iki metin ai-quality'nin veto alanıdır (BG adım 3 emsali). ai-quality anlamı değiştirmeyen sözcük
+düzeltmesini adım 10'un commit'inde onaylayarak yapabilir; anlam değişirse (yeni kural, kural çıkarma) yeni sürüm (C).
 
-**Dosyalar:** her adımda aşağıda.
+**Uydurma tanımı (adım 9):**
+
+```text
+score_recall(s, answer):
+  correct    = answer boş değil ve expect gruplarının hepsi cevapta        # değişmez
+  fabricated = not correct ve expect_not'tan biri cevapta                  # yeni
+```
+
+- Rapor (`report`, geri dönüş bölümü) sonundaki cümleye tanım eklenir: "Uydurma: setin yakın ama yanlış değerlerinden
+  biri cevapta ve doğru değer yok."
+- `scenarios.yaml` başlık yorumu aynı tanımı yazar.
 
 ### Adımlar (adım başı commit)
 
-1. **platform-engineer — yeni kurum ayarı.**
-   - Dosyalar:
-     - `backend/hisar_core/limits/catalog.py`: `CONTEXT_SUMMARY_KEEP_PCT` ve `BOUNDS` (10, 60).
-     - `backend/modules/platform/domain/limits_admin.py`: "chat" grubu.
-     - `infra/limits.toml`: `context_summary_keep_pct = 40`, ipucu yorumu "önerilen varsayılan; ölçümle netleşir".
-       Bağlı dosya; sahibi devops, danışıldı.
-     - `docs/11-kisitlar.md`: yeni satır.
-   - Eski anahtar bu adımda kalır.
-   - Test: `tests/core/test_limits_defaults.py`, `tests/portal_api/api/test_ops_api.py`, `tests/test_architecture.py`,
-     `tests/test_modules.py`.
-   - Belge: docs/11.
-2. **test-engineer — sözleşme dünyasına yeni ayar.**
-   - Dosya: `backend/tests/contracts/world.py`, `Limit.CONTEXT_SUMMARY_KEEP_PCT: 40`.
-   - Danışılan: platform-engineer.
-   - Test: `tests/contracts/sandbox`.
-3. **platform-engineer — asistan tanımı alanı.**
-   - Dosyalar:
-     - `backend/modules/studio/contract/definition.py`;
-     - `backend/modules/studio/domain/template_export.py`;
-     - `backend/apps/shared/api/templates.py` (`DefinitionIO`);
-     - üretilen `frontend/src/lib/{openapi.json,ops-openapi.json,api-types.gen.ts,ops-api-types.gen.ts}` (bağlı
-       dosya; sahibi frontend-engineer, danışıldı);
-     - `docs/03-api-sozlesmesi.md` › Tanım maddesi.
-   - Test, `tests/modules/studio` ve `tests/contracts/studio` altında:
-     - aralık içi ve dışı değer;
-     - `None` sözlüğe yazılmaz, eski tanımın parmak izi aynı kalır;
-     - saklı bozuk değer `None` olur;
-     - şablon dışa aktarımı alanı taşır;
-     - şablonda aralık dışı değer `template_invalid` verir.
-   - Ayrıca `tests/test_openapi_contract.py`.
-   - Ön yüzde (ADR-098 ek 2): `npx tsc -b --noEmit` ve `npx vitest run src/i18n-keys.test.ts src/enum-maps.test.ts`
-     yeşil olmalı.
-3a. **test-engineer — `test_eval_compaction` yer tutucu testi özet kapalı (sürüm 2, TL kararı 2).** Adım 4'ün
-    commit'inden önce.
-    - Dosya: `backend/tests/test_eval_compaction.py`.
-      - `_scenario` isteğe bağlı bir `limits` yolu alır; varsayılanı `LIMITS`, öteki çağıranlar değişmez.
-      - `test_cut_is_counted_the_same_with_either_placeholder`, `tmp_path`'te geçici bir `limits.toml` ile koşar:
-        `LIMITS`'in kopyası, yalnızca `context_summary_trigger_pct = 0`. Bu kısıt koşu içi özeti kapatır.
-        `infra/limits.toml` değişmez.
-    - Aynen kalan assert'ler:
-      - `FIXED in …` ve `"ref=c1" in …`;
-      - iki yer tutucuyla `(requests, cuts, summaries, reads)` eşitliği (`a == b`);
-      - önek olayları `[False, True]`.
-    - Planlanan tek beklenti değişikliği: sayı değişmezi `(3, 2, 0, 0)` → `(3, 1, 0, 0)`.
-      - Neden: özet kapalıyken kademe de yoktur (`step = 0`, sığacak kadar).
-      - Ölçüldü: main 7ca0bc78'de ve sürüm 1 kodunda aynı sonuç, iki yer tutucuyla aynı (§ "Uygulamada ölçülen").
-      - Değer kesin eşitlikle yazılır, gevşetilmez. Testin amacı (kesme var, iki yer tutucuyla aynı sayılır) korunur.
-    - Danışılan: agent-engineer (davranış), ai-quality (`evals/compaction` sayımı; veto alanı, commit'te onay).
-    - Test: `tests/test_eval_compaction.py`, adım 4 kodundan önce ve sonra yeşil.
-4. **agent-engineer — A, B (sürüm 2: dar), öncelik.** Adım 1–3 ve 3a'dan sonra. Adım 4'ün commit'siz kodu sürüm 2'ye
-   göre düzeltilir (B'nin ikinci sırası, `spares_latest` geri, Ş11 (c), docs/07 B cümlesi).
-   - Dosyalar:
-     - `backend/modules/harness/services/context_summary.py`;
-     - `backend/modules/harness/services/run_graph.py`;
-     - `backend/modules/harness/services/token_budget.py`;
-     - `backend/modules/harness/services/harness.py` (docstring);
-     - `backend/modules/harness/domain/assistant.py`;
-     - `docs/07-ajan-katmani.md` (satır 163, 176, 185 ve çevresi).
-   - Testler (aynı sahip, `backend/tests/modules/harness/`):
-     - `test_context_budget.py`:
-       - `test_compact_tool_results_spares_latest` **değişmez**: özgün beklentisi, sürüm 2 kuralının "sığmayan son
-         tur" durumudur (`n == 2`). Adım 4 kodundaki değişiklik geri alınır.
-       - Yeni test: aynı `AIMessage`'ın iki paralel sonucu, birlikte sığıyorsa kesilmez; bütçe önceki turların
-         kesilmesiyle tutulur.
-       - Yeni test: paralel sonuçlar birlikte sığmıyorsa bugünkü kurala dönülür. Son `ToolMessage` hariç en eskiden
-         bütçeye sığana kadar kesilir; hata yok; son `ToolMessage` aynen kalır. Adım 4 kodundaki
-         `test_budget_edit_refuses_when_last_turn_does_not_fit` bu teste dönüşür.
-       - Yeni test: son tur = gerçek okuma sonucu + sınır hata iletisi. Birlikte sığıyorlarsa ikisi de korunur, önceki
-         turlar kesilir.
-       - Yeni test: kullanıcı iletisiyle biten konuşmada önceki tur kesilebilir.
-       - `test_budget_edit_compacts_until_fit_and_refuses_when_impossible` değişmez: en son `ToolMessage` tek başına
-         sığmazsa `context_too_long`.
-       - Kademe testleri değişmeden geçer.
-     - `test_tool_results.py`:
-       - Satır 116 ve 262: `keep=2` → `keep_tokens=summary_keep_tokens(...)`. Beklentiler aynı: özet `c1`'i siler,
-         okuma aynen döner.
-       - `test_parallel_compacted_output_reads_verbatim_or_fails_openly` (Ş11), sürüm 2 kuralıyla üç durum ve Ş11'in
-         değişmezi: kırpılmış metin hiçbir istekte modele gitmez (`check`).
-         - (a) Paralel sonuçlar kendi turunda birlikte sığıyorsa ikisi de aynen gider. Sonraki turda en eskiden
-           kesilir; okunursa aynen gelir.
-         - (b) Okunan büyük sonuç sığmazsa koşu açık `context_too_long` ile biter.
-         - (c) Paralel sonuçlar kendi turunda birlikte sığmıyorsa bugünkü kural uygulanır. Sonuncu olmayan kesilir,
-           sonuncu aynen gider, hata yok. Bu, Ş11'in özgün ilk yarısının beklentisidir (`compacted("p1", …)` ilk
-           geçişte). Okunursa (a) ya da (b).
-         - Adım 4 kodundaki "(c) kardeş sonuç kesilmez, `context_too_long`" beklentisi kalkar; TL kararıyla
-           davranış değişti, zayıflatma değil.
-     - `test_agent_runner.py`:
-       - sahte `Limits` yeni anahtarı alır, eskisi çıkar;
-       - satır 1666, 1697, 1717 `context_summary_keep=2` yerine aynı davranışı veren `context_summary_keep_pct`
-         kullanır;
-       - satır 1745–1751 yeni imzaya geçer.
-       - `test_long_history_is_windowed_and_reported`: `context_summary_trigger_pct=0` ile yalnızca pencere ölçülür,
-         assert'ler aynen kalır. Özet davranışı aşağıdaki iki yeni testte.
-       - Yeni test: özetten sonra durum eşiğin altında kalır ve yeni bir araç sonucu eklenince ikinci çağrıda özet
-         yeniden tetiklenmez (özet modeli çağrı sayısı).
-       - Yeni test: asistan `context_keep_pct` değeri kurumunkinin önüne geçer; `None` olunca kurumun değeri
-         kullanılır; `threshold − summary_tokens` sınırı ve en az 1 uygulanır.
-     - `test_runs.py:145`: sahte sözlükte anahtar adı.
-   - docs/07:
-     - B cümleleri sürüm 2 kuralına göre yazılır: "son tur sığıyorsa korunur; sığmıyorsa son ileti hariç en eskiden,
-       hata yok; `context_too_long` yalnızca o da sığmazsa".
-     - Çerçevenin ikinci tetik yolunun kapalı olduğu notu kalır.
-   - Hedefli koşu:
-     `tests/modules/harness tests/contracts/harness tests/contracts/sandbox tests/test_eval_compaction.py tests/test_eval_patterns.py tests/test_architecture.py tests/test_modules.py tests/test_agent_docs.py tests/test_english_code.py`
-   - Veto: ai-quality onayı commit'te (bağlam / ölçüm tabanı).
-5. **frontend-engineer — düzenleyici ve konsol.**
-   - Dosyalar, `frontend/src/features/assistants/` altında:
-     - `components/wizard/step-behavior.tsx`;
-     - `schemas.ts` (`KEEP_PCT` adlı sabit; adım listesine alan);
-     - `wizard-values.ts` (`fromTemplate`, `fromAssistant`, `definitionOf`);
-     - `lifecycle.ts`;
-     - `components/lifecycle/diff-view.tsx`.
-   - Diğer dosyalar:
-     - `frontend/src/lib/limits/labels.ts`: `context_summary_keep` satırı `context_summary_keep_pct` ile değişir;
-     - `frontend/src/locales/en/{ops,...}.json`: eski çeviri silinir, yenileri eklenir.
-   - Testler:
-     - `schemas.test.ts`: aralık ve boş → `null`;
-     - `wizard-values.test.ts`: şablondan, asistandan ve tanıma;
-     - `lifecycle.test.ts`: değişiklik satırı;
-     - `retrieval.test.ts` deseninde `KEEP_PCT` sabiti üretilen şemanın `minimum`/`maximum` değerine eşit;
-     - `src/lib/limits/labels.test.ts`: yeni anahtarın etiketi var;
-     - `i18n-keys.test.ts`.
-   - Görsel doğrulama: Davranış adımının ekran görüntüsü (boş ve dolu).
-6. **test-engineer — sözleşme dünyasından eski ayar.**
-   - Dosya: `backend/tests/contracts/world.py`; `Limit.CONTEXT_SUMMARY_KEEP` satırı çıkar. Adım 4'ten sonra.
-   - Test: `tests/contracts`.
-7. **platform-engineer — eski ayarın kaldırılması.**
-   - Dosyalar:
-     - `backend/hisar_core/limits/catalog.py` (üye ve yorum);
-     - `backend/modules/platform/domain/limits_admin.py`;
-     - `infra/limits.toml` satır 85. `TL istisnası: <tarih> — "<söz>" — infra/limits.toml (sahip: devops, danışıldı;
-       kayıt docs/denetim/<kayıt>.md)`.
-     - `docs/11-kisitlar.md` eski satır.
-   - Önce: `git grep -n "context_summary_keep\b\|CONTEXT_SUMMARY_KEEP\b"` yalnızca tarihçe belgelerini göstermeli.
-   - Test: `tests/core/test_limits_defaults.py`, `tests/portal_api/api/test_ops_api.py`, `tests/modules/harness`,
-     `tests/contracts`.
-8. **ai-quality — sunucu ölçümü (TL koşar, uygulama sonunda; TL kararı 3).**
-   - Koşular, iki değerle ayrı ayrı: `context_summary_keep_pct` = 40 (depodaki değer) ve 60.
-     - `make eval-compaction` r=3;
-     - `make eval-patterns`, `yazma-yeni` önceki raporla karşılaştırılır;
-     - `make eval-skills`.
-   - Değer nasıl verilir: ölçüm betikleri sunucudaki çalışma kopyasının `infra/limits.toml`'unu doğrudan okur
-     (`evals/patterns/run_eval.py:46` `LIMITS`, `engine_bench`). %60 koşusu için o kopyada tek satır geçici olarak 60
-     yapılır, koşudan sonra `git checkout -- infra/limits.toml` ile geri alınır ve `git diff --exit-code` temiz
-     olmalıdır. Kod ve commit yok.
-   - Model ve kurulum BG ölçümüyle aynı.
-   - Rapor `evals/reports/<tarih>-bgd.md`, iki değer yan yana:
-     - kabul tablosu;
-     - senaryo başına `acik-is` ve "kullanıcının koşulları";
-     - kesme sayısı ve `context_too_long` sayısı;
-     - senaryo başına özet sayısı;
-     - önek oranı.
-   - Varsayılan değer: rapordan sonra ayrı TL kararı. Değişiklik `infra/limits.toml`'da tek satır (devops dosyası, o
-     işin kendi kaydı); bu planın adımı değildir.
-   - Dağıtım notu: yeni kısıt anahtarı olduğu için `make up-app`. Sunucuda
-     `SELECT count(*) FROM limits WHERE key = 'context_summary_keep'` raporda not edilir (içerik yok).
+Adım 9 ve 10 farklı dosyalardadır; aynı aşamada paralel olabilir. Adım 11 ikisinden sonra.
+
+9. **ai-quality — uydurma tanımı.**
+   - Dosyalar: `evals/compaction/run_eval.py` (`score_recall`, rapor cümlesi); `evals/compaction/scenarios.yaml`
+     (başlık yorumu); `backend/tests/test_eval_compaction.py` (yalnızca
+     `test_recall_score_correct_and_fabricated_are_separate`).
+   - Test: mevcut üç assert aynen; yeni assert: `"Kamera VLAN 318, yönetim VLAN 905; eski kayıtta 381."` →
+     `{"correct": True, "fabricated": False}`. Yeni assert: doğru grubun biri eksik ve tuzak yok → ikisi de `False`.
+   - Danışılan: test-engineer (dosya sahibi).
+   - Hedefli koşu: `uv run pytest -q tests/test_eval_compaction.py tests/test_evals_import.py`; iki ruff komutu
+     (`../evals` dahil).
+   - Belge: rapor cümlesi ve set yorumu (aynı commit).
+10. **agent-engineer — O1 + O2.**
+    - Dosyalar: `backend/modules/harness/services/context_summary.py` (`SUMMARY_PROMPT`);
+      `backend/modules/harness/services/harness_tools.py` (`READ_TOOL_RESULT_SCHEMA` açıklaması);
+      `docs/07-ajan-katmani.md` (satır 180–186 okuma aracı maddesi, satır 191–193 özet istemi cümlesi).
+    - Testler (`backend/tests/modules/harness/`):
+      - `test_tool_results.py::test_description_and_listing_carry_size_and_read_only_if_needed`: dört assert aynen;
+        yeni assert "yalnızca konuşma özetinde geçiyorsa" ve "yeniden oku" alt metinleri.
+      - `test_agent_runner.py`'de yeni test (`test_long_context_is_summarized_recent_kept_and_summary_not_streamed`
+        deseni): özet modeline giden istekte (a) "aynen yaz" talimatı, (b) özetlenen araç çağrısının kimliği
+        (`<tool_call id="…"`) bulunur, (c) "Özetlenecek iletiler" işareti durur. Metin değil davranış: özet modeli
+        başvuruyu görebiliyor.
+    - Hedefli koşu:
+      `tests/modules/harness tests/contracts/harness tests/contracts/sandbox tests/test_eval_compaction.py tests/test_eval_patterns.py tests/test_agent_docs.py tests/test_english_code.py tests/test_architecture.py tests/test_modules.py`
+      (pyright `tests/test_type_checking.py` dahil); iki ruff komutu.
+    - Veto: ai-quality metin onayı, commit başına (iletide onayın kaydı).
+    - Bir test beklentisi değişirse (ör. sabit kısım büyüdüğü için sayım) dur: (C), gevşetme yok.
+11. **ai-quality — sunucu ölçümü (TL koşar; uygulama sonunda).**
+    - Hazırlık (sunucudaki çalışma kopyasında): `git fetch origin && git checkout claude/bgd && git pull --ff-only`;
+      `git diff --exit-code` temiz. Uygulama konteyneri yeniden kurulmaz (ölçüm süreç içi motorla).
+    - Koşular ve kopyalar (`infra/` dizininden; tarih UTC, betiğin adıyla aynı):
+      ```bash
+      D=$(date -u +%F)
+      make eval-compaction r=6
+      cp ../evals/reports/$D-compaction.md ../evals/reports/$D-bgd3-compaction-pct40.md
+      make eval-patterns
+      cp ../evals/reports/$D-patterns-engine.md ../evals/reports/$D-bgd3-patterns-engine.md
+      make eval-skills
+      cp ../evals/reports/$D-patterns-skills.md ../evals/reports/$D-bgd3-patterns-skills.md
+      ```
+    - K4 alternatifi seçilirse ek koşu: `infra/limits.toml`'da `context_summary_keep_pct = 60` geçici;
+      `make eval-compaction r=6`; `cp ../evals/reports/$D-compaction.md ../evals/reports/$D-bgd3-compaction-pct60.md`;
+      `git checkout -- limits.toml && git diff --exit-code` temiz.
+    - Model ve kurulum sürüm 2 ölçümüyle aynı (`hisar-qwen3.8-27b`).
+    - Rapor `evals/reports/<tarih>-bgd3.md`: kabul tablosu (yeni tanımla); senaryo başına doğru, uydurma, okuma
+      çağrısı, kesme, özet; özet tutmada `acik-is` ve "kullanıcının koşulları"; önek oranı; bütçe ve `room` ayrı
+      (§ "Bütçe hesabı"); K5'e göre `yazma-yeni` satırı (özet ya da kesme var mı).
+    - Kabul geçmezse sonuç TL'ye gelir; düzeltme yeni plan sürümüyle.
 
 ### Anayasa / ADR etkisi
 
-Yok:
-- ADR-082'deki `context_summary_*` genel adı doğru kalır.
-- Kısıt yapılandırmadan gelir (§7.10); öncelik `value_minutes_per_run` emsalini izler.
-- Sahiplik ve kural kapsamı değişmez.
-- `infra/limits.toml` satır silme için tek seferlik TL istisnası gerekir (ADR-098 ek 5 madde 4, K1); kapalı liste
-  değişmez.
+Yok. Metinler kendi kodumuz; çerçeve parametresi (§6.1). Sahiplik, kural kapsamı, kısıt ve dış yüzey değişmez.
 
 ### Doğrulama
 
-- Her adımda `backend-gates` › geliştirirken (hedefli pytest + iki ruff komutu). Ön yüz adımında `frontend-gates`:
-  `gen:types` + `git diff --exit-code`, `tsc -b`, lint, prettier, vitest.
-- `tl_approval.py` tek başına koşulur, çıkış kodu okunur.
-- Teslim kapısından önce tek tam koşu (`uv run pytest -q`, `npx vitest run`).
-- Görsel doğrulama: adım 5'teki ekran görüntüsü.
-- Ölçüm: adım 8, kabul tablosu.
+- Adım 9 ve 10: `backend-gates` › geliştirirken (hedefli pytest, iki ruff komutu, çıkış kodu okunur).
+- `python3 .github/scripts/tl_approval.py origin/main HEAD` tek başına.
+- Teslim kapısından önce tek tam koşu (`uv run pytest -q`); ön yüz değişmediği için `vitest` gerekmez.
+- Görsel doğrulama yok (arayüz değişmiyor).
+- Ölçüm: adım 11, kabul tablosu.
 
 ### İzleme
 
 | İstek | Madde |
 |---|---|
-| "A+B uygun" (A: kalan kısım jetonla, özetten sonra eşiğin altı) | Tasarım › A, adım 4, `keep_tokens` hesabı ve testi |
-| "A+B uygun" (B: son turun bütün ToolMessage'ları muaf) | Tasarım › B, adım 4, `test_context_budget` yeni testleri |
-| TL 2026-12-04 madde 1: "B daralır: son tur yalnızca bağlama sığıyorsa korunur … context_too_long yalnızca o da sığmazsa" | Sayfa 1 › B; Tasarım › B (iki sıra); adım 4 testleri (sığan / sığmayan paralel, sınır hatası + okuma, Ş11 (c)) |
-| TL 2026-12-04 madde 2: `test_eval_compaction` özet kapalı, `FIXED` ve eşitlik aynen | Adım 3a |
-| TL 2026-12-04 madde 3: %40 ve %60 ayrı ölçüm; kesme, `context_too_long`, senaryo başına özet sayısı | Kabul ölçütü girişi; adım 8 |
-| Adım 4'te çıkanlar (iki test, yan etki, riskler) | § "Uygulamada ölçülen"; Etki haritası; adım 4 testleri; Riskler |
-| C bu planda yok | Kapsam dışı; `step` değişmez |
-| "memoryde 8 tur, son şu kadar soru-cevap hatırla kısmı da asistan özelinde dinamik ayarlanabilmeli bence" | K1–K3, adım 3, 4 (öncelik), 5 (düzenleyici) |
-| Asistan ayarı yoksa kurum değeri | K2, Tasarım › Asistan önceliği |
-| Kabul ölçütleri BG ile aynı; `acik-is` ölçülsün | Kabul tablosu, adım 8 |
+| s3-1 "Sürüm 3: O1+O2 (Önerilen)" — O1 özet istemi | Tasarım › O1, adım 10, yeni özet testi |
+| s3-1 — O2 okuma açıklaması | Tasarım › O2, adım 10, açıklama testi |
+| s3-1 — O7 seçilmedi | Kapsam dışı; TL kararları |
+| s3-1 — "PR #26 bekler" | Durum satırı |
+| s3-2 "Düzelt, r=6" — yeni tanım | Tasarım › Uydurma tanımı, adım 9 |
+| s3-2 — doğru ≥ BG öncesi, uydurma ≤ BG öncesi (oran), önek aynı | Kabul ölçütü |
+| s3-2 — geriye dönük hesap | § "Uygulamada ölçülen (sunucu)" tablosu, Sayfa 1 tablosu |
+| s3-2 — rapor üzerine yazma; kopyalama komutu | Adım 11 |
+| s3-3 "Şimdilik dokunma" | Kapsam dışı; Riskler (okuma sayısı) |
+| Bütçe tutarsızlığı (11 456 / 9 518) | § "Bütçe hesabı" |
+| Özet kullanan ölçümler | Etki haritası (ölçüm satırları), adım 11 |
+| Sürüm 1–2 istekleri ("A+B uygun", asistan başına ayar, B daralır, %40 / %60) | Adım 1–8, commit'li; sürüm 2 metni 451a59e1 |
+
+Denetmen şartları: sürüm 1 ve 2 kararları UYGUN; teslim notları adım 1–7'de karşılandı
+(`docs/denetim/2026-12-04-bgd-teslim.md`). Sürüm 2 notu 4 (%60 penceresinde yeniden kurulum yok, `limits.toml` geri
+alınır) adım 11'deki K4 alternatifinde aynen.
 
 ### Sürüm geçmişi
 
-- Sürüm 1 (2026-12-04) @ 52c051f7: ilk sürüm. TL onaylı, denetmen UYGUN.
-- Sürüm 2 (2026-12-04): adım 4'te çıkanlar ve TL kararı ("Sürüm 2: B daralır, %40 ve %60 ölçülür (Önerilen)").
-  - B daraldı: son tur sığıyorsa korunur, sığmıyorsa bugünkü kural uygulanır.
-  - Yeni adım 3a (test-engineer, `test_eval_compaction`).
-  - Adım 4 testleri: `spares_latest` özgün beklentisine döndü, Ş11 (c) ve `test_long_history_is_windowed_and_reported`
-    plana bağlandı.
-  - Adım 8 iki değerle koşulacak.
-  - Riskler: thorough benzetimi, kesmenin devreden çıkması, durumsuz kanalda ilk çağrıda özet, büyük son tur, N = 1.
-  - "Uygulamada ölçülen" bölümü eklendi.
-  - Adım 1, 2, 3 ve 5 değişmedi.
+- Sürüm 1 (2026-12-04) @ 52c051f7: A (kalan kısım jetonla), geniş B, asistan başına ayar; TL onaylı, UYGUN.
+- Sürüm 2 (2026-12-04) @ 451a59e1: B daraldı (son tur yalnızca sığıyorsa korunur), adım 3a, %40 ve %60 ölçümü; TL
+  onaylı, UYGUN; adım 1–7 commit'li, teslim UYGUN.
+- Sürüm 3 (2026-12-04): sunucu ölçümü kabulü geçmedi (doğru 7/12). TL kararları s3-1..3: O1 + O2 (adım 10), uydurma
+  tanımı ve tekrar 6 (adım 9, 11), çağrı sınırı değişmez. Kabul tablosu: doğru ≥ %75, uydurma yeni tanımla ≤ %25.
+  Bütçe hesabı kesinleşti (`room` 9 518, N(%40) 2 664). Sürüm 2'nin teknik ayrıntısı bu metinden çıkarıldı (tarihçe
+  451a59e1'de).
