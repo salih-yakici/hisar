@@ -4,6 +4,7 @@
 # Kapsam: compose.yml + compose.gpu.yml'deki dış imajlar (özetle), üç uv.lock ve iki package-lock.json, gece derlenen
 # watermark ve sandbox imajları. voice-agent imajı (torch'lu, büyük) kilit taramasıyla kapsanır; vLLM model imajları
 # (compose.gpu.models.yml, onlarca GB) runner diskine sığmaz: kapsam dışı (özetle sabit; yükseltmede taranır, docs/08).
+# İstisna (ADR-079 ek 1): yalnızca iki imaj işi infra/security/trivyignore.yaml'ı okur (bitiş tarihli); locks okumaz.
 name: Gecelik güvenlik taraması
 
 on:
@@ -51,7 +52,8 @@ jobs:
           rc=0
           for img in $images; do
             echo ">> $img"
-            docker run --rm -v trivy-cache:/root/.cache "$TRIVY" image $TRIVY_ARGS --ignore-unfixed "$img" || rc=1
+            docker run --rm -v trivy-cache:/root/.cache -v "$PWD/security:/cfg:ro" "$TRIVY" image $TRIVY_ARGS \
+              --ignore-unfixed --ignorefile /cfg/trivyignore.yaml "$img" || rc=1
           done
           exit $rc
 
@@ -71,7 +73,8 @@ jobs:
           rc=0
           for img in hisar-watermark:1 hisar-sandbox:2 hisar-sandbox-browser:2; do
             echo ">> $img"
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache "$TRIVY" image \
-              $TRIVY_ARGS --ignore-unfixed "$img" || rc=1
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v trivy-cache:/root/.cache \
+              -v "$PWD/infra/security:/cfg:ro" "$TRIVY" image $TRIVY_ARGS --ignore-unfixed \
+              --ignorefile /cfg/trivyignore.yaml "$img" || rc=1
           done
           exit $rc

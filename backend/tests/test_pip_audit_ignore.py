@@ -57,3 +57,95 @@ def test_nightly_trivy_covers_images_locks_and_own_builds():
         assert lock in text, lock
     for image in ("hisar-watermark:1", "hisar-sandbox:2", "hisar-sandbox-browser:2"):
         assert image in text, image
+
+
+# --- Trivy istisna dosyası (ADR-079 ek 1, GGI 5b) ---
+TRIVY_IGNORE = INFRA_DIR / "security" / "trivyignore.yaml"
+TRIVY_MAX_DAYS = 45
+NO_NARROWING = "Daraltılamaz: "        # tek pakete daraltılamayan satırın `statement` öneki (dosya başlığıyla aynı)
+
+
+def _end_date_problems(end: object, today: dt.date) -> list[str]:
+    if isinstance(end, dt.datetime):
+        end = end.date()
+    if isinstance(end, str):
+        try:
+            end = dt.date.fromisoformat(end)
+        except ValueError:
+            return ["expired_at YYYY-AA-GG değil"]
+    if not isinstance(end, dt.date):
+        return []                                   # eksikse "expired_at eksik" ayrıca yazılır
+    if end < today:
+        return [f"expired_at geçmiş ({end})"]
+    if end > today + dt.timedelta(days=TRIVY_MAX_DAYS):
+        return [f"expired_at {TRIVY_MAX_DAYS} günden ileri ({end})"]
+    return []
+
+
+def trivy_ignore_problems(text: str, today: dt.date) -> list[str]:
+    """ADR-079 ek 1 kural 1–2: yalnızca `vulnerabilities`; her satırda id, statement, expired_at; bitiş bugünden önce
+    değil ve bugünden en çok 45 gün sonra; purls / paths ya da `Daraltılamaz: ` önekli gerekçe."""
+    data = yaml.safe_load(text)
+    if not isinstance(data, dict) or set(data) != {"vulnerabilities"} or not isinstance(data["vulnerabilities"], list):
+        return ["dosya yalnızca `vulnerabilities:` listesi olmalı"]
+    problems = []
+    for entry in data["vulnerabilities"]:
+        vid = entry.get("id") if isinstance(entry, dict) else None
+        label = vid or "?"
+        if not isinstance(entry, dict):
+            problems.append(f"{label}: satır sözlük değil")
+            continue
+        for field in ("id", "statement", "expired_at"):
+            if not entry.get(field):
+                problems.append(f"{label}: {field} eksik")
+        problems += [f"{label}: {p}" for p in _end_date_problems(entry.get("expired_at"), today)]
+        narrowed = entry.get("purls") or entry.get("paths")
+        statement = str(entry.get("statement") or "")
+        if not narrowed and not (statement.startswith(NO_NARROWING) and statement[len(NO_NARROWING):].strip()):
+            problems.append(f"{label}: purls / paths yok ve statement `{NO_NARROWING}` önekiyle başlamıyor")
+    return problems
+
+
+def test_trivy_ignore_file_follows_adr079_annex1():
+    text = TRIVY_IGNORE.read_text(encoding="utf-8")
+    assert NO_NARROWING in text, "dosya başlığı daraltılamaz önekini anlatmalı"
+    assert trivy_ignore_problems(text, dt.datetime.now(dt.UTC).date()) == [], "istisnayı kapat ya da TL uzatsın"
+
+
+def _entry(**fields) -> str:
+    base = {"id": "CVE-2026-1", "purls": ["pkg:deb/debian/zlib1g"], "statement": "yukarı akış bekliyor; 1.3.2 ile",
+            "expired_at": "2026-12-31"}
+    base.update(fields)
+    return yaml.safe_dump({"vulnerabilities": [{k: v for k, v in base.items() if v is not None}]})
+
+
+def test_trivy_ignore_rules_have_red_examples():
+    today = dt.date(2026, 12, 4)
+    assert trivy_ignore_problems("vulnerabilities: []\n", today) == []
+    assert trivy_ignore_problems(_entry(expired_at=str(today + dt.timedelta(days=45))), today) == []
+    assert trivy_ignore_problems(_entry(expired_at=str(today)), today) == []
+    assert trivy_ignore_problems(_entry(purls=None, paths=["usr/lib/x.so"]), today) == []
+    assert trivy_ignore_problems(_entry(purls=None, statement="Daraltılamaz: purl yok; TL 2026-12-04"), today) == []
+    for field in ("id", "statement", "expired_at"):                                         # eksik alan
+        assert any(f"{field} eksik" in p for p in trivy_ignore_problems(_entry(**{field: None}), today)), field
+    assert any("geçmiş" in p for p in trivy_ignore_problems(_entry(expired_at="2026-12-03"), today))
+    assert any("45 günden ileri" in p
+               for p in trivy_ignore_problems(_entry(expired_at=str(today + dt.timedelta(days=46))), today))
+    assert any("önekiyle" in p for p in trivy_ignore_problems(_entry(purls=None), today))   # öneksiz, daraltmasız
+    assert any("önekiyle" in p for p in trivy_ignore_problems(_entry(purls=None, statement="Daraltılamaz: "), today))
+    assert trivy_ignore_problems("misconfigurations: []\nvulnerabilities: []\n", today)
+
+
+def test_trivy_ignore_file_only_in_image_scans():
+    """Kural 3: iki imaj işi ve scan.sh imaj adımı `--ignorefile` geçirir; locks işi ve diğer adımlar geçirmez."""
+    flag = "--ignorefile /cfg/trivyignore.yaml"
+    flow = yaml.safe_load((INFRA_DIR.parent / ".github" / "workflows" / "security-nightly.yml").read_text(encoding="utf-8"))
+    runs = {job: " ".join(str(s.get("run", "")) for s in spec["steps"]) for job, spec in flow["jobs"].items()}
+    assert flag in runs["images"] and '"$PWD/security:/cfg:ro"' in runs["images"]
+    assert flag in runs["own-images"] and '"$PWD/infra/security:/cfg:ro"' in runs["own-images"]
+    assert "ignorefile" not in runs["locks"]
+    scan = (INFRA_DIR / "security" / "scan.sh").read_text(encoding="utf-8")
+    steps = {chunk.split('"', 1)[0]: chunk for chunk in scan.split('step "')[1:]}
+    image_steps = [name for name, body in steps.items() if "ignorefile" in body]
+    assert len(image_steps) == 1 and image_steps[0].startswith("Trivy: imajlar") and flag in steps[image_steps[0]]
+    assert '"$ROOT/infra/security:/cfg:ro"' in steps[image_steps[0]]

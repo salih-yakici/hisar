@@ -30,15 +30,16 @@ docker run --rm -v "$ROOT:/src:ro" -v "$CACHE:/root/.cache" "$TRIVY" fs --quiet 
   --skip-dirs /src/.claude \
   -f json -o /dev/stdout /src > "$OUT/trivy-fs.json" || rc=1
 
-step "Trivy: imajlar (compose + sandbox)"
+step "Trivy: imajlar (compose + sandbox; istisnalar infra/security/trivyignore.yaml, ADR-079 ek 1)"
 images=$(cd infra && docker compose --profile app --profile build --profile monitoring --profile observability \
   config --images 2>/dev/null | sort -u)
 images="$images hisar-sandbox:2 hisar-sandbox-browser:2 hisar-sandboxd:v1.0.6"
 for img in $images; do
   docker image inspect "$img" >/dev/null 2>&1 || { echo "   (yerelde yok, atlandı) $img"; continue; }
   safe=$(echo "$img" | tr '/:@' '___' | cut -c1-80)
-  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v "$CACHE:/root/.cache" "$TRIVY" image \
-    --quiet --scanners vuln,secret --ignore-unfixed -f json "$img" > "$OUT/trivy-image-$safe.json" || rc=1
+  docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v "$CACHE:/root/.cache" \
+    -v "$ROOT/infra/security:/cfg:ro" "$TRIVY" image --quiet --scanners vuln,secret --ignore-unfixed \
+    --ignorefile /cfg/trivyignore.yaml -f json "$img" > "$OUT/trivy-image-$safe.json" || rc=1
 done
 
 step "Semgrep (yerel açık kurallar: python, typescript, react, docker, kubernetes; telemetri kapalı)"

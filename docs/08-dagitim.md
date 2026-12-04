@@ -682,7 +682,13 @@ duyurulur. Kapsam: `compose.yml` ve `compose.gpu.yml`'deki dış imajlar (özeti
 üç `uv.lock`, `frontend/package-lock.json` ve `tools/pyright/package-lock.json`; gece derlenen `hisar-watermark`,
 `hisar-sandbox`, `hisar-sandbox-browser`. voice-agent imajı (torch'lu) kilit taramasıyla kapsanır; vLLM model
 imajları (`compose.gpu.models.yml`, onlarca GB) runner diskine sığmaz, gecelik kapsamın dışında (özetle sabit;
-yükseltmede yayın notu ve taramayla). Semgrep
+yükseltmede yayın notu ve taramayla). Düzeltmesi henüz kurulamayan imaj bulgusu (ADR-079 ek 1)
+`infra/security/trivyignore.yaml`'a (Trivy'nin `--ignorefile` biçimi; dosya boş başlar) `id`, `purls` / `paths`,
+`statement` ve `expired_at` ile yazılır: bitiş eklendiği günden en çok 45 gün sonrası, tek pakete daraltılamayan satırın
+`statement`'ı `Daraltılamaz: ` önekiyle başlar ve satır TL kararıyla girer; sandbox ve tarayıcı imajı satırı `security`
+danışmasıyla. Süresi geçen satırı Trivy uygulamaz (iş kırmızıya döner); uzatmak TL kararı. Dosyayı yalnızca `images` ve
+`own-images` işleri ile `scan.sh` imaj adımı okur; `locks` işi ve pip-audit / npm audit okumaz;
+`tests/test_pip_audit_ignore.py` biçimi ve kapsamı denetler. Semgrep
 CI'da yok (TL 2026-11-22); `make security-scan` (`infra/security/scan.sh`) tam raporu elle üretir, pip-audit adımı
 aynı betikle.
 
