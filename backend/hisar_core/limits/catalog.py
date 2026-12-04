@@ -91,7 +91,6 @@ class Limit(StrEnum):
     AGENT_FALLBACK_ENABLED = "agent_fallback_enabled"     # ADR-050: 1 → yedek model denenir
     # AM2 (ADR-082): bağlam özeti — konuşma bütçenin bu yüzdesini aşınca eski kısım özetlenir
     CONTEXT_SUMMARY_TRIGGER_PCT = "context_summary_trigger_pct"
-    CONTEXT_SUMMARY_KEEP = "context_summary_keep"         # özetten sonra aynen kalan son ileti sayısı
     CONTEXT_SUMMARY_KEEP_PCT = "context_summary_keep_pct"  # BGD: özetten sonra aynen kalan kısım, eşiğin yüzdesi
     CONTEXT_SUMMARY_TOKENS = "context_summary_tokens"     # özetin tavanı (çıktı token)
     # AM3 (ADR-083): alt görev; 0 = sınırsız, kurum Ayarlar'dan koyar

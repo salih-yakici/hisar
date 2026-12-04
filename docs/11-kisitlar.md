@@ -122,7 +122,6 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `sandbox_workspaces_per_tenant` | tenant | 20 | Kurumun aynı anda tuttuğu kalıcı çalışma alanı (kümede kalıcı disk kotası); doluysa oturum geçici açılır, alan saklanmaz | **M1 — kümede** |
 | `agent_fallback_enabled` | tenant | 1 | 1: denemeler tükenince ya da model geçidi düşünce yedek rol (`models.toml` `fallbacks`) bir kez denenir; kurtarılamazsa `empty_answer` | **H10 — uygulanıyor** |
 | `context_summary_trigger_pct` | tenant | 70 | Konuşma bağlam bütçesinin bu yüzdesini aşınca eski kısım özetlenir (portal konuşmasında en çok `chat_history_tokens`); 0 = kapalı | **AM2 (ADR-082) — uygulanıyor** |
-| `context_summary_keep` | tenant | 8 | Özetten sonra aynen kalan son ileti; 4 denendi, özet sıklığını değiştirmedi (ölçüm 2026-10-31). Operatör konsolundan kurum başına değişir | **AM2 (ADR-082) — uygulanıyor** |
 | `context_summary_keep_pct` | tenant | 40 | Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi (izinli aralık 10–60); jetonla ölçülür, eşikten özetin tavanı düşülerek sınırlanır. Önerilen varsayılan; ölçümle netleşir. Operatör konsolundan kurum başına değişir; asistan tanımında değer varsa kurumunkinin yerine geçer, aralık aynıdır | **BGD — uygulanıyor** |
 | `context_summary_tokens` | tenant | 1500 | Özetin tavanı (çıktı token) | **AM2 (ADR-082) — uygulanıyor** |
 | `memory_enabled` | tenant | 1 | Kurum belleği kapatır; asistan ayarı ayrıca gerekir (varsayılan kapalı) | **AM5 (ADR-084) — uygulanıyor** |
