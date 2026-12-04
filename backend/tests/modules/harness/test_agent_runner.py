@@ -1679,6 +1679,26 @@ async def test_long_context_is_summarized_recent_kept_and_summary_not_streamed()
     assert sent[-1]["content"] == "Yıllık izin kaç gün?" and len(sent) < len(history)
 
 
+async def test_summary_request_asks_values_verbatim_and_sees_the_call_ref():
+    """BGD O1: özet modeline giden istek değerleri aynen yazmayı ve okunan sonucun başvurusunu, başvurunun yalnızca bu
+    koşuda geçerli olduğunu ister; özetlenen araç çağrısının kimliği istekte görünür (model başvuruyu yazabilir)."""
+    summarized: list[str] = []
+
+    class Summarizing(ScriptedModel):
+        async def complete(self, caller, body):
+            if "Özetlenecek iletiler" in json.dumps(body["messages"], ensure_ascii=False):
+                summarized.append(body["messages"][-1]["content"])
+                return {"choices": [{"message": answer("## ÖZET\nAramalar yapıldı.")}], "usage": {}}
+            return await super().complete(caller, body)
+    model = Summarizing(tool_call("search_documents", {"query": "izin 1"}, cid="call-izin-1"),
+                        tool_call("search_documents", {"query": "izin 2"}, cid="call-izin-2"),
+                        answer("On dört gün [1]."))
+    limits = Limits(context_summary_trigger_pct=1, context_summary_keep_pct=10)
+    await runner(model, limits=limits).handle(CALLER, body())
+    prompt = next(p for p in summarized if '<tool_call id="call-izin-1"' in p)
+    assert "aynen yaz" in prompt and "yalnızca bu koşuda" in prompt and "Özetlenecek iletiler" in prompt
+
+
 async def test_summary_off_when_trigger_is_zero():
     history = [{"role": r, "content": "x" * 400} for _ in range(6) for r in ("user", "assistant")] + [
         {"role": "user", "content": "Yıllık izin kaç gün?"}]

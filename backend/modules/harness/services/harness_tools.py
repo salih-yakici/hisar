@@ -84,7 +84,11 @@ READ_TOOL_RESULT_SCHEMA: dict[str, Any] = {"type": "function", "function": {
     "description": (
         "Bağlam sınırı için kısaltılmış ya da konuşma özetiyle bağlamdan çıkmış önceki bir araç sonucunun tamamını "
         "olduğu gibi okur. Cevap için gereken bir değer (sayı, kimlik, tarih, koşul) böyle bir sonuçtaysa tahmin "
-        "etme, başka çıktılardaki benzer değeri aktarma; önce bu araçla oku. Kısaltılan sonucun yerindeki notta ref, "
+        "etme, başka çıktılardaki benzer değeri aktarma; önce bu araçla oku. Cevapta aynen aktaracağın bir değer "
+        "(kimlik, seri no, tarih, sayı) bağlamda yalnızca konuşma özetinde geçiyorsa: sonuç okunabilir listede varsa "
+        "(ref vermeden çağırınca görünür) bu araçla yeniden oku ve değeri okunan sonuçtan ver; listede yoksa (önceki "
+        "bir turun sonucu; başvurusu yalnızca kendi turunda geçerli) özetteki değeri ver. Kısaltılan sonucun "
+        "yerindeki notta ref, "
         "araç adı ve karakter sayısı yazar. Konuşma özetinden sonra önceki bir aracın ayrıntısı gerekiyorsa ref "
         "vermeden çağır: okunabilir sonuçlar başvuru, araç adı ve karakter sayısıyla listelenir. Tamamı bağlama geri "
         "gelir ve yer kaplar; yalnızca cevap için gereken sonucu oku, aynı sonucu art arda okuma. Tarayıcı sayfaları "

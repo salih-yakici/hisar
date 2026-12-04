@@ -184,13 +184,20 @@ read_tool_result ile okunur: ref=<çağrı kimliği>, <araç>, <n> karakter)`.
   yok; bilinmeyen ya da
   tarayıcı başvurusunda adım başarısız (`failed`). Kaynak korumasında dayanaklı adım sayılmaz. İçerik loglanmaz
   (`agent.tool_result_read`: yalnızca `chars`, `found`).
+- Açıklama koşullu yeniden okumayı söyler (BGD O2): cevapta aynen verilecek değer bağlamda yalnızca konuşma özetinde
+  geçiyorsa, sonuç okunabilir listede varsa yeniden okunur ve değer okunan sonuçtan verilir; listede yoksa özetteki
+  değer verilir. Okunabilir sonuçlar yalnızca o koşunundur: sohbetin sonraki turunda (portal konuşmasının saklı özeti
+  ya da aynı thread'in sonraki koşusu) önceki turun başvurusu okunamaz (açık hata, liste boş), değer özetten gelir.
 - Araç ve katman yalnızca araç listesi boş olmayan koşuda vardır; karar koşu başında verilir.
 - Tarayıcı çıktıları saklanmaz, listelenmez: bütçe kesmesinde `PAGE_CLEARED` olur, aynı geçişte sayfa temizliğinin
   işaretlediği ileti yeniden kesilmez (sayfa güncel hâliyle yeniden açılır). Okuma aracının kendi sonucu kesilirse yer
   tutucu özgün başvuruyu gösterir.
 **Bağlam özeti (AM2, ADR-082):** bundan önce çerçevenin `SummarizationMiddleware`'i devreye girer. Konuşma bütçenin
 `context_summary_trigger_pct`'sini (70) aşınca, sondan eşiğin `context_summary_keep_pct`'si (40) kadar token aynen
-kalır, öncesi Türkçe özet istemiyle özetlenir (çerçevenin `keep=("tokens", N)` biçimi; BGD):
+kalır, öncesi Türkçe özet istemiyle özetlenir (çerçevenin `keep=("tokens", N)` biçimi; BGD). İstem araç
+sonuçlarındaki kimlik, seri numarası, tarih ve sayıları ait oldukları kayıtla aynen yazdırır, benzer değerleri
+karıştırmamasını ve okunan her sonucun başvurusunu (çağrı kimliği) yalnızca o koşuda okunabildiği notuyla yazmasını
+ister (BGD O1):
 - N = eşik × yüzde, en çok `eşik − context_summary_tokens`, en az 1; özet ile kalan kısım birlikte eşiğin altında
   kalır, özet bir sonraki çağrıda yeniden tetiklenmez (eski "son 8 ileti" kuralında kalan kısım eşiği aşıyor, özet
   her çağrıda yeniden tetikleniyordu);

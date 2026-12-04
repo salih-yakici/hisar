@@ -29,11 +29,16 @@ geçmişin yerine geçecek; yalnızca özet kalacak.
 Kullanıcının asıl isteği ve bu konuşmada ulaşılmak istenen sonuç.
 
 ## ÖZET
-Önemli bilgiler, sayılar, adlar ve kararlar; kararın gerekçesi; vazgeçilen seçenekler ve nedeni. Kullanıcının
-verdiği bilgileri (ör. kişi sayısı, kısıt, tercih) olduğu gibi koru.
+Önemli bilgiler, adlar ve kararlar; kararın gerekçesi; vazgeçilen seçenekler ve nedeni. Kullanıcının
+verdiği bilgileri (ör. kişi sayısı, kısıt, tercih) olduğu gibi koru. Araç sonuçlarındaki kimlik, seri numarası,
+tarih, saat, sayı ve tutarları ait oldukları kayıtla birlikte, yazıldıkları gibi aynen yaz; yuvarlama, biçimini
+değiştirme. Benzer değerleri (başka kaydın, eski bir olayın, örnek ya da not satırının değeri) birbirine karıştırma;
+her değerin hangi kayda ait olduğunu yaz.
 
 ## ÜRETİLENLER
-Oluşturulan ya da okunan dosyalar, kayıtlar, belgeler (adı ve ne olduğu).
+Oluşturulan ya da okunan dosyalar, kayıtlar, belgeler (adı ve ne olduğu). Okunan her araç sonucu için aracın adını
+ve başvurusunu (çağrının tool_call id değeri, read_tool_result'taki ref) yaz; başvurunun yalnızca bu koşuda (bu
+kullanıcı iletisine cevap verilirken) okunabildiğini, sonraki turlarda değerin bu özetten verileceğini belirt.
 
 ## SIRADAKİ
 Amaca ulaşmak için kalan işler.

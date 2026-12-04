@@ -15,11 +15,16 @@ from hisar_core.errors import AppError
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.context import READ_TOOL_RESULT, compacted
 from modules.harness.ports import StoredAssistant
-from modules.harness.services.context_summary import context_summary, summary_keep_tokens
+from modules.harness.services.context_summary import (
+    PREVIOUS_SUMMARY_ID,
+    context_summary,
+    summary_keep_tokens,
+    summary_message,
+)
 from modules.harness.services.gateway_model import GatewayChatModel
 from modules.harness.services.harness import HisarMiddleware, build_agent, context_budget, hisar_tool
 from modules.harness.services.harness_tools import READ_TOOL_RESULT_SCHEMA, read_tool
-from modules.harness.services.tool_results import RESULTS_KEY, ToolResultStore, read_result
+from modules.harness.services.tool_results import NOTHING_SAVED, RESULTS_KEY, UNKNOWN_REF, ToolResultStore, read_result
 from modules.studio.contract import Definition
 from tests.modules.harness.test_agent_runner import CALLER as RUNNER_CALLER
 from tests.modules.harness.test_agent_runner import Limits, ScriptedModel, Store, answer, body, runner, tool_call
@@ -135,6 +140,36 @@ async def test_new_run_in_thread_starts_with_an_empty_copy():
     assert any(isinstance(m, ToolMessage) and m.tool_call_id == "c1" for m in second["messages"])   # thread'de duruyor
 
 
+def test_previous_turn_ref_fails_openly_and_description_falls_back_to_summary():
+    """BGD s4 (portal konuşması): saklı özet sonraki koşuya başta gider; özetteki önceki turun başvurusu bu koşuda
+    okunamaz (açık hata, liste boş), açıklama o durumda özetteki değeri verdirir."""
+    state = {"messages": [summary_message("## ÜRETİLENLER\nara sonucu ref=c1 (VLAN 318)", PREVIOUS_SUMMARY_ID),
+                          HumanMessage("yeni soru")], RESULTS_KEY: {}}
+    assert read_result(state, "c1") == (UNKNOWN_REF.format(ref="c1"), False)
+    assert read_result(state, "") == (NOTHING_SAVED, True)
+    description = READ_TOOL_RESULT_SCHEMA["function"]["description"]
+    assert "listede yoksa" in description and "özetteki değeri ver" in description
+
+
+async def test_previous_run_ref_in_thread_fails_openly_after_summary():
+    """BGD s4 (aynı thread): ilk koşuda özet `c1`'i durumdan siler; ikinci koşu yeni girdiyle boş kopyayla başlar,
+    özetteki `c1` başvurusuyla okuma açık hata verir ve içerik geri gelmez."""
+    saver, config = InMemorySaver(), {"configurable": {"thread_id": "t-onceki"}}
+    texts = {k: k.upper() * 3000 for k in ("a", "b", "c")}
+    gw = Gateway(_calls(("c1", "ara", {"q": "a"})), _calls(("c2", "ara", {"q": "b"})),
+                 _calls(("c3", "ara", {"q": "c"})), {"role": "assistant", "content": "ilk"}, _read("r1", "c1"))
+    model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
+    summary = context_summary(model, trigger_tokens=1500, room=20000,
+                              keep_tokens=summary_keep_tokens(1500, 40, 200), summary_tokens=200)
+    agent = _agent(gw, _outputs(**texts), summary=summary, saver=saver)
+    first = await agent.ainvoke({"messages": [HumanMessage("ara")]}, config=config)
+    assert "c1" not in {m.tool_call_id for m in first["messages"] if isinstance(m, ToolMessage)}  # özetlendi
+    second = await agent.ainvoke({"messages": [HumanMessage("c1'deki değer neydi?")]}, config=config)
+    read = next(m for m in second["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "r1")
+    assert str(read.content).startswith("Araç başarısız") and texts["a"] not in str(read.content)
+    assert "c1" not in second[RESULTS_KEY]
+
+
 async def test_resume_from_checkpoint_without_the_field_reads_from_messages():
     """Ş4: alanı olmayan eski checkpoint'ten devam (`before_agent` koşmaz): okuma `messages`'tan, katman kopyalamaya
     başlar."""
@@ -233,6 +268,8 @@ def test_description_and_listing_carry_size_and_read_only_if_needed():
     description = READ_TOOL_RESULT_SCHEMA["function"]["description"]
     assert "karakter sayısı" in description and "tahmin etme" in description
     assert "yalnızca cevap için gereken sonucu oku" in description and "art arda okuma" in description
+    assert "yalnızca konuşma özetinde geçiyorsa" in description and "okunabilir listede varsa" in description
+    assert "yeniden oku" in description and "özetteki değeri ver" in description       # BGD O2: koşullu, geri dönüşlü
     state = {"messages": [HumanMessage("s"), AIMessage("", tool_calls=[{"id": "c1", "name": "ara", "args": {}}]),
                           ToolMessage("x" * 1234, tool_call_id="c1", name="ara")],
              RESULTS_KEY: {"c0": {"tool": "ara", "text": "y" * 77}}}
