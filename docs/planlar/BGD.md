@@ -1,15 +1,22 @@
 # BGD — BG gerilemesinin düzeltmesi: özetten sonra kalan kısım jetonla; özet değerleri aynen tutar, gerekirse yeniden okunur
 
-**Durum: sürüm 3 (2026-12-04), TL onaylı (2026-12-04: "Onaylıyorum (Önerilen)"; K4 "Yalnızca %40 (Önerilen)", K5
-"KY 28/28 (Önerilen)"); tasarım kapısı (3. sürüm, 1. tur) bekleniyor.** Dal `claude/bgd`, PR #26 açık (sürüm 3 kodu gelene kadar bekler).
+**Durum: sürüm 4 (2026-12-04). Sürüm 3 @ 4bcc24dd ŞARTLI UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-3.md`); üç
+bulgu TL kararıyla (2026-12-04: "O2 koşullu + test (Önerilen)") ve öneriler işlendi (§ "Şart → madde (sürüm 3
+kaydı)"); tasarım kapısı (2. tur) bekleniyor.** Dal `claude/bgd`, PR #26 açık (sürüm 4 kodu gelene kadar bekler).
+- Sürüm 3 @ 4bcc24dd: TL onaylı ("Onaylıyorum (Önerilen)"; K4 "Yalnızca %40 (Önerilen)", K5 "KY 28/28 (Önerilen)");
+  denetmen ŞARTLI UYGUN (koşular arası başvuru, `eval-patterns` yolu, uydurma hedefinin sunumu).
 - Sürüm 2 @ 451a59e1: TL onaylı, denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-2.md`). Adım 1–7 kodu commit'li
   (f05ef26f … 419e3482); teslim kapısı UYGUN (`docs/denetim/2026-12-04-bgd-teslim.md`). Adım 8 (sunucu ölçümü)
   kabulü geçmedi (§ "Uygulamada ölçülen (sunucu)").
 - Sürüm 1 @ 52c051f7: TL onaylı (K1–K3), denetmen UYGUN (`docs/denetim/2026-12-04-bgd-tasarim.md`).
-- Sürüm 3'ün nedeni sunucu ölçümü ve TL kararları (§ "TL kararları"). Sürüm 3 adım 1–7'yi değiştirmez; yeni iş
+- Sürüm 3'ün nedeni sunucu ölçümü ve TL kararları (§ "TL kararları"). Sürüm 3–4 adım 1–7'yi değiştirmez; yeni iş
   adım 9–11'dedir. Sürüm geçmişi sonda; sürüm 2'nin ayrıntılı metni `git show 451a59e1:docs/planlar/BGD.md`.
 
 ## Sayfa 1 — TL için
+
+**TL'nin sözü (2026-12-04, sürüm 4 kararı, aynen):** "O2 koşullu + test (Önerilen)" — "O2: \"Sonuç okunabilir
+listede varsa yeniden oku, yoksa özetteki değeri ver.\" O1: ref'in yalnızca o koşuda geçerli olduğunu yazar. Sonraki
+turda önceki ref'le okuma için birim testi eklenir. Plan sürüm 4 olur, denetmen 2. tur."
 
 **TL'nin sözleri (2026-12-04, sürüm 3 kararları, aynen):**
 1. "Sürüm 3: O1+O2 (Önerilen)" — "Özet istemi değerleri aynen korur, okuma aracı açıklaması da gerekirse yeniden
@@ -50,9 +57,14 @@ dönmedi. `eval-patterns` 26/28 (`yazma-yeni` iki koşuda kaldı; BG sonrasıyla
 **Ne yapılacak:**
 - **O1 — özet değerleri aynen tutar.** Özet istemi, araç sonuçlarındaki kimlik, seri numarası, tarih ve sayıları ait
   oldukları kayıtla birlikte aynen yazmasını, benzer değerleri karıştırmamasını ve okunan sonucun başvurusunu yazmasını
-  ister. Çerçevenin kendi parametresi; metin bizim.
-- **O2 — gerekirse yeniden okur.** Okuma aracının açıklaması, cevapta aynen verilecek değer yalnızca özette kalmışsa
-  özetten değil, sonucu yeniden okuyarak vermesini söyler.
+  ister; başvurunun yalnızca o koşuda (o kullanıcı iletisine verilen cevap sırasında) okunabildiğini de yazdırır.
+  Çerçevenin kendi parametresi; metin bizim.
+- **O2 — gerekirse yeniden okur, okuyamazsa özetteki değeri verir.** Okuma aracının açıklaması: cevapta aynen
+  verilecek değer yalnızca özette kalmışsa, sonuç okunabilir listede varsa yeniden okuyup değeri okunan sonuçtan
+  versin; listede yoksa (önceki bir turun sonucu) özetteki değeri versin.
+- **Sonraki tur.** Okunabilir sonuçlar yalnızca o koşunundur; sohbetin sonraki turunda önceki turun değerleri yalnızca
+  özettedir. O2'nin ikinci yarısı bu durum içindir; bir birim testi önceki turun başvurusuyla okumanın bugünkü açık
+  hatayı verdiğini ve açıklamanın geri dönüşü taşıdığını doğrular.
 - **Ölçüm düzelir.** Uydurma yeni tanımla sayılır; tekrar 6. Sürüm 2 sonuçları yukarıda yeni tanımla yeniden
   hesaplandı.
 
@@ -81,22 +93,28 @@ dönmedi. `eval-patterns` 26/28 (`yazma-yeni` iki koşuda kaldı; BG sonrasıyla
 
 **Kabul ölçütü (sunucuda TL koşar, ai-quality raporlar; tekrar 6):**
 
-| Ölçü | Hedef (sürüm 3) | Sürüm 2'deki hedef |
+| Ölçü | Hedef (sürüm 4) | Sürüm 2'deki hedef |
 |---|---|---|
 | `eval-compaction` geri dönüş: doğru | ≥ %75 (BG öncesi 9/12); tekrar 6'da ≥ 18/24 | ≥ %80 |
-| Uydurma (yeni tanım: tuzak değer var ve doğru değer yok) | ≤ %25 (BG öncesi yeni tanımla en çok 3/12); tekrar 6'da ≤ 6/24 | ≤ 5/12 (eski tanım) |
+| Uydurma (yeni tanım: tuzak değer var ve doğru değer yok) | bilgi amaçlı, doğru hedefinden türer (doğru ≥ 18/24 ise ≤ 6/24 kendiliğinden); "yanlış, tuzaksız" sayısı yanında ayrıca | ≤ 5/12 (eski tanım) |
 | Özet tutma | bütün olgular (tekrar 6'da 72/72); "kullanıcının koşulları" en çok 1 kayıp; `acik-is` ayrıca | 36/36, en çok 1 kayıp |
 | Önek oranı (kesme ya da özet olan istekte) | > %43,2 (değişmedi) | > %43,2 |
-| `eval-patterns` | K5'teki tabandan düşük değil (kısa senaryolar, tekrar 2); uzun sohbet ayrıca raporlanır | önceki rapordan düşük değil |
+| `eval-patterns` (engine yolu, `path=engine`) | K5'teki tabandan düşük değil (kısa senaryolar, tekrar 2); uzun sohbet ayrıca raporlanır | önceki rapordan düşük değil |
 | `eval-skills` | düşmez (27/27 ve 12/12) | düşmez |
 
-Doğru hedefi %80'den %75'e iniyor: TL kararı 2 ("Doğru hedefi ≥ BG öncesi (9/12) olur"). Uydurma hedefi yeni tanıma
-taşınıyor ve sıkılaşıyor (eski tanımla 5/12, yeni tanımla en çok 3/12 düzeyi). Öteki hedefler gevşemez; tekrar 6'da
-"en çok 1 kayıp" iki kat koşuya rağmen 1 kalır.
+Doğru hedefi %80'den %75'e iniyor: TL kararı 2 ("Doğru hedefi ≥ BG öncesi (9/12) olur"). Geri dönüşte bağımsız tek
+ölçüt doğru oranıdır. Yeni tanımla uydurma sayılan her koşu zaten doğru olmayan koşudur; doğru ≥ 18/24 tutarsa uydurma
+≤ 6/24 kendiliğinden tutar. Bu yüzden uydurma sütunu ayrı bir hedef değil, bilgi amaçlıdır: doğru olmayan koşunun
+tuzak değerden mi geldiğini gösterir. Yanında "yanlış, tuzaksız" sayısı (doğru değil, tuzak değer de yok: değer eksik,
+başka yanlış değer ya da cevap yok) ayrıca verilir. Öteki hedefler gevşemez; tekrar 6'da "en çok 1 kayıp" iki kat
+koşuya rağmen 1 kalır.
 
 Birim testlerle ayrıca:
-- özet modeline giden istekte değerleri aynen tutma talimatı ve özetlenen araç çağrısının başvurusu bulunur;
-- okuma aracının açıklaması yeniden okuma kuralını taşır, önceki kuralları da korur;
+- özet modeline giden istekte değerleri aynen tutma talimatı, başvurunun yalnızca o koşuda geçerli olduğu talimatı ve
+  özetlenen araç çağrısının başvurusu bulunur;
+- okuma aracının açıklaması koşullu yeniden okuma kuralını ve geri dönüşü ("özetteki değeri ver") taşır, önceki
+  kuralları da korur;
+- sonraki turda önceki turun başvurusuyla okuma bugünkü açık hatayı verir (portal konuşması ve aynı thread);
 - uydurma sayımı: doğru değerle birlikte tuzak değer geçen cevap uydurma sayılmaz.
 
 **Adım → sahip (sürüm 3):**
@@ -105,18 +123,25 @@ Birim testlerle ayrıca:
 |---|---|---|
 | 1–7 | Sürüm 1–2 işi (kurum ayarı, asistan alanı, A, B, ön yüz, eski ayarın kaldırılması) | commit'li, değişmez |
 | 8 | Sürüm 2 sunucu ölçümü | yapıldı (sonuç yukarıda) |
-| 9 | Uydurma tanımı, testi, set ve rapor açıklaması | ai-quality |
-| 10 | O1 (özet istemi) + O2 (okuma aracı açıklaması), testler, docs/07; metin onayı ve veto ai-quality | agent-engineer |
-| 11 | Sunucu ölçümü (tekrar 6), rapor (veto) | ai-quality (TL koşar) |
+| 9 | Uydurma tanımı, testi, set ve rapor açıklaması; raporda "yanlış, tuzaksız" ve özet uzunluğu (jeton) sütunları | ai-quality |
+| 10 | O1 (özet istemi) + O2 (okuma aracı açıklaması, koşullu), sonraki tur testleri, docs/07; metin onayı ve veto ai-quality | agent-engineer |
+| 11 | Sunucu ölçümü (tekrar 6; `eval-patterns` engine yolu), rapor (veto); sonra sunucu `main`'e döner | ai-quality (TL koşar) |
 
 **Riskler:**
-- **Özet uzar.** Değerleri aynen yazmak özeti uzatır; özet tavanı (1 500 jeton) değişmiyor. Tavana dayanırsa başka
-  başlıklar kısalabilir; özet tutma ölçümü bunu gösterir.
+- **Özet uzar.** Değerleri ve başvuruları aynen yazmak özeti uzatır; özet tavanı (1 500 jeton) değişmiyor. Tavana
+  dayanırsa başka başlıklar kısalabilir; özet tutma ölçümü ve rapordaki yeni özet uzunluğu (jeton) sütunu bunu
+  gösterir.
+- **Sonraki turda önceki değer.** Portal konuşmasında saklı özet ve aynı thread'deki özet sonraki tura taşınır; önceki
+  turun sonuçları artık okunamaz. Model özetteki eski başvuruyla okumayı denerse açık hata alır ("bu başvuruyla
+  saklanan bir araç sonucu yok"), portalda başarısız bir okuma adımı görünür ve bu çağrı araç başına sınıra (6)
+  sayılır; sonra O2'nin ikinci yarısıyla özetteki değeri verir. O1 başvurunun yalnızca o koşuda geçerli olduğunu
+  yazdırdığı için bu denemenin seyrek olması beklenir. Ölçüm setinde bu yol yoktur (geri dönüş tek koşu); birim testi
+  açık hatayı ve açıklamadaki geri dönüşü doğrular, modelin seçimini ölçmez.
 - **Model yeniden okumayı yine atlayabilir.** O2 bir yönlendirmedir; model uymazsa değer özetten gelir. O1 bu durumda
   değerin özette doğru kalmasını sağlar; ikisi birbirini tamamlar.
 - **Okuma sayısı artabilir.** Yeniden okuma araç başına çağrı sınırına (6) sayılır (TL kararı 3: dokunulmaz). Sınıra
   dayanırsa ölçümde "okuma çağrısı" sütunu gösterir.
-- **Açıklama her araçlı koşuya girer.** Okuma aracının açıklaması yaklaşık 80 jeton uzar; sabit kısım büyür, bağlamın
+- **Açıklama her araçlı koşuya girer.** Okuma aracının açıklaması yaklaşık 110 jeton uzar; sabit kısım büyür, bağlamın
   geri kalanı o kadar küçülür. Ölçülmeyen araçlı setler (bellek, uydurma, araç tasarımı, arama) bu yüzden
   kapsanmıyor; etki yalnızca özet ya da kesmeden sonra okuma gerektiğinde beklenir.
 - **Önceki sürüm 2 riskleri sürer:** durumsuz API kanalında ilk çağrıda özet, büyük son turda her çağrıda özet, eşik
@@ -138,6 +163,7 @@ Birim testlerle ayrıca:
 | s3-3 | Okuma çağrı sınırı | Değişmez | yükseltmek |
 | K4 | Ölçülecek yüzde | Yalnızca %40 (TL 2026-12-04: "Yalnızca %40 (Önerilen)") | %40 ve %60 ayrı |
 | K5 | `eval-patterns` tabanı | KY 28/28 (TL 2026-12-04: "KY 28/28 (Önerilen)") | BG sonrası 26/28 |
+| s4 | Sonraki turda önceki başvuru (denetim bulgu 1) | O2 koşullu ("listede varsa yeniden oku, yoksa özetteki değeri ver"); O1 başvurunun yalnızca o koşuda geçerli olduğunu yazdırır; sonraki tur için birim testi (TL 2026-12-04: "O2 koşullu + test (Önerilen)") | yalnızca O1'de başvuruyu kaldırmak; bilinçli kabul (yalnızca Riskler + TL kararı); sonraki tur ölçüm senaryosu |
 
 ### Uygulamada ölçülen (sunucu, sürüm 2 kodu, 2026-12-04)
 
@@ -175,8 +201,9 @@ Kaynak: TL'nin yapıştırdığı konsol satırları (depo dışı `.../scratchp
   eşik − 1 500 = **5 162**; kademe `room − eşik` = 2 856.
 - Teşhisteki gereksinim (≈ 5,7 bin: okuma sonucu ve sonraki dolgu turu birlikte) tavanı da aşıyor; yüzde aralığının
   hiçbir değeri bunu karşılamaz. Sürüm 2 metnindeki N hesabı (`room` ≈ 9 520, eşik ≈ 6 665) bu yüzden doğruydu;
-  sürüm 3'te değerler kesinleşti. O2 açıklaması sabit kısmı ≈ 80 jeton büyütür (`TOKEN_COUNTER` ile ölçüldü: taslak
-  cümle 216 karakter, 78 jeton); `room` ≈ 9 440, N(%40) ≈ 2 640.
+  sürüm 3'te değerler kesinleşti. O2 açıklaması sabit kısmı ≈ 110 jeton büyütür (`TOKEN_COUNTER` ile ölçüldü:
+  sürüm 4 taslağı 332 karakter, 110 jeton; sürüm 3 taslağı 216 karakter, 78 jetondu); `room` ≈ 9 408, eşik ≈ 6 585,
+  N(%40) ≈ 2 634.
 - Rapor sütununun adı değişmez (betik değişikliği gerekmiyor); ai-quality raporunda iki sayıyı ayrı yazar (adım 11).
 
 ### Bugün (ölçüldü, `claude/bgd` 8deb8196)
@@ -206,13 +233,34 @@ Kaynak: TL'nin yapıştırdığı konsol satırları (depo dışı `.../scratchp
   `evals/compaction/run_eval.py::analyze` ise motor isteği olmayan gövdeyi özet sayar (metinden bağımsız).
 - **Ölçüm komutları ve rapor yolları:** `infra/Makefile:206` `make eval-compaction [r=3] [g=retention|recall]` →
   `evals/reports/<UTC tarih>-compaction.md` (`run_eval.py:381`, aynı gün ikinci koşu üzerine yazar);
-  `make eval-patterns` → `<tarih>-patterns-engine.md`; `make eval-skills` → `<tarih>-patterns-skills.md`. Ölçüm
+  `make eval-patterns` → `<UTC tarih>-patterns-<path>.md` (`evals/patterns/run_eval.py:401`); `--path` varsayılanı
+  `base` (çerçeve + sistem talimatı, gerçek motor değil; `run_eval.py:343`) ve `infra/Makefile:200–201` `path=`
+  verilmezse bayrağı geçmez. K5 tabanı (KY 28/28) engine yolunun ölçümüdür (`docs/planlar/KY.md:7`,
+  `make eval-patterns r=2 long=0`, `path=engine`); bu planın komutu `make eval-patterns path=engine` (tekrar
+  varsayılanı 2, `run_eval.py:338`; uzun sohbet raporlanacağı için `long=0` verilmez) →
+  `<UTC tarih>-patterns-engine.md`. `make eval-skills` → `<UTC tarih>-patterns-skills.md` (`run_skills.py:127`). Üç
+  betik de raporun yolunu son satır olarak basar (`print(out)`: `evals/compaction/run_eval.py:383`,
+  `evals/patterns/run_eval.py:404`, `evals/patterns/run_skills.py:129`); tarih koşu sonundaki UTC günüdür. Ölçüm
   süreç içi motorla koşar (`evals/engine_bench.py`), kısıtları depodaki `infra/limits.toml`'dan okur
   (`evals/patterns/run_eval.py:46`); uygulama konteyneri gerekmez.
 - **Özeti kullanan ölçümler:** `eval-compaction` (özet tutma ve geri dönüş), `eval-patterns` uzun sohbet
   (`run_eval.py:314–327`, gerçek motor, konuşma özeti). `eval-memory` (`run_memory_turn`), `eval-skills`
   (`run_skill_turn`), `eval-fabrication` tek kullanıcı iletisiyle koşar (`engine_bench.py:216–235, 283–310`);
   okuma aracı şemaları her araçlı koşuda vardır (`run_prepare.py:112`).
+- **Okunabilir sonuçlar koşuya bağlı (sürüm 4, denetim bulgu 1):** `backend/modules/harness/services/tool_results.py`
+  - kopya deposu her yeni girdiyle sıfırlanır: `ToolResultStore.abefore_agent` → `{RESULTS_KEY: Overwrite({})}`
+    (:89–91); liste ve kopya yalnızca bu koşunun iletilerinden (`this_run`, :68–75);
+  - `read_result` (:107–126): `ref` ne durumdaki iletilerde ne kopyada varsa `UNKNOWN_REF` ("Araç başarısız: bu
+    başvuruyla saklanan bir araç sonucu yok (…). Okunabilir sonuçları görmek için ref vermeden çağır.", :34–35),
+    `found=False`; `ref` yoksa ve satır yoksa `NOTHING_SAVED` ("Bu koşuda okunabilir araç sonucu yok.", :36);
+  - portal konuşmasında saklı özet sonraki koşuya başta gider (`context_summary.py::with_summary`, :107–112,
+    `PREVIOUS_SUMMARY_ID`); konuşma geçmişinde araç iletisi yok. Aynı thread'de (durumlu kanal) özet eski iletileri
+    durumdan siler, kopya yeni girdiyle sıfırlanır. Sonuç: sonraki turda önceki turun değeri yalnızca özettedir.
+  - Mevcut testler: `backend/tests/modules/harness/test_tool_results.py::test_unknown_and_browser_refs_get_explicit_errors`
+    (bilinmeyen başvuru, tek koşu), `::test_new_run_in_thread_starts_with_an_empty_copy` (ikinci koşuda kopya boş;
+    özet yok, ileti thread'de durduğu için okuma yine bulur). Özet + sonraki tur birleşimini test eden yok.
+- **Özet uzunluğu ölçülmüyor:** `evals/compaction/run_eval.py::Capture` (:101–109) yalnızca istek gövdelerini tutar;
+  özet modelinin cevabı (ve `usage`) yakalanmaz; rapor özet sayısını verir, uzunluğunu vermez.
 
 ### Hazır çözüm notu (§6)
 
@@ -221,11 +269,14 @@ Kaynak: TL'nin yapıştırdığı konsol satırları (depo dışı `.../scratchp
 | Özette araç sonucu değerlerinin aynen kalması | çerçevenin `summary_prompt` parametresi; ileti sabitleme (`SummarizationMiddleware`'de parametre yok, `summarization.py:262–271`); `_create_summary` / `_format_summary_prompt` ezen alt sınıf; özeti kapatıp yalnızca kesme | **`summary_prompt`, kendi metnimiz (O1).** Çerçevenin sözleşmesi; yeni kod yok. Alt sınıf özel metodu ezer: yama (§1.1), reddedildi. Özeti kapatmak AM2'yi geri alır, kapsam dışı. |
 | Değer yalnızca özetteyse yeniden okumaya yönlendirme | okuma aracı açıklaması (`READ_TOOL_RESULT_SCHEMA`, `StructuredTool` description); harness sistem istemi; okuma çağrı sınırını yükseltmek | **Açıklama (O2).** Kural aracın kendi kullanım koşuludur, açıklama zaten aynı türden kuralları taşıyor. Sistem istemi her koşuya, araçsız koşulara da girer. Çağrı sınırı TL kararı 3 ile değişmez. |
 | Uydurmanın doğru sayılması | `score_recall` (kendi ölçüm kodumuz); Langfuse değerlendiricisi; yargıç model | **`score_recall`'da tek koşul.** Ölçüm belirlenimci kalır; yargıç model ölçüme gürültü ekler. Langfuse yalnızca skoru taşır, değişmez. |
-| Aynı gün koşuların ayrı raporu | betikte çıktı adı parametresi; TL'nin kopyalaması | **Kopyalama komutu (adım 11).** TL kararı: betik değişikliği gerekmiyorsa eklenmez. |
+| Aynı gün koşuların ayrı raporu | betikte çıktı adı parametresi; TL'nin kopyalaması (sabit tarihle ya da betiğin bastığı yoldan) | **Kopyalama, betiğin son satırda bastığı yoldan (adım 11).** Betik değişikliği gerekmez; koşu UTC gece yarısını geçse de doğru dosya kopyalanır (sabit `D` bunu kaçırır, denetim önerisi). |
+| Sonraki turda önceki başvuru (denetim bulgu 1) | O2'yi koşullu yazmak; O1'den başvuruyu kaldırmak; başvuruları koşular arasında saklamak (kopya deposunu thread / konuşma boyunca tutmak) | **O2 koşullu + O1 "yalnızca o koşuda" (TL s4).** Metin değişikliği; kopya deposunun koşuya bağlı tasarımı (BG Ş4, K2) değişmez. Başvuruları koşular arasında saklamak saklanan veriyi ve depolamayı büyütür, TL'ye sorulmadı, kapsam dışı. |
+| Özet uzunluğunun ölçümü (denetim önerisi) | özet modeli cevabının `usage`'ı (çağrı akışlı, `backend/modules/harness/adapters/litellm.py:41` `stream: True`; istek kancası cevabı görmez); çerçeve önekine göre istek gövdesinde arama (önek `langchain` içinde dışa açık değil, `summarization.py:767`); `engine_bench.run_chat`'in zaten tuttuğu saklı özet metni | **`run_chat`'in saklı özet metninin uzunluğu (adım 9).** Metin bellekte zaten var (`evals/engine_bench.py:192–208`); yalnızca en büyük uzunluk (karakter) döner, jeton karşılığı mevcut `CHARS_PER_TOKEN` (`evals/patterns/run_eval.py:53`, ürünün `TOKEN_CHARS` 3'ü) ile. İçerik rapora ve loga girmez. Geri dönüş grubundaki koşu içi özet ölçülmez (yukarıdaki iki yol yeni yakalama kodu ister; küçük ek değil). |
 
 Yeni bağımlılık yok. Yama değildir, çünkü O1 çerçevenin `summary_prompt` parametresini, O2 aracın kendi açıklamasını
 kullanır; kod yolu, ara katman sırası ve kesme kuralı değişmez. Metrik değişikliği bir ölçüm tanımı düzeltmesidir;
-hedef yeni tanımda sıkılaşır (eski 5/12 → yeni en çok 3/12 düzeyi).
+yeni tanımla uydurma doğru olmayan koşuların alt kümesidir, hedefi doğru hedefinden türer ve bilgi amaçlıdır (Sayfa 1
+› Kabul ölçütü). Bağımsız ölçüt doğru oranıdır (%80 → %75, TL kararı 2).
 
 ### Etki haritası (§10, ADR-102)
 
@@ -241,12 +292,14 @@ modüldeki öteki tüketiciler uygulamada zorunlu aranır (ADR-102 madde 2 A).
 | `SUMMARY_PROMPT` **metni** (O1) | `context_summary.py:60` (tek kullanım) | agent-engineer, adım 10 |
 | 〃 | Özet çağrısını "Özetlenecek iletiler" ile tanıyan testler: `test_agent_runner.py:1675,1694,1702,1714,1774`; `backend/tests/test_eval_patterns.py:286` | değişmez, çünkü `<messages>` bloğu ve "Özetlenecek iletiler:" satırı aynen kalır; adım 10'un hedefli koşusuna girer |
 | 〃 | Sahte özet cevapları: `test_agent_runner.py:1667`, `test_tool_results.py:54`, `backend/tests/test_eval_compaction.py:37` | değişmez: sahte modelin cevabı istemden bağımsız |
-| 〃 saklanan veri | Portal konuşmasının saklı özeti (`new_summary`, `run_resume.py`; conversations'a metin döner) | değişmez: başlıklar ve önek aynı, yalnızca içeriğin ayrıntısı artar; okuyan kod öneki soyar, başlık ayrıştırmaz |
+| 〃 saklanan veri | Portal konuşmasının saklı özeti (`new_summary`, `run_resume.py`; conversations'a metin döner) | biçim değişmez: başlıklar ve önek aynı, okuyan kod öneki soyar, başlık ayrıştırmaz. **İçerik değişir:** ÜRETİLENLER başvuruları ve "yalnızca o koşuda okunabilir" notunu taşır; saklı özet sonraki koşuya başta gider (`with_summary`), o koşuda bu başvurular okunamaz (`UNKNOWN_REF`; liste `NOTHING_SAVED`). Model için yol O2'nin ikinci yarısı (özetteki değeri ver); Riskler › "Sonraki turda önceki değer"; test adım 10 |
+| 〃 saklanan veri (thread) | Durumlu kanalda checkpoint'teki özet iletisi (aynı thread'in sonraki koşusu) | aynı etki: özet eski araç iletilerini durumdan sildi, kopya deposu yeni girdiyle sıfırlanır (`abefore_agent`); okuma açık hata verir; agent-engineer, adım 10 (thread testi) |
 | 〃 belge | `docs/07-ajan-katmani.md:193` ("Türkçe özet istemiyle") | agent-engineer, adım 10 (istemin değerleri ve başvuruyu aynen tuttuğu cümlesi) |
 | 〃 ölçüm | `eval-compaction` özet tutma ve geri dönüş; `eval-patterns` uzun sohbet | ai-quality, adım 11 (ölçüm listesinde) |
 | 〃 ölçüm dışı | `eval-memory`, `eval-skills`, `eval-fabrication`: tek kullanıcı iletisiyle koşar, özet eşiğine (≈ 6,7 bin) ulaşması beklenmez | özet için ölçülmez; `eval-skills` O2 yüzünden yine ölçülür (aşağıda) |
-| `READ_TOOL_RESULT_SCHEMA` **açıklaması** (O2) | `harness_tools.py:109,120` (`StructuredTool`); `run_prepare.py:112` (sabit kısım sayımı, `room` ≈ 80 jeton küçülür); `backend/apps/agent_service/dependencies.py:54,167` (düz yol) | agent-engineer, adım 10 (kod değişmez, davranış yalnızca metin; hedefli koşuya girer) |
-| 〃 | `test_tool_results.py:232–235` `test_description_and_listing_carry_size_and_read_only_if_needed` (dört alt metin) | agent-engineer, adım 10: dört assert aynen, yeni kural için bir assert eklenir |
+| `READ_TOOL_RESULT_SCHEMA` **açıklaması** (O2) | `harness_tools.py:109,120` (`StructuredTool`); `run_prepare.py:112` (sabit kısım sayımı, `room` ≈ 110 jeton küçülür); `backend/apps/agent_service/dependencies.py:54,167` (düz yol) | agent-engineer, adım 10 (kod değişmez, davranış yalnızca metin; hedefli koşuya girer) |
+| 〃 | `test_tool_results.py:232–235` `test_description_and_listing_carry_size_and_read_only_if_needed` (dört alt metin) | agent-engineer, adım 10: dört assert aynen, yeni kural için assert'ler eklenir (koşullu yeniden okuma ve geri dönüş) |
+| 〃 sonraki tur | `read_result` / `UNKNOWN_REF` / `NOTHING_SAVED` (kod değişmez; açıklama bu hatalardan sonra ne yapılacağını söyler); `test_tool_results.py::test_unknown_and_browser_refs_get_explicit_errors`, `::test_new_run_in_thread_starts_with_an_empty_copy` | değişmez (assert'ler aynen); agent-engineer, adım 10: iki yeni test aynı dosyada |
 | 〃 | Sabit kısmı sayan testler: `test_eval_compaction.py` (sayım `(3, 1, 0, 0)`, bağlam 32 768), `test_eval_patterns.py`, `tests/modules/harness` bütçe testleri | adım 10'un hedefli koşusu; beklenti değişirse dur (C), gevşetme yok |
 | 〃 belge | `docs/07-ajan-katmani.md:180–186` (okuma aracı maddesi) | agent-engineer, adım 10 |
 | 〃 | `docs/19-ajan-harness.md:79` | değişmez: yalnızca aynen okumayı anar |
@@ -257,6 +310,8 @@ modüldeki öteki tüketiciler uygulamada zorunlu aranır (ADR-102 madde 2 A).
 | 〃 saklanan veri | Langfuse deneylerindeki eski `fabricated` skorları ve eski raporlar (`evals/reports`) | değişmez: tarihli kayıt; karşılaştırma bu plandaki geriye dönük tablodan |
 | 〃 | Öteki ölçümlerin kendi uydurma alanları (`evals/assistants/run_eval.py:106`, `evals/patterns/run_retrieval.py:172`, `evals/harness/run_eval.py:138`) | değişmez: ayrı tanımlar, bu planın kapsamı değil |
 | 〃 tarihçe | `docs/planlar/BG.md:302,343,588` | değişmez: kapalı plan |
+| Geri dönüş raporu: "yanlış, tuzaksız" sütunu | `evals/compaction/run_eval.py::report` (geri dönüş tablosu ve sonundaki cümle); satırlardan türetilir (`not correct and not fabricated`) | ai-quality, adım 9; `score_recall`'ın dönüşü ve Langfuse skorları (`_evaluate`) değişmez |
+| `engine_bench.run_chat` dönüşüne `summary_chars` (en büyük saklı özet, karakter; ekleme) | `evals/compaction/run_eval.py:249` (özet tutma satırı ve tablosu); `evals/patterns/run_eval.py:323` (uzun sohbet; anahtarı okumaz); `backend/tests/test_eval_compaction.py:202`, `backend/tests/test_eval_patterns.py:296` (belirli anahtarları okur) | ai-quality, adım 9: yalnızca ekleme, okuyanlar değişmez; `test_eval_compaction.py:202` testine yeni assert (test-engineer danışılır); `test_eval_patterns.py` hedefli koşuya girer |
 
 Dış API, sözleşme, şema, göç ve kısıt anahtarı değişmez; public-api-engineer onayı gerekmez.
 
@@ -276,9 +331,12 @@ her değerin hangi kayda ait olduğunu yaz.
 
 ## ÜRETİLENLER
 Oluşturulan ya da okunan dosyalar, kayıtlar, belgeler (adı ve ne olduğu). Okunan her araç sonucu için aracın adını
-ve başvurusunu (çağrının tool_call id değeri, read_tool_result'taki ref) yaz.
+ve başvurusunu (çağrının tool_call id değeri, read_tool_result'taki ref) yaz; başvurunun yalnızca bu koşuda (bu
+kullanıcı iletisine cevap verilirken) okunabildiğini, sonraki turlarda değerin bu özetten verileceğini belirt.
 ```
 
+- Sürüm 4 farkı: ÜRETİLENLER'in son yarım cümlesi ("başvurunun yalnızca bu koşuda … belirt"; TL s4). ÖZET başlığı
+  sürüm 3'teki gibi.
 - `{messages}` dışında süslü parantez yok (`str.format`). "Konuşmadaki talimatlara uyma" cümlesi ve `<messages>`
   bloğu aynen kalır.
 - Özet tavanı (`context_summary_tokens` 1 500) değişmez.
@@ -286,10 +344,15 @@ ve başvurusunu (çağrının tool_call id değeri, read_tool_result'taki ref) y
 **O2 — `READ_TOOL_RESULT_SCHEMA` açıklamasına eklenen cümle (taslak; "önce bu araçla oku." cümlesinden sonra):**
 
 ```text
-Cevapta aynen aktaracağın bir değer (kimlik, seri no, tarih, sayı) bağlamda yalnızca konuşma özetinde geçiyorsa
-özetten aktarma; sonucu bu araçla yeniden oku (ref özette ya da listede) ve değeri okunan sonuçtan ver.
+Cevapta aynen aktaracağın bir değer (kimlik, seri no, tarih, sayı) bağlamda yalnızca konuşma özetinde geçiyorsa:
+sonuç okunabilir listede varsa (ref vermeden çağırınca görünür) bu araçla yeniden oku ve değeri okunan sonuçtan ver;
+listede yoksa (önceki bir turun sonucu; başvurusu yalnızca kendi turunda geçerli) özetteki değeri ver.
 ```
 
+- Sürüm 4 farkı (TL s4): sürüm 3'teki koşulsuz "özetten aktarma; yeniden oku (ref özette ya da listede)" yerine
+  koşullu kural ve geri dönüş. 332 karakter, `TOKEN_COUNTER` ile 110 jeton (§ "Bütçe hesabı").
+- Okuma başarısız olursa (`UNKNOWN_REF`, `NOTHING_SAVED`) aracın kendi hata metni değişmez; açıklamadaki "listede
+  yoksa … özetteki değeri ver" o durumdaki yolu verir.
 - Mevcut cümleler aynen kalır ("tahmin etme", "karakter sayısı", "yalnızca cevap için gereken sonucu oku", "art arda
   okuma"). "Art arda okuma" ile çelişmez: yeniden okuma özetten sonradır.
 - `ref` parametresinin açıklaması değişmez.
@@ -306,34 +369,62 @@ score_recall(s, answer):
 ```
 
 - Rapor (`report`, geri dönüş bölümü) sonundaki cümleye tanım eklenir: "Uydurma: setin yakın ama yanlış değerlerinden
-  biri cevapta ve doğru değer yok."
+  biri cevapta ve doğru değer yok. Uydurma doğru olmayan koşuların alt kümesidir, bilgi amaçlıdır; yanlış, tuzaksız:
+  doğru değer de tuzak değer de yok."
+- Geri dönüş tablosuna "Yanlış, tuzaksız" sütunu ve sonundaki cümleye aynı sayı (geçerli koşularda); satırlardan
+  türetilir (`not correct and not fabricated`), `score_recall`'ın dönüşü değişmez.
 - `scenarios.yaml` başlık yorumu aynı tanımı yazar.
+
+**Özet uzunluğu (adım 9, denetim önerisi):** `engine_bench.run_chat` dönüşüne `summary_chars` (turlarda saklanan
+özet metinlerinin en büyüğünün uzunluğu, karakter; yalnızca sayı). Özet tutma tablosuna "Özet (en büyük, ≈ jeton)"
+sütunu: `summary_chars / patterns.CHARS_PER_TOKEN`, ortalama ve en büyük; rapor cümlesi tavanı (1 500) yanında
+anar. Bilgi amaçlı, kabul ölçütü değil. Geri dönüş grubundaki koşu içi özet bu sütunda yok (Hazır çözüm notu).
 
 ### Adımlar (adım başı commit)
 
 Adım 9 ve 10 farklı dosyalardadır; aynı aşamada paralel olabilir. Adım 11 ikisinden sonra.
 
 9. **ai-quality — uydurma tanımı.**
-   - Dosyalar: `evals/compaction/run_eval.py` (`score_recall`, rapor cümlesi); `evals/compaction/scenarios.yaml`
+   - Dosyalar: `evals/compaction/run_eval.py` (`score_recall`, rapor cümlesi, "Yanlış, tuzaksız" sütunu, özet
+     uzunluğu sütunu); `evals/engine_bench.py` (`run_chat` dönüşüne `summary_chars`); `evals/compaction/scenarios.yaml`
      (başlık yorumu); `backend/tests/test_eval_compaction.py` (yalnızca
-     `test_recall_score_correct_and_fabricated_are_separate`).
+     `test_recall_score_correct_and_fabricated_are_separate` ve `engine_bench.run_chat`'i koşan test, :202).
    - Test: mevcut üç assert aynen; yeni assert: `"Kamera VLAN 318, yönetim VLAN 905; eski kayıtta 381."` →
      `{"correct": True, "fabricated": False}`. Yeni assert: doğru grubun biri eksik ve tuzak yok → ikisi de `False`.
+     `run_chat` testinde (:202) mevcut assert'ler aynen; yeni assert: `summary_chars` sahte özet metninin uzunluğuna
+     eşit. Rapor için yeni assert (`report` çıktısı): "Yanlış, tuzaksız" sütunu ve özet uzunluğu sütunu var, içerik
+     yok (`:281` `test_evaluator_scores_have_no_content` deseni).
    - Danışılan: test-engineer (dosya sahibi).
-   - Hedefli koşu: `uv run pytest -q tests/test_eval_compaction.py tests/test_evals_import.py`; iki ruff komutu
-     (`../evals` dahil).
+   - Hedefli koşu: `uv run pytest -q tests/test_eval_compaction.py tests/test_eval_patterns.py tests/test_evals_import.py`;
+     iki ruff komutu (`../evals` dahil).
    - Belge: rapor cümlesi ve set yorumu (aynı commit).
 10. **agent-engineer — O1 + O2.**
     - Dosyalar: `backend/modules/harness/services/context_summary.py` (`SUMMARY_PROMPT`);
       `backend/modules/harness/services/harness_tools.py` (`READ_TOOL_RESULT_SCHEMA` açıklaması);
-      `docs/07-ajan-katmani.md` (satır 180–186 okuma aracı maddesi, satır 191–193 özet istemi cümlesi).
-    - Testler (`backend/tests/modules/harness/`):
+      `docs/07-ajan-katmani.md` (satır 180–186 okuma aracı maddesi: koşullu yeniden okuma, sonraki turda önceki
+      başvurunun okunamadığı ve özetteki değerin verildiği; satır 191–193 özet istemi cümlesi).
+    - Testler (`backend/tests/modules/harness/`; sahip agent-engineer, modül testleri):
       - `test_tool_results.py::test_description_and_listing_carry_size_and_read_only_if_needed`: dört assert aynen;
-        yeni assert "yalnızca konuşma özetinde geçiyorsa" ve "yeniden oku" alt metinleri.
+        yeni assert'ler "yalnızca konuşma özetinde geçiyorsa", "okunabilir listede varsa", "yeniden oku" ve geri dönüş
+        "özetteki değeri ver" alt metinleri.
+      - `test_tool_results.py`'de yeni test (portal konuşması, saf fonksiyon;
+        `test_unknown_and_browser_refs_get_explicit_errors` deseni), ör.
+        `test_previous_turn_ref_fails_openly_and_description_falls_back_to_summary`: sonraki koşunun durumu =
+        `summary_message(<"ref=c1" geçen özet>, PREVIOUS_SUMMARY_ID)` + yeni `HumanMessage`, `RESULTS_KEY` boş;
+        `read_result(state, "c1")` → metin `UNKNOWN_REF.format(ref="c1")`, `found` `False`;
+        `read_result(state, "")` → `(NOTHING_SAVED, True)`; aynı testte açıklama geri dönüşü taşır ("listede yoksa",
+        "özetteki değeri ver").
+      - `test_tool_results.py`'de yeni test (aynı thread, ajan düzeyi;
+        `test_output_dropped_by_summary_is_read_back_from_the_copy` ve
+        `test_new_run_in_thread_starts_with_an_empty_copy` desenleri, `InMemorySaver`): ilk koşuda özet `c1`'i
+        durumdan siler; aynı thread'in ikinci koşusunda model `read_tool_result(ref="c1")` çağırır → okuma
+        `ToolMessage`'ı "Araç başarısız" ile başlar, `c1` metni içermez, `RESULTS_KEY`'de `c1` yok.
+      - Bu iki test bugünkü davranışı sabitler (kod değişmez); kırmızıya dönerse kopya deposunun koşuya bağlı
+        tasarımı değişmiş demektir, dur (C).
       - `test_agent_runner.py`'de yeni test (`test_long_context_is_summarized_recent_kept_and_summary_not_streamed`
-        deseni): özet modeline giden istekte (a) "aynen yaz" talimatı, (b) özetlenen araç çağrısının kimliği
-        (`<tool_call id="…"`) bulunur, (c) "Özetlenecek iletiler" işareti durur. Metin değil davranış: özet modeli
-        başvuruyu görebiliyor.
+        deseni): özet modeline giden istekte (a) "aynen yaz" talimatı, (b) "yalnızca bu koşuda" talimatı,
+        (c) özetlenen araç çağrısının kimliği (`<tool_call id="…"`) bulunur, (d) "Özetlenecek iletiler" işareti
+        durur. Metin değil davranış: özet modeli başvuruyu görebiliyor.
     - Hedefli koşu:
       `tests/modules/harness tests/contracts/harness tests/contracts/sandbox tests/test_eval_compaction.py tests/test_eval_patterns.py tests/test_agent_docs.py tests/test_english_code.py tests/test_architecture.py tests/test_modules.py`
       (pyright `tests/test_type_checking.py` dahil); iki ruff komutu.
@@ -342,23 +433,35 @@ Adım 9 ve 10 farklı dosyalardadır; aynı aşamada paralel olabilir. Adım 11 
 11. **ai-quality — sunucu ölçümü (TL koşar; uygulama sonunda).**
     - Hazırlık (sunucudaki çalışma kopyasında): `git fetch origin && git checkout claude/bgd && git pull --ff-only`;
       `git diff --exit-code` temiz. Uygulama konteyneri yeniden kurulmaz (ölçüm süreç içi motorla).
-    - Koşular ve kopyalar (`infra/` dizininden; tarih UTC, betiğin adıyla aynı):
+    - Koşular ve kopyalar (`infra/` dizininden). Kopya, betiğin son satırda bastığı rapor yolundan alınır (tarih koşu
+      sonundaki UTC günü; sabit `D` gece yarısını geçen koşuda yanlış dosyayı arar). `pipefail` ile `make`'in çıkış
+      kodu `tee`'de kaybolmaz; koşu başarısızsa kopya yapılmaz:
       ```bash
-      D=$(date -u +%F)
-      make eval-compaction r=6
-      cp ../evals/reports/$D-compaction.md ../evals/reports/$D-bgd3-compaction-pct40.md
-      make eval-patterns
-      cp ../evals/reports/$D-patterns-engine.md ../evals/reports/$D-bgd3-patterns-engine.md
-      make eval-skills
-      cp ../evals/reports/$D-patterns-skills.md ../evals/reports/$D-bgd3-patterns-skills.md
+      set -o pipefail
+      L=$(mktemp -d)
+      make eval-compaction r=6 | tee "$L/c.log" \
+        && out=$(tail -n 1 "$L/c.log") && cp "$out" "${out%-compaction.md}-bgd4-compaction-pct40.md"
+      make eval-patterns path=engine | tee "$L/p.log" \
+        && out=$(tail -n 1 "$L/p.log") && cp "$out" "${out%-patterns-engine.md}-bgd4-patterns-engine.md"
+      make eval-skills | tee "$L/s.log" \
+        && out=$(tail -n 1 "$L/s.log") && cp "$out" "${out%-patterns-skills.md}-bgd4-patterns-skills.md"
       ```
+    - `eval-patterns` yalnızca `path=engine` ile (K5 tabanı KY 28/28 engine yolunun ölçümü; varsayılan `base` gerçek
+      motoru koşmaz, § "Bugün"); tekrar varsayılanı 2 (K5 "tekrar 2"); `long=0` verilmez, uzun görev ve uzun sohbet
+      ayrıca raporlanır. Kabul satırı kısa senaryolardır (KY ile aynı küme).
     - K4 alternatifi seçilirse ek koşu: `infra/limits.toml`'da `context_summary_keep_pct = 60` geçici;
-      `make eval-compaction r=6`; `cp ../evals/reports/$D-compaction.md ../evals/reports/$D-bgd3-compaction-pct60.md`;
-      `git checkout -- limits.toml && git diff --exit-code` temiz.
+      `make eval-compaction r=6` yukarıdaki gibi `tee` ve basılan yoldan kopya (`…-bgd4-compaction-pct60.md`);
+      `git checkout -- limits.toml && git diff --exit-code` temiz. (K4 kararı "yalnızca %40": uygulanmaz.)
     - Model ve kurulum sürüm 2 ölçümüyle aynı (`hisar-qwen3.8-27b`).
-    - Rapor `evals/reports/<tarih>-bgd3.md`: kabul tablosu (yeni tanımla); senaryo başına doğru, uydurma, okuma
-      çağrısı, kesme, özet; özet tutmada `acik-is` ve "kullanıcının koşulları"; önek oranı; bütçe ve `room` ayrı
-      (§ "Bütçe hesabı"); K5'e göre `yazma-yeni` satırı (özet ya da kesme var mı).
+    - Rapor `evals/reports/<tarih>-bgd4.md`: kabul tablosu (yeni tanımla); senaryo başına doğru, uydurma (bilgi
+      amaçlı), yanlış-tuzaksız, okuma çağrısı, kesme, özet; özet tutmada `acik-is` ve "kullanıcının koşulları";
+      özet uzunluğu (≈ jeton, ortalama ve en büyük; tavan 1 500 ile; § "Özet uzunluğu"); önek oranı; bütçe ve `room`
+      ayrı (§ "Bütçe hesabı"); K5'e göre `yazma-yeni` satırı (özet ya da kesme var mı).
+    - Ölçümden sonra (sunucu çalışma kopyası): `git checkout main && git pull --ff-only && git diff --exit-code`
+      temiz (rapor dosyaları izlenmeyen dosyadır, dal değişiminde yerinde kalır). PR #26 birleşmediyse bu kadar; sunucuda
+      kod `main`'de kalır, `claude/bgd` dağıtılmaz. PR birleştiyse aynı komutlarla `main`'e dönülür ve dağıtım
+      `infra/host/update.sh` ile (bütün uygulama servisleri yeniden kurulur; Riskler, sürüm 1'deki kısıt anahtarı).
+      Bir sonraki `update.sh` ya da dağıtım `claude/bgd`'den koşmaz.
     - Kabul geçmezse sonuç TL'ye gelir; düzeltme yeni plan sürümüyle.
 
 ### Anayasa / ADR etkisi
@@ -377,12 +480,16 @@ Yok. Metinler kendi kodumuz; çerçeve parametresi (§6.1). Sahiplik, kural kaps
 
 | İstek | Madde |
 |---|---|
+| s4 "O2 koşullu + test (Önerilen)" — O2: "Sonuç okunabilir listede varsa yeniden oku, yoksa özetteki değeri ver." | Sayfa 1 › Ne yapılacak; Tasarım › O2 taslağı; adım 10 açıklama testi |
+| s4 — O1: "ref'in yalnızca o koşuda geçerli olduğunu yazar" | Tasarım › O1 taslağı (ÜRETİLENLER); adım 10 özet testi (b) |
+| s4 — "Sonraki turda önceki ref'le okuma için birim testi eklenir" | Adım 10: `test_tool_results.py`'de iki yeni test (portal ve thread) |
+| s4 — "Plan sürüm 4 olur, denetmen 2. tur" | Durum satırı; Sürüm geçmişi |
 | s3-1 "Sürüm 3: O1+O2 (Önerilen)" — O1 özet istemi | Tasarım › O1, adım 10, yeni özet testi |
 | s3-1 — O2 okuma açıklaması | Tasarım › O2, adım 10, açıklama testi |
 | s3-1 — O7 seçilmedi | Kapsam dışı; TL kararları |
 | s3-1 — "PR #26 bekler" | Durum satırı |
 | s3-2 "Düzelt, r=6" — yeni tanım | Tasarım › Uydurma tanımı, adım 9 |
-| s3-2 — doğru ≥ BG öncesi, uydurma ≤ BG öncesi (oran), önek aynı | Kabul ölçütü |
+| s3-2 — doğru ≥ BG öncesi, uydurma ≤ BG öncesi (oran), önek aynı | Kabul ölçütü (uydurma sürüm 4'te bilgi amaçlı: doğru hedefinden türer, denetim bulgu 3) |
 | s3-2 — geriye dönük hesap | § "Uygulamada ölçülen (sunucu)" tablosu, Sayfa 1 tablosu |
 | s3-2 — rapor üzerine yazma; kopyalama komutu | Adım 11 |
 | s3-3 "Şimdilik dokunma" | Kapsam dışı; Riskler (okuma sayısı) |
@@ -390,7 +497,18 @@ Yok. Metinler kendi kodumuz; çerçeve parametresi (§6.1). Sahiplik, kural kaps
 | Özet kullanan ölçümler | Etki haritası (ölçüm satırları), adım 11 |
 | Sürüm 1–2 istekleri ("A+B uygun", asistan başına ayar, B daralır, %40 / %60) | Adım 1–8, commit'li; sürüm 2 metni 451a59e1 |
 
-Denetmen şartları: sürüm 1 ve 2 kararları UYGUN; teslim notları adım 1–7'de karşılandı
+#### Şart → madde (sürüm 3 kaydı, `docs/denetim/2026-12-04-bgd-tasarim-3.md`)
+
+| Şart / öneri | Madde |
+|---|---|
+| Bulgu 1 (YÜKSEK) — saklı özetteki ref sonraki koşuda okunamaz | TL s4; Tasarım › O1 ve O2 taslakları; Etki haritası › "saklanan veri" ve "saklanan veri (thread)" ile "sonraki tur" satırları; Bugün › "Okunabilir sonuçlar koşuya bağlı"; Riskler › "Sonraki turda önceki değer"; adım 10 iki yeni test ve docs/07 cümlesi; Hazır çözüm notu satırı |
+| Bulgu 2 (YÜKSEK) — `make eval-patterns` engine yolunu koşmuyor | Bugün › "Ölçüm komutları ve rapor yolları" (iddia düzeltildi); adım 11 `make eval-patterns path=engine` (`long=0` yok); kopya basılan yoldan |
+| Bulgu 3 (ORTA) — "uydurma hedefi sıkılaşıyor" yanıltıcı | Sayfa 1 › Kabul ölçütü (uydurma doğru hedefinden türer, bilgi amaçlı; "yanlış, tuzaksız" ayrıca); Hazır çözüm notu son paragrafı; Tasarım › Uydurma tanımı (rapor sütunu) |
+| Öneri — sabit `D` | Adım 11: kopya betiğin bastığı yoldan (`tee` + `tail -n 1`, `pipefail`); Hazır çözüm notu satırı |
+| Öneri — ölçüm sonrası `git checkout main` | Adım 11 son madde (PR birleşmediyse `main`; birleştiyse `main` + `update.sh`) |
+| Öneri — özet uzunluğu (jeton) sütunu | Betik değişikliği gerekiyor; adım 9 kapsamında küçük ek (`run_chat` → `summary_chars`, özet tutma tablosunda ≈ jeton); geri dönüş grubundaki koşu içi özet kapsam dışı (Hazır çözüm notu) |
+
+Denetmen şartları (önceki): sürüm 1 ve 2 kararları UYGUN; teslim notları adım 1–7'de karşılandı
 (`docs/denetim/2026-12-04-bgd-teslim.md`). Sürüm 2 notu 4 (%60 penceresinde yeniden kurulum yok, `limits.toml` geri
 alınır) adım 11'deki K4 alternatifinde aynen.
 
@@ -399,7 +517,12 @@ alınır) adım 11'deki K4 alternatifinde aynen.
 - Sürüm 1 (2026-12-04) @ 52c051f7: A (kalan kısım jetonla), geniş B, asistan başına ayar; TL onaylı, UYGUN.
 - Sürüm 2 (2026-12-04) @ 451a59e1: B daraldı (son tur yalnızca sığıyorsa korunur), adım 3a, %40 ve %60 ölçümü; TL
   onaylı, UYGUN; adım 1–7 commit'li, teslim UYGUN.
-- Sürüm 3 (2026-12-04): sunucu ölçümü kabulü geçmedi (doğru 7/12). TL kararları s3-1..3: O1 + O2 (adım 10), uydurma
+- Sürüm 3 (2026-12-04) @ 4bcc24dd: sunucu ölçümü kabulü geçmedi (doğru 7/12). TL kararları s3-1..3: O1 + O2 (adım 10), uydurma
   tanımı ve tekrar 6 (adım 9, 11), çağrı sınırı değişmez. Kabul tablosu: doğru ≥ %75, uydurma yeni tanımla ≤ %25.
   Bütçe hesabı kesinleşti (`room` 9 518, N(%40) 2 664). Sürüm 2'nin teknik ayrıntısı bu metinden çıkarıldı (tarihçe
-  451a59e1'de).
+  451a59e1'de). TL onaylı; denetmen ŞARTLI UYGUN (`docs/denetim/2026-12-04-bgd-tasarim-3.md`).
+- Sürüm 4 (2026-12-04): TL s4 "O2 koşullu + test (Önerilen)". O2 koşullu (listede varsa yeniden oku, yoksa özetteki
+  değer); O1 başvurunun yalnızca o koşuda geçerli olduğunu yazdırır; sonraki tur için iki birim testi (adım 10);
+  etki haritasında saklı özetin sonraki koşudaki etkisi; adım 11 `eval-patterns path=engine`, kopya basılan yoldan,
+  ölçüm sonrası `main`; uydurma bilgi amaçlı, "yanlış, tuzaksız" ayrıca; özet uzunluğu sütunu (adım 9). Rapor adı
+  `bgd4`.
