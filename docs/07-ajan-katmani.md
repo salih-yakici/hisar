@@ -172,9 +172,9 @@ eskiden); kademe `bütçe − etkin özet eşiği` (yeni kısıt yok). Durum bü
 değişir, istek öneki aradaki çağrılarda korunur (vLLM önek önbelleği). Özet katmanı yoksa sığacak kadar kesilir.
 **Önce kayıpsız temizleme, sonra özet (BGD sürüm 5; Anthropic context editing ve LangChain Deep Agents sırası).**
 Özet ham durumu sayıp kalıcı yeniden yazdığı için kayıpsız kesmeden önce tetiklenir; bu yüzden `ResultClearing`
-katmanı (`token_budget.py`) `ToolResultStore`'dan sonra, özetten önce çalışır: durum özetin etkin eşiğini aşınca bu
-koşunun son turdan önceki araç iletileri (durum özetin eşiğine ulaşınca, özetle aynı sınır), en eskiden, özetin kalan kısmına (`keep_pct`) inene kadar **durumda**
-başvurulu yer tutucuya çevrilir (aynı ileti kimliği; ad, `artifact` ve öteki alanlar aynen; çerçevenin
+katmanı (`token_budget.py`) `ToolResultStore`'dan sonra, özetten önce çalışır: durum özetin etkin eşiğine ulaşınca
+(özetle aynı sınır) bu koşunun son turdan önceki araç iletileri, en eskiden, özetin kalan kısmına (`keep_pct`) inene
+kadar **durumda** başvurulu yer tutucuya çevrilir (aynı ileti kimliği; ad, `artifact` ve öteki alanlar aynen; çerçevenin
 `response_metadata.context_editing.cleared` işareti checkpoint'te saklanır, dış dökümde görünmez). Özgün metin
 kopyada; `read_tool_result` aynen okur. Son tur, önceki koşuların iletileri ve okuma aracının sonuçları
 temizlenmez (model onları bilerek geri getirdi; okuma → temizleme döngüsü yok). Katman yalnızca okuma aracı (kopya)

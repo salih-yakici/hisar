@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import StructuredTool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command, interrupt
 
@@ -76,9 +77,19 @@ def _outputs(**texts):
     return run
 
 
-def _agent(gateway, run, *, room=None, names=("ara",), summary=None, store=True, saver=None, clearing=None):
+def _with_artifact(name, run):
+    """Ürünün iz katmanı gibi `artifact` taşıyan araç (`content_and_artifact`): artifact = argümanlar."""
+    async def call(q: str = "") -> tuple[str, dict]:
+        return await run(name, {"q": q}), {"q": q}
+    return StructuredTool.from_function(coroutine=call, name=name, description=f"{name} aracı",
+                                        response_format="content_and_artifact")
+
+
+def _agent(gateway, run, *, room=None, names=("ara",), summary=None, store=True, saver=None, clearing=None,
+           artifacts=False):
     model = GatewayChatModel(gateway=gateway, caller=CALLER, model_name="hisar-x")
-    tools = [hisar_tool(_schema(n), lambda args, n=n: run(n, args)) for n in names]
+    tools = [_with_artifact(n, run) if artifacts else hisar_tool(_schema(n), lambda args, n=n: run(n, args))
+             for n in names]
     if store:
         tools.append(read_tool())
     middleware = HisarMiddleware(allowed=[t.name for t in tools], max_turns=8, on_response=lambda m: None)
@@ -461,7 +472,7 @@ def test_cleared_browser_output_becomes_page_cleared_and_reads_as_browser_error(
 
 
 async def test_clearing_runs_before_summary_so_read_value_stays_and_no_summary_in_run():
-    """BGD sürüm 5, gerçek koşu (InMemorySaver): durum eşiği aşınca eski çıktılar durumda yer tutucuya çevrilir,
+    """BGD sürüm 5, gerçek koşu (InMemorySaver): durum eşiğe ulaşınca eski çıktılar durumda yer tutucuya çevrilir,
     özet koşu içinde tetiklenmez; temizlenen `c1` aynen okunur; checkpoint'teki ileti kimliği ve adı korunur."""
     saver, config = InMemorySaver(), {"configurable": {"thread_id": "temiz"}}
     texts = {k: k.upper() * 3000 for k in ("a", "b", "c")}
@@ -470,7 +481,8 @@ async def test_clearing_runs_before_summary_so_read_value_stays_and_no_summary_i
     model = GatewayChatModel(gateway=gw, caller=CALLER, model_name="hisar-x")
     threshold, keep = 1500, summary_keep_tokens(1500, 40, 200)
     summary = context_summary(model, trigger_tokens=threshold, room=20000, keep_tokens=keep, summary_tokens=200)
-    agent = _agent(gw, _outputs(**texts), summary=summary, saver=saver, clearing=ResultClearing(threshold, keep))
+    agent = _agent(gw, _outputs(**texts), summary=summary, saver=saver, clearing=ResultClearing(threshold, keep),
+                   artifacts=True)
     out = await agent.ainvoke({"messages": [HumanMessage("ara")]}, config=config)
     assert all(any(m["role"] == "system" for m in b["messages"]) for b in gw.bodies)   # özet isteği yok
     first = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.tool_call_id == "c1")
@@ -478,7 +490,7 @@ async def test_clearing_runs_before_summary_so_read_value_stays_and_no_summary_i
     history = [s async for s in agent.aget_state_history(config)]                      # yeniden eskiye
     original = next(m for s in reversed(history) for m in s.values.get("messages", [])
                     if isinstance(m, ToolMessage) and m.tool_call_id == "c1")          # temizlemeden önceki ileti
-    assert original.content == texts["a"]
+    assert original.content == texts["a"] and original.artifact == {"q": "a"}
     stored = (await saver.aget_tuple(config)).checkpoint["channel_values"]["messages"]
     kept = [m for m in stored if isinstance(m, ToolMessage) and m.tool_call_id == "c1"]
     assert len(kept) == 1 and kept[0].id == original.id and kept[0].artifact == original.artifact   # yerinde
