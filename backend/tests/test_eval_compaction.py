@@ -185,9 +185,12 @@ async def test_cut_is_counted_the_same_with_either_placeholder(monkeypatch, tmp_
 
 
 async def test_summary_in_run_drops_messages_and_summary_request_is_not_counted(monkeypatch):
-    """Özet koşu içinde: eşik aşılınca baştaki iletiler gider (ileti sayısı azalır); özet modelinin isteği sayılmaz."""
-    script = [{"tool_calls": [_call(f"c{i}", args=json.dumps({"jql": str(i)}))]} for i in range(6)]
-    bodies, _ = await _scenario(monkeypatch, script, size=9000)
+    """Özet koşu içinde: eşik aşılınca baştaki iletiler gider (ileti sayısı azalır); özet modelinin isteği sayılmaz.
+    BGD sürüm 5: araç çıktısı önce kayıpsız temizlenir; özeti burada temizlenemeyen içerik (uzun ara metin) büyütür,
+    çıktılar yer tutucudan kısa (temizlenmez, kesme sayılmaz)."""
+    script = [{"content": "Ara not: " + "y" * 9000, "tool_calls": [_call(f"c{i}", args=json.dumps({"jql": str(i)}))]}
+              for i in range(6)]
+    bodies, _ = await _scenario(monkeypatch, script, size=10)
     agent = compaction.agent_requests(bodies)
     assert len(agent) < len(bodies)                                    # özet modelinin isteği ayrı
     flow = compaction.analyze(bodies)

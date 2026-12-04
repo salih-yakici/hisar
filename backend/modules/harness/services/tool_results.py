@@ -2,6 +2,8 @@
 model `read_tool_result` ile geri okur.
 
 - Bütçe kesmesi (`BudgetEdit`) yalnızca modele giden isteği değiştirir: tam içerik durumdaki iletide durur.
+- Durum temizlemesi (`token_budget.ResultClearing`, BGD sürüm 5) özetten önce bu koşunun eski araç iletilerini
+  durumda yer tutucuya çevirir (çerçevenin `context_editing.cleared` işaretiyle): okuma o iletide kopyaya gider.
 - Özet (`SummarizationMiddleware`) eski iletileri durumdan siler: `ToolResultStore` özetten önce bu koşunun araç
   çıktılarının kopyasını `hisar_tool_results` alanında tutar (çerçevenin `before_model` kancası ve durum şeması, Ç3).
 - Tarayıcı çıktıları ve okuma aracının kendi sonuçları kopyalanmaz, listelenmez: sayfa güncel hâliyle yeniden açılır;
@@ -50,6 +52,11 @@ def _merged(old: dict[str, SavedResult], new: dict[str, SavedResult]) -> dict[st
 class ToolResultsState(AgentState):
     """`{tool_call_id: {"tool": ad, "text": metin}}`; yeni girdiyle başlayan koşuda `before_agent` sıfırlar."""
     hisar_tool_results: NotRequired[Annotated[dict[str, SavedResult], _merged]]
+
+
+def cleared(message: BaseMessage) -> bool:
+    """Çerçevenin işareti (`response_metadata.context_editing.cleared`): içerik yer tutucu, özgünü kopyada."""
+    return bool(message.response_metadata.get("context_editing", {}).get("cleared"))
 
 
 def tool_calls(messages: Sequence[BaseMessage]) -> dict[str, tuple[str, dict[str, Any]]]:
@@ -112,9 +119,9 @@ def read_result(state: Mapping[str, Any], ref: str) -> tuple[str, bool]:
     message = next((m for m in messages if isinstance(m, ToolMessage) and m.tool_call_id == ref), None)
     name = tool_name(message, calls) if message is not None else saved[ref]["tool"] if ref in saved else ""
     text: str | None = None
-    if message is not None and readable(name):
+    if message is not None and readable(name) and not cleared(message):
         text = str(message.text)
-    elif message is None and ref in saved:
+    elif ref in saved:                          # özetin sildiği ya da temizlenen ileti: kopya
         text = saved[ref]["text"]
     log.info("agent.tool_result_read", extra={"chars": len(text or ""), "found": text is not None})
     if text is not None:
@@ -124,10 +131,11 @@ def read_result(state: Mapping[str, Any], ref: str) -> tuple[str, bool]:
 
 def _listing(messages: Sequence[BaseMessage], saved: Mapping[str, SavedResult],
              calls: Mapping[str, tuple[str, dict[str, Any]]]) -> str:
-    present = {m.tool_call_id: m for m in messages if isinstance(m, ToolMessage)}
+    present = {m.tool_call_id: m for m in messages if isinstance(m, ToolMessage) and not cleared(m)}
     rows = [(ref, item["tool"], len(item["text"]), ref not in present) for ref, item in saved.items()]
     rows += [(m.tool_call_id, name, len(str(m.text)), False) for m in this_run(messages)
-             if isinstance(m, ToolMessage) and m.tool_call_id not in saved and readable(name := tool_name(m, calls))]
+             if isinstance(m, ToolMessage) and m.tool_call_id not in saved and not cleared(m)
+             and readable(name := tool_name(m, calls))]
     if not rows:
         return NOTHING_SAVED
     return "\n".join([LISTING_HEAD, *(f"- ref={ref} · {tool} · {chars} karakter{' · bağlamdan çıktı' if gone else ''}"
