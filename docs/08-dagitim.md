@@ -214,7 +214,12 @@ Compose'da. Docker yolu (süzgeçli Docker vekili, Compose'daki sandbox-service 
   `make sandbox-image` kurar, `sandbox-cluster-images` kümeye yükler). Kurumun alanında ağlı şablonun tarayıcılı eşi
   (`-net-br`, havuzsuz, en az 500 mCPU / 768 MiB). Tarayıcı konteyneri 8931'i yoklayan hazır olma denetimiyle (TH): pod
   Playwright MCP dinleyince hazır sayılır (gVisor'da açılış yavaş; denetimsiz ilk araç 502 alıyordu). Platform anahtarı `BROWSER_ENABLED` (varsayılan `false`); sunucuda
-  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Açıldıktan sonra her
+  gVisor altında `make sandbox-browser-check` temiz çıkınca açılır, sonra `make up-app`. Denetim (GGI 4c): izinli /
+  izinsiz alan adı, özel adres; düz HTTP ve pod içi loopback (`127.0.0.1:8080`, `localhost:9090`, `127.0.0.1:8931`)
+  yalnızca vekilin reddiyle (`sandbox-egress: method`) geçer, başka her sonuç sapmadır, sandboxd / MCP içeriği gelmez;
+  sunucunun araç şemaları sabit sürümün üst kümesidir (eksik araç sapma, sunucunun fazladan sunduğu araç adıyla
+  yazılır; `required` ve bizim alanlarımız iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan
+  hoş görülür, adıyla yazılır); imaj ortamında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` yoktur. Açıldıktan sonra her
   `update.sh` denetimi kendiliğinden koşar (GD; kod çalıştırma açıksa `make sandbox-check` de); geçmezse uyarı verir,
   `.env`'ye dokunmaz.
 - **Kalıcı çalışma alanı** (ADR-053, M1 adım 5): konuşmanın claim'i `w-<konuşma>`, `/workspace` `local-path` diski.

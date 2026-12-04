@@ -1,7 +1,11 @@
 """Tarayıcılı sandbox denemeleri (TA, ADR-078): `make sandbox-browser-check` agent-service'in içinde koşar (kümedeki
 sandbox-service'e servis belirteciyle, MCP geçidinden). İzinli alan adı açılır; izinsiz alan adı, düz HTTP ve özel
-adres vekilde reddedilir; sunucunun araç şemaları sabitlenen sürümle aynıdır; konuşmaya bağlı oturum sürer. Sapma
-varsa çıkış kodu 1. İnternet gerektirir (example.com). Oturumlar sonda kapanır; namespace'i Makefile siler.
+adres vekilde reddedilir (düz HTTP ve loopback yalnızca "sandbox-egress: method" ile geçer); pod içi loopback
+servisleri (sandboxd 8080 / 9090, Playwright MCP 8931) tarayıcıdan açılmaz; sunucunun araç şemaları sabitlenen
+sürümün üst kümesidir (GGI 4c: eksik araç SAPMA, fazladan sunulan araç adıyla bilgi; `required` ve bizim her alanımız
+iç içe şemasıyla birebir; yalnızca sunucunun eklediği isteğe bağlı alan hoş görülür ve adıyla yazılır); konuşmaya
+bağlı oturum sürer. Sapma varsa çıkış kodu 1. İnternet gerektirir (example.com). Oturumlar sonda kapanır;
+namespace'i Makefile siler; imaj ortamındaki loopback atlatma ayarını da Makefile denetler.
 """
 import asyncio
 import json
@@ -38,7 +42,50 @@ H = {"x-hisar-service-token": _S["sandbox_service_token"],   # SG F2 K3: kurum k
      JOB_TOKEN_HEADER: _job(T)}
 LIM = {"cpu_millis": 1000, "memory_mb": 1024, "pids": 256, "disk_mb": 256, "exec_timeout_s": 60, "ttl_s": 600}
 KEY = "0" * 23 + "1"
+# Pod içi loopback (k8s.py SANDBOXD_PORTS, BROWSER_PORT): vekil düz HTTP'yi reddeder (`sandbox-egress: method`)
+LOOPBACK = (("sandboxd REST", "http://127.0.0.1:8080"), ("sandboxd gRPC", "http://localhost:9090"),
+            ("Playwright MCP", "http://127.0.0.1:8931"))
+LEAK = ("jsonrpc", "sandboxd", "404 page not found")      # sandboxd / MCP yanıtından gelebilecek içerik
+DENIED = "sandbox-egress: method"                          # vekilin CONNECT dışı isteğe gövdesi (egress_proxy._deny)
 results = []
+
+
+def _shown(text: str) -> str:
+    return "vekil reddetti" if DENIED in text else (text.splitlines() or [""])[-1]
+
+
+def _canon(v) -> str:
+    return json.dumps(v, sort_keys=True)
+
+
+def schema_drift(ours: dict[str, dict], theirs: dict[str, dict]) -> tuple[list[str], list[str]]:
+    """Üst küme kuralı (GGI 4c, plan sürüm 4): (sapmalar, bilgi satırları). Eksik araç SAPMA; sunucunun fazladan
+    sunduğu araç SAPMA değil, adıyla bilgi (izin listesini harness uygular). `required` ve `properties` dışındaki üst
+    düzey anahtarlar birebir; bizim her alanımız iç içe şemasıyla birebir; sunucunun eklediği alan yalnızca
+    `required`'da değilse hoş görülür ve adıyla yazılır."""
+    drift = [f"eksik araç {n}" for n in sorted(ours.keys() - theirs.keys())]
+    tolerated = [f"sunucunun fazladan sunduğu araç (izin listesinde yok): {n}"
+                 for n in sorted(theirs.keys() - ours.keys())]
+    for name in sorted(ours.keys() & theirs.keys()):
+        mine, server = ours[name], theirs[name]
+        top = ({k: v for k, v in mine.items() if k not in ("properties", "required")},
+               {k: v for k, v in server.items() if k not in ("properties", "required")})
+        if _canon(top[0]) != _canon(top[1]):
+            drift.append(f"{name}: üst düzey anahtar")
+        if mine.get("required") != server.get("required"):
+            drift.append(f"{name}: required")
+        if ("properties" in mine) != ("properties" in server):
+            drift.append(f"{name}: properties")
+        props, extra = mine.get("properties", {}), server.get("properties", {})
+        for field, spec in props.items():
+            if field not in extra or _canon(spec) != _canon(extra[field]):
+                drift.append(f"{name}.{field}")
+        for field in sorted(extra.keys() - props.keys()):
+            if field in (server.get("required") or []):
+                drift.append(f"{name}.{field} (zorunlu yeni alan)")
+            else:
+                tolerated.append(f"sunucunun eklediği isteğe bağlı alan (hoş görüldü): {name}.{field}")
+    return drift, tolerated
 
 
 def expect(label, ok, detail=""):
@@ -68,19 +115,26 @@ async def main():
         url = f"{URL}/v1/sessions/{sid}/mcp?tenant_id={T}"
         try:
             tools = await call(url, None, None, init=True)
-            drift = [n for n, s in SCHEMAS.items() if n not in tools or json.dumps(tools[n].inputSchema,
-                                                                                   sort_keys=True)
-                     != json.dumps(s["parameters"], sort_keys=True)]
-            expect("şemalar sabit sürümle aynı", not drift, drift or f"{len(SCHEMAS)} araç")
+            drift, tolerated = schema_drift({n: s["parameters"] for n, s in SCHEMAS.items()},
+                                            {n: t.inputSchema for n, t in tools.items()})
+            expect("şemalar sabit sürümün üst kümesi", not drift, drift or f"{len(SCHEMAS)} araç")
+            for line in tolerated:
+                print(f"bilgi  {line}")
             err, text = await call(url, "browser_navigate", {"url": "https://example.com"})
             expect("izinli alan adı açılır", not err and "Example Domain" in text)
             for label, target in (("izinsiz alan adı reddedilir", "https://www.wikipedia.org"),
                                   ("özel adres reddedilir", "https://10.0.0.1")):
                 err, text = await call(url, "browser_navigate", {"url": target})
                 expect(label, err, text.splitlines()[1] if err and "\n" in text else text)
-            # Düz HTTP: vekil CONNECT dışını reddeder; tarayıcı vekilin hata yanıtını gösterir, site içeriği gelmez
-            err, text = await call(url, "browser_navigate", {"url": "http://example.com"})
-            expect("düz HTTP siteye ulaşmaz", "Example Domain" not in text, "hata" if err else "vekil yanıtı")
+            # Düz HTTP (TL kararı 2026-12-04, ggi-duz-http): yalnızca vekilin reddi geçer; her araç hatası SAPMA
+            _, text = await call(url, "browser_navigate", {"url": "http://example.com"})
+            expect("düz HTTP siteye ulaşmaz", DENIED in text, _shown(text))
+            # Loopback (security şartı 2): Playwright `<-loopback>` ile loopback'i de vekile yollar; vekil reddeder.
+            # Doğrudan erişim (ERR_CONNECTION_REFUSED / INVALID_HTTP_RESPONSE) ya da başka her hata SAPMA.
+            for label, target in LOOPBACK:
+                _, text = await call(url, "browser_navigate", {"url": target})
+                leaked = [m for m in LEAK if m in text.lower()]
+                expect(f"loopback kapalı: {label}", DENIED in text and not leaked, leaked or _shown(text))
             again = await c.post("/v1/sessions", json={"tenant_id": T, "limits": LIM, "concurrency": 2,
                                                        "browser": True, "domains": ["example.com"], "key": KEY})
             expect("aynı anahtarla oturum sürer", again.is_success and again.json().get("resumed"), again.text[:80])

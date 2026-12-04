@@ -142,7 +142,13 @@ sandbox-cluster-service: check-env ## M1: sandbox-service + çıkış vekili kü
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n sandbox-egress rollout status deploy/sandbox-egress --timeout=180s
 	$(COMPOSE) exec -T sandbox-k8s kubectl -n hisar-sandbox rollout status deploy/sandbox-service --timeout=180s
 
-sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli / izinsiz alan adı, şemalar, sürme; sunucuda gVisor ile
+sandbox-browser-check: ## Tarayıcılı sandbox denemeleri (TA, ADR-078): izinli / izinsiz alan adı, loopback, şemalar, sürme; sunucuda gVisor ile
+	@# GGI 4c: imaj ortamında Playwright'ın loopback'i vekile zorlamasını kapatan ayar olmamalı (betik agent-service'te koşar)
+	@img=$${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}; \
+	env=$$(docker image inspect --format '{{json .Config.Env}}' $$img) || exit 1; \
+	case "$$env" in *PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK*) \
+		echo "SAPMA  $$img ortamında PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK var"; exit 1;; esac; \
+	echo "tamam  imaj ortamında loopback atlatma ayarı yok        $$img"
 	@N=$$(python3 -c 'import uuid;print(uuid.uuid4())'); \
 	trap '$(COMPOSE) exec -T sandbox-k8s kubectl delete namespace kurum-$$(echo $$N | tr -d -) --wait=false --ignore-not-found >/dev/null' EXIT; \
 	$(COMPOSE) exec -T agent-service python - $$N < sandbox/k8s_browser_check.py
