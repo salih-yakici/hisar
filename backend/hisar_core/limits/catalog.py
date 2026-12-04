@@ -92,6 +92,7 @@ class Limit(StrEnum):
     # AM2 (ADR-082): bağlam özeti — konuşma bütçenin bu yüzdesini aşınca eski kısım özetlenir
     CONTEXT_SUMMARY_TRIGGER_PCT = "context_summary_trigger_pct"
     CONTEXT_SUMMARY_KEEP = "context_summary_keep"         # özetten sonra aynen kalan son ileti sayısı
+    CONTEXT_SUMMARY_KEEP_PCT = "context_summary_keep_pct"  # BGD: özetten sonra aynen kalan kısım, eşiğin yüzdesi
     CONTEXT_SUMMARY_TOKENS = "context_summary_tokens"     # özetin tavanı (çıktı token)
     # AM3 (ADR-083): alt görev; 0 = sınırsız, kurum Ayarlar'dan koyar
     SUBTASKS_PER_RUN = "subtasks_per_run"
@@ -279,6 +280,8 @@ BOUNDS: dict[Limit, tuple[int, int]] = {
     Limit.SEARCH_TOOLS_RESULTS: (1, 20),
     # RM: ön karar süresi 0 olursa hep aşılır (her turda arama), uzunu her turu bekletir; en az son ileti görülür
     Limit.RETRIEVAL_ROUTER_TIMEOUT_S: (1, 30), Limit.RETRIEVAL_ROUTER_HISTORY_MESSAGES: (1, 20),
+    # BGD K1: kalan kısım eşiğin yüzdesi; azı bağlamı boşaltır, çoğu özeti her çağrıda yeniden tetikler
+    Limit.CONTEXT_SUMMARY_KEEP_PCT: (10, 60),
 }
 
 KNOWN_KEYS = frozenset(limit.value for limit in Limit)
