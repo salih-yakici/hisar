@@ -1116,7 +1116,7 @@ services:
     network_mode: none                    # yalnızca imaj / yerel deneme: ağ gerekmez (P1)
   sandbox-browser-image:
     profiles: [build]
-    image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1}
+    image: ${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}
     build: ./sandbox/browser
 
   # agent-sandbox'ın sandbox içi daemon'ı (M1 K9): komut + dosya (gRPC / REST). Sürümlü resmî imaj yok (yalnızca

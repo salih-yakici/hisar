@@ -33,7 +33,7 @@ docker run --rm -v "$ROOT:/src:ro" -v "$CACHE:/root/.cache" "$TRIVY" fs --quiet 
 step "Trivy: imajlar (compose + sandbox)"
 images=$(cd infra && docker compose --profile app --profile build --profile monitoring --profile observability \
   config --images 2>/dev/null | sort -u)
-images="$images hisar-sandbox:2 hisar-sandbox-browser:1 hisar-sandboxd:v1.0.6"
+images="$images hisar-sandbox:2 hisar-sandbox-browser:2 hisar-sandboxd:v1.0.6"
 for img in $images; do
   docker image inspect "$img" >/dev/null 2>&1 || { echo "   (yerelde yok, atlandı) $img"; continue; }
   safe=$(echo "$img" | tr '/:@' '___' | cut -c1-80)

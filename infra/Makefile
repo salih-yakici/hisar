@@ -111,7 +111,7 @@ sandbox-cluster-up: check-env ## Sandbox kümesi (M1): k3s + agent-sandbox + tem
 
 sandbox-cluster-images: sandbox-image ## Sandbox ve sandboxd imajlarını kümenin containerd'sine yükler
 	$(COMPOSE) --profile build build sandboxd-image
-	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:2} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:1} hisar-sandboxd:v1.0.6; do \
+	@for img in $${SANDBOX_IMAGE:-hisar-sandbox:2} $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2} hisar-sandboxd:v1.0.6; do \
 		echo ">> $$img → sandbox-k8s"; \
 		docker save $$img | $(COMPOSE) exec -T sandbox-k8s ctr -n k8s.io images import - >/dev/null || exit 1; \
 	done
