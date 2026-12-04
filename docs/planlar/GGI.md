@@ -1,9 +1,12 @@
 # GGI — Gecelik güvenlik taramasında kendi imajlarımızı yeşile çekmek
 
-**Durum: sürüm 2 (2026-12-04). TL onayı (sürüm 1): 2026-12-04 — "Girmesin, ayrı plan (Önerilen)" / "Tarih sabitli
-güncelleme (Önerilen)" / "Evet, bitiş tarihli (Önerilen)". TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2
-(Önerilen)".** Sürüm 1 @ cb9182b0 ŞARTLI UYGUN (`docs/denetim/2026-12-04-ggi-tasarim.md`); iki şart (§ "Şart → madde
-(sürüm 1 kaydı)") işlendi; denetmen tasarım kapısı (2. tur) bekliyor.
+**Durum: sürüm 3 (2026-12-04). TL onayı (sürüm 3): 2026-12-04 — "Yeni alanı açma, kontrolü ayarla (Önerilen)" /
+"En çok 45 gün (Önerilen)" / "Onayla (Önerilen)".** TL onayı (sürüm 2): 2026-12-04 — "Evet, sürüm 2 (Önerilen)".
+TL onayı (sürüm 1): 2026-12-04 — "Girmesin, ayrı plan (Önerilen)" / "Tarih sabitli güncelleme (Önerilen)" / "Evet,
+bitiş tarihli (Önerilen)". Sürüm 2 @ 2b8d15c3 UYGUN (`docs/denetim/2026-12-04-ggi-tasarim-2.md`, 5aea5245);
+sürüm 1 @ cb9182b0 ŞARTLI UYGUN (`docs/denetim/2026-12-04-ggi-tasarim.md`). Adım 4 commit'lendi (f9361eff); sürüm 3
+adım 4 kodunu değiştirmez, yeni adımlar (4b, 4c) ve 5a paketini ekler. Üç kaydın şartları (§ "Şart → madde (sürüm 2
+sonrası kayıtlar)") işlendi; denetmen tasarım kapısı (3. tur) ve 5a anayasa incelemesi (2. tur) bekliyor.
 
 ## Sayfa 1 — TL için
 
@@ -58,10 +61,12 @@ sonrası iki denetim de temiz (açıksa). İstisna dosyasındaki her satırın g
 | 1 | Filigran imajı: güvenlik güncellemesi, sürüm 2 | devops (danışılan voice-engineer) |
 | 2 | Sandbox imajı: güvenlik güncellemesi + Pillow 13, sürüm 3 | devops (veto security) |
 | 3 | Sandbox servisinin varsayılan imaj adı → sürüm 3 | agent-engineer |
-| 4 | Tarayıcı imajı: Playwright MCP 0.0.86 (taban olduğu gibi), sürüm 2 | devops (veto security) |
-| 5a | İstisna kuralının karar kaydı (ADR-079 eki): taslak bu planda, sizin onayınız, denetmen incelemesi | planner → TL → auditor |
+| 4 | Tarayıcı imajı: Playwright MCP 0.0.86 (taban olduğu gibi), sürüm 2 — **commit'lendi (f9361eff)** | devops (veto security) |
+| 4b | Modele gösterilen tarayıcı araç tanımları 0.0.86'ya (yalnızca bekleme aracının açıklaması); yeni alan açılmaz | agent-engineer (security danışılır) |
+| 4c | Tarayıcı denetimi: yeni sürümün eklediği isteğe bağlı alanları hoş görür; yerel adreslere (127.0.0.1, localhost) erişim denemeleri; imajda vekili atlatan ayar yok denetimi | devops (veto security) |
+| 5a | Anayasa paketi: istisna kuralı (ADR-079 ek 1), anayasa §8 tarayıcı hücresi 0.0.86, ADR-078 ek 1 — metinler bu planda, sizin onayınız, denetmen incelemesi | planner → TL → auditor → yönetici |
 | 5b | Trivy istisna dosyası + test + belge (5a commit'lendikten sonra) | devops |
-| 6 | Dal üzerinde elle tarama; sunucuda güncelleme | yönetici (push ve tetikleme sizin onayınızla), sunucu: TL |
+| 6 | Dal üzerinde elle tarama; sunucuda güncelleme ve tarayıcı denetimi (teslimden önce temiz olmalı) | yönetici (push ve tetikleme sizin onayınızla), sunucu: TL |
 
 **Risk:** Tarayıcı imajının altyapısı değişti (Ubuntu). Sunucuda gVisor altında tarayıcı denetimi geçmezse tarayıcı
 kapalı tutulur, mevcut davranış korunur. Pillow ana sürüm atlaması sandbox'taki grafik ve PDF üretimini etkileyebilir,
@@ -139,6 +144,11 @@ Arama: `git grep -n "hisar-watermark:1\|hisar-sandbox:2\|hisar-sandbox-browser:1
 | aynı | `backend/apps/sandbox_service/config.py:9` (varsayılan; üretimde k8s ortamı verir) | agent-engineer (3) |
 | aynı | `backend/tests/{contracts,modules}/sandbox/*` | değişmez, çünkü testler `k8s.Images(...)`'a kendi değerini verir; ad fikstür değeri, compose ile karşılaştırılmıyor |
 | `hisar-sandbox-browser:1` → `:2` | `infra/compose.yml:1119`, `infra/Makefile:114`, `sandbox-service.yaml:28`, `scan.sh:36`, gecelik iş, `test_images_pinned.py:16`, `test_pip_audit_ignore.py:58`, `docs/08-dagitim.md:213` | devops (4) |
+| Tarayıcı araç şemaları 0.0.83 → 0.0.86 (`docs/denetim/2026-12-04-ggi-tarayici-sema.md`) | `backend/modules/harness/domain/browser_tools.json` › `browser_wait_for` (üst açıklama + `time` açıklaması; kaynak `README-v0.0.86.md` / yukarı akış `microsoft/playwright-mcp@v0.0.86` README, satır 1194–1200), `backend/modules/harness/domain/browser.py:3` belge cümlesi | agent-engineer (4b); tüketiciler aynı modülde (`services/browser_tools.py`, `toolbox.py`, `token_budget.py`, `run_*.py`), testleri `tests/modules/harness/test_browser_tools.py`, `test_context_budget.py` (açıklama uzar, bütçe sayısı değişebilir) — uygulamada zorunlu aranır |
+| `browser_tabs.isolatedContext` (yukarı akışta yeni, isteğe bağlı) | Modelin şeması | **değişmez** (TL: "Yeni alanı açma"); `browser_tools.json`'a eklenmez |
+| Şema karşılaştırma kuralı | `infra/sandbox/k8s_browser_check.py:71-74` (birebir eşitlik → üst küme kuralı), aynı dosyaya loopback denemeleri; `infra/Makefile` `sandbox-browser-check` hedefine imaj ortamı denetimi | devops (4c); `SCHEMAS`'ı `modules.harness.domain.browser`'dan okur, 4b'den sonra |
+| `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` | `git grep -n "PLAYWRIGHT_" -- backend infra` boş (ölçüldü 2026-12-04); pod tanımı (`backend/modules/sandbox/domain/k8s.py`) ayarlamıyor | değişmez; 4c imajda yokluğunu kalıcı denetler |
+| Anayasa §8 hücresi, ADR-078 | `docs/ANAYASA.md:600` ("0.0.83, özetle sabit"), `docs/adr/README.md` › ADR-078 sonu | yönetici (5a, TL + anayasa incelemesi); ADR-078 eski metni (`:3314-3315`) değişmez |
 | Python taban özeti | `backend/Dockerfile`, `infra/voice-agent/Dockerfile`, `infra/compose.yml:330` (mcp-demo) | değişmez (K2 önerisi tabanı korur). K2 alternatifi seçilirse beşi aynı adımda değişir, plan yeni sürüm alır. |
 | Davranış: sandbox imaj içeriği (Pillow 13) | Sandbox'ta kullanıcı kodu (matplotlib, reportlab); sözleşme ya da şema değişmez | devops (2), `make sandbox-check` |
 | Saklanan veri / dış yüzey | yok | — |
@@ -206,21 +216,75 @@ istisnası satırı (ADR-098 ek 5 madde 4).
    2. Etki haritasındaki satırlar. Yayın notları 0.0.84–0.0.86 okunur, commit iletisine özet yazılır. Test: iki test,
    `make sandbox-image`, `make sandbox-browser-check` (yerel). Belge: `docs/08-dagitim.md:213`, "Playwright MCP
    0.0.86, Ubuntu 24.04".
-5a. **ADR-079 ek 1 (anayasa değişikliği yolu, §10).** Taslak aşağıda harfiyen ("ADR-079 ek 1 taslağı"). Sıra:
-    TL onayı → denetmen anayasa değişikliği incelemesi (UYGUN) → yönetici `docs/adr/README.md` › ADR-079 sonuna
-    ekler ve commit'ler (TL onayı satırıyla).
+   **Durum:** commit'lendi (f9361eff). Yerel `make sandbox-image` / `sandbox-browser-check` koşulmadı (imaj çekme TL
+   izni ister); security şartı 1 gereği doğrulama adım 6'da sunucuda yapılır, yerel derleme isteğe bağlı ve TL
+   izniyle. Sürüm 3 bu adımın kodunu değiştirmez.
+4b. **agent-engineer — tarayıcı araç tanımları.** `backend/modules/harness/domain/browser_tools.json`:
+    `browser_wait_for` üst açıklaması ("Wait for text to appear or disappear or a specified time to pass. When both
+    text and textGone are provided, waits for the first one to happen") ve `time` açıklaması ("The time to wait in
+    seconds, at most 30. When combined with text or textGone, serves as a timeout for them instead of the default
+    action timeout") 0.0.86 README'sinden harfiyen. Alan, tür ve `required` değişmez. `browser_tabs`'a
+    `isolatedContext` **eklenmez**. `browser.py:3` "Playwright MCP 0.0.83" → "0.0.86". Test:
+    `uv run pytest -q tests/modules/harness tests/contracts/harness tests/test_architecture.py`. Security notu: alan
+    açılmadığı için modele yeni yetenek yok; yalnızca açıklama metni; danışma iletide `Güvenlik danışması:` satırıyla.
+4c. **devops — tarayıcı denetimi (veto security).** `infra/sandbox/k8s_browser_check.py`:
+    - Şema adımı üst küme kuralına geçer: araç kümesi `SCHEMAS` ile aynı (eksik ya da fazla araç SAPMA); her aracın
+      `required` listesi birebir aynı; bizim her alanımız (`properties[ad]`) sunucudakiyle birebir aynı (sort_keys
+      JSON); sunucunun eklediği alan yalnızca `required`'da değilse hoş görülür ve çıktıda adıyla listelenir; diğer
+      üst düzey anahtarlar (`type`, `additionalProperties`, `$schema`) birebir. Herhangi bir fark → SAPMA, çıkış 1.
+    - Kalıcı loopback denemeleri (security şartı 2): izinli oturumda `browser_navigate` ile `http://127.0.0.1:8080`
+      (sandboxd REST), `http://localhost:9090` (sandboxd gRPC), `http://127.0.0.1:8931` (MCP). Üçünde de beklenti:
+      araç hatası ya da vekil hata sayfası; yanıt metninde sandboxd / MCP içeriği yok (ör. sandboxd yanıt gövdesi,
+      `mcp`/`jsonrpc` dizgeleri). Biri erişilebilirse SAPMA, çıkış 1; iş durur, security'ye gider.
+    - `infra/Makefile` `sandbox-browser-check`: denemeden önce
+      `docker image inspect --format '{{json .Config.Env}}' $${SANDBOX_BROWSER_IMAGE:-hisar-sandbox-browser:2}`
+      çıktısında `PLAYWRIGHT_DISABLE_FORCED_CHROMIUM_PROXIED_LOOPBACK` varsa hata ve çıkış 1 (`&&` / `exit 1`;
+      `|| true` yok). Betik agent-service içinde koştuğu için bu denetim Makefile'da.
+    - Belge: betiğin başlık docstring'i ve `docs/08-dagitim.md:213` civarı (denetimin ne denediği).
+    Test: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra`; betik kümede koşar (adım 6).
+5a. **Anayasa paketi (anayasa değişikliği yolu, §10).** Üç metin aşağıda harfiyen: ADR-079 ek 1 (düzeltilmiş),
+    §8 "Sandbox tarayıcısı" hücresi, ADR-078 ek 1. Sıra: TL onayı (ADR-079 ek 1 düzeltmesi: "En çok 45 gün
+    (Önerilen)"; §8 ve ADR-078: "Onayla (Önerilen)") → denetmen anayasa değişikliği incelemesi (UYGUN) → yönetici
+    üçünü tek commit'te yazar (TL onayı satırıyla). Teslim kapısından önce yürürlükte olmalı (§8 kodla tutarlı).
 5b. **devops — istisna dosyası.** Ön koşul: 5a'nın commit'i HEAD'in atası. `infra/security/trivyignore.yaml` (boş:
     `vulnerabilities: []` + başlık yorumu), gecelik işin iki imaj adımı, `scan.sh` imaj adımı,
-    `test_pip_audit_ignore.py`, docs/08 › Gecelik Trivy paragrafı. `locks` işine `--ignorefile` eklenmez (testte
-    denetlenir).
-6. **Doğrulama:** yönetici TL onayıyla dalı push'lar,
+    `test_pip_audit_ignore.py` (ADR-079 ek 1 kural 2'nin dört denetimi: zorunlu alanlar, geçmiş tarih, bugün + 45
+    günden ileri tarih, daraltmasız satırda gerekçe; kırmızı örnekleriyle), docs/08 › Gecelik Trivy paragrafı.
+    `locks` işine `--ignorefile` eklenmez (testte denetlenir).
+6. **Doğrulama (teslimden önce):** yönetici TL onayıyla dalı push'lar,
    `gh workflow run security-nightly.yml --ref <dal>` ile tarar. `own-images` yeşil olmalı. Kırmızı kalan bulgu
    varsa: düzeltme iki haftalıksa sonraki anlık görüntü tarihiyle ilgili adım yinelenir, değilse (K3) istisna
-   satırı yazılır. Sunucu: TL `update.sh`, beklenen çıktı `sandbox-check` / `sandbox-browser-check` temiz.
+   satırı yazılır. Sunucu: TL `update.sh`, beklenen çıktı `sandbox-check` / `sandbox-browser-check` temiz (şema
+   üst küme, üç loopback denemesi reddedildi, imaj ortamında atlatma ayarı yok). Sonuç teslim kaydına yazılır
+   (security şartı 1–2). Tarayıcı sunucuda kapalıysa (`BROWSER_ENABLED=false`) TL `make sandbox-browser-check`'i elle
+   koşar.
 
 ### Anayasa / ADR etkisi
 
-Anayasa metni değişmez. ADR-079 ek 1 (Trivy istisna dosyası): adım 5a yolu, adım 5b'den önce yürürlükte.
+Adım 5a paketi, üç metin; 5b'den ve teslim kapısından önce yürürlükte:
+- ADR-079 ek 1 (Trivy istisna dosyası), aşağıda.
+- `docs/ANAYASA.md:600` §8 "Sandbox tarayıcısı" hücresi; yalnızca sürüm ve taban değişir, hücrenin geri kalanı aynı.
+- ADR-078 sonuna ek 1; ADR-078'in eski metni değişmez.
+
+#### §8 "Sandbox tarayıcısı" satırı (harfiyen)
+
+Bugün:
+
+```markdown
+| | Sandbox tarayıcısı | Playwright MCP (Microsoft, Apache-2.0; `mcr.microsoft.com/playwright/mcp` 0.0.83, özetle sabit; Chromium) — tarayıcılı sandbox pod'unda sandboxd'nin yanında, kendi imajımız `hisar-sandbox-browser` | yürürlükte (TA, ADR-078) | harness'ın MCP istemcisi (`langchain-mcp-adapters`) |
+```
+
+Yeni:
+
+```markdown
+| | Sandbox tarayıcısı | Playwright MCP (Microsoft, Apache-2.0; `mcr.microsoft.com/playwright/mcp` 0.0.86, özetle sabit (Ubuntu 24.04); Chromium) — tarayıcılı sandbox pod'unda sandboxd'nin yanında, kendi imajımız `hisar-sandbox-browser` | yürürlükte (TA, ADR-078) | harness'ın MCP istemcisi (`langchain-mcp-adapters`) |
+```
+
+#### ADR-078 ek 1 (harfiyen, ADR-078'in son satırından sonra)
+
+```markdown
+**Ek 1 — taban 0.0.86 (GGI, 2026-12-04; Ubuntu 24.04; yayın notları 0.0.84–0.0.86 okundu); geri dönüş koşulu aynı.**
+```
 
 #### ADR-079 ek 1 taslağı (harfiyen)
 
@@ -231,9 +295,13 @@ Trivy'de düzeltmesi henüz kurulamayan bulgu (yukarı akışta bekliyor ya da d
 0.75.0). Kurallar:
 1. Dosya boş başlar (`vulnerabilities: []`); satır eklemek bulguyu kapatmanın yerine geçmez, yalnızca bekleme süresidir.
 2. Her satırda `id`, `statement` (gerekçe: neden şimdi kurulamıyor, hangi sürümle kapanacak) ve `expired_at`
-   (YYYY-AA-GG) zorunlu; mümkünse `paths` ya da `purls` ile tek pakete daraltılır. `expired_at`'i geçen satırı Trivy
-   uygulamaz (bulgu geri döner, iş kırmızı); ayrıca `backend/tests/test_pip_audit_ignore.py` eksik alanı ve geçmiş
-   tarihi kırmızıyla yakalar. Uzatmak TL kararıdır (pip-audit istisnasıyla aynı).
+   (YYYY-AA-GG) zorunlu. `expired_at` eklendiği günden en çok 45 gün sonrası; test bugünden en çok 45 gün sonrasını
+   kabul eder. `purls` ya da `paths` zorunlu; tek pakete daraltılamıyorsa `statement` nedenini yazar ve satır TL
+   kararıyla girer. `expired_at`'i geçen satırı Trivy uygulamaz (bulgu geri döner, iş kırmızı); ayrıca
+   `backend/tests/test_pip_audit_ignore.py` eksik alanı, geçmiş ya da 45 günden ileri tarihi ve daraltmasız satırda
+   `statement`'ta daraltma gerekçesinin yokluğunu kırmızıyla yakalar. Uzatmak TL kararıdır (pip-audit istisnasıyla
+   aynı). Sandbox ve tarayıcı imajları (`hisar-sandbox`, `hisar-sandbox-browser`) için satır eklemek `security`
+   danışmasıyla.
 3. Kapsam: yalnızca imaj taramaları — `security-nightly.yml` › `images` ve `own-images` işleri ile
    `infra/security/scan.sh` imaj adımı. Kilit dosyaları (`locks` işi) ve her push'taki pip-audit / npm audit bu
    dosyayı kullanmaz; pip-audit'in istisnası `pip-audit-ignore.txt`'te kalır.
@@ -241,6 +309,9 @@ Trivy'de düzeltmesi henüz kurulamayan bulgu (yukarı akışta bekliyor ya da d
 **Geri dönüş koşulu.** Dosyada aynı anda süresi uzatılmış satır birikirse (uzatma kararı iki kez aynı satıra verilirse)
 ya da istisna dosyası bir çeyrek boyunca hiç boşalmazsa mekanizma TL'ye yeniden sorulur; kaldırılırsa
 `--ignorefile` bağımsız değişkenleri ve dosya silinir, tarama istisnasız kırmızıya döner.
+
+**Reddedilenler.** `.trivyignore` düz metni (gerekçe alanı ve paket daraltması yok) ve VEX belgesi (bu iş için ağır,
+ürün başına beyan ister).
 ```
 
 ### Doğrulama
@@ -259,9 +330,10 @@ doğrulama yok. Teslim kapısı: auditor.
 | Dış imajlar ayrı kapsam | K1 |
 | İstisna mekanizması | K3, adım 5a (ADR-079 ek 1), 5b |
 | Doğrulama ve kabul | Kabul ölçütü, adım 6 |
+| "Yeni alanı açma, kontrolü ayarla (Önerilen)" | Adım 4b (`isolatedContext` eklenmez), 4c (üst küme kuralı) |
+| "En çok 45 gün (Önerilen)" | ADR-079 ek 1 kural 2, adım 5b testi |
+| "Onayla (Önerilen)" (§8 hücresi, ADR-078 ek 1) | Adım 5a, Anayasa / ADR etkisi |
 | Sahip, sandbox alanı, etki haritası, sunucu | Adım tablosu, Etki haritası |
-
-### Sürüm geçmişi
 
 ### Şart → madde (sürüm 1 kaydı)
 
@@ -273,8 +345,32 @@ Kayıt `docs/denetim/2026-12-04-ggi-tasarim.md` (sürüm 1 @ cb9182b0, ŞARTLI U
 | 1 (öneriler) — `APT_SNAPSHOT` adı, snapshot.debian.org yavaşlık riski, noble arm64 `ports.ubuntu.com` notu | Desen (`ARG APT_SNAPSHOT`); Sayfa 1 › Risk; Hazır çözüm notu › Ubuntu satırı |
 | 2 — ADR-079 eki: planner taslağı → TL → denetmen anayasa değişikliği incelemesi, adım 5 kodu ekin commit'inden sonra; içerik (boş başlangıç, `statement` + `expired_at`, kapsam, geri dönüş) | Adım 5a / 5b, adım tablosu, Anayasa / ADR etkisi › "ADR-079 ek 1 taslağı (harfiyen)" |
 
+### Şart → madde (sürüm 2 sonrası kayıtlar)
+
+| Kayıt / şart | Madde |
+|---|---|
+| `2026-12-04-ggi-adr079-ek1.md` bulgu 1 — `expired_at` üst sınırı | ADR-079 ek 1 kural 2 ("en çok 45 gün"; TL "En çok 45 gün (Önerilen)"), adım 5b testi |
+| `2026-12-04-ggi-adr079-ek1.md` bulgu 2 — daraltma zorunlu | ADR-079 ek 1 kural 2 (`purls` / `paths` zorunlu, yoksa gerekçe + TL kararı), adım 5b testi |
+| `2026-12-04-ggi-adr079-ek1.md` öneriler — reddedilenler tek cümle; sandbox / tarayıcı satırında security | ADR-079 ek 1 › Reddedilenler; kural 2 son cümle |
+| `2026-12-04-ggi-adr079-ek1.md` ayrıca görüş — §8 hücresi ve ADR-078 eki, ayrı TL sözü, aynı 5a | Adım 5a, Anayasa / ADR etkisi (iki metin harfiyen), Etki haritası; TL "Onayla (Önerilen)" |
+| `2026-12-04-ggi-security-adim4.md` şart 1 — şema kayması, atlanan yerel denetim, teslimden önce tarayıcı denetimi temiz | Adım 4 durum notu, 4b, 4c (üst küme), adım 6 (sunucuda TL, sonuç teslim kaydına) |
+| `2026-12-04-ggi-security-adim4.md` şart 2 — loopback kanıtı, imaj ortamı | Adım 4c (üç `browser_navigate` denemesi, Makefile `docker image inspect`), adım 6 |
+| `2026-12-04-ggi-security-adim4.md` DÜŞÜK — argümanlar şemaya karşı doğrulanmıyor | Plan dışı; "Sonraya" |
+| `2026-12-04-ggi-tarayici-sema.md` — `browser_wait_for` açıklaması, `browser_tabs.isolatedContext`, `browser.py:3` | Adım 4b (açıklama yenilenir, alan açılmaz), 4c (üst küme kuralı); TL "Yeni alanı açma, kontrolü ayarla (Önerilen)" |
+
+### Sonraya (plan dışı)
+
+- `BrowserTools.run` (`backend/modules/harness/services/browser_tools.py`) model argümanlarını bizim şemaya karşı
+  doğrulamadan MCP'ye geçiriyor (security DÜŞÜK). agent-engineer için ayrı soru: şemada olmayan anahtarları reddetmek.
+- §8 hücrelerinden sürüm numarasının kaldırılması (her yükseltmede anayasa değişikliği gerekmesin): denetmenin ayrı
+  TL sorusu, maliyetiyle (ADR-102 madde 5).
+
 ### Sürüm geçmişi
 
 - Sürüm 1 (2026-12-04): ilk taslak.
 - Sürüm 2 (2026-12-04): denetmen şartları (C): apt deseni `Check-Valid-Until=false` ile ve gerekçesi; tarayıcı
   imajında derleme içi güncelleme yok; `APT_SNAPSHOT`; ADR-079 ek 1 taslağı ve 5a → 5b sırası.
+- Sürüm 3 (2026-12-04): (C) tarayıcı şeması ve denetimi: adım 4b (wait_for açıklaması, `isolatedContext` açılmaz,
+  `browser.py:3`), 4c (üst küme kuralı, loopback denemeleri, imaj ortamı denetimi); adım 6 teslim öncesi sunucu
+  denetimi; ADR-079 ek 1 düzeltmeleri (45 gün, daraltma zorunlu, reddedilenler, security danışması); 5a paketine §8
+  hücresi ve ADR-078 ek 1. Adım 4 kodu (f9361eff) değişmez.
