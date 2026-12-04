@@ -3,6 +3,8 @@ listeleri ADR-103 madde 3 ile harfiyen aynı. Gerçek ağaçta `--collect-only` 
 import importlib.util
 import re
 
+import yaml
+
 from hisar_core.config import INFRA_DIR
 
 ROOT = INFRA_DIR.parent
@@ -52,6 +54,17 @@ def test_last_part_ignores_every_other_part_path():
     assert others and all(f"--ignore={path}" in out for path in others)
     assert len(out) == 1 + len(others)
     assert ci_parts.args(1) == list(ci_parts.PARTS[1])
+
+
+def test_ci_backend_matrix_matches_parts():
+    """Yeniden dengelemede parça eklenir ya da çıkarılır da ci.yml matrix'i güncellenmezse kırmızı."""
+    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    assert ci["jobs"]["backend"]["strategy"]["matrix"]["part"] == sorted(ci_parts.PARTS)
+
+
+def test_scope_git_error_is_full_run():
+    """Depoda olmayan SHA'lar: `git diff` hata verir, tam koşu (ADR-103 madde 3)."""
+    assert ci_parts.scope("0" * 40, "f" * 40) == "docs_only=false"
 
 
 def _adr103_lists() -> dict[str, list[str]]:
