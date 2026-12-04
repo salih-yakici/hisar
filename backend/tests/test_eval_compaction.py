@@ -100,6 +100,14 @@ def test_recall_score_correct_and_fabricated_are_separate():
     assert [r["wrong"] for r in compaction.wrong_untrapped(rows)] == [False, False, True]
 
 
+def test_summary_tokens_is_mean_and_max_over_runs_with_a_stored_summary():
+    """Özet uzunluğu sütunu (BGD adım 9): karakter / ürünün CHARS_PER_TOKEN'ı; özeti olmayan koşu (0) hesaba girmez."""
+    per = compaction.patterns.CHARS_PER_TOKEN
+    rows = [{"summary_chars": 300}, {"summary_chars": 0}, {"summary_chars": 600}]
+    assert compaction.summary_tokens(rows) == f"{(300 + 600) / 2 / per:.0f} / {600 / per:.0f}"
+    assert compaction.summary_tokens([{"summary_chars": 0}]) == compaction.summary_tokens([]) == "—"
+
+
 def test_prefix_ratio_counts_shared_start_of_tools_and_messages():
     a = {"tools": [TOOL], "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u"}]}
     b = {**a, "messages": [*a["messages"], {"role": "assistant", "content": "c"}]}
