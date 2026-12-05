@@ -5229,3 +5229,54 @@ gerçek karardır.
 - Sonraki üç planda hat sonu, teslim ya da CI'da madde 4 yüzünden plan dışında kalan bir sözleşme ya da kalıcı ad
   kırığı çıkarsa madde 4 geri alınır.
 - Üç planın sonunda TL ölçümleri değerlendirir: sürüm, tur, soru ve uygulama kararı sayısı.
+
+## ADR-103 — CI kapsamı: parçalı tam takım, belge PR'ında belge testleri (CIH, 2026-12-04)
+
+**Durum:** kabul (TL 2026-12-04: "Evet, atlansın (Önerilen)" / "Actions'ın kendi iş koşulu (Önerilen)" / "Evet, iki
+parça (Önerilen)"; sürüm 3: "Devam, sürüm 3 (Önerilen)"). Plan `docs/planlar/CIH.md` sürüm 3 @ `09dd385a`; tasarım ve
+anayasa incelemesi `docs/denetim/2026-12-04-cih-tasarim-3.md`.
+
+**Bağlam.** CI 7 dk 20 sn sürüyordu (koşu 47291474255); backend testleri tek süreçte 7 dk 1 sn, ön yüz 3 dk 57 sn.
+Yalnızca plan ya da kayıt değişen PR da aynı süreyi bekliyordu.
+
+**Karar.**
+1. Backend takımı GitHub Actions matrix ile üç parçada koşar; parçalar `.github/scripts/ci_parts.py` › `PARTS`'ta
+   dizin listesiyle, son parça "geri kalan her şey"dir (`--ignore=`). `backend-check` işi her koşuda parçaların
+   `--collect-only` kimliklerinin birleşiminin aynı commit'in tam listesine eşit, kesişimin boş olduğunu denetler.
+2. Ön yüz testleri vitest'in kendi `--shard` seçeneğiyle iki parçada; tür denetimi, lint, biçim ve üretilen tip
+   denetimi ayrı işte.
+3. Yalnızca belge değişen PR'da ağır işler (backend parçaları, `backend-check`, ön yüz, servisler, altyapı) atlanır;
+   kapı kaydı, güvenlik taraması ve belge testleri koşar. Fark `git diff --name-only BASE...HEAD` (birleşme tabanı);
+   boş fark ya da hata tam koşudur. `main`'e her push tam takımdır.
+   - Belge: `docs/**`, `.claude/**`, `CLAUDE.md`, `README.md`.
+   - Belge sayılmayan: `docs/03-api-sozlesmesi.md`, `docs/demo/**` (testlerce okunur).
+   - Belge testleri: `backend/tests/test_agent_docs.py`, `backend/tests/test_modules.py`,
+     `backend/tests/test_update_plan.py`, `backend/tests/test_tl_approval_check.py`, `backend/tests/test_ci_parts.py`
+     (ADR-103 metnini okuyan eşitlik testi; bu listeyi değiştiren belge PR'ında da koşar),
+     `backend/tests/test_english_code.py` (.claude altındaki dosya adlarını denetler; ek 1).
+
+   Bu listeler `ci_parts.py`'de harfiyen aynıdır (`backend/tests/test_ci_parts.py` eşitlik testi); değiştirmek
+   anayasa değişikliğidir (`PARTS` hariç).
+4. Atlama Actions'ın iş koşuluyla (`needs` + `if`); atlanan iş "Success" raporlar. Her zaman koşan "CI sonucu" işi
+   bütün işlerin sonucunu toplar; zorunlu kontrol açılırsa yalnızca ona bağlanır.
+
+**ADR-101 / ADR-102 ile ilişki.** "Kaçan tüketiciyi CI tam takımı yakalar" gerekçesi (ADR-101 › Reddedilenler,
+ADR-102 › Gerekçe) kod değişen her PR'da ve `main` push'unda geçerli kalır: kod değişen PR hiçbir testi atlamaz.
+
+**Reddedilenler.**
+- İş akışı düzeyi `paths-ignore`: kapı kaydını da atlatır; zorunlu kontrol açılırsa belge PR'ı beklemede kalır.
+- `dorny/paths-filter`: yığında yok (§8), yerleşik iş koşulu aynı işi görür.
+- pytest-xdist: yığında yok; oturum fikstürlerini (Postgres, DBOS) işçi başına ayırmak ister.
+- pytest-split: yığında yok; dizin listesi ve `--collect-only` denetimi yeterli.
+- Yalnızca bölme (atlama yok): belge PR'ı ≈ 3 dk beklerdi; TL atlamayı seçti.
+
+**Geri dönüş koşulu.** Belge listesi dışında bir belgeyi okuyan test `main` push'unda kırılırsa belge tanımı ya da
+belge testi listesi anayasa değişikliğiyle güncellenir; aynı durum tekrarlarsa belge atlaması kaldırılır (madde 3).
+
+**Ek 1 (2026-12-04, CIH sürüm 4; TL: "Evet, listeye ekle (Önerilen)").** Madde 3 belge testleri listesine
+`backend/tests/test_english_code.py` eklendi. Test `.claude` altındaki izlenen dosya adlarını denetler
+(`test_file_names_are_english`); plan onu "belge okumuyor" diye listeden çıkarmıştı ve belge PR'ında `.claude`'a
+eklenen Türkçe adlı dosya ancak `main` push'unda kırmızı verirdi (hat sonu incelemesi, ORTA). `ci_parts.py` ›
+`DOCS_TESTS` aynı değişiklikle güncellendi; eşitlik testi değişmedi. Aynı incelemeyle `test_ci_parts.py`, `ci.yml`
+backend matrix `part:` listesinin `sorted(PARTS)`'a eşit olduğunu da denetler (yeniden dengelemede parça sessizce
+düşmez).

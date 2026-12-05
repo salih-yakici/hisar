@@ -663,9 +663,11 @@ katman testleri `tests/db`, `tests/live`, `tests/conformance`. Düzeni mimari te
 | Bir ad taşındı, yeniden adlandırıldı, silindi ya da imzası / davranışı değişti (sözleşme dışında da) | ilk satır + etki haritasındaki (§10) ve uygulamada bulunan (ADR-102 madde 2 A: uygulama kararı, `Tüketici:` satırı) her tüketicinin testleri (tüketici test dosyasıysa kendisi); tür denetimi (`tests/test_type_checking.py`, ön yüzde `tsc -b`) yalnızca taşıma, yeniden adlandırma, silme ve imza değişikliğinde |
 | `hisar_core`, göç altyapısı, bağlama | tam takım |
 
-CI her zaman tam takımı koşar; kural, geliştirirken ve değişikliği doğrularken neyin yeterli olduğunu tanımlar. Tam
-takım yeşilken bir modül değişikliği başka bir modülün testini kırıyorsa bu bir sınır hatasıdır ve kök nedeni sınırda
-aranır.
+CI kod değişen her PR'da ve `main`'e her push'ta tam takımı koşar; yalnızca belge değişen PR'da belge testlerini ve kapı
+kaydını koşar (belge tanımı ve belge testleri ADR-103 madde 3). `.github/scripts/ci_parts.py`'deki belge tanımını ya da
+belge testi listesini değiştirmek anayasa değişikliğidir (`PARTS` hariç: eksiksizliğini `check` denetler); kural,
+geliştirirken ve değişikliği doğrularken neyin yeterli olduğunu tanımlar. Tam takım yeşilken bir modül değişikliği başka
+bir modülün testini kırıyorsa bu bir sınır hatasıdır ve kök nedeni sınırda aranır.
 
 ---
 

@@ -1,4 +1,6 @@
-# Her push ve PR'da: backend testleri (geçici Postgres, testcontainers), ön yüz denetimleri, altyapı yapılandırması.
+# Kod değişen her PR'da ve main'e her push'ta tam takım: backend testleri üç parçada (geçici Postgres, testcontainers),
+# ön yüz denetimleri ve testleri (iki parça), altyapı yapılandırması. Yalnızca belge değişen PR'da ağır işler atlanır,
+# belge testleri + kapı kaydı + güvenlik taraması koşar (ADR-103; kapsam ve parçalar .github/scripts/ci_parts.py).
 # Canlı yığın testleri (make test-live) ve E2E burada KOŞMAZ: Ollama + tam yığın ister; uygulama sunucusunda gece.
 # Eylemler commit SHA'sıyla sabitli (tedarik zinciri); yükseltirken etiketi yorumda güncelle.
 name: CI
@@ -30,10 +32,40 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
 
+  # Belge PR'ı mı (ADR-103 madde 3): fark birleşme tabanıyla; boş fark ya da hata tam koşu; push her zaman tam koşu
+  scope:
+    name: Kapsam
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: scope
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            python3 .github/scripts/ci_parts.py scope "$BASE" "$HEAD" >> "$GITHUB_OUTPUT"
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+
+  # Backend takımı üç parçada (ADR-103 madde 1); parçaların eksiksizliğini backend-check denetler
   backend:
-    name: Backend testleri
+    name: Backend testleri (${{ matrix.part }}/3)
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: backend
@@ -54,16 +86,69 @@ jobs:
           cache: npm
           cache-dependency-path: tools/pyright/package-lock.json
       - run: npm ci --prefix ../tools/pyright --no-audit --no-fund
+      # Mimari, OpenAPI anlık görüntüsü, ters vekil izin listesi, models.toml üretilmiş dosyalar dahil;
+      # canlı testler pyproject'te hariç (-m 'not live'). Parçanın yolları ci_parts.py › PARTS
+      - name: pytest (parça)
+        run: |
+          ARGS=$(python3 ../.github/scripts/ci_parts.py args "$PART")
+          uv run --frozen pytest -q $ARGS
+        env:
+          PART: ${{ matrix.part }}
+
+  # Ruff ve parça denetimi: üç parçanın --collect-only birleşimi aynı commit'in tam listesine eşit, kesişim boş
+  backend-check:
+    name: Backend denetimi (ruff, parçalar)
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
       # Kapsam backend, evals ve infra (DZ2 yığın 19; voice-agent kendi adımında, pyproject extend-exclude); kod
       # standardı tabanı satırdaki noqa'da, tests/test_ruff_baseline.py sayar (ADR-094)
       - name: Kod denetimi (ruff)
         run: uv run --frozen ruff check . && uv run --frozen ruff check --config pyproject.toml ../evals ../infra
-      # Mimari, OpenAPI anlık görüntüsü, ters vekil izin listesi, models.toml üretilmiş dosyalar dahil;
-      # canlı testler pyproject'te hariç (-m 'not live')
-      - run: uv run --frozen pytest -q
+      - name: Parçalar eksiksiz ve ayrık (ADR-103 madde 1)
+        run: python3 ../.github/scripts/ci_parts.py check
+
+  # Yalnızca belge değişen PR'da (ADR-103 madde 3): belge testleri
+  docs:
+    name: Belge testleri
+    needs: scope
+    if: needs.scope.outputs.docs_only == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0    # tests/test_update_plan.py (ADR-096)
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - name: pytest (belge testleri, ci_parts.py › DOCS_TESTS)
+        run: |
+          DOCS=$(python3 ../.github/scripts/ci_parts.py docs-tests)
+          uv run --frozen pytest -q $DOCS
 
   services:
     name: Ayrı servisler (voice-agent, watermark)
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -108,6 +193,8 @@ jobs:
 
   frontend:
     name: Ön yüz denetimleri
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -128,10 +215,37 @@ jobs:
       - run: npx tsc -b --noEmit
       - run: npm run lint
       - run: npx prettier --check src e2e
-      - run: npx vitest run
+
+  # Ön yüz testleri vitest'in kendi --shard seçeneğiyle iki parçada (ADR-103 madde 2)
+  frontend-test:
+    name: Ön yüz testleri (${{ matrix.shard }}/2)
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx vitest run $SHARD
+        env:
+          SHARD: --shard=${{ matrix.shard }}/2
 
   infra:
     name: Altyapı yapılandırması
+    needs: scope
+    if: needs.scope.outputs.docs_only != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
@@ -152,3 +266,18 @@ jobs:
           run="docker compose --env-file .env.example -f compose.yml --profile monitoring run --rm --no-deps --entrypoint promtool prometheus"
           $run check rules /etc/prometheus/rules/services.yml /etc/prometheus/rules/infrastructure.yml /etc/prometheus/rules/gpu.yml
           $run test rules /etc/prometheus/tests/rules_test.yml
+
+  # Tek sonuç (ADR-103 madde 4): her zaman koşar; failure ya da cancelled varsa kırmızı, skipped geçer. Zorunlu
+  # kontrol açılırsa yalnızca bu işe bağlanır.
+  result:
+    name: CI sonucu
+    needs: [approval, scope, backend, backend-check, docs, services, security, frontend, frontend-test, infra]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
