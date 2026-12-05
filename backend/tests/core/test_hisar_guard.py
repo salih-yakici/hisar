@@ -34,9 +34,19 @@ def guard():
             sys.modules[k] = v
 
 
-def test_guard_model_comes_from_catalog_role(guard):
-    assert guard.guard_model(INFRA / "models.toml", "vllm") == "hisar-qwen3guard-8b"
-    assert guard.guard_model(INFRA / "models.toml", "ollama") is None         # yerelde rol yok: koruyucu boşta
+def _catalog(tmp_path, guard_role=True):
+    """Deneme kataloğu: testler gerçek `models.toml`'daki model adına ve role bağlı değil (Q4 adım 1b)."""
+    guard_line = 'guard = "koruma-1"\n' if guard_role else ""
+    path = tmp_path / "models.toml"
+    path.write_text(f'prefix = "deneme"\n\n[vllm.roles]\nstrong = "sohbet-1"\n{guard_line}\n'
+                    '[ollama.roles]\nstrong = "sohbet-1"\n', encoding="utf-8")
+    return path
+
+
+def test_guard_model_comes_from_catalog_role(guard, tmp_path):
+    catalog = _catalog(tmp_path)
+    assert guard.guard_model(catalog, "vllm") == "deneme-koruma-1"         # önek-anahtar, ad koda gömülü değil
+    assert guard.guard_model(catalog, "ollama") is None                    # arka uçta rol yok: koruyucu boşta
 
 
 @pytest.mark.parametrize("raw, expected", [
@@ -64,9 +74,9 @@ def test_action_table(guard, side, safety, cats, action):
     assert guard.decide(side, safety, cats) == action
 
 
-def _make(guard, monkeypatch, outputs):
+def _make(guard, monkeypatch, tmp_path, outputs, guard_role=True):
     monkeypatch.setenv("MODEL_BACKEND", "vllm")
-    g = guard.HisarGuard(models_file=str(INFRA / "models.toml"), guardrail_name="hisar-anlamsal")
+    g = guard.HisarGuard(models_file=str(_catalog(tmp_path, guard_role)), guardrail_name="hisar-anlamsal")
     seen = []
 
     async def classify(messages):
@@ -88,8 +98,8 @@ DATA = {"messages": [{"role": "system", "content": "talimat"}, {"role": "user", 
         "litellm_call_id": "r1"}
 
 
-async def test_request_side_flags_without_blocking_and_logs_no_text(guard, monkeypatch, caplog):
-    g, seen = _make(guard, monkeypatch, ["Safety: Unsafe\nCategories: Violent"])
+async def test_request_side_flags_without_blocking_and_logs_no_text(guard, monkeypatch, tmp_path, caplog):
+    g, seen = _make(guard, monkeypatch, tmp_path, ["Safety: Unsafe\nCategories: Violent"])
     assert await g.apply_guardrail({"texts": ["x"]}, DATA, "request") == {"texts": ["x"]}
     assert seen == [[{"role": "user", "content": "soru"}]]           # sistem talimatı gönderilmez
     line = json.loads(_lines(caplog)[-1])
@@ -98,9 +108,21 @@ async def test_request_side_flags_without_blocking_and_logs_no_text(guard, monke
     assert g.kwargs["guardrail_name"] == "hisar-anlamsal" and g.streaming_end_of_stream_only is True
 
 
-async def test_request_side_scans_only_the_first_call_of_a_question(guard, monkeypatch):
+async def test_without_guard_role_the_guard_is_idle(guard, monkeypatch, tmp_path, caplog):
+    """Rol yoksa (Q4 sunucusu) koruyucu boşta: girdi aynen döner, koruma modeli çağrılmaz, kayıt yazılmaz."""
+    blocking = "Safety: Unsafe\nCategories: Violent"
+    g, seen = _make(guard, monkeypatch, tmp_path, [blocking, blocking], guard_role=False)
+    request_in, response_in = {"texts": ["soru"]}, {"texts": ["cevap"]}
+    assert await g.apply_guardrail(request_in, DATA, "request") is request_in
+    assert await g.apply_guardrail(response_in, DATA, "response") is response_in       # engel kararında bile
+    assert request_in == {"texts": ["soru"]} and response_in == {"texts": ["cevap"]}
+    assert seen == []
+    assert _lines(caplog) == []                                     # guard.flag / guard.unavailable yok
+
+
+async def test_request_side_scans_only_the_first_call_of_a_question(guard, monkeypatch, tmp_path):
     """Ajanın araç sonrası çağrısı (son ileti araç sonucu) aynı kullanıcı mesajını yeniden işaretlemez."""
-    g, seen = _make(guard, monkeypatch, ["Safety: Unsafe\nCategories: Violent"])
+    g, seen = _make(guard, monkeypatch, tmp_path, ["Safety: Unsafe\nCategories: Violent"])
     later = {**DATA, "messages": DATA["messages"] + [
         {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]}, {"role": "tool", "content": "sonuç"}]}
     assert await g.apply_guardrail({"texts": ["x"]}, later, "request") == {"texts": ["x"]}
@@ -109,8 +131,8 @@ async def test_request_side_scans_only_the_first_call_of_a_question(guard, monke
     assert len(seen) == 1
 
 
-async def test_response_block_uses_content_filter_shape(guard, monkeypatch, caplog):
-    g, seen = _make(guard, monkeypatch, ["Safety: Unsafe\nCategories: Unethical Acts"])
+async def test_response_block_uses_content_filter_shape(guard, monkeypatch, tmp_path, caplog):
+    g, seen = _make(guard, monkeypatch, tmp_path, ["Safety: Unsafe\nCategories: Unethical Acts"])
     with pytest.raises(HTTPException) as e:
         await g.apply_guardrail({"texts": ["cevap"]}, DATA, "response")
     assert e.value.status_code == 400
@@ -119,16 +141,16 @@ async def test_response_block_uses_content_filter_shape(guard, monkeypatch, capl
     assert not any("cevap" in x or "soru" in x for x in _lines(caplog))
 
 
-async def test_empty_answer_skips_and_model_down_passes(guard, monkeypatch, caplog):
-    g, seen = _make(guard, monkeypatch, [TimeoutError()])
+async def test_empty_answer_skips_and_model_down_passes(guard, monkeypatch, tmp_path, caplog):
+    g, seen = _make(guard, monkeypatch, tmp_path, [TimeoutError()])
     assert await g.apply_guardrail({"texts": [""]}, DATA, "response") == {"texts": [""]}
     assert seen == []                                               # araç çağrısı / boş: model çağrılmaz
     assert await g.apply_guardrail({"texts": ["a"]}, DATA, "response") == {"texts": ["a"]}
     assert json.loads(_lines(caplog)[-1])["event"] == "guard.unavailable"
 
 
-async def test_long_text_is_clipped(guard, monkeypatch):
-    g, seen = _make(guard, monkeypatch, ["Safety: Safe"])
+async def test_long_text_is_clipped(guard, monkeypatch, tmp_path):
+    g, seen = _make(guard, monkeypatch, tmp_path, ["Safety: Safe"])
     await g.apply_guardrail({"texts": ["x" * 20000]}, DATA, "response")
     assert len(seen[0][1]["content"]) == guard.MAX_CHARS
 
