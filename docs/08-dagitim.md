@@ -52,21 +52,21 @@ elle, resmî depolardan indirilir.
 
 | Servis | Ağırlık (Hugging Face) | Ad (API, LiteLLM, vLLM) | Rol | Port | Pay |
 |---|---|---|---|---|---|
-| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | strong, medium, judge | 8001 | 0,66 |
+| vllm-qwen4-35b-a3b | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0, ~40 GB; Q4 denemesi, kendi vLLM imajı) | `hisar-qwen4-35b-a3b` | strong, medium, judge | 8001 | 0,71 |
 | vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `hisar-bge-m3` | embedding | 8003 | 0,04 |
-| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
-| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | guard | 8005 | 0,17 |
+| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 |
 
-Toplam pay 0,91 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
+Koruma modeli (`guard` rolü, 8005) deneme süresince kapalı (Q4; geri açma: `guard` rolü). Ses modelleri
+(whisper 0,03, voxcpm2 0,11; ADR-088) ile toplam pay 0,92 (≤ 0,92).
+İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
 
 **1. Ağırlıklar** (GPU sunucusunda, `/data/models` ayrı bölümde):
 ```bash
 pip install -U "huggingface_hub[cli]"
 cd /data/models
-hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8
+hf download Qwen/Qwen4-35B-A3B-FP8    --local-dir Qwen4-35B-A3B-FP8 --revision 4d35041fcd017a5608bd83bb65388757919d029c
 hf download BAAI/bge-m3               --local-dir bge-m3 --exclude "onnx/*" "colbert*" "sparse*"
 hf download Qwen/Qwen3-Reranker-0.6B  --local-dir Qwen3-Reranker-0.6B
-hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B
 ```
 bge-m3 yalnızca `pytorch_model.bin` (pickle) yayınlıyor: bir kez safetensors'a çevir, `.bin`'i sil
 (vLLM önce safetensors'u yükler; pickle yüklemesi kod çalıştırma riski taşır):
