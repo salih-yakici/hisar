@@ -989,8 +989,11 @@ gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12
 - Geri açma koşulu: (a) deneme retle biterse sunucu main'e döner, koruma kendiliğinden açılır; (b) kabulde koruma,
   Qwen4 ile birlikte sığdığı ölçülen bir payla ya da daha küçük bir koruma modeli ölçülünce ayrı işle geri açılır
   (geri açma ölçüm ister); açılana kadar bu ek geçerlidir.
-- Geri açma yolu: `guard` rolü ve `qwen3guard-8b` model bloğu (main geçmişinde), `make models` + `make gpu-up` +
-  LiteLLM yeniden başlatma.
+- Geri açma yolu: `guard` rolü ve `qwen3guard-8b` model bloğu (main geçmişinde), ardından `infra/models.toml`
+  başlığındaki değişiklik akışının tamamı: `make models` → GPU sunucusunda `make gpu-up` → `make up-app` →
+  `make models-sync` (LiteLLM model listesi veritabanında; koşulmazsa koruyucu modele ulaşamaz, her istekte
+  `guard.unavailable` ile geçirir) ve LiteLLM'in yeniden başlaması. Uygulama sunucusunda bu akışı
+  `infra/host/update.sh --full` yapar.
 
 ---
 
