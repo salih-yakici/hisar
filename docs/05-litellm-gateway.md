@@ -23,7 +23,8 @@ Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-
 
 Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B (strong ve medium aynı model) ve bge-m3 → `hisar-qwen2.5-14b`, `hisar-bge-m3`.
 Sunucu (`vllm`): tek H200 — `hisar-qwen4-35b-a3b` (strong, medium, judge; Q4 denemesi, kendi vLLM imajıyla),
-`hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`; koruma modeli (`guard` rolü) bu kurulumda kapalı (Q4). LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
+`hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`; koruma modeli (`guard` rolü) bu kurulumda kapalı (Q4). LiteLLM GPU
+sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
 
 **Ses (ADR-088):** `hisar-whisper-large-v3-turbo` (`stt`, mod `audio_transcription`, `hosted_vllm`) ve
 `hisar-voxcpm2` (`tts`, mod `audio_speech`, OpenAI uyumlu yol; vLLM-Omni). Fiyat tek birim: STT `price_in` 1 dakika →
@@ -71,9 +72,12 @@ satırı (kurum, taraf, kategori, istek kimliği). Küfür / hakaret ve talimat 
 **Q4 denemesi (2026-12-05):** `models.toml`'da `guard` rolü yok; koruyucu kaydı geçitte kalır ama boşta çalışır
 (`hisar_guard.py`: rol yoksa girdiyi aynen döner). Bu sürede cevapta tehdit / nefret / ayrımcılık engeli, `guard.flag`
 işaret kaydı ve `guard.unavailable` logu yok; Koruma ekranındaki anlamsal koruma kutusu gizlenir
-(`/auth/me` `features.semantic_guard = false`). Kurum koruma kuralları (KR) sürer. Geri açma yalnızca yapılandırma:
-`guard` rolü ve model bloğu (main geçmişinde) geri eklenir, ardından `make models`, `make gpu-up`, LiteLLM yeniden
-başlatılır; Qwen4 ile birlikte gereken pay ölçüm ister (ADR-025).
+(`/auth/me` `features.semantic_guard = false`). Kurum koruma kuralları (KR) sürer. Geri açma yalnızca yapılandırma
+(ADR-025 › Ek (Q4)): `guard` rolü ve `qwen3guard-8b` model bloğu (main geçmişinde) geri eklenir, ardından
+`models.toml` değişiklik akışının tamamı: `make models` → GPU sunucusunda `make gpu-up` → `make up-app` →
+`make models-sync` (koşulmazsa koruyucu modele ulaşamaz, her istekte `guard.unavailable` ile geçirir) ve LiteLLM'in
+yeniden başlaması; uygulama sunucusunda bu akışı `infra/host/update.sh --full` yapar. Qwen4 ile birlikte gereken pay
+ölçüm ister.
 
 ## Sanal anahtar yönetimi
 
