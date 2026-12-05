@@ -976,6 +976,22 @@ ekranı sonraki iş. Ollama'da `guard` rolü yok (sohbet ucu şablonu bozuyor): 
 **Geri dönüş koşulu.** Seçilen model kabul ölçütünü sağlamazsa koruma modeli yalnızca talimat saldırısı ve
 cevap tarafında çalışır, kullanıcı mesajı yalnızca işaret için arka planda sınıflandırılır.
 
+**Ek (Q4, 2026-12-05): deneme süresince pasif.** Ana modelin Qwen4-35B-A3B-FP8 ile denenmesi için GPU payı
+gerekiyor; anlamsal koruyucu (b') deneme süresince pasiftir (TL kararı 2026-12-05, plan `docs/planlar/Q4.md`).
+- `guard` rolü katalogda (`infra/models.toml`) yok; `hisar_guard.py` rol yokken girdiyi aynen döner, sınıflandırıcıyı
+  çağırmaz (tasarlanmış yol, `test_without_guard_role_the_guard_is_idle`); Koruma ekranındaki "Anlamsal koruma açık"
+  kutusu gizlenir (`/auth/me` `semantic_guard=false`).
+- Kapalıyken cevapta tehdit / nefret / ayrımcılık engeli ve `guard.flag` işareti yoktur; `guard.unavailable` ve
+  `GuardModelUnavailable` alarmı da üretilmez (security kaydı `docs/denetim/2026-12-05-q4-security.md`, veto yok).
+- Kurum koruma kuralları (ADR-019, KR) sürer: TCKN / IBAN maskeleme, kelime ve desen engeli rol kullanmaz.
+- Reddedilenler: koruma modelini açık tutan seçenekler — Qwen3Guard-Gen-4B 0,10 payla (yukarıdaki "Açık" maddesi) ve
+  Qwen4 0,61; Qwen4 0,56 ile Qwen3Guard-Gen-8B. İkisi de Qwen4'ün payını ölçülmemiş bir sınıra indirir.
+- Geri açma koşulu: (a) deneme retle biterse sunucu main'e döner, koruma kendiliğinden açılır; (b) kabulde koruma,
+  Qwen4 ile birlikte sığdığı ölçülen bir payla ya da daha küçük bir koruma modeli ölçülünce ayrı işle geri açılır
+  (geri açma ölçüm ister); açılana kadar bu ek geçerlidir.
+- Geri açma yolu: `guard` rolü ve `qwen3guard-8b` model bloğu (main geçmişinde), `make models` + `make gpu-up` +
+  LiteLLM yeniden başlatma.
+
 ---
 
 ## ADR-026 — GPU sunucusu modelleri: tek H200, Qwen3.8-27B + bge-m3 + Qwen3-Reranker + Qwen3Guard, `bp-` adları
