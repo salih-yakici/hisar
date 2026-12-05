@@ -44,6 +44,7 @@ from modules.harness.services.run_layers import (
 from modules.harness.services.run_result import add_usage, trace_event
 from modules.harness.services.run_resume import sealed_thread
 from modules.harness.services.subtask_tool import SubTaskTool
+from modules.harness.services.token_budget import ResultClearing
 from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
 from modules.harness.services.tool_results import ToolResultStore
@@ -87,14 +88,18 @@ class RunGraph:
                                                                  execute_tool(r.toolbox, name, confirmed=True)))
         # Bağlam özeti (AM2): bütçe aşılmadan önce eski kısım özetlenir (portal konuşmasında geçmiş eşiğiyle)
         summary, threshold = await summary_layer(r.model, self._limits, tenant, r.room,
-                                                 r.history_cap if r.summarize_history else None)
+                                                 r.history_cap if r.summarize_history else None,
+                                                 keep_pct=assistant.context_keep_pct)
         # Toplu kesme (BG): kademe özetin etkin eşiğinden; özet yoksa kademe yok (sığacak kadar)
         step = r.room - threshold if summary else 0
         pages = await page_cleanup(self._limits, tenant, tools) if r.browser is not None else None
         # Kayıpsız araç çıktısı (BG): okuma aracı varsa özetin sileceği çıktıların kopyası, özetten önce
         store = [ToolResultStore()] if READ_TOOL_RESULT in tools else []
+        # Önce kayıpsız temizleme, sonra özet (BGD sürüm 5): kopya varken, özetin eşiğinde, kalan kısmına kadar
+        clearing = [ResultClearing(threshold, int(summary.keep[1]))] if store and summary else []
         agent = build_agent(r.model, list(tools.values()), r.system_prompt, [
-            middleware, *store, *([summary] if summary else []), context_budget(r.room, r.measured, pages, step),
+            middleware, *store, *clearing, *([summary] if summary else []),
+            context_budget(r.room, r.measured, pages, step),
             *plan_layer(enabled=r.plan_on),
             *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)

@@ -8,7 +8,7 @@ import yaml
 from pydantic import Field
 
 from apps.shared.api.schemas import OutModel
-from modules.studio.contract import DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
+from modules.studio.contract import CONTEXT_KEEP_PCT_RANGE, DEFAULT_RETRIEVAL_MODE, FieldType, RetrievalMode, Template
 from modules.studio.domain.template_export import TemplateExport
 from modules.voice.contract import DEFAULT_VOICE
 
@@ -40,6 +40,8 @@ class DefinitionIO(OutModel):
     voice: "VoiceChannelIO | None" = None                         # ses kanalı (SES S6); yoksa kapalı
     retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE        # doküman araması kipi (RM)
     outcome: "OutcomeIO | None" = None                            # görüşme sonucu şeması (ADR-100); yoksa kapalı
+    # Özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (BGD); boş → kurumun ayarı (context_summary_keep_pct)
+    context_keep_pct: int | None = Field(default=None, ge=CONTEXT_KEEP_PCT_RANGE[0], le=CONTEXT_KEEP_PCT_RANGE[1])
 
 
 class VoiceChannelIO(OutModel):

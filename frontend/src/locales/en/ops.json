@@ -140,7 +140,7 @@
   "Koşu başına araç çağrısı (0 = sınırsız)": "Tool calls per run (0 = unlimited)",
   "Koşuda aynı aracın çağrısı (0 = sınırsız)": "Calls to the same tool per run (0 = unlimited)",
   "Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)": "Summary trigger: % of context budget (0 = off)",
-  "Özetten sonra kalan son ileti": "Recent messages kept after summary",
+  "Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi": "Kept verbatim after summary: % of summary trigger",
   "Özetin en çok uzunluğu": "Maximum summary length",
   "Bellek açık (1/0)": "Memory enabled (1/0)",
   "Kullanıcı ya da asistan başına not": "Notes per user or assistant",

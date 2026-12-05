@@ -250,11 +250,13 @@ def _cleaned(result: list[BaseMessage], last: AIMessage | None, problem: str | N
 @dataclass
 class BudgetEdit:
     """Bağlam bütçesi (ADR-032) çerçevenin `ContextEditingMiddleware`'i içinde (`ContextEdit`, H20 adım 4): bütçe
-    aşılırsa en eski araç çıktıları (sonuncusu hariç) başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result`
-    ile okunur), **sığana kadar** ya da `step` verilmişse kademe katı kadar (toplu kesme, BG: kesilen küme yalnızca
-    kademe aşılınca değişir, önek önbelleği korunur); yine sığmazsa `context_too_long`. Hazır `ClearToolUsesEdit`
-    `clear_at_least` yalnızca alt sınırdır, bütçeyi tutturmaz; bu düzenleme ikisini de tutar. `on_measure`: modele
-    giden konuşmanın tahmini (token)."""
+    aşılırsa en eski araç çıktıları başvurulu yer tutucuya (BG; tamamı durumda, `read_tool_result` ile okunur),
+    **sığana kadar** ya da `step` verilmişse kademe katı kadar (toplu kesme, BG: kesilen küme yalnızca kademe aşılınca
+    değişir, önek önbelleği korunur). Son tur (son `AIMessage`'tan sonraki araç iletileri) sığıyorsa korunur;
+    sığmıyorsa en son araç iletisi hariç ondan da bütçeye sığana kadar kesilir (BGD sürüm 2); yine sığmazsa
+    `context_too_long`.
+    Hazır `ClearToolUsesEdit` `clear_at_least` yalnızca alt sınırdır, bütçeyi tutturmaz; bu düzenleme ikisini de tutar.
+    `on_measure`: modele giden konuşmanın tahmini (token)."""
     room: int
     on_measure: Callable[[int], None] = lambda used: None
     step: int = 0

@@ -17,7 +17,9 @@ Kullanıcı tarafı — portal (asistan ekranları), değerlendirme kurulumu ve 
 Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
 - `Definition.retrieval_mode` ve `RetrievalMode` değerleri (`auto`, `routed`, `always`); anahtar yokken ve saklı değer
   bilinmeyenken `ALWAYS` (bugünkü davranış, K4); `search_documents` araçsız doğrulanmış tanımda varsayılan
-  (`ALWAYS`); açık `routed` / `auto` kaydedilip okunduğunda aynen döner.
+  (`ALWAYS`); açık `routed` / `auto` kaydedilip okunduğunda aynen döner;
+- `Definition.context_keep_pct` (BGD, özetten sonra aynen kalan kısım): boş → `None` (kurumun ayarı), kaydedilen
+  değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez.
 """
 from uuid import uuid4
 
@@ -25,7 +27,13 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
-from modules.studio.contract import AssistantDefinitions, AssistantLevels, Definition, RetrievalMode
+from modules.studio.contract import (
+    CONTEXT_KEEP_PCT_RANGE,
+    AssistantDefinitions,
+    AssistantLevels,
+    Definition,
+    RetrievalMode,
+)
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.services.definitions import AssistantDefinitionsService
 from tests.contracts.studio.support import made
@@ -168,3 +176,24 @@ async def test_retrieval_mode_for_harness(scope):
         u = await svc.update(owner, a.id, a.name, None, no_search, [])
         assert u.definition.retrieval_mode is RetrievalMode.ALWAYS
         assert (await svc.get(owner, a.id)).definition.retrieval_mode is RetrievalMode.ALWAYS
+
+
+async def test_context_keep_pct_for_harness(scope):
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1)
+    owner = scope.actor()
+    low, high = CONTEXT_KEEP_PCT_RANGE
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        assert (await svc.get(owner, a.id)).definition.context_keep_pct is None            # kurumun ayarı
+        kept = Definition("strong", "Ara ve cevapla.", ("search_documents",), context_keep_pct=high)
+        await svc.update(owner, a.id, a.name, None, kept, [])
+        assert (await svc.get(owner, a.id)).definition.context_keep_pct == high
+        too_low = Definition("strong", "Ara ve cevapla.", ("search_documents",), context_keep_pct=low - 1)
+        with pytest.raises(AppError) as e:
+            await svc.update(owner, a.id, a.name, None, too_low, [])
+        assert _code(e) == ("validation_error", 422)
+        assert (await svc.get(owner, a.id)).definition.context_keep_pct == high
+        cleared = Definition("strong", "Ara ve cevapla.", ("search_documents",))
+        await svc.update(owner, a.id, a.name, None, cleared, [])
+        assert (await svc.get(owner, a.id)).definition.context_keep_pct is None

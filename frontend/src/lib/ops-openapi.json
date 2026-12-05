@@ -230,6 +230,19 @@
             "title": "Code Network",
             "type": "boolean"
           },
+          "context_keep_pct": {
+            "anyOf": [
+              {
+                "maximum": 60.0,
+                "minimum": 10.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Keep Pct"
+          },
           "delegates": {
             "items": {
               "$ref": "#/components/schemas/DelegateIO"

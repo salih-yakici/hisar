@@ -22,7 +22,7 @@ const LIMIT_LABELS = {
   memory_min_score_pct: { label: k("Bellek benzerlik eşiği (%)"), unit: "count" },
   memory_retention_days: { label: k("Notun saklama süresi"), unit: "days" },
   context_summary_trigger_pct: { label: k("Özet eşiği: bağlam bütçesinin yüzdesi (0 = kapalı)"), unit: "count" },
-  context_summary_keep: { label: k("Özetten sonra kalan son ileti"), unit: "count" },
+  context_summary_keep_pct: { label: k("Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi"), unit: "count" },
   context_summary_tokens: { label: k("Özetin en çok uzunluğu"), unit: "tokens" },
   agent_concurrency: { label: k("Eşzamanlı asistan"), unit: "count" },
   agent_queue_wait_s: { label: k("Sırada bekleme (sohbet)"), unit: "seconds" },

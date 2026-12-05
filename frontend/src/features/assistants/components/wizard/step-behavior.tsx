@@ -11,6 +11,8 @@ import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
+import { KEEP_PCT } from "@/features/assistants/schemas"
+import { optionalNumber } from "@/features/assistants/wizard-values"
 import { StepHead, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -110,6 +112,28 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
               className="w-28 tabular-nums"
               {...aria}
               {...form.register("max_tool_calls", { valueAsNumber: true })}
+            />
+          )}
+        </FormField>
+        <FormField
+          id="wz-keep"
+          label={t("Özetten sonra aynen kalan kısım (%)")}
+          error={errors.context_keep_pct?.message}
+          help={t(
+            "Uzun konuşmada eski kısım özetlenir; özet eşiğinin bu yüzdesi kadar son kısım aynen kalır. Boşsa kurumun ayarı."
+          )}
+        >
+          {(aria) => (
+            <Input
+              id="wz-keep"
+              type="number"
+              inputMode="numeric"
+              min={KEEP_PCT.min}
+              max={KEEP_PCT.max}
+              placeholder={t("Kurum ayarı")}
+              className="w-28 tabular-nums"
+              {...aria}
+              {...form.register("context_keep_pct", { setValueAs: optionalNumber })}
             />
           )}
         </FormField>

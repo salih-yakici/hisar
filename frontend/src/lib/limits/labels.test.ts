@@ -57,4 +57,10 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(limitLabel("voice_speaker_check")).toBe("Konuşmacı doğrulama (1 açık, 0 kapalı)")
     expect(formatLimit("voice_speaker_window_ms", 800)).toBe("800")
   })
+
+  it("özetten sonra kalan kısmın panel adı ve birimi var; eski anahtarın etiketi yok (BGD)", () => {
+    expect(limitLabel("context_summary_keep_pct")).toBe("Özetten sonra aynen kalan kısım: özet eşiğinin yüzdesi")
+    expect(formatLimit("context_summary_keep_pct", 40)).toBe("40")
+    expect(limitLabel("context_summary_keep")).toBe("context_summary_keep")
+  })
 })

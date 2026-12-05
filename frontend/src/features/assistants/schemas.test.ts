@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
-import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeForm } from "./schemas"
+import { KEEP_PCT, OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeForm, wizardSchema } from "./schemas"
+import { optionalNumber } from "./wizard-values"
 import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {
@@ -34,6 +37,7 @@ describe("adım adım form", () => {
       model: "strong",
       temperature: 0.2,
       max_tool_calls: 8,
+      context_keep_pct: null,
       output_format: "markdown",
       system_prompt: "x",
       mcp: [],
@@ -70,6 +74,38 @@ describe("adım adım form", () => {
     })
     expect(r.success).toBe(false)
     expect(r.error?.issues.map((i) => i.path[0])).toEqual(["name"])
+  })
+})
+
+/** Üretilen portal şeması (`npm run gen:api`): backend `DefinitionIO.context_keep_pct` aralığı buradan okunur. */
+type Bounds = { minimum?: number; maximum?: number }
+const openapi = JSON.parse(readFileSync(join(import.meta.dirname, "../../lib/openapi.json"), "utf8")) as {
+  components: { schemas: Record<string, { properties?: Record<string, { anyOf?: Bounds[] }> }> }
+}
+
+describe("özetten sonra aynen kalan kısım (BGD)", () => {
+  const keep = wizardSchema.shape.context_keep_pct
+
+  it("aralık backend şemasıyla aynı (openapi.json; kayma yok)", () => {
+    const [range] = openapi.components.schemas.DefinitionIO.properties?.context_keep_pct.anyOf ?? []
+    expect({ min: range.minimum, max: range.maximum }).toEqual(KEEP_PCT)
+  })
+
+  it("boş kutu null (kurum ayarı); sınırlar dahil tam sayı geçer, dışı ve kesirli reddedilir", () => {
+    expect(optionalNumber("")).toBeNull()
+    expect(optionalNumber("  ")).toBeNull()
+    expect(optionalNumber(" 40 ")).toBe(40)
+    expect(keep.parse(null)).toBeNull()
+    expect(keep.parse(KEEP_PCT.min)).toBe(KEEP_PCT.min)
+    expect(keep.parse(KEEP_PCT.max)).toBe(KEEP_PCT.max)
+    for (const bad of [KEEP_PCT.min - 1, KEEP_PCT.max + 1, 25.5, Number.NaN])
+      expect(keep.safeParse(bad).success, String(bad)).toBe(false)
+    expect(keep.safeParse(KEEP_PCT.max + 1).error?.issues[0].message).toBe("10 ile 60 arasında bir sayı yaz.")
+  })
+
+  it("alan Davranış adımında", async () => {
+    const { WIZARD_STEPS } = await import("./schemas")
+    expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).toContain("context_keep_pct")
   })
 })
 

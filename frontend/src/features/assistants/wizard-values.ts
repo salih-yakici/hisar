@@ -16,10 +16,17 @@ export const BLANK: Partial<WizardValues> = {
   model: "strong",
   temperature: 0.2,
   max_tool_calls: 8,
+  context_keep_pct: null,
   output_format: "markdown",
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
 }
+/** Sayı kutusunun metni → form değeri: boş = null (kurum ayarı), değilse sayı (aralığı şema denetler). */
+export const optionalNumber = (raw: unknown): number | null => {
+  const text = String(raw ?? "").trim()
+  return text === "" ? null : Number(text)
+}
+
 type OutcomeIO = NonNullable<Definition["outcome"]>
 type OutcomeFieldIO = NonNullable<OutcomeIO["fields"]>[number]
 
@@ -142,6 +149,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     model: d.model,
     temperature: d.temperature ?? 0.2,
     max_tool_calls: d.max_tool_calls ?? 8,
+    context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
@@ -180,6 +188,7 @@ export function fromAssistant(a: Assistant): WizardValues {
     model: d.model,
     temperature: d.temperature ?? 0.2,
     max_tool_calls: d.max_tool_calls ?? 8,
+    context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
     system_prompt: d.system_prompt,
   }
@@ -187,6 +196,7 @@ export function fromAssistant(a: Assistant): WizardValues {
 export function definitionOf(v: WizardValues): Definition {
   return {
     max_tool_calls: v.max_tool_calls,
+    context_keep_pct: v.context_keep_pct,
     model: v.model,
     system_prompt: v.system_prompt.trim(),
     tools: v.tools,

@@ -5,7 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from hisar_core.errors import AppError
-from modules.studio.contract import SLUG_PATTERN, Definition, Evaluation, RetrievalMode, Template
+from modules.studio.contract import (
+    CONTEXT_KEEP_PCT_RANGE,
+    SLUG_PATTERN,
+    Definition,
+    Evaluation,
+    RetrievalMode,
+    Template,
+)
 
 VERIFIED_MIN_CASES = 40      # docs/07: değerlendirme seti en az 40 senaryo olmadan şablon doğrulanmış sayılmaz
 _RETRIEVAL_MODES = tuple(m.value for m in RetrievalMode)
@@ -19,6 +26,10 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
     # Şablonda yanlış yazılmış kip sessizce varsayılana dönmesin (`from_dict` bunu yalnızca saklı veri için yapar)
     if "retrieval_mode" in raw and raw["retrieval_mode"] not in _RETRIEVAL_MODES:
         raise AppError("template_invalid", 422, f"retrieval_mode: {', '.join(_RETRIEVAL_MODES)}")
+    # Aynı nedenle: tamsayı olmayan kalan kısım (ör. "40%") sessizce kurum ayarına düşmesin; aralık `validated`'da
+    if "context_keep_pct" in raw and type(raw["context_keep_pct"]) is not int:
+        low, high = CONTEXT_KEEP_PCT_RANGE
+        raise AppError("template_invalid", 422, f"context_keep_pct: {low}–{high} arası tamsayı")
     try:
         definition = Definition.from_dict(raw).validated(max_tools, known_skills)
     except AppError as exc:

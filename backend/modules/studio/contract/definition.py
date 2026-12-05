@@ -12,6 +12,8 @@ from uuid import UUID
 from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.json_values import is_object
+from hisar_core.limits import Limit
+from hisar_core.limits.catalog import BOUNDS
 from hisar_core.text import clean_text
 from modules.studio.contract.outcome import OutcomeSchema
 from modules.studio.contract.skills import Skill, select
@@ -41,6 +43,9 @@ TOOL_NAME = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 MCP_SLUG = re.compile(r"[a-z0-9][a-z0-9-]{1,30}[a-z0-9]")
 MAX_DELEGATES = 5                                 # üst sınır; kurumun sınırı `delegates_per_assistant` (ADR-047)
 DELEGATE_WHEN_MAX = 300
+# Özetten sonra aynen kalan kısım (BGD K2): asistanın değeri kurumun `context_summary_keep_pct` ayarının yerine geçer;
+# aralık kurum ayarınınkiyle aynı (tek kaynak `BOUNDS`)
+CONTEXT_KEEP_PCT_RANGE = BOUNDS[Limit.CONTEXT_SUMMARY_KEEP_PCT]
 
 
 class RetrievalMode(StrEnum):
@@ -60,6 +65,11 @@ def _retrieval_mode(value: object) -> RetrievalMode:
     """Saklı değer: bilinmeyen ya da eksik → varsayılan (saklanan veri zaten doğrulanmış; geri alma sonrası okuma
     bozulmasın)."""
     return RetrievalMode(value) if isinstance(value, str) and value in _RETRIEVAL_VALUES else DEFAULT_RETRIEVAL_MODE
+
+
+def _keep_pct(value: object) -> int | None:
+    """Saklı değer: tamsayı değilse (`bool` dahil) kurum ayarı (None); saklanan veri zaten doğrulanmış."""
+    return value if type(value) is int else None
 
 
 @dataclass(frozen=True)
@@ -178,6 +188,8 @@ class Definition:
     retrieval_mode: RetrievalMode = DEFAULT_RETRIEVAL_MODE
     # Görüşme sonucu şeması (ADR-100, GS): None → yok, sözlükte yok (eski tanımların parmak izi değişmesin)
     outcome: OutcomeSchema | None = None
+    # Özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (BGD): None → kurumun ayarı, sözlükte yok (parmak izi)
+    context_keep_pct: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -199,6 +211,8 @@ class Definition:
             d.pop("outcome")
         else:
             d["outcome"] = self.outcome.to_dict()
+        if self.context_keep_pct is None:
+            d.pop("context_keep_pct")
         return d
 
     @classmethod
@@ -221,7 +235,8 @@ class Definition:
                    assistant_memory=bool(d.get("assistant_memory", False)),
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None,
                    retrieval_mode=_retrieval_mode(d.get("retrieval_mode")),
-                   outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None)
+                   outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None,
+                   context_keep_pct=_keep_pct(d.get("context_keep_pct")))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -244,7 +259,19 @@ class Definition:
                           plan_approval=bool(self.plan_approval), user_memory=bool(self.user_memory),
                           assistant_memory=bool(self.assistant_memory),
                           voice=self.voice.validated() if self.voice else None,
-                          retrieval_mode=self._retrieval(tools), outcome=self._outcome())
+                          retrieval_mode=self._retrieval(tools), outcome=self._outcome(),
+                          context_keep_pct=self._keep_pct())
+
+    def _keep_pct(self) -> int | None:
+        """Özetten sonra kalan kısım: boş (kurum ayarı) ya da kurum ayarının aralığında tamsayı; dışı → 422."""
+        value: object = self.context_keep_pct
+        if value is None:
+            return None
+        low, high = CONTEXT_KEEP_PCT_RANGE
+        if type(value) is not int or not low <= value <= high:       # `bool` tamsayı sayılmaz
+            raise AppError("validation_error", 422, f"Özetten sonra kalan kısım {low}–{high} arası tamsayı olmalı",
+                           [{"field": "context_keep_pct", "issue": f"range:{low}-{high}"}])
+        return value
 
     def _outcome(self) -> OutcomeSchema | None:
         """Sonuç şeması: boş ve kapalıysa saklanmaz (None) — parmak izi değişmesin."""

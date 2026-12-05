@@ -33,3 +33,23 @@ describe("fark görünümü › arama kipi (RM)", () => {
     )
   })
 })
+
+describe("fark görünümü › özetten sonra kalan kısım (BGD)", () => {
+  it('boş değer "Kurum ayarı" olarak okunur', () => {
+    const diff: DefinitionDiff = {
+      prompt: null,
+      tools: none,
+      skills: none,
+      mcp: none,
+      auto: none,
+      delegates: none,
+      collections: none,
+      settings: [{ field: "context_keep_pct", from: "", to: "30" }],
+      empty: false,
+    }
+    render(<DiffView diff={diff} />)
+    expect(screen.getByText(/Özetten sonra/).closest("p")).toHaveTextContent(
+      "Özetten sonra aynen kalan kısım (%): Kurum ayarı → 30"
+    )
+  })
+})

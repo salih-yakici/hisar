@@ -142,6 +142,7 @@ function WizardBody({
         model: "strong",
         temperature: 0.2,
         max_tool_calls: 8,
+        context_keep_pct: null,
         output_format: "markdown",
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
