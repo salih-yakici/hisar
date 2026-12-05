@@ -103,10 +103,19 @@ async def test_task_key_budget_uses_litellm_key_limits():
 
 
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
+    """Takım izni yalnızca kurum modelleri. Gerçek katalogda `customer = false` model olmayabilir (Q4: koruma pasif),
+    bu yüzden katalog kopyasına deneme platform modeli eklenir; kurum süzgeci kalkarsa test düşer."""
+    import tomllib
+
     from hisar_core.config import INFRA_DIR
-    from modules.inference.adapters.toml_catalog import load
+    from modules.inference.domain.catalog import parse
     from modules.platform.adapters.litellm_admin import SYSTEM_INGEST_ALIAS
-    cat = load(INFRA_DIR / "models.toml", "vllm")
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    models = raw["vllm"]["models"]
+    models["deneme-platform"] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+                                 "port": max(m["port"] for m in models.values()) + 1}
+    cat = parse(raw, "vllm")
+    platform = cat.models["deneme-platform"].name
     writes: list[tuple[str, dict]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -125,7 +134,8 @@ async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_
         assert await admin.sync_models() == (1, True)                       # yalnızca kurum takımları
         assert writes == [("/team/update", {"team_id": "t1", "models": cat.customer_names()}),
                           ("/key/update", {"key": "h-ingest", "models": [cat.name("embedding")]})]
+        assert platform not in writes[0][1]["models"] and cat.name("strong") in writes[0][1]["models"]
         writes.clear()
         await admin.ensure_team(uuid.uuid4(), "acme")
     assert writes[0][0] == "/team/new" and writes[0][1]["models"] == cat.customer_names()
-    assert cat.name("guard") not in writes[0][1]["models"]
+    assert platform not in writes[0][1]["models"] and cat.name("strong") in writes[0][1]["models"]

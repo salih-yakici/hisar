@@ -6,7 +6,7 @@ bağlanmaz — model değişimi bir yapılandırma satırı olmalı.
 ## Model adları: `infra/models.toml` (ADR-026)
 
 Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen ad önek + model anahtarıdır
-(`hisar-qwen3.8-27b`); portal, müşteri API'si, LiteLLM ve GPU sunucusundaki vLLM aynı adı kullanır.
+(`hisar-qwen4-35b-a3b`); portal, müşteri API'si, LiteLLM ve GPU sunucusundaki vLLM aynı adı kullanır.
 
 | Katman | Nereden |
 |---|---|
@@ -22,8 +22,9 @@ Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-
 `tests/modules/inference/test_models.py` denetler. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
 
 Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B (strong ve medium aynı model) ve bge-m3 → `hisar-qwen2.5-14b`, `hisar-bge-m3`.
-Sunucu (`vllm`): tek H200 — `hisar-qwen3.8-27b` (strong, medium, judge), `hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`,
-`hisar-qwen3guard-8b`. LiteLLM GPU sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
+Sunucu (`vllm`): tek H200 — `hisar-qwen4-35b-a3b` (strong, medium, judge; Q4 denemesi, kendi vLLM imajıyla),
+`hisar-bge-m3`, `hisar-qwen3-reranker-0.6b`; koruma modeli (`guard` rolü) bu kurulumda kapalı (Q4). LiteLLM GPU
+sunucusuna `gpu-server` adıyla ulaşır (`extra_hosts`, `.env` `GPU_HOST_IP`).
 
 **Ses (ADR-088):** `hisar-whisper-large-v3-turbo` (`stt`, mod `audio_transcription`, `hosted_vllm`) ve
 `hisar-voxcpm2` (`tts`, mod `audio_speech`, OpenAI uyumlu yol; vLLM-Omni). Fiyat tek birim: STT `price_in` 1 dakika →
@@ -57,7 +58,7 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 | Koruyucu | Kapsam | Nerede |
 |---|---|---|
 | Kurum içerik filtresi + sağlama (ADR-019, ADR-025 › 1) | Kurumun seçtiği desen, kelime, TCKN / IBAN sağlaması | Kurum başına `hisar-<kurum>` (+`-sagla`), politika takım adına bağlı; uzlaştırıcı (KR) |
-| Anlamsal koruyucu `hisar-anlamsal` (AK, ADR-025 b') | Nefret, tehdit, ayrımcılık, özel nitelikli veri — kullanıcı mesajında işaret, cevapta engel (özel nitelikli işaret) | Tek ortak, `default_on`, yalnızca sunucuda (`config.vllm.yaml`, `hisar_guard.py`); kurum kapatamaz |
+| Anlamsal koruyucu `hisar-anlamsal` (AK, ADR-025 b') | Nefret, tehdit, ayrımcılık, özel nitelikli veri — kullanıcı mesajında işaret, cevapta engel (özel nitelikli işaret) | Tek ortak, `default_on`, yalnızca sunucuda (`config.vllm.yaml`, `hisar_guard.py`); kurum kapatamaz. **Bu kurulumda kapalı** (Q4; geri açma: `guard` rolü) |
 
 Anlamsal koruyucu `guard` rolünü (`models.toml`, konteynere salt okunur bağlı) geçidin kendi yönlendiricisiyle
 anahtarsız çağırır (platform işi; model `customer = false`, harcama yok). Girdi `during_call` (asıl çağrıyla
@@ -67,6 +68,16 @@ yazar, portal yarım cevabı kaldırıp engel iletisini gösterir. Model 3 sn'de
 katmanı sürer), `guard.unavailable` logu ve `GuardModelUnavailable` alarmı. İşaret kaydı metinsiz `guard.flag` log
 satırı (kurum, taraf, kategori, istek kimliği). Küfür / hakaret ve talimat saldırısı bu modelin işi değil
 (ölçüm: `evals/reports/2026-10-16-guard-qwen3guard-8b.md`).
+
+**Q4 denemesi (2026-12-05):** `models.toml`'da `guard` rolü yok; koruyucu kaydı geçitte kalır ama boşta çalışır
+(`hisar_guard.py`: rol yoksa girdiyi aynen döner). Bu sürede cevapta tehdit / nefret / ayrımcılık engeli, `guard.flag`
+işaret kaydı ve `guard.unavailable` logu yok; Koruma ekranındaki anlamsal koruma kutusu gizlenir
+(`/auth/me` `features.semantic_guard = false`). Kurum koruma kuralları (KR) sürer. Geri açma yalnızca yapılandırma
+(ADR-025 › Ek (Q4)): `guard` rolü ve `qwen3guard-8b` model bloğu (main geçmişinde) geri eklenir, ardından
+`models.toml` değişiklik akışının tamamı: `make models` → GPU sunucusunda `make gpu-up` → `make up-app` →
+`make models-sync` (koşulmazsa koruyucu modele ulaşamaz, her istekte `guard.unavailable` ile geçirir) ve LiteLLM'in
+yeniden başlaması; uygulama sunucusunda bu akışı `infra/host/update.sh --full` yapar. Qwen4 ile birlikte gereken pay
+ölçüm ister.
 
 ## Sanal anahtar yönetimi
 

@@ -12,7 +12,7 @@ iş açar. Güvenlik duvarı yapılandırması ağın haritasıdır; burada bina
 ## 0. Önkoşul (sunucu, bir kez)
 - Sunucu güncel (`bash host/update.sh`); **kod çalıştırma ve web tarayıcısı açık** (`SANDBOX_ENABLED=true`,
   `BROWSER_ENABLED=true`; güncellemedeki "Sandbox denetimleri" adımı ikisini de "tamam" demeli).
-- Model sunucu modeli (`strong` → qwen3.8-27b); `make gpu-check` hepsi SAĞLIKLI.
+- Model sunucu modeli (`strong` → qwen4-35b-a3b, Q4 denemesi); `make gpu-check` hepsi SAĞLIKLI.
 - Demo Atlassian (Jira) hesabı ve boş bir proje (ör. `CHG`); kişisel hesap değil.
 
 ## 1. Demo kurumunu kur (~20 dk, portalın gerçek akışıyla)

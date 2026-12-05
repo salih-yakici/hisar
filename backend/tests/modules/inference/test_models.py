@@ -15,6 +15,24 @@ def _entries(raw, backend, prices=None):
     return {e["model_name"]: e for e in deployments(parse(raw, backend), prices)}
 
 RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+STRONG = RAW["vllm"]["roles"]["strong"]          # gerçek katalogdaki anahtar (model değişince test değişmez)
+PLATFORM_TRIAL = "deneme-platform"
+
+
+def _add_platform_model(raw) -> str:
+    """Kopyaya `customer = false` deneme sohbet modeli ekler; gerçek dosya değişmez. Koruma modeli pasifken de
+    (Q4) platform modeli kontrolleri anlamlı kalsın diye: boş port, pay 0 (toplam sınırı aşılmaz)."""
+    models = raw["vllm"]["models"]
+    models[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "port": max(m["port"] for m in models.values()) + 1,
+                              "gpu_share": 0.0, "context": 8192, "args": []}
+    return PLATFORM_TRIAL
+
+
+def _platform_trial():
+    """Gerçek katalog + deneme platform modeli, koruma rolü ona bağlı."""
+    raw = deepcopy(RAW)
+    raw["vllm"]["roles"]["guard"] = _add_platform_model(raw)
+    return raw
 
 
 def test_generated_files_match_models_toml():
@@ -35,8 +53,9 @@ def test_every_name_carries_prefix_and_tenant_roles_are_customer_models(backend)
 
 
 def test_server_platform_models_are_not_customer_models():
+    trial = parse(_platform_trial(), "vllm")
+    assert trial.name("guard") not in trial.customer_names()
     cat = parse(RAW, "vllm")
-    assert cat.name("guard") not in cat.customer_names()
     # Yeniden sıralayıcı kurumun aramasında kurumun anahtarıyla çağrılır (RR K1): takım izninde, fiyatlı
     assert cat.name("reranker") in cat.customer_names()
     assert "input_cost_per_token" in _entries(RAW, "vllm")[cat.name("reranker")]["litellm_params"]
@@ -44,12 +63,23 @@ def test_server_platform_models_are_not_customer_models():
     assert all(f"- {m.name}\n" in compose for m in cat.models.values())        # vLLM aynı adla sunar
 
 
+@pytest.mark.parametrize("raw,at_least", [(_platform_trial(), {f"{RAW['prefix']}-{PLATFORM_TRIAL}"}), (RAW, set())],
+                         ids=["deneme", "gercek"])
+def test_no_platform_model_reaches_tenant_names(raw, at_least):
+    """`customer = false` her model kurum adlarında yok. Gerçek katalogda platform modeli olmayabilir (koruma pasif);
+    anlamlı kontrol deneme kataloğunda, orada küme boş değil."""
+    cat = parse(raw, "vllm")
+    platform = {m.name for m in cat.models.values() if not m.customer}
+    assert at_least <= platform
+    assert platform.isdisjoint(cat.customer_names())
+
+
 def test_prefix_change_renames_every_layer():
     raw = deepcopy(RAW)
     raw["prefix"] = "acme"
     cat = parse(raw, "vllm")
-    assert cat.name("strong") == "acme-qwen3.8-27b"
-    assert "acme-qwen3.8-27b" in _entries(raw, "vllm") and "acme-qwen3.8-27b" in render_gpu_compose(raw)
+    assert cat.name("strong") == f"acme-{STRONG}"
+    assert f"acme-{STRONG}" in _entries(raw, "vllm") and f"acme-{STRONG}" in render_gpu_compose(raw)
     entries = _entries(raw, "vllm")
     assert all(name.startswith("acme-") for name in entries)                   # LiteLLM model adları
     assert all(e["model_info"]["id"] == f"hisar-{n}" for n, e in entries.items())   # dağıtım kimliği öneki ayrı
@@ -59,7 +89,7 @@ def test_prefix_change_renames_every_layer():
 def test_previous_prefix_maps_history_to_current_names():
     cat = parse(deepcopy(RAW), "vllm")
     legacy = cat.legacy_names()
-    assert legacy["bp-qwen3.8-27b"] == "hisar-qwen3.8-27b" and legacy["bp-judge"] == cat.name("judge")
+    assert legacy[f"bp-{STRONG}"] == f"hisar-{STRONG}" and legacy["bp-judge"] == cat.name("judge")
     with pytest.raises(ModelCatalogError, match="previous_prefixes"):
         parse(deepcopy(RAW) | {"previous_prefixes": ["hisar"]}, "vllm")
 
@@ -69,11 +99,11 @@ def test_previous_prefix_maps_history_to_current_names():
     (lambda r: r["vllm"]["roles"].update(strong="yok"), "tanımlı model değil"),
     (lambda r: r["vllm"]["roles"].pop("embedding"), "zorunlu roller eksik"),
     (lambda r: r["vllm"]["roles"].update(strong="bge-m3"), "chat türünde"),
-    (lambda r: r["vllm"]["roles"].update(judge="qwen3guard-8b"), "customer = true"),
+    (lambda r: r["vllm"]["roles"].update(judge=_add_platform_model(r)), "customer = true"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(port=8001), "port"),
-    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].update(gpu_share=0.80), "0.92"),
-    (lambda r: r["vllm"]["aliases"].update(judge="qwen3.8-27b"), "çakışıyor"),
-    (lambda r: r["vllm"]["models"]["qwen3.8-27b"].pop("price_out"), "fiyat ister"),
+    (lambda r: r["vllm"]["models"][STRONG].update(gpu_share=0.80), "0.92"),
+    (lambda r: r["vllm"]["aliases"].update(judge=STRONG), "çakışıyor"),
+    (lambda r: r["vllm"]["models"][STRONG].pop("price_out"), "fiyat ister"),
     (lambda r: r["vllm"]["models"]["bge-m3"].update(price_in=-1), "negatif olmayan"),
     (lambda r: r["pricing"].update(currency="GBP"), "currency"),
     (lambda r: r["vllm"]["aliases"].update(reranker="Rerank"), "geçersiz"),
