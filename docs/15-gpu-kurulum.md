@@ -63,18 +63,15 @@ H200 toplam VRAM: 141 GB
 
 Paylar 2026-11-06'da ölçümle (vLLM açılış logu + nvidia-smi) daraltıldı: ana model 0,66 → 0,56 (864k → ~650k
 token önbellek), koruma 0,17 → 0,15, reranker 0,04 → 0,03; bge-m3 payını kullanmadığı için değişmedi. Kurum trafiği artınca
-Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır. Q4 denemesinde
-ana model (Qwen4) 0,71: koruma modelinin 0,15 payı ana modele geçti, toplam 0,92 aynı.
+Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır.
 
 - vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~135 GB dolu gösterir (ses modelleri dahil) — normal.
 - **Müşteri kapasitesi = ana modelin konuşma önbelleği.** O an cevap üretilen her isteğin bağlamı (soru +
   doküman parçaları + cevap) burada durur, istek bitince boşalır. Müşterinin dokümanları ve sohbet geçmişi
   VRAM'de değil, uygulama sunucusundaki Postgres'tedir.
-- **Q4 denemesi (Qwen4, pay 0,71):** kapasite açılış logundan okunur (Adım 6: "GPU KV cache size", "Maximum
-  concurrency"); dört katmandan yalnızca biri tam dikkat katmanı ve önbelleği NVFP4 olduğu için Qwen 3.8'deki kaba
-  hesap (token başına ~0,25 MB) bu modele uymaz.
-- Kapasite yetmezse: ikinci GPU ya da pay ölçümüyle yeniden dağıtım. NVFP4 açılmazsa `--kv-cache-dtype fp8`'e
-  dönülür (kapasite düşer). Koruma modeli Q4'te kapalı; geri açılırsa Qwen4 ile birlikte pay ölçüm ister (ADR-025).
+- Kaba hesap (ölçülmeden): token başına ~0,25 MB önbellek → ~60 GB ≈ 240 bin token; tipik doküman sorusu
+  6–10 bin token → aynı anda ~25–40 istek (pratikte yüzlerce aktif kullanıcı). Kesin değer Adım 6'da logdan.
+- Kapasite yetmezse: `--kv-cache-dtype fp8` (≈ 2 kat, ölçerek), koruma modelini 4B'ye indirmek, ikinci GPU.
 
 Payların toplamı 0,92'yi geçmez (`models.toml` denetler). Küçükten büyüğe kurulur: bellek sorunu çıkarsa hangi modelde
 olduğu belli olur. **vLLM ayrıca kurulmaz:** her model, sabit sürümlü `vllm/vllm-openai` Docker imajıyla

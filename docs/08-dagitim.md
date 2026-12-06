@@ -97,10 +97,8 @@ Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker
 - `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
-- vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
-  (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
-  akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon 4d35041f;
-  MANIFEST.tsv ile denetlenir)
+- Ana modelde düşünme kipi varsayılan kapalı (`--default-chat-template-kwargs`); araç çağrısı
+  `--tool-call-parser qwen3_coder`, görsel girdi kapalı (`--language-model-only`)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
 
 ## Sanal sunucu yığını
