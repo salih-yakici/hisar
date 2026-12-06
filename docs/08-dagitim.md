@@ -87,8 +87,9 @@ cd infra && cp .env.gpu.example .env.gpu    # HOST_IP, LOKI_PUSH_URL, DCGM_EXPOR
 make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükleme ~10 dk)
 ```
 
-**3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında 8001–8005,
-9100, 9400 yalnızca uygulama sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
+**3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında
+`models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`), 9100, 9400, 12345 yalnızca uygulama
+sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
 
 **4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm` ve `GPU_HOST_IP` (LiteLLM GPU
 sunucusuna `gpu-server` adıyla ulaşır), `make up`, `make models-sync`, sonra `make gpu-check` (LiteLLM
@@ -555,7 +556,7 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
                                                               ├─ hisargiris.bulutpark.cloud  → Keycloak hisar / hisar-ops (admin kapalı)
                                                               └─ hisarops.bulutpark.cloud    → operatör konsolu (parola + TOTP)
                                                               127.0.0.1: Grafana, Prometheus, Langfuse, LiteLLM UI, Keycloak yönetimi
-                                                       ┌──── 8001, 8003–8005 (vLLM), 9100, 9400 (izleme) ────┐
+                                                       ┌────── models.toml portları, 9100, 9400, 12345 ──────┐
                                                        ▼                                                      │
                                           GPU sunucusu 172.16.225.20 ── 3100 (Alloy → Loki) ─────────────────┘
 ```
@@ -563,8 +564,8 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 | Kaynak → hedef | Port | Not |
 |---|---|---|
 | İnternet → WAF/LB → uygulama | 80, 443 | Tek giriş; 80 yalnızca yönlendirme + ACME |
-| Uygulama → GPU | 8001, 8003–8005 | Model istekleri |
-| Uygulama → GPU | 9100, 9400 | Prometheus kazıması |
+| Uygulama → GPU | `models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`) | Model istekleri |
+| Uygulama → GPU | 9100, 9400, 12345 | Prometheus kazıması (`make gpu-targets`) |
 | GPU → uygulama | 3100 | Alloy log gönderimi (`LOKI_BIND`, `.env.gpu` `LOKI_PUSH_URL`) |
 | Yönetim (VPN) → iki sunucu | 22 | SSH; internete kapalı |
 | Uygulama → dışarı | 587 / 465, 443 | SMTP; Let's Encrypt; MCP yalnızca squid izin listesi; yedek kopyası |
@@ -834,8 +835,8 @@ döndür (anahtar sil, istemci sırrı yenile). 1.2c'de bulunan: Traefik JSON'un
 silme isteği verildi (değerler tek kullanımlık ve tüketilmişti).
 
 **Sunucuda ağ (1.9).** GPU sunucusundaki Alloy, sanal sunucudaki Loki'ye özel ağdan iter;
-sanal sunucudaki Prometheus GPU sunucusunun 8001/8003 (vLLM), 9400 (dcgm), 9100 (node)
-portlarını özel ağdan kazır. Loki'nin 3100'ü yalnızca özel ağ arayüzüne açılır, dışarıya asla.
+sanal sunucudaki Prometheus GPU sunucusunun açık model portlarını (vLLM), 9400 (dcgm), 9100 (node) ve 12345
+(Alloy) portlarını özel ağdan kazır; hedef dosyasını `make gpu-targets` `models.toml`'dan üretir. Loki'nin 3100'ü yalnızca özel ağ arayüzüne açılır, dışarıya asla.
 Alarm hattının kendisi (Prometheus/Alertmanager düşerse) için dışarıdan "ölü adam" denetimi
 1.9'da eklenir; yoksa izleme düştüğünde kimse haber almaz.
 

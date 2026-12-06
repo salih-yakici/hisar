@@ -19,7 +19,7 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
                                                 Adım 5  gpu-fetch: ağırlıklar → /data/models
                                                 Adım 6  gpu-models-up: modeller tek tek
                                                 Adım 7  gpu-smoke: her modele gerçek istek
- Adım 8  gpu-tunnel ════ SSH tüneli ══════════▶ 127.0.0.1:8001–8005 (dışarıya kapalı)
+ Adım 8  gpu-tunnel ════ SSH tüneli ══════════▶ 127.0.0.1:<açık model portları> (dışarıya kapalı)
          uygulama GPU modelleriyle + testler
                                                 Adım 10 gpu-report → bana getir
 ```
@@ -315,7 +315,7 @@ VPN açıkken de çalışır: Mac → VPN → SSH. Mac'in interneti olmasa da ye
 cd ~/Documents/hisar/infra
 make gpu-tunnel host=kullanici@SUNUCU
 ```
-GPU'nun 8001–8005 portları Mac'te `127.0.0.1:8001–8005` olur. İkinci terminalde:
+GPU'daki açık modellerin portları (`model_states.py ports served`) Mac'te `127.0.0.1`'de aynı numarayla açılır. İkinci terminalde:
 ```bash
 make gpu-smoke host=127.0.0.1          # Adım 7'nin aynısı, bu kez Mac'ten
 ```
