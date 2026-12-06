@@ -134,7 +134,7 @@ main() {
       if [[ -f "$UNIT" ]]; then systemctl disable hisar-docker-firewall.service >/dev/null; rm -f "$UNIT"; systemctl daemon-reload; fi
       echo "kaldırıldı"
       ;;
-    *) sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '/^# Önce bütün değerler/q; 2,$p' "${BASH_SOURCE[0]}"; exit 2 ;;
   esac
 }
 
