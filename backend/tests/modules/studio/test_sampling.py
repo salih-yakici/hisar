@@ -24,6 +24,14 @@ def _defn(sampling: dict[str, object], model: str = "strong") -> Definition:
     return Definition(model, "Talimat", ("search_documents",), sampling=sampling)  # type: ignore[arg-type]
 
 
+def test_definition_stays_hashable_and_template_update_does_not_share_the_dict():
+    d = _defn({"top_k": 20})
+    assert hash(d) == hash(_defn({"top_k": 40}))                   # alan hash'e girmez, eşitliğe girer
+    assert d != _defn({"top_k": 40})
+    template = parse_template(RAW, max_tools=6, known_skills=set()).definition
+    assert apply_template(d, template, frozenset()).sampling is not d.sampling
+
+
 def test_value_in_schema_is_kept_and_round_trips():
     d = _defn({"top_k": 40.0, "top_p": 0.9}).validated(6, sampling_params=SCHEMA)
     assert d.sampling == {"top_k": 40, "top_p": 0.9} and isinstance(d.sampling["top_k"], int)

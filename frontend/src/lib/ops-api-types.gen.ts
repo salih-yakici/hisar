@@ -1716,6 +1716,13 @@ export interface components {
          * @enum {string}
          */
         RetrievalMode: "auto" | "routed" | "always";
+        /**
+         * SamplingName
+         * @description Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
+         *     models.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı).
+         * @enum {string}
+         */
+        SamplingName: "top_p" | "top_k" | "min_p" | "presence_penalty" | "frequency_penalty" | "repetition_penalty";
         /** SsoConfigOut */
         SsoConfigOut: {
             /** Client Id */
@@ -3176,6 +3183,7 @@ export const opsTemplateRowOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepR
 export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["source"]> = ["builtin", "console"];
 export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
+export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];
 export const ssoConfigOutProviderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["provider"]> = ["entra", "adfs", "google", "okta", "other"];
 export const ssoLabelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoLabel"]> = ["none", "draft", "submitted", "approved", "rejected", "live", "live_pending", "live_draft", "disabled"];

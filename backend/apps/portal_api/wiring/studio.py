@@ -6,6 +6,7 @@ from apps.portal_api.dependencies import get_scope
 from apps.shared.wiring.catalog import assistant_roles, assistant_sampling, get_model_catalog
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
+from modules.inference.contract import ModelCatalog
 from modules.platform.adapters.pg_audit import PgAuditLog
 from modules.studio.adapters.avatar_image import normalize_avatar
 from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
@@ -28,11 +29,13 @@ def get_skills_service(request: Request, scope: PgTenantScope = Depends(get_scop
     return SkillsService(scope, request.app.state.skills)
 
 
-def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope)) -> AssistantDefinitionsService:
-    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
+def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_scope),
+                           catalog: ModelCatalog = Depends(get_model_catalog)) -> AssistantDefinitionsService:
+    """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler. Model kataloğu: seçilebilen roller ve örnekleme
+    şeması (MAY)."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
-                                       assistant_models=assistant_roles(get_model_catalog()),
-                                       assistant_sampling=assistant_sampling(get_model_catalog()),
+                                       assistant_models=assistant_roles(catalog),
+                                       assistant_sampling=assistant_sampling(catalog),
                                        template_max_tools=request.app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
 
 

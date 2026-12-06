@@ -314,7 +314,17 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "number"
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/SamplingName"
                 },
                 "type": "object"
               },
@@ -2462,6 +2472,19 @@
           "always"
         ],
         "title": "RetrievalMode",
+        "type": "string"
+      },
+      "SamplingName": {
+        "description": "Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını\nmodels.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı).",
+        "enum": [
+          "top_p",
+          "top_k",
+          "min_p",
+          "presence_penalty",
+          "frequency_penalty",
+          "repetition_penalty"
+        ],
+        "title": "SamplingName",
         "type": "string"
       },
       "SsoConfigOut": {

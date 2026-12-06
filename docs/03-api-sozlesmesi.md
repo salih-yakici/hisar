@@ -571,7 +571,8 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Slug** addan üretilir, kiracıda benzersiz (`-2`, `-3`), sonradan değişmez: API'de model adı
   `assistant:<slug>` (`model_name`). `document-assistant` ve `taslak` ayrılmıştır.
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
-  aynı. Talimat/araç/model değiştiyse "özel asistan".
+  aynı. Talimat/araç/model değiştiyse "özel asistan". Gelişmiş model ayarı (`sampling`) girilen asistan da "özel"
+  olur (şablon alanı taşımaz; doğrulanmış rozeti düşer).
 - **Tanım** (`definition`): `model` strong|medium (rol saklanır; ekranda rolün modelinin adı, `GET /models`), `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
   ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna

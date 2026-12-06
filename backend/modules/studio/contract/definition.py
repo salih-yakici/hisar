@@ -73,7 +73,7 @@ def _retrieval_mode(value: object) -> RetrievalMode:
 def _sampling(value: object) -> dict[str, float]:
     """Saklı değer: sayı olmayan (`bool` dahil) atlanır; ad ve aralık `validated`'da (MAY)."""
     items = value.items() if is_object(value) else ()
-    return {k: v for k, v in items if not isinstance(v, bool) and isinstance(v, int | float)}
+    return {str(k): v for k, v in items if not isinstance(v, bool) and isinstance(v, int | float)}
 
 
 def _keep_pct(value: object) -> int | None:
@@ -200,7 +200,7 @@ class Definition:
     # Özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (BGD): None → kurumun ayarı, sözlükte yok (parmak izi)
     context_keep_pct: int | None = None
     # Gelişmiş model ayarları (MAY): ad → değer, rolün modelinin şemasından (models.toml); boşken sözlükte yok
-    sampling: Mapping[str, float] = field(default_factory=dict[str, float])
+    sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)   # tanım hash'lenebilir kalır
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
