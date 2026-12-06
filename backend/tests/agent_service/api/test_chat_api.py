@@ -355,12 +355,21 @@ async def test_health(client):
     assert r.json() == {"status": "ok"}
 
 
+def _real_vllm_catalog() -> dict:
+    return tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+
+
+def _strong_model() -> str:
+    """Gerçek kataloğun açık sohbet modeli: anahtar sabit yazılmaz, `strong` rolünden okunur (Q4)."""
+    return _real_vllm_catalog()["vllm"]["roles"]["strong"]
+
+
 def _lifecycle_catalog():
     """Gerçek models.toml (vllm) + beklemedeki ve emekli bloklar (MY K3); `.env`'e yaslanmaz."""
-    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-    models, retired_on = raw["vllm"]["models"], date(2027, 1, 15)
-    models["yedek-27b"] = deepcopy(models["qwen3.8-27b"]) | {"port": 8099, "state": "standby"}
-    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+    raw = _real_vllm_catalog()
+    models, strong, retired_on = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"], date(2027, 1, 15)
+    models["yedek-27b"] = deepcopy(models[strong]) | {"port": 8099, "state": "standby"}
+    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": strong,
                           "retired_on": retired_on}
     models["eski-guard"] = {"state": "retired", "kind": "chat", "customer": False, "retired_on": retired_on}
     return parse(raw, "vllm")
@@ -386,7 +395,7 @@ async def test_retired_customer_model_is_410_with_replacement(lifecycle_client, 
     err = r.json()["error"]
     assert set(err) == {"code", "message", "details", "request_id"}
     assert err["code"] == "model_retired"
-    assert err["details"][0] == {"field": "model", "issue": "hisar-qwen3.8-27b"}
+    assert err["details"][0] == {"field": "model", "issue": f"hisar-{_strong_model()}"}
     assert err["request_id"] == r.headers["x-request-id"]
     assert litellm.calls == [("/key/info", "sk-acme")]
 
