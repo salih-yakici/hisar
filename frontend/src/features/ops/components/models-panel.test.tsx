@@ -48,7 +48,10 @@ const CATALOG = {
   ],
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 describe("konsol Modeller sayfası (MY adım 7)", () => {
   it("yükleniyor: iskelet", async () => {
@@ -80,6 +83,8 @@ describe("konsol Modeller sayfası (MY adım 7)", () => {
   })
 
   it("dolu: üç durum rozet metniyle, emekli satırda yerine geçen ad ve boş pay / bağlam", async () => {
+    // Saatsiz emeklilik tarihi UTC'nin batısında da aynı gün (bir gün önceye kaymaz)
+    vi.stubEnv("TZ", "America/New_York")
     stubApi({ ...OPS_ME, [PAGE]: CATALOG })
     await renderRoute(PAGE, me([]))
     const page = await content()
@@ -99,7 +104,7 @@ describe("konsol Modeller sayfası (MY adım 7)", () => {
     const cells = within(retired).getAllByRole("cell")
     expect(cells[5]).toHaveTextContent("—")
     expect(cells[6]).toHaveTextContent("—")
-    expect(cells[7]).toHaveTextContent("2026")
+    expect(cells[7]).toHaveTextContent("1 Ara 2026")
 
     // Dar ekran kartları aynı satırları taşır (CSS ile seçilir; jsdom ikisini de çizer)
     const cards = within(page.getByRole("list", { name: "Modeller" })).getAllByRole("listitem")

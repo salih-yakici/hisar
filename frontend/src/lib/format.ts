@@ -31,6 +31,10 @@ export const formatDateTime = (v: string | Date | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium", timeStyle: "short" }).format(new Date(v)) : "—"
 export const formatDate = (v: string | Date | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium" }).format(new Date(v)) : "—"
+/** Yalnızca tarih (YYYY-MM-DD, saatsiz takvim günü): yerel gece yarısı olarak okunur (`lib/dates.ts` deseni), UTC'nin
+ * batısında bir gün önceye kaymaz. Zaman damgası için `formatDate`. */
+export const formatCalendarDate = (v: string | null | undefined) =>
+  v ? dateFormat({ dateStyle: "medium" }).format(new Date(`${v}T00:00:00`)) : "—"
 export const formatNumber = (v: number | null | undefined) =>
   v == null ? "—" : numberFormat({ maximumFractionDigits: 0 }).format(v)
 /** Harcama ve bütçe: platform para birimi (bileşenlerde lib/currency useFormatSpend). Küçük tutarlar kuruş altında

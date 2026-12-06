@@ -9,11 +9,11 @@ import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { enumMap } from "@/lib/enum-map"
-import { formatDate, formatNumber, formatPercent } from "@/lib/format"
+import { formatCalendarDate, formatNumber, formatPercent } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { type components, modelStateValues } from "@/lib/ops-api-types.gen"
 import { useOpsModels } from "../hooks"
-import { KIND } from "./prices-panel"
+import { KIND } from "../kinds"
 
 type OpsModel = components["schemas"]["OpsModelOut"]
 
@@ -104,7 +104,7 @@ function Retirement({ model: m }: { model: OpsModel }) {
   if (m.state !== "retired") return <>{dash}</>
   return (
     <div className="flex flex-col gap-0.5">
-      <span>{formatDate(m.retired_on)}</span>
+      <span>{formatCalendarDate(m.retired_on)}</span>
       {m.replacement && (
         <span className="text-xs text-muted-foreground">{t("Yerine: {{name}}", { name: m.replacement })}</span>
       )}
