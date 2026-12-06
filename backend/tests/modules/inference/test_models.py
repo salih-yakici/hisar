@@ -64,7 +64,7 @@ def test_gpu_services_are_unprivileged_and_isolated(raw):
         assert svc["ipc"] == "host" and svc["ulimits"]["memlock"] == -1, m.key
         assert svc["deploy"]["resources"]["reservations"]["devices"] == [gpu], m.key
     assert doc["networks"]["models"]["driver_opts"]["com.docker.network.bridge.name"] == MODELS_BRIDGE
-    assert doc["networks"]["models"].get("enable_ipv6") is not True    # IPv6 kapalı (DÜŞÜK 2)
+    assert doc["networks"]["models"]["enable_ipv6"] is False           # IPv6 açıkça kapalı (daemon varsayılanına karşı)
     assert len(MODELS_BRIDGE) <= 15                    # Linux arayüz adı sınırı
     tools = {k: services[k] for k in ("gpu-test", "model-tools")}
     for name, svc in tools.items():

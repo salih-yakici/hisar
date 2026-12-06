@@ -358,5 +358,6 @@ services:
     - /data/models:/models
 networks:
   models:
+    enable_ipv6: false
     driver_opts:
       com.docker.network.bridge.name: hisar-models

@@ -85,7 +85,9 @@ def render_gpu_compose(raw: dict[str, Any]) -> str:
                           f"# Bellek payı toplamı: {cat.gpu_share_total:.2f}\n")
     # Proje adı compose.gpu.yml ile aynı: yalnızca modeller ya da izlemeyle birlikte açılsa da tek proje
     # Model ağı adı sabit köprü: dışarı çıkış kuralı arayüz adını eşler (Docker iç ağı yayımlanan portu kapatır)
-    networks = {"models": {"driver_opts": {"com.docker.network.bridge.name": MODELS_BRIDGE}}}
+    # IPv6 açıkça kapalı: dışarı çıkış kuralı yalnızca IPv4 (daemon default-network-opts açsa da)
+    networks = {"models": {"enable_ipv6": False,
+                           "driver_opts": {"com.docker.network.bridge.name": MODELS_BRIDGE}}}
     return header + yaml.safe_dump({"name": "hisar-gpu", "services": services, "networks": networks},
                                    allow_unicode=True, sort_keys=False, width=200)
 
