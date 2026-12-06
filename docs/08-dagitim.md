@@ -565,13 +565,17 @@ süzmez: koruma bağlanılan adrestir (özel IP), dış erişim ağ geçidinde k
 | GPU → uygulama | 3100 | Alloy log gönderimi (`LOKI_BIND`, `.env.gpu` `LOKI_PUSH_URL`) |
 | Yönetim (VPN) → iki sunucu | 22 | SSH; internete kapalı |
 | Uygulama → dışarı | 587 / 465, 443 | SMTP; Let's Encrypt; MCP yalnızca squid izin listesi; yedek kopyası |
-| GPU → dışarı | 443 | Yalnızca model indirirken (Hugging Face) |
+| GPU → dışarı | 443 | Yalnızca sunucu, model indirirken (Hugging Face); model konteynerleri sunucu dışına yeni bağlantı açamaz (`hisar-models` köprüsünden dışarı DROP); sunucunun kendisine erişim ufw INPUT kurallarına bağlı |
 
 **Docker portları ve ufw.** Docker yayımladığı portların kuralını ufw'den önce ekler; ufw bunları süzmez. Sunucu içi
 kısıtlar `make host-firewall` (uygulama) ve `make gpu-firewall` (GPU) ile `DOCKER-USER` zincirine yazılır
 (`infra/host/docker-firewall.sh`, açılışta systemd). SSH (22) bu zincirde değildir; kilitlenme riski yok. Ayar ve
 bütün değerler (`.env` / `.env.gpu`, `models.toml` portları) zincire dokunmadan önce okunur; zincir tek
 `iptables-restore --noflush` işlemiyle değişir (ya tamamen ya hiç). Ayar eksikse önceki kurallar kalır, betik durur.
+GPU'da model köprüsünden (`hisar-models`) dışarı yeni bağlantı düşürülür (`-i hisar-models ! -o hisar-models -j DROP`,
+`ESTABLISHED` kuralından sonra): uygulama sunucusundan gelen istekler ve yanıtları geçer, konteyner sunucu dışına
+yeni bağlantı açamaz (sunucunun kendisine erişim ufw INPUT kurallarına bağlı). Kural köprü kurulmadan da geçerlidir;
+sıra `make gpu-firewall` → `make gpu-up`.
 
 **Ağ ekibinden istenecekler.**
 1. DNS A kayıtları: `hisarportal`, `hisarapi`, `hisargiris`, `hisarops` (`.bulutpark.cloud`) → WAF/LB genel IP'si.

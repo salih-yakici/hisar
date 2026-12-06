@@ -9,10 +9,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from hisar_core.config import INFRA_DIR
 
 SCRIPT = INFRA_DIR / "host" / "docker-firewall.sh"
+# model köprüsünün adı üretilen compose'dan (gpu_compose.py MODELS_BRIDGE); betikteki değişmez bununla eşit olmalı
+BRIDGE = yaml.safe_load((INFRA_DIR / "compose.gpu.models.yml").read_text(encoding="utf-8"))[
+    "networks"]["models"]["driver_opts"]["com.docker.network.bridge.name"]
+MODELS_DROP = f"-A HISAR-FW -i {BRIDGE} ! -o {BRIDGE} -j DROP"
 APP_HOST = "10.0.0.10"
 # a açık (state yazılmamış), b açık, c beklemede (portu açık kalır: açılınca güvenlik duvarı turu gerekmez), d emekli
 MODELS = ('[vllm.models."a"]\nport = 8001\n[vllm.models."b"]\nstate = "active"\nport = 8003\n'
@@ -108,10 +113,28 @@ def test_rules_replace_the_chain_in_one_restore(fw, jump, inserted):
         assert rules.index(allow) + 1 == rules.index(drop), port
     assert ("-I DOCKER-USER 1 -j HISAR-FW" in lines) is inserted
     summary = [line[2:] for line in lines if line.startswith("# ")]
-    assert summary == [f"{p} ← {APP_HOST}" for p in ("8001", "8003", "8005", "9100", "9400", "12345")]
+    ports = [f"{p} ← {APP_HOST}" for p in ("8001", "8003", "8005", "9100", "9400", "12345")]
+    assert summary == [f"{BRIDGE} → dışarı yeni bağlantı yok (vLLM, VS)", *ports]
     assert "8009" not in restore                                     # emekli modelin portu kapalı
-    assert [line.strip() for line in out.splitlines() if "←" in line] == summary
+    assert [line.strip() for line in out.splitlines() if "←" in line] == ports
+    assert [line.strip() for line in out.splitlines() if "→ dışarı" in line] == summary[:1]
     assert python_calls == 1                                         # port hesabı tek (chain_rules bir kez)
+
+
+def test_gpu_models_bridge_has_no_new_outbound(fw):
+    """VS: model köprüsünden dışarı yeni bağlantı DROP — yanıtlar geçsin diye ESTABLISHED'dan sonra, kural
+    zincirin sonuna düşmesin diye son RETURN'dan önce; köprü adı compose'daki adla aynı (ad kayarsa kural boşa
+    düşer). Gelen kurallar `-i <dış arayüz>` olduğundan etkilenmez."""
+    run, root = fw
+    _gpu_ready(root)
+    rc, _, restore, out, _ = run("apply gpu")
+    assert rc == 0, out
+    rules = [line for line in restore.splitlines() if line.startswith("-A HISAR-FW")]
+    assert rules.count(MODELS_DROP) == 1, rules
+    established = rules.index("-A HISAR-FW -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN")
+    assert established < rules.index(MODELS_DROP) < len(rules) - 1 and rules[-1] == "-A HISAR-FW -j RETURN"
+    assert [r for r in rules if " -o " in r or f" {BRIDGE} " in r] == [MODELS_DROP]
+    assert re.search(rf"^MODELS_BRIDGE={re.escape(BRIDGE)}(\s|$)", SCRIPT.read_text(encoding="utf-8"), re.M)
 
 
 def test_app_role_rules(fw):
@@ -123,6 +146,7 @@ def test_app_role_rules(fw):
         returns = [line for line in restore.splitlines() if f"--ctorigdstport {port} -j RETURN" in line]
         assert [line.split(" -s ")[1].split()[0] for line in returns] == ["172.16.0.1", "172.16.0.2"], port
         assert f"-A HISAR-FW -i eth0 -p tcp -m conntrack --ctorigdstport {port} -j DROP" in restore
+    assert BRIDGE not in restore and " -o " not in restore             # model köprüsü kuralı yalnızca gpu rolünde
     loki = [line for line in restore.splitlines() if "--ctorigdstport 3100 -j RETURN" in line]
     assert loki == ["-A HISAR-FW -i eth0 -p tcp -s 10.0.0.20 -m conntrack --ctorigdstport 3100 -j RETURN"]
     (root / ".env").write_text("GPU_HOST_IP=10.0.0.20\n")
