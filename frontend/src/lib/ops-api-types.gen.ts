@@ -918,6 +918,10 @@ export interface components {
             planning: boolean;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
+            /** Sampling */
+            sampling?: {
+                [key: string]: number;
+            } | null;
             /** Skills */
             skills?: string[];
             /**

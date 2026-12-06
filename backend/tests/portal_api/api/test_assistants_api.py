@@ -1,5 +1,11 @@
 """HTTP sözleşmesi: katalog ve asistanlar (docs/03 › Asistanlar, 1.6)."""
+import tomllib
+
+from apps.portal_api.wiring import studio as studio_wiring
+from apps.shared.wiring.catalog import get_model_catalog
+from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
+from modules.inference.domain.catalog import parse
 from tests.contracts.platform.fakes import claims
 
 from .conftest import CSRF, sign_in
@@ -109,6 +115,31 @@ async def test_retrieval_mode_saved_returned_and_validated(client, idp, world):
     await _setup(client, idp, world, "rakip")
     r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
     assert (r.status_code, r.json()["error"]["code"]) == (404, "assistant_not_found")
+
+
+async def test_sampling_saved_returned_and_validated_against_model_schema(client, idp, world, monkeypatch):
+    """MAY: `definition.sampling` rolün modelinin şemasıyla (GET /models `sampling`) denetlenir, kaydedilip döner;
+    şemada olmayan ya da aralık dışı değer 422 `sampling.<ad>`; boş gönderilmez (anahtar `{}` döner)."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    for backend in ("ollama", "vllm"):
+        raw[backend]["models"][raw[backend]["roles"]["strong"]]["sampling"] = {
+            "top_k": {"min": 1, "max": 100, "default": 20}}
+    cat = parse(raw, get_model_catalog().backend)
+    monkeypatch.setattr(studio_wiring, "get_model_catalog", lambda: cat)
+    await _setup(client, idp, world)
+    a = await _create(client, [], publish=False)
+    assert a["definition"]["sampling"] == {}
+    d = a["definition"] | {"model": "strong", "sampling": {"top_k": 40}}
+    body = {"name": "x", "definition": d, "collection_ids": []}
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["sampling"] == {"top_k": 40}
+    for bad in ({"top_k": 500}, {"min_p": 0.1}):
+        r = await client.put(f"/assistants/{a['id']}", json=body | {"definition": d | {"sampling": bad}},
+                             headers=CSRF)
+        assert (r.status_code, r.json()["error"]["code"]) == (422, "validation_error")
+        assert r.json()["error"]["details"] == [{"field": f"sampling.{next(iter(bad))}", "issue": "invalid"}]
+    assert (await client.get(f"/assistants/{a['id']}")).json()["definition"]["sampling"] == {"top_k": 40}
 
 
 async def test_prompt_limit_comes_from_tenant_limit_not_a_fixed_cap(client, idp, world):

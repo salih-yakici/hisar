@@ -572,7 +572,7 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   `assistant:<slug>` (`model_name`). `document-assistant` ve `taslak` ayrılmıştır.
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
   aynı. Talimat/araç/model değiştiyse "özel asistan".
-- **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
+- **Tanım** (`definition`): `model` strong|medium (rol saklanır; ekranda rolün modelinin adı, `GET /models`), `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
   ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
   ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
@@ -593,6 +593,13 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
   dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
   şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
+  "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
+  başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
+  alanda kesirli değer `validation_error` (422, `field: sampling.<ad>`); taslak denemesinde yalnızca ad ve geçerli
+  sınır denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez). Şablon YAML'ı ve
+  pazaryeri paketi alanı taşımaz (`template_invalid` / `validation_error`), dışa aktarma yazmaz; şablon güncellemesi
+  asistanın değerini korur. Rolün modeli değişince yeni şemada olmayan değer modele gönderilmez (docs/07).
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).

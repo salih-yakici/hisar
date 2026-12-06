@@ -1,9 +1,10 @@
 """Asistanı katalog şablonu olarak dışa aktarma (SD): tanım → `catalog/<ad>.yaml` sözlüğü. Saf; IO yok.
 
 Kurumun kendi işlemi (owner / admin): kuruma özgü parçalar çıkarılır — koleksiyonlar, bağlantılar (MCP / REST) ve
-yazma ayarları, alt asistanlar, erişim grupları, kurumun kendi skill'leri. Katalog kartından kurulmuş bağlantıların
-yalnızca kart adı önerilir (adres, belirteç, bağlantı adı yok). Kurum adı yazılmaz. Sonuç katalog yükleyicisinin
-kurallarından geçmeli (`catalog_files.load_catalog`): slug, ad / açıklama, tanım doğrulaması.
+yazma ayarları, alt asistanlar, erişim grupları, kurumun kendi skill'leri, gelişmiş model ayarları (MAY; modele bağlı,
+şablon taşımaz). Katalog kartından kurulmuş bağlantıların yalnızca kart adı önerilir (adres, belirteç, bağlantı adı
+yok). Kurum adı yazılmaz. Sonuç katalog yükleyicisinin kurallarından geçmeli (`catalog_files.load_catalog`): slug,
+ad / açıklama, tanım doğrulaması.
 """
 from __future__ import annotations
 

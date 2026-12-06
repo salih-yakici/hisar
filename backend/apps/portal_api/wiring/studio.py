@@ -3,7 +3,7 @@
 from fastapi import Depends, Request
 
 from apps.portal_api.dependencies import get_scope
-from apps.shared.wiring.catalog import assistant_roles, get_model_catalog
+from apps.shared.wiring.catalog import assistant_roles, assistant_sampling, get_model_catalog
 from apps.shared.wiring.transaction import PgTenantScope
 from hisar_core.limits import Limit
 from modules.platform.adapters.pg_audit import PgAuditLog
@@ -32,6 +32,7 @@ def get_assistants_service(request: Request, scope: PgTenantScope = Depends(get_
     """studio (M4): asistan tanımı; yayın ve görünüm ayrı servisler."""
     return AssistantDefinitionsService(scope, request.app.state.catalog, request.app.state.skills,
                                        assistant_models=assistant_roles(get_model_catalog()),
+                                       assistant_sampling=assistant_sampling(get_model_catalog()),
                                        template_max_tools=request.app.state.limit_defaults[Limit.TOOLS_PER_ASSISTANT])
 
 

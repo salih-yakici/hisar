@@ -5211,6 +5211,20 @@
             "$ref": "#/components/schemas/RetrievalMode",
             "default": "always"
           },
+          "sampling": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling"
+          },
           "skills": {
             "items": {
               "type": "string"
