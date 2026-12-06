@@ -1300,6 +1300,9 @@ GET  /ops/prices                         → {currency, models: [{model, kind, a
                                             initial_in, initial_out, last_change|null}]}   (ADR-030 eki)
 GET  /ops/prices/{model}/history         → [{model, price_in, price_out, currency, changed_by, reason, changed_at}]
 PUT  /ops/prices/{model}                 {price_in, price_out (0–1.000.000, 1M token), reason (3–300)} → model
+GET  /ops/models                         → {backend, share_total, models: [{model, key, kind, state, customer, roles[],
+                                            aliases[], gpu_share|null, context|null, replacement|null,
+                                            retired_on|null}]}   (salt okunur, ADR-026 eki)
 GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
 GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
                                             enabled, submitted_by, submitted_at, updated_at}]   (ADR-034)
@@ -1338,6 +1341,11 @@ organization | finance | law | unit | technology | word, updated_by, updated_at}
 (en geç bir dakikada), kurum görmez; kurumun aynı yazılıştaki kaydı ezer. Aynı yazılış (harf duyarsız) bir kez —
 yalnızca ikisi de harf duyarlı ve harfleri farklıysa iki kayıt (`central_term_exists`); en çok 3000 kayıt
 (`lexicon_limit_reached`). Her yazma işlem kaydına (`ops:<e-posta>`).
+
+Modeller (`/ops/models`) `models.toml`'dan okunur, konsoldan yazılmaz: önce açık modeller, sonra beklemedeki
+(`standby`) ve emekli (`retired`) olanlar. `roles` ve `aliases` yalnızca açık modelde dolu; `share_total` yalnızca açık
+modellerin GPU payı toplamıdır (vLLM; ollama'da 0). `gpu_share` ollama'da ve emekli modelde, `context` ses ve emekli
+modelde `null`; `replacement` emekli müşteri modelinde yerine geçen ad.
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
