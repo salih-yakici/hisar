@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest"
 
 import { TENANT_LIMITS_DEFAULT } from "@/lib/tenant-limits/defaults"
 
-import { KEEP_PCT, OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeForm, wizardSchema } from "./schemas"
-import { optionalNumber } from "./wizard-values"
+import { KEEP_PCT, outcomeForm, wizardSchema } from "./schemas"
+import { OUTCOME_FIELD_NEW, OUTCOME_OFF, optionalNumber } from "./wizard-values"
 import { editorSchema, forkSchema, wizardSchemaFor } from "./schemas"
 
 describe("asistan formları", () => {

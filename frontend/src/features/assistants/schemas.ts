@@ -7,7 +7,6 @@ import {
   retrievalModeValues,
 } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
-import { DEFAULT_VOICE } from "@/lib/voice"
 import { limitError, rangeError } from "@/lib/form-errors"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 
@@ -356,40 +355,6 @@ export const WIZARD_STEPS = [
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
-
-/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
-export const VOICE_OFF: WizardValues["voice"] = {
-  enabled: false,
-  voice: DEFAULT_VOICE,
-  greeting: "",
-  interruptions: true,
-  silence_s: 20,
-  max_minutes: 10,
-  handoff: "",
-  filler: true,
-  filler_after_s: 2,
-  silence_check: true,
-  checklist: "",
-}
-
-/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
-export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
-
-/** Yeni alan satırı (tür: metin). */
-export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
-  key: "",
-  type: "text",
-  description: "",
-  min: "",
-  max: "",
-  choices: "",
-  max_length: "",
-  min_days: "",
-  max_days: "",
-  hours_start: "",
-  hours_end: "",
-  currency: "TRY",
-}
 
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
 export function checklistItems(text: string): string[] {

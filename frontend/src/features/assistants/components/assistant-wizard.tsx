@@ -23,8 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { OUTCOME_OFF } from "../schemas"
-import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
@@ -33,7 +32,15 @@ import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
-import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
+import {
+  FIELD_NAMES,
+  BLANK,
+  OUTCOME_OFF,
+  VOICE_OFF,
+  fromTemplate,
+  fromAssistant,
+  definitionOf,
+} from "@/features/assistants/wizard-values"
 import { NEW_ASSISTANT_RETRIEVAL_MODE } from "@/features/assistants/retrieval"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"

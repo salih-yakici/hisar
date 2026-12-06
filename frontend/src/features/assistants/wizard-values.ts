@@ -1,12 +1,48 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
+import { outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
 import type { OutcomeFieldValues, OutcomeValues } from "@/features/assistants/schemas"
-import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
+import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { DEFAULT_VOICE } from "@/lib/voice"
 
 export const FIELD_NAMES = wizardSchema.keyof().options
+
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+export const VOICE_OFF: WizardValues["voice"] = {
+  enabled: false,
+  voice: DEFAULT_VOICE,
+  greeting: "",
+  interruptions: true,
+  silence_s: 20,
+  max_minutes: 10,
+  handoff: "",
+  filler: true,
+  filler_after_s: 2,
+  silence_check: true,
+  checklist: "",
+}
+
+/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
+export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
+
+/** Yeni alan satırı (tür: metin). */
+export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
+  key: "",
+  type: "text",
+  description: "",
+  min: "",
+  max: "",
+  choices: "",
+  max_length: "",
+  min_days: "",
+  max_days: "",
+  hours_start: "",
+  hours_end: "",
+  currency: "TRY",
+}
+
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
 export const BLANK: Partial<WizardValues> = {
   template_slug: "",
