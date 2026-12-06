@@ -2021,8 +2021,8 @@ Uygulama kuralları:
 - `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
   bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
-- Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
-  takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
+- Düz model adı (`hisar-qwen4-35b-a3b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
+  takımı yalnızca müşteriye açık modelleri çağırabilir; müşteriye açık olmayan (`customer = false`) modeller kapalıdır; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
@@ -2034,7 +2034,7 @@ Uygulama kuralları:
   değerlendirme (`eval`) kanalı taslağı çalıştırır.
 
 **Model adı kuralı (MY; ADR-026 eki, ADR-099 ek 1).** Düz model adı `infra/models.toml`'daki modelin dışarıya
-görünen adıdır (önek + anahtar, ör. `hisar-qwen3.8-27b`; docs/05). Katalogdaki her modelin bir durumu vardır; kurum
+görünen adıdır (önek + anahtar, ör. `hisar-qwen4-35b-a3b`; docs/05). Katalogdaki her modelin bir durumu vardır; kurum
 modelinde (`customer = true`) `/v1/chat/completions` düz model çağrısı (akışlı ve akışsız aynı, karar akış açılmadan):
 
 | Durum | Yanıt |
@@ -2423,6 +2423,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | SON sürümü | duygu `olumlu` / `notr` / `olumsuz` | `positive` / `neutral` / `negative` | `GET /v1/audio/batches/{id}` `items[].sentiment`, `GET /v1/audio/batches/{id}/results.csv` `duygu` sütunu | yanıtta hemen (kayıtlı veri göçle çevrildi) |
 | SON sürümü | tını `kadin` / `erkek` | `female` / `male` | `GET /v1/audio/voices` `voices[].gender` | yanıtta hemen |
 | SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
+| Q4 sürümü | `hisar-qwen3.8-27b` açık (geçide gider) | `model_disabled` 503 (beklemede, deneme süresince); yeni açık model `hisar-qwen4-35b-a3b` | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı; geçidin doğrudan uçları (`/v1/completions`: LiteLLM'in 401'i; `/v1/models` listesinde yok) | yanıtta hemen; eşanlamlı yok, eski ad yeni modeli göstermez (ADR-099 ek 1); istemci `hisar-qwen4-35b-a3b`'ye geçer |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
@@ -2435,6 +2436,13 @@ Açık modellerin davranışı değişmez; müşteri modeli olmayan (`customer =
 katalogda olmayan ad bugünkü yoldan geçidin yanıtını alır. Etkilenen istemci, kapalı ya da kaldırılmış modelde 403'e
 göre davranan istemcidir: 503 `model_disabled` model yeniden açılana kadar sürer (istemci başka model seçebilir);
 410 `model_retired` kalıcıdır, `details[0].issue`'daki ada geçilir.
+
+Q4 notları (ADR-025 eki Q4, ADR-099 ek 1): tarih "Q4 sürümü", sunucunun Q4'lü sürümle güncellendiği bakım
+penceresidir. `hisar-qwen3.8-27b` emekli değil, beklemededir: hata kodu ve HTTP durumu MY'deki gibidir, yeni kod yoktur;
+model yeniden açılırsa aynı adla çalışır. Rol adları (`strong`, `medium`, `judge`) değişmez, bağlandıkları model
+`hisar-qwen4-35b-a3b` olur. Yargıç modeli de değiştiği için değerlendirme puanları (asistan değerlendirme koşuları ve
+yargıçlı ölçümler) Q4 öncesi koşularla bire bir karşılaştırılamaz. Koruma modeli de bu sürümde beklemededir
+(müşteriye açık olmayan model; düz model çağrısı bugünkü yoldan geçidin yanıtını alır).
 
 **Model emekliliği (duyuru akışı).** Müşteri modeli şu sırayla emekli edilir:
 1. Bu tabloya duyuru satırı, emeklilik tarihinden önce: Tarih = emeklilik tarihi (`models.toml` `retired_on`);
