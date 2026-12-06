@@ -434,7 +434,8 @@ GPU_COMPOSE = docker compose --env-file .env.gpu -f compose.gpu.yml -f compose.g
 GPU_MODELS = docker compose --env-file .env.gpu -f compose.gpu.models.yml
 # models.toml anahtarı → servis adı (render_gpu_compose ile aynı kural): qwen3.8-27b → vllm-qwen3-8-27b
 gpu_services = $(shell python3 -c "import re,sys; print(' '.join('vllm-'+re.sub(r'[^a-z0-9]+','-',k) for k in sys.argv[1:]))" $(1))
-GPU_PORTS = $(shell python3 -c "import tomllib; print(' '.join(str(m['port']) for m in tomllib.load(open('models.toml','rb'))['vllm']['models'].values()))")
+# Tünel portları: yalnızca açık modeller (gpu/model_states.py; beklemedeki ve emekli model GPU'da çalışmaz)
+GPU_PORTS = $(shell python3 gpu/model_states.py ports served)
 
 # --- GPU kurulumu (docs/15): yerelde paket → sunucuda ön kontrol, indirme, kademeli açılış, duman testi ---
 
@@ -461,7 +462,7 @@ gpu-pull: ## GPU SUNUCUSUNDA: vLLM imajını çek (sabit özet) + kendi imajlar�
 	$(GPU_MODELS) --profile tools run --rm --entrypoint python3 gpu-test -c \
 	  "import torch, vllm; ok=torch.cuda.is_available(); print('vllm', vllm.__version__, '| torch', torch.__version__, '| CUDA', torch.version.cuda, '| GPU erişimi', ok, '|', torch.cuda.get_device_name(0) if ok else '-'); raise SystemExit(0 if ok else 1)"
 
-gpu-fetch: ## GPU SUNUCUSUNDA: ağırlıkları indir, revizyona sabitle (make gpu-fetch [m="bge-m3 ..."])
+gpu-fetch: ## GPU SUNUCUSUNDA: ağırlıkları indir (açık + beklemedeki modeller), revizyona sabitle (make gpu-fetch [m="bge-m3 ..."])
 	@bash gpu/fetch-models.sh $(m)
 
 gpu-models-up: ## GPU SUNUCUSUNDA: yalnızca model servisleri, izleme yok (test aşaması; make gpu-models-up [m="bge-m3"])
@@ -491,13 +492,13 @@ gpu-tunnel: ## YERELDE: GPU portlarını SSH tüneliyle 127.0.0.1'e aç (make gp
 	ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
 	  $(foreach p,$(GPU_PORTS),-L 127.0.0.1:$(p):$(or $(target),127.0.0.1):$(p)) $(host)
 
-gpu-up: ## GPU SUNUCUSUNDA (üretim): model servisleri + izleme (alloy, dcgm, node-exporter); .env.gpu tam dolu
+gpu-up: ## GPU SUNUCUSUNDA (üretim): model servisleri + izleme (alloy, dcgm, node-exporter); dosyadan çıkan (kapatılan) modelin servisi kaldırılır; .env.gpu tam dolu
 	@test -f .env.gpu || { echo "HATA: .env.gpu yok. cp .env.gpu.example .env.gpu ve doldur."; exit 1; }
 	@grep -qE '^DCGM_EXPORTER_TAG=[0-9][A-Za-z0-9._-]*@sha256:[0-9a-f]{64}$$' .env.gpu || { \
 	  echo "HATA: .env.gpu DCGM_EXPORTER_TAG etiket@sha256:özet olmalı (§7.14; .env.gpu.example)"; exit 1; }
 	@for d in $$(grep -oE '/models/[^ ]+$$' compose.gpu.models.yml | grep -v '^/models:' | sed 's#^/models/##'); do \
 	  test -d /data/models/$$d || { echo "HATA: /data/models/$$d yok (docs/15 › Aşama 2)"; exit 1; }; done
-	$(GPU_COMPOSE) up -d
+	$(GPU_COMPOSE) up -d --remove-orphans
 
 gpu-ps: ## GPU SUNUCUSUNDA: servis durumu + bellek kullanımı (payları ölçmek için)
 	$(GPU_MODELS) ps

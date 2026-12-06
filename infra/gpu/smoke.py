@@ -5,7 +5,8 @@
   Yerelden (tünel):   make gpu-smoke host=127.0.0.1      (make gpu-tunnel açıkken)
   Tek model:          make gpu-smoke m=bge-m3
 
-Modeller, adlar, portlar ve roller models.toml'dan; burada model adı yok (ANAYASA §7.5).
+Modeller, adlar, portlar ve roller models.toml'dan; burada model adı yok (ANAYASA §7.5). Yalnızca açık modeller
+(state = "active"; beklemedeki ve emekli model GPU'da çalışmaz — gpu/model_states.py, ADR-026 eki).
 """
 from __future__ import annotations
 
@@ -20,10 +21,12 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from model_states import served  # aynı dizin (betik olarak koşar)
+
 INFRA = Path(__file__).resolve().parent.parent
 RAW = tomllib.loads((INFRA / "models.toml").read_text(encoding="utf-8"))
 PREFIX = RAW["prefix"]
-MODELS = RAW["vllm"]["models"]
+MODELS = served(RAW)
 EMBEDDING_DIMENSIONS = 1024     # pgvector sütunu (models.toml dimensions)
 MIN_WAV_BYTES = 16_000          # birkaç saniyelik ses; daha küçüğü boş sayılır
 ROLE_OF = {key: role for role, key in RAW["vllm"]["roles"].items()}      # son eşleşen rol yeter (görüntü için)

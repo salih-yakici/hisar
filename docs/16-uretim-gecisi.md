@@ -87,8 +87,10 @@ Kodu `update.sh` çeker; önceden `git pull` yapma — plan boş kalır (› Kas
 dokunmaz; koşan `preflight.sh` kurulu sürümdür (yeni sürümün ön kontrol değişikliği sonraki güncellemede etkin olur).
 
 Raporlar: kurulu ve uzaktaki commit, sistem ve araçlar (`uv` dahil), `.env`'de eksik anahtar adları, konteynerler,
-hacimler, gVisor ve k3s, dışa çıkış (443), GPU'daki vLLM sağlık uçları ve yeni sürümün istediği modeller. Eksik
-model varsa önce GPU sunucusunda `make gpu-fetch` + `make gpu-up` (docs/15).
+hacimler, gVisor ve k3s, dışa çıkış (443), GPU'daki açık vLLM modellerinin sağlık uçları ve yeni sürümün istediği
+modeller (`state` satırıyla). Yeni sürümde açılan model varsa önce GPU sunucusunda docs/15 › Yaşam döngüsü › Aç
+(`gpu-fetch`, `gpu-up`, `gpu-ps`, `gpu-smoke`); yalnızca beklemede eklenen model için `make gpu-fetch` yeter. Kapatılan
+modelde sıra tersidir: önce bu yükseltme, sonra GPU'da `make gpu-up`.
 
 **2. Yükseltme:**
 
@@ -119,7 +121,7 @@ compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
 `bao-import`) → (plana göre `up-app` ya da
-portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync`), `guardrails-sync`,
+portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync` + `gpu-targets`), `guardrails-sync`,
 (plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
 
