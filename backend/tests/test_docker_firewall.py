@@ -14,7 +14,9 @@ from hisar_core.config import INFRA_DIR
 
 SCRIPT = INFRA_DIR / "host" / "docker-firewall.sh"
 APP_HOST = "10.0.0.10"
-MODELS = '[vllm.models."a"]\nport = 8001\n[vllm.models."b"]\nport = 8003\n'
+# a açık (state yazılmamış), b açık, c beklemede (portu açık kalır: açılınca güvenlik duvarı turu gerekmez), d emekli
+MODELS = ('[vllm.models."a"]\nport = 8001\n[vllm.models."b"]\nstate = "active"\nport = 8003\n'
+          '[vllm.models."c"]\nstate = "standby"\nport = 8005\n[vllm.models."d"]\nstate = "retired"\nport = 8009\n')
 MUTATING = {"-N", "-F", "-A", "-I", "-D", "-X", "-R", "-E", "-P"}
 FAKES = {
     "iptables": 'echo "iptables $*" >> "$LOG"\n'
@@ -29,7 +31,8 @@ FAKES = {
 def fw(tmp_path):
     """(koşum, kök) — koşum(komut, **ortam) → (çıkış, günlük satırları, restore girdisi, çıktı, python3 çağrıları)."""
     root = tmp_path / "infra"
-    root.mkdir()
+    (root / "gpu").mkdir(parents=True)
+    shutil.copy(INFRA_DIR / "gpu" / "model_states.py", root / "gpu")       # port süzgeci (GPU paketinde de)
     bindir = tmp_path / "bin"
     bindir.mkdir()
     real_python = shutil.which("python3")
@@ -61,10 +64,11 @@ def _mutations(calls: list[str]) -> list[str]:
     return [c for c in calls if c.startswith("iptables-restore") or MUTATING & set(c.split()[1:])]
 
 
-@pytest.mark.parametrize("case", ["gpu_no_app_host", "gpu_no_env", "gpu_broken_models", "gpu_no_models", "app_no_env"])
+@pytest.mark.parametrize("case", ["gpu_no_app_host", "gpu_no_env", "gpu_broken_models", "gpu_no_models",
+                                  "gpu_unknown_state", "app_no_env"])
 def test_missing_setting_changes_nothing(fw, case):
     """Bozuk models.toml şart 2'nin kırmızı örneği: `for` kelime listesinde ikame kalsaydı yalnızca 9100 9400 12345
-    ile iptables-restore çağrılırdı (vLLM portları açık)."""
+    ile iptables-restore çağrılırdı (vLLM portları açık). Bilinmeyen model durumu da açık / kapalı sayılmaz, durur."""
     run, root = fw
     _gpu_ready(root)
     if case == "gpu_no_app_host":
@@ -75,6 +79,8 @@ def test_missing_setting_changes_nothing(fw, case):
         (root / "models.toml").write_text("[vllm.models.\nport = \n")
     elif case == "gpu_no_models":
         (root / "models.toml").unlink()
+    elif case == "gpu_unknown_state":
+        (root / "models.toml").write_text(MODELS + '[vllm.models."e"]\nstate = "maintenance"\nport = 8010\n')
     role = "app" if case.startswith("app") else "gpu"
     rc, calls, restore, out, _ = run(f"apply {role}")
     assert rc != 0 and "zincir değişmedi" in out, out
@@ -96,13 +102,14 @@ def test_rules_replace_the_chain_in_one_restore(fw, jump, inserted):
     rules = [line for line in lines if line.startswith("-A HISAR-FW")]
     assert rules[0] == "-A HISAR-FW -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN"
     assert rules[-1] == "-A HISAR-FW -j RETURN"
-    for port in ("8001", "8003", "9100", "9400", "12345"):
+    for port in ("8001", "8003", "8005", "9100", "9400", "12345"):
         allow = f"-A HISAR-FW -i eth0 -p tcp -s {APP_HOST} -m conntrack --ctorigdstport {port} -j RETURN"
         drop = f"-A HISAR-FW -i eth0 -p tcp -m conntrack --ctorigdstport {port} -j DROP"
         assert rules.index(allow) + 1 == rules.index(drop), port
     assert ("-I DOCKER-USER 1 -j HISAR-FW" in lines) is inserted
     summary = [line[2:] for line in lines if line.startswith("# ")]
-    assert summary == [f"{p} ← {APP_HOST}" for p in ("8001", "8003", "9100", "9400", "12345")]
+    assert summary == [f"{p} ← {APP_HOST}" for p in ("8001", "8003", "8005", "9100", "9400", "12345")]
+    assert "8009" not in restore                                     # emekli modelin portu kapalı
     assert [line.strip() for line in out.splitlines() if "←" in line] == summary
     assert python_calls == 1                                         # port hesabı tek (chain_rules bir kez)
 

@@ -20,8 +20,8 @@ def get_model_catalog() -> ModelCatalog:
 
 
 def usage_model_label(catalog: ModelCatalog):
-    """Bugünkü adlar (modeller + takma adlar) aynen; eski rol adı → rolün güncel adı (ADR-026 öncesi kayıtlar);
-    eski önekli ad → güncel ad (H18: bp → hisar)."""
-    current = {m.name for m in catalog.models.values()} | set(catalog.aliases.values())
+    """Katalogdaki adlar (açık, beklemedeki ve emekli modeller + takma adlar) aynen; eski rol adı → rolün güncel adı
+    (ADR-026 öncesi kayıtlar); eski önekli ad → güncel ad (H18: bp → hisar)."""
+    current = catalog.known_names()
     roles = {role: catalog.name(role) for role in catalog.roles}
     return model_labeler(current, roles, catalog.legacy_names())

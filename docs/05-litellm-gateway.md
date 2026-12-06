@@ -17,8 +17,11 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 | Kurum takımları | Yalnızca `customer = true` modeller (koruma modeli kapalı — geçidin kendi koruyucusu çağırır, AK; yeniden sıralama açık — arama kurumun anahtarıyla yeniden sıralar, RR) |
 
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
-`make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı). Liste fiyatı operatör konsolundan
-(Fiyatlar) değişir, yeniden başlatma gerekmez. Üretilen dosyaların güncelliğini
+`make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
+de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca
+açık (`active`) modeller girer; beklemedeki (`standby`) ve emekli (`retired`) model `models-sync`'te geçitten silinir
+(`removed_stale`), fiyat geçmişi tabloda kalır. Aç / kapa sırası docs/15 › Yaşam döngüsü. Liste fiyatı operatör
+konsolundan (Fiyatlar) değişir, yeniden başlatma gerekmez. Üretilen dosyaların güncelliğini
 `tests/modules/inference/test_models.py` denetler. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
 
 Yerel (`MODEL_BACKEND=ollama`): Qwen 2.5 14B (strong ve medium aynı model) ve bge-m3 → `hisar-qwen2.5-14b`, `hisar-bge-m3`.

@@ -90,8 +90,11 @@ make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükl
 sunucusuna `gpu-server` adıyla ulaşır), `make up`, `make models-sync`, sonra `make gpu-check` (LiteLLM
 üzerinden her modele gerçek istek).
 
-**Model ya da ad değişikliği:** `models.toml` → `make models` → GPU'da `make gpu-up`, uygulamada `make up` →
-`make models-sync`. Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
+**Model ya da ad değişikliği:** `models.toml` → `make models` → GPU'da `make gpu-up`, uygulamada `update.sh`
+(`make models-sync` + `make gpu-targets`). Müşteri API'de adı kullandığı için ad değişikliği önceden duyurulur.
+**Ekle / aç / kapa / emekli** tek `state` satırıdır (`active` | `standby` | `retired`; ADR-026 eki); adımlar
+docs/15 › Yaşam döngüsü. Sıra: açarken önce GPU, sonra uygulama; kapatırken önce uygulama (`update.sh` hedefi
+kaldırır), sonra GPU'da `make gpu-up` (`--remove-orphans`: dosyadan çıkan servis kaldırılır).
 
 Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker
@@ -722,8 +725,10 @@ için `rslave`'i reddeder: Makefile macOS'ta `NODE_EXPORTER_MOUNT_OPTS=ro` verir
 makinesidir); sunucu biçimi değişmez.
 
 **GPU hedefleri:** Prometheus GPU sunucusunu `targets/gpu*.yml`'den kazır. `make gpu-targets` (`make up-mon` de
-çağırır) `.env`'deki `GPU_HOST_IP` ve `models.toml`'daki vLLM portlarından `gpu.local.yml`'i üretir (git'te
-izlenmez; GPU yoksa boş liste). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
+çağırır; model kataloğu değişen her güncellemede `update.sh` da, `models-sync` ile aynı koşulda) `.env`'deki
+`GPU_HOST_IP` ve `models.toml`'daki **açık** vLLM modellerinin portlarından `gpu.local.yml`'i üretir (git'te
+izlenmez; GPU yoksa boş liste). Beklemedeki ya da emekli modelin hedefi yoktur; durum süzgeci GPU betikleriyle ortak
+(`infra/gpu/model_states.py`). GPU sunucusunun güvenlik duvarı bu portları yalnızca uygulama sunucusuna açar.
 Hedefler: vLLM portları, dcgm-exporter (9400), node-exporter (9100) ve GPU'daki Alloy (12345, DZ1 B6; log gönderimi
 durursa `ServiceDown`). Alloy `${HOST_IP}:12345`'te yayımlanır ve uygulama sunucusundaki kalıpla `bash` / `/dev/tcp`
 healthcheck taşır (imajda wget / curl yok). **12345 Alloy'un hata ayıklama arayüzünü de sunar; daraltma yalnızca

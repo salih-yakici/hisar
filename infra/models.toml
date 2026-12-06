@@ -4,13 +4,22 @@
 # dışarıya görünen ad (önek + model anahtarı, ör. "hisar-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
 # GPU sunucusundaki vLLM aynı adı kullanır.
 #
-# Değişiklik akışı (ad, önek ya da model):
-#   1. Bu dosyayı düzenle
-#   2. make models          → compose.gpu.models.yml üretilir (sunucuda GPU tarafında make gpu-up)
-#   3. make up-app          → servisler yeni adları okur
-#   4. make models-sync     → LiteLLM modelleri (veritabanında), kurum takımlarının model izinleri ve sistem
-#                             anahtarları güncellenir
-# Müşteri API'de adı kullandığı için ad değişikliği müşterinin kodunu da değiştirir: önceden duyur.
+# Model yaşam döngüsü (ADR-026 eki; adım adım docs/15 › Yaşam döngüsü). Her modelin bloğunda tek satır:
+#   state = "active"   açık: GPU'da çalışır, pay toplamına girer, geçitte kayıtlı, izlenir (yazılmazsa active)
+#   state = "standby"  beklemede (kapalı / pasif / bakımda): blok tam tanımlı, ağırlık diskte, portu ayrılmış; GPU
+#                      servisi üretilmez, pay toplamına girmez, geçitten ve kurum izinlerinden düşer, izlenmez
+#   state = "retired"  emekli: kalıcı kapalı; retired_on (tarih) ve müşteri modelinde replacement (açık, aynı türde
+#                      model anahtarı) zorunlu; adı kullanım geçmişinde kalır. Blok silinmez, anahtarı yeniden
+#                      kullanılmaz
+# Rol, takma ad ve yedek yalnızca açık modeli gösterir; açık payların toplamı GPU_SHARE_MAX'ı (0,92) geçemez.
+# Her durum değişikliği kısa plan + denetmen + TL onaylı commit'le (K1). Sıra:
+#   Ekle:   yeni blok state = "standby" → make models → GPU'da make gpu-fetch m=<anahtar>
+#   Aç:     state = "active" → make models → GPU'da (ayrı imaj / build varsa make gpu-pull) make gpu-up, make gpu-ps
+#           (bellek), make gpu-smoke m=<anahtar> → uygulamada update.sh (LiteLLM, models-sync, gpu-targets)
+#   Kapa:   state = "standby" (bağlı isteğe bağlı rol satırı silinir) → make models → ÖNCE uygulamada update.sh,
+#           SONRA GPU'da make gpu-up (kapatılan servis kaldırılır; ağırlık diskte kalır)
+#   Emekli: docs/03 duyurusu → tarihte state = "retired", replacement, retired_on → Kapa ile aynı sıra
+# Ad ya da önek değişikliği müşterinin kodunu da değiştirir (müşteri API'de adı kullanır): önceden duyur.
 #
 # `customer = true` → kurum anahtarları çağırabilir (takım izni, fiyatlanır). false → yalnızca platform (koruma)
 # kullanır; kurum takımlarına izin verilmez. Yeniden sıralayıcı kurumun aramasında çağrıldığı için kurum modeli (RR).

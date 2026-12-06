@@ -9,14 +9,16 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
-from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError, ModelKind
+from modules.inference.contract import AUDIO_KINDS, Model, ModelCatalogError, ModelKind, gpu_share_total
 
 VLLM_HOST = "gpu-server"            # uygulama sunucusunda LiteLLM'in extra_hosts adı (GPU_HOST_IP)
 GPU_SHARE_MAX = 0.92                # tek kart: payların toplamı (ADR-026)
 
 
 class Provider(Protocol):
-    def validate(self, models: dict[str, Model]) -> None: ...
+    def validate(self, active: dict[str, Model], standby: dict[str, Model]) -> None:
+        """Açık ve beklemedeki modeller ayrı: kaynak (pay) açıktan; açılışta çakışmasın diye ad ve port ikisinden."""
+        ...
 
     def litellm_params(self, model: Model) -> dict[str, Any]: ...
 
@@ -24,7 +26,8 @@ class Provider(Protocol):
 class Ollama:
     """Yerel geliştirme: host'taki Ollama (`OLLAMA_BASE`)."""
 
-    def validate(self, models: dict[str, Model]) -> None:
+    def validate(self, active: dict[str, Model], standby: dict[str, Model]) -> None:
+        models = active | standby
         audio = [m.key for m in models.values() if m.kind in AUDIO_KINDS]
         if audio:
             raise ModelCatalogError(f"ollama: ses modeli sunulmaz (ADR-088): {', '.join(audio)}")
@@ -45,14 +48,15 @@ class Ollama:
 class Vllm:
     """Sunucu: GPU sunucusundaki vLLM servisleri (her model ayrı port, tek kartta bellek payı)."""
 
-    def validate(self, models: dict[str, Model]) -> None:
+    def validate(self, active: dict[str, Model], standby: dict[str, Model]) -> None:
+        models = active | standby
         ports = [m.spec.get("port") for m in models.values()]
         if len(ports) != len(set(ports)) or not all(isinstance(p, int) for p in ports):
             raise ModelCatalogError("vllm: her modelin ayrı bir port'u olmalı")
         unnamed = [m.key for m in models.values() if m.spec.get("build") and not m.spec.get("image")]
         if unnamed:     # kurulan imaj adsız kalırsa compose her açılışta yeniden kurar, sürüm belirsiz
             raise ModelCatalogError(f"vllm: build verilen modele image (ad:sürüm) gerekli: {', '.join(unnamed)}")
-        share = sum(float(m.spec.get("gpu_share", 0)) for m in models.values())
+        share = gpu_share_total(active.values())      # beklemedeki model belleğe yüklenmez
         if share > GPU_SHARE_MAX:
             raise ModelCatalogError(f"vllm: gpu_share toplamı {share:.2f} > {GPU_SHARE_MAX} (tek kart, ADR-026)")
 

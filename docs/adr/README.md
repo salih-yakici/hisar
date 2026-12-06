@@ -1066,6 +1066,44 @@ istisnası gerekmez); kurum anahtarıyla `/v1/rerank` doğrudan da çağrılabil
 Qwen3-Reranker model kartının talimat biçimi `models.toml`'da (`rerank_query` / `rerank_document`); ham metinle
 sıralama bozuluyor. Ölçüm `evals/reports/2026-10-16-rerank.md` (uzun set MRR 0,66 → 0,86).
 
+**Ek (MY, 2026-12-05): model yaşam döngüsü.** TL: "bizim yeni modeller eklememiz çok esnek olmalı … aç, kapa ekle,
+pasife al bakıma al vs, yönetilmesi lazım. Emekli de edeceğimiz modeller olacak."; plan `docs/planlar/MY.md`
+(sürüm 2, TL: "Onaylıyorum (Önerilen)"; denetmen UYGUN `docs/denetim/2026-12-06-my-tasarim-2.md`).
+1. Her model `state` taşır: `active` | `standby` | `retired`; yazılmazsa `active`.
+2. Çalışan her şey yalnızca açık modellerden üretilir: GPU servisi, geçit kaydı, takım izni, fiyat, izleme hedefi ve
+   pay toplamı (≤ 0,92; tek hesap `gpu_share_total`).
+3. Rol, takma ad ve yedek yalnızca açık modeli gösterir.
+4. Beklemedeki model tam tanımlıdır, ağırlığı diskte kalır, portu ayrılmıştır; açmak tek satırdır.
+5. Emekli model `retired_on` ve (müşteri modelinde) açık, aynı türde `replacement` taşır. Adı kullanım geçmişinde
+   kendi adıyla kalır, fiyat geçmişi tabloda kalır.
+6. Sıra: ekleme = blok (`standby`) + ağırlık indirme; açarken önce GPU (imaj, açılış, bellek ölçümü, duman testi),
+   sonra uygulama; kapatırken önce uygulama, sonra GPU. `make gpu-up` dosyadan çıkan servisi kaldırır; güncelleme
+   betiği model kataloğu değişince izleme hedeflerini yeniden üretir.
+7. Süreç: ekleme, açma, kapatma ve emeklilik — her durum değişikliği — kısa plan, denetmen tasarım kapısı ve TL
+   onaylı commit'le yapılır; kapı muafiyeti yoktur (TL kararı K1, 2026-12-05, "Evet, her seferinde plan").
+
+Gerekçe: bugün katalogdaki her model GPU'da çalışmak zorunda; altı model pay sınırını (0,92) tam dolduruyor ve bir
+modeli kapatmanın tek yolu bloğunu silmek (Q4'te Qwen 3.8 ve koruma modeli böyle silindi; tanım, port ve geçmiş ad
+kayboldu). 6–7 yeni model katalogda dururken GPU'ya ancak sığanlar açık olabilir. Durumun yeri `models.toml`'dur,
+çünkü GPU dosyası Mac'te `make models` ile katalogdan üretilip pakete giriyor ve GPU sunucusu veritabanına erişmiyor;
+adların tek kaynağı da bu dosyadır (§7.5). Üretici bugün de katalogdan yazdığı için açık olmayan bloğu atlamak tek
+kaynakta kalır. Rol ve takma adın yalnızca açık modeli göstermesi, kapatılan modelin asistanları sessizce başka modele
+düşürmesini önler; yanlış satır dağıtımdan önce katalog doğrulamasında hata verir. İki durum yerine üç durum (bakım =
+beklemede) akışı tek tutar.
+
+Reddedilenler:
+- durum Postgres'te (uzaktan GPU yönetimi);
+- Compose profili (iki kaynak);
+- örtük rol düşürme;
+- ayrı `maintenance` durumu (TL K2: "Aynı olsun");
+- durum değişikliği için kapı muafiyeti (TL K1: "Evet, her seferinde plan");
+- izleme hedefini elle yenileme (unutulan adımı alarm yakalamaz).
+
+Geri dönüş koşulu: GPU sunucusu ikinci karta ya da ikinci sunucuya çıkarsa (pay modeli tek kart varsayar) ya da
+durumun uzaktan, konsoldan yazılması gerekirse ek yeniden değerlendirilir (anayasa değişikliği). Geri alma: `state`
+satırları silinirse katalog bugünkü davranışa döner (yazılmayan `active`); beklemedeki / emekli bloklar ancak o
+zaman silinmelidir.
+
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
 Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
 
@@ -5024,6 +5062,34 @@ eşleme; değişmez kayda genel yeniden yazma izni (TL kararı olmadan); her de�
 sürüm başlığı (`Api-Version`) (bugün tek sürüm yaşıyor, istemci sayısı küçük).
 Geri dönüş: dış istemci sözleşmesi (SLA) birden fazla sürümün eşzamanlı yaşamasını isterse sürüm başlığı ya da yol
 sürümü için yeni ADR; eşanlamlı sürenin "bir sürüm" yetmediği bir müşteri kaydı olursa madde 4 süresi ADR ekiyle uzar.
+
+**Ek 1 (MY, 2026-12-05): model kataloğu adları.** Plan `docs/planlar/MY.md` (sürüm 2, TL: "Onaylıyorum (Önerilen)";
+denetmen UYGUN `docs/denetim/2026-12-06-my-tasarim-2.md`); yaşam döngüsü ADR-026 ekinde (MY).
+- Madde 4'ün istekte bir sürüm eşanlamlı kuralı model adlarına uygulanmaz: eski ad başka modeli gösteremez (§7.5).
+- Modelden çıkış emeklilikle olur: docs/03 `### Dış sözleşme değişiklikleri` duyurusu, tarihte `model_retired`
+  410 ve yerine geçen ad `details[0].issue`'da. Beklemedeki müşteri modeli `model_disabled` 503 döner (ADR-095
+  madde 1: kurulumda kapalı). Müşteri modeli olmayan (`customer = false`) model kapalı ya da emekli olsa da
+  geçidin bugünkü yanıtını alır.
+- Geçidin doğrudan uçları geçidin kendi yanıtını verir.
+- Bu ek Q4 planındaki ADR-099 eki taslağının yerine geçer. Q4 sürüm 3 kendi taslağını düşürür ve bu eke başvurur.
+
+Gerekçe: model adı bir yeteneği ve fiyatı adlandırır; eski adın bir sürüm boyunca başka modeli göstermesi
+müşteriye haber vermeden farklı kalite ve fiyat vermek olur, adın tek kaynağı da `models.toml`'dur (§7.5). Eski adın
+eski modeli göstermeye devam etmesi ise GPU'da çalışmayan model için mümkün değildir (pay sınırı). Açık hata ve
+duyuru, müşterinin geçişi kendi zamanında yapmasını sağlar.
+
+Reddedilenler:
+- LiteLLM `model_group_alias` ile eski adı yeni modele yönlendirmek (Q4'te TL reddi; ad `models.toml` dışına
+  yazılır);
+- bir sürüm boyunca eski modeli çalışır tutmak (tek kartta pay sınırı);
+- bugünkü `chat_model_not_allowed` 403 (yanıltıcı: anahtarın izni var, model yok);
+- emekli ad için 404 (yerine geçen ad verilemez, ad hiç yokmuş gibi görünür);
+- beklemedeki model için `model_unavailable` 503 (ADR-095: `_unavailable` = 502, istemci yeniden dener).
+
+Geri dönüş koşulu: geçidin kendisi emekli ya da kapalı ada takım izni denetiminden önce açık hata üretebilir hâle
+gelirse (ör. kimlik doğrulamadan önce çalışan kanca ya da dağıtım tarihine göre ret) agent-service denetimi
+kaldırılır ve geçidin yanıtına geçilir; TL eski adla yönlendirmeyi isterse ek düşer ve ADR-099 madde 4 model
+adlarına da uygulanır (ikisi de anayasa değişikliği).
 
 ## ADR-100 — Görüşme sonucu şeması: seçimli, yayın sürümünde tanım, voice'ta JSONB, içeriksiz webhook ve okuma API'si (GS, 2026-11-27)
 

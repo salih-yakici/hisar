@@ -18,6 +18,7 @@ import {
   PlugIcon,
   SpellCheckIcon,
   TagIcon,
+  CpuIcon,
   SettingsIcon,
   ShieldCheckIcon,
   SparklesIcon,
@@ -65,6 +66,7 @@ export interface NavItem {
     | "/ops/tenants"
     | "/ops/assistant-health"
     | "/ops/prices"
+    | "/ops/models"
     | "/ops/mcp"
     | "/ops/tools"
     | "/ops/templates"
@@ -170,6 +172,7 @@ export const OPS_NAV_GROUPS: NavGroup[] = [
     items: [
       { to: "/ops/templates", label: k("Şablonlar"), icon: LayoutTemplateIcon, catalogEditor: true },
       { to: "/ops/wait-phrases", label: k("Bekleme ifadeleri"), icon: MessageCircleMoreIcon, catalogEditor: true },
+      { to: "/ops/models", label: k("Modeller"), icon: CpuIcon },
       { to: "/ops/prices", label: k("Fiyatlar"), icon: TagIcon },
     ],
   },

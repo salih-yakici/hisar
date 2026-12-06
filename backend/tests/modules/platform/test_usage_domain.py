@@ -1,9 +1,25 @@
+import tomllib
 from datetime import date
 
 import pytest
 
+from apps.shared.wiring.catalog import usage_model_label
+from hisar_core.config import INFRA_DIR
 from hisar_core.errors import AppError
-from modules.platform.contract import DayUsage, Metrics, by_key, by_model, clean_range, fill_days, previous_range, total
+from modules.inference.domain.catalog import parse
+from modules.platform.contract import (
+    OTHER_MODEL,
+    DayUsage,
+    Metrics,
+    by_key,
+    by_model,
+    clean_range,
+    fill_days,
+    model_labeler,
+    previous_range,
+    relabel_models,
+    total,
+)
 
 D1, D3 = date(2026, 10, 1), date(2026, 10, 3)
 
@@ -34,8 +50,6 @@ def test_by_model_and_key_grouping():
 
 def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
     """ADR-026 öncesi LiteLLM kayıtları rol adı taşır (strong, judge…); portal yalnızca güncel hisar- adlarını gösterir."""
-    from modules.platform.contract import OTHER_MODEL, model_labeler, relabel_models
-
     label = model_labeler({"hisar-qwen2.5-14b", "hisar-qwen2.5-7b", "hisar-judge", "hisar-bge-m3"},
                           {"strong": "hisar-qwen2.5-14b", "medium": "hisar-qwen2.5-7b", "judge": "hisar-judge",
                            "embedding": "hisar-bge-m3"})
@@ -49,7 +63,16 @@ def test_legacy_role_names_merge_into_current_names_and_unknown_into_other():
 
 def test_old_prefix_history_merges_into_current_name():
     """H18: önek bp → hisar; LiteLLM geçmişindeki eski adlar güncel ada birleşir."""
-    from modules.platform.contract import model_labeler
     label = model_labeler({"hisar-qwen", "hisar-judge"}, {"strong": "hisar-qwen"}, {"bp-qwen": "hisar-qwen"})
     assert [label(n) for n in ("hisar-qwen", "bp-qwen", "strong", "bp-yok", "")] == [
         "hisar-qwen", "hisar-qwen", "hisar-qwen", "", ""]
+
+
+def test_inactive_model_history_keeps_its_own_name():
+    """MY: beklemedeki / emekli modelin geçmişi "diğer"e karışmaz, kendi adıyla (eski önekli biçimi de) görünür."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    raw["vllm"]["models"]["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True,
+                                         "replacement": "qwen3.8-27b", "retired_on": date(2027, 1, 15)}
+    label = usage_model_label(parse(raw, "vllm"))
+    assert [label(n) for n in ("hisar-eski-14b", "bp-eski-14b", "strong", "hisar-yok")] == [
+        "hisar-eski-14b", "hisar-eski-14b", "hisar-qwen3.8-27b", OTHER_MODEL]

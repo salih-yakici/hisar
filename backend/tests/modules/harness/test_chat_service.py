@@ -1,6 +1,7 @@
 """ChatService: yönlendirme kararları, HTTP ve LiteLLM olmadan."""
 import uuid
 from collections.abc import AsyncIterator
+from datetime import date
 
 import pytest
 
@@ -9,6 +10,7 @@ from hisar_core.limits import Limit
 from modules.harness.domain.caller import CallerKey
 from modules.harness.domain.chat import Completion, Stream
 from modules.harness.services.chat_service import ChatService
+from modules.inference.contract import Model, ModelKind, ModelState
 from tests.agent_service.fakes import FakeTenantLimits
 
 CALLER = CallerKey(key="sk-acme", tenant_id=uuid.uuid4(), alias="acme")
@@ -135,3 +137,46 @@ async def test_plain_model_malformed_message_is_validation_error(models, message
     with pytest.raises(AppError) as e:
         await svc.run(CALLER, {"model": "hisar-kucuk", "messages": [message]})
     assert (e.value.code, e.value.status) == ("validation_error", 422) and models.calls == []
+
+
+RETIRED_ON = date(2027, 1, 15)
+INACTIVE = {m.name: m for m in [
+    Model("eski-14b", "hisar-eski-14b", ModelKind.CHAT, True, state=ModelState.RETIRED,
+          replacement="hisar-qwen3.8-27b", retired_on=RETIRED_ON),
+    Model("yedek-27b", "hisar-yedek-27b", ModelKind.CHAT, True, state=ModelState.STANDBY),
+    Model("eski-guard", "hisar-eski-guard", ModelKind.CHAT, False, state=ModelState.RETIRED, retired_on=RETIRED_ON),
+    Model("yedek-guard", "hisar-yedek-guard", ModelKind.CHAT, False, state=ModelState.STANDBY),
+]}
+
+
+@pytest.fixture
+def inactive_chat(models, limits):
+    """Katalog sahtesi: `inactive_of` beklemedeki / emekli modeli adıyla verir (gerçeği `ModelCatalog.inactive_model`)."""
+    return ChatService(models, limits, inactive_of=INACTIVE.get)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_retired_customer_model_is_410_with_replacement(inactive_chat, models, stream):
+    """MY K3: emekli müşteri modeli geçide gitmez; yerine geçen dışa görünen ad ayrıntıda (akışlı ve akışsız aynı)."""
+    with pytest.raises(AppError) as e:
+        await inactive_chat.run(CALLER, {"model": "hisar-eski-14b", "messages": [], "stream": stream})
+    assert (e.value.code, e.value.status) == ("model_retired", 410)
+    assert e.value.details == [{"field": "model", "issue": "hisar-qwen3.8-27b"}]
+    assert "hisar-qwen3.8-27b" in e.value.message
+    assert models.calls == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_standby_customer_model_is_503_disabled(inactive_chat, models, stream):
+    with pytest.raises(AppError) as e:
+        await inactive_chat.run(CALLER, {"model": "hisar-yedek-27b", "messages": [], "stream": stream})
+    assert (e.value.code, e.value.status, e.value.details) == ("model_disabled", 503, [])
+    assert models.calls == []
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("name", ["hisar-eski-guard", "hisar-yedek-guard", "hisar-bilinmeyen"])
+async def test_internal_inactive_and_unknown_names_take_todays_path(inactive_chat, models, stream, name):
+    """`customer = false` kapalı / emekli model ve bilinmeyen ad geçide gider (iç modelin varlığı açığa çıkmaz)."""
+    await inactive_chat.run(CALLER, {"model": name, "messages": [], "stream": stream})
+    assert [(kind, body["model"]) for kind, _, body in models.calls] == [("stream" if stream else "complete", name)]
