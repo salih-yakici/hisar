@@ -1,7 +1,7 @@
 # Model kataloğu — model adlarının TEK kaynağı (ADR-026, ANAYASA §7.5).
 #
 # Kod yalnızca ROL adını bilir (strong, medium, judge, embedding, reranker, guard, stt, tts). Rol → model eşlemesi ve
-# dışarıya görünen ad (önek + model anahtarı, ör. "hisar-qwen4-35b-a3b") buradan gelir; portal, API, LiteLLM ve
+# dışarıya görünen ad (önek + model anahtarı, ör. "hisar-qwen3.8-27b") buradan gelir; portal, API, LiteLLM ve
 # GPU sunucusundaki vLLM aynı adı kullanır.
 #
 # Değişiklik akışı (ad, önek ya da model):
@@ -33,38 +33,32 @@ currency = "TRY"                 # TRY | USD | EUR
 image = "vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90"          # Qwen3.6+ için >= 0.19; yükseltme ölçümle
 
 [vllm.roles]
-strong = "qwen4-35b-a3b"
-medium = "qwen4-35b-a3b"        # tek GPU: ayrı orta model yok
-judge = "qwen4-35b-a3b"         # değerlendirme yargıcı (ADR-024)
+strong = "qwen3.8-27b"
+medium = "qwen3.8-27b"          # tek GPU: ayrı orta model yok
+judge = "qwen3.8-27b"           # değerlendirme yargıcı (ADR-024)
 embedding = "bge-m3"
 reranker = "qwen3-reranker-0.6b"
+guard = "qwen3guard-8b"
 stt = "whisper-large-v3-turbo"  # ses (ADR-088): rol yoksa ses uçları kapalı
 tts = "voxcpm2"
-# guard rolü yok (Q4, 2026-12-05): anlamsal koruyucu boşta, Koruma ekranı kutusu gizli (hisar_guard.py)
 
 [vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
 judge = "judge"                 # hisar-judge: değerlendirme harcaması analitikte ayrı görünür
 
-[vllm.models."qwen4-35b-a3b"]
+[vllm.models."qwen3.8-27b"]
 kind = "chat"
 customer = true
-price_in = 40.0                 # 1M girdi tokeni (Qwen 3.8 ile aynı başlangıç; konsoldan değişir)
+price_in = 40.0                 # 1M girdi tokeni
 price_out = 120.0
-hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon 4d35041f (MANIFEST.tsv ile denetlenir, Q4)
-dir = "Qwen4-35B-A3B-FP8"                    # /data/models altında
+hf = "Qwen/Qwen3.8-27B-FP8"                 # Apache-2.0
+dir = "Qwen3.8-27B-FP8"                      # /data/models altında
 port = 8001
-gpu_share = 0.71                # ~100 GB: 39,7 GB ağırlık + çalışma + önbellek; n-gram tablosu (20,5 GB) ana bellekte
+gpu_share = 0.56                # ~79 GB VRAM: ~30 GB ağırlık + ~46 GB konuşma önbelleği (müşteri istekleri); 0,66'dan ses modellerine yer (SES, 2026-11-06)
 context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
-# Qwen4 tarifi; kanal etiketi (resmî sürümlü etiket yok, TL kararı 2026-12-05): asıl sabitleme içerik özeti (sha256);
-# CUDA 13.2.1, yapı commit'i f247de72 (imaj etiketi; herkese açık vLLM deposunda bulunamadı, 2026-12-05);
-# kabulde resmî sürümlü vLLM etiketine geçilir
-image = "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286"
-# --trust-remote-code: tokenizer modelin deposunda (security incelemesi, Q4). Önbellek NVFP4 (tarif, H200);
-# --max-num-seqs: karma mimari (Gated DeltaNet) dizi başına durum bloğu ister, Qwen 3.8'deki gibi 256
-args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
-        "--kv-cache-dtype", "nvfp4", "--attention-config.indexer_kv_dtype", "fp8", "--disable-flashinfer-autotune",
-        "--reasoning-parser", "qwen4", "--enable-auto-tool-choice", "--tool-call-parser", "qwen4",
-        "--speculative-config", '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}',
+# --max-num-seqs: Qwen3.8 karma (Mamba) — her dizi bir Mamba bloğu ister; varsayılan 1024, 0,56 payda 979 blok sığıyor
+# ve açılış hata veriyor (2026-11-06). İhtiyaç: kurum başına 10 koşu + alt görev / arka plan → 256 bol.
+args = ["--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
+        "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
 
 [vllm.models."bge-m3"]
@@ -97,6 +91,16 @@ args = ["--runner", "pooling", "--hf-overrides",
 # biçimle iyileşiyor (→ 0,86). {query} / {document} yer tutucuları; kod modele özel metin bilmez.
 rerank_query = "<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct provided. Note that the answer can only be \"yes\" or \"no\".<|im_end|>\n<|im_start|>user\n<Instruct>: Given a web search query, retrieve relevant passages that answer the query\n<Query>: {query}\n"
 rerank_document = "<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+
+[vllm.models."qwen3guard-8b"]
+kind = "chat"
+customer = false
+hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.10
+dir = "Qwen3Guard-Gen-8B"
+port = 8005
+gpu_share = 0.15                # ~21 GB: 15,3 GB ağırlık + ~2 çalışma + ~3,6 GB önbellek (~24k token; 0,17'de 44k, 0,13'te ~1 GB kalıyordu)
+context = 8192
+args = []
 
 # Ses modelleri (ADR-088, SES): bağlam yok; tek fiyat price_in — transcription 1 DAKİKA ses, speech 1M KARAKTER
 # (başlangıç değeri; operatör konsolundan değişir). `family` voice modülünde modele özgü bağdaştırıcıyı seçer: model
