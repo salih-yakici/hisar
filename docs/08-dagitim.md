@@ -85,6 +85,9 @@ make gpu-up && make gpu-ps                  # sağlıklı olana kadar (ilk yükl
 
 **3. Ağ:** vLLM'de kimlik doğrulama yok. Portlar yalnızca özel IP'ye bağlı; güvenlik duvarında 8001–8005,
 9100, 9400 yalnızca uygulama sunucusunun IP'sine açılır. İnternete çıkış gerekmez (`HF_HUB_OFFLINE=1`).
+vLLM konteynerleri yetkisiz (`cap_drop: [ALL]`, `no-new-privileges`), kendi `models` ağında (köprü
+`hisar-models`), dış ad çözümü kapalı (`dns: 127.0.0.1`; `gpu_compose.py`). Bu, dockerd'nin loopback adresli çözücüye
+giden isteği host ad alanından iletmesine dayanır: host'ta 127.0.0.1:53 boş kalmalıdır (çözücü 127.0.0.53).
 
 **4. Uygulama sunucusundan doğrulama:** `.env` içinde `MODEL_BACKEND=vllm` ve `GPU_HOST_IP` (LiteLLM GPU
 sunucusuna `gpu-server` adıyla ulaşır), `make up`, `make models-sync`, sonra `make gpu-check` (LiteLLM

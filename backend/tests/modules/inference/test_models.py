@@ -1,4 +1,5 @@
 """Model kataloğu (ADR-026, ANAYASA §7.5): models.toml tek kaynak; doğrulama, rol → ad, üretilen dosyaların eşitliği."""
+import re
 import tomllib
 from copy import deepcopy
 from datetime import date
@@ -6,7 +7,7 @@ from datetime import date
 import pytest
 
 from hisar_core.config import INFRA_DIR
-from modules.inference.adapters.gpu_compose import outputs, render_gpu_compose
+from modules.inference.adapters.gpu_compose import MODELS_BRIDGE, outputs, render_gpu_compose
 from modules.inference.adapters.litellm_deployments import deployments
 from modules.inference.contract import AUDIO_KINDS, ModelCatalogError, ModelState
 from modules.inference.domain.catalog import parse
@@ -39,6 +40,38 @@ def test_generated_files_match_models_toml():
     """Elle düzenleme ya da `make models` unutulursa burada yakalanır."""
     for path, text in outputs(INFRA_DIR).items():
         assert path.read_text(encoding="utf-8") == text, f"{path.name} güncel değil: make models"
+
+
+@pytest.mark.parametrize("raw", [RAW, _standby(deepcopy(RAW))], ids=["katalog", "beklemedeki-model"])
+def test_gpu_services_are_unprivileged_and_isolated(raw):
+    """VS: model konteyneri yetkisiz, kendi köprüsünde, dış çözücüsüz; araçlar yetkisiz ve ağsız (GD TN3)."""
+    import yaml
+    doc = yaml.safe_load(render_gpu_compose(raw))
+    services = doc["services"]
+    models = {k: s for k, s in services.items() if k.startswith("vllm-")}
+    assert len(models) == len(parse(raw, "vllm").models) > 0     # her açık model servis; hepsi kurala tabi
+    for name, svc in models.items():
+        assert svc["cap_drop"] == ["ALL"] and "cap_add" not in svc and "privileged" not in svc, name
+        assert "no-new-privileges:true" in svc["security_opt"], name
+        assert svc["networks"] == ["models"] and svc["dns"] == ["127.0.0.1"], name
+    gpu = {"driver": "nvidia", "device_ids": ["0"], "capabilities": ["gpu"]}
+    for m in parse(raw, "vllm").models.values():       # korunan ayarlar (güvenlik danışması DÜŞÜK 1)
+        svc = models[f"vllm-{re.sub(r'[^a-z0-9]+', '-', m.key)}"]
+        assert svc["environment"]["VLLM_API_KEY"].startswith("${VLLM_API_KEY:?"), m.key     # anahtar zorunlu
+        assert svc["environment"]["HF_HUB_OFFLINE"] == "1", m.key
+        assert svc["ports"] == [f"${{HOST_IP}}:{m.spec['port']}:8000"], m.key          # yalnızca özel IP
+        assert svc["volumes"] == ["/data/models:/models:ro"], m.key
+        assert svc["ipc"] == "host" and svc["ulimits"]["memlock"] == -1, m.key
+        assert svc["deploy"]["resources"]["reservations"]["devices"] == [gpu], m.key
+    assert doc["networks"]["models"]["driver_opts"]["com.docker.network.bridge.name"] == MODELS_BRIDGE
+    assert doc["networks"]["models"].get("enable_ipv6") is not True    # IPv6 kapalı (DÜŞÜK 2)
+    assert len(MODELS_BRIDGE) <= 15                    # Linux arayüz adı sınırı
+    tools = {k: services[k] for k in ("gpu-test", "model-tools")}
+    for name, svc in tools.items():
+        assert svc["cap_drop"] == ["ALL"] and "privileged" not in svc, name
+        assert svc["network_mode"] == "none" and "no-new-privileges:true" in svc["security_opt"], name
+    assert "cap_add" not in tools["gpu-test"]
+    assert tools["model-tools"]["cap_add"] == ["DAC_OVERRIDE"]     # model klasörüne root yazar (fetch-models.sh)
 
 
 @pytest.mark.parametrize("backend", ["vllm", "ollama"])

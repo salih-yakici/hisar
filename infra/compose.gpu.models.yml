@@ -7,6 +7,14 @@ services:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -60,6 +68,14 @@ services:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -104,6 +120,14 @@ services:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -150,6 +174,14 @@ services:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -192,6 +224,14 @@ services:
     image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -233,6 +273,14 @@ services:
     image: hisar-voxcpm2:2.0.3
     restart: unless-stopped
     ipc: host
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    networks:
+    - models
+    dns:
+    - 127.0.0.1
     ulimits:
       memlock: -1
       stack: 67108864
@@ -280,6 +328,10 @@ services:
     network_mode: none
     entrypoint:
     - nvidia-smi
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
     deploy:
       resources:
         reservations:
@@ -296,5 +348,15 @@ services:
     network_mode: none
     entrypoint:
     - python3
+    cap_drop:
+    - ALL
+    security_opt:
+    - no-new-privileges:true
+    cap_add:
+    - DAC_OVERRIDE
     volumes:
     - /data/models:/models
+networks:
+  models:
+    driver_opts:
+      com.docker.network.bridge.name: hisar-models
