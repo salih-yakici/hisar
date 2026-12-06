@@ -18,14 +18,18 @@ IGNORED = ("docs/", "evals/", ".claude/", ".github/", "backend/tests/", "fronten
            ".gitignore",
            "infra/README.md", "infra/host/", "infra/Makefile", "infra/env_secrets.py", "infra/.env.example",
            "infra/backup/", "infra/security/", "infra/gpu/", "infra/compose.gpu", "infra/scripts/")
+# IGNORED altında olup yine de değerlendirilen yollar (IGNORED'dan önce denetlenir): model durumu süzgeci uygulama
+# sunucusunda izleme hedeflerini de belirler (gpu_targets.py) → MODELS (models-sync + gpu-targets)
+NOT_IGNORED = ("infra/gpu/model_states.py",)
 # Uygulama servislerinin imajına ya da çalışma ayarına giren yollar: bütün uygulama servisleri yeniden kurulur
 # (kısıt anahtarı değişince hepsi — limits.toml; compose değişince up-app değişeni yeniden kurar)
 APP = ("backend/", "catalog/", "infra/limits.toml", "infra/models.toml", "infra/sandbox/", "infra/watermark/",
        "infra/voice-agent/", "infra/compose.yml", "infra/postgres/", "infra/objectstore/", "infra/mcp-egress/",
        "infra/webhook-egress/", "infra/traefik/", "infra/keycloak/", "infra/mcp-demo/", "infra/compose.gvisor.yml")
 PORTAL = ("frontend/",)
-# Model kaydını üreten kod da (ör. model_info alanı) — models-sync özetle karşılaştırır, değişmeyeni yeniden yazmaz
-MODELS = ("infra/litellm/", "infra/models.toml", "backend/modules/inference/")
+# Model kaydını üreten kod da (ör. model_info alanı) — models-sync özetle karşılaştırır, değişmeyeni yeniden yazmaz;
+# update.sh bu bayrakla izleme hedeflerini de yeniler (gpu-targets)
+MODELS = ("infra/litellm/", "infra/models.toml", "backend/modules/inference/", *NOT_IGNORED)
 # Kasa yapılandırması (politikalar, servis kimlikleri, veritabanı rolleri): bao-bootstrap kök belirteci ister
 VAULT = ("infra/openbao/",)
 MONITORING = ("infra/observability/", "infra/compose.yml")       # compose değişince izleme servisleri de güncellenir
@@ -43,7 +47,7 @@ class Plan:
     full: bool = False            # tanınmayan yol: her şey
     app: bool = False             # bütün uygulama servisleri (make up-app; sandbox imajı ve kümesi dahil)
     portal: bool = False          # yalnızca portal (ön yüz)
-    models: bool = False          # LiteLLM modelleri (models-sync)
+    models: bool = False          # LiteLLM modelleri (models-sync) ve GPU izleme hedefleri (gpu-targets)
     monitoring: bool = False      # izleme (make up-mon)
     observability: bool = False   # Langfuse (make up-obs)
     limits_sync: bool = False     # kurum takımlarının hız sınırı (team_tpm / team_rpm)
@@ -56,7 +60,7 @@ class Plan:
 def plan(paths: list[str], limits_diff: str = "") -> Plan:
     p = Plan()
     for path in paths:
-        if path.startswith(IGNORED):
+        if path.startswith(IGNORED) and path not in NOT_IGNORED:
             continue
         known = False
         if path.startswith(APP):

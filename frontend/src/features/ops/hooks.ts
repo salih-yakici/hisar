@@ -24,6 +24,7 @@ import {
   withdrawTemplate,
   priceHistoryQueryOptions,
   pricesQueryOptions,
+  modelsQueryOptions,
   reactivateTenant,
   rejectApplication,
   reviewMcp,
@@ -57,6 +58,7 @@ export const useMcpPending = () => useQuery(mcpQueryOptions)
 export const useOpsTools = () => useQuery(toolsQueryOptions)
 export const useCapacity = () => useQuery(capacityQueryOptions)
 export const usePrices = () => useQuery(pricesQueryOptions)
+export const useOpsModels = () => useQuery(modelsQueryOptions)
 export const useAssistantHealthOverview = (days: number) => useQuery(assistantHealthQueryOptions(days))
 export const useTenantLimits = (slug: string) => useQuery(tenantLimitsQueryOptions(slug))
 export const useTenantAssistantHealth = (slug: string, days: number) =>

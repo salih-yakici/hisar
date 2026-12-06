@@ -411,5 +411,17 @@
   "Gerekçe en az {{min}} karakter.": "Reason must be at least {{min}} characters.",
   "Gerekçe en fazla {{max}} karakter.": "Reason can be at most {{max}} characters.",
   "Görüşme sonucu saklama": "Call outcome retention",
-  "Görüşme sonucu listesinde sayfa başına kayıt": "Call outcomes per page"
+  "Görüşme sonucu listesinde sayfa başına kayıt": "Call outcomes per page",
+  "Model kataloğu: etkin, beklemede ve emekli modeller. Salt okunur; durum infra/models.toml'da kısa plan ve kapıyla değişir.": "Model catalog: active, standby and retired models. Read-only; state changes in infra/models.toml through a short plan and review gate.",
+  "Katalogda model yok. Modeller infra/models.toml'dan gelir; eklemek için docs/15 › Yaşam döngüsü › Ekle akışını izle.": "No models in the catalog. Models come from infra/models.toml; to add one, follow docs/15 › Lifecycle › Add.",
+  "Etkin modellerin GPU payı: {{share}} · Arka uç: {{backend}}": "GPU share of active models: {{share}} · Backend: {{backend}}",
+  "Beklemede": "Standby",
+  "Emekli": "Retired",
+  "Takma adlar": "Aliases",
+  "GPU payı": "GPU share",
+  "Bağlam (token)": "Context (tokens)",
+  "Emeklilik": "Retirement",
+  "Müşteriye açık ad": "Customer-facing name",
+  "Yalnızca iç kullanım": "Internal use only",
+  "Yerine: {{name}}": "Replaced by: {{name}}"
 }

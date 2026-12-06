@@ -12,7 +12,8 @@
 # app (infra/.env):     PROXY_PORT, PROXY_TLS_PORT → yalnızca TRUSTED_PROXY_IPS (WAF/LB; boşsa herkese açık)
 #                       3100 (Loki) → yalnızca GPU_HOST_IP
 # gpu (infra/.env.gpu): vLLM + izleme portları (9100 node, 9400 dcgm, 12345 Alloy — hata ayıklama arayüzü de
-#                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP
+#                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP. vLLM portları açık +
+#                       beklemedeki modellerin (emekli hariç; gpu/model_states.py on_disk)
 #
 # Önce bütün değerler (ayar dosyası, adresler, models.toml portları) okunur, kurallar hesaplanır (chain_rules); zincir
 # sonra TEK `iptables-restore --noflush` işlemiyle değişir: ya tamamen uygulanır ya hiç. Ayar eksikse ya da okunamazsa
@@ -69,7 +70,8 @@ chain_rules() {  # <rol> → stdout: HISAR-FW kuralları ve "# …" özet satır
       local app
       app=$(env_get "$env" APP_HOST_IP) || die "$env okunamadı"
       [[ -n "$app" ]] || die ".env.gpu içinde APP_HOST_IP yok (uygulama sunucusunun IP'si)"
-      ports=$(python3 -c 'import sys, tomllib; print(" ".join(str(m["port"]) for m in tomllib.load(open(sys.argv[1], "rb"))["vllm"]["models"].values()))' "$HERE/models.toml") || die "models.toml okunamadı ($HERE/models.toml)"
+      # açık + beklemedeki modellerin portları (emekli hariç; beklemedeki model açılınca güvenlik duvarı turu gerekmez)
+      ports=$(python3 "$HERE/gpu/model_states.py" ports on_disk "$HERE/models.toml") || die "models.toml okunamadı ($HERE/models.toml)"
       for port in $ports 9100 9400 12345; do
         allow_only "$port" "$app"
       done

@@ -36,6 +36,7 @@ export const opsKeys = {
   mcp: ["ops", "mcp"] as const,
   tools: ["ops", "tools"] as const,
   prices: ["ops", "prices"] as const,
+  models: ["ops", "models"] as const,
   health: (days: number) => ["ops", "assistant-health", days] as const,
   tenantHealth: (slug: string, days: number) => ["ops", "tenant", slug, "assistant-health", days] as const,
   tenantLimits: (slug: string) => ["ops", "tenant", slug, "limits"] as const,
@@ -157,6 +158,12 @@ export function grafanaTenantLogsUrl(grafana: string, tenantId: string): string 
 export const pricesQueryOptions = queryOptions({
   queryKey: opsKeys.prices,
   queryFn: ({ signal }) => api.get<OpsPrices>("/ops/prices", { signal }),
+})
+
+/** Model kataloğu (ADR-026 eki, salt okunur): açık, beklemede ve emekli modeller; pay toplamı yalnızca açıklardan. */
+export const modelsQueryOptions = queryOptions({
+  queryKey: opsKeys.models,
+  queryFn: ({ signal }) => api.get<opsComponents["schemas"]["OpsModelsOut"]>("/ops/models", { signal }),
 })
 
 export const priceHistoryQueryOptions = (model: string) =>

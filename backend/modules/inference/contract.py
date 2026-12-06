@@ -4,12 +4,16 @@ Model adlarının tek kaynağı `infra/models.toml` (ADR-026, ANAYASA §7.5). Ko
 `embedding`…); `ModelCatalog.name(rol)` ortamın arka ucuna (MODEL_BACKEND: vllm | ollama) göre dışarıya görünen adı
 döner — önek + model anahtarı, ör. `hisar-qwen3.8-27b`. Katalog süreç başına bir kez okunur; uygulamayı bağlama
 dosyaları verir (`modules.inference.adapters.toml_catalog.catalog`).
+
+Modelin durumu (`ModelState`, ADR-026 eki): açık model çalışır (geçit, GPU, fiyat, takım izni); beklemedeki model
+diskte durur, açılışa hazırdır; emekli model kaldırılmıştır. `ModelCatalog.models` yalnızca açık modellerdir, diğerleri
+`ModelCatalog.inactive`'te (sohbet ucunun açık hatası, kullanım geçmişi, konsol).
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any, Protocol
 
@@ -49,6 +53,13 @@ class ModelCatalogError(ValueError):
     pass
 
 
+class ModelState(StrEnum):
+    """`models.toml` `state` (ADR-026 eki); yazılmazsa açık."""
+    ACTIVE = "active"           # çalışır: geçitte kayıtlı, GPU servisi var, fiyatlanır
+    STANDBY = "standby"         # diskte, kapalı: açılışa hazır (tam alan kuralları), pay toplamına girmez
+    RETIRED = "retired"         # kaldırıldı: ad yeniden kullanılmaz, müşteri modelinde yerine geçen ad zorunlu
+
+
 @dataclass(frozen=True)
 class Model:
     key: str                    # models.toml anahtarı, ör. "qwen3.8-27b"
@@ -59,6 +70,14 @@ class Model:
     price_in: float = 0.0       # liste fiyatı, 1M girdi tokeni (models.toml [pricing].currency); ses: AUDIO_KINDS
     price_out: float = 0.0      # liste fiyatı, 1M çıktı tokeni; ses modelinde 0
     context: int = 8192         # bağlam (token): vLLM --max-model-len / Ollama num_ctx; ajan bütçesi (ADR-032); ses: 0
+    state: ModelState = ModelState.ACTIVE
+    replacement: str | None = None      # emekli modelin yerine geçen açık modelin dışarıya görünen adı
+    retired_on: date | None = None      # emeklilik tarihi (emekli modelde zorunlu)
+
+
+def gpu_share_total(models: Iterable[Model]) -> float:
+    """GPU bellek payı toplamı (vLLM `gpu_share`; payı olmayan model 0). Tek hesap: doğrulama, GPU dosyası, konsol."""
+    return sum(float(m.spec.get("gpu_share", 0)) for m in models)
 
 
 @dataclass(frozen=True)
@@ -73,6 +92,9 @@ class ModelCatalog:
     # Yedek rol (ADR-050): rol cevap üretemezse ajan bir kez bunu dener; aynı modele gidiyorsa yedek yok
     fallbacks: dict[str, str] = field(default_factory=dict[str, str])
     previous_prefixes: tuple[str, ...] = ()     # eski önekler (kullanım geçmişi birleştirmesi, H18: bp → hisar)
+    # Beklemedeki ve emekli modeller (anahtar → model). `models` yalnızca açık modeller: rol, takma ad ve yedek yalnızca
+    # açık modeli gösterir (ayrıştırma reddeder)
+    inactive: dict[str, Model] = field(default_factory=dict[str, Model])
 
     def name(self, role: str) -> str:
         """Rolün dışarıya görünen model adı. Tanımsız rol yapılandırma hatasıdır (açılışta yakalanır)."""
@@ -107,11 +129,24 @@ class ModelCatalog:
                 return self.roles[role].context
         return next((m.context for m in self.models.values() if m.name == name), None)
 
+    @property
+    def gpu_share_total(self) -> float:
+        """Açık modellerin GPU bellek payı toplamı (beklemedeki model sayılmaz)."""
+        return gpu_share_total(self.models.values())
+
+    def inactive_model(self, name: str) -> Model | None:
+        """Dışarıya görünen ad → beklemedeki ya da emekli model; açık ya da bilinmeyen ad None."""
+        return next((m for m in self.inactive.values() if m.name == name), None)
+
+    def known_names(self) -> set[str]:
+        """Katalogdaki bütün dışarıya görünen adlar: açık, beklemedeki ve emekli modeller ile takma adlar."""
+        models = [*self.models.values(), *self.inactive.values()]
+        return {m.name for m in models} | set(self.aliases.values())
+
     def legacy_names(self) -> dict[str, str]:
-        """Eski önekli ad → güncel ad (modeller ve takma adlar): kullanım geçmişi güncel ada birleşir."""
-        current = [m.name for m in self.models.values()] + list(self.aliases.values())
+        """Eski önekli ad → güncel ad (bilinen her ad, `known_names`): kullanım geçmişi güncel ada birleşir."""
         return {f"{old}-{name.removeprefix(self.prefix + '-')}": name
-                for old in self.previous_prefixes for name in current}
+                for old in self.previous_prefixes for name in sorted(self.known_names())}
 
     def available_models(self, tenant_id: object) -> list[AvailableModel]:
         """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma

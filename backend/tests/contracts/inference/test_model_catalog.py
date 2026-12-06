@@ -3,15 +3,20 @@
 Kullanıcı tarafı — studio, harness, portal şuna dayanır:
 - `available_models(kiracı)`: kurumun asistanda seçebileceği roller, modelin gerçek adıyla (`hisar-…`) ve bağlamla;
   bugün kiracıdan bağımsız (kurum bazlı açma §16);
-- rol → ad her arka uçta tanımlı; yedek yalnızca başka bir yerel sohbet modeli; eski önekli ad güncel ada eşlenir.
+- rol → ad her arka uçta tanımlı; yedek yalnızca başka bir yerel sohbet modeli; eski önekli ad güncel ada eşlenir;
+- durum (MY, ADR-026 eki): `models` yalnızca açık modeller; beklemedeki / emekli model `inactive_model(ad)` ile bulunur
+  (sohbet ucu), adı `known_names` / `legacy_names`'te kalır (kullanım geçmişi); pay toplamı yalnızca açıktan.
 """
+import tomllib
 import uuid
+from datetime import date
 
 import pytest
 
 from hisar_core.config import INFRA_DIR
 from modules.inference.adapters.toml_catalog import load
-from modules.inference.contract import ASSISTANT_ROLES, AvailableModel, ModelCatalog
+from modules.inference.contract import ASSISTANT_ROLES, AvailableModel, ModelCatalog, ModelState
+from modules.inference.domain.catalog import parse
 
 
 @pytest.fixture(params=["ollama", "vllm"])
@@ -36,3 +41,31 @@ def test_roles_names_and_fallbacks(cat):
         assert fb is None or fb in cat.customer_names()
     assert cat.context_of(cat.name("strong")) == cat.model("strong").context
     assert cat.legacy_names()["bp-" + cat.name("strong").removeprefix("hisar-")] == cat.name("strong")
+
+
+def _with_inactive() -> ModelCatalog:
+    """Gerçek vllm kataloğu + beklemede bir sohbet modeli (pay 0,5) ve emekli bir kurum modeli."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    models = raw["vllm"]["models"]
+    models["yedek-27b"] = models["qwen3.8-27b"] | {"port": 8099, "gpu_share": 0.5, "state": "standby"}
+    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+                          "retired_on": date(2027, 1, 15)}
+    return parse(raw, "vllm")
+
+
+def test_gpu_share_total_counts_active_models_only():
+    assert load(INFRA_DIR / "models.toml", "vllm").gpu_share_total == pytest.approx(0.92)
+    assert _with_inactive().gpu_share_total == pytest.approx(0.92)               # beklemedeki pay sayılmaz
+
+
+def test_inactive_models_are_found_by_name_and_kept_in_usage_names():
+    cat = _with_inactive()
+    standby, retired = cat.inactive_model("hisar-yedek-27b"), cat.inactive_model("hisar-eski-14b")
+    assert standby is not None and standby.state == ModelState.STANDBY
+    assert retired is not None and retired.state == ModelState.RETIRED and retired.replacement == cat.name("strong")
+    assert cat.inactive_model(cat.name("strong")) is None and cat.inactive_model("hisar-yok") is None
+    assert {"hisar-yedek-27b", "hisar-eski-14b"} <= cat.known_names() and cat.name("judge") in cat.known_names()
+    assert {m.name for m in cat.models.values()} <= cat.known_names()
+    assert not {"hisar-yedek-27b", "hisar-eski-14b"} & {m.name for m in cat.models.values()}
+    assert cat.legacy_names()["bp-eski-14b"] == "hisar-eski-14b"
+    assert cat.legacy_names()["bp-yedek-27b"] == "hisar-yedek-27b"
