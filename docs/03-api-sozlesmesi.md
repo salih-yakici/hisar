@@ -1437,6 +1437,8 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `embed_disabled` | 403 | Asistanın gömmesi kapalı (oturum açarken ya da açık oturumda) |
 | `embed_session_invalid` | 401 | Gömme belirteci yok, biçimsiz ya da süresi dolmuş |
 | `model_not_allowed` | 403 | Gömme anahtarı başka model/asistan çağırdı (agent-service) |
+| `model_retired` | 410 | Düz model adı emekli bir kurum modelinin (`customer = true`) adı; yerine geçen model `details[0].issue`'da (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) emekli adı bugünkü yoldan geçidin yanıtını alır |
+| `model_disabled` | 503 | Düz model adı beklemedeki (kapalı) bir kurum modelinin adı (agent-service `/v1/chat/completions`, akışlı ve akışsız; geçide gitmez; ADR-099 ek 1). İç modelin (`customer = false`) kapalı adı bugünkü yoldan geçidin yanıtını alır |
 | `content_blocked` | 400 | İleti kurumun koruma kuralına takıldı (sohbet uçları; agent-service'ten) |
 | `user_limit_reached` | 409 | Kiracının kullanıcı sınırı (`users_per_tenant`) dolu |
 | `role_permission_limit` | 409 | Kurum rolündeki izin sayısı `role_permissions_max`'ı aşıyor (YT2) |
@@ -2014,6 +2016,7 @@ Uygulama kuralları:
 - Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
   takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
+- Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
   Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
@@ -2021,6 +2024,34 @@ Uygulama kuralları:
 - Kiracı asistanı **yayındaki sürümle** çalışır (ADR-043); hiç yayınlanmamışsa `assistant_not_found`.
   `assistant:<slug>@v<N>` o yayın sürümüne sabitler (yoksa `assistant_not_found`). Önizleme (`preview`) ve
   değerlendirme (`eval`) kanalı taslağı çalıştırır.
+
+**Model adı kuralı (MY; ADR-026 eki, ADR-099 ek 1).** Düz model adı `infra/models.toml`'daki modelin dışarıya
+görünen adıdır (önek + anahtar, ör. `hisar-qwen3.8-27b`; docs/05). Katalogdaki her modelin bir durumu vardır; kurum
+modelinde (`customer = true`) `/v1/chat/completions` düz model çağrısı (akışlı ve akışsız aynı, karar akış açılmadan):
+
+| Durum | Yanıt |
+|---|---|
+| `active` (açık) | geçide gider (bugünkü yol) |
+| `standby` (beklemede: kapalı, bakımda) | `model_disabled` 503, `"Bu model şu an kapalı"`; geçide gitmez. Model açılınca aynı adla çalışır |
+| `retired` (emekli) | `model_retired` 410, `"Bu model kullanımdan kaldırıldı; yerine <ad> kullanın"`, `details: [{"field": "model", "issue": "<yerine geçen ad>"}]`; geçide gitmez. Kalıcıdır |
+
+Örnek (emekli ad, yerine geçen model `hisar-qwen4-35b-a3b` varsayımıyla):
+
+```json
+{"error": {"code": "model_retired", "message": "Bu model kullanımdan kaldırıldı; yerine hisar-qwen4-35b-a3b kullanın",
+           "details": [{"field": "model", "issue": "hisar-qwen4-35b-a3b"}], "request_id": "..."}}
+```
+
+- Müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model kapalı ya da emekli olsa da bugünkü yoldan
+  geçidin yanıtını alır (`chat_model_not_allowed` 403); iç modelin varlığı ve durumu açığa çıkmaz, yerine geçen ad
+  verilmez. Katalogda olmayan ad da bugünkü yoldan gider.
+- Geçidin doğrudan uçları (`/v1/completions`, `/v1/embeddings`; Traefik'ten doğrudan LiteLLM'e) geçidin kendi
+  yanıtını verir: beklemedeki ya da emekli model geçitten ve takım izninden düştüğü için LiteLLM'in 401'i döner.
+  `/v1/models` yalnızca açık modelleri listeler.
+- Model adı için eşanlamlı yoktur: eski ad başka modeli göstermez (ADR-099 ek 1). Müşteri modeli önceden duyurularak
+  emekli edilir (aşağıda Hata biçimi › Dış sözleşme değişiklikleri › Model emekliliği); istemci yerine geçen adı
+  `details[0].issue`'dan okur.
+- Gömme anahtarı düz model çağıramaz (`model_not_allowed` 403, bu kuraldan önce).
 
 **Asistan isteği (1.5).** İsteğe bağlı `metadata.collection_ids` (≤ 20) aramayı o
 koleksiyonlarla sınırlar; yoksa kiracının çağırana açık tüm koleksiyonları. Her durumda kiracı
@@ -2342,7 +2373,9 @@ Dış API'nin (API anahtarıyla ya da gömme belirteciyle çağrılan uçlar: ge
 Protocol, gömülü sohbet) sürüm notu bu bölümdür (ADR-099; kural ANAYASA §13 › Uç nokta). Hata kodu, HTTP durumu, değer
 kümesi ve alan adı değişiklikleri aynı tabloda. Yanıtta yeni değer hemen döner, eski değer için eşanlamlı dönüş
 tutulmaz; kaldırılan ya da yeniden adlandırılan istek değeri bir sürüm eşanlamlı kabul edilir (ANAYASA §15'te kaldırma
-koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar ADR-095 kuralındadır (eşanlamlı dönüş yok).
+koşuluyla; model kataloğu adları hariç, ADR-099 ek 1: eski model adı başka modeli göstermez, emekli ad `model_retired`
+410 döner — aşağıda "Model emekliliği"). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar ADR-095
+kuralındadır (eşanlamlı dönüş yok).
 
 | Tarih | Eski kod / durum / değer | Yeni kod / durum / değer | Etkilenen uç | Geçiş |
 |---|---|---|---|---|
@@ -2376,6 +2409,7 @@ koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar AD
 | 2026-11-23 | webhook adresinde `.home`, `.intranet`, `.corp`, `.test`, `.invalid`, `.example`, `.arpa` son ekleri ve geçersiz ad biçimi (ör. rakamlı üst düzey ad) kabul | `url_not_public` 422 (yeni ret) | `POST /tenants/me/webhooks` |
 | 2026-11-23 | `Idempotency-Key` doğrulanmadan kabul (8 karakterden kısa da) | `validation_error` 422 (8–200 karakter dışı) | `POST /v1/tasks/{tenant_id}/{task_id}/trigger`, `…/trigger/{token}` |
 | 2026-11-23 | `search_unavailable` 502 (rag-service arama metnini reddetti, 422) | `validation_error` 422 (adımın `error`'u yine `failed`; modele giden ileti "Arama metni geçersiz") | `search_documents` aracı (agent-service iç hatası; harness tek rag istemcisine geçti) |
+| MY sürümü | `chat_model_not_allowed` 403 (düz model adı beklemedeki ya da emekli bir kurum modelinin, `customer = true`) | `model_disabled` 503 (beklemede: kapalı / bakımda), `model_retired` 410 (emekli; yerine geçen modelin adı `error.details[0].issue`'da ve mesajda); ikisi de geçide gitmeden | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı | yanıtta hemen; model adı için eşanlamlı yok (ADR-099 ek 1) |
 | 2026-11-23 | koruma kuralı türü `kelime` / `kalip`, merkezi sözlük alanı `kisaltma` … `kelime` kabul | `validation_error` 422; yeni değerler `keyword` / `pattern` ve `abbreviation`, `organization`, `finance`, `law`, `unit`, `technology`, `word` (kayıtlı veri göç 0108'de çevrildi) | `PUT /guardrails`, `POST /guardrails/preview`, ops `POST` / `PUT /ops/voice/lexicon` |
 | SON sürümü | ses kimliği `varsayilan` | `default` | `POST /v1/audio/speech` `voice` (istek; alan boşken kullanılan varsayılan da), `GET /v1/audio/voices` `voices[].id`, `POST /v1/audio/detect` `matches[].voice` | istekte bir sürüm eşanlamlı (`voice="varsayilan"` `default` olarak kabul edilir; ANAYASA §15 madde 35); yanıtta hemen |
 | SON sürümü | duygu `olumlu` / `notr` / `olumsuz` | `positive` / `neutral` / `negative` | `GET /v1/audio/batches/{id}` `items[].sentiment`, `GET /v1/audio/batches/{id}/results.csv` `duygu` sütunu | yanıtta hemen (kayıtlı veri göçle çevrildi) |
@@ -2387,6 +2421,21 @@ pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızc
 sabit listeyle karşılaştıran ya da bu alanlar için katı enum üreten istemcidir (değer listesini güncellemesi yeter).
 Ses kimliğinde eski değeri gönderen istemci bir sürüm çalışmaya devam eder; `default`'a geçmesi gerekir. Görüşme
 kontrol sonucu (`met` / `not_met` / `not_applicable`) yalnızca portal yüzeyindedir, bu tabloya girmez.
+
+MY notları (ADR-026 eki, ADR-099 ek 1): tarih "MY sürümü", sunucunun MY'li sürümle güncellendiği bakım penceresidir.
+Açık modellerin davranışı değişmez; müşteri modeli olmayan (`customer = false`: koruma, yeniden sıralama) model ve
+katalogda olmayan ad bugünkü yoldan geçidin yanıtını alır. Etkilenen istemci, kapalı ya da kaldırılmış modelde 403'e
+göre davranan istemcidir: 503 `model_disabled` model yeniden açılana kadar sürer (istemci başka model seçebilir);
+410 `model_retired` kalıcıdır, `details[0].issue`'daki ada geçilir.
+
+**Model emekliliği (duyuru akışı).** Müşteri modeli şu sırayla emekli edilir:
+1. Bu tabloya duyuru satırı, emeklilik tarihinden önce: Tarih = emeklilik tarihi (`models.toml` `retired_on`);
+   Eski = emekli adın kendisi (ör. `hisar-qwen3.8-27b` çalışır); Yeni = `model_retired` 410, yerine geçen ad (ör.
+   `hisar-qwen4-35b-a3b`); Etkilenen uç = `POST /v1/chat/completions` (düz model), geçidin doğrudan uçları
+   (`/v1/completions`, `/v1/embeddings`, `/v1/models`); Geçiş = "eşanlamlı yok; tarihe kadar eski ad çalışır, tarihte
+   410 (ADR-099 ek 1)".
+2. Tarihte `models.toml`'da `state = "retired"`, `replacement`, `retired_on` (docs/15 › Yaşam döngüsü).
+3. Ad geri gelmez ve başka modele verilmez; kullanım geçmişinde kendi adıyla kalır.
 
 ## Bellek (AM5, ADR-084)
 
