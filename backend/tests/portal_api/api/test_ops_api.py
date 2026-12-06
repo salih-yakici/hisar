@@ -410,18 +410,26 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
         assert r.status_code == code, (model, payload, r.text)
 
 
+PLATFORM_TRIAL = "deneme-platform"
+
+
 def _models_catalog_with_standby_and_retired():
-    """vllm kataloğu + beklemedeki (açık strong'un kopyası, ayrı port, payı 0,56) ve emekli (payı yazılı) model."""
+    """vllm kataloğu + beklemedeki (açık strong'un kopyası, ayrı port, payı strong'unki) ve emekli (payı yazılı) model;
+    koruma rolü `customer = false` deneme modeline bağlı (pay 0; gerçek katalogda koruma beklemede olabilir, Q4)."""
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-    vllm = raw["vllm"]["models"]
-    vllm["yedek-27b"] = deepcopy(vllm["qwen3.8-27b"]) | {"port": 8099, "state": "standby"}
-    vllm["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+    vllm, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]
+    port = max(m.get("port", 0) for m in vllm.values()) + 1
+    vllm[PLATFORM_TRIAL] = {"kind": "chat", "customer": False, "context": 8192, "args": [], "gpu_share": 0.0,
+                            "port": port}
+    raw["vllm"]["roles"]["guard"] = PLATFORM_TRIAL
+    vllm["yedek-27b"] = deepcopy(vllm[strong]) | {"port": port + 1, "state": "standby"}
+    vllm["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": strong,
                         "retired_on": date(2027, 1, 15), "gpu_share": 0.3}
     return parse(raw, "vllm")
 
 
 async def test_models_lists_states_roles_and_active_share_total(client, parts):
-    """MY adım 6: konsol Modeller (salt okunur). vllm kataloğunda hepsi açık, pay toplamı 0,92; rol ve takma ad modele
+    """MY adım 6: konsol Modeller (salt okunur). Açık modellerin pay toplamı 0,92; rol ve takma ad modele
     göre; beklemedeki ve emekli model listede ama paya girmez; emekli satırda pay ve bağlam yok (konsol "—").
     Uç parametresiz ve kiracısız (katalog süreç yapılandırması): geçersiz girdi ve çapraz kiracı durumu yok."""
     _, _, idp, _ = parts
@@ -434,24 +442,26 @@ async def test_models_lists_states_roles_and_active_share_total(client, parts):
     body = (await client.get("/ops/models")).json()
     assert (body["backend"], body["share_total"]) == ("vllm", pytest.approx(0.92))
     rows = {m["model"]: m for m in body["models"]}
-    assert set(rows) == {m.name for m in vllm.models.values()}
-    assert {m["state"] for m in body["models"]} == {"active"}
+    listed = [*vllm.models.values(), *vllm.inactive.values()]            # katalogda beklemedeki model olabilir (Q4)
+    assert set(rows) == {m.name for m in listed}
+    assert {n: r["state"] for n, r in rows.items()} == {m.name: m.state.value for m in listed}
+    strong_share = vllm.model("strong").spec["gpu_share"]
     strong = rows[vllm.model("strong").name]
     assert (strong["roles"], strong["aliases"]) == (["strong", "medium", "judge"], ["hisar-judge"])
-    assert strong["context"] == vllm.model("strong").context and strong["gpu_share"] == pytest.approx(0.56)
-    assert rows[vllm.model("guard").name]["customer"] is False
+    assert strong["context"] == vllm.model("strong").context and strong["gpu_share"] == pytest.approx(strong_share)
     assert rows[vllm.model("stt").name]["context"] is None                     # ses modelinde bağlam yok
 
     app.dependency_overrides[get_model_catalog] = _models_catalog_with_standby_and_retired
     body = (await client.get("/ops/models")).json()
-    assert body["share_total"] == pytest.approx(0.92)                           # beklemedeki 0,56 sayılmaz
+    assert body["share_total"] == pytest.approx(0.92)                           # beklemedeki pay sayılmaz
     rows = {m["model"]: m for m in body["models"]}
+    assert (rows[f"hisar-{PLATFORM_TRIAL}"]["customer"], rows[f"hisar-{PLATFORM_TRIAL}"]["roles"]) == (False, ["guard"])
     standby, retired = rows["hisar-yedek-27b"], rows["hisar-eski-14b"]
-    assert (standby["state"], standby["roles"], standby["gpu_share"]) == ("standby", [], pytest.approx(0.56))
+    assert (standby["state"], standby["roles"], standby["gpu_share"]) == ("standby", [], pytest.approx(strong_share))
     assert standby["context"] == vllm.model("strong").context and standby["replacement"] is None
     assert retired == {"model": "hisar-eski-14b", "key": "eski-14b", "kind": "chat", "state": "retired",
                        "customer": True, "roles": [], "aliases": [], "gpu_share": None, "context": None,
-                       "replacement": "hisar-qwen3.8-27b", "retired_on": "2027-01-15"}
+                       "replacement": vllm.model("strong").name, "retired_on": "2027-01-15"}
     assert [m["state"] for m in body["models"]][-2:] == ["standby", "retired"]  # açıklar önce
 
 

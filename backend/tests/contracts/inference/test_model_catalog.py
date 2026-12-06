@@ -46,9 +46,9 @@ def test_roles_names_and_fallbacks(cat):
 def _with_inactive() -> ModelCatalog:
     """Gerçek vllm kataloğu + beklemede bir sohbet modeli (pay 0,5) ve emekli bir kurum modeli."""
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-    models = raw["vllm"]["models"]
-    models["yedek-27b"] = models["qwen3.8-27b"] | {"port": 8099, "gpu_share": 0.5, "state": "standby"}
-    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+    models, strong = raw["vllm"]["models"], raw["vllm"]["roles"]["strong"]     # strong: gerçek katalogdaki anahtar
+    models["yedek-27b"] = models[strong] | {"port": 8099, "gpu_share": 0.5, "state": "standby"}
+    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": strong,
                           "retired_on": date(2027, 1, 15)}
     return parse(raw, "vllm")
 

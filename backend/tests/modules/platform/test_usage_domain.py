@@ -71,8 +71,9 @@ def test_old_prefix_history_merges_into_current_name():
 def test_inactive_model_history_keeps_its_own_name():
     """MY: beklemedeki / emekli modelin geçmişi "diğer"e karışmaz, kendi adıyla (eski önekli biçimi de) görünür."""
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    strong = raw["vllm"]["roles"]["strong"]                               # gerçek katalogdaki anahtar
     raw["vllm"]["models"]["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True,
-                                         "replacement": "qwen3.8-27b", "retired_on": date(2027, 1, 15)}
+                                         "replacement": strong, "retired_on": date(2027, 1, 15)}
     label = usage_model_label(parse(raw, "vllm"))
     assert [label(n) for n in ("hisar-eski-14b", "bp-eski-14b", "strong", "hisar-yok")] == [
-        "hisar-eski-14b", "hisar-eski-14b", "hisar-qwen3.8-27b", OTHER_MODEL]
+        "hisar-eski-14b", "hisar-eski-14b", f"hisar-{strong}", OTHER_MODEL]
