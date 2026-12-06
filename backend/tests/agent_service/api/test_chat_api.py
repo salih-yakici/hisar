@@ -1,13 +1,23 @@
 """Aşama 0.3 kabul testleri: anahtar devri sözleşmesi (ADR-009, docs/03 agent-service)."""
 import json
+import tomllib
 import uuid
+from copy import deepcopy
+from datetime import date
 from pathlib import Path
 
 import httpx
 import pytest
 
-from apps.agent_service.dependencies import get_assistant_store, get_tenant_guard, get_tenant_limits
+from apps.agent_service.dependencies import (
+    get_assistant_store,
+    get_model_catalog,
+    get_tenant_guard,
+    get_tenant_limits,
+)
 from apps.agent_service.main import create_app
+from hisar_core.config import INFRA_DIR
+from modules.inference.domain.catalog import parse
 
 from ..fakes import FakeTenantGuard, FakeTenantLimits
 
@@ -343,3 +353,57 @@ async def test_inactive_tenant_key_rejected(client, litellm):
 async def test_health(client):
     r = await client.get("/health")
     assert r.json() == {"status": "ok"}
+
+
+def _lifecycle_catalog():
+    """Gerçek models.toml (vllm) + beklemedeki ve emekli bloklar (MY K3); `.env`'e yaslanmaz."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    models, retired_on = raw["vllm"]["models"], date(2027, 1, 15)
+    models["yedek-27b"] = deepcopy(models["qwen3.8-27b"]) | {"port": 8099, "state": "standby"}
+    models["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+                          "retired_on": retired_on}
+    models["eski-guard"] = {"state": "retired", "kind": "chat", "customer": False, "retired_on": retired_on}
+    return parse(raw, "vllm")
+
+
+@pytest.fixture
+async def lifecycle_client(litellm):
+    app = _app(litellm)
+    app.dependency_overrides[get_model_catalog] = _lifecycle_catalog
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent") as c,
+    ):
+        yield c
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_retired_customer_model_is_410_with_replacement(lifecycle_client, litellm, stream):
+    """Dış sözleşme (MY K3, ADR-099 ek 1): emekli müşteri modeli 410 `model_retired`, yerine geçen ad
+    `details[0].issue`'da; geçide model çağrısı yok (yalnızca anahtar doğrulaması)."""
+    r = await lifecycle_client.post("/v1/chat/completions", **_chat("sk-acme", model="hisar-eski-14b", stream=stream))
+    assert r.status_code == 410
+    err = r.json()["error"]
+    assert set(err) == {"code", "message", "details", "request_id"}
+    assert err["code"] == "model_retired"
+    assert err["details"][0] == {"field": "model", "issue": "hisar-qwen3.8-27b"}
+    assert err["request_id"] == r.headers["x-request-id"]
+    assert litellm.calls == [("/key/info", "sk-acme")]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_standby_customer_model_is_503_disabled(lifecycle_client, litellm, stream):
+    r = await lifecycle_client.post("/v1/chat/completions", **_chat("sk-acme", model="hisar-yedek-27b", stream=stream))
+    assert r.status_code == 503
+    err = r.json()["error"]
+    assert err["code"] == "model_disabled" and err["request_id"] == r.headers["x-request-id"]
+    assert litellm.calls == [("/key/info", "sk-acme")]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+async def test_retired_internal_model_takes_todays_path(lifecycle_client, litellm, stream):
+    """`customer = false` emekli ad bugünkü yoldan geçide gider (iç modelin durumu açığa çıkmaz)."""
+    r = await lifecycle_client.post("/v1/chat/completions",
+                                    **_chat("sk-acme", model="hisar-eski-guard", stream=stream))
+    assert (r.status_code, r.json()["error"]["code"]) == (400, "gateway_rejected")
+    assert litellm.calls == [("/key/info", "sk-acme"), ("/v1/chat/completions", "sk-acme")]

@@ -59,6 +59,7 @@ from modules.harness.services.thread_runs import ThreadRunService
 from modules.harness.services.thread_service import ThreadService
 from modules.harness.services.tool_results import ToolResultStore
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import ModelCatalog
 from modules.knowledge.adapters.pg_library import PgLibrary
 from modules.knowledge.adapters.rag_client import RagServiceClient
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
@@ -256,13 +257,19 @@ def get_thread_service(
     return ThreadService(threads, limits, PgRunStore(request.app.state.sessions), request.app.state.checkpointers)
 
 
+def get_model_catalog() -> ModelCatalog:
+    """models.toml, ortamın arka ucu (ADR-026); süreç başına bir kez okunur (`catalog` önbelleği)."""
+    s = get_agent_settings()
+    return catalog(s.models_file, s.model_backend)
+
+
 def get_chat_service(
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
+    models_toml: ModelCatalog = Depends(get_model_catalog),
 ) -> ChatService:
-    s = get_agent_settings()
-    service = ChatService(models, limits, catalog(s.models_file, s.model_backend).context_of)
+    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model)
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service
