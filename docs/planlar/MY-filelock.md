@@ -1,6 +1,6 @@
 # MY ek — filelock 4.2.4 → 4.3.0 (güvenlik taraması)
 
-**Durum:** sürüm 1 (2026-12-06). TL onayı (2026-12-06): "Evet, yükselt ve birleştir (Önerilen)".
+**Durum:** sürüm 2 (2026-12-06; sürüm 1 @ cf3d1673 UYGUN, `docs/denetim/2026-12-06-my-filelock-tasarim.md`, adım 1 13e789d6). TL onayı (2026-12-06): "Evet, yükselt ve birleştir (Önerilen)".
 
 **Ne:** PR #28'de CI "Güvenlik taraması" (pip-audit) kırmızı: `filelock 4.2.4` için 2026-12-06'da yayımlanan 60
 CVE (düzeltme 4.3.0; biri 4.2.12). MY'nin değişikliğinden bağımsız; main 2026-12-05'te yeşildi.
@@ -14,3 +14,14 @@ filelock'u yalnızca `cachecontrol` çeker (pip-audit'in geliştirme grubu bağ�
 **Sahip:** platform-engineer (`backend/pyproject.toml` / kilit, team-workflow). **Test:** `uv lock --check`,
 `pip-audit` açık yok, hedefli pytest gerekmez (çalışma zamanı kodu yok); CI tam koşar.
 **Etki haritası:** ad taşıma / silme yok, sözleşme tüketicisi yok.
+
+## Sürüm 2 — watermark kilidi (2026-12-06)
+
+13e789d6 sonrası CI'da pip-audit yine kırmızı: bulgu `infra/watermark/uv.lock`'ta (filelock 4.2.4, torch'un bağımlılığı;
+30 CVE, düzeltme 4.3.0). Yerel pip-audit bunu görmemişti (yerel açık veritabanı geride). backend ve voice-agent temiz.
+
+**Adım 2 (devops):** `infra/watermark/pyproject.toml` `exclude-newer` "2026-11-09T00:00:00Z" → "2026-11-22T03:00:00Z"
+(iki hafta kuralı korunur: bugün − 14 gün; emsal DZ4 adım 0a, 53a44665) ve `uv lock --upgrade-package filelock==4.3.0`.
+Kilitte yalnızca filelock değişmeli (başka paket değişirse dur, rapor et). `infra/security/pip-audit.sh` 0.
+**Sunucu notu:** filelock watermark imajında çalışma zamanında (torch); bir sonraki `update.sh` watermark imajını yeniden
+kurar (TL penceresi). Davranış değişmez. **Etki haritası:** ad taşıma / silme yok.
