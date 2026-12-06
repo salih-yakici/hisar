@@ -2011,9 +2011,9 @@ Uygulama kuralları:
 - `/key/info` müşteri anahtarının kendisiyle çağrılır (anahtar yalnızca kendi
   bilgisini görebilir). `metadata.tenant_id` geçerli bir UUID değilse istek reddedilir.
 - Doğrulama sonucu önbelleğe alınmaz: iptal edilen anahtar bir sonraki istekte düşer.
-- Düz model adı (`hisar-qwen4-35b-a3b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
-  takımı yalnızca müşteriye açık modelleri çağırabilir; müşteriye açık olmayan (`customer = false`) modeller kapalıdır;
-  `stream: true` ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
+- Düz model adı (`hisar-qwen3.8-27b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
+  takımı yalnızca müşteriye açık modelleri çağırabilir (koruma ve yeniden sıralama modelleri kapalı); `stream: true`
+  ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
   Bilinmeyen slug → `assistant_not_found`. Kiracı asistanında koleksiyonlar bağlı olanlardır
@@ -2381,21 +2381,12 @@ koşuluyla). Geçiş sütunu ADR-099 ile eklendi; boş olan önceki satırlar AD
 | SON sürümü | duygu `olumlu` / `notr` / `olumsuz` | `positive` / `neutral` / `negative` | `GET /v1/audio/batches/{id}` `items[].sentiment`, `GET /v1/audio/batches/{id}/results.csv` `duygu` sütunu | yanıtta hemen (kayıtlı veri göçle çevrildi) |
 | SON sürümü | tını `kadin` / `erkek` | `female` / `male` | `GET /v1/audio/voices` `voices[].gender` | yanıtta hemen |
 | SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
-| Q4 denemesi | ana model adı `hisar-qwen3.8-27b` | `hisar-qwen4-35b-a3b` | `POST /v1/chat/completions` `model` (düz model adı), `GET /playground/models` | eşanlamlı yok — model değişti; eski adla gelen istek "model yok" hatası alır; güncel ad `/v1/models` ve portal API anahtarı sayfasında (TL kararı K2, `docs/denetim/2026-12-05-tl-karar-q4-model-adi.md`) |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı
 sabit listeyle karşılaştıran ya da bu alanlar için katı enum üreten istemcidir (değer listesini güncellemesi yeter).
 Ses kimliğinde eski değeri gönderen istemci bir sürüm çalışmaya devam eder; `default`'a geçmesi gerekir. Görüşme
 kontrol sonucu (`met` / `not_met` / `not_applicable`) yalnızca portal yüzeyindedir, bu tabloya girmez.
-
-Q4 notları: tarih "Q4 denemesi", ana modelin değiştiği duyurulu geçiş penceresidir. Model adı istek değeridir; ANAYASA
-§13 ve ADR-099 istekte eski değerin bir sürüm eşanlamlı kabul edilmesini ister, ama model kataloğu adlarını ayırmaz.
-Bu boşlukta TL eşanlamlı tutulmamasına karar verdi (K2): takma ad, model adını `infra/models.toml` dışına yazar
-(ANAYASA §7.5) ve yeni modeli eski adla gösterirdi. Asistanla (`assistant:<slug>`) çalışan istemciler etkilenmez
-(asistan model adı değil rol adı saklar); etkilenen, düz model adını sabit yazan istemcidir. Deneme boyunca
-değerlendirme yargıcı da yeni modeldir; kurum değerlendirme koşularının puanları önceki koşularla bire bir
-karşılaştırılamaz.
 
 ## Bellek (AM5, ADR-084)
 
