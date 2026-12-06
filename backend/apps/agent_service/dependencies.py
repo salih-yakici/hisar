@@ -7,7 +7,14 @@ import httpx
 from fastapi import Depends, Request
 
 from apps.agent_service.config import get_agent_settings
-from apps.agent_service.wiring.infra import AppState, assistant_roles, build_browser, build_run_service, wait_phrases
+from apps.agent_service.wiring.infra import (
+    AppState,
+    assistant_roles,
+    build_browser,
+    build_run_service,
+    model_sampling,
+    wait_phrases,
+)
 from hisar_core.config import INFRA_DIR
 from hisar_core.durable import DbosJobs
 from hisar_core.jobs import JobEvents
@@ -128,6 +135,7 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        library or PgLibrary(state.sessions), state.agent_gate, store,
                        state.skills, PgToolCatalog(state.sessions, PgAuditLog), LiteLLMMcpClient(s.litellm_base_url),
                        streaming=s.chat_streaming, model_name=models_toml.name, model_fallback=models_toml.fallback,
+                       model_sampling=model_sampling(s),
                        model_context=lambda role: models_toml.model(role).context,
                        calculator=SimpleEvalCalculator(),
                        run_log=(log := PgRunLog(state.sessions)), user_tokens=log,
