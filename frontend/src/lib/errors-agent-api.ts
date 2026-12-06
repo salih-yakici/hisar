@@ -41,7 +41,7 @@ export const AGENT_API_ERRORS: Record<string, string> = {
     "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene."
   ),
   model_retired: k("Bu model kullanımdan kaldırıldı. Hata ayrıntısındaki yerine geçen modelin adını istekte kullan."),
-  model_disabled: k("Bu model geçici olarak kapalı. Bir süre sonra yeniden dene ya da başka bir model seç."),
+  model_disabled: k("Bu model şu an kapalı. Başka bir model seç ya da yöneticine sor."),
   model_timeout: k("Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç."),
   conversation_full: k("Bu sohbet çok uzadı. Yeni sohbet başlat; önceki sohbet geçmişte kalır."),
 }

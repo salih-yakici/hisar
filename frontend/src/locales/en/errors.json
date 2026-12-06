@@ -94,7 +94,7 @@
   "Kurumun aylık bütçesi doldu; ayın 1'inde yenilenir. Bütçeyi artırmak için yöneticinle görüş.": "Your organization's monthly budget is used up; it renews on the 1st. Talk to your administrator to raise it.",
   "Konuşma ya da okunan dokümanlar modelin sınırını aşıyor. Yeni bir sohbet başlat ya da soruyu daraltıp tekrar dene.": "The conversation or the documents read exceed the model's limit. Start a new chat or narrow the question and try again.",
   "Bu model kullanımdan kaldırıldı. Hata ayrıntısındaki yerine geçen modelin adını istekte kullan.": "This model has been retired. Use the replacement model name given in the error details in your request.",
-  "Bu model geçici olarak kapalı. Bir süre sonra yeniden dene ya da başka bir model seç.": "This model is temporarily disabled. Try again later or choose another model.",
+  "Bu model şu an kapalı. Başka bir model seç ya da yöneticine sor.": "This model is currently disabled. Choose another model or ask your administrator.",
   "Model zamanında yanıt vermedi. Soruyu kısaltıp tekrar dene; sürerse destekle iletişime geç.": "The model didn't respond in time. Shorten the question and try again; if it persists, contact support.",
   "TC kimlik numarası": "Turkish ID number",
   "vergi kimlik numarası": "tax ID number",

@@ -31,7 +31,7 @@ import { priceSchema, toPriceBody, type PriceInput } from "../schemas"
 import type { OpsModelPrice } from "../types"
 import { InlineError } from "@/components/shared/inline-error"
 
-const KIND = enumMap(modelKindValues)<string>({
+export const KIND = enumMap(modelKindValues)<string>({
   chat: k("Sohbet"),
   embedding: k("Gömme"),
   rerank: k("Yeniden sıralama"),
