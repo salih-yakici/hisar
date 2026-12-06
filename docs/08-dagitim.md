@@ -52,21 +52,25 @@ elle, resmî depolardan indirilir.
 
 | Servis | Ağırlık (Hugging Face) | Ad (API, LiteLLM, vLLM) | Rol | Port | Pay |
 |---|---|---|---|---|---|
-| vllm-llm | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | strong, medium, judge | 8001 | 0,66 |
+| vllm-qwen4-35b-a3b | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0, ~40 GB; Q4 denemesi, kendi vLLM imajı) | `hisar-qwen4-35b-a3b` | strong, medium, judge | 8008 | 0,71 |
 | vllm-embedding | `BAAI/bge-m3` (MIT, 2,3 GB) | `hisar-bge-m3` | embedding | 8003 | 0,04 |
-| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,04 |
-| vllm-guard | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | guard | 8005 | 0,17 |
+| vllm-reranker | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0, 1,2 GB) | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 |
+| — (beklemede) | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0, 31 GB) | `hisar-qwen3.8-27b` | — (Q4: `standby`, ağırlık diskte) | 8001 | — |
+| — (beklemede) | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0, 16 GB) | `hisar-qwen3guard-8b` | — (Q4: `standby`, `guard` rolü yok) | 8005 | — |
 
-Toplam pay 0,91 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek kullanım ölçülür, paylar güncellenir.
+Beklemedeki modeller GPU servisi üretmez, pay toplamına girmez; portları ayrılmış kalır (MY). Ses modelleri
+(whisper 0,03, voxcpm2 0,11; ADR-088) ile açık pay toplamı 0,92 (≤ 0,92). İlk kurulumda `make gpu-ps` ile gerçek
+kullanım ölçülür, paylar güncellenir.
 
 **1. Ağırlıklar** (GPU sunucusunda, `/data/models` ayrı bölümde):
 ```bash
 pip install -U "huggingface_hub[cli]"
 cd /data/models
-hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8
+hf download Qwen/Qwen4-35B-A3B-FP8    --local-dir Qwen4-35B-A3B-FP8 --revision 4d35041fcd017a5608bd83bb65388757919d029c
+hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8      # beklemede (Q4); geri dönüş için diskte
 hf download BAAI/bge-m3               --local-dir bge-m3 --exclude "onnx/*" "colbert*" "sparse*"
 hf download Qwen/Qwen3-Reranker-0.6B  --local-dir Qwen3-Reranker-0.6B
-hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B
+hf download Qwen/Qwen3Guard-Gen-8B    --local-dir Qwen3Guard-Gen-8B    # beklemede (Q4)
 ```
 bge-m3 yalnızca `pytorch_model.bin` (pickle) yayınlıyor: bir kez safetensors'a çevir, `.bin`'i sil
 (vLLM önce safetensors'u yükler; pickle yüklemesi kod çalıştırma riski taşır):
@@ -100,8 +104,10 @@ Kritik noktalar:
 - `ipc: host` — yoksa vLLM çöker
 - `start_period: 600s` — erken sağlık kontrolü sonsuz yeniden başlatma döngüsü yaratır
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
-- Ana modelde düşünme kipi varsayılan kapalı (`--default-chat-template-kwargs`); araç çağrısı
-  `--tool-call-parser qwen3_coder`, görsel girdi kapalı (`--language-model-only`)
+- vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
+  (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
+  akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon 4d35041f;
+  MANIFEST.tsv ile denetlenir), n-gram tablosu GPU'da (`--engram-config`, TL kararı)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
 
 ## Sanal sunucu yığını

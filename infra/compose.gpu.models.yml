@@ -3,8 +3,8 @@
 # Bellek payı toplamı: 0.92
 name: hisar-gpu
 services:
-  vllm-qwen3-8-27b:
-    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+  vllm-qwen4-35b-a3b:
+    image: vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286
     restart: unless-stopped
     ipc: host
     ulimits:
@@ -17,27 +17,37 @@ services:
       VLLM_NO_USAGE_STATS: '1'
       VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
     ports:
-    - ${HOST_IP}:8001:8000
+    - ${HOST_IP}:8008:8000
     command:
     - --model
-    - /models/Qwen3.8-27B-FP8
+    - /models/Qwen4-35B-A3B-FP8
     - --served-model-name
-    - hisar-qwen3.8-27b
+    - hisar-qwen4-35b-a3b
     - --max-model-len
     - '65536'
+    - --trust-remote-code
     - --language-model-only
     - --enable-prefix-caching
     - --max-num-seqs
     - '256'
+    - --kv-cache-dtype
+    - nvfp4
+    - --attention-config.indexer_kv_dtype
+    - fp8
+    - --disable-flashinfer-autotune
     - --reasoning-parser
-    - qwen3
+    - qwen4
     - --enable-auto-tool-choice
     - --tool-call-parser
-    - qwen3_coder
+    - qwen4
+    - --speculative-config
+    - '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}'
+    - --engram-config
+    - '{"cpu_offload": false}'
     - --default-chat-template-kwargs
     - '{"enable_thinking": false}'
     - --gpu-memory-utilization
-    - '0.56'
+    - '0.71'
     deploy:
       resources:
         reservations:
@@ -128,48 +138,6 @@ services:
     - '{"architectures": ["Qwen3ForSequenceClassification"], "classifier_from_token": ["no", "yes"], "is_original_qwen3_reranker": true}'
     - --gpu-memory-utilization
     - '0.03'
-    deploy:
-      resources:
-        reservations:
-          devices:
-          - driver: nvidia
-            device_ids:
-            - '0'
-            capabilities:
-            - gpu
-    healthcheck:
-      test:
-      - CMD
-      - curl
-      - -fsS
-      - http://localhost:8000/health
-      interval: 30s
-      timeout: 5s
-      start_period: 600s
-  vllm-qwen3guard-8b:
-    image: vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
-    restart: unless-stopped
-    ipc: host
-    ulimits:
-      memlock: -1
-      stack: 67108864
-    volumes:
-    - /data/models:/models:ro
-    environment:
-      HF_HUB_OFFLINE: '1'
-      VLLM_NO_USAGE_STATS: '1'
-      VLLM_API_KEY: ${VLLM_API_KEY:?.env.gpu VLLM_API_KEY (uygulama sunucusuyla aynı)}
-    ports:
-    - ${HOST_IP}:8005:8000
-    command:
-    - --model
-    - /models/Qwen3Guard-Gen-8B
-    - --served-model-name
-    - hisar-qwen3guard-8b
-    - --max-model-len
-    - '8192'
-    - --gpu-memory-utilization
-    - '0.15'
     deploy:
       resources:
         reservations:

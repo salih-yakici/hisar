@@ -42,19 +42,44 @@ currency = "TRY"                 # TRY | USD | EUR
 image = "vllm/vllm-openai:v0.30.0@sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90"          # Qwen3.6+ için >= 0.19; yükseltme ölçümle
 
 [vllm.roles]
-strong = "qwen3.8-27b"
-medium = "qwen3.8-27b"          # tek GPU: ayrı orta model yok
-judge = "qwen3.8-27b"           # değerlendirme yargıcı (ADR-024)
+strong = "qwen4-35b-a3b"
+medium = "qwen4-35b-a3b"        # tek GPU: ayrı orta model yok
+judge = "qwen4-35b-a3b"         # değerlendirme yargıcı (ADR-024)
 embedding = "bge-m3"
 reranker = "qwen3-reranker-0.6b"
-guard = "qwen3guard-8b"
 stt = "whisper-large-v3-turbo"  # ses (ADR-088): rol yoksa ses uçları kapalı
 tts = "voxcpm2"
+# guard rolü yok (Q4): qwen3guard-8b beklemede, anlamsal koruyucu boşta (hisar_guard.py, ADR-025 eki Q4)
 
 [vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
 judge = "judge"                 # hisar-judge: değerlendirme harcaması analitikte ayrı görünür
 
+[vllm.models."qwen4-35b-a3b"]
+kind = "chat"
+customer = true
+price_in = 40.0                 # 1M girdi tokeni (Qwen 3.8 ile aynı başlangıç; konsoldan değişir)
+price_out = 120.0
+hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon 4d35041f (MANIFEST.tsv ile denetlenir, Q4)
+dir = "Qwen4-35B-A3B-FP8"                    # /data/models altında
+port = 8008                     # 8001 beklemedeki qwen3.8-27b'de (port açık + beklemede benzersiz, MY)
+gpu_share = 0.71                # ~100 GB: 39,7 GB ağırlık + 20,5 GB n-gram tablosu (GPU'da, TL) + çalışma + önbellek
+context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
+# Qwen4 tarifi; kanal etiketi (resmî sürümlü etiket yok, TL kararı 2026-12-05): asıl sabitleme içerik özeti (sha256);
+# CUDA 13.2.1, yapı commit'i f247de72 (imaj etiketi; herkese açık vLLM deposunda bulunamadı, 2026-12-05);
+# kabulde resmî sürümlü vLLM etiketine geçilir
+image = "vllm/vllm-openai:qwen4@sha256:63a160daa7b2c7eac713d2097c6d84d52d4ccf9a935788acdd610a563d39d286"
+# --trust-remote-code: tokenizer modelin deposunda (security incelemesi, Q4). Önbellek NVFP4 (tarif, H200);
+# --max-num-seqs: karma mimari (Gated DeltaNet) dizi başına durum bloğu ister, Qwen 3.8'deki gibi 256.
+# --engram-config cpu_offload false: n-gram tablosu GPU'da (TL kararı; tarif varsayılanı ana bellek)
+args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
+        "--kv-cache-dtype", "nvfp4", "--attention-config.indexer_kv_dtype", "fp8", "--disable-flashinfer-autotune",
+        "--reasoning-parser", "qwen4", "--enable-auto-tool-choice", "--tool-call-parser", "qwen4",
+        "--speculative-config", '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}',
+        "--engram-config", '{"cpu_offload": false}',
+        "--default-chat-template-kwargs", '{"enable_thinking": false}']
+
 [vllm.models."qwen3.8-27b"]
+state = "standby"               # Q4 denemesi: beklemede (geri açma: active + roller)
 kind = "chat"
 customer = true
 price_in = 40.0                 # 1M girdi tokeni
@@ -102,6 +127,7 @@ rerank_query = "<|im_start|>system\nJudge whether the Document meets the require
 rerank_document = "<Document>: {document}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 [vllm.models."qwen3guard-8b"]
+state = "standby"               # Q4: GPU payı Qwen4'e (ADR-025 eki Q4); geri açma: active + guard rolü
 kind = "chat"
 customer = false
 hf = "Qwen/Qwen3Guard-Gen-8B"                # Apache-2.0; 4B için gpu_share 0.10

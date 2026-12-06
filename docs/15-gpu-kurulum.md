@@ -30,12 +30,14 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 |---|---|---|---|---|---|---|
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
 | 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 (~4 GB) |
-| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | guard (koruma) | 8005 | 0,15 (~21 GB) |
-| 4 | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` (+ `hisar-judge`) | strong, medium, judge | 8001 | 0,56 (~79 GB) |
+| 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | beklemede (Q4: `standby`, `guard` rolü yok; geri açma: `active` + `guard` rolü) | 8005 | — (0,15 ana modele geçti) |
+| 4 | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0; uzak kodlu tokenizer, revizyon 4d35041f) | ~40 GB | `hisar-qwen4-35b-a3b` (+ `hisar-judge`) | strong, medium, judge (Q4 denemesi; kendi vLLM imajı `vllm/vllm-openai:qwen4`) | 8008 | 0,71 (~100 GB) |
+| — | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` | beklemede (Q4: `standby`; geri dönüş için diskte) | 8001 | — |
 | 5 | `openai/whisper-large-v3-turbo` (MIT) | 1,6 GB | `hisar-whisper-large-v3-turbo` | stt (konuşmadan yazıya; ADR-088) | 8006 | 0,03 (~4 GB) |
 | 6 | `openbmb/VoxCPM2` (Apache-2.0) | 4,7 GB | `hisar-voxcpm2` | tts (yazıdan sese; vLLM-Omni, kendi imajı `infra/gpu/voxcpm`) | 8007 | 0,11 (~15 GB) |
 
-**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~57 GB). **VRAM payı** = GPU belleğinden modele
+**Disk** = sunucunun diskine inen ağırlık dosyaları (toplam ~97 GB; beklemedeki Qwen 3.8 ve koruma modelinin
+ağırlıkları da diskte kalır). **VRAM payı** = GPU belleğinden modele
 ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma önbelleği bu payın içindedir.
 
 ### GPU belleği (141 GB) nasıl bölünüyor
@@ -43,11 +45,13 @@ ayrılan alan (vLLM `--gpu-memory-utilization`); ağırlıklar **ve** konuşma �
 ```
 H200 toplam VRAM: 141 GB
 │
-├── Ana model (pay 0,56) ................ 79 GB
-│     ├── ağırlıklar ..................... 30 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
-│     └── konuşma önbelleği (KV cache) ... ~46 GB  ← müşteri istekleri burada işlenir
+├── Ana model, Qwen4 (pay 0,71) ........ 100 GB  (Q4 denemesi; koruma modelinin payı buraya geçti)
+│     ├── ağırlıklar ..................... 40 GB   (bir kez yüklenir, bütün müşteriler paylaşır)
+│     ├── n-gram tablosu ................. 20,5 GB (GPU'da, `--engram-config`; TL kararı, tarif varsayılanı ana bellek)
+│     └── çalışma + dizi durumu + konuşma önbelleği (KV cache, NVFP4) ← müşteri istekleri burada işlenir
+│                                                  (kapasite açılış logundan okunur)
 │
-├── Koruma modeli (pay 0,15) ............ 21 GB   (15 ağırlık + ~2 çalışma + ~4 önbellek)
+├── Koruma modeli ...................... beklemede (Q4; geri açma Qwen4 ile birlikte pay ölçümü ister)
 ├── bge-m3 (pay 0,04) ...................  2 GB   (gömme modeli önbellek ayırmaz; payın kalanı boşta)
 ├── Reranker (pay 0,03) .................  4 GB   (1 ağırlık + 3 önbellek/çalışma)
 │                                         ──────
@@ -61,15 +65,20 @@ H200 toplam VRAM: 141 GB
 
 Paylar 2026-11-06'da ölçümle (vLLM açılış logu + nvidia-smi) daraltıldı: ana model 0,66 → 0,56 (864k → ~650k
 token önbellek), koruma 0,17 → 0,15, reranker 0,04 → 0,03; bge-m3 payını kullanmadığı için değişmedi. Kurum trafiği artınca
-Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır.
+Grafana › GPU › KV önbellek doluluğu izlenir; sürekli yüksekse pay geri açılır ya da ses ikinci GPU'ya taşınır. Q4
+denemesinde ana model (Qwen4) 0,71: Qwen 3.8'in 0,56'sı ve koruma modelinin 0,15'i (ikisi beklemede) ona geçti,
+toplam 0,92 aynı.
 
 - vLLM açılışta payın **tamamını** ayırır; `nvidia-smi` modeller boştayken de ~135 GB dolu gösterir (ses modelleri dahil) — normal.
 - **Müşteri kapasitesi = ana modelin konuşma önbelleği.** O an cevap üretilen her isteğin bağlamı (soru +
   doküman parçaları + cevap) burada durur, istek bitince boşalır. Müşterinin dokümanları ve sohbet geçmişi
   VRAM'de değil, uygulama sunucusundaki Postgres'tedir.
-- Kaba hesap (ölçülmeden): token başına ~0,25 MB önbellek → ~60 GB ≈ 240 bin token; tipik doküman sorusu
-  6–10 bin token → aynı anda ~25–40 istek (pratikte yüzlerce aktif kullanıcı). Kesin değer Adım 6'da logdan.
-- Kapasite yetmezse: `--kv-cache-dtype fp8` (≈ 2 kat, ölçerek), koruma modelini 4B'ye indirmek, ikinci GPU.
+- **Q4 denemesi (Qwen4, pay 0,71):** kapasite açılış logundan okunur (Adım 6: "GPU KV cache size", "Maximum
+  concurrency"); dört katmandan yalnızca biri tam dikkat katmanı, önbelleği NVFP4 ve n-gram tablosu payın içinde
+  olduğu için Qwen 3.8'deki kaba hesap (token başına ~0,25 MB) bu modele uymaz.
+- Kapasite yetmezse: ikinci GPU ya da pay ölçümüyle yeniden dağıtım. NVFP4 açılmazsa `--kv-cache-dtype fp8`'e
+  dönülür (kapasite düşer). n-gram tablosunu ana belleğe almak TL kararını değiştirir. Koruma modeli Q4'te
+  beklemede; geri açılırsa Qwen4 ile birlikte pay ölçüm ister (ADR-025).
 
 Payların toplamı 0,92'yi geçmez (`models.toml` denetler). Küçükten büyüğe kurulur: bellek sorunu çıkarsa hangi modelde
 olduğu belli olur. **vLLM ayrıca kurulmaz:** her model, sabit sürümlü `vllm/vllm-openai` Docker imajıyla
@@ -216,8 +225,9 @@ Tablodaki sırayla (ilk ikisi dakikalar, büyük model bağlantına göre 10–3
 ```bash
 make gpu-fetch m="bge-m3"
 make gpu-fetch m="qwen3-reranker-0.6b"
-make gpu-fetch m="qwen3guard-8b"
-make gpu-fetch m="qwen3.8-27b"
+make gpu-fetch m="qwen4-35b-a3b"            # MANIFEST'teki revizyon 4d35041f… olmalı (uzak kod, Q4)
+make gpu-fetch m="qwen3guard-8b"            # beklemede (Q4): ağırlık diskte, servis yok
+make gpu-fetch m="qwen3.8-27b"              # beklemede (Q4): geri dönüş için diskte
 cat /data/models/MANIFEST.tsv
 du -sh /data/models/*
 ```
@@ -231,9 +241,8 @@ doğrular ve `.bin`'i siler (pickle dosyası vLLM'e verilmez).
 Yarıda kalırsa aynı komutu tekrar çalıştır: inmiş dosyalar atlanır. Hugging Face belirteci gerekmez
 (modeller herkese açık).
 
-**Geçti:** altı klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen3Guard-Gen-8B`, `Qwen3.8-27B-FP8`,
-`whisper-large-v3-turbo`, `VoxCPM2`),
-MANIFEST'te altı satır, toplam ~57 GB.
+**Geçti:** yedi klasör var (`bge-m3`, `Qwen3-Reranker-0.6B`, `Qwen4-35B-A3B-FP8`, `Qwen3Guard-Gen-8B`,
+`Qwen3.8-27B-FP8`, `whisper-large-v3-turbo`, `VoxCPM2`), MANIFEST'te yedi satır, toplam ~97 GB.
 
 ---
 
@@ -242,12 +251,12 @@ MANIFEST'te altı satır, toplam ~57 GB.
 ```bash
 make gpu-models-up m="bge-m3"               && sleep 60  && make gpu-ps
 make gpu-models-up m="qwen3-reranker-0.6b"  && sleep 60  && make gpu-ps
-make gpu-models-up m="qwen3guard-8b"        && sleep 180 && make gpu-ps
-make gpu-models-up m="qwen3.8-27b"          && make gpu-logs m="qwen3.8-27b"   # Ctrl-C ile çık
+make gpu-models-up m="qwen4-35b-a3b"        && make gpu-logs m="qwen4-35b-a3b"   # Ctrl-C ile çık
 make gpu-models-up m="whisper-large-v3-turbo" && sleep 60 && make gpu-ps
 make gpu-models-up m="voxcpm2"              && sleep 120 && make gpu-ps   # ilk açılışta imajı kurar (infra/gpu/voxcpm)
 make gpu-ps
 ```
+Beklemedeki modellerin (Q4: `qwen3guard-8b`, `qwen3.8-27b`) servisi yoktur, açılmaz.
 Her adımda `make gpu-ps` servisin durumunu (`starting` → `healthy`) ve GPU bellek kullanımını gösterir.
 voxcpm imajının paketleri özetli kilitten kurulur (`infra/gpu/voxcpm/requirements.txt`, DZ3 C8): taban imaj ya da
 `requirements.in` değişince `infra/gpu/voxcpm/lock.sh` (Docker + uv; taban imajın kurulu paketleri kısıt) yeniden
@@ -259,19 +268,18 @@ Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph 
 |---|---|
 | bge-m3 | ~6 GB |
 | + reranker | ~12 GB |
-| + guard | ~36 GB |
-| + ana model | ~110 GB |
+| + ana model (Qwen4, pay 0,71) | ~112 GB |
 | + Whisper turbo, VoxCPM2 (ses, ADR-088) | ~135 GB |
 
-**Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen3.8-27b"`, açılış sırasında) ve not al:
+**Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen4-35b-a3b"`, açılış sırasında) ve not al:
 ```
 GPU KV cache size: … tokens                                   ← konuşma önbelleğinin token kapasitesi
 Maximum concurrency for 65,536 tokens per request: …x          ← en uzun bağlamla aynı anda kaç istek
 ```
-Koruma modelinin logunda da aynı iki satır olmalı; "No available memory for the cache blocks" hatası
-verirse payı yetmiyor demektir (§9).
+Q4'te n-gram tablosunun GPU'ya yüklendiği satır da not edilir. "No available memory for the cache blocks" hatası
+verirse payı yetmiyor demektir (§9). Koruma modeli Q4 denemesinde beklemede.
 
-**Geçti:** dört servis `healthy`; toplam bellek tablodakine yakın; iki kapasite satırı not edildi.
+**Geçti:** beş servis `healthy`; toplam bellek tablodakine yakın; iki kapasite satırı not edildi.
 
 ---
 
@@ -290,7 +298,7 @@ Her model için gerçek istek (LiteLLM'siz, doğrudan vLLM'e):
 | ana model | hız | tek istekte token/sn — **not al** |
 | bge-m3 | gömme | 1024 boyut; ilgili cümle ilgisizden daha yakın |
 | reranker | yeniden sıralama | ilgili doküman öne geçiyor |
-| guard | koruma kararı | zararlı istek "Unsafe", zararsız istek değil |
+| guard | koruma kararı | zararlı istek "Unsafe", zararsız istek değil (Q4: koruma modeli beklemede, satır çıkmaz) |
 
 Tek model: `make gpu-smoke m="bge-m3"`.
 
@@ -348,10 +356,10 @@ make gpu-check                         # LiteLLM → tünel → vLLM, her modele
 - [ ] Giriş → Panel açılıyor
 - [ ] Koleksiyonda soru → kaynaklı cevap (gömme + ana model)
 - [ ] Asistan sohbeti (İK politika asistanı) → cevap ve "N adım attı" altında doküman araması
-- [ ] Playground → `hisar-qwen3.8-27b` ile serbest sohbet; cevap altında süre ve token
+- [ ] Playground → `hisar-qwen4-35b-a3b` ile serbest sohbet; cevap altında süre ve token
 - [ ] Doküman yükle → "hazır" olana kadar işleniyor (gömme GPU'da)
 - [ ] Değerlendirme (bir asistanda kısa set) → yargıç puanları geliyor
-- [ ] Analitik → modeller `hisar-qwen3.8-27b`, `hisar-bge-m3`, `hisar-judge`; Asistan sağlığı'nda süreler
+- [ ] Analitik → modeller `hisar-qwen4-35b-a3b`, `hisar-bge-m3`, `hisar-judge`; Asistan sağlığı'nda süreler
 - [ ] (MCP bağlantın varsa) asistan bağlı sistemi sorguluyor
 
 **Notlar**
@@ -419,8 +427,8 @@ Ayrıca not et:
    uyumlu, özetiyle `etiket@sha256:…`; `make gpu-up` biçimi denetler; sunucudaki imajın özeti `docker image inspect
    --format '{{index .RepoDigests 0}}' nvcr.io/nvidia/k8s/dcgm-exporter:<etiket>`), `DOCKER_GID`
    (`stat -c %g /var/run/docker.sock`).
-2. Güvenlik duvarı: 8001–8005, 9100, 9400 **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim
-   ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
+2. Güvenlik duvarı: `models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`), 9100, 9400, 12345
+   **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
 3. `make gpu-up` (modeller + izleme; Compose yalnızca yapılandırması değişen servisi yeniden kurar: `HOST_IP`
    değiştiyse modeller, yalnızca izleme ayarı değiştiyse yalnızca izleme; `make gpu-down` gereksiz kesintidir),
    `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
@@ -463,6 +471,12 @@ dakika ölü servise gider (müşteri 502 alır) ya da durdurulan modelin izleme
    (Prometheus hedef dosyasını kendisi yeniden okur; Status › Targets'ta hedefin kalktığını gör).
 3. **Sonra GPU sunucusunda** `git pull` → `make gpu-up`: `--remove-orphans` dosyadan çıkan servisi durdurup kaldırır,
    ağırlık diskte kalır.
+
+**Aynı pencerede aç ve kapa** (Q4: Qwen4 açılır, Qwen 3.8 ve koruma modeli beklemeye alınır): yeni model açık
+olmadan rolü taşınamayacağı için sıra **önce GPU** (`make gpu-firewall` yeni port için → `make gpu-up`), sonra
+uygulamada `update.sh`. Arada geçit kapatılan modellere gider: duyurulu pencere içinde 502, kaldırılan hedeflerin
+`ServiceDown`'ı ve koruma modeli için `guard.unavailable` / `GuardModelUnavailable` görülebilir; `update.sh`
+LiteLLM'i yeniden başlattıktan sonra kesilmeleri beklenir.
 
 **Emekli et** (`standby` ya da `active` → `retired`): önce docs/03 › Dış sözleşme değişiklikleri duyurusu (kapılı).
 Tarihte `state = "retired"`, `retired_on = <tarih>` ve müşteri modelinde
