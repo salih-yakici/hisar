@@ -255,7 +255,7 @@ function AssistantPlayground({
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-label">
               <dt className="text-muted-foreground">{t("Model")}</dt>
               <dd>{modelLabel(saved.model)}</dd>
-              <dt className="text-muted-foreground">{t("Yaratıcılık")}</dt>
+              <dt className="text-muted-foreground">{t("Yaratıcılık (temperature)")}</dt>
               <dd className="tabular-nums">
                 {numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(saved.temperature)}
               </dd>

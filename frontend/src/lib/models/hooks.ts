@@ -15,6 +15,9 @@ export function useAvailableModels(): AvailableModel[] {
   return useQuery(availableModelsQueryOptions).data ?? []
 }
 
+/** Aynı liste, yükleniyor / hata ayrımıyla (Gelişmiş alanlar: liste yüklenmeden değerlere dokunulmaz, MAY). */
+export const useAvailableModelsQuery = () => useQuery(availableModelsQueryOptions)
+
 /** Asistanın model alanı: rol adı (`models.toml`); ekranda rol değil modelin adı görünür (MAY). */
 type AssistantModel = components["schemas"]["DefinitionIO"]["model"]
 

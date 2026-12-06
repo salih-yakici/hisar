@@ -29,6 +29,22 @@ const base: Definition = {
 }
 
 describe("diffDefinitions", () => {
+  it("gelişmiş ayar farkı adıyla; yok ile boş aynı (MAY)", () => {
+    const before = { definition: { ...base, sampling: { top_k: 20 } }, collection_ids: [] }
+    const after = { definition: { ...base, sampling: { top_k: 40, top_p: 0.8 } }, collection_ids: [] }
+    const d = diffDefinitions(before, after)
+    expect(d.sampling).toEqual([
+      { name: "top_k", from: 20, to: 40 },
+      { name: "top_p", from: null, to: 0.8 },
+    ])
+    expect(d.empty).toBe(false)
+    const none = diffDefinitions(
+      { definition: base, collection_ids: [] },
+      { definition: { ...base, sampling: {} }, collection_ids: [] }
+    )
+    expect(none.empty).toBe(true)
+  })
+
   it("aynı tanım boş fark verir", () => {
     expect(
       diffDefinitions({ definition: base, collection_ids: ["a"] }, { definition: base, collection_ids: ["a"] }).empty

@@ -64,7 +64,7 @@ export function TemperatureRange({
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="flex items-center justify-between text-sm font-medium">
-        {t("Yaratıcılık")}
+        {t("Yaratıcılık (temperature)")}
         <span className="font-mono text-xs text-muted-foreground tabular-nums">{value.toFixed(1)}</span>
       </label>
       <input

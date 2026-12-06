@@ -13,6 +13,7 @@ import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
 import { KEEP_PCT } from "@/features/assistants/schemas"
 import { optionalNumber } from "@/features/assistants/wizard-values"
+import { SamplingCard } from "@/features/assistants/components/wizard/sampling-card"
 import { StepHead, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -76,7 +77,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
-          {t("Yaratıcılık")}
+          {t("Yaratıcılık (temperature)")}
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
         </label>
         <input
@@ -92,6 +93,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
           <span>{t("Yaratıcı")}</span>
         </div>
+        <SamplingCard form={form} />
         <FormField
           id="wz-turns"
           label={t("Araç turu sınırı")}
