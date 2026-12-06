@@ -13,13 +13,6 @@ VENV=${HF_VENV:-$HOME/.cache/hisar-hf-venv}
 export HF_HUB_ENABLE_HF_TRANSFER=1 HF_HUB_DISABLE_TELEMETRY=1
 SELECTED=" ${*:-} "
 
-if [[ ! -x "$VENV/bin/hf" ]]; then
-  echo "→ huggingface_hub kuruluyor ($VENV)"
-  python3 -m venv "$VENV"
-  "$VENV/bin/pip" install -q --upgrade pip
-  "$VENV/bin/pip" install -q "huggingface_hub[hf_transfer]>=0.34,<2"
-fi
-
 # models.toml (açık + beklemede) → anahtar \t depo \t klasör \t hariç-tutma (JSON). Önce değişkene: bilinmeyen
 # state ya da bozuk dosyada errexit durdurur (süreç ikamesinde hata görünmez, liste boş kalırdı)
 rows=$(python3 - <<'PY'
@@ -32,7 +25,21 @@ for key, m in on_disk(raw).items():
 PY
 )
 [[ -n "$rows" ]] || { echo "HATA: models.toml'da indirilecek (açık ya da beklemede) model yok"; exit 1; }
+# Seçilen her anahtar listede olmalı: yazım hatası ya da emekli model sessizce atlanıp "Bitti" demez (indirme
+# aracı kurulmadan önce)
+keys=$'\n'$(cut -f1 <<<"$rows")$'\n'
+for key in "$@"; do
+  [[ $keys == *$'\n'"$key"$'\n'* ]] \
+    || { echo "HATA: $key indirilecekler arasında yok (emekli ya da katalogda yok; models.toml)"; exit 1; }
+done
 mapfile -t ROWS <<<"$rows"
+
+if [[ ! -x "$VENV/bin/hf" ]]; then
+  echo "→ huggingface_hub kuruluyor ($VENV)"
+  python3 -m venv "$VENV"
+  "$VENV/bin/pip" install -q --upgrade pip
+  "$VENV/bin/pip" install -q "huggingface_hub[hf_transfer]>=0.34,<2"
+fi
 
 manifest="$MODELS_DIR/MANIFEST.tsv"
 [[ -f "$manifest" ]] || printf 'dir\trepo\trevision\tbytes\tfetched_at\n' > "$manifest"

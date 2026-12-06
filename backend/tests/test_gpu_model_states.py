@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tomllib
+from pathlib import Path
 
 import pytest
 
@@ -115,3 +116,42 @@ def test_every_raw_model_reader_in_infra_goes_through_the_filter():
     preflight = (INFRA_DIR / "host" / "preflight.sh").read_text(encoding="utf-8")
     loop = next(line for line in preflight.splitlines() if line.startswith("for port in"))
     assert loop.endswith("| python3 gpu/model_states.py ports served -); do")   # yeni sürümün açık modelleri
+
+
+SCRIPT_CATALOG = 'prefix = "hisar"\n' + "".join(
+    f'[vllm.models.{key}]\n{state}port = {port}\nkind = "chat"\nhf = "org/{key}"\ndir = "{key}"\n'
+    for key, state, port in (("on", "", 8001), ("spare", 'state = "standby"\n', 8002),
+                             ("old", 'state = "retired"\n', 8003))) + "[vllm.roles]\n"
+
+
+def _run_gpu_script(tmp_path, script: str, *keys: str) -> subprocess.CompletedProcess[str]:
+    """Betik kopyası infra düzeninde (gpu/ + models.toml) sahte katalogla; ağ ve indirme aracına varmadan biter."""
+    (tmp_path / "gpu").mkdir()
+    for name in (script, "model_states.py"):
+        (tmp_path / "gpu" / name).write_text((INFRA_DIR / "gpu" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "models.toml").write_text(SCRIPT_CATALOG, encoding="utf-8")
+    command = ["bash"] if script.endswith(".sh") else [sys.executable]
+    env = {"PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "HOME": str(tmp_path / "home"),
+           "SMOKE_HOST": "127.0.0.1"}                                    # python3 = test yorumlayıcısı (tomllib)
+    return subprocess.run([*command, str(tmp_path / "gpu" / script), *keys], capture_output=True, text=True,
+                          timeout=60, env=env, cwd=tmp_path)
+
+
+@pytest.mark.parametrize(("keys", "reason"), [(["spare"], "spare: açık değil (state=standby)"),
+                                              (["old"], "old: açık değil (state=retired)"),
+                                              (["on", "yok"], "yok: katalogda yok")])
+def test_smoke_rejects_a_selected_model_that_is_not_running(tmp_path, keys, reason):
+    """`make gpu-smoke m=<anahtar>`: açık olmayan ya da yazımı yanlış anahtar "0 hatalı" ile geçmez (§4.2.6); hiçbir
+    modele istek atılmadan çıkış 1, nedeni adıyla."""
+    done = _run_gpu_script(tmp_path, "smoke.py", *keys)
+    assert done.returncode == 1 and f"HATA: {reason}" in done.stderr, done.stderr
+    assert "Hedef" not in done.stdout
+
+
+@pytest.mark.parametrize("keys", [["old"], ["on", "yok"]])
+def test_fetch_rejects_a_selected_model_that_is_not_on_disk(tmp_path, keys):
+    """`make gpu-fetch m=<anahtar>`: emekli ya da katalogda olmayan anahtar sessizce atlanıp "Bitti" demez; indirme
+    aracı kurulmadan çıkış 1."""
+    done = _run_gpu_script(tmp_path, "fetch-models.sh", *keys)
+    assert done.returncode == 1 and f"HATA: {keys[-1]} indirilecekler arasında yok" in done.stdout, done.stdout
+    assert "huggingface_hub kuruluyor" not in done.stdout and not (tmp_path / "home").exists()

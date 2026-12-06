@@ -21,7 +21,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from model_states import served  # aynı dizin (betik olarak koşar)
+from model_states import served, states_of  # aynı dizin (betik olarak koşar)
 
 INFRA = Path(__file__).resolve().parent.parent
 RAW = tomllib.loads((INFRA / "models.toml").read_text(encoding="utf-8"))
@@ -199,7 +199,23 @@ def test_transcription(port: int, name: str) -> None:
     check(name, "yazıya dökme (TTS → STT)", roundtrip)
 
 
+def unavailable(selected: list[str], raw: dict) -> list[str]:
+    """Seçilen ama çalışmayan anahtarlar: sessizce atlanmaz (`m=` yazım hatası ya da kapalı model "0 hatalı" olmaz)."""
+    states, running = states_of(raw), served(raw)
+    return [f"{key}: açık değil (state={states[key]})" if key in states else f"{key}: katalogda yok"
+            for key in selected if key not in running]
+
+
+def refused(selected: list[str]) -> bool:
+    problems = unavailable(selected, RAW)
+    for problem in problems:
+        print(f"HATA: {problem} — duman testi yalnızca açık modellere (models.toml)", file=sys.stderr)
+    return bool(problems)
+
+
 def main(selected: list[str]) -> int:
+    if refused(selected):
+        return 1
     print(f"Hedef: {host()}  (models.toml, önek {PREFIX})")
     for key, m in MODELS.items():
         if selected and key not in selected:

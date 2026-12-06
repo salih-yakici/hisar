@@ -31,6 +31,11 @@ def state(key: str, model: dict) -> str:
     return value
 
 
+def states_of(raw: dict) -> dict[str, str]:
+    """Katalogdaki her modelin durumu: anahtar → state (seçilen anahtarın neden çalışmadığını söylemek için)."""
+    return {key: state(key, m) for key, m in raw["vllm"]["models"].items()}
+
+
 def _with(raw: dict, wanted: tuple[str, ...]) -> dict[str, dict]:
     return {key: m for key, m in raw["vllm"]["models"].items() if state(key, m) in wanted}
 
