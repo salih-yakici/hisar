@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
-import { useAvailableModels } from "@/lib/models/hooks"
+import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
 import { KEEP_PCT } from "@/features/assistants/schemas"
@@ -30,6 +30,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
   const availableModels = useAvailableModels()
+  const modelLabel = useModelLabel()
   return (
     <>
       <StepHead
@@ -48,13 +49,14 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
-              {(availableModels.length ? distinctModels(availableModels, model) : [{ role: model, name: model }]).map(
-                (m) => (
-                  <NativeSelectOption key={m.role} value={m.role}>
-                    {m.name}
-                  </NativeSelectOption>
-                )
-              )}
+              {(availableModels.length
+                ? distinctModels(availableModels, model)
+                : [{ role: model, name: modelLabel(model) }]
+              ).map((m) => (
+                <NativeSelectOption key={m.role} value={m.role}>
+                  {m.name}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           )}
         </FormField>

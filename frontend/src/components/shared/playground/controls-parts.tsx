@@ -21,7 +21,7 @@ import type { PlaygroundModel } from "@/lib/models/api"
 import { playgroundSnippets } from "@/lib/playground-snippets"
 import type { SnippetTarget } from "@/lib/playground-snippets"
 import { distinctModels } from "@/lib/models/distinct"
-import { useAvailableModels } from "@/lib/models/hooks"
+import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 
 export function ModelSelect({
   id,
@@ -34,13 +34,14 @@ export function ModelSelect({
 }) {
   const { t } = useTranslation()
   const models = useAvailableModels()
+  const modelLabel = useModelLabel()
   const current = models.find((m) => m.role === value)
   const help = current && t("Bağlam: {{value}} token", { value: formatNumber(current.context) })
   return (
     <FormField id={id} label={t("Model")} help={help}>
       {(aria) => (
         <NativeSelect id={id} {...aria} value={value} onChange={(e) => onChange(e.target.value as PlaygroundModel)}>
-          {(models.length ? distinctModels(models, value) : [{ role: value, name: value }]).map((m) => (
+          {(models.length ? distinctModels(models, value) : [{ role: value, name: modelLabel(value) }]).map((m) => (
             <NativeSelectOption key={m.role} value={m.role}>
               {m.name}
             </NativeSelectOption>

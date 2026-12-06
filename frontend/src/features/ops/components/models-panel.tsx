@@ -1,5 +1,6 @@
 /** Model kataloğu (ADR-026 eki, MY): açık, beklemede ve emekli modeller; salt okunur. Durum `infra/models.toml`'da
- * değişir (kısa plan + kapı, docs/15 › Yaşam döngüsü); konsol yalnızca gösterir. */
+ * değişir (kısa plan + kapı, docs/15 › Yaşam döngüsü); konsol yalnızca gösterir. Rol adı (strong, medium…) ekranda
+ * görünmez, yalnızca modelin adı (MAY). */
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -57,7 +58,6 @@ export function ModelsPanel() {
               <TableHead>{t("Model")}</TableHead>
               <TableHead>{t("Durum")}</TableHead>
               <TableHead>{t("Tür")}</TableHead>
-              <TableHead>{t("Roller")}</TableHead>
               <TableHead>{t("Takma adlar")}</TableHead>
               <TableHead className="text-right">{t("GPU payı")}</TableHead>
               <TableHead className="text-right">{t("Bağlam (token)")}</TableHead>
@@ -118,7 +118,6 @@ function ModelCard({ model: m }: { model: OpsModel }) {
   const state = MODEL_STATE[m.state]
   const facts: [string, ReactNode][] = [
     [k("Tür"), t(KIND[m.kind])],
-    [k("Roller"), listOrDash(m.roles)],
     [k("Takma adlar"), listOrDash(m.aliases)],
     [k("GPU payı"), shareOrDash(m.gpu_share)],
     [k("Bağlam (token)"), formatNumber(m.context)],
@@ -154,9 +153,6 @@ function ModelRow({ model: m }: { model: OpsModel }) {
         <StatusBadge tone={state.tone}>{t(state.label)}</StatusBadge>
       </TableCell>
       <TableCell>{t(KIND[m.kind])}</TableCell>
-      <TableCell className="font-mono text-xs" translate="no">
-        {listOrDash(m.roles)}
-      </TableCell>
       <TableCell className="font-mono text-xs" translate="no">
         {listOrDash(m.aliases)}
       </TableCell>

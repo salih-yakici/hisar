@@ -1,5 +1,6 @@
 /** Model kataloğu hook'ları (React Query). */
 import { useQuery } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
 import { modelsQueryOptions, availableModelsQueryOptions } from "@/lib/models/api"
 import type { components } from "@/lib/api-types.gen"
 import type { ModelRole, AvailableModel } from "@/lib/models/api"
@@ -14,11 +15,16 @@ export function useAvailableModels(): AvailableModel[] {
   return useQuery(availableModelsQueryOptions).data ?? []
 }
 
-/** Rol → gösterilen ad (modelin gerçek adı); liste yüklenmeden ya da artık olmayan rolde rolün kendisi. */
-/** Asistanın model alanı: rol adı (`models.toml`); bilinmeyen rol olduğu gibi gösterilir. */
+/** Asistanın model alanı: rol adı (`models.toml`); ekranda rol değil modelin adı görünür (MAY). */
 type AssistantModel = components["schemas"]["DefinitionIO"]["model"]
 
+/** Rol → gösterilen ad (modelin gerçek adı). Liste yüklenirken boş (rol adı gösterilmez); yüklenip rol kurumda
+ * yoksa (rol kaldırıldı ya da kapandı) "Kullanılamayan model". */
 export function useModelLabel(): (role: AssistantModel) => string {
-  const models = useAvailableModels()
-  return (role) => models.find((m) => m.role === role)?.name ?? role
+  const { data } = useQuery(availableModelsQueryOptions)
+  const { t } = useTranslation()
+  return (role) => {
+    if (!data) return ""
+    return data.find((m) => m.role === role)?.name ?? t("Kullanılamayan model")
+  }
 }

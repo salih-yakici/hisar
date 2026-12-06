@@ -82,7 +82,7 @@ describe("konsol Modeller sayfası (MY adım 7)", () => {
     expect(page.queryByRole("table")).not.toBeInTheDocument()
   })
 
-  it("dolu: üç durum rozet metniyle, emekli satırda yerine geçen ad ve boş pay / bağlam", async () => {
+  it("dolu: üç durum rozet metniyle, rol adı yok, emekli satırda yerine geçen ad ve boş pay / bağlam", async () => {
     // Saatsiz emeklilik tarihi UTC'nin batısında da aynı gün (bir gün önceye kaymaz)
     vi.stubEnv("TZ", "America/New_York")
     stubApi({ ...OPS_ME, [PAGE]: CATALOG })
@@ -93,7 +93,10 @@ describe("konsol Modeller sayfası (MY adım 7)", () => {
 
     const [, active, standby, retired] = within(table).getAllByRole("row")
     expect(within(active).getByText("Etkin")).toBeInTheDocument()
-    expect(within(active).getByText("strong")).toBeInTheDocument()
+    // Rol adı (strong, medium…) görünmez; model adı görünür (MAY)
+    expect(within(active).getByText("qwen3.8-27b")).toBeInTheDocument()
+    expect(within(active).queryByText("strong")).not.toBeInTheDocument()
+    expect(within(table).queryByRole("columnheader", { name: "Roller" })).not.toBeInTheDocument()
     expect(within(active).getByText("bp-strong")).toBeInTheDocument()
     expect(within(active).getByText("%71")).toBeInTheDocument()
     expect(within(standby).getByText("Beklemede")).toBeInTheDocument()
@@ -102,13 +105,15 @@ describe("konsol Modeller sayfası (MY adım 7)", () => {
     expect(within(retired).getByText("Emekli")).toBeInTheDocument()
     expect(within(retired).getByText("Yerine: qwen3.8-27b")).toBeInTheDocument()
     const cells = within(retired).getAllByRole("cell")
+    expect(cells[4]).toHaveTextContent("—")
     expect(cells[5]).toHaveTextContent("—")
-    expect(cells[6]).toHaveTextContent("—")
-    expect(cells[7]).toHaveTextContent("1 Ara 2026")
+    expect(cells[6]).toHaveTextContent("1 Ara 2026")
 
     // Dar ekran kartları aynı satırları taşır (CSS ile seçilir; jsdom ikisini de çizer)
     const cards = within(page.getByRole("list", { name: "Modeller" })).getAllByRole("listitem")
     expect(cards).toHaveLength(3)
+    expect(within(cards[0]).queryByText("Roller")).not.toBeInTheDocument()
+    expect(within(cards[0]).queryByText("strong")).not.toBeInTheDocument()
     expect(within(cards[2]).getByText("Emekli")).toBeInTheDocument()
     expect(within(cards[2]).getByText("Yerine: qwen3.8-27b")).toBeInTheDocument()
   })
