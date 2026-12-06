@@ -15,7 +15,14 @@ import pytest
 
 from hisar_core.config import INFRA_DIR
 from modules.inference.adapters.toml_catalog import load
-from modules.inference.contract import ASSISTANT_ROLES, AvailableModel, ModelCatalog, ModelState
+from modules.inference.contract import (
+    ASSISTANT_ROLES,
+    AvailableModel,
+    ModelCatalog,
+    ModelState,
+    SamplingName,
+    SamplingParam,
+)
 from modules.inference.domain.catalog import parse
 
 
@@ -31,6 +38,16 @@ def test_available_models_are_assistant_roles_with_real_names(cat):
     assert all(isinstance(m, AvailableModel) and m.name.startswith("hisar-") and m.context >= 512 for m in models)
     assert [m.name for m in models] == [cat.name(r) for r in ASSISTANT_ROLES]
     assert cat.available_models(b) == models                                     # bugün kiracıdan bağımsız
+    # MAY: her model rolün modelinin örnekleme şemasını taşır (asistanın Gelişmiş bölümü, studio kayıt denetimi)
+    assert all(m.sampling == cat.model(m.role).sampling for m in models)
+
+
+def test_available_models_carry_the_model_sampling_schema():
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    raw["vllm"]["models"]["qwen3.8-27b"]["sampling"] = {"top_k": {"min": 1, "max": 100, "default": 20}}
+    cat = parse(raw, "vllm")
+    by_role = {m.role: m.sampling for m in cat.available_models(uuid.uuid4())}
+    assert by_role["strong"] == (SamplingParam(SamplingName.TOP_K, True, 1, 100, 20),)
 
 
 def test_roles_names_and_fallbacks(cat):
