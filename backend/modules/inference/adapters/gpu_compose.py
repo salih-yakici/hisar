@@ -12,18 +12,14 @@ from typing import Any
 
 import yaml
 
-from modules.inference.contract import AUDIO_KINDS, ModelCatalog
+from modules.inference.contract import AUDIO_KINDS
 from modules.inference.domain.catalog import parse
 
 GENERATED = "# ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).\n"
 
 
-def _total_share(cat: ModelCatalog) -> float:
-    return sum(float(m.spec["gpu_share"]) for m in cat.models.values())
-
-
 def render_gpu_compose(raw: dict[str, Any]) -> str:
-    cat = parse(raw, "vllm")
+    cat = parse(raw, "vllm")            # yalnızca açık modeller servis olur (beklemedeki diskte, ADR-026 eki)
     server = raw.get("vllm", {}).get("server", {})
     services: dict[str, dict[str, Any]] = {}
     for m in cat.models.values():
@@ -66,7 +62,7 @@ def render_gpu_compose(raw: dict[str, Any]) -> str:
         "volumes": ["/data/models:/models"],
     }
     header = GENERATED + ("# GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.\n"
-                          f"# Bellek payı toplamı: {_total_share(cat):.2f}\n")
+                          f"# Bellek payı toplamı: {cat.gpu_share_total:.2f}\n")
     # Proje adı compose.gpu.yml ile aynı: yalnızca modeller ya da izlemeyle birlikte açılsa da tek proje
     return header + yaml.safe_dump({"name": "hisar-gpu", "services": services}, allow_unicode=True, sort_keys=False,
                                    width=200)

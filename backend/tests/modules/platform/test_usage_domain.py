@@ -53,3 +53,20 @@ def test_old_prefix_history_merges_into_current_name():
     label = model_labeler({"hisar-qwen", "hisar-judge"}, {"strong": "hisar-qwen"}, {"bp-qwen": "hisar-qwen"})
     assert [label(n) for n in ("hisar-qwen", "bp-qwen", "strong", "bp-yok", "")] == [
         "hisar-qwen", "hisar-qwen", "hisar-qwen", "", ""]
+
+
+def test_inactive_model_history_keeps_its_own_name():
+    """MY: beklemedeki / emekli modelin geçmişi "diğer"e karışmaz, kendi adıyla (eski önekli biçimi de) görünür."""
+    import tomllib
+
+    from apps.shared.wiring.catalog import usage_model_label
+    from hisar_core.config import INFRA_DIR
+    from modules.inference.domain.catalog import parse
+    from modules.platform.contract import OTHER_MODEL
+
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    raw["vllm"]["models"]["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True,
+                                         "replacement": "qwen3.8-27b", "retired_on": date(2027, 1, 15)}
+    label = usage_model_label(parse(raw, "vllm"))
+    assert [label(n) for n in ("hisar-eski-14b", "bp-eski-14b", "strong", "hisar-yok")] == [
+        "hisar-eski-14b", "hisar-eski-14b", "hisar-qwen3.8-27b", OTHER_MODEL]
