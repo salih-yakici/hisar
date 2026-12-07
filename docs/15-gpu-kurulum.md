@@ -31,7 +31,7 @@ Takıldığın yerde §9 Sorun giderme'ye bak; çözemezsen §10'daki raporu al�
 | 1 | `BAAI/bge-m3` (MIT) | 2,3 GB | `hisar-bge-m3` | embedding (doküman arama) | 8003 | 0,04 (~6 GB) |
 | 2 | `Qwen/Qwen3-Reranker-0.6B` (Apache-2.0) | 1,2 GB | `hisar-qwen3-reranker-0.6b` | reranker | 8004 | 0,03 (~4 GB) |
 | 3 | `Qwen/Qwen3Guard-Gen-8B` (Apache-2.0) | 16 GB | `hisar-qwen3guard-8b` | beklemede (Q4: `standby`, `guard` rolü yok; geri açma: `active` + `guard` rolü) | 8005 | — (0,15 ana modele geçti) |
-| 4 | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0; uzak kodlu tokenizer, revizyon 4d35041f) | ~40 GB | `hisar-qwen4-35b-a3b` (+ `hisar-judge`) | strong, medium, judge (Q4 denemesi; kendi vLLM imajı `vllm/vllm-openai:qwen4`) | 8008 | 0,71 (~100 GB) |
+| 4 | `Qwen/Qwen4-35B-A3B-FP8` (Apache-2.0; uzak kodlu tokenizer, revizyon aeea6b31) | ~40 GB | `hisar-qwen4-35b-a3b` (+ `hisar-judge`) | strong, medium, judge (Q4 denemesi; kendi vLLM imajı `vllm/vllm-openai:qwen4`) | 8008 | 0,71 (~100 GB) |
 | — | `Qwen/Qwen3.8-27B-FP8` (Apache-2.0) | 31 GB | `hisar-qwen3.8-27b` | beklemede (Q4: `standby`; geri dönüş için diskte) | 8001 | — |
 | 5 | `openai/whisper-large-v3-turbo` (MIT) | 1,6 GB | `hisar-whisper-large-v3-turbo` | stt (konuşmadan yazıya; ADR-088) | 8006 | 0,03 (~4 GB) |
 | 6 | `openbmb/VoxCPM2` (Apache-2.0) | 4,7 GB | `hisar-voxcpm2` | tts (yazıdan sese; vLLM-Omni, kendi imajı `infra/gpu/voxcpm`) | 8007 | 0,11 (~15 GB) |
@@ -225,7 +225,8 @@ Tablodaki sırayla (ilk ikisi dakikalar, büyük model bağlantına göre 10–3
 ```bash
 make gpu-fetch m="bge-m3"
 make gpu-fetch m="qwen3-reranker-0.6b"
-make gpu-fetch m="qwen4-35b-a3b"            # MANIFEST'teki revizyon 4d35041f… olmalı (uzak kod, Q4)
+make gpu-fetch m="qwen4-35b-a3b"            # MANIFEST'teki revizyon aeea6b31… olmalı (uzak kod, Q4;
+                                            # MTP güncellemesi, 2026-12-07; önceki 4d35041f)
 make gpu-fetch m="qwen3guard-8b"            # beklemede (Q4): ağırlık diskte, servis yok
 make gpu-fetch m="qwen3.8-27b"              # beklemede (Q4): geri dönüş için diskte
 cat /data/models/MANIFEST.tsv

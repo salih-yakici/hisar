@@ -66,7 +66,7 @@ kullanım ölçülür, paylar güncellenir.
 ```bash
 pip install -U "huggingface_hub[cli]"
 cd /data/models
-hf download Qwen/Qwen4-35B-A3B-FP8    --local-dir Qwen4-35B-A3B-FP8 --revision 4d35041fcd017a5608bd83bb65388757919d029c
+hf download Qwen/Qwen4-35B-A3B-FP8    --local-dir Qwen4-35B-A3B-FP8 --revision aeea6b313e3ce2b4df043194bcb0aa3a5a25ec9c  # MTP güncellemesi, 2026-12-07; önceki 4d35041f
 hf download Qwen/Qwen3.8-27B-FP8      --local-dir Qwen3.8-27B-FP8      # beklemede (Q4); geri dönüş için diskte
 hf download BAAI/bge-m3               --local-dir bge-m3 --exclude "onnx/*" "colbert*" "sparse*"
 hf download Qwen/Qwen3-Reranker-0.6B  --local-dir Qwen3-Reranker-0.6B
@@ -110,7 +110,7 @@ Kritik noktalar:
 - Tek kartta TP yok; payları birlikte hesapla (vLLM payı TOPLAM bellekten alır)
 - vLLM bayraklarının tek kaynağı `infra/models.toml` (model başına `args`). Ana modelde düşünme kipi varsayılan kapalı
   (`--default-chat-template-kwargs`), görsel girdi kapalı (`--language-model-only`); Q4 denemesinde araç çağrısı ve
-  akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon 4d35041f;
+  akıl yürütme ayrıştırıcıları `qwen4`, tokenizer modelin deposunda (`--trust-remote-code`, revizyon aeea6b31;
   MANIFEST.tsv ile denetlenir), n-gram tablosu GPU'da (`--engram-config`, TL kararı)
 - Ağırlıklar imajda değil diskte: vLLM sürümü değişince yeniden indirme yok
 

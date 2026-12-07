@@ -68,7 +68,8 @@ kind = "chat"
 customer = true
 price_in = 40.0                 # 1M girdi tokeni (Qwen 3.8 ile aynı başlangıç; konsoldan değişir)
 price_out = 120.0
-hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon 4d35041f (MANIFEST.tsv ile denetlenir, Q4)
+hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon aeea6b31 (MANIFEST.tsv ile denetlenir, Q4)
+# MTP güncellemesi, 2026-12-07; önceki 4d35041f (yalnızca MTP ağırlıkları + model kartı; kod, config, tokenizer aynı)
 dir = "Qwen4-35B-A3B-FP8"                    # /data/models altında
 port = 8008                     # 8001 beklemedeki qwen3.8-27b'de (port açık + beklemede benzersiz, MY)
 gpu_share = 0.71                # ~100 GB: 39,7 GB ağırlık + 20,5 GB n-gram tablosu (GPU'da, TL) + çalışma + önbellek
@@ -87,7 +88,7 @@ args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching
         "--engram-config", '{"cpu_offload": false}',
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
 
-# Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon 4d35041f generation_config.json (top_p 0.95, top_k 20;
+# Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon aeea6b31 generation_config.json (top_p 0.95, top_k 20;
 # vLLM generation_config "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0
 # (vLLM de 0.0 uygular). Kart Qwen 3.8 ile aynı parametreleri önerir; repetition_penalty 1.0 (vLLM'in nötr değeri) 5a
 # gibi açılmadı. Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false
