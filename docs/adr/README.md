@@ -1435,6 +1435,11 @@ sertifikası WAF ile sunucu arasında kalır ve HTTP-01 için WAF'ın `/.well-kn
 bulundu (ham JSON satırındaki `\"` LogQL'de çift tırnakla kaçış sayılıyordu); kural ve Grafana paneli ham dizeyle
 düzeltildi.
 
+**Ek (VS, 2026-12-07).** GPU sunucusunda aynı zincir model konteynerlerinin köprüsünden (`hisar-models`) dışarı yeni
+bağlantıyı da düşürür (Q4 uzak kodu, GD TN3). Yanıtlar `ESTABLISHED` kuralıyla geçer. Model konteynerleri ayrıca
+`cap_drop: [ALL]`, `no-new-privileges` ve dış çözücüsüz (`dns: 127.0.0.1`). Docker iç ağı (`internal: true`)
+yayımlanan portu kapattığı için seçilmedi. Plan `docs/planlar/VS.md`, kayıt `docs/denetim/2026-12-07-vs-tasarim.md`.
+
 ## ADR-036 — Kendini iyileştiren döngü: geri bildirim, değerlendirme adayı, eksik bilgi
 
 **Sorun.** Asistan kalitesinin verisi toplanıyor (koşu özeti, "bulamadım", soru konuları, değerlendirme) ama döngü

@@ -16,6 +16,18 @@ from modules.inference.contract import AUDIO_KINDS
 from modules.inference.domain.catalog import parse
 
 GENERATED = "# ÜRETİLDİ — elle düzenleme. Kaynak: infra/models.toml (make models, ADR-026).\n"
+# Model konteynerlerinin köprüsü (Linux arayüz adı ≤ 15 karakter); host/docker-firewall.sh bu köprüden dışarı yeni
+# bağlantıyı düşürür (VS, ADR-035 eki).
+MODELS_BRIDGE = "hisar-models"
+
+
+def _unprivileged() -> dict[str, list[str]]:
+    """Yetkisiz konteyner (VS; GD TN3: Q4'te model deposundaki uzak kod açılışta çalışır).
+
+    `cap_add` yok: memlock sınırı dockerd'den, `ipc: host` ve NVIDIA aygıtları yetki istemez. Her servise yeni liste,
+    çünkü paylaşılan nesneyi YAML çapa / takma ad (&id) olarak yazar.
+    """
+    return {"cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"]}
 
 
 def render_gpu_compose(raw: dict[str, Any]) -> str:
@@ -37,6 +49,12 @@ def render_gpu_compose(raw: dict[str, Any]) -> str:
             "image": m.spec.get("image", server["image"]),
             "restart": "unless-stopped",
             "ipc": "host",
+            **_unprivileged(),
+            "networks": ["models"],
+            # Dış çözücü yok: dockerd loopback adresli çözücüye giden isteği host ad alanından iletir; GPU sunucusunda
+            # 127.0.0.1:53'te dinleyen yok (çözücü 127.0.0.53), bu yüzden dış ad çözülmez — host'ta 127.0.0.1:53 boş
+            # kalmalı. Servis adı ve localhost gömülü DNS ve /etc/hosts'tan çözülür.
+            "dns": ["127.0.0.1"],
             "ulimits": {"memlock": -1, "stack": 67108864},
             "volumes": ["/data/models:/models:ro"],
             "environment": {"HF_HUB_OFFLINE": "1", "VLLM_NO_USAGE_STATS": "1",
@@ -53,19 +71,25 @@ def render_gpu_compose(raw: dict[str, Any]) -> str:
     # Tek seferlik araçlar (profil "tools", elle docker run yok): GPU erişim denemesi ve ağırlık dönüştürme
     # (bge-m3 yalnızca pickle .bin yayınlar → safetensors). Ağ yok; aynı vLLM imajı (torch + safetensors içinde).
     services["gpu-test"] = {
-        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["nvidia-smi"],
+        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["nvidia-smi"], **_unprivileged(),
         "deploy": {"resources": {"reservations": {"devices": [
             {"driver": "nvidia", "device_ids": ["0"], "capabilities": ["gpu"]}]}}},
     }
     services["model-tools"] = {
-        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["python3"],
+        "image": image, "profiles": ["tools"], "network_mode": "none", "entrypoint": ["python3"], **_unprivileged(),
+        # Model klasörü kullanıcıya ait (755), araç root olarak yazar (fetch-models.sh): tek istisna dosya izni aşma
+        "cap_add": ["DAC_OVERRIDE"],
         "volumes": ["/data/models:/models"],
     }
     header = GENERATED + ("# GPU sunucusu vLLM servisleri; compose.gpu.yml ile birlikte: make gpu-up.\n"
                           f"# Bellek payı toplamı: {cat.gpu_share_total:.2f}\n")
     # Proje adı compose.gpu.yml ile aynı: yalnızca modeller ya da izlemeyle birlikte açılsa da tek proje
-    return header + yaml.safe_dump({"name": "hisar-gpu", "services": services}, allow_unicode=True, sort_keys=False,
-                                   width=200)
+    # Model ağı adı sabit köprü: dışarı çıkış kuralı arayüz adını eşler (Docker iç ağı yayımlanan portu kapatır)
+    # IPv6 açıkça kapalı: dışarı çıkış kuralı yalnızca IPv4 (daemon default-network-opts açsa da)
+    networks = {"models": {"enable_ipv6": False,
+                           "driver_opts": {"com.docker.network.bridge.name": MODELS_BRIDGE}}}
+    return header + yaml.safe_dump({"name": "hisar-gpu", "services": services, "networks": networks},
+                                   allow_unicode=True, sort_keys=False, width=200)
 
 
 def outputs(infra: Path) -> dict[Path, str]:
