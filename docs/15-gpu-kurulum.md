@@ -428,7 +428,16 @@ Ayrıca not et:
    --format '{{index .RepoDigests 0}}' nvcr.io/nvidia/k8s/dcgm-exporter:<etiket>`), `DOCKER_GID`
    (`stat -c %g /var/run/docker.sock`).
 2. Güvenlik duvarı: `models.toml`'daki açık + beklemedeki model portları (`make gpu-firewall`), 9100, 9400, 12345
-   **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
+   **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim ağına. Model konteynerlerinin internete çıkışı
+   `make gpu-firewall` ile kapalı (`hisar-models` köprüsünden dışarı
+   yeni bağlantı DROP; `HF_HUB_OFFLINE=1`, ağırlıklar diskte); `make gpu-up`'tan önce koşulur. Dış ad çözümü de
+   kapalıdır (`dns: 127.0.0.1`): dockerd bu adrese giden sorguyu host ad alanından iletir, bu yüzden **host'ta
+   127.0.0.1:53 boş kalmalı** (çözücü 127.0.0.53). Denetim (joker adres de 127.0.0.1'i kapsar):
+   `sudo ss -Hlntu 'sport = :53' | awk '$5 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):53$/'` çıktı vermemeli.
+   GPU sunucusuna dnsmasq ya da başka bir yerel çözücü kurulursa önce bu denetim; dinleyen varsa model konteynerleri
+   dış adları yeniden çözer. Kural Docker'ın iptables arka ucunu varsayar: `docker version --format
+   '{{.Server.Version}}'` ≥ 26 ve `docker info | grep -i firewall` iptables göstermeli (nftables değil); değilse
+   `make gpu-firewall` koşulmaz, devops'a dönülür.
 3. `make gpu-up` (modeller + izleme; Compose yalnızca yapılandırması değişen servisi yeniden kurar: `HOST_IP`
    değiştiyse modeller, yalnızca izleme ayarı değiştiyse yalnızca izleme; `make gpu-down` gereksiz kesintidir),
    `make gpu-ps`; uygulama sunucusundan `make gpu-check`.

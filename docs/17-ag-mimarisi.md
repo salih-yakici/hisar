@@ -73,6 +73,11 @@ Aşağıdaki çıkışların hepsi olaya bağlıdır (biri giriş yaptığında,
 
 Telemetri / dışarıya kullanım bildirimi kapalı: Langfuse, Grafana, Traefik, vLLM.
 
+GPU sunucusunda model konteynerleri sunucu dışına yeni bağlantı açamaz; sunucunun kendisine erişim ufw INPUT
+kurallarına bağlı. `hisar-models` köprüsünden dışarı yeni bağlantı sunucu içinde düşürülür (`make gpu-firewall`, VS)
+ve dış ad çözümü kapalıdır. Gelen model istekleri (G4) ve yanıtları etkilenmez. Ç5 yalnızca sunucunun kendisi içindir
+(model indirme, bakımda).
+
 ### 4.3 Sandbox (ADR-042)
 
 Kod çalıştırma sandbox kümesinde (k3s + agent-sandbox, M1). Sandbox pod'ları varsayılan olarak **ağsızdır**
@@ -166,4 +171,5 @@ etkilemez.
 4. Yedeğin sunucu dışı kopyası nereye (NFS, nesne deposu, başka sunucu)?
 5. VLAN içinde GPU portlarını (8001, 8003–8005, 9100, 9400) yalnızca 172.16.225.10'a daraltan ACL mümkün mü?
 6. SSH ve yönetim tüneli hangi VPN / yönetim ağından olacak (22'nin kaynağı)?
-7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç6'nın izin listesine alınması.
+7. Sunucuların dışarı çıkışı bugün serbest mi? Değilse Ç1–Ç6'nın izin listesine alınması. (GPU model konteynerleri
+   için sunucu içinde kapalı (VS); ağ katmanı sorusu sürer.)
