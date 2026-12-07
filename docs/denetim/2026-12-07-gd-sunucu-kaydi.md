@@ -22,3 +22,10 @@ FSROOT; bu commit'te B9 döngüsü yalnızca `vllm-*`). Yürüten: TL. Kayıt: y
   /data 865 GB boş. Qwen 3.8 duman 85 token/sn.
 - Uygulama sunucusu `make gpu-check`: 7/7 SAĞLIKLI. Pencere kapandı.
 - Açık: S6 (eski kopyaların silinmesi) ayrı TL onayıyla; B-A (ilk gerçek yeniden başlatmadan sonra).
+
+## S6 (eski kopyaların silinmesi)
+
+- S6-ölç: kök dizindeki 6 model klasörü ~57 G (Reranker 1.2G, Qwen3.8 29G, Guard 16G, VoxCPM2 4.7G, bge-m3 4.3G,
+  whisper 1.6G), /var/lib/containerd.gd-eski 76G, /var/lib/docker.gd-eski 1.6M; /mnt/gd-kok/data/models boş; "aynı
+  dosya" değil; kök 147G dolu (%81) → S6-ölç TAMAM.
+- TL yazılı onayı (2026-12-07): "Evet, sil (Önerilen)". Silme bloğu TL'ye verildi.
