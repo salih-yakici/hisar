@@ -462,7 +462,7 @@ if [[ / -ef /data/models ]]; then no "1 /data/models kök"; else ok "1 /data/mod
 OPTS=$(findmnt -no OPTIONS /data/models)
 for o in nodev nosuid noexec; do [[ ,$OPTS, == *,$o,* ]] && ok "1 /data/models $o" || no "1 /data/models $o yok"; done
 M="docker compose --env-file .env.gpu -f compose.gpu.models.yml"
-for s in $($M ps --format '{{.Service}}'); do
+for s in $($M ps --format '{{.Service}}' | grep '^vllm-'); do
   out=$($M exec -T "$s" sh -c 'test -e /models/etc && echo KOK; while read -r a b c o r; do [ "$b" = /models ] && echo "$o"; done < /proc/mounts')
   [[ $out != *KOK* ]] && ok "2 $s: /models yalnızca modeller" || no "2 $s: /models kökü gösteriyor"
   for o in ro nodev nosuid noexec; do [[ ,$out, == *,$o,* ]] || no "2 $s: /models $o yok ($out)"; done
