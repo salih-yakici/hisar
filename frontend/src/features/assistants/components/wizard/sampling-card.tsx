@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatDecimal } from "@/lib/format"
 import { useAvailableModelsQuery } from "@/lib/models/hooks"
-import { SAMPLING, samplingForModel, samplingParamsFor, type SamplingParam } from "@/lib/models/sampling"
+import {
+  SAMPLING,
+  cleanSampling,
+  filledSampling,
+  samplingForModel,
+  samplingParamsFor,
+  type SamplingParam,
+} from "@/lib/models/sampling"
 import { optionalNumber } from "@/features/assistants/wizard-values"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -19,7 +26,8 @@ export function SamplingCard({ form }: { form: Form }) {
   const model = useWatch({ control: form.control, name: "model" })
   const values = useWatch({ control: form.control, name: "sampling" })
   const params = samplingParamsFor(models.data, model)
-  const set = Object.values(values).filter((v) => typeof v === "number").length
+  // Sayaç yalnızca modele gidecek değerleri sayar (aralık dışı yazılan sayılmaz); liste yokken dolu değerler
+  const set = Object.keys(params ? cleanSampling(values, params) : filledSampling(values)).length
   // Değer girilmişse açık gelir; sonra kullanıcının açıp kapatması korunur (alan boşalınca kapanmaz)
   const [open, setOpen] = useState(set > 0)
 
@@ -100,8 +108,12 @@ function SamplingInput({ form, param: p }: { form: Form; param: SamplingParam })
               type="button"
               variant="link"
               size="sm"
-              className="h-auto px-0"
-              onClick={() => form.setValue(name, null, { shouldDirty: true, shouldValidate: true })}
+              // Dokunma hedefi mobilde ≥ 44 px; düğme kaybolunca odak boşalan girdiye döner
+              className="h-auto min-h-11 px-0 sm:min-h-6"
+              onClick={() => {
+                form.setValue(name, null, { shouldDirty: true, shouldValidate: true })
+                form.setFocus(name)
+              }}
             >
               {t("Önerilene dön")}
             </Button>

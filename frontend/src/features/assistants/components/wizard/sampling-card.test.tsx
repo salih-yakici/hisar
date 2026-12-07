@@ -110,5 +110,14 @@ describe("Davranış › Gelişmiş (MAY adım 4b)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Önerilene dön" }))
     await waitFor(() => expect(latest).toMatchObject({ top_k: null }))
     expect(input).toHaveValue(null)
+    // Düğme kaybolur; odak boşalan girdiye döner (sayfaya düşmez)
+    expect(screen.queryByRole("button", { name: "Önerilene dön" })).not.toBeInTheDocument()
+    expect(input).toHaveFocus()
+  })
+
+  it("sayaç yalnızca modele gidecek değeri sayar (aralık dışı sayılmaz)", async () => {
+    stubApi({ "/models": MODELS })
+    renderCard("strong", { top_k: 500, top_p: 0.9 })
+    expect(await screen.findByText("· 1 ayar değiştirildi")).toBeInTheDocument()
   })
 })

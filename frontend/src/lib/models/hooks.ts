@@ -21,13 +21,13 @@ export const useAvailableModelsQuery = () => useQuery(availableModelsQueryOption
 /** Asistanın model alanı: rol adı (`models.toml`); ekranda rol değil modelin adı görünür (MAY). */
 type AssistantModel = components["schemas"]["DefinitionIO"]["model"]
 
-/** Rol → gösterilen ad (modelin gerçek adı). Liste yüklenirken boş (rol adı gösterilmez); yüklenip rol kurumda
- * yoksa (rol kaldırıldı ya da kapandı) "Kullanılamayan model". */
+/** Rol → gösterilen ad (modelin gerçek adı). Liste yüklenirken boş (rol adı gösterilmez); liste alınamazsa ya da
+ * rol kurumda yoksa (rol kaldırıldı ya da kapandı) "Kullanılamayan model". */
 export function useModelLabel(): (role: AssistantModel) => string {
-  const { data } = useQuery(availableModelsQueryOptions)
+  const { data, isError } = useQuery(availableModelsQueryOptions)
   const { t } = useTranslation()
   return (role) => {
-    if (!data) return ""
+    if (!data) return isError ? t("Kullanılamayan model") : ""
     return data.find((m) => m.role === role)?.name ?? t("Kullanılamayan model")
   }
 }

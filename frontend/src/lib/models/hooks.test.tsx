@@ -4,7 +4,7 @@ import type { ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { useModelLabel } from "@/lib/models/hooks"
-import { PENDING, stubApi } from "@/test/app-router"
+import { apiError, PENDING, stubApi } from "@/test/app-router"
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -34,5 +34,11 @@ describe("useModelLabel (MAY adım 4a): ekranda rol adı yok", () => {
     const { result } = renderHook(() => useModelLabel(), { wrapper })
     await waitFor(() => expect(result.current("strong")).toBe("hisar-qwen3.8-27b"))
     expect(result.current("medium")).toBe("Kullanılamayan model")
+  })
+
+  it('liste alınamazsa "Kullanılamayan model", rol adı değil', async () => {
+    stubApi({ "/models": apiError(500, "internal_error") })
+    const { result } = renderHook(() => useModelLabel(), { wrapper })
+    await waitFor(() => expect(result.current("strong")).toBe("Kullanılamayan model"))
   })
 })
