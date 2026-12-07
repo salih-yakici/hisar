@@ -1080,8 +1080,8 @@ pasife al bakıma al vs, yönetilmesi lazım. Emekli de edeceğimiz modeller ola
    onaylı commit'le yapılır; kapı muafiyeti yoktur (TL kararı K1, 2026-12-05, "Evet, her seferinde plan").
 
 Gerekçe: bugün katalogdaki her model GPU'da çalışmak zorunda; altı model pay sınırını (0,92) tam dolduruyor ve bir
-modeli kapatmanın tek yolu bloğunu silmek (Q4'te Qwen 3.8 ve koruma modeli böyle silindi; tanım, port ve geçmiş ad
-kayboldu). 6–7 yeni model katalogda dururken GPU'ya ancak sığanlar açık olabilir. Durumun yeri `models.toml`'dur,
+modeli kapatmanın tek yolu bloğunu silmek (Q4'ün ilk sürümü Qwen 3.8'i ve koruma modelini böyle silecekti; tanım,
+port ve geçmiş ad kaybolacaktı). 6–7 yeni model katalogda dururken GPU'ya ancak sığanlar açık olabilir. Durumun yeri `models.toml`'dur,
 çünkü GPU dosyası Mac'te `make models` ile katalogdan üretilip pakete giriyor ve GPU sunucusu veritabanına erişmiyor;
 adların tek kaynağı da bu dosyadır (§7.5). Üretici bugün de katalogdan yazdığı için açık olmayan bloğu atlamak tek
 kaynakta kalır. Rol ve takma adın yalnızca açık modeli göstermesi, kapatılan modelin asistanları sessizce başka modele
@@ -1114,6 +1114,15 @@ tutması (beklemeye alınan modelde bütün asistanlar durur); serbest parametre
 önerinin her istekte gönderilmesi (bütün asistanların davranışı değişir, K2). Geri dönüş: tablolar silinirse
 Gelişmiş bölüm boşalır, kayıtlı değerler gönderilmez. Plan `docs/planlar/MAY.md`, kayıt
 `docs/denetim/2026-12-06-may-tasarim.md`.
+
+**Ek (Q4, 2026-12-08): sohbet rolleri Qwen4-35B-A3B-FP8'de.** strong, medium ve judge `qwen4-35b-a3b`'ye geçti (TL
+2026-12-05; kabul TL 2026-12-08 "Kabul et (Önerilen)", ölçüm `docs/denetim/2026-12-08-q4-kabul.md`). Kendi vLLM imajı
+`vllm/vllm-openai:qwen4@sha256:63a1…` (kanal etiketi, TL kararıyla; yapı commit'i `f247de72` herkese açık depoda
+doğrulanamadı, asıl sabitleme özet; resmî sürümlü etikete geçiş kabul şartı, ayrı iş). Uzak kod revizyon aeea6b31 (kod
+4d35041f ile aynı; yalnızca MTP ağırlıkları), security incelemesiyle; konteyner önkoşulları VS. n-gram tablosu GPU'da
+(TL), MTP açık, pay 0,71, bağlam 65 536, port 8008. Sunucu örnekleme varsayılanı yok (modelin generation_config'i);
+denenen top_p 0,8 + presence_penalty 1,5 sıkıştırmada doğruyu 19/24'ten 5/24'e düşürdüğü için reddedildi (S5b).
+Qwen3.8-27B ve Qwen3Guard-8B `standby` (MY); ağırlıklar diskte. Bilinen zayıflık: uydurma tabandan yüksek (takip).
 
 ---
 
