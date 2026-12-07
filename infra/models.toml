@@ -86,7 +86,9 @@ args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching
         "--reasoning-parser", "qwen4", "--enable-auto-tool-choice", "--tool-call-parser", "qwen4",
         "--speculative-config", '{"method": "mtp", "num_speculative_tokens": 3, "index_share_for_mtp_iteration": true}',
         "--engram-config", '{"cpu_offload": false}',
-        "--default-chat-template-kwargs", '{"enable_thinking": false}']
+        "--default-chat-template-kwargs", '{"enable_thinking": false}',
+        # S5b denemesi, TL 2026-12-07; istekteki değer önce gelir (sıcaklık yazılmaz: modelin 1.0'ı kalır)
+        "--override-generation-config", '{"top_p": 0.8, "top_k": 20, "presence_penalty": 1.5}']
 
 # Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon aeea6b31 generation_config.json (top_p 0.95, top_k 20;
 # vLLM generation_config "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0
@@ -94,6 +96,7 @@ args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching
 # gibi açılmadı. Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false
 # ile çalışır ama boş alanda generation_config uygulandığından "Önerilen" uygulanan değerdir. Sunucuda açılış logundaki
 # "default sampling parameters" satırı bu default'larla karşılaştırılır (Q4 S4; 2026-12-07).
+# Deneme boyunca sunucu varsayılanı args'taki override'dır (S5b; sıcaklık yazılmaz, tablo adım 8'de).
 [vllm.models."qwen4-35b-a3b".sampling]
 top_p = { min = 0.05, max = 1.0, default = 0.95, step = 0.05 }
 top_k = { min = 1, max = 100, default = 20 }
