@@ -87,6 +87,18 @@ args = ["--trust-remote-code", "--language-model-only", "--enable-prefix-caching
         "--engram-config", '{"cpu_offload": false}',
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
 
+# Kaynak: huggingface.co/Qwen/Qwen4-35B-A3B-FP8 revizyon 4d35041f generation_config.json (top_p 0.95, top_k 20;
+# vLLM generation_config "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0
+# (vLLM de 0.0 uygular). Kart Qwen 3.8 ile aynı parametreleri önerir; repetition_penalty 1.0 (vLLM'in nötr değeri) 5a
+# gibi açılmadı. Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false
+# ile çalışır ama boş alanda generation_config uygulandığından "Önerilen" uygulanan değerdir. Sunucuda açılış logundaki
+# "default sampling parameters" satırı bu default'larla karşılaştırılır (Q4 S4; 2026-12-07).
+[vllm.models."qwen4-35b-a3b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.95, step = 0.05 }
+top_k = { min = 1, max = 100, default = 20 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
+presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
+
 [vllm.models."qwen3.8-27b"]
 state = "standby"               # Q4 denemesi: beklemede (geri açma: active + roller)
 kind = "chat"
