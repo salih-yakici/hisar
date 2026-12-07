@@ -51,15 +51,18 @@ if command -v docker >/dev/null && docker info >/dev/null 2>&1; then
 else fail "docker çalışmıyor ya da bu kullanıcı docker grubunda değil"; fi
 
 section "Disk"
+# GD: kök dizin root'un olmalı; model klasörü kök dosya sisteminin kendisi olmamalı (bind / bağlama hatası)
+[[ "$(stat -c %u /)" == 0 ]] && ok "/ sahibi root" || fail "/ sahibi root değil: root olmayan kullanıcı üst dizinleri değiştirebilir (sudo chown root:root /; docs/15 › Adım 1)"
 while read -r name size rota tran model; do
   kind=$([[ "$rota" == 0 ]] && { [[ "$tran" == nvme ]] && echo NVMe || echo SSD; } || echo "HDD (döner disk)")
   ok "disk /dev/$name $size $kind ${model:-}"
   [[ "$rota" == 1 ]] && warn "/dev/$name döner disk: model yükleme yavaş olur (27B ~30 GB okur); mümkünse SSD/NVMe"
 done < <(lsblk -d -n -o NAME,SIZE,ROTA,TRAN,MODEL -e 7,11 2>/dev/null)
 if [[ -d "$MODELS_DIR" ]]; then
+  [[ / -ef "$MODELS_DIR" ]] && fail "$MODELS_DIR kök dosya sisteminin kendisi: konteynerler bütün diski görür (docs/15 › Adım 1)" || ok "$MODELS_DIR kök dosya sisteminden ayrı"
   free_gb=$(df -BG --output=avail "$MODELS_DIR" | tail -1 | tr -dc 0-9)
   (( free_gb >= NEED_GB )) && ok "$MODELS_DIR: ${free_gb} GB boş" || fail "$MODELS_DIR: ${free_gb} GB boş, en az ${NEED_GB} GB gerekli"
-  [[ -w "$MODELS_DIR" ]] && ok "$MODELS_DIR yazılabilir" || fail "$MODELS_DIR bu kullanıcı için yazılabilir değil (sudo chown \$USER $MODELS_DIR)"
+  [[ -w "$MODELS_DIR" ]] && ok "$MODELS_DIR yazılabilir" || fail "$MODELS_DIR bu kullanıcı için yazılabilir değil (bağlama noktasına değil, klasöre: docs/15 › Adım 1)"
   fs=$(df --output=fstype "$MODELS_DIR" | tail -1); ok "dosya sistemi $fs"
 else fail "$MODELS_DIR yok (ayrı bölüm önerilir: docs/08)"; fi
 

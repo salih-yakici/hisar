@@ -105,20 +105,39 @@ lsblk -d -o NAME,SIZE,ROTA,TRAN,MODEL     # ROTA=0 → SSD/NVMe, ROTA=1 → dön
 df -h /                                     # kök bölümde boş alan
 findmnt -no SOURCE,FSTYPE /
 ```
-- **Tek 1 TB disk (en olası):** ayrı bölüm gerekmez, ağırlıklar kök diskte `/data/models` altında durur:
+- **Ayrı, boş bir disk varsa (standart yol):** disk `/data` olarak bağlanır; ağırlıklar `/data/models`'ta, Docker'ın
+  verisi `/data`'da durur (Adım 2 sonrası notu). **YIKICI** — diskin boş olduğundan emin ol (`lsblk -f`: üzerinde
+  bölüm / dosya sistemi yok; `sudo wipefs -n /dev/sdX` boş). `sdX` yerine boş diskin adını yaz:
   ```bash
-  sudo mkdir -p /data/models && sudo chown "$USER" /data/models
+  sudo parted -s /dev/sdX mklabel gpt mkpart hisar-data ext4 0% 100% && sudo udevadm settle
+  sudo mkfs.ext4 -L hisar-data -m 1 /dev/sdX1
+  sudo mkdir -p /data
+  echo "UUID=$(sudo blkid -s UUID -o value "$(sudo blkid -L hisar-data)") /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2" | sudo tee -a /etc/fstab
+  sudo systemctl daemon-reload && sudo mount /data
+  sudo install -d -o "$USER" -m 755 /data/models
+  echo '/data/models /data/models none bind,nodev,nosuid,noexec,nofail,x-systemd.requires-mounts-for=/data 0 0' | sudo tee -a /etc/fstab
+  sudo systemctl daemon-reload && sudo mount /data/models && sudo findmnt --verify
+  findmnt -no SOURCE,OPTIONS /data/models     # nodev,nosuid,noexec görünmeli
   ```
-- **Ayrı, boş bir disk görünüyorsa** (ör. `nvme1n1`, bağlı değil) ve kullanmak istersen — **YIKICI**, diskin
-  boş olduğundan emin ol (`lsblk -f` ile üzerinde bölüm/dosya sistemi olmadığını gör):
+  Model klasörü kendi üstüne `nodev,nosuid,noexec` ile bağlanır: konteynerler yalnızca bu klasörü görür ve oradan
+  program çalıştıramaz. `/data`'nın kendisine bu seçenekler verilmez (Docker verisi orada).
+- **Tek disk:** ayrı bölüm gerekmez, ağırlıklar kök diskte `/data/models` **klasöründe** durur. Yalnızca klasör
+  oluştur; kök diskin birimini (fstab'da kök diskin UUID'i ya da `/dev/mapper/…`) `/data/models`'a **bağlama**:
+  bağlarsan model klasörü bütün kök disk olur ve konteynerler sunucunun bütün dosyalarını görür.
   ```bash
-  sudo mkfs.ext4 -L models /dev/nvme1n1
-  sudo mkdir -p /data/models && echo 'LABEL=models /data/models ext4 defaults,noatime 0 2' | sudo tee -a /etc/fstab
-  sudo mount -a && sudo chown "$USER" /data/models && df -h /data/models
+  sudo install -d -o "$USER" -m 755 /data/models
+  ```
+- **`chown` yalnızca `models/` klasörüne** (yukarıdaki `install -d -o "$USER"`); hiçbir zaman bağlama noktasına
+  (`/data`) ya da `/`'ye. `/`'nin sahibi root olmalıdır: başka kullanıcının olursa o kullanıcıyla çalışan her program
+  yönetici olabilir. Denetim (ikisi de geçmeli):
+  ```bash
+  findmnt -T /data/models          # tek disk: TARGET "/" olmalı (klasör); ayrı disk: TARGET "/data/models", OPTIONS nodev,nosuid,noexec
+  stat -c %U:%G /                  # root:root olmalı
   ```
 - HDD ise kurulum yine çalışır, yalnızca model ilk yüklemesi yavaş olur.
 
-**Geçti:** `/data/models` var, yazılabilir, en az 90 GB boş.
+**Geçti:** `/data/models` var, yazılabilir, en az 90 GB boş; `/` sahibi `root:root`; `/data/models` kök dosya
+sisteminin kendisi değil.
 
 ---
 
@@ -153,6 +172,20 @@ Hopper (H100/H200) için NVIDIA açık çekirdek modülünü (`-open`) önerir. 
 sürücü sonrası açılmazsa GRUB'dan önceki çekirdekle açıp `sudo apt-get remove --purge 'nvidia-*'` ile geri al.
 
 **Geçti:** `nvidia-smi` çalışıyor; `docker info | grep -i runtimes` satırında `nvidia` var.
+
+**Ayrı disk (`/data`) kullanıyorsan, Adım 2 sonrası** Docker ve containerd verisi de o diske alınır (kök disk
+dolmaz). Docker'ın containerd imaj deposunda imajlar `/var/lib/containerd`'dadır; `data-root` onu taşımaz, ikisi de
+ayarlanır:
+- `/etc/docker/daemon.json` → `"data-root": "/data/docker"` (öteki anahtarlar kalır; `sudo dockerd --validate`);
+- `/etc/containerd/config.toml` → `root = "/data/containerd"`;
+- drop-in'ler (disk bağlanmadan servis açılmasın):
+  `/etc/systemd/system/docker.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data /data/models`,
+  `/etc/systemd/system/containerd.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data`;
+  sonra `sudo systemctl daemon-reload && sudo systemctl restart containerd docker`; `docker info -f
+  '{{.DockerRootDir}}'` → `/data/docker`.
+
+Kurulu sunucuda veri varken taşıma ayrı bakım penceresi işidir (kopyala, doğrula, servisleri yeniden başlat); bu
+satırları dolu `/var/lib/docker` üzerinde elle uygulama.
 
 ---
 
@@ -191,7 +224,7 @@ make gpu-preflight
 | İşletim sistemi | Ubuntu 24.04, unattended-upgrades kapalı, NTP, RAM ≥ 64 GB | Adım 2'yi yeniden çalıştır |
 | NVIDIA | `nvidia-smi`, 1 × H200, sürücü + desteklenen CUDA, persistence mode, fabricmanager | §2b |
 | Docker | Docker çalışıyor, compose ≥ 2.20, `nvidia` runtime kayıtlı | Adım 2; oturumu kapat-aç |
-| Disk | disk türü (NVMe/SSD/HDD), `/data/models` boş alan ≥ 90 GB, yazılabilir | Adım 1 |
+| Disk | disk türü (NVMe/SSD/HDD), `/` sahibi root, `/data/models` kök dosya sisteminden ayrı, boş alan ≥ 90 GB, yazılabilir | Adım 1 |
 | Ağ ve araçlar | git/make/curl, python3 ≥ 3.11 + venv, huggingface.co erişimi, 8001–8005 boş | §9 |
 | Yapılandırma | `.env.gpu` var, `HOST_IP=127.0.0.1`, compose dosyaları | `cp .env.gpu.example .env.gpu` |
 
@@ -379,6 +412,8 @@ Tüneli Ctrl-C ile kapat. GPU'daki modeller açık kalabilir (dışarıya kapal�
 | `gpu-pull`: "could not select device driver with capabilities: [[gpu]]" | Docker'da nvidia runtime yok | `sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker` |
 | `gpu-pull`: `GPU erişimi False` / "CUDA driver version is insufficient" | Sürücü imajın CUDA'sından eski | §2b ile daha yeni `-server-open` sürücü |
 | NVSwitch'li sistemde GPU görünüyor ama CUDA hata veriyor | fabricmanager yok/sürüm farklı | sürücüyle AYNI sürüm `nvidia-fabricmanager-<sürüm>`, `systemctl enable --now nvidia-fabricmanager` |
+| `gpu-preflight`: "/ sahibi root değil" | `/`'ye `chown` yapılmış | `sudo chown root:root /`; sonra yalnızca model klasörüne: `sudo chown "$USER" /data/models` (Adım 1) |
+| `gpu-preflight`: "… kök dosya sisteminin kendisi" | fstab'da kök diskin birimi `/data/models`'a bağlanmış ya da klasör `/`'ye bağ | Model servislerini durdur (`make gpu-down`), fstab'daki o satırı kaldır, `/data/models`'ı klasör olarak bırak ya da ayrı diske al (Adım 1); `findmnt -T /data/models` |
 | `gpu-fetch`: 429 / bağlantı koptu | Hugging Face hız sınırı / ağ | Birkaç dk bekle, aynı komutu tekrar (kaldığı yerden devam) |
 | `gpu-fetch`: "No space left on device" | Disk doldu | `du -sh /data/models/* ~/.cache/huggingface`; önbelleği sil (`rm -rf ~/.cache/huggingface/hub`) |
 | `gpu-fetch`: "safetensors ağırlık yok" | Depo biçimi değişmiş | Klasörü sil, tekrar indir; sürerse MANIFEST'teki commit'i not al, bana getir |
