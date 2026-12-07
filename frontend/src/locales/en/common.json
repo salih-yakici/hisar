@@ -37,6 +37,7 @@
   "Koruma kuralları": "Guardrails",
   "Koyu": "Dark",
   "Kullanıcılar": "Users",
+  "Kullanılamayan model": "Unavailable model",
   "Kurum": "Organization",
   "MCP": "MCP",
   "Mobil gezinme menüsü.": "Mobile navigation menu.",
@@ -204,5 +205,18 @@
   "Arşivdeki koleksiyonu kalıcı siler; düzenlemeyi de kapsar. Seyrek ver.": "Permanently deletes the archived collection; includes editing. Grant sparingly.",
   "Bir gruba verilen erişim alt gruplarını da kapsar (departman/finans → departman/finans/muhasebe).": "Access given to a group also covers its subgroups (department/finance → department/finance/accounting).",
   "Boş bırakırsan kurumdaki herkes kullanır. Bir gruba verilen erişim alt gruplarını da kapsar.": "Leave empty and everyone in the organization can use it. Access given to a group also covers its subgroups.",
-  "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok); alt grubu / ile yaz (departman/finans).": "“{{bad}}” is invalid: use lowercase letters, digits, - and _ (no Turkish characters); write subgroups with / (department/finance)."
+  "“{{bad}}” geçersiz: küçük harf, rakam, - ve _ kullan (Türkçe karakter yok); alt grubu / ile yaz (departman/finans).": "“{{bad}}” is invalid: use lowercase letters, digits, - and _ (no Turkish characters); write subgroups with / (department/finance).",
+  "Olasılık eşiği": "Probability threshold",
+  "En olası kelimelerden, toplam olasılığı bu orana ulaşanlar arasından seçer; düşük değer daha tutarlı.": "Picks from the most likely words until their combined probability reaches this share; lower is more consistent.",
+  "Aday sayısı": "Candidate count",
+  "Her adımda en olası bu kadar kelime arasından seçer; düşük değer daha tutarlı.": "Picks from this many most likely words at each step; lower is more consistent.",
+  "En düşük olasılık": "Minimum probability",
+  "En olası kelimeye göre olasılığı bu oranın altında kalan kelimeleri eler.": "Drops words whose probability is below this share of the most likely word.",
+  "Varlık cezası": "Presence penalty",
+  "Geçmiş kelimeyi yeniden kullanmayı azaltır; cevabı yeni konulara açar.": "Discourages reusing words already used; opens the answer to new topics.",
+  "Sıklık cezası": "Frequency penalty",
+  "Kelimeyi yeniden kullanmayı geçme sayısıyla orantılı azaltır.": "Discourages reusing a word in proportion to how often it appeared.",
+  "Tekrar cezası": "Repetition penalty",
+  "1'den büyük değer tekrarı azaltır; 1 etkisizdir.": "Values above 1 reduce repetition; 1 has no effect.",
+  "{{min}} ile {{max}} arasında bir tam sayı yaz.": "Enter a whole number between {{min}} and {{max}}."
 }

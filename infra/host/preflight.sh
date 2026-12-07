@@ -73,11 +73,13 @@ ok "$smtp_host:$SMTP_DEFAULT_PORT" "$(timeout 5 bash -c "</dev/tcp/$smtp_host/$S
 ok "STARTTLS sertifikası" "$(echo QUIT | timeout 10 openssl s_client -starttls smtp -connect "$smtp_host:$SMTP_DEFAULT_PORT" 2>/dev/null | openssl x509 -noout -subject 2>/dev/null || echo 'alınamadı')"
 
 adim "GPU sunucusu ($GPU_IP) ve modeller"
-for port in $(git -C .. show origin/main:infra/models.toml 2>/dev/null | sed -n 's/^port *= *\([0-9]*\).*/\1/p'); do
+# Yalnızca açık modellerin portu (beklemedeki model GPU'da çalışmaz). Süzgeç kurulu sürümün gpu/model_states.py'si:
+# yeni sürüm yeni bir durum değeri getirirse ön kontrol bir sürüm boyunca okunamadı der (rapor betiği, değişiklik yok)
+for port in $(git -C .. show origin/main:infra/models.toml 2>/dev/null | python3 gpu/model_states.py ports served -); do
   ok "vLLM :$port /health" "$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://$GPU_IP:$port/health" || echo 'ULAŞILAMADI')"
 done
 echo "  Yeni sürümün istediği modeller (origin/main:infra/models.toml):"
-git -C .. show origin/main:infra/models.toml 2>/dev/null | grep -E '^\[vllm\.(roles|models)|^(strong|medium|embedding|reranker|guard|stt|tts|hf|port) *=' \
+git -C .. show origin/main:infra/models.toml 2>/dev/null | grep -E '^\[vllm\.(roles|models)|^(strong|medium|embedding|reranker|guard|stt|tts|hf|port|state) *=' \
   | sed 's/^/    /' | head -40
 ok "GPU'daki ağırlıklar" "GPU sunucusunda: ls /data/models (hf satırlarındaki dizinler var mı)"
 if dc ps litellm --format '{{.Status}}' 2>/dev/null | grep -q healthy; then

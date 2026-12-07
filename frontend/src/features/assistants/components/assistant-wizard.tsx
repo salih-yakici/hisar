@@ -23,8 +23,7 @@ import {
   useUploadAssistantAvatar,
   useUpdateAssistant,
 } from "../hooks/use-assistants"
-import { OUTCOME_OFF } from "../schemas"
-import { VOICE_OFF, WIZARD_STEPS, wizardSchemaFor } from "../schemas"
+import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
 import type { WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
@@ -33,11 +32,21 @@ import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
-import { FIELD_NAMES, BLANK, fromTemplate, fromAssistant, definitionOf } from "@/features/assistants/wizard-values"
+import {
+  SERVER_FIELDS,
+  BLANK,
+  OUTCOME_OFF,
+  VOICE_OFF,
+  fromTemplate,
+  fromAssistant,
+  definitionOf,
+} from "@/features/assistants/wizard-values"
 import { NEW_ASSISTANT_RETRIEVAL_MODE } from "@/features/assistants/retrieval"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
+import { useAvailableModelsQuery } from "@/lib/models/hooks"
+import { samplingParamsFor } from "@/lib/models/sampling"
 
 /**
  * Adım adım asistan formu (docs/10 › Asistanlar, 1.10.4). Oluşturma ve düzenleme aynı akış; adım URL'de.
@@ -144,6 +153,7 @@ function WizardBody({
         max_tool_calls: 8,
         context_keep_pct: null,
         output_format: "markdown",
+        sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
         system_prompt: "",
         ...(template ? fromTemplate(template) : BLANK),
       }
@@ -153,7 +163,9 @@ function WizardBody({
     : base
   // Seçim ve talimat sınırları kurumdan (/tenants/me); yüklenince şema yeniden kurulur (DZ5 adım 1)
   const limits = useTenantLimits()
-  const resolver = useMemo(() => zodResolver(wizardSchemaFor(limits)), [limits])
+  // Gelişmiş alanların aralığı seçili modelin şemasından (MAY); liste yüklenince şema yeniden kurulur
+  const models = useAvailableModelsQuery().data
+  const resolver = useMemo(() => zodResolver(wizardSchemaFor(limits, models)), [limits, models])
   const form = useForm<WizardValues>({
     resolver,
     defaultValues: defaults,
@@ -186,7 +198,7 @@ function WizardBody({
             body: {
               name: v.name,
               description: v.description || null,
-              definition: definitionOf(v),
+              definition: definitionOf(v, samplingParamsFor(models, v.model)),
               collection_ids: v.collection_ids,
             },
           })
@@ -198,7 +210,7 @@ function WizardBody({
             name: v.name,
             description: v.description || null,
             collection_ids: v.collection_ids,
-            definition: definitionOf(v),
+            definition: definitionOf(v, samplingParamsFor(models, v.model)),
           })
           if (pendingAvatar?.preset) await setAvatar.mutateAsync({ id: created.id, preset: pendingAvatar.preset })
           else if (pendingAvatar?.file) await uploadAvatar.mutateAsync({ id: created.id, file: pendingAvatar.file })
@@ -211,7 +223,7 @@ function WizardBody({
           })
         }
       } catch (error) {
-        applyServerError(form, error, { tool_limit_reached: "tools", assistant_limit_reached: "name" }, FIELD_NAMES)
+        applyServerError(form, error, { tool_limit_reached: "tools", assistant_limit_reached: "name" }, SERVER_FIELDS)
         const first = WIZARD_STEPS.findIndex((s) => s.fields.some((f) => form.getFieldState(f).invalid))
         if (first >= 0) onStep(first)
       }

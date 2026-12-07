@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +15,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from hisar_core.resource_access import Grants, Level
+from modules.inference.contract import SamplingParam
 from modules.platform.contract import normalize_groups
 from modules.studio.contract import (
     Assistant,
@@ -41,13 +42,18 @@ log = logging.getLogger("hisar.studio")
 class AssistantDefinitionsService:
     def __init__(self, scope: StudioScope, catalog: dict[str, Template], skills: dict[str, Skill] | None = None,
                  assistant_models: Callable[[UUID], frozenset[str] | None] | None = None,
-                 template_max_tools: int | None = None) -> None:
+                 template_max_tools: int | None = None,
+                 assistant_sampling: Callable[[UUID], Mapping[str, Sequence[SamplingParam]] | None] | None = None
+                 ) -> None:
         """`catalog`: yerleşik (dosya) şablonlar. `assistant_models`: kiracı → seçebileceği roller (inference
-        `available_models`, H18). `template_max_tools`: operatör şablonlarının doğrulandığı platform araç tavanı
-        (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
+        `available_models`, H18). `assistant_sampling`: kiracı → rol → modelin örnekleme şeması (MAY); verilmezse
+        yalnızca ad ve geçerli sınır denetlenir. `template_max_tools`: operatör şablonlarının doğrulandığı platform
+        araç tavanı (dosya şablonlarıyla aynı); verilmezse kurumun sınırı."""
         self._scope, self._catalog, self._skills = scope, catalog, skills or {}
         self._roles: Callable[[UUID], frozenset[str] | None] = assistant_models or (lambda tenant_id: None)
         self._max_tools = template_max_tools
+        self._sampling: Callable[[UUID], Mapping[str, Sequence[SamplingParam]] | None] = (
+            assistant_sampling or (lambda tenant_id: None))
 
     async def catalog(self, actor: Principal) -> list[Template]:
         return list((await self.templates(actor)).values())
@@ -218,7 +224,8 @@ class AssistantDefinitionsService:
                                     await uow.mcp.approved_slugs(),
                                     limits[Limit.MCP_PER_ASSISTANT], self._roles(actor.tenant_id),
                                     max_prompt=limits[Limit.ASSISTANT_PROMPT_MAX_CHARS],
-                                    max_skills=limits[Limit.SKILLS_PER_ASSISTANT])
+                                    max_skills=limits[Limit.SKILLS_PER_ASSISTANT],
+                                    sampling_params=self._sampling(actor.tenant_id))
 
 
 def _listed(actor: Principal, a: Assistant) -> bool:

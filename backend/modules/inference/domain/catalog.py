@@ -1,7 +1,14 @@
-"""`models.toml` ayrıştırma ve doğrulama (saf; ADR-026). Ayrıştırılmış katalog sözleşme tipidir."""
+"""`models.toml` ayrıştırma ve doğrulama (saf; ADR-026). Ayrıştırılmış katalog sözleşme tipidir.
+
+Durum (ADR-026 eki): açık ve beklemedeki model aynı tam alan kurallarından geçer (beklemedeki açılışa hazır);
+emekli modelde yalnızca `kind`, `customer`, `retired_on` ve müşteri modelinde `replacement` (açık, aynı türde
+model); örnekleme tablosu (`sampling`, MAY) emekli modelde aranmaz. Rol, takma ad ve yedek rol üzerinden
+tanımlıdır; rol yalnızca açık modeli gösterir.
+"""
 from __future__ import annotations
 
 import re
+from datetime import date, datetime
 from typing import Any
 
 from hisar_core.json_values import is_array
@@ -16,8 +23,10 @@ from modules.inference.contract import (
     ModelCatalog,
     ModelCatalogError,
     ModelKind,
+    ModelState,
 )
 from modules.inference.domain.providers import PROVIDERS, reject_external
+from modules.inference.domain.sampling import parse_sampling
 
 CONTEXT_MIN, CONTEXT_MAX = 512, 1_048_576        # modelin bağlam penceresi (token)
 _PREFIX = re.compile(r"[a-z][a-z0-9]{0,15}")
@@ -39,13 +48,18 @@ def parse(raw: dict[str, Any], backend: str) -> ModelCatalog:
     if currency not in CURRENCIES:
         raise ModelCatalogError(f"[pricing].currency {CURRENCIES} olmalı: {currency!r}")
     section = _table(raw, backend)
-    models = {key: _model(prefix, key, spec) for key, spec in _table(section, "models").items()}
-    roles = _roles(backend, section, models)
-    aliases = _aliases(backend, prefix, section, models, roles)
+    every = {key: _entry(prefix, key, spec) for key, spec in _table(section, "models").items()}
+    models = {k: m for k, m in every.items() if m.state == ModelState.ACTIVE}
+    standby = {k: m for k, m in every.items() if m.state == ModelState.STANDBY}
+    inactive = {k: m for k, m in every.items() if m.state != ModelState.ACTIVE}
+    _check_replacements(models, every)
+    roles = _roles(backend, section, every)
+    aliases = _aliases(backend, prefix, section, every, roles)
     fallbacks = _fallbacks(backend, section, roles)
     _check_roles(backend, roles)
-    PROVIDERS[backend].validate(models)
-    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(str(p) for p in previous))
+    PROVIDERS[backend].validate(models, standby)
+    return ModelCatalog(prefix, backend, models, roles, aliases, currency, fallbacks, tuple(str(p) for p in previous),
+                        inactive)
 
 
 def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:
@@ -53,11 +67,45 @@ def _table(raw: dict[str, Any], key: str) -> dict[str, Any]:
     return raw.get(key) or {}
 
 
-def _model(prefix: str, key: str, spec: dict[str, Any]) -> Model:
+def _entry(prefix: str, key: str, spec: dict[str, Any]) -> Model:
     if not _KEY.fullmatch(key):
         raise ModelCatalogError(f"model anahtarı geçersiz: {key!r}")
     if spec.get("kind") not in KINDS:
         raise ModelCatalogError(f"{key}: kind {KINDS} olmalı")
+    state = spec.get("state", ModelState.ACTIVE)
+    if state not in tuple(ModelState):
+        raise ModelCatalogError(f"{key}: bilinmeyen state {state!r}; {', '.join(ModelState)} olmalı")
+    if state == ModelState.RETIRED:
+        return _retired(prefix, key, spec)
+    return _model(prefix, key, spec, ModelState(state))
+
+
+def _retired(prefix: str, key: str, spec: dict[str, Any]) -> Model:
+    """Emekli model: fiyat, port ve bağlam aranmaz; yerine geçen ad (müşteri modelinde) `_check_replacements`'ta."""
+    customer, retired_on, replacement = spec.get("customer"), spec.get("retired_on"), spec.get("replacement")
+    if not isinstance(customer, bool):
+        raise ModelCatalogError(f"{key}: emekli model customer (true / false) ister")
+    if not isinstance(retired_on, date) or isinstance(retired_on, datetime):
+        raise ModelCatalogError(f"{key}: emekli model retired_on (TOML tarihi, ör. 2027-01-15) ister")
+    if customer and replacement is None:
+        raise ModelCatalogError(f"{key}: emekli kurum modeli replacement (yerine geçen açık model) ister")
+    return Model(key, f"{prefix}-{key}", ModelKind(spec["kind"]), customer, dict(spec), context=0,
+                 state=ModelState.RETIRED, replacement=None if replacement is None else f"{prefix}-{replacement}",
+                 retired_on=retired_on)
+
+
+def _check_replacements(models: dict[str, Model], every: dict[str, Model]) -> None:
+    """Emekli modelin yerine geçeni açık, aynı türde ve kendisinden farklı olmalı (müşteri ondan devam eder)."""
+    for m in every.values():
+        target = m.spec.get("replacement")
+        if m.state != ModelState.RETIRED or target is None:
+            continue
+        if target == m.key or target not in models or models[target].kind != m.kind:
+            raise ModelCatalogError(f"{m.key}: replacement '{target}' açık ve aynı türde ({m.kind}) başka bir "
+                                    "model olmalı")
+
+
+def _model(prefix: str, key: str, spec: dict[str, Any], state: ModelState) -> Model:
     customer = bool(spec.get("customer", False))
     audio = spec["kind"] in AUDIO_KINDS
     _dimensions(key, spec)
@@ -71,7 +119,7 @@ def _model(prefix: str, key: str, spec: dict[str, Any]) -> Model:
                                   or slot not in value):
             raise ModelCatalogError(f"{key}: {field} yalnızca rerank modelinde, {slot} yer tutucusuyla")
     return Model(key, f"{prefix}-{key}", ModelKind(spec["kind"]), customer, dict(spec),
-                 float(prices[0] or 0), float(prices[1] or 0), context)
+                 float(prices[0] or 0), float(prices[1] or 0), context, state, sampling=parse_sampling(key, spec))
 
 
 def _context(key: str, spec: dict[str, Any]) -> int:
@@ -100,6 +148,9 @@ def _roles(backend: str, section: dict[str, Any], models: dict[str, Model]) -> d
             raise ModelCatalogError(f"bilinmeyen rol: {role!r}")
         if key not in models:
             raise ModelCatalogError(f"{backend}.roles.{role} → '{key}' tanımlı model değil")
+        if models[key].state != ModelState.ACTIVE:
+            raise ModelCatalogError(f"{role} rolü '{key}' modeline bağlı ama model {models[key].state}: önce rolü "
+                                    "açık bir modele bağla")
         roles[role] = models[key]
     return roles
 

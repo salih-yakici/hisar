@@ -17,7 +17,7 @@ dependencies = [
 [tool.uv]
 package = false
 environments = ["sys_platform == 'linux'"]
-exclude-newer = "2026-11-09T00:00:00Z"
+exclude-newer = "2026-11-22T03:00:00Z"
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }

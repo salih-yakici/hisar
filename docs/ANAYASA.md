@@ -900,7 +900,7 @@ değişmediği gerekçeli; `TESLİM NOTLARI` karşılanmış; belge ve sözleşm
 kiracı); hata kodu docs/03 hata tablosunda satır (`tests/test_error_codes.py`) ve ön yüzde Türkçe karşılığı; uzun işse kuyrukta; kısıt uygulanıyor; dış sistemde kaynak yaratıyor ya da tekrarı
 zararlıysa idempotent (§5). **Dış uçta** (API anahtarı ya da gömme belirteciyle çağrılan) hata kodu, durum, değer ya da
 alan adı değişikliği docs/03 `### Dış sözleşme değişiklikleri` tablosunda satır ister; yanıtta yeni değer hemen döner,
-istekte eski değer bir sürüm eşanlamlı kabul edilir (§15'e kaldırma koşuluyla), gövde biçimi değişikliği `/v2` ve ayrı
+istekte eski değer bir sürüm eşanlamlı kabul edilir (§15'e kaldırma koşuluyla; model kataloğu adları hariç, ADR-099 ek 1), gövde biçimi değişikliği `/v2` ve ayrı
 ADR ister; onay `public-api-engineer` (ADR-099).
 
 **Modüller arası değişiklik:** sözleşme (`contract.py`) ve sözleşme testi (sağlayıcı ve kullanıcı tarafı, §9);

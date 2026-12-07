@@ -1,12 +1,52 @@
 /** Sihirbaz değerleri: boş / şablondan / asistandan form değerleri ve tanıma çevirme (saf). */
-import { OUTCOME_FIELD_NEW, OUTCOME_OFF, outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
+import { outcomeChoices, outcomeNumber } from "@/features/assistants/schemas"
 import type { OutcomeFieldValues, OutcomeValues } from "@/features/assistants/schemas"
-import { VOICE_OFF, checklistItems, wizardSchema } from "@/features/assistants/schemas"
+import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
 import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { samplingNameValues } from "@/lib/api-types.gen"
+import { DEFAULT_VOICE } from "@/lib/voice"
+import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
 
 export const FIELD_NAMES = wizardSchema.keyof().options
+/** Sunucunun alanlı 422'si (`applyServerError`): üst alanlar ve Gelişmiş alanları (`sampling.<ad>`, MAY). */
+export const SERVER_FIELDS = [...FIELD_NAMES, ...samplingNameValues.map((n) => `sampling.${n}` as const)]
+
+/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
+export const VOICE_OFF: WizardValues["voice"] = {
+  enabled: false,
+  voice: DEFAULT_VOICE,
+  greeting: "",
+  interruptions: true,
+  silence_s: 20,
+  max_minutes: 10,
+  handoff: "",
+  filler: true,
+  filler_after_s: 2,
+  silence_check: true,
+  checklist: "",
+}
+
+/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
+export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
+
+/** Yeni alan satırı (tür: metin). */
+export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
+  key: "",
+  type: "text",
+  description: "",
+  min: "",
+  max: "",
+  choices: "",
+  max_length: "",
+  min_days: "",
+  max_days: "",
+  hours_start: "",
+  hours_end: "",
+  currency: "TRY",
+}
+
 /** Boş asistan (şablonsuz): araçsız, genel bir talimatla başlar; hepsi sonraki adımlarda değişir. */
 export const BLANK: Partial<WizardValues> = {
   template_slug: "",
@@ -18,6 +58,7 @@ export const BLANK: Partial<WizardValues> = {
   max_tool_calls: 8,
   context_keep_pct: null,
   output_format: "markdown",
+  sampling: {},
   system_prompt:
     "Sen kurumun asistanısın. Sorulara kısa, doğru ve Türkçe cevap ver. Bilmediğin ya da araçlardan gelmeyen bilgiyi uydurma.",
 }
@@ -154,6 +195,7 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     retrieval_mode: d.retrieval_mode ?? DEFAULT_RETRIEVAL_MODE,
     voice: voiceValues(d.voice), // memnuniyet şablonu gibi sesli şablonlar (GS 6b)
     outcome: outcomeValues(d.outcome),
+    sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
     system_prompt: d.system_prompt,
   }
 }
@@ -190,10 +232,14 @@ export function fromAssistant(a: Assistant): WizardValues {
     max_tool_calls: d.max_tool_calls ?? 8,
     context_keep_pct: d.context_keep_pct ?? null,
     output_format: d.output_format ?? "markdown",
+    sampling: d.sampling ?? {},
     system_prompt: d.system_prompt,
   }
 }
-export function definitionOf(v: WizardValues): Definition {
+/** Form → tanım. `sampling`: seçili modelin şeması (`samplingParamsFor`); yalnızca geçerli değerler gider, boş alan
+ * gitmez (K2). Şema bilinmiyorsa (`null`, liste yüklenmedi) dolu değerler olduğu gibi gider, arka uç denetler. */
+export function definitionOf(v: WizardValues, sampling: readonly SamplingParam[] | null): Definition {
+  const values = sampling ? cleanSampling(v.sampling, sampling) : filledSampling(v.sampling)
   return {
     max_tool_calls: v.max_tool_calls,
     context_keep_pct: v.context_keep_pct,
@@ -236,5 +282,6 @@ export function definitionOf(v: WizardValues): Definition {
     stream: v.stream,
     temperature: v.temperature,
     output_format: v.output_format,
+    ...(Object.keys(values).length > 0 && { sampling: values }),
   }
 }

@@ -1,15 +1,19 @@
 """Operatör konsolu HTTP sözleşmesi (ADR-029, Y2): giriş rol + ikinci etken ister, işlemler CLI ile aynı
 sağlama servisinden geçer, denetim kaydında kişiye bağlı operatör görünür, müşteri portalında bu yollar yok."""
-from datetime import UTC, datetime, time, timedelta
+import tomllib
+from copy import deepcopy
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
+from apps.shared.wiring.catalog import get_model_catalog
 from hisar_core.config import INFRA_DIR
 from hisar_core.identity import Role
 from hisar_core.limits import Limit
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.domain.catalog import parse
 from modules.inference.services.pricing_service import PricingService
 from modules.platform.contract import TenantStatus
 from modules.platform.domain.login import IdentityClaims
@@ -404,6 +408,62 @@ async def test_list_price_change_is_recorded_with_operator_and_pushed_to_gateway
     ]:
         r = await client.put(f"/ops/prices/{model}", json=payload, headers=CSRF)
         assert r.status_code == code, (model, payload, r.text)
+
+
+def _models_catalog_with_standby_and_retired():
+    """vllm kataloğu + beklemedeki (açık strong'un kopyası, ayrı port, payı 0,56) ve emekli (payı yazılı) model."""
+    raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
+    vllm = raw["vllm"]["models"]
+    vllm["yedek-27b"] = deepcopy(vllm["qwen3.8-27b"]) | {"port": 8099, "state": "standby"}
+    vllm["eski-14b"] = {"state": "retired", "kind": "chat", "customer": True, "replacement": "qwen3.8-27b",
+                        "retired_on": date(2027, 1, 15), "gpu_share": 0.3}
+    return parse(raw, "vllm")
+
+
+async def test_models_lists_states_roles_and_active_share_total(client, parts):
+    """MY adım 6: konsol Modeller (salt okunur). vllm kataloğunda hepsi açık, pay toplamı 0,92; rol ve takma ad modele
+    göre; beklemedeki ve emekli model listede ama paya girmez; emekli satırda pay ve bağlam yok (konsol "—").
+    Uç parametresiz ve kiracısız (katalog süreç yapılandırması): geçersiz girdi ve çapraz kiracı durumu yok."""
+    _, _, idp, _ = parts
+    app = client._transport.app  # type: ignore[attr-defined]
+    assert (await client.get("/ops/models")).status_code == 401
+    await _login(client, idp, _operator())
+
+    vllm = catalog(INFRA_DIR / "models.toml", "vllm")
+    app.dependency_overrides[get_model_catalog] = lambda: vllm
+    body = (await client.get("/ops/models")).json()
+    assert (body["backend"], body["share_total"]) == ("vllm", pytest.approx(0.92))
+    rows = {m["model"]: m for m in body["models"]}
+    assert set(rows) == {m.name for m in vllm.models.values()}
+    assert {m["state"] for m in body["models"]} == {"active"}
+    strong = rows[vllm.model("strong").name]
+    assert (strong["roles"], strong["aliases"]) == (["strong", "medium", "judge"], ["hisar-judge"])
+    assert strong["context"] == vllm.model("strong").context and strong["gpu_share"] == pytest.approx(0.56)
+    assert rows[vllm.model("guard").name]["customer"] is False
+    assert rows[vllm.model("stt").name]["context"] is None                     # ses modelinde bağlam yok
+
+    app.dependency_overrides[get_model_catalog] = _models_catalog_with_standby_and_retired
+    body = (await client.get("/ops/models")).json()
+    assert body["share_total"] == pytest.approx(0.92)                           # beklemedeki 0,56 sayılmaz
+    rows = {m["model"]: m for m in body["models"]}
+    standby, retired = rows["hisar-yedek-27b"], rows["hisar-eski-14b"]
+    assert (standby["state"], standby["roles"], standby["gpu_share"]) == ("standby", [], pytest.approx(0.56))
+    assert standby["context"] == vllm.model("strong").context and standby["replacement"] is None
+    assert retired == {"model": "hisar-eski-14b", "key": "eski-14b", "kind": "chat", "state": "retired",
+                       "customer": True, "roles": [], "aliases": [], "gpu_share": None, "context": None,
+                       "replacement": "hisar-qwen3.8-27b", "retired_on": "2027-01-15"}
+    assert [m["state"] for m in body["models"]][-2:] == ["standby", "retired"]  # açıklar önce
+
+
+async def test_models_require_platform_operator(client, parts):
+    """Müşteri hesabı konsola giremez; katalog editörü Modeller'i göremez (fiyat ve kısıt uçlarıyla aynı, SK)."""
+    _, _, idp, _ = parts
+    r = await _login(client, idp, _operator(roles=()))
+    assert r.headers["location"].endswith("error=operator_required")
+    assert (await client.get("/ops/models")).status_code == 401
+    await _login(client, idp, _operator(roles=("catalog-editor",)))
+    r = await client.get("/ops/models")
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_role_required")
 
 
 # Kurum raporunun saati (BK D3): kurum gününün ilk saati; UTC'de bir önceki gün. Beklenen gün zoneinfo ile hesaplanır.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Docker'ın yayımladığı portlara sunucu güvenlik duvarı (ADR-035). ufw bu portları SÜZMEZ: Docker kendi
-# iptables kurallarını ufw'den önce ekler. Kurallar Docker'ın kullanıcıya ayırdığı DOCKER-USER zincirine,
-# kendi HISAR-FW zincirimiz üzerinden yazılır; yalnızca dış arayüzden gelen trafiğe uygulanır (konteynerler
+# iptables kurallarını ufw'den önce ekler. Kurallar DOCKER-USER zincirine, kendi HISAR-FW zincirimiz üzerinden
+# yazılır; dış arayüzden gelen trafiğe ve GPU'da model köprüsünden dışarı giden trafiğe uygulanır (konteynerler
 # arası trafik etkilenmez). Port, Docker'ın çevirisinden ÖNCEKİ hedef porttur (conntrack ctorigdstport).
 #
 #   sudo bash host/docker-firewall.sh apply   app|gpu    kuralları kur (idempotent)
@@ -12,7 +12,9 @@
 # app (infra/.env):     PROXY_PORT, PROXY_TLS_PORT → yalnızca TRUSTED_PROXY_IPS (WAF/LB; boşsa herkese açık)
 #                       3100 (Loki) → yalnızca GPU_HOST_IP
 # gpu (infra/.env.gpu): vLLM + izleme portları (9100 node, 9400 dcgm, 12345 Alloy — hata ayıklama arayüzü de
-#                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP
+#                       burada, daraltma yalnızca bu kuralla) → yalnızca APP_HOST_IP. vLLM portları açık +
+#                       beklemedeki modellerin (emekli hariç; gpu/model_states.py on_disk);
+#                       model köprüsünden (MODELS_BRIDGE, gpu_compose.py ile aynı ad) dışarı yeni bağlantı yok (VS)
 #
 # Önce bütün değerler (ayar dosyası, adresler, models.toml portları) okunur, kurallar hesaplanır (chain_rules); zincir
 # sonra TEK `iptables-restore --noflush` işlemiyle değişir: ya tamamen uygulanır ya hiç. Ayar eksikse ya da okunamazsa
@@ -21,6 +23,7 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CHAIN=HISAR-FW
+MODELS_BRIDGE=hisar-models   # compose.gpu.models.yml networks.models köprü adı (gpu_compose.py MODELS_BRIDGE)
 UNIT=/etc/systemd/system/hisar-docker-firewall.service
 
 die() { echo "HATA: $*" >&2; exit 1; }
@@ -69,7 +72,12 @@ chain_rules() {  # <rol> → stdout: HISAR-FW kuralları ve "# …" özet satır
       local app
       app=$(env_get "$env" APP_HOST_IP) || die "$env okunamadı"
       [[ -n "$app" ]] || die ".env.gpu içinde APP_HOST_IP yok (uygulama sunucusunun IP'si)"
-      ports=$(python3 -c 'import sys, tomllib; print(" ".join(str(m["port"]) for m in tomllib.load(open(sys.argv[1], "rb"))["vllm"]["models"].values()))' "$HERE/models.toml") || die "models.toml okunamadı ($HERE/models.toml)"
+      # model konteynerleri dışarı yeni bağlantı açamaz; yanıtlar ilk kuraldan (ESTABLISHED) geçer. Köprü henüz
+      # yoksa iptables adı metin olarak eşler, kural geçerlidir: sıra güvenlik duvarı → gpu-up
+      echo "-A $CHAIN -i $MODELS_BRIDGE ! -o $MODELS_BRIDGE -j DROP"
+      echo "# $MODELS_BRIDGE → dışarı yeni bağlantı yok (vLLM, VS)"
+      # açık + beklemedeki modellerin portları (emekli hariç; beklemedeki model açılınca güvenlik duvarı turu gerekmez)
+      ports=$(python3 "$HERE/gpu/model_states.py" ports on_disk "$HERE/models.toml") || die "models.toml okunamadı ($HERE/models.toml)"
       for port in $ports 9100 9400 12345; do
         allow_only "$port" "$app"
       done
@@ -126,7 +134,7 @@ main() {
       if [[ -f "$UNIT" ]]; then systemctl disable hisar-docker-firewall.service >/dev/null; rm -f "$UNIT"; systemctl daemon-reload; fi
       echo "kaldırıldı"
       ;;
-    *) sed -n '2,15p' "${BASH_SOURCE[0]}"; exit 2 ;;
+    *) sed -n '/^# Önce bütün değerler/q; 2,$p' "${BASH_SOURCE[0]}"; exit 2 ;;
   esac
 }
 

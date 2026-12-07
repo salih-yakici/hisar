@@ -197,7 +197,14 @@ adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
 make kc-sync-realms                                   # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
-if should_run "$PLAN_MODELS"; then make models-sync; else echo "  Model kataloğu değişmedi: models-sync atlandı."; fi
+# Model kataloğu değişince izleme hedefleri de yeniden üretilir (yalnızca açık modeller; ADR-026 eki): kapatılan
+# modelin hedefi GPU'da konteyner durmadan kalkar (ServiceDown çalmaz), açılan model izlemeye girer
+if should_run "$PLAN_MODELS"; then
+  make models-sync
+  make gpu-targets
+else
+  echo "  Model kataloğu değişmedi: models-sync ve gpu-targets atlandı."
+fi
 make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
 if should_run "$PLAN_LIMITS_SYNC"; then
   echo "  Kurumların takım hızı (team_tpm / team_rpm) LiteLLM'e yazılıyor"

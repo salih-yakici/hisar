@@ -214,6 +214,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Models
+         * @description Model kataloğu (ADR-026 eki, salt okunur): durum, rol, takma ad, GPU payı; değişiklik models.toml'dan.
+         */
+        get: operations["models_ops_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/prices": {
         parameters: {
             query?: never;
@@ -898,6 +918,10 @@ export interface components {
             planning: boolean;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
+            /** Sampling */
+            sampling?: {
+                [key: string]: number;
+            } | null;
             /** Skills */
             skills?: string[];
             /**
@@ -1010,6 +1034,12 @@ export interface components {
          * @enum {string}
          */
         ModelKind: "chat" | "embedding" | "rerank" | "transcription" | "speech";
+        /**
+         * ModelState
+         * @description `models.toml` `state` (ADR-026 eki); yazılmazsa açık.
+         * @enum {string}
+         */
+        ModelState: "active" | "standby" | "retired";
         /** NamedUsageOut */
         NamedUsageOut: {
             kind: components["schemas"]["UsageKind"];
@@ -1241,6 +1271,32 @@ export interface components {
              */
             roles: string[];
         };
+        /**
+         * OpsModelOut
+         * @description Katalogdaki model (salt okunur, ADR-026 eki): açık, beklemede ya da emekli.
+         */
+        OpsModelOut: {
+            /** Aliases */
+            aliases: string[];
+            /** Context */
+            context: number | null;
+            /** Customer */
+            customer: boolean;
+            /** Gpu Share */
+            gpu_share: number | null;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["ModelKind"];
+            /** Model */
+            model: string;
+            /** Replacement */
+            replacement: string | null;
+            /** Retired On */
+            retired_on: string | null;
+            /** Roles */
+            roles: string[];
+            state: components["schemas"]["ModelState"];
+        };
         /** OpsModelPriceOut */
         OpsModelPriceOut: {
             /** Aliases */
@@ -1257,6 +1313,18 @@ export interface components {
             price_in: number;
             /** Price Out */
             price_out: number;
+        };
+        /**
+         * OpsModelsOut
+         * @description `GET /ops/models`: önce açık modeller, sonra beklemedeki ve emekli olanlar; pay toplamı yalnızca açıklardan.
+         */
+        OpsModelsOut: {
+            /** Backend */
+            backend: string;
+            /** Models */
+            models: components["schemas"]["OpsModelOut"][];
+            /** Share Total */
+            share_total: number;
         };
         /** OpsPriceChangeOut */
         OpsPriceChangeOut: {
@@ -1648,6 +1716,13 @@ export interface components {
          * @enum {string}
          */
         RetrievalMode: "auto" | "routed" | "always";
+        /**
+         * SamplingName
+         * @description Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
+         *     models.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı).
+         * @enum {string}
+         */
+        SamplingName: "top_p" | "top_k" | "min_p" | "presence_penalty" | "frequency_penalty" | "repetition_penalty";
         /** SsoConfigOut */
         SsoConfigOut: {
             /** Client Id */
@@ -2146,6 +2221,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsMeOut"];
+                };
+            };
+        };
+    };
+    models_ops_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsModelsOut"];
                 };
             };
         };
@@ -3076,6 +3171,7 @@ export const definitionIOApi_writeValues: ReadonlyArray<FlattenedDeepRequired<co
 export const definitionIOOutput_formatValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DefinitionIO"]["output_format"]> = ["markdown", "text"];
 export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
 export const modelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelKind"]> = ["chat", "embedding", "rerank", "transcription", "speech"];
+export const modelStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelState"]> = ["active", "standby", "retired"];
 export const opsCentralLexiconInDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconIn"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];
 export const opsCentralLexiconOutDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsCentralLexiconOut"]["domain"]> = ["abbreviation", "organization", "finance", "law", "unit", "technology", "word"];
 export const opsTemplateAudienceInAudienceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateAudienceIn"]["audience"]> = ["all", "selected"];
@@ -3087,6 +3183,7 @@ export const opsTemplateRowOutAudienceAnyOf0Values: ReadonlyArray<FlattenedDeepR
 export const opsTemplateRowOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["source"]> = ["builtin", "console"];
 export const opsTemplateRowOutStatusAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OpsTemplateRowOut"]["status"]> = ["draft", "published", "withdrawn"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
+export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];
 export const ssoConfigOutProviderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["provider"]> = ["entra", "adfs", "google", "okta", "other"];
 export const ssoLabelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoLabel"]> = ["none", "draft", "submitted", "approved", "rejected", "live", "live_pending", "live_draft", "disabled"];

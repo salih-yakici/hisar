@@ -8,6 +8,7 @@ import type { DefinitionDiff, ListChange } from "../../lifecycle"
 import { TOOLS } from "../../tools"
 import { retrievalLabel } from "../../retrieval"
 import { lookup } from "@/lib/lookup"
+import { formatDecimal } from "@/lib/format"
 
 /** Talimat satır farkı + araç / skill / bağlantı / koleksiyon / ayar değişiklikleri. */
 export function DiffView({ diff }: { diff: DefinitionDiff }) {
@@ -26,7 +27,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
   const collectionName = (id: string) => collections.data?.find((x) => x.id === id)?.name ?? t("Silinmiş koleksiyon")
   const settingLabel = {
     model: t("Model"),
-    temperature: t("Yaratıcılık"),
+    temperature: t("Yaratıcılık (temperature)"),
     output_format: t("Çıktı biçimi"),
     stream: t("Akış"),
     mcp_write: t("Onaylı yazma"),
@@ -54,6 +55,7 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
     if (v === "false") return t("Kapalı")
     return v
   }
+  const samplingValue = (v: number | null) => (v === null ? t("Önerilen") : formatDecimal(v))
   return (
     <div className="flex flex-col gap-3 text-sm">
       <ListDiff label={t("Araçlar")} change={diff.tools} name={toolName} />
@@ -67,6 +69,19 @@ export function DiffView({ diff }: { diff: DefinitionDiff }) {
           <span className="text-muted-foreground">{lookup(settingLabel, s.field)}: </span>
           <span className="line-through decoration-destructive/60">{settingValue(s.field, s.from)}</span> →{" "}
           <span className="font-medium">{settingValue(s.field, s.to)}</span>
+        </p>
+      ))}
+      {diff.sampling.map((s) => (
+        <p key={s.name}>
+          <span className="text-muted-foreground">
+            {t("Gelişmiş")} ·{" "}
+            <span className="font-mono" translate="no">
+              {s.name}
+            </span>
+            :{" "}
+          </span>
+          <span className="line-through decoration-destructive/60">{samplingValue(s.from)}</span> →{" "}
+          <span className="font-medium">{samplingValue(s.to)}</span>
         </p>
       ))}
       {diff.prompt && <LineDiffView label={t("Talimat")} lines={diff.prompt} />}

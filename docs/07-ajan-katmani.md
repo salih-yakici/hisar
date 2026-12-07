@@ -7,6 +7,12 @@
 
 - `services/gateway_model.py` — `GatewayChatModel`: LangChain sohbet modeli, var olan `ModelGateway` portunu
   sarar (LiteLLM, müşterinin anahtarı, ADR-009). Gövde biçimi öncekiyle aynı; `langchain-openai` kullanılmaz.
+  **Gelişmiş parametreler (MAY):** asistanın `definition.sampling` değerleri (`top_k`, `top_p` …) `run_graph.py`'de
+  rolün bugünkü modelinin şemasıyla (`models.toml` `sampling`, `inference.contract.clean_sampling`) temizlenip
+  `GatewayChatModel.model_kwargs` ile gövdeye düz alan olarak gider; LiteLLM `openai/` sağlayıcısında OpenAI dışı adı
+  kendisi `extra_body`'ye taşır. Şemada olmayan ya da aralık dışı değer gönderilmez (koşu sürer, yalnızca ad
+  loglanır); boş alan hiç gitmez (modelin önerisi). **Yedek modelde gönderilmez:** yedek başka model olabilir,
+  kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır; arama kipi ön kararı (`temperature 0`) kullanmaz.
 - `services/harness.py` — `HisarMiddleware` (`wrap_model_call`): araç **izin listesi** (modele yalnızca bu
   çalıştırmanın araçları gider; uydurulan araç adı çerçeveye düşmez), tur sınırı, boş / bozuk cevapta yeniden deneme
   ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen

@@ -8,11 +8,12 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea"
 import { distinctModels } from "@/lib/models/distinct"
-import { useAvailableModels } from "@/lib/models/hooks"
+import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
 import { KEEP_PCT } from "@/features/assistants/schemas"
 import { optionalNumber } from "@/features/assistants/wizard-values"
+import { SamplingCard } from "@/features/assistants/components/wizard/sampling-card"
 import { StepHead, ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
@@ -30,6 +31,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
   const template = templates.find((x) => x.slug === slug)
   const { t } = useTranslation()
   const availableModels = useAvailableModels()
+  const modelLabel = useModelLabel()
   return (
     <>
       <StepHead
@@ -48,13 +50,14 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
         >
           {(aria) => (
             <NativeSelect id="wz-model" {...aria} {...form.register("model")}>
-              {(availableModels.length ? distinctModels(availableModels, model) : [{ role: model, name: model }]).map(
-                (m) => (
-                  <NativeSelectOption key={m.role} value={m.role}>
-                    {m.name}
-                  </NativeSelectOption>
-                )
-              )}
+              {(availableModels.length
+                ? distinctModels(availableModels, model)
+                : [{ role: model, name: modelLabel(model) }]
+              ).map((m) => (
+                <NativeSelectOption key={m.role} value={m.role}>
+                  {m.name}
+                </NativeSelectOption>
+              ))}
             </NativeSelect>
           )}
         </FormField>
@@ -74,7 +77,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
       </div>
       <div className="flex flex-col gap-2">
         <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
-          {t("Yaratıcılık")}
+          {t("Yaratıcılık (temperature)")}
           <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
         </label>
         <input
@@ -90,6 +93,7 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
           <span>{t("Yaratıcı")}</span>
         </div>
+        <SamplingCard form={form} />
         <FormField
           id="wz-turns"
           label={t("Araç turu sınırı")}

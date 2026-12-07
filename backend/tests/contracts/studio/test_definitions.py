@@ -19,7 +19,9 @@ Kullanıcı tarafı — harness (koşuda arama kipi, RM) şuna dayanır:
   bilinmeyenken `ALWAYS` (bugünkü davranış, K4); `search_documents` araçsız doğrulanmış tanımda varsayılan
   (`ALWAYS`); açık `routed` / `auto` kaydedilip okunduğunda aynen döner;
 - `Definition.context_keep_pct` (BGD, özetten sonra aynen kalan kısım): boş → `None` (kurumun ayarı), kaydedilen
-  değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez.
+  değer aynen döner; aralık dışı `validation_error` (422) ve taslak değişmez;
+- `Definition.sampling` (MAY, gelişmiş model ayarları): boş → `{}`; rolün modelinin şemasındaki değer kaydedilip aynen
+  döner; şemada olmayan ad ya da aralık dışı değer `validation_error` (422, `sampling.<ad>`) ve taslak değişmez.
 """
 from uuid import uuid4
 
@@ -27,6 +29,7 @@ import pytest
 
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from modules.inference.contract import SamplingName, SamplingParam
 from modules.studio.contract import (
     CONTEXT_KEEP_PCT_RANGE,
     AssistantDefinitions,
@@ -197,3 +200,23 @@ async def test_context_keep_pct_for_harness(scope):
         cleared = Definition("strong", "Ara ve cevapla.", ("search_documents",))
         await svc.update(owner, a.id, a.name, None, cleared, [])
         assert (await svc.get(owner, a.id)).definition.context_keep_pct is None
+
+
+async def test_sampling_for_harness(scope):
+    schema = {"strong": (SamplingParam(SamplingName.TOP_K, True, 1, 100, 20),)}
+    svc: AssistantDefinitions = AssistantDefinitionsService(scope.scope, V1, assistant_sampling=lambda t: schema)
+    owner = scope.actor()
+    async with made(scope) as m:
+        a = await svc.create(owner, "soz-satis", f"Satış {uuid4().hex[:6]}", [], None, None)
+        m.track(scope.acme, a.id)
+        assert (await svc.get(owner, a.id)).definition.sampling == {}             # boş: model kendi önerisiyle
+        kept = Definition("strong", "Ara ve cevapla.", ("search_documents",), sampling={"top_k": 40})
+        await svc.update(owner, a.id, a.name, None, kept, [])
+        assert (await svc.get(owner, a.id)).definition.sampling == {"top_k": 40}
+        for bad in ({"top_k": 101}, {"top_p": 0.8}):
+            wrong = Definition("strong", "Ara ve cevapla.", ("search_documents",), sampling=bad)
+            with pytest.raises(AppError) as e:
+                await svc.update(owner, a.id, a.name, None, wrong, [])
+            assert _code(e) == ("validation_error", 422)
+            assert e.value.details == [{"field": f"sampling.{next(iter(bad))}", "issue": "invalid"}]
+        assert (await svc.get(owner, a.id)).definition.sampling == {"top_k": 40}

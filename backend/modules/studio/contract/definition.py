@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
-from dataclasses import asdict, dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from typing import Any
 from uuid import UUID
@@ -15,6 +15,7 @@ from hisar_core.json_values import is_object
 from hisar_core.limits import Limit
 from hisar_core.limits.catalog import BOUNDS
 from hisar_core.text import clean_text
+from modules.inference.contract import SAMPLING_BOUNDS, SamplingParam, clean_sampling
 from modules.studio.contract.outcome import OutcomeSchema
 from modules.studio.contract.skills import Skill, select
 from modules.voice.contract import DEFAULT_VOICE
@@ -46,6 +47,8 @@ DELEGATE_WHEN_MAX = 300
 # Özetten sonra aynen kalan kısım (BGD K2): asistanın değeri kurumun `context_summary_keep_pct` ayarının yerine geçer;
 # aralık kurum ayarınınkiyle aynı (tek kaynak `BOUNDS`)
 CONTEXT_KEEP_PCT_RANGE = BOUNDS[Limit.CONTEXT_SUMMARY_KEEP_PCT]
+# Model şeması verilmeyen doğrulamada (taslak, ölçüm kurulumu) gelişmiş ayar yalnızca ad ve geçerli sınıra göre (MAY)
+_ANY_SAMPLING = tuple(SamplingParam(n, i, lo, hi, lo) for n, (i, lo, hi) in SAMPLING_BOUNDS.items())
 
 
 class RetrievalMode(StrEnum):
@@ -65,6 +68,12 @@ def _retrieval_mode(value: object) -> RetrievalMode:
     """Saklı değer: bilinmeyen ya da eksik → varsayılan (saklanan veri zaten doğrulanmış; geri alma sonrası okuma
     bozulmasın)."""
     return RetrievalMode(value) if isinstance(value, str) and value in _RETRIEVAL_VALUES else DEFAULT_RETRIEVAL_MODE
+
+
+def _sampling(value: object) -> dict[str, float]:
+    """Saklı değer: sayı olmayan (`bool` dahil) atlanır; ad ve aralık `validated`'da (MAY)."""
+    items = value.items() if is_object(value) else ()
+    return {str(k): v for k, v in items if not isinstance(v, bool) and isinstance(v, int | float)}
 
 
 def _keep_pct(value: object) -> int | None:
@@ -190,6 +199,8 @@ class Definition:
     outcome: OutcomeSchema | None = None
     # Özetten sonra aynen kalan kısım, özet eşiğinin yüzdesi (BGD): None → kurumun ayarı, sözlükte yok (parmak izi)
     context_keep_pct: int | None = None
+    # Gelişmiş model ayarları (MAY): ad → değer, rolün modelinin şemasından (models.toml); boşken sözlükte yok
+    sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)   # tanım hash'lenebilir kalır
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -213,6 +224,8 @@ class Definition:
             d["outcome"] = self.outcome.to_dict()
         if self.context_keep_pct is None:
             d.pop("context_keep_pct")
+        if not self.sampling:
+            d.pop("sampling")
         return d
 
     @classmethod
@@ -236,14 +249,16 @@ class Definition:
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None,
                    retrieval_mode=_retrieval_mode(d.get("retrieval_mode")),
                    outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None,
-                   context_keep_pct=_keep_pct(d.get("context_keep_pct")))
+                   context_keep_pct=_keep_pct(d.get("context_keep_pct")), sampling=_sampling(d.get("sampling")))
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
                   models: frozenset[str] | None = None, max_prompt: int = PROMPT_MAX,
-                  max_skills: int = MAX_SKILLS) -> Definition:
+                  max_skills: int = MAX_SKILLS,
+                  sampling_params: Mapping[str, Sequence[SamplingParam]] | None = None) -> Definition:
         """Kullanıcı girdisi → temiz tanım; kural dışı → AppError(validation_error / tool_limit_reached).
-        `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller."""
+        `models`: kurumun seçebileceği roller (inference kataloğu, H18); verilmezse yerleşik roller.
+        `sampling_params`: rol → modelin örnekleme şeması (MAY); verilmezse yalnızca ad ve geçerli sınır."""
         prompt, tools = self._basics(max_tools, models, max_prompt)
         skills, mcp, auto = self._links(known_skills, known_mcp, max_mcp, max_skills)
         delegates = self._delegates()
@@ -260,7 +275,7 @@ class Definition:
                           assistant_memory=bool(self.assistant_memory),
                           voice=self.voice.validated() if self.voice else None,
                           retrieval_mode=self._retrieval(tools), outcome=self._outcome(),
-                          context_keep_pct=self._keep_pct())
+                          context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params))
 
     def _keep_pct(self) -> int | None:
         """Özetten sonra kalan kısım: boş (kurum ayarı) ya da kurum ayarının aralığında tamsayı; dışı → 422."""
@@ -272,6 +287,14 @@ class Definition:
             raise AppError("validation_error", 422, f"Özetten sonra kalan kısım {low}–{high} arası tamsayı olmalı",
                            [{"field": "context_keep_pct", "issue": f"range:{low}-{high}"}])
         return value
+
+    def _sampling(self, params: Mapping[str, Sequence[SamplingParam]] | None) -> dict[str, float]:
+        """Gelişmiş model ayarları: şemada olmayan ad, aralık dışı ya da tamsayı alanda kesirli değer → 422."""
+        kept, dropped = clean_sampling(self.sampling, _ANY_SAMPLING if params is None else params.get(self.model, ()))
+        if dropped:
+            raise AppError("validation_error", 422, f"Bu model için geçersiz parametre: {', '.join(dropped)}",
+                           [{"field": f"sampling.{name}", "issue": "invalid"} for name in dropped])
+        return kept
 
     def _outcome(self) -> OutcomeSchema | None:
         """Sonuç şeması: boş ve kapalıysa saklanmaz (None) — parmak izi değişmesin."""

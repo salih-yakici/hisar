@@ -9,7 +9,7 @@ Aşama sırası burada; hazırlık (araç seçimi, talimat, bağlam bütçesi, �
 from __future__ import annotations
 
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from hisar_core.limits import Limit
@@ -42,6 +42,7 @@ from modules.harness.services.run_prepare import RunPreparation
 from modules.harness.services.run_resume import checkpoint, finish
 from modules.harness.services.tool_middleware import ROOT, SubRun
 from modules.harness.services.tool_setup import ToolSetup
+from modules.inference.contract import SamplingParam
 from modules.studio.contract import WaitPhraseSource
 
 
@@ -51,7 +52,8 @@ class AgentEngine:
                  mcp_directory: ToolCatalog | None, mcp_tools: McpTools | None, pending: PendingActions | None,
                  checkpoints: Callable[[uuid.UUID], Awaitable[Any]] | None, harness: HarnessPrompt | None,
                  clock: TenantClock, model_name: Callable[[str], str], model_context: Callable[[str], int],
-                 model_fallback: Callable[[str], str | None], calculator: Calculator | None,
+                 model_fallback: Callable[[str], str | None], model_sampling: Callable[[str], Sequence[SamplingParam]],
+                 calculator: Calculator | None,
                  autonomy: TaskAutonomy | None = None, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  members: Callable[[Any, str], Awaitable[bool]] | None = None,
                  wait_phrases: WaitPhraseSource | None = None) -> None:
@@ -68,7 +70,7 @@ class AgentEngine:
             resolver=resolver, store=store, harness=harness, router=self._router,
             wait_phrases=wait_phrases, pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
         self._graph = RunGraph(models=models, limits=limits, setup=setup, resolver=resolver, model_name=model_name,
-                               model_fallback=model_fallback, run=self.run)
+                               model_fallback=model_fallback, run=self.run, model_sampling=model_sampling)
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, *, sink: Sink | None = None,

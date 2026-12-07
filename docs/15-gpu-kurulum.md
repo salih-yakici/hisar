@@ -420,13 +420,65 @@ Ayrıca not et:
    --format '{{index .RepoDigests 0}}' nvcr.io/nvidia/k8s/dcgm-exporter:<etiket>`), `DOCKER_GID`
    (`stat -c %g /var/run/docker.sock`).
 2. Güvenlik duvarı: 8001–8005, 9100, 9400 **yalnızca uygulama sunucusunun IP'sine**; 22 yalnızca yönetim
-   ağına. İnternete çıkış kapatılabilir (`HF_HUB_OFFLINE=1`, ağırlıklar diskte).
+   ağına. Model konteynerlerinin internete çıkışı `make gpu-firewall` ile kapalı (`hisar-models` köprüsünden dışarı
+   yeni bağlantı DROP; `HF_HUB_OFFLINE=1`, ağırlıklar diskte); `make gpu-up`'tan önce koşulur. Dış ad çözümü de
+   kapalıdır (`dns: 127.0.0.1`): dockerd bu adrese giden sorguyu host ad alanından iletir, bu yüzden **host'ta
+   127.0.0.1:53 boş kalmalı** (çözücü 127.0.0.53). Denetim (joker adres de 127.0.0.1'i kapsar):
+   `sudo ss -Hlntu 'sport = :53' | awk '$5 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):53$/'` çıktı vermemeli.
+   GPU sunucusuna dnsmasq ya da başka bir yerel çözücü kurulursa önce bu denetim; dinleyen varsa model konteynerleri
+   dış adları yeniden çözer. Kural Docker'ın iptables arka ucunu varsayar: `docker version --format
+   '{{.Server.Version}}'` ≥ 26 ve `docker info | grep -i firewall` iptables göstermeli (nftables değil); değilse
+   `make gpu-firewall` koşulmaz, devops'a dönülür.
 3. `make gpu-up` (modeller + izleme; Compose yalnızca yapılandırması değişen servisi yeniden kurar: `HOST_IP`
    değiştiyse modeller, yalnızca izleme ayarı değiştiyse yalnızca izleme; `make gpu-down` gereksiz kesintidir),
    `make gpu-ps`; uygulama sunucusundan `make gpu-check`.
 
-## Değişiklik akışı
+## Yaşam döngüsü (ekle, aç, kapa, emekli et)
 
-Model, pay ya da bayrak değişince: **Mac'te** `models.toml` → `make models` → commit + push → **sunucuda**
-`git pull` → `make gpu-models-up m="…"` (yalnızca değişen servis yeniden oluşur) → `make gpu-smoke`.
-Uygulama tarafında `make models-sync`.
+Kural ADR-026 ekinde (MY). Her modelin `infra/models.toml` bloğunda tek bir `state` satırı vardır; blok silinmez,
+ağırlık diskte kalır. Her durum değişikliği kısa plan + denetmen + TL onaylı commit'le yapılır (kapı muafiyeti yok).
+`make models` (Mac'te) kuralları denetler: role, takma ada ya da yedeğe bağlı model kapatılamaz; açık payların
+toplamı 0,92'yi geçen katalog ve açık olmayan `replacement` reddedilir.
+
+| Durum | GPU servisi | Pay toplamı | Geçit / kurum izni | İzleme hedefi | Ağırlık | GPU güvenlik duvarı portu |
+|---|---|---|---|---|---|---|
+| `active` (yazılmazsa) | çalışır | girer | kayıtlı | var | diskte | açık (yalnızca uygulama sunucusuna) |
+| `standby` | yok | girmez | yok (müşteri `model_disabled` 503 alır) | yok | diskte | açık (açılınca duvar turu gerekmez) |
+| `retired` | yok | girmez | yok (müşteri `model_retired` 410 + yerine geçen ad) | yok | elle silinebilir | kapalı |
+
+Sıra kuralı: **açarken önce GPU, sonra uygulama; kapatırken önce uygulama, sonra GPU.** Ters sırada geçit birkaç
+dakika ölü servise gider (müşteri 502 alır) ya da durdurulan modelin izleme hedefi `ServiceDown` çaldırır.
+
+**Ekle** (yeni model, henüz çalışmaz):
+1. **Mac'te** yeni blok `state = "standby"` (imaj, bayraklar, tahmini `gpu_share`) → `make models` (pay toplamına
+   girmez, GPU servisi üretilmez) → kapılı commit + push. Sohbet modelinde `sampling` tablosu da yazılır (asistanın
+   Gelişmiş bölümü; `default` modelin `generation_config.json`'ından, kaynağı yorumda; `models.toml` başlığı). Açılınca
+   vLLM açılış logundaki "default sampling parameters" satırı tablonun `default` değerleriyle karşılaştırılır.
+2. **GPU sunucusunda** `git pull` → `make gpu-fetch m="<anahtar>"` (yalnızca ağırlık iner; beklemedeki model de
+   indirilir).
+
+**Aç** (`standby` → `active`):
+1. **Mac'te** `state = "active"` (+ isteğe bağlı rol satırı) → `make models` (açık pay ≤ 0,92) → kapılı commit + push.
+2. **GPU sunucusunda** `git pull`; modelin ayrı imajı ya da `build`'i varsa `make gpu-pull` → `make gpu-up` (yeni
+   servis açılır; ilk yükleme ~10 dk) → `make gpu-ps` (servis sağlıklı; gerçek bellek ölçülür) →
+   `make gpu-smoke m="<anahtar>"`.
+3. **Uygulama sunucusunda** `update.sh`: LiteLLM yeniden başlar, `models-sync` modeli geçide kaydeder ve kurum
+   takımlarına izin verir, `gpu-targets` izleme hedefini ekler. Sonra `make gpu-check`.
+4. Ölçülen bellek payı yazılan `gpu_share`'den farklıysa düzeltme ayrı kısa planla.
+
+**Kapa / pasife al / bakıma al** (`active` → `standby`):
+1. **Mac'te** `state = "standby"`; modele bağlı isteğe bağlı rol satırı (ör. `guard`) silinir, zorunlu rol önce başka
+   açık modele bağlanır → `make models` → kapılı commit + push.
+2. **Önce uygulama sunucusunda** `update.sh`: model geçitten silinir, takım izni düşer, `gpu-targets` hedefi kaldırır
+   (Prometheus hedef dosyasını kendisi yeniden okur; Status › Targets'ta hedefin kalktığını gör).
+3. **Sonra GPU sunucusunda** `git pull` → `make gpu-up`: `--remove-orphans` dosyadan çıkan servisi durdurup kaldırır,
+   ağırlık diskte kalır.
+
+**Emekli et** (`standby` ya da `active` → `retired`): önce docs/03 › Dış sözleşme değişiklikleri duyurusu (kapılı).
+Tarihte `state = "retired"`, `retired_on = <tarih>` ve müşteri modelinde
+`replacement = "<açık, aynı türde anahtar>"`; sıra Kapa ile aynı. Anahtar yeni modele verilmez. Ağırlık klasörü
+(`/data/models/<dir>`) sonra elle silinebilir; güvenlik duvarı portu bir sonraki `make gpu-firewall`'da kapanır.
+
+**Pay ya da bayrak değişikliği** (durum aynı): Mac'te `models.toml` → `make models` → kapılı commit + push → GPU
+sunucusunda `make gpu-models-up m="…"` (yalnızca değişen servis yeniden oluşur) → `make gpu-smoke`; uygulamada
+`update.sh` (`models-sync`).
