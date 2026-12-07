@@ -29,3 +29,4 @@ FSROOT; bu commit'te B9 döngüsü yalnızca `vllm-*`). Yürüten: TL. Kayıt: y
   whisper 1.6G), /var/lib/containerd.gd-eski 76G, /var/lib/docker.gd-eski 1.6M; /mnt/gd-kok/data/models boş; "aynı
   dosya" değil; kök 147G dolu (%81) → S6-ölç TAMAM.
 - TL yazılı onayı (2026-12-07): "Evet, sil (Önerilen)". Silme bloğu TL'ye verildi.
+- S6: TL "S6 tamam sildim ve bileşenler sağlıklı" (2026-12-07). Kabul 6 (kök ≤ %20) TL beyanı; df değeri sonraki B-A / gpu-preflight ile kayda.
