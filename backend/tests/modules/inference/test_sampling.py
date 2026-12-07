@@ -19,7 +19,7 @@ from modules.inference.contract import (
 from modules.inference.domain.catalog import parse
 
 RAW = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-STRONG = "qwen3.8-27b"
+STRONG = RAW["vllm"]["roles"]["strong"]          # gerçek katalogdaki anahtar (model değişince test değişmez)
 TABLE = {"top_p": {"min": 0.05, "max": 1.0, "default": 0.8, "step": 0.05},
          "top_k": {"min": 1, "max": 100, "default": 20},
          "presence_penalty": {"min": 0.0, "max": 2.0, "default": 1.5, "step": 0.1}}

@@ -44,7 +44,8 @@ def test_available_models_are_assistant_roles_with_real_names(cat):
 
 def test_available_models_carry_the_model_sampling_schema():
     raw = tomllib.loads((INFRA_DIR / "models.toml").read_text(encoding="utf-8"))
-    raw["vllm"]["models"]["qwen3.8-27b"]["sampling"] = {"top_k": {"min": 1, "max": 100, "default": 20}}
+    strong = raw["vllm"]["roles"]["strong"]                                      # strong: gerçek katalogdaki anahtar
+    raw["vllm"]["models"][strong]["sampling"] = {"top_k": {"min": 1, "max": 100, "default": 20}}
     cat = parse(raw, "vllm")
     by_role = {m.role: m.sampling for m in cat.available_models(uuid.uuid4())}
     assert by_role["strong"] == (SamplingParam(SamplingName.TOP_K, True, 1, 100, 20),)
