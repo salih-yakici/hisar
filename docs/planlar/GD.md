@@ -166,7 +166,7 @@ sdb (1 TB, GPT) └─ sdb1 ext4 LABEL=hisar-data → /data   root:root 755
 /  root:root 755 (Ş1; geri dönüşte geri alınmaz)
 ```
 
-`data-models.mount` yalnızca fstab'dan üretilir (`/run/systemd/generator/data-models.mount`, What `/data/models`);
+`data-models.mount` yalnızca fstab'dan üretilir (`/run/systemd/generator/data-models.mount`; çalışan bind bağlamada systemd `What` gerçek diski gösterir, denetim `findmnt` FSROOT `/models` ile);
 B0 bugünkü birimin fstab kaynaklı olduğunu, B5 yenisinin aynı yerden geldiğini denetler. Bind satırı açılışta
 gelmezse Docker açılmaz (kapalı hata, port açılmaz).
 
@@ -381,7 +381,7 @@ if [[ / -ef /data/models ]]; then d "/data/models hâlâ kök"; fi
 OPTS=$(findmnt -no OPTIONS /data/models)
 for o in nodev nosuid noexec; do [[ ,$OPTS, == *,$o,* ]] || d "/data/models $o yok ($OPTS)"; done
 [[ $(systemctl show -p FragmentPath --value data-models.mount) == /run/systemd/generator/data-models.mount ]] || d "data-models.mount fstab birimi değil"
-[[ $(systemctl show -p What --value data-models.mount) == /data/models ]] || d "data-models.mount kaynağı /data/models değil"
+[[ $(findmnt -no FSROOT /data/models) == /models && $(findmnt -no SOURCE /data/models) == "$DEV[/models]" ]] || d "/data/models yeni diskin models klasörü değil"
 findmnt -o TARGET,SOURCE,OPTIONS /data /data/models
 ls -la /data/models
 stat -c 'sonra: %U:%G %a %n' / /data /data/models
