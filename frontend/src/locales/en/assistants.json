@@ -109,7 +109,6 @@
   "Uygun dokümanlar": "Suitable documents",
   "Yanıttaki metadata.sources, cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfasıdır.": "metadata.sources in the response gives the file, section and page of the [1], [2] citations in the answer.",
   "Yaratıcı": "Creative",
-  "Yaratıcılık": "Creativity",
   "Yeni asistan": "New agent",
   "Yetenekler": "Capabilities",
   "asistan_one": "agent",
@@ -611,5 +610,15 @@
   "Görüşme sonucu şemasında hata var: düzeltmek için ses kanalını aç.": "The call outcome schema has an error: turn on the voice channel to fix it.",
   "Özetten sonra aynen kalan kısım (%)": "Kept verbatim after summary (%)",
   "Uzun konuşmada eski kısım özetlenir; özet eşiğinin bu yüzdesi kadar son kısım aynen kalır. Boşsa kurumun ayarı.": "In long conversations the older part is summarized; the most recent part, up to this percentage of the summary trigger, is kept verbatim. Empty means the organization setting.",
-  "Kurum ayarı": "Organization setting"
+  "Kurum ayarı": "Organization setting",
+  "Yaratıcılık (temperature)": "Creativity (temperature)",
+  "Gelişmiş": "Advanced",
+  "· {{count}} ayar değiştirildi_one": "· {{count}} setting changed",
+  "· {{count}} ayar değiştirildi_other": "· {{count}} settings changed",
+  "· modelin önerisiyle": "· model's recommendation",
+  "Boş bırakılan alan modele gönderilmez; model kendi önerisiyle çalışır. Model değişince alanlar da değişir.": "Empty fields aren't sent to the model; it uses its own recommendation. The fields change when the model changes.",
+  "Bu model için ayarlanabilir parametre yok.": "This model has no adjustable parameters.",
+  "Aralık {{min}}–{{max}}.": "Range {{min}}–{{max}}.",
+  "{{label}} ({{name}})": "{{label}} ({{name}})",
+  "Önerilen: {{value}}": "Recommended: {{value}}"
 }

@@ -11,12 +11,8 @@ import { NativeSelect } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { OutcomeFieldRow } from "@/features/assistants/components/wizard/outcome-field-row"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
-import {
-  OUTCOME_FIELDS_MAX,
-  OUTCOME_FIELD_NEW,
-  OUTCOME_WHEN_TYPES,
-  outcomeChoices,
-} from "@/features/assistants/schemas"
+import { OUTCOME_FIELDS_MAX, OUTCOME_WHEN_TYPES, outcomeChoices } from "@/features/assistants/schemas"
+import { OUTCOME_FIELD_NEW } from "@/features/assistants/wizard-values"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 
 export function OutcomeCard({ form }: { form: Form }) {

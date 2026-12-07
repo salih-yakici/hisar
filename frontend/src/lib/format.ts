@@ -37,6 +37,8 @@ export const formatCalendarDate = (v: string | null | undefined) =>
   v ? dateFormat({ dateStyle: "medium" }).format(new Date(`${v}T00:00:00`)) : "—"
 export const formatNumber = (v: number | null | undefined) =>
   v == null ? "—" : numberFormat({ maximumFractionDigits: 0 }).format(v)
+/** Ayar değeri (ör. modelin örnekleme parametresi 0,05): ondalık korunur, en çok 4 basamak. */
+export const formatDecimal = (v: number) => numberFormat({ maximumFractionDigits: 4 }).format(v)
 /** Harcama ve bütçe: platform para birimi (bileşenlerde lib/currency useFormatSpend). Küçük tutarlar kuruş altında
  * 0 görünmesin diye en çok 4 ondalık. */
 export const formatSpend = (v: number | null | undefined, currency = "TRY") =>

@@ -2,6 +2,7 @@
 dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
 `runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
 `webhooks.py`'de."""
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import httpx
@@ -27,6 +28,7 @@ from modules.harness.services.caller_service import CallerService
 from modules.harness.services.run_service import Handler, RunService
 from modules.harness.services.webhook_service import WebhookNotifier
 from modules.inference.adapters.toml_catalog import catalog
+from modules.inference.contract import SamplingParam
 from modules.marketplace.adapters.pg_marketplace import PgMarketplaceStore
 from modules.marketplace.services.catalog import InstalledAgentDirectory
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
@@ -84,6 +86,13 @@ def build_file_store(settings: AgentSettings, sessions: async_sessionmaker[Async
 def assistant_roles(s: AgentSettings) -> frozenset[str]:
     """Taslakta izinli roller (inference `available_models`, H18; bugün kiracıdan bağımsız)."""
     return frozenset(m.role for m in catalog(s.models_file, s.model_backend).available_models(None))
+
+
+def model_sampling(s: AgentSettings) -> Callable[[str], tuple[SamplingParam, ...]]:
+    """Rol → modelin örnekleme şeması (MAY; inference `available_models`, studio'nun kayıtta denetlediği liste):
+    asistanın gelişmiş değerleri çağrıda bununla temizlenir; şemasız ya da asistana kapalı rolde boş."""
+    schema = {m.role: m.sampling for m in catalog(s.models_file, s.model_backend).available_models(None)}
+    return lambda role: schema.get(role, ())
 
 
 def build_marketplace_source(settings: AgentSettings, state: AppState) -> MarketplaceAgentSource | None:

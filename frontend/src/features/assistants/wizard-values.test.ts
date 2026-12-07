@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Template } from "./types"
-import { definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
+import { SERVER_FIELDS, definitionOf, fromAssistant, fromTemplate } from "./wizard-values"
 
 const template = (definition: Record<string, unknown>) =>
   ({ slug: "ik", definition: { model: "strong", system_prompt: "x", tools: [], ...definition } }) as unknown as Template
@@ -18,8 +18,8 @@ describe("sihirbaz değerleri › arama kipi (RM)", () => {
       collection_ids: [],
       definition: { ...template({ retrieval_mode: "auto", tools: ["search_documents"] }).definition },
     } as never)
-    expect(definitionOf(values).retrieval_mode).toBe("auto")
-    expect(definitionOf({ ...values, tools: ["calculate"] }).retrieval_mode).toBe("always")
+    expect(definitionOf(values, null).retrieval_mode).toBe("auto")
+    expect(definitionOf({ ...values, tools: ["calculate"] }, null).retrieval_mode).toBe("always")
   })
 })
 
@@ -44,7 +44,7 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
     } as never)
     expect(values.outcome.fields.map((f) => f.key)).toEqual(["onay", "puan", "an", "tutar"])
     expect(values.outcome.fields[0].choices).toBe("evet\nhayır")
-    expect(definitionOf(values).outcome).toEqual(io)
+    expect(definitionOf(values, null).outcome).toEqual(io)
   })
 
   it("sesli ve şemalı şablon: ses kanalı ve şema forma gelir, tanıma aynen gider (GS 6b)", () => {
@@ -62,18 +62,18 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
       ...fromTemplate(template({ voice, outcome: io })),
     }
     expect(values.voice.enabled).toBe(true)
-    expect(definitionOf(values).voice).toMatchObject({
+    expect(definitionOf(values, null).voice).toMatchObject({
       greeting: "Merhaba",
       max_minutes: 5,
       checklist: ["Puan alındı mı?"],
     })
-    expect(definitionOf(values).outcome).toEqual(io)
+    expect(definitionOf(values, null).outcome).toEqual(io)
   })
 
   it("şablondaki şema forma gelir; şemasız asistan tanımına şema gitmez", () => {
     expect(fromTemplate(template({ outcome: io })).outcome?.name).toBe("memnuniyet-anketi")
     const bare = fromAssistant({ name: "Destek", collection_ids: [], definition: template({}).definition } as never)
-    expect(definitionOf(bare).outcome).toBeNull()
+    expect(definitionOf(bare, null).outcome).toBeNull()
   })
 
   it("kapatılan ama alanlı şema korunur; evet/hayır ve tam sayı koşulu doğru türle gider", () => {
@@ -82,15 +82,20 @@ describe("sihirbaz değerleri › görüşme sonucu (GS, ADR-100)", () => {
       collection_ids: [],
       definition: template({ outcome: io }).definition,
     } as never)
-    expect(definitionOf({ ...values, outcome: { ...values.outcome, enabled: false } }).outcome?.enabled).toBe(false)
+    expect(definitionOf({ ...values, outcome: { ...values.outcome, enabled: false } }, null).outcome?.enabled).toBe(
+      false
+    )
     const boolField = { ...values.outcome.fields[0], key: "aranmali", type: "boolean" as const }
     const withBool = { ...values.outcome, fields: [boolField], when_field: "aranmali", when_equals: "false" }
-    expect(definitionOf({ ...values, outcome: withBool }).outcome?.record_when).toEqual({
+    expect(definitionOf({ ...values, outcome: withBool }, null).outcome?.record_when).toEqual({
       field: "aranmali",
       equals: false,
     })
     const withInt = { ...values.outcome, when_field: "puan", when_equals: "7" }
-    expect(definitionOf({ ...values, outcome: withInt }).outcome?.record_when).toEqual({ field: "puan", equals: 7 })
+    expect(definitionOf({ ...values, outcome: withInt }, null).outcome?.record_when).toEqual({
+      field: "puan",
+      equals: 7,
+    })
   })
 })
 
@@ -106,7 +111,47 @@ describe("sihirbaz değerleri › özetten sonra kalan kısım (BGD)", () => {
   })
 
   it("tanıma aynen gider; boş null olarak gider", () => {
-    expect(definitionOf(assistant({ context_keep_pct: 50 })).context_keep_pct).toBe(50)
-    expect(definitionOf(assistant({})).context_keep_pct).toBeNull()
+    expect(definitionOf(assistant({ context_keep_pct: 50 }), null).context_keep_pct).toBe(50)
+    expect(definitionOf(assistant({}), null).context_keep_pct).toBeNull()
+  })
+})
+
+describe("sihirbaz değerleri › gelişmiş ayarlar (MAY)", () => {
+  const assistant = (definition: Record<string, unknown>) =>
+    fromAssistant({ name: "İK", collection_ids: [], definition: template(definition).definition } as never)
+  const topK = { name: "top_k" as const, integer: true, low: 1, high: 100, default: 20 }
+  const topP = { name: "top_p" as const, integer: false, low: 0.05, high: 1, default: 0.8, step: 0.05 }
+
+  it("şablon gelişmiş ayar taşımaz; asistanın değeri forma gelir", () => {
+    expect(fromTemplate(template({ sampling: { top_k: 5 } })).sampling).toEqual({})
+    expect(assistant({ sampling: { top_k: 40 } }).sampling).toEqual({ top_k: 40 })
+    expect(assistant({}).sampling).toEqual({})
+  })
+
+  it("boş alan gitmez; hiç değer yoksa tanımda sampling yok (K2)", () => {
+    const values = { ...assistant({}), sampling: { top_k: null, top_p: null } }
+    expect(definitionOf(values, [topK, topP])).not.toHaveProperty("sampling")
+    expect(definitionOf({ ...values, sampling: { top_k: 40, top_p: null } }, [topK, topP]).sampling).toEqual({
+      top_k: 40,
+    })
+  })
+
+  it("modelin şemasında olmayan ya da aralık dışı değer gitmez (model değişince arka uç 422 vermez)", () => {
+    const values = { ...assistant({}), sampling: { top_k: 40, top_p: 0.9, min_p: 0.1 } }
+    expect(definitionOf(values, [topP]).sampling).toEqual({ top_p: 0.9 })
+    expect(definitionOf(values, [])).not.toHaveProperty("sampling")
+    expect(definitionOf({ ...values, sampling: { top_k: 500 } }, [topK])).not.toHaveProperty("sampling")
+  })
+
+  it("şema bilinmezken (liste yüklenmedi) dolu değerler olduğu gibi gider", () => {
+    const values = { ...assistant({}), sampling: { top_k: 40, top_p: null } }
+    expect(definitionOf(values, null).sampling).toEqual({ top_k: 40 })
+  })
+})
+
+describe("sihirbaz değerleri › sunucu alanları (MAY)", () => {
+  it("alanlı 422'de Gelişmiş alanları da forma yazılır (sampling.<ad>)", () => {
+    expect(SERVER_FIELDS).toContain("sampling.top_k")
+    expect(SERVER_FIELDS).toContain("model")
   })
 })

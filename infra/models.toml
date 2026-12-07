@@ -23,6 +23,15 @@
 #
 # `customer = true` → kurum anahtarları çağırabilir (takım izni, fiyatlanır). false → yalnızca platform (koruma)
 # kullanır; kurum takımlarına izin verilmez. Yeniden sıralayıcı kurumun aramasında çağrıldığı için kurum modeli (RR).
+#
+# Örnekleme (MAY, ADR-026 eki): sohbet modeli `[<arka uç>.models."<anahtar>".sampling]` alt tablosunda asistanın
+# Gelişmiş bölümünde ayarlanabilen parametreleri bildirir: `ad = { min, max, default, step? }`. Ad kapalı listeden
+# (top_p, top_k, min_p, presence_penalty, frequency_penalty, repetition_penalty), aralık sözleşmedeki sınırın içinde;
+# inference kataloğu açılışta denetler (backend/modules/inference/domain/sampling.py), portal GET /models ile ekrana,
+# studio ve harness asistanın değerini temizlerken okur. Tablo GPU compose'una girmez. Boş bırakılan alan modele
+# gönderilmez, model sunucusu kendi varsayılanını uygular; `default` bu varsayılandır (ekranda "Önerilen"):
+# vLLM'de modelin sabitlenmiş sürümdeki generation_config.json'ı (yoksa model kartı), Ollama'da modelin Modelfile
+# parametreleri (yoksa Ollama'nın varsayılanı). Kaynak her tablonun üstünde yazılır.
 
 prefix = "hisar"
 # Önceki önekler: kullanım geçmişinde (LiteLLM harcama kayıtları) eski adlar güncel ada birleşir. Önek değişince eskisi
@@ -94,6 +103,16 @@ context = 65536                 # bağlam (token): vLLM --max-model-len buradan;
 args = ["--language-model-only", "--enable-prefix-caching", "--max-num-seqs", "256",
         "--reasoning-parser", "qwen3", "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
         "--default-chat-template-kwargs", '{"enable_thinking": false}']
+
+# Kaynak: huggingface.co/Qwen/Qwen3.8-27B-FP8 generation_config.json (top_p 0.95, top_k 20; vLLM generation_config
+# "auto" bunu uygular); min_p ve presence_penalty orada yok → model kartı › Best Practices 0.0 (vLLM de 0.0 uygular).
+# Not: kart düşünmesiz kip için top_p 0.80 ve presence_penalty 1.5 önerir; sunucu enable_thinking=false ile çalışır
+# ama boş alanda generation_config uygulandığından "Önerilen" uygulanan değerdir (2026-12-07).
+[vllm.models."qwen3.8-27b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.95, step = 0.05 }
+top_k = { min = 1, max = 100, default = 20 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
+presence_penalty = { min = 0.0, max = 2.0, default = 0.0, step = 0.1 }
 
 [vllm.models."bge-m3"]
 kind = "embedding"
@@ -186,6 +205,16 @@ price_in = 40.0                 # 1M girdi tokeni
 price_out = 120.0
 ollama = "qwen2.5:14b"
 context = 16384                 # Ollama num_ctx buradan (ADR-032)
+
+# Kaynak: `ollama show qwen2.5:14b --parameters` boş (Modelfile'da PARAMETER yok) → Ollama varsayılanı
+# (ollama/ollama api/types.go DefaultOptions: top_k 40, top_p 0.9; min_p atanmaz, 0). Yalnızca top_p, top_k, min_p:
+# LiteLLM ollama_chat sağlayıcısı presence_penalty'yi drop_params ile düşürür, frequency_penalty'yi repeat_penalty'ye
+# çevirir (imajda get_optional_params ölçümü, docs/denetim/2026-12-06-may-tasarim.md teslim notu 1); repetition_penalty
+# Ollama'da repeat_penalty adıyla, sözleşmede karşılığı yok. HF generation_config (top_p 0.8, top_k 20) Ollama'da uygulanmaz.
+[ollama.models."qwen2.5-14b".sampling]
+top_p = { min = 0.05, max = 1.0, default = 0.9, step = 0.05 }
+top_k = { min = 1, max = 100, default = 40 }
+min_p = { min = 0.0, max = 0.5, default = 0.0, step = 0.01 }
 
 [ollama.models."bge-m3"]
 kind = "embedding"

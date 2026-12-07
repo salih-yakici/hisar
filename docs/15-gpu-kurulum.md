@@ -460,7 +460,9 @@ dakika ölü servise gider (müşteri 502 alır) ya da durdurulan modelin izleme
 
 **Ekle** (yeni model, henüz çalışmaz):
 1. **Mac'te** yeni blok `state = "standby"` (imaj, bayraklar, tahmini `gpu_share`) → `make models` (pay toplamına
-   girmez, GPU servisi üretilmez) → kapılı commit + push.
+   girmez, GPU servisi üretilmez) → kapılı commit + push. Sohbet modelinde `sampling` tablosu da yazılır (asistanın
+   Gelişmiş bölümü; `default` modelin `generation_config.json`'ından, kaynağı yorumda; `models.toml` başlığı). Açılınca
+   vLLM açılış logundaki "default sampling parameters" satırı tablonun `default` değerleriyle karşılaştırılır.
 2. **GPU sunucusunda** `git pull` → `make gpu-fetch m="<anahtar>"` (yalnızca ağırlık iner; beklemedeki model de
    indirilir).
 

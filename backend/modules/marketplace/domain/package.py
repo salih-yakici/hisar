@@ -149,6 +149,8 @@ def _definition(raw: object, instructions: str | None, schema: ConfigSchema, kno
         raise _bad("definition nesne; talimat instructions.md'de")
     if raw.get("delegates"):
         raise _bad("pakette alt asistan yok (kurumun asistanlarına bağlanmak açılış kararı)")
+    if "sampling" in raw:
+        raise _bad("pakette gelişmiş model ayarı (sampling) yok; kurumun asistanında ayarlanır")
     if instructions is None:
         raise _bad("instructions.md yok")
     _check_placeholders(instructions, schema, tags)

@@ -5476,6 +5476,7 @@ export interface components {
         /**
          * AvailableModelOut
          * @description Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).
+         *     `sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste.
          */
         AvailableModelOut: {
             /** Context */
@@ -5484,6 +5485,8 @@ export interface components {
             name: string;
             /** Role */
             role: string;
+            /** Sampling */
+            sampling?: components["schemas"]["SamplingParamOut"][] | null;
         };
         /** AvatarPresetIn */
         AvatarPresetIn: {
@@ -6439,6 +6442,10 @@ export interface components {
             planning: boolean;
             /** @default always */
             retrieval_mode: components["schemas"]["RetrievalMode"];
+            /** Sampling */
+            sampling?: {
+                [key: string]: number;
+            } | null;
             /** Skills */
             skills?: string[];
             /**
@@ -8756,6 +8763,30 @@ export interface components {
             ok: boolean;
             /** Tool */
             tool: string;
+        };
+        /**
+         * SamplingName
+         * @description Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
+         *     models.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı).
+         * @enum {string}
+         */
+        SamplingName: "top_p" | "top_k" | "min_p" | "presence_penalty" | "frequency_penalty" | "repetition_penalty";
+        /**
+         * SamplingParamOut
+         * @description Modelin asistanda açtığı örnekleme parametresi (MAY): aralık, öneri (`default`), adım.
+         */
+        SamplingParamOut: {
+            /** Default */
+            default: number;
+            /** High */
+            high: number;
+            /** Integer */
+            integer: boolean;
+            /** Low */
+            low: number;
+            name: components["schemas"]["SamplingName"];
+            /** Step */
+            step?: number | null;
         };
         /**
          * SandboxDomainIn
@@ -20034,6 +20065,7 @@ export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
 export const runStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunStatus"]> = ["queued", "running", "done", "failed", "cancelled"];
+export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SamplingName"]> = ["top_p", "top_k", "min_p", "presence_penalty", "frequency_penalty", "repetition_penalty"];
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];
 export const secondApprovalOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondApprovalOut"]["state"]> = ["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"];
 export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative"];

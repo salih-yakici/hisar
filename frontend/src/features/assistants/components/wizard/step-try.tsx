@@ -10,7 +10,8 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useModelLabel } from "@/lib/models/hooks"
+import { useAvailableModelsQuery, useModelLabel } from "@/lib/models/hooks"
+import { samplingParamsFor } from "@/lib/models/sampling"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { useCollectionChoices, useSkills } from "../../hooks/use-assistants"
 import type { WizardValues } from "../../schemas"
@@ -41,8 +42,9 @@ export function StepTry({
   openEvaluation?: boolean
 }) {
   const { t } = useTranslation()
+  const models = useAvailableModelsQuery().data
   const draft: AssistantDraft = {
-    definition: definitionOf(values),
+    definition: definitionOf(values, samplingParamsFor(models, values.model)),
     collection_ids: values.collection_ids,
   }
   if (!assistant) {

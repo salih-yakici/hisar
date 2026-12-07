@@ -48,6 +48,8 @@ def test_template_package_loads_and_seals_content_only():
     ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": []}}, "mcp"),
     ({"definition": {"model": "strong", "tools": [], "delegates": [{"assistant": "x", "when": "y"}]}}, "alt asistan"),
     ({"definition": {"model": "strong", "tools": [], "system_prompt": "sızma"}}, "instructions.md"),
+    ({"definition": {"model": "strong", "tools": ["calculate"], "mcp": ["jira"], "sampling": {"top_k": 20}}},
+     "sampling"),                                   # MAY: gelişmiş model ayarı kurumun asistanında
     ({"config_schema": {"fields": [{"key": "a b", "type": "text", "label": "x"}]}}, "config_schema"),
 ])
 def test_invalid_packages_are_rejected_with_reason(change, message):

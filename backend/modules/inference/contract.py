@@ -8,10 +8,14 @@ dosyaları verir (`modules.inference.adapters.toml_catalog.catalog`).
 Modelin durumu (`ModelState`, ADR-026 eki): açık model çalışır (geçit, GPU, fiyat, takım izni); beklemedeki model
 diskte durur, açılışa hazırdır; emekli model kaldırılmıştır. `ModelCatalog.models` yalnızca açık modellerdir, diğerleri
 `ModelCatalog.inactive`'te (sohbet ucunun açık hatası, kullanım geçmişi, konsol).
+
+Örnekleme parametreleri (MAY, ADR-026 eki): sohbet modeli `models.toml`'da asistanda ayarlanabilen parametreleri,
+aralığını ve önerisini bildirir (`Model.sampling`); adlar kapalı listeden (`SamplingName`). Değer temizleme kuralı tek
+yerde: `clean_sampling` (studio kayıtta katı, harness çağrıda yumuşak kullanır).
 """
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
@@ -41,12 +45,65 @@ KINDS = tuple(ModelKind)
 AUDIO_KINDS = (ModelKind.TRANSCRIPTION, ModelKind.SPEECH)
 
 
+class SamplingName(StrEnum):
+    """Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını
+    models.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı)."""
+    TOP_P = "top_p"
+    TOP_K = "top_k"
+    MIN_P = "min_p"
+    PRESENCE_PENALTY = "presence_penalty"
+    FREQUENCY_PENALTY = "frequency_penalty"
+    REPETITION_PENALTY = "repetition_penalty"
+
+
+# Ad → (tamsayı mı, alt sınır, üst sınır; ikisi dahil): vLLM'in geçerli aralığının alt kümesi (top_p ve
+# repetition_penalty 0'dan büyük; top_k'nın kapatma değeri -1 asistanda yok). models.toml aralığı bunun içinde olmalı.
+SAMPLING_BOUNDS: dict[SamplingName, tuple[bool, float, float]] = {
+    SamplingName.TOP_P: (False, 0.01, 1.0),
+    SamplingName.TOP_K: (True, 1, 1000),
+    SamplingName.MIN_P: (False, 0.0, 1.0),
+    SamplingName.PRESENCE_PENALTY: (False, -2.0, 2.0),
+    SamplingName.FREQUENCY_PENALTY: (False, -2.0, 2.0),
+    SamplingName.REPETITION_PENALTY: (False, 0.01, 2.0),
+}
+
+
+@dataclass(frozen=True)
+class SamplingParam:
+    """Modelin asistanda açtığı bir örnekleme parametresi (models.toml `[…models."<anahtar>".sampling]`)."""
+    name: SamplingName
+    integer: bool
+    low: float
+    high: float
+    default: float          # modelin önerisi (generation_config.json / model kartı); ekranda "Önerilen"
+    step: float | None = None
+
+
+def clean_sampling(values: Mapping[str, object], params: Sequence[SamplingParam]
+                   ) -> tuple[dict[str, float | int], tuple[str, ...]]:
+    """(geçerli değerler, düşenlerin adları): şemada olmayan ad, sayı olmayan (bool dahil), aralık dışı ya da
+    tamsayı alanda kesirli değer düşer. Tamsayı alanda değer `int`, ötekinde `float` döner."""
+    schema = {p.name.value: p for p in params}
+    kept: dict[str, float | int] = {}
+    dropped: list[str] = []
+    for name, value in values.items():
+        param = schema.get(name)
+        if param is None or isinstance(value, bool) or not isinstance(value, int | float):
+            dropped.append(name)
+        elif not param.low <= value <= param.high or (param.integer and not float(value).is_integer()):
+            dropped.append(name)        # NaN karşılaştırmada düşer
+        else:
+            kept[name] = int(value) if param.integer else float(value)
+    return kept, tuple(dropped)
+
+
 @dataclass(frozen=True)
 class AvailableModel:
     """Kurumun asistanda seçebileceği model: rol saklanır, ekranda modelin gerçek adı görünür (H18 K1, TL)."""
     role: str
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     context: int
+    sampling: tuple[SamplingParam, ...] = ()    # asistanın Gelişmiş bölümü (MAY); şemasız modelde boş
 
 
 class ModelCatalogError(ValueError):
@@ -73,6 +130,7 @@ class Model:
     state: ModelState = ModelState.ACTIVE
     replacement: str | None = None      # emekli modelin yerine geçen açık modelin dışarıya görünen adı
     retired_on: date | None = None      # emeklilik tarihi (emekli modelde zorunlu)
+    sampling: tuple[SamplingParam, ...] = ()    # asistanda ayarlanabilen parametreler (MAY; yalnızca sohbet modeli)
 
 
 def gpu_share_total(models: Iterable[Model]) -> float:
@@ -151,7 +209,7 @@ class ModelCatalog:
     def available_models(self, tenant_id: object) -> list[AvailableModel]:
         """Kurumun asistanda seçebileceği modeller (yerel, `customer = true`). Kiracı parametresi kurum bazlı açma
         için (§16, b); bugün her kurum aynı listeyi görür."""
-        return [AvailableModel(role, self.name(role), self.roles[role].context)
+        return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling)
                 for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
 
     def customer_names(self) -> list[str]:

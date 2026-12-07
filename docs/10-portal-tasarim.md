@@ -222,7 +222,7 @@ Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gö
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
 Yanında başlangıç kılavuzu: `base_url`, örnek curl, örnek Python/TS kodu,
-model kataloğu (`strong`, `medium`, `embedding`) ve limitler.
+model kataloğu (modelin adı ve kullanımı; rol adı görünmez) ve limitler.
 
 ### Koleksiyonlar
 Kart görünümü: ad, doküman sayısı, toplam boyut, erişim grupları, son güncelleme.
@@ -288,6 +288,12 @@ Onaylar (sayılı), Kurumlar, İzleme, Katalog. Yalnızca sayılar, müşteri i�
 **Kurum ayarları (kısıtlar):** en üstte Kapasite kartı (eşzamanlı asistan, sırada bekleme, kurum ve görev dakikada
 token / istek), sonra grup kartları; ad, anahtar, ipucu ve grupta arama, "yalnızca kuruma özel" süzgeci. Her satırda
 ipucu (limits.toml satır yorumu, `hint`), bu kurumun ve önerilen değer, "Kuruma özel" rozeti, "Önerilene dön".
+
+### Operatör konsolu › Modeller (ADR-026 eki)
+`ops.<alan adı>/ops/models`, salt okunur (durum `infra/models.toml`'da değişir): model adı ve kullanım (müşteriye açık /
+iç), durum rozeti (Etkin / Beklemede / Emekli), tür, takma adlar, GPU payı, bağlam, emeklilik (tarih ve yerine geçen
+ad); dar ekranda kart. Rol adı (`strong`, `medium` …) bu tabloda ve portalda görünmez, her yerde modelin adı görünür
+(MAY); asistan içeride rolü saklar. Model listesi yüklenirken ad boş kalır, rol kurumda yoksa "Kullanılamayan model".
 
 ### Operatör konsolu › Şablonlar (SK, ADR-080)
 `ops.<alan adı>/ops/templates`; `platform-operator` ve `catalog-editor` (katalog editörü menüde yalnızca bunu
@@ -356,7 +362,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model, çıktı biçimi, sıcaklık, talimat)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model — ekranda modelin adı; çıktı biçimi, "Yaratıcılık (temperature)", Gelişmiş, talimat)
 ⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
@@ -364,6 +370,17 @@ ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–
 sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "oluşturduktan sonra açılır" der. Önizleme
 kayıtlı taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
 "Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
+
+**Davranış › Gelişmiş (MAY):** açılır kapanır bölüm (değer girilmişse açık gelir); alanlar seçili modelin
+parametreleri (`GET /models` `sampling`, kaynağı `infra/models.toml`; ör. top_p, top_k, min_p, presence_penalty). Her
+alanda Türkçe ad ve teknik ad, kısa açıklama, modelin aralığı, yer tutucuda "Önerilen: <değer>"; dolu alanda
+"Önerilene dön" alanı boşaltır. Boş alan modele gönderilmez, model kendi önerisiyle çalışır (K2). Aralık dışı değer
+alanda hata verir (`{{min}} ile {{max}} arasında …`; sunucunun `sampling.<ad>` 422'si de alana yazılır). Model
+değişince yeni modelde olmayan ya da aralık dışı kalan değer düşer; kayıtta yalnızca seçili modelin şemasına uyan
+değerler gider (model listesi yüklenmediyse dolu değerler olduğu gibi gider, sunucu denetler). Parametresi olmayan
+modelde "Bu model için ayarlanabilir parametre yok."; liste yüklenirken iskelet, alınamazsa hata ve "Tekrar dene".
+Şablondan başlayan ya da yeni asistanda bölüm boş gelir (şablon gelişmiş ayar taşımaz). Sürüm farkında
+"Gelişmiş · top_k: 20 → 40" (boş değer "Önerilen").
 
 **Yaşam döngüsü (H3, ADR-043):** form **taslağı** kaydeder ("Taslağı kaydet", "Taslak olarak oluştur"). Başlığın
 altında şerit: "Yayında: v3 · tarih" ya da "Yayınlanmadı" (+ "Sohbet, API ve gömülü pencerede kapalı"),

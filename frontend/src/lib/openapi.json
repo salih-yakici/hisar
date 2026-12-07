@@ -2392,7 +2392,7 @@
         "type": "object"
       },
       "AvailableModelOut": {
-        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).",
+        "description": "Kurumun asistanda ve playground'da seçebileceği model: rol saklanır, ekranda modelin gerçek adı (H18).\n`sampling`: asistanın Gelişmiş bölümünün alanları (MAY); şemasız modelde boş liste.",
         "properties": {
           "context": {
             "title": "Context",
@@ -2405,6 +2405,20 @@
           "role": {
             "title": "Role",
             "type": "string"
+          },
+          "sampling": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SamplingParamOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling"
           }
         },
         "required": [
@@ -5196,6 +5210,30 @@
           "retrieval_mode": {
             "$ref": "#/components/schemas/RetrievalMode",
             "default": "always"
+          },
+          "sampling": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/SamplingName"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampling"
           },
           "skills": {
             "items": {
@@ -11388,6 +11426,63 @@
           "ok"
         ],
         "title": "RunToolOut",
+        "type": "object"
+      },
+      "SamplingName": {
+        "description": "Asistanda ayarlanabilen örnekleme parametresi (vLLM / OpenAI sözlüğü; MAY). Model hangilerini açtığını\nmodels.toml'da seçer; yeni ad önce ön yüz satırı, sonra burada (enum ekleme kuralı).",
+        "enum": [
+          "top_p",
+          "top_k",
+          "min_p",
+          "presence_penalty",
+          "frequency_penalty",
+          "repetition_penalty"
+        ],
+        "title": "SamplingName",
+        "type": "string"
+      },
+      "SamplingParamOut": {
+        "description": "Modelin asistanda açtığı örnekleme parametresi (MAY): aralık, öneri (`default`), adım.",
+        "properties": {
+          "default": {
+            "title": "Default",
+            "type": "number"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "integer": {
+            "title": "Integer",
+            "type": "boolean"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "name": {
+            "$ref": "#/components/schemas/SamplingName"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "name",
+          "integer",
+          "low",
+          "high",
+          "default"
+        ],
+        "title": "SamplingParamOut",
         "type": "object"
       },
       "SandboxDomainIn": {

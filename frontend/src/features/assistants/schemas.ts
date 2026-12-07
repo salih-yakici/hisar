@@ -7,8 +7,9 @@ import {
   retrievalModeValues,
 } from "@/lib/api-types.gen"
 import { k } from "@/lib/i18n"
-import { DEFAULT_VOICE } from "@/lib/voice"
 import { limitError, rangeError } from "@/lib/form-errors"
+import type { AvailableModel } from "@/lib/models/api"
+import { samplingField, samplingIssues, samplingParamsFor } from "@/lib/models/sampling"
 import { TENANT_LIMITS_DEFAULT, type TenantLimits } from "@/lib/tenant-limits/defaults"
 
 /**
@@ -242,7 +243,7 @@ export const outcomeForm = z
 export type OutcomeValues = z.infer<typeof outcomeForm>
 
 /** Adım adım asistan formu (1.10.4): oluşturma ve düzenleme aynı şema; seçim sınırları kurumdan (sunucuyla aynı). */
-export const wizardSchemaFor = (limits: TenantLimits) =>
+const wizardFieldsFor = (limits: TenantLimits) =>
   z.object({
     template_slug: z.string(), // "" = boş asistan (şablonsuz)
     name: nameField,
@@ -312,7 +313,18 @@ export const wizardSchemaFor = (limits: TenantLimits) =>
     context_keep_pct: intRange(KEEP_PCT).nullable(), // boş = kurum ayarı; değer kurumunkinin yerine geçer (BGD K2)
     output_format: z.enum(definitionIOOutput_formatValues),
     system_prompt: promptField(limits.assistant_prompt_max_chars),
+    sampling: samplingField, // gelişmiş model ayarları (MAY); boş alan modele gitmez (K2)
   })
+/** Gelişmiş alanların aralığı seçili modelden (`models`; liste yüklenmediyse yalnızca sayı denetimi, MAY). */
+export const wizardSchemaFor = (limits: TenantLimits, models?: readonly AvailableModel[]) =>
+  wizardFieldsFor(limits).superRefine(
+    (v, ctx) => {
+      for (const { name, message } of samplingIssues(v.sampling, samplingParamsFor(models, v.model) ?? []))
+        ctx.addIssue({ code: "custom", path: ["sampling", name], message })
+    },
+    // Başka adımdaki hata (ör. boş ad) Gelişmiş denetimini atlatmasın: yalnızca model ve sampling geçerliyse koşar
+    { when: (p) => !p.issues.some((i) => i.path?.[0] === "model" || i.path?.[0] === "sampling") }
+  )
 /** Varsayılan kısıtlarla şema: alan adları, adımlar ve tip (sınır her çizimde kurumdan, `wizardSchemaFor`). */
 export const wizardSchema = wizardSchemaFor(TENANT_LIMITS_DEFAULT)
 export type WizardValues = z.infer<typeof wizardSchema>
@@ -349,47 +361,22 @@ export const WIZARD_STEPS = [
   {
     id: "behavior",
     label: k("Davranış"),
-    fields: ["model", "temperature", "max_tool_calls", "context_keep_pct", "output_format", "system_prompt", "stream"],
+    fields: [
+      "model",
+      "temperature",
+      "max_tool_calls",
+      "context_keep_pct",
+      "output_format",
+      "system_prompt",
+      "stream",
+      "sampling",
+    ],
   },
   { id: "guard", label: k("Koruma"), fields: [] },
   { id: "try", label: k("Dene ve yayınla"), fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]
 
 export type WizardStepId = (typeof WIZARD_STEPS)[number]["id"]
-
-/** Ses kanalı kapalıyken formun başlangıç değeri (backend `VoiceChannel` varsayılanları). */
-export const VOICE_OFF: WizardValues["voice"] = {
-  enabled: false,
-  voice: DEFAULT_VOICE,
-  greeting: "",
-  interruptions: true,
-  silence_s: 20,
-  max_minutes: 10,
-  handoff: "",
-  filler: true,
-  filler_after_s: 2,
-  silence_check: true,
-  checklist: "",
-}
-
-/** Sonuç şeması yokken formun başlangıç değeri (tanıma gitmez). */
-export const OUTCOME_OFF: OutcomeValues = { enabled: false, name: "", fields: [], when_field: "", when_equals: "" }
-
-/** Yeni alan satırı (tür: metin). */
-export const OUTCOME_FIELD_NEW: OutcomeFieldValues = {
-  key: "",
-  type: "text",
-  description: "",
-  min: "",
-  max: "",
-  choices: "",
-  max_length: "",
-  min_days: "",
-  max_days: "",
-  hours_start: "",
-  hours_end: "",
-  currency: "TRY",
-}
 
 /** Kontrol listesi metni → maddeler: satır başına bir madde, boş satır atlanır. */
 export function checklistItems(text: string): string[] {

@@ -523,8 +523,12 @@ yanıtıdır. `CHAT_STREAMING=false` ya da asistanın `stream: false` ayarında 
 ### Playground (1.10.5)
 
 ```
-GET  /models            → [{role, name, context}]   kurumun asistanda ve playground'da seçebileceği modeller (H18):
-                           rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference `available_models`
+GET  /models            → [{role, name, context, sampling}]   kurumun asistanda ve playground'da seçebileceği
+                           modeller (H18): rol saklanır, ekranda modelin gerçek adı (`hisar-…`); inference
+                           `available_models`. `sampling` (MAY): asistanın Gelişmiş bölümünde ayarlanabilen
+                           parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
+                           repetition_penalty, integer, low, high, default, step}] — aralık ve öneri (`default`)
+                           models.toml'da model başına; şemasız modelde []
 GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
 ```
 
@@ -567,8 +571,9 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
 - **Slug** addan üretilir, kiracıda benzersiz (`-2`, `-3`), sonradan değişmez: API'de model adı
   `assistant:<slug>` (`model_name`). `document-assistant` ve `taslak` ayrılmıştır.
 - **Rozet** `verified`: şablon doğrulanmış (değerlendirme seti, docs/07) **ve** tanım şablondakiyle
-  aynı. Talimat/araç/model değiştiyse "özel asistan".
-- **Tanım** (`definition`): `model` strong|medium, `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
+  aynı. Talimat/araç/model değiştiyse "özel asistan". Gelişmiş model ayarı (`sampling`) girilen asistan da "özel"
+  olur (şablon alanı taşımaz; doğrulanmış rozeti düşer).
+- **Tanım** (`definition`): `model` strong|medium (rol saklanır; ekranda rolün modelinin adı, `GET /models`), `system_prompt` ≤ 8000, `tools` yerleşik havuzdan
   ≤ `tools_per_assistant` (`tool_limit_reached`), `temperature` 0–1, `output_format`, `max_tool_calls` 1–8, `skills` ≤ 6 (`catalog/skills/*.yaml`;
   bilinmeyen slug → 422). Skill hazır bir yönerge paketidir; agent-service sistem promptunun sonuna
   ekler (`compose_system_prompt`), tanımdaki `system_prompt` değişmez.
@@ -589,6 +594,13 @@ POST   /assistants/preview/chat {messages, draft: {definition, collection_ids}} 
   sayılır. Şablon YAML'ı alanı taşıyabilir: tamsayı olmayan ya da aralık dışı değer `template_invalid` (422);
   dışa aktarmada yalnızca dolu değer yazılır. Şablon güncellemesi (`POST /assistants/{id}/template-update`) alanı
   şablondan alır: asistanın değeri şablonunkiyle değişir (şablonda yoksa boşalır, kurumun değeri geçerli olur).
+- **Gelişmiş model ayarları** (`definition.sampling`, MAY; ADR-026 eki): `{ad: değer}`, ör. `{"top_k": 20,
+  "top_p": 0.8}`. Adlar, aralık ve öneri rolün modelinin şemasından (`GET /models` › `sampling`; models.toml model
+  başına). **Boş alan gönderilmez; model kendi önerisiyle çalışır.** Şemada olmayan ad, aralık dışı ya da tamsayı
+  alanda kesirli değer `validation_error` (422, `field: sampling.<ad>`); taslak denemesinde yalnızca ad ve geçerli
+  sınır denetlenir. Boş değer tanım sözlüğüne yazılmaz (kayıtlı sürümlerin parmak izi değişmez). Şablon YAML'ı ve
+  pazaryeri paketi alanı taşımaz (`template_invalid` / `validation_error`), dışa aktarma yazmaz; şablon güncellemesi
+  asistanın değerini korur. Rolün modeli değişince yeni şemada olmayan değer modele gönderilmez (docs/07).
 - **Adım adım form** (1.10.4) `POST /assistants`'a `definition` gönderebilir: şablondan başlayıp
   özelleştirilmiş tanımla tek istekte oluşturur. Oluşturmadan önce deneme `POST /assistants/preview/chat`
   (kayıt yok; ayrılmış `taslak` asistanıyla portal sohbet anahtarı üzerinden çalışır).

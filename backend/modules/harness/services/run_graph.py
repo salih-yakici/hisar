@@ -3,8 +3,9 @@ kapatma. Hazırlık `run_prepare.py`'de, kesintili çalıştırma ve bitiş `run
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from functools import partial
 from typing import Any
 
@@ -49,22 +50,29 @@ from modules.harness.services.tool_layers import tool_layers
 from modules.harness.services.tool_middleware import PLAN_TOOL, restore_trail
 from modules.harness.services.tool_results import ToolResultStore
 from modules.harness.services.tool_setup import DELEGATE_TOOL, SEARCH_TOOLS, SEARCH_TOOLS_SCHEMA, ToolSetup
+from modules.inference.contract import SamplingParam, clean_sampling
+
+log = logging.getLogger("hisar.agent")
 
 Run = Callable[..., Awaitable[AgentResult]]     # motorun `run`'ı: alt asistan ve alt görev aynı yoldan (Ç4)
 
 
 class RunGraph:
     def __init__(self, *, models: ModelGateway, limits: TenantLimits, setup: ToolSetup, resolver: AssistantResolver,
-                 model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run) -> None:
+                 model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run,
+                 model_sampling: Callable[[str], Sequence[SamplingParam]]) -> None:
+        """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY)."""
         self._models, self._limits, self._setup, self._resolver = models, limits, setup, resolver
         self._model_name, self._model_fallback, self._run = model_name, model_fallback, run
+        self._model_sampling = model_sampling
 
     async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
         ctx, assistant, tenant = r.ctx, r.assistant, r.ctx.caller.tenant_id
         r.model = GatewayChatModel(gateway=self._models, caller=ctx.caller,
                                    model_name=self._model_name(assistant.model), temperature=assistant.temperature,
-                                   max_tokens=r.max_tokens,
+                                   max_tokens=r.max_tokens, model_kwargs=self.sampling(assistant.model,
+                                                                                       assistant.sampling),
                                    tags_metadata=[f"t:{tenant}:{agent_id(assistant.slug)}"],   # ADR-018 etiketi
                                    session_id=str(ctx.run_id or uuid.uuid4()),     # Langfuse: izler koşuya göre
                                    # LiteLLM'in son kullanıcı kimliği tüm sistemde ortak: kiracı önekiyle (8d)
@@ -75,7 +83,9 @@ class RunGraph:
         middleware = HisarMiddleware(allowed=allowed, max_turns=r.max_turns,
                                      on_response=partial(add_usage, r.result),
                                      retries=await self._limits.get(tenant, Limit.AGENT_EMPTY_RETRIES),
-                                     fallback=r.model.model_copy(update={"model_name": fallback_name})
+                                     # Yedek başka model olabilir: gelişmiş değerler gitmez, kendi önerisiyle (MAY)
+                                     fallback=r.model.model_copy(update={"model_name": fallback_name,
+                                                                         "model_kwargs": {}})
                                      if fallback_name else None, on_event=partial(trace_event, r.result),
                                      proposed=lambda: r.result.pending_action is not None, now=r.now,
                                      write_tools=[name for name, b in r.mcp.items() if b.write])
@@ -115,6 +125,14 @@ class RunGraph:
             if assistant.sealed or (ctx.thread is not None and await sealed_thread(r.saver, r.thread)):
                 config.setdefault("metadata", {})[SEALED_KEY] = True
         return agent, config
+
+    def sampling(self, role: str, values: Mapping[str, float]) -> dict[str, float | int]:
+        """Asistanın gelişmiş değerleri rolün bugünkü şemasıyla (MAY): model değiştiyse şemada olmayan ya da aralık
+        dışı değer gönderilmez, koşu sürer (kayıtta katı denetim studio'da). Düşen yalnızca adıyla loglanır."""
+        kept, dropped = clean_sampling(values, self._model_sampling(role))
+        if dropped:
+            log.info("agent.sampling_dropped", extra={"role": role, "names": list(dropped)})
+        return kept
 
     def tools(self, r: RunState, slots: asyncio.Semaphore | None) -> dict[str, Any]:
         """Kutunun ve yedekteki (izin listesinde değil, model görmez) araçlar, alt asistan, alt görev, arama, bellek."""

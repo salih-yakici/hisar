@@ -16,6 +16,12 @@ Model adlarının **tek kaynağı** `infra/models.toml`. Dışarıya görünen a
 | GPU sunucusu | `compose.gpu.models.yml` (üretilir): `--served-model-name` aynı ad |
 | Kurum takımları | Yalnızca `customer = true` modeller (koruma modeli kapalı — geçidin kendi koruyucusu çağırır, AK; yeniden sıralama açık — arama kurumun anahtarıyla yeniden sıralar, RR) |
 
+Model parametreleri: asistanın ayarlayabildiği örnekleme parametreleri (top_p, top_k …) model bloğundaki `sampling`
+tablosundan gelir (aralık ve önerilen değer; MAY). Asistanın değeri istek gövdesine düz alan olarak yazılır, LiteLLM
+`openai/` sağlayıcısı OpenAI dışı adı `extra_body`'ye taşır; boş alan gönderilmez, model sunucusu kendi varsayılanını
+uygular. Ollama (`ollama_chat`) penaltıları düşürdüğü ya da başka parametreye çevirdiği için yerel tabloda yalnızca
+top_p, top_k, min_p var.
+
 Ad, önek ya da model değişince: `models.toml` → `make models` → `make up-app` (sunucuda `make gpu-up`) →
 `make models-sync` (LiteLLM modelleri + takım izinleri + indeksleme anahtarı; üretimde `update.sh` izleme hedeflerini
 de yeniler). Model yaşam döngüsü tek `state` satırıdır (ADR-026 eki): geçide, takım iznine, fiyata ve GPU'ya yalnızca

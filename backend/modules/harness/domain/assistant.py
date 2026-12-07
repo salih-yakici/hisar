@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from modules.studio.contract import (
     DEFAULT_RETRIEVAL_MODE,
@@ -66,6 +66,8 @@ class AssistantDefinition:
     user_memory: bool = False       # kullanıcı belleği (AM5, ADR-084)
     assistant_memory: bool = False  # asistan belleği, onay kartıyla (AM5)
     context_keep_pct: int | None = None  # özetten sonra aynen kalan kısım, eşiğin %'si (BGD K2); None: kurumun ayarı
+    # Gelişmiş örnekleme değerleri (MAY; ad → değer, boş: modelin önerisi); çağrıda rolün bugünkü şemasıyla temizlenir
+    sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)
 
     @classmethod
     def from_definition(cls, slug: str, name: str, d: Definition,
@@ -91,7 +93,8 @@ class AssistantDefinition:
                    planning=d.planning, task_memory=d.task_memory, browser=d.browser,
                    browser_read_only=d.browser_read_only,
                    subtasks=d.subtasks, plan_approval=d.plan_approval, user_memory=d.user_memory,
-                   assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct)
+                   assistant_memory=d.assistant_memory, context_keep_pct=d.context_keep_pct,
+                   sampling=dict(d.sampling))
 
 
 NO_COLLECTIONS_ANSWER = (
