@@ -109,7 +109,8 @@ findmnt -no SOURCE,FSTYPE /
   verisi `/data`'da durur (Adım 2 sonrası notu). **YIKICI** — diskin boş olduğundan emin ol (`lsblk -f`: üzerinde
   bölüm / dosya sistemi yok; `sudo wipefs -n /dev/sdX` boş). `sdX` yerine boş diskin adını yaz:
   ```bash
-  sudo parted -s /dev/sdX mklabel gpt mkpart hisar-data ext4 0% 100% && sudo udevadm settle
+  sudo parted -s /dev/sdX mklabel gpt mkpart hisar-data ext4 1MiB 100%
+  sudo partprobe /dev/sdX && sudo udevadm settle
   sudo mkfs.ext4 -L hisar-data -m 1 /dev/sdX1
   sudo mkdir -p /data
   echo "UUID=$(sudo blkid -s UUID -o value "$(sudo blkid -L hisar-data)") /data ext4 defaults,noatime,nofail,x-systemd.device-timeout=30s 0 2" | sudo tee -a /etc/fstab
@@ -177,7 +178,9 @@ sürücü sonrası açılmazsa GRUB'dan önceki çekirdekle açıp `sudo apt-get
 dolmaz). Docker'ın containerd imaj deposunda imajlar `/var/lib/containerd`'dadır; `data-root` onu taşımaz, ikisi de
 ayarlanır:
 - `/etc/docker/daemon.json` → `"data-root": "/data/docker"` (öteki anahtarlar kalır; `sudo dockerd --validate`);
-- `/etc/containerd/config.toml` → `root = "/data/containerd"`;
+- `/etc/containerd/config.toml` → `root = "/data/containerd"` dosyanın **en başına** (tablo başlıklarından önce;
+  sonra yazılırsa son tablonun anahtarı olur, kök değişmez). Denetim: `sudo containerd config dump | grep -E "^root = "`
+  → `/data/containerd`;
 - drop-in'ler (disk bağlanmadan servis açılmasın):
   `/etc/systemd/system/docker.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data /data/models`,
   `/etc/systemd/system/containerd.service.d/gd-data.conf` → `[Unit]` `RequiresMountsFor=/data`;
@@ -413,7 +416,7 @@ Tüneli Ctrl-C ile kapat. GPU'daki modeller açık kalabilir (dışarıya kapal�
 | `gpu-pull`: `GPU erişimi False` / "CUDA driver version is insufficient" | Sürücü imajın CUDA'sından eski | §2b ile daha yeni `-server-open` sürücü |
 | NVSwitch'li sistemde GPU görünüyor ama CUDA hata veriyor | fabricmanager yok/sürüm farklı | sürücüyle AYNI sürüm `nvidia-fabricmanager-<sürüm>`, `systemctl enable --now nvidia-fabricmanager` |
 | `gpu-preflight`: "/ sahibi root değil" | `/`'ye `chown` yapılmış | `sudo chown root:root /`; sonra yalnızca model klasörüne: `sudo chown "$USER" /data/models` (Adım 1) |
-| `gpu-preflight`: "… kök dosya sisteminin kendisi" | fstab'da kök diskin birimi `/data/models`'a bağlanmış ya da klasör `/`'ye bağ | Model servislerini durdur (`make gpu-down`), fstab'daki o satırı kaldır, `/data/models`'ı klasör olarak bırak ya da ayrı diske al (Adım 1); `findmnt -T /data/models` |
+| `gpu-preflight`: "… kök dosya sisteminin kendisi" | fstab'da kök diskin birimi `/data/models`'a bağlanmış ya da klasör `/`'ye bağ | Dolu sunucuda bakım penceresi işidir (GD planı B2–B5). Sıra: `make gpu-down` → ağırlıkları hedefe kopyala (`sudo rsync -aHAX /data/models/<model>/ <hedef>/`; bağlıyken `/data/models` kökün kendisi, kopya ondan alınır) → `sudo umount /data/models && sudo systemctl daemon-reload` → fstab'daki o satırı kaldır → `/data/models`'ı klasör olarak kur ya da ayrı diske al (Adım 1) ve kopyayı geri koy; `findmnt -T /data/models` |
 | `gpu-fetch`: 429 / bağlantı koptu | Hugging Face hız sınırı / ağ | Birkaç dk bekle, aynı komutu tekrar (kaldığı yerden devam) |
 | `gpu-fetch`: "No space left on device" | Disk doldu | `du -sh /data/models/* ~/.cache/huggingface`; önbelleği sil (`rm -rf ~/.cache/huggingface/hub`) |
 | `gpu-fetch`: "safetensors ağırlık yok" | Depo biçimi değişmiş | Klasörü sil, tekrar indir; sürerse MANIFEST'teki commit'i not al, bana getir |
