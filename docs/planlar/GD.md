@@ -1,6 +1,6 @@
 # GD — GPU sunucusunda model ağırlıklarını ve Docker verisini 1 TB ayrı diske taşımak
 
-**Durum: sürüm 3 (2026-12-07). Sürüm 2 @ 4b1ddf1c ŞARTLI UYGUN (`docs/denetim/2026-12-06-gd-tasarim-2.md`, 5 bulgu);
+**Durum: sürüm 4 (2026-12-07; sürüm 3 @ 968a524e ŞARTLI UYGUN, `docs/denetim/2026-12-07-gd-tasarim-3.md` — üç bulgu denetmenin verdiği satırlarla işlendi, B0'a containerd sürümü ve fstab doğrulaması). Önceki: sürüm 3 (2026-12-07). Sürüm 2 @ 4b1ddf1c ŞARTLI UYGUN (`docs/denetim/2026-12-06-gd-tasarim-2.md`, 5 bulgu);
 TL üçüncü tur sorusuna (ADR-102 madde 5) "Daralt (Önerilen)" dedi. S0 2026-12-07'de koşuldu: tek dal (fstab, Docker
 containerd deposu); kullanılmayan dallar silindi, beş bulgu işlendi (§ "Şart → madde (sürüm 2 kaydı)"). TL onayı ve
 denetmen tasarım kapısı (3. tur) bekliyor.** Sürüm 1 TL kararları geçerli (K1 "Evet, aynı pencerede (Önerilen)", K3
@@ -235,7 +235,7 @@ echo "== mount birimi (beklenen: fstab kaynaklı)"
 systemctl show -p FragmentPath,SourcePath,What data-models.mount
 [[ $(systemctl show -p SourcePath --value data-models.mount) == /etc/fstab ]] || d "data-models.mount fstab'dan değil"
 [[ $(systemctl show -p FragmentPath --value data-models.mount) == /run/systemd/generator/data-models.mount ]] || d "data-models.mount elle yazılmış birim"
-if ls /etc/systemd/system/*.mount >/dev/null 2>&1; then d "/etc/systemd/system altında mount birimi var"; fi
+for u in data.mount data-models.mount; do [[ ! -e /etc/systemd/system/$u ]] || d "/etc/systemd/system/$u var (fstab birimini gölgeler)"; done
 [[ $(grep -cE '^[^#][^[:space:]]*[[:space:]]+/data/models[[:space:]]' /etc/fstab) == 1 ]] || d "fstab'da tek /data/models satırı yok"
 echo "== sdb kimliği (kayıt için)"
 lsblk -d -o NAME,SIZE,TYPE,MODEL,WWN,SERIAL,ROTA
@@ -252,6 +252,8 @@ if sudo pvs --noheadings -o pv_name | grep -q sdb; then d "sdb LVM'de"; fi
 [[ -z $(lsblk -no MOUNTPOINT $DISK | tr -d '[:space:]') ]] || d "sdb bağlı"
 echo "== araçlar ve Docker ayarı"
 mount --version | head -1
+containerd --version
+sudo findmnt --verify || d "bugünkü fstab doğrulanmıyor"
 [[ -f /etc/containerd/config.toml ]] || d "/etc/containerd/config.toml yok"
 if sudo grep -qE '^\s*root\s*=' /etc/containerd/config.toml; then d "containerd root zaten ayarlı"; fi
 sudo python3 -c 'import json,sys; d=json.load(open("/etc/docker/daemon.json")); print("daemon.json:", sorted(d)); sys.exit("data-root" in d)' || d "data-root zaten ayarlı"
@@ -323,6 +325,8 @@ canlı Docker'da olağan; son fark B4'te.
 
 ```bash
 ( set -eu; d() { echo "DUR: $*"; exit 1; }; source ~/gd-geri.txt; : "${STAMP:?}"; sudo -v; cd ~/hisar/infra
+DEV=$(sudo blkid -L hisar-data)
+[[ $(findmnt -no SOURCE /mnt/gd-yeni) == "$DEV" ]] || d "/mnt/gd-yeni bağlı değil: sudo mount \"\$(sudo blkid -L hisar-data)\" /mnt/gd-yeni, sonra bu blok"
 docker image ls -q | sort -u | wc -l > ~/gd-imaj-sayisi.txt
 docker volume ls -q | sort > ~/gd-birimler.txt
 echo "imaj: $(cat ~/gd-imaj-sayisi.txt)"; cat ~/gd-birimler.txt
@@ -335,6 +339,8 @@ echo "B3 TAMAM" ) 2>&1 | tee -a ~/gd.log
 
 ```bash
 ( set -eu; d() { echo "DUR: $*"; exit 1; }; source ~/gd-geri.txt; : "${STAMP:?}"; sudo -v; cd ~
+DEV=$(sudo blkid -L hisar-data)
+[[ $(findmnt -no SOURCE /mnt/gd-yeni) == "$DEV" ]] || d "/mnt/gd-yeni bağlı değil: sudo mount \"\$(sudo blkid -L hisar-data)\" /mnt/gd-yeni, sonra bu blok"
 sudo systemctl stop docker.socket docker.service containerd
 if systemctl is-active --quiet docker containerd; then d "Docker / containerd durmadı"; fi
 MODELS=$(for x in /*/; do if [[ -f "$x/config.json" ]]; then echo "${x%/}"; fi; done)
@@ -407,7 +413,7 @@ PY
 sudo dockerd --validate --config-file $J
 sudo cp -a $C $C.gd-$STAMP
 sudo sed -i '1i root = "/data/containerd"' $C
-[[ $(sudo containerd config dump | sed -n 's/^root = "\(.*\)"$/\1/p') == /data/containerd ]] || d "containerd root okunmadı"
+sudo containerd config dump | grep -qE "^root = [\"']/data/containerd[\"']\$" || d "containerd root okunmadı"
 sudo mkdir -p /etc/systemd/system/docker.service.d /etc/systemd/system/containerd.service.d
 printf '[Unit]\nRequiresMountsFor=/data /data/models\n' | sudo tee /etc/systemd/system/docker.service.d/gd-data.conf
 printf '[Unit]\nRequiresMountsFor=/data\n' | sudo tee /etc/systemd/system/containerd.service.d/gd-data.conf
@@ -462,7 +468,7 @@ for s in $($M ps --format '{{.Service}}'); do
   for o in ro nodev nosuid noexec; do [[ ,$out, == *,$o,* ]] || no "2 $s: /models $o yok ($out)"; done
 done
 [[ $(docker info --format '{{.DockerRootDir}}') == /data/docker ]] && ok "3 Docker /data/docker" || no "3 Docker kökü"
-[[ $(sudo containerd config dump | sed -n 's/^root = "\(.*\)"$/\1/p') == /data/containerd ]] && ok "3 containerd /data/containerd" || no "3 containerd kökü"
+sudo containerd config dump | grep -qE "^root = [\"']/data/containerd[\"']\$" && ok "3 containerd /data/containerd" || no "3 containerd kökü"
 make gpu-ps
 make gpu-smoke && ok "4 gpu-smoke" || no "4 gpu-smoke"
 sudo findmnt --verify && ok "5 fstab doğrulaması" || no "5 fstab doğrulaması"
