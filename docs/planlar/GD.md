@@ -314,7 +314,7 @@ for p in docker containerd; do
   sudo rsync -aHAX --numeric-ids --sparse -x --info=progress2 /var/lib/$p/ /mnt/gd-yeni/$p/ || rc=$?
   [[ $rc == 0 || $rc == 24 ]] || d "$p kopyası çıkış $rc"
 done
-du -sh /mnt/gd-yeni/models/* /mnt/gd-yeni/docker /mnt/gd-yeni/containerd
+sudo du -sh /mnt/gd-yeni/models/* /mnt/gd-yeni/docker /mnt/gd-yeni/containerd
 echo "B2 TAMAM" ) 2>&1 | tee -a ~/gd.log
 ```
 
