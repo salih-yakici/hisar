@@ -54,8 +54,6 @@ services:
     - '{"cpu_offload": false}'
     - --default-chat-template-kwargs
     - '{"enable_thinking": false}'
-    - --override-generation-config
-    - '{"top_p": 0.8, "top_k": 20, "presence_penalty": 1.5}'
     - --gpu-memory-utilization
     - '0.71'
     deploy:
