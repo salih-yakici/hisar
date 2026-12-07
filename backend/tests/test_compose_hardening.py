@@ -387,3 +387,13 @@ def test_langsmith_tracing_is_off_in_backend_services(name):
     """DZ4 adım 11 (S9): LangChain bulut izlemesi tek yerde (`x-backend-env`) ve backend imajlı her serviste kapalı."""
     env = SERVICES[name]["environment"]
     assert env["LANGSMITH_TRACING"] == "false" and env["LANGCHAIN_TRACING_V2"] == "false"
+
+
+def test_gpu_compose_mounts_only_the_model_folder():
+    """GD TN2: üretilen GPU dosyasının bütünü (araçlar dahil) yalnızca model klasörünü bağlar — vllm-* salt okunur,
+    model-tools yazar, öteki servislerde bağlama yok; kök ya da başka host yolu konteynere girmez."""
+    assert "model-tools" in GPU_MODELS and any(n.startswith("vllm-") for n in GPU_MODELS)
+    for name, svc in GPU_MODELS.items():
+        want = ["/data/models:/models:ro"] if name.startswith("vllm-") else None
+        want = ["/data/models:/models"] if name == "model-tools" else want
+        assert svc.get("volumes") == want, f"{name}: {svc.get('volumes')}"
