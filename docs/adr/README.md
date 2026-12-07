@@ -1088,6 +1088,17 @@ zaman silinmelidir.
 **Geri dönüş koşulu.** İK setinde başarı yerel 14B'nin (37/40) altında kalırsa ya da p95 ilk token > 2 sn ise
 Qwen3.6-35B-A3B'ye (ya da yeni bir Qwen sürümüne) geçilir; değişen yalnızca `models.toml` (+ `make models`, `make models-sync`).
 
+**Ek (MAY, 2026-12-07): model başına örnekleme parametreleri ve ekranda ad.** Sohbet modeli `models.toml`'da
+`[…models."<anahtar>".sampling]` alt tablosuyla asistanda ayarlanabilen parametreleri, aralığını ve önerisini
+(modelin `generation_config.json`'ı ya da model kartı) bildirir; adlar sözleşmedeki kapalı listeden
+(`SamplingName`). Asistan değeri sürümünde `definition.sampling` olarak saklar; boş alan gönderilmez (vLLM
+`generation_config`). Asistan modeli rolle tutmayı sürdürür (H18 K1); ekranda yalnızca modelin adı görünür.
+Model ya da rolün modeli değişince yeni şemada olmayan değer gönderilmez. Reddedilenler: asistanın modeli adla
+tutması (beklemeye alınan modelde bütün asistanlar durur); serbest parametre adı (denetim alanlarını ezebilir);
+önerinin her istekte gönderilmesi (bütün asistanların davranışı değişir, K2). Geri dönüş: tablolar silinirse
+Gelişmiş bölüm boşalır, kayıtlı değerler gönderilmez. Plan `docs/planlar/MAY.md`, kayıt
+`docs/denetim/2026-12-06-may-tasarim.md`.
+
 ---
 
 ## ADR-027 — Keycloak giriş ve e-posta teması: keycloak.v2 üstüne marka, kayıt Keycloak'ta kalır
