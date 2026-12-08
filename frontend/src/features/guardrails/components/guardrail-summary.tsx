@@ -10,7 +10,7 @@ import { SidePanel, SidePanelDescription, SidePanelHeader, SidePanelTitle } from
 import { useGuardrails } from "../hooks/use-guardrails"
 import { GuardrailsPanel } from "./guardrails-panel"
 
-/** Asistan formunun "Koruma" adımı: kurum kuralları tüm asistanlarda geçerli, burada özet. "Yönet" sağdan panel açar:
+/** Asistan formu › Davranış › Kişisel veri koruması: kurum kuralları tüm asistanlarda geçerli, burada özet. "Yönet" sağdan panel açar:
  * sayfadan çıkılmaz, sihirbazdaki yazılanlar kaybolmaz. */
 export function GuardrailSummary({ canManage = false }: { canManage?: boolean }) {
   const q = useGuardrails()

@@ -1,5 +1,5 @@
-/** Sihirbaz adımları: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş) ve koruma
- * bilgisi. */
+/** Sihirbaz adımı: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş; sonda kişisel veri
+ * koruması özeti). */
 import type { ReactNode } from "react"
 import { useWatch } from "react-hook-form"
 import type { FieldErrors } from "react-hook-form"
@@ -39,7 +39,17 @@ function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValue
   return undefined
 }
 
-export function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
+export function StepBehavior({
+  form,
+  templates,
+  guard,
+}: {
+  form: Form
+  templates: Template[]
+  /** Kişisel veri koruması bölümünün içeriği (kurum koruma kuralları özeti); rota katmanı verir — özellikler birbirini
+   * import etmez */
+  guard?: ReactNode
+}) {
   const { errors } = form.formState
   const model = useWatch({ control: form.control, name: "model" })
   const slug = useWatch({ control: form.control, name: "template_slug" })
@@ -137,19 +147,21 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
       >
         <BehaviorAdvanced form={form} />
       </CapabilitySection>
-    </>
-  )
-}
-export function StepGuard({ guard }: { guard?: ReactNode }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      <StepHead title={t("Koruma")} body={t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")} />
-      {guard ?? (
-        <p className="text-sm text-muted-foreground">
-          {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
-        </p>
-      )}
+      <section aria-labelledby="behavior-guard-title" className="flex flex-col gap-3 border-t pt-5">
+        <div className="flex flex-col gap-1">
+          <h3 id="behavior-guard-title" className="text-base font-semibold">
+            {t("Kişisel veri koruması")}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t("Kişisel verilerin modele ulaşmadan maskelenmesi (KVKK).")}
+          </p>
+        </div>
+        {guard ?? (
+          <p className="text-sm text-muted-foreground">
+            {t("Koruma kuralları kurum genelinde, Koruma kuralları ekranından yönetilir.")}
+          </p>
+        )}
+      </section>
     </>
   )
 }

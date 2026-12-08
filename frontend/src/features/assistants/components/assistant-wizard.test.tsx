@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { me, renderRoute, stubApi } from "@/test/app-router"
+import { PENDING, me, renderRoute, stubApi } from "@/test/app-router"
 
 const ADMIN = me(["studio.assistants.manage"])
 
@@ -38,5 +38,22 @@ describe("sihirbaz › Değerlendir adımı (SAS)", () => {
     await user.click(screen.getByRole("button", { name: /İleri/ }))
     expect(await screen.findByRole("heading", { name: "Dene ve yayınla" })).toBeInTheDocument()
     expect(router.state.location.search).toMatchObject({ step: "try" })
+  })
+})
+
+describe("sihirbaz › Koruma adımı yok (SAS)", () => {
+  it("eski ?step=guard ilk adımı açar; koruma özeti Davranış'ın sonunda", async () => {
+    stubApi({ "/catalog/assistants": [] })
+    await renderRoute("/assistants/new?from=blank&step=guard", ADMIN)
+    expect(await screen.findByRole("heading", { name: "Temel bilgiler" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Koruma/ })).toBeNull()
+  })
+
+  it("Davranış adımının sonunda Kişisel veri koruması bölümü ve guard yuvası", async () => {
+    stubApi({ "/catalog/assistants": [], "/guardrails": PENDING })
+    await renderRoute("/assistants/new?from=blank&step=behavior", ADMIN)
+    const section = await screen.findByRole("region", { name: "Kişisel veri koruması" })
+    // Yuva rota katmanından (GuardrailSummary): koruma kuralları yüklenirken iskelet
+    expect(within(section).getByRole("status")).toHaveTextContent("Yükleniyor…")
   })
 })

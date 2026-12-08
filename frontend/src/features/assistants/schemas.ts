@@ -373,7 +373,6 @@ export const WIZARD_STEPS = [
       "task_memory",
     ],
   },
-  { id: "guard", label: k("Koruma"), fields: [] },
   { id: "evaluate", label: k("Değerlendir"), fields: [] },
   { id: "try", label: k("Dene ve yayınla"), fields: [] },
 ] as const satisfies readonly { id: string; label: string; fields: readonly (keyof WizardValues)[] }[]

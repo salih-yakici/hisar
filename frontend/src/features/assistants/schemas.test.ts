@@ -131,14 +131,13 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
     expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).toContain("context_keep_pct")
   })
 
-  it("adım sırası: Değerlendir, Davranış ile Dene ve yayınla arasında (SAS)", async () => {
+  it("adım sırası: Koruma adımı yok, Değerlendir Davranış ile Dene ve yayınla arasında (SAS)", async () => {
     const { WIZARD_STEPS } = await import("./schemas")
     expect(WIZARD_STEPS.map((s) => s.id)).toEqual([
       "basics",
       "knowledge",
       "capabilities",
       "behavior",
-      "guard",
       "evaluate",
       "try",
     ])

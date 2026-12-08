@@ -29,7 +29,7 @@ import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
-import { StepBehavior, StepGuard } from "./wizard/step-behavior"
+import { StepBehavior } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
@@ -56,7 +56,8 @@ type WizardProps = {
   canPublish?: boolean
   /** Başlıktaki işlemler (erişim, şablon dışa aktarma, arşiv / kalıcı silme): kademeye göre rota katmanı verir */
   actions?: ReactNode
-  /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
+  /** Davranış › Kişisel veri koruması içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini
+   * import etmez */
   guard?: ReactNode
   /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
@@ -307,8 +308,7 @@ function WizardBody({
               browserNoDomains={browserNoDomains}
             />
           )}
-          {id === "behavior" && <StepBehavior form={form} templates={templates} />}
-          {id === "guard" && <StepGuard guard={guard} />}
+          {id === "behavior" && <StepBehavior form={form} templates={templates} guard={guard} />}
           {id === "evaluate" && (
             <StepEvaluate
               assistant={assistant}
