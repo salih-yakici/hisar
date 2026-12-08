@@ -4,6 +4,7 @@ import {
   BarChart3Icon,
   BookOpenIcon,
   BotIcon,
+  BoxesIcon,
   CheckCheckIcon,
   Building2Icon,
   FlaskConicalIcon,
@@ -54,6 +55,7 @@ export interface NavItem {
     | "/voice/library"
     | "/voice/detect"
     | "/voice/batches"
+    | "/models"
     | "/api-keys"
     | "/mcp"
     | "/users"
@@ -129,6 +131,7 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: k("Entegrasyon"),
     items: [
+      { to: "/models", label: k("Modeller"), icon: BoxesIcon, perm: "platform.catalog.view" },
       { to: "/mcp", label: k("MCP"), icon: PlugIcon, perm: "connections.view" },
       { to: "/api-keys", label: k("API anahtarları"), icon: KeyRoundIcon, perm: "platform.api_keys.view" },
     ],

@@ -12,6 +12,14 @@ export interface SpeechSettings {
   normalize: boolean
 }
 
+/** Modeller'deki seslendirme örneğinin ayarları (stüdyonun varsayılanları). */
+export const defaultSpeech = (): SpeechSettings => ({
+  input: translate("Merhaba, size nasıl yardımcı olabilirim?"),
+  voice: "default",
+  speed: 1,
+  normalize: true,
+})
+
 const ADVANCED_FORMAT = "mp3"
 const DEFAULT_FORMAT = "wav"
 const AUDIO_FILE = "kayit.wav"

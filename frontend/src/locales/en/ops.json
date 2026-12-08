@@ -157,7 +157,7 @@
   "Dakikada token (kurum)": "Tokens per minute (organization)",
   "Dakikada istek (kurum)": "Requests per minute (organization)",
   "Dakikada asistan çağrısı (portal)": "Agent calls per minute (portal)",
-  "Dakikada arama": "Searches per minute",
+  "Dakikada arama (kurum geneli; portal ve API birlikte)": "Searches per minute (organization-wide; portal and API together)",
   "Saatte yükleme": "Uploads per hour",
   "Günde değerlendirme": "Evaluations per day",
   "Toplam parça": "Total chunks",

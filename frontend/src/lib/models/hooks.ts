@@ -4,6 +4,9 @@ import { useTranslation } from "react-i18next"
 import { modelsQueryOptions, availableModelsQueryOptions } from "@/lib/models/api"
 import type { components } from "@/lib/api-types.gen"
 import type { ModelRole, AvailableModel } from "@/lib/models/api"
+import { apiServices } from "@/lib/models/services"
+import { PUBLIC_API_URL } from "@/lib/config"
+import { tenantQueryOptions } from "@/lib/tenant-limits/api"
 
 /** Yüklenene kadar ad yok (yanlış ad göstermek yerine boş): çağıran rol etiketini gösterir. */
 export function useModelNames(): Partial<Record<ModelRole, string>> {
@@ -29,5 +32,22 @@ export function useModelLabel(): (role: AssistantModel) => string {
   return (role) => {
     if (!data) return isError ? t("Kullanılamayan model") : ""
     return data.find((m) => m.role === role)?.name ?? t("Kullanılamayan model")
+  }
+}
+
+/** Hizmet kataloğu (MH): üç sorgu birlikte. Sınırlar kurum kısıtlarından okunur, varsayılana düşmez: kurum sorgusu
+ * beklerken yükleniyor, hatadaysa hata (şart 3). "Tekrar dene" üçünü de yeniden ister. */
+export function useApiServices() {
+  const playground = useQuery(modelsQueryOptions)
+  const available = useQuery(availableModelsQueryOptions)
+  const tenant = useQuery(tenantQueryOptions)
+  const queries = [playground, available, tenant]
+  const retry = () => queries.forEach((q) => void q.refetch())
+  const error = queries.find((q) => q.isError)?.error
+  if (error) return { status: "error" as const, error, retry }
+  if (!playground.data || !available.data || !tenant.data) return { status: "pending" as const }
+  return {
+    status: "success" as const,
+    services: apiServices(playground.data, available.data, tenant.data.limits, PUBLIC_API_URL),
   }
 }

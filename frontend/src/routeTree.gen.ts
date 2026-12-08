@@ -23,6 +23,7 @@ import { Route as AppApprovalsRouteImport } from './routes/_app/approvals'
 import { Route as AppChatRouteImport } from './routes/_app/chat'
 import { Route as AppGuardrailsRouteImport } from './routes/_app/guardrails'
 import { Route as AppMcpRouteImport } from './routes/_app/mcp'
+import { Route as AppModelsRouteImport } from './routes/_app/models'
 import { Route as AppPlaygroundRouteImport } from './routes/_app/playground'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppSsoRouteImport } from './routes/_app/sso'
@@ -137,6 +138,11 @@ const AppGuardrailsRoute = AppGuardrailsRouteImport.update({
 const AppMcpRoute = AppMcpRouteImport.update({
   id: '/mcp',
   path: '/mcp',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppModelsRoute = AppModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPlaygroundRoute = AppPlaygroundRouteImport.update({
@@ -387,6 +393,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof AppChatRoute
   '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
+  '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
@@ -446,6 +453,7 @@ export interface FileRoutesByTo {
   '/chat': typeof AppChatRoute
   '/guardrails': typeof AppGuardrailsRoute
   '/mcp': typeof AppMcpRoute
+  '/models': typeof AppModelsRoute
   '/playground': typeof AppPlaygroundRoute
   '/settings': typeof AppSettingsRoute
   '/sso': typeof AppSsoRoute
@@ -509,6 +517,7 @@ export interface FileRoutesById {
   '/_app/chat': typeof AppChatRoute
   '/_app/guardrails': typeof AppGuardrailsRoute
   '/_app/mcp': typeof AppMcpRoute
+  '/_app/models': typeof AppModelsRoute
   '/_app/playground': typeof AppPlaygroundRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/sso': typeof AppSsoRoute
@@ -573,6 +582,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/guardrails'
     | '/mcp'
+    | '/models'
     | '/playground'
     | '/settings'
     | '/sso'
@@ -632,6 +642,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/guardrails'
     | '/mcp'
+    | '/models'
     | '/playground'
     | '/settings'
     | '/sso'
@@ -694,6 +705,7 @@ export interface FileRouteTypes {
     | '/_app/chat'
     | '/_app/guardrails'
     | '/_app/mcp'
+    | '/_app/models'
     | '/_app/playground'
     | '/_app/settings'
     | '/_app/sso'
@@ -851,6 +863,13 @@ declare module '@tanstack/react-router' {
       path: '/mcp'
       fullPath: '/mcp'
       preLoaderRoute: typeof AppMcpRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/models': {
+      id: '/_app/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof AppModelsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/playground': {
@@ -1186,6 +1205,7 @@ interface AppRouteChildren {
   AppChatRoute: typeof AppChatRoute
   AppGuardrailsRoute: typeof AppGuardrailsRoute
   AppMcpRoute: typeof AppMcpRoute
+  AppModelsRoute: typeof AppModelsRoute
   AppPlaygroundRoute: typeof AppPlaygroundRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppSsoRoute: typeof AppSsoRoute
@@ -1226,6 +1246,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppChatRoute: AppChatRoute,
   AppGuardrailsRoute: AppGuardrailsRoute,
   AppMcpRoute: AppMcpRoute,
+  AppModelsRoute: AppModelsRoute,
   AppPlaygroundRoute: AppPlaygroundRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppSsoRoute: AppSsoRoute,

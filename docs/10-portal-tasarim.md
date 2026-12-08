@@ -224,6 +224,25 @@ kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 Yanında başlangıç kılavuzu: `base_url`, örnek curl, örnek Python/TS kodu,
 model kataloğu (modelin adı ve kullanımı; rol adı görünmez) ve limitler.
 
+### Modeller (MH)
+Entegrasyon menüsünde, API anahtarlarının önünde; izin `platform.catalog.view` (sahip, yönetici, üye). Kurumda açık
+her model ve hizmet için bir kart: sohbet, vektör gömme, ses tanıma, seslendirme, asistan, bilgi tabanı araması
+(yerel katalogda ses kartları yok). Kartta başlık, tür rozeti, sunucudan gelen gerçek ad (mono; rol adı görünmez), tek
+satır kullanım ve özellik çipleri (sohbette "Bağlam: … token", gömmede vektör boyu). Üstte `base_url`.
+
+Karta tıklanınca ayrıntı sağdan panelde açılır, adres `?model=<hizmet>` (paylaşılabilir; geçersiz değer düşer, panel
+kapanınca parametre kalkar). Panel sırası: başlık ve rozet, gerçek ad (kopyala), ne işe yarar, Sınırlar, Parametreler,
+Örnek (curl · Python · TypeScript; sohbet, gömme, ses tanıma ve seslendirmede "Gelişmiş parametrelerle"), anahtar notu
+(`FABREON_API_KEY`; anahtarları görebilene API anahtarları bağlantısı).
+- Sınırlar kurumun kısıtlarından: sohbette "Girdi" (kurumun istek başına girdisi ile model bağlamından küçük olanı) ve
+  "Çıktı"; model kullanan her kartta kurum geneli hız sınırı (dakikada istek, dakikada token) ve "kurumun bütün
+  anahtarları birlikte" notu; ses kartlarında dosya boyutu / metin uzunluğu; bilgi tabanında arama, doküman boyutu,
+  yükleme. Bilgi tabanında yeniden sıralama modeli "Sıralama" satırında (doğrudan çağrılmaz).
+- Parametreler: sohbette modelin şemasından ad, açıklama, aralık ve önerilen değer; seste yalnızca ad ve açıklama.
+- Örnekler tek kaynaktan (`lib/api-examples`), hizmet kataloğu `lib/models/services.ts`.
+- Dört durum: model listeleri ve kurum ayarları birlikte beklenir (iskelet); biri hata verirse hata + "Tekrar dene"
+  (üçünü de yeniden ister); model yoksa "Kurumunda açık model yok; operatör açınca burada görünür."
+
 ### Koleksiyonlar
 Kart görünümü: ad, doküman sayısı, toplam boyut, erişim grupları, son güncelleme.
 

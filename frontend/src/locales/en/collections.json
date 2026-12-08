@@ -143,5 +143,6 @@
   "{{count}} doküman hâlâ işleniyor; işlem bitmeden arşivlenmez ve silinmez._other": "{{count}} documents are still processing; the collection can't be archived or deleted until they finish.",
   "Arşivdeki koleksiyon aramada, asistanlarda, sohbette ve API'de kullanılmaz; dokümanları silinmez. İstediğinde arşivden çıkarabilirsin.": "An archived collection isn't used in search, agents, chat or the API; its documents aren't deleted. You can unarchive it anytime.",
   "“{{name}}” arşivden çıkarıldı; aramada ve asistanlarda yeniden kullanılır.": "“{{name}}” unarchived; it's used in search and agents again.",
-  "Geri alınamaz. Dokümanlar, Silinenler'dekiler, arama dizini ve ham dosyalar silinir; bağlı asistanlardan çıkar. Denetim kaydı kalır.": "This can't be undone. Documents, deleted items, the search index and raw files are deleted; it's removed from linked agents. The audit log remains."
+  "Geri alınamaz. Dokümanlar, Silinenler'dekiler, arama dizini ve ham dosyalar silinir; bağlı asistanlardan çıkar. Denetim kaydı kalır.": "This can't be undone. Documents, deleted items, the search index and raw files are deleted; it's removed from linked agents. The audit log remains.",
+  "Arama başarısız": "Search failed"
 }

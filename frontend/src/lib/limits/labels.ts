@@ -36,7 +36,7 @@ const LIMIT_LABELS = {
   team_tpm: { label: k("Dakikada token (kurum)"), unit: "tokens" },
   team_rpm: { label: k("Dakikada istek (kurum)"), unit: "count" },
   agent_calls_per_minute: { label: k("Dakikada asistan çağrısı (portal)"), unit: "per_minute" },
-  search_per_minute: { label: k("Dakikada arama"), unit: "per_minute" },
+  search_per_minute: { label: k("Dakikada arama (kurum geneli; portal ve API birlikte)"), unit: "per_minute" },
   upload_per_hour: { label: k("Saatte yükleme"), unit: "per_hour" },
   eval_runs_per_day: { label: k("Günde değerlendirme"), unit: "count" },
   collections_per_tenant: { label: k("Koleksiyon"), unit: "count" },
@@ -132,7 +132,7 @@ const LIMIT_LABELS = {
   task_memory_items: { label: k("Görev belleği: en çok kayıt"), unit: "count" },
 } as const
 
-type LimitKey = keyof typeof LIMIT_LABELS
+export type LimitKey = keyof typeof LIMIT_LABELS
 
 const isLimitKey = (key: string): key is LimitKey => key in LIMIT_LABELS
 
@@ -181,11 +181,13 @@ export function formatLimit(key: string, value: number): string {
   }
 }
 
-/** Kurum ayarlarındaki kısıt satırları: yalnızca müşteriye açık ve yanıtta olanlar. */
-export function customerLimits(limits: Record<string, number>) {
-  return CUSTOMER_LIMITS.filter((key) => key in limits).map((key) => ({
-    key,
-    label: LIMIT_LABELS[key].label,
-    value: formatLimit(key, limits[key]),
-  }))
+/** Kısıt satırları: yalnızca istenen (varsayılan: kurum ayarlarında müşteriye açık olanlar) ve yanıtta olanlar. */
+export function customerLimits(limits: Record<string, number>, keys: readonly LimitKey[] = CUSTOMER_LIMITS) {
+  return keys
+    .filter((key) => key in limits)
+    .map((key) => ({
+      key,
+      label: LIMIT_LABELS[key].label,
+      value: formatLimit(key, limits[key]),
+    }))
 }

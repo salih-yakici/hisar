@@ -21,6 +21,23 @@ describe("kısıt etiketi ve biçimi", () => {
     expect(rows.map((r) => r.key)).toEqual(["request_output_tokens"])
   })
 
+  it("arama sınırının etiketi kapsamını söyler (MH S5)", () => {
+    expect(limitLabel("search_per_minute")).toBe("Dakikada arama (kurum geneli; portal ve API birlikte)")
+  })
+
+  it("customerLimits: anahtar listesi verilmezse kurum ayarlarındaki satırlar, verilirse yalnızca onlar (MH)", () => {
+    const limits = { request_output_tokens: 8000, team_rpm: 600, search_per_minute: 60, agent_calls_per_minute: 30 }
+    expect(customerLimits(limits).map((r) => r.key)).toEqual([
+      "request_output_tokens",
+      "agent_calls_per_minute",
+      "search_per_minute",
+    ])
+    expect(customerLimits(limits, ["team_rpm"])).toEqual([
+      { key: "team_rpm", label: "Dakikada istek (kurum)", value: "600" },
+    ])
+    expect(customerLimits(limits, ["team_tpm"])).toEqual([])
+  })
+
   // DZ4 adım 6d kısıtları ve tarayıcı sonucu (teslim şartı 5)
   it("araç sonucu ve bütçe kısıtlarının panel adı ve birimi var", () => {
     for (const key of [

@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest"
 
-import { speechExample, transcriptionExample } from "./audio"
+import { defaultSpeech, speechExample, transcriptionExample } from "./audio"
 import type { Snippets } from "./snippet"
 
 const base = "https://api.ornek.com/v1"
 const TTS = "hisar-voxcpm2"
-const DEFAULTS = { input: "Merhaba", voice: "default", speed: 1, normalize: true }
 const STT = "hisar-whisper-large-v3-turbo"
 
 function expectSafe(ex: Snippets, model: string) {
@@ -37,7 +36,7 @@ describe("speechExample", () => {
   })
 
   it("gerçek model adı her dilde; TypeScript dosyaya yazar", () => {
-    const ex = speechExample(base, TTS, DEFAULTS)
+    const ex = speechExample(base, TTS, defaultSpeech())
     expect(JSON.parse(ex.curl.slice(ex.curl.indexOf("-d '") + 4, ex.curl.lastIndexOf("'"))).model).toBe(TTS)
     expect(ex.python).toContain(`model="${TTS}"`)
     expect(ex.typescript).toContain(`model: "${TTS}"`)
@@ -45,7 +44,7 @@ describe("speechExample", () => {
   })
 
   it("gelişmiş hâl: biçim, hız, üslup ve Türkçe okunuş açıkça; normalize Python'da extra_body'de", () => {
-    const ex = speechExample(base, TTS, DEFAULTS, true)
+    const ex = speechExample(base, TTS, defaultSpeech(), true)
     for (const field of ["response_format", "speed", "instructions", "normalize"]) {
       for (const code of Object.values(ex)) expect(code).toContain(field)
     }

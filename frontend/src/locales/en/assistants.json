@@ -636,5 +636,8 @@
   "v{{version}}": "v{{version}}",
   "OpenAI dışı parametreler": "Non-OpenAI parameters",
   "OpenAI dışı parametreler; sunucu kabul eder": "Non-OpenAI parameters; the server accepts them",
-  "Gelişmiş parametrelerle": "With advanced parameters"
+  "Gelişmiş parametrelerle": "With advanced parameters",
+  "Yıllık izin 14 gündür.": "Annual leave is 14 days.",
+  "Mesai 09.00'da başlar.": "Working hours start at 09:00.",
+  "Uzaktan çalışma haftada iki gündür.": "Remote work is two days a week."
 }

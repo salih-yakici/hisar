@@ -118,6 +118,7 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 | **Analitik** | Kullanım | Aktivite ısı haritası (5 ton yeşil-mavi), modele göre yığın sütun, tablo, CSV |
 | **Çok adımlı form** | Asistan oluştur/düzenle | Üstte numaralı adımlar (tamam ✓, etkin dolu daire), sağda canlı özet/test |
 | **Playground** | Asistan deneme | Üstte asistan çubuğu, solda sohbet, sağda çalışma paneli; ayarlar çekmecede, "Kodu al" |
+| **Model kataloğu** | Modeller | kart ızgarası (ad, tür rozeti, gerçek ad mono, tek satır kullanım), ayrıntı sağdan panelde (sınırlar, parametreler, örnek) |
 
 ## Kart görseli
 
