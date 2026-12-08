@@ -1,26 +1,20 @@
-import { useModelLabel } from "@/lib/models/hooks"
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { AudioLinesIcon, BarChart3Icon, CheckIcon, LockIcon, TriangleAlertIcon } from "lucide-react"
+import { AudioLinesIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import { EmptyState } from "@/components/shared/empty-state"
 import { ErrorState } from "@/components/shared/error-state"
 import { GridToolbar, matches } from "@/components/shared/grid-toolbar"
 import { LoadingSkeleton } from "@/components/shared/loading-skeleton"
-import { AssistantArt } from "@/components/shared/assistant-art"
-import { AssistantAvatar } from "@/components/shared/assistant-avatar"
-import { GlassBadge, STRETCHED_LINK, VisualCard } from "@/components/shared/visual-card"
 import { Button } from "@/components/ui/button"
-import { compareText, formatDate } from "@/lib/format"
+import { compareText } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { useAssistants, useCollectionChoices, useDependencyIssues } from "../hooks/use-assistants"
 import { type Assistant, hasDefinition } from "../types"
+import { AssistantCard } from "./assistant-card"
 import { asString, useSessionState } from "@/lib/session-state"
-import { accessLabelKey } from "@/lib/access-labels"
 import { STORAGE_KEYS } from "@/lib/storage"
-
-/** Kişinin kademesi kartta (modül yöneticisi hepsini düzenler; rozet yalnızca kaynak bağlı kademede). */
 
 type SortKey = "updated" | "name"
 const SORTS = [
@@ -54,7 +48,6 @@ export function AssistantsList({
   voiceOnly?: boolean
   onVoiceOnly?: (on: boolean) => void
 }) {
-  const modelLabel = useModelLabel()
   const { t } = useTranslation()
   const assistants = useAssistants()
   const issues = useDependencyIssues(canManage)
@@ -162,113 +155,15 @@ export function AssistantsList({
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((a) => {
-            const bound = a.collection_ids.map((id) => names.get(id)).filter(Boolean)
+            const bound = a.collection_ids.map((id) => names.get(id)).filter((n): n is string => !!n)
             return (
               <li key={a.id} className="flex">
-                <VisualCard
-                  className="flex-1"
-                  seed={a.id}
-                  art={<AssistantArt seed={a.id} />}
-                  actions={
-                    a.definition.voice ? (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none flex size-8 items-center justify-center rounded-full bg-voice/85 text-on-media shadow-sm ring-2 ring-on-media/40 backdrop-blur-sm"
-                      >
-                        <AudioLinesIcon className="size-4" />
-                      </span>
-                    ) : undefined
-                  }
-                  leading={
-                    <AssistantAvatar avatar={a.avatar} seed={a.slug} name={a.name} assistantId={a.id} size="lg" />
-                  }
-                  badge={
-                    <span className="flex flex-wrap gap-1.5">
-                      {a.verified ? (
-                        <GlassBadge tone="success">
-                          <CheckIcon aria-hidden className="size-3" /> {t("Doğrulanmış şablon")}
-                        </GlassBadge>
-                      ) : (
-                        <GlassBadge>{t("Özel asistan")}</GlassBadge>
-                      )}
-                      {a.published_version == null ? (
-                        <GlassBadge tone="warning">{t("Yayınlanmadı")}</GlassBadge>
-                      ) : (
-                        <GlassBadge tone={a.has_unpublished_changes ? "warning" : "neutral"}>
-                          {a.has_unpublished_changes
-                            ? t("v{{version}} · değişiklik var", { version: a.published_version })
-                            : `v${a.published_version}`}
-                        </GlassBadge>
-                      )}
-                      {a.definition.voice && (
-                        <GlassBadge tone="voice">
-                          <AudioLinesIcon aria-hidden className="size-3" /> {t("Sesli")}
-                        </GlassBadge>
-                      )}
-                      {a.archived_at && <GlassBadge tone="warning">{t("Arşivde")}</GlassBadge>}
-                      {a.template_update != null && canManage && (
-                        <GlassBadge tone="warning">
-                          {t("Şablonda v{{version}} var", { version: a.template_update })}
-                        </GlassBadge>
-                      )}
-                      {a.allowed_groups.length > 0 && (
-                        <GlassBadge>
-                          <LockIcon aria-hidden className="size-3" />{" "}
-                          {t("{{groups}} grubuna açık", { groups: a.allowed_groups.join(", ") })}
-                        </GlassBadge>
-                      )}
-                      {!canManage && <GlassBadge>{t(accessLabelKey(a.access))}</GlassBadge>}
-                      {(warnings.get(a.id) ?? 0) > 0 && (
-                        <GlassBadge tone="warning">
-                          <TriangleAlertIcon aria-hidden className="size-3" />{" "}
-                          {t("{{count}} uyarı", { count: warnings.get(a.id) })}
-                        </GlassBadge>
-                      )}
-                    </span>
-                  }
-                  code={a.model_name}
-                  title={a.name}
-                  titleLink={(title) => (
-                    <Link to="/assistants/$assistantId" params={{ assistantId: a.id }} className={STRETCHED_LINK}>
-                      {title}
-                    </Link>
-                  )}
-                >
-                  <p className="line-clamp-2 min-h-[2lh] text-label text-muted-foreground">
-                    {a.description || t("Açıklama yok")}
-                  </p>
-                  <div className="border-t" />
-                  <dl className="grid grid-cols-2 gap-3">
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{t("Bilgi tabanı")}</dt>
-                      <dd className="font-semibold tabular-nums">
-                        {t("{{count}} koleksiyon", { count: bound.length })}
-                      </dd>
-                      <dd className="truncate text-xs text-muted-foreground">{bound.join(", ") || t("Bağlı değil")}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-muted-foreground">{t("Model")}</dt>
-                      <dd className="font-semibold">{modelLabel(a.definition.model)}</dd>
-                      <dd className="text-xs text-muted-foreground">
-                        {t("{{count}} yetenek", { count: a.definition.tools.length })}
-                      </dd>
-                    </div>
-                  </dl>
-                  <div className="mt-auto flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <span className="truncate">{a.template_name ?? t("Şablonsuz")}</span>
-                    {canManage ? (
-                      <Link
-                        to="/analytics"
-                        search={{ assistant: a.slug }}
-                        className="relative z-10 inline-flex items-center gap-1 rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                      >
-                        <BarChart3Icon aria-hidden className="size-3.5" /> {t("İstatistik")}
-                      </Link>
-                    ) : (
-                      <span className="tabular-nums">{formatDate(a.updated_at)}</span>
-                    )}
-                  </div>
-                </VisualCard>
+                <AssistantCard
+                  assistant={a}
+                  collectionNames={bound}
+                  warnings={warnings.get(a.id) ?? 0}
+                  canManage={canManage}
+                />
               </li>
             )
           })}
