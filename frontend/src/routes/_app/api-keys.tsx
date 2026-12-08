@@ -24,6 +24,8 @@ function ApiKeysPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   // Arayüz kolaylığı; yetkiyi backend denetler (owner/admin, docs/03)
   const canManage = can(me, "platform.api_keys.manage")
+  // Modeller sayfası ve anahtar penceresindeki örnekler aynı izni ister (K2)
+  const canSeeModels = can(me, "platform.catalog.view")
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("API anahtarları")} description={t("Uygulamanı platforma bağlayan anahtarlar.")} />
@@ -32,8 +34,9 @@ function ApiKeysPage() {
         openCreate={!!create}
         // Yenilemede tekrar açılmasın: parametre ilk açılışta adresten silinir
         onCreateOpened={() => navigate({ search: {}, replace: true })}
+        canSeeModels={canSeeModels}
       />
-      <Quickstart />
+      <Quickstart canSeeModels={canSeeModels} />
       {canManage && <WebhooksPanel />}
     </div>
   )
