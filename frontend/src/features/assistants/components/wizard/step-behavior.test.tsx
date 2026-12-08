@@ -32,7 +32,14 @@ function Harness({ over, turnsError }: { over: Partial<WizardValues>; turnsError
   useEffect(() => {
     if (turnsError) form.setError("max_tool_calls", { message: turnsError })
   }, [form, turnsError])
-  return <StepBehavior form={form} templates={[]} />
+  return (
+    <>
+      <button type="button" onClick={() => form.clearErrors("max_tool_calls")}>
+        hatayı temizle
+      </button>
+      <StepBehavior form={form} templates={[]} />
+    </>
+  )
 }
 
 function renderStep(over: Partial<WizardValues> = {}, turnsError?: string) {
@@ -83,9 +90,27 @@ describe("sihirbaz › Davranış: katlı bölümler (SAS)", () => {
     renderStep({}, "1 ile 64 arasında bir sayı yaz.")
     expect(await screen.findByRole("spinbutton", { name: "Araç turu sınırı" })).toBeVisible()
     expect(advanced()).toHaveAttribute("aria-expanded", "true")
-    const section = advanced().closest("section")
-    expect(section).not.toBeNull()
-    if (section) expect(within(section).getAllByText("1 ile 64 arasında bir sayı yaz.").length).toBeGreaterThan(0)
+    // Başlık altında ve alanın altında birer kez
+    expect(screen.getAllByText("1 ile 64 arasında bir sayı yaz.")).toHaveLength(2)
+    const fields = screen.getByRole("group", { name: "Gelişmiş" })
+    expect(within(fields).getByText("1 ile 64 arasında bir sayı yaz.")).toBeInTheDocument()
+  })
+
+  it("hata düzelince Gelişmiş açık kalır; hata varken başlıkla kapatılabilir", async () => {
+    const user = renderStep({}, "1 ile 64 arasında bir sayı yaz.")
+    await screen.findByRole("spinbutton", { name: "Araç turu sınırı" })
+    await user.click(screen.getByRole("button", { name: "hatayı temizle" }))
+    expect(screen.queryByText("1 ile 64 arasında bir sayı yaz.")).toBeNull()
+    expect(advanced()).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("spinbutton", { name: "Araç turu sınırı" })).toBeVisible()
+  })
+
+  it("hata varken başlığa tıklayınca kat kapanır", async () => {
+    const user = renderStep({}, "1 ile 64 arasında bir sayı yaz.")
+    await screen.findByRole("spinbutton", { name: "Araç turu sınırı" })
+    await user.click(advanced())
+    expect(advanced()).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByRole("spinbutton", { name: "Araç turu sınırı" })).toBeNull()
   })
 
   it("kod çalıştırma açık ve tur 16'dan azsa başlıkta öneri", () => {

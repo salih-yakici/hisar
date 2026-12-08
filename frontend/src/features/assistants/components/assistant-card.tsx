@@ -31,13 +31,13 @@ export function assistantStatus(a: Pick<Assistant, "archived_at" | "published_ve
 /** Kişinin kademesi bilgi satırında (modül yöneticisi hepsini düzenler; etiket yalnızca kaynak bağlı kademede). */
 export function AssistantCard({
   assistant,
-  collectionNames,
+  collectionCount,
   warnings,
   canManage,
 }: {
   assistant: Assistant
-  /** Bağlı koleksiyonların adları (listedeki koleksiyon seçeneklerinden); kartta sayısı yazar */
-  collectionNames: string[]
+  /** Bağlı koleksiyon sayısı (listedeki koleksiyon seçeneklerinde bulunanlar) */
+  collectionCount: number
   /** Bağımlılık uyarısı sayısı (yalnızca yönetici okur) */
   warnings: number
   canManage: boolean
@@ -49,7 +49,7 @@ export function AssistantCard({
   const info = [
     assistant.template_name ?? t("Şablonsuz"),
     modelLabel(assistant.definition.model),
-    t("{{count}} koleksiyon", { count: collectionNames.length }),
+    t("{{count}} koleksiyon", { count: collectionCount }),
   ]
   return (
     <article className="relative flex min-w-0 flex-1 flex-col gap-2.5 rounded-xl border bg-card p-4 shadow-xs transition-[box-shadow,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0">

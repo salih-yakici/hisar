@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { formatDate } from "@/lib/format"
 import type { Assistant } from "../types"
 import { AssistantCard, assistantStatus } from "./assistant-card"
 
@@ -45,7 +46,7 @@ function renderCard(a: Assistant, opts: { warnings?: number; canManage?: boolean
     <QueryClientProvider client={client}>
       <AssistantCard
         assistant={a}
-        collectionNames={["İK", "Bordro"]}
+        collectionCount={2}
         warnings={opts.warnings ?? 0}
         canManage={opts.canManage ?? true}
       />
@@ -119,7 +120,7 @@ describe("asistan kartı › içerik (SAS)", () => {
     document.body.innerHTML = ""
     const member = renderCard(asst({ template_update: 4, access: "view" }), { canManage: false })
     expect(within(member.card).queryByRole("link", { name: /İstatistik/ })).toBeNull()
-    expect(member.card).toHaveTextContent(/\d{4}/)
+    expect(member.card).toHaveTextContent(formatDate("2026-12-05T10:00:00Z"))
     expect(member.card).toHaveTextContent("Görür")
     expect(member.card).not.toHaveTextContent("Şablonda v4 var")
   })

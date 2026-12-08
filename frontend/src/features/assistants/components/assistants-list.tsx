@@ -155,12 +155,12 @@ export function AssistantsList({
       ) : (
         <ul className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((a) => {
-            const bound = a.collection_ids.map((id) => names.get(id)).filter((n): n is string => !!n)
+            const bound = a.collection_ids.filter((id) => !!names.get(id)).length
             return (
               <li key={a.id} className="flex min-w-0">
                 <AssistantCard
                   assistant={a}
-                  collectionNames={bound}
+                  collectionCount={bound}
                   warnings={warnings.get(a.id) ?? 0}
                   canManage={canManage}
                 />

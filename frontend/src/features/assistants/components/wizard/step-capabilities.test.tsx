@@ -1,5 +1,6 @@
 /** Yetenekler adımı (SAS): kapalı yetenek tek satır (kısa açıklama), açınca uzun açıklama ve alt ayarlar; kapalıyken
  * de görünmesi gereken notlar (kurulumda kapalı, betikli skill) görünür kalır. */
+import { useEffect } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -36,6 +37,7 @@ const LONG_CODE = /Asistan hesap ve veri işlemeyi kodla yapar/
 const SHORT_CODE = "Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar."
 
 let available = true
+let toolsError: string | undefined
 function Harness({ skills }: { skills: string[] }) {
   const base = fromAssistant({
     name: "Rapor",
@@ -43,7 +45,17 @@ function Harness({ skills }: { skills: string[] }) {
     definition: { model: "strong", system_prompt: "x", tools: [], skills },
   } as unknown as Assistant)
   const form = useForm<WizardValues>({ defaultValues: base }) as Form
-  return <StepCapabilities form={form} codeExecAvailable={available} />
+  useEffect(() => {
+    if (toolsError) form.setError("tools", { message: toolsError })
+  }, [form])
+  return (
+    <>
+      <button type="button" onClick={() => form.clearErrors("tools")}>
+        hatayı temizle
+      </button>
+      <StepCapabilities form={form} codeExecAvailable={available} />
+    </>
+  )
 }
 
 function renderStep(skills: string[] = []) {
@@ -63,6 +75,7 @@ function renderStep(skills: string[] = []) {
 afterEach(() => {
   vi.unstubAllGlobals()
   available = true
+  toolsError = undefined
 })
 
 describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
@@ -96,5 +109,18 @@ describe("sihirbaz › Yetenekler: kapalı yetenek tek satır (SAS)", () => {
     expect(screen.getByRole("switch", { name: "Kod çalıştırma (sandbox)" })).toBeDisabled()
     expect(screen.getByText(/Kod çalıştırma bu kurulumda henüz kapalı/)).toBeInTheDocument()
     expect(screen.getByText(/Seçili skill betik içeriyor \(Rapor yazımı\)/)).toBeInTheDocument()
+  })
+})
+
+describe("sihirbaz › Yetenekler: hatalı grup (SAS inceleme)", () => {
+  it("hata Araçlar'ı açar; hata düzelince açık kalır", async () => {
+    toolsError = "En çok 4 araç seçebilirsin."
+    const user = renderStep()
+    const tools = screen.getByRole("button", { name: /Araçlar/ })
+    expect(tools).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByText("En çok 4 araç seçebilirsin.")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "hatayı temizle" }))
+    expect(screen.queryByText("En çok 4 araç seçebilirsin.")).toBeNull()
+    expect(tools).toHaveAttribute("aria-expanded", "true")
   })
 })

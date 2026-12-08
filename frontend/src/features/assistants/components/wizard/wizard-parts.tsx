@@ -56,8 +56,9 @@ export function ToggleCard({
 }
 /**
  * Sihirbazda açılır kapanır bölüm (Yetenekler grupları, Davranış katları): başlıkta ad ve özet (seçili sayısı ya da
- * `summary`), tıklanınca içerik. Kapalı başlar (`defaultOpen` ilk çizimde açar); hata varsa açılır (hata başlığın
- * altında her zaman görünür).
+ * `summary`), tıklanınca içerik. Kapalı başlar (`defaultOpen` ilk çizimde açar); hata gelince açılır ve hata
+ * düzelince de açık kalır (odak gizlenen alanda kalmasın); hata varken de kullanıcı kapatabilir (hata başlığın altında
+ * her zaman görünür).
  */
 export function CapabilitySection({
   id,
@@ -82,8 +83,14 @@ export function CapabilitySection({
   children: ReactNode
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(defaultOpen)
-  const expanded = open || !!error
+  const [open, setOpen] = useState(defaultOpen || !!error)
+  // Türetilmiş durum: yeni hata katı açar (bir kez); hata kalkınca açıklık korunur
+  const [seenError, setSeenError] = useState(error)
+  if (error !== seenError) {
+    setSeenError(error)
+    if (error) setOpen(true)
+  }
+  const expanded = open
   return (
     <section className={cn("rounded-xl border bg-card", error && "border-destructive/50")}>
       <button
