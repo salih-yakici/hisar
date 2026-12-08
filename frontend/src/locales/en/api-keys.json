@@ -42,9 +42,6 @@
   "Bütçe ({{currency}})": "Budget ({{currency}})",
   "En fazla {{max}}.": "At most {{max}}.",
   "En az {{min}}.": "At least {{min}}.",
-  "Örnekler şu an yüklenemedi; Modeller sayfasına bak.": "Examples couldn't be loaded right now; see the Models page.",
-  "Ne için kullanacaksın?": "What will you use it for?",
-  "Tüm modeller": "All models",
-  "yeni sekmede açılır": "opens in a new tab",
-  "Modeller ve örnekler": "Models and examples"
+  "Modeller ve örnekler": "Models and examples",
+  "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki Başlangıç kılavuzunda.": "This key works with every service. Where to start is in the Quick start on this page."
 }

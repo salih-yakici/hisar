@@ -222,10 +222,9 @@ Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gö
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
 Yanında kısa başlangıç kılavuzu: `base_url` ve Modeller bağlantısı ("Modeller ve örnekler", `platform.catalog.view`).
-Anahtar bir kez gösterilirken altında "Ne için kullanacaksın?" seçimi (Sohbet · Asistan · Doküman arama · Vektör gömme ·
-Seslendirme · Ses tanıma; kurumda açık olanlar) ve seçilen hizmetin tek örneği; örnek anahtarı içermez,
-`FABREON_API_KEY`'den okur. "Tüm modeller" Modeller'de o kartı yeni sekmede açar (pencere kapanmaz). İzin yoksa pencere
-yalnızca anahtarı gösterir; örnekler yüklenemezse seçim yerine tek satır.
+Anahtar bir kez gösterilirken altında tek satır: "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki
+Başlangıç kılavuzunda." (bağlantı, seçim ve örnek yok; AKB). Anahtar gösterilirken Esc ve dışarı tıklama pencereyi
+kapatmaz; "Kopyaladım, kapat" kapatır.
 
 ### Modeller (MH)
 Entegrasyon menüsünde, API anahtarlarının önünde; izin `platform.catalog.view` (sahip, yönetici, üye). Kurumda açık

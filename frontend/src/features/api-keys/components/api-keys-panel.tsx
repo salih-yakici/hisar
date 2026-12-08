@@ -14,11 +14,8 @@ export function ApiKeysPanel({
   canManage,
   openCreate = false,
   onCreateOpened,
-  canSeeModels = false,
 }: {
   canManage: boolean
-  /** Anahtar penceresinde kullanım seçimi ve örnek (`platform.catalog.view`, MH) */
-  canSeeModels?: boolean
   /** Diyalog açık başlasın (onboarding bağlantısı) */
   openCreate?: boolean
   onCreateOpened?: () => void
@@ -42,7 +39,6 @@ export function ApiKeysPanel({
           open={dialog.open}
           onOpenChange={(open) => setDialog((d) => ({ ...d, open }))}
           returnFocusRef={createButtonRef}
-          canSeeModels={canSeeModels}
         />
       )}
     </>

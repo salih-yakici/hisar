@@ -21,7 +21,6 @@ import { createKeySchema, toCreateBody, type CreateKeyInput, type CreateKeyValue
 import type { ApiKeyCreated } from "../types"
 import { useCurrency } from "@/lib/currency-provider"
 import { InlineError } from "@/components/shared/inline-error"
-import { KeyUsage } from "./key-usage"
 
 const FIELDS = ["name", "max_budget", "rpm_limit"] as const
 const EMPTY: CreateKeyInput = { name: "", max_budget: "", rpm_limit: "" }
@@ -40,14 +39,11 @@ export function CreateKeyDialog({
   open,
   onOpenChange,
   returnFocusRef,
-  canSeeModels = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Kapanınca odak buraya; açan buton (boş durum) sökülmüş olabilir. */
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>
-  /** Modelleri görebilen (`platform.catalog.view`): oluşturulunca kullanım seçimi ve örnek (MH). */
-  canSeeModels?: boolean
 }) {
   const [created, setCreated] = useState<ApiKeyCreated | null>(null)
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID())
@@ -82,8 +78,6 @@ export function CreateKeyDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        // Seçim ve örnekle uzayan pencere kendi içinde kayar (anahtar üstte kalır)
-        className={created && canSeeModels ? "max-h-(--dialog-max-height) overflow-y-auto sm:max-w-2xl" : undefined}
         showCloseButton={!secretShown}
         onInteractOutside={(e) => secretShown && e.preventDefault()}
         onEscapeKeyDown={(e) => secretShown && e.preventDefault()}
@@ -94,7 +88,7 @@ export function CreateKeyDialog({
         }}
       >
         {created ? (
-          <CreatedView created={created} canSeeModels={canSeeModels} onDone={() => onOpenChange(false)} />
+          <CreatedView created={created} onDone={() => onOpenChange(false)} />
         ) : (
           <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
             <DialogHeader>
@@ -160,15 +154,7 @@ export function CreateKeyDialog({
   )
 }
 
-function CreatedView({
-  created,
-  canSeeModels,
-  onDone,
-}: {
-  created: ApiKeyCreated
-  canSeeModels: boolean
-  onDone: () => void
-}) {
+function CreatedView({ created, onDone }: { created: ApiKeyCreated; onDone: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -183,7 +169,10 @@ function CreatedView({
         </DialogDescription>
       </DialogHeader>
       {created.key && <CodeBlock code={created.key} label={t("API anahtarı")} />}
-      {canSeeModels && <KeyUsage />}
+      {/* Anahtar her hizmette çalışır; nereden başlanacağı sayfadaki kılavuzda (AKB, K2: bağlantı yok) */}
+      <p className="text-label">
+        {t("Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki Başlangıç kılavuzunda.")}
+      </p>
       <DialogFooter>
         <Button onClick={onDone}>{created.key ? t("Kopyaladım, kapat") : t("Tamam")}</Button>
       </DialogFooter>
