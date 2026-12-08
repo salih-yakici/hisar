@@ -100,6 +100,12 @@ GET    /spend/logs?start_date=&end_date=
 
 `metadata.tenant_id` zorunlu — kullanım raporunu kiracı bazında çıkarmanın tek yolu.
 
+Üretilen anahtar 256 bit: `sk-` + 43 karakter (`LENGTH_OF_LITELLM_GENERATED_KEY=32`, `infra/compose.yml` litellm; LiteLLM
+varsayılanı 16 bayt, 25 karakter). Geçidin anahtar döndürme ucu (`/key/regenerate`) da aynı uzunluğu kullanır. Eski
+(25 karakterlik) anahtarlar geçerli kalır: geçit anahtarı özetle doğrular. Geçit sürümü yükseltilince konteynerde
+`grep -n LENGTH_OF_LITELLM_GENERATED_KEY /app/.venv/lib/python3.13/site-packages/litellm/constants.py` ile ayarın
+adı yeniden doğrulanır.
+
 ## Fiyat ve kota modeli (ADR-030)
 
 **Fiyat.** Liste fiyatı `models.toml`'da model başına (`price_in` / `price_out`, 1M token, `[pricing].currency`);

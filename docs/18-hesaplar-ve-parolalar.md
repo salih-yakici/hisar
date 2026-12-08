@@ -329,7 +329,7 @@ Langfuse'un ayrı Redis'i: `LANGFUSE_REDIS_PASSWORD`.
 |---|---|---|---|
 | Ana anahtar `LITELLM_MASTER_KEY` | `.env` (LiteLLM) → kasa | yalnızca litellm-admin (portalın yönetim geçidi), ops-api ve operatör komutları; portal-api'de YOK (SG F1.8) | her şeyi yapar; agent/rag/ingest servislerinde **yok** (test denetler) |
 | Kurum takımı | LiteLLM DB | — | kurum başına bütçe, kota; askıya almada bütün anahtarlar kapanır |
-| Müşteri API anahtarı (`sk-…`) | LiteLLM DB | müşterinin uygulaması | portalda **bir kez** gösterilir |
+| Müşteri API anahtarı (`sk-…`) | LiteLLM DB | müşterinin uygulaması | portalda **bir kez** gösterilir; yeni anahtar 256 bit (`sk-` + 43 karakter, `LENGTH_OF_LITELLM_GENERATED_KEY=32`, AKS), eski 25 karakterlik anahtarlar geçerli |
 | Sohbet / gömülü pencere anahtarları | LiteLLM DB | portal | kısa ömürlü, otomatik |
 | Sistem indeksleme anahtarı `SYSTEM_INGEST_KEY` | `.env` | ingest-worker, rag-service | yalnızca gömme modeli; `make ingest-key` bir kez basar, `.env`'e yazılır |
 
