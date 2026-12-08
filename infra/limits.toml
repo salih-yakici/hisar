@@ -140,7 +140,7 @@ upload_per_hour = 20                 # kurumun saatte yükleyebileceği doküman
 # Değişince: make limits-sync (kurum değeri: make limit-set … → otomatik)
 team_tpm = 2000000                   # kurumun model geçidinde dakikada token (bütün anahtarlar); 0 = sınırsız; önerilen 10 kişi × ağır ajan koşusu
 team_rpm = 2000                      # kurumun model geçidinde dakikada istek (bütün anahtarlar); 0 = sınırsız
-search_per_minute = 60               # RAG API'sinde dakikada arama (anahtar başına)
+search_per_minute = 60               # dakikada arama (kurum başına; portal araması ve RAG API'si aynı kova)
 agent_calls_per_minute = 30          # kişinin dakikada başlatabileceği asistan koşusu
 key_create_per_day = 10              # kurumun günde oluşturabileceği API anahtarı
 keys_per_tenant = 50                 # security Y2: toplam anahtar (listeleme + anında askıya alma)
