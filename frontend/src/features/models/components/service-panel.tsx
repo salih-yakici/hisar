@@ -123,7 +123,7 @@ function ServiceDetail({ service, canSeeKeys }: { service: ApiService; canSeeKey
           </h3>
           <ApiExampleTabs
             examples={model.example(advanced)}
-            advanced={service.advanced ? { checked: advanced, onChange: setAdvanced } : undefined}
+            advanced={model.advanced ? { checked: advanced, onChange: setAdvanced } : undefined}
           />
         </section>
         <p className="text-xs text-muted-foreground">

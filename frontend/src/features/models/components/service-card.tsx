@@ -21,17 +21,17 @@ export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = {
   knowledge: LibraryIcon,
 }
 
-/** Özellik çipleri (bağlam, vektör boyu): kartta ve panel başlığında. */
+/** Özellik çipleri (bağlam, vektör boyu): kartta ve panel başlığında; kart düğmesinin içinde olduğu için span. */
 export function ServiceChips({ chips }: { chips: string[] }) {
   if (chips.length === 0) return null
   return (
-    <ul className="flex flex-wrap gap-1.5">
+    <span className="flex flex-wrap gap-1.5">
       {chips.map((c) => (
-        <li key={c} className="rounded-full border bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+        <span key={c} className="rounded-full border bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
           {c}
-        </li>
+        </span>
       ))}
-    </ul>
+    </span>
   )
 }
 
@@ -41,21 +41,21 @@ export function ServiceCard({ service, onOpen }: { service: ApiService; onOpen: 
   const model = service.models[0]
   return (
     <BrowseCard onOpen={onOpen}>
-      <div className="flex w-full items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+      <span className="flex w-full items-start justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Icon aria-hidden className="size-4" />
           </span>
-          <h2 className="truncate text-card-title font-medium">{service.title}</h2>
-        </div>
+          <span className="truncate text-card-title font-medium">{service.title}</span>
+        </span>
         <StatusBadge tone="neutral">{service.badge}</StatusBadge>
-      </div>
+      </span>
       {service.models.map((m) => (
         <span key={m.name} className="truncate font-mono text-label" translate="no">
           {m.name}
         </span>
       ))}
-      <p className="text-label text-muted-foreground">{service.use}</p>
+      <span className="text-label text-muted-foreground">{service.use}</span>
       {model && <ServiceChips chips={model.chips} />}
     </BrowseCard>
   )

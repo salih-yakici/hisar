@@ -71,10 +71,10 @@ describe("hizmet kataloğu (MH)", () => {
       { role: "strong", name: "hisar-buyuk", context: 65536, sampling: SAMPLING },
       { role: "medium", name: "hisar-kucuk", context: 16384, sampling: [] },
     ]
-    expect(find(apiServices(playground(), two, LIMITS, BASE), "chat").models.map((m) => m.name)).toEqual([
-      "hisar-buyuk",
-      "hisar-kucuk",
-    ])
+    const chat = find(apiServices(playground(), two, LIMITS, BASE), "chat")
+    expect(chat.models.map((m) => m.name)).toEqual(["hisar-buyuk", "hisar-kucuk"])
+    // Örnekleme şeması boş modelde "Gelişmiş" anahtarı yok
+    expect(chat.models.map((m) => m.advanced)).toEqual([true, false])
   })
 
   it("ses rolü yoksa ses kartları yok (yerel katalog: 4 kart)", () => {
@@ -179,7 +179,7 @@ describe("hizmet kataloğu (MH)", () => {
     expect(find(services, "embedding").models[0]?.example(false).curl).toContain("/embeddings")
     expect(find(services, "knowledge").models[0]?.example(false).curl).toContain("/search")
     expect(find(services, "assistant").models[0]?.example(false).curl).toContain("assistant:document-assistant")
-    expect(services.filter((s) => s.advanced).map((s) => s.id)).toEqual([
+    expect(services.filter((s) => s.models[0]?.advanced).map((s) => s.id)).toEqual([
       "chat",
       "embedding",
       "transcription",

@@ -1,3 +1,4 @@
+import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CodeBlock } from "@/components/shared/code-block"
@@ -23,6 +24,12 @@ export function ModelsPage({
 }) {
   const { t } = useTranslation()
   const catalog = useApiServices()
+  const services = catalog.status === "success" ? catalog.services : undefined
+  // Geçerli ama kurumda açık olmayan hizmet (ör. yerelde ?model=speech) adreste kalmaz
+  const missing = services !== undefined && selected !== undefined && !services.some((s) => s.id === selected)
+  useEffect(() => {
+    if (missing) onSelect(undefined)
+  }, [missing, onSelect])
   return (
     <div className="flex flex-col gap-6">
       <PageHeader

@@ -1,9 +1,10 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { useCallback } from "react"
 import { z } from "zod"
 
 import { useMe } from "@/features/auth/hooks/use-me"
 import { ModelsPage } from "@/features/models/components/models-page"
-import { SERVICE_IDS } from "@/lib/models/services"
+import { SERVICE_IDS, type ServiceId } from "@/lib/models/services"
 import { can } from "@/lib/permissions"
 
 // Açık panel adreste (S1): bağlantı paylaşılabilir, anahtar penceresinden doğrudan karta gidilir, geri tuşu çalışır
@@ -18,11 +19,10 @@ function ModelsRoute() {
   const { model } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const me = useMe()
-  return (
-    <ModelsPage
-      selected={model}
-      onSelect={(id) => void navigate({ search: { model: id }, replace: true })}
-      canSeeKeys={can(me, "platform.api_keys.view")}
-    />
+  // Açma geçmişe eklenir: Geri önce paneli kapatır (S1). Kapatma yerinde: Geri paneli yeniden açmaz
+  const onSelect = useCallback(
+    (id: ServiceId | undefined) => void navigate({ search: { model: id }, replace: id === undefined }),
+    [navigate]
   )
+  return <ModelsPage selected={model} onSelect={onSelect} canSeeKeys={can(me, "platform.api_keys.view")} />
 }

@@ -45,6 +45,8 @@ interface ServiceModel {
   limits: LimitRow[]
   params: ParamRow[]
   example: (advanced: boolean) => Snippets
+  /** "Gelişmiş parametrelerle" anahtarı var mı (sohbette modelin örnekleme şeması boşsa yok). */
+  advanced: boolean
 }
 
 export interface ApiService {
@@ -62,8 +64,6 @@ export interface ApiService {
   note?: string
   /** Bilgi tabanı: yeniden sıralama modelinin adı (K3, S4). */
   reranker?: string
-  /** "Gelişmiş parametrelerle" anahtarı var mı. */
-  advanced: boolean
 }
 
 /** API'de uygulanan kurum geneli hız sınırı: model kullanan her hizmette (şart 1). */
@@ -159,10 +159,10 @@ export function apiServices(
           ],
           params: translated(samplingRows(sampling)),
           example: (advanced) => chatExample(base, { model: m.name, sampling: advanced ? sampling : [] }),
+          advanced: sampling.length > 0,
         }
       }),
       note,
-      advanced: true,
     })
   }
 
@@ -191,10 +191,10 @@ export function apiServices(
           limits: rate,
           params: [],
           example: (advanced) => embeddingExample(base, embedding.name, advanced),
+          advanced: true,
         },
       ],
       note,
-      advanced: true,
     })
   }
 
@@ -220,10 +220,10 @@ export function apiServices(
               prompt: advanced ? translate("KVKK, SGK") : "",
               verbose: advanced,
             }),
+          advanced: true,
         },
       ],
       note,
-      advanced: true,
     })
   }
 
@@ -244,10 +244,10 @@ export function apiServices(
           limits: [...limitRows(limits, ["tts_input_chars"]), ...rate],
           params: translated(SPEECH_PARAMS),
           example: (advanced) => speechExample(base, tts.name, defaultSpeech(), advanced),
+          advanced: true,
         },
       ],
       note,
-      advanced: true,
     })
   }
 
@@ -268,10 +268,10 @@ export function apiServices(
           params: [],
           example: () =>
             chatExample(base, { model: ASSISTANT_MODEL, message: translate("Yıllık izin kaç gün?"), sources: true }),
+          advanced: false,
         },
       ],
       note,
-      advanced: false,
     })
   }
 
@@ -290,10 +290,10 @@ export function apiServices(
         limits: limitRows(limits, ["search_per_minute", "document_max_bytes", "upload_per_hour"]),
         params: [],
         example: () => searchExample(base, COLLECTION_PLACEHOLDER),
+        advanced: false,
       },
     ],
     reranker: byRole("reranker")?.name,
-    advanced: false,
   })
   return out
 }

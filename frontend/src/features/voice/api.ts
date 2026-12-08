@@ -15,7 +15,6 @@ import type {
   LexiconInput,
   PhraseCheck,
   Reading,
-  SpeechSettings,
   Synthesis,
   Transcript,
   VoiceAction,
@@ -23,6 +22,7 @@ import type {
   VoiceProfile,
   VoiceProfileInput,
 } from "./types"
+import type { SpeechSettings } from "@/lib/api-examples/audio"
 import { STALE } from "@/lib/query-timing"
 import type { components } from "@/lib/api-types.gen"
 import { voicesKeys } from "@/lib/voices/api"

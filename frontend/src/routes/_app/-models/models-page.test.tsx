@@ -72,14 +72,12 @@ describe("Modeller sayfası (MH)", () => {
     stubApi(full)
     await renderRoute(PAGE, VIEWER)
     const grid = await screen.findByRole("list", { name: "Modeller ve hizmetler" })
+    // Kart bir düğme: başlık, rozet, ad ve kullanım erişilebilir adında (içinde başlık öğesi yok)
     const cards = within(grid).getAllByRole("button")
-    expect(cards.map((c) => within(c).getByRole("heading").textContent)).toEqual([
-      "Sohbet",
-      "Vektör gömme",
-      "Seslendirme",
-      "Asistan",
-      "Bilgi tabanı",
-    ])
+    for (const [i, title] of ["Sohbet", "Vektör gömme", "Seslendirme", "Asistan", "Bilgi tabanı"].entries())
+      expect(cards[i]).toHaveAccessibleName(new RegExp(`^${title}`))
+    expect(cards).toHaveLength(5)
+    expect(within(grid).queryByRole("heading")).toBeNull()
     expect(within(grid).getByText("hisar-voxcpm2")).toBeInTheDocument()
     expect(within(grid).getByText("Bağlam: 65.536 token")).toBeInTheDocument()
   })
@@ -92,6 +90,33 @@ describe("Modeller sayfası (MH)", () => {
     expect(within(panel).getByText(/"model": "hisar-voxcpm2"/)).toBeInTheDocument()
     await userEvent.click(within(panel).getByRole("button", { name: "Kapat" }))
     await waitFor(() => expect(router.state.location.search).toEqual({}))
+  })
+
+  it("kurumda açık olmayan ?model= adresten düşer", async () => {
+    stubApi(full)
+    const { router } = await renderRoute(`${PAGE}?model=transcription`, VIEWER)
+    await screen.findByRole("list", { name: "Modeller ve hizmetler" })
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("Geri önce paneli kapatır; kapatınca Geri paneli yeniden açmaz (S1)", async () => {
+    stubApi(full)
+    const { router } = await renderRoute(PAGE, VIEWER)
+    await userEvent.click(await screen.findByRole("button", { name: /^Seslendirme/ }))
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    expect(router.state.location.search).toEqual({ model: "speech" })
+    router.history.back()
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    router.history.forward()
+    expect(await screen.findByRole("dialog")).toBeInTheDocument()
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kapat" }))
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    // Kapatma yerinde: Geri adres geçmişinde paneli yeniden açmaz
+    router.history.back()
+    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    expect(screen.queryByRole("dialog")).toBeNull()
   })
 
   it("?model=xyz paneli açmaz", async () => {
