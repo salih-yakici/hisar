@@ -112,7 +112,8 @@ arası 32px. Buton/input 36px (mobilde 44px dokunma hedefi). Kenar çubuğu 256p
 | Kalıp | Nerede | Anatomi |
 |---|---|---|
 | **Göz atma** | Skill'ler, Katalog, MCP › Hazır sistemler | Kartta arama + veriden süzgeç çipleri + sıralama; kart ızgarası, "Daha fazla göster", ayrıntı sağdan çekmecede (`components/shared/browse`) |
-| **Görsel kart ızgarası** | Koleksiyonlar, Katalog, Asistanlar, MCP marketplace | Üstte üretilmiş görsel (addan, `GeneratedArt`) + durum rozeti + mono kod + başlık; altında 2 sütun ölçü, ilerleme çubuğu |
+| **Görsel kart ızgarası** | Koleksiyonlar, Katalog, MCP marketplace | Üstte üretilmiş görsel (addan, `GeneratedArt`) + durum rozeti + mono kod + başlık; altında 2 sütun ölçü, ilerleme çubuğu |
+| **Sade kart ızgarası** | Asistanlar | avatar + ad + kalite ve durum rozeti, iki satır açıklama, bilgi satırı, varsa uyarı satırı |
 | **Panel** | Genel bakış | Karşılama satırı, 4 özet kart (sayı + değişim rozeti + küçük trend), ana grafik, hızlı erişim kutuları, servis durumu, son etkinlik |
 | **Analitik** | Kullanım | Aktivite ısı haritası (5 ton yeşil-mavi), modele göre yığın sütun, tablo, CSV |
 | **Çok adımlı form** | Asistan oluştur/düzenle | Üstte numaralı adımlar (tamam ✓, etkin dolu daire), sağda canlı özet/test |

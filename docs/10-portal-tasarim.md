@@ -313,8 +313,10 @@ Liste ekranı; başlıkta (owner/admin) **Asistan ayarları** bağlantısı → 
 asistanlar için geçerli Kurum talimatı, Yayın kuralları (dört göz dahil) ve Genel asistan kartları. Eski adres
 `?tab=settings` oraya yönlenir.
 
-Liste: ad, kaynak şablon, bağlı koleksiyonlar, son kullanım, rozet
-(**doğrulanmış şablon** / **özel asistan**; gruba kısıtlıysa kilitli "<gruplar> grubuna açık"). Liste yalnızca
+Liste (SAS, sade kart): avatar, ad, kalite rozeti (**doğrulanmış şablon** / **özel asistan**) ve tek durum rozeti
+(Arşivde / Yayınlanmadı / vN · değişiklik var / vN), iki satır açıklama, bilgi satırı (şablon, model, koleksiyon
+sayısı, grup kısıtı: kilitli "<gruplar> grubuna açık"), varsa uyarı satırı (uyarı sayısı, şablonda yeni sürüm);
+altta İstatistik (yönetici) ya da güncellenme tarihi. Sesli asistanda ses işareti. Liste yalnızca
 tanımını görebildiği (görür ve üstü) asistanları gösterir; yalnızca kullanabildiği asistan sayısı notla ("Sohbet
 ekranından kullanırsın"). Yalnızca kullanan asistan ayrıntısına girerse doğrudan sohbete yönlenir (YT3 K7).
 **Erişim paneli** (YT3; asistan başlığında "Erişim", yalnızca `studio.assistants.manage`): dört grup seçici —

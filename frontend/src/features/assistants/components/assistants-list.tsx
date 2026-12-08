@@ -157,7 +157,7 @@ export function AssistantsList({
           {shown.map((a) => {
             const bound = a.collection_ids.map((id) => names.get(id)).filter((n): n is string => !!n)
             return (
-              <li key={a.id} className="flex">
+              <li key={a.id} className="flex min-w-0">
                 <AssistantCard
                   assistant={a}
                   collectionNames={bound}

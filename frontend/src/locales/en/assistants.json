@@ -118,8 +118,6 @@
   "{{count}} koleksiyon_other": "{{count}} collections",
   "{{count}} okuma aracı: {{tools}}_one": "{{count}} read tool: {{tools}}",
   "{{count}} okuma aracı: {{tools}}_other": "{{count}} read tools: {{tools}}",
-  "{{count}} yetenek_one": "{{count}} capability",
-  "{{count}} yetenek_other": "{{count}} capabilities",
   "{{name}} şablonundan": "From the {{name}} template",
   "{{name}} şablonunu kullan": "Use the {{name}} template",
   "{{name}} şablonunu özelleştirerek oluştur": "Create from the {{name}} template with customizations",
@@ -634,5 +632,6 @@
   "Oluşturduktan sonra bu adımda pencere önizlemesi, yayın, sürümler, API ile kullanım ve sitene gömme seçenekleri açılır. Yayınlanana kadar Sohbet'te ve API'de görünmez.": "Once created, this step offers the widget preview, publishing, versions, API usage and embedding on your site. Until published it is not visible in Chat or the API.",
   "Kaydedilmemiş değişiklik var: önizleme kayıtlı taslakla, API yayındaki sürümle çalışır.": "There are unsaved changes: the preview uses the saved draft, the API uses the published version.",
   "Taslağı önizle, yayınla; API ve gömülü pencere yayındaki sürümü kullanır.": "Preview and publish the draft; the API and embedded widget use the published version.",
-  "Kişisel veri koruması": "Personal data protection"
+  "Kişisel veri koruması": "Personal data protection",
+  "v{{version}}": "v{{version}}"
 }
