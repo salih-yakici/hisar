@@ -32,16 +32,7 @@ import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
 import { StepTry, Summary } from "./wizard/step-try"
-import {
-  SERVER_FIELDS,
-  BLANK,
-  OUTCOME_OFF,
-  VOICE_OFF,
-  fromTemplate,
-  fromAssistant,
-  definitionOf,
-} from "@/features/assistants/wizard-values"
-import { NEW_ASSISTANT_RETRIEVAL_MODE } from "@/features/assistants/retrieval"
+import { SERVER_FIELDS, fromAssistant, definitionOf, newAssistantValues } from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
 import { STORAGE_KEYS } from "@/lib/storage"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
@@ -120,43 +111,7 @@ function WizardBody({
   const template = templates.find((x) => x.slug === initialTemplate)
   // Yeni asistan taslağı sekmede kalır: başka sayfaya gidip dönünce form kaldığı yerden (düzenlemede sayfa uyarır)
   const draftKey = assistant ? undefined : `${STORAGE_KEYS.wizardDraft}.${initialTemplate || "blank"}`
-  const base: WizardValues = assistant
-    ? fromAssistant(assistant)
-    : {
-        template_slug: "",
-        name: template?.name ?? "",
-        description: "",
-        collection_ids: [],
-        tools: [],
-        skills: [],
-        mcp: [],
-        mcp_write: false,
-        code_exec: false,
-        code_network: false,
-        planning: false,
-        subtasks: false,
-        user_memory: false,
-        assistant_memory: false,
-        plan_approval: false,
-        task_memory: false,
-        browser: false,
-        browser_read_only: false,
-        retrieval_mode: NEW_ASSISTANT_RETRIEVAL_MODE,
-        voice: VOICE_OFF,
-        outcome: OUTCOME_OFF,
-        api_write: "off",
-        api_auto_tools: [],
-        delegates: [],
-        stream: true,
-        model: "strong",
-        temperature: 0.2,
-        max_tool_calls: 8,
-        context_keep_pct: null,
-        output_format: "markdown",
-        sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
-        system_prompt: "",
-        ...(template ? fromTemplate(template) : BLANK),
-      }
+  const base: WizardValues = assistant ? fromAssistant(assistant) : newAssistantValues(template)
   // Yarım taslak alan alan korunur: tabandaki alan ve JS tipi tutan her saklı değer (doğrulama göndermede)
   const defaults: WizardValues = draftKey
     ? readSession(draftKey, base, sessionOwner, (raw) => draftOver(base, raw))

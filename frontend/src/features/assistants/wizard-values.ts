@@ -4,7 +4,7 @@ import type { OutcomeFieldValues, OutcomeValues } from "@/features/assistants/sc
 import { checklistItems, wizardSchema } from "@/features/assistants/schemas"
 import type { WizardValues } from "@/features/assistants/schemas"
 import type { Assistant, Definition, Template } from "@/features/assistants/types"
-import { DEFAULT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
+import { DEFAULT_RETRIEVAL_MODE, NEW_ASSISTANT_RETRIEVAL_MODE, RETRIEVAL_TOOL } from "@/features/assistants/retrieval"
 import { samplingNameValues } from "@/lib/api-types.gen"
 import { DEFAULT_VOICE } from "@/lib/voice"
 import { cleanSampling, filledSampling, type SamplingParam } from "@/lib/models/sampling"
@@ -197,6 +197,44 @@ export function fromTemplate(t: Template): Partial<WizardValues> {
     outcome: outcomeValues(d.outcome),
     sampling: {}, // şablon gelişmiş ayar taşımaz (MAY)
     system_prompt: d.system_prompt,
+  }
+}
+/** Yeni asistanın form değerleri: boş taban, şablon seçildiyse adı ve şablonun tanımı (sihirbazdan taşındı, SAS). */
+export function newAssistantValues(template?: Template): WizardValues {
+  return {
+    template_slug: "",
+    name: template?.name ?? "",
+    description: "",
+    collection_ids: [],
+    tools: [],
+    skills: [],
+    mcp: [],
+    mcp_write: false,
+    code_exec: false,
+    code_network: false,
+    planning: false,
+    subtasks: false,
+    user_memory: false,
+    assistant_memory: false,
+    plan_approval: false,
+    task_memory: false,
+    browser: false,
+    browser_read_only: false,
+    retrieval_mode: NEW_ASSISTANT_RETRIEVAL_MODE,
+    voice: VOICE_OFF,
+    outcome: OUTCOME_OFF,
+    api_write: "off",
+    api_auto_tools: [],
+    delegates: [],
+    stream: true,
+    model: "strong",
+    temperature: 0.2,
+    max_tool_calls: 8,
+    context_keep_pct: null,
+    output_format: "markdown",
+    sampling: {}, // yeni asistanda gelişmiş ayar yok: model kendi önerisiyle (MAY)
+    system_prompt: "",
+    ...(template ? fromTemplate(template) : BLANK),
   }
 }
 export function fromAssistant(a: Assistant): WizardValues {
