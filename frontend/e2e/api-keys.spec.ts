@@ -32,7 +32,7 @@ test("anahtar: oluştur (çift tıklama tek anahtar) → bir kez göster → sil
   await page.getByLabel("Hız sınırı (istek/dk)").fill("60")
   await dialog.getByRole("button", { name: "Anahtar oluştur" }).dblclick()
 
-  const secret = dialog.locator("pre code")
+  const secret = dialog.locator('pre[aria-label="API anahtarı"] code')
   await expect(secret).toHaveText(/^sk-\S{10,}$/)
   expect(posts).toBe(1)
   const secretValue = (await secret.textContent()) ?? ""
