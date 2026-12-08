@@ -7,7 +7,7 @@
 # penceresini zorla), --resume-drain-state (yarım kalan güncellemenin durum kaydını bilerek kullan).
 # Etkilenen kip (host/affected.py): değişen dosyalara göre uygulama / portal / izleme / Langfuse / model ve kısıt
 # senkronu. HER güncellemede atlanmaz: .env, yedek, çekirdek (make up), veritabanı göçleri, Keycloak, koruma
-# ve kurum realm senkronu, kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
+# ve kurum realm senkronu, LiteLLM ayarı (litellm-settings: elle anahtar değeri kapalı), kasa kurulumu (kök belirteci varsa; kasa değiştiyse servis sırları da, up-app'ten önce),
 # şifreli kayıt denetimi, güvenlik duvarı, denetimler. Tanınmayan dosya değiştiyse kendiliğinden tam güncelleme.
 # Kasa kimliği dosyaları kasa kurulumundan sonra denetlenir (host/vault.sh env_check; up-app'in check-env'i).
 # Kasa yapılandırması (infra/openbao) değiştiyse ve kök belirteci yoksa KOD ÇEKİLMEDEN durur (host/vault.sh).
@@ -197,6 +197,7 @@ adim "Keycloak adresleri, SMTP; LiteLLM modelleri ve koruma kuralları"
 make kc-portal
 make kc-smtp
 make kc-sync-realms                                   # kurum realm'lerine şablon ve izin kataloğu (değişiklik raporu)
+make litellm-settings                                 # AKS: elle anahtar değeri kapalı (güvenlik ayarı; hata yutulmaz)
 # Model kataloğu değişince izleme hedefleri de yeniden üretilir (yalnızca açık modeller; ADR-026 eki): kapatılan
 # modelin hedefi GPU'da konteyner durmadan kalkar (ServiceDown çalmaz), açılan model izlemeye girer
 if should_run "$PLAN_MODELS"; then

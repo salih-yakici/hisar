@@ -106,6 +106,18 @@ varsayılanı 16 bayt, 25 karakter). Geçidin anahtar döndürme ucu (`/key/rege
 `grep -n LENGTH_OF_LITELLM_GENERATED_KEY /app/.venv/lib/python3.13/site-packages/litellm/constants.py` ile ayarın
 adı yeniden doğrulanır.
 
+Elle anahtar değeri vermek kapalı: `/key/generate` `key` ve `/key/regenerate` `new_key` alanı 403 alır, anahtar yalnızca
+geçidin ürettiği değer olabilir. Ayar `config.yaml`'dan okunmaz; LiteLLM veritabanındaki arayüz ayarı kaydında
+(`disable_custom_api_keys`) durur. `make litellm-settings` geçidin kendi `PATCH /update/ui_settings` ucuyla yazar ve
+`GET /get/ui_settings` ile doğrular; istek geçidin konteynerinden, kendi ana anahtarıyla atılır (ana anahtar komut
+satırına düşmez). Komut yeniden uygulanabilir: `update.sh` her güncellemede, `production-cutover.sh` ilk kurulumda,
+yerelde bir kez koşar (docs/04). Portal zaten elle değer gönderemez (`litellm_gate.py` `KEY_FIELDS`); ayar ana
+anahtarı taşıyan operatör araçlarına karşı ek korumadır. Geçit yükseltmesinde
+`grep -n disable_custom_api_keys .../litellm/proxy/management_endpoints/key_management_endpoints.py` ile denetimin
+yeri yeniden doğrulanır. Ayar süreç içinde 10 dakika önbelleklenir; geçit bugün tek işçiyle çalışır, ileride
+`--num_workers` eklenirse yazma yalnızca bir işçinin önbelleğini tazeler, ötekiler eski değeri 10 dakikaya kadar
+tutabilir.
+
 ## Fiyat ve kota modeli (ADR-030)
 
 **Fiyat.** Liste fiyatı `models.toml`'da model başına (`price_in` / `price_out`, 1M token, `[pricing].currency`);

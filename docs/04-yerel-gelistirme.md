@@ -29,7 +29,8 @@ Ollama'nın Docker içinden erişilebilmesi için host adresini kullan:
 ```bash
 cd infra && make init        # .env'i üretir, sırları doldurur (elle kopyalamayın; docs/18) && make up && make up-obs    # obs: langfuse + clickhouse
 make up-mon                                         # izleme: prometheus, loki, alloy, alertmanager, grafana (ADR-016)
-make migrate && make ingest-key                     # bir kez: sistem indeksleme anahtarı → .env SYSTEM_INGEST_KEY
+make migrate && make ingest-key && make litellm-settings   # bir kez (make clean sonrası da): indeksleme anahtarı;
+                                                           # LiteLLM'de elle anahtar değeri kapalı (AKS)
 make up-app                                         # portal, portal-api, agent-service, rag-service, ingest-worker (http://portal.localhost:8088)
 make eval-search                                    # arama ölçümü: Recall@8 / MRR (geçici Postgres, gerçek gömme)
 cd backend && uv sync && alembic upgrade head
