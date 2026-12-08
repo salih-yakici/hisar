@@ -1,12 +1,4 @@
-import {
-  BotIcon,
-  LibraryIcon,
-  MessageSquareIcon,
-  MicIcon,
-  Volume2Icon,
-  WaypointsIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { MessageSquareIcon, MicIcon, Volume2Icon, WaypointsIcon, type LucideIcon } from "lucide-react"
 
 import { BrowseCard } from "@/components/shared/browse/browse"
 import { StatusBadge } from "@/components/shared/status-badge"
@@ -17,8 +9,6 @@ export const SERVICE_ICONS: Record<ServiceId, LucideIcon> = {
   embedding: WaypointsIcon,
   transcription: MicIcon,
   speech: Volume2Icon,
-  assistant: BotIcon,
-  knowledge: LibraryIcon,
 }
 
 /** Özellik çipleri (bağlam, vektör boyu): kartta ve panel başlığında; kart düğmesinin içinde olduğu için span. */

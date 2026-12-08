@@ -12,7 +12,7 @@ import type { ServiceId } from "@/lib/models/services"
 import { ServiceCard } from "./service-card"
 import { ServicePanel } from "./service-panel"
 
-/** Modeller (MH): kurumda açık her model ve hizmet için kart; ayrıntı sağdan panelde, seçim adreste (`?model=`). */
+/** Modeller (MH, AKB): kurumda açık her model için kart; ayrıntı sağdan panelde, seçim adreste (`?model=`). */
 export function ModelsPage({
   selected,
   onSelect,
@@ -32,10 +32,7 @@ export function ModelsPage({
   }, [missing, onSelect])
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title={t("Modeller")}
-        description={t("Kurumunda açık modeller ve hizmetler; her birinin API'den kullanımı.")}
-      />
+      <PageHeader title={t("Modeller")} description={t("Kurumunda açık modeller; her birinin API'den kullanımı.")} />
       <div className="flex max-w-2xl min-w-0 flex-col gap-2">
         <CodeBlock code={PUBLIC_API_URL} label="base_url" />
         <p className="text-xs text-muted-foreground">
@@ -50,7 +47,7 @@ export function ModelsPage({
         <EmptyState description={t("Kurumunda açık model yok; operatör açınca burada görünür.")} />
       ) : (
         <>
-          <ul aria-label={t("Modeller ve hizmetler")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul aria-label={t("Modeller")} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {catalog.services.map((s) => (
               <li key={s.id} className="flex">
                 <ServiceCard service={s} onOpen={() => onSelect(s.id)} />

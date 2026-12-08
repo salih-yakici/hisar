@@ -1,12 +1,9 @@
 {
-  "Kurumunda açık modeller ve hizmetler; her birinin API'den kullanımı.": "Models and services enabled for your organization, and how to use each from the API.",
   "Kurumunda açık model yok; operatör açınca burada görünür.": "No models are enabled for your organization; they appear here once the operator enables them.",
-  "Modeller ve hizmetler": "Models and services",
   "Parametre": "Parameter",
   "Aralık": "Range",
   "Adı kopyala": "Copy name",
   "Sınırlar": "Limits",
-  "Sonuçlar yeniden sıralama modeliyle (<name>{{name}}</name>) sıralanır; aramada kullanılır, doğrudan çağrılmaz.": "Results are ordered by the reranking model (<name>{{name}}</name>); it is used in search and is not called directly.",
   "Parametreler": "Parameters",
   "Örnek": "Example",
   "Anahtarını <code>{{env}}</code> ortam değişkenine koy.": "Put your key in the <code>{{env}}</code> environment variable.",
@@ -27,7 +24,6 @@
   "Vektör gömme": "Vector embedding",
   "Metni {{dimensions}} boyutlu vektöre çevirir; kendi arama ve benzerlik sistemin için.": "Turns text into a {{dimensions}}-dimensional vector, for your own search and similarity system.",
   "Metni vektöre çevirir; kendi arama ve benzerlik sistemin için.": "Turns text into a vector, for your own search and similarity system.",
-  "Metni yoğun vektöre çevirir: kendi vektör veritabanında arama, kümeleme ya da benzerlik için. Kurumunun bilgi tabanı aynı modeli kullanır; dokümanlarında aramak için Bilgi tabanı kartına bak.": "Turns text into a dense vector: for search, clustering or similarity in your own vector database. Your organization's knowledge base uses the same model; to search your documents, see the Knowledge base card.",
   "{{value}} boyut": "{{value}} dimensions",
   "Ses tanıma": "Speech recognition",
   "Ses kaydını yazıya döker; Türkçe ve çok dilli, zaman damgalı çıktı.": "Transcribes audio recordings; Turkish and multilingual, with timestamps.",
@@ -35,9 +31,7 @@
   "KVKK, SGK": "KVKK, SGK",
   "Metni doğal Türkçe sese çevirir; sayı, tarih ve kısaltmalar doğru okunur.": "Turns text into natural Turkish speech; numbers, dates and abbreviations are read correctly.",
   "Metni sese çevirir (OpenAI speech uyumlu). Türkçe okunuş açıkken tutar, tarih, saat ve kısaltmalar okunuşa çevrilir. Model alanı kabul edilir; kullanılan model yanıtın X-Hisar-Model başlığında.": "Turns text into speech (compatible with OpenAI speech). With Turkish reading on, amounts, dates, times and abbreviations are spelled out. The model field is accepted; the model used is in the response's X-Hisar-Model header.",
-  "Asistanını sohbet API'sinden çağırır; dokümanlarında arar, kaynaklı cevap verir.": "Calls your assistant through the chat API; it searches your documents and answers with sources.",
-  "Yerleşik doküman asistanı dokümanlarında arar ve kaynak numarasıyla cevap verir. Kendi asistanın için model alanına assistant:<kısa ad> yaz. API anahtarıyla gelen istekler yalnızca erişim grubu olmayan koleksiyonlarda arar.": "The built-in document assistant searches your documents and answers with source numbers. For your own assistant, write assistant:<short name> in the model field. Requests with an API key only search collections without access groups.",
-  "Bilgi tabanı araması": "Knowledge base search",
-  "API'ye açık koleksiyonlarında arar; en ilgili parçaları kaynağıyla döner.": "Searches your API-enabled collections and returns the most relevant passages with their sources.",
-  "Koleksiyonlarında hibrit arama (vektör ve tam metin). Yanıt parça metni, dosya, bölüm ve sayfa taşır; cevabı kendin üretirsin. Doküman yükleme ve durum örnekleri: Koleksiyonlar › koleksiyon › API sekmesi.": "Hybrid search (vector and full text) across your collections. The response carries passage text, file, section and page; you write the answer yourself. Document upload and status examples: Collections › collection › API tab."
+  "Kurumunda açık modeller; her birinin API'den kullanımı.": "Models enabled for your organization, and how to use each from the API.",
+  "Arama sonuçları şu modelle sıralanır: <name>{{name}}</name>": "Search results are ordered by this model: <name>{{name}}</name>",
+  "Metni yoğun vektöre çevirir: kendi vektör veritabanında arama, kümeleme ya da benzerlik için. Kurumunun bilgi tabanı aynı modeli kullanır; koleksiyonları yönetiyorsan dokümanlarında aramak için Koleksiyonlar › koleksiyon › API sekmesine bak.": "Turns text into a dense vector: for search, clustering or similarity in your own vector database. Your organization's knowledge base uses the same model; if you manage collections, to search your documents see Collections › collection › API tab."
 }

@@ -52,17 +52,10 @@ const find = (services: ApiService[], id: ServiceId) => {
 const labels = (s: ApiService) => s.models[0]?.limits.map((r) => r.label) ?? []
 const value = (s: ApiService, label: string) => s.models[0]?.limits.find((r) => r.label === label)?.value
 
-describe("hizmet kataloğu (MH)", () => {
-  it("sunucu benzeri girdide 6 hizmet; aynı ada giden güçlü ve hızlı tek sohbet kartı", () => {
+describe("model kataloğu (MH, AKB)", () => {
+  it("sunucu benzeri girdide yalnızca 4 model; aynı ada giden güçlü ve hızlı tek sohbet kartı", () => {
     const services = apiServices(playground(), available(), LIMITS, BASE)
-    expect(services.map((s) => s.id)).toEqual([
-      "chat",
-      "embedding",
-      "transcription",
-      "speech",
-      "assistant",
-      "knowledge",
-    ])
+    expect(services.map((s) => s.id)).toEqual(["chat", "embedding", "transcription", "speech"])
     expect(find(services, "chat").models.map((m) => m.name)).toEqual(["hisar-qwen4"])
   })
 
@@ -77,13 +70,17 @@ describe("hizmet kataloğu (MH)", () => {
     expect(chat.models.map((m) => m.advanced)).toEqual([true, false])
   })
 
-  it("ses rolü yoksa ses kartları yok (yerel katalog: 4 kart)", () => {
+  it("ses rolü yoksa ses kartları yok (yerel katalog: 2 kart)", () => {
     const local = apiServices(playground({ stt: null, tts: null, reranker: null }), available(), LIMITS, BASE)
-    expect(local.map((s) => s.id)).toEqual(["chat", "embedding", "assistant", "knowledge"])
+    expect(local.map((s) => s.id)).toEqual(["chat", "embedding"])
   })
 
   it("model listeleri boşsa hizmet yok (boş durum)", () => {
     expect(apiServices([], [], LIMITS, BASE)).toEqual([])
+    // Bilgi tabanı kartı kalktı: yalnızca sıralama modeli varken de kart yok
+    expect(
+      apiServices(playground({ strong: null, medium: null, embedding: null, stt: null, tts: null }), [], LIMITS, BASE)
+    ).toEqual([])
   })
 
   it("kart adı Vektör gömme; metin sunucudaki vektör boyunu gösterir", () => {
@@ -122,23 +119,27 @@ describe("hizmet kataloğu (MH)", () => {
     expect(chat.note).not.toMatch(/bağlam|girdi/i)
   })
 
-  it("model kullanan beş hizmette team_rpm ve team_tpm; hiçbir hizmette agent_calls_per_minute yok", () => {
+  it("dört modelde team_rpm ve team_tpm; hiçbir hizmette agent_calls_per_minute yok", () => {
     const services = apiServices(playground(), available(), LIMITS, BASE)
-    for (const id of ["chat", "embedding", "transcription", "speech", "assistant"] as const) {
+    for (const id of ["chat", "embedding", "transcription", "speech"] as const) {
       const keys = find(services, id).models[0]?.limits.map((r) => r.key)
       expect(keys, id).toEqual(expect.arrayContaining(["team_rpm", "team_tpm"]))
     }
     for (const s of services) expect(s.models[0]?.limits.map((r) => r.key)).not.toContain("agent_calls_per_minute")
-    expect(find(services, "assistant").models[0]?.limits.map((r) => r.key)).toEqual(["team_rpm", "team_tpm"])
   })
 
-  it("Bilgi tabanı: reranker dönünce Sıralama adıyla, dönmeyince yok; arama etiketi kurum geneli der", () => {
-    const withRerank = find(apiServices(playground(), available(), LIMITS, BASE), "knowledge")
+  it("Vektör gömme: sıralama modeli dönünce adıyla, dönmeyince yok (K1); ayrıntı koleksiyon API sekmesine yönetme koşuluyla", () => {
+    const withRerank = find(apiServices(playground(), available(), LIMITS, BASE), "embedding")
     expect(withRerank.reranker).toBe("hisar-reranker")
-    expect(find(apiServices(playground({ reranker: null }), available(), LIMITS, BASE), "knowledge").reranker).toBe(
+    expect(find(apiServices(playground({ reranker: null }), available(), LIMITS, BASE), "embedding").reranker).toBe(
       undefined
     )
-    expect(labels(withRerank)).toContain("Dakikada arama (kurum geneli; portal ve API birlikte)")
+    expect(withRerank.detail).toContain("koleksiyonları yönetiyorsan")
+    expect(withRerank.detail).toContain("API sekmesine")
+    expect(withRerank.detail).not.toContain("Bilgi tabanı kartı")
+    // sıralama modeli yalnızca gömme hizmetinde
+    for (const s of apiServices(playground(), available(), LIMITS, BASE).filter((x) => x.id !== "embedding"))
+      expect(s.reranker, s.id).toBeUndefined()
   })
 
   it("ses hizmetlerinde parametre satırlarında sayı yok (S6)", () => {
@@ -177,8 +178,6 @@ describe("hizmet kataloğu (MH)", () => {
     expect(chat?.example(true).curl).toContain('"top_k": 20')
     expect(find(services, "speech").models[0]?.example(false).curl).toContain('"model": "hisar-voxcpm2"')
     expect(find(services, "embedding").models[0]?.example(false).curl).toContain("/embeddings")
-    expect(find(services, "knowledge").models[0]?.example(false).curl).toContain("/search")
-    expect(find(services, "assistant").models[0]?.example(false).curl).toContain("assistant:document-assistant")
     expect(services.filter((s) => s.models[0]?.advanced).map((s) => s.id)).toEqual([
       "chat",
       "embedding",

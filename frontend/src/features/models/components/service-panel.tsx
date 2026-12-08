@@ -102,7 +102,7 @@ function ServiceDetail({ service, canSeeKeys }: { service: ApiService; canSeeKey
             </h3>
             <p className="text-label">
               <Trans
-                i18nKey="Sonuçlar yeniden sıralama modeliyle (<name>{{name}}</name>) sıralanır; aramada kullanılır, doğrudan çağrılmaz."
+                i18nKey="Arama sonuçları şu modelle sıralanır: <name>{{name}}</name>"
                 values={{ name: service.reranker }}
                 components={{ name: <span className="font-mono" translate="no" /> }}
               />

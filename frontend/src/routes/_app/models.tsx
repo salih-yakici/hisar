@@ -7,7 +7,7 @@ import { ModelsPage } from "@/features/models/components/models-page"
 import { SERVICE_IDS, type ServiceId } from "@/lib/models/services"
 import { can } from "@/lib/permissions"
 
-// Açık panel adreste (S1): bağlantı paylaşılabilir, anahtar penceresinden doğrudan karta gidilir, geri tuşu çalışır
+// Açık panel adreste (S1): bağlantı paylaşılabilir, geri tuşu çalışır; eski ?model=assistant / knowledge düşer (AKB)
 const searchSchema = z.object({ model: z.enum(SERVICE_IDS).optional().catch(undefined) })
 
 export const Route = createFileRoute("/_app/models")({

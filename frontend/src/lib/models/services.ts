@@ -1,12 +1,11 @@
 /**
- * Hizmet kataloğu (MH, Modeller sayfası ve anahtar penceresi): kurumda açık her model ve hizmet için ad, kullanım,
- * sınırlar, parametreler ve tek örnek. Ad, bağlam, vektör boyu ve parametre aralığı sunucudan (`GET /playground/models`,
+ * Model kataloğu (MH, AKB; Modeller sayfası): kurumda açık her model için ad, kullanım, sınırlar, parametreler ve tek
+ * örnek. Asistan ve bilgi tabanının API'si kendi sayfasında (asistan › API ile kullan, koleksiyon › API sekmesi). Ad, bağlam, vektör boyu ve parametre aralığı sunucudan (`GET /playground/models`,
  * `GET /models`), sınırlar kurumun kısıtlarından (`/tenants/me`); burada sabit yok.
  */
-import { ASSISTANT_MODEL, chatExample } from "@/lib/api-examples/chat"
+import { chatExample } from "@/lib/api-examples/chat"
 import { advancedSpeech, defaultSpeech, speechExample, transcriptionExample } from "@/lib/api-examples/audio"
 import { embeddingExample, embeddingSamples } from "@/lib/api-examples/embedding"
-import { searchExample } from "@/lib/api-examples/knowledge"
 import type { Snippets } from "@/lib/api-examples/snippet"
 import type { components } from "@/lib/api-types.gen"
 import { formatDecimal, formatNumber } from "@/lib/format"
@@ -18,7 +17,7 @@ import { SAMPLING, type SamplingParam } from "@/lib/models/sampling"
 
 type ModelOut = components["schemas"]["ModelOut"]
 
-export const SERVICE_IDS = ["chat", "embedding", "transcription", "speech", "assistant", "knowledge"] as const
+export const SERVICE_IDS = ["chat", "embedding", "transcription", "speech"] as const
 export type ServiceId = (typeof SERVICE_IDS)[number]
 
 /** Sınır satırı; etiket çevrilmiş, değer biçimli. */
@@ -38,7 +37,7 @@ export interface ParamRow {
 }
 
 interface ServiceModel {
-  /** Dışarıya görünen gerçek ad (hizmette uç adı: bilgi tabanı). */
+  /** Dışarıya görünen gerçek ad. */
   name: string
   /** Kart ve panel başlığındaki özellikler (bağlam, vektör boyu). */
   chips: string[]
@@ -62,15 +61,13 @@ export interface ApiService {
   models: ServiceModel[]
   /** Sınırların altındaki not (model kullanan hizmetlerde kurum geneli hız sınırı). */
   note?: string
-  /** Bilgi tabanı: yeniden sıralama modelinin adı (K3, S4). */
+  /** Vektör gömme: kurumun bilgi tabanı aramasındaki yeniden sıralama modelinin adı (AKB K1). */
   reranker?: string
 }
 
 /** API'de uygulanan kurum geneli hız sınırı: model kullanan her hizmette (şart 1). */
 const RATE_LIMITS: readonly LimitKey[] = ["team_rpm", "team_tpm"]
 const RATE_NOTE = k("Kurumun bütün anahtarları birlikte; anahtarın kendi hız sınırı varsa o da uygulanır.")
-const COLLECTION_PLACEHOLDER = "<collection-id>"
-const SEARCH_ENDPOINT = "POST /v1/search"
 
 /** Sohbet modelinde geçerli girdi sınırı: kurumun istek başına girdisi ile model bağlamından küçük olanı (B1). */
 const inputLimit = (context: number, requestInputTokens: number) => Math.min(context, requestInputTokens)
@@ -179,7 +176,7 @@ export function apiServices(
           })
         : translate("Metni vektöre çevirir; kendi arama ve benzerlik sistemin için."),
       detail: translate(
-        "Metni yoğun vektöre çevirir: kendi vektör veritabanında arama, kümeleme ya da benzerlik için. Kurumunun bilgi tabanı aynı modeli kullanır; dokümanlarında aramak için Bilgi tabanı kartına bak."
+        "Metni yoğun vektöre çevirir: kendi vektör veritabanında arama, kümeleme ya da benzerlik için. Kurumunun bilgi tabanı aynı modeli kullanır; koleksiyonları yönetiyorsan dokümanlarında aramak için Koleksiyonlar › koleksiyon › API sekmesine bak."
       ),
       models: [
         {
@@ -198,6 +195,7 @@ export function apiServices(
         },
       ],
       note,
+      reranker: byRole("reranker")?.name,
     })
   }
 
@@ -255,49 +253,5 @@ export function apiServices(
     })
   }
 
-  if (chatModels.length > 0) {
-    out.push({
-      id: "assistant",
-      title: translate("Asistan"),
-      badge: translate("Asistan"),
-      use: translate("Asistanını sohbet API'sinden çağırır; dokümanlarında arar, kaynaklı cevap verir."),
-      detail: translate(
-        "Yerleşik doküman asistanı dokümanlarında arar ve kaynak numarasıyla cevap verir. Kendi asistanın için model alanına assistant:<kısa ad> yaz. API anahtarıyla gelen istekler yalnızca erişim grubu olmayan koleksiyonlarda arar."
-      ),
-      models: [
-        {
-          name: ASSISTANT_MODEL,
-          chips: [],
-          limits: rate,
-          params: [],
-          example: () =>
-            chatExample(base, { model: ASSISTANT_MODEL, message: translate("Yıllık izin kaç gün?"), sources: true }),
-          advanced: false,
-        },
-      ],
-      note,
-    })
-  }
-
-  out.push({
-    id: "knowledge",
-    title: translate("Bilgi tabanı"),
-    badge: translate("Bilgi tabanı araması"),
-    use: translate("API'ye açık koleksiyonlarında arar; en ilgili parçaları kaynağıyla döner."),
-    detail: translate(
-      "Koleksiyonlarında hibrit arama (vektör ve tam metin). Yanıt parça metni, dosya, bölüm ve sayfa taşır; cevabı kendin üretirsin. Doküman yükleme ve durum örnekleri: Koleksiyonlar › koleksiyon › API sekmesi."
-    ),
-    models: [
-      {
-        name: SEARCH_ENDPOINT,
-        chips: [],
-        limits: limitRows(limits, ["search_per_minute", "document_max_bytes", "upload_per_hour"]),
-        params: [],
-        example: () => searchExample(base, COLLECTION_PLACEHOLDER),
-        advanced: false,
-      },
-    ],
-    reranker: byRole("reranker")?.name,
-  })
   return out
 }

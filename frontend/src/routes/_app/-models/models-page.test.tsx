@@ -11,6 +11,7 @@ const PLAYGROUND = [
   { role: "strong", name: "hisar-qwen4", kind: "chat", context: 65536 },
   { role: "embedding", name: "hisar-bge-m3", kind: "embedding", context: 8192, dimensions: 1024 },
   { role: "tts", name: "hisar-voxcpm2", kind: "speech" },
+  { role: "reranker", name: "hisar-reranker", kind: "rerank", context: 8192 },
 ]
 const AVAILABLE = [
   {
@@ -71,12 +72,13 @@ describe("Modeller sayfası (MH)", () => {
   it("dolu: kartlarda gerçek ad; ses tanıma rolü yoksa kartı yok", async () => {
     stubApi(full)
     await renderRoute(PAGE, VIEWER)
-    const grid = await screen.findByRole("list", { name: "Modeller ve hizmetler" })
+    const grid = await screen.findByRole("list", { name: "Modeller" })
     // Kart bir düğme: başlık, rozet, ad ve kullanım erişilebilir adında (içinde başlık öğesi yok)
     const cards = within(grid).getAllByRole("button")
-    for (const [i, title] of ["Sohbet", "Vektör gömme", "Seslendirme", "Asistan", "Bilgi tabanı"].entries())
+    // Yalnızca modeller (AKB): asistan ve bilgi tabanı kartı yok
+    for (const [i, title] of ["Sohbet", "Vektör gömme", "Seslendirme"].entries())
       expect(cards[i]).toHaveAccessibleName(new RegExp(`^${title}`))
-    expect(cards).toHaveLength(5)
+    expect(cards).toHaveLength(3)
     expect(within(grid).queryByRole("heading")).toBeNull()
     expect(within(grid).getByText("hisar-voxcpm2")).toBeInTheDocument()
     expect(within(grid).getByText("Bağlam: 65.536 token")).toBeInTheDocument()
@@ -95,7 +97,7 @@ describe("Modeller sayfası (MH)", () => {
   it("kurumda açık olmayan ?model= adresten düşer", async () => {
     stubApi(full)
     const { router } = await renderRoute(`${PAGE}?model=transcription`, VIEWER)
-    await screen.findByRole("list", { name: "Modeller ve hizmetler" })
+    await screen.findByRole("list", { name: "Modeller" })
     await waitFor(() => expect(router.state.location.search).toEqual({}))
     expect(screen.queryByRole("dialog")).toBeNull()
   })
@@ -119,10 +121,28 @@ describe("Modeller sayfası (MH)", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
+  it("?model=knowledge paneli açmaz, adresten düşer (AKB: kart kalktı)", async () => {
+    stubApi(full)
+    const { router } = await renderRoute(`${PAGE}?model=knowledge`, VIEWER)
+    await screen.findByRole("list", { name: "Modeller" })
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("model"))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("?model=embedding panelinde sıralama modeli adı (K1)", async () => {
+    stubApi(full)
+    await renderRoute(`${PAGE}?model=embedding`, VIEWER)
+    const panel = await screen.findByRole("dialog")
+    expect(within(panel).getByRole("heading", { name: "Sıralama" })).toBeInTheDocument()
+    expect(within(panel).getByText(/Arama sonuçları şu modelle sıralanır:/)).toHaveTextContent(
+      "Arama sonuçları şu modelle sıralanır: hisar-reranker"
+    )
+  })
+
   it("?model=xyz paneli açmaz", async () => {
     stubApi(full)
     await renderRoute(`${PAGE}?model=xyz`, VIEWER)
-    await screen.findByRole("list", { name: "Modeller ve hizmetler" })
+    await screen.findByRole("list", { name: "Modeller" })
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
