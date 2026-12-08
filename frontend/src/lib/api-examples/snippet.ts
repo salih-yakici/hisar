@@ -10,6 +10,8 @@ export interface Snippets {
 
 /** Anahtarın okunduğu ortam değişkeni. */
 export const KEY_ENV = "FABREON_API_KEY"
+/** Anahtar değeri gereken yerde yer tutucu (örnek görünümlü sahte anahtar değil, S7). */
+export const KEY_PLACEHOLDER = "sk-…"
 
 /** Model adı yüklenmemiş ya da görülemiyorsa (izin yok) örnekte yer tutucu. */
 export const MODEL_PLACEHOLDER = "<model>"

@@ -393,7 +393,7 @@ ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form
 değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
 bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
-(model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
+(model adı, curl — anahtar `FABREON_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
 deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑤ ve ⑥ yalnızca "oluşturduktan sonra
 açılır" der. ⑤ ve ⑥'da dış form ve sağ özet yok; İleri form göndermez, adım değiştirir. Önizleme kayıtlı
 taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda

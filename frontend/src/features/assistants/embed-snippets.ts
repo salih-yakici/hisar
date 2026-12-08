@@ -1,4 +1,5 @@
 /** "Uygulamana göm" örnekleri (ADR-020). API anahtarı yalnızca müşterinin sunucusunda; tarayıcı belirteç alır. */
+import { KEY_ENV } from "@/lib/api-examples/snippet"
 import { currentLanguage, translate as t } from "@/lib/i18n"
 
 export interface EmbedSnippets {
@@ -24,7 +25,7 @@ export function embedSnippets(opts: {
   })
   return {
     curl: `curl -X POST ${sessionsUrl} \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Authorization: Bearer $${KEY_ENV}" \\
   -H "Content-Type: application/json" \\
   -d '${body}'
 # → {"token": "hes_…", "expires_at": "…", "frame_url": "…"}  (${t("15 dakika geçerli")})
@@ -42,7 +43,7 @@ import httpx
 def hisar_token(kullanici_gruplari: list[str]${withUser ? ", kullanici_no: str, ad_soyad: str" : ""}) -> str:
     r = httpx.post(
         ${JSON.stringify(sessionsUrl)},
-        headers={"Authorization": f"Bearer {os.environ['HISAR_API_KEY']}"},
+        headers={"Authorization": f"Bearer {os.environ['${KEY_ENV}']}"},
         json={"assistant": ${JSON.stringify(modelName)}, "user_groups": kullanici_gruplari${
           withUser
             ? `,
@@ -57,7 +58,7 @@ def hisar_token(kullanici_gruplari: list[str]${withUser ? ", kullanici_no: str, 
 app.get("/hisar-token", requireLogin, async (req, res) => {
   const r = await fetch(${JSON.stringify(sessionsUrl)}, {
     method: "POST",
-    headers: { Authorization: \`Bearer \${process.env.HISAR_API_KEY}\`, "Content-Type": "application/json" },
+    headers: { Authorization: \`Bearer \${process.env.${KEY_ENV}}\`, "Content-Type": "application/json" },
     body: JSON.stringify({ assistant: ${JSON.stringify(modelName)}, user_groups: req.user.groups${
       withUser ? ", user: { id: req.user.id, name: req.user.name }" : ""
     } }),

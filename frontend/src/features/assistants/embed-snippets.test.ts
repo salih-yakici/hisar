@@ -11,10 +11,13 @@ const S = embedSnippets({
 describe("embedSnippets", () => {
   it("sunucu örnekleri API anahtarını ortam değişkeninden okur, tarayıcıya koymaz", () => {
     for (const code of [S.curl, S.python, S.node]) {
-      expect(code).toContain("HISAR_API_KEY")
+      expect(code).toContain("FABREON_API_KEY")
+      expect(code).not.toContain("HISAR_API_KEY")
       expect(code).toContain("assistant:ik-asistani")
       expect(code).toContain("https://api.ornek.test/v1/embed/sessions")
     }
+    expect(S.page).not.toContain("FABREON_API_KEY")
+    expect(S.iframe).not.toContain("FABREON_API_KEY")
     expect(S.page).not.toContain("HISAR_API_KEY")
     expect(S.iframe).not.toContain("HISAR_API_KEY")
   })

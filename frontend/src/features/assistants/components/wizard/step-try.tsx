@@ -10,6 +10,7 @@ import { StatusBadge } from "@/components/shared/status-badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelLabel } from "@/lib/models/hooks"
+import { KEY_ENV, KEY_PLACEHOLDER } from "@/lib/api-examples/snippet"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { useCollectionChoices, useSkills } from "../../hooks/use-assistants"
 import type { WizardValues } from "../../schemas"
@@ -122,10 +123,10 @@ export function StepTry({
             <CodeBlock
               label={t("Terminal")}
               code={`# Anahtarı bir kez değişkene ata ("$" işaretsiz, tırnak içinde)
-export HISAR_API_KEY="sk-..."
+export ${KEY_ENV}="${KEY_PLACEHOLDER}"
 
 curl ${PUBLIC_API_URL}/chat/completions \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Authorization: Bearer $${KEY_ENV}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "messages": [{"role": "user", "content": "Merhaba"}]}'`}
             />
@@ -133,18 +134,18 @@ curl ${PUBLIC_API_URL}/chat/completions \\
               label={t("Çalıştırma API'si: onay ve dosya")}
               code={`# ${t("Bitene ya da onay gerekene kadar bekler (stream: true → olaylar, background: true → 202)")}
 curl ${PUBLIC_API_URL}/runs \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Authorization: Bearer $${KEY_ENV}" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "${assistant.model_name}", "input": "Merhaba"}'
 # → {"id": "…", "status": "completed" | "requires_action", "output": {"text", "files"}, "required_action": …}
 
 # ${t("Onay gerekiyorsa (API'de yazma: Onaylı): aynı anahtarla karar ver, çalıştırma kaldığı yerden sürer")}
 curl ${PUBLIC_API_URL}/runs/<run_id>/actions/<action_id> \\
-  -H "Authorization: Bearer $HISAR_API_KEY" -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer $${KEY_ENV}" -H "Content-Type: application/json" \\
   -d '{"decision": "approve"}'
 
 # ${t("Üretilen dosya (kod çalıştırma): output.files[].id")}
-curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bearer $HISAR_API_KEY"`}
+curl -OJ ${PUBLIC_API_URL}/runs/<run_id>/files/<file_id> -H "Authorization: Bearer $${KEY_ENV}"`}
             />
           </div>
         </TabsContent>
