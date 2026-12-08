@@ -1,9 +1,13 @@
 import { translate as t } from "@/lib/i18n"
 
+import { curlAuth } from "./snippet"
+
+const TOP_K = 5
+
 /** Genel RAG API'si örnekleri (docs/03 › Genel RAG API'si, ADR-061); başlangıç kılavuzu ve koleksiyonun API sekmesi
  * aynı örneği gösterir. Anahtar koda gömülmez, ortamdan okunur. */
 export function ragExamples(baseUrl: string, collectionId: string) {
-  const auth = `-H "Authorization: Bearer $HISAR_API_KEY"`
+  const auth = curlAuth
   const query = JSON.stringify(t("Yıllık izin kaç gün?"))
   return {
     list: `curl ${baseUrl}/collections \\
@@ -14,7 +18,7 @@ export function ragExamples(baseUrl: string, collectionId: string) {
   -d '{
     "collection_ids": ["${collectionId}"],
     "query": ${query},
-    "top_k": 5
+    "top_k": ${TOP_K}
   }'
 # ${t("Yanıt: chunks[] — content, filename, heading_path, page_from, page_to, score")}`,
     upload: `curl ${baseUrl}/documents \\

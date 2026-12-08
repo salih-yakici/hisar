@@ -263,5 +263,7 @@
   "Açıklama en fazla {{max}} karakter.": "Description can be at most {{max}} characters.",
   "En çok {{max}} anahtar seçilebilir.": "You can select at most {{max}} keys.",
   "En çok {{max}} soru yazabilirsin.": "You can write up to {{max}} questions.",
-  "Her soru en fazla {{max}} karakter.": "Each question can be at most {{max}} characters."
+  "Her soru en fazla {{max}} karakter.": "Each question can be at most {{max}} characters.",
+  "Sakin ve sıcak bir tonla": "In a calm and warm tone",
+  "Türkçe okunuş (OpenAI dışı parametre)": "Turkish reading (non-OpenAI parameter)"
 }

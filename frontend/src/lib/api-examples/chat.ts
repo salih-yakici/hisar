@@ -1,109 +1,77 @@
-/** Playground "Kodu al": o anki ayarla çalışan OpenAI uyumlu örnekler. Model: sunucunun verdiği API adı
- * (infra/models.toml, ADR-026), rol değil. */
+/** Sohbet örneği (MH): düz model, asistan (`assistant:<ad>`) ve Playground "Kodu al" aynı üreticiden. Model: sunucunun
+ * verdiği API adı (infra/models.toml, ADR-026), rol değil. */
 import { translate } from "@/lib/i18n"
+import type { SamplingParam } from "@/lib/models/sampling"
 
+import { curlJson, pyClient, pyNumber, type Snippets, str, tsClient } from "./snippet"
+
+/** Playground "Kodu al" hedefi (asistanın yayındaki adı). */
 export type SnippetTarget = { kind: "assistant"; modelName: string }
-
-interface Snippets {
-  curl: string
-  python: string
-  typescript: string
-}
-
-/** JSON dizgesi Python ve TS'de de geçerli bir dizge değişmezi (kaçışlar aynı). */
-const str = (s: string) => JSON.stringify(s)
-
-/** curl gövdesi tek tırnak içinde: içerideki ' kabukta '\'' olur. */
-const shellQuote = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
-
-export function playgroundSnippets(baseUrl: string, target: SnippetTarget): Snippets {
-  const model = target.modelName
-  const user = { role: "user", content: translate("Merhaba") }
-  // Okunur gövde: ileti tek satır (JSON.stringify girintisi iletiyi dağıtır)
-  const body = [
-    "{",
-    `  "model": ${str(model)},`,
-    `  "messages": [\n    {"role": "user", "content": ${str(user.content)}}\n  ]`,
-    "}",
-  ].join("\n")
-  const pyMsgs = `        {"role": "user", "content": ${str(user.content)}},`
-  const tsMsgs = `    { role: "user", content: ${str(user.content)} },`
-  const pySources = `\n# ${translate("Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası")}\nprint((yanit.model_extra or {}).get("metadata", {}).get("sources", []))`
-  const tsSources = `\n// ${translate("Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası")}\nconsole.log((yanit as unknown as { metadata?: { sources?: unknown[] } }).metadata?.sources)`
-
-  return {
-    curl: `curl ${baseUrl}/chat/completions \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d ${shellQuote(body)}`,
-    python: `import os
-
-from openai import OpenAI
-
-client = OpenAI(base_url=${str(baseUrl)}, api_key=os.environ["HISAR_API_KEY"])
-
-yanit = client.chat.completions.create(
-    model=${str(model)},
-    messages=[
-${pyMsgs}
-    ],
-)
-print(yanit.choices[0].message.content)${pySources}`,
-    typescript: `import OpenAI from "openai"
-
-const client = new OpenAI({ baseURL: ${str(baseUrl)}, apiKey: process.env.HISAR_API_KEY })
-
-const yanit = await client.chat.completions.create({
-  model: ${str(model)},
-  messages: [
-${tsMsgs}
-  ],
-})
-console.log(yanit.choices[0].message.content)${tsSources}`,
-  }
-}
 
 export const ASSISTANT_MODEL = "assistant:document-assistant"
 
-/** `model`: güçlü modelin API adı (ör. hisar-qwen3.8-27b); yüklenene kadar yer tutucu. */
-export function quickstartExamples(baseUrl: string, model: string) {
-  const hello = JSON.stringify(translate("Merhaba"))
-  return {
-    curl: `curl ${baseUrl}/chat/completions \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "${model}",
-    "messages": [{"role": "user", "content": ${hello}}]
-  }'`,
-    python: `import os
+/** OpenAI SDK'larının doğrudan argüman olarak bildiği örnekleme adları; ötekiler (top_k, min_p …) SDK dışı. */
+const OPENAI_NATIVE: ReadonlySet<string> = new Set(["top_p", "presence_penalty", "frequency_penalty"])
 
-from openai import OpenAI
+interface ChatOptions {
+  model: string
+  /** Kullanıcı iletisi; verilmezse "Merhaba". */
+  message?: string
+  /** Gelişmiş hâl: modelin şemasındaki parametreler önerilen değerleriyle. */
+  sampling?: readonly SamplingParam[]
+  /** Asistan yanıtındaki kaynakları (metadata.sources) yazdır. */
+  sources?: boolean
+}
 
-client = OpenAI(base_url="${baseUrl}", api_key=os.environ["HISAR_API_KEY"])
+export function chatExample(base: string, { model, message, sampling = [], sources = false }: ChatOptions): Snippets {
+  const content = message ?? translate("Merhaba")
+  const native = sampling.filter((p) => OPENAI_NATIVE.has(p.name))
+  const other = sampling.filter((p) => !OPENAI_NATIVE.has(p.name))
+  const body: Record<string, unknown> = { model, messages: [{ role: "user", content }] }
+  for (const p of sampling) body[p.name] = p.default
+  const sourcesNote = translate("Kaynaklar: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası")
 
-yanit = client.chat.completions.create(
-    model="${model}",
-    messages=[{"role": "user", "content": ${hello}}],
-)
-print(yanit.choices[0].message.content)`,
-    typescript: `import OpenAI from "openai"
+  const python = [
+    pyClient(base),
+    "yanit = client.chat.completions.create(",
+    `    model=${str(model)},`,
+    `    messages=[{"role": "user", "content": ${str(content)}}],`,
+    ...native.map((p) => `    ${p.name}=${pyNumber(p.default, p.integer)},`),
+    ...(other.length
+      ? [
+          `    extra_body={${other.map((p) => `${str(p.name)}: ${pyNumber(p.default, p.integer)}`).join(", ")}},  # ${translate("OpenAI dışı parametreler")}`,
+        ]
+      : []),
+    ")",
+    "print(yanit.choices[0].message.content)",
+    ...(sources ? [`# ${sourcesNote}`, `print((yanit.model_extra or {}).get("metadata", {}).get("sources", []))`] : []),
+  ].join("\n")
 
-const client = new OpenAI({ baseURL: "${baseUrl}", apiKey: process.env.HISAR_API_KEY })
+  // OpenAI dışı adlar ayrı değişkenden yayılır: nesne değişmezi olmadığı için fazla alan denetimi yapılmaz, SDK gövdeyi
+  // olduğu gibi gönderir (S3; bastırma satırı yok)
+  const typescript = [
+    tsClient(base),
+    ...(other.length
+      ? [
+          `// ${translate("OpenAI dışı parametreler; sunucu kabul eder")}`,
+          `const vllm = { ${other.map((p) => `${p.name}: ${p.default}`).join(", ")} }`,
+          "",
+        ]
+      : []),
+    "const yanit = await client.chat.completions.create({",
+    `  model: ${str(model)},`,
+    `  messages: [{ role: "user", content: ${str(content)} }],`,
+    ...native.map((p) => `  ${p.name}: ${p.default},`),
+    ...(other.length ? ["  ...vllm,"] : []),
+    "})",
+    "console.log(yanit.choices[0].message.content)",
+    ...(sources
+      ? [
+          `// ${sourcesNote}`,
+          "console.log((yanit as unknown as { metadata?: { sources?: unknown[] } }).metadata?.sources)",
+        ]
+      : []),
+  ].join("\n")
 
-const yanit = await client.chat.completions.create({
-  model: "${model}",
-  messages: [{ role: "user", content: ${hello} }],
-})
-console.log(yanit.choices[0].message.content)`,
-    assistant: `curl ${baseUrl}/chat/completions \\
-  -H "Authorization: Bearer $HISAR_API_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "model": "${ASSISTANT_MODEL}",
-    "messages": [{"role": "user", "content": ${JSON.stringify(translate("Yıllık izin kaç gün?"))}}]
-  }'
-# ${translate("Yanıtta metadata.sources: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası.")}
-# ${translate("Aramayı belirli koleksiyonlarla sınırlamak için:")} "metadata": {"collection_ids": ["<collection-id>"]}`,
-  }
+  return { curl: curlJson(base, "/chat/completions", body), python, typescript }
 }

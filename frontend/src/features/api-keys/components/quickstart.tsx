@@ -4,16 +4,22 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelNames } from "@/lib/models/hooks"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { quickstartExamples } from "@/lib/api-examples/chat"
+import { chatExample } from "@/lib/api-examples/chat"
 import { ragExamples } from "@/lib/api-examples/knowledge"
+import { MODEL_PLACEHOLDER } from "@/lib/api-examples/snippet"
 import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_ROLES, MODEL_USES } from "../quickstart"
 
 /** OpenAI uyumlu uç; müşteri hazır SDK'sını yalnızca base_url değiştirerek kullanır. */
 export function Quickstart() {
   const names = useModelNames()
-  const examples = quickstartExamples(PUBLIC_API_URL, names.strong ?? "<model>")
-  const rag = ragExamples(PUBLIC_API_URL, "<collection-id>")
   const { t } = useTranslation()
+  const examples = chatExample(PUBLIC_API_URL, { model: names.strong ?? MODEL_PLACEHOLDER })
+  const assistant = chatExample(PUBLIC_API_URL, {
+    model: ASSISTANT_MODEL,
+    message: t("Yıllık izin kaç gün?"),
+    sources: true,
+  })
+  const rag = ragExamples(PUBLIC_API_URL, "<collection-id>")
   const rows = [
     ...MODEL_ROLES.flatMap((role) => (names[role] ? [{ name: names[role], use: MODEL_USES[role] }] : [])),
     { name: ASSISTANT_MODEL, use: ASSISTANT_USE },
@@ -51,7 +57,7 @@ export function Quickstart() {
           <CodeBlock code={examples.typescript} label="TypeScript" />
         </TabsContent>
         <TabsContent value="assistant" className="flex flex-col gap-2">
-          <CodeBlock code={examples.assistant} label={t("Terminal")} />
+          <CodeBlock code={assistant.curl} label={t("Terminal")} />
           <p className="text-xs text-muted-foreground">
             {t(
               "API anahtarıyla gelen istekler yalnızca erişim grubu olmayan koleksiyonlarda arar. Gruplu koleksiyonlar portaldaki “Asistana sor” ile, kullanıcının gruplarına göre kullanılır."

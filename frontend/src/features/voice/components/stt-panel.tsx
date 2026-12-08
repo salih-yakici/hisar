@@ -9,7 +9,9 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect } from "@/components/ui/native-select"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { transcriptionExamples } from "@/lib/api-examples/audio"
+import { transcriptionExample } from "@/lib/api-examples/audio"
+import { MODEL_PLACEHOLDER } from "@/lib/api-examples/snippet"
+import { useModelNames } from "@/lib/models/hooks"
 import { useRecorder } from "../hooks/use-recorder"
 import { useTranscribe } from "../hooks/use-voice"
 import type { TranscriptSegment } from "../types"
@@ -25,6 +27,7 @@ export const confidence = (segment: TranscriptSegment) =>
 /** Yazıya dökme: mikrofon ya da dosya; sonuçta metin, segment zamanları ve güven. */
 export function SttPanel() {
   const { t } = useTranslation()
+  const names = useModelNames()
   const ids = { language: useId(), prompt: useId(), file: useId() }
   const [language, setLanguage] = useState("tr")
   const [prompt, setPrompt] = useState("")
@@ -105,7 +108,13 @@ export function SttPanel() {
             e.target.value = ""
           }}
         />
-        <CodeDialog examples={transcriptionExamples(PUBLIC_API_URL, language, prompt.trim())} />
+        <CodeDialog
+          examples={transcriptionExample(PUBLIC_API_URL, names.stt ?? MODEL_PLACEHOLDER, {
+            language,
+            prompt: prompt.trim(),
+            verbose: true,
+          })}
+        />
       </div>
       {recorder.state === "denied" && (
         <InlineError>

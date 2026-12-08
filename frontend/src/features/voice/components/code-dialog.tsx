@@ -1,7 +1,7 @@
 import { CodeIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { CodeBlock } from "@/components/shared/code-block"
+import { ApiExampleTabs } from "@/components/shared/api-example/api-example-tabs"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -11,10 +11,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import type { Snippets } from "@/lib/api-examples/snippet"
 
 /** "Kodu göster": stüdyodaki ayarların genel ses API'sindeki karşılığı; geliştirici buradan API'ye geçer. */
-export function CodeDialog({ examples }: { examples: { curl: string; python: string } }) {
+export function CodeDialog({ examples }: { examples: Snippets }) {
   const { t } = useTranslation()
   return (
     <Dialog>
@@ -24,7 +24,7 @@ export function CodeDialog({ examples }: { examples: { curl: string; python: str
           {t("Kodu göster")}
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-(--dialog-max-height) overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t("Aynısını API'den yap")}</DialogTitle>
           <DialogDescription>
@@ -33,18 +33,7 @@ export function CodeDialog({ examples }: { examples: { curl: string; python: str
             )}
           </DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="curl" className="min-w-0">
-          <TabsList>
-            <TabsTrigger value="curl">curl</TabsTrigger>
-            <TabsTrigger value="python">Python</TabsTrigger>
-          </TabsList>
-          <TabsContent value="curl">
-            <CodeBlock code={examples.curl} label={t("Terminal")} />
-          </TabsContent>
-          <TabsContent value="python">
-            <CodeBlock code={examples.python} label="Python" />
-          </TabsContent>
-        </Tabs>
+        <ApiExampleTabs examples={examples} />
       </DialogContent>
     </Dialog>
   )

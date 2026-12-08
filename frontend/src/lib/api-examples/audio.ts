@@ -1,3 +1,9 @@
+/** Ses örnekleri (MH): Ses stüdyosunun "Kodu göster" penceresi ve Modeller aynı üreticiden. Model: sunucunun verdiği
+ * API adı (ses API'si alanı yok sayar, kullanılan model yanıtın X-Hisar-Model başlığında; docs/03). */
+import { translate } from "@/lib/i18n"
+
+import { curlAuth, curlJson, pyClient, type Snippets, shellQuote, str, tsClient } from "./snippet"
+
 /** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */
 export interface SpeechSettings {
   input: string
@@ -6,66 +12,107 @@ export interface SpeechSettings {
   normalize: boolean
 }
 
-/** "Kodu göster": stüdyodaki ayarların genel ses API'sindeki karşılığı (OpenAI uyumlu; anahtar yer tutucu). */
-export function speechExamples(base: string, s: SpeechSettings) {
-  const body: Record<string, unknown> = { input: s.input || "Merhaba", voice: s.voice }
-  if (s.speed !== 1) body.speed = s.speed
-  if (!s.normalize) body.normalize = false
-  const json = JSON.stringify(body, null, 2)
-  const extra = [
-    ...(s.speed !== 1 ? [`    speed=${s.speed},`] : []),
-    ...(!s.normalize ? [`    extra_body={"normalize": False},`] : []),
-  ]
+const ADVANCED_FORMAT = "mp3"
+const DEFAULT_FORMAT = "wav"
+const AUDIO_FILE = "kayit.wav"
+const pyBool = (v: boolean) => (v ? "True" : "False")
+const tsImports = (base: string) => `import fs from "node:fs"\n\n${tsClient(base)}`
+
+/** Seslendirme. Varsayılan ayarlar yazılmaz; gelişmiş hâl biçim, hız, üslup ve Türkçe okunuşu açıkça yazar. */
+export function speechExample(base: string, model: string, s: SpeechSettings, advanced = false): Snippets {
+  const input = s.input || translate("Merhaba")
+  const withSpeed = advanced || s.speed !== 1
+  const withNormalize = advanced || !s.normalize
+  const instructions = translate("Sakin ve sıcak bir tonla")
+  const ext = advanced ? ADVANCED_FORMAT : DEFAULT_FORMAT
+  const body: Record<string, unknown> = { model, input, voice: s.voice }
+  if (advanced) Object.assign(body, { response_format: ADVANCED_FORMAT, instructions })
+  if (withSpeed) body.speed = s.speed
+  if (withNormalize) body.normalize = s.normalize
+  const normalizeNote = translate("Türkçe okunuş (OpenAI dışı parametre)")
   return {
-    curl: [
-      `curl ${base}/audio/speech \\`,
-      `  -H "Authorization: Bearer $HISAR_API_KEY" \\`,
-      `  -H "Content-Type: application/json" \\`,
-      `  -d '${json.replaceAll("'", "'\\''")}' \\`,
-      `  -o ses.wav`,
-    ].join("\n"),
+    curl: curlJson(base, "/audio/speech", body, ` \\\n  -o ses.${ext}`),
     python: [
-      "from openai import OpenAI",
-      "",
-      `client = OpenAI(base_url="${base}", api_key=HISAR_API_KEY)`,
-      "audio = client.audio.speech.create(",
-      `    model="tts",`,
-      `    voice=${JSON.stringify(s.voice)},`,
-      `    input=${JSON.stringify(s.input || "Merhaba")},`,
-      ...extra,
+      pyClient(base),
+      "ses = client.audio.speech.create(",
+      `    model=${str(model)},`,
+      `    voice=${str(s.voice)},`,
+      `    input=${str(input)},`,
+      ...(advanced ? [`    response_format="${ADVANCED_FORMAT}",`, `    instructions=${str(instructions)},`] : []),
+      ...(withSpeed ? [`    speed=${s.speed},`] : []),
+      ...(withNormalize ? [`    extra_body={"normalize": ${pyBool(s.normalize)}},  # ${normalizeNote}`] : []),
       ")",
-      `audio.write_to_file("ses.wav")`,
+      `ses.write_to_file("ses.${ext}")`,
+    ].join("\n"),
+    typescript: [
+      tsImports(base),
+      ...(withNormalize ? [`// ${normalizeNote}`, `const extra = { normalize: ${s.normalize} }`, ""] : []),
+      "const ses = await client.audio.speech.create({",
+      `  model: ${str(model)},`,
+      `  voice: ${str(s.voice)},`,
+      `  input: ${str(input)},`,
+      ...(advanced ? [`  response_format: "${ADVANCED_FORMAT}",`, `  instructions: ${str(instructions)},`] : []),
+      ...(withSpeed ? [`  speed: ${s.speed},`] : []),
+      ...(withNormalize ? ["  ...extra,"] : []),
+      "})",
+      `fs.writeFileSync("ses.${ext}", Buffer.from(await ses.arrayBuffer()))`,
     ].join("\n"),
   }
 }
 
-export function transcriptionExamples(base: string, language: string, prompt: string) {
+interface TranscriptionOptions {
+  /** Dil kodu (ISO 639-1); boşsa model kendisi bulur. */
+  language: string
+  /** Yazım ipucu (özel adlar); boşsa yazılmaz. */
+  prompt: string
+  /** verbose_json: bölüm bölüm zaman damgalı çıktı. */
+  verbose: boolean
+}
+
+/** Ses tanıma. */
+export function transcriptionExample(
+  base: string,
+  model: string,
+  { language, prompt, verbose }: TranscriptionOptions
+): Snippets {
   const fields = [
+    `-F model=${shellQuote(model)}`,
     ...(language ? [`-F language=${language}`] : []),
-    ...(prompt ? [`-F prompt=${JSON.stringify(prompt)}`] : []),
-  ]
-  const args = [
-    ...(language ? [`    language=${JSON.stringify(language)},`] : []),
-    ...(prompt ? [`    prompt=${JSON.stringify(prompt)},`] : []),
+    ...(prompt ? [`-F prompt=${shellQuote(prompt)}`] : []),
+    ...(verbose ? ["-F response_format=verbose_json", `-F "timestamp_granularities[]=segment"`] : []),
   ]
   return {
     curl: [
       `curl ${base}/audio/transcriptions \\`,
-      `  -H "Authorization: Bearer $HISAR_API_KEY" \\`,
-      `  -F file=@kayit.wav${fields.length ? " \\" : ""}`,
+      `  ${curlAuth} \\`,
+      `  -F file=@${AUDIO_FILE} \\`,
       ...fields.map((f, i) => `  ${f}${i < fields.length - 1 ? " \\" : ""}`),
     ].join("\n"),
     python: [
-      "from openai import OpenAI",
-      "",
-      `client = OpenAI(base_url="${base}", api_key=HISAR_API_KEY)`,
-      "result = client.audio.transcriptions.create(",
-      `    model="stt",`,
-      `    file=open("kayit.wav", "rb"),`,
-      ...args,
-      `    response_format="verbose_json",`,
+      pyClient(base),
+      "sonuc = client.audio.transcriptions.create(",
+      `    model=${str(model)},`,
+      `    file=open("${AUDIO_FILE}", "rb"),`,
+      ...(language ? [`    language=${str(language)},`] : []),
+      ...(prompt ? [`    prompt=${str(prompt)},`] : []),
+      ...(verbose ? [`    response_format="verbose_json",`, `    timestamp_granularities=["segment"],`] : []),
       ")",
-      "print(result.text)",
+      verbose
+        ? 'for s in sonuc.segments or []:\n    print(f"{s.start:.1f}–{s.end:.1f}: {s.text}")'
+        : "print(sonuc.text)",
+    ].join("\n"),
+    typescript: [
+      tsImports(base),
+      "const sonuc = await client.audio.transcriptions.create({",
+      `  model: ${str(model)},`,
+      `  file: fs.createReadStream("${AUDIO_FILE}"),`,
+      ...(language ? [`  language: ${str(language)},`] : []),
+      ...(prompt ? [`  prompt: ${str(prompt)},`] : []),
+      ...(verbose ? [`  response_format: "verbose_json",`, `  timestamp_granularities: ["segment"],`] : []),
+      "})",
+      verbose
+        ? "for (const s of sonuc.segments ?? []) console.log(`${s.start.toFixed(1)}–${s.end.toFixed(1)}: ${s.text}`)"
+        : "console.log(sonuc.text)",
     ].join("\n"),
   }
 }

@@ -8,7 +8,8 @@ describe("RAG API örnekleri", () => {
   it("adres ve koleksiyon kimliği örnekte; anahtar koda gömülmez, ortamdan okunur", () => {
     for (const code of Object.values(ex)) {
       expect(code).toContain("https://api.ornek.test/v1/")
-      expect(code).toContain("HISAR_API_KEY")
+      expect(code).toContain("FABREON_API_KEY")
+      expect(code).not.toContain("HISAR_API_KEY")
       expect(code).not.toMatch(/sk-[A-Za-z0-9]/)
     }
     expect(ex.search).toContain('"collection_ids": ["11111111-2222-3333-4444-555555555555"]')

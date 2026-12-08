@@ -685,7 +685,8 @@ ekranları):
   + indir. Ton ayarı modelde yok, ekranda yazılı.
 - **Sesten yazıya:** dil, yazım ipucu; mikrofon (tarayıcıda 16 kHz WAV'a çevrilir) ya da dosya; sonuç metin +
   segment zamanları + güven (Whisper'ın segment log-olasılığı). Kelime zamanı ve konuşmacı ayrımı yok (vLLM / S5).
-- Her sekmede **"Kodu göster"**: aynı ayarların genel ses API'sindeki curl ve Python karşılığı, anahtar yer tutucu.
+- Her sekmede **"Kodu göster"**: aynı ayarların genel ses API'sindeki curl, Python ve TypeScript karşılığı; modelin
+  gerçek adıyla (rol adı değil; ad görülemiyorsa `<model>`), anahtar `FABREON_API_KEY` ortam değişkeninden.
 - Durumlar: ses rolü yoksa boş durum (operatör açınca çalışır), yükleniyor iskeleti, hata (Türkçe + tekrar dene).
 - Çağrılar portal-api `/api/voice/*` → voice modülü, kullanıcının kısa ömürlü portal anahtarıyla (harcama kuruma).
 

@@ -9,7 +9,9 @@ import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { PUBLIC_API_URL } from "@/lib/config"
 import { k } from "@/lib/i18n"
-import { speechExamples } from "@/lib/api-examples/audio"
+import { speechExample } from "@/lib/api-examples/audio"
+import { MODEL_PLACEHOLDER } from "@/lib/api-examples/snippet"
+import { useModelNames } from "@/lib/models/hooks"
 import { useReading, useSynthesize } from "../hooks/use-voice"
 import type { Voice } from "../types"
 import { CodeDialog } from "./code-dialog"
@@ -31,6 +33,7 @@ const SAMPLE =
 /** Seslendirme: metin, ses, hız, okunuş önizlemesi; sonuç oynatılır ve indirilir. Ton ayarı modelde yok. */
 export function TtsPanel({ voices }: { voices: Voice[] }) {
   const { t } = useTranslation()
+  const names = useModelNames()
   const ids = { text: useId(), voice: useId(), speed: useId(), normalize: useId() }
   const [input, setInput] = useState(SAMPLE)
   const [voice, setVoice] = useState(voices[0]?.id ?? DEFAULT_VOICE)
@@ -122,7 +125,7 @@ export function TtsPanel({ voices }: { voices: Voice[] }) {
           <AudioLinesIcon aria-hidden />
           {synth.isPending ? t("Seslendiriliyor…") : t("Seslendir")}
         </Button>
-        <CodeDialog examples={speechExamples(PUBLIC_API_URL, settings)} />
+        <CodeDialog examples={speechExample(PUBLIC_API_URL, names.tts ?? MODEL_PLACEHOLDER, settings)} />
       </div>
 
       {synth.isError && <InlineError error={synth.error} />}
