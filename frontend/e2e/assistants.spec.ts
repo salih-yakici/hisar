@@ -47,7 +47,7 @@ test("asistan: adım adım oluştur (skill + model) → yayınla → düzenle �
   await expectNoHorizontalScroll(page)
   await snap(page, info, "51-asistan-yetenek")
 
-  // ④ Davranış: model · ⑤ Koruma · ⑥ Dene → oluştur
+  // ④ Davranış: model · ⑤ Değerlendir · ⑥ Dene → oluştur
   await next()
   await page.getByLabel("Model", { exact: true }).selectOption("medium")
   await expect(page.getByLabel("Talimat (sistem promptu)")).toHaveValue(/Türkçe cevap veren/)

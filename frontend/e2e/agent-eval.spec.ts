@@ -80,8 +80,7 @@ test("ajan değerlendirmesi: alt asistan, test ortamı, kayıttan senaryo", asyn
     expect(policy.slug).toBeTruthy()
 
     // Değerlendirme: bağlı sistemden kaydet → senaryo → kaydet → koş
-    await page.goto(`/assistants/${hr.id}?step=try`)
-    await page.getByRole("tab", { name: "Değerlendir" }).click()
+    await page.goto(`/assistants/${hr.id}?step=evaluate`)
     await page.getByRole("tab", { name: /Soru seti/ }).click()
     await page.getByLabel("Kaydedilecek soru").fill("1002 numaralı personelin kalan izni kaç gün?")
     await page.getByRole("button", { name: "Çalıştır ve kaydet" }).click()
