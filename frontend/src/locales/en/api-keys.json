@@ -42,6 +42,10 @@
   "Bütçe ({{currency}})": "Budget ({{currency}})",
   "En fazla {{max}}.": "At most {{max}}.",
   "En az {{min}}.": "At least {{min}}.",
-  "Modeller ve örnekler": "Models and examples",
-  "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki Başlangıç kılavuzunda.": "This key works with every service. Where to start is in the Quick start on this page."
+  "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki Başlangıç kılavuzunda.": "This key works with every service. Where to start is in the Quick start on this page.",
+  "Her anahtar tüm hizmetlerde çalışır; hizmet başına ayrı anahtar gerekmez.": "Every key works with all services; you don't need a separate key per service.",
+  "Nereden başlamalı?": "Where to start?",
+  "Sohbet, vektör gömme, ses tanıma ve seslendirme; örnekler ve gelişmiş parametreler.": "Chat, vector embedding, speech recognition and text-to-speech; examples and advanced parameters.",
+  "Kendi asistanın: asistanı aç › Dene ve yayınla › API ile kullan. Yerleşik doküman asistanı için model: <code>{{model}}</code>.": "Your own agent: open the agent › Test and publish › Use via API. For the built-in document agent, the model is <code>{{model}}</code>.",
+  "Dokümanlarında ara ya da doküman yükle: koleksiyonu aç › API sekmesi.": "Search your documents or upload documents: open the collection › API tab."
 }

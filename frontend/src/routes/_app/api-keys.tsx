@@ -5,6 +5,7 @@ import { z } from "zod"
 import { PageHeader } from "@/components/shared/page-header"
 import { ApiKeysPanel } from "@/features/api-keys/components/api-keys-panel"
 import { Quickstart } from "@/features/api-keys/components/quickstart"
+import { START_LINKS } from "@/features/api-keys/start-links"
 import { useMe } from "@/features/auth/hooks/use-me"
 import { WebhooksPanel } from "@/features/webhooks/components/webhooks-panel"
 import { can } from "@/lib/permissions"
@@ -24,8 +25,6 @@ function ApiKeysPage() {
   const navigate = useNavigate({ from: Route.fullPath })
   // Arayüz kolaylığı; yetkiyi backend denetler (owner/admin, docs/03)
   const canManage = can(me, "platform.api_keys.manage")
-  // Kılavuzdaki Modeller bağlantısı Modeller sayfasıyla aynı izni ister
-  const canSeeModels = can(me, "platform.catalog.view")
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={t("API anahtarları")} description={t("Uygulamanı platforma bağlayan anahtarlar.")} />
@@ -35,7 +34,8 @@ function ApiKeysPage() {
         // Yenilemede tekrar açılmasın: parametre ilk açılışta adresten silinir
         onCreateOpened={() => navigate({ search: {}, replace: true })}
       />
-      <Quickstart canSeeModels={canSeeModels} />
+      {/* Yönlendirme yalnızca hedefini görebilene (AKB) */}
+      <Quickstart links={START_LINKS.filter((l) => can(me, l.perm))} />
       {canManage && <WebhooksPanel />}
     </div>
   )

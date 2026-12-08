@@ -221,7 +221,11 @@ Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
 Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gösterilir,
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
-Yanında kısa başlangıç kılavuzu: `base_url` ve Modeller bağlantısı ("Modeller ve örnekler", `platform.catalog.view`).
+Altında başlangıç kılavuzu (API kullanımının tek başlangıç noktası, AKB): `base_url`, "Her anahtar tüm hizmetlerde çalışır;
+hizmet başına ayrı anahtar gerekmez." ve "Nereden başlamalı?" altında yönlendirmeler; her biri yalnızca hedefini
+görebilene: Modeller (`platform.catalog.view`), Asistanlar (`studio.assistants.view`; asistan › Dene ve yayınla › API ile
+kullan, yerleşik doküman asistanının model adı `assistant:document-assistant`), Koleksiyonlar
+(`knowledge.collections.manage`, koleksiyonun API sekmesinin koşulu). Hiç izin yoksa bölüm görünmez.
 Anahtar bir kez gösterilirken altında tek satır: "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki
 Başlangıç kılavuzunda." (bağlantı, seçim ve örnek yok; AKB). Anahtar gösterilirken Esc ve dışarı tıklama pencereyi
 kapatmaz; "Kopyaladım, kapat" kapatır.
