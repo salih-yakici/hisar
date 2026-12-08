@@ -1,6 +1,6 @@
 # B1M — Qwen4'ün sunucudaki bağlamını 65.536'dan 1.048.576 token'a açmak
 
-**Durum: sürüm 1 (2026-12-08); TL onayı 2026-12-08 (K1 "1.048.576 (Önerilen)", K2 "100.000'de kalsın (Önerilen)", K3 "Açılış + duman + 1M istek + patterns (Önerilen)"); denetmen tasarım kapısı bekliyor.** Sürüm geçmişi sonda.
+**Durum: sürüm 2 (2026-12-08). TL onayı 2026-12-08 (sürüm 1 K1–K3; sürüm 2'de bulgu 1 seçeneği (a) "Ölçümsüz kabul + üretim izlemesi (Önerilen)"); denetmen 2. tur bekliyor. Sürüm 1 @ e6fef84d ŞARTLI UYGUN (`docs/denetim/2026-12-08-b1m-tasarim.md`); iki bulgu (§ "Şart → madde (sürüm 1 kaydı)") işlendi.** Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
 
@@ -24,7 +24,9 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
 100.000'lik kurum kısıtı belirler:
 - **Ajan:** tek çalıştırmada modele en çok 100.000 token gider (bugün 56.512).
 - **Uzun görev:** araç çıktılı görevlerde özet ~39.500 yerine ~70.000 token'da başlar. Daha az özet olur; her istek
-  daha uzun, daha pahalı ve daha yavaş olur. Etkisini ölçümle göreceğiz.
+  daha uzun, daha pahalı ve daha yavaş olur. **Bu bölge (girdi 39.558 – 100.000 token) ölçülmeden açılıyor:**
+  mevcut ölçümlerin hiçbiri oraya girmiyor (en uzun eval görevi ~2.300 token). TL kararı: ölçümsüz kabul, risk
+  kayıtta, üretimde izlenir (aşağıda "Üretim izlemesi").
 - **Portal sohbeti:** değişmez. Geçmiş penceresi 12.000 token, özet eşiği o.
 - **Doğrudan API:** müşteri 64k ile 100k arası istek atabilir hale gelir.
 - **Panel:** operatör kurum başına kısıtı 200.000'e kadar çıkarabilir. Bugün tavan 65.536.
@@ -44,7 +46,7 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
   - Alternatif: **524.288** (yarısı). Payı değiştirmeden ~3,8 tam boy konuşma sığar. 1M'e geçiş sonra tek satır.
     Eksisi: istediğin hedefe bugün varmaz.
 - **K2 — Kurum girdi kısıtı 100.000'de kalsın mı?** Öneri: **kalsın.** Bu plan yalnızca modelin penceresini açar.
-  Etkisi (yukarıdaki ajan, özet ve API satırları) ölçümle görülür.
+  Etkisi (yukarıdaki ajan, özet ve API satırları) ölçülmez, üretimde izlenir (sürüm 2, TL kararı (a)).
   - Alternatif 1: kısıtı yükselt (ör. 262.144). Ayrı plan ve ölçüm ister: maliyet, gecikme, özet kalitesi. Tek
     kurum belleğin daha büyük kısmını tutabilir.
   - Alternatif 2: kısıtı 56.000'e indir; ajan bugünkü gibi davranır, ölçüm gerekmez. Eksisi: doğrudan API'de
@@ -54,7 +56,10 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
   - duman testi ×5;
   - **~1M token'lık tek uzun istek denemesi.** vLLM'in kendi aracıyla, yeni kod yok. 1M'in gerçekten çalıştığını
     gösteren tek kanıt bu.
-  - **iş biçimi ölçümü** (`eval-patterns`). Ajanın girdi tavanı ve özet eşiği değiştiği için.
+  - **iş biçimi ölçümü** (`eval-patterns`). Yalnızca **gerileme denetimi**: senaryolar değişmeyen bölgede
+    (en uzun görev ~2.300 token, uzun sohbet 12.000'lik geçmiş penceresinde) kalır; yeni açılan 39.558 üstü bölgeyi
+    ölçmez. O bölge için TL kararı (sürüm 2): ölçümsüz kabul + üretim izlemesi. Reddedilen seçenek (b): ai-quality'nin
+    39.558'i aşan yeni bir uzun bağlam ölçümü (`evals/` kapsamı genişler).
 
   Alternatifler:
   - uzun istek denemesi olmasın. Daha kısa sürer ama 1M yalnızca logla kanıtlanır.
@@ -76,23 +81,28 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
    - operatör paneli › Kısıtlar "model bağlamı" 1.048.576;
    - `GET /models` bağlamı 1048576;
    - iş biçimi raporunda ajan bütçesi 100000.
-6. `eval-patterns path=engine r=2` ≥ Q4 kabul seviyesi (26/28). Düşüş TL'ye gider. Uzun görev / uzun sohbet
-   satırları ve özet sayısı bilgi.
-7. Geri dönüş komutları kayıtta yazılı (teknik ek › Adım 2).
+6. `eval-patterns path=engine r=2` gerileme denetimi (değişmeyen bölge; 39.558 üstünü ölçmez). Tablo eşiği 28/28;
+   karşılaştırma değeri 26/28 = Q4'te TL istisnasıyla kabul edilen değer. 26/28'in altı tekrar kuralıyla TL'ye gider
+   (teknik ek › S4). Uzun görevin `max_call_tokens` satırı bilgi.
+7. Üretim izlemesi tanımlı ve ilk okuması kayıtta (teknik ek › Üretim izlemesi): dağıtım öncesi ve sonrası 7 gün.
+8. Geri dönüş komutları kayıtta yazılı (teknik ek › Adım 2).
 
 **Adım → sahip:**
 
 | Adım | Sahip | İş |
 |---|---|---|
 | 1 | devops | `models.toml` bağlam değeri, GPU ayarının yeniden üretimi, docs/15 log satırı; arka uç kapıları |
-| 2 | TL yürütür (komutlar devops, ölçüm tablosu ai-quality onaylı, kayıt yönetici) | GPU: açılış, log, duman, uzun istek. Uygulama: güncelleme, servis yeniden başlatma, iş biçimi ölçümü. Kabul kaydı |
+| 2 | TL yürütür (komutlar devops, ölçüm tablosu ai-quality onaylı, kayıt yönetici) | GPU: açılış, log, duman, uzun istek. Uygulama: güncelleme, servis yeniden başlatma, iş biçimi gerileme denetimi. Üretim izlemesinin ilk okuması (7 gün). Kabul kaydı |
 
 **Risk:**
 - **Kesinti:** GPU servisi yeniden açılırken ~10 dk kesinti olur (Q4 açılışı ~10 dk sürdü). Zamanı TL seçer.
 - **Uzun istek yükü:** 1M'lik tek istek belleğin yarısını tutar ve uzun sürer; o sırada öteki kullanıcılar
   yavaşlar. Müşteri bunu yapamaz (kurum kısıtı 100k). Deneme sessiz saatte yapılır.
-- **Uzun görev:** özet daha geç başlar. Uzun görevlerde maliyet ve gecikme artar; kalite iki yöne de gidebilir.
-  Ölçüm (K3) bunu gösterir.
+- **Uzun görev (ölçülmeyen bölge, kayıtlı risk):** özet 39.558 yerine 70.000'de başlar. Bu bölgede Qwen4'ün
+  cevap kalitesi, maliyeti ve gecikmesi ölçülmedi; K3 ölçümleri buraya girmez. Uzun görevlerde maliyet ve gecikme
+  artar, kalite iki yöne de gidebilir. Karşılık: üretim izlemesi (girdi büyüklüğü dağılımı kanala göre, bağlam
+  hatası, ilk jetona süre, KV doluluğu). Eşik aşılırsa TL'ye; kalıcı geri dönüş adım 2 › Geri dönüş, ya da K2
+  alternatifi.
 - **En kötü durumda eşzamanlılık:** tek çalıştırma 56k yerine 100k'ya kadar büyüyebilir. Bu boyda aynı anda sığan
   çalıştırma ~35'ten ~20'ye iner. Tipik istekler etkilenmez.
 - **Ekran metni:** model seçicide "Bağlam: 1.048.576 token" yazar, oysa müşterinin girdi sınırı kurum kısıtı
@@ -194,7 +204,14 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
     infra/litellm` boş).
 - **Eval'ler:**
   - `evals/patterns/run_eval.py:356–357`: `room = input_budget(context, OUTPUT_CAP, INPUT_CAP=100000)`, yani
-    56.512 → 100.000. Uzun görev / uzun sohbet etkilenir.
+    56.512 → 100.000. Ama senaryolar bu bölgeye girmez (denetmen ölçümü, `docs/denetim/2026-12-08-b1m-tasarim.md`
+    bulgu 1):
+    - uzun görev 10 koşu, her koşuda tek kısa bülten sayfası ve tek satır envanter (`evals/patterns/scenarios.yaml:416–426`);
+      bilinen ölçüm 981 → 2.307 token (`docs/planlar/AM.md:414`), 39.558'in çok altında;
+    - uzun görev özet sayısı raporlamaz; `long_task` satırında yalnızca `max_call_tokens` var
+      (`evals/patterns/run_eval.py:304–307`, `evals/patterns_report.py:58–67`);
+    - uzun sohbet 12.000'lik geçmiş penceresinde kalır, eşiği değişmez.
+    Sonuç: `eval-patterns` bu planda yalnızca gerileme denetimidir.
   - `evals/compaction/run_eval.py:237–238`: `_context = min(model_context, senaryo.context)`. Beş senaryonun hepsinde
     `context` 16.384 / 20.480 (`evals/compaction/scenarios.yaml:62,108,146,177,209`); model bağlamı büyüyünce sonuç
     **değişmez**.
@@ -209,7 +226,7 @@ penceresi ondan küçük. Bugün ajanın girdi tavanı ~56.500, doğrudan API'de
 | Değerin tek kaynağı | `models.toml` `context` → `gpu_compose.py` (`--max-model-len`) ve ajan bütçesi (ADR-032); `catalog.py:114` `args`'ta yazmayı reddeder | Mevcut mekanizma; kod değişmez. `CONTEXT_MAX` 1.048.576'yı zaten kapsıyor |
 | Belleğin sığdığını doğrulamak | (a) vLLM'in açılış denetimi (`check_enough_kv_cache_memory`) ve log satırları. (b) Kendi hesap betiğimiz | (a). Bağlayıcı ölçüm vLLM'in kendisi; plandaki hesap yalnızca öngörü. Sığmazsa vLLM "estimated maximum model length" yazar |
 | Uzun istek denemesi (K3) | (a) `vllm bench serve --dataset-name random` (imajdaki vLLM CLI). (b) `infra/gpu/smoke.py`'a uzun istek. (c) Depo dışı betik | (a). Yeni kod yok; rastgele girdiyi modelin tokenizer'ıyla tam uzunlukta üretir, ilk jetona süreyi raporlar. (b) duman testini yavaşlatır, her `gpu-smoke`'ta belleğin yarısını tutar |
-| Ajan bütçesi ve özet | `harness.domain.context.input_budget`, `context_summary.summary_layer` (kurum kısıtlarından yüzdeler) | Değişmez. Davranış yalnızca girdi değerinden değişir; ölçümle izlenir (K2, K3) |
+| Ajan bütçesi ve özet | `harness.domain.context.input_budget`, `context_summary.summary_layer` (kurum kısıtlarından yüzdeler) | Değişmez. Davranış yalnızca girdi değerinden değişir. 39.558 üstü bölge ölçülmez (TL kararı (a)); üretimde mevcut verilerle izlenir (Üretim izlemesi) |
 | Servisleri yeniden başlatma | (a) `update.sh` (yalnızca litellm'i yeniden başlatır). (b) Q4 S3'teki elle yeniden başlatma | (b), Q4 emsali. `update.sh` düzeltmesi açık takip; bu planı aşar (ADR-102 madde 5) |
 
 Yeni bağımlılık yok. Ortak kod (§6 madde 0): yeni yardımcı yok; `input_budget`, `gpu_compose`, `catalog` olduğu gibi.
@@ -223,7 +240,7 @@ docs ':!docs/denetim' ':!docs/planlar' ':!*.gen.ts' ':!*openapi.json'`.
 |---|---|---|---|
 | `infra/models.toml` qwen4 `context` | Değer 65.536 → 1.048.576 (davranış) | Aşağıdaki satırlar | 1, devops |
 | `infra/compose.gpu.models.yml` | Üretilen; `--max-model-len '1048576'`. `backend/tests/modules/inference/test_models.py::test_generated_files_match_models_toml` eşitliği denetler | Aynı commit'te `make models` | 1, devops |
-| Ajan bütçesi (`engine.py:105`, `run_graph.py:100–104`, `context_summary.py:128`) | Kod değişmez; girdi tavanı 56.512 → 100.000, koşu içi özet eşiği 39.558 → 70.000; portal sohbet eşiği 12.000 aynı | agent-engineer kodu; değişiklik gerekmez, çünkü formül ve kısıtlar değişmiyor. Ölçüm adım 2 (eval-patterns) | 2, ai-quality ölçüm |
+| Ajan bütçesi (`engine.py:105`, `run_graph.py:100–104`, `context_summary.py:128`) | Kod değişmez; girdi tavanı 56.512 → 100.000, koşu içi özet eşiği 39.558 → 70.000; portal sohbet eşiği 12.000 aynı | agent-engineer kodu; değişiklik gerekmez, çünkü formül ve kısıtlar değişmiyor. **Mevcut ölçümler 39.558 üstüne girmez** (eval-patterns en uzun ~2.300 token; compaction senaryo bağlamı ≤ 20.480): bölge ölçülmeden kabul (TL kararı (a)), risk kayıtta, üretim izlemesi tanımlı. Ses kanalı da aynı motordan geçer (tavan 100k), izlemede ayrı kanal | 2, üretim izlemesi (yönetici kayıt, TL okur) |
 | Doğrudan API bütçesi (`chat_service.py:64–75`) | ~64k → 100k; dış davranış **genişler** (daha uzun istek kabul edilir), şema ve hata kodu aynı | Dış daraltma yok, ADR-099 duyurusu gerekmez. public-api-engineer onayı gerekmez, çünkü dış router / şema / hata kodu değişmiyor | — |
 | Panel tavanı (`limits_admin.py:87–99`, `ops_api/dependencies.py:281`) | Token kısıtı tavanı 65.536 → 200.000 (2 × etkin) | Kod değişmez; adım 2'de panelde görülür (kabul 5) | 2 |
 | `GET /models` `context`, `OpsLimitsOut.model_context` | Değer değişir, şema aynı; ön yüz metni sayıyı biçimler | `controls-parts.tsx:39`, `step-behavior.tsx:73`, `tenant-limits.tsx:83`; değişmez, çünkü veriden okur. Ön yüz testleri kendi fikstür değerini kullanır (`git grep -n 65536 -- frontend/src` yalnızca `*.test.*`) | — |
@@ -319,12 +336,45 @@ koşusu yok.
   | Açılış ve bellek | S1 log satırları, `gpu-ps` | KV 27,98 GiB / ~1,99 M; 64k'da 30× | `max_model_len` 1048576; KV ≥ 1.048.576 token; 1M'de ≥ 1,0×; KV GiB farkı bilgi |
   | Duman ve hız | `make gpu-smoke m=qwen4-35b-a3b` ×5 | 292 token/sn | geçer; ortanca < 263 (−%10) ise TL'ye |
   | Uzun istek (K3) | S2 `vllm bench serve` | — | hatasız; ilk jetona süre bilgi |
-  | İş biçimi | `make eval-patterns path=engine r=2` | 26/28 (Q4 kabul) | ≥ 26/28; raporda `room` 100000; uzun görev / uzun sohbet ve özet sayısı bilgi |
+  | İş biçimi (gerileme; değişmeyen bölge) | `make eval-patterns path=engine r=2` | tablo eşiği 28/28; 26/28 = Q4'te TL istisnasıyla kabul edilen değer | ≥ 26/28 → geçer; altı → tekrar kuralı; raporda `room` 100000; uzun görev `max_call_tokens` bilgi |
   | Kararlılık | `RestartCount`, `make gpu-check` | 0, SAĞLIKLI | aynı |
 
   Koşulmayanlar ve neden: `eval-compaction` (senaryo bağlamları ≤ 20.480, model bağlamından bağımsız); skills /
   tool-design / harness / fabrication / retrieval (senaryolar kısa, özet eşiğine yaklaşmıyor; model ve örnekleme
-  aynı). TL isterse eklenir.
+  aynı). TL isterse eklenir. **Hiçbir ölçüm 39.558 – 100.000 girdi bölgesine girmez**; o bölge üretim izlemesiyle
+  izlenir (aşağıda).
+
+  **26/28 karşılaştırma değerinin gerekçesi (ai-quality onayına):** tablo eşiği 28/28 değişmez. Bu planda model,
+  ağırlık, imaj ve örnekleme Q4 kabulündekiyle aynı; değişmeyen bölgede beklenen sonuç Q4'le aynı dağılımdır. Q4'te
+  iki eksik TL istisnasıyla kabul edildi (`docs/denetim/2026-12-08-q4-kabul.md`: karar-mevzuat puanlayıcı kelime
+  listesi, uzun-bulten-envanter tek koşu). Karşılaştırma bu yüzden o değere yapılır; yeni eşik değildir.
+
+  **Tekrar kuralı (r=2 oynaklığı; ai-quality onayına önerilen):** sonuç 26/28'in altındaysa aynı komut bir kez daha
+  `r=2` ile koşulur (toplam 4 tekrar, 56 koşu). İki turun toplamı ≥ 52/56 (Q4 oranı) ise oynaklık sayılır, bilgi
+  olarak yazılır; altındaysa ya da aynı senaryo iki turda da ıskalıyorsa TL'ye, karar TL'nin. ai-quality kuralı
+  onay kaydında değiştirebilir; değişirse plan metni değil kayıt bağlayıcıdır.
+
+### Üretim izlemesi (sürüm 2, TL kararı (a))
+
+Amaç: ölçülmeden açılan 39.558 – 100.000 girdi bölgesinin üretimde ne sıklıkla kullanıldığını ve bedelini görmek.
+Okuma dağıtımdan önceki 7 gün ile sonraki 7 gün; TL okur, yönetici `docs/denetim/<tarih>-b1m-izleme.md`'ye yazar.
+Yeni kod yok; yalnızca bugün var olan veri ve ekranlar:
+
+| Ne | Kaynak (mevcut) | Kanal ayrımı | TL'ye gider |
+|---|---|---|---|
+| Koşu başına girdi (`context_tokens`, modele giden en büyük tahmini bağlam) | Operatör konsolu › Asistan sağlığı `avg_context_tokens` (`pg_run_stats.py:45` → `ops_api/views/health.py:45` → `assistant-health-overview.tsx:112`); yalnızca asistan başına **ortalama** | Yok | Herhangi bir asistanın ortalaması 39.558'i geçerse |
+| Tek koşunun girdisi | Portal › Analitik › Koşular, kanal süzgeci (`analytics_.runs.index.tsx:20`, `Channel`: portal, api, embed, task, voice …), koşu ayrıntısında `context_tokens` (`RunDetailOut`, `views/schemas.py:233`) | Var (süzgeçle, elle örnek) | Uzun görev kanallarında (task, api) ve ses kanalında örnekte 39.558 üstü koşu görülürse; kayda adet |
+| Bağlam hatası | Asistan sağlığı hata kırılımı "Bağlam sınırı" (`pg_run_stats.py:85` `error_category`, `assistant-health-parts.tsx:15`) | Yok | Önceki 7 güne göre artış |
+| İlk jetona süre | Grafana › GPU panosu p95 (Q4 tablosundaki ölçü) | Yok | p95 > önceki 7 gün × 1,5 |
+| KV önbellek doluluğu | Grafana › GPU › KV önbellek doluluğu (docs/15) | Yok | Sürekli yüksek (docs/15 kuralı) |
+| Girdi token'ı ve harcama | Portal › Analitik › Kullanım (`prompt_tokens`, `spend`; `UserUsageOut`) | Yok | Kurum başına belirgin artış (bilgi) |
+
+- Doğrudan API'nin düz model çağrısı koşu kaydı yazmaz (`chat_service.py`'de run log yok); bu kanal yalnızca
+  kullanım / harcama satırında ve Grafana'da görünür.
+- **Eksik:** kanala göre girdi **dağılımı** (p50 / p95 / en büyük, 39.558 üstü oranı) hiçbir ekranda yok; bugünkü
+  veri yalnızca ortalama ve tek koşu. Bunu eklemek yeni kod: `harness` `pg_run_stats` sorgusu (agent-engineer),
+  operatör görünümü ve API (platform-engineer), ekran (frontend-engineer). **Bu planı genişletmez;** gerekirse ayrı
+  iş olarak TL'ye sorulur (ADR-102 madde 5).
 - **Kayıt:** yönetici, `docs/denetim/<tarih>-b1m-sunucu-kaydi.md` (S1–S4 sayılarla) ve TL kararıyla
   `<tarih>-b1m-kabul.md`.
 - **Geri dönüş** (sıra önemli: uygulama önce, GPU sonra; tersinde ajan 100k gönderir, GPU 65k'da reddeder):
@@ -355,14 +405,29 @@ Yok. ADR-032 mekanizması (tek kaynak `context`, girdi tavanı formülü) ve ADR
 | vLLM başlangıç koşulu, 1M dizinin KV'si, kaç eşzamanlı 1M / 8k | Bugün › Hesap, Sunucu ölçümü, vLLM başlangıç koşulu, Tipik eşzamanlılık |
 | Sığmazsa seçenekler (pay, 262k / 524k, `--max-num-seqs`) | K1 alternatifi (524.288); pay tavanda; `--max-num-seqs` 1M'de bağlayıcı değil (Tipik eşzamanlılık); S1 dur kuralı |
 | Uygulama tüketicileri (ADR-101) | Etki haritası; Bugün › Uygulama tüketicileri |
-| Özet eşikleri, maliyet / gecikme / kalite | Sayfa 1 › Bilmen gereken; Bugün › Özet eşiği; kabul 6; Risk |
+| Özet eşikleri, maliyet / gecikme / kalite | Sayfa 1 › Bilmen gereken (ölçülmeyen bölge); Bugün › Özet eşiği; Risk; Üretim izlemesi; kabul 7 |
 | `GET /models` / `/playground/models`, portal gösterimi | Bugün › Ekran metinleri; Etki haritası; Risk (ekran metni) |
 | `request_input_tokens` 100k ilişkisi, kısıt değişsin mi | Sayfa 1 › Bilmen gereken, K2 |
 | Eval eşikleri, compaction bağlama bağlı mı | Bugün › Eval'ler; S4 tablosu ve koşulmayanlar |
 | Sunucu adımları, log satırı, gpu-smoke, geri dönüş | Adım 2 S1–S4, Geri dönüş |
 | Sahipler devops / agent-engineer / ai-quality | Adım tablosu; agent-engineer adımı yok (kod değişmez, Etki haritası) |
 | Hazır çözüm, yama şüphesi | Hazır çözüm notu; Tasarım › "Yama değildir" |
+| TL kararı (sürüm 2): "Ölçümsüz kabul + üretim izlemesi (Önerilen)" | Sayfa 1 › Bilmen gereken, K2, K3; Risk; Üretim izlemesi; kabul 6–7 |
+
+### Şart → madde (sürüm 1 kaydı)
+
+`docs/denetim/2026-12-08-b1m-tasarim.md` (ŞARTLI UYGUN, sürüm 1 @ e6fef84d):
+
+| Şart | Madde (sürüm 2) |
+|---|---|
+| Bulgu 1 — mevcut ölçümler 39.558 üstüne girmiyor; (a) / (b) TL'ye; "özet sayısı" ölçülemez | TL (a) seçti. Sayfa 1 › Bilmen gereken, K2, K3 gerekçesi, Risk › Uzun görev, kabul 6–7, etki haritası › Ajan bütçesi, Bugün › Eval'ler, S4 tablosu ve notu, Üretim izlemesi. "Özet sayısı" kaldırıldı; yerine raporlanan `max_call_tokens` (bilgi) |
+| Bulgu 2 — 26/28 etiketi | S4 tablosu ve kabul 6: "Q4'te TL istisnasıyla kabul edilen değer; tablo eşiği 28/28"; gerekçe ai-quality onayına (S4 notu) |
+| Öneri — ses kanalı | Üretim izlemesi kanal ayrımı (voice), etki haritası › Ajan bütçesi |
+| Öneri — r=2 oynaklığı | S4 › Tekrar kuralı (ai-quality onayına) |
+| Öneri — uzun istek uzunluğu | Değişmez (1.040.000 + 16 < 1.048.576; `--help` denetimi S2'de) |
 
 ### Sürüm geçmişi
 
 - Sürüm 1 (2026-12-08): ilk sürüm.
+- Sürüm 2 (2026-12-08): denetmen bulgu 1 (TL seçeneği (a): ölçümsüz kabul + üretim izlemesi) ve bulgu 2 (26/28
+  etiketi) işlendi; tekrar kuralı ve kanal ayrımlı üretim izlemesi eklendi. Kod adımı ve kapsam değişmedi.
