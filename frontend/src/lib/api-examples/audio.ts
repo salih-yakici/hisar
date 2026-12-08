@@ -1,4 +1,10 @@
-import type { SpeechSettings } from "./types"
+/** Stüdyonun seslendirme ayarları (genel API'deki /v1/audio/speech gövdesiyle aynı alanlar). */
+export interface SpeechSettings {
+  input: string
+  voice: string
+  speed: number
+  normalize: boolean
+}
 
 /** "Kodu göster": stüdyodaki ayarların genel ses API'sindeki karşılığı (OpenAI uyumlu; anahtar yer tutucu). */
 export function speechExamples(base: string, s: SpeechSettings) {

@@ -5,7 +5,7 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { CopyButton } from "@/components/shared/copy-button"
 import { Button } from "@/components/ui/button"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { ragExamples } from "@/lib/rag-examples"
+import { ragExamples } from "@/lib/api-examples/knowledge"
 import type { Collection } from "../types"
 
 /** Koleksiyonun API'den kullanımı (docs/03 › Genel RAG API'si): kimlik, erişim durumu, ara / yükle / durum örnekleri.

@@ -4,8 +4,9 @@ import { CodeBlock } from "@/components/shared/code-block"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useModelNames } from "@/lib/models/hooks"
 import { PUBLIC_API_URL } from "@/lib/config"
-import { ragExamples } from "@/lib/rag-examples"
-import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_ROLES, MODEL_USES, quickstartExamples } from "../quickstart"
+import { quickstartExamples } from "@/lib/api-examples/chat"
+import { ragExamples } from "@/lib/api-examples/knowledge"
+import { ASSISTANT_MODEL, ASSISTANT_USE, MODEL_ROLES, MODEL_USES } from "../quickstart"
 
 /** OpenAI uyumlu uç; müşteri hazır SDK'sını yalnızca base_url değiştirerek kullanır. */
 export function Quickstart() {

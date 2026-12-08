@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { ragExamples } from "./rag-examples"
+import { ragExamples } from "./knowledge"
 
 describe("RAG API örnekleri", () => {
   const ex = ragExamples("https://api.ornek.test/v1", "11111111-2222-3333-4444-555555555555")

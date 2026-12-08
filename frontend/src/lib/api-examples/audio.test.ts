@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { speechExamples, transcriptionExamples } from "./examples"
+import { speechExamples, transcriptionExamples } from "./audio"
 
 const base = "https://api.ornek.com/v1"
 

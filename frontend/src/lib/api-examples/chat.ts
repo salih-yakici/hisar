@@ -62,3 +62,48 @@ ${tsMsgs}
 console.log(yanit.choices[0].message.content)${tsSources}`,
   }
 }
+
+export const ASSISTANT_MODEL = "assistant:document-assistant"
+
+/** `model`: güçlü modelin API adı (ör. hisar-qwen3.8-27b); yüklenene kadar yer tutucu. */
+export function quickstartExamples(baseUrl: string, model: string) {
+  const hello = JSON.stringify(translate("Merhaba"))
+  return {
+    curl: `curl ${baseUrl}/chat/completions \\
+  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${model}",
+    "messages": [{"role": "user", "content": ${hello}}]
+  }'`,
+    python: `import os
+
+from openai import OpenAI
+
+client = OpenAI(base_url="${baseUrl}", api_key=os.environ["HISAR_API_KEY"])
+
+yanit = client.chat.completions.create(
+    model="${model}",
+    messages=[{"role": "user", "content": ${hello}}],
+)
+print(yanit.choices[0].message.content)`,
+    typescript: `import OpenAI from "openai"
+
+const client = new OpenAI({ baseURL: "${baseUrl}", apiKey: process.env.HISAR_API_KEY })
+
+const yanit = await client.chat.completions.create({
+  model: "${model}",
+  messages: [{ role: "user", content: ${hello} }],
+})
+console.log(yanit.choices[0].message.content)`,
+    assistant: `curl ${baseUrl}/chat/completions \\
+  -H "Authorization: Bearer $HISAR_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${ASSISTANT_MODEL}",
+    "messages": [{"role": "user", "content": ${JSON.stringify(translate("Yıllık izin kaç gün?"))}}]
+  }'
+# ${translate("Yanıtta metadata.sources: cevaptaki [1], [2] atıflarının dosya, bölüm ve sayfası.")}
+# ${translate("Aramayı belirli koleksiyonlarla sınırlamak için:")} "metadata": {"collection_ids": ["<collection-id>"]}`,
+  }
+}
