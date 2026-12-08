@@ -76,6 +76,8 @@ toplam 0,92 aynı.
 - **Q4 denemesi (Qwen4, pay 0,71):** kapasite açılış logundan okunur (Adım 6: "GPU KV cache size", "Maximum
   concurrency"); dört katmandan yalnızca biri tam dikkat katmanı, önbelleği NVFP4 ve n-gram tablosu payın içinde
   olduğu için Qwen 3.8'deki kaba hesap (token başına ~0,25 MB) bu modele uymaz.
+  Bağlam 1.048.576 token (modelin yerel penceresi, B1M); tam boy istekle eşzamanlılık logdaki "Maximum
+  concurrency" satırından okunur (beklenen ~1,9×), kısa isteklerin eşzamanlılığı bundan düşmez.
 - Kapasite yetmezse: ikinci GPU ya da pay ölçümüyle yeniden dağıtım. NVFP4 açılmazsa `--kv-cache-dtype fp8`'e
   dönülür (kapasite düşer). n-gram tablosunu ana belleğe almak TL kararını değiştirir. Koruma modeli Q4'te
   beklemede; geri açılırsa Qwen4 ile birlikte pay ölçüm ister (ADR-025).
@@ -311,7 +313,7 @@ Ana modelin ilk açılışı 5–10 dk sürer (ağırlık yükleme + CUDA graph 
 **Müşteri kapasitesini logdan oku** (`make gpu-logs m="qwen4-35b-a3b"`, açılış sırasında) ve not al:
 ```
 GPU KV cache size: … tokens                                   ← konuşma önbelleğinin token kapasitesi
-Maximum concurrency for 65,536 tokens per request: …x          ← en uzun bağlamla aynı anda kaç istek
+Maximum concurrency for 1,048,576 tokens per request: …x       ← en uzun bağlamla aynı anda kaç istek
 ```
 Q4'te n-gram tablosunun GPU'ya yüklendiği satır da not edilir. "No available memory for the cache blocks" hatası
 verirse payı yetmiyor demektir (§9). Koruma modeli Q4 denemesinde beklemede.

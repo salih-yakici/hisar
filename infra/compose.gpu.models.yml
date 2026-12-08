@@ -32,7 +32,7 @@ services:
     - --served-model-name
     - hisar-qwen4-35b-a3b
     - --max-model-len
-    - '65536'
+    - '1048576'
     - --trust-remote-code
     - --language-model-only
     - --enable-prefix-caching

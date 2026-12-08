@@ -29,7 +29,7 @@ bash ~/hisar/infra/host/production-cutover.sh 2>&1 | tee ~/hisar-uretim.log
 
 Sorulanlar: Let's Encrypt e-postası, WAF IP'leri ve modu, SMTP bilgileri, alarm adresi. Betik sırasıyla:
 son sürümü çeker → `.env` yedeği + üretim ayarları → `env_secrets.py check` (eksik varsa durur, adını yazar)
-→ `make traefik-config` → çekirdek, uygulama, izleme → `kc-portal`, `kc-smtp`, `models-sync` →
+→ `make traefik-config` → çekirdek, uygulama, izleme → `kc-portal`, `kc-smtp`, `litellm-settings`, `models-sync` →
 `make host-firewall` → kontroller.
 
 `BACKUP_PASSPHRASE` yoksa üretilir: **parola yöneticisine kaydet** (yedekler onsuz açılmaz):
@@ -109,7 +109,7 @@ aşağıda), kurum takım hızı (`team_tpm` / `team_rpm` değişince `limits-sy
 (uygulama değiştiyse). **Her güncellemede atlanmaz:** `.env` senkronu ve denetimi, yedek, çekirdek (`make up`; compose
 yalnızca ayarı değişeni yeniden kurar), `db-service-roles` + `migrate`, kasa kurulumu (`bao-bootstrap`, yalnızca kök belirteci varsa; kasa değiştiyse
 ardından `bao-import`, `up-app`'ten önce), `kc-portal`,
-`kc-smtp`, `kc-sync-realms`, `guardrails-sync`, `host-firewall`, `crypto-rewrap check=1` (eski biçimde şifreli kayıt
+`kc-smtp`, `kc-sync-realms`, `litellm-settings`, `guardrails-sync`, `host-firewall`, `crypto-rewrap check=1` (eski biçimde şifreli kayıt
 kalmışsa güncelleme durmaz, Sıradaki'de uyarı), kontroller. Belge, test ve geliştirme araçları servis etkilemez; tanınmayan bir yol değiştiyse
 kendiliğinden tam güncelleme.
 
@@ -121,7 +121,7 @@ compose'un varsayılansız kullandığı ayarlar) → üretim ayarları, eksikse
 hacimleri silinir) →
 `traefik-config` → `up` → (`db-service-roles`) → `migrate` → (kök varsa `bao-bootstrap`) → (kasa değiştiyse
 `bao-import`) → (plana göre `up-app` ya da
-portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, (plana göre `models-sync` + `gpu-targets`), `guardrails-sync`,
+portal, `up-mon`, `up-obs`) → `kc-portal`, `kc-smtp`, `kc-sync-realms`, `litellm-settings`, (plana göre `models-sync` + `gpu-targets`), `guardrails-sync`,
 (plana göre `limits-sync`) → `host-firewall` → `crypto-rewrap check=1` → kontroller → sandbox denetimleri (GD: kod çalıştırma açıksa
 `make sandbox-check`, tarayıcı da açıksa `make sandbox-browser-check`; birkaç dakika; çıktı `/tmp/hisar-<hedef>-<zaman>.log`).
 

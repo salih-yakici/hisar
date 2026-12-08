@@ -18,7 +18,7 @@ OPS_RUN = $(COMPOSE) run --rm --no-deps -T -e HISAR_OPERATOR="operator:$$(id -un
 # betikler sys.path'e dokunmaz (SON O1 / Q1)
 EVAL_PY = PYTHONPATH=.:../evals uv run python
 
-.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
+.PHONY: help lint init check-env check-env-core bao-init bao-bootstrap bao-import bao-identities secret-rotate secret-retire bao-env-prune bao-status bao-snapshot bao-seal-export bao-restore-verify bao-root-revoke bao-root gpu-targets sandbox-cluster-up sandbox-cluster-images sandbox-cluster-service sandbox-cluster-down sandbox-check drill-restart up up-obs up-mon up-all alarm-test alarm-fire log-alarm-test kc-ops-cleanup kc-smtp kc-password-policy kc-operator kc-operator-test up-app down-app kc-portal eval-search eval-long eval-setup eval-assistant eval-voice-outcome eval-guard eval-tools eval-harness eval-patterns eval-retrieval eval-compaction eval-tool-design eval-tool-catalog eval-fabrication eval-skills proxy-test traefik-config traefik-acme-reset host-firewall gpu-firewall firewall-status db-service-roles test test-live limits limit-set limit-reset limits-sync marketplace-keys package-publish tenant-pending tenant-list tenant-approve tenant-reject tenant-resume tenant-suspend tenant-reactivate mcp-pending mcp-approve mcp-reject ingest-key down restart logs ps migrate db-module-roles crypto-rewrap kc-provisioner kc-setup-email kc-sync-realms clean nuke log-forget log-forget-status backup backup-verify models models-sync guardrails-sync litellm-settings gpu-bundle gpu-preflight gpu-pull gpu-report up-app-nobuild jobs-drain jobs-resume gpu-fetch gpu-models-up gpu-smoke gpu-logs gpu-tunnel gpu-up gpu-ps gpu-check gpu-down
 
 help:
 	@grep -E '^[a-z-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-12s %s\n", $$1, $$2}'
@@ -426,6 +426,21 @@ models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026)
 
 guardrails-sync: ## Koruma kuralları uzlaştırması (KR): kayıtlı ayar → LiteLLM, etkin olmayan kurumun koruyucusu silinir (yeniden uygulanabilir)
 	$(OPS_CLI) guardrails-sync
+
+litellm-settings: ## Model geçidi ayarı (AKS): elle anahtar değeri kapalı — LiteLLM'in kendi PATCH /update/ui_settings ucu, yeniden uygulanabilir
+	@# Ayar config.yaml'dan okunmaz, LiteLLM veritabanında (LiteLLM_UISettings). İstek geçidin konteynerinden, kendi
+	@# LITELLM_MASTER_KEY'iyle: ana anahtar komut satırına ve ana makine kabuğuna düşmez, .env okunmaz. Yanıt basılmaz.
+	@# İstekler vekilsiz (ProxyHandler({})): konteynerde HTTP_PROXY=mcp-egress var; ana anahtar vekile gitmez.
+	@ok=0; for i in $$(seq 1 60); do $(COMPOSE) exec -T litellm python3 -c 'import urllib.request as u; u.build_opener(u.ProxyHandler({})).open("http://127.0.0.1:4000/health/liveliness", timeout=5)' 2>/dev/null && { ok=1; break; }; sleep 2; done; \
+	[ $$ok = 1 ] || { echo "HATA: LiteLLM 120 sn içinde hazır olmadı" >&2; exit 1; }
+	@$(COMPOSE) exec -T litellm python3 -c 'import json, os, urllib.request as u; \
+	h = {"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"], "Content-Type": "application/json"}; \
+	o = u.build_opener(u.ProxyHandler({})); \
+	q = lambda m, p, d=None: json.load(o.open(u.Request("http://127.0.0.1:4000" + p, data=d, headers=h, method=m), timeout=30)); \
+	q("PATCH", "/update/ui_settings", json.dumps({"disable_custom_api_keys": True}).encode()); \
+	ok = q("GET", "/get/ui_settings")["values"].get("disable_custom_api_keys") is True; \
+	print("  LiteLLM: elle anahtar değeri kapalı (disable_custom_api_keys): yazıldı ve doğrulandı" if ok else "HATA: disable_custom_api_keys okunan değer true değil"); \
+	raise SystemExit(0 if ok else 1)'
 
 models-sync: ## models.toml değişince: LiteLLM modelleri (güncel fiyatla) + kurum takımlarının model izni + indeksleme anahtarı (yeniden uygulanabilir)
 	$(OPS_CLI) models-sync
