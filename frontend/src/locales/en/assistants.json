@@ -86,7 +86,6 @@
   "Markdown: başlık, madde, tablo.": "Markdown: headings, bullets, tables.",
   "Merhaba": "Hello",
   "Model": "Model",
-  "Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.": "Model, creativity and instructions. The instructions are the agent's core rules.",
   "Oluşturuluyor…": "Creating…",
   "OpenAI uyumlu API'de model adı olarak yaz; anahtar API anahtarları sayfasından.": "Use it as the model name in the OpenAI-compatible API; get a key from the API keys page.",
   "OpenAI uyumlu API; anahtarını <link>API anahtarları</link> sayfasından oluştur ve <code>HISAR_API_KEY</code> ortam değişkenine koy.": "OpenAI-compatible API; create your key on the <link>API keys</link> page and put it in the <code>HISAR_API_KEY</code> environment variable.",
@@ -613,9 +612,6 @@
   "Kurum ayarı": "Organization setting",
   "Yaratıcılık (temperature)": "Creativity (temperature)",
   "Gelişmiş": "Advanced",
-  "· {{count}} ayar değiştirildi_one": "· {{count}} setting changed",
-  "· {{count}} ayar değiştirildi_other": "· {{count}} settings changed",
-  "· modelin önerisiyle": "· model's recommendation",
   "Boş bırakılan alan modele gönderilmez; model kendi önerisiyle çalışır. Model değişince alanlar da değişir.": "Empty fields aren't sent to the model; it uses its own recommendation. The fields change when the model changes.",
   "Bu model için ayarlanabilir parametre yok.": "This model has no adjustable parameters.",
   "Aralık {{min}}–{{max}}.": "Range {{min}}–{{max}}.",
@@ -624,5 +620,13 @@
   "Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar.": "Does calculations, spreadsheet and file work with code in an isolated environment.",
   "İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister.": "Opens and reads pages on allowed sites; asks for approval before taking actions.",
   "Kullanıcı asistanla sesli konuşur.": "Users talk to the assistant by voice.",
-  "Görüşmeden seçtiğin alanları çıkarıp kaydeder.": "Extracts and saves the fields you choose from the call."
+  "Görüşmeden seçtiğin alanları çıkarıp kaydeder.": "Extracts and saves the fields you choose from the call.",
+  "Model ve talimat; ayrıntılı ayarlar aşağıdaki bölümlerde.": "Model and instructions; detailed settings are in the sections below.",
+  "Çalışma biçimi": "Working style",
+  "Yaratıcılık {{value}} · {{turns}} araç turu": "Creativity {{value}} · {{turns}} tool rounds",
+  "{{count}} örnekleme ayarı_one": "{{count}} sampling setting",
+  "{{count}} örnekleme ayarı_other": "{{count}} sampling settings",
+  "model önerisiyle": "model's recommendation",
+  "kod için en az {{min}} tur önerilir": "at least {{min}} rounds recommended for code",
+  "Model örnekleme ayarları": "Model sampling settings"
 }

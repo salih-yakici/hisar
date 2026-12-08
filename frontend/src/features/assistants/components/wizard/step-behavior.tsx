@@ -1,6 +1,9 @@
-/** Sihirbaz adımları: davranış (model, talimat, biçim) ve koruma bilgisi. */
+/** Sihirbaz adımları: davranış (açıkta model, çıktı biçimi, talimat; katlı Çalışma biçimi ve Gelişmiş) ve koruma
+ * bilgisi. */
 import type { ReactNode } from "react"
 import { useWatch } from "react-hook-form"
+import type { FieldErrors } from "react-hook-form"
+import { ListChecksIcon, SlidersHorizontalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Button } from "@/components/ui/button"
@@ -10,10 +13,31 @@ import { distinctModels } from "@/lib/models/distinct"
 import { useAvailableModels, useModelLabel } from "@/lib/models/hooks"
 import { formatNumber } from "@/lib/format"
 import type { Template } from "../../types"
-import { BehaviorAdvanced } from "@/features/assistants/components/wizard/behavior-advanced"
-import { BehaviorToggles } from "@/features/assistants/components/wizard/behavior-toggles"
-import { StepHead } from "@/features/assistants/components/wizard/wizard-parts"
+import type { WizardValues } from "@/features/assistants/schemas"
+import { BehaviorAdvanced, useAdvancedStatus } from "@/features/assistants/components/wizard/behavior-advanced"
+import {
+  BEHAVIOR_TOGGLES,
+  BehaviorToggles,
+  useToggleCount,
+} from "@/features/assistants/components/wizard/behavior-toggles"
+import { useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
+import { CapabilitySection, StepHead } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
+
+/** Katın alanlarından ilk hata mesajı (iç içe alan, ör. örnekleme, ilk alt hatasıyla): varsa kat açılır. */
+function firstError(errors: FieldErrors<WizardValues>, names: (keyof WizardValues)[]): string | undefined {
+  for (const name of names) {
+    const e = errors[name]
+    if (!e) continue
+    if (typeof e.message === "string" && e.message) return e.message
+    const nested = Object.values(e).find(
+      (x): x is { message: string } =>
+        typeof x === "object" && x !== null && "message" in x && typeof x.message === "string"
+    )
+    if (nested) return nested.message
+  }
+  return undefined
+}
 
 export function StepBehavior({ form, templates }: { form: Form; templates: Template[] }) {
   const { errors } = form.formState
@@ -23,12 +47,12 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
   const { t } = useTranslation()
   const availableModels = useAvailableModels()
   const modelLabel = useModelLabel()
+  const toggles = useToggleCount(form)
+  const advanced = useAdvancedStatus(form)
+  const sampling = useSamplingCount(form)
   return (
     <>
-      <StepHead
-        title={t("Davranış")}
-        body={t("Model, yaratıcılık ve talimat. Talimat asistanın temel kurallarıdır.")}
-      />
+      <StepHead title={t("Davranış")} body={t("Model ve talimat; ayrıntılı ayarlar aşağıdaki bölümlerde.")} />
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField
           id="wz-model"
@@ -66,10 +90,6 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           )}
         </FormField>
       </div>
-      <div className="flex flex-col gap-2">
-        <BehaviorAdvanced form={form} />
-        <BehaviorToggles form={form} />
-      </div>
       <FormField
         id="wz-prompt"
         label={t("Talimat (sistem promptu)")}
@@ -97,6 +117,26 @@ export function StepBehavior({ form, templates }: { form: Form; templates: Templ
           {t("Şablondaki talimata dön")}
         </Button>
       )}
+      <CapabilitySection
+        id="behavior-work"
+        icon={ListChecksIcon}
+        title={t("Çalışma biçimi")}
+        selected={toggles}
+        total={BEHAVIOR_TOGGLES.length}
+        error={firstError(errors, [...BEHAVIOR_TOGGLES, "task_memory"])}
+      >
+        <BehaviorToggles form={form} />
+      </CapabilitySection>
+      <CapabilitySection
+        id="behavior-advanced"
+        icon={SlidersHorizontalIcon}
+        title={t("Gelişmiş")}
+        summary={advanced}
+        defaultOpen={sampling > 0}
+        error={firstError(errors, ["temperature", "max_tool_calls", "context_keep_pct", "sampling"])}
+      >
+        <BehaviorAdvanced form={form} />
+      </CapabilitySection>
     </>
   )
 }

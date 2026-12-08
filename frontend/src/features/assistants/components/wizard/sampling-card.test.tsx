@@ -50,7 +50,7 @@ function renderCard(model: string, sampling: WizardValues["sampling"] = {}) {
   )
 }
 
-describe("Davranış › Gelişmiş (MAY adım 4b)", () => {
+describe("Davranış › Gelişmiş › örnekleme (MAY adım 4b; sayaç behavior-advanced.test.tsx)", () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it("yükleniyor: iskelet", () => {
@@ -113,11 +113,5 @@ describe("Davranış › Gelişmiş (MAY adım 4b)", () => {
     // Düğme kaybolur; odak boşalan girdiye döner (sayfaya düşmez)
     expect(screen.queryByRole("button", { name: "Önerilene dön" })).not.toBeInTheDocument()
     expect(input).toHaveFocus()
-  })
-
-  it("sayaç yalnızca modele gidecek değeri sayar (aralık dışı sayılmaz)", async () => {
-    stubApi({ "/models": MODELS })
-    renderCard("strong", { top_k: 500, top_p: 0.9 })
-    expect(await screen.findByText("· 1 ayar değiştirildi")).toBeInTheDocument()
   })
 })

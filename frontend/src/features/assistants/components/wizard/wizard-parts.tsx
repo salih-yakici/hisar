@@ -55,28 +55,34 @@ export function ToggleCard({
   )
 }
 /**
- * Yetenekler adımında açılır kapanır grup: başlıkta ad ve seçili sayısı, tıklanınca seçenekler. Kapalı başlar;
- * hata varsa açılır (hata başlığın altında her zaman görünür).
+ * Sihirbazda açılır kapanır bölüm (Yetenekler grupları, Davranış katları): başlıkta ad ve özet (seçili sayısı ya da
+ * `summary`), tıklanınca içerik. Kapalı başlar (`defaultOpen` ilk çizimde açar); hata varsa açılır (hata başlığın
+ * altında her zaman görünür).
  */
 export function CapabilitySection({
   id,
   icon: Icon,
   title,
-  selected,
+  selected = 0,
   total,
+  summary,
+  defaultOpen = false,
   error,
   children,
 }: {
   id: string
   icon: LucideIcon
   title: string
-  selected: number
+  selected?: number
   total?: number
+  /** Başlık altındaki özet (verilirse seçili sayısının yerine; ör. Gelişmiş'in güncel değerleri) */
+  summary?: string
+  defaultOpen?: boolean
   error?: string
   children: ReactNode
 }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const expanded = open || !!error
   return (
     <section className={cn("rounded-xl border bg-card", error && "border-destructive/50")}>
@@ -94,11 +100,12 @@ export function CapabilitySection({
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">{title}</span>
           <span className="text-xs text-muted-foreground">
-            {selected > 0
-              ? total != null
-                ? t("{{count}} / {{total}} seçili", { count: selected, total })
-                : t("{{count}} seçili", { count: selected })
-              : t("Seçili yok")}
+            {summary ??
+              (selected > 0
+                ? total != null
+                  ? t("{{count}} / {{total}} seçili", { count: selected, total })
+                  : t("{{count}} seçili", { count: selected })
+                : t("Seçili yok"))}
           </span>
         </span>
         <ChevronDownIcon

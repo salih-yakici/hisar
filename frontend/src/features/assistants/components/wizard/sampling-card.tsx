@@ -1,5 +1,6 @@
-/** Davranış › Gelişmiş (MAY): seçili modelin örnekleme parametreleri; alanlar, aralık ve öneri modelin şemasından. */
-import { useEffect, useRef, useState } from "react"
+/** Davranış › Gelişmiş › örnekleme (MAY): seçili modelin örnekleme parametreleri; alanlar, aralık ve öneri modelin
+ * şemasından. Katlama ve sayaç Gelişmiş bölümünün başlığında (SAS, `useSamplingCount`). */
+import { useEffect, useRef } from "react"
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
@@ -20,16 +21,21 @@ import {
 import { optionalNumber } from "@/features/assistants/wizard-values"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
-export function SamplingCard({ form }: { form: Form }) {
-  const { t } = useTranslation()
+/** Gelişmiş başlığındaki sayaç: yalnızca modele gidecek değerler (aralık dışı yazılan sayılmaz); liste yokken dolu
+ * değerler. */
+export function useSamplingCount(form: Form): number {
   const models = useAvailableModelsQuery()
   const model = useWatch({ control: form.control, name: "model" })
   const values = useWatch({ control: form.control, name: "sampling" })
   const params = samplingParamsFor(models.data, model)
-  // Sayaç yalnızca modele gidecek değerleri sayar (aralık dışı yazılan sayılmaz); liste yokken dolu değerler
-  const set = Object.keys(params ? cleanSampling(values, params) : filledSampling(values)).length
-  // Değer girilmişse açık gelir; sonra kullanıcının açıp kapatması korunur (alan boşalınca kapanmaz)
-  const [open, setOpen] = useState(set > 0)
+  return Object.keys(params ? cleanSampling(values, params) : filledSampling(values)).length
+}
+
+export function SamplingCard({ form }: { form: Form }) {
+  const { t } = useTranslation()
+  const models = useAvailableModelsQuery()
+  const model = useWatch({ control: form.control, name: "model" })
+  const params = samplingParamsFor(models.data, model)
 
   // Model değişince yeni modelde olmayan ya da aralık dışı kalan değer düşer (kayıtta arka uç 422 vermesin)
   const previous = useRef(model)
@@ -40,39 +46,32 @@ export function SamplingCard({ form }: { form: Form }) {
   }, [form, model, params])
 
   return (
-    <details className="rounded-lg border" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer px-4 py-3 text-sm font-medium select-none">
-        {t("Gelişmiş")}
-        <span className="ml-2 font-normal text-muted-foreground">
-          {set > 0 ? t("· {{count}} ayar değiştirildi", { count: set }) : t("· modelin önerisiyle")}
-        </span>
-      </summary>
-      <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
-        <p className="text-sm text-muted-foreground">
-          {t(
-            "Boş bırakılan alan modele gönderilmez; model kendi önerisiyle çalışır. Model değişince alanlar da değişir."
-          )}
-        </p>
-        {models.isPending ? (
-          <LoadingSkeleton rows={2} />
-        ) : params === null ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <InlineError error={models.error} />
-            <Button type="button" variant="outline" size="sm" onClick={() => void models.refetch()}>
-              {t("Tekrar dene")}
-            </Button>
-          </div>
-        ) : params.length === 0 ? (
-          <p className="text-sm">{t("Bu model için ayarlanabilir parametre yok.")}</p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {params.map((p) => (
-              <SamplingInput key={p.name} form={form} param={p} />
-            ))}
-          </div>
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium">{t("Model örnekleme ayarları")}</span>
+      <p className="text-sm text-muted-foreground">
+        {t(
+          "Boş bırakılan alan modele gönderilmez; model kendi önerisiyle çalışır. Model değişince alanlar da değişir."
         )}
-      </div>
-    </details>
+      </p>
+      {models.isPending ? (
+        <LoadingSkeleton rows={2} />
+      ) : params === null ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <InlineError error={models.error} />
+          <Button type="button" variant="outline" size="sm" onClick={() => void models.refetch()}>
+            {t("Tekrar dene")}
+          </Button>
+        </div>
+      ) : params.length === 0 ? (
+        <p className="text-sm">{t("Bu model için ayarlanabilir parametre yok.")}</p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {params.map((p) => (
+            <SamplingInput key={p.name} form={form} param={p} />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

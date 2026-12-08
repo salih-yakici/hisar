@@ -362,7 +362,7 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
-(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (model — ekranda modelin adı; çıktı biçimi, "Yaratıcılık (temperature)", Gelişmiş, talimat)
+(yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir)
 ⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
 ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
 ⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
@@ -371,7 +371,7 @@ sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "olu
 kayıtlı taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
 "Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
 
-**Davranış › Gelişmiş (MAY):** açılır kapanır bölüm (değer girilmişse açık gelir); alanlar seçili modelin
+**Davranış › Gelişmiş (MAY, SAS):** katlı bölüm (başlıkta "Yaratıcılık 0,2 · 8 araç turu" ve örnekleme ayarı sayısı ya da "model önerisiyle"; örnekleme değeri girilmişse ya da bir alanı hatalıysa açık gelir); örnekleme alanları seçili modelin
 parametreleri (`GET /models` `sampling`, kaynağı `infra/models.toml`; ör. top_p, top_k, min_p, presence_penalty). Her
 alanda Türkçe ad ve teknik ad, kısa açıklama, modelin aralığı, yer tutucuda "Önerilen: <değer>"; dolu alanda
 "Önerilene dön" alanı boşaltır. Boş alan modele gönderilmez, model kendi önerisiyle çalışır (K2). Aralık dışı değer
@@ -667,8 +667,8 @@ Sohbet ve Playground'ın kayıtlı asistan sohbetinde düğmeli; başka yerde ya
 ### Akış (ADR-022)
 Tüm sohbet bileşenleri (koleksiyon, asistan formu, playground) akış ucunu kullanır: önce son adım ("Dokümanlarda
 aradı…", "Bağlı sistemi sorguladı…"), metin gelmeye başlayınca imleçli "Asistan yazıyor…" balonu, `done` ile
-kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış adımında
-"Cevabı yazıldıkça göster (akış)" anahtarı.
+kaynaklar ve ölçü satırı. Hareket azaltma tercihinde imleç yanıp sönmez. Asistan formunun Davranış › Çalışma biçimi
+bölümünde "Cevabı yazıldıkça göster (akış)" anahtarı.
 
 ### Ses Stüdyosu (SES S2, ADR-088)
 
@@ -1012,7 +1012,7 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 - **OT O4:** Görevler sayfasında kurum satırı — son 7 günde kendisi yaptığı işlem, **Tam otonomiye izin ver**
   (yalnızca owner), **Tam otonomiyi durdur (n görev)** (yönetici). Görev ayrıntısında hedef kademe (3 ya da 4) şartları,
   kademe 4'te "Kademe 4'te kalma şartları"; **Görev belleği** listesi (sil). Onay kartında **Düzenle** (alanlar
-  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış'ta **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
+  türüne göre) ve **Not düş**. Asistan sihirbazı › Davranış › Çalışma biçimi'nde **Uzun işte plan yap** (her kanalda; sohbette plan kartı: maddeler, durum, "n/m tamam"), Görev belleği ayrı anahtar değil (ADR-086): Davranış › Çalışma biçimi › **Asistan belleği** açıksa görevden çalışınca o görevin önceki koşularındaki notlar (her görev koşusu temiz başlar, AM2).
 - **Koşu dökümü (GK):** geçmiş satırında "Adımları göster" (yalnızca görevin sahibi; süren koşuda açık gelir): plan kartı,
   adımlar (alt görevler iç içe), onay kartı, cevap. Koşu sürerken 3 sn'de bir yenilenir, üstte "Çalışıyor: <son adım>".
   Onay bölümünde "Koşuyu aç" (`/tasks/<id>?run=<koşu>`), kenar çubuğunda bekleyen onay sayısı. Görev formunda alan
@@ -1053,6 +1053,6 @@ Bir sayının kısıt kaynaklı olup olmadığı anlamsaldır; testle değil inc
 ## Bellek (AM5)
 
 Ayarlar › **Belleğim**: bütün asistanlardaki notlar (asistan adıyla), düzelt, sil, tümünü sil, "Asistanlar benim için not tutabilir" anahtarı. Asistan sayfasında,
-asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış: "Kullanıcı belleği", "Asistan
+asistan belleği açıksa ve kullanıcı yöneticiyse **Asistan belleği**. Sihirbaz › Davranış › Çalışma biçimi: "Kullanıcı belleği", "Asistan
 belleği" (varsayılan kapalı). Sohbette kaydedilen not adım olarak görünür, geri alma Belleğim'den.
 

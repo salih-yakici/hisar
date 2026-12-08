@@ -130,6 +130,16 @@ describe("özetten sonra aynen kalan kısım (BGD)", () => {
     const { WIZARD_STEPS } = await import("./schemas")
     expect(WIZARD_STEPS.find((s) => s.id === "behavior")?.fields).toContain("context_keep_pct")
   })
+
+  it("Çalışma biçimi anahtarları Davranış adımında (SAS: çizildikleri adım)", async () => {
+    const { WIZARD_STEPS } = await import("./schemas")
+    const behavior = WIZARD_STEPS.find((s) => s.id === "behavior")?.fields
+    const capabilities = WIZARD_STEPS.find((s) => s.id === "capabilities")?.fields
+    for (const name of ["planning", "subtasks", "user_memory", "assistant_memory", "plan_approval", "task_memory"]) {
+      expect(behavior, name).toContain(name)
+      expect(capabilities, name).not.toContain(name)
+    }
+  })
 })
 
 describe("arama kipi (RM)", () => {

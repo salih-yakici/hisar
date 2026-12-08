@@ -1,15 +1,32 @@
-/** Davranış › Çalışma biçimi: akış, plan, plan onayı, kullanıcı ve asistan belleği, alt görevler (SAS; step-behavior'dan
- * taşındı). */
+/** Davranış › Çalışma biçimi (SAS): akış, plan, plan onayı, kullanıcı ve asistan belleği, alt görevler; katlı bölümün
+ * seçili sayısı `BEHAVIOR_TOGGLES` ve `useToggleCount`. */
 import { Controller, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { ToggleCard } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
+/** Çalışma biçimi katındaki alanlar: hata eşlemesi (kat açılır) ve seçili sayısı. */
+export const BEHAVIOR_TOGGLES = [
+  "stream",
+  "planning",
+  "plan_approval",
+  "user_memory",
+  "assistant_memory",
+  "subtasks",
+] as const
+
+/** Açık anahtar sayısı; eski tanımlardaki görev belleği asistan belleğini açık gösterir (anahtarla aynı kural). */
+export function useToggleCount(form: Form): number {
+  const values = useWatch({ control: form.control, name: BEHAVIOR_TOGGLES })
+  const legacyTaskMemory = useWatch({ control: form.control, name: "task_memory" })
+  return BEHAVIOR_TOGGLES.filter((name, i) => values[i] || (name === "assistant_memory" && legacyTaskMemory)).length
+}
+
 export function BehaviorToggles({ form }: { form: Form }) {
   const legacyTaskMemory = useWatch({ control: form.control, name: "task_memory" })
   const { t } = useTranslation()
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <Controller
         control={form.control}
         name="stream"
@@ -98,6 +115,6 @@ export function BehaviorToggles({ form }: { form: Form }) {
           />
         )}
       />
-    </>
+    </div>
   )
 }

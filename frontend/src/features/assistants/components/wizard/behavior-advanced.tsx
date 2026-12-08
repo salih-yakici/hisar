@@ -1,15 +1,36 @@
-/** Davranış › Gelişmiş: yaratıcılık, örnekleme ayarları, araç turu sınırı, özet payı (SAS; step-behavior'dan taşındı). */
+/** Davranış › Gelişmiş (SAS): yaratıcılık, araç turu sınırı, özet payı ve modelin örnekleme ayarları; katlı bölümün
+ * başlık özeti `useAdvancedStatus`. */
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { FormField } from "@/components/shared/form-field"
 import { Input } from "@/components/ui/input"
+import { formatDecimal } from "@/lib/format"
 import { KEEP_PCT } from "@/features/assistants/schemas"
 import { optionalNumber } from "@/features/assistants/wizard-values"
-import { SamplingCard } from "@/features/assistants/components/wizard/sampling-card"
+import { SamplingCard, useSamplingCount } from "@/features/assistants/components/wizard/sampling-card"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 
 /** Kod çalıştıran asistan için önerilen en az araç turu. */
 export const CODE_EXEC_TURNS = 16
+
+/** Gelişmiş başlığının özeti: yaratıcılık, araç turu, örnekleme; kod çalıştıran asistanda tur azsa öneri. */
+export function useAdvancedStatus(form: Form): string {
+  const { t } = useTranslation()
+  const temperature = useWatch({ control: form.control, name: "temperature" })
+  const turns = useWatch({ control: form.control, name: "max_tool_calls" })
+  const codeExec = useWatch({ control: form.control, name: "code_exec" })
+  const sampling = useSamplingCount(form)
+  const parts = [
+    t("Yaratıcılık {{value}} · {{turns}} araç turu", {
+      value: formatDecimal(temperature),
+      turns: Number.isFinite(turns) ? turns : "—",
+    }),
+    sampling > 0 ? t("{{count}} örnekleme ayarı", { count: sampling }) : t("model önerisiyle"),
+  ]
+  if (codeExec && turns < CODE_EXEC_TURNS)
+    parts.push(t("kod için en az {{min}} tur önerilir", { min: CODE_EXEC_TURNS }))
+  return parts.join(" · ")
+}
 
 export function BehaviorAdvanced({ form }: { form: Form }) {
   const { errors } = form.formState
@@ -18,25 +39,26 @@ export function BehaviorAdvanced({ form }: { form: Form }) {
   const codeExec = useWatch({ control: form.control, name: "code_exec" })
   const { t } = useTranslation()
   return (
-    <>
-      <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
-        {t("Yaratıcılık (temperature)")}
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
-      </label>
-      <input
-        id="wz-temp"
-        type="range"
-        min={0}
-        max={1}
-        step={0.1}
-        className="w-full accent-[var(--primary)]"
-        {...form.register("temperature", { valueAsNumber: true })}
-      />
-      <div className="flex justify-between text-xs text-muted-foreground">
-        <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
-        <span>{t("Yaratıcı")}</span>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <label htmlFor="wz-temp" className="flex items-center justify-between text-sm font-medium">
+          {t("Yaratıcılık (temperature)")}
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">{temperature.toFixed(1)}</span>
+        </label>
+        <input
+          id="wz-temp"
+          type="range"
+          min={0}
+          max={1}
+          step={0.1}
+          className="w-full accent-[var(--primary)]"
+          {...form.register("temperature", { valueAsNumber: true })}
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>{t("Tutarlı — doküman sorularında önerilen")}</span>
+          <span>{t("Yaratıcı")}</span>
+        </div>
       </div>
-      <SamplingCard form={form} />
       <FormField
         id="wz-turns"
         label={t("Araç turu sınırı")}
@@ -84,6 +106,7 @@ export function BehaviorAdvanced({ form }: { form: Form }) {
           />
         )}
       </FormField>
-    </>
+      <SamplingCard form={form} />
+    </div>
   )
 }
