@@ -137,7 +137,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 2 000 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |
 | `team_rpm` | tenant | 2000 | LiteLLM takımı `rpm_limit`; aynı | **Y12 — uygulanıyor** |
-| `search_per_minute` | tenant | 60 | portal-api arama denemesi (1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
+| `search_per_minute` | tenant | 60 | portal-api arama denemesi ve RAG API'si `POST /v1/search` (aynı kurum kovası; 1.5'te agent-service araç çağrısı) | **1.4 — uygulanıyor** |
 | `agent_calls_per_minute` | tenant | 30 | portal-api "Asistana sor" (API tarafında anahtarın `rpm_limit`'i; agent-service'te Redis 1.9) | **1.5 — portalda uygulanıyor** |
 | `key_create_per_day` | tenant | 10 | portal-api | 1.1 |
 | `keys_per_tenant` | tenant | 50 | portal-api `POST /api-keys` (security Y2) | 1.1 |
