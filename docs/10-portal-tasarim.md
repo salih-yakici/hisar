@@ -221,31 +221,32 @@ Tablo: ad, maskeli anahtar, bütçe, harcama, son kullanım, durum.
 Oluştur → modal (ad, aylık bütçe, hız limiti) → anahtar **bir kez** gösterilir,
 kopyala butonu, "bir daha gösterilmeyecek" uyarısı.
 
-Altında başlangıç kılavuzu (API kullanımının tek başlangıç noktası, AKB): `base_url`, "Her anahtar tüm hizmetlerde çalışır;
-hizmet başına ayrı anahtar gerekmez." ve "Nereden başlamalı?" altında yönlendirmeler; her biri yalnızca hedefini
-görebilene: Modeller (`platform.catalog.view`), Asistanlar (`studio.assistants.view`; asistan › Dene ve yayınla › API ile
-kullan, yerleşik doküman asistanının model adı `assistant:document-assistant`), Koleksiyonlar
+Altında başlangıç kılavuzu (API kullanımının tek başlangıç noktası, AKB): `base_url`, "Her anahtar tüm hizmetlerde
+çalışır; hizmet başına ayrı anahtar gerekmez." ve "Nereden başlamalı?" altında yönlendirmeler; her biri yalnızca
+hedefini görebilene: Modeller (`platform.catalog.view`), Asistanlar (`studio.assistants.view`; asistan › Dene ve yayınla
+› API ile kullan, yerleşik doküman asistanının model adı `assistant:document-assistant`), Koleksiyonlar
 (`knowledge.collections.manage`, koleksiyonun API sekmesinin koşulu). Hiç izin yoksa bölüm görünmez.
 Anahtar bir kez gösterilirken altında tek satır: "Bu anahtar tüm hizmetlerde çalışır. Nereden başlayacağın bu sayfadaki
 Başlangıç kılavuzunda." (bağlantı, seçim ve örnek yok; AKB). Anahtar gösterilirken Esc ve dışarı tıklama pencereyi
 kapatmaz; "Kopyaladım, kapat" kapatır.
 
 ### Modeller (MH)
-Entegrasyon menüsünde, API anahtarlarının önünde; izin `platform.catalog.view` (sahip, yönetici, üye). Kurumda açık
-her model için bir kart: sohbet, vektör gömme, ses tanıma, seslendirme (yerel katalogda ses kartları yok). Asistan ve
-bilgi tabanı model değildir, API'leri kendi sayfasında (asistan › Dene ve yayınla › API ile kullan; koleksiyon › API
-sekmesi; AKB). Kartta başlık, tür rozeti, sunucudan gelen gerçek ad (mono; rol adı görünmez), tek
-satır kullanım ve özellik çipleri (sohbette "Bağlam: … token", gömmede vektör boyu). Üstte `base_url`.
+Entegrasyon menüsünde, API anahtarlarının önünde; izin `platform.catalog.view` (sahip, yönetici, üye). Kurumda açık her
+model için bir kart: sohbet, vektör gömme, ses tanıma, seslendirme (yerel katalogda ses kartları yok). Asistan ve bilgi
+tabanı model değildir, API'leri kendi sayfasında (asistan › Dene ve yayınla › API ile kullan; koleksiyon › API sekmesi;
+AKB). Kartta başlık, tür rozeti, sunucudan gelen gerçek ad (mono; rol adı görünmez), tek satır kullanım ve özellik
+çipleri (sohbette "Bağlam: … token", gömmede vektör boyu). Üstte `base_url`.
 
 Karta tıklanınca ayrıntı sağdan panelde açılır, adres `?model=<hizmet>` (paylaşılabilir; geçersiz değer, eski
-`assistant` / `knowledge` dahil, düşer; panel kapanınca parametre kalkar). Panel sırası: başlık ve rozet, gerçek ad (kopyala), ne işe yarar, Sınırlar, Parametreler,
-Örnek (curl · Python · TypeScript; sohbet, gömme, ses tanıma ve seslendirmede "Gelişmiş parametrelerle"), anahtar notu
-(`FABREON_API_KEY`; anahtarları görebilene API anahtarları bağlantısı).
+`assistant` / `knowledge` dahil, düşer; panel kapanınca parametre kalkar). Panel sırası: başlık ve rozet, gerçek ad
+(kopyala), ne işe yarar, Sınırlar, Parametreler, Örnek (curl · Python · TypeScript; sohbet, gömme, ses tanıma ve
+seslendirmede "Gelişmiş parametrelerle"), anahtar notu (`FABREON_API_KEY`; anahtarları görebilene API anahtarları
+bağlantısı).
 - Sınırlar kurumun kısıtlarından: sohbette "Girdi" (kurumun istek başına girdisi ile model bağlamından küçük olanı) ve
   "Çıktı"; model kullanan her kartta kurum geneli hız sınırı (dakikada istek, dakikada token) ve "kurumun bütün
-  anahtarları birlikte" notu; ses kartlarında dosya boyutu / metin uzunluğu. Vektör gömme panelinde "Sıralama" başlığı altında
-  "Arama sonuçları şu modelle sıralanır: <ad>" (sıralama rolü açıksa; K1); gömme açıklaması koleksiyonları yönetene
-  koleksiyon › API sekmesini gösterir.
+  anahtarları birlikte" notu; ses kartlarında dosya boyutu / metin uzunluğu. Vektör gömme panelinde "Sıralama" başlığı
+  altında "Arama sonuçları şu modelle sıralanır: <ad>" (sıralama rolü açıksa; K1); gömme açıklaması koleksiyonları
+  yönetene koleksiyon › API sekmesini gösterir.
 - Parametreler: sohbette modelin şemasından ad, açıklama, aralık ve önerilen değer; seste yalnızca ad ve açıklama.
 - Örnekler tek kaynaktan (`lib/api-examples`), hizmet kataloğu `lib/models/services.ts`.
 - Dört durum: model listeleri ve kurum ayarları birlikte beklenir (iskelet); biri hata verirse hata + "Tekrar dene"

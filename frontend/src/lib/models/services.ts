@@ -1,7 +1,8 @@
 /**
  * Model kataloğu (MH, AKB; Modeller sayfası): kurumda açık her model için ad, kullanım, sınırlar, parametreler ve tek
- * örnek. Asistan ve bilgi tabanının API'si kendi sayfasında (asistan › API ile kullan, koleksiyon › API sekmesi). Ad, bağlam, vektör boyu ve parametre aralığı sunucudan (`GET /playground/models`,
- * `GET /models`), sınırlar kurumun kısıtlarından (`/tenants/me`); burada sabit yok.
+ * örnek. Asistan ve bilgi tabanının API'si kendi sayfasında (asistan › API ile kullan, koleksiyon › API sekmesi). Ad,
+ * bağlam, vektör boyu ve parametre aralığı sunucudan (`GET /playground/models`, `GET /models`), sınırlar kurumun
+ * kısıtlarından (`/tenants/me`); burada sabit yok.
  */
 import { chatExample } from "@/lib/api-examples/chat"
 import { advancedSpeech, defaultSpeech, speechExample, transcriptionExample } from "@/lib/api-examples/audio"
