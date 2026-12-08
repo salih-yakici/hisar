@@ -1723,16 +1723,18 @@ POST /v1/audio/detect           multipart: file (WAV, FLAC, MP3, OGG)
 ```
 
 ```bash
-curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $HISAR_API_KEY" \
+curl https://api.<alan>/v1/audio/speech -H "Authorization: Bearer $FABREON_API_KEY" \
   -H "Content-Type: application/json" -d '{"input": "Merhaba, size nasıl yardımcı olabilirim?", "voice": "default"}' \
   -o merhaba.wav
-curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $HISAR_API_KEY" \
+curl https://api.<alan>/v1/audio/transcriptions -H "Authorization: Bearer $FABREON_API_KEY" \
   -F file=@kayit.wav -F language=tr
 ```
 
 ```python
+import os
+
 from openai import OpenAI
-client = OpenAI(base_url="https://api.<alan>/v1", api_key=HISAR_API_KEY)
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
 client.audio.speech.create(model="tts", voice="default", input="Merhaba").write_to_file("merhaba.wav")
 print(client.audio.transcriptions.create(model="stt", file=open("kayit.wav", "rb"), language="tr").text)
 ```
@@ -1855,10 +1857,10 @@ CallOutcomePage = {data: [CallOutcome], next_cursor (metin | null)}
 
 ```bash
 curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00" \
-  -H "Authorization: Bearer $HISAR_API_KEY"
+  -H "Authorization: Bearer $FABREON_API_KEY"
 curl -s "https://api.<alan>/v1/audio/calls/outcomes?assistant=memnuniyet-anketi&since=2026-11-01T00:00:00%2B03:00&cursor=<next_cursor>" \
-  -H "Authorization: Bearer $HISAR_API_KEY"
-curl -s https://api.<alan>/v1/audio/calls/<call_id>/outcome -H "Authorization: Bearer $HISAR_API_KEY"
+  -H "Authorization: Bearer $FABREON_API_KEY"
+curl -s https://api.<alan>/v1/audio/calls/<call_id>/outcome -H "Authorization: Bearer $FABREON_API_KEY"
 ```
 
 ### Portal: ses kütüphanesi ve rıza sayfası (SES S4a)
