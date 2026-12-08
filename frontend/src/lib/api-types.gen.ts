@@ -2259,7 +2259,7 @@ export interface paths {
         };
         /**
          * Models
-         * @description Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir.
+         * @description Kurumun API'de kullanacağı modeller (rol başına; kural inference `api_models`). Ad models.toml'dan.
          */
         get: operations["models_playground_models_get"];
         put?: never;
@@ -7903,21 +7903,26 @@ export interface components {
         };
         /**
          * ModelOut
-         * @description Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026).
+         * @description Rol → API'de kullanılan ad (models.toml, ADR-026), tür, bağlam ve vektör boyu (inference `ApiModel`, MH).
+         *     Ses ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de çağrılmaz).
          */
         ModelOut: {
+            /** Context */
+            context?: number | null;
+            /** Dimensions */
+            dimensions?: number | null;
             /**
              * Kind
              * @enum {string}
              */
-            kind: "chat" | "embedding";
+            kind: "chat" | "embedding" | "transcription" | "speech" | "rerank";
             /** Name */
             name: string;
             /**
              * Role
              * @enum {string}
              */
-            role: "strong" | "medium" | "embedding";
+            role: "strong" | "medium" | "embedding" | "stt" | "tts" | "reranker";
         };
         /**
          * MyUsageOut
@@ -20049,8 +20054,8 @@ export const mcpCatalogOutHostingValues: ReadonlyArray<FlattenedDeepRequired<com
 export const mcpConnectInAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpConnectIn"]["auth"]> = ["none", "bearer", "api_key", "basic"];
 export const mcpConnectionOutHostingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpConnectionOut"]["hosting"]> = ["on-prem", "cloud"];
 export const mcpCredentialsInAuthAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpCredentialsIn"]["auth"]> = ["none", "bearer", "api_key", "basic"];
-export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding"];
-export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding"];
+export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding", "transcription", "speech", "rerank"];
+export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding", "stt", "tts", "reranker"];
 export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationKind"]> = ["read", "write", "destructive"];
 export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];

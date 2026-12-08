@@ -27,6 +27,8 @@ REQUIRED_ROLES = ("strong", "medium", "judge", "embedding")
 # Kurumun anahtarıyla çağrılır → takım izninde olmalı (customer = true); reranker: arama (RR K1); stt / tts: ses API'si
 TENANT_ROLES = (*REQUIRED_ROLES, "reranker", "stt", "tts")
 ASSISTANT_ROLES = ("strong", "medium")   # kurumun asistanda seçebileceği roller (bugün; c, §15.10)
+# API'de müşteriye gösterilen roller (model sayfası, MH); reranker yalnızca ad: aramada kullanılır, /v1/rerank yok
+API_ROLES = ("strong", "medium", "embedding", "stt", "tts", "reranker")
 BACKENDS = ("vllm", "ollama")
 CURRENCIES = ("TRY", "USD", "EUR")
 
@@ -104,6 +106,16 @@ class AvailableModel:
     name: str                   # dışarıya görünen ad, ör. "hisar-qwen3.8-27b"
     context: int
     sampling: tuple[SamplingParam, ...] = ()    # asistanın Gelişmiş bölümü (MAY); şemasız modelde boş
+
+
+@dataclass(frozen=True)
+class ApiModel:
+    """Müşterinin API'de gördüğü model (portal model sayfası, MH): rol, dışarıya görünen ad, tür, bağlam, boy."""
+    role: str
+    name: str
+    kind: ModelKind
+    context: int | None         # ses türlerinde (AUDIO_KINDS) None
+    dimensions: int | None      # yalnızca gömme modelinde
 
 
 class ModelCatalogError(ValueError):
@@ -211,6 +223,16 @@ class ModelCatalog:
         için (§16, b); bugün her kurum aynı listeyi görür."""
         return [AvailableModel(role, self.name(role), self.roles[role].context, self.roles[role].sampling)
                 for role in ASSISTANT_ROLES if role in self.roles and self.roles[role].customer]
+
+    def api_models(self, tenant_id: object) -> list[ApiModel]:
+        """Müşterinin API'de gördüğü modeller: `API_ROLES` içinden katalogda olan ve `customer = true` roller (ses ve
+        yeniden sıralama rolü yalnızca katalogda varsa). Kiracı parametresi `available_models` gibi (§16, b)."""
+        return [self._api_model(role) for role in API_ROLES if role in self.roles and self.roles[role].customer]
+
+    def _api_model(self, role: str) -> ApiModel:
+        model = self.roles[role]
+        return ApiModel(role, self.name(role), model.kind, None if model.kind in AUDIO_KINDS else model.context,
+                        self.dimensions(role) if model.kind is ModelKind.EMBEDDING else None)
 
     def customer_names(self) -> list[str]:
         """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""

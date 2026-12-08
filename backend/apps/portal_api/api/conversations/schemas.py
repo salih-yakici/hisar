@@ -220,7 +220,10 @@ class QuestionInsightsIn(BaseModel):
 
 
 class ModelOut(OutModel):
-    """Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026)."""
-    role: Literal["strong", "medium", "embedding"]
+    """Rol → API'de kullanılan ad (models.toml, ADR-026), tür, bağlam ve vektör boyu (inference `ApiModel`, MH).
+    Ses ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de çağrılmaz)."""
+    role: Literal["strong", "medium", "embedding", "stt", "tts", "reranker"]
     name: str
-    kind: Literal["chat", "embedding"]
+    kind: Literal["chat", "embedding", "transcription", "speech", "rerank"]
+    context: int | None = None          # ses modelinde yok
+    dimensions: int | None = None       # yalnızca gömme modelinde

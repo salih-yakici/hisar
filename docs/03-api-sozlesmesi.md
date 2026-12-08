@@ -529,7 +529,11 @@ GET  /models            → [{role, name, context, sampling}]   kurumun asistand
                            parametreler [{name: top_p|top_k|min_p|presence_penalty|frequency_penalty|
                            repetition_penalty, integer, low, high, default, step}] — aralık ve öneri (`default`)
                            models.toml'da model başına; şemasız modelde []
-GET  /playground/models → [{role: strong|medium|embedding, name, kind}]   API'de kullanılan ad (models.toml, ADR-026)
+GET  /playground/models → [{role: strong|medium|embedding|stt|tts|reranker, name,
+                            kind: chat|embedding|transcription|speech|rerank, context?, dimensions?}]
+                           API'de kullanılan ad (models.toml, ADR-026); inference `api_models` (MH). Ses ve yeniden
+                           sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de
+                           çağrılmaz). `context` ses modelinde yok; `dimensions` yalnızca gömme modelinde
 ```
 
 - Playground asistan denemesidir (`POST /assistants/{id}/chat[/stream]`, taslakla `draft`). Düz model sohbeti

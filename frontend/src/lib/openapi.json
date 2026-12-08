@@ -9126,12 +9126,37 @@
         "type": "object"
       },
       "ModelOut": {
-        "description": "Rol (portalın seçtiği, asistan tanımında saklanan) → API'de kullanılan ad (models.toml, ADR-026).",
+        "description": "Rol → API'de kullanılan ad (models.toml, ADR-026), tür, bağlam ve vektör boyu (inference `ApiModel`, MH).\nSes ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de çağrılmaz).",
         "properties": {
+          "context": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context"
+          },
+          "dimensions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dimensions"
+          },
           "kind": {
             "enum": [
               "chat",
-              "embedding"
+              "embedding",
+              "transcription",
+              "speech",
+              "rerank"
             ],
             "title": "Kind",
             "type": "string"
@@ -9144,7 +9169,10 @@
             "enum": [
               "strong",
               "medium",
-              "embedding"
+              "embedding",
+              "stt",
+              "tts",
+              "reranker"
             ],
             "title": "Role",
             "type": "string"
@@ -22682,7 +22710,7 @@
     },
     "/playground/models": {
       "get": {
-        "description": "Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir.",
+        "description": "Kurumun API'de kullanacağı modeller (rol başına; kural inference `api_models`). Ad models.toml'dan.",
         "operationId": "models_playground_models_get",
         "responses": {
           "200": {

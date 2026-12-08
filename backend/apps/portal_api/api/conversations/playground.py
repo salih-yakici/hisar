@@ -9,10 +9,8 @@ from modules.inference.contract import ModelCatalog
 router = APIRouter(prefix="/playground")
 
 
-CUSTOMER_ROLES = ("strong", "medium", "embedding")
-
-
 @router.get("/models", response_model=list[ModelOut])
-async def models(_: Principal = Depends(current_principal), catalog: ModelCatalog = Depends(get_model_catalog)):
-    """Kurumun API'de kullanacağı model adları (rol başına). Ad models.toml'dan; değişince burası da değişir."""
-    return [ModelOut.of(catalog.model(r), role=r, name=catalog.name(r)) for r in CUSTOMER_ROLES]
+async def models(principal: Principal = Depends(current_principal),
+                 catalog: ModelCatalog = Depends(get_model_catalog)):
+    """Kurumun API'de kullanacağı modeller (rol başına; kural inference `api_models`). Ad models.toml'dan."""
+    return [ModelOut.of(m) for m in catalog.api_models(principal.tenant_id)]
