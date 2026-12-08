@@ -27,3 +27,16 @@ describe("sihirbaz › yeni asistanın arama kipi (AKK)", () => {
     expect(screen.getByRole("radio", { name: /Gerektiğinde ara/ })).not.toBeChecked()
   })
 })
+
+describe("sihirbaz › Değerlendir adımı (SAS)", () => {
+  it("dış form yok; İleri form göndermeden Dene ve yayınla'ya geçer", async () => {
+    stubApi({ "/catalog/assistants": [] })
+    const { router } = await renderRoute("/assistants/new?from=blank&step=evaluate", ADMIN)
+    const user = userEvent.setup()
+    const heading = await screen.findByRole("heading", { name: "Değerlendir" })
+    expect(heading.closest("form")).toBeNull()
+    await user.click(screen.getByRole("button", { name: /İleri/ }))
+    expect(await screen.findByRole("heading", { name: "Dene ve yayınla" })).toBeInTheDocument()
+    expect(router.state.location.search).toMatchObject({ step: "try" })
+  })
+})

@@ -552,7 +552,7 @@ düzelmeyi ölçer. "Bulamadım" oranı, "eksik" nedenli 👎 ve bulunamayan kon
 olarak kuruma doküman eksiğini gösterir.
 
 **Müşterinin kendi seti (ADR-024).** Kurum, asistanına kendi soru ve beklenen cevaplarını (altın set) ekler
-(portalda satır satır ya da Excel/CSV), asistan formunun son adımında "Değerlendir" ile koşar. Puan: yargıç
+(portalda satır satır ya da Excel/CSV), asistan formunun "Değerlendir" adımında koşar. Puan: yargıç
 modeli (`judge` takma adı) beklenen cevapla karşılaştırır + kesin kontroller (olmazsa olmaz ifadeler, beklenen
 kaynağa atıf, kapsam dışında "bulunamadı"). Kaydedilmemiş ayarlar da değerlendirilebilir; sonuç önceki koşuyla
 soru soru karşılaştırılır. Sonuç bilgi verir; kurum yayın kuralı (eşik) tanımladıysa yayın kapısıdır (ADR-043).

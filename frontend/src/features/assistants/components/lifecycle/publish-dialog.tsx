@@ -235,7 +235,7 @@ function ruleDetail(
     return ok
       ? t("Son değişiklikten sonra değerlendirme koştu.")
       : t("Son değişiklikten sonra değerlendirme koşulmadı.")
-  if (!last?.matches_draft) return t("Bu taslakla değerlendirme yok; Değerlendir sekmesinden koş.")
+  if (!last?.matches_draft) return t("Bu taslakla değerlendirme yok; Değerlendir adımında koş.")
   return ok
     ? t("Skor %{{score}}, eşiği geçiyor.", { score: last.score })
     : t("Skor %{{score}}, eşiğin altında.", { score: last.score })

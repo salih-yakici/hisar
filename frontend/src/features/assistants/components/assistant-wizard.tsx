@@ -24,13 +24,14 @@ import {
   useUpdateAssistant,
 } from "../hooks/use-assistants"
 import { WIZARD_STEPS, wizardSchemaFor } from "../schemas"
-import type { WizardValues } from "../schemas"
+import type { WizardStepId, WizardValues } from "../schemas"
 import type { Assistant, AssistantDraft, Template } from "../types"
 import { TemplateUpdate } from "@/features/assistants/components/lifecycle/template-update"
 import { LifecycleStrip } from "@/features/assistants/components/lifecycle-strip"
 import { StepBasics, StepKnowledge } from "./wizard/step-basics"
 import { StepBehavior, StepGuard } from "./wizard/step-behavior"
 import { StepCapabilities } from "./wizard/step-capabilities"
+import { StepEvaluate } from "./wizard/step-evaluate"
 import { StepTry, Summary } from "./wizard/step-try"
 import { SERVER_FIELDS, fromAssistant, definitionOf, newAssistantValues } from "@/features/assistants/wizard-values"
 import { InlineError } from "@/components/shared/inline-error"
@@ -57,12 +58,10 @@ type WizardProps = {
   actions?: ReactNode
   /** "Koruma" adımının içeriği (koruma kuralları özeti); rota katmanı verir — özellikler birbirini import etmez */
   guard?: ReactNode
-  /** "Dene ve yayınla" adımındaki değerlendirme sekmesi (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
+  /** "Değerlendir" adımındaki değerlendirme paneli (rota katmanı verir); taslak: kaydedilmemiş ayarlar */
   evaluation?: (draft: AssistantDraft | null) => ReactNode
   /** Yeni asistanda başlangıcı (sıfırdan / şablon) değiştir: seçim ekranına döner */
   onChangeStart?: () => void
-  /** Son adım değerlendirme sekmesiyle açılsın (istatistikten "Adaylara bak") */
-  openEvaluation?: boolean
   /** Kod çalıştırma bu kurulumda açık mı (/auth/me features.code_exec; rota verir — DP) */
   codeExecAvailable?: boolean
   /** Web tarayıcısı bu kurulumda açık mı (/auth/me features.browser; TA) */
@@ -70,6 +69,9 @@ type WizardProps = {
   /** Kurumun tarayıcı izin listesi boş (rota okur; yalnızca yönetici görür) */
   browserNoDomains?: boolean
 }
+/** Dış formsuz adımlar (Değerlendir, Dene ve yayınla): İleri form göndermez, adım değiştirir. */
+const UNFRAMED: WizardStepId[] = ["evaluate", "try"]
+
 export function AssistantWizard(props: WizardProps) {
   // Form varsayılanları ilk çizimde sabitlenir: şablon önden doldurulacaksa katalog önce yüklenmeli
   const catalog = useCatalog()
@@ -86,7 +88,6 @@ function WizardBody({
   actions,
   guard,
   evaluation,
-  openEvaluation,
   codeExecAvailable = true,
   browserAvailable = false,
   browserNoDomains = false,
@@ -190,7 +191,10 @@ function WizardBody({
   )
 
   const last = step === WIZARD_STEPS.length - 1
-  const Shell = last ? "div" : "form"
+  const id = WIZARD_STEPS[step].id
+  // Formsuz adımlar: dış form yok (panellerin kendi formu iç içe girmesin), sağ özet yok
+  const unframed = UNFRAMED.includes(id)
+  const Shell = unframed ? "div" : "form"
   return (
     <div className="flex flex-col gap-6">
       {editing && <UnsavedGuard dirty={isDirty && !pending} />}
@@ -230,9 +234,10 @@ function WizardBody({
         onSelect={(i) => void go(i)}
       />
 
-      {/* Son adımda dış form yok: sohbetin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu gönderir). */}
+      {/* Değerlendir ve son adımda dış form yok: panellerin kendi formu iç içe girmesin (geçersiz HTML, Enter yanlış formu
+          gönderir). */}
       <Shell
-        {...(last
+        {...(unframed
           ? {}
           : {
               onSubmit: (e: FormEvent) => {
@@ -241,14 +246,14 @@ function WizardBody({
               },
               noValidate: true,
             })}
-        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !last && "lg:grid-cols-[minmax(0,1fr)_320px]")}
+        className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", !unframed && "lg:grid-cols-[minmax(0,1fr)_320px]")}
       >
         <fieldset
-          disabled={pending || (!canManage && !last)}
+          disabled={pending || (!canManage && !unframed)}
           className="flex min-w-0 flex-col gap-6 rounded-xl border bg-card p-5 shadow-xs sm:p-6"
         >
           <legend className="sr-only">{t(WIZARD_STEPS[step].label)}</legend>
-          {step === 0 && (
+          {id === "basics" && (
             <StepBasics
               form={form}
               editing={editing}
@@ -292,8 +297,8 @@ function WizardBody({
               }
             />
           )}
-          {step === 1 && <StepKnowledge form={form} />}
-          {step === 2 && (
+          {id === "knowledge" && <StepKnowledge form={form} />}
+          {id === "capabilities" && (
             <StepCapabilities
               form={form}
               self={assistant?.slug}
@@ -302,18 +307,20 @@ function WizardBody({
               browserNoDomains={browserNoDomains}
             />
           )}
-          {step === 3 && <StepBehavior form={form} templates={templates} />}
-          {step === 4 && <StepGuard guard={guard} />}
-          {step === 5 && (
-            <StepTry
+          {id === "behavior" && <StepBehavior form={form} templates={templates} />}
+          {id === "guard" && <StepGuard guard={guard} />}
+          {id === "evaluate" && (
+            <StepEvaluate
               assistant={assistant}
               values={values}
               dirty={isDirty}
               canManage={canManage}
               canPublish={canPublish}
               evaluation={evaluation}
-              openEvaluation={openEvaluation}
             />
+          )}
+          {id === "try" && (
+            <StepTry assistant={assistant} dirty={isDirty} canManage={canManage} canPublish={canPublish} />
           )}
           {form.formState.errors.root && <InlineError>{form.formState.errors.root.message}</InlineError>}
           {canManage && (
@@ -324,7 +331,7 @@ function WizardBody({
                 </Button>
               )}
               {!last ? (
-                <Button type="submit">
+                <Button type={unframed ? "button" : "submit"} onClick={unframed ? () => void go(step + 1) : undefined}>
                   {t("İleri")} <ArrowRightIcon aria-hidden />
                 </Button>
               ) : (
@@ -344,7 +351,7 @@ function WizardBody({
             </div>
           )}
         </fieldset>
-        {!last && <Summary values={values} templates={templates} assistant={assistant} />}
+        {!unframed && <Summary values={values} templates={templates} assistant={assistant} />}
       </Shell>
     </div>
   )

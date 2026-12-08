@@ -12,7 +12,7 @@ import { DependencyStrip } from "@/features/assistants/components/dependency-iss
 import { SetupStrip } from "@/features/assistants/components/template-readiness-parts"
 import { EvalPanel } from "@/features/evaluations/components/eval-panel"
 import { GuardrailSummary } from "@/features/guardrails/components/guardrail-summary"
-import { useAssistant } from "@/features/assistants/hooks/use-assistants"
+import { useAssistant, useRefreshPublishCheck } from "@/features/assistants/hooks/use-assistants"
 import { hasDefinition } from "@/features/assistants/types"
 import { WIZARD_STEPS } from "@/features/assistants/schemas"
 import { useMe } from "@/features/auth/hooks/use-me"
@@ -32,6 +32,8 @@ export function AssistantPage() {
   const navigate = route.useNavigate()
   const me = useMe()
   const assistant = useAssistant(assistantId)
+  // Değerlendir adımı: koşu bitince yayın kuralları kutusu (son skor) tazelenir
+  const refreshPublishCheck = useRefreshPublishCheck(assistantId)
   useDocumentTitle(assistant.data?.name ?? t("Asistan"))
   // Modül yöneticisi: kurum geneli ayarlar (tarayıcı izin listesi, koruma kuralları, bellek); asistanın düğmeleri
   // ise kişinin bu asistandaki kademesinden (`access`, YT3) — rol adına bakılmaz
@@ -110,9 +112,9 @@ export function AssistantPage() {
               test: current.test_version ?? null,
               production: current.published_version ?? null,
             }}
+            onRunsSettled={refreshPublishCheck}
           />
         )}
-        openEvaluation={tab !== undefined}
         key={assistant.data.id}
         assistant={assistant.data}
         step={index >= 0 ? index : fallback}

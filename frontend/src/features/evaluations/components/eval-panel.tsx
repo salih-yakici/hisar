@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PlayIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
@@ -40,6 +40,7 @@ export function EvalPanel({
   draft,
   initialTab,
   environments,
+  onRunsSettled,
 }: {
   assistantId: string
   draft: EvalDraft | null
@@ -47,6 +48,8 @@ export function EvalPanel({
   initialTab?: string
   /** Ortam sürümleri (ADR-047): varsa test / üretim sürümü de değerlendirilebilir */
   environments?: { test: number | null; production: number | null }
+  /** Etkin koşu (sırada / sürüyor) bitince bir kez çağrılır (ör. yayın kuralları kutusunu tazelemek için) */
+  onRunsSettled?: () => void
 }) {
   const { t } = useTranslation()
   const cases = useEvalCases(assistantId)
@@ -60,6 +63,13 @@ export function EvalPanel({
   const [target, setTarget] = useState<EvalTarget>("draft")
   const [repeats, setRepeats] = useState(1)
   const [recordQuestion, setRecordQuestion] = useState<string | undefined>()
+  // Önceki çizimde etkin koşu vardı, şimdi yok: koşu bitti (yoklama runsQueryOptions'ta)
+  const active = runs.data?.some(isActive) ?? false
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) onRunsSettled?.()
+    wasActive.current = active
+  }, [active, onRunsSettled])
 
   function startRun() {
     start.mutate(

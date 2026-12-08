@@ -363,12 +363,16 @@ markdown). Üye listeyi görür ve sohbet eder, düzenleyemez. Onboarding 3. ad�
 Adım adım form (1.10.4): oluşturma (`/assistants/new?sablon=`, katalogda "Özelleştir") ve düzenleme
 (`/assistants/$id`) aynı altı adımlı form — ① Temel (başlangıç isteğe bağlı: "Boş asistan" varsayılan, ya da bir şablon; ad, açıklama) ② Bilgi tabanı ③ Yetenekler
 (yerleşik araçlar + kategoriye göre skill'ler) ④ Davranış (açıkta model — ekranda modelin adı —, çıktı biçimi ve talimat; altında katlı **Çalışma biçimi** (akış, plan, plan onayı, iki bellek, alt görevler) ve **Gelişmiş** (yaratıcılık, araç turu sınırı, özet payı, örnekleme); kat başlığında güncel özet, değer girilmiş ya da hatalı alanı olan kat açık gelir)
-⑤ Koruma (KVKK, 1.10.6'da dolar) ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
-ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. 1–5'te sağda canlı özet.
-⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Değerlendir** · **API ile kullan**
-(model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm**. Ayrı deneme
-sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda ⑥ yalnızca "oluşturduktan sonra açılır" der. Önizleme
-kayıtlı taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
+⑤ Koruma (KVKK, 1.10.6'da dolar) **Değerlendir** ⑥ Dene ve yayınla. Adım URL'de (`?adim=`);
+ileri gitmek aradaki adımları doğrular, Enter bir sonraki adıma geçer. Form adımlarında sağda canlı özet.
+**Değerlendir** adımı (SAS): üstte kurumun yayın kurallarının durumu (son skor, "Değerlendirme zorunlu", "Asgari
+değerlendirme skoru"; yayın penceresindeki kutunun aynısı, salt okunur, yalnızca yayınlayabilene; değerlendirme koşusu
+bitince kendiliğinden tazelenir), altında değerlendirme paneli (soru seti, koşu, rapor, adaylar; düzenleyebilene).
+⑥ sekmeli: **Önizleme** (gerçek gömülü pencere; harcama uyarısı) · **Sesli dene** · **API ile kullan**
+(model adı, curl — anahtar `HISAR_API_KEY` değişkeninden; Playground bağlantısı) · **Sitene göm** · **Sürümler**. Ayrı
+deneme sohbeti yok; önizleme yerini aldı. Kaydedilmemiş asistanda Değerlendir ve ⑥ yalnızca "oluşturduktan sonra
+açılır" der. Değerlendir ve ⑥'da dış form ve sağ özet yok; İleri form göndermez, adım değiştirir. Önizleme kayıtlı
+taslakla, API yayındaki sürümle, değerlendirme kirli formda form değerleriyle çalışır. Düzenlemede her adımda
 "Taslağı şimdi kaydet". Üye doğrudan ⑥'ya düşer, alanlar kilitli, yalnızca API sekmesi. Hızlı yol "Kullan" diyaloğu korunur.
 
 **Davranış › Gelişmiş (MAY, SAS):** katlı bölüm (başlıkta "Yaratıcılık 0,2 · 8 araç turu" ve örnekleme ayarı sayısı ya da "model önerisiyle"; örnekleme değeri girilmişse ya da bir alanı hatalıysa açık gelir); örnekleme alanları seçili modelin
@@ -598,7 +602,7 @@ farkında görünür. ⑥ › API ile kullan: `/v1/runs` örneği (senkron, onay
 ver" anahtarı (yalnızca asistanda onaylı yazma açıkken; ziyaretçi kimliği şartı anlatılır), oturum örneklerinde
 `user`. Pencerede onay kartı (araç, alanlar, Onayla / Vazgeç) ve üretilen dosya bağlantıları.
 
-**Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Değerlendirme › Soru seti'nde her sorunun altında
+**Ajan değerlendirmesi, alt asistan, ortamlar (H7, ADR-047):** Sihirbaz › Değerlendir › Soru seti'nde her sorunun altında
 açılır "Ajan beklentileri" (beklenen araçlar + girdi örüntüsü, yasak araçlar, davranış, adım / token sınırı, kayıtlı
 yanıtlar); üstte "Bağlı sistemden kaydet" (soru bir kez çalışır, önerilen senaryo düzenleyiciye eklenir). Sonuç
 ayrıntısında ajan kontrolleri rozet olarak ve adım listesi. Koşu çubuğunda hedef (Taslak / Test vN / Üretim vN)
@@ -636,7 +640,7 @@ söyler). Düzenleyici pencere: ad → bağlantı → araç (katalogdan ya da "B
 mesaj → kapsam (asistanlar, kanallar) → **Dene** (JSON girdi, kanal, asistan → hangi kural, hangi sonuç). Kaydetmede
 şema uyarısı bildirimle. Sohbette engellenen adım "<sistem>: kurum kuralı bu işlemi engelledi · Kural: <ad>: <mesaj>".
 Bağımlılık: asistan kartında "N uyarı" rozeti; asistan sayfasının üstünde açılır şerit (sorun, yer — Taslak / Üretim
-vN / Test vN / Değerlendirme, "Yeteneklere git" / "Değerlendirmeye git" / "Bağlantılara git"); yayın ve üretime alma
+vN / Test vN / Değerlendirme, "Yeteneklere git" / "Değerlendirmeye git" (Değerlendir adımı) / "Bağlantılara git"); yayın ve üretime alma
 penceresinde "Bağımlılık uyarıları" bölümü (engellemez); panelde "Dikkat isteyen asistanlar" kartı (sorun yoksa
 görünmez); bağlantı silme, araç kapatma (araç penceresinde bir aracın işareti kalkınca) ve skill silme onayında
 "Etkilenecek asistanlar".
