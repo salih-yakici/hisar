@@ -73,7 +73,11 @@ hf = "Qwen/Qwen4-35B-A3B-FP8"               # Apache-2.0; revizyon aeea6b31 (MAN
 dir = "Qwen4-35B-A3B-FP8"                    # /data/models altında
 port = 8008                     # 8001 beklemedeki qwen3.8-27b'de (port açık + beklemede benzersiz, MY)
 gpu_share = 0.71                # ~100 GB: 39,7 GB ağırlık + 20,5 GB n-gram tablosu (GPU'da, TL) + çalışma + önbellek
-context = 65536                 # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032)
+context = 1048576               # bağlam (token): vLLM --max-model-len buradan; ajan bağlam bütçesi de (ADR-032).
+                                # Modelin yerel penceresi (config.json max_position_embeddings; uzatma yok). B1M,
+                                # 2026-12-08: KV ~1,99 M token (Q4 açılış logu) → 1M'de ~1,9× tam dizi; kısa isteğin
+                                # eşzamanlılığı değişmez (bloklar istek uzunluğu kadar). Etkin girdi tavanı kurum
+                                # kısıtı request_input_tokens (100.000)
 # Qwen4 tarifi; kanal etiketi (resmî sürümlü etiket yok, TL kararı 2026-12-05): asıl sabitleme içerik özeti (sha256);
 # CUDA 13.2.1, yapı commit'i f247de72 (imaj etiketi; herkese açık vLLM deposunda bulunamadı, 2026-12-05);
 # kabulde resmî sürümlü vLLM etiketine geçilir
