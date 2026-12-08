@@ -1,9 +1,11 @@
 # MH — Model hub: her model ve hizmet için tek sayfa, tek örnek kaynağı
 
-**Durum: sürüm 3 (2026-12-08). TL onayı 2026-12-08 ("Onaylı (Önerilen)"); denetmen tasarım kapısı bekliyor.** Sürüm
-2'nin TL kararları (K1–K3) ve yönetici kararları (S1, S2) geçerli; maket (adım 0) gösterildi
-(https://claude.ai/artifact/TmNp8ECXk2Eadq15t4txPY), TL kart adını "Vektör gömme" seçti (K4); maket bulguları S3–S7
-olarak işlendi; TL'nin ek isteğiyle anahtarın görünen adı Fabreon (K5, `FABREON_API_KEY`). Dal `claude/mh` (origin/main @ 15288130). Sürüm geçmişi sonda.
+**Durum: sürüm 4 (2026-12-08). TL onayı 2026-12-08 ("Onaylı (Önerilen)", sürüm 4); denetmen 2. tur bekliyor.** Sürüm
+3 @ 01e922c5 ŞARTLI UYGUN (`docs/denetim/2026-12-08-mh-tasarim.md`); yedi şart (§ "Şart → madde (sürüm 3 kaydı)")
+işlendi. B1 TL kararı ve yönetici yorumuyla kapandı (aşağıda). Sürüm sayısı 4: ADR-102 madde 5'teki iki sürüm hedefini
+aşıyor, yönetici TL'ye raporlar. Sürüm 3: TL onayı 2026-12-08 ("Onaylı (Önerilen)"), K1–K4, maket
+(https://claude.ai/artifact/TmNp8ECXk2Eadq15t4txPY), S3–S7, K5 (`FABREON_API_KEY`). Dal `claude/mh` (origin/main @
+15288130). Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
 
@@ -29,9 +31,10 @@ tek örnek (Önerilen)".
    gömme, ses tanıma, seslendirme, asistan, bilgi tabanı araması. Kartta gerçek ad (ör. `hisar-qwen4-35b-a3b`), tek satırda ne
    işe yaradığı ve tür rozeti görünür. Karta tıklanınca sağdan ayrıntı paneli açılır:
    - ne işe yarar;
-   - sınırlar: bağlam, istek başına girdi / çıktı, seslendirme metni, ses dosyası boyutu, arama sınırı. Değerler kurumun
-     kendi kısıtlarından ve model kataloğundan okunur. İstek başına girdi geçerli değerle gösterilir: kurum sınırı ile
-     model bağlamından küçük olanı, yanında nedeni ("kurum sınırı" ya da "model bağlamı"); model bağlamı ayrı satırda;
+   - sınırlar: bağlam, istek başına girdi / çıktı, seslendirme metni, ses dosyası boyutu, arama sınırı ve model
+     kullanan kartlarda kurum geneli hız sınırı (dakikada istek, dakikada token). Değerler kurumun kendi kısıtlarından
+     ve model kataloğundan okunur. Sohbet kartında iki satır: "Girdi" (kurum sınırı ile model bağlamından küçük
+     olanı) ve "Çıktı"; model bağlamı kartın çipinde (B1);
    - sohbet modelinde ayarlanabilen parametreler: ad, ne işe yaradığı, aralık ve önerilen değer, modelin kendi
      şemasından;
    - o modele özel tek örnek, curl / Python / TypeScript sekmeli. "Gelişmiş parametrelerle" anahtarı aynı örneğin
@@ -75,17 +78,60 @@ seçici adım 5'te güncellenir).
 | S6 | Ses parametre aralıkları (maket bulgusu) | Eklenmez; parametre adı + açıklama yeter. Ön yüzde sözleşme sayılarının kopyası olmaz (aralık sunucu şemasında yok, aralık dışı istek açık hatayla döner). (Reddedilen: docs/03 aralıklarını ön yüz metnine yazmak) |
 | S7 | Anahtar yer tutucusu (maket bulgusu) | Örnekte ya da notta anahtar değeri gerektiğinde yer tutucu `sk-…`'dir (ör. `export FABREON_API_KEY="sk-…"`); "hisar" ya da harf / rakam dizisi içermez (makette `sk-hisar-ornek-0000…` vardı). Ortam değişkeninin adı `FABREON_API_KEY` (K5; TL kararı (2) `$…_API_KEY` deseni). (Reddedilen: örnek görünümlü sahte anahtar) |
 
-**Ayrı iş (bu planın kapsamı dışında):** TL Qwen4 bağlamını 1M'e açmak istiyor; ayrı plan, sahibi devops
-(`infra/models.toml`). MH bağlamı sunucudan okuduğu için değişmez: bağlam değişince kart ve "istek başına girdi" satırı
-kendiliğinden güncellenir.
+**Sürüm 3'ten bu yana değişenler (TL için; 3. sürümün onayından sonra işlenenler dahil):**
+- **K5 (TL'nin sözü):** müşteriye görünen örneklerde ortam değişkeni `FABREON_API_KEY`; API başlıkları ve kod içi adlar
+  Hisar kalır. Tek kaynak dışındaki sitene göm ve koşu API'si örnekleri (adım 7) ile docs/03 örnekleri (adım 8) de
+  değişir.
+- **S3:** TypeScript örneklerinde OpenAI dışı parametreler ayrı değişkende tutulup yayılır; bastırma satırı yok.
+- **S4:** yeniden sıralama modelinin adı da iç uçtan gelir; Bilgi tabanı kartında "Sıralama" satırında görünür.
+- **S5:** arama sınırı kurum başına ölçüldü (portal ve API aynı kova). Etiket her ekranda "Dakikada arama (kurum geneli;
+  portal ve API birlikte)" olur: Modeller'de, kurum ayarlarında ve operatör konsolunda. `limits.toml` yorumu (adım 9) ve
+  docs/11 satırı (adım 10) düzelir.
+- **S6:** ses parametrelerinde sayısal aralık gösterilmez. **S7:** anahtar yer tutucusu `sk-…`.
+- **Denetmen şartları (sürüm 3 kaydı):**
+  - Asistan kartı API'de uygulanmayan "dakikada asistan çağrısı (portal)" sınırını göstermez. Model kullanan her
+    kartta (sohbet, vektör gömme, ses tanıma, seslendirme, asistan) API'de gerçekten uygulanan kurum geneli hız sınırı
+    görünür: dakikada istek ve dakikada token, kurumun bütün anahtarları birlikte. Anahtarın kendi sınırı varsa o da
+    uygulanır (not satırı).
+  - Hangi modelin listede görüneceği kuralı arka uçta router'da değil, model kataloğunda tek yerde.
+  - Sınırlar kurum ayarları yüklenmeden çizilmez: sayfa üç sorgunun hepsini bekler, biri hata verirse hata durumu ve
+    "Tekrar dene" üçünü de yeniden ister.
+  - Arama etiketi tek yerde değişir (S5, yukarıda).
+  - Sitene göm ve koşu API'si örnekleri de anahtar adını ve yer tutucuyu tek kaynaktan alır.
+  - Sınır satırları mevcut yardımcıyla kurulur, yenisi yazılmaz.
+  - docs/11'de arama sınırını uygulayanlar arasına RAG API'si yazılır.
+
+**B1 — Sohbet kartında sınır metni (TL kararı + yönetici yorumu, 2026-12-08):**
+- **TL (aynen):** "Ya çok mu kafa karıştırır bu emin olamadım, işte girdi 1 milyon, çıktı şu kadar diyip geçelim".
+- **Yönetici yorumu (ADR-102 A; TL'ye raporlanır):** TL sade iki satır istiyor. Ancak "girdi 1 milyon" yazmak, şart
+  1'deki gibi uygulanmayan bir sınır göstermek olur, çünkü kurum girdi sınırı (`request_input_tokens`) bugün 100.000.
+  Bu yüzden sohbet kartında iki satır var:
+  - "Girdi: <min(kurum `request_input_tokens`, model bağlamı)> token";
+  - "Çıktı: <`request_output_tokens`> token".
+
+  Model bağlamı sınır olarak değil, ayrı bir özellik olarak kartın çipinde ve panel başlığında görünür ("Bağlam:
+  <context> token"). Not satırı yok. Sürüm 4'teki "Girdi + çıktı ≤ bağlam" önerisi ve sürüm 3'teki nedenli satır kalktı.
+
+**Ayrı işler (bu planın kapsamı dışında):**
+- TL Qwen4 bağlamını 1M'e açmak istiyor; ayrı plan, sahibi devops (`infra/models.toml`). MH bağlamı sunucudan okuduğu
+  için değişmez: bağlam değişince kart çipi ve "Girdi" satırı kendiliğinden güncellenir.
+- TL model adı önekinin (`hisar-`) kaldırılmasını istiyor. Bu ayrı bir plandır ve dış sözleşmeyi değiştirir: müşteri
+  kodundaki model adı değişir, docs/03 › Dış sözleşme değişiklikleri duyurusu (ADR-099) ve public-api-engineer onayı
+  gerekir. MH adları sunucudan okuduğu için değişmez; önek değişince kartlar ve örnekler kendiliğinden güncellenir.
 
 **Kabul ölçütü:**
 - Menüde Entegrasyon › Modeller (`platform.catalog.view`, K2). Sunucu kataloğunda 6 kart görünür: sohbet modeli tek kart (güçlü ve
   hızlı rolü aynı modele gidiyor), vektör gömme, ses tanıma, seslendirme, asistan, bilgi tabanı. Yerel katalogda ses rolü
   olmadığından 4 kart görünür. Yeniden sıralama modeli kart değildir, Bilgi tabanı kartında "Sıralama" satırıdır (K3,
   S4).
-- Sohbet kartında istek başına girdi = min(kurum sınırı, model bağlamı) ve nedeni; model bağlamı ayrı satırda; ikisi de
-  sunucudan (birim testi iki yönü de gösterir).
+- Sohbet kartında iki sınır satırı: "Girdi: <min(kurum `request_input_tokens`, model bağlamı)> token" ve "Çıktı:
+  <`request_output_tokens`> token"; not satırı yok. Model bağlamı kart çipinde ve panel başlığında ("Bağlam: <context>
+  token"), sınır listesinde değil (B1). Sayılar sunucudan ve kurumdan, ön yüzde sabit yok (birim testi iki yönde
+  gösterir).
+- Model kullanan her kartta (sohbet, vektör gömme, ses tanıma, seslendirme, asistan) kurum geneli hız sınırı
+  (`team_rpm`, `team_tpm`) görünür; `agent_calls_per_minute` hiçbir kartta yok (denetmen şart 1).
+- Kurum ayarları (`/tenants/me`) yüklenirken sayfa iskelet, hata verirse hata durumu gösterir; sınır bölümü sessizce
+  boşalmaz (şart 3).
 - Her kartta sunucudan gelen gerçek ad görünür. Sınırlar kurum kısıtından ve model kataloğundan, sohbet modelinin
   parametre tablosu (aralık + önerilen) modelin şemasından gelir. Ön yüz kodunda model adı, bağlam, vektör boyu ya da
   parametre aralığı sabiti yoktur (birim testi sunucu yanıtını değiştirince ekranın değiştiğini gösterir).
@@ -108,7 +154,7 @@ kendiliğinden güncellenir.
 | Adım | Ne | Sahip |
 |---|---|---|
 | 0 | TL'ye maket (kart ızgarası, ayrıntı paneli, anahtar penceresindeki seçim); depo dışı, kod yok | yönetici |
-| 1 | Portalın model listesine ses ve yeniden sıralama modelleri, bağlam ve vektör boyu (K1, S4) | platform-engineer |
+| 1 | Model kataloğunda "API'de görünen modeller" yöntemi; portalın model listesi bunu döndürür (ses ve yeniden sıralama modelleri, bağlam, vektör boyu; K1, S4) | platform-engineer |
 | 2 | Dört örnek dosyasını tek klasöre taşı (görünüm aynı) | frontend-engineer |
 | 3 | Tek kaynak: birleşik üreticiler, yeni ve gelişmiş örnekler, ortak sekme bileşeni; Ses stüdyosu ve Playground bunu kullanır | frontend-engineer (danışılan public-api-engineer) |
 | 4 | Hizmet kataloğu ve Modeller sayfası, menü | frontend-engineer |
@@ -117,6 +163,7 @@ kendiliğinden güncellenir.
 | 7 | Tek kaynak dışındaki örneklerde (sitene göm, koşu API'si) `FABREON_API_KEY`, docs/10 | frontend-engineer |
 | 8 | docs/03 örneklerinde `FABREON_API_KEY` | public-api-engineer (danışılan voice-engineer) |
 | 9 | `infra/limits.toml` `search_per_minute` yorumunu düzelt ("kurum başına") | devops |
+| 10 | docs/11:140 arama sınırını uygulayanlara RAG API'si | rag-engineer |
 | — | Hat sonu: inceleme, tek tam koşu, teslim kapısı | reviewer, auditor |
 
 **Risk:**
@@ -196,8 +243,27 @@ Worktree @ 15288130; aramalar `git grep` ile depo kökünden.
 - **Kısıtlar.** `GET /tenants/me` `limits` kurumun bütün etkin kısıtlarını taşır (`TenantLimitsOut`, `extra="allow"`;
   üretilen tipte `[key: string]: number`) ve `MEMBER` erişimlidir (`access_map.py:234`). İlgili anahtarlar:
   `request_input_tokens`, `request_output_tokens`, `stt_file_max_bytes`, `tts_input_chars`, `search_per_minute`,
-  `document_max_bytes`, `upload_per_hour`, `agent_calls_per_minute`. Okunur ad ve biçim:
-  `frontend/src/lib/limits/labels.ts::limitLabel`, `formatLimit`.
+  `document_max_bytes`, `upload_per_hour`, `team_rpm`, `team_tpm`. Okunur ad ve biçim:
+  `frontend/src/lib/limits/labels.ts::limitLabel`, `formatLimit`; satır kurucu `customerLimits(limits)` (`:185`, sabit
+  `CUSTOMER_LIMITS` listesi; yanıtta olmayan anahtar düşer). Tüketicisi `features/tenant/components/tenant-summary.tsx:52`,
+  testi `labels.test.ts:15`.
+- **API'de uygulanan hız sınırları.**
+  - `team_tpm` / `team_rpm`: LiteLLM takım sınırı, kurumun bütün anahtarları
+    (`hisar_core/limits/catalog.py:155-156`, docs/11:138-139 "uygulanıyor", `provisioning.py:145`). Sohbet, gömme,
+    asistan ve ses çağrıları kurum anahtarıyla LiteLLM'den geçer (docs/03:1698 ses: "hız sınırı (takım RPM / TPM)").
+  - `agent_calls_per_minute`: yalnızca portal "Asistana sor" ve gömme oturumunda uygulanır
+    (`platform/adapters/call_keys.py:56`, `portal_api/views/embed_service.py:224`; docs/11:141); etiketi
+    `labels.ts:38` "Dakikada asistan çağrısı (portal)". API'de anahtarın kendi `rpm_limit`'i geçerlidir.
+- **Durum ve varsayılan.** `useTenantLimits()` (`lib/tenant-limits/hooks.ts:8-11`) yüklenene kadar ve hata olunca
+  `TENANT_LIMITS_DEFAULT` döner; bu varsayılanda `request_input_tokens`, `search_per_minute`, `stt_file_max_bytes`,
+  `team_*` yok (`defaults.ts`).
+- **Arama etiketi tüketicileri.** `LIMIT_LABELS.search_per_minute` "Dakikada arama" (`labels.ts:39`) →
+  `limitLabel` / `customerLimits` ile `features/ops/components/limit-dialog.tsx:52`, `tenant-limits.tsx:56,173`,
+  `features/tenant/components/tenant-summary.tsx:52`; çevirisi `locales/en/ops.json:160`; e2e ve docs'ta metin yok
+  (`git grep -n "Dakikada arama"`).
+- **Model listesi kuralı.** `ModelCatalog.available_models` (`modules/inference/contract.py:209-213`) rol süzgeci +
+  `customer` + bağlamı sözleşmede kurar; `customer_names` (`:215`) aynı türden. Router yalnızca eşler
+  (`portal_api/api/inference/models.py:17`).
 - **Anahtar penceresi.** `features/api-keys/components/create-key-dialog.tsx::CreatedView` (177 satırlık dosya):
   `CodeBlock label="API anahtarı"` + "Kopyaladım, kapat". Testi `api-keys-panel.test.tsx:60-127`.
 - **Menü.** `frontend/src/app/navigation.ts:130-135` Entegrasyon: MCP (`connections.view`), API anahtarları
@@ -239,8 +305,9 @@ Worktree @ 15288130; aramalar `git grep` ile depo kökünden.
 | Ayrıntının adresi | TanStack Router `validateSearch` + zod (`skills/index.tsx` emsali), `nuqs` | Router arama parametresi `?model=` (`nuqs` yığında yok, §8) |
 | Model adı, bağlam, örnekleme | `lib/models/api.ts` `modelsQueryOptions` (`/playground/models`), `availableModelsQueryOptions` (`/models`), `lib/models/distinct.ts::distinctModels`, `lib/models/sampling.ts::SAMPLING` | Hepsi aynen kullanılır; yeni sorgu yok. Aynı ada giden rolleri tekilleştirmek için `distinctModels` (Quickstart'taki ikinci kopya kalkar) |
 | Ses ve yeniden sıralama modeli adı, gömme boyu ve bağlamı | `/voice/availability` (yalnızca bool), dış `/v1/models` (müşteri anahtarı ister), `/ops/models` (operatör), sabit metin | Yok → K1: `/playground/models` genişler (portalın iç ucu) |
-| Sınırlar | `lib/tenant-limits/hooks.ts::useTenantLimits`, `lib/limits/labels.ts::limitLabel`, `formatLimit` | Aynen; yeni biçimleyici yok |
-| Kod bloğu ve sekmeler | `components/shared/code-block.tsx::CodeBlock`, `components/ui/tabs`; iki ayrı `CodeDialog` aynı sekme düzenini kopyalıyor | Yeni `components/shared/api-example/api-example-tabs.tsx::ApiExampleTabs` (curl · Python · TypeScript; üç kullanıcı: Modeller, anahtar penceresi, iki `CodeDialog`); iki `CodeDialog` bunu kullanır |
+| Sınırlar | `lib/tenant-limits/api.ts::tenantQueryOptions` / `useTenantLimits`, `lib/limits/labels.ts::customerLimits`, `limitLabel`, `formatLimit` | `customerLimits(limits, keys = CUSTOMER_LIMITS)` olarak genelleşir (ikinci parametre isteğe bağlı, bugünkü çağrı aynen); hizmet kartları kendi anahtar listesiyle çağırır; yeni satır kurucu yok (şart 6). Arama etiketi `LIMIT_LABELS`'ta değişir, özel dal yok (şart 4, yol a). Sayfa durumu `tenantQueryOptions` sorgusunu da sayar (şart 3) |
+| Müşteriye gösterilen model listesi kuralı | `ModelCatalog.available_models` emsali, router'da süzgeç | `ModelCatalog.api_models(tenant_id)` sözleşmede (şart 2); router yalnızca `ModelOut.of` eşlemesi |
+| Kod bloğu ve sekmeler | `components/shared/code-block.tsx::CodeBlock`, `components/ui/tabs`; iki ayrı `CodeDialog` aynı sekme düzenini kopyalıyor | Yeni (prop yalnızca `Snippets`; adım 3'ten sonra iki dilli tüketici kalmadığından `{curl; python}` birleşimi yok, denetmen önerisi 3) `components/shared/api-example/api-example-tabs.tsx::ApiExampleTabs` (curl · Python · TypeScript; üç kullanıcı: Modeller, anahtar penceresi, iki `CodeDialog`); iki `CodeDialog` bunu kullanır |
 | Örnek üretimi | dört dosya (Bugün) | Tek klasör `lib/api-examples/` (§6 madde 0, ikinci kopya yok). Taşıma ayrı ve davranışsız adım (§4.2.12) |
 | OpenAI dışı parametre | openai-python `extra_body`, openai-node `// @ts-expect-error` (README), ayrı değişkenden yayma, elle HTTP | Python `extra_body`; TypeScript ayrı değişken + yayma (S3): bastırma satırı yok, SDK gövdeyi olduğu gibi gönderir |
 | Seçim (anahtar penceresi) | `components/ui/radio-group`, `Tabs` | `RadioGroup` (tek seçim, etiketli grup "Ne için kullanacaksın?") |
@@ -250,6 +317,7 @@ Worktree @ 15288130; aramalar `git grep` ile depo kökünden.
 
 | Ad | Değişiklik | Arama | Tüketiciler → adım |
 |---|---|---|---|
+| `ModelCatalog.api_models` (yeni, `modules/inference/contract.py`), `ApiModel` (yeni frozen veri tipi), `API_ROLES` | yalnızca ekleme (sözleşme) | `git grep -n "available_models\|API_ROLES\|ApiModel" -- backend` | tüketicisi `playground.py` → adım 1; birim testi `backend/tests/modules/inference/test_api_models.py` (yeni) → adım 1; sahte katalog / sözleşme fikstürü değişmez (yöntem `ModelCatalog` dataclass'ında, port değil) |
 | `ModelOut` (`portal_api/api/conversations/schemas.py`), `GET /playground/models` | `role` Literal'e `stt`, `tts`, `reranker`; `kind` Literal'e `transcription`, `speech`, `rerank`; yeni `context: int \| None = None`, `dimensions: int \| None = None` (varsayılan değersiz, üretilen tipte `?:`). Ses ve yeniden sıralama rolü yalnızca katalogda varsa ve `customer = true` ise döner | `git grep -n "playground/models\|ModelOut\b\|modelOutRoleValues\|modelOutKindValues\|ModelRole\b" -- . ':!frontend/src/lib/openapi.json' ':!frontend/src/lib/api-types.gen.ts' ':!docs/planlar' ':!docs/denetim'` | `test_playground_models_api.py:13-21` → adım 1; docs/03:532 → adım 1; `openapi.json`, `api-types.gen.ts` → adım 1 (bağlı dosya). `lib/models/api.ts::ModelRole` ve `hooks.ts::useModelNames` (`Partial<Record<ModelRole,string>>`) genişlemeden kırılmaz. `modelOutRoleValues` / `modelOutKindValues` için `enumMap` kullanımı yok (arama boş) → ön yüz ön adımı gerekmez; ölçüt kaynak commit'inde `tsc -b` + `i18n-keys` + `enum-maps`. `step-behavior.test.tsx:46` saplaması `[]` (değişmez). docs/05:14, ADR-026 (docs/adr:1029, :1527) tarihçe, değişmez. `access_map.py:172` değişmez. Daraltılmayacak, çünkü alanlar ses ve sohbet modelinde gerçekten yok (`None` anlamlı) |
 | `quickstartExamples`, `MODEL_ROLES`, `MODEL_USES`, `ASSISTANT_USE`, `ASSISTANT_MODEL` (`features/api-keys/quickstart.ts`) | adım 2: örnek işlevi `lib/api-examples/chat.ts`'e taşınır; adım 3: sohbet üreticisiyle birleşir; adım 4: kullanım metinleri `lib/models/services.ts`'e; adım 6: dosya silinir | `git grep -n "quickstartExamples\|MODEL_ROLES\|MODEL_USES\|ASSISTANT_USE\|ASSISTANT_MODEL\|api-keys/quickstart" -- frontend/src` | `quickstart.tsx` → adım 2, 6; `quickstart.test.ts` → adım 2'de `lib/api-examples/chat.test.ts`'e |
 | `ragExamples` (`lib/rag-examples.ts`) | adım 2: `lib/api-examples/knowledge.ts`'e taşınır; adım 3: `search` Python / TypeScript karşılığı eklenir (curl metinleri aynı) | `git grep -n "ragExamples\|rag-examples" -- frontend/src docs ':!docs/planlar' ':!docs/denetim'` | `quickstart.tsx` → adım 2; `collections/components/api-panel.tsx` → adım 2 (yalnızca içe aktarma yolu); testi → `lib/api-examples/knowledge.test.ts` |
@@ -261,8 +329,10 @@ Worktree @ 15288130; aramalar `git grep` ile depo kökünden.
 | `NAV_GROUPS`, `NavItem.to` (`app/navigation.ts`) | Entegrasyon'a `/models` | `git grep -n "NAV_GROUPS\|NAV_ITEMS\|NavItem\b" -- frontend/src` | `app-shell.tsx`, `routes/ops.tsx` (değişmez); rota ağacı `vite build` → adım 4 |
 | `useModelNames`, `distinctModels`, `SAMPLING`, `useTenantLimits`, `limitLabel`, `formatLimit` | yeni kullanıcılar, davranış aynı | `git grep -n "useModelNames\|distinctModels\|SAMPLING\b\|limitLabel\|formatLimit" -- frontend/src` | mevcut kullanıcıları değişmez; adım 3, 4 |
 | Çeviri anahtarları | eklenen: kart ve panel metinleri, hizmet kullanım metinleri, parametre açıklamaları (ses), "Ne için kullanacaksın?", "Tüm modeller", "Gelişmiş parametrelerle", "Modeller"; kalkan: Quickstart'ın sekme notları ve "Modeller ve asistanlar" (adım 6'da tek kullanıcı ölçülür); taşınan metinler aynı anahtarla kalır | `git grep -nF '"<metin>"' -- frontend/src ':!frontend/src/locales'` | `locales/en/models.json` (yeni) adım 4; `api-keys.json`, `voice.json`, mevcut dosyalar ilgili adımda; `i18n-keys.test.ts` farklı liste raporlarsa dur |
-| `infra/limits.toml` `search_per_minute` yorumu | "anahtar başına" → "kurum başına" (yalnızca yorum) | `git grep -n "search_per_minute" -- infra docs ':!docs/planlar' ':!docs/denetim'` | docs/03:354, :1682 ve docs/11:140 değişmez (doğru) → adım 9 (devops); değer okunuşu ve kod değişmez |
-| Ortam değişkeni `HISAR_API_KEY` (müşteriye görünen örnek metni; dış sözleşme değil) | → `FABREON_API_KEY` (K5) | Bugün › `HISAR_API_KEY` geçen yerler satırındaki arama | tek kaynak (`lib/api-examples/*` ve testleri) → adım 3; `controls-parts.tsx:102` `Trans` anahtarı ve `locales/en/assistants.json:91` → adım 3; `embed-snippets.ts`, `embed-snippets.test.ts`, `step-try.tsx:125-147` (`"sk-..."` → `"sk-…"`, S7) ve docs/10:374 → adım 7 (frontend-engineer); docs/03:1722, :1725, :1731, :1854, :1856, :1857 → adım 8 (public-api-engineer; :1731'deki tanımsız `api_key=HISAR_API_KEY` de `os.environ["FABREON_API_KEY"]` olur); `.claude/agents/public-api-engineer.md:132` ajan dışı, yönetici TL'ye ayrı commit olarak sunar. `X-Hisar-Model`, `x-hisar-*` başlıkları, kod içi adlar değişmez. E2E'de `HISAR_API_KEY` yok (arama boş) |
+| `LIMIT_LABELS.search_per_minute` etiketi (`lib/limits/labels.ts:39`) | "Dakikada arama" → "Dakikada arama (kurum geneli; portal ve API birlikte)" (şart 4, yol a; kullanıcıya görünen metin her ekranda) | `git grep -n "Dakikada arama\|search_per_minute\|limitLabel\|customerLimits" -- frontend/src frontend/e2e` | kurum ayarları `tenant-summary.tsx`, operatör `limit-dialog.tsx`, `tenant-limits.tsx` (kod değişmez, metin değişir); `locales/en/ops.json:160` → adım 4; `labels.test.ts`'e etiket beklentisi → adım 4; e2e'de metin yok |
+| `customerLimits(limits)` | `customerLimits(limits, keys = CUSTOMER_LIMITS)` (isteğe bağlı parametre; bugünkü çağrı aynı sonucu verir) | aynı arama | `tenant-summary.tsx:52` değişmez; `labels.test.ts:15` aynen + yeni anahtar listesi testi → adım 4 |
+| `infra/limits.toml` `search_per_minute` yorumu | "anahtar başına" → "kurum başına" (yalnızca yorum) | `git grep -n "search_per_minute" -- infra docs ':!docs/planlar' ':!docs/denetim'` | docs/03:354, :1682 değişmez (doğru) → adım 9 (devops); docs/11:140 uygulayan sütununa RAG API'si → adım 10 (rag-engineer, şart 7); değer okunuşu ve kod değişmez |
+| Ortam değişkeni `HISAR_API_KEY` (müşteriye görünen örnek metni; dış sözleşme değil) | → `FABREON_API_KEY` (K5) | Bugün › `HISAR_API_KEY` geçen yerler satırındaki arama | tek kaynak (`lib/api-examples/*` ve testleri) → adım 3; `controls-parts.tsx:102` `Trans` anahtarı ve `locales/en/assistants.json:91` → adım 3; `embed-snippets.ts`, `embed-snippets.test.ts`, `step-try.tsx:125-147` (`"sk-..."` → `"sk-…"`, S7; ad ve yer tutucu `lib/api-examples/snippet.ts`'ten içe aktarılır, şart 5) ve docs/10:374 → adım 7 (frontend-engineer); docs/03:1722, :1725, :1731, :1854, :1856, :1857 → adım 8 (public-api-engineer; :1731'deki tanımsız `api_key=HISAR_API_KEY` de `os.environ["FABREON_API_KEY"]` olur); `.claude/agents/public-api-engineer.md:132` ajan dışı, yönetici TL'ye ayrı commit olarak sunar. `X-Hisar-Model`, `x-hisar-*` başlıkları, kod içi adlar değişmez. E2E'de `HISAR_API_KEY` yok (arama boş) |
 | Belgeler | | yukarıdaki satırlar | docs/03:532 → adım 1; docs/10:688 ("curl ve Python" → "curl, Python ve TypeScript; gerçek model adı") → adım 3; docs/10 yeni "### Modeller" bölümü ve design-dna › Ekran kalıpları satırı → adım 4; docs/10:218-225 → adım 6 |
 
 Saklanan veri, göç, dış sözleşme (`api.*` uçları), başka modül sözleşmesi: **değişmez**. Değişen tek arka uç yüzeyi,
@@ -281,14 +351,23 @@ değişiklikleri duyurusu gerekmez.
   `X-Hisar-Model` başlığındaki adla aynıdır ve docs/10:225 ("rol adı görünmez") karşılanır.
 - Ad yüklenmemişse ya da erişilemiyorsa `<model>` yer tutucusu kullanılır (bugünkü `quickstart.tsx:13` deseni).
 
-**Adım 1 — arka uç (K1).** `playground.py`:
+**Adım 1 — arka uç (K1, şart 2).** Kural sözleşmede, `available_models` emsaliyle (`modules/inference/contract.py`):
 ```python
 API_ROLES = ("strong", "medium", "embedding", "stt", "tts", "reranker")   # müşteriye gösterilen roller; reranker yalnızca ad (aramada kullanılır, /v1/rerank yolu yok)
+
+@dataclass(frozen=True)
+class ApiModel:
+    """Müşterinin API'de gördüğü model (portal model sayfası, MH): rol, dışarıya görünen ad, tür, bağlam, vektör boyu."""
+    role: str
+    name: str
+    kind: ModelKind
+    context: int | None         # ses türlerinde (AUDIO_KINDS) None
+    dimensions: int | None      # yalnızca gömme modelinde
+
+def api_models(self, tenant_id: object) -> list[ApiModel]:   # ModelCatalog yöntemi
+    """API_ROLES içinden katalogda olan ve `customer = true` roller; kiracı parametresi available_models gibi (§16, b)."""
 ```
-Rol listesi şöyle kurulur: `catalog.has(r) and catalog.model(r).customer` olan roller. `ModelOut.of(model, role=r,
-name=catalog.name(r), context=…, dimensions=…)` ile:
-- `context`: ses türlerinde (`AUDIO_KINDS`) `None`, ötekilerde `model.context` (yeniden sıralamada da);
-- `dimensions`: yalnızca gömme modelinde `catalog.dimensions(r)`.
+Router (`playground.py`) yalnızca eşler: `[ModelOut.of(m) for m in catalog.api_models(principal.tenant_id)]`.
 
 Kesin değer kümeleri ve alanlar:
 - `role: Literal["strong","medium","embedding","stt","tts","reranker"]`;
@@ -302,7 +381,7 @@ bağımlılık yok):
 
 | Dosya | İçerik |
 |---|---|
-| `snippet.ts` | `type Snippets = { curl; python; typescript }`, `str` (JSON dizge değişmezi), `shellQuote`, `pyClient(base)` / `tsClient(base)` başlık satırları (`os.environ["FABREON_API_KEY"]`, `process.env.FABREON_API_KEY`), `KEY_PLACEHOLDER = "sk-…"` (S7) |
+| `snippet.ts` | `type Snippets = { curl; python; typescript }`, `str` (JSON dizge değişmezi), `shellQuote`, `pyClient(base)` / `tsClient(base)` başlık satırları (`os.environ["FABREON_API_KEY"]`, `process.env.FABREON_API_KEY`), `KEY_ENV = "FABREON_API_KEY"`, `KEY_PLACEHOLDER = "sk-…"` (S7, K5); `embed-snippets.ts` ve `step-try.tsx` de bu ikisini buradan içe aktarır (şart 5) |
 | `chat.ts` | `chatExample(base, { model, message, sampling?, sources? })`: düz model, asistan (`assistant:<ad>`, `sources` ile kaynak satırı) ve Playground. `sampling` verilince curl JSON'una girer. Python'da `top_p`, `presence_penalty`, `frequency_penalty` doğrudan argümandır; `top_k`, `min_p`, `repetition_penalty` `extra_body={…}` içine gider. TypeScript'te OpenAI dışı adlar ayrı değişkende tutulup yayılır (`const vllm = { top_k: …, min_p: … }` → `create({ …, ...vllm })`, S3); `// @ts-expect-error` yok. Anahtar değeri gerekirse yer tutucu `sk-…` (S7). Değerler modelin `default`'ları ("önerilen değerlerle") |
 | `embedding.ts` | `embeddingExample(base, model)`: `input` dizisi; basit hâli tek metin, gelişmiş hâli toplu metin |
 | `audio.ts` | `speechExample(base, model, settings)`, `transcriptionExample(base, model, { language, prompt, verbose })`; üç dil; ses stüdyosunun ayarları (hız, Türkçe okunuş) aynen; gelişmiş hâl: seslendirmede `response_format`, `speed`, `instructions`, `normalize`; tanımada `language`, `prompt`, `response_format: "verbose_json"`, `timestamp_granularities[]`. Parametre tablosunda yalnızca ad ve açıklama, sayısal aralık yok (S6) |
@@ -317,26 +396,38 @@ type ServiceId = "chat" | "embedding" | "transcription" | "speech" | "assistant"
 interface ApiService { id: ServiceId; title: string; use: string; models: ServiceModel[]; limits: LimitKey[]; example: (variant) => Snippets }
 apiServices(playground: ModelOut[], available: AvailableModel[], limits: TenantLimits, baseUrl): ApiService[]
 ```
+- **Ortak hız sınırı (şart 1).** Model kullanan her hizmetin (sohbet, vektör gömme, ses tanıma, seslendirme, asistan)
+  anahtar listesine `team_rpm`, `team_tpm` girer (etiketler mevcut "Dakikada istek (kurum)", "Dakikada token (kurum)");
+  not satırı "Kurumun bütün anahtarları birlikte; anahtarın kendi hız sınırı varsa o da uygulanır".
+  `agent_calls_per_minute` hiçbir hizmette yok.
 - **Sohbet.** `available` modelleri `distinctModels` ile tekilleşir; sunucuda tek kart çıkar, iki ayrı ad varsa panelde
-  model seçici görünür. Bağlam ve `sampling` `/models`'ten gelir; sınırlar `request_output_tokens` ve geçerli
-  girdi: `effectiveInput(context, limits.request_input_tokens) → { value: min(ikisi), reason: "tenant" | "model" }`
-  (eşitse "kurum sınırı"); satır "İstek başına girdi: <değer> (<neden>)", ayrı satır "Model bağlamı: <context>". Not
-  satırı: "İsteğin çıktı payı (max_tokens) ve küçük bir güvenlik payı bağlamdan düşülür" (sunucunun `input_budget`'ı;
-  güvenlik payı sayısı ön yüze kopyalanmaz). Sayılar sunucudan, ön yüzde sabit yok; Qwen4 bağlamı değişince (ayrı iş)
-  kendiliğinden güncellenir.
+  model seçici görünür. Bağlam ve `sampling` `/models`'ten gelir. Sınır satırları (B1):
+  - "Girdi: <değer> token": `inputLimit(context, limits.request_input_tokens) = min(ikisi)` (`services.ts`'te saf işlev;
+    biçim `formatLimit("request_input_tokens", değer)`; `request_input_tokens` 0 = sınırsız ise bağlam);
+  - "Çıktı: <değer> token": `request_output_tokens`;
+  - ardından `customerLimits(limits, ["team_rpm", "team_tpm"])`.
+
+  Not satırı yok. Model bağlamı sınır değil özellik: kart çipi ve panel başlığı "Bağlam: <context> token". Sayılar
+  sunucudan, ön yüzde sabit yok; Qwen4 bağlamı ya da kurum sınırı değişince kendiliğinden güncellenir.
 - **Vektör gömme** (kart ve seçim adı, K4). Ad, bağlam ve boyut `/playground/models`'ten gelir (kullanım metni `{{dimensions}}` yer tutuculu).
-- **Ses tanıma / seslendirme.** Yalnızca rol dönmüşse kart çıkar; sınırlar `stt_file_max_bytes` / `tts_input_chars`.
-- **Asistan.** `assistant:document-assistant` + `assistant:<ad>` notu; sınır `agent_calls_per_minute`.
+- **Ses tanıma / seslendirme.** Yalnızca rol dönmüşse kart çıkar; sınırlar `stt_file_max_bytes` / `tts_input_chars` +
+  ortak hız sınırı.
+- **Asistan.** `assistant:document-assistant` + `assistant:<ad>` notu; sınır yalnızca ortak hız sınırı (`team_rpm`,
+  `team_tpm`; şart 1).
 - **Bilgi tabanı.** `searchExample`; sınırlar `search_per_minute` (etiket "Dakikada arama (kurum geneli; portal ve API
   birlikte)", S5), `document_max_bytes`, `upload_per_hour`; "Sıralama" satırı: `reranker` rolünün adı + "aramada
   kullanılır, doğrudan çağrılmaz" (rol dönmezse satır yok; K3, S4).
-- Sınır satırı yalnızca yanıtta olan anahtar için çizilir (`limitLabel`, `formatLimit`).
+- Sınır satırları `customerLimits(limits, keys)` ile kurulur (yanıtta olmayan anahtar düşer, şart 6). Kurum ayarları
+  sorgusu hatadaysa satırlar varsayılandan çizilmez; sayfa hata durumuna geçer (aşağıda).
 
-Durum: iki model sorgusundan biri bekliyorsa yükleniyor, biri hatalıysa hata (ikisini de yeniden dener). Boş durum:
+Durum (şart 3): üç sorgu (`modelsQueryOptions`, `availableModelsQueryOptions`, `tenantQueryOptions`) toplanır. Biri
+bekliyorsa yükleniyor, biri hatalıysa `ErrorState` ve "Tekrar dene" üçünü de yeniden ister. `useApiServices` sınırları
+`useTenantLimits()` yerine doğrudan `tenantQueryOptions` verisinden okur (varsayılana düşmez). Anahtar penceresinde
+(`KeyUsage`) aynı toplam kullanılır. Boş durum:
 model listeleri boşsa (kurumda açık model yok), "Kurumunda açık model yok; operatör açınca burada görünür".
 
-**Ortak bileşen — `components/shared/api-example/api-example-tabs.tsx::ApiExampleTabs`** `({ examples: Snippets |
-{curl; python}, advanced?: { checked; onChange } })`:
+**Ortak bileşen — `components/shared/api-example/api-example-tabs.tsx::ApiExampleTabs`** `({ examples: Snippets,
+advanced?: { checked; onChange } })` (adım 3'ten sonra her tüketici üç dilli):
 - sekmeler curl · Python · TypeScript, `CodeBlock` etiketleri "Terminal", "Python", "TypeScript";
 - `advanced` verilirse sekmelerin üstünde `Switch` "Gelişmiş parametrelerle".
 
@@ -390,13 +481,17 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
    penceresi (seçim + örnek). Depo dışında, kod yok. TL'nin maket yorumu yeni plan sürümü gerektiriyorsa (C) plan
    sürümü açılır; gerektirmiyorsa uygulamaya not olarak geçer.
 1. **platform-engineer — `/playground/models` genişler (K1, S4).**
-   - Dosyalar: `playground.py`, `conversations/schemas.py::ModelOut`, `test_playground_models_api.py`, docs/03:532
+   - Dosyalar: `modules/inference/contract.py` (`API_ROLES`, `ApiModel`, `ModelCatalog.api_models`), `playground.py`
+     (yalnızca eşleme), `conversations/schemas.py::ModelOut`, `test_playground_models_api.py`, yeni
+     `tests/modules/inference/test_api_models.py`, docs/03:532
      (`[{role: strong|medium|embedding|stt|tts|reranker, name, kind: chat|embedding|transcription|speech|rerank, context?,
      dimensions?}]`; ses ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için, genel API'de
      çağrılmaz).
    - `cd frontend && npm run gen:api`; bağlı dosyalar `openapi.json`, `api-types.gen.ts` (iletide `Bağlı dosya:`
      satırları).
-   - Test (HTTP sözleşmesi, `models.toml`'u `parse` ile iki arka uç için):
+   - Birim testi (`tests/modules/inference/test_api_models.py`, `parse` ile iki arka uç): aşağıdaki kurallar
+     `ModelCatalog.api_models` üzerinde; `customer = false` model (guard) ve `API_ROLES` dışı rol (judge) listede yok.
+   - HTTP testi (bugünkü dosya): yanıt `api_models` ile birebir, erişim `platform.catalog.view`. Kurallar:
      - vllm kataloğunda `stt` (`transcription`, `context: null`) ve `tts` (`speech`) döner;
      - gömmede `dimensions == catalog.dimensions()`, `context == 8192`;
      - sohbette `context` modelinkine eşit;
@@ -404,7 +499,7 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
      - vllm kataloğunda `reranker` (`rerank`, `context` modelinki) döner; ollama kataloğunda yok;
      - `guard` ve `judge` hiçbir katalogda listede değil.
    - Kapı: `uv run pytest -q tests/portal_api/api/test_playground_models_api.py tests/test_openapi_contract.py
-     tests/test_access_map.py tests/test_architecture.py`, iki ruff; ön yüz `npx tsc -b --noEmit && npx vitest run
+     tests/test_access_map.py tests/test_architecture.py tests/modules/inference tests/contracts/inference`, iki ruff; ön yüz `npx tsc -b --noEmit && npx vitest run
      src/i18n-keys.test.ts src/enum-maps.test.ts src/lib/models`.
 2. **frontend-engineer — taşıma (davranışsız, §4.2.12).**
    - Taşınanlar: `lib/rag-examples.ts` → `lib/api-examples/knowledge.ts`; `features/voice/examples.ts` →
@@ -439,7 +534,8 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
    - Görsel: Ses stüdyosu "Kodu göster", Playground "Kodu al" (1440, 390).
 4. **frontend-engineer — hizmet kataloğu ve Modeller sayfası.**
    - Dosyalar: `lib/models/services.ts`, `useApiServices`, `features/models/components/*`, `routes/_app/models.tsx`,
-     menü, `locales/en/models.json`.
+     menü, `locales/en/models.json`, `lib/limits/labels.ts` (`search_per_minute` etiketi, `customerLimits` anahtar
+     parametresi), `locales/en/ops.json`.
    - docs/10 yeni "### Modeller" bölümü (Entegrasyon menüsünde, izin, kartlar, panel, `?model=`, dört durum).
    - `docs/design-dna.md` › Ekran kalıpları'na satır: "**Model kataloğu** | Modeller | kart ızgarası (ad, tür rozeti,
      gerçek ad mono, tek satır kullanım), ayrıntı sağdan panelde (sınırlar, parametreler, örnek)".
@@ -450,8 +546,11 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
        - aynı ada giden `strong` / `medium` tek sohbet kartı, iki ayrı adda iki model;
        - ses rolü yoksa ses kartı yok;
        - kart adı "Vektör gömme"; metin sunucudaki `dimensions`'ı gösterir (1024 dışı değerle);
-       - istek başına girdi: kurum sınırı < bağlam → kurum değeri ve "kurum sınırı"; bağlam < kurum sınırı → bağlam ve
-         "model bağlamı"; model bağlamı ayrı satırda; değerler girdiden (sabit yok);
+       - sohbet sınırları (B1): kurum `request_input_tokens` < bağlam → "Girdi" kurum değeri; bağlam < kurum sınırı →
+         "Girdi" bağlam; `request_input_tokens` 0 → bağlam; "Çıktı" `request_output_tokens`; bağlam yalnızca çipte
+         ("Bağlam: … token"), sınır satırlarında yok; not satırı yok (iki farklı değer setiyle; sabit yok);
+       - model kullanan beş hizmette `team_rpm` ve `team_tpm` satırı var, Asistan dahil hiçbir hizmette
+         `agent_calls_per_minute` yok (şart 1);
        - Bilgi tabanında `reranker` dönünce "Sıralama" satırı adıyla, dönmeyince satır yok;
        - arama sınırı etiketi "kurum geneli" der;
        - ses hizmetlerinde parametre satırlarında sayı yok (S6);
@@ -459,7 +558,8 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
        - parametre aralığı sunucu şemasından (farklı low / high ile).
      - `routes/_app/models.test.tsx` (`renderRoute`):
        - yükleniyor iskeleti;
-       - hata + "Tekrar dene" iki sorguyu yeniden ister;
+       - hata + "Tekrar dene" üç sorguyu (iki model + `/tenants/me`) yeniden ister;
+       - yalnızca `/tenants/me` hatada → hata durumu (sınır bölümü varsayılanla çizilmez; şart 3);
        - boş durum;
        - dolu ızgara;
        - `?model=speech` paneli "Seslendirme" başlığıyla açar;
@@ -468,6 +568,10 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
        - sohbet panelinde "0,05 – 1" ve önerilen "0,95";
        - gelişmiş anahtarı örneği değiştirir.
      - Menü: `platform.catalog.view` yokken "Modeller" görünmez (app-shell / app-layout testi).
+     - `labels.test.ts`: `limitLabel("search_per_minute")` yeni etiket; `customerLimits(limits)` bugünkü sonucu verir,
+       `customerLimits(limits, ["team_rpm"])` yalnızca o satırı (şart 4, 6).
+     - `locales/en/ops.json:160` yeni etiketin İngilizcesi; `npx vitest run src/lib/limits src/features/ops
+       src/features/tenant` da.
      - `npx vitest run src/lib/models src/features/models src/routes src/app`.
    - Görsel: dört durum, panel (sohbet, ses), 1440×900 ve 390×844, klavye ve odak.
 5. **test-engineer — e2e anahtar seçicisi (koşulmaz).** `api-keys.spec.ts:35` `dialog.locator("pre code")` →
@@ -488,7 +592,8 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
    - Yeni `quickstart.test.tsx`: adres ve bağlantı görünür; izin yokken bağlantı yok.
    - Görsel: API anahtarları sayfası ve anahtar penceresi (1440, 390; pencere içi kayma).
 7. **frontend-engineer — tek kaynak dışındaki örneklerde Fabreon anahtarı (K5).** `features/assistants/embed-snippets.ts`
-   (üç dil), `wizard/step-try.tsx:125-147` (`export FABREON_API_KEY="sk-…"`, S7), docs/10:374 ("anahtar
+   (üç dil), `wizard/step-try.tsx:125-147` (`export FABREON_API_KEY="sk-…"`, S7); ikisi de `KEY_ENV` ve
+   `KEY_PLACEHOLDER`'ı `lib/api-examples/snippet.ts`'ten içe aktarır (şart 5); docs/10:374 ("anahtar
    `FABREON_API_KEY` değişkeninden"). Test: `embed-snippets.test.ts:14,18,19` beklentileri `FABREON_API_KEY`'e geçer ve
    `HISAR_API_KEY` geçmediği eklenir (beklenti daralmaz); `step-try.tsx`'in testi yok (ölçüldü) → yeni
    `wizard/step-try.test.tsx` (bileşen): API sekmesindeki kodda `FABREON_API_KEY` var, `HISAR_API_KEY` ve `sk-` + harf / rakam
@@ -502,8 +607,12 @@ e2e`, `npx vitest run <adımın dizinleri> src/architecture.test.ts src/code-sta
 9. **devops — `infra/limits.toml:143` yorumu (S5).** "RAG API'sinde dakikada arama (anahtar başına)" → "dakikada arama
    (kurum başına; portal araması ve RAG API'si aynı kova)". Yalnızca yorum; değer ve anahtar aynı, yeniden kurulum
    gerekmez. Kapı: `uv run --frozen ruff check --config pyproject.toml ../evals ../infra` (değişmez), `git diff` yalnızca
-   yorum satırı. Belge tüketicisi: docs/03:1682, docs/11:140 zaten doğru.
-10. **Hat sonu.** `reviewer`; tek tam koşu (`frontend-gates`: `npm run gen:types` + `git diff --exit-code`, `tsc -b`,
+   yorum satırı. Belge tüketicisi: docs/03:1682 doğru; docs/11:140 adım 10'da.
+10. **rag-engineer — docs/11:140 (şart 7).** `search_per_minute` uygulayan sütunu: "portal-api arama denemesi ve RAG
+    API'si `POST /v1/search` (kurum başına tek kova: `knowledge/services/collection_search.py:25`,
+    `public_api.py:75`)". Sahip: kısıtı uygulayan kod knowledge modülünde (alan belgesi değişen / uygulayan kodun
+    sahibi). Yalnızca belge; kapı: belge yazımı.
+11. **Hat sonu.** `reviewer`; tek tam koşu (`frontend-gates`: `npm run gen:types` + `git diff --exit-code`, `tsc -b`,
    `lint`, `prettier --check src e2e`, `vitest run`, `vite build`; `backend-gates` tam koşusu);
    teslim kapısı (`auditor`); TL onayıyla push. E2E yok.
 
@@ -540,15 +649,32 @@ değişmez. `docs/design-dna.md` alan belgesi olarak adım 4'te güncellenir.
 | TL kararı K2 "Modelleri görebilen herkes (Önerilen)" | TL kararları; Tasarım › Modeller sayfası (menü izni) ve Anahtar penceresi (`KeyUsage` izni); adım 4 menü testi, adım 6 izin testleri |
 | TL kararı K3 "Ayrı kart yok (Önerilen)" | TL kararları; Tasarım › Hizmet kataloğu (Bilgi tabanı satırı); adım 1 testi (reranker listede yok), adım 4 `services.test.ts` |
 | TL "Onaylı (Önerilen)"; K4 "Vektör gömme (Önerilen)" | Durum satırı; TL kararları; Tasarım › Hizmet kataloğu; adım 4, 6 testleri |
-| (yönetici) sohbet kartında geçerli girdi = min(kurum, bağlam) + neden | Ne değişir 1; Kabul ölçütü; Tasarım › Hizmet kataloğu (Sohbet); adım 4 testi |
+| B1 TL (aynen) "… girdi 1 milyon, çıktı şu kadar diyip geçelim" + yönetici yorumu | Sayfa 1 › B1; Kabul ölçütü; Tasarım › Hizmet kataloğu (Sohbet); adım 4 testi |
+| TL: model adı öneki `hisar-` kalksın (ayrı iş, dış sözleşme) | Sayfa 1 › Ayrı işler; kapsam dışı |
 | Yönetici kararları S3–S7 (maket bulguları) | Yönetici kararları tablosu; Bugün › Arama kısıtının kapsamı; Tasarım (`chat.ts`, `snippet.ts`, `audio.ts`, Bilgi tabanı); adım 1, 3, 4, 9 |
 | "Key'in adı da Hisar API key olmasın, fabreon api key olsun" | K5; Bugün › `HISAR_API_KEY` geçen yerler; Etki haritası; adım 3, 7, 8 |
-| TL: Qwen4 bağlamı 1M (ayrı iş) | Sayfa 1 › Ayrı iş; kapsam dışı |
+| TL: Qwen4 bağlamı 1M (ayrı iş) | Sayfa 1 › Ayrı işler; kapsam dışı |
 | Yönetici kararları S1, S2 | Yönetici kararları tablosu; adım 4 (`?model=`), adım 6 (`target="_blank"`) |
 | (yönetici) gerçek ad mı rol mü, docs/03 ve ADR-026 | Tasarım › Model adı kuralı |
 | (yönetici) docs/10 menüsü, design-dna, dört durum, 1440 / 390 | Adım 4, 6; Doğrulama |
 | (yönetici) e2e seçicileri etki haritasında | Bugün › E2E; Etki haritası; adım 5 |
 | (yönetici) maket adım 0 | Adım 0 |
+
+#### Şart → madde (sürüm 3 kaydı, `docs/denetim/2026-12-08-mh-tasarim.md`)
+
+| Şart | Madde |
+|---|---|
+| 1 [YÜKSEK] Asistan kartında `agent_calls_per_minute` yok; API'de uygulanan `team_rpm` / `team_tpm` | Bugün › API'de uygulanan hız sınırları; Tasarım › Ortak hız sınırı, Asistan; Kabul ölçütü; adım 4 `services.test.ts` |
+| 2 Rol seçimi ve alan kuralı `ModelCatalog`'da, router yalnızca eşler | Tasarım › Adım 1 (`api_models`, `ApiModel`); Etki haritası ilk satır; adım 1 (birim testi `tests/modules/inference/`) |
+| 3 `tenantQueryOptions` dört durum toplamında, "Tekrar dene" üçünü | Tasarım › Durum; Kabul ölçütü; adım 4 `models.test.tsx` |
+| 4 Arama etiketi yolu (a), etkilenen ekranlar | Hazır çözüm notu › Sınırlar; Etki haritası (`LIMIT_LABELS` satırı); adım 4 (`labels.ts`, `ops.json`, `labels.test.ts`) |
+| 5 `embed-snippets.ts`, `step-try.tsx` `snippet.ts`'ten içe aktarır | Tasarım › `snippet.ts`; Etki haritası; adım 7 |
+| 6 `customerLimits` yeniden kullanılır / genelleşir | Hazır çözüm notu; Tasarım › Hizmet kataloğu; Etki haritası; adım 4 testi |
+| 7 docs/11:140'a RAG API'si | Etki haritası; adım 10 |
+| Öneri 1 (girdi satırı metni) | Sayfa 1 › B1 (TL kararı + yönetici yorumu) |
+| Öneri 3 (`ApiExampleTabs` birleşimi) | Hazır çözüm notu; Tasarım › Ortak bileşen (birleşim kalktı) |
+| Öneri 2 (model öneki `hisar-`) | Plana girmez; TL ayrı iş olarak istedi (Sayfa 1 › Ayrı işler) |
+| Öneri 4, 5 (sürüm sayısı, adım 9 kapsamı) | Durum satırı; yönetici teslim raporu |
 
 ### Sürüm geçmişi
 
@@ -564,3 +690,11 @@ değişmez. `docs/design-dna.md` alan belgesi olarak adım 4'te güncellenir.
   adım 9 (devops), ses aralıkları eklenmez, anahtar yer tutucusu `sk-…`. Qwen4 1M bağlam ayrı iş olarak not edildi.
   TL ek isteği K5: ortam değişkeni `FABREON_API_KEY` (tek kaynak adım 3; sitene göm ve koşu API'si adım 7; docs/03
   adım 8, public-api-engineer); API başlıkları ve kod içi adlar Hisar kalır.
+- **Sürüm 4 (2026-12-08):** sürüm 3 @ 01e922c5 ŞARTLI UYGUN; yedi şart işlendi (şart tablosu). Asistan kartından
+  `agent_calls_per_minute` kalktı, model kullanan kartlara `team_rpm` / `team_tpm`; `ModelCatalog.api_models` +
+  `ApiModel` (router yalnızca eşler); sayfa durumu üç sorgu; arama etiketi `LIMIT_LABELS`'ta (yol a);
+  `customerLimits(limits, keys)`; `snippet.ts` dışa aktarımları adım 7'de; docs/11:140 adım 10 (rag-engineer), hat sonu
+  11. `ApiExampleTabs` birleşim tipi kalktı (öneri 3). Sohbet sınır metni TL'ye B1 sorusu. Sayfa 1'e "Sürüm 3'ten bu
+  yana değişenler". TL onayı 2026-12-08 ("Onaylı (Önerilen)"). B1 kapandı (TL kararı + yönetici yorumu, B türü,
+  sürüm açmaz): sohbet kartında "Girdi: min(kurum, bağlam)" ve "Çıktı" iki satır, bağlam çipte, not yok; alternatif
+  tanımı kaldırıldı. Ayrı işler notuna `hisar-` önekinin kaldırılması eklendi (dış sözleşme, kapsam dışı).
