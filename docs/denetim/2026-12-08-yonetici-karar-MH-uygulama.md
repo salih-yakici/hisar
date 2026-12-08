@@ -17,3 +17,11 @@ Tür: (A) uygulama kararı — davranışsız ya da planın kabul ölçütüne h
 8. **Adım 6 test dosyası.** Testler `api-keys-panel.test.tsx` yerine `components/key-usage.test.tsx` ve `components/quickstart.test.tsx`'te (router `Link` için gerçek rota ağacı, `renderRoute`); `api-keys-panel.test.tsx`'teki dört test değişmedi.
 9. **390 taşması düzeltildi.** `CreatedView` köküne `min-w-0` (görsel doğrulamada bulundu, ea869c7d).
 10. **Satır numarası kaymaları** (adım 7 docs/10 :374 → :396; adım 8 docs/03 satırları 4 aşağı) — içerik planla aynı.
+
+## Hat sonu inceleme eki (2026-12-08)
+
+11. **Reviewer ORTA — `SpeechSettings` kalıcı yeniden dışa aktarımı** (`voice/types.ts:33-34`, 997da9a9). (A) kararıyla tutulamaz (§4.2.12 → §1.1): madde 5'teki bu kısım geri alınır; tüketici (`voice/api.ts`) doğrudan `lib/api-examples/audio`'dan alır, yeniden dışa aktarım silinir. frontend-engineer, inceleme düzeltmeleri commit'i.
+12. **Reviewer ORTA — hizmet kartında `button` içinde `h2`/`p`/`ul`.** Düzeltilir: `span` (emsal `mcp-panel/catalog-parts.tsx`); test seçicisi başlık yerine düğme adı (davranış aynı).
+13. **Reviewer ORTA — `Yönetici kararı:` satırı commit'lerden sonra yazıldı** (21144b52, 3d70dee1, 997da9a9, ea869c7d; kayıt 22ad3c38, fe657439). Geçmiş yeniden yazılmaz; TL'ye süreç sapması olarak raporlanır (SAS'taki aynı sapma TL tarafından kabul edilmişti; bu işte de TL'ye sorulur). Bu ek inceleme düzeltmeleri commit'inden ÖNCE yazıldı.
+14. **Reviewer DÜŞÜK × 2.** "Gelişmiş" anahtarı model başına (şema boşsa gizli); kurumda açık olmayan `?model=` adresten düşer. Düzeltilir.
+15. **Plan iç tutarsızlığı — S1 "geri tuşu çalışır" ↔ Tasarım `replace: true`.** S1 (yönetici kararı, TL onaylı plan) geçerli: panel açma geçmişe yazılır, Geri önce paneli kapatır. Düzeltilir.
