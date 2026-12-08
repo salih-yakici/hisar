@@ -16,6 +16,11 @@ def test_api_docs_closed_in_containers(name):
     assert SERVICES[name]["environment"]["EXPOSE_API_DOCS"] == "false"
 
 
+def test_litellm_generates_256_bit_keys():
+    """AKS: geçidin ürettiği ve döndürdüğü sanal anahtar 32 bayt (256 bit) rastgelelik; LiteLLM varsayılanı 16."""
+    assert SERVICES["litellm"]["environment"]["LENGTH_OF_LITELLM_GENERATED_KEY"] == "32"
+
+
 HARDENED = [
     "traefik",
     "portal",

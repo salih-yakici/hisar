@@ -287,6 +287,8 @@ services:
       # Modeller LiteLLM veritabanında (ADR-030 eki): fiyat operatör konsolundan yeniden başlatmadan değişir.
       # Kaynak yine models.toml; ops-api / make models-sync eşitler.
       STORE_MODEL_IN_DB: "True"
+      # AKS: üretilen ve döndürülen sanal anahtar 32 bayt (256 bit) → sk- + 43 karakter; eski anahtarlar geçerli
+      LENGTH_OF_LITELLM_GENERATED_KEY: "32"
       # MCP çıkışı (ADR-021): dış istekler yalnızca mcp-egress vekilinden; iç adresleri o reddeder.
       # NO_PROXY yalnızca LiteLLM'in kendi iç bağımlılıkları; portal-api bu adları MCP adresi olarak kabul etmez.
       HTTP_PROXY: http://mcp-egress:3128
