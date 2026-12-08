@@ -29,7 +29,8 @@ export function BrowserCard({
           id="wz-browser"
           icon={GlobeIcon}
           title={t("Web tarayıcısı")}
-          summary={t(
+          summary={t("İzin verilen sitelerde sayfa açar ve okur; işlem yapmadan önce onay ister.")}
+          detail={t(
             "Asistan kurumunun izin verdiği sitelerde sayfa açar, okur ve form doldurur. Tıklama, yazma ve form gönderme her seferinde onayına düşer. Tarayıcı yalıtılmış ortamda çalışır; giriş gerektiren siteler bu sürümde yok."
           )}
           checked={field.value}

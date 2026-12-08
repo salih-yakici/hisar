@@ -36,7 +36,8 @@ export function OutcomeCard({ form }: { form: Form }) {
           tone="voice"
           className="gap-3"
           title={t("Görüşme sonucunu kaydet")}
-          summary={t(
+          summary={t("Görüşmeden seçtiğin alanları çıkarıp kaydeder.")}
+          detail={t(
             "Görüşmeden sonra seçtiğin alanlar dökümden çıkarılır, doğrulanır ve kaydedilir; kurumun sistemi webhook ve API ile alır. Her görüşme kaydedilmez: kayıt koşulu tutanlar."
           )}
           checked={field.value}

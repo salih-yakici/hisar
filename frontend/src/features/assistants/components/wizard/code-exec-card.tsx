@@ -26,7 +26,8 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
           id="wz-code"
           icon={TerminalIcon}
           title={t("Kod çalıştırma (sandbox)")}
-          summary={t(
+          summary={t("Hesap, tablo ve dosya işini yalıtılmış ortamda kodla yapar.")}
+          detail={t(
             "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
           )}
           checked={field.value}

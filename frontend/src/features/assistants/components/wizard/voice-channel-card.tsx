@@ -33,7 +33,8 @@ export function VoiceChannelCard({ form }: { form: Form }) {
           tone="voice"
           className="gap-3"
           title={t("Ses kanalı")}
-          summary={t(
+          summary={t("Kullanıcı asistanla sesli konuşur.")}
+          detail={t(
             "Kullanıcı asistanla sesli konuşur: söylediği yazıya dökülür, cevap seslendirilir. Görüşmede asistan işlem yapmaz (kayıt açma, gönderme yok); kısa ve konuşma diliyle cevap verir."
           )}
           checked={field.value}

@@ -115,9 +115,10 @@ export function CapabilitySection({
   )
 }
 /**
- * Yetenekler adımında anahtarlı tek yetenek (kod çalıştırma, tarayıcı, ses kanalı, görüşme sonucu): ikon, ad, açıklama
- * ve anahtar; altında yeteneğin kendi ayarları (`children`). Anahtarın erişilebilir adı `label`, açıklaması
- * `aria-describedby` ile bağlı.
+ * Yetenekler adımında anahtarlı tek yetenek (kod çalıştırma, tarayıcı, ses kanalı, görüşme sonucu): kapalıyken tek
+ * satır (ikon, ad, kısa açıklama, anahtar); açıkken uzun açıklama (`detail`) ve altında yeteneğin kendi ayarları
+ * (`children`; kapalıyken de görünmesi gereken uyarıyı çağıran koşullar). Anahtarın erişilebilir adı `label`,
+ * açıklamaları `aria-describedby` ile bağlı.
  */
 export function CapabilityToggle({
   id,
@@ -125,6 +126,7 @@ export function CapabilityToggle({
   tone = "primary",
   title,
   summary,
+  detail,
   checked,
   onChange,
   disabled,
@@ -136,16 +138,19 @@ export function CapabilityToggle({
   tone?: "primary" | "voice"
   title: string
   summary: string
+  detail?: string
   checked: boolean
   onChange: (on: boolean) => void
   disabled?: boolean
   className?: string
   children?: ReactNode
 }) {
+  const open = checked && !!detail
   return (
     <div className={cn("flex flex-col gap-2 rounded-lg border p-4", className)}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
+      {/* Kapalıyken tek satır: ikon, metin ve anahtar ortada hizalı; açıkken uzun metin yukarıdan akar */}
+      <div className={cn("flex justify-between gap-4", open ? "items-start" : "items-center")}>
+        <div className={cn("flex min-w-0 gap-3", open ? "items-start" : "items-center")}>
           <span
             className={cn(
               "flex size-9 shrink-0 items-center justify-center rounded-lg",
@@ -154,18 +159,23 @@ export function CapabilityToggle({
           >
             <Icon aria-hidden className="size-4" />
           </span>
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <label htmlFor={id} className="text-sm font-medium">
               {title}
             </label>
             <p id={`${id}-description`} className="text-label break-words text-muted-foreground">
               {summary}
             </p>
+            {open && (
+              <p id={`${id}-detail`} className="text-label break-words text-muted-foreground">
+                {detail}
+              </p>
+            )}
           </div>
         </div>
         <Switch
           id={id}
-          aria-describedby={`${id}-description`}
+          aria-describedby={open ? `${id}-description ${id}-detail` : `${id}-description`}
           checked={checked}
           onCheckedChange={onChange}
           disabled={disabled}
