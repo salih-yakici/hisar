@@ -430,10 +430,13 @@ guardrails-sync: ## Koruma kuralları uzlaştırması (KR): kayıtlı ayar → L
 litellm-settings: ## Model geçidi ayarı (AKS): elle anahtar değeri kapalı — LiteLLM'in kendi PATCH /update/ui_settings ucu, yeniden uygulanabilir
 	@# Ayar config.yaml'dan okunmaz, LiteLLM veritabanında (LiteLLM_UISettings). İstek geçidin konteynerinden, kendi
 	@# LITELLM_MASTER_KEY'iyle: ana anahtar komut satırına ve ana makine kabuğuna düşmez, .env okunmaz. Yanıt basılmaz.
-	@for i in $$(seq 1 60); do $(COMPOSE) exec -T litellm python3 -c 'import urllib.request as u; u.urlopen("http://127.0.0.1:4000/health/liveliness", timeout=5)' 2>/dev/null && break; sleep 2; done
+	@# İstekler vekilsiz (ProxyHandler({})): konteynerde HTTP_PROXY=mcp-egress var; ana anahtar vekile gitmez.
+	@ok=0; for i in $$(seq 1 60); do $(COMPOSE) exec -T litellm python3 -c 'import urllib.request as u; u.build_opener(u.ProxyHandler({})).open("http://127.0.0.1:4000/health/liveliness", timeout=5)' 2>/dev/null && { ok=1; break; }; sleep 2; done; \
+	[ $$ok = 1 ] || { echo "HATA: LiteLLM 120 sn içinde hazır olmadı" >&2; exit 1; }
 	@$(COMPOSE) exec -T litellm python3 -c 'import json, os, urllib.request as u; \
 	h = {"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"], "Content-Type": "application/json"}; \
-	q = lambda m, p, d=None: json.load(u.urlopen(u.Request("http://127.0.0.1:4000" + p, data=d, headers=h, method=m), timeout=30)); \
+	o = u.build_opener(u.ProxyHandler({})); \
+	q = lambda m, p, d=None: json.load(o.open(u.Request("http://127.0.0.1:4000" + p, data=d, headers=h, method=m), timeout=30)); \
 	q("PATCH", "/update/ui_settings", json.dumps({"disable_custom_api_keys": True}).encode()); \
 	ok = q("GET", "/get/ui_settings")["values"].get("disable_custom_api_keys") is True; \
 	print("  LiteLLM: elle anahtar değeri kapalı (disable_custom_api_keys): yazıldı ve doğrulandı" if ok else "HATA: disable_custom_api_keys okunan değer true değil"); \
