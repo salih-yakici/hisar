@@ -1,4 +1,4 @@
-/** Sihirbazın ortak parçaları: adım başlığı, açma kartı, yetenek bölümü, özet satırı. */
+/** Sihirbazın ortak parçaları: adım başlığı, açma kartı, yetenek bölümü, anahtarlı yetenek, özet satırı. */
 import { useState } from "react"
 import type { ReactNode } from "react"
 import type { UseFormReturn } from "react-hook-form"
@@ -6,6 +6,7 @@ import { ChevronDownIcon } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { cn } from "cn"
+import { Switch } from "@/components/ui/switch"
 import type { WizardValues } from "@/features/assistants/schemas"
 
 export type Form = UseFormReturn<WizardValues>
@@ -111,6 +112,67 @@ export function CapabilitySection({
         {children}
       </fieldset>
     </section>
+  )
+}
+/**
+ * Yetenekler adımında anahtarlı tek yetenek (kod çalıştırma, tarayıcı, ses kanalı, görüşme sonucu): ikon, ad, açıklama
+ * ve anahtar; altında yeteneğin kendi ayarları (`children`). Anahtarın erişilebilir adı `label`, açıklaması
+ * `aria-describedby` ile bağlı.
+ */
+export function CapabilityToggle({
+  id,
+  icon: Icon,
+  tone = "primary",
+  title,
+  summary,
+  checked,
+  onChange,
+  disabled,
+  className,
+  children,
+}: {
+  id: string
+  icon: LucideIcon
+  tone?: "primary" | "voice"
+  title: string
+  summary: string
+  checked: boolean
+  onChange: (on: boolean) => void
+  disabled?: boolean
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <div className={cn("flex flex-col gap-2 rounded-lg border p-4", className)}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-lg",
+              tone === "voice" ? "bg-voice/10 text-voice" : "bg-primary/10 text-primary"
+            )}
+          >
+            <Icon aria-hidden className="size-4" />
+          </span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor={id} className="text-sm font-medium">
+              {title}
+            </label>
+            <p id={`${id}-description`} className="text-label break-words text-muted-foreground">
+              {summary}
+            </p>
+          </div>
+        </div>
+        <Switch
+          id={id}
+          aria-describedby={`${id}-description`}
+          checked={checked}
+          onCheckedChange={onChange}
+          disabled={disabled}
+        />
+      </div>
+      {children}
+    </div>
   )
 }
 export function SummaryRow({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {

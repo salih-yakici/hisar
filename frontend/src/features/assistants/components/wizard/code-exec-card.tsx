@@ -4,6 +4,7 @@ import { TerminalIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Switch } from "@/components/ui/switch"
 import { useSkills } from "@/features/assistants/hooks/use-assistants"
+import { CapabilityToggle } from "@/features/assistants/components/wizard/wizard-parts"
 import type { Form } from "@/features/assistants/components/wizard/wizard-parts"
 import { InlineError } from "@/components/shared/inline-error"
 
@@ -21,31 +22,17 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
       control={form.control}
       name="code_exec"
       render={({ field }) => (
-        <div className="flex flex-col gap-2 rounded-lg border p-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <TerminalIcon aria-hidden className="size-4" />
-              </span>
-              <div className="flex min-w-0 flex-col gap-1">
-                <label htmlFor="wz-code" className="text-sm font-medium">
-                  {t("Kod çalıştırma (sandbox)")}
-                </label>
-                <p id="wz-code-description" className="text-label break-words text-muted-foreground">
-                  {t(
-                    "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
-                  )}
-                </p>
-              </div>
-            </div>
-            <Switch
-              id="wz-code"
-              aria-describedby="wz-code-description"
-              checked={field.value}
-              onCheckedChange={field.onChange}
-              disabled={!available}
-            />
-          </div>
+        <CapabilityToggle
+          id="wz-code"
+          icon={TerminalIcon}
+          title={t("Kod çalıştırma (sandbox)")}
+          summary={t(
+            "Asistan hesap ve veri işlemeyi kodla yapar; eklenen Excel / CSV dosyalarını işler, Excel, PDF ve grafik üretip indirme olarak verir. Kod yalıtılmış, ağsız bir ortamda çalışır; veri binadan çıkmaz. Portal sohbetinde, önizlemede, API'de ve gömülü pencerede çalışır."
+          )}
+          checked={field.value}
+          onChange={field.onChange}
+          disabled={!available}
+        >
           {!available && (
             <p className="text-label text-muted-foreground">
               {t(
@@ -61,7 +48,7 @@ export function CodeExecCard({ form, available = true }: { form: Form; available
               })}
             </InlineError>
           )}
-        </div>
+        </CapabilityToggle>
       )}
     />
   )
