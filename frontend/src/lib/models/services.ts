@@ -4,8 +4,8 @@
  * `GET /models`), sınırlar kurumun kısıtlarından (`/tenants/me`); burada sabit yok.
  */
 import { ASSISTANT_MODEL, chatExample } from "@/lib/api-examples/chat"
-import { defaultSpeech, speechExample, transcriptionExample } from "@/lib/api-examples/audio"
-import { embeddingExample } from "@/lib/api-examples/embedding"
+import { advancedSpeech, defaultSpeech, speechExample, transcriptionExample } from "@/lib/api-examples/audio"
+import { embeddingExample, embeddingSamples } from "@/lib/api-examples/embedding"
 import { searchExample } from "@/lib/api-examples/knowledge"
 import type { Snippets } from "@/lib/api-examples/snippet"
 import type { components } from "@/lib/api-types.gen"
@@ -190,7 +190,10 @@ export function apiServices(
           ],
           limits: rate,
           params: [],
-          example: (advanced) => embeddingExample(base, embedding.name, advanced),
+          example: (advanced) => {
+            const samples = embeddingSamples()
+            return embeddingExample(base, embedding.name, advanced ? samples : samples.slice(0, 1))
+          },
           advanced: true,
         },
       ],
@@ -243,7 +246,8 @@ export function apiServices(
           chips: [],
           limits: [...limitRows(limits, ["tts_input_chars"]), ...rate],
           params: translated(SPEECH_PARAMS),
-          example: (advanced) => speechExample(base, tts.name, defaultSpeech(), advanced),
+          example: (advanced) =>
+            speechExample(base, tts.name, defaultSpeech(), advanced ? advancedSpeech() : undefined),
           advanced: true,
         },
       ],

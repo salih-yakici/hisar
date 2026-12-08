@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { defaultSpeech, speechExample, transcriptionExample } from "./audio"
+import { advancedSpeech, defaultSpeech, speechExample, transcriptionExample } from "./audio"
 import type { Snippets } from "./snippet"
 
 const base = "https://api.ornek.com/v1"
@@ -44,7 +44,7 @@ describe("speechExample", () => {
   })
 
   it("gelişmiş hâl: biçim, hız, üslup ve Türkçe okunuş açıkça; normalize Python'da extra_body'de", () => {
-    const ex = speechExample(base, TTS, defaultSpeech(), true)
+    const ex = speechExample(base, TTS, defaultSpeech(), advancedSpeech())
     for (const field of ["response_format", "speed", "instructions", "normalize"]) {
       for (const code of Object.values(ex)) expect(code).toContain(field)
     }
@@ -52,6 +52,11 @@ describe("speechExample", () => {
     expect(ex.python).not.toMatch(/^ {4}normalize=/m)
     expect(ex.typescript).not.toContain("@ts-expect-error")
     expect(ex.curl).toContain("-o ses.mp3")
+    // Gelişmiş değerler veriden: başka biçim ve üslup verilince örnek onları yazar
+    const other = speechExample(base, TTS, defaultSpeech(), { format: "flac", instructions: "Hızlı ve net" })
+    expect(other.curl).toContain('"response_format": "flac"')
+    expect(other.python).toContain('instructions="Hızlı ve net"')
+    expect(other.typescript).toContain('fs.writeFileSync("ses.flac"')
   })
 })
 

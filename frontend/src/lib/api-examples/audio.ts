@@ -20,21 +20,31 @@ export const defaultSpeech = (): SpeechSettings => ({
   normalize: true,
 })
 
-const ADVANCED_FORMAT = "mp3"
+/** Seslendirmenin gelişmiş hâli: biçim ve üslup açıkça (hız ve Türkçe okunuş da yazılır). */
+interface SpeechExtras {
+  format: string
+  instructions: string
+}
+
+/** Modeller'deki gelişmiş seslendirme örneğinin değerleri. */
+export const advancedSpeech = (): SpeechExtras => ({
+  format: "mp3",
+  instructions: translate("Sakin ve sıcak bir tonla"),
+})
+
 const DEFAULT_FORMAT = "wav"
 const AUDIO_FILE = "kayit.wav"
 const pyBool = (v: boolean) => (v ? "True" : "False")
 const tsImports = (base: string) => `import fs from "node:fs"\n\n${tsClient(base)}`
 
-/** Seslendirme. Varsayılan ayarlar yazılmaz; gelişmiş hâl biçim, hız, üslup ve Türkçe okunuşu açıkça yazar. */
-export function speechExample(base: string, model: string, s: SpeechSettings, advanced = false): Snippets {
+/** Seslendirme. Varsayılan ayarlar yazılmaz; `extras` verilirse biçim, hız, üslup ve Türkçe okunuş açıkça yazılır. */
+export function speechExample(base: string, model: string, s: SpeechSettings, extras?: SpeechExtras): Snippets {
   const input = s.input || translate("Merhaba")
-  const withSpeed = advanced || s.speed !== 1
-  const withNormalize = advanced || !s.normalize
-  const instructions = translate("Sakin ve sıcak bir tonla")
-  const ext = advanced ? ADVANCED_FORMAT : DEFAULT_FORMAT
+  const withSpeed = extras !== undefined || s.speed !== 1
+  const withNormalize = extras !== undefined || !s.normalize
+  const ext = extras?.format ?? DEFAULT_FORMAT
   const body: Record<string, unknown> = { model, input, voice: s.voice }
-  if (advanced) Object.assign(body, { response_format: ADVANCED_FORMAT, instructions })
+  if (extras) Object.assign(body, { response_format: extras.format, instructions: extras.instructions })
   if (withSpeed) body.speed = s.speed
   if (withNormalize) body.normalize = s.normalize
   const normalizeNote = translate("Türkçe okunuş (OpenAI dışı parametre)")
@@ -46,7 +56,9 @@ export function speechExample(base: string, model: string, s: SpeechSettings, ad
       `    model=${str(model)},`,
       `    voice=${str(s.voice)},`,
       `    input=${str(input)},`,
-      ...(advanced ? [`    response_format="${ADVANCED_FORMAT}",`, `    instructions=${str(instructions)},`] : []),
+      ...(extras
+        ? [`    response_format=${str(extras.format)},`, `    instructions=${str(extras.instructions)},`]
+        : []),
       ...(withSpeed ? [`    speed=${s.speed},`] : []),
       ...(withNormalize ? [`    extra_body={"normalize": ${pyBool(s.normalize)}},  # ${normalizeNote}`] : []),
       ")",
@@ -59,7 +71,7 @@ export function speechExample(base: string, model: string, s: SpeechSettings, ad
       `  model: ${str(model)},`,
       `  voice: ${str(s.voice)},`,
       `  input: ${str(input)},`,
-      ...(advanced ? [`  response_format: "${ADVANCED_FORMAT}",`, `  instructions: ${str(instructions)},`] : []),
+      ...(extras ? [`  response_format: ${str(extras.format)},`, `  instructions: ${str(extras.instructions)},`] : []),
       ...(withSpeed ? [`  speed: ${s.speed},`] : []),
       ...(withNormalize ? ["  ...extra,"] : []),
       "})",

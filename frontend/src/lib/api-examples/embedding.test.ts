@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { embeddingExample } from "./embedding"
+import { embeddingExample, embeddingSamples } from "./embedding"
 import { KEY_ENV } from "./snippet"
 
 const BASE = "https://api.ornek.test/v1"
@@ -10,11 +10,15 @@ const body = (curl: string) =>
 
 describe("embeddingExample", () => {
   it("basit hâl tek metin, gelişmiş hâl toplu metin; ad ve adres her dilde, anahtar ortamdan", () => {
-    const one = embeddingExample(BASE, "hisar-bge-m3")
-    const many = embeddingExample(BASE, "hisar-bge-m3", true)
+    const samples = embeddingSamples()
+    const one = embeddingExample(BASE, "hisar-bge-m3", samples.slice(0, 1))
+    const many = embeddingExample(BASE, "hisar-bge-m3", samples)
     expect(typeof body(one.curl).input).toBe("string")
     expect(Array.isArray(body(many.curl).input)).toBe(true)
     expect(body(many.curl).model).toBe("hisar-bge-m3")
+    // Verilen metinler aynen gövdeye girer
+    expect(body(one.curl).input).toBe(samples[0])
+    expect(body(many.curl).input).toEqual(samples)
     for (const code of [...Object.values(one), ...Object.values(many)]) {
       expect(code).toContain(`${BASE}`)
       expect(code).toContain('"hisar-bge-m3"')
