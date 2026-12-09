@@ -165,11 +165,6 @@ const ERROR_MESSAGES: Record<string, string> = {
   collection_not_archived: k("Kalıcı silme yalnızca arşivdeki koleksiyonda. Önce arşivle."),
   collection_delete_blocked: k("Koleksiyonda işlenen doküman var. İşlem bitince kalıcı silebilirsin."),
   document_in_trash: k("Bu adla bir doküman Silinenler'de. Önce geri al ya da kalıcı sil."),
-  guardrail_unavailable: k("Koruma kuralları model geçidine uygulanamadı. Değişikliklerin kaydedilmedi; tekrar dene."),
-  guardrail_not_loaded: k(
-    "Koruma kuralları model geçidinde etkinleşmedi; değişikliklerin kaydedilmedi. Destek ekibine bildir."
-  ),
-  guardrail_conflict: k("Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir."),
   guardrail_rule_limit_reached: k("Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene."),
   // koruma profilleri (KS)
   guard_profile_not_found: k("Koruma profili bulunamadı. Silinmiş olabilir; listeyi yenile."),
