@@ -942,6 +942,8 @@ services:
       LITELLM_BASE_URL: http://litellm:4000              # yargıç çağrısı kurumun anahtarıyla (K1)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}            # yargıç modeli katalogdan (models.toml, ADR-026)
       CATALOG_DIR: /etc/hisar/catalog                    # catalog/guardrails: KVKK paketi, yargıç istemi
+      # Yargıç anahtarı (K1): kurumun takımında kısa ömürlü anahtar, yönetim geçidinden kendi belirteciyle (9a)
+      LITELLM_ADMIN_URL: http://litellm-admin:8700
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       METRICS_PORT: "9464"
       EXPOSE_API_DOCS: "false"
