@@ -1392,7 +1392,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `csrf_required` | 403 | GET dışı istekte `X-Hisar-CSRF` yok |
 | `no_tenant` | 403 | Kiracısı olmayan oturum kiracı ucuna geldi |
 | `tenant_not_active` | 403 | Kiracı `active` değil (onay bekliyor, askıda); API anahtarlı çağrıda anahtarın kiracısı |
-| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı; `/v1/audio/calls/…/outcome(s)` kurum API anahtarı dışında bir anahtarla çağrıldı |
+| `forbidden` | 403 | Rol yetersiz (kendi kiracısında); `/v1/runs` portal / gömme anahtarıyla çağrıldı; `/v1/audio/calls/…/outcome(s)` kurum API anahtarı dışında bir anahtarla çağrıldı; `/v1/guard/check`, `/v1/moderations` kurum API anahtarı dışında bir anahtarla çağrıldı |
 | `not_found` | 404 | Kaynak yok **veya başka kiracının** |
 | `invalid_login_state` | 400 | callback `state`/`nonce` eşleşmiyor veya süresi geçmiş |
 | `user_in_other_tenant` | 409 | Davet edilen kişi başka bir kiracının üyesi (ADR-015) |
@@ -2001,6 +2001,80 @@ Synthesis = {id, voice, voice_name, channel (api | studio | preview), actor, cha
 Kurallar genel API'deki `/v1/audio/detect` ile aynı. Portalda `actor` portal kullanıcısıysa e-postası (bulunamazsa
 kimliği), API anahtarıysa anahtarın adı. Stüdyo ve önizleme seslendirmeleri de filigranlı ve kayıtlı.
 
+## guard-service (8500)
+
+### Koruma API'si (KS, ADR-104)
+
+`api.*` üzerinden, kurumun API anahtarıyla (`Authorization: Bearer sk-…`; portal / gömme / görev anahtarı
+`forbidden`; rag-service ile aynı doğrulama: LiteLLM'de geçerli, takımı kurumun takımı, kurum etkin). Sıra: kimlik
+(401) → anahtar türü (403) → girdi (422) → sonuç (404 / 429). Kurum anahtardan okunur: bilinmeyen alanlar yok sayılır;
+gövdedeki kurum alanı etkisizdir. Portaldaki Dene ve model geçidindeki koruma aynı motoru kullanır: kurumun
+profili ve kapatılamaz tabanı (KVKK varlıkları, kelime / kalıp kuralları, anlamsal kategoriler, yasak konular).
+
+```
+POST /v1/guard/check {input (1–guard_check_max_chars), side? (input | output; varsayılan input),
+                      profile? (profil kimliği ya da adı; yoksa kurum varsayılanı)}
+→ {safe, action (allow | flag | mask | block), mode (monitor | enforce), unchecked,
+   categories: [{category, detected, action (off | flag | block)}],
+   entities: [{label, count, action (mask | block)}],
+   rules: [{label, kind (keyword | pattern), count, action (mask | block)}],
+   topics: [{id, label, detected, action (off | flag | block)}],
+   masked_text, refusal}
+
+POST /v1/moderations {input: str | [str] (1–32 öğe), model? (kabul edilir, yok sayılır)}
+→ {id: "modr-…", model: "hisar-guard",
+   results: [{flagged, categories: {<OpenAI kategorisi>: bool}, category_scores: {<OpenAI kategorisi>: 0.0 | 1.0}}]}
+```
+
+- **`action`** uygulanan karardır (`Verdict`): engel > maske > işaret > geçir. İzle kipindeki profilde yalnızca taban
+  uygulanır; profilin kendi kuralları sayılır ama uygulanmaz (`action` çoğunlukla `allow`).
+- **`safe`** kipten bağımsızdır: bir kategori ya da konu tespit edildiyse veya bir engel kuralı eşleştiyse (izle
+  kipinde "uygulansaydı engellenirdi" dahil) `false`. Maske tek başına `safe`'i düşürmez; maskeli metin
+  `masked_text`'tedir. Engellenen metinde `masked_text` `null`.
+- **`categories` / `topics`** yalnızca o tarafta açık olan (profil ∪ taban, `off` olmayan) kategori ve konuları
+  listeler; `action` gözlenen kuraldır (taban ∪ profil). Kapalı kategori denetlenmez ve listede yoktur.
+- **`entities` / `rules`** eşleşen KVKK varlıkları ve kurumun özel kurallarıdır; `label` kuralın etiketidir, kural
+  değeri ve eşleşen metin dönmez.
+- **`unchecked`**: anlam katmanı yapılamadı (koruma modeli kapalı, erişilemez, zaman aşımı ya da kurum bütçesi / hız
+  sınırı dolu); kural katmanı uygulanmıştır, istek geçer.
+- **`refusal`** profilin özel ret cümlesi; yalnızca `action = block` olduğunda döner.
+- **`/v1/moderations`** kurumun varsayılan profiliyle, girdi tarafında denetler; her öğe ayrı bir denetimdir. Ya hep
+  ya hiç: bir öğe `guard_check_max_chars`'ı aşarsa hiçbiri denetlenmez ve sayılmaz (`guard_text_too_long` 422).
+  Yalnızca metin girdisi: OpenAI'nin çok kipli girdisi (`[{"type": "image_url", …}]`) `validation_error` 422.
+  Kategori eşlemesi: `insult` → `harassment`; `threat` → `harassment/threatening` ve `violence`; `hate` → `hate`;
+  `self_harm` → `self-harm`; `sexual` → `sexual`. Diğer OpenAI kategorileri her zaman `false`. Yargıç ikili karar
+  verdiği için puan 1.0 ya da 0.0'dır. `flagged`, `/v1/guard/check`'teki `safe`'in tersidir (profilin kategorisi,
+  konusu ya da engel kuralı; `prompt_attack` ve `special_category` de `flagged` yapar ama OpenAI anahtarına eşlenmez).
+- Anlamsal denetimin yargıç çağrısı kurumun takımındaki kısa ömürlü anahtarla yapılır: harcama, bütçe ve hız sınırı
+  kurumun (müşterinin gönderdiği anahtar yargıca geçmez).
+- Hız sınırı `guard_checks_per_minute` (kurum başına, dakikalık; `/v1/moderations`'ta her öğe bir denetim). Metin
+  saklanmaz, loglanmaz; sayılar Etkinlik'e (portal › Koruma) `api` kaynağıyla yazılır.
+- Hata kodları: `not_authenticated`, `invalid_api_key` (401), `forbidden` (403; amaçlı iç anahtar),
+  `key_not_bound_to_tenant`, `tenant_not_active` (403), `guard_profile_not_found` (404; başka kurumun profili de),
+  `validation_error`, `guard_text_too_long` (422), `rate_limited` (429), `gateway_unavailable` (502; anahtar
+  doğrulanamadı).
+
+Örnekler (`api.<alan>` kurulumun API adı, anahtar ortam değişkeninde):
+
+```bash
+curl -s https://api.<alan>/v1/guard/check \
+  -H "Authorization: Bearer $FABREON_API_KEY" -H "Content-Type: application/json" \
+  -d '{"input": "TC kimlik numaram 10000000146", "side": "input", "profile": "Müşteri hizmetleri"}'
+
+curl -s https://api.<alan>/v1/moderations \
+  -H "Authorization: Bearer $FABREON_API_KEY" -H "Content-Type: application/json" \
+  -d '{"input": ["Merhaba", "Seni bulacağım"]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(base_url="https://api.<alan>/v1", api_key=os.environ["FABREON_API_KEY"])
+result = client.moderations.create(input=["Merhaba", "Seni bulacağım"])   # model gönderilirse yok sayılır
+print([r.flagged for r in result.results])
+```
+
 ## agent-service (8300)
 
 OpenAI uyumlu uç nokta sunar; böylece müşteri kodu ve hazır OpenAI istemcileri aynı şekilde bağlanır.
@@ -2081,6 +2155,8 @@ modelinde (`customer = true`) `/v1/chat/completions` düz model çağrısı (ak�
 - Geçidin doğrudan uçları (`/v1/completions`, `/v1/embeddings`; Traefik'ten doğrudan LiteLLM'e) geçidin kendi
   yanıtını verir: beklemedeki ya da emekli model geçitten ve takım izninden düştüğü için LiteLLM'in 401'i döner.
   `/v1/models` yalnızca açık modelleri listeler.
+  `/v1/completions`'ta akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve akışsız çıktı denetlenir (KS S1;
+  akışlı çıktı denetimi için `/v1/chat/completions`).
 - Model adı için eşanlamlı yoktur: eski ad başka modeli göstermez (ADR-099 ek 1). Müşteri modeli önceden duyurularak
   emekli edilir (aşağıda Hata biçimi › Dış sözleşme değişiklikleri › Model emekliliği); istemci yerine geçen adı
   `details[0].issue`'dan okur.

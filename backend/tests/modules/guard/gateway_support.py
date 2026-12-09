@@ -14,7 +14,7 @@ import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import FastAPI
 
-from apps.guard_service.api import gateway, internal
+from apps.guard_service.api import gateway, internal, public
 from apps.guard_service.dependencies import GuardServices
 from hisar_core import errors
 from hisar_core.identity import Actor, Principal, Role
@@ -34,9 +34,11 @@ from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.profiles import ProfilesService
+from modules.guard.services.public_api import GuardApi
 from modules.guard.services.rules import PolicyLoader, RulesService
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
+from tests.contracts.platform.fakes.api_keys import FakeApiKeys
 from tests.contracts.platform.fakes.tenant_guard import FakeTenantGuard
 from tests.modules.guard.support import PACK
 
@@ -82,6 +84,17 @@ class MemoryStreams:
         self.states[call_id] = state
 
 
+class MemoryLimiter:
+    """`RedisRateLimiter` sahtesi (sabit pencere; pencere testte ilerlemez)."""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, int] = {}
+
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        self.counts[bucket] = self.counts.get(bucket, 0) + 1
+        return self.counts[bucket] <= limit
+
+
 class Timezones:
     async def timezone(self, tenant_id: UUID) -> str:
         return "Europe/Istanbul"
@@ -95,6 +108,7 @@ class World:
     acme: UUID
     globex: UUID
     services: GuardServices
+    keys: FakeApiKeys
 
     def actor(self, tenant: UUID | None = None) -> Principal:
         return Principal(tenant or self.acme, Actor.USER, "kc-owner", Role.OWNER)
@@ -115,22 +129,28 @@ class World:
                       for _ in range(n))
 
 
-def world(judge: Any = None) -> World:
+def world(judge: Any = None, limits: Any = DEFAULTS) -> World:
     store, acme, globex = GuardStore(), uuid4(), uuid4()
     judge = judge or FakeJudge()
-    scope = fake_scope(store, DEFAULTS)
+    scope = fake_scope(store, limits)
     activity = ActivityService(scope, Timezones())
     loader = PolicyLoader(scope, PACK)
     v = verifier()
-    tenants = TeamTenants(FakeTenantGuard({acme: ("active", "team-acme"), globex: ("active", "team-globex")}))
-    services = GuardServices(GatewayService(tenants, v.verify_claims, loader, PACK, judge, activity, MemoryStreams()),
-                             ChecksService(scope, PACK, judge, activity), RulesService(loader, PACK), v)
+    guard = FakeTenantGuard({acme: ("active", "team-acme"), globex: ("active", "team-globex")})
+    keys = FakeApiKeys(guard)
+    keys.add("sk-acme", "team-acme", {"tenant_id": str(acme)}, alias="acme-app")
+    keys.add("sk-globex", "team-globex", {"tenant_id": str(globex)}, alias="globex-app")
+    checks = ChecksService(scope, PACK, judge, activity)
+    services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
+                                            MemoryStreams()),
+                             checks, RulesService(loader, PACK), v, GuardApi(scope, checks, MemoryLimiter()), keys)
     app = FastAPI()
     errors.install(app, "guard-service", None)
     app.include_router(internal.router)
     app.include_router(gateway.router)
+    app.include_router(public.router)
     app.state.services, app.state.service_tokens, app.state.gateway_secrets = services, TOKENS, (SECRET, None)
-    return World(app, store, judge, acme, globex, services)
+    return World(app, store, judge, acme, globex, services, keys)
 
 
 def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-acme", token: str | None = None,

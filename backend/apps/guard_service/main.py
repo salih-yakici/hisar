@@ -1,5 +1,5 @@
 """guard-service süreci (KS, ADR-104; guard modülü): geçit koruma ucu (LiteLLM Generic Guardrail API) ve iç uçlar
-(portal Dene'si, agent-service kuralları). Dış koruma API'si adım 9'da."""
+(portal Dene'si, agent-service kuralları) ve dış koruma API'si (`/v1/guard/check`, `/v1/moderations`)."""
 from __future__ import annotations
 
 import logging
@@ -10,7 +10,7 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from apps.guard_service.api import gateway, internal
+from apps.guard_service.api import gateway, internal, public
 from apps.guard_service.config import get_guard_settings
 from apps.guard_service.dependencies import build
 from hisar_core import errors, metrics
@@ -54,6 +54,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     errors.install(app, "guard-service", settings.metrics_port)
     app.include_router(internal.router)
     app.include_router(gateway.router)
+    app.include_router(public.router)
     return app
 
 

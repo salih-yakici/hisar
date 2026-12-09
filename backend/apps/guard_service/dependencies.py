@@ -3,6 +3,8 @@
 Kiracı işlemi yalnızca guard tabloları + kısıtlar (`GuardCheckUnit`): studio ve denetim kaydına yetki yok. Kurum
 takımdan (platform `TenantGuard`), saat dilimi platform sözleşmesinden. Yargıç anahtarı kurumun takımından (K1):
 `CallKeys.judge_key` adım 10'da bağlanır; o zamana kadar yargıç modeli seçilemez (ops ucu adım 10), anahtar istenmez.
+Dış koruma API'sinde müşteri anahtarı LiteLLM'e kendisiyle sorulur (`LiteLLMApiKeys`; ana anahtar yok), hız sınırı
+Redis'te `guard:rl:*`.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from apps.guard_service.config import GuardSettings
 from hisar_core.db import tenant_session
 from hisar_core.job_token import JobTokenVerifier
 from hisar_core.limits import Limit
+from hisar_core.ratelimit import RedisRateLimiter
 from modules.guard.adapters.llm_judge import LlmJudge, LlmJudgeModel, load_judge_prompt
 from modules.guard.adapters.pack import load_pack
 from modules.guard.adapters.pg_activity import PgActivityRepository
@@ -32,13 +35,16 @@ from modules.guard.ports import GuardCheckScope, GuardCheckUnit, Judge, JudgeUna
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
+from modules.guard.services.public_api import GuardApi
 from modules.guard.services.rules import PolicyLoader, RulesService
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
 from modules.inference.contract import ModelKind, ModelState
+from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
+from modules.platform.contract import ApiKeys
 
 KeyFor = Callable[[UUID, str], Awaitable[str]]
 
@@ -99,6 +105,8 @@ class GuardServices:
     checks: ChecksService
     rules: RulesService
     verifier: JobTokenVerifier
+    api: GuardApi
+    api_keys: ApiKeys
 
 
 def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], redis: Redis,
@@ -111,6 +119,9 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     the_judge = judge_impl or judge(settings, sessions, http, defaults[Limit.GUARD_JUDGE_TIMEOUT_MS])
     loader = PolicyLoader(scope, pack)
     verifier = verifier or token_verifier(settings)
-    gateway = GatewayService(TeamTenants(PgTenantGuard(sessions)), verifier.verify_claims, loader, pack, the_judge,
-                             activity, RedisStreamStates(redis))
-    return GuardServices(gateway, ChecksService(scope, pack, the_judge, activity), RulesService(loader, pack), verifier)
+    tenants = PgTenantGuard(sessions)
+    gateway = GatewayService(TeamTenants(tenants), verifier.verify_claims, loader, pack, the_judge, activity,
+                             RedisStreamStates(redis))
+    checks = ChecksService(scope, pack, the_judge, activity)
+    return GuardServices(gateway, checks, RulesService(loader, pack), verifier,
+                         GuardApi(scope, checks, RedisRateLimiter(redis, "guard:")), LiteLLMApiKeys(http, tenants))

@@ -166,3 +166,10 @@ class Judge(Protocol):
                     topics: tuple[Topic, ...]) -> Judgement:
         """Erişilemez / zaman aşımı / bütçe → `JudgeUnavailableError`."""
         ...
+
+
+class RateLimiter(Protocol):
+    """Sabit pencereli hız sınırı (Redis, `guard:rl:*`): dış koruma API'sinde kurumun dakikalık denetimi."""
+    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
+        """Sayacı artırır; sınır içindeyse True."""
+        ...

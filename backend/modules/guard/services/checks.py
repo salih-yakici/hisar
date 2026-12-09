@@ -15,6 +15,7 @@ from modules.guard.domain.decision import decide
 from modules.guard.domain.engine import Judgement, rule_pass, targets
 from modules.guard.domain.floor import effective
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, validated_policy
+from modules.guard.domain.report import CheckReport, breakdown
 from modules.guard.domain.segments import judge_excerpt
 from modules.guard.ports import GuardCheckScope, GuardCheckUnit, Judge, JudgeUnavailableError, ProfileRecord
 from modules.guard.services.activity import ActivityService
@@ -55,6 +56,11 @@ class ChecksService:
 
     async def check(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
                     source: Source) -> CheckResult:
+        return (await self.report(tenant_id, target, side, text, source)).result
+
+    async def report(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
+                     source: Source) -> CheckReport:
+        """`check` + kırılım (dış API): yargıca sorulan kategori / konular ve kural bulguları."""
         policy, profile_id, floor = await self._target(tenant_id, target, text)
         eff = effective(policy, floor, semantic=True)
         rules = rule_pass(eff, self._pack, text, side)
@@ -69,4 +75,4 @@ class ChecksService:
                 unchecked = True
         result = decide(eff, side, text, rules, judgement, asked, unchecked=unchecked, profile_id=profile_id)
         await self._activity.record(tenant_id, profile_id, source, result.findings)
-        return result
+        return breakdown(eff, side, result, asked)
