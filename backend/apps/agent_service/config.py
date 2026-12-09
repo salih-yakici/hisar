@@ -16,6 +16,11 @@ class AgentSettings(CoreSettings):
     # Ajan araçları (1.5): rag-service iç ağda, servis belirteciyle. Model anahtarı değil.
     rag_service_url: str = "http://localhost:8200"
     rag_service_token: str | None = None
+    # Koruma Servisi (KS, iç ağ): araç argümanı maskesinin etkin kuralları (`GET /internal/rules`); çağıran başına
+    # servis belirteci (agent-service GUARD_TOKEN_AGENT, runs-worker GUARD_TOKEN_RUNS). Yoksa katman kurulmaz.
+    guard_service_url: str | None = None
+    guard_service_token: str | None = None
+    guard_rules_timeout_s: float = 3.0          # erişilemezse araç maskesiz çalışır (K3); uzun beklenmez
     # Skill yönergeleri (catalog/skills/*.yaml, 1.10.4); konteynerde salt okunur bağlanır
     catalog_dir: Path = INFRA_DIR.parent / "catalog"
     # Platform anahtarı: asistan cevapları yazıldıkça aksın mı (asistan başına `stream` ile birlikte)

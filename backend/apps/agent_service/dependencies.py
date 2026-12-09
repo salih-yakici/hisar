@@ -155,7 +155,8 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)),
-                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions))
+                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
+                       guard_rules=getattr(state, "guard_rules", None))      # araç argümanı koruması (KS 13a)
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],

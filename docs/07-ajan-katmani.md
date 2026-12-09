@@ -23,6 +23,15 @@
   ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen
   kaygıları `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım,
   kayıtlı yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
+- `services/guard_args.py` — `GuardArgs` (`wrap_tool_call`, KS adım 13a, TL kararı madde 14): araç katmanlarından
+  önce, argümanın metin yaprakları asistanın koruma profilinin uygulanan kurallarıyla (guard `evaluate_rules`, çıktı
+  tarafı; izle kipinde yalnızca taban) maskelenir ve araca `request.override(tool_call=…)` ile geçer. **Maske araca giden
+  değerdedir** (adım, kurum kuralı ve onay kartı da maskeli argümanı görür); graf durumundaki (checkpoint) ve
+  istemciye akan araç çağrısı ham kalır, sonraki model turunda geçmiş argüman geçitte maskelenir. ENGEL kuralında araç çalışmaz, çağrı
+  ara katmanın kendi araç iletisiyle kapanır ve sonraki model turundan önce koşu `content_blocked` ile biter (K5;
+  thread'in sonraki iletisi normal işlenir). Kurallar guard-service iç ucundan (`GuardRules`, 10 sn önbellek) koşuda
+  bir kez, ilk araç çağrısında alınır; alınamazsa araç maskesiz çalışır, `hisar_guard_checks_total{outcome="unchecked"}`
+  ve `guard.rules_unavailable` uyarısı (K3). LangChain `PIIMiddleware` kullanılmaz (araç argümanını maskelemez).
   **İstek durumu grafiğin durumunda (§6.1 Ç3, DZ3 A4):** `HisarMiddleware.state_schema` (`HisarState`) tur sayısını
   (`hisar_rounds`), yedek model kararını (`hisar_fallback`) ve `search_tools`'la açılan araçları (`hisar_opened`)
   taşır; model katmanı durumu çağrının girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))`

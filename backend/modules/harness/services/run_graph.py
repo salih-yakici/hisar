@@ -13,6 +13,7 @@ from typing import Any
 from langgraph.types import Command
 
 from hisar_core.limits import Limit
+from modules.guard.contract import GuardRules
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import agent_id
 from modules.harness.domain.context import READ_TOOL_RESULT
@@ -24,6 +25,7 @@ from modules.harness.ports import ModelGateway, TenantLimits
 from modules.harness.services.assistant_resolver import AssistantResolver
 from modules.harness.services.context_summary import summary_layer, with_summary
 from modules.harness.services.gateway_model import GatewayChatModel, to_langchain
+from modules.harness.services.guard_args import GuardArgs
 from modules.harness.services.harness import (
     HisarMiddleware,
     build_agent,
@@ -61,11 +63,13 @@ Run = Callable[..., Awaitable[AgentResult]]     # motorun `run`'ı: alt asistan 
 class RunGraph:
     def __init__(self, *, models: ModelGateway, limits: TenantLimits, setup: ToolSetup, resolver: AssistantResolver,
                  model_name: Callable[[str], str], model_fallback: Callable[[str], str | None], run: Run,
-                 model_sampling: Callable[[str], Sequence[SamplingParam]]) -> None:
-        """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY)."""
+                 model_sampling: Callable[[str], Sequence[SamplingParam]],
+                 guard_rules: GuardRules | None = None) -> None:
+        """`model_sampling`: rol → modelin bugünkü örnekleme şeması (models.toml `sampling`, MAY). `guard_rules`: araç
+        argümanı koruması (KS; `GuardArgs`, yoksa katman yok)."""
         self._models, self._limits, self._setup, self._resolver = models, limits, setup, resolver
         self._model_name, self._model_fallback, self._run = model_name, model_fallback, run
-        self._model_sampling = model_sampling
+        self._model_sampling, self._guard_rules = model_sampling, guard_rules
 
     async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
@@ -112,7 +116,10 @@ class RunGraph:
             middleware, *store, *clearing, *([summary] if summary else []),
             context_budget(r.room, r.measured, pages, step),
             *plan_layer(enabled=r.plan_on),
-            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser), *layers],
+            *await limit_layer(self._limits, tenant, r.sub.shared, allowed, r.browser),
+            # Araç argümanı koruması (KS 13a): araç katmanlarından önce — maskeli argüman iz, kural, onay ve adıma gider
+            *([GuardArgs(self._guard_rules, tenant, assistant.guard)] if self._guard_rules is not None else []),
+            *layers],
             checkpointer=r.saver, context_schema=RunContext, response_format=r.sub.response_format)
         config: dict[str, Any] = {"recursion_limit": recursion_limit(agent, r.max_turns)}
         if r.saver is not None:                # kök: kendi thread'i; alt asistan kökünkini iç içe kullanır
