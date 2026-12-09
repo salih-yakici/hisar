@@ -18,3 +18,14 @@ class PgTenantGuard:
                 text("SELECT status, litellm_team_id FROM tenants WHERE id = :t"), {"t": tenant_id}
             )).first()
         return (row.status, row.litellm_team_id) if row else None
+
+    async def tenant_of_team(self, team_id: str) -> UUID | None:
+        """`tenants` RLS'li: kimlik listesi (göç 0009, SECURITY DEFINER `tenant_ids()`) üzerinden her kurum kendi
+        bağlamında okunur; RLS atlanmaz, yeni veritabanı işlevi gerekmez."""
+        async with self._sessions() as s:
+            ids: list[UUID] = list((await s.execute(text("SELECT tenant_ids()"))).scalars())
+        for tenant_id in ids:
+            found = await self.binding(tenant_id)
+            if found is not None and found[1] == team_id:
+                return tenant_id
+        return None

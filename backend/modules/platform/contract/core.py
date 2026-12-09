@@ -58,6 +58,11 @@ class TenantGuard(Protocol):
         """(durum, litellm_team_id) ya da kiracı yoksa None."""
         ...
 
+    async def tenant_of_team(self, team_id: str) -> UUID | None:
+        """Ters arama (KS): LiteLLM takımı → kurum (etkin, kurulumda ya da askıda); tanınmayan takım None. Takım
+        geçidin doğruladığı anahtardan gelir (Generic Guardrail API); çağıran önbellekler (her çağrı bütün kurumlar)."""
+        ...
+
 
 @dataclass(frozen=True)
 class ApiKeyIdentity:

@@ -1,14 +1,17 @@
 """Koruma kurallarının saf ilkeleri (docs/03 › Koruma kuralları, ADR-019, KS): KVKK paketi desenleri, kurumun
 kendi kuralı (kelime / kalıp), kalıp → desen, maskeleme etiketi ve sağlama (TCKN, IBAN).
 
-Kural motoru ve LiteLLM'e çeviri bu ilkeleri kullanır; bu dosya yan etkisizdir.
+Saf kural motoru `evaluate_rules` da burada (sözleşmeden dışa açık: saklama maskesi, ölçüm betiği, guard alanı).
+Sıra bugünkü LiteLLM içerik filtresininki: sağlamalı varlık → desen varlık (paket sırası) → özel kalıp → özel kelime;
+ilk engelleyen kural döner, engel metni değiştirmez. Bu dosya yan etkisizdir.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 
 from hisar_core.errors import AppError
 
@@ -19,6 +22,11 @@ ACTIONS = ("MASK", "BLOCK")
 LABEL_MIN, LABEL_MAX = 2, 24
 KEYWORD_MIN, KEYWORD_MAX = 2, 80
 PATTERN_MIN, PATTERN_MAX = 3, 40
+# LiteLLM 1.103'ün varsayılan etiketleri (ölçüldü, 2026-10-04): maske biçimi bugünküyle aynı kalır (davranışsız geçiş)
+KEYWORD_TAG = "[KEYWORD_REDACTED]"
+LABEL_FORMAT = "[{pattern_name}_REDACTED]"
+KEYWORD_BLOCK_LABEL = "word"          # kelime engelinin geçit etiketi (`Content blocked: word`), kelime değil
+OUTPUT_SIDE = "output"                # `Side.OUTPUT` değeri (types.py bu dosyayı içe aktarır; ters yön döngü olurdu)
 _LETTER = "[A-Za-zÇĞİÖŞÜçğıöşü]"
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
@@ -129,3 +137,103 @@ def iban_valid(iban: str) -> bool:
 
 
 CHECKS = {"tckn": tckn_valid, "iban": iban_valid}
+
+
+class RuleSet(Protocol):
+    """`evaluate_rules`'un okuduğu kural alanları (guard `Rules` bunu karşılar)."""
+    @property
+    def entities(self) -> Mapping[str, EntityRule]: ...
+    @property
+    def custom(self) -> tuple[CustomRule, ...]: ...
+    @property
+    def scan_output(self) -> bool: ...
+
+
+@dataclass(frozen=True)
+class RuleFinding:
+    """`label`: bugünkü önizlemenin gösterdiği ad (varlık etiketi, kalıp adı, kelimede kelimenin kendisi — yalnızca
+    kuralı yazan yönetici görür). `tag`: saklanabilir / loglanabilir etiket (varlık etiketi ya da özel kuralın
+    etiketi; kural değeri değil). `entity`: paket varlığı mı, kurumun özel kuralı mı."""
+    label: str
+    count: int
+    action: Action
+    tag: str
+    entity: bool
+    keyword: bool = False
+
+    @property
+    def block_label(self) -> str:
+        """Geçitteki engel iletisinin etiketi (`Content blocked: <etiket>`)."""
+        return KEYWORD_BLOCK_LABEL if self.keyword else self.tag
+
+
+@dataclass(frozen=True)
+class RuleResult:
+    text: str
+    blocked: RuleFinding | None
+    findings: tuple[RuleFinding, ...]
+
+    @property
+    def blocked_by(self) -> str | None:
+        return self.blocked.label if self.blocked else None
+
+
+@dataclass(frozen=True)
+class _Stage:
+    """Sırayla uygulanan tek kural: bulduklarını (`find`) maskeler ya da ilk engelde durur."""
+    regex: re.Pattern[str]
+    action: Action
+    label: str              # önizleme adı
+    tag: str                # saklanabilir etiket
+    mask: str               # maske metni
+    entity: bool
+    keyword: bool = False
+    checksum: Checksum | None = None
+
+    def found(self, text: str) -> list[str]:
+        hits: list[str] = self.regex.findall(text)
+        return [m for m in hits if CHECKS[self.checksum](m)] if self.checksum else hits
+
+    def apply(self, text: str, hits: list[str]) -> str:
+        if self.checksum:
+            for m in hits:
+                text = text.replace(m, self.mask)
+            return text
+        return self.regex.sub(lambda _m: self.mask, text)
+
+
+def _stages(rules: RuleSet, pack: Pack) -> list[_Stage]:
+    enabled: list[tuple[Entity, Action]] = [(e, r.action) for e in pack.entities
+                                            if (r := rules.entities.get(e.slug)) is not None and r.enabled]
+    stages = [_Stage(re.compile(e.pattern, re.IGNORECASE), a, e.label, e.label,
+                     LABEL_FORMAT.format(pattern_name=e.label), True, checksum=e.checksum)
+              for e, a in enabled if e.checksum is not None]
+    stages += [_Stage(re.compile(e.pattern, re.IGNORECASE), a, e.label, e.label,
+                      LABEL_FORMAT.format(pattern_name=e.label.upper()), True)
+               for e, a in enabled if e.checksum is None]
+    for c in rules.custom:
+        if c.kind == "pattern":
+            name = pattern_name(c.label)
+            stages.append(_Stage(re.compile(template_regex(c.value), re.IGNORECASE), c.action, name, name,
+                                 LABEL_FORMAT.format(pattern_name=name.upper()), False))
+    stages += [_Stage(re.compile(re.escape(c.value.lower()), re.IGNORECASE), c.action, c.value.lower(),
+                      pattern_name(c.label), KEYWORD_TAG, False, keyword=True)
+               for c in rules.custom if c.kind == "keyword"]
+    return stages
+
+
+def evaluate_rules(rules: RuleSet, pack: Pack, text: str, side: str) -> RuleResult:
+    """Kural katmanı (maske ve engel). Çıktı tarafında `scan_output` kapalıysa kural uygulanmaz."""
+    if side == OUTPUT_SIDE and not rules.scan_output:
+        return RuleResult(text, None, ())
+    findings: list[RuleFinding] = []
+    for stage in _stages(rules, pack):
+        hits = stage.found(text)
+        if not hits:
+            continue
+        hit = RuleFinding(stage.label, len(hits), stage.action, stage.tag, stage.entity, stage.keyword)
+        if stage.action == "BLOCK":
+            return RuleResult(text, hit, (*findings, hit))
+        text = stage.apply(text, hits)
+        findings.append(hit)
+    return RuleResult(text, None, tuple(findings))

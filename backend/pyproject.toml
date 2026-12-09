@@ -99,6 +99,7 @@ strict = ["hisar_core/__init__.py", "hisar_core/archive.py", "hisar_core/body_li
           "modules/studio/adapters/pg_assistants.py", "modules/studio/adapters/pg_catalog_store.py",
           "modules/studio/adapters/pg_catalog_templates.py", "modules/studio/adapters/pg_embeds.py",
           "modules/studio/adapters/pg_general_assistant.py", "modules/studio/adapters/pg_group_refs.py",
+          "modules/studio/adapters/pg_guard_profile_refs.py",
           "modules/studio/adapters/pg_publish_rules.py", "modules/studio/adapters/pg_skills.py",
           "modules/studio/adapters/pg_tables.py", "modules/studio/adapters/pg_wait_phrases.py",
           "modules/studio/contract", "modules/studio/domain", "modules/studio/ports.py", "modules/studio/services",

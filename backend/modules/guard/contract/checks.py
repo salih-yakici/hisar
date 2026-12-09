@@ -1,0 +1,18 @@
+"""Metin denetimi (KS): portal Dene'si (kaydedilmemiş profil taslağı da) ve dış koruma API'si aynı motoru kullanır.
+İki taşıma (B3): süreç içi servis (guard-service) ve HTTP istemcisi (portal-api → guard-service iç ucu). Çağıranın
+yetkisi taşıma katmanında denetlenir; kurum kimliği kanıttan gelir."""
+from __future__ import annotations
+
+from typing import Protocol
+from uuid import UUID
+
+from modules.guard.contract.types import CheckResult, Policy, ProfileRef, Side, Source
+
+
+class GuardChecks(Protocol):
+    async def check(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
+                    source: Source) -> CheckResult:
+        """`target`: kayıtlı profil (kimlik / ad / kurum varsayılanı) ya da kaydedilmemiş taslak. Metin saklanmaz,
+        loglanmaz; `Source.TRY` Etkinlik'e sayılmaz. Bilinmeyen ya da başka kurumun profili 404
+        (`guard_profile_not_found`); metin sınırı 422 (`guard_text_too_long`)."""
+        ...

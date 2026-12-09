@@ -19,6 +19,8 @@ from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import ConversationsTablesFor
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.ports import EvalStore
+from modules.guard.adapters.pg_tables import PgGuardTables
+from modules.guard.contract import GuardTablesFor
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.harness.contract import HarnessTablesFor
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
@@ -58,6 +60,17 @@ class _NoJobs:
         raise RuntimeError("iş kuyruğu bağlanmadı (PgTenantScope jobs_client)")
 
 
+class _NoGuardTable:
+    """guard tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
+
+    def __getattr__(self, name: str) -> object:
+        raise RuntimeError("guard tabloları bağlanmadı (PgTenantScope guard)")
+
+
+class _NoGuard:
+    profiles = floor = activity = _NoGuardTable()
+
+
 class _NoVoices:
     """Ses tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
 
@@ -71,7 +84,8 @@ class PgTenantUnitOfWork:
                  approvals: ApprovalsFor, idempotency: IdempotencyFor, harness: HarnessTablesFor,
                  knowledge: KnowledgeTablesFor, connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalStoreFor | None = None,
-                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
+                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None,
+                 guard: GuardTablesFor | None = None) -> None:
         # İş, verisiyle aynı transaction'da kuyruğa girer (H17, ANAYASA §8)
         self.jobs = DbosJobs(session, jobs_client) if jobs_client is not None else _NoJobs()
         # Modüller arası olaylar (HS): her abone için bir iş, verisiyle aynı transaction'da
@@ -90,6 +104,12 @@ class PgTenantUnitOfWork:
         self.assistants, self.embeds = studio_tables.assistants, studio_tables.embeds
         self.catalog_templates = studio_tables.catalog_templates        # operatör şablonları (SK)
         self.guardrails = PgGuardrailRepository(session, tenant_id)
+        # guard tabloları guard sözleşmesinden (KS): profiller, taban, etkinlik; profili kullanan asistan sayısı
+        # studio'nun dar okumasıyla aynı işlemde (`GuardUnit`)
+        guard_tables = guard(session, tenant_id) if guard is not None else _NoGuard()
+        self.guard_profiles, self.guard_floor = guard_tables.profiles, guard_tables.floor
+        self.guard_activity = guard_tables.activity
+        self.guard_references = studio_tables.guard_profile_refs
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları
         connections_tables = connections(session, tenant_id)
         self.mcp = connections_tables.mcp
@@ -147,9 +167,10 @@ class PgTenantScope:
                  idempotency: IdempotencyFor, harness: HarnessTablesFor, knowledge: KnowledgeTablesFor,
                  connections: ConnectionsTablesFor, studio: StudioTablesFor,
                  conversations: ConversationsTablesFor, evals: EvalStoreFor | None = None,
-                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None) -> None:
+                 marketplace: MarketplaceTablesFor | None = None, voice: VoiceTablesFor | None = None,
+                 guard: GuardTablesFor | None = None) -> None:
         self._sessions, self._defaults, self._jobs_client = sessions, defaults, jobs_client
-        self._marketplace, self._voice = marketplace, voice
+        self._marketplace, self._voice, self._guard = marketplace, voice, guard
         self._audit, self._approvals, self._evals = audit, approvals, evals
         self._idempotency, self._harness, self._knowledge = idempotency, harness, knowledge
         self._connections, self._studio, self._conversations = connections, studio, conversations
@@ -162,7 +183,7 @@ class PgTenantScope:
                                      harness=self._harness, knowledge=self._knowledge,
                                      connections=self._connections, studio=self._studio,
                                      conversations=self._conversations, evals=self._evals,
-                                     marketplace=self._marketplace, voice=self._voice)
+                                     marketplace=self._marketplace, voice=self._voice, guard=self._guard)
 
 
 def tenant_scope(state: AppState) -> PgTenantScope:
@@ -171,4 +192,4 @@ def tenant_scope(state: AppState) -> PgTenantScope:
                          approvals=PgApprovals, idempotency=PgIdempotency, harness=PgHarnessTables,
                          knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables,
                          conversations=PgConversationsTables, evals=PgEvalStore, marketplace=PgMarketplaceTables,
-                         voice=PgVoiceTables)
+                         voice=PgVoiceTables, guard=PgGuardTables)

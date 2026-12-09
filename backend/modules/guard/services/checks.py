@@ -1,0 +1,72 @@
+"""Metin denetimi (KS, `GuardChecks`): Dene (kaydedilmemiş taslak da) ve dış koruma API'si aynı motoru kullanır.
+
+Sıra: metin sınırı → profil (+ taban) → kural katmanı → uygulanan engel yoksa ve o tarafta etkin kategori / konu varsa
+yargıç → karar → Etkinlik (Dene hariç). Yargıç yapılamazsa (K3) istek geçer, `unchecked`. Metin saklanmaz,
+loglanmaz.
+"""
+from __future__ import annotations
+
+from uuid import UUID
+
+from hisar_core.errors import AppError
+from hisar_core.limits import Limit
+from modules.guard.contract import CheckResult, Pack, Policy, ProfileRef, Rules, Side, Source
+from modules.guard.domain.decision import decide
+from modules.guard.domain.engine import Judgement, rule_pass, targets
+from modules.guard.domain.floor import effective
+from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, validated_policy
+from modules.guard.domain.segments import JUDGE_MAX_CHARS
+from modules.guard.ports import GuardScope, GuardUnit, Judge, JudgeUnavailableError, ProfileRecord
+from modules.guard.services.activity import ActivityService
+from modules.guard.services.profiles import NOT_FOUND, ensure_default, to_profile
+
+
+async def resolve(uow: GuardUnit, ref: ProfileRef, pack: Pack) -> ProfileRecord:
+    """Kurum varsayılanı, kimlik ya da ad; başka kurumun profili bulunamaz (404)."""
+    if ref.value is None:
+        return await ensure_default(uow, pack)
+    try:
+        found = await uow.guard_profiles.get(UUID(ref.value))
+    except ValueError:
+        found = await uow.guard_profiles.find(ref.value)
+    if found is None:
+        raise AppError(*NOT_FOUND)
+    return found
+
+
+class ChecksService:
+    def __init__(self, scope: GuardScope, pack: Pack, judge: Judge, activity: ActivityService) -> None:
+        self._scope, self._pack, self._judge, self._activity = scope, pack, judge, activity
+
+    async def _target(self, tenant_id: UUID, target: ProfileRef | Policy,
+                      text: str) -> tuple[Policy, UUID | None, Rules]:
+        async with self._scope(tenant_id) as uow:
+            limits = await uow.effective_limits()
+            if len(text) > limits[Limit.GUARD_CHECK_MAX_CHARS]:
+                raise AppError("guard_text_too_long", 422,
+                               f"Metin en çok {limits[Limit.GUARD_CHECK_MAX_CHARS]} karakter olmalı")
+            stored = await uow.guard_floor.get()
+            floor = floor_from_json(stored.rules) if stored else EMPTY_FLOOR
+            if isinstance(target, Policy):
+                return validated_policy(target, self._pack, limits[Limit.GUARDRAIL_RULES_PER_TENANT],
+                                        limits[Limit.GUARD_TOPICS_PER_PROFILE]), None, floor
+            profile = to_profile(await resolve(uow, target, self._pack), self._pack)
+            return profile.policy, profile.id, floor
+
+    async def check(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
+                    source: Source) -> CheckResult:
+        policy, profile_id, floor = await self._target(tenant_id, target, text)
+        eff = effective(policy, floor, semantic=True)
+        rules = rule_pass(eff, self._pack, text, side)
+        asked = targets(eff, side)
+        judgement: Judgement | None = None
+        unchecked = False
+        if rules.applied.blocked is None and asked:
+            try:
+                judgement = await self._judge.judge(tenant_id, side, text[:JUDGE_MAX_CHARS], "", asked.categories,
+                                                    asked.topics)
+            except JudgeUnavailableError:
+                unchecked = True
+        result = decide(eff, side, text, rules, judgement, asked, unchecked=unchecked, profile_id=profile_id)
+        await self._activity.record(tenant_id, profile_id, source, result.findings)
+        return result

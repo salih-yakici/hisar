@@ -50,8 +50,6 @@ from modules.platform.contract.core import (
     notify_job,
 )
 from modules.platform.contract.guardrails import (  # koruma kurallarının saf kısmı (M6)
-    KEYWORD_TAG,
-    LABEL_FORMAT,
     PREVIEW_MAX,
     Action,
     Finding,
@@ -118,9 +116,7 @@ __all__ = [
     "GROUP_PATTERN",
     "GROUP_SEGMENT",
     "INTERNAL_PURPOSES",
-    "KEYWORD_TAG",
     "KINDS",
-    "LABEL_FORMAT",
     "MAX_GROUPS",
     "MAX_RANGE_DAYS",
     "NOTIFY_APP",

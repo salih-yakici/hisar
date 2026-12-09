@@ -23,6 +23,7 @@ class Limit(StrEnum):
     DBOS_RETENTION_DAYS = "dbos_retention_days"                   # H17: biten DBOS iş kayıtlarının saklaması
     AGENT_PROTOCOL_PAGE_MAX = "agent_protocol_page_max"           # AP: Agent Protocol listelerinde sayfa üst sınırı
     IDENTITY_OUTAGE_GRACE_S = "identity_outage_grace_s"           # SG F2: Keycloak kesintisinde izinlerin ek süresi
+    GUARD_JUDGE_TIMEOUT_MS = "guard_judge_timeout_ms"             # KS: yargıç üst süresi; aşılırsa denetlenmedi
     # tenant
     COLLECTIONS_PER_TENANT = "collections_per_tenant"
     DOCUMENTS_PER_COLLECTION = "documents_per_collection"
@@ -45,7 +46,11 @@ class Limit(StrEnum):
     SKILLS_PER_ASSISTANT = "skills_per_assistant"           # KA: kayıtta denetlenir; düşürmek asistanı bozmaz
     ASSISTANT_PROMPT_MAX_CHARS = "assistant_prompt_max_chars"   # asistan talimatı (her turda modele gider)
     ASSISTANTS_PER_TENANT = "assistants_per_tenant"
-    GUARDRAIL_RULES_PER_TENANT = "guardrail_rules_per_tenant"
+    GUARDRAIL_RULES_PER_TENANT = "guardrail_rules_per_tenant"   # KS: profil (ve taban) başına özel kural
+    GUARD_PROFILES_PER_TENANT = "guard_profiles_per_tenant"       # KS: kurumun koruma profilleri
+    GUARD_TOPICS_PER_PROFILE = "guard_topics_per_profile"         # KS: profil (ve taban) başına yasak konu
+    GUARD_CHECK_MAX_CHARS = "guard_check_max_chars"               # KS: denetlenen metnin üst sınırı (Dene, dış API)
+    GUARD_CHECKS_PER_MINUTE = "guard_checks_per_minute"           # KS: dış koruma API'sinde kurumun dakikalık denetimi
     MCP_CONNECTIONS_PER_TENANT = "mcp_connections_per_tenant"
     SKILLS_PER_TENANT = "skills_per_tenant"               # ADR-045: kurumun kendi skill'leri
     SKILL_BODY_MAX_CHARS = "skill_body_max_chars"         # görev skill'i gövdesi (biçim: 1500 sabit üst)
@@ -226,6 +231,7 @@ _GLOBAL = {
     Limit.DBOS_RETENTION_DAYS,
     Limit.AGENT_PROTOCOL_PAGE_MAX,
     Limit.IDENTITY_OUTAGE_GRACE_S,
+    Limit.GUARD_JUDGE_TIMEOUT_MS,
     Limit.VOICE_BATCH_CONCURRENCY,
     Limit.VOICE_BATCH_WINDOW_START,
     Limit.VOICE_BATCH_WINDOW_END,

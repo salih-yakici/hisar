@@ -1410,6 +1410,13 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guardrail_unavailable` | 502 | Koruma kuralları LiteLLM'e uygulanamadı (kaydedilmedi) |
 | `guardrail_not_loaded` | 502 | Koruyucu LiteLLM'e yazıldı ama belleğe yüklenmedi; istek korumasız geçerdi (kaydedilmedi; KR) |
 | `guardrail_conflict` | 409 | Kurum takımı LiteLLM'de doğrulanamadı (ad tek değil / başka kiracının) |
+| `guard_profile_not_found` | 404 | Koruma profili yok ya da başka kurumun (KS) |
+| `guard_profile_name_taken` | 409 | Kurumda aynı adlı koruma profili var (büyük / küçük harf duyarsız) |
+| `guard_profile_limit_reached` | 409 | Kurumun koruma profili sınırı (`guard_profiles_per_tenant`) dolu |
+| `guard_default_profile_locked` | 409 | Varsayılan koruma profili silinemez |
+| `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
+| `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
+| `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |

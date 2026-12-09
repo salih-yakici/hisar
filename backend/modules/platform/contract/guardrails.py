@@ -15,6 +15,8 @@ from hisar_core.errors import AppError
 from modules.guard.contract import (
     ACTIONS,
     CHECKS,
+    KEYWORD_TAG,
+    LABEL_FORMAT,
     CustomRule,
     Entity,
     EntityRule,
@@ -32,11 +34,9 @@ from modules.platform.contract.guardrail_params import (
     WordParam,
 )
 
-# LiteLLM 1.103'ün varsayılan etiketleri: içerik filtresi başlatıcısı `pattern_redaction_format` ve
-# `keyword_redaction_tag` ayarlarını sınıfa geçirmiyor (ölçüldü, 2026-10-04). Önizleme gerçeğiyle aynı olsun
-# diye varsayılanlar kullanılır ve bu ayarlar gönderilmez; LiteLLM düzeltirse burada birlikte değişir.
-KEYWORD_TAG = "[KEYWORD_REDACTED]"
-LABEL_FORMAT = "[{pattern_name}_REDACTED]"
+# LiteLLM 1.103'ün varsayılan etiketleri (`KEYWORD_TAG`, `LABEL_FORMAT`; guard sözleşmesinde, KS): içerik filtresi
+# başlatıcısı `pattern_redaction_format` ve `keyword_redaction_tag` ayarlarını sınıfa geçirmiyor (ölçüldü, 2026-10-04).
+# Önizleme gerçeğiyle aynı olsun diye varsayılanlar kullanılır ve bu ayarlar gönderilmez.
 PREVIEW_MAX = 4000
 
 

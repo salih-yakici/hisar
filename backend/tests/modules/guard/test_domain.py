@@ -1,0 +1,173 @@
+"""guard alanı (KS): taban birleştirme, izle / uygula, anlamsal anahtar, karar ve sayım; saklanan biçim."""
+import pytest
+
+from hisar_core.errors import AppError
+from modules.guard.contract import (
+    Category,
+    CustomRule,
+    EntityRule,
+    FindingKind,
+    Mode,
+    Outcome,
+    Policy,
+    RuleAction,
+    Rules,
+    Side,
+    Topic,
+    Verdict,
+)
+from modules.guard.domain.decision import count_once, countable, decide
+from modules.guard.domain.engine import Judgement, rule_pass, targets, tool_arguments_pass
+from modules.guard.domain.floor import combine, effective, floor_semantic, storage_rules
+from modules.guard.domain.policy import (
+    EMPTY_FLOOR,
+    default_policy,
+    floor_from_json,
+    policy_from_json,
+    policy_to_json,
+    validated_policy,
+    validated_rules,
+)
+from tests.modules.guard.support import PACK
+
+TCKN = "10000000146"
+TOPIC = Topic("kripto", "Kripto", "Kripto para yatırım tavsiyesi", frozenset({Side.INPUT}), RuleAction.BLOCK)
+PROFILE = Rules(input={Category.INSULT: RuleAction.FLAG, Category.THREAT: RuleAction.BLOCK},
+                entities={"tckn": EntityRule(True, "MASK")},
+                custom=(CustomRule("keyword", "Gizli", "kartal", "BLOCK"),), topics=(TOPIC,))
+FLOOR = Rules(input={Category.HATE: RuleAction.BLOCK}, entities={"iban": EntityRule(True, "BLOCK")},
+              scan_documents=False)
+
+
+def _decide(policy, text, judgement=None, side=Side.INPUT, floor=FLOOR, semantic=True, unchecked=False):
+    eff = effective(policy, floor, semantic=semantic)
+    rules = rule_pass(eff, PACK, text, side)
+    return decide(eff, side, text, rules, judgement, targets(eff, side), unchecked=unchecked)
+
+
+def test_floor_is_never_loosened_and_applies_in_monitor_mode():
+    merged = combine(FLOOR, Rules(input={Category.HATE: RuleAction.OFF}, entities={"iban": EntityRule(True, "MASK")}))
+    assert merged.category(Side.INPUT, Category.HATE) == RuleAction.BLOCK
+    assert merged.entities["iban"] == EntityRule(True, "BLOCK")
+    monitor = effective(Policy(PROFILE, Mode.MONITOR), FLOOR, semantic=True)
+    assert monitor.applied == FLOOR                                                   # izle: yalnızca taban uygulanır
+    assert monitor.observed.category(Side.INPUT, Category.THREAT) == RuleAction.BLOCK
+    enforce = effective(Policy(PROFILE, Mode.ENFORCE), FLOOR, semantic=True)
+    assert enforce.applied == enforce.observed
+    assert enforce.applied.category(Side.INPUT, Category.HATE) == RuleAction.BLOCK
+
+
+def test_custom_rules_union_keeps_stronger_action():
+    floor = Rules(custom=(CustomRule("keyword", "A", "Kartal", "MASK"), CustomRule("pattern", "K", "K-##", "BLOCK")))
+    merged = combine(floor, Rules(custom=(CustomRule("keyword", "B", "kartal", "BLOCK"),)))
+    assert [(c.kind, c.value, c.action) for c in merged.custom] == [("keyword", "Kartal", "BLOCK"),
+                                                                    ("pattern", "K-##", "BLOCK")]
+
+
+def test_semantic_switch_off_keeps_only_floor_categories():
+    eff = effective(Policy(PROFILE, Mode.ENFORCE), FLOOR, semantic=False)
+    asked = targets(eff, Side.INPUT)
+    assert asked.categories == {Category.HATE} and asked.topics == ()
+    assert eff.applied.entities["tckn"].enabled                                       # KVKK ve kelime sürer
+    assert not targets(effective(Policy(PROFILE, Mode.ENFORCE), EMPTY_FLOOR, semantic=False), Side.INPUT)
+    assert floor_semantic(FLOOR) == {Category.HATE}
+
+
+def test_enforce_masks_blocks_and_sets_gateway_label():
+    masked = _decide(Policy(PROFILE, Mode.ENFORCE), f"Kimlik {TCKN}")
+    assert masked.verdict == Verdict.MASK and masked.text == "Kimlik [TCKN_REDACTED]"
+    assert [(f.kind, f.label, f.outcome) for f in masked.findings] == [(FindingKind.ENTITY, "TCKN", Outcome.MASKED)]
+    blocked = _decide(Policy(PROFILE, Mode.ENFORCE, "Bunu yanıtlayamam."), "Kartal projesi")
+    assert (blocked.verdict, blocked.blocked_by, blocked.refusal) == (Verdict.BLOCK, "word", "Bunu yanıtlayamam.")
+    assert blocked.text == "Kartal projesi"                                           # engel metni değiştirmez
+
+
+def test_monitor_counts_would_and_applies_nothing_but_floor():
+    result = _decide(Policy(PROFILE, Mode.MONITOR), f"Kartal {TCKN}")
+    assert result.verdict == Verdict.ALLOW and result.text == f"Kartal {TCKN}"
+    assert {(f.label, f.outcome) for f in result.findings} == {("TCKN", Outcome.WOULD_MASK),
+                                                               ("GIZLI", Outcome.WOULD_BLOCK)}
+    floor_hit = _decide(Policy(PROFILE, Mode.MONITOR), "IBAN TR330006100519786457841326")
+    assert floor_hit.verdict == Verdict.BLOCK and floor_hit.blocked_by == "IBAN"     # taban izle kipinde de
+
+
+def test_semantic_outcomes_and_labels():
+    judged = Judgement(frozenset({Category.INSULT, Category.THREAT, Category.SEXUAL}), frozenset({"kripto"}))
+    enforce = _decide(Policy(PROFILE, Mode.ENFORCE), "metin", judged)
+    assert {(f.kind, f.label, f.outcome) for f in enforce.findings} == {
+        (FindingKind.CATEGORY, "insult", Outcome.FLAGGED), (FindingKind.CATEGORY, "threat", Outcome.BLOCKED),
+        (FindingKind.TOPIC, "kripto", Outcome.BLOCKED)}                               # sorulmayan kategori sayılmaz
+    assert enforce.verdict == Verdict.BLOCK and enforce.blocked_by == "GUARD_THREAT"
+    topic_only = _decide(Policy(PROFILE, Mode.ENFORCE), "metin", Judgement(frozenset(), frozenset({"kripto"})))
+    assert topic_only.blocked_by == "GUARD_TOPIC"
+    monitor = _decide(Policy(PROFILE, Mode.MONITOR), "metin", judged)
+    assert monitor.verdict == Verdict.FLAG and {f.outcome for f in monitor.findings} == {Outcome.FLAGGED,
+                                                                                         Outcome.WOULD_BLOCK}
+
+
+def test_unchecked_passes_and_is_reported():
+    result = _decide(Policy(PROFILE, Mode.ENFORCE), "metin", unchecked=True)
+    assert result.verdict == Verdict.ALLOW and result.unchecked
+    assert [(f.label, f.outcome) for f in result.findings] == [("judge", Outcome.UNCHECKED)]
+
+
+def test_output_side_rules_only_with_scan_output():
+    policy = Policy(PROFILE, Mode.ENFORCE)
+    assert _decide(policy, TCKN, side=Side.OUTPUT, floor=EMPTY_FLOOR).text == TCKN
+    scanned = Policy(Rules(entities=PROFILE.entities, scan_output=True), Mode.ENFORCE)
+    assert _decide(scanned, TCKN, side=Side.OUTPUT, floor=EMPTY_FLOOR).text == "[TCKN_REDACTED]"
+
+
+def test_tool_arguments_mask_only_without_streaming():
+    eff = effective(Policy(PROFILE, Mode.ENFORCE), EMPTY_FLOOR, semantic=True)
+    args = f'{{"tckn": "{TCKN}"}}'
+    assert tool_arguments_pass(eff, PACK, args, Side.INPUT, streaming=False).applied.text == \
+        '{"tckn": "[TCKN_REDACTED]"}'
+    streamed = tool_arguments_pass(eff, PACK, args, Side.INPUT, streaming=True)
+    assert streamed.applied.text == args and streamed.applied.findings == ()        # akışta maske yok
+    assert tool_arguments_pass(eff, PACK, '{"x": "kartal"}', Side.INPUT, streaming=True).applied.blocked is not None
+
+
+def test_counted_once_per_call_and_only_last_input_message():
+    first = _decide(Policy(PROFILE, Mode.ENFORCE), f"{TCKN}").findings
+    seen = frozenset()
+    fresh, seen = count_once(seen, first)
+    again, seen = count_once(seen, first)                                             # aynı akışın sonraki turu
+    assert len(fresh) == 1 and again == ()
+    history, last = _decide(Policy(PROFILE, Mode.ENFORCE), f"eski {TCKN}").findings, ()
+    assert countable([history, last], Side.INPUT) == ()                               # geçmiş yeniden sayılmaz
+    assert countable([history, last], Side.OUTPUT) == history
+
+
+def test_policy_round_trip_defaults_and_validation():
+    policy = Policy(PROFILE, Mode.ENFORCE, "Ret")
+    assert policy_from_json(policy_to_json(policy)) == policy
+    assert floor_from_json({}) == EMPTY_FLOOR
+    default = default_policy(PACK)
+    assert default.mode == Mode.MONITOR and default.rules.entities["plaka"] == EntityRule(False, "MASK")
+    with pytest.raises(AppError) as e:
+        validated_policy(Policy(Rules(topics=(TOPIC, TOPIC))), PACK, 30, 1)
+    assert (e.value.code, e.value.status) == ("guard_topic_limit_reached", 409)
+    with pytest.raises(AppError) as unknown:
+        validated_rules(Rules(entities={"yok": EntityRule(True, "MASK")}), PACK, 30, 10)
+    assert "Bilinmeyen" in unknown.value.message
+    floor = validated_rules(Rules(entities={"tckn": EntityRule(True, "BLOCK")}), PACK, 30, 10, fill_pack=False)
+    assert set(floor.entities) == {"tckn"}                                            # taban paketi doldurmaz
+
+
+def test_storage_rules_mask_everything():
+    rules = storage_rules(Rules(custom=(CustomRule("keyword", "G", "kartal", "BLOCK"),)), FLOOR, PACK)
+    assert all(r == EntityRule(True, "MASK") for r in rules.entities.values())
+    assert [c.action for c in rules.custom] == ["MASK"]
+
+
+def test_rule_order_checksum_then_pattern_then_custom_pattern_then_keyword():
+    rules = Rules(entities={"tckn": EntityRule(True, "BLOCK"), "eposta": EntityRule(True, "BLOCK")},
+                  custom=(CustomRule("keyword", "Kelime", "kartal", "BLOCK"),
+                          CustomRule("pattern", "Kod", "PRJ-####", "BLOCK")))
+    policy = Policy(rules, Mode.ENFORCE)
+    text = f"kartal PRJ-1234 ali@ornek.com {TCKN}"
+    assert _decide(policy, text, floor=EMPTY_FLOOR).blocked_by == "TCKN"            # sağlamalı varlık önce
+    assert _decide(policy, text.replace(TCKN, ""), floor=EMPTY_FLOOR).blocked_by == "EPOSTA"
+    assert _decide(policy, "kartal PRJ-1234", floor=EMPTY_FLOOR).blocked_by == "KOD"  # kalıp kelimeden önce
+    assert _decide(policy, "kartal", floor=EMPTY_FLOOR).blocked_by == "word"

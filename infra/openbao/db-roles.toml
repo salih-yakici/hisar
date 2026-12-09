@@ -3,8 +3,8 @@
 # rollerinin üyesidir: hisar_m_<modül> + hisar_m_core (ortak taban); parolasını kasa döndürür.
 
 [processes]
-portal-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
-ops-api = ["connections", "conversations", "evaluation", "harness", "inference", "knowledge", "marketplace", "platform", "studio", "voice"]
+portal-api = ["connections", "conversations", "evaluation", "guard", "harness", "inference", "knowledge", "marketplace", "platform", "sandbox", "studio", "voice"]
+ops-api = ["connections", "conversations", "evaluation", "guard", "harness", "inference", "knowledge", "marketplace", "platform", "studio", "voice"]
 agent-service = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
 runs-worker = ["connections", "conversations", "harness", "knowledge", "marketplace", "platform", "sandbox", "studio"]
 webhook-worker = ["harness", "platform"]

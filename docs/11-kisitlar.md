@@ -133,7 +133,11 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `subtasks_per_run` | tenant | 0 | Koşu başına alt görev; 0 = sınırsız; kurum Ayarlar › Görev ayarları'ndan koyar | **AM3 (ADR-083) — uygulanıyor** |
 | `run_token_budget` | tenant | 0 | Koşu başına toplam jeton; aşılınca yeni alt görev yok; 0 = sınırsız | **AM3 (ADR-083) — uygulanıyor** |
 | `subtask_output_chars` | tenant | 6000 | Alt görev sonucunun orkestratöre giden kısmı | **AM3 (ADR-083) — uygulanıyor** |
-| `guardrail_rules_per_tenant` | tenant | 30 | portal-api `PUT /guardrails` (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor** |
+| `guardrail_rules_per_tenant` | tenant | 30 | Koruma profili (ve kurum tabanı) başına özel kural (KS'den önce kurum başına); portal-api `PUT /guardrails` ve guard profil / taban kaydı (`guardrail_rule_limit_reached`) | **1.10.6 — uygulanıyor; KS: profil başına** |
+| `guard_profiles_per_tenant` | tenant | 20 | Kurumun koruma profilleri (varsayılan profil dahil; `guard_profile_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_topics_per_profile` | tenant | 10 | Koruma profili (ve kurum tabanı) başına yasak konu (`guard_topic_limit_reached`). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_check_max_chars` | tenant | 20000 | Dene ve dış koruma API'sinde denetlenen metnin en çok karakteri (`guard_text_too_long`, 422). Önerilen varsayılan | **KS — guard alanı** |
+| `guard_checks_per_minute` | tenant | 600 | Dış koruma API'sinde (`/v1/guard/check`, `/v1/moderations`) kurumun dakikalık denetimi (429). Önerilen varsayılan | **KS — adım 9** |
 | `upload_per_hour` | tenant | 20 | portal-api | 1.3 |
 | `team_tpm` | tenant | 2 000 000 | LiteLLM takımı `tpm_limit` (kurumun tüm anahtarları); onayda ve `make limit-set`/`limits-sync` ile yazılır; 0 = sınırsız | **Y12 — uygulanıyor** |
 | `team_rpm` | tenant | 2000 | LiteLLM takımı `rpm_limit`; aynı | **Y12 — uygulanıyor** |
@@ -214,6 +218,7 @@ kiracı bazında saklanır; boş bırakılırsa platform varsayılanı uygulanı
 | `login_per_minute_per_ip` | global | 10 | portal-api ve ops-api `/auth/login` ile `/auth/callback` (ayrı kovalar); IPv6 /64 başına | 1.1 |
 | `signup_per_hour_per_ip` | global | 5 | portal-api `POST /signup` (ADR-014) | 1.1 |
 | `identity_outage_grace_s` | global | 900 | portal-api: izinler 5 dk'da bir Keycloak'tan tazelenir; Keycloak'a ulaşılamazsa (`identity_unavailable`) oturumdaki izinler bu kadar daha geçerli (0–3600, 0 = yok). Bitmiş Keycloak oturumu ek süre almaz; kurum belirteci (sohbet) Keycloak'sız basılamaz | **SG F2 — uygulanıyor** |
+| `guard_judge_timeout_ms` | global | 3000 | Koruma yargıcı çağrısının üst süresi (ms); aşılırsa istek geçer, "denetlenmedi" sayılır (K3). Önerilen varsayılan; sunucu ölçümüyle güncellenir | **KS — adım 6** |
 
 **Saat dilimi değişiminde sınırlar (DZ3 A5):** günlük (`task_runs_per_day`) ve aylık (`user_monthly_tokens`) sınırlar
 kurumun saat dilimiyle, değerlendirme anında okunan dilimle hesaplanır. Dilim değişince o anki gün / ay penceresi yeni

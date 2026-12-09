@@ -1,15 +1,25 @@
-"""guard modülünün portları (ANAYASA §4, §5): depo arayüzleri ve saklanan kayıtlar (göç 0115).
+"""guard modülünün portları (ANAYASA §4, §5): depo arayüzleri, saklanan kayıtlar (göç 0115), kiracı işlemi birimi
+ve yargıç.
 
 Kiracı depoları kiracıyı kurucuda alır ve her SQL'de `tenant_id` süzer (§7.1); bileşim tek `tenant_session` içinde
-kurar. `policy` ve `rules` jsonb'nin biçimi guard alanınındır: depo JSON nesnesini aynen saklar ve döner.
+kurar. `policy` ve `rules` jsonb'nin biçimi guard alanınındır (`domain/policy.py`): depo JSON nesnesini aynen saklar
+ve döner. Başka modülün verisi yalnızca dar okuma sözleşmesiyle: studio `GuardProfileReferences` (profili kullanan
+asistan sayısı, silmede aynı işlemde).
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 from uuid import UUID
+
+from hisar_core.limits import Limit
+from modules.guard.contract import Category, Side, Topic
+from modules.guard.domain.engine import Judgement
+from modules.platform.contract import AuditLog
+from modules.studio.contract import GuardProfileReferences
 
 JsonObject = Mapping[str, object]
 
@@ -66,6 +76,9 @@ class GuardProfileRepository(Protocol):
     async def list(self) -> list[ProfileRecord]: ...
     async def get(self, profile_id: UUID) -> ProfileRecord | None: ...
     async def get_default(self) -> ProfileRecord | None: ...
+    async def find(self, name: str) -> ProfileRecord | None:
+        """Ada göre (büyük / küçük harf duyarsız)."""
+        ...
     async def exists(self, profile_id: UUID) -> bool: ...
     async def count(self) -> int: ...
     async def create(self, name: str, policy: JsonObject, *, is_default: bool, actor: UUID | None) -> ProfileRecord:
@@ -96,3 +109,38 @@ class GuardModelChanges(Protocol):
     """Kiracısız, yalnızca eklenir (göç 0115): geçerli seçim son satır."""
     async def latest(self) -> ModelChange | None: ...
     async def record(self, judge_model: str | None, changed_by: str) -> ModelChange: ...
+
+
+class GuardUnit(Protocol):
+    """Kiracı bağlamlı tek işlem: guard tabloları + studio'nun dar okuması + denetim kaydı (platform) + kısıtlar.
+    Bileşim sağlar (portal-api / ops-api `PgTenantScope`)."""
+    @property
+    def guard_profiles(self) -> GuardProfileRepository: ...
+    @property
+    def guard_floor(self) -> GuardFloorRepository: ...
+    @property
+    def guard_activity(self) -> GuardActivityRepository: ...
+    @property
+    def guard_references(self) -> GuardProfileReferences: ...
+    @property
+    def audit(self) -> AuditLog: ...
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+GuardScope = Callable[[UUID], AbstractAsyncContextManager[GuardUnit]]
+
+
+class JudgeUnavailableError(Exception):
+    """Yargıç kararı alınamadı (K3: istek geçer, `unchecked`). `reason`: unavailable | timeout | budget | denied."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class Judge(Protocol):
+    """Anlamsal yargıç (LLM yargıç bağdaştırıcısı, adım 6). Metin loglanmaz."""
+    async def judge(self, tenant_id: UUID, side: Side, text: str, context: str, categories: frozenset[Category],
+                    topics: tuple[Topic, ...]) -> Judgement:
+        """Erişilemez / zaman aşımı / bütçe → `JudgeUnavailableError`."""
+        ...

@@ -8,3 +8,4 @@ EVENT_HEADER = "X-Hisar-Event"             # giden webhook olay adı
 CSRF_HEADER = "x-hisar-csrf"               # portal CSRF başlığı (docs/03 › Oturum ve CSRF)
 MODEL_HEADER = "X-Hisar-Model"             # genel ses API'sinde kullanılan model
 REF_SCHEMA_KEY = "x-hisar-ref"             # JSON Schema uzantısı: alan kiracının kaydına başvurur
+GUARD_TOKEN_HEADER = "x-hisar-guard-token"   # imzalı koruma belirteci (profil, anlamsal denetim; KS, ADR-104)

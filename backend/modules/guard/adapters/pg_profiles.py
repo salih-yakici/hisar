@@ -47,6 +47,11 @@ class PgProfileRepository:
                                      {"t": self._t})).first()
         return _record(row) if row else None
 
+    async def find(self, name: str) -> ProfileRecord | None:
+        row = (await self._s.execute(text(f"SELECT {_COLS} FROM guard_profiles WHERE tenant_id = :t "
+                                          "AND lower(name) = lower(:n)"), {"t": self._t, "n": name})).first()
+        return _record(row) if row else None
+
     async def exists(self, profile_id: UUID) -> bool:
         return (await self._s.execute(text("SELECT EXISTS (SELECT 1 FROM guard_profiles "
                                            "WHERE tenant_id = :t AND id = :p)"),

@@ -34,6 +34,7 @@ class Perm(StrEnum):
     APPROVALS_REVIEW = "platform.approvals.review"
     GUARDRAILS_VIEW = "platform.guardrails.view"
     GUARDRAILS_MANAGE = "platform.guardrails.manage"
+    GUARDRAILS_FLOOR = "platform.guardrails.floor"
     CATALOG_VIEW = "platform.catalog.view"
     SSO_VIEW = "platform.sso.view"
     SSO_MANAGE = "platform.sso.manage"
@@ -118,6 +119,7 @@ CATALOG: dict[Perm, PermInfo] = {
     Perm.APPROVALS_REVIEW: PermInfo("Onay isteklerini gör, onayla, reddet; dört göz bildirimleri", _A),
     Perm.GUARDRAILS_VIEW: PermInfo("Koruma kurallarını gör", _A),
     Perm.GUARDRAILS_MANAGE: PermInfo("Koruma kurallarını düzenle", _A),
+    Perm.GUARDRAILS_FLOOR: PermInfo("Kurum koruma tabanını düzenle (hiçbir profilde gevşetilemeyen kurallar)", _O),
     Perm.CATALOG_VIEW: PermInfo("Şablon ve skill kataloğunu, modelleri gör", _M),
     Perm.SSO_VIEW: PermInfo("SSO ayarını gör", _A),
     Perm.SSO_MANAGE: PermInfo("SSO kur, alan adı doğrula, aç / kapat", _O),
@@ -177,6 +179,7 @@ IMPLIES: dict[Perm, tuple[Perm, ...]] = {
     Perm.GROUPS_MANAGE: (Perm.USERS_VIEW,),      # üye eklemek için kişileri görmek gerekir
     Perm.API_KEYS_MANAGE: (Perm.API_KEYS_VIEW,),
     Perm.GUARDRAILS_MANAGE: (Perm.GUARDRAILS_VIEW,),
+    Perm.GUARDRAILS_FLOOR: (Perm.GUARDRAILS_VIEW,),
     Perm.SSO_MANAGE: (Perm.SSO_VIEW,),
     Perm.SSO_GROUPS: (Perm.SSO_VIEW,),
     Perm.ASSISTANTS_MANAGE: (Perm.ASSISTANTS_VIEW,),
