@@ -8,6 +8,7 @@ tamamlanmış cümleye kadarını denetler, kalan kuyruğun uzunluğunu `stream_
 """
 from __future__ import annotations
 
+import hashlib
 import re
 
 SEGMENT_MAX_CHARS = 400          # ürün sabiti (docs/05): noktalamasız uzun kuyruk bundan sonra bölünür
@@ -48,6 +49,11 @@ def judge_context(text: str, judged: int) -> str:
 def extends(sent: str, new: str) -> bool:
     """İleri uzantı kuralı: dönen metin daha önce gönderileni değiştiremez, yalnızca uzatabilir."""
     return new.startswith(sent)
+
+
+def prefix_digest(text: str, length: int) -> str:
+    """Yargılanmış önekin özeti (akış durumu): sonraki tur aynı önekle başlamıyorsa durum geçersiz."""
+    return hashlib.sha256(text[:length].encode()).hexdigest()[:32]
 
 
 def judge_excerpt(text: str, limit: int = JUDGE_MAX_CHARS) -> str:

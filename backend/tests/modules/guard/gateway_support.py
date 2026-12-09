@@ -1,0 +1,153 @@
+"""guard-service API testlerinin ortak kurgusu (KS adım 7): sahte kapsam (`tests/contracts/guard/fakes.py`), sahte
+takım → kurum, bellek içi akış durumu, test anahtarlarıyla imzalı koruma belirteci ve LiteLLM 1.103.4 istek biçimi
+(`GenericGuardrailAPIRequest`; canlı deneme `scratchpad/ks7b-exp`)."""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID, uuid4
+
+import httpx
+import jwt
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi import FastAPI
+
+from apps.guard_service.api import gateway, internal
+from apps.guard_service.dependencies import GuardServices
+from hisar_core import errors
+from hisar_core.identity import Actor, Principal, Role
+from hisar_core.job_token import JobTokens, JobTokenVerifier
+from modules.guard.contract import (
+    GUARD_TOKEN_AUDIENCE,
+    Category,
+    CustomRule,
+    EntityRule,
+    Mode,
+    Policy,
+    RuleAction,
+    Rules,
+)
+from modules.guard.ports import StreamState
+from modules.guard.services.activity import ActivityService
+from modules.guard.services.checks import ChecksService
+from modules.guard.services.gateway import GatewayService, TeamTenants
+from modules.guard.services.profiles import ProfilesService
+from modules.guard.services.rules import PolicyLoader, RulesService
+from tests.contracts.conftest import DEFAULTS
+from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
+from tests.contracts.platform.fakes.tenant_guard import FakeTenantGuard
+from tests.modules.guard.support import PACK
+
+TCKN = "10000000146"
+SECRET = "g" * 32
+TOKENS = {"portal-api": ("p" * 32, None), "agent-service": ("a" * 32, None), "runs-worker": ("r" * 32, None)}
+_KEYS = {n: rsa.generate_private_key(public_exponent=65537, key_size=2048) for n in ("guard-agent", "guard-runs",
+                                                                                    "yabanci")}
+RULES = Rules(input={Category.THREAT: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "MASK")},
+              custom=(CustomRule("keyword", "Gizli", "kartal", "BLOCK"),), scan_output=True)
+
+
+def _sign(name: str):
+    async def sign(claims: dict[str, Any]) -> str:
+        return jwt.encode(claims, _KEYS[name], algorithm="RS256", headers={"kid": f"{name}-v1"})
+    return sign
+
+
+def guard_tokens(name: str = "guard-agent", audience: str = GUARD_TOKEN_AUDIENCE, ttl_s: int = 300) -> JobTokens:
+    return JobTokens(_sign(name), name, audience, ttl_s=ttl_s)
+
+
+def verifier() -> JobTokenVerifier:
+    keys = [{**json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(_KEYS[n].public_key())), "kid": f"{n}-v1",
+             "alg": "RS256", "use": "sig"} for n in ("guard-agent", "guard-runs")]
+    return JobTokenVerifier({"keys": keys}, GUARD_TOKEN_AUDIENCE, frozenset({"guard-agent", "guard-runs"}))
+
+
+async def expired_token(tenant: UUID) -> str:
+    now = int(time.time()) - 1000
+    return await _sign("guard-agent")({"iss": "guard-agent", "aud": GUARD_TOKEN_AUDIENCE, "tid": str(tenant),
+                                       "iat": now, "exp": now + 300})
+
+
+class MemoryStreams:
+    def __init__(self) -> None:
+        self.states: dict[str, StreamState] = {}
+
+    async def get(self, call_id: str) -> StreamState | None:
+        return self.states.get(call_id)
+
+    async def put(self, call_id: str, state: StreamState) -> None:
+        self.states[call_id] = state
+
+
+class Timezones:
+    async def timezone(self, tenant_id: UUID) -> str:
+        return "Europe/Istanbul"
+
+
+@dataclass
+class World:
+    app: FastAPI
+    store: GuardStore
+    judge: Any
+    acme: UUID
+    globex: UUID
+    services: GuardServices
+
+    def actor(self, tenant: UUID | None = None) -> Principal:
+        return Principal(tenant or self.acme, Actor.USER, "kc-owner", Role.OWNER)
+
+    async def profile(self, mode: Mode, name: str = "Denetim", *, default: bool = False, tenant: UUID | None = None,
+                      rules: Rules = RULES) -> UUID:
+        svc = ProfilesService(fake_scope(self.store, DEFAULTS), PACK)
+        created = await svc.create(self.actor(tenant), name, Policy(rules, mode), None)
+        if default:
+            await svc.set_default(self.actor(tenant), created.id, None)
+        return created.id
+
+    def client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://guard")
+
+    def counted(self) -> list[tuple[str, str, str, str]]:
+        return sorted((k.side, k.rule_kind, k.rule, k.outcome) for (_, k), n in self.store.activity.items()
+                      for _ in range(n))
+
+
+def world(judge: Any = None) -> World:
+    store, acme, globex = GuardStore(), uuid4(), uuid4()
+    judge = judge or FakeJudge()
+    scope = fake_scope(store, DEFAULTS)
+    activity = ActivityService(scope, Timezones())
+    loader = PolicyLoader(scope, PACK)
+    v = verifier()
+    tenants = TeamTenants(FakeTenantGuard({acme: ("active", "team-acme"), globex: ("active", "team-globex")}))
+    services = GuardServices(GatewayService(tenants, v.verify_claims, loader, PACK, judge, activity, MemoryStreams()),
+                             ChecksService(scope, PACK, judge, activity), RulesService(loader, PACK), v)
+    app = FastAPI()
+    errors.install(app, "guard-service", None)
+    app.include_router(internal.router)
+    app.include_router(gateway.router)
+    app.state.services, app.state.service_tokens, app.state.gateway_secrets = services, TOKENS, (SECRET, None)
+    return World(app, store, judge, acme, globex, services)
+
+
+def litellm_body(input_type: str, texts: list[str], *, team: str | None = "team-acme", token: str | None = None,
+                 rows: list[dict[str, Any]] | None = None, tool_calls: list[dict[str, Any]] | None = None,
+                 call_id: str = "call-1", stage: str | None = None, key_hash: str = "hash-acme-key") -> dict[str, Any]:
+    """LiteLLM 1.103.4 `GenericGuardrailAPIRequest.model_dump(mode="json")` biçimi."""
+    headers = {"content-type": "application/json", "authorization": "[present]"}
+    if token is not None:
+        headers["x-hisar-guard-token"] = token
+    return {"input_type": input_type, "litellm_call_id": call_id, "litellm_trace_id": "trace-1",
+            "structured_messages": rows, "images": None, "tools": None, "texts": texts,
+            "request_data": {"user_api_key_team_id": team, "user_api_key_hash": key_hash,
+                             "user_api_key_user_id": "default_user_id"},
+            "request_headers": headers, "litellm_version": "1.103.4",
+            "additional_provider_specific_params": {"stage": stage} if stage else {},
+            "tool_calls": tool_calls, "model": "fake"}
+
+
+def tool_call(arguments: str, call_id: str = "call_0") -> dict[str, Any]:
+    return {"id": call_id, "type": "function", "function": {"name": "kayit", "arguments": arguments}}

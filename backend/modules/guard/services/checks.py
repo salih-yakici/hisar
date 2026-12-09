@@ -16,12 +16,12 @@ from modules.guard.domain.engine import Judgement, rule_pass, targets
 from modules.guard.domain.floor import effective
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, validated_policy
 from modules.guard.domain.segments import judge_excerpt
-from modules.guard.ports import GuardScope, GuardUnit, Judge, JudgeUnavailableError, ProfileRecord
+from modules.guard.ports import GuardCheckScope, GuardCheckUnit, Judge, JudgeUnavailableError, ProfileRecord
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.profiles import NOT_FOUND, ensure_default, to_profile
 
 
-async def resolve(uow: GuardUnit, ref: ProfileRef, pack: Pack) -> ProfileRecord:
+async def resolve(uow: GuardCheckUnit, ref: ProfileRef, pack: Pack) -> ProfileRecord:
     """Kurum varsayılanı, kimlik ya da ad; başka kurumun profili bulunamaz (404)."""
     if ref.value is None:
         return await ensure_default(uow, pack)
@@ -35,7 +35,7 @@ async def resolve(uow: GuardUnit, ref: ProfileRef, pack: Pack) -> ProfileRecord:
 
 
 class ChecksService:
-    def __init__(self, scope: GuardScope, pack: Pack, judge: Judge, activity: ActivityService) -> None:
+    def __init__(self, scope: GuardCheckScope, pack: Pack, judge: Judge, activity: ActivityService) -> None:
         self._scope, self._pack, self._judge, self._activity = scope, pack, judge, activity
 
     async def _target(self, tenant_id: UUID, target: ProfileRef | Policy,

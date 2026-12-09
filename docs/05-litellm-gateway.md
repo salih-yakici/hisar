@@ -111,6 +111,90 @@ o zamana kadar yukarıdaki tablo geçerlidir.
   `timeout`'a bakar (bütçe ve izin kurumun kendi durumu). Süre `hisar_guard_judge_seconds`.
 - **İçerik loglanmaz:** `guard.unavailable` satırında kurum ve neden; metin, bağlam ve konu metni yok.
 
+### Koruma Servisi geçit akışı (KS, ADR-104)
+
+`guard-service` (`apps/guard_service`, port 8500) LiteLLM'in Generic Guardrail API'sinin çağırdığı
+`POST /beta/litellm_basic_guardrail_api` ucunu sunar (`x-api-key` = `GUARD_GATEWAY_SECRET`). Geçitteki iki ortak
+koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hisar-koruma-anlam`: istek, girdi anlamı,
+`stage: semantic`) adım 20'de bağlanır; o zamana kadar yukarıdaki tablo geçerlidir. Değerlendirme sırası:
+
+1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
+   önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı
+   `metadata` / `litellm_metadata.user_api_key_*` alanlarını LiteLLM siler (1.103.4, `/v1/chat/completions` ve
+   `/v1/completions` için canlı doğrulandı). Takımsız ya da tanınmayan takım (sistem anahtarı): geçer, sayılmaz,
+   metinsiz `guard.no_tenant` (anahtar özetinin ilk 12 karakteri) ve `hisar_guard_checks_total{outcome="no_tenant"}`.
+2. **Profil:** yalnızca imzalı koruma belirtecinden (`x-hisar-guard-token`, LiteLLM `extra_headers` ile iletir; RS256,
+   `aud = guard-service`, imzalayan `guard-agent` / `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç kurum
+   varsayılanı ve anlamsal açık demektir. İmzası tutmayan, süresi geçmiş, başka kurumun ya da başka hedefin belirteci
+   yok sayılır, metinsiz `guard.foreign_token`, kurum varsayılanı uygulanır. Belirteçteki profil silinmişse kurum
+   varsayılanı. Profil ve taban 10 sn önbellekte (`PROFILE_CACHE_S`).
+3. **Kural katmanı** her turda bütün metne (sağlamalı varlık → desen varlık → özel kalıp → özel kelime). Araç sonucu
+   iletisi `scan_documents`, çıktı `scan_output` ile. Uygulanan engelde yargıca gidilmez:
+   `BLOCKED` + `Content blocked: <ETİKET>` (varlık ya da özel kural etiketi, kelimede `word`).
+4. **Anlam katmanı:** girdide yalnızca istek kullanıcı iletisiyle bitiyorsa son ileti (ajan döngüsünün ara turları
+   yargıca gitmez); çıktıda yeni biten cümleler, önceki 300 karakter bağlamla. Uygulanan kurallarda hedef yoksa (izle
+   kipi) yargıç beklenmez, arka planda koşar ve sonucu sayılır; taban kategori zorluyorsa beklenir. Engel:
+   `Content blocked: GUARD_<KATEGORİ>` ya da `GUARD_TOPIC`.
+5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
+   gerisi "uygulansaydı" sayılır.
+6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
+   `stream_holdback_chars` olarak döner (dönen, maskelenmiş metin üzerinden; LiteLLM bekletmeyi ona uygular). Yargılanmış
+   önek uzunluğu, önekin özeti ve sayılmış bulgular Redis'te: `guard:stream:<kurum>:<anahtar özeti>:<litellm_call_id>`,
+   10 dk; metin yok. Çağrı kimliğini istemci belirleyebildiği için (`x-litellm-call-id`) anahtar kurum ve anahtar
+   özetiyle kapsanır (LiteLLM `_scoped_store_key` emsali); gelen metin yargılanmış önekle başlamıyorsa durum sıfırlanır
+   ve metin yeniden yargılanır. Sayım çağrı ve taraf başına bir kez; girdide yalnızca son iletinin bulguları.
+7. **Sayım ve log:** Etkinlik'e yalnızca işaret, engel, "uygulansaydı" ve "denetlenmedi" (gün kurumun saat diliminde).
+   Loglar `hisar.guard` (`guard.block`, `guard.no_tenant`, `guard.foreign_token`, `guard.unavailable`): kurum, profil,
+   etiket; metin, kural değeri ve konu metni yok.
+
+**Risk 4 — noktalamasız son parça:** LiteLLM son akış turunu servise "son" diye bildirmez ve son turda bekletme
+uygulamaz. Noktalama ya da satır sonu olmadan biten son parça kural katmanından geçer (bütün metne uygulanır) ama anlam
+denetimine girmeden gösterilebilir. Servis cevabın akışlı mı akışsız mı olduğunu bilmediği için aynı kural akışsız
+cevabın noktalamasız son parçası için de geçerlidir.
+
+**Araç çağrısı argümanı (TL kararı madde 14):** MASKE kuralı araç argümanını maskeler, akış ve görüşme durmaz; ENGEL
+kuralı o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
+
+- **Geçmiş asistan iletisi (istek):** argüman satır geri yazımıyla (`structured_messages`) maskelenir. Satır geri
+  yazılınca LiteLLM `texts`'i yok sayar: servis satırların içerik metinlerini de maskeler; satırın diğer alanları
+  (gelen `content: null` dahil) aynen döner. Canlı doğrulandı (2026-12-09, LiteLLM 1.103.4 + sahte model; önce sahte
+  koruma servisiyle, sonra bu servisin geçit ucuyla): modele giden istekte argüman ve kullanıcı metni maskeli, sistem
+  iletisi aynen. LiteLLM servise gösterdiği asistan satırında boş `content` alanını yazmaz; modele giden satırda da
+  yoktur (OpenAI biçiminde araç çağrılı asistan iletisinde geçerli).
+- **Cevap:** LiteLLM cevaptaki argümanı geri yazamaz (akışsız yanıtta `tool_calls` alanı yok; akışta araç parçası
+  `tool_only` olarak engel kararından önce ham iletilir, "v1 does not transform streamed tool calls"). Servis burada
+  yalnızca ENGEL kuralını uygular; MASKE agent-service'te, araca ve istemciye giden değerde uygulanır (asistan yolu
+  adım 13a, düz model yolu adım 13b). Akışta engel kararı akış sonunda gelir: istemci araç parçalarını aldıktan sonra
+  `{"error": {"message": "Content blocked: <ETİKET>"}}` çerçevesi gelir, `finish_reason` ve `[DONE]` gelmez (ölçüldü).
+  Harness araç çağrısını yalnızca akış hatasız bitince verir: araç çalışmaz, argüman kullanıcıya akmaz
+  (`tests/modules/harness/test_guard_streamed_tool_block.py`). Bugünkü içerik filtresi akıştaki araç argümanını hiç
+  denetlemiyor (ölçüldü: maskesiz, engelsiz, `finish_reason` ve `[DONE]` ile biter); yeni yapı bugünden sıkıdır.
+- **Kurallar agent-service'e:** `GET /internal/rules` (servis belirteci + çağıranın kendi anahtarıyla imzalı koruma
+  belirteci; agent-service ve runs-worker). Kurum, profil ve anlamsal anahtar belirtecin iddialarından okunur (sorgu
+  parametresi yok); silinmiş ya da kurumda görünmeyen profilde kurum varsayılanı (geçitle aynı). Yanıt etkin kural
+  kümesidir (uygulanan, gözlenen, KVKK paketi); agent-service 10 sn önbellekler ve guard `evaluate_rules`'ünü süreç içinde koşar. Kural değerleri iç
+  ağda kalır; yanıt ve önbellek log, metrik ve DBOS'a girmez. agent-service / runs-worker'a guard tablosu yetkisi
+  verilmez.
+
+**Yollar (LiteLLM 1.103.4, deneme + kaynak):**
+
+| Yol | Girdi (maske / engel) | Çıktı akışsız | Çıktı akışlı | Bugünkü içerik filtresiyle |
+|---|---|---|---|---|
+| `/v1/chat/completions` (agent-service → LiteLLM sohbet; portal, ses, gömme, `/v1`) | var | var (engel 400, maske; araç argümanında yalnızca engel) | var: cümle cümle, maske, akış ortası engel; araç argümanında akış sonu engel | eşdeğer ya da güçlü (bugün akışta çıktı maskesi ve araç argümanı denetimi yok) |
+| `/v1/completions` (LiteLLM doğrudan) | var | var (engel 400) | **yok**: koruyucu çıktı için çağrılmaz | **eşdeğer** (ölçüldü: bugünkü içerik filtresi de akışlı çıktıyı denetlemiyor) |
+| `/v1/embeddings` (LiteLLM doğrudan) | var | — | — | eşdeğer (bugün de `pre_call`) |
+| Sistem anahtarı (takımsız) | geçer | geçer | geçer | aynı (bugün kurum koruyucusu yok) |
+
+**`/v1/completions` akışı (S1, belgelenmiş sınırlama):** akışlı yanıtta çıktı koruma denetiminden geçmez; girdi ve
+akışsız çıktı denetlenir. Ölçüm (2026-12-09, LiteLLM 1.103.4, sahte model): bugünkü içerik filtresi de bu yolda akışlı
+çıktıyı maskelemiyor ve engellemiyor (desen ve yasaklı kelime aynen aktı; akışsızda 400 ile engelledi); yeni yapı
+bugünle eşdeğerdir, gerileme yok. Akışlı çıktı denetimi gereken müşteri `/v1/chat/completions` kullanır.
+
+**İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık (Dene, kaydedilmemiş taslak da); kurum
+portal-api'nin oturumdan okuyup gövdede ilettiği kimliktir, kaynak yalnızca `try` (sayılmaz). HTTP istemcisi
+`modules/guard/adapters/http_checks.py`; servise ulaşılamazsa `GuardServiceUnavailableError` (portal adım 11'de
+kendi koduna çevirir).
+
 ## Sanal anahtar yönetimi
 
 Portal bu uçları çağırır:

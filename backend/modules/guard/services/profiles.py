@@ -22,7 +22,7 @@ from modules.guard.domain.policy import (
     validated_policy,
     with_pack,
 )
-from modules.guard.ports import GuardScope, GuardUnit, ProfileNameTakenError, ProfileRecord
+from modules.guard.ports import GuardCheckUnit, GuardScope, GuardUnit, ProfileNameTakenError, ProfileRecord
 
 NOT_FOUND = ("guard_profile_not_found", 404, "Koruma profili bulunamadı")
 
@@ -53,7 +53,7 @@ def audit_detail(actor: Principal, policy: Policy) -> dict[str, object]:
             "topics": len(rules.topics), "scan_output": rules.scan_output}
 
 
-async def ensure_default(uow: GuardUnit, pack: Pack) -> ProfileRecord:
+async def ensure_default(uow: GuardCheckUnit, pack: Pack) -> ProfileRecord:
     """Kurumun varsayılan profili; yoksa paket varsayılanlarıyla izle kipinde kurulur (bugün koruması yok, uygulanan
     bir şey değişmez)."""
     found = await uow.guard_profiles.get_default()

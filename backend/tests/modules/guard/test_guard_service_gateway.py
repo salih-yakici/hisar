@@ -1,0 +1,221 @@
+"""guard-service geçit koruma ucu (KS adım 7): LiteLLM 1.103.4 Generic Guardrail API biçimiyle kimlik, takım → kurum,
+imzalı koruma belirteciyle profil seçimi, kural katmanı, geçmiş araç argümanı, cevaptaki araç argümanı (yalnızca
+ENGEL), akış turları ve sayım."""
+import asyncio
+import logging
+from uuid import uuid4
+
+from modules.guard.contract import Category, Mode, RuleAction, Rules
+from modules.guard.domain.engine import Judgement
+from modules.guard.services.floor import FloorService
+from tests.contracts.conftest import DEFAULTS
+from tests.contracts.guard.fakes import FakeJudge, fake_scope
+from tests.modules.guard.gateway_support import (
+    RULES,
+    SECRET,
+    TCKN,
+    expired_token,
+    guard_tokens,
+    litellm_body,
+    tool_call,
+    world,
+)
+from tests.modules.guard.support import PACK
+
+PATH = "/beta/litellm_basic_guardrail_api"
+KEY = {"x-api-key": SECRET}
+
+
+async def _post(w, body, headers=KEY):
+    async with w.client() as c:
+        return await c.post(PATH, json=body, headers=headers)
+
+
+async def test_gateway_key_required():
+    w = world()
+    for headers in ({}, {"x-api-key": "yanlis" * 6}):
+        r = await _post(w, litellm_body("request", ["merhaba"]), headers)
+        assert r.status_code == 401 and r.json()["error"]["code"] == "not_authenticated"
+
+
+async def test_unknown_or_missing_team_passes_uncounted(caplog):
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    caplog.set_level(logging.INFO, logger="hisar.guard")
+    for team in (None, "bilinmeyen-takim"):
+        r = await _post(w, litellm_body("request", [f"no {TCKN}"], team=team))
+        assert r.json() == {"action": "NONE"}
+    assert w.counted() == [] and [r.message for r in caplog.records].count("guard.no_tenant") == 2
+    assert TCKN not in caplog.text
+
+
+async def test_default_profile_masks_and_blocks_input():
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    r = await _post(w, litellm_body("request", [f"kimlik {TCKN}"]))
+    assert r.json() == {"action": "GUARDRAIL_INTERVENED", "texts": ["kimlik [TCKN_REDACTED]"]}
+    r = await _post(w, litellm_body("request", ["kartal geldi"]))
+    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    assert w.counted() == [("input", "custom", "GIZLI", "blocked")]                  # maske sayılmaz
+
+
+async def test_signed_token_selects_profile_and_forged_tokens_fall_back(caplog):
+    w = world()
+    await w.profile(Mode.ENFORCE, "Uygula", default=True)
+    monitor = await w.profile(Mode.MONITOR, "Izle")
+    good = await guard_tokens().for_tenant(w.acme, {"profile": str(monitor), "semantic": True})
+    r = await _post(w, litellm_body("request", [f"kimlik {TCKN}"], token=good))
+    assert r.json() == {"action": "NONE"}                                              # izle kipi: maske yok
+    caplog.set_level(logging.WARNING, logger="hisar.guard")
+    forged = [await guard_tokens("yabanci").for_tenant(w.acme, {"profile": str(monitor)}),        # imzası tutmuyor
+              await guard_tokens(audience="sandbox-service").for_tenant(w.acme, {"profile": str(monitor)}),
+              await expired_token(w.acme),
+              await guard_tokens().for_tenant(w.globex, {"profile": str(monitor)}),              # başka kurum
+              "imzasiz-baslik"]
+    for token in forged:
+        r = await _post(w, litellm_body("request", [f"kimlik {TCKN}"], token=token))
+        assert r.json()["action"] == "GUARDRAIL_INTERVENED"                           # kurum varsayılanı uygulandı
+    assert [r.message for r in caplog.records].count("guard.foreign_token") == len(forged)
+    claimless = await guard_tokens().for_tenant(w.acme)                                 # iddiasız = varsayılan
+    assert (await _post(w, litellm_body("request", [TCKN], token=claimless))).json()["action"] == "GUARDRAIL_INTERVENED"
+    deleted = await guard_tokens().for_tenant(w.acme, {"profile": str(uuid4())})        # silinmiş profil
+    assert (await _post(w, litellm_body("request", [TCKN], token=deleted))).json()["action"] == "GUARDRAIL_INTERVENED"
+
+
+async def test_history_tool_arguments_masked_via_structured_messages():
+    """Canlı deneme A'nın biçimi: sistem iletisi kapsam dışı; satır geri yazılınca LiteLLM `texts`'i yok sayar."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    rows = [{"role": "user", "content": f"kaydet {TCKN}"},
+            {"role": "assistant", "content": None, "tool_calls": [tool_call(f'{{"tckn": "{TCKN}"}}')]},
+            {"role": "tool", "tool_call_id": "call_0", "content": f"kayıt {TCKN}"},
+            {"role": "user", "content": "devam"}]
+    texts = [f"kaydet {TCKN}", f"kayıt {TCKN}", "devam"]
+    body = litellm_body("request", texts, rows=rows, tool_calls=[tool_call(f'{{"tckn": "{TCKN}"}}')])
+    out = (await _post(w, body)).json()
+    assert out["action"] == "GUARDRAIL_INTERVENED"
+    assert out["texts"] == ["kaydet [TCKN_REDACTED]", "kayıt [TCKN_REDACTED]", "devam"]
+    assert out["structured_messages"] == [
+        {"role": "user", "content": "kaydet [TCKN_REDACTED]"},
+        {"role": "assistant", "content": None, "tool_calls": [tool_call('{"tckn": "[TCKN_REDACTED]"}')]},
+        {"role": "tool", "tool_call_id": "call_0", "content": "kayıt [TCKN_REDACTED]"},
+        {"role": "user", "content": "devam"}]
+    blocked = litellm_body("request", ["devam"], rows=[{"role": "assistant", "content": None,
+                                                        "tool_calls": [tool_call('{"x": "kartal"}')]},
+                                                       {"role": "user", "content": "devam"}])
+    assert (await _post(w, blocked)).json()["action"] == "BLOCKED"
+    assert w.counted() == [("input", "custom", "GIZLI", "blocked")]                  # geçmiş: yalnızca engel
+
+
+async def test_tool_messages_scanned_only_with_scan_documents():
+    w = world()
+    rules = Rules(entities=RULES.entities, scan_documents=False)
+    await w.profile(Mode.ENFORCE, default=True, rules=rules)
+    rows = [{"role": "tool", "tool_call_id": "c", "content": TCKN}, {"role": "user", "content": TCKN}]
+    out = (await _post(w, litellm_body("request", [TCKN, TCKN], rows=rows))).json()
+    assert out["texts"] == [TCKN, "[TCKN_REDACTED]"]
+
+
+async def test_response_tool_arguments_only_blocked():
+    """Cevap tarafı: LiteLLM argümanı geri yazamaz — MASKE eşleşmesi geçer (maske agent-service'te), ENGEL engeller;
+    izle kipinde engel yok, "uygulansaydı" sayılır."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    masked = await _post(w, litellm_body("response", [], tool_calls=[tool_call(f'{{"tckn": "{TCKN}"}}')]))
+    assert masked.json() == {"action": "NONE", "stream_holdback_chars": []}
+    blocked = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"not": "kartal"}')],
+                                          call_id="call-2"))
+    assert blocked.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    monitor = await w.profile(Mode.MONITOR, "Izle")
+    token = await guard_tokens().for_tenant(w.acme, {"profile": str(monitor)})
+    watched = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"not": "kartal"}')], token=token,
+                                          call_id="call-3"))
+    assert watched.json()["action"] == "NONE"
+    assert w.counted() == [("output", "custom", "GIZLI", "blocked"), ("output", "custom", "GIZLI", "would_block")]
+
+
+async def test_stream_rounds_hold_back_mask_block_and_count_once():
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    r1 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada"]))).json()
+    assert r1 == {"action": "GUARDRAIL_INTERVENED", "texts": ["Merhaba. Numara [TCKN_REDACTED] burada"],
+                  "stream_holdback_chars": [len("Numara [TCKN_REDACTED] burada")]}
+    r2 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam."]))).json()
+    assert r2["texts"] == ["Merhaba. Numara [TCKN_REDACTED] burada. Tamam."] and r2["stream_holdback_chars"] == [0]
+    r3 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam. kartal"]))).json()
+    assert r3 == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    r4 = (await _post(w, litellm_body("response", [f"Merhaba. Numara {TCKN} burada. Tamam. kartal."]))).json()
+    assert r4["action"] == "BLOCKED"
+    assert w.counted() == [("output", "custom", "GIZLI", "blocked")]                 # N turda bir kez
+
+
+async def test_monitor_mode_does_not_wait_for_the_judge():
+    gate = asyncio.Event()
+
+    class SlowJudge(FakeJudge):
+        async def judge(self, *args, **kwargs):
+            await gate.wait()
+            return await super().judge(*args, **kwargs)
+
+    w = world(SlowJudge(Judgement(frozenset({Category.THREAT}), frozenset())))
+    await w.profile(Mode.MONITOR, default=True)
+    r = await asyncio.wait_for(_post(w, litellm_body("request", ["seni bulacağım"], stage="semantic")), 2)
+    assert r.json() == {"action": "NONE"} and w.counted() == []
+    gate.set()
+    await w.services.gateway.drain()
+    assert w.counted() == [("input", "category", "threat", "would_block")]
+
+
+async def test_semantic_stage_enforce_blocks_only_when_request_ends_with_user():
+    w = world(FakeJudge(Judgement(frozenset({Category.THREAT}), frozenset())))
+    await w.profile(Mode.ENFORCE, default=True)
+    rows = [{"role": "user", "content": "seni bulacağım"}]
+    r = await _post(w, litellm_body("request", ["seni bulacağım"], rows=rows, stage="semantic"))
+    assert r.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: GUARD_THREAT"}
+    tool_turn = rows + [{"role": "tool", "tool_call_id": "c", "content": "sonuç"}]
+    r = await _post(w, litellm_body("request", ["seni bulacağım", "sonuç"], rows=tool_turn, stage="semantic"))
+    assert r.json() == {"action": "NONE"} and len(w.judge.calls) == 1                # ara tur yargıca gitmez
+
+
+async def test_semantic_off_token_judges_only_floor_categories():
+    for floor, expected in ((None, []), (Rules(input={Category.HATE: RuleAction.BLOCK}, scan_documents=False),
+                                         [frozenset({Category.HATE})])):
+        w = world(FakeJudge())
+        await w.profile(Mode.ENFORCE, default=True)
+        if floor is not None:
+            await FloorService(fake_scope(w.store, DEFAULTS), PACK).save(w.actor(), floor, None)
+        off = await guard_tokens().for_tenant(w.acme, {"semantic": False})
+        await _post(w, litellm_body("request", ["metin"], token=off, stage="semantic"))
+        assert [c["categories"] for c in w.judge.calls] == expected                  # profilin THREAT'i sorulmaz
+
+
+async def test_cross_tenant_profile_in_token_is_not_used():
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True, tenant=w.globex)
+    acme_monitor = await w.profile(Mode.MONITOR, "Izle")
+    token = await guard_tokens().for_tenant(w.globex, {"profile": str(acme_monitor)})
+    r = await _post(w, litellm_body("request", [TCKN], team="team-globex", token=token))
+    assert r.json()["action"] == "GUARDRAIL_INTERVENED"                               # globex varsayılanı
+
+
+async def test_stream_state_resets_when_the_text_does_not_extend_the_judged_prefix():
+    """Güvenlik Y1: çağrı kimliğini istemci belirleyebilir (`x-litellm-call-id`); aynı kimlikle gelen yeni akış eski
+    durumu devralmaz (önek özeti tutmazsa sıfırlanır), yeniden yargılanır."""
+    w = world(FakeJudge())
+    await w.profile(Mode.ENFORCE, default=True, rules=Rules(output={Category.INSULT: RuleAction.BLOCK}))
+    await _post(w, litellm_body("response", ["Birinci cümle burada. "]))
+    await _post(w, litellm_body("response", ["Kısa. Uzun ikinci akış cümlesi."]))
+    assert [c["text"] for c in w.judge.calls] == ["Birinci cümle burada.", "Kısa. Uzun ikinci akış cümlesi."]
+
+
+async def test_stream_state_is_scoped_by_tenant_and_key():
+    w = world(FakeJudge())
+    rules = Rules(output={Category.INSULT: RuleAction.BLOCK})
+    await w.profile(Mode.ENFORCE, default=True, rules=rules)
+    await w.profile(Mode.ENFORCE, default=True, rules=rules, tenant=w.globex)
+    await _post(w, litellm_body("response", ["A cümlesi. "]))
+    await _post(w, litellm_body("response", ["A cümlesi. B."], team="team-globex", key_hash="hash-globex-key"))
+    await _post(w, litellm_body("response", ["A cümlesi. B."], key_hash="hash-baska-anahtar"))
+    await _post(w, litellm_body("response", ["A cümlesi. B."]))                      # aynı kurum, anahtar, çağrı
+    assert [(c["tenant"], c["text"]) for c in w.judge.calls] == [
+        (w.acme, "A cümlesi."), (w.globex, "A cümlesi. B."), (w.acme, "A cümlesi. B."), (w.acme, "B.")]

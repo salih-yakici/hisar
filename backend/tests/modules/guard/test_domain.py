@@ -17,7 +17,7 @@ from modules.guard.contract import (
     Verdict,
 )
 from modules.guard.domain.decision import count_once, countable, decide
-from modules.guard.domain.engine import Judgement, rule_pass, targets, tool_arguments_pass
+from modules.guard.domain.engine import Judgement, enforced_targets, gateway_tool_arguments_pass, rule_pass, targets
 from modules.guard.domain.floor import combine, effective, floor_semantic, storage_rules
 from modules.guard.domain.policy import (
     EMPTY_FLOOR,
@@ -118,14 +118,40 @@ def test_output_side_rules_only_with_scan_output():
     assert _decide(scanned, TCKN, side=Side.OUTPUT, floor=EMPTY_FLOOR).text == "[TCKN_REDACTED]"
 
 
-def test_tool_arguments_mask_only_without_streaming():
-    eff = effective(Policy(PROFILE, Mode.ENFORCE), EMPTY_FLOOR, semantic=True)
+def test_tool_arguments_masked_and_blocked_by_one_rule_layer():
+    """TL kararı madde 14: araç argümanında MASKE maskeler, ENGEL engeller (akışlı / akışsız ayrımı yok)."""
+    eff = effective(Policy(Rules(entities=PROFILE.entities, custom=PROFILE.custom, scan_output=True), Mode.ENFORCE),
+                    EMPTY_FLOOR, semantic=True)
     args = f'{{"tckn": "{TCKN}"}}'
-    assert tool_arguments_pass(eff, PACK, args, Side.INPUT, streaming=False).applied.text == \
-        '{"tckn": "[TCKN_REDACTED]"}'
-    streamed = tool_arguments_pass(eff, PACK, args, Side.INPUT, streaming=True)
-    assert streamed.applied.text == args and streamed.applied.findings == ()        # akışta maske yok
-    assert tool_arguments_pass(eff, PACK, '{"x": "kartal"}', Side.INPUT, streaming=True).applied.blocked is not None
+    for side in Side:
+        masked = rule_pass(eff, PACK, args, side)
+        assert masked.applied.text == '{"tckn": "[TCKN_REDACTED]"}' and masked.applied.blocked is None
+        assert rule_pass(eff, PACK, '{"x": "kartal"}', side).applied.blocked is not None
+
+
+def test_gateway_response_tool_arguments_block_only():
+    """Geçit cevabı: LiteLLM argümanı geri yazamaz — yalnızca ENGEL (metin ve bulgu maskesiz), izle kipinde
+    "uygulansaydı: engellenirdi"."""
+    rules = Rules(entities=PROFILE.entities, custom=PROFILE.custom, scan_output=True)
+    eff = effective(Policy(rules, Mode.ENFORCE), EMPTY_FLOOR, semantic=True)
+    args = f'{{"tckn": "{TCKN}"}}'
+    masked_only = gateway_tool_arguments_pass(eff, PACK, args)
+    assert masked_only.applied.text == args and masked_only.applied.findings == ()
+    blocked = gateway_tool_arguments_pass(eff, PACK, f'{{"tckn": "{TCKN}", "x": "kartal"}}')
+    assert blocked.applied.blocked is not None and blocked.applied.blocked.block_label == "word"
+    monitor = gateway_tool_arguments_pass(effective(Policy(rules, Mode.MONITOR), EMPTY_FLOOR, semantic=True), PACK,
+                                          '{"x": "kartal"}')
+    assert monitor.applied.blocked is None and monitor.observed.blocked is not None
+    result = decide(effective(Policy(rules, Mode.MONITOR), EMPTY_FLOOR, semantic=True), Side.OUTPUT, "x", monitor,
+                    None, targets(eff, Side.OUTPUT))
+    assert [f.outcome for f in result.findings] == [Outcome.WOULD_BLOCK] and result.blocked_by is None
+
+
+def test_enforced_targets_empty_in_monitor_mode_unless_floor_requires():
+    monitor = effective(Policy(PROFILE, Mode.MONITOR), EMPTY_FLOOR, semantic=True)
+    assert targets(monitor, Side.INPUT) and not enforced_targets(monitor, Side.INPUT)
+    floored = effective(Policy(PROFILE, Mode.MONITOR), FLOOR, semantic=True)
+    assert enforced_targets(floored, Side.INPUT).categories == frozenset({Category.HATE})
 
 
 def test_counted_once_per_call_and_only_last_input_message():

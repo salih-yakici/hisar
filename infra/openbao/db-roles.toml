@@ -13,3 +13,4 @@ ingest-worker = ["connections", "conversations", "knowledge", "platform", "voice
 api-bridge = ["connections", "platform"]
 voice-service = ["platform", "voice"]
 voice-worker = ["platform", "voice"]
+guard-service = ["guard", "platform"]

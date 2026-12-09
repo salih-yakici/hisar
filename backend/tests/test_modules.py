@@ -33,6 +33,7 @@ PROCESS_MODULES = {
     "apps/rag_service": {"knowledge"},
     "apps/api_bridge": {"connections"},
     "apps/litellm_admin": {"inference"},
+    "apps/guard_service": {"guard"},
     "apps/sandbox_service": {"sandbox"},
     "apps/sandbox_egress": {"sandbox"},
 }

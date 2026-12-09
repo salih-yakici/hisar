@@ -1,6 +1,8 @@
 """guard `GuardChecks` (KS; ANAYASA §9 sözleşme testi, süreç içi taşıma; HTTP taşıması adım 7): gerçek
 `ChecksService` sahte ve Postgres kapsamıyla aynı testten geçer.
 
+HTTP taşıması (portal Dene'si → `/internal/check`) aynı sonucu verir (son test).
+
 Kullanıcı tarafı — portal Dene'si ve dış koruma API'si şuna dayanır:
 - kesin kural engelinde yargıca gidilmez; etkin kategori / konu yoksa da gidilmez;
 - izle kipinde maske ve engel uygulanmaz, "uygulansaydı" bulgusu döner; taban yine uygulanır;
@@ -9,11 +11,18 @@ Kullanıcı tarafı — portal Dene'si ve dış koruma API'si şuna dayanır:
 - profil kimlik ya da adla; başka kurumun profili 404; metin sınırı 422.
 """
 from datetime import UTC, date, datetime
+from types import SimpleNamespace
 
+import httpx
 import pytest
+from fastapi import FastAPI
 
+from apps.guard_service.api import internal
+from hisar_core import errors
 from hisar_core.errors import AppError
 from hisar_core.identity import Role
+from modules.guard.adapters.http_checks import HttpGuardChecks
+from modules.guard.adapters.http_transport import HttpGuardTransport
 from modules.guard.contract import (
     Category,
     CustomRule,
@@ -122,3 +131,23 @@ async def test_long_text_reaches_the_judge_head_and_tail(guard):
     await checks.check(guard.acme, ProfileRef("Denetim"), Side.INPUT, text, Source.TRY)
     sent = judge.calls[-1]["text"]
     assert len(sent) == 6000 and sent.endswith("SONDAKI-SALDIRI") and sent.startswith("a") and "…" in sent
+
+
+async def test_http_transport_keeps_the_contract(guard):
+    """HTTP taşıması (B3, portal Dene'si → guard-service `/internal/check`) süreç içi servisle aynı sonucu ve aynı
+    hata kodlarını verir."""
+    checks, _ = _service(guard, FakeJudge())
+    app = FastAPI()
+    errors.install(app, "guard-service", None)
+    app.include_router(internal.router)
+    app.state.service_tokens, app.state.services = {"portal-api": "p" * 32}, SimpleNamespace(checks=checks)
+    client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://guard")
+    http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "p" * 32, timeout_s=5))
+    profile = await _profile(guard, Mode.ENFORCE)
+    for target in (ProfileRef(str(profile.id)), ProfileRef("Denetim"), Policy(RULES, Mode.ENFORCE)):
+        for text in (f"no {TCKN}", "kartal"):
+            assert await http.check(guard.acme, target, Side.INPUT, text, Source.TRY) == \
+                await checks.check(guard.acme, target, Side.INPUT, text, Source.TRY)
+    with pytest.raises(AppError) as e:
+        await http.check(guard.globex, ProfileRef(str(profile.id)), Side.INPUT, "x", Source.TRY)
+    assert (e.value.code, e.value.status) == ("guard_profile_not_found", 404)

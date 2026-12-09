@@ -2,7 +2,7 @@
 paketi: alt dosyalar aynı kurala tabidir; diğer modüller yalnızca `modules.guard.contract` import eder. studio
 sözleşmesini içe aktarmaz (döngü yok; bağlama bileşimde).
 """
-from modules.guard.contract.checks import GuardChecks
+from modules.guard.contract.checks import GuardChecks, GuardServiceUnavailableError
 from modules.guard.contract.masking import Masker, TenantMasking
 from modules.guard.contract.profiles import GuardProfiles, GuardTablesFor
 from modules.guard.contract.rules import (  # koruma kurallarının saf ilkeleri ve kural motoru
@@ -34,6 +34,7 @@ from modules.guard.contract.rules import (  # koruma kurallarının saf ilkeleri
     tckn_valid,
     template_regex,
 )
+from modules.guard.contract.snapshot import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, GuardRules, RuleSnapshot
 from modules.guard.contract.types import (
     Category,
     CheckResult,
@@ -53,6 +54,8 @@ from modules.guard.contract.types import (
 )
 
 __all__ = [
+    "GUARD_TOKEN_AUDIENCE",
+    "GUARD_TOKEN_SIGNERS",
     "ACTIONS",
     "CHECKS",
     "KEYWORD_BLOCK_LABEL",
@@ -75,6 +78,8 @@ __all__ = [
     "Finding",
     "FindingKind",
     "GuardChecks",
+    "GuardRules",
+    "GuardServiceUnavailableError",
     "GuardProfiles",
     "GuardTablesFor",
     "Masker",
@@ -88,6 +93,7 @@ __all__ = [
     "RuleKind",
     "RuleResult",
     "RuleSet",
+    "RuleSnapshot",
     "Rules",
     "Side",
     "Source",

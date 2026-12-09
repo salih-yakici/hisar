@@ -9,10 +9,16 @@ from uuid import UUID
 from modules.guard.contract.types import CheckResult, Policy, ProfileRef, Side, Source
 
 
+class GuardServiceUnavailableError(Exception):
+    """Koruma Servisi'ne ulaşılamadı ya da yanıtı kullanılamadı (HTTP taşıması). Bileşim kendi hata koduna çevirir
+    (portal Dene: `guard_service_unavailable`, adım 11); agent-service K3 kuralıyla sürer."""
+
+
 class GuardChecks(Protocol):
     async def check(self, tenant_id: UUID, target: ProfileRef | Policy, side: Side, text: str,
                     source: Source) -> CheckResult:
         """`target`: kayıtlı profil (kimlik / ad / kurum varsayılanı) ya da kaydedilmemiş taslak. Metin saklanmaz,
         loglanmaz; `Source.TRY` Etkinlik'e sayılmaz. Bilinmeyen ya da başka kurumun profili 404
-        (`guard_profile_not_found`); metin sınırı 422 (`guard_text_too_long`)."""
+        (`guard_profile_not_found`); metin sınırı 422 (`guard_text_too_long`); HTTP taşımasında servise
+        ulaşılamazsa `GuardServiceUnavailableError`."""
         ...

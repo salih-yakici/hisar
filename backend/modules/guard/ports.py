@@ -111,23 +111,45 @@ class GuardModelChanges(Protocol):
     async def record(self, judge_model: str | None, changed_by: str) -> ModelChange: ...
 
 
-class GuardUnit(Protocol):
-    """Kiracı bağlamlı tek işlem: guard tabloları + studio'nun dar okuması + denetim kaydı (platform) + kısıtlar.
-    Bileşim sağlar (portal-api / ops-api `PgTenantScope`)."""
+class GuardCheckUnit(Protocol):
+    """Denetimin kiracı işlemi: guard tabloları + kısıtlar. guard-service'in kendi bileşimi bunu sağlar (studio ve
+    denetim kaydına yetkisi yok)."""
     @property
     def guard_profiles(self) -> GuardProfileRepository: ...
     @property
     def guard_floor(self) -> GuardFloorRepository: ...
     @property
     def guard_activity(self) -> GuardActivityRepository: ...
+    async def effective_limits(self) -> Mapping[Limit, int]: ...
+
+
+class GuardUnit(GuardCheckUnit, Protocol):
+    """Yönetimin kiracı işlemi: denetim birimi + studio'nun dar okuması + denetim kaydı (platform). Bileşim sağlar
+    (portal-api / ops-api `PgTenantScope`)."""
     @property
     def guard_references(self) -> GuardProfileReferences: ...
     @property
     def audit(self) -> AuditLog: ...
-    async def effective_limits(self) -> Mapping[Limit, int]: ...
 
 
 GuardScope = Callable[[UUID], AbstractAsyncContextManager[GuardUnit]]
+GuardCheckScope = Callable[[UUID], AbstractAsyncContextManager[GuardCheckUnit]]
+
+
+@dataclass(frozen=True)
+class StreamState:
+    """Akışlı cevabın denetim durumu (çağrı başına): yargılanmış önek uzunluğu ve önekin özeti (seçenek dizini başına),
+    sayılmış (tür, etiket, sonuç) kümesi. Metin yok. Gelen metin aynı önekle başlamıyorsa durum geçersizdir."""
+    judged: Mapping[int, int]
+    seen: frozenset[tuple[str, str, str]]
+    digests: Mapping[int, str]
+
+
+class StreamStates(Protocol):
+    """Akış durumu deposu (Redis, `guard:stream:<kurum>:<anahtar özeti>:<litellm_call_id>`, 10 dk ömür). Çağrı
+    kimliğini istemci belirleyebilir (`x-litellm-call-id`): anahtar kurum ve anahtar özetiyle kapsanır."""
+    async def get(self, call_id: str) -> StreamState | None: ...
+    async def put(self, call_id: str, state: StreamState) -> None: ...
 
 
 class JudgeUnavailableError(Exception):

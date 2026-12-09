@@ -11,7 +11,7 @@ from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.permissions import Perm
 from modules.guard.contract import Finding, Outcome, Source
-from modules.guard.ports import ActivityCount, ActivityKey, GuardScope
+from modules.guard.ports import ActivityCount, ActivityKey, GuardCheckScope
 from modules.platform.contract import TenantTimezones
 
 ACTIVITY_DAYS = (7, 30)
@@ -19,7 +19,7 @@ COUNTED = frozenset({Outcome.FLAGGED, Outcome.BLOCKED, Outcome.WOULD_MASK, Outco
 
 
 class ActivityService:
-    def __init__(self, scope: GuardScope, timezones: TenantTimezones,
+    def __init__(self, scope: GuardCheckScope, timezones: TenantTimezones,
                  clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
         self._scope, self._timezones, self._clock = scope, timezones, clock
 

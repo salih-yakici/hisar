@@ -1,14 +1,17 @@
 """Kural ve anlam katmanlarının girdisi (KS › Geçit akışı 3–4): kural katmanı uygulanan ve gözlenen kurallarla
 ayrı koşar (izle kipinde "uygulansaydı"); yargıca yalnızca o taraf için etkin kategori ya da konu varsa gidilir.
 
-Araç çağrısı argümanı: akışsız yanıtta kural katmanı tam uygulanır; akışta LiteLLM argümanı dönüştürmez, akış sonunda
-yalnızca engel incelemesi yapar (`unified_guardrail.py`). Bugünkü içerik filtresi de akışta argümanı maskelemiyor.
+Araç çağrısı argümanı (TL kararı madde 14): MASKE maskeler, ENGEL engeller; akışlı / akışsız ayrımı yok (tek kural
+katmanı, `rule_pass`). Geçitte istekteki geçmiş argüman böyle maskelenir (`structured_messages`). Geçidin cevap
+tarafında LiteLLM argümanı geri yazamaz (akışta `tool_only` parçası ham iletilir, akışsız yanıtta `tool_calls`
+alanı yok): servis orada yalnızca ENGEL kuralını uygular (`gateway_tool_arguments_pass`), maske
+agent-service'te (adım 13a / 13b).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from modules.guard.contract import Category, Pack, RuleAction, RuleResult, Side, Topic, evaluate_rules
+from modules.guard.contract import Category, Pack, RuleAction, RuleResult, Rules, Side, Topic, evaluate_rules
 from modules.guard.domain.floor import Effective
 
 
@@ -42,18 +45,27 @@ def rule_pass(effective: Effective, pack: Pack, text: str, side: Side) -> RulePa
     return RulePass(applied, observed)
 
 
-def tool_arguments_pass(effective: Effective, pack: Pack, text: str, side: Side, *, streaming: bool) -> RulePass:
-    """Araç argümanı: akışta yalnızca engel (maske yok, metin aynen); akışsız tam kural katmanı."""
-    full = rule_pass(effective, pack, text, side)
-    if not streaming:
-        return full
+def gateway_tool_arguments_pass(effective: Effective, pack: Pack, text: str) -> RulePass:
+    """Geçit cevabındaki araç argümanı: yalnızca ENGEL kuralı (metin aynen, maske bulgusu yok). MASKE kuralını
+    agent-service araca / istemciye giden değerde uygular; burada maskelenmiş metin LiteLLM'de yine ham kalırdı."""
+    full = rule_pass(effective, pack, text, Side.OUTPUT)
 
     def block_only(r: RuleResult) -> RuleResult:
         return RuleResult(text, r.blocked, (r.blocked,) if r.blocked else ())
     return RulePass(block_only(full.applied), block_only(full.observed))
 
 
-def targets(effective: Effective, side: Side) -> Targets:
-    rules = effective.observed
+def _targets(rules: Rules, side: Side) -> Targets:
     return Targets(frozenset(c for c, a in rules.categories(side).items() if a != RuleAction.OFF),
                    tuple(t for t in rules.topics if side in t.sides and t.action != RuleAction.OFF))
+
+
+def targets(effective: Effective, side: Side) -> Targets:
+    """Yargıca sorulacaklar (gözlenen kurallar: izle kipinde de sayılsın)."""
+    return _targets(effective.observed, side)
+
+
+def enforced_targets(effective: Effective, side: Side) -> Targets:
+    """Uygulanan kurallardaki hedefler: boşsa yargıcı beklemek gerekmez (izle kipinde arka planda koşar; taban
+    zorluyorsa beklenir)."""
+    return _targets(effective.applied, side)
