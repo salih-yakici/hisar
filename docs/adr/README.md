@@ -5477,3 +5477,28 @@ TL'ce kabul edilemez bulunursa, kural katmanı geçide geri alınabilir (`custom
 
 **Ek 1 — kural kapsamı.** `backend/tests/test_modules.py` modül kümesine `guard`; `PROCESS_MODULES`'e
 `apps/guard_service: {guard}`, `apps/portal_api` ve `apps/ops_api` kümelerine `guard` (KS adım 2).
+
+**Ek 2 — araç argümanı ve yama izni (KS, 2026-12-09; kayıt `docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` madde
+13–17).**
+- Madde 13 ("Engelle (Önerilen)"): akışsız cevaptaki araç argümanında maske eşleşmesinin engele dönmesi; madde 14 ile
+  yerini aldı.
+- Madde 14 (TL: "Bunu anlamadım, bu bilgiyi maskeleyip geçecek akış ve servis durmaması lazım"): model cevabındaki
+  araç çağrısı argümanında maskelenecek veri maskelenir, akış ve görüşme sürer (akışlı ve akışsız). LiteLLM 1.103.4
+  Generic Guardrail API cevaptaki araç argümanını dönüştürmediği için (akış: "v1 does not transform streamed tool
+  calls"; akışsız: yanıtta `tool_calls` yok) maske agent-service'te guard kural motoruyla (`evaluate_rules`) yapılır:
+  - istekteki geçmiş asistan mesajı argümanı geçitte `structured_messages` geri yazımıyla (canlıda doğrulandı; servis
+    satır içeriklerini de maskeler);
+  - asistan yolunda kendi `AgentMiddleware`'imizin `awrap_tool_call` kancası, araç çalışmadan hemen önce (§6.1 Ç1;
+    LangChain `PIIMiddleware` 1.4.4'te araç argümanını araç çalışmadan önce maskelemediği için kullanılmaz). Kural
+    alınamazsa (guard-service erişilemez) araç maskesiz çalışır, "denetlenmedi" ve uyarı (madde 7, K3);
+  - düz model yolunda (`ChatService._passthrough`, `adapters/litellm.py` akış aktarımı) araç argümanı bekletilip
+    maskelenir; metin parçaları beklemez.
+- Madde 15 (K4, "İzin veriyorum (Önerilen)"): düz model yolu §1.1 madde 2 yamasıdır, TL yazılı izniyle girer. İzin
+  kaydı `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`, ANAYASA §15.36, kod işareti `YAMA(TL izni:
+  docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md)`; kapsam yalnızca bu yol, yeni kullanım yasak. Kaldırma
+  koşulu: LiteLLM cevapta araç argümanı dönüştürmeyi desteklediğinde geçit yoluna taşınır; tarih en geç 2027-03-31
+  (madde 17).
+- Madde 16 (K5) ve 17 (teyit, "Onaylı, devam (Önerilen)"): araç argümanında ENGEL kuralı eşleşirse o cevabın yerine
+  koruma iletisi gösterilir (`content_blocked`), araç çalışmaz; görüşme ve servis sürer, sonraki mesaj normal işlenir.
+- `/v1/completions` akışı (madde 11 / S1): ölçüm sonucu **eşdeğer** — bugünkü içerik filtresi de bu yolda akışlı
+  çıktıyı denetlemiyordu (adım 7 denemesi); docs/05'e adım 7 belgesiyle girer.

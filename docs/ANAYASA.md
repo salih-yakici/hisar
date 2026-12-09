@@ -1129,6 +1129,13 @@ değer), satır numarasından bağımsız; öğe kurulamayan kurallarda (dosya b
     koşulu:** sunucu SON'lu sürümle güncellendikten sonraki ilk plan eşlemeyi ve testini siler (`docs/planlar/SON.md`
     › İleride).
 
+36. **KS düz model geçişinde araç argümanı maskesi** (TL yazılı izinli yama, §1.1; izin kaydı
+    `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`; ADR-104 eki): yalnızca agent-service düz model geçişinde
+    (`ChatService._passthrough`, `modules/harness/adapters/litellm.py` akış aktarımı) model cevabındaki araç çağrısı
+    argümanı bekletilir ve guard kural motoruyla maskelenir; kodda `YAMA(TL izni: …)` işareti. Yeni kullanım yasak.
+    **Kaldırma koşulu:** LiteLLM Generic Guardrail API cevapta araç argümanı dönüştürmeyi desteklediğinde geçit yoluna
+    taşınır; **en geç 2027-03-31** (TL, kayıt madde 17), kalkmamışsa TL yeniden karar verir.
+
 Modül taşınırken taban listesindeki dosya yolunun değişmesi yeniden adlandırmadır, satır eklemek sayılmaz (§1.1
 madde 5).
 
