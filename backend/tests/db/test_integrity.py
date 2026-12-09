@@ -13,6 +13,7 @@ from hisar_core.limits import load_defaults
 from modules.connections.adapters.pg_tables import PgConnectionsTables
 from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.evaluation.adapters.pg_evals import PgEvalStore
+from modules.guard.adapters.pg_tables import PgGuardTables
 from modules.harness.adapters.pg_tables import PgHarnessTables
 from modules.knowledge.adapters.pg_tables import PgKnowledgeTables
 from modules.platform.adapters.pg_approvals import PgApprovals
@@ -25,7 +26,8 @@ from modules.studio.adapters.pg_tables import PgStudioTables
 def integrity(app_engine):
     sessions = async_sessionmaker(app_engine, expire_on_commit=False)
     scope = PgTenantScope(sessions, load_defaults(get_settings().limits_file), audit=PgAuditLog, approvals=PgApprovals,
-                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables, evals=PgEvalStore)
+                          idempotency=PgIdempotency, harness=PgHarnessTables, knowledge=PgKnowledgeTables, connections=PgConnectionsTables, studio=PgStudioTables, conversations=PgConversationsTables, evals=PgEvalStore,
+                          guard=PgGuardTables)
     return DanglingReferences(None, scope), sessions
 
 

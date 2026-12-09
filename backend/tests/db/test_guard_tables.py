@@ -18,7 +18,7 @@ from modules.guard.adapters.pg_floors import PgFloorRepository
 from modules.guard.adapters.pg_profiles import PgProfileRepository
 from modules.guard.adapters.pg_settings import PgModelChanges
 from modules.guard.ports import ActivityKey, ProfileNameTakenError
-from tests.fixtures.db import _alembic, _url
+from tests.fixtures.db import _alembic, _seed_guard, _url
 
 DAY = date(2026, 12, 9)
 GUARD_TENANT_TABLES = ("guard_profiles", "guard_floors", "guard_activity")
@@ -208,3 +208,5 @@ async def test_migration_copies_tenant_guardrails_and_round_trips(migrated, owne
             await conn.execute(text("DELETE FROM tenants WHERE id = :i"), {"i": empty})
             await conn.execute(text("DELETE FROM guard_profiles WHERE tenant_id = ANY(:i)"),
                                {"i": [t["tenant"] for t in tenants.values()]})
+        for seeded in tenants.values():                   # göç turu paylaşılan guard tohumunu düşürdü (test_rls)
+            await _seed_guard(async_sessionmaker(superuser_engine), seeded["tenant"])
