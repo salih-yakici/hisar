@@ -64,6 +64,19 @@ async def test_relay_passes_real_stream_byte_for_byte():
     assert b"".join(await _collect(await _relay_checked(r))) == b"".join(parts)
 
 
+async def test_relay_passes_tool_call_stream_byte_for_byte():
+    """Düz model akışında araç çağrısı parçaları ham ve parça parça, baytı değişmeden geçer (KS sürüm 7: araç argümanı
+    maskelenmez; ENGEL geçitte, akış sonu çerçevesiyle)."""
+    call = {"index": 0, "id": "c1", "type": "function", "function": {"name": "kayit", "arguments": ""}}
+    events = [{"choices": [{"index": 0, "delta": {"tool_calls": [call]}}]},
+              {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": '{"t": "1'}}]}}]},
+              {"choices": [{"index": 0, "delta": {"tool_calls": [{"index": 0, "function": {"arguments": '0"}'}}]}}]},
+              {"choices": [{"index": 0, "delta": {}, "finish_reason": "tool_calls"}]}]
+    parts = [b"data: " + json.dumps(e).encode() + b"\n\n" for e in events] + [b"data: [DONE]\n\n"]
+    r = httpx.Response(200, stream=_Stream(parts))
+    assert b"".join(await _collect(await _relay_checked(r))) == b"".join(parts)
+
+
 @pytest.mark.parametrize("label", ["GUARD_TEHDIT", "GUARD_NEFRET_AYRIMCILIK"])
 async def test_semantic_guard_end_of_stream_block_is_content_blocked(label):
     """AK: anlamsal koruyucu cevabı akış sonunda engeller — metin aktıktan sonra LiteLLM'in hata çerçevesi (ölçüldü,

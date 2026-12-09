@@ -155,8 +155,7 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
                        stores=getattr(state.checkpointers, "store", None),   # görev belleği (OT O4), bellek (AM5)
                        members=PgMemberCheck(state.sessions),                # AM5: silinen üye belleğe yazamaz
                        browser=build_browser(s, getattr(state, "sandbox", None)),
-                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions),
-                       guard_rules=getattr(state, "guard_rules", None))      # araç argümanı koruması (KS 13a)
+                       wait_phrases=wait_phrases(state), zones=PgTenantTimezones(state.sessions))
 
 
 def build_harness_agent(http: httpx.AsyncClient, key: str, model_name: str, tools: list[dict[str, Any]],
@@ -279,14 +278,12 @@ def get_model_catalog() -> ModelCatalog:
 
 
 def get_chat_service(
-    request: Request,
     models: ModelGateway = Depends(get_model_gateway),
     limits: TenantLimits = Depends(get_tenant_limits),
     runner: AgentRunner = Depends(get_agent_runner),
     models_toml: ModelCatalog = Depends(get_model_catalog),
 ) -> ChatService:
-    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model,
-                          guard_rules=getattr(request.app.state, "guard_rules", None))   # KS 13b
+    service = ChatService(models, limits, models_toml.context_of, models_toml.inactive_model)
     service.register_prefix(ASSISTANT_PREFIX, runner.handle)
     service.register_prefix(AGENT_PREFIX, runner.handle)              # kurulu ajan (MP adım 4)
     return service

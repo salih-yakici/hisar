@@ -2179,15 +2179,13 @@ Uygulama kuralları:
 - Düz model adı (`hisar-qwen4-35b-a3b` gibi, `GET /playground/models`; rol adı değil) LiteLLM'e aynen geçirilir. Kurum
   takımı yalnızca müşteriye açık modelleri çağırabilir; müşteriye açık olmayan (`customer = false`) modeller kapalıdır; `stream: true`
   ise SSE akışı aynen aktarılır. İstek/yanıt içeriği loglanmaz.
-- Araç çağrısı argümanı (KS): istekte araç (`tools`) tanımlıysa cevaptaki `tool_calls[*].function.arguments` kurumun
-  varsayılan koruma profiliyle maskelenir (yalnızca çıktı taraması açıksa; kurallar alınamazsa denetimsiz geçer, K3).
-  Akışta bir cevabın (`choices[].index`) araç çağrısı parçaları argüman tamamlanınca o cevabın bütün çağrılarıyla tek
-  `delta.tool_calls` olayında gelir (çağrı `index`'leri korunur); metin parçaları beklemez. Engel kuralında akışsız
-  yanıt `content_blocked` 400; akışta, geçidin metin engelindekiyle aynı akış ortası çerçeve gelir ve akış biter
-  (`[DONE]` yok): `data: {"error": {"message": "Content blocked: <ETİKET>", "type": "None", "param": "None", "code": "400"}}`.
-  İstemci engeli `message` önekinden tanır. Araçsız istekte akış değişmez.
-- Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir (araç argümanı
-  korumasının kapsamı; yerine `tools` / `tool_choice` kullanın). Araç türü yalnızca `function`.
+- Araç çağrısı argümanı (KS): koruma kuralları araç çağrısı argümanını maskelemez; argümana yalnızca engel kuralları
+  geçitte uygulanır. Engel kuralı eşleşirse akışsızda 400 `content_blocked`; akışta araç parçaları ham ve parça parça
+  gelir, engel akış sonunda `data: {"error": {"message": "Content blocked: <ETİKET>", "type": "None", "param": "None",
+  "code": "400"}}` çerçevesiyle gelir ve akış biter (`[DONE]` yok). Sınırlama (S2): akışlı + araçlı kullanımda engele
+  takılan argüman istemciye ulaşmış olur; istemci engeli `message` önekinden tanıyıp çağrıyı çalıştırmamalıdır.
+- Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir: geçidin araç
+  argümanı engelini atlatırdı (KS); yerine `tools` / `tool_choice` kullanın. Araç türü yalnızca `function`.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.
@@ -2600,6 +2598,7 @@ kuralındadır (eşanlamlı dönüş yok).
 | SON sürümü | tını `kadin` / `erkek` | `female` / `male` | `GET /v1/audio/voices` `voices[].gender` | yanıtta hemen |
 | SON sürümü | ses etiketi `cagri_merkezi` / `duyuru` / `anlatim` | `call_center` / `announcement` / `narration` | `GET /v1/audio/voices` `voices[].tags` | yanıtta hemen |
 | Q4 sürümü | `hisar-qwen3.8-27b` açık (geçide gider) | `model_disabled` 503 (beklemede, deneme süresince); yeni açık model `hisar-qwen4-35b-a3b` | agent-service `POST /v1/chat/completions` düz model adı (akışlı ve akışsız), portal sohbetinin düz model çağrısı; geçidin doğrudan uçları (`/v1/completions`: LiteLLM'in 401'i; `/v1/models` listesinde yok) | yanıtta hemen; eşanlamlı yok, eski ad yeni modeli göstermez (ADR-099 ek 1); istemci `hisar-qwen4-35b-a3b`'ye geçer |
+| 2026-12-09 | `functions` / `function_call` (eski OpenAI araç alanları) LiteLLM'e geçiyordu | 422 `validation_error`; yerine `tools` / `tool_choice` | `POST /v1/chat/completions` (düz model adı) | yok — güvenlik (ENGEL atlatılıyordu, KS); TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` |
 
 DZ6 (SON) notları: tarih "SON sürümü", sunucunun SON'lu sürümle güncellendiği bakım penceresidir (değer göçleri o
 pencerede koşar). Duygu, tını ve ses etiketi dış istekte alınmaz, yalnızca yanıtta döner: etkilenen istemci yanıtı

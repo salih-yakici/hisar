@@ -83,3 +83,44 @@ async def test_agent_does_not_run_the_tool_when_the_stream_is_blocked():
         async for _ in agent.astream({"messages": [HumanMessage("kaydet")]}, stream_mode="messages"):
             pass
     assert e.value.code == "content_blocked" and ran == []
+
+
+def _answer(text: str) -> list[bytes]:
+    return [_event({**_BASE, "choices": [{"index": 0, "delta": {"content": text}}]}),
+            _event({**_BASE, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}), b"data: [DONE]\n\n"]
+
+
+async def test_next_message_on_the_same_thread_is_processed_after_the_block():
+    """K5 (teslim notu 4, ks-tasarim-7): engellenen model çağrısı durumda yanıtsız `tool_calls` bırakmaz; aynı thread /
+    checkpoint'te sonraki ileti normal işlenir (OpenAI uyumlu model yanıtsız araç çağrısını reddederdi)."""
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    scripts, bodies = [MEASURED, _answer("Merhaba, buyurun.")], []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.read())
+        bodies.append(body)
+        answered = {m.get("tool_call_id") for m in body["messages"] if m["role"] == "tool"}
+        if any(c["id"] not in answered for m in body["messages"] for c in m.get("tool_calls") or []):
+            return httpx.Response(400, json={"error": {"message": "tool_call_id'li ileti gerekli"}})
+        return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=_Stream(scripts.pop(0)))
+    client = httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://litellm")
+    model = GatewayChatModel(gateway=LiteLLMGateway(client), caller=CallerKey("sk-test", uuid4(), None),
+                             model_name="fake")
+
+    @tool
+    def kayit(tckn: str) -> str:
+        """Kayıt aracı (sahte)."""
+        return "tamam"
+
+    agent = create_agent(model, tools=[kayit], checkpointer=InMemorySaver())
+    config = {"configurable": {"thread_id": "t1"}}
+    with pytest.raises(AppError) as e:
+        async for _ in agent.astream({"messages": [HumanMessage("kaydet")]}, config=config, stream_mode="messages"):
+            pass
+    assert e.value.code == "content_blocked"
+    async for _ in agent.astream({"messages": [HumanMessage("merhaba")]}, config=config, stream_mode="messages"):
+        pass
+    final = (await agent.aget_state(config)).values["messages"][-1]
+    assert final.content == "Merhaba, buyurun." and len(bodies) == 2
+    assert [m["role"] for m in bodies[1]["messages"]] == ["user", "user"]

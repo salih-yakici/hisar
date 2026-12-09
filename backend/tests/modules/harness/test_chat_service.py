@@ -180,3 +180,13 @@ async def test_internal_inactive_and_unknown_names_take_todays_path(inactive_cha
     """`customer = false` kapalı / emekli model ve bilinmeyen ad geçide gider (iç modelin varlığı açığa çıkmaz)."""
     await inactive_chat.run(CALLER, {"model": name, "messages": [], "stream": stream})
     assert [(kind, body["model"]) for kind, _, body in models.calls] == [("stream" if stream else "complete", name)]
+
+
+@pytest.mark.parametrize("stream", [False, True])
+@pytest.mark.parametrize("legacy", [{"functions": [{"name": "kayit", "parameters": {}}]}, {"function_call": "auto"}])
+async def test_legacy_functions_fields_are_rejected_before_the_model(chat, models, legacy, stream):
+    """Eski OpenAI araç alanları (`functions` / `function_call`) geçidin araç argümanı denetimini (ENGEL) atlatırdı
+    (KS, TL kararı docs/denetim/2026-12-09-tl-karar-KS-functions.md): modele gitmeden 422; yerine `tools`."""
+    with pytest.raises(AppError) as e:
+        await chat.run(CALLER, {"model": "strong", "stream": stream, "messages": []} | legacy)
+    assert (e.value.code, e.value.status) == ("validation_error", 422) and models.calls == []

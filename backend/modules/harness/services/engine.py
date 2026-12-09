@@ -13,7 +13,6 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 from hisar_core.limits import Limit
-from modules.guard.contract import GuardRules
 from modules.harness.domain.agent import AgentResult
 from modules.harness.domain.assistant import AssistantDefinition
 from modules.harness.domain.attachments import Attachment
@@ -57,11 +56,10 @@ class AgentEngine:
                  calculator: Calculator | None,
                  autonomy: TaskAutonomy | None = None, stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None,
                  members: Callable[[Any, str], Awaitable[bool]] | None = None,
-                 wait_phrases: WaitPhraseSource | None = None, guard_rules: GuardRules | None = None) -> None:
+                 wait_phrases: WaitPhraseSource | None = None) -> None:
         """`autonomy`: görevin onaysız yazmaları (OT O3; yoksa kademe 3'te de her yazma onaya düşer). `stores`:
         kiracı → LangGraph store (görev belleği, OT O4; yoksa bellek araçları verilmez). `wait_phrases`: kurumun
-        bekleme ifadeleri (göç 0096); akışlı koşuda araç başlarken durum satırı ve ara cümle (yoksa olay yok).
-        `guard_rules`: koruma profilinin etkin kuralları (KS; araç argümanı maskesi, yoksa katman yok)."""
+        bekleme ifadeleri (göç 0096); akışlı koşuda araç başlarken durum satırı ve ara cümle (yoksa olay yok)."""
         self._models, self._limits, self._library, self._pending = models, limits, library, pending
         self._checkpoints, self._clock = checkpoints, clock
         self._model_name, self._model_context = model_name, model_context
@@ -72,8 +70,7 @@ class AgentEngine:
             resolver=resolver, store=store, harness=harness, router=self._router,
             wait_phrases=wait_phrases, pending=pending, mcp_directory=mcp_directory, autonomy=autonomy)
         self._graph = RunGraph(models=models, limits=limits, setup=setup, resolver=resolver, model_name=model_name,
-                               model_fallback=model_fallback, run=self.run, model_sampling=model_sampling,
-                               guard_rules=guard_rules)
+                               model_fallback=model_fallback, run=self.run, model_sampling=model_sampling)
 
     async def run(self, ctx: RunContext, assistant: AssistantDefinition, messages: list[dict[str, Any]],
                   collections: tuple[uuid.UUID, ...], max_tokens: int | None, *, sink: Sink | None = None,

@@ -10,7 +10,6 @@ from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import WORKFLOW_CLASSES
 from apps.agent_service.wiring.infra import (
     build_file_store,
-    build_guard_rules,
     build_guard_tokens,
     build_marketplace_source,
     build_sandbox,
@@ -63,7 +62,6 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                 transport=transport,
             ) as client:
                 app.state.http = client
-                app.state.guard_rules = build_guard_rules(settings, client, app.state.guard_tokens)   # KS 13a
                 # sandbox-service: komutlar uzun sürebilir; ayrı istemci (zaman aşımı istek başına)
                 async with httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s) as sandbox_client:
                     app.state.sandbox = build_sandbox(settings, sandbox_client)

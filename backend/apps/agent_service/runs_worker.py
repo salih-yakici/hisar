@@ -18,7 +18,6 @@ from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import WORKFLOW_CLASSES, build_runner
 from apps.agent_service.wiring.infra import (
     build_file_store,
-    build_guard_rules,
     build_guard_tokens,
     build_marketplace_source,
     build_run_service,
@@ -71,7 +70,6 @@ async def main() -> None:
     state.sandbox_http = httpx.AsyncClient(timeout=settings.sandbox_http_timeout_s)
     state.sandbox = build_sandbox(settings, state.sandbox_http, "sandbox-runs")
     state.guard_tokens = build_guard_tokens("runs-worker")                     # KS; kasa yoksa None
-    state.guard_rules = build_guard_rules(settings, state.http, state.guard_tokens)   # KS 13a; yoksa None
     build_scaling(state, settings)
     state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)   # webhook işleri kayıtla aynı transaction'da
     # İş akışı örnekleri launch'tan önce (ADR-096): koşu başına çalıştırıcı; harness olay tüketicileri

@@ -2,7 +2,6 @@
 dosyaları, taslak rolleri, pazaryeri kaynağı, arka plan koşusu ve bekleme ifadeleri önbelleği. Süreçler (`main`,
 `runs_worker`) açılışta çağırır; istek sağlayıcıları `dependencies.py`'de, webhook-worker'ın teslimcisi
 `webhooks.py`'de."""
-import logging
 from collections.abc import Callable
 from types import SimpleNamespace
 
@@ -11,14 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.datastructures import State
 
 from apps.agent_service.config import AgentSettings
-from hisar_core.config import relaxed_env
 from hisar_core.crypto import make_crypto, make_signer
 from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
-from modules.guard.adapters.http_rules import HttpGuardRules
-from modules.guard.adapters.http_transport import HttpGuardTransport
 from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
@@ -46,7 +42,6 @@ from modules.sandbox.contract import JOB_TOKEN_AUDIENCE
 from modules.studio.adapters.cached_wait_phrases import CachedWaitPhrases
 from modules.studio.adapters.pg_wait_phrases import PgTenantWaitPhrases
 
-log = logging.getLogger("hisar.agent")
 AppState = State | SimpleNamespace     # agent-service `app.state`; runs-worker'da SimpleNamespace
 
 
@@ -82,24 +77,6 @@ def build_guard_tokens(process: str) -> JobTokens | None:
     key = GUARD_TOKEN_SIGNERS[process]
     signer = make_signer(key)
     return JobTokens(signer.sign_jwt, key, GUARD_TOKEN_AUDIENCE) if signer is not None else None
-
-
-def build_guard_rules(settings: AgentSettings, client: httpx.AsyncClient,
-                      tokens: JobTokens | None) -> HttpGuardRules | None:
-    """Araç argümanı maskesinin kuralları (KS 13a): guard-service iç ucu, sürecin servis ve koruma belirteciyle
-    (B3 HTTP; guard tablosu yetkisi yok). Sessiz maskesizlik yok: sunucu ortamında adres, belirteç ya da kasa eksikse
-    süreç açılmaz (guard-service emsali); yerel / testte katman kurulmaz, açılışta bir kez uyarı."""
-    url, token = settings.guard_service_url, settings.guard_service_token
-    if not (url and token and tokens is not None):
-        missing = [name for name, ok in (("GUARD_SERVICE_URL", url), ("GUARD_SERVICE_TOKEN", token),
-                                         ("kasa (koruma imza anahtarı)", tokens is not None)) if not ok]
-        if not relaxed_env():
-            raise RuntimeError(f"{' / '.join(missing)} tanımlı değil: araç argümanı koruması kurulamıyor (KS)")
-        log.warning("guard.rules_not_configured", extra={"missing": missing})
-        return None
-    transport = HttpGuardTransport(client, url, token,
-                                   timeout_s=settings.guard_rules_timeout_s)
-    return HttpGuardRules(transport, tokens.for_tenant)
 
 
 def build_browser(settings: AgentSettings, sandbox: object) -> HttpBrowserMcp | None:

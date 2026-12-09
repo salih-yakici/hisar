@@ -23,7 +23,6 @@ from hisar_core import metrics
 from hisar_core.errors import AppError
 from hisar_core.limits import Limit
 from hisar_core.log import request_id_var
-from modules.guard.contract import GuardRules
 from modules.harness.contract import RunOutcome
 from modules.harness.domain.agent import AgentResult, conversation
 from modules.harness.domain.assistant import ASSISTANT_PREFIX, AssistantDefinition, agent_id
@@ -143,8 +142,7 @@ class AgentRunner:
                  assistant_models: frozenset[str] | None = None, autonomy: TaskAutonomy | None = None,
                  stores: Callable[[uuid.UUID], Awaitable[Any]] | None = None, members: Any = None,
                  browser: BrowserMcp | None = None, user_tokens: UserTokens | None = None,
-                 wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None,
-                 guard_rules: GuardRules | None = None) -> None:
+                 wait_phrases: WaitPhraseSource | None = None, zones: TenantTimezones | None = None) -> None:
         """`model_context`: rol → modelin bağlamı (token, models.toml `context`; ADR-032 bağlam bütçesi) — zorunlu:
         sessiz bir varsayılan bütçeyi küçültür (arka plan koşusunda 16384 hatası). `model_name`: asistan tanımındaki
         rol (strong, medium) → LiteLLM'deki model adı (models.toml, §7.5). `model_sampling`: rol → modelin örnekleme
@@ -179,8 +177,7 @@ class AgentRunner:
             resolver=self._resolver, setup=setup, mcp_directory=mcp_directory, mcp_tools=mcp_tools, pending=pending,
             checkpoints=checkpoints, harness=harness, clock=self._clock, model_name=model_name,
             model_fallback=model_fallback, model_sampling=model_sampling, calculator=calculator, autonomy=autonomy,
-            stores=stores, members=members, model_context=model_context, wait_phrases=wait_phrases,
-            guard_rules=guard_rules)     # araç argümanı koruması (KS); yoksa katman yok
+            stores=stores, members=members, model_context=model_context, wait_phrases=wait_phrases)
 
     async def handle(self, caller: CallerKey, body: dict[str, Any], *, run_id: uuid.UUID | None = None,
                      inline_files: dict[str, bytes] | None = None, protocol: str = "openai", durable: bool = False,

@@ -25,7 +25,6 @@ from modules.harness.contract import (
     WebhookSettings,
 )
 from modules.harness.domain.caller import CallerKey
-from modules.harness.domain.guard_args import ToolArgsGuard
 from modules.harness.domain.run import Claimed, Run
 from modules.harness.domain.run_record import RunRecord
 from modules.knowledge.contract import DocumentInfo as DocumentInfo
@@ -52,10 +51,8 @@ class ModelGateway(Protocol):
 
     async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]: ...
 
-    async def open_stream(self, caller: CallerKey, body: dict[str, Any], *,
-                          tool_args: ToolArgsGuard | None = None) -> AsyncIterator[bytes]:
-        """Hata durumu akış BAŞLAMADAN yükselir. `tool_args` yalnızca düz model geçişinde (KS 13b, yama izni
-        `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`): cevaptaki araç argümanı denetimi; başka yol vermez."""
+    async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
+        """Hata durumu akış BAŞLAMADAN yükselir."""
         ...
 
     async def stream_chat(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:

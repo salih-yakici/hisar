@@ -23,20 +23,12 @@
   ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen
   kaygıları `services/tool_middleware.py`'de `wrap_tool_call` katmanları (iz, kurum kuralı, yazma kipi / onay, adım,
   kayıtlı yanıt); yürütme ToolNode'da. Çerçeve talimat eklemez, özetleme yapmaz (ADR-059).
-- `services/guard_args.py` — `GuardArgs` (`wrap_tool_call`, KS adım 13a, TL kararı madde 14): araç katmanlarından
-  önce, argümanın metin yaprakları asistanın koruma profilinin uygulanan kurallarıyla (guard `evaluate_rules`, çıktı
-  tarafı; izle kipinde yalnızca taban) maskelenir ve araca `request.override(tool_call=…)` ile geçer. **Maske araca giden
-  değerdedir** (adım, kurum kuralı ve onay kartı da maskeli argümanı görür); graf durumundaki (checkpoint) ve
-  istemciye akan araç çağrısı ham kalır, sonraki model turunda geçmiş argüman geçitte maskelenir. ENGEL kuralında araç çalışmaz, çağrı
-  ara katmanın kendi araç iletisiyle kapanır ve sonraki model turundan önce koşu `content_blocked` ile biter (K5;
-  thread'in sonraki iletisi normal işlenir). Kurallar guard-service iç ucundan (`GuardRules`, 10 sn önbellek) koşuda
-  bir kez, ilk araç çağrısında alınır; alınamazsa araç maskesiz çalışır, `hisar_guard_checks_total{outcome="unchecked"}`
-  ve `guard.rules_unavailable` uyarısı (K3). LangChain `PIIMiddleware` kullanılmaz (araç argümanını maskelemez).
-  **Düz model geçişi (KS 13b, TL yama izni `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`, en geç
-  2027-03-31):** asistansız `/v1/chat/completions`'ta araç tanımlı istekte `ChatService._passthrough` kurum varsayılan
-  profilinin kurallarını alır; akışsız cevaptaki argüman orada, akıştaki araç parçaları `LiteLLMGateway.open_stream`
-  (`tool_args`) içinde bekletilip maskeli tek olayda iletilir; ENGEL'de akış ortası `Content blocked` çerçevesi.
-  LiteLLM cevaptaki araç argümanını dönüştürmeyi desteklediğinde geçit yoluna taşınır ve bu kod silinir.
+- **Araç argümanı (KS, TL kararı F2):** araç çağrısı argümanı maskelenmez (asistan yolu, düz model geçişi, geçit);
+  argümana yalnızca ENGEL kuralları geçitte uygulanır. Akışsızda geçit 400 döner; akışta geçit akış sonunda
+  `Content blocked` çerçevesi gönderir, harness aracı yalnızca hatasız biten akışta çalıştırır (`GatewayChatModel`
+  araç çağrısını son parçada verir): engelde araç çalışmaz, koşu `content_blocked` ile biter, thread'in sonraki
+  iletisi normal işlenir. Profil imzalı koruma belirteciyle geçitte seçilir. Korunacak veri için kurum ENGEL kuralı
+  tanımlar.
   **İstek durumu grafiğin durumunda (§6.1 Ç3, DZ3 A4):** `HisarMiddleware.state_schema` (`HisarState`) tur sayısını
   (`hisar_rounds`), yedek model kararını (`hisar_fallback`) ve `search_tools`'la açılan araçları (`hisar_opened`)
   taşır; model katmanı durumu çağrının girdisinden okur, güncellemeyi `ExtendedModelResponse(…, Command(update=…))`
