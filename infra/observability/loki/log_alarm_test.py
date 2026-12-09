@@ -39,6 +39,12 @@ def postgres(i: int) -> str:
     return f"2026-11-22 00:00:00.000 UTC [{1000 + i}] ERROR:  relation \"alarm_test_{i}\" does not exist"
 
 
+def harness_guard(event: str, service: str, i: int) -> str:
+    """hisar_core.log JSON satırı (KS K3 uyarısı; metinsiz, kurum kimliği sentetik)."""
+    return json.dumps({"ts": "2026-12-09T00:00:00.000+00:00", "level": "warning", "service": service,
+                       "logger": "hisar.agent", "event": event, "tenant_id": f"alarm-{RUN}-{i}"})
+
+
 def litellm_fail_open(i: int) -> str:
     """LiteLLM 1.103.4 (`JSON_LOGS`) Koruma Servisi'ne ulaşamayınca isteği geçirirken yazdığı satır (Generic
     Guardrail API `_fail_open_passthrough`; KS, ADR-104). Sentetik: hata ayrıntısı uydurma, içerik yok."""
@@ -84,6 +90,14 @@ CASES: list[tuple[str, dict, list[str], list[dict], list[dict]]] = [
     ("GuardServiceUnreachable: LiteLLM 10 dakikada 6 kez Koruma Servisi'ni atlayıp geçirdi",
      {"service": "litellm", "level": "error"}, [litellm_fail_open(i) for i in range(6)],
      [{"alertname": "GuardServiceUnreachable"}], []),
+    ("HarnessGuardDegraded: runs-worker 10 dakikada 6 kez kuralları alamadı",
+     {"service": "runs-worker", "level": "warn"},
+     [harness_guard("guard.rules_unavailable", "runs-worker", i) for i in range(6)],
+     [{"alertname": "HarnessGuardDegraded", "service": "runs-worker", "event": "guard.rules_unavailable"}], []),
+    ("HarnessGuardDegraded: agent-service'te 3 imzasız belirteç eşiğin altında",
+     {"service": "agent-service", "level": "warn"},
+     [harness_guard("guard.token_unsigned", "agent-service", i) for i in range(3)],
+     [], [{"alertname": "HarnessGuardDegraded", "service": "agent-service", "event": "guard.token_unsigned"}]),
 ]
 
 

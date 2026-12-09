@@ -527,7 +527,7 @@ dakika ölü servise gider (müşteri 502 alır) ya da durdurulan modelin izleme
 **Aynı pencerede aç ve kapa** (Q4: Qwen4 açılır, Qwen 3.8 ve koruma modeli beklemeye alınır): yeni model açık
 olmadan rolü taşınamayacağı için sıra **önce GPU** (`make gpu-firewall` yeni port için → `make gpu-up`), sonra
 uygulamada `update.sh`. Arada geçit kapatılan modellere gider: duyurulu pencere içinde 502, kaldırılan hedeflerin
-`ServiceDown`'ı ve koruma modeli için `guard.unavailable` / `GuardModelUnavailable` görülebilir; `update.sh`
+`ServiceDown`'ı ve kapatılan model koruma yargıcı olarak seçiliyse `guard.unavailable` / `GuardJudgeUnavailable` görülebilir; `update.sh`
 LiteLLM'i yeniden başlattıktan sonra kesilmeleri beklenir.
 
 **Emekli et** (`standby` ya da `active` → `retired`): önce docs/03 › Dış sözleşme değişiklikleri duyurusu (kapılı).

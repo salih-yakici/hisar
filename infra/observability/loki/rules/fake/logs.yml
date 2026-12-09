@@ -144,3 +144,16 @@ groups:
         annotations:
           summary: "Model geçidi 10 dakikada {{ $value }} kez Koruma Servisi'ne ulaşamadı (istekler korumasız geçiyor)"
           description: 'docker compose ps guard-service (healthy mi), docker compose logs guard-service; ServiceDown guard-service ile birlikte gelir. Loki: {service="litellm"} |= "Generic Guardrail API error".'
+      # KS (K3): harness tarafındaki koruma uyarıları. `guard.rules_unavailable`: kurallar guard-service'ten alınamadı,
+      # araç argümanı maskesiz geçti; `guard.token_unsigned`: kasa koruma belirtecini imzalayamadı, geçit kurum
+      # varsayılan profilini uyguladı (asistanın seçtiği profil değil). Tek tük normal; sürerse servis ya da kasa sorunlu.
+      - alert: HarnessGuardDegraded
+        expr: |
+          sum by (service, event) (count_over_time(
+            {service=~"agent-service|runs-worker"} |~ `"event": "guard\.(rules_unavailable|token_unsigned)"`
+            | json event
+            [10m])) > 5
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $labels.service }}: 10 dakikada {{ $value }} kez {{ $labels.event }} (koruma eksik uygulanıyor)"
+          description: 'rules_unavailable: guard-service ayakta mı (ServiceDown, GuardServiceUnreachable), GUARD_SERVICE_URL / GUARD_SERVICE_TOKEN; token_unsigned: kasa (OpenBaoDown), transit guard-agent / guard-runs politikası. Loki: {service="agent-service"} |= "guard."'

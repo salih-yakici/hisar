@@ -58,7 +58,7 @@ embedding = "bge-m3"
 reranker = "qwen3-reranker-0.6b"
 stt = "whisper-large-v3-turbo"  # ses (ADR-088): rol yoksa ses uçları kapalı
 tts = "voxcpm2"
-# guard rolü yok (Q4): qwen3guard-8b beklemede, anlamsal koruyucu boşta (hisar_guard.py, ADR-025 eki Q4)
+# guard rolü yok: koruma yargıcı (KS, ADR-104) operatörün ops konsolunda seçtiği açık müşteri modeli; qwen3guard-8b beklemede
 
 [vllm.aliases]                  # rolün kendi adı: aynı modele gider, kullanımda ayrı satır (ad = önek-takma ad)
 judge = "judge"                 # hisar-judge: değerlendirme harcaması analitikte ayrı görünür

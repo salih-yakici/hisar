@@ -24,3 +24,43 @@ def test_traces_go_through_otel_without_content(name):
 def test_langfuse_address_is_internal():
     host = LITELLM_ENV.get("LANGFUSE_OTEL_HOST") or LITELLM_ENV.get("LANGFUSE_HOST")
     assert host == "http://langfuse:3000", "adres yoksa langfuse_otel Langfuse Cloud'a gönderir (§7.11)"
+
+
+GUARDS = {"hisar-koruma": ["pre_call", "post_call"], "hisar-koruma-anlam": "during_call"}
+
+
+def _guards(name: str) -> dict[str, dict]:
+    config = yaml.safe_load((INFRA_DIR / "litellm" / name).read_text(encoding="utf-8"))
+    return {g["guardrail_name"]: g["litellm_params"] for g in config.get("guardrails") or []}
+
+
+@pytest.mark.parametrize("name", CONFIGS)
+def test_both_guard_service_guardrails_are_global_and_fail_open(name):
+    """KS (ADR-104) adım 20: yalnızca Koruma Servisi'nin iki koruyucusu; ikisi de genel (`default_on`: korumadan çıkış
+    `opted_out_global_guardrails` yalnızca genel koruyucuda çalışır), yalnızca imzalı koruma belirteci iletilir, servis
+    düşerse istek geçer (K3). Eski süreç içi koruyucu (`hisar-anlamsal`, hisar_guard.py) yok."""
+    guards = _guards(name)
+    assert set(guards) == set(GUARDS)
+    for guard, mode in GUARDS.items():
+        p = guards[guard]
+        assert p["guardrail"] == "generic_guardrail_api" and p["mode"] == mode, guard
+        assert p["default_on"] is True and p["extra_headers"] == ["x-hisar-guard-token"], guard
+        assert p["unreachable_fallback"] == "fail_open" and p["fail_on_error"] is False, guard
+        assert p["api_base"] == "http://guard-service:8500", guard
+        assert p["api_key"] == "os.environ/GUARD_GATEWAY_SECRET", guard
+        assert p["skip_system_message_in_guardrail"] is True, guard
+    assert guards["hisar-koruma"]["streaming_transform_mode"] == "incremental_diff"
+    assert guards["hisar-koruma"]["streaming_sampling_rate"] == 1             # her parça denetlenir
+    assert guards["hisar-koruma-anlam"]["additional_provider_specific_params"] == {"stage": "semantic"}
+    assert "GUARD_GATEWAY_SECRET" in LITELLM_ENV and "guard-service" in LITELLM_ENV["NO_PROXY"].split(",")
+    assert not (INFRA_DIR / "litellm" / "hisar_guard.py").exists()
+
+
+def test_guard_service_serves_the_path_litellm_appends():
+    """LiteLLM 1.103.4 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
+    servis ucu ve iki koruyucunun aşaması (`stage`) servisin beklediğiyle aynı."""
+    from apps.guard_service.api.gateway import GATEWAY_PATH
+    from modules.guard.services.gateway import STAGE_SEMANTIC
+    assert GATEWAY_PATH == "/beta/litellm_basic_guardrail_api"
+    for name in CONFIGS:
+        assert _guards(name)["hisar-koruma-anlam"]["additional_provider_specific_params"]["stage"] == STAGE_SEMANTIC

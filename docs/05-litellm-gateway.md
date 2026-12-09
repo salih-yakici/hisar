@@ -66,32 +66,31 @@ vLLM'in kimlik doğrulaması yoktur; `api_key: dummy` yazılır. Koruma ağ katm
 
 | Koruyucu | Kapsam | Nerede |
 |---|---|---|
-| Kurum içerik filtresi + sağlama (ADR-019, ADR-025 › 1) | Kurumun seçtiği desen, kelime, TCKN / IBAN sağlaması | Kurum başına `hisar-<kurum>` (+`-sagla`), politika takım adına bağlı; uzlaştırıcı (KR) |
-| Anlamsal koruyucu `hisar-anlamsal` (AK, ADR-025 b') | Nefret, tehdit, ayrımcılık, özel nitelikli veri — kullanıcı mesajında işaret, cevapta engel (özel nitelikli işaret) | Tek ortak, `default_on`, yalnızca sunucuda (`config.vllm.yaml`, `hisar_guard.py`); kurum kapatamaz. **Beklemede (Q4)**: `guard` rolü yok, koruyucu boşta |
+| Kurum içerik filtresi + sağlama (ADR-019, ADR-025 › 1) | Kurumun seçtiği desen, kelime, TCKN / IBAN sağlaması | Kurum başına `hisar-<kurum>` (+`-sagla`), politika takım adına bağlı; uzlaştırıcı (KR). Eski yol: adım 21'de kalkar, yerini Koruma Servisi profilleri alır |
+| `hisar-koruma` (KS, ADR-104) | Kural katmanı (maske, engel; istek ve cevap) ve cevabın anlam denetimi | Ortak, `default_on`, `pre_call` + `post_call`, akışta `incremental_diff` ve her parça (`streaming_sampling_rate: 1`); karar guard-service'te (`config.{ollama,vllm}.yaml` › `guardrails`) |
+| `hisar-koruma-anlam` (KS, ADR-104) | Girdinin anlam denetimi (son kullanıcı iletisi, yargıç) | Ortak, `default_on`, `during_call` (asıl çağrıyla paralel), `stage: semantic` |
 
-Anlamsal koruyucu `guard` rolünü (`models.toml`, konteynere salt okunur bağlı) geçidin kendi yönlendiricisiyle
-anahtarsız çağırır (platform işi; model `customer = false`, harcama yok). Girdi `during_call` (asıl çağrıyla
-paralel, gecikme eklemez), cevap `post_call`; akışta **akış sonunda** (`streaming_end_of_stream_only`): ihlalde
-akış `Content blocked: GUARD_<KATEGORİ>` hata çerçevesiyle biter, agent-service `content_blocked` (kategori `guard`)
-yazar, portal yarım cevabı kaldırıp engel iletisini gösterir. Model 3 sn'de yanıt vermezse istek geçer (desen
-katmanı sürer), `guard.unavailable` logu ve `GuardModelUnavailable` alarmı. İşaret kaydı metinsiz `guard.flag` log
-satırı (kurum, taraf, kategori, istek kimliği). Küfür / hakaret ve talimat saldırısı bu modelin işi değil
-(ölçüm: `evals/reports/2026-10-16-guard-qwen3guard-8b.md`).
+İki Koruma Servisi koruyucusu da Generic Guardrail API ile `http://guard-service:8500`'ü çağırır (`api_key` =
+`GUARD_GATEWAY_SECRET`, LiteLLM `x-api-key` olarak iletir); sistem iletisi denetlenmez
+(`skip_system_message_in_guardrail`). Profil yalnızca imzalı koruma belirtecinden: `extra_headers:
+[x-hisar-guard-token]` yalnızca bu başlığın değerini iletir, öteki başlıklar `[present]` gider. Kurum kapatamaz;
+korumadan çıkış (`opted_out_global_guardrails`) yalnızca genel koruyucuda çalışır ve yalnızca guard-service'in kendi
+yargıç anahtarında bulunur (9a). **Açık hata (K3):** `unreachable_fallback: fail_open`, `fail_on_error: false` —
+servis erişilemezse ya da hata dönerse istek koruyucusuz geçer, LiteLLM CRITICAL "Generic Guardrail API error
+(fail-open)" satırı yazar (`GuardServiceUnreachable`). Eski süreç içi anlamsal koruyucu (`hisar-anlamsal`,
+`hisar_guard.py`, AK) kalktı; koruma yargıcı artık operatörün seçtiği açık müşteri modeli (aşağıda).
 
-**Q4 denemesi (2026-12-06):** `qwen3guard-8b` beklemede (`state = "standby"`) ve `models.toml`'da `guard` rolü yok;
-koruyucu kaydı geçitte kalır ama boşta çalışır (`hisar_guard.py`: rol yoksa girdiyi aynen döner). Bu sürede cevapta
-tehdit / nefret / ayrımcılık engeli, `guard.flag` işaret kaydı ve `guard.unavailable` logu yok; Koruma ekranındaki
-anlamsal koruma kutusu gizlenir (`/auth/me` `features.semantic_guard = false`). Kurum koruma kuralları (KR) sürer.
-Geçiş penceresinde (GPU önce) LiteLLM yeniden başlayana kadar koruyucu kaldırılan modele gidebilir:
-`guard.unavailable` ve `GuardModelUnavailable` yalnızca pencere içinde beklenir. Geri açma yalnızca yapılandırma
-(ADR-025 › Ek (Q4)): `qwen3guard-8b` `state = "active"` ve `guard` rolü; akış docs/15 › Yaşam döngüsü › Aç (GPU önce,
-sonra uygulamada `update.sh`: LiteLLM yeniden başlar, `models-sync`). Qwen4 ile birlikte gereken pay ölçüm ister.
+**Koruma belirteci ve izler:** LiteLLM gelen başlıkları istek üst verisinde tutar (`metadata.headers`,
+`proxy_server_request.headers`; yalnızca kimlik başlıklarını gizler). Langfuse'a giden OTEL izi standart günlük üst
+verisinden üretilir (izinli alanlar; `requester_custom_headers` boş), harcama kaydına yalnızca gövde yazılır ve
+`turn_off_message_logging` açık: belirteç ize ve harcama kaydına yazılmaz (LiteLLM 1.103.4 kaynağı, 2026-12-09).
+Yalnızca LiteLLM DEBUG günlüğü başlıkları basar; geçit DEBUG'da çalıştırılmaz. Belirteç 5 dk geçerli ve yalnızca
+guard-service hedefli (`aud`).
 
 ### Koruma yargıcı (KS, ADR-104)
 
 Koruma Servisi'nin anlam katmanı LLM yargıcıdır (`modules/guard/adapters/llm_judge.py`, istem
-`catalog/guardrails/judge.yaml`; danışılan ai-quality). Geçitteki ortak koruyucular adım 20'de bu bölüme bağlanır;
-o zamana kadar yukarıdaki tablo geçerlidir.
+`catalog/guardrails/judge.yaml`; danışılan ai-quality). Geçitteki iki ortak koruyucu (yukarıdaki tablo) bu bölümün kurallarıyla çalışır.
 
 - **Model:** operatörün ops konsolunda (`PUT /ops/guard/model`) seçtiği açık müşteri sohbet modeli (`guard_model_changes` son satırı, 30 sn önbellek;
   ANAYASA §7.5 istisnası). Kayıtlı anahtar kataloğa göre dış ada çevrilir; "Kapalı" ya da kataloğda olmayan modelde
@@ -123,7 +122,7 @@ o zamana kadar yukarıdaki tablo geçerlidir.
 `guard-service` (`apps/guard_service`, port 8500) LiteLLM'in Generic Guardrail API'sinin çağırdığı
 `POST /beta/litellm_basic_guardrail_api` ucunu sunar (`x-api-key` = `GUARD_GATEWAY_SECRET`). Geçitteki iki ortak
 koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hisar-koruma-anlam`: istek, girdi anlamı,
-`stage: semantic`) adım 20'de bağlanır; o zamana kadar yukarıdaki tablo geçerlidir. Değerlendirme sırası:
+`stage: semantic`) yukarıdaki Koruyucular tablosunda. Değerlendirme sırası:
 
 1. **Kurum:** `user_api_key_team_id` → kurum (platform `tenant_of_team`, 60 sn önbellek; bulunamayan takım da
    önbellekte). Takım kimliği LiteLLM'in doğruladığı anahtardan gelir: istemcinin gövdeye yazdığı

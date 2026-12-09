@@ -20,14 +20,35 @@ router_settings:
   routing_strategy: least-busy
   num_retries: 2
 
-# Anlamsal koruyucu (AK, ADR-025 b'): tek ortak koruyucu, her istekte; GPU'daki `guard` rolü (models.toml).
-# Kullanıcı mesajında işaret (asıl çağrıyla paralel), cevapta tehdit / nefret / ayrımcılıkta engel (akışta akış
-# sonunda). Ayrıntı ve kapsam: hisar_guard.py. Kurum kapatamaz (K3); model düşerse istek geçer (K2).
+# Koruma Servisi (KS, ADR-104): iki ortak koruyucu, her istekte (default_on: kurum kapatamaz; korumadan çıkış
+# `opted_out_global_guardrails` yalnızca guard-service'in yargıç anahtarında, 9a). Kural, maske ve anlam kararı
+# guard-service'te (Generic Guardrail API, `POST /beta/litellm_basic_guardrail_api`, `x-api-key`); profil yalnızca
+# harness'ın imzalı koruma belirtecinden (`x-hisar-guard-token`, yalnızca bu başlık iletilir). K3: servis düşerse
+# istek geçer (`fail_open` → GuardServiceUnreachable). Akışta her parça denetlenir; maske bitmemiş cümlede bekletilir
+# (servisin `stream_holdback_chars`'ı). Ayrıntı: docs/05 › Koruma Servisi geçit akışı.
 guardrails:
-  - guardrail_name: hisar-anlamsal
+  - guardrail_name: hisar-koruma                     # kural katmanı (istek + cevap) ve cevabın anlam denetimi
     litellm_params:
-      guardrail: hisar_guard.HisarGuard
-      mode: [during_call, post_call]
+      guardrail: generic_guardrail_api
+      mode: [pre_call, post_call]
       default_on: true
-      models_file: /app/models.toml
-      guard_timeout_s: 3
+      api_base: http://guard-service:8500
+      api_key: os.environ/GUARD_GATEWAY_SECRET
+      extra_headers: [x-hisar-guard-token]
+      skip_system_message_in_guardrail: true
+      streaming_transform_mode: incremental_diff
+      streaming_sampling_rate: 1
+      unreachable_fallback: fail_open
+      fail_on_error: false
+  - guardrail_name: hisar-koruma-anlam               # girdinin anlam denetimi, asıl çağrıyla paralel
+    litellm_params:
+      guardrail: generic_guardrail_api
+      mode: during_call
+      default_on: true
+      api_base: http://guard-service:8500
+      api_key: os.environ/GUARD_GATEWAY_SECRET
+      extra_headers: [x-hisar-guard-token]
+      skip_system_message_in_guardrail: true
+      additional_provider_specific_params: {stage: semantic}
+      unreachable_fallback: fail_open
+      fail_on_error: false
