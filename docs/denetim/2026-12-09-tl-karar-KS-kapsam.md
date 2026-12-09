@@ -105,3 +105,15 @@ Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli
     13'teki "Engelle" kararının yerine geçer (akışlı ve akışsız). LiteLLM Generic Guardrail API cevaptaki araç
     argümanını maskeleyemediği için maske agent-service'te guard kural motoruyla yapılır → ADR-102 madde 2 (C), plan
     sürüm 5 ve denetmen. TL'ye sade açıklama ve teslimde rapor.
+
+## Plan sürüm 5 soruları (2026-12-09)
+
+15. **K4 — düz model akışında araç argümanını kendi kodumuzla maskeleme (yama izni, §1.1).** KARAR (TL, aynen):
+    "İzin veriyorum (Önerilen)". Koşullar planda: ADR-104 eki, kodda `YAMA(TL izni: …)` işareti, §15 kaydı; kaldırma
+    koşulu LiteLLM'in cevapta araç argümanını dönüştürmeyi desteklemesi.
+16. **K5 — araç argümanında ENGEL kuralı.** Öneri: engel. TL cevabı (aynen): "abicim engellemek şu demek değil mi ?
+    bununla ilgili bilgi istendiğinde guardrail bu içerik uygunsuz diyip cevap vermeyecek, aslında guardrail cevabı
+    kesmiş olacak, teknik olarak çalışacak. sen burada akış kesilsin komple çalışmasın mı diyorsun".
+    Yönetici yorumu: TL'nin tarif ettiği davranış "engel"in kendisidir: o cevap yerine koruma iletisi gösterilir
+    (`content_blocked`), görüşme ve servis çalışmaya devam eder, sonraki mesaj normal işlenir; hiçbir şey çökmez ya da
+    kapanmaz. Karar: engel (öneri), TL'nin tarifiyle aynı; TL'ye bu açıklama yapılır.

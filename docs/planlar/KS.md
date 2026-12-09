@@ -1,9 +1,9 @@
 # KS — Koruma Servisi: KVKK + anlamsal koruma, ayrı servis ve dış API, profiller, değiştirilebilir model
 
-**Durum: sürüm 4 (2026-12-09). TL kararı kayıt madde 13 (araç argümanında maske yerine engel, "Engelle (Önerilen)") işlendi; denetmen tasarım kapısı bekliyor. Sürüm 3 @ b4c97318 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-3.md`; önceki @ 833ee39f `…-ks-tasarim-2.md`). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
+**Durum: sürüm 5 (2026-12-09). TL kararı kayıt madde 14 ("Bunu anlamadım, bu bilgiyi maskeleyip geçecek akış ve servis durmaması lazım"; madde 13'ün yerine) işlendi; TL soruları K4–K5 bekliyor, sonra denetmen. Sürüm 4 @ 47928ce8 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-4.md`). Sürüm 3 @ b4c97318 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-3.md`; önceki @ 833ee39f `…-ks-tasarim-2.md`). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
 ve düzeltmeler 6–10 (§ "Şart → madde (sürüm 2 kaydı)") işlendi. TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; S1 kararı işlendi), denetmen 2. tur. Sürüm 2
 TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil).** TL kayıtları
-`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` (madde 1–13). Dal `claude/ks` (main @ 74fa58b9). Maket:
+`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` (madde 1–14). Dal `claude/ks` (main @ 74fa58b9). Maket:
 https://claude.ai/artifact/SmWjbFVQQcbfCaKZdLTRXj (adım 0 tamam). Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
@@ -87,15 +87,34 @@ güncellenir).
 | K3 | Servis / model erişilemezse | "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak verilmeli" → iki katman da açık-hata, uyarı görünür; profildeki "erişilemezse engelle" seçeneği kalkar. (Reddedilen: kural katmanında kapalı-hata) |
 | P | Plan | "Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil |
 
-**Sürüm 4'te değişen (uygulama bulgusu, TL kararı madde 13):**
-1. **Araç argümanında maske yerine engel:** model cevabındaki araç çağrısı argümanında (akışsız) maskelenecek veri
-   yakalanırsa cevap engellenir. LiteLLM'in Generic Guardrail API'si bu argümanı görüp engelleyebiliyor ama
-   maskeleyemiyor (1.103.4, platform-engineer denemesi). Bugün `scan_output` açık kurumda içerik filtresi argümanı
-   maskeliyordu: davranışsız geçişin tek istisnası.
-2. **Geçmiş mesajlardaki argümanlar maskelenir:** istekte taşınan önceki asistan mesajının araç argümanı
-   `structured_messages` geri yazımıyla maskelenir; adım 7'de canlı doğrulanır, tutmazsa iş durur.
-3. **Akışlı cevapta araç argümanı:** davranışı henüz bilinmiyor (sahte model üretmedi); adım 7'de kaynaktan belirlenip
-   plana kayıtla yazılır (risk 9).
+**Sürüm 5'te değişen (adım 7 denemesi, TL kararı madde 14; madde 13'ün "Engelle" kararının yerine geçer):**
+1. **Araç argümanındaki kişisel veri maskelenir, akış ve görüşme durmaz** (akışlı ve akışsız; asistan ve düz model).
+   LiteLLM cevaptaki araç argümanını maskeleyemediği için maske agent-service'te, guard'ın kural motoruyla yapılır:
+   - asistan (harness): LangChain'in hazır `PIIMiddleware` ara katmanı, model turundan sonra ve araç çalışmadan önce;
+   - düz model (`/v1/chat/completions`, asistansız): akışta araç çağrısı parçaları argüman tamamlanana kadar bekletilir,
+     maskelenip iletilir; metin parçaları beklemeden akar (ilk metin / ses gecikmesi değişmez). Akışsızda cevaptaki
+     argüman maskelenir. Bu yol LiteLLM'in eksiğini kendi kodumuzla örtmek demektir (§1.1 madde 2): K4.
+   - istekteki geçmiş asistan mesajı argümanı geçitte `structured_messages` ile (canlıda doğrulandı; servis satır
+     içeriğini de maskeler).
+2. Bugün akışlı araç argümanı hiç denetlenmiyor; yeni yapı bugünden sıkı. `/v1/completions` akışı bugünkü filtreyle
+   eşdeğer (ölçüldü: bugün de denetlenmiyor).
+
+**TL'ye sorular (sürüm 5):**
+- **K4 — Düz model akışında araç argümanı maskesi kendi kodumuzla yazılsın mı (yama izni)?** LiteLLM 1.103.4 akışta
+  araç argümanını dönüştürmüyor (`unified_guardrail.py` "v1 does not transform streamed tool calls"), akışsızda da
+  Generic Guardrail API yanıtı argüman taşımıyor. Asistan yolunda çerçevenin hazır ara katmanı var (yama değil); düz
+  model yolunda hazır mekanizma yok.
+  - Öneri: **TL yama izni** (ADR-104 eki + `docs/denetim/` izin kaydı + kodda `YAMA(TL izni: …)` işareti + §15 kaydı).
+    Yalnızca agent-service'in düz model geçişinde araç argümanı tamponu ve maskesi. Kaldırma koşulu: LiteLLM cevapta
+    (akışlı ve akışsız) araç argümanı dönüştürmeyi desteklediğinde. Sözünüzü ("maskeleyip geçecek, servis durmayacak")
+    bütün yollarda karşılayan tek seçenek.
+  - Alternatif: düz model yolunda araç argümanı maskelenmez (belgelenmiş sınırlama; bugünkü akış davranışı). Asistan
+    yolu ve geçmiş mesajlar yine maskelenir.
+- **K5 — Araç argümanında ENGEL kuralı (engel eylemli varlık ya da kelime) eşleşirse?** TL yalnızca maske vakasını
+  sordu.
+  - Öneri: öteki metinlerde olduğu gibi **engel** (`content_blocked`); kurumun "engelle" dediği veri hiçbir yerde
+    geçmesin.
+  - Alternatif: araç argümanında engel kuralı da maskeye dönüşür (akış hiç durmaz).
 
 **Sürüm 3'te değişen (denetmen bulguları; TL'ye gösterilir):**
 1. **Yönetim geçidi kuralı (bulgu 1):** yargıç anahtarını yalnızca guard-service üretebilir. litellm-admin geçidine
@@ -147,10 +166,12 @@ içe aktarma satırını değiştirir:
   sonucunda eşleşen her metin aynı maskelenir, aynı etiketle engellenir. Kanıt: eşdeğerlik testi, eski `preview` ile
   yeni motor aynı fikstürde aynı çıktıyı verir. Koruması kapalı kurumun varsayılan profili "izle" kipindedir; uygulanan
   bir şey değişmez. Anlamsal kategoriler taşınan profilde kapalı başlar (bugün anlamsal koruyucu boşta).
-  **Tek istisna (TL kararı madde 13):** akışsız model cevabındaki araç çağrısı argümanında uygulanan MASKE kuralı
-  eşleşirse cevap maskelenmez, engellenir (`Content blocked: <ETİKET>`); bugün `scan_output` açık kurumda içerik
-  filtresi argümanı maskeliyordu. İstekteki geçmiş asistan mesajlarının araç argümanları `structured_messages` geri
-  yazımıyla bugünkü gibi maskelenir; adım 7'de canlı doğrulanır, tutmazsa iş durur ve TL'ye gider.
+  **Araç argümanı (TL kararı madde 14):** akışlı ve akışsız cevaptaki araç çağrısı argümanında MASKE kuralı eşleşirse
+  argüman maskelenir, akış ve görüşme sürer (asistan yolu: araç maskeli argümanla çalışır; düz model yolu: istemci
+  maskeli argüman alır — K4 kararına bağlı). İstekteki geçmiş asistan mesajı argümanı geçitte maskelenir (canlıda
+  doğrulandı). ENGEL kuralı eşleşirse K5 kararı (öneri: engel). Asistan yolunda maske etiketi çerçevenin biçimindedir
+  (`[REDACTED_<ETİKET>]`; geçitte `[<ETİKET>_REDACTED]`): eşdeğerlik verinin maskelenmesindedir, etiket metninde
+  değil. Akışlı araç argümanı bugün denetlenmiyor; bu, bugünden sıkı.
 - **Tek geçit koruyucusu:** LiteLLM'de kurum başına koruyucu kalmaz. İki ortak koruyucu var: `hisar-koruma` (kural +
   çıktı) ve `hisar-koruma-anlam` (girdi anlamı). Uzlaştırıcı, `GuardrailsNotLoaded` ve `hisar-anlamsal` kalkar.
 - **Profil seçimi:**
@@ -216,6 +237,8 @@ içe aktarma satırını değiştirir:
 | 11 | Portal uçları: profiller, taban, dene, etkinlik, durum | platform-engineer |
 | 12 | Asistan tanımına `guard_profile` ve `semantic_guard`, doğrulama ve sözleşme | platform-engineer |
 | 13 | Harness: model çağrısına imzalı koruma belirteci (profil, anlamsal denetim) | agent-engineer |
+| 13a | Harness: araç argümanı maskesi (`PIIMiddleware`, guard kuralları) | agent-engineer |
+| 13b | Düz model geçişi: araç argümanı maskesi (akışlı tampon, akışsız) — K4'e bağlı | agent-engineer (public-api-engineer danışması) |
 | 14 | Altyapı: compose, traefik, kasa, Makefile, `update.sh`, alarmlar | devops (security danışması) |
 | 15 | Ön yüz: Koruma sayfası (Profiller, Taban, Dene, Etkinlik) | frontend-engineer |
 | 16 | Ön yüz: asistan profil seçimi, ops koruma modeli kartı | frontend-engineer |
@@ -252,11 +275,13 @@ içe aktarma satırını değiştirir:
 8. **`/v1/completions` akışı (bulgu 3, S1):** bu yolda akışlı çıktı denetlenmez (maske ve engel yok); girdi ve akışsız
    çıktı denetlenir. TL kararıyla kabul edilen, belgelenmiş sınırlama (docs/03, docs/05, ADR-104). Bugün kullanan
    müşteri yok; akışlı çıktı denetimi isteyen müşteri `/v1/chat/completions` kullanır.
-9. **Araç argümanı (TL kararı madde 13):** akışsız cevapta MASKE eşleşmesi engele döner (kullanıcı cevap yerine engel
-   görür; bugün maskelenip geçiyordu). Akışlı cevaptaki araç argümanının davranışı bilinmiyor: LiteLLM akış sonunda
-   argümanı yalnızca engel için inceliyor (`unified_guardrail.py:700-735`), maske yolu yok; sahte model araç argümanı
-   üretmediği için ölçülemedi. Adım 7'de kaynakla belirlenir ve kayıtla plana yazılır; aynı kural (maske eşleşmesi →
-   engel) uygulanabiliyorsa uygulanır, uygulanamıyorsa iş durur.
+9. **Araç argümanı (TL kararı madde 14):**
+   - düz model akışında araç çağrısı parçaları argüman bitene kadar bekletilir: istemci argümanı parça parça değil
+     tek parçada alır (OpenAI akış şeması aynı, parça sınırları değişir); metin parçaları beklemez;
+   - asistan yolunda `PIIMiddleware`'in akış dönüştürücüsü (`_PIIStreamTransformer`, 128 karakterlik bekletme) metin
+     akışını da bekletebilir; harness'ın akışı bu yoldan geçiyorsa ilk metin gecikir. Adım 13a'da ölçülür; gecikme
+     varsa iş durur ve TL'ye gider;
+   - düz model yolu kendi kodumuzdur (K4): yama izniyle girer, kaldırma koşulu izlenir.
 
 ## Teknik ek
 
@@ -596,15 +621,24 @@ guard_model_changes (id bigserial PK, judge_model text NULL, changed_at timestam
    - Cümle sonu `[.!?…]` + boşluk ya da metin sonu, satır sonu ya da `SEGMENT_MAX_CHARS` (400).
    - Son parça noktalamasız biterse LiteLLM onu son turda bekletmeden gönderir. Kural katmanı o parçayı denetler,
      anlam katmanı denetleyemez (risk 4; test edilir, docs/05'te yazılır).
-8. Araç çağrısı argümanları (TL kararı madde 13):
-   - **cevap, akışsız:** Generic Guardrail API yanıtında `tool_calls` alanı yok, LiteLLM `process_output_response`
-     özgün argümanı uygular; maske geri yazılamaz. Bu yüzden argümanda uygulanan MASKE ya da ENGEL kuralı eşleşirse
-     servis `BLOCKED` döner (`Content blocked: <ETİKET>`, kural etiketi). İzle kipinde "uygulansaydı: engellenirdi"
-     sayılır;
-   - **istek (geçmiş asistan mesajı):** argüman `structured_messages` geri yazımıyla maskelenir (LiteLLM
-     `_structured_rows_to_write_back`); adım 7'de canlı doğrulanır, tutmazsa iş durur;
-   - **cevap, akışlı:** `incremental_diff` araç argümanını dönüştürmez, akış sonunda yalnızca engel incelemesi yapar
-     (`unified_guardrail.py:700-735`). Davranış adım 7'de kaynakla belirlenir (risk 9); hedef akışsızla aynı kural.
+8. Araç çağrısı argümanları (TL kararı madde 14; adım 7 denemesi `scratchpad/ks7b-exp`):
+   - **geçit, cevap:** LiteLLM akışlı cevapta araç argümanını engel kararından önce ham iletir (`tool_only` parçası),
+     akışsızda Generic Guardrail API yanıtında `tool_calls` yok; geçit cevaptaki argümanı maskeleyemez. Servis cevap
+     tarafında araç argümanına yalnızca ENGEL kuralını uygular (K5); MASKE kuralı agent-service'te uygulanır;
+   - **geçit, istek (geçmiş asistan mesajı):** `structured_messages` geri yazımıyla maskelenir (canlıda doğrulandı).
+     Satır geri yazılınca LiteLLM `texts`'i yok sayar: servis satır içeriklerini (metin ve araç argümanı) de maskeler;
+     asistan satırında `content: null` korunur;
+   - **asistan (harness):** LangChain `PIIMiddleware` (§6.1 Ç1, hazır ara katman) iki örnek: `strategy="redact"`
+     (MASKE kuralları) ve `strategy="block"` (ENGEL kuralları, K5), `apply_to_input=False`, `apply_to_output=True`,
+     `detector` guard sözleşmesinin `evaluate_rules`'ünden üretilir (eşleşme konumları). `after_model` araç
+     çalışmadan önce `AIMessage.tool_calls[*].args`'ı maskeler; `PIIDetectionError` → `content_blocked`;
+   - **düz model (agent-service `ChatService._passthrough`):** akışsız cevapta `choices[*].message.tool_calls[*].
+     function.arguments` maskelenir; akışta `delta.tool_calls` parçaları argüman tamamlanana (`finish_reason`) kadar
+     bekletilir, maskelenip tek parçada iletilir, metin parçaları beklemez (K4);
+   - **kurallar agent-service'e nasıl gelir:** guard-service iç ucu `GET /internal/rules?profile=&semantic=` (servis
+     belirteci + iş belirteci kurumu) etkin kural kümesini döner (metin yok; kural değerleri iç ağda), agent-service
+     10 sn önbellekler ve `evaluate_rules`'ü süreç içinde koşar. B3 HTTP; agent-service / runs-worker'a guard
+     tablosu yetkisi verilmez, `db-roles.toml` değişmez.
 9. Harness akış ortasındaki engeli bugünkü gibi `content_blocked`'a çevirir. Tek seferlik 400'de etiket adım 8 ile
    iletiden okunur. Ses kanalında voice-agent yalnızca denetlenmiş cümleleri alır, voice kodu değişmez.
 
@@ -828,11 +862,10 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
      uzantı kuralı, noktalamasız son parça;
    - **eşdeğerlik testi:** taşınan her profil için eski `platform.contract.preview` ile yeni `evaluate_rules` aynı
      fikstürde aynı metni, aynı engel etiketini ve aynı bulguları verir; paket örnekleri ve özel kural örnekleri;
-   - **araç argümanları (sürüm 4):** cevaptaki akışsız argümanda MASKE eşleşmesi engele döner; istekteki geçmiş mesaj
-     argümanı maskelenir; ENGEL kuralı her iki tarafta engeller. Commit'li kod (455c1e47, `domain/engine.py`
-     `tool_arguments_pass`, testi `test_tool_arguments_mask_only_without_streaming`) bu tanıma uymuyor: akışsızda
-     maskeliyor (LiteLLM uygulayamaz), akışta MASKE eşleşmesini geçiriyor. **Adım 7'de düzeltilir** (yan + akış
-     bilgisiyle: cevap tarafında maske → engel; istek tarafında maske) ve test bu tanıma göre yeniden yazılır;
+   - **araç argümanları (sürüm 5):** MASKE kuralı araç argümanını maskeler (akışlı / akışsız ayrımı yok), ENGEL
+     kuralı engeller (K5). Commit'li kod (455c1e47, `domain/engine.py` `tool_arguments_pass`, testi
+     `test_tool_arguments_mask_only_without_streaming`) akışta MASKE eşleşmesini geçiriyor: **adım 7'de düzeltilir**
+     ve test bu tanıma göre yeniden yazılır;
    - sayım: aynı bulgu akışın N turunda bir kez sayılır; girdide yalnızca son mesaj;
    - silme: kullanılan profil 409 `guard_profile_in_use`, kullanılmayan silinir;
    - sözleşme (sahte ve Postgres aynı test): `GuardProfiles`, `TenantMasking`, `GuardProfileReferences`;
@@ -855,7 +888,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    Belge: docs/05 › Koruma (yargıç bölümü).
 7. **`guard-service` süreci** — platform-engineer.
    - Dosyalar: `apps/guard_service/{__init__,main,config,dependencies}.py`, `apps/guard_service/api/{gateway,internal}.py`,
-     `modules/guard/adapters/{redis_stream_state,http_checks}.py`.
+     `modules/guard/adapters/{redis_stream_state,http_checks}.py`; guard sözleşmesine `GuardRules` (etkin kural kümesi;
+     sürüm 5) ve `apps/guard_service/api/internal.py` `GET /internal/rules`.
    - `backend/pyproject.toml` strict listesine `apps/guard_service` (bağlı dosya); `db-roles.toml` guard-service
      satırları (bağlı dosya, security danışması).
 
@@ -866,10 +900,10 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
      geçmiş / başka kurumun belirteci) → yok sayılır, kurum varsayılanı uygulanır, `guard.foreign_token` (bulgu 2);
    - LiteLLM 1.103.4 istek / yanıt biçimi fikstürü (kaynak tiplerinden);
    - akış turları (bekletme, maske, engel `Content blocked: <ETİKET>`);
-   - **araç argümanı (sürüm 4):** akışsız cevapta argümanında TCKN olan araç çağrısı → `BLOCKED` (etiket TCKN), izle
-     kipinde engel yok + "uygulansaydı"; istekte geçmiş asistan mesajı argümanı → `structured_messages` maskeli döner
-     (LiteLLM 1.103.4 fikstürü); canlı doğrulama (geçici dizin, sahte model + gerçek LiteLLM) maskenin modele giden
-     isteğe yazıldığını gösterir, göstermezse durulur; akışlı cevaptaki davranış kaynaktan belirlenip testlenir;
+   - **araç argümanı (sürüm 5):** cevap tarafında servis araç argümanına yalnızca ENGEL kuralını uygular; istekte
+     geçmiş asistan mesajı `structured_messages` satır içerikleri (metin + argüman) maskeli döner, `content: null`
+     korunur (LiteLLM 1.103.4 fikstürü; canlı deneme `scratchpad/ks7b-exp` tekrarlanır);
+   - `/internal/rules`: servis belirteci, kurum iş belirtecinden, başka kurum 404, yanıt etkin kural kümesi;
    - adım 5 `tool_arguments_pass` düzeltmesi ve testinin yeniden yazımı (yukarıdaki tanım);
    - izle kipinde yargıç beklenmez (yavaş sahte yargıç);
    - belirteçte `semantic: false` → yargıç çağrılmaz, taban kategorisi varsa yalnız onlar;
@@ -879,9 +913,11 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 
    Belge: docs/05 (geçit akışı, risk 4, yol tablosu, `/v1/completions` akış sınırlaması ve araç argümanı engeli
    cümleleri), docs/01 (süreç). ADR-104'e ek kalem (adım 1'de commit'li dosyanın güncellenmesi; TL onaylı commit,
-   ADR-102 madde 2 C ile gelen anayasa metni): "Araç argümanı (TL kararı madde 13): akışsız cevapta maske eşleşmesi →
-   engel; geçmiş mesaj argümanı `structured_messages` ile maskelenir; akışlı cevap davranışı adım 7 kaydında."
-   Akışlı davranışın sonucu `docs/denetim/` kaydına (yönetici) ve sürüm notuna.
+   ADR-102 madde 2 C ile gelen anayasa metni), madde 13 kalemi yerine: "Araç argümanı (TL kararı madde 14): maskelenir,
+   akış durmaz; geçmiş mesajda geçitte `structured_messages`, asistan yolunda LangChain `PIIMiddleware`, düz model
+   yolunda agent-service (K4 kararı: yama izni ve kaldırma koşulu ya da belgelenmiş sınırlama); ENGEL kuralı K5."
+   `/v1/completions` S1 kalemine ölçüm sonucu "eşdeğer" (bugünkü filtre de akışı denetlemiyor) ve müşteri kullanımı
+   cümlesi yerine ölçüm ya da çıkarma (teslim notu 1).
 8. **Geçit hata eşlemesi** — platform-engineer. `hisar_core/gateway_errors.py` `guardrail_block`: `pattern` yoksa
    etiket iletiden.
 
@@ -973,6 +1009,29 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     - değerlendirme kanalı aynı.
 
     Belge: docs/07 (bir satır).
+13a. **Harness araç argümanı maskesi** — agent-engineer.
+    - Dosyalar: `modules/harness/services/{run_layers,harness}.py` (katman listesine iki `PIIMiddleware` örneği),
+      `modules/harness/adapters/http_guard_rules.py` (guard `GuardRules` sözleşmesinin B3 HTTP istemcisi),
+      `apps/agent_service/wiring/*` (bağlama), `PIIDetectionError` → `content_blocked` eşlemesi.
+    - Kurallar koşu başında profil ve anlamsal anahtarla bir kez alınır (önbellek 10 sn).
+
+    Test (birim, sahte kural istemcisi): araç argümanında TCKN → araç maskeli argümanla çalışır, koşu sürer; ENGEL
+    kuralı → `content_blocked` (K5); izle kipinde maske yok; metin akışında ilk parça gecikmesi ölçülür
+    (`_PIIStreamTransformer` harness akışını bekletiyorsa durulur, risk 9); alt asistan kendi profilinin kurallarıyla.
+    Belge: docs/07.
+13b. **Düz model geçişi araç argümanı maskesi** — agent-engineer; public-api-engineer danışması (dış akışın parça
+    sınırları değişir, şema değişmez). **K4 "yama izni" kararıyla girer;** K4 alternatifi seçilirse adım yazılmaz,
+    docs/03'e sınırlama cümlesi girer.
+    - Dosyalar: `modules/harness/services/chat_service.py` (`_passthrough`), `modules/harness/adapters/litellm.py`
+      (`_relay_checked` sonrası araç parçası tamponu), `YAMA(TL izni: <kayıt>)` işareti.
+    - Akışsız: cevaptaki `tool_calls[*].function.arguments` maskelenir. Akışlı: `delta.tool_calls` parçaları
+      argüman tamamlanana kadar bekletilir, maskelenip tek parçada iletilir; metin parçaları ve `[DONE]` sırası
+      korunur; ENGEL kuralı (K5) akış ortası `Content blocked: <ETİKET>` hata çerçevesi (geçitle aynı biçim).
+
+    Test: akışsız ve akışlı araç argümanı maskesi; metin parçaları bekletilmez (ilk parça zamanı); araç parçası tek
+    parçada ve geçerli OpenAI şemasıyla; paralel iki araç çağrısı; ENGEL → hata çerçevesi; araçsız akış baytları
+    aynen (bugünkü `_relay_checked` testleri yeşil). Belge: docs/03 › `/v1/chat/completions` (araç argümanı maskelenir;
+    akışta argüman tek parça), §15 kaydı ve ADR-104 eki yönetici / TL commit'iyle.
 14. **Altyapı** — devops; security danışması (yeni süreç rolü, kasa yolu).
     - `infra/compose.yml` `guard-service` (sağlık denetimi, `restart`).
     - `infra/traefik/dynamic.yml`:
@@ -1063,11 +1122,11 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 **Sıra ve paralellik:**
 - 1 → 2 arka arkaya. 3 → 4 → 5 sırayla (aynı sahip).
 - 6–12 platform-engineer sırayla (9a, 10'dan önce).
-- 13 (agent-engineer) 12'den sonra.
+- 13 (agent-engineer) 12'den sonra; 13a 7 ve 13'ten sonra; 13b 13a'dan sonra ve yalnızca K4 izniyle.
 - 14 (devops) 7'den sonra, 8–13 ile paralel olabilir.
 - 15–16 (frontend-engineer) 11–12'den sonra.
 - 17 platform-engineer 5'ten sonra. 18 (voice) ve 19 (ai-quality) 17 ile paralel olabilir (dosya ortaklığı yok).
-- 20, 7 / 8 / 13 / 14'ten sonra.
+- 20, 7 / 8 / 13 / 13a / 13b / 14'ten sonra.
 - 21, 15 / 17 / 18 / 19 / 20'den sonra.
 - 22, 21'den sonra. 23 en son.
 - Göç başı: yalnızca adım 4 göç yazar. Aynı dosya iki ajana aynı anda verilmez.
@@ -1223,3 +1282,9 @@ Adım 1'de TL onaylı commit; metin taslağı:
   C: kabul ölçütü). Kabul ölçütüne davranışsız geçiş istisnası; geçit akışı madde 8; risk 9; adım 5 araç argümanı test
   tanımı (commit'li kod 455c1e47 uymuyor, adım 7'de düzeltilir); adım 7 testleri ve belge (ADR-104 ek kalemi). Başka
   değişiklik yok.
+- **Sürüm 5 (2026-12-09):** adım 7 denemesi (`scratchpad/ks7b-exp`: akışlı araç argümanı engelden önce ham iletiliyor;
+  geçmiş mesaj argümanı `structured_messages` ile canlıda maskelendi; `/v1/completions` akışı bugünle eşdeğer) ve TL
+  kararı kayıt madde 14 işlendi (ADR-102 madde 2 C; madde 13'ün "Engelle"si kalktı). Araç argümanı maskelenir, akış
+  durmaz: asistan yolunda `PIIMiddleware`, düz model yolunda agent-service (K4 yama izni sorusu), geçmiş mesajda geçit;
+  ENGEL kuralı K5. Kurallar agent-service'e guard-service `/internal/rules` ile (B3; `db-roles.toml` değişmez). Kabul
+  ölçütü, risk 9, geçit akışı 8, adım 5 / 7 testleri, yeni adımlar 13a / 13b, ADR-104 kalemi güncellendi.
