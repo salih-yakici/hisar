@@ -544,24 +544,6 @@ tests:
               description: "Başka modüldeki silinmiş kayda işaret eden bağ var. Olay tüketicisinin işlerine bak (JobsFailing, Loki'de job_id); kök neden bulunmadan elle silme."
               runbook: docs/08-dagitim.md#izleme-adr-016
 
-  # --- GuardrailsNotLoaded: koruması yüklenmeyen kurum varsa → alarm (hemen); 0'a dönünce → yok
-  - interval: 10m
-    input_series:
-      - series: 'hisar_guardrails_not_loaded{job="app", service="portal-api"}'
-        values: "0 2 2 0"
-    alert_rule_test:
-      - eval_time: 10m
-        alertname: GuardrailsNotLoaded
-        exp_alerts:
-          - exp_labels: {severity: critical}
-            exp_annotations:
-              summary: "2 kurumun koruma kuralları model geçidinde çalışmıyor"
-              description: "Kişisel veri maskeleme ve engel bu kurumların isteklerinde uygulanmıyor. LiteLLM günlüğünde MAX_CALLBACKS uyarısına bak; LITELLM_MAX_CALLBACKS'i yükselt, litellm'i yeniden başlat, make guardrails-sync."
-              runbook: docs/08-dagitim.md#izleme-adr-016
-      - eval_time: 30m
-        alertname: GuardrailsNotLoaded
-        exp_alerts: []
-
   # --- GuardJudgeUnavailable (KS): 10 dk'da 5'ten fazla erişilemez / zaman aşımı → alarm; bütçe ve izin sayılmaz
   - interval: 1m
     input_series:

@@ -424,7 +424,7 @@ bao-root: ## SG F1: kurtarma anahtarlarıyla yeni kök belirteci (kurulum dosyas
 models: ## models.toml → GPU vLLM servisleri (compose.gpu.models.yml, ADR-026); sonra make models-sync
 	cd ../backend && uv run python -m modules.inference.adapters.gpu_compose render
 
-guardrails-sync: ## Koruma kuralları uzlaştırması (KR): kayıtlı ayar → LiteLLM, etkin olmayan kurumun koruyucusu silinir (yeniden uygulanabilir)
+guardrails-sync: ## Eski kurum koruyucularını (hisar-<kurum>, -sagla) ve politikalarını LiteLLM'den siler (KS; tek seferlik, yeniden uygulanabilir)
 	$(OPS_CLI) guardrails-sync
 
 litellm-settings: ## Model geçidi ayarı (AKS): elle anahtar değeri kapalı — LiteLLM'in kendi PATCH /update/ui_settings ucu, yeniden uygulanabilir

@@ -206,7 +206,8 @@ if should_run "$PLAN_MODELS"; then
 else
   echo "  Model kataloğu değişmedi: models-sync ve gpu-targets atlandı."
 fi
-make guardrails-sync || echo "  UYARI: koruma uzlaştırması tamamlanamadı (GuardrailsNotLoaded alarmına bak)"
+# KS: eski kurum koruyucuları (hisar-<kurum>, -sagla) ve politikaları LiteLLM'den silinir; yeniden uygulanabilir
+make guardrails-sync || echo "  UYARI: eski kurum koruyucularının temizliği tamamlanamadı (make guardrails-sync yeniden koşulabilir)"
 if should_run "$PLAN_LIMITS_SYNC"; then
   echo "  Kurumların takım hızı (team_tpm / team_rpm) LiteLLM'e yazılıyor"
   make limits-sync

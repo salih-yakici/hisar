@@ -656,77 +656,7 @@
       "gridPos": {
         "x": 0,
         "y": 36,
-        "w": 6,
-        "h": 7
-      }
-    },
-    {
-      "type": "stat",
-      "title": "Koruma kuralları",
-      "description": "",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "max(hisar_guardrails_not_loaded)",
-          "refId": "A",
-          "legendFormat": "",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 1
-              }
-            ]
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "YÜKLÜ"
-                },
-                "1": {
-                  "text": "YÜKLENEMEDİ"
-                }
-              }
-            }
-          ],
-          "noValue": "YÜKLÜ"
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "background",
-        "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        }
-      },
-      "id": 18,
-      "gridPos": {
-        "x": 6,
-        "y": 36,
-        "w": 6,
+        "w": 8,
         "h": 7
       }
     },
@@ -768,11 +698,11 @@
           "mode": "multi"
         }
       },
-      "id": 19,
+      "id": 18,
       "gridPos": {
-        "x": 12,
+        "x": 8,
         "y": 36,
-        "w": 6,
+        "w": 8,
         "h": 7
       }
     },
@@ -814,11 +744,11 @@
           "mode": "multi"
         }
       },
-      "id": 20,
+      "id": 19,
       "gridPos": {
-        "x": 18,
+        "x": 16,
         "y": 36,
-        "w": 6,
+        "w": 8,
         "h": 7
       }
     },
@@ -869,7 +799,7 @@
           "mode": "multi"
         }
       },
-      "id": 21,
+      "id": 20,
       "gridPos": {
         "x": 0,
         "y": 43,
