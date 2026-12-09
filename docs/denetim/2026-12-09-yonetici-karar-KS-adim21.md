@@ -27,3 +27,6 @@ Tür: ADR-102 madde 2 (A); commit'ten önce.
      docs/03 › Koruma (KS) bölümünde (silinen uçlar portal iç uçları, dış sözleşme tablosu değil); eski özel kural
      sözdizimi bilgisi KS bölümüne taşındı.
    - `infra/Makefile:427` yardım metni adım 22'de (devops).
+5. **Security (uygun, veto yok) önerisi:** tüketicisiz `READ` yolları `/policies/list`, `/policies/attachments/list`,
+   `/v2/guardrails/list` da geçitten kalkar (yetkiyi yalnızca daraltır, portal kullanmıyor; temizlik ana anahtarla
+   doğrudan gider). Adım 21 commit'inde. Sunucuda temizlik komutu iki kez koşar; ikincisi 0 / 0 / 0 basmalı.
