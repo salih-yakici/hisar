@@ -16,7 +16,7 @@
 # Şifreleme anahtarları burada değil: kasada transit (aşağıda [transit]); eski SecretBox kopyaları (API_SECRETS_KEY,
 # RUNS_KEY_SECRET, VOICE_BATCH_KEY_SECRET) yalnızca kasasız kurulumda (.env, LocalCrypto) okunur.
 names = ["RAG_TOKEN_PORTAL", "RAG_TOKEN_AGENT", "RAG_TOKEN_RUNS", "API_BRIDGE_TOKEN_PORTAL", "API_BRIDGE_SECRET",
-         "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL", "GUARD_TOKEN_AGENT", "GUARD_TOKEN_RUNS",
+         "LITELLM_ADMIN_TOKEN_PORTAL", "GUARD_TOKEN_PORTAL",
          "LITELLM_ADMIN_TOKEN_GUARD", "GUARD_TOKEN_OPS"]
 optional = ["MARKETPLACE_SEAL_KEY", "SYSTEM_INGEST_KEY"]
 
@@ -98,7 +98,6 @@ DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
 DATABASE_ROLE = "agent-service"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_AGENT}"
 SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_AGENT}"
-GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_AGENT}"            # agent-service → guard-service (kurallar; KS)
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
@@ -108,7 +107,6 @@ DATABASE_URL = "postgresql+psycopg://postgres:5432/${POSTGRES_DB}"
 DATABASE_ROLE = "runs-worker"
 RAG_SERVICE_TOKEN = "${RAG_TOKEN_RUNS}"
 SANDBOX_SERVICE_TOKEN = "${SANDBOX_TOKEN_RUNS}"
-GUARD_SERVICE_TOKEN = "${GUARD_TOKEN_RUNS}"             # runs-worker → guard-service (kurallar; KS)
 SANDBOX_FILES_SECRET = "${OBJECTSTORE_AGENT_FILES_SECRET}"
 AGENT_REDIS_URL = "redis://agent:${REDIS_AGENT_PASSWORD}@redis:6379/0"
 MARKETPLACE_SEAL_KEY = "${MARKETPLACE_SEAL_KEY:-}"
@@ -165,8 +163,6 @@ GUARD_REDIS_URL = "redis://guard:${REDIS_GUARD_PASSWORD}@redis:6379/0"
 # güncel değeri taşır → önce guard-service, sonra litellm (docs/18)
 GUARD_GATEWAY_SECRET = "${GUARD_GATEWAY_SECRET}"
 GUARD_TOKEN_PORTAL = "${GUARD_TOKEN_PORTAL}"             # çağıran başına servis belirteci (SG F1.4)
-GUARD_TOKEN_AGENT = "${GUARD_TOKEN_AGENT}"
-GUARD_TOKEN_RUNS = "${GUARD_TOKEN_RUNS}"
 GUARD_TOKEN_OPS = "${GUARD_TOKEN_OPS}"
 LITELLM_ADMIN_TOKEN = "${LITELLM_ADMIN_TOKEN_GUARD}"     # yargıç anahtarı üretme / silme (litellm-admin geçidi, 9a)
 

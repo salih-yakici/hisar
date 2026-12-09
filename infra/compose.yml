@@ -684,9 +684,6 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080         # realm JWKS
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}                 # model kataloğu arka ucu (models.toml, ADR-026)
       RAG_SERVICE_URL: http://rag-service:8200           # ajan araçları (1.5)
-      # Koruma kuralları (KS, araç argümanı maskesi): guard-service iç ucu; erişilemezse araç maskesiz çalışır (K3)
-      GUARD_SERVICE_URL: http://guard-service:8500
-      GUARD_RULES_TIMEOUT_S: ${GUARD_RULES_TIMEOUT_S:-3}
       FORWARDED_ALLOW_IPS: 172.30.240.250                # X-Forwarded-For yalnızca traefik'ten (Ö6)
       CATALOG_DIR: /etc/hisar/catalog                    # skill yönergeleri (1.10.4)
       # kod çalıştırma (ADR-042): kümedeki sandbox-service (NodePort, yalnızca sandboxk8s ağı)
@@ -736,9 +733,6 @@ services:
       LITELLM_BASE_URL: http://litellm:4000             # master key YOK: kuyruktaki müşteri anahtarı (ADR-009)
       MODEL_BACKEND: ${MODEL_BACKEND:-ollama}
       RAG_SERVICE_URL: http://rag-service:8200
-      # Koruma kuralları (KS, araç argümanı maskesi): guard-service iç ucu; erişilemezse araç maskesiz çalışır (K3)
-      GUARD_SERVICE_URL: http://guard-service:8500
-      GUARD_RULES_TIMEOUT_S: ${GUARD_RULES_TIMEOUT_S:-3}
       CATALOG_DIR: /etc/hisar/catalog
       SANDBOX_SERVICE_URL: ${SANDBOX_SERVICE_URL:-http://sandbox-k8s:30840}
       OBJECTSTORE_ENDPOINT: objectstore:9000

@@ -93,7 +93,7 @@ for path in /key/list /ui /team/list /spend/logs /model/info /v1/model/info /v1/
   check deny GET "$A" "$path"
 done
 # Koruma Servisi'nin geçit ucu (yalnızca LiteLLM, iç ağ) ve iç uçları (Dene, kurallar) dışarı kapalı
-for path in /internal/check /internal/rules /beta/litellm_basic_guardrail_api /v1/guard/../../internal/check; do
+for path in /internal/check /beta/litellm_basic_guardrail_api /v1/guard/../../internal/check; do
   check deny POST "$A" "$path"
 done
 (( fail )) && { echo "YÖNLENDİRME TESTİ BAŞARISIZ"; exit 1; }
