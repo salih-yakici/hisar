@@ -291,7 +291,7 @@ Bunlarla insan giriş yapmaz; servisler bağlanır. Parolaların hepsi `make ini
 | `agent` | `REDIS_AGENT_PASSWORD` | agent-service, runs-worker | yalnızca eşzamanlılık kapısı (`gate:*`, ADR-048) |
 | `rag` | `REDIS_RAG_PASSWORD` | rag-service | yalnızca genel RAG API'sinin hız sayacı (`rag:rl:*`; INCR/EXPIRE, M2) |
 | `voiceagent` | `REDIS_VOICE_AGENT_PASSWORD` | voice-agent | yalnızca görüşme bileti (`vt:*`, GETDEL) ve eşzamanlı görüşme sayacı (`vc:*`) |
-| `guard` | `REDIS_GUARD_PASSWORD` | guard-service | yalnızca `guard:*` (akış durumu: yargılanmış önek uzunluğu ve özeti, metin yok; KS) |
+| `guard` | `REDIS_GUARD_PASSWORD` | guard-service | yalnızca `guard:*` (akış durumu: yargılanmış önek uzunluğu ve özeti, metin yok; sayılmış bulgu kümesi `SADD`; yargıç anahtarı önbelleği, şifreli; KS) |
 | `ops` | `REDIS_OPS_PASSWORD` | ops-api | yalnızca `ops:*` |
 | `monitor` | `REDIS_MONITOR_PASSWORD` | redis-exporter | yalnızca bilgi okuma |
 | `admin` | `REDIS_ADMIN_PASSWORD` | yalnızca bakım (insan) | hepsi |
