@@ -2186,6 +2186,8 @@ Uygulama kuralları:
   yanıt `content_blocked` 400; akışta, geçidin metin engelindekiyle aynı akış ortası çerçeve gelir ve akış biter
   (`[DONE]` yok): `data: {"error": {"message": "Content blocked: <ETİKET>", "type": "None", "param": "None", "code": "400"}}`.
   İstemci engeli `message` önekinden tanır. Araçsız istekte akış değişmez.
+- Düz model geçişinde eski `functions` / `function_call` alanları `validation_error` 422 ile reddedilir (araç argümanı
+  korumasının kapsamı; yerine `tools` / `tool_choice` kullanın). Araç türü yalnızca `function`.
 - Düz model adının durumu (MY; ADR-026 eki, ADR-099 ek 1): aşağıdaki "Model adı kuralı".
 - `assistant:<slug>`: ajan çalışır (docs/07). Önce yerleşik `document-assistant` (kodda), sonra
   kiracının asistanları (tablo, 1.6); `assistant:taslak` yalnızca portal sohbet anahtarıyla.

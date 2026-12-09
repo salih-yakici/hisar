@@ -18,6 +18,7 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ConfigDict
 
+from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError
 from hisar_core.metrics import GUARD_CHECKS
 from modules.guard.contract import (
@@ -62,13 +63,15 @@ def snapshot(applied: Rules = MASKING, observed: Rules = MASKING, mode: Mode = M
 class FakeRules:
     """`GuardRules`: kaydeder (kurum, profil, anlamsal); `fail` → servis erişilemez."""
 
-    def __init__(self, snap: RuleSnapshot | None = None, *, fail: bool = False) -> None:
-        self.snap, self.fail, self.asked = snap or snapshot(), fail, []
+    def __init__(self, snap: RuleSnapshot | None = None, *, fail: bool = False, unsigned: bool = False) -> None:
+        self.snap, self.fail, self.unsigned, self.asked = snap or snapshot(), fail, unsigned, []
 
     async def rules(self, tenant_id, profile_id, *, semantic):
         self.asked.append((tenant_id, profile_id, semantic))
         if self.fail:
             raise GuardServiceUnavailableError("guard-service erişilemedi")
+        if self.unsigned:                    # `HttpGuardRules` → `JobTokens.for_tenant`: kasa imzalayamadı
+            raise CryptoError("imzalanamadı (guard-agent: ConnectionError)")
         return self.snap
 
 
@@ -139,8 +142,11 @@ async def test_block_skips_the_tool_ends_with_content_blocked_and_the_thread_con
     saver, config = InMemorySaver(), {"configurable": {"thread_id": "t1"}}
     agent = _agent([_call({"tckn": "1", "note": "kartal uçtu"}), AIMessage(content="Merhaba, buyurun.")], ran,
                    FakeRules(), saver)
+    blocked = GUARD_CHECKS.labels("rules", "output", "blocked")
+    before = blocked._value.get()
     with pytest.raises(AppError) as e:
         await agent.ainvoke({"messages": [HumanMessage("kaydet")]}, config=config)
+    assert blocked._value.get() - before == 1
     assert e.value.code == "content_blocked" and e.value.details == [{"field": "rule", "issue": "word"}]
     assert ran == []
     state = (await agent.aget_state(config)).values["messages"]
@@ -174,11 +180,12 @@ async def test_first_text_chunk_is_not_delayed_by_the_layer():
     assert [t for t in with_layer if t] == [w + " " for w in WORDS.split(" ")] and rules.asked == []
 
 
-async def test_rules_unavailable_tool_runs_unmasked_with_warning(caplog):
+@pytest.mark.parametrize("failure", [{"fail": True}, {"unsigned": True}])
+async def test_rules_unavailable_tool_runs_unmasked_with_warning(caplog, failure):
     """K3: guard-service erişilemez → araç maskesiz çalışır, `unchecked` sayılır, metinsiz uyarı; koşuda bir kez
     sorulur (her araçta beklenmez)."""
     ran: list[dict[str, Any]] = []
-    rules = FakeRules(fail=True)
+    rules = FakeRules(**failure)
     unchecked = GUARD_CHECKS.labels("rules", "output", "unchecked")
     before = unchecked._value.get()
     await _agent([_call({"tckn": TCKN}), _call({"tckn": TCKN}, "c2"), AIMessage(content="Tamam.")], ran,

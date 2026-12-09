@@ -158,10 +158,11 @@ async def test_toolless_stream_bytes_are_unchanged_and_rules_are_not_asked_witho
     assert b"".join([c async for c in out.chunks]) == b"".join(parts) and rules.asked == []
 
 
-async def test_rules_unavailable_passes_raw_arguments(caplog):
-    """K3: kurallar alınamazsa denetimsiz sürer, uyarı."""
+@pytest.mark.parametrize("failure", [{"fail": True}, {"unsigned": True}])
+async def test_rules_unavailable_passes_raw_arguments(caplog, failure):
+    """K3: kurallar alınamazsa (servis ya da kasa imzası) denetimsiz sürer, uyarı."""
     raw = json.dumps({"tckn": TCKN})
-    svc, _ = service(FakeRules(fail=True), message={"role": "assistant", "content": None, "tool_calls": [_call(raw)]})
+    svc, _ = service(FakeRules(**failure), message={"role": "assistant", "content": None, "tool_calls": [_call(raw)]})
     out = await svc.run(CALLER, req(False))
     assert out.body["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] == raw
     assert "guard.rules_unavailable" in [r.message for r in caplog.records]

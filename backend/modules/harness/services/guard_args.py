@@ -23,6 +23,7 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, ToolCallReq
 from langchain_core.messages import BaseMessage, ToolMessage
 from langgraph.runtime import Runtime
 
+from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError
 from hisar_core.gateway_errors import block_error
 from hisar_core.json_values import is_object
@@ -69,7 +70,7 @@ class GuardArgs(AgentMiddleware):
             try:
                 self._loaded.append(await self._rules.rules(self._tenant, _profile(self._selection.profile),
                                                             semantic=self._selection.semantic))
-            except (GuardServiceUnavailableError, AppError):
+            except (GuardServiceUnavailableError, AppError, CryptoError):   # K3: servis ya da kasa imzası
                 log.warning("guard.rules_unavailable", extra={"tenant_id": str(self._tenant)})
                 self._loaded.append(None)
         return self._loaded[0]
@@ -84,6 +85,7 @@ class GuardArgs(AgentMiddleware):
         if checked.blocked is not None:
             label = checked.blocked.block_label
             log.info("guard.tool_blocked", extra={"rule": label})
+            GUARD_CHECKS.labels("rules", Side.OUTPUT.value, Outcome.BLOCKED.value).inc()
             return ToolMessage(content=BLOCKED_NOTE, tool_call_id=call["id"], name=call["name"], status="error",
                                response_metadata={BLOCK_MARK: label})
         if checked.value is call["args"] or not is_object(checked.value):

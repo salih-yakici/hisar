@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from functools import partial
 from typing import Any
 
+from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError, Shared
 from hisar_core.gateway_errors import block_error
 from hisar_core.json_values import as_array, as_object, is_array, is_object
@@ -103,7 +104,7 @@ class ChatService:
             return None
         try:
             snapshot = await self._guard_rules.rules(caller.tenant_id, None, semantic=True)
-        except (GuardServiceUnavailableError, AppError):
+        except (GuardServiceUnavailableError, AppError, CryptoError):   # K3: servis ya da kasa imzası
             log.warning("guard.rules_unavailable", extra={"tenant_id": str(caller.tenant_id)})
             GUARD_CHECKS.labels("rules", Side.OUTPUT.value, Outcome.UNCHECKED.value).inc()
             return None
