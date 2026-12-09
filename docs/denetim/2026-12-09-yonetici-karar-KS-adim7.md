@@ -23,3 +23,18 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu, kayıt commit'ten önce.
    başka kurumun profili için kalır — sızıntı yok). Böylece adım 13a'da yarış durumunda maske atlanmaz.
 7. **Bekletme uzunluğu düzeltmesi** (maskeli metinden hesaplanır; canlı denemede bulundu) kabul.
 8. **Müşteri kullanımı cümlesi** (teslim notu 1) yazılmadı: ölçülmedi; "ölç ya da çıkar" seçeneğinin "çıkar" dalı.
+
+## Ek — güvenlik danışması (2026-12-09, veto: akış durumu anahtarı)
+
+9. **Y1 (YÜKSEK, veto):** akış durumu anahtarı `guard:stream:<litellm_call_id>` istemcinin ayarlayabildiği
+   `x-litellm-call-id`'den kuruluyor; kurum yok. Karar: anahtar `guard:stream:<tenant_id>:<user_api_key_hash>:<call_id>`
+   olur (LiteLLM'in kendi `_scoped_store_key` emsali) ve duruma yargılanmış önekin özeti yazılır; gelen metin aynı
+   önekle başlamıyorsa durum sıfırlanır. Tür (A): plan anahtar biçimini uygulama ayrıntısı olarak yazıyor; davranış,
+   kabul ölçütü ve test seviyesi değişmez, düzeltme güvenli yönde. Plan / docs/05 anahtar cümlesi bu adımın belge
+   güncellemesinde yeni biçimle yazılır. Testler: aynı çağrı kimliğiyle ikinci istek yeniden yargılanır; başka kurumun
+   aynı kimliği ayrı durum kullanır. Teslim kapısında denetmene raporlanır.
+10. **Y2 (ORTA, doğrulanacak):** istemcinin gövdedeki `litellm_metadata.user_api_key_team_id` alanı 1.103.4'te
+    `/chat/completions` ve `/v1/completions` yollarında siliniyor mu — commit'ten önce canlı denemeyle doğrulanır.
+    Silinmiyorsa iş durur, seçenek TL'ye gider (yama yok).
+11. **D1:** `/internal/rules` profil ve anlamsal bilgisini imzalı belirteç iddialarından okur (sorgu parametresi
+    yok). **D2:** `guard.no_tenant` logunda `key_alias` yerine kısaltılmış `key_hash`.
