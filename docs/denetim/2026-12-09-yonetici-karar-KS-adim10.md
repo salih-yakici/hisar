@@ -22,3 +22,6 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
    yargıç anahtarı önbellek ömrü (≤55 dk) boyunca `unavailable` döner ve `GuardJudgeUnavailable` alarmı çalar.
 6. **Devops ek commit'i:** guard-service `LITELLM_ADMIN_URL` + litellm-admin'e ağ erişimi, kasa transit `call-keys`
    şifreleme / çözme ve `guard-agent` / `guard-runs` `read_key`, docs/18 notu. Redis ACL değişmez.
+7. **Security danışması (uygun, veto yok) takipleri:** B2 — yargıç çağrısı 401 / 403 alırsa önbellek girdisi silinir
+   (`RedisChatKeyStore.drop`); madde 5'teki ≤55 dk pencere bir isteğe iner, adım 10'da. B1 — guard-service'e ayrı transit
+   anahtarı (`guard-keys`) İleride (plan ve kasa adımı ister). B3 kabul (madde 3).
