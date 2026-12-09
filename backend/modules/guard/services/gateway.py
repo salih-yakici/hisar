@@ -7,8 +7,8 @@ katmanı + çıktı anlamı) ve `hisar-koruma-anlam` (istek: girdi anlamı, `sta
    `guard-runs`, `tid` = takımın kurumu). İddiasız belirteç = kurum varsayılanı, anlamsal açık. Geçersiz ya da başka
    kurumun belirteci yok sayılır (`guard.foreign_token`), kurum varsayılanı uygulanır.
 3. Kural katmanı her turda bütün metne; uygulanan engel varsa yargıca gidilmez. Araç sonucu `scan_documents`, çıktı
-   `scan_output` ile. Geçmiş asistan iletisinin araç argümanı satır geri yazımıyla maskelenir; cevaptaki araç
-   argümanına yalnızca ENGEL (LiteLLM geri yazamaz; maske agent-service'te, TL kararı madde 14).
+   `scan_output` ile. Araç argümanı hiçbir yolda maskelenmez (TL kararı F2): geçmiş asistan iletisinin argümanı
+   denetlenmez, cevaptaki argümana yalnızca ENGEL (JSON metin yaprakları, `messages.argument_text`).
 4. Anlam: girdide yalnızca istek kullanıcı iletisiyle bitiyorsa son ileti; çıktıda yeni biten cümleler
    (önceki bağlamla).
    Uygulanan kurallarda hedef yoksa (izle kipi) yargıç beklenmez, arka planda koşar ve sayılır.
@@ -46,9 +46,8 @@ from modules.guard.domain.floor import Effective, effective
 from modules.guard.domain.messages import (
     TOOL,
     Row,
+    argument_text,
     ends_with_user,
-    masked_rows,
-    row_arguments,
     text_roles,
     tool_arguments,
 )
@@ -105,7 +104,6 @@ class GatewayCall:
 class GatewayAnswer:
     action: Action
     texts: tuple[str, ...] | None = None
-    rows: tuple[dict[str, object], ...] | None = None
     holdback: tuple[int, ...] | None = None
     blocked_reason: str | None = None
 
@@ -205,10 +203,9 @@ class GatewayService:
         call, eff = ctx.call, ctx.eff
         roles = text_roles(call.texts, call.rows)
         passes = [self._input_pass(eff, t, r) for t, r in zip(call.texts, roles, strict=True)]
-        args = [rule_pass(eff, self.pack, a, Side.INPUT) for a in row_arguments(call.rows)]
         last = passes[-1] if passes else _empty("")
         result = decide(eff, Side.INPUT, call.texts[-1] if call.texts else "", last, None, _NO_TARGETS)
-        block = next((p for p in [*passes, *args] if p.applied.blocked is not None), None)
+        block = next((p for p in passes if p.applied.blocked is not None), None)
         if block is not None:
             blocked = decide(eff, Side.INPUT, "", block, None, _NO_TARGETS)
             # geçmişteki engel yalnızca engel olarak sayılır (son ileti dışındaki bulgular yeniden sayılmaz)
@@ -217,10 +214,6 @@ class GatewayService:
             return _blocked(blocked), Verdict.BLOCK
         await self._record(ctx, result.findings)
         texts = tuple(p.applied.text for p in passes)
-        if call.rows and any(p.applied.text != a for p, a in zip(args, row_arguments(call.rows), strict=True)):
-            rows = masked_rows(call.rows, lambda role, t: self._input_pass(eff, t, role).applied.text,
-                               lambda a: rule_pass(eff, self.pack, a, Side.INPUT).applied.text)
-            return GatewayAnswer(Action.INTERVENED, texts=texts, rows=tuple(rows)), Verdict.MASK
         if texts != call.texts:
             return GatewayAnswer(Action.INTERVENED, texts=texts), Verdict.MASK
         return GatewayAnswer(Action.NONE), result.verdict
@@ -248,7 +241,7 @@ class GatewayService:
         key = self._key(ctx)
         state = await self.streams.state(key, call.texts)
         for a in tool_arguments(call.tool_calls):
-            arg = gateway_tool_arguments_pass(eff, self.pack, a)
+            arg = gateway_tool_arguments_pass(eff, self.pack, argument_text(a))
             result = decide(eff, Side.OUTPUT, a, arg, None, _NO_TARGETS)
             await self._count_stream(ctx, result.findings)
             if result.blocked_by:

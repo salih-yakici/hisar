@@ -5,7 +5,7 @@ import asyncio
 import logging
 from uuid import uuid4
 
-from modules.guard.contract import Category, Mode, RuleAction, Rules
+from modules.guard.contract import Category, CustomRule, Mode, RuleAction, Rules
 from modules.guard.domain.engine import Judgement
 from modules.guard.domain.segments import extends
 from modules.guard.services.floor import FloorService
@@ -83,29 +83,22 @@ async def test_signed_token_selects_profile_and_forged_tokens_fall_back(caplog):
     assert (await _post(w, litellm_body("request", [TCKN], token=deleted))).json()["action"] == "GUARDRAIL_INTERVENED"
 
 
-async def test_history_tool_arguments_masked_via_structured_messages():
-    """Canlı deneme A'nın biçimi: sistem iletisi kapsam dışı; satır geri yazılınca LiteLLM `texts`'i yok sayar."""
+async def test_history_tool_arguments_neither_masked_nor_blocked():
+    """TL kararı F2 (adım 24a): geçmiş asistan iletisindeki araç argümanı ne maskelenir ne engellenir; satır geri
+    yazımı yok, yanıt yalnızca `texts` (içerik metinleri kurallara tabi)."""
     w = world()
     await w.profile(Mode.ENFORCE, default=True)
-    rows = [{"role": "user", "content": f"kaydet {TCKN}"},
-            {"role": "assistant", "content": None, "tool_calls": [tool_call(f'{{"tckn": "{TCKN}"}}')]},
+    rows = [{"role": "user", "content": "kaydet"},
+            {"role": "assistant", "content": None, "tool_calls": [tool_call(f'{{"tckn": "{TCKN}", "x": "kartal"}}')]},
             {"role": "tool", "tool_call_id": "call_0", "content": f"kayıt {TCKN}"},
             {"role": "user", "content": "devam"}]
-    texts = [f"kaydet {TCKN}", f"kayıt {TCKN}", "devam"]
-    body = litellm_body("request", texts, rows=rows, tool_calls=[tool_call(f'{{"tckn": "{TCKN}"}}')])
-    out = (await _post(w, body)).json()
-    assert out["action"] == "GUARDRAIL_INTERVENED"
-    assert out["texts"] == ["kaydet [TCKN_REDACTED]", "kayıt [TCKN_REDACTED]", "devam"]
-    assert out["structured_messages"] == [
-        {"role": "user", "content": "kaydet [TCKN_REDACTED]"},
-        {"role": "assistant", "content": None, "tool_calls": [tool_call('{"tckn": "[TCKN_REDACTED]"}')]},
-        {"role": "tool", "tool_call_id": "call_0", "content": "kayıt [TCKN_REDACTED]"},
-        {"role": "user", "content": "devam"}]
-    blocked = litellm_body("request", ["devam"], rows=[{"role": "assistant", "content": None,
-                                                        "tool_calls": [tool_call('{"x": "kartal"}')]},
-                                                       {"role": "user", "content": "devam"}])
-    assert (await _post(w, blocked)).json()["action"] == "BLOCKED"
-    assert w.counted() == [("input", "custom", "GIZLI", "blocked")]                  # geçmiş: yalnızca engel
+    out = (await _post(w, litellm_body("request", ["kaydet", f"kayıt {TCKN}", "devam"], rows=rows))).json()
+    assert out == {"action": "GUARDRAIL_INTERVENED", "texts": ["kaydet", "kayıt [TCKN_REDACTED]", "devam"]}
+    only_args = litellm_body("request", ["devam"], rows=[{"role": "assistant", "content": None,
+                                                          "tool_calls": [tool_call(f'{{"x": "kartal {TCKN}"}}')]},
+                                                         {"role": "user", "content": "devam"}])
+    assert (await _post(w, only_args)).json() == {"action": "NONE"}
+    assert w.counted() == []
 
 
 async def test_tool_messages_scanned_only_with_scan_documents():
@@ -149,6 +142,30 @@ async def test_long_unpunctuated_stream_never_sends_half_an_entity():
     text2 = r2["texts"][0]
     assert extends(sent, text2) and text2.startswith(head + "[TCKN_REDACTED]") and TCKN not in text2
     assert extends(sent, text2[:len(text2) - r2["stream_holdback_chars"][0]])
+
+
+async def test_response_tool_argument_escaped_unicode_is_still_blocked():
+    """Teslim notu 3: model argümanı kaçışlı Unicode ile üretse de ENGEL kelimesi yakalanır (argüman JSON olarak
+    ayrıştırılır, metin yaprakları denetlenir; geçersiz JSON'da ham metin)."""
+    w = world()
+    rules = Rules(entities=RULES.entities, custom=(CustomRule("keyword", "Personel", "çalışan", "BLOCK"),),
+                  scan_output=True)
+    await w.profile(Mode.ENFORCE, default=True, rules=rules)
+    escaped = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"q": "\\u00e7al\\u0131\\u015fan"}')]))
+    assert escaped.json() == {"action": "BLOCKED", "blocked_reason": "Content blocked: word"}
+    raw = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"q": "çalışan" bozuk')], call_id="c-2"))
+    assert raw.json()["action"] == "BLOCKED"
+    nested = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"a": [{"b": "Çalışan listesi"}]}')],
+                                         call_id="c-3"))
+    assert nested.json()["action"] == "BLOCKED"
+    clean = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"q": "\\u00e7ay"}')], call_id="c-4"))
+    assert clean.json()["action"] == "NONE"
+    key = await _post(w, litellm_body("response", [], tool_calls=[tool_call('{"\\u00e7al\\u0131\\u015fan": 1}')],
+                                      call_id="c-5"))
+    assert key.json()["action"] == "BLOCKED"                                          # anahtar da yaprak (Y2)
+    deep = "[" * 100_000 + '"çalışan"' + "]" * 100_000                                # ayrıştırılamaz: ham metin (Y1)
+    nested_deep = await _post(w, litellm_body("response", [], tool_calls=[tool_call(deep)], call_id="c-6"))
+    assert nested_deep.json()["action"] == "BLOCKED"
 
 
 async def test_stream_rounds_hold_back_mask_block_and_count_once():

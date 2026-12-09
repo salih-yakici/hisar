@@ -119,8 +119,9 @@ def test_output_side_rules_only_with_scan_output():
     assert _decide(scanned, TCKN, side=Side.OUTPUT, floor=EMPTY_FLOOR).text == "[TCKN_REDACTED]"
 
 
-def test_tool_arguments_masked_and_blocked_by_one_rule_layer():
-    """TL kararı madde 14: araç argümanında MASKE maskeler, ENGEL engeller (akışlı / akışsız ayrımı yok)."""
+def test_rule_layer_applies_to_json_argument_text():
+    """Kural katmanı JSON argüman metninde de iki tarafta aynı çalışır; geçit bundan yalnızca ENGEL'i kullanır (TL kararı
+    F2: argüman maskelenmez, `test_gateway_response_tool_arguments_block_only`)."""
     eff = effective(Policy(Rules(entities=PROFILE.entities, custom=PROFILE.custom, scan_output=True), Mode.ENFORCE),
                     EMPTY_FLOOR, semantic=True)
     args = f'{{"tckn": "{TCKN}"}}'
@@ -195,3 +196,15 @@ def test_rule_order_checksum_then_pattern_then_custom_pattern_then_keyword():
     assert _decide(policy, text.replace(TCKN, ""), floor=EMPTY_FLOOR).blocked_by == "EPOSTA"
     assert _decide(policy, "kartal PRJ-1234", floor=EMPTY_FLOOR).blocked_by == "KOD"  # kalıp kelimeden önce
     assert _decide(policy, "kartal", floor=EMPTY_FLOOR).blocked_by == "word"
+
+
+def test_argument_text_keys_values_raw_numbers_and_fallback():
+    """Cevap argümanı (teslim notu 3, security Y1–D3): anahtar ve değer yaprakları; sayı kaynaktaki biçimiyle (bilimsel
+    gösterim dahil); geçersiz ya da çok derin JSON'da ham metin."""
+    from modules.guard.domain.messages import argument_text
+    assert argument_text('{"a": {"anahtar": ["x", 10000000146, 1.5e3, true, null]}}').split("\n") == \
+        ["a", "anahtar", "x", "10000000146", "1.5e3"]
+    assert argument_text('{"q": bozuk') == '{"q": bozuk'
+    deep = "[" * 100_000 + "1" + "]" * 100_000
+    assert argument_text(deep) == deep
+

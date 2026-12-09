@@ -164,23 +164,25 @@ uygulamaz. Noktalama ya da satır sonu olmadan biten son parça kural katmanınd
 denetimine girmeden gösterilebilir. Servis cevabın akışlı mı akışsız mı olduğunu bilmediği için aynı kural akışsız
 cevabın noktalamasız son parçası için de geçerlidir.
 
-**Araç çağrısı argümanı (TL kararı madde 14):** MASKE kuralı araç argümanını maskeler, akış ve görüşme durmaz; ENGEL
-kuralı o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
+**Araç çağrısı argümanı (TL kararı F2, KS sürüm 7):** argüman hiçbir yolda maskelenmez; MCP / REST / web araçlarına
+ham değer gider (kişisel verinin araca gitmemesi gerekiyorsa kurum ENGEL kuralı tanımlar). ENGEL kuralı yalnızca geçitte
+uygulanır ve o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
 
-- **Geçmiş asistan iletisi (istek):** argüman satır geri yazımıyla (`structured_messages`) maskelenir. Satır geri
-  yazılınca LiteLLM `texts`'i yok sayar: servis satırların içerik metinlerini de maskeler; satırın diğer alanları
-  (gelen `content: null` dahil) aynen döner. Canlı doğrulandı (2026-12-09, LiteLLM 1.103.4 + sahte model; önce sahte
-  koruma servisiyle, sonra bu servisin geçit ucuyla): modele giden istekte argüman ve kullanıcı metni maskeli, sistem
-  iletisi aynen. LiteLLM servise gösterdiği asistan satırında boş `content` alanını yazmaz; modele giden satırda da
-  yoktur (OpenAI biçiminde araç çağrılı asistan iletisinde geçerli).
-- **Cevap:** LiteLLM cevaptaki argümanı geri yazamaz (akışsız yanıtta `tool_calls` alanı yok; akışta araç parçası
-  `tool_only` olarak engel kararından önce ham iletilir, "v1 does not transform streamed tool calls"). Servis burada
-  yalnızca ENGEL kuralını uygular; MASKE agent-service'te, araca ve istemciye giden değerde uygulanır (asistan yolu
-  adım 13a, düz model yolu adım 13b). Akışta engel kararı akış sonunda gelir: istemci araç parçalarını aldıktan sonra
-  `{"error": {"message": "Content blocked: <ETİKET>"}}` çerçevesi gelir, `finish_reason` ve `[DONE]` gelmez (ölçüldü).
-  Harness araç çağrısını yalnızca akış hatasız bitince verir: araç çalışmaz, argüman kullanıcıya akmaz
-  (`tests/modules/harness/test_guard_streamed_tool_block.py`). Bugünkü içerik filtresi akıştaki araç argümanını hiç
-  denetlemiyor (ölçüldü: maskesiz, engelsiz, `finish_reason` ve `[DONE]` ile biter); yeni yapı bugünden sıkıdır.
+- **Geçmiş asistan iletisi (istek):** argüman denetlenmez (ne maske ne engel; satır geri yazımı yok, yanıt yalnızca
+  `texts`). O argüman üretildiği cevapta geçitte denetlenmişti; her turda yeniden denetlemek ENGEL eşleşen tek geçmiş
+  argümanla görüşmeyi kilitlerdi. Müşterinin kendi gönderdiği geçmiş (düz model) de denetlenmez.
+- **Cevap:** servis argümana yalnızca ENGEL kuralını uygular. Argüman JSON olarak ayrıştırılır, anahtar ve değer
+  yaprakları denetlenir (sayı kaynaktaki biçimiyle): kaçışlı Unicode ya da kaçışlı tırnakla üretilen değer de yakalanır;
+  geçersiz ya da çözülemeyecek kadar derin iç içe JSON'da ham metin.
+  LiteLLM cevaptaki argümanı geri yazamaz (akışsız yanıtta `tool_calls` alanı yok; akışta araç parçası `tool_only`
+  olarak engel kararından önce ham iletilir). Akışta engel kararı akış sonunda gelir: istemci araç parçalarını aldıktan
+  sonra `{"error": {"message": "Content blocked: <ETİKET>"}}` çerçevesi gelir, `finish_reason` ve `[DONE]` gelmez
+  (ölçüldü). Harness araç çağrısını yalnızca akış hatasız bitince verir: araç çalışmaz, argüman kullanıcıya akmaz
+  (`tests/modules/harness/test_guard_streamed_tool_block.py`).
+- **Belgelenmiş sınırlama (S2):** düz model akışında müşteri istemcisi araç argümanını engel çerçevesinden önce alır.
+  Bugünkü içerik filtresi akıştaki araç argümanını hiç denetlemiyordu (ölçüldü: maskesiz, engelsiz); `scan_output`
+  açık kurumda akışsız argümanı maskeliyordu, bu davranış TL kararıyla kalktı.
+- Asistan yolunda koruma geçitte: koruma servisi düşerse (K3) argüman denetlenmeden geçer (açık-hata kuralı).
 - **Kurallar agent-service'e:** `GET /internal/rules` (servis belirteci + çağıranın kendi anahtarıyla imzalı koruma
   belirteci; agent-service ve runs-worker). Kurum, profil ve anlamsal anahtar belirtecin iddialarından okunur (sorgu
   parametresi yok); silinmiş ya da kurumda görünmeyen profilde kurum varsayılanı (geçitle aynı). Yanıt etkin kural

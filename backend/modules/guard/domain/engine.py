@@ -1,11 +1,9 @@
 """Kural ve anlam katmanlarının girdisi (KS › Geçit akışı 3–4): kural katmanı uygulanan ve gözlenen kurallarla
 ayrı koşar (izle kipinde "uygulansaydı"); yargıca yalnızca o taraf için etkin kategori ya da konu varsa gidilir.
 
-Araç çağrısı argümanı (TL kararı madde 14): MASKE maskeler, ENGEL engeller; akışlı / akışsız ayrımı yok (tek kural
-katmanı, `rule_pass`). Geçitte istekteki geçmiş argüman böyle maskelenir (`structured_messages`). Geçidin cevap
-tarafında LiteLLM argümanı geri yazamaz (akışta `tool_only` parçası ham iletilir, akışsız yanıtta `tool_calls`
-alanı yok): servis orada yalnızca ENGEL kuralını uygular (`gateway_tool_arguments_pass`), maske
-agent-service'te (adım 13a / 13b).
+Araç çağrısı argümanı (TL kararı F2): hiçbir yolda maskelenmez. Geçitte istekteki geçmiş argüman denetlenmez; cevaptaki
+argümana yalnızca ENGEL kuralı uygulanır (`gateway_tool_arguments_pass`; metin aynen, maske bulgusu yok). Akışta engel
+kararı akış sonunda gelir, harness aracı yalnızca hatasız akışta çalıştırır.
 """
 from __future__ import annotations
 
@@ -46,8 +44,8 @@ def rule_pass(effective: Effective, pack: Pack, text: str, side: Side) -> RulePa
 
 
 def gateway_tool_arguments_pass(effective: Effective, pack: Pack, text: str) -> RulePass:
-    """Geçit cevabındaki araç argümanı: yalnızca ENGEL kuralı (metin aynen, maske bulgusu yok). MASKE kuralını
-    agent-service araca / istemciye giden değerde uygular; burada maskelenmiş metin LiteLLM'de yine ham kalırdı."""
+    """Geçit cevabındaki araç argümanı (`messages.argument_text`): yalnızca ENGEL kuralı (metin aynen, maske bulgusu
+    yok). Argüman hiçbir yolda maskelenmez (TL kararı F2)."""
     full = rule_pass(effective, pack, text, Side.OUTPUT)
 
     def block_only(r: RuleResult) -> RuleResult:

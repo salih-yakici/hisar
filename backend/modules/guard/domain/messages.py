@@ -5,14 +5,17 @@
   dize içerik bir metin, liste içerikte her `text` öğesi bir metin. `structured_messages` aynı kapsamdaki satırlar;
   metnin hangi rolden geldiği (araç sonucu → `scan_documents`) satırlardan çıkarılır. Sayı tutmazsa rol bilinmez:
   bütün metinler kullanıcı metni sayılır (hepsi denetlenir).
-- Geçmiş asistan iletisindeki araç argümanı yalnızca satır geri yazımıyla maskelenebilir (yanıtta `tool_calls` yok).
-  Satır geri yazılınca LiteLLM `texts`'i yok sayar: satırın içerik metinleri de maskelenir; `content: null` korunur.
+- Araç çağrısı argümanı hiçbir yolda maskelenmez (TL kararı F2); geçmiş asistan iletisindeki argüman denetlenmez.
+  Cevaptaki argümana yalnızca ENGEL uygulanır: argüman JSON olarak ayrıştırılır, anahtar ve değer yaprakları denetlenir
+  (kaçışlı Unicode / tırnakla üretilen değer de yakalanır; sayı kaynaktaki biçimiyle); geçersiz ya da çok derin JSON'da
+  ham metin.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+import json
+from collections.abc import Mapping, Sequence
 
-from hisar_core.json_values import as_array, as_object, is_array, is_object
+from hisar_core.json_values import as_array, as_object, is_object
 
 Row = Mapping[str, object]
 USER, TOOL = "user", "tool"
@@ -44,37 +47,25 @@ def tool_arguments(calls: Sequence[object]) -> tuple[str, ...]:
     return tuple(str(as_object(as_object(c).get("function")).get("arguments") or "") for c in calls)
 
 
-def row_arguments(rows: Sequence[Row] | None) -> tuple[str, ...]:
-    return tuple(a for row in rows or () for a in tool_arguments(as_array(row.get("tool_calls"))))
+def argument_text(raw: str) -> str:
+    """Denetlenecek argüman metni: geçerli JSON'un anahtar ve değer yaprakları (metin; sayı kaynaktaki biçimiyle),
+    satır satır. Geçersiz ya da çözülemeyecek kadar derin JSON'da ham metin."""
+    try:
+        parsed: object = json.loads(raw, parse_int=str, parse_float=str, parse_constant=str)
+        leaves: list[str] = []
+        _leaves(parsed, leaves)
+    except (ValueError, RecursionError):
+        return raw
+    return "\n".join(leaves)
 
 
-def _masked_content(content: object, mask: Callable[[str], str]) -> object:
-    if isinstance(content, str):
-        return mask(content)
-    if not is_array(content):
-        return content
-    return [{**item, "text": mask(str(item["text"]))} if is_object(item) and item.get("text") is not None else item
-            for item in content]
-
-
-def masked_rows(rows: Sequence[Row], mask_text: Callable[[str, str], str],
-                mask_arguments: Callable[[str], str]) -> list[dict[str, object]]:
-    """Satırların içerik metinleri (`mask_text(rol, metin)`) ve araç argümanları maskelenmiş kopyası; başka alan
-    (`content: null` dahil) aynen."""
-    out: list[dict[str, object]] = []
-    for row in rows:
-        role = str(row.get("role") or USER)
-        new: dict[str, object] = dict(row)
-        if "content" in row:
-            new["content"] = _masked_content(row.get("content"), lambda t, r=role: mask_text(r, t))
-        calls = as_array(row.get("tool_calls"))
-        if calls:
-            new["tool_calls"] = [_masked_call(c, mask_arguments) for c in calls]
-        out.append(new)
-    return out
-
-
-def _masked_call(call: object, mask: Callable[[str], str]) -> object:
-    if not is_object(call) or not is_object(fn := call.get("function")):
-        return call
-    return {**call, "function": {**fn, "arguments": mask(str(fn.get("arguments") or ""))}}
+def _leaves(value: object, out: list[str]) -> None:
+    if isinstance(value, str):
+        out.append(value)
+    elif is_object(value):
+        for k, v in as_object(value).items():
+            out.append(k)
+            _leaves(v, out)
+    else:
+        for v in as_array(value):
+            _leaves(v, out)

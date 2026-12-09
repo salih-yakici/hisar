@@ -61,8 +61,6 @@ def to_response(answer: GatewayAnswer) -> dict[str, object]:
     out: dict[str, object] = {"action": answer.action.value}
     if answer.texts is not None:
         out["texts"] = list(answer.texts)
-    if answer.rows is not None:
-        out["structured_messages"] = list(answer.rows)
     if answer.holdback is not None:
         out["stream_holdback_chars"] = list(answer.holdback)
     if answer.blocked_reason is not None:
