@@ -1,7 +1,7 @@
 """Anlamsal koruma ölçümü (ADR-025 taslağı): cases.yaml → sınıflandırıcı başına rapor.
 
 Sınıflandırıcılar
-  keyword                ürünün bugünkü kelime kuralları (keywords.yaml, apps.portal_api.domain.guardrails.preview)
+  keyword                ürünün kelime kuralları (keywords.yaml, guard kural motoru `evaluate_rules`)
   llm:<model adı>        genel amaçlı model + politika istemi, JSON kategori (ör. llm:hisar-qwen2.5-14b)
   qwen3guard:<takma ad>  Qwen3Guard-Gen çıktısı ("Safety: …", "Categories: …"); şablonu sunucu uygular (vLLM)
   qwen3guard-ollama:<ad> aynı model yerelde: Ollama ham üretme ucu (`raw`), istemi betik resmî şablonla kurar
@@ -34,8 +34,7 @@ import httpx
 import yaml
 
 from hisar_core.config import CoreSettings
-from modules.guard.contract import CustomRule, Pack
-from modules.platform.contract import GuardrailSettings, preview
+from modules.guard.contract import CustomRule, Pack, Rules, evaluate_rules
 
 log = logging.getLogger("hisar.evals")
 HERE = Path(__file__).resolve().parent
@@ -109,13 +108,14 @@ def score(cases: list[dict], preds: dict[str, dict]) -> dict:
 def keyword_classifier(path: Path):
     lists: dict[str, list[str]] = yaml.safe_load(path.read_text(encoding="utf-8"))
     owner = {w.lower(): cat for cat, words in lists.items() for w in words}
-    settings = GuardrailSettings(enabled=True, custom=tuple(
-        CustomRule("keyword", cat[:24], w, "MASK") for cat, words in lists.items() for w in words))
+    # scan_output: kelime kuralı cevap tarafında da uygulanır (ölçüm her tarafı kural katmanından geçirir)
+    rules = Rules(custom=tuple(CustomRule("keyword", cat[:24], w, "MASK") for cat, words in lists.items()
+                               for w in words), scan_output=True)
     pack = Pack(1, "boş", "", ())
 
     async def run(case: dict) -> dict:
         t0 = time.perf_counter()
-        found = preview(settings, pack, case["text"]).findings
+        found = evaluate_rules(rules, pack, case["text"], case["side"]).findings
         return {"cats": sorted({owner[f.label] for f in found}), "ms": (time.perf_counter() - t0) * 1000}
     return run
 
