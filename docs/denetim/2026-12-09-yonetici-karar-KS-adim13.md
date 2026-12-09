@@ -30,3 +30,9 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
    alanları 422 ile reddedilir (`mcp` araç türü reddi emsali); Y2 — araç tanımlı akışlı istekte `n > 1` 422 ile
    reddedilir. Kırmızı testler önce. D3 (akış ortası engelde önceki metin istemcide) kabul. 13'teki kasa hatasında
    kurum varsayılanına düşme uyarısı (`guard.token_unsigned`) teslimde alarm bağlantısıyla doğrulanır.
+8. **public-api-engineer 13b ŞARTLI ONAY ile birleşik karar:** Y2 için 422 yerine doğru işleme seçilir (public-api
+   şartı 1; security'nin alternatifi): akışta birikim (choice `index`, araç `index`) anahtarıyla, olaydaki bütün
+   choice'lar taranır, boşaltma choice başına ayrı olay (o choice'un `index`'i, `finish_reason: null`), `[DONE]` / akış
+   sonunda kalanlar boşaltılır; test `n=2`. Şart 2: boşaltılan olayda `finish_reason: null`. Şart 3: docs/03 maddesi
+   public-api'nin önerdiği metinle. Y1 (`functions` / `function_call` 422) aynen. Not: ENGEL dalında ve istemci
+   koptuğunda iç akış `aclosing` / `finally aclose` ile kapatılır.
