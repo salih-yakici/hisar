@@ -13,6 +13,11 @@
   kendisi `extra_body`'ye taşır. Şemada olmayan ya da aralık dışı değer gönderilmez (koşu sürer, yalnızca ad
   loglanır); boş alan hiç gitmez (modelin önerisi). **Yedek modelde gönderilmez:** yedek başka model olabilir,
   kendi önerisiyle çalışır. Özet katmanı aynı modeli kullanır; arama kipi ön kararı (`temperature 0`) kullanmaz.
+  **Koruma belirteci (KS, ADR-104):** asistan çalıştırmasının her model çağrısı (özet, yedek, arama kipi ön kararı
+  dahil) imzalı `x-hisar-guard-token` taşır: iddialar kurum, asistanın kendi tanımındaki `guard_profile` ve
+  `semantic_guard` (taslak ve alt asistan kendi tanımından), `aud = guard-service`, imza kasada (agent-service
+  `guard-agent`, runs-worker `guard-runs`; `CallerKey.guard` → `LiteLLMGateway`). Asistansız düz model çağrısında
+  belirteç yok (geçit kurum varsayılanını uygular); kasa imzalayamazsa çağrı belirteçsiz sürer (K3, uyarı logu).
 - `services/harness.py` — `HisarMiddleware` (`wrap_model_call`): araç **izin listesi** (modele yalnızca bu
   çalıştırmanın araçları gider; uydurulan araç adı çerçeveye düşmez), tur sınırı, boş / bozuk cevapta yeniden deneme
   ve yedek model, kullanım. Bağlam bütçesi `ContextEditingMiddleware` (`BudgetEdit`). Araç çağrısının kesişen

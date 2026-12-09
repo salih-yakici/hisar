@@ -2,34 +2,47 @@
 
 Bu modülde servis anahtarı alanı YOKTUR: her istek, doğrulanmış müşteri
 anahtarıyla yapılır. Master key okunmaz (05-litellm-gateway.md kural 3).
+
+Asistan çalıştırmasının model çağrısı imzalı koruma belirteci taşır (KS, ADR-104; `x-hisar-guard-token`): profil ve
+anlamsal denetim çağıranın koruma seçiminden (`CallerKey.guard`), imza kasada (`guard-agent` / `guard-runs`).
 """
 import json
+import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from http import HTTPStatus
 from typing import Any, NoReturn
+from uuid import UUID
 
 import httpx
 
+from hisar_core.crypto import CryptoError
 from hisar_core.errors import AppError, Shared
 from hisar_core.gateway_errors import CONTEXT_HINT, block_error, raise_for_status, send
+from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.json_values import as_array, as_object, is_object
 from modules.harness.domain.caller import CallerKey
 
+log = logging.getLogger("hisar.agent")
+# (kurum, iddialar) → imzalı koruma belirteci (`JobTokens.for_tenant`; süresince önbellekte, bitmeden yenilenir)
+GuardTokenFor = Callable[[UUID, Mapping[str, str | bool]], Awaitable[str]]
+
 
 class LiteLLMGateway:
-    def __init__(self, client: httpx.AsyncClient) -> None:
-        self._client = client
+    def __init__(self, client: httpx.AsyncClient, guard_token: GuardTokenFor | None = None) -> None:
+        """`guard_token`: koruma belirteci imzalayıcısı (kasa yoksa None: belirteç gitmez, geçit kurum varsayılanını
+        uygular)."""
+        self._client, self._guard_token = client, guard_token
 
     async def complete(self, caller: CallerKey, body: dict[str, Any]) -> dict[str, Any]:
-        r = await send(self._client, self._chat_request(caller, body))
+        r = await send(self._client, await self._chat_request(caller, body))
         _raise_for_status(r)
         data = r.json()
         _raise_if_synthetic_block(data)
         return data
 
     async def open_stream(self, caller: CallerKey, body: dict[str, Any]) -> AsyncIterator[bytes]:
-        r = await send(self._client, self._chat_request(caller, body), stream=True)
+        r = await send(self._client, await self._chat_request(caller, body), stream=True)
         if r.status_code != HTTPStatus.OK:
             await r.aread()
             await r.aclose()
@@ -49,8 +62,20 @@ class LiteLLMGateway:
         _raise_for_status(r)
         return list(r.json()["data"][0]["embedding"])
 
-    def _chat_request(self, caller: CallerKey, body: dict[str, Any]) -> httpx.Request:
-        return self._client.build_request("POST", "/v1/chat/completions", json=body, headers=_auth(caller.key))
+    async def _chat_request(self, caller: CallerKey, body: dict[str, Any]) -> httpx.Request:
+        return self._client.build_request("POST", "/v1/chat/completions", json=body,
+                                          headers=_auth(caller.key) | await self._guard_header(caller))
+
+    async def _guard_header(self, caller: CallerKey) -> dict[str, str]:
+        """Asistan çağrısında koruma belirteci; düz model çağrısında (seçim yok) hiç. İmzalanamazsa (kasa erişilemez)
+        çağrı belirteçsiz sürer, geçit kurum varsayılanını uygular (K3: koruma çalışmayı durdurmaz)."""
+        if caller.guard is None or self._guard_token is None:
+            return {}
+        try:
+            return {GUARD_TOKEN_HEADER: await self._guard_token(caller.tenant_id, caller.guard.claims())}
+        except CryptoError:
+            log.warning("guard.token_unsigned", exc_info=True)
+            return {}
 
 
 def _raise_for_status(r: httpx.Response) -> None:

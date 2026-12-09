@@ -15,6 +15,7 @@ from hisar_core.job_token import JobTokens
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.redis_client import redis_from_url
 from hisar_core.sealedbox import SealedBoxOpener
+from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS
 from modules.harness.adapters.http_browser_mcp import HttpBrowserMcp
 from modules.harness.adapters.pg_run_idempotency import PgRunIdempotency
 from modules.harness.adapters.pg_runs import PgRunStore
@@ -67,6 +68,15 @@ def build_sandbox(settings: AgentSettings, client: httpx.AsyncClient,
     return HttpSandboxes(client, settings.sandbox_service_url, settings.sandbox_service_token,
                          JobTokens(signer.sign_jwt, job_key, JOB_TOKEN_AUDIENCE),
                          timeout_s=settings.internal_http_timeout_s, open_timeout_s=settings.sandbox_open_timeout_s)
+
+
+def build_guard_tokens(process: str) -> JobTokens | None:
+    """Koruma belirteci (KS, ADR-104): asistan çağrısının profil / anlamsal iddiası, kasada sürecin kendi anahtarıyla
+    (`GUARD_TOKEN_SIGNERS`: agent-service `guard-agent`, runs-worker `guard-runs`; `aud = guard-service`). Kasa yoksa
+    None: model çağrısı belirteçsiz gider, geçit kurum varsayılanını uygular."""
+    key = GUARD_TOKEN_SIGNERS[process]
+    signer = make_signer(key)
+    return JobTokens(signer.sign_jwt, key, GUARD_TOKEN_AUDIENCE) if signer is not None else None
 
 
 def build_browser(settings: AgentSettings, sandbox: object) -> HttpBrowserMcp | None:

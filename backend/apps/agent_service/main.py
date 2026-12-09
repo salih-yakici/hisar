@@ -8,7 +8,13 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from apps.agent_service.api import agent_protocol, chat, health, runs
 from apps.agent_service.config import get_agent_settings
 from apps.agent_service.dependencies import WORKFLOW_CLASSES
-from apps.agent_service.wiring.infra import build_file_store, build_marketplace_source, build_sandbox, build_scaling
+from apps.agent_service.wiring.infra import (
+    build_file_store,
+    build_guard_tokens,
+    build_marketplace_source,
+    build_sandbox,
+    build_scaling,
+)
 from hisar_core import durable, errors, metrics
 from hisar_core.body_limit import BodyLimitMiddleware
 from hisar_core.config import docs_urls, get_settings, required
@@ -46,6 +52,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                                                              settings.model_backend).dimensions())
         app.state.file_store = build_file_store(settings, app.state.sessions)     # ADR-042; yoksa None
         app.state.marketplace_source = build_marketplace_source(settings, app.state)   # MP adım 4; yoksa None
+        app.state.guard_tokens = build_guard_tokens("agent-service")                  # KS; kasa yoksa None
         # webhook teslim işi kayıtla aynı transaction'da (H17); iş akışı → sınıf eşlemesi (ADR-096)
         app.state.jobs_client = durable.make_client(instances=WORKFLOW_CLASSES)
         try:

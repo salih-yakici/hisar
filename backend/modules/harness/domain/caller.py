@@ -5,6 +5,19 @@ from hisar_core.resource_access import Grants, Level, level
 
 
 @dataclass(frozen=True)
+class GuardSelection:
+    """Asistan çağrısının koruma seçimi (KS, ADR-104): profil kimliği (None → kurum varsayılanı) ve anlamsal denetim.
+    Model geçidine imzalı koruma belirteciyle (`x-hisar-guard-token`) gider; müşteri bunu üretemez."""
+
+    profile: str | None = None
+    semantic: bool = True
+
+    def claims(self) -> dict[str, str | bool]:
+        """Belirtecin ek iddiaları (guard-service `selection` okur): profilsizde yalnızca anlamsal anahtar."""
+        return {"semantic": self.semantic} | ({"profile": self.profile} if self.profile else {})
+
+
+@dataclass(frozen=True)
 class CallerKey:
     """Doğrulanmış müşteri anahtarı. Model çağrıları yalnızca bununla yapılır (ADR-009)."""
 
@@ -34,6 +47,9 @@ class CallerKey:
     background: bool = False
     permissions: frozenset[str] | None = None
     org_token: str | None = field(default=None, repr=False)
+    # Koruma seçimi (KS): yalnızca asistan çalıştırmasının model çağrılarında (kendi tanımından); düz model çağrısında
+    # yok → belirteç gitmez, geçit kurum varsayılanını uygular
+    guard: GuardSelection | None = None
 
     @property
     def is_portal_chat(self) -> bool:

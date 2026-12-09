@@ -6,6 +6,7 @@ import asyncio
 import logging
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -69,7 +70,7 @@ class RunGraph:
     async def graph(self, r: RunState) -> tuple[Any, dict[str, Any]]:
         """Harness (ADR-041): create_agent döngüsü + Hisar ara katmanları, araçlar, çerçeve yapılandırması."""
         ctx, assistant, tenant = r.ctx, r.assistant, r.ctx.caller.tenant_id
-        r.model = GatewayChatModel(gateway=self._models, caller=ctx.caller,
+        r.model = GatewayChatModel(gateway=self._models, caller=replace(ctx.caller, guard=assistant.guard),
                                    model_name=self._model_name(assistant.model), temperature=assistant.temperature,
                                    max_tokens=r.max_tokens, model_kwargs=self.sampling(assistant.model,
                                                                                        assistant.sampling),

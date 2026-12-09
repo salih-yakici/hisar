@@ -92,8 +92,14 @@ def get_http_client(request: Request) -> httpx.AsyncClient:
     return request.app.state.http
 
 
-def get_model_gateway(client: httpx.AsyncClient = Depends(get_http_client)) -> ModelGateway:
-    return LiteLLMGateway(client)
+def model_gateway(state: AppState) -> LiteLLMGateway:
+    """Model geçidi: asistan çağrısı sürecin koruma belirteciyle (KS; `state.guard_tokens`, kasa yoksa belirteçsiz)."""
+    tokens = getattr(state, "guard_tokens", None)
+    return LiteLLMGateway(state.http, tokens.for_tenant if tokens is not None else None)
+
+
+def get_model_gateway(request: Request) -> ModelGateway:
+    return model_gateway(request.app.state)
 
 
 def get_tenant_limits(request: Request) -> TenantLimits:
@@ -129,7 +135,7 @@ def build_runner(state: AppState, *, models: ModelGateway | None = None, limits:
     models_toml = catalog(s.models_file, s.model_backend)
     store = store or PgAssistantCatalog(state.sessions)
     limits = limits or PgTenantLimits(state.sessions, state.limit_defaults)
-    return AgentRunner(models or LiteLLMGateway(state.http), limits,
+    return AgentRunner(models or model_gateway(state), limits,
                        search or RagServiceClient(state.http, s.rag_service_url, s.rag_service_token or "",
                                            timeout_s=s.internal_http_timeout_s),
                        library or PgLibrary(state.sessions), state.agent_gate, store,

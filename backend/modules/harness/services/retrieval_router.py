@@ -13,7 +13,7 @@ import logging
 import re
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
@@ -111,7 +111,7 @@ class RetrievalRouter:
     async def decide(self, r: RunState, messages: list[dict[str, Any]]) -> RouteDecision:
         """Kısa model çağrısı: asistanın kendi rolü (takım izni koşununkiyle aynı), müşterinin anahtarı, araçsız."""
         ctx, tenant = r.ctx, r.ctx.caller.tenant_id
-        model = GatewayChatModel(gateway=self._models, caller=ctx.caller,
+        model = GatewayChatModel(gateway=self._models, caller=replace(ctx.caller, guard=r.assistant.guard),
                                  model_name=self._model_name(r.assistant.model), temperature=0,
                                  max_tokens=ROUTER_MAX_TOKENS,
                                  tags_metadata=[f"t:{tenant}:{agent_id(r.assistant.slug)}"],     # ADR-018 etiketi
