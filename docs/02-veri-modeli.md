@@ -312,6 +312,60 @@ CREATE TABLE tenant_guardrails (
 
 Doğruluk kaynağı bu tablo; LiteLLM'deki koruyucu + politika her kaydetmede buradan üretilir.
 
+**KS geçişi (ADR-104):** göç 0115 her satırı guard modülünün varsayılan profiline kopyalar (aşağıda). KS bitince
+(adım 21) bu tablo **okunmuyor**; §7.9 gereği KS sonrası ayrı göçle silinecek.
+
+## guard modülü — Koruma Servisi (göç 0115, KS, ADR-104)
+
+```sql
+CREATE TABLE guard_profiles (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  name        text NOT NULL,          -- kurumda büyük / küçük harf duyarsız tekil: UNIQUE (tenant_id, lower(name))
+  is_default  boolean NOT NULL DEFAULT false,   -- kurum başına tek: UNIQUE (tenant_id) WHERE is_default
+  policy      jsonb NOT NULL,         -- {mode: monitor | enforce, refusal, rules: {input{kategori: off | flag | block},
+                                      --  output{…}, entities{slug: {enabled, action: mask | block}}, custom[{kind,
+                                      --  label, value, action}], topics[], scan_output, scan_documents}}
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  updated_by  uuid
+);  -- RLS + FORCE; hisar_ro kapalı (kural değeri kurum içeriği)
+
+CREATE TABLE guard_floors (           -- kurum tabanı: her profilin altında kalamayacağı kurallar (rules = policy.rules biçimi)
+  tenant_id   uuid PRIMARY KEY REFERENCES tenants(id) ON DELETE CASCADE,
+  rules       jsonb NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  updated_by  uuid
+);  -- RLS + FORCE; hisar_ro kapalı
+
+CREATE TABLE guard_activity (         -- günlük toplam: INSERT … ON CONFLICT … DO UPDATE
+  tenant_id   uuid NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  day         date NOT NULL,
+  profile_id  uuid NOT NULL,          -- FK yok: profil silinse de sayaç kalır
+  source      text NOT NULL,
+  side        text NOT NULL CHECK (side IN ('input', 'output')),
+  rule_kind   text NOT NULL,
+  rule        text NOT NULL,          -- yalnızca etiket (kategori, varlık kısa adı, özel kural etiketi, konu kimliği)
+  outcome     text NOT NULL,
+  count       bigint NOT NULL CHECK (count > 0),
+  PRIMARY KEY (tenant_id, day, profile_id, source, side, rule_kind, rule, outcome)
+);  -- RLS + FORCE; hisar_ro kapalı
+
+CREATE TABLE guard_model_changes (    -- koruma (yargıç) modeli seçimi; kiracısız, yalnızca EKLENİR (model_prices emsali)
+  id           bigserial PRIMARY KEY,
+  judge_model  text,                  -- NULL = kapalı; geçerli seçim son satır
+  changed_at   timestamptz NOT NULL DEFAULT now(),
+  changed_by   text NOT NULL          -- operatörün kimliği (ANAYASA §7.5 istisnası, ADR-104)
+);  -- hisar_ops SELECT + INSERT, hisar_app yalnızca SELECT; UPDATE / DELETE kimsede yok
+```
+
+- **Etkinlikte içerik yok:** `rule` yalnızca etikettir; kural değeri ve konu metni yazılmaz (ADR-019 madde 5).
+- **Veri göçü (davranışsız):** her `tenant_guardrails` satırı → varsayılan profil "Kurum varsayılanı";
+  `enabled=true` → `enforce`, `enabled=false` → `monitor`; varlıklar, özel kurallar, `scan_output`,
+  `scan_documents` aynen, eylem küçük harfe; kategoriler `off`, konu yok, `refusal` NULL. Satırı olmayan kurumun
+  varsayılan profili ilk okumada paket varsayılanlarıyla, `monitor` kipinde kurulur.
+- **Modül rolü:** `hisar_m_guard` (`scripts/db_roles`, tablo sahipliği ANAYASA §2'den).
+
 ## Gömme ayarları (1.10.7, ADR-020)
 
 ```sql
