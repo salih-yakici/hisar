@@ -117,3 +117,10 @@ Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli
     Yönetici yorumu: TL'nin tarif ettiği davranış "engel"in kendisidir: o cevap yerine koruma iletisi gösterilir
     (`content_blocked`), görüşme ve servis çalışmaya devam eder, sonraki mesaj normal işlenir; hiçbir şey çökmez ya da
     kapanmaz. Karar: engel (öneri), TL'nin tarifiyle aynı; TL'ye bu açıklama yapılır.
+
+## Plan sürüm 6 onayı (2026-12-09)
+
+17. **Sürüm 6, K5 teyidi ve yama kaldırma tarihi.** Soru: (1) engel = o cevabın yerine "koruma kuralına takıldı"
+    iletisi, görüşme ve servis sürer; (2) asistan yolunda araç argümanı kendi ara katmanımızla (`awrap_tool_call`) araç
+    çalışmadan önce maskelenir; (3) düz model yaması en geç 2027-03-31'de kaldırılır (LiteLLM desteklemiyorsa TL
+    yeniden karar verir). KARAR (TL, aynen): "Onaylı, devam (Önerilen)".

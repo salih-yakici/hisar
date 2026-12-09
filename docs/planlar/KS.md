@@ -1,9 +1,11 @@
 # KS — Koruma Servisi: KVKK + anlamsal koruma, ayrı servis ve dış API, profiller, değiştirilebilir model
 
-**Durum: sürüm 5 (2026-12-09). TL kararı kayıt madde 14 ("Bunu anlamadım, bu bilgiyi maskeleyip geçecek akış ve servis durmaması lazım"; madde 13'ün yerine) işlendi; TL soruları K4–K5 bekliyor, sonra denetmen. Sürüm 4 @ 47928ce8 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-4.md`). Sürüm 3 @ b4c97318 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-3.md`; önceki @ 833ee39f `…-ks-tasarim-2.md`). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
+**Durum: sürüm 6 (2026-12-09). Sürüm 5 @ 1adb6a9f ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim-5.md`); şartlar 1–4
+(§ "Şart → madde (sürüm 5 kaydı)") işlendi. TL onayı verildi (K5 teyidi + sürüm 6 + kaldırma tarihi 2027-03-31; kayıt madde 17), sonra
+denetmen. TL kayıtları madde 14 (araç argümanı maskelenir), 15 (K4 yama izni), 16 (K5 engel). Sürüm 4 @ 47928ce8 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-4.md`). Sürüm 3 @ b4c97318 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-3.md`; önceki @ 833ee39f `…-ks-tasarim-2.md`). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
 ve düzeltmeler 6–10 (§ "Şart → madde (sürüm 2 kaydı)") işlendi. TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; S1 kararı işlendi), denetmen 2. tur. Sürüm 2
 TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil).** TL kayıtları
-`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` (madde 1–14). Dal `claude/ks` (main @ 74fa58b9). Maket:
+`docs/denetim/2026-12-09-tl-karar-KS-kapsam.md` (madde 1–16). Dal `claude/ks` (main @ 74fa58b9). Maket:
 https://claude.ai/artifact/SmWjbFVQQcbfCaKZdLTRXj (adım 0 tamam). Sürüm geçmişi sonda.
 
 ## Sayfa 1 — TL için
@@ -86,35 +88,32 @@ güncellenir).
 | K2 | Operatör seçimi | "Kayıtlı modeli adıyla seçer (Önerilen)" → §7.5'e tek satır istisna. (Reddedilen: rol seçimi) |
 | K3 | Servis / model erişilemezse | "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak verilmeli" → iki katman da açık-hata, uyarı görünür; profildeki "erişilemezse engelle" seçeneği kalkar. (Reddedilen: kural katmanında kapalı-hata) |
 | P | Plan | "Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil |
+| K4 | Düz model yolunda araç argümanı maskesi (kayıt madde 15) | "İzin veriyorum (Önerilen)" → TL yama izni (§1.1): yalnızca `ChatService._passthrough` araç argümanı; izin kaydı, §15 maddesi ve ADR-104 eki adım 13y'de, kaldırma tarihi önerisi en geç 2027-03-31 (TL teyidi bekliyor). (Reddedilen: düz model yolunda sınırlama) |
+| K5 | Araç argümanında ENGEL kuralı (kayıt madde 16) | Engel: o cevap yerine koruma iletisi (`content_blocked`), görüşme ve servis sürer, sonraki mesaj normal işlenir (TL'nin tarifi; TL teyidi bekliyor). (Reddedilen: engel kuralının maskeye dönüşmesi) |
+
+**Sürüm 6'da değişen (denetmen kaydı `2026-12-09-ks-tasarim-5.md`; TL'ye gösterilir):**
+1. **Asistan yolunda maske kendi ara katmanımızla:** LangChain'in `PIIMiddleware`'i kurulu sürümde (1.4.4) araç
+   argümanını araç çalışmadan önce maskelemiyor (yalnızca akış yüzeyini değiştiriyor); kullanılmaz. Yerine kendi
+   `AgentMiddleware`'imizin `wrap_tool_call` kancası: araç çalışmadan hemen önce argüman maskelenir, ENGEL kuralında o
+   cevap yerine koruma iletisi. Geçici dizinde gerçek `create_agent` ile denendi: araç maskeli argüman aldı, metin akışı
+   beklemedi (ilk parça 12 ms), engelde araç çağrılmadı.
+2. **Yama izni koşulları:** izin kaydı dosyası, §15 maddesi ve ADR-104 eki düz model kodundan önce TL onaylı commit'le
+   (yeni adım 13y). Kaldırma tarihi önerisi: **en geç 2027-03-31** (onayınız gerekiyor).
+3. **K4 ve K5 kesinleşti** (kayıt madde 15, 16): düz model yolunda yama izni; araç argümanında engel kuralı o cevabı
+   koruma iletisiyle değiştirir, görüşme sürer. K5 için sözünüzün teyidi isteniyor.
+4. **Dış akış değişikliği public-api-engineer onayıyla** (adım 13b); duyuru gerekmiyor (gerekçe adım 13b'de).
 
 **Sürüm 5'te değişen (adım 7 denemesi, TL kararı madde 14; madde 13'ün "Engelle" kararının yerine geçer):**
 1. **Araç argümanındaki kişisel veri maskelenir, akış ve görüşme durmaz** (akışlı ve akışsız; asistan ve düz model).
    LiteLLM cevaptaki araç argümanını maskeleyemediği için maske agent-service'te, guard'ın kural motoruyla yapılır:
-   - asistan (harness): LangChain'in hazır `PIIMiddleware` ara katmanı, model turundan sonra ve araç çalışmadan önce;
+   - asistan (harness): araç çalışmadan önce (sürüm 6: kendi `wrap_tool_call` ara katmanımız);
    - düz model (`/v1/chat/completions`, asistansız): akışta araç çağrısı parçaları argüman tamamlanana kadar bekletilir,
      maskelenip iletilir; metin parçaları beklemeden akar (ilk metin / ses gecikmesi değişmez). Akışsızda cevaptaki
-     argüman maskelenir. Bu yol LiteLLM'in eksiğini kendi kodumuzla örtmek demektir (§1.1 madde 2): K4.
+     argüman maskelenir. Bu yol LiteLLM'in eksiğini kendi kodumuzla örtmek demektir (§1.1 madde 2): TL yama izni (K4).
    - istekteki geçmiş asistan mesajı argümanı geçitte `structured_messages` ile (canlıda doğrulandı; servis satır
      içeriğini de maskeler).
 2. Bugün akışlı araç argümanı hiç denetlenmiyor; yeni yapı bugünden sıkı. `/v1/completions` akışı bugünkü filtreyle
    eşdeğer (ölçüldü: bugün de denetlenmiyor).
-
-**TL'ye sorular (sürüm 5):**
-- **K4 — Düz model akışında araç argümanı maskesi kendi kodumuzla yazılsın mı (yama izni)?** LiteLLM 1.103.4 akışta
-  araç argümanını dönüştürmüyor (`unified_guardrail.py` "v1 does not transform streamed tool calls"), akışsızda da
-  Generic Guardrail API yanıtı argüman taşımıyor. Asistan yolunda çerçevenin hazır ara katmanı var (yama değil); düz
-  model yolunda hazır mekanizma yok.
-  - Öneri: **TL yama izni** (ADR-104 eki + `docs/denetim/` izin kaydı + kodda `YAMA(TL izni: …)` işareti + §15 kaydı).
-    Yalnızca agent-service'in düz model geçişinde araç argümanı tamponu ve maskesi. Kaldırma koşulu: LiteLLM cevapta
-    (akışlı ve akışsız) araç argümanı dönüştürmeyi desteklediğinde. Sözünüzü ("maskeleyip geçecek, servis durmayacak")
-    bütün yollarda karşılayan tek seçenek.
-  - Alternatif: düz model yolunda araç argümanı maskelenmez (belgelenmiş sınırlama; bugünkü akış davranışı). Asistan
-    yolu ve geçmiş mesajlar yine maskelenir.
-- **K5 — Araç argümanında ENGEL kuralı (engel eylemli varlık ya da kelime) eşleşirse?** TL yalnızca maske vakasını
-  sordu.
-  - Öneri: öteki metinlerde olduğu gibi **engel** (`content_blocked`); kurumun "engelle" dediği veri hiçbir yerde
-    geçmesin.
-  - Alternatif: araç argümanında engel kuralı da maskeye dönüşür (akış hiç durmaz).
 
 **Sürüm 3'te değişen (denetmen bulguları; TL'ye gösterilir):**
 1. **Yönetim geçidi kuralı (bulgu 1):** yargıç anahtarını yalnızca guard-service üretebilir. litellm-admin geçidine
@@ -168,10 +167,10 @@ içe aktarma satırını değiştirir:
   bir şey değişmez. Anlamsal kategoriler taşınan profilde kapalı başlar (bugün anlamsal koruyucu boşta).
   **Araç argümanı (TL kararı madde 14):** akışlı ve akışsız cevaptaki araç çağrısı argümanında MASKE kuralı eşleşirse
   argüman maskelenir, akış ve görüşme sürer (asistan yolu: araç maskeli argümanla çalışır; düz model yolu: istemci
-  maskeli argüman alır — K4 kararına bağlı). İstekteki geçmiş asistan mesajı argümanı geçitte maskelenir (canlıda
-  doğrulandı). ENGEL kuralı eşleşirse K5 kararı (öneri: engel). Asistan yolunda maske etiketi çerçevenin biçimindedir
-  (`[REDACTED_<ETİKET>]`; geçitte `[<ETİKET>_REDACTED]`): eşdeğerlik verinin maskelenmesindedir, etiket metninde
-  değil. Akışlı araç argümanı bugün denetlenmiyor; bu, bugünden sıkı.
+  maskeli argüman alır). İstekteki geçmiş asistan mesajı argümanı geçitte maskelenir (canlıda doğrulandı). ENGEL kuralı
+  eşleşirse o cevap yerine koruma iletisi (`content_blocked`), araç çalışmaz, görüşme sürer (K5). Maske etiketi
+  geçitle aynı (`[<ETİKET>_REDACTED]`, guard `evaluate_rules`). Akışlı araç argümanı bugün denetlenmiyor; bu, bugünden
+  sıkı.
 - **Tek geçit koruyucusu:** LiteLLM'de kurum başına koruyucu kalmaz. İki ortak koruyucu var: `hisar-koruma` (kural +
   çıktı) ve `hisar-koruma-anlam` (girdi anlamı). Uzlaştırıcı, `GuardrailsNotLoaded` ve `hisar-anlamsal` kalkar.
 - **Profil seçimi:**
@@ -237,8 +236,9 @@ içe aktarma satırını değiştirir:
 | 11 | Portal uçları: profiller, taban, dene, etkinlik, durum | platform-engineer |
 | 12 | Asistan tanımına `guard_profile` ve `semantic_guard`, doğrulama ve sözleşme | platform-engineer |
 | 13 | Harness: model çağrısına imzalı koruma belirteci (profil, anlamsal denetim) | agent-engineer |
-| 13a | Harness: araç argümanı maskesi (`PIIMiddleware`, guard kuralları) | agent-engineer |
-| 13b | Düz model geçişi: araç argümanı maskesi (akışlı tampon, akışsız) — K4'e bağlı | agent-engineer (public-api-engineer danışması) |
+| 13a | Harness: araç argümanı maskesi (kendi `wrap_tool_call` ara katmanı, guard kuralları) | agent-engineer |
+| 13y | Yama izni kaydı, §15 maddesi, ADR-104 eki (TL onaylı commit; 13b'den önce) | yönetici |
+| 13b | Düz model geçişi: araç argümanı maskesi (akışlı tampon, akışsız; TL yama izni) | agent-engineer (public-api-engineer onayı commit başına) |
 | 14 | Altyapı: compose, traefik, kasa, Makefile, `update.sh`, alarmlar | devops (security danışması) |
 | 15 | Ön yüz: Koruma sayfası (Profiller, Taban, Dene, Etkinlik) | frontend-engineer |
 | 16 | Ön yüz: asistan profil seçimi, ops koruma modeli kartı | frontend-engineer |
@@ -278,10 +278,12 @@ içe aktarma satırını değiştirir:
 9. **Araç argümanı (TL kararı madde 14):**
    - düz model akışında araç çağrısı parçaları argüman bitene kadar bekletilir: istemci argümanı parça parça değil
      tek parçada alır (OpenAI akış şeması aynı, parça sınırları değişir); metin parçaları beklemez;
-   - asistan yolunda `PIIMiddleware`'in akış dönüştürücüsü (`_PIIStreamTransformer`, 128 karakterlik bekletme) metin
-     akışını da bekletebilir; harness'ın akışı bu yoldan geçiyorsa ilk metin gecikir. Adım 13a'da ölçülür; gecikme
-     varsa iş durur ve TL'ye gider;
-   - düz model yolu kendi kodumuzdur (K4): yama izniyle girer, kaldırma koşulu izlenir.
+   - asistan yolunda maske yalnızca araç çağrısında (`wrap_tool_call`) çalışır, metin akışına dokunmaz (deneme: ilk
+     metin parçası 12 ms, 16 parça bekletilmeden). Graf durumundaki (checkpoint) araç çağrısı argümanı ham kalır;
+     sonraki model turunda bu geçmiş istek tarafında geçitte (`structured_messages`) maskelenir. Adım 13a ilk metin
+     gecikmesini testle sabitler;
+   - düz model yolu kendi kodumuzdur (K4): TL yama izniyle (adım 13y kaydı) girer, kaldırma tarihi en geç 2027-03-31
+     (öneri, TL teyidi); tarihte kalkmamışsa TL karar verir.
 
 ## Teknik ek
 
@@ -628,13 +630,24 @@ guard_model_changes (id bigserial PK, judge_model text NULL, changed_at timestam
    - **geçit, istek (geçmiş asistan mesajı):** `structured_messages` geri yazımıyla maskelenir (canlıda doğrulandı).
      Satır geri yazılınca LiteLLM `texts`'i yok sayar: servis satır içeriklerini (metin ve araç argümanı) de maskeler;
      asistan satırında `content: null` korunur;
-   - **asistan (harness):** LangChain `PIIMiddleware` (§6.1 Ç1, hazır ara katman) iki örnek: `strategy="redact"`
-     (MASKE kuralları) ve `strategy="block"` (ENGEL kuralları, K5), `apply_to_input=False`, `apply_to_output=True`,
-     `detector` guard sözleşmesinin `evaluate_rules`'ünden üretilir (eşleşme konumları). `after_model` araç
-     çalışmadan önce `AIMessage.tool_calls[*].args`'ı maskeler; `PIIDetectionError` → `content_blocked`;
+   - **asistan (harness):** kendi `AgentMiddleware`'imiz, `awrap_tool_call` kancası (§6.1 Ç1: kesişen kaygı →
+     `wrap_tool_call`; bugünkü `tool_middleware.py` deseni). Araç çalışmadan hemen önce argümanın metin yaprakları
+     guard `evaluate_rules` ile (profilin etkin kuralları) maskelenir ve `request.override(tool_call=…)` ile araca
+     geçer; ENGEL kuralı eşleşirse araç çalışmaz, `block_error(<ETİKET>)` yükseltilir (`content_blocked`: o cevap
+     yerine koruma iletisi, K5). `after_model`'da `tool_calls` güncellemesi seçilmedi: `wrap_tool_call` metin akışına
+     hiç girmez ve aracın gerçekten aldığı argümanı belirler. LangChain `PIIMiddleware` kullanılmaz: kurulu 1.4.4'te
+     `after_model` (`pii.py:800-847`) yalnızca son `AIMessage.content`'i işler, `tool_calls`'ı yalnızca akış
+     dönüştürücüsü (`_PIIStreamTransformer`) yüzeyde değiştirir (`pii.py:251-253`), araç ham argümanla çalışır;
+     yanına araç argümanını elle yazmak §1.1 madde 1 olurdu.
+     **Kanıt (2026-12-09, geçici dizin `scratchpad/ks-wrap-exp/exp.py`, backend `.venv` langchain 1.4.4, depoya
+     girmedi):** gerçek `create_agent` + sahte model (araç çağrısı `{"tckn": "12345678901", "note": "ali 12345678901"}`)
+     + `awrap_tool_call` ara katmanı: araç `{'tckn': '[TCKN_REDACTED]', 'note': 'ali [TCKN_REDACTED]'}` aldı; graf
+     durumundaki `tool_calls` ham kaldı; `astream(stream_mode="messages")` ile metin 16 parçada, ilk parça 12 ms'de
+     geldi (bekletme yok); engel durumunda ara katmanın yükselttiği istisna koşudan yayıldı (araç düğümü yutmadı), araç
+     çağrılmadı;
    - **düz model (agent-service `ChatService._passthrough`):** akışsız cevapta `choices[*].message.tool_calls[*].
      function.arguments` maskelenir; akışta `delta.tool_calls` parçaları argüman tamamlanana (`finish_reason`) kadar
-     bekletilir, maskelenip tek parçada iletilir, metin parçaları beklemez (K4);
+     bekletilir, maskelenip tek parçada iletilir, metin parçaları beklemez (K4, TL yama izni; adım 13y kaydı);
    - **kurallar agent-service'e nasıl gelir:** guard-service iç ucu `GET /internal/rules?profile=&semantic=` (servis
      belirteci + iş belirteci kurumu) etkin kural kümesini döner (metin yok; kural değerleri iç ağda), agent-service
      10 sn önbellekler ve `evaluate_rules`'ü süreç içinde koşar. B3 HTTP; agent-service / runs-worker'a guard
@@ -888,8 +901,9 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    Belge: docs/05 › Koruma (yargıç bölümü).
 7. **`guard-service` süreci** — platform-engineer.
    - Dosyalar: `apps/guard_service/{__init__,main,config,dependencies}.py`, `apps/guard_service/api/{gateway,internal}.py`,
-     `modules/guard/adapters/{redis_stream_state,http_checks}.py`; guard sözleşmesine `GuardRules` (etkin kural kümesi;
-     sürüm 5) ve `apps/guard_service/api/internal.py` `GET /internal/rules`.
+     `modules/guard/adapters/{redis_stream_state,http_checks,http_rules}.py`; guard sözleşmesine `GuardRules` (etkin
+     kural kümesi) ve B3 HTTP istemcisi `modules/guard/adapters/http_rules.py` (sahip modülde, `http_checks` emsali;
+     harness yalnızca sözleşmeyi tüketir); `apps/guard_service/api/internal.py` `GET /internal/rules`.
    - `backend/pyproject.toml` strict listesine `apps/guard_service` (bağlı dosya); `db-roles.toml` guard-service
      satırları (bağlı dosya, security danışması).
 
@@ -903,7 +917,9 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    - **araç argümanı (sürüm 5):** cevap tarafında servis araç argümanına yalnızca ENGEL kuralını uygular; istekte
      geçmiş asistan mesajı `structured_messages` satır içerikleri (metin + argüman) maskeli döner, `content: null`
      korunur (LiteLLM 1.103.4 fikstürü; canlı deneme `scratchpad/ks7b-exp` tekrarlanır);
-   - `/internal/rules`: servis belirteci, kurum iş belirtecinden, başka kurum 404, yanıt etkin kural kümesi;
+   - `/internal/rules`: servis belirteci, kurum iş belirtecinden, başka kurum 404, yanıt etkin kural kümesi; yanıt ve
+     önbellek log, metrik ve DBOS'a girmez (kural değeri gizli olabilir, ADR-019 madde 5): caplog testi (`http_rules`
+     ve uç);
    - adım 5 `tool_arguments_pass` düzeltmesi ve testinin yeniden yazımı (yukarıdaki tanım);
    - izle kipinde yargıç beklenmez (yavaş sahte yargıç);
    - belirteçte `semantic: false` → yargıç çağrılmaz, taban kategorisi varsa yalnız onlar;
@@ -914,8 +930,9 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
    Belge: docs/05 (geçit akışı, risk 4, yol tablosu, `/v1/completions` akış sınırlaması ve araç argümanı engeli
    cümleleri), docs/01 (süreç). ADR-104'e ek kalem (adım 1'de commit'li dosyanın güncellenmesi; TL onaylı commit,
    ADR-102 madde 2 C ile gelen anayasa metni), madde 13 kalemi yerine: "Araç argümanı (TL kararı madde 14): maskelenir,
-   akış durmaz; geçmiş mesajda geçitte `structured_messages`, asistan yolunda LangChain `PIIMiddleware`, düz model
-   yolunda agent-service (K4 kararı: yama izni ve kaldırma koşulu ya da belgelenmiş sınırlama); ENGEL kuralı K5."
+   akış durmaz; geçmiş mesajda geçitte `structured_messages`, asistan yolunda kendi `wrap_tool_call` ara katmanımız,
+   düz model yolunda agent-service (K4: TL yama izni, kayıt `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md`);
+   ENGEL kuralı o cevap yerine koruma iletisi (K5)." Bu kalem adım 13y'deki ADR-104 ekiyle aynı commit'e girebilir.
    `/v1/completions` S1 kalemine ölçüm sonucu "eşdeğer" (bugünkü filtre de akışı denetlemiyor) ve müşteri kullanımı
    cümlesi yerine ölçüm ya da çıkarma (teslim notu 1).
 8. **Geçit hata eşlemesi** — platform-engineer. `hisar_core/gateway_errors.py` `guardrail_block`: `pattern` yoksa
@@ -1010,28 +1027,57 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 
     Belge: docs/07 (bir satır).
 13a. **Harness araç argümanı maskesi** — agent-engineer.
-    - Dosyalar: `modules/harness/services/{run_layers,harness}.py` (katman listesine iki `PIIMiddleware` örneği),
-      `modules/harness/adapters/http_guard_rules.py` (guard `GuardRules` sözleşmesinin B3 HTTP istemcisi),
-      `apps/agent_service/wiring/*` (bağlama), `PIIDetectionError` → `content_blocked` eşlemesi.
-    - Kurallar koşu başında profil ve anlamsal anahtarla bir kez alınır (önbellek 10 sn).
+    - Dosyalar: `modules/harness/services/tool_middleware.py` (ya da yeni `guard_args.py`; `AgentMiddleware`,
+      `awrap_tool_call`), `modules/harness/services/run_layers.py` (katman listesine ekleme), `apps/agent_service/wiring/*`
+      (guard `GuardRules` sözleşmesinin `modules/guard/adapters/http_rules.py` uygulamasıyla bağlama).
+    - Kurallar koşu başında profil ve anlamsal anahtarla bir kez alınır (önbellek 10 sn). Maske argümanın metin
+      yapraklarına uygulanır (iç içe sözlük / liste).
 
-    Test (birim, sahte kural istemcisi): araç argümanında TCKN → araç maskeli argümanla çalışır, koşu sürer; ENGEL
-    kuralı → `content_blocked` (K5); izle kipinde maske yok; metin akışında ilk parça gecikmesi ölçülür
-    (`_PIIStreamTransformer` harness akışını bekletiyorsa durulur, risk 9); alt asistan kendi profilinin kurallarıyla.
-    Belge: docs/07.
-13b. **Düz model geçişi araç argümanı maskesi** — agent-engineer; public-api-engineer danışması (dış akışın parça
-    sınırları değişir, şema değişmez). **K4 "yama izni" kararıyla girer;** K4 alternatifi seçilirse adım yazılmaz,
-    docs/03'e sınırlama cümlesi girer.
+    Test (birim + gerçek `create_agent`, sahte model ve sahte kural istemcisi):
+    - araç argümanında TCKN → araç `[TCKN_REDACTED]` alır, koşu sürer;
+    - ENGEL kuralı → araç çalışmaz, koşu `content_blocked` ile biter (K5), sonraki mesaj normal işlenir;
+    - izle kipinde maske yok;
+    - **ilk metin parçası gecikmesi:** `astream(stream_mode="messages")` ile ara katman varken ilk parça zamanı ara
+      katmansız koşuyla aynı eşikte (teslim notu adayı);
+    - alt asistan kendi profilinin kurallarıyla;
+    - kurallar alınamazsa (guard-service erişilemez) K3: araç maskesiz çalışır, `unchecked` ve uyarı.
+
+    Yama değildir, çünkü: §6.1 Ç1 kesişen kaygıyı `wrap_tool_call` ara katmanına koyar; çerçevenin özelliği
+    kapatılmıyor, paralel yol yazılmıyor. `PIIMiddleware` araç argümanını maskelemediği için hiç kullanılmıyor (kısmen
+    kullanıp kalanını yazmak yok). Belge: docs/07.
+13y. **Yama izni kaydı, §15 maddesi, ADR-104 eki** — yönetici (metin taslağı planner); TL onaylı commit; 13b'den önce.
+    - `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md` (DZ2 emsali `2026-11-23-yama-izni-dz2-izin-listesi.md`):
+      - TL'nin sözü (kayıt madde 15: "İzin veriyorum (Önerilen)");
+      - **kapsam:** yalnızca agent-service düz model geçişinde (`modules/harness/services/chat_service.py`
+        `_passthrough` ve `modules/harness/adapters/litellm.py` akış aktarımı) model cevabındaki araç çağrısı
+        argümanının bekletilmesi ve maskelenmesi;
+      - **gerekçe:** LiteLLM 1.103.4 Generic Guardrail API cevapta araç argümanını dönüştürmüyor (akış: "v1 does not
+        transform streamed tool calls"; akışsız: yanıtta `tool_calls` yok), TL kararı madde 14;
+      - **kaldırma koşulu:** LiteLLM cevapta (akışlı ve akışsız) araç argümanı dönüştürmeyi desteklediğinde geçit
+        yoluna taşınır ve bu kod silinir; **tarih:** en geç 2027-03-31 (öneri, TL teyidi); tarihte kalkmamışsa TL
+        karar verir (uzatma ancak yeni izinle);
+      - **yeni kullanım yasağı:** başka yol, başka alan ya da başka bileşen eksiği bu izne dayanamaz;
+      - **kod işareti:** `YAMA(TL izni: docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md)`.
+    - `docs/ANAYASA.md` §15: yeni madde (aşama KS, kaldırma koşulu ve tarihi, yeni kullanım yasak).
+    - `docs/adr/README.md` ADR-104 eki: izin ve madde 14 kalemi (adım 7 belgesindeki metin).
+    13b kodu bu commit girmeden yazılmaz.
+13b. **Düz model geçişi araç argümanı maskesi** — agent-engineer; **public-api-engineer onayı commit başına** (dış
+    akışın parça sınırları ve araç argümanı içeriği değişir, ENGEL'de akış ortası hata çerçevesi). Ön koşul: adım 13y.
     - Dosyalar: `modules/harness/services/chat_service.py` (`_passthrough`), `modules/harness/adapters/litellm.py`
-      (`_relay_checked` sonrası araç parçası tamponu), `YAMA(TL izni: <kayıt>)` işareti.
+      (`_relay_checked` sonrası araç parçası tamponu); her iki yerde `YAMA(TL izni: docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md)`.
     - Akışsız: cevaptaki `tool_calls[*].function.arguments` maskelenir. Akışlı: `delta.tool_calls` parçaları
       argüman tamamlanana kadar bekletilir, maskelenip tek parçada iletilir; metin parçaları ve `[DONE]` sırası
       korunur; ENGEL kuralı (K5) akış ortası `Content blocked: <ETİKET>` hata çerçevesi (geçitle aynı biçim).
+    - **ADR-099 duyurusu: gerekmez (öneri).** Gerekçe: OpenAI şeması ve alan adları değişmez; parça sınırı OpenAI
+      sözleşmesinde garanti değil; maske ve engel, koruma kurallarının bütün metinlerde zaten uyguladığı davranışın
+      araç argümanına genişlemesi (docs/03 › Koruma kuralları). Müşteri kullanımı (düz model + araç + akış) **ölçülmedi**
+      (TL "kullanan müşteri yok" dedi, kanıt yok); docs/03 `/v1/chat/completions` bölümüne cümle girer (public-api-engineer
+      onayıyla): "Koruma kuralları araç çağrısı argümanına da uygulanır; akışta araç argümanı tek parçada gelir."
 
     Test: akışsız ve akışlı araç argümanı maskesi; metin parçaları bekletilmez (ilk parça zamanı); araç parçası tek
     parçada ve geçerli OpenAI şemasıyla; paralel iki araç çağrısı; ENGEL → hata çerçevesi; araçsız akış baytları
-    aynen (bugünkü `_relay_checked` testleri yeşil). Belge: docs/03 › `/v1/chat/completions` (araç argümanı maskelenir;
-    akışta argüman tek parça), §15 kaydı ve ADR-104 eki yönetici / TL commit'iyle.
+    aynen (bugünkü `_relay_checked` testleri yeşil); kod işareti var (grep testi ya da inceleme). Belge: docs/03 (dış,
+    public-api-engineer onayı), docs/07.
 14. **Altyapı** — devops; security danışması (yeni süreç rolü, kasa yolu).
     - `infra/compose.yml` `guard-service` (sağlık denetimi, `restart`).
     - `infra/traefik/dynamic.yml`:
@@ -1122,11 +1168,11 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 **Sıra ve paralellik:**
 - 1 → 2 arka arkaya. 3 → 4 → 5 sırayla (aynı sahip).
 - 6–12 platform-engineer sırayla (9a, 10'dan önce).
-- 13 (agent-engineer) 12'den sonra; 13a 7 ve 13'ten sonra; 13b 13a'dan sonra ve yalnızca K4 izniyle.
+- 13 (agent-engineer) 12'den sonra; 13a 7 ve 13'ten sonra; 13y (yönetici, TL onaylı) 13b'den önce; 13b 13a ve 13y'den sonra.
 - 14 (devops) 7'den sonra, 8–13 ile paralel olabilir.
 - 15–16 (frontend-engineer) 11–12'den sonra.
 - 17 platform-engineer 5'ten sonra. 18 (voice) ve 19 (ai-quality) 17 ile paralel olabilir (dosya ortaklığı yok).
-- 20, 7 / 8 / 13 / 13a / 13b / 14'ten sonra.
+- 20, 7 / 8 / 13 / 13a / 13y / 13b / 14'ten sonra.
 - 21, 15 / 17 / 18 / 19 / 20'den sonra.
 - 22, 21'den sonra. 23 en son.
 - Göç başı: yalnızca adım 4 göç yazar. Aynı dosya iki ajana aynı anda verilmez.
@@ -1258,6 +1304,19 @@ Adım 1'de TL onaylı commit; metin taslağı:
 | 10 Küçük eksikler | strict listesi adım 3 / 7; `db-roles.toml` adım 5 / 7 / 10 / 11 / 18; `GUARD_TOKEN_HEADER`; adım 20 `default_on: true` |
 | Öneriler | Dene B3 gerekçesi (hazır çözüm notu); ADR-104 bütçe farkı ve §7.13(d) notu; araç argümanı eşdeğerlik testi (adım 5) |
 
+### Şart → madde (sürüm 5 kaydı)
+
+`docs/denetim/2026-12-09-ks-tasarim-5.md`:
+
+| Bulgu | Karşılayan madde |
+|---|---|
+| 1 `PIIMiddleware` iddiası | Geçit akışı 8 › asistan (kendi `wrap_tool_call` ara katmanı, kaynak alıntısı, deneme kanıtı); adım 13a; risk 9 (128 karakter cümlesi kalktı); kabul ölçütü etiket biçimi |
+| 2 Yama izni koşulları | Adım 13y (izin kaydı dosyası, §15 maddesi, ADR-104 eki, kaldırma tarihi önerisi 2027-03-31); 13b ön koşulu ve kod işareti; risk 9 |
+| 3 K4 / K5 kesinleşmedi | TL kararları tablosu K4 (madde 15), K5 (madde 16); koşullu dallar silindi; durum satırı (TL teyidi bekliyor) |
+| 4 Dış akış onayı | Adım 13b "public-api-engineer onayı commit başına"; ADR-099 duyurusu kararı ve gerekçesi; müşteri kullanımı "ölçülmedi" |
+| Öneri `GuardRules` istemcisi | `modules/guard/adapters/http_rules.py` (adım 7); 13a yalnızca sözleşmeyi tüketir |
+| Teslim notu adayları | adım 7 `/internal/rules` caplog testi; adım 13a ilk metin gecikmesi testi |
+
 ### Sürüm geçmişi
 
 - **Sürüm 1 (2026-12-09):** ilk sürüm; TL'ye sunuldu. TL onayı "Onaylı, denetmene gönder (Önerilen)" (maket ve adım 3
@@ -1288,3 +1347,9 @@ Adım 1'de TL onaylı commit; metin taslağı:
   durmaz: asistan yolunda `PIIMiddleware`, düz model yolunda agent-service (K4 yama izni sorusu), geçmiş mesajda geçit;
   ENGEL kuralı K5. Kurallar agent-service'e guard-service `/internal/rules` ile (B3; `db-roles.toml` değişmez). Kabul
   ölçütü, risk 9, geçit akışı 8, adım 5 / 7 testleri, yeni adımlar 13a / 13b, ADR-104 kalemi güncellendi.
+- **Sürüm 6 (2026-12-09):** denetmen kaydı `docs/denetim/2026-12-09-ks-tasarim-5.md` (sürüm 5 @ 1adb6a9f ŞARTLI UYGUN)
+  şartları 1–4 işlendi: asistan yolunda `PIIMiddleware` yerine kendi `wrap_tool_call` ara katmanı (geçici dizinde
+  `create_agent` denemesiyle kanıtlı); yama izni kaydı, §15 maddesi ve ADR-104 eki yeni adım 13y'de (13b'den önce),
+  kaldırma tarihi önerisi 2027-03-31; K4 (madde 15) ve K5 (madde 16) kesinleşmiş yazıldı, koşullu dallar silindi;
+  13b public-api-engineer onayı ve ADR-099 duyurusu kararı; `GuardRules` HTTP istemcisi guard modülünde; teslim notu
+  adayı testler.
