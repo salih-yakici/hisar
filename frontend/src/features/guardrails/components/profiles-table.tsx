@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { compareText, formatNumber } from "@/lib/format"
 import { k } from "@/lib/i18n"
 import { MODE } from "../labels"
+import { sameAsDefaultLabel } from "../rules"
 import type { GuardProfile } from "../types"
 import { ProfileActions } from "./profile-actions"
 
@@ -112,7 +113,9 @@ export function ProfilesTable({
                     <span className="truncate font-medium" title={p.name}>
                       {p.name}
                     </span>
-                    {p.is_default && <StatusBadge tone="neutral">{t("Kurum varsayılanı")}</StatusBadge>}
+                    {p.is_default && !sameAsDefaultLabel(p.name, t("Kurum varsayılanı")) && (
+                      <StatusBadge tone="neutral">{t("Kurum varsayılanı")}</StatusBadge>
+                    )}
                   </span>
                 </TableCell>
                 <TableCell>
@@ -133,7 +136,9 @@ export function ProfilesTable({
             <div className="flex flex-wrap items-center gap-2">
               <span className="min-w-0 font-medium break-words">{p.name}</span>
               <StatusBadge tone={MODE[p.policy.mode].tone}>{t(MODE[p.policy.mode].label)}</StatusBadge>
-              {p.is_default && <StatusBadge tone="neutral">{t("Kurum varsayılanı")}</StatusBadge>}
+              {p.is_default && !sameAsDefaultLabel(p.name, t("Kurum varsayılanı")) && (
+                <StatusBadge tone="neutral">{t("Kurum varsayılanı")}</StatusBadge>
+              )}
             </div>
             <p className="text-sm text-muted-foreground">
               {t("Kullanan asistan: {{count}}", { count: usageText(p.usage) })}

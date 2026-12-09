@@ -121,6 +121,21 @@ describe("asistan › Koruma profili (KS)", () => {
     expect(seen.semantic).toBe(true)
   })
 
+  it("varsayılan profilin adı etiketle aynıysa ikinci kez yazılmaz", async () => {
+    stubApi({ "/guardrails/profiles": [profile({ name: "Kurum varsayılanı" })], "/guardrails/status": status() })
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const router = createRouter({
+      routeTree: createRootRoute({ component: () => <Harness initial={{ profile: "", semantic: true }} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    })
+    render(
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    )
+    expect(await screen.findByRole("option", { name: "Kurum varsayılanı · Uygula" })).toBeInTheDocument()
+  })
+
   it("sunucu hatası anahtarın altında", async () => {
     renderField(
       [],

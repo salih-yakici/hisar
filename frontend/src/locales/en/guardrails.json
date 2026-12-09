@@ -169,5 +169,6 @@
   "Koruma sayfasında düzenle": "Edit on the Guard page",
   "Anlamsal denetim": "Semantic check",
   "Kapalıyken yargıç modeli çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer.": "When off, the judge model is not called and there is no cost; KVKK and keyword rules still apply.",
-  "Kurum tabanı anlamsal denetim istiyor: {{categories}}": "The organization floor requires semantic checks: {{categories}}"
+  "Kurum tabanı anlamsal denetim istiyor: {{categories}}": "The organization floor requires semantic checks: {{categories}}",
+  "Kurum varsayılanı · {{mode}}": "Organization default · {{mode}}"
 }

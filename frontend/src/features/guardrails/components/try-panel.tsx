@@ -18,6 +18,7 @@ import { k } from "@/lib/i18n"
 import { useTenantLimits } from "@/lib/tenant-limits/hooks"
 import { useCheckText } from "../hooks/use-guard"
 import { MODE, SIDE } from "../labels"
+import { sameAsDefaultLabel } from "../rules"
 import { trySchemaFor, type TryValues } from "../schemas"
 import type { GuardCheckIn, GuardPolicy, GuardProfile, GuardStatus, GuardTopic } from "../types"
 import { TryResult } from "./try-result"
@@ -89,7 +90,7 @@ export function TryPanel({
                 <NativeSelect id="try-profile" {...aria} {...form.register("profile")}>
                   {profiles.map((p) => (
                     <NativeSelectOption key={p.id} value={p.id}>
-                      {p.is_default
+                      {p.is_default && !sameAsDefaultLabel(p.name, t("Kurum varsayılanı"))
                         ? t("{{name}} (kurum varsayılanı) · {{mode}}", {
                             name: p.name,
                             mode: t(MODE[p.policy.mode].label),

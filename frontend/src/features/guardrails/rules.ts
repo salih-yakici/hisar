@@ -3,6 +3,7 @@
  * gevşetilemez; kategori ve konu kapalı < işaretle < engelle, varlık kapalı < maskele < engelle. */
 import { entityActionValues, ruleActionValues, sideValues } from "@/lib/api-types.gen"
 import { enumMap } from "@/lib/enum-map"
+import { lowerLocale } from "@/lib/format"
 import type {
   Category,
   EntityAction,
@@ -180,3 +181,7 @@ export function activityLines(rows: GuardActivityRow[]): ActivityLine[] {
 
 /** Yeni yasak konunun kimliği (sunucu kalıbı `[a-z0-9][a-z0-9_-]{0,39}`). */
 export const newTopicId = () => `t-${crypto.randomUUID().slice(0, 8)}`
+
+/** Profil adı "Kurum varsayılanı" etiketiyle aynı mı (göçün kurduğu varsayılan profil bu adla gelir): aynıysa etiket
+ * ikinci kez yazılmaz. `label` seçili dildeki etiket. */
+export const sameAsDefaultLabel = (name: string, label: string) => lowerLocale(name.trim()) === lowerLocale(label)

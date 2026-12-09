@@ -14,6 +14,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch"
 import { useGuardProfiles, useGuardStatus } from "../hooks/use-guard"
 import { CATEGORY, MODE } from "../labels"
+import { sameAsDefaultLabel } from "../rules"
 
 export function GuardProfileField({
   profile,
@@ -62,12 +63,14 @@ export function GuardProfileField({
         {(aria) => (
           <NativeSelect id="wz-guard-profile" {...aria} value={profile} onChange={(e) => onProfile(e.target.value)}>
             <NativeSelectOption value="">
-              {fallback
-                ? t("Kurum varsayılanı ({{name}} · {{mode}})", {
-                    name: fallback.name,
-                    mode: modeLabel(fallback.policy.mode),
-                  })
-                : t("Kurum varsayılanı")}
+              {fallback && sameAsDefaultLabel(fallback.name, t("Kurum varsayılanı"))
+                ? t("Kurum varsayılanı · {{mode}}", { mode: modeLabel(fallback.policy.mode) })
+                : fallback
+                  ? t("Kurum varsayılanı ({{name}} · {{mode}})", {
+                      name: fallback.name,
+                      mode: modeLabel(fallback.policy.mode),
+                    })
+                  : t("Kurum varsayılanı")}
             </NativeSelectOption>
             {choices.map((p) => (
               <NativeSelectOption key={p.id} value={p.id}>

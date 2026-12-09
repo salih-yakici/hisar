@@ -60,7 +60,18 @@ describe("Koruma sayfası", () => {
     if (cs) expect(within(cs).getByText("İzle")).toBeInTheDocument()
     const def = rows.find((r) => within(r).queryByText("Uygula"))
     expect(def).toBeDefined()
-    if (def) expect(within(def).getAllByText("Kurum varsayılanı").length).toBe(2)
+    // Varsayılan profilin adı etiketle aynıysa etiket ikinci kez yazılmaz
+    if (def) expect(within(def).getAllByText("Kurum varsayılanı")).toHaveLength(1)
+  })
+
+  it("adı değişmiş varsayılan profil rozetle işaretlenir", async () => {
+    stubApi(base({ "/guardrails/profiles": [profile({ name: "Genel" }), MONITOR] }))
+    await renderRoute(PAGE, OWNER)
+    const table = await screen.findByRole("table", { name: "Koruma profilleri" })
+    const def = within(table)
+      .getAllByRole("row")
+      .find((r) => r.textContent?.includes("Genel"))
+    expect(def && within(def).getByText("Kurum varsayılanı")).toBeInTheDocument()
   })
 
   it("durum ucu sağlıksızken uyarı şeridi", async () => {
@@ -144,6 +155,12 @@ describe("Koruma › Dene", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Denetle" }))
     return fetch
   }
+
+  it("profil seçicide varsayılan etiketi bir kez yazılır", async () => {
+    stubApi(base())
+    await renderRoute(`${PAGE}?tab=try`, OWNER)
+    expect(await screen.findByRole("option", { name: "Kurum varsayılanı · Uygula" })).toBeInTheDocument()
+  })
 
   it("güvenli: maskelenmiş metin ve API örneği", async () => {
     const fetch = await run(
