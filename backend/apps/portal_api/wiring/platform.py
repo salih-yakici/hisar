@@ -29,11 +29,11 @@ from hisar_core.limits import Limit
 from hisar_core.org_token import REQUESTER
 from modules.connections.services.mcp_service import McpService
 from modules.connections.services.tool_rules_service import ToolRulesService
+from modules.guard.adapters.storage_masker import StorageUnitMasker
 from modules.guard.contract import Pack
 from modules.harness.services.action_approvals import ActionApprovalsService
 from modules.harness.services.task_autonomy import TaskAutonomyService
 from modules.knowledge.services.collection_archive import CollectionArchive
-from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.platform.adapters.keycloak_oidc import KeycloakIdentityProviders, KeycloakOIDC
 from modules.platform.adapters.keycloak_realm_admin import KeycloakRealmUsers
 from modules.platform.adapters.pg_signup_directory import PgTenantDirectory
@@ -253,9 +253,10 @@ def get_guardrails_service(request: Request, scope: PgTenantScope = Depends(get_
     return GuardrailsService(scope, gateway, request.app.state.guardrail_pack)
 
 
-def storage_masker(pack: Pack | None) -> GuardrailStorageMasker | None:
-    """conversations'ın `StorageMasker`'ı (M5 K1 a): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
-    return GuardrailStorageMasker(pack) if pack is not None else None
+def storage_masker(pack: Pack | None) -> StorageUnitMasker | None:
+    """conversations'ın `StorageMasker`'ı ve platformun `TextMasker`'ı (M5 K1 a; KS adım 17: kurallar guard'ın
+    varsayılan profili ∪ tabanı, çağıranın işleminde): desen paketi yoksa yok (soru saklanmaz, paylaşım kapanır)."""
+    return StorageUnitMasker(pack) if pack is not None else None
 
 
 def get_sso_service(scope: PgTenantScope = Depends(get_scope), txt: TxtResolver = Depends(get_txt_resolver),

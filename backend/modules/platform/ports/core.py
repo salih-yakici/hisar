@@ -330,7 +330,7 @@ class ApiKeyGateway(Protocol):
 
 
 class TextMasker(Protocol):
-    """Kurumun koruma kuralları + desen paketi, MASKE kipinde (`GuardrailStorageMasker`): görev sonucu e-postası (TB3)
+    """Kurumun koruma kuralları + desen paketi, MASKE kipinde (guard `StorageUnitMasker`): görev sonucu e-postası (TB3)
     gibi platformdan çıkan metin için. (metin, en çok karakter) → maskeli metin."""
 
     async def for_tenant(self, uow: Any) -> Callable[[str, int], str]: ...

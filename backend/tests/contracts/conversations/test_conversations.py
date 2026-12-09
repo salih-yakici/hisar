@@ -3,7 +3,7 @@
 - sahte: `FakeWorld` kapsamı (`FakeConversations`, `FakeAttachments`, `FakeQuestions`, studio / knowledge sahteleri)
   + `FakeStorageMasker`;
 - gerçek: `PgTenantScope` (Postgres + RLS; konuşma, ileti, özet, ek, soru tabloları; asistan ve koleksiyon gerçek
-  depolarından) + platformun `GuardrailStorageMasker`'ı (KVKK desen paketi).
+  depolarından) + guard'ın `StorageUnitMasker`'ı (KVKK desen paketi).
 Model çağrısı iki tarafta portal testlerinin sahte geçitleriyle (`FakeAssistantGateway`, `FakeModelGateway`; geçitlerin
 sahte ↔ agent-service karşılaştırması test_gateways.py'de); kısa ömürlü çağrı anahtarı platformun `CallKeysAdapter`'i
 sahte LiteLLM anahtar geçidiyle (anahtar sözleşmesi platform testlerinde).
@@ -45,8 +45,8 @@ from modules.conversations.contract import (
 )
 from modules.conversations.services.chat import ChatService
 from modules.conversations.services.conversations import ConversationService
+from modules.guard.adapters.storage_masker import StorageUnitMasker
 from modules.platform.adapters.call_keys import CallKeysAdapter
-from modules.platform.adapters.guardrail_storage_masker import GuardrailStorageMasker
 from modules.studio.contract import GENERAL_MODEL
 from tests.contracts.conversations.fakes import FakeAssistantGateway, FakeModelGateway, FakeStorageMasker
 from tests.contracts.conversations.support import (
@@ -77,7 +77,7 @@ def _service(side, assistants, masker):
 async def chat(side):
     """→ (yan, servis, sahte geçit). Kurumun model geçidi takımı test boyunca bağlı, sonra geri."""
     assistants = FakeAssistantGateway(FakeApiKeyGateway())
-    masker = FakeStorageMasker() if side.fake else GuardrailStorageMasker(PACK)
+    masker = FakeStorageMasker() if side.fake else StorageUnitMasker(PACK)
     before = await set_team(side, "team-acme")
     try:
         yield SimpleNamespace(side=side, svc=_service(side, assistants, masker), gw=assistants)
