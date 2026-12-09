@@ -108,6 +108,9 @@ class GuardActivityRepository(Protocol):
 class GuardModelChanges(Protocol):
     """Kiracısız, yalnızca eklenir (göç 0115): geçerli seçim son satır."""
     async def latest(self) -> ModelChange | None: ...
+    async def recent(self, limit: int) -> list[ModelChange]:
+        """Son değişiklikler, yeniden eskiye."""
+        ...
     async def record(self, judge_model: str | None, changed_by: str) -> ModelChange: ...
 
 

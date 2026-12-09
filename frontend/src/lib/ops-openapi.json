@@ -907,6 +907,123 @@
         "title": "OpsCentralLexiconOut",
         "type": "object"
       },
+      "OpsGuardChoiceOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "OpsGuardChoiceOut",
+        "type": "object"
+      },
+      "OpsGuardModelChangeOut": {
+        "properties": {
+          "changed_at": {
+            "format": "date-time",
+            "title": "Changed At",
+            "type": "string"
+          },
+          "changed_by": {
+            "title": "Changed By",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          }
+        },
+        "required": [
+          "model",
+          "changed_at",
+          "changed_by"
+        ],
+        "title": "OpsGuardModelChangeOut",
+        "type": "object"
+      },
+      "OpsGuardModelIn": {
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "models.toml anahtarı; null = kapalı",
+            "title": "Model"
+          }
+        },
+        "title": "OpsGuardModelIn",
+        "type": "object"
+      },
+      "OpsGuardModelOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/OpsGuardModelChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/OpsGuardChoiceOut"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "model",
+          "name",
+          "choices",
+          "changes"
+        ],
+        "title": "OpsGuardModelOut",
+        "type": "object"
+      },
       "OpsHealthThresholdsOut": {
         "properties": {
           "error_rate": {
@@ -3220,6 +3337,61 @@
           }
         },
         "summary": "Capacity"
+      }
+    },
+    "/ops/guard/model": {
+      "get": {
+        "operationId": "guard_model_ops_guard_model_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsGuardModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Guard Model"
+      },
+      "put": {
+        "description": "Açık müşteri sohbet modeli değilse 422 `guard_model_not_available`; `null` anlamsal denetimi kapatır (kural\nkatmanı sürer, yargıç denetimleri \"denetlenmedi\" sayılır).",
+        "operationId": "set_guard_model_ops_guard_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpsGuardModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsGuardModelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Guard Model"
       }
     },
     "/ops/mcp": {

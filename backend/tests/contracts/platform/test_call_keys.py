@@ -7,7 +7,10 @@ Kullanıcı tarafı — portal sohbeti, değerlendirme ve ses (conversations, ev
 - `admit`: dakikalık sınır kurum başına; dolunca `rate_limited` (429), öteki kurum etkilenmez;
 - `key`: aynı (kişi, gruplar, rol) önbellekten aynı anahtar; grup kümesinin sırası önemsiz; başka grup ya da
   yönetici rolü ayrı anahtar; `renew` sonrası yeni anahtar üretilir ve öncekinin LiteLLM kaydı silinir;
-- `fresh_key`, `task_key`, `batch_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz.
+- `fresh_key`, `task_key`, `batch_key` önbelleğe girmez (her çağrı yeni anahtar), önbellekteki anahtarı bozmaz;
+- `judge_key` (KS K1, guard-service): kurum takımında, amaç `guard-judge`, tek model, çağrı anahtarı ömrü; (kurum,
+  model) başına önbellekte (süresi dolunca yenisi, eskisinin kaydı silinir — `key` ile aynı yol); model değişince
+  ayrı anahtar; kişinin anahtarını bozmaz.
 """
 from uuid import uuid4
 
@@ -19,7 +22,7 @@ from hisar_core.ratelimit import RedisRateLimiter
 from hisar_core.secretbox import SecretBox
 from modules.platform.adapters.call_keys import CallKeysAdapter
 from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
-from modules.platform.contract import CallKeys
+from modules.platform.contract import CALL_KEY_TTL_S, GUARD_JUDGE_PURPOSE, CallKeys
 from tests.contracts.platform.fakes import FakeApiKeyGateway, FakeChatKeyStore, FakeRateLimiter
 
 
@@ -71,3 +74,22 @@ async def test_uncached_keys_do_not_touch_the_cache(keys):
     batch = {await calls.batch_key(t, "takim", "acme", "ayse") for _ in range(2)}
     assert len(fresh) == len(tasks) == len(batch) == 2 and cached not in fresh | tasks | batch
     assert await calls.key(t, "takim", "acme", "ayse", ()) == cached
+
+
+async def test_judge_key_per_tenant_and_model(keys):
+    svc, gateway = keys
+    calls: CallKeys = svc
+    t, other = uuid4(), uuid4()
+    personal = await calls.key(t, "takim", "acme", "ayse", ())
+    first = await calls.judge_key(t, "takim", "hisar-qwen")
+    assert await calls.judge_key(t, "takim", "hisar-qwen") == first
+    assert gateway.model_keys == [("takim", t, GUARD_JUDGE_PURPOSE, ("hisar-qwen",), CALL_KEY_TTL_S)]
+    assert await calls.judge_key(other, "takim-2", "hisar-qwen") != first          # kurum başına
+    old_id = gateway.chat_secrets[first][0]
+    second = await calls.judge_key(t, "takim", "hisar-yeni")                        # model değişti: ayrı anahtar
+    assert second != first and gateway.keys[gateway.chat_secrets[second][0]].purpose == GUARD_JUDGE_PURPOSE
+    assert old_id in gateway.keys                       # başka model: önbellek girdisi ayrı, kayıt silinmez
+    assert await calls.key(t, "takim", "acme", "ayse", ()) == personal
+    await svc.forget_judge_key(t, "hisar-yeni")                     # security B2: reddedilen anahtar önbellekten düşer
+    third = await calls.judge_key(t, "takim", "hisar-yeni")
+    assert third != second and await calls.judge_key(t, "takim", "hisar-qwen") == first

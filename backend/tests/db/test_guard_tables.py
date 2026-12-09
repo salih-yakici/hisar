@@ -140,6 +140,9 @@ async def test_model_changes_append_only_latest_wins(ops_engine, app_engine):
     async with async_sessionmaker(app_engine)() as s:                              # uygulama rolü okur
         latest = await PgModelChanges(s).latest()
     assert latest is not None and latest.judge_model is None and latest.changed_by == "ops:test@hisar.test"
+    async with async_sessionmaker(ops_engine)() as s:                              # ops konsolu geçmişi (adım 10)
+        recent = await PgModelChanges(s).recent(2)
+    assert [c.judge_model for c in recent] == [None, "hisar-qwen3-32b"]
     for engine, sql in ((ops_engine, "UPDATE guard_model_changes SET judge_model = 'x'"),
                         (ops_engine, "DELETE FROM guard_model_changes"),
                         (app_engine, "INSERT INTO guard_model_changes (judge_model, changed_by) VALUES ('x', 'y')")):

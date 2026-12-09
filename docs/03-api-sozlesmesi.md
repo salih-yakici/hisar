@@ -1319,6 +1319,9 @@ PUT  /ops/prices/{model}                 {price_in, price_out (0–1.000.000, 1M
 GET  /ops/models                         → {backend, share_total, models: [{model, key, kind, state, customer, roles[],
                                             aliases[], gpu_share|null, context|null, replacement|null,
                                             retired_on|null}]}   (salt okunur, ADR-026 eki)
+GET  /ops/guard/model                    → {model|null, name|null, choices: [{key, name}],
+                                            changes: [{model|null, changed_at, changed_by}]}   (KS)
+PUT  /ops/guard/model                    {model: <models.toml anahtarı> | null} → aynı biçim   (KS)
 GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
 GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
                                             enabled, submitted_by, submitted_at, updated_at}]   (ADR-034)
@@ -1362,6 +1365,14 @@ Modeller (`/ops/models`) `models.toml`'dan okunur, konsoldan yazılmaz: önce a�
 (`standby`) ve emekli (`retired`) olanlar. `roles` ve `aliases` yalnızca açık modelde dolu; `share_total` yalnızca açık
 modellerin GPU payı toplamıdır (vLLM; ollama'da 0). `gpu_share` ollama'da ve emekli modelde, `context` ses ve emekli
 modelde `null`; `replacement` emekli müşteri modelinde yerine geçen ad.
+
+Koruma modeli (`/ops/guard/model`, KS; ANAYASA §7.5 istisnası: operatör kayıtlı modeli anahtarıyla seçer): yalnızca
+platform-operator. `choices` açık müşteri sohbet modelleridir; başka anahtar `guard_model_not_available` (422).
+`null` anlamsal denetimi kapatır (kural katmanı sürer, yargıç denetimleri "denetlenmedi" sayılır). Seçim platform
+geneli, `guard_model_changes`'e operatörün kimliğiyle (`ops:<e-posta>`) eklenir (yalnızca ekleme, `hisar_ops`);
+`changes` son 20 değişiklik, yeniden eskiye. guard-service yeni seçimi en geç 30 sn içinde kullanır. Seçili model
+sonradan kapanırsa `model` / `name` `null` döner ve yargıç çağrılmaz. Servis ve yargıç sağlığı adım 11'deki durum
+ucuyla gelir.
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
@@ -1417,6 +1428,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
 | `mcp_not_connectable` | 409 | Katalog kartı henüz bağlanamıyor (OAuth, yakında) |

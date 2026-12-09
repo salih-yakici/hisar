@@ -102,6 +102,33 @@ async def test_task_key_budget_uses_litellm_key_limits():
     assert sent[0]["metadata"]["task_level"] == 4
 
 
+async def test_judge_key_body_passes_the_admin_gate():
+    """KS K1 / 9a: kurumun yargıç anahtarı kurum takımında, amaç `guard-judge`, tek model, genel koruyuculardan çıkış;
+    gövde litellm-admin'in guard-service kuralından geçer, portal kuralından geçmez. Anahtar listesinde görünmez."""
+    from modules.platform.contract import CALL_KEY_TTL_S, GUARD_JUDGE_OPT_OUT, INTERNAL_PURPOSES
+    from modules.platform.domain.litellm_gate import DeniedError, GateRules, check, check_guard
+    sent: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"key": "sk-x", "token": "h1"})
+
+    tenant = uuid.uuid4()
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        await LiteLLMAdmin(http, base_url="http://gate", master_key="g").create_chat_key(
+            "team-a", tenant, "guard-judge", (), CALL_KEY_TTL_S, purpose="guard-judge", models=("hisar-qwen",))
+    body = sent[0]
+    assert body["team_id"] == "team-a" and body["models"] == ["hisar-qwen"] and body["duration"] == f"{CALL_KEY_TTL_S}s"
+    assert body["metadata"] == {"tenant_id": str(tenant), "purpose": "guard-judge", "user_groups": [],
+                                "opted_out_global_guardrails": list(GUARD_JUDGE_OPT_OUT)}
+    assert body["key_alias"].startswith("guard-judge/koruma-") and "user_id" not in body
+    rules = GateRules(customer_models=frozenset({"hisar-qwen"}), models=frozenset({"hisar-qwen"}))
+    check_guard("POST", "/key/generate", body, rules)
+    with pytest.raises(DeniedError):
+        check("POST", "/key/generate", body, rules)
+    assert "guard-judge" in INTERNAL_PURPOSES
+
+
 async def test_team_gets_only_customer_models_and_sync_updates_teams_and_ingest_key():
     """Takım izni yalnızca kurum modelleri. Gerçek katalogda açık `customer = false` model olmayabilir (Q4: koruma
     beklemede), bu yüzden katalog kopyasına deneme platform modeli eklenir; kurum süzgeci kalkarsa test düşer."""

@@ -20,6 +20,9 @@ class GuardSettings(CoreSettings):
     # Koruma belirtecinin açık anahtarları (JWKS, sır değil): agent-service `guard-agent`, runs-worker `guard-runs`
     guard_job_jwks: str | None = None
     guard_redis_url: str | None = None            # guard kullanıcısı: yalnızca guard:*
+    # Kurumun yargıç anahtarı (K1): LiteLLM yönetimi kural denetimli geçitten (litellm-admin, adım 9a), kendi belirteci
+    litellm_admin_url: str = "http://litellm-admin:8700"
+    litellm_admin_token: str | None = None
     catalog_dir: Path = INFRA_DIR.parent / "catalog"
 
     def gateway_secrets(self) -> tuple[str | None, ...]:

@@ -2,7 +2,7 @@
 
 Kiracı işlemi yalnızca guard tabloları + kısıtlar (`GuardCheckUnit`): studio ve denetim kaydına yetki yok. Kurum
 takımdan (platform `TenantGuard`), saat dilimi platform sözleşmesinden. Yargıç anahtarı kurumun takımından (K1):
-`CallKeys.judge_key` adım 10'da bağlanır; o zamana kadar yargıç modeli seçilemez (ops ucu adım 10), anahtar istenmez.
+`CallKeys.judge_key` (litellm-admin geçidi üzerinden, guard-service'in kendi belirteciyle).
 Dış koruma API'sinde müşteri anahtarı LiteLLM'e kendisiyle sorulur (`LiteLLMApiKeys`; ana anahtar yok), hız sınırı
 Redis'te `guard:rl:*`.
 """
@@ -19,8 +19,11 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from apps.guard_service.config import GuardSettings
+from hisar_core.config import relaxed_env
+from hisar_core.crypto import VaultRequiredError, make_crypto, make_signer
 from hisar_core.db import tenant_session
 from hisar_core.job_token import JobTokenVerifier
+from hisar_core.json_values import as_array
 from hisar_core.limits import Limit
 from hisar_core.ratelimit import RedisRateLimiter
 from modules.guard.adapters.llm_judge import LlmJudge, LlmJudgeModel, load_judge_prompt
@@ -39,14 +42,18 @@ from modules.guard.services.public_api import GuardApi
 from modules.guard.services.rules import PolicyLoader, RulesService
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
-from modules.inference.contract import ModelKind, ModelState
+from modules.platform.adapters.call_keys import CallKeysAdapter
+from modules.platform.adapters.litellm_admin import LiteLLMAdmin
 from modules.platform.adapters.litellm_keys import LiteLLMApiKeys
 from modules.platform.adapters.pg_limits import PgTenantLimits
 from modules.platform.adapters.pg_tenant_guard import PgTenantGuard
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
+from modules.platform.adapters.redis_call_keys import RedisChatKeyStore
 from modules.platform.contract import ApiKeys
 
 KeyFor = Callable[[UUID, str], Awaitable[str]]
+ForgetKey = Callable[[UUID, str], Awaitable[None]]
+REDIS_PREFIX = "guard:"         # Redis ACL yalnızca guard:* (hız sınırı, akış durumu, yargıç anahtarı)
 
 
 @dataclass(frozen=True)
@@ -70,33 +77,51 @@ def check_scope(sessions: async_sessionmaker[AsyncSession], limits: PgTenantLimi
 
 
 def token_verifier(settings: GuardSettings) -> JobTokenVerifier:
-    """Koruma belirteci: yalnızca harness'ın iki kasa anahtarı (`guard-agent`, `guard-runs`), hedef guard-service."""
-    jwks = json.loads(settings.guard_job_jwks or "{}")
-    if not jwks.get("keys"):
-        raise RuntimeError("GUARD_JOB_JWKS tanımlı değil (kasadaki koruma belirteci anahtarları)")
+    """Koruma belirteci: yalnızca harness'ın iki kasa anahtarı (`guard-agent`, `guard-runs`), hedef guard-service.
+    Açık anahtarlar kasa kuruluysa kasadan (`TransitSigner.public_jwks`, bütün sürümler; ops-api `portal-client`
+    emsali); `GUARD_JOB_JWKS` yalnızca yerel / test yedeği."""
+    signers = [make_signer(name) for name in GUARD_TOKEN_SIGNERS.values()]
+    if all(signers):
+        jwks: dict[str, object] = {"keys": [k for signer in signers if signer
+                                            for k in as_array(signer.public_jwks().get("keys"))]}
+    elif relaxed_env():
+        jwks = json.loads(settings.guard_job_jwks or "{}")
+    else:
+        raise VaultRequiredError("koruma belirteci anahtarları kasa ister (guard-agent, guard-runs)")
+    if not as_array(jwks.get("keys")):
+        raise RuntimeError("koruma belirteci anahtarları yok (kasa ya da yerelde GUARD_JOB_JWKS)")
     return JobTokenVerifier(jwks, GUARD_TOKEN_AUDIENCE, frozenset(GUARD_TOKEN_SIGNERS.values()))
 
 
-async def judge_key_unavailable(tenant_id: UUID, model: str) -> str:
-    """Kurumun yargıç anahtarı adım 10'da (`CallKeys.judge_key`); öncesinde yargıç modeli seçilemediği için çağrılmaz.
-    Çağrılırsa denetim yapılamaz sayılır (K3: istek geçer, `unchecked`)."""
-    raise JudgeUnavailableError("denied")
+def judge_keys(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], redis: Redis,
+               http: httpx.AsyncClient) -> tuple[KeyFor, ForgetKey]:
+    """Kurumun yargıç anahtarı (K1): kurum takımında, `CallKeys.judge_key` (litellm-admin geçidi, guard-service'in
+    kendi belirteciyle — 9a kuralı); önbellek Redis `guard:chatkey:*`, ham anahtar kasada şifreli (`call-keys`)."""
+    issuer = LiteLLMAdmin(http, base_url=settings.litellm_admin_url, master_key=settings.litellm_admin_token or "")
+    keys = CallKeysAdapter(issuer, RedisChatKeyStore(redis, make_crypto("call-keys", None), prefix=REDIS_PREFIX),
+                           RedisRateLimiter(redis, REDIS_PREFIX))
+    tenants = PgTenantGuard(sessions)
+
+    async def key_for(tenant_id: UUID, model: str) -> str:
+        binding = await tenants.binding(tenant_id)
+        if binding is None or not binding[1]:
+            raise JudgeUnavailableError("denied")        # takımsız kurum: harcama yazılacak hesap yok
+        return await keys.judge_key(tenant_id, binding[1], model)
+    return key_for, keys.forget_judge_key
 
 
 def judge(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], http: httpx.AsyncClient,
-          timeout_ms: int, key_for: KeyFor = judge_key_unavailable) -> Judge:
+          timeout_ms: int, keys: tuple[KeyFor, ForgetKey]) -> Judge:
     cat = catalog(settings.models_file, settings.model_backend)
-
-    def name_of(key: str) -> str | None:        # açık müşteri sohbet modeli (ops seçimi bunu yazar, adım 10)
-        m = cat.models.get(key)
-        return m.name if m and m.kind == ModelKind.CHAT and m.customer and m.state == ModelState.ACTIVE else None
 
     async def latest() -> ModelChange | None:
         async with sessions() as s:
             return await PgModelChanges(s).latest()
 
     prompt = load_judge_prompt(settings.catalog_dir / "guardrails" / "judge.yaml")
-    return LlmJudge(LiteLLMChat(http, timeout_ms / 1000), key_for, LlmJudgeModel(latest, name_of), prompt, timeout_ms)
+    key_for, forget = keys
+    return LlmJudge(LiteLLMChat(http, timeout_ms / 1000), key_for, LlmJudgeModel(latest, cat.name_of), prompt,
+                    timeout_ms, forget_key=forget)
 
 
 @dataclass(frozen=True)
@@ -116,7 +141,8 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     pack = pack or load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
     scope = check_scope(sessions, PgTenantLimits(sessions, defaults))
     activity = ActivityService(scope, PgTenantTimezones(sessions))
-    the_judge = judge_impl or judge(settings, sessions, http, defaults[Limit.GUARD_JUDGE_TIMEOUT_MS])
+    the_judge = judge_impl or judge(settings, sessions, http, defaults[Limit.GUARD_JUDGE_TIMEOUT_MS],
+                                    judge_keys(settings, sessions, redis, http))
     loader = PolicyLoader(scope, pack)
     verifier = verifier or token_verifier(settings)
     tenants = PgTenantGuard(sessions)
@@ -124,4 +150,4 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
                              RedisStreamStates(redis))
     checks = ChecksService(scope, pack, the_judge, activity)
     return GuardServices(gateway, checks, RulesService(loader, pack), verifier,
-                         GuardApi(scope, checks, RedisRateLimiter(redis, "guard:")), LiteLLMApiKeys(http, tenants))
+                         GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants))

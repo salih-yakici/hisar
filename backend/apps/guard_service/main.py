@@ -34,6 +34,8 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
                                "tanımlı değil (kasa)")
         if not settings.guard_redis_url:
             raise RuntimeError("GUARD_REDIS_URL tanımlı değil (kasa)")
+        if not settings.litellm_admin_token:
+            raise RuntimeError("LITELLM_ADMIN_TOKEN tanımlı değil (kasa; litellm-admin geçidi, yargıç anahtarı)")
         engine = make_engine()
         sessions = async_sessionmaker(engine, expire_on_commit=False)
         redis = redis_from_url(settings.guard_redis_url, decode_responses=True)

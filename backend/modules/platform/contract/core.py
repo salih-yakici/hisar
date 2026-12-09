@@ -184,6 +184,10 @@ class CallKeys(Protocol):
         (iş kuyrukta şifreli saklanır; harcama kurum takımına, kişiyle)."""
         ...
 
+    async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
+        """Kurumun yargıç anahtarı (KS K1, guard-service): tek model, korumadan çıkmış; (kurum, model) önbellekli."""
+        ...
+
     async def renew(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], *, manager: bool = False) -> None:
         """Anahtar LiteLLM'de düşmüş (`invalid_api_key`): önbellek boşalır, sonraki `key` yenisini üretir."""
         ...

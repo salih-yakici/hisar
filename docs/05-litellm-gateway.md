@@ -93,11 +93,18 @@ Koruma Servisi'nin anlam katmanı LLM yargıcıdır (`modules/guard/adapters/llm
 `catalog/guardrails/judge.yaml`; danışılan ai-quality). Geçitteki ortak koruyucular adım 20'de bu bölüme bağlanır;
 o zamana kadar yukarıdaki tablo geçerlidir.
 
-- **Model:** operatörün ops konsolunda seçtiği açık sohbet modeli (`guard_model_changes` son satırı, 30 sn önbellek;
+- **Model:** operatörün ops konsolunda (`PUT /ops/guard/model`) seçtiği açık müşteri sohbet modeli (`guard_model_changes` son satırı, 30 sn önbellek;
   ANAYASA §7.5 istisnası). Kayıtlı anahtar kataloğa göre dış ada çevrilir; "Kapalı" ya da kataloğda olmayan modelde
   yargıç çağrılmaz, anlam katmanı "denetlenmedi" sayılır, kural katmanı sürer.
 - **Çağrı:** `ChatGateway.complete_json`, kurumun takımındaki kısa ömürlü yargıç anahtarıyla (`metadata.purpose =
-  guard-judge`; harcama kurumun takımına, K1), `response_format: json_schema`. Şema yalnızca sorulan kategori ve
+  guard-judge`; harcama kurumun takımına, K1), `response_format: json_schema`. Anahtar `CallKeys.judge_key`:
+  guard-service litellm-admin geçidinden kendi belirteciyle (`LITELLM_ADMIN_TOKEN`, Yönetim geçidi bölümü) üretir;
+  tek model (seçili yargıç modeli), `opted_out_global_guardrails = [hisar-koruma, hisar-koruma-anlam]`,
+  `CALL_KEY_TTL_S` ömür, takma ad `guard-judge/koruma-<ek>`. (kurum, model) başına Redis'te (`guard:chatkey:*`, ham
+  anahtar kasada şifreli, `call-keys`); süresi dolunca yenisi üretilir, eskisinin kaydı silinir; geçit anahtarı
+  reddederse (401 / 403) önbellek girdisi düşer, sonraki çağrı yenisini üretir. Kurum anahtar
+  listesinde görünmez (`INTERNAL_PURPOSES`); Analitik'te anahtarlar tek "Koruma" satırında. Takımsız kurumda yargıç
+  çağrılmaz (`unchecked`). Şema yalnızca sorulan kategori ve
   konuları içerir, hepsi zorunlu mantıksal değer: `{"categories": {<kategori>: bool}, "topics": {<konu id>: bool}}`.
   Yargıç eylem seçmez; işaret / engel profilin kararıdır.
 - **Ne zaman:** yalnızca o taraf için etkin kategori ya da konu varken ve uygulanan kural engeli yokken; girdide son

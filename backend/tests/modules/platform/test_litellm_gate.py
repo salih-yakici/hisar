@@ -231,3 +231,25 @@ async def test_gateway_guard_token_only_judge_keys(monkeypatch):
     assert [r.status_code for r in (portal_judge, free, mcp, listing)] == [403, 403, 403, 403]
     assert seen == [("POST", "/key/generate", "Bearer sk-master")]
     config.get_admin_gate_settings.cache_clear()
+
+
+
+@pytest.mark.parametrize("backend", ["ollama", "vllm"])
+def test_judge_model_names_share_the_gate_namespace(backend):
+    """KS adım 10 (security doğrulaması): yargıç anahtarının `models` değeri (`ModelCatalog.name_of`, dışarıya görünen
+    ad) ile 9a kuralının `customer_models`'ı (`build_rules`, gerçek `models.toml`) aynı ad uzayında: seçilebilen her
+    yargıç modeli geçitten geçer, `models.toml` anahtarı geçmez."""
+    from apps.litellm_admin.main import build_rules
+    from hisar_core.config import INFRA_DIR
+    from modules.inference.adapters.toml_catalog import catalog
+    rules = build_rules(INFRA_DIR / "models.toml", backend)
+    cat = catalog(INFRA_DIR / "models.toml", backend)
+    choices = cat.judge_choices()
+    assert choices
+    for m in choices:
+        name = cat.name_of(m.key)
+        assert name in rules.customer_models
+        check_guard("POST", "/key/generate", {**JUDGE, "models": [name]}, rules)
+        if m.key != name:
+            with pytest.raises(DeniedError):
+                check_guard("POST", "/key/generate", {**JUDGE, "models": [m.key]}, rules)

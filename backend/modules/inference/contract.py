@@ -234,6 +234,17 @@ class ModelCatalog:
         return ApiModel(role, self.name(role), model.kind, None if model.kind in AUDIO_KINDS else model.context,
                         self.dimensions(role) if model.kind is ModelKind.EMBEDDING else None)
 
+    def name_of(self, key: str) -> str | None:
+        """Koruma modeli seçimi (KS, ANAYASA §7.5 istisnası: operatör kayıtlı modeli adıyla seçer): `models.toml`
+        anahtarı → açık müşteri sohbet modelinin dışarıya görünen adı; beklemede, emekli, iç ya da sohbet dışı
+        modelde ve bilinmeyen anahtarda None."""
+        m = self.models.get(key)
+        return m.name if m is not None and m.kind == ModelKind.CHAT and m.customer else None
+
+    def judge_choices(self) -> list[Model]:
+        """Koruma modeli olarak seçilebilecek modeller: açık müşteri sohbet modelleri (`name_of` ile aynı kural)."""
+        return [m for k, m in sorted(self.models.items()) if self.name_of(k) is not None]
+
     def customer_names(self) -> list[str]:
         """Kurum takımlarının çağırabileceği modeller (LiteLLM takım izni), müşteri modeline giden takma adlar dahil."""
         names = {m.name for m in self.models.values() if m.customer}

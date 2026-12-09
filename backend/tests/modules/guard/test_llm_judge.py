@@ -103,6 +103,24 @@ async def test_gateway_errors_map_to_reasons(code, status, reason):
     assert GUARD_JUDGE_UNAVAILABLE.labels(reason)._value.get() == before + 1     # alarm kuralı nedene göre süzer
 
 
+@pytest.mark.parametrize(("code", "status", "forgotten"), [
+    ("chat_model_not_allowed", 401, True), ("chat_model_not_allowed", 403, True),
+    ("budget_exceeded", 429, False), ("gateway_unavailable", 502, False)])
+async def test_rejected_key_is_dropped_from_the_cache(code, status, forgotten):
+    """Security B2: geçit yargıç anahtarını reddederse (401 / 403) önbellekteki anahtar düşer; sonraki çağrı yenisini
+    üretir. Başka hatada anahtar kalır."""
+    dropped = []
+
+    async def forget(tenant_id, model):
+        dropped.append((tenant_id, model))
+    changes = Changes("qwen4")
+    model = LlmJudgeModel(changes.latest, {"qwen4": "hisar-qwen4"}.get)
+    judge = LlmJudge(Chat(error=AppError(code, status)), key_for, model, PROMPT, 3000, forget_key=forget)
+    with pytest.raises(JudgeUnavailableError):
+        await judge.judge(TENANT, Side.INPUT, TEXT, "", CATS, ())
+    assert dropped == ([(TENANT, "hisar-qwen4")] if forgotten else [])
+
+
 async def test_model_comes_from_latest_change_with_cache_and_off():
     clock = [0.0]
     chat = Chat({"categories": {}, "topics": {}})

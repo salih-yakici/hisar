@@ -23,15 +23,15 @@ class RedisChatKeyStore:
 
     ID_TTL_S = 7 * 86400
 
-    def __init__(self, redis: Redis, crypto: Crypto | None = None) -> None:
+    def __init__(self, redis: Redis, crypto: Crypto | None = None, prefix: str = "") -> None:
         """`crypto`: ham anahtar Redis'te şifreli (SG F1.7, B8; bağlam Redis anahtarının adı). Düz ya da
-        çözülemeyen değer önbellek ıskası sayılır (yeni anahtar üretilir, eskisi LiteLLM'den silinir)."""
-        self._redis, self._crypto = redis, crypto
+        çözülemeyen değer önbellek ıskası sayılır (yeni anahtar üretilir, eskisi LiteLLM'den silinir). `prefix`:
+        sürecin Redis ACL öneki (guard-service `guard:`; yargıç anahtarı)."""
+        self._redis, self._crypto, self._prefix = redis, crypto, prefix
 
-    @staticmethod
-    def _keys(tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
+    def _keys(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> tuple[str, str]:
         # v2: anahtar metadata'sında kullanıcı kimliği var (ADR-040); eski önbellekteki anahtarlar kullanılmaz
-        base = f"chatkey:v2:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
+        base = f"{self._prefix}chatkey:v2:{tenant_id}:{_digest(subject + '|' + ','.join(sorted(groups)))}"
         return base, f"{base}:id"
 
     async def get(self, tenant_id: UUID, subject: str, groups: tuple[str, ...]) -> str | None:

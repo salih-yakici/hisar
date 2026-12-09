@@ -12,6 +12,7 @@ from modules.platform.contract import (
     BATCH_KEY_TTL_S,
     CALL_KEY_CACHE_S,
     CALL_KEY_TTL_S,
+    GUARD_JUDGE_PURPOSE,
     PORTAL_CHAT_PURPOSE,
     PORTAL_JOB_PURPOSE,
 )
@@ -25,8 +26,8 @@ class _KeyIssuer(Protocol):
     async def create_chat_key(self, team_id: str, tenant_id: UUID, slug: str, groups: tuple[str, ...],
                               ttl_s: int, user: str | None = None, *, manager: bool = False,
                               task_id: UUID | None = None, task_level: int = 0, tpm_limit: int = 0,
-                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE
-                              ) -> tuple[str, str]: ...
+                              max_budget: float | None = None, purpose: str = PORTAL_CHAT_PURPOSE,
+                              models: tuple[str, ...] = ()) -> tuple[str, str]: ...
 
     async def delete_key(self, key_id: str) -> None: ...
 
@@ -64,13 +65,35 @@ class CallKeysAdapter:
             return cached
         key_id, secret = await self._issuer.create_chat_key(team, tenant_id, slug, groups, CALL_KEY_TTL_S,
                                                             user=subject, manager=manager, purpose=self._purpose)
-        previous = await self._cache.put(tenant_id, subject, variant, key_id, secret, CALL_KEY_CACHE_S)
+        await self._replace(tenant_id, subject, variant, key_id, secret)
+        return secret
+
+    async def judge_key(self, tenant_id: UUID, team: str, model: str) -> str:
+        """Kurumun yargıç anahtarı (KS K1): kurum takımında, yalnızca `model`, genel koruyuculardan çıkmış, kısa
+        ömürlü; (kurum, model) başına önbellekte, yenisi üretilince eskisi silinir (`key` ile aynı)."""
+        subject, groups = f"{GUARD_JUDGE_PURPOSE}:{model}", ()     # forget_judge_key ile aynı
+        cached = await self._cache.get(tenant_id, subject, groups)
+        if cached:
+            return cached
+        key_id, secret = await self._issuer.create_chat_key(team, tenant_id, GUARD_JUDGE_PURPOSE, groups,
+                                                            CALL_KEY_TTL_S, purpose=GUARD_JUDGE_PURPOSE,
+                                                            models=(model,))
+        await self._replace(tenant_id, subject, groups, key_id, secret)
+        return secret
+
+    async def forget_judge_key(self, tenant_id: UUID, model: str) -> None:
+        """Yargıç çağrısı 401 / 403 aldı (anahtar LiteLLM'de düşmüş): önbellek boşalır, sonraki çağrı yenisini üretir
+        (security B2: bekleme bir isteğe iner)."""
+        await self._cache.drop(tenant_id, f"{GUARD_JUDGE_PURPOSE}:{model}", ())
+
+    async def _replace(self, tenant_id: UUID, subject: str, groups: tuple[str, ...], key_id: str,
+                       secret: str) -> None:
+        previous = await self._cache.put(tenant_id, subject, groups, key_id, secret, CALL_KEY_CACHE_S)
         if previous and previous != key_id:
             try:
                 await self._issuer.delete_key(previous)      # süresi dolmuş anahtarlar LiteLLM'de birikmesin
             except AppError:
                 log.warning("chat_key.cleanup_deferred")
-        return secret
 
     async def task_key(self, tenant_id: UUID, team: str, slug: str, subject: str, groups: tuple[str, ...],
                        *, manager: bool, task_id: UUID, level: int = 0, tpm: int = 0, max_spend_cents: int = 0) -> str:

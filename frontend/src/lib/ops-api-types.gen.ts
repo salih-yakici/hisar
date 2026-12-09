@@ -163,6 +163,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ops/guard/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guard Model */
+        get: operations["guard_model_ops_guard_model_get"];
+        /**
+         * Set Guard Model
+         * @description Açık müşteri sohbet modeli değilse 422 `guard_model_not_available`; `null` anlamsal denetimi kapatır (kural
+         *     katmanı sürer, yargıç denetimleri "denetlenmedi" sayılır).
+         */
+        put: operations["set_guard_model_ops_guard_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ops/mcp": {
         parameters: {
             query?: never;
@@ -1162,6 +1184,44 @@ export interface components {
             /** Updated By */
             updated_by: string;
         };
+        /** OpsGuardChoiceOut */
+        OpsGuardChoiceOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /** OpsGuardModelChangeOut */
+        OpsGuardModelChangeOut: {
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Changed By */
+            changed_by: string;
+            /** Model */
+            model: string | null;
+        };
+        /** OpsGuardModelIn */
+        OpsGuardModelIn: {
+            /**
+             * Model
+             * @description models.toml anahtarı; null = kapalı
+             */
+            model?: string | null;
+        };
+        /** OpsGuardModelOut */
+        OpsGuardModelOut: {
+            /** Changes */
+            changes: components["schemas"]["OpsGuardModelChangeOut"][];
+            /** Choices */
+            choices: components["schemas"]["OpsGuardChoiceOut"][];
+            /** Model */
+            model: string | null;
+            /** Name */
+            name: string | null;
+        };
         /** OpsHealthThresholdsOut */
         OpsHealthThresholdsOut: {
             /** Error Rate */
@@ -2148,6 +2208,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsCapacityOut"][];
+                };
+            };
+        };
+    };
+    guard_model_ops_guard_model_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsGuardModelOut"];
+                };
+            };
+        };
+    };
+    set_guard_model_ops_guard_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsGuardModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsGuardModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

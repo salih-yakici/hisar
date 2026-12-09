@@ -11,6 +11,7 @@ from hisar_core.errors import AppError
 MAX_RANGE_DAYS = 400
 PORTAL_CHAT_LABEL = "Portal sohbeti"
 EMBED_LABEL = "Gömülü asistanlar"
+GUARD_JUDGE_LABEL = "Koruma"            # kurumun yargıç anahtarları (KS K1; takma ad "<kısa ad>/koruma-<ek>")
 
 
 @dataclass(frozen=True)
@@ -170,12 +171,15 @@ def chat_token_price(days: list[DayUsage]) -> float:
 
 def key_identity(key_hash: str, alias: str, names: dict[str, str], portal_keys: set[str],
                  embed_keys: frozenset[str] = frozenset()) -> tuple[str, UsageKind]:
-    """(gösterilen ad, tür). Portal sohbet ve gömme anahtarları birer satırda toplanır. Silinmiş anahtarın adı
+    """(gösterilen ad, tür). Portal sohbet, gömme ve koruma (yargıç) anahtarları birer satırda toplanır. Silinmiş
+    anahtarın adı
     listede yoksa LiteLLM'deki takma ad "<kısa ad>/<ad>" biçiminden alınır."""
     if key_hash in portal_keys or "/portal-sohbet-" in alias:
         return PORTAL_CHAT_LABEL, UsageKind.PORTAL
     if key_hash in embed_keys or "/gomme-" in alias:
         return EMBED_LABEL, UsageKind.EMBED
+    if "/koruma-" in alias:
+        return GUARD_JUDGE_LABEL, UsageKind.CUSTOMER
     short = alias.split("/", 1)[1] if "/" in alias else alias
     return names.get(key_hash) or short or "Silinmiş anahtar", UsageKind.CUSTOMER
 

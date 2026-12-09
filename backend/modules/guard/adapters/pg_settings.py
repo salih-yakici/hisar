@@ -24,6 +24,11 @@ class PgModelChanges:
         row = (await self._s.execute(text(f"SELECT {_COLS} FROM guard_model_changes ORDER BY id DESC LIMIT 1"))).first()
         return _record(row) if row else None
 
+    async def recent(self, limit: int) -> list[ModelChange]:
+        rows = await self._s.execute(text(f"SELECT {_COLS} FROM guard_model_changes ORDER BY id DESC LIMIT :n"),
+                                     {"n": limit})
+        return [_record(r) for r in rows]
+
     async def record(self, judge_model: str | None, changed_by: str) -> ModelChange:
         return _record((await self._s.execute(text(f"""
             INSERT INTO guard_model_changes (judge_model, changed_by) VALUES (:m, :by) RETURNING {_COLS}"""),
