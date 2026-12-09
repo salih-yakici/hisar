@@ -5,6 +5,7 @@
 - `GET /internal/rules`: agent-service / runs-worker araç argümanı maskesi için etkin kural kümesi. Kurum, profil ve
   anlamsal anahtar çağıranın kasada imzalı koruma belirtecinden (imzalayan çağıranın kendi anahtarı; sorgu parametresi
   yok); yanıt loglanmaz (ADR-019 madde 5).
+- `GET /internal/status`: portal-api ve ops-api; seçili yargıç modeli ve sağlığı (K3 uyarısı). Metin yok.
 - `GET /health`.
 """
 from __future__ import annotations
@@ -20,13 +21,14 @@ from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.service_token import require_service_token
 from modules.guard.contract import GUARD_TOKEN_SIGNERS, Policy, ProfileRef, Side, Source
 from modules.guard.domain.policy import policy_from_json
-from modules.guard.domain.wire import result_to_json, snapshot_to_json
+from modules.guard.domain.wire import result_to_json, snapshot_to_json, status_to_json
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import selection
 from modules.guard.services.rules import RulesService
 
 router = APIRouter()
 PORTAL = "portal-api"
+STATUS_CALLERS = frozenset({PORTAL, "ops-api"})
 
 
 async def require_service(request: Request) -> None:
@@ -81,3 +83,10 @@ async def internal_rules(request: Request, svc: RulesService = Depends(get_rules
     tenant, claims = verified
     profile, semantic = selection(claims)
     return snapshot_to_json(await svc.rules(tenant, profile, semantic=semantic))
+
+
+@router.get("/internal/status", dependencies=[Depends(require_service)])
+async def internal_status(request: Request) -> dict[str, object]:
+    if _caller(request) not in STATUS_CALLERS:
+        raise AppError("not_authenticated", 401, "Bu uç yalnızca portal-api ve ops-api'ye açık")
+    return status_to_json(await request.app.state.services.status.status())

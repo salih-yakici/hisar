@@ -122,6 +122,17 @@ ACCESS: dict[str, tuple[Perm, ...]] = {
     "GET /guardrails": (Perm.GUARDRAILS_VIEW,),
     "PUT /guardrails": (Perm.GUARDRAILS_MANAGE,),
     "POST /guardrails/preview": (Perm.GUARDRAILS_MANAGE,),
+    "GET /guardrails/activity": (Perm.GUARDRAILS_VIEW,),
+    "POST /guardrails/check": (Perm.GUARDRAILS_MANAGE,),
+    "GET /guardrails/floor": (Perm.GUARDRAILS_VIEW,),
+    "PUT /guardrails/floor": (Perm.GUARDRAILS_FLOOR,),                # KS: taban yalnızca kurum sahibi
+    "GET /guardrails/profiles": (Perm.GUARDRAILS_VIEW,),
+    "POST /guardrails/profiles": (Perm.GUARDRAILS_MANAGE,),
+    "DELETE /guardrails/profiles/{profile_id}": (Perm.GUARDRAILS_MANAGE,),
+    "GET /guardrails/profiles/{profile_id}": (Perm.GUARDRAILS_VIEW,),
+    "PUT /guardrails/profiles/{profile_id}": (Perm.GUARDRAILS_MANAGE,),
+    "POST /guardrails/profiles/{profile_id}/default": (Perm.GUARDRAILS_MANAGE,),
+    "GET /guardrails/status": (Perm.GUARDRAILS_VIEW,),
     # /marketplace
     "GET /marketplace/installations": (Perm.MARKETPLACE_VIEW,),
     "POST /marketplace/installations": (Perm.MARKETPLACE_MANAGE,),

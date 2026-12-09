@@ -3389,6 +3389,20 @@
         "title": "CardLabelsOut",
         "type": "object"
       },
+      "Category": {
+        "description": "Anlamsal kategoriler (ADR-025 tablosu + cinsel).",
+        "enum": [
+          "prompt_attack",
+          "insult",
+          "hate",
+          "threat",
+          "self_harm",
+          "sexual",
+          "special_category"
+        ],
+        "title": "Category",
+        "type": "string"
+      },
       "ChangeActionOut": {
         "description": "`agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu).",
         "properties": {
@@ -6099,6 +6113,14 @@
         "title": "EndUserUsageOut",
         "type": "object"
       },
+      "EntityAction": {
+        "enum": [
+          "mask",
+          "block"
+        ],
+        "title": "EntityAction",
+        "type": "string"
+      },
       "Environment": {
         "description": "Yayın ortamı (ADR-047): asistanın test sürümü | yayındaki sürüm.",
         "enum": [
@@ -7114,6 +7136,16 @@
         "title": "FieldType",
         "type": "string"
       },
+      "FindingKind": {
+        "enum": [
+          "category",
+          "entity",
+          "custom",
+          "topic"
+        ],
+        "title": "FindingKind",
+        "type": "string"
+      },
       "FunnelOut": {
         "properties": {
           "answered": {
@@ -7462,6 +7494,73 @@
         "title": "GroupSsoOut",
         "type": "object"
       },
+      "GuardActivityOut": {
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/GuardActivityRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "rows"
+        ],
+        "title": "GuardActivityOut",
+        "type": "object"
+      },
+      "GuardActivityRowOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "profile_id": {
+            "format": "uuid",
+            "title": "Profile Id",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "rule_kind": {
+            "$ref": "#/components/schemas/FindingKind"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          }
+        },
+        "required": [
+          "day",
+          "profile_id",
+          "source",
+          "side",
+          "rule_kind",
+          "rule",
+          "outcome",
+          "count"
+        ],
+        "title": "GuardActivityRowOut",
+        "type": "object"
+      },
       "GuardBlocksOut": {
         "properties": {
           "count": {
@@ -7478,6 +7577,571 @@
           "count"
         ],
         "title": "GuardBlocksOut",
+        "type": "object"
+      },
+      "GuardCheckIn": {
+        "description": "Dene: kayıtlı profil (`profile_id`) ya da kaydedilmemiş taslak (`policy`); ikisi de yoksa kurum varsayılanı.",
+        "properties": {
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GuardPolicyIO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side",
+            "default": "input"
+          },
+          "text": {
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "GuardCheckIn",
+        "type": "object"
+      },
+      "GuardCheckOut": {
+        "properties": {
+          "blocked_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked By"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/GuardFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "unchecked": {
+            "title": "Unchecked",
+            "type": "boolean"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "verdict",
+          "mode",
+          "text",
+          "blocked_by",
+          "unchecked",
+          "refusal",
+          "profile_id",
+          "findings"
+        ],
+        "title": "GuardCheckOut",
+        "type": "object"
+      },
+      "GuardCustomRuleIO": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/EntityAction"
+          },
+          "kind": {
+            "enum": [
+              "keyword",
+              "pattern"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "value",
+          "action"
+        ],
+        "title": "GuardCustomRuleIO",
+        "type": "object"
+      },
+      "GuardEntityRuleIO": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/EntityAction"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "action"
+        ],
+        "title": "GuardEntityRuleIO",
+        "type": "object"
+      },
+      "GuardFindingOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FindingKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/Outcome"
+          },
+          "side": {
+            "$ref": "#/components/schemas/Side"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "side",
+          "outcome",
+          "count"
+        ],
+        "title": "GuardFindingOut",
+        "type": "object"
+      },
+      "GuardFloorIn": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/GuardRulesIO"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "GuardFloorIn",
+        "type": "object"
+      },
+      "GuardFloorOut": {
+        "properties": {
+          "rules": {
+            "$ref": "#/components/schemas/GuardRulesIO"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "rules",
+          "updated_at"
+        ],
+        "title": "GuardFloorOut",
+        "type": "object"
+      },
+      "GuardPackEntityOut": {
+        "properties": {
+          "default_action": {
+            "$ref": "#/components/schemas/EntityAction"
+          },
+          "default_enabled": {
+            "title": "Default Enabled",
+            "type": "boolean"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "label",
+          "description",
+          "default_enabled",
+          "default_action"
+        ],
+        "title": "GuardPackEntityOut",
+        "type": "object"
+      },
+      "GuardPolicyIO": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/Mode",
+            "default": "monitor"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/GuardRulesIO"
+          }
+        },
+        "title": "GuardPolicyIO",
+        "type": "object"
+      },
+      "GuardProfileIn": {
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/GuardPolicyIO"
+          }
+        },
+        "required": [
+          "name",
+          "policy"
+        ],
+        "title": "GuardProfileIn",
+        "type": "object"
+      },
+      "GuardProfileOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/GuardPolicyIO"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_default",
+          "policy",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "GuardProfileOut",
+        "type": "object"
+      },
+      "GuardRulesIO": {
+        "properties": {
+          "custom": {
+            "items": {
+              "$ref": "#/components/schemas/GuardCustomRuleIO"
+            },
+            "maxItems": 200,
+            "title": "Custom",
+            "type": "array"
+          },
+          "entities": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/GuardEntityRuleIO"
+            },
+            "title": "Entities",
+            "type": "object"
+          },
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RuleAction"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "output": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RuleAction"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Output",
+            "type": "object"
+          },
+          "scan_documents": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scan Documents"
+          },
+          "scan_output": {
+            "default": false,
+            "title": "Scan Output",
+            "type": "boolean"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/GuardTopicIO"
+            },
+            "maxItems": 50,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "title": "GuardRulesIO",
+        "type": "object"
+      },
+      "GuardServiceStatusOut": {
+        "properties": {
+          "judge_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Error At"
+          },
+          "judge_error_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Error Reason"
+          },
+          "judge_healthy": {
+            "title": "Judge Healthy",
+            "type": "boolean"
+          },
+          "judge_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Model"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reachable",
+          "judge_model",
+          "judge_healthy",
+          "judge_error_at",
+          "judge_error_reason"
+        ],
+        "title": "GuardServiceStatusOut",
+        "type": "object"
+      },
+      "GuardStatusOut": {
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/GuardPackEntityOut"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "floor_semantic": {
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "title": "Floor Semantic",
+            "type": "array"
+          },
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "pack_name": {
+            "title": "Pack Name",
+            "type": "string"
+          },
+          "pack_version": {
+            "title": "Pack Version",
+            "type": "integer"
+          },
+          "service": {
+            "$ref": "#/components/schemas/GuardServiceStatusOut"
+          }
+        },
+        "required": [
+          "service",
+          "floor_semantic",
+          "categories",
+          "pack_name",
+          "pack_version",
+          "entities",
+          "limits"
+        ],
+        "title": "GuardStatusOut",
+        "type": "object"
+      },
+      "GuardTopicIO": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RuleAction"
+          },
+          "description": {
+            "maxLength": 1000,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 40,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 100,
+            "title": "Label",
+            "type": "string"
+          },
+          "sides": {
+            "items": {
+              "$ref": "#/components/schemas/Side"
+            },
+            "maxItems": 2,
+            "minItems": 1,
+            "title": "Sides",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "sides",
+          "action"
+        ],
+        "title": "GuardTopicIO",
         "type": "object"
       },
       "GuardrailCustomRuleIO": {
@@ -9125,6 +9789,14 @@
         "title": "MetricsOut",
         "type": "object"
       },
+      "Mode": {
+        "enum": [
+          "monitor",
+          "enforce"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
       "ModelOut": {
         "description": "Rol → API'de kullanılan ad (models.toml, ADR-026), tür, bağlam ve vektör boyu (inference `ApiModel`, MH).\nSes ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de çağrılmaz).",
         "properties": {
@@ -9286,6 +9958,19 @@
           "destructive"
         ],
         "title": "OperationKind",
+        "type": "string"
+      },
+      "Outcome": {
+        "enum": [
+          "passed",
+          "flagged",
+          "masked",
+          "blocked",
+          "would_mask",
+          "would_block",
+          "unchecked"
+        ],
+        "title": "Outcome",
         "type": "string"
       },
       "OutcomeFieldIO": {
@@ -10887,6 +11572,15 @@
         "title": "RoleUpdateIn",
         "type": "object"
       },
+      "RuleAction": {
+        "enum": [
+          "off",
+          "flag",
+          "block"
+        ],
+        "title": "RuleAction",
+        "type": "string"
+      },
       "RuleResultOut": {
         "properties": {
           "detail": {
@@ -12008,6 +12702,14 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "Side": {
+        "enum": [
+          "input",
+          "output"
+        ],
+        "title": "Side",
+        "type": "string"
+      },
       "SignupIn": {
         "properties": {
           "company_name": {
@@ -12508,6 +13210,16 @@
         ],
         "title": "SkippedDomainOut",
         "type": "object"
+      },
+      "Source": {
+        "description": "Denetimin kaynağı (Etkinlik kırılımı). `try` (Dene) sayılmaz.",
+        "enum": [
+          "gateway",
+          "api",
+          "try"
+        ],
+        "title": "Source",
+        "type": "string"
       },
       "SpeechIn": {
         "properties": {
@@ -15764,6 +16476,17 @@
         ],
         "title": "ValueTotalsOut",
         "type": "object"
+      },
+      "Verdict": {
+        "description": "Denetimin uygulanan sonucu (dış API `action`).",
+        "enum": [
+          "allow",
+          "flag",
+          "mask",
+          "block"
+        ],
+        "title": "Verdict",
+        "type": "string"
       },
       "VersionSkillOut": {
         "properties": {
@@ -21129,6 +21852,140 @@
         "summary": "Save"
       }
     },
+    "/guardrails/activity": {
+      "get": {
+        "operationId": "activity_guardrails_activity_get",
+        "parameters": [
+          {
+            "description": "7 ya da 30",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "7 ya da 30",
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardActivityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activity"
+      }
+    },
+    "/guardrails/check": {
+      "post": {
+        "operationId": "check_guardrails_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check"
+      }
+    },
+    "/guardrails/floor": {
+      "get": {
+        "operationId": "get_floor_guardrails_floor_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardFloorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Floor"
+      },
+      "put": {
+        "operationId": "save_floor_guardrails_floor_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardFloorIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardFloorOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Floor"
+      }
+    },
     "/guardrails/preview": {
       "post": {
         "operationId": "preview_guardrails_preview_post",
@@ -21165,6 +22022,262 @@
           }
         },
         "summary": "Preview"
+      }
+    },
+    "/guardrails/profiles": {
+      "get": {
+        "operationId": "list_profiles_guardrails_profiles_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardProfileOut"
+                  },
+                  "title": "Response List Profiles Guardrails Profiles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Profiles"
+      },
+      "post": {
+        "description": "Yeni profil izle kipinde başlar (gövdede kip verilmezse). `Idempotency-Key`: aynı anahtar ve gövde ilk profili\ndöner.",
+        "operationId": "create_profile_guardrails_profiles_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Profile"
+      }
+    },
+    "/guardrails/profiles/{profile_id}": {
+      "delete": {
+        "operationId": "delete_profile_guardrails_profiles__profile_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Profile"
+      },
+      "get": {
+        "operationId": "get_profile_guardrails_profiles__profile_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Profile"
+      },
+      "put": {
+        "operationId": "update_profile_guardrails_profiles__profile_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Profile"
+      }
+    },
+    "/guardrails/profiles/{profile_id}/default": {
+      "post": {
+        "operationId": "set_default_guardrails_profiles__profile_id__default_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Default"
+      }
+    },
+    "/guardrails/status": {
+      "get": {
+        "operationId": "status_guardrails_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status"
       }
     },
     "/health": {

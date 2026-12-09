@@ -199,8 +199,15 @@ bugünle eşdeğerdir, gerileme yok. Akışlı çıktı denetimi gereken müşte
 
 **İç denetim ucu:** `POST /internal/check` yalnızca portal-api'ye açık (Dene, kaydedilmemiş taslak da); kurum
 portal-api'nin oturumdan okuyup gövdede ilettiği kimliktir, kaynak yalnızca `try` (sayılmaz). HTTP istemcisi
-`modules/guard/adapters/http_checks.py`; servise ulaşılamazsa `GuardServiceUnavailableError` (portal adım 11'de
-kendi koduna çevirir).
+`modules/guard/adapters/http_checks.py`; servise ulaşılamazsa `GuardServiceUnavailableError` (portal
+`guard_service_unavailable` 503'e çevirir).
+
+**Durum ucu (K3):** `GET /internal/status` yalnızca portal-api ve ops-api'ye açık (çağıran başına belirteç; ops-api
+`GUARD_TOKEN_OPS`): `{judge_model, judge_healthy, judge_error: {at, reason}|null}`. Yargıcın son alarm nedenli hatası
+(`unavailable`, `timeout`; bütçe ve izin kurumun kendi durumu, yazılmaz) Redis `guard:judge:last_error`'da, yalnızca
+zaman ve neden; son 10 dakikadaysa yargıç sağlıksız. İstemci `modules/guard/adapters/http_status.py`; servise
+ulaşılamazsa `reachable: false` (hata yükseltmez). Portal Koruma sayfası (`GET /guardrails/status`) ve ops koruma
+modeli kartı (`GET /ops/guard/model` `health`) uyarıyı buradan gösterir.
 
 ## Sanal anahtar yönetimi
 

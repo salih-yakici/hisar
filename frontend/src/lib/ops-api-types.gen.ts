@@ -1191,6 +1191,21 @@ export interface components {
             /** Name */
             name: string;
         };
+        /**
+         * OpsGuardHealthOut
+         * @description K3 uyarısı: `reachable` false → "Koruma servisine ulaşılamıyor"; model seçili ve `judge_healthy` false →
+         *     "Koruma modeli yanıt vermiyor" (son hata zamanı ve nedeni).
+         */
+        OpsGuardHealthOut: {
+            /** Judge Error At */
+            judge_error_at: string | null;
+            /** Judge Error Reason */
+            judge_error_reason: string | null;
+            /** Judge Healthy */
+            judge_healthy: boolean;
+            /** Reachable */
+            reachable: boolean;
+        };
         /** OpsGuardModelChangeOut */
         OpsGuardModelChangeOut: {
             /**
@@ -1217,6 +1232,7 @@ export interface components {
             changes: components["schemas"]["OpsGuardModelChangeOut"][];
             /** Choices */
             choices: components["schemas"]["OpsGuardChoiceOut"][];
+            health: components["schemas"]["OpsGuardHealthOut"];
             /** Model */
             model: string | null;
             /** Name */

@@ -32,14 +32,23 @@ from modules.guard.adapters.pg_activity import PgActivityRepository
 from modules.guard.adapters.pg_floors import PgFloorRepository
 from modules.guard.adapters.pg_profiles import PgProfileRepository
 from modules.guard.adapters.pg_settings import PgModelChanges
+from modules.guard.adapters.redis_judge_health import RedisJudgeHealth
 from modules.guard.adapters.redis_stream_state import RedisStreamStates
 from modules.guard.contract import GUARD_TOKEN_AUDIENCE, GUARD_TOKEN_SIGNERS, Pack
-from modules.guard.ports import GuardCheckScope, GuardCheckUnit, Judge, JudgeUnavailableError, ModelChange
+from modules.guard.ports import (
+    GuardCheckScope,
+    GuardCheckUnit,
+    Judge,
+    JudgeHealth,
+    JudgeUnavailableError,
+    ModelChange,
+)
 from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.public_api import GuardApi
 from modules.guard.services.rules import PolicyLoader, RulesService
+from modules.guard.services.status import ServiceStatusReporter
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
 from modules.platform.adapters.call_keys import CallKeysAdapter
@@ -110,18 +119,22 @@ def judge_keys(settings: GuardSettings, sessions: async_sessionmaker[AsyncSessio
     return key_for, keys.forget_judge_key
 
 
-def judge(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], http: httpx.AsyncClient,
-          timeout_ms: int, keys: tuple[KeyFor, ForgetKey]) -> Judge:
+def judge_model(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession]) -> LlmJudgeModel:
+    """Seçili yargıç modelinin dış adı (`guard_model_changes` son satırı, katalogda açık müşteri sohbet modeli)."""
     cat = catalog(settings.models_file, settings.model_backend)
 
     async def latest() -> ModelChange | None:
         async with sessions() as s:
             return await PgModelChanges(s).latest()
+    return LlmJudgeModel(latest, cat.name_of)
 
-    prompt = load_judge_prompt(settings.catalog_dir / "guardrails" / "judge.yaml")
+
+def judge(settings: GuardSettings, http: httpx.AsyncClient, timeout_ms: int, model: LlmJudgeModel,
+          keys: tuple[KeyFor, ForgetKey], health: JudgeHealth) -> Judge:
     key_for, forget = keys
-    return LlmJudge(LiteLLMChat(http, timeout_ms / 1000), key_for, LlmJudgeModel(latest, cat.name_of), prompt,
-                    timeout_ms, forget_key=forget)
+    prompt = load_judge_prompt(settings.catalog_dir / "guardrails" / "judge.yaml")
+    return LlmJudge(LiteLLMChat(http, timeout_ms / 1000), key_for, model, prompt, timeout_ms, forget_key=forget,
+                    failed=health.failed)
 
 
 @dataclass(frozen=True)
@@ -132,6 +145,7 @@ class GuardServices:
     verifier: JobTokenVerifier
     api: GuardApi
     api_keys: ApiKeys
+    status: ServiceStatusReporter
 
 
 def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], redis: Redis,
@@ -141,8 +155,9 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     pack = pack or load_pack(settings.catalog_dir / "guardrails" / "kvkk.yaml")
     scope = check_scope(sessions, PgTenantLimits(sessions, defaults))
     activity = ActivityService(scope, PgTenantTimezones(sessions))
-    the_judge = judge_impl or judge(settings, sessions, http, defaults[Limit.GUARD_JUDGE_TIMEOUT_MS],
-                                    judge_keys(settings, sessions, redis, http))
+    model, health = judge_model(settings, sessions), RedisJudgeHealth(redis)
+    the_judge = judge_impl or judge(settings, http, defaults[Limit.GUARD_JUDGE_TIMEOUT_MS], model,
+                                    judge_keys(settings, sessions, redis, http), health)
     loader = PolicyLoader(scope, pack)
     verifier = verifier or token_verifier(settings)
     tenants = PgTenantGuard(sessions)
@@ -150,4 +165,5 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
                              RedisStreamStates(redis))
     checks = ChecksService(scope, pack, the_judge, activity)
     return GuardServices(gateway, checks, RulesService(loader, pack), verifier,
-                         GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants))
+                         GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants),
+                         ServiceStatusReporter(model.current, health))

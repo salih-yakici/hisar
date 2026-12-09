@@ -1,8 +1,10 @@
 """guard-service iç uçlarının taşınan biçimi (KS, B3 HTTP): etkin kural kümesi (`GET /internal/rules`; kurallar
-`rules_to_json` biçiminde, paket yalnızca kural motorunun okuduğu alanlarla) ve denetim sonucu (`POST /internal/check`).
+`rules_to_json` biçiminde, paket yalnızca kural motorunun okuduğu alanlarla), denetim sonucu (`POST /internal/check`) ve
+servis durumu (`GET /internal/status`).
 İç ağda döner; kural değerleri ve metin log, metrik ve DBOS'a girmez (ADR-019 madde 5)."""
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
 from hisar_core.json_values import as_array, as_object
@@ -13,10 +15,12 @@ from modules.guard.contract import (
     Entity,
     Finding,
     FindingKind,
+    JudgeError,
     Mode,
     Outcome,
     Pack,
     RuleSnapshot,
+    ServiceStatus,
     Side,
     Verdict,
 )
@@ -77,3 +81,20 @@ def result_from_json(raw: object) -> CheckResult:
                        blocked if isinstance(blocked, str) else None,
                        tuple(_finding(f) for f in as_array(d.get("findings"))), bool(d.get("unchecked")),
                        refusal if isinstance(refusal, str) else None, UUID(str(profile)) if profile else None)
+
+
+def status_to_json(s: ServiceStatus) -> dict[str, object]:
+    error = s.judge_error
+    return {"judge_model": s.judge_model, "judge_healthy": s.judge_healthy,
+            "judge_error": {"at": error.at.isoformat(), "reason": error.reason} if error else None}
+
+
+def status_from_json(raw: object) -> ServiceStatus:
+    """Bozuk alan `ValueError` (çağıran servisi erişilemez sayar)."""
+    d = as_object(raw)
+    model, error = d.get("judge_model"), d.get("judge_error")
+    judge_error = None
+    if error is not None:
+        e = as_object(error)
+        judge_error = JudgeError(datetime.fromisoformat(str(e.get("at"))), str(e.get("reason", "")))
+    return ServiceStatus(True, model if isinstance(model, str) else None, d.get("judge_healthy") is True, judge_error)

@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import time
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -24,6 +25,7 @@ from modules.guard.contract import (
     Category,
     CustomRule,
     EntityRule,
+    JudgeError,
     Mode,
     Policy,
     RuleAction,
@@ -36,6 +38,7 @@ from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.profiles import ProfilesService
 from modules.guard.services.public_api import GuardApi
 from modules.guard.services.rules import PolicyLoader, RulesService
+from modules.guard.services.status import ServiceStatusReporter
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
 from tests.contracts.platform.fakes.api_keys import FakeApiKeys
@@ -44,7 +47,8 @@ from tests.modules.guard.support import PACK
 
 TCKN = "10000000146"
 SECRET = "g" * 32
-TOKENS = {"portal-api": ("p" * 32, None), "agent-service": ("a" * 32, None), "runs-worker": ("r" * 32, None)}
+TOKENS = {"portal-api": ("p" * 32, None), "agent-service": ("a" * 32, None), "runs-worker": ("r" * 32, None),
+          "ops-api": ("o" * 32, None)}
 _KEYS = {n: rsa.generate_private_key(public_exponent=65537, key_size=2048) for n in ("guard-agent", "guard-runs",
                                                                                     "yabanci")}
 RULES = Rules(input={Category.THREAT: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "MASK")},
@@ -129,7 +133,20 @@ class World:
                       for _ in range(n))
 
 
-def world(judge: Any = None, limits: Any = DEFAULTS) -> World:
+class MemoryHealth:
+    """`JudgeHealth` sahtesi (Redis `guard:judge:last_error` yerine)."""
+
+    def __init__(self) -> None:
+        self.error: JudgeError | None = None
+
+    async def failed(self, reason: str) -> None:
+        self.error = JudgeError(datetime.now(UTC), reason)
+
+    async def last(self) -> JudgeError | None:
+        return self.error
+
+
+def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-qwen") -> World:
     store, acme, globex = GuardStore(), uuid4(), uuid4()
     judge = judge or FakeJudge()
     scope = fake_scope(store, limits)
@@ -141,9 +158,14 @@ def world(judge: Any = None, limits: Any = DEFAULTS) -> World:
     keys.add("sk-acme", "team-acme", {"tenant_id": str(acme)}, alias="acme-app")
     keys.add("sk-globex", "team-globex", {"tenant_id": str(globex)}, alias="globex-app")
     checks = ChecksService(scope, PACK, judge, activity)
+    health = MemoryHealth()
+
+    async def model_name() -> str | None:
+        return model
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
                                             MemoryStreams()),
-                             checks, RulesService(loader, PACK), v, GuardApi(scope, checks, MemoryLimiter()), keys)
+                             checks, RulesService(loader, PACK), v, GuardApi(scope, checks, MemoryLimiter()), keys,
+                             ServiceStatusReporter(model_name, health))
     app = FastAPI()
     errors.install(app, "guard-service", None)
     app.include_router(internal.router)

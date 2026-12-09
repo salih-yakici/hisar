@@ -14,9 +14,11 @@ class GuardSettings(CoreSettings):
     guard_token_portal: str | None = None
     guard_token_agent: str | None = None
     guard_token_runs: str | None = None
+    guard_token_ops: str | None = None            # ops-api: koruma modeli kartının durum bilgisi (KS adım 11)
     guard_token_portal_previous: str | None = None
     guard_token_agent_previous: str | None = None
     guard_token_runs_previous: str | None = None
+    guard_token_ops_previous: str | None = None
     # Koruma belirtecinin açık anahtarları (JWKS, sır değil): agent-service `guard-agent`, runs-worker `guard-runs`
     guard_job_jwks: str | None = None
     guard_redis_url: str | None = None            # guard kullanıcısı: yalnızca guard:*
@@ -31,7 +33,8 @@ class GuardSettings(CoreSettings):
     def service_tokens(self) -> dict[str, tuple[str | None, ...]]:
         return {"portal-api": (self.guard_token_portal, self.guard_token_portal_previous),
                 "agent-service": (self.guard_token_agent, self.guard_token_agent_previous),
-                "runs-worker": (self.guard_token_runs, self.guard_token_runs_previous)}
+                "runs-worker": (self.guard_token_runs, self.guard_token_runs_previous),
+                "ops-api": (self.guard_token_ops, self.guard_token_ops_previous)}
 
 
 @lru_cache

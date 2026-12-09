@@ -20,6 +20,7 @@ from modules.guard.ports import (
     ProfileNameTakenError,
     ProfileRecord,
 )
+from tests.contracts.platform.fakes.idempotency import FakeIdempotency
 
 
 @dataclass
@@ -30,6 +31,7 @@ class GuardStore:
     references: dict[tuple[UUID, UUID], int] = field(default_factory=dict)     # (kurum, profil) → asistan
     audit: list[tuple[UUID, str, str | None, dict]] = field(default_factory=list)
     models: list[ModelChange] = field(default_factory=list)
+    idempotency: dict = field(default_factory=dict)        # FakeIdempotency'nin deposu (dünya gibi)
 
 
 class FakeProfiles:
@@ -143,6 +145,7 @@ class FakeGuardUnit:
         self.guard_profiles, self.guard_floor = FakeProfiles(store, tenant), FakeFloor(store, tenant)
         self.guard_activity, self.guard_references = FakeActivity(store, tenant), FakeGuardProfileRefs(store, tenant)
         self.audit, self._limits = FakeAudit(store, tenant), limits
+        self.idempotency = FakeIdempotency(store, tenant)
 
     async def effective_limits(self):
         return self._limits

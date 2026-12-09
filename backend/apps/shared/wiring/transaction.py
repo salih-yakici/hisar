@@ -19,6 +19,9 @@ from modules.conversations.adapters.pg_tables import PgConversationsTables
 from modules.conversations.contract import ConversationsTablesFor
 from modules.evaluation.adapters.pg_evals import PgEvalStore
 from modules.evaluation.ports import EvalStore
+from modules.guard.adapters.pg_activity import PgActivityRepository
+from modules.guard.adapters.pg_floors import PgFloorRepository
+from modules.guard.adapters.pg_profiles import PgProfileRepository
 from modules.guard.adapters.pg_tables import PgGuardTables
 from modules.guard.contract import GuardTablesFor
 from modules.harness.adapters.pg_tables import PgHarnessTables
@@ -60,17 +63,6 @@ class _NoJobs:
         raise RuntimeError("iş kuyruğu bağlanmadı (PgTenantScope jobs_client)")
 
 
-class _NoGuardTable:
-    """guard tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
-
-    def __getattr__(self, name: str) -> object:
-        raise RuntimeError("guard tabloları bağlanmadı (PgTenantScope guard)")
-
-
-class _NoGuard:
-    profiles = floor = activity = _NoGuardTable()
-
-
 class _NoVoices:
     """Ses tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
 
@@ -106,9 +98,7 @@ class PgTenantUnitOfWork:
         self.guardrails = PgGuardrailRepository(session, tenant_id)
         # guard tabloları guard sözleşmesinden (KS): profiller, taban, etkinlik; profili kullanan asistan sayısı
         # studio'nun dar okumasıyla aynı işlemde (`GuardUnit`)
-        guard_tables = guard(session, tenant_id) if guard is not None else _NoGuard()
-        self.guard_profiles, self.guard_floor = guard_tables.profiles, guard_tables.floor
-        self.guard_activity = guard_tables.activity
+        self._guard: PgGuardTables | None = guard(session, tenant_id) if guard is not None else None
         self.guard_references = studio_tables.guard_profile_refs
         # bağlantı tabloları connections sözleşmesinden (M3): MCP, REST API, kurum kuralları
         connections_tables = connections(session, tenant_id)
@@ -146,6 +136,24 @@ class PgTenantUnitOfWork:
         self.limits = self._limits                      # kurum istisnası: değiştir / varsayılana dön (operatör)
         self.limit_history = PgLimitHistory(session, tenant_id)
         self._tenant_id = tenant_id
+
+    def _guard_tables(self) -> PgGuardTables:
+        """guard tabloları bağlanmamış kapsam (ör. depo testleri): kullanmak hatadır, sessizce düşmez."""
+        if self._guard is None:
+            raise RuntimeError("guard tabloları bağlanmadı (PgTenantScope guard)")
+        return self._guard
+
+    @property
+    def guard_profiles(self) -> PgProfileRepository:
+        return self._guard_tables().profiles
+
+    @property
+    def guard_floor(self) -> PgFloorRepository:
+        return self._guard_tables().floor
+
+    @property
+    def guard_activity(self) -> PgActivityRepository:
+        return self._guard_tables().activity
 
     @property
     def evals(self) -> EvalStore:

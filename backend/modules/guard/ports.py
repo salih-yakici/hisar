@@ -16,9 +16,9 @@ from typing import Protocol
 from uuid import UUID
 
 from hisar_core.limits import Limit
-from modules.guard.contract import Category, Side, Topic
+from modules.guard.contract import Category, JudgeError, Side, Topic
 from modules.guard.domain.engine import Judgement
-from modules.platform.contract import AuditLog
+from modules.platform.contract import AuditLog, Idempotency
 from modules.studio.contract import GuardProfileReferences
 
 JsonObject = Mapping[str, object]
@@ -133,6 +133,8 @@ class GuardUnit(GuardCheckUnit, Protocol):
     def guard_references(self) -> GuardProfileReferences: ...
     @property
     def audit(self) -> AuditLog: ...
+    @property
+    def idempotency(self) -> Idempotency: ...
 
 
 GuardScope = Callable[[UUID], AbstractAsyncContextManager[GuardUnit]]
@@ -176,3 +178,10 @@ class RateLimiter(Protocol):
     async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
         """Sayacı artırır; sınır içindeyse True."""
         ...
+
+
+class JudgeHealth(Protocol):
+    """Yargıcın platform geneli son hatası (Redis `guard:judge:last_error`; yalnızca zaman ve neden, K3 uyarısı).
+    Yalnızca alarm nedenleri (`unavailable`, `timeout`) yazılır: bütçe ve izin kurumun kendi durumudur."""
+    async def failed(self, reason: str) -> None: ...
+    async def last(self) -> JudgeError | None: ...

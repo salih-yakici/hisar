@@ -5,14 +5,26 @@ import logging
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
-from apps.ops_api.wiring.guard import get_guard_model
+from apps.ops_api.wiring.guard import get_guard_model, get_guard_status
 from hisar_core.config import INFRA_DIR
+from modules.guard.contract import UNREACHABLE, JudgeError, ServiceStatus
 from modules.guard.ports import ModelChange
 from modules.guard.services.model import GuardModelService
 from modules.inference.adapters.toml_catalog import catalog
 from tests.portal_api.api.test_ops_api import CSRF, _login, _operator, client, parts  # noqa: F401 (fikstürler)
 
 CAT = catalog(INFRA_DIR / "models.toml", "ollama")
+
+
+class Status:
+    def __init__(self) -> None:
+        self.value = ServiceStatus(True, None, False, None)
+
+    async def status(self):
+        return self.value
+
+
+STATUS = Status()
 
 
 class FakeModelChanges:
@@ -38,7 +50,9 @@ def _install(client) -> FakeModelChanges:  # noqa: F811
     @asynccontextmanager
     async def scope():
         yield changes
-    client._transport.app.dependency_overrides[get_guard_model] = lambda: GuardModelService(scope, CAT)
+    app = client._transport.app
+    app.dependency_overrides[get_guard_model] = lambda: GuardModelService(scope, CAT)
+    app.dependency_overrides[get_guard_status] = lambda: STATUS
     return changes
 
 
@@ -86,3 +100,17 @@ async def test_catalog_editor_cannot_change_guard_model(client, parts):  # noqa:
     for r in (await client.get("/ops/guard/model"),
               await client.put("/ops/guard/model", json={"model": None}, headers=CSRF)):
         assert (r.status_code, r.json()["error"]["code"]) == (403, "operator_role_required")
+
+
+async def test_health_fields_show_service_and_judge_state(client, parts):  # noqa: F811
+    _, _, idp, _ = parts
+    _install(client)
+    await _login(client, idp, _operator())
+    at = datetime(2026, 12, 9, 10, 0, tzinfo=UTC)
+    STATUS.value = ServiceStatus(True, "hisar-qwen", False, JudgeError(at, "timeout"))
+    health = (await client.get("/ops/guard/model")).json()["health"]
+    assert health == {"reachable": True, "judge_healthy": False, "judge_error_at": "2026-12-09T10:00:00Z",
+                      "judge_error_reason": "timeout"}
+    STATUS.value = UNREACHABLE
+    assert (await client.get("/ops/guard/model")).json()["health"]["reachable"] is False
+    STATUS.value = ServiceStatus(True, None, False, None)

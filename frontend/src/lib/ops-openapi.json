@@ -925,6 +925,50 @@
         "title": "OpsGuardChoiceOut",
         "type": "object"
       },
+      "OpsGuardHealthOut": {
+        "description": "K3 uyarısı: `reachable` false → \"Koruma servisine ulaşılamıyor\"; model seçili ve `judge_healthy` false →\n\"Koruma modeli yanıt vermiyor\" (son hata zamanı ve nedeni).",
+        "properties": {
+          "judge_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Error At"
+          },
+          "judge_error_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Error Reason"
+          },
+          "judge_healthy": {
+            "title": "Judge Healthy",
+            "type": "boolean"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reachable",
+          "judge_healthy",
+          "judge_error_at",
+          "judge_error_reason"
+        ],
+        "title": "OpsGuardHealthOut",
+        "type": "object"
+      },
       "OpsGuardModelChangeOut": {
         "properties": {
           "changed_at": {
@@ -992,6 +1036,9 @@
             "title": "Choices",
             "type": "array"
           },
+          "health": {
+            "$ref": "#/components/schemas/OpsGuardHealthOut"
+          },
           "model": {
             "anyOf": [
               {
@@ -1019,7 +1066,8 @@
           "model",
           "name",
           "choices",
-          "changes"
+          "changes",
+          "health"
         ],
         "title": "OpsGuardModelOut",
         "type": "object"

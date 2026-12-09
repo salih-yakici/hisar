@@ -826,6 +826,61 @@ POST /guardrails/preview {settings, text ≤ 4000}  (admin) → {text, blocked_b
   `guardrail_conflict` (409). Koruyucu geçidin belleğine yüklenmediyse (geri çağrı sınırı dolu) `guardrail_not_loaded`
   (502) ve hiçbir şey yazılmaz (KR). Kapatılan koruyucu geçitten silinir. Önizleme metni saklanmaz; kural değerleri denetim kaydına yazılmaz.
 
+### Koruma (KS, ADR-104)
+
+Profiller, kurum tabanı, Dene, etkinlik ve durum. Eski `GET` / `PUT /guardrails` ve `/guardrails/preview` KS adım 21'de
+kalkar (yukarıdaki bölüm).
+
+```
+GET    /guardrails/profiles                        → [Profile]   (varsayılan profil ilk okumada kurulur)
+POST   /guardrails/profiles {name (1–60), policy}  [Idempotency-Key] → 201 Profile
+GET    /guardrails/profiles/{id}                   → Profile
+PUT    /guardrails/profiles/{id} {name, policy}    → Profile
+POST   /guardrails/profiles/{id}/default           → Profile
+DELETE /guardrails/profiles/{id}                   → 204
+GET    /guardrails/floor                           → {rules, updated_at|null}
+PUT    /guardrails/floor {rules}                   → {rules, updated_at}
+POST   /guardrails/check {side? (input|output), text, profile_id? | policy?}
+                                                   → {verdict, mode, text, blocked_by|null, unchecked, refusal|null,
+                                                      profile_id|null, findings: [{kind, label, side, outcome, count}]}
+GET    /guardrails/activity?days=7|30              → {days, rows: [{day, profile_id, source, side, rule_kind, rule,
+                                                                     outcome, count}]}
+GET    /guardrails/status                          → {service: {reachable, judge_model|null, judge_healthy,
+                                                      judge_error_at|null, judge_error_reason|null},
+                                                      floor_semantic[], categories[], pack_name, pack_version,
+                                                      entities: [{slug, name, label, description, default_enabled,
+                                                      default_action}], limits: {anahtar: değer}}
+Profile = {id, name, is_default, policy, created_at, updated_at}
+policy  = {mode (monitor|enforce; varsayılan monitor), refusal|null (≤ 500), rules}
+rules   = {input: {Category: RuleAction}, output: {…}, entities: {slug: {enabled, action (mask|block)}},
+           custom: [{kind (keyword|pattern), label, value, action}], topics: [{id, label, description,
+           sides[], action}], scan_output, scan_documents}
+```
+
+- İzinler: görme `platform.guardrails.view`; profil ve Dene `platform.guardrails.manage`; taban yazma
+  `platform.guardrails.floor` (yalnızca kurum sahibi; `manage` yetmez, 403).
+- Değer kümeleri: `Category` (`prompt_attack`, `insult`, `hate`, `threat`, `self_harm`, `sexual`,
+  `special_category`), `RuleAction` (`off`, `flag`, `block`), `Mode`, `Side`, `Verdict`, `Outcome`, `FindingKind`,
+  `Source`; küme dışı değer, bilinmeyen paket varlığı, ham regex ve kötü konu kimliği `validation_error` (422).
+- Sınırlar: profil `guard_profiles_per_tenant` (`guard_profile_limit_reached` 409), özel kural
+  `guardrail_rules_per_tenant` (profil ve taban başına; `guardrail_rule_limit_reached` 409), konu
+  `guard_topics_per_profile` (`guard_topic_limit_reached` 409), Dene metni `guard_check_max_chars`
+  (`guard_text_too_long` 422). Aynı ad (büyük / küçük harf duyarsız) `guard_profile_name_taken` (409).
+- Varsayılan profil silinmez (`guard_default_profile_locked` 409); bir asistanın taslak ya da yayındaki tanımı
+  kullanıyorsa `guard_profile_in_use` (409; `details[0]` `{field: assistants, issue: <sayı>}`). Başka kurumun profili
+  `guard_profile_not_found` (404). `Idempotency-Key` (8–200): aynı anahtar ve gövde ilk profili döner, farklı gövde
+  `idempotency_key_reused` (422).
+- Dene guard-service'e gider (kurum oturumdan); kayıtlı profil ya da kaydedilmemiş taslak (`policy`), ikisi de yoksa
+  kurum varsayılanı; ikisi birden 422. Metin saklanmaz, loglanmaz, Etkinlik'e sayılmaz. Servise ulaşılamazsa
+  `guard_service_unavailable` (503).
+- Etkinlik yalnızca etiket ve sayı (`rule`: kategori, varlık etiketi, özel kural etiketi ya da konu kimliği); gün kurumun
+  saat diliminde. `days` 7 ya da 30, başka değer 422.
+- Durum: servise ulaşılamasa da 200 (`service.reachable: false`; ekranda "Koruma servisine ulaşılamıyor; istekler
+  denetimsiz geçiyor"). `judge_healthy: false` ve `judge_model` doluysa "Koruma modeli yanıt vermiyor" (son alarm
+  nedenli hata 10 dakikadan yeni). `floor_semantic` tabanın zorladığı anlamsal kategorilerdir (asistanda "Anlamsal
+  denetim" anahtarı kilidi).
+- Denetim kaydı: `guard.profile_created` / `_updated` / `_deleted`, `guard.floor_updated`; ayrıntıda yalnızca sayılar.
+
 ### Gömme (1.10.7, ADR-020)
 
 Portal (oturum çerezi, owner/admin):
@@ -1320,7 +1375,7 @@ GET  /ops/models                         → {backend, share_total, models: [{mo
                                             aliases[], gpu_share|null, context|null, replacement|null,
                                             retired_on|null}]}   (salt okunur, ADR-026 eki)
 GET  /ops/guard/model                    → {model|null, name|null, choices: [{key, name}],
-                                            changes: [{model|null, changed_at, changed_by}]}   (KS)
+                                            changes: [{model|null, changed_at, changed_by}], health}   (KS)
 PUT  /ops/guard/model                    {model: <models.toml anahtarı> | null} → aynı biçim   (KS)
 GET  /ops/tools                          → [{key, name, description, url}]   (yapılandırmadaki bileşen bağlantıları)
 GET  /ops/sso                            → [{tenant_slug, tenant_name, protocol, provider, domain, status, live,
@@ -1371,8 +1426,9 @@ platform-operator. `choices` açık müşteri sohbet modelleridir; başka anahta
 `null` anlamsal denetimi kapatır (kural katmanı sürer, yargıç denetimleri "denetlenmedi" sayılır). Seçim platform
 geneli, `guard_model_changes`'e operatörün kimliğiyle (`ops:<e-posta>`) eklenir (yalnızca ekleme, `hisar_ops`);
 `changes` son 20 değişiklik, yeniden eskiye. guard-service yeni seçimi en geç 30 sn içinde kullanır. Seçili model
-sonradan kapanırsa `model` / `name` `null` döner ve yargıç çağrılmaz. Servis ve yargıç sağlığı adım 11'deki durum
-ucuyla gelir.
+sonradan kapanırsa `model` / `name` `null` döner ve yargıç çağrılmaz. `health` servis ve yargıç sağlığıdır
+(`{reachable, judge_healthy, judge_error_at|null, judge_error_reason|null}`; guard-service durum ucu, ops-api'nin kendi
+belirteciyle); kartta uyarı portal Koruma sayfasındakiyle aynı.
 
 Fiyat yalnızca kurum modellerinde (`customer = true`; takma ad ayrı fiyatlanmaz → 404). PUT önce geçmişe ekler, sonra
 LiteLLM'e yazar; geçide yazılamazsa `gateway_unavailable` (kayıt durur, sonraki eşitleme uygular).
@@ -1428,6 +1484,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
 | `url_unresolvable` | 422 | Dış adresin (bağlantı) alan adı çözülemedi |
@@ -2475,6 +2532,7 @@ Türler ve kuralları: `integer` {min, max} · `choice` {values: 2–20, değer 
 `date` {min_days, max_days: görüşme gününe göre ±366} · `datetime` {aynı + business_hours ["SS:DD", "SS:DD"]} ·
 `money` {currency ISO 4217 (varsayılan TRY), min, max}. Kayıt koşulu yalnızca `choice`, `boolean` ya da `integer` alana
 bağlanır ve değeri alanın kuralına uyar. Kural dışı tanım `validation_error` (422).
+
 
 ## Hata biçimi
 

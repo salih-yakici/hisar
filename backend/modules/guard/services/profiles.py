@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from hisar_core.digest import canonical_digest
 from hisar_core.errors import AppError
 from hisar_core.identity import Principal
 from hisar_core.limits import Limit
@@ -25,6 +26,7 @@ from modules.guard.domain.policy import (
 from modules.guard.ports import GuardCheckUnit, GuardScope, GuardUnit, ProfileNameTakenError, ProfileRecord
 
 NOT_FOUND = ("guard_profile_not_found", 404, "Koruma profili bulunamadı")
+IDEMPOTENCY_SCOPE = "guard.profile_create"
 
 
 @dataclass(frozen=True)
@@ -92,10 +94,17 @@ class ProfilesService:
         async with self._scope(actor.tenant_id) as uow:
             return to_profile(await self._record(uow, profile_id), self._pack)
 
-    async def create(self, actor: Principal, name: str, policy: Policy, user_id: UUID | None) -> Profile:
+    async def create(self, actor: Principal, name: str, policy: Policy, user_id: UUID | None,
+                     idempotency_key: str | None = None) -> Profile:
+        """`idempotency_key`: aynı anahtar ve gövdeyle tekrar yeni profil açmaz, ilkini döner (aynı işlemde)."""
         actor.require(Perm.GUARDRAILS_MANAGE)
         name = clean_name(name)
         async with self._scope(actor.tenant_id) as uow:
+            if idempotency_key:
+                fingerprint = canonical_digest({"name": name, "policy": policy_to_json(policy)})
+                stored = await uow.idempotency.reserve(IDEMPOTENCY_SCOPE, idempotency_key, fingerprint)
+                if stored is not None:
+                    return to_profile(await self._record(uow, UUID(str(stored["id"]))), self._pack)
             await ensure_default(uow, self._pack)
             limit = (await uow.effective_limits())[Limit.GUARD_PROFILES_PER_TENANT]
             if await uow.guard_profiles.count() >= limit:
@@ -107,6 +116,8 @@ class ProfilesService:
                 raise AppError("guard_profile_name_taken", 409, "Bu adla bir profil var") from None
             await uow.audit.append("guard.profile_created", resource=str(record.id), actor_type="user",
                                    user_id=user_id, detail=audit_detail(actor, policy))
+            if idempotency_key:
+                await uow.idempotency.complete(IDEMPOTENCY_SCOPE, idempotency_key, {"id": str(record.id)})
         return to_profile(record, self._pack)
 
     async def update(self, actor: Principal, profile_id: UUID, name: str, policy: Policy,

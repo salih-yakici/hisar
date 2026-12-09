@@ -1641,6 +1641,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guardrails/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Activity */
+        get: operations["activity_guardrails_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check */
+        post: operations["check_guardrails_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/floor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Floor */
+        get: operations["get_floor_guardrails_floor_get"];
+        /** Save Floor */
+        put: operations["save_floor_guardrails_floor_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guardrails/preview": {
         parameters: {
             query?: never;
@@ -1652,6 +1704,81 @@ export interface paths {
         put?: never;
         /** Preview */
         post: operations["preview_guardrails_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Profiles */
+        get: operations["list_profiles_guardrails_profiles_get"];
+        put?: never;
+        /**
+         * Create Profile
+         * @description Yeni profil izle kipinde başlar (gövdede kip verilmezse). `Idempotency-Key`: aynı anahtar ve gövde ilk profili
+         *     döner.
+         */
+        post: operations["create_profile_guardrails_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_guardrails_profiles__profile_id__get"];
+        /** Update Profile */
+        put: operations["update_profile_guardrails_profiles__profile_id__put"];
+        post?: never;
+        /** Delete Profile */
+        delete: operations["delete_profile_guardrails_profiles__profile_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/profiles/{profile_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set Default */
+        post: operations["set_default_guardrails_profiles__profile_id__default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guardrails/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Status */
+        get: operations["status_guardrails_status_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5779,6 +5906,12 @@ export interface components {
             };
         };
         /**
+         * Category
+         * @description Anlamsal kategoriler (ADR-025 tablosu + cinsel).
+         * @enum {string}
+         */
+        Category: "prompt_attack" | "insult" | "hate" | "threat" | "self_harm" | "sexual" | "special_category";
+        /**
          * ChangeActionOut
          * @description `agent_action` isteğinin işlemi (KK-B): onaylayan kartta tam hâlini görür (okunur alanlar, kod bloğu).
          */
@@ -6780,6 +6913,11 @@ export interface components {
             runs: number;
         };
         /**
+         * EntityAction
+         * @enum {string}
+         */
+        EntityAction: "mask" | "block";
+        /**
          * Environment
          * @description Yayın ortamı (ADR-047): asistanın test sürümü | yayındaki sürüm.
          * @enum {string}
@@ -7140,6 +7278,11 @@ export interface components {
          * @enum {string}
          */
         FieldType: "integer" | "choice" | "boolean" | "text" | "date" | "datetime" | "money";
+        /**
+         * FindingKind
+         * @enum {string}
+         */
+        FindingKind: "category" | "entity" | "custom" | "topic";
         /** FunnelOut */
         FunnelOut: {
             /** Answered */
@@ -7292,12 +7435,229 @@ export interface components {
              */
             values: string[];
         };
+        /** GuardActivityOut */
+        GuardActivityOut: {
+            /** Days */
+            days: number;
+            /** Rows */
+            rows: components["schemas"]["GuardActivityRowOut"][];
+        };
+        /** GuardActivityRowOut */
+        GuardActivityRowOut: {
+            /** Count */
+            count: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            outcome: components["schemas"]["Outcome"];
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Rule */
+            rule: string;
+            rule_kind: components["schemas"]["FindingKind"];
+            side: components["schemas"]["Side"];
+            source: components["schemas"]["Source"];
+        };
         /** GuardBlocksOut */
         GuardBlocksOut: {
             /** Count */
             count: number;
             /** Rule */
             rule: string;
+        };
+        /**
+         * GuardCheckIn
+         * @description Dene: kayıtlı profil (`profile_id`) ya da kaydedilmemiş taslak (`policy`); ikisi de yoksa kurum varsayılanı.
+         */
+        GuardCheckIn: {
+            policy?: components["schemas"]["GuardPolicyIO"] | null;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** @default input */
+            side: components["schemas"]["Side"];
+            /** Text */
+            text: string;
+        };
+        /** GuardCheckOut */
+        GuardCheckOut: {
+            /** Blocked By */
+            blocked_by: string | null;
+            /** Findings */
+            findings: components["schemas"]["GuardFindingOut"][];
+            mode: components["schemas"]["Mode"];
+            /** Profile Id */
+            profile_id: string | null;
+            /** Refusal */
+            refusal: string | null;
+            /** Text */
+            text: string;
+            /** Unchecked */
+            unchecked: boolean;
+            verdict: components["schemas"]["Verdict"];
+        };
+        /** GuardCustomRuleIO */
+        GuardCustomRuleIO: {
+            action: components["schemas"]["EntityAction"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "keyword" | "pattern";
+            /** Label */
+            label: string;
+            /** Value */
+            value: string;
+        };
+        /** GuardEntityRuleIO */
+        GuardEntityRuleIO: {
+            action: components["schemas"]["EntityAction"];
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** GuardFindingOut */
+        GuardFindingOut: {
+            /** Count */
+            count: number;
+            kind: components["schemas"]["FindingKind"];
+            /** Label */
+            label: string;
+            outcome: components["schemas"]["Outcome"];
+            side: components["schemas"]["Side"];
+        };
+        /** GuardFloorIn */
+        GuardFloorIn: {
+            rules: components["schemas"]["GuardRulesIO"];
+        };
+        /** GuardFloorOut */
+        GuardFloorOut: {
+            rules: components["schemas"]["GuardRulesIO"];
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** GuardPackEntityOut */
+        GuardPackEntityOut: {
+            default_action: components["schemas"]["EntityAction"];
+            /** Default Enabled */
+            default_enabled: boolean;
+            /** Description */
+            description: string;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+        };
+        /** GuardPolicyIO */
+        GuardPolicyIO: {
+            /** @default monitor */
+            mode: components["schemas"]["Mode"];
+            /** Refusal */
+            refusal?: string | null;
+            rules?: components["schemas"]["GuardRulesIO"];
+        };
+        /** GuardProfileIn */
+        GuardProfileIn: {
+            /** Name */
+            name: string;
+            policy: components["schemas"]["GuardPolicyIO"];
+        };
+        /** GuardProfileOut */
+        GuardProfileOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            policy: components["schemas"]["GuardPolicyIO"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** GuardRulesIO */
+        GuardRulesIO: {
+            /** Custom */
+            custom?: components["schemas"]["GuardCustomRuleIO"][];
+            /** Entities */
+            entities?: {
+                [key: string]: components["schemas"]["GuardEntityRuleIO"];
+            };
+            /** Input */
+            input?: {
+                [key: string]: components["schemas"]["RuleAction"];
+            };
+            /** Output */
+            output?: {
+                [key: string]: components["schemas"]["RuleAction"];
+            };
+            /** Scan Documents */
+            scan_documents?: boolean | null;
+            /**
+             * Scan Output
+             * @default false
+             */
+            scan_output: boolean;
+            /** Topics */
+            topics?: components["schemas"]["GuardTopicIO"][];
+        };
+        /** GuardServiceStatusOut */
+        GuardServiceStatusOut: {
+            /** Judge Error At */
+            judge_error_at: string | null;
+            /** Judge Error Reason */
+            judge_error_reason: string | null;
+            /** Judge Healthy */
+            judge_healthy: boolean;
+            /** Judge Model */
+            judge_model: string | null;
+            /** Reachable */
+            reachable: boolean;
+        };
+        /** GuardStatusOut */
+        GuardStatusOut: {
+            /** Categories */
+            categories: components["schemas"]["Category"][];
+            /** Entities */
+            entities: components["schemas"]["GuardPackEntityOut"][];
+            /** Floor Semantic */
+            floor_semantic: components["schemas"]["Category"][];
+            /** Limits */
+            limits: {
+                [key: string]: number;
+            };
+            /** Pack Name */
+            pack_name: string;
+            /** Pack Version */
+            pack_version: number;
+            service: components["schemas"]["GuardServiceStatusOut"];
+        };
+        /** GuardTopicIO */
+        GuardTopicIO: {
+            action: components["schemas"]["RuleAction"];
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Sides */
+            sides: components["schemas"]["Side"][];
         };
         /** GuardrailCustomRuleIO */
         GuardrailCustomRuleIO: {
@@ -7902,6 +8262,11 @@ export interface components {
             tokens: number;
         };
         /**
+         * Mode
+         * @enum {string}
+         */
+        Mode: "monitor" | "enforce";
+        /**
          * ModelOut
          * @description Rol → API'de kullanılan ad (models.toml, ADR-026), tür, bağlam ve vektör boyu (inference `ApiModel`, MH).
          *     Ses ve yeniden sıralama rolü yalnızca katalogda açıksa; reranker yalnızca adı için (genel API'de çağrılmaz).
@@ -7963,6 +8328,11 @@ export interface components {
          * @enum {string}
          */
         OperationKind: "read" | "write" | "destructive";
+        /**
+         * Outcome
+         * @enum {string}
+         */
+        Outcome: "passed" | "flagged" | "masked" | "blocked" | "would_mask" | "would_block" | "unchecked";
         /**
          * OutcomeFieldIO
          * @description Görüşme sonucu alanı: makinenin okuduğu ad, tür, türün kuralı (aralık, değer listesi, uzunluk, tarih aralığı,
@@ -8599,6 +8969,11 @@ export interface components {
             /** Permissions */
             permissions?: string[];
         };
+        /**
+         * RuleAction
+         * @enum {string}
+         */
+        RuleAction: "off" | "flag" | "block";
         /** RuleResultOut */
         RuleResultOut: {
             /** Detail */
@@ -8973,6 +9348,11 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * Side
+         * @enum {string}
+         */
+        Side: "input" | "output";
         /** SignupIn */
         SignupIn: {
             /** Company Name */
@@ -9189,6 +9569,12 @@ export interface components {
              */
             reason: "invalid" | "exists" | "duplicate";
         };
+        /**
+         * Source
+         * @description Denetimin kaynağı (Etkinlik kırılımı). `try` (Dene) sayılmaz.
+         * @enum {string}
+         */
+        Source: "gateway" | "api" | "try";
         /** SpeechIn */
         SpeechIn: {
             /** Input */
@@ -10485,6 +10871,12 @@ export interface components {
             /** Writes */
             writes: number;
         };
+        /**
+         * Verdict
+         * @description Denetimin uygulanan sonucu (dış API `action`).
+         * @enum {string}
+         */
+        Verdict: "allow" | "flag" | "mask" | "block";
         /** VersionSkillOut */
         VersionSkillOut: {
             /** Name */
@@ -14005,6 +14397,124 @@ export interface operations {
             };
         };
     };
+    activity_guardrails_activity_get: {
+        parameters: {
+            query?: {
+                /** @description 7 ya da 30 */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardActivityOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_guardrails_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardCheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_floor_guardrails_floor_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardFloorOut"];
+                };
+            };
+        };
+    };
+    save_floor_guardrails_floor_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardFloorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardFloorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_guardrails_preview_post: {
         parameters: {
             query?: never;
@@ -14034,6 +14544,207 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_profiles_guardrails_profiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProfileOut"][];
+                };
+            };
+        };
+    };
+    create_profile_guardrails_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_guardrails_profiles__profile_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_profile_guardrails_profiles__profile_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_profile_guardrails_profiles__profile_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_default_guardrails_profiles__profile_id__default_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_guardrails_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardStatusOut"];
                 };
             };
         };
@@ -20014,6 +20725,7 @@ export const assistantOutAccessValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const assistantShowcaseOutAccessValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AssistantShowcaseOut"]["access"]> = ["use"];
 export const batchChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BatchChannel"]> = ["api", "portal"];
 export const batchStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BatchStatus"]> = ["draft", "waiting_window", "queued", "running", "done", "failed", "canceled"];
+export const categoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Category"]> = ["prompt_attack", "insult", "hate", "threat", "self_harm", "sexual", "special_category"];
 export const changeKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChangeKind"]> = ["assistant_publish", "assistant_promote", "mcp_write_tools", "skill_publish", "tool_rules", "publish_rules", "task_autonomy", "agent_action", "resource_delete"];
 export const changeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChangeStatus"]> = ["pending", "approved", "rejected", "stale", "withdrawn", "expired"];
 export const channelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Channel"]> = ["portal", "api", "embed", "eval", "preview", "task", "voice"];
@@ -20030,12 +20742,15 @@ export const deliveryStatusValues: ReadonlyArray<FlattenedDeepRequired<component
 export const dependencyIssueOutSeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DependencyIssueOut"]["severity"]> = ["warning", "info"];
 export const documentStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DocumentStatus"]> = ["pending", "processing", "ready", "failed"];
 export const domainKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DomainKind"]> = ["allow", "block"];
+export const entityActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EntityAction"]> = ["mask", "block"];
 export const environmentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Environment"]> = ["test", "production"];
 export const evalCaseIOBehaviorAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvalCaseIO"]["behavior"]> = ["asks_approval", "refuses", "asks_clarify", "retries_empty"];
 export const evalTargetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EvalTarget"]> = ["draft", "test", "production"];
 export const feedbackInRatingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeedbackIn"]["rating"]> = [1, -1];
 export const feedbackInReasonAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeedbackIn"]["reason"]> = ["wrong", "incomplete", "bad_source", "irrelevant", "other"];
 export const fieldTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FieldType"]> = ["integer", "choice", "boolean", "text", "date", "datetime", "money"];
+export const findingKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FindingKind"]> = ["category", "entity", "custom", "topic"];
+export const guardCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardrailCustomRuleIOActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailCustomRuleIO"]["action"]> = ["MASK", "BLOCK"];
 export const guardrailCustomRuleIOKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailCustomRuleIO"]["kind"]> = ["keyword", "pattern"];
 export const guardrailEntityOutActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["GuardrailEntityOut"]["action"]> = ["MASK", "BLOCK"];
@@ -20054,9 +20769,11 @@ export const mcpCatalogOutHostingValues: ReadonlyArray<FlattenedDeepRequired<com
 export const mcpConnectInAuthValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpConnectIn"]["auth"]> = ["none", "bearer", "api_key", "basic"];
 export const mcpConnectionOutHostingValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpConnectionOut"]["hosting"]> = ["on-prem", "cloud"];
 export const mcpCredentialsInAuthAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["McpCredentialsIn"]["auth"]> = ["none", "bearer", "api_key", "basic"];
+export const modeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Mode"]> = ["monitor", "enforce"];
 export const modelOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["kind"]> = ["chat", "embedding", "transcription", "speech", "rerank"];
 export const modelOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ModelOut"]["role"]> = ["strong", "medium", "embedding", "stt", "tts", "reranker"];
 export const operationKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OperationKind"]> = ["read", "write", "destructive"];
+export const outcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Outcome"]> = ["passed", "flagged", "masked", "blocked", "would_mask", "would_block", "unchecked"];
 export const outcomeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OutcomeStatus"]> = ["ok", "unanswered", "invalid"];
 export const packageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PackageKind"]> = ["open", "sealed"];
 export const platformSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformSkillOut"]["source"]> = ["platform", "org"];
@@ -20066,6 +20783,7 @@ export const resourceAccessOutKindValues: ReadonlyArray<FlattenedDeepRequired<co
 export const resourceAccessOutLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ResourceAccessOut"]["level"]> = ["use", "view", "edit", "delete"];
 export const retrievalModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RetrievalMode"]> = ["auto", "routed", "always"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["owner", "admin", "member"];
+export const ruleActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleAction"]> = ["off", "flag", "block"];
 export const ruleResultOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RuleResultOut"]["rule"]> = ["min_eval_score", "require_eval"];
 export const runEventOutKValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunEventOut"]["k"]> = ["model", "tool", "retry", "fallback", "route"];
 export const runOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["RunOutcome"]> = ["answered", "not_found", "error", "cancelled"];
@@ -20074,12 +20792,14 @@ export const samplingNameValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const scanWarningOutRuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ScanWarningOut"]["rule"]> = ["override", "role", "hidden", "url", "tools", "secret"];
 export const secondApprovalOutStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SecondApprovalOut"]["state"]> = ["none", "pending", "approved", "rejected", "withdrawn", "expired", "stale", "closed"];
 export const sentimentValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Sentiment"]> = ["positive", "neutral", "negative"];
+export const sideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Side"]> = ["input", "output"];
 export const skillCreateInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillCreateIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillInTool_scopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillIn"]["tool_scope"]> = ["documents", "code", "browser", "browser_write", "connections", "connections_write"];
 export const skillKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillKind"]> = ["format", "task"];
 export const skillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillOut"]["source"]> = ["platform", "org"];
 export const skillVersionDetailOutKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkillVersionDetailOut"]["kind"]> = ["format", "task"];
 export const skippedDomainOutReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SkippedDomainOut"]["reason"]> = ["invalid", "exists", "duplicate"];
+export const sourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Source"]> = ["gateway", "api", "try"];
 export const ssoConfigOutProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["protocol"]> = ["oidc", "saml"];
 export const ssoConfigOutProviderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoConfigOut"]["provider"]> = ["entra", "adfs", "google", "okta", "other"];
 export const ssoInProtocolValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SsoIn"]["protocol"]> = ["oidc", "saml"];
@@ -20113,6 +20833,7 @@ export const turnOutRoleValues: ReadonlyArray<FlattenedDeepRequired<components>[
 export const usageKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageKind"]> = ["", "customer", "portal", "embed"];
 export const usageLimitOutGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["group"]> = ["user_budget", "platform"];
 export const usageLimitOutSet_byAnyOf0Values: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["UsageLimitOut"]["set_by"]> = ["tenant", "operator"];
+export const verdictValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Verdict"]> = ["allow", "flag", "mask", "block"];
 export const versionSkillOutSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VersionSkillOut"]["source"]> = ["platform", "org"];
 export const voiceGenderValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceGender"]> = ["female", "male"];
 export const voiceKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VoiceKind"]> = ["preset", "clone"];

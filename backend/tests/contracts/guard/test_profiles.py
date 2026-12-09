@@ -108,3 +108,18 @@ async def test_floor_needs_its_own_permission(guard):
     if guard.fake:
         [(_, action, _, detail)] = [a for a in guard.store.audit if a[1] == "guard.floor_updated"]
         assert detail["custom_rules"] == 1 and "Proje Kartal" not in str(detail)
+
+
+async def test_create_with_idempotency_key_replays_the_first_profile(guard):
+    """KS adım 11 (`POST /guardrails/profiles`, `Idempotency-Key`): aynı anahtar ve gövdeyle ikinci istek yeni profil
+    açmaz, ilkini döner; aynı anahtar farklı gövdeyle `idempotency_key_reused`; anahtar kurum başına."""
+    svc = ProfilesService(guard.scope, PACK)
+    owner = guard.actor()
+    first = await svc.create(owner, "Çağrı", POLICY, None, "anahtar-0001")
+    again = await svc.create(owner, "Çağrı", POLICY, None, "anahtar-0001")
+    assert again.id == first.id and len(await svc.list(owner)) == 2            # varsayılan + bir profil
+    with pytest.raises(AppError) as e:
+        await svc.create(owner, "Başka", POLICY, None, "anahtar-0001")
+    assert _code(e) == ("idempotency_key_reused", 422)
+    other = await svc.create(guard.actor(guard.globex), "Çağrı", POLICY, None, "anahtar-0001")
+    assert other.id != first.id

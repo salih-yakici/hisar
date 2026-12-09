@@ -124,10 +124,25 @@ class LlmJudgeModel:
 class LlmJudge:
     def __init__(self, chat: ChatGateway, key_for: Callable[[UUID, str], Awaitable[str]], model: LlmJudgeModel,
                  prompt: LlmJudgePrompt, timeout_ms: int, clock: Callable[[], float] = time.monotonic,
-                 forget_key: Callable[[UUID, str], Awaitable[None]] | None = None) -> None:
-        """`forget_key`: geçit anahtarı reddettiğinde (401 / 403, `denied`) önbellekteki yargıç anahtarı düşer."""
+                 forget_key: Callable[[UUID, str], Awaitable[None]] | None = None,
+                 failed: Callable[[str], Awaitable[None]] | None = None) -> None:
+        """`forget_key`: geçit anahtarı reddettiğinde (401 / 403, `denied`) önbellekteki yargıç anahtarı düşer.
+        `failed`: yargıç kararı alınamadı (neden; `JudgeHealth.failed`, durum ucundaki uyarı, K3)."""
         self._chat, self._key_for, self._model, self._prompt = chat, key_for, model, prompt
         self._timeout_s, self._clock, self._forget_key = timeout_ms / 1000, clock, forget_key
+        self._failed = failed
+
+    async def judge(self, tenant_id: UUID, side: Side, text: str, context: str, categories: frozenset[Category],
+                    topics: tuple[Topic, ...]) -> Judgement:
+        try:
+            return await self._judge(tenant_id, side, text, context, categories, topics)
+        except JudgeUnavailableError as exc:
+            if self._failed is not None:
+                try:
+                    await self._failed(exc.reason)
+                except Exception:           # sağlık kaydı yazılamadı: denetim sonucu (K3) değişmez
+                    log.warning("guard.health_unrecorded", exc_info=True, extra={"reason": exc.reason})
+            raise
 
     def _fail(self, tenant_id: UUID, reason: str) -> JudgeUnavailableError:
         if reason != DISABLED:
@@ -135,8 +150,8 @@ class LlmJudge:
             log.warning("guard.unavailable", extra={"tenant_id": str(tenant_id), "reason": reason})
         return JudgeUnavailableError(reason)
 
-    async def judge(self, tenant_id: UUID, side: Side, text: str, context: str, categories: frozenset[Category],
-                    topics: tuple[Topic, ...]) -> Judgement:
+    async def _judge(self, tenant_id: UUID, side: Side, text: str, context: str, categories: frozenset[Category],
+                     topics: tuple[Topic, ...]) -> Judgement:
         model = await self._model.current()
         if model is None:
             raise self._fail(tenant_id, DISABLED)
