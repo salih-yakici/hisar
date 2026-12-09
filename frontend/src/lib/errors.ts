@@ -182,6 +182,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   guard_model_not_available: k(
     "Koruma modeli olarak yalnızca açık bir sohbet modeli seçilebilir. Listeden bir model seç ya da kapalı bırak."
   ),
+  guard_service_unavailable: k("Koruma servisine şu an ulaşılamıyor. Biraz sonra tekrar dene."),
+  guard_semantic_required: k("Kurum tabanı bu asistanda anlamsal denetim istiyor; anahtar kapatılamaz."),
   agent_busy: k("Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene."),
   four_eyes_waiting: k("Bu işlem ikinci onay bekliyor. Başka bir yönetici onaylayınca çalıştırabilirsin."),
   four_eyes_no_edit: k("İkinci onay isteyen işlem düzenlenemez. Vazgeç ve asistandan düzeltilmiş hâlini iste."),

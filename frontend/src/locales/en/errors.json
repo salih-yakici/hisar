@@ -61,6 +61,8 @@
   "Bu profili asistanlar kullanıyor. Önce asistanlarda başka bir profil seç, sonra sil.": "Assistants use this profile. Pick another profile for those assistants first, then delete it.",
   "Denetlenecek metin çok uzun. Metni kısaltıp tekrar dene.": "The text to check is too long. Shorten it and try again.",
   "Koruma modeli olarak yalnızca açık bir sohbet modeli seçilebilir. Listeden bir model seç ya da kapalı bırak.": "Only an enabled chat model can be chosen as the guard model. Pick a model from the list or leave it off.",
+  "Koruma servisine şu an ulaşılamıyor. Biraz sonra tekrar dene.": "The guard service can't be reached right now. Try again shortly.",
+  "Kurum tabanı bu asistanda anlamsal denetim istiyor; anahtar kapatılamaz.": "The organization floor requires semantic checks for this assistant; the switch can't be turned off.",
   "Bu profili {{count}} asistan kullanıyor. Önce o asistanlarda başka bir profil seç, sonra sil.": "{{count}} assistant(s) use this profile. Pick another profile for those assistants first, then delete it.",
   "Kurum hesabı şu an etkin değil. Yöneticinle ya da destekle iletişime geç.": "The organization account is not active right now. Contact your administrator or support.",
   "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.": "Your organization has reached its user limit. Remove someone who has left or contact support.",
