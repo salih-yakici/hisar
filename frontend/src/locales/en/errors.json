@@ -60,6 +60,7 @@
   "Yasak konu sınırına ulaştın. Gereksiz bir konuyu çıkarıp tekrar kaydet.": "You've reached the blocked topic limit. Remove a topic you don't need and save again.",
   "Bu profili asistanlar kullanıyor. Önce asistanlarda başka bir profil seç, sonra sil.": "Assistants use this profile. Pick another profile for those assistants first, then delete it.",
   "Denetlenecek metin çok uzun. Metni kısaltıp tekrar dene.": "The text to check is too long. Shorten it and try again.",
+  "Koruma modeli olarak yalnızca açık bir sohbet modeli seçilebilir. Listeden bir model seç ya da kapalı bırak.": "Only an enabled chat model can be chosen as the guard model. Pick a model from the list or leave it off.",
   "Bu profili {{count}} asistan kullanıyor. Önce o asistanlarda başka bir profil seç, sonra sil.": "{{count}} assistant(s) use this profile. Pick another profile for those assistants first, then delete it.",
   "Kurum hesabı şu an etkin değil. Yöneticinle ya da destekle iletişime geç.": "The organization account is not active right now. Contact your administrator or support.",
   "Kurumun kullanıcı sınırına ulaştı. Ayrılan birini çıkar veya destekle iletişime geç.": "Your organization has reached its user limit. Remove someone who has left or contact support.",

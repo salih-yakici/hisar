@@ -179,6 +179,9 @@ const ERROR_MESSAGES: Record<string, string> = {
   guard_topic_limit_reached: k("Yasak konu sınırına ulaştın. Gereksiz bir konuyu çıkarıp tekrar kaydet."),
   guard_profile_in_use: k("Bu profili asistanlar kullanıyor. Önce asistanlarda başka bir profil seç, sonra sil."),
   guard_text_too_long: k("Denetlenecek metin çok uzun. Metni kısaltıp tekrar dene."),
+  guard_model_not_available: k(
+    "Koruma modeli olarak yalnızca açık bir sohbet modeli seçilebilir. Listeden bir model seç ya da kapalı bırak."
+  ),
   agent_busy: k("Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene."),
   four_eyes_waiting: k("Bu işlem ikinci onay bekliyor. Başka bir yönetici onaylayınca çalıştırabilirsin."),
   four_eyes_no_edit: k("İkinci onay isteyen işlem düzenlenemez. Vazgeç ve asistandan düzeltilmiş hâlini iste."),
