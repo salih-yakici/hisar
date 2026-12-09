@@ -559,14 +559,35 @@ Kaynak Keycloak (kurum realm'i); ekranlar `features/access/`. Her değişiklikte
   kurumun `resource_groups_max`'ı (`/tenants/me`).
 Dört durum (yükleniyor / boş / hata / dolu), hata kodları Türkçe (`lib/errors.ts`), dar ekranda kart listesi.
 
-### Koruma kuralları (1.10.6)
-Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa korunur). Üstte durum kartı (açık/kapalı anahtarı, kural sayısı, son uygulama);
-KVKK paketi kartları (aç/kapa + Maskele/Engelle, gerçek etiket `[TCKN_REDACTED]`); "Kurumunun kuralları"
-(kelime / kalıp; `#` rakam, `?` harf, canlı örnek); Kapsam (doküman parçaları, model cevapları). Sağda
-(mobilde altta) **Metni dene**: formdaki kaydedilmemiş ayarlarla 400 ms gecikmeli önizleme, etiketler
-vurgulu, bulunanlar rozetle; engelde kırmızı uyarı. Kirli formda yapışkan alt çubuk: Vazgeç / Kaydet ve uygula.
-Üye salt okunur görür, önizleme yok. Asistan formunun Davranış adımının sonunda **Kişisel veri koruması** bölümü kurum kurallarının özetini
-gösterir (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar (SAS; ayrı Koruma adımı yok).
+### Koruma (1.10.6, KS)
+Ana menüde **Koruma** (`/guardrails`; ayarlardan çıktı, eski `/settings?section=security` buraya yönlenir, çapa
+korunur). Üstte durum ucu (`GET /guardrails/status`) servis ya da koruma modeli sağlıksız diyorsa uyarı şeridi
+("Koruma servisine ulaşılamıyor; istekler denetimsiz geçiyor" / "Koruma modeli yanıt vermiyor; istekler anlamsal
+denetimsiz geçiyor", son hata zamanı; `components/shared/guard-health-strip.tsx`, operatör kartıyla ortak). Dört sekme,
+açık sekme adreste (`?tab=profiles|floor|try|activity`):
+- **Profiller:** TanStack Table (ad, kip rozeti İzle / Uygula, "Kurum varsayılanı", kullanan asistan sayısı; sayı
+  asistan listesinden rota katmanında birleşir, listeyi göremeyene "—"); dar ekranda kart. Satırda Düzenle (üyede
+  Gör), Varsayılan yap, Sil (onaylı; kullanılan profil `guard_profile_in_use`, varsayılan silinmez). "Yeni profil"
+  kurumun `guard_profiles_per_tenant` sınırında kapanır ("En fazla {{max}} profil."). **Düzenleyici** (`?profile=<kimlik>|new`,
+  react-hook-form + zod): ad, kip (yeni profil izle kipinde), içerik kategorileri ızgarası (kullanıcı mesajı / asistan
+  cevabı: Kapalı / İşaretle / Engelle), KVKK varlıkları (Kapalı / Maskele / Engelle), yasak konular (doğal dille ad +
+  tanım, taraf, eylem; sınır `guard_topics_per_profile`), kelime / kalıp kuralları (`#` rakam, `?` harf, canlı örnek;
+  sınır `guardrail_rules_per_tenant`), kapsam (doküman parçaları, model cevapları), ret cümlesi. Tabandaki kural kilit
+  simgesi ve "Tabandan" etiketiyle, tabanın altındaki seçenek kapalı; tabandaki konu ve kurallar salt okunur satır.
+  Yapışkan alt çubukta "uygulanacak" özeti (uygula kipinde taban ∪ profil, izle kipinde yalnızca taban) ve Kaydet. Sağda
+  (dar ekranda altta) **Bu taslağı dene**: kaydetmeden formdaki ayarlarla.
+- **Taban:** aynı ızgara; yalnızca `platform.guardrails.floor` (kurum sahibi) kaydeder, diğerleri salt okur.
+- **Dene** (yalnızca `platform.guardrails.manage`): profil seçimi, Kullanıcı mesajı / Asistan cevabı, metin (sınır
+  `guard_check_max_chars`). Sonuç: Güvenli / Güvenli değil rozeti (izle kipinde "uygulansaydı engellenirdi"), kategori
+  kırılımı (kural adı, tür, eşleşme, sonuç rozeti), maskelenmiş metin ya da engelde ret cümlesi, koruma modeli durumu
+  (denetlenmedi / kapalı), "Kodu göster" (`POST /v1/guard/check` curl). Metin saklanmaz, loglanmaz, sayılmaz.
+- **Etkinlik:** 7 / 30 gün (`?days=`); engellenen, işaretlenen, maskelenen, "uygulansaydı" (izle kipi) ve
+  denetlenemeyen toplamları; profil ve kurala göre tablo (dar ekranda kart). Yalnızca sayı. Boşsa profillere yönlendiren
+  boş durum.
+
+Üye salt okunur görür (profil Gör, taban salt okunur, Dene yok). Asistan formunun Davranış adımının sonunda **Kişisel
+veri koruması** bölümü kurum kurallarının özetini gösterir (rota katmanı `guard` yuvasıyla verir) ve ekrana bağlar
+(SAS; ayrı Koruma adımı yok).
 
 Altında (yalnızca owner/admin) **İnternet erişimi** (ADR-053, ADR-081; kod çalıştırma ve web tarayıcısı aynı kural):
 açıklama (yalnızca HTTPS, iç ağ her durumda kapalı, asistanda ayrıca açılmalı, sonraki çalıştırmadan geçerli); **Kural**

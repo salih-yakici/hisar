@@ -41,7 +41,8 @@ import { mcpCatalogQueryOptions, mcpConnectionsQueryOptions } from "@/lib/mcp-co
 import { collectionsListQueryOptions } from "@/lib/collections/api"
 
 export const useCatalog = () => useQuery(catalogQueryOptions)
-export const useAssistants = () => useQuery(assistantsQueryOptions)
+/** Asistan listesi; `enabled` false iken istenmez (listeyi göremeyen kullanıcı). */
+export const useAssistants = (enabled = true) => useQuery({ ...assistantsQueryOptions, enabled })
 export const useAssistant = (id: string) => useQuery(assistantQueryOptions(id))
 // Sihirbazdaki "yeni sekmede oluştur" bağlantılarından dönünce liste tazelensin (genel ayar: odakta tazeleme kapalı)
 export const useCollectionChoices = () => useQuery({ ...collectionsListQueryOptions, refetchOnWindowFocus: true })
