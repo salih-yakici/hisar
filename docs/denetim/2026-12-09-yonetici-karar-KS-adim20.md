@@ -9,3 +9,8 @@ Tür: ADR-102 madde 2 (A); commit'ten önce.
   (`guard.token_unsigned` — kasa imzalayamadı, `guard.rules_unavailable` — kurallar alınamadı, araç maskesiz) bir
   alarma bağlı değilse adım 20'de devops var olan `GuardServiceUnreachable` deseniyle bir Loki kuralı (+ log alarm
   testi) ekler; docs/08 alarm tablosu. Yeni teknoloji yok; plan K3'ün "uyarı" sözünün uygulanışı.
+- Uygulama: Loki kuralı `HarnessGuardDegraded` (agent-service / runs-worker, servis ve olay başına 10 dk'da >5).
+- `infra/compose.yml` litellm servisinden `./models.toml` bağlaması ve `MODEL_BACKEND` ortam değişkeni kalkar: yalnızca
+  silinen `hisar_guard.py` okuyordu (silmenin tüketicisi; yapılandırma seçimi `command`'daki `${MODEL_BACKEND}` ile
+  sürer). Kabul.
+- `backend/tests/test_litellm_config.py` (test-engineer'ın) planlanan değişikliğin testi; `Sahiplik istisnası:` satırıyla.
