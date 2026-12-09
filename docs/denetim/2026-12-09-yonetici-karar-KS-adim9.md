@@ -20,3 +20,12 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu, kayıt commit'ten önce.
 5. **Adım 9a:** portal `/team/new` üst verisinde de iki korumadan çıkış alanı reddedilir (LiteLLM 1.103.4 takım üst
    verisinden de okuyor; planın "aynı alanlar reddedilir" kuralının kapsamı). guard çağıranında üst veride `tenant_id` ve
    boş `user_groups` izinli (`create_chat_key` gövde biçimi). Security danışmasıyla.
+6. **Security 9a danışması (uygun, veto yok) takipleri:**
+   - O2: `guard-judge` amacı `INTERNAL_PURPOSES`'a adım 10 commit'inde girer (planın "kurum anahtar listesinde ve
+     analitikte amaçla ayrılır (gömme anahtarı emsali)" maddesinin uygulanışı).
+   - Portal yolunda `purpose = guard-judge` ile anahtar üretimi reddedilir (adım 9a). Tür (A): plan 9a'da
+     `purpose = guard-judge` anahtarını yalnızca guard-service çağıranına bağlıyor; portalın aynı amaçla üretmesini
+     reddetmek bu kuralın tamamlayıcısıdır, güvenli yön.
+   - O1: `/policies` ve `/guardrails` serbest yazmaları adım 21'de kalkar; adım 9a ile 21 sunucuya **aynı KS
+     dağıtımında** gider (arada dağıtım yok). Teslim kapısında doğrulanır.
+   - D2 (portal metadata izin listesi) İleride; D1 kabul.
