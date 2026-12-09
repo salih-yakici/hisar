@@ -23,3 +23,7 @@ Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
    seçimini korur; `GuardProfileReferences.profile_ids`, `ViewUnit` iki özellik.
 5. **Devops ek commit'i:** guard-service `GUARD_TOKEN_OPS` (+`_PREVIOUS`), portal-api ve ops-api `GUARD_SERVICE_URL`,
    `GUARD_SERVICE_TOKEN`, isteğe bağlı `GUARD_TIMEOUT_S`; ops-api → guard-service ağ erişimi. Redis ACL değişmez.
+6. **Security danışması (uygun, veto yok):** D2 — `LlmJudge` sağlık kaydı (`failed()`) Redis hatasında asıl yargıç
+   hatasının türünü değiştirmesin: kayıt `try` içinde, hata `exc_info` ile loglanır, asıl hata yeniden yükselir (adım
+   11). D1 (yargıç sağlığı platform genelinde, yalnız zaman + neden) kabul. `GUARD_TOKEN_OPS` kasa satırı devops ek
+   commit'inde; o girene kadar guard-service sunucuda açılmaz — dağıtım sırasına yazılır.
