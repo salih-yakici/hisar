@@ -15,3 +15,14 @@ servisi bunlarda bloklamamak lazım sanki yoksa nasıl bilgi getirecek  iç sist
 - Geçişsiz red: onaylı. docs/03 › Dış sözleşme değişiklikleri satırı "geçiş: yok — güvenlik".
 - Cevabın ikinci kısmı (iç sistemlere giden araç çağrılarında maske / engel) ayrı soru olarak TL'ye gider (aşağıda
   sonuç eklenir).
+
+## İkinci soru: araç argümanı ayrımı (2026-12-09)
+
+Soru: asistanın araçlara gönderdiği argümanlarda maske / engel nasıl ayrımsın (bugün: çıktı taraması açıksa bütün
+araçlara, iç MCP / REST dahil; kapalıysa hiçbirine)? Seçenekler: iç bağlantılar muaf (öneri) / bugünkü gibi / araç
+argümanı hiç maskelenmesin. KARAR (TL, aynen): "Araç argümanı hiç maskelenmesin".
+
+Yönetici yorumu: araç çağrısı argümanı hiçbir yolda maskelenmez (asistan yolu, düz model geçişi, geçit); argümana
+yalnızca ENGEL kuralları uygulanır. Bu, kayıt madde 14'teki "maskele, akış sürsün" kararının araç argümanı kısmının
+yerine geçer → ADR-102 madde 2 (C): plan sürüm 7 ve denetmen. Sonuç olarak adım 13b'deki YAMA'nın (maske için akış
+tamponu) gerekçesi düşer; planlayıcı kaldırılmasını ve izin kaydının kapanışını önerir.
