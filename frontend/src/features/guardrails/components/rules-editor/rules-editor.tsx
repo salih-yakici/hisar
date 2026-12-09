@@ -84,6 +84,13 @@ export function RulesEditor({
           title={t("Model cevaplarını da tara")}
           body={t("Kişisel veri ve kelime kuralları cevap kullanıcıya dönmeden de uygulanır.")}
         />
+        {!isFloor && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              "Araç çağrılarına giden değerler maskelenmez; çıktı taraması açıksa yalnızca engel kuralları uygulanır."
+            )}
+          </p>
+        )}
       </section>
     </div>
   )

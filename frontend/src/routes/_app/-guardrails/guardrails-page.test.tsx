@@ -110,6 +110,11 @@ describe("Koruma sayfası", () => {
     expect(scan).toBeChecked()
     expect(scan).toBeDisabled()
     expect(screen.getAllByText("Tabandan")).toHaveLength(3)
+    expect(
+      screen.getByText(
+        "Araç çağrılarına giden değerler maskelenmez; çıktı taraması açıksa yalnızca engel kuralları uygulanır."
+      )
+    ).toBeVisible()
   })
 
   it("Enter konu adında konuyu ekler, profili kaydetmez; kural etiketinde de", async () => {

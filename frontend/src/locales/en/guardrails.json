@@ -171,5 +171,6 @@
   "Kapalıyken yargıç modeli çağrılmaz, maliyet oluşmaz; KVKK ve kelime kuralları sürer.": "When off, the judge model is not called and there is no cost; KVKK and keyword rules still apply.",
   "Kurum tabanı anlamsal denetim istiyor: {{categories}}": "The organization floor requires semantic checks: {{categories}}",
   "Kurum varsayılanı · {{mode}}": "Organization default · {{mode}}",
-  "Taslak kaydedilmediği için örnek kayıtlı profille (kurum varsayılanı); kaydedince profil adını yaz.": "Since the draft is not saved, the example uses a saved profile (organization default); after saving, add the profile name."
+  "Taslak kaydedilmediği için örnek kayıtlı profille (kurum varsayılanı); kaydedince profil adını yaz.": "Since the draft is not saved, the example uses a saved profile (organization default); after saving, add the profile name.",
+  "Araç çağrılarına giden değerler maskelenmez; çıktı taraması açıksa yalnızca engel kuralları uygulanır.": "Values passed to tool calls are not masked; when output scanning is on, only block rules apply."
 }
