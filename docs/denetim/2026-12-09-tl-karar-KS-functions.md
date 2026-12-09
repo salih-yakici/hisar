@@ -26,3 +26,10 @@ Yönetici yorumu: araç çağrısı argümanı hiçbir yolda maskelenmez (asista
 yalnızca ENGEL kuralları uygulanır. Bu, kayıt madde 14'teki "maskele, akış sürsün" kararının araç argümanı kısmının
 yerine geçer → ADR-102 madde 2 (C): plan sürüm 7 ve denetmen. Sonuç olarak adım 13b'deki YAMA'nın (maske için akış
 tamponu) gerekçesi düşer; planlayıcı kaldırılmasını ve izin kaydının kapanışını önerir.
+
+## Plan sürüm 7 ve S2 (2026-12-09)
+
+Soru: sürüm 7 (düz model yaması, asistan yolundaki ayrı araç argümanı katmanı ve `/internal/rules` zinciri silinir;
+ENGEL yalnızca geçitte) ve tek sınırlama — düz model API'sinde akışlı + araçlı kullanımda ENGEL'e takılan araç
+argümanı müşterinin kendi istemcisine ulaşır, akış sonra kesilir. KARAR (TL, aynen): "Onaylı, sınırlama kabul
+(Önerilen)".

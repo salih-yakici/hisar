@@ -1,6 +1,6 @@
 # KS — Koruma Servisi: KVKK + anlamsal koruma, ayrı servis ve dış API, profiller, değiştirilebilir model
 
-**Durum: sürüm 6 (2026-12-09). Sürüm 5 @ 1adb6a9f ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim-5.md`); şartlar 1–4
+**Durum: sürüm 7 (2026-12-09). Uygulama (adım 0–23) commit'li; TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` (araç argümanı hiç maskelenmez; `functions` / `function_call` geçişsiz red) işlendi; TL sorusu S2 ve denetmen bekliyor. Sürüm 6 @ 10d104ce UYGUN (`docs/denetim/2026-12-09-ks-tasarim-6.md`). Sürüm 5 @ 1adb6a9f ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim-5.md`); şartlar 1–4
 (§ "Şart → madde (sürüm 5 kaydı)") işlendi. TL onayı verildi (K5 teyidi + sürüm 6 + kaldırma tarihi 2027-03-31; kayıt madde 17), sonra
 denetmen. TL kayıtları madde 14 (araç argümanı maskelenir), 15 (K4 yama izni), 16 (K5 engel). Sürüm 4 @ 47928ce8 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-4.md`). Sürüm 3 @ b4c97318 UYGUN (`docs/denetim/2026-12-09-ks-tasarim-3.md`; önceki @ 833ee39f `…-ks-tasarim-2.md`). Sürüm 2 @ 8497c0b7 ŞARTLI UYGUN (`docs/denetim/2026-12-09-ks-tasarim.md`); şartlar 1–5
 ve düzeltmeler 6–10 (§ "Şart → madde (sürüm 2 kaydı)") işlendi. TL onayı 2026-12-09 ("Onaylı, denetmene gönder (Önerilen)"; S1 kararı işlendi), denetmen 2. tur. Sürüm 2
@@ -89,7 +89,32 @@ güncellenir).
 | K3 | Servis / model erişilemezse | "Model düşerse çalışma devam edebilir . Sadece guard modelinin düştüğü uyarı olarak verilmeli" → iki katman da açık-hata, uyarı görünür; profildeki "erişilemezse engelle" seçeneği kalkar. (Reddedilen: kural katmanında kapalı-hata) |
 | P | Plan | "Onaylı, denetmene gönder (Önerilen)"; maket ve adım 3 istisnası dahil |
 | K4 | Düz model yolunda araç argümanı maskesi (kayıt madde 15) | "İzin veriyorum (Önerilen)" → TL yama izni (§1.1): yalnızca `ChatService._passthrough` araç argümanı; izin kaydı, §15 maddesi ve ADR-104 eki adım 13y'de, kaldırma tarihi önerisi en geç 2027-03-31 (TL teyidi bekliyor). (Reddedilen: düz model yolunda sınırlama) |
+| F1 | `functions` / `function_call` (kayıt `2026-12-09-tl-karar-KS-functions.md`, ilk soru) | "Şu an aktif kullanan yok geçiş süresi vermene gerek yok" → geçişsiz red (422), docs/03 duyurusu "geçiş: yok — güvenlik" |
+| F2 | Araç argümanı (aynı kayıt, ikinci soru) | "Araç argümanı hiç maskelenmesin" (gerekçe TL: MCP / web servisi / iç sistem sorguları maskeli veriyle bilgi getiremez) → hiçbir yolda maske yok, argümana yalnızca ENGEL; madde 14'ün araç argümanı kısmının yerine geçer. (Reddedilen: iç bağlantılar muaf; bugünkü gibi) |
 | K5 | Araç argümanında ENGEL kuralı (kayıt madde 16) | Engel: o cevap yerine koruma iletisi (`content_blocked`), görüşme ve servis sürer, sonraki mesaj normal işlenir (TL'nin tarifi; TL teyidi bekliyor). (Reddedilen: engel kuralının maskeye dönüşmesi) |
+
+**Sürüm 7'de değişen (TL kararı F2 "Araç argümanı hiç maskelenmesin"; TL'ye gösterilir):**
+1. **Araç argümanı hiçbir yolda maskelenmez** (asistan, düz model, geçmiş mesajlar). Argümana yalnızca ENGEL kuralları
+   uygulanır: eşleşirse o cevap yerine koruma iletisi, araç çalışmaz, görüşme sürer (K5).
+2. **ENGEL yalnızca geçitte:** geçit cevaptaki araç argümanını zaten engelleyebiliyor (akışsız: cevap 400; akışlı: akış
+   sonunda engel çerçevesi, harness aracı ancak akış hatasız bitince çalıştırdığı için araç çalışmaz). Bu yüzden asistan
+   yolundaki ek katman (`GuardArgs`) ve agent-service'e kural taşıyan iç uç (`/internal/rules`) gereksizleşir ve
+   kaldırılır.
+3. **Düz model yaması kaldırılır:** maske gerekçesi düştü; tampon kodu, testleri ve `YAMA` işaretleri silinir, izin
+   kaydı kapanır (ANAYASA §15.36 ve ADR-104 ek 2 güncellemesi, TL onaylı commit).
+4. **Belgelenmiş sınırlama (S2):** düz model akışında ENGEL kararı akış sonunda gelir; müşteri istemcisi araç
+   argümanını engel çerçevesinden önce almış olur (bugünkü içerik filtresi akışta argümanı hiç denetlemiyordu).
+5. **Geçmiş mesajdaki araç argümanı denetlenmez:** cevap anında zaten denetlendi; her turda yeniden denetlemek ENGEL
+   eşleşen tek geçmiş argümanla görüşmeyi kilitlerdi.
+6. **`functions` / `function_call` reddi kalır** (F1): geçit eski `function_call` alanındaki argümanı incelemediği için
+   ENGEL'in atlatılmasını kapatır.
+
+**TL'ye soru (sürüm 7):**
+- **S2 — Düz model akışında araç argümanına ENGEL akış sonunda gelir (istemci argümanı önce alır). Kabul mü?**
+  - Öneri: **belgelenmiş sınırlama** (docs/03, docs/05). Asistan, ses, gömme ve portal yolunda araç çalışmaz; yalnızca
+    müşterinin kendi düz model istemcisi argümanı görür (bugün de denetlenmiyordu). Ek kod ve yama yok.
+  - Alternatif: düz model akışında yalnızca ENGEL için araç parçası tamponu. Yeni yama izni ister (§1.1 madde 2; LiteLLM
+    akışta araç argümanını dönüştürmüyor) ve araç parçaları gecikir; kazancı yalnızca müşterinin kendi istemcisinde.
 
 **Sürüm 6'da değişen (denetmen kaydı `2026-12-09-ks-tasarim-5.md`; TL'ye gösterilir):**
 1. **Asistan yolunda maske kendi ara katmanımızla:** LangChain'in `PIIMiddleware`'i kurulu sürümde (1.4.4) araç
@@ -165,12 +190,13 @@ içe aktarma satırını değiştirir:
   sonucunda eşleşen her metin aynı maskelenir, aynı etiketle engellenir. Kanıt: eşdeğerlik testi, eski `preview` ile
   yeni motor aynı fikstürde aynı çıktıyı verir. Koruması kapalı kurumun varsayılan profili "izle" kipindedir; uygulanan
   bir şey değişmez. Anlamsal kategoriler taşınan profilde kapalı başlar (bugün anlamsal koruyucu boşta).
-  **Araç argümanı (TL kararı madde 14):** akışlı ve akışsız cevaptaki araç çağrısı argümanında MASKE kuralı eşleşirse
-  argüman maskelenir, akış ve görüşme sürer (asistan yolu: araç maskeli argümanla çalışır; düz model yolu: istemci
-  maskeli argüman alır). İstekteki geçmiş asistan mesajı argümanı geçitte maskelenir (canlıda doğrulandı). ENGEL kuralı
-  eşleşirse o cevap yerine koruma iletisi (`content_blocked`), araç çalışmaz, görüşme sürer (K5). Maske etiketi
-  geçitle aynı (`[<ETİKET>_REDACTED]`, guard `evaluate_rules`). Akışlı araç argümanı bugün denetlenmiyor; bu, bugünden
-  sıkı.
+  **Araç argümanı (TL kararı F2, sürüm 7; madde 14'ün araç argümanı kısmının yerine):** araç çağrısı argümanı hiçbir
+  yolda maskelenmez. Cevaptaki argümana yalnızca ENGEL kuralları geçitte uygulanır: akışsızda cevap
+  `content_blocked`; akışta akış sonunda `Content blocked: <ETİKET>` çerçevesi, harness aracı çalıştırmaz (K5: o cevap
+  yerine koruma iletisi, görüşme sürer). Düz model akışında müşteri istemcisi argümanı engel çerçevesinden önce alır
+  (S2, belgelenmiş sınırlama). İstekteki geçmiş mesajların araç argümanı denetlenmez (ne maske ne engel). Bugünkü
+  içerik filtresi `scan_output` açık kurumda akışsız argümanı maskeliyordu: bu, TL kararıyla kalkan davranıştır
+  (davranışsız geçişin istisnası).
 - **Tek geçit koruyucusu:** LiteLLM'de kurum başına koruyucu kalmaz. İki ortak koruyucu var: `hisar-koruma` (kural +
   çıktı) ve `hisar-koruma-anlam` (girdi anlamı). Uzlaştırıcı, `GuardrailsNotLoaded` ve `hisar-anlamsal` kalkar.
 - **Profil seçimi:**
@@ -249,6 +275,12 @@ içe aktarma satırını değiştirir:
 | 21 | Eski yolun silinmesi: kurum koruyucuları, uzlaştırıcı, eski `/guardrails` uçları | platform-engineer |
 | 22 | İzleme temizliği: `GuardrailsNotLoaded`, `LITELLM_MAX_CALLBACKS` | devops |
 | 23 | E2E seçicileri (koşulmaz) | test-engineer |
+| 24y | Yama izninin kapanışı: §15.36 kapandı, ADR-104 ek 2 güncellemesi, izin kaydına kapanış notu (TL onaylı commit; 24b'den sonra) | yönetici |
+| 24a | Geçit: araç argümanı maskesinin ve geçmiş argüman denetiminin kaldırılması | platform-engineer (security danışması) |
+| 24b | agent-service: düz model yaması ve `GuardArgs` kaldırılır; `functions` reddi testi taşınır | agent-engineer (public-api-engineer onayı, security danışması) |
+| 24c | Kural taşıma iç ucunun (`/internal/rules`) ve istemcisinin kaldırılması | platform-engineer |
+| 24d | Altyapı: iç uç rota denetimi ve agent-service'in guard servis belirteci | devops |
+| 24e | Kural testi: iç uç listesi | test-engineer |
 
 **Risk:** yüksek; büyük iş. Riskler şunlar:
 1. Anlam katmanı ölçümsüz açılır (T1); yanlış alarm ve kaçırma bilinmiyor. Dengeleyici: yeni profil izle kipinde,
@@ -275,15 +307,14 @@ içe aktarma satırını değiştirir:
 8. **`/v1/completions` akışı (bulgu 3, S1):** bu yolda akışlı çıktı denetlenmez (maske ve engel yok); girdi ve akışsız
    çıktı denetlenir. TL kararıyla kabul edilen, belgelenmiş sınırlama (docs/03, docs/05, ADR-104). Bugün kullanan
    müşteri yok; akışlı çıktı denetimi isteyen müşteri `/v1/chat/completions` kullanır.
-9. **Araç argümanı (TL kararı madde 14):**
-   - düz model akışında araç çağrısı parçaları argüman bitene kadar bekletilir: istemci argümanı parça parça değil
-     tek parçada alır (OpenAI akış şeması aynı, parça sınırları değişir); metin parçaları beklemez;
-   - asistan yolunda maske yalnızca araç çağrısında (`wrap_tool_call`) çalışır, metin akışına dokunmaz (deneme: ilk
-     metin parçası 12 ms, 16 parça bekletilmeden). Graf durumundaki (checkpoint) araç çağrısı argümanı ham kalır;
-     sonraki model turunda bu geçmiş istek tarafında geçitte (`structured_messages`) maskelenir. Adım 13a ilk metin
-     gecikmesini testle sabitler;
-   - düz model yolu kendi kodumuzdur (K4): TL yama izniyle (adım 13y kaydı) girer, kaldırma tarihi en geç 2027-03-31
-     (öneri, TL teyidi); tarihte kalkmamışsa TL karar verir.
+9. **Araç argümanı (TL kararı F2, sürüm 7):**
+   - araç argümanında kişisel veri maskelenmez; MCP / REST / web araçlarına ham değer gider (TL gerekçesi: iç sistem
+     sorguları maskeli veriyle bilgi getiremez). Engellenmesi gereken veri için kurum ENGEL kuralı tanımlar;
+   - düz model akışında ENGEL akış sonunda gelir; müşteri istemcisi argümanı önce alır (S2);
+   - asistan yolunda koruma geçitte: kural servisi düşerse (K3) argüman denetlenmeden geçer, uyarı ve "denetlenmedi"
+     (bugünkü açık-hata kuralı);
+   - geçmiş mesajdaki argüman denetlenmez: o argüman üretildiği cevapta geçitte denetlenmişti; müşterinin kendi
+     gönderdiği geçmiş (düz model) denetlenmez.
 
 ## Teknik ek
 
@@ -504,6 +535,19 @@ Dinamik yükleme yok (`grep "guardrail_pack"` yalnızca içe aktarma).
 | `tenant_guardrails` (saklanan veri) | Adım 4 göçü varsayılan profile kopyalar; adım 21'den sonra okuyan kod kalmaz; tablo §7.9 gereği sonraki planda silinir | docs/02 adım 4 ("okunmuyor, KS sonrası silinecek") |
 | `/v1/moderations` | yeni uç (ekleme); bugün `litellm-closed` ile kapalı, docs/03'te yok | etki yok (yalnızca ekleme) |
 
+**Sürüm 7 — araç argümanı maskesinin kaldırılması (adım 24; komut adım 24 başlığında; 2026-12-09, HEAD ef3c50a5)**
+
+| Silinen / değişen | Tüketiciler (ölçülen) | Adım |
+|---|---|---|
+| `harness.domain.guard_args` (`ToolArgsGuard`, `check_argument_text`, `check_arguments`, `ArgumentCheck`) | `harness/adapters/litellm.py`, `harness/ports/core.py`, `harness/services/{chat_service,guard_args}.py`, `tests/modules/harness/{test_passthrough_tool_args,test_guard_args}.py` | 24b |
+| `LiteLLMGateway.open_stream(tool_args=…)`, `_guard_tool_calls`, `_guard_completion`, `_tool_guard`, iki `YAMA` işareti | `harness/ports/core.py`, `chat_service.py`, `test_passthrough_tool_args.py` | 24b |
+| `GuardArgs`, `BLOCK_MARK`, `blocked_label` | `harness/services/run_graph.py:28,121`, `test_guard_args.py`; docs/07:26-39 | 24b |
+| `guard_rules` bağlaması | `apps/agent_service/{config.py:19-23, dependencies.py:159,289, main.py:13,66, runs_worker.py:21,74, wiring/infra.py:87-101}`, `harness/services/{engine.py:60-76, agent_runner.py:147,183}` | 24b |
+| `GuardRules`, `RuleSnapshot`, `http_rules`, `snapshot_to_json` / `snapshot_from_json`, `GET /internal/rules` | `guard/contract/{__init__,snapshot}.py`, `guard/domain/wire.py`, `apps/guard_service/api/internal.py`, `tests/modules/guard/test_guard_service_internal.py`, `infra/traefik/check-routes.sh:96`, `backend/tests/test_proxy_allowlist.py:169`, docs/05 (`apps/portal_api/api/guard/schemas.py` `GuardRulesIO` başka ad, değişmez) | 24c, 24d, 24e |
+| `row_arguments`, `masked_rows`, `GatewayAnswer.rows`, gateway yanıtında `structured_messages` | `guard/services/gateway.py:46-47,195-210`, `apps/guard_service/api/gateway.py:64-65`, `tests/modules/guard/test_guard_service_gateway.py:94-115` | 24a |
+| `functions` / `function_call` reddi (davranış aynı, gerekçe F1) | `chat_service.py:75-77`, docs/03:2189, testi `test_passthrough_tool_args.py:179-181` (taşınır) | 24b |
+| ANAYASA §15.36, ADR-104 ek 2, izin kaydı | — | 24y |
+
 DBOS ve checkpoint'te saklanan ad etkilenmez. Zamanlanmış iş `platform.reconcile_guardrails` silinir. DBOS zamanlama
 satırı yeniden açılışta kayıttan düşer; kuyruk satırı yok, boşaltma gerekmez (ADR-096). Uygulamada doğrulanır.
 
@@ -623,35 +667,19 @@ guard_model_changes (id bigserial PK, judge_model text NULL, changed_at timestam
    - Cümle sonu `[.!?…]` + boşluk ya da metin sonu, satır sonu ya da `SEGMENT_MAX_CHARS` (400).
    - Son parça noktalamasız biterse LiteLLM onu son turda bekletmeden gönderir. Kural katmanı o parçayı denetler,
      anlam katmanı denetleyemez (risk 4; test edilir, docs/05'te yazılır).
-8. Araç çağrısı argümanları (TL kararı madde 14; adım 7 denemesi `scratchpad/ks7b-exp`):
-   - **geçit, cevap:** LiteLLM akışlı cevapta araç argümanını engel kararından önce ham iletir (`tool_only` parçası),
-     akışsızda Generic Guardrail API yanıtında `tool_calls` yok; geçit cevaptaki argümanı maskeleyemez. Servis cevap
-     tarafında araç argümanına yalnızca ENGEL kuralını uygular (K5); MASKE kuralı agent-service'te uygulanır;
-   - **geçit, istek (geçmiş asistan mesajı):** `structured_messages` geri yazımıyla maskelenir (canlıda doğrulandı).
-     Satır geri yazılınca LiteLLM `texts`'i yok sayar: servis satır içeriklerini (metin ve araç argümanı) de maskeler;
-     asistan satırında `content: null` korunur;
-   - **asistan (harness):** kendi `AgentMiddleware`'imiz, `awrap_tool_call` kancası (§6.1 Ç1: kesişen kaygı →
-     `wrap_tool_call`; bugünkü `tool_middleware.py` deseni). Araç çalışmadan hemen önce argümanın metin yaprakları
-     guard `evaluate_rules` ile (profilin etkin kuralları) maskelenir ve `request.override(tool_call=…)` ile araca
-     geçer; ENGEL kuralı eşleşirse araç çalışmaz, `block_error(<ETİKET>)` yükseltilir (`content_blocked`: o cevap
-     yerine koruma iletisi, K5). `after_model`'da `tool_calls` güncellemesi seçilmedi: `wrap_tool_call` metin akışına
-     hiç girmez ve aracın gerçekten aldığı argümanı belirler. LangChain `PIIMiddleware` kullanılmaz: kurulu 1.4.4'te
-     `after_model` (`pii.py:800-847`) yalnızca son `AIMessage.content`'i işler, `tool_calls`'ı yalnızca akış
-     dönüştürücüsü (`_PIIStreamTransformer`) yüzeyde değiştirir (`pii.py:251-253`), araç ham argümanla çalışır;
-     yanına araç argümanını elle yazmak §1.1 madde 1 olurdu.
-     **Kanıt (2026-12-09, geçici dizin `scratchpad/ks-wrap-exp/exp.py`, backend `.venv` langchain 1.4.4, depoya
-     girmedi):** gerçek `create_agent` + sahte model (araç çağrısı `{"tckn": "12345678901", "note": "ali 12345678901"}`)
-     + `awrap_tool_call` ara katmanı: araç `{'tckn': '[TCKN_REDACTED]', 'note': 'ali [TCKN_REDACTED]'}` aldı; graf
-     durumundaki `tool_calls` ham kaldı; `astream(stream_mode="messages")` ile metin 16 parçada, ilk parça 12 ms'de
-     geldi (bekletme yok); engel durumunda ara katmanın yükselttiği istisna koşudan yayıldı (araç düğümü yutmadı), araç
-     çağrılmadı;
-   - **düz model (agent-service `ChatService._passthrough`):** akışsız cevapta `choices[*].message.tool_calls[*].
-     function.arguments` maskelenir; akışta `delta.tool_calls` parçaları argüman tamamlanana (`finish_reason`) kadar
-     bekletilir, maskelenip tek parçada iletilir, metin parçaları beklemez (K4, TL yama izni; adım 13y kaydı);
-   - **kurallar agent-service'e nasıl gelir:** guard-service iç ucu `GET /internal/rules?profile=&semantic=` (servis
-     belirteci + iş belirteci kurumu) etkin kural kümesini döner (metin yok; kural değerleri iç ağda), agent-service
-     10 sn önbellekler ve `evaluate_rules`'ü süreç içinde koşar. B3 HTTP; agent-service / runs-worker'a guard
-     tablosu yetkisi verilmez, `db-roles.toml` değişmez.
+8. Araç çağrısı argümanları (sürüm 7, TL kararı F2; önceki tasarım — madde 14 maskesi, `GuardArgs`, düz model
+   tamponu — adım 24 ile kalkar):
+   - **cevap, akışsız:** servis cevaptaki argümana yalnızca ENGEL kuralını uygular (`engine.gateway_tool_arguments_pass`,
+     `services/gateway.py` `_output`); eşleşirse `BLOCKED` → 400 `content_blocked`;
+   - **cevap, akışlı:** LiteLLM araç parçasını ham iletir, akış sonunda tam cevabı engel için inceler
+     (`unified_guardrail.py:700-735`); ENGEL'de `Content blocked: <ETİKET>` çerçevesi. Harness `tool_call_chunks`'ı
+     yalnızca akış hatasız bitince verir: araç çalışmaz (`tests/modules/harness/test_guard_streamed_tool_block.py`).
+     Düz model istemcisi argümanı çerçeveden önce alır (S2);
+   - **istek (geçmiş asistan mesajı):** argüman denetlenmez; `structured_messages` geri yazımı yapılmaz (servis yalnızca
+     `texts` döner). Gerekçe: argüman üretildiği cevapta denetlendi; her turda ENGEL denetimi tek eşleşmeyle bütün
+     sonraki turları kilitlerdi;
+   - **`functions` / `function_call`:** düz model geçişinde 422 (F1). Geçit cevaptaki eski `function_call` alanını
+     araç argümanı olarak çıkarmadığından reddin gerekçesi artık ENGEL atlatmasının kapatılmasıdır.
 9. Harness akış ortasındaki engeli bugünkü gibi `content_blocked`'a çevirir. Tek seferlik 400'de etiket adım 8 ile
    iletiden okunur. Ses kanalında voice-agent yalnızca denetlenmiş cümleleri alır, voice kodu değişmez.
 
@@ -1165,6 +1193,74 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
     Test: Prometheus kural testi, pano üretim testi. Belge: docs/08.
 23. **E2E seçicileri** — test-engineer. `frontend/e2e/guardrails.spec.ts` yeni sayfaya göre güncellenir; koşulmaz (TL).
 
+**Adım 24 — araç argümanı maskesinin kaldırılması (sürüm 7, TL kararı F2).** Adımlar 13a, 13b ve 13y'nin (commit'li)
+araç argümanı maskesini geri alır; davranış değişikliği olduğu için taşıma değil. Uygulayan her sahip adım başında
+haritayı güncel HEAD'de yeniden ölçer (aşağıdaki komutlar); listede olmayan tüketici çıkarsa durur.
+
+24a. **Geçit** — platform-engineer; security danışması (koruma kapsamı daralıyor).
+    - `modules/guard/services/gateway.py` `_rules_input`: `row_arguments` denetimi ve `masked_rows` geri yazımı kalkar;
+      geçmiş argüman ne engellenir ne maskelenir; yanıt yalnızca `texts`.
+    - `modules/guard/domain/messages.py`: `row_arguments`, `masked_rows`, `_masked_content`, `_masked_call` (başka
+      tüketici yoksa) silinir; `GatewayAnswer.rows` ve `apps/guard_service/api/gateway.py` `structured_messages`
+      yanıt alanı silinir (istek alanı rol eşlemesi için kalır).
+    - `modules/guard/domain/engine.py` `gateway_tool_arguments_pass` kalır (cevapta yalnızca ENGEL); belge dizesi
+      F2'ye göre.
+    - Test: `tests/modules/guard/test_guard_service_gateway.py` geçmiş argüman vakaları yeni davranışa (geçmiş
+      argümanda TCKN / ENGEL kelimesi → `NONE`, satır yok); cevap argümanında ENGEL → `BLOCKED`, MASKE → `NONE`
+      (`test_domain.py` mevcut).
+    - Belge: docs/05 › Araç çağrısı argümanı (F2, S2 sınırlaması, geçmiş argüman cümlesi).
+24b. **agent-service** — agent-engineer; public-api-engineer onayı commit başına (dış akışta araç parçaları yeniden
+    ham ve parça parça gelir; ENGEL'de akış sonu çerçevesi); security danışması.
+    - Düz model yaması: `modules/harness/services/chat_service.py` (`_tool_guard`, `_guard_completion`, `YAMA` işareti),
+      `modules/harness/adapters/litellm.py` (`_guard_tool_calls`, `_flush`, `_take_tool_calls`, `_finished`,
+      `_BLOCK_FRAME`, `YAMA` işareti), `modules/harness/ports/core.py` `open_stream(tool_args=…)` parametresi,
+      `modules/harness/domain/guard_args.py` (`ToolArgsGuard`, `check_argument_text`, `check_arguments`,
+      `ArgumentCheck`) silinir.
+    - `GuardArgs`: `modules/harness/services/guard_args.py` ve `run_graph.py` katman satırı, `engine.py` /
+      `agent_runner.py` / `apps/agent_service/{main,runs_worker,dependencies,config}.py` / `wiring/infra.py`
+      `guard_rules` bağlaması silinir. Gerekçe: geçit cevaptaki argümanda ENGEL'i zaten uygular (akışsız 400, akışlı
+      akış sonu; harness aracı yalnızca hatasız akışta çalıştırır), aynı profil imzalı belirteçle geçitte seçilir; ikinci
+      katman aynı kuralın kopyası olurdu (§4.2.7). İmzalı koruma belirteci (`x-hisar-guard-token`, adım 13) kalır.
+    - `functions` / `function_call` reddi (`chat_service.py:75`) kalır; testi `tests/modules/harness/test_passthrough_tool_args.py`
+      silinmeden önce `tests/modules/harness` altındaki düz model testine taşınır (gerekçe cümlesi F1: ENGEL atlatması).
+    - Test: `test_passthrough_tool_args.py` ve `test_guard_args.py` silinir; `test_guard_streamed_tool_block.py`
+      (akışta ENGEL → araç çalışmaz) yeşil kalır; düz model akışı araç parçalarını aynen iletir (bugünkü
+      `_relay_checked` testleri); `functions` reddi testi.
+    - Belge: docs/07 (`GuardArgs` ve 13b paragrafları kalkar, F2 cümlesi), docs/03 › `/v1/chat/completions`
+      (public-api-engineer onayıyla): "Koruma kuralları araç çağrısı argümanını maskelemez; engel kuralı eşleşirse
+      akışsızda 400 `content_blocked`, akışta araç parçalarından sonra `Content blocked` çerçevesi gelir" ve
+      `functions` satırı gerekçesi. **ADR-099 duyurusu: gerekmez** — sürüm 6'daki maske ve tek parça davranışı dağıtılmadı
+      (KS henüz push edilmedi); dışarıdan bakınca bugünkü sözleşmeye göre yalnızca ENGEL eklenir.
+24c. **Kural taşıma iç ucu** — platform-engineer (24b'den sonra; tüketici önce).
+    - `apps/guard_service/api/internal.py` `GET /internal/rules`, `modules/guard/adapters/http_rules.py`,
+      `modules/guard/contract/snapshot.py` `GuardRules` / `RuleSnapshot` ve `modules/guard/domain/wire.py`
+      `snapshot_to_json` / `snapshot_from_json` (başka tüketici yoksa) silinir; `services/rules.py` gateway kullandığı
+      için kalır; `GUARD_TOKEN_AUDIENCE` / `GUARD_TOKEN_SIGNERS` kalır (imzalı belirteç).
+    - guard-service'in çağıran belirteci eşlemesinden `agent-service` / `runs-worker` (yalnızca `/internal/rules`
+      içindi; uygulamada ölçülür).
+    - Test: `tests/modules/guard/test_guard_service_internal.py` `/internal/rules` vakaları silinir, `/internal/check`
+      vakaları kalır.
+    - Belge: docs/05 (kurallar agent-service'e paragrafı kalkar).
+24d. **Altyapı** — devops; security danışması. `infra/traefik/check-routes.sh:96` iç uç listesinden `/internal/rules`;
+    `infra/openbao/services.toml` agent-service ve runs-worker'ın `GUARD_SERVICE_TOKEN` satırları (:101, :111; yorumları
+    "kurallar") ve paylaşılan listedeki `GUARD_TOKEN_AGENT`, `GUARD_TOKEN_RUNS` (:19) kalkar — yalnızca `/internal/rules`
+    içindi; imzalı belirtecin `transit_sign` anahtarları (`guard-agent`, `guard-runs`) kalır. guard-service tarafında
+    bu iki çağıranın belirteç eşlemesi 24c'de kalkar. Test: `make check-env`,
+    traefik denetimi.
+24e. **Kural testi** — test-engineer. `backend/tests/test_proxy_allowlist.py:169` iç uç listesinden `/internal/rules`.
+24y. **Yama izninin kapanışı** — yönetici, TL onaylı commit (24b'den sonra; kod silinmeden kapanmaz).
+    - `docs/ANAYASA.md` §15.36 "Kapandı (KS sürüm 7, TL kararı F2): düz model geçişindeki araç argümanı maskesi ve
+      `YAMA` işaretleri silindi" (§15.34 emsali).
+    - `docs/adr/README.md` ADR-104 ek 3: F1, F2 ve S2 kararları; ek 2'deki madde 14 araç argümanı maskesi ve madde 15
+      yama izni kalemleri "ek 3 ile geçersiz" işaretlenir (silinmez).
+    - İzin kaydı `docs/denetim/2026-12-09-yama-izni-ks-arac-argumani.md` değiştirilmez; kapanış yeni kayıt dosyasıyla
+      (`docs/denetim/<tarih>-yama-izni-ks-arac-argumani-kapanis.md`) ya da §15.36 kapanış satırıyla izlenir (kayıt
+      dosyaları eklendikleri commit'ten sonra değişmez, §10).
+
+Etki haritası ölçüm komutu (depo kökünden):
+`git grep -n "ToolArgsGuard\|check_argument_text\|check_arguments\|ArgumentCheck\|_guard_tool_calls\|_guard_completion\|_tool_guard\|tool_args\|GuardArgs\|guard_rules\|GuardRules\|RuleSnapshot\|http_rules\|internal/rules\|snapshot_to_json\|snapshot_from_json\|row_arguments\|masked_rows\|yama-izni-ks-arac-argumani" -- backend infra docs/0*.md docs/1*.md frontend/src .github`
+(2026-12-09 ölçümü Teknik ek › Etki haritası › Sürüm 7 tablosunda).
+
 **Sıra ve paralellik:**
 - 1 → 2 arka arkaya. 3 → 4 → 5 sırayla (aynı sahip).
 - 6–12 platform-engineer sırayla (9a, 10'dan önce).
@@ -1174,7 +1270,8 @@ Her adım: sahibi, dosyalar, Test (§9), Belge. Kod adımları `Denetim:` satır
 - 17 platform-engineer 5'ten sonra. 18 (voice) ve 19 (ai-quality) 17 ile paralel olabilir (dosya ortaklığı yok).
 - 20, 7 / 8 / 13 / 13a / 13y / 13b / 14'ten sonra.
 - 21, 15 / 17 / 18 / 19 / 20'den sonra.
-- 22, 21'den sonra. 23 en son.
+- 22, 21'den sonra. 23.
+- Sürüm 7: 24a ve 24b paralel olabilir (dosya ortaklığı yok); 24c 24b'den sonra; 24d ve 24e 24c'den sonra; 24y 24b'den sonra (TL onaylı).
 - Göç başı: yalnızca adım 4 göç yazar. Aynı dosya iki ajana aynı anda verilmez.
 
 ### Test planı (özet, §9)
@@ -1304,6 +1401,14 @@ Adım 1'de TL onaylı commit; metin taslağı:
 | 10 Küçük eksikler | strict listesi adım 3 / 7; `db-roles.toml` adım 5 / 7 / 10 / 11 / 18; `GUARD_TOKEN_HEADER`; adım 20 `default_on: true` |
 | Öneriler | Dene B3 gerekçesi (hazır çözüm notu); ADR-104 bütçe farkı ve §7.13(d) notu; araç argümanı eşdeğerlik testi (adım 5) |
 
+### TL kararı → madde (sürüm 7)
+
+| Karar | Madde |
+|---|---|
+| F1 geçişsiz red | Geçit akışı 8 (`functions` gerekçesi); adım 24b (red ve testi kalır, belge) |
+| F2 "Araç argümanı hiç maskelenmesin" | Sürüm 7'de değişen; kabul ölçütü › Araç argümanı; risk 9; geçit akışı 8; adım 24a–24e; 24y |
+| S2 (soru) | Sayfa 1; kabul ölçütü; risk 9; adım 24b belge |
+
 ### Şart → madde (sürüm 5 kaydı)
 
 `docs/denetim/2026-12-09-ks-tasarim-5.md`:
@@ -1353,3 +1458,9 @@ Adım 1'de TL onaylı commit; metin taslağı:
   kaldırma tarihi önerisi 2027-03-31; K4 (madde 15) ve K5 (madde 16) kesinleşmiş yazıldı, koşullu dallar silindi;
   13b public-api-engineer onayı ve ADR-099 duyurusu kararı; `GuardRules` HTTP istemcisi guard modülünde; teslim notu
   adayı testler.
+- **Sürüm 7 (2026-12-09):** uygulama sonrası TL kararı `docs/denetim/2026-12-09-tl-karar-KS-functions.md` işlendi
+  (ADR-102 madde 2 C): F1 `functions` / `function_call` geçişsiz red (kalır, gerekçe ENGEL atlatması); F2 araç argümanı
+  hiçbir yolda maskelenmez, yalnızca ENGEL — geçitte (akışsız 400, akışlı akış sonu). Asistan yolundaki `GuardArgs`
+  ve `/internal/rules` gereksizleştiği için kaldırılır; düz model yaması kaldırılır, izin kaydı kapanır (adım 24y);
+  geçmiş mesajdaki argüman denetlenmez. Yeni adım 24 (24a–24e, 24y); kabul ölçütü, risk 9, geçit akışı 8, etki haritası
+  sürüm 7 tablosu; TL sorusu S2 (düz model akışında ENGEL akış sonunda: belgelenmiş sınırlama önerisi).

@@ -56,3 +56,8 @@ Kapanış:
 - Doğrulanamayan risk (guard-service 5xx'te Loki deseni): devops adım 20 raporu `fail_on_error: false` ile 5xx'te de
   aynı CRITICAL fail-open satırının yazıldığını kaynaktan doğruladı; sunucuda gerçek kesintiyle bir kez (teslim raporu).
 - Ön yüz taban kilitliyken `semantic_guard: true` senkronu `onSemanticSync` ile var (ön yüz düzeltmesi madde 4).
+
+## Ek — uygulama (commit 024b7523)
+
+16. `tests/test_litellm_config.py` (test-engineer'ın) tek satır: kaldırılan `STAGE_SEMANTIC` sabiti yerine
+    `Stage.SEMANTIC` (madde 11'in tüketicisi; `Sahiplik istisnası:` satırıyla girdi). Kabul.
