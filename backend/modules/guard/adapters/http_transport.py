@@ -1,4 +1,4 @@
-"""guard-service iç uçlarının ortak HTTP taşıması (B3; `http_checks`, `http_rules`): servis belirteci, aktarılan hata
+"""guard-service iç uçlarının ortak HTTP taşıması (B3; `http_checks`, `http_status`): servis belirteci, aktarılan hata
 kodları (ADR-095); servise ulaşılamazsa ya da yanıt kullanılamazsa `GuardServiceUnavailableError` (bileşim kendi koduna
 çevirir). Gövde ve yanıt loglanmaz (metin, kural değeri; ADR-019 madde 5)."""
 from __future__ import annotations

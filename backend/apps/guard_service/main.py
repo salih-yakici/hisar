@@ -1,5 +1,5 @@
 """guard-service süreci (KS, ADR-104; guard modülü): geçit koruma ucu (LiteLLM Generic Guardrail API) ve iç uçlar
-(portal Dene'si, agent-service kuralları) ve dış koruma API'si (`/v1/guard/check`, `/v1/moderations`)."""
+(portal Dene'si ve durum, ops durum) ve dış koruma API'si (`/v1/guard/check`, `/v1/moderations`)."""
 from __future__ import annotations
 
 import logging
@@ -30,8 +30,7 @@ def create_app(transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         if not settings.guard_gateway_secret or not all(t[0] for t in settings.service_tokens().values()):
-            raise RuntimeError("GUARD_GATEWAY_SECRET / GUARD_TOKEN_PORTAL / GUARD_TOKEN_AGENT / GUARD_TOKEN_RUNS / "
-                               "GUARD_TOKEN_OPS tanımlı değil (kasa)")
+            raise RuntimeError("GUARD_GATEWAY_SECRET / GUARD_TOKEN_PORTAL / GUARD_TOKEN_OPS tanımlı değil (kasa)")
         if not settings.guard_redis_url:
             raise RuntimeError("GUARD_REDIS_URL tanımlı değil (kasa)")
         if not settings.litellm_admin_token:

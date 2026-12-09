@@ -47,7 +47,7 @@ from modules.guard.services.activity import ActivityService
 from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.public_api import GuardApi
-from modules.guard.services.rules import PolicyLoader, RulesService
+from modules.guard.services.rules import PolicyLoader
 from modules.guard.services.status import ServiceStatusReporter
 from modules.inference.adapters.litellm_chat import LiteLLMChat
 from modules.inference.adapters.toml_catalog import catalog
@@ -141,7 +141,6 @@ def judge(settings: GuardSettings, http: httpx.AsyncClient, timeout_ms: int, mod
 class GuardServices:
     gateway: GatewayService
     checks: ChecksService
-    rules: RulesService
     verifier: JobTokenVerifier
     api: GuardApi
     api_keys: ApiKeys
@@ -164,6 +163,6 @@ def build(settings: GuardSettings, sessions: async_sessionmaker[AsyncSession], r
     gateway = GatewayService(TeamTenants(tenants), verifier.verify_claims, loader, pack, the_judge, activity,
                              RedisStreamStates(redis))
     checks = ChecksService(scope, pack, the_judge, activity)
-    return GuardServices(gateway, checks, RulesService(loader, pack), verifier,
+    return GuardServices(gateway, checks, verifier,
                          GuardApi(scope, checks, RedisRateLimiter(redis, REDIS_PREFIX)), LiteLLMApiKeys(http, tenants),
                          ServiceStatusReporter(model.current, health))

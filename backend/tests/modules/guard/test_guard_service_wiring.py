@@ -85,3 +85,10 @@ async def test_judge_key_from_the_tenants_team(monkeypatch):
     for tenant in (orphan, uuid4()):
         with pytest.raises(JudgeUnavailableError):
             await key_for(tenant, "hisar-qwen")
+
+
+def test_service_token_callers_are_portal_and_ops_only():
+    """KS adım 24c: agent-service / runs-worker guard-service iç ucunu çağırmaz (kural taşıma ucu kalktı); imzalı koruma
+    belirteci geçitte doğrulanır (`token_verifier`)."""
+    assert set(GuardSettings().service_tokens()) == {"portal-api", "ops-api"}
+

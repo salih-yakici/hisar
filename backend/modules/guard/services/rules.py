@@ -1,8 +1,8 @@
-"""Profil + taban yükleme (KS › Geçit akışı 2) ve etkin kural kümesi (`GuardRules`, `GET /internal/rules`).
+"""Profil + taban yükleme (KS › Geçit akışı 2; geçit ve denetim).
 
 - Profil ve taban `PROFILE_CACHE_S` önbellekte (kurum, profil) başına; değişiklik en geç bu kadar sonra geçerli.
 - Belirteçteki profil silinmişse (yarış durumu; sallanan bağ portalın bütünlük görünümünde sayılır) ya da kurumda
-  görünmüyorsa kurum varsayılanı — geçit ve iç uç aynı (araç argümanı maskesi yarışta atlanmaz). Başka kurumun profili
+  görünmüyorsa kurum varsayılanı. Başka kurumun profili
   RLS + `tenant_id` süzgeciyle silinmişten ayırt edilemez; o kurumun kuralı hiçbir zaman dönmez.
 - Kural değerleri gizli olabilir: log, metrik, DBOS yok (ADR-019 madde 5).
 """
@@ -13,9 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import UUID
 
-from modules.guard.contract import Pack, Policy, Rules, RuleSnapshot
+from modules.guard.contract import Pack, Policy, Rules
 from modules.guard.domain.expiring import ExpiringCache
-from modules.guard.domain.floor import effective
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json
 from modules.guard.ports import GuardCheckScope
 from modules.guard.services.profiles import ensure_default, to_profile
@@ -48,15 +47,3 @@ class PolicyLoader:
         loaded = LoadedPolicy(profile.policy, profile.id, floor_from_json(stored.rules) if stored else EMPTY_FLOOR)
         self._cache.put(key, loaded)
         return loaded
-
-
-class RulesService:
-    """`GuardRules` (süreç içi): agent-service'in araç argümanı maskesi için etkin kural kümesi."""
-
-    def __init__(self, loader: PolicyLoader, pack: Pack) -> None:
-        self._loader, self._pack = loader, pack
-
-    async def rules(self, tenant_id: UUID, profile_id: UUID | None, *, semantic: bool) -> RuleSnapshot:
-        loaded = await self._loader.load(tenant_id, profile_id)
-        eff = effective(loaded.policy, loaded.floor, semantic=semantic)
-        return RuleSnapshot(eff.mode, eff.applied, eff.observed, self._pack, loaded.profile_id)

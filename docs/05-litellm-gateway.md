@@ -183,12 +183,6 @@ uygulanır ve o cevabı koruma iletisiyle değiştirir (`content_blocked`, K5).
   Bugünkü içerik filtresi akıştaki araç argümanını hiç denetlemiyordu (ölçüldü: maskesiz, engelsiz); `scan_output`
   açık kurumda akışsız argümanı maskeliyordu, bu davranış TL kararıyla kalktı.
 - Asistan yolunda koruma geçitte: koruma servisi düşerse (K3) argüman denetlenmeden geçer (açık-hata kuralı).
-- **Kurallar agent-service'e:** `GET /internal/rules` (servis belirteci + çağıranın kendi anahtarıyla imzalı koruma
-  belirteci; agent-service ve runs-worker). Kurum, profil ve anlamsal anahtar belirtecin iddialarından okunur (sorgu
-  parametresi yok); silinmiş ya da kurumda görünmeyen profilde kurum varsayılanı (geçitle aynı). Yanıt etkin kural
-  kümesidir (uygulanan, gözlenen, KVKK paketi); agent-service 10 sn önbellekler ve guard `evaluate_rules`'ünü süreç içinde koşar. Kural değerleri iç
-  ağda kalır; yanıt ve önbellek log, metrik ve DBOS'a girmez. agent-service / runs-worker'a guard tablosu yetkisi
-  verilmez.
 
 **Yollar (LiteLLM 1.103.4, deneme + kaynak):**
 

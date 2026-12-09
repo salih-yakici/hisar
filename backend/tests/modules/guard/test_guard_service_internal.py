@@ -1,20 +1,16 @@
-"""guard-service iç uçları (KS adım 7): `/internal/check` (yalnızca portal-api), `/internal/rules` (agent-service /
-runs-worker; kurum imzalı koruma belirtecinden, imzalayan çağıranın kendi anahtarı) ve HTTP istemcileri
-(`http_checks`, `http_rules`). Kural değerleri ve metin loglanmaz (ADR-019 madde 5). Ayrıca çıktı anlamı (yeni biten
+"""guard-service iç uçları (KS adım 7): `/internal/check` (yalnızca portal-api; agent-service / runs-worker iç uç
+çağırmaz, KS adım 24c) ve HTTP istemcisi (`http_checks`). Kural değerleri ve metin loglanmaz (ADR-019 madde 5). Ayrıca çıktı anlamı (yeni biten
 cümle, bağlamla) ve yargıç anahtarının kurumdan istenmesi."""
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
-from uuid import uuid4
 
 import httpx
 import pytest
 
 from hisar_core.errors import AppError
-from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.service_token import SERVICE_TOKEN_HEADER
 from modules.guard.adapters.http_checks import HttpGuardChecks
-from modules.guard.adapters.http_rules import HttpGuardRules
 from modules.guard.adapters.http_transport import HttpGuardTransport
 from modules.guard.adapters.llm_judge import LlmJudge, LlmJudgeModel, load_judge_prompt
 from modules.guard.contract import (
@@ -27,12 +23,19 @@ from modules.guard.contract import (
     Rules,
     Side,
     Source,
-    evaluate_rules,
 )
 from modules.guard.domain.engine import Judgement
 from modules.guard.ports import ModelChange
 from tests.contracts.guard.fakes import FakeJudge
-from tests.modules.guard.gateway_support import RULES, SECRET, TCKN, TOKENS, guard_tokens, litellm_body, world
+from tests.modules.guard.gateway_support import (
+    RETIRED_CALLER_TOKEN,
+    RULES,
+    SECRET,
+    TCKN,
+    TOKENS,
+    litellm_body,
+    world,
+)
 
 PROMPT = load_judge_prompt(Path(__file__).resolve().parents[4] / "catalog" / "guardrails" / "judge.yaml")
 
@@ -53,7 +56,8 @@ async def test_internal_check_only_for_portal():
                                                                  "value": "kartal", "action": "block"}]}}}
     async with w.client() as c:
         assert (await c.post("/internal/check", json=body)).status_code == 401
-        assert (await c.post("/internal/check", json=body, headers=_svc("agent-service"))).status_code == 401
+        retired = {SERVICE_TOKEN_HEADER: RETIRED_CALLER_TOKEN}          # agent-service'in eski belirteci (24c)
+        assert (await c.post("/internal/check", json=body, headers=retired)).status_code == 401
         r = await c.post("/internal/check", json={**body, "source": "api"}, headers=_svc("portal-api"))
         assert r.status_code == 422
         r = await c.post("/internal/check", json=body, headers=_svc("portal-api"))
@@ -87,53 +91,6 @@ async def test_http_transport_unreachable_is_a_contract_error():
         http = HttpGuardChecks(HttpGuardTransport(client, "http://guard", "t", timeout_s=1))
         with pytest.raises(GuardServiceUnavailableError):
             await http.check(world().acme, ProfileRef(), Side.INPUT, "x", Source.TRY)
-
-
-async def test_internal_rules_reads_tenant_from_the_callers_own_signed_token():
-    w = world()
-    profile = await w.profile(Mode.ENFORCE)
-    claims = {"profile": str(profile), "semantic": True}
-    agent = {**_svc("agent-service"), GUARD_TOKEN_HEADER: await guard_tokens().for_tenant(w.acme, claims)}
-    async with w.client() as c:
-        assert (await c.get("/internal/rules", headers=_svc("agent-service"))).status_code == 401   # belirteç yok
-        wrong_signer = {**_svc("runs-worker"), GUARD_TOKEN_HEADER: agent[GUARD_TOKEN_HEADER]}
-        assert (await c.get("/internal/rules", headers=wrong_signer)).status_code == 401
-        portal = {**_svc("portal-api"), GUARD_TOKEN_HEADER: agent[GUARD_TOKEN_HEADER]}
-        assert (await c.get("/internal/rules", headers=portal)).status_code == 401
-        ok = await c.get("/internal/rules", headers=agent)
-        assert ok.status_code == 200 and (ok.json()["mode"], ok.json()["profile_id"]) == ("enforce", str(profile))
-        query = await c.get(f"/internal/rules?profile={uuid4()}&semantic=false", headers=agent)
-        assert query.json() == ok.json()                                               # sorgu parametresi okunmaz
-        other = {**_svc("agent-service"), GUARD_TOKEN_HEADER: await guard_tokens().for_tenant(w.globex, claims)}
-        r = await c.get("/internal/rules", headers=other)
-    # başka kurumun profili: o kurumun kuralı dönmez, belirtecin kurumunun varsayılanı (silinmiş profil de böyle)
-    assert r.status_code == 200 and r.json()["profile_id"] != str(profile) and r.json()["mode"] == "monitor"
-
-
-async def test_http_rules_snapshot_cached_and_not_logged(caplog):
-    w = world()
-    profile = await w.profile(Mode.MONITOR)
-    tokens = guard_tokens()
-    signed: list[str] = []
-
-    async def token_for(tenant, claims):
-        signed.append((str(tenant), dict(claims)))
-        return await tokens.for_tenant(tenant, claims)
-
-    rules = HttpGuardRules(_transport(w, "agent-service"), token_for)
-    caplog.set_level(logging.DEBUG)
-    snap = await rules.rules(w.acme, profile, semantic=False)
-    direct = await w.services.rules.rules(w.acme, profile, semantic=False)
-    assert (snap.mode, snap.applied, snap.observed, snap.profile_id) == (direct.mode, direct.applied, direct.observed,
-                                                                         direct.profile_id)
-    assert [(e.slug, e.label, e.pattern, e.checksum, e.default_action) for e in snap.pack.entities] == [
-        (e.slug, e.label, e.pattern, e.checksum, e.default_action) for e in direct.pack.entities]   # motorun okuduğu
-    assert evaluate_rules(snap.observed, snap.pack, f"no {TCKN}", Side.INPUT).text == "no [TCKN_REDACTED]"
-    assert snap.mode == Mode.MONITOR and snap.observed.custom == RULES.custom and snap.applied.custom == ()
-    assert snap.observed.input == {} and snap.pack.entity("tckn") is not None       # anlamsal kapalı
-    await rules.rules(w.acme, profile, semantic=False)
-    assert signed == [(str(w.acme), {"semantic": False, "profile": str(profile)})]   # bir kez; sonra önbellekten
-    assert "kartal" not in caplog.text and "Gizli" not in caplog.text
 
 
 async def test_output_judges_new_sentences_with_context():

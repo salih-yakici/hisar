@@ -37,7 +37,7 @@ from modules.guard.services.checks import ChecksService
 from modules.guard.services.gateway import GatewayService, TeamTenants
 from modules.guard.services.profiles import ProfilesService
 from modules.guard.services.public_api import GuardApi
-from modules.guard.services.rules import PolicyLoader, RulesService
+from modules.guard.services.rules import PolicyLoader
 from modules.guard.services.status import ServiceStatusReporter
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import FakeJudge, GuardStore, fake_scope
@@ -47,8 +47,8 @@ from tests.modules.guard.support import PACK
 
 TCKN = "10000000146"
 SECRET = "g" * 32
-TOKENS = {"portal-api": ("p" * 32, None), "agent-service": ("a" * 32, None), "runs-worker": ("r" * 32, None),
-          "ops-api": ("o" * 32, None)}
+TOKENS = {"portal-api": ("p" * 32, None), "ops-api": ("o" * 32, None)}   # guard-service çağıranları (GuardSettings)
+RETIRED_CALLER_TOKEN = "a" * 32       # agent-service / runs-worker iç uç çağırmaz (KS adım 24c): eşlemede yok
 _KEYS = {n: rsa.generate_private_key(public_exponent=65537, key_size=2048) for n in ("guard-agent", "guard-runs",
                                                                                     "yabanci")}
 RULES = Rules(input={Category.THREAT: RuleAction.BLOCK}, entities={"tckn": EntityRule(True, "MASK")},
@@ -172,7 +172,7 @@ def world(judge: Any = None, limits: Any = DEFAULTS, model: str | None = "hisar-
         return model
     services = GuardServices(GatewayService(TeamTenants(guard), v.verify_claims, loader, PACK, judge, activity,
                                             MemoryStreams()),
-                             checks, RulesService(loader, PACK), v, GuardApi(scope, checks, MemoryLimiter()), keys,
+                             checks, v, GuardApi(scope, checks, MemoryLimiter()), keys,
                              ServiceStatusReporter(model_name, health))
     app = FastAPI()
     errors.install(app, "guard-service", None)

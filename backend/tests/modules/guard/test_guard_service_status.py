@@ -16,7 +16,7 @@ from modules.guard.adapters.redis_judge_health import KEY, RedisJudgeHealth
 from modules.guard.contract import JUDGE_ERROR_WINDOW_S, UNREACHABLE, Category, JudgeError, Side
 from modules.guard.ports import JudgeUnavailableError
 from modules.guard.services.status import ServiceStatusReporter
-from tests.modules.guard.gateway_support import TOKENS, world
+from tests.modules.guard.gateway_support import RETIRED_CALLER_TOKEN, TOKENS, world
 from tests.modules.guard.test_llm_judge import PROMPT, Changes, Chat, key_for
 
 
@@ -30,7 +30,7 @@ async def test_status_endpoint_callers_and_judge_health():
         for caller in ("portal-api", "ops-api"):
             r = await c.get("/internal/status", headers=_svc(caller))
             assert r.json() == {"judge_model": "hisar-qwen", "judge_healthy": True, "judge_error": None}
-        assert (await c.get("/internal/status", headers=_svc("agent-service"))).status_code == 401
+        assert (await c.get("/internal/status", headers={SERVICE_TOKEN_HEADER: RETIRED_CALLER_TOKEN})).status_code == 401
         assert (await c.get("/internal/status")).status_code == 401
         await w.services.status._health.failed("timeout")
         body = (await c.get("/internal/status", headers=_svc("ops-api"))).json()
