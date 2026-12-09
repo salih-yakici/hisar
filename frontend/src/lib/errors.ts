@@ -171,6 +171,14 @@ const ERROR_MESSAGES: Record<string, string> = {
   ),
   guardrail_conflict: k("Kurumunun model geçidi kaydı doğrulanamadı. Destek ekibine bildir."),
   guardrail_rule_limit_reached: k("Kural sınırına ulaştın. Kullanmadığın bir kuralı silip tekrar dene."),
+  // koruma profilleri (KS)
+  guard_profile_not_found: k("Koruma profili bulunamadı. Silinmiş olabilir; listeyi yenile."),
+  guard_profile_name_taken: k("Bu adla bir koruma profili zaten var. Başka bir ad seç."),
+  guard_profile_limit_reached: k("Koruma profili sınırına ulaştın. Kullanmadığın bir profili silip tekrar dene."),
+  guard_default_profile_locked: k("Varsayılan koruma profili silinemez. Kurallarını düzenleyebilirsin."),
+  guard_topic_limit_reached: k("Yasak konu sınırına ulaştın. Gereksiz bir konuyu çıkarıp tekrar kaydet."),
+  guard_profile_in_use: k("Bu profili asistanlar kullanıyor. Önce asistanlarda başka bir profil seç, sonra sil."),
+  guard_text_too_long: k("Denetlenecek metin çok uzun. Metni kısaltıp tekrar dene."),
   agent_busy: k("Kurumunda şu an çok sayıda asistan çalışıyor. Biraz bekleyip tekrar dene."),
   four_eyes_waiting: k("Bu işlem ikinci onay bekliyor. Başka bir yönetici onaylayınca çalıştırabilirsin."),
   four_eyes_no_edit: k("İkinci onay isteyen işlem düzenlenemez. Vazgeç ve asistandan düzeltilmiş hâlini iste."),
@@ -269,6 +277,14 @@ const DETAIL_MESSAGES: Record<string, DetailMessage> = {
   // Şablon kataloğu (SK, operatör konsolu): kuralın nedeni operatörün kendi girdisine dair, iletiye eklenir
   template_invalid: templateReason("template_invalid"),
   template_audience_invalid: templateReason("template_audience_invalid"),
+  guard_profile_in_use: (detail) => {
+    const count = detail("assistants")
+    return count
+      ? translate("Bu profili {{count}} asistan kullanıyor. Önce o asistanlarda başka bir profil seç, sonra sil.", {
+          count,
+        })
+      : null
+  },
   avatar_too_large: () => translate("Görsel çok büyük. En fazla {{max}} MB yükle.", { max: AVATAR_MAX_MB }),
   avatar_invalid: () =>
     translate("Avatar geçersiz. PNG, JPEG ya da WebP; en az {{min}}×{{min}}, kareye yakın bir görsel seç.", {

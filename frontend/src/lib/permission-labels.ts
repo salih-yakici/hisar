@@ -20,6 +20,7 @@ const PERMISSION_LABELS: Record<Perm, string> = {
   "platform.approvals.review": k("Onay isteklerini gör, onayla, reddet; dört göz bildirimleri"),
   "platform.guardrails.view": k("Koruma kurallarını gör"),
   "platform.guardrails.manage": k("Koruma kurallarını düzenle"),
+  "platform.guardrails.floor": k("Kurum koruma tabanını düzenle"),
   "platform.catalog.view": k("Şablon ve skill kataloğunu, modelleri gör"),
   "platform.sso.view": k("SSO ayarını gör"),
   "platform.sso.manage": k("SSO kur, alan adı doğrula, aç / kapat"),
