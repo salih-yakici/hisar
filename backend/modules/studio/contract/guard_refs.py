@@ -11,3 +11,7 @@ class GuardProfileReferences(Protocol):
     async def count(self, profile_id: UUID) -> int:
         """Taslak ya da yayındaki tanımı bu profili kullanan asistan sayısı (bu kurumda)."""
         ...
+
+    async def profile_ids(self) -> set[UUID]:
+        """Taslak ya da yayındaki tanımlarda geçen profil kimlikleri (bu kurumda; sallanan bağ sayımı, KS adım 12)."""
+        ...

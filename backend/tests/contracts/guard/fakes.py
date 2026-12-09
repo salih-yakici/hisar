@@ -131,6 +131,9 @@ class FakeGuardProfileRefs:
     async def count(self, profile_id):
         return self._s.references.get((self._t, profile_id), 0)
 
+    async def profile_ids(self):
+        return {p for (t, p), n in self._s.references.items() if t == self._t and n}
+
 
 class FakeAudit:
     def __init__(self, store: GuardStore, tenant: UUID) -> None:

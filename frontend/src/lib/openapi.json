@@ -5166,6 +5166,18 @@
             "title": "Delegates",
             "type": "array"
           },
+          "guard_profile": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guard Profile"
+          },
           "max_tool_calls": {
             "default": 8,
             "maximum": 64.0,
@@ -5248,6 +5260,17 @@
               }
             ],
             "title": "Sampling"
+          },
+          "semantic_guard": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Semantic Guard"
           },
           "skills": {
             "items": {

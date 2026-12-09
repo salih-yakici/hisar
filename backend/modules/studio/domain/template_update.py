@@ -16,4 +16,5 @@ def apply_template(current: Definition, template: Definition, catalog_skills: fr
     tenant_skills = tuple(s for s in current.skills if s not in catalog_skills)
     return replace(template, skills=tuple(dict.fromkeys((*template.skills, *tenant_skills))), mcp=current.mcp,
                    mcp_write=current.mcp_write, api_write=current.api_write, api_auto_tools=current.api_auto_tools,
-                   delegates=current.delegates, sampling=dict(current.sampling))
+                   delegates=current.delegates, sampling=dict(current.sampling),
+                   guard_profile=current.guard_profile, semantic_guard=current.semantic_guard)   # kurumun koruma seçimi

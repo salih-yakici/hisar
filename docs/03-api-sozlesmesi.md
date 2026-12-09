@@ -1484,6 +1484,7 @@ karakter, denetim kaydına (`detail.by = ops:<e-posta>`).
 | `guard_topic_limit_reached` | 409 | Profilin (ya da tabanın) yasak konu sınırı (`guard_topics_per_profile`) dolu |
 | `guard_profile_in_use` | 409 | Koruma profilini bir asistanın taslak ya da yayındaki tanımı kullanıyor (`details`: `assistants` sayısı) |
 | `guard_text_too_long` | 422 | Denetlenecek metin sınırı (`guard_check_max_chars`) aşıldı |
+| `guard_semantic_required` | 409 | Asistanda anlamsal denetim kapatılmak isteniyor ama kurum tabanı anlamsal kategori zorluyor (`details`: kategoriler) |
 | `guard_service_unavailable` | 503 | Portal Dene: Koruma Servisi'ne ulaşılamadı (`POST /guardrails/check`) |
 | `guard_model_not_available` | 422 | Ops: koruma modeli olarak açık bir müşteri sohbet modeli seçilmedi (`PUT /ops/guard/model`) |
 | `url_not_public` | 422 | Dış adres (MCP / REST / OAuth bağlantısı, webhook) genel değil: iç / özel IP, kurum içi ad ya da iç adrese çözülüyor |
@@ -2533,6 +2534,15 @@ Türler ve kuralları: `integer` {min, max} · `choice` {values: 2–20, değer 
 `money` {currency ISO 4217 (varsayılan TRY), min, max}. Kayıt koşulu yalnızca `choice`, `boolean` ya da `integer` alana
 bağlanır ve değeri alanın kuralına uyar. Kural dışı tanım `validation_error` (422).
 
+**Koruma** (`guard_profile`, `semantic_guard`; KS, K1): asistanın koruma profili (kurumun profil kimliği; boş → kurum
+varsayılanı) ve anlamsal denetim (boş ya da `true` → açık; `false` → yargıç çağrılmaz, profilin anlamsal kategori ve
+konuları uygulanmaz, KVKK ve kelime / kalıp kuralları sürer). Varsayılanlarda tanımda alan yoktur (parmak izi
+değişmez). Şablonla taşınmaz (`template_invalid`), şablon güncellemesi kurumun seçimini korur. Profil bu kurumda
+olmalı (`guard_profile_not_found` 404); kurum tabanı anlamsal kategori zorluyorken `semantic_guard: false`
+`guard_semantic_required` (409; `details[]` `{field: semantic_guard, issue: <kategori>}`). Taban sonradan anlamsal
+kategori kazanırsa kayıtlı asistan bozulmaz: taban her durumda uygulanır, sonraki kayıtta anahtar açılmalıdır.
+Silinmiş profile bağlı kalan asistan kurum varsayılanıyla çalışır ve `hisar_dangling_references{reference=
+"assistants.guard_profile"}`'a sayılır.
 
 ## Hata biçimi
 

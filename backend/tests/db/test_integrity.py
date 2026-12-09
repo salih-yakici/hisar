@@ -64,3 +64,22 @@ async def test_dangling_evaluation_set_is_counted_not_deleted(integrity, tenants
         await s.execute(text("DELETE FROM eval_cases WHERE tenant_id = :t AND assistant_id = :a"),
                         {"t": globex["tenant"], "a": ghost})
     assert await checker.count(globex["tenant"]) == before
+
+
+async def test_dangling_guard_profile_is_counted_not_deleted(integrity, tenants):
+    """KS: asistan tanımı silinmiş (hiç olmamış) koruma profilini gösterirse yetim sayılır; asistan silinmez."""
+    checker, sessions = integrity
+    globex = tenants["globex"]
+    before = await checker.count(globex["tenant"])
+    ghost, aid = uuid.uuid4(), uuid.uuid4()
+    async with tenant_session(sessions, globex["tenant"]) as s:
+        await s.execute(text("INSERT INTO assistants (id, tenant_id, slug, name, definition) "
+                             "VALUES (:a, :t, 'yetim-koruma', 'Yetim koruma', "
+                             "jsonb_build_object('guard_profile', CAST(:g AS text)))"),
+                        {"a": aid, "t": globex["tenant"], "g": str(ghost)})
+    counts = await checker.count(globex["tenant"])
+    assert counts["assistants.guard_profile"] == before["assistants.guard_profile"] + 1
+    async with tenant_session(sessions, globex["tenant"]) as s:          # kendiliğinden silinmedi
+        assert (await s.execute(text("SELECT count(*) FROM assistants WHERE id = :a"), {"a": aid})).scalar() == 1
+        await s.execute(text("DELETE FROM assistants WHERE id = :a"), {"a": aid})
+    assert await checker.count(globex["tenant"]) == before

@@ -3,6 +3,7 @@
 portal şemalarıyla aynı."""
 from datetime import datetime
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 import yaml
 from pydantic import Field, StrictFloat, StrictInt
@@ -47,6 +48,10 @@ class DefinitionIO(OutModel):
     # boş alan gönderilmez (model kendi önerisiyle çalışır); bilinmeyen ad, bool ve dize burada 422, modelin şeması ve
     # aralığı studio'da (422 `sampling.<ad>`)
     sampling: dict[SamplingName, StrictFloat | StrictInt] | None = None
+    # Koruma (KS): profil kimliği (boş → kurum varsayılanı) ve anlamsal denetim (boş → açık; K1). Kurumun profili
+    # yoksa 404 `guard_profile_not_found`; taban anlamsal kategori zorluyorken `false` 409 `guard_semantic_required`
+    guard_profile: UUID | None = None
+    semantic_guard: bool | None = None
 
 
 class VoiceChannelIO(OutModel):

@@ -32,6 +32,8 @@ def parse_template(raw: dict[str, Any], *, max_tools: int, known_skills: frozens
         raise AppError("template_invalid", 422, f"context_keep_pct: {low}–{high} arası tamsayı")
     if "sampling" in raw:           # gelişmiş model ayarı modele bağlı, kurumun asistanında (MAY)
         raise AppError("template_invalid", 422, "sampling şablonda taşınmaz (asistanın Gelişmiş bölümünde ayarlanır)")
+    if raw.get("guard_profile") is not None or raw.get("semantic_guard") is not None:     # KS: kurumun seçimi
+        raise AppError("template_invalid", 422, "guard_profile / semantic_guard şablonda taşınmaz (asistanda seçilir)")
     try:
         definition = Definition.from_dict(raw).validated(max_tools, known_skills)
     except AppError as exc:

@@ -20,3 +20,20 @@ class PgGuardProfileRefs:
              WHERE a.tenant_id = :t
                AND (a.definition->>'guard_profile' = :p OR v.definition->>'guard_profile' = :p)"""),
             {"t": self._t, "p": str(profile_id)})).scalar_one()
+
+    async def profile_ids(self) -> set[UUID]:
+        rows = await self._s.execute(text("""
+            SELECT a.definition->>'guard_profile' FROM assistants a
+             WHERE a.tenant_id = :t AND a.definition ? 'guard_profile'
+            UNION
+            SELECT v.definition->>'guard_profile' FROM assistants a
+              JOIN assistant_versions v ON v.tenant_id = a.tenant_id AND v.assistant_id = a.id
+                                       AND v.version = a.published_version
+             WHERE a.tenant_id = :t AND v.definition ? 'guard_profile'"""), {"t": self._t})
+        out: set[UUID] = set()
+        for (raw,) in rows:
+            try:
+                out.add(UUID(str(raw)))
+            except ValueError:
+                continue                    # biçimsiz değer kayıt yolunda reddedilir; sayılmaz
+        return out

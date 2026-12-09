@@ -13,6 +13,7 @@ from hisar_core.limits import Limit
 from hisar_core.resource_access import Grants
 from modules.connections.contract import McpLookup
 from modules.evaluation.contract import EvalRecords
+from modules.guard.contract import GuardProfiles
 from modules.knowledge.contract import CollectionLookup
 from modules.platform.contract import Approvals, AuditLog, Members
 from modules.studio.contract import (
@@ -213,7 +214,8 @@ class StudioUnit(Protocol):
     """Kiracı bağlamlı tek transaction: studio tabloları + denetim / onay / iş kuyruğu / olaylar (platform) + kısıtlar.
     Bileşimin kiracı işlemi sağlar (M6 K3: aynı transaction, modül yalnızca bunu görür). Diğer modüllerin verisi
     sahiplerinin dar okuma sözleşmeleriyle: `collections` (knowledge), `mcp` (connections), `evals` (evaluation),
-    `users` (platform), `voices` (voice: kurum seslerinin kullanır grupları)."""
+    `users` (platform), `voices` (voice: kurum seslerinin kullanır grupları), `guard_reader` (guard: asistanın koruma
+    profili ve tabanın anlamsal zorunluluğu, KS)."""
     @property
     def assistants(self) -> AssistantRepository: ...
     @property
@@ -248,6 +250,8 @@ class StudioUnit(Protocol):
     def workload(self) -> AssistantWorkload: ...
     @property
     def voices(self) -> VoiceAccess: ...
+    @property
+    def guard_reader(self) -> GuardProfiles: ...
 
     async def effective_limits(self) -> Mapping[Limit, int]: ...
 

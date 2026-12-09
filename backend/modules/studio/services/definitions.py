@@ -33,7 +33,7 @@ from modules.studio.domain.assistant import clean_description, clean_name, found
 from modules.studio.domain.template_rules import parse_template
 from modules.studio.domain.template_update import apply_template
 from modules.studio.ports import StudioScope, StudioUnit
-from modules.studio.services.checks import check_auto_tools, check_delegates, require_collections
+from modules.studio.services.checks import check_auto_tools, check_delegates, check_guard, require_collections
 from modules.studio.services.skills import available_skills
 
 log = logging.getLogger("hisar.studio")
@@ -218,6 +218,7 @@ class AssistantDefinitionsService:
                               apply_template(assistant.definition, template.definition, frozenset(self._skills)))
 
     async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition) -> Definition:
+        await check_guard(uow, actor.tenant_id, definition)
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                     frozenset(await available_skills(uow, self._skills)),

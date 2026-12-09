@@ -22,6 +22,7 @@ from modules.evaluation.ports import EvalStore
 from modules.guard.adapters.pg_activity import PgActivityRepository
 from modules.guard.adapters.pg_floors import PgFloorRepository
 from modules.guard.adapters.pg_profiles import PgProfileRepository
+from modules.guard.adapters.pg_reader import PgGuardProfiles
 from modules.guard.adapters.pg_tables import PgGuardTables
 from modules.guard.contract import GuardTablesFor
 from modules.harness.adapters.pg_tables import PgHarnessTables
@@ -154,6 +155,11 @@ class PgTenantUnitOfWork:
     @property
     def guard_activity(self) -> PgActivityRepository:
         return self._guard_tables().activity
+
+    @property
+    def guard_reader(self) -> PgGuardProfiles:
+        """guard'ın dar okuması (studio asistan kaydı, KS adım 12): aynı işlemde."""
+        return self._guard_tables().reader
 
     @property
     def evals(self) -> EvalStore:

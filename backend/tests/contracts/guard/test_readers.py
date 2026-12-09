@@ -4,7 +4,7 @@ Kullanıcı tarafı:
 - `GuardProfiles` (studio, adım 12): profil bu kurumda var mı (başka kurumunki yok), tabanın zorladığı anlamsal
   kategoriler;
 - studio `GuardProfileReferences` (guard profil silme, aynı işlem): taslak ya da yayındaki tanımı profili kullanan
-  asistan sayısı, yalnızca bu kurumda;
+  asistan sayısı ve geçen profil kimlikleri (sallanan bağ sayımı), yalnızca bu kurumda;
 - `TenantMasking` (conversations, platform görev e-postası, voice; adım 17–18): varsayılan profil ∪ taban, paketteki
   bütün varlıklar ve özel kurallar MASKE kipinde, metin kırpılır; kuralı olmayan kurumda yalnızca paket.
 """
@@ -73,3 +73,6 @@ async def test_studio_guard_profile_references_count_draft_and_published(guard):
         refs: GuardProfileReferences = uow.guard_references
         assert await refs.count(made.id) == 2
         assert await refs.count(uuid4()) == 0
+        assert await refs.profile_ids() == {made.id}          # sallanan bağ sayımı (adım 12)
+    async with guard.scope(uuid4()) as uow:
+        assert await uow.guard_references.profile_ids() == set()

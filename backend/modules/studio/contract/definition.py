@@ -201,6 +201,9 @@ class Definition:
     context_keep_pct: int | None = None
     # Gelişmiş model ayarları (MAY): ad → değer, rolün modelinin şemasından (models.toml); boşken sözlükte yok
     sampling: Mapping[str, float] = field(default_factory=dict[str, float], hash=False)   # tanım hash'lenebilir kalır
+    # Koruma (KS): profil kimliği (None → kurum varsayılanı) ve anlamsal denetim (K1); varsayılanda sözlükte yok
+    guard_profile: str | None = None
+    semantic_guard: bool = True
 
     def to_dict(self) -> dict[str, Any]:
         d = {**asdict(self), "tools": list(self.tools), "skills": list(self.skills), "mcp": list(self.mcp),
@@ -226,6 +229,10 @@ class Definition:
             d.pop("context_keep_pct")
         if not self.sampling:
             d.pop("sampling")
+        if self.guard_profile is None:
+            d.pop("guard_profile")
+        if self.semantic_guard:
+            d.pop("semantic_guard")
         return d
 
     @classmethod
@@ -249,7 +256,9 @@ class Definition:
                    voice=VoiceChannel.from_dict(d["voice"]) if isinstance(d.get("voice"), dict) else None,
                    retrieval_mode=_retrieval_mode(d.get("retrieval_mode")),
                    outcome=OutcomeSchema.from_dict(d["outcome"]) if is_object(d.get("outcome")) else None,
-                   context_keep_pct=_keep_pct(d.get("context_keep_pct")), sampling=_sampling(d.get("sampling")))
+                   context_keep_pct=_keep_pct(d.get("context_keep_pct")), sampling=_sampling(d.get("sampling")),
+                   guard_profile=str(d["guard_profile"]) if d.get("guard_profile") else None,
+                   semantic_guard=d.get("semantic_guard") is not False)
 
     def validated(self, max_tools: int, known_skills: frozenset[str] | set[str] | None = None,
                   known_mcp: frozenset[str] | set[str] | None = None, max_mcp: int = MAX_MCP,
@@ -275,7 +284,8 @@ class Definition:
                           assistant_memory=bool(self.assistant_memory),
                           voice=self.voice.validated() if self.voice else None,
                           retrieval_mode=self._retrieval(tools), outcome=self._outcome(),
-                          context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params))
+                          context_keep_pct=self._keep_pct(), sampling=self._sampling(sampling_params),
+                          guard_profile=self.guard_profile, semantic_guard=bool(self.semantic_guard))
 
     def _keep_pct(self) -> int | None:
         """Özetten sonra kalan kısım: boş (kurum ayarı) ya da kurum ayarının aralığında tamsayı; dışı → 422."""

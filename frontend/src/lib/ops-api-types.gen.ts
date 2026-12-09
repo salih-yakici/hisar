@@ -907,6 +907,8 @@ export interface components {
             context_keep_pct?: number | null;
             /** Delegates */
             delegates?: components["schemas"]["DelegateIO"][];
+            /** Guard Profile */
+            guard_profile?: string | null;
             /**
              * Max Tool Calls
              * @default 8
@@ -944,6 +946,8 @@ export interface components {
             sampling?: {
                 [key: string]: number;
             } | null;
+            /** Semantic Guard */
+            semantic_guard?: boolean | null;
             /** Skills */
             skills?: string[];
             /**
