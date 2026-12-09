@@ -92,3 +92,16 @@ Etkinlik, Asistan › Davranış › Koruma profili, Operatör › Koruma modeli
     maskelenir" ile çelişki → ADR-102 madde 2 (C), plan sürüm 4. Soru: araç argümanında maskelenecek veri
     yakalanırsa ne olsun? KARAR (TL, aynen): "Engelle (Önerilen)" — akışsız cevaptaki araç argümanında uygulanan MASKE
     kuralı eşleşirse cevap engellenir; istekteki geçmiş mesaj argümanları `structured_messages` ile maskelenir.
+
+## Adım 7: akışlı araç argümanı (2026-12-09)
+
+14. **Akışlı araç argümanı.** Bulgu (platform-engineer, LiteLLM 1.103.4 denemesi, scratchpad/ks7b-exp): akışlı
+    cevapta araç argümanı (`tool_only` parçası) engel kararından önce ham hâliyle istemciye gidiyor; düz model
+    passthrough'ta (`ChatService._passthrough`) müşteri istemcisi argümanı alıyor, akış sonra `Content blocked` ile
+    kesiliyor; harness yolunda araç çalışmıyor. Bugünkü içerik filtresi akışta argümanı hiç denetlemiyor. Planın durma
+    koşulu (risk 9) tuttu. Soru: sınırlama olarak kabul mü, bekletme mi? KARAR (TL, aynen): "Bunu anlamadım, bu bilgiyi
+    maskeleyip geçecek akış ve servis durmaması lazım".
+    Yönetici yorumu: araç argümanındaki maskelenecek veri maskelenir ve akış / görüşme sürer (engel yok); bu, madde
+    13'teki "Engelle" kararının yerine geçer (akışlı ve akışsız). LiteLLM Generic Guardrail API cevaptaki araç
+    argümanını maskeleyemediği için maske agent-service'te guard kural motoruyla yapılır → ADR-102 madde 2 (C), plan
+    sürüm 5 ve denetmen. TL'ye sade açıklama ve teslimde rapor.
