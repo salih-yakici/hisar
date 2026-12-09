@@ -1,17 +1,21 @@
 """Görüşme sonucu belgesi ve maskesi (ADR-100, GS adım 2d): değerler studio sözleşmesinin kuralıyla denetlenir, yalnızca
-geçerli metin değeri maskelenir, durumu `ok` olmayan alanın turu boş; kayıt koşulu tutmazsa belge yok. Maske kurumun
-koruma ayarıyla (yoksa paketin varsayılanı) ve KVKK desen paketiyle; paketi yalnızca voice-worker yükler."""
+geçerli metin değeri maskelenir, durumu `ok` olmayan alanın turu boş; kayıt koşulu tutmazsa belge yok. Maske guard
+`TenantMasking`'ten (KS adım 18: varsayılan profil ∪ taban, KVKK desen paketi); paketi ve guard'ın Postgres uygulamasını
+yalnızca voice-worker yükler."""
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from apps.voice_service.config import get_voice_settings
 from apps.voice_service.dependencies import GuardrailTextMasker
 from modules.guard.adapters.pack import load_pack
+from modules.guard.ports import ProfileRecord
+from modules.platform.adapters.guardrail_storage_masker import mask_for_storage
 from modules.platform.contract import GuardrailSettings
 from modules.studio.contract import FieldType, OutcomeField, OutcomeSchema, RecordWhen, ValueContext
 from modules.voice.domain.call_outcome import build_outcome
-from tests.contracts.platform.fakes import FakeTenantGuardrailSettings
+from tests.contracts.guard.fakes import FakeTenantMasking, GuardStore
+from tests.modules.guard.support import migrated_policy
 
 SCHEMA = OutcomeSchema(True, "memnuniyet", (
     OutcomeField("onay", FieldType.CHOICE, "Katıldı mı", {"values": ["evet", "hayir"]}),
@@ -46,17 +50,42 @@ def test_missing_values_are_unanswered_and_unmet_condition_writes_nothing():
     assert build_outcome(SCHEMA, {}, CTX, _mask) is None
 
 
-async def test_masker_uses_tenant_settings_or_pack_defaults():
+CUSTOM = [{"kind": "keyword", "label": "Gizli proje", "value": "Proje Kartal", "action": "BLOCK"},
+          {"kind": "pattern", "label": "Proje kodu", "value": "PRJ-####", "action": "MASK"}]
+TEXTS = ["Beni 0532 123 45 67 numarasından arayın", "Proje Kartal için PRJ-1234; TCKN 10000000146.", "Merhaba"]
+
+
+def _store(tenant: uuid.UUID, settings: dict) -> GuardStore:
+    """Göç 0115'in taşıdığı varsayılan profil (eski `tenant_guardrails` satırından)."""
+    profile = ProfileRecord(uuid.uuid4(), "Varsayılan", True, migrated_policy(settings), datetime.now(UTC),
+                            datetime.now(UTC), None)
+    return GuardStore(profiles={profile.id: (tenant, profile)})
+
+
+async def test_masker_comes_from_guard_tenant_masking_and_is_cut_to_limit():
     pack = load_pack(get_voice_settings().guardrail_pack_file)
     acme, globex = uuid.uuid4(), uuid.uuid4()
-    custom = GuardrailSettings.defaults(pack)
-    settings = FakeTenantGuardrailSettings({acme: custom})
-    masker = GuardrailTextMasker(pack, settings)
-    for tenant in (acme, globex):                                     # kayıtlı ayar ve paket varsayılanı
+    masker = GuardrailTextMasker(FakeTenantMasking(_store(acme, GuardrailSettings.defaults(pack).to_dict()), pack))
+    for tenant in (acme, globex):                                     # varsayılan profil ve kuralsız kurum
         mask = await masker.for_tenant(tenant)
         masked = mask("Beni 0532 123 45 67 numarasından arayın", 200)
         assert "0532 123 45 67" not in masked and masked.startswith("Beni ")
         assert len(mask("x" * 500, 50)) <= 50
+
+
+async def test_guard_masker_matches_previous_platform_mask_for_same_rules():
+    """Eşdeğerlik (KS kabul ölçütü): aynı kurala aynı maske — eski platform ayarı (kapalı varlık, ENGEL kipli özel
+    kural dahil) ile göçün taşıdığı varsayılan profilin guard maskesi aynı metni verir."""
+    pack = load_pack(get_voice_settings().guardrail_pack_file)
+    tenant = uuid.uuid4()
+    entities = {e.slug: {"enabled": i % 2 == 0, "action": "BLOCK" if i % 3 else "MASK"}
+                for i, e in enumerate(pack.entities)}
+    for raw in (GuardrailSettings.defaults(pack).to_dict(), {"enabled": False, "entities": entities, "custom": CUSTOM}):
+        old = GuardrailSettings.from_dict(raw)
+        mask = await GuardrailTextMasker(FakeTenantMasking(_store(tenant, raw), pack)).for_tenant(tenant)
+        for text in TEXTS:
+            for limit in (1000, 12):
+                assert mask(text, limit) == mask_for_storage(old, pack, text, limit)
 
 
 def test_guardrail_pack_is_loaded_only_by_the_worker():
@@ -64,7 +93,7 @@ def test_guardrail_pack_is_loaded_only_by_the_worker():
     main = (BACKEND / "apps/voice_service/main.py").read_text(encoding="utf-8")
     worker = (BACKEND / "apps/voice_service/worker.py").read_text(encoding="utf-8")
     assert "build_call_analysis" not in main and "guardrail_pack" not in main
-    assert "build_call_analysis(settings, sessions)" in worker
+    assert "build_call_analysis(settings, sessions, StorageMasker)" in worker
 
 
 # --- CSV (GS adım 5a): ürünün tek CSV biçimi (`frontend/src/lib/csv.ts`) ---

@@ -15,7 +15,7 @@ from hisar_core.jobs import JobEvents, Subscription
 from hisar_core.objectstore import S3Bucket, S3Config
 from hisar_core.processes import WEBHOOK_APP
 from modules.guard.adapters.pack import load_pack
-from modules.guard.contract import Pack
+from modules.guard.contract import Masker, Pack, TenantMasking
 from modules.harness.contract import ON_CALL_OUTCOME, WEBHOOK_QUEUE
 from modules.harness.contract import WORKFLOW_CLASSES as HARNESS_WORKFLOWS
 from modules.inference.adapters.litellm_audio import LiteLLMAudio
@@ -23,12 +23,10 @@ from modules.inference.adapters.omni_speakers import speaker_registry
 from modules.inference.adapters.omni_stream import speech_streamer
 from modules.inference.adapters.toml_catalog import catalog
 from modules.knowledge.contract import WORKFLOW_CLASSES as KNOWLEDGE_WORKFLOWS
-from modules.platform.adapters.guardrail_storage_masker import mask_for_storage
 from modules.platform.adapters.pg_audit import PgAuditLog
-from modules.platform.adapters.pg_tenant_guardrail_settings import PgTenantGuardrailSettings
 from modules.platform.adapters.pg_tenant_timezones import PgTenantTimezones
 from modules.platform.contract import WORKFLOW_CLASSES as PLATFORM_WORKFLOWS
-from modules.platform.contract import GuardrailSettings, TenantGuardrailSettings, TenantLimits
+from modules.platform.contract import TenantLimits
 from modules.voice.adapters.engines import build_engines
 from modules.voice.adapters.http_watermark import HttpWatermarker
 from modules.voice.adapters.pg_batches import PgBatchStore
@@ -59,22 +57,22 @@ Closer = Callable[[], Awaitable[None]]       # süreç kapanışında çağrıl�
 
 
 class GuardrailTextMasker:
-    """voice `TextMasker`'ı (ADR-100): kurumun koruma ayarı (platform sözleşmesi) + KVKK desen paketi; kurum ayar
-    yapmamışsa paketin varsayılanı."""
+    """voice `TextMasker`'ı (ADR-100, KS): guard `TenantMasking` — kurumun varsayılan koruma profili ∪ tabanı, KVKK
+    desen paketindeki bütün varlıklar MASKE kipinde (süreç içi kural motoru; Koruma Servisi'ne bağlı değil)."""
 
-    def __init__(self, pack: Pack, settings: TenantGuardrailSettings) -> None:
-        self._pack, self._settings = pack, settings
+    def __init__(self, masking: TenantMasking) -> None:
+        self._masking = masking
 
-    async def for_tenant(self, tenant_id: UUID) -> Callable[[str, int], str]:
-        stored = await self._settings.settings(tenant_id)
-        active = stored if stored is not None else GuardrailSettings.defaults(self._pack)
-        return lambda text, limit: mask_for_storage(active, self._pack, text, limit)
+    async def for_tenant(self, tenant_id: UUID) -> Masker:
+        return await self._masking.masker(tenant_id)
 
 
-def build_call_analysis(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession]) -> tuple[
+def build_call_analysis(settings: VoiceSettings, sessions: async_sessionmaker[AsyncSession],
+                        masking: Callable[[async_sessionmaker[AsyncSession], Pack], TenantMasking]) -> tuple[
         PgCallLog, PgTenantTimezones, GuardrailTextMasker, Closer]:
     """voice-worker'ın görüşme analizi bağımlılıkları (ADR-100): olay yayınlayan kayıt, kurum saat dilimi, maske.
-    Desen paketi yoksa açılmaz (sonuç maskesiz yazılmaz)."""
+    Desen paketi yoksa açılmaz (sonuç maskesiz yazılmaz). `masking` guard'ın Postgres uygulamasını yalnızca
+    voice-worker verir (`StorageMasker`): guard tablolarının okuma yetkisi voice-service'e geçmez (db-roles)."""
     pack = load_pack(settings.guardrail_pack_file)
     client = durable.make_client(instances=WORKFLOW_CLASSES)
 
@@ -82,8 +80,7 @@ def build_call_analysis(settings: VoiceSettings, sessions: async_sessionmaker[As
         client.destroy()
 
     log = PgCallLog(sessions, events=lambda s: JobEvents(DbosJobs(s, client), CALL_EVENT_SUBSCRIPTIONS))
-    masker = GuardrailTextMasker(pack, PgTenantGuardrailSettings(sessions))
-    return log, PgTenantTimezones(sessions), masker, close_client
+    return log, PgTenantTimezones(sessions), GuardrailTextMasker(masking(sessions, pack)), close_client
 
 
 def voice_crypto(settings: VoiceSettings) -> Crypto | None:
