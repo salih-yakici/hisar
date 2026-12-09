@@ -1,0 +1,28 @@
+# Yönetici kararı — KS adım 13, 13a, 13b: uygulama ayrıntıları
+
+Tarih: 2026-12-09 · Plan: docs/planlar/KS.md @ 10d104cec2acf615885e323f41018055910fe98f · Tasarım kaydı:
+docs/denetim/2026-12-09-ks-tasarim-6.md (UYGUN)
+
+Tür: ADR-102 madde 2 (A); ajan commit'ten önce durdu.
+
+1. **Plan dosya listesi dışı, tasarım içi (agent-engineer'ın yolu) kabul:** `modules/harness/domain/caller.py`
+   (`GuardSelection`, `CallerKey.guard`; port imzası değişmeden belirteç adaptöre ulaşır), `domain/assistant.py`
+   (adım 12 alanlarının harness tanımına geçişi), `apps/agent_service/{dependencies,main,runs_worker,config}.py`
+   (süreç başına belirteç ve `HttpGuardRules`, `guard_service_url`, `guard_service_token`, `guard_rules_timeout_s`),
+   `services/{agent_runner,engine}.py` (`guard_rules` geçişi), yeni `domain/guard_args.py` (13b adaptörü de kullanır).
+   `gateway_model.py` ve `run_layers.py` değişmedi; katman `run_graph`'a eklendi.
+2. **Kurallar ilk araç çağrısında alınır** (plan "koşu başında"): araçsız koşu ve metin akışı hiç beklemez. Davranış
+   aynı, gecikme daha iyi. Kabul.
+3. **Araç argümanı çıktı tarafında değerlendirilir** (`scan_output` kapalı profilde maske yok): geçidin cevaptaki
+   argümana uygulamasıyla ve TL'nin madde 13–14 sorusunun çerçevesiyle ("çıktı taraması açık kurumlarda") tutarlı.
+   Kabul; teslim raporunda TL'ye bir satırla bildirilir.
+4. **Yapılandırma eksikse sessiz maskesizlik olmaz:** sunucu ortamında (yerel / test dışı) `guard_service_url` ya da
+   `guard_service_token` yoksa agent-service ve runs-worker açılmaz (guard-service emsali); yerel / testte katman
+   kurulmaz ve açılışta bir kez uyarı yazılır. Kasa imzalayamazsa (`CryptoError`) çağrı belirteçsiz sürer + uyarı (K3).
+5. **13b tasarımı kabul:** `ModelGateway.open_stream(caller, body, *, tool_args=None)` port parametresi
+   (`modules/harness/ports/core.py`); `ChatService` istekte `tools` varsa `GuardRules`'tan (kurum varsayılanı)
+   anlık görüntü verir; akışsız maske `ChatService`'te; ENGEL'de `block_error`; `ChatService` kurucusuna `guard_rules`.
+   Yama kapsamı (izin kaydı) `ChatService._passthrough` ve `adapters/litellm.py` akış aktarımıdır; port parametresi
+   bu kapsamın taşıyıcısıdır, başka yol bu izne dayanamaz.
+6. **Devops ek commit'i:** agent-service ve runs-worker `GUARD_SERVICE_URL`, `GUARD_SERVICE_TOKEN`
+   (`${GUARD_TOKEN_AGENT}` / `${GUARD_TOKEN_RUNS}`), isteğe bağlı `GUARD_RULES_TIMEOUT_S`.
