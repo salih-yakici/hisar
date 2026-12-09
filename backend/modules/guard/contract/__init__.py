@@ -31,6 +31,7 @@ from modules.guard.contract.rules import (  # koruma kurallarının saf ilkeleri
     evaluate_rules,
     iban_valid,
     pattern_name,
+    rule_spans,
     tckn_valid,
     template_regex,
 )
@@ -116,6 +117,7 @@ __all__ = [
     "evaluate_rules",
     "iban_valid",
     "pattern_name",
+    "rule_spans",
     "tckn_valid",
     "template_regex",
 ]

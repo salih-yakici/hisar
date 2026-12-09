@@ -237,3 +237,14 @@ def evaluate_rules(rules: RuleSet, pack: Pack, text: str, side: str) -> RuleResu
         text = stage.apply(text, hits)
         findings.append(hit)
     return RuleResult(text, None, tuple(findings))
+
+
+def rule_spans(rules: RuleSet, pack: Pack, text: str) -> tuple[tuple[int, int], ...]:
+    """Kuralların metinde eşleştiği aralıklar, sıralı (akışta kesim noktası bir eşleşmeyi bölmesin; KS inceleme)."""
+    spans: list[tuple[int, int]] = []
+    for stage in _stages(rules, pack):
+        for m in stage.regex.finditer(text):
+            value = m.group(1) if stage.regex.groups == 1 else m.group(0)
+            if stage.checksum is None or CHECKS[stage.checksum](value):
+                spans.append(m.span())
+    return tuple(sorted(spans))

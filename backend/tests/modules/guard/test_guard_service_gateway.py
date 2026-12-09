@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from modules.guard.contract import Category, Mode, RuleAction, Rules
 from modules.guard.domain.engine import Judgement
+from modules.guard.domain.segments import extends
 from modules.guard.services.floor import FloorService
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import FakeJudge, fake_scope
@@ -132,6 +133,22 @@ async def test_response_tool_arguments_only_blocked():
                                           call_id="call-3"))
     assert watched.json()["action"] == "NONE"
     assert w.counted() == [("output", "custom", "GIZLI", "blocked"), ("output", "custom", "GIZLI", "would_block")]
+
+
+async def test_long_unpunctuated_stream_never_sends_half_an_entity():
+    """KS inceleme madde 7: 400 karakterlik zorunlu kesim yarım TCKN'yi göndermez; sonraki turda tamamlanan TCKN'nin
+    maskeli metni gönderilmiş öneki uzatır (LiteLLM `stream_transform_underflow` yok), maske tam."""
+    w = world()
+    await w.profile(Mode.ENFORCE, default=True)
+    head = "kelime " * 56                                                            # 392 karakter, noktalamasız
+    r1 = (await _post(w, litellm_body("response", [head + TCKN[:10]]))).json()
+    text1 = (r1.get("texts") or [head + TCKN[:10]])[0]
+    sent = text1[:len(text1) - r1["stream_holdback_chars"][0]]
+    assert sent == head and TCKN[:10] not in sent                                   # yarım sayı bekletildi
+    r2 = (await _post(w, litellm_body("response", [head + TCKN + " devam " + "son " * 100]))).json()
+    text2 = r2["texts"][0]
+    assert extends(sent, text2) and text2.startswith(head + "[TCKN_REDACTED]") and TCKN not in text2
+    assert extends(sent, text2[:len(text2) - r2["stream_holdback_chars"][0]])
 
 
 async def test_stream_rounds_hold_back_mask_block_and_count_once():

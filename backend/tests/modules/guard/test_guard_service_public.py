@@ -149,6 +149,8 @@ async def test_rate_limit_429_counts_each_text_per_tenant():
     assert r.status_code == 429 and r.json()["error"]["code"] == "rate_limited"
     other = await _post(w, "/v1/guard/check", {"input": "a"}, {"Authorization": "Bearer sk-globex"})
     assert other.status_code == 200
+    limiter = w.services.api._limiter
+    assert limiter.calls == 3 and sorted(limiter.counts.values()) == [1, 3]   # istek başına tek artırım (INCRBY n)
 
 
 async def test_moderations_openai_shape_and_mapping():

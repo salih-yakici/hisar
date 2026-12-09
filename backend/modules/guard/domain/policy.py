@@ -162,9 +162,14 @@ def _clean_topic(t: Topic) -> Topic:
     return replace(t, label=label, description=description)
 
 
-def validated_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int, *, fill_pack: bool = True) -> Rules:
-    """Kaydedilecek kurallar: bilinmeyen varlık reddedilir, özel kural bugünkü sözdizimiyle (`clean_rule`), kısıtlar
-    profil (ve taban) başına. `fill_pack`: profilde paketin bütün varlıkları görünür; tabanda yalnız işaretliler."""
+def validated_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int) -> Rules:
+    """Profilin kaydedilecek kuralları: paketin bütün varlıkları görünür (eksik varlık varsayılanıyla)."""
+    return with_pack(validated_floor_rules(rules, pack, max_rules, max_topics), pack)
+
+
+def validated_floor_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int) -> Rules:
+    """Tabanın kaydedilecek kuralları (profil de bunlardan geçer): bilinmeyen varlık reddedilir, özel kural bugünkü
+    sözdizimiyle (`clean_rule`), kısıtlar profil ve taban başına; tabanda yalnız işaretli varlıklar kalır."""
     unknown = set(rules.entities) - {e.slug for e in pack.entities}
     if unknown:
         raise AppError("validation_error", 422, f"Bilinmeyen desen: {', '.join(sorted(unknown))}")
@@ -180,7 +185,7 @@ def validated_rules(rules: Rules, pack: Pack, max_rules: int, max_topics: int, *
     topics = tuple(_clean_topic(t) for t in rules.topics)
     if len({t.id for t in topics}) != len(topics):
         raise AppError("validation_error", 422, "Aynı konu kimliği iki kez eklenmiş")
-    return replace(with_pack(rules, pack) if fill_pack else rules, custom=custom, topics=topics)
+    return replace(rules, custom=custom, topics=topics)
 
 
 def validated_policy(policy: Policy, pack: Pack, max_rules: int, max_topics: int) -> Policy:

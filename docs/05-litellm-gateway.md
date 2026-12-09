@@ -147,9 +147,12 @@ koruyucu (`hisar-koruma`: istek ve cevap, kural katmanı + çıktı anlamı; `hi
 5. **Karar:** maske → `GUARDRAIL_INTERVENED` + `texts`; işaret yalnızca sayılır; izle kipinde yalnızca taban uygulanır,
    gerisi "uygulansaydı" sayılır.
 6. **Akış (`incremental_diff`):** her turda birikmiş metin gelir; son tamamlanmış cümleye kadarı denetlenir, kalan kuyruk
-   `stream_holdback_chars` olarak döner (dönen, maskelenmiş metin üzerinden; LiteLLM bekletmeyi ona uygular). Yargılanmış
-   önek uzunluğu, önekin özeti ve sayılmış bulgular Redis'te: `guard:stream:<kurum>:<anahtar özeti>:<litellm_call_id>`,
-   10 dk; metin yok. Çağrı kimliğini istemci belirleyebildiği için (`x-litellm-call-id`) anahtar kurum ve anahtar
+   `stream_holdback_chars` olarak döner (dönen, maskelenmiş metin üzerinden; LiteLLM bekletmeyi ona uygular).
+   Noktalamasız kuyruk 400 karakteri (`SEGMENT_MAX_CHARS`) aşınca pencerenin son boşluğunda kesilir; kural eşleşmesi ya
+   da maske etiketi kesimi aşıyorsa kesim eşleşmenin başına çekilir — yarım varlık gönderilmez (tamamlandığında maskesi
+   gönderilmiş öneki değiştiremezdi). Yargılanmış önek uzunluğu ve önekin özeti Redis'te:
+   `guard:stream:<kurum>:<anahtar özeti>:<litellm_call_id>`, sayılmış bulgular aynı anahtarın `:seen` kümesinde
+   (`SADD`, atomik); 10 dk; metin yok. Çağrı kimliğini istemci belirleyebildiği için (`x-litellm-call-id`) anahtar kurum ve anahtar
    özetiyle kapsanır (LiteLLM `_scoped_store_key` emsali); gelen metin yargılanmış önekle başlamıyorsa durum sıfırlanır
    ve metin yeniden yargılanır. Sayım çağrı ve taraf başına bir kez; girdide yalnızca son iletinin bulguları.
 7. **Sayım ve log:** Etkinlik'e yalnızca işaret, engel, "uygulansaydı" ve "denetlenmedi" (gün kurumun saat diliminde).

@@ -13,6 +13,7 @@ from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.job_token import Claim
 from modules.guard.adapters.http_transport import HttpGuardTransport
 from modules.guard.contract import GuardServiceUnavailableError, RuleSnapshot
+from modules.guard.domain.expiring import ExpiringCache
 from modules.guard.domain.wire import snapshot_from_json
 
 RULES_CACHE_S = 10               # guard-service'in profil önbelleğiyle aynı (PROFILE_CACHE_S)
@@ -23,13 +24,12 @@ TokenFor = Callable[[UUID, Mapping[str, Claim]], Awaitable[str]]
 class HttpGuardRules:
     def __init__(self, transport: HttpGuardTransport, token_for: TokenFor,
                  clock: Callable[[], float] = time.monotonic) -> None:
-        self._t, self._token_for, self._clock = transport, token_for, clock
-        self._cache: dict[tuple[UUID, UUID | None, bool], tuple[RuleSnapshot, float]] = {}
+        self._t, self._token_for = transport, token_for
+        self._cache: ExpiringCache[tuple[UUID, UUID | None, bool], RuleSnapshot] = ExpiringCache(RULES_CACHE_S, clock)
 
     async def rules(self, tenant_id: UUID, profile_id: UUID | None, *, semantic: bool) -> RuleSnapshot:
-        key, now = (tenant_id, profile_id, semantic), self._clock()
-        cached = self._cache.get(key)
-        if cached and now - cached[1] < RULES_CACHE_S:
+        key = (tenant_id, profile_id, semantic)
+        if (cached := self._cache.get(key)) is not None:
             return cached[0]
         claims: dict[str, Claim] = {"semantic": semantic} | ({"profile": str(profile_id)} if profile_id else {})
         data = await self._t.request("GET", "/internal/rules",
@@ -38,5 +38,5 @@ class HttpGuardRules:
             snapshot = snapshot_from_json(data)
         except ValueError:
             raise GuardServiceUnavailableError("guard-service yanıtı okunamadı") from None
-        self._cache[key] = (snapshot, now)
+        self._cache.put(key, snapshot)
         return snapshot

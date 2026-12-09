@@ -160,7 +160,7 @@ class AssistantDefinitionsService:
         ids = clean_collection_ids(collection_ids)
         async with self._scope(actor.tenant_id) as uow:
             current = require_level(actor, await uow.assistants.get(assistant_id), Level.EDIT)
-            definition = await self._validated(uow, actor, definition)
+            definition = await self._validated(uow, actor, definition, current.definition)
             await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, current.slug)
             await require_collections(uow, ids)
@@ -188,7 +188,7 @@ class AssistantDefinitionsService:
             update = self._update_of(assistant, await self._templates(uow))
             if update.to_version != version:
                 raise AppError("template_update_stale", 409, "Şablonun daha yeni sürümü var; farkı yeniden aç")
-            definition = await self._validated(uow, actor, update.proposed)
+            definition = await self._validated(uow, actor, update.proposed, assistant.definition)
             await check_auto_tools(uow, definition)
             await check_delegates(uow, definition, assistant.slug)
             await uow.assistants.apply_template(assistant_id, version, definition)
@@ -217,8 +217,9 @@ class AssistantDefinitionsService:
         return TemplateUpdate(template.slug, template.name, assistant.template_version, version, assistant.definition,
                               apply_template(assistant.definition, template.definition, frozenset(self._skills)))
 
-    async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition) -> Definition:
-        await check_guard(uow, actor.tenant_id, definition)
+    async def _validated(self, uow: StudioUnit, actor: Principal, definition: Definition,
+                         previous: Definition | None = None) -> Definition:
+        await check_guard(uow, actor.tenant_id, definition, previous)
         limits = await uow.effective_limits()
         return definition.validated(limits[Limit.TOOLS_PER_ASSISTANT],
                                     frozenset(await available_skills(uow, self._skills)),

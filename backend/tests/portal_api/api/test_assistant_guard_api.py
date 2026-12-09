@@ -4,7 +4,7 @@ zorluyorken `semantic_guard: false` 409 `guard_semantic_required`; biçimsiz kim
 kapsamla (kurumun işleminde `guard_reader`)."""
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -58,9 +58,44 @@ async def test_guard_choice_round_trips_and_is_validated(client, idp, world, gua
     now = datetime.now(UTC)
     guard.floors[acme.id] = FloorRecord({"input": {"threat": "block"}}, now, None)
     body["definition"].update(guard_profile=mine, semantic_guard=False)
+    body["name"] = "Jira 2"                       # taban sonradan anlamsal istedi: koruma alanına dokunmayan düzenleme geçer
     r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
-    assert (r.status_code, r.json()["error"]["code"]) == (409, "guard_semantic_required")
-    assert r.json()["error"]["details"] == [{"field": "semantic_guard", "issue": "threat"}]
+    assert r.status_code == 200 and r.json()["definition"]["semantic_guard"] is False, r.text
     body["definition"]["semantic_guard"] = None                                # açık: taban sorun değil
     r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
     assert r.status_code == 200 and r.json()["definition"]["semantic_guard"] is True
+    body["definition"]["semantic_guard"] = False                               # yeniden kapatmak taban yüzünden 409
+    r = await client.put(f"/assistants/{assistant['id']}", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (409, "guard_semantic_required")
+    assert r.json()["error"]["details"] == [{"field": "semantic_guard", "issue": "threat"}]
+
+
+async def test_unchanged_guard_choice_survives_deleted_profile_and_later_floor(client, idp, world, guard):
+    """KS inceleme madde 9: kayıtlı seçim (silinmiş profil, sonradan anlamsal isteyen taban) ilgisiz düzenlemeyi ve
+    şablon güncellemesini kırmaz; değer aynen taşınır (yetim bağ çalışmada kurum varsayılanına düşer)."""
+    acme = await _setup(client, idp, world)
+    doc = {"slug": "satin-alma", "name": "Satın alma", "description": "Teklifler", "model": "strong",
+           "tools": ["search_documents"], "system_prompt": "Kısa cevap ver."}
+    at = datetime(2026, 10, 28, tzinfo=UTC)
+    world.catalog_templates[:] = [(doc, 1, at, None)]
+    r = await client.post("/assistants", json={"template_slug": "satin-alma", "name": "Satın alma",
+                                               "collection_ids": []}, headers=CSRF)
+    assert r.status_code == 201, r.text
+    a = r.json()
+    mine = _profile(guard, acme.id)
+    body = {"name": "Satın alma", "collection_ids": [],
+            "definition": {**a["definition"], "guard_profile": mine, "semantic_guard": False}}
+    assert (await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)).status_code == 200
+    del guard.profiles[UUID(mine)]                                             # profil sonradan silindi
+    guard.floors[acme.id] = FloorRecord({"input": {"threat": "block"}}, datetime.now(UTC), None)
+    body["name"] = "Satın alma 2"
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert r.status_code == 200, r.text
+    world.catalog_templates[:] = [({**doc, "system_prompt": "Tablo ver."}, 2, at, None)]
+    r = await client.post(f"/assistants/{a['id']}/template-update", json={"version": 2}, headers=CSRF)
+    assert r.status_code == 200, r.text
+    assert (r.json()["definition"]["guard_profile"], r.json()["definition"]["semantic_guard"]) == (mine, False)
+    assert r.json()["definition"]["system_prompt"] == "Tablo ver."
+    body["definition"]["guard_profile"] = _profile(guard, uuid4())             # yeni seçim yine denetlenir
+    r = await client.put(f"/assistants/{a['id']}", json=body, headers=CSRF)
+    assert (r.status_code, r.json()["error"]["code"]) == (404, "guard_profile_not_found")

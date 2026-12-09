@@ -7,6 +7,7 @@ sahte kapsamla ve Postgres kapsamıyla (bileşimin `GuardUnit`'i) aynı testten 
   kullanılmayan silinir. Varsayılan taşınır.
 - Taban yalnızca `platform.guardrails.floor` ile (yönetici 403); denetim kaydında kural değeri yok.
 """
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -17,7 +18,7 @@ from hisar_core.limits import Limit
 from modules.guard.contract import Category, CustomRule, EntityRule, Mode, Policy, RuleAction, Rules
 from modules.guard.domain.policy import DEFAULT_PROFILE_NAME
 from modules.guard.services.floor import FloorService
-from modules.guard.services.profiles import ProfilesService
+from modules.guard.services.profiles import ProfilesService, ensure_default
 from tests.contracts.conftest import DEFAULTS
 from tests.contracts.guard.fakes import fake_scope
 from tests.modules.guard.support import PACK
@@ -62,6 +63,22 @@ async def test_create_update_names_and_cross_tenant(guard):
     with pytest.raises(AppError) as e:
         await svc.create(guard.actor(role=Role.MEMBER), "Üye", POLICY, None)
     assert _code(e) == ("forbidden", 403)
+
+
+
+async def test_concurrent_first_reads_create_one_default(guard):
+    """Eşzamanlı ilk okuma (KS inceleme madde 8): ilk işlem varsayılanı kurup henüz bitirmemişken ikincisi de kurmaya
+    çalışır; ikinci bekler, yazmayı atlar ve kurulanı okur — tek varsayılan, hata yok."""
+    async def second():
+        async with guard.scope(guard.acme) as uow:
+            return await ensure_default(uow, PACK)
+
+    async with guard.scope(guard.acme) as uow:
+        made = await ensure_default(uow, PACK)
+        other = asyncio.create_task(second())
+        await asyncio.sleep(0.3)                               # ikinci işlem ilkinin kaydını bekliyor (Postgres)
+    assert (await other).id == made.id
+    assert [p.id for p in await ProfilesService(guard.scope, PACK).list(guard.actor())] == [made.id]
 
 
 async def test_in_use_profile_cannot_be_deleted_and_default_moves(guard):

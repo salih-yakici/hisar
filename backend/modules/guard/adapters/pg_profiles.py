@@ -75,6 +75,15 @@ class PgProfileRepository:
             raise
         return _record(row)
 
+    async def create_default(self, name: str, policy: JsonObject) -> ProfileRecord | None:
+        """İki tekil indeks de (`guard_profiles_default`, `guard_profiles_name`) çakışmada yazmayı atlatır; eşzamanlı
+        kurulumda ikinci işlem birincinin bitmesini bekler."""
+        row = (await self._s.execute(text(f"""
+            INSERT INTO guard_profiles (tenant_id, name, is_default, policy)
+            VALUES (:t, :n, true, CAST(:p AS jsonb)) ON CONFLICT DO NOTHING RETURNING {_COLS}"""),
+            {"t": self._t, "n": name, "p": json.dumps(policy, ensure_ascii=False)})).first()
+        return _record(row) if row else None
+
     async def update(self, profile_id: UUID, name: str, policy: JsonObject, actor: UUID | None) -> ProfileRecord | None:
         try:
             async with self._s.begin_nested():

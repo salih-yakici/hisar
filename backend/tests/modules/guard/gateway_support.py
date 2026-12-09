@@ -80,12 +80,19 @@ async def expired_token(tenant: UUID) -> str:
 class MemoryStreams:
     def __init__(self) -> None:
         self.states: dict[str, StreamState] = {}
+        self.seen: dict[str, set[tuple[str, str, str]]] = {}
 
     async def get(self, call_id: str) -> StreamState | None:
         return self.states.get(call_id)
 
     async def put(self, call_id: str, state: StreamState) -> None:
         self.states[call_id] = state
+
+    async def first_seen(self, call_id, keys):
+        seen = self.seen.setdefault(call_id, set())
+        fresh = frozenset(k for k in keys if k not in seen)
+        seen.update(fresh)
+        return fresh
 
 
 class MemoryLimiter:
@@ -94,8 +101,9 @@ class MemoryLimiter:
     def __init__(self) -> None:
         self.counts: dict[str, int] = {}
 
-    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
-        self.counts[bucket] = self.counts.get(bucket, 0) + 1
+    async def hit(self, bucket: str, limit: int, window_s: int, cost: int = 1) -> bool:
+        self.counts[bucket] = self.counts.get(bucket, 0) + cost
+        self.calls = getattr(self, "calls", 0) + 1
         return self.counts[bucket] <= limit
 
 

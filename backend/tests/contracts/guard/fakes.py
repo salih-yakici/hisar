@@ -72,6 +72,11 @@ class FakeProfiles:
         self._s.profiles[record.id] = (self._t, record)
         return record
 
+    async def create_default(self, name, policy):
+        if self._taken(name) or await self.get_default():
+            return None
+        return await self.create(name, policy, is_default=True, actor=None)
+
     async def update(self, profile_id, name, policy, actor):
         old = await self.get(profile_id)
         if old is None:

@@ -48,8 +48,8 @@ class _Unit:
         self.guard_reader = FakeGuardProfiles(store)
 
 
-async def _check(store: GuardStore, tenant, definition: Definition) -> None:
-    await check_guard(_Unit(store), tenant, definition)              # type: ignore[arg-type]
+async def _check(store: GuardStore, tenant, definition: Definition, previous: Definition | None = None) -> None:
+    await check_guard(_Unit(store), tenant, definition, previous)    # type: ignore[arg-type]
 
 
 async def test_profile_must_belong_to_the_tenant_and_floor_locks_semantic():
@@ -72,3 +72,20 @@ async def test_profile_must_belong_to_the_tenant_and_floor_locks_semantic():
     assert (e.value.code, e.value.status) == ("guard_semantic_required", 409)
     assert [d["issue"] for d in e.value.details] == ["hate", "threat"]
     await _check(store, globex, Definition.from_dict({**STORED, "semantic_guard": False}))   # öteki kurumun tabanı yok
+
+
+async def test_only_changed_guard_fields_are_checked_against_the_saved_draft():
+    """KS inceleme madde 9: silinmiş profil ve sonradan anlamsal isteyen taban, değişmeyen alanı reddetmez; değişen alan
+    (yeni profil, anlamsalın kapatılması) yine denetlenir."""
+    store, acme, now = GuardStore(), uuid4(), datetime.now(UTC)
+    store.floors[acme] = FloorRecord({"input": {"threat": "block"}}, now, None)
+    saved = Definition.from_dict({**STORED, "guard_profile": str(uuid4()), "semantic_guard": False})   # yetim, kapalı
+    await _check(store, acme, saved, saved)
+    with pytest.raises(AppError) as e:
+        await _check(store, acme, Definition.from_dict({**saved.to_dict(), "guard_profile": str(uuid4())}), saved)
+    assert e.value.code == "guard_profile_not_found"
+    on = Definition.from_dict({**STORED, "semantic_guard": True})
+    with pytest.raises(AppError) as e:
+        await _check(store, acme, Definition.from_dict({**STORED, "semantic_guard": False}), on)
+    assert e.value.code == "guard_semantic_required"
+

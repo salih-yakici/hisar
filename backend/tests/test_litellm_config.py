@@ -60,7 +60,7 @@ def test_guard_service_serves_the_path_litellm_appends():
     """LiteLLM 1.103.4 `api_base`'e `/beta/litellm_basic_guardrail_api` ekler (`GenericGuardrailAPI.__init__`);
     servis ucu ve iki koruyucunun aşaması (`stage`) servisin beklediğiyle aynı."""
     from apps.guard_service.api.gateway import GATEWAY_PATH
-    from modules.guard.services.gateway import STAGE_SEMANTIC
+    from modules.guard.services.gateway import Stage
     assert GATEWAY_PATH == "/beta/litellm_basic_guardrail_api"
     for name in CONFIGS:
-        assert _guards(name)["hisar-koruma-anlam"]["additional_provider_specific_params"]["stage"] == STAGE_SEMANTIC
+        assert _guards(name)["hisar-koruma-anlam"]["additional_provider_specific_params"]["stage"] == Stage.SEMANTIC

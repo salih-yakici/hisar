@@ -1,7 +1,7 @@
 """Dış koruma API'si (KS adım 9; `/v1/guard/check`, `/v1/moderations`): müşterinin API anahtarıyla aynı motor
 (`ChecksService`), kaynak `api` (Etkinlik'e sayılır). Kurum anahtarın kanıtından (çağıran gövdede kurum veremez).
 Bütün metinlerin uzunluğu önce denetlenir (ya hep ya hiç); kurumun dakikalık sınırı (`guard_checks_per_minute`) her
-denetlenen metin için bir sayılır, dolunca 429 `rate_limited`.
+denetlenen metin için bir sayılır (istek başına tek artırım), dolunca 429 `rate_limited`.
 Metin saklanmaz, loglanmaz."""
 from __future__ import annotations
 
@@ -24,16 +24,15 @@ class GuardApi:
         self._scope, self._checks, self._limiter = scope, checks, limiter
 
     async def _admit(self, tenant_id: UUID, texts: Sequence[str]) -> None:
-        """Ya hep ya hiç: bütün metinlerin uzunluğu hız sınırından ve denetimden önce (422); sonra her metin bir
-        sayılır (429)."""
+        """Ya hep ya hiç: bütün metinlerin uzunluğu hız sınırından ve denetimden önce (422); sonra metinler tek
+        artırımla sayılır (429; sınırı aşan istek hiçbir metni denetlemez)."""
         async with self._scope(tenant_id) as uow:
             limits = await uow.effective_limits()
         max_chars, per_minute = limits[Limit.GUARD_CHECK_MAX_CHARS], limits[Limit.GUARD_CHECKS_PER_MINUTE]
         if any(len(t) > max_chars for t in texts):
             raise AppError("guard_text_too_long", 422, f"Metin en çok {max_chars} karakter olmalı")
-        for _ in texts:
-            if not await self._limiter.hit(CHECK_BUCKET.key(tenant_id), per_minute, CHECK_BUCKET.window_s):
-                raise AppError("rate_limited", 429, "Dakikalık koruma denetimi sınırı doldu")
+        if not await self._limiter.hit(CHECK_BUCKET.key(tenant_id), per_minute, CHECK_BUCKET.window_s, len(texts)):
+            raise AppError("rate_limited", 429, "Dakikalık koruma denetimi sınırı doldu")
 
     async def check(self, tenant_id: UUID, text: str, side: Side, profile: str | None) -> CheckReport:
         """`profile`: kimlik ya da ad; yoksa kurum varsayılanı. Başka kurumun profili 404."""

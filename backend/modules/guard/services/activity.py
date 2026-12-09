@@ -36,7 +36,8 @@ class ActivityService:
 
     async def record(self, tenant_id: UUID, profile_id: UUID | None, source: Source,
                      findings: Sequence[Finding]) -> None:
-        """Denetim başına her (tür, etiket, sonuç) bir kez; akış turları için çağıran `count_once` kullanır."""
+        """Denetim başına her (tür, etiket, sonuç) bir kez; akış turlarında çağıran ilk kez görülenleri verir
+        (`StreamTracker.fresh`)."""
         counted = [f for f in findings if f.outcome in COUNTED]
         if source == Source.TRY or profile_id is None or not counted:
             return

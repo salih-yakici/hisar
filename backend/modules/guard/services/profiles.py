@@ -57,15 +57,15 @@ def audit_detail(actor: Principal, policy: Policy) -> dict[str, object]:
 
 async def ensure_default(uow: GuardCheckUnit, pack: Pack) -> ProfileRecord:
     """Kurumun varsayılan profili; yoksa paket varsayılanlarıyla izle kipinde kurulur (bugün koruması yok, uygulanan
-    bir şey değişmez)."""
+    bir şey değişmez). Eşzamanlı ilk okumada biri kurar, öteki kurulanı okur (çakışmada yazma atlanır)."""
     found = await uow.guard_profiles.get_default()
     if found is not None:
         return found
-    try:
-        return await uow.guard_profiles.create(DEFAULT_PROFILE_NAME, policy_to_json(default_policy(pack)),
-                                               is_default=True, actor=None)
-    except ProfileNameTakenError:
-        raise AppError("guard_profile_name_taken", 409, f"'{DEFAULT_PROFILE_NAME}' adlı bir profil var") from None
+    created = await uow.guard_profiles.create_default(DEFAULT_PROFILE_NAME, policy_to_json(default_policy(pack)))
+    found = created or await uow.guard_profiles.get_default()
+    if found is None:                  # varsayılan değil ama aynı adlı profil var
+        raise AppError("guard_profile_name_taken", 409, f"'{DEFAULT_PROFILE_NAME}' adlı bir profil var")
+    return found
 
 
 class ProfilesService:

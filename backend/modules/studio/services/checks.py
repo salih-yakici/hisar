@@ -47,17 +47,22 @@ async def check_auto_tools(uow: StudioUnit, definition: Definition) -> None:
                        "birini seç" + (f"; tanınmayan: {', '.join(unknown)}" if unknown else ""))
 
 
-async def check_guard(uow: StudioUnit, tenant_id: UUID, definition: Definition) -> None:
+async def check_guard(uow: StudioUnit, tenant_id: UUID, definition: Definition,
+                      previous: Definition | None = None) -> None:
     """Koruma (KS, K1): seçilen profil bu kurumda olmalı (başka kurumun profili 404); kurum tabanı anlamsal kategori
-    zorluyorsa "Anlamsal denetim" kapatılamaz (409 `guard_semantic_required`). Guard'ın dar okumasıyla, aynı işlemde."""
-    if definition.guard_profile is not None:
+    zorluyorsa "Anlamsal denetim" kapatılamaz (409 `guard_semantic_required`). Guard'ın dar okumasıyla, aynı işlemde.
+    `previous` (kayıtlı taslak): yalnızca değişen alan denetlenir — koruma alanına dokunmayan düzenleme ve şablon
+    güncellemesi, sonradan silinen profil ya da sonradan anlamsal isteyen taban yüzünden reddedilmez (kayıtlı asistan
+    bozulmaz; yetim bağ çalışmada kurum varsayılanına düşer)."""
+    if definition.guard_profile is not None and (previous is None
+                                                 or definition.guard_profile != previous.guard_profile):
         try:
             profile_id = UUID(definition.guard_profile)
         except ValueError:
             raise AppError("validation_error", 422, "Koruma profili kimliği geçersiz") from None
         if not await uow.guard_reader.exists(tenant_id, profile_id):
             raise AppError("guard_profile_not_found", 404, "Koruma profili bulunamadı")
-    if not definition.semantic_guard:
+    if not definition.semantic_guard and (previous is None or previous.semantic_guard):
         forced = await uow.guard_reader.floor_semantic(tenant_id)
         if forced:
             raise AppError("guard_semantic_required", 409,

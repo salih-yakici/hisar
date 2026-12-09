@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from modules.guard.contract import Pack, Policy, Rules, RuleSnapshot
+from modules.guard.domain.expiring import ExpiringCache
 from modules.guard.domain.floor import effective
 from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json
 from modules.guard.ports import GuardCheckScope
@@ -31,14 +32,13 @@ class LoadedPolicy:
 
 class PolicyLoader:
     def __init__(self, scope: GuardCheckScope, pack: Pack, clock: Callable[[], float] = time.monotonic) -> None:
-        self._scope, self._pack, self._clock = scope, pack, clock
-        self._cache: dict[tuple[UUID, UUID | None], tuple[LoadedPolicy, float]] = {}
+        self._scope, self._pack = scope, pack
+        self._cache: ExpiringCache[tuple[UUID, UUID | None], LoadedPolicy] = ExpiringCache(PROFILE_CACHE_S, clock)
 
     async def load(self, tenant_id: UUID, profile_id: UUID | None) -> LoadedPolicy:
         """`profile_id` None ya da bulunamazsa kurum varsayılanı."""
-        key, now = (tenant_id, profile_id), self._clock()
-        cached = self._cache.get(key)
-        if cached and now - cached[1] < PROFILE_CACHE_S:
+        key = (tenant_id, profile_id)
+        if (cached := self._cache.get(key)) is not None:
             return cached[0]
         async with self._scope(tenant_id) as uow:
             record = await uow.guard_profiles.get(profile_id) if profile_id is not None else None
@@ -46,7 +46,7 @@ class PolicyLoader:
             stored = await uow.guard_floor.get()
         profile = to_profile(record, self._pack)
         loaded = LoadedPolicy(profile.policy, profile.id, floor_from_json(stored.rules) if stored else EMPTY_FLOOR)
-        self._cache[key] = (loaded, now)
+        self._cache.put(key, loaded)
         return loaded
 
 

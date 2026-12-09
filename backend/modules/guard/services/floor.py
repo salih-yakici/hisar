@@ -11,7 +11,7 @@ from hisar_core.identity import Principal
 from hisar_core.limits import Limit
 from hisar_core.permissions import Perm
 from modules.guard.contract import Pack, Policy, Rules
-from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, rules_to_json, validated_rules
+from modules.guard.domain.policy import EMPTY_FLOOR, floor_from_json, rules_to_json, validated_floor_rules
 from modules.guard.ports import GuardScope
 from modules.guard.services.profiles import audit_detail
 
@@ -36,8 +36,8 @@ class FloorService:
         actor.require(Perm.GUARDRAILS_FLOOR)
         async with self._scope(actor.tenant_id) as uow:
             limits = await uow.effective_limits()
-            rules = validated_rules(rules, self._pack, limits[Limit.GUARDRAIL_RULES_PER_TENANT],
-                                    limits[Limit.GUARD_TOPICS_PER_PROFILE], fill_pack=False)
+            rules = validated_floor_rules(rules, self._pack, limits[Limit.GUARDRAIL_RULES_PER_TENANT],
+                                          limits[Limit.GUARD_TOPICS_PER_PROFILE])
             saved = await uow.guard_floor.save(rules_to_json(rules), user_id)
             detail = {k: v for k, v in audit_detail(actor, Policy(rules)).items() if k != "mode"}
             await uow.audit.append("guard.floor_updated", actor_type="user", user_id=user_id, detail=detail)

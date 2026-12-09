@@ -84,6 +84,10 @@ class GuardProfileRepository(Protocol):
     async def create(self, name: str, policy: JsonObject, *, is_default: bool, actor: UUID | None) -> ProfileRecord:
         """Ad kurumda alınmışsa `ProfileNameTakenError`."""
         ...
+    async def create_default(self, name: str, policy: JsonObject) -> ProfileRecord | None:
+        """Varsayılan profili kurar; kurumda varsayılan ya da aynı ad zaten varsa (eşzamanlı ilk okuma dahil) hiçbir
+        şey yazmadan None (`INSERT … ON CONFLICT DO NOTHING`)."""
+        ...
     async def update(self, profile_id: UUID, name: str, policy: JsonObject, actor: UUID | None) -> ProfileRecord | None:
         """Profil yoksa None; ad alınmışsa `ProfileNameTakenError`."""
         ...
@@ -143,10 +147,9 @@ GuardCheckScope = Callable[[UUID], AbstractAsyncContextManager[GuardCheckUnit]]
 
 @dataclass(frozen=True)
 class StreamState:
-    """Akışlı cevabın denetim durumu (çağrı başına): yargılanmış önek uzunluğu ve önekin özeti (seçenek dizini başına),
-    sayılmış (tür, etiket, sonuç) kümesi. Metin yok. Gelen metin aynı önekle başlamıyorsa durum geçersizdir."""
+    """Akışlı cevabın denetim durumu (çağrı başına): yargılanmış önek uzunluğu ve önekin özeti (seçenek dizini
+    başına). Metin yok. Gelen metin aynı önekle başlamıyorsa durum geçersizdir."""
     judged: Mapping[int, int]
-    seen: frozenset[tuple[str, str, str]]
     digests: Mapping[int, str]
 
 
@@ -155,6 +158,10 @@ class StreamStates(Protocol):
     kimliğini istemci belirleyebilir (`x-litellm-call-id`): anahtar kurum ve anahtar özetiyle kapsanır."""
     async def get(self, call_id: str) -> StreamState | None: ...
     async def put(self, call_id: str, state: StreamState) -> None: ...
+    async def first_seen(self, call_id: str, keys: Sequence[tuple[str, str, str]]) -> frozenset[tuple[str, str, str]]:
+        """Sayılmış (tür, etiket, sonuç) kümesine atomik ekleme (Redis `SADD`): yalnızca ilk kez eklenenler döner —
+        eşzamanlı iki tur aynı bulguyu iki kez saymaz."""
+        ...
 
 
 class JudgeUnavailableError(Exception):
@@ -175,8 +182,8 @@ class Judge(Protocol):
 
 class RateLimiter(Protocol):
     """Sabit pencereli hız sınırı (Redis, `guard:rl:*`): dış koruma API'sinde kurumun dakikalık denetimi."""
-    async def hit(self, bucket: str, limit: int, window_s: int) -> bool:
-        """Sayacı artırır; sınır içindeyse True."""
+    async def hit(self, bucket: str, limit: int, window_s: int, cost: int = 1) -> bool:
+        """Sayacı `cost` kadar artırır (tek komut); sınır içindeyse True."""
         ...
 
 

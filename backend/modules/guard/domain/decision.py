@@ -110,12 +110,6 @@ def seen_key(f: Finding) -> SeenKey:
     return (f.kind.value, f.label, f.outcome.value)
 
 
-def count_once(seen: frozenset[SeenKey], findings: Sequence[Finding]) -> tuple[tuple[Finding, ...], frozenset[SeenKey]]:
-    """Akışın N turunda aynı bulgu bir kez sayılır: yalnızca yeni (tür, etiket, sonuç) döner, görülenler büyür."""
-    fresh = tuple(f for f in findings if seen_key(f) not in seen)
-    return fresh, seen | {seen_key(f) for f in fresh}
-
-
 def countable(per_text: Sequence[Sequence[Finding]], side: Side) -> tuple[Finding, ...]:
     """Bir istekteki metinlerin bulgularından sayılacaklar: girdide yalnızca son mesaj (ajan turlarında geçmiş
     yeniden sayılmaz), çıktıda hepsi."""

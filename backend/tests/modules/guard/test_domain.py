@@ -16,7 +16,7 @@ from modules.guard.contract import (
     Topic,
     Verdict,
 )
-from modules.guard.domain.decision import count_once, countable, decide
+from modules.guard.domain.decision import countable, decide
 from modules.guard.domain.engine import Judgement, enforced_targets, gateway_tool_arguments_pass, rule_pass, targets
 from modules.guard.domain.floor import combine, effective, floor_semantic, storage_rules
 from modules.guard.domain.policy import (
@@ -25,6 +25,7 @@ from modules.guard.domain.policy import (
     floor_from_json,
     policy_from_json,
     policy_to_json,
+    validated_floor_rules,
     validated_policy,
     validated_rules,
 )
@@ -154,12 +155,9 @@ def test_enforced_targets_empty_in_monitor_mode_unless_floor_requires():
     assert enforced_targets(floored, Side.INPUT).categories == frozenset({Category.HATE})
 
 
-def test_counted_once_per_call_and_only_last_input_message():
-    first = _decide(Policy(PROFILE, Mode.ENFORCE), f"{TCKN}").findings
-    seen = frozenset()
-    fresh, seen = count_once(seen, first)
-    again, seen = count_once(seen, first)                                             # aynı akışın sonraki turu
-    assert len(fresh) == 1 and again == ()
+def test_only_last_input_message_is_counted():
+    """Akışta çağrı başına bir kez sayım geçit testinde (`test_stream_rounds_hold_back_mask_block_and_count_once`,
+    atomik küme `StreamStates.first_seen`)."""
     history, last = _decide(Policy(PROFILE, Mode.ENFORCE), f"eski {TCKN}").findings, ()
     assert countable([history, last], Side.INPUT) == ()                               # geçmiş yeniden sayılmaz
     assert countable([history, last], Side.OUTPUT) == history
@@ -177,7 +175,7 @@ def test_policy_round_trip_defaults_and_validation():
     with pytest.raises(AppError) as unknown:
         validated_rules(Rules(entities={"yok": EntityRule(True, "MASK")}), PACK, 30, 10)
     assert "Bilinmeyen" in unknown.value.message
-    floor = validated_rules(Rules(entities={"tckn": EntityRule(True, "BLOCK")}), PACK, 30, 10, fill_pack=False)
+    floor = validated_floor_rules(Rules(entities={"tckn": EntityRule(True, "BLOCK")}), PACK, 30, 10)
     assert set(floor.entities) == {"tckn"}                                            # taban paketi doldurmaz
 
 

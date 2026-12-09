@@ -24,7 +24,22 @@ def test_unpunctuated_last_part_is_held_back():
 
 def test_long_tail_is_cut_at_segment_max():
     text = "a" * (SEGMENT_MAX_CHARS + 10)
-    assert holdback(text) == 10
+    assert holdback(text) == 10                                                      # boşluk yoksa pencere sonunda
+
+
+def test_long_tail_cut_retreats_to_last_space_and_never_splits_a_match():
+    """KS inceleme madde 7: zorunlu kesim yarım varlık göndermez — son boşluğa çekilir; eşleşme ya da maske etiketi
+    kesimi aşıyorsa kesim eşleşmenin başına (eşleşme kuyruğun başındaysa sonuna)."""
+    head = "kelime " * 56                                                            # 392 karakter, noktalamasız
+    half = head + "1000000014"                                                       # TCKN'nin ilk 10 hanesi
+    assert complete_length(half) == len(head)                                        # yarım sayı bekletilir
+    phone = head + "0532 123 45 67 ve devam"                                         # eşleşme 400. karakteri aşıyor
+    start = phone.index("0532")
+    assert complete_length(phone, [(start, start + len("0532 123 45 67"))]) == start
+    tagged = "x" * 395 + "[TCKN_REDACTED] sonra"                                       # boşluksuz pencere, etiket bölünmez
+    assert complete_length(tagged) == 395
+    crossing = "y" * 10 + "z" * 500
+    assert complete_length(crossing, [(5, 450)]) == 450                              # baştaki eşleşme bütün gider
 
 
 def test_new_sentences_and_context():
@@ -36,8 +51,13 @@ def test_new_sentences_and_context():
 
 
 def test_forward_extension_rule():
+    """Gönderilmiş önek yalnızca uzatılabilir; yarım sayı gönderilseydi tamamlanan sayının maskesi öneki değiştirirdi
+    (uzatmaz). Kesim yarım sayıyı bekletir: gönderilen önek sayıdan önce biter, maske onu uzatır."""
     assert extends("Birinci cümle. ", "Birinci cümle. İkinci [TCKN_REDACTED].")
     assert not extends("Birinci cümle 1000", "Birinci cümle [TCKN_REDACTED]")
+    head = "kelime " * 56
+    sent = head[:complete_length(head + "1000000014")]
+    assert extends(sent, head + "[TCKN_REDACTED] devam")
 
 
 def test_judge_excerpt_keeps_head_and_tail_within_the_limit():

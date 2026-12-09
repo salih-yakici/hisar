@@ -13,7 +13,7 @@ from hisar_core.errors import AppError
 from hisar_core.headers import GUARD_TOKEN_HEADER
 from hisar_core.service_token import match_service_token
 from modules.guard.contract import Side
-from modules.guard.services.gateway import STAGE_RULES, STAGE_SEMANTIC, GatewayAnswer, GatewayCall, GatewayService
+from modules.guard.services.gateway import GatewayAnswer, GatewayCall, GatewayService, Stage
 
 router = APIRouter()
 GATEWAY_PATH = "/beta/litellm_basic_guardrail_api"
@@ -51,14 +51,14 @@ def _header(headers: dict[str, str] | None, name: str) -> str | None:
 
 def to_call(body: GuardrailRequest) -> GatewayCall:
     stage = (body.additional_provider_specific_params or {}).get("stage")
-    return GatewayCall(_SIDES[body.input_type], STAGE_SEMANTIC if stage == STAGE_SEMANTIC else STAGE_RULES,
+    return GatewayCall(_SIDES[body.input_type], Stage.SEMANTIC if stage == Stage.SEMANTIC else Stage.RULES,
                        tuple(body.texts or ()), tuple(body.structured_messages) if body.structured_messages else None,
                        tuple(body.tool_calls or ()), body.litellm_call_id, body.request_data.user_api_key_team_id,
                        body.request_data.user_api_key_hash, _header(body.request_headers, GUARD_TOKEN_HEADER))
 
 
 def to_response(answer: GatewayAnswer) -> dict[str, object]:
-    out: dict[str, object] = {"action": answer.action}
+    out: dict[str, object] = {"action": answer.action.value}
     if answer.texts is not None:
         out["texts"] = list(answer.texts)
     if answer.rows is not None:
