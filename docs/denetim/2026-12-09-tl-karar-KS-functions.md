@@ -33,3 +33,13 @@ Soru: sürüm 7 (düz model yaması, asistan yolundaki ayrı araç argümanı ka
 ENGEL yalnızca geçitte) ve tek sınırlama — düz model API'sinde akışlı + araçlı kullanımda ENGEL'e takılan araç
 argümanı müşterinin kendi istemcisine ulaşır, akış sonra kesilir. KARAR (TL, aynen): "Onaylı, sınırlama kabul
 (Önerilen)".
+
+## Varsayılan profil kipi ve bulut (2026-12-09)
+
+TL sorusu (aynen, teslim kapısı sırasında): "Bir de buluta çıkarken ke de yine maskeleme aktif edilebilemli. ( müşteri
+isterse aktif etmesin ona kalmış, defaultta maskeleme açık olmalı) Bu şekilde yaptık değil mi ?" Yönetici cevabı: yeni
+kurumun varsayılan profili izle kipinde açılıyor (T2), maske sayılıyor ama uygulanmıyor; bulut (dış model) yolu bu işte
+yok, eklendiğinde ayrı plan (§7.13, ADR-104 notu). Soru: varsayılan profil uygula kipinde mi açılsın? KARAR (TL,
+aynen): "kednisi açabiliyorsa kurum gerek yok, kendisi açınca çalışıyorsa problem yok." — Değişiklik yok: kurum Koruma
+sayfasında varsayılan profili tek tıkla "Uygula" kipine alır (adım 15 ekranı, testli). Bulut yolu planında maske
+varsayılan açık olur (İleride).
